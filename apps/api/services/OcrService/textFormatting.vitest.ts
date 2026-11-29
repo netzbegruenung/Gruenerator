@@ -57,6 +57,10 @@ describe('isLikelyHeading', () => {
     'Präsidentin Cornelia Seibeld:',
     'Dr. Anton Hofreiter (BÜNDNIS 90/DIE GRÜNEN):',
     'Prof. Dr. Lars Castellucci (SPD):',
+    'Dr. med. Kirsten Kappert-Gonther (BÜNDNIS 90/DIE GRÜNEN):',
+    'Dr. rer. nat. Max Mustermann (SPD):',
+    '(I) ALLGEMEINES',
+    '(A) GRUNDSÄTZE',
     'Tagesordnung:',
     '2.1 Hintergrund',
   ])('accepts %j', (line) => {
