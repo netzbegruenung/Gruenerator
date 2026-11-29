@@ -371,6 +371,13 @@
       "category": "dokumente"
     },
     {
+      "command": "@rede",
+      "title": "Rede",
+      "description": "Politische Rede mit Einstiegsideen, Kernargumenten, Schlussideen und Tipps für die*den Redner*in. Nutzen, wenn eine Rede für Parteitag, Rat, Kundgebung oder Veranstaltung geschrieben werden soll.",
+      "avatar": "🎤",
+      "category": "dokumente"
+    },
+    {
       "command": "@bundestagsrecherche",
       "title": "Bundestag-Recherche",
       "description": "Findet Drucksachen und Plenardebatten des Bundestags, liest sie und belegt Aussagen mit Fundstellen. Nutzen, wenn eine Antwort auf Bundestagsdokumenten beruhen soll.",
@@ -383,6 +390,13 @@
       "title": "Diagramme & Grafiken",
       "description": "Zeichnet Diagramme in die Antwort: Balken-, Linien-, Kreis- bzw. Tortendiagramme, Kennzahlen, Zeitleisten, Vergleiche, Tabellen. Nutzen, wenn jemand eine Grafik oder ein Diagramm möchte oder Zahlen als Bild klarer sind.",
       "avatar": "📊",
+      "category": "sonstiges"
+    },
+    {
+      "command": "@sharepic-gestalten",
+      "title": "Sharepic gestalten",
+      "description": "Wie man im Chat beeinflusst, wie ein Sharepic aussieht: Form, Farben, Fotos, Vorlagen, Änderungen, Studio. Nutzen, wenn jemand fragt, wie ein Sharepic anders aussehen kann oder warum sie sich ähneln.",
+      "avatar": "🎨",
       "category": "sonstiges"
     },
     {
