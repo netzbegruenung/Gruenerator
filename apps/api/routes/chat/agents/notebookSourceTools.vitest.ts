@@ -426,6 +426,20 @@ describe('geratene sourceId', () => {
     expect(documentService.getDocumentChunks).toHaveBeenCalledWith('owner-1', 'd2');
   });
 
+  it('strips a copied "ref " label from the sourceId (#6137)', async () => {
+    const { run, documentService } = twoSources();
+    await run({ action: 'read', sourceId: 'ref d2', seite: 2 });
+    expect(documentService.getDocumentChunks).toHaveBeenCalledWith('owner-1', 'd2');
+    await run({ action: 'read', sourceId: 'ref: d1', seite: 2 });
+    expect(documentService.getDocumentChunks).toHaveBeenCalledWith('owner-1', 'd1');
+  });
+
+  it('keeps a sourceId that only starts with "ref" (Ref-Liste.pdf)', async () => {
+    const { run } = twoSources();
+    const out = await run({ action: 'read', sourceId: 'Ref-Liste.pdf', seite: 2 });
+    expect(out.error).toMatch(/Keine Quelle „Ref-Liste.pdf"/);
+  });
+
   it('returns the refs with the error when the name matches nothing', async () => {
     const { run, documentService } = twoSources();
     const out = await run({ action: 'read', sourceId: 'Haushaltsplan', seite: 2 });
