@@ -71,6 +71,22 @@ function issueText(issue: z.ZodIssue, input: unknown): string {
 const NO_CONTACT =
   /(https?:\/\/|www\.|@[a-z0-9-]+\.[a-z]{2,}|\b[\w-]+\.(?:de|at|net|com|eu|org)\b)/i;
 
+/** Addresses and ellipses — the places where punctuation legitimately touches a letter. */
+const GLUE_ALLOWED = /https?:\/\/\S+|www\.\S+|\S+@\S+|[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b\S*|\.{2,}/gu;
+/** A comma or semicolon touching the next word, or a sentence end touching a capital (#6127). */
+const GLUED_PUNCTUATION = /\p{L}{2,}(?:[,;][)=+_]*(?=\p{L})|[.!?][)=+_.,;!?]*(?=\p{Lu}))\p{L}*/u;
+
+/**
+ * Model output once rendered „Hitzefallen.)).Jegofzalse,weite“ (#6127): token
+ * corruption shows as punctuation without the space after it. One-letter
+ * abbreviations („z.B.“), gender colons, decimals and domains stay untouched.
+ */
+export function garbledFragment(text: string, given: string): string | null {
+  const found = GLUED_PUNCTUATION.exec(text.replace(GLUE_ALLOWED, ' '))?.[0];
+  if (!found || given.toLowerCase().includes(found.toLowerCase())) return null;
+  return found;
+}
+
 /**
  * `++marker++` is the DE text-marker box: allowed on quote text, paragraphs and
  * headlines, at most twice per slide. Two DE layouts box every line of their
@@ -490,6 +506,12 @@ export function validateDraft(
       if (hasUnpairedAccentMark(text)) {
         errors.push(
           `${where}"${text}" enthält ein einzelnes == oder ++ – Hervorhebungen immer als ==Wort== bzw. ++Passage++ paaren, ohne Leerzeichen innen.`
+        );
+      }
+      const garbled = garbledFragment(text, given);
+      if (garbled) {
+        errors.push(
+          `${where}"${text}" enthält „${garbled}“ – nach Satzzeichen fehlt das Leerzeichen, der Text ist so unlesbar. Den Satz sauber neu schreiben.`
         );
       }
       const match = text.match(NO_CONTACT);
