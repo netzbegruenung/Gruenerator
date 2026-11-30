@@ -66,7 +66,7 @@ describe('landesverbandIdsForRoles', () => {
   });
 
   it('lässt abgeschaltete Landesverbände nicht wieder auferstehen', () => {
-    // Schleswig-Holstein, Hamburg und Sachsen stehen auf `enabled: false`.
+    // Schleswig-Holstein und Hamburg stehen auf `enabled: false`.
     expect(
       landesverbandIdsForRoles(
         [{ ebene: 'land', rolle: LGS, bundesland: 'Schleswig-Holstein' }],
@@ -171,10 +171,10 @@ describe('DE_BUNDESLAENDER', () => {
     expect(byLabel.get('Saarland')).toBe('saarland-notebook');
     expect(byLabel.get('Sachsen-Anhalt')).toBe('sachsen-anhalt-notebook');
     expect(byLabel.get('Nordrhein-Westfalen')).toBe('nordrhein-westfalen-notebook');
+    expect(byLabel.get('Sachsen')).toBe('sachsen-notebook');
     // Abgeschaltete Notebooks dürfen nicht als vorhanden angepriesen werden.
     expect(byLabel.get('Schleswig-Holstein')).toBeUndefined();
     expect(byLabel.get('Hamburg')).toBeUndefined();
-    expect(byLabel.get('Sachsen')).toBeUndefined();
     // Länder ohne Landesverband.
     expect(byLabel.get('Niedersachsen')).toBeUndefined();
   });
