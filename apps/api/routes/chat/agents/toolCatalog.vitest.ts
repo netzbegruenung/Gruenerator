@@ -2394,7 +2394,7 @@ describe('toolCatalog: Picker-Schlüssel, die nichts erreichten (#3307)', () => 
   });
 });
 
-describe('toolAllowlist (Präzisionsmodus der Notebook-Seite)', () => {
+describe('toolAllowlist (Sprachport)', () => {
   function namesWith(toolAllowlist?: readonly string[]): string[] {
     const state = {
       intent: 'agentic',
