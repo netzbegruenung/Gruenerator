@@ -60,7 +60,7 @@ export function ProjectKnowledgeList({
   onDiscuss,
   addMenu,
   title = 'Dateien',
-  emptyText = 'Noch nichts hinterlegt. Mit „Hinzufügen“ legst du Dateien oder Texte ab, die Chats in diesem Projekt nutzen.',
+  emptyText = 'Noch keine Dateien. Mit „Hinzufügen“ lädst du Dateien hoch oder legst Texte und Docs an, die Chats in diesem Projekt nutzen.',
 }: ProjectKnowledgeListProps) {
   const headingId = useId();
   const searchLabel = `In ${title} suchen`;

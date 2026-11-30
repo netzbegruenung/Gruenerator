@@ -390,7 +390,7 @@ export default function ProjektDetailScreen() {
                 <ProjectKnowledgeList
                   title="Notebooks"
                   searchLabel="In Notebooks suchen"
-                  emptyText="Noch kein Notebook im Projekt. Mit „+“ fügst du eins hinzu, das Chats in diesem Projekt durchsuchen."
+                  emptyText="Noch kein Notebook. Füge über „+“ › „Vorhandenes hinzufügen“ eins hinzu, dann können Chats in diesem Projekt darin suchen."
                   items={notebooks}
                   onOpen={open}
                   shareActions={shareActions}
