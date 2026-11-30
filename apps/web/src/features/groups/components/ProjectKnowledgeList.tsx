@@ -12,7 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@gruenerator/ui';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import {
   PiChatsCircle,
   PiDotsThreeVertical,
@@ -38,15 +38,18 @@ interface ProjectKnowledgeListProps {
   onDiscuss: ((item: GroupFeedItem) => void) | null;
   /** Hinzufügen-Knopf neben der Lupe; fehlt, wenn der Viewer hier nichts hinzufügt. */
   addMenu?: ReactNode;
+  /** Kartentitel; die Liste trägt „Dateien" und „Notebooks". */
+  title?: string;
+  emptyText?: ReactNode;
 }
 
 const rowCls =
   'flex min-w-0 flex-1 items-center gap-sm rounded-md px-sm py-2 text-left text-foreground no-underline';
 
 /**
- * „Wissen": was Chats im Projekt nutzen können — Dateien, Texte, Notebooks,
- * Agents … — als eine kompakte Liste statt großer Karten. Rezepte stehen in
- * ihrer eigenen Karte (`ProjectRecipesCard`). Ein Klick
+ * Was Chats im Projekt nutzen können, als kompakte Liste statt großer Karten:
+ * „Dateien" (Dateien, Texte, Docs, Agents …) und „Notebooks" sind je eine
+ * Instanz davon. Rezepte stehen in ihrer eigenen Karte (`ProjectRecipesCard`). Ein Klick
  * öffnet das bestehende Ziel; Entfernen und „Im Austausch besprechen" hängen am
  * Zeilenmenü.
  */
@@ -56,7 +59,11 @@ export function ProjectKnowledgeList({
   actions,
   onDiscuss,
   addMenu,
+  title = 'Dateien',
+  emptyText = 'Noch nichts hinterlegt. Mit „Hinzufügen“ legst du Dateien oder Texte ab, die Chats in diesem Projekt nutzen.',
 }: ProjectKnowledgeListProps) {
+  const headingId = useId();
+  const searchLabel = `In ${title} suchen`;
   const [query, setQuery] = useState('');
   // Suche über die Lupe im Kopf, nicht als stehendes Feld.
   const [searchOpen, setSearchOpen] = useState(false);
@@ -69,12 +76,12 @@ export function ProjectKnowledgeList({
 
   return (
     <section
-      aria-labelledby="projekt-wissen-titel"
+      aria-labelledby={headingId}
       className="flex flex-col gap-xs rounded-[20px] bg-card p-md shadow-sm"
     >
       <div className="flex items-center justify-between">
-        <h2 id="projekt-wissen-titel" className="m-0 text-[17px] font-semibold">
-          Wissen
+        <h2 id={headingId} className="m-0 text-[17px] font-semibold">
+          {title}
         </h2>
         <div className="-mr-1 flex items-center gap-1">
           {addMenu}
@@ -83,9 +90,9 @@ export function ProjectKnowledgeList({
               variant="ghost"
               size="icon-sm"
               className="rounded-full"
-              aria-label={searchOpen ? 'Suche im Wissen schließen' : 'Im Wissen suchen'}
+              aria-label={searchOpen ? `Suche in ${title} schließen` : searchLabel}
               aria-expanded={searchOpen}
-              title={searchOpen ? 'Suche schließen' : 'Im Wissen suchen'}
+              title={searchOpen ? 'Suche schließen' : searchLabel}
               onClick={() => {
                 if (searchOpen) setQuery('');
                 setSearchOpen((v) => !v);
@@ -104,21 +111,18 @@ export function ProjectKnowledgeList({
       )}
 
       {items.length === 0 ? (
-        <p className="m-0 text-[15px] text-muted-foreground">
-          Noch nichts hinterlegt. Mit „Hinzufügen“ legst du Dateien, Texte oder Notebooks ab, die
-          Chats in diesem Projekt nutzen.
-        </p>
+        <p className="m-0 text-[15px] text-muted-foreground">{emptyText}</p>
       ) : (
         <>
           {searchOpen && (
             <label className="mb-xs flex h-9 items-center gap-xs rounded-full border border-grey-200 bg-background px-3 text-muted-foreground focus-within:border-primary-500 dark:border-grey-700">
               <PiMagnifyingGlass aria-hidden className="size-4 shrink-0" />
-              <span className="sr-only">Im Wissen suchen</span>
+              <span className="sr-only">{searchLabel}</span>
               <input
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Im Wissen suchen"
+                placeholder={searchLabel}
                 // eslint-disable-next-line jsx-a11y/no-autofocus -- opened on purpose via the magnifier
                 autoFocus
                 className="min-w-0 flex-1 border-none bg-transparent text-sm text-foreground outline-none"
