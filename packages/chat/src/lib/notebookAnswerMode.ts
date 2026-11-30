@@ -1,11 +1,17 @@
-import {
-  type NotebookAnswerMode,
-  type NotebookAnswerModeReason,
-  type NotebookResolvedAnswerMode,
-} from '@gruenerator/contracts';
+/**
+ * The notebook composer's modes on a start page (web and mobile). Client-only,
+ * never sent: every question goes to the same chat pipeline on the server.
+ * - `auto` ("Magic Search"): keywords list the matching sources, a question
+ *   or an instruction starts the chat (`detectMagicIntent`).
+ * - `manuell`: lists matching sources and never asks the model.
+ *
+ * The ids are persisted (F1). A stored `chat` or `praezision` from the former
+ * answer-mode picker falls back to the default via `notebookComposerModeDef`.
+ */
+export type NotebookComposerMode = 'auto' | 'manuell';
 
-export interface NotebookAnswerModeDef {
-  mode: NotebookAnswerMode;
+export interface NotebookComposerModeDef {
+  mode: NotebookComposerMode;
   /** User-facing label. Web and mobile never relabel independently. */
   label: string;
   /** Narrow-screen label, where the full one squeezes the composer's input. */
@@ -15,18 +21,10 @@ export interface NotebookAnswerModeDef {
   recommended?: boolean;
 }
 
-/**
- * The mode a notebook surface starts on. The server answers an omitted
- * `answerMode` with `chat` (see `notebookAnswerModeResolver`); preselecting
- * `auto` is a UI decision and lives here, like `DEFAULT_NOTEBOOK_DEPTH`.
- */
-export const DEFAULT_NOTEBOOK_ANSWER_MODE: NotebookAnswerMode = 'auto';
+/** The mode a notebook start page starts on. */
+export const DEFAULT_NOTEBOOK_COMPOSER_MODE: NotebookComposerMode = 'auto';
 
-/**
- * Notebook answer mode — the presentation half of `notebookAnswerModeSchema`.
- * The ids are the wire enum (F0); only labels and descriptions live here.
- */
-export const NOTEBOOK_ANSWER_MODES: NotebookAnswerModeDef[] = [
+export const NOTEBOOK_COMPOSER_MODES: NotebookComposerModeDef[] = [
   {
     mode: 'auto',
     label: 'Magic Search',
@@ -35,54 +33,19 @@ export const NOTEBOOK_ANSWER_MODES: NotebookAnswerModeDef[] = [
     recommended: true,
   },
   {
-    mode: 'chat',
-    label: 'Chat',
-    description: 'Schnelle Antwort aus passenden Textstellen',
-  },
-  {
-    mode: 'praezision',
-    label: 'Präzision',
-    description:
-      'Arbeitet direkt mit den Quellen: Listen, Seiten, Zählungen, Zitatprüfung – langsamer',
-  },
-];
-
-/**
- * The mode's presentation, falling back to the default for an unknown id —
- * the choice is persisted, so an id this build no longer knows can come back
- * from storage.
- */
-export function notebookAnswerModeDef(mode?: NotebookAnswerMode | null): NotebookAnswerModeDef {
-  return (
-    NOTEBOOK_ANSWER_MODES.find((m) => m.mode === mode) ??
-    NOTEBOOK_ANSWER_MODES.find((m) => m.mode === DEFAULT_NOTEBOOK_ANSWER_MODE)!
-  );
-}
-
-/**
- * A notebook start page (web and mobile) offers one more choice than the
- * server knows: `manuell` lists matching sources and never asks the model. It
- * is a client mode, not a wire value — it never reaches `answerMode`. Inside a
- * running conversation only `NOTEBOOK_ANSWER_MODES` are offered.
- */
-export type NotebookComposerMode = NotebookAnswerMode | 'manuell';
-
-export interface NotebookComposerModeDef extends Omit<NotebookAnswerModeDef, 'mode'> {
-  mode: NotebookComposerMode;
-}
-
-export const NOTEBOOK_COMPOSER_MODES: NotebookComposerModeDef[] = [
-  ...NOTEBOOK_ANSWER_MODES,
-  {
     mode: 'manuell',
     label: 'Manuell',
     description: 'Durchsucht die Quellen, ohne KI',
   },
 ];
 
-/** Tolerant like `notebookAnswerModeDef`: the choice is persisted. */
+/** Tolerant: the choice is persisted, so an id this build no longer knows can
+ *  come back from storage. */
 export function notebookComposerModeDef(mode?: string | null): NotebookComposerModeDef {
-  return NOTEBOOK_COMPOSER_MODES.find((m) => m.mode === mode) ?? notebookAnswerModeDef(null);
+  return (
+    NOTEBOOK_COMPOSER_MODES.find((m) => m.mode === mode) ??
+    NOTEBOOK_COMPOSER_MODES.find((m) => m.mode === DEFAULT_NOTEBOOK_COMPOSER_MODE)!
+  );
 }
 
 /** What Magic Search makes of the typed text on the start page: list the
@@ -112,51 +75,10 @@ export function detectMagicIntent(text: string): MagicIntent {
   return 'suche';
 }
 
-/** What a composer mode asks the server for. `manuell` never sends; where it
- *  is not offered (a running conversation) it behaves like the default. Magic
- *  Search that recognised a chat asks for `chat`. */
-export function toNotebookAnswerMode(
-  mode: NotebookComposerMode,
-  intent?: MagicIntent | null
-): NotebookAnswerMode {
-  if (mode === 'auto' && intent === 'chat') return 'chat';
-  return mode === 'manuell' ? DEFAULT_NOTEBOOK_ANSWER_MODE : mode;
-}
-
 /** What submitting on a start page does: list the sources (`manuell`, or
  *  Magic Search that recognised keywords), or start the notebook chat. */
 export function composerSubmitAction(mode: NotebookComposerMode, text: string): 'search' | 'chat' {
   if (mode === 'manuell') return 'search';
   if (mode === 'auto' && detectMagicIntent(text) === 'suche') return 'search';
   return 'chat';
-}
-
-/** Modes that search the sources while the person types. */
-export function composerModeRunsLiveSearch(mode: NotebookComposerMode): boolean {
-  return mode === 'auto' || mode === 'manuell';
-}
-
-const RESOLVED_LABELS: Record<NotebookResolvedAnswerMode, string> = {
-  chat: 'Chatmodus',
-  praezision: 'Präzisionsmodus',
-};
-
-/** Status line while a precision turn works through the sources. */
-export const PRAEZISION_PROGRESS_MESSAGE = 'Präzisionsmodus: arbeite direkt mit den Quellen…';
-
-/** The chip on an answer: which mode it actually ran in. */
-export function answerModeLabel(resolved: NotebookResolvedAnswerMode): string {
-  return RESOLVED_LABELS[resolved];
-}
-
-/** Reasons that mean the auto guard picked the mode, not the person. */
-const AUTO_CHOSEN_REASONS: ReadonlySet<NotebookAnswerModeReason> = new Set([
-  'pregate',
-  'guard',
-  'guard_fallback',
-]);
-
-/** The quiet hint beside the chip when auto decided; `null` otherwise. */
-export function answerModeAutoHint(reason: NotebookAnswerModeReason | null): string | null {
-  return reason && AUTO_CHOSEN_REASONS.has(reason) ? 'automatisch gewählt' : null;
 }

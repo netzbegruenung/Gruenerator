@@ -5,7 +5,6 @@ import { type NotebookDepth, type NotebookSourceTier } from '@gruenerator/contra
 import { useMemo } from 'react';
 
 import {
-  NOTEBOOK_ANSWER_MODES,
   NOTEBOOK_COMPOSER_MODES,
   notebookComposerModeDef,
   type MagicIntent,
@@ -35,7 +34,6 @@ const toOption = (m: NotebookComposerModeDef): ComposerOption<NotebookComposerMo
   description: m.description,
   ...(m.recommended ? { recommendedLabel: 'Empfohlen' } : {}),
 });
-const ANSWER_MODE_OPTIONS = NOTEBOOK_ANSWER_MODES.map(toOption);
 const COMPOSER_MODE_OPTIONS = NOTEBOOK_COMPOSER_MODES.map(toOption);
 const MAGIC_INTENT_LABELS: Record<MagicIntent, string> = { suche: 'Suche', chat: 'Chat' };
 
@@ -49,10 +47,11 @@ interface NotebookComposerProps {
   onModeChange?: (mode: NotebookDepth) => void;
   sourceTier?: NotebookSourceTier;
   onSourceTierChange?: (tier: NotebookSourceTier) => void;
-  /** Answer mode picker beside the send button — only where the surface offers it. */
+  /** Magic Search / Manuell picker beside the send button — only on a start
+   *  page, which also passes `onManualSubmit`. */
   answerMode?: NotebookComposerMode;
   onAnswerModeChange?: (mode: NotebookComposerMode) => void;
-  /** Offers „Manuell“ in the picker; while it is selected the composer searches
+  /** Turns the picker on; while „Manuell“ is selected the composer searches
    *  instead of asking the model and hands the text here. */
   onManualSubmit?: (text: string) => void;
   /** What Magic Search („auto“) recognised in the typed text — only on the
@@ -91,15 +90,13 @@ export function NotebookComposer({
   onRecipeChange,
 }: NotebookComposerProps) {
   const isRunning = useAuiState((s) => s.thread.isRunning);
-  // Without a manual handler `manuell` is not on offer, and a stored one falls
-  // back to the default — the picker then shows what will actually be sent.
-  const activeAnswerMode = answerMode
-    ? notebookComposerModeDef(answerMode === 'manuell' && !onManualSubmit ? null : answerMode)
-    : null;
+  // Without a manual handler there is nothing to choose: every question goes
+  // to the same answer path, so no picker.
+  const activeAnswerMode =
+    answerMode && onManualSubmit ? notebookComposerModeDef(answerMode) : null;
   const isManual = activeAnswerMode?.mode === 'manuell';
   // Magic Search can only search where the surface can.
-  const activeMagicIntent =
-    activeAnswerMode?.mode === 'auto' && onManualSubmit ? (magicIntent ?? null) : null;
+  const activeMagicIntent = activeAnswerMode?.mode === 'auto' ? (magicIntent ?? null) : null;
   const searches = isManual || activeMagicIntent === 'suche';
   const magicSuffix = activeMagicIntent ? MAGIC_INTENT_LABELS[activeMagicIntent] : null;
   // „Manuell“ only searches, so no recipe there. Not gated on Magic Search's
@@ -170,7 +167,7 @@ export function NotebookComposer({
           ? {
               sendAdornment: (
                 <ComposerOptionPicker
-                  options={onManualSubmit ? COMPOSER_MODE_OPTIONS : ANSWER_MODE_OPTIONS}
+                  options={COMPOSER_MODE_OPTIONS}
                   value={activeAnswerMode.mode}
                   onChange={onAnswerModeChange}
                   sheetTitle="Antwortmodus wählen"

@@ -1,5 +1,4 @@
 import {
-  NOTEBOOK_ANSWER_MODES,
   NOTEBOOK_COMPOSER_MODES,
   notebookComposerModeDef,
   type NotebookComposerMode,
@@ -19,19 +18,13 @@ import { ListGroup, ListRow } from '../common/ListRow';
 
 export const ANSWER_MODE_ICONS: Record<NotebookComposerMode, IoniconsIconName> = {
   auto: 'sparkles-outline',
-  chat: 'chatbubble-outline',
-  praezision: 'list-outline',
   manuell: 'search-outline',
 };
 
-/**
- * The mode a surface actually runs. `manuell` exists only on a notebook start
- * page (`withManual`); inside a conversation a stored one counts as the
- * default — like web's picker, it shows what will actually be sent.
- */
-function useActiveModeDef(withManual: boolean): NotebookComposerModeDef {
-  const mode = usePreferencesStore((s) => s.notebookAnswerMode);
-  return notebookComposerModeDef(mode === 'manuell' && !withManual ? null : mode);
+/** Der gespeicherte Modus der Startseite; Unbekanntes zählt als Magic Search. */
+function useActiveModeDef(): NotebookComposerModeDef {
+  const mode = usePreferencesStore((s) => s.notebookComposerMode);
+  return notebookComposerModeDef(mode);
 }
 
 /**
@@ -39,11 +32,8 @@ function useActiveModeDef(withManual: boolean): NotebookComposerModeDef {
  * Send like web's picker, with the short label so the input keeps its room.
  * Reads the persisted preference; `onPress` opens `NotebookAnswerModeSheet`.
  */
-export function useAnswerModeAccessory(
-  onPress: () => void,
-  { withManual = false }: { withManual?: boolean } = {}
-): ComposerAccessory {
-  const def = useActiveModeDef(withManual);
+export function useAnswerModeAccessory(onPress: () => void): ComposerAccessory {
+  const def = useActiveModeDef();
   return useMemo(
     () => ({
       icon: ANSWER_MODE_ICONS[def.mode],
@@ -55,25 +45,22 @@ export function useAnswerModeAccessory(
   );
 }
 
-/** Option sheet for the notebook answer mode (Magic Search / Chat / Präzision,
- *  plus Manuell on a start page). */
+/** Option sheet for the start page's composer mode (Magic Search / Manuell). */
 export const NotebookAnswerModeSheet = memo(function NotebookAnswerModeSheet({
   visible,
   onClose,
   theme: themeProp,
-  withManual = false,
 }: {
   visible: boolean;
   onClose: () => void;
   theme?: Theme;
-  withManual?: boolean;
 }) {
   const resolvedTheme = useTheme();
   const theme = themeProp ?? resolvedTheme;
   const isDark = useColorScheme() === 'dark';
-  const active = useActiveModeDef(withManual);
-  const setMode = usePreferencesStore((s) => s.setNotebookAnswerMode);
-  const modes = withManual ? NOTEBOOK_COMPOSER_MODES : NOTEBOOK_ANSWER_MODES;
+  const active = useActiveModeDef();
+  const setMode = usePreferencesStore((s) => s.setNotebookComposerMode);
+  const modes = NOTEBOOK_COMPOSER_MODES;
 
   return (
     <BottomSheet
