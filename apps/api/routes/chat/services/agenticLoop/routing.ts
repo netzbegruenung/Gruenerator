@@ -611,9 +611,10 @@ export function compoundGenerationKind(
   const t = orderText(raw ?? '');
   // A NAMED generation intent with a research signal is a compound turn of its
   // kind. Without the signal it is a pure order: it takes the same order test as
-  // the prose intents below and runs in the loop, where the tool runs before the
-  // answer (`runOrderedArtifact`, #5456). Its single-pass dispatcher stays the
-  // door while the loop is off (`loop_disabled`).
+  // the prose intents below and runs in the loop (#5456), where the model calls
+  // the tool and `ensureOwedTools` builds it after the stream if it did not
+  // (#6169). Its single-pass dispatcher stays the door while the loop is off
+  // (`loop_disabled`).
   const named = isCompoundGenerationIntent(intent)
     ? (ARTIFACT_KINDS.find((k) => k.intent === intent)?.id ?? null)
     : null;
@@ -662,18 +663,6 @@ export function compoundGenerationKind(
     return kind;
   }
   return null;
-}
-
-/**
- * A pure artefact order: the kind is ordered and the order carries no research
- * signal. The loop then runs the tool before the answer (`runOrderedArtifact`)
- * instead of asking the model for its arguments.
- */
-export function isPureArtifactOrder(
-  kind: CompoundGenerationKind | null | undefined,
-  raw: string
-): boolean {
-  return kind != null && !looksLikeCompoundGeneration(orderText(raw));
 }
 
 /** Die Intents ohne eigenen Dispatcher, auf denen ein genanntes Sharepic sein Werkzeug montiert. */

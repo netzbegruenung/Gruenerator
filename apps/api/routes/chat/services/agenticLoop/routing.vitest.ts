@@ -10,7 +10,6 @@ import {
   hasDocumentContextEditTool,
   isDocumentContextEditAllowed,
   compoundGenerationKind,
-  isPureArtifactOrder,
   decideRunAgentic,
   resolveEditorSurfaceKind,
   decideEditToolLoop,
@@ -941,11 +940,6 @@ describe('compoundGenerationKind', () => {
   it('runs a pure order in the loop (#5456)', () => {
     expect(compoundGenerationKind('create_sheet', 'Erstelle eine Tabelle zu Solarenergie')).toBe(
       'sheet'
-    );
-    expect(isPureArtifactOrder('sheet', 'Erstelle eine Tabelle zu Solarenergie')).toBe(true);
-    // A research signal makes it a compound turn: the tool runs after the research.
-    expect(isPureArtifactOrder('sheet', 'Recherchiere die Zahlen und erstelle eine Tabelle')).toBe(
-      false
     );
   });
 
