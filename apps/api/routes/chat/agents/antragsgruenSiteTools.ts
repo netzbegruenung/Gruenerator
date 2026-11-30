@@ -44,6 +44,20 @@ const log = createLogger('antragsgruenSiteTools');
 
 export const ANTRAGSGRUEN_SITE_TOOL = 'antragsgruen_seite_anlegen';
 
+/**
+ * Was die Person nach dem Anlegen tun muss. Nach dem Klick auf die Karte läuft
+ * kein Modell-Turn mehr — das Modell schreibt diese Schritte deshalb schon zur
+ * Karte. Sie stehen hier und nicht nur im Rezept, weil das Modell das Rezept
+ * oft nicht lädt. Menünamen wie in Antragsgrün.
+ */
+export const SITE_NEXT_STEPS = [
+  'Die Mail von Antragsgrün öffnen (auch im Spam-Ordner nachsehen), auf der Seite mit E-Mail und Passwort einloggen und unter „Account" → „Passwort ändern" ein eigenes Passwort setzen.',
+  'Unter „Einstellungen" den Antragsschluss festlegen („Antragstypen bearbeiten", Bereich „Antragsschluss / Zeiträume") und die Angaben unter „Diese Veranstaltung / Programmdiskussion" prüfen.',
+  'Impressum und Kontakt ergänzen: dort stehen bisher nur der Name der Gliederung und der Name der Person, keine E-Mail-Adresse.',
+  'Unter „Login / Benutzer*innen / Admins" festlegen, wer sich einloggen darf; bei Bedarf das Grüne-Netz-Login zuschalten.',
+  'Zum Schluss in den Veranstaltungs-Einstellungen „Wartungsmodus aktiv" abwählen. Bis dahin sehen nur Admins die Seite.',
+] as const;
+
 /** Ein Tagesordnungspunkt im Werkzeug; `toAgenda` macht daraus den Eintrag für Antragsgrün. */
 const AGENDA_ITEM = z.object({
   code: z.string().max(20).optional().describe('z. B. „1." oder „TOP 3"'),
@@ -84,7 +98,8 @@ export interface SiteToolDeps {
   host: string;
   isAvailable: (subdomain: string) => Promise<boolean>;
   sitesOrderedBy: (userId: string) => Promise<number>;
-  hasInviteeEmail: (userId: string) => Promise<boolean>;
+  /** Adresse des Kontos, an die Antragsgrün die Zugangsdaten schickt; `null` ohne zustellbare. */
+  inviteeEmail: (userId: string) => Promise<string | null>;
 }
 
 /** Ohne Zugangsdaten des Grünerator-Kontos wird das Werkzeug nicht montiert. */
@@ -99,7 +114,7 @@ function defaultDeps(): SiteToolDeps {
     isAvailable: (subdomain) =>
       config ? isSubdomainAvailable(new FormClient(), config, subdomain) : Promise.resolve(false),
     sitesOrderedBy,
-    hasInviteeEmail: async (userId) => (await deliverableContactOf(userId)) !== null,
+    inviteeEmail: async (userId) => (await deliverableContactOf(userId))?.email ?? null,
   };
 }
 
@@ -113,9 +128,9 @@ export function makeAntragsgruenSiteTool(
 
 NUTZE NUR, wenn die Person ausdrücklich eine Antragsgrün-Seite (bzw. ein „Antragsgrün" oder Antragstool) für ihre Versammlung angelegt haben will. NICHT für Fragen zu bestehenden Anträgen (dafür 'antragsgruen').
 
-Frage vorher nach, was fehlt: Titel der Versammlung, Name der Gliederung (z. B. „GRÜNE KV Köln") und die gewünschte Adresse. Die Adresse (subdomain) ist klein geschrieben, 3–40 Zeichen, nur a–z, 0–9 und Bindestrich, z. B. „kv-koeln-kmv27" — Umlaute umschreiben. Das Werkzeug zeigt eine Karte zur Bestätigung; kündige nichts als angelegt an, solange die Person nicht bestätigt hat.
+Frage vorher nach, was fehlt: Titel der Versammlung, Name der Gliederung (z. B. „GRÜNE KV Köln") und die gewünschte Adresse. Die Adresse (subdomain) ist klein geschrieben, 3–40 Zeichen, nur a–z, 0–9 und Bindestrich, z. B. „kv-koeln-kmv27" — Umlaute umschreiben. Das Werkzeug zeigt eine Karte zur Bestätigung. Nach dem Klick antwortest du nicht mehr — schreib deshalb in DIESER Antwort, zur Karte, alles, was die Person wissen muss: dass die Seite entsteht, sobald sie bestätigt (nie „ist angelegt"), an welche Adresse Antragsgrün die Zugangsdaten schickt und die nächsten Schritte aus dem Ergebnis des Werkzeugs (\`naechste_schritte\`) als nummerierte Liste.
 
-Ablauf, Fehlerfälle und die nächsten Schritte danach: Rezept „antragsgruen-seite" (über rezept_laden).`,
+Fehlerfälle und weitere Werkzeuge (Tagesordnung, Anträge): Rezept „antragsgruen-seite" (über rezept_laden).`,
     inputSchema: z.object({
       title: z.string().min(3).max(120).describe('Titel der Versammlung, z. B. „KMV Köln 2027"'),
       organization: z.string().min(2).max(120).describe('Gliederung, z. B. „GRÜNE KV Köln"'),
@@ -142,7 +157,8 @@ Ablauf, Fehlerfälle und die nächsten Schritte danach: Rezept „antragsgruen-s
           error: `Die Person hat schon ${MAX_SITES_PER_USER} Antragsgrün-Seiten über den Grünerator angelegt; mehr gehen nicht.`,
         };
       }
-      if (!(await deps.hasInviteeEmail(userId))) {
+      const inviteeEmail = await deps.inviteeEmail(userId);
+      if (!inviteeEmail) {
         return {
           error:
             'Das Konto der Person hat keine gültige E-Mail-Adresse, an die Antragsgrün einladen könnte.',
@@ -184,11 +200,17 @@ Ablauf, Fehlerfälle und die nächsten Schritte danach: Rezept „antragsgruen-s
         { key: 'Titel', value: payload.title },
         { key: 'Gliederung', value: payload.organization },
         { key: 'Adresse', value: `${subdomain}.${deps.host}` },
+        { key: 'Zugangsdaten an', value: inviteeEmail },
         ...(agenda ? [{ key: 'Tagesordnung', value: agendaLine(agenda) }] : []),
       ]);
-      const note = `Bestätigung zum Anlegen der Antragsgrün-Seite „${payload.title}" (${subdomain}.${deps.host}) angefordert. Erst nach dem Klick auf „Anlegen" entsteht die Seite.`;
+      const note = `Bestätigung zum Anlegen der Antragsgrün-Seite „${payload.title}" (${subdomain}.${deps.host}) angefordert. Erst nach dem Klick auf „Anlegen" entsteht die Seite. Antragsgrün (nicht der Grünerator) schickt dann Login und Passwort an ${inviteeEmail}, die Adresse des Grünerator-Kontos. Nach dem Klick antwortest du nicht mehr: schreib jetzt, zur Karte, die Adresse und die nächsten Schritte.`;
       groundNote(sourceRegistry, 'Antragsgrün-Seite anlegen', note);
-      return { ok: true, note };
+      return {
+        ok: true,
+        note,
+        zugangsdaten_an: inviteeEmail,
+        naechste_schritte: SITE_NEXT_STEPS,
+      };
     },
   });
 }
