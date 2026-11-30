@@ -21,7 +21,6 @@ import {
 import { useState, memo } from 'react';
 
 import { confirmChatAction } from '../../lib/confirmAction';
-import { MarkdownContent } from '../MarkdownContent';
 
 import type { ConfirmActionData, ConfirmActionType } from '../../types/messageMetadata';
 
@@ -84,7 +83,6 @@ export const ConfirmActionCard = memo(function ConfirmActionCard({
 }) {
   const [status, setStatus] = useState<CardStatus>('idle');
   const [resultUrl, setResultUrl] = useState<string | null>(null);
-  const [resultMessage, setResultMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
@@ -104,7 +102,6 @@ export const ConfirmActionCard = memo(function ConfirmActionCard({
     if (outcome.status === 'confirmed' && GROUP_LIST_CHANGING_TYPES.has(action.type)) {
       void queryClient.invalidateQueries({ queryKey: GROUPS_QUERY_KEY });
     }
-    if (outcome.status === 'confirmed') setResultMessage(outcome.message);
     if (outcome.status === 'confirmed' && outcome.url) {
       // /document/<id> is the API's canonical path; the web office route is /office/<id>.
       setResultUrl(
@@ -117,52 +114,6 @@ export const ConfirmActionCard = memo(function ConfirmActionCard({
   }
 
   if (status === 'confirmed') {
-    const openLabel =
-      action.type === 'modify_board'
-        ? 'Board öffnen'
-        : action.type === 'create_antragsgruen_site'
-          ? 'Seite öffnen'
-          : action.type === 'create_antragsgruen_motion'
-            ? 'Antrag öffnen'
-            : action.type === 'set_antragsgruen_agenda'
-              ? 'Tagesordnung öffnen'
-              : action.type === 'create_recurring_task'
-                ? 'Aufgaben öffnen'
-                : action.type === 'create_user_agent'
-                  ? 'Grünerator-Agent öffnen'
-                  : GROUP_ACTION_TYPES.has(action.type)
-                    ? 'Projekt öffnen'
-                    : NOTEBOOK_ACTION_TYPES.has(action.type)
-                      ? 'Notebook öffnen'
-                      : 'Dokument öffnen';
-    const openLink = resultUrl && (
-      <a
-        href={resultUrl}
-        {...(/^https?:\/\//.test(resultUrl)
-          ? { target: '_blank', rel: 'noopener noreferrer' }
-          : {})}
-        className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-sm text-white hover:bg-primary/90 transition-colors"
-      >
-        {openLabel}
-        <ArrowRight className="h-3.5 w-3.5" />
-      </a>
-    );
-    // Mit Ergebnistext: die Antwort des Servers als Karte, der Link als Knopf darunter.
-    // Ohne: die knappe Pille wie bisher.
-    if (resultMessage) {
-      return (
-        <div className="my-5 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3">
-          <div className="flex items-center gap-1.5 mb-2">
-            <Check className="h-4 w-4 text-primary flex-shrink-0" />
-            <span className="text-sm font-medium text-foreground">{action.title}</span>
-          </div>
-          <div className="prose prose-sm max-w-none text-foreground">
-            <MarkdownContent content={resultMessage} />
-          </div>
-          {openLink && <div className="mt-3">{openLink}</div>}
-        </div>
-      );
-    }
     return (
       <div className="my-2 text-sm">
         <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/5 px-2.5 py-1">
@@ -178,7 +129,23 @@ export const ConfirmActionCard = memo(function ConfirmActionCard({
                   : {})}
                 className="inline-flex items-center gap-1 text-primary hover:text-primary/80 transition-colors"
               >
-                {openLabel}
+                {action.type === 'modify_board'
+                  ? 'Board öffnen'
+                  : action.type === 'create_antragsgruen_site'
+                    ? 'Seite öffnen'
+                    : action.type === 'create_antragsgruen_motion'
+                      ? 'Antrag öffnen'
+                      : action.type === 'set_antragsgruen_agenda'
+                        ? 'Tagesordnung öffnen'
+                        : action.type === 'create_recurring_task'
+                          ? 'Aufgaben öffnen'
+                          : action.type === 'create_user_agent'
+                            ? 'Grünerator-Agent öffnen'
+                            : GROUP_ACTION_TYPES.has(action.type)
+                              ? 'Projekt öffnen'
+                              : NOTEBOOK_ACTION_TYPES.has(action.type)
+                                ? 'Notebook öffnen'
+                                : 'Dokument öffnen'}
                 <ArrowRight className="h-3 w-3" />
               </a>
             </>

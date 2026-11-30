@@ -7,9 +7,7 @@ import { useChatConfigStore } from '../stores/chatConfigStore';
 import type { ConfirmActionData } from '../types/messageMetadata';
 
 export type ConfirmActionOutcome =
-  // `message`: der Ergebnistext des Servers. Er steht auch im Thread, aber erst
-  // nach dem Neuladen — ohne ihn sähe die Person nur „erledigt".
-  | { status: 'confirmed'; url: string | null; message: string | null }
+  | { status: 'confirmed'; url: string | null }
   | { status: 'rejected' }
   | { status: 'expired' }
   | { status: 'error'; message: string };
@@ -39,12 +37,8 @@ export async function confirmChatAction(
 
     if (!confirmed) return { status: 'rejected' };
 
-    const data = (await response.json()) as { url?: unknown; message?: unknown };
-    return {
-      status: 'confirmed',
-      url: typeof data.url === 'string' ? data.url : null,
-      message: typeof data.message === 'string' && data.message.trim() ? data.message : null,
-    };
+    const data = (await response.json()) as { url?: unknown };
+    return { status: 'confirmed', url: typeof data.url === 'string' ? data.url : null };
   } catch {
     return { status: 'error', message: 'Verbindungsfehler. Bitte versuche es erneut.' };
   }
