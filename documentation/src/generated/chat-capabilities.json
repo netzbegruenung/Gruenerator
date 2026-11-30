@@ -536,6 +536,14 @@
       "audience": "de-DE"
     },
     {
+      "command": "@presse-sachsen",
+      "title": "PM Sachsen",
+      "description": "Pressemitteilung im Namen der Grünen Sachsen. Nutzen statt der allgemeinen Pressemitteilung, wenn für den Landesverband Sachsen geschrieben wird.",
+      "avatar": "📰",
+      "category": "presse",
+      "audience": "de-DE"
+    },
+    {
       "command": "@presse-sachsen-anhalt-partei",
       "title": "PM Sachsen-Anhalt (Partei)",
       "description": "Pressemitteilung von BÜNDNIS 90/DIE GRÜNEN Sachsen-Anhalt. Nutzen statt der allgemeinen Pressemitteilung, wenn für den Landesverband Sachsen-Anhalt geschrieben wird.",
@@ -564,6 +572,14 @@
       "title": "Insta Saarland",
       "description": "Instagram-Post im Stil der Grünen Saarland. Nutzen statt des allgemeinen Instagram-Rezepts, wenn für den Landesverband Saarland geschrieben wird.",
       "avatar": "⚒️",
+      "category": "social",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@insta-sachsen",
+      "title": "Insta Sachsen",
+      "description": "Instagram-Post im Namen der Grünen Sachsen. Nutzen statt des allgemeinen Instagram-Rezepts, wenn für den Landesverband Sachsen geschrieben wird.",
+      "avatar": "📸",
       "category": "social",
       "audience": "de-DE"
     },
@@ -667,6 +683,14 @@
       "command": "@buerger-saarland",
       "title": "Bürger*innen-Mail Saarland",
       "description": "Antwort-E-Mail auf eine Bürger*innenanfrage im Namen der Grünen Saarland. Nutzen statt der allgemeinen Bürger*innen-Mail, wenn für den Landesverband Saarland geantwortet wird.",
+      "avatar": "✉️",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@buerger-sachsen",
+      "title": "Bürger*innen-Mail Sachsen",
+      "description": "Antwort-E-Mail auf eine Bürger*innenanfrage im Namen der Grünen Sachsen. Nutzen statt der allgemeinen Bürger*innen-Mail, wenn für die Grünen Sachsen geantwortet wird.",
       "avatar": "✉️",
       "category": "dokumente",
       "audience": "de-DE"
@@ -784,6 +808,14 @@
       "audience": "de-DE"
     },
     {
+      "command": "@wahlpruefstein-sachsen",
+      "title": "Wahlprüfsteine Sachsen",
+      "description": "Beantwortet Fragenkataloge von Verbänden Frage für Frage für die Grünen Sachsen. Nutzen statt der allgemeinen Wahlprüfsteine, wenn für den Landesverband Sachsen geantwortet wird.",
+      "avatar": "📋",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
       "command": "@wahlpruefstein-sachsen-anhalt",
       "title": "Wahlprüfsteine Sachsen-Anhalt",
       "description": "Beantwortet Fragenkataloge von Verbänden Frage für Frage für die Grünen Sachsen-Anhalt. Nutzen statt der allgemeinen Wahlprüfsteine, wenn für den Landesverband Sachsen-Anhalt geantwortet wird.",
@@ -864,6 +896,14 @@
       "audience": "de-DE"
     },
     {
+      "command": "@beschluss-sachsen",
+      "title": "Beschlussantrag Sachsen",
+      "description": "Beschlussantrag in der Beschlusssprache der Grünen Sachsen. Nutzen statt des Leitantrags, wenn ein Antrag für den Landesverband Sachsen geschrieben wird.",
+      "avatar": "📜",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
       "command": "@beschluss-sachsen-anhalt",
       "title": "Beschlussantrag Sachsen-Anhalt",
       "description": "Beschlussantrag in der Beschlusssprache der Grünen Sachsen-Anhalt. Nutzen statt des Leitantrags, wenn ein Antrag für den Landesverband Sachsen-Anhalt geschrieben wird.",
@@ -899,6 +939,14 @@
       "command": "@wahlprogramm-brandenburg",
       "title": "Wahlprogramm Brandenburg",
       "description": "Fundstellen und Wortlaut aus dem Wahlprogramm der Grünen Brandenburg. Nutzen, wenn gefragt wird, was das Programm in Brandenburg zu einem Thema sagt.",
+      "avatar": "📘",
+      "category": "recherche",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@wahlprogramm-sachsen",
+      "title": "Wahlprogramm Sachsen",
+      "description": "Fundstellen und Wortlaut aus dem Wahlprogramm der Grünen Sachsen. Nutzen, wenn gefragt wird, was das Programm in Sachsen zu einem Thema sagt.",
       "avatar": "📘",
       "category": "recherche",
       "audience": "de-DE"
@@ -1122,6 +1170,15 @@
       "title": "Grüne Saarland",
       "description": "Presse, Artikel und Parteitagsbeschlüsse Saarland",
       "avatar": "🏭",
+      "category": "landesebene",
+      "audience": "de-DE"
+    },
+    {
+      "id": "sachsen-notebook",
+      "mention": "@sachsen",
+      "title": "Grüne Sachsen",
+      "description": "Presse, Beschlüsse und Landtagswahlprogramm 2024 Sachsen",
+      "avatar": "🌳",
       "category": "landesebene",
       "audience": "de-DE"
     },
