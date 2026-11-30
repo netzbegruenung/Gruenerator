@@ -22,6 +22,7 @@ import {
   stripToolControlTokens,
   containsBrokenJsonPayload,
   createControlTokenFilter,
+  createStrayPunctuationStepFilter,
 } from './outputSanity.js';
 
 describe('looksCutOff', () => {
@@ -991,5 +992,46 @@ describe('stripPhantomToolFailure', () => {
     'Das Tool hat gut funktioniert.',
   ])('lässt stehen: %s', (sentence) => {
     expect(stripPhantomToolFailure(sentence, { stepCount: 0 }).removed).toEqual([]);
+  });
+});
+
+/**
+ * #6164: nach einem Werkzeugaufruf bestand der Text des nächsten Schritts aus
+ * einem einzigen `}` — der Chat zeigte es als eigene Zeile.
+ */
+describe('createStrayPunctuationStepFilter', () => {
+  it('drops a step whose text is only a leftover brace', () => {
+    const f = createStrayPunctuationStepFilter();
+    expect(f.push('\n')).toBe('');
+    expect(f.push('}')).toBe('');
+    expect(f.endStep()).toEqual({ emit: '', dropped: '\n}' });
+  });
+
+  it('passes a step through unchanged once a letter arrives', () => {
+    const f = createStrayPunctuationStepFilter();
+    expect(f.push('[')).toBe('');
+    expect(f.push('Seite öffnen](https://x.de)')).toBe('[Seite öffnen](https://x.de)');
+    expect(f.push('}')).toBe('}');
+    expect(f.endStep()).toEqual({ emit: '', dropped: '' });
+  });
+
+  it('keeps a JSON answer that carries a key', () => {
+    const f = createStrayPunctuationStepFilter();
+    expect(f.push('{"')).toBe('');
+    expect(f.push('titel": "KMV"}')).toBe('{"titel": "KMV"}');
+  });
+
+  it('keeps whitespace between steps, it separates paragraphs', () => {
+    const f = createStrayPunctuationStepFilter();
+    expect(f.push('\n\n')).toBe('');
+    expect(f.endStep()).toEqual({ emit: '\n\n', dropped: '' });
+  });
+
+  it('starts fresh in the next step', () => {
+    const f = createStrayPunctuationStepFilter();
+    f.push('Text.');
+    f.endStep();
+    expect(f.push('}')).toBe('');
+    expect(f.endStep().dropped).toBe('}');
   });
 });
