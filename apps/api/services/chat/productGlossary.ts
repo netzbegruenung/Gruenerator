@@ -166,7 +166,7 @@ export const PRODUCT_GLOSSARY = [
     terms: /\b(app|handy|smartphone|iphone|ipad|android)\b/i,
     routes: null,
     definition:
-      'Die Grünerator-App gibt es für Android (Google Play) und iPhone/iPad (TestFlight); sonst läuft alles im Browser unter gruenerator.eu.',
+      'Die Grünerator-App gibt es für Android (Google Play) und iPhone/iPad (App Store); sonst läuft alles im Browser unter gruenerator.eu.',
     docsPath: '/docs/guides/experimentell/android-app-installieren',
   },
   {
