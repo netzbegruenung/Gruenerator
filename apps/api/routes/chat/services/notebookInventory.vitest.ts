@@ -36,9 +36,7 @@ describe('renderSourceInventory', () => {
   });
 
   it('caps the inventory and keeps the total', () => {
-    const block = renderSourceInventory([
-      { notebookId: NB, total: 45, items: items(INVENTORY_PROMPT_LIMIT) },
-    ]);
+    const block = renderSourceInventory([{ notebookId: NB, total: 45, items: items(45) }]);
     expect(block).toContain(`45 Quellen, hier die ersten ${INVENTORY_PROMPT_LIMIT} nach Name`);
     expect(block.match(/^- Quelle /gm)).toHaveLength(INVENTORY_PROMPT_LIMIT);
   });
@@ -60,6 +58,7 @@ describe('loadInventory', () => {
       sources
     );
     expect(sources).toHaveBeenCalledTimes(2);
+    expect(sources).toHaveBeenCalledWith(NB, 'user-1', null);
     expect(sources).not.toHaveBeenCalledWith('berlin-system', expect.anything(), expect.anything());
     expect(lists).toHaveLength(1);
     expect(lists[0]!.notebookId).toBe(NB);
