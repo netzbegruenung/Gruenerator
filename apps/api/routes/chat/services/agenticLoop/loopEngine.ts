@@ -28,7 +28,11 @@ import { buildAiTelemetry } from '../../../../services/telemetry/langfuseTelemet
 import { recordDecision } from '../../../../utils/decisionJournal.js';
 import { createLogger } from '../../../../utils/logger.js';
 import { reportBackgroundError } from '../../../../utils/reportBackgroundError.js';
-import { createControlTokenFilter, stripToolControlTokens } from '../outputSanity.js';
+import {
+  createControlTokenFilter,
+  createStrayPunctuationStepFilter,
+  stripToolControlTokens,
+} from '../outputSanity.js';
 import {
   modelNameOfModel,
   prefillAllowanceForModel,
@@ -1444,6 +1448,18 @@ async function drain(
   let stalled = false;
   let echoCut = false;
   const degeneration = createDegenerationGuard();
+  // Ein Schritt, dessen Text nur ein `}` ist, erreicht den Draht nicht (#6164).
+  const stray = createStrayPunctuationStepFilter();
+  const endStep = () => {
+    const { emit, dropped } = stray.endStep();
+    if (emit.length > 0) {
+      text += emit;
+      onText(emit);
+    }
+    if (dropped.length > 0) {
+      log.warn(`[Engine] dropped punctuation-only step text ${JSON.stringify(dropped)}`);
+    }
+  };
   const iterator = result.stream[Symbol.asyncIterator]();
   let reasoningSince: number | null = null;
   let reasoningOverrun = false;
@@ -1501,14 +1517,16 @@ async function drain(
       if (part.type === 'reasoning-delta' && part.text != null && part.text.length > 0) {
         onReasoning(part.text);
       } else if (part.type === 'text-delta' && part.text != null && part.text.length > 0) {
-        text += part.text;
-        onText(part.text);
+        const delta = stray.push(part.text);
+        if (delta.length === 0) continue;
+        text += delta;
+        onText(delta);
         // The writer started copying the source register out of its prompt
         // (#5409). What came before is the finished answer: stop pulling, keep
         // it, and report a clean stop — the caller replaces what the wire saw.
         // A marker split across two deltas is still found: the search reaches
         // back past the start of this one.
-        const echoAt = findSourceEchoCut(text, text.length - part.text.length - ECHO_LOOKBACK);
+        const echoAt = findSourceEchoCut(text, text.length - delta.length - ECHO_LOOKBACK);
         if (echoAt != null) {
           log.warn(
             `[Engine] writer is copying the source register after ${text.length} chars — stopping the stream, keeping ${echoAt}`
@@ -1545,6 +1563,8 @@ async function drain(
           void Promise.resolve(iterator.return?.()).catch(() => {});
           break;
         }
+      } else if (part.type === 'finish-step') {
+        endStep();
       } else if (part.type === 'finish') {
         finishReason = part.finishReason ?? null;
       }
@@ -1552,6 +1572,8 @@ async function drain(
   } finally {
     idle?.clear();
   }
+  // Ein Strom ohne `finish-step` (Stillstand, Testattrappe) hält sonst seinen Rest.
+  endStep();
   // Anything but a clean stop means the upstream cut the generation short:
   // `length` (an output cap — the answer paths set none, so this would be the
   // provider's own), `content-filter`, `error` or `other`. Previously only
