@@ -793,10 +793,13 @@ System-Notebooks: notebookId ist der Sammlungsschlüssel aus notebooks action="l
   async function resolveSourceArg(
     collection: NotebookCollection,
     userId: string,
-    args: ToolArgs
+    input: ToolArgs
   ): Promise<{ args: ToolArgs } | { error: string; sources?: unknown }> {
-    const needsSource = args.action === 'outline' || args.action === 'read';
-    const wanted = args.sourceId?.trim();
+    const needsSource = input.action === 'outline' || input.action === 'read';
+    // The prompt lists sources as `ref <id>: <title>`; planners copy the label into
+    // the value (#6137), and the identical retry is then blocked as a duplicate.
+    const wanted = input.sourceId?.trim().replace(/^ref(?:\s*:\s*|\s+)/i, '') || undefined;
+    const args = wanted && wanted !== input.sourceId ? { ...input, sourceId: wanted } : input;
     if (!wanted && !needsSource) return { args };
     if (wanted && (await deps.helper.isDocumentInCollection(collection.id, wanted))) {
       return { args };
