@@ -2147,6 +2147,48 @@ describe('artifact briefs carry the conversation', () => {
     expect(brief.indexOf('AUFTRAG:')).toBeGreaterThan(brief.indexOf('Cooling Zones'));
   });
 
+  it('hands a deck the numbers tabelle_auswerten computed this turn (#6169)', async () => {
+    runDocGeneration.mockResolvedValue({
+      documentId: 'd4',
+      title: 'Umfrage',
+      subtype: 'presentations' as const,
+      url: '/office/d4',
+    });
+    const computed = {
+      operation: 'Berechnung',
+      entries: [],
+      summary: 'Zufrieden: 62 von 140 (44,3 %)',
+    };
+    const deck = (over: Partial<ChatGraphState>) =>
+      makeCreateDocTool({
+        kind: 'presentation',
+        sse: fakeSse([]) as Parameters<typeof makeCreateDocTool>[0]['sse'],
+        state: stateWith([{ role: 'user', content: 'Werte die Umfrage aus' }], {
+          attachmentContext: 'Antwort;Note\nja;2\nnein;4',
+          ...over,
+        }),
+        req: {} as Parameters<typeof makeCreateDocTool>[0]['req'],
+      });
+
+    await exec(deck({ computedResult: computed, computedResultFresh: true }), {
+      prompt: 'Präsentation zur Umfrage',
+    });
+    const brief = (runDocGeneration.mock.calls[0]?.[0] as { userContent: string }).userContent;
+    expect(brief).toContain('BERECHNETES ERGEBNIS');
+    expect(brief).toContain('62 von 140 (44,3 %)');
+    // The raw table stays (quotes, labels), and the order is still last.
+    expect(brief).toContain('ja;2');
+    expect(brief.indexOf('AUFTRAG:')).toBeGreaterThan(brief.indexOf('62 von 140'));
+
+    // A result forwarded from an earlier turn is no basis for this deck.
+    runDocGeneration.mockClear();
+    await exec(deck({ computedResult: computed, computedResultFresh: false }), {
+      prompt: 'Präsentation zur Umfrage',
+    });
+    const stale = (runDocGeneration.mock.calls[0]?.[0] as { userContent: string }).userContent;
+    expect(stale).not.toContain('BERECHNETES ERGEBNIS');
+  });
+
   it('keeps the sources block alongside the transcript', async () => {
     runDocGeneration.mockResolvedValue({
       documentId: 'd2',

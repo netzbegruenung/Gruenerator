@@ -62,7 +62,7 @@ import { LOOP_CLIENT_TOOLS } from './clientToolRegistry.js';
 import { editedArtifactKinds, guardedArtifactKinds } from './editedArtifacts.js';
 import { createTurnClocks, resolveBudget } from './loopBudget.js';
 import { runAgenticLoop, TurnSuspendedError, type AnswerReplacement } from './loopEngine.js';
-import { createEnsureOwedTools, runOrderedArtifact } from './loopGuarantees.js';
+import { createEnsureOwedTools } from './loopGuarantees.js';
 import { MAX_SOURCES } from './loopGuards.js';
 import { resolveLoopLanes } from './loopLanes.js';
 import { createAnswerEmitter } from './loopSse.js';
@@ -71,7 +71,7 @@ import { ingestNamedPages } from './namedPageDocuments.js';
 import { buildUncoveredTermNote } from './questionTermCoverage.js';
 import { type RecipeRegistry } from './recipeRegistry.js';
 import { createRerankDegradedHook } from './rerankWarning.js';
-import { isPureArtifactOrder, rewritesSuppliedText } from './routing.js';
+import { rewritesSuppliedText } from './routing.js';
 import { createSecondArtifactGate } from './secondArtifact.js';
 import { createSourceRegistry } from './sourceRegistry.js';
 import {
@@ -610,13 +610,6 @@ export async function streamAgenticResponse(
       onWarn: (m: string) => log.warn(m),
     };
     const ensureOwedTools = createEnsureOwedTools(guaranteeContext);
-    // A pure order builds its artefact before the stream; the model only writes.
-    const orderedArtifactReplay = isPureArtifactOrder(
-      finalState.compoundGenerationKind,
-      lastUserText
-    )
-      ? await runOrderedArtifact(guaranteeContext)
-      : [];
 
     const lanes = resolveLoopLanes({
       resolution,
@@ -682,11 +675,7 @@ export async function streamAgenticResponse(
           : ''),
       // The reconstructed tool-call/result history goes in front of the
       // previous answer, where those calls happened (`spliceToolReplay`).
-      messages: [
-        ...spliceToolReplay(turnMessages, toolReplayMessages),
-        ...resumeReplayMessages,
-        ...orderedArtifactReplay,
-      ],
+      messages: [...spliceToolReplay(turnMessages, toolReplayMessages), ...resumeReplayMessages],
       // The repair writer runs WITHOUT tools — it gets the plain history. Feeding
       // it the replay made it imitate the tool-call pattern in prose instead of
       // answering (live: the entire answer was "Let's perform web_search.").
