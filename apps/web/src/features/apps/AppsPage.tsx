@@ -15,7 +15,7 @@ import { HiCheck, HiClipboardCopy, HiExternalLink } from 'react-icons/hi';
 import { getDocsUrl } from '../../utils/docsUrl';
 import { getVisitorDevice, type VisitorDevice } from '../../utils/platform';
 
-import { PLAY_STORE_URL, STORE_URLS, TESTFLIGHT_URL, type DeviceId } from './storeLinks';
+import { APP_STORE_URL, PLAY_STORE_URL, STORE_URLS, type DeviceId } from './storeLinks';
 
 /**
  * Aus dem eigenen Host abgeleitet, damit Beta die Beta-Adresse anzeigt statt
@@ -36,7 +36,7 @@ const DEVICE_NAMES: Record<DeviceId, string> = {
 };
 
 const DEVICE_CTAS: Record<DeviceId, string> = {
-  ios: 'Beta über TestFlight laden',
+  ios: 'Im App Store öffnen',
   android: 'Bei Google Play öffnen',
 };
 
@@ -102,7 +102,7 @@ const Hero = ({ device }: { device: VisitorDevice }) => {
         <p className="mt-2 max-w-md text-sm text-grey-600 dark:text-grey-400 sm:text-base">
           {device
             ? 'Direkt loslegen — die passende App für dieses Gerät.'
-            : 'Die App gibt es für iPhone und iPad (TestFlight-Beta) sowie Android. Scanne den QR-Code oder öffne die Seite auf deinem Mobilgerät.'}
+            : 'Die App gibt es für iPhone und iPad im App Store sowie für Android bei Google Play. Scanne den QR-Code oder öffne die Seite auf deinem Mobilgerät.'}
         </p>
 
         <div className="mt-5 flex flex-wrap gap-2.5">
@@ -132,9 +132,9 @@ const Hero = ({ device }: { device: VisitorDevice }) => {
                 variant="brand-outline"
                 size="lg"
                 className="gap-2"
-                aria-label="iPhone & iPad: Beta über TestFlight laden"
+                aria-label="iPhone- und iPad-App im App Store öffnen"
               >
-                <a href={TESTFLIGHT_URL} target="_blank" rel="noopener noreferrer">
+                <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer">
                   <FaApple className="text-lg" />
                   iPhone & iPad
                 </a>
@@ -218,21 +218,17 @@ const AppCardsGrid = ({ device }: { device: VisitorDevice }) => (
   <div className="mb-12 grid grid-cols-1 gap-4 sm:grid-cols-2">
     <AppCard
       title="iOS"
-      sub="TestFlight · Beta · ab iOS/iPadOS 16.4"
+      sub="App Store · ab iOS/iPadOS 16.4"
       icon={<FaApple className="text-[26px]" />}
       detected={device === 'ios'}
-      qrUrl={TESTFLIGHT_URL}
+      qrUrl={APP_STORE_URL}
     >
       <div className="flex flex-col gap-1.5">
         <Button asChild variant={device === 'ios' ? 'brand' : 'brand-outline'}>
-          <a href={TESTFLIGHT_URL} target="_blank" rel="noopener noreferrer">
-            Über TestFlight
+          <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer">
+            Im App Store
           </a>
         </Button>
-        <p className="text-xs text-grey-500">
-          Installiere zuerst Apples kostenlose TestFlight-App und nimm danach die öffentliche
-          Beta-Einladung an.
-        </p>
         <a
           href={`${getDocsUrl()}/docs/guides/experimentell/iphone-ipad-app-installieren`}
           target="_blank"
