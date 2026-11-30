@@ -23,6 +23,7 @@ async function openMenu(readOnly: boolean) {
       onOpenSettings={noop}
       onOpenActivity={noop}
       onDuplicate={noop}
+      onExport={noop}
       onOpenFullSettings={noop}
       isFavourite={false}
       onToggleFavourite={noop}
@@ -37,6 +38,8 @@ describe('BoardDropdown read-only', () => {
     const items = await openMenu(true);
     expect(items).toContain('Board duplizieren');
     expect(items).toContain('Aktivität anzeigen');
+    expect(items).toContain('Als Deck-JSON exportieren');
+    expect(items).toContain('Als CSV exportieren');
     expect(items).not.toContain('Umbenennen');
     expect(items).not.toContain('Teilen');
     expect(items).not.toContain('Board-Einstellungen');
