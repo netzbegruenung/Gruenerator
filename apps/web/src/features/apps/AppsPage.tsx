@@ -230,7 +230,7 @@ const AppCardsGrid = ({ device }: { device: VisitorDevice }) => (
           </a>
         </Button>
         <a
-          href={`${getDocsUrl()}/docs/guides/experimentell/iphone-ipad-app-installieren`}
+          href={`${getDocsUrl()}/docs/guides/einrichten/iphone-ipad-app-installieren`}
           target="_blank"
           rel="noopener noreferrer"
           className="mt-1 inline-flex items-center gap-1.5 text-xs text-link underline underline-offset-2 hover:opacity-80"
@@ -255,7 +255,7 @@ const AppCardsGrid = ({ device }: { device: VisitorDevice }) => (
           </a>
         </Button>
         <a
-          href={`${getDocsUrl()}/docs/guides/experimentell/android-app-installieren`}
+          href={`${getDocsUrl()}/docs/guides/einrichten/android-app-installieren`}
           target="_blank"
           rel="noopener noreferrer"
           className="mt-1 inline-flex items-center gap-1.5 text-xs text-link underline underline-offset-2 hover:opacity-80"
@@ -326,7 +326,7 @@ const McpSection = () => {
       </div>
 
       <a
-        href={`${getDocsUrl()}/docs/guides/fortgeschrittene/gruenerator-mit-ki-chat-verbinden`}
+        href={`${getDocsUrl()}/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden`}
         target="_blank"
         rel="noopener noreferrer"
         className="mt-4 inline-flex items-center gap-1.5 text-sm text-link underline underline-offset-2 hover:opacity-80"

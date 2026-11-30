@@ -17,4 +17,4 @@ Unter einer Antwort öffnet das Dokument-Menü **Als Podcast anhören**. Der Gr�
 
 Der Podcast öffnet sich auf einer eigenen Player-Seite. Die MP3-Datei liegt zusätzlich als eigenes Audio in deiner **Mediathek** und bleibt dort, auch wenn du den Podcast selbst löschst. Ein gelöschter Podcast landet im [Papierkorb](./papierkorb.md).
 
-Willst du einen eigenen Text vorlesen lassen statt eines Gesprächs, nimm [Grünerator Voice](../guides/einsteigerinnen/text-vertonen.mdx).
+Willst du einen eigenen Text vorlesen lassen statt eines Gesprächs, nimm [Grünerator Voice](../guides/texte-dokumente/text-vertonen.mdx).
