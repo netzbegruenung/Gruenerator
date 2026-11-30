@@ -757,6 +757,10 @@ const standardRoutes: RouteConfig[] = [
     ),
   },
   {
+    path: '/gruene-sachsen',
+    component: lazy(() => Promise.resolve({ default: createRedirect('/notebooks/sachsen') })),
+  },
+  {
     path: '/gruene-hessen',
     component: lazy(() => Promise.resolve({ default: createRedirect('/notebooks/hessen') })),
   },

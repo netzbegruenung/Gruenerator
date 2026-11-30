@@ -54,19 +54,18 @@ export const LV_PR_SPECS = [
     themes:
       'Strukturwandel im Rheinischen Revier und Kohleausstieg 2030, Industrie und klimaneutrale Wirtschaft, Verkehrswende (Radverkehr, ÖPNV, Sanierung von Brücken und Schiene), Klimaanpassung und Hitzeschutz, Bildung und Kita, Kommunalfinanzen und Altschulden',
   },
-  // Sachsen vorerst auskommentiert (#3713), siehe `landesverbaende.ts`.
-  // {
-  //   // Kein korpus-basierter Agent: Sachsen hat noch keine indexierten PMs, also
-  //   // greift die Template-Variante. Beim Wechsel auf eine hand-getunte
-  //   // definitions/*.md muss dieser Eintrag weichen — sonst beschatten sich die
-  //   // beiden Definitionen unter demselben identifier.
-  //   lv: 'sachsen',
-  //   title: 'Sachsen',
-  //   codes: 'SN',
-  //   notebook: 'sachsen-notebook',
-  //   themes:
-  //     'Strukturwandel in der Lausitz und im Mitteldeutschen Revier, Demokratie und Schutz vor Rechtsextremismus, Bildung und Lehrkräftemangel, Mobilität im ländlichen Raum, sorbisches Leben und Kultur, Natur- und Klimaschutz (Erzgebirge, Elbe)',
-  // },
+  {
+    // Kein korpus-basierter Agent: Sachsen wird mit diesem PR erst indexiert,
+    // also greift die Template-Variante. Beim Wechsel auf eine hand-getunte
+    // definitions/*.md muss dieser Eintrag weichen.
+    lv: 'sachsen',
+    title: 'Sachsen',
+    codes: 'SN',
+    notebook: 'sachsen-notebook',
+    recipe: 'presse-sachsen',
+    themes:
+      'Strukturwandel in der Lausitz und im Mitteldeutschen Revier, Demokratie und Schutz vor Rechtsextremismus, Bildung und Lehrkräftemangel, Mobilität im ländlichen Raum, sorbisches Leben und Kultur, Natur- und Klimaschutz (Erzgebirge, Elbe)',
+  },
 ] as const satisfies ReadonlyArray<{
   lv: string;
   title: string;

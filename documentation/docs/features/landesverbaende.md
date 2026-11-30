@@ -57,6 +57,7 @@ Für diese Landesverbände gibt es eigene Rezept-Abkürzungen für **Pressemitte
 | Bayern                 | `@presse-bayern-partei` · `@presse-bayern-fraktion`                 | `@insta-bayern`         |
 | Hessen                 | `@presse-hessen-partei` · `@presse-hessen-fraktion`                 | `@insta-hessen`         |
 | Sachsen-Anhalt         | `@presse-sachsen-anhalt-partei` · `@presse-sachsen-anhalt-fraktion` | `@insta-sachsen-anhalt` |
+| Sachsen                | `@presse-sachsen`                                                   | `@insta-sachsen`        |
 | Saarland               | `@presse-saarland`                                                  | `@insta-saarland`       |
 | Nordrhein-Westfalen    | `@presse-nrw`                                                       | `@insta-nrw`            |
 
@@ -85,6 +86,7 @@ Du erreichst sie über die Landesverband-Seite (z. B. `/agents/gruene-berlin`) u
 | Bayern                 | `@buerger-bayern`         |
 | Hessen                 | `@buerger-hessen`         |
 | Sachsen-Anhalt         | `@buerger-sachsen-anhalt` |
+| Sachsen                | `@buerger-sachsen`        |
 | Saarland               | `@buerger-saarland`       |
 | Nordrhein-Westfalen    | `@buerger-nrw`            |
 | Österreich             | `@buerger-at`             |
@@ -95,7 +97,7 @@ Fügst du eine Anfrage ganz ohne Abkürzung ein und hast die Rolle genau eines L
 
 Die Wahlprüfstein-Rezepte beantworten **Fragenkataloge von Verbänden und Initiativen** (Wahlprüfsteine): Du fügst den Katalog ein, der Chat recherchiert die Positionen des Landesverbands und antwortet im Format des Katalogs und im Stil des Landesverbands.
 
-Jeder Landesverband hat sein eigenes: `@wahlpruefstein-berlin`, `@wahlpruefstein-mv`, `@wahlpruefstein-thueringen`, `@wahlpruefstein-brandenburg`, `@wahlpruefstein-bayern`, `@wahlpruefstein-hessen`, `@wahlpruefstein-sachsen-anhalt`, `@wahlpruefstein-saarland`, `@wahlpruefstein-nrw` und `@wahlpruefstein-at`. Auf der Landesverband-Seite stehen sie unter **Wahlprüfsteine**.
+Jeder Landesverband hat sein eigenes: `@wahlpruefstein-berlin`, `@wahlpruefstein-mv`, `@wahlpruefstein-thueringen`, `@wahlpruefstein-brandenburg`, `@wahlpruefstein-bayern`, `@wahlpruefstein-hessen`, `@wahlpruefstein-sachsen-anhalt`, `@wahlpruefstein-sachsen`, `@wahlpruefstein-saarland`, `@wahlpruefstein-nrw` und `@wahlpruefstein-at`. Auf der Landesverband-Seite stehen sie unter **Wahlprüfsteine**.
 
 ## Beschlussanträge schreiben und Wahlprogramm nachschlagen
 
@@ -112,6 +114,7 @@ Das **Wahlprogramm**-Rezept sucht ausschließlich im Wahlprogramm und nennt zu j
 | Bayern                 | `@beschluss-bayern`         | `@wahlprogramm-bayern`         |
 | Hessen                 | `@beschluss-hessen`         | —                              |
 | Sachsen-Anhalt         | `@beschluss-sachsen-anhalt` | `@wahlprogramm-sachsen-anhalt` |
+| Sachsen                | `@beschluss-sachsen`        | `@wahlprogramm-sachsen`        |
 | Saarland               | `@beschluss-saarland`       | —                              |
 | Nordrhein-Westfalen    | `@beschluss-nrw`            | —                              |
 
@@ -130,6 +133,6 @@ Jeder Landesverband hat ein **Notebook** — eine durchsuchbare Sammlung seiner 
 Du kannst dasselbe Notebook auch direkt nutzen:
 
 - **Aufrufen & durchstöbern:** über seine Adresse, z. B. `/notebooks/berlin`.
-- **Im Chat als Quelle einbinden:** tippe die `@`-Erwähnung, z. B. `@berlin`, `@mv`, `@thüringen`, `@brandenburg`, `@bayern`, `@sachsen-anhalt`, `@hessen` oder `@saar`. Der Chat zieht dann seine Antworten aus diesem Notebook.
+- **Im Chat als Quelle einbinden:** tippe die `@`-Erwähnung, z. B. `@berlin`, `@mv`, `@thüringen`, `@brandenburg`, `@bayern`, `@sachsen-anhalt`, `@sachsen`, `@hessen` oder `@saar`. Der Chat zieht dann seine Antworten aus diesem Notebook.
 
 Mehr zu Notebooks allgemein findest du unter [Notebooks](/docs/guides/einsteigerinnen/eigenes-notebook-erstellen).
