@@ -132,7 +132,7 @@ const Hero = ({ device }: { device: VisitorDevice }) => {
                 variant="brand-outline"
                 size="lg"
                 className="gap-2"
-                aria-label="iPhone- und iPad-App im App Store öffnen"
+                aria-label="iPhone & iPad: im App Store öffnen"
               >
                 <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer">
                   <FaApple className="text-lg" />
