@@ -84,7 +84,8 @@ export interface SiteToolDeps {
   host: string;
   isAvailable: (subdomain: string) => Promise<boolean>;
   sitesOrderedBy: (userId: string) => Promise<number>;
-  hasInviteeEmail: (userId: string) => Promise<boolean>;
+  /** Adresse des Kontos, an die Antragsgrün die Zugangsdaten schickt; `null` ohne zustellbare. */
+  inviteeEmail: (userId: string) => Promise<string | null>;
 }
 
 /** Ohne Zugangsdaten des Grünerator-Kontos wird das Werkzeug nicht montiert. */
@@ -99,7 +100,7 @@ function defaultDeps(): SiteToolDeps {
     isAvailable: (subdomain) =>
       config ? isSubdomainAvailable(new FormClient(), config, subdomain) : Promise.resolve(false),
     sitesOrderedBy,
-    hasInviteeEmail: async (userId) => (await deliverableContactOf(userId)) !== null,
+    inviteeEmail: async (userId) => (await deliverableContactOf(userId))?.email ?? null,
   };
 }
 
@@ -142,7 +143,8 @@ Ablauf, Fehlerfälle und die nächsten Schritte danach: Rezept „antragsgruen-s
           error: `Die Person hat schon ${MAX_SITES_PER_USER} Antragsgrün-Seiten über den Grünerator angelegt; mehr gehen nicht.`,
         };
       }
-      if (!(await deps.hasInviteeEmail(userId))) {
+      const inviteeEmail = await deps.inviteeEmail(userId);
+      if (!inviteeEmail) {
         return {
           error:
             'Das Konto der Person hat keine gültige E-Mail-Adresse, an die Antragsgrün einladen könnte.',
@@ -184,6 +186,7 @@ Ablauf, Fehlerfälle und die nächsten Schritte danach: Rezept „antragsgruen-s
         { key: 'Titel', value: payload.title },
         { key: 'Gliederung', value: payload.organization },
         { key: 'Adresse', value: `${subdomain}.${deps.host}` },
+        { key: 'Zugangsdaten an', value: inviteeEmail },
         ...(agenda ? [{ key: 'Tagesordnung', value: agendaLine(agenda) }] : []),
       ]);
       const note = `Bestätigung zum Anlegen der Antragsgrün-Seite „${payload.title}" (${subdomain}.${deps.host}) angefordert. Erst nach dem Klick auf „Anlegen" entsteht die Seite.`;

@@ -41,7 +41,7 @@ function makeCtx(deps: Partial<SiteToolDeps> = {}) {
     host: 'antragsgruen.de',
     isAvailable: vi.fn(async () => true),
     sitesOrderedBy: vi.fn(async () => 0),
-    hasInviteeEmail: vi.fn(async () => true),
+    inviteeEmail: vi.fn(async () => 'anna@example.org'),
     ...deps,
   };
   const tool = makeAntragsgruenSiteTool({ state, sse, threadId: 'thread-1', sourceRegistry }, full);
@@ -84,7 +84,7 @@ describe('antragsgruen_seite_anlegen', () => {
   });
 
   it('needs an email address on the account to invite to', async () => {
-    const { run } = makeCtx({ hasInviteeEmail: vi.fn(async () => false) });
+    const { run } = makeCtx({ inviteeEmail: vi.fn(async () => null) });
     expect((await run(ARGS)).error).toMatch(/keine gültige E-Mail-Adresse/);
   });
 

@@ -3,11 +3,14 @@ import { GROUPS_QUERY_KEY } from '@gruenerator/shared/groups';
 import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { View, Text, Pressable, ActivityIndicator, StyleSheet } from 'react-native';
+import Markdown from 'react-native-markdown-display';
 
 import { colors, spacing, borderRadius, BODY_FONT, chatType } from '../../theme';
 import { actionUrlIsOpenable, actionUrlLabel, actionUrlToRoute } from '../../utils/actionUrl';
+
+import { getMarkdownStyles } from './markdownStyles';
 
 import type { Theme } from '../../theme/colors';
 import type { ChatMessageMetadata } from '@gruenerator/chat';
@@ -56,6 +59,7 @@ export function ConfirmActionCard({ action, theme }: { action: ConfirmActionData
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<CardStatus>('idle');
   const [resultUrl, setResultUrl] = useState<string | null>(null);
+  const [resultMessage, setResultMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const handleConfirm = useCallback(
@@ -69,6 +73,7 @@ export function ConfirmActionCard({ action, theme }: { action: ConfirmActionData
       }
       if (outcome.status === 'confirmed') {
         setResultUrl(outcome.url);
+        setResultMessage(outcome.message);
         // `confirmChatAction` POSTet an React Query vorbei, und `useUserGroups`
         // hält seine Antwort zwei Minuten für frisch — ohne das hier zeigt die
         // Projektliste das eben angelegte Projekt so lange nicht.
@@ -86,8 +91,35 @@ export function ConfirmActionCard({ action, theme }: { action: ConfirmActionData
     router.push(actionUrlToRoute(resultUrl));
   }, [resultUrl, router]);
 
+  const markdownStyles = useMemo(() => getMarkdownStyles(theme), [theme]);
+
   if (status === 'confirmed') {
     const canOpen = resultUrl !== null && actionUrlIsOpenable(resultUrl);
+    // Mit Ergebnistext des Servers: als Karte zeigen — sonst sähe die Person nur
+    // „erledigt" und erst nach dem Neuladen, was nun zu tun ist.
+    if (resultMessage) {
+      return (
+        <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.card }]}>
+          <View style={styles.header}>
+            <Ionicons name="checkmark" size={16} color={colors.primary[600]} />
+            <Text style={[styles.title, { color: theme.text }]}>{action.title}</Text>
+          </View>
+          <Markdown style={markdownStyles}>{resultMessage}</Markdown>
+          {canOpen && (
+            <Pressable
+              onPress={openResult}
+              style={[
+                styles.confirmButton,
+                { backgroundColor: colors.primary[600], alignSelf: 'flex-start' },
+              ]}
+              accessibilityRole="button"
+            >
+              <Text style={styles.confirmLabel}>{actionUrlLabel(resultUrl)}</Text>
+            </Pressable>
+          )}
+        </View>
+      );
+    }
     return (
       <Pressable
         onPress={openResult}
