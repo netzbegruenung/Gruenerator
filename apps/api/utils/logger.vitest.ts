@@ -59,3 +59,24 @@ describe('logger and axios errors', () => {
     expect(line).toContain('POST');
   });
 });
+
+describe('logger and console-style arguments', () => {
+  const log = createLogger('test');
+
+  it('appends strings, numbers and arrays to the message instead of spreading them', () => {
+    const read = capture();
+    log.info('[x] filters:', JSON.stringify({ a: 1 }), 'ids:', ['n1', 'n2'], 'count:', 3);
+    const line = read().trim().split('\n').pop() ?? '';
+    expect(line).toContain('[x] filters: {"a":1} ids: ["n1","n2"] count: 3');
+    expect(line).not.toContain('"0":');
+  });
+
+  it('keeps object metadata and printf tokens as before', () => {
+    const read = capture();
+    log.info('[x] user %s', 'u1', { extra: true });
+    log.info('[x] done', { ms: 5 });
+    const lines = read();
+    expect(lines).toContain('[x] user u1 {"extra":true}');
+    expect(lines).toContain('[x] done {"ms":5}');
+  });
+});

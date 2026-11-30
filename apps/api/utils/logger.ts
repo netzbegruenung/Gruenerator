@@ -73,6 +73,26 @@ const compactAxiosErrors = winston.format((info) => {
   return info;
 });
 
+// Ohne printf-Platzhalter macht splat() `Object.assign(info, arg)` auf jedes
+// weitere Argument: ein String wird zu `{"0":"c","1":"o",…}`, und jedes Argument
+// überschreibt die Indizes des vorigen. Konsolenartige Aufrufe
+// (`log.debug('filter:', JSON.stringify(f), 'ids:', ids)`) hängen ihre
+// Nicht-Objekte deshalb hier an die Nachricht; Objekte bleiben Meta (#6124).
+// Dasselbe Symbol wie SPLAT aus triple-beam (winstons Abhängigkeit, bei uns nicht direkt).
+const SPLAT = Symbol.for('splat');
+const appendConsoleStyleArgs = winston.format((info) => {
+  const splat = (info as Record<symbol, unknown>)[SPLAT];
+  if (!Array.isArray(splat) || typeof info.message !== 'string') return info;
+  if (/%[sdifjoO%]/.test(info.message)) return info;
+  const isMeta = (v: unknown) => typeof v === 'object' && v !== null && !Array.isArray(v);
+  const extras = splat.filter((v) => !isMeta(v));
+  if (extras.length === 0) return info;
+  const text = extras.map((v) => (Array.isArray(v) ? JSON.stringify(v) : String(v)));
+  info.message = [info.message, ...text].join(' ');
+  (info as Record<symbol, unknown>)[SPLAT] = splat.filter(isMeta);
+  return info;
+});
+
 // Sentry serialises an Error attribute as "{}"; send its stack text instead.
 const errorsToText = winston.format((info) => {
   for (const [key, value] of Object.entries(info)) {
@@ -101,6 +121,7 @@ const logger = winston.createLogger({
     // `log.info('user %s did %s', userId, action)`. Without it, the format
     // specifiers appear literally in output. Template literals continue to
     // work either way; splat only activates when extra args are passed.
+    appendConsoleStyleArgs(),
     winston.format.splat(),
     // Nach splat(): splat mischt die Meta-Objekte aus info[SPLAT] erneut in den
     // Record und brächte die Header sonst zurück.
