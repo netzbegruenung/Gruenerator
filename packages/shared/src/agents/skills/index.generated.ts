@@ -534,6 +534,20 @@ export const SKILLS = [
     recommendedTools: ['gruenerator_pressemitteilung_examples'],
   },
   {
+    identifier: 'gruenerator-oeffentlichkeitsarbeit-sachsen',
+    title: 'PM Sachsen',
+    description:
+      'Pressemitteilung im Namen der Grünen Sachsen. Nutzen statt der allgemeinen Pressemitteilung, wenn für den Landesverband Sachsen geschrieben wird.',
+    iconKey: 'PiFlowerLight',
+    avatar: '📰',
+    backgroundColor: '#316049',
+    mention: 'presse-sachsen',
+    skillCategory: 'presse',
+    audience: 'de-DE',
+    promptTemplate: 'Schreibe eine Pressemitteilung der Grünen Sachsen zum Thema: ',
+    recommendedTools: ['gruenerator_search', 'gruenerator_pressemitteilung_examples'],
+  },
+  {
     identifier: 'gruenerator-oeffentlichkeitsarbeit-sachsen-anhalt',
     title: 'PM Sachsen-Anhalt (Partei)',
     description:
@@ -606,6 +620,20 @@ export const SKILLS = [
     audience: 'de-DE',
     promptTemplate: 'Instagram-Post im Stil der Saar-Grünen zum Thema: ',
     recommendedTools: ['vorlagen_vorschlagen'],
+  },
+  {
+    identifier: 'gruenerator-oeffentlichkeitsarbeit-sachsen',
+    title: 'Insta Sachsen',
+    description:
+      'Instagram-Post im Namen der Grünen Sachsen. Nutzen statt des allgemeinen Instagram-Rezepts, wenn für den Landesverband Sachsen geschrieben wird.',
+    iconKey: 'PiFlowerLight',
+    avatar: '📸',
+    backgroundColor: '#316049',
+    mention: 'insta-sachsen',
+    skillCategory: 'social',
+    audience: 'de-DE',
+    promptTemplate: 'Instagram-Post der Grünen Sachsen zum Thema: ',
+    recommendedTools: ['gruenerator_search', 'vorlagen_vorschlagen'],
   },
   {
     identifier: 'gruenerator-oeffentlichkeitsarbeit-schleswig-holstein',
@@ -802,6 +830,20 @@ export const SKILLS = [
     skillCategory: 'dokumente',
     audience: 'de-DE',
     promptTemplate: 'Beantworte diese Bürger*innenanfrage an die Grünen Saarland als E-Mail: ',
+    recommendedTools: ['gruenerator_search'],
+  },
+  {
+    identifier: 'gruenerator-buergeranfragen-sachsen',
+    title: 'Bürger*innen-Mail Sachsen',
+    description:
+      'Antwort-E-Mail auf eine Bürger*innenanfrage im Namen der Grünen Sachsen. Nutzen statt der allgemeinen Bürger*innen-Mail, wenn für die Grünen Sachsen geantwortet wird.',
+    iconKey: 'PiFlowerLight',
+    avatar: '✉️',
+    backgroundColor: '#316049',
+    mention: 'buerger-sachsen',
+    skillCategory: 'dokumente',
+    audience: 'de-DE',
+    promptTemplate: 'Beantworte diese Bürger*innenanfrage an die Grünen Sachsen als E-Mail: ',
     recommendedTools: ['gruenerator_search'],
   },
   {
@@ -1004,6 +1046,20 @@ export const SKILLS = [
     recommendedTools: ['gruenerator_search', 'gruenerator_wahlpruefstein_examples'],
   },
   {
+    identifier: 'gruenerator-wahlpruefsteine-sachsen',
+    title: 'Wahlprüfsteine Sachsen',
+    description:
+      'Beantwortet Fragenkataloge von Verbänden Frage für Frage für die Grünen Sachsen. Nutzen statt der allgemeinen Wahlprüfsteine, wenn für den Landesverband Sachsen geantwortet wird.',
+    iconKey: 'PiFlowerLight',
+    avatar: '📋',
+    backgroundColor: '#316049',
+    mention: 'wahlpruefstein-sachsen',
+    skillCategory: 'dokumente',
+    audience: 'de-DE',
+    promptTemplate: 'Beantworte diesen Wahlprüfstein-Katalog an die Grünen Sachsen: ',
+    recommendedTools: ['gruenerator_search', 'gruenerator_wahlpruefstein_examples'],
+  },
+  {
     identifier: 'gruenerator-wahlpruefsteine-sachsen-anhalt',
     title: 'Wahlprüfsteine Sachsen-Anhalt',
     description:
@@ -1144,6 +1200,20 @@ export const SKILLS = [
     recommendedTools: ['gruenerator_search', 'web_search'],
   },
   {
+    identifier: 'gruenerator-beschluesse-sachsen',
+    title: 'Beschlussantrag Sachsen',
+    description:
+      'Beschlussantrag in der Beschlusssprache der Grünen Sachsen. Nutzen statt des Leitantrags, wenn ein Antrag für den Landesverband Sachsen geschrieben wird.',
+    iconKey: 'PiFlowerLight',
+    avatar: '📜',
+    backgroundColor: '#316049',
+    mention: 'beschluss-sachsen',
+    skillCategory: 'dokumente',
+    audience: 'de-DE',
+    promptTemplate: 'Schreib einen Beschlussantrag zum Thema: ',
+    recommendedTools: ['gruenerator_search', 'web_search'],
+  },
+  {
     identifier: 'gruenerator-beschluesse-sachsen-anhalt',
     title: 'Beschlussantrag Sachsen-Anhalt',
     description:
@@ -1211,6 +1281,20 @@ export const SKILLS = [
     skillCategory: 'recherche',
     audience: 'de-DE',
     promptTemplate: 'Was steht im Wahlprogramm der Grünen Brandenburg zu: ',
+    recommendedTools: ['gruenerator_search'],
+  },
+  {
+    identifier: 'gruenerator-wahlprogramm-sachsen',
+    title: 'Wahlprogramm Sachsen',
+    description:
+      'Fundstellen und Wortlaut aus dem Wahlprogramm der Grünen Sachsen. Nutzen, wenn gefragt wird, was das Programm in Sachsen zu einem Thema sagt.',
+    iconKey: 'PiFlowerLight',
+    avatar: '📘',
+    backgroundColor: '#316049',
+    mention: 'wahlprogramm-sachsen',
+    skillCategory: 'recherche',
+    audience: 'de-DE',
+    promptTemplate: 'Was steht im Wahlprogramm der Grünen Sachsen zu: ',
     recommendedTools: ['gruenerator_search'],
   },
   {

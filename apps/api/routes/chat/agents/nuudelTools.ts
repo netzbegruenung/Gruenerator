@@ -176,7 +176,7 @@ Mehr dazu: Rezept „nuudel" (über rezept_laden).`,
       if ('error' in order) return order;
       try {
         const poll = await orderNuudelPoll(userId, order);
-        const note = `Umfrage „${poll.title}" auf nuudel angelegt. Teilnahme-Link: ${poll.pollUrl}. Admin-Link (nur für die Person, zum Bearbeiten und Auswerten): ${poll.adminUrl}.`;
+        const note = `Umfrage „${poll.title}" auf nuudel angelegt. Teilnahme-Link: ${poll.pollUrl}. Admin-Link (nur für die Person, zum Bearbeiten und Auswerten): ${poll.adminUrl}. nuudel (Digitalcourage) schickt beide Links per Mail an ${poll.mailedTo}, die Adresse des Grünerator-Kontos; sag der Person diese Adresse.`;
         groundNote(sourceRegistry, 'nuudel-Umfrage angelegt', note);
         return { ok: true, ...describePoll(poll), note };
       } catch (err) {

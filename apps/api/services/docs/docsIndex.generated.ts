@@ -260,7 +260,7 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/guides/einsteigerinnen/gemeinsames-projekt-erstellen",
     "title": "Wie erstelle ich ein Projekt und lade andere ein?",
     "category": "Guides",
-    "lead": "Am Ende hast du ein Projekt, in dem du Wissen wie Dateien und Notebooks ablegst, mit Chats darauf zugreifst und bei Bedarf andere Menschen einlädst. Es gibt nur eine Art von Projekt: Du legst es imme…"
+    "lead": "Am Ende hast du ein Projekt, in dem du Dateien und Notebooks ablegst, mit Chats darauf zugreifst und bei Bedarf andere Menschen einlädst. Es gibt nur eine Art von Projekt: Du legst es immer auf demse…"
   },
   {
     "url": "/docs/guides/einsteigerinnen/gruenerator-personalisieren",
@@ -338,7 +338,7 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/guides/experimentell/iphone-ipad-app-installieren",
     "title": "Wie installiere ich die Grünerator-App auf iPhone oder iPad?",
     "category": "Guides",
-    "lead": "In wenigen Minuten installierst du die experimentelle Grünerator-App über Apples TestFlight auf einem iPhone oder iPad. Du benötigst iOS oder iPadOS 16.4 oder neuer und einen Apple Account für den Ap…"
+    "lead": "In wenigen Minuten installierst du die Grünerator-App direkt über den App Store auf einem iPhone oder iPad. Du benötigst iOS oder iPadOS 16.4 oder neuer und einen Apple Account."
   },
   {
     "url": "/docs/guides/fortgeschrittene/eigene-agentinnen-erstellen",
@@ -1401,7 +1401,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Ergebnisse im Projekt ablegen",
     "anchor": "#ergebnisse-im-projekt-ablegen",
     "category": "Chat",
-    "text": "Bitte im geteilten Projektchat zum Beispiel „Lege die Einladung als Doc an“. Das erstellte Doc erscheint im Chat und im Projektwissen. Im Beispiel steht die Einladung danach unter Wissen. Für Aufgaben kannst du fragen „Welche offenen Karten gibt es auf unseren Boards?“. Der Projektchat sucht dann in den offenen Aufgaben der Projekt-Boards."
+    "text": "Bitte im geteilten Projektchat zum Beispiel „Lege die Einladung als Doc an“. Das erstellte Doc erscheint im Chat und im Projekt. Im Beispiel steht die Einladung danach unter Dateien. Für Aufgaben kannst du fragen „Welche offenen Karten gibt es auf unseren Boards?“. Der Projektchat sucht dann in den offenen Aufgaben der Projekt-Boards."
   },
   {
     "url": "/docs/chat/im-projekt-chatten",
@@ -1409,7 +1409,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Mit Projektwissen arbeiten",
     "anchor": "#mit-projektwissen-arbeiten",
     "category": "Chat",
-    "text": "Die Klima-AG hat ihre Beschlüsse als Notebook geteilt und ein Rezept für Einladungen hinterlegt. Eine mögliche Anfrage lautet: Fasse die Beschlüsse aus unserem Notebook „Klima-AG – Beschlüsse“ zusammen und entwirf daraus eine Einladung zum nächsten Treffen. Nenne die Quellen für die Beschlüsse. Du kannst das Notebook auch über @ und die Datei oder den gespeicherten Text über @datei auswählen. Geteilte Notebooks findest du unter Notebooks → aus deinen Projekten. Bei einer fehlenden Quelle zeigt dir Wissen, ob eine Datei bereits durchsuchbar ist. Wenn ein bestimmtes Rezept gelten soll, wähle es ausdrücklich per @. In einem Projekt mit eingestelltem Landesverband kannst du auch dessen Rezepte und Wissensdatenbank verwenden."
+    "text": "Die Klima-AG hat ihre Beschlüsse als Notebook geteilt und ein Rezept für Einladungen hinterlegt. Eine mögliche Anfrage lautet: Fasse die Beschlüsse aus unserem Notebook „Klima-AG – Beschlüsse“ zusammen und entwirf daraus eine Einladung zum nächsten Treffen. Nenne die Quellen für die Beschlüsse. Du kannst das Notebook auch über @ und die Datei oder den gespeicherten Text über @datei auswählen. Geteilte Notebooks findest du unter Notebooks → aus deinen Projekten. Bei einer fehlenden Quelle zeigt dir der Abschnitt Dateien, ob eine Datei bereits durchsuchbar ist. Wenn ein bestimmtes Rezept gelten soll, wähle es ausdrücklich per @. In einem Projekt mit eingestelltem Landesverband kannst du auch dessen Rezepte und Wissensdatenbank verwenden."
   },
   {
     "url": "/docs/chat/im-projekt-chatten",
@@ -1465,7 +1465,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Quellen durchsuchen",
     "anchor": "#quellen-durchsuchen",
     "category": "Chat",
-    "text": "Der Chat kann gezielt in grünen Parteiprogrammen, Beschlüssen und Dokumenten recherchieren. Tippe @ im Eingabefeld, um eine Quelle auszuwählen. @alle Alle Quellen @grundsatz Grundsatzprogramm @bundestagsfraktion Bundestagsfraktion @at Grüne Österreich @wahlpruefsteine Wahlprüfsteine @thüringen Grüne Thüringen @kommunalwiki KommunalWiki @plenum Bundestag: Reden & Drucksachen @berlin Grüne Berlin @gruenblog Grünblog @transparenz Abgeordnetenwatch @mv Grüne Mecklenburg-Vorpommern @brandenburg Grüne Brandenburg @bayern Grüne Bayern @sachsen-anhalt Grüne Sachsen-Anhalt @hessen Grüne Hessen @saar Grüne Saarland @nrw Grüne NRW @landtagnrw Landtag NRW @agh Abgeordnetenhaus Berlin Weitere Landesverbände werden laufend ergänzt. Wenn dein Landesverband ein Grünerator Notebook erworben hat, erscheinen eure Daten automatisch als Quelle. Deine @-Mentions erscheinen als Chips in der gesendeten Nachricht und der Chat merkt sie sich: Folgefragen wie „fasse das kürzer\" bleiben automatisch bei der gewählten Quelle bzw. dem gewählten Werkzeug."
+    "text": "Der Chat kann gezielt in grünen Parteiprogrammen, Beschlüssen und Dokumenten recherchieren. Tippe @ im Eingabefeld, um eine Quelle auszuwählen. @alle Alle Quellen @grundsatz Grundsatzprogramm @bundestagsfraktion Bundestagsfraktion @at Grüne Österreich @wahlpruefsteine Wahlprüfsteine @thüringen Grüne Thüringen @kommunalwiki KommunalWiki @plenum Bundestag: Reden & Drucksachen @berlin Grüne Berlin @gruenblog Grünblog @transparenz Abgeordnetenwatch @mv Grüne Mecklenburg-Vorpommern @brandenburg Grüne Brandenburg @bayern Grüne Bayern @sachsen-anhalt Grüne Sachsen-Anhalt @hessen Grüne Hessen @saar Grüne Saarland @sachsen Grüne Sachsen @nrw Grüne NRW @landtagnrw Landtag NRW @agh Abgeordnetenhaus Berlin Weitere Landesverbände werden laufend ergänzt. Wenn dein Landesverband ein Grünerator Notebook erworben hat, erscheinen eure Daten automatisch als Quelle. Deine @-Mentions erscheinen als Chips in der gesendeten Nachricht und der Chat merkt sie sich: Folgefragen wie „fasse das kürzer\" bleiben automatisch bei der gewählten Quelle bzw. dem gewählten Werkzeug."
   },
   {
     "url": "/docs/chat/ki-chat",
@@ -1489,7 +1489,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Rezepte auswählen",
     "anchor": "#rezepte-auswählen",
     "category": "Chat",
-    "text": "@presse-hessen-partei PM Hessen (Partei) @presse-hessen-fraktion PM Hessen (Fraktion) @presse-at Aussendung (AT) @presse-nrw PM NRW @presse-saarland PM Saarland @presse-sachsen-anhalt-partei PM Sachsen-Anhalt (Partei) @presse-sachsen-anhalt-fraktion PM Sachsen-Anhalt (Fraktion) @insta-nrw Insta NRW @insta-saarland Insta Saarland @insta-bayern Insta Bayern @insta-hessen Insta Hessen @insta-sachsen-anhalt Insta Sachsen-Anhalt @insta-at Insta Österreich @buerger-at Bürgerinnen-Mail Österreich @buerger-bayern Bürgerinnen-Mail Bayern @buerger-berlin Bürgerinnen-Mail Berlin @buerger-brandenburg Bürgerinnen-Mail Brandenburg @buerger-hamburg Bürgerinnen-Mail Hamburg @buerger-hessen Bürgerinnen-Mail Hessen @buerger-mv Bürgerinnen-Mail Mecklenburg-Vorpommern @buerger-nrw Bürgerinnen-Mail NRW @buerger-saarland Bürgerinnen-Mail Saarland @buerger-sachsen-anhalt Bürgerinnen-Mail Sachsen-Anhalt @buerger-schleswig-holstein Bürgerinnen-Mail Schleswig-Holstein @buerger-thueringen Bürgerinnen-Mail Thüringen @gj-insta Insta GRÜNE JUGEND @gj-insta-at Insta Grüne Jugend @wahlpruefstein-at Wahlprüfsteine Österreich @wahlpruefstein-bayern Wahlprüfsteine Bayern @wahlpruefstein-berlin Wahlprüfsteine Berlin"
+    "text": "@presse-hessen-partei PM Hessen (Partei) @presse-hessen-fraktion PM Hessen (Fraktion) @presse-at Aussendung (AT) @presse-nrw PM NRW @presse-saarland PM Saarland @presse-sachsen PM Sachsen @presse-sachsen-anhalt-partei PM Sachsen-Anhalt (Partei) @presse-sachsen-anhalt-fraktion PM Sachsen-Anhalt (Fraktion) @insta-nrw Insta NRW @insta-saarland Insta Saarland @insta-sachsen Insta Sachsen @insta-bayern Insta Bayern @insta-hessen Insta Hessen @insta-sachsen-anhalt Insta Sachsen-Anhalt @insta-at Insta Österreich @buerger-at Bürgerinnen-Mail Österreich @buerger-bayern Bürgerinnen-Mail Bayern @buerger-berlin Bürgerinnen-Mail Berlin @buerger-brandenburg Bürgerinnen-Mail Brandenburg @buerger-hamburg Bürgerinnen-Mail Hamburg @buerger-hessen Bürgerinnen-Mail Hessen @buerger-mv Bürgerinnen-Mail Mecklenburg-Vorpommern @buerger-nrw Bürgerinnen-Mail NRW @buerger-saarland Bürgerinnen-Mail Saarland @buerger-sachsen Bürgerinnen-Mail Sachsen @buerger-sachsen-anhalt Bürgerinnen-Mail Sachsen-Anhalt @buerger-schleswig-holstein Bürgerinnen-Mail Schleswig-Holstein @buerger-thueringen Bürgerinnen-Mail Thüringen @gj-insta Insta GRÜNE JUGEND @gj-insta-at Insta Grüne Jugend @wahlpruefstein-at Wahlprüfsteine"
   },
   {
     "url": "/docs/chat/ki-chat",
@@ -1497,7 +1497,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Rezepte auswählen",
     "anchor": "#rezepte-auswählen",
     "category": "Chat",
-    "text": "@wahlpruefstein-brandenburg Wahlprüfsteine Brandenburg @wahlpruefstein-hamburg Wahlprüfsteine Hamburg @wahlpruefstein-hessen Wahlprüfsteine Hessen @wahlpruefstein-mv Wahlprüfsteine Mecklenburg-Vorpommern @wahlpruefstein-nrw Wahlprüfsteine NRW @wahlpruefstein-saarland Wahlprüfsteine Saarland @wahlpruefstein-sachsen-anhalt Wahlprüfsteine Sachsen-Anhalt @wahlpruefstein-schleswig-holstein Wahlprüfsteine Schleswig-Holstein @wahlpruefstein-thueringen Wahlprüfsteine Thüringen @beschluss-bayern Beschlussantrag Bayern @beschluss-berlin Beschlussantrag Berlin @beschluss-brandenburg Beschlussantrag Brandenburg @beschluss-hessen Beschlussantrag Hessen @beschluss-mv Beschlussantrag Mecklenburg-Vorpommern @beschluss-nrw Beschlussantrag NRW @beschluss-saarland Beschlussantrag Saarland @beschluss-sachsen-anhalt Beschlussantrag Sachsen-Anhalt @beschluss-thueringen Beschlussantrag Thüringen @wahlprogramm-bayern Wahlprogramm Bayern @wahlprogramm-berlin Wahlprogramm Berlin @wahlprogramm-brandenburg Wahlprogramm Brandenburg @wahlprogramm-sachsen-anhalt Wahlprogramm Sachsen-Anhalt @wahlprogramm-thueringen Wahlprogramm Thüringen @reisekosten-nrw Reisekosten NRW (Beta) @reisekosten-nrw-vorbereiten Reise"
+    "text": "Österreich @wahlpruefstein-bayern Wahlprüfsteine Bayern @wahlpruefstein-berlin Wahlprüfsteine Berlin @wahlpruefstein-brandenburg Wahlprüfsteine Brandenburg @wahlpruefstein-hamburg Wahlprüfsteine Hamburg @wahlpruefstein-hessen Wahlprüfsteine Hessen @wahlpruefstein-mv Wahlprüfsteine Mecklenburg-Vorpommern @wahlpruefstein-nrw Wahlprüfsteine NRW @wahlpruefstein-saarland Wahlprüfsteine Saarland @wahlpruefstein-sachsen Wahlprüfsteine Sachsen @wahlpruefstein-sachsen-anhalt Wahlprüfsteine Sachsen-Anhalt @wahlpruefstein-schleswig-holstein Wahlprüfsteine Schleswig-Holstein @wahlpruefstein-thueringen Wahlprüfsteine Thüringen @beschluss-bayern Beschlussantrag Bayern @beschluss-berlin Beschlussantrag Berlin @beschluss-brandenburg Beschlussantrag Brandenburg @beschluss-hessen Beschlussantrag Hessen @beschluss-mv Beschlussantrag Mecklenburg-Vorpommern @beschluss-nrw Beschlussantrag NRW @beschluss-saarland Beschlussantrag Saarland @beschluss-sachsen Beschlussantrag Sachsen @beschluss-sachsen-anhalt Beschlussantrag Sachsen-Anhalt @beschluss-thueringen Beschlussantrag Thüringen @wahlprogramm-bayern Wahlprogramm Bayern @wahlprogramm-berlin Wahlprogramm Berlin @wahlprogramm-brandenburg Wahlprogramm"
   },
   {
     "url": "/docs/chat/ki-chat",
@@ -1505,7 +1505,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Rezepte auswählen",
     "anchor": "#rezepte-auswählen",
     "category": "Chat",
-    "text": "vorbereiten NRW (Beta) @antragsgruen-seite Antragsgrün-Seite anlegen (Experimentell) @nuudel Terminumfrage mit nuudel (Experimentell) @einfache-sprache Einfache Sprache @leichte-sprache Leichte Sprache Neben den mitgelieferten Rezepten oben zeigt die @-Liste auch deine eigenen Rezepte, mit deinen Projekten geteilte und öffentliche Rezepte anderer aus dem Marktplatz. Sie stehen in eigenen Abschnitten: „aus deinen Projekten\" und „von anderen\" (in der App: „Rezepte aus deinen Projekten\", „Rezepte von anderen\"). Auf der Detailseite eines Rezepts aus dem Marktplatz öffnet Im Chat verwenden den Chat direkt mit diesem Rezept aktiviert. Du kannst ein Rezept mit Quellen und Werkzeugen kombinieren. Zum Beispiel: @presse @grundsatz Klimaschutz in Kommunen schreibt eine Pressemitteilung auf Basis des Grundsatzprogramms."
+    "text": "Brandenburg @wahlprogramm-sachsen Wahlprogramm Sachsen @wahlprogramm-sachsen-anhalt Wahlprogramm Sachsen-Anhalt @wahlprogramm-thueringen Wahlprogramm Thüringen @reisekosten-nrw Reisekosten NRW (Beta) @reisekosten-nrw-vorbereiten Reise vorbereiten NRW (Beta) @antragsgruen-seite Antragsgrün-Seite anlegen (Experimentell) @nuudel Terminumfrage mit nuudel (Experimentell) @einfache-sprache Einfache Sprache @leichte-sprache Leichte Sprache Neben den mitgelieferten Rezepten oben zeigt die @-Liste auch deine eigenen Rezepte, mit deinen Projekten geteilte und öffentliche Rezepte anderer aus dem Marktplatz. Sie stehen in eigenen Abschnitten: „aus deinen Projekten\" und „von anderen\" (in der App: „Rezepte aus deinen Projekten\", „Rezepte von anderen\"). Auf der Detailseite eines Rezepts aus dem Marktplatz öffnet Im Chat verwenden den Chat direkt mit diesem Rezept aktiviert. Du kannst ein Rezept mit Quellen und Werkzeugen kombinieren. Zum Beispiel: @presse @grundsatz Klimaschutz in Kommunen schreibt eine Pressemitteilung auf Basis des Grundsatzprogramms."
   },
   {
     "url": "/docs/chat/ki-chat",
@@ -1873,7 +1873,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Beschlussanträge schreiben und Wahlprogramm nachschlagen",
     "anchor": "#beschlussanträge-schreiben-und-wahlprogramm-nachschlagen",
     "category": "Features",
-    "text": "Landesverband | Beschlussanträge | Wahlprogramm | ---------------------- | --------------------------- | ------------------------------ | Berlin | @beschluss-berlin | @wahlprogramm-berlin | Mecklenburg-Vorpommern | @beschluss-mv | — | Thüringen | @beschluss-thueringen | @wahlprogramm-thueringen | Brandenburg | @beschluss-brandenburg | @wahlprogramm-brandenburg | Bayern | @beschluss-bayern | @wahlprogramm-bayern | Hessen | @beschluss-hessen | — | Sachsen-Anhalt | @beschluss-sachsen-anhalt | @wahlprogramm-sachsen-anhalt | Saarland | @beschluss-saarland | — | Nordrhein-Westfalen | @beschluss-nrw | — | Mit der Abkürzung schreibt der Chat den Antrag bzw. sucht für diese Anfrage nur im Programm des Landesverbands."
+    "text": "Landesverband | Beschlussanträge | Wahlprogramm | ---------------------- | --------------------------- | ------------------------------ | Berlin | @beschluss-berlin | @wahlprogramm-berlin | Mecklenburg-Vorpommern | @beschluss-mv | — | Thüringen | @beschluss-thueringen | @wahlprogramm-thueringen | Brandenburg | @beschluss-brandenburg | @wahlprogramm-brandenburg | Bayern | @beschluss-bayern | @wahlprogramm-bayern | Hessen | @beschluss-hessen | — | Sachsen-Anhalt | @beschluss-sachsen-anhalt | @wahlprogramm-sachsen-anhalt | Sachsen | @beschluss-sachsen | @wahlprogramm-sachsen | Saarland | @beschluss-saarland | — | Nordrhein-Westfalen | @beschluss-nrw | — | Mit der Abkürzung schreibt der Chat den Antrag bzw. sucht für diese Anfrage nur im Programm des Landesverbands."
   },
   {
     "url": "/docs/features/landesverbaende",
@@ -1889,7 +1889,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Bürger*innenanfragen beantworten",
     "anchor": "#bürgerinnenanfragen-beantworten",
     "category": "Features",
-    "text": "Landesverband | Bürger*innen-Mail | ---------------------- | ------------------------- | Berlin | @buerger-berlin | Mecklenburg-Vorpommern | @buerger-mv | Thüringen | @buerger-thueringen | Brandenburg | @buerger-brandenburg | Bayern | @buerger-bayern | Hessen | @buerger-hessen | Sachsen-Anhalt | @buerger-sachsen-anhalt | Saarland | @buerger-saarland | Nordrhein-Westfalen | @buerger-nrw | Österreich | @buerger-at | Fügst du eine Anfrage ganz ohne Abkürzung ein und hast die Rolle genau eines Landesverbands hinterlegt, nimmt der Chat von sich aus die Variante deines Verbands. Eine ausdrücklich getippte Abkürzung wie @buergermail gilt dagegen immer so, wie du sie gewählt hast."
+    "text": "Landesverband | Bürger*innen-Mail | ---------------------- | ------------------------- | Berlin | @buerger-berlin | Mecklenburg-Vorpommern | @buerger-mv | Thüringen | @buerger-thueringen | Brandenburg | @buerger-brandenburg | Bayern | @buerger-bayern | Hessen | @buerger-hessen | Sachsen-Anhalt | @buerger-sachsen-anhalt | Sachsen | @buerger-sachsen | Saarland | @buerger-saarland | Nordrhein-Westfalen | @buerger-nrw | Österreich | @buerger-at | Fügst du eine Anfrage ganz ohne Abkürzung ein und hast die Rolle genau eines Landesverbands hinterlegt, nimmt der Chat von sich aus die Variante deines Verbands. Eine ausdrücklich getippte Abkürzung wie @buergermail gilt dagegen immer so, wie du sie gewählt hast."
   },
   {
     "url": "/docs/features/landesverbaende",
@@ -1897,7 +1897,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Wissensdatenbank dahinter",
     "anchor": "#die-wissensdatenbank-dahinter",
     "category": "Features",
-    "text": "Jeder Landesverband hat ein Notebook — eine durchsuchbare Sammlung seiner offiziellen Inhalte (Pressemitteilungen, Beschlüsse, Wahlprogramme). Die LV-Rezepte durchsuchen es automatisch und auf den richtigen Landesverband gefiltert, du musst nichts einstellen. Du kannst dasselbe Notebook auch direkt nutzen: Aufrufen & durchstöbern: über seine Adresse, z. B. /notebooks/berlin. Im Chat als Quelle einbinden: tippe die @-Erwähnung, z. B. @berlin, @mv, @thüringen, @brandenburg, @bayern, @sachsen-anhalt, @hessen oder @saar. Der Chat zieht dann seine Antworten aus diesem Notebook. Mehr zu Notebooks allgemein findest du unter Notebooks."
+    "text": "Jeder Landesverband hat ein Notebook — eine durchsuchbare Sammlung seiner offiziellen Inhalte (Pressemitteilungen, Beschlüsse, Wahlprogramme). Die LV-Rezepte durchsuchen es automatisch und auf den richtigen Landesverband gefiltert, du musst nichts einstellen. Du kannst dasselbe Notebook auch direkt nutzen: Aufrufen & durchstöbern: über seine Adresse, z. B. /notebooks/berlin. Im Chat als Quelle einbinden: tippe die @-Erwähnung, z. B. @berlin, @mv, @thüringen, @brandenburg, @bayern, @sachsen-anhalt, @sachsen, @hessen oder @saar. Der Chat zieht dann seine Antworten aus diesem Notebook. Mehr zu Notebooks allgemein findest du unter Notebooks."
   },
   {
     "url": "/docs/features/landesverbaende",
@@ -1913,7 +1913,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "LV-Rezepte im Überblick",
     "anchor": "#lv-rezepte-im-überblick",
     "category": "Features",
-    "text": "Für diese Landesverbände gibt es eigene Rezept-Abkürzungen für Pressemitteilung und Instagram: Landesverband | Pressemitteilung | Instagram | ---------------------- | ------------------------------------------------------------------- | ----------------------- | Berlin | @presse-berlin-partei · @presse-berlin-fraktion | @insta-berlin | Mecklenburg-Vorpommern | @presse-mv-partei · @presse-mv-fraktion | @insta-mv | Thüringen | @presse-thueringen | @insta-thueringen | Brandenburg | @presse-brandenburg | @insta-brandenburg | Bayern | @presse-bayern-partei · @presse-bayern-fraktion | @insta-bayern | Hessen | @presse-hessen-partei · @presse-hessen-fraktion | @insta-hessen | Sachsen-Anhalt | @presse-sachsen-anhalt-partei · @presse-sachsen-anhalt-fraktion | @insta-sachsen-anhalt | Saarland | @presse-saarland | @insta-saarland | Nordrhein-Westfalen | @presse-nrw | @insta-nrw | Wo zwei Presse-Rezepte stehen, schreibt das eine für den Landesverband und das andere für die Landtagsfraktion. Die Ebene entscheidet, an welchen Beispiel-Pressemitteilungen sich der Text ausrichtet — nimm die, für die du schreibst. Verbände mit nur einer Abkürzung führen im Korpus keine getrennten Ebenen."
+    "text": "Für diese Landesverbände gibt es eigene Rezept-Abkürzungen für Pressemitteilung und Instagram: Landesverband | Pressemitteilung | Instagram | ---------------------- | ------------------------------------------------------------------- | ----------------------- | Berlin | @presse-berlin-partei · @presse-berlin-fraktion | @insta-berlin | Mecklenburg-Vorpommern | @presse-mv-partei · @presse-mv-fraktion | @insta-mv | Thüringen | @presse-thueringen | @insta-thueringen | Brandenburg | @presse-brandenburg | @insta-brandenburg | Bayern | @presse-bayern-partei · @presse-bayern-fraktion | @insta-bayern | Hessen | @presse-hessen-partei · @presse-hessen-fraktion | @insta-hessen | Sachsen-Anhalt | @presse-sachsen-anhalt-partei · @presse-sachsen-anhalt-fraktion | @insta-sachsen-anhalt | Sachsen | @presse-sachsen | @insta-sachsen | Saarland | @presse-saarland | @insta-saarland | Nordrhein-Westfalen | @presse-nrw | @insta-nrw | Wo zwei Presse-Rezepte stehen, schreibt das eine für den Landesverband und das andere für die Landtagsfraktion. Die Ebene entscheidet, an welchen Beispiel-Pressemitteilungen sich der Text ausrichtet — nimm die, für die du schreibst."
   },
   {
     "url": "/docs/features/landesverbaende",
@@ -1921,7 +1921,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "LV-Rezepte im Überblick",
     "anchor": "#lv-rezepte-im-überblick",
     "category": "Features",
-    "text": "Unabhängig vom Landesverband gibt es allgemeine Rezepte für jede Plattform: @presse, @instagram, @facebook, @twitter, @linkedin und @reel. Sie greifen auf Beispiele aus allen Landesverbänden zurück. Die LV-Rezepte oben sind die Spezialversion mit eingebautem Regional-Stil."
+    "text": "Verbände mit nur einer Abkürzung führen im Korpus keine getrennten Ebenen. Unabhängig vom Landesverband gibt es allgemeine Rezepte für jede Plattform: @presse, @instagram, @facebook, @twitter, @linkedin und @reel. Sie greifen auf Beispiele aus allen Landesverbänden zurück. Die LV-Rezepte oben sind die Spezialversion mit eingebautem Regional-Stil."
   },
   {
     "url": "/docs/features/landesverbaende",
@@ -1937,7 +1937,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wahlprüfsteine beantworten",
     "anchor": "#wahlprüfsteine-beantworten",
     "category": "Features",
-    "text": "Die Wahlprüfstein-Rezepte beantworten Fragenkataloge von Verbänden und Initiativen (Wahlprüfsteine): Du fügst den Katalog ein, der Chat recherchiert die Positionen des Landesverbands und antwortet im Format des Katalogs und im Stil des Landesverbands. Jeder Landesverband hat sein eigenes: @wahlpruefstein-berlin, @wahlpruefstein-mv, @wahlpruefstein-thueringen, @wahlpruefstein-brandenburg, @wahlpruefstein-bayern, @wahlpruefstein-hessen, @wahlpruefstein-sachsen-anhalt, @wahlpruefstein-saarland, @wahlpruefstein-nrw und @wahlpruefstein-at. Auf der Landesverband-Seite stehen sie unter Wahlprüfsteine."
+    "text": "Die Wahlprüfstein-Rezepte beantworten Fragenkataloge von Verbänden und Initiativen (Wahlprüfsteine): Du fügst den Katalog ein, der Chat recherchiert die Positionen des Landesverbands und antwortet im Format des Katalogs und im Stil des Landesverbands. Jeder Landesverband hat sein eigenes: @wahlpruefstein-berlin, @wahlpruefstein-mv, @wahlpruefstein-thueringen, @wahlpruefstein-brandenburg, @wahlpruefstein-bayern, @wahlpruefstein-hessen, @wahlpruefstein-sachsen-anhalt, @wahlpruefstein-sachsen, @wahlpruefstein-saarland, @wahlpruefstein-nrw und @wahlpruefstein-at. Auf der Landesverband-Seite stehen sie unter Wahlprüfsteine."
   },
   {
     "url": "/docs/features/marktplatz",
@@ -2417,7 +2417,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was in einem Projekt liegt",
     "anchor": "#was-in-einem-projekt-liegt",
     "category": "Features",
-    "text": "Chats startest du direkt auf der Projektseite. Unter Bisherige Chats öffnest du ein Gespräch erneut. Anweisungen geben den Chats im Projekt gemeinsame Vorgaben. Projekt-Admins können sie anpassen. Wissen enthält zum Beispiel Dateien, Notebooks und Docs. Die Anzeige durchsuchbar hilft dir zu sehen, was der Chat bereits durchsuchen kann. Rezepte sind Schreibanleitungen für wiederkehrende Textsorten. Teile ein vorhandenes Rezept über Hinzufügen oder lege ein neues direkt im Abschnitt Rezepte an. Bei einem Projekt mit eingestelltem Landesverband erscheinen dort auch seine Rezepte. Austausch ist der Ort für Beiträge und Kommentare. Er erscheint, sobald weitere Personen im Projekt sind oder es dort bereits etwas zu besprechen gibt. Geplant führt die wiederkehrenden Aufgaben auf, die dem Projekt zugeordnet sind."
+    "text": "Chats startest du direkt auf der Projektseite. Unter Bisherige Chats öffnest du ein Gespräch erneut. Anweisungen geben den Chats im Projekt gemeinsame Vorgaben. Projekt-Admins können sie anpassen. Notebooks zeigt die Notebooks, die im Projekt geteilt sind. Chats im Projekt suchen darin. Dateien enthält alles andere, was Chats im Projekt nutzen können, zum Beispiel hochgeladene Dateien, Texte und Docs. Die Anzeige durchsuchbar hilft dir zu sehen, was der Chat bereits durchsuchen kann. Rezepte sind Schreibanleitungen für wiederkehrende Textsorten. Teile ein vorhandenes Rezept über Hinzufügen oder lege ein neues direkt im Abschnitt Rezepte an. Bei einem Projekt mit eingestelltem Landesverband erscheinen dort auch seine Rezepte. Austausch ist der Ort für Beiträge und Kommentare. Er erscheint, sobald weitere Personen im Projekt sind oder es dort bereits etwas zu besprechen gibt. Geplant führt die wiederkehrenden Aufgaben auf, die dem Projekt zugeordnet sind."
   },
   {
     "url": "/docs/features/projekte",
@@ -2433,7 +2433,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wer Zugriff hat",
     "anchor": "#wer-zugriff-hat",
     "category": "Features",
-    "text": "Projekt-Admins können im Menü Projektoptionen einladen, Mitglieder verwalten und das Projekt archivieren. Mitglieder können Wissen hinzufügen. Eine Freigabe aus dem Projekt entfernen dürfen Projekt-Admins sowie die Person, die den Inhalt geteilt hat. Schreibrechte hängen vom Inhalt und seiner Freigabe ab. Admins können ein Projekt zur Aufnahme weiterer Mitglieder unter Öffentliche Projekte sichtbar machen. Interessierte stellen dort eine Beitrittsanfrage. Das System-Projekt Grünerator hat eigene Regeln: Instanz-Admins teilen Inhalte und schreiben Beiträge, Mitglieder können kommentieren. Archivierte Projekte findest du auf der Projektübersicht unter Archiviert. Während ein Projekt archiviert ist, kannst du seine Inhalte lesen. Wiederkehrende Aufgaben pausieren bis zur Wiederherstellung."
+    "text": "Projekt-Admins können im Menü Projektoptionen einladen, Mitglieder verwalten und das Projekt archivieren. Mitglieder können Dateien und Notebooks hinzufügen. Eine Freigabe aus dem Projekt entfernen dürfen Projekt-Admins sowie die Person, die den Inhalt geteilt hat. Schreibrechte hängen vom Inhalt und seiner Freigabe ab. Admins können ein Projekt zur Aufnahme weiterer Mitglieder unter Öffentliche Projekte sichtbar machen. Interessierte stellen dort eine Beitrittsanfrage. Das System-Projekt Grünerator hat eigene Regeln: Instanz-Admins teilen Inhalte und schreiben Beiträge, Mitglieder können kommentieren. Archivierte Projekte findest du auf der Projektübersicht unter Archiviert. Während ein Projekt archiviert ist, kannst du seine Inhalte lesen. Wiederkehrende Aufgaben pausieren bis zur Wiederherstellung."
   },
   {
     "url": "/docs/features/sharepics",
@@ -2817,7 +2817,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie erstelle ich ein Projekt und lade andere ein?",
     "anchor": "",
     "category": "Guides",
-    "text": "Am Ende hast du ein Projekt, in dem du Wissen wie Dateien und Notebooks ablegst, mit Chats darauf zugreifst und bei Bedarf andere Menschen einlädst. Es gibt nur eine Art von Projekt: Du legst es immer auf demselben Weg an, nutzt es allein oder mit anderen und kannst jederzeit Mitglieder einladen."
+    "text": "Am Ende hast du ein Projekt, in dem du Dateien und Notebooks ablegst, mit Chats darauf zugreifst und bei Bedarf andere Menschen einlädst. Es gibt nur eine Art von Projekt: Du legst es immer auf demselben Weg an, nutzt es allein oder mit anderen und kannst jederzeit Mitglieder einladen."
   },
   {
     "url": "/docs/guides/einsteigerinnen/gemeinsames-projekt-erstellen",
@@ -2834,6 +2834,22 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#austausch-beiträge-kommentare-und-erwähnungen",
     "category": "Guides",
     "text": "Eine weitere Anheftung löst die älteste. Angeheftete Einträge stehen im Austausch oben. Die anderen Mitglieder bekommen eine Benachrichtigung, wenn jemand einen Beitrag schreibt oder einen Inhalt teilt. Tippe @ und wähle eine Person aus der Liste, um sie gezielt anzusprechen. Sie bekommt eine eigene Benachrichtigung. Mit @alle benachrichtigst du alle Mitglieder des Projekts. Antwortest du auf einen Kommentar, ist die Person, der du antwortest, schon erwähnt. Wie viele Benachrichtigungen du bekommst und welche auch per E-Mail kommen, stellst du in den Einstellungen unter Benachrichtigungen ein. „Benachrichtigungen stummschalten“ im Menü „Projektoptionen“ stoppt die E-Mails dieses Projekts; in der Glocke erscheinen sie weiterhin."
+  },
+  {
+    "url": "/docs/guides/einsteigerinnen/gemeinsames-projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Dateien und Notebooks hinzufügen",
+    "anchor": "#dateien-und-notebooks-hinzufügen",
+    "category": "Guides",
+    "text": "Rechts stehen die Abschnitte Notebooks und Dateien. Unter Dateien findest du alles außer Notebooks, zum Beispiel hochgeladene Dateien, Texte und Docs. Geteilte Rezepte haben ihren eigenen Abschnitt Rezepte. Wie der Chat darauf zugreift, zeigt der Artikel Im Projekt chatten. Klicke oben rechts auf „Hinzufügen“ oder im Abschnitt Notebooks auf „+“. Wähle „Vorhandenes hinzufügen …“, um etwas aus deinen eigenen Inhalten zu übernehmen, zum Beispiel ein Notebook. Mit „Neues Doc“, „Neues Sheet“, „Neue Präsentation“ oder „Neues Board“ legst du direkt im Projekt etwas Neues an. „Datei hochladen“, „Text“ und „Link“ (nur für Admins) bringen weiteres Material ein. Wähle im Auswahlfenster das Notebook aus, das du freigeben möchtest. Mitglieder des Projekts können das Notebook danach öffnen und lesen; durch das Hinzufügen erhalten sie keine Schreibrechte. Die Projektübersicht im Feature-Artikel zeigt, wo der Knopf Hinzufügen und die Abschnitte Notebooks und Dateien liegen. Unter der Überschrift Dateien steht, wie viel davon Chats tatsächlich durchsuchen können, zum Beispiel „3 von 4 durchsuchbar“. Bei Dateien, die noch eingelesen werden oder sich nicht auslesen ließen, ist die Zahl niedriger."
+  },
+  {
+    "url": "/docs/guides/einsteigerinnen/gemeinsames-projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Dateien und Notebooks hinzufügen",
+    "anchor": "#dateien-und-notebooks-hinzufügen",
+    "category": "Guides",
+    "text": "Nach sechs Einträgen zeigt „Alle anzeigen“ den Rest, und die Lupe neben der Überschrift öffnet die Suche."
   },
   {
     "url": "/docs/guides/einsteigerinnen/gemeinsames-projekt-erstellen",
@@ -2882,14 +2898,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#wenn-etwas-fehlt",
     "category": "Guides",
     "text": "Kein „Einladen“-Knopf? Dann bist du kein Admin des Projekts, das Projekt ist archiviert, oder es ist das System-Projekt „Grünerator“. Kein Abschnitt „Austausch“? Er erscheint erst, wenn außer dir jemand im Projekt ist oder es Beiträge gibt. Lade zuerst jemanden ein. Notebooks fehlen im Auswahlfenster? Es zeigt nur Inhalte, die dir gehören. Erstelle dafür zuerst ein Notebook. „Hinzufügen“ fehlt? Im System-Projekt „Grünerator“ dürfen nur Instanz-Admins Inhalte teilen und Beiträge schreiben. In allen anderen Projekten dürfen Mitglieder Inhalte hinzufügen. Entfernen können sie ihre eigenen Freigaben. Projekt-Admins können auch Freigaben anderer entfernen."
-  },
-  {
-    "url": "/docs/guides/einsteigerinnen/gemeinsames-projekt-erstellen",
-    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
-    "heading": "Wissen und Notebooks hinzufügen",
-    "anchor": "#wissen-und-notebooks-hinzufügen",
-    "category": "Guides",
-    "text": "Dateien, Notebooks und Docs findest du rechts unter Wissen. Geteilte Rezepte haben dort ihren eigenen Abschnitt Rezepte. Wie der Chat darauf zugreift, zeigt der Artikel Im Projekt chatten. Klicke oben rechts auf „Hinzufügen“. Wähle „Vorhandenes hinzufügen …“, um etwas aus deinen eigenen Inhalten zu übernehmen, zum Beispiel ein Notebook. Mit „Neues Doc“, „Neues Sheet“, „Neue Präsentation“ oder „Neues Board“ legst du direkt im Projekt etwas Neues an. „Datei hochladen“, „Text“ und „Link“ (nur für Admins) bringen weiteres Material ein. Wähle im Auswahlfenster das Notebook aus, das du freigeben möchtest. Mitglieder des Projekts können das Notebook danach öffnen und lesen; durch das Hinzufügen erhalten sie keine Schreibrechte. Die Projektübersicht im Feature-Artikel zeigt, wo der Knopf Hinzufügen und der Abschnitt Wissen liegen. Über dem Wissen steht, wie viel davon Chats tatsächlich durchsuchen können, zum Beispiel „3 von 4 durchsuchbar“. Bei Dateien, die noch eingelesen werden oder sich nicht auslesen ließen, ist die Zahl niedriger. Nach sechs Einträgen zeigt „Alle anzeigen“ den Rest, und die Lupe neben der Überschrift öffnet die Suche."
   },
   {
     "url": "/docs/guides/einsteigerinnen/gemeinsames-projekt-erstellen",
@@ -3545,7 +3553,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie installiere ich die Grünerator-App auf iPhone oder iPad?",
     "anchor": "",
     "category": "Guides",
-    "text": "In wenigen Minuten installierst du die experimentelle Grünerator-App über Apples TestFlight auf einem iPhone oder iPad. Du benötigst iOS oder iPadOS 16.4 oder neuer und einen Apple Account für den App Store. Die App kann noch Fehler enthalten und sich kurzfristig ändern. TestFlight-Builds sind höchstens 90 Tage gültig; installiere angebotene Updates deshalb zeitnah."
+    "text": "In wenigen Minuten installierst du die Grünerator-App direkt über den App Store auf einem iPhone oder iPad. Du benötigst iOS oder iPadOS 16.4 oder neuer und einen Apple Account. Die App kann noch Fehler enthalten und sich kurzfristig ändern. Installiere angebotene Updates deshalb zeitnah und melde Probleme möglichst mit Gerätetyp und iOS-Version."
   },
   {
     "url": "/docs/guides/experimentell/iphone-ipad-app-installieren",
@@ -3553,7 +3561,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Damit die App aktuell bleibt",
     "anchor": "#damit-die-app-aktuell-bleibt",
     "category": "Guides",
-    "text": "TestFlight informiert dich über neue Versionen. Du kannst auf der Grünerator-Seite in TestFlight Automatische Updates aktivieren oder neue Builds mit Update selbst installieren. Über Beta-Feedback senden kannst du Probleme direkt aus TestFlight melden."
+    "text": "Der App Store aktualisiert die App normalerweise automatisch. Du kannst auf der Store-Seite auch selbst auf Aktualisieren tippen, sobald eine neue Version angeboten wird. Weil die App noch experimentell ist, können sich Oberfläche und Funktionen zwischen zwei Versionen verändern."
   },
   {
     "url": "/docs/guides/experimentell/iphone-ipad-app-installieren",
@@ -3561,7 +3569,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "So geht's",
     "anchor": "#so-gehts",
     "category": "Guides",
-    "text": "Beta-Einladung öffnen. Öffne auf deinem iPhone oder iPad die Seite Apps & Connect und tippe bei iOS auf Über TestFlight. Du kannst auch direkt die öffentliche TestFlight-Einladung öffnen. TestFlight installieren. Auf der Apple-Seite steht unter Schritt 1 „TestFlight laden“. Tippe auf Im App Store anzeigen, installiere die kostenlose App TestFlight und kehre danach zur Beta-Einladung im Browser zurück. Einladung in TestFlight öffnen. Tippe auf der Einladungsseite unter Schritt 2 auf In TestFlight anzeigen. Der öffentliche Link öffnet TestFlight direkt; du brauchst keinen Einlösecode. Grünerator installieren. Wenn du erstmals teilnimmst, tippe in TestFlight zuerst auf Akzeptieren und anschließend auf Installieren. Hast du die Beta bereits genutzt, steht dort stattdessen Update oder Öffnen. App öffnen und anmelden. Öffne die Grünerator-App auf deinem Home-Bildschirm, gehe durch die kurze Einführung und melde dich mit deinem Grünerator-Zugang an."
+    "text": "Store-Seite öffnen. Öffne auf deinem iPhone oder iPad die Seite Apps & Connect und tippe auf Im App Store öffnen. Du kannst auch direkt die Grünerator-App im App Store öffnen. App installieren. Prüfe, dass als App Grünerator angezeigt wird, und tippe auf Laden. Je nach Einstellung bestätigst du die Installation mit Face ID, Touch ID oder deinem Passwort. App öffnen und anmelden. Tippe nach der Installation auf Öffnen, gehe durch die kurze Einführung und melde dich mit deinem Grünerator-Zugang an. Die TestFlight-Beta wird nicht mehr weitergeführt. Installiere die App aus dem App Store; die TestFlight-Version kannst du danach löschen."
   },
   {
     "url": "/docs/guides/experimentell/iphone-ipad-app-installieren",
@@ -3577,7 +3585,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn die Installation nicht klappt",
     "anchor": "#wenn-die-installation-nicht-klappt",
     "category": "Guides",
-    "text": "TestFlight zeigt nur „Code einlösen“: Öffne die öffentliche Einladung erneut im Browser und tippe dort auf In TestFlight anzeigen. Für diesen Link gibt es keinen separaten Code. „Installieren“ fehlt: Prüfe unter Einstellungen → Allgemein → Info, ob mindestens iOS oder iPadOS 16.4 installiert ist. Apple zeigt den Button nur an, wenn ein kompatibler Build verfügbar ist. Der Build ist abgelaufen: Öffne TestFlight und installiere das neueste Update. Ist kein Build verfügbar, versuche es später erneut. Die allgemeinen Regeln zu Laufzeit, Updates und Feedback erklärt auch Apple: Apps mit TestFlight testen."
+    "text": "„Laden“ fehlt oder die App ist nicht kompatibel: Prüfe unter Einstellungen → Allgemein → Info, ob mindestens iOS oder iPadOS 16.4 installiert ist. Die App startet nicht oder verhält sich unerwartet: Installiere zuerst das neueste Update. Bleibt der Fehler bestehen, nutze den Support-Button im Grünerator und nenne Gerätetyp, iOS-Version und die Schritte bis zum Fehler."
   },
   {
     "url": "/docs/guides/fortgeschrittene/eigene-agentinnen-erstellen",

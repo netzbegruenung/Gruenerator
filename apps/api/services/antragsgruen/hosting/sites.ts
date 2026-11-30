@@ -51,7 +51,7 @@ export async function sitesOrderedBy(userId: string): Promise<number> {
 export async function orderAntragsgruenSite(
   userId: string,
   order: SiteOrder
-): Promise<CreatedSite> {
+): Promise<CreatedSite & { inviteeEmail: string }> {
   const config = hostingConfigFromEnv();
   if (!config)
     throw new OrderRefused('Das Anlegen von Antragsgrün-Seiten ist hier nicht eingerichtet.');
@@ -67,7 +67,8 @@ export async function orderAntragsgruenSite(
   try {
     const site = await createAntragsgruenSite({ ...order, invitee }, config);
     await record(userId, order, site.url);
-    return site;
+    // Die Adresse, an die Antragsgrün die Zugangsdaten schickt — die Person soll wissen, wo sie suchen muss.
+    return { ...site, inviteeEmail: invitee.email };
   } catch (err) {
     // Halb angelegt: die Seite steht, die Einladung fehlt. Die Zeile hält fest,
     // dass es sie gibt und wem sie gehört, damit jemand die Einladung nachholt.
