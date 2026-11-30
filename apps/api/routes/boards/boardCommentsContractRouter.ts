@@ -167,7 +167,9 @@ export const boardCommentsContractRouter = s.router(boardCommentsContract, {
     try {
       const userId = getAuthedUser(args.req).id;
       const { boardId, cardId } = args.params;
-      const { blocks, parentId, agentId } = args.body;
+      // `agentId` is still accepted from older clients but ignored: boards offer
+      // no agents since 11/2026 (#6122), a bot mention runs the default agent.
+      const { blocks, parentId } = args.body;
 
       if (blocks.length === 0) {
         return { status: 400 as const, body: { error: 'Kommentar darf nicht leer sein' } };
@@ -266,7 +268,6 @@ export const boardCommentsContractRouter = s.router(boardCommentsContract, {
         content,
         parentId: parentId ?? null,
         mentionedUserIds,
-        agentId: agentId ?? null,
         requestLocale: extractLocaleFromRequest(args.req),
       }).catch((err: unknown) => {
         log.warn('Failed to send comment notifications', { error: errMsg(err) });
@@ -455,8 +456,6 @@ interface CommentNotificationParams {
   content: string;
   parentId: string | null;
   mentionedUserIds: string[];
-  /** Specific agent the comment delegated to (own / shared / system); null = default. */
-  agentId: string | null;
   /** Fallback, wenn das Profil kein Land trägt (X-User-Locale der Anfrage). */
   requestLocale: string;
 }
@@ -472,7 +471,6 @@ async function fireCommentNotifications(params: CommentNotificationParams): Prom
     content,
     parentId,
     mentionedUserIds,
-    agentId,
     requestLocale,
   } = params;
 
@@ -506,7 +504,6 @@ async function fireCommentNotifications(params: CommentNotificationParams): Prom
         requestedBy: authorId,
         taskText: content,
         locale: localeRows[0]?.locale ?? requestLocale,
-        agentId,
       }).catch((err: unknown) => {
         log.warn('Failed to enqueue agent task', { error: errMsg(err) });
       });

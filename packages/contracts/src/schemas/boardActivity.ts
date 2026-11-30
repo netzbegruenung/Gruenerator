@@ -39,8 +39,11 @@ export const activityPayloadSchema = z.record(z.string(), z.unknown());
  * delegation fields are validated and strongly typed end-to-end (no loose record reads).
  *
  * `addedAssigneeIds` is `uuid[]` because it is cast to `::uuid[]` server-side and used
- * for user notifications — agent identifier slugs must NEVER appear here. A delegated
- * agent rides in `delegateAgentId` (an identifier slug, open set → plain string).
+ * for user notifications — agent identifier slugs must NEVER appear here.
+ *
+ * `delegateAgentId` is F0: clients before 11/2026 sent the chosen agent's slug. Boards
+ * offer no agents since then (#6122); the server still delegates on it, but to the
+ * default agent. Read, never written.
  */
 export const assigneesChangedPayloadSchema = z.object({
   addedAssigneeIds: z.array(z.string().guid()).optional(),
