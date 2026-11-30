@@ -260,7 +260,7 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/guides/einsteigerinnen/gemeinsames-projekt-erstellen",
     "title": "Wie erstelle ich ein Projekt und lade andere ein?",
     "category": "Guides",
-    "lead": "Am Ende hast du ein Projekt, in dem du Wissen wie Dateien und Notebooks ablegst, mit Chats darauf zugreifst und bei Bedarf andere Menschen einlädst. Es gibt nur eine Art von Projekt: Du legst es imme…"
+    "lead": "Am Ende hast du ein Projekt, in dem du Dateien und Notebooks ablegst, mit Chats darauf zugreifst und bei Bedarf andere Menschen einlädst. Es gibt nur eine Art von Projekt: Du legst es immer auf demse…"
   },
   {
     "url": "/docs/guides/einsteigerinnen/gruenerator-personalisieren",
@@ -1401,7 +1401,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Ergebnisse im Projekt ablegen",
     "anchor": "#ergebnisse-im-projekt-ablegen",
     "category": "Chat",
-    "text": "Bitte im geteilten Projektchat zum Beispiel „Lege die Einladung als Doc an“. Das erstellte Doc erscheint im Chat und im Projektwissen. Im Beispiel steht die Einladung danach unter Wissen. Für Aufgaben kannst du fragen „Welche offenen Karten gibt es auf unseren Boards?“. Der Projektchat sucht dann in den offenen Aufgaben der Projekt-Boards."
+    "text": "Bitte im geteilten Projektchat zum Beispiel „Lege die Einladung als Doc an“. Das erstellte Doc erscheint im Chat und im Projekt. Im Beispiel steht die Einladung danach unter Dateien. Für Aufgaben kannst du fragen „Welche offenen Karten gibt es auf unseren Boards?“. Der Projektchat sucht dann in den offenen Aufgaben der Projekt-Boards."
   },
   {
     "url": "/docs/chat/im-projekt-chatten",
@@ -1409,7 +1409,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Mit Projektwissen arbeiten",
     "anchor": "#mit-projektwissen-arbeiten",
     "category": "Chat",
-    "text": "Die Klima-AG hat ihre Beschlüsse als Notebook geteilt und ein Rezept für Einladungen hinterlegt. Eine mögliche Anfrage lautet: Fasse die Beschlüsse aus unserem Notebook „Klima-AG – Beschlüsse“ zusammen und entwirf daraus eine Einladung zum nächsten Treffen. Nenne die Quellen für die Beschlüsse. Du kannst das Notebook auch über @ und die Datei oder den gespeicherten Text über @datei auswählen. Geteilte Notebooks findest du unter Notebooks → aus deinen Projekten. Bei einer fehlenden Quelle zeigt dir Wissen, ob eine Datei bereits durchsuchbar ist. Wenn ein bestimmtes Rezept gelten soll, wähle es ausdrücklich per @. In einem Projekt mit eingestelltem Landesverband kannst du auch dessen Rezepte und Wissensdatenbank verwenden."
+    "text": "Die Klima-AG hat ihre Beschlüsse als Notebook geteilt und ein Rezept für Einladungen hinterlegt. Eine mögliche Anfrage lautet: Fasse die Beschlüsse aus unserem Notebook „Klima-AG – Beschlüsse“ zusammen und entwirf daraus eine Einladung zum nächsten Treffen. Nenne die Quellen für die Beschlüsse. Du kannst das Notebook auch über @ und die Datei oder den gespeicherten Text über @datei auswählen. Geteilte Notebooks findest du unter Notebooks → aus deinen Projekten. Bei einer fehlenden Quelle zeigt dir der Abschnitt Dateien, ob eine Datei bereits durchsuchbar ist. Wenn ein bestimmtes Rezept gelten soll, wähle es ausdrücklich per @. In einem Projekt mit eingestelltem Landesverband kannst du auch dessen Rezepte und Wissensdatenbank verwenden."
   },
   {
     "url": "/docs/chat/im-projekt-chatten",
@@ -2417,7 +2417,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was in einem Projekt liegt",
     "anchor": "#was-in-einem-projekt-liegt",
     "category": "Features",
-    "text": "Chats startest du direkt auf der Projektseite. Unter Bisherige Chats öffnest du ein Gespräch erneut. Anweisungen geben den Chats im Projekt gemeinsame Vorgaben. Projekt-Admins können sie anpassen. Wissen enthält zum Beispiel Dateien, Notebooks und Docs. Die Anzeige durchsuchbar hilft dir zu sehen, was der Chat bereits durchsuchen kann. Rezepte sind Schreibanleitungen für wiederkehrende Textsorten. Teile ein vorhandenes Rezept über Hinzufügen oder lege ein neues direkt im Abschnitt Rezepte an. Bei einem Projekt mit eingestelltem Landesverband erscheinen dort auch seine Rezepte. Austausch ist der Ort für Beiträge und Kommentare. Er erscheint, sobald weitere Personen im Projekt sind oder es dort bereits etwas zu besprechen gibt. Geplant führt die wiederkehrenden Aufgaben auf, die dem Projekt zugeordnet sind."
+    "text": "Chats startest du direkt auf der Projektseite. Unter Bisherige Chats öffnest du ein Gespräch erneut. Anweisungen geben den Chats im Projekt gemeinsame Vorgaben. Projekt-Admins können sie anpassen. Notebooks zeigt die Notebooks, die im Projekt geteilt sind. Chats im Projekt suchen darin. Dateien enthält alles andere, was Chats im Projekt nutzen können, zum Beispiel hochgeladene Dateien, Texte und Docs. Die Anzeige durchsuchbar hilft dir zu sehen, was der Chat bereits durchsuchen kann. Rezepte sind Schreibanleitungen für wiederkehrende Textsorten. Teile ein vorhandenes Rezept über Hinzufügen oder lege ein neues direkt im Abschnitt Rezepte an. Bei einem Projekt mit eingestelltem Landesverband erscheinen dort auch seine Rezepte. Austausch ist der Ort für Beiträge und Kommentare. Er erscheint, sobald weitere Personen im Projekt sind oder es dort bereits etwas zu besprechen gibt. Geplant führt die wiederkehrenden Aufgaben auf, die dem Projekt zugeordnet sind."
   },
   {
     "url": "/docs/features/projekte",
@@ -2433,7 +2433,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wer Zugriff hat",
     "anchor": "#wer-zugriff-hat",
     "category": "Features",
-    "text": "Projekt-Admins können im Menü Projektoptionen einladen, Mitglieder verwalten und das Projekt archivieren. Mitglieder können Wissen hinzufügen. Eine Freigabe aus dem Projekt entfernen dürfen Projekt-Admins sowie die Person, die den Inhalt geteilt hat. Schreibrechte hängen vom Inhalt und seiner Freigabe ab. Admins können ein Projekt zur Aufnahme weiterer Mitglieder unter Öffentliche Projekte sichtbar machen. Interessierte stellen dort eine Beitrittsanfrage. Das System-Projekt Grünerator hat eigene Regeln: Instanz-Admins teilen Inhalte und schreiben Beiträge, Mitglieder können kommentieren. Archivierte Projekte findest du auf der Projektübersicht unter Archiviert. Während ein Projekt archiviert ist, kannst du seine Inhalte lesen. Wiederkehrende Aufgaben pausieren bis zur Wiederherstellung."
+    "text": "Projekt-Admins können im Menü Projektoptionen einladen, Mitglieder verwalten und das Projekt archivieren. Mitglieder können Dateien und Notebooks hinzufügen. Eine Freigabe aus dem Projekt entfernen dürfen Projekt-Admins sowie die Person, die den Inhalt geteilt hat. Schreibrechte hängen vom Inhalt und seiner Freigabe ab. Admins können ein Projekt zur Aufnahme weiterer Mitglieder unter Öffentliche Projekte sichtbar machen. Interessierte stellen dort eine Beitrittsanfrage. Das System-Projekt Grünerator hat eigene Regeln: Instanz-Admins teilen Inhalte und schreiben Beiträge, Mitglieder können kommentieren. Archivierte Projekte findest du auf der Projektübersicht unter Archiviert. Während ein Projekt archiviert ist, kannst du seine Inhalte lesen. Wiederkehrende Aufgaben pausieren bis zur Wiederherstellung."
   },
   {
     "url": "/docs/features/sharepics",
@@ -2817,7 +2817,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie erstelle ich ein Projekt und lade andere ein?",
     "anchor": "",
     "category": "Guides",
-    "text": "Am Ende hast du ein Projekt, in dem du Wissen wie Dateien und Notebooks ablegst, mit Chats darauf zugreifst und bei Bedarf andere Menschen einlädst. Es gibt nur eine Art von Projekt: Du legst es immer auf demselben Weg an, nutzt es allein oder mit anderen und kannst jederzeit Mitglieder einladen."
+    "text": "Am Ende hast du ein Projekt, in dem du Dateien und Notebooks ablegst, mit Chats darauf zugreifst und bei Bedarf andere Menschen einlädst. Es gibt nur eine Art von Projekt: Du legst es immer auf demselben Weg an, nutzt es allein oder mit anderen und kannst jederzeit Mitglieder einladen."
   },
   {
     "url": "/docs/guides/einsteigerinnen/gemeinsames-projekt-erstellen",
@@ -2834,6 +2834,22 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#austausch-beiträge-kommentare-und-erwähnungen",
     "category": "Guides",
     "text": "Eine weitere Anheftung löst die älteste. Angeheftete Einträge stehen im Austausch oben. Die anderen Mitglieder bekommen eine Benachrichtigung, wenn jemand einen Beitrag schreibt oder einen Inhalt teilt. Tippe @ und wähle eine Person aus der Liste, um sie gezielt anzusprechen. Sie bekommt eine eigene Benachrichtigung. Mit @alle benachrichtigst du alle Mitglieder des Projekts. Antwortest du auf einen Kommentar, ist die Person, der du antwortest, schon erwähnt. Wie viele Benachrichtigungen du bekommst und welche auch per E-Mail kommen, stellst du in den Einstellungen unter Benachrichtigungen ein. „Benachrichtigungen stummschalten“ im Menü „Projektoptionen“ stoppt die E-Mails dieses Projekts; in der Glocke erscheinen sie weiterhin."
+  },
+  {
+    "url": "/docs/guides/einsteigerinnen/gemeinsames-projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Dateien und Notebooks hinzufügen",
+    "anchor": "#dateien-und-notebooks-hinzufügen",
+    "category": "Guides",
+    "text": "Rechts stehen die Abschnitte Notebooks und Dateien. Unter Dateien findest du alles außer Notebooks, zum Beispiel hochgeladene Dateien, Texte und Docs. Geteilte Rezepte haben ihren eigenen Abschnitt Rezepte. Wie der Chat darauf zugreift, zeigt der Artikel Im Projekt chatten. Klicke oben rechts auf „Hinzufügen“ oder im Abschnitt Notebooks auf „+“. Wähle „Vorhandenes hinzufügen …“, um etwas aus deinen eigenen Inhalten zu übernehmen, zum Beispiel ein Notebook. Mit „Neues Doc“, „Neues Sheet“, „Neue Präsentation“ oder „Neues Board“ legst du direkt im Projekt etwas Neues an. „Datei hochladen“, „Text“ und „Link“ (nur für Admins) bringen weiteres Material ein. Wähle im Auswahlfenster das Notebook aus, das du freigeben möchtest. Mitglieder des Projekts können das Notebook danach öffnen und lesen; durch das Hinzufügen erhalten sie keine Schreibrechte. Die Projektübersicht im Feature-Artikel zeigt, wo der Knopf Hinzufügen und die Abschnitte Notebooks und Dateien liegen. Unter der Überschrift Dateien steht, wie viel davon Chats tatsächlich durchsuchen können, zum Beispiel „3 von 4 durchsuchbar“. Bei Dateien, die noch eingelesen werden oder sich nicht auslesen ließen, ist die Zahl niedriger."
+  },
+  {
+    "url": "/docs/guides/einsteigerinnen/gemeinsames-projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Dateien und Notebooks hinzufügen",
+    "anchor": "#dateien-und-notebooks-hinzufügen",
+    "category": "Guides",
+    "text": "Nach sechs Einträgen zeigt „Alle anzeigen“ den Rest, und die Lupe neben der Überschrift öffnet die Suche."
   },
   {
     "url": "/docs/guides/einsteigerinnen/gemeinsames-projekt-erstellen",
@@ -2882,14 +2898,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#wenn-etwas-fehlt",
     "category": "Guides",
     "text": "Kein „Einladen“-Knopf? Dann bist du kein Admin des Projekts, das Projekt ist archiviert, oder es ist das System-Projekt „Grünerator“. Kein Abschnitt „Austausch“? Er erscheint erst, wenn außer dir jemand im Projekt ist oder es Beiträge gibt. Lade zuerst jemanden ein. Notebooks fehlen im Auswahlfenster? Es zeigt nur Inhalte, die dir gehören. Erstelle dafür zuerst ein Notebook. „Hinzufügen“ fehlt? Im System-Projekt „Grünerator“ dürfen nur Instanz-Admins Inhalte teilen und Beiträge schreiben. In allen anderen Projekten dürfen Mitglieder Inhalte hinzufügen. Entfernen können sie ihre eigenen Freigaben. Projekt-Admins können auch Freigaben anderer entfernen."
-  },
-  {
-    "url": "/docs/guides/einsteigerinnen/gemeinsames-projekt-erstellen",
-    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
-    "heading": "Wissen und Notebooks hinzufügen",
-    "anchor": "#wissen-und-notebooks-hinzufügen",
-    "category": "Guides",
-    "text": "Dateien, Notebooks und Docs findest du rechts unter Wissen. Geteilte Rezepte haben dort ihren eigenen Abschnitt Rezepte. Wie der Chat darauf zugreift, zeigt der Artikel Im Projekt chatten. Klicke oben rechts auf „Hinzufügen“. Wähle „Vorhandenes hinzufügen …“, um etwas aus deinen eigenen Inhalten zu übernehmen, zum Beispiel ein Notebook. Mit „Neues Doc“, „Neues Sheet“, „Neue Präsentation“ oder „Neues Board“ legst du direkt im Projekt etwas Neues an. „Datei hochladen“, „Text“ und „Link“ (nur für Admins) bringen weiteres Material ein. Wähle im Auswahlfenster das Notebook aus, das du freigeben möchtest. Mitglieder des Projekts können das Notebook danach öffnen und lesen; durch das Hinzufügen erhalten sie keine Schreibrechte. Die Projektübersicht im Feature-Artikel zeigt, wo der Knopf Hinzufügen und der Abschnitt Wissen liegen. Über dem Wissen steht, wie viel davon Chats tatsächlich durchsuchen können, zum Beispiel „3 von 4 durchsuchbar“. Bei Dateien, die noch eingelesen werden oder sich nicht auslesen ließen, ist die Zahl niedriger. Nach sechs Einträgen zeigt „Alle anzeigen“ den Rest, und die Lupe neben der Überschrift öffnet die Suche."
   },
   {
     "url": "/docs/guides/einsteigerinnen/gemeinsames-projekt-erstellen",

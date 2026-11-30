@@ -8,11 +8,16 @@ export const DISCUSS_ID = 'discuss';
 export const KNOWLEDGE_SHOWN = 6;
 
 /**
- * Wissen = alles außer Beiträgen (die gehören in den Austausch) und Rezepten
- * (die haben ihre eigene Karte, wie im Web).
+ * „Dateien" = alles außer Beiträgen (die gehören in den Austausch), Rezepten und
+ * Notebooks (die haben je eine eigene Karte, wie im Web).
  */
-export function knowledgeItems(items: GroupFeedItem[]): GroupFeedItem[] {
-  return items.filter((i) => i.kind !== 'post' && i.kind !== 'recipe');
+export function fileItems(items: GroupFeedItem[]): GroupFeedItem[] {
+  return items.filter((i) => i.kind !== 'post' && i.kind !== 'recipe' && i.kind !== 'notebook');
+}
+
+/** Die ins Projekt geteilten Notebooks — Chats im Projekt durchsuchen sie. */
+export function notebookItems(items: GroupFeedItem[]): GroupFeedItem[] {
+  return items.filter((i) => i.kind === 'notebook');
 }
 
 /** Die ins Projekt geteilten Rezepte — Chats im Projekt laden sie vorab. */
