@@ -284,6 +284,28 @@ describe('runAgenticLoop — unified mode', () => {
   });
 });
 
+describe('runAgenticLoop — leftover punctuation after a tool step (#6164)', () => {
+  it('does not stream a step whose text is only "}"', async () => {
+    const onText = vi.fn();
+    const deps: LoopDeps = {
+      streamText: (() =>
+        streamOf([
+          { type: 'text-delta', text: 'Ich lege die Seite an.' },
+          { type: 'finish-step' },
+          { type: 'text-delta', text: '\n' },
+          { type: 'text-delta', text: '}' },
+          { type: 'finish-step' },
+        ])) as unknown as LoopDeps['streamText'],
+      generateText: (() => Promise.resolve({})) as unknown as LoopDeps['generateText'],
+    };
+
+    const out = await runAgenticLoop(baseParams({ onText }), deps);
+
+    expect(out.text).toBe('Ich lege die Seite an.');
+    expect(onText.mock.calls.map((c: unknown[]) => c[0]).join('')).toBe('Ich lege die Seite an.');
+  });
+});
+
 describe('runAgenticLoop — unified lane chain', () => {
   const lane = (id: string) => ({ id }) as unknown as LoopEngineParams['model'];
   const fallback = lane('fallback');
