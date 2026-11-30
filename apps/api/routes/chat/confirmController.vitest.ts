@@ -16,7 +16,7 @@ vi.mock('../../services/docs/docContentService.js', () => docContent);
 const deckEdit = vi.hoisted(() => ({ applyPlannedCanvasDeckOperations: vi.fn() }));
 vi.mock('../../services/presentations/canvasDeckEdit.js', () => deckEdit);
 
-const { executeAction } = await import('./confirmController.js');
+const { executeAction, antragsgruenSiteCreatedMessage } = await import('./confirmController.js');
 
 const action: PendingAction = {
   actionId: 'a1',
@@ -197,5 +197,38 @@ describe('modify_board', () => {
   it('ein Name als Text (Board-Generierung) löst keine Benachrichtigung aus', async () => {
     await executeAction(boardAction([{ title: 'Flyer', assignee: 'Mia' }]));
     expect(assignments.recordAssignment).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Nach dem Klick läuft kein Modell-Turn mehr — der Text ist alles, was die
+ * Person über ihre neue Seite erfährt. Er muss sagen, wohin die Zugangsdaten
+ * gehen, von wem sie kommen und was als Nächstes zu tun ist.
+ */
+describe('antragsgruenSiteCreatedMessage', () => {
+  const site = {
+    url: 'https://kv-test.antragsgruen.de/kv-test',
+    inviteeEmail: 'anna@example.org',
+    adminEmailHandedOver: true,
+    agendaSet: null,
+  };
+
+  it('nennt Adresse, Absender und die nächsten Schritte', () => {
+    const text = antragsgruenSiteCreatedMessage('KMV Test', site);
+    expect(text).toContain('anna@example.org');
+    expect(text).toContain('von Antragsgrün, nicht vom Grünerator');
+    expect(text).toContain(site.url);
+    expect(text).toContain('Wartungsmodus aktiv');
+    expect(text).toContain('Spam');
+  });
+
+  it('meldet eine nicht gesetzte Tagesordnung und Admin-Adresse', () => {
+    const text = antragsgruenSiteCreatedMessage('KMV Test', {
+      ...site,
+      adminEmailHandedOver: false,
+      agendaSet: false,
+    });
+    expect(text).toContain('Tagesordnung konnte nicht gesetzt werden');
+    expect(text).toContain('Admin-E-Mail-Adresse der Veranstaltung');
   });
 });

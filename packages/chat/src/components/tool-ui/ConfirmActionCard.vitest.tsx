@@ -88,3 +88,31 @@ describe('ConfirmActionCard — Projektliste nach dem Bestätigen', () => {
     expect(invalidatedKeys).not.toContain(USER_GROUPS_KEY);
   });
 });
+
+/**
+ * Nach dem Klick läuft kein Modell-Turn: was der Server zurückschreibt, ist
+ * alles, was die Person sieht. Vorher verwarf der Client den Text, und von einer
+ * angelegten Antragsgrün-Seite blieb nur „Seite öffnen" in Kleinschrift.
+ */
+describe('ConfirmActionCard — Ergebnistext nach dem Bestätigen', () => {
+  it('zeigt den Ergebnistext des Servers und den Link als Knopf', async () => {
+    confirmChatAction.mockResolvedValue({
+      status: 'confirmed',
+      url: 'https://kv-test.antragsgruen.de/kv-test',
+      message: 'Antragsgrün schickt deine Zugangsdaten an **anna@example.org**.',
+    });
+    const { user } = renderCard('create_antragsgruen_site');
+    await user.click(screen.getByRole('button', { name: 'Anlegen' }));
+    expect(await screen.findByText('anna@example.org')).toBeTruthy();
+    const link = screen.getByRole('link', { name: /Seite öffnen/ });
+    expect(link.getAttribute('href')).toBe('https://kv-test.antragsgruen.de/kv-test');
+    expect(link.getAttribute('target')).toBe('_blank');
+  });
+
+  it('bleibt bei der knappen Pille, wenn der Server keinen Text schickt', async () => {
+    confirmChatAction.mockResolvedValue({ status: 'confirmed', url: '/gruppen/x', message: null });
+    const { user } = renderCard('create_group');
+    await user.click(screen.getByRole('button', { name: 'Anlegen' }));
+    expect(await screen.findByRole('link', { name: /Projekt öffnen/ })).toBeTruthy();
+  });
+});

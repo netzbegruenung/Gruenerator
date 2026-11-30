@@ -93,6 +93,42 @@ class ConfirmActionRefusal extends Error {
 }
 
 /**
+ * Was die Person nach dem Anlegen einer Antragsgrün-Seite tun muss. Nach dem
+ * Klick läuft kein Modell-Turn mehr — dieser Text ist alles, was sie sieht,
+ * deshalb stehen die Schritte hier fest und nicht nur im Rezept.
+ */
+export function antragsgruenSiteCreatedMessage(
+  title: string,
+  site: {
+    url: string;
+    inviteeEmail: string;
+    adminEmailHandedOver: boolean;
+    agendaSet: boolean | null;
+  }
+): string {
+  const warnings = [
+    site.agendaSet === false &&
+      'Die Tagesordnung konnte nicht gesetzt werden; sag mir Bescheid, dann versuche ich es noch einmal.',
+    !site.adminEmailHandedOver &&
+      'Die Admin-E-Mail-Adresse der Veranstaltung steht noch auf dem Grünerator; trag unter „Einstellungen" deine eigene ein, sonst gehen Antworten auf Mails der Seite an uns.',
+  ].filter((w): w is string => typeof w === 'string');
+  return [
+    `Die Antragsgrün-Seite **„${title}"** ist angelegt: ${site.url}`,
+    `Antragsgrün schickt deine Zugangsdaten (Login und Passwort) an **${site.inviteeEmail}** — die Mail kommt von Antragsgrün, nicht vom Grünerator. Die Seite ist noch nicht öffentlich, nur Admins sehen sie.`,
+    ...warnings,
+    [
+      '**So geht es weiter:**',
+      '1. Mail öffnen (auch im Spam-Ordner nachsehen), auf der Seite einloggen und unter „Account" → „Passwort ändern" ein eigenes Passwort setzen.',
+      '2. Unter „Einstellungen" den Antragsschluss festlegen („Antragstypen bearbeiten") und die Angaben zur Veranstaltung prüfen.',
+      '3. Impressum und Kontakt ergänzen — dort steht bisher nur der Name der Gliederung und dein Name.',
+      '4. Unter „Login / Benutzer*innen / Admins" festlegen, wer sich einloggen darf, und bei Bedarf das Grüne-Netz-Login zuschalten.',
+      '5. Wenn alles passt: in den Veranstaltungs-Einstellungen „Wartungsmodus aktiv" abwählen. Erst dann sehen alle die Seite.',
+    ].join('\n'),
+    'Ich kann dir hier im Chat die Tagesordnung setzen, Anträge einreichen oder einen Einladungstext an die Delegierten schreiben. Der Grünerator bleibt dafür als weiteres Admin-Konto („Grünerator Bot") auf der Seite; du kannst ihn jederzeit unter „Einstellungen" → „Registrierte Benutzer*innen" austragen.',
+  ].join('\n\n');
+}
+
+/**
  * Execute a confirmed action based on its type.
  * Returns a user-facing result message.
  */
@@ -500,15 +536,8 @@ export async function executeAction(
       const { loginRefusalText } = await import('../../services/antragsgruen/hosting/session.js');
       try {
         const site = await orderAntragsgruenSite(action.userId, action.payload);
-        const agendaNote =
-          site.agendaSet === false
-            ? ' Die Tagesordnung konnte nicht gesetzt werden; sag mir Bescheid, dann versuche ich es noch einmal.'
-            : '';
-        const adminEmailNote = site.adminEmailHandedOver
-          ? ''
-          : ' Die Admin-E-Mail-Adresse der Veranstaltung steht noch auf dem Grünerator; trag unter „Einstellungen" deine eigene ein, sonst gehen Antworten auf Mails der Seite an uns.';
         return {
-          message: `Die Antragsgrün-Seite **„${action.payload.title}"** steht unter ${site.url}. Antragsgrün schickt dir gleich eine Mail mit deinen Zugangsdaten.${agendaNote}${adminEmailNote}`,
+          message: antragsgruenSiteCreatedMessage(action.payload.title, site),
           url: site.url,
         };
       } catch (err) {

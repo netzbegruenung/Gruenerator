@@ -118,8 +118,23 @@ describe('idle state', () => {
 });
 
 describe('confirming', () => {
+  it('shows the server result text after confirming', async () => {
+    mockConfirm.mockResolvedValueOnce({
+      status: 'confirmed',
+      message: 'Antragsgrün schickt deine Zugangsdaten an anna@example.org.',
+      url: null,
+    });
+    await renderCard();
+
+    await fireEvent.press(screen.getByText('Speichern'));
+
+    await settle();
+
+    expect(screen.getByText(/anna@example\.org/)).toBeTruthy();
+  });
+
   it('posts confirmed=true and shows the title as a badge', async () => {
-    mockConfirm.mockResolvedValueOnce({ status: 'confirmed', url: null });
+    mockConfirm.mockResolvedValueOnce({ status: 'confirmed', message: null, url: null });
     await renderCard();
 
     await fireEvent.press(screen.getByText('Speichern'));
@@ -132,7 +147,11 @@ describe('confirming', () => {
   });
 
   it('offers "Dokument öffnen" only when the result URL resolves to a document', async () => {
-    mockConfirm.mockResolvedValueOnce({ status: 'confirmed', url: '/document/abc123' });
+    mockConfirm.mockResolvedValueOnce({
+      status: 'confirmed',
+      message: null,
+      url: '/document/abc123',
+    });
     await renderCard();
 
     await fireEvent.press(screen.getByText('Speichern'));
@@ -141,7 +160,7 @@ describe('confirming', () => {
   });
 
   it('opens a project result in the projects screen', async () => {
-    mockConfirm.mockResolvedValueOnce({ status: 'confirmed', url: '/gruppen/42' });
+    mockConfirm.mockResolvedValueOnce({ status: 'confirmed', message: null, url: '/gruppen/42' });
     await renderCard({ ...ACTION, type: 'share_notebook' });
 
     await fireEvent.press(screen.getByText('Speichern'));
@@ -154,7 +173,11 @@ describe('confirming', () => {
   });
 
   it('offers no link for a target that is neither native nor embeddable', async () => {
-    mockConfirm.mockResolvedValueOnce({ status: 'confirmed', url: '/settings/wolke' });
+    mockConfirm.mockResolvedValueOnce({
+      status: 'confirmed',
+      message: null,
+      url: '/settings/wolke',
+    });
     await renderCard();
 
     await fireEvent.press(screen.getByText('Speichern'));
@@ -167,6 +190,7 @@ describe('confirming', () => {
   it('opens an embeddable path in the web viewer', async () => {
     mockConfirm.mockResolvedValueOnce({
       status: 'confirmed',
+      message: null,
       url: '/notebooks/mein-notebook-a1b2c3',
     });
     await renderCard();
@@ -181,7 +205,11 @@ describe('confirming', () => {
   });
 
   it('opens a created agent in the native agent detail', async () => {
-    mockConfirm.mockResolvedValueOnce({ status: 'confirmed', url: '/agents/mein-agent-a1b2c3' });
+    mockConfirm.mockResolvedValueOnce({
+      status: 'confirmed',
+      message: null,
+      url: '/agents/mein-agent-a1b2c3',
+    });
     await renderCard({ ...ACTION, type: 'create_user_agent' });
 
     await fireEvent.press(screen.getByText('Speichern'));
@@ -194,7 +222,7 @@ describe('confirming', () => {
   });
 
   it('labels the link per target', async () => {
-    mockConfirm.mockResolvedValueOnce({ status: 'confirmed', url: '/boards/b1' });
+    mockConfirm.mockResolvedValueOnce({ status: 'confirmed', message: null, url: '/boards/b1' });
     await renderCard({ ...ACTION, type: 'modify_board' });
 
     await fireEvent.press(screen.getByText('Speichern'));
@@ -203,7 +231,11 @@ describe('confirming', () => {
   });
 
   it('navigates to the doc editor with the extracted id', async () => {
-    mockConfirm.mockResolvedValueOnce({ status: 'confirmed', url: '/office/abc123?tab=chat' });
+    mockConfirm.mockResolvedValueOnce({
+      status: 'confirmed',
+      message: null,
+      url: '/office/abc123?tab=chat',
+    });
     await renderCard();
 
     await fireEvent.press(screen.getByText('Speichern'));
@@ -258,7 +290,7 @@ describe('error state', () => {
     expect(screen.getByText('Speichern')).toBeTruthy();
     expect(screen.queryByText('Netzwerkfehler')).toBeNull();
 
-    mockConfirm.mockResolvedValueOnce({ status: 'confirmed', url: null });
+    mockConfirm.mockResolvedValueOnce({ status: 'confirmed', message: null, url: null });
     await fireEvent.press(screen.getByText('Speichern'));
 
     await waitFor(() => expect(mockConfirm).toHaveBeenCalledTimes(2));
@@ -293,7 +325,7 @@ describe('double submission', () => {
 
     expect(mockConfirm).toHaveBeenCalledTimes(1);
 
-    resolve({ status: 'confirmed', url: null });
+    resolve({ status: 'confirmed', message: null, url: null });
     await settle();
 
     expect(screen.queryByText('Speichern')).toBeNull();
