@@ -1,6 +1,5 @@
 import { useAuiState } from '@assistant-ui/react';
 import {
-  composerModeRunsLiveSearch,
   detectMagicIntent,
   NotebookComposer,
   type CategoryFilterConfig,
@@ -106,15 +105,12 @@ export function NotebookStartpage({
   const hasCollections = recentCollectionIds.length > 0;
   const manualSearchAvailable = showManualSearch && hasCollections;
 
-  // Only the start page searches live, and only in the modes that ask for it.
+  // Only the start page searches live.
   const composerText = useAuiState((s) => s.composer.text);
   const [submitted, setSubmitted] = useState<string | null>(null);
   // A recipe asks for a text, never for hits: no live search, no Magic Search.
   const liveSearch =
-    manualSearchAvailable &&
-    answerMode !== undefined &&
-    composerModeRunsLiveSearch(answerMode) &&
-    !(recipe && answerMode === 'auto');
+    manualSearchAvailable && answerMode !== undefined && !(recipe && answerMode === 'auto');
   const hasHits = liveSearch && composerText.trim().length >= LIVE_SEARCH_MIN_LENGTH;
   // The composer moves up once the first answer is on screen, not with the
   // first keystroke, and stays up even when the field is cleared — the page

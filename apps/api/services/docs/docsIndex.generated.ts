@@ -3041,7 +3041,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Damit du schneller zum Ziel kommst",
     "anchor": "#damit-du-schneller-zum-ziel-kommst",
     "category": "Guides",
-    "text": "Quellen finden: Nutze kurze Begriffe wie Hitzeschutz, Mietendeckel oder Radverkehr. Das zeigt Originalquellen und Fundstellen ohne KI. Treffer eingrenzen: Nutze über der Liste Suchart, Sortierung, Zeitraum und — wenn vorhanden — Personen. Rechts wechselst du zwischen Kacheln und Liste. Inhalte verstehen: Stelle eine ausformulierte Frage, wenn du eine Erklärung, Zusammenfassung oder Gegenüberstellung möchtest. Exakt arbeiten: Wähle Präzision ausdrücklich für vollständige Listen, Seitenangaben, Zählungen oder eine wörtliche Zitatprüfung. Dieser Modus arbeitet langsamer direkt mit den Quellen."
+    "text": "Quellen finden: Nutze kurze Begriffe wie Hitzeschutz, Mietendeckel oder Radverkehr. Das zeigt Originalquellen und Fundstellen ohne KI. Treffer eingrenzen: Nutze über der Liste Suchart, Sortierung, Zeitraum und — wenn vorhanden — Personen. Rechts wechselst du zwischen Kacheln und Liste. Inhalte verstehen: Stelle eine ausformulierte Frage, wenn du eine Erklärung, Zusammenfassung oder Gegenüberstellung möchtest. Exakt arbeiten: Fragen nach der Zahl der Quellen, nach Seitenzahlen oder danach, wie oft ein Begriff vorkommt, beantwortet der Chat aus allen Quellen. Eine bestimmte Seite liest er nach, wenn du Dokument und Seite nennst, zum Beispiel „Was steht auf Seite 3 der Satzung?“."
   },
   {
     "url": "/docs/guides/einsteigerinnen/magic-search-in-notebooks-nutzen",
@@ -3073,7 +3073,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Keine Treffer? Probiere weniger oder andere Begriffe und entferne Filter. Falscher Weg erkannt? Wähle über den Modus-Schalter Chat, Präzision oder Manuell selbst. Antwort statt Originalquelle? Prüfe die angegebenen Fundstellen. KI-generierte Antworten können ungenau sein; Zahlen und Zitate solltest du immer in der Quelle kontrollieren."
+    "text": "Keine Treffer? Probiere weniger oder andere Begriffe und entferne Filter. Falscher Weg erkannt? Wähle über den Modus-Schalter Manuell, wenn du nur die Quellen sehen willst. Eine ausformulierte Frage startet immer den Chat. Antwort statt Originalquelle? Prüfe die angegebenen Fundstellen. KI-generierte Antworten können ungenau sein; Zahlen und Zitate solltest du immer in der Quelle kontrollieren."
   },
   {
     "url": "/docs/guides/einsteigerinnen/reel-erstellen",

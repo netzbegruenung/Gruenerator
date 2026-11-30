@@ -210,9 +210,6 @@ export async function assembleToolCatalog(
     /** Suchfamilie auf die Picker-Auswahl eines gebundenen Agenten beschränken
      *  (siehe `buildChatToolCatalog.searchToolKeys`). */
     searchToolKeys?: readonly string[];
-    /** Nur diese Werkzeuge montieren (siehe `buildChatToolCatalog.toolAllowlist`),
-     *  auch unter MCP, `rezept_laden` und `ask_human`. */
-    toolAllowlist?: readonly string[];
     threadId: string | null;
     /** Frühere Werkzeugschritte des Threads: eine Gruppe, die dort schon
      *  gebraucht wurde, bleibt offen (siehe `createToolScope`). */
@@ -230,12 +227,10 @@ export async function assembleToolCatalog(
     req,
     disableMcp,
     searchToolKeys,
-    toolAllowlist,
     threadId,
     toolHistory,
     resumedSteps,
   } = params;
-  const allowed = (name: string): boolean => !toolAllowlist || toolAllowlist.includes(name);
   const agentConfig = state.agentConfig;
 
   // Vor dem Werkzeugkatalog angelegt, obwohl `rezept_laden` erst weiter unten
@@ -251,7 +246,6 @@ export async function assembleToolCatalog(
     recipeRegistry,
     loop: { sse, state, ...(req && { req }), threadId },
     ...(searchToolKeys?.length ? { searchToolKeys } : {}),
-    ...(toolAllowlist ? { toolAllowlist } : {}),
   });
 
   // A connector mounts only when the turn is SCOPED to one: an @mention, its
@@ -521,8 +515,7 @@ export async function assembleToolCatalog(
   let recipeCatalog: RecipeCatalogEntry[] = [];
   if (
     (!state.customSystemPrompt || state.roleBausteinActive) &&
-    state.enabledTools?.['rezept_laden'] !== false &&
-    allowed('rezept_laden')
+    state.enabledTools?.['rezept_laden'] !== false
   ) {
     recipeCatalog = await deps.buildRecipeCatalog({
       userLocale: state.userLocale,
@@ -580,23 +573,15 @@ export async function assembleToolCatalog(
   // Klärung, die der Client nicht fortsetzen kann, ist schlechter als keine
   // (dasselbe Gate wie `clarificationStage`). Der Aufruf wird in `wrapTools`
   // abgefangen, nie ausgeführt.
-  if (threadId != null && isLoopAskHumanEnabled() && allowed('ask_human')) {
+  if (threadId != null && isLoopAskHumanEnabled()) {
     tools.ask_human = makeAskHumanTool();
   }
 
-  // MCP- und verwaltete Werkzeuge kamen nach dem Katalog dazu; die Liste gilt
-  // auch für sie. Der Präzisionsmodus lädt sie gar nicht erst (`disableMcp`).
-  if (toolAllowlist) {
-    for (const name of Object.keys(tools)) if (!allowed(name)) delete tools[name];
-  }
-
-  // NACH allem Montieren und nach der Allowlist: der Umfang schneidet gegen die
+  // NACH allem Montieren: der Umfang schneidet gegen die
   // Namen, die dieser Turn wirklich hat. Die Lader werden anschliessend als
   // ganz normale Werkzeuge montiert — wie `rezept_laden`, damit sie Karten,
   // Wächter und Zeitgrenzen aus `wrapToolsForLoop` genauso bekommen. Im
-  // Schattenbetrieb gibt es keine Lader. Eine Allowlist ist schon der
-  // Zuschnitt, den der Agent will — ihn noch einmal hinter Lader zu stellen,
-  // versteckte das einzige Werkzeug eines Notebook-Agenten.
+  // Schattenbetrieb gibt es keine Lader.
   const toolScope = createToolScope({
     toolNames: Object.keys(tools),
     userText: state.lastUserTextNoMentions ?? lastUserText(state),
@@ -616,7 +601,7 @@ export async function assembleToolCatalog(
       // zusammen" trifft dessen Hinweis nicht.
       ...(state.project ? ['read_artifact', 'groups'] : []),
     ],
-    enforce: isToolScopeEnforced() && !toolAllowlist,
+    enforce: isToolScopeEnforced(),
   });
   Object.assign(tools, toolScope.loaderTools());
 

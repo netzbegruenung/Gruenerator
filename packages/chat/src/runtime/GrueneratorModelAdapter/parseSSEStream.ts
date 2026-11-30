@@ -3,14 +3,10 @@ import {
   editorOperationsEventSchema,
   isCanvasTemplateType,
   chatStreamEventSchemas,
-  notebookAnswerModeReasonSchema,
-  notebookResolvedAnswerModeSchema,
   type BrowserSessionMeta,
   type BrowserSessionStart,
   type BrowserSessionUpdate,
   type ChatErrorEventPayload,
-  type NotebookAnswerModeReason,
-  type NotebookResolvedAnswerMode,
   type SocialPostPayload,
   type BahnPayload,
   type SharepicChatReview,
@@ -22,7 +18,6 @@ import {
 import { subtypeToArtifactKind } from '@gruenerator/shared/docs';
 
 import { coerceSharepicVariants } from '../../hooks/useChatGraphStream';
-import { PRAEZISION_PROGRESS_MESSAGE } from '../../lib/notebookAnswerMode';
 import { notifyError, notifyWarning } from '../../lib/notify';
 import { pickStageLabels } from '../../lib/progressLabels';
 import { parseSSELine } from '../../lib/sseParser';
@@ -295,9 +290,6 @@ async function* parseStream(
   // the store: the panel only opens where it can dock, the message always gets it.
   let receivedBrowserSession: BrowserSessionMeta | null = null;
   let evidenceWeakAccum: string | null = null;
-  // Notebook answers only (`answer_mode`): which mode this turn runs in.
-  let receivedAnswerMode: NotebookResolvedAnswerMode | null = null;
-  let receivedAnswerModeReason: NotebookAnswerModeReason | null = null;
   let activeToolCall: ToolCallPart | null = null;
   const allToolCalls: ToolCallPart[] = [...(carryOver?.toolCalls ?? [])];
   const knownToolCallIds = carryOver?.knownToolCallIds ?? new Set<string>();
@@ -439,10 +431,6 @@ async function* parseStream(
     if (receivedBrowserSession) custom.browserSession = receivedBrowserSession;
     if (evidenceWeakAccum) custom.evidenceWeak = evidenceWeakAccum;
     if (turnDurationMs != null) custom.turnDurationMs = turnDurationMs;
-    if (receivedAnswerMode) {
-      custom.answerMode = receivedAnswerMode;
-      if (receivedAnswerModeReason) custom.answerModeReason = receivedAnswerModeReason;
-    }
     if (agentInfo?.agentId) {
       custom.agentId = agentInfo.agentId;
       if (agentInfo.agentMention) custom.agentMention = agentInfo.agentMention;
@@ -1585,24 +1573,6 @@ async function* parseStream(
             const { step, message } = data as { step: string; message: string };
             transitionStep(step as ProgressStage, message);
             currentProgress = { stage: step as ProgressStage, message };
-            break;
-          }
-
-          // ── Notebook mode events ──
-          case 'answer_mode': {
-            // Read from the raw frame: the wire gate coerces an unknown mode to
-            // `chat`, and a guessed chip is worse than none. Same rule as web.
-            const raw = rawData as { resolved?: unknown; reason?: unknown };
-            const resolved = notebookResolvedAnswerModeSchema.safeParse(raw.resolved);
-            if (!resolved.success) break;
-            receivedAnswerMode = resolved.data;
-            const reason = notebookAnswerModeReasonSchema.safeParse(raw.reason);
-            receivedAnswerModeReason = reason.success ? reason.data : null;
-            if (receivedAnswerMode === 'praezision') {
-              transitionStep('searching', PRAEZISION_PROGRESS_MESSAGE);
-              currentProgress = { stage: 'searching', message: PRAEZISION_PROGRESS_MESSAGE };
-            }
-            yield buildResult();
             break;
           }
 

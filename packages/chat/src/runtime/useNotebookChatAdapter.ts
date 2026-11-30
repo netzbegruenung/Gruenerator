@@ -1,8 +1,4 @@
-import {
-  type NotebookAnswerMode,
-  type NotebookDepth,
-  type NotebookSourceTier,
-} from '@gruenerator/contracts';
+import { type NotebookDepth, type NotebookSourceTier } from '@gruenerator/contracts';
 import { useCallback, useMemo, useRef } from 'react';
 
 import {
@@ -33,10 +29,6 @@ export interface NotebookChatAdapterOptions {
   mode?: NotebookDepth;
   /** Source tier sent with each request; omitted ⇒ the server ranks every source equally. */
   sourceTier?: NotebookSourceTier;
-  /** Answer mode sent with each request; omitted ⇒ the server answers in chat mode. */
-  answerMode?: NotebookAnswerMode;
-  /** Magic Search: a first question with `auto` goes out as `chat`. */
-  magicSearch?: boolean;
   /** Recipe that shapes the answer, read at send time; null ⇒ none. */
   recipe?: NotebookRecipeChoice | null;
   endpoint?: string;
@@ -63,8 +55,6 @@ export function useNotebookChatAdapter({
   onThreadCreated,
   mode,
   sourceTier,
-  answerMode,
-  magicSearch,
   recipe,
   endpoint,
   documentIds,
@@ -95,10 +85,6 @@ export function useNotebookChatAdapter({
   modeRef.current = mode;
   const sourceTierRef = useRef(sourceTier);
   sourceTierRef.current = sourceTier;
-  const answerModeRef = useRef(answerMode);
-  answerModeRef.current = answerMode;
-  const magicSearchRef = useRef(magicSearch);
-  magicSearchRef.current = magicSearch;
   const recipeRef = useRef(recipe);
   recipeRef.current = recipe;
   const endpointRef = useRef(endpoint);
@@ -137,8 +123,6 @@ export function useNotebookChatAdapter({
       getExtraParams: stableGetExtraParams,
       mode: modeRef.current,
       ...(sourceTierRef.current ? { sourceTier: sourceTierRef.current } : {}),
-      ...(answerModeRef.current ? { answerMode: answerModeRef.current } : {}),
-      ...(magicSearchRef.current ? { magicSearch: true } : {}),
       ...(recipeRef.current ? { recipe: recipeRef.current } : {}),
       endpoint: endpointRef.current,
       documentIds: documentIdsRef.current,

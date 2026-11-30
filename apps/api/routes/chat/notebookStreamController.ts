@@ -10,7 +10,7 @@ import {
   notebookAnswerModeSchema,
   notebookDepthSchema,
   notebookSourceTierSchema,
-  notebookResolvedAnswerModeSchema,
+  type NotebookAnswerModeEvent,
   type RecipeUsed,
 } from '@gruenerator/contracts';
 import { z } from 'zod';
@@ -18,7 +18,6 @@ import { z } from 'zod';
 import { requireAiConsent } from '../../middleware/requireAiConsent.js';
 import { validateBody, type TypedRequest } from '../../middleware/validateBody.js';
 import { startStreamRecorder } from '../../services/chat/resumableStreams.js';
-import { extractLocaleFromRequest } from '../../services/localization/index.js';
 import { memoryService } from '../../services/memory/index.js';
 import {
   resolveRecipeBody,
@@ -32,11 +31,6 @@ import { ThreadId, UserId } from '../../utils/types/branded.js';
 import { withTimeout } from '../../utils/withTimeout.js';
 
 import { handleNotebookStream } from './notebookStreamCore.js';
-import {
-  notebookGuardHistory,
-  resolveNotebookAnswerMode,
-} from './services/notebookAnswerModeResolver.js';
-import { runNotebookPraezisionTurn } from './services/notebookPraezisionTurn.js';
 import {
   createPendingAssistantWriter,
   type PendingAssistantWriter,
@@ -54,7 +48,6 @@ import {
   touchThread,
 } from './services/threadPersistenceService.js';
 
-import type { UserLocale } from '../../agents/langgraph/ChatGraph/types.js';
 import type { ModelMessage } from 'ai';
 
 /**
@@ -70,9 +63,6 @@ const notebookStreamMessageSchema = z
     role: z.string(),
     content: z.union([z.string(), z.array(z.record(z.string(), z.unknown()))]),
     citations: z.array(z.record(z.string(), z.unknown())).nullish(),
-    /** Modus einer früheren Antwort — Kontext für den Auto-Wächter. Tolerant:
-     *  ein unbekannter Wert macht den Request nicht ungültig. */
-    answerMode: notebookResolvedAnswerModeSchema.nullish().catch(null),
   })
   .passthrough();
 
@@ -86,7 +76,9 @@ const notebookStreamRequestSchema = z.object({
   mode: notebookDepthSchema.optional(),
   /** Quellen-Ampel; fehlt ⇒ `equal`. */
   sourceTier: notebookSourceTierSchema.optional(),
-  /** Antwortmodus; fehlt ⇒ `chat` (alte Clients, Eval, Grün-O-Mat). */
+  /** Früherer Antwortmodus (F0). Wird angenommen und ignoriert: jeder Turn
+   *  läuft über die Notebook-RAG-Pipeline, Zählung und Seite rechnet sie
+   *  selbst vorab (`notebookTurnNeeds`). */
   answerMode: notebookAnswerModeSchema.optional(),
   documentIds: z.array(z.string()).optional(),
   threadId: z.string().nullable().optional(),
@@ -177,8 +169,7 @@ router.post(
     const userText = typeof lastUserMessage?.content === 'string' ? lastUserMessage.content : '';
 
     // Die id kommt vom Client: ein fremder oder gelöschter Thread wird nie
-    // weiterbenutzt (der Präzisionsmodus liest über sie Werkzeugschritte und
-    // Quellen) — wie in `streamContext` gibt es dann einen frischen.
+    // weiterbenutzt — wie in `streamContext` gibt es dann einen frischen.
     let threadId: string | null =
       existingThreadId && (await canWriteThread(ThreadId(existingThreadId), UserId(user.id)))
         ? existingThreadId
@@ -281,25 +272,13 @@ router.post(
       sendChatWarning(sse, 'notebook_recipe_unavailable');
     }
 
-    const userLocale: UserLocale = extractLocaleFromRequest(req) === 'de-AT' ? 'de-AT' : 'de-DE';
-    const pageCollectionIds = collectionIds?.length
-      ? collectionIds
-      : collectionId
-        ? [collectionId]
-        : [];
-    const answerModeStart = Date.now();
-    const { decision, warning } = await resolveNotebookAnswerMode({
+    // Ausgelieferte Clients zeigen den Modus einer Antwort an und warten auf
+    // dieses Event; es gibt nur noch einen Weg.
+    const decision: NotebookAnswerModeEvent = {
       requested: answerMode ?? null,
-      collectionIds: pageCollectionIds,
-      userLocale,
-      question: userText,
-      history: notebookGuardHistory(rawMessages ?? []),
-      recipe: recipe != null,
-    });
-    log.info(
-      `[NotebookAnswerMode] requested=${decision.requested ?? '-'} resolved=${decision.resolved} reason=${decision.reason} ms=${Date.now() - answerModeStart}`
-    );
-    if (warning) sendChatWarning(sse, warning);
+      resolved: 'chat',
+      reason: answerMode === 'chat' ? 'explicit' : 'default',
+    };
     sse.send('answer_mode', decision);
 
     const pendingId = await placeholderPromise;
@@ -320,50 +299,35 @@ router.post(
       sse.disableRecording();
     }
 
-    const result =
-      decision.resolved === 'praezision'
-        ? await runNotebookPraezisionTurn({
-            req,
-            res,
-            sse,
-            messages: messages ?? [],
-            collectionIds: pageCollectionIds,
-            userId: user.id,
-            userLocale,
-            threadId,
-            ...(standingInstructions.length > 0 && { standingInstructions }),
-            answerModeReason: decision.reason,
-            abortSignal: cancel.signal,
-          })
-        : await handleNotebookStream({
-            req,
-            res,
-            messages: messages ?? [],
-            ...(collectionId != null && { collectionId }),
-            ...(collectionIds != null && { collectionIds }),
-            ...(filters != null && { filters }),
-            ...(model != null && { model }),
-            ...(mode != null && { mode }),
-            ...(sourceTier != null && { sourceTier }),
-            ...(documentIds != null && { documentIds }),
-            userId: user.id,
-            allowUserCollections: true,
-            ...(standingInstructions.length > 0 && { standingInstructions }),
-            ...(recipe && {
-              recipe: { title: recipe.title, body: recipe.body, untrusted: recipe.untrusted },
-            }),
-            sse,
-            // Keep the stream open past the answer so the persistence step below can
-            // still report a failure — sendChatWarning no-ops once the stream ended,
-            // which made that warning unreachable on this path.
-            closeStream: false,
-            completionMetadata: {
-              answerMode: decision.resolved,
-              answerModeReason: decision.reason,
-              ...(recipesUsed && { recipesUsed }),
-            },
-            abortSignal: cancel.signal,
-          });
+    const result = await handleNotebookStream({
+      req,
+      res,
+      messages: messages ?? [],
+      ...(collectionId != null && { collectionId }),
+      ...(collectionIds != null && { collectionIds }),
+      ...(filters != null && { filters }),
+      ...(model != null && { model }),
+      ...(mode != null && { mode }),
+      ...(sourceTier != null && { sourceTier }),
+      ...(documentIds != null && { documentIds }),
+      userId: user.id,
+      allowUserCollections: true,
+      ...(standingInstructions.length > 0 && { standingInstructions }),
+      ...(recipe && {
+        recipe: { title: recipe.title, body: recipe.body, untrusted: recipe.untrusted },
+      }),
+      sse,
+      // Keep the stream open past the answer so the persistence step below can
+      // still report a failure — sendChatWarning no-ops once the stream ended,
+      // which made that warning unreachable on this path.
+      closeStream: false,
+      completionMetadata: {
+        answerMode: decision.resolved,
+        answerModeReason: decision.reason,
+        ...(recipesUsed && { recipesUsed }),
+      },
+      abortSignal: cancel.signal,
+    });
 
     sse.setTextListener(undefined);
     // swallow-ok: the writer logs its own flush failures; the final persist follows
@@ -385,12 +349,8 @@ router.post(
         answerMode: decision.resolved,
         answerModeReason: decision.reason,
         ...(recipesUsed && { recipesUsed }),
-        // Only the RAG path applies the tier; the note survives a reload with the row.
-        ...(sourceTier === 'documents-first' &&
-          decision.resolved !== 'praezision' && { sourceTier }),
-        ...('steps' in result &&
-          Array.isArray(result.steps) &&
-          result.steps.length > 0 && { toolCalls: result.steps }),
+        // The note survives a reload with the row.
+        ...(sourceTier === 'documents-first' && { sourceTier }),
       };
       // Fill the placeholder. A placeholder that vanished meanwhile was removed
       // on purpose (regenerate, a newer turn's sweep) — re-inserting the answer
