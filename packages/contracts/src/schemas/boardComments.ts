@@ -62,10 +62,9 @@ export const createCommentBodySchema = z.object({
   blocks: z.array(commentBlockSchema),
   parentId: z.string().optional(),
   /**
-   * Delegate this comment to a specific agent (own / group-shared / system).
-   * Set when the comment @-mentions a chosen agent; the mention block still uses
-   * the bot user id so the existing bot-detection enqueue fires. An identifier
-   * slug (open set) → plain string, not an enum.
+   * F0: clients before 11/2026 sent the agent picked in the @-menu. Boards offer
+   * no agents since then (#6122); the server accepts and ignores it — a bot
+   * mention runs the default agent.
    */
   agentId: z.string().optional(),
 });

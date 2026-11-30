@@ -199,6 +199,31 @@ describe('createComment (bot delegation locale)', () => {
   });
 });
 
+// Boards offer no agents since 11/2026 (#6122); an older client may still send one.
+describe('createComment (agent from an older client)', () => {
+  it('delegates to the default agent and drops the agentId', async () => {
+    query.mockImplementation(async (sql: string) => {
+      if (sql.includes('INSERT INTO board_comments')) return [commentRow('c9')];
+      if (sql.includes('SELECT locale FROM profiles')) return [{ locale: 'de-DE' }];
+      return [];
+    });
+    vi.mocked(enqueueAgentTask).mockClear();
+    vi.mocked(enqueueAgentTask).mockResolvedValue({ id: 't1' } as never);
+
+    await handler('createComment')({
+      req: { user: { id: 'viewer' }, headers: {} } as unknown as Request,
+      params: { boardId: 'board-1', cardId: 'card-1' },
+      body: {
+        blocks: [{ type: 'mention', userId: GRUENERATOR_BOT_USER_ID, displayName: 'Rede' }],
+        agentId: 'gruenerator-rede-schreiber',
+      },
+    });
+
+    await vi.waitFor(() => expect(enqueueAgentTask).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(enqueueAgentTask).mock.calls[0]?.[0]).not.toHaveProperty('agentId');
+  });
+});
+
 describe('addReaction (legacy endpoint)', () => {
   const add = (emoji = '💡') =>
     handler('addReaction')({
