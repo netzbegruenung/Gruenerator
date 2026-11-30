@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { FIELD_IDS, parseAssignees, type SelectOption } from '../types';
 
-import { DeckImportError, parseNextcloudDeckExport } from './nextcloudDeck';
+import { DeckImportError, parseNextcloudDeckExport } from './importDeck';
 
 // Form des Deck-Exports („Board exportieren"), Inhalte erfunden.
 function deckExport() {

@@ -18,7 +18,7 @@ import WolkeAddForm from '@/features/wolke/components/WolkeAddForm';
 import WolkeConnectionCard from '@/features/wolke/components/WolkeConnectionCard';
 import WolkeSetupWizard from '@/features/wolke/components/WolkeSetupWizard';
 
-const LazyBoardImportDialog = lazy(() => import('@/features/boards/import/BoardImportDialog'));
+const LazyBoardImportDialog = lazy(() => import('@/features/boards/deck/BoardImportDialog'));
 
 const onSuccess = (message: string) => toast.success(message);
 const onError = (message: string) => toast.error(message);

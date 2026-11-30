@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { useBoardsTyped } from '../../../hooks/useBoardsTyped';
 import { useAuthStore } from '../../../stores/authStore';
 
-import { DeckImportError, parseNextcloudDeckExport, type ImportedDeckBoard } from './nextcloudDeck';
+import { DeckImportError, parseNextcloudDeckExport, type ImportedDeckBoard } from './importDeck';
 
 interface BoardImportDialogProps {
   open: boolean;
