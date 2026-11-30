@@ -140,7 +140,7 @@ export function ProjectCloudSourcesCard({
       ) : null}
       {sources.length === 0 ? (
         <Text style={[styles.hint, { color: theme.textSecondary }]}>
-          Verbinde einen Nextcloud-Ordner: seine Dateien landen im Wissen und bleiben aktuell.
+          Verbinde einen Nextcloud-Ordner: seine Dateien landen bei den Dateien und bleiben aktuell.
         </Text>
       ) : (
         sources.map((source) => {

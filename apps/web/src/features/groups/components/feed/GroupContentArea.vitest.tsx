@@ -87,7 +87,7 @@ describe('GroupContentArea', () => {
     expect(screen.getByText('SEITENSPALTE')).toBeInTheDocument();
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Austausch' })).toBeInTheDocument();
-    // Posts stand expanded; a share without a note stays in Wissen.
+    // Posts stand expanded; a share without a note stays in the lists (Dateien, Notebooks).
     expect(screen.getByText('Bitte lesen.')).toBeInTheDocument();
     expect(screen.queryByText('Ohne Notiz')).not.toBeInTheDocument();
     // No search field and no post box until someone asks for them.
