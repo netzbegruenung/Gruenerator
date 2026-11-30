@@ -35,22 +35,13 @@ export function useBoardComments(boardId: string | undefined, cardId: string) {
   });
 
   const addComment = useMutation({
-    mutationFn: async ({
-      blocks,
-      parentId,
-      agentId,
-    }: {
-      blocks: CommentBlock[];
-      parentId?: string;
-      agentId?: string;
-    }) => {
+    mutationFn: async ({ blocks, parentId }: { blocks: CommentBlock[]; parentId?: string }) => {
       const client = getContractsClient();
       const result = await client.boardComments.createComment({
         params: { boardId: boardId!, cardId },
         body: {
           blocks,
           ...(parentId !== undefined && { parentId }),
-          ...(agentId !== undefined && { agentId }),
         },
       });
       if (result.status !== 201) {
