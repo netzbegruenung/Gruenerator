@@ -387,21 +387,20 @@ export const CardDetailPanel = memo(function CardDetailPanel({
       setAssignees(next);
       onUpdateCell(row.id, FIELD_IDS.ASSIGNEE, serializeAssignees(next));
       // Diff against the previous assignees. Newly-added people get a notification;
-      // a newly-added bot/agent delegates the card's task to it (the worker gathers
-      // the full card context). Agent ids (slugs) must NOT enter addedAssigneeIds —
-      // it is cast to ::uuid[] server-side — so they ride in delegateAgentId.
+      // a newly-added Grünerator bot delegates the card's task to the default agent
+      // (the worker gathers the full card context). Agent chips from before 11/2026
+      // (#6122) still sit in stored cells; their slug ids must NOT enter
+      // addedAssigneeIds, which is cast to ::uuid[] server-side.
       const prevIds = new Set(assignees.map((a) => a.id).filter(Boolean));
       const added = next.filter((a) => a.id && !prevIds.has(a.id) && a.id !== currentUserId);
       const addedAssigneeIds = added.filter((a) => !a.agentId).map((a) => a.id);
-      const delegateAgentId = added.find((a) => a.agentId)?.agentId;
-      const delegates = addedAssigneeIds.length > 0 || Boolean(delegateAgentId);
       recordActivity.mutate({
         type: 'assignees_changed',
         payload: {
           names: next.map((a) => a.name),
-          ...(addedAssigneeIds.length ? { addedAssigneeIds } : {}),
-          ...(delegates ? { cardTitle: title, cardDescription: description } : {}),
-          ...(delegateAgentId ? { delegateAgentId } : {}),
+          ...(addedAssigneeIds.length
+            ? { addedAssigneeIds, cardTitle: title, cardDescription: description }
+            : {}),
         },
       });
     },
