@@ -218,6 +218,15 @@ export function createEnsureOwedTools(p: GuaranteeContext): () => Promise<boolea
     // after it would put a card under „ging nicht“. The net is for a host that
     // never made the call.
     if (p.calledToolNames().includes(artifactKind(kind).loopToolName)) return;
+    // The table was to be computed and no run succeeded: the answer says the
+    // numbers could not be calculated, and a deck built now would count them
+    // from the raw, clipped table anyway — the very failure of #6169.
+    if (p.calledToolNames().includes('tabelle_auswerten') && !p.state.computedResultFresh) {
+      p.onInfo(
+        `[Agentic] ${artifactKind(kind).loopToolName} not forced — the table computation did not succeed`
+      );
+      return;
+    }
     // The model's own inline answer can BE the deliverable. In unified mode
     // this hook runs AFTER the stream, so when a "Tabelle"-turn was answered
     // with a markdown table in chat, spawning a spreadsheet on top duplicates
