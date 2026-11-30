@@ -508,7 +508,7 @@ export async function executeAction(
           ? ''
           : ' Die Admin-E-Mail-Adresse der Veranstaltung steht noch auf dem Grünerator; trag unter „Einstellungen" deine eigene ein, sonst gehen Antworten auf Mails der Seite an uns.';
         return {
-          message: `Die Antragsgrün-Seite **„${action.payload.title}"** steht unter ${site.url}. Antragsgrün schickt dir gleich eine Mail mit deinen Zugangsdaten.${agendaNote}${adminEmailNote}`,
+          message: `Die Antragsgrün-Seite **„${action.payload.title}"** steht unter ${site.url}. Antragsgrün schickt dir gleich eine Mail mit deinen Zugangsdaten an ${site.inviteeEmail}.${agendaNote}${adminEmailNote}`,
           url: site.url,
         };
       } catch (err) {
