@@ -34,6 +34,7 @@ import {
   chunksOrThrow,
   findPassages,
   FIND_MAX_LIMIT,
+  allNotebookSources,
   listNotebookSources,
   matchSourceByName,
   loadPassagePageEnds,
@@ -270,7 +271,8 @@ export function notebookForPrompt(
 export async function sourcesForPrompt(
   collectionId: string,
   userId: string,
-  limit: number,
+  /** `null`: alle Quellen, ohne die Grenze der `list`-Aktion. */
+  limit: number | null,
   partial?: Partial<NotebookSourceToolDeps>
 ): Promise<{
   total: number;
@@ -280,7 +282,13 @@ export async function sourcesForPrompt(
   const deps = resolveDeps(partial);
   const access = await deps.access(collectionId, userId);
   if (!access.exists || !access.canRead) return null;
-  const { total, items } = await listNotebookSources({ collectionId, sortBy: 'name', limit }, deps);
+  const { total, items } =
+    limit === null
+      ? await allNotebookSources({ collectionId, sortBy: 'name' }, deps).then((rows) => ({
+          total: rows.length,
+          items: rows,
+        }))
+      : await listNotebookSources({ collectionId, sortBy: 'name', limit }, deps);
   return {
     total,
     items: items.map((r) => ({ ref: r.id, title: r.title, detail: rowDetail(r), pages: r.pages })),

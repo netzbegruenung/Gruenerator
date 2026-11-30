@@ -257,6 +257,13 @@ export async function handleNotebookStream(
       wantsFacts && !documentIds?.length
         ? loadInventory(ownNotebookIds, userId || 'anonymous')
         : Promise.resolve([]);
+    // Die Suchtreffer braucht die Entscheidung nur, wenn eine Seite über mehr
+    // Quellen gesucht ist, als sie als Optionen zeigen kann — sie wartet dann
+    // auf die Suche, die Zählung nicht.
+    let resolveSearchHits: (ids: readonly string[]) => void = () => {};
+    const searchHits = new Promise<readonly string[]>((resolve) => {
+      resolveSearchHits = resolve;
+    });
     const needsPromise = wantsFacts
       ? inventoryPromise.then((inventory) =>
           decideNotebookTurnNeeds({
@@ -267,6 +274,7 @@ export async function handleNotebookStream(
               answerMode: null,
             })),
             inventory,
+            searchHits: () => searchHits,
           })
         )
       : Promise.resolve(null);
@@ -378,7 +386,9 @@ export async function handleNotebookStream(
           return allIds;
         },
       });
+      resolveSearchHits(searchContext?.sortedResults.map((r) => r.document_id) ?? []);
     } catch (error: unknown) {
+      resolveSearchHits([]);
       log.error('Search context error:', error);
       log.debug(`⏱ Search context failed: ${Date.now() - t0}ms`);
       sse.send('error', {

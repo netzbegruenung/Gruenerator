@@ -13,6 +13,10 @@
  * `notebookAnswerModeResolver.ts`: lange Anweisungen machten die Modelle
  * schlechter). Die Seitenzahl kommt in einem zweiten Aufruf, nur wenn eine
  * Seite gefragt UND ein Dokument gewählt ist — ihre Optionen hängen am Dokument.
+ * Hat das Notebook mehr Quellen als `DOC_OPTION_LIMIT`, fehlt die Dokumentfrage
+ * im ersten Aufruf; ist eine Seite gefragt, kommt sie danach mit einer Auswahl
+ * (`pageDocumentCandidates`: Titel, die zur Frage passen, dann die Dokumente der
+ * besten Suchtreffer). Die Zählung wartet dafür nicht auf die Suche.
  * Freitext kann das Modell nicht: den Suchbegriff fürs Zählen liefert
  * `extractSearchTerms`.
  */
@@ -26,12 +30,14 @@ import { createLogger } from '../../../utils/logger.js';
 
 import { formatGuardPrompt, type NotebookGuardTurn } from './notebookAnswerModeResolver.js';
 
-import type { InventoryList } from './notebookInventory.js';
+import type { InventoryItem, InventoryList } from './notebookInventory.js';
 
 const log = createLogger('NotebookTurnNeeds');
 
 /** Mehr Dokumente als Optionen sprengen die Anfrage (12.000 Bytes) und die Trennschärfe. */
 export const DOC_OPTION_LIMIT = 25;
+/** So viele Kandidaten bekommt die Dokumentfrage, wenn das Notebook mehr Quellen hat. */
+export const PAGE_DOC_SHORTLIST = 10;
 /** Mehr Seiten als Optionen: dann wird keine Seite gelesen. */
 export const PAGE_OPTION_LIMIT = 60;
 const TITLE_CHARS = 100;
@@ -70,8 +76,7 @@ export const STELLE: ChoiceQuestion = {
   ),
 };
 
-function documentQuestion(inventory: readonly InventoryList[]): ChoiceQuestion | null {
-  const items = inventory.flatMap((l) => l.items);
+function documentQuestion(items: readonly InventoryItem[]): ChoiceQuestion | null {
   if (items.length === 0 || items.length > DOC_OPTION_LIMIT) return null;
   const criteria: Record<string, string> = {};
   for (const item of items) criteria[item.ref] = item.title.slice(0, TITLE_CHARS);
@@ -81,6 +86,41 @@ function documentQuestion(inventory: readonly InventoryList[]): ChoiceQuestion |
     instructions: 'Welches Dokument meint die letzte Nachricht?',
     criteria,
   };
+}
+
+const titleTokens = (s: string): string[] =>
+  s
+    .toLocaleLowerCase('de')
+    .replace(/\.[a-z0-9]{2,4}$/, '')
+    .split(/[^\p{L}\p{N}]+/u)
+    // Kurze Wörter tragen keinen Titel; eine einzelne Ziffer ist meist die Seite.
+    .filter((t) => t.length >= 4 || (t.length >= 2 && /\d/.test(t)));
+
+/**
+ * Die Dokumente, unter denen die Dokumentfrage wählt, wenn das Notebook zu viele
+ * Quellen für alle als Optionen hat. Nur Quellen mit Seiten. Zuerst die, deren
+ * Titelwörter in der Frage stehen (mehr Treffer zuerst; ein Frage-Wort darf das
+ * Titelwort verlängern, „Satzungen" findet „Satzung"), dann die Suchtreffer in
+ * ihrer Reihenfolge.
+ */
+export function pageDocumentCandidates(
+  items: readonly InventoryItem[],
+  question: string,
+  hitDocumentIds: readonly string[]
+): InventoryItem[] {
+  const withPages = items.filter((i) => i.pages !== null && i.pages > 0);
+  const asked = titleTokens(question);
+  const byTitle = withPages
+    .map((item) => ({
+      item,
+      score: titleTokens(item.title).filter((t) => asked.some((q) => q.startsWith(t))).length,
+    }))
+    .filter((s) => s.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map((s) => s.item);
+  const byRef = new Map(withPages.map((i) => [i.ref, i]));
+  const byHit = hitDocumentIds.flatMap((id) => byRef.get(id) ?? []);
+  return [...new Set([...byTitle, ...byHit])].slice(0, PAGE_DOC_SHORTLIST);
 }
 
 function pageQuestion(title: string, pages: number): ChoiceQuestion {
@@ -98,11 +138,14 @@ export async function decideNotebookTurnNeeds(
     question: string;
     history: readonly NotebookGuardTurn[];
     inventory: readonly InventoryList[];
+    /** Dokument-Ids der Suchtreffer, nach Rang; nur gefragt, wenn eine Seite über zu viele Quellen gesucht ist. */
+    searchHits?: () => Promise<readonly string[]>;
   },
   deps: { decide: Decide } = { decide: aiDecide }
 ): Promise<NotebookTurnNeeds | null> {
   const state = formatGuardPrompt(input.question, input.history);
-  const dokument = documentQuestion(input.inventory);
+  const items = input.inventory.flatMap((l) => l.items);
+  const dokument = documentQuestion(items);
   try {
     const first = await deps.decide({
       label: 'NotebookTurnNeeds',
@@ -119,11 +162,22 @@ export async function decideNotebookTurnNeeds(
     const confidences = [zaehlen.confidence, stelle.confidence];
     let page: NotebookTurnNeeds['page'] = null;
 
-    const picked = dokument ? first.dokument?.choice : undefined;
-    const item =
-      picked && picked !== NO_DOCUMENT
-        ? input.inventory.flatMap((l) => l.items).find((i) => i.ref === picked)
-        : undefined;
+    let picked = dokument ? first.dokument?.choice : undefined;
+    if (stelle.choice === 'ja' && !dokument && items.length > DOC_OPTION_LIMIT) {
+      const hits = input.searchHits ? await input.searchHits() : [];
+      const shortlist = documentQuestion(pageDocumentCandidates(items, input.question, hits));
+      if (shortlist) {
+        const chosen = await deps.decide({
+          label: 'NotebookTurnNeeds:document',
+          state,
+          questions: { dokument: shortlist },
+          timeoutMs: TIMEOUT_MS,
+        });
+        picked = chosen.dokument?.choice;
+        if (chosen.dokument) confidences.push(chosen.dokument.confidence);
+      }
+    }
+    const item = picked && picked !== NO_DOCUMENT ? items.find((i) => i.ref === picked) : undefined;
     if (stelle.choice === 'ja' && item?.pages && item.pages <= PAGE_OPTION_LIMIT) {
       const second = await deps.decide({
         label: 'NotebookTurnNeeds:page',
