@@ -297,7 +297,6 @@ export async function handleNotebookStream(
             history: incomingHistory.slice(-4).map((m) => ({
               role: m.role,
               content: m.content,
-              answerMode: null,
             })),
             inventory,
             searchHits: () => searchHits,

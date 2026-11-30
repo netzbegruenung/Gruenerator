@@ -264,9 +264,9 @@ export function notebookForPrompt(
 }
 
 /**
- * Die Quellen eines eigenen Notebooks für den Prompt des Präzisionsmodus: ref
- * und Titel, damit schon der gepinnte erste Aufruf eine echte sourceId trägt,
- * statt sie zu raten. System-Notebooks und fehlender Zugriff → `null`.
+ * Die Quellen eines eigenen Notebooks für die Quellenliste im Prompt
+ * (`notebookInventory`): ref, Titel, Detailzeile und Seiten.
+ * System-Notebooks und fehlender Zugriff → `null`.
  */
 export async function sourcesForPrompt(
   collectionId: string,

@@ -9,9 +9,9 @@
  * nicht gefunden. Zählung und Seitentext rechnet `notebookTurnFacts.ts` ohne
  * Modell aus; hier fällt nur die Entscheidung, ob und welche.
  *
- * Ein Aufruf mit allen Fragen, die Unterscheidung steht in den Kriterien (siehe
- * `notebookAnswerModeResolver.ts`: lange Anweisungen machten die Modelle
- * schlechter). Die Seitenzahl kommt in einem zweiten Aufruf, nur wenn eine
+ * Ein Aufruf mit allen Fragen, die Unterscheidung steht in den Kriterien, nicht
+ * in der Anweisung — lange Anweisungen machten die Modelle schlechter (gemessen
+ * am früheren Moduswächter in `evals/metis`). Die Seitenzahl kommt in einem zweiten Aufruf, nur wenn eine
  * Seite gefragt UND ein Dokument gewählt ist — ihre Optionen hängen am Dokument.
  * Hat das Notebook mehr Quellen als `DOC_OPTION_LIMIT`, fehlt die Dokumentfrage
  * im ersten Aufruf; ist eine Seite gefragt, kommt sie danach mit einer Auswahl
@@ -28,11 +28,36 @@ import {
 } from '../../../services/ai/decide.js';
 import { createLogger } from '../../../utils/logger.js';
 
-import { formatGuardPrompt, type NotebookGuardTurn } from './notebookAnswerModeResolver.js';
-
 import type { InventoryItem, InventoryList } from './notebookInventory.js';
 
 const log = createLogger('NotebookTurnNeeds');
+
+/** Die letzten zwei Wechsel (Frage + Antwort) reichen für eine Folgefrage. */
+const HISTORY_MESSAGES = 4;
+const HISTORY_ANSWER_CHARS = 300;
+
+/** Ein Eintrag des Verlaufs vor der Frage, so weit die Entscheidung ihn braucht. */
+export interface NotebookHistoryTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+/** Frage samt der letzten zwei Wechsel, als Zustand für das Entscheidungsmodell. */
+export function formatNeedsPrompt(
+  question: string,
+  history: readonly NotebookHistoryTurn[]
+): string {
+  const lines = history.slice(-HISTORY_MESSAGES).map((t) => {
+    if (t.role === 'user') return `Nutzer*in: ${t.content}`;
+    const text =
+      t.content.length > HISTORY_ANSWER_CHARS
+        ? `${t.content.slice(0, HISTORY_ANSWER_CHARS)}…`
+        : t.content;
+    return `Antwort: ${text}`;
+  });
+  const current = `Letzte Nachricht: "${question}"`;
+  return lines.length > 0 ? `Bisheriger Verlauf:\n${lines.join('\n')}\n\n${current}` : current;
+}
 
 /** Mehr Dokumente als Optionen sprengen die Anfrage (12.000 Bytes) und die Trennschärfe. */
 export const DOC_OPTION_LIMIT = 25;
@@ -136,14 +161,14 @@ function pageQuestion(title: string, pages: number): ChoiceQuestion {
 export async function decideNotebookTurnNeeds(
   input: {
     question: string;
-    history: readonly NotebookGuardTurn[];
+    history: readonly NotebookHistoryTurn[];
     inventory: readonly InventoryList[];
     /** Dokument-Ids der Suchtreffer, nach Rang; nur gefragt, wenn eine Seite über zu viele Quellen gesucht ist. */
     searchHits?: () => Promise<readonly string[]>;
   },
   deps: { decide: Decide } = { decide: aiDecide }
 ): Promise<NotebookTurnNeeds | null> {
-  const state = formatGuardPrompt(input.question, input.history);
+  const state = formatNeedsPrompt(input.question, input.history);
   const items = input.inventory.flatMap((l) => l.items);
   const dokument = documentQuestion(items);
   try {

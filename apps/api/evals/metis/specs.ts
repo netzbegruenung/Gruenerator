@@ -15,11 +15,11 @@ import { resolveEditTarget } from '../../agents/langgraph/ChatGraph/nodes/editTa
 import { resolveGenerationScope } from '../../agents/langgraph/ChatGraph/nodes/generationResolver.js';
 import { verifyComputeResult } from '../../routes/chat/services/computeResultVerifier.js';
 import {
-  classifyNotebookAnswerMode,
-  formatGuardPrompt,
-  type NotebookGuardTurn,
-} from '../../routes/chat/services/notebookAnswerModeResolver.js';
-import { STELLE, ZAEHLEN } from '../../routes/chat/services/notebookTurnNeeds.js';
+  formatNeedsPrompt,
+  STELLE,
+  ZAEHLEN,
+  type NotebookHistoryTurn,
+} from '../../routes/chat/services/notebookTurnNeeds.js';
 
 import type { ThreadToolContext } from '../../agents/langgraph/ChatGraph/types.js';
 import type { MetisQuestion } from './metisClient.js';
@@ -33,8 +33,8 @@ export interface ResolverCase {
   note?: string;
   /** docsTiebreak: Verlauf vor der Nachricht, wie ihn der Klassifikator mitgibt. */
   context?: string;
-  /** notebookMode: Verlauf vor der Frage, älteste zuerst. */
-  history?: NotebookGuardTurn[];
+  /** notebookZaehlen/notebookStelle: Verlauf vor der Frage, älteste zuerst. */
+  history?: NotebookHistoryTurn[];
   /** editTarget: Artefakte des Threads, neueste zuerst. */
   artifacts?: ThreadToolContext[];
   /** computeVerify: `text` ist die Frage; dazu Code und Ergebnis. */
@@ -257,33 +257,6 @@ const docsTiebreak: ResolverSpec = {
 };
 
 /**
- * `notebookAnswerModeResolver`: Inhaltsfrage an die Quellen (`chat`) oder
- * Arbeit mit den Quellen als Dokumenten (`praezision`, der teure Loop).
- * Baseline ist nur der LLM-Wächter — die Regel davor (`looksLikeNotebookToolAsk`)
- * bliebe in beiden Fällen stehen.
- */
-const notebookMode: ResolverSpec = {
-  name: 'notebookMode',
-  variants: {
-    text: {
-      state: (c) => formatGuardPrompt(c.text, c.history ?? []),
-      question: {
-        type: 'choice',
-        instructions:
-          'Wie wird die letzte Nachricht an die Notebook-Quellen beantwortet? Eine Folgefrage („weiter", „genauer", „und die zweite?") übernimmt den Modus, der im Verlauf bei der vorigen Antwort steht. Im Zweifel: chat.',
-        criteria: {
-          chat: 'eine Inhaltsfrage: was steht drin, zusammenfassen, erklären, vergleichen, Positionen, welche Dokumente sich zu einem THEMA äußern – auch eine Zahl oder ein Datum, das in einer Quelle steht',
-          praezision:
-            'Arbeit mit den Quellen als Dokumenten: sie auflisten, zählen oder sortieren, eine bestimmte Seite oder einen Abschnitt lesen, ein WÖRTLICHES Wort oder eine wörtliche Formulierung zählen oder finden, ein Zitat wörtlich prüfen',
-        },
-      },
-    },
-  },
-  cases: loadCases('notebookMode.jsonl'),
-  baseline: (c) => classifyNotebookAnswerMode(c.text, c.history ?? []),
-};
-
-/**
  * Woraus eine Artefaktart besteht — ohne das verbindet das Modell „die Kachel"
  * oder „das Hintergrundbild" nicht mit dem Sharepic (Runde 1: 4 Fehler, alle
  * Sharepic). Beschreibt die Option, entscheidet nichts.
@@ -411,7 +384,7 @@ interface NeedsCase {
   text: string;
   zaehlen: string;
   stelle: string;
-  history?: NotebookGuardTurn[];
+  history?: NotebookHistoryTurn[];
   note?: string;
 }
 
@@ -437,7 +410,7 @@ function needsSpec(
   return {
     name,
     variants: {
-      code: { state: (c) => formatGuardPrompt(c.text, c.history ?? []), question },
+      code: { state: (c) => formatNeedsPrompt(c.text, c.history ?? []), question },
     },
     cases: loadNeedsCases().map((c) => ({
       id: c.id,
@@ -456,7 +429,6 @@ export const SPECS: Record<string, ResolverSpec> = {
   generation,
   sharepicFigureClaim,
   docsTiebreak,
-  notebookMode,
   editTarget,
   computeVerify,
   notebookZaehlen,
