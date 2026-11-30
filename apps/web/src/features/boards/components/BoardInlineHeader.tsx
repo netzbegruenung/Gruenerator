@@ -11,6 +11,7 @@ import useSidebarFavouritesStore, { useIsFavourite } from '../../../stores/sideb
 import { BoardDropdown } from './BoardDropdown';
 import { PresenceAvatars } from './PresenceAvatars';
 
+import type { DeckExportFormat } from '../deck/exportDeck';
 import type { BoardSettingsSection } from './board-overview/settings/BoardSettingsOverlay';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 
@@ -33,6 +34,7 @@ interface BoardInlineHeaderProps {
   onOpenSettings?: () => void;
   onOpenActivity?: () => void;
   onDuplicate?: () => void;
+  onExport?: (format: DeckExportFormat) => void;
   onOpenFullSettings?: (section: BoardSettingsSection) => void;
   compact?: boolean;
 }
@@ -53,6 +55,7 @@ export const BoardInlineHeader = memo(function BoardInlineHeader({
   onOpenSettings,
   onOpenActivity,
   onDuplicate,
+  onExport,
   onOpenFullSettings,
   compact,
 }: BoardInlineHeaderProps) {
@@ -75,6 +78,7 @@ export const BoardInlineHeader = memo(function BoardInlineHeader({
       onOpenSettings={onOpenSettings}
       onOpenActivity={onOpenActivity}
       onDuplicate={onDuplicate}
+      onExport={onExport}
       onOpenFullSettings={onOpenFullSettings}
       isFavourite={isFavourite}
       onToggleFavourite={() => toggleFavourite(boardId)}
