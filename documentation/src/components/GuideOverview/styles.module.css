@@ -1,0 +1,93 @@
+/* Cards follow the look of Docusaurus' own DocCard on the category pages. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+  list-style: none;
+  margin: 2rem 0 0;
+  padding: 0;
+}
+
+.cards li {
+  margin: 0;
+}
+
+.card {
+  display: block;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 2rem;
+  background: var(--ifm-card-background-color);
+  border: 1px solid var(--ifm-color-emphasis-200);
+  border-radius: var(--ifm-card-border-radius);
+  box-shadow: 0 1.5px 3px 0 rgba(0, 0, 0, 0.15);
+  color: var(--ifm-color-emphasis-800);
+  transition:
+    border-color var(--ifm-transition-fast) ease,
+    box-shadow var(--ifm-transition-fast) ease;
+}
+
+.card:hover {
+  text-decoration: none;
+  color: var(--ifm-color-emphasis-800);
+  border-color: var(--ifm-color-primary);
+  box-shadow: 0 3px 6px 0 rgba(0, 0, 0, 0.2);
+}
+
+/* Doubled class: `.markdown h3` and `.markdown p` would win otherwise. */
+.card .cardTitle {
+  font-size: 1.2rem;
+  margin: 0 0 0.75rem;
+  color: var(--ifm-heading-color);
+}
+
+.card .cardText {
+  font-size: 0.875rem;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.cardCount {
+  display: block;
+  margin-top: 0.6rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ifm-color-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.sectionTitle {
+  scroll-margin-top: calc(var(--ifm-navbar-height) + 1rem);
+}
+
+.guides li + li {
+  margin-top: 0.35rem;
+}
+
+.guideLink {
+  font-weight: 600;
+}
+
+.einstieg {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0 0.45rem;
+  border-radius: 4px;
+  background: var(--primary-50);
+  color: var(--primary-700);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.6;
+  vertical-align: 1px;
+}
+
+[data-theme='dark'] .einstieg {
+  background: rgba(125, 179, 154, 0.18);
+  color: var(--primary-200);
+}
+
+@media (max-width: 640px) {
+  .cards {
+    grid-template-columns: 1fr;
+  }
+}

@@ -111,9 +111,124 @@ const config: Config = {
       '@docusaurus/plugin-client-redirects',
       {
         redirects: [
-          // The category now is the Guides entry point; keep deep links to
-          // the removed explanatory page working indefinitely.
-          { from: '/docs/guides/intro', to: '/docs/category/einsteigerinnen' },
+          // Guides restructure 11/2026: the folders by experience level
+          // (einsteigerinnen/, fortgeschrittene/, experimentell/, landesverbaende/)
+          // became folders by task, and /docs/guides/intro is a real overview page
+          // again. Every old address keeps resolving: the mobile app ships
+          // /docs/guides/einsteigerinnen/social-media-beitrag in its binary, and
+          // the chat has cited all of these to users.
+          {
+            from: '/docs/guides/einsteigerinnen/ki-bilder-erstellen',
+            to: '/docs/guides/bilder-videos/ki-bilder-erstellen',
+          },
+          {
+            from: '/docs/guides/einsteigerinnen/sharepic-erstellen',
+            to: '/docs/guides/bilder-videos/sharepic-erstellen',
+          },
+          {
+            from: '/docs/guides/einsteigerinnen/sharepics-im-editor-bearbeiten',
+            to: '/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten',
+          },
+          {
+            from: '/docs/guides/einsteigerinnen/video-schneiden',
+            to: '/docs/guides/bilder-videos/video-schneiden',
+          },
+          {
+            from: '/docs/guides/einsteigerinnen/reel-erstellen',
+            to: '/docs/guides/bilder-videos/video-untertiteln',
+          },
+          {
+            from: '/docs/guides/fortgeschrittene/eigene-agentinnen-erstellen',
+            to: '/docs/guides/einrichten/agent-umwandeln',
+          },
+          {
+            from: '/docs/guides/experimentell/android-app-installieren',
+            to: '/docs/guides/einrichten/android-app-installieren',
+          },
+          {
+            from: '/docs/guides/fortgeschrittene/eigene-rezepte-erstellen',
+            to: '/docs/guides/einrichten/eigene-rezepte-erstellen',
+          },
+          {
+            from: '/docs/guides/einsteigerinnen/erinnerungen-erstellen',
+            to: '/docs/guides/einrichten/erinnerungen-erstellen',
+          },
+          {
+            from: '/docs/guides/einsteigerinnen/gruenerator-personalisieren',
+            to: '/docs/guides/einrichten/gruenerator-personalisieren',
+          },
+          {
+            from: '/docs/guides/experimentell/iphone-ipad-app-installieren',
+            to: '/docs/guides/einrichten/iphone-ipad-app-installieren',
+          },
+          {
+            from: '/docs/guides/landesverbaende/landesverband-einrichten',
+            to: '/docs/guides/einrichten/landesverband-einrichten',
+          },
+          {
+            from: '/docs/guides/einsteigerinnen/antrag-stadtrat',
+            to: '/docs/guides/texte-dokumente/antrag-stadtrat',
+          },
+          {
+            from: '/docs/guides/einsteigerinnen/dokument-bearbeiten',
+            to: '/docs/guides/texte-dokumente/dokument-bearbeiten',
+          },
+          {
+            from: '/docs/guides/einsteigerinnen/social-media-beitrag',
+            to: '/docs/guides/texte-dokumente/social-media-beitrag',
+          },
+          {
+            from: '/docs/guides/einsteigerinnen/text-vertonen',
+            to: '/docs/guides/texte-dokumente/text-vertonen',
+          },
+          {
+            from: '/docs/guides/einsteigerinnen/texte-dokumente-uebersetzen',
+            to: '/docs/guides/texte-dokumente/texte-dokumente-uebersetzen',
+          },
+          {
+            from: '/docs/guides/fortgeschrittene/formulare-mit-tally-und-typeform',
+            to: '/docs/guides/verbinden/formulare-mit-tally-und-typeform',
+          },
+          {
+            from: '/docs/guides/fortgeschrittene/gruene-wolke-einbinden',
+            to: '/docs/guides/verbinden/gruene-wolke-einbinden',
+          },
+          {
+            from: '/docs/guides/fortgeschrittene/gruenerator-mit-ki-chat-verbinden',
+            to: '/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden',
+          },
+          {
+            from: '/docs/guides/fortgeschrittene/konnektoren-einrichten',
+            to: '/docs/guides/verbinden/konnektoren-einrichten',
+          },
+          {
+            from: '/docs/sonstiges/mcp-was-kann-ich-fragen',
+            to: '/docs/guides/verbinden/mcp-was-kann-ich-fragen',
+          },
+          {
+            from: '/docs/guides/fortgeschrittene/sally-meetings-transkribieren',
+            to: '/docs/guides/verbinden/sally-meetings-transkribieren',
+          },
+          {
+            from: '/docs/guides/einsteigerinnen/eigenes-notebook-erstellen',
+            to: '/docs/guides/wissen-projekte/eigenes-notebook-erstellen',
+          },
+          {
+            from: '/docs/guides/einsteigerinnen/magic-search-in-notebooks-nutzen',
+            to: '/docs/guides/wissen-projekte/magic-search-in-notebooks-nutzen',
+          },
+          {
+            from: '/docs/guides/einsteigerinnen/gemeinsames-projekt-erstellen',
+            to: '/docs/guides/wissen-projekte/projekt-erstellen',
+          },
+          {
+            from: '/docs/guides/einsteigerinnen/sharepics-ki-bilder-studio',
+            to: '/docs/guides/bilder-videos/sharepic-erstellen',
+          },
+          { from: '/docs/category/einsteigerinnen', to: '/docs/guides/intro' },
+          { from: '/docs/category/fortgeschrittene', to: '/docs/guides/intro' },
+          { from: '/docs/category/experimentell', to: '/docs/guides/intro' },
+          { from: '/docs/category/landesverbaende', to: '/docs/guides/intro' },
           // gruenerieren/* → chat/*
           { from: '/docs/gruenerieren/ki-chat', to: '/docs/chat/ki-chat' },
           { from: '/docs/gruenerieren/was-kann-ich-fragen', to: '/docs/chat/was-kann-ich-fragen' },
@@ -127,11 +242,11 @@ const config: Config = {
           // in chat. Retargeting them is safe — only the destination moves.
           {
             from: '/docs/gruenerieren/social-media-post',
-            to: '/docs/guides/einsteigerinnen/social-media-beitrag',
+            to: '/docs/guides/texte-dokumente/social-media-beitrag',
           },
           {
             from: '/docs/chat/social-media-post',
-            to: '/docs/guides/einsteigerinnen/social-media-beitrag',
+            to: '/docs/guides/texte-dokumente/social-media-beitrag',
           },
           // websuche.md was removed — its topic now lives in "Was kann ich fragen?".
           { from: '/docs/gruenerieren/websuche', to: '/docs/chat/was-kann-ich-fragen' },
@@ -151,11 +266,11 @@ const config: Config = {
           { from: '/docs/wissen/landesverbaende', to: '/docs/features/landesverbaende' },
           {
             from: '/docs/grueneratoren/eigene-agentinnen-erstellen',
-            to: '/docs/guides/fortgeschrittene/eigene-agentinnen-erstellen',
+            to: '/docs/guides/einrichten/agent-umwandeln',
           },
           {
             from: '/docs/wissen/eigenes-notebook-erstellen',
-            to: '/docs/guides/einsteigerinnen/eigenes-notebook-erstellen',
+            to: '/docs/guides/wissen-projekte/eigenes-notebook-erstellen',
           },
           { from: '/docs/wissen/inhaltsdatenbank', to: '/docs/sonstiges/inhaltsdatenbank' },
           // agents/* → grueneratoren/*
@@ -165,12 +280,12 @@ const config: Config = {
           { from: '/docs/features/agentura', to: '/docs/features/marktplatz' },
           {
             from: '/docs/agents/eigene-agentinnen-erstellen',
-            to: '/docs/guides/fortgeschrittene/eigene-agentinnen-erstellen',
+            to: '/docs/guides/einrichten/agent-umwandeln',
           },
           // notebooks + landesverbaende + inhaltsdatenbank → wissen/*
           {
             from: '/docs/notebooks/eigenes-notebook-erstellen',
-            to: '/docs/guides/einsteigerinnen/eigenes-notebook-erstellen',
+            to: '/docs/guides/wissen-projekte/eigenes-notebook-erstellen',
           },
           { from: '/docs/landesverbaende', to: '/docs/features/landesverbaende' },
           {
@@ -180,41 +295,41 @@ const config: Config = {
           // Former project, account and integration pages
           {
             from: '/docs/projekte/intro',
-            to: '/docs/guides/einsteigerinnen/gemeinsames-projekt-erstellen',
+            to: '/docs/guides/wissen-projekte/projekt-erstellen',
           },
           { from: '/docs/Profil/einstellungen', to: '/docs/sonstiges/einstellungen' },
           {
             from: '/docs/konto/projekte',
-            to: '/docs/guides/einsteigerinnen/gemeinsames-projekt-erstellen',
+            to: '/docs/guides/wissen-projekte/projekt-erstellen',
           },
           { from: '/docs/konto/einstellungen', to: '/docs/sonstiges/einstellungen' },
           {
             from: '/docs/integrationen/ki-chat-einrichten',
-            to: '/docs/guides/fortgeschrittene/gruenerator-mit-ki-chat-verbinden',
+            to: '/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden',
           },
           {
             from: '/docs/integrationen/konnektoren',
-            to: '/docs/guides/fortgeschrittene/konnektoren-einrichten',
+            to: '/docs/guides/verbinden/konnektoren-einrichten',
           },
           {
             from: '/docs/integrationen/mcp-was-kann-ich-fragen',
-            to: '/docs/sonstiges/mcp-was-kann-ich-fragen',
+            to: '/docs/guides/verbinden/mcp-was-kann-ich-fragen',
           },
           {
             from: '/docs/integrationen/chrome-erweiterung',
-            to: '/docs/guides/fortgeschrittene/gruenerator-mit-ki-chat-verbinden',
+            to: '/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden',
           },
           {
             from: '/docs/Profil/gruene-wolke-tutorial',
-            to: '/docs/guides/fortgeschrittene/gruene-wolke-einbinden',
+            to: '/docs/guides/verbinden/gruene-wolke-einbinden',
           },
           {
             from: '/docs/konto/gruene-wolke',
-            to: '/docs/guides/fortgeschrittene/gruene-wolke-einbinden',
+            to: '/docs/guides/verbinden/gruene-wolke-einbinden',
           },
           {
             from: '/docs/konto/landesverband-einrichten',
-            to: '/docs/guides/landesverbaende/landesverband-einrichten',
+            to: '/docs/guides/einrichten/landesverband-einrichten',
           },
           // Basics: "Über den Grünerator" and "Grundlagen" merged into basics/
           { from: '/docs/ueber-den-gruenerator/intro', to: '/docs/basics/intro' },
@@ -288,11 +403,11 @@ const config: Config = {
           { from: '/docs/category/grüneratoren', to: section('features').intro },
           {
             from: '/docs/category/konto--projekte',
-            to: '/docs/guides/einsteigerinnen/gemeinsames-projekt-erstellen',
+            to: '/docs/guides/wissen-projekte/projekt-erstellen',
           },
           {
             from: '/docs/category/integrationen',
-            to: '/docs/guides/fortgeschrittene/konnektoren-einrichten',
+            to: '/docs/guides/verbinden/konnektoren-einrichten',
           },
           { from: '/docs/category/grundlagen', to: section('basics').intro },
         ],
