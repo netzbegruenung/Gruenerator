@@ -1595,15 +1595,31 @@ const EDIT_ORDER_NOT_CREATE =
  * (`createTurn.ts`); this is the loop's half of that fix, deliberately reusing
  * the identical framing so both paths speak one format.
  */
+/**
+ * What `tabelle_auswerten` (or another compute tool) calculated THIS turn, as
+ * the numbers the artifact must use. Without it the generator saw only the raw
+ * table — clipped to `CONTEXT_CHARS` — and counted a survey itself (#6169).
+ * `computedResultFresh` gates it: the client forwards the last result with
+ * every request, and an earlier turn's numbers are no basis for this deck.
+ */
+function computedResultBlock(state: ChatGraphState): string {
+  const summary = state.computedResultFresh ? state.computedResult?.summary?.trim() : '';
+  if (!summary) return '';
+  return `BERECHNETES ERGEBNIS (per Code aus der Tabelle gerechnet — maßgeblich: jede Zahl, jeder Anteil und jede Zählung kommt ausschließlich hieraus; rechne nichts selbst aus dem Material nach):\n${summary}`;
+}
+
 function briefWithContext(
   prompt: string,
   state: ChatGraphState,
   sourceRegistry?: SourceRegistry
 ): string {
+  const material = [turnMaterialBlock(state.attachmentContext), computedResultBlock(state)]
+    .filter(Boolean)
+    .join('\n\n');
   const withHistory = withConversationContext(
     prompt,
     buildCreateTurnContext(state.messages ?? []),
-    turnMaterialBlock(state.attachmentContext)
+    material
   );
   return withResearchedSources(withHistory, sourceRegistry?.renderReference() ?? '');
 }

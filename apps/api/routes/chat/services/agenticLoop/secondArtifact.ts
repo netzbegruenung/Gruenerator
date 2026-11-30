@@ -3,7 +3,7 @@
  * Sharepic" (#5957).
  *
  * Bis 11/2026 nahm `forceFinish` nach dem ersten Artefakt ALLE Werkzeuge weg. Ein
- * reiner Auftrag baut sein Artefakt vor dem Strom (`runOrderedArtifact`), also hatte
+ * reiner Auftrag baute sein Artefakt damals vor dem Strom, also hatte
  * das Modell für das zweite nie ein Werkzeug: es meldete die Präsentation als
  * erstellt oder schrieb den Aufruf als Text (live 22.11.2026). Ein Satz im Prompt
  * dagegen half nicht, gemessen 0 von 2.
