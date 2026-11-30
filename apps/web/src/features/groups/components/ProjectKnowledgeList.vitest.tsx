@@ -99,7 +99,7 @@ describe('ProjectKnowledgeList', () => {
       <ProjectKnowledgeList items={[]} onUseTemplate={vi.fn()} actions={null} onDiscuss={null} />
     );
     expect(screen.getByText(/Noch nichts hinterlegt/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Im Wissen suchen' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'In Dateien suchen' })).not.toBeInTheDocument();
 
     const many = Array.from({ length: 8 }, (_, i) => make({ id: `x${i}`, title: `Datei ${i}` }));
     rerender(
@@ -113,13 +113,28 @@ describe('ProjectKnowledgeList', () => {
 
     // No standing search field; the magnifier opens one, and a search sees every item.
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Im Wissen suchen' }));
-    const box = screen.getByRole('searchbox', { name: 'Im Wissen suchen' });
+    await user.click(screen.getByRole('button', { name: 'In Dateien suchen' }));
+    const box = screen.getByRole('searchbox', { name: 'In Dateien suchen' });
     expect(box).toHaveFocus();
     await user.click(screen.getByRole('button', { name: 'Weniger anzeigen' }));
     await user.type(box, 'Datei 7');
     expect(screen.getByText('Datei 7')).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('titles the card and its search after the given heading', async () => {
+    const { user } = renderWithProviders(
+      <ProjectKnowledgeList
+        title="Notebooks"
+        items={[notebook]}
+        onUseTemplate={vi.fn()}
+        actions={null}
+        onDiscuss={null}
+      />
+    );
+    expect(screen.getByRole('region', { name: 'Notebooks' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'In Notebooks suchen' }));
+    expect(screen.getByRole('searchbox', { name: 'In Notebooks suchen' })).toBeInTheDocument();
   });
 
   it('puts the add button next to the search, also while the list is empty', () => {

@@ -27,7 +27,11 @@ import { ScreenScaffold } from '../../../../components/navigation/ScreenScaffold
 import { buildAddActions } from '../../../../components/projekte/addMenu';
 import { GroupCommentsSheet } from '../../../../components/projekte/GroupCommentsSheet';
 import { GroupFeedCard } from '../../../../components/projekte/GroupFeedCard';
-import { knowledgeItems, recipeItems } from '../../../../components/projekte/knowledgeMenu';
+import {
+  fileItems,
+  notebookItems,
+  recipeItems,
+} from '../../../../components/projekte/knowledgeMenu';
 import { canWritePost } from '../../../../components/projekte/postRules';
 import { ProjectChatComposer } from '../../../../components/projekte/ProjectChatComposer';
 import { ProjectCloudSourcesCard } from '../../../../components/projekte/ProjectCloudSourcesCard';
@@ -54,7 +58,7 @@ import { goBackOr } from '../../../../utils/navigation';
 /**
  * Ein Projekt, eine Seite ohne Reiter (wie im Web): oben der neue Chat und die
  * bisherigen Chats, darunter der Austausch (Beiträge und Freigaben, über die
- * gesprochen wird — Angeheftetes oben), dann Anweisungen, Geplant, Rezepte, Wissen, Links und
+ * gesprochen wird — Angeheftetes oben), dann Anweisungen, Geplant, Rezepte, Notebooks, Dateien, Links und
  * Mitglieder. Über „+“ im Kopf legt man Inhalte hinein, über „+“ im Austausch
  * schreibt man einen Beitrag. Wer geteilt hat (oder Admin ist), ändert über
  * „…“ bzw. langes Drücken die Rolle, die Notiz oder die Freigabe; Admins heften
@@ -97,7 +101,7 @@ export default function ProjektDetailScreen() {
   const writePost = () =>
     router.push({ pathname: '/(focused)/projekte/[id]/beitrag', params: { id: id ?? '' } });
 
-  // Wissen-Einträge, die jemand aus der Liste in den Austausch geholt hat.
+  // Einträge aus Notebooks und Dateien, die jemand aus der Liste in den Austausch geholt hat.
   const [discussed, setDiscussed] = useState<ReadonlySet<string>>(new Set());
   const [focusShareId, setFocusShareId] = useState<string | null>(beitrag ?? null);
   const [query, setQuery] = useState('');
@@ -135,7 +139,8 @@ export default function ProjektDetailScreen() {
     () => filterGroupFeed(austauschItems(items, discussed, focusShareId), query),
     [items, discussed, focusShareId, query]
   );
-  const knowledge = useMemo(() => knowledgeItems(items), [items]);
+  const files = useMemo(() => fileItems(items), [items]);
+  const notebooks = useMemo(() => notebookItems(items), [items]);
   const recipes = useMemo(() => recipeItems(items), [items]);
   const members = membersQuery.data ?? [];
   const showChats = canAdd && !isSystem;
@@ -381,8 +386,19 @@ export default function ProjektDetailScreen() {
                   onDiscuss={onDiscuss}
                 />
               ) : null}
+              {notebooks.length > 0 || (canAdd && !isSystem) ? (
+                <ProjectKnowledgeList
+                  title="Notebooks"
+                  searchLabel="In Notebooks suchen"
+                  emptyText="Noch kein Notebook im Projekt. Mit „+“ fügst du eins hinzu, das Chats in diesem Projekt durchsuchen."
+                  items={notebooks}
+                  onOpen={open}
+                  shareActions={shareActions}
+                  onDiscuss={onDiscuss}
+                />
+              ) : null}
               <ProjectKnowledgeList
-                items={knowledge}
+                items={files}
                 onOpen={open}
                 shareActions={shareActions}
                 onDiscuss={onDiscuss}

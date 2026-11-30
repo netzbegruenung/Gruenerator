@@ -10,7 +10,8 @@ import {
 import {
   buildKnowledgeActions,
   DISCUSS_ID,
-  knowledgeItems,
+  fileItems,
+  notebookItems,
   landesverbandRecipes,
   recipeItems,
 } from './knowledgeMenu';
@@ -32,14 +33,20 @@ describe('buildKnowledgeActions', () => {
   });
 });
 
-describe('knowledgeItems / recipeItems', () => {
-  const items = [{ kind: 'post' }, { kind: 'doc' }, { kind: 'recipe' }] as GroupFeedItem[];
+describe('fileItems / notebookItems / recipeItems', () => {
+  const items = [
+    { kind: 'post' },
+    { kind: 'doc' },
+    { kind: 'recipe' },
+    { kind: 'notebook' },
+  ] as GroupFeedItem[];
 
-  it('keeps posts and recipes out of Wissen', () => {
-    expect(knowledgeItems(items).map((i) => i.kind)).toEqual(['doc']);
+  it('keeps posts, recipes and notebooks out of Dateien', () => {
+    expect(fileItems(items).map((i) => i.kind)).toEqual(['doc']);
   });
 
-  it('gives recipes their own list', () => {
+  it('gives notebooks and recipes their own lists', () => {
+    expect(notebookItems(items).map((i) => i.kind)).toEqual(['notebook']);
     expect(recipeItems(items).map((i) => i.kind)).toEqual(['recipe']);
   });
 });

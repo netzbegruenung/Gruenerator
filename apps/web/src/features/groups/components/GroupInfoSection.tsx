@@ -284,7 +284,7 @@ const GroupInfoSection = memo(
       [cloneTemplate, navigate]
     );
     // „Vorhandenes hinzufügen“: am Hinzufügen-Knopf verankert (teilt sofort), aus dem
-    // „+“ im Wissen als Dialog (teilt sofort), aus dem Feed-Composer ebenfalls als Dialog
+    // „+“ bei Dateien und Notebooks als Dialog (teilt sofort), aus dem Feed-Composer ebenfalls als Dialog
     // (wählt nur aus; der Composer teilt beim Posten).
     // Auf dem Handy kommen beide als Sheet von unten.
     const [picker, setPicker] = useState<'menu' | 'dialog' | 'composer' | null>(null);
@@ -347,11 +347,16 @@ const GroupInfoSection = memo(
     const hasAustauschTab = isSystem || hasOthers || hasAustauschContent(feedItems);
     // Die Suche im Austausch öffnet sich über das Projektmenü; jeder Klick zählt hoch.
     const [austauschSearchSignal, setAustauschSearchSignal] = useState(0);
-    // Beiträge gehören in den Austausch; alles andere ist Wissen und steht als Zeile da.
-    // Rezepte haben ihre eigene Karte; „Wissen" ist alles andere außer Beiträgen.
+    // Beiträge gehören in den Austausch; alles andere steht als Zeile da.
+    // Rezepte und Notebooks haben je eine eigene Karte, „Dateien" ist der Rest.
     const recipeItems = useMemo(() => feedItems.filter((i) => i.kind === 'recipe'), [feedItems]);
-    const knowledgeItems = useMemo(
-      () => feedItems.filter((i) => i.kind !== 'post' && i.kind !== 'recipe'),
+    const notebookItems = useMemo(
+      () => feedItems.filter((i) => i.kind === 'notebook'),
+      [feedItems]
+    );
+    const fileItems = useMemo(
+      () =>
+        feedItems.filter((i) => i.kind !== 'post' && i.kind !== 'recipe' && i.kind !== 'notebook'),
       [feedItems]
     );
     const sharedKeys = useMemo(() => sharedContentKeys(feedItems), [feedItems]);
@@ -394,7 +399,7 @@ const GroupInfoSection = memo(
       [refetchSharedContent]
     );
 
-    // Dieselben Einträge stehen am Kopf-Knopf und als „+“ im Wissen.
+    // Dieselben Einträge stehen am Kopf-Knopf und als „+“ bei den Dateien.
     const addMenuProps = {
       groupId,
       ...(data?.isAdmin && onAddLink && { onAddLink: () => setLinkOpen(true) }),
@@ -879,8 +884,32 @@ const GroupInfoSection = memo(
                   onDiscuss={onDiscuss}
                 />
               )}
+              {(notebookItems.length > 0 || (canShare && !isSystem)) && (
+                <ProjectKnowledgeList
+                  title="Notebooks"
+                  emptyText="Noch kein Notebook im Projekt. Mit „+“ fügst du eins hinzu, das Chats in diesem Projekt durchsuchen."
+                  items={notebookItems}
+                  onUseTemplate={handleCloneTemplate}
+                  actions={shareActions}
+                  onDiscuss={onDiscuss}
+                  addMenu={
+                    canShare && !isSystem ? (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="rounded-full"
+                        aria-label="Notebook hinzufügen"
+                        title="Notebook hinzufügen"
+                        onClick={() => setPicker('dialog')}
+                      >
+                        <PiPlus aria-hidden />
+                      </Button>
+                    ) : null
+                  }
+                />
+              )}
               <ProjectKnowledgeList
-                items={knowledgeItems}
+                items={fileItems}
                 onUseTemplate={handleCloneTemplate}
                 actions={shareActions}
                 onDiscuss={onDiscuss}
