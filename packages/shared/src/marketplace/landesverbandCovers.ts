@@ -81,6 +81,16 @@ export const LANDESVERBAND_COVERS: Record<LandesverbandId, MarketplaceCollection
         'https://unsplash.com/photos/cathedral-reflected-in-a-calm-river-with-city-buildings-NM7mR4QJ6YI?utm_source=gruenerator&utm_medium=referral',
     },
   },
+  sachsen: {
+    file: 'sachsen-v1',
+    alt: 'Hofkirche, Ständehaus und Semperoper über der Elbe in Dresden im Gegenlicht',
+    credit: {
+      author: 'Oliver Guhr',
+      profileUrl: 'https://unsplash.com/@oliverguhr?utm_source=gruenerator&utm_medium=referral',
+      photoUrl:
+        'https://unsplash.com/photos/a-boat-traveling-down-a-river-next-to-tall-buildings-pGmbuwbnNUQ?utm_source=gruenerator&utm_medium=referral',
+    },
+  },
   hessen: {
     file: 'hessen-v1',
     alt: 'Das Kurhaus in Wiesbaden mit Springbrunnen',
