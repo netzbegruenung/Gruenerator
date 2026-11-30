@@ -1,5 +1,5 @@
-import { DEFAULT_NOTEBOOK_ANSWER_MODE, DEFAULT_NOTEBOOK_DEPTH } from '@gruenerator/chat';
-import { notebookAnswerModeSchema, notebookDepthSchema } from '@gruenerator/contracts';
+import { DEFAULT_NOTEBOOK_COMPOSER_MODE, DEFAULT_NOTEBOOK_DEPTH } from '@gruenerator/chat';
+import { notebookDepthSchema } from '@gruenerator/contracts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Appearance } from 'react-native';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -22,7 +22,7 @@ beforeEach(() => {
     isLoading: true,
     themeMode: 'system',
     notebookDepth: DEFAULT_NOTEBOOK_DEPTH,
-    notebookAnswerMode: DEFAULT_NOTEBOOK_ANSWER_MODE,
+    notebookComposerMode: DEFAULT_NOTEBOOK_COMPOSER_MODE,
     vorlagenGridSize: 'small',
   });
 });
@@ -131,29 +131,20 @@ describe('notebookDepth', () => {
   });
 });
 
-describe('notebookAnswerMode', () => {
-  it.each(notebookAnswerModeSchema.options)('round-trips %s', async (mode) => {
-    await usePreferencesStore.getState().setNotebookAnswerMode(mode);
+describe('notebookComposerMode', () => {
+  it.each(['auto', 'manuell'] as const)('round-trips %s', async (mode) => {
+    await usePreferencesStore.getState().setNotebookComposerMode(mode);
     expect(await AsyncStorage.getItem('notebookAnswerMode')).toBe(mode);
 
-    usePreferencesStore.setState({ notebookAnswerMode: DEFAULT_NOTEBOOK_ANSWER_MODE });
+    usePreferencesStore.setState({ notebookComposerMode: DEFAULT_NOTEBOOK_COMPOSER_MODE });
     await usePreferencesStore.getState().loadPreferences();
 
-    expect(usePreferencesStore.getState().notebookAnswerMode).toBe(mode);
-  });
-
-  it('round-trips the client-only manuell mode', async () => {
-    await usePreferencesStore.getState().setNotebookAnswerMode('manuell');
-
-    usePreferencesStore.setState({ notebookAnswerMode: DEFAULT_NOTEBOOK_ANSWER_MODE });
-    await usePreferencesStore.getState().loadPreferences();
-
-    expect(usePreferencesStore.getState().notebookAnswerMode).toBe('manuell');
+    expect(usePreferencesStore.getState().notebookComposerMode).toBe(mode);
   });
 
   it('starts on auto when nothing was ever chosen', async () => {
     await usePreferencesStore.getState().loadPreferences();
-    expect(usePreferencesStore.getState().notebookAnswerMode).toBe('auto');
+    expect(usePreferencesStore.getState().notebookComposerMode).toBe('auto');
   });
 
   it('falls back to the default for a mode this build no longer knows', async () => {
@@ -161,26 +152,31 @@ describe('notebookAnswerMode', () => {
 
     await usePreferencesStore.getState().loadPreferences();
 
-    expect(usePreferencesStore.getState().notebookAnswerMode).toBe(DEFAULT_NOTEBOOK_ANSWER_MODE);
+    expect(usePreferencesStore.getState().notebookComposerMode).toBe(
+      DEFAULT_NOTEBOOK_COMPOSER_MODE
+    );
   });
 
-  it('keeps the depth when only the answer mode is set', async () => {
-    await AsyncStorage.setItem('notebookDepth', 'ultra');
-    await AsyncStorage.setItem('notebookAnswerMode', 'praezision');
+  it.each(['chat', 'praezision'])(
+    'maps the retired stored mode %s to auto and keeps the depth',
+    async (legacy) => {
+      await AsyncStorage.setItem('notebookDepth', 'ultra');
+      await AsyncStorage.setItem('notebookAnswerMode', legacy);
 
-    await usePreferencesStore.getState().loadPreferences();
+      await usePreferencesStore.getState().loadPreferences();
 
-    expect(usePreferencesStore.getState().notebookDepth).toBe('ultra');
-    expect(usePreferencesStore.getState().notebookAnswerMode).toBe('praezision');
-  });
+      expect(usePreferencesStore.getState().notebookDepth).toBe('ultra');
+      expect(usePreferencesStore.getState().notebookComposerMode).toBe('auto');
+    }
+  );
 
   it('still applies the choice when persisting fails', async () => {
     vi.spyOn(AsyncStorage, 'setItem').mockRejectedValueOnce(new Error('disk full'));
 
     await expect(
-      usePreferencesStore.getState().setNotebookAnswerMode('chat')
+      usePreferencesStore.getState().setNotebookComposerMode('manuell')
     ).resolves.toBeUndefined();
-    expect(usePreferencesStore.getState().notebookAnswerMode).toBe('chat');
+    expect(usePreferencesStore.getState().notebookComposerMode).toBe('manuell');
   });
 });
 

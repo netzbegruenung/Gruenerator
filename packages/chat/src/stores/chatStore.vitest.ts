@@ -123,7 +123,7 @@ describe('setSelectedAgent / resetThreadContext / resetChatContext', () => {
   });
 });
 
-describe('notebookAnswerMode persistence (v18)', () => {
+describe('notebookAnswerMode persistence (v18, v20)', () => {
   const options = useAgentStore.persist.getOptions();
   const migrate = (persisted: Record<string, unknown>, version: number) =>
     options.migrate!(persisted, version) as Record<string, unknown>;
@@ -138,20 +138,21 @@ describe('notebookAnswerMode persistence (v18)', () => {
     expect(migrate({ notebookAnswerMode: 'turbo' }, 17).notebookAnswerMode).toBe('auto');
   });
 
-  it('persists the client-only Manuell without a version bump', () => {
-    // Every value stored before is still valid, so no migrate step; builds that
-    // predate Manuell read it tolerantly through notebookAnswerModeDef.
+  it('is persisted and settable', () => {
     useAgentStore.getState().setNotebookAnswerMode('manuell');
+    expect(useAgentStore.getState().notebookAnswerMode).toBe('manuell');
     const persisted = options.partialize!(useAgentStore.getState()) as Record<string, unknown>;
     expect(persisted.notebookAnswerMode).toBe('manuell');
+    expect(options.version).toBe(20);
   });
 
-  it('is persisted and settable', () => {
-    useAgentStore.getState().setNotebookAnswerMode('praezision');
-    expect(useAgentStore.getState().notebookAnswerMode).toBe('praezision');
-    const persisted = options.partialize!(useAgentStore.getState()) as Record<string, unknown>;
-    expect(persisted.notebookAnswerMode).toBe('praezision');
-    expect(options.version).toBe(19);
+  it.each([
+    ['chat', 'auto'],
+    ['praezision', 'auto'],
+    ['auto', 'auto'],
+    ['manuell', 'manuell'],
+  ])('v20 maps a stored %s to %s', (stored, expected) => {
+    expect(migrate({ notebookAnswerMode: stored }, 19).notebookAnswerMode).toBe(expected);
   });
 });
 

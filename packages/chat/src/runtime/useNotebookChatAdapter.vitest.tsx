@@ -63,8 +63,6 @@ describe('useNotebookChatAdapter', () => {
     const { result } = renderHook(() =>
       useNotebookChatAdapter({
         collections: [{ id: 'saarland-system', name: 'Saarland' }],
-        answerMode: 'auto',
-        magicSearch: true,
       })
     );
 
@@ -76,18 +74,14 @@ describe('useNotebookChatAdapter', () => {
     expect(sent[0]!.body).not.toHaveProperty('agentId');
   });
 
-  it('sends a recognised question as chat on the first turn (Magic Search)', async () => {
+  it('never sends answerMode', async () => {
     const sent = captureRequests();
     const { result } = renderHook(() =>
-      useNotebookChatAdapter({
-        collections: [{ id: 'saarland-system', name: 'Saarland' }],
-        answerMode: 'auto',
-        magicSearch: true,
-      })
+      useNotebookChatAdapter({ collections: [{ id: 'saarland-system', name: 'Saarland' }] })
     );
 
     await ask(result.current, 'Was tun die Grünen im Saarland gegen Hitze?');
 
-    expect(sent[0]!.body.answerMode).toBe('chat');
+    expect(sent[0]!.body).not.toHaveProperty('answerMode');
   });
 });
