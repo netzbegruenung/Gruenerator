@@ -52,7 +52,7 @@ Notebooks sind zudem besser an den Chat angebunden. Fragst du den Grünerator im
 - Fehler beim Editieren von Dokumenten mit KI wurden behoben. Aktuell verschwindet allerdings manchmal das Bestätigungsfenster nicht. Ich habe den Fehler weitergegeben; er sollte zeitnah behoben werden.
 - Inhalte werden nicht mehr direkt gelöscht, sondern in den **Papierkorb** verschoben.
 - Fehler bei Sharepics wurden behoben und die mobile Oberfläche optimiert.
-- Mitarbeitende deutscher Landesverbände, die ein Notebook erworben haben, können den Grünerator nun [datenbasiert personalisieren](https://doku.gruenerator.eu/docs/guides/landesverbaende/landesverband-einrichten).
+- Mitarbeitende deutscher Landesverbände, die ein Notebook erworben haben, können den Grünerator nun [datenbasiert personalisieren](https://doku.gruenerator.eu/docs/guides/einrichten/landesverband-einrichten).
 - Und vieles, vieles mehr.
 
 ## Und das Klima?
