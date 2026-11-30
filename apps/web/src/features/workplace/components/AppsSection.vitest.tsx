@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { axe, renderWithProviders, screen } from '../../../test-utils';
-import { PLAY_STORE_URL, TESTFLIGHT_URL } from '../../apps/storeLinks';
+import { APP_STORE_URL, PLAY_STORE_URL } from '../../apps/storeLinks';
 
 import { AppsCard } from './AppsSection';
 
@@ -25,8 +25,8 @@ describe('AppsCard', () => {
     for (const link of screen.getAllByRole('link', { name: 'Google Play' })) {
       expect(link).toHaveAttribute('href', PLAY_STORE_URL);
     }
-    for (const link of screen.getAllByRole('link', { name: /iPhone/ })) {
-      expect(link).toHaveAttribute('href', TESTFLIGHT_URL);
+    for (const link of screen.getAllByRole('link', { name: 'App Store' })) {
+      expect(link).toHaveAttribute('href', APP_STORE_URL);
     }
     expect(await axe(container)).toHaveNoViolations();
   });
@@ -42,12 +42,12 @@ describe('AppsCard', () => {
     expect(screen.queryByTitle('QR-Code: Grünerator-App herunterladen')).not.toBeInTheDocument();
   });
 
-  it('labels the iPhone link as the TestFlight beta', () => {
+  it('sends an iPhone to the App Store', () => {
     platform.device = 'ios';
     renderWithProviders(<AppsCard />);
-    expect(screen.getByRole('link', { name: 'Beta über TestFlight laden' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Im App Store laden' })).toHaveAttribute(
       'href',
-      TESTFLIGHT_URL
+      APP_STORE_URL
     );
   });
 });
