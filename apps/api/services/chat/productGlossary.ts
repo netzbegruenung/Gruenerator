@@ -93,7 +93,7 @@ export const PRODUCT_GLOSSARY = [
     routes: /\b(gr[üu]nerator[- ]voice|vertonen|vertonung)\b/i,
     definition:
       'Text zu Audio (/voice), etwa eine Vorlesefassung oder Ansage; im Chat über das Werkzeug vertonen.',
-    docsPath: '/docs/guides/einsteigerinnen/text-vertonen',
+    docsPath: '/docs/guides/texte-dokumente/text-vertonen',
   },
   {
     id: 'oeko-modus',
@@ -122,7 +122,7 @@ export const PRODUCT_GLOSSARY = [
     routes: null,
     definition:
       'Schreibvorgaben je Textsorte und Plattform (Pressemitteilung, Instagram, Landesverbands-Varianten …), im Chat per @-Erwähnung oder automatisch angewendet; eigene Rezepte lassen sich anlegen und teilen. Wer „Skill“ sagt, meint ein Rezept.',
-    docsPath: '/docs/guides/fortgeschrittene/eigene-rezepte-erstellen',
+    docsPath: '/docs/guides/einrichten/eigene-rezepte-erstellen',
   },
   {
     id: 'agents',
@@ -131,7 +131,7 @@ export const PRODUCT_GLOSSARY = [
     routes: null,
     definition:
       'Spezialisierte KI-Persönlichkeiten, z. B. für Landesverbände; eigene Agents lassen sich bauen und teilen. Agents, Rezepte und wiederkehrende Aufgaben heißen zusammen Grüneratoren.',
-    docsPath: '/docs/guides/fortgeschrittene/eigene-agentinnen-erstellen',
+    docsPath: '/docs/guides/einrichten/agent-umwandeln',
   },
   {
     id: 'projekte',
@@ -140,7 +140,7 @@ export const PRODUCT_GLOSSARY = [
     routes: null,
     definition:
       'Arbeitsbereiche mit Chats, Anweisungen und geteilten Inhalten (Notebooks, Dokumente, Agents …), allein oder mit anderen: Mitglieder lassen sich jederzeit einladen, und sobald jemand dabei ist, gibt es Feed und Kommentare.',
-    docsPath: '/docs/guides/einsteigerinnen/gemeinsames-projekt-erstellen',
+    docsPath: '/docs/guides/wissen-projekte/projekt-erstellen',
   },
   {
     id: 'papierkorb',
@@ -167,7 +167,7 @@ export const PRODUCT_GLOSSARY = [
     routes: null,
     definition:
       'Die Grünerator-App gibt es für Android (Google Play) und iPhone/iPad (App Store); sonst läuft alles im Browser unter gruenerator.eu.',
-    docsPath: '/docs/guides/experimentell/android-app-installieren',
+    docsPath: '/docs/guides/einrichten/android-app-installieren',
   },
   {
     id: 'sharepic-formen',

@@ -1,0 +1,104 @@
+---
+laender: [de, at]
+sidebar_position: 3
+sidebar_custom_props:
+  einstieg: true
+tags: [kommunikation, bild]
+description: 'Im Studio ein KI-Bild beschreiben, Stil und Format erkennen lassen, kennzeichnen und gezielt weiterbearbeiten.'
+---
+
+import UiLabel from '@site/src/components/UiLabel';
+
+# Wie erstelle ich KI-Bilder?
+
+Am Ende hast du ein eigenes KI-Bild als Datei oder eine Grundlage für ein Sharepic. Du brauchst keine Bildbearbeitungskenntnisse; entscheidend ist eine gute Beschreibung.
+
+## So geht's
+
+1. **Studio öffnen.** Öffne im Bereich **Arbeiten** das **Studio**. Dort gibt es ein einziges Eingabefeld, in dem du nur tippst, was du brauchst. Schreibe dabei „Bild“, „Foto“ oder „Illustration“, dann erkennt **Auto** rechts im Feld ein KI-Bild („Auto · KI-Bild“). Du kannst den Modus auch selbst auf **Bild** stellen.
+
+2. **Bild konkret beschreiben.** Du nennst Motiv, Ort, Perspektive, Licht und Stimmung. Zum Beispiel:
+
+   ```
+   Hochkantiges Foto einer begrünten Straßenkreuzung in einer österreichischen
+   Kleinstadt am frühen Nachmittag: breite, geschützte Radwege, junge Bäume,
+   Menschen mit Fahrrädern, freundliche natürliche Farben, dokumentarischer Stil.
+   ```
+
+   „Eine schöne Stadt“ ist zu allgemein. „Geschützte Radwege“, die Tageszeit und der dokumentarische Stil geben dem Bild dagegen eine klare Richtung.
+
+3. **Stil und Format im Text nennen.** Du wählst beides nicht mehr aus, die KI liest es aus deiner Beschreibung. Ohne Hinweis entsteht ein **realistisches Foto im Format 4:5**. „Aquarell“, „Zeichnung“ oder „Comic“ ergeben eine Illustration, „Banner“ oder „Titelbild“ ein breites Bild (16:9), „Story“ ein schmales (9:16), „Profilbild“ ein quadratisches (1:1). Ein genanntes Seitenverhältnis gilt immer.
+
+   **Eigenes Foto verändern:** Klicke links im Feld auf das Plus-Symbol (**<UiLabel id="composer.import" />**), wähle **<UiLabel id="composer.photo-upload" />** (JPEG, PNG oder WebP, bis 10 MB) und beschreibe die Änderung. Im Modus **Bild** wird dann dieses Foto bearbeitet statt ein neues Bild erzeugt.
+
+4. **Absenden.** Drücke Enter oder klicke auf den lila Pfeil. Das Bild entsteht im **Bild-Editor**, der sich in einem neuen Tab öffnet: links der Chat mit deinen Anweisungen, rechts die Vorschau. Solange das Bild entsteht, zeigt die Vorschau eine Platzhalter-Karte. Auf dem Handy wechselst du über die Reiter **Chat** und **Vorschau**.
+
+5. **Kennzeichnung.** Jedes Bild aus dem Bild-Editor trägt sichtbar „KI-Generiert mit dem Grünerator“; die maschinenlesbare Kennzeichnung steht zusätzlich in den Metadaten.
+
+6. **Ergebnis prüfen.** Prüfe anschließend Format und Kennzeichnung sowie Menschen, Gegenstände, Schilder und die politische Aussage: KI-Bilder können überzeugend wirken und trotzdem falsche oder unplausible Details enthalten.
+
+## Bild bearbeiten
+
+Sobald ein Bild da ist, bearbeitet jede Nachricht im Chat dieses Bild:
+
+1. Schreibe nur die gewünschte Änderung in das Feld, zum Beispiel: „Entferne die Autos im Vordergrund und ergänze einen Zebrastreifen.“
+2. Falls sich die KI an einem anderen Bild orientieren soll, hänge es über das Bild-Symbol neben dem Pfeil als **Referenzbild** an.
+3. Schicke die Anweisung mit dem Pfeil ab. Das Original bleibt erhalten; die Änderung erscheint im Chat und als neue Version in der Vorschau.
+
+Möchtest du eine ältere Version anders weiterbearbeiten, wählst du zuerst ihr Vorschaubild in der Versionsleiste unter der Vorschau und gibst dann die neue Anweisung ein. So entsteht ein neuer Zweig, ohne spätere Versionen zu löschen.
+
+Du kannst statt eines KI-Bildes auch ein eigenes Foto bearbeiten: Klicke im Studio links im Eingabefeld auf das Plus-Symbol (**<UiLabel id="composer.import" />**), wähle **<UiLabel id="composer.photo-upload" />** (JPEG, PNG oder WebP, bis 10 MB) und schreibe, was sich ändern soll. Mit Foto bedeutet **Bild** Bearbeiten statt Neuerstellen; das Foto öffnet sich im Bild-Editor und wird nach deiner Anweisung verändert. Der Bild-Editor hat keine eigene Startseite: Jedes neue Bild beginnt im Studio. Danach funktioniert das Bearbeiten genauso.
+
+## Einzelne Elemente gezielt ändern (Expertenmodus)
+
+Manchmal soll nur ein Ding im Bild anders werden: ein Sonnenschirm weg, ein E-Scooter durch ein Lastenrad ersetzt. Dafür gibt es oben rechts den **Expertenmodus** (experimentell).
+
+1. Klicke auf **Expertenmodus**. Die KI erkennt die Elemente des Bildes und legt um jedes einen dezenten Rahmen. Fährst du mit der Maus darüber, erscheint sein Name, etwa „Sonnenschirm 2“.
+2. Klicke auf das Element, das sich ändern soll. Daneben öffnet sich ein kleines Menü.
+3. Schreibe unter **Ersetzen durch …**, was stattdessen dort sein soll, oder klicke auf **Entfernen**. Ziehst du den Rahmen, wandert das Element an die neue Stelle; der Punkt unten rechts ändert die Größe. **Rückgängig** setzt das Element zurück.
+4. Mit **+** in der Leiste unter dem Bild fügst du ein neues Element hinzu und beschreibst, was dort entstehen soll.
+5. Klicke auf **Anwenden**. Die Änderungen erscheinen im Chat, zum Beispiel „E-Scooter → ein Lastenrad mit grünem Rahmen“, und als neue Version.
+
+![Der Expertenmodus im Bild-Editor: Rahmen um die erkannten Elemente, das Menü am gewählten Sonnenschirm mit „Ersetzen durch“ und unten die Leiste mit „Anwenden“](/img/guides/ki-bild-expertenmodus.webp)
+
+![Das Ergebnis als neue Version: Aus dem E-Scooter ist ein grünes Lastenrad geworden, im Chat steht die Änderung](/img/guides/ki-bild-expertenmodus-ergebnis.webp)
+
+Die Erkennung startet erst, wenn du den Expertenmodus zum ersten Mal einschaltest, und dauert je nach Bild bis zu einer halben Minute. Danach wird jede neue Version im Hintergrund erkannt. Schreibst du im Expertenmodus eine Nachricht in den Chat, nimmt sie die geänderten Rahmen mit. Auf dem Handy wechselt die Ansicht beim Einschalten in die **Vorschau**.
+
+## Format und Größe einstellen
+
+Beim Erstellen wählt die KI das Format aus deinem Text (Standard 4:5). Das Studio verwendet dafür diese Größen:
+
+- **4:5:** 1088 × 1360 Pixel
+- **1:1:** 1216 × 1216 Pixel
+- **4:3:** 1408 × 1056 Pixel
+- **3:4:** 1056 × 1408 Pixel
+- **16:9:** 1792 × 1008 Pixel
+- **9:16:** 1008 × 1792 Pixel
+
+Brauchst du ein anderes Format, nenne es in einer neuen Beschreibung im Studio.
+
+## Ausgabe
+
+- **Herunterladen:** Der Button oben rechts speichert die gerade ausgewählte Version als Bilddatei.
+- **Im Editor öffnen:** Öffnet die ausgewählte Version im Studio-Canvas, etwa um daraus ein Sharepic mit Text und Gestaltungselementen zu machen.
+- **Neu starten:** Das Pfeil-Symbol oben rechts löscht alle Versionen und führt zurück ins Studio.
+
+## Damit die Bilder glaubwürdig werden
+
+- **Beschreibe, was zu sehen sein soll — nicht nur das Thema.** Wer ist im Bild? Wo spielt es? Welche Tageszeit, Perspektive und Stimmung soll es haben?
+- **Nenne Stil und Format im Text.** „Illustration, Querformat“ oder „Story im Hochformat“ reicht.
+- **Keine falschen Tatsachenbilder.** Ein KI-Bild darf nicht den Eindruck erwecken, es dokumentiere ein reales Ereignis, eine echte Person oder einen tatsächlichen Zustand, wenn das nicht stimmt.
+- **Prüfe Rechte und Privatsphäre.** Lade nur Bilder hoch, die du verwenden darfst. Bei bearbeiteten Fotos brauchst du insbesondere die Rechte am Ausgangsbild und solltest abgebildete Personen nicht täuschend echt verändern.
+
+## Wenn etwas nicht klappt
+
+- **Das Bild trifft die Idee nicht?** Formuliere die Beschreibung konkreter und ändere nur einen Aspekt pro neuer Variante. So erkennst du, welche Anweisung wirkt.
+- **Eine Änderung geht zu weit?** Wähle in der Versionsleiste wieder die passende frühere Version und arbeite von dort weiter.
+- **Das Ergebnis soll ein Social-Media-Motiv werden?** Öffne es mit **„Im Editor öffnen“** und ergänze dort Überschrift, Absender und weitere Gestaltung.
+
+## Weiterlesen
+
+- [Wie erstelle ich ein Sharepic?](./sharepic-erstellen.mdx) — mit einer Vorlage, im Studio oder direkt im Chat starten
+- [Kennzeichnungs-Guide](../../basics/Kennzeichnungs-Guide.md) — Kennzeichnung von KI-Bildern und -Videos
+- [Bildnachweise & Lizenzen](../../bildnachweise.md) — Quellen und Lizenzen der Icons und Illustrationen im Canvas

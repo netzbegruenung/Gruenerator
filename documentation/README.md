@@ -15,7 +15,7 @@ Diese Dokumentation wurde mit [Docusaurus](https://docusaurus.io/) erstellt und 
 
 `docs/guides/` beantwortet **eine Aufgabe**, während die Bereichs-Doku (`chat/`, `office/`, …) beschreibt, **was es gibt**. Ein Guide wiederholt die Referenz nicht, er verlinkt sie am Ende.
 
-**Ablage:** Ordner = Erfahrungsstand oder Reifegrad (`einsteigerinnen/`, `fortgeschrittene/`, `experimentell/`), `tags:` im Frontmatter = Aufgabenfeld (`kommunikation`, `gremienarbeit`, `wissen`, `verwaltung`). Docusaurus baut aus den Tags eigene Übersichtsseiten unter `/docs/tags/…`.
+**Ablage:** Ordner = Aufgabenbereich (`texte-dokumente/`, `bilder-videos/`, `wissen-projekte/`, `einrichten/`, `verbinden/`), `tags:` im Frontmatter = Aufgabenfeld (`kommunikation`, `gremienarbeit`, `wissen`, `verwaltung`). Docusaurus baut aus den Tags eigene Übersichtsseiten unter `/docs/tags/…`. Ein Guide, der kein Vorwissen braucht, trägt `sidebar_custom_props: { einstieg: true }`; die Übersicht `guides/intro.mdx` liest Bereiche, Guides und diese Markierung aus der Seitenleiste und muss dafür nicht angefasst werden. Wer einen Guide verschiebt oder umbenennt, trägt die alte Adresse als Weiterleitung in `docusaurus.config.ts` ein.
 
 **Form:**
 
@@ -23,7 +23,7 @@ Diese Dokumentation wurde mit [Docusaurus](https://docusaurus.io/) erstellt und 
 - Erster Absatz: was am Ende dasteht und wie lange es dauert. Keine Einleitung über das Produkt.
 - `## So geht's` — 3 bis 6 nummerierte Schritte, jeder Schritt genau eine Handlung. Beispieleingaben als Codeblock.
 - `## Damit …` — 2 bis 4 Stellschrauben, mit denen das Ergebnis besser wird.
-- `## Wenn …` — die zwei, drei häufigsten Stolpersteine, inklusive der Sorgfaltspflichten (Zahlen prüfen, Kennzeichnung).
+- `## Wenn etwas nicht klappt` — die zwei, drei häufigsten Stolpersteine, inklusive der Sorgfaltspflichten (Zahlen prüfen, Kennzeichnung).
 - `## Weiterlesen` — Verweise in die Bereichs-Doku.
 - Zielmarke: **350 bis 450 Wörter** inklusive Auszeichnung, eine Bildschirmseite. Wird es länger, ist es zwei Guides oder gehört in die Referenz — so ist aus der langen Notebook-Anleitung ein Guide plus `features/notebooks.md` geworden.
 
