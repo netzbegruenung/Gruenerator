@@ -40,8 +40,6 @@ import { SharepicVariantCard } from '../SharepicVariantCard';
 import { SocialPostCard } from '../SocialPostCard';
 
 import { AgentBadge } from './AgentBadge';
-import { AnswerModeChip } from './AnswerModeChip';
-import { buildAnswerModeChipView } from './answerModeChipView';
 import { AssistantActionBar } from './AssistantActionBar';
 import { AssistantTextPart } from './AssistantTextPart';
 import { BranchPicker } from './BranchPicker';
@@ -86,7 +84,6 @@ export const AssistantMessage = memo(function AssistantMessage() {
   const searchImages = metadata.searchImages;
   const vorlagenSuggestions = metadata.vorlagenSuggestions;
   const interrupted = metadata.interrupted;
-  const answerModeChip = buildAnswerModeChipView(metadata);
 
   // Which Grünerator wrote this. The user agents (own and shared, a colleague's
   // by row uuid) and the custom prompts are plain reads of the module-level
@@ -182,7 +179,6 @@ export const AssistantMessage = memo(function AssistantMessage() {
           {shouldShowAgentBadge(agent, getDefaultAgent()) && (
             <AgentBadge agent={agent} theme={theme} />
           )}
-          {answerModeChip && <AnswerModeChip view={answerModeChip} theme={theme} />}
           <ChatStatusLine
             isStreaming={isStreaming}
             hasOwnDetail={hasOwnDetail}

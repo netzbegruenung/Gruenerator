@@ -200,31 +200,19 @@ describe('convertToThreadMessageLike — reload reconstruction', () => {
     }
   });
 
-  // Mobile reloads notebook threads through this converter, so the mode chip
-  // has to survive here too, not only in `convertNotebookLoadedMessages`.
-  it('rehydrates the notebook answer mode and its reason', () => {
-    const custom = customOf({ answerMode: 'praezision', answerModeReason: 'pregate' });
-    expect(custom.answerMode).toBe('praezision');
-    expect(custom.answerModeReason).toBe('pregate');
+  it('does not copy a persisted answerMode into custom', () => {
+    const custom = customOf({
+      answerMode: 'praezision',
+      answerModeReason: 'pregate',
+    } as Parameters<typeof customOf>[0]);
+    expect('answerMode' in custom).toBe(false);
+    expect('answerModeReason' in custom).toBe(false);
   });
 
   it('rehydrates the source tier note only for documents-first', () => {
     expect(customOf({ sourceTier: 'documents-first' }).sourceTier).toBe('documents-first');
     expect('sourceTier' in customOf({ sourceTier: 'equal' })).toBe(false);
     expect('sourceTier' in customOf({ intent: 'direct' })).toBe(false);
-  });
-
-  it('keeps the mode without a reason, and drops an unknown mode or reason', () => {
-    expect(customOf({ answerMode: 'chat', answerModeReason: 'bogus' })).toMatchObject({
-      answerMode: 'chat',
-    });
-    expect('answerModeReason' in customOf({ answerMode: 'chat', answerModeReason: 'bogus' })).toBe(
-      false
-    );
-    expect('answerMode' in customOf({ answerMode: 'turbo', answerModeReason: 'guard' })).toBe(
-      false
-    );
-    expect('answerMode' in customOf({ intent: 'direct' })).toBe(false);
   });
 
   it('drops an interrupted assistant row that has neither text nor tool cards', () => {
@@ -879,14 +867,12 @@ describe('convertNotebookLoadedMessages', () => {
     expect(custom.question).toBe('');
   });
 
-  describe('answer mode (precision turns)', () => {
+  describe('persisted precision turns', () => {
     const precisionRow: LoadedMessage = {
       id: 'a1',
       role: 'assistant',
       content: 'Es sind drei Quellen [1].',
       metadata: {
-        answerMode: 'praezision',
-        answerModeReason: 'guard',
         toolCalls: [
           {
             toolCallId: 's1',
@@ -905,11 +891,19 @@ describe('convertNotebookLoadedMessages', () => {
       },
     };
 
-    it('brings the mode and its reason back for the chip', () => {
-      const [answer] = convertNotebookLoadedMessages([precisionRow]);
+    it('does not copy answerMode on reload', () => {
+      const [answer] = convertNotebookLoadedMessages([
+        {
+          ...precisionRow,
+          metadata: {
+            ...precisionRow.metadata,
+            answerMode: 'praezision',
+          } as LoadedMessage['metadata'],
+        },
+      ]);
       const custom = answer?.metadata?.custom as Record<string, unknown>;
-      expect(custom.answerMode).toBe('praezision');
-      expect(custom.answerModeReason).toBe('guard');
+      expect('answerMode' in custom).toBe(false);
+      expect('answerModeReason' in custom).toBe(false);
     });
 
     it('rebuilds the loop steps as cards before the text, failures included', () => {
@@ -934,27 +928,6 @@ describe('convertNotebookLoadedMessages', () => {
         },
         { type: 'text', text: 'Es sind drei Quellen [1].' },
       ]);
-    });
-
-    it('keeps the mode without a reason (older rows persist only the mode)', () => {
-      const [answer] = convertNotebookLoadedMessages([
-        { id: 'a1', role: 'assistant', content: 'Antwort.', metadata: { answerMode: 'chat' } },
-      ]);
-      const custom = answer?.metadata?.custom as Record<string, unknown>;
-      expect(custom.answerMode).toBe('chat');
-      expect('answerModeReason' in custom).toBe(false);
-    });
-
-    it('shows no mode for an answer without one, or with an unknown value', () => {
-      const [plain, unknown] = convertNotebookLoadedMessages([
-        { id: 'a1', role: 'assistant', content: 'Alt.' },
-        { id: 'a2', role: 'assistant', content: 'Neu.', metadata: { answerMode: 'turbo' } },
-      ]);
-      for (const m of [plain, unknown]) {
-        const custom = m?.metadata?.custom as Record<string, unknown>;
-        expect(custom.answerMode).toBeUndefined();
-        expect(custom.answerModeReason).toBeUndefined();
-      }
     });
   });
 });
