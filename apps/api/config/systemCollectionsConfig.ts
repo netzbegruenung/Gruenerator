@@ -907,7 +907,7 @@ export const SYSTEM_COLLECTIONS: Record<string, SystemCollectionConfig> = {
     key: 'hamburg',
     country: 'DE',
     includeInDefaultSearch: false,
-    // Bis auf Weiteres ausgeblendet wie Sachsen (Notebook `enabled: false`, kein
+    // Bis auf Weiteres ausgeblendet (Notebook `enabled: false`, kein
     // Korpus, #3831/#4266). Sonst böte `gruenerator_search` die leere Sammlung
     // jedem Agenten an. Auf true stellen, sobald das Notebook eingeblendet wird.
     mcpExposed: false,
@@ -927,7 +927,7 @@ export const SYSTEM_COLLECTIONS: Record<string, SystemCollectionConfig> = {
     key: 'schleswig-holstein',
     country: 'DE',
     includeInDefaultSearch: false,
-    // Bis auf Weiteres ausgeblendet wie Sachsen (Notebook `enabled: false`, kein
+    // Bis auf Weiteres ausgeblendet (Notebook `enabled: false`, kein
     // Korpus, #3831/#4266). Sonst böte `gruenerator_search` die leere Sammlung
     // jedem Agenten an. Auf true stellen, sobald das Notebook eingeblendet wird.
     mcpExposed: false,
@@ -1059,8 +1059,7 @@ export const SYSTEM_COLLECTIONS: Record<string, SystemCollectionConfig> = {
     key: 'sachsen',
     country: 'DE',
     includeInDefaultSearch: false,
-    // Auf true stellen, sobald das sachsen-notebook eingeblendet wird (enabled-Flag).
-    mcpExposed: false,
+    mcpExposed: true,
     qdrantCollection: 'landesverbaende_documents',
     name: 'Grüne Sachsen',
     description: 'Pressemitteilungen, Beschlüsse und Landtagswahlprogramm 2024 der Grünen Sachsen',
