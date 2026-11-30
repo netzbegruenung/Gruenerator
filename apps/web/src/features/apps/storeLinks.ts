@@ -1,14 +1,13 @@
 import { type VisitorDevice } from '../../utils/platform';
 
 export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=de.gruenerator.app';
-// Public TestFlight beta link — swap for the App Store URL once the app is public.
-export const TESTFLIGHT_URL = 'https://testflight.apple.com/join/WZnQJzvU';
+export const APP_STORE_URL = 'https://apps.apple.com/de/app/id6740809955';
 
 export type DeviceId = Exclude<VisitorDevice, null>;
 
 /** The store a detected phone is sent to: the /apps page, the /app redirect and the Arbeiten tab. */
 export const STORE_URLS: Record<DeviceId, string> = {
-  ios: TESTFLIGHT_URL,
+  ios: APP_STORE_URL,
   android: PLAY_STORE_URL,
 };
 

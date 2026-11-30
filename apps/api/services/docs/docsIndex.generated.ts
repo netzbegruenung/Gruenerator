@@ -338,7 +338,7 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/guides/experimentell/iphone-ipad-app-installieren",
     "title": "Wie installiere ich die Grünerator-App auf iPhone oder iPad?",
     "category": "Guides",
-    "lead": "In wenigen Minuten installierst du die experimentelle Grünerator-App über Apples TestFlight auf einem iPhone oder iPad. Du benötigst iOS oder iPadOS 16.4 oder neuer und einen Apple Account für den Ap…"
+    "lead": "In wenigen Minuten installierst du die Grünerator-App direkt über den App Store auf einem iPhone oder iPad. Du benötigst iOS oder iPadOS 16.4 oder neuer und einen Apple Account."
   },
   {
     "url": "/docs/guides/fortgeschrittene/eigene-agentinnen-erstellen",
@@ -3553,7 +3553,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie installiere ich die Grünerator-App auf iPhone oder iPad?",
     "anchor": "",
     "category": "Guides",
-    "text": "In wenigen Minuten installierst du die experimentelle Grünerator-App über Apples TestFlight auf einem iPhone oder iPad. Du benötigst iOS oder iPadOS 16.4 oder neuer und einen Apple Account für den App Store. Die App kann noch Fehler enthalten und sich kurzfristig ändern. TestFlight-Builds sind höchstens 90 Tage gültig; installiere angebotene Updates deshalb zeitnah."
+    "text": "In wenigen Minuten installierst du die Grünerator-App direkt über den App Store auf einem iPhone oder iPad. Du benötigst iOS oder iPadOS 16.4 oder neuer und einen Apple Account. Die App kann noch Fehler enthalten und sich kurzfristig ändern. Installiere angebotene Updates deshalb zeitnah und melde Probleme möglichst mit Gerätetyp und iOS-Version."
   },
   {
     "url": "/docs/guides/experimentell/iphone-ipad-app-installieren",
@@ -3561,7 +3561,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Damit die App aktuell bleibt",
     "anchor": "#damit-die-app-aktuell-bleibt",
     "category": "Guides",
-    "text": "TestFlight informiert dich über neue Versionen. Du kannst auf der Grünerator-Seite in TestFlight Automatische Updates aktivieren oder neue Builds mit Update selbst installieren. Über Beta-Feedback senden kannst du Probleme direkt aus TestFlight melden."
+    "text": "Der App Store aktualisiert die App normalerweise automatisch. Du kannst auf der Store-Seite auch selbst auf Aktualisieren tippen, sobald eine neue Version angeboten wird. Weil die App noch experimentell ist, können sich Oberfläche und Funktionen zwischen zwei Versionen verändern."
   },
   {
     "url": "/docs/guides/experimentell/iphone-ipad-app-installieren",
@@ -3569,7 +3569,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "So geht's",
     "anchor": "#so-gehts",
     "category": "Guides",
-    "text": "Beta-Einladung öffnen. Öffne auf deinem iPhone oder iPad die Seite Apps & Connect und tippe bei iOS auf Über TestFlight. Du kannst auch direkt die öffentliche TestFlight-Einladung öffnen. TestFlight installieren. Auf der Apple-Seite steht unter Schritt 1 „TestFlight laden“. Tippe auf Im App Store anzeigen, installiere die kostenlose App TestFlight und kehre danach zur Beta-Einladung im Browser zurück. Einladung in TestFlight öffnen. Tippe auf der Einladungsseite unter Schritt 2 auf In TestFlight anzeigen. Der öffentliche Link öffnet TestFlight direkt; du brauchst keinen Einlösecode. Grünerator installieren. Wenn du erstmals teilnimmst, tippe in TestFlight zuerst auf Akzeptieren und anschließend auf Installieren. Hast du die Beta bereits genutzt, steht dort stattdessen Update oder Öffnen. App öffnen und anmelden. Öffne die Grünerator-App auf deinem Home-Bildschirm, gehe durch die kurze Einführung und melde dich mit deinem Grünerator-Zugang an."
+    "text": "Store-Seite öffnen. Öffne auf deinem iPhone oder iPad die Seite Apps & Connect und tippe auf Im App Store öffnen. Du kannst auch direkt die Grünerator-App im App Store öffnen. App installieren. Prüfe, dass als App Grünerator angezeigt wird, und tippe auf Laden. Je nach Einstellung bestätigst du die Installation mit Face ID, Touch ID oder deinem Passwort. App öffnen und anmelden. Tippe nach der Installation auf Öffnen, gehe durch die kurze Einführung und melde dich mit deinem Grünerator-Zugang an. Die TestFlight-Beta wird nicht mehr weitergeführt. Installiere die App aus dem App Store; die TestFlight-Version kannst du danach löschen."
   },
   {
     "url": "/docs/guides/experimentell/iphone-ipad-app-installieren",
@@ -3585,7 +3585,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn die Installation nicht klappt",
     "anchor": "#wenn-die-installation-nicht-klappt",
     "category": "Guides",
-    "text": "TestFlight zeigt nur „Code einlösen“: Öffne die öffentliche Einladung erneut im Browser und tippe dort auf In TestFlight anzeigen. Für diesen Link gibt es keinen separaten Code. „Installieren“ fehlt: Prüfe unter Einstellungen → Allgemein → Info, ob mindestens iOS oder iPadOS 16.4 installiert ist. Apple zeigt den Button nur an, wenn ein kompatibler Build verfügbar ist. Der Build ist abgelaufen: Öffne TestFlight und installiere das neueste Update. Ist kein Build verfügbar, versuche es später erneut. Die allgemeinen Regeln zu Laufzeit, Updates und Feedback erklärt auch Apple: Apps mit TestFlight testen."
+    "text": "„Laden“ fehlt oder die App ist nicht kompatibel: Prüfe unter Einstellungen → Allgemein → Info, ob mindestens iOS oder iPadOS 16.4 installiert ist. Die App startet nicht oder verhält sich unerwartet: Installiere zuerst das neueste Update. Bleibt der Fehler bestehen, nutze den Support-Button im Grünerator und nenne Gerätetyp, iOS-Version und die Schritte bis zum Fehler."
   },
   {
     "url": "/docs/guides/fortgeschrittene/eigene-agentinnen-erstellen",

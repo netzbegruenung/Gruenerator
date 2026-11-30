@@ -3,9 +3,9 @@ import { QRCodeSVG } from 'qrcode.react';
 
 import { getVisitorDevice } from '../../../utils/platform';
 import {
+  APP_STORE_URL,
   PLAY_STORE_URL,
   STORE_URLS,
-  TESTFLIGHT_URL,
   appDownloadUrl,
   type DeviceId,
 } from '../../apps/storeLinks';
@@ -14,7 +14,7 @@ import { SIDE_CARD } from './sideCards';
 
 const STORE_CTA: Record<DeviceId, string> = {
   android: 'Bei Google Play laden',
-  ios: 'Beta über TestFlight laden',
+  ios: 'Im App Store laden',
 };
 
 const PHONE =
@@ -92,8 +92,8 @@ export function AppsCard() {
                   </a>
                 </Button>
                 <Button asChild variant="brand-outline" size="lg">
-                  <a href={TESTFLIGHT_URL} {...STORE_LINK}>
-                    iPhone (Beta)
+                  <a href={APP_STORE_URL} {...STORE_LINK}>
+                    App Store
                   </a>
                 </Button>
               </div>
@@ -112,8 +112,8 @@ export function AppsCard() {
                     Google Play
                   </a>
                   {' · '}
-                  <a href={TESTFLIGHT_URL} {...STORE_LINK} className="text-inherit underline">
-                    iPhone-Beta
+                  <a href={APP_STORE_URL} {...STORE_LINK} className="text-inherit underline">
+                    App Store
                   </a>
                 </p>
               </div>
