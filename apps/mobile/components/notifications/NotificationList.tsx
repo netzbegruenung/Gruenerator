@@ -160,7 +160,11 @@ export function NotificationList({ onNavigate }: Props) {
           Benachrichtigungen
         </Text>
         {hasUnread && (
-          <Pressable onPress={markAllAsRead} hitSlop={8} accessibilityRole="button">
+          <Pressable
+            onPress={() => void markAllAsRead()}
+            style={({ pressed }) => [styles.readAllBtn, pressed && { opacity: 0.5 }]}
+            accessibilityRole="button"
+          >
             <Text style={[styles.readAll, { color: colors.primary[600] }]}>Alle gelesen</Text>
           </Pressable>
         )}
@@ -222,6 +226,17 @@ const styles = StyleSheet.create({
     fontFamily: BODY_FONT,
     fontSize: 12,
     fontWeight: '600',
+  },
+  // 44pt to hit, pulled into the header's padding so the label keeps its place.
+  // `hitSlop` alone did not help: Android only honours it inside the parent's
+  // bounds, and this header is about 20dp tall — a near miss landed on the
+  // panel behind it and "Alle gelesen" did nothing.
+  readAllBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.small,
+    marginVertical: -spacing.small,
+    marginRight: -spacing.small,
   },
   emptyText: {
     fontFamily: BODY_FONT,
