@@ -53,7 +53,7 @@ export function ProjectKnowledgeList({
   onDiscuss,
   title = 'Dateien',
   searchLabel = 'In Dateien suchen',
-  emptyText = 'Noch nichts hinterlegt. Mit „+“ legst du Dateien oder Texte ab, die Chats in diesem Projekt nutzen.',
+  emptyText = 'Noch keine Dateien. Mit „+“ lädst du Dateien hoch oder legst Texte und Docs an, die Chats in diesem Projekt nutzen.',
   headerAction = null,
   footer = null,
   singleKind = false,

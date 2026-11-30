@@ -887,7 +887,7 @@ const GroupInfoSection = memo(
               {(notebookItems.length > 0 || (canShare && !isSystem)) && (
                 <ProjectKnowledgeList
                   title="Notebooks"
-                  emptyText="Noch kein Notebook im Projekt. Mit „+“ fügst du eins hinzu, das Chats in diesem Projekt durchsuchen."
+                  emptyText="Noch kein Notebook. Füge mit „+“ eins hinzu, dann können Chats in diesem Projekt darin suchen."
                   items={notebookItems}
                   onUseTemplate={handleCloneTemplate}
                   actions={shareActions}

@@ -98,7 +98,7 @@ describe('ProjectKnowledgeList', () => {
     const { container, rerender, user } = renderWithProviders(
       <ProjectKnowledgeList items={[]} onUseTemplate={vi.fn()} actions={null} onDiscuss={null} />
     );
-    expect(screen.getByText(/Noch nichts hinterlegt/)).toBeInTheDocument();
+    expect(screen.getByText(/Noch keine Dateien/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'In Dateien suchen' })).not.toBeInTheDocument();
 
     const many = Array.from({ length: 8 }, (_, i) => make({ id: `x${i}`, title: `Datei ${i}` }));
