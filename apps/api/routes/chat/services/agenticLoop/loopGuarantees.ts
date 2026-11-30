@@ -16,9 +16,9 @@ import { resolveReferentialTopic } from '../referentialTopic.js';
 import { withResearchedSources, type SourceRegistry } from './sourceRegistry.js';
 import { EDIT_TOOL_NAMES } from './types.js';
 
-import type { CompoundGenerationKind, EditorSurfaceKind } from './routing.js';
 import type { ChatGraphState } from '../../../../agents/langgraph/ChatGraph/types.js';
 import type { SSEWriter } from '../sseHelpers.js';
+import type { CompoundGenerationKind, EditorSurfaceKind } from './routing.js';
 import type { PersistedStep } from './types.js';
 import type { ModelMessage, ToolSet } from 'ai';
 
@@ -144,12 +144,15 @@ function lastUserAskOf(messages: ModelMessage[]): string {
 /**
  * Runs the kind's fat tool directly and records it as a first-class tool step
  * (the same `tool_step_*` SSE and persisted step a model-issued call leaves).
- * It bypasses the loop guards on purpose: both callers run it because the
- * model is not asked for the call. Null when the tool is not mounted.
+ * It bypasses the loop guards on purpose: it runs because the model did not
+ * make the call. Null when the tool is not mounted.
  */
 async function runOwedGeneration(
   p: GuaranteeContext,
   kind: CompoundGenerationKind,
+  /** What the generator is briefed with (resolved topic, not „ja"). */
+  topic: string,
+  /** The person's own words — only they say whether a PDF is to be edited. */
   userAsk: string,
   stepId: string
 ): Promise<PersistedStep | null> {
@@ -161,9 +164,7 @@ async function runOwedGeneration(
   // The doc/PDF tools append the source block themselves, so their brief stays
   // the bare ask; `sharepic`/`board` have no registry of their own.
   const selfSourcing = kind !== 'sharepic' && kind !== 'board';
-  const brief = selfSourcing
-    ? userAsk
-    : withResearchedSources(userAsk, p.sourceRegistry.renderAll());
+  const brief = selfSourcing ? topic : withResearchedSources(topic, p.sourceRegistry.renderAll());
   // Both arg shapes: doc/board tools read `prompt`, sharepic reads `text`. A
   // PDF edit ask („Ändere das PDF: …") re-renders the stored spec, as on the
   // single-pass door (`PDF_SPEC`), instead of building a new one from the ask.
@@ -194,50 +195,6 @@ async function runOwedGeneration(
   const step: PersistedStep = { toolCallId: stepId, toolName, args, result: resultRecord };
   p.recordStep(step);
   return step;
-}
-
-/**
- * A pure artefact order (`isPureArtifactOrder`): build the artefact BEFORE the
- * stream, with the order as the brief — the single-pass dispatcher's input,
- * without a model step for the arguments. Returns the call and its result as
- * messages to append after the order, so the model writes the answer with the
- * result in view; the artefact then trips `forceFinish`, which strips the tools
- * from that step. Empty when nothing ran.
- */
-export async function runOrderedArtifact(p: GuaranteeContext): Promise<ModelMessage[]> {
-  const kind = p.state.compoundGenerationKind;
-  if (!kind || !compoundGenerationOwed(p.state) || turnHasArtifact(p.state)) return [];
-  // The brief the single-pass door gives (`createTopic`): the classifier's
-  // topic, or the referred-to subject for „ja" / „mach eine Tabelle daraus".
-  const ask = lastUserAskOf(p.messages);
-  const brief = p.state.creationTopic || resolveReferentialTopic(ask, p.messages).text;
-  const step = await runOwedGeneration(p, kind, brief, 'ordered-artifact');
-  if (!step) return [];
-  p.onInfo(`[Agentic] ${step.toolName} ran before the answer (pure order)`);
-  return [
-    {
-      role: 'assistant',
-      content: [
-        {
-          type: 'tool-call',
-          toolCallId: step.toolCallId,
-          toolName: step.toolName,
-          input: step.args,
-        },
-      ],
-    },
-    {
-      role: 'tool',
-      content: [
-        {
-          type: 'tool-result',
-          toolCallId: step.toolCallId,
-          toolName: step.toolName,
-          output: { type: 'json', value: step.result as never },
-        },
-      ],
-    },
-  ];
 }
 
 /** Builds the `ensureOwedTools` hook loopEngine calls after the stream. */
@@ -277,7 +234,12 @@ export function createEnsureOwedTools(p: GuaranteeContext): () => Promise<boolea
     p.onInfo(
       `[Agentic] ${artifactKind(kind).loopToolName} not called — forcing compound generation`
     );
-    await runOwedGeneration(p, kind, lastUserAsk(), 'forced-generation');
+    // The brief the single-pass door gives (`createTopic`): the classifier's
+    // topic, or the referred-to subject for „ja" / „mach eine Tabelle daraus" —
+    // the bare ask would brief the generator with „ja".
+    const ask = lastUserAsk();
+    const brief = p.state.creationTopic || resolveReferentialTopic(ask, p.messages).text;
+    await runOwedGeneration(p, kind, brief, ask, 'forced-generation');
   };
 
   // Pin-Zusicherung: eine @-Erwähnung hat `bundestag` benannt, der Planer hat es

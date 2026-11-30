@@ -2,9 +2,11 @@
  * A pure artefact order through the REAL loop — classifier, router, catalog
  * and `agenticRespondService` — with the model scripted (#5456).
  *
- * The order no longer goes to its single-pass dispatcher: the loop runs the fat tool BEFORE the answer, with
- * the order as the brief, and the model then writes the answer with the result
- * in view. This file pins that door, across several turns of one thread:
+ * The order no longer goes to its single-pass dispatcher: it runs in the loop,
+ * where the model calls the fat tool itself. If it does not, `ensureOwedTools`
+ * builds the ordered artefact after the stream (#6169 removed the deterministic
+ * pre-step, which also ran before an attached table could be computed). This
+ * file pins that door, across several turns of one thread:
  * the order, a vague follow-up that must edit THAT artefact, and a second
  * order that must build a new one. The single-pass door stays pinned in
  * createTurns.vitest.ts (loop off).
@@ -265,24 +267,23 @@ const assistantTurn = (id: string, text: string) => ({
 });
 
 describe.each(KINDS)('a pure $kind order runs in the loop', (k) => {
-  it('builds the artefact before the answer and lets the model write it', async () => {
-    loopScript.script({ text: ANSWER });
+  it('lets the model call the tool, with nothing built before its first step', async () => {
+    loopScript.script({ calls: [{ tool: k.tool, args: { prompt: k.order } }], text: ANSWER });
     const { trace, events } = await runTurn(app.baseUrl, { messages: [userTurn(k.order)] });
 
     assertEventOrder(events);
     expect(trace.agentic).toBe(true);
-    // Exactly one generation, briefed with the order, and no model step for it.
+    // Exactly one generation, briefed with the order — the model's call.
     expect(generatorControl.calls).toHaveLength(1);
     expect(generatorControl.calls[0]?.generator).toBe(k.generator);
     expect(generatorControl.calls[0]?.userContent).toContain(k.order);
     expect(loopScript.calls).toHaveLength(1);
     loopScript.assertScriptsConsumed();
-    // The one model call sees the result and may not call a tool again, and
-    // is told the artefact is done — not that it ran out of steps.
-    expect(loopScript.calls[0]?.messagesJson).toContain(k.tool);
-    expect(loopScript.calls[0]?.toolChoice).toBe('none');
-    expect(loopScript.calls[0]?.system).toContain('Das Artefakt dieses Turns ist erstellt');
-    expect(loopScript.calls[0]?.system).not.toContain('Schritt-Limit');
+    // The first step is free (no forced call) and has the tool on offer; no
+    // artefact sits in its history yet.
+    expect(loopScript.calls[0]?.toolChoice ?? null).toBeNull();
+    expect(loopScript.calls[0]?.toolNames).toContain(k.tool);
+    expect(loopScript.calls[0]?.messagesJson).not.toContain(k.tool);
     // The card, the tool step and the model's own sentence.
     expect(trace.documentCreated).toBe(true);
     expect(trace.toolCalls.map((c) => c.toolName)).toContain(k.tool);
@@ -344,17 +345,16 @@ describe.each(KINDS)('a pure $kind order runs in the loop', (k) => {
 });
 
 describe('a pure PDF order runs in the loop', () => {
-  it("builds the PDF before the answer, with the self-check in the model's view", async () => {
-    loopScript.script({ text: ANSWER });
-    const { trace } = await runTurn(app.baseUrl, {
-      messages: [userTurn('Erstelle ein PDF mit unseren Forderungen zur Kitafinanzierung')],
-    });
+  it("builds the PDF on the model's call, with the self-check in its result", async () => {
+    const order = 'Erstelle ein PDF mit unseren Forderungen zur Kitafinanzierung';
+    loopScript.script({ calls: [{ tool: 'create_pdf', args: { prompt: order } }], text: ANSWER });
+    const { trace } = await runTurn(app.baseUrl, { messages: [userTurn(order)] });
 
     expect(generatorControl.calls).toHaveLength(1);
     expect(generatorControl.calls[0]?.generator).toBe('pdf');
     expect(loopScript.calls).toHaveLength(1);
-    expect(loopScript.calls[0]?.toolChoice).toBe('none');
-    expect(loopScript.calls[0]?.messagesJson).toContain('geprueft');
+    expect(loopScript.calls[0]?.toolChoice ?? null).toBeNull();
+    expect(JSON.stringify(loopScript.toolCalls[0]?.result)).toContain('geprueft');
     expect(trace.documentCreated).toBe(true);
     expect(threads.get(trace.threadId as string)?.lastToolContext).toMatchObject({ kind: 'pdf' });
   });
@@ -385,21 +385,16 @@ describe('a pure PDF order runs in the loop', () => {
 });
 
 describe('a pure board order runs in the loop', () => {
-  it('builds the board before the answer and points the thread at it', async () => {
-    loopScript.script({ text: ANSWER });
-    const { trace, events } = await runTurn(app.baseUrl, {
-      messages: [userTurn('Erstelle ein Board für den Wahlkampf')],
-    });
+  it("builds the board on the model's call and points the thread at it", async () => {
+    const order = 'Erstelle ein Board für den Wahlkampf';
+    loopScript.script({ calls: [{ tool: 'create_board', args: { prompt: order } }], text: ANSWER });
+    const { trace, events } = await runTurn(app.baseUrl, { messages: [userTurn(order)] });
 
     assertEventOrder(events);
     expect(generatorControl.calls).toHaveLength(1);
     expect(generatorControl.calls[0]?.generator).toBe('board');
     expect(loopScript.calls).toHaveLength(1);
-    // One more step for a second artifact (#5957): only the creation tools of the
-    // free slots, never the board tool again.
-    expect(loopScript.calls[0]?.toolChoice).toBeNull();
-    expect(loopScript.calls[0]?.firstStepActiveTools).toContain('create_presentation');
-    expect(loopScript.calls[0]?.firstStepActiveTools).not.toContain('create_board');
+    expect(loopScript.calls[0]?.toolChoice ?? null).toBeNull();
     // Boards have no card: the client seeds the board from `done`.
     const done = events.find((e) => e.event === 'done');
     expect(done?.data.boardId).toBeTruthy();
@@ -429,19 +424,16 @@ describe('a pure board order runs in the loop', () => {
 });
 
 describe('a pure sharepic order runs in the loop', () => {
-  it('builds the sharepic before the answer and lets the model write it', async () => {
-    loopScript.script({ text: ANSWER });
-    const { trace } = await runTurn(app.baseUrl, {
-      messages: [userTurn('Mach ein Sharepic: Mehr Radwege jetzt')],
-    });
+  it("builds the sharepic on the model's call and lets the model write it", async () => {
+    const order = 'Mach ein Sharepic: Mehr Radwege jetzt';
+    loopScript.script({ calls: [{ tool: 'sharepic', args: { text: order } }], text: ANSWER });
+    const { trace } = await runTurn(app.baseUrl, { messages: [userTurn(order)] });
 
     expect(trace.agentic).toBe(true);
     expect(sharepicCalls).toHaveLength(1);
     expect(loopScript.calls).toHaveLength(1);
-    // The extra step offers the deck tool, never a second sharepic (#5957).
-    expect(loopScript.calls[0]?.toolChoice).toBeNull();
-    expect(loopScript.calls[0]?.firstStepActiveTools).toContain('create_presentation');
-    expect(loopScript.calls[0]?.firstStepActiveTools).not.toContain('sharepic');
+    expect(loopScript.calls[0]?.toolChoice ?? null).toBeNull();
+    expect(loopScript.calls[0]?.toolNames).toContain('sharepic');
     expect(trace.toolCalls.map((c) => c.toolName)).toContain('sharepic');
     expect(trace.fullText).toContain(ANSWER);
     expect(threads.get(trace.threadId as string)?.lastToolContext).toMatchObject({
@@ -455,7 +447,7 @@ describe('„ja" on an artefact offer runs in the loop', () => {
     'Liebe Freund*innen, die Verkehrswende beginnt vor unserer Haustür: sichere Radwege, ein Bus im Takt und ein Klimaticket, das sich alle leisten können.';
   const offerAnswer = `${SPEECH}\n\nSoll ich daraus eine Präsentation machen?`;
 
-  it('builds the offered kind from the previous answer, and the model writes', async () => {
+  it('builds the offered kind from the previous answer when the model skips the call', async () => {
     const thread = await createThread(TEST_USER.id, 'gruenerator-universal', 'Angebot');
     await createMessage(thread.id, 'user', 'Schreib mir eine kurze Rede zur Verkehrswende');
     const assistantId = await createPendingAssistantMessage(thread.id);
@@ -477,8 +469,8 @@ describe('„ja" on an artefact offer runs in the loop', () => {
     expect(trace.agentic).toBe(true);
     expect(generatorControl.calls).toHaveLength(1);
     expect(generatorControl.calls[0]?.kind).toBe('presentation');
+    // The post-stream net briefs with the resolved topic, never with „ja gern".
     expect(generatorControl.calls[0]?.userContent).toContain('sichere Radwege');
-    expect(loopScript.calls[0]?.toolChoice).toBe('none');
     expect(trace.documentCreated).toBe(true);
     expect(trace.fullText).toContain(ANSWER);
   });
@@ -488,25 +480,29 @@ describe('the edges of the pure order', () => {
   it('hands a failed generation to the model instead of claiming a sheet', async () => {
     generatorControl.docOk = false;
     const honest = 'Die Tabelle ließ sich gerade nicht erstellen.';
-    loopScript.script({ text: honest });
-    const { trace } = await runTurn(app.baseUrl, {
-      messages: [userTurn('Erstelle eine Tabelle zu Solarenergie')],
-    });
+    const order = 'Erstelle eine Tabelle zu Solarenergie';
+    loopScript.script({ calls: [{ tool: 'create_sheet', args: { prompt: order } }], text: honest });
+    const { trace } = await runTurn(app.baseUrl, { messages: [userTurn(order)] });
 
     expect(trace.documentCreated).toBe(false);
     expect(trace.artifactIds).toHaveLength(0);
-    // The model saw the failed result, and the post-stream net did not retry.
-    expect(loopScript.calls[0]?.messagesJson).toContain('error');
+    // The model got the failed result, and the post-stream net did not retry.
+    expect(JSON.stringify(loopScript.toolCalls[0]?.result)).toContain('error');
     expect(generatorControl.calls).toHaveLength(1);
     expect(trace.fullText).toContain(honest);
   });
 
-  it('keeps a research+create order a compound turn (tool after the research)', async () => {
+  it('builds an ordered artefact after the stream when the model skips the call', async () => {
     loopScript.script({ text: ANSWER });
-    await runTurn(app.baseUrl, {
-      messages: [userTurn('Recherchiere die Zahlen und erstelle eine Tabelle dazu')],
+    const { trace } = await runTurn(app.baseUrl, {
+      messages: [userTurn('Erstelle eine Tabelle zu Solarenergie')],
     });
-    expect(loopScript.calls[0]?.messagesJson).not.toContain('ordered-artifact');
+
+    expect(loopScript.calls).toHaveLength(1);
+    expect(loopScript.calls[0]?.messagesJson).not.toContain('create_sheet');
+    expect(generatorControl.calls).toHaveLength(1);
+    expect(trace.toolCalls.map((c) => c.toolName)).toContain('create_sheet');
+    expect(trace.documentCreated).toBe(true);
   });
 });
 
@@ -571,9 +567,10 @@ describe('a chosen notebook runs in the loop (phase 7)', () => {
 });
 
 describe('a sharepic order that also asks for a deck (#5957)', () => {
-  it('builds the sharepic first, then the deck in the one extra step', async () => {
+  it('builds both when the model calls both', async () => {
     loopScript.script({
       calls: [
+        { tool: 'sharepic', args: { text: 'Sharepic zum 365-Euro-Ticket' } },
         {
           tool: 'create_presentation',
           args: { prompt: 'Präsentation zum 365-Euro-Ticket, 5 Folien' },
@@ -588,9 +585,8 @@ describe('a sharepic order that also asks for a deck (#5957)', () => {
     });
 
     expect(sharepicCalls).toHaveLength(1);
-    // The step after the pre-built sharepic still offers the deck tool (it was tool-less).
-    expect(loopScript.calls[0]?.toolChoice).toBeNull();
-    expect(loopScript.calls[0]?.firstStepActiveTools).toContain('create_presentation');
+    expect(loopScript.calls[0]?.toolChoice ?? null).toBeNull();
+    expect(loopScript.calls[0]?.toolNames).toContain('create_presentation');
     expect(trace.toolCalls.map((c) => c.toolName)).toEqual(['sharepic', 'create_presentation']);
     expect(generatorControl.calls.map((c) => c.generator)).toEqual(['doc']);
     expect(trace.fullText).toContain(ANSWER);
