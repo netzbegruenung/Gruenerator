@@ -84,7 +84,6 @@ function makeCtx(
     /** Weitere Saarlander Quellen — über SYSTEM_SCAN_MAX_SOURCES geht grep an den Index. */
     more?: FakePoint[];
     textIndex?: Record<string, unknown> | null;
-    scopeLock?: { ids: string[]; readOnly: boolean };
     /** Das Notebook, an das der Agent gebunden ist (`defaultNotebookIds`). */
     agentNotebookIds?: string[];
     allowedCollections?: string[];
@@ -111,7 +110,6 @@ function makeCtx(
     userLocale: opts.locale ?? 'de-DE',
     messages: [],
     notebookIds: opts.notebookIds ?? [],
-    ...(opts.scopeLock ? { notebookScopeLock: opts.scopeLock } : {}),
   } as unknown as ChatGraphState;
   const undated = opts.extraPoints
     ? fakeDoc(LV, 'https://gruene-saar.de/ohne-datum', ['Hafen ohne Datum.'], {
@@ -339,20 +337,6 @@ describe('boundSystemNotebook', () => {
     expect(
       boundSystemNotebook(state({ defaultNotebookIds: ['saarland-notebook'] }, 'de-AT'))
     ).toBeNull();
-  });
-});
-
-describe('Präzisionsmodus: Scope-Sperre über normalisierte Schlüssel', () => {
-  it('matches a key against the page slug and refuses another Landesverband', async () => {
-    const lock = { ids: ['saarland-notebook'], readOnly: true };
-    const { run, system } = makeCtx({ notebookIds: ['saarland-notebook'], scopeLock: lock });
-    expect((await run({ action: 'list', notebookId: 'saarland' })).collection).toBe('saarland');
-    expect((await run({ action: 'list', notebookId: 'saarland-system' })).collection).toBe(
-      'saarland'
-    );
-    const calls = system.scrollPage.mock.calls.length;
-    expect((await run({ action: 'list', notebookId: 'berlin' })).error).toMatch(/Präzisionsmodus/);
-    expect(system.scrollPage.mock.calls.length).toBe(calls);
   });
 });
 

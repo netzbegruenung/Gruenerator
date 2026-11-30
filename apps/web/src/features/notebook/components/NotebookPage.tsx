@@ -8,7 +8,6 @@ import {
   NotebookComposer,
   UserMessage,
   notebookComposerModeDef,
-  toNotebookAnswerMode,
   notebookDepthDef,
   notebookMentionables,
   supportsSourceTier,
@@ -483,8 +482,6 @@ export const NotebookPageContent = ({
       threadId={threadId}
       mode={mode}
       {...(offersSourceTier ? { sourceTier } : {})}
-      answerMode={toNotebookAnswerMode(answerMode)}
-      magicSearch={answerMode === 'auto' && !recipeChoice}
       recipe={recipeChoice}
       documentIds={documentIds}
       offerExplainable
@@ -552,8 +549,6 @@ export const NotebookPageContent = ({
                     mode={mode}
                     onModeChange={setMode}
                     {...(offersSourceTier ? { sourceTier, onSourceTierChange: setSourceTier } : {})}
-                    answerMode={answerMode}
-                    onAnswerModeChange={setAnswerMode}
                     settingsClassName={NOTEBOOK_COMPOSER_ACCENT}
                     recipe={recipe}
                     recipeGroups={recipeGroups}

@@ -14,7 +14,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ModelPreferencesProvider } from '../../context/ModelPreferencesContext';
-import { NOTEBOOK_ANSWER_MODES, NOTEBOOK_COMPOSER_MODES } from '../../lib/notebookAnswerMode';
+import { NOTEBOOK_COMPOSER_MODES } from '../../lib/notebookAnswerMode';
 import { NOTEBOOK_DEPTHS } from '../../lib/notebookDepth';
 import { axe } from '../../test-utils';
 
@@ -335,6 +335,7 @@ describe('NotebookComposer — answer mode picker', () => {
         onModeChange={vi.fn()}
         answerMode="auto"
         onAnswerModeChange={vi.fn()}
+        onManualSubmit={vi.fn()}
       />
     );
     const trigger = within(screen.getByTestId('send-adornment')).getByRole('button', {
@@ -350,18 +351,19 @@ describe('NotebookComposer — answer mode picker', () => {
       <NotebookComposer
         mode="deep"
         onModeChange={vi.fn()}
-        answerMode="chat"
+        answerMode="auto"
         onAnswerModeChange={onAnswerModeChange}
+        onManualSubmit={vi.fn()}
       />
     );
     await user.click(screen.getByRole('button', { name: /Antwortmodus wählen/ }));
 
     const items = await screen.findAllByRole('menuitemradio');
-    expect(items).toHaveLength(NOTEBOOK_ANSWER_MODES.length);
+    expect(items).toHaveLength(NOTEBOOK_COMPOSER_MODES.length);
     expect(within(items[0]).getByText('Empfohlen')).toBeVisible();
 
-    await user.click(screen.getByRole('menuitemradio', { name: /Präzision/ }));
-    await waitFor(() => expect(onAnswerModeChange).toHaveBeenCalledWith('praezision'));
+    await user.click(screen.getByRole('menuitemradio', { name: /Manuell/ }));
+    await waitFor(() => expect(onAnswerModeChange).toHaveBeenCalledWith('manuell'));
   });
 
   it('keeps the search depth in the left settings dropdown', () => {
@@ -447,12 +449,12 @@ describe('NotebookComposer — Manuell', () => {
     expect(screen.getByRole('menuitemradio', { name: /Manuell/ })).toBeVisible();
   });
 
-  it('is not offered in a running conversation', async () => {
-    const user = userEvent.setup();
-    render(<NotebookComposer answerMode="auto" onAnswerModeChange={vi.fn()} />);
-    await user.click(screen.getByRole('button', { name: /Antwortmodus wählen/ }));
-    expect(await screen.findAllByRole('menuitemradio')).toHaveLength(NOTEBOOK_ANSWER_MODES.length);
-    expect(screen.queryByRole('menuitemradio', { name: /Manuell/ })).not.toBeInTheDocument();
+  it('offers no picker in a running conversation, even with a stored Manuell', () => {
+    // Every question there goes the same way; the start page owns the choice.
+    composerProps.length = 0;
+    render(<NotebookComposer answerMode="manuell" onAnswerModeChange={vi.fn()} />);
+    expect(screen.getByTestId('send-adornment')).toBeEmptyDOMElement();
+    expect(composerProps.at(-1)?.onSearchSubmit).toBeUndefined();
   });
 
   it('turns the composer into a search while selected', () => {
@@ -474,17 +476,6 @@ describe('NotebookComposer — Manuell', () => {
     render(
       <NotebookComposer answerMode="auto" onAnswerModeChange={vi.fn()} onManualSubmit={vi.fn()} />
     );
-    expect(composerProps.at(-1)?.onSearchSubmit).toBeUndefined();
-  });
-
-  it('shows a stored Manuell as the default where it is not offered', () => {
-    // The preference is shared with the start page; in a conversation it sends
-    // as the default, and the picker must say so.
-    composerProps.length = 0;
-    render(<NotebookComposer answerMode="manuell" onAnswerModeChange={vi.fn()} />);
-    expect(
-      screen.getByRole('button', { name: /Antwortmodus wählen: Magic \(Magic Search/ })
-    ).toBeVisible();
     expect(composerProps.at(-1)?.onSearchSubmit).toBeUndefined();
   });
 });
@@ -587,27 +578,10 @@ describe('NotebookComposer — Magic Search', () => {
     ).toBeVisible();
   });
 
-  it('ignores the intent outside Magic Search and where the surface cannot search', () => {
+  it('ignores the intent where the surface cannot search', () => {
     composerProps.length = 0;
     render(<NotebookComposer answerMode="auto" onAnswerModeChange={vi.fn()} magicIntent="suche" />);
     expect(composerProps.at(-1)?.onSearchSubmit).toBeUndefined();
-    expect(
-      screen.getByRole('button', { name: 'Antwortmodus wählen: Magic (Magic Search)' })
-    ).toBeVisible();
-  });
-
-  it('ignores the intent in the other modes', () => {
-    composerProps.length = 0;
-    render(
-      <NotebookComposer
-        answerMode="praezision"
-        onAnswerModeChange={vi.fn()}
-        onManualSubmit={vi.fn()}
-        magicIntent="suche"
-      />
-    );
-    expect(composerProps.at(-1)?.onSearchSubmit).toBeUndefined();
-    expect(screen.getByRole('button', { name: 'Antwortmodus wählen: Präzision' })).toBeVisible();
   });
 
   it('has no axe violations with the suffix', async () => {

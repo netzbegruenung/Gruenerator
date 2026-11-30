@@ -308,6 +308,30 @@ function matchesFilter(row: NotebookSourceRow, filter: SourceFilter | undefined)
   return true;
 }
 
+/** Alle Quellen eines Notebooks, gefiltert und sortiert — ohne Seitengrenze. */
+export async function allNotebookSources(
+  input: {
+    collectionId: string;
+    sortBy?: SourceSortBy | undefined;
+    order?: SortOrder | undefined;
+    filter?: SourceFilter | undefined;
+  },
+  deps: Pick<NotebookSourcesDeps, 'db' | 'helper'>
+): Promise<NotebookSourceRow[]> {
+  const links = await deps.helper.getCollectionDocuments(input.collectionId);
+  const rows = await fetchDocumentMetadata(
+    deps.db,
+    links.map((l) => l.document_id),
+    { withChars: true }
+  );
+  const sortBy = input.sortBy ?? 'date';
+  const order = input.order ?? (DESC_BY_DEFAULT.has(sortBy) ? 'desc' : 'asc');
+  return rows
+    .map(toSourceRow)
+    .filter((r) => matchesFilter(r, input.filter))
+    .sort(compareRows(sortBy, order));
+}
+
 export async function listNotebookSources(
   input: {
     collectionId: string;
@@ -319,18 +343,7 @@ export async function listNotebookSources(
   },
   deps: Pick<NotebookSourcesDeps, 'db' | 'helper'>
 ): Promise<{ total: number; items: NotebookSourceRow[] }> {
-  const links = await deps.helper.getCollectionDocuments(input.collectionId);
-  const rows = await fetchDocumentMetadata(
-    deps.db,
-    links.map((l) => l.document_id),
-    { withChars: true }
-  );
-  const sortBy = input.sortBy ?? 'date';
-  const order = input.order ?? (DESC_BY_DEFAULT.has(sortBy) ? 'desc' : 'asc');
-  const filtered = rows
-    .map(toSourceRow)
-    .filter((r) => matchesFilter(r, input.filter))
-    .sort(compareRows(sortBy, order));
+  const filtered = await allNotebookSources(input, deps);
   const offset = Math.max(0, Math.floor(input.offset ?? 0));
   const limit = Math.min(
     LIST_MAX_LIMIT,

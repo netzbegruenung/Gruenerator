@@ -428,7 +428,7 @@ export function buildChatToolCatalog(params: {
   searchToolKeys?: readonly string[];
   /**
    * Nur diese Werkzeuge montieren — Endfilter über den fertigen Katalog (der
-   * Präzisionsmodus der Notebook-Seite fährt nur `notebook_quellen`). Fehlt ⇒
+   * Sprachport fährt nur seine Auswahl, siehe `voicePort.ts`). Fehlt ⇒
    * Verhalten unverändert.
    */
   toolAllowlist?: readonly string[];

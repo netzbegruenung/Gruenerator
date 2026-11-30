@@ -1,16 +1,12 @@
 import { NOTEBOOK_REGISTRY } from '@gruenerator/shared/notebooks';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { AssistantThread } from '../../../components/chat';
 import { InitialTurnSender } from '../../../components/chat/InitialTurnSender';
 import { NotebookGradientBackground } from '../../../components/common/NotebookGradientBackground';
 import { ScreenScaffold } from '../../../components/navigation/ScreenScaffold';
-import {
-  NotebookAnswerModeSheet,
-  useAnswerModeAccessory,
-} from '../../../components/notebook/NotebookAnswerModeSheet';
 import { NotebookChatFilterChips } from '../../../components/notebook/NotebookChatFilterChips';
 import { MobileNotebookChatProvider } from '../../../providers/MobileNotebookChatProvider';
 import { lightTheme, darkTheme } from '../../../theme';
@@ -40,9 +36,6 @@ export default function NotebookChatScreen() {
   const displayTitle =
     title || NOTEBOOK_REGISTRY.find((nb) => nb.id === notebookId)?.title || 'Notebook';
 
-  const [answerModeSheetVisible, setAnswerModeSheetVisible] = useState(false);
-  const openAnswerModeSheet = useCallback(() => setAnswerModeSheetVisible(true), []);
-  const answerModeAccessory = useAnswerModeAccessory(openAnswerModeSheet);
   const filterChips = useMemo(
     () => <NotebookChatFilterChips notebookId={notebookId} />,
     [notebookId]
@@ -63,7 +56,6 @@ export default function NotebookChatScreen() {
           welcome={{ title: displayTitle, subtitle: 'Was möchtest du wissen?', suggestions: [] }}
           transparent
           bareComposer
-          composerAccessory={answerModeAccessory}
           composerAccent={NOTEBOOK_COMPOSER_ACCENT}
           composerHeader={filterChips}
         />
@@ -71,11 +63,6 @@ export default function NotebookChatScreen() {
           <InitialTurnSender message={initialMessage} drainAttachments={false} />
         )}
       </MobileNotebookChatProvider>
-      <NotebookAnswerModeSheet
-        visible={answerModeSheetVisible}
-        onClose={() => setAnswerModeSheetVisible(false)}
-        theme={theme}
-      />
     </ScreenScaffold>
   );
 }

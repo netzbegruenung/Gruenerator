@@ -178,41 +178,20 @@ describe('buildRequestBody — activeRecipeId', () => {
   });
 });
 
-describe('buildRequestBody — notebook answer mode', () => {
-  it('sends the chosen answer mode on the notebook request', () => {
-    for (const mode of ['auto', 'chat', 'praezision'] as const) {
-      expect(build({ effectiveMode: 'notebook', notebookAnswerMode: mode }).answerMode).toBe(mode);
-    }
-  });
-
-  it('omits the field when no mode is set, so the server keeps answering in chat mode', () => {
-    expect(build({ effectiveMode: 'notebook' })).not.toHaveProperty('answerMode');
-  });
-
-  it('never sends it outside notebook mode', () => {
-    expect(build({ effectiveMode: 'chat', notebookAnswerMode: 'praezision' })).not.toHaveProperty(
-      'answerMode'
-    );
-  });
-
-  it('sends the whole history, with each earlier answer carrying its mode', () => {
+describe('buildRequestBody — notebook history', () => {
+  it('never sends answerMode, and the history entries carry none', () => {
     const body = build({
       effectiveMode: 'notebook',
-      notebookAnswerMode: 'auto',
       formattedMessages: [
         { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'Liste alle Quellen' }] },
-        {
-          id: 'a1',
-          role: 'assistant',
-          parts: [{ type: 'text', text: '1. …' }],
-          answerMode: 'praezision',
-        },
+        { id: 'a1', role: 'assistant', parts: [{ type: 'text', text: '1. …' }] },
         { id: 'u2', role: 'user', parts: [{ type: 'text', text: 'und die zweite?' }] },
       ],
     });
+    expect(body).not.toHaveProperty('answerMode');
     expect(body.messages).toEqual([
       { role: 'user', content: 'Liste alle Quellen' },
-      { role: 'assistant', content: '1. …', answerMode: 'praezision' },
+      { role: 'assistant', content: '1. …' },
       { role: 'user', content: 'und die zweite?' },
     ]);
   });
