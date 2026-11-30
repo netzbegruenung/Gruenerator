@@ -44,6 +44,7 @@ export const landesverbandIdSchema = z.enum([
   'brandenburg',
   'bayern',
   'sachsen-anhalt',
+  'sachsen',
   'hessen',
   'nordrhein-westfalen',
   'saarland',

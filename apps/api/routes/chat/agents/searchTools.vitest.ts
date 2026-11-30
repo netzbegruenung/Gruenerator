@@ -182,11 +182,11 @@ describe('collection catalogue — derived, not hand-maintained', () => {
 
   it('excludes dormant, agent-only and instance-hidden corpora', () => {
     // `satzungen` lost its scraper, `ricarda-lang-tweets` belongs to one agent,
-    // `sachsen` is the deliberately hidden Landesverband — all three are
+    // `hamburg` is a deliberately hidden Landesverband — all three are
     // `mcpExposed: false` or `agentOnly`.
     expect(ALL_COLLECTIONS).not.toContain('satzungen');
     expect(ALL_COLLECTIONS).not.toContain('ricarda-lang-tweets');
-    expect(ALL_COLLECTIONS).not.toContain('sachsen');
+    expect(ALL_COLLECTIONS).not.toContain('hamburg');
     // Böll's notebook is `channel: 'internal'` and production serves only
     // `stable`; an unserved notebook must not be an implicit chat source.
     expect(ALL_COLLECTIONS).not.toContain('boell-stiftung');
