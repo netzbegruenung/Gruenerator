@@ -419,6 +419,53 @@ export function createControlTokenFilter(): {
   };
 }
 
+/** Nur Leerraum und JSON-Satzzeichen — kein Buchstabe, keine Ziffer. */
+const PUNCTUATION_ONLY_RE = /^[\s{}[\](),:;"'`]*$/;
+const BRACKET_RE = /[{}[\]]/;
+
+/**
+ * Verwirft den Text eines Schritts, der nur aus Klammern und Satzzeichen
+ * besteht — den Rest eines Werkzeug-Arguments, den das Modell als Text
+ * weiterschreibt.
+ *
+ * Live 30.11.2026 (#6164): nach `antragsgruen_seite_anlegen` bestand der
+ * Text des nächsten Schritts aus einem einzigen `}`, und der Chat zeigte es
+ * als eigene Zeile zwischen Werkzeug und Karte. Weder die Steuertoken-Säuberung
+ * noch `looksLikeToolCallLeak` (verlangt einen Schlüssel in Anführungszeichen)
+ * sehen ein einzelnes Zeichen.
+ *
+ * Zurückgehalten wird nur der Anfang eines Schritts, solange er nichts als
+ * Satzzeichen enthält; mit dem ersten Buchstaben geht alles unverändert raus.
+ * Ein Markdown-Link (`[Seite`) oder eine JSON-Antwort (`{"titel"`) verliert
+ * also nichts. Verworfen wird am Schrittende nur, was eine Klammer enthält —
+ * reiner Leerraum zwischen zwei Schritten bleibt, er trennt Absätze.
+ */
+export function createStrayPunctuationStepFilter(): {
+  push: (chunk: string) => string;
+  /** Schrittende: gibt zurück, was ausgeliefert werden soll, und was verworfen wurde. */
+  endStep: () => { emit: string; dropped: string };
+} {
+  let held = '';
+  let released = false;
+  return {
+    push(chunk) {
+      if (released) return chunk;
+      held += chunk;
+      if (PUNCTUATION_ONLY_RE.test(held)) return '';
+      released = true;
+      const out = held;
+      held = '';
+      return out;
+    },
+    endStep() {
+      const rest = held;
+      held = '';
+      released = false;
+      return BRACKET_RE.test(rest) ? { emit: '', dropped: rest } : { emit: rest, dropped: '' };
+    },
+  };
+}
+
 /**
  * Whether generated user-facing text is actually a leaked TOOL CALL.
  *
