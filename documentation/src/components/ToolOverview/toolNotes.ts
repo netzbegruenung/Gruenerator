@@ -91,7 +91,7 @@ export const TOOL_NOTES: Record<string, ToolNote> = {
     platform: ['web', 'desktop'],
     readMore: {
       label: 'Wie erstelle ich ein Projekt und lade andere ein?',
-      href: '/docs/guides/einsteigerinnen/gemeinsames-projekt-erstellen',
+      href: '/docs/guides/wissen-projekte/projekt-erstellen',
     },
   },
 
@@ -131,7 +131,7 @@ export const TOOL_NOTES: Record<string, ToolNote> = {
     platform: ['web', 'desktop'],
     readMore: {
       label: 'Wie verbinde ich den Grünerator mit ChatGPT & Co.?',
-      href: '/docs/guides/fortgeschrittene/gruenerator-mit-ki-chat-verbinden',
+      href: '/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden',
     },
   },
 };
