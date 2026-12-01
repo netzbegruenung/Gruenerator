@@ -294,6 +294,16 @@ describe('thread artifact history', () => {
     expect(useSharepicLiveStore.getState().activeVariant).toBeNull();
   });
 
+  it('activating a text-only post closes an open document', () => {
+    useArtifactLiveStore.getState().setActiveArtifact(doc('a'));
+    useSocialPostLiveStore.getState().setActivePost({
+      postId: 'p1',
+      post: { postId: 'p1' } as never,
+    } as never);
+    expect(useArtifactLiveStore.getState().activeArtifact).toBeNull();
+    expect(useSocialPostLiveStore.getState().activePost?.postId).toBe('p1');
+  });
+
   it('keeps fullscreen when switching document -> sharepic', () => {
     useArtifactLiveStore.getState().setActiveArtifact(doc('a'));
     useSharepicLiveStore.getState().setActiveVariant(VARIANT);
