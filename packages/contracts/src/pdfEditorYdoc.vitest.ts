@@ -2,7 +2,7 @@ import * as Y from 'yjs';
 import { describe, expect, it } from 'vitest';
 
 import { PDF_YDOC_KEYS, readPdfEdits, seedPdfYdoc } from './pdfEditorYdoc.js';
-import { sampleEdits } from './schemas/pdfEditor.vitest.js';
+import { sampleEdits } from './__fixtures__/pdfEditsSample.js';
 
 function seeded() {
   const ydoc = new Y.Doc();
@@ -48,6 +48,14 @@ describe('pdf ydoc', () => {
     const r = readPdfEdits(ydoc);
     expect(r?.dropped).toBe(1);
     expect(Object.keys(r?.edits.fieldStates ?? {})).toEqual(['f1']);
+  });
+  it('returns null when no valid page survives', () => {
+    const ydoc = new Y.Doc();
+    seedPdfYdoc(ydoc, { ...sampleEdits(), pages: [] });
+    const bad = new Y.Map<unknown>();
+    bad.set('id', 'not-a-uuid');
+    ydoc.getArray<Y.Map<unknown>>(PDF_YDOC_KEYS.pages).push([bad]);
+    expect(readPdfEdits(ydoc)).toBeNull();
   });
   it('returns null for an empty doc', () => {
     expect(readPdfEdits(new Y.Doc())).toBeNull();
