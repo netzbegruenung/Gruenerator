@@ -21,6 +21,7 @@ import {
 import { useState, memo } from 'react';
 
 import { confirmChatAction } from '../../lib/confirmAction';
+import { useArtifactLiveStore } from '../../stores/artifactLiveStore';
 
 import type { ConfirmActionData, ConfirmActionType } from '../../types/messageMetadata';
 
@@ -102,6 +103,10 @@ export const ConfirmActionCard = memo(function ConfirmActionCard({
     // /projekte und die Sidebar das eben angelegte Projekt so lange nicht.
     if (outcome.status === 'confirmed' && GROUP_LIST_CHANGING_TYPES.has(action.type)) {
       void queryClient.invalidateQueries({ queryKey: GROUPS_QUERY_KEY });
+    }
+    if (outcome.status === 'confirmed' && outcome.appliedPassages?.length) {
+      const docId = outcome.url?.match(/^\/document\/([^/?#]+)/)?.[1];
+      if (docId) useArtifactLiveStore.getState().requestHighlight(docId, outcome.appliedPassages);
     }
     if (outcome.status === 'confirmed' && outcome.url) {
       // /document/<id> is the API's canonical path; the web office route is /office/<id>.

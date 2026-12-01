@@ -137,6 +137,14 @@ interface ArtifactLiveStore {
    */
   panelMounted: boolean;
   /**
+   * A confirmed chat edit asks the panel to mark the changed passages in the
+   * document docked there. The panel consumes it (null again); `nonce` makes
+   * two identical requests distinct.
+   */
+  highlightRequest: { documentId: string; passages: string[]; nonce: number } | null;
+  requestHighlight: (documentId: string, passages: string[]) => void;
+  clearHighlightRequest: () => void;
+  /**
    * True while die Chat-Spalte breit genug ist, dass die Schiene neben dem Faden
    * andockt statt sich über ihn zu legen. Geschrieben von der Chat-Seite, die
    * als Einzige die Shell-Box misst — das Fenster ist kein Ersatz dafür, es ist
@@ -213,6 +221,10 @@ export function mergeBrowserSession(
 export const useArtifactLiveStore = create<ArtifactLiveStore>((set) => ({
   activeArtifact: null,
   panelMounted: false,
+  highlightRequest: null,
+  requestHighlight: (documentId, passages) =>
+    set({ highlightRequest: { documentId, passages, nonce: Date.now() } }),
+  clearHighlightRequest: () => set({ highlightRequest: null }),
   setPanelMounted: (mounted) => set({ panelMounted: mounted }),
   panelDockable: false,
   setPanelDockable: (dockable) => set({ panelDockable: dockable }),
