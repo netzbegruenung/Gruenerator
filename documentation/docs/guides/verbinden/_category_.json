@@ -1,0 +1,9 @@
+{
+  "label": "Verbinden",
+  "position": 5,
+  "description": "Andere Dienste in den Grünerator holen oder den Grünerator in andere KI-Chats.",
+  "link": {
+    "type": "generated-index",
+    "description": "Andere Dienste in den Grünerator holen oder den Grünerator in andere KI-Chats."
+  }
+}

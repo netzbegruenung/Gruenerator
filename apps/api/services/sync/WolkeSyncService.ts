@@ -89,7 +89,10 @@ export class WolkeSyncService {
     folderPath: string = '',
     options: { includeSubfolders?: boolean } = {}
   ): Promise<NextcloudFile[]> {
-    const client = await NextcloudApiClient.create(shareLink.share_link);
+    const client = await NextcloudApiClient.create({
+      shareLink: shareLink.share_link,
+      password: shareLink.password,
+    });
     const listFolder = (path: string) => client.listFolder(path || undefined);
 
     const files = options.includeSubfolders
@@ -227,7 +230,10 @@ export class WolkeSyncService {
       }
 
       // Download file from Nextcloud
-      const client = await NextcloudApiClient.create(shareLink.share_link);
+      const client = await NextcloudApiClient.create({
+        shareLink: shareLink.share_link,
+        password: shareLink.password,
+      });
       console.log(`[WolkeSyncService] Downloading file: ${file.name}`);
       const fileData = await client.downloadFile(file.href);
 

@@ -2,6 +2,7 @@ import { EditorChatPanel } from '@gruenerator/chat';
 import { CollabUnavailable, getAuthErrorMessage, useSyncGate } from '@gruenerator/collab';
 import { DocsProvider } from '@gruenerator/docs';
 import { getContractsClient } from '@gruenerator/shared/api';
+import { slugifyName } from '@gruenerator/shared/utils';
 import {
   ConfirmDialogProvider,
   Fab,
@@ -21,6 +22,7 @@ import { useBoardsTyped } from '../../hooks/useBoardsTyped';
 import { useHostAwareBack } from '../../hooks/useHostAwareBack';
 import useUserDefaults from '../../hooks/useUserDefaults';
 import { useAuthStore } from '../../stores/authStore';
+import { downloadBlob, downloadFile } from '../../utils/downloadFile';
 import { webAppDocsAdapter } from '../docs/docsAdapter';
 import { useTrashUndoToast } from '../trash/trashUndoToast';
 
@@ -44,6 +46,13 @@ import { ViewToolbar } from './components/ViewToolbar';
 import { WhiteboardUnavailable } from './components/WhiteboardUnavailable';
 import { BoardReadOnlyContext } from './context/BoardReadOnlyContext';
 import { TaskDoneProvider, type TaskDoneValue } from './context/TaskDoneContext';
+import {
+  boardToDeckCsv,
+  boardToDeckJson,
+  encodeUtf16le,
+  readBoardSnapshot,
+  type DeckExportFormat,
+} from './deck/exportDeck';
 import { useBoardActivityFeed } from './hooks/useBoardActivityFeed';
 import { useBoardCollaboration } from './hooks/useBoardCollaboration';
 import { useBoardCommentSignal } from './hooks/useBoardCommentSignal';
@@ -160,6 +169,25 @@ function BoardContent() {
   // Live comments: refetch a card's thread when the backend signals a change.
   useBoardCommentSignal(ydoc, id);
 
+  // Export in Decks Formaten, gelesen direkt aus dem Yjs-Dokument wie beim Whiteboard-Export.
+  const boardTitle = board?.title ?? 'Board';
+  const handleExport = useCallback(
+    (format: DeckExportFormat) => {
+      const snapshot = readBoardSnapshot(ydoc);
+      const name = slugifyName(boardTitle, 'board');
+      if (format === 'json') {
+        const json = JSON.stringify(boardToDeckJson(snapshot, boardTitle), null, 2);
+        void downloadFile(json, `${name}.json`, 'application/json');
+      } else {
+        const blob = new Blob([encodeUtf16le(boardToDeckCsv(snapshot))], {
+          type: 'text/csv;charset=UTF-16LE',
+        });
+        void downloadBlob(blob, `${name}.csv`);
+      }
+    },
+    [ydoc, boardTitle]
+  );
+
   useEffect(() => {
     if (!authError) return;
     const message = getAuthErrorMessage(authError);
@@ -215,6 +243,7 @@ function BoardContent() {
         onOpenSettings={isWhiteboard ? undefined : () => setSettingsOpen(true)}
         onOpenActivity={isWhiteboard ? undefined : () => setActivityOpen(true)}
         onDuplicate={isWhiteboard ? undefined : handleDuplicate}
+        onExport={isWhiteboard ? undefined : handleExport}
         onOpenFullSettings={isWhiteboard ? undefined : openFullSettings}
         compact={isWhiteboard}
       />
