@@ -5,8 +5,10 @@ import { lazy, Suspense, useCallback, useSyncExternalStore } from 'react';
 import { downloadBlob } from '../../../utils/downloadFile';
 import '../../image-studio/canvasHost';
 
+import { WhiteboardCommentPins, type WhiteboardCommentUser } from './WhiteboardCommentPins';
 import { WhiteboardUnavailable } from './WhiteboardUnavailable';
 
+import type { WhiteboardOverlayApi } from '@gruenerator/canvas-editor/whiteboard';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 import type { Doc } from 'yjs';
 
@@ -20,6 +22,8 @@ interface WhiteboardViewProps {
   isSynced: boolean;
   readOnly: boolean;
   title: string;
+  /** Pins comments to elements; absent where the viewer has no comment access (public link). */
+  comments?: { boardId: string; user: WhiteboardCommentUser };
 }
 
 function Loading() {
@@ -51,7 +55,14 @@ function useHasWhiteboardPage(ydoc: Doc): boolean {
  * editor (non-empty legacy `elements`, no whiteboard page) stays downloadable and is never seeded
  * over; everything else, an empty document included, is a whiteboard.
  */
-export function WhiteboardView({ ydoc, provider, isSynced, readOnly, title }: WhiteboardViewProps) {
+export function WhiteboardView({
+  ydoc,
+  provider,
+  isSynced,
+  readOnly,
+  title,
+  comments,
+}: WhiteboardViewProps) {
   const onExported = useCallback(
     (blob: Blob, format: 'png' | 'pdf') => {
       void downloadBlob(blob, `${slugifyName(title, 'whiteboard')}.${format}`);
@@ -60,6 +71,21 @@ export function WhiteboardView({ ydoc, provider, isSynced, readOnly, title }: Wh
   );
 
   const hasPage = useHasWhiteboardPage(ydoc);
+
+  const commentsBoardId = comments?.boardId ?? null;
+  const commentsUser = comments?.user ?? null;
+  const renderOverlay = useCallback(
+    (overlay: WhiteboardOverlayApi) =>
+      commentsBoardId && commentsUser ? (
+        <WhiteboardCommentPins
+          overlay={overlay}
+          ydoc={ydoc}
+          boardId={commentsBoardId}
+          user={commentsUser}
+        />
+      ) : null,
+    [ydoc, commentsBoardId, commentsUser]
+  );
 
   if (!isSynced) return <Loading />;
   if (isLegacyExcalidrawDoc(ydoc)) {
@@ -84,6 +110,7 @@ export function WhiteboardView({ ydoc, provider, isSynced, readOnly, title }: Wh
         readOnly={readOnly}
         title={title}
         onExported={onExported}
+        renderOverlay={commentsBoardId ? renderOverlay : undefined}
       />
     </Suspense>
   );
