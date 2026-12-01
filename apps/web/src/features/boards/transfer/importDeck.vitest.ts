@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import { FIELD_IDS, parseAssignees, type SelectOption } from '../types';
 
-import { DeckImportError, parseNextcloudDeckExport } from './importDeck';
+import { parseNextcloudDeckExport } from './importDeck';
+import { BoardImportError } from './buildBoard';
 
 // Form des Deck-Exports („Board exportieren"), Inhalte erfunden.
 function deckExport() {
@@ -135,7 +136,7 @@ describe('parseNextcloudDeckExport', () => {
   });
 
   it('lehnt fremdes JSON ab', () => {
-    expect(() => parseNextcloudDeckExport({ foo: 1 }, 'u')).toThrow(DeckImportError);
-    expect(() => parseNextcloudDeckExport({ boards: [] }, 'u')).toThrow(DeckImportError);
+    expect(() => parseNextcloudDeckExport({ foo: 1 }, 'u')).toThrow(BoardImportError);
+    expect(() => parseNextcloudDeckExport({ boards: [] }, 'u')).toThrow(BoardImportError);
   });
 });

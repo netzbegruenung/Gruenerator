@@ -78,7 +78,21 @@ async function ocrBufferToDocument(
   source: string
 ): Promise<{ documentId: string; url: string }> {
   const base64Data = buffer.toString('base64');
-  const extractionResult = await ocrService.extractTextFromBase64(base64Data, filename, mimeType);
+  let extractionResult: Awaited<ReturnType<typeof ocrService.extractTextFromBase64>>;
+  try {
+    extractionResult = await ocrService.extractTextFromBase64(base64Data, filename, mimeType);
+  } catch (error) {
+    // PDF.js läuft lokal als letzte Stufe für PDFs. Wirft es InvalidPDFException,
+    // ist die Datei selbst kaputt, kein Anbieter ausgefallen — „versuche es
+    // erneut" (der 500er unten) hilft dann nicht.
+    if (error instanceof Error && error.name === 'InvalidPDFException') {
+      throw new OcrImportError(
+        'Die PDF-Datei ist beschädigt oder keine gültige PDF. Bitte exportiere sie neu.',
+        422
+      );
+    }
+    throw error;
+  }
 
   if (!extractionResult.text?.trim()) {
     throw new OcrImportError(

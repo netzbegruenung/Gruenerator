@@ -33,7 +33,7 @@ import { type NativeEditorBarAction, useNativeEditorBar } from '../../../hooks/u
 
 import { ShareBoardDialog } from './ShareBoardDialog';
 
-import type { DeckExportFormat } from '../deck/exportDeck';
+import type { DeckExportFormat } from '../transfer/exportDeck';
 import type { BoardSettingsSection } from './board-overview/settings/BoardSettingsOverlay';
 
 interface BoardMenuItem extends NativeEditorBarAction {
