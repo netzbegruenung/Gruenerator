@@ -1,4 +1,4 @@
-import { seedPdfYdoc, type PdfEdits } from '@gruenerator/contracts';
+import { PDF_LOCAL_ORIGIN, seedPdfYdoc, type PdfEdits } from '@gruenerator/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
@@ -32,7 +32,7 @@ describe('FieldLayer value preview', () => {
     };
     seedPdfYdoc(doc, edits);
     renderWithProviders(<Harness ydoc={doc} scale={2} />);
-    act(() => setFieldValueMutation(doc, 'f1', 'Berlin'));
+    act(() => setFieldValueMutation(doc, 'f1', 'Berlin', PDF_LOCAL_ORIGIN));
     const button = await screen.findByRole('button', { name: /Ort/ });
     const value = await screen.findByText('Berlin');
     expect(button.className).toContain('justify-start');
