@@ -31,6 +31,7 @@ import {
   Globe,
   ImageIcon,
   Paperclip,
+  FilePenLine,
 } from 'lucide-react';
 import { type PropsWithChildren, useEffect, useState, type FC } from 'react';
 import { useShallow } from 'zustand/shallow';
@@ -47,6 +48,7 @@ import {
   PASTED_TEXT_PREVIEW_PART_NAME,
   pastedTextPreview,
 } from '../../lib/pastedText';
+import { useChatConfigStore } from '../../stores/chatConfigStore';
 
 import { TooltipIconButton } from './tooltip-icon-button';
 
@@ -369,6 +371,19 @@ function openAttachmentTarget(target: AttachmentOpenTarget): void {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+function openTargetBlob(target: AttachmentOpenTarget | null): Blob | null {
+  if (!target) return null;
+  if (target.kind === 'file') return target.file;
+  try {
+    const binary = atob(target.data);
+    return new Blob([Uint8Array.from(binary, (char) => char.charCodeAt(0))], {
+      type: target.mimeType,
+    });
+  } catch {
+    return null;
+  }
+}
+
 const chipRemoveButtonClass =
   'flex size-4 shrink-0 items-center justify-center rounded-full opacity-60 transition-opacity hover:opacity-100';
 
@@ -381,11 +396,18 @@ const chipRemoveButtonClass =
 const FileAttachmentChip: FC = () => {
   const aui = useAui();
   const isComposer = aui.attachment.source === 'composer';
-  const { name, type } = useAuiState(
-    useShallow((s) => ({ name: s.attachment.name, type: s.attachment.type }))
+  const { name, type, contentType } = useAuiState(
+    useShallow((s) => ({
+      name: s.attachment.name,
+      type: s.attachment.type,
+      contentType: s.attachment.contentType,
+    }))
   );
+  const threadId = useAuiState((s) => s.threadListItem.remoteId ?? null);
+  const onOpenPdfInEditor = useChatConfigStore((s) => s.onOpenPdfInEditor);
   const meta = useAttachmentMeta();
   const openTarget = useAttachmentOpenTarget();
+  const isPdf = type === 'document' && (contentType === 'application/pdf' || /\.pdf$/i.test(name));
 
   const Icon = type === 'image' ? ImageIcon : type === 'document' ? FileText : Paperclip;
   const metaLine = [
@@ -447,6 +469,18 @@ const FileAttachmentChip: FC = () => {
         </Dialog>
       ) : (
         <div className="flex min-w-0 flex-1 items-center gap-2.5">{inner}</div>
+      )}
+      {!isComposer && isPdf && onOpenPdfInEditor && (
+        <TooltipIconButton
+          tooltip="Im PDF-Editor öffnen"
+          aria-label="Im PDF-Editor öffnen"
+          side="top"
+          onClick={() =>
+            void onOpenPdfInEditor({ name, bytes: openTargetBlob(openTarget), threadId })
+          }
+        >
+          <FilePenLine className="size-3.5" />
+        </TooltipIconButton>
       )}
       {isComposer && (
         <AttachmentPrimitive.Remove asChild>

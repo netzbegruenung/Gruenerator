@@ -393,6 +393,13 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
             );
           });
       },
+      onOpenPdfInEditor: (args: { name: string; bytes: Blob | null; threadId: string | null }) => {
+        // Same popup rule as onEditImage: open the tab inside the click.
+        const tab = window.open('about:blank', '_blank');
+        return import('../features/docs/openPdfInEditor').then((m) =>
+          m.openChatPdfInTab(args, tab)
+        );
+      },
       saveSharepic: (variant: SharepicVariant, threadId: string) =>
         mintChatSharepic(variant, threadId).catch((err: unknown) => {
           // swallow-ok: the sharepic stays in the chat; „Im Studio öffnen" saves it later

@@ -1,11 +1,32 @@
-import { createServer, type Server } from 'node:http';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { createServer, get as httpGet, type Server } from 'node:http';
 import { type AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { PDFDocument, PDFName, degrees } from '@cantoo/pdf-lib';
 import { seedPdfYdoc } from '@gruenerator/contracts/pdf-editor-ydoc';
 import express from 'express';
 import * as Y from 'yjs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+/** `fetch` adds `Cache-Control: no-cache` to conditional requests, which bypasses a 304. */
+function conditionalStatus(
+  url: string,
+  etag: string,
+  extra: Record<string, string> = {}
+): Promise<number> {
+  return new Promise((resolve, reject) => {
+    httpGet(url, { headers: { ...extra, 'If-None-Match': etag } }, (res) => {
+      res.resume();
+      resolve(res.statusCode ?? 0);
+    }).on('error', reject);
+  });
+}
+
+const filesDir = mkdtempSync(join(tmpdir(), 'pdf-editor-routes-'));
+const sourcePath = join(filesDir, 'src1.pdf');
+writeFileSync(sourcePath, Buffer.alloc(300, 'a'));
 
 const DOC_ID = '11111111-1111-4111-8111-111111111111';
 const PAGE_ID = '22222222-2222-4222-8222-222222222222';
@@ -22,20 +43,27 @@ const repo = vi.hoisted(() => ({
 const storage = vi.hoisted(() => ({
   readSource: vi.fn(),
   readImage: vi.fn(),
+  sourceFilePath: vi.fn(),
+  imageFile: vi.fn(),
   writeImage: vi.fn(),
 }));
+const pgQuery = vi.hoisted(() => vi.fn());
 const loadYjsDoc = vi.hoisted(() => vi.fn());
 const detectFields = vi.hoisted(() => vi.fn());
 const renderEditedPdf = vi.hoisted(() => vi.fn());
 
 vi.mock('../../database/services/PostgresService/PostgresService.js', () => ({
-  getPostgresInstance: () => ({ query: async () => [] }),
+  getPostgresInstance: () => ({ query: pgQuery }),
 }));
 vi.mock('../../services/pdfEditor/pdfDocumentRepository.js', () => repo);
 vi.mock('../../services/pdfEditor/pdfStorage.js', () => storage);
 vi.mock('../../services/docs/liveYjsDoc.js', () => ({ loadLiveYjsDoc: loadYjsDoc }));
 vi.mock('../../services/pdfEditor/fieldDetection.js', () => ({ detectFields }));
-vi.mock('../../services/pdfEditor/renderEditedPdf.js', () => ({ renderEditedPdf }));
+vi.mock('../../services/pdfEditor/renderEditedPdf.js', () => ({
+  renderEditedPdf,
+  MAX_REDACTED_PAGES: 200,
+  TooManyRedactedPagesError: class TooManyRedactedPagesError extends Error {},
+}));
 
 import { mountPdfEditorContractRouter } from './pdfEditorContractRouter.js';
 import { pdfEditorFilesRouter } from './pdfEditorFiles.js';
@@ -80,6 +108,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   repo.getPdfDocument.mockImplementation(async (id: string) => (id === DOC_ID ? doc : null));
   detectFields.mockResolvedValue([]);
+  pgQuery.mockResolvedValue([]);
 });
 
 const call = (path: string, user: string | null, init: RequestInit = {}) =>
@@ -100,6 +129,53 @@ async function makePdf(setup?: (d: PDFDocument) => void): Promise<Buffer> {
   setup?.(d);
   return Buffer.from(await d.save());
 }
+
+describe('from-chat-attachment', () => {
+  const THREAD = '44444444-4444-4444-8444-444444444444';
+  const send = (body: unknown, user: string | null = 'owner') =>
+    call('/from-chat-attachment', user, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  it('creates a document with one source from the kept bytes', async () => {
+    const pdf = await makePdf();
+    pgQuery.mockResolvedValue([{ file_data: pdf.toString('base64') }]);
+    repo.createPdfDocument.mockResolvedValue({ id: DOC_ID });
+
+    const res = await send({ threadId: THREAD, name: 'Antrag Kita.pdf' });
+
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ id: DOC_ID });
+    const input = repo.createPdfDocument.mock.calls[0][0];
+    expect(input.userId).toBe('owner');
+    expect(input.title).toBe('Antrag Kita');
+    expect(input.edits.pages).toHaveLength(1);
+    const [sql, params] = pgQuery.mock.calls[0];
+    expect(sql).toContain('t.deleted_at IS NULL');
+    expect(sql).toContain("mime_type = 'application/pdf'");
+    expect(params).toEqual([THREAD, 'owner', 'Antrag Kita.pdf']);
+  });
+
+  it('answers 404 when no matching row exists (other user, trashed thread, non-pdf)', async () => {
+    pgQuery.mockResolvedValue([]);
+    const res = await send({ threadId: THREAD, name: 'x.pdf' });
+    expect(res.status).toBe(404);
+    expect(repo.createPdfDocument).not.toHaveBeenCalled();
+  });
+
+  it('answers 422 for a malformed body', async () => {
+    const res = await send({ threadId: 'nope', name: 'x.pdf' });
+    expect(res.status).toBe(422);
+  });
+
+  it('answers 422 when the kept bytes are not a pdf', async () => {
+    pgQuery.mockResolvedValue([{ file_data: Buffer.from('hallo').toString('base64') }]);
+    const res = await send({ threadId: THREAD, name: 'x.pdf' });
+    expect(res.status).toBe(422);
+  });
+});
 
 describe('upload', () => {
   it('normalises boxes, keeps /Rotate and stores the normalised bytes', async () => {
@@ -204,6 +280,7 @@ describe('access', () => {
         skippedUnconfirmed: 3,
         skippedFields: [{ fieldId: 'a', reason: 'x' }],
         droppedChars: 2,
+        droppedComments: 4,
       },
     });
     const exp = await call(`/${DOC_ID}/export`, 'viewer1');
@@ -213,6 +290,7 @@ describe('access', () => {
     expect(exp.headers.get('x-skipped-unconfirmed')).toBe('3');
     expect(exp.headers.get('x-skipped-fields')).toBe('1');
     expect(exp.headers.get('x-dropped-chars')).toBe('2');
+    expect(exp.headers.get('x-dropped-comments')).toBe('4');
     // Only the init state exists: the export renders the seeded values.
     expect(renderEditedPdf.mock.calls[0][0].edits.pages[0].id).toBe(PAGE_ID);
   });
@@ -231,7 +309,7 @@ describe('access', () => {
     repo.getPdfDocument.mockResolvedValue({ ...doc, title: "Antrag (1)! o'brien \ud800" });
     renderEditedPdf.mockResolvedValue({
       bytes: Buffer.from('%PDF-out'),
-      warnings: { skippedUnconfirmed: 0, skippedFields: [], droppedChars: 0 },
+      warnings: { skippedUnconfirmed: 0, skippedFields: [], droppedChars: 0, droppedComments: 0 },
     });
     const exp = await call(`/${DOC_ID}/export`, 'owner');
     expect(exp.status).toBe(200);
@@ -264,20 +342,162 @@ describe('export', () => {
   });
 });
 
+describe('export comments', () => {
+  const C = (n: number) => `33333333-3333-4333-8333-${String(n).padStart(12, '0')}`;
+  const base = {
+    pageId: PAGE_ID,
+    x: 5,
+    y: 6,
+    authorId: null,
+    createdAt: '2026-12-01T10:00:00.000Z',
+  };
+  beforeEach(() => {
+    const d = new Y.Doc();
+    seedPdfYdoc(d, {
+      v: 1,
+      pages: [{ id: PAGE_ID, source: 'src1', index: 0, rotation: 0, width: 100, height: 100 }],
+      items: [],
+      fields: [],
+      fieldStates: {},
+      signatures: {},
+    });
+    loadYjsDoc.mockResolvedValue(d);
+    renderEditedPdf.mockResolvedValue({
+      bytes: Buffer.from('%PDF'),
+      warnings: { skippedUnconfirmed: 0, skippedFields: [], droppedChars: 0, droppedComments: 0 },
+    });
+    repo.listPdfComments.mockResolvedValue([
+      { ...base, id: C(1), parentId: null, authorName: 'Anna', body: 'offen', resolved: false },
+      { ...base, id: C(2), parentId: C(1), authorName: null, body: 'Antwort', resolved: false },
+      { ...base, id: C(3), parentId: null, authorName: 'Ben', body: 'erledigt', resolved: true },
+    ]);
+  });
+
+  it('passes no comments without the query', async () => {
+    await call(`/${DOC_ID}/export`, 'owner');
+    expect(renderEditedPdf.mock.calls.at(-1)?.[0].comments).toEqual([]);
+    await call(`/${DOC_ID}/export?comments=yes`, 'owner');
+    expect(renderEditedPdf.mock.calls.at(-1)?.[0].comments).toEqual([]);
+  });
+
+  it('passes unresolved top-level comments with their replies for comments=1', async () => {
+    await call(`/${DOC_ID}/export?comments=1`, 'owner');
+    expect(renderEditedPdf.mock.calls.at(-1)?.[0].comments).toEqual([
+      {
+        pageId: PAGE_ID,
+        x: 5,
+        y: 6,
+        body: 'offen',
+        authorName: 'Anna',
+        createdAt: '2026-12-01T10:00:00.000Z',
+        replies: [{ body: 'Antwort', authorName: null, createdAt: '2026-12-01T10:00:00.000Z' }],
+      },
+    ]);
+  });
+});
+
+describe('export work limits', () => {
+  const seeded = () => {
+    const d = new Y.Doc();
+    seedPdfYdoc(d, {
+      v: 1,
+      pages: [{ id: PAGE_ID, source: 'src1', index: 0, rotation: 0, width: 100, height: 100 }],
+      items: [],
+      fields: [],
+      fieldStates: {},
+      signatures: {},
+    });
+    return d;
+  };
+  const noWarnings = {
+    skippedUnconfirmed: 0,
+    skippedFields: [],
+    droppedChars: 0,
+    droppedComments: 0,
+  };
+
+  it('answers 503 with Retry-After when two exports are already running', async () => {
+    loadYjsDoc.mockImplementation(async () => seeded());
+    const held: Array<() => void> = [];
+    renderEditedPdf.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          held.push(() => resolve({ bytes: Buffer.from('%PDF'), warnings: noWarnings }));
+        })
+    );
+    const a = call(`/${DOC_ID}/export`, 'owner');
+    const b = call(`/${DOC_ID}/export`, 'owner');
+    await vi.waitFor(() => expect(held).toHaveLength(2));
+    const third = await call(`/${DOC_ID}/export`, 'owner');
+    expect(third.status).toBe(503);
+    expect(third.headers.get('retry-after')).toBe('10');
+    held.forEach((release) => release());
+    expect((await a).status).toBe(200);
+    expect((await b).status).toBe(200);
+  });
+
+  it('answers 422 too_many_redacted_pages', async () => {
+    loadYjsDoc.mockImplementation(async () => seeded());
+    const { TooManyRedactedPagesError } =
+      await import('../../services/pdfEditor/renderEditedPdf.js');
+    renderEditedPdf.mockRejectedValue(new TooManyRedactedPagesError());
+    const res = await call(`/${DOC_ID}/export`, 'owner');
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual({ error: 'too_many_redacted_pages', limit: 200 });
+  });
+});
+
 describe('sources', () => {
-  it('streams a listed source', async () => {
-    storage.readSource.mockResolvedValue(Buffer.from('%PDF-1'));
+  it('streams a listed source with immutable private cache headers', async () => {
+    storage.sourceFilePath.mockReturnValue(sourcePath);
     const res = await call(`/${DOC_ID}/sources/src1`, 'owner');
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('application/pdf');
-    expect(res.headers.get('cache-control')).toBe('private, no-cache');
-    expect(storage.readSource).toHaveBeenCalledWith(DOC_ID, 'src1');
+    expect(res.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
+    expect(res.headers.get('accept-ranges')).toBe('bytes');
+    expect(storage.sourceFilePath).toHaveBeenCalledWith(DOC_ID, 'src1');
+  });
+
+  it('answers a Range request with 206 and exactly those bytes', async () => {
+    storage.sourceFilePath.mockReturnValue(sourcePath);
+    const res = await call(`/${DOC_ID}/sources/src1`, 'owner', {
+      headers: { Range: 'bytes=0-99' },
+    });
+    expect(res.status).toBe(206);
+    expect(res.headers.get('content-range')).toBe('bytes 0-99/300');
+    expect((await res.arrayBuffer()).byteLength).toBe(100);
+  });
+
+  it('answers 416 for an unsatisfiable Range instead of a server error', async () => {
+    storage.sourceFilePath.mockReturnValue(sourcePath);
+    const res = await call(`/${DOC_ID}/sources/src1`, 'owner', {
+      headers: { Range: 'bytes=900-999' },
+    });
+    expect(res.status).toBe(416);
+    expect(res.headers.get('content-range')).toBe('bytes */300');
+  });
+
+  it('answers 304 for a repeated GET with If-None-Match', async () => {
+    storage.sourceFilePath.mockReturnValue(sourcePath);
+    const first = await call(`/${DOC_ID}/sources/src1`, 'owner');
+    const etag = first.headers.get('etag');
+    expect(etag).toBeTruthy();
+    expect(
+      await conditionalStatus(`${base}/api/pdf-documents/${DOC_ID}/sources/src1`, etag ?? '', {
+        'x-user': 'owner',
+      })
+    ).toBe(304);
+  });
+
+  it('answers 404 when the listed source has no file', async () => {
+    storage.sourceFilePath.mockReturnValue(join(filesDir, 'missing.pdf'));
+    expect((await call(`/${DOC_ID}/sources/src1`, 'owner')).status).toBe(404);
   });
 
   it('answers 404 for a traversal id or an unlisted source and never reads', async () => {
     expect((await call(`/${DOC_ID}/sources/..%2Fx`, 'owner')).status).toBe(404);
     expect((await call(`/${DOC_ID}/sources/other`, 'owner')).status).toBe(404);
-    expect(storage.readSource).not.toHaveBeenCalled();
+    expect(storage.sourceFilePath).not.toHaveBeenCalled();
   });
 
   it('adds a source with fresh server-side ids and answers 409 at the limit', async () => {
@@ -341,12 +561,15 @@ describe('images', () => {
   });
 
   it('serves an image and answers 404 for an unsafe id', async () => {
-    storage.readImage.mockResolvedValue({ bytes: PNG, mime: 'image/png' });
+    const imagePath = join(filesDir, 'abc123.png');
+    writeFileSync(imagePath, PNG);
+    storage.imageFile.mockResolvedValue({ path: imagePath, mime: 'image/png' });
     const ok = await call(`/${DOC_ID}/images/abc123`, 'viewer1');
     expect(ok.status).toBe(200);
     expect(ok.headers.get('content-type')).toBe('image/png');
+    expect(ok.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
     expect((await call(`/${DOC_ID}/images/..%2Fx`, 'viewer1')).status).toBe(404);
-    expect(storage.readImage).toHaveBeenCalledTimes(1);
+    expect(storage.imageFile).toHaveBeenCalledTimes(1);
   });
 });
 

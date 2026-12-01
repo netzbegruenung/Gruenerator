@@ -116,6 +116,7 @@ export function createCorsOptions(allowedOrigins: string[]): CorsOptions {
       'X-Skipped-Unconfirmed',
       'X-Skipped-Fields',
       'X-Dropped-Chars',
+      'X-Dropped-Comments',
       // TUS specific headers
       'Upload-Offset',
       'Location',

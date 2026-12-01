@@ -133,6 +133,7 @@ describe('tabelle_auswerten resolve', () => {
       documentId: 'd1',
       summary: null,
       hasFileData: true,
+      pdfFillable: false,
     };
     threadAttachmentsMock.mockResolvedValueOnce([table]);
     codegenMock.mockResolvedValueOnce({ pythonCode: 'print(1)' });

@@ -28,6 +28,9 @@ vi.mock('./usePdfCollab', () => ({
   }),
 }));
 
+const pdfJs = vi.hoisted(() => ({ loadPdfJs: vi.fn(() => new Promise(() => undefined)) }));
+vi.mock('../notebook/citation-pdf/pdfDocument', () => pdfJs);
+
 import PdfEditorPage from './PdfEditorPage';
 
 const ID = '22222222-2222-4222-8222-222222222222';
@@ -59,6 +62,13 @@ describe('PdfEditorPage', () => {
     collab.ydoc = seededDoc() as Y.Doc;
     toast.warning.mockReset();
     toast.error.mockReset();
+  });
+
+  it('preloads pdf.js on mount', async () => {
+    serve();
+    pdfJs.loadPdfJs.mockClear();
+    renderPage();
+    await waitFor(() => expect(pdfJs.loadPdfJs).toHaveBeenCalled());
   });
 
   it('shows the title and the toolbar', async () => {
@@ -134,6 +144,88 @@ describe('PdfEditorPage', () => {
         '2 Felder sind nicht im PDF, weil ihre Position noch nicht geprüft ist.'
       )
     );
+  });
+
+  describe('download menu', () => {
+    const PARENT = '33333333-3333-4333-8333-000000000000';
+    /** `[resolved, isReply]` per comment; replies point at the first comment. */
+    const serveComments = (items: Array<boolean | [boolean, boolean]>) =>
+      server.use(
+        http.get('*/api/pdf-documents/:id/comments', () =>
+          HttpResponse.json({
+            comments: items.map((item, i) => {
+              const [r, isReply] = Array.isArray(item) ? item : [item, false];
+              return {
+                id: `33333333-3333-4333-8333-${String(i).padStart(12, '0')}`,
+                parentId: isReply ? PARENT : null,
+                pageId: '44444444-4444-4444-8444-444444444444',
+                x: 1,
+                y: 2,
+                authorId: null,
+                authorName: 'Anna',
+                body: 'Hinweis',
+                resolved: r,
+                createdAt: '2026-12-01T10:00:00.000Z',
+              };
+            }),
+          })
+        )
+      );
+
+    it('is a plain button without open comments', async () => {
+      serve();
+      serveComments([true]);
+      renderPage();
+      const btn = await screen.findByRole('button', { name: 'Herunterladen' });
+      await new Promise((r) => setTimeout(r, 50));
+      expect(btn).not.toHaveAttribute('aria-haspopup');
+    });
+
+    it('ignores an unresolved reply under a resolved thread', async () => {
+      serve();
+      serveComments([true, [false, true]]);
+      renderPage();
+      const btn = await screen.findByRole('button', { name: 'Herunterladen' });
+      await new Promise((r) => setTimeout(r, 50));
+      expect(btn).not.toHaveAttribute('aria-haspopup');
+    });
+
+    it('offers the download with comments only when a comment is open', async () => {
+      serve();
+      serveComments([false]);
+      let query = '';
+      URL.createObjectURL = vi.fn(() => 'blob:x');
+      URL.revokeObjectURL = vi.fn();
+      server.use(
+        http.get('*/api/pdf-documents/:id/export', ({ request }) => {
+          query = new URL(request.url).search;
+          return HttpResponse.arrayBuffer(new ArrayBuffer(4), {
+            headers: { 'X-Dropped-Comments': '2', 'Content-Type': 'application/pdf' },
+          });
+        })
+      );
+      const { user } = renderPage();
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Herunterladen' })).toHaveAttribute(
+          'aria-haspopup',
+          'menu'
+        )
+      );
+      await user.click(screen.getByRole('button', { name: 'Herunterladen' }));
+      const items = await screen.findAllByRole('menuitem');
+      expect(items.map((i) => i.textContent)).toEqual([
+        'Herunterladen',
+        'Mit Kommentaren herunterladen',
+      ]);
+      expect(await axe(screen.getByRole('menu'))).toHaveNoViolations();
+      await user.click(items[1]);
+      await waitFor(() => expect(query).toBe('?comments=1'));
+      await waitFor(() =>
+        expect(toast.warning).toHaveBeenCalledWith(
+          '2 Kommentare lagen in einem geschwärzten Bereich und fehlen im PDF.'
+        )
+      );
+    });
   });
 
   it('undoes and redoes with the keyboard, but not while typing', async () => {

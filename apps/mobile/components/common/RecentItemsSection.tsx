@@ -16,6 +16,7 @@ import { type RecentItem, type RecentItemType } from '../../hooks/useRecentActiv
 import { resolveWebUrl } from '../../services/webOrigin';
 import { colors, spacing, borderRadius, lightTheme, darkTheme, BODY_FONT } from '../../theme';
 import { gridColumns } from '../../theme/layout';
+import { officeIconFor } from '../office/officeItem';
 
 import { DocPreview } from './DocPreview';
 import { BoardPreviewBody, SlidesPreviewBody, TablePreviewBody } from './SchematicPreviews';
@@ -43,6 +44,8 @@ const isTable = (item: RecentItem): boolean =>
   item.type === 'doc' && (item.documentType === 'tabelle' || item.documentType === 'sheets');
 const isSlides = (item: RecentItem): boolean =>
   item.type === 'presentation' || (item.type === 'doc' && item.documentType === 'presentations');
+
+const isPdf = (item: RecentItem): boolean => item.type === 'doc' && item.documentType === 'pdf';
 
 const dateFormat: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'short' };
 
@@ -159,7 +162,7 @@ export function RecentItemsSection({
             (item.type === 'image' || item.type === 'video' || item.type === 'canvas') &&
             !failedThumbs.has(key);
           const docContent =
-            item.type === 'doc' && !isTable(item) && !isSlides(item) && item.content
+            item.type === 'doc' && !isTable(item) && !isSlides(item) && !isPdf(item) && item.content
               ? item.content
               : null;
           const thumbStyle = isList ? styles.rowThumb : styles.thumb;
@@ -202,7 +205,16 @@ export function RecentItemsSection({
               <View
                 style={[thumbStyle, styles.thumbPlaceholder, { backgroundColor: theme.surface }]}
               >
-                <Ionicons name={TYPE_ICONS[item.type]} size={isList ? 20 : 24} color={accent} />
+                {isPdf(item) ? (
+                  <>
+                    <Ionicons name={officeIconFor('pdf')} size={isList ? 20 : 24} color={accent} />
+                    {isList ? null : (
+                      <Text style={[styles.cardMeta, { color: theme.textSecondary }]}>PDF</Text>
+                    )}
+                  </>
+                ) : (
+                  <Ionicons name={TYPE_ICONS[item.type]} size={isList ? 20 : 24} color={accent} />
+                )}
               </View>
             );
           const label = (
@@ -211,7 +223,7 @@ export function RecentItemsSection({
                 style={[styles.cardTitle, { color: theme.text }]}
                 numberOfLines={isList ? 1 : 2}
               >
-                {item.title || FALLBACK_TITLES[item.type]}
+                {item.title || (isPdf(item) ? 'Unbenanntes PDF' : FALLBACK_TITLES[item.type])}
               </Text>
               <Text style={[styles.cardMeta, { color: theme.textSecondary }]} numberOfLines={1}>
                 {item.accessType && item.accessType !== 'owner' && item.creatorName
