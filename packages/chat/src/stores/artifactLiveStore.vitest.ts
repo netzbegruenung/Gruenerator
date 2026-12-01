@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
   canAutoOpenArtifactPanel,
+  openThreadArtifact,
   useArtifactLiveStore,
+  type ActiveArtifact,
   type BrowserSessionArtifact,
   type ResearchLogArtifact,
 } from './artifactLiveStore';
@@ -31,7 +33,13 @@ function activeLog(): ResearchLogArtifact {
 }
 
 beforeEach(() => {
-  useArtifactLiveStore.setState({ activeArtifact: null, panelDockable: false, expanded: false });
+  useArtifactLiveStore.setState({
+    activeArtifact: null,
+    panelDockable: false,
+    expanded: false,
+    history: [],
+  });
+  useSharepicLiveStore.setState({ activeVariant: null });
 });
 
 describe('upsertResearchLog', () => {
@@ -215,5 +223,154 @@ describe('expanded', () => {
     useArtifactLiveStore.getState().setExpanded(true);
     useSharepicLiveStore.getState().setActiveVariant(null);
     expect(useArtifactLiveStore.getState().expanded).toBe(false);
+  });
+});
+
+function doc(id: string): ActiveArtifact {
+  return { id, type: 'document', documentId: id, subtype: 'doc', title: id, url: `/office/${id}` };
+}
+
+const VARIANT = {
+  variantId: 'v1',
+  canvasId: 'c1',
+  canvasType: 'dreizeilen' as const,
+  initialProps: {},
+  label: 'Mein Sharepic',
+};
+
+function keys() {
+  return useArtifactLiveStore
+    .getState()
+    .history.map((r) => (r.kind === 'artifact' ? r.artifact.id : r.variant.variantId));
+}
+
+describe('thread artifact history', () => {
+  it('keeps two artifacts, newest first; reopening moves to the front without duplicating', () => {
+    const s = () => useArtifactLiveStore.getState();
+    s().setActiveArtifact(doc('a'));
+    s().setActiveArtifact(doc('b'));
+    expect(keys()).toEqual(['b', 'a']);
+    s().setActiveArtifact(doc('a'));
+    expect(keys()).toEqual(['a', 'b']);
+  });
+
+  it('caps the history at 12', () => {
+    for (let i = 0; i < 13; i++) useArtifactLiveStore.getState().setActiveArtifact(doc(`d${i}`));
+    expect(useArtifactLiveStore.getState().history).toHaveLength(12);
+    expect(keys()[0]).toBe('d12');
+  });
+
+  it('remembers a sharepic opened after a document and clears the document', () => {
+    useArtifactLiveStore.getState().setActiveArtifact(doc('a'));
+    useSharepicLiveStore.getState().setActiveVariant(VARIANT);
+    expect(keys()).toEqual(['v1', 'a']);
+    expect(useArtifactLiveStore.getState().activeArtifact).toBeNull();
+  });
+
+  it('openThreadArtifact switches without growing the history', () => {
+    useArtifactLiveStore.getState().setActiveArtifact(doc('a'));
+    useSharepicLiveStore.getState().setActiveVariant(VARIANT);
+    const before = useArtifactLiveStore.getState().history;
+    const target = before.find((r) => r.kind === 'artifact');
+    if (!target) throw new Error('missing');
+    openThreadArtifact(target);
+    expect(useSharepicLiveStore.getState().activeVariant).toBeNull();
+    expect(useArtifactLiveStore.getState().activeArtifact?.id).toBe('a');
+    expect(useArtifactLiveStore.getState().history).toHaveLength(2);
+  });
+
+  it('keeps fullscreen when switching document -> sharepic', () => {
+    useArtifactLiveStore.getState().setActiveArtifact(doc('a'));
+    useSharepicLiveStore.getState().setActiveVariant(VARIANT);
+    useArtifactLiveStore.getState().setActiveArtifact(doc('a'));
+    useArtifactLiveStore.getState().setExpanded(true);
+    const target = useArtifactLiveStore.getState().history.find((r) => r.kind === 'sharepic');
+    if (!target) throw new Error('missing');
+    openThreadArtifact(target);
+    expect(useSharepicLiveStore.getState().activeVariant?.variantId).toBe('v1');
+    expect(useArtifactLiveStore.getState().expanded).toBe(true);
+  });
+
+  it('keeps fullscreen when switching sharepic -> document', () => {
+    useArtifactLiveStore.getState().setActiveArtifact(doc('a'));
+    useSharepicLiveStore.getState().setActiveVariant(VARIANT);
+    useArtifactLiveStore.getState().setExpanded(true);
+    const target = useArtifactLiveStore.getState().history.find((r) => r.kind === 'artifact');
+    if (!target) throw new Error('missing');
+    openThreadArtifact(target);
+    expect(useArtifactLiveStore.getState().activeArtifact?.id).toBe('a');
+    expect(useArtifactLiveStore.getState().expanded).toBe(true);
+  });
+
+  it('clearHistory empties it', () => {
+    useArtifactLiveStore.getState().setActiveArtifact(doc('a'));
+    useArtifactLiveStore.getState().clearHistory();
+    expect(useArtifactLiveStore.getState().history).toEqual([]);
+  });
+});
+
+describe('history stays current', () => {
+  it('followRevision replaces the superseded sharepic entry in place', () => {
+    useSharepicLiveStore.getState().setActiveVariant(VARIANT);
+    useArtifactLiveStore.getState().setActiveArtifact(doc('d'));
+    expect(keys()).toEqual(['d', 'v1']);
+    useSharepicLiveStore.setState({ activeVariant: VARIANT });
+    useSharepicLiveStore.getState().followRevision([
+      {
+        id: 'v2',
+        canvasId: 'c2',
+        canvasType: 'dreizeilen',
+        initialProps: { revisionOf: 'v1' },
+      } as never,
+    ]);
+    expect(keys()).toEqual(['d', 'v2']);
+    expect(useSharepicLiveStore.getState().activeVariant?.variantId).toBe('v2');
+  });
+
+  it('patches a research log in history while another artifact is open', () => {
+    useArtifactLiveStore.getState().setActiveArtifact({
+      id: 'L',
+      type: 'research_log',
+      title: 'L',
+      plan: [],
+      steps: [],
+      status: 'running',
+    });
+    useArtifactLiveStore.getState().setActiveArtifact(doc('d'));
+    useArtifactLiveStore
+      .getState()
+      .upsertResearchLog('L', { steps: [{ id: 's', label: 'x', status: 'done' }], status: 'done' });
+    const ref = useArtifactLiveStore
+      .getState()
+      .history.find((r) => r.kind === 'artifact' && r.artifact.id === 'L');
+    if (!ref) throw new Error('missing');
+    openThreadArtifact(ref);
+    const a = useArtifactLiveStore.getState().activeArtifact;
+    expect(a?.type === 'research_log' && a.steps.length).toBe(1);
+    expect(a?.type === 'research_log' && a.status).toBe('done');
+  });
+
+  it('patches a browser session in history while another artifact is open', () => {
+    useArtifactLiveStore.getState().setActiveArtifact({
+      id: 'B',
+      type: 'browser_session',
+      title: 'B',
+      startUrl: 'https://x.de',
+      status: 'running',
+      steps: [],
+      screenshots: [],
+      summary: null,
+    });
+    useArtifactLiveStore.getState().setActiveArtifact(doc('d'));
+    useArtifactLiveStore
+      .getState()
+      .upsertBrowserSession('B', { status: 'done', summary: 'fertig' });
+    const ref = useArtifactLiveStore
+      .getState()
+      .history.find((r) => r.kind === 'artifact' && r.artifact.id === 'B');
+    if (!ref) throw new Error('missing');
+    openThreadArtifact(ref);
+    const a = useArtifactLiveStore.getState().activeArtifact;
+    expect(a?.type === 'browser_session' && a.summary).toBe('fertig');
   });
 });

@@ -9,6 +9,7 @@ import { useArtifactLiveStore } from '../stores/artifactLiveStore';
 import { useChatConfigStore } from '../stores/chatConfigStore';
 
 import { ArtifactPanelHeader } from './artifact-panel/ArtifactPanelHeader';
+import { useArtifactSwitcherMenu } from './artifact-panel/ArtifactSwitcherMenu';
 import { artifactPanelKind } from './artifact-panel/panelKind';
 import { BrowserSessionView } from './BrowserSessionView';
 import { ResearchLogView } from './ResearchLogView';
@@ -111,6 +112,8 @@ export function ArtifactPanel({ className }: { className?: string }) {
     return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${ARTIFACT_CSP}"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;padding:0;font-family:system-ui,sans-serif;color:#1a1a1a}img,svg{max-width:100%;height:auto}</style></head><body>${body}</body></html>`;
   }, [active]);
 
+  const switcherMenu = useArtifactSwitcherMenu(active?.id ?? '', isDocument);
+
   if (!active) return null;
 
   const close = () => useArtifactLiveStore.getState().setActiveArtifact(null);
@@ -149,6 +152,7 @@ export function ArtifactPanel({ className }: { className?: string }) {
       <ArtifactPanelHeader
         kind={artifactPanelKind(active)}
         title={active.title}
+        menu={switcherMenu}
         primaryAction={
           isDocument || isResearchLog || isBrowserSession ? null : (
             <Button variant="brand" size="brand-sm" onClick={download}>
