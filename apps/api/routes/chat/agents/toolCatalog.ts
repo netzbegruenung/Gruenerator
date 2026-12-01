@@ -1396,7 +1396,8 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
     // (attachmentProcessing, #2835) for this one. The scope note lives at the
     // predicate, not here, so the two cannot drift.
     //
-    // `hasFileData` is the load-bearing half. It used to be `mimeType` alone,
+    // `pdfFillable` is the load-bearing half (until #6197 it was `hasFileData`,
+    // when only forms kept their bytes; now every PDF ≤ 8 MB does). It used to be `mimeType` alone,
     // with the reasoning that threadAttachments carries no bytes and the tool
     // could report honestly if the stored form turned out not to be fillable.
     // That was true while nobody knew better at mount time — but the upload path

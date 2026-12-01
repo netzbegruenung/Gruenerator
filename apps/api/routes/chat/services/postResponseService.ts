@@ -40,10 +40,6 @@ import {
   touchThread,
 } from './threadPersistenceService.js';
 
-import type { PersistedStep } from './agenticLoop/types.js';
-import type { ProcessedAttachmentMeta } from './attachmentProcessingService.js';
-import type { StoredRequestContext } from './pipelineStateStore.js';
-import type { SharepicVariant } from './sharepicVariantHelpers.js';
 import type {
   ChatGraphState,
   CreatedDocument,
@@ -53,6 +49,10 @@ import type {
   SearchSource,
   ThreadToolContext,
 } from '../../../agents/langgraph/ChatGraph/types.js';
+import type { PersistedStep } from './agenticLoop/types.js';
+import type { ProcessedAttachmentMeta } from './attachmentProcessingService.js';
+import type { StoredRequestContext } from './pipelineStateStore.js';
+import type { SharepicVariant } from './sharepicVariantHelpers.js';
 import type { SocialPostToolResult } from '@gruenerator/contracts';
 import type { ModelMessage } from 'ai';
 
@@ -661,6 +661,7 @@ async function saveThreadAttachmentsFromMeta(
             ...(meta.pageCount != null && { pageCount: meta.pageCount }),
             ...(meta.imageData != null && { imageData: meta.imageData }),
             ...(meta.fileData != null && { fileData: meta.fileData }),
+            ...(meta.pdfFillable === true && { pdfFillable: true }),
             ...(meta.documentId != null && { documentId: meta.documentId }),
           }),
         `saveThreadAttachment:${meta.name}`

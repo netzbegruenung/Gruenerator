@@ -82,15 +82,17 @@ describe('processAttachments — pdfFormCandidates', () => {
 
     expect(pdfFormCandidates).toEqual([{ name: 'Antrag.pdf', data: 'cGRm' }]);
     expect(processedMeta[0].fileData).toBe('cGRm');
+    expect(processedMeta[0].pdfFillable).toBe(true);
   });
 
-  it('lässt ein Nicht-Formular-PDF draussen — kein Kandidat, keine Bytes', async () => {
+  it('behält die Bytes eines Nicht-Formular-PDFs, ohne es zum Formular zu machen', async () => {
     mockReadFormFields.mockResolvedValue([]);
 
     const { pdfFormCandidates, processedMeta } = await processAttachments([pdf()], 'req-1');
 
     expect(pdfFormCandidates).toEqual([]);
-    expect(processedMeta[0].fileData).toBeUndefined();
+    expect(processedMeta[0].fileData).toBe('cGRm');
+    expect(processedMeta[0].pdfFillable).toBeUndefined();
   });
 
   it('behält ein übergrosses Formular als Kandidaten, ohne es zu persistieren', async () => {
