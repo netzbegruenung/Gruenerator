@@ -11,7 +11,7 @@ import useSidebarFavouritesStore, { useIsFavourite } from '../../../stores/sideb
 import { BoardDropdown } from './BoardDropdown';
 import { PresenceAvatars } from './PresenceAvatars';
 
-import type { DeckExportFormat } from '../deck/exportDeck';
+import type { DeckExportFormat } from '../transfer/exportDeck';
 import type { BoardSettingsSection } from './board-overview/settings/BoardSettingsOverlay';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 
