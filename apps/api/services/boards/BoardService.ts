@@ -1,6 +1,7 @@
 import { promisify } from 'util';
 import { gunzip, gzip } from 'zlib';
 
+import { whiteboardTexts as readWhiteboardTexts } from '@gruenerator/shared/boards/whiteboardDoc';
 import { serializeBoardAssignees } from '@gruenerator/shared/utils';
 import * as Y from 'yjs';
 
@@ -257,18 +258,7 @@ export async function loadBoardState(boardId: string, userId: string): Promise<B
 
   if (boardType === 'whiteboard') {
     const ydoc = await loadBoardYjsDoc(boardId);
-    const whiteboardTexts: string[] = [];
-    if (ydoc) {
-      const elements = ydoc.getArray('elements').toJSON() as Array<{
-        el?: { type?: string; text?: string; isDeleted?: boolean };
-      }>;
-      for (const item of elements) {
-        const el = item?.el;
-        if (el && !el.isDeleted && el.text && el.text.trim()) {
-          whiteboardTexts.push(el.text.trim());
-        }
-      }
-    }
+    const whiteboardTexts = ydoc ? readWhiteboardTexts(ydoc, null) : [];
     return { id: boardId, title, boardType, fields: [], rows: [], views: [], whiteboardTexts };
   }
 

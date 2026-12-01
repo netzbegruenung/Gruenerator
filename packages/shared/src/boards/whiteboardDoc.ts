@@ -1,0 +1,106 @@
+import { YDOC_KEYS, readStateKey } from '@ggraphic/core/ydoc';
+import * as Y from 'yjs';
+
+/**
+ * Whiteboard texts from the ggraphic document a whiteboard board is (page `configId:
+ * 'whiteboard'`, document version 4). Page state is read ONLY through the codec of
+ * `@ggraphic/core/ydoc` (`readStateKey`), so structured (v4) and plain (older) storage both read.
+ * A doc without a ggraphic whiteboard page falls back to `legacyExcalidrawTexts`.
+ */
+
+/** Core text instances (`@ggraphic/core` `AdditionalText`, stateKey `additionalTexts`). */
+const TEXT_KEY = 'additionalTexts';
+const STICKY_KEY = 'stickyNotes';
+const SECTION_KEY = 'boardSections';
+const CONNECTOR_KEY = 'connectors';
+const LAYER_ORDER_KEY = 'layerOrder';
+const WHITEBOARD_CONFIG_ID = 'whiteboard';
+
+// Removed with the Excalidraw cleanup PR (this function, its call in `whiteboardTexts`, and the
+// "legacy Excalidraw fallback" test block).
+function legacyExcalidrawTexts(ydoc: Y.Doc): string[] {
+  if (!ydoc.share.has('elements')) return [];
+  const elements = ydoc.getArray<unknown>('elements').toJSON() as Array<{
+    el?: { text?: unknown; isDeleted?: boolean } | null;
+  }>;
+  const texts: string[] = [];
+  for (const item of elements) {
+    const el = item?.el;
+    if (el && !el.isDeleted && typeof el.text === 'string' && el.text.trim()) {
+      texts.push(el.text.trim());
+    }
+  }
+  return texts;
+}
+
+interface TextCandidate {
+  id: string | null;
+  text: string;
+}
+
+function asList(value: unknown): Array<Record<string, unknown>> {
+  return Array.isArray(value)
+    ? value.filter((v): v is Record<string, unknown> => !!v && typeof v === 'object')
+    : [];
+}
+
+function collect(stateY: Y.Map<unknown>, key: string, field: string, out: TextCandidate[]): void {
+  for (const item of asList(readStateKey(stateY, key))) {
+    const raw = item[field];
+    const text = typeof raw === 'string' ? raw.trim() : '';
+    if (!text) continue;
+    out.push({ id: typeof item.id === 'string' ? item.id : null, text });
+  }
+}
+
+/**
+ * Texts of sticky notes, text instances, section titles and connector labels, ordered by the
+ * page's `layerOrder` (elements it does not list follow in collection order). `limit` caps the
+ * result; `null` returns all.
+ */
+export function whiteboardTexts(ydoc: Y.Doc, limit: number | null): string[] {
+  const pages = ydoc.share.has(YDOC_KEYS.pagesById)
+    ? ydoc.getMap<unknown>(YDOC_KEYS.pagesById)
+    : null;
+  const whiteboardPages: Array<Y.Map<unknown>> = [];
+  for (const page of pages?.values() ?? []) {
+    if (page instanceof Y.Map && page.get(YDOC_KEYS.configId) === WHITEBOARD_CONFIG_ID) {
+      whiteboardPages.push(page);
+    }
+  }
+  if (whiteboardPages.length === 0) {
+    const legacy = legacyExcalidrawTexts(ydoc);
+    return limit === null ? legacy : legacy.slice(0, limit);
+  }
+
+  const texts: string[] = [];
+  for (const page of whiteboardPages) {
+    const stateY: unknown = page.get(YDOC_KEYS.state);
+    if (!(stateY instanceof Y.Map)) continue;
+
+    const found: TextCandidate[] = [];
+    collect(stateY, STICKY_KEY, 'text', found);
+    collect(stateY, TEXT_KEY, 'text', found);
+    collect(stateY, SECTION_KEY, 'title', found);
+    collect(stateY, CONNECTOR_KEY, 'label', found);
+
+    const order = readStateKey(stateY, LAYER_ORDER_KEY);
+    const rank = new Map<string, number>();
+    if (Array.isArray(order)) {
+      order.forEach((id, index) => {
+        if (typeof id === 'string') rank.set(id, index);
+      });
+    }
+    // Stable sort: unlisted elements (rank Infinity) keep collection order after the listed ones.
+    const ranked = found
+      .map((candidate, index) => ({
+        candidate,
+        index,
+        rank: candidate.id !== null ? (rank.get(candidate.id) ?? Infinity) : Infinity,
+      }))
+      .sort((a, b) => (a.rank === b.rank ? a.index - b.index : a.rank - b.rank));
+    for (const { candidate } of ranked) texts.push(candidate.text);
+  }
+
+  return limit === null ? texts : texts.slice(0, limit);
+}
