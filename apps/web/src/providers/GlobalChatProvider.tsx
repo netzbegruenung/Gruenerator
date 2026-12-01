@@ -389,30 +389,12 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
             );
           });
       },
-      onOpenPdfInEditor: async ({
-        name,
-        bytes,
-        threadId,
-      }: {
-        name: string;
-        bytes: Blob | null;
-        threadId: string | null;
-      }) => {
+      onOpenPdfInEditor: (args: { name: string; bytes: Blob | null; threadId: string | null }) => {
         // Same popup rule as onEditImage: open the tab inside the click.
         const tab = window.open('about:blank', '_blank');
-        try {
-          const { createPdfDocumentFromChat } = await import('../features/docs/openPdfInEditor');
-          const id = await createPdfDocumentFromChat({ name, bytes, threadId });
-          const url = `/office/${id}`;
-          if (tab) tab.location.href = url;
-          else window.location.assign(url);
-        } catch (err: unknown) {
-          console.error('[PdfAttachment] open in editor failed:', err);
-          tab?.close();
-          const { openPdfErrorMessage } = await import('../features/docs/openPdfInEditor');
-          const { toast } = await import('sonner');
-          toast.error(openPdfErrorMessage(err));
-        }
+        return import('../features/docs/openPdfInEditor').then((m) =>
+          m.openChatPdfInTab(args, tab)
+        );
       },
       saveSharepic: (variant: SharepicVariant, threadId: string) =>
         mintChatSharepic(variant, threadId).catch((err: unknown) => {
