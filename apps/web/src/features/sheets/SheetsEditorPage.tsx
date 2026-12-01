@@ -11,6 +11,7 @@ import {
   editorOperationsEventSchema,
   sheetOperationSchema,
   SHEET_YDOC_KEYS,
+  type SheetOperation,
 } from '@gruenerator/contracts';
 import {
   DocsProvider,
@@ -242,6 +243,40 @@ function SheetsEditorContent() {
     });
   }, [univerAPI]);
 
+  // Applies one chat batch. Docked in the chat panel it also opens the review —
+  // highlight plus „Rückgängig“/„Behalten“ — for both chat paths: the queued
+  // edit_sheet batches (the main one) and editor_operations the panel forwards.
+  const applyChatBatch = useCallback(
+    async (ops: SheetOperation[]) => {
+      const workbook = univerAPI?.getActiveWorkbook();
+      if (!univerAPI || !workbook) return { applied: 0, skipped: [] };
+      if (!isInlineEmbed) return applySheetOperations(workbook, ops, univerAPI);
+      const batch = beginChatBatch(univerAPI);
+      const result = await applySheetOperations(workbook, ops, univerAPI);
+      // Read right after the batch: nothing else runs in between that could add steps.
+      const steps = batch.steps();
+      if (result.applied > 0) {
+        reviewRef.current?.cleanup();
+        const ranges = touchedRanges(ops);
+        const clearHighlight = applyHighlight(univerAPI, ranges);
+        // Any later change — the person's own or a peer's — settles the review as „Behalten“,
+        // so „Rückgängig“ can never undo anything but this batch.
+        const stopWatching = batch.watchForeignChanges(handleKeepChatEdit);
+        reviewRef.current = {
+          steps,
+          cleanup: () => {
+            stopWatching();
+            clearHighlight();
+          },
+        };
+        setReviewCount(ranges.length || result.applied);
+        setReviewCanUndo(steps > 0);
+      }
+      return result;
+    },
+    [univerAPI, isInlineEmbed, handleKeepChatEdit]
+  );
+
   useEffect(() => {
     if (!isInlineEmbed || !univerAPI || !isEditable || !id) return;
     const handleMessage = (event: MessageEvent) => {
@@ -258,34 +293,14 @@ function SheetsEditorContent() {
           toast.info('KI-Bearbeitung ist deaktiviert — es wurde nichts an der Tabelle geändert.');
           return;
         }
-        const workbook = univerAPI.getActiveWorkbook();
-        if (!workbook) return;
-        const ops = [];
+        const ops: SheetOperation[] = [];
         for (const raw of payload.operations) {
           const op = sheetOperationSchema.safeParse(raw);
           if (op.success) ops.push(op.data);
         }
         if (ops.length === 0) return;
-        const batch = beginChatBatch(univerAPI);
-        const { applied, skipped } = await applySheetOperations(workbook, ops, univerAPI);
-        // Read right after the batch: nothing else runs in between that could add steps.
-        const steps = batch.steps();
+        const { applied, skipped } = await applyChatBatch(ops);
         if (applied > 0) {
-          reviewRef.current?.cleanup();
-          const ranges = touchedRanges(ops);
-          const clearHighlight = applyHighlight(univerAPI, ranges);
-          // Any later change — the person's own or a peer's — settles the review as „Behalten“,
-          // so „Rückgängig“ can never undo anything but this batch.
-          const stopWatching = batch.watchForeignChanges(handleKeepChatEdit);
-          reviewRef.current = {
-            steps,
-            cleanup: () => {
-              stopWatching();
-              clearHighlight();
-            },
-          };
-          setReviewCount(ranges.length || applied);
-          setReviewCanUndo(steps > 0);
           toast.success(`${applied} Änderung${applied === 1 ? '' : 'en'} übernommen.`, {
             id: 'sheet-edit-applied',
             duration: 2000,
@@ -296,7 +311,7 @@ function SheetsEditorContent() {
     };
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [isInlineEmbed, univerAPI, isEditable, id, aiEditEnabled, handleKeepChatEdit]);
+  }, [isInlineEmbed, univerAPI, isEditable, id, aiEditEnabled, applyChatBatch]);
 
   // Docked in the chat panel: its „Exportieren“ menu commands this editor, since
   // the workbook only exists in the live Univer instance.
@@ -328,11 +343,7 @@ function SheetsEditorContent() {
           });
           return res.status === 200 ? res.body.batches : [];
         },
-        apply: async (ops) => {
-          const workbook = univerAPI.getActiveWorkbook();
-          if (!workbook) return { applied: 0, skipped: [] };
-          return applySheetOperations(workbook, ops, univerAPI);
-        },
+        apply: applyChatBatch,
       });
       if (result.status === 'locked') {
         if (!lockedToasted) {
@@ -357,7 +368,7 @@ function SheetsEditorContent() {
     onChange();
     pending.observe(onChange);
     return () => pending.unobserve(onChange);
-  }, [univerAPI, isEditable, id, ydoc, editorReady, aiEditEnabled]);
+  }, [univerAPI, isEditable, id, ydoc, editorReady, aiEditEnabled, applyChatBatch]);
 
   if (docIsLoading || !isAuthResolved) {
     return (
