@@ -6,8 +6,13 @@ import { DEFAULT_FIELDS } from '../utils/boardDefaults';
 
 import { BoardImportError } from './buildBoard';
 import { boardToDeckCsv, encodeUtf16le } from './exportDeck';
-import { readImportFile } from './importFile';
-import { guessMapping, parseDueCell, readTable, tableToBoard } from './importTable';
+import {
+  guessMapping,
+  looksLikeTaskList,
+  parseDueCell,
+  readTable,
+  tableToBoard,
+} from './importTable';
 
 const statusNames = (fields: Field[]) =>
   (fields.find((f) => f.id === FIELD_IDS.STATUS)?.typeOptions.options as SelectOption[]).map(
@@ -90,12 +95,8 @@ describe('readTable + guessMapping', () => {
         },
       ],
     });
-    const file = new File([encodeUtf16le(csv)], 'Mein Board.csv');
-    const result = await readImportFile(file, 'user-1');
-    if (result.kind !== 'table') throw new Error('expected table');
-    expect(result.title).toBe('Mein Board');
-
-    const board = tableToBoard(result.table, guessMapping(result.table.headers), result.title, 'u');
+    const table = await readTable(encodeUtf16le(csv));
+    const board = tableToBoard(table, guessMapping(table.headers), 'Mein Board', 'u');
     expect(statusNames(board.structure.fields)).toEqual([status.name]);
     const [row] = board.structure.rows;
     expect(row.cells[FIELD_IDS.TITLE]).toBe('Grüne Woche');
@@ -141,5 +142,34 @@ describe('parseDueCell', () => {
     ['', null],
   ])('%s → %s', (input, expected) => {
     expect(parseDueCell(input)).toBe(expected);
+  });
+});
+
+describe('looksLikeTaskList', () => {
+  it.each([
+    [['Aufgabenname', 'Bucketname', 'Fälligkeitsdatum'], true],
+    [['Card Name', 'List Name'], true],
+    [['Name', 'Due Date', 'Assignee'], true],
+    [['Posten', 'Betrag 2026', 'Betrag 2027'], false],
+    [['Name', 'E-Mail', 'Telefon'], false],
+    [['Titel', 'Fällig'], false],
+  ])('%j → %s', (headers, expected) => {
+    expect(looksLikeTaskList(headers)).toBe(expected);
+  });
+});
+
+describe('readTable — kaputte Dateien', () => {
+  it('lehnt Binärmüll mit .csv-Endung ab', async () => {
+    const bytes = Uint8Array.from({ length: 400 }, (_, i) => (i * 37) % 256);
+    await expect(readTable(bytes)).rejects.toThrow('keine Textdatei');
+  });
+
+  it('übersetzt SheetJS-Fehler bei kaputten Excel-Dateien', async () => {
+    const bytes = new Uint8Array([0x50, 0x4b, 0x03, 0x04, ...new TextEncoder().encode('kein zip')]);
+    await expect(readTable(bytes)).rejects.toThrow('konnte nicht gelesen werden');
+  });
+
+  it('meldet eine leere Datei', async () => {
+    await expect(readTable(new Uint8Array())).rejects.toThrow('leer');
   });
 });
