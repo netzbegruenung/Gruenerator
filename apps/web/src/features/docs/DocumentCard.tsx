@@ -77,7 +77,7 @@ export const DocumentCard = memo(function DocumentCard({
     ? sheetCols > 0
       ? `${sheetCols} Spalten`
       : null
-    : !isSlides && !hasContent
+    : !isSlides && !isPdf && !hasContent
       ? 'Leer'
       : null;
   const sharedSuffix =
