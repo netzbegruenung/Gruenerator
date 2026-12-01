@@ -30,7 +30,7 @@ import {
   type PDFDocument,
   type PDFPage,
   type PDFRef,
-} from 'pdf-lib';
+} from '@cantoo/pdf-lib';
 
 /** Standard structure types (PDF 32000-1, 14.8.4) — no RoleMap needed. */
 export type StructTag =

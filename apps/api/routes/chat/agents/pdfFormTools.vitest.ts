@@ -24,7 +24,7 @@ vi.mock('../services/attachmentPersistenceService.js', () => ({
 }));
 
 async function buildForm(fieldCount: number): Promise<string> {
-  const { PDFDocument } = await import('pdf-lib');
+  const { PDFDocument } = await import('@cantoo/pdf-lib');
   const pdfDoc = await PDFDocument.create();
   const page = pdfDoc.addPage([600, 800]);
   const form = pdfDoc.getForm();
@@ -99,7 +99,7 @@ describe('pdfFormTools', () => {
     // The Detmold Zweitwohnungssteuer case: 53 named fields, none of them
     // placed anywhere. Counting them as "ausfüllbar" produced a blank document
     // plus a success message.
-    const { PDFDocument, PDFName, PDFNumber, PDFArray } = await import('pdf-lib');
+    const { PDFDocument, PDFName, PDFNumber, PDFArray } = await import('@cantoo/pdf-lib');
     const doc = await PDFDocument.create();
     const page = doc.addPage([600, 400]);
     const form = doc.getForm();
@@ -123,7 +123,7 @@ describe('pdfFormTools', () => {
   });
 
   it('reports a flat PDF as unfillable instead of failing silently', async () => {
-    const { PDFDocument } = await import('pdf-lib');
+    const { PDFDocument } = await import('@cantoo/pdf-lib');
     const doc = await PDFDocument.create();
     doc.addPage([200, 200]);
     const flat = Buffer.from(await doc.save()).toString('base64');

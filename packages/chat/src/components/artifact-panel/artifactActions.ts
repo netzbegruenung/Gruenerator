@@ -72,6 +72,7 @@ function targetUrl(target: ArtifactActionTarget): string {
 }
 
 async function failureMessage(response: Response, fallback: string): Promise<string> {
+  // swallow-ok: an unreadable error body falls back to the HTTP status, still shown.
   const body: unknown = await response.json().catch(() => null);
   if (body && typeof body === 'object' && 'error' in body && typeof body.error === 'string') {
     return body.error;
@@ -190,6 +191,7 @@ export async function duplicateArtifact(target: ArtifactActionTarget): Promise<b
       );
       return false;
     }
+    // swallow-ok: the copy exists; without a body the panel just stays on the original.
     const body: unknown = await response.json().catch(() => null);
     if (target.kind === 'canvas') {
       const copy = body as { newCanvasId?: unknown } | null;
