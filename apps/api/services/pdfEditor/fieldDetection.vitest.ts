@@ -54,6 +54,12 @@ async function zeroRectPdf(): Promise<Buffer> {
     size: 7,
     font: await doc.embedFont(StandardFonts.Helvetica),
   });
+  page.drawText('Nachname', {
+    x: 61,
+    y: 660,
+    size: 7,
+    font: await doc.embedFont(StandardFonts.Helvetica),
+  });
   return Buffer.from(await doc.save());
 }
 
@@ -151,7 +157,71 @@ describe('detectFields', () => {
     const page = doc.addPage([595, 842]);
     page.drawImage(img, { x: 61, y: 600, width: 10, height: 10 });
     page.drawText('verheiratet', { x: 76, y: 602, size: 7, font });
+    page.drawText('Familienstand', { x: 61, y: 650, size: 7, font });
     const fields = await detectFields(Buffer.from(await doc.save()), refs([[595, 842]]));
     expect(fields.some((f) => f.kind === 'checkbox')).toBe(true);
+  });
+
+  it('returns no fields for an ordinary text document', async () => {
+    const { PDFDocument, StandardFonts } = await import('@cantoo/pdf-lib');
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const page = doc.addPage([595, 842]);
+    page.drawText('Sehr geehrte Damen', { x: 60, y: 700, size: 14, font });
+    page.drawText('Mit freundlichen Gruessen', { x: 60, y: 660, size: 14, font });
+    expect(await detectFields(Buffer.from(await doc.save()), refs([[595, 842]]))).toEqual([]);
+  });
+
+  it('does not turn a 10-pt header into a field, but keeps the form labels', async () => {
+    const { PDFDocument, StandardFonts } = await import('@cantoo/pdf-lib');
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const page = doc.addPage([595, 842]);
+    page.drawText('Stadt Musterstadt Buergerbuero', { x: 61, y: 800, size: 10, font });
+    page.drawText('Vorname(n)', { x: 61, y: 700, size: 7, font });
+    page.drawText('Familienname', { x: 61, y: 660, size: 7, font });
+    const fields = await detectFields(Buffer.from(await doc.save()), refs([[595, 842]]));
+    expect(fields.map((f) => f.name).sort()).toEqual(['Familienname', 'Vorname(n)']);
+  });
+
+  it('honours the MediaBox origin of a cropped flat form', async () => {
+    const { PDFDocument, StandardFonts } = await import('@cantoo/pdf-lib');
+    const make = async (offset: boolean) => {
+      const doc = await PDFDocument.create();
+      const font = await doc.embedFont(StandardFonts.Helvetica);
+      const page = doc.addPage([595, 842]);
+      const dx = offset ? 20 : 0;
+      const dy = offset ? 30 : 0;
+      if (offset) page.setMediaBox(20, 30, 575, 812);
+      page.drawText('Vorname(n)', { x: 61 + dx, y: 700 + dy, size: 7, font });
+      page.drawText('Familienname', { x: 61 + dx, y: 660 + dy, size: 7, font });
+      return Buffer.from(await doc.save());
+    };
+    const frame: Array<[number, number]> = [[575, 812]];
+    const plain = await detectFields(await make(false), refs([[595, 842]]));
+    const shifted = await detectFields(await make(true), refs(frame));
+    const a = plain.find((f) => f.name === 'Vorname(n)')!;
+    const b = shifted.find((f) => f.name === 'Vorname(n)')!;
+    // Same label, same place relative to the page frame: x identical, y moved only by the
+    // smaller frame height (812 vs 842).
+    expect(b.box.x).toBeCloseTo(a.box.x, 0);
+    expect(b.box.y).toBeCloseTo(a.box.y - 30 - (842 - 812) + 30, 0);
+    expect(b.box.w).toBeGreaterThan(0);
+  });
+
+  it('measures a /Rotate 90 flat form in the unrotated frame', async () => {
+    const { PDFDocument, StandardFonts, degrees } = await import('@cantoo/pdf-lib');
+    const make = async (rotate: boolean) => {
+      const doc = await PDFDocument.create();
+      const font = await doc.embedFont(StandardFonts.Helvetica);
+      const page = doc.addPage([595, 842]);
+      page.drawText('Vorname(n)', { x: 61, y: 700, size: 7, font });
+      page.drawText('Familienname', { x: 61, y: 660, size: 7, font });
+      if (rotate) page.setRotation(degrees(90));
+      return Buffer.from(await doc.save());
+    };
+    const upright = await detectFields(await make(false), refs([[595, 842]]));
+    const rotated = await detectFields(await make(true), refs([[595, 842]]));
+    expect(rotated.map((f) => f.box)).toEqual(upright.map((f) => f.box));
   });
 });

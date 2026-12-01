@@ -2,8 +2,8 @@
  * Field detection for the PDF editor: real AcroForm fields when the PDF has
  * usable ones, otherwise anchor fields derived from a flat form's labels.
  *
- * Anchor boxes (pdfAnchors) use PDF user space with a BOTTOM-LEFT origin and
- * `y` as the box's bottom edge; they are converted to the editor's top-left
+ * Anchor boxes (pdfAnchors) are relative to the page frame's bottom-left corner (the MediaBox
+ * origin is already subtracted) and `y` is the box's bottom edge; they are converted to the editor's top-left
  * convention here using the page height.
  */
 import { createHash } from 'node:crypto';
@@ -30,6 +30,12 @@ function anchorKind(label: string, base: 'text' | 'checkbox'): FieldKind {
   if (/datum$/i.test(text)) return 'date';
   return 'text';
 }
+
+/**
+ * A page with fewer anchors than this is not a form page: a lone hit is a stray line of text,
+ * and an ordinary text document must open in Bearbeiten, not as a "form".
+ */
+const MIN_ANCHORS_PER_PAGE = 2;
 
 const ID_MAX = 64;
 
@@ -68,7 +74,10 @@ export async function detectFields(bytes: Buffer, pages: PdfPageRef[]): Promise<
     return fields;
   }
 
-  const anchors = await detectAnchorFields(bytes);
+  const found = await detectAnchorFields(bytes);
+  const countByPage = new Map<number, number>();
+  for (const a of found) countByPage.set(a.box.page, (countByPage.get(a.box.page) ?? 0) + 1);
+  const anchors = found.filter((a) => (countByPage.get(a.box.page) ?? 0) >= MIN_ANCHORS_PER_PAGE);
   const perPage = new Map<number, number>();
   const fields: PdfFieldDef[] = [];
   for (const a of anchors) {
