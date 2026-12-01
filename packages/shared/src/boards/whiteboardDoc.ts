@@ -16,8 +16,10 @@ const CONNECTOR_KEY = 'connectors';
 const LAYER_ORDER_KEY = 'layerOrder';
 const WHITEBOARD_CONFIG_ID = 'whiteboard';
 
-// Removed with the Excalidraw cleanup PR (this function, its call in `whiteboardTexts`, and the
-// "legacy Excalidraw fallback" test block).
+// Excalidraw cleanup PR must remove: this function and its call in `whiteboardTexts`; in
+// services/hocuspocus/src/contentPreviews.ts `BOARD_ELEMENTS` and its `share.has` check in
+// `detectPreviewKind`; and the test blocks named "legacy Excalidraw fallback" (here and in
+// contentPreviews.vitest.ts).
 function legacyExcalidrawTexts(ydoc: Y.Doc): string[] {
   if (!ydoc.share.has('elements')) return [];
   const elements = ydoc.getArray<unknown>('elements').toJSON() as Array<{
@@ -53,21 +55,29 @@ function collect(stateY: Y.Map<unknown>, key: string, field: string, out: TextCa
   }
 }
 
+function whiteboardPagesOf(ydoc: Y.Doc): Array<Y.Map<unknown>> {
+  if (!ydoc.share.has(YDOC_KEYS.pagesById)) return [];
+  const pages: Array<Y.Map<unknown>> = [];
+  for (const page of ydoc.getMap<unknown>(YDOC_KEYS.pagesById).values()) {
+    if (page instanceof Y.Map && page.get(YDOC_KEYS.configId) === WHITEBOARD_CONFIG_ID) {
+      pages.push(page);
+    }
+  }
+  return pages;
+}
+
+/** Does the doc hold a ggraphic whiteboard page? Other canvas docs (`pagesById`) do not. */
+export function hasWhiteboardPage(ydoc: Y.Doc): boolean {
+  return whiteboardPagesOf(ydoc).length > 0;
+}
+
 /**
  * Texts of sticky notes, text instances, section titles and connector labels, ordered by the
  * page's `layerOrder` (elements it does not list follow in collection order). `limit` caps the
  * result; `null` returns all.
  */
 export function whiteboardTexts(ydoc: Y.Doc, limit: number | null): string[] {
-  const pages = ydoc.share.has(YDOC_KEYS.pagesById)
-    ? ydoc.getMap<unknown>(YDOC_KEYS.pagesById)
-    : null;
-  const whiteboardPages: Array<Y.Map<unknown>> = [];
-  for (const page of pages?.values() ?? []) {
-    if (page instanceof Y.Map && page.get(YDOC_KEYS.configId) === WHITEBOARD_CONFIG_ID) {
-      whiteboardPages.push(page);
-    }
-  }
+  const whiteboardPages = whiteboardPagesOf(ydoc);
   if (whiteboardPages.length === 0) {
     const legacy = legacyExcalidrawTexts(ydoc);
     return limit === null ? legacy : legacy.slice(0, limit);

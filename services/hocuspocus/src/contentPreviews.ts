@@ -1,4 +1,4 @@
-import { whiteboardTexts } from '@gruenerator/shared/boards/whiteboardDoc';
+import { hasWhiteboardPage, whiteboardTexts } from '@gruenerator/shared/boards/whiteboardDoc';
 import { escapeHtml } from '@gruenerator/shared/utils';
 import * as Y from 'yjs';
 
@@ -7,13 +7,15 @@ import * as Y from 'yjs';
  * extractor reads the live Y.Doc and produces a compact preview the list
  * cards can render: sheets → a small HTML <table> (the frontend's
  * parseTablePreview already understands it), presentations → an <ol> of slide
- * titles, boards → a JSON fragment merged into the board's `content` metadata
+ * titles, boards (kanban columns, whiteboard texts) → a JSON fragment merged into the board's `content` metadata
  * (that column stores `{ board_type }` JSON, not HTML).
  *
  * Y.Doc key names are duplicated from @gruenerator/contracts
  * (sheetsYdoc.ts / presentationsYdoc.ts) and the boards feature — per
  * CLAUDE.md the Hocuspocus service keeps zero cross-package deps beyond
- * @gruenerator/shared.
+ * @gruenerator/shared. Whiteboard texts come from `@gruenerator/shared`
+ * (`whiteboardTexts`, `hasWhiteboardPage`); only a page with configId
+ * 'whiteboard' makes a ggraphic doc a board — other canvas docs stay as before.
  */
 // Duplicated from @gruenerator/contracts `SITE_YDOC_KEYS.meta` (siteYdoc.ts).
 const SITE_META = 'siteMeta';
@@ -25,9 +27,8 @@ const SHEET_SNAPSHOT = 'snapshot';
 const PRESENTATION_SLIDES = 'slides';
 const BOARD_FIELDS = 'fields';
 const BOARD_ROWS = 'rows';
-// Legacy Excalidraw root (see whiteboardDoc.ts); a ggraphic whiteboard has `pagesById`.
+// Legacy Excalidraw root (see whiteboardDoc.ts); removed with the Excalidraw cleanup PR.
 const BOARD_ELEMENTS = 'elements';
-const WHITEBOARD_PAGES = 'pagesById';
 const BOARD_STATUS_FIELD_ID = 'field-status';
 
 const MAX_TABLE_ROWS = 5;
@@ -47,12 +48,9 @@ export function detectPreviewKind(ydoc: Y.Doc): PreviewKind {
   if (ydoc.share.has(SITE_META)) return 'site';
   if (ydoc.share.has(SHEET_META)) return 'sheets';
   if (ydoc.share.has(PRESENTATION_SLIDES)) return 'presentations';
-  if (
-    ydoc.share.has(BOARD_ROWS) ||
-    ydoc.share.has(BOARD_ELEMENTS) ||
-    ydoc.share.has(WHITEBOARD_PAGES)
-  )
+  if (ydoc.share.has(BOARD_ROWS) || ydoc.share.has(BOARD_ELEMENTS) || hasWhiteboardPage(ydoc)) {
     return 'board';
+  }
   if (ydoc.share.has(VIDEO_META)) return 'video';
   return 'blocknote';
 }

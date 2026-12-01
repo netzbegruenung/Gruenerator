@@ -43,6 +43,21 @@ describe('videoPosterShareToken', () => {
   });
 });
 
+describe('canvas docs are not boards', () => {
+  it('a pagesById doc without a whiteboard page keeps its previous kind and has no board preview', () => {
+    const ydoc = new Y.Doc();
+    const page = new Y.Map<unknown>();
+    page.set('configId', 'slider');
+    const state = new Y.Map<unknown>();
+    state.set('additionalTexts', [{ id: 't1', text: 'Folie' }]);
+    page.set('state', state);
+    ydoc.getMap<unknown>('pagesById').set('p1', page);
+
+    expect(detectPreviewKind(ydoc)).toBe('blocknote');
+    expect(boardPreview(ydoc)).toBeNull();
+  });
+});
+
 describe('boardPreview: whiteboard notes', () => {
   it('detects a ggraphic whiteboard as a board and previews its texts', () => {
     const ydoc = new Y.Doc();
