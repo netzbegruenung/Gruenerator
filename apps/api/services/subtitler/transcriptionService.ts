@@ -5,10 +5,10 @@
  */
 
 import fs from 'fs/promises';
-import path, { dirname } from 'path';
-import { fileURLToPath } from 'url';
+import path from 'path';
 
 import { env } from '../../config/env.js';
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { createLogger } from '../../utils/logger.js';
 import { type Locale } from '../localization/types.js';
 import { GREENPT_STT_MODEL } from '../transcription/greenptListen.js';
@@ -20,9 +20,6 @@ import { transcribeWithGreenPT } from './greenptTranscriptionService.js';
 import { generateManualSubtitles } from './manualSubtitleGeneratorService.js';
 import { extractAudio } from './videoUploadService.js';
 import { transcribeWithVoxtral } from './voxtralTranscriptionService.js';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
 
 const log = createLogger('transcription');
 
@@ -142,7 +139,7 @@ async function transcribeVideoWithWords(
   try {
     log.debug(`Transkription Start - Modus: ${subtitlePreference}`);
 
-    const outputDir = path.join(__dirname, '../../uploads/transcriptions');
+    const outputDir = uploadsPath('transcriptions');
     await fs.mkdir(outputDir, { recursive: true });
     const audioPath = path.join(outputDir, `audio_${Date.now()}.mp3`);
 

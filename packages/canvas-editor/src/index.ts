@@ -35,6 +35,7 @@ export type {
   CanvasDesignService,
   CanvasVorlagenService,
   DesignPage,
+  EigeneVorlage,
   VorlagePage,
 } from './grueneratorHostServices';
 

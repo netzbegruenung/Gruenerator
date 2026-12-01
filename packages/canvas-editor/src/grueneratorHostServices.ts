@@ -35,6 +35,21 @@ export interface VorlagePage {
   state: Record<string, unknown>;
 }
 
+/** One of the viewer's own designs in the tab's „Meine": a Vorlage they saved, or a design they made. */
+export interface EigeneVorlage {
+  id: string;
+  kind: 'vorlage' | 'design';
+  titel: string;
+  /** The canvas format id; the tab shows only the document's. */
+  format: string;
+  /** Preview image; null leaves a plain tile with the title. */
+  thumb: string | null;
+  /** ISO time of the last change. */
+  updatedAt: string;
+  /** The design's pages, loaded when it is picked. */
+  compose: () => Promise<VorlagePage[]>;
+}
+
 /**
  * The host's pages behind the „Vorlagen" tab of a sharepic, each Vorlage
  * slide among them. `composeSeite` turns one into a page (needs the browser:
@@ -68,6 +83,11 @@ export interface CanvasVorlagenService {
   ) => Promise<VorlagePage[]>;
   /** Vorlagen saved as finished pages, for every format; the tab shows the document's. */
   listCanvas?: () => Promise<CanvasVorlage[]>;
+  /**
+   * The viewer's own saved Vorlagen and recent designs, for every format; the
+   * tab's „Meine" shows the document's. Without it the tab has no „Meine".
+   */
+  listMine?: () => Promise<EigeneVorlage[]>;
   /** The slide deck Vorlagen (Stile) of the viewer's country, for „Vorlage für alle Folien". */
   loadDeckVorlagen?: () => Promise<FolienVorlage[]>;
   /** The print Vorlagen of the viewer's country; their specs compose through `print.composePrint`. */

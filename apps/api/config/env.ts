@@ -147,6 +147,15 @@ const envSchema = z.object({
    * file under it is reproducible, so it can be deleted at any time.
    */
   THUMBNAIL_CACHE_DIR: z.string().optional(),
+  /**
+   * Wurzel aller Upload-Verzeichnisse (`shared-media`, `board-attachments`,
+   * `exports`, …). Standard: `apps/api/uploads`. Lokal teilen sich alle
+   * Worktrees eine Postgres-Datenbank; ohne gemeinsamen absoluten Pfad hier
+   * landet jede Datei im Worktree, dessen API sie angenommen hat, und die
+   * Zeile zeigt für jede andere API ins Leere (#4737). Gelesen wird nur über
+   * `config/uploadsRoot.ts`. Leer gilt als nicht gesetzt.
+   */
+  UPLOADS_DIR: z.string().optional(),
   ADMIN_TOKEN: z.string().optional(),
   // Comma-separated emails elevated to is_admin = true at session-parse time.
   // Runtime override — no DB write. Empty/unset → no overrides.

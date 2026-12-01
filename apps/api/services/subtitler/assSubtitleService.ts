@@ -6,17 +6,14 @@
 
 import fs from 'fs/promises';
 import path from 'path';
-import { fileURLToPath } from 'url';
 
 import { type SubtitleSegment } from '@gruenerator/contracts';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { type VideoMetadata } from '../../routes/subtitler/types.js';
 import { createLogger } from '../../utils/logger.js';
 import { sanitizeFilename } from '../../utils/validation/index.js';
 import { brandFontPath } from '../fonts/brandFonts.js';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 const log = createLogger('assSubtitle');
 
@@ -649,7 +646,7 @@ ${dialogueLines}`;
   }
 
   async createTempAssFile(assContent: string, uploadId: string): Promise<string> {
-    const tempDir = path.join(__dirname, '../../uploads/temp');
+    const tempDir = uploadsPath('temp');
     await fs.mkdir(tempDir, { recursive: true });
 
     const safeUploadId = sanitizeFilename(uploadId, 'unknown');

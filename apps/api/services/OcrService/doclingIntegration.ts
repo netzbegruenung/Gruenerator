@@ -22,6 +22,7 @@ import { fileURLToPath } from 'url';
 import { PDFDocument } from '@cantoo/pdf-lib';
 
 import { env } from '../../config/env.js';
+import { UPLOADS_ROOT } from '../../config/uploadsRoot.js';
 
 import type { ExtractionResult } from './types.js';
 
@@ -327,7 +328,7 @@ export async function extractPagesWithDocling(
 export async function extractTextWithDocling(filePath: string): Promise<ExtractionResult> {
   const allowedBases = [
     path.resolve(os.tmpdir()),
-    path.resolve(__dirname, '../../uploads'),
+    UPLOADS_ROOT,
     path.resolve(__dirname, '../../storage'),
   ];
   let safePath: string | null = null;

@@ -36,11 +36,11 @@ import {
   applyProfileDefaults,
 } from './PromptProcessor.js';
 
-import type { PRAgentRequest } from './PRAgent/types.js';
-import type { PromptAssemblyState } from './types/promptAssembly.js';
 import type { GenerationStatsService } from '../../database/services/GenerationStatsService/index.js';
 import type { AuthenticatedRequest } from '../../middleware/types.js';
 import type { WebSearchSource } from '../../utils/types/requestEnrichment.js';
+import type { PRAgentRequest } from './PRAgent/types.js';
+import type { PromptAssemblyState } from './types/promptAssembly.js';
 import type { Request, Response } from 'express';
 
 const log = createLogger('streamingProcessor');
@@ -257,8 +257,8 @@ export async function processGraphRequestStreaming(
      *  - litellm (GPT-OSS) has the native four-step dial → pass it through;
      *  - mistral is BINARY. `@ai-sdk/mistral` validates against
      *    `'high' | 'none'` and throws a ZodError on 'low'/'medium', so the
-     *    scale collapses exactly as `mistralReasoningOption` collapses it in
-     *    routes/chat/services/responseStreamingService.ts;
+     *    scale collapses here: `low` sends nothing, medium/high send `high`
+     *    (the chat policy has been plain on/off since #5494);
      *  - the other OpenAI-compat hosts (melious, cortecs, greenpt)
      *    take NO reasoning option here: their fetch wrappers pin
      *    `reasoning_effort: 'none'` (or the host ignores it). Sending one would
