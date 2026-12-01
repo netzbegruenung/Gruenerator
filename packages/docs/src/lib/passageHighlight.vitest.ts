@@ -116,6 +116,12 @@ describe('highlightPassages', () => {
     expect(marked(view)).toEqual(['Nimm snake_case und 5*3 und Code.']);
   });
 
+  it('strips single-star and underscore emphasis at the line start and mid-line', () => {
+    const { view, editor } = mount(p('Wir wollen mehr Radwege und mehr Busse.'));
+    highlightPassages(editor, ['*Wir* wollen _mehr Radwege_ und *mehr Busse*.']);
+    expect(marked(view)).toEqual(['Wir wollen mehr Radwege und mehr Busse.']);
+  });
+
   it('survives a sync that replaces the whole content with the same text', () => {
     // y-prosemirror applies remote updates by replacing the content; mapping
     // decorations through that would delete them all.

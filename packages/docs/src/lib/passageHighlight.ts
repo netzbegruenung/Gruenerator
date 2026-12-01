@@ -26,9 +26,10 @@ function passageLines(passage: string): string[] {
       line
         .replace(/^\s*(?:#{1,6}\s+|>\s*|[-*+]\s+|\d+[.)]\s+)/, '')
         // Only paired markers: `snake_case` and `5*3` are text, not emphasis.
-        .replace(/(\*\*|__|~~)(?=\S)(.+?)(?<=\S)\1/g, '$2')
-        .replace(/(?<![\w*])\*(?=[^\s*])(.+?)(?<=[^\s*])\*(?![\w*])/g, '$1')
-        .replace(/(?<!\w)_(?=[^\s_])(.+?)(?<=[^\s_])_(?!\w)/g, '$1')
+        .replace(/(\*\*|__|~~)(\S(?:.*?\S)?)\1/g, '$2')
+        // No lookbehind (Safari 15 target): the leading boundary is captured and put back.
+        .replace(/(^|[^\w*])\*([^\s*](?:.*?[^\s*])?)\*(?![\w*])/g, '$1$2')
+        .replace(/(^|\W)_([^\s_](?:.*?[^\s_])?)_(?!\w)/g, '$1$2')
         .replace(/`([^`]+)`/g, '$1')
         .replace(/\s+/g, ' ')
         .trim()
