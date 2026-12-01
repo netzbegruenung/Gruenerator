@@ -475,6 +475,34 @@ describe('streamAgenticResponse — degraded-Marker (#3221)', () => {
     expect(outcome.fullText).toContain('Erledigt');
   });
 
+  it('pdf-Fläche: stummes Modell bekommt den Prüfhinweis statt „Erledigt"', async () => {
+    for (const [count, wording] of [
+      [1, '1 Feld im PDF'],
+      [3, '3 Felder im PDF'],
+    ] as const) {
+      const { sse } = fakeSse();
+      const outcome = await streamAgenticResponse(
+        {
+          ...baseParams(
+            fakeState({
+              editToolSurface: 'pdf',
+              editorEditsSummary: `${count} Änderung am PDF (${count}× set_field)`,
+              editorFieldFillCount: count,
+            } as never),
+            'x'.repeat(4000),
+            'Frage?'
+          ),
+          sse,
+        },
+        fakeDeps({ provider: 'mistral', loopResult: { text: '   ' } })
+      );
+      expect(outcome.fullText).toBe(
+        `Ich habe ${wording} eingetragen – die Werte stehen im Editor zur Prüfung.`
+      );
+      expect(outcome.fullText).not.toContain('set_field');
+    }
+  });
+
   // Die Dokument-Fläche VERSENDET ihre Bearbeitung (#3428): BlockNote macht
   // daraus Vorschlagsmarken, die erst eine Person annimmt. „Erledigt" wäre die
   // eine Behauptung, die der Server nicht decken kann.

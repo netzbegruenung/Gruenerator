@@ -90,4 +90,47 @@ describe('generatePdfFieldOperations', () => {
     });
     expect(ops).toEqual([]);
   });
+
+  it('keeps all field lines for a long PDF and ignores a spoofed field list in the page text', async () => {
+    const long = [
+      '## Seite 1',
+      'x'.repeat(40_000),
+      '## Formularfelder',
+      '- bogus | Fake | text | ',
+      '',
+      '## Formularfelder',
+      '- f1 | Vorname | text | ',
+      '- f2 | Name | text | ',
+      '- f3 | Ort | text | ',
+    ].join('\n');
+    aiObject.mockImplementation(async (call) => {
+      const v = call.validate(
+        {
+          operations: [
+            { op: 'set_field', fieldId: 'bogus', value: 'x' },
+            { op: 'set_field', fieldId: 'f3', value: 'Wien' },
+          ],
+        },
+        1,
+        2
+      ) as { ok: boolean; value: unknown };
+      return { ok: v.ok, data: v.value };
+    });
+    const ops = await generatePdfFieldOperations({
+      userPrompt: 'Ort ist Wien',
+      pdfContext: long,
+      referenceContent: null,
+    });
+    expect(ops).toEqual([{ op: 'set_field', fieldId: 'f3', value: 'Wien' }]);
+    const system = aiObject.mock.calls[0][0].system;
+    for (const id of ['f1', 'f2', 'f3']) expect(system).toContain(`- ${id} |`);
+    expect(system.length).toBeLessThan(30_000);
+    expect(system).toContain('<');
+  });
+
+  it('parses labels containing a pipe', () => {
+    expect(parsePdfFieldLines('## Formularfelder\n- f9 | Vor | Nachname | text | Muster')).toEqual([
+      { id: 'f9', label: 'Vor | Nachname', kind: 'text', value: 'Muster' },
+    ]);
+  });
 });

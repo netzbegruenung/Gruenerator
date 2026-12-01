@@ -32,7 +32,8 @@ vi.mock('../../presentations/presentationAiService.js', () => ({
 }));
 
 const generatePdfFieldOperations = vi.fn<(o: unknown) => Promise<unknown>>();
-vi.mock('../services/pdfFieldFill.js', () => ({
+vi.mock('../services/pdfFieldFill.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/pdfFieldFill.js')>()),
   generatePdfFieldOperations: (o: unknown): Promise<unknown> => generatePdfFieldOperations(o),
 }));
 
@@ -308,6 +309,41 @@ describe('makeEditArtifactTool (sheet)', () => {
     expect(payload.surface).toBe('pdf');
     expect(payload.targetId).toBe('pdf-1');
     expect(editorOperationsEventSchema.safeParse(emitted!.payload).success).toBe(true);
+  });
+
+  it('pdf: logs the filled field ids and says so when the PDF has no fields', async () => {
+    generatePdfFieldOperations.mockResolvedValue([
+      { op: 'set_field', fieldId: 'f1', value: 'Anna' },
+    ]);
+    const withFields = sheetState({
+      editToolSurface: 'pdf',
+      currentDocument: {
+        id: 'pdf-1',
+        title: 'Antrag',
+        markdown: '## Seite 1\nx\n\n## Formularfelder\n- f1 | Vorname | text | ',
+        selectionText: null,
+      },
+    });
+    const c = ctx([], withFields);
+    await exec(makeEditArtifactTool(c)!, { instruction: 'Vorname Anna' });
+    expect(c.appliedOpsLog.join(' ')).toContain('f1');
+    expect(c.state.editorFieldFillCount).toBe(1);
+
+    generatePdfFieldOperations.mockClear();
+    const noFields = sheetState({
+      editToolSurface: 'pdf',
+      currentDocument: {
+        id: 'pdf-2',
+        title: 'Brief',
+        markdown: '## Seite 1\nText',
+        selectionText: null,
+      },
+    });
+    const out = (await exec(makeEditArtifactTool(ctx([], noFields))!, {
+      instruction: 'x',
+    })) as { note: string };
+    expect(out.note).toBe('Dieses PDF hat keine Formularfelder.');
+    expect(generatePdfFieldOperations).not.toHaveBeenCalled();
   });
 
   it('emits editor_operations and returns a lean summary on a planned edit', async () => {
