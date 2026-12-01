@@ -234,7 +234,7 @@ export function FieldsPanel({ documentId, ydoc, edits, readOnly }: SidebarPanelP
           const target = signing;
           setSigning(null);
           if (!target) return;
-          void signatureToStored(documentId, result)
+          void signatureToStored(documentId, result, target.box)
             .then((sig) => setSignature(ydoc, target.id, sig))
             .catch(async () => {
               const { toast } = await import('sonner');
