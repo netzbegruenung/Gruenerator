@@ -15,8 +15,8 @@ const ShareCanvasDialog = lazy(() =>
     default: m.ShareCanvasDialog,
   }))
 );
-const OfficeShareDialog = lazy(() =>
-  import('../docs/OfficeShareDialog').then((m) => ({ default: m.OfficeShareDialog }))
+const ChatOfficeShareDialog = lazy(() =>
+  import('./ChatOfficeShareDialog').then((m) => ({ default: m.ChatOfficeShareDialog }))
 );
 
 let openShare: ((target: ArtifactShareTarget) => void) | null = null;
@@ -49,7 +49,7 @@ export function ArtifactShareBridge() {
           }}
         />
       ) : (
-        <OfficeShareDialog
+        <ChatOfficeShareDialog
           target={{
             id: target.documentId,
             title: target.title,
