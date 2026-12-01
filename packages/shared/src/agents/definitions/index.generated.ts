@@ -1108,6 +1108,7 @@ export const SYSTEM_AGENT_DEFINITIONS = [
     ],
     hiddenFromInventory: true,
     iconKey: 'file-text',
+    audience: 'all',
     localized: {
       'de-AT': {
         openingQuestions: [

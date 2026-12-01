@@ -31,6 +31,7 @@ localized:
       - Füll das Formular mit meinen Angaben aus
       - Welche Felder fehlen noch?
 locale: de-DE
+audience: all
 author: Grünerator
 enabledTools:
   - gruenerator_search
