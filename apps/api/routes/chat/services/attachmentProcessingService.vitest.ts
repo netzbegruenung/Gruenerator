@@ -36,6 +36,39 @@ const pdf = (over: { name?: string; data?: string; isImage?: boolean } = {}) => 
   isImage: over.isImage ?? false,
 });
 
+describe('processAttachments — Tabellen aus einem PDF (#6174)', () => {
+  beforeEach(() => {
+    mockReadFormFields.mockReset().mockResolvedValue([]);
+  });
+
+  it('legt neben das PDF eine CSV mit Bytes, die tabelle_auswerten rechnen kann', async () => {
+    mockExtract.mockReset().mockResolvedValue({
+      pageCount: 2,
+      text:
+        '## Seite 1\n\n# Umfrage\n\n| ID | Antwort |\n| --- | --- |\n| 1 | ja |\n| 2 | nein |\n\n' +
+        '## Seite 2\n\n| ID | Antwort |\n| --- | --- |\n| 3 | ja |',
+    });
+
+    const { processedMeta, turnMaterial } = await processAttachments(
+      [pdf({ name: 'Umfrage.pdf' })],
+      'req-1'
+    );
+
+    const csv = processedMeta.find((m) => m.name === 'Umfrage (Tabelle).csv');
+    expect(csv?.mimeType).toBe('text/csv');
+    expect(csv?.extractedText).toBe('ID,Antwort\n1,ja\n2,nein\n3,ja\n');
+    expect(Buffer.from(csv?.fileData ?? '', 'base64').toString('utf-8')).toBe(csv?.extractedText);
+    // Der Text steht schon im PDF-Abschnitt — kein zweites Mal im Material.
+    expect(turnMaterial).toHaveLength(1);
+  });
+
+  it('legt ohne Datentabelle nichts dazu', async () => {
+    mockExtract.mockReset().mockResolvedValue({ text: 'Nur Fliesstext.', pageCount: 1 });
+    const { processedMeta } = await processAttachments([pdf()], 'req-1');
+    expect(processedMeta).toHaveLength(1);
+  });
+});
+
 describe('processAttachments — pdfFormCandidates', () => {
   beforeEach(() => {
     mockExtract.mockReset().mockResolvedValue({ text: 'Inhalt', pageCount: 1 });

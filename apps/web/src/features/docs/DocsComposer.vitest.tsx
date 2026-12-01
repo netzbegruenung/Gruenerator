@@ -131,9 +131,11 @@ describe('DocsComposer — Importieren über das Plus-Menü', () => {
     );
 
     await user.click(screen.getByRole('button', { name: 'Importieren' }));
-    await user.click(await screen.findByText('Tabelle importieren …'));
+    // Dokumente, Tabellen und Boards laufen über einen Eintrag; der Dialog erkennt die Datei.
+    expect(screen.queryByText('Tabelle importieren …')).not.toBeInTheDocument();
+    await user.click(await screen.findByText('Datei importieren …'));
 
-    expect(onImport).toHaveBeenCalledWith('sheet');
+    expect(onImport).toHaveBeenCalledWith('file');
   });
 
   it('hides the plus button where imports are off', () => {

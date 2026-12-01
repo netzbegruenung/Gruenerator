@@ -1,14 +1,5 @@
-import { docImportResponseSchema, docsErrorSchema } from '@gruenerator/contracts';
 import { useDocsAdapter } from '@gruenerator/docs';
-import {
-  Button,
-  cn,
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@gruenerator/ui';
+import { cn } from '@gruenerator/ui';
 import {
   type WolkeFileItem,
   getFileIcon,
@@ -16,30 +7,27 @@ import {
   useShareLinks,
   useWolkeBrowse,
 } from '@gruenerator/wolke';
-import { useCallback, useRef, useState } from 'react';
-import { FiAlertCircle, FiArrowLeft, FiChevronRight, FiFile, FiFolder } from 'react-icons/fi';
+import { useCallback, useState } from 'react';
+import { FiAlertCircle, FiArrowLeft, FiChevronRight, FiFolder } from 'react-icons/fi';
 
-interface WolkeImportModalProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+import { DOCUMENT_IMPORT_EXTENSIONS, importDocumentFromWolke } from './importDocument';
+
+interface WolkeImportPanelProps {
+  /** Meldet, solange eine Datei verarbeitet wird — der Dialog sperrt dann das Schließen. */
+  onBusyChange: (busy: boolean) => void;
+  onImported: (documentId: string) => void;
 }
 
-const IMPORTABLE_EXTENSIONS = new Set([
-  '.pdf',
-  '.docx',
-  '.doc',
-  '.odt',
-  '.pptx',
-  '.txt',
-  '.md',
-  '.markdown',
-]);
+const IMPORTABLE_EXTENSIONS = new Set<string>(DOCUMENT_IMPORT_EXTENSIONS);
 
-export default function WolkeImportModal({ open, onOpenChange }: WolkeImportModalProps) {
+/**
+ * „Aus Wolke" im Import-Dialog: Verbindung wählen, Ordner durchsuchen, Datei
+ * anklicken. Der Server holt die Datei und legt ein Dokument an (OCR wie beim
+ * Upload). Tabellen und Boards nimmt die Wolke noch nicht an.
+ */
+export function WolkeImportPanel({ onBusyChange, onImported }: WolkeImportPanelProps) {
   const adapter = useDocsAdapter();
-  const { data: shareLinks = [], isLoading: isLoadingLinks } = useShareLinks({
-    enabled: open,
-  });
+  const { data: shareLinks = [], isLoading: isLoadingLinks } = useShareLinks({ enabled: true });
 
   const [selectedShareLinkId, setSelectedShareLinkId] = useState<string | null>(null);
   const [isImporting, setIsImporting] = useState(false);
@@ -48,149 +36,113 @@ export default function WolkeImportModal({ open, onOpenChange }: WolkeImportModa
   const activeShareLinks = shareLinks.filter((l) => l.is_active);
   const selectedShareLink = activeShareLinks.find((l) => l.id === selectedShareLinkId);
 
+  const setBusy = useCallback(
+    (busy: boolean) => {
+      setIsImporting(busy);
+      onBusyChange(busy);
+    },
+    [onBusyChange]
+  );
+
   const handleFileSelect = useCallback(
     async (file: WolkeFileItem) => {
       if (!selectedShareLinkId) return;
-      setIsImporting(true);
+      setBusy(true);
       setError(null);
-
       try {
-        const response = await adapter.fetch(`${adapter.getApiBaseUrl()}/docs/from-wolke`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            shareLinkId: selectedShareLinkId,
-            filePath: file.path,
-            fileName: file.name,
-          }),
+        const documentId = await importDocumentFromWolke(adapter, {
+          shareLinkId: selectedShareLinkId,
+          filePath: file.path,
+          fileName: file.name,
         });
-
-        if (!response.ok) {
-          const errParsed = docsErrorSchema.safeParse(
-            await response.json().catch(() => ({ error: 'Import fehlgeschlagen' }))
-          );
-          throw new Error(errParsed.success ? errParsed.data.error : `HTTP ${response.status}`);
-        }
-
-        const { documentId } = docImportResponseSchema.parse(await response.json());
-        onOpenChange(false);
-        adapter.navigateToDocument(documentId);
+        onImported(documentId);
       } catch (err) {
         setError((err as Error).message);
-        setIsImporting(false);
+      } finally {
+        setBusy(false);
       }
     },
-    [adapter, selectedShareLinkId, onOpenChange]
-  );
-
-  const handleOpenChange = useCallback(
-    (next: boolean) => {
-      if (!next) {
-        setSelectedShareLinkId(null);
-        setError(null);
-      }
-      onOpenChange(next);
-    },
-    [onOpenChange]
+    [adapter, selectedShareLinkId, onImported, setBusy]
   );
 
   return (
-    <Dialog open={open} onOpenChange={isImporting ? undefined : handleOpenChange}>
-      <DialogContent className="sm:max-w-[36rem] bg-background-pure">
-        <DialogHeader>
-          <DialogTitle>Aus Wolke importieren</DialogTitle>
-        </DialogHeader>
+    <div className="flex flex-col gap-4">
+      {error && (
+        <div className="flex items-center gap-2 rounded-md px-3 py-2 text-sm bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-400">
+          <FiAlertCircle className="shrink-0" />
+          {error}
+        </div>
+      )}
 
-        {error && (
-          <div className="flex items-center gap-2 rounded-md px-3 py-2 text-sm bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-400">
-            <FiAlertCircle className="shrink-0" />
-            {error}
-          </div>
-        )}
-
-        <div className="flex flex-col gap-4">
-          {isLoadingLinks ? (
-            <div className="flex items-center justify-center py-8">
-              <div className="h-5 w-5 animate-spin rounded-full border-2 border-grey-300 border-t-primary-600" />
-              <span className="ml-2 text-sm text-grey-500">Wolke-Verbindungen werden geladen…</span>
-            </div>
-          ) : activeShareLinks.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 py-8 text-center">
-              <span className="text-sm text-grey-500">Keine Wolke-Verbindungen vorhanden.</span>
-              <span className="text-xs text-grey-400">
-                Richte eine Verbindung in den Einstellungen ein.
-              </span>
-            </div>
-          ) : !selectedShareLinkId ? (
-            <div className="flex flex-col gap-1">
-              <span className="text-sm text-grey-500">Wolke-Verbindung auswählen:</span>
-              {activeShareLinks.map((link) => (
-                <button
-                  key={link.id}
-                  type="button"
-                  onClick={() => setSelectedShareLinkId(link.id)}
-                  className="flex items-center gap-2 rounded-lg border border-grey-200 px-3 py-2.5 text-left transition-colors hover:bg-grey-50 dark:border-grey-700 dark:hover:bg-grey-800"
-                >
-                  <FiFolder className="shrink-0 text-primary-600" />
-                  <div>
-                    <span className="text-sm font-medium text-foreground">
-                      {link.label || 'Wolke-Verbindung'}
-                    </span>
-                    {link.base_url && (
-                      <span className="block text-xs text-grey-500">{link.base_url}</span>
-                    )}
-                  </div>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="flex flex-col gap-3">
-              <div className="flex items-center justify-between">
+      {isLoadingLinks ? (
+        <div className="flex items-center justify-center py-8">
+          <div className="h-5 w-5 animate-spin rounded-full border-2 border-grey-300 border-t-primary-600" />
+          <span className="ml-2 text-sm text-grey-500">Wolke-Verbindungen werden geladen…</span>
+        </div>
+      ) : activeShareLinks.length === 0 ? (
+        <div className="flex flex-col items-center gap-2 py-8 text-center">
+          <span className="text-sm text-grey-500">Keine Wolke-Verbindungen vorhanden.</span>
+          <span className="text-xs text-grey-400">
+            Richte eine Verbindung in den Einstellungen ein.
+          </span>
+        </div>
+      ) : !selectedShareLinkId ? (
+        <div className="flex flex-col gap-1">
+          <span className="text-sm text-grey-500">Wolke-Verbindung auswählen:</span>
+          {activeShareLinks.map((link) => (
+            <button
+              key={link.id}
+              type="button"
+              onClick={() => setSelectedShareLinkId(link.id)}
+              className="flex items-center gap-2 rounded-lg border border-grey-200 px-3 py-2.5 text-left transition-colors hover:bg-grey-50 dark:border-grey-700 dark:hover:bg-grey-800"
+            >
+              <FiFolder className="shrink-0 text-primary-600" />
+              <div>
                 <span className="text-sm font-medium text-foreground">
-                  {selectedShareLink?.label || 'Wolke'}
+                  {link.label || 'Wolke-Verbindung'}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedShareLinkId(null);
-                    setError(null);
-                  }}
-                  className="text-xs text-primary-600 hover:text-primary-700 dark:text-primary-400"
-                >
-                  Andere Verbindung
-                </button>
+                {link.base_url && (
+                  <span className="block text-xs text-grey-500">{link.base_url}</span>
+                )}
               </div>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-medium text-foreground">
+              {selectedShareLink?.label || 'Wolke'}
+            </span>
+            <button
+              type="button"
+              disabled={isImporting}
+              onClick={() => {
+                setSelectedShareLinkId(null);
+                setError(null);
+              }}
+              className="text-xs text-primary-600 hover:text-primary-700 dark:text-primary-400"
+            >
+              Andere Verbindung
+            </button>
+          </div>
 
-              <div className="max-h-[360px] overflow-y-auto rounded-lg border border-grey-200 p-2 dark:border-grey-700">
-                <WolkeFileBrowser
-                  shareLinkId={selectedShareLinkId}
-                  onFileSelect={handleFileSelect}
-                  disabled={isImporting}
-                />
-              </div>
+          <div className="max-h-[360px] overflow-y-auto rounded-lg border border-grey-200 p-2 dark:border-grey-700">
+            <WolkeFileBrowser
+              shareLinkId={selectedShareLinkId}
+              onFileSelect={(file) => void handleFileSelect(file)}
+              disabled={isImporting}
+            />
+          </div>
 
-              {isImporting && (
-                <p className="text-center text-xs text-grey-400">
-                  Die Datei wird per OCR verarbeitet — das kann einige Sekunden dauern…
-                </p>
-              )}
-            </div>
+          {isImporting && (
+            <p className="text-center text-xs text-grey-400">
+              Die Datei wird per OCR verarbeitet — das kann einige Sekunden dauern…
+            </p>
           )}
         </div>
-
-        {selectedShareLinkId && (
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => handleOpenChange(false)}
-              disabled={isImporting}
-            >
-              Abbrechen
-            </Button>
-          </DialogFooter>
-        )}
-      </DialogContent>
-    </Dialog>
+      )}
+    </div>
   );
 }
 
