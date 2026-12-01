@@ -76,6 +76,7 @@ export function readPdfEdits(ydoc: Y.Doc): { edits: PdfEdits; dropped: number } 
   };
 
   const pages = readArray<PdfPageRef>(PDF_YDOC_KEYS.pages, (v) => pdfPageRefSchema.safeParse(v));
+  if (pages.length === 0) return null;
   const pageIds = new Set(pages.map((p) => p.id));
   const onKnownPage = <T extends { pageId: string }>(list: T[]): T[] =>
     list.filter((e) => {
