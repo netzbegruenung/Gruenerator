@@ -1,0 +1,81 @@
+import { readPdfEdits, type PdfItem } from '@gruenerator/contracts';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { axe, renderWithProviders, screen } from '../../test-utils';
+
+import { addItem } from './pdfMutations';
+import { usePdfUiStore } from './pdfUiStore';
+import { PropertiesPanel } from './PropertiesPanel';
+import { PAGE_ID, seededDoc } from './testFixtures';
+import { usePdfEdits } from './usePdfEdits';
+
+import type * as Y from 'yjs';
+
+function Panel({ ydoc }: { ydoc: Y.Doc }) {
+  const edits = usePdfEdits(ydoc);
+  if (!edits) return null;
+  return <PropertiesPanel documentId="d" ydoc={ydoc} edits={edits} readOnly={false} />;
+}
+
+const text = (id: string): PdfItem => ({
+  type: 'text',
+  id,
+  pageId: PAGE_ID,
+  box: { x: 10, y: 10, w: 100, h: 24 },
+  text: 'Hallo',
+  fontSize: 14,
+  bold: false,
+  italic: false,
+  underline: false,
+  color: '#000000',
+});
+
+const items = (doc: Y.Doc) => readPdfEdits(doc)?.edits.items ?? [];
+
+beforeEach(() => usePdfUiStore.getState().reset());
+
+describe('PropertiesPanel', () => {
+  it('explains the empty state', () => {
+    renderWithProviders(<Panel ydoc={seededDoc()} />);
+    expect(
+      screen.getByText(
+        'Nichts ausgewählt. Klick ein Element auf der Seite an oder wähl oben ein Werkzeug.'
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('changes bold and brings the item to the front', async () => {
+    const doc = seededDoc();
+    addItem(doc, text('a'));
+    addItem(doc, text('b'));
+    usePdfUiStore.getState().setSelection(['a']);
+    const { user } = renderWithProviders(<Panel ydoc={doc} />);
+    await user.click(await screen.findByRole('button', { name: 'Fett' }));
+    expect(items(doc)[0]).toMatchObject({ id: 'a', bold: true });
+    await user.click(screen.getByRole('button', { name: 'Nach vorn' }));
+    expect(items(doc).map((i) => i.id)).toEqual(['b', 'a']);
+    await user.click(screen.getByRole('button', { name: 'Nach hinten' }));
+    expect(items(doc).map((i) => i.id)).toEqual(['a', 'b']);
+  });
+
+  it('duplicates 10 pt away and deletes', async () => {
+    const doc = seededDoc();
+    addItem(doc, text('a'));
+    usePdfUiStore.getState().setSelection(['a']);
+    const { user } = renderWithProviders(<Panel ydoc={doc} />);
+    await user.click(await screen.findByRole('button', { name: 'Duplizieren' }));
+    expect(items(doc)).toHaveLength(2);
+    expect(items(doc)[1]).toMatchObject({ box: { x: 20, y: 20 } });
+    await user.click(screen.getByRole('button', { name: 'Löschen' }));
+    expect(items(doc)).toHaveLength(1);
+  });
+
+  it('passes axe with a text item selected', async () => {
+    const doc = seededDoc();
+    addItem(doc, text('a'));
+    usePdfUiStore.getState().setSelection(['a']);
+    const { container } = renderWithProviders(<Panel ydoc={doc} />);
+    await screen.findByText('Schrift');
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
