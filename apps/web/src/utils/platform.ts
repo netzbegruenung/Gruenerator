@@ -36,6 +36,21 @@ const EMBEDDED =
 
 export const isEmbedded = (): boolean => EMBEDDED;
 
+/**
+ * True when the chat's docked artifact panel shows this page in an iframe —
+ * `ArtifactPanel` appends `?embedded=true` to every editor route it docks.
+ * The panel already carries title and close, so the page drops whatever leads
+ * out of it (back buttons, the floating feedback launcher). Read once at
+ * import, for the same reason as `EMBEDDED` above. Kept apart from it:
+ * `embedded=1` also changes auth and login redirects for the mobile WebView,
+ * which a same-origin iframe in the web app must not inherit.
+ */
+const INLINE_EMBED =
+  typeof window !== 'undefined' &&
+  new URLSearchParams(window.location.search).get('embedded') === 'true';
+
+export const isInlineEmbed = (): boolean => INLINE_EMBED;
+
 export type AppContext = 'web' | 'desktop';
 
 export const getAppContext = (): AppContext => {
