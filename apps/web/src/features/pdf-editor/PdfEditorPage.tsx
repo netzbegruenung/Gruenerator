@@ -8,7 +8,7 @@ import {
 import { lazyWithRetry, useUpdateDocument } from '@gruenerator/docs';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { EditorTopBar } from '@gruenerator/shared/components/EditorTopBar';
-import { Skeleton } from '@gruenerator/ui';
+import { Button, Skeleton } from '@gruenerator/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiCornerUpLeft, FiCornerUpRight, FiDownload, FiShare2 } from 'react-icons/fi';
@@ -239,17 +239,23 @@ export default function PdfEditorPage() {
               <CollaboratorAvatars collaborators={collaborators} />
             </span>
             {hasFields && !readOnly && (
-              <div role="group" aria-label="Modus" className="flex items-center gap-1">
+              <div
+                role="group"
+                aria-label="Modus"
+                className="flex items-center overflow-hidden rounded-md border border-grey-200 dark:border-grey-700"
+              >
                 {(['edit', 'fill'] as const).map((m) => (
-                  <button
+                  <Button
                     key={m}
                     type="button"
-                    className={`glass-btn ${effectiveMode === m ? 'active' : ''}`}
+                    variant={effectiveMode === m ? 'default' : 'ghost'}
+                    size="sm"
+                    className="rounded-none"
                     aria-pressed={effectiveMode === m}
                     onClick={() => setMode(m)}
                   >
                     {m === 'edit' ? 'Bearbeiten' : 'Ausfüllen'}
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
@@ -320,21 +326,22 @@ export default function PdfEditorPage() {
               <div
                 role="toolbar"
                 aria-label="Werkzeuge"
-                className="flex items-center gap-1 px-md py-xs border-b border-grey-200 dark:border-grey-700 bg-background"
+                className="flex flex-wrap items-center gap-1 px-md py-xs border-b border-grey-200 dark:border-grey-700 bg-background"
               >
                 {[...pdfTools]
                   .sort((a, b) => a.order - b.order)
                   .filter((t) => t.mode === effectiveMode)
                   .map((t) => (
-                    <button
+                    <Button
                       key={t.id}
                       type="button"
-                      className={`glass-btn ${tool === t.id ? 'active' : ''}`}
+                      variant={tool === t.id ? 'default' : 'outline'}
+                      size="sm"
                       aria-pressed={tool === t.id}
                       onClick={() => setTool(t.id)}
                     >
                       {t.label}
-                    </button>
+                    </Button>
                   ))}
               </div>
             )}

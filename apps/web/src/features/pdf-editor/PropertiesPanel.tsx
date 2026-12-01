@@ -1,4 +1,5 @@
 import { type PdfItem } from '@gruenerator/contracts';
+import { Button } from '@gruenerator/ui';
 
 import { duplicateItem, moveItemZ, removeItem, updateItem } from './mutations/items';
 import { usePdfItemUiStore, type PdfShapeKind } from './pdfItemUiStore';
@@ -28,7 +29,6 @@ const colorOf = (item: PdfItem): string | null => {
 
 const section = 'flex flex-col gap-xs py-sm border-b border-grey-200 dark:border-grey-700';
 const heading = 'text-xs font-semibold uppercase tracking-wide text-grey-600 dark:text-grey-400';
-const control = 'glass-btn';
 
 /** Properties of the selected items (Variante C). */
 export function PropertiesPanel({ ydoc, edits, readOnly }: SidebarPanelProps) {
@@ -53,9 +53,10 @@ export function PropertiesPanel({ ydoc, edits, readOnly }: SidebarPanelProps) {
     return (
       <div data-pdfe-keep-selection className="px-md flex flex-col">
         <section className={section}>
-          <button
+          <Button
             type="button"
-            className={control}
+            variant="outline"
+            size="sm"
             disabled={readOnly}
             onClick={() => {
               items.forEach((i) => removeItem(ydoc, i.id));
@@ -63,7 +64,7 @@ export function PropertiesPanel({ ydoc, edits, readOnly }: SidebarPanelProps) {
             }}
           >
             Löschen
-          </button>
+          </Button>
         </section>
       </div>
     );
@@ -106,10 +107,11 @@ export function PropertiesPanel({ ydoc, edits, readOnly }: SidebarPanelProps) {
                 ['underline', 'U', 'Unterstrichen'],
               ] as const
             ).map(([key, short, label]) => (
-              <button
+              <Button
                 key={key}
                 type="button"
-                className={`${control} ${firstText[key] ? 'active' : ''}`}
+                variant={firstText[key] ? 'default' : 'outline'}
+                size="icon-sm"
                 aria-pressed={firstText[key]}
                 aria-label={label}
                 disabled={readOnly}
@@ -119,7 +121,7 @@ export function PropertiesPanel({ ydoc, edits, readOnly }: SidebarPanelProps) {
                 }}
               >
                 {short}
-              </button>
+              </Button>
             ))}
           </div>
         </section>
@@ -200,30 +202,33 @@ export function PropertiesPanel({ ydoc, edits, readOnly }: SidebarPanelProps) {
           Anordnen
         </h3>
         <div className="flex gap-xs">
-          <button
+          <Button
             type="button"
-            className={control}
+            variant="outline"
+            size="sm"
             disabled={readOnly}
             onClick={() => apply((i) => moveItemZ(ydoc, i.id, 'front'))}
           >
             Nach vorn
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className={control}
+            variant="outline"
+            size="sm"
             disabled={readOnly}
             onClick={() => apply((i) => moveItemZ(ydoc, i.id, 'back'))}
           >
             Nach hinten
-          </button>
+          </Button>
         </div>
       </section>
 
       <section className={section}>
         <div className="flex gap-xs">
-          <button
+          <Button
             type="button"
-            className={control}
+            variant="outline"
+            size="sm"
             disabled={readOnly}
             onClick={() => {
               const copies = items
@@ -233,10 +238,11 @@ export function PropertiesPanel({ ydoc, edits, readOnly }: SidebarPanelProps) {
             }}
           >
             Duplizieren
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className={control}
+            variant="outline"
+            size="sm"
             disabled={readOnly}
             onClick={() => {
               apply((i) => removeItem(ydoc, i.id));
@@ -244,7 +250,7 @@ export function PropertiesPanel({ ydoc, edits, readOnly }: SidebarPanelProps) {
             }}
           >
             Löschen
-          </button>
+          </Button>
         </div>
       </section>
     </div>
