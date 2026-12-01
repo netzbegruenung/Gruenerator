@@ -45,10 +45,19 @@ const itemBase = { id: z.string().min(1).max(64), pageId: z.string().uuid() };
 const lineWidth = z.number().min(0.5).max(20);
 const rectsSchema = z.array(pdfBoxSchema).min(1).max(200);
 // A redaction needs an area: a zero-width or zero-height rect blacks out nothing.
-const redactRectsSchema = z
-  .array(pdfBoxSchema.extend({ w: z.number().positive(), h: z.number().positive() }))
-  .min(1)
-  .max(200);
+// Such rects are dropped, never the whole item — rejecting the item would also lose
+// its valid rects, and the text under them would stay in the export.
+const hasArea = (r: unknown) =>
+  !(typeof r === 'object' && r !== null && 'w' in r && 'h' in r) ||
+  !(typeof r.w === 'number' && typeof r.h === 'number') ||
+  (r.w > 0 && r.h > 0);
+const redactRectsSchema = z.preprocess(
+  (rects) => (Array.isArray(rects) ? rects.filter(hasArea) : rects),
+  z
+    .array(pdfBoxSchema.extend({ w: z.number().positive(), h: z.number().positive() }))
+    .min(1)
+    .max(200)
+);
 
 export const pdfItemSchema = z.discriminatedUnion('type', [
   z.object({
