@@ -28,6 +28,7 @@ export {
 // die App unter der Statuszeile der laufenden Antwort.
 export {
   useArtifactLiveStore,
+  useArtifactPanelExpanded,
   type ResearchLogArtifact,
   type ResearchLogStep,
 } from './stores/artifactLiveStore';
@@ -45,6 +46,7 @@ export {
   useChatConfigStore,
   useChatFetch,
   useChatEndpoints,
+  type ArtifactShareTarget,
   type ChatConfig,
   type ChatVoice,
   type ChatVoiceThread,
