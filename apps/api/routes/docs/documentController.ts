@@ -74,7 +74,7 @@ router.post('/:id/duplicate', async (req: Request, res: Response) => {
       return res.status(403).json({ error: 'Access denied' });
     }
 
-    const newTitle = `${original.title} (Copy)`;
+    const newTitle = `${original.title} (Kopie)`;
     const duplicatedContent = ensureHtml(original.content || '');
     const newDoc = (await db.query(
       `INSERT INTO collaborative_documents

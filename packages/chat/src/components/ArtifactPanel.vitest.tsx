@@ -5,7 +5,7 @@
  * no blank sandboxed iframe. The HTML branch must stay exactly as it was.
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useArtifactLiveStore } from '../stores/artifactLiveStore';
@@ -14,7 +14,7 @@ import { useChatConfigStore } from '../stores/chatConfigStore';
 import { ArtifactPanel } from './ArtifactPanel';
 
 afterEach(() => {
-  useChatConfigStore.setState({ openArtifactShare: undefined });
+  useChatConfigStore.setState({ openArtifactShare: undefined, copyArtifactLink: undefined });
   useArtifactLiveStore.getState().setActiveArtifact(null);
 });
 
@@ -138,5 +138,232 @@ describe('ArtifactPanel', () => {
         subtype: 'sheets',
       });
     });
+  });
+
+  describe('PDF and explainable documents', () => {
+    it('keeps a #fragment after the embedded flag', () => {
+      useArtifactLiveStore.getState().setActiveArtifact({
+        id: 'document-e1',
+        type: 'document',
+        subtype: 'explainable',
+        title: 'X',
+        url: '/erklaert/x#a',
+        documentId: 'e1',
+      } as never);
+      const { container } = render(<ArtifactPanel />);
+
+      expect(container.querySelector('iframe')).toHaveAttribute(
+        'src',
+        '/erklaert/x?embedded=true#a'
+      );
+    });
+
+    it('toasts when the PDF new-tab action finds the asset gone', async () => {
+      const notify = vi.fn();
+      useChatConfigStore.setState({
+        notify,
+        fetch: vi.fn().mockResolvedValue({ ok: false, status: 404 }) as never,
+      });
+      vi.stubGlobal('open', vi.fn().mockReturnValue(null));
+      useArtifactLiveStore.getState().setActiveArtifact({
+        id: 'document-y.pdf',
+        type: 'document',
+        subtype: 'pdf',
+        title: 'Weg',
+        url: '/api/y.pdf',
+        documentId: 'y.pdf',
+      } as never);
+      render(<ArtifactPanel />);
+
+      fireEvent.click(screen.getByRole('button', { name: /In neuem Tab öffnen/ }));
+
+      await waitFor(() =>
+        expect(notify).toHaveBeenCalledWith('error', 'PDF nicht mehr verfügbar', undefined)
+      );
+      useChatConfigStore.setState({ notify: undefined });
+      vi.unstubAllGlobals();
+    });
+
+    it('docks an explainable as an embedded iframe', () => {
+      useArtifactLiveStore.getState().setActiveArtifact({
+        id: 'document-e1',
+        type: 'document',
+        subtype: 'explainable',
+        title: 'Schwammstadt',
+        url: '/erklaert/schwammstadt-abc123',
+        documentId: 'e1',
+      } as never);
+      const { container } = render(<ArtifactPanel />);
+
+      const src = container.querySelector('iframe')?.getAttribute('src') ?? '';
+      expect(src.endsWith('?embedded=true')).toBe(true);
+      expect(src.startsWith('/erklaert/schwammstadt-abc123')).toBe(true);
+    });
+
+    it('docks a PDF as a blob viewer and offers no share action', async () => {
+      const open = vi.fn();
+      useChatConfigStore.setState({
+        openArtifactShare: open,
+        fetch: vi.fn().mockResolvedValue({
+          ok: true,
+          blob: () => Promise.resolve(new Blob(['%PDF'], { type: 'application/pdf' })),
+        }) as unknown as typeof globalThis.fetch,
+      });
+      vi.stubGlobal('URL', { ...URL, createObjectURL: () => 'blob:pdf', revokeObjectURL: vi.fn() });
+      useArtifactLiveStore.getState().setActiveArtifact({
+        id: 'document-x.pdf',
+        type: 'document',
+        subtype: 'pdf',
+        title: 'Fact Sheet',
+        url: '/api/chat-service/compute-assets/x.pdf',
+        documentId: 'x.pdf',
+      } as never);
+      render(<ArtifactPanel />);
+
+      expect(await screen.findByTitle('Fact Sheet')).toHaveAttribute('src', 'blob:pdf');
+      expect(screen.getByRole('button', { name: /In neuem Tab öffnen/ })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Teilen/ })).toBeNull();
+      vi.unstubAllGlobals();
+    });
+  });
+});
+
+describe('Exportieren und Link kopieren', () => {
+  const open = (subtype: string) => {
+    useArtifactLiveStore.getState().setActiveArtifact({
+      id: 'd-1',
+      type: 'document',
+      subtype,
+      title: 'Titel',
+      url: '/office/abc',
+      documentId: 'abc',
+    } as never);
+    const view = render(<ArtifactPanel />);
+    fireEvent.keyDown(screen.getByRole('button', { name: /Titel/ }), { key: 'Enter' });
+    return view;
+  };
+  const openExport = () =>
+    fireEvent.keyDown(screen.getByRole('menuitem', { name: /Exportieren/ }), { key: 'ArrowRight' });
+
+  it('posts the export command to the iframe, own origin only', async () => {
+    const view = open('docs');
+    const iframe = view.container.querySelector('iframe')!;
+    const post = vi.spyOn(iframe.contentWindow!, 'postMessage');
+    openExport();
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Als Word (.docx)' }));
+    expect(post).toHaveBeenCalledWith(
+      { source: 'gruenerator-artifact-panel', command: 'export', format: 'docx' },
+      window.location.origin
+    );
+    expect(screen.queryByRole('menuitem', { name: 'Als Excel (.xlsx)' })).toBeNull();
+  });
+
+  it('tells the iframe to refresh its meta after the title changes, not on open', () => {
+    const view = open('docs');
+    const iframe = view.container.querySelector('iframe')!;
+    const post = vi.spyOn(iframe.contentWindow!, 'postMessage');
+    expect(post).not.toHaveBeenCalled();
+    act(() => {
+      useArtifactLiveStore.setState((state) => ({
+        activeArtifact: state.activeArtifact && { ...state.activeArtifact, title: 'Neu' },
+      }));
+    });
+    expect(post).toHaveBeenCalledWith(
+      { source: 'gruenerator-artifact-panel', command: 'refresh_meta' },
+      window.location.origin
+    );
+  });
+
+  it('has no Exportieren when the document is not rendered in the iframe', () => {
+    useArtifactLiveStore.getState().setActiveArtifact({
+      id: 'd-2',
+      type: 'document',
+      subtype: 'docs',
+      title: 'Titel',
+      url: 'https://evil.example/office/abc',
+      documentId: 'abc',
+    } as never);
+    render(<ArtifactPanel />);
+    fireEvent.keyDown(screen.getByRole('button', { name: /Titel/ }), { key: 'Enter' });
+    expect(screen.queryByRole('menuitem', { name: /Exportieren/ })).toBeNull();
+  });
+
+  it('offers only Excel for a sheet', async () => {
+    open('sheets');
+    openExport();
+    expect(await screen.findByRole('menuitem', { name: 'Als Excel (.xlsx)' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Als PDF' })).toBeNull();
+  });
+
+  it('lists „Als PDF“ next to Word for a document', async () => {
+    open('docs');
+    openExport();
+    expect(await screen.findByRole('menuitem', { name: 'Als PDF' })).toBeInTheDocument();
+  });
+
+  it('has no „Link kopieren“ without the host callback, and calls it with one', () => {
+    const { unmount } = open('docs');
+    expect(screen.queryByRole('menuitem', { name: /Link kopieren/ })).toBeNull();
+    unmount();
+    const copy = vi.fn(async () => true);
+    useChatConfigStore.setState({ copyArtifactLink: copy });
+    open('docs');
+    fireEvent.click(screen.getByRole('menuitem', { name: /Link kopieren/ }));
+    expect(copy).toHaveBeenCalledWith({
+      kind: 'document',
+      documentId: 'abc',
+      title: 'Titel',
+      subtype: 'docs',
+    });
+  });
+});
+
+describe('stale card title', () => {
+  const card = (subtype: string) =>
+    useArtifactLiveStore.getState().setActiveArtifact({
+      id: 'document-abc',
+      type: 'document',
+      subtype,
+      title: 'Alt',
+      url: '/office/abc',
+      documentId: 'abc',
+    });
+
+  it('replaces the card title with the current one, in panel and history', async () => {
+    const fetch = vi.fn(async (_url: string) => new Response(JSON.stringify({ title: 'Neu' })));
+    useChatConfigStore.setState({ fetch });
+    card('docs');
+    render(<ArtifactPanel />);
+    await waitFor(() => expect(useArtifactLiveStore.getState().activeArtifact?.title).toBe('Neu'));
+    const entry = useArtifactLiveStore.getState().history[0];
+    expect(entry.kind === 'artifact' && entry.artifact.title).toBe('Neu');
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0][0]).toBe('/api/docs/abc');
+  });
+
+  it('keeps the card title when the request fails', async () => {
+    const fetch = vi.fn(async () => new Response('{}', { status: 500 }));
+    useChatConfigStore.setState({ fetch });
+    card('docs');
+    render(<ArtifactPanel />);
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    expect(useArtifactLiveStore.getState().activeArtifact?.title).toBe('Alt');
+  });
+
+  it('also re-reads the title of a chat deck (canvas subtype)', async () => {
+    const fetch = vi.fn(async (_url: string) => new Response(JSON.stringify({ title: 'Neu' })));
+    useChatConfigStore.setState({ fetch });
+    card('canvas');
+    render(<ArtifactPanel />);
+    await waitFor(() => expect(useArtifactLiveStore.getState().activeArtifact?.title).toBe('Neu'));
+    expect(fetch.mock.calls[0][0]).toBe('/api/docs/abc');
+  });
+
+  it('makes no request for a pdf', () => {
+    const fetch = vi.fn(async (_url: string) => new Response('{}', { status: 404 }));
+    useChatConfigStore.setState({ fetch });
+    card('pdf');
+    render(<ArtifactPanel />);
+    expect(fetch.mock.calls.filter(([url]) => String(url).startsWith('/api/docs/'))).toEqual([]);
   });
 });

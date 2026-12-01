@@ -140,6 +140,17 @@ export interface ChatConfig {
   /** Opens the host's share dialog for the artifact in the panel. Web only. */
   openArtifactShare?: (target: ArtifactShareTarget) => void;
   /**
+   * Copies the share link of the artifact in the panel to the clipboard, no
+   * dialog. Resolves true when it did (the host shows the „Link kopiert“ toast).
+   * Web only; without it the menu has no „Link kopieren“.
+   */
+  copyArtifactLink?: (target: ArtifactShareTarget) => Promise<boolean>;
+  /**
+   * The panel's „Duplizieren“ made a copy of a canvas (it lives in the studio, the
+   * panel stays on the original): the host says so and offers the studio link. Web only.
+   */
+  onCanvasDuplicated?: (newCanvasId: string) => void;
+  /**
    * The studio's vision review for a creator sharepic the chat just made:
    * render, review, patch, save onto the thread's variant. Returns the
    * corrected props, null when nothing changed. Web only.
@@ -375,6 +386,8 @@ interface ChatConfigStore extends ResolvedChatConfig {
   renderSharepic?: ChatConfig['renderSharepic'];
   renderSharepicSheet?: ChatConfig['renderSharepicSheet'];
   openArtifactShare?: ChatConfig['openArtifactShare'];
+  copyArtifactLink?: ChatConfig['copyArtifactLink'];
+  onCanvasDuplicated?: ChatConfig['onCanvasDuplicated'];
   reviewSharepic?: ChatConfig['reviewSharepic'];
   saveSharepic?: ChatConfig['saveSharepic'];
   runPython?: RunPython;
@@ -521,6 +534,8 @@ export const useChatConfigStore = create<ChatConfigStore>((set, get) => ({
       renderSharepic: config?.renderSharepic,
       renderSharepicSheet: config?.renderSharepicSheet,
       openArtifactShare: config?.openArtifactShare,
+      copyArtifactLink: config?.copyArtifactLink,
+      onCanvasDuplicated: config?.onCanvasDuplicated,
       reviewSharepic: config?.reviewSharepic,
       saveSharepic: config?.saveSharepic,
       runPython: config?.runPython,
