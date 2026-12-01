@@ -10,6 +10,7 @@
 import { promises as fsPromises } from 'node:fs';
 import nodePath from 'node:path';
 
+import { uploadsPath } from '../../../config/uploadsRoot.js';
 import { createLogger } from '../../../utils/logger.js';
 
 import { getLastGeneratedImageUrl } from './threadPersistenceService.js';
@@ -23,7 +24,7 @@ export async function loadLastGeneratedImage(threadId: string): Promise<ImageAtt
   const m = lastUrl?.match(/^\/uploads\/(flux\/results\/[\w.-]+\/[\w.-]+)$/);
   if (!m?.[1]) return null;
   try {
-    const filePath = nodePath.join(process.cwd(), 'uploads', m[1]);
+    const filePath = uploadsPath(m[1]);
     const data = await fsPromises.readFile(filePath);
     return { name: nodePath.basename(filePath), type: 'image/jpeg', data: data.toString('base64') };
   } catch (err) {
