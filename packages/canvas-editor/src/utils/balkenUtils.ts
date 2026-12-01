@@ -24,17 +24,15 @@ export interface BalkenInstance {
   barOffsets?: [number, number, number];
 }
 
-// The actions ride on every config's actions object, next to the core's. Augmented through the
-// module that declares the interface, not the `@ggraphic/editor/host` re-export: since alpha.20
-// declares more host kinds in its own d.ts, an augmentation through the re-export no longer merges.
-declare module '@ggraphic/editor/internal/hooks/useCanvasElementHandlers' {
+// The actions ride on every config's actions object, next to the core's.
+declare module '@ggraphic/editor/host' {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
   interface HostCanvasActions extends BalkenActions {}
 }
 
 // The kind's type side: `balkenInstances` (F0, stored in canvases and
 // templates) holds the instances; a tile adds one by its `mode`.
-declare module '@ggraphic/editor/internal/utils/canvasItem' {
+declare module '@ggraphic/editor/host' {
   interface HostElementKinds {
     balken: {
       stateKey: (typeof CANVAS_HOST_STATE_KEYS)['balken'];
