@@ -1,7 +1,10 @@
 'use client';
 
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@gruenerator/ui';
-import { ChevronDown, X } from 'lucide-react';
+import { ChevronDown, Maximize2, Minimize2, X } from 'lucide-react';
+import { useEffect } from 'react';
+
+import { useArtifactLiveStore } from '../../stores/artifactLiveStore';
 
 import { panelKindMeta, type PanelKind } from './panelKind';
 
@@ -35,6 +38,20 @@ export function ArtifactPanelHeader({
 }: ArtifactPanelHeaderProps) {
   const meta = panelKindMeta(kind);
   const Icon = meta.Icon;
+  const expanded = useArtifactLiveStore((state) => state.expanded);
+  const setExpanded = useArtifactLiveStore((state) => state.setExpanded);
+
+  // Escape leaves fullscreen — but only while it is on, and not when something
+  // on top (a Radix dialog) already used the key.
+  useEffect(() => {
+    if (!expanded) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      setExpanded(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [expanded, setExpanded]);
 
   return (
     <div className="flex h-[52px] shrink-0 items-center gap-2 border-b border-border bg-background px-3">
@@ -65,6 +82,16 @@ export function ArtifactPanelHeader({
         {compact ? null : actions}
         {primaryAction}
         <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
+        {compact ? null : (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={expanded ? 'Vollbild beenden' : 'Vollbild'}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+          </Button>
+        )}
         <Button
           variant="ghost"
           size="icon-sm"

@@ -6,6 +6,7 @@ import {
   type BrowserSessionArtifact,
   type ResearchLogArtifact,
 } from './artifactLiveStore';
+import { useSharepicLiveStore } from './sharepicLiveStore';
 
 /**
  * The research log is the only artifact that changes after it opens, so the
@@ -30,7 +31,7 @@ function activeLog(): ResearchLogArtifact {
 }
 
 beforeEach(() => {
-  useArtifactLiveStore.setState({ activeArtifact: null, panelDockable: false });
+  useArtifactLiveStore.setState({ activeArtifact: null, panelDockable: false, expanded: false });
 });
 
 describe('upsertResearchLog', () => {
@@ -197,5 +198,22 @@ describe('upsertBrowserSession', () => {
     useArtifactLiveStore.getState().setActiveArtifact(SESSION);
     useArtifactLiveStore.getState().upsertBrowserSession('other', { status: 'failed' });
     expect(active().status).toBe('running');
+  });
+});
+
+describe('expanded', () => {
+  it('falls with the artifact', () => {
+    const store = useArtifactLiveStore.getState();
+    store.setActiveArtifact(LOG);
+    store.setExpanded(true);
+    expect(useArtifactLiveStore.getState().expanded).toBe(true);
+    store.setActiveArtifact(null);
+    expect(useArtifactLiveStore.getState().expanded).toBe(false);
+  });
+
+  it('falls with the sharepic variant', () => {
+    useArtifactLiveStore.getState().setExpanded(true);
+    useSharepicLiveStore.getState().setActiveVariant(null);
+    expect(useArtifactLiveStore.getState().expanded).toBe(false);
   });
 });
