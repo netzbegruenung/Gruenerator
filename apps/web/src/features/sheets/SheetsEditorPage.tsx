@@ -43,12 +43,14 @@ import { useHostAwareBack } from '../../hooks/useHostAwareBack';
 import { useNativeEditorBar } from '../../hooks/useNativeEditorBar';
 import { isEmbedded } from '../../utils/platform';
 import { platformFetch } from '../../utils/platformFetch';
+import { useArtifactPanelExportCommand } from '../chat/useArtifactPanelExportCommand';
 import { useDocAiEditEnabled } from '../docs/DocAiEditToggle';
 import { webAppDocsAdapter } from '../docs/docsAdapter';
 import { GuestBadge, GUEST_ANIMALS } from '../docs/GuestBadge';
 import { getOrCreateGuestIdentity } from '../docs/guestIdentity';
 import { useTourAutostart } from '../tours/useTourAutostart';
 
+import { downloadActiveWorkbookAsXlsx } from './exportSheetToXlsx';
 import { drainPendingSheetOps } from './pendingSheetOps';
 import { SheetFormatMenu, useSheetFormatActions } from './SheetFormatMenu';
 import { SheetsChatPanel } from './SheetsChatPanel';
@@ -249,6 +251,18 @@ function SheetsEditorContent() {
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
   }, [isInlineEmbed, univerAPI, isEditable, id, aiEditEnabled]);
+
+  // Docked in the chat panel: its „Exportieren“ menu commands this editor, since
+  // the workbook only exists in the live Univer instance.
+  useArtifactPanelExportCommand(
+    isInlineEmbed,
+    {
+      xlsx: univerAPI
+        ? () => downloadActiveWorkbookAsXlsx(univerAPI, docData?.title || 'Tabelle')
+        : null,
+    },
+    () => void queryClient.invalidateQueries({ queryKey: ['document', id] })
+  );
 
   // Chat edits (edit_sheet) are queued on the Y.Doc, not streamed: only a live
   // Univer editor can run them. Claiming goes through the API so exactly one

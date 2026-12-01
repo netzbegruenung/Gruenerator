@@ -328,6 +328,7 @@ export function useSliderDeckArtifact(variant: SharepicVariant) {
     isExporting,
     canvasId,
     slideCount,
+    renderSlide,
     selectedIndex: safeIndex,
     selectSlide,
     slideThumbnail,
