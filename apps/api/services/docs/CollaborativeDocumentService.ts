@@ -308,7 +308,7 @@ export async function listExpiredCollaborativeDocuments(
  *
  * Cascades with the row: board_* tables, canvas_documents,
  * canvas_state_versions, chat_thread_canvases, collaborative_documents_init.
- * No FK, cleaned here: Yjs state, group shares, the doc's chat thread
+ * No FK, cleaned here: PDF-Editor files on disk, Yjs state, group shares, the doc's chat thread
  * (`chat_threads.doc_id`, via `purgeDocThread` so its attachment vectors and
  * recall point go too), board
  * schedules, attachment files and the canvas thumbnail share.
@@ -331,10 +331,10 @@ export async function purgeCollaborativeDocument(
     [id]
   );
 
-  const deleted = await runQuery<{ id: string }>(
+  const deleted = await runQuery<{ id: string; document_subtype: string | null }>(
     `DELETE FROM collaborative_documents
      WHERE id = $1 AND deleted_at IS NOT NULL AND ($2::timestamptz IS NULL OR deleted_at < $2)
-     RETURNING id`,
+     RETURNING id, document_subtype`,
     [id, cutoff]
   );
   if (deleted.length === 0) return false;
@@ -380,6 +380,12 @@ export async function purgeCollaborativeDocument(
   );
   for (const { stored_filename } of attachments) {
     await sideStore('board_attachments', () => deleteStoredFile(stored_filename));
+  }
+  if ((deleted[0] as { document_subtype?: string }).document_subtype === 'pdf') {
+    await sideStore('pdf_editor_files', async () => {
+      const { removeDocumentFiles } = await import('../pdfEditor/pdfStorage.js');
+      await removeDocumentFiles(id);
+    });
   }
   const thumbnailUrl = thumbnails[0]?.thumbnail_url;
   if (thumbnailUrl) {
