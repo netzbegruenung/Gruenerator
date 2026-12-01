@@ -31,6 +31,7 @@ import {
   threadHasSharepic,
 } from '../services/sharepicEditService.js';
 import { fillsSharepicGap, stateHasSharepic } from '../services/sharepicGap.js';
+import { creatorRegionHint } from '../services/sharepicRegionHit.js';
 import {
   getLastSharepicVariant,
   getSharepicVariantInWindow,
@@ -273,9 +274,20 @@ export async function runEarlyHandlerStage({
       );
       if (creatorPrior) {
         classifiedState.intent = 'sharepic';
+        // „Bereich markieren“: the creator path never reaches handleSharepicEdit,
+        // so the marked area has to ride in the instruction itself.
+        const creatorSpec = rawCurrentSharepic?.region
+          ? parseSharepicChatProps(creatorPrior.props)?.creatorSpec
+          : null;
         return {
           handled: false,
-          sharepicRefinement: { instruction: editText, prior: creatorPrior },
+          sharepicRefinement: {
+            instruction:
+              creatorSpec && rawCurrentSharepic?.region
+                ? creatorRegionHint(editText, creatorSpec, rawCurrentSharepic.region)
+                : editText,
+            prior: creatorPrior,
+          },
           forcedTool: true,
         };
       }
