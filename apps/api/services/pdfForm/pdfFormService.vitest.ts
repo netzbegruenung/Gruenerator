@@ -216,3 +216,27 @@ describe('pdfFormService', () => {
     await expect(readFormFields(bytes)).resolves.toEqual([]);
   });
 });
+
+describe('readFormFields labels', () => {
+  it('labels a field with the text printed just above it', async () => {
+    const { PDFDocument, StandardFonts } = await import('@cantoo/pdf-lib');
+    const pdfDoc = await PDFDocument.create();
+    const page = pdfDoc.addPage([600, 400]);
+    const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    // Widget top is at y=340 in PDF space; the label baseline sits 6 pt above it.
+    page.drawText('Familienname', { x: 50, y: 346, size: 8, font });
+    pdfDoc.getForm().createTextField('familienname').addToPage(page, {
+      x: 50,
+      y: 320,
+      width: 200,
+      height: 20,
+    });
+    const fields = await readFormFields(Buffer.from(await pdfDoc.save()));
+    expect(fields[0].label).toBe('Familienname');
+  });
+
+  it('falls back to a prettified name', async () => {
+    const fields = await readFormFields(await buildFormPdf());
+    expect(fields.find((f) => f.name === 'einverstanden')?.label).toBe('Einverstanden');
+  });
+});

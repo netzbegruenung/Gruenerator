@@ -88,7 +88,7 @@ describe('detectFields', () => {
     expect(v).toMatchObject({
       origin: 'acroform',
       kind: 'text',
-      label: 'vorname',
+      label: 'Vorname',
       pageId: pages[1].id,
     });
     expect(v.box.x).toBeCloseTo(50, -1);
