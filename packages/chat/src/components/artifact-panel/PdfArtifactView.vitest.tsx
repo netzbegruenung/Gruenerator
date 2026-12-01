@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useChatConfigStore } from '../../stores/chatConfigStore';
@@ -37,11 +37,30 @@ describe('PdfArtifactView', () => {
   });
 
   it('reports an expired asset (404)', async () => {
-    configFetch.mockResolvedValue({ ok: false });
+    configFetch.mockResolvedValue({ ok: false, status: 404 });
     render(<PdfArtifactView url="/api/a.pdf" title="Fact Sheet" />);
 
     expect(await screen.findByText('PDF nicht mehr verfügbar')).toBeInTheDocument();
     expect(screen.queryByTitle('Fact Sheet')).not.toBeInTheDocument();
+  });
+
+  it('reports other failures as load errors and retries on demand', async () => {
+    configFetch.mockResolvedValueOnce({ ok: false, status: 503 });
+    render(<PdfArtifactView url="/api/a.pdf" title="Fact Sheet" />);
+
+    expect(await screen.findByText('PDF konnte nicht geladen werden')).toBeInTheDocument();
+    expect(screen.queryByText('PDF nicht mehr verfügbar')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+
+    expect(await screen.findByTitle('Fact Sheet')).toHaveAttribute('src', 'blob:mock-1');
+  });
+
+  it('treats a network error as a load error', async () => {
+    configFetch.mockRejectedValueOnce(new Error('offline'));
+    render(<PdfArtifactView url="/api/a.pdf" title="Fact Sheet" />);
+
+    expect(await screen.findByText('PDF konnte nicht geladen werden')).toBeInTheDocument();
   });
 
   it('revokes the blob URL on unmount', async () => {
