@@ -1,6 +1,8 @@
-import { Button } from '@gruenerator/ui';
 import { useCallback, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { FiFileText } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
+
+import { OfficeActionPill } from '../workplace/components/ToolsSection';
 
 import { webAppDocsAdapter } from './docsAdapter';
 
@@ -83,7 +85,8 @@ export function PdfDropZone({
   );
 }
 
-export function OpenPdfButton({
+/** The "PDF öffnen" pill for the office action strip (same style as "Leere Präsentation"). */
+export function OpenPdfPill({
   onFile,
   uploading,
 }: {
@@ -92,7 +95,7 @@ export function OpenPdfButton({
 }) {
   const input = useRef<HTMLInputElement>(null);
   return (
-    <section className="flex justify-center py-md">
+    <>
       <input
         ref={input}
         type="file"
@@ -107,9 +110,13 @@ export function OpenPdfButton({
           if (file) onFile(file);
         }}
       />
-      <Button variant="outline" disabled={uploading} onClick={() => input.current?.click()}>
-        {uploading ? 'PDF wird geladen …' : 'PDF öffnen'}
-      </Button>
-    </section>
+      <OfficeActionPill
+        styleKey="office"
+        icon={FiFileText}
+        title={uploading ? 'PDF wird geladen …' : 'PDF öffnen'}
+        disabled={uploading}
+        onClick={() => input.current?.click()}
+      />
+    </>
   );
 }
