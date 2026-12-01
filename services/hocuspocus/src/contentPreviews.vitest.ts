@@ -42,3 +42,13 @@ describe('videoPosterShareToken', () => {
     expect(videoPosterShareToken(new Y.Doc())).toBeNull();
   });
 });
+
+describe('detectPreviewKind: pdf editor documents', () => {
+  it("returns 'pdf' for a doc with pdfMeta, not 'blocknote'", () => {
+    const ydoc = new Y.Doc();
+    ydoc.getMap('pdfMeta').set('version', 1);
+
+    expect(detectPreviewKind(ydoc)).toBe('pdf');
+    expect(ydoc.share.has('default')).toBe(false);
+  });
+});
