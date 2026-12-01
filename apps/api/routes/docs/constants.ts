@@ -16,7 +16,7 @@ export const DOCS_SUBTYPES = COLLAB_SUBTYPES;
  * listing endpoints). Sheets stay in on purpose: they share the /docs list.
  */
 export const DOCS_ONLY_SUBTYPES = COLLAB_SUBTYPES.filter(
-  (s) => s !== 'boards' && s !== 'canvas' && s !== 'video'
+  (s) => s !== 'boards' && s !== 'canvas' && s !== 'video' && s !== 'pdf'
 );
 
 /**

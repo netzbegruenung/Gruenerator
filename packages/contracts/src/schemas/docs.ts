@@ -32,6 +32,7 @@ export const COLLAB_SUBTYPE_VALUES = [
   'sheets',
   'presentations',
   'video',
+  'pdf',
 ] as const;
 
 export const collabSubtypeSchema = z.enum(COLLAB_SUBTYPE_VALUES);
