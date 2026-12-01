@@ -71,8 +71,8 @@ function setup(): { api: FUniver; workbook: FWorkbook } {
   return { api, workbook: api.getActiveWorkbook()! };
 }
 
-const A1 = { type: 'set_range_values', range: 'A1', values: [['neu']] } as const;
-const B1 = { type: 'set_range_values', range: 'B1', values: [['neu']] } as const;
+const A1 = { type: 'set_range_values' as const, range: 'A1', values: [['neu']] };
+const B1 = { type: 'set_range_values' as const, range: 'B1', values: [['neu']] };
 
 describe('beginChatBatch against the installed Univer', () => {
   it('counts the batch steps and undoing exactly them restores the sheet', async () => {

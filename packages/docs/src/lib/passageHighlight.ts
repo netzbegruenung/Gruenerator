@@ -15,7 +15,7 @@ const RETRY_MS = 5000;
 // Input that ends the highlight: the person starts working in the document.
 const INPUT_EVENTS = ['keydown', 'beforeinput', 'paste', 'cut', 'drop'] as const;
 
-const highlightKey = new PluginKey<DecorationSet>('gruenerator-passage-highlight');
+const highlightKey = new PluginKey<Found>('gruenerator-passage-highlight');
 
 /** A passage as the editor shows it: markdown scaffolding gone, whitespace collapsed. */
 function passageLines(passage: string): string[] {
