@@ -1,0 +1,137 @@
+import { randomUUID } from 'crypto';
+
+import { describe, expect, it } from 'vitest';
+
+import { detectFields } from './fieldDetection.js';
+
+import type { PdfPageRef } from '@gruenerator/contracts';
+
+function refs(sizes: Array<[number, number]>): PdfPageRef[] {
+  return sizes.map(([width, height], index) => ({
+    id: randomUUID(),
+    source: 's1',
+    index,
+    rotation: 0,
+    width,
+    height,
+  }));
+}
+
+async function acroPdf(): Promise<Buffer> {
+  const { PDFDocument } = await import('@cantoo/pdf-lib');
+  const doc = await PDFDocument.create();
+  doc.addPage([600, 400]);
+  const p2 = doc.addPage([600, 400]);
+  const form = doc.getForm();
+  const t = form.createTextField('vorname');
+  t.addToPage(p2, { x: 50, y: 320, width: 300, height: 20 });
+  const d = form.createDropdown('land');
+  d.addOptions(['Bayern', 'Berlin']);
+  d.addToPage(p2, { x: 50, y: 200, width: 200, height: 20 });
+  return Buffer.from(await doc.save());
+}
+
+async function zeroRectPdf(): Promise<Buffer> {
+  const { PDFDocument, PDFName, PDFNumber, PDFArray } = await import('@cantoo/pdf-lib');
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([595, 842]);
+  const field = doc.getForm().createTextField('unsichtbar');
+  field.addToPage(page, { x: 50, y: 300, width: 200, height: 20 });
+  const zero = PDFArray.withContext(doc.context);
+  for (let i = 0; i < 4; i++) zero.push(PDFNumber.of(0));
+  for (const w of (
+    field as unknown as {
+      acroField: { getWidgets(): Array<{ dict: { set(k: unknown, v: unknown): void } }> };
+    }
+  ).acroField.getWidgets()) {
+    w.dict.set(PDFName.of('Rect'), zero);
+  }
+  // 7-pt label so anchor detection has something to find.
+  const { StandardFonts } = await import('@cantoo/pdf-lib');
+  page.drawText('Vorname(n)', {
+    x: 61,
+    y: 700,
+    size: 7,
+    font: await doc.embedFont(StandardFonts.Helvetica),
+  });
+  return Buffer.from(await doc.save());
+}
+
+async function flatPdf(labels: string[]): Promise<Buffer> {
+  const { PDFDocument, StandardFonts } = await import('@cantoo/pdf-lib');
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const page = doc.addPage([595, 842]);
+  let y = 700;
+  for (const l of labels) {
+    page.drawText(l, { x: 61, y, size: 7, font });
+    y -= 40;
+  }
+  return Buffer.from(await doc.save());
+}
+
+describe('detectFields', () => {
+  it('maps AcroForm fields onto pages with top-left boxes', async () => {
+    const pages = refs([
+      [600, 400],
+      [600, 400],
+    ]);
+    const fields = await detectFields(await acroPdf(), pages);
+    expect(fields.map((f) => f.id).sort()).toEqual(['acro:land', 'acro:vorname']);
+    const v = fields.find((f) => f.name === 'vorname')!;
+    expect(v).toMatchObject({
+      origin: 'acroform',
+      kind: 'text',
+      label: 'vorname',
+      pageId: pages[1].id,
+    });
+    expect(v.box.x).toBeCloseTo(50, -1);
+    expect(v.box.y).toBeCloseTo(60, -1);
+    expect(v.box.w).toBeCloseTo(300, -1);
+    expect(v.box.h).toBeCloseTo(20, -1);
+    const l = fields.find((f) => f.name === 'land')!;
+    expect(l.kind).toBe('dropdown');
+    expect(l.options).toEqual(['Bayern', 'Berlin']);
+  });
+
+  it('falls back to anchors when all widgets are zero-size', async () => {
+    const pages = refs([[595, 842]]);
+    const fields = await detectFields(await zeroRectPdf(), pages);
+    expect(fields.length).toBeGreaterThan(0);
+    expect(fields.every((f) => f.origin === 'anchor')).toBe(true);
+    expect(fields[0].id).toBe('anchor:1:0');
+    expect(fields[0].pageId).toBe(pages[0].id);
+  });
+
+  it('derives kind from the label on flat forms', async () => {
+    const pages = refs([[595, 842]]);
+    const fields = await detectFields(
+      await flatPdf(['Vorname(n)', 'Geburtsdatum', 'Unterschrift Antragsteller']),
+      pages
+    );
+    const byName = Object.fromEntries(fields.map((f) => [f.name, f]));
+    expect(byName['Vorname(n)'].kind).toBe('text');
+    expect(byName['Geburtsdatum'].kind).toBe('date');
+    expect(byName['Unterschrift Antragsteller'].kind).toBe('signature');
+    // top-left conversion: label at y=700 (bottom-left) -> box lies below it => top y > 142
+    expect(byName['Vorname(n)'].box.y).toBeGreaterThan(842 - 700 - 1);
+  });
+
+  it('detects checkbox anchors', async () => {
+    const { PDFDocument, StandardFonts } = await import('@cantoo/pdf-lib');
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const png = Uint8Array.from(
+      atob(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+      ),
+      (c) => c.charCodeAt(0)
+    );
+    const img = await doc.embedPng(png);
+    const page = doc.addPage([595, 842]);
+    page.drawImage(img, { x: 61, y: 600, width: 10, height: 10 });
+    page.drawText('verheiratet', { x: 76, y: 602, size: 7, font });
+    const fields = await detectFields(Buffer.from(await doc.save()), refs([[595, 842]]));
+    expect(fields.some((f) => f.kind === 'checkbox')).toBe(true);
+  });
+});
