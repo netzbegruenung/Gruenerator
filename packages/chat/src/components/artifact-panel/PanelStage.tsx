@@ -1,10 +1,14 @@
 'use client';
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { SharepicRegion } from '@gruenerator/contracts';
-import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
+import type {
+  KeyboardEvent as ReactKeyboardEvent,
+  PointerEvent as ReactPointerEvent,
+  ReactNode,
+} from 'react';
 
 /**
  * Body of the sharepic/carousel panel: a neutral stage with the image shown
@@ -84,13 +88,19 @@ export function VersionChip({
 }
 
 const MIN_REGION = 0.02;
+const STEP = 0.02;
+const START_BOX = { x: 0.3, y: 0.375, w: 0.4, h: 0.25 };
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
+type Box = Omit<SharepicRegion, 'page'>;
+
 /**
- * The stage image with „Bereich markieren“: while `drawing`, a drag on the image
- * becomes a region normalised to the slide (origin top left). A saved region is
- * drawn as a rectangle on its own slide only. Escape cancels and is
- * `preventDefault`ed — the panel header leaves fullscreen on a free Escape.
+ * The stage image with „Bereich markieren“. While `drawing`, a drag on the image
+ * or the keyboard (Arrows move, Shift+Arrows resize, Enter takes, Escape
+ * cancels) produces a region normalised to the slide (origin top left). A saved
+ * region is drawn as a rectangle on its own slide only. Escape is
+ * `preventDefault`ed — the panel header leaves fullscreen on a free Escape —
+ * but only when it happens inside this overlay, never in the composer.
  */
 export function MarkableImage({
   drawing,
@@ -108,20 +118,37 @@ export function MarkableImage({
   children: ReactNode;
 }) {
   const start = useRef<{ x: number; y: number } | null>(null);
-  const [preview, setPreview] = useState<Omit<SharepicRegion, 'page'> | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const surface = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<Box | null>(null);
+
+  // Entering draw mode: a centred box to adjust, focus on the overlay.
+  useEffect(() => {
+    if (!drawing) {
+      setBox(null);
+      return;
+    }
+    setBox(START_BOX);
+    surface.current?.focus();
+  }, [drawing]);
+
+  const cancel = useCallback(() => {
+    start.current = null;
+    setBox(null);
+    onCancel();
+  }, [onCancel]);
 
   useEffect(() => {
     if (!drawing) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      if (!(event.target instanceof Node) || !root.current?.contains(event.target)) return;
       event.preventDefault();
-      start.current = null;
-      setPreview(null);
-      onCancel();
+      cancel();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [drawing, onCancel]);
+  }, [drawing, cancel]);
 
   const point = (event: ReactPointerEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -130,17 +157,47 @@ export function MarkableImage({
       y: clamp01((event.clientY - rect.top) / rect.height),
     };
   };
-  const between = (a: { x: number; y: number }, b: { x: number; y: number }) => ({
+  const between = (a: { x: number; y: number }, b: { x: number; y: number }): Box => ({
     x: Math.min(a.x, b.x),
     y: Math.min(a.y, b.y),
     w: Math.abs(a.x - b.x),
     h: Math.abs(a.y - b.y),
   });
 
-  const shown = preview ?? (region && region.page === page ? region : null);
+  const onKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (box) onRegion({ page, ...box });
+      return;
+    }
+    const dir = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    }[event.key];
+    if (!dir || !box) return;
+    event.preventDefault();
+    const [dx, dy] = dir as [number, number];
+    if (event.shiftKey) {
+      setBox({
+        ...box,
+        w: Math.min(1 - box.x, Math.max(MIN_REGION, box.w + dx * STEP)),
+        h: Math.min(1 - box.y, Math.max(MIN_REGION, box.h + dy * STEP)),
+      });
+    } else {
+      setBox({
+        ...box,
+        x: Math.min(1 - box.w, Math.max(0, box.x + dx * STEP)),
+        y: Math.min(1 - box.h, Math.max(0, box.y + dy * STEP)),
+      });
+    }
+  };
+
+  const shown = drawing ? box : region && region.page === page ? region : null;
 
   return (
-    <div className="relative inline-flex max-h-full max-w-full">
+    <div ref={root} className="relative inline-flex max-h-full max-w-full">
       {children}
       {shown ? (
         <div
@@ -156,26 +213,50 @@ export function MarkableImage({
         />
       ) : null}
       {drawing ? (
-        <div
-          role="application"
-          aria-label="Bereich markieren: mit Maus oder Finger einen Rahmen aufziehen, Escape bricht ab"
-          className="absolute inset-0 cursor-crosshair touch-none"
-          onPointerDown={(event) => {
-            event.currentTarget.setPointerCapture?.(event.pointerId);
-            start.current = point(event);
-            setPreview(null);
-          }}
-          onPointerMove={(event) => {
-            if (start.current) setPreview(between(start.current, point(event)));
-          }}
-          onPointerUp={(event) => {
-            if (!start.current) return;
-            const box = between(start.current, point(event));
-            start.current = null;
-            setPreview(null);
-            if (box.w >= MIN_REGION && box.h >= MIN_REGION) onRegion({ page, ...box });
-          }}
-        />
+        <>
+          {/* A drawing surface is its own widget: it needs focus and key/pointer handlers. */}
+          {/* eslint-disable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex */}
+          <div
+            ref={surface}
+            role="application"
+            tabIndex={0}
+            aria-label="Bereich markieren: Rahmen ziehen oder mit den Pfeiltasten verschieben, Umschalt plus Pfeiltasten ändert die Größe, Enter übernimmt, Escape bricht ab"
+            className="absolute inset-0 cursor-crosshair touch-none outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            onKeyDown={onKey}
+            onPointerDown={(event) => {
+              event.currentTarget.setPointerCapture?.(event.pointerId);
+              start.current = point(event);
+            }}
+            onPointerMove={(event) => {
+              if (start.current) setBox(between(start.current, point(event)));
+            }}
+            onPointerCancel={() => {
+              start.current = null;
+              setBox(START_BOX);
+            }}
+            onPointerUp={(event) => {
+              if (!start.current) return;
+              const dragged = between(start.current, point(event));
+              start.current = null;
+              if (dragged.w >= MIN_REGION && dragged.h >= MIN_REGION) {
+                onRegion({ page, ...dragged });
+              } else {
+                setBox(START_BOX);
+              }
+            }}
+          />
+          {/* eslint-enable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex */}
+          <div className="absolute inset-x-2 bottom-2 flex items-center justify-between gap-2 rounded-md bg-background/90 px-2 py-1 text-xs text-foreground shadow">
+            <span>Ziehen oder Pfeiltasten, Enter übernimmt</span>
+            <button
+              type="button"
+              onClick={cancel}
+              className="rounded px-2 py-0.5 font-medium text-primary hover:bg-primary/10"
+            >
+              Abbrechen
+            </button>
+          </div>
+        </>
       ) : null}
     </div>
   );
