@@ -31,6 +31,7 @@ import { useNavigate } from 'react-router-dom';
 
 import ErrorBoundary from '../../components/ErrorBoundary';
 import { SHOW_SHAREPIC_STUDIO } from '../../config/featureFlags';
+import { getIcon } from '../../config/icons';
 import { OFFICE_SUITE_TOOLS, filterWorkplaceTools } from '../../config/workplaceToolsConfig';
 import { useBoardsTyped } from '../../hooks/useBoardsTyped';
 import { useFirstName } from '../../hooks/useFirstName';
@@ -676,6 +677,12 @@ export function DocumentsContent({
                 }}
               />
             ))}
+            <OfficeActionPill
+              styleKey="boards"
+              icon={getIcon('navigation', 'boards')!}
+              title="Neues Whiteboard"
+              onClick={() => createBlankBoard('whiteboard')}
+            />
           </div>
         </section>
       )}

@@ -432,6 +432,31 @@ export const boardCommentsContractRouter = s.router(boardCommentsContract, {
       };
     }
   },
+
+  getCommentCounts: async (args) => {
+    try {
+      const userId = getAuthedUser(args.req).id;
+      const { boardId } = args.params;
+
+      const { hasAccess } = await checkBoardAccess(boardId, userId);
+      if (!hasAccess) return { status: 403 as const, body: { error: 'Kein Zugriff' } };
+
+      const rows = await db.query<{ card_id: string; count: number }>(
+        `SELECT card_id, COUNT(*)::int AS count FROM board_comments WHERE board_id = $1 GROUP BY card_id`,
+        [boardId]
+      );
+
+      const counts: Record<string, number> = {};
+      for (const row of rows) counts[row.card_id] = row.count;
+      return { status: 200 as const, body: { counts } };
+    } catch (error) {
+      log.error('Error getting comment counts', { error: errMsg(error) });
+      return {
+        status: 500 as const,
+        body: { error: 'Kommentaranzahlen konnten nicht geladen werden' },
+      };
+    }
+  },
 });
 
 export function mountBoardCommentsContractRouter(app: Application): void {

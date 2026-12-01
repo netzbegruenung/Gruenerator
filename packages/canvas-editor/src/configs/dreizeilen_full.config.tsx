@@ -69,9 +69,9 @@ import { chatTab, createCommonSectionEntries, toolsTab, uploadsTab } from './com
 import { ADDITIONAL_TEXT_DEFAULTS } from './dreizeilen.constants';
 import { createBalkenActions } from './factory/balkenActions';
 
+import type { BalkenInstance } from '../utils/balkenUtils';
 import type { SharepicAiCapabilities } from './aiCapabilities';
 import type { DreizeilenFullState, DreizeilenFullActions } from './dreizeilen.types';
-import type { BalkenInstance } from '../utils/balkenUtils';
 
 // ============================================================================
 // CONSTANTS
@@ -670,6 +670,12 @@ export const dreizeilenFullConfig: FullCanvasConfig<DreizeilenFullState, Dreizei
       illustrationInstances:
         (props.illustrationInstances as IllustrationInstance[] | undefined) ?? [],
       selectedIllustrationId: null,
+
+      // Whiteboard lists: empty on a template, named by `BaseCanvasState` (see `BoardListState`).
+      stickyNotes: [],
+      penStrokes: [],
+      connectors: [],
+      boardSections: [],
 
       // Additional Texts
       additionalTexts: (props.additionalTexts as AdditionalText[] | undefined) ?? [],

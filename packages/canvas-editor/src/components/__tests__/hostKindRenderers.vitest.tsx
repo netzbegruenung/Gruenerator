@@ -35,10 +35,17 @@ describe('kinds the host draws', () => {
     expect(render).toHaveBeenCalledWith(balken, ctx);
   });
 
+  // `registerKindRenderers` adds to the registry (it no longer replaces it), so absence is
+  // tested on a kind nobody registered.
   it('draws nothing for a host kind without a registered renderer', () => {
-    registerKindRenderers({});
+    // Cast: the kind name is outside the union on purpose.
+    const unregistered = {
+      ...balken,
+      id: 'nope-1',
+      type: 'unregistered-kind',
+    } as unknown as KindItem;
 
-    expect(renderKindItem(balken, ctx)).toBeNull();
+    expect(renderKindItem(unregistered, ctx)).toBeNull();
   });
 
   it('gets the Balken renderer from the Grünerator', () => {
