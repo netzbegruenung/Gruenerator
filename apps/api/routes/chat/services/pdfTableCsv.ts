@@ -89,6 +89,27 @@ export function extractPdfTables(text: string): PdfTable[] {
   return tables.filter((t) => t.header.length >= 2 && t.rows.length >= MIN_DATA_ROWS);
 }
 
+const PDF_EXT = /\.pdf$/i;
+
+/** Name der CSV zur Tabelle `index` von `count` aus `pdfName`. */
+export function pdfTableFileName(pdfName: string, index: number, count: number): string {
+  const base = pdfName.replace(PDF_EXT, '');
+  return count === 1 ? `${base} (Tabelle).csv` : `${base} (Tabelle ${index + 1}).csv`;
+}
+
+/**
+ * Hat dieses PDF eine Tabelle als CSV neben sich (Namen aus `pdfTableFileName`)?
+ * Dann wird sie gerechnet, und Auszüge aus dem PDF-Text dürfen nicht als Quelle
+ * daneben liegen: live 01.12.2026 las das Modell sonst 34-mal `dokumente_lesen`
+ * und zählte selbst, statt `tabelle_auswerten` zu rufen — beim CSV-Upload
+ * verhindert das derselbe Filter über den Dateinamen.
+ */
+export function isPdfWithTableCsv(title: string, attachmentNames: readonly string[]): boolean {
+  if (!PDF_EXT.test(title)) return false;
+  const prefix = `${title.replace(PDF_EXT, '')} (Tabelle`;
+  return attachmentNames.some((n) => n.startsWith(prefix) && n.endsWith(').csv'));
+}
+
 function csvField(value: string): string {
   return /[",\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }

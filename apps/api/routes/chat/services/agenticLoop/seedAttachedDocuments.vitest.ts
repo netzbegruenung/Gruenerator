@@ -209,6 +209,34 @@ describe('seedAttachedDocuments', () => {
     expect(sourceRegistry.renderAll()).not.toContain('B-0142');
   });
 
+  // #6174, live 01.12.2026: die Tabellenzeilen aus dem PDF-Text lagen als
+  // Quelle vor, und das Modell zählte selbst statt `tabelle_auswerten` zu rufen.
+  it('legt auch kein PDF hin, dessen Tabelle als CSV gerechnet wird', async () => {
+    const pdf = {
+      ...hit,
+      source: 'documentchat:doc-2',
+      title: 'Umfrage.pdf',
+      content: '| 412 | Nordviertel |',
+    };
+    fanout.mockResolvedValue({
+      perSourceResults: { 'doc-1': [hit], 'doc-2': [pdf] },
+      searchedCollections: [],
+      errors: [],
+    });
+    const state = stateWith({
+      documentSources: [
+        { kind: 'document_chat', id: 'doc-1', label: 'Beschluss.pdf' },
+        { kind: 'document_chat', id: 'doc-2', label: 'Umfrage.pdf' },
+      ],
+      turnTabularTexts: [{ name: 'Umfrage (Tabelle).csv', text: 'ID\n412\n' }],
+    });
+
+    const { sourceRegistry } = await run(state, { skipTables: true });
+
+    expect(sourceRegistry.renderAll()).toContain('Radverkehr wird ausgebaut.');
+    expect(sourceRegistry.renderAll()).not.toContain('Nordviertel');
+  });
+
   // Ein gewähltes Notebook läuft im Loop (routing.ts, Phase 7); ohne den Seed
   // beantwortete er die Frage am Notebook vorbei.
   it('ruft auch das gewählte Notebook ab', async () => {

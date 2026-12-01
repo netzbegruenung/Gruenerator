@@ -77,6 +77,7 @@ import {
 import {
   extractPromotablePasteText,
   isTabularAttachment,
+  turnTabularTextsOf,
   processAttachments,
 } from './attachmentProcessingService.js';
 import { countCloudConnections } from './cloudConnectionContext.js';
@@ -1190,9 +1191,7 @@ async function buildStreamContextInner({
   // A large table is vectorized (attachmentContext cleared) and its thread row
   // is only written at the end of the turn — with a standing grant the tool
   // runs before either, and the codegen saw no table at all (live 27.10.2026).
-  const turnTabularTexts = processedMeta
-    .filter((m) => !m.isImage && m.extractedText && isTabularAttachment(m.name, m.mimeType))
-    .map((m) => ({ name: m.name, text: m.extractedText ?? '' }));
+  const turnTabularTexts = turnTabularTextsOf(processedMeta);
 
   // Large prose attachments from earlier turns were embedded into Qdrant — route
   // their document ids through the existing document-chat retrieval fan-out so

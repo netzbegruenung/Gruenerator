@@ -53,6 +53,7 @@ import {
   assembleToolCatalog,
   buildToolReplay,
   createLoopGuards,
+  attachmentNamesOf,
   rehydrateCarriedSources,
   seedTurnMaterial,
   wrapAssembledTools,
@@ -367,6 +368,7 @@ export async function streamAgenticResponse(
         sourceRegistry,
         toolHistory: toolHistory ?? null,
         skipTables: 'tabelle_auswerten' in tools,
+        attachmentNames: attachmentNamesOf(finalState),
         onInfo: (m) => log.info(m),
         onError: (m) => log.warn(m),
       });

@@ -42,3 +42,37 @@ describe('suspended turn store — image bytes', () => {
     expect(back?.classifiedState.imageAttachments).toEqual([image]);
   });
 });
+
+/**
+ * #6174, live 01.12.2026: the table texts are dropped from the stored state; a
+ * resumed loop without them no longer saw that the PDF had a derived CSV and
+ * put the PDF's table rows back as a source.
+ */
+describe('suspended turn store — table texts', () => {
+  it("restores this turn's tables from processedMeta, the derived CSV included", async () => {
+    const csv = {
+      name: 'Umfrage (Tabelle).csv',
+      mimeType: 'text/csv',
+      sizeBytes: 9,
+      isImage: false,
+      extractedText: 'ID\n1\n',
+    };
+    const pdf = { ...csv, name: 'Umfrage.pdf', mimeType: 'application/pdf', extractedText: 'x' };
+    const data = {
+      approvalTurnId: 't2',
+      calls: [],
+      priorSteps: [],
+      partialText: '',
+      pausedMessageId: null,
+      classifiedState: {
+        intent: 'agentic',
+        turnTabularTexts: [{ name: csv.name, text: 'ID\n1\n' }],
+      },
+      requestContext: { processedMeta: [pdf, csv] },
+    } as unknown as Omit<StoredApprovalState, 'createdAt'>;
+
+    expect(await toolApprovalStateStore.store('thread-2', data)).toBe(true);
+    const back = await toolApprovalStateStore.get('thread-2');
+    expect(back?.classifiedState.turnTabularTexts).toEqual([{ name: csv.name, text: 'ID\n1\n' }]);
+  });
+});

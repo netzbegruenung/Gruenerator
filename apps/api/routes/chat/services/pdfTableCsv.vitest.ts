@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { extractPdfTables, tableToCsv } from './pdfTableCsv.js';
+import {
+  extractPdfTables,
+  isPdfWithTableCsv,
+  pdfTableFileName,
+  tableToCsv,
+} from './pdfTableCsv.js';
 
 // The shape Mistral OCR returned live for a survey export (01.12.2026):
 // header with padded cells, `| --- |` separator, `## Seite N` between pages.
@@ -66,6 +71,19 @@ describe('extractPdfTables', () => {
       `| A | B |\n| --- | --- |\n| 2026- 10-02 | 1 |\n| z | 2 |\n| w | 3 |`
     )[0];
     expect(t.rows[0][0]).toBe('2026-10-02');
+  });
+});
+
+describe('pdfTableFileName / isPdfWithTableCsv', () => {
+  it('recognises the PDF behind its derived CSVs, and nothing else', () => {
+    const one = pdfTableFileName('Umfrage.pdf', 0, 1);
+    const two = pdfTableFileName('Bericht.PDF', 1, 2);
+    expect([one, two]).toEqual(['Umfrage (Tabelle).csv', 'Bericht (Tabelle 2).csv']);
+    expect(isPdfWithTableCsv('Umfrage.pdf', [one])).toBe(true);
+    expect(isPdfWithTableCsv('Bericht.PDF', [two])).toBe(true);
+    expect(isPdfWithTableCsv('Umfrage-alt.pdf', [one])).toBe(false);
+    expect(isPdfWithTableCsv('Beschluss.pdf', [one])).toBe(false);
+    expect(isPdfWithTableCsv('Umfrage (Tabelle).csv', [one])).toBe(false);
   });
 });
 
