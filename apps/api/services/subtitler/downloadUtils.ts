@@ -5,13 +5,13 @@
  */
 
 import fs from 'fs';
-import path, { dirname } from 'path';
-import { fileURLToPath } from 'url';
+import path from 'path';
 
 import { type SubtitleSegment } from '@gruenerator/contracts';
 import { type Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { type VideoMetadata } from '../../routes/subtitler/types.js';
 import { setContentDisposition } from '../../utils/http/contentDisposition.js';
 import { createLogger } from '../../utils/logger.js';
@@ -26,8 +26,6 @@ import { getFilePathFromUploadId, checkFileExists } from './tusService.js';
 import { getVideoMetadata, cleanupFiles } from './videoUploadService.js';
 
 const fsPromises = fs.promises;
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
 
 const log = createLogger('downloadUtils');
 
@@ -185,7 +183,7 @@ async function processVideoExport(exportParams: ExportParams, res: Response): Pr
     log.debug('Starte Video-Export');
     log.debug('Video-Datei:', inputPath);
 
-    const outputDir = path.join(__dirname, '../../uploads/exports');
+    const outputDir = uploadsPath('exports');
     await fsPromises.mkdir(outputDir, { recursive: true });
 
     const outputBaseName = path.basename(originalFilename, path.extname(originalFilename));

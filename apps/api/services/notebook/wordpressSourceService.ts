@@ -18,6 +18,7 @@ import { NOTEBOOK_MAX_DOCUMENTS } from '@gruenerator/contracts';
 import * as cheerio from 'cheerio';
 import { and, eq } from 'drizzle-orm';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { documents } from '../../database/schema/documents.js';
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelper.js';
@@ -49,10 +50,7 @@ const PAGE_LIST_MAX_PAGES = 5;
 
 // Same target as manualController's PENDING_UPLOADS_DIR (routes/documents and
 // services/notebook sit at equal depth below apps/api).
-const PENDING_UPLOADS_DIR = path.resolve(
-  path.dirname(new URL(import.meta.url).pathname),
-  '../../uploads/pending'
-);
+const PENDING_UPLOADS_DIR = uploadsPath('pending');
 
 export class WpSourceError extends Error {
   code: WpErrorCode;

@@ -5,22 +5,19 @@
  */
 
 import fsPromises from 'fs/promises';
-import path, { dirname } from 'path';
-import { fileURLToPath } from 'url';
+import path from 'path';
 
 import { type ProjectDataBody, type SubtitleSegment } from '@gruenerator/contracts';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { type VideoMetadata } from '../../routes/subtitler/types.js';
 import { createLogger } from '../../utils/logger.js';
 
 import type { SubtitlerProjectService } from './ProjectService.js';
 import type { SubtitlerProject } from './types.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-
 const log = createLogger('projectSaving');
-const PROJECTS_DIR = path.join(__dirname, '../../uploads/subtitler-projects');
+const PROJECTS_DIR = uploadsPath('subtitler-projects');
 
 interface FileStats {
   size: number;
