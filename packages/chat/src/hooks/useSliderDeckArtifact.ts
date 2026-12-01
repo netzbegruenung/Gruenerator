@@ -55,10 +55,19 @@ export function useSliderDeckArtifact(variant: SharepicVariant) {
     setThumbnails({});
   }, [pages]);
 
+  // Unmount ends the current epoch so pending thumbnail workers stop.
+  useEffect(
+    () => () => {
+      epochRef.current += 1;
+    },
+    []
+  );
+
   const renderSlide = useCallback(
     async (index: number): Promise<string | null> => {
       const pageState = pages[index];
       if (!pageState) return null;
+      // Captured before the await: the key must belong to the epoch the render started in.
       const key = `${epochRef.current}:${index}`;
       const cached = renderCache.current.get(key);
       if (cached) return cached;
@@ -79,7 +88,7 @@ export function useSliderDeckArtifact(variant: SharepicVariant) {
     const total = pages.length;
     let next = 0;
     const worker = async () => {
-      while (next < total) {
+      while (next < total && epoch === epochRef.current) {
         const index = next++;
         try {
           const dataUrl = await renderSlide(index);
