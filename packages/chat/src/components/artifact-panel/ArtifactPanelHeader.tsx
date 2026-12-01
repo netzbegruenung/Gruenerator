@@ -155,7 +155,10 @@ export function ArtifactPanelHeader({
         ) : (
           <span className={TITLE_CLASS}>{title}</span>
         )}
-        <span className="truncate text-xs text-foreground-muted">{subtitle ?? meta.label}</span>
+        {/* A subtitle that only repeats the title („Sharepic“ / „Sharepic“) says nothing. */}
+        {(subtitle ?? meta.label) !== title && (
+          <span className="truncate text-xs text-foreground-muted">{subtitle ?? meta.label}</span>
+        )}
       </div>
       <div className="flex shrink-0 items-center gap-1">
         {compact

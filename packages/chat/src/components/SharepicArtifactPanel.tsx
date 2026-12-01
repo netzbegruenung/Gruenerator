@@ -16,6 +16,7 @@ import {
   type ArtifactPanelAction,
 } from './artifact-panel/ArtifactPanelHeader';
 import { useArtifactSwitcherMenu } from './artifact-panel/ArtifactSwitcherMenu';
+import { sharepicHeading } from './artifact-panel/panelKind';
 import { PanelStage, STAGE_IMAGE_CLASS, VersionChip } from './artifact-panel/PanelStage';
 import { CopyTextButton } from './message-parts/CopyTextButton';
 
@@ -220,6 +221,7 @@ function PanelInner({
       canvasType: active.canvasType,
       initialProps: active.initialProps,
       ...(active.label ? { label: active.label } : {}),
+      ...(active.altText ? { altText: active.altText } : {}),
       ...(active.canvasId ? { canvasId: active.canvasId } : {}),
     }),
     [active]
@@ -240,6 +242,7 @@ function PanelInner({
     canvasId,
   } = useSharepicArtifact(variant);
   const canvasActions = useCanvasActions(canvasId, label, openInStudio);
+  const heading = sharepicHeading(active, 'Sharepic');
 
   return (
     <aside
@@ -251,9 +254,9 @@ function PanelInner({
     >
       <ArtifactPanelHeader
         kind="sharepic"
-        title={label}
+        title={heading.title}
         menu={switcherMenu}
-        subtitle="Sharepic"
+        subtitle={heading.revised ? 'Sharepic · überarbeitet' : 'Sharepic'}
         primaryAction={
           <Button variant="brand" size="brand-sm" onClick={() => void download()}>
             Herunterladen
@@ -327,6 +330,7 @@ function DeckPanelInner({
       initialProps: active.initialProps,
       ...(active.pages ? { pages: active.pages } : {}),
       ...(active.label ? { label: active.label } : {}),
+      ...(active.altText ? { altText: active.altText } : {}),
       ...(active.canvasId ? { canvasId: active.canvasId } : {}),
     }),
     [active]
@@ -353,7 +357,8 @@ function DeckPanelInner({
     openInStudio,
     canvasId,
   } = useSliderDeckArtifact(variant);
-  const canvasActions = useCanvasActions(canvasId, active.label ?? 'Karussell', openInStudio);
+  const deckHeading = sharepicHeading(active, 'Karussell');
+  const canvasActions = useCanvasActions(canvasId, deckHeading.title, openInStudio);
 
   useEffect(() => {
     requestThumbnails();
@@ -369,9 +374,11 @@ function DeckPanelInner({
     >
       <ArtifactPanelHeader
         kind="karussell"
-        title={active.label ?? 'Karussell'}
+        title={deckHeading.title}
         menu={switcherMenu}
-        subtitle={active.label ? `Karussell · ${slideCount} Folien` : `${slideCount} Folien`}
+        subtitle={`${deckHeading.title === 'Karussell' ? '' : 'Karussell · '}${slideCount} Folien${
+          deckHeading.revised ? ' · überarbeitet' : ''
+        }`}
         primaryAction={
           canDownloadZip ? (
             <Button
@@ -456,7 +463,9 @@ function SlideFilmstrip({
   thumbnail: (index: number) => string | null;
 }) {
   return (
-    <div role="tablist" aria-label="Folien" className="flex gap-2 overflow-x-auto p-1">
+    // A button group, not tabs: no tabpanel exists to link to, and plain
+    // buttons already give Tab/Enter/Space without a roving tabindex.
+    <div role="group" aria-label="Folien" className="flex gap-2 overflow-x-auto p-1">
       {Array.from({ length: slideCount }, (_, i) => {
         const src = thumbnail(i);
         const selected = i === selectedIndex;
@@ -464,8 +473,7 @@ function SlideFilmstrip({
           <button
             key={i}
             type="button"
-            role="tab"
-            aria-selected={selected}
+            aria-current={selected ? 'true' : undefined}
             aria-label={`Folie ${i + 1}`}
             onClick={() => onSelect(i)}
             className={`flex h-[60px] w-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-background text-xs font-medium text-foreground-muted ${

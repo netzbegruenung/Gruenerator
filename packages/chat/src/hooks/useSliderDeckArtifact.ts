@@ -274,9 +274,18 @@ export function useSliderDeckArtifact(variant: SharepicVariant) {
         initialProps: variant.initialProps,
         pages: headPages,
         ...(variant.label ? { label: variant.label } : {}),
+        ...(variant.altText ? { altText: variant.altText } : {}),
       });
     }
-  }, [variant.id, variant.canvasType, variant.initialProps, variant.label, canvasId, headPages]);
+  }, [
+    variant.id,
+    variant.canvasType,
+    variant.initialProps,
+    variant.label,
+    variant.altText,
+    canvasId,
+    headPages,
+  ]);
 
   const downloadZip = useCallback(async () => {
     const zip = useChatConfigStore.getState().downloadSharepicZip;

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useChatConfigStore } from '../stores/chatConfigStore';
@@ -137,16 +137,18 @@ describe('SharepicArtifactPanel', () => {
     expect(screen.queryByRole('button', { name: 'Wiederherstellen' })).toBeNull();
   });
 
-  it('renders a slide filmstrip tablist and selects the clicked slide', () => {
+  it('renders a slide filmstrip button group and selects the clicked slide', () => {
     useSharepicLiveStore.getState().setActiveVariant({ ...base, pages: [{}, {}, {}] });
     render(<SharepicArtifactPanel />);
 
-    expect(screen.getByRole('tablist', { name: 'Folien' })).toBeInTheDocument();
-    const tabs = screen.getAllByRole('tab');
-    expect(tabs).toHaveLength(3);
-    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+    const strip = screen.getByRole('group', { name: 'Folien' });
+    const slides = within(strip).getAllByRole('button');
+    expect(slides).toHaveLength(3);
+    expect(slides[0]).toHaveAttribute('aria-current', 'true');
+    expect(slides[1]).not.toHaveAttribute('aria-current');
+    expect(screen.queryByRole('tab')).toBeNull();
     expect(screen.queryByText('1/3')).toBeNull();
-    fireEvent.click(tabs[1]!);
+    fireEvent.click(slides[1]!);
     expect(deckState.selectSlide).toHaveBeenCalledWith(1);
     expect(deckState.requestThumbnails).toHaveBeenCalled();
   });
@@ -166,6 +168,27 @@ describe('SharepicArtifactPanel', () => {
     render(<SharepicArtifactPanel />);
 
     expect(screen.getByText('Karussell · 3 Folien')).toBeInTheDocument();
+  });
+
+  it('titles a revised sharepic by its first slide and marks the revision', () => {
+    useSharepicLiveStore.getState().setActiveVariant({
+      ...base,
+      initialProps: { revisionOf: 'v0' },
+      label: 'Überarbeitet',
+      altText: 'Freibad bleibt offen',
+    });
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getByText('Freibad bleibt offen')).toBeInTheDocument();
+    expect(screen.getByText('Sharepic · überarbeitet')).toBeInTheDocument();
+    expect(screen.queryByText('Überarbeitet')).toBeNull();
+  });
+
+  it('shows „Sharepic“ once for an unnamed sharepic', () => {
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, label: 'Sharepic' });
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getAllByText('Sharepic')).toHaveLength(1);
   });
 
   it('shows exactly one copy button in the post-only panel', () => {

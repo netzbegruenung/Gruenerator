@@ -10,7 +10,7 @@ import {
   type ThreadArtifactRef,
 } from '../../stores/artifactLiveStore';
 
-import { artifactPanelKind, panelKindMeta, type PanelKind } from './panelKind';
+import { artifactPanelKind, panelKindMeta, sharepicHeading, type PanelKind } from './panelKind';
 
 import type { ReactNode } from 'react';
 
@@ -19,9 +19,10 @@ function describe(ref: ThreadArtifactRef): { kind: PanelKind; title: string } {
     return { kind: artifactPanelKind(ref.artifact), title: ref.artifact.title };
   }
   const { variant } = ref;
+  const deck = Boolean(variant.pages?.length);
   return {
-    kind: variant.pages?.length ? 'karussell' : 'sharepic',
-    title: variant.label ?? 'Sharepic',
+    kind: deck ? 'karussell' : 'sharepic',
+    title: sharepicHeading(variant, deck ? 'Karussell' : 'Sharepic').title,
   };
 }
 

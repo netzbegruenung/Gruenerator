@@ -251,9 +251,10 @@ export function useSharepicArtifact(variant: SharepicVariant) {
         canvasType: variant.canvasType,
         initialProps,
         ...(variant.label ? { label: variant.label } : {}),
+        ...(variant.altText ? { altText: variant.altText } : {}),
       });
     }
-  }, [variant.id, variant.canvasType, initialProps, variant.label, canvasId]);
+  }, [variant.id, variant.canvasType, initialProps, variant.label, variant.altText, canvasId]);
 
   /**
    * Re-renders at export resolution before saving. What the card shows is a

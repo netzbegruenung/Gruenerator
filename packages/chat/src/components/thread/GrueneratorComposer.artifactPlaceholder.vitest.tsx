@@ -76,6 +76,36 @@ describe('GrueneratorComposer — artifact placeholder', () => {
     );
   });
 
+  it('names a revised sharepic by its first slide, never „Überarbeitet“', () => {
+    useSharepicLiveStore.getState().setActiveVariant({
+      variantId: 'v2',
+      canvasId: null,
+      canvasType: 'zitat' as never,
+      initialProps: { revisionOf: 'v1' },
+      label: 'Überarbeitet',
+      altText: 'Freibad bleibt',
+    });
+    mount();
+    expect(screen.getByRole('textbox')).toHaveAttribute(
+      'placeholder',
+      'Änderung an „Freibad bleibt“ beschreiben …'
+    );
+  });
+
+  it('shortens a long title so the placeholder stays on one line', () => {
+    useArtifactLiveStore.getState().setActiveArtifact({
+      id: 'd',
+      type: 'html',
+      title: 'Antrag auf Ausbau des Radwegenetzes in Musterstadt',
+      content: '<p/>',
+    });
+    mount();
+    expect(screen.getByRole('textbox')).toHaveAttribute(
+      'placeholder',
+      'Änderung an „Antrag auf Ausbau des Radwe…“ beschreiben …'
+    );
+  });
+
   it('names an active html artifact', () => {
     useArtifactLiveStore
       .getState()

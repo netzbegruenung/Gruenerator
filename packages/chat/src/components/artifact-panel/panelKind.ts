@@ -46,3 +46,23 @@ export function artifactPanelKind(active: ActiveArtifact): PanelKind {
   if (active.type === 'browser_session') return 'browser';
   return active.type;
 }
+
+/** Server labels that say what a card is, not what it shows. */
+const GENERIC_SHAREPIC_LABELS = new Set(['Sharepic', 'Überarbeitet']);
+
+/**
+ * Panel/switcher title of a sharepic or carousel: the first slide's text when
+ * there is one, else a descriptive template label, else the kind. „Überarbeitet“
+ * is the server's revision badge, so it becomes `revised`, never the title.
+ */
+export function sharepicHeading(
+  variant: { label?: string; altText?: string; initialProps: Record<string, unknown> },
+  kindLabel: 'Sharepic' | 'Karussell'
+): { title: string; revised: boolean } {
+  const name = variant.altText?.trim();
+  const label = variant.label && !GENERIC_SHAREPIC_LABELS.has(variant.label) ? variant.label : null;
+  return {
+    title: name || label || kindLabel,
+    revised: variant.initialProps.revisionOf != null || variant.label === 'Überarbeitet',
+  };
+}
