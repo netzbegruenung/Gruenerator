@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useChatConfigStore } from '../stores/chatConfigStore';
+import { useAgentStore } from '../stores/chatStore';
 import { useSharepicLiveStore } from '../stores/sharepicLiveStore';
 import { useSocialPostLiveStore } from '../stores/socialPostLiveStore';
 
@@ -106,6 +107,127 @@ describe('SharepicArtifactPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: /Im Studio öffnen/ }));
     expect(sharepic.openInStudio).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('offers quick text and background edits for a canvas-backed single sharepic', () => {
+    useChatConfigStore.setState({ applySharepicOps: vi.fn() });
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, canvasType: 'dreizeilen' });
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getByRole('button', { name: /Hintergrund tauschen/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Text bearbeiten/ }));
+    expect(screen.getByRole('button', { name: 'Übernehmen' })).toBeInTheDocument();
+    useChatConfigStore.setState({ applySharepicOps: undefined });
+  });
+
+  it('disables the quick edits while an older version is viewed', () => {
+    useChatConfigStore.setState({ applySharepicOps: vi.fn() });
+    Object.assign(sharepicState, { headVersion: 3, viewVersion: 2, showStepper: true });
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, canvasType: 'dreizeilen' });
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getByRole('button', { name: /Text bearbeiten/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Hintergrund tauschen/ })).toBeDisabled();
+    useChatConfigStore.setState({ applySharepicOps: undefined });
+  });
+
+  it('carries no quick-edit draft over to another variant', () => {
+    useChatConfigStore.setState({ applySharepicOps: vi.fn() });
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, canvasType: 'dreizeilen' });
+    render(<SharepicArtifactPanel />);
+    fireEvent.click(screen.getByRole('button', { name: /Text bearbeiten/ }));
+    fireEvent.change(screen.getAllByRole('textbox')[0]!, { target: { value: 'Entwurf' } });
+    act(() => {
+      useSharepicLiveStore
+        .getState()
+        .setActiveVariant({ ...base, variantId: 'other', canvasType: 'dreizeilen' });
+    });
+    // No draft of the old variant survives on the new one.
+    expect(screen.queryByDisplayValue('Entwurf')).toBeNull();
+    useChatConfigStore.setState({ applySharepicOps: undefined });
+  });
+
+  it('mints a variant without a canvas before opening the quick edit', async () => {
+    sharepicState.canvasId = null;
+    const mintSharepicCanvas = vi.fn().mockResolvedValue('c9');
+    useChatConfigStore.setState({ applySharepicOps: vi.fn(), mintSharepicCanvas });
+    useAgentStore.setState({ currentThreadId: 't1' });
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, canvasType: 'dreizeilen' });
+    render(<SharepicArtifactPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Text bearbeiten/ }));
+    expect(await screen.findByRole('button', { name: 'Übernehmen' })).toBeInTheDocument();
+    expect(mintSharepicCanvas).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'v1', canvasType: 'dreizeilen' }),
+      't1'
+    );
+    expect(useSharepicLiveStore.getState().entries.v1?.canvasId).toBe('c9');
+    useChatConfigStore.setState({ applySharepicOps: undefined, mintSharepicCanvas: undefined });
+  });
+
+  describe('chat creator sharepic (freeform)', () => {
+    const creator = {
+      ...base,
+      canvasType: 'freeform' as never,
+      initialProps: {
+        attributions: [null],
+        creatorSpec: {
+          locale: 'de-DE',
+          slides: [
+            {
+              background: { kind: 'farbe', color: 'tanne' },
+              position: 'mitte',
+              align: 'links',
+              logo: false,
+              items: [{ type: 'headline', lines: ['Mehr Busse'] }],
+            },
+          ],
+        },
+      },
+    };
+    afterEach(() => {
+      useChatConfigStore.setState({ quickEditCreatorSharepic: undefined });
+      useAgentStore.setState({ currentThreadId: null });
+    });
+
+    it('offers text and background edits and sends the spec patch to the host', async () => {
+      const quickEditCreatorSharepic = vi.fn().mockResolvedValue({ ok: false, error: 'Nein.' });
+      useChatConfigStore.setState({ quickEditCreatorSharepic });
+      useAgentStore.setState({ currentThreadId: 't1' });
+      useSharepicLiveStore.getState().setActiveVariant(creator);
+      render(<SharepicArtifactPanel />);
+
+      expect(screen.getByRole('button', { name: /Hintergrund tauschen/ })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Text bearbeiten/ }));
+      fireEvent.change(screen.getByLabelText('Überschrift'), { target: { value: 'Mehr Bahnen' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+      await vi.waitFor(() =>
+        expect(quickEditCreatorSharepic).toHaveBeenCalledWith('t1', 'v1', {
+          texts: [{ item: 0, text: 'Mehr Bahnen' }],
+        })
+      );
+    });
+
+    it('hides the quick edits without the host hook or without a thread', () => {
+      useAgentStore.setState({ currentThreadId: 't1' });
+      useSharepicLiveStore.getState().setActiveVariant(creator);
+      render(<SharepicArtifactPanel />);
+      expect(screen.queryByRole('button', { name: /Text bearbeiten/ })).toBeNull();
+    });
+
+    it('does not treat a variant without a creator spec as a creator sharepic', () => {
+      useChatConfigStore.setState({ quickEditCreatorSharepic: vi.fn() });
+      useAgentStore.setState({ currentThreadId: 't1' });
+      useSharepicLiveStore.getState().setActiveVariant({ ...creator, initialProps: {} });
+      render(<SharepicArtifactPanel />);
+      expect(screen.queryByRole('button', { name: /Text bearbeiten/ })).toBeNull();
+    });
+  });
+
+  it('hides the quick edits without the host hook', () => {
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, canvasType: 'dreizeilen' });
+    render(<SharepicArtifactPanel />);
+    expect(screen.queryByRole('button', { name: /Text bearbeiten/ })).toBeNull();
   });
 
   it('shows the slide count for a carousel and offers the ZIP download', () => {

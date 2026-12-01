@@ -22,8 +22,19 @@ export const artifactPanelRefreshMetaCommandSchema = z.object({
   command: z.literal('refresh_meta'),
 });
 
+/**
+ * A chat edit was just applied: mark the new passages in the editor. Local only —
+ * the receiver shows a decoration, it never writes to the document.
+ */
+export const artifactPanelHighlightPassagesCommandSchema = z.object({
+  source: z.literal(ARTIFACT_PANEL_MESSAGE_SOURCE),
+  command: z.literal('highlight_passages'),
+  passages: z.array(z.string()).max(50),
+});
+
 export const artifactPanelCommandSchema = z.discriminatedUnion('command', [
   artifactPanelExportCommandSchema,
   artifactPanelRefreshMetaCommandSchema,
+  artifactPanelHighlightPassagesCommandSchema,
 ]);
 export type ArtifactPanelCommand = z.infer<typeof artifactPanelCommandSchema>;

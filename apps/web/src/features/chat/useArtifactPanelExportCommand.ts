@@ -5,7 +5,8 @@ type ExportHandlers = Partial<Record<ArtifactExportFormat, (() => void | Promise
 
 /**
  * Receiver for the chat panel's commands („Exportieren“ menu, `refresh_meta` after a
- * rename — it re-reads the title the export filename comes from), for editors docked in it
+ * rename — it re-reads the title the export filename comes from; `highlight_passages`
+ * after a confirmed chat edit — a local marker, never a document change), for editors docked in it
  * (`enabled` = inline embed). A format this editor does not own (absent key) is
  * ignored; an owned format whose handler is `null` — the editor is still loading
  * — says so instead of doing nothing. Messages from other origins never run.
@@ -13,13 +14,16 @@ type ExportHandlers = Partial<Record<ArtifactExportFormat, (() => void | Promise
 export function useArtifactPanelExportCommand(
   enabled: boolean,
   handlers: ExportHandlers,
-  onRefreshMeta?: () => void
+  onRefreshMeta?: () => void,
+  onHighlightPassages?: (passages: string[]) => void
 ): void {
   const handlersRef = useRef(handlers);
   const refreshRef = useRef(onRefreshMeta);
+  const highlightRef = useRef(onHighlightPassages);
   useEffect(() => {
     handlersRef.current = handlers;
     refreshRef.current = onRefreshMeta;
+    highlightRef.current = onHighlightPassages;
   });
 
   useEffect(() => {
@@ -31,6 +35,10 @@ export function useArtifactPanelExportCommand(
       if (!command.success) return;
       if (command.data.command === 'refresh_meta') {
         refreshRef.current?.();
+        return;
+      }
+      if (command.data.command === 'highlight_passages') {
+        highlightRef.current?.(command.data.passages);
         return;
       }
       const handler = handlersRef.current[command.data.format];

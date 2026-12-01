@@ -30,9 +30,17 @@ const effects: string[] = [];
 
 // The departed-owner rule (#5678) is pinned against Postgres in
 // services/threadOwnerLeftProject.db.vitest.ts.
-vi.mock('./services/threadAccessService.js', async (importOriginal) => ({
+const accessLevel = vi.hoisted(() => vi.fn());
+vi.mock('./services/threadAccessService.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./services/threadAccessService.js')>();
+  accessLevel.mockImplementation(actual.getThreadAccessLevel);
+  return { ...actual, getThreadAccessLevel: accessLevel, isThreadOwner: async () => true };
+});
+
+const quickEdit = vi.hoisted(() => vi.fn());
+vi.mock('./services/sharepicEditService.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  isThreadOwner: async () => true,
+  applyCreatorQuickEdit: quickEdit,
 }));
 
 vi.mock('../../database/services/PostgresService.js', () => ({
@@ -469,5 +477,62 @@ describe('delete — the Papierkorb for chat threads', () => {
       'delete attachment vectors',
       'delete recall point',
     ]);
+  });
+});
+
+describe('quickEditSharepic', () => {
+  const call = () =>
+    threadsContractRouter.quickEditSharepic({
+      req,
+      params: { threadId: THREAD_ID, variantId: 'v1' },
+      body: { texts: [{ item: 0, text: 'Neu' }] },
+    } as never);
+
+  beforeEach(() => {
+    accessLevel.mockReset();
+    quickEdit.mockReset();
+  });
+
+  it('saves for someone who may write the thread', async () => {
+    accessLevel.mockResolvedValue('owner');
+    quickEdit.mockResolvedValue({
+      ok: true,
+      creatorSpec: { locale: 'de-DE', slides: [] },
+      attributions: [],
+      editorChangesDropped: false,
+    });
+    const res = await call();
+    expect(res.status).toBe(200);
+    expect(quickEdit).toHaveBeenCalledWith(THREAD_ID, 'v1', { texts: [{ item: 0, text: 'Neu' }] });
+  });
+
+  it('refuses a reader with 403 and writes nothing', async () => {
+    accessLevel.mockResolvedValue('read');
+    expect((await call()).status).toBe(403);
+    expect(quickEdit).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 for a thread the person cannot see', async () => {
+    accessLevel.mockResolvedValue('none');
+    expect((await call()).status).toBe(404);
+    expect(quickEdit).not.toHaveBeenCalled();
+  });
+
+  it('answers 422 with the reason when the edit does not fit the spec', async () => {
+    accessLevel.mockResolvedValue('write');
+    quickEdit.mockResolvedValue({
+      ok: false,
+      reason: 'unprocessable',
+      message: 'Diese Änderung passt nicht zu diesem Sharepic.',
+    });
+    const res = await call();
+    expect(res.status).toBe(422);
+    expect(res.body).toEqual({ error: 'Diese Änderung passt nicht zu diesem Sharepic.' });
+  });
+
+  it('answers 404 when the sharepic is not on the thread', async () => {
+    accessLevel.mockResolvedValue('owner');
+    quickEdit.mockResolvedValue({ ok: false, reason: 'not_found' });
+    expect((await call()).status).toBe(404);
   });
 });

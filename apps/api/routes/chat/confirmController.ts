@@ -98,7 +98,7 @@ class ConfirmActionRefusal extends Error {
  */
 export async function executeAction(
   action: PendingAction
-): Promise<{ message: string; url?: string }> {
+): Promise<{ message: string; url?: string; appliedPassages?: string[] }> {
   switch (action.type) {
     case 'save_as_doc': {
       const { createDocumentWithContent } =
@@ -156,6 +156,38 @@ export async function executeAction(
       return {
         message: `Dokument wurde aktualisiert.`,
         url: `/document/${docId}`,
+      };
+    }
+
+    case 'edit_doc_text': {
+      const { documentId, ersetzungen } = action.payload;
+      if (!(await hasWriteAccess(documentId, action.userId))) {
+        throw new ConfirmActionRefusal('Keine Berechtigung, dieses Dokument zu bearbeiten.');
+      }
+      if (await isNonTextDocument(documentId)) {
+        throw new ConfirmActionRefusal(
+          'Präsentationen, Tabellen und Boards lassen sich nicht als Text ändern — bitte im Editor ändern.'
+        );
+      }
+      // The replacements the person saw, not a new plan — same function as the
+      // confirmed tool call.
+      const { applyDocumentReplacements } =
+        await import('../../services/docs/applyDocumentReplacements.js');
+      const written = await applyDocumentReplacements(documentId, action.userId, ersetzungen);
+      if (!written.ok) {
+        if (written.stale) {
+          // Every further click would fail the same way: drop the card's action.
+          await pendingActionStore.delete(action.threadId, action.actionId);
+          throw new ConfirmActionRefusal(
+            'Das Dokument hat sich seitdem geändert – bitte die Änderung neu anfordern.'
+          );
+        }
+        throw new ConfirmActionRefusal(written.error);
+      }
+      return {
+        message: `Dokument wurde geändert (${ersetzungen.length} Stelle${ersetzungen.length === 1 ? '' : 'n'}).`,
+        url: `/document/${documentId}`,
+        appliedPassages: written.appliedPassages,
       };
     }
 
@@ -660,7 +692,7 @@ router.post('/', async (req, res) => {
     }
 
     log.info(`Executing confirmed action ${actionId} (${action.type})`);
-    let result: { message: string; url?: string };
+    let result: Awaited<ReturnType<typeof executeAction>>;
     try {
       result = await executeAction(action);
     } catch (err) {
@@ -681,6 +713,7 @@ router.post('/', async (req, res) => {
       success: true,
       message: result.message,
       url: result.url,
+      ...(result.appliedPassages ? { appliedPassages: result.appliedPassages } : {}),
     });
   } catch (err) {
     if (err instanceof ConfirmActionRefusal) {
