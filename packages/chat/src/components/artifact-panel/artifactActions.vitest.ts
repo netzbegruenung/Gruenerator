@@ -6,7 +6,13 @@ import { useChatConfigStore } from '../../stores/chatConfigStore';
 const notifyError = vi.fn();
 vi.mock('../../lib/notify', () => ({ notifyError: (...a: unknown[]) => notifyError(...a) }));
 
-import { artifactActionTarget, duplicateArtifact, renameArtifact } from './artifactActions';
+import {
+  artifactActionTarget,
+  canRenameArtifact,
+  duplicateArtifact,
+  renameArtifact,
+  useDuplicatingStore,
+} from './artifactActions';
 
 const docArtifact = {
   id: 'document-d1',
@@ -84,5 +90,52 @@ describe('duplicateArtifact', () => {
     );
     const active = useArtifactLiveStore.getState().activeArtifact;
     expect(active).toMatchObject({ documentId: 'd2', url: '/office/d2', title: 'Alt (Copy)' });
+  });
+
+  it('tells the host about a canvas copy (newCanvasId) and stays on the original', async () => {
+    useFetch(201, { newCanvasId: 'c2' });
+    const onCanvasDuplicated = vi.fn();
+    useChatConfigStore.setState({ onCanvasDuplicated });
+    expect(await duplicateArtifact({ kind: 'canvas', canvasId: 'c1', title: '' })).toBe(true);
+    expect(onCanvasDuplicated).toHaveBeenCalledWith('c2');
+    expect(useArtifactLiveStore.getState().activeArtifact?.id).toBe('document-d1');
+  });
+
+  it('takes the copy url from the document shape, not by replacing the id', async () => {
+    useArtifactLiveStore.getState().setActiveArtifact({ ...docArtifact, url: '/office/d1?x=d1' });
+    useFetch(201, { id: 'd2', title: 'T', document_subtype: 'sheets' });
+    await duplicateArtifact({ kind: 'document', documentId: 'd1', title: 'Alt' });
+    expect(useArtifactLiveStore.getState().activeArtifact).toMatchObject({
+      url: '/office/d2',
+      subtype: 'sheets',
+    });
+  });
+
+  it('is pending while the request runs and ignores a second click', async () => {
+    let release: (r: Response) => void = () => {};
+    const fetch = vi.fn(() => new Promise<Response>((r) => (release = r)));
+    useChatConfigStore.setState({ fetch });
+    const first = duplicateArtifact({ kind: 'canvas', canvasId: 'c1', title: '' });
+    expect(useDuplicatingStore.getState().pending).toBe(true);
+    expect(await duplicateArtifact({ kind: 'canvas', canvasId: 'c1', title: '' })).toBe(false);
+    release(new Response('{}', { status: 201 }));
+    await first;
+    expect(useDuplicatingStore.getState().pending).toBe(false);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('canRenameArtifact', () => {
+  it('allows documents and canvas decks, not sharepic variants', () => {
+    expect(canRenameArtifact({ kind: 'artifact', artifact: docArtifact })).toBe(true);
+    expect(
+      canRenameArtifact({ kind: 'artifact', artifact: { ...docArtifact, subtype: 'canvas' } })
+    ).toBe(true);
+    expect(
+      canRenameArtifact({
+        kind: 'sharepic',
+        variant: { variantId: 'v', canvasId: 'c', canvasType: 'dreizeilen', initialProps: {} },
+      })
+    ).toBe(false);
   });
 });

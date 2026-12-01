@@ -6,8 +6,11 @@ vi.mock('sonner', () => ({ toast }));
 
 import { useArtifactPanelExportCommand } from './useArtifactPanelExportCommand';
 
-const message = (data: unknown, origin = window.location.origin) =>
-  window.dispatchEvent(new MessageEvent('message', { data, origin }));
+const message = (
+  data: unknown,
+  origin = window.location.origin,
+  source: MessageEventSource | null = window.parent
+) => window.dispatchEvent(new MessageEvent('message', { data, origin, source }));
 const xlsx = { source: 'gruenerator-artifact-panel', command: 'export', format: 'xlsx' };
 
 afterEach(() => vi.clearAllMocks());
@@ -24,6 +27,14 @@ describe('useArtifactPanelExportCommand', () => {
     const run = vi.fn();
     renderHook(() => useArtifactPanelExportCommand(true, { xlsx: run }));
     message(xlsx, 'https://evil.example');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('ignores a command that did not come from the parent window', async () => {
+    const run = vi.fn();
+    renderHook(() => useArtifactPanelExportCommand(true, { xlsx: run }));
+    message(xlsx, window.location.origin, null);
     await new Promise((r) => setTimeout(r, 20));
     expect(run).not.toHaveBeenCalled();
   });

@@ -192,7 +192,8 @@ export function ArtifactPanel({
   const switcherMenu = useArtifactSwitcherMenu(
     active?.id ?? '',
     isDocument,
-    isDocument ? requestDocumentExport : undefined
+    // Only a document that renders in the iframe can answer the command.
+    active?.type === 'document' && isRelativeUrl(active.url) ? requestDocumentExport : undefined
   );
 
   if (!active) return null;

@@ -6,6 +6,7 @@ import { useArtifactLiveStore, type ActiveArtifact } from '../../stores/artifact
 import { useSharepicLiveStore } from '../../stores/sharepicLiveStore';
 import { axe } from '../../test-utils';
 
+import { useDuplicatingStore } from './artifactActions';
 import { ArtifactSwitcherMenu } from './ArtifactSwitcherMenu';
 
 function doc(id: string, title: string): ActiveArtifact {
@@ -87,6 +88,28 @@ describe('ArtifactSwitcherMenu', () => {
     open('r1');
     expect(screen.queryByRole('menuitem', { name: /Umbenennen/ })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: /Duplizieren/ })).toBeNull();
+  });
+
+  it('offers Duplizieren but no Umbenennen for a sharepic variant', () => {
+    useSharepicLiveStore.getState().setActiveVariant({
+      variantId: 'v2',
+      canvasId: 'c9',
+      canvasType: 'dreizeilen',
+      initialProps: {},
+    });
+    open('v2');
+    expect(screen.queryByRole('menuitem', { name: /Umbenennen/ })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: /Duplizieren/ })).toBeInTheDocument();
+  });
+
+  it('disables Duplizieren while a copy is in flight', () => {
+    useDuplicatingStore.setState({ pending: true });
+    open('b');
+    expect(screen.getByRole('menuitem', { name: /Duplizieren/ })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+    useDuplicatingStore.setState({ pending: false });
   });
 
   it('has no axe violations', async () => {

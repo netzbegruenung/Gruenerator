@@ -22,6 +22,8 @@ import { useChatConfigStore } from '../../stores/chatConfigStore';
 
 import {
   artifactActionTarget,
+  canRenameArtifact,
+  useDuplicatingStore,
   artifactShareTarget,
   exportFormatsFor,
   duplicateArtifact,
@@ -96,6 +98,7 @@ export function ArtifactSwitcherMenu({
   const target = current ? artifactActionTarget(current) : null;
   const shareTarget = current ? artifactShareTarget(current) : null;
   const formats = current && onExport ? exportFormatsFor(current) : [];
+  const duplicating = useDuplicatingStore((state) => state.pending);
   const [renaming, setRenaming] = useState(false);
 
   return (
@@ -126,20 +129,22 @@ export function ArtifactSwitcherMenu({
       {target ? (
         <>
           <DropdownMenuSeparator />
-          {renaming ? (
-            <RenameField target={target} onDone={() => setRenaming(false)} />
-          ) : (
-            <DropdownMenuItem
-              onSelect={(event) => {
-                event.preventDefault();
-                setRenaming(true);
-              }}
-            >
-              <Pencil className="size-4" aria-hidden="true" />
-              Umbenennen
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem onSelect={() => void duplicateArtifact(target)}>
+          {current && canRenameArtifact(current) ? (
+            renaming ? (
+              <RenameField target={target} onDone={() => setRenaming(false)} />
+            ) : (
+              <DropdownMenuItem
+                onSelect={(event) => {
+                  event.preventDefault();
+                  setRenaming(true);
+                }}
+              >
+                <Pencil className="size-4" aria-hidden="true" />
+                Umbenennen
+              </DropdownMenuItem>
+            )
+          ) : null}
+          <DropdownMenuItem disabled={duplicating} onSelect={() => void duplicateArtifact(target)}>
             <Copy className="size-4" aria-hidden="true" />
             Duplizieren
           </DropdownMenuItem>

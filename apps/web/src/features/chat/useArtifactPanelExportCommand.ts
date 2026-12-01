@@ -18,7 +18,8 @@ export function useArtifactPanelExportCommand(enabled: boolean, handlers: Export
   useEffect(() => {
     if (!enabled) return;
     const onMessage = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin) return;
+      // Only the chat page that embeds this editor may command it.
+      if (event.origin !== window.location.origin || event.source !== window.parent) return;
       const command = artifactPanelCommandSchema.safeParse(event.data);
       if (!command.success) return;
       const handler = handlersRef.current[command.data.format];
