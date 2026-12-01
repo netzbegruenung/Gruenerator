@@ -18,8 +18,6 @@ export interface PageLayerContext {
   ydoc: Y.Doc;
   edits: PdfEdits;
   readOnly: boolean;
-  /** Guest of a public link: images come from the public routes, no comments. */
-  guest?: boolean;
 }
 
 export interface PageLayer {

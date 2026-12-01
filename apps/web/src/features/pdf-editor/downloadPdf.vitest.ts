@@ -30,6 +30,18 @@ describe('downloadPdf errors', () => {
     );
   });
 
+  it('takes the redaction limit from the 422 body', async () => {
+    platformFetch.mockResolvedValue(
+      new Response(JSON.stringify({ error: 'too_many_redacted_pages', limit: 150 }), {
+        status: 422,
+      })
+    );
+    const error = await downloadPdf('id', 't').catch((e: unknown) => e);
+    expect((error as Error).message).toBe(
+      'Zu viele geschwärzte Seiten: höchstens 150 pro Download.'
+    );
+  });
+
   it('keeps other failures generic', async () => {
     platformFetch.mockResolvedValue(new Response('{}', { status: 500 }));
     const error = await downloadPdf('id', 't').catch((e: unknown) => e);
@@ -79,15 +91,5 @@ describe('exportWarningMessages', () => {
         droppedComments: 0,
       })
     ).toEqual([]);
-  });
-});
-
-describe('downloadPdf guest', () => {
-  afterEach(() => vi.clearAllMocks());
-
-  it('uses the public export and never asks for comments', async () => {
-    platformFetch.mockResolvedValue(new Response('{}', { status: 500 }));
-    await downloadPdf('id', 't', { guest: true, withComments: true }).catch(() => null);
-    expect(platformFetch.mock.calls[0]![0]).toBe('/api/pdf-documents/public/id/export');
   });
 });

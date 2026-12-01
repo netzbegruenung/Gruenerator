@@ -468,6 +468,15 @@ describe('sources', () => {
     expect((await res.arrayBuffer()).byteLength).toBe(100);
   });
 
+  it('answers 416 for an unsatisfiable Range instead of a server error', async () => {
+    storage.sourceFilePath.mockReturnValue(sourcePath);
+    const res = await call(`/${DOC_ID}/sources/src1`, 'owner', {
+      headers: { Range: 'bytes=900-999' },
+    });
+    expect(res.status).toBe(416);
+    expect(res.headers.get('content-range')).toBe('bytes */300');
+  });
+
   it('answers 304 for a repeated GET with If-None-Match', async () => {
     storage.sourceFilePath.mockReturnValue(sourcePath);
     const first = await call(`/${DOC_ID}/sources/src1`, 'owner');

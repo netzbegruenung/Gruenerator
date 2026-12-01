@@ -20,11 +20,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiCornerUpLeft, FiCornerUpRight, FiDownload, FiShare2, FiX } from 'react-icons/fi';
 import { useParams } from 'react-router-dom';
-import { z } from 'zod';
 
 import { CollaboratorAvatars } from '../../components/editor/CollaboratorAvatars';
 import { useHostAwareBack } from '../../hooks/useHostAwareBack';
-import { platformFetch } from '../../utils/platformFetch';
 import { loadPdfJs } from '../notebook/citation-pdf/pdfDocument';
 
 import { downloadPdf, exportWarningMessages, PdfExportError } from './downloadPdf';
@@ -61,13 +59,6 @@ const ShareModal = lazyWithRetry(() =>
 const PDF_SHARE_MODES = ['private', 'authenticated', 'public'] as const;
 const PUBLIC_VIEW_ONLY_HINT = 'Öffentliche Links sind beim PDF-Editor immer nur zum Ansehen.';
 
-const metaSchema = z.object({ title: z.string(), canWrite: z.boolean() });
-
-export interface PdfEditorPageProps {
-  /** `guest`: someone without a session on a public link — view and download only. */
-  mode?: 'member' | 'guest';
-}
-
 function PageSkeleton() {
   return (
     <div className="flex flex-col h-full" role="status" aria-label="PDF wird geladen">
@@ -84,21 +75,13 @@ function PageSkeleton() {
 registerFill();
 registerPdfChat();
 
-export default function PdfEditorPage({ mode: access = 'member' }: PdfEditorPageProps) {
-  const guest = access === 'guest';
+export default function PdfEditorPage() {
   const { id = '' } = useParams<{ id: string }>();
   const handleBack = useHostAwareBack('/office');
 
   const meta = useQuery({
     queryKey: ['pdf-document', id],
     queryFn: async () => {
-      if (guest) {
-        const res = await platformFetch(`/api/pdf-documents/public/${id}`, {
-          credentials: 'include',
-        });
-        if (!res.ok) throw new Error('PDF konnte nicht geladen werden.');
-        return metaSchema.parse(await res.json());
-      }
       const res = await getContractsClient().pdfEditor.get({ params: { id } });
       if (res.status !== 200) throw new Error('PDF konnte nicht geladen werden.');
       return res.body;
@@ -108,7 +91,7 @@ export default function PdfEditorPage({ mode: access = 'member' }: PdfEditorPage
   });
 
   const { ydoc, provider, isConnected, isSynced, isLocalLoaded, isReadOnly, authError } =
-    usePdfCollab(id, guest);
+    usePdfCollab(id);
   const syncGate = useSyncGate(provider, isSynced, ydoc, isLocalLoaded);
   const connectionStatus = useDelayedConnectionStatus(isConnected, isLocalLoaded);
   const collaborators = useCollaborators(provider);
@@ -119,7 +102,9 @@ export default function PdfEditorPage({ mode: access = 'member' }: PdfEditorPage
   const remotes = usePdfAwareness(provider, focusedFieldId);
   useEffect(() => useFillStore.getState().setRemotes(remotes), [remotes]);
   useCommentsSync(id);
-  const hasOpenComments = (useComments(id, !guest).data ?? []).some((c) => !c.resolved);
+  const hasOpenComments = (useComments(id).data ?? []).some(
+    (c) => c.parentId === null && !c.resolved
+  );
 
   const mode = usePdfUiStore((s) => s.mode);
   const tool = usePdfUiStore((s) => s.tool);
@@ -129,7 +114,7 @@ export default function PdfEditorPage({ mode: access = 'member' }: PdfEditorPage
   const zoomIn = usePdfUiStore((s) => s.zoomIn);
   const zoomOut = usePdfUiStore((s) => s.zoomOut);
 
-  const readOnly = guest || isReadOnly || meta.data?.canWrite === false;
+  const readOnly = isReadOnly || meta.data?.canWrite === false;
   const hasFields = (edits?.fields.length ?? 0) > 0;
 
   // pdf.js and its worker load while Hocuspocus syncs, not after the sources are known.
@@ -148,9 +133,9 @@ export default function PdfEditorPage({ mode: access = 'member' }: PdfEditorPage
   useEffect(() => {
     if (!edits || modeChosenFor.current === id) return;
     modeChosenFor.current = id;
-    if (!guest && edits.fields.length > 0) usePdfUiStore.getState().setMode('fill');
+    if (edits.fields.length > 0) usePdfUiStore.getState().setMode('fill');
   }, [edits, id]);
-  const effectiveMode = hasFields && !guest ? mode : 'edit';
+  const effectiveMode = hasFields ? mode : 'edit';
   const allFieldsDone =
     effectiveMode === 'fill' &&
     (edits?.fields ?? []).every(
@@ -161,7 +146,7 @@ export default function PdfEditorPage({ mode: access = 'member' }: PdfEditorPage
     () => [...new Set((edits?.pages ?? []).map((p) => p.source).filter((s) => s !== 'blank'))],
     [edits?.pages]
   );
-  const docs = usePdfSources(id, sourceIds, guest);
+  const docs = usePdfSources(id, sourceIds);
 
   const [scrollRoot, setScrollRoot] = useState<HTMLElement | null>(null);
   const [sidebarTab, setSidebarTab] = useState<SidebarPanelId>('properties');
@@ -239,7 +224,7 @@ export default function PdfEditorPage({ mode: access = 'member' }: PdfEditorPage
     async (withComments = false) => {
       const { toast } = await import('sonner');
       try {
-        const warnings = await downloadPdf(id, title, { withComments, guest });
+        const warnings = await downloadPdf(id, title, { withComments });
         for (const message of exportWarningMessages(warnings)) toast.warning(message);
       } catch (error) {
         toast.error(
@@ -247,12 +232,12 @@ export default function PdfEditorPage({ mode: access = 'member' }: PdfEditorPage
         );
       }
     },
-    [id, title, guest]
+    [id, title]
   );
 
   const renderPageOverlays = useMemo(
-    () => (edits ? createPageOverlayRenderer({ ydoc, edits, readOnly, guest }) : undefined),
-    [ydoc, edits, readOnly, guest]
+    () => (edits ? createPageOverlayRenderer({ ydoc, edits, readOnly }) : undefined),
+    [ydoc, edits, readOnly]
   );
 
   if (meta.isError) {
@@ -265,17 +250,16 @@ export default function PdfEditorPage({ mode: access = 'member' }: PdfEditorPage
   if (meta.isLoading) return <PageSkeleton />;
 
   const ActivePanel = getSidebarPanel(activeTab);
-  const chatPanel =
-    edits && !guest
-      ? renderSidebarPanel('chat', {
-          documentId: id,
-          ydoc,
-          edits,
-          readOnly,
-          docs,
-          active: activeTab === 'chat',
-        })
-      : null;
+  const chatPanel = edits
+    ? renderSidebarPanel('chat', {
+        documentId: id,
+        ydoc,
+        edits,
+        readOnly,
+        docs,
+        active: activeTab === 'chat',
+      })
+    : null;
   const activeTabLabel = tabs.find((t) => t.id === activeTab)?.label ?? '';
 
   return (
@@ -283,7 +267,7 @@ export default function PdfEditorPage({ mode: access = 'member' }: PdfEditorPage
       <EditorTopBar
         title={title}
         connectionStatus={connectionStatus}
-        onBack={guest ? undefined : handleBack}
+        onBack={handleBack}
         editable={!!meta.data?.canWrite}
         onTitleChange={(t) => void handleTitleChange(t)}
         rightActions={
@@ -354,7 +338,7 @@ export default function PdfEditorPage({ mode: access = 'member' }: PdfEditorPage
                 <FiShare2 />
               </button>
             )}
-            {hasOpenComments && !guest ? (
+            {hasOpenComments ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
@@ -454,24 +438,22 @@ export default function PdfEditorPage({ mode: access = 'member' }: PdfEditorPage
               aria-label="Zoom"
               className="flex items-center justify-end gap-1 px-md py-xs border-t border-grey-200 dark:border-grey-700 bg-background"
             >
-              {!guest && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="mr-auto md:hidden"
-                  aria-expanded={sidebarOpen}
-                  aria-controls="pdfe-sidebar"
-                  id="pdfe-sidebar-open"
-                  onClick={() => {
-                    setSidebarOpen(true);
-                    requestAnimationFrame(() =>
-                      document.getElementById(`pdfe-tab-${activeTab}`)?.focus()
-                    );
-                  }}
-                >
-                  Seitenleiste
-                </Button>
-              )}
+              <Button
+                variant="outline"
+                size="sm"
+                className="mr-auto md:hidden"
+                aria-expanded={sidebarOpen}
+                aria-controls="pdfe-sidebar"
+                id="pdfe-sidebar-open"
+                onClick={() => {
+                  setSidebarOpen(true);
+                  requestAnimationFrame(() =>
+                    document.getElementById(`pdfe-tab-${activeTab}`)?.focus()
+                  );
+                }}
+              >
+                Seitenleiste
+              </Button>
               <button
                 type="button"
                 className="glass-btn"
@@ -496,81 +478,79 @@ export default function PdfEditorPage({ mode: access = 'member' }: PdfEditorPage
             </div>
           </div>
 
-          {!guest && (
-            <aside
-              id="pdfe-sidebar"
-              aria-label="Seitenleiste"
-              className={`md:flex flex-col md:w-[20rem] shrink-0 border-l border-grey-200 dark:border-grey-700 bg-background ${
-                sidebarOpen
-                  ? 'flex max-md:fixed max-md:inset-0 max-md:z-[200] max-md:w-full max-md:border-l-0'
-                  : 'hidden'
-              }`}
-            >
-              <div className="flex items-center border-b border-grey-200 dark:border-grey-700">
-                <div role="tablist" aria-label="Seitenleiste" className="flex flex-1 min-w-0">
-                  {tabs.map((t) => (
-                    <button
-                      key={t.id}
-                      id={`pdfe-tab-${t.id}`}
-                      type="button"
-                      role="tab"
-                      aria-selected={activeTab === t.id}
-                      aria-controls="pdfe-tabpanel"
-                      tabIndex={activeTab === t.id ? 0 : -1}
-                      className={`flex-1 px-sm py-xs text-sm bg-transparent border-0 border-b-2 cursor-pointer ${
-                        activeTab === t.id
-                          ? 'border-primary-600 text-foreground-heading font-semibold'
-                          : 'border-transparent text-foreground'
-                      }`}
-                      onClick={() => setSidebarTab(t.id)}
-                      onKeyDown={(e) => {
-                        const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-                        if (!step) return;
-                        const at = tabs.findIndex((x) => x.id === t.id);
-                        const next = tabs[(at + step + tabs.length) % tabs.length]!;
-                        setSidebarTab(next.id);
-                        document.getElementById(`pdfe-tab-${next.id}`)?.focus();
-                      }}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="m-1 shrink-0 md:hidden"
-                  aria-label="Seitenleiste schließen"
-                  onClick={() => {
-                    setSidebarOpen(false);
-                    document.getElementById('pdfe-sidebar-open')?.focus();
-                  }}
-                >
-                  <FiX aria-hidden="true" />
-                </Button>
+          <aside
+            id="pdfe-sidebar"
+            aria-label="Seitenleiste"
+            className={`md:flex flex-col md:w-[20rem] shrink-0 border-l border-grey-200 dark:border-grey-700 bg-background ${
+              sidebarOpen
+                ? 'flex max-md:fixed max-md:inset-0 max-md:z-[200] max-md:w-full max-md:border-l-0'
+                : 'hidden'
+            }`}
+          >
+            <div className="flex items-center border-b border-grey-200 dark:border-grey-700">
+              <div role="tablist" aria-label="Seitenleiste" className="flex flex-1 min-w-0">
+                {tabs.map((t) => (
+                  <button
+                    key={t.id}
+                    id={`pdfe-tab-${t.id}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === t.id}
+                    aria-controls="pdfe-tabpanel"
+                    tabIndex={activeTab === t.id ? 0 : -1}
+                    className={`flex-1 px-sm py-xs text-sm bg-transparent border-0 border-b-2 cursor-pointer ${
+                      activeTab === t.id
+                        ? 'border-primary-600 text-foreground-heading font-semibold'
+                        : 'border-transparent text-foreground'
+                    }`}
+                    onClick={() => setSidebarTab(t.id)}
+                    onKeyDown={(e) => {
+                      const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+                      if (!step) return;
+                      const at = tabs.findIndex((x) => x.id === t.id);
+                      const next = tabs[(at + step + tabs.length) % tabs.length]!;
+                      setSidebarTab(next.id);
+                      document.getElementById(`pdfe-tab-${next.id}`)?.focus();
+                    }}
+                  >
+                    {t.label}
+                  </button>
+                ))}
               </div>
-              <div
-                id="pdfe-tabpanel"
-                role="tabpanel"
-                aria-labelledby={`pdfe-tab-${activeTab}`}
-                className="flex-1 overflow-auto p-md"
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="m-1 shrink-0 md:hidden"
+                aria-label="Seitenleiste schließen"
+                onClick={() => {
+                  setSidebarOpen(false);
+                  document.getElementById('pdfe-sidebar-open')?.focus();
+                }}
               >
-                {activeTab === 'chat' ? null : ActivePanel ? (
-                  <ActivePanel documentId={id} ydoc={ydoc} edits={edits} readOnly={readOnly} />
-                ) : (
-                  <p className="text-sm text-grey-500">{activeTabLabel}: folgt.</p>
-                )}
-                {/* Stays mounted across tab switches so the stream and the edit handler survive. */}
-                {chatPanel ? (
-                  <div hidden={activeTab !== 'chat'} className="h-full">
-                    {chatPanel}
-                  </div>
-                ) : activeTab === 'chat' ? (
-                  <p className="text-sm text-grey-500">{activeTabLabel}: folgt.</p>
-                ) : null}
-              </div>
-            </aside>
-          )}
+                <FiX aria-hidden="true" />
+              </Button>
+            </div>
+            <div
+              id="pdfe-tabpanel"
+              role="tabpanel"
+              aria-labelledby={`pdfe-tab-${activeTab}`}
+              className="flex-1 overflow-auto p-md"
+            >
+              {activeTab === 'chat' ? null : ActivePanel ? (
+                <ActivePanel documentId={id} ydoc={ydoc} edits={edits} readOnly={readOnly} />
+              ) : (
+                <p className="text-sm text-grey-500">{activeTabLabel}: folgt.</p>
+              )}
+              {/* Stays mounted across tab switches so the stream and the edit handler survive. */}
+              {chatPanel ? (
+                <div hidden={activeTab !== 'chat'} className="h-full">
+                  {chatPanel}
+                </div>
+              ) : activeTab === 'chat' ? (
+                <p className="text-sm text-grey-500">{activeTabLabel}: folgt.</p>
+              ) : null}
+            </div>
+          </aside>
         </div>
       )}
 

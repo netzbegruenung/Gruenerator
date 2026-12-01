@@ -6,10 +6,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   pdfEditorDir,
+  publicExportExists,
+  publicExportPath,
   readImage,
   readSource,
   removeDocumentFiles,
   writeImage,
+  writePublicExport,
   writeSource,
 } from './pdfStorage.js';
 
@@ -56,5 +59,26 @@ describe('pdfStorage', () => {
     await removeDocumentFiles(DOC);
     await expect(fs.stat(path.join(tmp, DOC))).rejects.toThrow();
     await expect(removeDocumentFiles(DOC)).resolves.toBeUndefined();
+  });
+
+  it('keeps only the newest cached guest export and removes it with the document', async () => {
+    const a = 'a'.repeat(64);
+    const b = 'b'.repeat(64);
+    await writeSource(DOC, 'src1', Buffer.from('x'));
+    await writePublicExport(DOC, a, Buffer.from('one'));
+    expect(await publicExportExists(DOC, a)).toBe(true);
+    await writePublicExport(DOC, b, Buffer.from('two'));
+    expect(await publicExportExists(DOC, a)).toBe(false);
+    expect((await fs.readFile(publicExportPath(DOC, b))).toString()).toBe('two');
+    expect((await fs.readdir(path.join(tmp, DOC))).sort()).toEqual([
+      `public-export-${b}.pdf`,
+      'src1.pdf',
+    ]);
+    await removeDocumentFiles(DOC);
+    await expect(fs.stat(path.join(tmp, DOC))).rejects.toThrow();
+  });
+
+  it('rejects a cache key that is not a sha256 hex', () => {
+    expect(() => publicExportPath(DOC, '../x')).toThrow();
   });
 });
