@@ -206,6 +206,9 @@ export const AI_LANES = {
   editor_ops_board: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
   editor_ops_sheet: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
   editor_ops_presentation: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
+  // PDF-Editor: Formularfelder aus dem Chat füllen (set_field), gleiche Route wie die
+  // anderen Editor-Op-Planer.
+  pdf_field_fill: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
 
   // — Fast helper tasks. Alle auf der `standard`-Stufe: kurze Ausgabe, aber
   //   nutzersichtbare Latenz. Ein Edit an der Stufe bewegt alle fünf.

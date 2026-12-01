@@ -215,6 +215,26 @@ describe('sharepics are login-only', () => {
   });
 });
 
+describe('pdf documents are login-only', () => {
+  const pdf = () => ownedRow({ document_subtype: 'pdf' });
+
+  it('rejects a public share mode and enableSharing', async () => {
+    primeDb(pdf());
+    const res = await setShareMode('public');
+    expect(res.status).toBe(400);
+    primeDb(pdf());
+    expect((await enableSharing()).status).toBe(400);
+    expect(lastUpdate()).toBeUndefined();
+  });
+
+  it('allows the login-gated mode', async () => {
+    primeDb(pdf());
+    const res = await setShareMode('authenticated');
+    expect(res.status).toBe(200);
+    expect(res.body.share_mode).toBe('authenticated');
+  });
+});
+
 describe('open collaboration connections', () => {
   const call = (name: string, extra: Record<string, unknown> = {}, userId = 'owner-1') =>
     (

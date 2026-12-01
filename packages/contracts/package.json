@@ -49,6 +49,12 @@
       "import": "./dist/canvasHostKeys.js",
       "default": "./dist/canvasHostKeys.js"
     },
+    "./pdf-editor-ydoc": {
+      "development": "./src/pdfEditorYdoc.ts",
+      "types": "./src/pdfEditorYdoc.ts",
+      "import": "./dist/pdfEditorYdoc.js",
+      "default": "./dist/pdfEditorYdoc.js"
+    },
     "./slides": {
       "development": "./src/slides/index.ts",
       "types": "./src/slides/index.ts",

@@ -12,6 +12,7 @@ import { webAppDocsAdapter } from './docsAdapter';
 const DocsEditorPage = lazy(() => import('./DocsEditorPage'));
 const SheetsEditorPage = lazy(() => import('../sheets/SheetsEditorPage'));
 const PresentationsEditorPage = lazy(() => import('../presentations/PresentationsEditorPage'));
+const PdfEditorPage = lazy(() => import('../pdf-editor/PdfEditorPage'));
 
 const EditorSkeleton = () => (
   <div className="flex flex-col h-full">
@@ -64,7 +65,9 @@ export default function CollabDocRoute() {
       ? SheetsEditorPage
       : subtype === 'presentations'
         ? PresentationsEditorPage
-        : DocsEditorPage;
+        : subtype === 'pdf'
+          ? PdfEditorPage
+          : DocsEditorPage;
   const editor = (
     <Suspense fallback={<EditorSkeleton />}>
       <Editor />

@@ -76,6 +76,26 @@ describe('pdfFormService', () => {
     formPdf = await buildFormPdf();
   });
 
+  it('reports visible widgets with page and top-left box', async () => {
+    const fields = await readFormFields(formPdf);
+    const name = fields.find((f) => f.name === 'antragsteller.name');
+    // page [600,400], widget at x 50, y 320, 300x20 (bottom-left) -> top 60
+    // pdf-lib pads the rect by its 0.5 border width on each side.
+    const w = name?.widgets[0];
+    expect(w?.page).toBe(0);
+    expect(w?.x).toBeCloseTo(50, -1);
+    expect(w?.y).toBeCloseTo(60, -1);
+    expect(w?.w).toBeCloseTo(300, -1);
+    expect(w?.h).toBeCloseTo(20, -1);
+    const radio = fields.find((f) => f.name === 'anrede');
+    expect(radio?.widgets).toHaveLength(2);
+  });
+
+  it('reports no widgets for zero-size rectangles', async () => {
+    const fields = await readFormFields(await buildZeroRectPdf());
+    expect(fields[0].widgets).toEqual([]);
+  });
+
   it('reads every field with its type, options and read-only flag', async () => {
     const fields = await readFormFields(formPdf);
     const byName = Object.fromEntries(fields.map((f) => [f.name, f]));

@@ -328,6 +328,7 @@ const NAMESPACES = {
   prompts: { contract: 'promptsContract', opts: 'plain' },
   explainables: { contract: 'explainablesContract', opts: 'plain' },
   publicExplainables: { contract: 'publicExplainablesContract', opts: 'plain' },
+  pdfEditor: { contract: 'pdfEditorContract', opts: 'plain' },
   podcasts: { contract: 'podcastsContract', opts: 'plain' },
   videoAi: { contract: 'videoAiContract', opts: 'plain' },
   mediaImport: { contract: 'mediaImportContract', opts: 'plain' },
