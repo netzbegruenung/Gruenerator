@@ -1,0 +1,36 @@
+import { ARTIFACT_TYPE_META, type ArtifactKind } from '@gruenerator/shared/docs';
+import { BookOpenText, Code2, Globe } from 'lucide-react';
+
+import type { ComponentType } from 'react';
+
+export type PanelKind =
+  ArtifactKind | 'karussell' | 'social' | 'html' | 'svg' | 'research' | 'browser';
+
+export interface PanelKindMeta {
+  label: string;
+  color: string;
+  bg: string;
+  Icon: ComponentType<{ className?: string }>;
+}
+
+type ExtraKind = Exclude<PanelKind, ArtifactKind>;
+
+const SHARE = ARTIFACT_TYPE_META.sharepic;
+const NEUTRAL = { color: 'var(--color-foreground-muted)', bg: 'var(--color-background-alt)' };
+
+const EXTRA_META: Record<ExtraKind, PanelKindMeta> = {
+  karussell: { label: 'Karussell', color: SHARE.color, bg: SHARE.bg, Icon: SHARE.Icon },
+  social: { label: 'Social-Post', color: SHARE.color, bg: SHARE.bg, Icon: SHARE.Icon },
+  html: { label: 'HTML', ...NEUTRAL, Icon: Code2 },
+  svg: { label: 'SVG', ...NEUTRAL, Icon: Code2 },
+  research: { label: 'Recherche', ...NEUTRAL, Icon: BookOpenText },
+  browser: { label: 'Browser', ...NEUTRAL, Icon: Globe },
+};
+
+function isArtifactKind(kind: PanelKind): kind is ArtifactKind {
+  return kind in ARTIFACT_TYPE_META;
+}
+
+export function panelKindMeta(kind: PanelKind): PanelKindMeta {
+  return isArtifactKind(kind) ? ARTIFACT_TYPE_META[kind] : EXTRA_META[kind];
+}
