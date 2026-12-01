@@ -1,4 +1,5 @@
-import { PDF_YDOC_KEYS, type PdfPageRef } from '@gruenerator/contracts';
+import { type PdfPageRef } from '@gruenerator/contracts';
+import { PDF_YDOC_KEYS } from '@gruenerator/contracts/pdf-editor-ydoc';
 import * as Y from 'yjs';
 
 import { transactLocal } from './transact';

@@ -1,4 +1,5 @@
-import { PDF_YDOC_KEYS, readPdfEdits, type PdfEdits } from '@gruenerator/contracts';
+import { type PdfEdits } from '@gruenerator/contracts';
+import { PDF_YDOC_KEYS, readPdfEdits } from '@gruenerator/contracts/pdf-editor-ydoc';
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 
 import type * as Y from 'yjs';

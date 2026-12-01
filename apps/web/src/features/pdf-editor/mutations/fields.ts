@@ -1,11 +1,9 @@
+import { type PdfBox, type PdfFieldState, type PdfSignature } from '@gruenerator/contracts';
 import {
   PDF_CHAT_ORIGIN,
   PDF_LOCAL_ORIGIN,
   PDF_YDOC_KEYS,
-  type PdfBox,
-  type PdfFieldState,
-  type PdfSignature,
-} from '@gruenerator/contracts';
+} from '@gruenerator/contracts/pdf-editor-ydoc';
 import * as Y from 'yjs';
 
 type FieldOrigin = typeof PDF_LOCAL_ORIGIN | typeof PDF_CHAT_ORIGIN;

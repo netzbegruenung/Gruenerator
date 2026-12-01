@@ -1,4 +1,8 @@
-import { PDF_CHAT_ORIGIN, PDF_LOCAL_ORIGIN, PDF_YDOC_KEYS } from '@gruenerator/contracts';
+import {
+  PDF_CHAT_ORIGIN,
+  PDF_LOCAL_ORIGIN,
+  PDF_YDOC_KEYS,
+} from '@gruenerator/contracts/pdf-editor-ydoc';
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import * as Y from 'yjs';
 

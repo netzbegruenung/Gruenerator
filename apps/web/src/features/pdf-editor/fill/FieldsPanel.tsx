@@ -1,4 +1,5 @@
-import { PDF_LOCAL_ORIGIN, type PdfFieldDef, type PdfFieldState } from '@gruenerator/contracts';
+import { type PdfFieldDef, type PdfFieldState } from '@gruenerator/contracts';
+import { PDF_LOCAL_ORIGIN } from '@gruenerator/contracts/pdf-editor-ydoc';
 import { Button } from '@gruenerator/ui';
 import { useMemo, useState } from 'react';
 

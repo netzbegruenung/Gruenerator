@@ -1,9 +1,5 @@
-import {
-  PDF_YDOC_KEYS,
-  seedPdfYdoc,
-  type PdfEdits,
-  type PdfFieldDef,
-} from '@gruenerator/contracts';
+import { type PdfEdits, type PdfFieldDef } from '@gruenerator/contracts';
+import { PDF_YDOC_KEYS, seedPdfYdoc } from '@gruenerator/contracts/pdf-editor-ydoc';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 

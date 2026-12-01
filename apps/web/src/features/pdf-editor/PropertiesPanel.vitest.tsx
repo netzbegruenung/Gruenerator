@@ -1,4 +1,5 @@
-import { readPdfEdits, type PdfItem } from '@gruenerator/contracts';
+import { type PdfItem } from '@gruenerator/contracts';
+import { readPdfEdits } from '@gruenerator/contracts/pdf-editor-ydoc';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { axe, renderWithProviders, screen } from '../../test-utils';

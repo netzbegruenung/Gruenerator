@@ -12,11 +12,11 @@ import {
 } from '@gruenerator/chat';
 import {
   chatThreadResponseSchema,
-  PDF_CHAT_ORIGIN,
   pdfFieldOpSchema,
   type PdfEdits,
   type PdfFieldOp,
 } from '@gruenerator/contracts';
+import { PDF_CHAT_ORIGIN } from '@gruenerator/contracts/pdf-editor-ydoc';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { useMemo, useRef, type ReactNode } from 'react';
 

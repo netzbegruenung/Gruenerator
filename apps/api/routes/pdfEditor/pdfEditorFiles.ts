@@ -6,12 +6,8 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import {
-  type PdfEdits,
-  type PdfPageRef,
-  type PdfSource,
-  readPdfEdits,
-} from '@gruenerator/contracts';
+import { type PdfEdits, type PdfPageRef, type PdfSource } from '@gruenerator/contracts';
+import { readPdfEdits } from '@gruenerator/contracts/pdf-editor-ydoc';
 import express, {
   type NextFunction,
   type Request,

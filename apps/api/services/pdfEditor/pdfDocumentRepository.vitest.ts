@@ -1,6 +1,6 @@
 import { gunzipSync } from 'zlib';
 
-import { PDF_YDOC_KEYS } from '@gruenerator/contracts';
+import { PDF_YDOC_KEYS } from '@gruenerator/contracts/pdf-editor-ydoc';
 import * as Y from 'yjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 

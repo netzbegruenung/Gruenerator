@@ -1,12 +1,8 @@
 import { promisify } from 'util';
 import { gzip } from 'zlib';
 
-import {
-  type PdfComment,
-  type PdfEdits,
-  type PdfSource,
-  seedPdfYdoc,
-} from '@gruenerator/contracts';
+import { type PdfComment, type PdfEdits, type PdfSource } from '@gruenerator/contracts';
+import { seedPdfYdoc } from '@gruenerator/contracts/pdf-editor-ydoc';
 import { type InferSelectModel } from 'drizzle-orm';
 import * as Y from 'yjs';
 
