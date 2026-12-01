@@ -302,7 +302,10 @@ describe('renderEditedPdf', () => {
         mk('s2', 'signature', 'acroform'),
         mk('c1', 'checkbox', 'anchor'),
       ],
-      fieldStates: { c1: { value: 'true', confirmed: true, filledBy: 'person' } },
+      fieldStates: {
+        c1: { value: 'true', confirmed: true, filledBy: 'person' },
+        s1: { value: '', confirmed: true, filledBy: 'person' },
+      },
       signatures: {
         s1: { mode: 'drawn', paths: [[0, 0, 50, 20, 90, 5]] },
         s2: { mode: 'typed', text: 'Max Müller' },
@@ -685,5 +688,35 @@ describe('renderEditedPdf resilience', () => {
       loadImage: noImage,
     });
     expect(warnings.skippedFields.map((f) => f.fieldId)).toEqual(['s1']);
+  });
+
+  it('does not draw a signature on an unconfirmed anchor field and counts it', async () => {
+    const anchorSig = {
+      id: 'a1',
+      origin: 'anchor' as const,
+      name: 'Unterschrift',
+      label: 'Unterschrift',
+      kind: 'signature' as const,
+      options: [],
+      pageId: ID(1),
+      box: { x: 50, y: 100, w: 150, h: 30 },
+    };
+    const render = async (confirmed: boolean) =>
+      renderEditedPdf({
+        edits: edits({
+          pages: [ref(1, 'blank')],
+          fields: [anchorSig],
+          fieldStates: confirmed ? { a1: { value: '', confirmed: true, filledBy: 'person' } } : {},
+          signatures: { a1: { mode: 'typed', text: 'Max Müller' } },
+        }),
+        loadSource: async () => Buffer.alloc(0),
+        loadImage: noImage,
+      });
+    const open = await render(false);
+    expect(open.warnings.skippedUnconfirmed).toBe(1);
+    expect((await read(open.bytes))[0].text).not.toContain('Max Müller');
+    const confirmedRun = await render(true);
+    expect(confirmedRun.warnings.skippedUnconfirmed).toBe(0);
+    expect((await read(confirmedRun.bytes))[0].text).toContain('Max Müller');
   });
 });
