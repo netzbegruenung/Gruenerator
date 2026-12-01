@@ -93,6 +93,7 @@ export function SocialPostCard({
         canvasType: first.canvasType,
         initialProps: first.initialProps,
         ...(first.label ? { label: first.label } : {}),
+        ...(first.altText ? { altText: first.altText } : {}),
         ...(first.pages ? { pages: first.pages } : {}),
       });
     }
