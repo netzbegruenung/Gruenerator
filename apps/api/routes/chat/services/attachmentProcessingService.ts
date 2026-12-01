@@ -264,9 +264,10 @@ export function extractPromotablePasteText(
  *  Larger sheets keep full-text context but no reload-compute (avoids row bloat). */
 const MAX_TABULAR_BYTES_PERSISTED = 2 * 1024 * 1024;
 
-/** Max raw bytes of a fillable PDF we persist so `fill_pdf_form` still works on
- *  follow-up turns. Its own (larger) cap: form PDFs carry page graphics, and
- *  unlike sheets they are only ever stored when they actually have form fields. */
+/** Max raw bytes of a PDF we persist (every PDF, fillable or not: the PDF-Editor
+ *  opens a chat attachment from these bytes, and `fill_pdf_form` uses them on
+ *  follow-up turns). Its own (larger) cap: PDFs carry page graphics. Whether the
+ *  PDF is a fillable form is tracked separately (`pdfFillable`). */
 const MAX_PDF_BYTES_PERSISTED = 8 * 1024 * 1024;
 
 /** Max raw bytes of a photo we persist so a later turn can still look at or
@@ -277,10 +278,9 @@ const MAX_PDF_BYTES_PERSISTED = 8 * 1024 * 1024;
 const MAX_IMAGE_BYTES_PERSISTED = 8 * 1024 * 1024;
 
 /**
- * Does this PDF carry an interactive AcroForm? Only fillable PDFs get their raw
- * bytes stored — otherwise every uploaded brochure would bloat the attachment
- * table for a capability it can never use. Fail-closed: an unreadable PDF is
- * treated as not fillable.
+ * Does this PDF carry an interactive AcroForm? The verdict is stored apart from
+ * the bytes (`pdfFillable`) and gates the form tools. Fail-closed: an unreadable
+ * PDF is treated as not fillable.
  */
 async function isFillablePdf(bytes: Buffer): Promise<boolean> {
   try {
@@ -332,10 +332,13 @@ export interface ProcessedAttachmentMeta {
    *  vision description (summary) for multi-turn image memory. */
   imageData?: string;
   /** Base64 raw bytes. Set for tabular files (CSV/Excel/ODS), so the in-browser
-   *  pandas interpreter can be rehydrated after a thread reload, and for
-   *  fillable PDFs, so `fill_pdf_form` still has the document on follow-up
-   *  turns. Consumers MUST filter by mimeType — see getThreadTabularFiles. */
+   *  pandas interpreter can be rehydrated after a thread reload, and for every
+   *  PDF up to 8 MB (PDF-Editor, `fill_pdf_form` on follow-up turns). Consumers
+   *  MUST filter by mimeType — see getThreadTabularFiles. */
   fileData?: string;
+  /** PDFs only: the upload-time AcroForm verdict (`isFillablePdf`). Independent
+   *  of `fileData` — a plain PDF keeps its bytes but is not a form. */
+  pdfFillable?: boolean;
   /** Qdrant document id, set by `enrichContext` once it vectorized this file in
    *  THIS turn. Its only job is to stop the post-response persistence from
    *  embedding the same bytes a second time under a second id — see
@@ -467,7 +470,7 @@ export async function processAttachments(
       if (pdfIsFillable) {
         pdfFormCandidates.push({ name: attachment.name, data: attachment.data });
       }
-      const keepPdf = pdfIsFillable && rawBytes <= MAX_PDF_BYTES_PERSISTED;
+      const keepPdf = attachment.type === 'application/pdf' && rawBytes <= MAX_PDF_BYTES_PERSISTED;
       const persistedData =
         (isTabular && rawBytes <= MAX_TABULAR_BYTES_PERSISTED) || keepPdf
           ? attachment.data
@@ -519,6 +522,7 @@ export async function processAttachments(
             extractedText: text,
             ...(pageCount != null && { pageCount }),
             ...(persistedData != null && { fileData: persistedData }),
+            ...(pdfIsFillable && { pdfFillable: true }),
           });
           log.info(`[${requestId}] Extracted ${result.text.length} chars from: ${attachment.name}`);
           if (attachment.type === 'application/pdf') {
@@ -538,6 +542,7 @@ export async function processAttachments(
             extractedText: null,
             ...(pageCount != null && { pageCount }),
             ...(persistedData != null && { fileData: persistedData }),
+            ...(pdfIsFillable && { pdfFillable: true }),
           });
         }
       } catch (error) {
@@ -552,6 +557,7 @@ export async function processAttachments(
           isImage: false,
           extractedText: null,
           ...(persistedData != null && { fileData: persistedData }),
+          ...(pdfIsFillable && { pdfFillable: true }),
         });
       }
     }

@@ -39,8 +39,40 @@ describe('file_data readers', () => {
     const [sql, params] = mockQuery.mock.calls[0];
     expect(sql).toContain("mime_type = 'application/pdf'");
     expect(sql).toContain('user_id = $2');
+    expect(sql).toContain('pdf_fillable = true');
     // Newest first: a re-uploaded form must win over the stale one.
     expect(sql).toContain('ORDER BY created_at DESC');
     expect(params).toEqual(['thread-1', 'user-1']);
+  });
+});
+
+describe('saveThreadAttachment — pdf_fillable', () => {
+  beforeEach(() => mockQuery.mockReset().mockResolvedValue([{ id: 'att-1' }]));
+
+  const base = {
+    threadId: 't1',
+    messageId: null,
+    userId: 'u1',
+    name: 'a.pdf',
+    mimeType: 'application/pdf',
+    sizeBytes: 3,
+    isImage: false,
+    extractedText: 'x',
+    fileData: 'eQ==',
+  };
+
+  it('stores a plain PDF with bytes and pdf_fillable = false', async () => {
+    const { saveThreadAttachment } = await import('./attachmentPersistenceService.js');
+    await saveThreadAttachment(base);
+    const [sql, params] = mockQuery.mock.calls[0];
+    expect(sql).toContain('pdf_fillable');
+    expect(params[9]).toBe('eQ==');
+    expect(params[10]).toBe(false);
+  });
+
+  it('stores a form PDF with pdf_fillable = true', async () => {
+    const { saveThreadAttachment } = await import('./attachmentPersistenceService.js');
+    await saveThreadAttachment({ ...base, pdfFillable: true });
+    expect(mockQuery.mock.calls[0][1][10]).toBe(true);
   });
 });
