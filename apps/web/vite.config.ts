@@ -403,8 +403,7 @@ export default defineConfig(({ command }) => ({
         // imports only) into a few files instead of ~270 tiny ones — every file
         // before first paint costs a request, a compression context and parse
         // overhead. Lazy-only modules are never tagged `$initial`, so nothing
-        // heavy moves into the boot path; `scripts/check-entry-closure.mjs`
-        // guards that. `boot-app` takes the entry module too: Rolldown then
+        // heavy moves into the boot path. `boot-app` takes the entry module too: Rolldown then
         // emits one chunk named after the entry (`index-*.js`) that keeps
         // `isEntry` in the manifest. Excluding src/index.tsx would add a fifth
         // boot file for the same bytes (measured, #5891).
