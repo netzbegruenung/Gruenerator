@@ -18,7 +18,7 @@ import WolkeAddForm from '@/features/wolke/components/WolkeAddForm';
 import WolkeConnectionCard from '@/features/wolke/components/WolkeConnectionCard';
 import WolkeSetupWizard from '@/features/wolke/components/WolkeSetupWizard';
 
-const LazyBoardImportDialog = lazy(() => import('@/features/boards/deck/BoardImportDialog'));
+const LazyBoardImportDialog = lazy(() => import('@/features/boards/transfer/BoardImportDialog'));
 
 const onSuccess = (message: string) => toast.success(message);
 const onError = (message: string) => toast.error(message);
@@ -38,7 +38,7 @@ const WolkeTab = () => {
   const { data: sharedWithMe = [] } = useSharedWithMeLinks();
   const [showWizard, setShowWizard] = useState(false);
   const [showManualForm, setShowManualForm] = useState(false);
-  const [showDeckImport, setShowDeckImport] = useState(false);
+  const [showBoardImport, setShowBoardImport] = useState(false);
   const closeSettings = useSettingsDialogStore((s) => s.close);
 
   const hasLinks = !isLoading && shareLinks.length > 0;
@@ -160,19 +160,19 @@ const WolkeTab = () => {
       )}
 
       <SettingsSection
-        title="Nextcloud Deck"
-        description="Ein Board aus Deck als Grünerator-Board übernehmen: in Deck über das Board-Menü „Board exportieren“, dann die JSON-Datei hier hochladen."
+        title="Boards importieren"
+        description="Ein Board aus Trello, Nextcloud Deck oder Wekan (JSON-Export) oder aus einer Tabelle von Asana, Jira, Planner & Co. (CSV, Excel) als Grünerator-Board übernehmen."
         aside={
-          <Button type="button" variant="ghost" size="sm" onClick={() => setShowDeckImport(true)}>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setShowBoardImport(true)}>
             Board importieren
           </Button>
         }
       >
-        {showDeckImport && (
+        {showBoardImport && (
           <Suspense fallback={null}>
             <LazyBoardImportDialog
-              open={showDeckImport}
-              onOpenChange={setShowDeckImport}
+              open={showBoardImport}
+              onOpenChange={setShowBoardImport}
               onImported={closeSettings}
             />
           </Suspense>
