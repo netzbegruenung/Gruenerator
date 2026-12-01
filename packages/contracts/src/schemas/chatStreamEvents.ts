@@ -456,7 +456,7 @@ export type DocumentCreatedEvent = z.infer<typeof documentCreatedEventSchema>;
  */
 export const editorOperationsEventSchema = z
   .object({
-    surface: z.enum(['doc', 'sheet', 'presentation', 'board', 'canvas']),
+    surface: z.enum(['doc', 'sheet', 'presentation', 'board', 'canvas', 'pdf']),
     targetId: z.string(),
     operations: z.array(z.unknown()),
     summary: z.string().optional(),
