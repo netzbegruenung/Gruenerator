@@ -6,6 +6,7 @@ import { ExternalLink, Share } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { downloadBlob } from '../lib/downloadBlob';
+import { notifyError } from '../lib/notify';
 import { useArtifactLiveStore } from '../stores/artifactLiveStore';
 import { useChatConfigStore } from '../stores/chatConfigStore';
 
@@ -48,6 +49,17 @@ const isRelativeUrl = (url: string) => {
     return false;
   }
 };
+
+/** Adds `embedded=true` before any #fragment; stays relative. */
+function withEmbeddedFlag(url: string): string {
+  try {
+    const u = new URL(url, window.location.origin);
+    u.searchParams.set('embedded', 'true');
+    return u.origin === window.location.origin ? `${u.pathname}${u.search}${u.hash}` : url;
+  } catch {
+    return url;
+  }
+}
 
 /**
  * Docked right-rail view of the active artifact. Two variants:
@@ -186,9 +198,7 @@ export function ArtifactPanel({
   // opt-in to drop that chrome (see DocsEditorPage's `isEmbedded`); the "open
   // in new tab" link deliberately omits it so the full editor is one click
   // away.
-  const embeddedUrl = isDocument
-    ? `${active.url}${active.url.includes('?') ? '&' : '?'}embedded=true`
-    : '';
+  const embeddedUrl = isDocument ? withEmbeddedFlag(active.url) : '';
 
   return (
     <aside
@@ -233,7 +243,10 @@ export function ArtifactPanel({
                       id: 'newtab',
                       label: 'In neuem Tab öffnen',
                       icon: ExternalLink,
-                      onSelect: () => void openPdfInNewTab(active.url),
+                      onSelect: () =>
+                        void openPdfInNewTab(active.url).then(
+                          (ok) => !ok && notifyError('PDF nicht mehr verfügbar')
+                        ),
                     }
                   : {
                       id: 'newtab',

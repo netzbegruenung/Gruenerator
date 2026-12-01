@@ -58,6 +58,17 @@ describe('DocumentCreatedCard — PDF', () => {
     useArtifactLiveStore.setState({ activeArtifact: null, panelMounted: false });
   });
 
+  it('opens the docked PDF in a new tab through the authenticated fetch', async () => {
+    useArtifactLiveStore.setState({ panelMounted: true });
+    render(<DocumentCreatedCard document={pdfDocument} />);
+
+    await userEvent.click(screen.getByRole('button', { name: /neuem Tab/i }));
+
+    expect(windowOpen).toHaveBeenCalledWith('', '_blank');
+    expect(configFetch).toHaveBeenCalledWith(pdfDocument.url, { method: 'GET' });
+    expect(screen.queryByRole('link', { name: /neuem Tab/i })).not.toBeInTheDocument();
+  });
+
   it('docks the PDF in the panel when one is mounted, without opening a tab', async () => {
     useArtifactLiveStore.setState({ panelMounted: true });
     render(<DocumentCreatedCard document={pdfDocument} />);

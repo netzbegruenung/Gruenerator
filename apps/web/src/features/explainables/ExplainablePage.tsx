@@ -232,10 +232,7 @@ function ExplainableBody() {
     <ExplainableView
       content={data.content}
       imageUrl={(i) => explainableImageUrl(access, i)}
-      // The docked chat panel already carries title, sharing and close.
-      actions={
-        isInlineEmbed() ? undefined : <ExplainableToolbar explainable={data} queryKey={queryKey} />
-      }
+      actions={<ExplainableToolbar explainable={data} queryKey={queryKey} />}
     />
   );
 }

@@ -2,6 +2,7 @@ import { ARTIFACT_TYPE_META, subtypeToArtifactKind } from '@gruenerator/shared/d
 import { ArrowRight, ExternalLink } from 'lucide-react';
 import { memo, useState } from 'react';
 
+import { notifyError } from '../../lib/notify';
 import { useArtifactLiveStore } from '../../stores/artifactLiveStore';
 import { openPdfInNewTab } from '../artifact-panel/openPdfInNewTab';
 
@@ -99,15 +100,30 @@ export const DocumentCreatedCard = memo(function DocumentCreatedCard({
                   {meta.label} öffnen
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
-                <a
-                  href={document.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="rounded-full p-1.5 text-foreground-muted hover:bg-primary/10 hover:text-foreground"
-                  aria-label={`${meta.label} in neuem Tab öffnen`}
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
+                {kind === 'pdf' ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void openPdfInNewTab(document.url).then(
+                        (ok) => !ok && notifyError('PDF nicht mehr verfügbar')
+                      )
+                    }
+                    className="rounded-full p-1.5 text-foreground-muted hover:bg-primary/10 hover:text-foreground"
+                    aria-label={`${meta.label} in neuem Tab öffnen`}
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </button>
+                ) : (
+                  <a
+                    href={document.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-full p-1.5 text-foreground-muted hover:bg-primary/10 hover:text-foreground"
+                    aria-label={`${meta.label} in neuem Tab öffnen`}
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                )}
               </>
             ) : (
               <a

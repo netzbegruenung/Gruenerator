@@ -5,7 +5,7 @@
  * no blank sandboxed iframe. The HTML branch must stay exactly as it was.
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useArtifactLiveStore } from '../stores/artifactLiveStore';
@@ -141,6 +141,49 @@ describe('ArtifactPanel', () => {
   });
 
   describe('PDF and explainable documents', () => {
+    it('keeps a #fragment after the embedded flag', () => {
+      useArtifactLiveStore.getState().setActiveArtifact({
+        id: 'document-e1',
+        type: 'document',
+        subtype: 'explainable',
+        title: 'X',
+        url: '/erklaert/x#a',
+        documentId: 'e1',
+      } as never);
+      const { container } = render(<ArtifactPanel />);
+
+      expect(container.querySelector('iframe')).toHaveAttribute(
+        'src',
+        '/erklaert/x?embedded=true#a'
+      );
+    });
+
+    it('toasts when the PDF new-tab action finds the asset gone', async () => {
+      const notify = vi.fn();
+      useChatConfigStore.setState({
+        notify,
+        fetch: vi.fn().mockResolvedValue({ ok: false, status: 404 }) as never,
+      });
+      vi.stubGlobal('open', vi.fn().mockReturnValue(null));
+      useArtifactLiveStore.getState().setActiveArtifact({
+        id: 'document-y.pdf',
+        type: 'document',
+        subtype: 'pdf',
+        title: 'Weg',
+        url: '/api/y.pdf',
+        documentId: 'y.pdf',
+      } as never);
+      render(<ArtifactPanel />);
+
+      fireEvent.click(screen.getByRole('button', { name: /In neuem Tab öffnen/ }));
+
+      await waitFor(() =>
+        expect(notify).toHaveBeenCalledWith('error', 'PDF nicht mehr verfügbar', undefined)
+      );
+      useChatConfigStore.setState({ notify: undefined });
+      vi.unstubAllGlobals();
+    });
+
     it('docks an explainable as an embedded iframe', () => {
       useArtifactLiveStore.getState().setActiveArtifact({
         id: 'document-e1',
