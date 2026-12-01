@@ -230,6 +230,7 @@ export { ReadonlyThreadView } from './components/shared/ReadonlyThreadView';
 export { SharepicArtifactPanel } from './components/SharepicArtifactPanel';
 export { ArtifactPanel } from './components/ArtifactPanel';
 export { useDockedPanelActive } from './hooks/useDockedPanelActive';
+export { useArtifactPanelExpanded } from './stores/artifactLiveStore';
 export { useReportPanelDockable } from './hooks/useReportPanelDockable';
 export {
   composerActiveChipClass,
