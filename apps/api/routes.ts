@@ -113,6 +113,7 @@ import { parteitageMediaRouter } from './routes/parteitage/parteitageMediaRouter
 import { parteitageUnlockLimiter } from './routes/parteitage/unlockLimiter.js';
 import { mountPdfEditorContractRouter } from './routes/pdfEditor/pdfEditorContractRouter.js';
 import { pdfEditorFilesRouter } from './routes/pdfEditor/pdfEditorFiles.js';
+import { pdfEditorPublicRouter } from './routes/pdfEditor/pdfEditorPublic.js';
 import { mountPodcastsContractRouter } from './routes/podcasts/podcastsContractRouter.js';
 import presentationExportRouter from './routes/presentations/presentationExportController.js';
 import { mountPresentationsContractRouter } from './routes/presentations/presentationsContractRouter.js';
@@ -613,6 +614,8 @@ export async function setupRoutes(app: Application): Promise<void> {
   mountExplainablesContractRouter(app);
   app.use('/api/explainables', explainableOwnerFilesRouter);
   // PDF-Editor: JSON via ts-rest, upload/streams/export via pdfEditorFilesRouter.
+  // Guests of a public link: GET-only, no auth. MUST precede the requireAuth gate below.
+  app.use('/api/pdf-documents/public', publicReadLimiter, pdfEditorPublicRouter);
   app.use('/api/pdf-documents', requireAuth, authenticatedReadLimiter, standardMutationLimiter);
   mountPdfEditorContractRouter(app);
   app.use('/api/pdf-documents', pdfEditorFilesRouter);

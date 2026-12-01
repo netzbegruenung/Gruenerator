@@ -266,6 +266,105 @@ async function loadExportComments(documentId: string): Promise<ExportComment[]> 
     }));
 }
 
+/** Streams one source PDF; the id must be listed in the document's `sources` first. */
+export async function sendSource(
+  res: Response,
+  doc: { id: string; sources: PdfSource[] },
+  sourceId: string
+): Promise<void> {
+  if (!doc.sources.some((s) => s.id === sourceId)) {
+    res.status(404).json({ error: MESSAGES.notFound });
+    return;
+  }
+  try {
+    const bytes = await readSource(doc.id, sourceId);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Cache-Control', 'private, no-cache');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.send(bytes);
+  } catch (error) {
+    if (!isEnoent(error)) throw error;
+    res.status(404).json({ error: MESSAGES.notFound });
+  }
+}
+
+/** Streams one uploaded image; the id is shape-checked before it touches a path. */
+export async function sendImage(
+  res: Response,
+  doc: { id: string },
+  imageId: string
+): Promise<void> {
+  if (!SAFE_ID.test(imageId)) {
+    res.status(404).json({ error: MESSAGES.notFound });
+    return;
+  }
+  try {
+    const image = await readImage(doc.id, imageId);
+    res.setHeader('Content-Type', image.mime);
+    res.setHeader('Cache-Control', 'private, no-cache');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.send(image.bytes);
+  } catch (error) {
+    if (!isEnoent(error)) throw error;
+    res.status(404).json({ error: MESSAGES.notFound });
+  }
+}
+
+/**
+ * The export shared by members and the public link: live Yjs state → rendered PDF, behind the
+ * export gate (503 + Retry-After when busy) and the redaction budget (422). Comments are only
+ * stamped when the caller asks; the public route never does.
+ */
+export async function sendPdfExport(
+  res: Response,
+  doc: { id: string; title: string },
+  withComments: boolean
+): Promise<void> {
+  const ydoc = await loadLiveYjsDoc(doc.id);
+  const read = ydoc ? readPdfEdits(ydoc) : null;
+  if (!read) {
+    res.status(409).json({ error: MESSAGES.exportUnreadable });
+    return;
+  }
+  if (read.dropped > 0) {
+    log.warn(`Export of ${doc.id}: ${read.dropped} unreadable Yjs entries were dropped`);
+  }
+  const comments = withComments ? await loadExportComments(doc.id) : [];
+  let rendered: Awaited<ReturnType<typeof renderEditedPdf>> | 'busy';
+  try {
+    rendered = await withExportSlot(() =>
+      renderEditedPdf({
+        edits: read.edits,
+        loadSource: (sourceId) => readSource(doc.id, sourceId),
+        loadImage: (imageId) => readImage(doc.id, imageId),
+        comments,
+      })
+    );
+  } catch (error) {
+    if (error instanceof TooManyRedactedPagesError) {
+      res.status(422).json({ error: 'too_many_redacted_pages', limit: MAX_REDACTED_PAGES });
+      return;
+    }
+    log.error(`Export of ${doc.id} failed: ${String(error)}`);
+    res.status(500).json({ error: MESSAGES.exportFailed });
+    return;
+  }
+  if (rendered === 'busy') {
+    res.setHeader('Retry-After', '10');
+    res.status(503).json({ error: MESSAGES.exportBusy });
+    return;
+  }
+  const { warnings } = rendered;
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', contentDisposition(doc.title));
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('X-Skipped-Unconfirmed', String(warnings.skippedUnconfirmed));
+  res.setHeader('X-Skipped-Fields', String(warnings.skippedFields.length));
+  res.setHeader('X-Dropped-Chars', String(warnings.droppedChars));
+  res.setHeader('X-Dropped-Comments', String(warnings.droppedComments));
+  res.send(rendered.bytes);
+}
+
 export const pdfEditorFilesRouter = express.Router();
 
 // POST /api/pdf-documents — new document from an uploaded PDF.
@@ -357,20 +456,9 @@ pdfEditorFilesRouter.get(
   withDocument('read'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { doc } = accessOf(res);
-      const sourceId = String(req.params.sourceId);
-      if (!doc.sources.some((s) => s.id === sourceId)) {
-        res.status(404).json({ error: MESSAGES.notFound });
-        return;
-      }
-      const bytes = await readSource(doc.id, sourceId);
-      res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Cache-Control', 'private, no-cache');
-      res.setHeader('X-Content-Type-Options', 'nosniff');
-      res.send(bytes);
+      await sendSource(res, accessOf(res).doc, String(req.params.sourceId));
     } catch (error) {
-      if (isEnoent(error)) res.status(404).json({ error: MESSAGES.notFound });
-      else next(error);
+      next(error);
     }
   }
 );
@@ -400,19 +488,9 @@ pdfEditorFilesRouter.get(
   withDocument('read'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const imageId = String(req.params.imageId);
-      if (!SAFE_ID.test(imageId)) {
-        res.status(404).json({ error: MESSAGES.notFound });
-        return;
-      }
-      const image = await readImage(accessOf(res).doc.id, imageId);
-      res.setHeader('Content-Type', image.mime);
-      res.setHeader('Cache-Control', 'private, no-cache');
-      res.setHeader('X-Content-Type-Options', 'nosniff');
-      res.send(image.bytes);
+      await sendImage(res, accessOf(res).doc, String(req.params.imageId));
     } catch (error) {
-      if (isEnoent(error)) res.status(404).json({ error: MESSAGES.notFound });
-      else next(error);
+      next(error);
     }
   }
 );
@@ -423,49 +501,7 @@ pdfEditorFilesRouter.get(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { doc } = accessOf(res);
-      const ydoc = await loadLiveYjsDoc(doc.id);
-      const read = ydoc ? readPdfEdits(ydoc) : null;
-      if (!read) {
-        res.status(409).json({ error: MESSAGES.exportUnreadable });
-        return;
-      }
-      if (read.dropped > 0) {
-        log.warn(`Export of ${doc.id}: ${read.dropped} unreadable Yjs entries were dropped`);
-      }
-      const comments = req.query.comments === '1' ? await loadExportComments(doc.id) : [];
-      let rendered: Awaited<ReturnType<typeof renderEditedPdf>> | 'busy';
-      try {
-        rendered = await withExportSlot(() =>
-          renderEditedPdf({
-            edits: read.edits,
-            loadSource: (sourceId) => readSource(doc.id, sourceId),
-            loadImage: (imageId) => readImage(doc.id, imageId),
-            comments,
-          })
-        );
-      } catch (error) {
-        if (error instanceof TooManyRedactedPagesError) {
-          res.status(422).json({ error: 'too_many_redacted_pages', limit: MAX_REDACTED_PAGES });
-          return;
-        }
-        log.error(`Export of ${doc.id} failed: ${String(error)}`);
-        res.status(500).json({ error: MESSAGES.exportFailed });
-        return;
-      }
-      if (rendered === 'busy') {
-        res.setHeader('Retry-After', '10');
-        res.status(503).json({ error: MESSAGES.exportBusy });
-        return;
-      }
-      const { warnings } = rendered;
-      res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', contentDisposition(doc.title));
-      res.setHeader('Cache-Control', 'private, no-store');
-      res.setHeader('X-Skipped-Unconfirmed', String(warnings.skippedUnconfirmed));
-      res.setHeader('X-Skipped-Fields', String(warnings.skippedFields.length));
-      res.setHeader('X-Dropped-Chars', String(warnings.droppedChars));
-      res.setHeader('X-Dropped-Comments', String(warnings.droppedComments));
-      res.send(rendered.bytes);
+      await sendPdfExport(res, doc, req.query.comments === '1');
     } catch (error) {
       next(error);
     }
