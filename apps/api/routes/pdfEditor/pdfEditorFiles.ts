@@ -32,7 +32,13 @@ import {
   createPdfDocument,
   listPdfComments,
 } from '../../services/pdfEditor/pdfDocumentRepository.js';
-import { readImage, readSource, writeImage } from '../../services/pdfEditor/pdfStorage.js';
+import {
+  imageFile,
+  readImage,
+  readSource,
+  sourceFilePath,
+  writeImage,
+} from '../../services/pdfEditor/pdfStorage.js';
 import {
   MAX_REDACTED_PAGES,
   renderEditedPdf,
@@ -266,6 +272,40 @@ async function loadExportComments(documentId: string): Promise<ExportComment[]> 
     }));
 }
 
+/**
+ * Source and image files never change under their id, so they are served by `sendFile`: Range
+ * (206), ETag/If-None-Match (304) and a year of private cache. `private` also for public links —
+ * a link can be revoked, a shared cache must not keep answering.
+ */
+function sendImmutableFile(res: Response, absPath: string, contentType: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    res.sendFile(
+      absPath,
+      {
+        dotfiles: 'allow',
+        etag: true,
+        lastModified: true,
+        cacheControl: false,
+        headers: {
+          'Content-Type': contentType,
+          'Cache-Control': 'private, max-age=31536000, immutable',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      },
+      (error) => {
+        if (!error) return resolve();
+        if (isEnoent(error)) {
+          if (!res.headersSent) res.status(404).json({ error: MESSAGES.notFound });
+          return resolve();
+        }
+        // Client went away mid-stream: nothing left to answer.
+        if (res.headersSent) return resolve();
+        reject(error);
+      }
+    );
+  });
+}
+
 /** Streams one source PDF; the id must be listed in the document's `sources` first. */
 export async function sendSource(
   res: Response,
@@ -276,16 +316,7 @@ export async function sendSource(
     res.status(404).json({ error: MESSAGES.notFound });
     return;
   }
-  try {
-    const bytes = await readSource(doc.id, sourceId);
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Cache-Control', 'private, no-cache');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.send(bytes);
-  } catch (error) {
-    if (!isEnoent(error)) throw error;
-    res.status(404).json({ error: MESSAGES.notFound });
-  }
+  await sendImmutableFile(res, sourceFilePath(doc.id, sourceId), 'application/pdf');
 }
 
 /** Streams one uploaded image; the id is shape-checked before it touches a path. */
@@ -299,11 +330,8 @@ export async function sendImage(
     return;
   }
   try {
-    const image = await readImage(doc.id, imageId);
-    res.setHeader('Content-Type', image.mime);
-    res.setHeader('Cache-Control', 'private, no-cache');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.send(image.bytes);
+    const image = await imageFile(doc.id, imageId);
+    await sendImmutableFile(res, image.path, image.mime);
   } catch (error) {
     if (!isEnoent(error)) throw error;
     res.status(404).json({ error: MESSAGES.notFound });

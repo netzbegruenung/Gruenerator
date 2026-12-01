@@ -25,6 +25,7 @@ import { z } from 'zod';
 import { CollaboratorAvatars } from '../../components/editor/CollaboratorAvatars';
 import { useHostAwareBack } from '../../hooks/useHostAwareBack';
 import { platformFetch } from '../../utils/platformFetch';
+import { loadPdfJs } from '../notebook/citation-pdf/pdfDocument';
 
 import { downloadPdf, exportWarningMessages, PdfExportError } from './downloadPdf';
 import { registerFill } from './fill';
@@ -130,6 +131,11 @@ export default function PdfEditorPage({ mode: access = 'member' }: PdfEditorPage
 
   const readOnly = guest || isReadOnly || meta.data?.canWrite === false;
   const hasFields = (edits?.fields.length ?? 0) > 0;
+
+  // pdf.js and its worker load while Hocuspocus syncs, not after the sources are known.
+  useEffect(() => {
+    loadPdfJs().catch(() => undefined);
+  }, []);
 
   // Fresh store per document; a form opens in "Ausfüllen" once its fields are known.
   const modeChosenFor = useRef<string | null>(null);
