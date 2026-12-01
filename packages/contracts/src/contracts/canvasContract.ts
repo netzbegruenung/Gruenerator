@@ -20,6 +20,7 @@ import {
   canvasMessageResponseSchema,
   canvasResizeResponseSchema,
   canvasRestoreResponseSchema,
+  canvasStateQuerySchema,
   canvasStateResponseSchema,
   canvasFromVariantBodySchema,
   canvasFromVariantResponseSchema,
@@ -146,6 +147,7 @@ export const canvasContract = c.router(
       method: 'GET',
       path: '/api/canvas/:id/state',
       pathParams: z.object({ id: z.string() }),
+      query: canvasStateQuerySchema,
       responses: {
         200: canvasStateResponseSchema,
         401: canvasErrorResponseSchema,
