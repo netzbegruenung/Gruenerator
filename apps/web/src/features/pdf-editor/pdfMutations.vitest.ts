@@ -2,8 +2,16 @@ import { PDF_SEED_ORIGIN, PDF_YDOC_KEYS, readPdfEdits } from '@gruenerator/contr
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
-import { transactChat, transactLocal } from './pdfMutations';
-import { seededDoc, setFieldValue } from './testFixtures';
+import {
+  appendPages,
+  deletePage,
+  insertBlankAfter,
+  movePage,
+  rotatePage,
+  transactChat,
+  transactLocal,
+} from './pdfMutations';
+import { PAGE_ID, seededDoc, setFieldValue } from './testFixtures';
 import { createPdfUndoManager } from './usePdfUndo';
 
 const stateOf = (doc: Y.Doc) => readPdfEdits(doc)?.edits.fieldStates['f1']?.value ?? null;
@@ -47,5 +55,81 @@ describe('pdf undo', () => {
     doc.transact(() => doc.getMap(PDF_YDOC_KEYS.meta).set('v', 1), PDF_SEED_ORIGIN);
     expect(um.undoStack).toHaveLength(0);
     expect(um.canUndo()).toBe(false);
+  });
+});
+
+describe('page mutations', () => {
+  const idOf = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+
+  function twoPageDoc() {
+    const doc = seededDoc();
+    const second = {
+      id: idOf(2),
+      source: 'blank',
+      index: 0,
+      rotation: 0,
+      width: 300,
+      height: 400,
+    };
+    appendPages(doc, [second]);
+    doc.transact(() => {
+      const mk = (o: object) => {
+        const m = new Y.Map<unknown>();
+        for (const [k, v] of Object.entries(o)) m.set(k, v);
+        return m;
+      };
+      doc
+        .getArray(PDF_YDOC_KEYS.items)
+        .push([mk({ id: 'i1', pageId: PAGE_ID }), mk({ id: 'i2', pageId: idOf(2) })]);
+      doc.getArray(PDF_YDOC_KEYS.fields).push([mk({ id: 'f2', pageId: idOf(2) })]);
+      doc.getMap(PDF_YDOC_KEYS.fieldStates).set('f2', mk({ value: 'x' }));
+      doc.getMap(PDF_YDOC_KEYS.signatures).set('f2', { data: 'x' });
+    });
+    return doc;
+  }
+  const json = (doc: Y.Doc, key: string) =>
+    (doc.getArray(key).toJSON() as { id: string }[]).map((e) => e.id);
+
+  it('deletePage removes only that page and what hangs on it, in one undo step', () => {
+    const doc = twoPageDoc();
+    const um = createPdfUndoManager(doc);
+    deletePage(doc, idOf(2));
+    expect(json(doc, PDF_YDOC_KEYS.pages)).toEqual([PAGE_ID]);
+    expect(json(doc, PDF_YDOC_KEYS.items)).toEqual(['i1']);
+    expect(json(doc, PDF_YDOC_KEYS.fields)).toEqual(['f1']);
+    expect(doc.getMap(PDF_YDOC_KEYS.fieldStates).has('f2')).toBe(false);
+    expect(doc.getMap(PDF_YDOC_KEYS.signatures).has('f2')).toBe(false);
+    um.undo();
+    expect(json(doc, PDF_YDOC_KEYS.items)).toEqual(['i1', 'i2']);
+    expect(doc.getMap(PDF_YDOC_KEYS.signatures).has('f2')).toBe(true);
+  });
+
+  it('never deletes the last page', () => {
+    const doc = seededDoc();
+    deletePage(doc, PAGE_ID);
+    expect(json(doc, PDF_YDOC_KEYS.pages)).toEqual([PAGE_ID]);
+  });
+
+  it('four rotations are the identity', () => {
+    const doc = seededDoc();
+    const rot = () =>
+      (doc.getArray(PDF_YDOC_KEYS.pages).toJSON() as { rotation: number }[])[0]!.rotation;
+    rotatePage(doc, PAGE_ID);
+    expect(rot()).toBe(90);
+    for (let i = 0; i < 3; i++) rotatePage(doc, PAGE_ID);
+    expect(rot()).toBe(0);
+  });
+
+  it('insertBlankAfter copies the size of the previous page', () => {
+    const doc = twoPageDoc();
+    const id = insertBlankAfter(doc, idOf(2))!;
+    const pages = doc.getArray(PDF_YDOC_KEYS.pages).toJSON() as Record<string, unknown>[];
+    expect(pages[2]).toMatchObject({ id, source: 'blank', rotation: 0, width: 300, height: 400 });
+  });
+
+  it('movePage reorders', () => {
+    const doc = twoPageDoc();
+    movePage(doc, PAGE_ID, 1);
+    expect(json(doc, PDF_YDOC_KEYS.pages)).toEqual([idOf(2), PAGE_ID]);
   });
 });
