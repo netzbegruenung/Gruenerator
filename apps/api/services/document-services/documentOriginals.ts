@@ -14,14 +14,12 @@
  */
 import fs from 'fs/promises';
 import path from 'path';
-import { fileURLToPath } from 'url';
 
 import { resolveDocumentUploadFormat } from '@gruenerator/contracts';
 
-const DEFAULT_DIR = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '../../uploads/document-originals'
-);
+import { uploadsPath } from '../../config/uploadsRoot.js';
+
+const DEFAULT_DIR = uploadsPath('document-originals');
 
 /** Read per call so tests can point it at a temp dir. */
 export function documentOriginalsDir(): string {

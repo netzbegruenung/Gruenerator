@@ -27,6 +27,7 @@ import { env } from './config/env.js';
 import { CURRENT_INSTANCE } from './config/instance.js';
 import { getServerConfig } from './config/serverConfig.js';
 import { siteOrigin } from './config/sitesOrigin.js';
+import { uploadsPath } from './config/uploadsRoot.js';
 import { Sentry } from './lib/sentry.js';
 import { requireAuth } from './middleware/authMiddleware.js';
 import { shouldSkipBodyParser } from './middleware/bodyParserConfig.js';
@@ -769,7 +770,7 @@ async function startWorker(): Promise<void> {
   // Static directory for video exports
   app.use(
     '/uploads/exports',
-    express.static(path.join(__dirname, 'uploads/exports'), {
+    express.static(uploadsPath('exports'), {
       dotfiles: 'deny',
       setHeaders: (res, filePath) => {
         if (filePath.endsWith('.mov') || filePath.endsWith('.MOV')) {

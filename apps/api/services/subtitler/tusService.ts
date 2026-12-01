@@ -7,20 +7,17 @@
 import { randomBytes } from 'crypto';
 import { createWriteStream } from 'fs';
 import fs from 'fs/promises';
-import path, { dirname } from 'path';
+import path from 'path';
 import { Transform } from 'stream';
 import { pipeline } from 'stream/promises';
-import { fileURLToPath } from 'url';
 
 import { MAX_AUDIO_BYTES, MAX_VIDEO_UPLOAD_BYTES } from '@gruenerator/contracts';
 import { FileStore } from '@tus/file-store';
 import { Server } from '@tus/server';
 import { type Request, type Response } from 'express';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { createLogger } from '../../utils/logger.js';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
 
 const log = createLogger('TusService');
 
@@ -28,7 +25,7 @@ let isInitialized = false;
 let cleanupIntervalId: ReturnType<typeof setInterval> | null = null;
 let emergencyCleanupIntervalId: ReturnType<typeof setInterval> | null = null;
 
-const TUS_UPLOAD_PATH = path.join(__dirname, '../../uploads/tus-temp');
+const TUS_UPLOAD_PATH = uploadsPath('tus-temp');
 
 const TUS_CLEANUP_CONFIG = {
   INCOMPLETE_UPLOAD_TTL: 30 * 60 * 1000,
