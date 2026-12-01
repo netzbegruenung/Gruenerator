@@ -19,3 +19,11 @@
 .pdfe-overlay > * {
   pointer-events: auto;
 }
+
+/* Unrotated page frame; PdfPageView rotates it over the sheet. */
+.pdfe-overlay-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}

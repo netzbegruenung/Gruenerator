@@ -41,3 +41,27 @@ export function createPageOverlayRenderer(ctx: PageLayerContext) {
     </>
   );
 }
+
+/**
+ * CSS transform that lays the unrotated page frame (width*scale x height*scale,
+ * origin top-left) exactly over the rotated sheet (displayW x displayH). Layers
+ * inside it position with plain `left = x * scale`. Pointer events inside the
+ * container are in the rotated frame: convert them with geometry's
+ * `toPageSpace` using sheet-relative coordinates (Task 9 owns geometry.ts).
+ */
+export function overlayTransform(
+  rotation: PdfPageInfo['rotation'],
+  displayW: number,
+  displayH: number
+): string {
+  switch (rotation) {
+    case 90:
+      return `translateX(${displayW}px) rotate(90deg)`;
+    case 180:
+      return `translate(${displayW}px, ${displayH}px) rotate(180deg)`;
+    case 270:
+      return `translateY(${displayH}px) rotate(270deg)`;
+    default:
+      return 'none';
+  }
+}
