@@ -471,6 +471,10 @@ export async function processAttachments(
         pdfFormCandidates.push({ name: attachment.name, data: attachment.data });
       }
       const keepPdf = attachment.type === 'application/pdf' && rawBytes <= MAX_PDF_BYTES_PERSISTED;
+      // Fillable means "a form AND its bytes are stored": the follow-up turns'
+      // form tools read the bytes via getThreadPdfFiles. An oversized form is
+      // fillable in THIS turn (pdfFormCandidates) but not afterwards.
+      const pdfFillableStored = keepPdf && pdfIsFillable;
       const persistedData =
         (isTabular && rawBytes <= MAX_TABULAR_BYTES_PERSISTED) || keepPdf
           ? attachment.data
@@ -522,7 +526,7 @@ export async function processAttachments(
             extractedText: text,
             ...(pageCount != null && { pageCount }),
             ...(persistedData != null && { fileData: persistedData }),
-            ...(pdfIsFillable && { pdfFillable: true }),
+            ...(pdfFillableStored && { pdfFillable: true }),
           });
           log.info(`[${requestId}] Extracted ${result.text.length} chars from: ${attachment.name}`);
           if (attachment.type === 'application/pdf') {
@@ -542,7 +546,7 @@ export async function processAttachments(
             extractedText: null,
             ...(pageCount != null && { pageCount }),
             ...(persistedData != null && { fileData: persistedData }),
-            ...(pdfIsFillable && { pdfFillable: true }),
+            ...(pdfFillableStored && { pdfFillable: true }),
           });
         }
       } catch (error) {
@@ -557,7 +561,7 @@ export async function processAttachments(
           isImage: false,
           extractedText: null,
           ...(persistedData != null && { fileData: persistedData }),
-          ...(pdfIsFillable && { pdfFillable: true }),
+          ...(pdfFillableStored && { pdfFillable: true }),
         });
       }
     }

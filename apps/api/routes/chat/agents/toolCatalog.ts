@@ -1401,10 +1401,9 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
     // with the reasoning that threadAttachments carries no bytes and the tool
     // could report honestly if the stored form turned out not to be fillable.
     // That was true while nobody knew better at mount time — but the upload path
-    // decides the very same question and records the answer: a PDF that
-    // `isFillablePdf` rejects never gets `file_data`
-    // (attachmentProcessingService), and `getThreadPdfFiles` filters on exactly
-    // that column. Mounting an EARLIER turn's PDF on mimeType therefore offered
+    // decides the very same question and records the answer: the verdict
+    // of `isFillablePdf` is stored as `pdf_fillable` (attachmentProcessingService),
+    // and `getThreadPdfFiles` filters on exactly that column. Mounting an EARLIER turn's PDF on mimeType therefore offered
     // two tools that COULD NOT succeed — not even the honest report, since
     // `resolvePdf` never got bytes to probe. The failure was not free: forced to
     // open with a tool call (shouldForceFirstToolCall) the planner reached for

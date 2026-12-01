@@ -453,7 +453,8 @@ export async function getThreadTabularFiles(
 }
 
 /**
- * Raw bytes of a thread's fillable PDF attachments (`pdf_fillable`; plain PDFs keep bytes too), for the PDF form tools on
+ * Raw bytes of a thread's fillable PDF attachments (`pdf_fillable`; plain PDFs
+ * keep their bytes too but are not returned), for the PDF form tools on
  * follow-up turns (the current turn still has them in `processedMeta`).
  * Ownership is enforced by user_id. Newest first: a re-uploaded form under the
  * same name should resolve to the latest version.

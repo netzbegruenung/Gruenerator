@@ -27,6 +27,7 @@ vi.mock('../../../services/pdfForm/pdfFormService.js', () => ({
 
 const { processAttachments, materialSectionHeading, pasteOpening, PASTED_TEXT_HEADING } =
   await import('./attachmentProcessingService.js');
+const { hasReachableForm } = await import('./pdfFormAvailability.js');
 
 const pdf = (over: { name?: string; data?: string; isImage?: boolean } = {}) => ({
   name: over.name ?? 'Antrag.pdf',
@@ -104,6 +105,26 @@ describe('processAttachments — pdfFormCandidates', () => {
 
     expect(pdfFormCandidates).toHaveLength(1);
     expect(processedMeta[0].fileData).toBeUndefined();
+    // No bytes -> not "fillable" on later turns (the form tools could not read it).
+    expect(processedMeta[0].pdfFillable).toBeUndefined();
+    expect(
+      hasReachableForm({
+        threadAttachments: [
+          {
+            id: 'a1',
+            name: 'Antrag.pdf',
+            mimeType: 'application/pdf',
+            isImage: false,
+            extractedText: null,
+            documentId: null,
+            summary: null,
+            hasFileData: false,
+            pdfFillable: processedMeta[0].pdfFillable === true,
+            createdAt: new Date(0),
+          },
+        ],
+      })
+    ).toBe(false);
   });
 
   it('paart das Urteil pro Objekt, nicht pro Name — Kollision erbt nichts', async () => {
