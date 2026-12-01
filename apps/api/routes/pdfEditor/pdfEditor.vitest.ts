@@ -37,13 +37,8 @@ vi.mock('../../services/docs/liveYjsDoc.js', () => ({ loadLiveYjsDoc: loadYjsDoc
 vi.mock('../../services/pdfEditor/fieldDetection.js', () => ({ detectFields }));
 vi.mock('../../services/pdfEditor/renderEditedPdf.js', () => ({ renderEditedPdf }));
 
-import {
-  pdfEditorContractRouter,
-  mountPdfEditorContractRouter,
-} from './pdfEditorContractRouter.js';
+import { mountPdfEditorContractRouter } from './pdfEditorContractRouter.js';
 import { pdfEditorFilesRouter } from './pdfEditorFiles.js';
-
-void pdfEditorContractRouter;
 
 const sources = [{ id: 'src1', filename: 'a.pdf', pageCount: 1, fileSize: 10 }];
 const doc = {
@@ -220,6 +215,28 @@ describe('access', () => {
     expect(exp.headers.get('x-dropped-chars')).toBe('2');
     // Only the init state exists: the export renders the seeded values.
     expect(renderEditedPdf.mock.calls[0][0].edits.pages[0].id).toBe(PAGE_ID);
+  });
+
+  it('builds a safe Content-Disposition for a title with a lone surrogate and RFC 5987 specials', async () => {
+    const seeded = new Y.Doc();
+    seedPdfYdoc(seeded, {
+      v: 1,
+      pages: [{ id: PAGE_ID, source: 'src1', index: 0, rotation: 0, width: 100, height: 100 }],
+      items: [],
+      fields: [],
+      fieldStates: {},
+      signatures: {},
+    });
+    loadYjsDoc.mockResolvedValue(seeded);
+    repo.getPdfDocument.mockResolvedValue({ ...doc, title: "Antrag (1)! o'brien \ud800" });
+    renderEditedPdf.mockResolvedValue({
+      bytes: Buffer.from('%PDF-out'),
+      warnings: { skippedUnconfirmed: 0, skippedFields: [], droppedChars: 0 },
+    });
+    const exp = await call(`/${DOC_ID}/export`, 'owner');
+    expect(exp.status).toBe(200);
+    const header = exp.headers.get('content-disposition') ?? '';
+    expect(header).toContain("filename*=UTF-8''Antrag%20%281%29%21%20o%27brien%20%EF%BF%BD.pdf");
   });
 
   it('answers 404, not 403, for a document the person cannot read', async () => {
