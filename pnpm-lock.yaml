@@ -2154,6 +2154,9 @@ importers:
 
   packages/shared:
     dependencies:
+      '@ggraphic/core':
+        specifier: 0.1.0-alpha.7
+        version: 0.1.0-alpha.7(yjs@13.6.33)
       '@gruenerator/contracts':
         specifier: workspace:*
         version: link:../contracts

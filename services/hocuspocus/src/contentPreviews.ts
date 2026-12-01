@@ -1,3 +1,4 @@
+import { whiteboardTexts } from '@gruenerator/shared/boards/whiteboardDoc';
 import { escapeHtml } from '@gruenerator/shared/utils';
 import * as Y from 'yjs';
 
@@ -24,7 +25,9 @@ const SHEET_SNAPSHOT = 'snapshot';
 const PRESENTATION_SLIDES = 'slides';
 const BOARD_FIELDS = 'fields';
 const BOARD_ROWS = 'rows';
+// Legacy Excalidraw root (see whiteboardDoc.ts); a ggraphic whiteboard has `pagesById`.
 const BOARD_ELEMENTS = 'elements';
+const WHITEBOARD_PAGES = 'pagesById';
 const BOARD_STATUS_FIELD_ID = 'field-status';
 
 const MAX_TABLE_ROWS = 5;
@@ -44,7 +47,12 @@ export function detectPreviewKind(ydoc: Y.Doc): PreviewKind {
   if (ydoc.share.has(SITE_META)) return 'site';
   if (ydoc.share.has(SHEET_META)) return 'sheets';
   if (ydoc.share.has(PRESENTATION_SLIDES)) return 'presentations';
-  if (ydoc.share.has(BOARD_ROWS) || ydoc.share.has(BOARD_ELEMENTS)) return 'board';
+  if (
+    ydoc.share.has(BOARD_ROWS) ||
+    ydoc.share.has(BOARD_ELEMENTS) ||
+    ydoc.share.has(WHITEBOARD_PAGES)
+  )
+    return 'board';
   if (ydoc.share.has(VIDEO_META)) return 'video';
   return 'blocknote';
 }
@@ -154,20 +162,8 @@ export function boardPreview(ydoc: Y.Doc): BoardPreview | null {
     }
   }
 
-  if (ydoc.share.has(BOARD_ELEMENTS)) {
-    const elements = ydoc.getArray<unknown>(BOARD_ELEMENTS).toJSON() as Array<{
-      el?: { text?: string; isDeleted?: boolean } | null;
-    }>;
-    const notes: string[] = [];
-    for (const item of elements) {
-      const el = item?.el;
-      if (el && !el.isDeleted && typeof el.text === 'string' && el.text.trim()) {
-        notes.push(el.text.trim());
-        if (notes.length >= MAX_WHITEBOARD_NOTES) break;
-      }
-    }
-    if (notes.length > 0) preview.notes = notes;
-  }
+  const notes = whiteboardTexts(ydoc, MAX_WHITEBOARD_NOTES);
+  if (notes.length > 0) preview.notes = notes;
 
   return preview.columns || preview.notes ? preview : null;
 }
