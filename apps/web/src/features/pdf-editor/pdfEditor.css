@@ -1,0 +1,21 @@
+.pdfe-page {
+  position: relative;
+  flex: none;
+}
+
+.pdfe-page canvas {
+  position: absolute;
+  inset: 0;
+}
+
+/* Overlay layers sit above the text layer; they position themselves in page coordinates. */
+.pdfe-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.pdfe-overlay > * {
+  pointer-events: auto;
+}
