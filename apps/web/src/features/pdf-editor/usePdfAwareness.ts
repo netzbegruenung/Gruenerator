@@ -1,6 +1,7 @@
 import { useAwarenessState } from '@gruenerator/collab';
 import { useCallback, useEffect } from 'react';
 
+import { usePdfRemoteStore } from './pdfRemoteStore';
 import { usePdfUiStore } from './pdfUiStore';
 
 import type { HocuspocusProvider } from '@hocuspocus/provider';
@@ -52,5 +53,9 @@ export function usePdfAwareness(
     },
     []
   );
-  return useAwarenessState(provider, selector, sameRemotes);
+  const remote = useAwarenessState(provider, selector, sameRemotes);
+  useEffect(() => {
+    usePdfRemoteStore.getState().setRemote(remote);
+  }, [remote]);
+  return remote;
 }

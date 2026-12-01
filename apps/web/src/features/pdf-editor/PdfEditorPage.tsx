@@ -21,6 +21,7 @@ import { downloadPdf, exportWarningMessages } from './downloadPdf';
 import { createPageOverlayRenderer } from './pageLayers';
 import { PageRail } from './PageRail';
 import { PdfPageView } from './PdfPageView';
+import './registerItemTools';
 import { pdfTools } from './pdfTools';
 import { PDF_ZOOM_STEPS, usePdfUiStore } from './pdfUiStore';
 import { getSidebarPanel, SIDEBAR_TABS, type SidebarPanelId } from './sidebarPanels';
@@ -274,7 +275,8 @@ export default function PdfEditorPage() {
                 aria-label="Werkzeuge"
                 className="flex items-center gap-1 px-md py-xs border-b border-grey-200 dark:border-grey-700 bg-background"
               >
-                {pdfTools
+                {[...pdfTools]
+                  .sort((a, b) => a.order - b.order)
                   .filter((t) => t.mode === effectiveMode)
                   .map((t) => (
                     <button
