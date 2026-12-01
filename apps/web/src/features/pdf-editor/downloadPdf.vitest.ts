@@ -30,6 +30,18 @@ describe('downloadPdf errors', () => {
     );
   });
 
+  it('takes the redaction limit from the 422 body', async () => {
+    platformFetch.mockResolvedValue(
+      new Response(JSON.stringify({ error: 'too_many_redacted_pages', limit: 150 }), {
+        status: 422,
+      })
+    );
+    const error = await downloadPdf('id', 't').catch((e: unknown) => e);
+    expect((error as Error).message).toBe(
+      'Zu viele geschwärzte Seiten: höchstens 150 pro Download.'
+    );
+  });
+
   it('keeps other failures generic', async () => {
     platformFetch.mockResolvedValue(new Response('{}', { status: 500 }));
     const error = await downloadPdf('id', 't').catch((e: unknown) => e);

@@ -102,7 +102,9 @@ export default function PdfEditorPage() {
   const remotes = usePdfAwareness(provider, focusedFieldId);
   useEffect(() => useFillStore.getState().setRemotes(remotes), [remotes]);
   useCommentsSync(id);
-  const hasOpenComments = (useComments(id).data ?? []).some((c) => !c.resolved);
+  const hasOpenComments = (useComments(id).data ?? []).some(
+    (c) => c.parentId === null && !c.resolved
+  );
 
   const mode = usePdfUiStore((s) => s.mode);
   const tool = usePdfUiStore((s) => s.tool);

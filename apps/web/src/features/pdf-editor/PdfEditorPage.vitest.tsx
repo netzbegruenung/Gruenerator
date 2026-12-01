@@ -147,22 +147,27 @@ describe('PdfEditorPage', () => {
   });
 
   describe('download menu', () => {
-    const serveComments = (resolved: boolean[]) =>
+    const PARENT = '33333333-3333-4333-8333-000000000000';
+    /** `[resolved, isReply]` per comment; replies point at the first comment. */
+    const serveComments = (items: Array<boolean | [boolean, boolean]>) =>
       server.use(
         http.get('*/api/pdf-documents/:id/comments', () =>
           HttpResponse.json({
-            comments: resolved.map((r, i) => ({
-              id: `33333333-3333-4333-8333-${String(i).padStart(12, '0')}`,
-              parentId: null,
-              pageId: '44444444-4444-4444-8444-444444444444',
-              x: 1,
-              y: 2,
-              authorId: null,
-              authorName: 'Anna',
-              body: 'Hinweis',
-              resolved: r,
-              createdAt: '2026-12-01T10:00:00.000Z',
-            })),
+            comments: items.map((item, i) => {
+              const [r, isReply] = Array.isArray(item) ? item : [item, false];
+              return {
+                id: `33333333-3333-4333-8333-${String(i).padStart(12, '0')}`,
+                parentId: isReply ? PARENT : null,
+                pageId: '44444444-4444-4444-8444-444444444444',
+                x: 1,
+                y: 2,
+                authorId: null,
+                authorName: 'Anna',
+                body: 'Hinweis',
+                resolved: r,
+                createdAt: '2026-12-01T10:00:00.000Z',
+              };
+            }),
           })
         )
       );
@@ -170,6 +175,15 @@ describe('PdfEditorPage', () => {
     it('is a plain button without open comments', async () => {
       serve();
       serveComments([true]);
+      renderPage();
+      const btn = await screen.findByRole('button', { name: 'Herunterladen' });
+      await new Promise((r) => setTimeout(r, 50));
+      expect(btn).not.toHaveAttribute('aria-haspopup');
+    });
+
+    it('ignores an unresolved reply under a resolved thread', async () => {
+      serve();
+      serveComments([true, [false, true]]);
       renderPage();
       const btn = await screen.findByRole('button', { name: 'Herunterladen' });
       await new Promise((r) => setTimeout(r, 50));
