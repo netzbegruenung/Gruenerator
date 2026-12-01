@@ -16,7 +16,12 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', () => ({
 }));
 vi.mock('./pdfStorage.js', () => ({ writeSource, removeSource, removeDocumentFiles }));
 
-import { addSource, createPdfDocument, getPdfDocument } from './pdfDocumentRepository.js';
+import {
+  addSource,
+  createPdfDocument,
+  getPdfDocument,
+  getPublicPdfDocument,
+} from './pdfDocumentRepository.js';
 
 const source = { id: 'src1', filename: 'a.pdf', pageCount: 1, fileSize: 10 };
 const PAGE_ID = '11111111-1111-4111-8111-111111111111';
@@ -112,6 +117,27 @@ describe('getPdfDocument', () => {
   it('returns null when nothing matches', async () => {
     query.mockResolvedValue([]);
     expect(await getPdfDocument('x')).toBeNull();
+  });
+});
+
+describe('getPublicPdfDocument', () => {
+  it('decides pdf, public and not-trashed in one statement and selects no owner data', async () => {
+    query.mockResolvedValue([]);
+    expect(await getPublicPdfDocument(PAGE_ID)).toBeNull();
+    const sql = String(query.mock.calls[0][0]);
+    expect(sql).toContain("d.document_subtype = 'pdf'");
+    expect(sql).toContain("(d.is_public = true OR d.share_mode = 'public')");
+    expect(sql).toContain('d.deleted_at IS NULL AND d.is_deleted = false');
+    expect(sql).not.toMatch(/created_by|permissions/);
+  });
+
+  it('returns the row when found', async () => {
+    query.mockResolvedValue([{ id: PAGE_ID, title: 'T', sources: [source] }]);
+    expect(await getPublicPdfDocument(PAGE_ID)).toEqual({
+      id: PAGE_ID,
+      title: 'T',
+      sources: [source],
+    });
   });
 });
 

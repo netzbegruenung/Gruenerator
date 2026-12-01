@@ -116,19 +116,14 @@ export class AuthService {
         return { authenticated: false, reason: 'Document not publicly accessible' };
       }
 
-      // A PDF holds filled-in form values: login-only, never an anonymous visitor.
-      if (doc.document_subtype === 'pdf') {
-        log.warn(`[Auth-Guest] Document ${documentName} is a PDF, guests are refused`);
-        return { authenticated: false, reason: 'PDF documents require a login' };
-      }
-
       log.info(
         `[Auth-Guest] Document ${documentName} state: is_public=${doc.is_public}, share_mode=${doc.share_mode}`
       );
 
       const guestId = requestParameters?.get('guestId') || `guest-${randomUUID().slice(0, 8)}`;
       const guestName = requestParameters?.get('guestName') || 'Gast';
-      const readOnly = doc.share_permission === 'viewer';
+      // A PDF link is view-only whatever the column says: guests never write into it.
+      const readOnly = doc.document_subtype === 'pdf' || doc.share_permission === 'viewer';
 
       log.info(
         `[Auth-Guest] Guest ${guestId} (${guestName}) authenticated for ${documentName} (${readOnly ? 'read-only' : 'read-write'})`
