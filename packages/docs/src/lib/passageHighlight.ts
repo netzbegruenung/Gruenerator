@@ -18,6 +18,14 @@ const INPUT_EVENTS = ['keydown', 'beforeinput', 'paste', 'cut', 'drop'] as const
 
 const highlightKey = new PluginKey<Found>('gruenerator-passage-highlight');
 
+/** Emphasis only when the marked text does not end in a space (`** a **` stays). */
+function unwrap(match: string, inner: string): string {
+  return /\s$/.test(inner) ? match : inner;
+}
+function unwrapAfter(match: string, before: string, inner: string): string {
+  return /\s$/.test(inner) ? match : before + inner;
+}
+
 /** A passage as the editor shows it: markdown scaffolding gone, whitespace collapsed. */
 function passageLines(passage: string): string[] {
   return passage
@@ -26,10 +34,13 @@ function passageLines(passage: string): string[] {
       line
         .replace(/^\s*(?:#{1,6}\s+|>\s*|[-*+]\s+|\d+[.)]\s+)/, '')
         // Only paired markers: `snake_case` and `5*3` are text, not emphasis.
-        .replace(/(\*\*|__|~~)(\S(?:.*?\S)?)\1/g, '$2')
-        // No lookbehind (Safari 15 target): the leading boundary is captured and put back.
-        .replace(/(^|[^\w*])\*([^\s*](?:.*?[^\s*])?)\*(?![\w*])/g, '$1$2')
-        .replace(/(^|\W)_([^\s_](?:.*?[^\s_])?)_(?!\w)/g, '$1$2')
+        // Each inner part is one class without its marker (linear, no ReDoS); the
+        // leading boundary is captured instead of a lookbehind (Safari 15 target).
+        .replace(/\*\*(?=\S)([^*]+)\*\*/g, unwrap)
+        .replace(/__(?=\S)([^_]+)__/g, unwrap)
+        .replace(/~~(?=\S)([^~]+)~~/g, unwrap)
+        .replace(/(^|[^\w*])\*(?=[^\s*])([^*]+)\*(?![\w*])/g, unwrapAfter)
+        .replace(/(^|\W)_(?=[^\s_])([^_]+)_(?!\w)/g, unwrapAfter)
         .replace(/`([^`]+)`/g, '$1')
         .replace(/\s+/g, ' ')
         .trim()
