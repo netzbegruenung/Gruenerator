@@ -43,7 +43,7 @@ import { CardDetailPanel } from './components/CardDetailPanel';
 import { PlannerKanban } from './components/PlannerKanban';
 import { ViewSwitcher } from './components/ViewSwitcher';
 import { ViewToolbar } from './components/ViewToolbar';
-import { WhiteboardUnavailable } from './components/WhiteboardUnavailable';
+import { WhiteboardView } from './components/WhiteboardView';
 import { BoardReadOnlyContext } from './context/BoardReadOnlyContext';
 import { TaskDoneProvider, type TaskDoneValue } from './context/TaskDoneContext';
 import { useBoardActivityFeed } from './hooks/useBoardActivityFeed';
@@ -250,7 +250,13 @@ function BoardContent() {
       {offline ? (
         <CollabUnavailable provider={provider} />
       ) : isWhiteboard ? (
-        <WhiteboardUnavailable ydoc={ydoc} isSynced={isSynced} title={board.title} />
+        <WhiteboardView
+          ydoc={ydoc}
+          provider={provider}
+          isSynced={isSynced}
+          readOnly={isReadOnly}
+          title={board.title}
+        />
       ) : (
         <BoardViewContent
           ydoc={ydoc}

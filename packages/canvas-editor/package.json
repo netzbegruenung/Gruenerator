@@ -7,6 +7,7 @@
     "**/*.css",
     "./src/index.ts",
     "./src/templates/registry.ts",
+    "./src/whiteboard/registerWhiteboard.ts",
     "./src/components/CanvasEditor/grueneratorEditorShell.tsx"
   ],
   "main": "./src/index.ts",
@@ -78,6 +79,11 @@
       "import": "./src/utils/profilbildStickerInstances.ts",
       "require": "./src/utils/profilbildStickerInstances.ts",
       "types": "./src/utils/profilbildStickerInstances.ts"
+    },
+    "./whiteboard": {
+      "import": "./src/whiteboard/WhiteboardEditor.tsx",
+      "require": "./src/whiteboard/WhiteboardEditor.tsx",
+      "types": "./src/whiteboard/WhiteboardEditor.tsx"
     },
     "./skeleton": {
       "import": "./src/skeleton.ts",
