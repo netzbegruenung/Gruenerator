@@ -84,12 +84,12 @@ describe('duplicateArtifact', () => {
   });
 
   it('opens the copy of a document', async () => {
-    useFetch(201, { id: 'd2', title: 'Alt (Copy)' });
+    useFetch(201, { id: 'd2', title: 'Alt (Kopie)' });
     expect(await duplicateArtifact({ kind: 'document', documentId: 'd1', title: 'Alt' })).toBe(
       true
     );
     const active = useArtifactLiveStore.getState().activeArtifact;
-    expect(active).toMatchObject({ documentId: 'd2', url: '/office/d2', title: 'Alt (Copy)' });
+    expect(active).toMatchObject({ documentId: 'd2', url: '/office/d2', title: 'Alt (Kopie)' });
   });
 
   it('tells the host about a canvas copy (newCanvasId) and stays on the original', async () => {

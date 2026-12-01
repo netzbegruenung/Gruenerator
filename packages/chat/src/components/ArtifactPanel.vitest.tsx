@@ -5,7 +5,7 @@
  * no blank sandboxed iframe. The HTML branch must stay exactly as it was.
  */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useArtifactLiveStore } from '../stores/artifactLiveStore';
@@ -256,6 +256,22 @@ describe('Exportieren und Link kopieren', () => {
       window.location.origin
     );
     expect(screen.queryByRole('menuitem', { name: 'Als Excel (.xlsx)' })).toBeNull();
+  });
+
+  it('tells the iframe to refresh its meta after the title changes, not on open', () => {
+    const view = open('docs');
+    const iframe = view.container.querySelector('iframe')!;
+    const post = vi.spyOn(iframe.contentWindow!, 'postMessage');
+    expect(post).not.toHaveBeenCalled();
+    act(() => {
+      useArtifactLiveStore.setState((state) => ({
+        activeArtifact: state.activeArtifact && { ...state.activeArtifact, title: 'Neu' },
+      }));
+    });
+    expect(post).toHaveBeenCalledWith(
+      { source: 'gruenerator-artifact-panel', command: 'refresh_meta' },
+      window.location.origin
+    );
   });
 
   it('has no Exportieren when the document is not rendered in the iframe', () => {

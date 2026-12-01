@@ -189,6 +189,27 @@ export function ArtifactPanel({
     documentIframeRef.current?.contentWindow?.postMessage(command, window.location.origin);
   }, []);
 
+  // After a rename the editor in the iframe still holds the old title (and names
+  // its export files after it): tell it to re-read. Fires on title changes of
+  // the same document only, never on opening one.
+  const activeTitle = active?.type === 'document' ? active.title : null;
+  const lastTitleRef = useRef<{ id: string; title: string } | null>(null);
+  useEffect(() => {
+    const prev = lastTitleRef.current;
+    lastTitleRef.current =
+      activeDocumentId && activeTitle !== null
+        ? { id: activeDocumentId, title: activeTitle }
+        : null;
+    if (!prev || !activeDocumentId || prev.id !== activeDocumentId || prev.title === activeTitle) {
+      return;
+    }
+    const command: ArtifactPanelCommand = {
+      source: ARTIFACT_PANEL_MESSAGE_SOURCE,
+      command: 'refresh_meta',
+    };
+    documentIframeRef.current?.contentWindow?.postMessage(command, window.location.origin);
+  }, [activeDocumentId, activeTitle]);
+
   const switcherMenu = useArtifactSwitcherMenu(
     active?.id ?? '',
     isDocument,
