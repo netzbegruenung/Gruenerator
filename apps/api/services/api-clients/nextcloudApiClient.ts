@@ -34,7 +34,23 @@ export function normalizeWebdavEtag(etag: string | null | undefined): string | n
 }
 
 export type ConnectionErrorCode =
-  'invalid_link' | 'not_found' | 'forbidden' | 'file_drop' | 'file_share' | 'unknown';
+  | 'invalid_link'
+  | 'password_required'
+  | 'not_found'
+  | 'forbidden'
+  | 'file_drop'
+  | 'file_share'
+  | 'unknown';
+
+/**
+ * What a client needs to open a share. `password` is required on purpose: a
+ * caller that forgets the password of a protected share gets a 401 and no
+ * hint why, so every caller has to say `null` out loud.
+ */
+export interface ShareAccess {
+  shareLink: string;
+  password: string | null;
+}
 
 export interface ConnectionTestResult {
   success: boolean;
@@ -116,29 +132,56 @@ export class NextcloudHttpError extends Error {
   constructor(
     message: string,
     readonly status?: number,
-    readonly statusText?: string
+    readonly statusText?: string,
+    /** sabre/dav's `<s:message>` from the error body, when there is one. */
+    readonly davMessage?: string | null
   ) {
     super(message);
     this.name = 'NextcloudHttpError';
   }
 }
 
+/** sabre/dav's `<s:message>` from an error body. */
+export function davErrorMessage(body: unknown): string | null {
+  if (typeof body !== 'string') return null;
+  return /<(?:[A-Za-z][\w.-]*:)?message>([^<]*)</.exec(body)?.[1]?.trim() || null;
+}
+
+/**
+ * Nextcloud answers a valid token whose share needs a password (missing or
+ * wrong) with this message; an unknown token gets „Username or password was
+ * incorrect". Measured 01.12.2026 on wolke.netzbegruenung.de. It hangs on
+ * the `X-Requested-With: XMLHttpRequest` header the client sends: without it
+ * Nextcloud tries a browser login instead.
+ */
+const PASSWORD_REQUIRED_DAV_MESSAGE = 'Cannot authenticate over ajax calls';
+
 /** Der Status eines Fehlers, sofern er einer unserer HTTP-Fehler ist. */
 export function statusOf(err: unknown): number | undefined {
   return err instanceof NextcloudHttpError ? err.status : undefined;
 }
 
+/** Die sabre/dav-Meldung eines Fehlers, sofern er einer unserer HTTP-Fehler ist. */
+export function davMessageOf(err: unknown): string | null {
+  return err instanceof NextcloudHttpError ? (err.davMessage ?? null) : null;
+}
+
 /**
  * Live gemessene Semantik von `public.php/webdav`: die Auth wird VOR der
- * Pfadauflösung geprüft — 401 heißt also immer „Token abgewiesen" (Freigabe
- * gelöscht, abgelaufen oder passwortgeschützt; wir senden Token + leeres
- * Passwort), nie „Pfad falsch". 405 auf einem Lese-Verb ist eine
+ * Pfadauflösung geprüft — 401 heißt also immer „Token abgewiesen", nie „Pfad
+ * falsch". Der Body unterscheidet: gültiges Token ohne bzw. mit falschem
+ * Passwort → `password_required`, sonst (gelöscht, abgelaufen) `invalid_link`. 405 auf einem Lese-Verb ist eine
  * File-Drop-Freigabe („Dateien ablegen" — sabre/dav erlaubt dort nur
  * Schreib-Verben, gemessen am lebenden Endpunkt). 404 ist ein gültiges Token
  * mit fehlendem Pfad.
  */
-export function classifyWebdavStatus(status: number | undefined): ConnectionErrorCode {
-  if (status === 401) return 'invalid_link';
+export function classifyWebdavStatus(
+  status: number | undefined,
+  davMessage: string | null = null
+): ConnectionErrorCode {
+  if (status === 401) {
+    return davMessage === PASSWORD_REQUIRED_DAV_MESSAGE ? 'password_required' : 'invalid_link';
+  }
   if (status === 403) return 'forbidden';
   if (status === 404) return 'not_found';
   if (status === 405) return 'file_drop';
@@ -258,7 +301,7 @@ class NextcloudApiClient {
   private webdavUrl: string;
   private axiosInstance: AxiosInstance;
 
-  constructor(shareLink: string) {
+  constructor({ shareLink, password }: ShareAccess) {
     this.shareLink = shareLink;
     this.parsedLink = this.parseShareLink(shareLink);
 
@@ -296,12 +339,12 @@ class NextcloudApiClient {
       },
     });
 
-    // Set authentication exactly as cloudsend.sh does:
-    // Username = shareToken, Password = empty (for non-password protected shares)
+    // Set authentication exactly as cloudsend.sh does: username = share
+    // token, password = the share password (empty for an open share).
     this.axiosInstance.defaults.headers['X-Requested-With'] = 'XMLHttpRequest';
     this.axiosInstance.defaults.auth = {
       username: this.shareToken,
-      password: '',
+      password: password ?? '',
     };
 
     // Add response interceptor for error handling
@@ -326,10 +369,10 @@ class NextcloudApiClient {
 
   /**
    * Async factory that adds DNS-aware SSRF validation on top of the sync check.
-   * All call sites should use `await NextcloudApiClient.create(link)` instead of `new`.
+   * All call sites should use `await NextcloudApiClient.create(access)` instead of `new`.
    */
-  static async create(shareLink: string): Promise<NextcloudApiClient> {
-    const client = new NextcloudApiClient(shareLink);
+  static async create(access: ShareAccess): Promise<NextcloudApiClient> {
+    const client = new NextcloudApiClient(access);
     const urlCheck = await validateUrlForFetch(client.baseURL, {
       allowedProtocols: ['https:'],
     });
@@ -405,9 +448,10 @@ class NextcloudApiClient {
 
       // Der Interceptor hat den axios-Fehler bereits zu `NextcloudHttpError`
       // normalisiert — `err.response` gibt es hier nicht mehr.
-      const errorCode = classifyWebdavStatus(statusOf(err));
+      const errorCode = classifyWebdavStatus(statusOf(err), davMessageOf(err));
       const messages: Record<Exclude<ConnectionErrorCode, 'unknown'>, string> = {
-        invalid_link: 'Authentication failed - share deleted, expired, or password-protected',
+        invalid_link: 'Authentication failed - share deleted or expired',
+        password_required: 'This share is password-protected - password missing or wrong',
         forbidden: 'Access forbidden - share may not be active',
         not_found: 'Share not found - check the share link',
         file_drop: 'Read access denied - this is a file-drop (upload only) share',
@@ -627,7 +671,8 @@ class NextcloudApiClient {
       return new NextcloudHttpError(
         (error.response.data as { message?: string })?.message || error.message,
         error.response.status,
-        error.response.statusText
+        error.response.statusText,
+        davErrorMessage(error.response.data)
       );
     } else if (error.request) {
       // Network error

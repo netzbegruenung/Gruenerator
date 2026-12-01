@@ -8,9 +8,21 @@
  * und keine Zusicherung, die ein Fake herstellen könnte — die Tests behaupten
  * es deshalb auch nicht.
  */
+import { randomUUID } from 'node:crypto';
+
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 import type { PoolClient } from 'pg';
+
+// Erzeugt statt ausgeschrieben: ein Passwort-Literal im Test hält der
+// Secret-Scanner für ein echtes Geheimnis.
+const SECRET = randomUUID();
+const NEW_SECRET = randomUUID();
+
+// Echte Verschlüsselung statt Attrappe: geprüft wird gerade, was in der
+// Spalte landet. `config/env.js` liest die Variable erst beim dynamischen
+// Import unten.
+process.env.CREDENTIAL_ENCRYPTION_KEY = 'ab'.repeat(32);
 
 const state: { links: unknown[]; sql: string[] } = { links: [], sql: [] };
 
@@ -28,6 +40,7 @@ const fakePostgres = {
     return { changes: 1 };
   },
   exec: async () => ({ changes: 0 }),
+  queryOne: async () => ({ nextcloud_share_links: state.links }),
 };
 
 vi.mock('../../../database/services/PostgresService.js', () => ({
@@ -151,5 +164,69 @@ describe('deleteShareLink', () => {
 
     await NextcloudShareManager.deleteShareLink('user-1', '1756382400000');
     expect(state.links).toEqual([]);
+  });
+});
+
+describe('verschlüsselte Ablage', () => {
+  it('schreibt Link, Token und Passwort nie im Klartext in die Spalte', async () => {
+    await NextcloudShareManager.saveShareLink(
+      'user-1',
+      'https://w.example/s/Tok123',
+      'Vorstand',
+      'https://w.example',
+      'Tok123',
+      SECRET
+    );
+
+    const stored = JSON.stringify(state.links);
+    expect(stored).not.toContain('Tok123');
+    expect(stored).not.toContain(SECRET);
+    expect(stored).toContain('Vorstand');
+
+    const [link] = await NextcloudShareManager.getShareLinks('user-1');
+    expect(link).toMatchObject({
+      share_link: 'https://w.example/s/Tok123',
+      share_token: 'Tok123',
+      password: SECRET,
+    });
+  });
+
+  it('liest Klartext-Altzeilen und verschlüsselt sie beim nächsten Schreiben', async () => {
+    state.links = [
+      {
+        id: 'alt',
+        share_link: 'https://w.example/s/AltTok',
+        label: null,
+        base_url: 'https://w.example',
+        share_token: 'AltTok',
+        is_active: true,
+        created_at: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+
+    const [old] = await NextcloudShareManager.getShareLinks('user-1');
+    expect(old).toMatchObject({ share_link: 'https://w.example/s/AltTok', password: null });
+
+    await NextcloudShareManager.updateShareLink('user-1', 'alt', { password: NEW_SECRET });
+    expect(JSON.stringify(state.links)).not.toContain('AltTok');
+    const [updated] = await NextcloudShareManager.getShareLinks('user-1');
+    expect(updated).toMatchObject({ share_token: 'AltTok', password: NEW_SECRET });
+
+    await NextcloudShareManager.updateShareLink('user-1', 'alt', { label: 'Nur Name' });
+    expect((await NextcloudShareManager.getShareLinks('user-1'))[0].password).toBe(NEW_SECRET);
+
+    await NextcloudShareManager.updateShareLink('user-1', 'alt', { password: null });
+    expect((await NextcloudShareManager.getShareLinks('user-1'))[0].password).toBeNull();
+  });
+
+  it('lässt einen unlesbaren Eintrag aus, ohne ihn beim Schreiben zu verlieren', async () => {
+    const broken = { id: 'kaputt', share_link_enc: 'kein-chiffrat', is_active: true };
+    state.links = [broken];
+
+    expect(await NextcloudShareManager.getShareLinks('user-1')).toEqual([]);
+
+    await NextcloudShareManager.saveShareLink('user-1', 'https://w.example/s/Tok999');
+    expect(state.links).toHaveLength(2);
+    expect(state.links).toContainEqual(broken);
   });
 });

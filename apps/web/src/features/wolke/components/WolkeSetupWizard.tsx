@@ -6,7 +6,7 @@ import {
   type ConnectionErrorCode,
 } from '@gruenerator/wolke';
 import { AnimatePresence, motion } from 'motion/react';
-import { memo, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import {
   FiAlertTriangle,
   FiCheck,
@@ -97,6 +97,10 @@ const WolkeSetupWizard = ({ onSuccess, onError, onCancel }: WolkeSetupWizardProp
   const [step, setStep] = useState(0);
   const [shareLink, setShareLink] = useState('');
   const [label, setLabel] = useState('');
+  const [password, setPassword] = useState('');
+  // Der Test hat eine geschützte Freigabe erkannt: Passwort fehlt oder stimmt nicht.
+  const [passwordRejected, setPasswordRejected] = useState(false);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const [isTesting, setIsTesting] = useState(false);
   const [errorCode, setErrorCode] = useState<ConnectionErrorCode | null>(null);
 
@@ -113,7 +117,15 @@ const WolkeSetupWizard = ({ onSuccess, onError, onCancel }: WolkeSetupWizardProp
     setIsTesting(true);
 
     try {
-      const result = await testMutation.mutateAsync(shareLink);
+      const result = await testMutation.mutateAsync({ shareLink, password });
+
+      // Kein Fehlerschritt: das Passwortfeld steht direkt darüber.
+      if (result.errorCode === 'password_required') {
+        setPasswordRejected(true);
+        setIsTesting(false);
+        passwordRef.current?.focus();
+        return;
+      }
 
       if (!result.success) {
         setErrorCode(result.errorCode ?? 'unknown');
@@ -129,7 +141,7 @@ const WolkeSetupWizard = ({ onSuccess, onError, onCancel }: WolkeSetupWizardProp
     }
 
     try {
-      await addMutation.mutateAsync({ url: shareLink, label });
+      await addMutation.mutateAsync({ url: shareLink, label, password });
       setIsTesting(false);
       onSuccess?.('Wolke-Verbindung wurde erfolgreich eingerichtet!');
     } catch (error) {
@@ -256,6 +268,44 @@ const WolkeSetupWizard = ({ onSuccess, onError, onCancel }: WolkeSetupWizardProp
                         />
                       </div>
 
+                      <div className="flex flex-col gap-xs">
+                        <label
+                          htmlFor="wizard-password"
+                          className="text-xs font-medium text-foreground-heading"
+                        >
+                          Passwort (nur bei geschützter Freigabe)
+                        </label>
+                        <Input
+                          ref={passwordRef}
+                          id="wizard-password"
+                          type="password"
+                          autoComplete="new-password"
+                          value={password}
+                          onChange={(e) => {
+                            setPassword(e.target.value);
+                            setPasswordRejected(false);
+                          }}
+                          disabled={isTesting}
+                          aria-invalid={passwordRejected || undefined}
+                          aria-describedby={passwordRejected ? 'wizard-password-hint' : undefined}
+                          className={cn(passwordRejected && 'border-amber-600')}
+                        />
+                        {passwordRejected && (
+                          <span
+                            id="wizard-password-hint"
+                            role="alert"
+                            className="text-xs text-amber-700 dark:text-amber-400"
+                          >
+                            {password
+                              ? 'Das Passwort stimmt nicht. Prüfe es in der Wolke unter „Teilen".'
+                              : 'Dieser Ordner ist mit einem Passwort geschützt. Gib das Passwort der Freigabe ein.'}
+                          </span>
+                        )}
+                        <span className="text-xs text-grey-400">
+                          Wird verschlüsselt gespeichert und nie wieder angezeigt.
+                        </span>
+                      </div>
+
                       <div className="flex justify-end gap-sm">
                         {onCancel && (
                           <Button variant="ghost" size="sm" onClick={onCancel} disabled={isTesting}>
@@ -296,9 +346,9 @@ const WolkeSetupWizard = ({ onSuccess, onError, onCancel }: WolkeSetupWizardProp
 
                 {errorCode === 'invalid_link' && (
                   <p className="text-sm text-foreground leading-relaxed m-0">
-                    Der Link funktioniert nicht (mehr) — die Freigabe wurde gelöscht, ist abgelaufen
-                    oder ist passwortgeschützt. Erstelle in der Wolke einen neuen Link ohne Passwort
-                    über „Teilen" → „Öffentlichen Link erstellen".
+                    Der Link funktioniert nicht (mehr) — die Freigabe wurde gelöscht oder ist
+                    abgelaufen. Erstelle in der Wolke einen neuen Link über „Teilen" → „Öffentlichen
+                    Link erstellen".
                   </p>
                 )}
 
@@ -333,7 +383,7 @@ const WolkeSetupWizard = ({ onSuccess, onError, onCancel }: WolkeSetupWizardProp
                     <ul className="flex flex-col gap-sm text-sm text-foreground m-0 pl-md">
                       <li>Der Link wurde über „Öffentlichen Link erstellen" erzeugt</li>
                       <li>Der Ordner existiert noch</li>
-                      <li>Der Link ist nicht passwortgeschützt</li>
+                      <li>Bei einem geschützten Link: das Passwort stimmt</li>
                     </ul>
                   </>
                 )}

@@ -129,7 +129,8 @@ export async function collectWolkeShareFiles(
   log: (msg: string) => void = () => {},
   excludeNames: string[] = []
 ): Promise<{ client: NextcloudApiClient; files: WolkeShareFile[]; excludedByName: number }> {
-  const client = await NextcloudApiClient.create(shareLink);
+  // Landesverbands-Freigaben aus der Config sind offen, ohne Passwort.
+  const client = await NextcloudApiClient.create({ shareLink, password: null });
 
   // Ein Walker für beide Pfade. Der Scraper darf tiefer und ohne Dateideckel
   // laufen als der Notebook-Import — das sind seine Grenzwerte, nicht seine

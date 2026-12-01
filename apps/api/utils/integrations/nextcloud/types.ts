@@ -3,7 +3,9 @@
  */
 
 /**
- * Nextcloud share link object
+ * Nextcloud share link object — the decrypted, server-side form. Never send it
+ * to a client as is: it carries the share password. `toPublicShareLink` is
+ * the shape for responses.
  */
 export interface NextcloudShareLink {
   id: string;
@@ -11,10 +13,15 @@ export interface NextcloudShareLink {
   label: string | null;
   base_url: string | null;
   share_token: string | null;
+  /** Password of a protected share, `null` for an open one. */
+  password: string | null;
   is_active: boolean;
   created_at: string;
   updated_at?: string | undefined;
 }
+
+/** What responses carry instead of the password. */
+export type PublicShareLink = Omit<NextcloudShareLink, 'password'> & { has_password: boolean };
 
 /**
  * Share link validation result
@@ -66,5 +73,7 @@ export interface ShareLinkUpdates {
   label?: string | null | undefined;
   base_url?: string | null | undefined;
   share_token?: string | null | undefined;
+  /** A string sets the password, `null` removes it, absent leaves it alone. */
+  password?: string | null | undefined;
   is_active?: boolean | undefined;
 }
