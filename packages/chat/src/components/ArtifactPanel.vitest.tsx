@@ -5,14 +5,16 @@
  * no blank sandboxed iframe. The HTML branch must stay exactly as it was.
  */
 
-import { render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useArtifactLiveStore } from '../stores/artifactLiveStore';
+import { useChatConfigStore } from '../stores/chatConfigStore';
 
 import { ArtifactPanel } from './ArtifactPanel';
 
 afterEach(() => {
+  useChatConfigStore.setState({ openArtifactShare: undefined });
   useArtifactLiveStore.getState().setActiveArtifact(null);
 });
 
@@ -30,14 +32,15 @@ describe('ArtifactPanel', () => {
     });
     const { container } = render(<ArtifactPanel />);
 
+    expect(screen.getByText('gruene.de erkunden')).toBeInTheDocument();
     expect(screen.getByText('Browser')).toBeInTheDocument();
     expect(screen.getByText('Browser startet …')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Artefakt herunterladen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Herunterladen' })).toBeNull();
     expect(screen.queryByText(/Beschreibe Änderungen/)).toBeNull();
     expect(container.querySelector('iframe')).toBeNull();
   });
 
-  it('still renders an HTML artifact in the sandboxed iframe with download and hint', () => {
+  it('still renders an HTML artifact in the sandboxed iframe with a download button', () => {
     useArtifactLiveStore.getState().setActiveArtifact({
       id: 'a-1',
       type: 'html',
@@ -47,8 +50,93 @@ describe('ArtifactPanel', () => {
     const { container } = render(<ArtifactPanel />);
 
     expect(screen.getByText('HTML')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Artefakt herunterladen' })).toBeInTheDocument();
-    expect(screen.getByText(/Beschreibe Änderungen/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Herunterladen' })).toBeInTheDocument();
+    expect(screen.queryByText(/Beschreibe Änderungen/)).toBeNull();
     expect(container.querySelector('iframe')).toHaveAttribute('sandbox', 'allow-scripts');
+  });
+
+  it('shows a sheet document with its kind label and an open-in-new-tab link', () => {
+    useArtifactLiveStore.getState().setActiveArtifact({
+      id: 'd-1',
+      type: 'document',
+      subtype: 'sheets',
+      title: 'Budget',
+      url: '/office/abc',
+      documentId: 'abc',
+    } as never);
+    render(<ArtifactPanel />);
+
+    expect(screen.getByText('Tabelle')).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: /In neuem Tab öffnen/ });
+    expect(link).toHaveAttribute('href', '/office/abc');
+    expect(link).toHaveAttribute('target', '_blank');
+  });
+
+  describe('Escape inside the docked editor', () => {
+    const openDoc = () => {
+      useArtifactLiveStore.getState().setActiveArtifact({
+        id: 'd-1',
+        type: 'document',
+        subtype: 'docs',
+        title: 'Antrag',
+        url: '/office/abc',
+        documentId: 'abc',
+      } as never);
+      useArtifactLiveStore.getState().setExpanded(true);
+      const { container } = render(<ArtifactPanel />);
+      const iframe = container.querySelector('iframe')!;
+      fireEvent.load(iframe);
+      return iframe.contentWindow!;
+    };
+    const escape = (win: Window, consumed: boolean) => {
+      const event = new (win as Window & typeof globalThis).KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      });
+      if (consumed) event.preventDefault();
+      win.dispatchEvent(event);
+    };
+
+    it('leaves fullscreen when the editor did not use the key', () => {
+      escape(openDoc(), false);
+      expect(useArtifactLiveStore.getState().expanded).toBe(false);
+    });
+
+    it('stays in fullscreen when the editor consumed Escape (closing its own menu)', () => {
+      escape(openDoc(), true);
+      expect(useArtifactLiveStore.getState().expanded).toBe(true);
+    });
+  });
+
+  describe('Teilen', () => {
+    const doc = {
+      id: 'd-1',
+      type: 'document',
+      subtype: 'sheets',
+      title: 'Budget',
+      url: '/office/abc',
+      documentId: 'abc',
+    } as never;
+
+    it('is absent without the host callback', () => {
+      useArtifactLiveStore.getState().setActiveArtifact(doc);
+      render(<ArtifactPanel />);
+      expect(screen.queryByRole('button', { name: /Teilen/ })).toBeNull();
+    });
+
+    it('opens the document share target', () => {
+      const open = vi.fn();
+      useChatConfigStore.setState({ openArtifactShare: open });
+      useArtifactLiveStore.getState().setActiveArtifact(doc);
+      render(<ArtifactPanel />);
+      fireEvent.click(screen.getByRole('button', { name: /Teilen/ }));
+      expect(open).toHaveBeenCalledWith({
+        kind: 'document',
+        documentId: 'abc',
+        title: 'Budget',
+        subtype: 'sheets',
+      });
+    });
   });
 });

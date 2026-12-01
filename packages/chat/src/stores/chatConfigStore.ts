@@ -52,6 +52,11 @@ export type RunPython = (
   options?: RunPythonOptions
 ) => Promise<CodeExecutionResult>;
 
+/** What the panel header's „Teilen“ hands to the host, which owns the share dialogs. */
+export type ArtifactShareTarget =
+  | { kind: 'canvas'; canvasId: string; title: string }
+  | { kind: 'document'; documentId: string; title: string; subtype: string };
+
 export interface ChatConfig {
   /** Custom fetch function. Default: fetch with credentials:'include' */
   fetch?: (url: string, options?: RequestInit) => Promise<Response>;
@@ -132,6 +137,8 @@ export interface ChatConfig {
    * one image, a carousel as a numbered contact sheet. Web only.
    */
   renderSharepicSheet?: (initialProps: Record<string, unknown>) => Promise<string | null>;
+  /** Opens the host's share dialog for the artifact in the panel. Web only. */
+  openArtifactShare?: (target: ArtifactShareTarget) => void;
   /**
    * The studio's vision review for a creator sharepic the chat just made:
    * render, review, patch, save onto the thread's variant. Returns the
@@ -367,6 +374,7 @@ interface ChatConfigStore extends ResolvedChatConfig {
   onEditImage?: ChatConfig['onEditImage'];
   renderSharepic?: ChatConfig['renderSharepic'];
   renderSharepicSheet?: ChatConfig['renderSharepicSheet'];
+  openArtifactShare?: ChatConfig['openArtifactShare'];
   reviewSharepic?: ChatConfig['reviewSharepic'];
   saveSharepic?: ChatConfig['saveSharepic'];
   runPython?: RunPython;
@@ -512,6 +520,7 @@ export const useChatConfigStore = create<ChatConfigStore>((set, get) => ({
       onEditImage: config?.onEditImage,
       renderSharepic: config?.renderSharepic,
       renderSharepicSheet: config?.renderSharepicSheet,
+      openArtifactShare: config?.openArtifactShare,
       reviewSharepic: config?.reviewSharepic,
       saveSharepic: config?.saveSharepic,
       runPython: config?.runPython,
