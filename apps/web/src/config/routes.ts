@@ -14,7 +14,7 @@ import { loadCanvasStudioPage } from '../features/image-studio/routeChunks';
 import { type BriefingCardId } from '../features/monitor/briefing/BriefingCard';
 import { BriefingSkeleton } from '../features/monitor/briefing/BriefingSkeleton';
 import { loadNotebookOverview, loadNotebookPage } from '../features/notebook/routeChunks';
-import { isDesktopApp } from '../utils/platform';
+import { isDesktopApp, isInlineEmbed } from '../utils/platform';
 import { startTabLink } from '../utils/startpage';
 
 import { withAdminToolGate } from './adminToolsGate';
@@ -812,7 +812,12 @@ const standardRoutes: RouteConfig[] = [
     public: true,
   },
   { path: '/share/:shareToken', component: SharedMediaPage, layoutMode: 'noChrome', public: true },
-  { path: '/erklaert/:slug', component: ExplainablePage },
+  {
+    path: '/erklaert/:slug',
+    component: ExplainablePage,
+    // Docked in the chat panel (?embedded=true): bare content, no app header.
+    layoutMode: isInlineEmbed() ? 'noChrome' : 'default',
+  },
   { path: '/e/:token', component: PublicExplainablePage, layoutMode: 'noChrome', public: true },
   { path: '/podcast/:slug', component: PodcastPage },
   // Custom generators are removed — prompts were auto-converted to agents.

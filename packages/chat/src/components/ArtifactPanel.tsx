@@ -1,5 +1,6 @@
 'use client';
 
+import { subtypeToArtifactKind } from '@gruenerator/shared/docs';
 import { Button } from '@gruenerator/ui';
 import { ExternalLink, Share } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
@@ -10,7 +11,9 @@ import { useChatConfigStore } from '../stores/chatConfigStore';
 
 import { ArtifactPanelHeader } from './artifact-panel/ArtifactPanelHeader';
 import { useArtifactSwitcherMenu } from './artifact-panel/ArtifactSwitcherMenu';
+import { openPdfInNewTab } from './artifact-panel/openPdfInNewTab';
 import { artifactPanelKind } from './artifact-panel/panelKind';
+import { PdfArtifactView } from './artifact-panel/PdfArtifactView';
 import { BrowserSessionView } from './BrowserSessionView';
 import { ResearchLogView } from './ResearchLogView';
 
@@ -67,6 +70,11 @@ export function ArtifactPanel({
   const active = useArtifactLiveStore((s) => s.activeArtifact);
   const openArtifactShare = useChatConfigStore((s) => s.openArtifactShare);
   const isDocument = active?.type === 'document';
+  const isPdf = isDocument && subtypeToArtifactKind(active.subtype) === 'pdf';
+  // Share targets are collaborative documents; a PDF asset or an explainable
+  // page has none, so its menu must not offer one.
+  const isShareable =
+    isDocument && !isPdf && subtypeToArtifactKind(active.subtype) !== 'explainable';
   const isResearchLog = active?.type === 'research_log';
   const isBrowserSession = active?.type === 'browser_session';
   const documentIframeRef = useRef<HTMLIFrameElement>(null);
@@ -204,7 +212,7 @@ export function ArtifactPanel({
         actions={
           isDocument
             ? [
-                ...(openArtifactShare
+                ...(openArtifactShare && isShareable
                   ? [
                       {
                         id: 'share',
@@ -220,12 +228,19 @@ export function ArtifactPanel({
                       },
                     ]
                   : []),
-                {
-                  id: 'newtab',
-                  label: 'In neuem Tab öffnen',
-                  icon: ExternalLink,
-                  href: active.url,
-                },
+                isPdf
+                  ? {
+                      id: 'newtab',
+                      label: 'In neuem Tab öffnen',
+                      icon: ExternalLink,
+                      onSelect: () => void openPdfInNewTab(active.url),
+                    }
+                  : {
+                      id: 'newtab',
+                      label: 'In neuem Tab öffnen',
+                      icon: ExternalLink,
+                      href: active.url,
+                    },
               ]
             : []
         }
@@ -245,6 +260,8 @@ export function ArtifactPanel({
           <ResearchLogView artifact={active} />
         ) : isBrowserSession ? (
           <BrowserSessionView artifact={active} />
+        ) : isPdf && isDocument ? (
+          <PdfArtifactView url={active.url} title={active.title} />
         ) : isDocument ? (
           isRelativeUrl(active.url) ? (
             <iframe

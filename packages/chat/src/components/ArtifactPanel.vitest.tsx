@@ -139,4 +139,48 @@ describe('ArtifactPanel', () => {
       });
     });
   });
+
+  describe('PDF and explainable documents', () => {
+    it('docks an explainable as an embedded iframe', () => {
+      useArtifactLiveStore.getState().setActiveArtifact({
+        id: 'document-e1',
+        type: 'document',
+        subtype: 'explainable',
+        title: 'Schwammstadt',
+        url: '/erklaert/schwammstadt-abc123',
+        documentId: 'e1',
+      } as never);
+      const { container } = render(<ArtifactPanel />);
+
+      const src = container.querySelector('iframe')?.getAttribute('src') ?? '';
+      expect(src.endsWith('?embedded=true')).toBe(true);
+      expect(src.startsWith('/erklaert/schwammstadt-abc123')).toBe(true);
+    });
+
+    it('docks a PDF as a blob viewer and offers no share action', async () => {
+      const open = vi.fn();
+      useChatConfigStore.setState({
+        openArtifactShare: open,
+        fetch: vi.fn().mockResolvedValue({
+          ok: true,
+          blob: () => Promise.resolve(new Blob(['%PDF'], { type: 'application/pdf' })),
+        }) as unknown as typeof globalThis.fetch,
+      });
+      vi.stubGlobal('URL', { ...URL, createObjectURL: () => 'blob:pdf', revokeObjectURL: vi.fn() });
+      useArtifactLiveStore.getState().setActiveArtifact({
+        id: 'document-x.pdf',
+        type: 'document',
+        subtype: 'pdf',
+        title: 'Fact Sheet',
+        url: '/api/chat-service/compute-assets/x.pdf',
+        documentId: 'x.pdf',
+      } as never);
+      render(<ArtifactPanel />);
+
+      expect(await screen.findByTitle('Fact Sheet')).toHaveAttribute('src', 'blob:pdf');
+      expect(screen.getByRole('button', { name: /In neuem Tab öffnen/ })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Teilen/ })).toBeNull();
+      vi.unstubAllGlobals();
+    });
+  });
 });

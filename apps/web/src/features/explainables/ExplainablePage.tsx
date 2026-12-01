@@ -19,7 +19,7 @@ import { useExplainablePdf } from './useExplainablePdf';
 import PageContainer from '@/components/common/PageContainer';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { useDocumentTitle } from '@/components/hooks/useDocumentTitle';
-import { getPublicAppOrigin } from '@/utils/platform';
+import { getPublicAppOrigin, isInlineEmbed } from '@/utils/platform';
 import { copyToClipboard } from '@/utils/shareUtils';
 
 const SHARE_OPTIONS: ReadonlyArray<{ value: ExplainableShareMode; label: string }> = [
@@ -232,7 +232,10 @@ function ExplainableBody() {
     <ExplainableView
       content={data.content}
       imageUrl={(i) => explainableImageUrl(access, i)}
-      actions={<ExplainableToolbar explainable={data} queryKey={queryKey} />}
+      // The docked chat panel already carries title, sharing and close.
+      actions={
+        isInlineEmbed() ? undefined : <ExplainableToolbar explainable={data} queryKey={queryKey} />
+      }
     />
   );
 }
@@ -240,9 +243,15 @@ function ExplainableBody() {
 const ExplainablePage = () => (
   <ErrorBoundary>
     <ConfirmDialogProvider>
-      <PageContainer maxWidth="sm" gradient={false}>
-        <ExplainableBody />
-      </PageContainer>
+      {isInlineEmbed() ? (
+        <div className="px-md py-lg">
+          <ExplainableBody />
+        </div>
+      ) : (
+        <PageContainer maxWidth="sm" gradient={false}>
+          <ExplainableBody />
+        </PageContainer>
+      )}
     </ConfirmDialogProvider>
   </ErrorBoundary>
 );

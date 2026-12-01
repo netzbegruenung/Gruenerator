@@ -3,52 +3,14 @@ import { ArrowRight, ExternalLink } from 'lucide-react';
 import { memo, useState } from 'react';
 
 import { useArtifactLiveStore } from '../../stores/artifactLiveStore';
-import { useChatConfigStore } from '../../stores/chatConfigStore';
+import { openPdfInNewTab } from '../artifact-panel/openPdfInNewTab';
 
 import type { DocumentCreatedData } from '../../types/messageMetadata';
 
-/** Keep the object URL alive long enough for the viewer to load it — revoking
- *  right after navigation blanks the freshly opened tab. */
-const OBJECT_URL_TTL_MS = 60_000;
-
-/** PDF assets are AUTHENTICATED endpoints (cookies on web, Bearer on desktop),
- *  so the bytes go through the injected config fetch → blob; a plain <a href>
- *  carries no Bearer and fails on desktop. The blob then opens in a NEW TAB
- *  rather than downloading: the server sends `Content-Disposition: inline`, so
- *  the browser's PDF viewer renders it and offers its own download, instead of
- *  dropping a file the user never asked for. Assets expire after 90 days →
- *  error state. */
+/** Without a docked panel (other assistant chats) the PDF opens in a new tab —
+ *  the fetch/blob logic lives in `openPdfInNewTab`. */
 function PdfOpenButton({ document, label }: { document: DocumentCreatedData; label: string }) {
   const [unavailable, setUnavailable] = useState(false);
-
-  const handleOpen = async () => {
-    // Opened synchronously on the click itself: a window.open AFTER an await is
-    // no longer user-initiated and gets popup-blocked. Deliberately WITHOUT
-    // 'noopener' — that would make window.open return null, and we need the
-    // handle to navigate it once the blob is ready (opener is cleared below).
-    const tab = window.open('', '_blank');
-    try {
-      const { fetch: configFetch } = useChatConfigStore.getState();
-      const response = await configFetch(document.url, { method: 'GET' });
-      if (!response.ok) {
-        tab?.close();
-        setUnavailable(true);
-        return;
-      }
-      const blobUrl = URL.createObjectURL(await response.blob());
-      if (tab) {
-        tab.opener = null;
-        tab.location.href = blobUrl;
-      } else {
-        // Blocked despite the synchronous open — best effort.
-        window.open(blobUrl, '_blank', 'noopener,noreferrer');
-      }
-      setTimeout(() => URL.revokeObjectURL(blobUrl), OBJECT_URL_TTL_MS);
-    } catch {
-      tab?.close();
-      setUnavailable(true);
-    }
-  };
 
   if (unavailable) {
     return (
@@ -58,7 +20,7 @@ function PdfOpenButton({ document, label }: { document: DocumentCreatedData; lab
   return (
     <button
       type="button"
-      onClick={() => void handleOpen()}
+      onClick={() => void openPdfInNewTab(document.url).then((ok) => !ok && setUnavailable(true))}
       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-full bg-primary text-white hover:bg-primary/90 transition-colors flex-shrink-0"
     >
       {label} öffnen
@@ -102,12 +64,11 @@ export const DocumentCreatedCard = memo(function DocumentCreatedCard({
             <p className="text-xs text-foreground-muted">{meta.label}</p>
           </div>
         </div>
-        {kind === 'pdf' ? (
+        {kind === 'pdf' && !panelMounted ? (
           <PdfOpenButton document={document} label={meta.label} />
-        ) : kind === 'explainable' ? (
-          // Its own page (`/erklaert/<slug>`), not a collaborative document —
-          // the docked panel cannot render it, so it opens like the docs
-          // fallback below does.
+        ) : kind === 'explainable' && !panelMounted ? (
+          // Its own page (`/erklaert/<slug>`); without a docked panel it opens
+          // like the docs fallback below does.
           <a
             href={document.url}
             target="_blank"
