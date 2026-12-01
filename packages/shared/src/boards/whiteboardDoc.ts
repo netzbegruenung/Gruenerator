@@ -16,10 +16,21 @@ const CONNECTOR_KEY = 'connectors';
 const LAYER_ORDER_KEY = 'layerOrder';
 const WHITEBOARD_CONFIG_ID = 'whiteboard';
 
-// Excalidraw cleanup PR must remove: this function and its call in `whiteboardTexts`; in
+// Excalidraw cleanup PR must remove: this function, `isLegacyExcalidrawDoc` and its call in
+// `whiteboardTexts`; in apps/web `WhiteboardView`'s legacy branch (and `WhiteboardUnavailable`,
+// `whiteboardExport.ts`); in
 // services/hocuspocus/src/contentPreviews.ts `BOARD_ELEMENTS` and its `share.has` check in
 // `detectPreviewKind`; and the test blocks named "legacy Excalidraw fallback" (here and in
 // contentPreviews.vitest.ts).
+/** A drawing made with the removed Excalidraw editor: live root `elements`, no whiteboard page. */
+export function isLegacyExcalidrawDoc(ydoc: Y.Doc): boolean {
+  if (hasWhiteboardPage(ydoc) || !ydoc.share.has('elements')) return false;
+  const elements = ydoc.getArray<unknown>('elements').toJSON() as Array<{
+    el?: { isDeleted?: boolean } | null;
+  }>;
+  return elements.some((item) => !!item?.el && !item.el.isDeleted);
+}
+
 function legacyExcalidrawTexts(ydoc: Y.Doc): string[] {
   if (!ydoc.share.has('elements')) return [];
   const elements = ydoc.getArray<unknown>('elements').toJSON() as Array<{

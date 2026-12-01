@@ -2,7 +2,7 @@ import { YDOC_KEYS, buildStateMap, stateKeyClasses, writeStateKeys } from '@ggra
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
-import { whiteboardTexts } from './whiteboardDoc';
+import { isLegacyExcalidrawDoc, whiteboardTexts } from './whiteboardDoc';
 
 const HOST_KEYS = ['stickyNotes', 'penStrokes', 'connectors', 'boardSections'];
 const options = (lift: boolean) => ({ classes: stateKeyClasses(HOST_KEYS), lift });
@@ -113,5 +113,18 @@ describe('legacy Excalidraw fallback', () => {
     const doc = whiteboardDoc(STATE, true);
     doc.getArray<unknown>('elements').push([{ el: { type: 'text', text: 'Alt' } }]);
     expect(whiteboardTexts(doc, null)).toEqual(['Bereich', 'Zweite', 'Erste']);
+  });
+
+  it('detects a legacy drawing by a live element, and not once a whiteboard page exists', () => {
+    expect(isLegacyExcalidrawDoc(legacyDoc())).toBe(true);
+    expect(isLegacyExcalidrawDoc(new Y.Doc())).toBe(false);
+
+    const deleted = new Y.Doc();
+    deleted.getArray<unknown>('elements').push([{ el: { type: 'text', isDeleted: true } }]);
+    expect(isLegacyExcalidrawDoc(deleted)).toBe(false);
+
+    const doc = whiteboardDoc(STATE, true);
+    doc.getArray<unknown>('elements').push([{ el: { type: 'text', text: 'Alt' } }]);
+    expect(isLegacyExcalidrawDoc(doc)).toBe(false);
   });
 });
