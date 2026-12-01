@@ -229,7 +229,7 @@ function PanelInner({
           showStepper ? (
             <VersionChip
               viewVersion={viewVersion}
-              headVersion={headVersion}
+              headVersion={headVersion ?? 1}
               onStep={(d) => void stepToVersion(d)}
               onRestore={viewVersion != null ? () => void restoreViewVersion() : null}
             />
