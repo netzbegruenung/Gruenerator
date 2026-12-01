@@ -16,12 +16,14 @@ export {
   addShareLink,
   deleteShareLink,
   testConnection,
+  updateShareLinkPassword,
   browseFolder,
   fetchSharedWithMe,
   fetchLinkGroupShares,
   shareLinkWithGroup,
   unshareLinkFromGroup,
 } from './api/wolkeApiClient';
+export type { ConnectionTestTarget } from './api/wolkeApiClient';
 
 // Validation & utilities
 export {
@@ -41,6 +43,7 @@ export {
   useAddShareLink,
   useDeleteShareLink,
   useTestConnection,
+  useUpdateShareLinkPassword,
   useSharedWithMeLinks,
   useLinkGroupShares,
   useShareLinkWithGroup,
