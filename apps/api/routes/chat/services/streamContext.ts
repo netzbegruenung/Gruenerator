@@ -1171,8 +1171,11 @@ async function buildStreamContextInner({
   // Tabular files (this turn or earlier) are bridged into the in-browser pandas
   // interpreter by the composer — flag it so respondNode steers the model to
   // compute over `df` instead of doing unreliable mental math.
+  // `processedMeta` too: the CSVs derived from a PDF's tables (#6174) exist only
+  // there on the upload turn, not among the raw attachments.
   const hasTabularAttachment =
     docAttachments.some((a) => isTabularAttachment(a.name, a.type)) ||
+    processedMeta.some((m) => !m.isImage && isTabularAttachment(m.name, m.mimeType)) ||
     previousAttachments.some((a) => isTabularAttachment(a.name, a.mimeType));
 
   // Raw bytes of this turn's FILLABLE PDFs, for the PDF form tools — built by

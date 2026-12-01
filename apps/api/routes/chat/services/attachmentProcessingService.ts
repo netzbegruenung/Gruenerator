@@ -11,6 +11,7 @@ import { OCRService } from '../../../services/OcrService/index.js';
 import { createLogger } from '../../../utils/logger.js';
 
 import { renderTurnMaterial } from './materialItems.js';
+import { extractPdfTables, tableToCsv } from './pdfTableCsv.js';
 import { describeWorkbookSheets } from './xlsxSheetNames.js';
 
 import type {
@@ -332,6 +333,42 @@ export interface ProcessedAttachmentMeta {
   documentId?: string;
 }
 
+/** Mehr abgeleitete Tabellen je PDF bringen dem Codegen nur Rauschen. */
+const MAX_PDF_TABLES = 5;
+
+/**
+ * Die Tabellen eines PDFs als eigene CSV-Anhänge (#6174): dadurch hängt
+ * `tabelle_auswerten`, und der Browser bekommt über `/tabular-files` echte
+ * Bytes für `df` — ohne sie wäre das Werkzeug montiert, könnte aber nichts
+ * rechnen. Nicht in `turnMaterial`: der Text steht schon im PDF-Abschnitt.
+ */
+function pdfTableAttachments(
+  pdfName: string,
+  text: string,
+  requestId: string
+): ProcessedAttachmentMeta[] {
+  const tables = extractPdfTables(text)
+    .sort((a, b) => b.rows.length - a.rows.length)
+    .slice(0, MAX_PDF_TABLES);
+  const base = pdfName.replace(/\.pdf$/i, '');
+  return tables.map((table, i) => {
+    const csv = tableToCsv(table);
+    const bytes = Buffer.from(csv, 'utf-8');
+    const name = tables.length === 1 ? `${base} (Tabelle).csv` : `${base} (Tabelle ${i + 1}).csv`;
+    log.info(
+      `[${requestId}] Table from ${pdfName}: ${name}, ${table.header.length} columns, ${table.rows.length} rows`
+    );
+    return {
+      name,
+      mimeType: 'text/csv',
+      sizeBytes: bytes.length,
+      isImage: false,
+      extractedText: csv,
+      ...(bytes.length <= MAX_TABULAR_BYTES_PERSISTED && { fileData: bytes.toString('base64') }),
+    };
+  });
+}
+
 function fileItem(
   attachment: { name: string; type: string },
   heading: string,
@@ -475,6 +512,9 @@ export async function processAttachments(
             ...(persistedData != null && { fileData: persistedData }),
           });
           log.info(`[${requestId}] Extracted ${result.text.length} chars from: ${attachment.name}`);
+          if (attachment.type === 'application/pdf') {
+            processedMeta.push(...pdfTableAttachments(attachment.name, result.text, requestId));
+          }
         } else {
           // OCR succeeded but found nothing (e.g. a scan without a text layer).
           // Without this branch the file vanished from both the context and

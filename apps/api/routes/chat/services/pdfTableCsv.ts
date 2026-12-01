@@ -1,0 +1,100 @@
+/**
+ * Tabellen aus dem ausgelesenen Text eines PDFs als CSV — damit eine Umfrage,
+ * die als PDF kommt, denselben Weg nimmt wie eine hochgeladene CSV:
+ * `tabelle_auswerten` hängt, und Pyodide rechnet mit einem echten `df` (#6174).
+ *
+ * Die Tabellen liegen schon im Text: Tabellenseiten gehen an Mistral OCR bzw.
+ * Docling und kommen als Markdown-Pipe-Tabellen zurück (`OcrService.applyTablePages`).
+ * `tableFormat` von Mistral liefert gemessen denselben Inhalt, nur als eigenes
+ * Objekt — der Text hier deckt dafür beide Anbieter ab.
+ *
+ * Eine Tabelle über mehrere Seiten steht als ein Stück je Seite im Text, getrennt
+ * nur durch `## Seite N`. Solche Stücke werden zusammengeführt: mit wiederholter
+ * Kopfzeile fällt die Kopie weg, ohne sie ist die erste Zeile des Folgestücks
+ * eine Datenzeile.
+ */
+
+export interface PdfTable {
+  header: string[];
+  rows: string[][];
+}
+
+const TABLE_ROW = /^\s*\|.*\|\s*$/;
+const SEPARATOR = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
+const PAGE_MARKER = /^##[ \t]*Seite[ \t]+\d+[ \t]*$/;
+
+/** Unter so vielen Datenzeilen ist es keine Datentabelle, sondern Layout. */
+const MIN_DATA_ROWS = 3;
+
+function cells(line: string): string[] {
+  const inner = line.trim().replace(/^\|/, '').replace(/\|$/, '');
+  return inner.split(/(?<!\\)\|/).map((c) => c.replace(/\\\|/g, '|').trim());
+}
+
+function sameRow(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((c, i) => c === b[i]);
+}
+
+/** Die Pipe-Tabellen mit Kopf (Kopfzeile + Trennzeile), seitenübergreifend zusammengeführt. */
+export function extractPdfTables(text: string): PdfTable[] {
+  const lines = (text ?? '').split('\n');
+  const tables: PdfTable[] = [];
+  /** Nur Leer- und Seitenmarkenzeilen seit dem Ende der letzten Tabelle. */
+  let onlyBreakSinceLast = false;
+
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (TABLE_ROW.test(line) && i + 1 < lines.length && SEPARATOR.test(lines[i + 1])) {
+      const header = cells(line);
+      const rows: string[][] = [];
+      let j = i + 2;
+      while (j < lines.length && TABLE_ROW.test(lines[j])) {
+        rows.push(cells(lines[j]));
+        j++;
+      }
+      const prev = tables.at(-1);
+      if (prev && onlyBreakSinceLast && prev.header.length === header.length) {
+        // Fortsetzung auf der nächsten Seite: wiederholter Kopf fällt weg,
+        // ein anderer „Kopf" ist die erste Datenzeile.
+        const continued = sameRow(prev.header, header) ? rows : [header, ...rows];
+        // Der Umbruch hat die letzte Zeile zerteilt: der Rest kommt als Zeile mit
+        // leerer erster Zelle an („|   |  | … | schmal |", live 01.12.2026) und
+        // gehört zellenweise an die Zeile davor, sonst entstünde eine Phantom-Antwort.
+        const first = continued[0];
+        const last = prev.rows.at(-1);
+        if (first && last && first[0] === '' && first.length === last.length) {
+          continued.shift();
+          first.forEach((cell, k) => {
+            if (cell) last[k] = last[k] ? `${last[k]} ${cell}` : cell;
+          });
+        }
+        prev.rows.push(...continued);
+      } else {
+        tables.push({ header, rows });
+      }
+      onlyBreakSinceLast = true;
+      i = j;
+      continue;
+    }
+    if (line.trim() !== '' && !PAGE_MARKER.test(line)) onlyBreakSinceLast = false;
+    i++;
+  }
+  return tables.filter((t) => t.header.length >= 2 && t.rows.length >= MIN_DATA_ROWS);
+}
+
+function csvField(value: string): string {
+  return /[",\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+}
+
+/** RFC 4180, Komma als Trenner — `read_csv(sep=None)` im Browser erkennt es. */
+export function tableToCsv(table: PdfTable): string {
+  // Eine verbundene Zelle kommt als kürzere Zeile an; read_csv bricht an einer
+  // ungleichen Feldzahl ab, also wird mit leeren Feldern aufgefüllt.
+  const width = table.header.length;
+  const pad = (row: string[]) =>
+    row.length >= width ? row : [...row, ...Array<string>(width - row.length).fill('')];
+  return (
+    [table.header, ...table.rows].map((row) => pad(row).map(csvField).join(',')).join('\n') + '\n'
+  );
+}
