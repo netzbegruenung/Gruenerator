@@ -1,5 +1,7 @@
 import { webAppDocsAdapter } from '../../docs/docsAdapter';
 
+import { fitSignaturePaths } from './fitSignaturePaths';
+
 import type { PdfSignature } from '@gruenerator/contracts';
 
 /** What the dialog hands back; an image still has to be uploaded. */
@@ -8,7 +10,7 @@ export type SignatureResult =
   | { mode: 'typed'; text: string }
   | { mode: 'image'; file: File };
 
-/** The drawing space of "Zeichnen": paths are flat x,y pairs in this 300 x 100 box (3:1). */
+/** The drawing space of "Zeichnen" (300 x 100); stored paths are refit into the field box on save. */
 export const SIGNATURE_SPACE = { width: 300, height: 100 } as const;
 export const SIGNATURE_FONT = '"Caveat", "Segoe Script", "Brush Script MT", cursive';
 
@@ -73,10 +75,13 @@ export async function signatureToPng(result: SignatureResult): Promise<Blob> {
 /** The stored form for a signature field; an image is uploaded first. */
 export async function signatureToStored(
   documentId: string,
-  result: SignatureResult
+  result: SignatureResult,
+  box: { w: number; h: number }
 ): Promise<PdfSignature> {
   if (result.mode === 'image') {
     return { mode: 'image', imageId: await uploadSignatureImage(documentId, result.file) };
   }
+  if (result.mode === 'drawn')
+    return { mode: 'drawn', paths: fitSignaturePaths(result.paths, box) };
   return result;
 }
