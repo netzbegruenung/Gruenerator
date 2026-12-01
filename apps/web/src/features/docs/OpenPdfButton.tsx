@@ -20,6 +20,29 @@ async function failureMessage(response: Response): Promise<string> {
   return GENERIC_ERROR;
 }
 
+/** Uploads a PDF to the PDF-Editor and resolves with the new document id; throws a user-facing message. */
+export async function uploadPdf(file: File): Promise<string> {
+  const body = new FormData();
+  body.append('file', file);
+  let response: Response;
+  try {
+    response = await webAppDocsAdapter.fetch(`${webAppDocsAdapter.getApiBaseUrl()}/pdf-documents`, {
+      method: 'POST',
+      body,
+    });
+  } catch {
+    throw new Error(GENERIC_ERROR);
+  }
+  if (!response.ok) throw new Error(await failureMessage(response));
+  const data: unknown = await response.json();
+  const id =
+    data && typeof data === 'object' && 'id' in data && typeof data.id === 'string'
+      ? data.id
+      : null;
+  if (!id) throw new Error(GENERIC_ERROR);
+  return id;
+}
+
 /** Uploads a PDF to the PDF-Editor and navigates to it; `open` also serves drag & drop. */
 export function usePdfUpload() {
   const navigate = useNavigate();
@@ -29,24 +52,11 @@ export function usePdfUpload() {
     async (file: File) => {
       setUploading(true);
       try {
-        const body = new FormData();
-        body.append('file', file);
-        const response = await webAppDocsAdapter.fetch(
-          `${webAppDocsAdapter.getApiBaseUrl()}/pdf-documents`,
-          { method: 'POST', body }
-        );
-        if (!response.ok) throw new Error(await failureMessage(response));
-        const data: unknown = await response.json();
-        const id =
-          data && typeof data === 'object' && 'id' in data && typeof data.id === 'string'
-            ? data.id
-            : null;
-        if (!id) throw new Error(GENERIC_ERROR);
-        void navigate(`/office/${id}`);
+        void navigate(`/office/${await uploadPdf(file)}`);
       } catch (error) {
         const message = error instanceof Error && error.message ? error.message : GENERIC_ERROR;
         const { toast } = await import('sonner');
-        toast.error(message === 'Failed to fetch' ? GENERIC_ERROR : message);
+        toast.error(message);
       } finally {
         setUploading(false);
       }
