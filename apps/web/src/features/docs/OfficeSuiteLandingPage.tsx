@@ -6,6 +6,7 @@ import { getToolGradient } from '../../config/toolTheme';
 
 import { webAppDocsAdapter } from './docsAdapter';
 import { DocumentsContent } from './DocsPage';
+import { OpenPdfButton, PdfDropZone, usePdfUpload } from './OpenPdfButton';
 
 /**
  * "/office" — the Office hub, modelled on CanvasLandingPage (/studio): the
@@ -16,12 +17,16 @@ import { DocumentsContent } from './DocsPage';
  * Route-level RequireAuth gates access, so no auth wrapper is needed here.
  */
 export default function OfficeSuiteLandingPage() {
+  const { open, uploading } = usePdfUpload();
   return (
     <ErrorBoundary>
       <PageContainer maxWidth="lg" noPadTop bgClassName={getToolGradient('office')}>
-        <DocsProvider adapter={webAppDocsAdapter}>
-          <DocumentsContent showRecents officeToolStrip heroTitle="Dein Office" />
-        </DocsProvider>
+        <PdfDropZone onFile={(file) => void open(file)}>
+          <DocsProvider adapter={webAppDocsAdapter}>
+            <DocumentsContent showRecents officeToolStrip heroTitle="Dein Office" />
+          </DocsProvider>
+          <OpenPdfButton onFile={(file) => void open(file)} uploading={uploading} />
+        </PdfDropZone>
       </PageContainer>
     </ErrorBoundary>
   );
