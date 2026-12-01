@@ -52,6 +52,7 @@ export {
   explainablesContract,
   publicExplainablesContract,
   podcastsContract,
+  pdfEditorContract,
   videoAiContract,
   sharesContract,
   sharesReadContract,

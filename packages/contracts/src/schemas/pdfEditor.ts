@@ -160,3 +160,37 @@ export const pdfFieldOpSchema = z.object({
   value: z.string(),
 });
 export type PdfFieldOp = z.infer<typeof pdfFieldOpSchema>;
+
+export const pdfEditorErrorSchema = z.object({ error: z.string() });
+
+export const pdfDocumentDtoSchema = z.object({
+  title: z.string(),
+  sources: z.array(pdfSourceSchema),
+  canWrite: z.boolean(),
+});
+export type PdfDocumentDto = z.infer<typeof pdfDocumentDtoSchema>;
+
+export const pdfCommentSchema = z.object({
+  id: z.string().uuid(),
+  parentId: z.string().uuid().nullable(),
+  pageId: z.string().uuid(),
+  x: z.number(),
+  y: z.number(),
+  authorId: z.string().uuid().nullable(),
+  authorName: z.string().nullable(),
+  body: z.string(),
+  resolved: z.boolean(),
+  createdAt: z.string(),
+});
+export type PdfComment = z.infer<typeof pdfCommentSchema>;
+
+export const createPdfCommentBodySchema = z.object({
+  pageId: z.string().uuid(),
+  x: z.number().finite(),
+  y: z.number().finite(),
+  body: z.string().trim().min(1).max(2000),
+  parentId: z.string().uuid().nullable().optional(),
+});
+export type CreatePdfCommentBody = z.infer<typeof createPdfCommentBodySchema>;
+
+export const updatePdfCommentBodySchema = z.object({ resolved: z.boolean() });

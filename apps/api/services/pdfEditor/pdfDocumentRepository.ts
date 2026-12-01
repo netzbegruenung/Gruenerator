@@ -1,7 +1,12 @@
 import { promisify } from 'util';
 import { gzip } from 'zlib';
 
-import { type PdfEdits, type PdfSource, seedPdfYdoc } from '@gruenerator/contracts';
+import {
+  type PdfComment,
+  type PdfEdits,
+  type PdfSource,
+  seedPdfYdoc,
+} from '@gruenerator/contracts';
 import { type InferSelectModel } from 'drizzle-orm';
 import * as Y from 'yjs';
 
@@ -112,4 +117,97 @@ export async function addSource(
     return 'limit';
   }
   return 'ok';
+}
+
+type CommentRow = {
+  id: string;
+  parent_id: string | null;
+  page_id: string;
+  x: number;
+  y: number;
+  author_id: string | null;
+  author_name: string | null;
+  body: string;
+  resolved: boolean;
+  created_at: Date | string;
+};
+
+function toComment(row: CommentRow): PdfComment {
+  return {
+    id: row.id,
+    parentId: row.parent_id,
+    pageId: row.page_id,
+    x: row.x,
+    y: row.y,
+    authorId: row.author_id,
+    authorName: row.author_name,
+    body: row.body,
+    resolved: row.resolved,
+    createdAt: new Date(row.created_at).toISOString(),
+  };
+}
+
+const COMMENT_COLUMNS = `c.id, c.parent_id, c.page_id, c.x, c.y, c.author_id, c.body, c.resolved,
+            c.created_at, COALESCE(p.display_name, p.first_name) AS author_name`;
+
+export async function listPdfComments(documentId: string): Promise<PdfComment[]> {
+  const rows = (await getPostgresInstance().query(
+    `SELECT ${COMMENT_COLUMNS}
+     FROM pdf_document_comments c
+     JOIN collaborative_documents d ON d.id = c.document_id
+     LEFT JOIN profiles p ON p.id = c.author_id
+     WHERE c.document_id = $1
+       AND d.deleted_at IS NULL AND d.is_deleted = false
+     ORDER BY c.created_at ASC`,
+    [documentId]
+  )) as CommentRow[];
+  return rows.map(toComment);
+}
+
+/** `null` when the document is gone/trashed or `parentId` is not a comment of it. */
+export async function createPdfComment(input: {
+  documentId: string;
+  authorId: string;
+  pageId: string;
+  x: number;
+  y: number;
+  body: string;
+  parentId: string | null;
+}): Promise<PdfComment | null> {
+  const rows = (await getPostgresInstance().query(
+    `WITH ins AS (
+       INSERT INTO pdf_document_comments (document_id, parent_id, page_id, x, y, author_id, body)
+       SELECT d.id, $2::uuid, $3::uuid, $4, $5, $6::uuid, $7
+       FROM collaborative_documents d
+       WHERE d.id = $1 AND d.deleted_at IS NULL AND d.is_deleted = false
+         AND ($2::uuid IS NULL OR EXISTS (
+           SELECT 1 FROM pdf_document_comments pc WHERE pc.id = $2::uuid AND pc.document_id = d.id))
+       RETURNING *
+     )
+     SELECT ${COMMENT_COLUMNS}
+     FROM ins c LEFT JOIN profiles p ON p.id = c.author_id`,
+    [input.documentId, input.parentId, input.pageId, input.x, input.y, input.authorId, input.body]
+  )) as CommentRow[];
+  return rows[0] ? toComment(rows[0]) : null;
+}
+
+/** `null` when the comment is not in this (live) document. */
+export async function setPdfCommentResolved(
+  documentId: string,
+  commentId: string,
+  resolved: boolean
+): Promise<PdfComment | null> {
+  const rows = (await getPostgresInstance().query(
+    `WITH upd AS (
+       UPDATE pdf_document_comments c SET resolved = $3
+       FROM collaborative_documents d
+       WHERE c.id = $2 AND c.document_id = $1 AND d.id = c.document_id
+         AND d.deleted_at IS NULL AND d.is_deleted = false
+       RETURNING c.*
+     )
+     SELECT ${COMMENT_COLUMNS}
+     FROM upd c LEFT JOIN profiles p ON p.id = c.author_id`,
+    [documentId, commentId, resolved]
+  )) as CommentRow[];
+  return rows[0] ? toComment(rows[0]) : null;
 }
