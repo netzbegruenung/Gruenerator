@@ -34,7 +34,7 @@ import {
   updateCanvasBodySchema,
 } from '../schemas/canvas.js';
 import { canvasAiCheckBodySchema, canvasAiCheckResponseSchema } from '../schemas/canvasAi.js';
-import { sharepicOpsResultSchema } from '../schemas/chatStreamEvents.js';
+import { sharepicOpsResponseSchema } from '../schemas/chatStreamEvents.js';
 
 const c = initContract();
 
@@ -266,7 +266,7 @@ export const canvasContract = c.router(
       pathParams: z.object({ id: z.string() }),
       body: canvasSharepicOpsBodySchema,
       responses: {
-        200: sharepicOpsResultSchema,
+        200: sharepicOpsResponseSchema,
         400: canvasErrorResponseSchema,
         401: canvasErrorResponseSchema,
         403: canvasErrorResponseSchema,
