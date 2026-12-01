@@ -71,6 +71,24 @@ describe('ArtifactSwitcherMenu', () => {
     );
   });
 
+  it('offers rename and duplicate for a document, not for a research log', () => {
+    const { unmount } = open('b');
+    expect(screen.getByRole('menuitem', { name: /Umbenennen/ })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Duplizieren/ })).toBeInTheDocument();
+    unmount();
+    useArtifactLiveStore.getState().setActiveArtifact({
+      id: 'r1',
+      type: 'research_log',
+      title: 'Recherche',
+      plan: [],
+      steps: [],
+      status: 'running',
+    });
+    open('r1');
+    expect(screen.queryByRole('menuitem', { name: /Umbenennen/ })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /Duplizieren/ })).toBeNull();
+  });
+
   it('has no axe violations', async () => {
     open('b');
     expect(await axe(document.body, NO_REGION)).toHaveNoViolations();
