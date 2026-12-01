@@ -1,5 +1,6 @@
 import { type ArtifactExportFormat } from '@gruenerator/contracts';
 import { subtypeToArtifactKind } from '@gruenerator/shared/docs';
+import { create } from 'zustand';
 
 import { notifyError } from '../../lib/notify';
 import {
@@ -133,11 +134,30 @@ export async function renameArtifact(
   return true;
 }
 
+/** True while a copy request is in flight; the menu item disables itself on it. */
+export const useDuplicatingStore = create<{ pending: boolean }>(() => ({ pending: false }));
+
+/**
+ * Where documents live, as the server builds it for every created doc and sheet
+ * (`url: /office/<id>` in the document_created payload).
+ */
+const documentUrl = (documentId: string) => `/office/${documentId}`;
+
+/**
+ * Sharepics and carousels are named by the variant's `altText`, which a canvas
+ * title PATCH does not touch and which does not survive a reload — no rename there.
+ */
+export function canRenameArtifact(ref: ThreadArtifactRef): boolean {
+  return ref.kind === 'artifact' && artifactActionTarget(ref) !== null;
+}
+
 /**
  * Copies the artifact. A document copy opens in the panel; a canvas copy lives in
- * the studio only, so the panel stays on the original.
+ * the studio only, so the panel stays on the original and the host offers the link.
  */
 export async function duplicateArtifact(target: ArtifactActionTarget): Promise<boolean> {
+  if (useDuplicatingStore.getState().pending) return false;
+  useDuplicatingStore.setState({ pending: true });
   const fetchFn = useChatConfigStore.getState().fetch;
   const url =
     target.kind === 'document' ? `${targetUrl(target)}/duplicate` : `${targetUrl(target)}/clone`;
@@ -150,26 +170,31 @@ export async function duplicateArtifact(target: ArtifactActionTarget): Promise<b
       );
       return false;
     }
-    if (target.kind === 'document') {
-      const body: unknown = await response.json().catch(() => null);
-      const copy = body as { id?: unknown; title?: unknown } | null;
-      const active = useArtifactLiveStore.getState().activeArtifact;
-      if (copy && typeof copy.id === 'string' && active?.type === 'document') {
-        useArtifactLiveStore.getState().setActiveArtifact({
-          id: `document-${copy.id}`,
-          type: 'document',
-          documentId: copy.id,
-          subtype: active.subtype,
-          title: typeof copy.title === 'string' ? copy.title : active.title,
-          url: active.url.includes(active.documentId)
-            ? active.url.replace(active.documentId, copy.id)
-            : `/office/${copy.id}`,
-        });
+    const body: unknown = await response.json().catch(() => null);
+    if (target.kind === 'canvas') {
+      const copy = body as { newCanvasId?: unknown } | null;
+      if (copy && typeof copy.newCanvasId === 'string') {
+        useChatConfigStore.getState().onCanvasDuplicated?.(copy.newCanvasId);
       }
+      return true;
+    }
+    const copy = body as { id?: unknown; title?: unknown; document_subtype?: unknown } | null;
+    const active = useArtifactLiveStore.getState().activeArtifact;
+    if (copy && typeof copy.id === 'string' && active?.type === 'document') {
+      useArtifactLiveStore.getState().setActiveArtifact({
+        id: `document-${copy.id}`,
+        type: 'document',
+        documentId: copy.id,
+        subtype: typeof copy.document_subtype === 'string' ? copy.document_subtype : active.subtype,
+        title: typeof copy.title === 'string' ? copy.title : active.title,
+        url: documentUrl(copy.id),
+      });
     }
     return true;
   } catch (error) {
     notifyError('Duplizieren fehlgeschlagen', error instanceof Error ? error.message : undefined);
     return false;
+  } finally {
+    useDuplicatingStore.setState({ pending: false });
   }
 }

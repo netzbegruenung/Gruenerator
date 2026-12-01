@@ -258,6 +258,20 @@ describe('Exportieren und Link kopieren', () => {
     expect(screen.queryByRole('menuitem', { name: 'Als Excel (.xlsx)' })).toBeNull();
   });
 
+  it('has no Exportieren when the document is not rendered in the iframe', () => {
+    useArtifactLiveStore.getState().setActiveArtifact({
+      id: 'd-2',
+      type: 'document',
+      subtype: 'docs',
+      title: 'Titel',
+      url: 'https://evil.example/office/abc',
+      documentId: 'abc',
+    } as never);
+    render(<ArtifactPanel />);
+    fireEvent.keyDown(screen.getByRole('button', { name: /Titel/ }), { key: 'Enter' });
+    expect(screen.queryByRole('menuitem', { name: /Exportieren/ })).toBeNull();
+  });
+
   it('offers only Excel for a sheet', async () => {
     open('sheets');
     openExport();

@@ -291,6 +291,8 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
         ),
       copyArtifactLink: (target: ArtifactShareTarget) =>
         import('../features/chat/artifactLink').then((m) => m.copyArtifactLink(target)),
+      onCanvasDuplicated: (newCanvasId: string) =>
+        void import('../features/chat/artifactLink').then((m) => m.announceCanvasCopy(newCanvasId)),
       // Deferred past the plus menu's close, like the sidebar's settings rows:
       // closing menu and opening dialog would fight over Radix's focus lock.
       onOpenConnectorSettings: () =>
