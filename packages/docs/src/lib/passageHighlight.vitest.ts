@@ -116,6 +116,16 @@ describe('highlightPassages', () => {
     expect(marked(view)).toEqual(['Nimm snake_case und 5*3 und Code.']);
   });
 
+  it('survives a sync that replaces the whole content with the same text', () => {
+    // y-prosemirror applies remote updates by replacing the content; mapping
+    // decorations through that would delete them all.
+    const { view, editor } = mount(p('Der Verkehr wächst.'));
+    highlightPassages(editor, ['Der Verkehr wächst.']);
+    const { doc, tr } = view.state;
+    view.dispatch(tr.replaceWith(0, doc.content.size, doc.content));
+    expect(marked(view)).toEqual(['Der Verkehr wächst.']);
+  });
+
   it('finds a passage that arrives in a later document state (collab update)', () => {
     const { view, editor } = mount(p('Alter Text.'));
     highlightPassages(editor, ['Er wächst stark.']);

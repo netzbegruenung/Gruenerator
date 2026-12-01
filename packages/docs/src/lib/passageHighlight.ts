@@ -128,14 +128,14 @@ export function highlightPassages(
       init: () => first,
       apply: (tr, found) => {
         if (!tr.docChanged) return found;
-        if (retrying) {
-          const next = buildDecorations(tr.doc, passages);
-          if (next.complete) retrying = false;
-          // The timer starts when the highlight first shows.
-          if (next.any && !found.any) queueMicrotask(armShowTimer);
-          return next;
-        }
-        return { ...found, set: found.set.map(tr.mapping, tr.doc) };
+        // Rebuilt from the passages, not mapped: y-prosemirror applies remote
+        // updates by replacing the content, and mapping through that deletes
+        // every decoration (live 01.12.: state said found, set was empty).
+        const next = buildDecorations(tr.doc, passages);
+        if (retrying && next.complete) retrying = false;
+        // The timer starts when the highlight first shows.
+        if (next.any && !found.any) queueMicrotask(armShowTimer);
+        return next;
       },
     },
     props: {
