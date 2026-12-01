@@ -122,6 +122,15 @@ describe('highlightPassages', () => {
     expect(marked(view)).toEqual(['Wir wollen mehr Radwege und mehr Busse.']);
   });
 
+  it('handles a long run of unpaired markers in linear time (CodeQL ReDoS case)', () => {
+    const { view, editor } = mount(p('Kurzer Text.'));
+    const hostile = `__!${'**!a'.repeat(20000)}`;
+    const started = performance.now();
+    highlightPassages(editor, [hostile]);
+    expect(performance.now() - started).toBeLessThan(500);
+    expect(marked(view)).toEqual([]);
+  });
+
   it('survives a sync that replaces the whole content with the same text', () => {
     // y-prosemirror applies remote updates by replacing the content; mapping
     // decorations through that would delete them all.
