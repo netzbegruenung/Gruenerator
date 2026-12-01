@@ -1,6 +1,7 @@
+import { type Editor as TiptapEditor } from '@tiptap/core';
 import { type Node as PMNode } from 'prosemirror-model';
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
-import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
+import { Decoration, DecorationSet } from 'prosemirror-view';
 
 /**
  * Marks the passages a chat edit just changed. A ProseMirror plugin decoration:
@@ -99,15 +100,18 @@ function buildDecorations(doc: PMNode, passages: readonly string[]): Found {
  * on the person's next input or 8 s after it first shows; the returned
  * function ends it at once (idempotent).
  */
-export function highlightPassages(view: EditorView, passages: readonly string[]): () => void {
+export function highlightPassages(
+  editor: {
+    readonly _tiptapEditor: Pick<TiptapEditor, 'view' | 'registerPlugin' | 'unregisterPlugin'>;
+  },
+  passages: readonly string[]
+): () => void {
+  // Through Tiptap, not view.updateState: Tiptap owns the state and would drop a
+  // plugin it does not know on its next update.
+  const tiptap = editor._tiptapEditor;
+  const view = tiptap.view;
   // A newer highlight replaces an older one.
-  if (highlightKey.getState(view.state)) {
-    view.updateState(
-      view.state.reconfigure({
-        plugins: view.state.plugins.filter((p) => p.spec.key !== highlightKey),
-      })
-    );
-  }
+  if (highlightKey.getState(view.state)) tiptap.unregisterPlugin(highlightKey);
   const first = buildDecorations(view.state.doc, passages);
   if (!first.any && passageLines(passages.join('\n')).length === 0) return () => {};
 
@@ -138,7 +142,7 @@ export function highlightPassages(view: EditorView, passages: readonly string[])
       decorations: (state: EditorState) => highlightKey.getState(state)?.set,
     },
   });
-  view.updateState(view.state.reconfigure({ plugins: [...view.state.plugins, plugin] }));
+  tiptap.registerPlugin(plugin);
 
   const dom = view.dom;
   function clear() {
@@ -149,9 +153,8 @@ export function highlightPassages(view: EditorView, passages: readonly string[])
     for (const type of INPUT_EVENTS) dom.removeEventListener(type, clear, true);
     // The view may be gone (editor unmounted) by the time a timer fires.
     if (view.isDestroyed) return;
-    view.updateState(
-      view.state.reconfigure({ plugins: view.state.plugins.filter((p) => p !== plugin) })
-    );
+    // A newer highlight may already have replaced this one.
+    if (view.state.plugins.includes(plugin)) tiptap.unregisterPlugin(highlightKey);
   }
   // Without a match inside the retry window there is nothing to show: give up.
   const retryTimer = setTimeout(() => {

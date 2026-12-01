@@ -1,41 +1,34 @@
 // @vitest-environment jsdom
-import { Schema } from 'prosemirror-model';
-import { EditorState } from 'prosemirror-state';
-import { Decoration, DecorationSet, EditorView } from 'prosemirror-view';
+import { Editor } from '@tiptap/core';
+import { Bold } from '@tiptap/extension-bold';
+import { Document } from '@tiptap/extension-document';
+import { Paragraph } from '@tiptap/extension-paragraph';
+import { Text } from '@tiptap/extension-text';
+import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { highlightPassages } from './passageHighlight';
 
-const schema = new Schema({
-  nodes: {
-    doc: { content: 'block+' },
-    paragraph: { group: 'block', content: 'text*', toDOM: () => ['p', 0] },
-    text: {},
-  },
-  marks: { strong: { toDOM: () => ['strong', 0] } },
+type Part = string | [string, boolean];
+const p = (...parts: Part[]) => ({
+  type: 'paragraph',
+  content: parts.map((part) =>
+    typeof part === 'string'
+      ? { type: 'text', text: part }
+      : { type: 'text', text: part[0], ...(part[1] ? { marks: [{ type: 'bold' }] } : {}) }
+  ),
 });
 
-const p = (...parts: Array<string | [string, boolean]>) =>
-  schema.node(
-    'paragraph',
-    null,
-    parts.map((part) =>
-      typeof part === 'string'
-        ? schema.text(part)
-        : schema.text(part[0], part[1] ? [schema.marks.strong.create()] : [])
-    )
-  );
-
+// A real Tiptap editor: it owns the state, like in BlockNote.
 function mount(...blocks: ReturnType<typeof p>[]) {
-  const dispatched = vi.fn();
-  const view = new EditorView(document.createElement('div'), {
-    state: EditorState.create({ doc: schema.node('doc', null, blocks) }),
-    dispatchTransaction: (tr) => {
-      dispatched(tr);
-      view.updateState(view.state.apply(tr));
-    },
+  const tiptap = new Editor({
+    element: document.createElement('div'),
+    extensions: [Document, Paragraph, Text, Bold],
+    content: { type: 'doc', content: blocks },
   });
-  return { view, dispatched };
+  const dispatched = vi.fn();
+  tiptap.on('transaction', dispatched);
+  return { view: tiptap.view, editor: { _tiptapEditor: tiptap }, dispatched };
 }
 
 /** The decorated ranges of the view's plugin decorations as [from, to] text. */
@@ -55,49 +48,49 @@ afterEach(() => vi.useRealTimers());
 
 describe('highlightPassages', () => {
   it('decorates a passage that is in the document, across mark boundaries', () => {
-    const { view } = mount(p('Der Verkehr ', ['wächst stark', true], ' weiter.'));
-    highlightPassages(view, ['Der Verkehr wächst stark weiter.']);
+    const { view, editor } = mount(p('Der Verkehr ', ['wächst stark', true], ' weiter.'));
+    highlightPassages(editor, ['Der Verkehr wächst stark weiter.']);
     expect(marked(view)).toEqual(['Der Verkehr wächst stark weiter.']);
   });
 
   it('ignores passages that are not found and markdown scaffolding', () => {
-    const { view } = mount(p('Erster Absatz.'), p('Zweiter Absatz.'));
-    highlightPassages(view, ['Gibt es nicht', '**Zweiter** Absatz.']);
+    const { view, editor } = mount(p('Erster Absatz.'), p('Zweiter Absatz.'));
+    highlightPassages(editor, ['Gibt es nicht', '**Zweiter** Absatz.']);
     expect(marked(view)).toEqual(['Zweiter Absatz.']);
   });
 
   it('matches each paragraph of a multi-paragraph passage', () => {
-    const { view } = mount(p('Erster Absatz.'), p('Zweiter Absatz.'));
-    highlightPassages(view, ['Erster Absatz.\n\nZweiter Absatz.']);
+    const { view, editor } = mount(p('Erster Absatz.'), p('Zweiter Absatz.'));
+    highlightPassages(editor, ['Erster Absatz.\n\nZweiter Absatz.']);
     expect(marked(view)).toEqual(['Erster Absatz.', 'Zweiter Absatz.']);
   });
 
   it('changes nothing in the document and dispatches no transaction', () => {
-    const { view, dispatched } = mount(p('Der Verkehr wächst.'));
+    const { view, editor, dispatched } = mount(p('Der Verkehr wächst.'));
     const before = view.state.doc.toJSON();
-    highlightPassages(view, ['Der Verkehr wächst.']);
+    highlightPassages(editor, ['Der Verkehr wächst.']);
     expect(view.state.doc.toJSON()).toEqual(before);
     expect(dispatched).not.toHaveBeenCalled();
   });
 
   it('is removed by the returned cleanup', () => {
-    const { view } = mount(p('Der Verkehr wächst.'));
-    const clear = highlightPassages(view, ['Der Verkehr wächst.']);
+    const { view, editor } = mount(p('Der Verkehr wächst.'));
+    const clear = highlightPassages(editor, ['Der Verkehr wächst.']);
     clear();
     expect(marked(view)).toEqual([]);
     clear();
   });
 
   it('is removed on the next input of the person', () => {
-    const { view } = mount(p('Der Verkehr wächst.'));
-    highlightPassages(view, ['Der Verkehr wächst.']);
+    const { view, editor } = mount(p('Der Verkehr wächst.'));
+    highlightPassages(editor, ['Der Verkehr wächst.']);
     view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
     expect(marked(view)).toEqual([]);
   });
 
   it('is removed after 8 seconds', () => {
-    const { view } = mount(p('Der Verkehr wächst.'));
-    highlightPassages(view, ['Der Verkehr wächst.']);
+    const { view, editor } = mount(p('Der Verkehr wächst.'));
+    highlightPassages(editor, ['Der Verkehr wächst.']);
     vi.advanceTimersByTime(7999);
     expect(marked(view)).toHaveLength(1);
     vi.advanceTimersByTime(1);
@@ -105,14 +98,14 @@ describe('highlightPassages', () => {
   });
 
   it('keeps snake_case and 5*3 but strips paired emphasis and code', () => {
-    const { view } = mount(p('Nimm snake_case und 5*3 und Code.'));
-    highlightPassages(view, ['Nimm snake_case und 5*3 und `Code`.']);
+    const { view, editor } = mount(p('Nimm snake_case und 5*3 und Code.'));
+    highlightPassages(editor, ['Nimm snake_case und 5*3 und `Code`.']);
     expect(marked(view)).toEqual(['Nimm snake_case und 5*3 und Code.']);
   });
 
   it('finds a passage that arrives in a later document state (collab update)', () => {
-    const { view } = mount(p('Alter Text.'));
-    highlightPassages(view, ['Er wächst stark.']);
+    const { view, editor } = mount(p('Alter Text.'));
+    highlightPassages(editor, ['Er wächst stark.']);
     expect(marked(view)).toEqual([]);
     vi.advanceTimersByTime(2000);
     view.dispatch(view.state.tr.insertText(' Er wächst stark.', view.state.doc.content.size - 1));
@@ -120,18 +113,31 @@ describe('highlightPassages', () => {
   });
 
   it('gives up silently after 5 seconds without a match', () => {
-    const { view } = mount(p('Alter Text.'));
-    highlightPassages(view, ['Er wächst stark.']);
+    const { view, editor } = mount(p('Alter Text.'));
+    highlightPassages(editor, ['Er wächst stark.']);
     vi.advanceTimersByTime(5000);
     view.dispatch(view.state.tr.insertText(' Er wächst stark.', view.state.doc.content.size - 1));
     expect(marked(view)).toEqual([]);
   });
 
   it('removes the highlight at once when cleaned up, without waiting for the timer', () => {
-    const { view } = mount(p('Der Verkehr wächst.'));
-    const clear = highlightPassages(view, ['Der Verkehr wächst.']);
+    const { view, editor } = mount(p('Der Verkehr wächst.'));
+    const clear = highlightPassages(editor, ['Der Verkehr wächst.']);
     clear();
-    expect(vi.getTimerCount()).toBe(0);
     expect(marked(view)).toEqual([]);
+    // Our timers are gone: running them out changes nothing and throws nothing.
+    expect(() => vi.advanceTimersByTime(10000)).not.toThrow();
+    expect(marked(view)).toEqual([]);
+  });
+
+  it('survives a later transaction (Tiptap keeps the plugin) and never reaches the document', () => {
+    const { view, editor } = mount(p('Der Verkehr wächst.'), p('Zweiter Absatz.'));
+    highlightPassages(editor, ['Der Verkehr wächst.']);
+    const before = view.state.doc.toJSON();
+    view.dispatch(view.state.tr.insertText('Neu: ', view.state.doc.content.size - 1));
+    expect(marked(view)).toEqual(['Der Verkehr wächst.']);
+    expect(view.dom.querySelector('.chat-edit-highlight')?.textContent).toBe('Der Verkehr wächst.');
+    // Only the explicit insert changed the document; the decoration is no content.
+    expect(view.state.doc.toJSON().content[0]).toEqual(before.content[0]);
   });
 });
