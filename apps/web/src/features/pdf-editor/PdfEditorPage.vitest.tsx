@@ -88,6 +88,18 @@ describe('PdfEditorPage', () => {
     expect(sidebar.className).not.toContain('max-md:fixed');
   });
 
+  it('closes the sidebar overlay with Escape and returns focus to its button', async () => {
+    serve();
+    const { user } = renderPage();
+    const sidebar = await screen.findByRole('complementary', { name: 'Seitenleiste' });
+    const opener = screen.getByRole('button', { name: 'Seitenleiste' });
+    await user.click(opener);
+    screen.getAllByRole('tab')[0]!.focus();
+    await user.keyboard('{Escape}');
+    expect(sidebar.className).not.toContain('max-md:fixed');
+    expect(opener).toHaveFocus();
+  });
+
   it('opens the sidebar when a field box on the page is tapped', async () => {
     serve();
     renderPage();

@@ -136,6 +136,16 @@ export default function PdfEditorPage() {
   const [showShare, setShowShare] = useState(false);
   // Below md the sidebar is a full-screen overlay (like the Dokument editor); from md up it is always there.
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setSidebarOpen(false);
+      document.getElementById('pdfe-sidebar-open')?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [sidebarOpen]);
   const revealRequest = useFillStore((s) => s.revealRequest);
 
   const tabs = SIDEBAR_TABS[effectiveMode];
@@ -387,7 +397,13 @@ export default function PdfEditorPage() {
                 className="mr-auto md:hidden"
                 aria-expanded={sidebarOpen}
                 aria-controls="pdfe-sidebar"
-                onClick={() => setSidebarOpen(true)}
+                id="pdfe-sidebar-open"
+                onClick={() => {
+                  setSidebarOpen(true);
+                  requestAnimationFrame(() =>
+                    document.getElementById(`pdfe-tab-${activeTab}`)?.focus()
+                  );
+                }}
               >
                 Seitenleiste
               </Button>
@@ -459,7 +475,10 @@ export default function PdfEditorPage() {
                 size="icon-sm"
                 className="m-1 shrink-0 md:hidden"
                 aria-label="Seitenleiste schließen"
-                onClick={() => setSidebarOpen(false)}
+                onClick={() => {
+                  setSidebarOpen(false);
+                  document.getElementById('pdfe-sidebar-open')?.focus();
+                }}
               >
                 <FiX aria-hidden="true" />
               </Button>
