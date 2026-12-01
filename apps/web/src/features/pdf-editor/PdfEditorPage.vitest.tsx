@@ -8,6 +8,7 @@ import type * as Y from 'yjs';
 import { server } from '../../test/msw-server';
 import { act, axe, renderWithProviders, screen, waitFor } from '../../test-utils';
 
+import { useFillStore } from './fill/fillStore';
 import { transactLocal } from './pdfMutations';
 import { seededDoc, setFieldValue } from './testFixtures';
 
@@ -74,6 +75,25 @@ describe('PdfEditorPage', () => {
     const fill = await screen.findByRole('button', { name: 'Ausfüllen' });
     await waitFor(() => expect(fill).toHaveAttribute('aria-pressed', 'true'));
     expect(screen.getByRole('tab', { name: 'Felder' })).toBeInTheDocument();
+  });
+
+  it('opens the sidebar as an overlay below md and closes it again', async () => {
+    serve();
+    const { user } = renderPage();
+    const sidebar = await screen.findByRole('complementary', { name: 'Seitenleiste' });
+    expect(sidebar.className).not.toContain('max-md:fixed');
+    await user.click(screen.getByRole('button', { name: 'Seitenleiste' }));
+    expect(sidebar.className).toContain('max-md:fixed');
+    await user.click(screen.getByRole('button', { name: 'Seitenleiste schließen' }));
+    expect(sidebar.className).not.toContain('max-md:fixed');
+  });
+
+  it('opens the sidebar when a field box on the page is tapped', async () => {
+    serve();
+    renderPage();
+    const sidebar = await screen.findByRole('complementary', { name: 'Seitenleiste' });
+    act(() => useFillStore.getState().reveal('f1'));
+    await waitFor(() => expect(sidebar.className).toContain('max-md:fixed'));
   });
 
   it('has no toolbar for read access', async () => {
