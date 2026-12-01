@@ -5,17 +5,21 @@ import {
   type ArtifactExportFormat,
   type ArtifactPanelCommand,
 } from '@gruenerator/contracts';
+import { subtypeToArtifactKind } from '@gruenerator/shared/docs';
 import { Button } from '@gruenerator/ui';
 import { ExternalLink, Share } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { downloadBlob } from '../lib/downloadBlob';
+import { notifyError } from '../lib/notify';
 import { useArtifactLiveStore } from '../stores/artifactLiveStore';
 import { useChatConfigStore } from '../stores/chatConfigStore';
 
 import { ArtifactPanelHeader } from './artifact-panel/ArtifactPanelHeader';
 import { useArtifactSwitcherMenu } from './artifact-panel/ArtifactSwitcherMenu';
+import { openPdfInNewTab } from './artifact-panel/openPdfInNewTab';
 import { artifactPanelKind } from './artifact-panel/panelKind';
+import { PdfArtifactView } from './artifact-panel/PdfArtifactView';
 import { BrowserSessionView } from './BrowserSessionView';
 import { ResearchLogView } from './ResearchLogView';
 
@@ -51,6 +55,17 @@ const isRelativeUrl = (url: string) => {
   }
 };
 
+/** Adds `embedded=true` before any #fragment; stays relative. */
+function withEmbeddedFlag(url: string): string {
+  try {
+    const u = new URL(url, window.location.origin);
+    u.searchParams.set('embedded', 'true');
+    return u.origin === window.location.origin ? `${u.pathname}${u.search}${u.hash}` : url;
+  } catch {
+    return url;
+  }
+}
+
 /**
  * Docked right-rail view of the active artifact. Two variants:
  *  - generic HTML/SVG the model authored — mirrors SharepicArtifactPanel's
@@ -72,6 +87,11 @@ export function ArtifactPanel({
   const active = useArtifactLiveStore((s) => s.activeArtifact);
   const openArtifactShare = useChatConfigStore((s) => s.openArtifactShare);
   const isDocument = active?.type === 'document';
+  const isPdf = isDocument && subtypeToArtifactKind(active.subtype) === 'pdf';
+  // Share targets are collaborative documents; a PDF asset or an explainable
+  // page has none, so its menu must not offer one.
+  const isShareable =
+    isDocument && !isPdf && subtypeToArtifactKind(active.subtype) !== 'explainable';
   const isResearchLog = active?.type === 'research_log';
   const isBrowserSession = active?.type === 'browser_session';
   const documentIframeRef = useRef<HTMLIFrameElement>(null);
@@ -198,9 +218,7 @@ export function ArtifactPanel({
   // opt-in to drop that chrome (see DocsEditorPage's `isEmbedded`); the "open
   // in new tab" link deliberately omits it so the full editor is one click
   // away.
-  const embeddedUrl = isDocument
-    ? `${active.url}${active.url.includes('?') ? '&' : '?'}embedded=true`
-    : '';
+  const embeddedUrl = isDocument ? withEmbeddedFlag(active.url) : '';
 
   return (
     <aside
@@ -224,7 +242,7 @@ export function ArtifactPanel({
         actions={
           isDocument
             ? [
-                ...(openArtifactShare
+                ...(openArtifactShare && isShareable
                   ? [
                       {
                         id: 'share',
@@ -240,12 +258,22 @@ export function ArtifactPanel({
                       },
                     ]
                   : []),
-                {
-                  id: 'newtab',
-                  label: 'In neuem Tab öffnen',
-                  icon: ExternalLink,
-                  href: active.url,
-                },
+                isPdf
+                  ? {
+                      id: 'newtab',
+                      label: 'In neuem Tab öffnen',
+                      icon: ExternalLink,
+                      onSelect: () =>
+                        void openPdfInNewTab(active.url).then(
+                          (ok) => !ok && notifyError('PDF nicht mehr verfügbar')
+                        ),
+                    }
+                  : {
+                      id: 'newtab',
+                      label: 'In neuem Tab öffnen',
+                      icon: ExternalLink,
+                      href: active.url,
+                    },
               ]
             : []
         }
@@ -265,6 +293,8 @@ export function ArtifactPanel({
           <ResearchLogView artifact={active} />
         ) : isBrowserSession ? (
           <BrowserSessionView artifact={active} />
+        ) : isPdf && isDocument ? (
+          <PdfArtifactView url={active.url} title={active.title} />
         ) : isDocument ? (
           isRelativeUrl(active.url) ? (
             <iframe
