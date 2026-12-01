@@ -1,13 +1,15 @@
 'use client';
 
-import { ARTIFACT_TYPE_META, subtypeToArtifactKind } from '@gruenerator/shared/docs';
-import { Code2, Download, ExternalLink, X } from 'lucide-react';
+import { Button } from '@gruenerator/ui';
+import { ExternalLink } from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
 
 import { downloadBlob } from '../lib/downloadBlob';
 import { useArtifactLiveStore } from '../stores/artifactLiveStore';
 import { useChatConfigStore } from '../stores/chatConfigStore';
 
+import { ArtifactPanelHeader } from './artifact-panel/ArtifactPanelHeader';
+import { artifactPanelKind } from './artifact-panel/panelKind';
 import { BrowserSessionView } from './BrowserSessionView';
 import { ResearchLogView } from './ResearchLogView';
 
@@ -125,16 +127,6 @@ export function ArtifactPanel({ className }: { className?: string }) {
     void downloadBlob(blob, `${active.title || 'artefakt'}.${ext}`);
   };
 
-  const badge = isDocument
-    ? ARTIFACT_TYPE_META[subtypeToArtifactKind(active.subtype)].label
-    : isResearchLog
-      ? 'Recherche'
-      : isBrowserSession
-        ? 'Browser'
-        : active.type === 'svg'
-          ? 'SVG'
-          : 'HTML';
-
   // The docked panel is a glance-sized preview, not the full workspace — the
   // editor's own topbar (title/back/share) is redundant with the header this
   // panel already renders below. `embedded=true` is the editor pages' own
@@ -153,43 +145,28 @@ export function ArtifactPanel({ className }: { className?: string }) {
       }
       aria-label={`Aktives Artefakt: ${active.title}`}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-white">
-            <Code2 className="h-3 w-3" />
-            {badge}
-          </span>
-          <span className="truncate text-sm font-medium text-foreground">{active.title}</span>
-        </div>
-        <div className="flex items-center gap-1">
-          {isDocument ? (
-            <a
-              href={active.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="rounded p-1 text-foreground-muted hover:bg-primary/10 hover:text-foreground"
-              aria-label="In neuem Tab öffnen"
-            >
-              <ExternalLink className="h-4 w-4" />
-            </a>
-          ) : isResearchLog || isBrowserSession ? null : (
-            <button
-              onClick={download}
-              className="rounded p-1 text-foreground-muted hover:bg-primary/10 hover:text-foreground"
-              aria-label="Artefakt herunterladen"
-            >
-              <Download className="h-4 w-4" />
-            </button>
-          )}
-          <button
-            onClick={close}
-            className="rounded p-1 text-foreground-muted hover:bg-primary/10 hover:text-foreground"
-            aria-label="Artefakt schließen"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
+      <ArtifactPanelHeader
+        kind={artifactPanelKind(active)}
+        title={active.title}
+        primaryAction={
+          isDocument || isResearchLog || isBrowserSession ? null : (
+            <Button variant="brand" size="brand-sm" onClick={download}>
+              Herunterladen
+            </Button>
+          )
+        }
+        actions={
+          isDocument ? (
+            <Button variant="ghost" size="sm" asChild>
+              <a href={active.url} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="size-4" aria-hidden="true" />
+                In neuem Tab öffnen
+              </a>
+            </Button>
+          ) : null
+        }
+        onClose={close}
+      />
 
       {/* `bg-white` is right for the two iframe cases — they render their own
           untuned document and need a neutral sheet under it. The research log is
@@ -232,15 +209,6 @@ export function ArtifactPanel({ className }: { className?: string }) {
           />
         )}
       </div>
-
-      {/* Only for the editable artifacts. A document has its own editor, and a
-          research log or a browser session is a live read-out of a run —
-          inviting edits on any of them promises something the chat cannot do. */}
-      {!isDocument && !isResearchLog && !isBrowserSession && (
-        <p className="border-t border-border px-3 py-2 text-xs text-foreground-muted">
-          Beschreibe Änderungen einfach im Chat — z.B. „mach den Hintergrund grün".
-        </p>
-      )}
     </aside>
   );
 }

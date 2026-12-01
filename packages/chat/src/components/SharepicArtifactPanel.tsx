@@ -1,27 +1,8 @@
 'use client';
 
 import { SOCIAL_PLATFORM_INFO } from '@gruenerator/contracts';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@gruenerator/ui';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  History,
-  Loader2,
-  Pencil,
-  SquarePen,
-  X,
-} from 'lucide-react';
+import { Button } from '@gruenerator/ui';
+import { ChevronLeft, ChevronRight, ExternalLink, History, Loader2 } from 'lucide-react';
 import { useMemo } from 'react';
 
 import { useSharepicArtifact } from '../hooks/useSharepicArtifact';
@@ -29,6 +10,7 @@ import { useSliderDeckArtifact } from '../hooks/useSliderDeckArtifact';
 import { useSharepicLiveStore, type ActiveSharepic } from '../stores/sharepicLiveStore';
 import { useSocialPostLiveStore } from '../stores/socialPostLiveStore';
 
+import { ArtifactPanelHeader } from './artifact-panel/ArtifactPanelHeader';
 import { CopyTextButton } from './message-parts/CopyTextButton';
 
 import type { SharepicVariant } from '../hooks/useChatGraphStream';
@@ -53,7 +35,12 @@ export function SharepicArtifactPanel({ className }: { className?: string }) {
     <PanelPostSection key={activePost.postId} seed={activePost.post} />
   ) : null;
   if (!active) {
-    return <PostOnlyPanel className={className}>{postSection}</PostOnlyPanel>;
+    if (!activePost) return null;
+    return (
+      <PostOnlyPanel className={className} post={activePost.post}>
+        {postSection}
+      </PostOnlyPanel>
+    );
   }
   // Key by variant so stepper/preview state never leaks across sharepics.
   if (active.pages && active.pages.length > 0) {
@@ -122,8 +109,37 @@ function PanelPostSection({ seed }: { seed: SocialPostPayload }) {
   );
 }
 
+function PostOnlyHeader({ seed }: { seed: SocialPostPayload }) {
+  const live = useSocialPostLiveStore((s) => s.entries[seed.postId]) ?? seed;
+  const info = SOCIAL_PLATFORM_INFO[live.platform] ?? SOCIAL_PLATFORM_INFO.generic;
+  return (
+    <ArtifactPanelHeader
+      kind="social"
+      title="Social-Post"
+      subtitle={`${info.label}-Post`}
+      primaryAction={
+        <CopyTextButton
+          text={live.text}
+          ariaLabel="Post-Text kopieren"
+          showLabel
+          className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-white hover:opacity-90"
+        />
+      }
+      onClose={closePanel}
+    />
+  );
+}
+
 /** Panel shell for a post without an active sharepic variant. */
-function PostOnlyPanel({ className, children }: { className?: string; children: ReactNode }) {
+function PostOnlyPanel({
+  className,
+  post,
+  children,
+}: {
+  className?: string;
+  post: SocialPostPayload;
+  children: ReactNode;
+}) {
   return (
     <aside
       className={
@@ -132,25 +148,9 @@ function PostOnlyPanel({ className, children }: { className?: string; children: 
       }
       aria-label="Aktiver Social-Media-Post"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
-        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-white">
-          <SquarePen className="h-3 w-3" />
-          Social-Post-Modus
-        </span>
-        <button
-          onClick={closePanel}
-          className="rounded p-1 text-foreground-muted hover:bg-primary/10 hover:text-foreground"
-          aria-label="Social-Post-Modus beenden"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
-      <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-3">
-        {children}
-        <p className="text-xs text-foreground-muted">
-          Beschreibe Textänderungen einfach im Chat — sie landen direkt auf diesem Post.
-        </p>
-      </div>
+      <PostOnlyHeader seed={post} />
+
+      <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-3">{children}</div>
     </aside>
   );
 }
@@ -197,22 +197,23 @@ function PanelInner({
       }
       aria-label={`Aktives Sharepic: ${label}`}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-white">
-            <SquarePen className="h-3 w-3" />
-            {postSection ? 'Social-Post-Modus' : 'Sharepic-Modus'}
-          </span>
-          <span className="truncate text-sm font-medium text-foreground">{label}</span>
-        </div>
-        <button
-          onClick={closePanel}
-          className="rounded p-1 text-foreground-muted hover:bg-primary/10 hover:text-foreground"
-          aria-label={postSection ? 'Social-Post-Modus beenden' : 'Sharepic-Modus beenden'}
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
+      <ArtifactPanelHeader
+        kind="sharepic"
+        title={label}
+        subtitle="Sharepic"
+        primaryAction={
+          <Button variant="brand" size="brand-sm" onClick={() => void download()}>
+            Herunterladen
+          </Button>
+        }
+        actions={
+          <Button variant="ghost" size="sm" onClick={openInStudio}>
+            <ExternalLink className="size-4" aria-hidden="true" />
+            Im Studio öffnen
+          </Button>
+        }
+        onClose={closePanel}
+      />
 
       <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-3">
         {postSection}
@@ -224,7 +225,7 @@ function PanelInner({
             </button>
           </div>
         ) : (
-          <div className="group/panelimg relative overflow-hidden rounded-lg border border-border bg-background">
+          <div className="relative overflow-hidden rounded-lg border border-border bg-background">
             {isRendering && !imageBase64 && (
               <div className="flex h-72 items-center justify-center">
                 <div className="flex flex-col items-center gap-2">
@@ -243,40 +244,6 @@ function PanelInner({
                     : 'mx-auto w-full opacity-100 transition-opacity'
                 }
               />
-            )}
-            {imageBase64 && !isRendering && (
-              <div className="absolute inset-0 flex items-center justify-center gap-3 bg-black/0 opacity-0 transition-opacity group-hover/panelimg:bg-black/30 group-hover/panelimg:opacity-100 focus-within:bg-black/30 focus-within:opacity-100">
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <button
-                      className="flex size-11 items-center justify-center rounded-full bg-white text-grey-900 shadow-lg transition-transform hover:scale-105"
-                      aria-label="Sharepic im Studio bearbeiten"
-                    >
-                      <Pencil className="h-5 w-5" />
-                    </button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Im Studio öffnen?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        Das Sharepic öffnet sich im Studio-Editor in einem neuen Tab. Änderungen
-                        bleiben synchron — du kannst danach hier im Chat weiterarbeiten.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Abbrechen</AlertDialogCancel>
-                      <AlertDialogAction onClick={openInStudio}>Im Studio öffnen</AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-                <button
-                  onClick={() => void download()}
-                  className="flex size-11 items-center justify-center rounded-full bg-white text-grey-900 shadow-lg transition-transform hover:scale-105"
-                  aria-label="Sharepic herunterladen"
-                >
-                  <Download className="h-5 w-5" />
-                </button>
-              </div>
             )}
           </div>
         )}
@@ -314,10 +281,6 @@ function PanelInner({
             </button>
           )}
         </div>
-
-        <p className="text-xs text-foreground-muted">
-          Beschreibe Änderungen einfach im Chat — sie landen direkt auf diesem Sharepic.
-        </p>
       </div>
     </aside>
   );
@@ -371,24 +334,31 @@ function DeckPanelInner({
       }
       aria-label="Aktives Karussell"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-white">
-            <SquarePen className="h-3 w-3" />
-            {postSection ? 'Social-Post-Modus' : 'Sharepic-Modus'}
-          </span>
-          <span className="truncate text-sm font-medium text-foreground">
-            Slider · {slideCount} Folien
-          </span>
-        </div>
-        <button
-          onClick={closePanel}
-          className="rounded p-1 text-foreground-muted hover:bg-primary/10 hover:text-foreground"
-          aria-label={postSection ? 'Social-Post-Modus beenden' : 'Sharepic-Modus beenden'}
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
+      <ArtifactPanelHeader
+        kind="karussell"
+        title={active.label ?? 'Karussell'}
+        subtitle={`Karussell · ${slideCount} Folien`}
+        primaryAction={
+          canDownloadZip ? (
+            <Button
+              variant="brand"
+              size="brand-sm"
+              onClick={() => void downloadZip()}
+              disabled={isExporting}
+            >
+              {isExporting ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+              Alle als ZIP
+            </Button>
+          ) : null
+        }
+        actions={
+          <Button variant="ghost" size="sm" onClick={openInStudio}>
+            <ExternalLink className="size-4" aria-hidden="true" />
+            Im Studio öffnen
+          </Button>
+        }
+        onClose={closePanel}
+      />
 
       <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-3">
         {postSection}
@@ -400,7 +370,7 @@ function DeckPanelInner({
             </button>
           </div>
         ) : (
-          <div className="group/panelimg relative overflow-hidden rounded-lg border border-border bg-background">
+          <div className="relative overflow-hidden rounded-lg border border-border bg-background">
             {isRendering && !imageBase64 && (
               <div className="flex h-72 items-center justify-center">
                 <div className="flex flex-col items-center gap-2">
@@ -424,47 +394,6 @@ function DeckPanelInner({
               <span className="absolute bottom-2 right-2 rounded-full bg-black/50 px-2 py-0.5 text-xs font-medium text-white">
                 {selectedIndex + 1}/{slideCount}
               </span>
-            )}
-            {imageBase64 && !isRendering && (
-              <div className="absolute inset-0 flex items-center justify-center gap-3 bg-black/0 opacity-0 transition-opacity group-hover/panelimg:bg-black/30 group-hover/panelimg:opacity-100 focus-within:bg-black/30 focus-within:opacity-100">
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <button
-                      className="flex size-11 items-center justify-center rounded-full bg-white text-grey-900 shadow-lg transition-transform hover:scale-105"
-                      aria-label="Karussell im Studio bearbeiten"
-                    >
-                      <Pencil className="h-5 w-5" />
-                    </button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Im Studio öffnen?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        Das Karussell öffnet sich im Studio-Editor in einem neuen Tab. Änderungen
-                        bleiben synchron — du kannst danach hier im Chat weiterarbeiten.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Abbrechen</AlertDialogCancel>
-                      <AlertDialogAction onClick={openInStudio}>Im Studio öffnen</AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-                {canDownloadZip && (
-                  <button
-                    onClick={() => void downloadZip()}
-                    disabled={isExporting}
-                    className="flex size-11 items-center justify-center rounded-full bg-white text-grey-900 shadow-lg transition-transform hover:scale-105 disabled:opacity-50"
-                    aria-label="Alle Folien als ZIP herunterladen"
-                  >
-                    {isExporting ? (
-                      <Loader2 className="h-5 w-5 animate-spin" />
-                    ) : (
-                      <Download className="h-5 w-5" />
-                    )}
-                  </button>
-                )}
-              </div>
             )}
           </div>
         )}
@@ -538,10 +467,6 @@ function DeckPanelInner({
             </button>
           )}
         </div>
-
-        <p className="text-xs text-foreground-muted">
-          Beschreibe Änderungen einfach im Chat — z.B. „kürze die Headline auf Folie 2".
-        </p>
       </div>
     </aside>
   );

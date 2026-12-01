@@ -1,6 +1,11 @@
-import { ARTIFACT_TYPE_META, type ArtifactKind } from '@gruenerator/shared/docs';
+import {
+  ARTIFACT_TYPE_META,
+  subtypeToArtifactKind,
+  type ArtifactKind,
+} from '@gruenerator/shared/docs';
 import { BookOpenText, Code2, Globe } from 'lucide-react';
 
+import type { ActiveArtifact } from '../../stores/artifactLiveStore';
 import type { ComponentType } from 'react';
 
 export type PanelKind =
@@ -33,4 +38,11 @@ function isArtifactKind(kind: PanelKind): kind is ArtifactKind {
 
 export function panelKindMeta(kind: PanelKind): PanelKindMeta {
   return isArtifactKind(kind) ? ARTIFACT_TYPE_META[kind] : EXTRA_META[kind];
+}
+
+export function artifactPanelKind(active: ActiveArtifact): PanelKind {
+  if (active.type === 'document') return subtypeToArtifactKind(active.subtype);
+  if (active.type === 'research_log') return 'research';
+  if (active.type === 'browser_session') return 'browser';
+  return active.type;
 }
