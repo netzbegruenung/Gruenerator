@@ -1394,6 +1394,8 @@ export interface ChatGraphState {
   // editorTools). Feeds the synth prompt so the model confirms the change in
   // past tense instead of writing empty text (→ fallback) or a false "I can't".
   editorEditsSummary?: string | null;
+  /** pdf surface: number of `set_field` ops emitted this turn (silent-model fallback wording). */
+  editorFieldFillCount?: number | null;
   // Set when the sharepic spec edit ran and came back unchanged: the sentence
   // the writer must relay instead of claiming a change it never saw.
   editorEditUnchanged?: string | null;

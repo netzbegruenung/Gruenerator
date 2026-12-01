@@ -15,10 +15,13 @@ import { aiObject } from '../../../services/ai/generate.js';
 import { toolInputJsonSchema } from '../../../services/ai/toolJsonSchema.js';
 import { createLogger } from '../../../utils/logger.js';
 
+import { embedUntrusted, withInstructionHierarchy } from './untrustedContent.js';
+
 const log = createLogger('PdfFieldFill');
 
-const FIELDS_HEADING = '## Formularfelder';
+const FIELDS_HEADING = '\n## Formularfelder';
 const CONTEXT_CHAR_CAP = 24_000;
+const MIN_PAGE_TEXT_CHARS = 4_000;
 const MAX_OPS = 200;
 
 export interface PdfFieldLine {
@@ -28,19 +31,48 @@ export interface PdfFieldLine {
   value: string;
 }
 
-/** The field lines of the `## Formularfelder` section; other sections are ignored. */
+/**
+ * Splits the client markdown at the LAST `## Formularfelder` heading. The client
+ * always appends the field list last, so a heading inside the page text (a
+ * spoof) can never replace it.
+ */
+export function splitPdfContext(markdown: string): { pageText: string; fieldsText: string } {
+  // Leading newline so a document that starts with the heading still matches.
+  const padded = `\n${markdown}`;
+  const at = padded.lastIndexOf(FIELDS_HEADING);
+  if (at === -1) return { pageText: markdown, fieldsText: '' };
+  return { pageText: padded.slice(1, at), fieldsText: padded.slice(at + 1) };
+}
+
+/**
+ * Field lines of the last `## Formularfelder` section. A line is
+ * `- id | label | kind | value`; labels and values may contain `|`, so the id is
+ * the text before the first ` | `, the value the text after the last one, the
+ * kind the segment before the value, and the label everything between.
+ */
 export function parsePdfFieldLines(markdown: string): PdfFieldLine[] {
-  const start = markdown.indexOf(FIELDS_HEADING);
-  if (start === -1) return [];
+  const { fieldsText } = splitPdfContext(markdown);
+  if (!fieldsText) return [];
   const lines: PdfFieldLine[] = [];
-  for (const raw of markdown.slice(start + FIELDS_HEADING.length).split('\n')) {
+  for (const raw of fieldsText.split('\n').slice(1)) {
     if (raw.startsWith('## ')) break;
     if (!raw.startsWith('- ')) continue;
-    const parts = raw.slice(2).split('|');
-    if (parts.length < 3) continue;
-    const [id, label, kind, ...rest] = parts.map((p) => p.trim());
+    const parts = raw.slice(2).split(' | ');
+    if (parts.length < 4) {
+      // `- id | label | kind |` with an empty trailing value.
+      const loose = raw
+        .slice(2)
+        .replace(/ \|\s*$/, ' | ')
+        .split(' | ');
+      if (loose.length < 4) continue;
+      parts.splice(0, parts.length, ...loose);
+    }
+    const id = parts[0].trim();
     if (!id) continue;
-    lines.push({ id, label, kind, value: rest.join('|').trim() });
+    const value = parts[parts.length - 1].trim();
+    const kind = parts[parts.length - 2].trim();
+    const label = parts.slice(1, -2).join(' | ').trim();
+    lines.push({ id, label, kind, value });
   }
   return lines;
 }
@@ -73,7 +105,9 @@ export async function generatePdfFieldOperations(input: {
   const referenceSection = input.referenceContent
     ? `\n\nREFERENZMATERIAL:\n${input.referenceContent}`
     : '';
-  const system = `${SYSTEM_PROMPT}\n\nAKTUELLES PDF:\n${input.pdfContext.slice(0, CONTEXT_CHAR_CAP)}${referenceSection}`;
+  const { pageText, fieldsText } = splitPdfContext(input.pdfContext);
+  const pageBudget = Math.max(MIN_PAGE_TEXT_CHARS, CONTEXT_CHAR_CAP - fieldsText.length);
+  const system = `${withInstructionHierarchy(SYSTEM_PROMPT)}\n\nAKTUELLES PDF (Seitentext):\n${embedUntrusted('aktuelles_dokument', pageText.slice(0, pageBudget))}\n\n${fieldsText}${referenceSection}`;
 
   const result = await aiObject<PdfFieldOp[]>({
     lane: 'pdf_field_fill',
