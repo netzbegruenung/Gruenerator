@@ -86,7 +86,7 @@ export function makeEditDocumentTextTool(ctx: DocumentToolCtx): Tool {
   return tool({
     description: `Ändert gezielt Stellen in einem Dokument dieses Gesprächs: umschreiben, kürzen, ergänzen, ersetzen. Der Server sucht die wörtlichen Stellen selbst heraus; der Rest des Dokuments bleibt unverändert.
 
-NUTZE bei jeder Änderung an einem vorhandenen Dokument, mit dem Wortlaut der Person als "anweisung". Der erste Aufruf zeigt nur die Änderungen (vorher/nachher) und schreibt nichts: zeig sie der Person und rufe nach ihrem „ja" mit confirm=true erneut auf. Schreib das Dokument NIE vollständig in den Chat.`,
+NUTZE bei jeder Änderung an einem vorhandenen Dokument, mit dem Wortlaut der Person als "anweisung". Ruf das Werkzeug direkt auf, frag NICHT vorher selbst im Text nach: der Aufruf zeigt der Person die Änderungen (vorher/nachher) und schreibt nichts. Kommt eine Bestätigungskarte, entscheidet die Person dort; sonst rufe nach ihrem „ja" mit confirm=true erneut auf. Schreib das Dokument NIE vollständig in den Chat.`,
     inputSchema: z.object({
       anweisung: z.string().min(1).describe('Was geändert werden soll — im Wortlaut der Person'),
       documentId: documentIdField,
@@ -128,7 +128,9 @@ NUTZE bei jeder Änderung an einem vorhandenen Dokument, mit dem Wortlaut der Pe
       // A client that renders the card gets it instead of a reply-based
       // two-step: the click carries the consent (a typed „Ja, bitte
       // übernehmen." was refused by `acceptsOffer`, #6219). Others keep the text.
-      if (!confirm && ctx.sse?.rendersConfirmAction('edit_doc_text')) {
+      // Also on confirm=true: the model asked in prose first and then set the
+      // flag itself (live 01.12.) — for a card client only the click writes.
+      if (ctx.sse?.rendersConfirmAction('edit_doc_text')) {
         const pending: PendingAction = {
           actionId: newActionId(),
           threadId: ctx.threadId,
