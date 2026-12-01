@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { downloadBlob } from '../lib/downloadBlob';
 import { notifyError } from '../lib/notify';
-import { useArtifactLiveStore } from '../stores/artifactLiveStore';
+import { HIGHLIGHT_REQUEST_TTL_MS, useArtifactLiveStore } from '../stores/artifactLiveStore';
 import { useChatConfigStore } from '../stores/chatConfigStore';
 
 import { refreshDocumentTitle } from './artifact-panel/artifactActions';
@@ -132,7 +132,12 @@ export function ArtifactPanel({
   const activeDocumentIdRef = useRef<string | null>(null);
   const postPendingHighlight = useCallback(() => {
     const request = useArtifactLiveStore.getState().highlightRequest;
-    if (!request || request.documentId !== activeDocumentIdRef.current) return;
+    if (!request) return;
+    if (Date.now() - request.nonce > HIGHLIGHT_REQUEST_TTL_MS) {
+      useArtifactLiveStore.getState().clearHighlightRequest();
+      return;
+    }
+    if (request.documentId !== activeDocumentIdRef.current) return;
     // Not loaded yet: keep the request, onDocumentLoad posts it.
     if (!iframeLoadedRef.current) return;
     const command: ArtifactPanelCommand = {
@@ -212,6 +217,10 @@ export function ArtifactPanel({
   // A confirmed chat edit (edit_doc_text card) marks what it changed in the
   // docked editor. Only for the document that is open here; otherwise dropped.
   const highlightRequest = useArtifactLiveStore((s) => s.highlightRequest);
+  useEffect(() => {
+    useArtifactLiveStore.getState().setPanelDocumentId(activeDocumentId);
+    return () => useArtifactLiveStore.getState().setPanelDocumentId(null);
+  }, [activeDocumentId]);
   useEffect(() => {
     activeDocumentIdRef.current = activeDocumentId;
     if (!highlightRequest) return;

@@ -295,6 +295,31 @@ describe('Exportieren und Link kopieren', () => {
     expect(useArtifactLiveStore.getState().highlightRequest).toBeNull();
   });
 
+  it('drops a highlight request for another document, or from before the panel was there', () => {
+    useArtifactLiveStore.getState().requestHighlight('abc', ['x']);
+    expect(useArtifactLiveStore.getState().highlightRequest).toBeNull();
+    open('docs');
+    useArtifactLiveStore.getState().requestHighlight('other', ['x']);
+    expect(useArtifactLiveStore.getState().highlightRequest).toBeNull();
+  });
+
+  it('expires a highlight request nobody consumed within 30 s', () => {
+    const view = open('docs');
+    const iframe = view.container.querySelector('iframe')!;
+    const post = vi.spyOn(iframe.contentWindow!, 'postMessage');
+    const now = vi.spyOn(Date, 'now');
+    now.mockReturnValue(1_000_000);
+    act(() => useArtifactLiveStore.getState().requestHighlight('abc', ['Er wächst.']));
+    expect(useArtifactLiveStore.getState().highlightRequest).not.toBeNull();
+    now.mockReturnValue(1_031_000);
+    act(() => {
+      iframe.dispatchEvent(new Event('load'));
+    });
+    now.mockRestore();
+    expect(post).not.toHaveBeenCalled();
+    expect(useArtifactLiveStore.getState().highlightRequest).toBeNull();
+  });
+
   it('has no Exportieren when the document is not rendered in the iframe', () => {
     useArtifactLiveStore.getState().setActiveArtifact({
       id: 'd-2',

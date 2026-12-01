@@ -1,6 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { useArtifactLiveStore } from '../../stores/artifactLiveStore';
+
+import { ArtifactPanelHeader } from './ArtifactPanelHeader';
 import { MarkableImage } from './PanelStage';
 
 import type { SharepicRegion } from '@gruenerator/contracts';
@@ -39,6 +42,16 @@ describe('MarkableImage', () => {
     surface.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the panel fullscreen when Escape cancels the drawing', () => {
+    useArtifactLiveStore.setState({ expanded: true });
+    render(<ArtifactPanelHeader kind="doc" title="T" onClose={vi.fn()} />);
+    const { surface, onCancel } = setup();
+    fireEvent.keyDown(surface, { key: 'Escape' });
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(useArtifactLiveStore.getState().expanded).toBe(true);
+    useArtifactLiveStore.setState({ expanded: false });
   });
 
   it('leaves Escape alone outside the overlay (e.g. in the composer)', () => {

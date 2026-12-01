@@ -142,6 +142,10 @@ interface ArtifactLiveStore {
    * two identical requests distinct.
    */
   highlightRequest: { documentId: string; passages: string[]; nonce: number } | null;
+  /** The document docked in the mounted panel (null: none). Written by ArtifactPanel. */
+  panelDocumentId: string | null;
+  setPanelDocumentId: (documentId: string | null) => void;
+  /** No-op unless a panel is mounted with that document active: nobody else would consume it. */
   requestHighlight: (documentId: string, passages: string[]) => void;
   clearHighlightRequest: () => void;
   /**
@@ -218,12 +222,21 @@ export function mergeBrowserSession(
   };
 }
 
+/** A highlight request nobody picked up within this time is stale. */
+export const HIGHLIGHT_REQUEST_TTL_MS = 30_000;
+
 export const useArtifactLiveStore = create<ArtifactLiveStore>((set) => ({
   activeArtifact: null,
   panelMounted: false,
   highlightRequest: null,
+  panelDocumentId: null,
+  setPanelDocumentId: (documentId) => set({ panelDocumentId: documentId }),
   requestHighlight: (documentId, passages) =>
-    set({ highlightRequest: { documentId, passages, nonce: Date.now() } }),
+    set((state) =>
+      state.panelMounted && state.panelDocumentId === documentId
+        ? { highlightRequest: { documentId, passages, nonce: Date.now() } }
+        : {}
+    ),
   clearHighlightRequest: () => set({ highlightRequest: null }),
   setPanelMounted: (mounted) => set({ panelMounted: mounted }),
   panelDockable: false,

@@ -144,10 +144,13 @@ export function MarkableImage({
       if (event.key !== 'Escape') return;
       if (!(event.target instanceof Node) || !root.current?.contains(event.target)) return;
       event.preventDefault();
+      // Capture phase + stop: the header's listener on the same node would
+      // otherwise see this Escape too and leave fullscreen.
+      event.stopPropagation();
       cancel();
     };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
   }, [drawing, cancel]);
 
   const point = (event: ReactPointerEvent<HTMLDivElement>) => {
