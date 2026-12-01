@@ -84,15 +84,21 @@ describe('OfficeSuiteLandingPage — PDF öffnen', () => {
   });
 
   it('disables the pill while uploading', async () => {
+    // Held open until the assertion ran: a fixed delay raced the check on slow CI runners.
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
     server.use(
       http.post('*/pdf-documents', async () => {
-        await new Promise((r) => setTimeout(r, 50));
+        await held;
         return HttpResponse.json({ id: 'doc-2' }, { status: 201 });
       })
     );
     const { user } = renderWithProviders(<OfficeSuiteLandingPage />);
     await user.upload(screen.getByLabelText('PDF öffnen'), pdf());
     expect(await screen.findByRole('button', { name: 'PDF wird geladen …' })).toBeDisabled();
+    release();
     await waitFor(() => expect(navigate).toHaveBeenCalledWith('/office/doc-2'));
   });
 
