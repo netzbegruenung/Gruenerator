@@ -3,7 +3,7 @@
 import { SOCIAL_PLATFORM_INFO } from '@gruenerator/contracts';
 import { Button } from '@gruenerator/ui';
 import { ExternalLink, Loader2, Play, Share } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useSharepicArtifact } from '../hooks/useSharepicArtifact';
 import { useSliderDeckArtifact } from '../hooks/useSliderDeckArtifact';
@@ -15,10 +15,10 @@ import {
   ArtifactPanelHeader,
   type ArtifactPanelAction,
 } from './artifact-panel/ArtifactPanelHeader';
-import { SlideshowOverlay } from './artifact-panel/SlideshowOverlay';
 import { useArtifactSwitcherMenu } from './artifact-panel/ArtifactSwitcherMenu';
 import { sharepicHeading } from './artifact-panel/panelKind';
 import { PanelStage, STAGE_IMAGE_CLASS, VersionChip } from './artifact-panel/PanelStage';
+import { SlideshowOverlay } from './artifact-panel/SlideshowOverlay';
 import { CopyTextButton } from './message-parts/CopyTextButton';
 
 import type { SharepicVariant } from '../hooks/useChatGraphStream';
@@ -361,6 +361,7 @@ function DeckPanelInner({
   } = useSliderDeckArtifact(variant);
   const deckHeading = sharepicHeading(active, 'Karussell');
   const [presenting, setPresenting] = useState(false);
+  const asideRef = useRef<HTMLElement>(null);
   const baseActions = useCanvasActions(canvasId, deckHeading.title, openInStudio);
   const canvasActions: ArtifactPanelAction[] =
     slideCount >= 2
@@ -376,6 +377,7 @@ function DeckPanelInner({
 
   return (
     <aside
+      ref={asideRef}
       className={
         className ??
         'flex w-[24rem] shrink-0 flex-col overflow-hidden border-l border-border bg-background-alt'
@@ -462,6 +464,11 @@ function DeckPanelInner({
           slideCount={slideCount}
           renderSlide={renderSlide}
           startIndex={selectedIndex}
+          returnFocusTo={() =>
+            asideRef.current?.querySelector<HTMLElement>(
+              '[aria-label="Abspielen"], [aria-label="Mehr"]'
+            ) ?? null
+          }
           onClose={() => setPresenting(false)}
         />
       )}

@@ -9,6 +9,8 @@ export interface SlideshowOverlayProps {
   renderSlide: (index: number) => Promise<string | null>;
   startIndex: number;
   onClose: () => void;
+  /** Where focus goes on close; the opener may be a menu item that is gone by then. */
+  returnFocusTo?: () => HTMLElement | null;
 }
 
 /**
@@ -20,11 +22,18 @@ export function SlideshowOverlay({
   renderSlide,
   startIndex,
   onClose,
+  returnFocusTo,
 }: SlideshowOverlayProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const enteredFullscreen = useRef(false);
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  const returnFocusRef = useRef(returnFocusTo);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    returnFocusRef.current = returnFocusTo;
+  });
+  const requested = useRef(new Map<number, number>());
+  const generation = useRef(0);
   const [index, setIndex] = useState(() =>
     Math.min(Math.max(startIndex, 0), Math.max(0, slideCount - 1))
   );
@@ -36,33 +45,45 @@ export function SlideshowOverlay({
     [slideCount]
   );
 
-  // Current slide plus the next one, so paging is instant.
+  // New renderer (pages edited): drop everything rendered for the old one.
   useEffect(() => {
-    let cancelled = false;
-    for (const i of [index, index + 1]) {
-      if (i >= slideCount || images[i]) continue;
+    generation.current += 1;
+    requested.current.clear();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- cache belongs to one renderer; reset when it changes
+    setImages({});
+    setFailed({});
+  }, [renderSlide]);
+
+  // Current slide plus the next one. Each index is requested once, with one retry.
+  useEffect(() => {
+    const gen = generation.current;
+    const request = (i: number) => {
+      const attempts = requested.current.get(i) ?? 0;
+      if (attempts >= 2) return;
+      requested.current.set(i, attempts + 1);
+      const fail = () => {
+        if (gen !== generation.current) return;
+        if ((requested.current.get(i) ?? 0) < 2) request(i);
+        else setFailed((prev) => ({ ...prev, [i]: true }));
+      };
       renderSlide(i)
         .then((dataUrl) => {
-          if (cancelled) return;
+          if (gen !== generation.current) return;
           if (dataUrl) setImages((prev) => ({ ...prev, [i]: dataUrl }));
-          else setFailed((prev) => ({ ...prev, [i]: true }));
+          else fail();
         })
-        .catch(() => {
-          if (!cancelled) setFailed((prev) => ({ ...prev, [i]: true }));
-        });
-    }
-    return () => {
-      cancelled = true;
+        .catch(fail);
     };
-    // images is read only to skip finished slides; its updates must not restart renders
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    for (const i of [index, index + 1]) {
+      if (i < slideCount && !requested.current.has(i)) request(i);
+    }
   }, [index, slideCount, renderSlide]);
 
   // Focus in on open, back to the opener on close.
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     rootRef.current?.focus();
-    return () => opener?.focus();
+    return () => (returnFocusRef.current?.() ?? opener)?.focus();
   }, []);
 
   useEffect(() => {
@@ -97,6 +118,10 @@ export function SlideshowOverlay({
       if (event.key === 'Escape') {
         event.preventDefault();
         onCloseRef.current();
+      } else if (event.key === 'Tab') {
+        // aria-modal: nothing else to tab to, keep focus on the dialog
+        event.preventDefault();
+        rootRef.current?.focus();
       } else if (event.key === 'ArrowRight' || event.key === ' ') {
         event.preventDefault();
         go(1);
@@ -105,27 +130,39 @@ export function SlideshowOverlay({
         go(-1);
       }
     };
+    const onFocusIn = (event: FocusEvent) => {
+      const root = rootRef.current;
+      if (root && event.target instanceof Node && !root.contains(event.target)) root.focus();
+    };
     document.addEventListener('keydown', onKeyDown, true);
-    return () => document.removeEventListener('keydown', onKeyDown, true);
+    document.addEventListener('focusin', onFocusIn);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown, true);
+      document.removeEventListener('focusin', onFocusIn);
+    };
   }, [go]);
 
   const src = images[index];
 
   return createPortal(
+    // Keyboard paging lives on the document listener above; the click is a pointer shortcut.
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
     <div
       ref={rootRef}
       role="dialog"
       aria-modal="true"
       aria-label="Präsentation"
       tabIndex={-1}
-      onClick={() => go(1)}
+      onClick={(event) => {
+        event.stopPropagation();
+        go(1);
+      }}
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black outline-none"
     >
       {src ? (
         <img
           src={src}
           alt={`Folie ${index + 1} von ${slideCount}`}
-          aria-label={`Folie ${index + 1} von ${slideCount}`}
           className="max-h-full max-w-full object-contain"
         />
       ) : failed[index] ? (
@@ -133,6 +170,9 @@ export function SlideshowOverlay({
       ) : (
         <Loader2 className="size-8 animate-spin text-white/70" aria-label="Rendere Folie" />
       )}
+      <span className="sr-only" aria-live="polite">
+        {`Folie ${index + 1} von ${slideCount}`}
+      </span>
     </div>,
     document.body
   );
