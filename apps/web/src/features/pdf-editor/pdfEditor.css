@@ -27,3 +27,9 @@
   left: 0;
   transform-origin: 0 0;
 }
+
+/* "Herunterladen" turns primary once every field is done; it is never disabled. */
+.pdfe-download-primary {
+  background: var(--primary-600);
+  color: #fff;
+}

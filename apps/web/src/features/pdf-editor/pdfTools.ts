@@ -16,4 +16,5 @@ export const pdfTools: PdfToolDef[] = [
   { id: 'ink', label: 'Zeichnen', mode: 'edit', order: 3 },
   { id: 'shape', label: 'Formen', mode: 'edit', order: 4 },
   { id: 'image', label: 'Bild', mode: 'edit', order: 6 },
+  { id: 'signature', label: 'Unterschrift', mode: 'edit', order: 7 },
 ];

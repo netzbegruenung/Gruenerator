@@ -153,7 +153,7 @@ describe('PdfEditorPage', () => {
     );
     const { user } = renderPage();
     await user.click(await screen.findByText('Antrag'));
-    const input = await screen.findByRole('textbox');
+    const input = (await screen.findAllByRole('textbox'))[0]!;
     await user.clear(input);
     await user.type(input, 'Neu{Enter}');
     await waitFor(() => expect(body).toEqual({ title: 'Neu' }));
