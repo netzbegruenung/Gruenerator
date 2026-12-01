@@ -23,11 +23,17 @@ import { fieldStatus } from './fill/fieldProgress';
 import { useFillStore } from './fill/fillStore';
 import { createPageOverlayRenderer } from './pageLayers';
 import { PageRail } from './PageRail';
+import { registerPdfChat } from './PdfChatPanel';
 import { PdfPageView } from './PdfPageView';
 import './registerItemTools';
 import { pdfTools } from './pdfTools';
 import { PDF_ZOOM_STEPS, usePdfUiStore } from './pdfUiStore';
-import { getSidebarPanel, SIDEBAR_TABS, type SidebarPanelId } from './sidebarPanels';
+import {
+  getSidebarPanel,
+  renderSidebarPanel,
+  SIDEBAR_TABS,
+  type SidebarPanelId,
+} from './sidebarPanels';
 import { usePdfAwareness } from './usePdfAwareness';
 import { usePdfCollab } from './usePdfCollab';
 import { usePdfEdits } from './usePdfEdits';
@@ -52,6 +58,7 @@ function PageSkeleton() {
 }
 
 registerFill();
+registerPdfChat();
 
 export default function PdfEditorPage() {
   const { id = '' } = useParams<{ id: string }>();
@@ -191,6 +198,14 @@ export default function PdfEditorPage() {
   if (meta.isLoading) return <PageSkeleton />;
 
   const ActivePanel = getSidebarPanel(activeTab);
+  const chatPanel = renderSidebarPanel('chat', {
+    documentId: id,
+    ydoc,
+    edits,
+    readOnly,
+    docs,
+    active: activeTab === 'chat',
+  });
   const activeTabLabel = tabs.find((t) => t.id === activeTab)?.label ?? '';
 
   return (
@@ -404,11 +419,19 @@ export default function PdfEditorPage() {
               aria-labelledby={`pdfe-tab-${activeTab}`}
               className="flex-1 overflow-auto p-md"
             >
-              {ActivePanel ? (
+              {activeTab === 'chat' ? null : ActivePanel ? (
                 <ActivePanel documentId={id} ydoc={ydoc} edits={edits} readOnly={readOnly} />
               ) : (
                 <p className="text-sm text-grey-500">{activeTabLabel}: folgt.</p>
               )}
+              {/* Stays mounted across tab switches so the stream and the edit handler survive. */}
+              {chatPanel ? (
+                <div hidden={activeTab !== 'chat'} className="h-full">
+                  {chatPanel}
+                </div>
+              ) : activeTab === 'chat' ? (
+                <p className="text-sm text-grey-500">{activeTabLabel}: folgt.</p>
+              ) : null}
             </div>
           </aside>
         </div>
