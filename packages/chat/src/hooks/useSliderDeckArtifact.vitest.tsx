@@ -7,11 +7,10 @@ import { act, render, renderHook, screen, fireEvent, waitFor } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SliderDeckCard } from '../components/message-parts/SliderDeckCard';
-import { axe } from '../test-utils';
-
 import { useChatConfigStore } from '../stores/chatConfigStore';
 import { useAgentStore } from '../stores/chatStore';
 import { useSharepicLiveStore } from '../stores/sharepicLiveStore';
+import { axe } from '../test-utils';
 
 import { useSliderDeckArtifact } from './useSliderDeckArtifact';
 
@@ -121,5 +120,67 @@ describe('carousel preview descriptions', () => {
     await waitFor(() =>
       expect(result.current.imageAltText).toBe('Karussell-Folie 2 von 2: Im Editor geändert')
     );
+  });
+});
+
+describe('useSliderDeckArtifact thumbnails', () => {
+  const sixPages = Array.from({ length: 6 }, (_, i) => ({ slide: i }));
+  const sixDeck = { ...deck, pages: sixPages } as unknown as SharepicVariant;
+
+  function setup() {
+    const pending: Array<{ index: number; resolve: (v: string) => void }> = [];
+    const render = vi.fn((_type: string, page: Record<string, unknown>) => {
+      const index = page.slide as number;
+      if (pending.length === 0 && index === 0 && render.mock.calls.length === 1) {
+        return Promise.resolve('data:image/png;base64,main');
+      }
+      return new Promise<string>((resolve) => pending.push({ index, resolve }));
+    });
+    useChatConfigStore.setState({ renderSharepic: render as never });
+    return { render, pending };
+  }
+
+  it('renders at most 3 thumbnails at once and exposes the results', async () => {
+    const { render, pending } = setup();
+    const { result } = renderHook(() => useSliderDeckArtifact(sixDeck));
+    await waitFor(() => expect(result.current.imageBase64).not.toBeNull());
+    render.mockClear();
+
+    act(() => result.current.requestThumbnails());
+    await act(async () => {});
+    expect(render).toHaveBeenCalledTimes(3);
+
+    for (let i = 0; i < 6; i++) {
+      await act(async () => {
+        while (pending.length > 0) pending.shift()!.resolve('data:image/png;base64,t');
+        await Promise.resolve();
+      });
+    }
+    await waitFor(() => expect(result.current.slideThumbnail(4)).toBe('data:image/png;base64,t'));
+  });
+
+  it('clears thumbnails when the pages change', async () => {
+    const { pending } = setup();
+    const { result } = renderHook(() => useSliderDeckArtifact(sixDeck));
+    await waitFor(() => expect(result.current.imageBase64).not.toBeNull());
+    act(() => result.current.requestThumbnails());
+    for (let i = 0; i < 6; i++) {
+      await act(async () => {
+        while (pending.length > 0) pending.shift()!.resolve('data:image/png;base64,t');
+        await Promise.resolve();
+      });
+    }
+    await waitFor(() => expect(result.current.slideThumbnail(4)).not.toBeNull());
+
+    act(() =>
+      useSharepicLiveStore.getState().upsertEntry(sixDeck.id, {
+        canvasId: 'canvas-1',
+        canvasType: 'freeform',
+        version: 2,
+        state: null,
+        pages: sixPages.map((p) => ({ ...p, edited: true })),
+      })
+    );
+    await waitFor(() => expect(result.current.slideThumbnail(4)).toBeNull());
   });
 });

@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useSharepicLiveStore } from '../stores/sharepicLiveStore';
+import { useSocialPostLiveStore } from '../stores/socialPostLiveStore';
 
 import { SharepicArtifactPanel } from './SharepicArtifactPanel';
 
@@ -14,14 +15,19 @@ const deck = {
   openInStudio: vi.fn(),
 };
 
+const sharepicState = {
+  headVersion: 1,
+  viewVersion: null as number | null,
+  showStepper: false,
+};
+const deckState = { selectSlide: vi.fn(), requestThumbnails: vi.fn(), labelled: true };
+
 vi.mock('../hooks/useSharepicArtifact', () => ({
   useSharepicArtifact: () => ({
     imageBase64: 'data:image/png;base64,AA',
     isRendering: false,
     renderError: null,
-    headVersion: 1,
-    viewVersion: null,
-    showStepper: false,
+    ...sharepicState,
     label: 'Zitat',
     stepToVersion: vi.fn(),
     restoreViewVersion: vi.fn(),
@@ -39,7 +45,9 @@ vi.mock('../hooks/useSliderDeckArtifact', () => ({
     isExporting: false,
     slideCount: 3,
     selectedIndex: 0,
-    selectSlide: vi.fn(),
+    selectSlide: deckState.selectSlide,
+    slideThumbnail: () => null,
+    requestThumbnails: deckState.requestThumbnails,
     headVersion: 1,
     viewVersion: null,
     showStepper: false,
@@ -58,8 +66,14 @@ const base = {
   initialProps: {},
 };
 
-beforeEach(() => vi.clearAllMocks());
-afterEach(() => useSharepicLiveStore.getState().setActiveVariant(null));
+beforeEach(() => {
+  vi.clearAllMocks();
+  Object.assign(sharepicState, { headVersion: 1, viewVersion: null, showStepper: false });
+});
+afterEach(() => {
+  useSharepicLiveStore.getState().setActiveVariant(null);
+  useSocialPostLiveStore.getState().setActivePost(null);
+});
 
 describe('SharepicArtifactPanel', () => {
   it('shows the shared header with download and studio actions, no mode pill or dialog', () => {
@@ -83,8 +97,75 @@ describe('SharepicArtifactPanel', () => {
     });
     render(<SharepicArtifactPanel />);
 
-    expect(screen.getByText('Karussell · 3 Folien')).toBeInTheDocument();
+    expect(screen.getByText('3 Folien')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Alle als ZIP' }));
     expect(deck.downloadZip).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the version chip and restore only while a past version is viewed', () => {
+    Object.assign(sharepicState, { headVersion: 3, viewVersion: 2, showStepper: true });
+    useSharepicLiveStore.getState().setActiveVariant(base);
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getByText('Version 2 von 3')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Vorherige Version' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Nächste Version' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Wiederherstellen' })).toBeInTheDocument();
+  });
+
+  it('omits restore when viewing the head version', () => {
+    Object.assign(sharepicState, { headVersion: 3, viewVersion: null, showStepper: true });
+    useSharepicLiveStore.getState().setActiveVariant(base);
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getByText('Version 3 von 3')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Wiederherstellen' })).toBeNull();
+  });
+
+  it('renders a slide filmstrip tablist and selects the clicked slide', () => {
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, pages: [{}, {}, {}] });
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getByRole('tablist', { name: 'Folien' })).toBeInTheDocument();
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs).toHaveLength(3);
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByText('1/3')).toBeNull();
+    fireEvent.click(tabs[1]!);
+    expect(deckState.selectSlide).toHaveBeenCalledWith(1);
+    expect(deckState.requestThumbnails).toHaveBeenCalled();
+  });
+
+  it('does not repeat the title as subtitle for an unlabelled carousel', () => {
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, pages: [{}, {}, {}] });
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getByText('3 Folien')).toBeInTheDocument();
+    expect(screen.queryByText('Karussell · 3 Folien')).toBeNull();
+  });
+
+  it('keeps the combined subtitle when the carousel has a label', () => {
+    useSharepicLiveStore
+      .getState()
+      .setActiveVariant({ ...base, label: 'Klima', pages: [{}, {}, {}] });
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getByText('Karussell · 3 Folien')).toBeInTheDocument();
+  });
+
+  it('shows exactly one copy button in the post-only panel', () => {
+    useSocialPostLiveStore.getState().setActivePost({
+      postId: 'p1',
+      post: {
+        postId: 'p1',
+        platform: 'instagram',
+        text: 'Hallo',
+        charCount: 5,
+        version: 1,
+      } as never,
+    } as never);
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getAllByRole('button', { name: /kopieren/i })).toHaveLength(1);
   });
 });
