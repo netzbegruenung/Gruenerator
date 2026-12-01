@@ -118,6 +118,17 @@ export class PostgresService {
       }
 
       try {
+        const { encryptWolkeShareLinks } =
+          await import('../../../services/migrations/encryptWolkeShareLinks.js');
+        await encryptWolkeShareLinks();
+      } catch (error) {
+        console.warn(
+          '[PostgresService] ⚠️ Wolke share link encryption skipped:',
+          (error as Error).message
+        );
+      }
+
+      try {
         const { backfillGroupSlugSuffixes } =
           await import('../../../services/migrations/backfillGroupSlugSuffixes.js');
         await backfillGroupSlugSuffixes();

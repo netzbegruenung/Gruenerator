@@ -10,6 +10,8 @@ import {
   shareLinkWithGroup,
   testConnection,
   unshareLinkFromGroup,
+  updateShareLinkPassword,
+  type ConnectionTestTarget,
 } from '../api/wolkeApiClient';
 import { type LinkGroupShare, type SharedWithMeLink } from '../types';
 
@@ -44,7 +46,8 @@ export function useWolkeBrowse(shareLinkId: string | null, path: string) {
 export function useAddShareLink() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ url, label }: { url: string; label?: string }) => addShareLink(url, label),
+    mutationFn: ({ url, label, password }: { url: string; label?: string; password?: string }) =>
+      addShareLink(url, label, password),
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: wolkeKeys.shareLinks(),
@@ -67,7 +70,20 @@ export function useDeleteShareLink() {
 
 export function useTestConnection() {
   return useMutation({
-    mutationFn: (shareLinkUrl: string) => testConnection(shareLinkUrl),
+    mutationFn: (target: ConnectionTestTarget) => testConnection(target),
+  });
+}
+
+export function useUpdateShareLinkPassword() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, password }: { id: string; password: string | null }) =>
+      updateShareLinkPassword(id, password),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: wolkeKeys.shareLinks(),
+      });
+    },
   });
 }
 
