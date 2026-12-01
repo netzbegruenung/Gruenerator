@@ -1157,6 +1157,11 @@ describe('resolveEditorSurfaceKind', () => {
       'presentation'
     );
     expect(resolveEditorSurfaceKind(undefined, { edit_current_canvas: true })).toBe('canvas');
+    expect(resolveEditorSurfaceKind(undefined, { edit_current_pdf: true })).toBe('pdf');
+    // The pdf key may travel next to the doc key; the specific one wins.
+    expect(
+      resolveEditorSurfaceKind(undefined, { edit_current_doc: true, edit_current_pdf: true })
+    ).toBe('pdf');
   });
 
   // Die Seitenleisten schicken je EINEN Schlüssel — ausser während der
@@ -1234,6 +1239,11 @@ describe('decideEditToolLoop', () => {
     // Not gated on the classifier intent — a `direct`-classified edit ask and a
     // short "ja ab a1" follow-up must both be able to edit.
     expect(decideEditToolLoop(base)).toBe(true);
+  });
+
+  it('enters the loop for the pdf surface and carries its target in currentDocument', () => {
+    expect(decideEditToolLoop({ ...base, surfaceKind: 'pdf' })).toBe(true);
+    expect(hasDocumentContextEditTool({ edit_current_pdf: true })).toBe(true);
   });
 
   it('does NOT mount the tool when the AI-edit toggle is off', () => {
