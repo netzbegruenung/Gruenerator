@@ -17,7 +17,7 @@ export const COLLAPSED_LINES = 10;
 
 /** How-to guide for social posts — the card itself only appears in old threads. */
 export const SOCIAL_POST_DOC_URL =
-  'https://doku.gruenerator.eu/docs/guides/einsteigerinnen/social-media-beitrag';
+  'https://doku.gruenerator.eu/docs/guides/texte-dokumente/social-media-beitrag';
 
 export interface PostSegment {
   text: string;

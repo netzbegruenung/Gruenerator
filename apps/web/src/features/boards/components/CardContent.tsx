@@ -13,6 +13,7 @@ import { parseLocalDate } from '../utils/recurrence';
 import type { Row, Field, SelectOption } from '../types';
 
 import { RobotAvatar } from '@/components/common/RobotAvatar';
+import { stripMarkdownForPreview } from '@/components/utils/documentOverviewUtils';
 import { cn } from '@/utils/cn';
 
 interface CardContentProps {
@@ -60,7 +61,7 @@ export const CardContent = memo(function CardContent({
   const isBeingDragged = activeUser?.draggedCardId === row.id;
 
   const title = (row.cells[FIELD_IDS.TITLE] as string) || '';
-  const description = (row.cells[FIELD_IDS.DESCRIPTION] as string) || '';
+  const description = stripMarkdownForPreview(row.cells[FIELD_IDS.DESCRIPTION] as string);
   const dueDate = row.cells[FIELD_IDS.DUE_DATE] as string | null;
   const labelIds = useMemo(() => (row.cells[FIELD_IDS.LABELS] ?? []) as string[], [row.cells]);
   const assignees = useMemo(() => parseAssignees(row.cells[FIELD_IDS.ASSIGNEE]), [row.cells]);

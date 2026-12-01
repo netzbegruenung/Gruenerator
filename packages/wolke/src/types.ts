@@ -6,6 +6,8 @@ export interface ShareLink {
   base_url?: string;
   share_token?: string;
   is_active?: boolean;
+  /** Die Freigabe ist passwortgeschützt; das Passwort selbst bleibt auf dem Server. */
+  has_password?: boolean;
   created_at?: string;
   updated_at?: string;
   display_name?: string;
@@ -26,7 +28,13 @@ export interface WolkeFileItem {
 }
 
 export type ConnectionErrorCode =
-  'invalid_link' | 'not_found' | 'forbidden' | 'file_drop' | 'file_share' | 'unknown';
+  | 'invalid_link'
+  | 'password_required'
+  | 'not_found'
+  | 'forbidden'
+  | 'file_drop'
+  | 'file_share'
+  | 'unknown';
 
 export interface ConnectionTestResult {
   success: boolean;

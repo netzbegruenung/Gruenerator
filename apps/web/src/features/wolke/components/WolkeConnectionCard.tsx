@@ -2,14 +2,15 @@ import { Button } from '@gruenerator/ui';
 import {
   useDeleteShareLink,
   useTestConnection,
+  useUpdateShareLinkPassword,
   connectionErrorMessage,
   generateDisplayName,
   parseShareLink,
   WolkeFolderBrowser,
   type ShareLink,
 } from '@gruenerator/wolke';
-import { useState, useEffect, useRef, useMemo } from 'react';
-import { FiChevronDown, FiExternalLink, FiTrash2, FiUsers, FiWifi } from 'react-icons/fi';
+import { useState, useEffect, useRef, useMemo, type FormEvent } from 'react';
+import { FiChevronDown, FiExternalLink, FiLock, FiTrash2, FiUsers, FiWifi } from 'react-icons/fi';
 
 import ShareWolkeLinkDialog from './ShareWolkeLinkDialog';
 
@@ -26,10 +27,13 @@ const WolkeConnectionCard = ({ shareLink, onSuccess, onError }: WolkeConnectionC
   const [expanded, setExpanded] = useState(false);
   const [deleteArmed, setDeleteArmed] = useState(false);
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
   const deleteTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const deleteMutation = useDeleteShareLink();
   const testMutation = useTestConnection();
+  const passwordMutation = useUpdateShareLinkPassword();
 
   const parsed = useMemo(
     () => (shareLink.share_link ? parseShareLink(shareLink.share_link) : null),
@@ -46,9 +50,9 @@ const WolkeConnectionCard = ({ shareLink, onSuccess, onError }: WolkeConnectionC
   }, []);
 
   const handleTest = async () => {
-    if (!shareLink.share_link) return;
     try {
-      const result = await testMutation.mutateAsync(shareLink.share_link);
+      // Per Id: der Server prüft mit dem gespeicherten Passwort.
+      const result = await testMutation.mutateAsync({ shareLinkId: shareLink.id });
       if (result.success) {
         onSuccess?.('Verbindung erfolgreich getestet!');
       } else {
@@ -59,6 +63,37 @@ const WolkeConnectionCard = ({ shareLink, onSuccess, onError }: WolkeConnectionC
     } catch (error) {
       onError?.('Fehler beim Testen: ' + (error instanceof Error ? error.message : String(error)));
     }
+  };
+
+  /**
+   * Speichern und gleich mit dem neuen Passwort prüfen: ein falsches Passwort
+   * soll hier auffallen, nicht erst beim nächsten Lesen im Chat.
+   */
+  const savePassword = async (password: string | null) => {
+    try {
+      await passwordMutation.mutateAsync({ id: shareLink.id, password });
+      setPasswordOpen(false);
+      setNewPassword('');
+      if (!password) {
+        onSuccess?.('Passwort entfernt.');
+        return;
+      }
+      const result = await testMutation.mutateAsync({ shareLinkId: shareLink.id });
+      if (result.success) {
+        onSuccess?.('Passwort gespeichert, die Verbindung steht.');
+      } else {
+        onError?.('Passwort gespeichert, aber: ' + connectionErrorMessage(result.errorCode));
+      }
+    } catch (error) {
+      onError?.(
+        'Fehler beim Speichern: ' + (error instanceof Error ? error.message : String(error))
+      );
+    }
+  };
+
+  const handlePasswordSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (newPassword) void savePassword(newPassword);
   };
 
   const handleDelete = async () => {
@@ -102,7 +137,9 @@ const WolkeConnectionCard = ({ shareLink, onSuccess, onError }: WolkeConnectionC
         label: shareLink.is_active ? 'Aktiv' : 'Inaktiv',
         tone: shareLink.is_active ? 'primary' : 'neutral',
       }}
-      meta={[hostname, dateAdded].filter(Boolean).join(' · ')}
+      meta={[hostname, shareLink.has_password ? 'passwortgeschützt' : null, dateAdded]
+        .filter(Boolean)
+        .join(' · ')}
       actions={
         <>
           <Button
@@ -115,6 +152,19 @@ const WolkeConnectionCard = ({ shareLink, onSuccess, onError }: WolkeConnectionC
             aria-label="Verbindung testen"
           >
             <FiWifi className={cn('w-4 h-4', testMutation.isPending && 'animate-pulse')} />
+          </Button>
+
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 pointer-coarse:size-11"
+            onClick={() => setPasswordOpen((v) => !v)}
+            aria-expanded={passwordOpen}
+            aria-controls={passwordOpen ? `wolke-password-${shareLink.id}` : undefined}
+            title={shareLink.has_password ? 'Passwort ändern' : 'Passwort eintragen'}
+            aria-label={shareLink.has_password ? 'Passwort ändern' : 'Passwort eintragen'}
+          >
+            <FiLock className="w-4 h-4" />
           </Button>
 
           {shareLink.share_link && (
@@ -158,6 +208,38 @@ const WolkeConnectionCard = ({ shareLink, onSuccess, onError }: WolkeConnectionC
         </>
       }
     >
+      {passwordOpen && (
+        <form
+          id={`wolke-password-${shareLink.id}`}
+          onSubmit={handlePasswordSubmit}
+          className="flex flex-wrap items-center gap-sm pb-sm"
+        >
+          <input
+            type="password"
+            autoComplete="new-password"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            placeholder={shareLink.has_password ? 'Neues Passwort' : 'Passwort der Freigabe'}
+            aria-label="Passwort der Freigabe"
+            disabled={passwordMutation.isPending}
+            className="min-w-0 flex-1 rounded-lg border border-grey-200 bg-background px-sm py-xs text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30 dark:border-grey-700"
+          />
+          <Button type="submit" size="sm" disabled={!newPassword || passwordMutation.isPending}>
+            Speichern
+          </Button>
+          {shareLink.has_password && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={passwordMutation.isPending}
+              onClick={() => void savePassword(null)}
+            >
+              Entfernen
+            </Button>
+          )}
+        </form>
+      )}
       {expanded && (
         <div id={`wolke-files-${shareLink.id}`} className="pb-sm">
           <WolkeFolderBrowser shareLinkId={shareLink.id} shareLinkUrl={shareLink.share_link} />

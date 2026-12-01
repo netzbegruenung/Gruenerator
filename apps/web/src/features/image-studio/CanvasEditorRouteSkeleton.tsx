@@ -2,6 +2,10 @@
 // dessen Subpath ist `@ggraphic/editor/shell`, ein Barrel, das den ganzen Editor-Kern in
 // den Entry zöge. Layout und Klassen spiegeln `CanvasEditorSkeleton` des Editors
 // (Standardformat 4:5, Tab-Leiste, Seitenfläche); bei Änderungen dort hier nachziehen.
+// Zeichnet die App die Leiste nativ, fehlt sie auch hier — wie in der Seite selbst
+// (`topBar={!hostChrome}`), sonst blitzt sie bis zum Mount der Seite auf.
+
+import { hasNativeEditorBar } from '../../hooks/useNativeEditorBar';
 
 const PULSE = 'animate-pulse bg-[var(--editor-tile)]';
 const RAIL_TABS = 7;
@@ -16,11 +20,13 @@ export function CanvasEditorRouteSkeleton() {
       aria-label="Editor wird geladen"
       className="flex flex-col h-[var(--editor-height,100dvh)] min-h-[500px] bg-[var(--editor-bg)]"
     >
-      <div className="relative w-full h-[var(--editor-topbar-height)] shrink-0 bg-[image:var(--editor-menubar-gradient)] px-4 flex items-center gap-1 max-canvas-mobile:h-[52px] max-canvas-mobile:px-2.5">
-        <div className="size-[34px] rounded-[10px] bg-white/15" />
-        <div className="absolute left-1/2 -translate-x-1/2 h-3.5 w-40 rounded animate-pulse bg-white/25" />
-        <div className="ml-auto h-8 w-24 rounded-[10px] animate-pulse bg-white/15" />
-      </div>
+      {!hasNativeEditorBar() && (
+        <div className="relative w-full h-[var(--editor-topbar-height)] shrink-0 bg-[image:var(--editor-menubar-gradient)] px-4 flex items-center gap-1 max-canvas-mobile:h-[52px] max-canvas-mobile:px-2.5">
+          <div className="size-[34px] rounded-[10px] bg-white/15" />
+          <div className="absolute left-1/2 -translate-x-1/2 h-3.5 w-40 rounded animate-pulse bg-white/25" />
+          <div className="ml-auto h-8 w-24 rounded-[10px] animate-pulse bg-white/15" />
+        </div>
+      )}
       <div className="flex flex-1 min-h-0 max-canvas-mobile:flex-col">
         <div
           aria-hidden="true"
