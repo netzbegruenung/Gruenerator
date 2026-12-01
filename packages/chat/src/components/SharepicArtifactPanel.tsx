@@ -1,8 +1,8 @@
 'use client';
 
-import { SOCIAL_PLATFORM_INFO } from '@gruenerator/contracts';
+import { getSharepicTemplateDescriptor, SOCIAL_PLATFORM_INFO } from '@gruenerator/contracts';
 import { Button } from '@gruenerator/ui';
-import { ExternalLink, Loader2, Play, Share } from 'lucide-react';
+import { ExternalLink, ImageIcon, Loader2, Pencil, Play, Share } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useSharepicArtifact } from '../hooks/useSharepicArtifact';
@@ -18,6 +18,7 @@ import {
 import { useArtifactSwitcherMenu } from './artifact-panel/ArtifactSwitcherMenu';
 import { sharepicHeading } from './artifact-panel/panelKind';
 import { PanelStage, STAGE_IMAGE_CLASS, VersionChip } from './artifact-panel/PanelStage';
+import { QuickEditPanel, type QuickEditMode } from './artifact-panel/QuickEditPanel';
 import { SlideshowOverlay } from './artifact-panel/SlideshowOverlay';
 import { CopyTextButton } from './message-parts/CopyTextButton';
 
@@ -242,7 +243,36 @@ function PanelInner({
     openInStudio,
     canvasId,
   } = useSharepicArtifact(variant);
-  const canvasActions = useCanvasActions(canvasId, label, openInStudio);
+  const baseActions = useCanvasActions(canvasId, label, openInStudio);
+  const [quickEdit, setQuickEdit] = useState<QuickEditMode | null>(null);
+  const liveState = useSharepicLiveStore((s) => s.entries[active.variantId]?.state);
+  const descriptor = getSharepicTemplateDescriptor(active.canvasType);
+  const canQuickEdit =
+    !!canvasId &&
+    !!descriptor &&
+    !descriptor.deck &&
+    !!useChatConfigStore.getState().applySharepicOps;
+  const canvasActions: ArtifactPanelAction[] = canQuickEdit
+    ? [
+        {
+          id: 'edit-text',
+          label: 'Text bearbeiten',
+          icon: Pencil,
+          onSelect: () => setQuickEdit('text'),
+        },
+        ...(descriptor?.backgroundImage
+          ? [
+              {
+                id: 'edit-background',
+                label: 'Hintergrund tauschen',
+                icon: ImageIcon,
+                onSelect: () => setQuickEdit('background'),
+              },
+            ]
+          : []),
+        ...baseActions,
+      ]
+    : baseActions;
   const heading = sharepicHeading(active, 'Sharepic');
 
   return (
@@ -280,6 +310,17 @@ function PanelInner({
           ) : null
         }
       >
+        {quickEdit && canvasId ? (
+          <QuickEditPanel
+            key={quickEdit}
+            variantId={active.variantId}
+            canvasId={canvasId}
+            canvasType={active.canvasType}
+            mode={quickEdit}
+            values={liveState ?? active.initialProps}
+            onClose={() => setQuickEdit(null)}
+          />
+        ) : null}
         {postSection}
         {renderError ? (
           <div className="rounded-lg border border-border bg-background p-4 text-sm text-foreground-muted">

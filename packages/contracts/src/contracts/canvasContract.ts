@@ -20,6 +20,7 @@ import {
   canvasMessageResponseSchema,
   canvasResizeResponseSchema,
   canvasRestoreResponseSchema,
+  canvasSharepicOpsBodySchema,
   canvasStateQuerySchema,
   canvasStateResponseSchema,
   canvasFromVariantBodySchema,
@@ -33,6 +34,7 @@ import {
   updateCanvasBodySchema,
 } from '../schemas/canvas.js';
 import { canvasAiCheckBodySchema, canvasAiCheckResponseSchema } from '../schemas/canvasAi.js';
+import { sharepicUpdatedEventSchema } from '../schemas/chatStreamEvents.js';
 
 const c = initContract();
 
@@ -255,6 +257,25 @@ export const canvasContract = c.router(
         500: canvasErrorResponseSchema,
       },
       summary: 'Replace the pages of a canvas',
+    },
+
+    /** POST /api/canvas/:id/sharepic-ops — quick edit: chat-edit operations applied as a new version. */
+    sharepicOps: {
+      method: 'POST',
+      path: '/api/canvas/:id/sharepic-ops',
+      pathParams: z.object({ id: z.string() }),
+      body: canvasSharepicOpsBodySchema,
+      responses: {
+        200: sharepicUpdatedEventSchema,
+        400: canvasErrorResponseSchema,
+        401: canvasErrorResponseSchema,
+        403: canvasErrorResponseSchema,
+        404: canvasErrorResponseSchema,
+        409: canvasErrorResponseSchema,
+        422: canvasErrorResponseSchema,
+        500: canvasErrorResponseSchema,
+      },
+      summary: 'Apply sharepic edit operations to a canvas (writes a version)',
     },
 
     /** DELETE /api/canvas/:id — soft-delete (owners only). */

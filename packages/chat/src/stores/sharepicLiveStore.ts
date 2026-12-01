@@ -1,4 +1,8 @@
-import { type CanvasTemplateType, type SharepicVariant } from '@gruenerator/contracts';
+import {
+  type CanvasTemplateType,
+  type SharepicUpdatedEvent,
+  type SharepicVariant,
+} from '@gruenerator/contracts';
 import { create } from 'zustand';
 
 import { useArtifactLiveStore } from './artifactLiveStore';
@@ -118,3 +122,20 @@ export const useSharepicLiveStore = create<SharepicLiveStore>((set, get) => ({
     set({ entries: { ...get().entries, [variantId]: { ...prev, thumbnailDirty: false } } });
   },
 }));
+
+/**
+ * A sharepic edit landed (`sharepic_updated`): the chat stream and the panel's
+ * quick edit both feed the live entry through this one handler, so card, panel
+ * and version chip follow either path identically.
+ */
+export function applySharepicUpdate(payload: SharepicUpdatedEvent): void {
+  useSharepicLiveStore.getState().upsertEntry(payload.variantId, {
+    canvasId: payload.canvasId,
+    canvasType: payload.canvasType,
+    version: payload.version,
+    state: payload.state ?? null,
+    ...(payload.pages ? { pages: payload.pages } : {}),
+    summary: payload.summary,
+    thumbnailDirty: true,
+  });
+}

@@ -8,7 +8,7 @@ import {
   type ChatVoice,
   type SharepicVariant,
 } from '@gruenerator/chat';
-import { type RoleRef } from '@gruenerator/contracts';
+import { type CanvasSharepicOpsBody, type RoleRef } from '@gruenerator/contracts';
 import { ApiError, getContractsClient, type UnauthorizedInfo } from '@gruenerator/shared/api';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -446,6 +446,18 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
         });
         if (result.status !== 200) return null;
         return { version: result.body.version, state: result.body.state };
+      },
+      applySharepicOps: async (canvasId: string, body: CanvasSharepicOpsBody) => {
+        const result = await getContractsClient().canvas.sharepicOps({
+          params: { id: canvasId },
+          body,
+        });
+        if (result.status === 200) return { ok: true as const, event: result.body };
+        const error = (result.body as { error?: string } | null)?.error;
+        return {
+          ok: false as const,
+          error: error ?? 'Die Änderung konnte nicht gespeichert werden.',
+        };
       },
       onExportPdfLetterhead: requestPdfLetterheadExport,
       getPodcastUrl: (podcastSlug: string) => `/podcast/${podcastSlug}`,

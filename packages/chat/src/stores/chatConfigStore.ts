@@ -3,12 +3,15 @@ import { create } from 'zustand';
 
 import type { SharepicVariant } from '../hooks/useChatGraphStream';
 import type {
+  CanvasAiOperation,
+  CanvasTemplateType,
   ClientPlatform,
   CurrentBoard,
   CurrentCanvas,
   EditorOperationsEvent,
   RoleRef,
   SharepicChatReview,
+  SharepicUpdatedEvent,
 } from '@gruenerator/contracts';
 import type { ResearchDocumentParams, UnauthorizedInfo } from '@gruenerator/shared/api';
 
@@ -198,6 +201,15 @@ export interface ChatConfig {
     canvasId: string,
     version: number
   ) => Promise<{ version: number; state: Record<string, unknown> } | null>;
+  /**
+   * Panel quick edit: applies chat-edit operations to a sharepic canvas
+   * (POST /api/canvas/:id/sharepic-ops) and returns the `sharepic_updated`
+   * payload, or the server's German reason when the edit was refused.
+   */
+  applySharepicOps?: (
+    canvasId: string,
+    body: { variantId: string; canvasType: CanvasTemplateType; operations: CanvasAiOperation[] }
+  ) => Promise<{ ok: true; event: SharepicUpdatedEvent } | { ok: false; error: string }>;
   /**
    * Persists a freshly rendered PNG (data URL) as the canvas document's
    * thumbnail after a chat edit, so galleries don't keep showing the mint
@@ -396,6 +408,7 @@ interface ChatConfigStore extends ResolvedChatConfig {
   fetchSharepicVersions?: ChatConfig['fetchSharepicVersions'];
   fetchSharepicVersionState?: ChatConfig['fetchSharepicVersionState'];
   restoreSharepicVersion?: ChatConfig['restoreSharepicVersion'];
+  applySharepicOps?: ChatConfig['applySharepicOps'];
   updateSharepicThumbnail?: ChatConfig['updateSharepicThumbnail'];
   downloadSharepicZip?: ChatConfig['downloadSharepicZip'];
   persistActiveRole?: ChatConfig['persistActiveRole'];
@@ -544,6 +557,7 @@ export const useChatConfigStore = create<ChatConfigStore>((set, get) => ({
       fetchSharepicVersions: config?.fetchSharepicVersions,
       fetchSharepicVersionState: config?.fetchSharepicVersionState,
       restoreSharepicVersion: config?.restoreSharepicVersion,
+      applySharepicOps: config?.applySharepicOps,
       updateSharepicThumbnail: config?.updateSharepicThumbnail,
       downloadSharepicZip: config?.downloadSharepicZip,
       persistActiveRole: config?.persistActiveRole,
