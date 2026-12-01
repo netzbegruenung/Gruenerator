@@ -1,3 +1,4 @@
+import { type ShareMode } from '../types.js';
 import { type DocumentSharing } from '../useDocumentSharing.js';
 
 import { CollaboratorList } from './CollaboratorList.js';
@@ -13,6 +14,8 @@ interface ShareDialogBodyProps {
   /** Renders the save-as-template section when provided. */
   onSaveAsTemplate?: (title: string) => Promise<void>;
   defaultTemplateTitle?: string;
+  /** Access modes the owner may pick (default: all). */
+  shareModes?: readonly ShareMode[];
 }
 
 /**
@@ -25,6 +28,7 @@ export const ShareDialogBody = ({
   shareUrl,
   onSaveAsTemplate,
   defaultTemplateTitle,
+  shareModes,
 }: ShareDialogBodyProps) => {
   const {
     collaborators,
@@ -52,6 +56,7 @@ export const ShareDialogBody = ({
         value={shareSettings.share_mode}
         onChange={(mode) => setShareMode.mutate(mode)}
         disabled={setShareMode.isPending}
+        modes={shareModes}
       />
 
       {shareSettings.share_mode !== 'private' && (

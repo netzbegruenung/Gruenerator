@@ -9,6 +9,7 @@ import {
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { pdfPageRefSchema } from '@gruenerator/contracts';
+import { Button } from '@gruenerator/ui';
 import { useRef } from 'react';
 import { FiFilePlus, FiPaperclip, FiRotateCw, FiTrash2 } from 'react-icons/fi';
 import { z } from 'zod';
@@ -220,14 +221,14 @@ export function PageRail({
           if (file) void uploadSource(documentId, ydoc, file);
         }}
       />
-      <button
-        type="button"
-        className="glass-btn"
+      <Button
+        variant="outline"
+        size="sm"
         disabled={readOnly}
         onClick={() => fileInput.current?.click()}
       >
         <FiPaperclip aria-hidden="true" /> PDF anhängen
-      </button>
+      </Button>
     </nav>
   );
 }

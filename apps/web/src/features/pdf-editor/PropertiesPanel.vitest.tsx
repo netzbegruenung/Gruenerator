@@ -70,6 +70,30 @@ describe('PropertiesPanel', () => {
     expect(items(doc).map((i) => i.id)).toEqual(['a', 'b']);
   });
 
+  it('applies the font size on Enter, not per keystroke', async () => {
+    const doc = seededDoc();
+    addItem(doc, text('a'));
+    usePdfUiStore.getState().setSelection(['a']);
+    const { user } = renderWithProviders(<Panel ydoc={doc} />);
+    const input = await screen.findByRole('spinbutton', { name: 'Schriftgröße' });
+    await user.clear(input);
+    await user.type(input, '12');
+    expect(items(doc)[0]).toMatchObject({ fontSize: 14 });
+    await user.keyboard('{Enter}');
+    expect(items(doc)[0]).toMatchObject({ fontSize: 12 });
+  });
+
+  it('does not offer bold and italic together', async () => {
+    const doc = seededDoc();
+    addItem(doc, text('a'));
+    usePdfUiStore.getState().setSelection(['a']);
+    const { user } = renderWithProviders(<Panel ydoc={doc} />);
+    await user.click(await screen.findByRole('button', { name: 'Fett' }));
+    expect(screen.getByRole('button', { name: 'Kursiv' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Fett' }));
+    expect(screen.getByRole('button', { name: 'Kursiv' })).toBeEnabled();
+  });
+
   it('duplicates 10 pt away and deletes', async () => {
     const doc = seededDoc();
     addItem(doc, text('a'));

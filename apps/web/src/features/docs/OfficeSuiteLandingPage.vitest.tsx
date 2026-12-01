@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw';
+import { type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../test/msw-server';
@@ -23,7 +24,11 @@ vi.mock('sonner', () => ({
 }));
 
 // The composer + library are covered elsewhere; this suite is about the PDF entry point.
-vi.mock('./DocsPage', () => ({ DocumentsContent: (): null => null }));
+vi.mock('./DocsPage', () => ({
+  DocumentsContent: ({ officeStripExtra }: { officeStripExtra?: ReactNode }) => (
+    <div>{officeStripExtra}</div>
+  ),
+}));
 
 const pdf = () => new File(['%PDF-1.7'], 'antrag.pdf', { type: 'application/pdf' });
 
@@ -78,7 +83,7 @@ describe('OfficeSuiteLandingPage — PDF öffnen', () => {
     );
   });
 
-  it('disables the button while uploading', async () => {
+  it('disables the pill while uploading', async () => {
     server.use(
       http.post('*/pdf-documents', async () => {
         await new Promise((r) => setTimeout(r, 50));

@@ -1,4 +1,5 @@
 import { PDF_LOCAL_ORIGIN, type PdfFieldDef, type PdfFieldState } from '@gruenerator/contracts';
+import { Button } from '@gruenerator/ui';
 import { useMemo, useState } from 'react';
 
 import { confirmAllFields, confirmField, setFieldValue, setSignature } from '../mutations/fields';
@@ -73,9 +74,16 @@ function FieldInput({
       );
     case 'signature':
       return (
-        <button type="button" id={id} className="glass-btn" disabled={readOnly} onClick={onSign}>
+        <Button
+          type="button"
+          id={id}
+          variant="outline"
+          size="sm"
+          disabled={readOnly}
+          onClick={onSign}
+        >
           {value ? 'Unterschrift ändern' : 'Unterschreiben'}
-        </button>
+        </Button>
       );
     default:
       return (
@@ -150,15 +158,15 @@ export function FieldsPanel({ documentId, ydoc, edits, readOnly }: SidebarPanelP
       </div>
 
       {(checks.length > 0 || hasEmpty) && (
-        <button type="button" className="glass-btn active" onClick={jump}>
+        <Button type="button" size="sm" onClick={jump}>
           {checks.length > 0 ? 'Nächste Position prüfen' : 'Nächstes leeres Feld'}
-        </button>
+        </Button>
       )}
 
       {!readOnly && checks.length > 1 && (
-        <button type="button" className="glass-btn" onClick={() => confirmAllFields(ydoc)}>
+        <Button type="button" variant="outline" size="sm" onClick={() => confirmAllFields(ydoc)}>
           Alle {checks.length} Positionen bestätigen
-        </button>
+        </Button>
       )}
 
       {GROUPS.map(({ status, title }) => {
@@ -193,32 +201,35 @@ export function FieldsPanel({ documentId, ydoc, edits, readOnly }: SidebarPanelP
                   />
                   <div className="flex flex-wrap gap-xs">
                     {def.kind === 'date' && !readOnly && (
-                      <button
+                      <Button
                         type="button"
-                        className="glass-btn"
+                        variant="outline"
+                        size="sm"
                         onClick={() => {
                           setFieldValue(ydoc, def.id, todayString(), PDF_LOCAL_ORIGIN);
                         }}
                       >
                         Heute
-                      </button>
+                      </Button>
                     )}
                     {status === 'check' && !readOnly && (
-                      <button
+                      <Button
                         type="button"
-                        className="glass-btn"
+                        variant="outline"
+                        size="sm"
                         onClick={() => confirmField(ydoc, def.id)}
                       >
                         Position stimmt
-                      </button>
+                      </Button>
                     )}
-                    <button
+                    <Button
                       type="button"
-                      className="glass-btn"
+                      variant="outline"
+                      size="sm"
                       onClick={() => useFillStore.getState().reveal(def.id)}
                     >
                       Auf der Seite zeigen
-                    </button>
+                    </Button>
                   </div>
                 </li>
               ))}

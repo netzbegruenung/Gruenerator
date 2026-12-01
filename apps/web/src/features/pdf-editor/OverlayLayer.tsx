@@ -261,6 +261,57 @@ function resizeBox(origin: PdfBox, corner: Corner, dx: number, dy: number): PdfB
   return { x: left, y: top, w: right - left, h: bottom - top };
 }
 
+const MAX_TEXT_LENGTH = 5000;
+
+/** In-place text editor; the schema caps a text item at 5000 characters, so the field does too. */
+function TextEdit({
+  item,
+  scale,
+  pageNumber,
+  onText,
+  onDone,
+}: {
+  item: Extract<PdfItem, { type: 'text' }>;
+  scale: number;
+  pageNumber: number;
+  onText: (text: string) => void;
+  onDone: (empty: boolean) => void;
+}) {
+  const [atLimit, setAtLimit] = useState(item.text.length >= MAX_TEXT_LENGTH);
+  return (
+    <>
+      <textarea
+        className="pdfe-item-edit"
+        aria-label={`Text auf Seite ${pageNumber} bearbeiten`}
+        aria-describedby={atLimit ? `pdfe-limit-${item.id}` : undefined}
+        autoFocus
+        maxLength={MAX_TEXT_LENGTH}
+        defaultValue={item.text}
+        style={{
+          fontSize: item.fontSize * scale,
+          fontWeight: item.bold ? 700 : 400,
+          fontStyle: item.italic ? 'italic' : 'normal',
+          textDecoration: item.underline ? 'underline' : 'none',
+          color: item.color,
+        }}
+        onChange={(e) => {
+          setAtLimit(e.target.value.length >= MAX_TEXT_LENGTH);
+          onText(e.target.value);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') e.currentTarget.blur();
+        }}
+        onBlur={(e) => onDone(e.target.value === '')}
+      />
+      {atLimit && (
+        <span id={`pdfe-limit-${item.id}`} role="status" className="pdfe-item-hint">
+          Höchstens {MAX_TEXT_LENGTH} Zeichen.
+        </span>
+      )}
+    </>
+  );
+}
+
 function PdfItemView({
   item,
   page,
@@ -386,25 +437,14 @@ function PdfItemView({
         data-item-id={item.id}
       >
         {editing && item.type === 'text' ? (
-          <textarea
-            className="pdfe-item-edit"
-            aria-label={`Text auf Seite ${pageNumber} bearbeiten`}
-            autoFocus
-            defaultValue={item.text}
-            style={{
-              fontSize: item.fontSize * scale,
-              fontWeight: item.bold ? 700 : 400,
-              fontStyle: item.italic ? 'italic' : 'normal',
-              textDecoration: item.underline ? 'underline' : 'none',
-              color: item.color,
-            }}
-            onChange={(e) => updateItem(ydoc, item.id, { text: e.target.value })}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') e.currentTarget.blur();
-            }}
-            onBlur={(e) => {
+          <TextEdit
+            item={item}
+            scale={scale}
+            pageNumber={pageNumber}
+            onText={(text) => updateItem(ydoc, item.id, { text })}
+            onDone={(empty) => {
               setEditingId(null);
-              if (e.target.value === '') removeItem(ydoc, item.id);
+              if (empty) removeItem(ydoc, item.id);
             }}
           />
         ) : (
@@ -526,10 +566,10 @@ export function OverlayLayer({ page, ctx }: { page: PdfPageInfo; ctx: PageLayerC
   const drawing = !ctx.readOnly;
   return (
     <div className="pdfe-items" data-testid={`pdfe-items-${page.pageId}`}>
-      {drawing && tool === 'text' && <TextTool {...toolProps} />}
+      {drawing && tool === 'text' && <TextTool {...toolProps} pageNumber={pageNumber} />}
       {drawing && tool === 'ink' && <InkTool {...toolProps} />}
       {drawing && tool === 'shape' && <ShapeTool {...toolProps} />}
-      {drawing && tool === 'image' && <ImageTool {...toolProps} />}
+      {drawing && tool === 'image' && <ImageTool {...toolProps} pageNumber={pageNumber} />}
       {drawing && tool === 'redact' && <RedactTool {...toolProps} />}
       {drawing && tool === 'highlight' && <HighlightTool {...toolProps} />}
       {items.map((item) => (

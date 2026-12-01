@@ -85,6 +85,20 @@ describe('OverlayLayer redact', () => {
     expect(toast.info.mock.calls[0][0]).toContain('Geschwärzte Seiten werden beim Herunterladen');
   });
 
+  it('falls back to the default box for a drag that is thin in one direction', async () => {
+    const doc = seededDoc();
+    usePdfUiStore.getState().setTool('redact');
+    const { user } = renderLayer(doc);
+    const surface = await screen.findByTestId('pdfe-tool-redact');
+    await user.pointer([
+      { keys: '[MouseLeft>]', target: surface, coords: { clientX: 10, clientY: 40 } },
+      { coords: { clientX: 130, clientY: 40 } },
+      { keys: '[/MouseLeft]' },
+    ]);
+    const [redact] = items(doc);
+    expect(redact).toMatchObject({ type: 'redact', rects: [{ w: 120, h: 24 }] });
+  });
+
   it('places a default box at the page centre with Enter', async () => {
     const doc = seededDoc();
     usePdfUiStore.getState().setTool('redact');
@@ -124,6 +138,43 @@ describe('OverlayLayer', () => {
     const [item] = items(doc);
     expect(item).toMatchObject({ type: 'text', text: 'Hallo', pageId: PAGE_ID });
     expect(usePdfUiStore.getState().tool).toBe('select');
+  });
+
+  it('places a text box at the page centre with Enter', async () => {
+    const doc = seededDoc();
+    usePdfUiStore.getState().setTool('text');
+    const { user } = renderLayer(doc);
+    (await screen.findByTestId('pdfe-tool-text')).focus();
+    await user.keyboard('{Enter}');
+    expect(items(doc)[0]).toMatchObject({
+      type: 'text',
+      box: { x: (595 - 160) / 2, w: 160 },
+    });
+    expect(await screen.findByRole('textbox')).toBeInTheDocument();
+  });
+
+  it('opens the file dialog for an image with Enter', async () => {
+    const doc = seededDoc();
+    usePdfUiStore.getState().setTool('image');
+    const { user } = renderLayer(doc);
+    const input = await screen.findByLabelText('Bilddatei wählen');
+    const click = vi.spyOn(input as HTMLInputElement, 'click');
+    (await screen.findByTestId('pdfe-tool-image')).focus();
+    await user.keyboard('{Enter}');
+    expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  it('caps the text editor at 5000 characters and says so', async () => {
+    const doc = seededDoc();
+    usePdfUiStore.getState().setTool('text');
+    const { user } = renderLayer(doc);
+    await user.click(await screen.findByTestId('pdfe-tool-text'));
+    const box = await screen.findByRole('textbox');
+    expect(box).toHaveAttribute('maxlength', '5000');
+    await user.click(box);
+    await user.paste('a'.repeat(5000));
+    expect(await screen.findByRole('status')).toHaveTextContent('Höchstens 5000 Zeichen.');
+    expect(items(doc)[0]).toMatchObject({ type: 'text' });
   });
 
   it('drops a text item that is left empty', async () => {
@@ -205,9 +256,16 @@ describe('OverlayLayer', () => {
   it('frames an item that another person has selected', async () => {
     const doc = seededDoc();
     addItem(doc, textItem('a'));
-    usePdfRemoteStore
-      .getState()
-      .setRemote([{ clientId: 2, name: 'Eva', color: '#ff0000', selection: ['a'], fieldId: null }]);
+    usePdfRemoteStore.getState().setRemote([
+      {
+        clientId: 2,
+        name: 'Eva',
+        color: '#ff0000',
+        selection: ['a'],
+        fieldId: null,
+        commentsVersion: 0,
+      },
+    ]);
     const { container } = renderLayer(doc);
     await screen.findByRole('button', { name: 'Text auf Seite 1' });
     expect(container.querySelector('.pdfe-remote-frame')).toHaveStyle({ borderColor: '#ff0000' });

@@ -113,6 +113,7 @@ export function DocumentsContent({
   showRecents = true,
   scope,
   officeToolStrip = false,
+  officeStripExtra = null,
   heroTitle,
   heroSubtitle,
   heroTextHiddenOnPhone = false,
@@ -127,6 +128,8 @@ export function DocumentsContent({
    * hub. Each tile opens the gallery or creates an empty resource via the handlers
    * below. */
   officeToolStrip?: boolean;
+  /** Extra pills appended to the office action strip (e.g. "PDF öffnen"). */
+  officeStripExtra?: ReactNode;
   /** Overrides the hero heading (the firstName is appended when present). Used by
    * the /office hub so it doesn't show the generic workplace welcome. */
   heroTitle?: string;
@@ -676,6 +679,7 @@ export function DocumentsContent({
                 }}
               />
             ))}
+            {officeStripExtra}
           </div>
         </section>
       )}

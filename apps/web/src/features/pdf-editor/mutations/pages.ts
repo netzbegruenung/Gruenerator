@@ -34,13 +34,17 @@ export function insertBlankAfter(ydoc: Y.Doc, pageId: string): string | null {
   const ref = i >= 0 ? arr.get(i) : null;
   if (!ref) return null;
   const id = crypto.randomUUID();
+  const rotation = Number(ref.get('rotation'));
+  const sideways = rotation === 90 || rotation === 270;
   const blank: PdfPageRef = {
     id,
     source: 'blank',
     index: 0,
     rotation: 0,
-    width: Number(ref.get('width')),
-    height: Number(ref.get('height')),
+    // The blank page opens upright, so a neighbour shown sideways hands over its visible size.
+    ...(sideways
+      ? { width: Number(ref.get('height')), height: Number(ref.get('width')) }
+      : { width: Number(ref.get('width')), height: Number(ref.get('height')) }),
   };
   transactLocal(ydoc, () => arr.insert(i + 1, [toYMap(blank)]));
   return id;

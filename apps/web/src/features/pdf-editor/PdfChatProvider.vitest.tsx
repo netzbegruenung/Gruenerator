@@ -1,5 +1,5 @@
 import { PDF_CHAT_ORIGIN, PDF_YDOC_KEYS, readPdfEdits, seedPdfYdoc } from '@gruenerator/contracts';
-import { render } from '@testing-library/react';
+import { cleanup, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
@@ -56,6 +56,17 @@ describe('applyPdfFieldOps', () => {
     expect(PDF_CHAT_ORIGIN).toBe('pdf-chat');
   });
 
+  it('does not let the chat fill a signature field', () => {
+    const doc = new Y.Doc();
+    seedPdfYdoc(doc, {
+      ...baseEdits,
+      fields: [{ ...baseEdits.fields[0]!, id: 'sig', kind: 'signature', label: 'Unterschrift' }],
+    });
+    const edits = readPdfEdits(doc)!.edits;
+    expect(applyPdfFieldOps(doc, edits, [{ op: 'set_field', fieldId: 'sig', value: 'X' }])).toBe(0);
+    expect(doc.getMap(PDF_YDOC_KEYS.fieldStates).size).toBe(0);
+  });
+
   it('drops an invented field id and malformed ops', () => {
     const { doc, edits } = setup();
     const n = applyPdfFieldOps(doc, edits, [
@@ -98,6 +109,49 @@ describe('buildPdfChatMarkdown', () => {
   });
 });
 
+describe('buildPdfChatMarkdown with redactions', () => {
+  it('leaves out the text under a redact rect', async () => {
+    const { edits } = setup();
+    const withRedact: PdfEdits = {
+      ...edits,
+      pages: [{ ...edits.pages[0]!, source: 's1' }],
+      items: [
+        { type: 'redact', id: 'r1', pageId: PAGE_ID, rects: [{ x: 50, y: 100, w: 100, h: 20 }] },
+      ],
+    };
+    // Viewport stub: y flipped around a 842 pt page, like pdf.js' unrotated viewport.
+    const viewport = {
+      convertToViewportPoint: (x: number, y: number) => [x, 842 - y],
+    };
+    const doc = {
+      getPage: async () => ({
+        getViewport: () => viewport,
+        getTextContent: async () => ({
+          items: [
+            {
+              str: 'Geheim',
+              hasEOL: false,
+              transform: [1, 0, 0, 1, 60, 732],
+              width: 40,
+              height: 10,
+            },
+            {
+              str: 'Offen',
+              hasEOL: false,
+              transform: [1, 0, 0, 1, 60, 500],
+              width: 40,
+              height: 10,
+            },
+          ],
+        }),
+      }),
+    } as unknown as PDFDocumentProxy;
+    const md = await buildPdfChatMarkdown(withRedact, { s1: doc });
+    expect(md).toContain('Offen');
+    expect(md).not.toContain('Geheim');
+  });
+});
+
 describe('PdfChatProvider adapter', () => {
   it('sends edit_current_pdf and a request context ending in the field section', async () => {
     const { doc, edits } = setup();
@@ -122,6 +176,38 @@ describe('PdfChatProvider adapter', () => {
     };
     expect(adapter.surface).toBe('pdf');
     expect(adapter.getTools(true).customEnabledTools.edit_current_pdf).toBe(true);
+    cleanup();
+    render(
+      <PdfChatProvider
+        documentId="d1"
+        userId="1"
+        userName="A"
+        documentTitle="Antrag"
+        ydoc={doc}
+        edits={edits}
+        docs={{}}
+        readOnly
+      >
+        {null}
+      </PdfChatProvider>
+    );
+    const readerAdapter = captured.adapter as unknown as typeof adapter;
+    expect(readerAdapter.getTools(true).customEnabledTools.edit_current_pdf).toBe(false);
+    cleanup();
+    render(
+      <PdfChatProvider
+        documentId="d1"
+        userId="1"
+        userName="A"
+        documentTitle="Antrag"
+        ydoc={doc}
+        edits={edits}
+        docs={{}}
+        readOnly={false}
+      >
+        {null}
+      </PdfChatProvider>
+    );
     const ctx = await adapter.getRequestContext();
     expect(ctx.currentDocument.title).toBe('Antrag');
     const md = ctx.currentDocument.markdown;
