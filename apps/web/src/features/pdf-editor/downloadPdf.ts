@@ -41,7 +41,7 @@ export function exportWarningMessages(w: PdfExportWarnings): string[] {
 /** An export refusal whose message is German copy the page can show as-is. */
 export class PdfExportError extends Error {}
 
-export const BUSY_MESSAGE =
+const BUSY_MESSAGE =
   'Gerade werden viele PDFs erstellt. Bitte versuch es in ein paar Sekunden noch einmal.';
 
 const tooManyRedactedMessage = (limit: number) =>
