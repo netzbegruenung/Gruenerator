@@ -32,7 +32,8 @@ function anchorKind(label: string, base: 'text' | 'checkbox'): FieldKind {
 }
 
 /**
- * A page with fewer anchors than this is not a form page: a lone hit is a stray line of text,
+ * A page with fewer anchors (with an empty box, not text, where the value goes) than this is
+ * not a form page: a lone hit is a stray line of text,
  * and an ordinary text document must open in Bearbeiten, not as a "form".
  */
 const MIN_ANCHORS_PER_PAGE = 2;
@@ -76,7 +77,9 @@ export async function detectFields(bytes: Buffer, pages: PdfPageRef[]): Promise<
 
   const found = await detectAnchorFields(bytes);
   const countByPage = new Map<number, number>();
-  for (const a of found) countByPage.set(a.box.page, (countByPage.get(a.box.page) ?? 0) + 1);
+  for (const a of found) {
+    if (a.emptyBelow) countByPage.set(a.box.page, (countByPage.get(a.box.page) ?? 0) + 1);
+  }
   const anchors = found.filter((a) => (countByPage.get(a.box.page) ?? 0) >= MIN_ANCHORS_PER_PAGE);
   const perPage = new Map<number, number>();
   const fields: PdfFieldDef[] = [];
