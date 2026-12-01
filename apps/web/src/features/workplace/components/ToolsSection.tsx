@@ -190,20 +190,23 @@ export function OfficeActionPill({
   icon: Icon,
   title,
   active,
+  disabled,
   onClick,
 }: {
   styleKey: string;
   icon: IconType;
   title: string;
   active?: boolean;
+  disabled?: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       aria-pressed={active}
+      disabled={disabled}
       onClick={onClick}
-      className={`${OFFICE_PILL_BASE} ${getToolTheme(styleKey)?.tile ?? 'bg-grey-50 dark:bg-grey-800/40'} ${active ? 'ring-2 ring-inset ring-foreground dark:ring-white' : ''}`}
+      className={`${OFFICE_PILL_BASE} ${getToolTheme(styleKey)?.tile ?? 'bg-grey-50 dark:bg-grey-800/40'} ${active ? 'ring-2 ring-inset ring-foreground dark:ring-white' : ''} disabled:cursor-default disabled:opacity-60`}
     >
       <OfficePillInner styleKey={styleKey} Icon={Icon} title={title} />
     </button>
