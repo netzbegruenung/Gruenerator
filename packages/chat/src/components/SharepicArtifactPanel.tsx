@@ -2,8 +2,8 @@
 
 import { SOCIAL_PLATFORM_INFO } from '@gruenerator/contracts';
 import { Button } from '@gruenerator/ui';
-import { ExternalLink, Loader2, Share } from 'lucide-react';
-import { useEffect, useMemo } from 'react';
+import { ExternalLink, Loader2, Play, Share } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { useSharepicArtifact } from '../hooks/useSharepicArtifact';
 import { useSliderDeckArtifact } from '../hooks/useSliderDeckArtifact';
@@ -15,6 +15,7 @@ import {
   ArtifactPanelHeader,
   type ArtifactPanelAction,
 } from './artifact-panel/ArtifactPanelHeader';
+import { SlideshowOverlay } from './artifact-panel/SlideshowOverlay';
 import { useArtifactSwitcherMenu } from './artifact-panel/ArtifactSwitcherMenu';
 import { sharepicHeading } from './artifact-panel/panelKind';
 import { PanelStage, STAGE_IMAGE_CLASS, VersionChip } from './artifact-panel/PanelStage';
@@ -343,6 +344,7 @@ function DeckPanelInner({
     renderError,
     isExporting,
     slideCount,
+    renderSlide,
     selectedIndex,
     selectSlide,
     slideThumbnail,
@@ -358,7 +360,15 @@ function DeckPanelInner({
     canvasId,
   } = useSliderDeckArtifact(variant);
   const deckHeading = sharepicHeading(active, 'Karussell');
-  const canvasActions = useCanvasActions(canvasId, deckHeading.title, openInStudio);
+  const [presenting, setPresenting] = useState(false);
+  const baseActions = useCanvasActions(canvasId, deckHeading.title, openInStudio);
+  const canvasActions: ArtifactPanelAction[] =
+    slideCount >= 2
+      ? [
+          { id: 'present', label: 'Abspielen', icon: Play, onSelect: () => setPresenting(true) },
+          ...baseActions,
+        ]
+      : baseActions;
 
   useEffect(() => {
     requestThumbnails();
@@ -447,6 +457,14 @@ function DeckPanelInner({
           </>
         )}
       </PanelStage>
+      {presenting && (
+        <SlideshowOverlay
+          slideCount={slideCount}
+          renderSlide={renderSlide}
+          startIndex={selectedIndex}
+          onClose={() => setPresenting(false)}
+        />
+      )}
     </aside>
   );
 }
