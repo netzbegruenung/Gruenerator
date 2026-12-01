@@ -208,6 +208,7 @@ describe('access', () => {
         skippedUnconfirmed: 3,
         skippedFields: [{ fieldId: 'a', reason: 'x' }],
         droppedChars: 2,
+        droppedComments: 4,
       },
     });
     const exp = await call(`/${DOC_ID}/export`, 'viewer1');
@@ -217,6 +218,7 @@ describe('access', () => {
     expect(exp.headers.get('x-skipped-unconfirmed')).toBe('3');
     expect(exp.headers.get('x-skipped-fields')).toBe('1');
     expect(exp.headers.get('x-dropped-chars')).toBe('2');
+    expect(exp.headers.get('x-dropped-comments')).toBe('4');
     // Only the init state exists: the export renders the seeded values.
     expect(renderEditedPdf.mock.calls[0][0].edits.pages[0].id).toBe(PAGE_ID);
   });
@@ -235,7 +237,7 @@ describe('access', () => {
     repo.getPdfDocument.mockResolvedValue({ ...doc, title: "Antrag (1)! o'brien \ud800" });
     renderEditedPdf.mockResolvedValue({
       bytes: Buffer.from('%PDF-out'),
-      warnings: { skippedUnconfirmed: 0, skippedFields: [], droppedChars: 0 },
+      warnings: { skippedUnconfirmed: 0, skippedFields: [], droppedChars: 0, droppedComments: 0 },
     });
     const exp = await call(`/${DOC_ID}/export`, 'owner');
     expect(exp.status).toBe(200);
@@ -268,6 +270,60 @@ describe('export', () => {
   });
 });
 
+describe('export comments', () => {
+  const C = (n: number) => `33333333-3333-4333-8333-${String(n).padStart(12, '0')}`;
+  const base = {
+    pageId: PAGE_ID,
+    x: 5,
+    y: 6,
+    authorId: null,
+    createdAt: '2026-12-01T10:00:00.000Z',
+  };
+  beforeEach(() => {
+    const d = new Y.Doc();
+    seedPdfYdoc(d, {
+      v: 1,
+      pages: [{ id: PAGE_ID, source: 'src1', index: 0, rotation: 0, width: 100, height: 100 }],
+      items: [],
+      fields: [],
+      fieldStates: {},
+      signatures: {},
+    });
+    loadYjsDoc.mockResolvedValue(d);
+    renderEditedPdf.mockResolvedValue({
+      bytes: Buffer.from('%PDF'),
+      warnings: { skippedUnconfirmed: 0, skippedFields: [], droppedChars: 0, droppedComments: 0 },
+    });
+    repo.listPdfComments.mockResolvedValue([
+      { ...base, id: C(1), parentId: null, authorName: 'Anna', body: 'offen', resolved: false },
+      { ...base, id: C(2), parentId: C(1), authorName: null, body: 'Antwort', resolved: false },
+      { ...base, id: C(3), parentId: null, authorName: 'Ben', body: 'erledigt', resolved: true },
+    ]);
+  });
+
+  it('passes no comments without the query', async () => {
+    await call(`/${DOC_ID}/export`, 'owner');
+    expect(renderEditedPdf.mock.calls.at(-1)?.[0].comments).toEqual([]);
+    await call(`/${DOC_ID}/export?comments=yes`, 'owner');
+    expect(renderEditedPdf.mock.calls.at(-1)?.[0].comments).toEqual([]);
+  });
+
+  it('passes unresolved top-level comments with their replies for comments=1', async () => {
+    await call(`/${DOC_ID}/export?comments=1`, 'owner');
+    expect(renderEditedPdf.mock.calls.at(-1)?.[0].comments).toEqual([
+      {
+        pageId: PAGE_ID,
+        x: 5,
+        y: 6,
+        body: 'offen',
+        authorName: 'Anna',
+        createdAt: '2026-12-01T10:00:00.000Z',
+        replies: [{ body: 'Antwort', authorName: null, createdAt: '2026-12-01T10:00:00.000Z' }],
+      },
+    ]);
+  });
+});
+
 describe('export work limits', () => {
   const seeded = () => {
     const d = new Y.Doc();
@@ -281,7 +337,12 @@ describe('export work limits', () => {
     });
     return d;
   };
-  const noWarnings = { skippedUnconfirmed: 0, skippedFields: [], droppedChars: 0 };
+  const noWarnings = {
+    skippedUnconfirmed: 0,
+    skippedFields: [],
+    droppedChars: 0,
+    droppedComments: 0,
+  };
 
   it('answers 503 with Retry-After when two exports are already running', async () => {
     loadYjsDoc.mockImplementation(async () => seeded());

@@ -40,27 +40,44 @@ describe('downloadPdf errors', () => {
 describe('exportWarningMessages', () => {
   it('uses the singular for one item', () => {
     expect(
-      exportWarningMessages({ skippedUnconfirmed: 1, skippedFields: 1, droppedChars: 1 })
+      exportWarningMessages({
+        skippedUnconfirmed: 1,
+        skippedFields: 1,
+        droppedChars: 1,
+        droppedComments: 1,
+      })
     ).toEqual([
       '1 Feld ist nicht im PDF, weil seine Position noch nicht geprüft ist.',
       '1 Wert konnte nicht ins PDF übernommen werden.',
       '1 Zeichen kann die Schrift nicht darstellen; es fehlt im PDF.',
+      '1 Kommentar lag in einem geschwärzten Bereich und fehlt im PDF.',
     ]);
   });
 
   it('uses the plural for several', () => {
     expect(
-      exportWarningMessages({ skippedUnconfirmed: 2, skippedFields: 3, droppedChars: 4 })
+      exportWarningMessages({
+        skippedUnconfirmed: 2,
+        skippedFields: 3,
+        droppedChars: 4,
+        droppedComments: 2,
+      })
     ).toEqual([
       '2 Felder sind nicht im PDF, weil ihre Position noch nicht geprüft ist.',
       '3 Werte konnten nicht ins PDF übernommen werden.',
       '4 Zeichen kann die Schrift nicht darstellen; sie fehlen im PDF.',
+      '2 Kommentare lagen in einem geschwärzten Bereich und fehlen im PDF.',
     ]);
   });
 
   it('says nothing when nothing was skipped', () => {
     expect(
-      exportWarningMessages({ skippedUnconfirmed: 0, skippedFields: 0, droppedChars: 0 })
+      exportWarningMessages({
+        skippedUnconfirmed: 0,
+        skippedFields: 0,
+        droppedChars: 0,
+        droppedComments: 0,
+      })
     ).toEqual([]);
   });
 });

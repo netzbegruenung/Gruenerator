@@ -8,7 +8,14 @@ import {
 import { lazyWithRetry, useUpdateDocument } from '@gruenerator/docs';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { EditorTopBar } from '@gruenerator/shared/components/EditorTopBar';
-import { Button, Skeleton } from '@gruenerator/ui';
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  Skeleton,
+} from '@gruenerator/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiCornerUpLeft, FiCornerUpRight, FiDownload, FiShare2, FiX } from 'react-icons/fi';
@@ -36,7 +43,7 @@ import {
   SIDEBAR_TABS,
   type SidebarPanelId,
 } from './sidebarPanels';
-import { useCommentsSync } from './useComments';
+import { useComments, useCommentsSync } from './useComments';
 import { usePdfAwareness } from './usePdfAwareness';
 import { usePdfCollab } from './usePdfCollab';
 import { usePdfEdits } from './usePdfEdits';
@@ -93,6 +100,7 @@ export default function PdfEditorPage() {
   const remotes = usePdfAwareness(provider, focusedFieldId);
   useEffect(() => useFillStore.getState().setRemotes(remotes), [remotes]);
   useCommentsSync(id);
+  const hasOpenComments = (useComments(id).data ?? []).some((c) => !c.resolved);
 
   const mode = usePdfUiStore((s) => s.mode);
   const tool = usePdfUiStore((s) => s.tool);
@@ -203,15 +211,20 @@ export default function PdfEditorPage() {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [readOnly, undo, redo]);
-  const handleDownload = useCallback(async () => {
-    const { toast } = await import('sonner');
-    try {
-      const warnings = await downloadPdf(id, title);
-      for (const message of exportWarningMessages(warnings)) toast.warning(message);
-    } catch (error) {
-      toast.error(error instanceof PdfExportError ? error.message : 'Herunterladen fehlgeschlagen');
-    }
-  }, [id, title]);
+  const handleDownload = useCallback(
+    async (withComments = false) => {
+      const { toast } = await import('sonner');
+      try {
+        const warnings = await downloadPdf(id, title, { withComments });
+        for (const message of exportWarningMessages(warnings)) toast.warning(message);
+      } catch (error) {
+        toast.error(
+          error instanceof PdfExportError ? error.message : 'Herunterladen fehlgeschlagen'
+        );
+      }
+    },
+    [id, title]
+  );
 
   const renderPageOverlays = useMemo(
     () => (edits ? createPageOverlayRenderer({ ydoc, edits, readOnly }) : undefined),
@@ -316,15 +329,38 @@ export default function PdfEditorPage() {
                 <FiShare2 />
               </button>
             )}
-            <button
-              type="button"
-              className={`glass-btn ${allFieldsDone ? 'pdfe-download-primary' : ''}`}
-              onClick={() => void handleDownload()}
-              aria-label="Herunterladen"
-              title="Herunterladen"
-            >
-              <FiDownload />
-            </button>
+            {hasOpenComments ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className={`glass-btn ${allFieldsDone ? 'pdfe-download-primary' : ''}`}
+                    aria-label="Herunterladen"
+                    title="Herunterladen"
+                  >
+                    <FiDownload />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => void handleDownload()}>
+                    Herunterladen
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void handleDownload(true)}>
+                    Mit Kommentaren herunterladen
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <button
+                type="button"
+                className={`glass-btn ${allFieldsDone ? 'pdfe-download-primary' : ''}`}
+                onClick={() => void handleDownload()}
+                aria-label="Herunterladen"
+                title="Herunterladen"
+              >
+                <FiDownload />
+              </button>
+            )}
           </>
         }
       />

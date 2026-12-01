@@ -28,6 +28,7 @@ import {
 
 import { fillFormFields } from '../pdfForm/pdfFormService.js';
 
+import { addCommentAnnotations, type ExportComment } from './commentAnnotations.js';
 import { type RedactRect, redactPage } from './redactPages.js';
 
 import type {
@@ -47,6 +48,8 @@ export interface RenderInput {
   edits: PdfEdits;
   loadSource: (id: string) => Promise<Buffer>;
   loadImage: (imageId: string) => Promise<{ bytes: Buffer; mime: string }>;
+  /** Open comments to write as annotations; empty = none. */
+  comments: ExportComment[];
 }
 
 /** Top-left box in the unrotated frame -> pdf-lib's bottom-left origin. */
@@ -358,12 +361,14 @@ export interface RenderWarnings {
   skippedUnconfirmed: number;
   skippedFields: Array<{ fieldId: string; reason: string }>;
   droppedChars: number;
+  /** Comments left out because their point lies inside a redaction of their page. */
+  droppedComments: number;
 }
 
 export async function renderEditedPdf(
   input: RenderInput
 ): Promise<{ bytes: Buffer; warnings: RenderWarnings }> {
-  const { edits, loadSource, loadImage } = input;
+  const { edits, loadSource, loadImage, comments } = input;
   const refById = new Map(edits.pages.map((p) => [p.id, p]));
   const fieldById = new Map(edits.fields.map((f) => [f.id, f]));
   const skippedFields: RenderWarnings['skippedFields'] = [];
@@ -609,8 +614,31 @@ export async function renderEditedPdf(
   );
   for (const page of finished) finalDoc.addPage(page);
 
+  // Comments go on the FINAL pages (a rasterized page carries them too). One whose point lies
+  // inside a redact rect of its page would point at removed content: dropped and counted.
+  let droppedComments = 0;
+  for (const [i, ref] of edits.pages.entries()) {
+    const rects = items.flatMap((it) =>
+      it.type === 'redact' && it.pageId === ref.id ? it.rects : []
+    );
+    const kept = comments.filter((c) => {
+      if (c.pageId !== ref.id) return false;
+      const hidden = rects.some(
+        (r) => c.x >= r.x && c.x <= r.x + r.w && c.y >= r.y && c.y <= r.y + r.h
+      );
+      if (hidden) droppedComments++;
+      return !hidden;
+    });
+    addCommentAnnotations(finished[i], kept, ref);
+  }
+
   return {
     bytes: Buffer.from(await finalDoc.save()),
-    warnings: { skippedUnconfirmed, skippedFields, droppedChars: fonts.dropped },
+    warnings: {
+      skippedUnconfirmed,
+      skippedFields,
+      droppedChars: fonts.dropped,
+      droppedComments,
+    },
   };
 }
