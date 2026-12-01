@@ -135,6 +135,29 @@ describe('redactPage', () => {
     expect(await textItems(covered)).toBe(0);
   });
 
+  it('normalizes a CropBox inherited from /Pages into the page frame', async () => {
+    const pdf = await PDFDocument.create();
+    const font = await pdf.embedFont(StandardFonts.Helvetica);
+    const page = pdf.addPage([600, 800]);
+    page.drawText('GEHEIM', { x: 100, y: 700, size: 30, font });
+    pdf.catalog.Pages().set(PDFName.of('CropBox'), pdf.context.obj([50, 50, 550, 750]));
+    const out = await redactPage(Buffer.from(await pdf.save()), [], 72);
+    const outPage = (await PDFDocument.load(out)).getPage(0);
+    expect(outPage.getSize()).toEqual({ width: 500, height: 700 });
+    // with a covering rect: text at frame x 50.., baseline y 700-50=650 from bottom -> top-left y 50..
+    const covered = await redactPage(
+      Buffer.from(await pdf.save()),
+      [{ x: 40, y: 20, w: 200, h: 50 }],
+      72
+    );
+    const img = await renderPng(covered);
+    expect(img.w).toBe(500);
+    expect(img.h).toBe(700);
+    // text is at top-left y ~ 20..50 (frame), fully black now
+    expect(darkPixels(img, 50, 25, 100, 20, 8)).toBe(100 * 20);
+    expect(await textItems(covered)).toBe(0);
+  });
+
   it('blacks out under /Rotate 90 in unrotated space and keeps the rotation', async () => {
     const src = await buildPdf({ rotate: 90 });
     const out = await redactPage(src, [RECT], 72);
