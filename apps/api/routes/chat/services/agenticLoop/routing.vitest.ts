@@ -1141,6 +1141,7 @@ describe('isEditToolEnabled', () => {
 describe('resolveEditorSurfaceKind', () => {
   it('maps each dedicated editor agent to its surface', () => {
     expect(resolveEditorSurfaceKind('gruenerator-sheets-editor', undefined)).toBe('sheet');
+    expect(resolveEditorSurfaceKind('gruenerator-pdf-editor', undefined)).toBe('pdf');
     expect(resolveEditorSurfaceKind('gruenerator-presentations-editor', undefined)).toBe(
       'presentation'
     );
