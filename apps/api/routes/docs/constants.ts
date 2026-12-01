@@ -20,6 +20,13 @@ export const DOCS_ONLY_SUBTYPES = COLLAB_SUBTYPES.filter(
 );
 
 /**
+ * What `GET /docs?include=pdf` lists: the docs-only subtypes plus PDFs. Opt-in
+ * (F0): shipped app binaries call `/docs` without `include` and must keep getting
+ * exactly DOCS_ONLY_SUBTYPES, which also guards update/trash and stays unchanged.
+ */
+export const DOCS_LIST_WITH_PDF_SUBTYPES = [...DOCS_ONLY_SUBTYPES, 'pdf'];
+
+/**
  * The user's own "office" content for recall — docs, boards, sheets,
  * presentations (everything except `canvas`, which is the sharepic surface with
  * its own gallery). Broader than DOCS_ONLY_SUBTYPES because recall wants boards.

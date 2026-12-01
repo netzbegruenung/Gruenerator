@@ -9,10 +9,11 @@ type AppRouter = ReturnType<typeof useRouter>;
  * `/docs` (docs + sheets + presentations, distinguished by document_subtype),
  * `/api/boards`, and `/api/canvas`. Every kind opens the embedded web editor
  * through `web-viewer`, which is why their screens are one-line redirects.
+ * PDFs (`/docs?include=pdf`) open the same way, in the web PDF-Editor.
  * (`doc` and `presentation` ran natively before, see `doc-editor.tsx` and
  * `slide-viewer.tsx`.)
  */
-export type OfficeKind = 'doc' | 'sheet' | 'presentation' | 'board' | 'canvas';
+export type OfficeKind = 'doc' | 'sheet' | 'presentation' | 'pdf' | 'board' | 'canvas';
 
 export interface OfficeItem {
   id: string;
@@ -40,6 +41,7 @@ export function isDocFamily(kind: OfficeKind): boolean {
 export function kindFromSubtype(subtype?: string): OfficeKind {
   if (subtype === 'sheets') return 'sheet';
   if (subtype === 'presentations') return 'presentation';
+  if (subtype === 'pdf') return 'pdf';
   return 'doc';
 }
 
@@ -49,6 +51,8 @@ export function officeIconFor(kind: OfficeKind): IoniconsIconName {
       return 'grid';
     case 'presentation':
       return 'easel';
+    case 'pdf':
+      return 'document';
     case 'board':
       return 'albums';
     case 'canvas':
@@ -68,6 +72,13 @@ export function pushOfficeItem(router: AppRouter, item: OfficeItem): void {
       break;
     case 'presentation':
       router.push({ pathname: '/(fullscreen)/slide-viewer', params });
+      break;
+    case 'pdf':
+      // No native screen: straight into the web editor, as `doc-editor` redirects.
+      router.push({
+        pathname: '/(fullscreen)/web-viewer',
+        params: { path: `/office/${item.id}`, title: item.title || 'PDF' },
+      });
       break;
     case 'board':
       router.push({ pathname: '/(fullscreen)/board-viewer', params });
