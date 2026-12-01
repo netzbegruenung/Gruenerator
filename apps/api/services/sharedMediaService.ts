@@ -1,7 +1,6 @@
 import crypto from 'crypto';
 import fs from 'fs/promises';
 import path from 'path';
-import { fileURLToPath } from 'url';
 
 import { type ReopenEditor, type ShareStatus, type StoredMediaType } from '@gruenerator/contracts';
 import {
@@ -19,6 +18,7 @@ import { stripDataUrlPrefix } from '@gruenerator/shared/utils';
 import { encode as encodeBlurhash } from 'blurhash';
 import sharp from 'sharp';
 
+import { uploadsPath } from '../config/uploadsRoot.js';
 import { type SharedMedia } from '../database/schema/media.js';
 import { type PostgresService, getPostgresInstance } from '../database/services/PostgresService.js';
 import { reportBackgroundError } from '../utils/reportBackgroundError.js';
@@ -54,10 +54,7 @@ import type {
   MimeToExtensionMap,
 } from '../types/media.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-const SHARED_MEDIA_PATH = path.join(__dirname, '../uploads/shared-media');
+const SHARED_MEDIA_PATH = uploadsPath('shared-media');
 const SHARED_MEDIA_PATH_RESOLVED = path.resolve(SHARED_MEDIA_PATH);
 const THUMBNAIL_SIZE = 400;
 

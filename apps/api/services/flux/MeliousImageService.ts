@@ -15,6 +15,7 @@
 import fs from 'fs';
 import path from 'path';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { recordOperation } from '../usage/UsageTrackingService.js';
 
 import type {
@@ -120,7 +121,7 @@ class MeliousImageService {
   private async storeImage(base64: string, extension: string): Promise<DownloadResult> {
     const now = new Date();
     const today = now.toISOString().split('T')[0]!;
-    const baseDir = path.join(process.cwd(), 'uploads', 'flux', 'results', today);
+    const baseDir = uploadsPath('flux', 'results', today);
     const filename = `melious_image_${now.toISOString().replace(/[:.]/g, '-')}.${extension}`;
     const filePath = path.join(baseDir, filename);
     fs.mkdirSync(baseDir, { recursive: true });
