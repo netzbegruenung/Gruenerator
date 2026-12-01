@@ -17,6 +17,7 @@ import express, {
 import multer from 'multer';
 
 import { loadLiveYjsDoc } from '../../services/docs/liveYjsDoc.js';
+import { type ExportComment } from '../../services/pdfEditor/commentAnnotations.js';
 import { withExportSlot } from '../../services/pdfEditor/exportGate.js';
 import { detectFields } from '../../services/pdfEditor/fieldDetection.js';
 import {
@@ -24,7 +25,11 @@ import {
   PdfUploadError,
   type NormalizedPage,
 } from '../../services/pdfEditor/normalizePdf.js';
-import { addSource, createPdfDocument } from '../../services/pdfEditor/pdfDocumentRepository.js';
+import {
+  addSource,
+  createPdfDocument,
+  listPdfComments,
+} from '../../services/pdfEditor/pdfDocumentRepository.js';
 import { readImage, readSource, writeImage } from '../../services/pdfEditor/pdfStorage.js';
 import {
   MAX_REDACTED_PAGES,
@@ -208,6 +213,24 @@ function isEnoent(error: unknown): boolean {
   return (error as NodeJS.ErrnoException)?.code === 'ENOENT';
 }
 
+/** Unresolved top-level comments with their replies, oldest first. */
+async function loadExportComments(documentId: string): Promise<ExportComment[]> {
+  const all = await listPdfComments(documentId);
+  return all
+    .filter((c) => c.parentId === null && !c.resolved)
+    .map((c) => ({
+      pageId: c.pageId,
+      x: c.x,
+      y: c.y,
+      body: c.body,
+      authorName: c.authorName,
+      createdAt: c.createdAt,
+      replies: all
+        .filter((r) => r.parentId === c.id)
+        .map((r) => ({ body: r.body, authorName: r.authorName, createdAt: r.createdAt })),
+    }));
+}
+
 export const pdfEditorFilesRouter = express.Router();
 
 // POST /api/pdf-documents — new document from an uploaded PDF.
@@ -346,6 +369,7 @@ pdfEditorFilesRouter.get(
       if (read.dropped > 0) {
         log.warn(`Export of ${doc.id}: ${read.dropped} unreadable Yjs entries were dropped`);
       }
+      const comments = req.query.comments === '1' ? await loadExportComments(doc.id) : [];
       let rendered: Awaited<ReturnType<typeof renderEditedPdf>> | 'busy';
       try {
         rendered = await withExportSlot(() =>
@@ -353,6 +377,7 @@ pdfEditorFilesRouter.get(
             edits: read.edits,
             loadSource: (sourceId) => readSource(doc.id, sourceId),
             loadImage: (imageId) => readImage(doc.id, imageId),
+            comments,
           })
         );
       } catch (error) {
@@ -376,6 +401,7 @@ pdfEditorFilesRouter.get(
       res.setHeader('X-Skipped-Unconfirmed', String(warnings.skippedUnconfirmed));
       res.setHeader('X-Skipped-Fields', String(warnings.skippedFields.length));
       res.setHeader('X-Dropped-Chars', String(warnings.droppedChars));
+      res.setHeader('X-Dropped-Comments', String(warnings.droppedComments));
       res.send(rendered.bytes);
     } catch (error) {
       next(error);
