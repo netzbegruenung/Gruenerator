@@ -9,7 +9,7 @@ import { Button } from '@gruenerator/ui';
 import { useState } from 'react';
 
 import { useChatConfigStore } from '../../stores/chatConfigStore';
-import { applySharepicUpdate } from '../../stores/sharepicLiveStore';
+import { applySharepicUpdate, useSharepicLiveStore } from '../../stores/sharepicLiveStore';
 
 export type QuickEditMode = 'text' | 'background';
 
@@ -72,6 +72,8 @@ export function QuickEditPanel({
       if (result.ok) {
         // The route answers for the canvas; this panel knows the variant.
         applySharepicUpdate({ ...result.event, variantId });
+        // The mark pointed into the version that was just replaced.
+        useSharepicLiveStore.getState().setMarkedRegion(null);
         onClose();
       } else {
         setError(result.error);

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useChatConfigStore } from '../stores/chatConfigStore';
@@ -117,6 +117,33 @@ describe('SharepicArtifactPanel', () => {
     expect(screen.getByRole('button', { name: /Hintergrund tauschen/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Text bearbeiten/ }));
     expect(screen.getByRole('button', { name: 'Übernehmen' })).toBeInTheDocument();
+    useChatConfigStore.setState({ applySharepicOps: undefined });
+  });
+
+  it('disables the quick edits while an older version is viewed', () => {
+    useChatConfigStore.setState({ applySharepicOps: vi.fn() });
+    Object.assign(sharepicState, { headVersion: 3, viewVersion: 2, showStepper: true });
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, canvasType: 'dreizeilen' });
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getByRole('button', { name: /Text bearbeiten/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Hintergrund tauschen/ })).toBeDisabled();
+    useChatConfigStore.setState({ applySharepicOps: undefined });
+  });
+
+  it('carries no quick-edit draft over to another variant', () => {
+    useChatConfigStore.setState({ applySharepicOps: vi.fn() });
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, canvasType: 'dreizeilen' });
+    render(<SharepicArtifactPanel />);
+    fireEvent.click(screen.getByRole('button', { name: /Text bearbeiten/ }));
+    fireEvent.change(screen.getAllByRole('textbox')[0]!, { target: { value: 'Entwurf' } });
+    act(() => {
+      useSharepicLiveStore
+        .getState()
+        .setActiveVariant({ ...base, variantId: 'other', canvasType: 'dreizeilen' });
+    });
+    // No draft of the old variant survives on the new one.
+    expect(screen.queryByDisplayValue('Entwurf')).toBeNull();
     useChatConfigStore.setState({ applySharepicOps: undefined });
   });
 
