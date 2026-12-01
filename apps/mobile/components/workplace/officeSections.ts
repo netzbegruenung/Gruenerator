@@ -14,6 +14,7 @@ export const OFFICE_SECTIONS: readonly { kind: SectionKind; title: string }[] = 
   { kind: 'doc', title: 'Dokumente' },
   { kind: 'sheet', title: 'Tabellen' },
   { kind: 'presentation', title: 'Präsentationen' },
+  { kind: 'pdf', title: 'PDF' },
   { kind: 'board', title: 'Boards' },
 ];
 
@@ -27,10 +28,11 @@ export function toRecentItem(item: OfficeItem): RecentItem {
     id: item.id,
     title: item.title,
     date: item.updatedAt,
-    type: item.kind === 'sheet' ? 'doc' : item.kind,
+    type: item.kind === 'sheet' || item.kind === 'pdf' ? 'doc' : item.kind,
     href: '',
     // What `/recent-activity` sends for a sheet, so both feeds pick its table card.
     ...(item.kind === 'sheet' && { documentType: 'sheets' }),
+    ...(item.kind === 'pdf' && { documentType: 'pdf' }),
     ...(item.preview != null && { content: item.preview }),
     ...(item.thumbnailUrl != null && { thumbnailUrl: item.thumbnailUrl }),
     ...(item.boardType != null && { boardType: item.boardType }),
@@ -44,6 +46,7 @@ export function groupOfficeItems(items: OfficeItem[]): Record<SectionKind, Offic
     doc: [],
     sheet: [],
     presentation: [],
+    pdf: [],
     board: [],
   };
   for (const item of items) {
