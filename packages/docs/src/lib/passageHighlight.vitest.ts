@@ -1,13 +1,26 @@
 // @vitest-environment jsdom
-import { Editor } from '@tiptap/core';
-import { Bold } from '@tiptap/extension-bold';
-import { Document } from '@tiptap/extension-document';
-import { Paragraph } from '@tiptap/extension-paragraph';
-import { Text } from '@tiptap/extension-text';
+import { Editor, Mark, Node } from '@tiptap/core';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { highlightPassages } from './passageHighlight';
+
+// Minimal schema from @tiptap/core alone — the extension packages are not
+// dependencies of this package.
+const Document = Node.create({ name: 'doc', topNode: true, content: 'block+' });
+const Paragraph = Node.create({
+  name: 'paragraph',
+  group: 'block',
+  content: 'inline*',
+  parseHTML: () => [{ tag: 'p' }],
+  renderHTML: () => ['p', 0],
+});
+const Text = Node.create({ name: 'text', group: 'inline' });
+const Bold = Mark.create({
+  name: 'bold',
+  parseHTML: () => [{ tag: 'strong' }],
+  renderHTML: () => ['strong', 0],
+});
 
 type Part = string | [string, boolean];
 const p = (...parts: Part[]) => ({
