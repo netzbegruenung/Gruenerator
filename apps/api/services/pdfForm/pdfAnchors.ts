@@ -40,7 +40,7 @@ export interface AnchorField {
   emptyBelow: boolean;
 }
 
-interface TextItem {
+export interface TextItem {
   str: string;
   x: number;
   y: number;
@@ -122,7 +122,7 @@ function groupRows(items: TextItem[]): TextItem[][] {
     .map(([, row]) => row.sort((a, b) => a.x - b.x));
 }
 
-interface PageGeometry {
+export interface PageGeometry {
   width: number;
   height: number;
   items: TextItem[];
@@ -135,7 +135,7 @@ interface PageGeometry {
  * square images. `pdfOperations` consumes the transform matrix only to decide
  * spacing while joining items; anchor detection is all about that matrix.
  */
-async function readPage(
+export async function readPage(
   pdfjs: PdfjsModule,
   doc: PdfjsDocument,
   pageNo: number
@@ -355,13 +355,13 @@ export async function detectAnchorFields(bytes: Buffer): Promise<AnchorField[]> 
 
 // ── Minimal structural types for the untyped pdfjs legacy build ──────────────
 
-interface PdfjsModule {
+export interface PdfjsModule {
   OPS: Record<string, number>;
   getDocument(src: { data: Uint8Array; useSystemFonts?: boolean }): {
     promise: Promise<PdfjsDocument>;
   };
 }
-interface PdfjsDocument {
+export interface PdfjsDocument {
   numPages: number;
   getPage(n: number): Promise<PdfjsPage>;
 }

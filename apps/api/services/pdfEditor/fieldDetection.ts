@@ -65,7 +65,7 @@ export async function detectFields(bytes: Buffer, pages: PdfPageRef[]): Promise<
         id,
         origin: 'acroform',
         name: f.name,
-        label: f.name,
+        label: f.label,
         kind: ACRO_KIND[f.type],
         options: f.options,
         pageId: page.id,
