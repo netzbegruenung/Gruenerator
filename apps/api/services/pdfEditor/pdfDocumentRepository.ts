@@ -82,7 +82,7 @@ export async function createPdfDocument(input: {
 
 /** A trashed document is not found: the trash state is read in the same statement. */
 export async function getPdfDocument(id: string): Promise<PdfDocumentRow | null> {
-  const rows = await getPostgresInstance().query(
+  const rows = await getPostgresInstance().query<PdfDocumentRow>(
     `SELECT f.document_id, f.sources, f.updated_at,
             d.id, d.title, d.created_by, d.permissions, d.is_public, d.share_mode, d.share_permission
      FROM pdf_document_files f
@@ -92,7 +92,7 @@ export async function getPdfDocument(id: string): Promise<PdfDocumentRow | null>
        AND d.deleted_at IS NULL AND d.is_deleted = false`,
     [id]
   );
-  return (rows[0] as PdfDocumentRow | undefined) ?? null;
+  return rows[0] ?? null;
 }
 
 /** `'limit'` when the document already has `MAX_PDF_SOURCES` sources (or is gone/trashed). */

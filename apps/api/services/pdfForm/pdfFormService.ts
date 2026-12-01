@@ -18,7 +18,7 @@ import fontkit from '@cantoo/fontkit';
 
 import { createLogger } from '../../utils/logger.js';
 
-import type { PDFDocument, PDFFont } from '@cantoo/pdf-lib';
+import type { PDFDocument, PDFFont, PDFRef } from '@cantoo/pdf-lib';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -143,7 +143,8 @@ async function readWidgets(pdfDoc: PDFDocument, field: unknown): Promise<PdfForm
     if ((Number(w.dict.get(PDFName.of('F')) ?? 0) & ANNOT_HIDDEN) !== 0) continue;
 
     // Page: the widget's /P, else the page whose /Annots lists it.
-    const pRef = w.P();
+    // P() is typed `unknown` by the structural view of the widget above; it is a PDFRef or absent.
+    const pRef = w.P() as PDFRef | undefined;
     let pageIndex = pages.findIndex((p) => p.ref === pRef);
     if (pageIndex < 0) {
       pageIndex = pages.findIndex((p) => {
