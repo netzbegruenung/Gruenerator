@@ -40,4 +40,18 @@ describe('pdfEditsSchema', () => {
     expect(pdfEditsSchema.safeParse({ ...e, items: [redact(10, 0)] }).success).toBe(false);
     expect(pdfEditsSchema.safeParse({ ...e, items: [redact(0, 10)] }).success).toBe(false);
   });
+  it('keeps the valid rects of a redaction that also has a rect without area', () => {
+    const e = sampleEdits();
+    const item = {
+      type: 'redact' as const,
+      id: 'r1',
+      pageId: e.pages[0]!.id,
+      rects: [
+        { x: 0, y: 0, w: 10, h: 10 },
+        { x: 20, y: 20, w: 0, h: 5 },
+      ],
+    };
+    const parsed = pdfEditsSchema.parse({ ...e, items: [item] });
+    expect(parsed.items[0]).toMatchObject({ rects: [{ x: 0, y: 0, w: 10, h: 10 }] });
+  });
 });
