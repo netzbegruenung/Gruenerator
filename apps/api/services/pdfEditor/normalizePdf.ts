@@ -25,14 +25,37 @@ function snapRotation(angle: number): 0 | 90 | 180 | 270 {
   return (turns * 90) as 0 | 90 | 180 | 270;
 }
 
+/**
+ * Owner-password-only PDFs (common for authority forms: printing allowed, editing locked)
+ * open with the empty user password. A plain `load` rejects every encrypted file, so retry
+ * with `password: ''`; a file that needs a real user password throws 'NEEDS PASSWORD' there.
+ * The decrypted document still points at the old /Encrypt dictionary: drop it, or the saved
+ * bytes would be flagged as encrypted again (verified with pdf-lib 2.11).
+ */
+async function loadDecrypted(input: Buffer): Promise<PDFDocument> {
+  const encryptRef = (
+    await PDFDocument.load(input, { ignoreEncryption: true, updateMetadata: false })
+  ).context.trailerInfo.Encrypt;
+  const doc = await PDFDocument.load(input, { password: '', updateMetadata: false });
+  if (encryptRef) doc.context.delete(encryptRef);
+  return doc;
+}
+
 export async function normalizePdf(
   input: Buffer
 ): Promise<{ bytes: Buffer; pages: NormalizedPage[] }> {
   let doc: PDFDocument;
   try {
-    doc = await PDFDocument.load(input, { updateMetadata: false });
+    try {
+      doc = await PDFDocument.load(input, { updateMetadata: false });
+    } catch (error) {
+      if (!(error instanceof EncryptedPDFError)) throw error;
+      doc = await loadDecrypted(input);
+    }
   } catch (error) {
-    throw new PdfUploadError(error instanceof EncryptedPDFError ? 'encrypted' : 'unreadable');
+    const needsPassword =
+      error instanceof EncryptedPDFError || /NEEDS PASSWORD/i.test(String(error));
+    throw new PdfUploadError(needsPassword ? 'encrypted' : 'unreadable');
   }
 
   const pdfPages = doc.getPages();
