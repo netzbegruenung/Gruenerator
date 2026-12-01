@@ -35,6 +35,7 @@ export interface OfficeItem {
 
 /** Doc-family kinds live in `/docs` and support the share/delete actions menu. */
 export function isDocFamily(kind: OfficeKind): boolean {
+  // No 'pdf': the /docs update/trash routes only cover DOCS_ONLY_SUBTYPES; delete/share happen in the editor.
   return kind === 'doc' || kind === 'sheet' || kind === 'presentation';
 }
 
