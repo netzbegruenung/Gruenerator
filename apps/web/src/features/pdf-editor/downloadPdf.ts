@@ -1,5 +1,7 @@
 import { platformFetch } from '../../utils/platformFetch';
 
+import { pdfApiPath } from './pdfApiPath';
+
 export interface PdfExportWarnings {
   skippedUnconfirmed: number;
   skippedFields: number;
@@ -65,12 +67,15 @@ async function exportError(res: Response): Promise<Error> {
 export async function downloadPdf(
   documentId: string,
   title: string,
-  options: { withComments?: boolean } = {}
+  options: { withComments?: boolean; guest?: boolean } = {}
 ): Promise<PdfExportWarnings> {
-  const query = options.withComments ? '?comments=1' : '';
-  const res = await platformFetch(`/api/pdf-documents/${documentId}/export${query}`, {
-    credentials: 'include',
-  });
+  const query = options.withComments && !options.guest ? '?comments=1' : '';
+  const res = await platformFetch(
+    `${pdfApiPath(documentId, options.guest === true)}/export${query}`,
+    {
+      credentials: 'include',
+    }
+  );
   if (!res.ok) throw await exportError(res);
   const warnings = {
     skippedUnconfirmed: num(res, 'X-Skipped-Unconfirmed'),

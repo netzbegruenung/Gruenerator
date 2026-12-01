@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 
+import { useAuth } from '../../hooks/useAuth';
 import { isEmbedded } from '../../utils/platform';
 import { platformFetch } from '../../utils/platformFetch';
 
@@ -40,6 +41,7 @@ const EditorSkeleton = () => (
 export default function CollabDocRoute() {
   const { id } = useParams<{ id: string }>();
   const API_BASE = webAppDocsAdapter.getApiBaseUrl();
+  const { user, isAuthResolved } = useAuth({ lazy: true });
 
   const { data: docData, isLoading } = useQuery<Document | null>({
     queryKey: ['document', id],
@@ -60,17 +62,17 @@ export default function CollabDocRoute() {
   const subtype = docData?.document_subtype;
   // Canvas-Folien gehören in den Canvas-Editor; BlockNote würde den Y.Doc leer anzeigen.
   if (subtype === 'canvas') return <Navigate to={`/studio/canvas/${id}`} replace />;
+  // A PDF opened without a session is a public link: view and download only.
+  if (subtype === 'pdf' && !isAuthResolved) return <EditorSkeleton />;
   const Editor =
     subtype === 'sheets'
       ? SheetsEditorPage
       : subtype === 'presentations'
         ? PresentationsEditorPage
-        : subtype === 'pdf'
-          ? PdfEditorPage
-          : DocsEditorPage;
+        : DocsEditorPage;
   const editor = (
     <Suspense fallback={<EditorSkeleton />}>
-      <Editor />
+      {subtype === 'pdf' ? <PdfEditorPage mode={user ? 'member' : 'guest'} /> : <Editor />}
     </Suspense>
   );
   // Embedded, the route renders in `noChrome`, whose <main> only has a
