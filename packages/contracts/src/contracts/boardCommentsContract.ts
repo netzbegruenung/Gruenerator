@@ -143,7 +143,7 @@ export const boardCommentsContract = c.router(
     getCommentCounts: {
       method: 'GET',
       path: '/api/board-comments/:boardId/comment-counts',
-      pathParams: z.object({ boardId: z.string() }),
+      pathParams: z.object({ boardId: z.string().uuid() }),
       responses: {
         200: commentCountsResponseSchema,
         401: boardCommentErrorResponseSchema,

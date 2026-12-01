@@ -87,6 +87,7 @@ export function WhiteboardCommentPins({
   const [listOpen, setListOpen] = useState(false);
   const [listThread, setListThread] = useState<string | null>(null);
   const listButtonRef = useRef<HTMLButtonElement>(null);
+  const layerRef = useRef<HTMLDivElement>(null);
 
   // No elements read yet (no page, not synced): nothing can be called deleted.
   const orphanIds =
@@ -100,7 +101,9 @@ export function WhiteboardCommentPins({
 
   const close = useCallback(() => {
     setOpen((current) => {
-      current?.opener?.focus();
+      // The pin or button that opened it may be gone (element left the screen): fall back to the board.
+      if (current?.opener?.isConnected) current.opener.focus();
+      else layerRef.current?.closest<HTMLElement>('[role="application"]')?.focus();
       return null;
     });
   }, []);
@@ -118,11 +121,36 @@ export function WhiteboardCommentPins({
     if (rect) pins.push({ id, count, x: rect.x + rect.width, y: rect.y });
   }
 
-  const openRect = open ? overlay.elementScreenRect(open.elementId) : null;
+  // An element that is deleted or culled while its thread is open keeps the dialog where it was.
+  const [lastRect, setLastRect] = useState<{
+    elementId: string;
+    x: number;
+    y: number;
+    width: number;
+  } | null>(null);
+  const liveRect = open ? overlay.elementScreenRect(open.elementId) : null;
+  // Remember the position while the element is visible (state adjusted during render).
+  if (
+    open &&
+    liveRect &&
+    (lastRect?.elementId !== open.elementId ||
+      lastRect.x !== liveRect.x ||
+      lastRect.y !== liveRect.y ||
+      lastRect.width !== liveRect.width)
+  ) {
+    setLastRect({
+      elementId: open.elementId,
+      x: liveRect.x,
+      y: liveRect.y,
+      width: liveRect.width,
+    });
+  }
+  const openRect = liveRect ?? (open && lastRect?.elementId === open.elementId ? lastRect : null);
   const openCount = open ? (counts[open.elementId] ?? 0) : 0;
 
   return (
     <div
+      ref={layerRef}
       className="pointer-events-none absolute inset-0 overflow-hidden"
       data-testid="whiteboard-comment-layer"
     >

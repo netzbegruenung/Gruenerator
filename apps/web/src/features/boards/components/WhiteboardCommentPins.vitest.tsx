@@ -56,11 +56,11 @@ beforeAll(() => {
 
 function overlayFor(
   camera: { x: number; y: number; zoom: number },
-  selectedElementId: string | null = null
-): WhiteboardOverlayApi {
-  const rects: Record<string, { x: number; y: number; width: number; height: number }> = {
+  selectedElementId: string | null = null,
+  rects: Record<string, { x: number; y: number; width: number; height: number }> = {
     'sticky-1': { x: 100, y: 50, width: 80, height: 60 },
-  };
+  }
+): WhiteboardOverlayApi {
   return {
     camera,
     selectedElementId,
@@ -162,5 +162,32 @@ describe('WhiteboardCommentPins', () => {
     await waitFor(() => expect(screen.getByTestId('whiteboard-comment-layer')).toBeInTheDocument());
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByRole('button', { name: /Kommentare zu/ })).toBeNull();
+  });
+
+  it('follows an element that moves while the camera stays put', async () => {
+    stubServer({ 'sticky-1': 3 });
+    const camera = { x: 0, y: 0, zoom: 1 };
+    const { rerender } = render(overlayFor(camera));
+    const name = '3 Kommentare zu Haftnotiz „Idee“';
+    expect(await screen.findByRole('button', { name })).toHaveStyle({ left: '180px', top: '50px' });
+
+    rerender(
+      view(overlayFor(camera, null, { 'sticky-1': { x: 300, y: 200, width: 80, height: 60 } }))
+    );
+    expect(screen.getByRole('button', { name })).toHaveStyle({ left: '380px', top: '200px' });
+  });
+
+  it('keeps an open thread in place when its element leaves the screen', async () => {
+    stubServer({ 'sticky-1': 1 });
+    const { user: u, rerender } = render(overlayFor({ x: 0, y: 0, zoom: 1 }));
+    await u.click(await screen.findByRole('button', { name: '1 Kommentar zu Haftnotiz „Idee“' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Kommentare zu Haftnotiz „Idee“' });
+    const left = dialog.style.left;
+
+    rerender(view(overlayFor({ x: 0, y: 0, zoom: 1 }, null, {})));
+    const still = screen.getByRole('dialog', { name: 'Kommentare zu Haftnotiz „Idee“' });
+    expect(still.style.left).toBe(left);
+    await u.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
