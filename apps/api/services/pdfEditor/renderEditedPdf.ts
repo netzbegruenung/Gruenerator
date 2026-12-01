@@ -535,6 +535,11 @@ export async function renderEditedPdf(
     for (const [fieldId, sig] of signatures) {
       const field = fieldById.get(fieldId);
       if (!field || field.pageId !== ctx.ref.id) continue;
+      // A detected position is only written after the person confirmed it, signatures included.
+      if (field.origin === 'anchor' && !edits.fieldStates[fieldId]?.confirmed) {
+        skippedUnconfirmed++;
+        continue;
+      }
       try {
         await drawSignature(ctx, fonts, out, loadImage, imageCache, field, sig);
       } catch (error) {
