@@ -6,3 +6,4 @@
 export * from './mutations/transact';
 export * from './mutations/items';
 export * from './mutations/pages';
+export * from './mutations/fields';
