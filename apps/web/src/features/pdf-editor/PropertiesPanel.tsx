@@ -1,0 +1,232 @@
+import { type PdfItem } from '@gruenerator/contracts';
+
+import { duplicateItem, moveItemZ, removeItem, updateItem } from './mutations/items';
+import { usePdfItemUiStore, type PdfShapeKind } from './pdfItemUiStore';
+import { usePdfUiStore } from './pdfUiStore';
+
+import type { SidebarPanelProps } from './sidebarPanels';
+
+const SHAPE_LABELS: Record<PdfShapeKind, string> = {
+  rect: 'Rechteck',
+  ellipse: 'Ellipse',
+  line: 'Linie',
+  arrow: 'Pfeil',
+};
+
+const colorOf = (item: PdfItem): string | null => {
+  switch (item.type) {
+    case 'text':
+    case 'highlight':
+    case 'ink':
+      return item.color;
+    case 'shape':
+      return item.stroke;
+    default:
+      return null;
+  }
+};
+
+const section = 'flex flex-col gap-xs py-sm border-b border-grey-200 dark:border-grey-700';
+const heading = 'text-xs font-semibold uppercase tracking-wide text-grey-600 dark:text-grey-400';
+const control = 'glass-btn';
+
+/** Properties of the selected items (Variante C). */
+export function PropertiesPanel({ ydoc, edits, readOnly }: SidebarPanelProps) {
+  const selection = usePdfUiStore((s) => s.selection);
+  const setSelection = usePdfUiStore((s) => s.setSelection);
+  const setShapeKind = usePdfItemUiStore((s) => s.setShapeKind);
+  const items = edits.items.filter((i) => selection.includes(i.id));
+  const texts = items.filter((i): i is Extract<PdfItem, { type: 'text' }> => i.type === 'text');
+  const shapes = items.filter((i): i is Extract<PdfItem, { type: 'shape' }> => i.type === 'shape');
+  const colored = items.filter((i) => colorOf(i) !== null);
+  const stroked = items.filter((i) => i.type === 'ink' || i.type === 'shape');
+
+  if (items.length === 0) {
+    return (
+      <div data-pdfe-keep-selection className="p-md text-sm text-grey-600 dark:text-grey-400">
+        <p>Nichts ausgewählt. Klick ein Element auf der Seite an oder wähl oben ein Werkzeug.</p>
+      </div>
+    );
+  }
+
+  const apply = (fn: (item: PdfItem) => void) => items.forEach(fn);
+  const firstText = texts[0];
+
+  return (
+    <div data-pdfe-keep-selection className="px-md flex flex-col">
+      {texts.length > 0 && firstText && (
+        <section className={section} aria-labelledby="pdfe-prop-font">
+          <h3 id="pdfe-prop-font" className={heading}>
+            Schrift
+          </h3>
+          <div className="flex items-center gap-sm">
+            <select aria-label="Schriftart" disabled value="PT Sans" onChange={() => undefined}>
+              <option>PT Sans</option>
+            </select>
+            <input
+              type="number"
+              aria-label="Schriftgröße"
+              min={6}
+              max={96}
+              disabled={readOnly}
+              value={firstText.fontSize}
+              onChange={(e) => {
+                const size = Math.min(96, Math.max(6, Number(e.target.value) || 0));
+                if (size < 6) return;
+                texts.forEach((t) => updateItem(ydoc, t.id, { fontSize: size }));
+              }}
+              className="w-16"
+            />
+          </div>
+          <div className="flex gap-xs" role="group" aria-label="Textstil">
+            {(
+              [
+                ['bold', 'F', 'Fett'],
+                ['italic', 'K', 'Kursiv'],
+                ['underline', 'U', 'Unterstrichen'],
+              ] as const
+            ).map(([key, short, label]) => (
+              <button
+                key={key}
+                type="button"
+                className={`${control} ${firstText[key] ? 'active' : ''}`}
+                aria-pressed={firstText[key]}
+                aria-label={label}
+                disabled={readOnly}
+                onClick={() => {
+                  const next = !firstText[key];
+                  texts.forEach((t) => updateItem(ydoc, t.id, { [key]: next }));
+                }}
+              >
+                {short}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {colored.length > 0 && (
+        <section className={section}>
+          <label className={heading} htmlFor="pdfe-prop-color">
+            Farbe
+          </label>
+          <input
+            id="pdfe-prop-color"
+            type="color"
+            disabled={readOnly}
+            value={colorOf(colored[0]) ?? '#000000'}
+            onChange={(e) =>
+              colored.forEach((i) =>
+                updateItem(
+                  ydoc,
+                  i.id,
+                  i.type === 'shape' ? { stroke: e.target.value } : { color: e.target.value }
+                )
+              )
+            }
+          />
+        </section>
+      )}
+
+      {stroked.length > 0 && (
+        <section className={section}>
+          <label className={heading} htmlFor="pdfe-prop-width">
+            Stärke
+          </label>
+          <input
+            id="pdfe-prop-width"
+            type="number"
+            min={0.5}
+            max={20}
+            step={0.5}
+            disabled={readOnly}
+            value={stroked[0].type === 'ink' || stroked[0].type === 'shape' ? stroked[0].width : 1}
+            onChange={(e) => {
+              const width = Number(e.target.value);
+              if (!(width >= 0.5 && width <= 20)) return;
+              stroked.forEach((i) => updateItem(ydoc, i.id, { width }));
+            }}
+            className="w-16"
+          />
+        </section>
+      )}
+
+      {shapes.length > 0 && (
+        <section className={section}>
+          <label className={heading} htmlFor="pdfe-prop-shape">
+            Form
+          </label>
+          <select
+            id="pdfe-prop-shape"
+            disabled={readOnly}
+            value={shapes[0].shape}
+            onChange={(e) => {
+              const shape = e.target.value as PdfShapeKind;
+              setShapeKind(shape);
+              shapes.forEach((s) => updateItem(ydoc, s.id, { shape }));
+            }}
+          >
+            {(Object.keys(SHAPE_LABELS) as PdfShapeKind[]).map((k) => (
+              <option key={k} value={k}>
+                {SHAPE_LABELS[k]}
+              </option>
+            ))}
+          </select>
+        </section>
+      )}
+
+      <section className={section} aria-labelledby="pdfe-prop-arrange">
+        <h3 id="pdfe-prop-arrange" className={heading}>
+          Anordnen
+        </h3>
+        <div className="flex gap-xs">
+          <button
+            type="button"
+            className={control}
+            disabled={readOnly}
+            onClick={() => apply((i) => moveItemZ(ydoc, i.id, 'front'))}
+          >
+            Nach vorn
+          </button>
+          <button
+            type="button"
+            className={control}
+            disabled={readOnly}
+            onClick={() => apply((i) => moveItemZ(ydoc, i.id, 'back'))}
+          >
+            Nach hinten
+          </button>
+        </div>
+      </section>
+
+      <section className={section}>
+        <div className="flex gap-xs">
+          <button
+            type="button"
+            className={control}
+            disabled={readOnly}
+            onClick={() => {
+              const copies = items
+                .map((i) => duplicateItem(ydoc, i.id))
+                .filter((id): id is string => id !== null);
+              if (copies.length > 0) setSelection(copies);
+            }}
+          >
+            Duplizieren
+          </button>
+          <button
+            type="button"
+            className={control}
+            disabled={readOnly}
+            onClick={() => {
+              apply((i) => removeItem(ydoc, i.id));
+              setSelection([]);
+            }}
+          >
+            Löschen
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
