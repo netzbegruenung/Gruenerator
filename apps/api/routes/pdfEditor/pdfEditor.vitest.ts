@@ -33,7 +33,7 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', () => ({
 }));
 vi.mock('../../services/pdfEditor/pdfDocumentRepository.js', () => repo);
 vi.mock('../../services/pdfEditor/pdfStorage.js', () => storage);
-vi.mock('../../services/docs/yjsDocLoader.js', () => ({ loadYjsDoc }));
+vi.mock('../../services/docs/liveYjsDoc.js', () => ({ loadLiveYjsDoc: loadYjsDoc }));
 vi.mock('../../services/pdfEditor/fieldDetection.js', () => ({ detectFields }));
 vi.mock('../../services/pdfEditor/renderEditedPdf.js', () => ({ renderEditedPdf }));
 
