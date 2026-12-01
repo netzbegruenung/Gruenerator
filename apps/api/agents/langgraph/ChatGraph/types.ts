@@ -1613,6 +1613,12 @@ export interface ModifyDocPayload {
   newContent: string;
 }
 
+/** `edit_document_text` behind a confirm card: exactly the replacements the person saw. */
+export interface EditDocTextPayload {
+  documentId: string;
+  ersetzungen: Array<{ alt: string; neu: string }>;
+}
+
 export interface ModifyBoardPayload {
   boardId: string;
   rows: Array<Record<string, unknown>>;
@@ -1832,6 +1838,7 @@ export type PendingAction = {
   | { type: 'create_antragsgruen_site'; payload: CreateAntragsgruenSitePayload }
   | { type: 'create_antragsgruen_motion'; payload: CreateAntragsgruenMotionPayload }
   | { type: 'set_antragsgruen_agenda'; payload: SetAntragsgruenAgendaPayload }
+  | { type: 'edit_doc_text'; payload: EditDocTextPayload }
 );
 
 /**

@@ -18,6 +18,11 @@ vi.mock('../../../services/docs/docTextEditService.js', async (orig) => ({
 vi.mock('../../docs/documentAccess.js', () => ({
   checkDocumentWriteAccess: mocks.checkDocumentWriteAccess,
 }));
+const card = vi.hoisted(() => ({ emit: vi.fn<(...a: unknown[]) => unknown>() }));
+vi.mock('../services/confirmActionService.js', () => ({
+  emitToolConfirmAction: (...a: unknown[]) => card.emit(...a),
+  newActionId: () => 'act1',
+}));
 vi.mock('../../docs/docProseReader.js', () => ({ loadDocumentProse: mocks.loadDocumentProse }));
 
 const { READ_CAP, makeEditDocumentTextTool, makeReadDocumentTool } =
@@ -44,6 +49,7 @@ const planned = [{ alt: 'Der Verkehr wächst.', neu: 'Er wächst stark.' }];
 
 beforeEach(() => {
   Object.values(mocks).forEach((m) => m.mockReset());
+  card.emit.mockReset();
   mocks.checkDocumentWriteAccess.mockResolvedValue(true);
   mocks.loadDocumentProse.mockResolvedValue('x');
   mocks.readDocumentMarkdown.mockResolvedValue('# Antrag\n\nDer Verkehr wächst.');
@@ -131,5 +137,46 @@ describe('edit_document_text', () => {
     expect((await run(edit(stateWith('ja')), { ...change, confirm: true })).error).toMatch(
       /Bearbeitungsrechte/
     );
+  });
+});
+
+describe('edit_document_text — confirm card', () => {
+  const sse = (renders: boolean) => ({ rendersConfirmAction: vi.fn(() => renders) });
+  const withSse = (state: ChatGraphState, s: ReturnType<typeof sse>) =>
+    makeEditDocumentTextTool({ state, threadId: 't1', sse: s as never });
+
+  it('shows one card and writes nothing when the client renders edit_doc_text', async () => {
+    const s = sse(true);
+    const out = await run(withSse(stateWith('Mach die Begründung stärker'), s), {
+      ...change,
+      confirm: false,
+    });
+    expect(s.rendersConfirmAction).toHaveBeenCalledWith('edit_doc_text');
+    expect(card.emit).toHaveBeenCalledTimes(1);
+    const [, pending, metadata, cancel] = card.emit.mock.calls[0] as [
+      unknown,
+      { type: string; payload: unknown },
+      unknown,
+      string,
+    ];
+    expect(pending.type).toBe('edit_doc_text');
+    expect(pending.payload).toEqual({ documentId: 'd-new', ersetzungen: planned });
+    expect(metadata).toEqual([
+      { key: 'Vorher', value: 'Der Verkehr wächst.' },
+      { key: 'Nachher', value: 'Er wächst stark.' },
+    ]);
+    expect(cancel).toBe('Verwerfen');
+    expect(out.note).toMatch(/Noch nichts geändert/);
+    expect(mocks.writeDocumentMarkdown).not.toHaveBeenCalled();
+  });
+
+  it('keeps the text two-step for a client without the card', async () => {
+    const out = await run(withSse(stateWith('Mach die Begründung stärker'), sse(false)), {
+      ...change,
+      confirm: false,
+    });
+    expect(card.emit).not.toHaveBeenCalled();
+    expect(out.needsConfirmation).toBe(true);
+    expect(out.aenderungen).toMatch(/vorher/);
   });
 });

@@ -389,6 +389,9 @@ export const confirmActionTypeSchema = z.enum([
   'create_antragsgruen_site',
   'create_antragsgruen_motion',
   'set_antragsgruen_agenda',
+  // Karte des `edit_document_text`-Werkzeugs (12/2026), additiv: Vorher/Nachher mit
+  // „Übernehmen"/„Verwerfen". Nur an Clients, die ihn in `confirmActions` melden.
+  'edit_doc_text',
 ]);
 export type ConfirmActionType = z.infer<typeof confirmActionTypeSchema>;
 
