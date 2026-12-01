@@ -30,12 +30,35 @@ export function exportWarningMessages(w: PdfExportWarnings): string[] {
   return out;
 }
 
+/** An export refusal whose message is German copy the page can show as-is. */
+export class PdfExportError extends Error {}
+
+const BUSY_MESSAGE =
+  'Gerade werden viele PDFs erstellt. Bitte versuch es in ein paar Sekunden noch einmal.';
+const TOO_MANY_REDACTED_MESSAGE = 'Zu viele geschwärzte Seiten: höchstens 200 pro Download.';
+
+async function exportError(res: Response): Promise<Error> {
+  if (res.status === 503) return new PdfExportError(BUSY_MESSAGE);
+  if (res.status === 422) {
+    const body: unknown = await res.json().catch(() => null);
+    if (
+      typeof body === 'object' &&
+      body !== null &&
+      'error' in body &&
+      body.error === 'too_many_redacted_pages'
+    ) {
+      return new PdfExportError(TOO_MANY_REDACTED_MESSAGE);
+    }
+  }
+  return new Error(`export failed: ${res.status}`);
+}
+
 /** Fetches the export with the session cookie and saves it via a temporary link. */
 export async function downloadPdf(documentId: string, title: string): Promise<PdfExportWarnings> {
   const res = await platformFetch(`/api/pdf-documents/${documentId}/export`, {
     credentials: 'include',
   });
-  if (!res.ok) throw new Error(`export failed: ${res.status}`);
+  if (!res.ok) throw await exportError(res);
   const warnings = {
     skippedUnconfirmed: num(res, 'X-Skipped-Unconfirmed'),
     skippedFields: num(res, 'X-Skipped-Fields'),

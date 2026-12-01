@@ -17,7 +17,7 @@ import { useParams } from 'react-router-dom';
 import { CollaboratorAvatars } from '../../components/editor/CollaboratorAvatars';
 import { useHostAwareBack } from '../../hooks/useHostAwareBack';
 
-import { downloadPdf, exportWarningMessages } from './downloadPdf';
+import { downloadPdf, exportWarningMessages, PdfExportError } from './downloadPdf';
 import { registerFill } from './fill';
 import { fieldStatus } from './fill/fieldProgress';
 import { useFillStore } from './fill/fillStore';
@@ -208,8 +208,8 @@ export default function PdfEditorPage() {
     try {
       const warnings = await downloadPdf(id, title);
       for (const message of exportWarningMessages(warnings)) toast.warning(message);
-    } catch {
-      toast.error('Herunterladen fehlgeschlagen');
+    } catch (error) {
+      toast.error(error instanceof PdfExportError ? error.message : 'Herunterladen fehlgeschlagen');
     }
   }, [id, title]);
 
