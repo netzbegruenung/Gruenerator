@@ -7,10 +7,10 @@
 import { spawn, type ChildProcess } from 'child_process';
 import fs from 'fs/promises';
 import path from 'path';
-import { fileURLToPath } from 'url';
 
 import { and, eq, isNull, sql, asc, type InferSelectModel } from 'drizzle-orm';
 
+import { UPLOADS_ROOT, uploadsPath } from '../../config/uploadsRoot.js';
 import {
   conventions,
   conventionSpeeches,
@@ -42,13 +42,10 @@ export type ProjectTrashResult = 'ok' | 'not_found' | 'forbidden';
 
 export type ProjectTrashLookup = TrashedProjectRow | Exclude<ProjectTrashResult, 'ok'>;
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
 const MAX_PROJECTS_PER_USER = 20;
-const PROJECT_STORAGE_PATH = path.join(__dirname, '../../uploads/subtitler-projects');
+const PROJECT_STORAGE_PATH = uploadsPath('subtitler-projects');
 const PROJECT_STORAGE_BASE = path.resolve(PROJECT_STORAGE_PATH);
-const UPLOADS_BASE = path.resolve(__dirname, '../../uploads');
+const UPLOADS_BASE = UPLOADS_ROOT;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function validatePathId(id: string, label: string): string {

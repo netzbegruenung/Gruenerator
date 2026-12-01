@@ -6,10 +6,10 @@
 
 import fs from 'fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
 
 import { toJobErrorStatus } from '@gruenerator/contracts';
 
+import { UPLOADS_ROOT } from '../../config/uploadsRoot.js';
 import { toJobError, toUserFacingMessage } from '../../utils/errors/index.js';
 import { createLogger } from '../../utils/logger.js';
 import { redisClient } from '../../utils/redis/index.js';
@@ -19,13 +19,10 @@ import { ffmpeg } from './ffmpegWrapper.js';
 import * as hwaccel from './hwaccelUtils.js';
 import { getVideoMetadata } from './videoUploadService.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
 const fsPromises = fs.promises;
 const log = createLogger('backgroundCompr');
 
-const UPLOADS_BASE_DIR = path.resolve(__dirname, '../../uploads');
+const UPLOADS_BASE_DIR = UPLOADS_ROOT;
 
 function validateVideoPath(videoPath: string): void {
   const resolvedPath = path.resolve(videoPath);
