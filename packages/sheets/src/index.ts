@@ -8,6 +8,7 @@ export {
   type SheetMutationEntry,
 } from './lib/ydocSchema.js';
 export { applySheetOperations } from './ai/applySheetOperations.js';
+export { beginUndoCount } from './ai/undoSteps.js';
 export { serializeSheetContext } from './ai/serializeSheetContext.js';
 export type { FUniver, IWorkbookData } from '@univerjs/presets';
 export type { FWorkbook } from '@univerjs/preset-sheets-core';
