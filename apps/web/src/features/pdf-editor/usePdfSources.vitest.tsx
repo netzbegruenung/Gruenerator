@@ -50,4 +50,10 @@ describe('usePdfSources', () => {
     unmount();
     expect(pdfjs.opened[1]!.destroy).toHaveBeenCalledTimes(1);
   });
+
+  it('reads the public routes for a guest', async () => {
+    renderHook(() => usePdfSources('d1', ['s1'], true));
+    await waitFor(() => expect(pdfjs.opened).toHaveLength(1));
+    expect(pdfjs.opened[0]!.url).toContain('/api/pdf-documents/public/d1/sources/s1');
+  });
 });

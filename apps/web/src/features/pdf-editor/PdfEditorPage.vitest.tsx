@@ -32,10 +32,10 @@ import PdfEditorPage from './PdfEditorPage';
 
 const ID = '22222222-2222-4222-8222-222222222222';
 
-function renderPage() {
+function renderPage(mode: 'member' | 'guest' = 'member') {
   return renderWithProviders(
     <Routes>
-      <Route path="/pdf/:id" element={<PdfEditorPage />} />
+      <Route path="/pdf/:id" element={<PdfEditorPage mode={mode} />} />
     </Routes>,
     { route: `/pdf/${ID}` }
   );
@@ -106,6 +106,47 @@ describe('PdfEditorPage', () => {
     const sidebar = await screen.findByRole('complementary', { name: 'Seitenleiste' });
     act(() => useFillStore.getState().reveal('f1'));
     await waitFor(() => expect(sidebar.className).toContain('max-md:fixed'));
+  });
+
+  describe('guest', () => {
+    function serveGuest() {
+      server.use(
+        http.get('*/api/pdf-documents/public/:id', () =>
+          HttpResponse.json({ title: 'Antrag', sources: [], canWrite: false })
+        )
+      );
+    }
+
+    it('shows the pages and the download button without chat, comments and tools', async () => {
+      serveGuest();
+      renderPage('guest');
+      expect(await screen.findByText('Antrag')).toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: 'Herunterladen' })).toBeInTheDocument();
+      expect(screen.getByText('Lesezugriff')).toBeInTheDocument();
+      expect(screen.queryByRole('tab', { name: 'Chat' })).toBeNull();
+      expect(screen.queryByRole('tab', { name: 'Kommentare' })).toBeNull();
+      expect(screen.queryByRole('toolbar', { name: 'Werkzeuge' })).toBeNull();
+      expect(screen.queryByRole('group', { name: 'Modus' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Teilen' })).toBeNull();
+    });
+
+    it('downloads from the public export, plainly', async () => {
+      serveGuest();
+      URL.createObjectURL = vi.fn(() => 'blob:x');
+      URL.revokeObjectURL = vi.fn();
+      let hit = '';
+      server.use(
+        http.get('*/api/pdf-documents/public/:id/export', ({ request }) => {
+          hit = new URL(request.url).pathname + new URL(request.url).search;
+          return HttpResponse.arrayBuffer(new ArrayBuffer(4), {
+            headers: { 'Content-Type': 'application/pdf' },
+          });
+        })
+      );
+      const { user } = renderPage('guest');
+      await user.click(await screen.findByRole('button', { name: 'Herunterladen' }));
+      await waitFor(() => expect(hit).toBe(`/api/pdf-documents/public/${ID}/export`));
+    });
   });
 
   it('has no toolbar for read access', async () => {
