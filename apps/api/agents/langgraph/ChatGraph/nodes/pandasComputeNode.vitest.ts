@@ -152,6 +152,20 @@ describe('pandasComputeNode', () => {
     expect(await pandasComputeNode(state)).toEqual({ pythonCode: null, computeFailed: true });
   });
 
+  // Live 01.12.2026: a full survey analysis ran past 2000 chars and was cut
+  // mid-line — a syntax error three times in a row.
+  it('never truncates code: a full analysis runs whole, an oversized one is refused', async () => {
+    const line = 'print("Ortsteil:", df["Ortsteil"].value_counts().to_dict())\n';
+    const long = line.repeat(50); // ~3100 chars
+    const ok = await pandasComputeNode(makeState(JSON.stringify({ related: true, code: long })));
+    expect(ok.pythonCode).toBe(long.trim());
+
+    const huge = line.repeat(200); // ~12400 chars
+    expect(
+      await pandasComputeNode(makeState(JSON.stringify({ related: true, code: huge })))
+    ).toEqual({ pythonCode: null, computeFailed: true });
+  });
+
   it('returns null without table context', async () => {
     const state = makeState('{"related": true, "code": "print(1)"}', {
       threadAttachments: [],
