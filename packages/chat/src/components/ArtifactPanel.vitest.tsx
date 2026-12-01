@@ -350,6 +350,15 @@ describe('stale card title', () => {
     expect(useArtifactLiveStore.getState().activeArtifact?.title).toBe('Alt');
   });
 
+  it('also re-reads the title of a chat deck (canvas subtype)', async () => {
+    const fetch = vi.fn(async (_url: string) => new Response(JSON.stringify({ title: 'Neu' })));
+    useChatConfigStore.setState({ fetch });
+    card('canvas');
+    render(<ArtifactPanel />);
+    await waitFor(() => expect(useArtifactLiveStore.getState().activeArtifact?.title).toBe('Neu'));
+    expect(fetch.mock.calls[0][0]).toBe('/api/docs/abc');
+  });
+
   it('makes no request for a pdf', () => {
     const fetch = vi.fn(async (_url: string) => new Response('{}', { status: 404 }));
     useChatConfigStore.setState({ fetch });
