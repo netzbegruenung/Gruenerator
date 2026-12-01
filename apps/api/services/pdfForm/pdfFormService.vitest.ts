@@ -8,7 +8,7 @@ import { readFormFields, fillFormFields } from './pdfFormService.js';
  * and a generated form stays readable in review.
  */
 async function buildFormPdf(): Promise<Buffer> {
-  const { PDFDocument } = await import('pdf-lib');
+  const { PDFDocument } = await import('@cantoo/pdf-lib');
   const pdfDoc = await PDFDocument.create();
   const page = pdfDoc.addPage([600, 400]);
   const form = pdfDoc.getForm();
@@ -43,7 +43,7 @@ async function buildFormPdf(): Promise<Buffer> {
  * correctly, and the resulting document is completely blank.
  */
 async function buildZeroRectPdf(): Promise<Buffer> {
-  const { PDFDocument, PDFName, PDFNumber, PDFArray } = await import('pdf-lib');
+  const { PDFDocument, PDFName, PDFNumber, PDFArray } = await import('@cantoo/pdf-lib');
   const pdfDoc = await PDFDocument.create();
   const page = pdfDoc.addPage([600, 400]);
   const form = pdfDoc.getForm();
@@ -63,7 +63,7 @@ async function buildZeroRectPdf(): Promise<Buffer> {
 }
 
 async function buildFlatPdf(): Promise<Buffer> {
-  const { PDFDocument } = await import('pdf-lib');
+  const { PDFDocument } = await import('@cantoo/pdf-lib');
   const pdfDoc = await PDFDocument.create();
   pdfDoc.addPage([600, 400]).drawText('Kein Formular, nur Text');
   return Buffer.from(await pdfDoc.save());
