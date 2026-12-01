@@ -227,6 +227,7 @@ describe('earlier pastes in the same thread', () => {
     documentId,
     summary: null,
     hasFileData: false,
+    pdfFillable: false,
     createdAt: new Date(),
   });
 

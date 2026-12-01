@@ -104,3 +104,16 @@ describe('filterByTitle', () => {
     expect(filterByTitle(items, ' ')).toEqual(items);
   });
 });
+
+describe('pdf items', () => {
+  it('get their own section', () => {
+    const groups = groupOfficeItems([item({ id: 'f1', kind: 'pdf' })]);
+    expect(groups.pdf.map((i) => i.id)).toEqual(['f1']);
+  });
+
+  it('travel as a doc recent item with documentType pdf', () => {
+    const r = toRecentItem(item({ id: 'f1', kind: 'pdf' }));
+    expect(r.type).toBe('doc');
+    expect(r.documentType).toBe('pdf');
+  });
+});

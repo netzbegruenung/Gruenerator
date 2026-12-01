@@ -121,6 +121,16 @@ export interface ChatConfig {
    */
   onEditImage?: (image: { src: string; title: string }) => void;
   /**
+   * Opens a sent PDF attachment in the PDF-Editor. `bytes` is the live file
+   * (this session) or null after a reload — the host then asks the server for
+   * the kept copy of the thread's attachment `name`. Web only.
+   */
+  onOpenPdfInEditor?: (args: {
+    name: string;
+    bytes: Blob | null;
+    threadId: string | null;
+  }) => Promise<void>;
+  /**
    * Renders a sharepic to a base64 PNG using the canvas editor.
    *
    * `quality: 'preview'` (the default) renders at display size — what the
@@ -383,6 +393,7 @@ interface ChatConfigStore extends ResolvedChatConfig {
   getPodcastUrl?: ChatConfig['getPodcastUrl'];
   onEditSharepic?: (variant: SharepicVariant, opts?: { threadId: string | null }) => void;
   onEditImage?: ChatConfig['onEditImage'];
+  onOpenPdfInEditor?: ChatConfig['onOpenPdfInEditor'];
   renderSharepic?: ChatConfig['renderSharepic'];
   renderSharepicSheet?: ChatConfig['renderSharepicSheet'];
   openArtifactShare?: ChatConfig['openArtifactShare'];
@@ -531,6 +542,7 @@ export const useChatConfigStore = create<ChatConfigStore>((set, get) => ({
       getPodcastUrl: config?.getPodcastUrl,
       onEditSharepic: config?.onEditSharepic,
       onEditImage: config?.onEditImage,
+      onOpenPdfInEditor: config?.onOpenPdfInEditor,
       renderSharepic: config?.renderSharepic,
       renderSharepicSheet: config?.renderSharepicSheet,
       openArtifactShare: config?.openArtifactShare,

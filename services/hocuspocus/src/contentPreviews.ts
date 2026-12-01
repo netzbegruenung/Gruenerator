@@ -1,3 +1,4 @@
+import { PDF_YDOC_KEYS } from '@gruenerator/contracts/pdf-editor-ydoc';
 import { hasWhiteboardPage, whiteboardTexts } from '@gruenerator/shared/boards/whiteboardDoc';
 import { escapeHtml } from '@gruenerator/shared/utils';
 import * as Y from 'yjs';
@@ -37,7 +38,8 @@ const MAX_SLIDE_TITLES = 8;
 const MAX_BOARD_COLUMNS = 4;
 const MAX_WHITEBOARD_NOTES = 6;
 
-export type PreviewKind = 'site' | 'sheets' | 'presentations' | 'board' | 'video' | 'blocknote';
+export type PreviewKind =
+  'site' | 'sheets' | 'presentations' | 'board' | 'video' | 'pdf' | 'blocknote';
 
 /**
  * Detect the document flavor from the Y.Doc's root types. Checked via
@@ -52,6 +54,7 @@ export function detectPreviewKind(ydoc: Y.Doc): PreviewKind {
     return 'board';
   }
   if (ydoc.share.has(VIDEO_META)) return 'video';
+  if (ydoc.share.has(PDF_YDOC_KEYS.meta)) return 'pdf';
   return 'blocknote';
 }
 

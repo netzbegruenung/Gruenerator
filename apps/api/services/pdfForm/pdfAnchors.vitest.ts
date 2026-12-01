@@ -121,6 +121,19 @@ describe('detectAnchorFields', () => {
     expect(right.box.height).toBeLessThan(40);
   });
 
+  it('flags emptyBelow false when body text sits in the box below the label', async () => {
+    const { PDFDocument, StandardFonts } = await import('@cantoo/pdf-lib');
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const page = doc.addPage([595, 842]);
+    page.drawText('Einleitung', { x: 61, y: 700, size: 7, font });
+    page.drawText('Dies ist ein normaler Absatz im Fliesstext.', { x: 61, y: 683, size: 11, font });
+    page.drawText('Vorname(n)', { x: 61, y: 500, size: 7, font });
+    const fields = await detectAnchorFields(Buffer.from(await doc.save()));
+    expect(fields.find((f) => f.name === 'Einleitung')?.emptyBelow).toBe(false);
+    expect(fields.find((f) => f.name === 'Vorname(n)')?.emptyBelow).toBe(true);
+  });
+
   it('ignores prose set at a larger size', async () => {
     const pdf = await buildFlatForm([{ labels: [{ text: 'Straße', x: 61 }] }], {
       prose: [

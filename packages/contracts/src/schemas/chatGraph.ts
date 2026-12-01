@@ -180,6 +180,7 @@ export const editorEditToolKeySchema = z.enum([
   'edit_current_presentation',
   'edit_current_board',
   'edit_current_canvas',
+  'edit_current_pdf',
   'edit_current_doc',
 ]);
 export type EditorEditToolKey = z.infer<typeof editorEditToolKeySchema>;

@@ -1,5 +1,5 @@
 import { promisify } from 'util';
-import { gunzip, gzip } from 'zlib';
+import { gzip } from 'zlib';
 
 import {
   copyWhiteboardDoc,
@@ -10,10 +10,10 @@ import * as Y from 'yjs';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { createLogger } from '../../utils/logger.js';
+import { loadYjsDoc } from '../docs/yjsDocLoader.js';
 import { type TxQuery } from '../groups/createInGroup.js';
 import { markdownToPlainText } from '../markdown/MarkdownService.js';
 
-const gunzipAsync = promisify(gunzip);
 const gzipAsync = promisify(gzip);
 const _log = createLogger('BoardService');
 
@@ -143,44 +143,7 @@ const STATUS_COLORS = ['#8da4bf', '#c4b08b', '#7c9885', '#c9a0a0', '#b4a0c9'];
  * Load Yjs document from PostgreSQL (snapshots + incremental updates).
  */
 export async function loadBoardYjsDoc(boardId: string): Promise<Y.Doc | null> {
-  const db = getPostgresInstance();
-  const ydoc = new Y.Doc();
-  let hasData = false;
-
-  const snapshotResult = await db.query(
-    `SELECT snapshot_data, created_at FROM yjs_document_snapshots
-     WHERE document_id = $1 ORDER BY version DESC LIMIT 1`,
-    [boardId]
-  );
-
-  if (snapshotResult.length > 0) {
-    const dec = await gunzipAsync(snapshotResult[0].snapshot_data as Buffer);
-    Y.applyUpdate(ydoc, dec);
-    hasData = true;
-
-    const updates = await db.query(
-      `SELECT update_data FROM yjs_document_updates
-       WHERE document_id = $1 AND created_at > $2 ORDER BY created_at ASC`,
-      [boardId, snapshotResult[0].created_at]
-    );
-    for (const row of updates) {
-      const d = await gunzipAsync(row.update_data as Buffer);
-      Y.applyUpdate(ydoc, d);
-    }
-  } else {
-    const updates = await db.query(
-      `SELECT update_data FROM yjs_document_updates
-       WHERE document_id = $1 ORDER BY created_at ASC`,
-      [boardId]
-    );
-    for (const row of updates) {
-      const d = await gunzipAsync(row.update_data as Buffer);
-      Y.applyUpdate(ydoc, d);
-      hasData = true;
-    }
-  }
-
-  return hasData ? ydoc : null;
+  return loadYjsDoc(boardId);
 }
 
 /**
