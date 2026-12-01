@@ -21,6 +21,7 @@ import {
   parseSharepicChatProps,
   sharepicOpsToStatePatch,
   type CanvasAiOperation,
+  type SharepicRegion,
   type SharepicSpec,
   type SharepicTemplateDescriptor,
 } from '@gruenerator/contracts';
@@ -54,6 +55,7 @@ import { runCanvasEditDecision } from '../../canvas/services/runCanvasSuggest.js
 import { finishEditTurn } from './editTurnCompletion.js';
 import { toJsonbParam } from './jsonbParam.js';
 import { firstSlideText } from './sharepicCreatorVariant.js';
+import { elementsInRegion, stateForRegion, withRegionHint } from './sharepicRegionHit.js';
 import { isSharepicVariantTool, sharepicVariantCall } from './sharepicToolCalls.js';
 
 import type { SharepicVariant } from './sharepicVariantHelpers.js';
@@ -794,6 +796,7 @@ export interface HandleSharepicEditArgs {
     variantId: string;
     canvasId?: string | null | undefined;
     canvasType: string;
+    region?: SharepicRegion | null | undefined;
   } | null;
   startTime: number;
   classificationTimeMs?: number;
@@ -876,7 +879,17 @@ export async function handleSharepicEdit(args: HandleSharepicEditArgs): Promise<
       .map((v) => v.summary as string);
 
     const editResult = await runCanvasEditDecision({
-      prompt: instruction,
+      prompt: currentSharepic?.region
+        ? withRegionHint(
+            instruction,
+            elementsInRegion(
+              stateForRegion(state, currentSharepic.region),
+              descriptor,
+              currentSharepic.region
+            ),
+            null
+          )
+        : instruction,
       snapshot: buildSharepicSnapshot(descriptor, state),
       capabilities: sharepicCapabilitiesView(descriptor),
       chatEdit: { recentEditSummaries },

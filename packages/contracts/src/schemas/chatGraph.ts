@@ -21,6 +21,26 @@ import {
 // ── Shared sub-schemas ──────────────────────────────────────────────────────
 
 /**
+ * „Bereich markieren“: a rectangle the person drew on a sharepic slide for the
+ * next turn. Normalised to the slide (origin top left), so it survives any
+ * render size. `page` is the 0-based slide of a deck (0 for a single sharepic).
+ */
+const unit = z.number().min(0).max(1);
+export const sharepicRegionSchema = z
+  .object({
+    page: z.number().int().min(0),
+    x: unit,
+    y: unit,
+    w: unit,
+    h: unit,
+  })
+  // The rectangle must lie on the slide (float tolerance).
+  .refine((r) => r.x + r.w <= 1 + 1e-6 && r.y + r.h <= 1 + 1e-6, {
+    message: 'region must lie within the slide',
+  });
+export type SharepicRegion = z.infer<typeof sharepicRegionSchema>;
+
+/**
  * Reference to a single file inside a user's connected Wolke (Nextcloud)
  * share link. Selected via the @wolke mentionable in chat; resolved
  * server-side at send-time by downloading the file via WebDAV.
@@ -249,6 +269,9 @@ export const chatStreamBodySchema = z.object({
       variantId: z.string(),
       canvasId: z.string().nullish(),
       canvasType: z.string(),
+      // „Bereich markieren“: the area the person drew on the slide for THIS
+      // turn. Additive (12/2026); older servers ignore it.
+      region: sharepicRegionSchema.nullish(),
     })
     .nullish(),
   // The combined social post the user marked as "active for chat editing"
