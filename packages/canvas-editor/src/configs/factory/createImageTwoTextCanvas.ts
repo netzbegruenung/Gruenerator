@@ -45,6 +45,7 @@ import { AssetsSection, CombinedTextSection, FrameSettingsSection } from '../../
 import { chatTab, createCommonSectionEntries, toolsTab, uploadsTab } from '../commonSections';
 
 import { createBaseActions } from './baseActions';
+import { type BoardListState } from './boardListState';
 
 import type { BalkenInstance, BalkenMode } from '../../utils/balkenUtils';
 import type { BrandPack } from '@ggraphic/core';
@@ -67,7 +68,7 @@ import type { StickerRef } from '@gruenerator/contracts';
  * fields (`state.quote: string`) while leaving the index signature
  * untouched for everything else.
  */
-export interface ImageTwoTextStateBase {
+export interface ImageTwoTextStateBase extends BoardListState {
   [key: string]: unknown;
 
   /**
