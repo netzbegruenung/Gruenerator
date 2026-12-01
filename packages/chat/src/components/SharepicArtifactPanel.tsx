@@ -11,7 +11,10 @@ import { useChatConfigStore } from '../stores/chatConfigStore';
 import { useSharepicLiveStore, type ActiveSharepic } from '../stores/sharepicLiveStore';
 import { useSocialPostLiveStore } from '../stores/socialPostLiveStore';
 
-import { ArtifactPanelHeader } from './artifact-panel/ArtifactPanelHeader';
+import {
+  ArtifactPanelHeader,
+  type ArtifactPanelAction,
+} from './artifact-panel/ArtifactPanelHeader';
 import { useArtifactSwitcherMenu } from './artifact-panel/ArtifactSwitcherMenu';
 import { PanelStage, STAGE_IMAGE_CLASS, VersionChip } from './artifact-panel/PanelStage';
 import { CopyTextButton } from './message-parts/CopyTextButton';
@@ -27,7 +30,13 @@ import type { ReactNode } from 'react';
  * line. Renders nothing while no variant is active; hosts decide where (and at
  * which breakpoint) to dock it.
  */
-export function SharepicArtifactPanel({ className }: { className?: string }) {
+export function SharepicArtifactPanel({
+  className,
+  compact = false,
+}: {
+  className?: string;
+  compact?: boolean;
+}) {
   const active = useSharepicLiveStore((s) => s.activeVariant);
   const activePost = useSocialPostLiveStore((s) => s.activePost);
   if (!active && !activePost) return null;
@@ -40,7 +49,7 @@ export function SharepicArtifactPanel({ className }: { className?: string }) {
   if (!active) {
     if (!activePost) return null;
     return (
-      <PostOnlyPanel className={className} post={activePost.post}>
+      <PostOnlyPanel className={className} compact={compact} post={activePost.post}>
         {postSection}
       </PostOnlyPanel>
     );
@@ -52,6 +61,7 @@ export function SharepicArtifactPanel({ className }: { className?: string }) {
         key={active.variantId}
         active={active}
         className={className}
+        compact={compact}
         postSection={postSection}
       />
     );
@@ -61,27 +71,35 @@ export function SharepicArtifactPanel({ className }: { className?: string }) {
       key={active.variantId}
       active={active}
       className={className}
+      compact={compact}
       postSection={postSection}
     />
   );
 }
 
-/** Clear BOTH artifact modes — the combined panel closes as one unit. */
-function ShareButton({ canvasId, title }: { canvasId: string | null; title: string }) {
+/** Secondary header actions of a canvas-backed panel: Teilen (when wired) + Im Studio öffnen. */
+function useCanvasActions(
+  canvasId: string | null,
+  title: string,
+  openInStudio: () => void
+): ArtifactPanelAction[] {
   const openArtifactShare = useChatConfigStore((s) => s.openArtifactShare);
-  if (!openArtifactShare || !canvasId) return null;
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      onClick={() => openArtifactShare({ kind: 'canvas', canvasId, title })}
-    >
-      <Share className="size-4" aria-hidden="true" />
-      Teilen
-    </Button>
-  );
+  return [
+    ...(openArtifactShare && canvasId
+      ? [
+          {
+            id: 'share',
+            label: 'Teilen',
+            icon: Share,
+            onSelect: () => openArtifactShare({ kind: 'canvas' as const, canvasId, title }),
+          },
+        ]
+      : []),
+    { id: 'studio', label: 'Im Studio öffnen', icon: ExternalLink, onSelect: openInStudio },
+  ];
 }
 
+/** Clear BOTH artifact modes — the combined panel closes as one unit. */
 function closePanel() {
   useSharepicLiveStore.getState().setActiveVariant(null);
   useSocialPostLiveStore.getState().setActivePost(null);
@@ -135,7 +153,7 @@ function PanelPostSection({
   );
 }
 
-function PostOnlyHeader({ seed }: { seed: SocialPostPayload }) {
+function PostOnlyHeader({ seed, compact }: { seed: SocialPostPayload; compact: boolean }) {
   const live = useSocialPostLiveStore((s) => s.entries[seed.postId]) ?? seed;
   const info = SOCIAL_PLATFORM_INFO[live.platform] ?? SOCIAL_PLATFORM_INFO.generic;
   return (
@@ -151,6 +169,7 @@ function PostOnlyHeader({ seed }: { seed: SocialPostPayload }) {
           className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-white hover:opacity-90"
         />
       }
+      compact={compact}
       onClose={closePanel}
     />
   );
@@ -159,10 +178,12 @@ function PostOnlyHeader({ seed }: { seed: SocialPostPayload }) {
 /** Panel shell for a post without an active sharepic variant. */
 function PostOnlyPanel({
   className,
+  compact,
   post,
   children,
 }: {
   className?: string;
+  compact: boolean;
   post: SocialPostPayload;
   children: ReactNode;
 }) {
@@ -174,7 +195,7 @@ function PostOnlyPanel({
       }
       aria-label="Aktiver Social-Media-Post"
     >
-      <PostOnlyHeader seed={post} />
+      <PostOnlyHeader seed={post} compact={compact} />
 
       <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-3">{children}</div>
     </aside>
@@ -184,10 +205,12 @@ function PostOnlyPanel({
 function PanelInner({
   active,
   className,
+  compact,
   postSection,
 }: {
   active: ActiveSharepic;
   className?: string;
+  compact: boolean;
   postSection?: ReactNode | null;
 }) {
   const switcherMenu = useArtifactSwitcherMenu(active.variantId);
@@ -216,6 +239,7 @@ function PanelInner({
     openInStudio,
     canvasId,
   } = useSharepicArtifact(variant);
+  const canvasActions = useCanvasActions(canvasId, label, openInStudio);
 
   return (
     <aside
@@ -235,15 +259,8 @@ function PanelInner({
             Herunterladen
           </Button>
         }
-        actions={
-          <>
-            <ShareButton canvasId={canvasId} title={label} />
-            <Button variant="ghost" size="sm" onClick={openInStudio}>
-              <ExternalLink className="size-4" aria-hidden="true" />
-              Im Studio öffnen
-            </Button>
-          </>
-        }
+        actions={canvasActions}
+        compact={compact}
         onClose={closePanel}
       />
 
@@ -294,10 +311,12 @@ function PanelInner({
 function DeckPanelInner({
   active,
   className,
+  compact,
   postSection,
 }: {
   active: ActiveSharepic;
   className?: string;
+  compact: boolean;
   postSection?: ReactNode | null;
 }) {
   const switcherMenu = useArtifactSwitcherMenu(active.variantId);
@@ -334,6 +353,7 @@ function DeckPanelInner({
     openInStudio,
     canvasId,
   } = useSliderDeckArtifact(variant);
+  const canvasActions = useCanvasActions(canvasId, active.label ?? 'Karussell', openInStudio);
 
   useEffect(() => {
     requestThumbnails();
@@ -365,15 +385,8 @@ function DeckPanelInner({
             </Button>
           ) : null
         }
-        actions={
-          <>
-            <ShareButton canvasId={canvasId} title={active.label ?? 'Karussell'} />
-            <Button variant="ghost" size="sm" onClick={openInStudio}>
-              <ExternalLink className="size-4" aria-hidden="true" />
-              Im Studio öffnen
-            </Button>
-          </>
-        }
+        actions={canvasActions}
+        compact={compact}
         onClose={closePanel}
       />
 

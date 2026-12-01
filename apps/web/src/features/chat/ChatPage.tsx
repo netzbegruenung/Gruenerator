@@ -475,7 +475,12 @@ function ChatPage() {
           Hero in den noch sichtbaren Bereich. Die Variable darf genau hier
           einmal verrechnet werden; ein zweites Padding weiter innen zöge den
           Composer um die doppelte Tastaturhöhe hoch. */}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col pt-4 pb-[var(--mobile-keyboard-offset,0px)] md:pt-0">
+      <div
+        className="flex min-h-0 min-w-0 flex-1 flex-col pt-4 pb-[var(--mobile-keyboard-offset,0px)] md:pt-0"
+        // Angedockt + Vollbild verdeckt die Schiene den Faden — Tab darf den
+        // verdeckten Composer nicht erreichen. Im Overlay bleibt er bedienbar.
+        inert={!shellNarrow && panelExpanded && dockedPanelActive}
+      >
         {hub ? (
           <LandesverbandHub hub={hub} onNavigate={handleNavigate} userLocale={userLocale} />
         ) : effectiveViewMode === 'overview' ? (
@@ -539,18 +544,19 @@ function ChatPage() {
           />
         )}
       {!hub && effectiveViewMode === 'thread' && (
-        // Sharepic-Modus: pins the active sharepic as a docked artifact while
-        // the user iterates via chat. Too narrow to dock, it covers the thread
-        // instead — the inline card's only effect is opening this panel, so a
+        // Sharepic-/Karussell-/Social-Post-Panel: pins the active canvas artifact
+        // (or a text-only post) beside the thread while the user iterates via
+        // chat. Too narrow to dock, it covers the thread instead (`compact`
+        // header) — the inline card's only effect is opening this panel, so a
         // panel that stays `display:none` makes the card a button that does
         // nothing the user can see.
-        <SharepicArtifactPanel className={artifactPanelClass} />
+        <SharepicArtifactPanel className={artifactPanelClass} compact={shellNarrow} />
       )}
       {!hub && effectiveViewMode === 'thread' && (
         // Artefakt-Modus: pins a generated HTML/SVG artifact (sandboxed iframe)
         // while the user iterates via chat. Renders null unless an artifact is
         // active; opening one closes the sharepic panel (single docked rail).
-        <ArtifactPanel className={artifactPanelClass} />
+        <ArtifactPanel className={artifactPanelClass} compact={shellNarrow} />
       )}
     </div>
   );

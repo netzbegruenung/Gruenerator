@@ -1,6 +1,7 @@
 import { ARTIFACT_TYPE_META } from '@gruenerator/shared/docs';
 import { DropdownMenuItem } from '@gruenerator/ui';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { ExternalLink, Share } from 'lucide-react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useArtifactLiveStore } from '../../stores/artifactLiveStore';
@@ -63,19 +64,42 @@ describe('ArtifactPanelHeader', () => {
     expect(screen.queryByText('Sharepic')).toBeNull();
   });
 
-  it('compact blendet actions aus, primaryAction bleibt', () => {
+  const onShare = vi.fn();
+  const ACTIONS = [
+    { id: 'share', label: 'Teilen', icon: Share, onSelect: onShare },
+    { id: 'tab', label: 'In neuem Tab öffnen', icon: ExternalLink, href: '/office/1' },
+  ];
+
+  it('zeigt actions als Icon-Knöpfe mit Namen und behält Schließen', () => {
+    render(<ArtifactPanelHeader kind="doc" title="T" actions={ACTIONS} onClose={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Teilen' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'In neuem Tab öffnen' })).toHaveAttribute(
+      'href',
+      '/office/1'
+    );
+    expect(screen.queryByRole('button', { name: 'Mehr' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Seitenleiste schließen' })).toBeInTheDocument();
+  });
+
+  it('compact legt actions ins Mehr-Menü, primaryAction und Schließen bleiben', () => {
+    onShare.mockClear();
     render(
       <ArtifactPanelHeader
         kind="doc"
         title="T"
         compact
-        actions={<button>Teilen</button>}
+        actions={ACTIONS}
         primaryAction={<button>Herunterladen</button>}
         onClose={vi.fn()}
       />
     );
-    expect(screen.queryByText('Teilen')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Teilen' })).toBeNull();
     expect(screen.getByText('Herunterladen')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Seitenleiste schließen' })).toBeInTheDocument();
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Mehr' }), { button: 0 });
+    expect(screen.getByRole('menuitem', { name: 'In neuem Tab öffnen' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Teilen' }));
+    expect(onShare).toHaveBeenCalledOnce();
   });
 
   it('macht den Titel nur mit menu zum Menü-Auslöser', () => {
