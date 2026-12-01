@@ -157,7 +157,7 @@ export function SlideshowOverlay({
         event.stopPropagation();
         go(1);
       }}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black outline-none"
+      className="fixed inset-0 z-[1010] flex items-center justify-center bg-black outline-none"
     >
       {src ? (
         <img
