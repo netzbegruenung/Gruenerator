@@ -35,7 +35,11 @@ vi.mock('../../services/pdfEditor/pdfDocumentRepository.js', () => repo);
 vi.mock('../../services/pdfEditor/pdfStorage.js', () => storage);
 vi.mock('../../services/docs/liveYjsDoc.js', () => ({ loadLiveYjsDoc: loadYjsDoc }));
 vi.mock('../../services/pdfEditor/fieldDetection.js', () => ({ detectFields }));
-vi.mock('../../services/pdfEditor/renderEditedPdf.js', () => ({ renderEditedPdf }));
+vi.mock('../../services/pdfEditor/renderEditedPdf.js', () => ({
+  renderEditedPdf,
+  MAX_REDACTED_PAGES: 200,
+  TooManyRedactedPagesError: class TooManyRedactedPagesError extends Error {},
+}));
 
 import { mountPdfEditorContractRouter } from './pdfEditorContractRouter.js';
 import { pdfEditorFilesRouter } from './pdfEditorFiles.js';
@@ -261,6 +265,52 @@ describe('export', () => {
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ error: 'Dieses PDF konnte nicht gelesen werden.' });
     expect(renderEditedPdf).not.toHaveBeenCalled();
+  });
+});
+
+describe('export work limits', () => {
+  const seeded = () => {
+    const d = new Y.Doc();
+    seedPdfYdoc(d, {
+      v: 1,
+      pages: [{ id: PAGE_ID, source: 'src1', index: 0, rotation: 0, width: 100, height: 100 }],
+      items: [],
+      fields: [],
+      fieldStates: {},
+      signatures: {},
+    });
+    return d;
+  };
+  const noWarnings = { skippedUnconfirmed: 0, skippedFields: [], droppedChars: 0 };
+
+  it('answers 503 with Retry-After when two exports are already running', async () => {
+    loadYjsDoc.mockImplementation(async () => seeded());
+    const held: Array<() => void> = [];
+    renderEditedPdf.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          held.push(() => resolve({ bytes: Buffer.from('%PDF'), warnings: noWarnings }));
+        })
+    );
+    const a = call(`/${DOC_ID}/export`, 'owner');
+    const b = call(`/${DOC_ID}/export`, 'owner');
+    await vi.waitFor(() => expect(held).toHaveLength(2));
+    const third = await call(`/${DOC_ID}/export`, 'owner');
+    expect(third.status).toBe(503);
+    expect(third.headers.get('retry-after')).toBe('10');
+    held.forEach((release) => release());
+    expect((await a).status).toBe(200);
+    expect((await b).status).toBe(200);
+  });
+
+  it('answers 422 too_many_redacted_pages', async () => {
+    loadYjsDoc.mockImplementation(async () => seeded());
+    const { TooManyRedactedPagesError } =
+      await import('../../services/pdfEditor/renderEditedPdf.js');
+    renderEditedPdf.mockRejectedValue(new TooManyRedactedPagesError());
+    const res = await call(`/${DOC_ID}/export`, 'owner');
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual({ error: 'too_many_redacted_pages', limit: 200 });
   });
 });
 

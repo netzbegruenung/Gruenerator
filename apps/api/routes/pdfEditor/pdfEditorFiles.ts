@@ -17,6 +17,7 @@ import express, {
 import multer from 'multer';
 
 import { loadLiveYjsDoc } from '../../services/docs/liveYjsDoc.js';
+import { withExportSlot } from '../../services/pdfEditor/exportGate.js';
 import { detectFields } from '../../services/pdfEditor/fieldDetection.js';
 import {
   normalizePdf,
@@ -25,7 +26,11 @@ import {
 } from '../../services/pdfEditor/normalizePdf.js';
 import { addSource, createPdfDocument } from '../../services/pdfEditor/pdfDocumentRepository.js';
 import { readImage, readSource, writeImage } from '../../services/pdfEditor/pdfStorage.js';
-import { renderEditedPdf } from '../../services/pdfEditor/renderEditedPdf.js';
+import {
+  MAX_REDACTED_PAGES,
+  renderEditedPdf,
+  TooManyRedactedPagesError,
+} from '../../services/pdfEditor/renderEditedPdf.js';
 import { createLogger } from '../../utils/logger.js';
 
 import { requestUserId, resolvePdfAccess, type PdfAccess } from './pdfEditorAccess.js';
@@ -46,6 +51,8 @@ const MESSAGES = {
   badImage: 'Das Bild muss eine PNG- oder JPEG-Datei sein.',
   exportUnreadable: 'Dieses PDF konnte nicht gelesen werden.',
   exportFailed: 'Der Export ist fehlgeschlagen.',
+  exportBusy:
+    'Gerade werden viele PDFs erstellt. Bitte versuch es in ein paar Sekunden noch einmal.',
 } as const;
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -339,16 +346,27 @@ pdfEditorFilesRouter.get(
       if (read.dropped > 0) {
         log.warn(`Export of ${doc.id}: ${read.dropped} unreadable Yjs entries were dropped`);
       }
-      let rendered: Awaited<ReturnType<typeof renderEditedPdf>>;
+      let rendered: Awaited<ReturnType<typeof renderEditedPdf>> | 'busy';
       try {
-        rendered = await renderEditedPdf({
-          edits: read.edits,
-          loadSource: (sourceId) => readSource(doc.id, sourceId),
-          loadImage: (imageId) => readImage(doc.id, imageId),
-        });
+        rendered = await withExportSlot(() =>
+          renderEditedPdf({
+            edits: read.edits,
+            loadSource: (sourceId) => readSource(doc.id, sourceId),
+            loadImage: (imageId) => readImage(doc.id, imageId),
+          })
+        );
       } catch (error) {
+        if (error instanceof TooManyRedactedPagesError) {
+          res.status(422).json({ error: 'too_many_redacted_pages', limit: MAX_REDACTED_PAGES });
+          return;
+        }
         log.error(`Export of ${doc.id} failed: ${String(error)}`);
         res.status(500).json({ error: MESSAGES.exportFailed });
+        return;
+      }
+      if (rendered === 'busy') {
+        res.setHeader('Retry-After', '10');
+        res.status(503).json({ error: MESSAGES.exportBusy });
         return;
       }
       const { warnings } = rendered;

@@ -1,9 +1,15 @@
 import { inflateSync } from 'zlib';
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { PDFDocument, PDFName, PDFRawStream, StandardFonts, degrees } from '@cantoo/pdf-lib';
 
-import { renderEditedPdf, toPdfSpace } from './renderEditedPdf.js';
+import * as redactPages from './redactPages.js';
+import {
+  MAX_REDACTED_PAGES,
+  renderEditedPdf,
+  toPdfSpace,
+  TooManyRedactedPagesError,
+} from './renderEditedPdf.js';
 
 import type { PdfEdits } from '@gruenerator/contracts';
 
@@ -718,5 +724,45 @@ describe('renderEditedPdf resilience', () => {
     const confirmedRun = await render(true);
     expect(confirmedRun.warnings.skippedUnconfirmed).toBe(0);
     expect((await read(confirmedRun.bytes))[0].text).toContain('Max Müller');
+  });
+});
+
+describe('renderEditedPdf redacted-page budget', () => {
+  it('throws before rasterizing when more than MAX_REDACTED_PAGES pages carry redactions', async () => {
+    expect(MAX_REDACTED_PAGES).toBe(200);
+    const n = MAX_REDACTED_PAGES + 1;
+    const spy = vi.spyOn(redactPages, 'redactPage');
+    const e = edits({
+      pages: Array.from({ length: n }, (_, i) => ref(i + 1, 'blank')),
+      items: Array.from({ length: n }, (_, i) => ({
+        type: 'redact' as const,
+        id: `r${i}`,
+        pageId: ID(i + 1),
+        rects: [{ x: 10, y: 10, w: 50, h: 20 }],
+      })),
+    });
+    await expect(
+      renderEditedPdf({ edits: e, loadSource: async () => Buffer.alloc(0), loadImage: noImage })
+    ).rejects.toBeInstanceOf(TooManyRedactedPagesError);
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it('counts pages, not redact items', async () => {
+    const e = edits({
+      pages: [ref(1, 'blank')],
+      items: Array.from({ length: MAX_REDACTED_PAGES + 1 }, (_, i) => ({
+        type: 'redact' as const,
+        id: `r${i}`,
+        pageId: ID(1),
+        rects: [{ x: 10, y: 10, w: 50, h: 20 }],
+      })),
+    });
+    const { bytes } = await renderEditedPdf({
+      edits: e,
+      loadSource: async () => Buffer.alloc(0),
+      loadImage: noImage,
+    });
+    expect(bytes.length).toBeGreaterThan(0);
   });
 });
