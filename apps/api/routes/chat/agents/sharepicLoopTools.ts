@@ -23,6 +23,7 @@ import { ARTIFACT_CONFIRMATION_TEXTS } from '../services/artifactConfirmations.j
 import { berichtFuerKi } from '../services/sharepicBericht.js';
 import { reviewHint, reviseCreatorSharepic } from '../services/sharepicCreatorVariant.js';
 import { resolveLoopSharepicTarget } from '../services/sharepicLoopTarget.js';
+import { regionPosition, withRegionHint } from '../services/sharepicRegionHit.js';
 import { photosForTurn } from '../services/sharepicTurnPhotos.js';
 
 import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
@@ -143,8 +144,16 @@ Fotos des Turns gehen automatisch mit; was fehlt oder geändert wurde, steht im 
             bericht: [{ art: 'gestaltung', text: 'Die Fotos konnte ich nicht laden.' } as const],
           };
         });
+        // Creator specs carry no element boxes, so the hint is slide + position only.
+        const region = state.currentSharepic?.region;
         const variant = await reviseCreatorSharepic({
-          instruction: anweisung,
+          instruction: region
+            ? withRegionHint(
+                anweisung,
+                { fields: [], position: regionPosition(region) },
+                spec.slides.length > 1 ? region.page + 1 : null
+              )
+            : anweisung,
           prior: target.prior,
           spec,
           userId: state.agentConfig?.userId ?? null,
