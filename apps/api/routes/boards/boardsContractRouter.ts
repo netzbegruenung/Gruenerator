@@ -23,6 +23,7 @@ import { aiText } from '../../services/ai/generate.js';
 import {
   BOARD_GENERATION_PROMPT,
   createBoardDocument,
+  duplicateWhiteboardDoc,
   loadBoardState,
   parseBoardStructure,
   postProcessBoardStructure,
@@ -384,6 +385,9 @@ export const boardsContractRouter = s.router(boardsContract, {
           created.id,
         ]);
       }
+
+      // A whiteboard is a ggraphic document: its pages/meta are copied server-side.
+      if (boardType === 'whiteboard') await duplicateWhiteboardDoc(id, created.id);
 
       // The client seeds the cloned structure into the new board's Yjs doc on
       // navigation — same path as generateBoard. Relational tails are NOT copied.

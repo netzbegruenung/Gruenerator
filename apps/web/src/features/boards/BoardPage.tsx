@@ -242,7 +242,7 @@ function BoardContent() {
         onRename={handleRename}
         onOpenSettings={isWhiteboard ? undefined : () => setSettingsOpen(true)}
         onOpenActivity={isWhiteboard ? undefined : () => setActivityOpen(true)}
-        onDuplicate={isWhiteboard ? undefined : handleDuplicate}
+        onDuplicate={handleDuplicate}
         onExport={isWhiteboard ? undefined : handleExport}
         onOpenFullSettings={isWhiteboard ? undefined : openFullSettings}
         compact={isWhiteboard}
