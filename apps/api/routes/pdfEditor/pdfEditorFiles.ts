@@ -1,0 +1,353 @@
+/**
+ * Binary PDF-Editor routes (multipart upload, source/image streams, export).
+ * Mounted at `/api/pdf-documents` behind requireAuth. Paths on disk are built
+ * only from the document row id and server-generated ids (see pdfStorage.ts);
+ * a source id from the URL must be listed in the document's `sources` first.
+ */
+import { randomUUID } from 'node:crypto';
+
+import {
+  type PdfEdits,
+  type PdfPageRef,
+  type PdfSource,
+  readPdfEdits,
+} from '@gruenerator/contracts';
+import express, {
+  type NextFunction,
+  type Request,
+  type RequestHandler,
+  type Response,
+} from 'express';
+import multer from 'multer';
+
+import { loadYjsDoc } from '../../services/docs/yjsDocLoader.js';
+import { detectFields } from '../../services/pdfEditor/fieldDetection.js';
+import {
+  normalizePdf,
+  PdfUploadError,
+  type NormalizedPage,
+} from '../../services/pdfEditor/normalizePdf.js';
+import { addSource, createPdfDocument } from '../../services/pdfEditor/pdfDocumentRepository.js';
+import { readImage, readSource, writeImage } from '../../services/pdfEditor/pdfStorage.js';
+import { renderEditedPdf } from '../../services/pdfEditor/renderEditedPdf.js';
+import { createLogger } from '../../utils/logger.js';
+
+import { requestUserId, resolvePdfAccess, type PdfAccess } from './pdfEditorAccess.js';
+
+const log = createLogger('pdfEditorFiles');
+
+export const MAX_PDF_BYTES = 50 * 1024 * 1024;
+export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+
+const MESSAGES = {
+  encrypted: 'Das PDF ist verschlüsselt und kann nicht bearbeitet werden.',
+  unreadable: 'Die Datei ist kein lesbares PDF.',
+  too_many_pages: 'Das PDF hat mehr als 500 Seiten.',
+  limit: 'Ein PDF kann höchstens 10 Quellen haben.',
+  tooLarge: 'Die Datei ist zu groß.',
+  notFound: 'PDF nicht gefunden.',
+  readOnly: 'Du hast keine Schreibrechte für dieses PDF.',
+  badImage: 'Das Bild muss eine PNG- oder JPEG-Datei sein.',
+  exportUnreadable: 'Dieses PDF konnte nicht gelesen werden.',
+  exportFailed: 'Der Export ist fehlgeschlagen.',
+} as const;
+
+const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+const pdfUpload = multer({
+  defParamCharset: 'utf8',
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_PDF_BYTES, files: 1, fields: 5 },
+}).single('file');
+
+const imageUpload = multer({
+  defParamCharset: 'utf8',
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_IMAGE_BYTES, files: 1, fields: 5 },
+}).single('file');
+
+/** Runs multer and maps its size limit to 413; anything else it refuses is a 422. */
+function receive(handler: RequestHandler, unreadable: string): RequestHandler {
+  return (req, res, next) => {
+    handler(req, res, (error?: unknown) => {
+      if (!error) return next();
+      if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
+        res.status(413).json({ error: MESSAGES.tooLarge });
+      } else if (error instanceof multer.MulterError) {
+        res.status(422).json({ error: unreadable });
+      } else {
+        next(error);
+      }
+    });
+  };
+}
+
+/** Runs before the multipart body is read, so nobody buffers 50 MB into a 404. */
+function withDocument(need: 'read' | 'write'): RequestHandler {
+  return async (req, res, next) => {
+    try {
+      const access = await resolvePdfAccess(String(req.params.id), requestUserId(req));
+      if (access.status === 'not_found') {
+        res.status(404).json({ error: MESSAGES.notFound });
+        return;
+      }
+      if (need === 'write' && !access.canWrite) {
+        res.status(403).json({ error: MESSAGES.readOnly });
+        return;
+      }
+      res.locals.pdfAccess = access;
+      next();
+    } catch (error) {
+      next(error);
+    }
+  };
+}
+
+function accessOf(res: Response): Extract<PdfAccess, { status: 'ok' }> {
+  return res.locals.pdfAccess as Extract<PdfAccess, { status: 'ok' }>;
+}
+
+function newId(): string {
+  return randomUUID().replace(/-/g, '');
+}
+
+function stripControl(text: string): string {
+  return Array.from(text)
+    .filter((ch) => ch.charCodeAt(0) >= 0x20 && ch.charCodeAt(0) !== 0x7f)
+    .join('');
+}
+
+function cleanFilename(name: string): string {
+  const base = name.split(/[\\/]/).pop() ?? '';
+  return stripControl(base).trim().slice(0, 200) || 'Dokument.pdf';
+}
+
+function titleOf(filename: string): string {
+  return filename.replace(/\.pdf$/i, '').trim() || 'PDF';
+}
+
+function looksLikePdf(bytes: Buffer): boolean {
+  return bytes.subarray(0, 1024).includes('%PDF-');
+}
+
+function sendUploadError(res: Response, error: unknown): boolean {
+  if (!(error instanceof PdfUploadError)) return false;
+  res.status(422).json({ error: MESSAGES[error.code] });
+  return true;
+}
+
+function toPageRefs(sourceId: string, pages: NormalizedPage[]): PdfPageRef[] {
+  return pages.map((page, index) => ({
+    id: randomUUID(),
+    source: sourceId,
+    index,
+    rotation: page.rotation,
+    width: page.width,
+    height: page.height,
+  }));
+}
+
+async function normalizeUpload(
+  file: Express.Multer.File | undefined
+): Promise<{ source: PdfSource; bytes: Buffer; pages: PdfPageRef[] }> {
+  if (!file || !looksLikePdf(file.buffer)) throw new PdfUploadError('unreadable');
+  const normalized = await normalizePdf(file.buffer);
+  const source: PdfSource = {
+    id: newId(),
+    filename: cleanFilename(file.originalname),
+    pageCount: normalized.pages.length,
+    fileSize: normalized.bytes.length,
+  };
+  return { source, bytes: normalized.bytes, pages: toPageRefs(source.id, normalized.pages) };
+}
+
+function sniffImage(bytes: Buffer): { ext: 'png' | 'jpg' } | null {
+  if (
+    bytes.length > 8 &&
+    bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  ) {
+    return { ext: 'png' };
+  }
+  if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return { ext: 'jpg' };
+  }
+  return null;
+}
+
+function contentDisposition(title: string): string {
+  const base = `${
+    stripControl(title)
+      .replace(/[\\/:*?"<>|]/g, '_')
+      .trim() || 'PDF'
+  }.pdf`;
+  const ascii = base.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(base)}`;
+}
+
+function isEnoent(error: unknown): boolean {
+  return (error as NodeJS.ErrnoException)?.code === 'ENOENT';
+}
+
+export const pdfEditorFilesRouter = express.Router();
+
+// POST /api/pdf-documents — new document from an uploaded PDF.
+pdfEditorFilesRouter.post(
+  '/',
+  receive(pdfUpload, MESSAGES.unreadable),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = requestUserId(req);
+      const { source, bytes, pages } = await normalizeUpload(req.file);
+      let fields: PdfEdits['fields'] = [];
+      try {
+        fields = await detectFields(bytes, pages);
+      } catch (error) {
+        log.warn(`Field detection failed, opening without fields: ${String(error)}`);
+      }
+      const edits: PdfEdits = {
+        v: 1,
+        pages,
+        items: [],
+        fields,
+        fieldStates: {},
+        signatures: {},
+      };
+      const { id } = await createPdfDocument({
+        userId,
+        title: titleOf(source.filename),
+        source,
+        bytes,
+        edits,
+      });
+      res.status(201).json({ id });
+    } catch (error) {
+      if (!sendUploadError(res, error)) next(error);
+    }
+  }
+);
+
+// POST /api/pdf-documents/:id/sources — only the file and `sources`; the client inserts the pages.
+pdfEditorFilesRouter.post(
+  '/:id/sources',
+  withDocument('write'),
+  receive(pdfUpload, MESSAGES.unreadable),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { source, bytes, pages } = await normalizeUpload(req.file);
+      const result = await addSource(accessOf(res).doc.id, source, bytes);
+      if (result === 'limit') {
+        res.status(409).json({ error: MESSAGES.limit });
+        return;
+      }
+      res.status(201).json({ source, pages });
+    } catch (error) {
+      if (!sendUploadError(res, error)) next(error);
+    }
+  }
+);
+
+pdfEditorFilesRouter.get(
+  '/:id/sources/:sourceId',
+  withDocument('read'),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { doc } = accessOf(res);
+      const sourceId = String(req.params.sourceId);
+      if (!doc.sources.some((s) => s.id === sourceId)) {
+        res.status(404).json({ error: MESSAGES.notFound });
+        return;
+      }
+      const bytes = await readSource(doc.id, sourceId);
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Cache-Control', 'private, no-cache');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.send(bytes);
+    } catch (error) {
+      if (isEnoent(error)) res.status(404).json({ error: MESSAGES.notFound });
+      else next(error);
+    }
+  }
+);
+
+pdfEditorFilesRouter.post(
+  '/:id/images',
+  withDocument('write'),
+  receive(imageUpload, MESSAGES.badImage),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const kind = req.file ? sniffImage(req.file.buffer) : null;
+      if (!req.file || !kind) {
+        res.status(422).json({ error: MESSAGES.badImage });
+        return;
+      }
+      const imageId = newId();
+      await writeImage(accessOf(res).doc.id, imageId, req.file.buffer, kind.ext);
+      res.status(201).json({ imageId });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+pdfEditorFilesRouter.get(
+  '/:id/images/:imageId',
+  withDocument('read'),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const imageId = String(req.params.imageId);
+      if (!SAFE_ID.test(imageId)) {
+        res.status(404).json({ error: MESSAGES.notFound });
+        return;
+      }
+      const image = await readImage(accessOf(res).doc.id, imageId);
+      res.setHeader('Content-Type', image.mime);
+      res.setHeader('Cache-Control', 'private, no-cache');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.send(image.bytes);
+    } catch (error) {
+      if (isEnoent(error)) res.status(404).json({ error: MESSAGES.notFound });
+      else next(error);
+    }
+  }
+);
+
+pdfEditorFilesRouter.get(
+  '/:id/export',
+  withDocument('read'),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { doc } = accessOf(res);
+      const ydoc = await loadYjsDoc(doc.id);
+      const read = ydoc ? readPdfEdits(ydoc) : null;
+      if (!read) {
+        res.status(409).json({ error: MESSAGES.exportUnreadable });
+        return;
+      }
+      if (read.dropped > 0) {
+        log.warn(`Export of ${doc.id}: ${read.dropped} unreadable Yjs entries were dropped`);
+      }
+      let rendered: Awaited<ReturnType<typeof renderEditedPdf>>;
+      try {
+        rendered = await renderEditedPdf({
+          edits: read.edits,
+          loadSource: (sourceId) => readSource(doc.id, sourceId),
+          loadImage: (imageId) => readImage(doc.id, imageId),
+        });
+      } catch (error) {
+        log.error(`Export of ${doc.id} failed: ${String(error)}`);
+        res.status(500).json({ error: MESSAGES.exportFailed });
+        return;
+      }
+      const { warnings } = rendered;
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', contentDisposition(doc.title));
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('X-Skipped-Unconfirmed', String(warnings.skippedUnconfirmed));
+      res.setHeader('X-Skipped-Fields', String(warnings.skippedFields.length));
+      res.setHeader('X-Dropped-Chars', String(warnings.droppedChars));
+      res.send(rendered.bytes);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
