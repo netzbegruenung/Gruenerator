@@ -94,6 +94,8 @@ describe('ConfirmActionCard — Projektliste nach dem Bestätigen', () => {
 describe('ConfirmActionCard — Markierung nach einer Textänderung', () => {
   it('bittet das Panel, die geänderten Stellen zu markieren', async () => {
     useArtifactLiveStore.getState().clearHighlightRequest();
+    // A panel with that document is open: only then is the request kept.
+    useArtifactLiveStore.setState({ panelMounted: true, panelDocumentId: 'd1' });
     confirmChatAction.mockResolvedValue({
       status: 'confirmed',
       url: '/document/d1',
@@ -105,6 +107,7 @@ describe('ConfirmActionCard — Markierung nach einer Textänderung', () => {
       documentId: 'd1',
       passages: ['Er wächst stark.'],
     });
+    useArtifactLiveStore.setState({ panelMounted: false, panelDocumentId: null });
   });
 
   it('markiert nichts ohne geänderte Stellen', async () => {
