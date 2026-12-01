@@ -32,6 +32,8 @@ const text = (id: string): PdfItem => ({
 
 const items = (doc: Y.Doc) => readPdfEdits(doc)?.edits.items ?? [];
 
+const renderPanelForRedact = (doc: Y.Doc) => renderWithProviders(<Panel ydoc={doc} />);
+
 beforeEach(() => usePdfUiStore.getState().reset());
 
 describe('PropertiesPanel', () => {
@@ -42,6 +44,16 @@ describe('PropertiesPanel', () => {
         'Nichts ausgewählt. Klick ein Element auf der Seite an oder wähl oben ein Werkzeug.'
       )
     ).toBeInTheDocument();
+  });
+
+  it('offers only "Löschen" for a redact item', async () => {
+    const doc = seededDoc();
+    addItem(doc, { type: 'redact', id: 'r', pageId: PAGE_ID, rects: [{ x: 1, y: 1, w: 9, h: 9 }] });
+    usePdfUiStore.getState().setSelection(['r']);
+    const { user } = renderPanelForRedact(doc);
+    expect(screen.queryByRole('button', { name: 'Nach vorn' })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: 'Löschen' }));
+    expect(items(doc)).toHaveLength(0);
   });
 
   it('changes bold and brings the item to the front', async () => {
