@@ -195,7 +195,9 @@ export function ArtifactPanel({
   useEffect(() => {
     if (!activeDocumentId || activeSubtype === null) return;
     const kind = subtypeToArtifactKind(activeSubtype);
-    if ((kind !== 'doc' && kind !== 'sheet') || activeSubtype === 'canvas') return;
+    // Docs, sheets and chat decks (subtype canvas) all carry their title on the
+    // collaborative document, so the same read serves all three.
+    if (kind !== 'doc' && kind !== 'sheet' && activeSubtype !== 'canvas') return;
     void refreshDocumentTitle(activeDocumentId);
   }, [activeDocumentId, activeSubtype]);
 
