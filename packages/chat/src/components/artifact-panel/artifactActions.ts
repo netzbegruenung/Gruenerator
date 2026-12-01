@@ -105,6 +105,27 @@ function applyTitle(target: ArtifactActionTarget, title: string): void {
   }));
 }
 
+/**
+ * The chat card carries the title from its creation payload; the document may
+ * have been renamed since. Reads the current one (`GET /api/docs/:id`, a
+ * collaborative document with `title`) and patches panel and history when it
+ * differs. Failures are silent: the card title stays.
+ */
+export async function refreshDocumentTitle(documentId: string): Promise<void> {
+  try {
+    const response = await useChatConfigStore
+      .getState()
+      .fetch(`/api/docs/${encodeURIComponent(documentId)}`);
+    if (!response.ok) return;
+    const body = (await response.json()) as { title?: unknown } | null;
+    const title = typeof body?.title === 'string' ? body.title.trim() : '';
+    if (!title) return;
+    applyTitle({ kind: 'document', documentId, title }, title);
+  } catch {
+    // swallow-ok: the card's title stays.
+  }
+}
+
 /** Saves a new title and mirrors it into the open panel and the thread history. */
 export async function renameArtifact(
   target: ArtifactActionTarget,
