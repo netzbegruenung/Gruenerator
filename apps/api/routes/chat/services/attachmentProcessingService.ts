@@ -11,7 +11,7 @@ import { OCRService } from '../../../services/OcrService/index.js';
 import { createLogger } from '../../../utils/logger.js';
 
 import { renderTurnMaterial } from './materialItems.js';
-import { extractPdfTables, tableToCsv } from './pdfTableCsv.js';
+import { extractPdfTables, pdfTableFileName, tableToCsv } from './pdfTableCsv.js';
 import { describeWorkbookSheets } from './xlsxSheetNames.js';
 
 import type {
@@ -309,6 +309,16 @@ export function isTabularAttachment(name: string, mimeType: string): boolean {
   );
 }
 
+/** Die Tabellen dieses Turns (Name + Text) für den Codegen von `tabelle_auswerten`
+ *  — die hochgeladenen und die aus einem PDF abgeleiteten (#6174). */
+export function turnTabularTextsOf(
+  processedMeta: readonly ProcessedAttachmentMeta[]
+): Array<{ name: string; text: string }> {
+  return processedMeta
+    .filter((m) => !m.isImage && m.extractedText && isTabularAttachment(m.name, m.mimeType))
+    .map((m) => ({ name: m.name, text: m.extractedText ?? '' }));
+}
+
 export interface ProcessedAttachmentMeta {
   name: string;
   mimeType: string;
@@ -350,11 +360,10 @@ function pdfTableAttachments(
   const tables = extractPdfTables(text)
     .sort((a, b) => b.rows.length - a.rows.length)
     .slice(0, MAX_PDF_TABLES);
-  const base = pdfName.replace(/\.pdf$/i, '');
   return tables.map((table, i) => {
     const csv = tableToCsv(table);
     const bytes = Buffer.from(csv, 'utf-8');
-    const name = tables.length === 1 ? `${base} (Tabelle).csv` : `${base} (Tabelle ${i + 1}).csv`;
+    const name = pdfTableFileName(pdfName, i, tables.length);
     log.info(
       `[${requestId}] Table from ${pdfName}: ${name}, ${table.header.length} columns, ${table.rows.length} rows`
     );
