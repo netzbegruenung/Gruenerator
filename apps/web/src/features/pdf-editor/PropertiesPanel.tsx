@@ -1,5 +1,6 @@
 import { type PdfItem } from '@gruenerator/contracts';
 import { Button } from '@gruenerator/ui';
+import { useState } from 'react';
 
 import { duplicateItem, moveItemZ, removeItem, updateItem } from './mutations/items';
 import { usePdfItemUiStore, type PdfShapeKind } from './pdfItemUiStore';
@@ -29,6 +30,50 @@ const colorOf = (item: PdfItem): string | null => {
 
 const section = 'flex flex-col gap-xs py-sm border-b border-grey-200 dark:border-grey-700';
 const heading = 'text-xs font-semibold uppercase tracking-wide text-grey-600 dark:text-grey-400';
+
+/** Applies on blur or Enter, so typing "12" never passes through a clamped "1". */
+function FontSizeInput({
+  value,
+  disabled,
+  onCommit,
+}: {
+  value: number;
+  disabled: boolean;
+  onCommit: (size: number) => void;
+}) {
+  const [draft, setDraft] = useState(String(value));
+  // An outside change (undo, a collaborator) replaces the draft.
+  const [seen, setSeen] = useState(value);
+  if (seen !== value) {
+    setSeen(value);
+    setDraft(String(value));
+  }
+  const commit = () => {
+    const size = Math.min(96, Math.max(6, Math.round(Number(draft)) || 0));
+    if (size < 6) {
+      setDraft(String(value));
+      return;
+    }
+    setDraft(String(size));
+    if (size !== value) onCommit(size);
+  };
+  return (
+    <input
+      type="number"
+      aria-label="Schriftgröße"
+      min={6}
+      max={96}
+      disabled={disabled}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') commit();
+      }}
+      className="w-16"
+    />
+  );
+}
 
 /** Properties of the selected items (Variante C). */
 export function PropertiesPanel({ ydoc, edits, readOnly }: SidebarPanelProps) {
@@ -84,19 +129,11 @@ export function PropertiesPanel({ ydoc, edits, readOnly }: SidebarPanelProps) {
             <select aria-label="Schriftart" disabled value="PT Sans" onChange={() => undefined}>
               <option>PT Sans</option>
             </select>
-            <input
-              type="number"
-              aria-label="Schriftgröße"
-              min={6}
-              max={96}
-              disabled={readOnly}
+            <FontSizeInput
+              key={firstText.id}
               value={firstText.fontSize}
-              onChange={(e) => {
-                const size = Math.min(96, Math.max(6, Number(e.target.value) || 0));
-                if (size < 6) return;
-                texts.forEach((t) => updateItem(ydoc, t.id, { fontSize: size }));
-              }}
-              className="w-16"
+              disabled={readOnly}
+              onCommit={(size) => texts.forEach((t) => updateItem(ydoc, t.id, { fontSize: size }))}
             />
           </div>
           <div className="flex gap-xs" role="group" aria-label="Textstil">
@@ -114,7 +151,12 @@ export function PropertiesPanel({ ydoc, edits, readOnly }: SidebarPanelProps) {
                 size="icon-sm"
                 aria-pressed={firstText[key]}
                 aria-label={label}
-                disabled={readOnly}
+                // The export has no bold-italic face, so the two exclude each other.
+                disabled={
+                  readOnly ||
+                  (key === 'bold' && firstText.italic && !firstText.bold) ||
+                  (key === 'italic' && firstText.bold && !firstText.italic)
+                }
                 onClick={() => {
                   const next = !firstText[key];
                   texts.forEach((t) => updateItem(ydoc, t.id, { [key]: next }));
