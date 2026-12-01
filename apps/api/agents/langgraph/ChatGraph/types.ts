@@ -538,11 +538,11 @@ export interface ThreadAttachment {
    *  retrieve it via RAG instead of re-injecting truncated full text. */
   documentId: string | null;
   summary: string | null;
-  /** Ob die Originalbytes des Anhangs gespeichert sind (`file_data`). Für PDFs
-   *  ist das gleichbedeutend mit „beim Upload als ausfüllbares Formular
-   *  erkannt", für Fotos mit „nicht über 8 MB" — siehe die DB-seitige
-   *  ThreadAttachment. */
+  /** Ob die Originalbytes des Anhangs gespeichert sind (`file_data`): jedes PDF
+   *  und Foto bis 8 MB — siehe die DB-seitige ThreadAttachment. */
   hasFileData: boolean;
+  /** PDFs: beim Upload als ausfüllbares Formular erkannt (`isFillablePdf`). */
+  pdfFillable: boolean;
   createdAt: Date;
 }
 
@@ -1392,11 +1392,13 @@ export interface ChatGraphState {
   /** Rückfragen der Bearbeitungswerkzeuge in DIESEM Turn (confirmGate) — der
    *  Schreiber zeigt sie knapp, statt das Artefakt neu auszuschreiben. */
   chatArtifactQuestions?: string[] | null;
-  editToolSurface?: 'doc' | 'sheet' | 'presentation' | 'board' | 'canvas' | null;
+  editToolSurface?: 'doc' | 'sheet' | 'presentation' | 'board' | 'canvas' | 'pdf' | null;
   // Human summary of edits the edit_document tool made THIS turn (set by
   // editorTools). Feeds the synth prompt so the model confirms the change in
   // past tense instead of writing empty text (→ fallback) or a false "I can't".
   editorEditsSummary?: string | null;
+  /** pdf surface: number of `set_field` ops emitted this turn (silent-model fallback wording). */
+  editorFieldFillCount?: number | null;
   // Set when the sharepic spec edit ran and came back unchanged: the sentence
   // the writer must relay instead of claiming a change it never saw.
   editorEditUnchanged?: string | null;

@@ -95,6 +95,7 @@ const COLLAB_SUBTYPES: Record<string, SubtypeDisplay> = {
   boards: { label: 'Board', icon: PiKanban },
   canvas: { label: 'Sharepic', icon: PiImage },
   video: { label: 'Videoprojekt', icon: PiFilmSlate },
+  pdf: { label: 'PDF', icon: PiFile },
 };
 
 /** `media_type` of a shared media row. */

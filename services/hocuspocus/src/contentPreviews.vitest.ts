@@ -43,6 +43,16 @@ describe('videoPosterShareToken', () => {
   });
 });
 
+describe('detectPreviewKind: pdf editor documents', () => {
+  it("returns 'pdf' for a doc with pdfMeta, not 'blocknote'", () => {
+    const ydoc = new Y.Doc();
+    ydoc.getMap('pdfMeta').set('version', 1);
+
+    expect(detectPreviewKind(ydoc)).toBe('pdf');
+    expect(ydoc.share.has('default')).toBe(false);
+  });
+});
+
 describe('canvas docs are not boards', () => {
   it('a pagesById doc without a whiteboard page keeps its previous kind and has no board preview', () => {
     const ydoc = new Y.Doc();

@@ -65,6 +65,7 @@ import {
   nuudelPollsContract,
   parteitageAdminContract,
   parteitageContract,
+  pdfEditorContract,
   podcastsContract,
   presentationsContract,
   promptsContract,
@@ -171,6 +172,7 @@ export type ContractRegistryName =
   | 'nuudelPollsContract'
   | 'parteitageAdminContract'
   | 'parteitageContract'
+  | 'pdfEditorContract'
   | 'podcastsContract'
   | 'presentationsContract'
   | 'promptsContract'
@@ -273,6 +275,7 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   nuudelPollsContract,
   parteitageAdminContract,
   parteitageContract,
+  pdfEditorContract,
   podcastsContract,
   presentationsContract,
   promptsContract,
