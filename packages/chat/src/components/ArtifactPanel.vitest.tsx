@@ -330,7 +330,7 @@ describe('stale card title', () => {
     });
 
   it('replaces the card title with the current one, in panel and history', async () => {
-    const fetch = vi.fn(async () => new Response(JSON.stringify({ title: 'Neu' })));
+    const fetch = vi.fn(async (_url: string) => new Response(JSON.stringify({ title: 'Neu' })));
     useChatConfigStore.setState({ fetch });
     card('docs');
     render(<ArtifactPanel />);
@@ -351,7 +351,7 @@ describe('stale card title', () => {
   });
 
   it('makes no request for a pdf', () => {
-    const fetch = vi.fn(async () => new Response('{}', { status: 404 }));
+    const fetch = vi.fn(async (_url: string) => new Response('{}', { status: 404 }));
     useChatConfigStore.setState({ fetch });
     card('pdf');
     render(<ArtifactPanel />);
