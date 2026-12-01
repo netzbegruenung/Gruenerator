@@ -75,6 +75,21 @@ export async function creatorRevisionTarget(
   return prior && parseSharepicChatProps(prior.props) ? prior : null;
 }
 
+/**
+ * „Bereich markieren“: a creator revision never reaches handleSharepicEdit, so
+ * the marked area has to ride in the instruction itself.
+ */
+function withMarkedRegion(
+  instruction: string,
+  prior: PriorSharepic,
+  current: StreamBody['currentSharepic']
+): string {
+  const spec = current?.region ? parseSharepicChatProps(prior.props)?.creatorSpec : null;
+  return spec && current?.region
+    ? creatorRegionHint(instruction, spec, current.region)
+    : instruction;
+}
+
 const SHAREPIC_CONTEXT_MAX = 4000;
 
 /**
@@ -274,18 +289,10 @@ export async function runEarlyHandlerStage({
       );
       if (creatorPrior) {
         classifiedState.intent = 'sharepic';
-        // „Bereich markieren“: the creator path never reaches handleSharepicEdit,
-        // so the marked area has to ride in the instruction itself.
-        const creatorSpec = rawCurrentSharepic?.region
-          ? parseSharepicChatProps(creatorPrior.props)?.creatorSpec
-          : null;
         return {
           handled: false,
           sharepicRefinement: {
-            instruction:
-              creatorSpec && rawCurrentSharepic?.region
-                ? creatorRegionHint(editText, creatorSpec, rawCurrentSharepic.region)
-                : editText,
+            instruction: withMarkedRegion(editText, creatorPrior, rawCurrentSharepic),
             prior: creatorPrior,
           },
           forcedTool: true,
@@ -350,10 +357,18 @@ export async function runEarlyHandlerStage({
           lastTurnSharepic,
         }))
     ) {
-      const prior = await getLastSharepicVariant(actualThreadId);
+      // The card the person has open is the one to revise, not the last one.
+      const prior =
+        (rawCurrentSharepic?.variantId
+          ? await getSharepicVariantInWindow(actualThreadId, rawCurrentSharepic.variantId)
+          : null) ?? (await getLastSharepicVariant(actualThreadId));
       if (prior) {
         sharepicRefinement = {
-          instruction: followText.replace(/@sharepic\b/gi, '').trim(),
+          instruction: withMarkedRegion(
+            followText.replace(/@sharepic\b/gi, '').trim(),
+            prior,
+            rawCurrentSharepic
+          ),
           prior,
         };
         classifiedState.intent = 'sharepic';

@@ -232,17 +232,20 @@ export async function saveReviewedCreatorSpec(
     }
   }
   if (!changed) return 'not_found';
-  await pg.query(`UPDATE chat_messages SET tool_results = $2 WHERE id = $1`, [
-    hit.messageId,
-    toJsonbParam(meta),
-  ]);
-  if (quick && wasCanvas) {
-    // "Im Studio öffnen" mints from the saved spec again instead of finding the old canvas.
-    await pg.query(`DELETE FROM chat_thread_canvases WHERE thread_id = $1 AND variant_id = $2`, [
-      threadId,
-      variantId,
+  // One unit: a variant must never keep its canvas binding after its spec was replaced, or vice versa.
+  await pg.transaction(async (client) => {
+    await client.query(`UPDATE chat_messages SET tool_results = $2 WHERE id = $1`, [
+      hit.messageId,
+      toJsonbParam(meta),
     ]);
-  }
+    if (quick && wasCanvas) {
+      // "Im Studio öffnen" mints from the saved spec again instead of finding the old canvas.
+      await client.query(
+        `DELETE FROM chat_thread_canvases WHERE thread_id = $1 AND variant_id = $2`,
+        [threadId, variantId]
+      );
+    }
+  });
   return 'saved';
 }
 
@@ -256,6 +259,7 @@ export type CreatorQuickEditOutcome =
   | { ok: false; reason: 'not_found' }
   | { ok: false; reason: 'unprocessable'; message: string };
 
+const PROBE_PHOTO = 'probe-unsplash.jpg';
 const QUICK_EDIT_NO_FIT = 'Diese Änderung passt nicht zu diesem Sharepic.';
 
 /**
@@ -288,10 +292,13 @@ export async function applyCreatorQuickEdit(
     if (!spec) return unprocessable(QUICK_EDIT_NO_FIT);
   }
   if (body.background) {
+    const notSwappable = 'Der Hintergrund dieses Sharepics lässt sich nicht tauschen.';
+    // Probe first: a download is only tracked for a photo that ends up saved.
+    if (!applySharepicBackground(spec, slide, PROBE_PHOTO)) return unprocessable(notSwappable);
     const photo = await resolvePhoto(body.background.query);
     if (!photo) return unprocessable('Kein passendes Hintergrundbild gefunden.');
     spec = applySharepicBackground(spec, slide, photo.filename);
-    if (!spec) return unprocessable('Der Hintergrund dieses Sharepics lässt sich nicht tauschen.');
+    if (!spec) return unprocessable(notSwappable);
     while (attributions.length <= slide) attributions.push(null);
     attributions[slide] = photo.attribution;
   }

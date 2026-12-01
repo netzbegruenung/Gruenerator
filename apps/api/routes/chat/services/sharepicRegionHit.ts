@@ -121,9 +121,10 @@ export function creatorRegionHint(
   spec: SharepicSpec,
   region: SharepicRegion
 ): string {
-  const slide = spec.slides[region.page] ?? spec.slides[0];
+  const page = Math.min(Math.max(region.page, 0), spec.slides.length - 1);
+  const slide = spec.slides[page];
   const names = slide ? slide.items.map((item) => SHAREPIC_ITEM_LABELS[item.type]) : [];
-  const where = spec.slides.length > 1 ? ` auf Folie ${region.page + 1}` : '';
+  const where = spec.slides.length > 1 ? ` auf Folie ${page + 1}` : '';
   const position = regionPosition(region);
   const hint =
     names.length === 1

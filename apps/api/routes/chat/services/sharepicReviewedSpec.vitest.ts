@@ -3,7 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const query = vi.hoisted(() => vi.fn());
 vi.mock('../../../database/services/PostgresService.js', () => ({
-  getPostgresInstance: () => ({ query }),
+  getPostgresInstance: () => ({
+    query,
+    transaction: async <T>(cb: (client: unknown) => Promise<T>) =>
+      cb({
+        query: async (sql: string, params?: unknown[]) => ({ rows: await query(sql, params) }),
+      }),
+  }),
 }));
 vi.mock('sharp', () => ({ default: () => ({}) }));
 
@@ -137,6 +143,34 @@ describe('applyCreatorQuickEdit', () => {
     const out = await applyCreatorQuickEdit('t1', 'v1', { texts: [{ item: 7, text: 'x' }] });
     expect(out).toMatchObject({ ok: false, reason: 'unprocessable' });
     expect(query.mock.calls.some(([sql]) => String(sql).startsWith('UPDATE'))).toBe(false);
+  });
+
+  it('does not look for a photo when the background cannot be swapped', async () => {
+    const vorlage = {
+      ...VARIANT,
+      initialProps: {
+        attributions: [null],
+        creatorSpec: {
+          ...DRAFT,
+          slides: [
+            {
+              ...slide(['A']),
+              background: { kind: 'foto', filename: 'vorlage:x.jpg', textSeite: 'unten' },
+            },
+          ],
+        },
+      },
+    };
+    rows(vorlage, 3);
+    const resolve = vi.fn();
+    const out = await applyCreatorQuickEdit(
+      't1',
+      'v1',
+      { background: { query: 'Windrad' } },
+      resolve
+    );
+    expect(out).toMatchObject({ ok: false, reason: 'unprocessable' });
+    expect(resolve).not.toHaveBeenCalled();
   });
 
   it('says so when no photo was found', async () => {

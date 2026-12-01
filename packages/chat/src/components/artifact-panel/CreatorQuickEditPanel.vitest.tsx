@@ -26,7 +26,7 @@ const spec = {
 };
 const props = { creatorSpec: spec, attributions: [null] };
 
-function setup(mode: 'text' | 'background' = 'text') {
+function setup(mode: 'text' | 'background' = 'text', canvasBound = false) {
   const onClose = vi.fn();
   render(
     <CreatorQuickEditPanel
@@ -34,6 +34,7 @@ function setup(mode: 'text' | 'background' = 'text') {
       variantId="v1"
       props={props}
       mode={mode}
+      canvasBound={canvasBound}
       onClose={onClose}
     />
   );
@@ -111,6 +112,22 @@ describe('CreatorQuickEditPanel', () => {
 
   it('sends nothing when no field changed', () => {
     setup();
+    expect(screen.getByRole('button', { name: 'Übernehmen' })).toBeDisabled();
+  });
+
+  it('says that editor changes stop counting when the sharepic is a canvas', () => {
+    setup('text', true);
+    expect(screen.getByText(/im Editor gemacht hast/)).toBeInTheDocument();
+  });
+
+  it('shows no note for a sharepic without canvas', () => {
+    setup();
+    expect(screen.queryByText(/im Editor gemacht hast/)).toBeNull();
+  });
+
+  it('disables saving while an edited field is empty', () => {
+    setup();
+    fireEvent.change(screen.getByLabelText('Text'), { target: { value: '   ' } });
     expect(screen.getByRole('button', { name: 'Übernehmen' })).toBeDisabled();
   });
 });

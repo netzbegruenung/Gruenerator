@@ -89,6 +89,12 @@ describe('creatorRegionHint', () => {
     expect(out).toContain('Überschrift, Absatz');
   });
 
+  it('clamps a page outside the carousel', () => {
+    const s = slide([{ type: 'headline', lines: ['A'] }]);
+    const out = creatorRegionHint('Größer', spec([s, s]), { page: 5, x: 0, y: 0, w: 0.2, h: 0.2 });
+    expect(out).toContain('Folie 2');
+  });
+
   it('names the slide of a carousel', () => {
     const s = slide([{ type: 'headline', lines: ['A'] }]);
     const out = creatorRegionHint('Größer', spec([s, s]), { page: 1, x: 0, y: 0, w: 0.2, h: 0.2 });
