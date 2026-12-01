@@ -213,7 +213,6 @@ const TOOLS = [
   },
   {
     id: 'sites',
-    // PLACEHOLDER-NAME: final product name pending (CLAUDE.md Sprachregelungen)
     title: 'Sites',
     path: '/sites',
     icon: { component: PiGlobe },
