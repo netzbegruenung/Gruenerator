@@ -344,6 +344,16 @@ function drawCross(ctx: PageCtx, box: PdfBox) {
   });
 }
 
+export const MAX_REDACTED_PAGES = 200;
+
+/** Every redacted page is rasterized; an export with more than the budget is refused. */
+export class TooManyRedactedPagesError extends Error {
+  constructor(readonly limit: number = MAX_REDACTED_PAGES) {
+    super(`renderEditedPdf: more than ${limit} redacted pages`);
+    this.name = 'TooManyRedactedPagesError';
+  }
+}
+
 export interface RenderWarnings {
   skippedUnconfirmed: number;
   skippedFields: Array<{ fieldId: string; reason: string }>;
@@ -380,6 +390,9 @@ export async function renderEditedPdf(
     }
     items.push(item);
   }
+  // Before any I/O or rasterizing: only pages that actually get redacted count.
+  const redactedPages = new Set(items.filter((i) => i.type === 'redact').map((i) => i.pageId));
+  if (redactedPages.size > MAX_REDACTED_PAGES) throw new TooManyRedactedPagesError();
   const fields = edits.fields.filter((field) => {
     if (refById.has(field.pageId)) return true;
     skippedFields.push({ fieldId: field.id, reason: 'unknown page' });
