@@ -1,6 +1,9 @@
 import { readPdfEdits, type PdfItem } from '@gruenerator/contracts';
 import { Route, Routes } from 'react-router-dom';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const toast = vi.hoisted(() => ({ info: vi.fn() }));
+vi.mock('sonner', () => ({ toast }));
 
 import { act, axe, renderWithProviders, screen, waitFor } from '../../test-utils';
 
@@ -11,6 +14,7 @@ import { addItem } from './pdfMutations';
 import { usePdfRemoteStore } from './pdfRemoteStore';
 import { usePdfUiStore } from './pdfUiStore';
 import { PAGE_ID, seededDoc } from './testFixtures';
+import { resetRedactNotice } from './tools/redactTool';
 import { usePdfEdits } from './usePdfEdits';
 
 import type * as Y from 'yjs';
@@ -59,9 +63,54 @@ const textItem = (id: string, x = 50): PdfItem => ({
 const items = (doc: Y.Doc) => readPdfEdits(doc)?.edits.items ?? [];
 
 beforeEach(() => {
+  toast.info.mockReset();
+  resetRedactNotice();
   usePdfUiStore.getState().reset();
   usePdfItemUiStore.setState({ editingId: null, shapeKind: 'rect' });
   usePdfRemoteStore.getState().setRemote([]);
+});
+
+describe('OverlayLayer redact', () => {
+  it('creates redact rects with the tool and shows the notice exactly once', async () => {
+    const doc = seededDoc();
+    usePdfUiStore.getState().setTool('redact');
+    const { user } = renderLayer(doc);
+    const surface = await screen.findByTestId('pdfe-tool-redact');
+    await user.click(surface);
+    await user.click(surface);
+    const redacts = items(doc).filter((i) => i.type === 'redact');
+    expect(redacts).toHaveLength(2);
+    expect(redacts[0]).toMatchObject({ rects: [{ w: 120, h: 24 }] });
+    expect(toast.info).toHaveBeenCalledTimes(1);
+    expect(toast.info.mock.calls[0][0]).toContain('Geschwärzte Seiten werden beim Herunterladen');
+  });
+
+  it('places a default box at the page centre with Enter', async () => {
+    const doc = seededDoc();
+    usePdfUiStore.getState().setTool('redact');
+    const { user } = renderLayer(doc);
+    (await screen.findByTestId('pdfe-tool-redact')).focus();
+    await user.keyboard('{Enter}');
+    expect(items(doc)[0]).toMatchObject({
+      type: 'redact',
+      rects: [{ x: (595 - 120) / 2, y: (842 - 24) / 2, w: 120, h: 24 }],
+    });
+  });
+
+  it('draws a redact item as a solid black box', async () => {
+    const doc = seededDoc();
+    addItem(doc, {
+      type: 'redact',
+      id: 'r',
+      pageId: PAGE_ID,
+      rects: [{ x: 5, y: 5, w: 50, h: 10 }],
+    });
+    renderLayer(doc);
+    expect(
+      await screen.findByRole('button', { name: 'Schwärzung auf Seite 1' })
+    ).toBeInTheDocument();
+    expect(document.querySelector('rect[fill="#000000"]')).not.toBeNull();
+  });
 });
 
 describe('OverlayLayer', () => {

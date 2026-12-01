@@ -49,6 +49,26 @@ export function PropertiesPanel({ ydoc, edits, readOnly }: SidebarPanelProps) {
     );
   }
 
+  if (items.every((i) => i.type === 'redact')) {
+    return (
+      <div data-pdfe-keep-selection className="px-md flex flex-col">
+        <section className={section}>
+          <button
+            type="button"
+            className={control}
+            disabled={readOnly}
+            onClick={() => {
+              items.forEach((i) => removeItem(ydoc, i.id));
+              setSelection([]);
+            }}
+          >
+            Löschen
+          </button>
+        </section>
+      </div>
+    );
+  }
+
   const apply = (fn: (item: PdfItem) => void) => items.forEach(fn);
   const firstText = texts[0];
 

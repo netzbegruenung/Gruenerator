@@ -87,3 +87,14 @@ export function screenDeltaToPage(dx: number, dy: number, view: PdfPageView): Po
   const p = toPageSpace({ x: dx, y: dy }, view);
   return { x: p.x - o.x, y: p.y - o.y };
 }
+
+/** A `w` x `h` box centred on the page (page points, unrotated frame), clamped to the page. */
+export function pageCenterBox(
+  page: { width: number; height: number },
+  w: number,
+  h: number
+): PdfBox {
+  const bw = Math.min(w, page.width);
+  const bh = Math.min(h, page.height);
+  return { x: (page.width - bw) / 2, y: (page.height - bh) / 2, w: bw, h: bh };
+}
