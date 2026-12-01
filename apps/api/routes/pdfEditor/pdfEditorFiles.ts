@@ -174,14 +174,31 @@ function sniffImage(bytes: Buffer): { ext: 'png' | 'jpg' } | null {
   return null;
 }
 
+/** String#toWellFormed without the ES2024 lib: a lone surrogate becomes U+FFFD. */
+function replaceLoneSurrogates(text: string): string {
+  return text.replace(
+    /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g,
+    '\ufffd'
+  );
+}
+
+/** encodeURIComponent leaves ' ( ) ! * alone; none of them is an RFC 5987 attr-char. */
+function encodeRfc5987(value: string): string {
+  return encodeURIComponent(value).replace(
+    /['()!*]/g,
+    (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`
+  );
+}
+
 function contentDisposition(title: string): string {
+  // A lone surrogate (titles are user-editable) would make encodeURIComponent throw.
   const base = `${
-    stripControl(title)
+    stripControl(replaceLoneSurrogates(title))
       .replace(/[\\/:*?"<>|]/g, '_')
       .trim() || 'PDF'
   }.pdf`;
   const ascii = base.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(base)}`;
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeRfc5987(base)}`;
 }
 
 function isEnoent(error: unknown): boolean {
