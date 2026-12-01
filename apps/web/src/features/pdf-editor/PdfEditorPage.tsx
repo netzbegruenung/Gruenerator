@@ -18,6 +18,9 @@ import { CollaboratorAvatars } from '../../components/editor/CollaboratorAvatars
 import { useHostAwareBack } from '../../hooks/useHostAwareBack';
 
 import { downloadPdf, exportWarningMessages } from './downloadPdf';
+import { registerFill } from './fill';
+import { fieldStatus } from './fill/fieldProgress';
+import { useFillStore } from './fill/fillStore';
 import { createPageOverlayRenderer } from './pageLayers';
 import { PageRail } from './PageRail';
 import { PdfPageView } from './PdfPageView';
@@ -47,6 +50,8 @@ function PageSkeleton() {
   );
 }
 
+registerFill();
+
 export default function PdfEditorPage() {
   const { id = '' } = useParams<{ id: string }>();
   const handleBack = useHostAwareBack('/office');
@@ -69,7 +74,10 @@ export default function PdfEditorPage() {
   const collaborators = useCollaborators(provider);
   const edits = usePdfEdits(ydoc);
   const { undo, redo, canUndo, canRedo } = usePdfUndo(ydoc);
-  usePdfAwareness(provider);
+  const focusedFieldId = useFillStore((s) => s.focusedFieldId);
+  const pendingIds = useFillStore((s) => s.pendingIds);
+  const remotes = usePdfAwareness(provider, focusedFieldId);
+  useEffect(() => useFillStore.getState().setRemotes(remotes), [remotes]);
 
   const mode = usePdfUiStore((s) => s.mode);
   const tool = usePdfUiStore((s) => s.tool);
@@ -86,6 +94,7 @@ export default function PdfEditorPage() {
   const modeChosenFor = useRef<string | null>(null);
   useEffect(() => {
     usePdfUiStore.getState().reset();
+    useFillStore.getState().reset();
     modeChosenFor.current = null;
   }, [id]);
   useEffect(() => {
@@ -94,6 +103,11 @@ export default function PdfEditorPage() {
     if (edits.fields.length > 0) usePdfUiStore.getState().setMode('fill');
   }, [edits, id]);
   const effectiveMode = hasFields ? mode : 'edit';
+  const allFieldsDone =
+    effectiveMode === 'fill' &&
+    (edits?.fields ?? []).every(
+      (f) => fieldStatus(f, edits?.fieldStates[f.id] ?? null, pendingIds) === 'done'
+    );
 
   const sourceIds = useMemo(
     () => [...new Set((edits?.pages ?? []).map((p) => p.source).filter((s) => s !== 'blank'))],
@@ -248,7 +262,7 @@ export default function PdfEditorPage() {
             )}
             <button
               type="button"
-              className="glass-btn"
+              className={`glass-btn ${allFieldsDone ? 'pdfe-download-primary' : ''}`}
               onClick={() => void handleDownload()}
               aria-label="Herunterladen"
               title="Herunterladen"
@@ -274,7 +288,8 @@ export default function PdfEditorPage() {
                 aria-label="Werkzeuge"
                 className="flex items-center gap-1 px-md py-xs border-b border-grey-200 dark:border-grey-700 bg-background"
               >
-                {pdfTools
+                {[...pdfTools]
+                  .sort((a, b) => a.order - b.order)
                   .filter((t) => t.mode === effectiveMode)
                   .map((t) => (
                     <button
