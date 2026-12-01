@@ -22,7 +22,6 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import {
   FiCloud,
   FiCornerDownLeft,
-  FiGrid,
   FiImage,
   FiMessageCircle,
   FiPlus,
@@ -45,7 +44,7 @@ import {
 } from './docTypeMeta';
 import { useComposerOfficeSearch } from './useComposerOfficeSearch';
 
-export type ImportKind = 'file' | 'sheet' | 'wolke' | 'photo';
+export type ImportKind = 'file' | 'wolke' | 'photo';
 
 /** An existing document/board the live search can jump to. */
 export interface ComposerItem {
@@ -146,7 +145,7 @@ export function DocsComposer({
   sharepicEnabled = false,
   forcedKind,
   allowImports = true,
-  importKinds = ['file', 'sheet', 'wolke'],
+  importKinds = ['file', 'wolke'],
   toolbarSlot,
   allowEmptySubmit = false,
   promptExamples = PROMPT_EXAMPLES,
@@ -388,7 +387,6 @@ export function DocsComposer({
 
   const allImportDefs: Array<{ kind: ImportKind; label: string; icon: React.ReactNode }> = [
     { kind: 'file', label: 'Datei importieren …', icon: <FiUpload size={16} /> },
-    { kind: 'sheet', label: 'Tabelle importieren …', icon: <FiGrid size={16} /> },
     { kind: 'wolke', label: 'Aus Wolke importieren …', icon: <FiCloud size={16} /> },
     { kind: 'photo', label: PHOTO_UPLOAD_LABEL, icon: <FiImage size={16} /> },
   ];

@@ -37,6 +37,7 @@ import { useFirstName } from '../../hooks/useFirstName';
 import { useGridColumns } from '../../hooks/useGridColumns';
 import { boardTemplates, getBoardTemplate } from '../boards/boardTemplates';
 import { useFeatureIndex } from '../global-search/useFeatureIndex';
+import { type ImportSource } from '../import/ImportDialog';
 import {
   getPresentationTemplate,
   presentationTemplates,
@@ -73,9 +74,7 @@ const LazyShareBoardDialog = lazy(() =>
   import('../boards/components/ShareBoardDialog').then((m) => ({ default: m.ShareBoardDialog }))
 );
 const LazyTemplateGalleryModal = lazy(() => import('./TemplateGalleryModal'));
-const LazyFileImportDialog = lazy(() => import('./FileImportDialog'));
-const LazySheetImportDialog = lazy(() => import('../sheets/SheetImportDialog'));
-const LazyWolkeImportModal = lazy(() => import('./WolkeImportModal'));
+const LazyImportDialog = lazy(() => import('../import/ImportDialog'));
 
 type UnifiedItem =
   | {
@@ -191,9 +190,7 @@ export function DocumentsContent({
   } = useOfficeCreate();
 
   const [showGallery, setShowGallery] = useState(false);
-  const [showImportDialog, setShowImportDialog] = useState(false);
-  const [showSheetImport, setShowSheetImport] = useState(false);
-  const [showWolkeImport, setShowWolkeImport] = useState(false);
+  const [importSource, setImportSource] = useState<ImportSource | null>(null);
   const [creating, setCreating] = useState(false);
   const creatingRef = useRef(false);
   const [shareDoc, setShareDoc] = useState<OfficeShareTarget | null>(null);
@@ -542,9 +539,7 @@ export function DocumentsContent({
   );
 
   const handleComposerImport = useCallback((kind: ImportKind) => {
-    if (kind === 'file') setShowImportDialog(true);
-    else if (kind === 'sheet') setShowSheetImport(true);
-    else setShowWolkeImport(true);
+    setImportSource(kind === 'wolke' ? 'wolke' : 'device');
   }, []);
 
   const composerItems: ComposerItem[] = useMemo(() => {
@@ -855,21 +850,13 @@ export function DocumentsContent({
         </Suspense>
       )}
 
-      {showImportDialog && (
+      {importSource && (
         <Suspense fallback={null}>
-          <LazyFileImportDialog open={showImportDialog} onOpenChange={setShowImportDialog} />
-        </Suspense>
-      )}
-
-      {showSheetImport && (
-        <Suspense fallback={null}>
-          <LazySheetImportDialog open={showSheetImport} onOpenChange={setShowSheetImport} />
-        </Suspense>
-      )}
-
-      {showWolkeImport && (
-        <Suspense fallback={null}>
-          <LazyWolkeImportModal open={showWolkeImport} onOpenChange={setShowWolkeImport} />
+          <LazyImportDialog
+            open
+            initialSource={importSource}
+            onOpenChange={(open) => !open && setImportSource(null)}
+          />
         </Suspense>
       )}
 

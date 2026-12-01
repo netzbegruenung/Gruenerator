@@ -31,9 +31,9 @@
  * neben der Zeile der Nachbarzellen, und keine einzige Zeile trägt alle drei
  * Spalten (gemessen an der Dienstleister-Tabelle in
  * `evals/extraction/__fixtures__/tabellen-pdf.pdf`, Seiten 3 und 4). Deshalb
- * verlängert eine einzellige Zeile den Lauf, wenn sie in einer seiner hinteren
- * Spalten steht; beginnt sie in der ersten Spalte, ist es Fliesstext und der
- * Lauf endet.
+ * verlängert eine Zeile den Lauf, wenn sie in einer seiner hinteren Spalten
+ * beginnt — auch mit mehreren Zellen, wenn mehrere Zellen umbrechen; eine
+ * einzellige Zeile in der ersten Spalte ist Fliesstext und der Lauf endet.
  *
  * Bewusst NICHT erkannt: zweispaltige Tabellen. Zweispaltiger Satz,
  * Inhaltsverzeichnisse und Register haben dieselbe Form. Dafür liefert pdfjs
@@ -92,7 +92,16 @@ function toLines(items: readonly PdfTextItem[]): Cell[][] {
   });
 }
 
-export function pageHasTable(items: readonly PdfTextItem[]): boolean {
+/**
+ * `continuesTable`: die Seite davor war eine Tabellenseite. Dann reicht eine
+ * Zeile — die letzte Seite eines Exports trägt oft nur Kopf und einen Rest
+ * (Umfrage 01.12.2026: Seite 19 mit Antwort 412 fehlte sonst in der CSV).
+ */
+export function pageHasTable(
+  items: readonly PdfTextItem[],
+  { continuesTable = false }: { continuesTable?: boolean } = {}
+): boolean {
+  const minRows = continuesTable ? 1 : MIN_ROWS;
   let columns: Column[] | null = null;
   let rows = 0;
 
@@ -106,7 +115,7 @@ export function pageHasTable(items: readonly PdfTextItem[]): boolean {
   const closeRun = (): boolean => {
     const found =
       columns !== null &&
-      rows >= MIN_ROWS &&
+      rows >= minRows &&
       columns.filter((c) => c.hits >= Math.max(2, rows / 4)).length >= MIN_COLUMNS;
     columns = null;
     rows = 0;
@@ -115,13 +124,21 @@ export function pageHasTable(items: readonly PdfTextItem[]): boolean {
 
   for (const cells of toLines(items)) {
     if (cells.length >= 2) {
-      if (columns && columnOf(cells[0]) === columns[0]) {
+      const isRow = columns !== null && columnOf(cells[0]) === columns[0];
+      // Beginnt die Zeile rechts der ersten Spalte, sind es umgebrochene Reste
+      // mehrerer Zellen („2026- | Schöner" über und „10-29 | Marktplatz" unter
+      // der Zeile, Umfrage-Export 01.12.2026): sie tragen Spalten, sind aber
+      // keine eigene Tabellenzeile — wie die einzellige Zeile unten. Ohne das
+      // begann bei jeder solchen Zeile ein neuer Lauf, und keiner kam auf drei.
+      if (columns && (isRow || cells[0].start > columns[0].start)) {
         for (const cell of cells) {
           const column = columnOf(cell);
           if (column) column.hits++;
-          else columns.push({ start: cell.start, end: cell.end, hits: 1 });
+          // Neue Spalten stiftet nur eine echte Zeile — Fortsetzungen in
+          // Fliesstext (Randnummern, Einzüge) ergaben sonst Phantomspalten.
+          else if (isRow) columns.push({ start: cell.start, end: cell.end, hits: 1 });
         }
-        rows++;
+        if (isRow) rows++;
         continue;
       }
       if (closeRun()) return true;

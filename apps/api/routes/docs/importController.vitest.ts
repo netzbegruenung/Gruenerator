@@ -92,3 +92,36 @@ describe('POST /from-import — Textdateien', () => {
     expect(mockQuery).not.toHaveBeenCalled();
   });
 });
+
+describe('POST /from-import — kaputte Dateien', () => {
+  it('meldet eine kaputte PDF als 422 statt „versuche es erneut"', async () => {
+    const invalid = Object.assign(new Error('Invalid PDF structure.'), {
+      name: 'InvalidPDFException',
+    });
+    mockExtractText.mockRejectedValueOnce(invalid);
+
+    const res = await call({
+      originalname: 'kaputt.pdf',
+      mimetype: 'application/pdf',
+      content: '%PDF-1.7 x',
+    });
+
+    expect(res.status).toHaveBeenCalledWith(422);
+    expect(res.json).toHaveBeenCalledWith({
+      error: expect.stringContaining('beschädigt'),
+    });
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
+  it('bleibt bei anderen Fehlern beim 500er', async () => {
+    mockExtractText.mockRejectedValueOnce(new Error('Mistral down'));
+
+    const res = await call({
+      originalname: 'ok.pdf',
+      mimetype: 'application/pdf',
+      content: '%PDF',
+    });
+
+    expect(res.status).toHaveBeenCalledWith(500);
+  });
+});
