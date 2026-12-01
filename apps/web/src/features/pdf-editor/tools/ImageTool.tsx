@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 
 import { platformFetch } from '../../../utils/platformFetch';
+import { pageCenterBox } from '../geometry';
 import { addItem } from '../mutations/items';
 import { usePdfUiStore } from '../pdfUiStore';
 
@@ -29,7 +30,7 @@ async function notify(message: string) {
 }
 
 /** A click picks the spot, the file dialog picks the picture; the file goes to `POST …/images`. */
-export function ImageTool({ page, ctx, view }: ToolProps) {
+export function ImageTool({ page, ctx, view, pageNumber }: ToolProps & { pageNumber: number }) {
   const { id: documentId } = useParams<{ id: string }>();
   const input = useRef<HTMLInputElement>(null);
   const [spot, setSpot] = useState<Point>({ x: 0, y: 0 });
@@ -74,16 +75,31 @@ export function ImageTool({ page, ctx, view }: ToolProps) {
   };
 
   return (
-    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- pointer-only placement surface; keyboard users reach the same items via Tab and the panel
-    <div
-      data-testid="pdfe-tool-image"
-      style={{ ...toolSurfaceStyle, cursor: 'copy' }}
-      onClick={(e) => {
-        if (e.target !== e.currentTarget) return;
-        setSpot(pagePoint(e, view));
-        input.current?.click();
-      }}
-    >
+    <>
+      <button
+        type="button"
+        data-testid="pdfe-tool-image"
+        aria-label={`Bild auf Seite ${pageNumber}: Eingabetaste wählt ein Bild für die Seitenmitte`}
+        style={{
+          ...toolSurfaceStyle,
+          cursor: 'copy',
+          background: 'transparent',
+          border: 0,
+          padding: 0,
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          const c = pageCenterBox(page, 0, 0);
+          setSpot({ x: c.x, y: c.y });
+          input.current?.click();
+        }}
+        onClick={(e) => {
+          if (e.detail === 0) return; // keyboard "click" is handled by onKeyDown
+          setSpot(pagePoint(e, view));
+          input.current?.click();
+        }}
+      />
       <input
         ref={input}
         type="file"
@@ -96,6 +112,6 @@ export function ImageTool({ page, ctx, view }: ToolProps) {
           if (file) void upload(file);
         }}
       />
-    </div>
+    </>
   );
 }
