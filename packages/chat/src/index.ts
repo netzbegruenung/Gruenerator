@@ -102,6 +102,7 @@ export {
   useChatConfigStore,
   useChatFetch,
   useChatEndpoints,
+  type ArtifactShareTarget,
   type ChatConfig,
   type ChatVoice,
   type ChatVoiceThread,

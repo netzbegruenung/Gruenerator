@@ -17,6 +17,7 @@ import { handleUnauthorized } from '../components/utils/apiClient';
 import { CHUNK_PAGE_SIZE } from '../features/admin/hooks/useChunkInspector';
 import { QUERY_KEYS } from '../features/auth/hooks/useProfileData';
 import { profileApiService } from '../features/auth/services/profileApiService';
+import { ArtifactShareBridge, requestArtifactShare } from '../features/chat/ArtifactShareBridge';
 import {
   ChatPdfLetterheadExportHost,
   requestPdfLetterheadExport,
@@ -270,6 +271,7 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
       },
       wolkeConnectUrl: '/settings/wolke',
       onOpenSourceDocument: requestChatSourceReader,
+      openArtifactShare: requestArtifactShare,
       // Deferred past the plus menu's close, like the sidebar's settings rows:
       // closing menu and opening dialog would fight over Radix's focus lock.
       onOpenConnectorSettings: () =>
@@ -476,6 +478,7 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
         {children}
         <ChatPdfLetterheadExportHost />
         <ChatSourceReaderHost />
+        <ArtifactShareBridge />
       </TooltipProvider>
     </GrueneratorChatProvider>
   );
