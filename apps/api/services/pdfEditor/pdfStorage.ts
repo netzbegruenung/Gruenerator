@@ -7,12 +7,10 @@
  */
 import fs from 'fs/promises';
 import path from 'path';
-import { fileURLToPath } from 'url';
 
-const DEFAULT_DIR = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '../../uploads/pdf-editor'
-);
+import { uploadsPath } from '../../config/uploadsRoot.js';
+
+const DEFAULT_DIR = uploadsPath('pdf-editor');
 
 const SAFE_SEGMENT = /^[A-Za-z0-9_-]{1,64}$/;
 
