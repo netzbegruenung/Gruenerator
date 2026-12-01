@@ -14,12 +14,14 @@ import { parseDocPreview } from '../../utils/parseDocPreview';
 import { parseTablePreview } from '../../utils/parseTablePreview';
 
 import { CardActionMenu } from './CardActionMenu';
+import { ARTIFACT_TYPE_META } from './docTypeMeta';
 
 // One calm generic label per type for the footer meta line — sheets and
 // presentations read as their own category, everything else is "Dokument".
 const docTypeLabel = (subtype: string): string => {
   if (subtype === 'sheets' || subtype === 'tabelle') return 'Tabelle';
   if (subtype === 'presentations' || subtype === 'canvas') return 'Präsentation';
+  if (subtype === 'pdf') return 'PDF';
   return 'Dokument';
 };
 
@@ -63,6 +65,7 @@ export const DocumentCard = memo(function DocumentCard({
   const isSheet = doc.document_subtype === 'sheets' || doc.document_subtype === 'tabelle';
   // Die Office-Bibliothek liefert `canvas` nur für Folien (Format slide-16-9); sie öffnen im Canvas-Editor.
   const isCanvasDeck = doc.document_subtype === 'canvas';
+  const isPdf = doc.document_subtype === 'pdf';
   const isSlides = doc.document_subtype === 'presentations' || isCanvasDeck;
   const preview = !isSheet && !isSlides && hasContent ? parseDocPreview(doc.content!) : null;
 
@@ -124,7 +127,14 @@ export const DocumentCard = memo(function DocumentCard({
       ) : null}
 
       <div className="relative h-[210px] overflow-hidden border-b border-grey-100 bg-grey-50 dark:border-grey-700/60 dark:bg-grey-800/40">
-        {isSheet ? (
+        {isPdf ? (
+          <div
+            className="flex h-full items-center justify-center"
+            style={{ background: ARTIFACT_TYPE_META.pdf.bg, color: ARTIFACT_TYPE_META.pdf.color }}
+          >
+            <ARTIFACT_TYPE_META.pdf.Icon width={56} height={56} aria-hidden />
+          </div>
+        ) : isSheet ? (
           <TablePreviewBody content={doc.content} />
         ) : isSlides ? (
           <div className="h-full p-4">
