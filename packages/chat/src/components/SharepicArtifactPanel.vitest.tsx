@@ -1,0 +1,245 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { useChatConfigStore } from '../stores/chatConfigStore';
+import { useSharepicLiveStore } from '../stores/sharepicLiveStore';
+import { useSocialPostLiveStore } from '../stores/socialPostLiveStore';
+
+import { SharepicArtifactPanel } from './SharepicArtifactPanel';
+
+const sharepic = {
+  download: vi.fn(),
+  openInStudio: vi.fn(),
+};
+const deck = {
+  downloadZip: vi.fn(),
+  openInStudio: vi.fn(),
+};
+
+const sharepicState = {
+  canvasId: 'c1' as string | null,
+  headVersion: 1,
+  viewVersion: null as number | null,
+  showStepper: false,
+};
+const deckState = {
+  selectSlide: vi.fn(),
+  requestThumbnails: vi.fn(),
+  labelled: true,
+  canvasId: 'c2' as string | null,
+};
+
+vi.mock('../hooks/useSharepicArtifact', () => ({
+  useSharepicArtifact: () => ({
+    imageBase64: 'data:image/png;base64,AA',
+    isRendering: false,
+    renderError: null,
+    ...sharepicState,
+    label: 'Zitat',
+    stepToVersion: vi.fn(),
+    restoreViewVersion: vi.fn(),
+    download: sharepic.download,
+    openInStudio: sharepic.openInStudio,
+  }),
+}));
+
+vi.mock('../hooks/useSliderDeckArtifact', () => ({
+  useSliderDeckArtifact: () => ({
+    imageBase64: 'data:image/png;base64,AA',
+    imageAltText: 'Karussell',
+    isRendering: false,
+    renderError: null,
+    isExporting: false,
+    canvasId: deckState.canvasId,
+    slideCount: 3,
+    selectedIndex: 0,
+    selectSlide: deckState.selectSlide,
+    slideThumbnail: () => null,
+    requestThumbnails: deckState.requestThumbnails,
+    headVersion: 1,
+    viewVersion: null,
+    showStepper: false,
+    canDownloadZip: true,
+    stepToVersion: vi.fn(),
+    restoreViewVersion: vi.fn(),
+    downloadZip: deck.downloadZip,
+    openInStudio: deck.openInStudio,
+  }),
+}));
+
+const base = {
+  variantId: 'v1',
+  canvasId: null,
+  canvasType: 'zitat' as never,
+  initialProps: {},
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  Object.assign(sharepicState, {
+    canvasId: 'c1',
+    headVersion: 1,
+    viewVersion: null,
+    showStepper: false,
+  });
+  deckState.canvasId = 'c2';
+});
+afterEach(() => {
+  useChatConfigStore.setState({ openArtifactShare: undefined });
+  useSharepicLiveStore.getState().setActiveVariant(null);
+  useSocialPostLiveStore.getState().setActivePost(null);
+});
+
+describe('SharepicArtifactPanel', () => {
+  it('shows the shared header with download and studio actions, no mode pill or dialog', () => {
+    useSharepicLiveStore.getState().setActiveVariant(base);
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getByText('Sharepic')).toBeInTheDocument();
+    expect(screen.queryByText('Sharepic-Modus')).toBeNull();
+    expect(screen.queryByText(/Beschreibe Änderungen/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Herunterladen' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Im Studio öffnen/ }));
+    expect(sharepic.openInStudio).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('shows the slide count for a carousel and offers the ZIP download', () => {
+    useSharepicLiveStore.getState().setActiveVariant({
+      ...base,
+      pages: [{}, {}, {}],
+    });
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getByText('3 Folien')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Alle als ZIP' }));
+    expect(deck.downloadZip).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the version chip and restore only while a past version is viewed', () => {
+    Object.assign(sharepicState, { headVersion: 3, viewVersion: 2, showStepper: true });
+    useSharepicLiveStore.getState().setActiveVariant(base);
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getByText('Version 2 von 3')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Vorherige Version' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Nächste Version' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Wiederherstellen' })).toBeInTheDocument();
+  });
+
+  it('omits restore when viewing the head version', () => {
+    Object.assign(sharepicState, { headVersion: 3, viewVersion: null, showStepper: true });
+    useSharepicLiveStore.getState().setActiveVariant(base);
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getByText('Version 3 von 3')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Wiederherstellen' })).toBeNull();
+  });
+
+  it('renders a slide filmstrip button group and selects the clicked slide', () => {
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, pages: [{}, {}, {}] });
+    render(<SharepicArtifactPanel />);
+
+    const strip = screen.getByRole('group', { name: 'Folien' });
+    const slides = within(strip).getAllByRole('button');
+    expect(slides).toHaveLength(3);
+    expect(slides[0]).toHaveAttribute('aria-current', 'true');
+    expect(slides[1]).not.toHaveAttribute('aria-current');
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.queryByText('1/3')).toBeNull();
+    fireEvent.click(slides[1]!);
+    expect(deckState.selectSlide).toHaveBeenCalledWith(1);
+    expect(deckState.requestThumbnails).toHaveBeenCalled();
+  });
+
+  it('does not repeat the title as subtitle for an unlabelled carousel', () => {
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, pages: [{}, {}, {}] });
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getByText('3 Folien')).toBeInTheDocument();
+    expect(screen.queryByText('Karussell · 3 Folien')).toBeNull();
+  });
+
+  it('keeps the combined subtitle when the carousel has a label', () => {
+    useSharepicLiveStore
+      .getState()
+      .setActiveVariant({ ...base, label: 'Klima', pages: [{}, {}, {}] });
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getByText('Karussell · 3 Folien')).toBeInTheDocument();
+  });
+
+  it('titles a revised sharepic by its first slide and marks the revision', () => {
+    useSharepicLiveStore.getState().setActiveVariant({
+      ...base,
+      initialProps: { revisionOf: 'v0' },
+      label: 'Überarbeitet',
+      altText: 'Freibad bleibt offen',
+    });
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getByText('Freibad bleibt offen')).toBeInTheDocument();
+    expect(screen.getByText('Sharepic · überarbeitet')).toBeInTheDocument();
+    expect(screen.queryByText('Überarbeitet')).toBeNull();
+  });
+
+  it('shows „Sharepic“ once for an unnamed sharepic', () => {
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, label: 'Sharepic' });
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getAllByText('Sharepic')).toHaveLength(1);
+  });
+
+  it('shows exactly one copy button in the post-only panel', () => {
+    useSocialPostLiveStore.getState().setActivePost({
+      postId: 'p1',
+      post: {
+        postId: 'p1',
+        platform: 'instagram',
+        text: 'Hallo',
+        charCount: 5,
+        version: 1,
+      } as never,
+    } as never);
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getAllByRole('button', { name: /kopieren/i })).toHaveLength(1);
+  });
+
+  describe('Teilen', () => {
+    it('is absent without the host callback', () => {
+      useSharepicLiveStore.getState().setActiveVariant(base);
+      render(<SharepicArtifactPanel />);
+      expect(screen.queryByRole('button', { name: /Teilen/ })).toBeNull();
+    });
+
+    it('is absent without a canvas id', () => {
+      useChatConfigStore.setState({ openArtifactShare: vi.fn() });
+      sharepicState.canvasId = null;
+      useSharepicLiveStore.getState().setActiveVariant(base);
+      render(<SharepicArtifactPanel />);
+      expect(screen.queryByRole('button', { name: /Teilen/ })).toBeNull();
+    });
+
+    it('opens the canvas share target for a sharepic', () => {
+      const open = vi.fn();
+      useChatConfigStore.setState({ openArtifactShare: open });
+      useSharepicLiveStore.getState().setActiveVariant(base);
+      render(<SharepicArtifactPanel />);
+      fireEvent.click(screen.getByRole('button', { name: /Teilen/ }));
+      expect(open).toHaveBeenCalledWith({ kind: 'canvas', canvasId: 'c1', title: 'Zitat' });
+    });
+
+    it('opens the canvas share target for a carousel', () => {
+      const open = vi.fn();
+      useChatConfigStore.setState({ openArtifactShare: open });
+      useSharepicLiveStore
+        .getState()
+        .setActiveVariant({ ...base, label: 'Freibad', pages: [{}, {}, {}] });
+      render(<SharepicArtifactPanel />);
+      fireEvent.click(screen.getByRole('button', { name: /Teilen/ }));
+      expect(open).toHaveBeenCalledWith({ kind: 'canvas', canvasId: 'c2', title: 'Freibad' });
+    });
+  });
+});
