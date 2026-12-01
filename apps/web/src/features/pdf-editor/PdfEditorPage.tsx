@@ -218,14 +218,16 @@ export default function PdfEditorPage() {
   if (meta.isLoading) return <PageSkeleton />;
 
   const ActivePanel = getSidebarPanel(activeTab);
-  const chatPanel = renderSidebarPanel('chat', {
-    documentId: id,
-    ydoc,
-    edits,
-    readOnly,
-    docs,
-    active: activeTab === 'chat',
-  });
+  const chatPanel = edits
+    ? renderSidebarPanel('chat', {
+        documentId: id,
+        ydoc,
+        edits,
+        readOnly,
+        docs,
+        active: activeTab === 'chat',
+      })
+    : null;
   const activeTabLabel = tabs.find((t) => t.id === activeTab)?.label ?? '';
 
   return (

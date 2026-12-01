@@ -15,7 +15,9 @@ export function usePdfEdits(ydoc: Y.Doc | null): PdfEdits | null {
   const subscribe = useCallback(
     (onChange: () => void) => {
       if (!ydoc) return () => {};
-      const roots: Y.AbstractType<unknown>[] = [
+      // `any`: the observed roots are Y.Map and Y.Array, whose event types differ (invariant in AbstractType).
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const roots: Y.AbstractType<any>[] = [
         ydoc.getMap(PDF_YDOC_KEYS.meta),
         ydoc.getArray(PDF_YDOC_KEYS.pages),
         ydoc.getArray(PDF_YDOC_KEYS.items),

@@ -256,9 +256,16 @@ describe('OverlayLayer', () => {
   it('frames an item that another person has selected', async () => {
     const doc = seededDoc();
     addItem(doc, textItem('a'));
-    usePdfRemoteStore
-      .getState()
-      .setRemote([{ clientId: 2, name: 'Eva', color: '#ff0000', selection: ['a'], fieldId: null }]);
+    usePdfRemoteStore.getState().setRemote([
+      {
+        clientId: 2,
+        name: 'Eva',
+        color: '#ff0000',
+        selection: ['a'],
+        fieldId: null,
+        commentsVersion: 0,
+      },
+    ]);
     const { container } = renderLayer(doc);
     await screen.findByRole('button', { name: 'Text auf Seite 1' });
     expect(container.querySelector('.pdfe-remote-frame')).toHaveStyle({ borderColor: '#ff0000' });
