@@ -831,17 +831,20 @@ export const docsContractRouter = s.router(docsContract, {
       const doc = await getOwnedShareRow(args.params.id, userId);
       if (doc.kind !== 'ok') return doc.response;
       if (await publicLinkForbidden(doc.row)) {
-        return { status: 400 as const, body: { error: loginOnlyError(doc.row) } };
+        return { status: 400 as const, body: { error: LOGIN_ONLY_ERROR } };
       }
 
       // Same safe default as setShareMode('public'): a freshly-public link is
       // view-only, otherwise 'public' + 'editor' (the column default) grants any
       // anonymous visitor write access over the WebSocket guest path.
       const currentPermission = doc.row.share_permission ?? 'editor';
-      const nextPermission =
+      const nextPermission = linkPermissionFor(
+        doc.row,
+        true,
         doc.row.share_mode !== 'public' && currentPermission === 'editor'
           ? 'viewer'
-          : currentPermission;
+          : currentPermission
+      );
 
       await db.query(
         `UPDATE collaborative_documents
@@ -879,7 +882,11 @@ export const docsContractRouter = s.router(docsContract, {
       const doc = await getOwnedShareRow(args.params.id, userId);
       if (doc.kind !== 'ok') return doc.response;
 
-      const { permission } = args.body;
+      const permission = linkPermissionFor(
+        doc.row,
+        doc.row.share_mode === 'public' || doc.row.is_public,
+        args.body.permission
+      );
       // Strip auto-granted link permissions so the new link level takes effect
       // for everyone. Without this, users who opened the link while it was
       // 'editor' keep their persisted editor entry after a downgrade to
@@ -921,7 +928,7 @@ export const docsContractRouter = s.router(docsContract, {
 
       const { mode } = args.body;
       if (mode === 'public' && (await publicLinkForbidden(doc.row))) {
-        return { status: 400 as const, body: { error: loginOnlyError(doc.row) } };
+        return { status: 400 as const, body: { error: LOGIN_ONLY_ERROR } };
       }
       const isPublic = mode === 'public';
       const currentPermission = doc.row.share_permission ?? 'editor';
@@ -929,10 +936,13 @@ export const docsContractRouter = s.router(docsContract, {
       // A freshly-public link defaults to view-only: 'public' + 'editor' lets any
       // anonymous visitor write over the WebSocket (guest auth). Enabling public
       // editing must be a deliberate second action via setSharePermission.
-      const nextPermission =
+      const nextPermission = linkPermissionFor(
+        doc.row,
+        mode === 'public',
         mode === 'public' && doc.row.share_mode !== 'public' && currentPermission === 'editor'
           ? 'viewer'
-          : currentPermission;
+          : currentPermission
+      );
 
       if (mode === 'authenticated') {
         await db.query(
@@ -1033,21 +1043,22 @@ const PDF_SUBTYPE = 'pdf';
 const LOGIN_ONLY_ERROR =
   'Sharepics lassen sich nur mit Anmeldung teilen, nicht öffentlich.' as const;
 
-const PDF_LOGIN_ONLY_ERROR =
-  'PDF-Dokumente lassen sich nur mit Anmeldung teilen, nicht öffentlich.' as const;
-
-function loginOnlyError(row: OwnedShareRow): string {
-  return row.document_subtype === PDF_SUBTYPE ? PDF_LOGIN_ONLY_ERROR : LOGIN_ONLY_ERROR;
-}
-
 /**
- * A plain sharepic never gets a public link — see {@link isVorlageSnapshotCanvas}. Neither does
- * a PDF: it holds filled-in form values, so the PDF-Editor is login-only (REST is auth-only,
- * and Hocuspocus refuses guests for the subtype).
+ * A plain sharepic never gets a public link — see {@link isVorlageSnapshotCanvas}. A PDF may,
+ * but only read-only: guests get the bytes through /api/pdf-documents/public and a view-only
+ * Hocuspocus session, and {@link linkPermissionFor} pins the stored permission to 'viewer'.
  */
 async function publicLinkForbidden(row: OwnedShareRow): Promise<boolean> {
-  if (row.document_subtype === PDF_SUBTYPE) return true;
   return row.document_subtype === CANVAS_SUBTYPE && !(await isVorlageSnapshotCanvas(row.id));
+}
+
+/** A public PDF link is never writable, whatever was asked for. */
+function linkPermissionFor<T extends string>(
+  row: OwnedShareRow,
+  publicLink: boolean,
+  asked: T
+): T | 'viewer' {
+  return publicLink && row.document_subtype === PDF_SUBTYPE ? 'viewer' : asked;
 }
 
 /**
