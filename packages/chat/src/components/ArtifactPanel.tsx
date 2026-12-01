@@ -190,6 +190,22 @@ export function ArtifactPanel({
     documentIframeRef.current?.contentWindow?.postMessage(command, window.location.origin);
   }, []);
 
+  // A confirmed chat edit (edit_doc_text card) marks what it changed in the
+  // docked editor. Only for the document that is open here; otherwise dropped.
+  const highlightRequest = useArtifactLiveStore((s) => s.highlightRequest);
+  useEffect(() => {
+    if (!highlightRequest) return;
+    if (highlightRequest.documentId === activeDocumentId) {
+      const command: ArtifactPanelCommand = {
+        source: ARTIFACT_PANEL_MESSAGE_SOURCE,
+        command: 'highlight_passages',
+        passages: highlightRequest.passages,
+      };
+      documentIframeRef.current?.contentWindow?.postMessage(command, window.location.origin);
+    }
+    useArtifactLiveStore.getState().clearHighlightRequest();
+  }, [highlightRequest, activeDocumentId]);
+
   // The card's title may predate a rename: read the current one once per document.
   const activeSubtype = active?.type === 'document' ? active.subtype : null;
   useEffect(() => {

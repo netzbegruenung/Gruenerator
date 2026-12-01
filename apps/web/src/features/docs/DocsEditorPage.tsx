@@ -36,6 +36,7 @@ import {
   useDocsAdapter,
   useUpdateDocument,
   lazyWithRetry,
+  highlightPassages,
   ErrorBoundary,
   type Document,
 } from '@gruenerator/docs';
@@ -479,13 +480,20 @@ function EditorContent() {
   // docx/pdf are built from the live editor, not by the server. runPdfExport
   // needs no user gesture, so the command can call it directly.
   const editorReadyForExport = !!docData && !!editor;
+  const stopHighlightRef = useRef<() => void>(() => {});
   useArtifactPanelExportCommand(
     isInlineEmbed,
     {
       docx: editorReadyForExport ? handleExport : null,
       pdf: editorReadyForExport ? () => runPdfExport() : null,
     },
-    () => void queryClient.invalidateQueries({ queryKey: ['document', id] })
+    () => void queryClient.invalidateQueries({ queryKey: ['document', id] }),
+    (passages) => {
+      // Marker only (a decoration in this view): never written to the document.
+      if (!editor) return;
+      stopHighlightRef.current();
+      stopHighlightRef.current = highlightPassages(editor.prosemirrorView, passages);
+    }
   );
 
   /**
