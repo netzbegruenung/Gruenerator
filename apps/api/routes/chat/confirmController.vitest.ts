@@ -13,6 +13,15 @@ vi.mock('../../database/services/PostgresService.js', () => ({ getPostgresInstan
 const docContent = vi.hoisted(() => ({ replaceDocumentHtml: vi.fn() }));
 vi.mock('../../services/docs/docContentService.js', () => docContent);
 
+const textEdit = vi.hoisted(() => ({
+  readDocumentMarkdown: vi.fn(),
+  writeDocumentMarkdown: vi.fn(),
+}));
+vi.mock('../../services/docs/docTextEditService.js', async (orig) => ({
+  ...(await orig<object>()),
+  ...textEdit,
+}));
+
 const deckEdit = vi.hoisted(() => ({ applyPlannedCanvasDeckOperations: vi.fn() }));
 vi.mock('../../services/presentations/canvasDeckEdit.js', () => deckEdit);
 
@@ -197,5 +206,48 @@ describe('modify_board', () => {
   it('ein Name als Text (Board-Generierung) löst keine Benachrichtigung aus', async () => {
     await executeAction(boardAction([{ title: 'Flyer', assignee: 'Mia' }]));
     expect(assignments.recordAssignment).not.toHaveBeenCalled();
+  });
+});
+
+describe('edit_doc_text', () => {
+  const edit: PendingAction = {
+    actionId: 'a3',
+    threadId: 't1',
+    userId: 'u1',
+    title: 'Dokument ändern',
+    preview: '',
+    createdAt: 0,
+    type: 'edit_doc_text',
+    payload: { documentId: 'd1', ersetzungen: [{ alt: 'Der Verkehr wächst.', neu: 'Er wächst.' }] },
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    pg.query.mockResolvedValue([{ created_by: 'u1', permissions: null, document_subtype: 'docs' }]);
+    textEdit.readDocumentMarkdown.mockResolvedValue('# A\n\nDer Verkehr wächst.');
+  });
+
+  it('writes the stored replacements once and reports the new passages', async () => {
+    const result = await executeAction(edit);
+
+    expect(textEdit.writeDocumentMarkdown).toHaveBeenCalledTimes(1);
+    expect(textEdit.writeDocumentMarkdown).toHaveBeenCalledWith('d1', '# A\n\nEr wächst.', 'u1');
+    expect(result.appliedPassages).toEqual(['Er wächst.']);
+  });
+
+  it('refuses without write access and writes nothing', async () => {
+    pg.query.mockResolvedValue([
+      { created_by: 'other', permissions: null, document_subtype: 'docs' },
+    ]);
+
+    await expect(executeAction(edit)).rejects.toThrow('Keine Berechtigung');
+    expect(textEdit.writeDocumentMarkdown).not.toHaveBeenCalled();
+  });
+
+  it('refuses when the passage is gone', async () => {
+    textEdit.readDocumentMarkdown.mockResolvedValue('Ganz anderer Text');
+
+    await expect(executeAction(edit)).rejects.toThrow('steht so nicht');
+    expect(textEdit.writeDocumentMarkdown).not.toHaveBeenCalled();
   });
 });

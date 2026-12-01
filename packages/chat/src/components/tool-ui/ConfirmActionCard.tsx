@@ -47,6 +47,7 @@ const ICON_MAP: Record<ConfirmActionType, typeof FileText> = {
   create_antragsgruen_site: ClipboardList,
   create_antragsgruen_motion: ClipboardList,
   set_antragsgruen_agenda: ClipboardList,
+  edit_doc_text: Pencil,
 };
 
 const GROUP_ACTION_TYPES: ReadonlySet<ConfirmActionType> = new Set([

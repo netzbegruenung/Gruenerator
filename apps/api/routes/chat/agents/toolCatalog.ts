@@ -1222,7 +1222,7 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
       !editorSurface &&
       state.editToolSurface !== 'doc'
     ) {
-      const documentCtx = { state, threadId: loop.threadId };
+      const documentCtx = { state, threadId: loop.threadId, sse: loop.sse };
       if (state.enabledTools?.['read_document'] !== false) {
         tools.read_document = makeReadDocumentTool(documentCtx);
       }
