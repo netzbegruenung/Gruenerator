@@ -1,11 +1,32 @@
-import { createServer, type Server } from 'node:http';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { createServer, get as httpGet, type Server } from 'node:http';
 import { type AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { PDFDocument, PDFName, degrees } from '@cantoo/pdf-lib';
 import { seedPdfYdoc } from '@gruenerator/contracts/pdf-editor-ydoc';
 import express from 'express';
 import * as Y from 'yjs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+/** `fetch` adds `Cache-Control: no-cache` to conditional requests, which bypasses a 304. */
+function conditionalStatus(
+  url: string,
+  etag: string,
+  extra: Record<string, string> = {}
+): Promise<number> {
+  return new Promise((resolve, reject) => {
+    httpGet(url, { headers: { ...extra, 'If-None-Match': etag } }, (res) => {
+      res.resume();
+      resolve(res.statusCode ?? 0);
+    }).on('error', reject);
+  });
+}
+
+const filesDir = mkdtempSync(join(tmpdir(), 'pdf-editor-routes-'));
+const sourcePath = join(filesDir, 'src1.pdf');
+writeFileSync(sourcePath, Buffer.alloc(300, 'a'));
 
 const DOC_ID = '11111111-1111-4111-8111-111111111111';
 const PAGE_ID = '22222222-2222-4222-8222-222222222222';
@@ -22,6 +43,8 @@ const repo = vi.hoisted(() => ({
 const storage = vi.hoisted(() => ({
   readSource: vi.fn(),
   readImage: vi.fn(),
+  sourceFilePath: vi.fn(),
+  imageFile: vi.fn(),
   writeImage: vi.fn(),
 }));
 const pgQuery = vi.hoisted(() => vi.fn());
@@ -425,19 +448,47 @@ describe('export work limits', () => {
 });
 
 describe('sources', () => {
-  it('streams a listed source', async () => {
-    storage.readSource.mockResolvedValue(Buffer.from('%PDF-1'));
+  it('streams a listed source with immutable private cache headers', async () => {
+    storage.sourceFilePath.mockReturnValue(sourcePath);
     const res = await call(`/${DOC_ID}/sources/src1`, 'owner');
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('application/pdf');
-    expect(res.headers.get('cache-control')).toBe('private, no-cache');
-    expect(storage.readSource).toHaveBeenCalledWith(DOC_ID, 'src1');
+    expect(res.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
+    expect(res.headers.get('accept-ranges')).toBe('bytes');
+    expect(storage.sourceFilePath).toHaveBeenCalledWith(DOC_ID, 'src1');
+  });
+
+  it('answers a Range request with 206 and exactly those bytes', async () => {
+    storage.sourceFilePath.mockReturnValue(sourcePath);
+    const res = await call(`/${DOC_ID}/sources/src1`, 'owner', {
+      headers: { Range: 'bytes=0-99' },
+    });
+    expect(res.status).toBe(206);
+    expect(res.headers.get('content-range')).toBe('bytes 0-99/300');
+    expect((await res.arrayBuffer()).byteLength).toBe(100);
+  });
+
+  it('answers 304 for a repeated GET with If-None-Match', async () => {
+    storage.sourceFilePath.mockReturnValue(sourcePath);
+    const first = await call(`/${DOC_ID}/sources/src1`, 'owner');
+    const etag = first.headers.get('etag');
+    expect(etag).toBeTruthy();
+    expect(
+      await conditionalStatus(`${base}/api/pdf-documents/${DOC_ID}/sources/src1`, etag ?? '', {
+        'x-user': 'owner',
+      })
+    ).toBe(304);
+  });
+
+  it('answers 404 when the listed source has no file', async () => {
+    storage.sourceFilePath.mockReturnValue(join(filesDir, 'missing.pdf'));
+    expect((await call(`/${DOC_ID}/sources/src1`, 'owner')).status).toBe(404);
   });
 
   it('answers 404 for a traversal id or an unlisted source and never reads', async () => {
     expect((await call(`/${DOC_ID}/sources/..%2Fx`, 'owner')).status).toBe(404);
     expect((await call(`/${DOC_ID}/sources/other`, 'owner')).status).toBe(404);
-    expect(storage.readSource).not.toHaveBeenCalled();
+    expect(storage.sourceFilePath).not.toHaveBeenCalled();
   });
 
   it('adds a source with fresh server-side ids and answers 409 at the limit', async () => {
@@ -501,12 +552,15 @@ describe('images', () => {
   });
 
   it('serves an image and answers 404 for an unsafe id', async () => {
-    storage.readImage.mockResolvedValue({ bytes: PNG, mime: 'image/png' });
+    const imagePath = join(filesDir, 'abc123.png');
+    writeFileSync(imagePath, PNG);
+    storage.imageFile.mockResolvedValue({ path: imagePath, mime: 'image/png' });
     const ok = await call(`/${DOC_ID}/images/abc123`, 'viewer1');
     expect(ok.status).toBe(200);
     expect(ok.headers.get('content-type')).toBe('image/png');
+    expect(ok.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
     expect((await call(`/${DOC_ID}/images/..%2Fx`, 'viewer1')).status).toBe(404);
-    expect(storage.readImage).toHaveBeenCalledTimes(1);
+    expect(storage.imageFile).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -28,6 +28,9 @@ vi.mock('./usePdfCollab', () => ({
   }),
 }));
 
+const pdfJs = vi.hoisted(() => ({ loadPdfJs: vi.fn(() => new Promise(() => undefined)) }));
+vi.mock('../notebook/citation-pdf/pdfDocument', () => pdfJs);
+
 import PdfEditorPage from './PdfEditorPage';
 
 const ID = '22222222-2222-4222-8222-222222222222';
@@ -59,6 +62,13 @@ describe('PdfEditorPage', () => {
     collab.ydoc = seededDoc() as Y.Doc;
     toast.warning.mockReset();
     toast.error.mockReset();
+  });
+
+  it.each(['member', 'guest'] as const)('preloads pdf.js on mount (%s)', async (mode) => {
+    serve();
+    pdfJs.loadPdfJs.mockClear();
+    renderPage(mode);
+    await waitFor(() => expect(pdfJs.loadPdfJs).toHaveBeenCalled());
   });
 
   it('shows the title and the toolbar', async () => {

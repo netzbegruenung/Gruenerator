@@ -55,6 +55,11 @@ export async function readSource(documentId: string, sourceId: string): Promise<
   return fs.readFile(resolveSafe(documentId, fileName(sourceId, 'pdf')));
 }
 
+/** Absolute, path-checked location of a source PDF, for `res.sendFile`. */
+export function sourceFilePath(documentId: string, sourceId: string): string {
+  return resolveSafe(documentId, fileName(sourceId, 'pdf'));
+}
+
 export async function removeSource(documentId: string, sourceId: string): Promise<void> {
   await fs.rm(resolveSafe(documentId, fileName(sourceId, 'pdf')), { force: true });
 }
@@ -78,6 +83,26 @@ export async function readImage(
   ] as const) {
     try {
       return { bytes: await fs.readFile(resolveSafe(documentId, fileName(imageId, ext))), mime };
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+  }
+  throw Object.assign(new Error('Image not found'), { code: 'ENOENT' });
+}
+
+/** Absolute path and mime of an uploaded image, for `res.sendFile`; ENOENT if there is none. */
+export async function imageFile(
+  documentId: string,
+  imageId: string
+): Promise<{ path: string; mime: string }> {
+  for (const [ext, mime] of [
+    ['png', 'image/png'],
+    ['jpg', 'image/jpeg'],
+  ] as const) {
+    const candidate = resolveSafe(documentId, fileName(imageId, ext));
+    try {
+      await fs.access(candidate);
+      return { path: candidate, mime };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }

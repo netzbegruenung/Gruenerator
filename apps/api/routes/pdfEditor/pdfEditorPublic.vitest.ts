@@ -1,8 +1,21 @@
-import { createServer, type Server } from 'node:http';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { createServer, get as httpGet, type Server } from 'node:http';
 import { type AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import express from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+/** `fetch` adds `Cache-Control: no-cache` to conditional requests, which bypasses a 304. */
+function conditionalStatus(url: string, etag: string): Promise<number> {
+  return new Promise((resolve, reject) => {
+    httpGet(url, { headers: { 'If-None-Match': etag } }, (res) => {
+      res.resume();
+      resolve(res.statusCode ?? 0);
+    }).on('error', reject);
+  });
+}
 
 const DOC_ID = '11111111-1111-4111-8111-111111111111';
 const sources = [{ id: 'src1', filename: 'a.pdf', pageCount: 1, fileSize: 10 }];
@@ -19,6 +32,8 @@ const repo = vi.hoisted(() => ({
 const storage = vi.hoisted(() => ({
   readSource: vi.fn(),
   readImage: vi.fn(),
+  sourceFilePath: vi.fn(),
+  imageFile: vi.fn(),
   writeImage: vi.fn(),
 }));
 const loadYjsDoc = vi.hoisted(() => vi.fn());
@@ -76,9 +91,15 @@ beforeEach(() => {
     bytes: Buffer.from('%PDF-out'),
     warnings: { skippedUnconfirmed: 0, skippedFields: [], droppedChars: 0, droppedComments: 0 },
   });
-  storage.readSource.mockResolvedValue(Buffer.from('%PDF-src'));
-  storage.readImage.mockResolvedValue({ mime: 'image/png', bytes: Buffer.from('png') });
+  storage.sourceFilePath.mockReturnValue(sourcePath);
+  storage.imageFile.mockResolvedValue({ mime: 'image/png', path: imagePath });
 });
+
+const filesDir = mkdtempSync(join(tmpdir(), 'pdf-editor-public-'));
+const sourcePath = join(filesDir, 'src1.pdf');
+const imagePath = join(filesDir, 'abc123.png');
+writeFileSync(sourcePath, Buffer.alloc(300, 'a'));
+writeFileSync(imagePath, Buffer.from('png'));
 
 const get = (path: string) => fetch(`${base}/api/pdf-documents/public${path}`);
 
@@ -101,8 +122,21 @@ describe('public pdf routes', () => {
     const ok = await get(`/${DOC_ID}/sources/src1`);
     expect(ok.status).toBe(200);
     expect(ok.headers.get('content-type')).toBe('application/pdf');
+    expect(ok.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
     expect((await get(`/${DOC_ID}/sources/other`)).status).toBe(404);
-    expect(storage.readSource).toHaveBeenCalledTimes(1);
+    expect(storage.sourceFilePath).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers Range with 206 and a repeated GET with 304', async () => {
+    const ranged = await fetch(`${base}/api/pdf-documents/public/${DOC_ID}/sources/src1`, {
+      headers: { Range: 'bytes=0-99' },
+    });
+    expect(ranged.status).toBe(206);
+    expect((await ranged.arrayBuffer()).byteLength).toBe(100);
+    const etag = (await get(`/${DOC_ID}/sources/src1`)).headers.get('etag') ?? '';
+    expect(
+      await conditionalStatus(`${base}/api/pdf-documents/public/${DOC_ID}/sources/src1`, etag)
+    ).toBe(304);
   });
 
   it('streams an image and rejects a path-shaped image id', async () => {
@@ -140,7 +174,7 @@ describe('public pdf routes', () => {
       repo.getPublicPdfDocument.mockResolvedValue(null);
       const res = await get(`/${DOC_ID}${suffix === '/' ? '' : suffix}`);
       expect(res.status).toBe(404);
-      expect(storage.readSource).not.toHaveBeenCalled();
+      expect(storage.sourceFilePath).not.toHaveBeenCalled();
       expect(loadYjsDoc).not.toHaveBeenCalled();
     }
   );
