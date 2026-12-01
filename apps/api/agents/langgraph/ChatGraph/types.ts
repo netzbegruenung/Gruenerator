@@ -535,11 +535,11 @@ export interface ThreadAttachment {
    *  retrieve it via RAG instead of re-injecting truncated full text. */
   documentId: string | null;
   summary: string | null;
-  /** Ob die Originalbytes des Anhangs gespeichert sind (`file_data`). Für PDFs
-   *  ist das gleichbedeutend mit „beim Upload als ausfüllbares Formular
-   *  erkannt", für Fotos mit „nicht über 8 MB" — siehe die DB-seitige
-   *  ThreadAttachment. */
+  /** Ob die Originalbytes des Anhangs gespeichert sind (`file_data`): jedes PDF
+   *  und Foto bis 8 MB — siehe die DB-seitige ThreadAttachment. */
   hasFileData: boolean;
+  /** PDFs: beim Upload als ausfüllbares Formular erkannt (`isFillablePdf`). */
+  pdfFillable: boolean;
   createdAt: Date;
 }
 
