@@ -7,6 +7,7 @@ import * as redactPages from './redactPages.js';
 import {
   MAX_REDACTED_PAGES,
   renderEditedPdf,
+  type RenderInput,
   toPdfSpace,
   TooManyRedactedPagesError,
 } from './renderEditedPdf.js';
@@ -108,6 +109,9 @@ const textItem = (pageId: string, text: string, x = 50, y = 50) => ({
   underline: false,
   color: '#000000',
 });
+const renderWith = (
+  input: Omit<RenderInput, 'comments'> & Partial<Pick<RenderInput, 'comments'>>
+) => renderEditedPdf({ comments: [], ...input });
 const noImage = async () => {
   throw new Error('no image');
 };
@@ -130,7 +134,7 @@ describe('renderEditedPdf', () => {
       pages: [ref(1, 's1', 0), ref(2, 's1', 1)],
       items: [textItem(ID(2), 'Grünerator äöüß')],
     });
-    const { bytes } = await renderEditedPdf({
+    const { bytes } = await renderWith({
       edits: e,
       loadSource: async () => src,
       loadImage: noImage,
@@ -143,7 +147,7 @@ describe('renderEditedPdf', () => {
   it('orders [original#1, blank, original#0]', async () => {
     const src = await makeSource('S', 2);
     const e = edits({ pages: [ref(1, 's1', 1), ref(2, 'blank'), ref(3, 's1', 0)] });
-    const { bytes } = await renderEditedPdf({
+    const { bytes } = await renderWith({
       edits: e,
       loadSource: async () => src,
       loadImage: noImage,
@@ -160,7 +164,7 @@ describe('renderEditedPdf', () => {
         pages: [ref(1, 's1', 0, rot)],
         items: [textItem(ID(1), 'Mitte', 50, 50)],
       });
-      const { bytes } = await renderEditedPdf({
+      const { bytes } = await renderWith({
         edits: e,
         loadSource: async () => src,
         loadImage: noImage,
@@ -198,7 +202,7 @@ describe('renderEditedPdf', () => {
     };
     const base = { pages: [ref(1, 's1')], fields: [field] };
     const run = (confirmed: boolean) =>
-      renderEditedPdf({
+      renderWith({
         edits: edits({
           ...base,
           fieldStates: { a1: { value: 'Zorro', confirmed, filledBy: 'person' } },
@@ -238,7 +242,7 @@ describe('renderEditedPdf', () => {
       ],
       fieldStates: { f1: { value: 'Jürgen', confirmed: true, filledBy: 'person' } },
     });
-    const { bytes } = await renderEditedPdf({
+    const { bytes } = await renderWith({
       edits: e,
       loadSource: async () => src,
       loadImage: noImage,
@@ -261,7 +265,7 @@ describe('renderEditedPdf', () => {
         },
       ],
     });
-    const { bytes } = await renderEditedPdf({
+    const { bytes } = await renderWith({
       edits: e,
       loadSource: async () => Buffer.alloc(0),
       loadImage: async () => ({ bytes: PNG_1X1, mime: 'image/png' }),
@@ -280,7 +284,7 @@ describe('renderEditedPdf', () => {
         textItem(ID(1), 'Darueber', 50, 100),
       ],
     });
-    const { bytes } = await renderEditedPdf({
+    const { bytes } = await renderWith({
       edits: e,
       loadSource: async () => src,
       loadImage: noImage,
@@ -317,7 +321,7 @@ describe('renderEditedPdf', () => {
         s2: { mode: 'typed', text: 'Max Müller' },
       },
     });
-    const { bytes, warnings } = await renderEditedPdf({
+    const { bytes, warnings } = await renderWith({
       edits: e,
       loadSource: async () => Buffer.alloc(0),
       loadImage: noImage,
@@ -334,7 +338,7 @@ describe('renderEditedPdf', () => {
         { type: 'redact', id: 'r', pageId: ID(1), rects: [{ x: 40, y: 40, w: 200, h: 40 }] },
       ],
     });
-    const { bytes } = await renderEditedPdf({
+    const { bytes } = await renderWith({
       edits: e,
       loadSource: async () => Buffer.alloc(0),
       loadImage: noImage,
@@ -363,7 +367,7 @@ describe('renderEditedPdf', () => {
       ],
       fieldStates: { a1: { value: 'Geheimwert', confirmed: true, filledBy: 'person' } },
     });
-    const { bytes } = await renderEditedPdf({
+    const { bytes } = await renderWith({
       edits: e,
       loadSource: async () => Buffer.alloc(0),
       loadImage: noImage,
@@ -379,7 +383,7 @@ describe('renderEditedPdf', () => {
       items: [textItem(ID(1), 'ab😀c'), textItem(ID(9), 'x')],
       signatures: { ghost: { mode: 'typed', text: 'x' } },
     });
-    const { warnings } = await renderEditedPdf({
+    const { warnings } = await renderWith({
       edits: e,
       loadSource: async () => Buffer.alloc(0),
       loadImage: noImage,
@@ -415,7 +419,7 @@ describe('renderEditedPdf', () => {
       ],
       fieldStates: { f1: { value: 'x', confirmed: true, filledBy: 'person' } },
     });
-    const { warnings } = await renderEditedPdf({
+    const { warnings } = await renderWith({
       edits: e,
       loadSource: async () => src,
       loadImage: noImage,
@@ -432,7 +436,7 @@ describe('renderEditedPdf', () => {
       pages: [{ ...ref(1, 's1'), width: 600, height: 800 }],
       items: [textItem(ID(1), 'Rand', 50, 50)],
     });
-    const { bytes } = await renderEditedPdf({
+    const { bytes } = await renderWith({
       edits: e,
       loadSource: async () => src,
       loadImage: noImage,
@@ -453,7 +457,7 @@ describe('renderEditedPdf', () => {
     f.addToPage(page, { x: 50, y: 500, width: 200, height: 24 });
     const src = Buffer.from(await pdf.save());
     const e = edits({ pages: [ref(1, 's1')] });
-    const { bytes } = await renderEditedPdf({
+    const { bytes } = await renderWith({
       edits: e,
       loadSource: async () => src,
       loadImage: noImage,
@@ -481,7 +485,7 @@ describe('renderEditedPdf', () => {
       ],
       fieldStates: { a1: { value: 'Ein sehr langer Wert', confirmed: true, filledBy: 'person' } },
     });
-    const { bytes } = await renderEditedPdf({
+    const { bytes } = await renderWith({
       edits: e,
       loadSource: async () => Buffer.alloc(0),
       loadImage: noImage,
@@ -492,7 +496,7 @@ describe('renderEditedPdf', () => {
 
   it('leaves no trace of redacted source text in any stream', async () => {
     const src = await makeSource('SECRETWORD');
-    const none = await renderEditedPdf({
+    const none = await renderWith({
       edits: edits({ pages: [ref(1, 's1')] }),
       loadSource: async () => src,
       loadImage: noImage,
@@ -502,7 +506,7 @@ describe('renderEditedPdf', () => {
       pages: [ref(1, 's1')],
       items: [{ type: 'redact', id: 'r', pageId: ID(1), rects: [{ x: 10, y: 20, w: 300, h: 40 }] }],
     });
-    const { bytes } = await renderEditedPdf({
+    const { bytes } = await renderWith({
       edits: e,
       loadSource: async () => src,
       loadImage: noImage,
@@ -518,7 +522,7 @@ describe('renderEditedPdf', () => {
         { type: 'redact', id: 'r', pageId: ID(1), rects: [{ x: 40, y: 40, w: 200, h: 40 }] },
       ],
     });
-    const { bytes } = await renderEditedPdf({
+    const { bytes } = await renderWith({
       edits: e,
       loadSource: async () => Buffer.alloc(0),
       loadImage: noImage,
@@ -548,7 +552,7 @@ describe('renderEditedPdf', () => {
       ],
       fieldStates: { f1: { value: 'FORMGEHEIM', confirmed: true, filledBy: 'person' } },
     });
-    const { bytes } = await renderEditedPdf({
+    const { bytes } = await renderWith({
       edits: e,
       loadSource: async () => src,
       loadImage: noImage,
@@ -575,7 +579,7 @@ describe('renderEditedPdf', () => {
       ],
       fieldStates: { a1: { value: 'ANKERGEHEIM', confirmed: true, filledBy: 'person' } },
     });
-    const { bytes } = await renderEditedPdf({
+    const { bytes } = await renderWith({
       edits: e,
       loadSource: async () => Buffer.alloc(0),
       loadImage: noImage,
@@ -593,7 +597,7 @@ describe('renderEditedPdf', () => {
         textItem(ID(1), 'NACHHER', 50, 200),
       ],
     });
-    const { bytes } = await renderEditedPdf({
+    const { bytes } = await renderWith({
       edits: e,
       loadSource: async () => Buffer.alloc(0),
       loadImage: noImage,
@@ -614,7 +618,7 @@ describe('renderEditedPdf resilience', () => {
         textItem(ID(1), 'BLEIBT'),
       ],
     });
-    const { bytes, warnings } = await renderEditedPdf({
+    const { bytes, warnings } = await renderWith({
       edits: e,
       loadSource: async () => Buffer.alloc(0),
       loadImage: noImage,
@@ -639,7 +643,7 @@ describe('renderEditedPdf resilience', () => {
         },
       ],
     });
-    const { bytes, warnings } = await renderEditedPdf({
+    const { bytes, warnings } = await renderWith({
       edits: e,
       loadSource: async () => Buffer.alloc(0),
       loadImage: noImage,
@@ -662,7 +666,7 @@ describe('renderEditedPdf resilience', () => {
         textItem(ID(1), 'DA'),
       ],
     });
-    const { bytes, warnings } = await renderEditedPdf({
+    const { bytes, warnings } = await renderWith({
       edits: e,
       loadSource: async () => Buffer.alloc(0),
       loadImage: noImage,
@@ -688,7 +692,7 @@ describe('renderEditedPdf resilience', () => {
       ],
       signatures: { s1: { mode: 'image', imageId: 'gone' } },
     });
-    const { warnings } = await renderEditedPdf({
+    const { warnings } = await renderWith({
       edits: e,
       loadSource: async () => Buffer.alloc(0),
       loadImage: noImage,
@@ -708,7 +712,7 @@ describe('renderEditedPdf resilience', () => {
       box: { x: 50, y: 100, w: 150, h: 30 },
     };
     const render = async (confirmed: boolean) =>
-      renderEditedPdf({
+      renderWith({
         edits: edits({
           pages: [ref(1, 'blank')],
           fields: [anchorSig],
@@ -742,7 +746,7 @@ describe('renderEditedPdf redacted-page budget', () => {
       })),
     });
     await expect(
-      renderEditedPdf({ edits: e, loadSource: async () => Buffer.alloc(0), loadImage: noImage })
+      renderWith({ edits: e, loadSource: async () => Buffer.alloc(0), loadImage: noImage })
     ).rejects.toBeInstanceOf(TooManyRedactedPagesError);
     expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();
@@ -758,11 +762,73 @@ describe('renderEditedPdf redacted-page budget', () => {
         rects: [{ x: 10, y: 10, w: 50, h: 20 }],
       })),
     });
-    const { bytes } = await renderEditedPdf({
+    const { bytes } = await renderWith({
       edits: e,
       loadSource: async () => Buffer.alloc(0),
       loadImage: noImage,
     });
     expect(bytes.length).toBeGreaterThan(0);
+  });
+});
+
+describe('renderEditedPdf comments', () => {
+  const comment = (over: Record<string, unknown> = {}) => ({
+    pageId: ID(1),
+    x: 100,
+    y: 100,
+    body: 'Hinweis',
+    authorName: 'Anna',
+    createdAt: '2026-12-01T10:00:00.000Z',
+    replies: [],
+    ...over,
+  });
+  const annotsOf = async (bytes: Buffer, index = 0) => {
+    const doc = await PDFDocument.load(bytes);
+    return doc.getPage(index).node.Annots()?.size() ?? 0;
+  };
+
+  it('writes no annotations without comments', async () => {
+    const { bytes, warnings } = await renderWith({
+      edits: edits({ pages: [ref(1, 'blank')] }),
+      loadSource: async () => Buffer.alloc(0),
+      loadImage: noImage,
+    });
+    expect(await annotsOf(bytes)).toBe(0);
+    expect(warnings.droppedComments).toBe(0);
+  });
+
+  it('puts the annotation at the converted point on a /Rotate 90 page', async () => {
+    const src = await makeSource('S', 1, { rotate: 90 });
+    const { bytes } = await renderWith({
+      edits: edits({ pages: [ref(1, 's1', 0, 90)] }),
+      loadSource: async () => src,
+      loadImage: noImage,
+      comments: [comment({ x: 50, y: 100 })],
+    });
+    const page = (await PDFDocument.load(bytes)).getPage(0);
+    expect(page.getRotation().angle).toBe(90);
+    const annot = page.doc.context.lookup(page.node.Annots()!.get(0));
+    const rect = (annot as unknown as { get(n: PDFName): { asArray(): PDFNumber[] } }).get(
+      PDFName.of('Rect')
+    );
+    expect(rect.asArray().map((n) => n.asNumber())).toEqual([50, 480, 70, 500]);
+  });
+
+  it('drops a comment inside a redact rect, keeps the others, and the page stays rasterized', async () => {
+    const src = await makeSource('S', 1);
+    const { bytes, warnings } = await renderWith({
+      edits: edits({
+        pages: [ref(1, 's1')],
+        items: [
+          { type: 'redact', id: 'r', pageId: ID(1), rects: [{ x: 80, y: 80, w: 100, h: 50 }] },
+        ],
+      }),
+      loadSource: async () => src,
+      loadImage: noImage,
+      comments: [comment({ x: 100, y: 100 }), comment({ x: 300, y: 300, body: 'Draußen' })],
+    });
+    expect(warnings.droppedComments).toBe(1);
+    expect(await annotsOf(bytes)).toBe(1);
+    expect((await read(bytes))[0].text).not.toContain('S0');
   });
 });

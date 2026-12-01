@@ -4,6 +4,7 @@ export interface PdfExportWarnings {
   skippedUnconfirmed: number;
   skippedFields: number;
   droppedChars: number;
+  droppedComments: number;
 }
 
 const num = (res: Response, name: string) => Number(res.headers.get(name)) || 0;
@@ -26,6 +27,13 @@ export function exportWarningMessages(w: PdfExportWarnings): string[] {
     out.push('1 Zeichen kann die Schrift nicht darstellen; es fehlt im PDF.');
   } else if (w.droppedChars > 1) {
     out.push(`${w.droppedChars} Zeichen kann die Schrift nicht darstellen; sie fehlen im PDF.`);
+  }
+  if (w.droppedComments === 1) {
+    out.push('1 Kommentar lag in einem geschwärzten Bereich und fehlt im PDF.');
+  } else if (w.droppedComments > 1) {
+    out.push(
+      `${w.droppedComments} Kommentare lagen in einem geschwärzten Bereich und fehlen im PDF.`
+    );
   }
   return out;
 }
@@ -54,8 +62,13 @@ async function exportError(res: Response): Promise<Error> {
 }
 
 /** Fetches the export with the session cookie and saves it via a temporary link. */
-export async function downloadPdf(documentId: string, title: string): Promise<PdfExportWarnings> {
-  const res = await platformFetch(`/api/pdf-documents/${documentId}/export`, {
+export async function downloadPdf(
+  documentId: string,
+  title: string,
+  options: { withComments?: boolean } = {}
+): Promise<PdfExportWarnings> {
+  const query = options.withComments ? '?comments=1' : '';
+  const res = await platformFetch(`/api/pdf-documents/${documentId}/export${query}`, {
     credentials: 'include',
   });
   if (!res.ok) throw await exportError(res);
@@ -63,6 +76,7 @@ export async function downloadPdf(documentId: string, title: string): Promise<Pd
     skippedUnconfirmed: num(res, 'X-Skipped-Unconfirmed'),
     skippedFields: num(res, 'X-Skipped-Fields'),
     droppedChars: num(res, 'X-Dropped-Chars'),
+    droppedComments: num(res, 'X-Dropped-Comments'),
   };
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement('a');
