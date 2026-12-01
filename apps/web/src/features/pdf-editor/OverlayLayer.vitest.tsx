@@ -1,4 +1,5 @@
-import { readPdfEdits, type PdfItem } from '@gruenerator/contracts';
+import { type PdfItem } from '@gruenerator/contracts';
+import { readPdfEdits } from '@gruenerator/contracts/pdf-editor-ydoc';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 

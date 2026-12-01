@@ -1,4 +1,8 @@
-import { PDF_SEED_ORIGIN, PDF_YDOC_KEYS, readPdfEdits } from '@gruenerator/contracts';
+import {
+  PDF_SEED_ORIGIN,
+  PDF_YDOC_KEYS,
+  readPdfEdits,
+} from '@gruenerator/contracts/pdf-editor-ydoc';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 

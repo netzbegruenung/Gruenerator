@@ -94,7 +94,7 @@ describe('PdfEditorPage', () => {
     const sidebar = await screen.findByRole('complementary', { name: 'Seitenleiste' });
     const opener = screen.getByRole('button', { name: 'Seitenleiste' });
     await user.click(opener);
-    screen.getAllByRole('tab')[0]!.focus();
+    await waitFor(() => expect(screen.getByRole('tab', { selected: true })).toHaveFocus());
     await user.keyboard('{Escape}');
     expect(sidebar.className).not.toContain('max-md:fixed');
     expect(opener).toHaveFocus();

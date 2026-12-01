@@ -1,4 +1,5 @@
-import { PDF_YDOC_KEYS, seedPdfYdoc, type PdfEdits } from '@gruenerator/contracts';
+import { type PdfEdits } from '@gruenerator/contracts';
+import { PDF_YDOC_KEYS, seedPdfYdoc } from '@gruenerator/contracts/pdf-editor-ydoc';
 import * as Y from 'yjs';
 
 export const PAGE_ID = '11111111-1111-4111-8111-111111111111';

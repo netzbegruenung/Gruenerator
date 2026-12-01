@@ -298,4 +298,3 @@ export * from './stickers/savedProfilbildSticker.js';
 export * from './canvasPalette.js';
 export * from './studioAssets/labels.js';
 export * from './schemas/pdfEditor.js';
-export * from './pdfEditorYdoc.js';

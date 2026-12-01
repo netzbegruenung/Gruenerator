@@ -2,7 +2,7 @@ import { createServer, type Server } from 'node:http';
 import { type AddressInfo } from 'node:net';
 
 import { PDFDocument, PDFName, degrees } from '@cantoo/pdf-lib';
-import { seedPdfYdoc } from '@gruenerator/contracts';
+import { seedPdfYdoc } from '@gruenerator/contracts/pdf-editor-ydoc';
 import express from 'express';
 import * as Y from 'yjs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';

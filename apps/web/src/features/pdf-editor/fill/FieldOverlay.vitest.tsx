@@ -1,4 +1,5 @@
-import { PDF_LOCAL_ORIGIN, seedPdfYdoc, type PdfEdits } from '@gruenerator/contracts';
+import { type PdfEdits } from '@gruenerator/contracts';
+import { PDF_LOCAL_ORIGIN, seedPdfYdoc } from '@gruenerator/contracts/pdf-editor-ydoc';
 import { beforeEach, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 

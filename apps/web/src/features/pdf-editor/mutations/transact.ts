@@ -1,4 +1,4 @@
-import { PDF_CHAT_ORIGIN, PDF_LOCAL_ORIGIN } from '@gruenerator/contracts';
+import { PDF_CHAT_ORIGIN, PDF_LOCAL_ORIGIN } from '@gruenerator/contracts/pdf-editor-ydoc';
 
 import type * as Y from 'yjs';
 

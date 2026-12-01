@@ -1,4 +1,4 @@
-import { PDF_YDOC_KEYS } from '@gruenerator/contracts';
+import { PDF_YDOC_KEYS } from '@gruenerator/contracts/pdf-editor-ydoc';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 

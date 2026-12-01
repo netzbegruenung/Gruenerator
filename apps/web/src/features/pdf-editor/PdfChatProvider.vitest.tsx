@@ -1,4 +1,9 @@
-import { PDF_CHAT_ORIGIN, PDF_YDOC_KEYS, readPdfEdits, seedPdfYdoc } from '@gruenerator/contracts';
+import {
+  PDF_CHAT_ORIGIN,
+  PDF_YDOC_KEYS,
+  readPdfEdits,
+  seedPdfYdoc,
+} from '@gruenerator/contracts/pdf-editor-ydoc';
 import { cleanup, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
