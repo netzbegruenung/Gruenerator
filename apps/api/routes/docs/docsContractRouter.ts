@@ -56,6 +56,7 @@ import { createLogger } from '../../utils/logger.js';
 import { ensureDocChatThread } from '../chat/services/threadPersistenceService.js';
 
 import {
+  DOCS_LIST_WITH_PDF_SUBTYPES,
   DOCS_ONLY_SUBTYPES,
   DOCS_SUBTYPES,
   GRANTED_BY_SHARE_LINK,
@@ -751,7 +752,9 @@ export const docsContractRouter = s.router(docsContract, {
       const limit =
         Number.isFinite(limitParam) && limitParam > 0 ? Math.min(limitParam, 200) : null;
 
-      const params: unknown[] = [userId, userId, DOCS_ONLY_SUBTYPES];
+      const subtypes =
+        args.query.include === 'pdf' ? DOCS_LIST_WITH_PDF_SUBTYPES : DOCS_ONLY_SUBTYPES;
+      const params: unknown[] = [userId, userId, subtypes];
       const limitClause = limit ? `LIMIT $${params.push(limit)}` : '';
 
       const docColumns = docListColumns(args.query.preview === 'true');
