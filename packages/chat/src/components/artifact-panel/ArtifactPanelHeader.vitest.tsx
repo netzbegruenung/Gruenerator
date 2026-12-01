@@ -1,4 +1,5 @@
 import { ARTIFACT_TYPE_META } from '@gruenerator/shared/docs';
+import { DropdownMenuItem } from '@gruenerator/ui';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,6 +8,9 @@ import { axe } from '../../test-utils';
 
 import { ArtifactPanelHeader } from './ArtifactPanelHeader';
 import { panelKindMeta } from './panelKind';
+
+// A portaled menu sits outside any landmark; the page-level region rule says nothing about it.
+const NO_REGION = { rules: { region: { enabled: false } } };
 
 describe('ArtifactPanelHeader', () => {
   beforeEach(() => {
@@ -90,10 +94,41 @@ describe('ArtifactPanelHeader', () => {
     expect(screen.getByRole('button', { name: /Mein Titel/ })).toBeInTheDocument();
   });
 
+  it('öffnet das Menü über den Titel', () => {
+    render(
+      <ArtifactPanelHeader
+        kind="doc"
+        title="Mein Titel"
+        menu={<DropdownMenuItem>Anderes Artefakt</DropdownMenuItem>}
+        onClose={vi.fn()}
+      />
+    );
+    expect(screen.queryByText('Anderes Artefakt')).toBeNull();
+    fireEvent.pointerDown(screen.getByRole('button', { name: /Mein Titel/ }), {
+      button: 0,
+      ctrlKey: false,
+    });
+    expect(screen.getByRole('menuitem', { name: 'Anderes Artefakt' })).toBeInTheDocument();
+  });
+
   it('panelKindMeta nimmt für Dokument-Arten ARTIFACT_TYPE_META', () => {
     expect(panelKindMeta('pdf')).toBe(ARTIFACT_TYPE_META.pdf);
     expect(panelKindMeta('karussell').label).toBe('Karussell');
     expect(panelKindMeta('research').label).toBe('Recherche');
+  });
+
+  it('hat auch mit geöffnetem Menü keine axe-Verstöße', async () => {
+    render(
+      <ArtifactPanelHeader
+        kind="doc"
+        title="Bericht"
+        menu={<DropdownMenuItem>Anderes Artefakt</DropdownMenuItem>}
+        onClose={vi.fn()}
+      />
+    );
+    fireEvent.pointerDown(screen.getByRole('button', { name: /Bericht/ }), { button: 0 });
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    expect(await axe(document.body, NO_REGION)).toHaveNoViolations();
   });
 
   it('hat keine axe-Verstöße', async () => {

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import { useSharepicLiveStore } from './sharepicLiveStore';
+import { useSharepicLiveStore, type ActiveSharepic } from './sharepicLiveStore';
 
 import type { ArtifactData } from '../hooks/useChatGraphStream';
 import type {
@@ -88,6 +88,24 @@ export type BrowserSessionPatch = Partial<Omit<BrowserSessionArtifact, 'id' | 't
 export type ActiveArtifact =
   CodeArtifact | DocumentArtifact | ResearchLogArtifact | BrowserSessionArtifact;
 
+/** Was sich im Faden öffnen ließ: die Daten, mit denen sich das Artefakt wieder öffnen lässt. */
+export type ThreadArtifactRef =
+  { kind: 'artifact'; artifact: ActiveArtifact } | { kind: 'sharepic'; variant: ActiveSharepic };
+
+export const THREAD_ARTIFACT_HISTORY_MAX = 12;
+
+export function threadArtifactKey(ref: ThreadArtifactRef): string {
+  return ref.kind === 'artifact' ? ref.artifact.id : ref.variant.variantId;
+}
+
+function pushHistory(history: ThreadArtifactRef[], ref: ThreadArtifactRef): ThreadArtifactRef[] {
+  const key = threadArtifactKey(ref);
+  return [ref, ...history.filter((r) => threadArtifactKey(r) !== key)].slice(
+    0,
+    THREAD_ARTIFACT_HISTORY_MAX
+  );
+}
+
 interface ArtifactLiveStore {
   activeArtifact: ActiveArtifact | null;
   /**
@@ -108,6 +126,10 @@ interface ArtifactLiveStore {
   /** Vollbild der Schiene; fällt mit dem Artefakt bzw. der Sharepic-Variante. */
   expanded: boolean;
   setExpanded: (expanded: boolean) => void;
+  /** Artefakte dieses Fadens, das jüngste zuerst; Thread-Wechsel leert sie. */
+  history: ThreadArtifactRef[];
+  rememberSharepic: (variant: ActiveSharepic) => void;
+  clearHistory: () => void;
   setActiveArtifact: (artifact: ActiveArtifact | null) => void;
   setPanelMounted: (mounted: boolean) => void;
   setPanelDockable: (dockable: boolean) => void;
@@ -174,13 +196,24 @@ export const useArtifactLiveStore = create<ArtifactLiveStore>((set) => ({
   setPanelDockable: (dockable) => set({ panelDockable: dockable }),
   expanded: false,
   setExpanded: (expanded) => set({ expanded }),
+  history: [],
+  rememberSharepic: (variant) =>
+    set((state) => ({ history: pushHistory(state.history, { kind: 'sharepic', variant }) })),
+  clearHistory: () => set({ history: [] }),
   setActiveArtifact: (artifact) => {
     // Only one docked panel at a time: opening an artifact closes an active
     // sharepic (and the reverse lives in sharepicLiveStore.setActiveVariant).
     if (artifact && useSharepicLiveStore.getState().activeVariant) {
       useSharepicLiveStore.getState().setActiveVariant(null);
     }
-    set(artifact ? { activeArtifact: artifact } : { activeArtifact: null, expanded: false });
+    set((state) =>
+      artifact
+        ? {
+            activeArtifact: artifact,
+            history: pushHistory(state.history, { kind: 'artifact', artifact }),
+          }
+        : { activeArtifact: null, expanded: false }
+    );
   },
   upsertResearchLog: (id, patch) =>
     set((state) => {
@@ -223,4 +256,20 @@ export function canAutoOpenArtifactPanel(): boolean {
 /** Ob die Schiene im Vollbild steht (für die Host-Seite, die ihr den Platz gibt). */
 export function useArtifactPanelExpanded(): boolean {
   return useArtifactLiveStore((state) => state.expanded);
+}
+
+/**
+ * Wechselt im Faden zu einem früheren Artefakt. Das Vollbild bleibt, wie es war:
+ * der Weg über `setActiveVariant(null)` setzt es sonst zurück.
+ */
+export function openThreadArtifact(ref: ThreadArtifactRef): void {
+  const artifacts = useArtifactLiveStore.getState();
+  const expanded = artifacts.expanded;
+  if (ref.kind === 'artifact') {
+    artifacts.setActiveArtifact(ref.artifact);
+  } else {
+    artifacts.setActiveArtifact(null);
+    useSharepicLiveStore.getState().setActiveVariant(ref.variant);
+  }
+  useArtifactLiveStore.getState().setExpanded(expanded);
 }

@@ -84,7 +84,10 @@ export const useSharepicLiveStore = create<SharepicLiveStore>((set, get) => ({
     // touch the other store while the modules evaluate.
     const artifacts = useArtifactLiveStore.getState();
     if (!active) artifacts.setExpanded(false);
-    else if (artifacts.activeArtifact) artifacts.setActiveArtifact(null);
+    else {
+      if (artifacts.activeArtifact) artifacts.setActiveArtifact(null);
+      artifacts.rememberSharepic(active);
+    }
     set({ activeVariant: active });
   },
 
