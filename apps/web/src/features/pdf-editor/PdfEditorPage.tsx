@@ -1,0 +1,364 @@
+import {
+  CollabUnavailable,
+  getAuthErrorMessage,
+  useCollaborators,
+  useDelayedConnectionStatus,
+  useSyncGate,
+} from '@gruenerator/collab';
+import { lazyWithRetry } from '@gruenerator/docs';
+import { getContractsClient } from '@gruenerator/shared/api';
+import { EditorTopBar } from '@gruenerator/shared/components/EditorTopBar';
+import { Skeleton } from '@gruenerator/ui';
+import { useQuery } from '@tanstack/react-query';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FiCornerUpLeft, FiCornerUpRight, FiDownload, FiShare2 } from 'react-icons/fi';
+import { useParams } from 'react-router-dom';
+
+import { CollaboratorAvatars } from '../../components/editor/CollaboratorAvatars';
+import { useHostAwareBack } from '../../hooks/useHostAwareBack';
+
+import { downloadPdf, exportWarningMessages } from './downloadPdf';
+import { createPageOverlayRenderer } from './pageLayers';
+import { PageRail } from './PageRail';
+import { PdfPageView } from './PdfPageView';
+import { pdfTools } from './pdfTools';
+import { PDF_ZOOM_STEPS, usePdfUiStore } from './pdfUiStore';
+import { getSidebarPanel, SIDEBAR_TABS, type SidebarPanelId } from './sidebarPanels';
+import { usePdfAwareness } from './usePdfAwareness';
+import { usePdfCollab } from './usePdfCollab';
+import { usePdfEdits } from './usePdfEdits';
+import { usePdfSources } from './usePdfSources';
+import { usePdfUndo } from './usePdfUndo';
+
+const ShareModal = lazyWithRetry(() =>
+  import('@gruenerator/docs').then((m) => ({ default: m.ShareModal }))
+);
+
+function PageSkeleton() {
+  return (
+    <div className="flex flex-col h-full" role="status" aria-label="PDF wird geladen">
+      <div className="flex items-center gap-sm px-md py-xs border-b border-grey-200 dark:border-grey-700">
+        <Skeleton className="h-5 w-48" />
+      </div>
+      <div className="flex-1 flex justify-center p-lg">
+        <Skeleton className="h-[40rem] w-[28rem] max-w-full" />
+      </div>
+    </div>
+  );
+}
+
+export default function PdfEditorPage() {
+  const { id = '' } = useParams<{ id: string }>();
+  const handleBack = useHostAwareBack('/office');
+
+  const meta = useQuery({
+    queryKey: ['pdf-document', id],
+    queryFn: async () => {
+      const res = await getContractsClient().pdfEditor.get({ params: { id } });
+      if (res.status !== 200) throw new Error('PDF konnte nicht geladen werden.');
+      return res.body;
+    },
+    enabled: !!id,
+    retry: false,
+  });
+
+  const { ydoc, provider, isConnected, isSynced, isLocalLoaded, isReadOnly, authError } =
+    usePdfCollab(id);
+  const syncGate = useSyncGate(provider, isSynced, ydoc, isLocalLoaded);
+  const connectionStatus = useDelayedConnectionStatus(isConnected, isLocalLoaded);
+  const collaborators = useCollaborators(provider);
+  const edits = usePdfEdits(ydoc);
+  const { undo, redo, canUndo, canRedo } = usePdfUndo(ydoc);
+  usePdfAwareness(provider);
+
+  const mode = usePdfUiStore((s) => s.mode);
+  const tool = usePdfUiStore((s) => s.tool);
+  const zoom = usePdfUiStore((s) => s.zoom);
+  const setMode = usePdfUiStore((s) => s.setMode);
+  const setTool = usePdfUiStore((s) => s.setTool);
+  const zoomIn = usePdfUiStore((s) => s.zoomIn);
+  const zoomOut = usePdfUiStore((s) => s.zoomOut);
+
+  const readOnly = isReadOnly || meta.data?.canWrite === false;
+  const hasFields = (edits?.fields.length ?? 0) > 0;
+
+  // Fresh store per document; a form opens in "Ausfüllen" once its fields are known.
+  const modeChosenFor = useRef<string | null>(null);
+  useEffect(() => {
+    usePdfUiStore.getState().reset();
+    modeChosenFor.current = null;
+  }, [id]);
+  useEffect(() => {
+    if (!edits || modeChosenFor.current === id) return;
+    modeChosenFor.current = id;
+    if (edits.fields.length > 0) usePdfUiStore.getState().setMode('fill');
+  }, [edits, id]);
+  const effectiveMode = hasFields ? mode : 'edit';
+
+  const sourceIds = useMemo(
+    () => [...new Set((edits?.pages ?? []).map((p) => p.source).filter((s) => s !== 'blank'))],
+    [edits?.pages]
+  );
+  const docs = usePdfSources(id, sourceIds);
+
+  const [scrollRoot, setScrollRoot] = useState<HTMLElement | null>(null);
+  const [sidebarTab, setSidebarTab] = useState<SidebarPanelId>('properties');
+  const [showShare, setShowShare] = useState(false);
+
+  const tabs = SIDEBAR_TABS[effectiveMode];
+  const activeTab = tabs.some((t) => t.id === sidebarTab) ? sidebarTab : tabs[0]!.id;
+
+  useEffect(() => {
+    if (!authError) return;
+    const message = getAuthErrorMessage(authError);
+    if (message) void import('sonner').then(({ toast }) => toast.error(message));
+  }, [authError]);
+
+  const title = meta.data?.title ?? 'PDF';
+  const handleDownload = useCallback(async () => {
+    const { toast } = await import('sonner');
+    try {
+      const warnings = await downloadPdf(id, title);
+      for (const message of exportWarningMessages(warnings)) toast.warning(message);
+    } catch {
+      toast.error('Herunterladen fehlgeschlagen');
+    }
+  }, [id, title]);
+
+  const renderPageOverlays = useMemo(
+    () => (edits ? createPageOverlayRenderer({ ydoc, edits, readOnly }) : undefined),
+    [ydoc, edits, readOnly]
+  );
+
+  if (meta.isError) {
+    return (
+      <div role="alert" className="p-lg text-center">
+        PDF konnte nicht geladen werden.
+      </div>
+    );
+  }
+  if (meta.isLoading) return <PageSkeleton />;
+
+  const ActivePanel = getSidebarPanel(activeTab);
+  const activeTabLabel = tabs.find((t) => t.id === activeTab)?.label ?? '';
+
+  return (
+    <div className="flex flex-col h-dvh bg-background">
+      <EditorTopBar
+        title={title}
+        connectionStatus={connectionStatus}
+        onBack={handleBack}
+        rightActions={
+          <>
+            {readOnly && (
+              <div className="flex items-center py-1 px-2.5 text-[0.75rem] rounded-full bg-grey-100/60 dark:bg-grey-800/40 text-grey-600 dark:text-grey-400 border border-grey-200/50 dark:border-grey-700/50">
+                Lesezugriff
+              </div>
+            )}
+            <span className="max-sm:hidden">
+              <CollaboratorAvatars collaborators={collaborators} />
+            </span>
+            {hasFields && !readOnly && (
+              <div role="group" aria-label="Modus" className="flex items-center gap-1">
+                {(['edit', 'fill'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className={`glass-btn ${effectiveMode === m ? 'active' : ''}`}
+                    aria-pressed={effectiveMode === m}
+                    onClick={() => setMode(m)}
+                  >
+                    {m === 'edit' ? 'Bearbeiten' : 'Ausfüllen'}
+                  </button>
+                ))}
+              </div>
+            )}
+            {!readOnly && (
+              <span className="flex items-center gap-1">
+                <button
+                  type="button"
+                  className="glass-btn"
+                  onClick={undo}
+                  disabled={!canUndo}
+                  aria-label="Rückgängig"
+                  title="Rückgängig (Strg+Z)"
+                >
+                  <FiCornerUpLeft />
+                </button>
+                <button
+                  type="button"
+                  className="glass-btn"
+                  onClick={redo}
+                  disabled={!canRedo}
+                  aria-label="Wiederholen"
+                  title="Wiederholen (Strg+Umschalt+Z)"
+                >
+                  <FiCornerUpRight />
+                </button>
+              </span>
+            )}
+            {meta.data?.canWrite && (
+              <button
+                type="button"
+                className="glass-btn"
+                onClick={() => setShowShare(true)}
+                aria-label="Teilen"
+                title="Teilen"
+              >
+                <FiShare2 />
+              </button>
+            )}
+            <button
+              type="button"
+              className="glass-btn"
+              onClick={() => void handleDownload()}
+              aria-label="Herunterladen"
+              title="Herunterladen"
+            >
+              <FiDownload />
+            </button>
+          </>
+        }
+      />
+
+      {syncGate === 'unavailable' ? (
+        <CollabUnavailable provider={provider} />
+      ) : syncGate === 'waiting' || !edits ? (
+        <PageSkeleton />
+      ) : (
+        <div className="flex flex-1 min-h-0">
+          <PageRail pages={edits.pages} docs={docs} />
+
+          <div className="flex flex-col flex-1 min-w-0">
+            {!readOnly && effectiveMode === 'edit' && (
+              <div
+                role="toolbar"
+                aria-label="Werkzeuge"
+                className="flex items-center gap-1 px-md py-xs border-b border-grey-200 dark:border-grey-700 bg-background"
+              >
+                {pdfTools
+                  .filter((t) => t.mode === effectiveMode)
+                  .map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      className={`glass-btn ${tool === t.id ? 'active' : ''}`}
+                      aria-pressed={tool === t.id}
+                      onClick={() => setTool(t.id)}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+              </div>
+            )}
+
+            <div
+              ref={setScrollRoot}
+              className="flex-1 overflow-auto bg-grey-100 dark:bg-grey-900 p-md"
+              data-testid="pdf-scroll"
+            >
+              <div className="flex flex-col items-center gap-md w-fit min-w-full">
+                {edits.pages.map((page, i) => (
+                  <PdfPageView
+                    key={page.id}
+                    page={page}
+                    doc={docs[page.source] ?? null}
+                    scale={zoom}
+                    root={scrollRoot}
+                    renderPageOverlays={renderPageOverlays}
+                    label={`Seite ${i + 1} von ${edits.pages.length}`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div
+              role="group"
+              aria-label="Zoom"
+              className="flex items-center justify-end gap-1 px-md py-xs border-t border-grey-200 dark:border-grey-700 bg-background"
+            >
+              <button
+                type="button"
+                className="glass-btn"
+                onClick={zoomOut}
+                disabled={zoom <= PDF_ZOOM_STEPS[0]}
+                aria-label="Verkleinern"
+              >
+                −
+              </button>
+              <span aria-live="polite" className="text-sm min-w-12 text-center">
+                {Math.round(zoom * 100)} %
+              </span>
+              <button
+                type="button"
+                className="glass-btn"
+                onClick={zoomIn}
+                disabled={zoom >= PDF_ZOOM_STEPS[PDF_ZOOM_STEPS.length - 1]!}
+                aria-label="Vergrößern"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          <aside
+            aria-label="Seitenleiste"
+            className="hidden md:flex flex-col w-[20rem] shrink-0 border-l border-grey-200 dark:border-grey-700 bg-background"
+          >
+            <div
+              role="tablist"
+              aria-label="Seitenleiste"
+              className="flex border-b border-grey-200 dark:border-grey-700"
+            >
+              {tabs.map((t) => (
+                <button
+                  key={t.id}
+                  id={`pdfe-tab-${t.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === t.id}
+                  aria-controls="pdfe-tabpanel"
+                  tabIndex={activeTab === t.id ? 0 : -1}
+                  className={`flex-1 px-sm py-xs text-sm bg-transparent border-0 border-b-2 cursor-pointer ${
+                    activeTab === t.id
+                      ? 'border-primary-600 text-foreground-heading font-semibold'
+                      : 'border-transparent text-foreground'
+                  }`}
+                  onClick={() => setSidebarTab(t.id)}
+                  onKeyDown={(e) => {
+                    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+                    if (!step) return;
+                    const at = tabs.findIndex((x) => x.id === t.id);
+                    const next = tabs[(at + step + tabs.length) % tabs.length]!;
+                    setSidebarTab(next.id);
+                    document.getElementById(`pdfe-tab-${next.id}`)?.focus();
+                  }}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            <div
+              id="pdfe-tabpanel"
+              role="tabpanel"
+              aria-labelledby={`pdfe-tab-${activeTab}`}
+              className="flex-1 overflow-auto p-md"
+            >
+              {ActivePanel ? (
+                <ActivePanel documentId={id} ydoc={ydoc} edits={edits} readOnly={readOnly} />
+              ) : (
+                <p className="text-sm text-grey-500">{activeTabLabel}: folgt.</p>
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {showShare && (
+        <Suspense fallback={null}>
+          <ShareModal documentId={id} documentTitle={title} onClose={() => setShowShare(false)} />
+        </Suspense>
+      )}
+    </div>
+  );
+}

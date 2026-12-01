@@ -1,0 +1,113 @@
+import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
+import { http, HttpResponse } from 'msw';
+import { Route, Routes } from 'react-router-dom';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type * as Y from 'yjs';
+
+import { server } from '../../test/msw-server';
+import { axe, renderWithProviders, screen, waitFor } from '../../test-utils';
+
+import { seededDoc } from './testFixtures';
+
+const toast = vi.hoisted(() => ({ warning: vi.fn(), error: vi.fn() }));
+vi.mock('sonner', () => ({ toast }));
+
+const collab = vi.hoisted(() => ({ isReadOnly: false, ydoc: null as unknown }));
+vi.mock('./usePdfCollab', () => ({
+  usePdfCollab: () => ({
+    ydoc: collab.ydoc,
+    provider: { awareness: null, connect: () => undefined },
+    isConnected: true,
+    isSynced: true,
+    isLocalLoaded: true,
+    isReadOnly: collab.isReadOnly,
+    authError: null,
+  }),
+}));
+
+import PdfEditorPage from './PdfEditorPage';
+
+const ID = '22222222-2222-4222-8222-222222222222';
+
+function renderPage() {
+  return renderWithProviders(
+    <Routes>
+      <Route path="/pdf/:id" element={<PdfEditorPage />} />
+    </Routes>,
+    { route: `/pdf/${ID}` }
+  );
+}
+
+function serve(canWrite = true) {
+  server.use(
+    http.get('*/api/pdf-documents/:id', () =>
+      HttpResponse.json({ title: 'Antrag', sources: [], canWrite })
+    )
+  );
+}
+
+describe('PdfEditorPage', () => {
+  beforeAll(() => {
+    setGlobalApiClient(createApiClient({ baseURL: 'http://localhost/api', authMode: 'cookie' }));
+  });
+
+  beforeEach(() => {
+    collab.isReadOnly = false;
+    collab.ydoc = seededDoc() as Y.Doc;
+    toast.warning.mockReset();
+    toast.error.mockReset();
+  });
+
+  it('shows the title and the toolbar', async () => {
+    serve();
+    const { user } = renderPage();
+    expect(await screen.findByText('Antrag')).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
+    expect(await screen.findByRole('toolbar', { name: 'Werkzeuge' })).toBeInTheDocument();
+  });
+
+  it('offers the mode switch for a form and starts in "Ausfüllen"', async () => {
+    serve();
+    renderPage();
+    const fill = await screen.findByRole('button', { name: 'Ausfüllen' });
+    await waitFor(() => expect(fill).toHaveAttribute('aria-pressed', 'true'));
+    expect(screen.getByRole('tab', { name: 'Felder' })).toBeInTheDocument();
+  });
+
+  it('has no toolbar for read access', async () => {
+    collab.isReadOnly = true;
+    serve(false);
+    renderPage();
+    expect(await screen.findByText('Lesezugriff')).toBeInTheDocument();
+    expect(screen.queryByRole('toolbar', { name: 'Werkzeuge' })).toBeNull();
+  });
+
+  it('names the skipped fields after a download', async () => {
+    serve();
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    server.use(
+      http.get('*/api/pdf-documents/:id/export', () =>
+        HttpResponse.arrayBuffer(new ArrayBuffer(4), {
+          headers: { 'X-Skipped-Unconfirmed': '2', 'Content-Type': 'application/pdf' },
+        })
+      )
+    );
+    const { user } = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Herunterladen' }));
+    await waitFor(() =>
+      expect(toast.warning).toHaveBeenCalledWith(
+        '2 Felder sind nicht im PDF, weil ihre Position noch nicht geprüft ist.'
+      )
+    );
+  });
+
+  it('has no axe violations', async () => {
+    serve();
+    const { container, user } = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
+    await screen.findByRole('toolbar', { name: 'Werkzeuge' });
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});

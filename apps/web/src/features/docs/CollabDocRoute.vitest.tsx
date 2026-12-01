@@ -8,6 +8,7 @@ vi.mock('../../utils/platformFetch', () => ({
   platformFetch: (...args: unknown[]) => platformFetch(...args) as unknown,
 }));
 vi.mock('./docsAdapter', () => ({ webAppDocsAdapter: { getApiBaseUrl: () => '/api' } }));
+vi.mock('../pdf-editor/PdfEditorPage', () => ({ default: () => <div>pdf-editor</div> }));
 vi.mock('./DocsEditorPage', () => ({ default: () => <div>blocknote-editor</div> }));
 
 import CollabDocRoute from './CollabDocRoute';
@@ -33,6 +34,15 @@ describe('CollabDocRoute', () => {
     );
     renderAt('/office/deck-1');
     expect(await screen.findByText('canvas-editor')).toBeTruthy();
+    expect(screen.queryByText('blocknote-editor')).toBeNull();
+  });
+
+  it('opens pdf documents in the PDF-Editor', async () => {
+    platformFetch.mockResolvedValue(
+      new Response(JSON.stringify({ id: 'pdf-1', document_subtype: 'pdf' }), { status: 200 })
+    );
+    renderAt('/office/pdf-1');
+    expect(await screen.findByText('pdf-editor')).toBeTruthy();
     expect(screen.queryByText('blocknote-editor')).toBeNull();
   });
 
