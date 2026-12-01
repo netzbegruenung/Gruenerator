@@ -6,6 +6,7 @@
  */
 
 import type { BalkenInstance, BalkenMode } from '../utils/balkenUtils';
+import type { BoardListState } from './factory/boardListState';
 import type { IconState, AdditionalText } from '@ggraphic/editor/config';
 import type {
   StockImageAttribution,
@@ -30,7 +31,7 @@ import type { StickerRef } from '@gruenerator/contracts';
  * Complete state shape for the Dreizeilen canvas.
  * Replaces the 25+ individual useState calls in the original component.
  */
-export interface DreizeilenFullState {
+export interface DreizeilenFullState extends BoardListState {
   // === Text Content ===
   line1: string;
   line2: string;

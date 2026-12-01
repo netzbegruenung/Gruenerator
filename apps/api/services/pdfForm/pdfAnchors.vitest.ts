@@ -24,7 +24,7 @@ async function buildFlatForm(
   rows: RowSpec[],
   opts: { checkboxes?: string[]; pages?: number; prose?: string[] } = {}
 ): Promise<Buffer> {
-  const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
+  const { PDFDocument, StandardFonts, rgb } = await import('@cantoo/pdf-lib');
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const checkboxPng = await doc.embedPng(TINY_PNG);
@@ -156,7 +156,7 @@ describe('detectAnchorFields', () => {
 
   it('returns nothing for a page without a text layer', async () => {
     // Pure scans have no anchors — the caller must fall back to saying so.
-    const { PDFDocument } = await import('pdf-lib');
+    const { PDFDocument } = await import('@cantoo/pdf-lib');
     const doc = await PDFDocument.create();
     doc.addPage([595, 842]);
     await expect(detectAnchorFields(Buffer.from(await doc.save()))).resolves.toEqual([]);

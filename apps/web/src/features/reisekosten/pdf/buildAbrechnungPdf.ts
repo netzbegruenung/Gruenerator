@@ -3,13 +3,13 @@
  * the day table and the remarks, then the selected belege in form order. Everything runs
  * in the browser — the belege files are never uploaded for this.
  */
+import { PDFDocument, rgb, StandardFonts, type PDFPage } from '@cantoo/pdf-lib';
 import {
   computeReisekosten,
   BELEG_KATEGORIEN,
   POSTEN_LABEL,
   postenOf,
 } from '@gruenerator/shared/reisekosten';
-import { PDFDocument, rgb, StandardFonts, type PDFPage } from 'pdf-lib';
 
 import { addAnmerkungen, addTagesaufstellung, encodable, fillForm, FORM_TAGE } from './fillForm';
 

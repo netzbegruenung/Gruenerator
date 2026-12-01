@@ -14,11 +14,11 @@ import fs from 'fs/promises';
 import path, { dirname } from 'path';
 import { fileURLToPath } from 'url';
 
-import fontkit from '@pdf-lib/fontkit';
+import fontkit from '@cantoo/fontkit';
 
 import { createLogger } from '../../utils/logger.js';
 
-import type { PDFDocument, PDFFont } from 'pdf-lib';
+import type { PDFDocument, PDFFont } from '@cantoo/pdf-lib';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -88,7 +88,7 @@ const ANNOT_HIDDEN = 1 << 1;
  * non-degenerate rectangle and is not hidden.
  */
 async function isRenderable(field: { getName(): string }): Promise<boolean> {
-  const { PDFName } = await import('pdf-lib');
+  const { PDFName } = await import('@cantoo/pdf-lib');
   const widgets = (
     field as unknown as {
       acroField: { getWidgets(): Array<{ dict: { get(k: unknown): unknown } }> };
@@ -107,7 +107,7 @@ async function isRenderable(field: { getName(): string }): Promise<boolean> {
 }
 
 async function loadDocument(bytes: Buffer): Promise<PDFDocument> {
-  const { PDFDocument } = await import('pdf-lib');
+  const { PDFDocument } = await import('@cantoo/pdf-lib');
   // Many real-world forms are flagged encrypted with an empty owner password;
   // refusing them outright would reject files that fill perfectly well.
   return await PDFDocument.load(bytes, { ignoreEncryption: true });
@@ -119,7 +119,7 @@ async function loadDocument(bytes: Buffer): Promise<PDFDocument> {
  */
 export async function readFormFields(bytes: Buffer): Promise<PdfFormField[]> {
   const { PDFTextField, PDFCheckBox, PDFRadioGroup, PDFDropdown, PDFOptionList } =
-    await import('pdf-lib');
+    await import('@cantoo/pdf-lib');
   const pdfDoc = await loadDocument(bytes);
   const form = pdfDoc.getForm();
 
@@ -200,7 +200,7 @@ export async function fillFormFields(
   opts: { flatten?: boolean } = {}
 ): Promise<FillResult> {
   const { PDFTextField, PDFCheckBox, PDFRadioGroup, PDFDropdown, PDFOptionList } =
-    await import('pdf-lib');
+    await import('@cantoo/pdf-lib');
   const pdfDoc = await loadDocument(bytes);
   const form = pdfDoc.getForm();
   const font = await embedFormFont(pdfDoc);

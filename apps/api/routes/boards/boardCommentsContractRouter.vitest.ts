@@ -279,3 +279,34 @@ describe('removeReaction (legacy endpoint)', () => {
     expect(removeReaction).toHaveBeenCalledWith('viewer', 'board_comment', 'c1', '💡');
   });
 });
+
+describe('getCommentCounts route validation', () => {
+  it('answers a malformed board id with 400 (not 500) and a uuid with the counts', async () => {
+    const { default: express } = await import('express');
+    const { mountBoardCommentsContractRouter } = await import('./boardCommentsContractRouter.js');
+    const app = express();
+    app.use((request, _res, next) => {
+      (request as unknown as { user: { id: string } }).user = { id: 'viewer' };
+      next();
+    });
+    mountBoardCommentsContractRouter(app);
+    const server = app.listen(0);
+    try {
+      const address = server.address();
+      const port = typeof address === 'object' && address ? address.port : 0;
+      const base = `http://127.0.0.1:${port}/api/board-comments`;
+
+      const bad = await fetch(`${base}/not-a-uuid/comment-counts`);
+      expect(bad.status).toBe(400);
+      expect(query).not.toHaveBeenCalled();
+
+      checkBoardAccess.mockResolvedValue({ hasAccess: true });
+      query.mockResolvedValue([{ card_id: 'el-1', count: 2 }]);
+      const ok = await fetch(`${base}/0b0e7c1e-6f4e-4a52-9a53-0d3a2f1b7c11/comment-counts`);
+      expect(ok.status).toBe(200);
+      expect(await ok.json()).toEqual({ counts: { 'el-1': 2 } });
+    } finally {
+      server.close();
+    }
+  });
+});
