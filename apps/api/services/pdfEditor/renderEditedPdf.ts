@@ -17,6 +17,7 @@ import { fileURLToPath } from 'url';
 import fontkit from '@cantoo/fontkit';
 import {
   PDFDocument,
+  PDFName,
   type PDFFont,
   type PDFImage,
   type PDFPage,
@@ -49,8 +50,17 @@ export interface RenderInput {
 }
 
 /** Top-left box in the unrotated frame -> pdf-lib's bottom-left origin. */
-export function toPdfSpace(box: PdfBox, page: { width: number; height: number }): PdfBox {
-  return { x: box.x, y: page.height - box.y - box.h, w: box.w, h: box.h };
+export function toPdfSpace(
+  box: PdfBox,
+  page: { width: number; height: number; x?: number; y?: number }
+): PdfBox {
+  // Box coordinates are relative to the frame's top-left corner (MediaBox x, y + height).
+  return {
+    x: (page.x ?? 0) + box.x,
+    y: (page.y ?? 0) + page.height - box.y - box.h,
+    w: box.w,
+    h: box.h,
+  };
 }
 
 function hexColor(hex: string) {
@@ -68,6 +78,8 @@ const FONT_FILES: Record<FontFace, string> = {
 class Fonts {
   private cache = new Map<FontFace, PDFFont>();
   private registered = false;
+  /** Characters removed because PT Sans cannot encode them. */
+  dropped = 0;
   constructor(private doc: PDFDocument) {}
 
   async get(face: FontFace): Promise<PDFFont> {
@@ -86,13 +98,14 @@ class Fonts {
   }
 }
 
-/** Drop characters the font cannot encode (emoji, CJK) instead of aborting the export. */
-function encodable(font: PDFFont, text: string): string {
+/** Drop characters the font cannot encode (emoji, CJK) instead of aborting the export; counted. */
+function encodable(font: PDFFont, text: string, fonts: Fonts): string {
   const set = new Set(font.getCharacterSet());
   let out = '';
   for (const ch of text) {
     const cp = ch.codePointAt(0) ?? 0;
-    if (ch === '\n' || set.has(cp)) out += ch;
+    if (ch === '\n' || ch === '\r' || set.has(cp)) out += ch;
+    else fonts.dropped++;
   }
   return out;
 }
@@ -118,7 +131,11 @@ function wrapLines(font: PDFFont, text: string, size: number, maxWidth: number):
 interface PageCtx {
   ref: PdfPageRef;
   page: PDFPage;
-  size: { width: number; height: number };
+  size: { width: number; height: number; x: number; y: number };
+}
+
+function framePoint(ctx: PageCtx, x: number, y: number) {
+  return { x: ctx.size.x + x, y: ctx.size.y + ctx.size.height - y };
 }
 
 /** Normalized (positive w/h) bottom-left box for an item box. */
@@ -144,7 +161,7 @@ async function drawText(
   }
 ) {
   const font = await fonts.get(opts.face);
-  const text = encodable(font, opts.text);
+  const text = encodable(font, opts.text, fonts);
   if (!text.trim()) return;
   const b = pdfBox(ctx, opts.box);
   const lines = opts.wrap ? wrapLines(font, text, opts.size, b.w) : [text];
@@ -173,16 +190,15 @@ async function drawText(
 
 function drawPolyline(ctx: PageCtx, pts: number[], color: string, width: number) {
   const c = hexColor(color);
-  const h = ctx.size.height;
   const n = Math.floor(pts.length / 2);
   if (n === 1) {
-    ctx.page.drawCircle({ x: pts[0], y: h - pts[1], size: width / 2, color: c });
+    ctx.page.drawCircle({ ...framePoint(ctx, pts[0], pts[1]), size: width / 2, color: c });
     return;
   }
   for (let i = 0; i < n - 1; i++) {
     ctx.page.drawLine({
-      start: { x: pts[2 * i], y: h - pts[2 * i + 1] },
-      end: { x: pts[2 * i + 2], y: h - pts[2 * i + 3] },
+      start: framePoint(ctx, pts[2 * i], pts[2 * i + 1]),
+      end: framePoint(ctx, pts[2 * i + 2], pts[2 * i + 3]),
       thickness: width,
       color: c,
       lineCap: LineCapStyle.Round,
@@ -219,11 +235,8 @@ function drawShape(ctx: PageCtx, item: Extract<PdfItem, { type: 'shape' }>) {
     return;
   }
   // line / arrow run from the box's top-left to its bottom-right corner
-  const h = ctx.size.height;
-  const x0 = item.box.x;
-  const y0 = h - item.box.y;
-  const x1 = item.box.x + item.box.w;
-  const y1 = h - (item.box.y + item.box.h);
+  const { x: x0, y: y0 } = framePoint(ctx, item.box.x, item.box.y);
+  const { x: x1, y: y1 } = framePoint(ctx, item.box.x + item.box.w, item.box.y + item.box.h);
   ctx.page.drawLine({
     start: { x: x0, y: y0 },
     end: { x: x1, y: y1 },
@@ -287,7 +300,7 @@ async function drawSignature(
     }
   } else if (sig.mode === 'typed') {
     const font = await fonts.get('regular');
-    const text = encodable(font, sig.text);
+    const text = encodable(font, sig.text, fonts);
     if (!text.trim()) return;
     const maxByWidth = ((box.w - 4) / Math.max(1, font.widthOfTextAtSize(text, 100))) * 100;
     const size = Math.max(6, Math.min(box.h * 0.7, maxByWidth));
@@ -331,43 +344,73 @@ function drawCross(ctx: PageCtx, box: PdfBox) {
   });
 }
 
+export interface RenderWarnings {
+  skippedUnconfirmed: number;
+  skippedFields: Array<{ fieldId: string; reason: string }>;
+  droppedChars: number;
+}
+
 export async function renderEditedPdf(
   input: RenderInput
-): Promise<{ bytes: Buffer; skippedUnconfirmed: number }> {
+): Promise<{ bytes: Buffer; warnings: RenderWarnings }> {
   const { edits, loadSource, loadImage } = input;
   const refById = new Map(edits.pages.map((p) => [p.id, p]));
   const fieldById = new Map(edits.fields.map((f) => [f.id, f]));
+  const skippedFields: RenderWarnings['skippedFields'] = [];
 
-  // 1. AcroForm values per source, flattened before pages are copied.
+  // Dropped (never silently): items, fields and signatures that point nowhere.
+  const items = edits.items.filter((item) => {
+    if (refById.has(item.pageId)) return true;
+    skippedFields.push({ fieldId: item.id, reason: 'unknown page' });
+    return false;
+  });
+  const fields = edits.fields.filter((field) => {
+    if (refById.has(field.pageId)) return true;
+    skippedFields.push({ fieldId: field.id, reason: 'unknown page' });
+    return false;
+  });
+  const signatures = Object.entries(edits.signatures).filter(([fieldId]) => {
+    if (fieldById.has(fieldId)) return true;
+    skippedFields.push({ fieldId, reason: 'unknown field' });
+    return false;
+  });
+
+  // 1. Flatten EVERY source that has an AcroForm (values or not), so no widget
+  // annotation or field tree reaches the output. A state with '' clears a prefilled value.
   const sourceIds = [...new Set(edits.pages.map((p) => p.source).filter((s) => s !== 'blank'))];
   const sourceDocs = new Map<string, PDFDocument>();
   for (const id of sourceIds) {
     let bytes = await loadSource(id);
     const values: Record<string, string> = {};
-    for (const field of edits.fields) {
+    const idsByName = new Map<string, string[]>();
+    for (const field of fields) {
       if (field.origin !== 'acroform' || field.kind === 'signature') continue;
       if (refById.get(field.pageId)?.source !== id) continue;
       const state = edits.fieldStates[field.id];
-      if (state && state.value !== '') values[field.name] = state.value;
+      if (!state) continue;
+      values[field.name] = state.value;
+      idsByName.set(field.name, [...(idsByName.get(field.name) ?? []), field.id]);
     }
-    if (Object.keys(values).length > 0) {
-      bytes = (await fillFormFields(bytes, values, { flatten: true })).bytes;
+    const probe = await PDFDocument.load(bytes);
+    if (probe.catalog.has(PDFName.of('AcroForm')) || Object.keys(values).length > 0) {
+      const result = await fillFormFields(bytes, values, { flatten: true });
+      bytes = result.bytes;
+      for (const [name, reason] of Object.entries(result.skipped)) {
+        for (const fieldId of idsByName.get(name) ?? [name])
+          skippedFields.push({ fieldId, reason });
+      }
     }
     sourceDocs.set(id, await PDFDocument.load(bytes));
   }
 
-  const redactRects = new Map<string, RedactRect[]>();
-  for (const item of edits.items) {
-    if (item.type !== 'redact') continue;
-    const list = redactRects.get(item.pageId) ?? [];
-    list.push(...item.rects);
-    redactRects.set(item.pageId, list);
-  }
-
-  // 2 + 3. Build pages in order; rasterize redacted ones.
+  // 2. Build pages in order.
   const out = await PDFDocument.create();
   const fonts = new Fonts(out);
   const pages = new Map<string, PageCtx>();
+  const frameOf = (page: PDFPage) => {
+    const m = page.getMediaBox();
+    return { width: m.width, height: m.height, x: m.x, y: m.y };
+  };
   for (const ref of edits.pages) {
     let page: PDFPage;
     if (ref.source === 'blank') {
@@ -378,29 +421,15 @@ export async function renderEditedPdf(
       if (ref.index >= src.getPageCount()) {
         throw new Error(`renderEditedPdf: page ${ref.index} missing in source ${ref.source}`);
       }
-      const rects = redactRects.get(ref.id);
-      if (rects && rects.length > 0) {
-        const single = await PDFDocument.create();
-        const [copied] = await single.copyPages(src, [ref.index]);
-        single.addPage(copied);
-        const raster = await redactPage(Buffer.from(await single.save()), rects);
-        const rasterDoc = await PDFDocument.load(raster);
-        [page] = await out.copyPages(rasterDoc, [0]);
-      } else {
-        [page] = await out.copyPages(src, [ref.index]);
-      }
+      [page] = await out.copyPages(src, [ref.index]);
       out.addPage(page);
     }
     page.setRotation(degrees(ref.rotation));
-    const { width, height } = page.getSize();
-    pages.set(ref.id, { ref, page, size: { width, height } });
+    pages.set(ref.id, { ref, page, size: frameOf(page) });
   }
 
-  // 4. Layers in array order (= z-order).
   const imageCache = new Map<string, Promise<PDFImage>>();
-  for (const item of edits.items) {
-    const ctx = pages.get(item.pageId);
-    if (!ctx) continue;
+  const drawItem = async (ctx: PageCtx, item: PdfItem) => {
     switch (item.type) {
       case 'text':
         await drawText(ctx, fonts, {
@@ -444,29 +473,33 @@ export async function renderEditedPdf(
         break;
       }
       case 'redact':
-        break; // already applied by rasterization
+        break; // applied by rasterization
     }
-  }
+  };
 
-  // 5. Anchor fields — only confirmed ones are written.
-  let skippedUnconfirmed = 0;
-  for (const field of edits.fields) {
-    if (field.origin !== 'anchor' || field.kind === 'signature') continue;
-    const state = edits.fieldStates[field.id];
-    if (!state || state.value.trim() === '') continue;
-    if (!state.confirmed) {
-      skippedUnconfirmed++;
-      continue;
-    }
-    const ctx = pages.get(field.pageId);
-    if (!ctx) continue;
-    if (field.kind === 'checkbox') {
-      if (state.value === 'true') drawCross(ctx, field.box);
-    } else {
+  // Anchor fields — only confirmed ones are written (counted separately below).
+  const drawAnchors = async (ctx: PageCtx) => {
+    for (const field of fields) {
+      if (field.pageId !== ctx.ref.id) continue;
+      if (field.origin !== 'anchor' || field.kind === 'signature') continue;
+      const state = edits.fieldStates[field.id];
+      if (!state || state.value.trim() === '' || !state.confirmed) continue;
+      if (field.kind === 'checkbox') {
+        if (state.value === 'true') drawCross(ctx, field.box);
+        continue;
+      }
+      const font = await fonts.get('regular');
+      let text = encodable(font, state.value, fonts);
+      const avail = Math.max(1, field.box.w - 4);
+      let size = Math.min(11, field.box.h * 0.7);
+      const w = font.widthOfTextAtSize(text, size);
+      if (w > avail) size = Math.max(6, (size * avail) / w);
+      while (text.length > 1 && font.widthOfTextAtSize(text, size) > avail)
+        text = text.slice(0, -1);
       await drawText(ctx, fonts, {
         box: field.box,
-        text: state.value,
-        size: Math.min(11, field.box.h * 0.7),
+        text,
+        size,
         face: 'regular',
         color: '#000000',
         underline: false,
@@ -475,15 +508,54 @@ export async function renderEditedPdf(
         padLeft: 2,
       });
     }
+  };
+  const drawSignatures = async (ctx: PageCtx) => {
+    for (const [fieldId, sig] of signatures) {
+      const field = fieldById.get(fieldId);
+      if (!field || field.pageId !== ctx.ref.id) continue;
+      await drawSignature(ctx, fonts, out, loadImage, imageCache, field, sig);
+    }
+  };
+
+  let skippedUnconfirmed = 0;
+  for (const field of fields) {
+    if (field.origin !== 'anchor' || field.kind === 'signature') continue;
+    const state = edits.fieldStates[field.id];
+    if (state && state.value.trim() !== '' && !state.confirmed) skippedUnconfirmed++;
   }
 
-  // 6. Signatures, keyed by field id, into the field's box.
-  for (const [fieldId, sig] of Object.entries(edits.signatures)) {
-    const field = fieldById.get(fieldId);
-    const ctx = field ? pages.get(field.pageId) : null;
-    if (!field || !ctx) continue;
-    await drawSignature(ctx, fonts, out, loadImage, imageCache, field, sig);
+  // 3 + 4. Draw per page. On a page with redactions everything BELOW the first redact item
+  // (plus field values and signatures) is drawn first, then the page is rasterized with ALL
+  // its redact rects; items above that item are drawn afterwards and stay vector.
+  for (const [pageIndex, ref] of edits.pages.entries()) {
+    const ctx = pages.get(ref.id);
+    if (!ctx) continue;
+    const pageItems = items.filter((i) => i.pageId === ref.id);
+    const first = pageItems.findIndex((i) => i.type === 'redact');
+    const before = first === -1 ? pageItems : pageItems.slice(0, first);
+    const after = first === -1 ? [] : pageItems.slice(first);
+    for (const item of before) await drawItem(ctx, item);
+    await drawAnchors(ctx);
+    await drawSignatures(ctx);
+    if (first === -1) continue;
+
+    const rects: RedactRect[] = [];
+    for (const item of pageItems) if (item.type === 'redact') rects.push(...item.rects);
+    const single = await PDFDocument.create();
+    const [copied] = await single.copyPages(out, [pageIndex]);
+    single.addPage(copied);
+    const raster = await redactPage(Buffer.from(await single.save()), rects);
+    const [rasterPage] = await out.copyPages(await PDFDocument.load(raster), [0]);
+    out.removePage(pageIndex);
+    out.insertPage(pageIndex, rasterPage);
+    rasterPage.setRotation(degrees(ref.rotation));
+    ctx.page = rasterPage;
+    ctx.size = frameOf(rasterPage);
+    for (const item of after) await drawItem(ctx, item);
   }
 
-  return { bytes: Buffer.from(await out.save()), skippedUnconfirmed };
+  return {
+    bytes: Buffer.from(await out.save()),
+    warnings: { skippedUnconfirmed, skippedFields, droppedChars: fonts.dropped },
+  };
 }
