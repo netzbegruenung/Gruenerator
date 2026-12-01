@@ -595,3 +595,95 @@ describe('renderEditedPdf', () => {
     expect(text).toContain('NACHHER');
   });
 });
+
+describe('renderEditedPdf resilience', () => {
+  it('drops a zero-size redact rect, reports it and still exports', async () => {
+    const e = edits({
+      pages: [ref(1, 'blank')],
+      items: [
+        { type: 'redact', id: 'thin', pageId: ID(1), rects: [{ x: 10, y: 10, w: 120, h: 0 }] },
+        textItem(ID(1), 'BLEIBT'),
+      ],
+    });
+    const { bytes, warnings } = await renderEditedPdf({
+      edits: e,
+      loadSource: async () => Buffer.alloc(0),
+      loadImage: noImage,
+    });
+    expect(warnings.skippedFields).toEqual([{ fieldId: 'thin', reason: 'invalid redact rect' }]);
+    expect((await read(bytes))[0].text).toContain('BLEIBT');
+  });
+
+  it('keeps the usable rects of a redact item next to a degenerate one', async () => {
+    const e = edits({
+      pages: [ref(1, 'blank')],
+      items: [
+        textItem(ID(1), 'WEGDAMIT'),
+        {
+          type: 'redact',
+          id: 'mixed',
+          pageId: ID(1),
+          rects: [
+            { x: 10, y: 10, w: 0, h: 5 },
+            { x: 40, y: 40, w: 250, h: 40 },
+          ],
+        },
+      ],
+    });
+    const { bytes, warnings } = await renderEditedPdf({
+      edits: e,
+      loadSource: async () => Buffer.alloc(0),
+      loadImage: noImage,
+    });
+    expect(warnings.skippedFields).toHaveLength(1);
+    await expectNoTrace(bytes, 'WEGDAMIT');
+  });
+
+  it('skips an image item whose file is gone instead of failing the export', async () => {
+    const e = edits({
+      pages: [ref(1, 'blank')],
+      items: [
+        {
+          type: 'image',
+          id: 'img',
+          pageId: ID(1),
+          box: { x: 0, y: 0, w: 50, h: 50 },
+          imageId: 'x',
+        },
+        textItem(ID(1), 'DA'),
+      ],
+    });
+    const { bytes, warnings } = await renderEditedPdf({
+      edits: e,
+      loadSource: async () => Buffer.alloc(0),
+      loadImage: noImage,
+    });
+    expect(warnings.skippedFields.map((f) => f.fieldId)).toEqual(['img']);
+    expect((await read(bytes))[0].text).toContain('DA');
+  });
+
+  it('skips a signature image whose file is gone', async () => {
+    const e = edits({
+      pages: [ref(1, 'blank')],
+      fields: [
+        {
+          id: 's1',
+          origin: 'acroform',
+          name: 's1',
+          label: 's1',
+          kind: 'signature',
+          options: [],
+          pageId: ID(1),
+          box: { x: 50, y: 100, w: 100, h: 30 },
+        },
+      ],
+      signatures: { s1: { mode: 'image', imageId: 'gone' } },
+    });
+    const { warnings } = await renderEditedPdf({
+      edits: e,
+      loadSource: async () => Buffer.alloc(0),
+      loadImage: noImage,
+    });
+    expect(warnings.skippedFields.map((f) => f.fieldId)).toEqual(['s1']);
+  });
+});
