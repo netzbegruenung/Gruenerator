@@ -18,9 +18,14 @@ import {
   CANVAS_TEMPLATE_FIELDS,
   getSharepicTemplateDescriptor,
   getSharepicVariantLabel,
+  applySharepicBackground,
+  applySharepicTextEdits,
   parseSharepicChatProps,
   sharepicOpsToStatePatch,
+  type SharepicChatProps,
+  type SharepicQuickEditBody,
   type CanvasAiOperation,
+  type SharepicRegion,
   type SharepicSpec,
   type SharepicTemplateDescriptor,
 } from '@gruenerator/contracts';
@@ -46,6 +51,10 @@ import {
 } from '../../../services/canvas/canvasWriteErrors.js';
 import imagePickerService from '../../../services/image/ImageSelectionService.js';
 import { getSharedMediaService } from '../../../services/sharedMediaService.js';
+import {
+  resolveQuickEditPhoto,
+  type QuickEditPhoto,
+} from '../../../services/sharepicCreator/quickEditPhoto.js';
 import { toUserFacingMessage } from '../../../utils/errors/index.js';
 import { createLogger } from '../../../utils/logger.js';
 import { sharepicCapabilitiesView } from '../../canvas/services/buildCanvasSuggestPrompt.js';
@@ -54,6 +63,7 @@ import { runCanvasEditDecision } from '../../canvas/services/runCanvasSuggest.js
 import { finishEditTurn } from './editTurnCompletion.js';
 import { toJsonbParam } from './jsonbParam.js';
 import { firstSlideText } from './sharepicCreatorVariant.js';
+import { elementsInRegion, stateForRegion, withRegionHint } from './sharepicRegionHit.js';
 import { isSharepicVariantTool, sharepicVariantCall } from './sharepicToolCalls.js';
 
 import type { SharepicVariant } from './sharepicVariantHelpers.js';
@@ -167,15 +177,22 @@ export type ReviewedSpecOutcome = 'saved' | 'not_found' | 'minted' | 'design_cha
  * corrected sharepic. Once the variant is a canvas, the canvas is the truth
  * and the correction is refused. The design (locale, brand) decides the
  * variant's canvas type and stays.
+ *
+ * `quick` is the panel's quick edit, which lands here too: its photo credits
+ * go along, and a variant that already is a canvas is let go of it — the same
+ * thing a chat revision of such a sharepic does (`editorChangesDropped`), the
+ * canvas stays in the Mediathek but no longer follows the variant.
  */
 export async function saveReviewedCreatorSpec(
   threadId: string,
   variantId: string,
-  spec: SharepicSpec
+  spec: SharepicSpec,
+  quick?: { attributions: SharepicChatProps['attributions'] }
 ): Promise<ReviewedSpecOutcome> {
   const hit = (await findVariants(threadId, variantId)).hits[0];
   if (!hit) return 'not_found';
-  if (hit.variant.canvasId) return 'minted';
+  const wasCanvas = Boolean(hit.variant.canvasId);
+  if (wasCanvas && !quick) return 'minted';
   const prior = parseSharepicChatProps(hit.variant.initialProps)?.creatorSpec;
   if (!prior) return 'not_found';
   if (prior.locale !== spec.locale || prior.brand !== spec.brand) return 'design_changed';
@@ -194,7 +211,17 @@ export async function saveReviewedCreatorSpec(
     if (!isSharepicVariantTool(tc?.toolName)) continue;
     for (const v of tc.result?.variants ?? []) {
       if (v?.id !== variantId) continue;
-      const next = { ...v.initialProps, creatorSpec: spec };
+      const next: Record<string, unknown> = { ...v.initialProps, creatorSpec: spec };
+      if (quick) {
+        next.attributions = quick.attributions;
+        // The edited spec is the base now; a tweak choice made for the old one no longer fits.
+        delete next.creatorBase;
+        delete next.creatorTweaks;
+        if ((v as { canvasId?: string }).canvasId) {
+          next.editorChangesDropped = true;
+          delete (v as { canvasId?: string }).canvasId;
+        }
+      }
       v.initialProps = next;
       // Same page split as `toCreatorVariant`.
       if (spec.slides.length > 1) v.pages = spec.slides.map((_, slide) => ({ ...next, slide }));
@@ -205,11 +232,94 @@ export async function saveReviewedCreatorSpec(
     }
   }
   if (!changed) return 'not_found';
-  await pg.query(`UPDATE chat_messages SET tool_results = $2 WHERE id = $1`, [
-    hit.messageId,
-    toJsonbParam(meta),
-  ]);
+  // One unit: a variant must never keep its canvas binding after its spec was replaced, or vice versa.
+  await pg.transaction(async (client) => {
+    await client.query(`UPDATE chat_messages SET tool_results = $2 WHERE id = $1`, [
+      hit.messageId,
+      toJsonbParam(meta),
+    ]);
+    if (quick && wasCanvas) {
+      // "Im Studio öffnen" mints from the saved spec again instead of finding the old canvas.
+      await client.query(
+        `DELETE FROM chat_thread_canvases WHERE thread_id = $1 AND variant_id = $2`,
+        [threadId, variantId]
+      );
+    }
+  });
   return 'saved';
+}
+
+export type CreatorQuickEditOutcome =
+  | {
+      ok: true;
+      creatorSpec: SharepicSpec;
+      attributions: SharepicChatProps['attributions'];
+      editorChangesDropped: boolean;
+    }
+  | { ok: false; reason: 'not_found' }
+  | { ok: false; reason: 'unprocessable'; message: string };
+
+const PROBE_PHOTO = 'probe-unsplash.jpg';
+const QUICK_EDIT_NO_FIT = 'Diese Änderung passt nicht zu diesem Sharepic.';
+
+/**
+ * The panel's quick edit of a chat creator sharepic. No model: the typed texts
+ * are put into the persisted spec, a background query resolves to a stock photo
+ * through the creator's own sources, and the result must pass the spec schema
+ * before it is saved the way a reviewed spec is.
+ */
+export async function applyCreatorQuickEdit(
+  threadId: string,
+  variantId: string,
+  body: SharepicQuickEditBody,
+  resolvePhoto: (
+    query: string,
+    current: string | null
+  ) => Promise<QuickEditPhoto | null> = resolveQuickEditPhoto
+): Promise<CreatorQuickEditOutcome> {
+  const hit = (await findVariants(threadId, variantId)).hits[0];
+  const props = hit ? parseSharepicChatProps(hit.variant.initialProps) : null;
+  if (!hit || !props) return { ok: false, reason: 'not_found' };
+
+  const slide = body.slide ?? 0;
+  let spec: SharepicSpec | null = props.creatorSpec;
+  const attributions = [...props.attributions];
+  const unprocessable = (message: string): CreatorQuickEditOutcome => ({
+    ok: false,
+    reason: 'unprocessable',
+    message,
+  });
+
+  if (body.texts) {
+    spec = applySharepicTextEdits(spec, slide, body.texts);
+    if (!spec) return unprocessable(QUICK_EDIT_NO_FIT);
+  }
+  if (body.background) {
+    const notSwappable = 'Der Hintergrund dieses Sharepics lässt sich nicht tauschen.';
+    // Probe first: a download is only tracked for a photo that ends up saved.
+    if (!applySharepicBackground(spec, slide, PROBE_PHOTO)) return unprocessable(notSwappable);
+    const ground = spec.slides[slide]?.background;
+    const photo = await resolvePhoto(
+      body.background.query,
+      ground && ground.kind !== 'farbe' ? ground.filename : null
+    );
+    if (!photo) return unprocessable('Kein passendes Hintergrundbild gefunden.');
+    spec = applySharepicBackground(spec, slide, photo.filename);
+    if (!spec) return unprocessable(notSwappable);
+    while (attributions.length <= slide) attributions.push(null);
+    attributions[slide] = photo.attribution;
+  }
+
+  const hadCanvas = Boolean(hit.variant.canvasId);
+  const outcome = await saveReviewedCreatorSpec(threadId, variantId, spec, { attributions });
+  if (outcome === 'not_found') return { ok: false, reason: 'not_found' };
+  if (outcome !== 'saved') return unprocessable(QUICK_EDIT_NO_FIT);
+  return {
+    ok: true,
+    creatorSpec: spec,
+    attributions,
+    editorChangesDropped: hadCanvas,
+  };
 }
 
 async function setActiveThreadCanvas(threadId: string, variantId: string): Promise<void> {
@@ -794,6 +904,7 @@ export interface HandleSharepicEditArgs {
     variantId: string;
     canvasId?: string | null | undefined;
     canvasType: string;
+    region?: SharepicRegion | null | undefined;
   } | null;
   startTime: number;
   classificationTimeMs?: number;
@@ -876,7 +987,17 @@ export async function handleSharepicEdit(args: HandleSharepicEditArgs): Promise<
       .map((v) => v.summary as string);
 
     const editResult = await runCanvasEditDecision({
-      prompt: instruction,
+      prompt: currentSharepic?.region
+        ? withRegionHint(
+            instruction,
+            elementsInRegion(
+              stateForRegion(state, currentSharepic.region),
+              descriptor,
+              currentSharepic.region
+            ),
+            null
+          )
+        : instruction,
       snapshot: buildSharepicSnapshot(descriptor, state),
       capabilities: sharepicCapabilitiesView(descriptor),
       chatEdit: { recentEditSummaries },

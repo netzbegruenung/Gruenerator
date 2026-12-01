@@ -14,6 +14,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { useArtifactLiveStore } from '../../stores/artifactLiveStore';
+
 import { ConfirmActionCard } from './ConfirmActionCard';
 
 import type { ConfirmActionData, ConfirmActionType } from '../../types/messageMetadata';
@@ -86,5 +88,32 @@ describe('ConfirmActionCard — Projektliste nach dem Bestätigen', () => {
     const { invalidatedKeys, user } = renderCard('create_group');
     await user.click(screen.getByRole('button', { name: 'Abbrechen' }));
     expect(invalidatedKeys).not.toContain(USER_GROUPS_KEY);
+  });
+});
+
+describe('ConfirmActionCard — Markierung nach einer Textänderung', () => {
+  it('bittet das Panel, die geänderten Stellen zu markieren', async () => {
+    useArtifactLiveStore.getState().clearHighlightRequest();
+    // A panel with that document is open: only then is the request kept.
+    useArtifactLiveStore.setState({ panelMounted: true, panelDocumentId: 'd1' });
+    confirmChatAction.mockResolvedValue({
+      status: 'confirmed',
+      url: '/document/d1',
+      appliedPassages: ['Er wächst stark.'],
+    });
+    const { user } = renderCard('edit_doc_text');
+    await user.click(screen.getByRole('button', { name: 'Anlegen' }));
+    expect(useArtifactLiveStore.getState().highlightRequest).toMatchObject({
+      documentId: 'd1',
+      passages: ['Er wächst stark.'],
+    });
+    useArtifactLiveStore.setState({ panelMounted: false, panelDocumentId: null });
+  });
+
+  it('markiert nichts ohne geänderte Stellen', async () => {
+    useArtifactLiveStore.getState().clearHighlightRequest();
+    const { user } = renderCard('save_as_doc');
+    await user.click(screen.getByRole('button', { name: 'Anlegen' }));
+    expect(useArtifactLiveStore.getState().highlightRequest).toBeNull();
   });
 });

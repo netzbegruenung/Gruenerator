@@ -108,6 +108,18 @@ export {
 export type { SharepicBackground, SharepicSlide } from './sharepicCreator/slide.js';
 export { parseSharepicNumber, sharepicSpecSchema } from './sharepicCreator/spec.js';
 export type { SharepicSpec } from './sharepicCreator/spec.js';
+export {
+  applySharepicBackground,
+  applySharepicTextEdits,
+  sharepicQuickEditBodySchema,
+  sharepicQuickEditFields,
+  sharepicQuickEditResponseSchema,
+} from './sharepicCreator/quickEdit.js';
+export type {
+  SharepicQuickEditBody,
+  SharepicQuickEditField,
+  SharepicQuickEditResponse,
+} from './sharepicCreator/quickEdit.js';
 export { sharepicPatchOpSchema } from './sharepicCreator/patch.js';
 export type { SharepicPatchOp } from './sharepicCreator/patch.js';
 export {

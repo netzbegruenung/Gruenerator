@@ -900,7 +900,8 @@ export function createGrueneratorModelAdapter(
           const active = useSharepicLiveStore.getState().activeVariant;
           if (!active) return null;
           const { variantId, canvasId, canvasType } = active;
-          return { variantId, canvasId, canvasType };
+          const region = useSharepicLiveStore.getState().markedRegion;
+          return { variantId, canvasId, canvasType, ...(region ? { region } : {}) };
         })(),
         currentSocialPost: (() => {
           const active = useSocialPostLiveStore.getState().activePost;
@@ -934,6 +935,9 @@ export function createGrueneratorModelAdapter(
         };
         return;
       }
+
+      // The mark rode this request; the next turn starts without it.
+      useSharepicLiveStore.getState().setMarkedRegion(null);
 
       let streamOutcome: StreamOutcome = { interrupted: false, indexedDocumentIds: [] };
       // Stop stops the turn on the server too; leaving the thread (detach)
