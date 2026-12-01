@@ -105,6 +105,9 @@ interface ArtifactLiveStore {
    * um die App-Seitenleiste breiter als die Spalte.
    */
   panelDockable: boolean;
+  /** Vollbild der Schiene; fällt mit dem Artefakt bzw. der Sharepic-Variante. */
+  expanded: boolean;
+  setExpanded: (expanded: boolean) => void;
   setActiveArtifact: (artifact: ActiveArtifact | null) => void;
   setPanelMounted: (mounted: boolean) => void;
   setPanelDockable: (dockable: boolean) => void;
@@ -169,13 +172,15 @@ export const useArtifactLiveStore = create<ArtifactLiveStore>((set) => ({
   setPanelMounted: (mounted) => set({ panelMounted: mounted }),
   panelDockable: false,
   setPanelDockable: (dockable) => set({ panelDockable: dockable }),
+  expanded: false,
+  setExpanded: (expanded) => set({ expanded }),
   setActiveArtifact: (artifact) => {
     // Only one docked panel at a time: opening an artifact closes an active
-    // sharepic. (Those stores don't import this one, so no cycle.)
+    // sharepic (and the reverse lives in sharepicLiveStore.setActiveVariant).
     if (artifact && useSharepicLiveStore.getState().activeVariant) {
       useSharepicLiveStore.getState().setActiveVariant(null);
     }
-    set({ activeArtifact: artifact });
+    set(artifact ? { activeArtifact: artifact } : { activeArtifact: null, expanded: false });
   },
   upsertResearchLog: (id, patch) =>
     set((state) => {
@@ -215,17 +220,7 @@ export function canAutoOpenArtifactPanel(): boolean {
   return useArtifactLiveStore.getState().panelDockable;
 }
 
-// Reverse direction of the one-docked-panel rule: activating a sharepic clears
-// an active artifact. Those stores can't import this one (cycle), so the
-// coupling lives here as a subscription. setState (not setActiveArtifact)
-// avoids re-triggering the forward clear. Without this, opening a sharepic
-// while an artifact is docked would render two panels side by side.
-useSharepicLiveStore.subscribe((state, prevState) => {
-  if (
-    state.activeVariant &&
-    state.activeVariant !== prevState.activeVariant &&
-    useArtifactLiveStore.getState().activeArtifact
-  ) {
-    useArtifactLiveStore.setState({ activeArtifact: null });
-  }
-});
+/** Ob die Schiene im Vollbild steht (für die Host-Seite, die ihr den Platz gibt). */
+export function useArtifactPanelExpanded(): boolean {
+  return useArtifactLiveStore((state) => state.expanded);
+}
