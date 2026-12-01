@@ -8,7 +8,14 @@ import {
 import { lazyWithRetry, useUpdateDocument } from '@gruenerator/docs';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { EditorTopBar } from '@gruenerator/shared/components/EditorTopBar';
-import { Button, Skeleton } from '@gruenerator/ui';
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  Skeleton,
+} from '@gruenerator/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiCornerUpLeft, FiCornerUpRight, FiDownload, FiShare2, FiX } from 'react-icons/fi';
@@ -16,8 +23,9 @@ import { useParams } from 'react-router-dom';
 
 import { CollaboratorAvatars } from '../../components/editor/CollaboratorAvatars';
 import { useHostAwareBack } from '../../hooks/useHostAwareBack';
+import { loadPdfJs } from '../notebook/citation-pdf/pdfDocument';
 
-import { downloadPdf, exportWarningMessages } from './downloadPdf';
+import { downloadPdf, exportWarningMessages, PdfExportError } from './downloadPdf';
 import { registerFill } from './fill';
 import { fieldStatus } from './fill/fieldProgress';
 import { useFillStore } from './fill/fillStore';
@@ -36,7 +44,7 @@ import {
   SIDEBAR_TABS,
   type SidebarPanelId,
 } from './sidebarPanels';
-import { useCommentsSync } from './useComments';
+import { useComments, useCommentsSync } from './useComments';
 import { usePdfAwareness } from './usePdfAwareness';
 import { usePdfCollab } from './usePdfCollab';
 import { usePdfEdits } from './usePdfEdits';
@@ -47,8 +55,9 @@ const ShareModal = lazyWithRetry(() =>
   import('@gruenerator/docs').then((m) => ({ default: m.ShareModal }))
 );
 
-// A PDF is never served without login (Yjs room and REST are authenticated-only).
-const PDF_SHARE_MODES = ['private', 'authenticated'] as const;
+// A public PDF link only ever views (the server stores 'viewer' whatever is requested).
+const PDF_SHARE_MODES = ['private', 'authenticated', 'public'] as const;
+const PUBLIC_VIEW_ONLY_HINT = 'Öffentliche Links sind beim PDF-Editor immer nur zum Ansehen.';
 
 function PageSkeleton() {
   return (
@@ -93,6 +102,9 @@ export default function PdfEditorPage() {
   const remotes = usePdfAwareness(provider, focusedFieldId);
   useEffect(() => useFillStore.getState().setRemotes(remotes), [remotes]);
   useCommentsSync(id);
+  const hasOpenComments = (useComments(id).data ?? []).some(
+    (c) => c.parentId === null && !c.resolved
+  );
 
   const mode = usePdfUiStore((s) => s.mode);
   const tool = usePdfUiStore((s) => s.tool);
@@ -104,6 +116,11 @@ export default function PdfEditorPage() {
 
   const readOnly = isReadOnly || meta.data?.canWrite === false;
   const hasFields = (edits?.fields.length ?? 0) > 0;
+
+  // pdf.js and its worker load while Hocuspocus syncs, not after the sources are known.
+  useEffect(() => {
+    loadPdfJs().catch(() => undefined);
+  }, []);
 
   // Fresh store per document; a form opens in "Ausfüllen" once its fields are known.
   const modeChosenFor = useRef<string | null>(null);
@@ -203,15 +220,20 @@ export default function PdfEditorPage() {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [readOnly, undo, redo]);
-  const handleDownload = useCallback(async () => {
-    const { toast } = await import('sonner');
-    try {
-      const warnings = await downloadPdf(id, title);
-      for (const message of exportWarningMessages(warnings)) toast.warning(message);
-    } catch {
-      toast.error('Herunterladen fehlgeschlagen');
-    }
-  }, [id, title]);
+  const handleDownload = useCallback(
+    async (withComments = false) => {
+      const { toast } = await import('sonner');
+      try {
+        const warnings = await downloadPdf(id, title, { withComments });
+        for (const message of exportWarningMessages(warnings)) toast.warning(message);
+      } catch (error) {
+        toast.error(
+          error instanceof PdfExportError ? error.message : 'Herunterladen fehlgeschlagen'
+        );
+      }
+    },
+    [id, title]
+  );
 
   const renderPageOverlays = useMemo(
     () => (edits ? createPageOverlayRenderer({ ydoc, edits, readOnly }) : undefined),
@@ -316,15 +338,38 @@ export default function PdfEditorPage() {
                 <FiShare2 />
               </button>
             )}
-            <button
-              type="button"
-              className={`glass-btn ${allFieldsDone ? 'pdfe-download-primary' : ''}`}
-              onClick={() => void handleDownload()}
-              aria-label="Herunterladen"
-              title="Herunterladen"
-            >
-              <FiDownload />
-            </button>
+            {hasOpenComments ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className={`glass-btn ${allFieldsDone ? 'pdfe-download-primary' : ''}`}
+                    aria-label="Herunterladen"
+                    title="Herunterladen"
+                  >
+                    <FiDownload />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => void handleDownload()}>
+                    Herunterladen
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void handleDownload(true)}>
+                    Mit Kommentaren herunterladen
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <button
+                type="button"
+                className={`glass-btn ${allFieldsDone ? 'pdfe-download-primary' : ''}`}
+                onClick={() => void handleDownload()}
+                aria-label="Herunterladen"
+                title="Herunterladen"
+              >
+                <FiDownload />
+              </button>
+            )}
           </>
         }
       />
@@ -515,6 +560,7 @@ export default function PdfEditorPage() {
             documentId={id}
             documentTitle={title}
             shareModes={PDF_SHARE_MODES}
+            publicViewOnlyHint={PUBLIC_VIEW_ONLY_HINT}
             onClose={() => setShowShare(false)}
           />
         </Suspense>

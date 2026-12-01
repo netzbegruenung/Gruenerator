@@ -116,10 +116,10 @@ export class AuthService {
         return { authenticated: false, reason: 'Document not publicly accessible' };
       }
 
-      // A PDF holds filled-in form values: login-only, never an anonymous visitor.
+      // Guests of a public PDF link get the rendered export over REST, never the Yjs state.
       if (doc.document_subtype === 'pdf') {
         log.warn(`[Auth-Guest] Document ${documentName} is a PDF, guests are refused`);
-        return { authenticated: false, reason: 'PDF documents require a login' };
+        return { authenticated: false, reason: 'PDF documents are not served over the room' };
       }
 
       log.info(

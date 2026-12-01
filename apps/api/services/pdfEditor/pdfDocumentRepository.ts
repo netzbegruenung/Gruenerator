@@ -91,6 +91,31 @@ export async function getPdfDocument(id: string): Promise<PdfDocumentRow | null>
   return rows[0] ?? null;
 }
 
+/**
+ * The one guard for guests: a pdf that is public (`is_public` or `share_mode = 'public'`) and not
+ * trashed, decided in a single statement so nothing private, trashed or non-pdf can slip through.
+ * Returns only what a guest may see — never owners, permissions or comments.
+ */
+export async function getPublicPdfDocument(
+  id: string
+): Promise<{ id: string; title: string; sources: PdfSource[] } | null> {
+  const rows = await getPostgresInstance().query<{
+    id: string;
+    title: string;
+    sources: PdfSource[];
+  }>(
+    `SELECT d.id, d.title, f.sources
+     FROM pdf_document_files f
+     JOIN collaborative_documents d ON d.id = f.document_id
+     WHERE f.document_id = $1
+       AND d.document_subtype = 'pdf'
+       AND (d.is_public = true OR d.share_mode = 'public')
+       AND d.deleted_at IS NULL AND d.is_deleted = false`,
+    [id]
+  );
+  return rows[0] ?? null;
+}
+
 /** `'limit'` when the document already has `MAX_PDF_SOURCES` sources (or is gone/trashed). */
 export async function addSource(
   id: string,

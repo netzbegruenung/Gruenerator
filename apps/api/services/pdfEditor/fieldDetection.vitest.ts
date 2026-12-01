@@ -88,7 +88,7 @@ describe('detectFields', () => {
     expect(v).toMatchObject({
       origin: 'acroform',
       kind: 'text',
-      label: 'vorname',
+      label: 'Vorname',
       pageId: pages[1].id,
     });
     expect(v.box.x).toBeCloseTo(50, -1);
@@ -170,6 +170,60 @@ describe('detectFields', () => {
     page.drawText('Sehr geehrte Damen', { x: 60, y: 700, size: 14, font });
     page.drawText('Mit freundlichen Gruessen', { x: 60, y: 660, size: 14, font });
     expect(await detectFields(Buffer.from(await doc.save()), refs([[595, 842]]))).toEqual([]);
+  });
+
+  it('returns no fields for a text page with small captions above body paragraphs', async () => {
+    const { PDFDocument, StandardFonts } = await import('@cantoo/pdf-lib');
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const page = doc.addPage([595, 842]);
+    let y = 780;
+    for (const caption of ['Einleitung', 'Hintergrund', 'Vorgehen', 'Ergebnis']) {
+      page.drawText(caption, { x: 61, y, size: 7, font });
+      for (let line = 1; line <= 3; line++) {
+        page.drawText('Dies ist ein normaler Absatz im Fliesstext.', {
+          x: 61,
+          y: y - 8 - line * 13,
+          size: 11,
+          font,
+        });
+      }
+      y -= 100;
+    }
+    expect(await detectFields(Buffer.from(await doc.save()), refs([[595, 842]]))).toEqual([]);
+  });
+
+  it('keeps all 9 fields of a flat form with labels above bordered empty boxes', async () => {
+    const { PDFDocument, StandardFonts, rgb } = await import('@cantoo/pdf-lib');
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const page = doc.addPage([595, 842]);
+    const names = [
+      'Vorname',
+      'Familienname',
+      'Strasse',
+      'Hausnummer',
+      'Postleitzahl',
+      'Wohnort',
+      'Telefon',
+      'E-Mail',
+      'Staatsangehoerigkeit',
+    ];
+    let y = 760;
+    for (const n of names) {
+      page.drawText(n, { x: 61, y, size: 7, font });
+      page.drawRectangle({
+        x: 58,
+        y: y - 24,
+        width: 400,
+        height: 20,
+        borderColor: rgb(0, 0, 0),
+        borderWidth: 0.5,
+      });
+      y -= 60;
+    }
+    const fields = await detectFields(Buffer.from(await doc.save()), refs([[595, 842]]));
+    expect(fields.map((f) => f.name).sort()).toEqual([...names].sort());
   });
 
   it('does not turn a 10-pt header into a field, but keeps the form labels', async () => {

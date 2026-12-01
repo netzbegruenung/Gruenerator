@@ -13,6 +13,8 @@ interface ShareModalProps {
   heading?: string;
   /** Access modes the owner may pick (default: all). */
   shareModes?: readonly ShareMode[];
+  /** See ShareDialogBody: public links that can only view. */
+  publicViewOnlyHint?: string;
   onClose: () => void;
 }
 
@@ -21,6 +23,7 @@ export const ShareModal = ({
   documentTitle,
   heading = 'Dokument teilen',
   shareModes,
+  publicViewOnlyHint,
   onClose,
 }: ShareModalProps) => {
   const adapter = useDocsAdapter();
@@ -109,6 +112,7 @@ export const ShareModal = ({
             onSaveAsTemplate={saveAsTemplate}
             defaultTemplateTitle={documentTitle}
             shareModes={shareModes}
+            publicViewOnlyHint={publicViewOnlyHint}
           />
         </div>
 
