@@ -19,8 +19,7 @@ import fs from 'fs/promises';
 import path, { dirname } from 'path';
 import { fileURLToPath } from 'url';
 
-import fontkit from '@pdf-lib/fontkit';
-import { marked, type Token, type Tokens } from 'marked';
+import fontkit from '@cantoo/fontkit';
 import {
   PDFArray,
   PDFDocument,
@@ -36,7 +35,8 @@ import {
   type PDFImage,
   type PDFPage,
   type RGB,
-} from 'pdf-lib';
+} from '@cantoo/pdf-lib';
+import { marked, type Token, type Tokens } from 'marked';
 
 import { createLogger } from '../../utils/logger.js';
 import { brandFontPath } from '../fonts/brandFonts.js';
@@ -53,7 +53,7 @@ const PT_SANS_BOLD = path.join(PUBLIC_DIR, 'fonts', 'PTSans-Bold.ttf');
 
 const log = createLogger('pdfRenderer');
 
-/** The slice of fontkit's Font we use; @pdf-lib/fontkit ships no public types. */
+/** The slice of fontkit's Font we use. */
 interface FontkitFont {
   hasGlyphForCodePoint(codePoint: number): boolean;
 }

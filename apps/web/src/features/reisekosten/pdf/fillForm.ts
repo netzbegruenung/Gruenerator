@@ -4,8 +4,8 @@
  * the PDF in the internal content repo). Runs in the browser: bank details and
  * address are drawn here and never leave the device.
  */
+import { rgb, StandardFonts, type PDFDocument, type PDFFont, type PDFPage } from '@cantoo/pdf-lib';
 import { getRate } from '@gruenerator/shared/reisekosten';
-import { rgb, StandardFonts, type PDFDocument, type PDFFont, type PDFPage } from 'pdf-lib';
 
 import type {
   ComputeResult,
