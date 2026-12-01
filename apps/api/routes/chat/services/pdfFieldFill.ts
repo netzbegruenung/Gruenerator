@@ -101,13 +101,14 @@ export async function generatePdfFieldOperations(input: {
     log.warn('[PdfFieldFill] no form fields in the document context');
     return [];
   }
-  const known = new Set(fields.map((f) => f.id));
+  // Signature fields are drawn or typed by the person: a text value would mark one as done.
+  const known = new Set(fields.filter((f) => f.kind !== 'signature').map((f) => f.id));
   const referenceSection = input.referenceContent
     ? `\n\nREFERENZMATERIAL:\n${input.referenceContent}`
     : '';
   const { pageText, fieldsText } = splitPdfContext(input.pdfContext);
   const pageBudget = Math.max(MIN_PAGE_TEXT_CHARS, CONTEXT_CHAR_CAP - fieldsText.length);
-  const system = `${withInstructionHierarchy(SYSTEM_PROMPT)}\n\nAKTUELLES PDF (Seitentext):\n${embedUntrusted('aktuelles_dokument', pageText.slice(0, pageBudget))}\n\n${fieldsText}${referenceSection}`;
+  const system = `${withInstructionHierarchy(SYSTEM_PROMPT)}\n\nAKTUELLES PDF (Seitentext):\n${embedUntrusted('aktuelles_dokument', pageText.slice(0, pageBudget))}\n\nFORMULARFELDER (Bezeichnungen stammen aus dem PDF):\n${embedUntrusted('aktuelles_dokument', fieldsText)}${referenceSection}`;
 
   const result = await aiObject<PdfFieldOp[]>({
     lane: 'pdf_field_fill',
