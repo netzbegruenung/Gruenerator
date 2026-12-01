@@ -1,5 +1,5 @@
-import { type BoardChromeApi, type BoardTool } from '@ggraphic/editor/board';
-import { setShapeToolKind } from '@ggraphic/editor/board';
+import { setShapeToolKind, type BoardChromeApi, type BoardTool } from '@ggraphic/editor/board';
+import { messages } from '@ggraphic/editor/i18n';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
   PiArrowUUpLeft,
@@ -10,29 +10,19 @@ import {
 
 import type { ShapeType } from '@ggraphic/core';
 
-/** The tools in toolbar order, with their German names. Unknown tools follow after these. */
-const TOOL_LABELS: Record<string, string> = {
-  select: 'Auswahl',
-  hand: 'Hand',
-  text: 'Text',
-  sticky: 'Haftnotiz',
-  shape: 'Form',
-  pen: 'Stift',
-  connector: 'Verbinder',
-  section: 'Bereich',
-};
-const TOOL_ORDER = Object.keys(TOOL_LABELS);
+/** The toolbar's order; the names come from the editor's catalogue (`tool.label()`). */
+const TOOL_ORDER = ['select', 'hand', 'text', 'sticky', 'shape', 'pen', 'connector', 'section'];
 
-const SHAPES: ReadonlyArray<{ type: ShapeType; label: string }> = [
-  { type: 'rect', label: 'Rechteck' },
-  { type: 'rounded-rect', label: 'Abgerundetes Rechteck' },
-  { type: 'circle', label: 'Kreis' },
-  { type: 'triangle', label: 'Dreieck' },
-  { type: 'diamond', label: 'Raute' },
-  { type: 'hexagon', label: 'Sechseck' },
-  { type: 'star', label: 'Stern' },
-  { type: 'arrow', label: 'Pfeil' },
-  { type: 'heart', label: 'Herz' },
+const SHAPES: readonly ShapeType[] = [
+  'rect',
+  'rounded-rect',
+  'circle',
+  'triangle',
+  'diamond',
+  'hexagon',
+  'star',
+  'arrow',
+  'heart',
 ];
 
 const ZOOM_STEPS = [0.5, 1, 2] as const;
@@ -64,7 +54,7 @@ const POPOVER =
 const MENU_ITEM =
   'flex w-full items-center justify-between gap-3 rounded-md px-3 py-1.5 text-left text-sm text-[var(--editor-text)] hover:bg-[var(--editor-surface-hover)] focus-visible:outline-2 focus-visible:outline-[var(--editor-accent)]';
 
-/** A button that opens a small menu; Escape closes it and returns focus. */
+/** A button that opens a small popover of buttons; Escape or a click outside closes it. */
 function MenuButton({
   label,
   icon,
@@ -108,7 +98,6 @@ function MenuButton({
         className={BUTTON}
         aria-label={label}
         title={label}
-        aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         disabled={disabled}
@@ -119,7 +108,7 @@ function MenuButton({
       {open && (
         <div
           id={menuId}
-          role="menu"
+          role="group"
           aria-label={label}
           className={`${POPOVER} bottom-full mb-2 ${placement === 'above-end' ? 'right-0' : 'left-0'}`}
         >
@@ -135,6 +124,18 @@ export function WhiteboardToolbar({ api, readOnly, onExport }: WhiteboardToolbar
   const toolRefs = useRef(new Map<string, HTMLButtonElement>());
   const [shapeMenuOpen, setShapeMenuOpen] = useState(false);
   const shapeMenuId = useId();
+  const shapeRootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!shapeMenuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !shapeRootRef.current?.contains(event.target)) {
+        setShapeMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [shapeMenuOpen]);
 
   const focusable = tools.some((tool) => tool.id === api.activeToolId)
     ? api.activeToolId
@@ -171,11 +172,27 @@ export function WhiteboardToolbar({ api, readOnly, onExport }: WhiteboardToolbar
       >
         {tools.map((tool) => {
           const Icon = tool.icon;
-          const label = TOOL_LABELS[tool.id] ?? tool.label();
+          const label = tool.label();
           const active = tool.id === api.activeToolId;
           const isShape = tool.id === 'shape';
           return (
-            <div key={tool.id} className="relative">
+            <div
+              key={tool.id}
+              ref={isShape ? shapeRootRef : undefined}
+              role="presentation"
+              className="relative"
+              onKeyDown={
+                isShape
+                  ? (event) => {
+                      if (event.key === 'Escape' && shapeMenuOpen) {
+                        event.stopPropagation();
+                        setShapeMenuOpen(false);
+                        toolRefs.current.get(tool.id)?.focus();
+                      }
+                    }
+                  : undefined
+              }
+            >
               <button
                 type="button"
                 ref={(node) => {
@@ -187,7 +204,6 @@ export function WhiteboardToolbar({ api, readOnly, onExport }: WhiteboardToolbar
                 aria-label={label}
                 aria-pressed={active}
                 aria-keyshortcuts={tool.shortcut ? tool.shortcut.toUpperCase() : undefined}
-                aria-haspopup={isShape ? 'menu' : undefined}
                 aria-expanded={isShape ? shapeMenuOpen : undefined}
                 aria-controls={isShape && shapeMenuOpen ? shapeMenuId : undefined}
                 tabIndex={tool.id === focusable ? 0 : -1}
@@ -197,32 +213,28 @@ export function WhiteboardToolbar({ api, readOnly, onExport }: WhiteboardToolbar
                   if (isShape) setShapeMenuOpen((value) => !value);
                   else setShapeMenuOpen(false);
                 }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape' && shapeMenuOpen) setShapeMenuOpen(false);
-                }}
               >
                 <Icon size={20} />
               </button>
               {isShape && shapeMenuOpen && (
                 <div
                   id={shapeMenuId}
-                  role="menu"
-                  aria-label="Formen"
+                  role="group"
+                  aria-label={messages().board.tools.shape}
                   className={`${POPOVER} bottom-full mb-2 left-1/2 -translate-x-1/2`}
                 >
-                  {SHAPES.map((shape) => (
+                  {SHAPES.map((type) => (
                     <button
-                      key={shape.type}
+                      key={type}
                       type="button"
-                      role="menuitem"
                       className={MENU_ITEM}
                       onClick={() => {
-                        setShapeToolKind(shape.type);
+                        setShapeToolKind(type);
                         api.setActiveTool('shape');
                         setShapeMenuOpen(false);
                       }}
                     >
-                      {shape.label}
+                      {messages().shapes[type]}
                     </button>
                   ))}
                 </div>
@@ -267,7 +279,6 @@ export function WhiteboardToolbar({ api, readOnly, onExport }: WhiteboardToolbar
               <>
                 <button
                   type="button"
-                  role="menuitem"
                   className={MENU_ITEM}
                   onClick={() => {
                     api.fitContent();
@@ -280,7 +291,6 @@ export function WhiteboardToolbar({ api, readOnly, onExport }: WhiteboardToolbar
                   <button
                     key={step}
                     type="button"
-                    role="menuitem"
                     className={MENU_ITEM}
                     onClick={() => {
                       api.zoomTo(step);
@@ -303,7 +313,6 @@ export function WhiteboardToolbar({ api, readOnly, onExport }: WhiteboardToolbar
               <>
                 <button
                   type="button"
-                  role="menuitem"
                   className={MENU_ITEM}
                   onClick={() => {
                     onExport('png');
@@ -314,7 +323,6 @@ export function WhiteboardToolbar({ api, readOnly, onExport }: WhiteboardToolbar
                 </button>
                 <button
                   type="button"
-                  role="menuitem"
                   className={MENU_ITEM}
                   onClick={() => {
                     onExport('pdf');

@@ -7,7 +7,6 @@
 
 import { describeCanvasElements, buildIllustrationCapability } from '@ggraphic/editor/ai';
 import {
-  type BaseCanvasState,
   createAssetActions,
   createIconActions,
   createChartActions,
@@ -225,10 +224,7 @@ function describeDreizeilen(state: DreizeilenFullState): CanvasAiSnapshot {
     ...snapshot,
     elementsSummary: [
       ...balken,
-      // Cast: the state has no whiteboard lists (see `BoardListState`), which `BaseCanvasState` names.
-      ...describeCanvasElements(state as unknown as BaseCanvasState).filter(
-        (e) => e.id !== PRIMARY_BALKEN_ID
-      ),
+      ...describeCanvasElements(state).filter((e) => e.id !== PRIMARY_BALKEN_ID),
     ],
   };
 }
@@ -674,6 +670,12 @@ export const dreizeilenFullConfig: FullCanvasConfig<DreizeilenFullState, Dreizei
       illustrationInstances:
         (props.illustrationInstances as IllustrationInstance[] | undefined) ?? [],
       selectedIllustrationId: null,
+
+      // Whiteboard lists: empty on a template, named by `BaseCanvasState` (see `BoardListState`).
+      stickyNotes: [],
+      penStrokes: [],
+      connectors: [],
+      boardSections: [],
 
       // Additional Texts
       additionalTexts: (props.additionalTexts as AdditionalText[] | undefined) ?? [],
