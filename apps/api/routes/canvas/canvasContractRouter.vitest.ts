@@ -462,7 +462,9 @@ describe('canvas.sharepicOps', () => {
   it('applies the ops through the chat door and answers with the sharepic_updated payload', async () => {
     const res = await sharepicOps();
     expect(res.status).toBe(200);
-    expect(res.body).toEqual(event);
+    const { variantId: _variantId, ...withoutVariant } = event;
+    expect(res.body).toEqual(withoutVariant);
+    expect(res.body).not.toHaveProperty('variantId');
     expect(applySharepicOpsToCanvas).toHaveBeenCalledWith(
       expect.objectContaining({
         canvasId: 'c1',

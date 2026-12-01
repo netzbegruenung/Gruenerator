@@ -11,7 +11,7 @@ import type {
   EditorOperationsEvent,
   RoleRef,
   SharepicChatReview,
-  SharepicUpdatedEvent,
+  SharepicOpsResult,
 } from '@gruenerator/contracts';
 import type { ResearchDocumentParams, UnauthorizedInfo } from '@gruenerator/shared/api';
 
@@ -209,7 +209,7 @@ export interface ChatConfig {
   applySharepicOps?: (
     canvasId: string,
     body: { canvasType: CanvasTemplateType; operations: CanvasAiOperation[] }
-  ) => Promise<{ ok: true; event: SharepicUpdatedEvent } | { ok: false; error: string }>;
+  ) => Promise<{ ok: true; event: SharepicOpsResult } | { ok: false; error: string }>;
   /**
    * Mints a chat sharepic variant as a canvas document (POST
    * /api/canvas/from-variant, the call „Im Studio öffnen" uses) and returns

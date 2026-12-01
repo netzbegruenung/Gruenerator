@@ -9,7 +9,6 @@ import { QuickEditPanel } from './QuickEditPanel';
 const applySharepicOps = vi.fn();
 
 const event = (version: number) => ({
-  variantId: '',
   canvasId: 'c1',
   version,
   canvasType: 'dreizeilen',
