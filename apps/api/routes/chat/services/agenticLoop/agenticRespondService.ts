@@ -754,7 +754,7 @@ export async function streamAgenticResponse(
           finalState.editToolSurface === 'doc'
             ? `${finalState.editorEditsSummary} — die Änderung erscheint als Vorschlag im Dokument, den du annehmen oder verwerfen kannst.`
             : finalState.editToolSurface === 'pdf'
-              ? `Ich habe ${filled === 1 ? '1 Feld' : `${filled} Felder`} im PDF eingetragen – die Werte stehen im Editor zur Prüfung.`
+              ? `Ich habe ${filled === 1 ? '1 Feld' : `${filled} Felder`} für das PDF vorgeschlagen – sie stehen im Editor zur Prüfung bereit.`
               : `Erledigt — ${finalState.editorEditsSummary}.`
         );
       } else {
