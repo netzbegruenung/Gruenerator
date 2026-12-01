@@ -1,6 +1,8 @@
 import { type CanvasTemplateType, type SharepicVariant } from '@gruenerator/contracts';
 import { create } from 'zustand';
 
+import { useArtifactLiveStore } from './artifactLiveStore';
+
 /**
  * Live state of chat sharepic variants that have been (or are being) edited.
  *
@@ -38,6 +40,8 @@ export interface ActiveSharepic {
    */
   initialProps: Record<string, unknown>;
   label?: string;
+  /** First-slide text, the closest thing a sharepic has to a name (panel title). */
+  altText?: string;
   /** Per-slide render seeds for deck variants (slider). */
   pages?: Array<Record<string, unknown>>;
 }
@@ -76,23 +80,36 @@ export const useSharepicLiveStore = create<SharepicLiveStore>((set, get) => ({
     }
   },
 
-  setActiveVariant: (active) => set({ activeVariant: active }),
+  setActiveVariant: (active) => {
+    // One docked panel at a time, and the cross-store calls live in the setter
+    // only: artifactLiveStore imports this module too (cycle), so nothing may
+    // touch the other store while the modules evaluate.
+    const artifacts = useArtifactLiveStore.getState();
+    if (!active) artifacts.setExpanded(false);
+    else {
+      if (artifacts.activeArtifact) artifacts.setActiveArtifact(null);
+      artifacts.rememberSharepic(active);
+    }
+    set({ activeVariant: active });
+  },
 
   followRevision: (variants) => {
     const active = get().activeVariant;
     if (!active) return;
     const revision = variants.find((v) => v.initialProps.revisionOf === active.variantId);
     if (!revision) return;
-    set({
-      activeVariant: {
-        variantId: revision.id,
-        canvasId: revision.canvasId ?? null,
-        canvasType: revision.canvasType,
-        initialProps: revision.initialProps,
-        ...(revision.label ? { label: revision.label } : {}),
-        ...(revision.pages ? { pages: revision.pages } : {}),
-      },
-    });
+    const next: ActiveSharepic = {
+      variantId: revision.id,
+      canvasId: revision.canvasId ?? null,
+      canvasType: revision.canvasType,
+      initialProps: revision.initialProps,
+      ...(revision.label ? { label: revision.label } : {}),
+      ...(revision.altText ? { altText: revision.altText } : {}),
+      ...(revision.pages ? { pages: revision.pages } : {}),
+    };
+    // Artifacts store: setter-only cross-store call (import cycle).
+    useArtifactLiveStore.getState().replaceSharepic(active.variantId, next);
+    set({ activeVariant: next });
   },
 
   clearThumbnailDirty: (variantId) => {
