@@ -64,6 +64,7 @@ import { useArtifactLiveStore } from '../../stores/artifactLiveStore';
 import { useAgentStore } from '../../stores/chatStore';
 import { useSharepicLiveStore } from '../../stores/sharepicLiveStore';
 import { useUserProfileStore } from '../../stores/userProfileStore';
+import { sharepicHeading } from '../artifact-panel/panelKind';
 import { ComposerAttachments } from '../assistant-ui/attachment';
 import { SearchDepthToggle } from '../SearchDepthToggle';
 
@@ -422,6 +423,14 @@ const TYPING_REFRESH_MS = 2000;
 
 const COMPOSER_CORNERS = ['bottom-left', 'bottom-right'] as const;
 
+/** Keeps the artifact placeholder on one line; the panel header shows the full title. */
+const PLACEHOLDER_TITLE_MAX = 28;
+function shortTitle(title: string): string {
+  return title.length > PLACEHOLDER_TITLE_MAX
+    ? `${title.slice(0, PLACEHOLDER_TITLE_MAX - 1).trimEnd()}…`
+    : title;
+}
+
 export const GrueneratorComposer = memo(function GrueneratorComposer({
   isRunning,
   toolbarExtra,
@@ -451,7 +460,10 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
   const canQueue = useAuiState((s) => s.thread.capabilities.queue);
   const isMobile = useIsMobile();
   const activeArtifactTitle = useSharepicLiveStore((s) =>
-    s.activeVariant ? (s.activeVariant.label ?? 'Sharepic') : null
+    s.activeVariant
+      ? sharepicHeading(s.activeVariant, s.activeVariant.pages?.length ? 'Karussell' : 'Sharepic')
+          .title
+      : null
   );
   const editableArtifactTitle = useArtifactLiveStore((s) => {
     const a = s.activeArtifact;
@@ -461,7 +473,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
   const effectivePlaceholder =
     placeholder ??
     (openTitle
-      ? `Änderung an „${openTitle}“ beschreiben …`
+      ? `Änderung an „${shortTitle(openTitle)}“ beschreiben …`
       : isMobile
         ? 'Schreibe...'
         : 'Nachricht schreiben...');

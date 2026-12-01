@@ -40,6 +40,8 @@ export interface ActiveSharepic {
    */
   initialProps: Record<string, unknown>;
   label?: string;
+  /** First-slide text, the closest thing a sharepic has to a name (panel title). */
+  altText?: string;
   /** Per-slide render seeds for deck variants (slider). */
   pages?: Array<Record<string, unknown>>;
 }
@@ -102,6 +104,7 @@ export const useSharepicLiveStore = create<SharepicLiveStore>((set, get) => ({
       canvasType: revision.canvasType,
       initialProps: revision.initialProps,
       ...(revision.label ? { label: revision.label } : {}),
+      ...(revision.altText ? { altText: revision.altText } : {}),
       ...(revision.pages ? { pages: revision.pages } : {}),
     };
     // Artifacts store: setter-only cross-store call (import cycle).
