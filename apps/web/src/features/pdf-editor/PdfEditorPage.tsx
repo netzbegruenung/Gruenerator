@@ -265,7 +265,13 @@ export default function PdfEditorPage() {
         <PageSkeleton />
       ) : (
         <div className="flex flex-1 min-h-0">
-          <PageRail pages={edits.pages} docs={docs} />
+          <PageRail
+            pages={edits.pages}
+            docs={docs}
+            documentId={id}
+            ydoc={ydoc}
+            readOnly={readOnly}
+          />
 
           <div className="flex flex-col flex-1 min-w-0">
             {!readOnly && effectiveMode === 'edit' && (
