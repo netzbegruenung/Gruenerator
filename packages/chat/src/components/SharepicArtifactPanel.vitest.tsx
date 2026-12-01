@@ -108,6 +108,23 @@ describe('SharepicArtifactPanel', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
+  it('offers quick text and background edits for a canvas-backed single sharepic', () => {
+    useChatConfigStore.setState({ applySharepicOps: vi.fn() });
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, canvasType: 'dreizeilen' });
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getByRole('button', { name: /Hintergrund tauschen/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Text bearbeiten/ }));
+    expect(screen.getByRole('button', { name: 'Übernehmen' })).toBeInTheDocument();
+    useChatConfigStore.setState({ applySharepicOps: undefined });
+  });
+
+  it('hides the quick edits without the host hook', () => {
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, canvasType: 'dreizeilen' });
+    render(<SharepicArtifactPanel />);
+    expect(screen.queryByRole('button', { name: /Text bearbeiten/ })).toBeNull();
+  });
+
   it('shows the slide count for a carousel and offers the ZIP download', () => {
     useSharepicLiveStore.getState().setActiveVariant({
       ...base,
