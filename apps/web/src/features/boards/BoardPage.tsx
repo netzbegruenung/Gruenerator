@@ -46,13 +46,6 @@ import { ViewToolbar } from './components/ViewToolbar';
 import { WhiteboardUnavailable } from './components/WhiteboardUnavailable';
 import { BoardReadOnlyContext } from './context/BoardReadOnlyContext';
 import { TaskDoneProvider, type TaskDoneValue } from './context/TaskDoneContext';
-import {
-  boardToDeckCsv,
-  boardToDeckJson,
-  encodeUtf16le,
-  readBoardSnapshot,
-  type DeckExportFormat,
-} from './deck/exportDeck';
 import { useBoardActivityFeed } from './hooks/useBoardActivityFeed';
 import { useBoardCollaboration } from './hooks/useBoardCollaboration';
 import { useBoardCommentSignal } from './hooks/useBoardCommentSignal';
@@ -60,6 +53,13 @@ import { useBoardDetail } from './hooks/useBoardDetail';
 import { useBoardState } from './hooks/useBoardState';
 import { useDuplicateBoard } from './hooks/useDuplicateBoard';
 import { useViewData } from './hooks/useViewData';
+import {
+  boardToDeckCsv,
+  boardToDeckJson,
+  encodeUtf16le,
+  readBoardSnapshot,
+  type DeckExportFormat,
+} from './transfer/exportDeck';
 import { FIELD_IDS, getBoardType, isBoardArchived } from './types';
 import { getDoneStatusId } from './utils/taskDone';
 
