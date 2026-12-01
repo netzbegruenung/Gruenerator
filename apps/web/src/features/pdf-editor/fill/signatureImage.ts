@@ -12,7 +12,8 @@ export type SignatureResult =
 
 /** The drawing space of "Zeichnen" (300 x 100); stored paths are refit into the field box on save. */
 export const SIGNATURE_SPACE = { width: 300, height: 100 } as const;
-export const SIGNATURE_FONT = '"Caveat", "Segoe Script", "Brush Script MT", cursive';
+// PT Sans: the export draws a typed signature in PT Sans, so the preview and the PNG use it too.
+export const SIGNATURE_FONT = '"PT Sans", Arial, sans-serif';
 
 const PNG_SCALE = 2;
 

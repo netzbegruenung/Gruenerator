@@ -9,7 +9,7 @@ export function CommentTool({ page, view, pageNumber }: ToolProps & { pageNumber
     <button
       type="button"
       data-testid="pdfe-tool-comment"
-      aria-label={`Kommentar auf Seite ${pageNumber}: Eingabetaste setzt eine Nadel in die Seitenmitte`}
+      aria-label={`Kommentar auf Seite ${pageNumber}: Eingabetaste setzt einen Kommentar in die Seitenmitte`}
       style={{
         ...toolSurfaceStyle,
         cursor: 'crosshair',

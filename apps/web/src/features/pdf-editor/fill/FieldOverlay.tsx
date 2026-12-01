@@ -117,7 +117,7 @@ function FieldBox({
       aria-label={`${def.label}${status === 'check' ? ', Position prüfen' : ''}`}
       data-field-id={def.id}
       data-status={status}
-      className="absolute box-border overflow-hidden text-[0.75rem] leading-tight text-black bg-white/60"
+      className="absolute box-border overflow-hidden flex items-center justify-start text-left text-[0.75rem] leading-tight text-black bg-white/60"
       style={{
         left: box.x * page.scale,
         top: box.y * page.scale,
@@ -137,7 +137,10 @@ function FieldBox({
       onPointerMove={move}
       onPointerUp={end}
     >
-      <span className="px-0.5">{displayValue(def, state?.value ?? '')}</span>
+      {/* Left-aligned with the same 2 pt inset the export draws with. */}
+      <span className="truncate text-left" style={{ paddingLeft: 2 * page.scale }}>
+        {displayValue(def, state?.value ?? '')}
+      </span>
       {remote && (
         <span
           className="absolute -top-4 left-0 px-1 text-[0.625rem] text-white whitespace-nowrap rounded-sm"

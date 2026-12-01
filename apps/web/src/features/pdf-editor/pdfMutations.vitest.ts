@@ -67,7 +67,7 @@ describe('page mutations', () => {
       id: idOf(2),
       source: 'blank',
       index: 0,
-      rotation: 0,
+      rotation: 0 as const,
       width: 300,
       height: 400,
     };
@@ -125,6 +125,14 @@ describe('page mutations', () => {
     const id = insertBlankAfter(doc, idOf(2))!;
     const pages = doc.getArray(PDF_YDOC_KEYS.pages).toJSON() as Record<string, unknown>[];
     expect(pages[2]).toMatchObject({ id, source: 'blank', rotation: 0, width: 300, height: 400 });
+  });
+
+  it('insertBlankAfter swaps the size after a sideways page', () => {
+    const doc = twoPageDoc();
+    rotatePage(doc, idOf(2));
+    const id = insertBlankAfter(doc, idOf(2))!;
+    const pages = doc.getArray(PDF_YDOC_KEYS.pages).toJSON() as Record<string, unknown>[];
+    expect(pages[2]).toMatchObject({ id, rotation: 0, width: 400, height: 300 });
   });
 
   it('movePage reorders', () => {

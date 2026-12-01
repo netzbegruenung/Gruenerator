@@ -33,14 +33,35 @@ const PAGE_TEXT_CAP = 60_000;
 /** PDF editor chat state — the shared editor-assistant state. */
 export const usePdfChat = useEditorAssistant;
 
-async function pageText(doc: PDFDocumentProxy | undefined, index: number): Promise<string> {
+type Rect = { x: number; y: number; w: number; h: number };
+
+const overlaps = (a: Rect, b: Rect) =>
+  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/**
+ * Page text without anything a redaction covers: the text layer still holds
+ * those words until the export rasterises the page, and they must not reach the model.
+ */
+async function pageText(
+  doc: PDFDocumentProxy | undefined,
+  index: number,
+  redacted: Rect[]
+): Promise<string> {
   if (!doc) return '';
   try {
     const page = await doc.getPage(index + 1);
     const content = await page.getTextContent();
+    const viewport = redacted.length > 0 ? page.getViewport({ scale: 1, rotation: 0 }) : null;
     let out = '';
     for (const item of content.items) {
       if (!('str' in item)) continue;
+      if (viewport) {
+        // Unrotated page frame, top-left origin, in points: the frame the redact rects use.
+        const t = item.transform as number[];
+        const [x, baseline] = viewport.convertToViewportPoint(t[4]!, t[5]!) as [number, number];
+        const box = { x, y: baseline - item.height, w: item.width, h: item.height };
+        if (redacted.some((r) => overlaps(box, r))) continue;
+      }
       out += item.str + (item.hasEOL ? '\n' : ' ');
     }
     return out.replace(/[ \t]+\n/g, '\n').trim();
@@ -59,9 +80,13 @@ export async function buildPdfChatMarkdown(
   edits: PdfEdits,
   docs: Record<string, PDFDocumentProxy>
 ): Promise<string> {
+  const redactedOn = (pageId: string): Rect[] =>
+    edits.items.flatMap((i) => (i.type === 'redact' && i.pageId === pageId ? i.rects : []));
   const texts = await Promise.all(
     edits.pages.map((p) =>
-      p.source === 'blank' ? Promise.resolve('') : pageText(docs[p.source], p.index)
+      p.source === 'blank'
+        ? Promise.resolve('')
+        : pageText(docs[p.source], p.index, redactedOn(p.id))
     )
   );
   const total = texts.reduce((n, t) => n + t.length, 0);
@@ -80,7 +105,8 @@ export async function buildPdfChatMarkdown(
 
 /** Validates wire ops and writes the valid, known ones; returns how many were applied. */
 export function applyPdfFieldOps(ydoc: Y.Doc, edits: PdfEdits, raw: unknown[]): number {
-  const known = new Set(edits.fields.map((f) => f.id));
+  // A signature is the person's own act: the chat may not mark one as done.
+  const known = new Set(edits.fields.filter((f) => f.kind !== 'signature').map((f) => f.id));
   let applied = 0;
   for (const entry of raw) {
     const parsed = pdfFieldOpSchema.safeParse(entry);
@@ -160,7 +186,7 @@ export function PdfChatProvider({
         },
         customEnabledTools: {
           summary: true,
-          edit_current_pdf: edit,
+          edit_current_pdf: edit && !readOnly,
           save_as_doc: true,
         },
       }),

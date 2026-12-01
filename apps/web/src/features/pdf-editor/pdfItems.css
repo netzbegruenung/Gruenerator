@@ -84,3 +84,16 @@
   pointer-events: none;
   border-radius: 2px;
 }
+
+.pdfe-item-hint {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 2px;
+  padding: 1px 6px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--grey-800, #333);
+  border-radius: 2px;
+}

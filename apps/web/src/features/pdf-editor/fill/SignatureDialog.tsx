@@ -1,4 +1,4 @@
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@gruenerator/ui';
+import { Button, Dialog, DialogContent, DialogHeader, DialogTitle } from '@gruenerator/ui';
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 
 import { SIGNATURE_FONT, SIGNATURE_SPACE, type SignatureResult } from './signatureImage';
@@ -89,15 +89,16 @@ export function SignatureDialog({ open, onClose, onConfirm }: SignatureDialogPro
         </DialogHeader>
         <div role="tablist" aria-label="Art der Unterschrift" className="flex gap-1">
           {TABS.map((t) => (
-            <button
+            <Button
               key={t.id}
               type="button"
               role="tab"
+              variant={tab === t.id ? 'default' : 'outline'}
+              size="sm"
               id={`pdfe-sig-tab-${t.id}`}
               aria-selected={tab === t.id}
               aria-controls="pdfe-sig-panel"
               tabIndex={tab === t.id ? 0 : -1}
-              className={`glass-btn ${tab === t.id ? 'active' : ''}`}
               onClick={() => setTab(t.id)}
               onKeyDown={(e) => {
                 const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
@@ -109,16 +110,21 @@ export function SignatureDialog({ open, onClose, onConfirm }: SignatureDialogPro
               }}
             >
               {t.label}
-            </button>
+            </Button>
           ))}
         </div>
         <div id="pdfe-sig-panel" role="tabpanel" aria-labelledby={`pdfe-sig-tab-${tab}`}>
           {tab === 'drawn' && (
             <div className="flex flex-col gap-xs">
               <DrawPad paths={paths} onChange={setPaths} />
-              <button type="button" className="glass-btn self-start" onClick={() => setPaths([])}>
+              <Button
+                variant="outline"
+                size="sm"
+                className="self-start"
+                onClick={() => setPaths([])}
+              >
                 Löschen
-              </button>
+              </Button>
             </div>
           )}
           {tab === 'typed' && (
@@ -153,12 +159,12 @@ export function SignatureDialog({ open, onClose, onConfirm }: SignatureDialogPro
           )}
         </div>
         <div className="flex justify-end gap-xs">
-          <button type="button" className="glass-btn" onClick={onClose}>
+          <Button variant="outline" onClick={onClose}>
             Abbrechen
-          </button>
-          <button type="button" className="glass-btn active" disabled={!ready} onClick={confirm}>
+          </Button>
+          <Button disabled={!ready} onClick={confirm}>
             Übernehmen
-          </button>
+          </Button>
         </div>
       </DialogContent>
     </Dialog>

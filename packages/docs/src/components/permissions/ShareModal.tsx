@@ -1,4 +1,5 @@
 import { ShareDialogBody } from '../../collab-share/components/ShareDialogBody';
+import { type ShareMode } from '../../collab-share/types';
 import { useDocumentSharing } from '../../collab-share/useDocumentSharing';
 import { Button } from '@gruenerator/ui';
 import { useMemo, useState } from 'react';
@@ -10,6 +11,8 @@ interface ShareModalProps {
   documentTitle?: string;
   /** Überschrift je Art — Sheets und Präsentationen nutzen denselben Dialog. */
   heading?: string;
+  /** Access modes the owner may pick (default: all). */
+  shareModes?: readonly ShareMode[];
   onClose: () => void;
 }
 
@@ -17,6 +20,7 @@ export const ShareModal = ({
   documentId,
   documentTitle,
   heading = 'Dokument teilen',
+  shareModes,
   onClose,
 }: ShareModalProps) => {
   const adapter = useDocsAdapter();
@@ -104,6 +108,7 @@ export const ShareModal = ({
             shareUrl={shareUrl}
             onSaveAsTemplate={saveAsTemplate}
             defaultTemplateTitle={documentTitle}
+            shareModes={shareModes}
           />
         </div>
 

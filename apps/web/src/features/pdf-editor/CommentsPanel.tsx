@@ -1,4 +1,5 @@
 import { type PdfComment } from '@gruenerator/contracts';
+import { Button } from '@gruenerator/ui';
 import { useState } from 'react';
 
 import { usePdfCommentsStore } from './pdfCommentsStore';
@@ -6,7 +7,6 @@ import { useCommentActions, useComments } from './useComments';
 
 import type { SidebarPanelProps } from './sidebarPanels';
 
-const control = 'glass-btn';
 const dateFmt = new Intl.DateTimeFormat('de-DE', { dateStyle: 'short', timeStyle: 'short' });
 const when = (iso: string) => {
   const d = new Date(iso);
@@ -83,34 +83,37 @@ function Thread({
             onChange={(e) => setReply(e.target.value)}
           />
           <div className="flex gap-xs">
-            <button
+            <Button
               type="submit"
-              className={control}
+              variant="outline"
+              size="sm"
               disabled={create.isPending || reply.trim() === ''}
             >
               Antworten
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className={control}
+              variant="outline"
+              size="sm"
               disabled={resolve.isPending}
               onClick={() => resolve.mutate({ commentId: root.id, resolved: true })}
             >
               Erledigt
-            </button>
+            </Button>
           </div>
         </form>
       )}
       {!readOnly && root.resolved && (
         <div>
-          <button
+          <Button
             type="button"
-            className={control}
+            variant="outline"
+            size="sm"
             disabled={resolve.isPending}
             onClick={() => resolve.mutate({ commentId: root.id, resolved: false })}
           >
             Wieder öffnen
-          </button>
+          </Button>
         </div>
       )}
     </li>
@@ -153,19 +156,25 @@ function Composer({ documentId, pageNumber }: { documentId: string; pageNumber: 
         onChange={(e) => setBody(e.target.value)}
       />
       <div className="flex gap-xs">
-        <button type="submit" className={control} disabled={create.isPending || body.trim() === ''}>
+        <Button
+          type="submit"
+          variant="outline"
+          size="sm"
+          disabled={create.isPending || body.trim() === ''}
+        >
           Kommentieren
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className={control}
+          variant="outline"
+          size="sm"
           onClick={() => {
             setBody('');
             usePdfCommentsStore.getState().cancelPin();
           }}
         >
           Abbrechen
-        </button>
+        </Button>
       </div>
     </form>
   );

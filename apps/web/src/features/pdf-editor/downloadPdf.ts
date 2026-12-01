@@ -10,15 +10,21 @@ const num = (res: Response, name: string) => Number(res.headers.get(name)) || 0;
 
 export function exportWarningMessages(w: PdfExportWarnings): string[] {
   const out: string[] = [];
-  if (w.skippedUnconfirmed > 0) {
+  if (w.skippedUnconfirmed === 1) {
+    out.push('1 Feld ist nicht im PDF, weil seine Position noch nicht geprüft ist.');
+  } else if (w.skippedUnconfirmed > 1) {
     out.push(
       `${w.skippedUnconfirmed} Felder sind nicht im PDF, weil ihre Position noch nicht geprüft ist.`
     );
   }
-  if (w.skippedFields > 0) {
+  if (w.skippedFields === 1) {
+    out.push('1 Wert konnte nicht ins PDF übernommen werden.');
+  } else if (w.skippedFields > 1) {
     out.push(`${w.skippedFields} Werte konnten nicht ins PDF übernommen werden.`);
   }
-  if (w.droppedChars > 0) {
+  if (w.droppedChars === 1) {
+    out.push('1 Zeichen kann die Schrift nicht darstellen; es fehlt im PDF.');
+  } else if (w.droppedChars > 1) {
     out.push(`${w.droppedChars} Zeichen kann die Schrift nicht darstellen; sie fehlen im PDF.`);
   }
   return out;
