@@ -28,7 +28,13 @@ const MIN_DATA_ROWS = 3;
 
 function cells(line: string): string[] {
   const inner = line.trim().replace(/^\|/, '').replace(/\|$/, '');
-  return inner.split(/(?<!\\)\|/).map((c) => c.replace(/\\\|/g, '|').trim());
+  // Eine umgebrochene Datumszelle kommt als „2026- 10-02" an (live 01.12.2026).
+  return inner.split(/(?<!\\)\|/).map((c) =>
+    c
+      .replace(/\\\|/g, '|')
+      .replace(/(\d)- (\d)/g, '$1-$2')
+      .trim()
+  );
 }
 
 function sameRow(a: readonly string[], b: readonly string[]): boolean {
