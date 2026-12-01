@@ -89,7 +89,7 @@ describe('PDF attachment chip: Im PDF-Editor öffnen', () => {
 
     const args = onOpenPdfInEditor.mock.calls[0][0];
     expect(args.bytes).toBeInstanceOf(Blob);
-    expect(args.bytes.type).toBe('application/pdf');
+    expect(args.bytes?.type).toBe('application/pdf');
   });
 
   it('is not offered for the composer or a non-pdf attachment', () => {

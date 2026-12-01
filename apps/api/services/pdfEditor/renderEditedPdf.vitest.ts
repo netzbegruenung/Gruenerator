@@ -1,7 +1,14 @@
 import { inflateSync } from 'zlib';
 
 import { describe, it, expect, vi } from 'vitest';
-import { PDFDocument, PDFName, PDFRawStream, StandardFonts, degrees } from '@cantoo/pdf-lib';
+import {
+  PDFDocument,
+  PDFName,
+  type PDFNumber,
+  PDFRawStream,
+  StandardFonts,
+  degrees,
+} from '@cantoo/pdf-lib';
 
 import * as redactPages from './redactPages.js';
 import {
