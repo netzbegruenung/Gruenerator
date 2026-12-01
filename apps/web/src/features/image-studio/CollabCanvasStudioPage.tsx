@@ -429,7 +429,7 @@ function CollabCanvasStudioContent() {
   }
 
   return (
-    <WebCanvasEditorProvider allowVorlagen={canEdit}>
+    <WebCanvasEditorProvider allowVorlagen={canEdit} canvasId={id ?? null}>
       <CanvasChatDocContext.Provider value={chatDoc}>
         <div className="relative flex flex-col h-[var(--editor-height)] bg-[var(--editor-bg)]">
           {/* In flow above the editor, so it never covers canvas controls. A
