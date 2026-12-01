@@ -19,17 +19,26 @@
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { NextcloudShareManager } from '../../utils/integrations/nextcloud/shareManager.js';
 import { createLogger } from '../../utils/logger.js';
+import { hasDedicatedCredentialKey } from '../../utils/validation/encryption.js';
 
 const log = createLogger('encryptWolkeShareLinks');
 
 const APPLY = false;
 
 export async function encryptWolkeShareLinks(): Promise<void> {
+  // Without a dedicated key the codec writes plain text anyway (`linkCodec.ts`).
+  if (!hasDedicatedCredentialKey()) {
+    log.info('CREDENTIAL_ENCRYPTION_KEY not set, Wolke share links stay unencrypted');
+    return;
+  }
   const postgres = getPostgresInstance();
   const rows = await postgres.query<{ id: string }>(
     `SELECT id FROM profiles
      WHERE jsonb_typeof(nextcloud_share_links) = 'array'
-       AND jsonb_path_exists(nextcloud_share_links, '$[*] ? (exists(@.share_link) || exists(@.share_token))')`,
+       AND jsonb_path_exists(
+         nextcloud_share_links,
+         '$[*] ? (exists(@.share_link) || exists(@.share_token) || exists(@.password))'
+       )`,
     [],
     { table: 'profiles' }
   );
