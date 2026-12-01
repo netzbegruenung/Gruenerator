@@ -30,6 +30,17 @@ describe('file_data readers', () => {
     expect(files.map((f) => f.name)).toEqual(['umsatz.xlsx', 'export.csv']);
   });
 
+  it('getThreadTabularFiles never selects PDF or image bytes', async () => {
+    mockQuery.mockResolvedValue([]);
+
+    await getThreadTabularFiles('thread-1');
+
+    const [sql, params] = mockQuery.mock.calls[0];
+    expect(sql).toContain("mime_type <> 'application/pdf'");
+    expect(sql).toContain('is_image IS NOT TRUE');
+    expect(params).toEqual(['thread-1']);
+  });
+
   it('getThreadPdfFiles asks the DB for PDFs only, scoped to the owner', async () => {
     mockQuery.mockResolvedValue([{ name: 'antrag.pdf', file_data: 'eQ==' }]);
 

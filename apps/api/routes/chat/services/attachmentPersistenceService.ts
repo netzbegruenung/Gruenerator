@@ -427,8 +427,9 @@ export async function embedThreadAttachmentForRag(params: {
  * thread access.
  *
  * `file_data` is NOT tabular-only any more — fillable PDFs are stored in the
- * same column for fill_pdf_form. Without the mimeType filter below they would
- * be staged into the Pyodide FS and fed to pandas.
+ * same column for fill_pdf_form, and photos too. The SQL keeps their (large)
+ * base64 out of the read; the mimeType filter below is the second line, because
+ * without it a PDF would be staged into the Pyodide FS and fed to pandas.
  */
 export async function getThreadTabularFiles(
   threadId: string
@@ -439,6 +440,7 @@ export async function getThreadTabularFiles(
     `SELECT name, mime_type, file_data
      FROM chat_thread_attachments
      WHERE thread_id = $1 AND file_data IS NOT NULL
+       AND mime_type <> 'application/pdf' AND is_image IS NOT TRUE
      ORDER BY created_at ASC`,
     [threadId]
   );
