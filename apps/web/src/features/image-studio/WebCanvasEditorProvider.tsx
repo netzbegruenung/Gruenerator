@@ -18,6 +18,7 @@ import {
 } from '../vorlagen/hooks/useSharepicVorlagen';
 
 import { CanvasChatDraftIdContext } from './CanvasChatDocContext';
+import { fetchEigeneVorlagen } from './eigeneVorlagen';
 import { webCanvasEditorServices } from './webCanvasEditorServices';
 
 import type {
@@ -122,14 +123,18 @@ export function WebCanvasEditorProvider({
   children,
   allowStickerCreator = true,
   allowVorlagen = true,
+  canvasId = null,
 }: {
   children: ReactNode;
+  /** The design being edited; the Vorlagen tab's „Meine" leaves it out. */
+  canvasId?: string | null;
   /** False where `window.open` goes nowhere, e.g. inside the native app's WebView. */
   allowStickerCreator?: boolean;
   /** False where the design must not be changed: read-only viewers, the app's postMessage editor. */
   allowVorlagen?: boolean;
 }) {
   const isAustrianUser = useAuthStore((s) => s.locale === 'de-AT');
+  const userId = useAuthStore((s) => s.user?.id ?? null);
   const draftId = useId();
   const queryClient = useQueryClient();
   // The gallery's „Verwenden": compose the print Vorlage into a new canvas and open it.
@@ -147,6 +152,7 @@ export function WebCanvasEditorProvider({
               draftNextSeite,
               fillSeite,
               listCanvas: () => queryClient.fetchQuery(canvasVorlagenQuery()),
+              listMine: () => fetchEigeneVorlagen({ userId, openCanvasId: canvasId }),
               loadDeckVorlagen: () => queryClient.fetchQuery(folienVorlagenQuery()),
               listPrint: () => queryClient.fetchQuery(printVorlagenQuery()),
               openPrintAsNew: (vorlage) => void openPrintVorlage(vorlage),
@@ -159,7 +165,15 @@ export function WebCanvasEditorProvider({
       feedback: { canRequest: canRequestFeedback, request: requestFeedback },
       userLocale: isAustrianUser ? 'de-AT' : 'de-DE',
     };
-  }, [isAustrianUser, allowStickerCreator, allowVorlagen, queryClient, openPrintVorlage]);
+  }, [
+    isAustrianUser,
+    userId,
+    canvasId,
+    allowStickerCreator,
+    allowVorlagen,
+    queryClient,
+    openPrintVorlage,
+  ]);
   return (
     <CanvasEditorProvider services={services}>
       <CanvasChatDraftIdContext.Provider value={draftId}>
