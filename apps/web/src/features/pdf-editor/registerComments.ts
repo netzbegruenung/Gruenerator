@@ -9,7 +9,7 @@ import { registerSidebarPanel } from './sidebarPanels';
 if (!pageLayers.some((l) => l.id === 'comments')) {
   pageLayers.push({
     id: 'comments',
-    render: (page, ctx) => (ctx.guest ? null : createElement(CommentLayer, { page, ctx })),
+    render: (page, ctx) => createElement(CommentLayer, { page, ctx }),
   });
 }
 registerSidebarPanel('comments', CommentsPanel);

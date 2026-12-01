@@ -3,8 +3,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { resolveApiAssetUrl } from '../../utils/platform';
 import { loadPdfJs } from '../notebook/citation-pdf/pdfDocument';
 
-import { pdfApiPath } from './pdfApiPath';
-
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
 const NO_DOCS: Record<string, PDFDocumentProxy> = {};
@@ -22,8 +20,7 @@ interface Opened {
  */
 export function usePdfSources(
   documentId: string,
-  sourceIds: string[],
-  guest = false
+  sourceIds: string[]
 ): Record<string, PDFDocumentProxy> {
   const [state, setState] = useState<{
     documentId: string;
@@ -60,7 +57,7 @@ export function usePdfSources(
           if (entry.cancelled) return null;
           const task = pdfjs.getDocument({
             url: resolveApiAssetUrl(
-              `${pdfApiPath(documentId, guest)}/sources/${encodeURIComponent(sourceId)}`
+              `/api/pdf-documents/${documentId}/sources/${encodeURIComponent(sourceId)}`
             ),
             withCredentials: true,
             disableAutoFetch: true,
@@ -77,7 +74,7 @@ export function usePdfSources(
         })
         .catch(() => undefined);
     }
-  }, [documentId, key, guest]);
+  }, [documentId, key]);
 
   // Everything is released when the page goes away.
   useEffect(() => {

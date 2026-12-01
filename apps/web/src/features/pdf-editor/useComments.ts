@@ -11,7 +11,7 @@ export const COMMENTS_POLL_MS = 30_000;
 const keyOf = (documentId: string) => ['pdf-comments', documentId] as const;
 
 /** Comments of a document; polled every 30 s, refetched at once via `useCommentsSync`. */
-export function useComments(documentId: string, enabled = true) {
+export function useComments(documentId: string) {
   return useQuery({
     queryKey: keyOf(documentId),
     queryFn: async () => {
@@ -19,7 +19,7 @@ export function useComments(documentId: string, enabled = true) {
       if (res.status !== 200) throw new Error('Kommentare konnten nicht geladen werden.');
       return res.body.comments;
     },
-    enabled: enabled && !!documentId,
+    enabled: !!documentId,
     refetchInterval: COMMENTS_POLL_MS,
   });
 }
