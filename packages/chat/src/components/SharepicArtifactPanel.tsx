@@ -11,6 +11,7 @@ import { useSharepicLiveStore, type ActiveSharepic } from '../stores/sharepicLiv
 import { useSocialPostLiveStore } from '../stores/socialPostLiveStore';
 
 import { ArtifactPanelHeader } from './artifact-panel/ArtifactPanelHeader';
+import { useArtifactSwitcherMenu } from './artifact-panel/ArtifactSwitcherMenu';
 import { PanelStage, STAGE_IMAGE_CLASS, VersionChip } from './artifact-panel/PanelStage';
 import { CopyTextButton } from './message-parts/CopyTextButton';
 
@@ -173,6 +174,7 @@ function PanelInner({
   className?: string;
   postSection?: ReactNode | null;
 }) {
+  const switcherMenu = useArtifactSwitcherMenu(active.variantId);
   const variant = useMemo<SharepicVariant>(
     () => ({
       id: active.variantId,
@@ -209,6 +211,7 @@ function PanelInner({
       <ArtifactPanelHeader
         kind="sharepic"
         title={label}
+        menu={switcherMenu}
         subtitle="Sharepic"
         primaryAction={
           <Button variant="brand" size="brand-sm" onClick={() => void download()}>
@@ -277,6 +280,7 @@ function DeckPanelInner({
   className?: string;
   postSection?: ReactNode | null;
 }) {
+  const switcherMenu = useArtifactSwitcherMenu(active.variantId);
   const variant = useMemo<SharepicVariant>(
     () => ({
       id: active.variantId,
@@ -325,6 +329,7 @@ function DeckPanelInner({
       <ArtifactPanelHeader
         kind="karussell"
         title={active.label ?? 'Karussell'}
+        menu={switcherMenu}
         subtitle={active.label ? `Karussell · ${slideCount} Folien` : `${slideCount} Folien`}
         primaryAction={
           canDownloadZip ? (
