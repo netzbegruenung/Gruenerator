@@ -10,6 +10,8 @@ import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 
 const HIGHLIGHT_MS = 8000;
 const MIN_LENGTH = 3;
+// The server write reaches this editor through Yjs after the confirm POST returned.
+const RETRY_MS = 5000;
 // Input that ends the highlight: the person starts working in the document.
 const INPUT_EVENTS = ['keydown', 'beforeinput', 'paste', 'cut', 'drop'] as const;
 
@@ -22,7 +24,11 @@ function passageLines(passage: string): string[] {
     .map((line) =>
       line
         .replace(/^\s*(?:#{1,6}\s+|>\s*|[-*+]\s+|\d+[.)]\s+)/, '')
-        .replace(/(\*\*|__|~~|[*_`])/g, '')
+        // Only paired markers: `snake_case` and `5*3` are text, not emphasis.
+        .replace(/(\*\*|__|~~)(?=\S)(.+?)(?<=\S)\1/g, '$2')
+        .replace(/(?<![\w*])\*(?=[^\s*])(.+?)(?<=[^\s*])\*(?![\w*])/g, '$1')
+        .replace(/(?<!\w)_(?=[^\s_])(.+?)(?<=[^\s_])_(?!\w)/g, '$1')
+        .replace(/`([^`]+)`/g, '$1')
         .replace(/\s+/g, ' ')
         .trim()
     )
@@ -51,9 +57,17 @@ function blockText(node: PMNode, start: number): { text: string; positions: numb
   return { text, positions };
 }
 
-function buildDecorations(doc: PMNode, passages: readonly string[]): DecorationSet {
+interface Found {
+  set: DecorationSet;
+  /** Every line of every passage is in the document. */
+  complete: boolean;
+  any: boolean;
+}
+
+function buildDecorations(doc: PMNode, passages: readonly string[]): Found {
   const lines = passages.flatMap(passageLines);
-  if (lines.length === 0) return DecorationSet.empty;
+  if (lines.length === 0) return { set: DecorationSet.empty, complete: true, any: false };
+  const matched = new Set<string>();
   const decorations: Decoration[] = [];
   doc.descendants((node, pos) => {
     if (!node.isTextblock) return true;
@@ -61,6 +75,7 @@ function buildDecorations(doc: PMNode, passages: readonly string[]): DecorationS
     for (const line of lines) {
       const at = text.indexOf(line);
       if (at === -1) continue;
+      matched.add(line);
       decorations.push(
         Decoration.inline(positions[at], positions[at + line.length - 1] + 1, {
           class: 'chat-edit-highlight',
@@ -70,13 +85,19 @@ function buildDecorations(doc: PMNode, passages: readonly string[]): DecorationS
     }
     return false;
   });
-  return DecorationSet.create(doc, decorations);
+  return {
+    set: DecorationSet.create(doc, decorations),
+    complete: lines.every((l) => matched.has(l)),
+    any: decorations.length > 0,
+  };
 }
 
 /**
  * Highlights every passage that appears in the document; ones that do not are
- * ignored. The highlight ends on the person's next input or after 8 s; the
- * returned function ends it early (idempotent).
+ * ignored. A passage that is not there yet (the edit is still arriving through
+ * Yjs) is looked for again on each document change for 5 s. The highlight ends
+ * on the person's next input or 8 s after it first shows; the returned
+ * function ends it at once (idempotent).
  */
 export function highlightPassages(view: EditorView, passages: readonly string[]): () => void {
   // A newer highlight replaces an older one.
@@ -87,35 +108,57 @@ export function highlightPassages(view: EditorView, passages: readonly string[])
       })
     );
   }
-  const found = buildDecorations(view.state.doc, passages);
-  if (found === DecorationSet.empty) return () => {};
+  const first = buildDecorations(view.state.doc, passages);
+  if (!first.any && passageLines(passages.join('\n')).length === 0) return () => {};
 
-  const plugin = new Plugin<DecorationSet>({
+  let done = false;
+  let retrying = !first.complete;
+  let showTimer: ReturnType<typeof setTimeout> | undefined;
+  const armShowTimer = () => {
+    clearTimeout(showTimer);
+    showTimer = setTimeout(clear, HIGHLIGHT_MS);
+  };
+  const plugin: Plugin<Found> = new Plugin<Found>({
     key: highlightKey,
     state: {
-      init: () => found,
-      apply: (tr, set) => (tr.docChanged ? set.map(tr.mapping, tr.doc) : set),
+      init: () => first,
+      apply: (tr, found) => {
+        if (!tr.docChanged) return found;
+        if (retrying) {
+          const next = buildDecorations(tr.doc, passages);
+          if (next.complete) retrying = false;
+          // The timer starts when the highlight first shows.
+          if (next.any && !found.any) queueMicrotask(armShowTimer);
+          return next;
+        }
+        return { ...found, set: found.set.map(tr.mapping, tr.doc) };
+      },
     },
     props: {
-      decorations: (state: EditorState) => highlightKey.getState(state),
+      decorations: (state: EditorState) => highlightKey.getState(state)?.set,
     },
   });
   view.updateState(view.state.reconfigure({ plugins: [...view.state.plugins, plugin] }));
 
-  let done = false;
   const dom = view.dom;
-  const clear = () => {
+  function clear() {
     if (done) return;
     done = true;
-    clearTimeout(timer);
+    clearTimeout(showTimer);
+    clearTimeout(retryTimer);
     for (const type of INPUT_EVENTS) dom.removeEventListener(type, clear, true);
-    // The view may be gone (editor unmounted) by the time the timer fires.
+    // The view may be gone (editor unmounted) by the time a timer fires.
     if (view.isDestroyed) return;
     view.updateState(
       view.state.reconfigure({ plugins: view.state.plugins.filter((p) => p !== plugin) })
     );
-  };
-  const timer = setTimeout(clear, HIGHLIGHT_MS);
+  }
+  // Without a match inside the retry window there is nothing to show: give up.
+  const retryTimer = setTimeout(() => {
+    if (!highlightKey.getState(view.state)?.any) clear();
+    else retrying = false;
+  }, RETRY_MS);
+  if (first.any) armShowTimer();
   for (const type of INPUT_EVENTS) dom.addEventListener(type, clear, true);
   return clear;
 }

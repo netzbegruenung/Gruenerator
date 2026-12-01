@@ -127,7 +127,25 @@ export function ArtifactPanel({
   // after the editor's own handlers, which mark a used Escape (closing a menu)
   // with preventDefault. Re-attached on every load: the frame may navigate.
   const detachEscapeRef = useRef<(() => void) | null>(null);
+  // Whether the docked iframe has loaded: a command posted before is lost.
+  const iframeLoadedRef = useRef(false);
+  const activeDocumentIdRef = useRef<string | null>(null);
+  const postPendingHighlight = useCallback(() => {
+    const request = useArtifactLiveStore.getState().highlightRequest;
+    if (!request || request.documentId !== activeDocumentIdRef.current) return;
+    // Not loaded yet: keep the request, onDocumentLoad posts it.
+    if (!iframeLoadedRef.current) return;
+    const command: ArtifactPanelCommand = {
+      source: ARTIFACT_PANEL_MESSAGE_SOURCE,
+      command: 'highlight_passages',
+      passages: request.passages,
+    };
+    documentIframeRef.current?.contentWindow?.postMessage(command, window.location.origin);
+    useArtifactLiveStore.getState().clearHighlightRequest();
+  }, []);
   const onDocumentLoad = useCallback(() => {
+    iframeLoadedRef.current = true;
+    postPendingHighlight();
     detachEscapeRef.current?.();
     detachEscapeRef.current = null;
     const win = documentIframeRef.current?.contentWindow;
@@ -143,11 +161,12 @@ export function ArtifactPanel({
       return; // navigated off-origin: nothing to listen to
     }
     detachEscapeRef.current = () => win.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [postPendingHighlight]);
   const documentFrameKey = active?.type === 'document' ? active.url : null;
   useEffect(() => {
     const iframe = documentIframeRef.current;
     if (!documentFrameKey || !iframe) return;
+    iframeLoadedRef.current = false;
     iframe.addEventListener('load', onDocumentLoad);
     return () => {
       iframe.removeEventListener('load', onDocumentLoad);
@@ -194,17 +213,15 @@ export function ArtifactPanel({
   // docked editor. Only for the document that is open here; otherwise dropped.
   const highlightRequest = useArtifactLiveStore((s) => s.highlightRequest);
   useEffect(() => {
+    activeDocumentIdRef.current = activeDocumentId;
     if (!highlightRequest) return;
-    if (highlightRequest.documentId === activeDocumentId) {
-      const command: ArtifactPanelCommand = {
-        source: ARTIFACT_PANEL_MESSAGE_SOURCE,
-        command: 'highlight_passages',
-        passages: highlightRequest.passages,
-      };
-      documentIframeRef.current?.contentWindow?.postMessage(command, window.location.origin);
+    // Another document than the docked one: nobody can mark it, drop the request.
+    if (highlightRequest.documentId !== activeDocumentId) {
+      useArtifactLiveStore.getState().clearHighlightRequest();
+      return;
     }
-    useArtifactLiveStore.getState().clearHighlightRequest();
-  }, [highlightRequest, activeDocumentId]);
+    postPendingHighlight();
+  }, [highlightRequest, activeDocumentId, postPendingHighlight]);
 
   // The card's title may predate a rename: read the current one once per document.
   const activeSubtype = active?.type === 'document' ? active.subtype : null;

@@ -27,6 +27,8 @@ import { resolveThreadArtifactId } from './threadArtifactTarget.js';
 import type { ChatGraphState, PendingAction } from '../../../agents/langgraph/ChatGraph/types.js';
 import type { SSEWriter } from '../services/sseHelpers.js';
 
+const clip = (text: string, max = 200) => (text.length > max ? `${text.slice(0, max)}…` : text);
+
 const NO_TARGET = 'In diesem Gespräch gibt es kein Dokument.';
 export const READ_CAP = 20_000;
 
@@ -141,8 +143,8 @@ NUTZE bei jeder Änderung an einem vorhandenen Dokument, mit dem Wortlaut der Pe
           ctx.sse,
           pending,
           ersetzungen.flatMap((r) => [
-            { key: 'Vorher', value: r.alt.slice(0, 200) },
-            { key: 'Nachher', value: r.neu.slice(0, 200) },
+            { key: 'Vorher', value: clip(r.alt) },
+            { key: 'Nachher', value: clip(r.neu) },
           ]),
           'Verwerfen'
         );

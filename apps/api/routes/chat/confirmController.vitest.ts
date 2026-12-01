@@ -6,7 +6,8 @@ const repo = vi.hoisted(() => ({
   shareTextFormWithGroup: vi.fn(),
 }));
 vi.mock('../../services/user/textFormRepository.js', () => repo);
-vi.mock('./services/pendingActionStore.js', () => ({ pendingActionStore: {} }));
+const store = vi.hoisted(() => ({ delete: vi.fn() }));
+vi.mock('./services/pendingActionStore.js', () => ({ pendingActionStore: store }));
 vi.mock('./services/threadPersistenceService.js', () => ({}));
 const pg = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock('../../database/services/PostgresService.js', () => ({ getPostgresInstance: () => pg }));
@@ -247,7 +248,8 @@ describe('edit_doc_text', () => {
   it('refuses when the passage is gone', async () => {
     textEdit.readDocumentMarkdown.mockResolvedValue('Ganz anderer Text');
 
-    await expect(executeAction(edit)).rejects.toThrow('steht so nicht');
+    await expect(executeAction(edit)).rejects.toThrow('bitte die Änderung neu anfordern');
     expect(textEdit.writeDocumentMarkdown).not.toHaveBeenCalled();
+    expect(store.delete).toHaveBeenCalledWith('t1', 'a3');
   });
 });
