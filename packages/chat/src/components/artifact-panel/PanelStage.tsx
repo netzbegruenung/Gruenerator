@@ -26,7 +26,7 @@ export function PanelStage({
 }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background-alt">
-      <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto p-4">
+      <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center-safe gap-3 overflow-y-auto p-4">
         {versionChip ? <div className="absolute left-4 top-4 z-10">{versionChip}</div> : null}
         {children}
       </div>
