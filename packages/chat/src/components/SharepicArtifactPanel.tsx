@@ -2,8 +2,8 @@
 
 import { SOCIAL_PLATFORM_INFO } from '@gruenerator/contracts';
 import { Button } from '@gruenerator/ui';
-import { ExternalLink, Loader2, Play, Share } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { ExternalLink, Loader2, Play, Scan, Share } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useSharepicArtifact } from '../hooks/useSharepicArtifact';
 import { useSliderDeckArtifact } from '../hooks/useSliderDeckArtifact';
@@ -17,12 +17,17 @@ import {
 } from './artifact-panel/ArtifactPanelHeader';
 import { useArtifactSwitcherMenu } from './artifact-panel/ArtifactSwitcherMenu';
 import { sharepicHeading } from './artifact-panel/panelKind';
-import { PanelStage, STAGE_IMAGE_CLASS, VersionChip } from './artifact-panel/PanelStage';
+import {
+  MarkableImage,
+  PanelStage,
+  STAGE_IMAGE_CLASS,
+  VersionChip,
+} from './artifact-panel/PanelStage';
 import { SlideshowOverlay } from './artifact-panel/SlideshowOverlay';
 import { CopyTextButton } from './message-parts/CopyTextButton';
 
 import type { SharepicVariant } from '../hooks/useChatGraphStream';
-import type { SocialPostPayload } from '@gruenerator/contracts';
+import type { SharepicRegion, SocialPostPayload } from '@gruenerator/contracts';
 import type { ReactNode } from 'react';
 
 /**
@@ -99,6 +104,24 @@ function useCanvasActions(
       : []),
     { id: 'studio', label: 'Im Studio öffnen', icon: ExternalLink, onSelect: openInStudio },
   ];
+}
+
+/** „Bereich markieren“: draw mode + the header action that starts it. */
+function useRegionMarking(page: number) {
+  const [drawing, setDrawing] = useState(false);
+  const region = useSharepicLiveStore((s) => s.markedRegion);
+  const stop = useCallback(() => setDrawing(false), []);
+  const onRegion = useCallback((r: SharepicRegion) => {
+    useSharepicLiveStore.getState().setMarkedRegion(r);
+    setDrawing(false);
+  }, []);
+  const action: ArtifactPanelAction = {
+    id: 'mark-region',
+    label: 'Bereich markieren',
+    icon: Scan,
+    onSelect: () => setDrawing(true),
+  };
+  return { action, markable: { drawing, page, region, onRegion, onCancel: stop } };
 }
 
 /** Clear BOTH artifact modes — the combined panel closes as one unit. */
@@ -242,7 +265,9 @@ function PanelInner({
     openInStudio,
     canvasId,
   } = useSharepicArtifact(variant);
-  const canvasActions = useCanvasActions(canvasId, label, openInStudio);
+  const marking = useRegionMarking(0);
+  const baseActions = useCanvasActions(canvasId, label, openInStudio);
+  const canvasActions = [marking.action, ...baseActions];
   const heading = sharepicHeading(active, 'Sharepic');
 
   return (
@@ -299,11 +324,13 @@ function PanelInner({
               </div>
             )}
             {imageBase64 && (
-              <img
-                src={imageBase64}
-                alt={`${label}-Sharepic`}
-                className={`${STAGE_IMAGE_CLASS} ${isRendering ? 'opacity-50' : 'opacity-100'}`}
-              />
+              <MarkableImage {...marking.markable}>
+                <img
+                  src={imageBase64}
+                  alt={`${label}-Sharepic`}
+                  className={`${STAGE_IMAGE_CLASS} ${isRendering ? 'opacity-50' : 'opacity-100'}`}
+                />
+              </MarkableImage>
             )}
           </>
         )}
@@ -362,7 +389,9 @@ function DeckPanelInner({
   const deckHeading = sharepicHeading(active, 'Karussell');
   const [presenting, setPresenting] = useState(false);
   const asideRef = useRef<HTMLElement>(null);
-  const baseActions = useCanvasActions(canvasId, deckHeading.title, openInStudio);
+  const marking = useRegionMarking(selectedIndex);
+  const studioActions = useCanvasActions(canvasId, deckHeading.title, openInStudio);
+  const baseActions = [marking.action, ...studioActions];
   const canvasActions: ArtifactPanelAction[] =
     slideCount >= 2
       ? [
@@ -450,11 +479,13 @@ function DeckPanelInner({
               </div>
             )}
             {imageBase64 && (
-              <img
-                src={imageBase64}
-                alt={imageAltText}
-                className={`${STAGE_IMAGE_CLASS} ${isRendering ? 'opacity-50' : 'opacity-100'}`}
-              />
+              <MarkableImage {...marking.markable}>
+                <img
+                  src={imageBase64}
+                  alt={imageAltText}
+                  className={`${STAGE_IMAGE_CLASS} ${isRendering ? 'opacity-50' : 'opacity-100'}`}
+                />
+              </MarkableImage>
             )}
           </>
         )}

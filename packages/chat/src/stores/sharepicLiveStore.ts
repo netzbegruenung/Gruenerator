@@ -1,4 +1,8 @@
-import { type CanvasTemplateType, type SharepicVariant } from '@gruenerator/contracts';
+import {
+  type CanvasTemplateType,
+  type SharepicRegion,
+  type SharepicVariant,
+} from '@gruenerator/contracts';
 import { create } from 'zustand';
 
 import { useArtifactLiveStore } from './artifactLiveStore';
@@ -50,6 +54,9 @@ interface SharepicLiveStore {
   /** variantId → live entry. */
   entries: Record<string, SharepicLiveEntry>;
   activeVariant: ActiveSharepic | null;
+  /** „Bereich markieren“: the rectangle for the NEXT turn; sent once, then cleared. */
+  markedRegion: SharepicRegion | null;
+  setMarkedRegion: (region: SharepicRegion | null) => void;
   upsertEntry: (
     variantId: string,
     entry: Partial<SharepicLiveEntry> & { canvasId: string }
@@ -67,6 +74,9 @@ interface SharepicLiveStore {
 export const useSharepicLiveStore = create<SharepicLiveStore>((set, get) => ({
   entries: {},
   activeVariant: null,
+  markedRegion: null,
+
+  setMarkedRegion: (region) => set({ markedRegion: region }),
 
   upsertEntry: (variantId, entry) => {
     const prev = get().entries[variantId];
@@ -90,7 +100,9 @@ export const useSharepicLiveStore = create<SharepicLiveStore>((set, get) => ({
       if (artifacts.activeArtifact) artifacts.setActiveArtifact(null);
       artifacts.rememberSharepic(active);
     }
-    set({ activeVariant: active });
+    // A mark belongs to the variant it was drawn on.
+    const sameVariant = active?.variantId === get().activeVariant?.variantId;
+    set({ activeVariant: active, ...(sameVariant ? {} : { markedRegion: null }) });
   },
 
   followRevision: (variants) => {
@@ -109,7 +121,7 @@ export const useSharepicLiveStore = create<SharepicLiveStore>((set, get) => ({
     };
     // Artifacts store: setter-only cross-store call (import cycle).
     useArtifactLiveStore.getState().replaceSharepic(active.variantId, next);
-    set({ activeVariant: next });
+    set({ activeVariant: next, markedRegion: null });
   },
 
   clearThumbnailDirty: (variantId) => {
