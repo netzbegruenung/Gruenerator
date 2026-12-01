@@ -15,7 +15,9 @@ import express, {
   type Response,
 } from 'express';
 import multer from 'multer';
+import { z } from 'zod';
 
+import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { loadLiveYjsDoc } from '../../services/docs/liveYjsDoc.js';
 import { type ExportComment } from '../../services/pdfEditor/commentAnnotations.js';
 import { withExportSlot } from '../../services/pdfEditor/exportGate.js';
@@ -52,6 +54,7 @@ const MESSAGES = {
   limit: 'Ein PDF kann höchstens 10 Quellen haben.',
   tooLarge: 'Die Datei ist zu groß.',
   notFound: 'PDF nicht gefunden.',
+  attachmentGone: 'Die Datei ist nicht mehr gespeichert.',
   readOnly: 'Du hast keine Schreibrechte für dieses PDF.',
   badImage: 'Das Bild muss eine PNG- oder JPEG-Datei sein.',
   exportUnreadable: 'Dieses PDF konnte nicht gelesen werden.',
@@ -155,18 +158,50 @@ function toPageRefs(sourceId: string, pages: NormalizedPage[]): PdfPageRef[] {
   }));
 }
 
-async function normalizeUpload(
-  file: Express.Multer.File | undefined
+async function normalizeBytes(
+  raw: Buffer,
+  filename: string
 ): Promise<{ source: PdfSource; bytes: Buffer; pages: PdfPageRef[] }> {
-  if (!file || !looksLikePdf(file.buffer)) throw new PdfUploadError('unreadable');
-  const normalized = await normalizePdf(file.buffer);
+  if (!looksLikePdf(raw)) throw new PdfUploadError('unreadable');
+  const normalized = await normalizePdf(raw);
   const source: PdfSource = {
     id: newId(),
-    filename: cleanFilename(file.originalname),
+    filename: cleanFilename(filename),
     pageCount: normalized.pages.length,
     fileSize: normalized.bytes.length,
   };
   return { source, bytes: normalized.bytes, pages: toPageRefs(source.id, normalized.pages) };
+}
+
+async function normalizeUpload(
+  file: Express.Multer.File | undefined
+): Promise<{ source: PdfSource; bytes: Buffer; pages: PdfPageRef[] }> {
+  if (!file) throw new PdfUploadError('unreadable');
+  return normalizeBytes(file.buffer, file.originalname);
+}
+
+/** New document from PDF bytes (multipart upload and chat attachments share this). */
+async function createPdfDocumentFromBytes(
+  userId: string,
+  raw: Buffer,
+  title: string
+): Promise<{ id: string }> {
+  const { source, bytes, pages } = await normalizeBytes(raw, `${title}.pdf`);
+  let fields: PdfEdits['fields'] = [];
+  try {
+    fields = await detectFields(bytes, pages);
+  } catch (error) {
+    log.warn(`Field detection failed, opening without fields: ${String(error)}`);
+  }
+  const edits: PdfEdits = {
+    v: 1,
+    pages,
+    items: [],
+    fields,
+    fieldStates: {},
+    signatures: {},
+  };
+  return createPdfDocument({ userId, title: titleOf(source.filename), source, bytes, edits });
 }
 
 function sniffImage(bytes: Buffer): { ext: 'png' | 'jpg' } | null {
@@ -240,28 +275,56 @@ pdfEditorFilesRouter.post(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const userId = requestUserId(req);
-      const { source, bytes, pages } = await normalizeUpload(req.file);
-      let fields: PdfEdits['fields'] = [];
-      try {
-        fields = await detectFields(bytes, pages);
-      } catch (error) {
-        log.warn(`Field detection failed, opening without fields: ${String(error)}`);
-      }
-      const edits: PdfEdits = {
-        v: 1,
-        pages,
-        items: [],
-        fields,
-        fieldStates: {},
-        signatures: {},
-      };
-      const { id } = await createPdfDocument({
+      if (!req.file) throw new PdfUploadError('unreadable');
+      const { id } = await createPdfDocumentFromBytes(
         userId,
-        title: titleOf(source.filename),
-        source,
-        bytes,
-        edits,
-      });
+        req.file.buffer,
+        titleOf(cleanFilename(req.file.originalname))
+      );
+      res.status(201).json({ id });
+    } catch (error) {
+      if (!sendUploadError(res, error)) next(error);
+    }
+  }
+);
+
+const fromChatAttachmentBody = z.object({
+  threadId: z.string().uuid(),
+  name: z.string().min(1).max(500),
+});
+
+// POST /api/pdf-documents/from-chat-attachment — the kept bytes of a sent PDF attachment.
+pdfEditorFilesRouter.post(
+  '/from-chat-attachment',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = requestUserId(req);
+      const parsed = fromChatAttachmentBody.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(422).json({ error: MESSAGES.unreadable });
+        return;
+      }
+      const rows = await getPostgresInstance().query(
+        `SELECT a.file_data
+         FROM chat_thread_attachments a
+         JOIN chat_threads t ON t.id = a.thread_id
+         WHERE a.thread_id = $1 AND a.user_id = $2 AND a.name = $3
+           AND a.mime_type = 'application/pdf' AND a.file_data IS NOT NULL
+           AND t.deleted_at IS NULL
+         ORDER BY a.created_at DESC
+         LIMIT 1`,
+        [parsed.data.threadId, userId, parsed.data.name]
+      );
+      const data = rows[0]?.file_data as string | undefined;
+      if (!data) {
+        res.status(404).json({ error: MESSAGES.attachmentGone });
+        return;
+      }
+      const { id } = await createPdfDocumentFromBytes(
+        userId,
+        Buffer.from(data, 'base64'),
+        titleOf(cleanFilename(parsed.data.name))
+      );
       res.status(201).json({ id });
     } catch (error) {
       if (!sendUploadError(res, error)) next(error);
