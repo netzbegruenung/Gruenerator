@@ -1,5 +1,5 @@
 import { PDF_CHAT_ORIGIN, PDF_LOCAL_ORIGIN, PDF_YDOC_KEYS } from '@gruenerator/contracts';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import * as Y from 'yjs';
 
 /**
@@ -20,25 +20,30 @@ export function createPdfUndoManager(ydoc: Y.Doc): Y.UndoManager {
 }
 
 export function usePdfUndo(ydoc: Y.Doc | null) {
-  const [manager, setManager] = useState<Y.UndoManager | null>(null);
-  const [flags, setFlags] = useState({ canUndo: false, canRedo: false });
+  // The manager unhooks itself when the doc is destroyed; creating it in render
+  // (not in an effect) keeps StrictMode's effect re-run from killing it.
+  const manager = useMemo(() => (ydoc ? createPdfUndoManager(ydoc) : null), [ydoc]);
 
-  useEffect(() => {
-    if (!ydoc) return;
-    const um = createPdfUndoManager(ydoc);
-    const sync = () =>
-      setFlags({ canUndo: um.undoStack.length > 0, canRedo: um.redoStack.length > 0 });
-    um.on('stack-item-added', sync);
-    um.on('stack-item-popped', sync);
-    um.on('stack-cleared', sync);
-    setManager(um);
-    sync();
-    return () => {
-      um.destroy();
-      setManager(null);
-      setFlags({ canUndo: false, canRedo: false });
-    };
-  }, [ydoc]);
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      if (!manager) return () => {};
+      manager.on('stack-item-added', onChange);
+      manager.on('stack-item-popped', onChange);
+      manager.on('stack-cleared', onChange);
+      return () => {
+        manager.off('stack-item-added', onChange);
+        manager.off('stack-item-popped', onChange);
+        manager.off('stack-cleared', onChange);
+      };
+    },
+    [manager]
+  );
+  const flags = useSyncExternalStore(
+    subscribe,
+    () =>
+      manager ? `${manager.undoStack.length > 0}|${manager.redoStack.length > 0}` : 'false|false',
+    () => 'false|false'
+  );
 
   const undo = useCallback(() => {
     manager?.undo();
@@ -47,5 +52,5 @@ export function usePdfUndo(ydoc: Y.Doc | null) {
     manager?.redo();
   }, [manager]);
 
-  return { undo, redo, ...flags };
+  return { undo, redo, canUndo: flags.startsWith('true'), canRedo: flags.endsWith('|true') };
 }

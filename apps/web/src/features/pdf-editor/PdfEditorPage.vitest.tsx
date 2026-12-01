@@ -6,9 +6,10 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as Y from 'yjs';
 
 import { server } from '../../test/msw-server';
-import { axe, renderWithProviders, screen, waitFor } from '../../test-utils';
+import { act, axe, renderWithProviders, screen, waitFor } from '../../test-utils';
 
-import { seededDoc } from './testFixtures';
+import { transactLocal } from './pdfMutations';
+import { seededDoc, setFieldValue } from './testFixtures';
 
 const toast = vi.hoisted(() => ({ warning: vi.fn(), error: vi.fn() }));
 vi.mock('sonner', () => ({ toast }));
@@ -101,6 +102,61 @@ describe('PdfEditorPage', () => {
         '2 Felder sind nicht im PDF, weil ihre Position noch nicht geprüft ist.'
       )
     );
+  });
+
+  it('undoes and redoes with the keyboard, but not while typing', async () => {
+    serve();
+    const doc = collab.ydoc as Y.Doc;
+    const { user } = renderPage();
+    const undoBtn = await screen.findByRole('button', { name: 'Rückgängig' });
+    expect(undoBtn).toBeDisabled();
+    act(() => transactLocal(doc, () => setFieldValue(doc, 'Anna')));
+    await waitFor(() => expect(undoBtn).toBeEnabled());
+
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    input.focus();
+    await user.keyboard('{Control>}z{/Control}');
+    expect(undoBtn).toBeEnabled();
+    input.remove();
+
+    await user.keyboard('{Control>}z{/Control}');
+    await waitFor(() => expect(undoBtn).toBeDisabled());
+    const redoBtn = screen.getByRole('button', { name: 'Wiederholen' });
+    expect(redoBtn).toBeEnabled();
+    await user.keyboard('{Control>}{Shift>}z{/Shift}{/Control}');
+    await waitFor(() => expect(undoBtn).toBeEnabled());
+    await user.keyboard('{Control>}z{/Control}');
+    await user.keyboard('{Control>}y{/Control}');
+    await waitFor(() => expect(undoBtn).toBeEnabled());
+  });
+
+  it('ignores the keyboard shortcuts for read access', async () => {
+    collab.isReadOnly = true;
+    serve(false);
+    const doc = collab.ydoc as Y.Doc;
+    const { user } = renderPage();
+    await screen.findByText('Lesezugriff');
+    transactLocal(doc, () => setFieldValue(doc, 'Anna'));
+    await user.keyboard('{Control>}z{/Control}');
+    expect(doc.getMap('pdfFieldStates').size).toBe(1);
+  });
+
+  it('renames the document through the docs endpoint', async () => {
+    serve();
+    let body: unknown = null;
+    server.use(
+      http.put('*/api/docs/:id', async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ id: ID, title: 'Neu' });
+      })
+    );
+    const { user } = renderPage();
+    await user.click(await screen.findByText('Antrag'));
+    const input = await screen.findByRole('textbox');
+    await user.clear(input);
+    await user.type(input, 'Neu{Enter}');
+    await waitFor(() => expect(body).toEqual({ title: 'Neu' }));
   });
 
   it('has no axe violations', async () => {

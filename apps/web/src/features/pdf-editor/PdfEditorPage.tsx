@@ -5,11 +5,11 @@ import {
   useDelayedConnectionStatus,
   useSyncGate,
 } from '@gruenerator/collab';
-import { lazyWithRetry } from '@gruenerator/docs';
+import { lazyWithRetry, useUpdateDocument } from '@gruenerator/docs';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { EditorTopBar } from '@gruenerator/shared/components/EditorTopBar';
 import { Skeleton } from '@gruenerator/ui';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiCornerUpLeft, FiCornerUpRight, FiDownload, FiShare2 } from 'react-icons/fi';
 import { useParams } from 'react-router-dom';
@@ -115,6 +115,42 @@ export default function PdfEditorPage() {
   }, [authError]);
 
   const title = meta.data?.title ?? 'PDF';
+  const queryClient = useQueryClient();
+  const { mutateAsync: updateDocument } = useUpdateDocument();
+  const handleTitleChange = useCallback(
+    async (newTitle: string) => {
+      try {
+        await updateDocument({ id, updates: { title: newTitle } });
+      } catch {
+        const { toast } = await import('sonner');
+        toast.error('Titel konnte nicht gespeichert werden');
+      }
+      await queryClient.invalidateQueries({ queryKey: ['pdf-document', id] });
+    },
+    [id, updateDocument, queryClient]
+  );
+
+  // Strg/Cmd+Z, +Umschalt+Z and +Y; never while typing in a field.
+  useEffect(() => {
+    if (readOnly) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const target = e.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
+      ) {
+        return;
+      }
+      const key = e.key.toLowerCase();
+      if (key === 'z' && !e.shiftKey) undo();
+      else if ((key === 'z' && e.shiftKey) || key === 'y') redo();
+      else return;
+      e.preventDefault();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [readOnly, undo, redo]);
   const handleDownload = useCallback(async () => {
     const { toast } = await import('sonner');
     try {
@@ -148,6 +184,8 @@ export default function PdfEditorPage() {
         title={title}
         connectionStatus={connectionStatus}
         onBack={handleBack}
+        editable={!!meta.data?.canWrite}
+        onTitleChange={(t) => void handleTitleChange(t)}
         rightActions={
           <>
             {readOnly && (
