@@ -128,6 +128,19 @@ export function guessMapping(headers: string[]): TableMapping {
   return mapping;
 }
 
+/**
+ * Sieht die Kopfzeile nach einer Aufgabenliste aus? Dann wird eine Tabelle
+ * beim allgemeinen Import ein Board, sonst eine Tabelle. Entscheidend ist eine
+ * Status-/Listen-/Bucket-Spalte oder zwei Aufgabenmerkmale (Fälligkeit,
+ * Zuständige, Erledigt, Labels) — eine Haushaltstabelle hat beides nicht.
+ */
+export function looksLikeTaskList(headers: string[]): boolean {
+  const mapping = guessMapping(headers);
+  if (mapping.status !== null) return true;
+  const taskSignals = [mapping.due, mapping.assignees, mapping.done, mapping.labels];
+  return taskSignals.filter((index) => index !== null).length >= 2;
+}
+
 function cellText(cell: TableCell | undefined): string {
   if (cell == null) return '';
   if (cell instanceof Date) return toLocalDay(cell) ?? '';
@@ -262,17 +275,44 @@ export function decodeText(bytes: Uint8Array): string {
   }
 }
 
+/**
+ * Windows-1252 nimmt jedes Byte an, also wird auch Binärmüll mit `.csv`-Endung
+ * „Text". Steuerzeichen außer Tab und Zeilenumbruch kommen in echten Tabellen
+ * praktisch nicht vor; ab 2 % gilt die Datei als binär.
+ */
+function looksBinary(text: string): boolean {
+  let control = 0;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code === 0) return true;
+    if ((code < 32 && code !== 9 && code !== 10 && code !== 13) || code === 127) control++;
+  }
+  return text.length > 0 && control / text.length > 0.02;
+}
+
 const isZip = (bytes: Uint8Array) => bytes[0] === 0x50 && bytes[1] === 0x4b;
 const isOle = (bytes: Uint8Array) => bytes[0] === 0xd0 && bytes[1] === 0xcf;
 
 /** Erstes Tabellenblatt; die erste nicht leere Zeile ist die Kopfzeile. */
 export async function readTable(bytes: Uint8Array): Promise<ImportTable> {
   const XLSX = await import('xlsx');
-  const workbook =
-    isZip(bytes) || isOle(bytes)
+  const binary = isZip(bytes) || isOle(bytes);
+  const text = binary ? '' : decodeText(bytes);
+  if (!binary && looksBinary(text)) {
+    throw new BoardImportError('Die Datei ist keine Textdatei. Ist sie beschädigt?');
+  }
+  let workbook: ReturnType<typeof XLSX.read>;
+  try {
+    workbook = binary
       ? XLSX.read(bytes, { type: 'array', cellDates: true })
       : // `raw`: Werte bleiben Text, sonst macht SheetJS aus „1.12." eine Zahl.
-        XLSX.read(decodeText(bytes), { type: 'string', raw: true });
+        XLSX.read(text, { type: 'string', raw: true });
+  } catch {
+    // SheetJS meldet englisch und technisch („Unsupported ZIP encryption").
+    throw new BoardImportError(
+      'Die Tabelle konnte nicht gelesen werden. Ist die Datei beschädigt?'
+    );
+  }
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
   if (!sheet) throw new BoardImportError('Die Datei enthält keine Tabelle.');
   const matrix = XLSX.utils.sheet_to_json<TableCell[]>(sheet, {

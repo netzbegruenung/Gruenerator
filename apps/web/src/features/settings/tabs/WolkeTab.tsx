@@ -6,19 +6,16 @@ import {
   wolkeKeys,
 } from '@gruenerator/wolke';
 import { type QueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 
 import { SettingsList } from '../components/SettingsListRow';
 import SettingsSection from '../components/SettingsSection';
 import { SettingsCardsSkeleton } from '../components/SettingsSkeleton';
-import { useSettingsDialogStore } from '../settingsDialogStore';
 
 import SharedWolkeConnectionCard from '@/features/wolke/components/SharedWolkeConnectionCard';
 import WolkeAddForm from '@/features/wolke/components/WolkeAddForm';
 import WolkeConnectionCard from '@/features/wolke/components/WolkeConnectionCard';
 import WolkeSetupWizard from '@/features/wolke/components/WolkeSetupWizard';
-
-const LazyBoardImportDialog = lazy(() => import('@/features/boards/transfer/BoardImportDialog'));
 
 const onSuccess = (message: string) => toast.success(message);
 const onError = (message: string) => toast.error(message);
@@ -38,8 +35,6 @@ const WolkeTab = () => {
   const { data: sharedWithMe = [] } = useSharedWithMeLinks();
   const [showWizard, setShowWizard] = useState(false);
   const [showManualForm, setShowManualForm] = useState(false);
-  const [showBoardImport, setShowBoardImport] = useState(false);
-  const closeSettings = useSettingsDialogStore((s) => s.close);
 
   const hasLinks = !isLoading && shareLinks.length > 0;
   const hasSharedWithMe = sharedWithMe.length > 0;
@@ -158,26 +153,6 @@ const WolkeTab = () => {
           </SettingsList>
         </SettingsSection>
       )}
-
-      <SettingsSection
-        title="Boards importieren"
-        description="Ein Board aus Trello, Nextcloud Deck oder Wekan (JSON-Export) oder aus einer Tabelle von Asana, Jira, Planner & Co. (CSV, Excel) als Grünerator-Board übernehmen."
-        aside={
-          <Button type="button" variant="ghost" size="sm" onClick={() => setShowBoardImport(true)}>
-            Board importieren
-          </Button>
-        }
-      >
-        {showBoardImport && (
-          <Suspense fallback={null}>
-            <LazyBoardImportDialog
-              open={showBoardImport}
-              onOpenChange={setShowBoardImport}
-              onImported={closeSettings}
-            />
-          </Suspense>
-        )}
-      </SettingsSection>
     </div>
   );
 };
