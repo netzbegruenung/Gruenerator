@@ -31,7 +31,9 @@ minimumReleaseAgeExclude:
   # own package (Movm/ggraphic#229, a new dependency of editor alpha.19): editor alpha.19,
   # editor-chrome alpha.0 and schema alpha.7 published 2026-11-25 00:02 UTC. Inert from
   # 2026-11-28 00:05 UTC, remove then.
-  - '@ggraphic/editor@0.1.0-alpha.19'
+  # Whiteboard board surface (`@ggraphic/editor/board`, editor alpha.20) published 2026-12-01
+  # 19:05 UTC. Inert from 2026-12-04 19:10 UTC, remove then.
+  - '@ggraphic/editor@0.1.0-alpha.20'
   - '@ggraphic/editor-chrome@0.1.0-alpha.0'
   - '@ggraphic/schema@0.1.0-alpha.7'
   # GHSA-ghv9-86vm-4v8m (cross-spawn, critical, Windows only) fails the `pnpm audit`

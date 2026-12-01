@@ -98,7 +98,7 @@
   },
   "dependencies": {
     "@ggraphic/core": "0.1.0-alpha.7",
-    "@ggraphic/editor": "0.1.0-alpha.19",
+    "@ggraphic/editor": "0.1.0-alpha.20",
     "@ggraphic/schema": "0.1.0-alpha.7",
     "@gruenerator/contracts": "workspace:*",
     "@gruenerator/shared": "workspace:*",

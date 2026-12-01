@@ -7,6 +7,7 @@
 
 import { describeCanvasElements, buildIllustrationCapability } from '@ggraphic/editor/ai';
 import {
+  type BaseCanvasState,
   createAssetActions,
   createIconActions,
   createChartActions,
@@ -69,9 +70,9 @@ import { chatTab, createCommonSectionEntries, toolsTab, uploadsTab } from './com
 import { ADDITIONAL_TEXT_DEFAULTS } from './dreizeilen.constants';
 import { createBalkenActions } from './factory/balkenActions';
 
+import type { BalkenInstance } from '../utils/balkenUtils';
 import type { SharepicAiCapabilities } from './aiCapabilities';
 import type { DreizeilenFullState, DreizeilenFullActions } from './dreizeilen.types';
-import type { BalkenInstance } from '../utils/balkenUtils';
 
 // ============================================================================
 // CONSTANTS
@@ -224,7 +225,10 @@ function describeDreizeilen(state: DreizeilenFullState): CanvasAiSnapshot {
     ...snapshot,
     elementsSummary: [
       ...balken,
-      ...describeCanvasElements(state).filter((e) => e.id !== PRIMARY_BALKEN_ID),
+      // Cast: the state has no whiteboard lists (see `BoardListState`), which `BaseCanvasState` names.
+      ...describeCanvasElements(state as unknown as BaseCanvasState).filter(
+        (e) => e.id !== PRIMARY_BALKEN_ID
+      ),
     ],
   };
 }
