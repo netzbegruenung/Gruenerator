@@ -60,6 +60,21 @@ describe('renameArtifact', () => {
     expect(useArtifactLiveStore.getState().activeArtifact?.title).toBe('Neu');
   });
 
+  it('PATCHes a chat deck (canvas subtype) and updates its title in panel and history', async () => {
+    const deck = { ...docArtifact, id: 'document-c1', documentId: 'c1', subtype: 'canvas' };
+    useArtifactLiveStore.getState().setActiveArtifact(deck);
+    const fetch = useFetch(200);
+    const ok = await renameArtifact({ kind: 'canvas', canvasId: 'c1', title: 'Alt' }, 'Neu');
+    expect(ok).toBe(true);
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/canvas/c1',
+      expect.objectContaining({ method: 'PATCH' })
+    );
+    expect(useArtifactLiveStore.getState().activeArtifact?.title).toBe('Neu');
+    const entry = useArtifactLiveStore.getState().history[0];
+    expect(entry.kind === 'artifact' && entry.artifact.title).toBe('Neu');
+  });
+
   it('sends nothing for a blank title', async () => {
     const fetch = useFetch(200);
     expect(await renameArtifact({ kind: 'document', documentId: 'd1', title: 'Alt' }, '   ')).toBe(
