@@ -317,3 +317,44 @@ describe('Exportieren und Link kopieren', () => {
     });
   });
 });
+
+describe('stale card title', () => {
+  const card = (subtype: string) =>
+    useArtifactLiveStore.getState().setActiveArtifact({
+      id: 'document-abc',
+      type: 'document',
+      subtype,
+      title: 'Alt',
+      url: '/office/abc',
+      documentId: 'abc',
+    });
+
+  it('replaces the card title with the current one, in panel and history', async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ title: 'Neu' })));
+    useChatConfigStore.setState({ fetch });
+    card('docs');
+    render(<ArtifactPanel />);
+    await waitFor(() => expect(useArtifactLiveStore.getState().activeArtifact?.title).toBe('Neu'));
+    const entry = useArtifactLiveStore.getState().history[0];
+    expect(entry.kind === 'artifact' && entry.artifact.title).toBe('Neu');
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0][0]).toBe('/api/docs/abc');
+  });
+
+  it('keeps the card title when the request fails', async () => {
+    const fetch = vi.fn(async () => new Response('{}', { status: 500 }));
+    useChatConfigStore.setState({ fetch });
+    card('docs');
+    render(<ArtifactPanel />);
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    expect(useArtifactLiveStore.getState().activeArtifact?.title).toBe('Alt');
+  });
+
+  it('makes no request for a pdf', () => {
+    const fetch = vi.fn(async () => new Response('{}', { status: 404 }));
+    useChatConfigStore.setState({ fetch });
+    card('pdf');
+    render(<ArtifactPanel />);
+    expect(fetch.mock.calls.filter(([url]) => String(url).startsWith('/api/docs/'))).toEqual([]);
+  });
+});

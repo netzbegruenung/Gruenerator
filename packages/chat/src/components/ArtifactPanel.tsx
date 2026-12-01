@@ -15,6 +15,7 @@ import { notifyError } from '../lib/notify';
 import { useArtifactLiveStore } from '../stores/artifactLiveStore';
 import { useChatConfigStore } from '../stores/chatConfigStore';
 
+import { refreshDocumentTitle } from './artifact-panel/artifactActions';
 import { ArtifactPanelHeader } from './artifact-panel/ArtifactPanelHeader';
 import { useArtifactSwitcherMenu } from './artifact-panel/ArtifactSwitcherMenu';
 import { openPdfInNewTab } from './artifact-panel/openPdfInNewTab';
@@ -188,6 +189,15 @@ export function ArtifactPanel({
     };
     documentIframeRef.current?.contentWindow?.postMessage(command, window.location.origin);
   }, []);
+
+  // The card's title may predate a rename: read the current one once per document.
+  const activeSubtype = active?.type === 'document' ? active.subtype : null;
+  useEffect(() => {
+    if (!activeDocumentId || activeSubtype === null) return;
+    const kind = subtypeToArtifactKind(activeSubtype);
+    if ((kind !== 'doc' && kind !== 'sheet') || activeSubtype === 'canvas') return;
+    void refreshDocumentTitle(activeDocumentId);
+  }, [activeDocumentId, activeSubtype]);
 
   // After a rename the editor in the iframe still holds the old title (and names
   // its export files after it): tell it to re-read. Fires on title changes of
