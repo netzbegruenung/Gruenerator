@@ -699,3 +699,41 @@ export async function addRowsToBoard(
   _log.info(`Added ${rows.length} rows to board ${boardId}`);
   doc.destroy();
 }
+
+/**
+ * Copies a whiteboard's ggraphic document (`pagesById` + `meta`) into a fresh Y.Doc for
+ * `targetId`. Nested Yjs types are cloned structurally (so structured v4 state maps survive);
+ * the legacy Excalidraw root `elements` is deliberately left behind. Persisted the same way
+ * `addRowsToBoard` writes: one gzipped full-state row in `yjs_document_updates`.
+ */
+export async function duplicateWhiteboardDoc(sourceId: string, targetId: string): Promise<void> {
+  const source = await loadBoardYjsDoc(sourceId);
+  // Never opened: nothing to copy, the editor seeds the new whiteboard after first sync.
+  if (!source) return;
+
+  const copy = new Y.Doc();
+  // Root names of the ggraphic document (`YDOC_KEYS.pagesById` / `.meta` in @ggraphic/core).
+  for (const key of ['pagesById', 'meta']) {
+    if (!source.share.has(key)) continue;
+    const to = copy.getMap<unknown>(key);
+    copy.transact(() => {
+      for (const [k, v] of source.getMap<unknown>(key).entries()) {
+        to.set(k, v instanceof Y.AbstractType ? v.clone() : v);
+      }
+    });
+  }
+
+  const compressed = await gzipAsync(Buffer.from(Y.encodeStateAsUpdate(copy)));
+  const db = getPostgresInstance();
+  await db.query(
+    `INSERT INTO yjs_document_updates (document_id, update_data, created_at)
+     VALUES ($1, $2, CURRENT_TIMESTAMP)
+     ON CONFLICT (document_id) DO UPDATE
+       SET update_data = EXCLUDED.update_data, created_at = EXCLUDED.created_at`,
+    [targetId, compressed]
+  );
+
+  _log.info(`Duplicated whiteboard ${sourceId} to ${targetId}`);
+  source.destroy();
+  copy.destroy();
+}
