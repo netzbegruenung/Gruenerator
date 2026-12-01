@@ -688,9 +688,10 @@ export async function streamAgenticResponse(
       // No output cap (OpenWebUI-style): the model window is the backstop.
       // The old 4000-token floor truncated think-lane answers mid-sentence.
       //
-      // The auto policy grades a reasoning strength for every turn, and until
-      // now the loop resolved it and then dropped it: no phase ever sent the
-      // option that actually switches thinking on.
+      // Thinking in the loop is a Mistral-only switch: the option reaches only
+      // Mistral clients. Gemma in the loop never thinks, deliberately —
+      // `meliousFetch` pins `reasoning_effort: 'none'`, and #5494 measured no
+      // quality gain for 15–25 s per turn (see `ReasoningSetting`).
       //
       // `promptCacheKey` keeps the thread's turns on one Mistral prompt cache
       // (cached input is billed at 10 %). Ignored by every non-Mistral client.
