@@ -279,8 +279,10 @@ export default function PdfEditorPage() {
                 ))}
               </div>
             )}
+            {/* Hidden on phones like in the document editor: the mode toggle and the icon
+                buttons otherwise cover the back button and the title of a 400 px bar. */}
             {!readOnly && (
-              <span className="flex items-center gap-1">
+              <span className="flex items-center gap-1 max-sm:hidden">
                 <button
                   type="button"
                   className="glass-btn"
