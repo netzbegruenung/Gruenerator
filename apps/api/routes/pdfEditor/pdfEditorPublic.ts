@@ -3,7 +3,7 @@
  * `/api/pdf-documents/public` WITHOUT auth, before the authenticated `/api/pdf-documents`
  * mount. Every handler goes through `loadPublicPdf`; anything that is not a public, live pdf
  * is a 404 (private, trashed, other subtype and malformed ids look the same). GET only, no
- * comments — guests see and download the document, nothing else.
+ * comments — guests get the title and the rendered export, nothing else.
  */
 import express, {
   type NextFunction,
@@ -15,7 +15,7 @@ import express, {
 import { getPublicPdfDocument } from '../../services/pdfEditor/pdfDocumentRepository.js';
 import { isUuid } from '../../utils/params.js';
 
-import { sendImage, sendPdfExport, sendSource } from './pdfEditorFiles.js';
+import { sendPublicPdfExport } from './pdfEditorFiles.js';
 
 const NOT_FOUND = { error: 'PDF nicht gefunden.' } as const;
 
@@ -46,40 +46,17 @@ export const pdfEditorPublicRouter = express.Router();
 pdfEditorPublicRouter.get('/:id', loadPublicPdf, (_req: Request, res: Response) => {
   const doc = publicPdfOf(res);
   res.setHeader('Cache-Control', 'private, no-cache');
-  res.json({ title: doc.title, sources: doc.sources, canWrite: false });
+  res.json({ title: doc.title });
 });
 
-pdfEditorPublicRouter.get(
-  '/:id/sources/:sourceId',
-  loadPublicPdf,
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      await sendSource(res, publicPdfOf(res), String(req.params.sourceId));
-    } catch (error) {
-      next(error);
-    }
-  }
-);
-
-pdfEditorPublicRouter.get(
-  '/:id/images/:imageId',
-  loadPublicPdf,
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      await sendImage(res, publicPdfOf(res), String(req.params.imageId));
-    } catch (error) {
-      next(error);
-    }
-  }
-);
-
-// Never with comments, whatever the query string says.
+// Guests get only the rendered export (redaction burned in, no comments, whatever the query
+// says) — never source bytes, stored images or the Yjs state.
 pdfEditorPublicRouter.get(
   '/:id/export',
   loadPublicPdf,
   async (_req: Request, res: Response, next: NextFunction) => {
     try {
-      await sendPdfExport(res, publicPdfOf(res), false);
+      await sendPublicPdfExport(res, publicPdfOf(res));
     } catch (error) {
       next(error);
     }

@@ -7,7 +7,6 @@ import { platformFetch } from '../../utils/platformFetch';
 import { screenDeltaToPage, type PdfPageView } from './geometry';
 import { itemBounds, ITEM_KIND_LABEL } from './itemBounds';
 import { removeItem, translateItem, updateItem, type PdfItemPatch } from './mutations/items';
-import { pdfApiPath } from './pdfApiPath';
 import { usePdfItemUiStore } from './pdfItemUiStore';
 import { usePdfRemoteStore } from './pdfRemoteStore';
 import { usePdfUiStore } from './pdfUiStore';
@@ -30,18 +29,14 @@ const DRAG_THRESHOLD = 3;
 const imageUrls = new Map<string, Promise<string | null>>();
 
 /** Fetches a stored image with the app's authenticated fetch and shows it as a blob URL. */
-function useImageUrl(
-  documentId: string | undefined,
-  imageId: string,
-  guest: boolean
-): string | null {
+function useImageUrl(documentId: string | undefined, imageId: string): string | null {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     if (!documentId || typeof URL.createObjectURL !== 'function') return;
-    const key = `${guest ? 'public/' : ''}${documentId}/${imageId}`;
+    const key = `${documentId}/${imageId}`;
     let promise = imageUrls.get(key);
     if (!promise) {
-      promise = platformFetch(`${pdfApiPath(documentId, guest)}/images/${imageId}`, {
+      promise = platformFetch(`/api/pdf-documents/${documentId}/images/${imageId}`, {
         credentials: 'include',
       })
         .then(async (res) => (res.ok ? URL.createObjectURL(await res.blob()) : null))
@@ -53,20 +48,18 @@ function useImageUrl(
     return () => {
       live = false;
     };
-  }, [documentId, imageId, guest]);
+  }, [documentId, imageId]);
   return url;
 }
 
 function ItemImage({
   item,
   documentId,
-  guest,
 }: {
   item: Extract<PdfItem, { type: 'image' }>;
   documentId?: string;
-  guest: boolean;
 }) {
-  const url = useImageUrl(documentId, item.imageId, guest);
+  const url = useImageUrl(documentId, item.imageId);
   if (!url) return null;
   return (
     <img
@@ -140,13 +133,11 @@ function ItemBody({
   bounds,
   scale,
   documentId,
-  guest,
 }: {
   item: PdfItem;
   bounds: PdfBox;
   scale: number;
   documentId?: string;
-  guest: boolean;
 }) {
   switch (item.type) {
     case 'text':
@@ -167,7 +158,7 @@ function ItemBody({
     case 'shape':
       return <ShapeSvg item={item} scale={scale} />;
     case 'image':
-      return <ItemImage item={item} documentId={documentId} guest={guest} />;
+      return <ItemImage item={item} documentId={documentId} />;
     case 'highlight':
       return (
         <svg
@@ -459,13 +450,7 @@ function PdfItemView({
         ) : (
           <>
             <div className="pdfe-item-body" aria-hidden="true">
-              <ItemBody
-                item={shown}
-                bounds={bounds}
-                scale={scale}
-                documentId={documentId}
-                guest={ctx.guest === true}
-              />
+              <ItemBody item={shown} bounds={bounds} scale={scale} documentId={documentId} />
             </div>
             <button
               type="button"

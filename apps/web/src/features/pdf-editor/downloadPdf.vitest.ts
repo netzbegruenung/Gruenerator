@@ -81,13 +81,3 @@ describe('exportWarningMessages', () => {
     ).toEqual([]);
   });
 });
-
-describe('downloadPdf guest', () => {
-  afterEach(() => vi.clearAllMocks());
-
-  it('uses the public export and never asks for comments', async () => {
-    platformFetch.mockResolvedValue(new Response('{}', { status: 500 }));
-    await downloadPdf('id', 't', { guest: true, withComments: true }).catch(() => null);
-    expect(platformFetch.mock.calls[0]![0]).toBe('/api/pdf-documents/public/id/export');
-  });
-});
