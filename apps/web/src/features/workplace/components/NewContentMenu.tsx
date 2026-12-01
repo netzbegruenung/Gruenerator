@@ -54,6 +54,13 @@ function NewContentMenuInner() {
     return [
       ...office,
       {
+        id: 'whiteboard',
+        title: 'Neues Whiteboard',
+        description: 'Freie Fläche für Ideen & Skizzen',
+        icon: getIcon('navigation', 'boards')!,
+        onSelect: () => createBlankBoard('whiteboard'),
+      },
+      {
         id: 'wissen',
         title: 'Notebook',
         description: 'Eigene Quellen sammeln & befragen',
