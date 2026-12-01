@@ -227,6 +227,7 @@ async function photoThread(stored: boolean): Promise<string> {
       documentId: null,
       summary: 'Ein Platz mit Weiher und Bäumen.',
       hasFileData: stored,
+      pdfFillable: false,
       createdAt: new Date(),
     },
   ];

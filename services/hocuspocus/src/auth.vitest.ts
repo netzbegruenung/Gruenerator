@@ -119,6 +119,23 @@ describe('AuthService — guest access', () => {
     expect(res.readOnly).toBe(true);
   });
 
+  it.each(['viewer', 'editor', null])(
+    'refuses guests on a public pdf document (share_permission %s)',
+    async (share_permission) => {
+      const { db } = makeDb({ doc: publicDoc({ document_subtype: 'pdf', share_permission }) });
+      const res = await new AuthService({ db, redis }).authenticateConnection(guest(DOC));
+      expect(res.authenticated).toBe(false);
+    }
+  );
+
+  it('denies guests on a private pdf document', async () => {
+    const { db } = makeDb({
+      doc: publicDoc({ document_subtype: 'pdf', is_public: false, share_mode: 'private' }),
+    });
+    const res = await new AuthService({ db, redis }).authenticateConnection(guest(DOC));
+    expect(res.authenticated).toBe(false);
+  });
+
   it('denies guests on a private document', async () => {
     const { db } = makeDb({
       doc: publicDoc({ is_public: false, share_mode: 'private' }),

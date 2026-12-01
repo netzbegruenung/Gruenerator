@@ -52,6 +52,7 @@ export {
   explainablesContract,
   publicExplainablesContract,
   podcastsContract,
+  pdfEditorContract,
   videoAiContract,
   sharesContract,
   sharesReadContract,
@@ -297,3 +298,4 @@ export * from './stickers/profilbildAssets.js';
 export * from './stickers/savedProfilbildSticker.js';
 export * from './canvasPalette.js';
 export * from './studioAssets/labels.js';
+export * from './schemas/pdfEditor.js';

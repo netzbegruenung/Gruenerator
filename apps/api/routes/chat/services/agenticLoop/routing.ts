@@ -509,10 +509,11 @@ const SURFACE_BY_EDIT_TOOL_KEY: Readonly<Record<EditorEditToolKey, EditorSurface
   edit_current_presentation: 'presentation',
   edit_current_board: 'board',
   edit_current_canvas: 'canvas',
+  edit_current_pdf: 'pdf',
 };
 
 /**
- * The three surfaces that carry their open target in `currentDocument`. The
+ * The four surfaces that carry their open target in `currentDocument`. The
  * turn plan's edit target and the classifier's doc fast path both key on
  * "any of these", never on `edit_current_doc` alone (#3438).
  */
@@ -520,6 +521,7 @@ export const DOCUMENT_CONTEXT_EDIT_KEYS = [
   'edit_current_doc',
   'edit_current_sheet',
   'edit_current_presentation',
+  'edit_current_pdf',
 ] as const satisfies readonly EditorEditToolKey[];
 
 export function hasDocumentContextEditTool(
@@ -737,7 +739,7 @@ export function threadWorksOnSharepic(
  * the OPEN artifact inside the agentic loop (see editorTools). Distinct from
  * {@link CompoundGenerationKind} (which is about spawning a NEW artifact).
  */
-export type EditorSurfaceKind = 'doc' | 'sheet' | 'presentation' | 'board' | 'canvas';
+export type EditorSurfaceKind = 'doc' | 'sheet' | 'presentation' | 'board' | 'canvas' | 'pdf';
 
 /**
  * The German noun each surface's artefact is called, with its gender — every
@@ -758,6 +760,7 @@ export const EDITOR_SURFACE_NOUNS: Readonly<
   presentation: { noun: 'Präsentation', gender: 'f' },
   board: { noun: 'Board', gender: 'n' },
   canvas: { noun: 'Sharepic', gender: 'n' },
+  pdf: { noun: 'PDF', gender: 'n' },
 };
 
 const EDITOR_AGENT_KIND: ReadonlyArray<readonly [string, EditorSurfaceKind]> = [
@@ -766,6 +769,7 @@ const EDITOR_AGENT_KIND: ReadonlyArray<readonly [string, EditorSurfaceKind]> = [
   ['gruenerator-boards-editor', 'board'],
   ['gruenerator-sharepic-editor', 'canvas'],
   ['gruenerator-docs-editor', 'doc'],
+  ['gruenerator-pdf-editor', 'pdf'],
 ];
 
 /**
@@ -814,6 +818,7 @@ export const TOOL_EDIT_SURFACES: ReadonlySet<EditorSurfaceKind> = new Set([
   'presentation',
   'board',
   'canvas',
+  'pdf',
 ]);
 
 export interface EditToolLoopInput {

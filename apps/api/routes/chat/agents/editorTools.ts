@@ -9,7 +9,7 @@
  *
  * TWO strategies, and the difference is who composes the change:
  *
- *  - `plan-and-send` (sheet/presentation/board/canvas): `execute` calls the
+ *  - `plan-and-send` (sheet/presentation/board/canvas/pdf): `execute` calls the
  *    per-surface op-planning core (Mistral-Medium prompt, unchanged) with the
  *    loop's gathered sources as reference material, emits an
  *    `editor_operations` SSE event carrying the typed ops, and returns a lean
@@ -59,6 +59,7 @@ import { type SourceRegistry } from '../services/agenticLoop/sourceRegistry.js';
 import { editToolNameFor } from '../services/agenticLoop/types.js';
 import { emitEditorOperations, planEditorOps, type EditorOp } from '../services/editorOpsCore.js';
 import { orderText } from '../services/orderText.js';
+import { generatePdfFieldOperations, parsePdfFieldLines } from '../services/pdfFieldFill.js';
 import { paintersFor } from '../services/sharepicCreatorVariant.js';
 import { type SSEWriter } from '../services/sseHelpers.js';
 import { buildPriorTurnReference, EDIT_REFERENCE_CHAR_CAP } from '../streamStages/editReference.js';
@@ -271,6 +272,22 @@ const EDIT_SURFACE_SPECS: Record<EditorSurfaceKind, EditSurfaceSpec> = {
       if (!result.ok) throw new Error(result.error);
       return { operations: result.operations, label: result.title };
     },
+  },
+  pdf: {
+    strategy: 'plan-and-send',
+    description:
+      'Fülle Formularfelder des aktuell geöffneten PDFs aus. Die Werte erscheinen im PDF-Editor, die Person prüft sie dort; Felder, deren Position nur erkannt wurde, bleiben zur Prüfung markiert. Der Formularfelder-Abschnitt im PDF-Kontext listet die Felder mit Id, Bezeichnung und aktuellem Wert. Nutze dies, nachdem du – falls nötig – recherchiert hast. Beschreibe im "instruction"-Feld genau, welche Felder welchen Wert bekommen sollen. Erfinde keine persönlichen Daten.',
+    getTarget: (state) => (state.currentDocument ? { id: state.currentDocument.id } : null),
+    planOperations: ({ instruction, state, appliedNote, referenceContent }) =>
+      generatePdfFieldOperations({
+        userPrompt: instruction,
+        // The markdown stays untouched: its LAST heading is the field list. The
+        // applied-ops note rides with the reference material instead.
+        pdfContext: state.currentDocument?.markdown ?? '',
+        referenceContent: appliedNote
+          ? `${referenceContent ?? ''}${appliedNote}`
+          : referenceContent,
+      }),
   },
 };
 
@@ -527,6 +544,13 @@ export function makeEditArtifactTool(ctx: EditorToolCtx): Tool | null {
         return { ok: true, dispatched: true, note: dispatched.note };
       }
 
+      if (
+        kind === 'pdf' &&
+        parsePdfFieldLines(ctx.state.currentDocument?.markdown ?? '').length === 0
+      ) {
+        return { ok: true, operationCount: 0, note: 'Dieses PDF hat keine Formularfelder.' };
+      }
+
       const appliedNote =
         ctx.appliedOpsLog.length > 0
           ? `\n\nBEREITS IN DIESEM TURN ANGEWENDET (plane darauf aufbauend, wiederhole diese Änderungen nicht):\n- ${ctx.appliedOpsLog.join('\n- ')}`
@@ -579,7 +603,14 @@ export function makeEditArtifactTool(ctx: EditorToolCtx): Tool | null {
       const summary = plannerLabel.value ?? planned.summary;
       const applied =
         plannerLabel.value != null ? `${plannerLabel.value} — ${planned.summary}` : planned.summary;
-      ctx.appliedOpsLog.push(`${operations.length} Op(s): ${applied}`);
+      ctx.appliedOpsLog.push(
+        kind === 'pdf'
+          ? `Felder ausgefüllt: ${operations.map((op) => ('fieldId' in op ? String(op.fieldId) : '')).join(', ')} — nicht erneut füllen`
+          : `${operations.length} Op(s): ${applied}`
+      );
+      if (kind === 'pdf') {
+        ctx.state.editorFieldFillCount = (ctx.state.editorFieldFillCount ?? 0) + operations.length;
+      }
       // Surface a human edit summary onto shared state so the synth prompt makes
       // the model confirm the change (not write empty text or a false refusal).
       const editNote = `${operations.length} Änderung${operations.length === 1 ? '' : 'en'} ${anDer} ${artefact.noun} (${summary})`;

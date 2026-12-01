@@ -18,7 +18,10 @@ import fontkit from '@cantoo/fontkit';
 
 import { createLogger } from '../../utils/logger.js';
 
-import type { PDFDocument, PDFFont } from '@cantoo/pdf-lib';
+import { fieldLabel, nearestLabel, type LabelText } from './fieldLabel.js';
+import { readPage, type PdfjsModule } from './pdfAnchors.js';
+
+import type { PDFDocument, PDFField, PDFFont } from '@cantoo/pdf-lib';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -28,6 +31,8 @@ type PdfFormFieldType = 'text' | 'checkbox' | 'radio' | 'dropdown' | 'optionlist
 
 export interface PdfFormField {
   name: string;
+  /** Readable label: `/TU`, else the nearest printed text, else the prettified name. */
+  label: string;
   type: PdfFormFieldType;
   /** Whether the field has a widget that can actually SHOW a value: a non-zero
    *  rectangle that is not flagged hidden.
@@ -44,6 +49,17 @@ export interface PdfFormField {
   /** Current content, so the model can tell "already filled" from "empty". */
   value: string | null;
   readOnly: boolean;
+  /** Visible widgets (non-degenerate, not hidden) in PDF points, origin
+   *  top-left within the page's MediaBox. `page` is 0-based. */
+  widgets: PdfFormWidget[];
+}
+
+export interface PdfFormWidget {
+  page: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 export interface FillResult {
@@ -106,6 +122,87 @@ async function isRenderable(field: { getName(): string }): Promise<boolean> {
   });
 }
 
+/** Visible widget boxes of a field, top-left origin, with 0-based page index. */
+async function readWidgets(pdfDoc: PDFDocument, field: unknown): Promise<PdfFormWidget[]> {
+  const { PDFName, PDFArray, PDFNumber } = await import('@cantoo/pdf-lib');
+  const widgets = (field as PDFField).acroField.getWidgets();
+  const pages = pdfDoc.getPages();
+  const result: PdfFormWidget[] = [];
+
+  for (const w of widgets) {
+    const rectObj = w.dict.get(PDFName.of('Rect'));
+    if (!(rectObj instanceof PDFArray)) continue;
+    const n = rectObj.asArray().map((o) => (o instanceof PDFNumber ? o.asNumber() : Number.NaN));
+    if (n.length < 4 || n.some(Number.isNaN)) continue;
+    const x1 = Math.min(n[0], n[2]);
+    const x2 = Math.max(n[0], n[2]);
+    const y1 = Math.min(n[1], n[3]);
+    const y2 = Math.max(n[1], n[3]);
+    if ((x2 - x1) * (y2 - y1) === 0) continue;
+    if ((Number(w.dict.get(PDFName.of('F')) ?? 0) & ANNOT_HIDDEN) !== 0) continue;
+
+    // Page: the widget's /P, else the page whose /Annots lists it.
+    const pRef = w.P();
+    let pageIndex = pages.findIndex((p) => p.ref === pRef);
+    if (pageIndex < 0) {
+      pageIndex = pages.findIndex((p) => {
+        const annots = p.node.Annots();
+        return annots?.asArray().some((a) => pdfDoc.context.lookup(a) === w.dict) ?? false;
+      });
+    }
+    if (pageIndex < 0) continue;
+
+    const mb = pages[pageIndex].getMediaBox();
+    result.push({
+      page: pageIndex,
+      x: x1 - mb.x,
+      y: mb.y + mb.height - y2,
+      w: x2 - x1,
+      h: y2 - y1,
+    });
+  }
+  return result;
+}
+
+/** The field's `/TU` (alternate name / tooltip), or null. */
+async function readAlternateName(field: unknown): Promise<string | null> {
+  const { PDFName, PDFString, PDFHexString } = await import('@cantoo/pdf-lib');
+  const tu = (field as PDFField).acroField.dict.lookup(PDFName.of('TU'));
+  if (tu instanceof PDFString || tu instanceof PDFHexString) return tu.decodeText();
+  return null;
+}
+
+/** Page text (top-left origin) per 0-based page index, only for pages that have widgets. */
+async function readLabelText(
+  bytes: Buffer,
+  pageIndexes: Set<number>
+): Promise<Map<number, LabelText[]>> {
+  const result = new Map<number, LabelText[]>();
+  if (pageIndexes.size === 0) return result;
+  try {
+    const pdfjs = (await import('pdfjs-dist/legacy/build/pdf.mjs')) as unknown as PdfjsModule;
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(bytes), useSystemFonts: true })
+      .promise;
+    for (const index of pageIndexes) {
+      if (index + 1 > doc.numPages) continue;
+      const geo = await readPage(pdfjs, doc, index + 1);
+      result.set(
+        index,
+        geo.items.map((i) => ({
+          str: i.str,
+          x: i.x,
+          y: geo.height - i.y,
+          width: i.width,
+          height: i.height,
+        }))
+      );
+    }
+  } catch (error) {
+    log.warn(`[pdfForm] Reading label text failed, using field names: ${String(error)}`);
+  }
+  return result;
+}
+
 async function loadDocument(bytes: Buffer): Promise<PDFDocument> {
   const { PDFDocument } = await import('@cantoo/pdf-lib');
   // Many real-world forms are flagged encrypted with an empty owner password;
@@ -123,11 +220,13 @@ export async function readFormFields(bytes: Buffer): Promise<PdfFormField[]> {
   const pdfDoc = await loadDocument(bytes);
   const form = pdfDoc.getForm();
 
-  return await Promise.all(
-    form.getFields().map(async (field): Promise<PdfFormField> => {
+  const fields = form.getFields();
+  const base = await Promise.all(
+    fields.map(async (field): Promise<Omit<PdfFormField, 'label'>> => {
       const name = field.getName();
       const readOnly = field.isReadOnly();
       const renderable = await isRenderable(field);
+      const widgets = await readWidgets(pdfDoc, field);
 
       if (field instanceof PDFTextField) {
         return {
@@ -137,6 +236,7 @@ export async function readFormFields(bytes: Buffer): Promise<PdfFormField[]> {
           options: [],
           value: field.getText() ?? null,
           readOnly,
+          widgets,
         };
       }
       if (field instanceof PDFCheckBox) {
@@ -147,6 +247,7 @@ export async function readFormFields(bytes: Buffer): Promise<PdfFormField[]> {
           options: [],
           value: field.isChecked() ? 'true' : 'false',
           readOnly,
+          widgets,
         };
       }
       if (field instanceof PDFRadioGroup) {
@@ -157,6 +258,7 @@ export async function readFormFields(bytes: Buffer): Promise<PdfFormField[]> {
           options: field.getOptions(),
           value: field.getSelected() ?? null,
           readOnly,
+          widgets,
         };
       }
       if (field instanceof PDFDropdown) {
@@ -167,6 +269,7 @@ export async function readFormFields(bytes: Buffer): Promise<PdfFormField[]> {
           options: field.getOptions(),
           value: field.getSelected()[0] ?? null,
           readOnly,
+          widgets,
         };
       }
       if (field instanceof PDFOptionList) {
@@ -177,13 +280,41 @@ export async function readFormFields(bytes: Buffer): Promise<PdfFormField[]> {
           options: field.getOptions(),
           value: field.getSelected()[0] ?? null,
           readOnly,
+          widgets,
         };
       }
       // Signature fields and anything exotic: listed so the model sees the full
       // form, but not fillable.
-      return { name, type: 'text', renderable: false, options: [], value: null, readOnly: true };
+      return {
+        name,
+        type: 'text',
+        renderable: false,
+        options: [],
+        value: null,
+        readOnly: true,
+        widgets,
+      };
     })
   );
+
+  const alternates = await Promise.all(fields.map((f) => readAlternateName(f)));
+  const needText = new Set<number>();
+  base.forEach((f, i) => {
+    if (!alternates[i] && f.widgets.length > 0) needText.add(f.widgets[0].page);
+  });
+  const texts = await readLabelText(bytes, needText);
+
+  return base.map((f, i) => {
+    const widget = f.widgets[0];
+    return {
+      ...f,
+      label: fieldLabel({
+        name: f.name,
+        alternateName: alternates[i],
+        nearbyText: widget ? nearestLabel(widget, texts.get(widget.page) ?? []) : null,
+      }),
+    };
+  });
 }
 
 /**
