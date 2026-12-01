@@ -447,6 +447,7 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
         if (result.status !== 200) return null;
         return { version: result.body.version, state: result.body.state };
       },
+      mintSharepicCanvas: mintChatSharepic,
       applySharepicOps: async (canvasId: string, body: CanvasSharepicOpsBody) => {
         const result = await getContractsClient().canvas.sharepicOps({
           params: { id: canvasId },

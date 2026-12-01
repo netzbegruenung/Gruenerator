@@ -69,7 +69,7 @@ export function applyHighlight(univerAPI: FUniver, ranges: TouchedRange[]): () =
 
 /** „Rückgängig“: one Univer undo per step the batch pushed, then drop the highlight. */
 export async function undoChatEdit(params: {
-  undo: () => Promise<unknown>;
+  undo: () => unknown;
   steps: number;
   cleanup: () => void;
 }): Promise<void> {

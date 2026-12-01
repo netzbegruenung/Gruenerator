@@ -7,7 +7,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useSharepicArtifact } from '../hooks/useSharepicArtifact';
 import { useSliderDeckArtifact } from '../hooks/useSliderDeckArtifact';
+import { notifyError } from '../lib/notify';
 import { useChatConfigStore } from '../stores/chatConfigStore';
+import { useAgentStore } from '../stores/chatStore';
 import { useSharepicLiveStore, type ActiveSharepic } from '../stores/sharepicLiveStore';
 import { useSocialPostLiveStore } from '../stores/socialPostLiveStore';
 
@@ -245,20 +247,41 @@ function PanelInner({
   } = useSharepicArtifact(variant);
   const baseActions = useCanvasActions(canvasId, label, openInStudio);
   const [quickEdit, setQuickEdit] = useState<QuickEditMode | null>(null);
-  const liveState = useSharepicLiveStore((s) => s.entries[active.variantId]?.state);
+  const liveEntry = useSharepicLiveStore((s) => s.entries[active.variantId]);
+  const liveState = liveEntry?.state;
+  const editCanvasId = canvasId ?? liveEntry?.canvasId ?? null;
+  const hasQuickEditHook = useChatConfigStore((s) => !!s.applySharepicOps);
   const descriptor = getSharepicTemplateDescriptor(active.canvasType);
-  const canQuickEdit =
-    !!canvasId &&
-    !!descriptor &&
-    !descriptor.deck &&
-    !!useChatConfigStore.getState().applySharepicOps;
+  const canQuickEdit = hasQuickEditHook && !!descriptor && !descriptor.deck;
+  // A variant that is not a canvas yet is minted the first time quick edit opens,
+  // through the same call „Im Studio öffnen" makes.
+  const openQuickEdit = async (mode: QuickEditMode) => {
+    if (!editCanvasId) {
+      const { mintSharepicCanvas } = useChatConfigStore.getState();
+      const threadId = useAgentStore.getState().currentThreadId;
+      if (!mintSharepicCanvas || !threadId) {
+        notifyError('Sharepic konnte nicht geöffnet werden — bitte Chat neu laden.');
+        return;
+      }
+      try {
+        const minted = await mintSharepicCanvas(variant, threadId);
+        useSharepicLiveStore
+          .getState()
+          .upsertEntry(active.variantId, { canvasId: minted, canvasType: active.canvasType });
+      } catch {
+        notifyError('Sharepic konnte nicht geöffnet werden — bitte erneut versuchen.');
+        return;
+      }
+    }
+    setQuickEdit(mode);
+  };
   const canvasActions: ArtifactPanelAction[] = canQuickEdit
     ? [
         {
           id: 'edit-text',
           label: 'Text bearbeiten',
           icon: Pencil,
-          onSelect: () => setQuickEdit('text'),
+          onSelect: () => void openQuickEdit('text'),
         },
         ...(descriptor?.backgroundImage
           ? [
@@ -266,7 +289,7 @@ function PanelInner({
                 id: 'edit-background',
                 label: 'Hintergrund tauschen',
                 icon: ImageIcon,
-                onSelect: () => setQuickEdit('background'),
+                onSelect: () => void openQuickEdit('background'),
               },
             ]
           : []),
@@ -310,11 +333,11 @@ function PanelInner({
           ) : null
         }
       >
-        {quickEdit && canvasId ? (
+        {quickEdit && editCanvasId ? (
           <QuickEditPanel
             key={quickEdit}
             variantId={active.variantId}
-            canvasId={canvasId}
+            canvasId={editCanvasId}
             canvasType={active.canvasType}
             mode={quickEdit}
             values={liveState ?? active.initialProps}
