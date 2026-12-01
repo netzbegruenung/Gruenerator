@@ -83,6 +83,25 @@ export function hasWhiteboardPage(ydoc: Y.Doc): boolean {
 }
 
 /**
+ * A fresh Y.Doc holding only the ggraphic document of `source` (`pagesById` and `meta`). Nested
+ * Yjs types are cloned structurally, so structured (v4) state maps survive; the legacy Excalidraw
+ * root `elements` is not carried over.
+ */
+export function copyWhiteboardDoc(source: Y.Doc): Y.Doc {
+  const copy = new Y.Doc();
+  copy.transact(() => {
+    for (const key of [YDOC_KEYS.pagesById, YDOC_KEYS.meta]) {
+      if (!source.share.has(key)) continue;
+      const to = copy.getMap<unknown>(key);
+      for (const [k, v] of source.getMap<unknown>(key).entries()) {
+        to.set(k, v instanceof Y.AbstractType ? v.clone() : v);
+      }
+    }
+  });
+  return copy;
+}
+
+/**
  * Texts of sticky notes, text instances, section titles and connector labels, ordered by the
  * page's `layerOrder` (elements it does not list follow in collection order). `limit` caps the
  * result; `null` returns all.

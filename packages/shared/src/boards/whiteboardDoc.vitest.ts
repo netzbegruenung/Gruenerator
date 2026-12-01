@@ -1,8 +1,14 @@
-import { YDOC_KEYS, buildStateMap, stateKeyClasses, writeStateKeys } from '@ggraphic/core/ydoc';
+import {
+  YDOC_KEYS,
+  buildStateMap,
+  readStateKey,
+  stateKeyClasses,
+  writeStateKeys,
+} from '@ggraphic/core/ydoc';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
-import { isLegacyExcalidrawDoc, whiteboardTexts } from './whiteboardDoc';
+import { copyWhiteboardDoc, isLegacyExcalidrawDoc, whiteboardTexts } from './whiteboardDoc';
 
 const HOST_KEYS = ['stickyNotes', 'penStrokes', 'connectors', 'boardSections'];
 const options = (lift: boolean) => ({ classes: stateKeyClasses(HOST_KEYS), lift });
@@ -126,5 +132,49 @@ describe('legacy Excalidraw fallback', () => {
     const doc = whiteboardDoc(STATE, true);
     doc.getArray<unknown>('elements').push([{ el: { type: 'text', text: 'Alt' } }]);
     expect(isLegacyExcalidrawDoc(doc)).toBe(false);
+  });
+});
+
+describe('copyWhiteboardDoc', () => {
+  /** The copy as a second replica would receive it: through the wire encoding. */
+  const roundTrip = (doc: Y.Doc) => {
+    const out = new Y.Doc();
+    Y.applyUpdate(out, Y.encodeStateAsUpdate(doc));
+    return out;
+  };
+  const pageState = (doc: Y.Doc) =>
+    (doc.getMap<Y.Map<unknown>>(YDOC_KEYS.pagesById).get('p1') as Y.Map<unknown>).get(
+      YDOC_KEYS.state
+    ) as Y.Map<unknown>;
+
+  it('carries structured v4 elements over per element and reads them back identically', () => {
+    const source = whiteboardDoc(STATE, true);
+    const copy = roundTrip(copyWhiteboardDoc(source));
+
+    expect(pageState(source).get('stickyNotes')).toBeInstanceOf(Y.Map);
+    expect(pageState(copy).get('stickyNotes')).toBeInstanceOf(Y.Map);
+    for (const key of Object.keys(STATE)) {
+      expect(readStateKey(pageState(copy), key)).toEqual(readStateKey(pageState(source), key));
+    }
+    expect(whiteboardTexts(copy, null)).toEqual(whiteboardTexts(source, null));
+    expect(copy.getMap(YDOC_KEYS.meta).get(YDOC_KEYS.schemaVersion)).toBe(4);
+  });
+
+  it('is independent of the source afterwards', () => {
+    const source = whiteboardDoc(STATE, true);
+    const copy = copyWhiteboardDoc(source);
+    pageState(source).doc?.transact(() => {
+      writeStateKeys(pageState(source), { stickyNotes: [sticky('n1', 'Neu')] }, options(true));
+    });
+    expect(whiteboardTexts(copy, null)).toContain('Erste');
+  });
+
+  it('copies plain storage and leaves the legacy root behind', () => {
+    const source = whiteboardDoc(STATE, false);
+    source.getArray('elements').push([{ el: { text: 'Alt', isDeleted: false } }]);
+    const copy = copyWhiteboardDoc(source);
+    expect(copy.getMap(YDOC_KEYS.meta).get(YDOC_KEYS.schemaVersion)).toBe(3);
+    expect(whiteboardTexts(copy, null)).toEqual(whiteboardTexts(source, null));
+    expect(copy.share.has('elements')).toBe(false);
   });
 });

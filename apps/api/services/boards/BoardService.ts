@@ -1,7 +1,10 @@
 import { promisify } from 'util';
 import { gunzip, gzip } from 'zlib';
 
-import { whiteboardTexts as readWhiteboardTexts } from '@gruenerator/shared/boards/whiteboardDoc';
+import {
+  copyWhiteboardDoc,
+  whiteboardTexts as readWhiteboardTexts,
+} from '@gruenerator/shared/boards/whiteboardDoc';
 import { serializeBoardAssignees } from '@gruenerator/shared/utils';
 import * as Y from 'yjs';
 
@@ -604,6 +607,18 @@ export async function createBoardDocument(
 }
 
 /**
+ * Removes a board row created moments ago whose follow-up work failed (a duplicate whose Yjs
+ * copy threw), so no empty orphan stays in the library. Hard delete is right here: the row was
+ * never listed or shared and has no Yjs state, so there is nothing to restore.
+ */
+export async function removeNewBoardDocument(boardId: string): Promise<void> {
+  await getPostgresInstance().query(
+    'DELETE FROM collaborative_documents WHERE id = $1 AND deleted_at IS NULL AND is_deleted = false',
+    [boardId]
+  );
+}
+
+/**
  * Die Spalten-Id zu einem Status, genannt per Id oder Name. Das Web sortiert
  * Karten über die Id ein (`applyGroups`); ein roher Name landet in „Ohne Status".
  */
@@ -685,55 +700,39 @@ export async function addRowsToBoard(
     }
   });
 
-  const update = Y.encodeStateAsUpdate(doc);
-  const compressed = await gzipAsync(Buffer.from(update));
-  const db = getPostgresInstance();
-  await db.query(
+  try {
+    await writeBoardYjsState(boardId, doc);
+    _log.info(`Added ${rows.length} rows to board ${boardId}`);
+  } finally {
+    doc.destroy();
+  }
+}
+
+/**
+ * Copies a whiteboard's ggraphic document (see `copyWhiteboardDoc`) to `targetId`. Nothing to
+ * copy when the source was never opened: the editor seeds the new whiteboard after first sync.
+ */
+export async function duplicateWhiteboardDoc(sourceId: string, targetId: string): Promise<void> {
+  const source = await loadBoardYjsDoc(sourceId);
+  if (!source) return;
+  const copy = copyWhiteboardDoc(source);
+  try {
+    await writeBoardYjsState(targetId, copy);
+    _log.info(`Duplicated whiteboard ${sourceId} to ${targetId}`);
+  } finally {
+    source.destroy();
+    copy.destroy();
+  }
+}
+
+/** The one writer of board Yjs state: a gzipped full-state row per board in `yjs_document_updates`. */
+async function writeBoardYjsState(boardId: string, doc: Y.Doc): Promise<void> {
+  const compressed = await gzipAsync(Buffer.from(Y.encodeStateAsUpdate(doc)));
+  await getPostgresInstance().query(
     `INSERT INTO yjs_document_updates (document_id, update_data, created_at)
      VALUES ($1, $2, CURRENT_TIMESTAMP)
      ON CONFLICT (document_id) DO UPDATE
        SET update_data = EXCLUDED.update_data, created_at = EXCLUDED.created_at`,
     [boardId, compressed]
   );
-
-  _log.info(`Added ${rows.length} rows to board ${boardId}`);
-  doc.destroy();
-}
-
-/**
- * Copies a whiteboard's ggraphic document (`pagesById` + `meta`) into a fresh Y.Doc for
- * `targetId`. Nested Yjs types are cloned structurally (so structured v4 state maps survive);
- * the legacy Excalidraw root `elements` is deliberately left behind. Persisted the same way
- * `addRowsToBoard` writes: one gzipped full-state row in `yjs_document_updates`.
- */
-export async function duplicateWhiteboardDoc(sourceId: string, targetId: string): Promise<void> {
-  const source = await loadBoardYjsDoc(sourceId);
-  // Never opened: nothing to copy, the editor seeds the new whiteboard after first sync.
-  if (!source) return;
-
-  const copy = new Y.Doc();
-  // Root names of the ggraphic document (`YDOC_KEYS.pagesById` / `.meta` in @ggraphic/core).
-  for (const key of ['pagesById', 'meta']) {
-    if (!source.share.has(key)) continue;
-    const to = copy.getMap<unknown>(key);
-    copy.transact(() => {
-      for (const [k, v] of source.getMap<unknown>(key).entries()) {
-        to.set(k, v instanceof Y.AbstractType ? v.clone() : v);
-      }
-    });
-  }
-
-  const compressed = await gzipAsync(Buffer.from(Y.encodeStateAsUpdate(copy)));
-  const db = getPostgresInstance();
-  await db.query(
-    `INSERT INTO yjs_document_updates (document_id, update_data, created_at)
-     VALUES ($1, $2, CURRENT_TIMESTAMP)
-     ON CONFLICT (document_id) DO UPDATE
-       SET update_data = EXCLUDED.update_data, created_at = EXCLUDED.created_at`,
-    [targetId, compressed]
-  );
-
-  _log.info(`Duplicated whiteboard ${sourceId} to ${targetId}`);
-  source.destroy();
-  copy.destroy();
 }

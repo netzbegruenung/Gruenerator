@@ -27,6 +27,7 @@ import {
   loadBoardState,
   parseBoardStructure,
   postProcessBoardStructure,
+  removeNewBoardDocument,
 } from '../../services/boards/BoardService.js';
 import { listAssignableMembers } from '../../services/boards/cardAssignees.js';
 import {
@@ -378,6 +379,19 @@ export const boardsContractRouter = s.router(boardsContract, {
       const boardType = source.boardType === 'whiteboard' ? 'whiteboard' : 'kanban';
       const created = await createBoardDocument(`${source.title} (Kopie)`, userId, boardType);
 
+      // A whiteboard is a ggraphic document: its pages/meta are copied server-side, before
+      // anything else hangs on the new row; if that fails no empty copy stays behind.
+      if (boardType === 'whiteboard') {
+        try {
+          await duplicateWhiteboardDoc(id, created.id);
+        } catch (copyError) {
+          await removeNewBoardDocument(created.id).catch((cleanupError) =>
+            log.error('[Boards Contract] Could not remove failed duplicate:', cleanupError)
+          );
+          throw copyError;
+        }
+      }
+
       const description = descRows[0]?.description ?? null;
       if (description) {
         await db.query('UPDATE collaborative_documents SET description = $1 WHERE id = $2', [
@@ -385,9 +399,6 @@ export const boardsContractRouter = s.router(boardsContract, {
           created.id,
         ]);
       }
-
-      // A whiteboard is a ggraphic document: its pages/meta are copied server-side.
-      if (boardType === 'whiteboard') await duplicateWhiteboardDoc(id, created.id);
 
       // The client seeds the cloned structure into the new board's Yjs doc on
       // navigation — same path as generateBoard. Relational tails are NOT copied.
