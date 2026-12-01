@@ -128,22 +128,26 @@ describe('useSliderDeckArtifact thumbnails', () => {
   const sixDeck = { ...deck, pages: sixPages } as unknown as SharepicVariant;
 
   function setup() {
-    const pending: Array<{ index: number; resolve: (v: string) => void }> = [];
+    const pending: Array<{
+      index: number;
+      page: Record<string, unknown>;
+      resolve: (v: string) => void;
+    }> = [];
+    const control = { auto: true };
     const render = vi.fn((_type: string, page: Record<string, unknown>) => {
       const index = page.slide as number;
-      if (pending.length === 0 && index === 0 && render.mock.calls.length === 1) {
-        return Promise.resolve('data:image/png;base64,main');
-      }
-      return new Promise<string>((resolve) => pending.push({ index, resolve }));
+      if (control.auto) return Promise.resolve(`data:image/png;base64,new-${index}`);
+      return new Promise<string>((resolve) => pending.push({ index, page, resolve }));
     });
     useChatConfigStore.setState({ renderSharepic: render as never });
-    return { render, pending };
+    return { render, pending, control };
   }
 
   it('renders at most 3 thumbnails at once and exposes the results', async () => {
-    const { render, pending } = setup();
+    const { render, pending, control } = setup();
     const { result } = renderHook(() => useSliderDeckArtifact(sixDeck));
     await waitFor(() => expect(result.current.imageBase64).not.toBeNull());
+    control.auto = false;
     render.mockClear();
 
     act(() => result.current.requestThumbnails());
@@ -160,9 +164,10 @@ describe('useSliderDeckArtifact thumbnails', () => {
   });
 
   it('clears thumbnails when the pages change', async () => {
-    const { pending } = setup();
+    const { pending, control } = setup();
     const { result } = renderHook(() => useSliderDeckArtifact(sixDeck));
     await waitFor(() => expect(result.current.imageBase64).not.toBeNull());
+    control.auto = false;
     act(() => result.current.requestThumbnails());
     for (let i = 0; i < 6; i++) {
       await act(async () => {
@@ -182,5 +187,54 @@ describe('useSliderDeckArtifact thumbnails', () => {
       })
     );
     await waitFor(() => expect(result.current.slideThumbnail(4)).toBeNull());
+  });
+
+  it('does not let old-epoch renders poison the new epoch or the thumbnails', async () => {
+    const { render, pending, control } = setup();
+    const { result } = renderHook(() => useSliderDeckArtifact(sixDeck));
+    await waitFor(() => expect(result.current.imageBase64).not.toBeNull());
+    control.auto = false;
+    render.mockClear();
+
+    act(() => result.current.requestThumbnails());
+    await act(async () => {});
+    expect(pending).toHaveLength(3);
+
+    // Chat edit lands while the old renders are still pending.
+    act(() =>
+      useSharepicLiveStore.getState().upsertEntry(sixDeck.id, {
+        canvasId: 'canvas-1',
+        canvasType: 'freeform',
+        version: 2,
+        state: null,
+        pages: sixPages.map((p) => ({ ...p, edited: true })),
+      })
+    );
+    await act(async () => {});
+    const oldCalls = pending.splice(0).filter((c) => c.page.edited !== true);
+    expect(oldCalls).toHaveLength(3);
+    // New epoch's own selected-slide render is pending too; drop it for now.
+    render.mockClear();
+
+    await act(async () => {
+      oldCalls.forEach((c) => c.resolve(`data:image/png;base64,old-${c.index}`));
+      await Promise.resolve();
+    });
+    await act(async () => {});
+    // Old workers stopped: no further old-page renders were started.
+    expect(render.mock.calls.filter(([, page]) => page.edited !== true)).toHaveLength(0);
+
+    control.auto = true;
+    act(() => result.current.requestThumbnails());
+    await waitFor(() =>
+      expect(result.current.slideThumbnail(4)).toBe('data:image/png;base64,new-4')
+    );
+    expect(render).toHaveBeenCalledWith(
+      'freeform',
+      expect.objectContaining({ slide: 4, edited: true })
+    );
+    for (let i = 0; i < 6; i++) {
+      expect(result.current.slideThumbnail(i) ?? '').not.toContain('old-');
+    }
   });
 });
