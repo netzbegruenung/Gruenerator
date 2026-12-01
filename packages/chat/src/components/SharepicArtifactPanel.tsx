@@ -1,13 +1,15 @@
 'use client';
 
-import { SOCIAL_PLATFORM_INFO } from '@gruenerator/contracts';
+import { getSharepicTemplateDescriptor, SOCIAL_PLATFORM_INFO } from '@gruenerator/contracts';
 import { Button } from '@gruenerator/ui';
-import { ExternalLink, Loader2, Play, Share } from 'lucide-react';
+import { ExternalLink, ImageIcon, Loader2, Pencil, Play, Share } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useSharepicArtifact } from '../hooks/useSharepicArtifact';
 import { useSliderDeckArtifact } from '../hooks/useSliderDeckArtifact';
+import { notifyError } from '../lib/notify';
 import { useChatConfigStore } from '../stores/chatConfigStore';
+import { useAgentStore } from '../stores/chatStore';
 import { useSharepicLiveStore, type ActiveSharepic } from '../stores/sharepicLiveStore';
 import { useSocialPostLiveStore } from '../stores/socialPostLiveStore';
 
@@ -18,6 +20,7 @@ import {
 import { useArtifactSwitcherMenu } from './artifact-panel/ArtifactSwitcherMenu';
 import { sharepicHeading } from './artifact-panel/panelKind';
 import { PanelStage, STAGE_IMAGE_CLASS, VersionChip } from './artifact-panel/PanelStage';
+import { QuickEditPanel, type QuickEditMode } from './artifact-panel/QuickEditPanel';
 import { SlideshowOverlay } from './artifact-panel/SlideshowOverlay';
 import { CopyTextButton } from './message-parts/CopyTextButton';
 
@@ -242,7 +245,57 @@ function PanelInner({
     openInStudio,
     canvasId,
   } = useSharepicArtifact(variant);
-  const canvasActions = useCanvasActions(canvasId, label, openInStudio);
+  const baseActions = useCanvasActions(canvasId, label, openInStudio);
+  const [quickEdit, setQuickEdit] = useState<QuickEditMode | null>(null);
+  const liveEntry = useSharepicLiveStore((s) => s.entries[active.variantId]);
+  const liveState = liveEntry?.state;
+  const editCanvasId = canvasId ?? liveEntry?.canvasId ?? null;
+  const hasQuickEditHook = useChatConfigStore((s) => !!s.applySharepicOps);
+  const descriptor = getSharepicTemplateDescriptor(active.canvasType);
+  const canQuickEdit = hasQuickEditHook && !!descriptor && !descriptor.deck;
+  // A variant that is not a canvas yet is minted the first time quick edit opens,
+  // through the same call „Im Studio öffnen" makes.
+  const openQuickEdit = async (mode: QuickEditMode) => {
+    if (!editCanvasId) {
+      const { mintSharepicCanvas } = useChatConfigStore.getState();
+      const threadId = useAgentStore.getState().currentThreadId;
+      if (!mintSharepicCanvas || !threadId) {
+        notifyError('Sharepic konnte nicht geöffnet werden — bitte Chat neu laden.');
+        return;
+      }
+      try {
+        const minted = await mintSharepicCanvas(variant, threadId);
+        useSharepicLiveStore
+          .getState()
+          .upsertEntry(active.variantId, { canvasId: minted, canvasType: active.canvasType });
+      } catch {
+        notifyError('Sharepic konnte nicht geöffnet werden — bitte erneut versuchen.');
+        return;
+      }
+    }
+    setQuickEdit(mode);
+  };
+  const canvasActions: ArtifactPanelAction[] = canQuickEdit
+    ? [
+        {
+          id: 'edit-text',
+          label: 'Text bearbeiten',
+          icon: Pencil,
+          onSelect: () => void openQuickEdit('text'),
+        },
+        ...(descriptor?.backgroundImage
+          ? [
+              {
+                id: 'edit-background',
+                label: 'Hintergrund tauschen',
+                icon: ImageIcon,
+                onSelect: () => void openQuickEdit('background'),
+              },
+            ]
+          : []),
+        ...baseActions,
+      ]
+    : baseActions;
   const heading = sharepicHeading(active, 'Sharepic');
 
   return (
@@ -280,6 +333,17 @@ function PanelInner({
           ) : null
         }
       >
+        {quickEdit && editCanvasId ? (
+          <QuickEditPanel
+            key={quickEdit}
+            variantId={active.variantId}
+            canvasId={editCanvasId}
+            canvasType={active.canvasType}
+            mode={quickEdit}
+            values={liveState ?? active.initialProps}
+            onClose={() => setQuickEdit(null)}
+          />
+        ) : null}
         {postSection}
         {renderError ? (
           <div className="rounded-lg border border-border bg-background p-4 text-sm text-foreground-muted">

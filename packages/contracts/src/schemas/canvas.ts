@@ -15,6 +15,7 @@
  */
 import { z } from 'zod';
 
+import { canvasAiOperationSchema } from './canvasAi.js';
 import { canvasTemplateTypeSchema } from './canvasTemplateDescriptors.js';
 import { sharepicFormatSchema } from './sharepicCreator.js';
 
@@ -237,3 +238,16 @@ export const canvasRestoreResponseSchema = z.object({
   version: z.number().int(),
   state: z.record(z.string(), z.unknown()),
 });
+
+/**
+ * POST /api/canvas/:id/sharepic-ops — panel quick edit. The operations are the
+ * chat edit's own vocabulary, applied through the same server door; the 200
+ * body is the `sharepic_updated` event payload (`sharepicUpdatedEventSchema`);
+ * its `variantId` is empty — the caller applies it to the variant it holds.
+ */
+export const canvasSharepicOpsBodySchema = z.object({
+  canvasType: canvasTemplateTypeSchema,
+  operations: z.array(canvasAiOperationSchema).min(1).max(20),
+});
+
+export type CanvasSharepicOpsBody = z.infer<typeof canvasSharepicOpsBodySchema>;
