@@ -494,7 +494,7 @@ function EditorContent() {
       // Marker only (a decoration in this view): never written to the document.
       if (!editor) return;
       stopHighlightRef.current();
-      stopHighlightRef.current = highlightPassages(editor.prosemirrorView, passages);
+      stopHighlightRef.current = highlightPassages(editor, passages);
     }
   );
 
