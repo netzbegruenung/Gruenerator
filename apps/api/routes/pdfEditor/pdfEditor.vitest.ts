@@ -24,12 +24,13 @@ const storage = vi.hoisted(() => ({
   readImage: vi.fn(),
   writeImage: vi.fn(),
 }));
+const pgQuery = vi.hoisted(() => vi.fn());
 const loadYjsDoc = vi.hoisted(() => vi.fn());
 const detectFields = vi.hoisted(() => vi.fn());
 const renderEditedPdf = vi.hoisted(() => vi.fn());
 
 vi.mock('../../database/services/PostgresService/PostgresService.js', () => ({
-  getPostgresInstance: () => ({ query: async () => [] }),
+  getPostgresInstance: () => ({ query: pgQuery }),
 }));
 vi.mock('../../services/pdfEditor/pdfDocumentRepository.js', () => repo);
 vi.mock('../../services/pdfEditor/pdfStorage.js', () => storage);
@@ -84,6 +85,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   repo.getPdfDocument.mockImplementation(async (id: string) => (id === DOC_ID ? doc : null));
   detectFields.mockResolvedValue([]);
+  pgQuery.mockResolvedValue([]);
 });
 
 const call = (path: string, user: string | null, init: RequestInit = {}) =>
@@ -104,6 +106,53 @@ async function makePdf(setup?: (d: PDFDocument) => void): Promise<Buffer> {
   setup?.(d);
   return Buffer.from(await d.save());
 }
+
+describe('from-chat-attachment', () => {
+  const THREAD = '44444444-4444-4444-8444-444444444444';
+  const send = (body: unknown, user: string | null = 'owner') =>
+    call('/from-chat-attachment', user, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  it('creates a document with one source from the kept bytes', async () => {
+    const pdf = await makePdf();
+    pgQuery.mockResolvedValue([{ file_data: pdf.toString('base64') }]);
+    repo.createPdfDocument.mockResolvedValue({ id: DOC_ID });
+
+    const res = await send({ threadId: THREAD, name: 'Antrag Kita.pdf' });
+
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ id: DOC_ID });
+    const input = repo.createPdfDocument.mock.calls[0][0];
+    expect(input.userId).toBe('owner');
+    expect(input.title).toBe('Antrag Kita');
+    expect(input.edits.pages).toHaveLength(1);
+    const [sql, params] = pgQuery.mock.calls[0];
+    expect(sql).toContain('t.deleted_at IS NULL');
+    expect(sql).toContain("mime_type = 'application/pdf'");
+    expect(params).toEqual([THREAD, 'owner', 'Antrag Kita.pdf']);
+  });
+
+  it('answers 404 when no matching row exists (other user, trashed thread, non-pdf)', async () => {
+    pgQuery.mockResolvedValue([]);
+    const res = await send({ threadId: THREAD, name: 'x.pdf' });
+    expect(res.status).toBe(404);
+    expect(repo.createPdfDocument).not.toHaveBeenCalled();
+  });
+
+  it('answers 422 for a malformed body', async () => {
+    const res = await send({ threadId: 'nope', name: 'x.pdf' });
+    expect(res.status).toBe(422);
+  });
+
+  it('answers 422 when the kept bytes are not a pdf', async () => {
+    pgQuery.mockResolvedValue([{ file_data: Buffer.from('hallo').toString('base64') }]);
+    const res = await send({ threadId: THREAD, name: 'x.pdf' });
+    expect(res.status).toBe(422);
+  });
+});
 
 describe('upload', () => {
   it('normalises boxes, keeps /Rotate and stores the normalised bytes', async () => {
