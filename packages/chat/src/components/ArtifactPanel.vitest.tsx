@@ -14,7 +14,7 @@ import { useChatConfigStore } from '../stores/chatConfigStore';
 import { ArtifactPanel } from './ArtifactPanel';
 
 afterEach(() => {
-  useChatConfigStore.setState({ openArtifactShare: undefined });
+  useChatConfigStore.setState({ openArtifactShare: undefined, copyArtifactLink: undefined });
   useArtifactLiveStore.getState().setActiveArtifact(null);
 });
 
@@ -137,6 +137,66 @@ describe('ArtifactPanel', () => {
         title: 'Budget',
         subtype: 'sheets',
       });
+    });
+  });
+});
+
+describe('Exportieren und Link kopieren', () => {
+  const open = (subtype: string) => {
+    useArtifactLiveStore.getState().setActiveArtifact({
+      id: 'd-1',
+      type: 'document',
+      subtype,
+      title: 'Titel',
+      url: '/office/abc',
+      documentId: 'abc',
+    } as never);
+    const view = render(<ArtifactPanel />);
+    fireEvent.keyDown(screen.getByRole('button', { name: /Titel/ }), { key: 'Enter' });
+    return view;
+  };
+  const openExport = () =>
+    fireEvent.keyDown(screen.getByRole('menuitem', { name: /Exportieren/ }), { key: 'ArrowRight' });
+
+  it('posts the export command to the iframe, own origin only', async () => {
+    const view = open('docs');
+    const iframe = view.container.querySelector('iframe')!;
+    const post = vi.spyOn(iframe.contentWindow!, 'postMessage');
+    openExport();
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Als Word (.docx)' }));
+    expect(post).toHaveBeenCalledWith(
+      { source: 'gruenerator-artifact-panel', command: 'export', format: 'docx' },
+      window.location.origin
+    );
+    expect(screen.queryByRole('menuitem', { name: 'Als Excel (.xlsx)' })).toBeNull();
+  });
+
+  it('offers only Excel for a sheet', async () => {
+    open('sheets');
+    openExport();
+    expect(await screen.findByRole('menuitem', { name: 'Als Excel (.xlsx)' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Als PDF' })).toBeNull();
+  });
+
+  it('lists „Als PDF“ next to Word for a document', async () => {
+    open('docs');
+    openExport();
+    expect(await screen.findByRole('menuitem', { name: 'Als PDF' })).toBeInTheDocument();
+  });
+
+  it('has no „Link kopieren“ without the host callback, and calls it with one', () => {
+    const { unmount } = open('docs');
+    expect(screen.queryByRole('menuitem', { name: /Link kopieren/ })).toBeNull();
+    unmount();
+    const copy = vi.fn(async () => true);
+    useChatConfigStore.setState({ copyArtifactLink: copy });
+    open('docs');
+    fireEvent.click(screen.getByRole('menuitem', { name: /Link kopieren/ }));
+    expect(copy).toHaveBeenCalledWith({
+      kind: 'document',
+      documentId: 'abc',
+      title: 'Titel',
+      subtype: 'docs',
     });
   });
 });
