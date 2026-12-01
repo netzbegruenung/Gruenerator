@@ -67,7 +67,7 @@ describe('page mutations', () => {
       id: idOf(2),
       source: 'blank',
       index: 0,
-      rotation: 0,
+      rotation: 0 as const,
       width: 300,
       height: 400,
     };
