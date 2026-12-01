@@ -257,15 +257,16 @@ router.post(
       );
 
       const wolkeSyncService = getWolkeSyncService();
-      const shareLink = (await wolkeSyncService.getShareLink(userId, shareLinkId)) as {
-        share_link?: string;
-      } | null;
+      const shareLink = await wolkeSyncService.getShareLink(userId, shareLinkId);
 
       if (!shareLink?.share_link) {
         return res.status(404).json({ error: 'Wolke-Verbindung nicht gefunden' });
       }
 
-      const client = await NextcloudApiClient.create(shareLink.share_link);
+      const client = await NextcloudApiClient.create({
+        shareLink: shareLink.share_link,
+        password: shareLink.password,
+      });
       const downloaded = await client.downloadFile(filePath);
 
       if (!downloaded.buffer || downloaded.buffer.length === 0) {
