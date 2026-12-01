@@ -135,6 +135,8 @@
   /* Canva-Layout Editor Surfaces (sand palette) */
   --color-editor-bg: var(--editor-bg);
   --color-editor-canvas-bg: var(--editor-canvas-bg);
+  --color-editor-board-ground: var(--editor-board-ground);
+  --color-editor-board-grid: var(--editor-board-grid);
   --color-editor-surface: var(--editor-surface);
   --color-editor-surface-hover: var(--editor-surface-hover);
   --color-editor-inset: var(--editor-inset);
