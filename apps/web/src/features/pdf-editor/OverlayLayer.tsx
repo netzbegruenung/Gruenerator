@@ -13,6 +13,7 @@ import { usePdfUiStore } from './pdfUiStore';
 import { HighlightTool } from './tools/HighlightTool';
 import { ImageTool } from './tools/ImageTool';
 import { InkTool } from './tools/InkTool';
+import { RedactTool } from './tools/RedactSurface';
 import { ShapeTool } from './tools/ShapeTool';
 import { TextTool } from './tools/TextTool';
 
@@ -207,7 +208,25 @@ function ItemBody({
         </svg>
       );
     case 'redact':
-      return null;
+      return (
+        <svg
+          width={bounds.w * scale}
+          height={bounds.h * scale}
+          style={{ display: 'block' }}
+          aria-hidden="true"
+        >
+          {item.rects.map((r, i) => (
+            <rect
+              key={i}
+              x={(r.x - bounds.x) * scale}
+              y={(r.y - bounds.y) * scale}
+              width={r.w * scale}
+              height={r.h * scale}
+              fill="#000000"
+            />
+          ))}
+        </svg>
+      );
   }
 }
 
@@ -486,7 +505,7 @@ export function OverlayLayer({ page, ctx }: { page: PdfPageInfo; ctx: PageLayerC
     scale: page.scale,
   };
   const pageNumber = ctx.edits.pages.findIndex((p) => p.id === page.pageId) + 1;
-  const items = ctx.edits.items.filter((i) => i.pageId === page.pageId && i.type !== 'redact');
+  const items = ctx.edits.items.filter((i) => i.pageId === page.pageId);
 
   // A click outside an item, the toolbar and the panels clears the selection.
   useEffect(() => {
@@ -511,6 +530,7 @@ export function OverlayLayer({ page, ctx }: { page: PdfPageInfo; ctx: PageLayerC
       {drawing && tool === 'ink' && <InkTool {...toolProps} />}
       {drawing && tool === 'shape' && <ShapeTool {...toolProps} />}
       {drawing && tool === 'image' && <ImageTool {...toolProps} />}
+      {drawing && tool === 'redact' && <RedactTool {...toolProps} />}
       {drawing && tool === 'highlight' && <HighlightTool {...toolProps} />}
       {items.map((item) => (
         <PdfItemView

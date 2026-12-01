@@ -25,9 +25,12 @@ import { createPageOverlayRenderer } from './pageLayers';
 import { PageRail } from './PageRail';
 import { PdfPageView } from './PdfPageView';
 import './registerItemTools';
+import './registerComments';
 import { pdfTools } from './pdfTools';
 import { PDF_ZOOM_STEPS, usePdfUiStore } from './pdfUiStore';
 import { getSidebarPanel, SIDEBAR_TABS, type SidebarPanelId } from './sidebarPanels';
+import { usePdfCommentsStore } from './pdfCommentsStore';
+import { useCommentsSync } from './useComments';
 import { usePdfAwareness } from './usePdfAwareness';
 import { usePdfCollab } from './usePdfCollab';
 import { usePdfEdits } from './usePdfEdits';
@@ -79,6 +82,7 @@ export default function PdfEditorPage() {
   const pendingIds = useFillStore((s) => s.pendingIds);
   const remotes = usePdfAwareness(provider, focusedFieldId);
   useEffect(() => useFillStore.getState().setRemotes(remotes), [remotes]);
+  useCommentsSync(id);
 
   const mode = usePdfUiStore((s) => s.mode);
   const tool = usePdfUiStore((s) => s.tool);
@@ -95,6 +99,7 @@ export default function PdfEditorPage() {
   const modeChosenFor = useRef<string | null>(null);
   useEffect(() => {
     usePdfUiStore.getState().reset();
+    usePdfCommentsStore.getState().reset();
     useFillStore.getState().reset();
     modeChosenFor.current = null;
   }, [id]);
@@ -121,6 +126,10 @@ export default function PdfEditorPage() {
   const [showShare, setShowShare] = useState(false);
 
   const tabs = SIDEBAR_TABS[effectiveMode];
+  const commentsRequested = usePdfCommentsStore((s) => s.openRequest);
+  useEffect(() => {
+    if (commentsRequested > 0) setSidebarTab('comments');
+  }, [commentsRequested]);
   const activeTab = tabs.some((t) => t.id === sidebarTab) ? sidebarTab : tabs[0]!.id;
 
   useEffect(() => {
