@@ -1,6 +1,10 @@
 'use client';
 
-import { getSharepicTemplateDescriptor, SOCIAL_PLATFORM_INFO } from '@gruenerator/contracts';
+import {
+  getSharepicTemplateDescriptor,
+  parseSharepicChatProps,
+  SOCIAL_PLATFORM_INFO,
+} from '@gruenerator/contracts';
 import { Button } from '@gruenerator/ui';
 import { ExternalLink, ImageIcon, Loader2, Pencil, Play, Scan, Share } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -11,6 +15,7 @@ import { notifyError } from '../lib/notify';
 import { useChatConfigStore } from '../stores/chatConfigStore';
 import { useAgentStore } from '../stores/chatStore';
 import { useSharepicLiveStore, type ActiveSharepic } from '../stores/sharepicLiveStore';
+import { useSharepicReviewStore } from '../stores/sharepicReviewStore';
 import { useSocialPostLiveStore } from '../stores/socialPostLiveStore';
 
 import {
@@ -18,6 +23,7 @@ import {
   type ArtifactPanelAction,
 } from './artifact-panel/ArtifactPanelHeader';
 import { useArtifactSwitcherMenu } from './artifact-panel/ArtifactSwitcherMenu';
+import { CreatorQuickEditPanel } from './artifact-panel/CreatorQuickEditPanel';
 import { sharepicHeading } from './artifact-panel/panelKind';
 import {
   MarkableImage,
@@ -276,13 +282,22 @@ function PanelInner({
   const editCanvasId = canvasId ?? liveEntry?.canvasId ?? null;
   const hasQuickEditHook = useChatConfigStore((s) => !!s.applySharepicOps);
   const descriptor = getSharepicTemplateDescriptor(active.canvasType);
-  const canQuickEdit = hasQuickEditHook && !!descriptor && !descriptor.deck;
+  // A chat creator sharepic (freeform*) has no template descriptor: its texts come
+  // from the creator spec and the thread's persisted spec is what gets edited.
+  const reviewedProps = useSharepicReviewStore((s) => s.reviewed[active.variantId]);
+  const creatorProps = reviewedProps ?? active.initialProps;
+  const isCreator = !descriptor && parseSharepicChatProps(creatorProps) !== null;
+  const hasCreatorHook = useChatConfigStore((s) => !!s.quickEditCreatorSharepic);
+  const threadId = useAgentStore((s) => s.currentThreadId);
+  const canQuickEdit =
+    (hasQuickEditHook && !!descriptor && !descriptor.deck) ||
+    (hasCreatorHook && isCreator && !!threadId);
   // A quick edit writes onto the head: not while an older version is on screen.
   const viewingOlder = viewVersion != null;
   // A variant that is not a canvas yet is minted the first time quick edit opens,
   // through the same call „Im Studio öffnen" makes.
   const openQuickEdit = async (mode: QuickEditMode) => {
-    if (!editCanvasId) {
+    if (!editCanvasId && !isCreator) {
       const { mintSharepicCanvas } = useChatConfigStore.getState();
       const threadId = useAgentStore.getState().currentThreadId;
       if (!mintSharepicCanvas || !threadId) {
@@ -311,7 +326,7 @@ function PanelInner({
           disabled: viewingOlder,
           onSelect: () => void openQuickEdit('text'),
         },
-        ...(descriptor?.backgroundImage
+        ...(descriptor?.backgroundImage || isCreator
           ? [
               {
                 id: 'edit-background',
@@ -362,7 +377,16 @@ function PanelInner({
           ) : null
         }
       >
-        {quickEdit && editCanvasId ? (
+        {quickEdit && isCreator && threadId ? (
+          <CreatorQuickEditPanel
+            key={`${active.variantId}:${quickEdit}`}
+            threadId={threadId}
+            variantId={active.variantId}
+            props={creatorProps}
+            mode={quickEdit}
+            onClose={() => setQuickEdit(null)}
+          />
+        ) : quickEdit && editCanvasId ? (
           <QuickEditPanel
             key={`${active.variantId}:${quickEdit}`}
             variantId={active.variantId}

@@ -165,6 +165,65 @@ describe('SharepicArtifactPanel', () => {
     useChatConfigStore.setState({ applySharepicOps: undefined, mintSharepicCanvas: undefined });
   });
 
+  describe('chat creator sharepic (freeform)', () => {
+    const creator = {
+      ...base,
+      canvasType: 'freeform' as never,
+      initialProps: {
+        attributions: [null],
+        creatorSpec: {
+          locale: 'de-DE',
+          slides: [
+            {
+              background: { kind: 'farbe', color: 'tanne' },
+              position: 'mitte',
+              align: 'links',
+              logo: false,
+              items: [{ type: 'headline', lines: ['Mehr Busse'] }],
+            },
+          ],
+        },
+      },
+    };
+    afterEach(() => {
+      useChatConfigStore.setState({ quickEditCreatorSharepic: undefined });
+      useAgentStore.setState({ currentThreadId: null });
+    });
+
+    it('offers text and background edits and sends the spec patch to the host', async () => {
+      const quickEditCreatorSharepic = vi.fn().mockResolvedValue({ ok: false, error: 'Nein.' });
+      useChatConfigStore.setState({ quickEditCreatorSharepic });
+      useAgentStore.setState({ currentThreadId: 't1' });
+      useSharepicLiveStore.getState().setActiveVariant(creator);
+      render(<SharepicArtifactPanel />);
+
+      expect(screen.getByRole('button', { name: /Hintergrund tauschen/ })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Text bearbeiten/ }));
+      fireEvent.change(screen.getByLabelText('Überschrift'), { target: { value: 'Mehr Bahnen' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+      await vi.waitFor(() =>
+        expect(quickEditCreatorSharepic).toHaveBeenCalledWith('t1', 'v1', {
+          texts: [{ item: 0, text: 'Mehr Bahnen' }],
+        })
+      );
+    });
+
+    it('hides the quick edits without the host hook or without a thread', () => {
+      useAgentStore.setState({ currentThreadId: 't1' });
+      useSharepicLiveStore.getState().setActiveVariant(creator);
+      render(<SharepicArtifactPanel />);
+      expect(screen.queryByRole('button', { name: /Text bearbeiten/ })).toBeNull();
+    });
+
+    it('does not treat a variant without a creator spec as a creator sharepic', () => {
+      useChatConfigStore.setState({ quickEditCreatorSharepic: vi.fn() });
+      useAgentStore.setState({ currentThreadId: 't1' });
+      useSharepicLiveStore.getState().setActiveVariant({ ...creator, initialProps: {} });
+      render(<SharepicArtifactPanel />);
+      expect(screen.queryByRole('button', { name: /Text bearbeiten/ })).toBeNull();
+    });
+  });
+
   it('hides the quick edits without the host hook', () => {
     useSharepicLiveStore.getState().setActiveVariant({ ...base, canvasType: 'dreizeilen' });
     render(<SharepicArtifactPanel />);

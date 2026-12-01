@@ -8,7 +8,11 @@ import {
   type ChatVoice,
   type SharepicVariant,
 } from '@gruenerator/chat';
-import { type CanvasSharepicOpsBody, type RoleRef } from '@gruenerator/contracts';
+import {
+  type CanvasSharepicOpsBody,
+  type RoleRef,
+  type SharepicQuickEditBody,
+} from '@gruenerator/contracts';
 import { ApiError, getContractsClient, type UnauthorizedInfo } from '@gruenerator/shared/api';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -446,6 +450,22 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
         });
         if (result.status !== 200) return null;
         return { version: result.body.version, state: result.body.state };
+      },
+      quickEditCreatorSharepic: async (
+        threadId: string,
+        variantId: string,
+        body: SharepicQuickEditBody
+      ) => {
+        const result = await getContractsClient().threads.quickEditSharepic({
+          params: { threadId, variantId },
+          body,
+        });
+        if (result.status === 200) return { ok: true as const, result: result.body };
+        const error = (result.body as { error?: string } | null)?.error;
+        return {
+          ok: false as const,
+          error: error ?? 'Die Änderung konnte nicht gespeichert werden.',
+        };
       },
       mintSharepicCanvas: mintChatSharepic,
       applySharepicOps: async (canvasId: string, body: CanvasSharepicOpsBody) => {

@@ -12,6 +12,8 @@ import type {
   RoleRef,
   SharepicChatReview,
   SharepicOpsResponse,
+  SharepicQuickEditBody,
+  SharepicQuickEditResponse,
 } from '@gruenerator/contracts';
 import type { ResearchDocumentParams, UnauthorizedInfo } from '@gruenerator/shared/api';
 
@@ -210,6 +212,17 @@ export interface ChatConfig {
     canvasId: string,
     body: { canvasType: CanvasTemplateType; operations: CanvasAiOperation[] }
   ) => Promise<{ ok: true; event: SharepicOpsResponse } | { ok: false; error: string }>;
+  /**
+   * Panel quick edit of a chat CREATOR sharepic (freeform*): there is no
+   * canvas to write versions to, the thread's persisted spec is edited
+   * (POST /api/chat-service/threads/:threadId/sharepic-variants/:variantId/
+   * quick-edit). Returns the saved spec, or the server's German reason.
+   */
+  quickEditCreatorSharepic?: (
+    threadId: string,
+    variantId: string,
+    body: SharepicQuickEditBody
+  ) => Promise<{ ok: true; result: SharepicQuickEditResponse } | { ok: false; error: string }>;
   /**
    * Mints a chat sharepic variant as a canvas document (POST
    * /api/canvas/from-variant, the call „Im Studio öffnen" uses) and returns
@@ -415,6 +428,7 @@ interface ChatConfigStore extends ResolvedChatConfig {
   fetchSharepicVersionState?: ChatConfig['fetchSharepicVersionState'];
   restoreSharepicVersion?: ChatConfig['restoreSharepicVersion'];
   applySharepicOps?: ChatConfig['applySharepicOps'];
+  quickEditCreatorSharepic?: ChatConfig['quickEditCreatorSharepic'];
   mintSharepicCanvas?: ChatConfig['mintSharepicCanvas'];
   updateSharepicThumbnail?: ChatConfig['updateSharepicThumbnail'];
   downloadSharepicZip?: ChatConfig['downloadSharepicZip'];
@@ -565,6 +579,7 @@ export const useChatConfigStore = create<ChatConfigStore>((set, get) => ({
       fetchSharepicVersionState: config?.fetchSharepicVersionState,
       restoreSharepicVersion: config?.restoreSharepicVersion,
       applySharepicOps: config?.applySharepicOps,
+      quickEditCreatorSharepic: config?.quickEditCreatorSharepic,
       mintSharepicCanvas: config?.mintSharepicCanvas,
       updateSharepicThumbnail: config?.updateSharepicThumbnail,
       downloadSharepicZip: config?.downloadSharepicZip,
