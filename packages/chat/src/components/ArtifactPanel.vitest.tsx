@@ -30,14 +30,15 @@ describe('ArtifactPanel', () => {
     });
     const { container } = render(<ArtifactPanel />);
 
+    expect(screen.getByText('gruene.de erkunden')).toBeInTheDocument();
     expect(screen.getByText('Browser')).toBeInTheDocument();
     expect(screen.getByText('Browser startet …')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Artefakt herunterladen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Herunterladen' })).toBeNull();
     expect(screen.queryByText(/Beschreibe Änderungen/)).toBeNull();
     expect(container.querySelector('iframe')).toBeNull();
   });
 
-  it('still renders an HTML artifact in the sandboxed iframe with download and hint', () => {
+  it('still renders an HTML artifact in the sandboxed iframe with a download button', () => {
     useArtifactLiveStore.getState().setActiveArtifact({
       id: 'a-1',
       type: 'html',
@@ -47,8 +48,25 @@ describe('ArtifactPanel', () => {
     const { container } = render(<ArtifactPanel />);
 
     expect(screen.getByText('HTML')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Artefakt herunterladen' })).toBeInTheDocument();
-    expect(screen.getByText(/Beschreibe Änderungen/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Herunterladen' })).toBeInTheDocument();
+    expect(screen.queryByText(/Beschreibe Änderungen/)).toBeNull();
     expect(container.querySelector('iframe')).toHaveAttribute('sandbox', 'allow-scripts');
+  });
+
+  it('shows a sheet document with its kind label and an open-in-new-tab link', () => {
+    useArtifactLiveStore.getState().setActiveArtifact({
+      id: 'd-1',
+      type: 'document',
+      subtype: 'sheets',
+      title: 'Budget',
+      url: '/office/abc',
+      documentId: 'abc',
+    } as never);
+    render(<ArtifactPanel />);
+
+    expect(screen.getByText('Tabelle')).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: /In neuem Tab öffnen/ });
+    expect(link).toHaveAttribute('href', '/office/abc');
+    expect(link).toHaveAttribute('target', '_blank');
   });
 });
