@@ -24,13 +24,14 @@ import { getContractsClient } from '@gruenerator/shared/api';
 import { EditorTopBar } from '@gruenerator/shared/components/EditorTopBar';
 import {
   applySheetOperations,
+  beginUndoCount,
   SheetsEditor,
   type FUniver,
   type IWorkbookData,
 } from '@gruenerator/sheets';
 import { Skeleton } from '@gruenerator/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiMessageSquare, FiShare2 } from 'react-icons/fi';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 
@@ -50,6 +51,8 @@ import { GuestBadge, GUEST_ANIMALS } from '../docs/GuestBadge';
 import { getOrCreateGuestIdentity } from '../docs/guestIdentity';
 import { useTourAutostart } from '../tours/useTourAutostart';
 
+import { applyHighlight, touchedRanges, undoChatEdit } from './chatEditHighlight';
+import { ChatEditReviewBar } from './ChatEditReviewBar';
 import { downloadActiveWorkbookAsXlsx } from './exportSheetToXlsx';
 import { drainPendingSheetOps } from './pendingSheetOps';
 import { SheetFormatMenu, useSheetFormatActions } from './SheetFormatMenu';
@@ -214,6 +217,28 @@ function SheetsEditorContent() {
   // bridge and lands on the native undo stack). Gated on the same "KI darf
   // bearbeiten" lock (useDocAiEditEnabled) the in-editor chat's own
   // registerEditHandler respects — this path must not bypass it.
+  // Docked chat edits: highlighted locally (never in the workbook/Yjs) until the
+  // person keeps or undoes them.
+  const reviewRef = useRef<{ steps: number; cleanup: () => void } | null>(null);
+  const [reviewCount, setReviewCount] = useState(0);
+  useEffect(() => () => reviewRef.current?.cleanup(), []);
+  const handleKeepChatEdit = useCallback(() => {
+    reviewRef.current?.cleanup();
+    reviewRef.current = null;
+    setReviewCount(0);
+  }, []);
+  const handleUndoChatEdit = useCallback(async () => {
+    const review = reviewRef.current;
+    reviewRef.current = null;
+    setReviewCount(0);
+    if (!review || !univerAPI) return;
+    await undoChatEdit({
+      undo: () => univerAPI.undo(),
+      steps: review.steps,
+      cleanup: review.cleanup,
+    });
+  }, [univerAPI]);
+
   useEffect(() => {
     if (!isInlineEmbed || !univerAPI || !isEditable || !id) return;
     const handleMessage = (event: MessageEvent) => {
@@ -238,8 +263,13 @@ function SheetsEditorContent() {
           if (op.success) ops.push(op.data);
         }
         if (ops.length === 0) return;
+        const stepsSoFar = beginUndoCount(univerAPI);
         const { applied, skipped } = await applySheetOperations(workbook, ops, univerAPI);
         if (applied > 0) {
+          reviewRef.current?.cleanup();
+          const cleanup = applyHighlight(univerAPI, touchedRanges(ops));
+          reviewRef.current = { steps: stepsSoFar(), cleanup };
+          setReviewCount(applied);
           toast.success(`${applied} Änderung${applied === 1 ? '' : 'en'} übernommen.`, {
             id: 'sheet-edit-applied',
             duration: 2000,
@@ -377,6 +407,13 @@ function SheetsEditorContent() {
 
   return (
     <div className="h-full flex flex-col relative">
+      {isInlineEmbed && reviewCount > 0 && (
+        <ChatEditReviewBar
+          count={reviewCount}
+          onUndo={() => void handleUndoChatEdit()}
+          onKeep={handleKeepChatEdit}
+        />
+      )}
       {!isInlineEmbed && !nativeBar && (
         <EditorTopBar
           dataTour="sheets-topbar"
