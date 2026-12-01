@@ -23,6 +23,7 @@ import { lastUserText } from '../../../agents/langgraph/ChatGraph/nodes/classifi
 import { NotebookQdrantHelper } from '../../../database/services/NotebookQdrantHelper.js';
 import {
   classifyWebdavStatus,
+  davMessageOf,
   statusOf,
 } from '../../../services/api-clients/nextcloudApiClient.js';
 import { extractTextFromFile } from '../../../services/document-services/DocumentProcessingService/textExtraction.js';
@@ -137,13 +138,16 @@ const NO_CONNECTION =
  * `packages/wolke/src/lib/connectionErrors.ts` — zwei Maps, weil die API kein
  * Frontend-Paket importiert und die Adressaten verschieden sind.
  *
- * Zur 401-Deutung (`invalid_link`): `public.php/webdav` prüft die Auth VOR der
- * Pfadauflösung, ein 401 heißt also immer „Token abgewiesen" — Freigabe
- * gelöscht, abgelaufen oder passwortgeschützt (wir senden ein leeres Passwort).
+ * Zur 401-Deutung: `public.php/webdav` prüft die Auth VOR der Pfadauflösung,
+ * ein 401 heißt also immer „Token abgewiesen" — `password_required`, wenn das
+ * Token stimmt und das Passwort fehlt oder falsch ist, sonst `invalid_link`
+ * (gelöscht, abgelaufen).
  */
 const CLOUD_ERROR_REASONS: Record<CloudConnectionErrorCode, string> = {
   invalid_link:
-    'Der Freigabe-Link ist nicht (mehr) nutzbar: Entweder hat er nicht die Form https://<wolke>/s/<token>, oder die Freigabe wurde gelöscht, ist abgelaufen oder ist passwortgeschützt. Die Person kann in der Wolke einen neuen Link ohne Passwort erstellen und ihn unter Einstellungen → Wolke (oder hier per add_connection) neu verbinden — sag ihr das.',
+    'Der Freigabe-Link ist nicht (mehr) nutzbar: Entweder hat er nicht die Form https://<wolke>/s/<token>, oder die Freigabe wurde gelöscht oder ist abgelaufen. Die Person kann in der Wolke einen neuen Link erstellen und ihn unter Einstellungen → Wolke (oder hier per add_connection) neu verbinden — sag ihr das.',
+  password_required:
+    'Die Freigabe ist passwortgeschützt, und das Passwort fehlt oder stimmt nicht mehr. Die Person trägt es unter Einstellungen → Wolke an der Verbindung ein — sag ihr das, und frag NICHT im Chat nach dem Passwort.',
   forbidden: 'Die Freigabe ist nicht mehr aktiv.',
   not_found: 'Unter diesem Link liegt nichts (mehr).',
   file_drop:
@@ -626,7 +630,7 @@ Der Zugriff ist ausschließlich lesend — Schreiben, Umbenennen und Löschen gi
             err.kind === 'reauth' ? 'forbidden' : err.kind === 'not_found' ? 'not_found' : null;
           return { error: message, ...(errorCode ? { errorCode } : {}) };
         }
-        const code = classifyWebdavStatus(statusOf(err));
+        const code = classifyWebdavStatus(statusOf(err), davMessageOf(err));
         const detail =
           code === 'not_found'
             ? 'Die Datei oder der Ordner wurde unter diesem Pfad nicht gefunden — prüfe den Pfad mit action="list".'

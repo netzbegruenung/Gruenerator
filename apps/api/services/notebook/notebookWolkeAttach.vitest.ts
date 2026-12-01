@@ -17,6 +17,7 @@ const SHARE_LINK = {
   label: 'Anträge',
   base_url: null,
   share_token: null,
+  password: null,
   is_active: true,
   created_at: '2026-01-01',
 };
