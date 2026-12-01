@@ -1,14 +1,20 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const platformFetch = vi.fn();
 vi.mock('../../utils/platformFetch', () => ({
   platformFetch: (...args: unknown[]) => platformFetch(...args) as unknown,
 }));
+const auth = vi.hoisted(() => ({ user: { id: 'u1' } as { id: string } | null, resolved: true }));
+vi.mock('../../hooks/useAuth', () => ({
+  useAuth: () => ({ user: auth.user, isAuthResolved: auth.resolved }),
+}));
 vi.mock('./docsAdapter', () => ({ webAppDocsAdapter: { getApiBaseUrl: () => '/api' } }));
-vi.mock('../pdf-editor/PdfEditorPage', () => ({ default: () => <div>pdf-editor</div> }));
+vi.mock('../pdf-editor/PdfEditorPage', () => ({
+  default: ({ mode }: { mode?: string }) => <div>pdf-editor:{mode}</div>,
+}));
 vi.mock('./DocsEditorPage', () => ({ default: () => <div>blocknote-editor</div> }));
 
 import CollabDocRoute from './CollabDocRoute';
@@ -28,6 +34,11 @@ function renderAt(path: string) {
 }
 
 describe('CollabDocRoute', () => {
+  beforeEach(() => {
+    auth.user = { id: 'u1' };
+    auth.resolved = true;
+  });
+
   it('sends canvas decks to the canvas editor', async () => {
     platformFetch.mockResolvedValue(
       new Response(JSON.stringify({ id: 'deck-1', document_subtype: 'canvas' }), { status: 200 })
@@ -42,8 +53,17 @@ describe('CollabDocRoute', () => {
       new Response(JSON.stringify({ id: 'pdf-1', document_subtype: 'pdf' }), { status: 200 })
     );
     renderAt('/office/pdf-1');
-    expect(await screen.findByText('pdf-editor')).toBeTruthy();
+    expect(await screen.findByText('pdf-editor:member')).toBeTruthy();
     expect(screen.queryByText('blocknote-editor')).toBeNull();
+  });
+
+  it('opens a public pdf as a guest without a session', async () => {
+    auth.user = null;
+    platformFetch.mockResolvedValue(
+      new Response(JSON.stringify({ id: 'pdf-1', document_subtype: 'pdf' }), { status: 200 })
+    );
+    renderAt('/office/pdf-1');
+    expect(await screen.findByText('pdf-editor:guest')).toBeTruthy();
   });
 
   it('keeps text documents in BlockNote', async () => {
