@@ -887,7 +887,7 @@ export async function handleSharepicEdit(args: HandleSharepicEditArgs): Promise<
               descriptor,
               currentSharepic.region
             ),
-            currentSharepic.region.page + 1
+            null
           )
         : instruction,
       snapshot: buildSharepicSnapshot(descriptor, state),

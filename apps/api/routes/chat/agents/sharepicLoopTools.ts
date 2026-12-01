@@ -151,7 +151,7 @@ Fotos des Turns gehen automatisch mit; was fehlt oder geändert wurde, steht im 
             ? withRegionHint(
                 anweisung,
                 { fields: [], position: regionPosition(region) },
-                region.page + 1
+                spec.slides.length > 1 ? region.page + 1 : null
               )
             : anweisung,
           prior: target.prior,

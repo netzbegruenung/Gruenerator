@@ -14,4 +14,13 @@ describe('sharepicRegionSchema', () => {
       false
     );
   });
+
+  it('rejects a region that runs off the slide', () => {
+    expect(sharepicRegionSchema.safeParse({ page: 0, x: 0.8, y: 0, w: 0.3, h: 0.1 }).success).toBe(
+      false
+    );
+    expect(
+      sharepicRegionSchema.safeParse({ page: 0, x: 0.6, y: 0.7, w: 0.4, h: 0.3 }).success
+    ).toBe(true);
+  });
 });

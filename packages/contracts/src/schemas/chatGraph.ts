@@ -26,13 +26,18 @@ import {
  * render size. `page` is the 0-based slide of a deck (0 for a single sharepic).
  */
 const unit = z.number().min(0).max(1);
-export const sharepicRegionSchema = z.object({
-  page: z.number().int().min(0),
-  x: unit,
-  y: unit,
-  w: unit,
-  h: unit,
-});
+export const sharepicRegionSchema = z
+  .object({
+    page: z.number().int().min(0),
+    x: unit,
+    y: unit,
+    w: unit,
+    h: unit,
+  })
+  // The rectangle must lie on the slide (float tolerance).
+  .refine((r) => r.x + r.w <= 1 + 1e-6 && r.y + r.h <= 1 + 1e-6, {
+    message: 'region must lie within the slide',
+  });
 export type SharepicRegion = z.infer<typeof sharepicRegionSchema>;
 
 /**
