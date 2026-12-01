@@ -46,3 +46,23 @@ export async function createPdfDocumentFromChat(args: {
 export function openPdfErrorMessage(error: unknown): string {
   return error instanceof OpenPdfError ? error.message : GENERIC_ERROR;
 }
+
+/**
+ * Chat handler body, loaded lazily so the chat provider (part of the entry bundle) only opens
+ * the tab inside the click: creates the document, then points the pre-opened tab at it.
+ */
+export async function openChatPdfInTab(
+  args: { name: string; bytes: Blob | null; threadId: string | null },
+  tab: Window | null
+): Promise<void> {
+  try {
+    const url = `/office/${await createPdfDocumentFromChat(args)}`;
+    if (tab) tab.location.href = url;
+    else window.location.assign(url);
+  } catch (err: unknown) {
+    console.error('[PdfAttachment] open in editor failed:', err);
+    tab?.close();
+    const { toast } = await import('sonner');
+    toast.error(openPdfErrorMessage(err));
+  }
+}
