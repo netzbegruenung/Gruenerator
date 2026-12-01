@@ -3,6 +3,7 @@ import {
   TooltipProvider,
   preloadChatRuntime,
   requestThreadListReload,
+  type ArtifactShareTarget,
   type ChatConfig,
   type ChatVoice,
   type SharepicVariant,
@@ -10,14 +11,22 @@ import {
 import { type RoleRef } from '@gruenerator/contracts';
 import { ApiError, getContractsClient, type UnauthorizedInfo } from '@gruenerator/shared/api';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { handleUnauthorized } from '../components/utils/apiClient';
 import { CHUNK_PAGE_SIZE } from '../features/admin/hooks/useChunkInspector';
 import { QUERY_KEYS } from '../features/auth/hooks/useProfileData';
 import { profileApiService } from '../features/auth/services/profileApiService';
-import { ArtifactShareBridge, requestArtifactShare } from '../features/chat/ArtifactShareBridge';
 import {
   ChatPdfLetterheadExportHost,
   requestPdfLetterheadExport,
@@ -37,6 +46,10 @@ import { useAuthStore } from '../stores/authStore';
 import { getDesktopToken } from '../utils/desktopAuth';
 import { getDevBypassUserId } from '../utils/devBypassUser';
 import { isDesktopApp, resolveApiAssetUrl } from '../utils/platform';
+
+const ArtifactShareBridge = lazy(() =>
+  import('../features/chat/ArtifactShareBridge').then((m) => ({ default: m.ArtifactShareBridge }))
+);
 
 /**
  * Platform-aware fetch for the chat runtime (streaming endpoints).
@@ -271,7 +284,11 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
       },
       wolkeConnectUrl: '/settings/wolke',
       onOpenSourceDocument: requestChatSourceReader,
-      openArtifactShare: requestArtifactShare,
+      // The bridge is off the boot path (lazy below); a click before it mounted is a no-op.
+      openArtifactShare: (target: ArtifactShareTarget) =>
+        void import('../features/chat/ArtifactShareBridge').then((m) =>
+          m.requestArtifactShare(target)
+        ),
       // Deferred past the plus menu's close, like the sidebar's settings rows:
       // closing menu and opening dialog would fight over Radix's focus lock.
       onOpenConnectorSettings: () =>
@@ -478,7 +495,9 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
         {children}
         <ChatPdfLetterheadExportHost />
         <ChatSourceReaderHost />
-        <ArtifactShareBridge />
+        <Suspense fallback={null}>
+          <ArtifactShareBridge />
+        </Suspense>
       </TooltipProvider>
     </GrueneratorChatProvider>
   );
