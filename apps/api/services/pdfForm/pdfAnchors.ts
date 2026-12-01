@@ -33,6 +33,11 @@ export interface AnchorField {
   name: string;
   kind: 'text' | 'checkbox';
   box: AnchorBox;
+  /**
+   * True when the chosen box overlaps no text item of the page at all (not just label-like
+   * ones) — a label above body text is a caption, not a form field.
+   */
+  emptyBelow: boolean;
 }
 
 interface TextItem {
@@ -198,6 +203,23 @@ async function readPage(
   return { width: viewport.width, height: viewport.height, items, squares };
 }
 
+interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Does the text item intersect the box? Narrow items count as at least 4 pt wide. */
+function overlapsBox(o: TextItem, b: Rect): boolean {
+  return (
+    o.x < b.x + b.width &&
+    o.x + Math.max(o.width, 4) > b.x &&
+    o.y < b.y + b.height &&
+    o.y + o.height > b.y
+  );
+}
+
 /**
  * Pick the writable area for a label by looking for FREE SPACE around it,
  * instead of assuming a direction.
@@ -242,17 +264,7 @@ function bestFreeSpace(
     },
   ];
 
-  const collides = (b: { x: number; y: number; width: number; height: number }): boolean =>
-    others.some((o) => {
-      if (o === label) return false;
-      const oTop = o.y + o.height;
-      return (
-        o.x < b.x + b.width &&
-        o.x + Math.max(o.width, 4) > b.x &&
-        o.y < b.y + b.height &&
-        oTop > b.y
-      );
-    });
+  const collides = (b: Rect): boolean => others.some((o) => o !== label && overlapsBox(o, b));
 
   // Largest viable box wins. A strict preference order (below → right → left)
   // was measured too and came out clearly worse (27 % recall vs 37 %), so the
@@ -318,6 +330,7 @@ export async function detectAnchorFields(bytes: Buffer): Promise<AnchorField[]> 
         name: best.item.str,
         kind: 'checkbox',
         box: { page: pageNo, x: sq.x, y: sq.y, width: sq.size, height: sq.size },
+        emptyBelow: true,
       });
     }
 
@@ -325,7 +338,13 @@ export async function detectAnchorFields(bytes: Buffer): Promise<AnchorField[]> 
       for (const [colIndex, item] of row.entries()) {
         if (claimed.has(candidates.indexOf(item))) continue;
         const box = bestFreeSpace(item, geo, candidates, row[colIndex + 1] ?? null);
-        if (box) fields.push({ name: item.str, kind: 'text', box: { page: pageNo, ...box } });
+        if (!box) continue;
+        fields.push({
+          name: item.str,
+          kind: 'text',
+          box: { page: pageNo, ...box },
+          emptyBelow: !geo.items.some((o) => o !== item && overlapsBox(o, box)),
+        });
       }
     }
   }
