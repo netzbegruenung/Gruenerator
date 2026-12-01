@@ -254,11 +254,15 @@ function SheetsEditorContent() {
 
   // Docked in the chat panel: its „Exportieren“ menu commands this editor, since
   // the workbook only exists in the live Univer instance.
-  useArtifactPanelExportCommand(isInlineEmbed, {
-    xlsx: univerAPI
-      ? () => downloadActiveWorkbookAsXlsx(univerAPI, docData?.title || 'Tabelle')
-      : null,
-  });
+  useArtifactPanelExportCommand(
+    isInlineEmbed,
+    {
+      xlsx: univerAPI
+        ? () => downloadActiveWorkbookAsXlsx(univerAPI, docData?.title || 'Tabelle')
+        : null,
+    },
+    () => void queryClient.invalidateQueries({ queryKey: ['document', id] })
+  );
 
   // Chat edits (edit_sheet) are queued on the Y.Doc, not streamed: only a live
   // Univer editor can run them. Claiming goes through the API so exactly one

@@ -55,4 +55,16 @@ describe('useArtifactPanelExportCommand', () => {
     expect(run).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
   });
+
+  it('calls onRefreshMeta for refresh_meta, only from the parent', async () => {
+    const refresh = vi.fn();
+    renderHook(() => useArtifactPanelExportCommand(true, {}, refresh));
+    const cmd = { source: 'gruenerator-artifact-panel', command: 'refresh_meta' };
+    message(cmd, window.location.origin, null);
+    message(cmd, 'https://evil.example');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(refresh).not.toHaveBeenCalled();
+    message(cmd);
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+  });
 });
