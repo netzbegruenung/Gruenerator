@@ -85,6 +85,7 @@ import { useExportStore, type PdfExportOptions } from '../../stores/core/exportS
 import { downloadBlob } from '../../utils/downloadFile';
 import { isDesktopApp, isEmbedded } from '../../utils/platform';
 import { platformFetch } from '../../utils/platformFetch';
+import { useArtifactPanelExportCommand } from '../chat/useArtifactPanelExportCommand';
 import { letterheadApi, LETTERHEADS_QUERY_KEY } from '../settings/letterheadApi';
 import { useTourAutostart } from '../tours/useTourAutostart';
 
@@ -473,6 +474,19 @@ function EditorContent() {
   );
 
   const handleExportPDF = useCallback(() => void runPdfExport(), [runPdfExport]);
+
+  // Docked in the chat panel: its „Exportieren“ menu commands this editor, since
+  // docx/pdf are built from the live editor, not by the server. runPdfExport
+  // needs no user gesture, so the command can call it directly.
+  const editorReadyForExport = !!docData && !!editor;
+  useArtifactPanelExportCommand(
+    isInlineEmbed,
+    {
+      docx: editorReadyForExport ? handleExport : null,
+      pdf: editorReadyForExport ? () => runPdfExport() : null,
+    },
+    () => void queryClient.invalidateQueries({ queryKey: ['document', id] })
+  );
 
   /**
    * Run an export from a chooser result, saving the Absender first when the

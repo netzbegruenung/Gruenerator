@@ -1,16 +1,26 @@
 'use client';
 
+import {
+  ARTIFACT_PANEL_MESSAGE_SOURCE,
+  type ArtifactExportFormat,
+  type ArtifactPanelCommand,
+} from '@gruenerator/contracts';
+import { subtypeToArtifactKind } from '@gruenerator/shared/docs';
 import { Button } from '@gruenerator/ui';
 import { ExternalLink, Share } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { downloadBlob } from '../lib/downloadBlob';
+import { notifyError } from '../lib/notify';
 import { useArtifactLiveStore } from '../stores/artifactLiveStore';
 import { useChatConfigStore } from '../stores/chatConfigStore';
 
+import { refreshDocumentTitle } from './artifact-panel/artifactActions';
 import { ArtifactPanelHeader } from './artifact-panel/ArtifactPanelHeader';
 import { useArtifactSwitcherMenu } from './artifact-panel/ArtifactSwitcherMenu';
+import { openPdfInNewTab } from './artifact-panel/openPdfInNewTab';
 import { artifactPanelKind } from './artifact-panel/panelKind';
+import { PdfArtifactView } from './artifact-panel/PdfArtifactView';
 import { BrowserSessionView } from './BrowserSessionView';
 import { ResearchLogView } from './ResearchLogView';
 
@@ -19,7 +29,7 @@ import { ResearchLogView } from './ResearchLogView';
  * SheetsEditorPage's embedded-mode listener). Same-origin only — the iframe is
  * always our own `/office/:id` route, never third-party.
  */
-const EDITOR_OPS_MESSAGE_SOURCE = 'gruenerator-artifact-panel';
+const EDITOR_OPS_MESSAGE_SOURCE = ARTIFACT_PANEL_MESSAGE_SOURCE;
 
 // Sandbox + CSP, honestly: `sandbox="allow-scripts"` WITHOUT allow-same-origin
 // keeps the iframe on an opaque/null origin — scripts DO run, but they cannot
@@ -46,6 +56,17 @@ const isRelativeUrl = (url: string) => {
   }
 };
 
+/** Adds `embedded=true` before any #fragment; stays relative. */
+function withEmbeddedFlag(url: string): string {
+  try {
+    const u = new URL(url, window.location.origin);
+    u.searchParams.set('embedded', 'true');
+    return u.origin === window.location.origin ? `${u.pathname}${u.search}${u.hash}` : url;
+  } catch {
+    return url;
+  }
+}
+
 /**
  * Docked right-rail view of the active artifact. Two variants:
  *  - generic HTML/SVG the model authored — mirrors SharepicArtifactPanel's
@@ -67,6 +88,11 @@ export function ArtifactPanel({
   const active = useArtifactLiveStore((s) => s.activeArtifact);
   const openArtifactShare = useChatConfigStore((s) => s.openArtifactShare);
   const isDocument = active?.type === 'document';
+  const isPdf = isDocument && subtypeToArtifactKind(active.subtype) === 'pdf';
+  // Share targets are collaborative documents; a PDF asset or an explainable
+  // page has none, so its menu must not offer one.
+  const isShareable =
+    isDocument && !isPdf && subtypeToArtifactKind(active.subtype) !== 'explainable';
   const isResearchLog = active?.type === 'research_log';
   const isBrowserSession = active?.type === 'browser_session';
   const documentIframeRef = useRef<HTMLIFrameElement>(null);
@@ -153,7 +179,55 @@ export function ArtifactPanel({
     return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${ARTIFACT_CSP}"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;padding:0;font-family:system-ui,sans-serif;color:#1a1a1a}img,svg{max-width:100%;height:auto}</style></head><body>${body}</body></html>`;
   }, [active]);
 
-  const switcherMenu = useArtifactSwitcherMenu(active?.id ?? '', isDocument);
+  // The editor lives in the iframe (docx/xlsx/pdf come out of the live editor,
+  // not the server), so exporting is a command to it, same origin only.
+  const requestDocumentExport = useCallback((format: ArtifactExportFormat) => {
+    const command: ArtifactPanelCommand = {
+      source: ARTIFACT_PANEL_MESSAGE_SOURCE,
+      command: 'export',
+      format,
+    };
+    documentIframeRef.current?.contentWindow?.postMessage(command, window.location.origin);
+  }, []);
+
+  // The card's title may predate a rename: read the current one once per document.
+  const activeSubtype = active?.type === 'document' ? active.subtype : null;
+  useEffect(() => {
+    if (!activeDocumentId || activeSubtype === null) return;
+    const kind = subtypeToArtifactKind(activeSubtype);
+    // Docs, sheets and chat decks (subtype canvas) all carry their title on the
+    // collaborative document, so the same read serves all three.
+    if (kind !== 'doc' && kind !== 'sheet' && activeSubtype !== 'canvas') return;
+    void refreshDocumentTitle(activeDocumentId);
+  }, [activeDocumentId, activeSubtype]);
+
+  // After a rename the editor in the iframe still holds the old title (and names
+  // its export files after it): tell it to re-read. Fires on title changes of
+  // the same document only, never on opening one.
+  const activeTitle = active?.type === 'document' ? active.title : null;
+  const lastTitleRef = useRef<{ id: string; title: string } | null>(null);
+  useEffect(() => {
+    const prev = lastTitleRef.current;
+    lastTitleRef.current =
+      activeDocumentId && activeTitle !== null
+        ? { id: activeDocumentId, title: activeTitle }
+        : null;
+    if (!prev || !activeDocumentId || prev.id !== activeDocumentId || prev.title === activeTitle) {
+      return;
+    }
+    const command: ArtifactPanelCommand = {
+      source: ARTIFACT_PANEL_MESSAGE_SOURCE,
+      command: 'refresh_meta',
+    };
+    documentIframeRef.current?.contentWindow?.postMessage(command, window.location.origin);
+  }, [activeDocumentId, activeTitle]);
+
+  const switcherMenu = useArtifactSwitcherMenu(
+    active?.id ?? '',
+    isDocument,
+    // Only a document that renders in the iframe can answer the command.
+    active?.type === 'document' && isRelativeUrl(active.url) ? requestDocumentExport : undefined
+  );
 
   if (!active) return null;
 
@@ -178,9 +252,7 @@ export function ArtifactPanel({
   // opt-in to drop that chrome (see DocsEditorPage's `isEmbedded`); the "open
   // in new tab" link deliberately omits it so the full editor is one click
   // away.
-  const embeddedUrl = isDocument
-    ? `${active.url}${active.url.includes('?') ? '&' : '?'}embedded=true`
-    : '';
+  const embeddedUrl = isDocument ? withEmbeddedFlag(active.url) : '';
 
   return (
     <aside
@@ -204,7 +276,7 @@ export function ArtifactPanel({
         actions={
           isDocument
             ? [
-                ...(openArtifactShare
+                ...(openArtifactShare && isShareable
                   ? [
                       {
                         id: 'share',
@@ -220,12 +292,22 @@ export function ArtifactPanel({
                       },
                     ]
                   : []),
-                {
-                  id: 'newtab',
-                  label: 'In neuem Tab öffnen',
-                  icon: ExternalLink,
-                  href: active.url,
-                },
+                isPdf
+                  ? {
+                      id: 'newtab',
+                      label: 'In neuem Tab öffnen',
+                      icon: ExternalLink,
+                      onSelect: () =>
+                        void openPdfInNewTab(active.url).then(
+                          (ok) => !ok && notifyError('PDF nicht mehr verfügbar')
+                        ),
+                    }
+                  : {
+                      id: 'newtab',
+                      label: 'In neuem Tab öffnen',
+                      icon: ExternalLink,
+                      href: active.url,
+                    },
               ]
             : []
         }
@@ -245,6 +327,8 @@ export function ArtifactPanel({
           <ResearchLogView artifact={active} />
         ) : isBrowserSession ? (
           <BrowserSessionView artifact={active} />
+        ) : isPdf && isDocument ? (
+          <PdfArtifactView url={active.url} title={active.title} />
         ) : isDocument ? (
           isRelativeUrl(active.url) ? (
             <iframe
