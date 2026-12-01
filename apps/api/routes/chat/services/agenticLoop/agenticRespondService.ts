@@ -749,10 +749,14 @@ export async function streamAgenticResponse(
         // still has to accept. "Erledigt" would be the one claim the server
         // cannot make — nothing acknowledges the apply, and the change is not
         // in the document until someone says so.
+        // The pdf surface fills fields the person still checks in the editor.
+        const filled = finalState.editorFieldFillCount ?? 0;
         emitter.replaceAndStream(
           finalState.editToolSurface === 'doc'
             ? `${finalState.editorEditsSummary} — die Änderung erscheint als Vorschlag im Dokument, den du annehmen oder verwerfen kannst.`
-            : `Erledigt — ${finalState.editorEditsSummary}.`
+            : finalState.editToolSurface === 'pdf'
+              ? `Ich habe ${filled === 1 ? '1 Feld' : `${filled} Felder`} für das PDF vorgeschlagen – sie stehen im Editor zur Prüfung bereit.`
+              : `Erledigt — ${finalState.editorEditsSummary}.`
         );
       } else {
         degraded = 'no_answer';

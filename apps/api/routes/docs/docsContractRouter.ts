@@ -828,7 +828,7 @@ export const docsContractRouter = s.router(docsContract, {
       const doc = await getOwnedShareRow(args.params.id, userId);
       if (doc.kind !== 'ok') return doc.response;
       if (await publicLinkForbidden(doc.row)) {
-        return { status: 400 as const, body: { error: LOGIN_ONLY_ERROR } };
+        return { status: 400 as const, body: { error: loginOnlyError(doc.row) } };
       }
 
       // Same safe default as setShareMode('public'): a freshly-public link is
@@ -918,7 +918,7 @@ export const docsContractRouter = s.router(docsContract, {
 
       const { mode } = args.body;
       if (mode === 'public' && (await publicLinkForbidden(doc.row))) {
-        return { status: 400 as const, body: { error: LOGIN_ONLY_ERROR } };
+        return { status: 400 as const, body: { error: loginOnlyError(doc.row) } };
       }
       const isPublic = mode === 'public';
       const currentPermission = doc.row.share_permission ?? 'editor';
@@ -1025,11 +1025,25 @@ async function getOwnedShareRow(id: string, userId: string): Promise<ShareLookup
   return { kind: 'ok', row };
 }
 
+const PDF_SUBTYPE = 'pdf';
+
 const LOGIN_ONLY_ERROR =
   'Sharepics lassen sich nur mit Anmeldung teilen, nicht öffentlich.' as const;
 
-/** A plain sharepic never gets a public link — see {@link isVorlageSnapshotCanvas}. */
+const PDF_LOGIN_ONLY_ERROR =
+  'PDF-Dokumente lassen sich nur mit Anmeldung teilen, nicht öffentlich.' as const;
+
+function loginOnlyError(row: OwnedShareRow): string {
+  return row.document_subtype === PDF_SUBTYPE ? PDF_LOGIN_ONLY_ERROR : LOGIN_ONLY_ERROR;
+}
+
+/**
+ * A plain sharepic never gets a public link — see {@link isVorlageSnapshotCanvas}. Neither does
+ * a PDF: it holds filled-in form values, so the PDF-Editor is login-only (REST is auth-only,
+ * and Hocuspocus refuses guests for the subtype).
+ */
 async function publicLinkForbidden(row: OwnedShareRow): Promise<boolean> {
+  if (row.document_subtype === PDF_SUBTYPE) return true;
   return row.document_subtype === CANVAS_SUBTYPE && !(await isVorlageSnapshotCanvas(row.id));
 }
 

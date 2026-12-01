@@ -207,6 +207,10 @@ export default defineConfig(({ command }) => ({
         __dirname,
         '../../packages/contracts/src/slides/index.ts'
       ),
+      '@gruenerator/contracts/pdf-editor-ydoc': path.resolve(
+        __dirname,
+        '../../packages/contracts/src/pdfEditorYdoc.ts'
+      ),
       '@gruenerator/contracts': path.resolve(__dirname, '../../packages/contracts/src'),
       // @gruenerator/core is imported transitively from the @gruenerator/shared
       // alias (shared/avatar + shared/models re-export from @gruenerator/core).
