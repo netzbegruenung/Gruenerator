@@ -15,7 +15,7 @@ export function GlobalBridges() {
   const feedbackButton = useAuthStore((s) => s.user?.feedback_button ?? 'text');
   const { pathname } = useLocation();
   // The start page keeps its bottom edge for the composer; the launcher would sit
-  // on top of it and of „Neu erstellen".
+  // on top of it and of the „Neu erstellen" plus.
   const onStartPage = pathname === '/' || pathname === '/start' || pathname.startsWith('/start/');
 
   useDesktopMenu();
