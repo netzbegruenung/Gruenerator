@@ -60,6 +60,13 @@ describe('extractPdfTables', () => {
     )[0];
     expect(t.rows[0]).toEqual(['x | y', '1']);
   });
+
+  it('joins a date the cell wrapped at its hyphen', () => {
+    const t = extractPdfTables(
+      `| A | B |\n| --- | --- |\n| 2026- 10-02 | 1 |\n| z | 2 |\n| w | 3 |`
+    )[0];
+    expect(t.rows[0][0]).toBe('2026-10-02');
+  });
 });
 
 describe('tableToCsv', () => {
