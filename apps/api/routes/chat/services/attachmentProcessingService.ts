@@ -11,6 +11,7 @@ import { OCRService } from '../../../services/OcrService/index.js';
 import { createLogger } from '../../../utils/logger.js';
 
 import { renderTurnMaterial } from './materialItems.js';
+import { extractPdfTables, pdfTableFileName, tableToCsv } from './pdfTableCsv.js';
 import { describeWorkbookSheets } from './xlsxSheetNames.js';
 
 import type {
@@ -308,6 +309,16 @@ export function isTabularAttachment(name: string, mimeType: string): boolean {
   );
 }
 
+/** Die Tabellen dieses Turns (Name + Text) für den Codegen von `tabelle_auswerten`
+ *  — die hochgeladenen und die aus einem PDF abgeleiteten (#6174). */
+export function turnTabularTextsOf(
+  processedMeta: readonly ProcessedAttachmentMeta[]
+): Array<{ name: string; text: string }> {
+  return processedMeta
+    .filter((m) => !m.isImage && m.extractedText && isTabularAttachment(m.name, m.mimeType))
+    .map((m) => ({ name: m.name, text: m.extractedText ?? '' }));
+}
+
 export interface ProcessedAttachmentMeta {
   name: string;
   mimeType: string;
@@ -330,6 +341,41 @@ export interface ProcessedAttachmentMeta {
    *  embedding the same bytes a second time under a second id — see
    *  `saveThreadAttachmentsFromMeta`. Absent means "nobody indexed it yet". */
   documentId?: string;
+}
+
+/** Mehr abgeleitete Tabellen je PDF bringen dem Codegen nur Rauschen. */
+const MAX_PDF_TABLES = 5;
+
+/**
+ * Die Tabellen eines PDFs als eigene CSV-Anhänge (#6174): dadurch hängt
+ * `tabelle_auswerten`, und der Browser bekommt über `/tabular-files` echte
+ * Bytes für `df` — ohne sie wäre das Werkzeug montiert, könnte aber nichts
+ * rechnen. Nicht in `turnMaterial`: der Text steht schon im PDF-Abschnitt.
+ */
+function pdfTableAttachments(
+  pdfName: string,
+  text: string,
+  requestId: string
+): ProcessedAttachmentMeta[] {
+  const tables = extractPdfTables(text)
+    .sort((a, b) => b.rows.length - a.rows.length)
+    .slice(0, MAX_PDF_TABLES);
+  return tables.map((table, i) => {
+    const csv = tableToCsv(table);
+    const bytes = Buffer.from(csv, 'utf-8');
+    const name = pdfTableFileName(pdfName, i, tables.length);
+    log.info(
+      `[${requestId}] Table from ${pdfName}: ${name}, ${table.header.length} columns, ${table.rows.length} rows`
+    );
+    return {
+      name,
+      mimeType: 'text/csv',
+      sizeBytes: bytes.length,
+      isImage: false,
+      extractedText: csv,
+      ...(bytes.length <= MAX_TABULAR_BYTES_PERSISTED && { fileData: bytes.toString('base64') }),
+    };
+  });
 }
 
 function fileItem(
@@ -475,6 +521,9 @@ export async function processAttachments(
             ...(persistedData != null && { fileData: persistedData }),
           });
           log.info(`[${requestId}] Extracted ${result.text.length} chars from: ${attachment.name}`);
+          if (attachment.type === 'application/pdf') {
+            processedMeta.push(...pdfTableAttachments(attachment.name, result.text, requestId));
+          }
         } else {
           // OCR succeeded but found nothing (e.g. a scan without a text layer).
           // Without this branch the file vanished from both the context and
