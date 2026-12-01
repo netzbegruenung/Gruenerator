@@ -11,7 +11,7 @@ import { EditorTopBar } from '@gruenerator/shared/components/EditorTopBar';
 import { Button, Skeleton } from '@gruenerator/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FiCornerUpLeft, FiCornerUpRight, FiDownload, FiShare2 } from 'react-icons/fi';
+import { FiCornerUpLeft, FiCornerUpRight, FiDownload, FiShare2, FiX } from 'react-icons/fi';
 import { useParams } from 'react-router-dom';
 
 import { CollaboratorAvatars } from '../../components/editor/CollaboratorAvatars';
@@ -134,12 +134,20 @@ export default function PdfEditorPage() {
   const [scrollRoot, setScrollRoot] = useState<HTMLElement | null>(null);
   const [sidebarTab, setSidebarTab] = useState<SidebarPanelId>('properties');
   const [showShare, setShowShare] = useState(false);
+  // Below md the sidebar is a full-screen overlay (like the Dokument editor); from md up it is always there.
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const revealRequest = useFillStore((s) => s.revealRequest);
 
   const tabs = SIDEBAR_TABS[effectiveMode];
   const commentsRequested = usePdfCommentsStore((s) => s.openRequest);
   useEffect(() => {
     if (commentsRequested > 0) setSidebarTab('comments');
   }, [commentsRequested]);
+  useEffect(() => {
+    if (!revealRequest) return;
+    setSidebarOpen(true);
+    setSidebarTab('fields');
+  }, [revealRequest]);
   const activeTab = tabs.some((t) => t.id === sidebarTab) ? sidebarTab : tabs[0]!.id;
 
   useEffect(() => {
@@ -371,6 +379,16 @@ export default function PdfEditorPage() {
               aria-label="Zoom"
               className="flex items-center justify-end gap-1 px-md py-xs border-t border-grey-200 dark:border-grey-700 bg-background"
             >
+              <Button
+                variant="outline"
+                size="sm"
+                className="mr-auto md:hidden"
+                aria-expanded={sidebarOpen}
+                aria-controls="pdfe-sidebar"
+                onClick={() => setSidebarOpen(true)}
+              >
+                Seitenleiste
+              </Button>
               <button
                 type="button"
                 className="glass-btn"
@@ -396,41 +414,53 @@ export default function PdfEditorPage() {
           </div>
 
           <aside
+            id="pdfe-sidebar"
             aria-label="Seitenleiste"
-            className="hidden md:flex flex-col w-[20rem] shrink-0 border-l border-grey-200 dark:border-grey-700 bg-background"
+            className={`md:flex flex-col md:w-[20rem] shrink-0 border-l border-grey-200 dark:border-grey-700 bg-background ${
+              sidebarOpen
+                ? 'flex max-md:fixed max-md:inset-0 max-md:z-[200] max-md:w-full max-md:border-l-0'
+                : 'hidden'
+            }`}
           >
-            <div
-              role="tablist"
-              aria-label="Seitenleiste"
-              className="flex border-b border-grey-200 dark:border-grey-700"
-            >
-              {tabs.map((t) => (
-                <button
-                  key={t.id}
-                  id={`pdfe-tab-${t.id}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === t.id}
-                  aria-controls="pdfe-tabpanel"
-                  tabIndex={activeTab === t.id ? 0 : -1}
-                  className={`flex-1 px-sm py-xs text-sm bg-transparent border-0 border-b-2 cursor-pointer ${
-                    activeTab === t.id
-                      ? 'border-primary-600 text-foreground-heading font-semibold'
-                      : 'border-transparent text-foreground'
-                  }`}
-                  onClick={() => setSidebarTab(t.id)}
-                  onKeyDown={(e) => {
-                    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-                    if (!step) return;
-                    const at = tabs.findIndex((x) => x.id === t.id);
-                    const next = tabs[(at + step + tabs.length) % tabs.length]!;
-                    setSidebarTab(next.id);
-                    document.getElementById(`pdfe-tab-${next.id}`)?.focus();
-                  }}
-                >
-                  {t.label}
-                </button>
-              ))}
+            <div className="flex items-center border-b border-grey-200 dark:border-grey-700">
+              <div role="tablist" aria-label="Seitenleiste" className="flex flex-1 min-w-0">
+                {tabs.map((t) => (
+                  <button
+                    key={t.id}
+                    id={`pdfe-tab-${t.id}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === t.id}
+                    aria-controls="pdfe-tabpanel"
+                    tabIndex={activeTab === t.id ? 0 : -1}
+                    className={`flex-1 px-sm py-xs text-sm bg-transparent border-0 border-b-2 cursor-pointer ${
+                      activeTab === t.id
+                        ? 'border-primary-600 text-foreground-heading font-semibold'
+                        : 'border-transparent text-foreground'
+                    }`}
+                    onClick={() => setSidebarTab(t.id)}
+                    onKeyDown={(e) => {
+                      const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+                      if (!step) return;
+                      const at = tabs.findIndex((x) => x.id === t.id);
+                      const next = tabs[(at + step + tabs.length) % tabs.length]!;
+                      setSidebarTab(next.id);
+                      document.getElementById(`pdfe-tab-${next.id}`)?.focus();
+                    }}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="m-1 shrink-0 md:hidden"
+                aria-label="Seitenleiste schließen"
+                onClick={() => setSidebarOpen(false)}
+              >
+                <FiX aria-hidden="true" />
+              </Button>
             </div>
             <div
               id="pdfe-tabpanel"
