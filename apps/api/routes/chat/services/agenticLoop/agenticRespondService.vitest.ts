@@ -477,8 +477,8 @@ describe('streamAgenticResponse — degraded-Marker (#3221)', () => {
 
   it('pdf-Fläche: stummes Modell bekommt den Prüfhinweis statt „Erledigt"', async () => {
     for (const [count, wording] of [
-      [1, '1 Feld im PDF'],
-      [3, '3 Felder im PDF'],
+      [1, '1 Feld'],
+      [3, '3 Felder'],
     ] as const) {
       const { sse } = fakeSse();
       const outcome = await streamAgenticResponse(
@@ -497,7 +497,7 @@ describe('streamAgenticResponse — degraded-Marker (#3221)', () => {
         fakeDeps({ provider: 'mistral', loopResult: { text: '   ' } })
       );
       expect(outcome.fullText).toBe(
-        `Ich habe ${wording} eingetragen – die Werte stehen im Editor zur Prüfung.`
+        `Ich habe ${wording} für das PDF vorgeschlagen – sie stehen im Editor zur Prüfung bereit.`
       );
       expect(outcome.fullText).not.toContain('set_field');
     }
