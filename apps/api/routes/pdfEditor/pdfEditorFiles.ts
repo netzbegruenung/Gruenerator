@@ -20,7 +20,7 @@ import express, {
 } from 'express';
 import multer from 'multer';
 
-import { loadYjsDoc } from '../../services/docs/yjsDocLoader.js';
+import { loadLiveYjsDoc } from '../../services/docs/liveYjsDoc.js';
 import { detectFields } from '../../services/pdfEditor/fieldDetection.js';
 import {
   normalizePdf,
@@ -317,7 +317,7 @@ pdfEditorFilesRouter.get(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { doc } = accessOf(res);
-      const ydoc = await loadYjsDoc(doc.id);
+      const ydoc = await loadLiveYjsDoc(doc.id);
       const read = ydoc ? readPdfEdits(ydoc) : null;
       if (!read) {
         res.status(409).json({ error: MESSAGES.exportUnreadable });
