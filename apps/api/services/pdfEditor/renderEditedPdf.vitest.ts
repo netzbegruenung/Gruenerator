@@ -1,5 +1,7 @@
+import { inflateSync } from 'zlib';
+
 import { describe, it, expect } from 'vitest';
-import { PDFDocument, PDFName, StandardFonts, degrees } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFName, PDFRawStream, StandardFonts, degrees } from '@cantoo/pdf-lib';
 
 import { renderEditedPdf, toPdfSpace } from './renderEditedPdf.js';
 
@@ -20,6 +22,42 @@ async function makeSource(label: string, pages = 1, opts: { rotate?: number } = 
     if (opts.rotate) p.setRotation(degrees(opts.rotate));
   }
   return Buffer.from(await pdf.save());
+}
+
+/** Every byte view of the export: raw file + every inflated stream (non-image). */
+async function allBytes(bytes: Buffer): Promise<Buffer[]> {
+  const views = [bytes];
+  const doc = await PDFDocument.load(bytes);
+  for (const [, obj] of doc.context.enumerateIndirectObjects()) {
+    if (!(obj instanceof PDFRawStream)) continue;
+    const filter = obj.dict.get(PDFName.of('Filter'));
+    const f = filter ? String(filter) : '';
+    if (f.includes('DCT') || obj.dict.get(PDFName.of('Subtype'))?.toString() === '/Image') continue;
+    try {
+      views.push(
+        f.includes('Flate') ? inflateSync(Buffer.from(obj.contents)) : Buffer.from(obj.contents)
+      );
+    } catch {
+      /* not decodable: raw view above still covers it */
+    }
+  }
+  return views;
+}
+
+async function expectNoTrace(bytes: Buffer, word: string) {
+  const utf16 = Buffer.from(word, 'utf16le').swap16();
+  const needles = [
+    Buffer.from(word, 'latin1'),
+    Buffer.from(Buffer.from(word, 'latin1').toString('hex'), 'latin1'),
+    Buffer.from(Buffer.from(word, 'latin1').toString('hex'), 'latin1'),
+    Buffer.from(utf16.toString('hex'), 'latin1'),
+    utf16,
+  ];
+  const lowered = needles.map((n) => Buffer.from(n.toString('latin1').toLowerCase(), 'latin1'));
+  for (const view of await allBytes(bytes)) {
+    const hay = Buffer.from(view.toString('latin1').toLowerCase(), 'latin1');
+    for (const n of [...needles, ...lowered]) expect(hay.includes(n)).toBe(false);
+  }
 }
 
 type Pdfjs = typeof import('pdfjs-dist/legacy/build/pdf.mjs');
@@ -441,5 +479,119 @@ describe('renderEditedPdf', () => {
     });
     const item = (await read(bytes))[0].items[0];
     expect(item.width).toBeLessThanOrEqual(60);
+  });
+
+  it('leaves no trace of redacted source text in any stream', async () => {
+    const src = await makeSource('SECRETWORD');
+    const none = await renderEditedPdf({
+      edits: edits({ pages: [ref(1, 's1')] }),
+      loadSource: async () => src,
+      loadImage: noImage,
+    });
+    await expect(expectNoTrace(none.bytes, 'SECRETWORD0')).rejects.toBeTruthy(); // helper sees plain text
+    const e = edits({
+      pages: [ref(1, 's1')],
+      items: [{ type: 'redact', id: 'r', pageId: ID(1), rects: [{ x: 10, y: 20, w: 300, h: 40 }] }],
+    });
+    const { bytes } = await renderEditedPdf({
+      edits: e,
+      loadSource: async () => src,
+      loadImage: noImage,
+    });
+    await expectNoTrace(bytes, 'SECRETWORD');
+  });
+
+  it('leaves no trace of an overlay text placed before a redact', async () => {
+    const e = edits({
+      pages: [ref(1, 'blank')],
+      items: [
+        textItem(ID(1), 'GEHEIMTEXT', 50, 50),
+        { type: 'redact', id: 'r', pageId: ID(1), rects: [{ x: 40, y: 40, w: 200, h: 40 }] },
+      ],
+    });
+    const { bytes } = await renderEditedPdf({
+      edits: e,
+      loadSource: async () => Buffer.alloc(0),
+      loadImage: noImage,
+    });
+    await expectNoTrace(bytes, 'GEHEIMTEXT');
+  });
+
+  it('leaves no trace of an AcroForm value under a redact', async () => {
+    const pdf = await PDFDocument.create();
+    const page = pdf.addPage([400, 600]);
+    pdf.getForm().createTextField('v').addToPage(page, { x: 50, y: 500, width: 200, height: 24 });
+    const src = Buffer.from(await pdf.save());
+    const e = edits({
+      pages: [ref(1, 's1')],
+      items: [{ type: 'redact', id: 'r', pageId: ID(1), rects: [{ x: 40, y: 60, w: 250, h: 50 }] }],
+      fields: [
+        {
+          id: 'f1',
+          origin: 'acroform',
+          name: 'v',
+          label: 'V',
+          kind: 'text',
+          options: [],
+          pageId: ID(1),
+          box: { x: 50, y: 76, w: 200, h: 24 },
+        },
+      ],
+      fieldStates: { f1: { value: 'FORMGEHEIM', confirmed: true, filledBy: 'person' } },
+    });
+    const { bytes } = await renderEditedPdf({
+      edits: e,
+      loadSource: async () => src,
+      loadImage: noImage,
+    });
+    await expectNoTrace(bytes, 'FORMGEHEIM');
+    expect((await read(bytes))[0].text).not.toContain('FORMGEHEIM');
+  });
+
+  it('leaves no trace of an anchor value under a redact', async () => {
+    const e = edits({
+      pages: [ref(1, 'blank')],
+      items: [{ type: 'redact', id: 'r', pageId: ID(1), rects: [{ x: 40, y: 90, w: 220, h: 40 }] }],
+      fields: [
+        {
+          id: 'a1',
+          origin: 'anchor',
+          name: 'N',
+          label: 'N',
+          kind: 'text',
+          options: [],
+          pageId: ID(1),
+          box: { x: 50, y: 100, w: 200, h: 20 },
+        },
+      ],
+      fieldStates: { a1: { value: 'ANKERGEHEIM', confirmed: true, filledBy: 'person' } },
+    });
+    const { bytes } = await renderEditedPdf({
+      edits: e,
+      loadSource: async () => Buffer.alloc(0),
+      loadImage: noImage,
+    });
+    await expectNoTrace(bytes, 'ANKERGEHEIM');
+  });
+
+  it('item between two redacts overlapping the second is gone', async () => {
+    const e = edits({
+      pages: [ref(1, 'blank')],
+      items: [
+        { type: 'redact', id: 'r1', pageId: ID(1), rects: [{ x: 300, y: 300, w: 50, h: 50 }] },
+        textItem(ID(1), 'ZWISCHENTEXT', 50, 50),
+        { type: 'redact', id: 'r2', pageId: ID(1), rects: [{ x: 40, y: 40, w: 250, h: 40 }] },
+        textItem(ID(1), 'NACHHER', 50, 200),
+      ],
+    });
+    const { bytes } = await renderEditedPdf({
+      edits: e,
+      loadSource: async () => Buffer.alloc(0),
+      loadImage: noImage,
+    });
+    await expectNoTrace(bytes, 'ZWISCHENTEXT');
+    const text = (await read(bytes))[0].text;
+    expect(text).not.toContain('ZWISCHENTEXT');
+    expect(text).toContain('NACHHER');
   });
 });
