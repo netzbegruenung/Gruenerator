@@ -81,4 +81,101 @@ describe('redactPage', () => {
     expect([out2[0], out2[1], out2[2]]).toEqual([255, 255, 255]);
     await task.destroy();
   });
+
+  it('rejects bad input', async () => {
+    const src = await buildPdf();
+    await expect(redactPage(src, [{ x: NaN, y: 0, w: 1, h: 1 }])).rejects.toThrow();
+    await expect(redactPage(src, [{ x: 0, y: 0, w: 0, h: 1 }])).rejects.toThrow();
+    const empty = Buffer.from(
+      '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R/Size 3>>\n%%EOF'
+    );
+    await expect(redactPage(empty, [])).rejects.toThrow();
+  });
+
+  it('rasterizes filled form values; one under a rect is gone', async () => {
+    const pdf = await PDFDocument.create();
+    const page = pdf.addPage([400, 300]);
+    const form = pdf.getForm();
+    const a = form.createTextField('a');
+    a.setText('SICHTBAR');
+    a.addToPage(page, { x: 50, y: 200, width: 200, height: 30 });
+    const b = form.createTextField('b');
+    b.setText('VERSTECKT');
+    b.addToPage(page, { x: 50, y: 100, width: 200, height: 30 });
+    const src = Buffer.from(await pdf.save());
+    // b occupies top-left y 170..200; cover it.
+    const out = await redactPage(src, [{ x: 40, y: 165, w: 220, h: 40 }], 72);
+    const img = await renderPng(out);
+    // a occupies top-left y 70..100 -> dark pixels (text) present
+    expect(darkPixels(img, 50, 70, 200, 30, 128)).toBeGreaterThan(10);
+    expect(Buffer.from(out).includes('VERSTECKT')).toBe(false);
+    expect(await textItems(out)).toBe(0);
+  });
+
+  it('normalizes a CropBox into the page frame', async () => {
+    const pdf = await PDFDocument.create();
+    const font = await pdf.embedFont(StandardFonts.Helvetica);
+    const page = pdf.addPage([600, 800]);
+    page.drawText('GEHEIM', { x: 100, y: 700, size: 30, font });
+    page.setCropBox(50, 50, 500, 700);
+    const out = await redactPage(Buffer.from(await pdf.save()), [], 72);
+    const outPage = (await PDFDocument.load(out)).getPage(0);
+    expect(outPage.getSize()).toEqual({ width: 500, height: 700 });
+    // with a covering rect: text at frame x 50.., baseline y 700-50=650 from bottom -> top-left y 50..
+    const covered = await redactPage(
+      Buffer.from(await pdf.save()),
+      [{ x: 40, y: 20, w: 200, h: 50 }],
+      72
+    );
+    const img = await renderPng(covered);
+    expect(img.w).toBe(500);
+    expect(img.h).toBe(700);
+    // text is at top-left y ~ 20..50 (frame), fully black now
+    expect(darkPixels(img, 50, 25, 100, 20, 8)).toBe(100 * 20);
+    expect(await textItems(covered)).toBe(0);
+  });
+
+  it('blacks out under /Rotate 90 in unrotated space and keeps the rotation', async () => {
+    const src = await buildPdf({ rotate: 90 });
+    const out = await redactPage(src, [RECT], 72);
+    const img = await renderPng(out, 0);
+    expect(darkPixels(img, RECT.x + 5, RECT.y + 5, RECT.w - 10, RECT.h - 10, 8)).toBe(
+      (RECT.w - 10) * (RECT.h - 10)
+    );
+    expect((await PDFDocument.load(out)).getPage(0).getRotation().angle).toBe(90);
+  });
 });
+
+interface Img {
+  w: number;
+  h: number;
+  data: Uint8ClampedArray;
+}
+
+/** Renders page 1 at 72 dpi in UNROTATED space (rotation 0). */
+async function renderPng(bytes: Buffer, rotation = 0): Promise<Img> {
+  const pdfjs = await loadPdfjs();
+  const task = pdfjs.getDocument({ data: new Uint8Array(bytes) });
+  const doc = await task.promise;
+  const page = await doc.getPage(1);
+  const viewport = page.getViewport({ scale: 1, rotation });
+  const canvas = createCanvas(viewport.width, viewport.height);
+  await page.render({ canvas: canvas as never, viewport }).promise;
+  const w = canvas.width;
+  const h = canvas.height;
+  const data = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+  await task.destroy();
+  return { w, h, data };
+}
+
+/** Count pixels with all channels <= max inside the box. */
+function darkPixels(img: Img, x: number, y: number, w: number, h: number, max: number): number {
+  let n = 0;
+  for (let j = y; j < y + h; j++) {
+    for (let i = x; i < x + w; i++) {
+      const o = (j * img.w + i) * 4;
+      if (img.data[o] <= max && img.data[o + 1] <= max && img.data[o + 2] <= max) n++;
+    }
+  }
+  return n;
+}
