@@ -1,6 +1,6 @@
 import { FORM_FIELD_KEYS, type BelegMeta, type ReisekostenFormMap } from '@gruenerator/contracts';
 import { emptyReisekostenState } from '@gruenerator/shared/reisekosten';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument } from '@cantoo/pdf-lib';
 import { describe, expect, it } from 'vitest';
 
 import { buildAbrechnungPdf, type AnhangDatei } from './buildAbrechnungPdf';

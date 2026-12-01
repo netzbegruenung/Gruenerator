@@ -1,3 +1,4 @@
+import { type BoardType } from '@gruenerator/contracts';
 import { templates, useCreateDocument, useDocsAdapter } from '@gruenerator/docs';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
@@ -58,12 +59,15 @@ export function useOfficeCreate() {
     }
   }, [locale, queryClient, navigate]);
 
-  const createBlankBoard = useCallback(() => {
-    createBoard.mutate(
-      { title: 'Neues Board', boardType: 'kanban' },
-      { onSuccess: (board) => navigate(`/boards/${board.id}`) }
-    );
-  }, [createBoard, navigate]);
+  const createBlankBoard = useCallback(
+    (boardType: BoardType = 'kanban') => {
+      createBoard.mutate(
+        { title: boardType === 'whiteboard' ? 'Neues Whiteboard' : 'Neues Board', boardType },
+        { onSuccess: (board) => navigate(`/boards/${board.id}`) }
+      );
+    },
+    [createBoard, navigate]
+  );
 
   return { createBlankDocument, createBlankSheet, createBlankPresentation, createBlankBoard };
 }
