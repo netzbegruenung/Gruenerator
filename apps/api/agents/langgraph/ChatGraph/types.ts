@@ -37,6 +37,7 @@ import type {
   ClientPlatform,
   VisualBlockKind,
   SharepicVariant,
+  SharepicRegion,
   PublicOwnership,
   GroupAudience,
   CreateRecurringTaskBody,
@@ -55,6 +56,8 @@ export interface CurrentSharepic {
   variantId: string;
   canvasId?: string | null | undefined;
   canvasType: string;
+  /** „Bereich markieren“: the rectangle drawn for this turn. */
+  region?: SharepicRegion | null | undefined;
 }
 
 /**
