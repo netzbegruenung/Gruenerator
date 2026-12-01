@@ -524,20 +524,20 @@ export async function renderEditedPdf(
     if (state && state.value.trim() !== '' && !state.confirmed) skippedUnconfirmed++;
   }
 
-  // 3 + 4. Draw per page. On a page with redactions everything BELOW the first redact item
+  // 3 + 4. Draw per page. On a page with redactions everything up to the LAST redact item
   // (plus field values and signatures) is drawn first, then the page is rasterized with ALL
-  // its redact rects; items above that item are drawn afterwards and stay vector.
+  // its redact rects; items after the last redact are drawn afterwards and stay vector.
   for (const [pageIndex, ref] of edits.pages.entries()) {
     const ctx = pages.get(ref.id);
     if (!ctx) continue;
     const pageItems = items.filter((i) => i.pageId === ref.id);
-    const first = pageItems.findIndex((i) => i.type === 'redact');
-    const before = first === -1 ? pageItems : pageItems.slice(0, first);
-    const after = first === -1 ? [] : pageItems.slice(first);
+    const last = pageItems.map((i) => i.type).lastIndexOf('redact');
+    const before = last === -1 ? pageItems : pageItems.slice(0, last);
+    const after = last === -1 ? [] : pageItems.slice(last + 1);
     for (const item of before) await drawItem(ctx, item);
     await drawAnchors(ctx);
     await drawSignatures(ctx);
-    if (first === -1) continue;
+    if (last === -1) continue;
 
     const rects: RedactRect[] = [];
     for (const item of pageItems) if (item.type === 'redact') rects.push(...item.rects);
@@ -554,8 +554,18 @@ export async function renderEditedPdf(
     for (const item of after) await drawItem(ctx, item);
   }
 
+  // Assemble the result from scratch: removePage leaves the replaced page's objects (and the
+  // text streams under a redaction) in the context, and save() would serialize them.
+  // copyPages carries only what is reachable from the copied page; Info/XMP are not carried.
+  const finalDoc = await PDFDocument.create();
+  const finished = await finalDoc.copyPages(
+    out,
+    edits.pages.map((_, i) => i)
+  );
+  for (const page of finished) finalDoc.addPage(page);
+
   return {
-    bytes: Buffer.from(await out.save()),
+    bytes: Buffer.from(await finalDoc.save()),
     warnings: { skippedUnconfirmed, skippedFields, droppedChars: fonts.dropped },
   };
 }
