@@ -47,6 +47,9 @@ const ShareModal = lazyWithRetry(() =>
   import('@gruenerator/docs').then((m) => ({ default: m.ShareModal }))
 );
 
+// A PDF is never served without login (Yjs room and REST are authenticated-only).
+const PDF_SHARE_MODES = ['private', 'authenticated'] as const;
+
 function PageSkeleton() {
   return (
     <div className="flex flex-col h-full" role="status" aria-label="PDF wird geladen">
@@ -448,7 +451,12 @@ export default function PdfEditorPage() {
 
       {showShare && (
         <Suspense fallback={null}>
-          <ShareModal documentId={id} documentTitle={title} onClose={() => setShowShare(false)} />
+          <ShareModal
+            documentId={id}
+            documentTitle={title}
+            shareModes={PDF_SHARE_MODES}
+            onClose={() => setShowShare(false)}
+          />
         </Suspense>
       )}
     </div>
