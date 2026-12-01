@@ -274,6 +274,27 @@ describe('Exportieren und Link kopieren', () => {
     );
   });
 
+  it('keeps a highlight request until the iframe has loaded, then posts it once', () => {
+    const view = open('docs');
+    const iframe = view.container.querySelector('iframe')!;
+    const post = vi.spyOn(iframe.contentWindow!, 'postMessage');
+    act(() => useArtifactLiveStore.getState().requestHighlight('abc', ['Er wächst.']));
+    expect(post).not.toHaveBeenCalled();
+    expect(useArtifactLiveStore.getState().highlightRequest).not.toBeNull();
+    act(() => {
+      iframe.dispatchEvent(new Event('load'));
+    });
+    expect(post).toHaveBeenCalledWith(
+      {
+        source: 'gruenerator-artifact-panel',
+        command: 'highlight_passages',
+        passages: ['Er wächst.'],
+      },
+      window.location.origin
+    );
+    expect(useArtifactLiveStore.getState().highlightRequest).toBeNull();
+  });
+
   it('has no Exportieren when the document is not rendered in the iframe', () => {
     useArtifactLiveStore.getState().setActiveArtifact({
       id: 'd-2',

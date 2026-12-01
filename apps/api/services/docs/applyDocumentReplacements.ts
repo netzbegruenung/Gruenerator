@@ -11,7 +11,7 @@ import {
 } from './docTextEditService.js';
 
 export type ApplyDocumentReplacementsResult =
-  { ok: true; appliedPassages: string[] } | { ok: false; error: string };
+  { ok: true; appliedPassages: string[] } | { ok: false; error: string; stale?: boolean };
 
 /**
  * The confirmed tool call and the
@@ -25,7 +25,8 @@ export async function applyDocumentReplacements(
 ): Promise<ApplyDocumentReplacementsResult> {
   const current = await readDocumentMarkdown(docId);
   const applied = applyReplacements(current, replacements);
-  if (!applied.ok) return applied;
+  // The document changed since the card was shown: a stale plan, not a write failure.
+  if (!applied.ok) return { ok: false, error: applied.error, stale: true };
   try {
     await writeDocumentMarkdown(docId, applied.text, userId);
   } catch {

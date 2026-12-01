@@ -174,7 +174,16 @@ export async function executeAction(
       const { applyDocumentReplacements } =
         await import('../../services/docs/applyDocumentReplacements.js');
       const written = await applyDocumentReplacements(documentId, action.userId, ersetzungen);
-      if (!written.ok) throw new ConfirmActionRefusal(written.error);
+      if (!written.ok) {
+        if (written.stale) {
+          // Every further click would fail the same way: drop the card's action.
+          await pendingActionStore.delete(action.threadId, action.actionId);
+          throw new ConfirmActionRefusal(
+            'Das Dokument hat sich seitdem geändert – bitte die Änderung neu anfordern.'
+          );
+        }
+        throw new ConfirmActionRefusal(written.error);
+      }
       return {
         message: `Dokument wurde geändert (${ersetzungen.length} Stelle${ersetzungen.length === 1 ? '' : 'n'}).`,
         url: `/document/${documentId}`,

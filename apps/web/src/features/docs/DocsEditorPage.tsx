@@ -481,6 +481,8 @@ function EditorContent() {
   // needs no user gesture, so the command can call it directly.
   const editorReadyForExport = !!docData && !!editor;
   const stopHighlightRef = useRef<() => void>(() => {});
+  // Unmount ends the highlight at once (listeners and timers), not after its 8 s.
+  useEffect(() => () => stopHighlightRef.current(), []);
   useArtifactPanelExportCommand(
     isInlineEmbed,
     {

@@ -103,4 +103,35 @@ describe('highlightPassages', () => {
     vi.advanceTimersByTime(1);
     expect(marked(view)).toEqual([]);
   });
+
+  it('keeps snake_case and 5*3 but strips paired emphasis and code', () => {
+    const { view } = mount(p('Nimm snake_case und 5*3 und Code.'));
+    highlightPassages(view, ['Nimm snake_case und 5*3 und `Code`.']);
+    expect(marked(view)).toEqual(['Nimm snake_case und 5*3 und Code.']);
+  });
+
+  it('finds a passage that arrives in a later document state (collab update)', () => {
+    const { view } = mount(p('Alter Text.'));
+    highlightPassages(view, ['Er wächst stark.']);
+    expect(marked(view)).toEqual([]);
+    vi.advanceTimersByTime(2000);
+    view.dispatch(view.state.tr.insertText(' Er wächst stark.', view.state.doc.content.size - 1));
+    expect(marked(view)).toEqual(['Er wächst stark.']);
+  });
+
+  it('gives up silently after 5 seconds without a match', () => {
+    const { view } = mount(p('Alter Text.'));
+    highlightPassages(view, ['Er wächst stark.']);
+    vi.advanceTimersByTime(5000);
+    view.dispatch(view.state.tr.insertText(' Er wächst stark.', view.state.doc.content.size - 1));
+    expect(marked(view)).toEqual([]);
+  });
+
+  it('removes the highlight at once when cleaned up, without waiting for the timer', () => {
+    const { view } = mount(p('Der Verkehr wächst.'));
+    const clear = highlightPassages(view, ['Der Verkehr wächst.']);
+    clear();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(marked(view)).toEqual([]);
+  });
 });

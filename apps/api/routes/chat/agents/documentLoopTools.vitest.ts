@@ -179,4 +179,17 @@ describe('edit_document_text — confirm card', () => {
     expect(out.needsConfirmation).toBe(true);
     expect(out.aenderungen).toMatch(/vorher/);
   });
+
+  it('marks a cut Vorher/Nachher with an ellipsis', async () => {
+    const long = 'x'.repeat(250);
+    mocks.readDocumentMarkdown.mockResolvedValue(`# A\n\n${long}`);
+    mocks.planReplacements.mockResolvedValue({
+      ok: true,
+      ersetzungen: [{ alt: long, neu: 'kurz' }],
+    });
+    await run(withSse(stateWith('x'), sse(true)), { ...change, confirm: false });
+    const metadata = card.emit.mock.calls[0][2] as Array<{ key: string; value: string }>;
+    expect(metadata[0].value).toBe(`${'x'.repeat(200)}…`);
+    expect(metadata[1].value).toBe('kurz');
+  });
 });
