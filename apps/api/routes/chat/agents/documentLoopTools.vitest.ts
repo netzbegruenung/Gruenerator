@@ -170,6 +170,18 @@ describe('edit_document_text — confirm card', () => {
     expect(mocks.writeDocumentMarkdown).not.toHaveBeenCalled();
   });
 
+  it('shows the card even when the model already passes confirm=true', async () => {
+    // Live 01.12.: the model asked in prose, then called with confirm=true after
+    // „Ja, bitte übernehmen." — for a card client only the click may write.
+    const out = await run(withSse(stateWith('Ja, bitte übernehmen.'), sse(true)), {
+      ...change,
+      confirm: true,
+    });
+    expect(card.emit).toHaveBeenCalledTimes(1);
+    expect(out.needsConfirmation).toBe(true);
+    expect(mocks.writeDocumentMarkdown).not.toHaveBeenCalled();
+  });
+
   it('keeps the text two-step for a client without the card', async () => {
     const out = await run(withSse(stateWith('Mach die Begründung stärker'), sse(false)), {
       ...change,
