@@ -11,8 +11,18 @@
  * plain text. They are still read (F0: read old, write new); every write and
  * the boot backfill (`services/migrations/encryptWolkeShareLinks.ts`) turn
  * them into the encrypted form.
+ *
+ * Only with a dedicated `CREDENTIAL_ENCRYPTION_KEY`. Without it the list is
+ * written in plain text, password included, as before this codec existed:
+ * the `SESSION_SECRET` fallback of `encryptCredential` would make every link
+ * unreadable the day the dedicated key is deployed. Once the key is there,
+ * the next write and the backfill encrypt.
  */
-import { decryptCredential, encryptCredential } from '../../validation/encryption.js';
+import {
+  decryptCredential,
+  encryptCredential,
+  hasDedicatedCredentialKey,
+} from '../../validation/encryption.js';
 
 import type { NextcloudShareLink, PublicShareLink } from './types.js';
 
@@ -28,9 +38,23 @@ export interface StoredShareLink {
   password_enc: string | null;
 }
 
+/** Plain-text form: rows from before the codec, and writes without a dedicated key. */
+interface PlainStoredShareLink {
+  id: string;
+  label: string | null;
+  base_url: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at?: string | undefined;
+  share_link: string;
+  share_token: string | null;
+  password: string | null;
+}
+
 type RawEntry = Partial<StoredShareLink> & {
   share_link?: unknown;
   share_token?: unknown;
+  password?: unknown;
 };
 
 function decryptOrNull(value: unknown): string | null {
@@ -60,7 +84,7 @@ function decodeEntry(entry: RawEntry): NextcloudShareLink {
     share_token: entry.share_token_enc
       ? decryptOrNull(entry.share_token_enc)
       : plainOrNull(entry.share_token),
-    password: decryptOrNull(entry.password_enc),
+    password: entry.password_enc ? decryptOrNull(entry.password_enc) : plainOrNull(entry.password),
     is_active: entry.is_active ?? true,
     created_at: entry.created_at ?? new Date(0).toISOString(),
     ...(entry.updated_at ? { updated_at: entry.updated_at } : {}),
@@ -106,6 +130,20 @@ export function decodeShareLinks(raw: unknown): NextcloudShareLink[] {
  * fails today may be the right one again after a misconfigured deploy.
  */
 export function encodeShareLinks(links: NextcloudShareLink[], keep: unknown[] = []): unknown[] {
+  if (!hasDedicatedCredentialKey()) {
+    const plain: PlainStoredShareLink[] = links.map((link) => ({
+      id: link.id,
+      label: link.label,
+      base_url: link.base_url,
+      is_active: link.is_active,
+      created_at: link.created_at,
+      ...(link.updated_at ? { updated_at: link.updated_at } : {}),
+      share_link: link.share_link,
+      share_token: link.share_token,
+      password: link.password,
+    }));
+    return [...plain, ...keep];
+  }
   const encoded: StoredShareLink[] = links.map((link) => ({
     id: link.id,
     label: link.label,
@@ -125,7 +163,10 @@ export function hasPlaintextEntries(raw: unknown): boolean {
   return (
     Array.isArray(raw) &&
     (raw as RawEntry[]).some(
-      (entry) => typeof entry?.share_link === 'string' || typeof entry?.share_token === 'string'
+      (entry) =>
+        typeof entry?.share_link === 'string' ||
+        typeof entry?.share_token === 'string' ||
+        typeof entry?.password === 'string'
     )
   );
 }
