@@ -44,6 +44,7 @@ import { buildChatToolCatalog as buildChatToolCatalogReal } from '../../agents/t
 import { readArtifactContent } from '../artifactReader.js';
 import { isTabularAttachment } from '../attachmentProcessingService.js';
 import { extractTextContent } from '../messageHelpers.js';
+import { isPdfWithTableCsv } from '../pdfTableCsv.js';
 import { sendChatWarning, type SSEWriter } from '../sseHelpers.js';
 import {
   getRecentThreadSources,
@@ -775,6 +776,20 @@ export function priorLookups(steps: PersistedStep[]): PriorLookup[] {
     });
 }
 
+/** Eine Tabelle, die `tabelle_auswerten` rechnet: die Datei selbst oder das PDF,
+ *  aus dem sie als CSV abgeleitet wurde (#6174). */
+function isComputedTable(title: string, attachmentNames: readonly string[]): boolean {
+  return isTabularAttachment(title, '') || isPdfWithTableCsv(title, attachmentNames);
+}
+
+/** Die Anhangsnamen dieses Turns und des Threads, für `isComputedTable`. */
+export function attachmentNamesOf(state: ChatGraphState): string[] {
+  return [
+    ...(state.turnTabularTexts ?? []).map((t) => t.name),
+    ...(state.threadAttachments ?? []).map((a) => a.name),
+  ];
+}
+
 /**
  * Cross-turn source rehydration: seed the registry with the sources gathered in
  * the last research turn so a follow-up grounds against research that ran turns
@@ -811,6 +826,8 @@ export async function rehydrateCarriedSources(params: {
   toolHistory?: ThreadToolHistory | null;
   /** Wie bei `seedAttachedDocuments`: eine gerechnete Tabelle wird nicht zitiert. */
   skipTables?: boolean;
+  /** Anhangsnamen des Threads — erkennt ein PDF, dessen Tabelle als CSV vorliegt. */
+  attachmentNames?: readonly string[];
   onInfo: (message: string) => void;
   onError: (message: string) => void;
 }): Promise<void> {
@@ -819,7 +836,7 @@ export async function rehydrateCarriedSources(params: {
       ? params.toolHistory.sources()
       : await getRecentThreadSources(params.threadId);
     const carried = params.skipTables
-      ? prior.filter((r) => !isTabularAttachment(r.title, ''))
+      ? prior.filter((r) => !isComputedTable(r.title, params.attachmentNames ?? []))
       : prior;
     if (carried.length > 0) {
       params.sourceRegistry.seedCarried(carried);
@@ -924,7 +941,7 @@ export async function seedAttachedDocuments(params: {
     // Schreiber hatte es zweimal im Prompt und zitierte trotzdem die grösste
     // Buchung aus dem Auszug (live 27.10.2026, B-0142 statt B-0060).
     const results = params.skipTables
-      ? retrieved.filter((r) => !isTabularAttachment(r.title, ''))
+      ? retrieved.filter((r) => !isComputedTable(r.title, attachmentNamesOf(params.state)))
       : retrieved;
     if (results.length === 0) {
       params.onInfo(
