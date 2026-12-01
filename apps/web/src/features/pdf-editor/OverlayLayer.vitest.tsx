@@ -140,6 +140,43 @@ describe('OverlayLayer', () => {
     expect(usePdfUiStore.getState().tool).toBe('select');
   });
 
+  it('places a text box at the page centre with Enter', async () => {
+    const doc = seededDoc();
+    usePdfUiStore.getState().setTool('text');
+    const { user } = renderLayer(doc);
+    (await screen.findByTestId('pdfe-tool-text')).focus();
+    await user.keyboard('{Enter}');
+    expect(items(doc)[0]).toMatchObject({
+      type: 'text',
+      box: { x: (595 - 160) / 2, w: 160 },
+    });
+    expect(await screen.findByRole('textbox')).toBeInTheDocument();
+  });
+
+  it('opens the file dialog for an image with Enter', async () => {
+    const doc = seededDoc();
+    usePdfUiStore.getState().setTool('image');
+    const { user } = renderLayer(doc);
+    const input = await screen.findByLabelText('Bilddatei wählen');
+    const click = vi.spyOn(input as HTMLInputElement, 'click');
+    (await screen.findByTestId('pdfe-tool-image')).focus();
+    await user.keyboard('{Enter}');
+    expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  it('caps the text editor at 5000 characters and says so', async () => {
+    const doc = seededDoc();
+    usePdfUiStore.getState().setTool('text');
+    const { user } = renderLayer(doc);
+    await user.click(await screen.findByTestId('pdfe-tool-text'));
+    const box = await screen.findByRole('textbox');
+    expect(box).toHaveAttribute('maxlength', '5000');
+    await user.click(box);
+    await user.paste('a'.repeat(5000));
+    expect(await screen.findByRole('status')).toHaveTextContent('Höchstens 5000 Zeichen.');
+    expect(items(doc)[0]).toMatchObject({ type: 'text' });
+  });
+
   it('drops a text item that is left empty', async () => {
     const doc = seededDoc();
     usePdfUiStore.getState().setTool('text');
