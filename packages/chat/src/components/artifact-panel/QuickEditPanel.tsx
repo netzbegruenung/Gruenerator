@@ -68,9 +68,10 @@ export function QuickEditPanel({
     setBusy(true);
     setError(null);
     try {
-      const result = await apply(canvasId, { variantId, canvasType, operations });
+      const result = await apply(canvasId, { canvasType, operations });
       if (result.ok) {
-        applySharepicUpdate(result.event);
+        // The route answers for the canvas; this panel knows the variant.
+        applySharepicUpdate({ ...result.event, variantId });
         onClose();
       } else {
         setError(result.error);

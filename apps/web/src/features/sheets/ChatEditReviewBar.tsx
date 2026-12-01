@@ -1,6 +1,7 @@
 interface ChatEditReviewBarProps {
   count: number;
-  onUndo: () => void;
+  /** null when the batch's undo steps are unknown: only „Behalten“ is offered. */
+  onUndo: (() => void) | null;
   onKeep: () => void;
 }
 
@@ -13,13 +14,15 @@ export function ChatEditReviewBar({ count, onUndo, onKeep }: ChatEditReviewBarPr
       <span>
         {count} Änderung{count === 1 ? '' : 'en'} aus dem Chat
       </span>
-      <button
-        type="button"
-        onClick={onUndo}
-        className="rounded-md px-sm py-xs font-medium hover:bg-grey-100 dark:hover:bg-grey-700"
-      >
-        Rückgängig
-      </button>
+      {onUndo ? (
+        <button
+          type="button"
+          onClick={onUndo}
+          className="rounded-md px-sm py-xs font-medium hover:bg-grey-100 dark:hover:bg-grey-700"
+        >
+          Rückgängig
+        </button>
+      ) : null}
       <button
         type="button"
         onClick={onKeep}

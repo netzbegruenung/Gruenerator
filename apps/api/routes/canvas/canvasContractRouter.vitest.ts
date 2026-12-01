@@ -422,7 +422,7 @@ describe('canvas reads redact the collaborator list', () => {
 
 describe('canvas.sharepicOps', () => {
   const textOp = { kind: 'set-text', field: 'line1', label: 'Zeile 1', value: 'Neu' };
-  const body = { variantId: 'v1', canvasType: 'dreizeilen', operations: [textOp] };
+  const body = { canvasType: 'dreizeilen', operations: [textOp] };
   const event = {
     variantId: 'v1',
     canvasId: 'c1',
@@ -466,7 +466,6 @@ describe('canvas.sharepicOps', () => {
     expect(applySharepicOpsToCanvas).toHaveBeenCalledWith(
       expect.objectContaining({
         canvasId: 'c1',
-        variantId: 'v1',
         canvasType: 'dreizeilen',
         operations: [textOp],
         userId: 'user-1',
@@ -484,6 +483,17 @@ describe('canvas.sharepicOps', () => {
     const res = await sharepicOps();
     expect(res.status).toBe(422);
     expect(res.body.error).toBe('Feld unbekannt.');
+  });
+
+  it('answers 500 when the core emitted no sharepic_updated payload', async () => {
+    applySharepicOpsToCanvas.mockResolvedValue({
+      ok: true,
+      version: 3,
+      newState: {},
+      appliedKinds: [],
+      rejected: [],
+    });
+    expect((await sharepicOps()).status).toBe(500);
   });
 
   it('answers 403 without write access and applies nothing', async () => {

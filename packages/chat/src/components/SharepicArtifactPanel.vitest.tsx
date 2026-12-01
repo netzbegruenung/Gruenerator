@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useChatConfigStore } from '../stores/chatConfigStore';
+import { useAgentStore } from '../stores/chatStore';
 import { useSharepicLiveStore } from '../stores/sharepicLiveStore';
 import { useSocialPostLiveStore } from '../stores/socialPostLiveStore';
 
@@ -117,6 +118,24 @@ describe('SharepicArtifactPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: /Text bearbeiten/ }));
     expect(screen.getByRole('button', { name: 'Übernehmen' })).toBeInTheDocument();
     useChatConfigStore.setState({ applySharepicOps: undefined });
+  });
+
+  it('mints a variant without a canvas before opening the quick edit', async () => {
+    sharepicState.canvasId = null;
+    const mintSharepicCanvas = vi.fn().mockResolvedValue('c9');
+    useChatConfigStore.setState({ applySharepicOps: vi.fn(), mintSharepicCanvas });
+    useAgentStore.setState({ currentThreadId: 't1' });
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, canvasType: 'dreizeilen' });
+    render(<SharepicArtifactPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Text bearbeiten/ }));
+    expect(await screen.findByRole('button', { name: 'Übernehmen' })).toBeInTheDocument();
+    expect(mintSharepicCanvas).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'v1', canvasType: 'dreizeilen' }),
+      't1'
+    );
+    expect(useSharepicLiveStore.getState().entries.v1?.canvasId).toBe('c9');
+    useChatConfigStore.setState({ applySharepicOps: undefined, mintSharepicCanvas: undefined });
   });
 
   it('hides the quick edits without the host hook', () => {

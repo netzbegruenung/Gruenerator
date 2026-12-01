@@ -208,8 +208,14 @@ export interface ChatConfig {
    */
   applySharepicOps?: (
     canvasId: string,
-    body: { variantId: string; canvasType: CanvasTemplateType; operations: CanvasAiOperation[] }
+    body: { canvasType: CanvasTemplateType; operations: CanvasAiOperation[] }
   ) => Promise<{ ok: true; event: SharepicUpdatedEvent } | { ok: false; error: string }>;
+  /**
+   * Mints a chat sharepic variant as a canvas document (POST
+   * /api/canvas/from-variant, the call „Im Studio öffnen" uses) and returns
+   * its id — the quick edit needs a canvas to write versions to.
+   */
+  mintSharepicCanvas?: (variant: SharepicVariant, threadId: string) => Promise<string>;
   /**
    * Persists a freshly rendered PNG (data URL) as the canvas document's
    * thumbnail after a chat edit, so galleries don't keep showing the mint
@@ -409,6 +415,7 @@ interface ChatConfigStore extends ResolvedChatConfig {
   fetchSharepicVersionState?: ChatConfig['fetchSharepicVersionState'];
   restoreSharepicVersion?: ChatConfig['restoreSharepicVersion'];
   applySharepicOps?: ChatConfig['applySharepicOps'];
+  mintSharepicCanvas?: ChatConfig['mintSharepicCanvas'];
   updateSharepicThumbnail?: ChatConfig['updateSharepicThumbnail'];
   downloadSharepicZip?: ChatConfig['downloadSharepicZip'];
   persistActiveRole?: ChatConfig['persistActiveRole'];
@@ -558,6 +565,7 @@ export const useChatConfigStore = create<ChatConfigStore>((set, get) => ({
       fetchSharepicVersionState: config?.fetchSharepicVersionState,
       restoreSharepicVersion: config?.restoreSharepicVersion,
       applySharepicOps: config?.applySharepicOps,
+      mintSharepicCanvas: config?.mintSharepicCanvas,
       updateSharepicThumbnail: config?.updateSharepicThumbnail,
       downloadSharepicZip: config?.downloadSharepicZip,
       persistActiveRole: config?.persistActiveRole,

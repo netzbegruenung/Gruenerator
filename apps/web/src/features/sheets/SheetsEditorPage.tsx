@@ -24,7 +24,7 @@ import { getContractsClient } from '@gruenerator/shared/api';
 import { EditorTopBar } from '@gruenerator/shared/components/EditorTopBar';
 import {
   applySheetOperations,
-  beginUndoCount,
+  beginChatBatch,
   SheetsEditor,
   type FUniver,
   type IWorkbookData,
@@ -221,6 +221,7 @@ function SheetsEditorContent() {
   // person keeps or undoes them.
   const reviewRef = useRef<{ steps: number; cleanup: () => void } | null>(null);
   const [reviewCount, setReviewCount] = useState(0);
+  const [reviewCanUndo, setReviewCanUndo] = useState(false);
   useEffect(() => () => reviewRef.current?.cleanup(), []);
   const handleKeepChatEdit = useCallback(() => {
     reviewRef.current?.cleanup();
@@ -232,8 +233,10 @@ function SheetsEditorContent() {
     reviewRef.current = null;
     setReviewCount(0);
     if (!review || !univerAPI) return;
+    const workbook = univerAPI.getActiveWorkbook();
     await undoChatEdit({
-      undo: () => univerAPI.undo(),
+      // The workbook's own undo, not `univerAPI.undo()` (which needs a focused unit).
+      undo: () => workbook?.undo(),
       steps: review.steps,
       cleanup: review.cleanup,
     });
@@ -263,13 +266,26 @@ function SheetsEditorContent() {
           if (op.success) ops.push(op.data);
         }
         if (ops.length === 0) return;
-        const stepsSoFar = beginUndoCount(univerAPI);
+        const batch = beginChatBatch(univerAPI);
         const { applied, skipped } = await applySheetOperations(workbook, ops, univerAPI);
+        // Read right after the batch: nothing else runs in between that could add steps.
+        const steps = batch.steps();
         if (applied > 0) {
           reviewRef.current?.cleanup();
-          const cleanup = applyHighlight(univerAPI, touchedRanges(ops));
-          reviewRef.current = { steps: stepsSoFar(), cleanup };
-          setReviewCount(applied);
+          const ranges = touchedRanges(ops);
+          const clearHighlight = applyHighlight(univerAPI, ranges);
+          // Any later change — the person's own or a peer's — settles the review as „Behalten“,
+          // so „Rückgängig“ can never undo anything but this batch.
+          const stopWatching = batch.watchForeignChanges(handleKeepChatEdit);
+          reviewRef.current = {
+            steps,
+            cleanup: () => {
+              stopWatching();
+              clearHighlight();
+            },
+          };
+          setReviewCount(ranges.length || applied);
+          setReviewCanUndo(steps > 0);
           toast.success(`${applied} Änderung${applied === 1 ? '' : 'en'} übernommen.`, {
             id: 'sheet-edit-applied',
             duration: 2000,
@@ -280,7 +296,7 @@ function SheetsEditorContent() {
     };
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [isInlineEmbed, univerAPI, isEditable, id, aiEditEnabled]);
+  }, [isInlineEmbed, univerAPI, isEditable, id, aiEditEnabled, handleKeepChatEdit]);
 
   // Docked in the chat panel: its „Exportieren“ menu commands this editor, since
   // the workbook only exists in the live Univer instance.
@@ -410,7 +426,7 @@ function SheetsEditorContent() {
       {isInlineEmbed && reviewCount > 0 && (
         <ChatEditReviewBar
           count={reviewCount}
-          onUndo={() => void handleUndoChatEdit()}
+          onUndo={reviewCanUndo ? () => void handleUndoChatEdit() : null}
           onKeep={handleKeepChatEdit}
         />
       )}

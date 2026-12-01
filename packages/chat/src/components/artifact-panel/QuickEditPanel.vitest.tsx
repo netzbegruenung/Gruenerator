@@ -9,7 +9,7 @@ import { QuickEditPanel } from './QuickEditPanel';
 const applySharepicOps = vi.fn();
 
 const event = (version: number) => ({
-  variantId: 'v1',
+  variantId: '',
   canvasId: 'c1',
   version,
   canvasType: 'dreizeilen',
@@ -45,7 +45,6 @@ describe('QuickEditPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
     await waitFor(() => expect(applySharepicOps).toHaveBeenCalledTimes(1));
     expect(applySharepicOps).toHaveBeenCalledWith('c1', {
-      variantId: 'v1',
       canvasType: 'dreizeilen',
       operations: [{ kind: 'set-text', field: 'line1', label: 'Erste Zeile', value: 'Neu' }],
     });

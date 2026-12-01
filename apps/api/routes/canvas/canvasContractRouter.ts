@@ -20,6 +20,7 @@ import {
   canvasContract,
   getSharepicTemplateDescriptor,
   parseSharepicChatProps,
+  type SharepicUpdatedEvent,
 } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
@@ -621,7 +622,7 @@ export const canvasContractRouter = s.router(canvasContract, {
   sharepicOps: async (args) => {
     try {
       const userId = getAuthedUser(args.req).id;
-      const { variantId, canvasType, operations } = args.body;
+      const { canvasType, operations } = args.body;
       // Same permission as the pages write: the quick edit writes a version.
       const access = await checkCanvasWriteAccess(args.params.id, userId);
       if (access.kind === 'not_found') {
@@ -657,15 +658,17 @@ export const canvasContractRouter = s.router(canvasContract, {
       const state = { ...descriptor.defaultState, ...current.state };
       // The core reports through the chat's SSE writer; here only its
       // `sharepic_updated` payload is wanted, as the response body.
-      let updated: unknown = null;
+      let updated: SharepicUpdatedEvent | null = null;
       const sse = {
         send: (event: string, data: unknown) => {
-          if (event === 'sharepic_updated') updated = data;
+          if (event === 'sharepic_updated') updated = data as SharepicUpdatedEvent;
         },
       } as unknown as SSEWriter;
       const outcome = await applySharepicOpsToCanvas({
         canvasId: args.params.id,
-        variantId,
+        // The route knows the canvas, not the chat variant: the caller applies the
+        // payload to the variant it holds.
+        variantId: '',
         canvasType,
         descriptor,
         state,
@@ -678,7 +681,11 @@ export const canvasContractRouter = s.router(canvasContract, {
       if (!outcome.ok) {
         return { status: 422 as const, body: { error: outcome.reason } };
       }
-      return { status: 200 as const, body: updated as never };
+      if (updated === null) {
+        log.error('[canvas.sharepicOps] core applied the ops but emitted no sharepic_updated');
+        return { status: 500 as const, body: { error: 'Failed to apply sharepic operations' } };
+      }
+      return { status: 200 as const, body: updated as SharepicUpdatedEvent };
     } catch (error) {
       const refused = writeRefusalResponse(error) ?? readRefusalResponse(error);
       if (refused) return refused;

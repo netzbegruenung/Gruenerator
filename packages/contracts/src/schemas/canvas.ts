@@ -242,10 +242,10 @@ export const canvasRestoreResponseSchema = z.object({
 /**
  * POST /api/canvas/:id/sharepic-ops — panel quick edit. The operations are the
  * chat edit's own vocabulary, applied through the same server door; the 200
- * body is the `sharepic_updated` event payload (`sharepicUpdatedEventSchema`).
+ * body is the `sharepic_updated` event payload (`sharepicUpdatedEventSchema`);
+ * its `variantId` is empty — the caller applies it to the variant it holds.
  */
 export const canvasSharepicOpsBodySchema = z.object({
-  variantId: z.string(),
   canvasType: canvasTemplateTypeSchema,
   operations: z.array(canvasAiOperationSchema).min(1).max(20),
 });

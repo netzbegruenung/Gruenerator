@@ -22,4 +22,10 @@ describe('ChatEditReviewBar', () => {
     expect(onUndo).toHaveBeenCalledTimes(1);
     expect(onKeep).not.toHaveBeenCalled();
   });
+
+  it('offers only „Behalten“ when the undo steps are unknown', () => {
+    render(<ChatEditReviewBar count={2} onUndo={null} onKeep={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Rückgängig' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Behalten' })).toBeTruthy();
+  });
 });
