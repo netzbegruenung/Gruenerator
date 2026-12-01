@@ -130,6 +130,7 @@ export const AGENT_SLIMS: readonly AgentSlim[] = [
     title: 'PDF-Assistent',
     iconKey: 'file-text',
     hiddenFromInventory: true,
+    audience: 'all',
   },
   {
     identifier: 'gruenerator-presentations-editor',
