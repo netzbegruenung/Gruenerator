@@ -102,7 +102,7 @@ export class AuthService {
 
     try {
       const result = await this.db(
-        `SELECT id, is_public, share_mode, share_permission, is_deleted
+        `SELECT id, is_public, share_mode, share_permission, is_deleted, document_subtype
          FROM collaborative_documents
          WHERE id = $1`,
         [documentName]
@@ -114,6 +114,12 @@ export class AuthService {
           `[Auth-Guest] Document ${documentName} not publicly accessible (is_public=${doc?.is_public}, share_mode=${doc?.share_mode})`
         );
         return { authenticated: false, reason: 'Document not publicly accessible' };
+      }
+
+      // A PDF holds filled-in form values: login-only, never an anonymous visitor.
+      if (doc.document_subtype === 'pdf') {
+        log.warn(`[Auth-Guest] Document ${documentName} is a PDF, guests are refused`);
+        return { authenticated: false, reason: 'PDF documents require a login' };
       }
 
       log.info(
