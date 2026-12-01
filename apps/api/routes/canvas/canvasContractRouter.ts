@@ -685,7 +685,9 @@ export const canvasContractRouter = s.router(canvasContract, {
         log.error('[canvas.sharepicOps] core applied the ops but emitted no sharepic_updated');
         return { status: 500 as const, body: { error: 'Failed to apply sharepic operations' } };
       }
-      return { status: 200 as const, body: updated as SharepicUpdatedEvent };
+      // The route answers for the canvas: the variant id is the caller's to add.
+      const { variantId: _variantId, ...result } = updated as SharepicUpdatedEvent;
+      return { status: 200 as const, body: result };
     } catch (error) {
       const refused = writeRefusalResponse(error) ?? readRefusalResponse(error);
       if (refused) return refused;

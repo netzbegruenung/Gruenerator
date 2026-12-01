@@ -679,6 +679,11 @@ export const sharepicUpdatedEventSchema = z
   .passthrough();
 export type SharepicUpdatedEvent = z.infer<typeof sharepicUpdatedEventSchema>;
 
+/** 200 body of POST /api/canvas/:id/sharepic-ops: the event minus `variantId` —
+ *  the route knows the canvas, not the chat variant the caller holds. */
+export const sharepicOpsResultSchema = sharepicUpdatedEventSchema.omit({ variantId: true });
+export type SharepicOpsResult = z.infer<typeof sharepicOpsResultSchema>;
+
 /**
  * Per-event runtime validation gate for the chat SSE stream. Policy: pin the
  * fields the frontend parser actually READS (type + presence); everything
