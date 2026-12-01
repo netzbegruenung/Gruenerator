@@ -106,6 +106,7 @@ export function SlideshowOverlay({
       document.removeEventListener('fullscreenchange', onFullscreenChange);
       if (document.fullscreenElement && document.exitFullscreen) {
         enteredFullscreen.current = false;
+        // swallow-ok: cleanup on unmount; the overlay is gone either way.
         void document.exitFullscreen().catch(() => {});
       }
     };
