@@ -62,6 +62,8 @@ interface SharepicLiveStore {
     variantId: string,
     entry: Partial<SharepicLiveEntry> & { canvasId: string }
   ) => void;
+  /** Forgets a variant's canvas entry — it no longer follows a canvas (quick edit let go of it). */
+  dropEntry: (variantId: string) => void;
   setActiveVariant: (active: ActiveSharepic | null) => void;
   /**
    * A revision of the open card arrived (`sharepic_complete`, `revisionOf`):
@@ -89,6 +91,11 @@ export const useSharepicLiveStore = create<SharepicLiveStore>((set, get) => ({
     if (active?.variantId === variantId && active.canvasId !== next.canvasId) {
       set({ activeVariant: { ...active, canvasId: next.canvasId } });
     }
+  },
+
+  dropEntry: (variantId) => {
+    const { [variantId]: _dropped, ...rest } = get().entries;
+    set({ entries: rest });
   },
 
   setActiveVariant: (active) => {

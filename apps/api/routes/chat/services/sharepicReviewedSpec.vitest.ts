@@ -7,7 +7,7 @@ vi.mock('../../../database/services/PostgresService.js', () => ({
 }));
 vi.mock('sharp', () => ({ default: () => ({}) }));
 
-import { saveReviewedCreatorSpec } from './sharepicEditService.js';
+import { applyCreatorQuickEdit, saveReviewedCreatorSpec } from './sharepicEditService.js';
 
 const slide = (lines: string[]): SharepicSpec['slides'][number] => ({
   background: { kind: 'farbe', color: 'tanne' },
@@ -36,9 +36,10 @@ const VARIANT = {
 };
 
 /** First query lists the thread's messages, the second reads the one to update. */
-function rows(variant: Record<string, unknown>) {
+function rows(variant: Record<string, unknown>, reads = 2) {
   const row = messageWith(variant);
-  query.mockResolvedValueOnce([row]).mockResolvedValueOnce([row]).mockResolvedValue([]);
+  for (let i = 0; i < reads; i++) query.mockResolvedValueOnce([row]);
+  query.mockResolvedValue([]);
 }
 
 function written(): { toolCalls: Array<{ result: { variants: Array<Record<string, unknown>> } }> } {
@@ -85,5 +86,89 @@ describe('saveReviewedCreatorSpec', () => {
   it('says not_found before the turn is persisted', async () => {
     query.mockResolvedValue([]);
     expect(await saveReviewedCreatorSpec('t1', 'v1', REVIEWED)).toBe('not_found');
+  });
+});
+
+describe('applyCreatorQuickEdit', () => {
+  const photo = {
+    filename: 'jane-abc-unsplash.jpg',
+    attribution: { photographer: 'Jane', profileUrl: 'https://p', photoUrl: 'https://u' },
+  };
+
+  it('puts the typed text into the spec and saves it like a reviewed spec', async () => {
+    rows(VARIANT, 3);
+    const out = await applyCreatorQuickEdit('t1', 'v1', {
+      texts: [{ item: 0, text: 'Bus für alle' }],
+    });
+    expect(out).toMatchObject({ ok: true, editorChangesDropped: false });
+    const props = written().toolCalls[0]!.result.variants[0]!.initialProps as {
+      creatorSpec: SharepicSpec;
+    };
+    expect(props.creatorSpec.slides[0]!.items[0]).toEqual({
+      type: 'headline',
+      lines: ['Bus für alle'],
+    });
+  });
+
+  it('resolves the background query on the server and stores the credit', async () => {
+    rows(VARIANT, 3);
+    const resolve = vi.fn().mockResolvedValue(photo);
+    const out = await applyCreatorQuickEdit(
+      't1',
+      'v1',
+      { background: { query: 'Windrad' } },
+      resolve
+    );
+    expect(resolve).toHaveBeenCalledWith('Windrad');
+    expect(out.ok).toBe(true);
+    const props = written().toolCalls[0]!.result.variants[0]!.initialProps as {
+      creatorSpec: SharepicSpec;
+      attributions: unknown[];
+    };
+    expect(props.creatorSpec.slides[0]!.background).toMatchObject({
+      kind: 'foto',
+      filename: 'jane-abc-unsplash.jpg',
+    });
+    expect(props.attributions).toEqual([photo.attribution]);
+  });
+
+  it('rejects an item that takes no text and writes nothing', async () => {
+    rows(VARIANT, 3);
+    const out = await applyCreatorQuickEdit('t1', 'v1', { texts: [{ item: 7, text: 'x' }] });
+    expect(out).toMatchObject({ ok: false, reason: 'unprocessable' });
+    expect(query.mock.calls.some(([sql]) => String(sql).startsWith('UPDATE'))).toBe(false);
+  });
+
+  it('says so when no photo was found', async () => {
+    rows(VARIANT, 3);
+    const out = await applyCreatorQuickEdit(
+      't1',
+      'v1',
+      { background: { query: 'xyzzy' } },
+      vi.fn().mockResolvedValue(null)
+    );
+    expect(out).toMatchObject({ ok: false, reason: 'unprocessable' });
+  });
+
+  it('lets go of a canvas the variant had been opened as, and says so', async () => {
+    rows({ ...VARIANT, canvasId: 'c1' }, 3);
+    const out = await applyCreatorQuickEdit('t1', 'v1', { texts: [{ item: 0, text: 'Neu' }] });
+    expect(out).toMatchObject({ ok: true, editorChangesDropped: true });
+    const variant = written().toolCalls[0]!.result.variants[0]!;
+    expect(variant.canvasId).toBeUndefined();
+    expect((variant.initialProps as { editorChangesDropped?: true }).editorChangesDropped).toBe(
+      true
+    );
+    expect(
+      query.mock.calls.some(([sql]) => String(sql).startsWith('DELETE FROM chat_thread_canvases'))
+    ).toBe(true);
+  });
+
+  it('says not_found before the turn is persisted', async () => {
+    query.mockResolvedValue([]);
+    expect(await applyCreatorQuickEdit('t1', 'v1', { texts: [{ item: 0, text: 'x' }] })).toEqual({
+      ok: false,
+      reason: 'not_found',
+    });
   });
 });

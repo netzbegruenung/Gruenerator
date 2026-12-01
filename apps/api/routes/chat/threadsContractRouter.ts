@@ -27,7 +27,7 @@ import { toIsoString } from '../../utils/toIsoString.js';
 import { ThreadId, UserId } from '../../utils/types/branded.js';
 
 import { getThreadTabularFiles } from './services/attachmentPersistenceService.js';
-import { saveReviewedCreatorSpec } from './services/sharepicEditService.js';
+import { applyCreatorQuickEdit, saveReviewedCreatorSpec } from './services/sharepicEditService.js';
 import {
   canWriteThread,
   getThreadAccessLevel,
@@ -701,6 +701,38 @@ export const threadsContractRouter = s.router(threadsContract, {
     } catch (error) {
       log.error('Error saving reviewed sharepic:', error);
       return { status: 500 as const, body: { error: 'Failed to save reviewed sharepic' } };
+    }
+  },
+
+  quickEditSharepic: async (args) => {
+    try {
+      const userId = getUserId(args.req);
+      const { threadId, variantId } = args.params;
+      // Same people as the reviewed-spec write, but a reader is told so: the
+      // panel opens the edit for anyone who sees the sharepic.
+      const access = await getThreadAccessLevel(ThreadId(threadId), UserId(userId));
+      if (access === 'none') return { status: 404 as const, body: { error: 'Thread not found' } };
+      if (access !== 'owner' && access !== 'write') {
+        return { status: 403 as const, body: { error: 'Insufficient permissions' } };
+      }
+      const outcome = await applyCreatorQuickEdit(threadId, variantId, args.body);
+      if (outcome.ok) {
+        return {
+          status: 200 as const,
+          body: {
+            creatorSpec: outcome.creatorSpec,
+            attributions: outcome.attributions,
+            ...(outcome.editorChangesDropped && { editorChangesDropped: true as const }),
+          },
+        };
+      }
+      if (outcome.reason === 'not_found') {
+        return { status: 404 as const, body: { error: 'Sharepic not found' } };
+      }
+      return { status: 422 as const, body: { error: outcome.message } };
+    } catch (error) {
+      log.error('Error in sharepic quick edit:', error);
+      return { status: 500 as const, body: { error: 'Failed to save the sharepic edit' } };
     }
   },
 });
