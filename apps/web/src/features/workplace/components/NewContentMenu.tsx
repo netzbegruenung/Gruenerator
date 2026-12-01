@@ -7,14 +7,15 @@ import {
   DropdownMenuTrigger,
   cn,
 } from '@gruenerator/ui';
-import { Suspense, lazy, useMemo, useState } from 'react';
-import { FiChevronDown, FiUpload } from 'react-icons/fi';
+import { Suspense, lazy, useMemo, useRef, useState } from 'react';
+import { FiChevronDown, FiFileText, FiUpload } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
 import { getIcon } from '../../../config/icons';
 import { getToolTheme } from '../../../config/toolTheme';
 import { OFFICE_SUITE_TOOLS, filterWorkplaceTools } from '../../../config/workplaceToolsConfig';
 import { webAppDocsAdapter } from '../../docs/docsAdapter';
+import { usePdfUpload } from '../../docs/OpenPdfButton';
 import { useOfficeCreate } from '../../docs/useOfficeCreate';
 
 import { SECTION_LINK } from './arbeitenGrid';
@@ -28,6 +29,8 @@ interface Entry {
   title: string;
   description: string;
   icon: IconType;
+  /** Tool theme for the icon tile; defaults to `id`. */
+  themeKey?: string;
   onSelect: () => void;
 }
 
@@ -36,6 +39,8 @@ function NewContentMenuInner() {
   const { createBlankDocument, createBlankBoard, createBlankSheet, createBlankPresentation } =
     useOfficeCreate();
   const [importOpen, setImportOpen] = useState(false);
+  const pdfInput = useRef<HTMLInputElement>(null);
+  const { open: openPdf, uploading: pdfUploading } = usePdfUpload();
 
   const entries = useMemo<Entry[]>(() => {
     const office = filterWorkplaceTools(OFFICE_SUITE_TOOLS).map((tool) => ({
@@ -72,6 +77,20 @@ function NewContentMenuInner() {
 
   return (
     <>
+      {/* Outside the menu: its content unmounts on close, the picker must outlive it. */}
+      <input
+        ref={pdfInput}
+        type="file"
+        accept="application/pdf"
+        aria-label="PDF bearbeiten"
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (file) void openPdf(file);
+        }}
+      />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
@@ -89,12 +108,24 @@ function NewContentMenuInner() {
           {entries.map((entry) => (
             <MenuEntry key={entry.id} entry={entry} />
           ))}
+          <MenuEntry
+            entry={{
+              id: 'pdf',
+              title: pdfUploading ? 'PDF wird geladen …' : 'PDF bearbeiten',
+              description: 'Ausfüllen, schwärzen, kommentieren',
+              icon: FiFileText,
+              themeKey: 'office',
+              onSelect: () => {
+                if (!pdfUploading) pdfInput.current?.click();
+              },
+            }}
+          />
           <DropdownMenuSeparator />
           <MenuEntry
             entry={{
               id: 'import',
               title: 'Importieren …',
-              description: 'Dokument, Tabelle oder Board aus einer Datei',
+              description: 'Dokument, PDF, Tabelle oder Board aus einer Datei',
               icon: FiUpload,
               onSelect: () => setImportOpen(true),
             }}
@@ -111,7 +142,7 @@ function NewContentMenuInner() {
 }
 
 function MenuEntry({ entry }: { entry: Entry }) {
-  const theme = getToolTheme(entry.id);
+  const theme = getToolTheme(entry.themeKey ?? entry.id);
   const Icon = entry.icon;
   return (
     <DropdownMenuItem onSelect={entry.onSelect} className="gap-3 rounded-lg px-2.5 py-2">
@@ -128,7 +159,7 @@ function MenuEntry({ entry }: { entry: Entry }) {
   );
 }
 
-/** „Neu erstellen" beside „Zuletzt": the empty Office resources, a new Notebook and the import. */
+/** „Neu erstellen" beside „Zuletzt": the empty Office resources, a PDF to edit, a new Notebook and the import. */
 export function NewContentMenu() {
   return (
     <DocsProvider adapter={webAppDocsAdapter}>
