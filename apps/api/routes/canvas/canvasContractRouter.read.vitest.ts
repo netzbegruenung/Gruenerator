@@ -31,8 +31,8 @@ const { canvasContractRouter } = await import('./canvasContractRouter.js');
 
 type Handler = (a: unknown) => Promise<{ status: number; body: Record<string, unknown> }>;
 const req = { user: { id: 'user-1', email: 'u@example.org' } } as never;
-const call = (name: 'clone' | 'getState') =>
-  (canvasContractRouter[name] as unknown as Handler)({ req, params: { id: 'c1' } });
+const call = (name: 'clone' | 'getState', query: Record<string, string> = {}) =>
+  (canvasContractRouter[name] as unknown as Handler)({ req, params: { id: 'c1' }, query });
 
 beforeEach(() => {
   Object.values(mocks).forEach((m) => m.mockReset());
@@ -98,5 +98,34 @@ describe('canvas.getState', () => {
     const res = await call('getState');
 
     expect(res).toEqual({ status: 200, body: { state: { a: 1 }, source: 'yjs', version: 3 } });
+    expect(mocks.getCanvasSnapshotState).not.toHaveBeenCalled();
+  });
+
+  it('adds every page with its template when asked for them', async () => {
+    mocks.getCurrentCanvasState.mockResolvedValue({ state: { a: 1 }, source: 'yjs' });
+    const pages = [
+      { id: 'p1', configId: 'freeform', state: { a: 1 } },
+      { id: 'p2', configId: 'dreizeilen', state: { b: 2 }, config: { x: 1 } },
+    ];
+    mocks.getCanvasSnapshotState.mockResolvedValue({ state: { a: 1, pages }, pageCount: 2 });
+
+    const res = await call('getState', { pages: 'defs' });
+
+    expect(mocks.getCanvasSnapshotState).toHaveBeenCalledWith('c1');
+    expect(res.body.pageDefs).toEqual([
+      { id: 'p1', configId: 'freeform', state: { a: 1 } },
+      { id: 'p2', configId: 'dreizeilen', state: { b: 2 } },
+    ]);
+  });
+
+  it('answers a never-paged canvas as one page of its template', async () => {
+    mocks.getCurrentCanvasState.mockResolvedValue({ state: { headline: 'x' }, source: 'yjs' });
+    mocks.getCanvasSnapshotState.mockResolvedValue({ state: { headline: 'x' }, pageCount: null });
+
+    const res = await call('getState', { pages: 'defs' });
+
+    expect(res.body.pageDefs).toEqual([
+      { id: 'c1', configId: 'dreizeilen', state: { headline: 'x' } },
+    ]);
   });
 });
