@@ -1,0 +1,196 @@
+import { readPdfEdits, type PdfItem } from '@gruenerator/contracts';
+import { Route, Routes } from 'react-router-dom';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { act, axe, renderWithProviders, screen, waitFor } from '../../test-utils';
+
+import { OverlayLayer } from './OverlayLayer';
+import { type PdfPageInfo } from './pageLayers';
+import { usePdfItemUiStore } from './pdfItemUiStore';
+import { addItem } from './pdfMutations';
+import { usePdfRemoteStore } from './pdfRemoteStore';
+import { usePdfUiStore } from './pdfUiStore';
+import { PAGE_ID, seededDoc } from './testFixtures';
+import { usePdfEdits } from './usePdfEdits';
+
+import type * as Y from 'yjs';
+
+const page: PdfPageInfo = {
+  pageId: PAGE_ID,
+  index: 0,
+  width: 595,
+  height: 842,
+  rotation: 0,
+  scale: 1,
+};
+
+function Harness({ ydoc, readOnly = false }: { ydoc: Y.Doc; readOnly?: boolean }) {
+  const edits = usePdfEdits(ydoc);
+  if (!edits) return null;
+  return (
+    <div className="pdfe-page" style={{ width: 595, height: 842 }}>
+      <OverlayLayer page={page} ctx={{ ydoc, edits, readOnly }} />
+    </div>
+  );
+}
+
+function renderLayer(ydoc: Y.Doc, readOnly = false) {
+  return renderWithProviders(
+    <Routes>
+      <Route path="/pdf/:id" element={<Harness ydoc={ydoc} readOnly={readOnly} />} />
+    </Routes>,
+    { route: '/pdf/22222222-2222-4222-8222-222222222222' }
+  );
+}
+
+const textItem = (id: string, x = 50): PdfItem => ({
+  type: 'text',
+  id,
+  pageId: PAGE_ID,
+  box: { x, y: 60, w: 100, h: 24 },
+  text: 'Hallo',
+  fontSize: 14,
+  bold: false,
+  italic: false,
+  underline: false,
+  color: '#000000',
+});
+
+const items = (doc: Y.Doc) => readPdfEdits(doc)?.edits.items ?? [];
+
+beforeEach(() => {
+  usePdfUiStore.getState().reset();
+  usePdfItemUiStore.setState({ editingId: null, shapeKind: 'rect' });
+  usePdfRemoteStore.getState().setRemote([]);
+});
+
+describe('OverlayLayer', () => {
+  it('creates a text item with the text tool and typed text', async () => {
+    const doc = seededDoc();
+    usePdfUiStore.getState().setTool('text');
+    const { user } = renderLayer(doc);
+    await user.click(await screen.findByTestId('pdfe-tool-text'));
+    const box = await screen.findByRole('textbox');
+    await user.type(box, 'Hallo');
+    const [item] = items(doc);
+    expect(item).toMatchObject({ type: 'text', text: 'Hallo', pageId: PAGE_ID });
+    expect(usePdfUiStore.getState().tool).toBe('select');
+  });
+
+  it('drops a text item that is left empty', async () => {
+    const doc = seededDoc();
+    usePdfUiStore.getState().setTool('text');
+    const { user } = renderLayer(doc);
+    await user.click(await screen.findByTestId('pdfe-tool-text'));
+    await screen.findByRole('textbox');
+    await user.tab();
+    expect(items(doc)).toHaveLength(0);
+  });
+
+  it('moves the selected item with the arrow keys and deletes it', async () => {
+    const doc = seededDoc();
+    addItem(doc, textItem('a'));
+    const { user } = renderLayer(doc);
+    const button = await screen.findByRole('button', { name: 'Text auf Seite 1' });
+    await user.tab();
+    expect(button).toHaveFocus();
+    expect(usePdfUiStore.getState().selection).toEqual(['a']);
+    await user.keyboard('{ArrowRight}');
+    expect(items(doc)[0]).toMatchObject({ box: { x: 51 } });
+    await user.keyboard('{Shift>}{ArrowRight}{/Shift}');
+    expect(items(doc)[0]).toMatchObject({ box: { x: 61 } });
+    await user.keyboard('{Delete}');
+    expect(items(doc)).toHaveLength(0);
+  });
+
+  it('writes a drag as one transaction', async () => {
+    const doc = seededDoc();
+    addItem(doc, textItem('a'));
+    let updates = 0;
+    const { user } = renderLayer(doc);
+    const button = await screen.findByRole('button', { name: 'Text auf Seite 1' });
+    doc.on('update', () => updates++);
+    await user.pointer([
+      { keys: '[MouseLeft>]', target: button, coords: { clientX: 10, clientY: 10 } },
+      { coords: { clientX: 20, clientY: 15 } },
+      { coords: { clientX: 30, clientY: 20 } },
+      { coords: { clientX: 40, clientY: 30 } },
+      { keys: '[/MouseLeft]' },
+    ]);
+    expect(updates).toBe(1);
+    expect(items(doc)[0]).toMatchObject({ box: { x: 80, y: 80 } });
+  });
+
+  it('draws an ink item as one item', async () => {
+    const doc = seededDoc();
+    usePdfUiStore.getState().setTool('ink');
+    const { user } = renderLayer(doc);
+    const surface = await screen.findByTestId('pdfe-tool-ink');
+    await user.pointer([
+      { keys: '[MouseLeft>]', target: surface, coords: { clientX: 5, clientY: 5 } },
+      { coords: { clientX: 25, clientY: 25 } },
+      { keys: '[/MouseLeft]' },
+    ]);
+    const [item] = items(doc);
+    expect(item.type).toBe('ink');
+    expect(item.type === 'ink' && item.paths[0].length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('draws a shape by dragging', async () => {
+    const doc = seededDoc();
+    usePdfUiStore.getState().setTool('shape');
+    const { user } = renderLayer(doc);
+    const surface = await screen.findByTestId('pdfe-tool-shape');
+    await user.pointer([
+      { keys: '[MouseLeft>]', target: surface, coords: { clientX: 10, clientY: 10 } },
+      { coords: { clientX: 110, clientY: 70 } },
+      { keys: '[/MouseLeft]' },
+    ]);
+    expect(items(doc)[0]).toMatchObject({
+      type: 'shape',
+      shape: 'rect',
+      box: { x: 10, y: 10, w: 100, h: 60 },
+    });
+  });
+
+  it('frames an item that another person has selected', async () => {
+    const doc = seededDoc();
+    addItem(doc, textItem('a'));
+    usePdfRemoteStore
+      .getState()
+      .setRemote([{ clientId: 2, name: 'Eva', color: '#ff0000', selection: ['a'], fieldId: null }]);
+    const { container } = renderLayer(doc);
+    await screen.findByRole('button', { name: 'Text auf Seite 1' });
+    expect(container.querySelector('.pdfe-remote-frame')).toHaveStyle({ borderColor: '#ff0000' });
+  });
+
+  it('gives every item a button with its kind and page, and passes axe', async () => {
+    const doc = seededDoc();
+    addItem(doc, textItem('a'));
+    addItem(doc, {
+      type: 'shape',
+      id: 'b',
+      pageId: PAGE_ID,
+      box: { x: 10, y: 10, w: 40, h: 40 },
+      shape: 'ellipse',
+      stroke: '#005437',
+      fill: null,
+      width: 2,
+    });
+    const { container } = renderLayer(doc);
+    expect(await screen.findByRole('button', { name: 'Text auf Seite 1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Form auf Seite 1' })).toBeInTheDocument();
+    await act(async () => undefined);
+    await waitFor(async () => expect(await axe(container)).toHaveNoViolations());
+  });
+
+  it('does not move items for read access', async () => {
+    const doc = seededDoc();
+    addItem(doc, textItem('a'));
+    const { user } = renderLayer(doc, true);
+    await screen.findByRole('button', { name: 'Text auf Seite 1' });
+    await user.tab();
+    await user.keyboard('{ArrowRight}{Delete}');
+    expect(items(doc)[0]).toMatchObject({ box: { x: 50 } });
+  });
+});

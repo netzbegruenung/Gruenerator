@@ -4,4 +4,5 @@
  *   items.ts (Task 9), pages.ts (Task 10), fields.ts (Task 11).
  */
 export * from './mutations/transact';
+export * from './mutations/items';
 export * from './mutations/pages';
