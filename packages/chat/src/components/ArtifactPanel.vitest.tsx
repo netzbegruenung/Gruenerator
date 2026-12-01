@@ -72,6 +72,43 @@ describe('ArtifactPanel', () => {
     expect(link).toHaveAttribute('target', '_blank');
   });
 
+  describe('Escape inside the docked editor', () => {
+    const openDoc = () => {
+      useArtifactLiveStore.getState().setActiveArtifact({
+        id: 'd-1',
+        type: 'document',
+        subtype: 'docs',
+        title: 'Antrag',
+        url: '/office/abc',
+        documentId: 'abc',
+      } as never);
+      useArtifactLiveStore.getState().setExpanded(true);
+      const { container } = render(<ArtifactPanel />);
+      const iframe = container.querySelector('iframe')!;
+      fireEvent.load(iframe);
+      return iframe.contentWindow!;
+    };
+    const escape = (win: Window, consumed: boolean) => {
+      const event = new (win as Window & typeof globalThis).KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      });
+      if (consumed) event.preventDefault();
+      win.dispatchEvent(event);
+    };
+
+    it('leaves fullscreen when the editor did not use the key', () => {
+      escape(openDoc(), false);
+      expect(useArtifactLiveStore.getState().expanded).toBe(false);
+    });
+
+    it('stays in fullscreen when the editor consumed Escape (closing its own menu)', () => {
+      escape(openDoc(), true);
+      expect(useArtifactLiveStore.getState().expanded).toBe(true);
+    });
+  });
+
   describe('Teilen', () => {
     const doc = {
       id: 'd-1',

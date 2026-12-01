@@ -2,7 +2,7 @@
 
 import { Button } from '@gruenerator/ui';
 import { ExternalLink, Share } from 'lucide-react';
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { downloadBlob } from '../lib/downloadBlob';
 import { useArtifactLiveStore } from '../stores/artifactLiveStore';
@@ -94,6 +94,41 @@ export function ArtifactPanel({
       );
     });
   }, [activeDocumentId]);
+
+  // Escape leaves fullscreen (ArtifactPanelHeader listens on our document),
+  // but keys typed into the docked editor stay in the iframe's realm. The
+  // iframe is our own same-origin route, so listen on its window directly —
+  // after the editor's own handlers, which mark a used Escape (closing a menu)
+  // with preventDefault. Re-attached on every load: the frame may navigate.
+  const detachEscapeRef = useRef<(() => void) | null>(null);
+  const onDocumentLoad = useCallback(() => {
+    detachEscapeRef.current?.();
+    detachEscapeRef.current = null;
+    const win = documentIframeRef.current?.contentWindow;
+    if (!win) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      const store = useArtifactLiveStore.getState();
+      if (store.expanded) store.setExpanded(false);
+    };
+    try {
+      win.addEventListener('keydown', onKeyDown);
+    } catch {
+      return; // navigated off-origin: nothing to listen to
+    }
+    detachEscapeRef.current = () => win.removeEventListener('keydown', onKeyDown);
+  }, []);
+  const documentFrameKey = active?.type === 'document' ? active.url : null;
+  useEffect(() => {
+    const iframe = documentIframeRef.current;
+    if (!documentFrameKey || !iframe) return;
+    iframe.addEventListener('load', onDocumentLoad);
+    return () => {
+      iframe.removeEventListener('load', onDocumentLoad);
+      detachEscapeRef.current?.();
+      detachEscapeRef.current = null;
+    };
+  }, [documentFrameKey, onDocumentLoad]);
 
   // Wrap the artifact in a minimal, self-contained HTML document. SVG is
   // centered; HTML is rendered as-is. The document is fed via srcDoc into the
