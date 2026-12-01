@@ -7,14 +7,16 @@ import { type ConnectionErrorCode } from '../types';
  * (`CLOUD_ERROR_REASONS`) — zwei Maps, weil die API kein Frontend-Paket
  * importiert und die Adressaten verschieden sind.
  *
- * Zur 401-Deutung (`invalid_link`): Nextcloud prüft die Auth vor der
- * Pfadauflösung, ein abgewiesener Link ist also gelöscht, abgelaufen oder
- * passwortgeschützt. `file_drop` ist eine „Dateien ablegen"-Freigabe —
+ * Zur 401-Deutung: Nextcloud prüft die Auth vor der Pfadauflösung. Ein
+ * gültiges Token ohne passendes Passwort ist `password_required`, ein
+ * abgewiesener Link sonst gelöscht oder abgelaufen (`invalid_link`). `file_drop` ist eine „Dateien ablegen"-Freigabe —
  * Upload-only, aus ihr kann der Grünerator per Design nichts lesen.
  */
 export const CONNECTION_ERROR_MESSAGES: Record<ConnectionErrorCode, string> = {
   invalid_link:
-    'Der Freigabe-Link funktioniert nicht (mehr) — die Freigabe wurde gelöscht, ist abgelaufen oder ist passwortgeschützt. Erstelle in der Wolke einen neuen Link ohne Passwort.',
+    'Der Freigabe-Link funktioniert nicht (mehr) — die Freigabe wurde gelöscht oder ist abgelaufen. Erstelle in der Wolke einen neuen Link.',
+  password_required:
+    'Dieser Ordner ist mit einem Passwort geschützt. Gib das Passwort der Freigabe ein. Ist schon eins gespeichert, stimmt es nicht mehr.',
   not_found: 'Der freigegebene Ordner wurde nicht gefunden — er existiert womöglich nicht mehr.',
   forbidden:
     'Die Freigabe ist nicht mehr aktiv. Aktiviere sie in der Wolke oder erstelle einen neuen Link.',

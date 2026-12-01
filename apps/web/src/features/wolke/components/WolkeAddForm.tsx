@@ -15,6 +15,7 @@ const INPUT_CLASS =
 const WolkeAddForm = ({ onSuccess, onError }: WolkeAddFormProps) => {
   const [url, setUrl] = useState('');
   const [label, setLabel] = useState('');
+  const [password, setPassword] = useState('');
   const [validationError, setValidationError] = useState('');
 
   const addMutation = useAddShareLink();
@@ -45,9 +46,10 @@ const WolkeAddForm = ({ onSuccess, onError }: WolkeAddFormProps) => {
     setValidationError('');
 
     try {
-      await addMutation.mutateAsync({ url, label });
+      await addMutation.mutateAsync({ url, label, password });
       setUrl('');
       setLabel('');
+      setPassword('');
       onSuccess?.('Wolke-Verbindung wurde erfolgreich hinzugefügt.');
     } catch (error) {
       onError?.(
@@ -107,6 +109,22 @@ const WolkeAddForm = ({ onSuccess, onError }: WolkeAddFormProps) => {
               disabled={addMutation.isPending}
               className={INPUT_CLASS}
             />
+            <div className="flex flex-col gap-xxs">
+              <input
+                id="wolke-password"
+                type="password"
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Passwort (nur bei geschützter Freigabe)"
+                aria-label="Passwort der Freigabe (optional)"
+                disabled={addMutation.isPending}
+                className={INPUT_CLASS}
+              />
+              <span className="text-xs text-grey-400">
+                Wird verschlüsselt gespeichert und nie wieder angezeigt.
+              </span>
+            </div>
             <div className="flex justify-end">
               <Button type="submit" disabled={addMutation.isPending} size="sm">
                 {addMutation.isPending ? 'Wird hinzugefügt...' : 'Hinzufügen'}
