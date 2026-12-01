@@ -9,6 +9,7 @@ import {
   type ResearchLogArtifact,
 } from './artifactLiveStore';
 import { useSharepicLiveStore } from './sharepicLiveStore';
+import { useSocialPostLiveStore } from './socialPostLiveStore';
 
 /**
  * The research log is the only artifact that changes after it opens, so the
@@ -277,6 +278,20 @@ describe('thread artifact history', () => {
     expect(useSharepicLiveStore.getState().activeVariant).toBeNull();
     expect(useArtifactLiveStore.getState().activeArtifact?.id).toBe('a');
     expect(useArtifactLiveStore.getState().history).toHaveLength(2);
+  });
+
+  it('openThreadArtifact(document) clears an active post alongside the variant', () => {
+    useArtifactLiveStore.getState().setActiveArtifact(doc('a'));
+    useSharepicLiveStore.getState().setActiveVariant(VARIANT);
+    useSocialPostLiveStore.getState().setActivePost({
+      postId: 'p1',
+      post: { postId: 'p1' } as never,
+    } as never);
+    const target = useArtifactLiveStore.getState().history.find((r) => r.kind === 'artifact');
+    if (!target) throw new Error('missing');
+    openThreadArtifact(target);
+    expect(useSocialPostLiveStore.getState().activePost).toBeNull();
+    expect(useSharepicLiveStore.getState().activeVariant).toBeNull();
   });
 
   it('keeps fullscreen when switching document -> sharepic', () => {

@@ -57,7 +57,13 @@ const isRelativeUrl = (url: string) => {
  *    iframe at its own `/office/:id` editor route, same origin as the app.
  * Renders nothing while no artifact is active; hosts decide where to dock it.
  */
-export function ArtifactPanel({ className }: { className?: string }) {
+export function ArtifactPanel({
+  className,
+  compact = false,
+}: {
+  className?: string;
+  compact?: boolean;
+}) {
   const active = useArtifactLiveStore((s) => s.activeArtifact);
   const openArtifactShare = useChatConfigStore((s) => s.openArtifactShare);
   const isDocument = active?.type === 'document';
@@ -161,34 +167,34 @@ export function ArtifactPanel({ className }: { className?: string }) {
           )
         }
         actions={
-          isDocument ? (
-            <>
-              {openArtifactShare ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() =>
-                    openArtifactShare({
-                      kind: 'document',
-                      documentId: active.documentId,
-                      title: active.title,
-                      subtype: active.subtype,
-                    })
-                  }
-                >
-                  <Share className="size-4" aria-hidden="true" />
-                  Teilen
-                </Button>
-              ) : null}
-              <Button variant="ghost" size="sm" asChild>
-                <a href={active.url} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink className="size-4" aria-hidden="true" />
-                  In neuem Tab öffnen
-                </a>
-              </Button>
-            </>
-          ) : null
+          isDocument
+            ? [
+                ...(openArtifactShare
+                  ? [
+                      {
+                        id: 'share',
+                        label: 'Teilen',
+                        icon: Share,
+                        onSelect: () =>
+                          openArtifactShare({
+                            kind: 'document' as const,
+                            documentId: active.documentId,
+                            title: active.title,
+                            subtype: active.subtype,
+                          }),
+                      },
+                    ]
+                  : []),
+                {
+                  id: 'newtab',
+                  label: 'In neuem Tab öffnen',
+                  icon: ExternalLink,
+                  href: active.url,
+                },
+              ]
+            : []
         }
+        compact={compact}
         onClose={close}
       />
 

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 import { useSharepicLiveStore, type ActiveSharepic } from './sharepicLiveStore';
+import { useSocialPostLiveStore } from './socialPostLiveStore';
 
 import type { ArtifactData } from '../hooks/useChatGraphStream';
 import type {
@@ -239,6 +240,8 @@ export const useArtifactLiveStore = create<ArtifactLiveStore>((set) => ({
     if (artifact && useSharepicLiveStore.getState().activeVariant) {
       useSharepicLiveStore.getState().setActiveVariant(null);
     }
+    // A text-only post panel would otherwise render next to the artifact panel.
+    if (artifact) useSocialPostLiveStore.getState().setActivePost(null);
     set((state) =>
       artifact
         ? {
