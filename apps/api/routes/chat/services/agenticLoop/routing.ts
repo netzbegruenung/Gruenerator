@@ -769,6 +769,7 @@ const EDITOR_AGENT_KIND: ReadonlyArray<readonly [string, EditorSurfaceKind]> = [
   ['gruenerator-boards-editor', 'board'],
   ['gruenerator-sharepic-editor', 'canvas'],
   ['gruenerator-docs-editor', 'doc'],
+  ['gruenerator-pdf-editor', 'pdf'],
 ];
 
 /**
