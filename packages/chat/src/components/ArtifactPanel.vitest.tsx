@@ -5,14 +5,16 @@
  * no blank sandboxed iframe. The HTML branch must stay exactly as it was.
  */
 
-import { render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useArtifactLiveStore } from '../stores/artifactLiveStore';
+import { useChatConfigStore } from '../stores/chatConfigStore';
 
 import { ArtifactPanel } from './ArtifactPanel';
 
 afterEach(() => {
+  useChatConfigStore.setState({ openArtifactShare: undefined });
   useArtifactLiveStore.getState().setActiveArtifact(null);
 });
 
@@ -68,5 +70,36 @@ describe('ArtifactPanel', () => {
     const link = screen.getByRole('link', { name: /In neuem Tab öffnen/ });
     expect(link).toHaveAttribute('href', '/office/abc');
     expect(link).toHaveAttribute('target', '_blank');
+  });
+
+  describe('Teilen', () => {
+    const doc = {
+      id: 'd-1',
+      type: 'document',
+      subtype: 'sheets',
+      title: 'Budget',
+      url: '/office/abc',
+      documentId: 'abc',
+    } as never;
+
+    it('is absent without the host callback', () => {
+      useArtifactLiveStore.getState().setActiveArtifact(doc);
+      render(<ArtifactPanel />);
+      expect(screen.queryByRole('button', { name: /Teilen/ })).toBeNull();
+    });
+
+    it('opens the document share target', () => {
+      const open = vi.fn();
+      useChatConfigStore.setState({ openArtifactShare: open });
+      useArtifactLiveStore.getState().setActiveArtifact(doc);
+      render(<ArtifactPanel />);
+      fireEvent.click(screen.getByRole('button', { name: /Teilen/ }));
+      expect(open).toHaveBeenCalledWith({
+        kind: 'document',
+        documentId: 'abc',
+        title: 'Budget',
+        subtype: 'sheets',
+      });
+    });
   });
 });

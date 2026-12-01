@@ -60,7 +60,9 @@ import {
 } from '../../lib/pastedText';
 import { pillsAfterThreadChange } from '../../lib/pillLifecycle';
 import { useScopedAgentId } from '../../lib/useScopedAgentState';
+import { useArtifactLiveStore } from '../../stores/artifactLiveStore';
 import { useAgentStore } from '../../stores/chatStore';
+import { useSharepicLiveStore } from '../../stores/sharepicLiveStore';
 import { useUserProfileStore } from '../../stores/userProfileStore';
 import { ComposerAttachments } from '../assistant-ui/attachment';
 import { SearchDepthToggle } from '../SearchDepthToggle';
@@ -448,7 +450,21 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
   const isCompact = useChatDensity() === 'compact';
   const canQueue = useAuiState((s) => s.thread.capabilities.queue);
   const isMobile = useIsMobile();
-  const effectivePlaceholder = placeholder ?? (isMobile ? 'Schreibe...' : 'Nachricht schreiben...');
+  const activeArtifactTitle = useSharepicLiveStore((s) =>
+    s.activeVariant ? (s.activeVariant.label ?? 'Sharepic') : null
+  );
+  const editableArtifactTitle = useArtifactLiveStore((s) => {
+    const a = s.activeArtifact;
+    return a && (a.type === 'document' || a.type === 'html' || a.type === 'svg') ? a.title : null;
+  });
+  const openTitle = activeArtifactTitle ?? editableArtifactTitle;
+  const effectivePlaceholder =
+    placeholder ??
+    (openTitle
+      ? `Änderung an „${openTitle}“ beschreiben …`
+      : isMobile
+        ? 'Schreibe...'
+        : 'Nachricht schreiben...');
   const isMistral = useAgentStore((s) => s.selectedProvider === 'mistral');
   const pinnedConnector = useAgentStore((s) => s.pinnedConnector);
   const setPinnedConnector = useAgentStore((s) => s.setPinnedConnector);

@@ -2,11 +2,12 @@
 
 import { SOCIAL_PLATFORM_INFO } from '@gruenerator/contracts';
 import { Button } from '@gruenerator/ui';
-import { ExternalLink, Loader2 } from 'lucide-react';
+import { ExternalLink, Loader2, Share } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 
 import { useSharepicArtifact } from '../hooks/useSharepicArtifact';
 import { useSliderDeckArtifact } from '../hooks/useSliderDeckArtifact';
+import { useChatConfigStore } from '../stores/chatConfigStore';
 import { useSharepicLiveStore, type ActiveSharepic } from '../stores/sharepicLiveStore';
 import { useSocialPostLiveStore } from '../stores/socialPostLiveStore';
 
@@ -65,6 +66,21 @@ export function SharepicArtifactPanel({ className }: { className?: string }) {
 }
 
 /** Clear BOTH artifact modes — the combined panel closes as one unit. */
+function ShareButton({ canvasId, title }: { canvasId: string | null; title: string }) {
+  const openArtifactShare = useChatConfigStore((s) => s.openArtifactShare);
+  if (!openArtifactShare || !canvasId) return null;
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={() => openArtifactShare({ kind: 'canvas', canvasId, title })}
+    >
+      <Share className="size-4" aria-hidden="true" />
+      Teilen
+    </Button>
+  );
+}
+
 function closePanel() {
   useSharepicLiveStore.getState().setActiveVariant(null);
   useSocialPostLiveStore.getState().setActivePost(null);
@@ -196,6 +212,7 @@ function PanelInner({
     restoreViewVersion,
     download,
     openInStudio,
+    canvasId,
   } = useSharepicArtifact(variant);
 
   return (
@@ -216,10 +233,13 @@ function PanelInner({
           </Button>
         }
         actions={
-          <Button variant="ghost" size="sm" onClick={openInStudio}>
-            <ExternalLink className="size-4" aria-hidden="true" />
-            Im Studio öffnen
-          </Button>
+          <>
+            <ShareButton canvasId={canvasId} title={label} />
+            <Button variant="ghost" size="sm" onClick={openInStudio}>
+              <ExternalLink className="size-4" aria-hidden="true" />
+              Im Studio öffnen
+            </Button>
+          </>
         }
         onClose={closePanel}
       />
@@ -308,6 +328,7 @@ function DeckPanelInner({
     restoreViewVersion,
     downloadZip,
     openInStudio,
+    canvasId,
   } = useSliderDeckArtifact(variant);
 
   useEffect(() => {
@@ -340,10 +361,13 @@ function DeckPanelInner({
           ) : null
         }
         actions={
-          <Button variant="ghost" size="sm" onClick={openInStudio}>
-            <ExternalLink className="size-4" aria-hidden="true" />
-            Im Studio öffnen
-          </Button>
+          <>
+            <ShareButton canvasId={canvasId} title={active.label ?? 'Karussell'} />
+            <Button variant="ghost" size="sm" onClick={openInStudio}>
+              <ExternalLink className="size-4" aria-hidden="true" />
+              Im Studio öffnen
+            </Button>
+          </>
         }
         onClose={closePanel}
       />

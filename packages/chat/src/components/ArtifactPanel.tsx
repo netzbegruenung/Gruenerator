@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@gruenerator/ui';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Share } from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
 
 import { downloadBlob } from '../lib/downloadBlob';
@@ -58,6 +58,7 @@ const isRelativeUrl = (url: string) => {
  */
 export function ArtifactPanel({ className }: { className?: string }) {
   const active = useArtifactLiveStore((s) => s.activeArtifact);
+  const openArtifactShare = useChatConfigStore((s) => s.openArtifactShare);
   const isDocument = active?.type === 'document';
   const isResearchLog = active?.type === 'research_log';
   const isBrowserSession = active?.type === 'browser_session';
@@ -157,12 +158,31 @@ export function ArtifactPanel({ className }: { className?: string }) {
         }
         actions={
           isDocument ? (
-            <Button variant="ghost" size="sm" asChild>
-              <a href={active.url} target="_blank" rel="noopener noreferrer">
-                <ExternalLink className="size-4" aria-hidden="true" />
-                In neuem Tab öffnen
-              </a>
-            </Button>
+            <>
+              {openArtifactShare ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() =>
+                    openArtifactShare({
+                      kind: 'document',
+                      documentId: active.documentId,
+                      title: active.title,
+                      subtype: active.subtype,
+                    })
+                  }
+                >
+                  <Share className="size-4" aria-hidden="true" />
+                  Teilen
+                </Button>
+              ) : null}
+              <Button variant="ghost" size="sm" asChild>
+                <a href={active.url} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink className="size-4" aria-hidden="true" />
+                  In neuem Tab öffnen
+                </a>
+              </Button>
+            </>
           ) : null
         }
         onClose={close}

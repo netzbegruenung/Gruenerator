@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { useChatConfigStore } from '../stores/chatConfigStore';
 import { useSharepicLiveStore } from '../stores/sharepicLiveStore';
 import { useSocialPostLiveStore } from '../stores/socialPostLiveStore';
 
@@ -16,11 +17,17 @@ const deck = {
 };
 
 const sharepicState = {
+  canvasId: 'c1' as string | null,
   headVersion: 1,
   viewVersion: null as number | null,
   showStepper: false,
 };
-const deckState = { selectSlide: vi.fn(), requestThumbnails: vi.fn(), labelled: true };
+const deckState = {
+  selectSlide: vi.fn(),
+  requestThumbnails: vi.fn(),
+  labelled: true,
+  canvasId: 'c2' as string | null,
+};
 
 vi.mock('../hooks/useSharepicArtifact', () => ({
   useSharepicArtifact: () => ({
@@ -43,6 +50,7 @@ vi.mock('../hooks/useSliderDeckArtifact', () => ({
     isRendering: false,
     renderError: null,
     isExporting: false,
+    canvasId: deckState.canvasId,
     slideCount: 3,
     selectedIndex: 0,
     selectSlide: deckState.selectSlide,
@@ -68,9 +76,16 @@ const base = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  Object.assign(sharepicState, { headVersion: 1, viewVersion: null, showStepper: false });
+  Object.assign(sharepicState, {
+    canvasId: 'c1',
+    headVersion: 1,
+    viewVersion: null,
+    showStepper: false,
+  });
+  deckState.canvasId = 'c2';
 });
 afterEach(() => {
+  useChatConfigStore.setState({ openArtifactShare: undefined });
   useSharepicLiveStore.getState().setActiveVariant(null);
   useSocialPostLiveStore.getState().setActivePost(null);
 });
@@ -167,5 +182,41 @@ describe('SharepicArtifactPanel', () => {
     render(<SharepicArtifactPanel />);
 
     expect(screen.getAllByRole('button', { name: /kopieren/i })).toHaveLength(1);
+  });
+
+  describe('Teilen', () => {
+    it('is absent without the host callback', () => {
+      useSharepicLiveStore.getState().setActiveVariant(base);
+      render(<SharepicArtifactPanel />);
+      expect(screen.queryByRole('button', { name: /Teilen/ })).toBeNull();
+    });
+
+    it('is absent without a canvas id', () => {
+      useChatConfigStore.setState({ openArtifactShare: vi.fn() });
+      sharepicState.canvasId = null;
+      useSharepicLiveStore.getState().setActiveVariant(base);
+      render(<SharepicArtifactPanel />);
+      expect(screen.queryByRole('button', { name: /Teilen/ })).toBeNull();
+    });
+
+    it('opens the canvas share target for a sharepic', () => {
+      const open = vi.fn();
+      useChatConfigStore.setState({ openArtifactShare: open });
+      useSharepicLiveStore.getState().setActiveVariant(base);
+      render(<SharepicArtifactPanel />);
+      fireEvent.click(screen.getByRole('button', { name: /Teilen/ }));
+      expect(open).toHaveBeenCalledWith({ kind: 'canvas', canvasId: 'c1', title: 'Zitat' });
+    });
+
+    it('opens the canvas share target for a carousel', () => {
+      const open = vi.fn();
+      useChatConfigStore.setState({ openArtifactShare: open });
+      useSharepicLiveStore
+        .getState()
+        .setActiveVariant({ ...base, label: 'Freibad', pages: [{}, {}, {}] });
+      render(<SharepicArtifactPanel />);
+      fireEvent.click(screen.getByRole('button', { name: /Teilen/ }));
+      expect(open).toHaveBeenCalledWith({ kind: 'canvas', canvasId: 'c2', title: 'Freibad' });
+    });
   });
 });
