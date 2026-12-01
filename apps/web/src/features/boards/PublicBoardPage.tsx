@@ -8,7 +8,7 @@ import ErrorBoundary from '../../components/ErrorBoundary';
 import { webAppDocsAdapter } from '../docs/docsAdapter';
 
 import { PlannerKanban } from './components/PlannerKanban';
-import { WhiteboardUnavailable } from './components/WhiteboardUnavailable';
+import { WhiteboardView } from './components/WhiteboardView';
 import { BoardReadOnlyContext } from './context/BoardReadOnlyContext';
 import { useBoardCollaboration } from './hooks/useBoardCollaboration';
 import { useBoardState } from './hooks/useBoardState';
@@ -129,7 +129,13 @@ function PublicBoardContent() {
       {offline ? (
         <CollabUnavailable provider={provider} />
       ) : isWhiteboard ? (
-        <WhiteboardUnavailable ydoc={ydoc} isSynced={isSynced} title={board.title} />
+        <WhiteboardView
+          ydoc={ydoc}
+          provider={provider}
+          isSynced={isSynced}
+          readOnly={isReadOnly}
+          title={board.title}
+        />
       ) : (
         <BoardReadOnlyContext.Provider value={isReadOnly}>
           <PublicKanbanContent

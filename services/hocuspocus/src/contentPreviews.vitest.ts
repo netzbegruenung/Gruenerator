@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as Y from 'yjs';
 
-import { detectPreviewKind, videoPosterShareToken } from './contentPreviews.js';
+import { boardPreview, detectPreviewKind, videoPosterShareToken } from './contentPreviews.js';
 
 describe('detectPreviewKind: video projects', () => {
   it("returns 'video' for a doc with videoMeta and creates no BlockNote root", () => {
@@ -50,5 +50,43 @@ describe('detectPreviewKind: pdf editor documents', () => {
 
     expect(detectPreviewKind(ydoc)).toBe('pdf');
     expect(ydoc.share.has('default')).toBe(false);
+  });
+});
+
+describe('canvas docs are not boards', () => {
+  it('a pagesById doc without a whiteboard page keeps its previous kind and has no board preview', () => {
+    const ydoc = new Y.Doc();
+    const page = new Y.Map<unknown>();
+    page.set('configId', 'slider');
+    const state = new Y.Map<unknown>();
+    state.set('additionalTexts', [{ id: 't1', text: 'Folie' }]);
+    page.set('state', state);
+    ydoc.getMap<unknown>('pagesById').set('p1', page);
+
+    expect(detectPreviewKind(ydoc)).toBe('blocknote');
+    expect(boardPreview(ydoc)).toBeNull();
+  });
+});
+
+describe('boardPreview: whiteboard notes', () => {
+  it('detects a ggraphic whiteboard as a board and previews its texts', () => {
+    const ydoc = new Y.Doc();
+    const page = new Y.Map<unknown>();
+    page.set('configId', 'whiteboard');
+    const state = new Y.Map<unknown>();
+    state.set('stickyNotes', [{ id: 'n1', text: 'Notiz' }]);
+    page.set('state', state);
+    ydoc.getMap<unknown>('pagesById').set('p1', page);
+
+    expect(detectPreviewKind(ydoc)).toBe('board');
+    expect(boardPreview(ydoc)).toEqual({ notes: ['Notiz'] });
+  });
+
+  // Removed with the Excalidraw cleanup PR.
+  it('legacy Excalidraw fallback: previews text elements of an old board', () => {
+    const ydoc = new Y.Doc();
+    ydoc.getArray<unknown>('elements').push([{ el: { type: 'text', text: 'Alt' } }]);
+    expect(detectPreviewKind(ydoc)).toBe('board');
+    expect(boardPreview(ydoc)).toEqual({ notes: ['Alt'] });
   });
 });
