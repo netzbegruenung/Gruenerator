@@ -94,6 +94,26 @@ describe('detectFields', () => {
     expect(l.options).toEqual(['Bayern', 'Berlin']);
   });
 
+  it('keeps ids unique and schema-valid for long field names', async () => {
+    const { PDFDocument } = await import('@cantoo/pdf-lib');
+    const { pdfFieldDefSchema } = await import('@gruenerator/contracts');
+    const prefix = 'topmostSubform[0].Seite1[0].'.padEnd(70, 'x');
+    const names = [`${prefix}aaaaaaaaaa`, `${prefix}bbbbbbbbbb`];
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([600, 400]);
+    names.forEach((n, i) =>
+      doc
+        .getForm()
+        .createTextField(n)
+        .addToPage(page, { x: 50, y: 300 - i * 40, width: 200, height: 20 })
+    );
+    const pages = refs([[600, 400]]);
+    const fields = await detectFields(Buffer.from(await doc.save()), pages);
+    expect(new Set(fields.map((f) => f.id)).size).toBe(2);
+    expect(fields.map((f) => f.name).sort()).toEqual(names);
+    for (const f of fields) expect(pdfFieldDefSchema.safeParse(f).success).toBe(true);
+  });
+
   it('falls back to anchors when all widgets are zero-size', async () => {
     const pages = refs([[595, 842]]);
     const fields = await detectFields(await zeroRectPdf(), pages);

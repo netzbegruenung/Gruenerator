@@ -6,6 +6,8 @@
  * `y` as the box's bottom edge; they are converted to the editor's top-left
  * convention here using the page height.
  */
+import { createHash } from 'node:crypto';
+
 import { type PdfFieldDef, type PdfPageRef } from '@gruenerator/contracts';
 
 import { detectAnchorFields } from '../pdfForm/pdfAnchors.js';
@@ -29,6 +31,14 @@ function anchorKind(label: string, base: 'text' | 'checkbox'): FieldKind {
   return 'text';
 }
 
+const ID_MAX = 64;
+
+function acroId(name: string): string {
+  const plain = `acro:${name}`;
+  if (plain.length <= ID_MAX) return plain;
+  return `acro:${createHash('sha256').update(name).digest('hex').slice(0, 16)}`;
+}
+
 export async function detectFields(bytes: Buffer, pages: PdfPageRef[]): Promise<PdfFieldDef[]> {
   const acro = (await readFormFields(bytes)).filter(
     (f) => f.renderable && !f.readOnly && f.widgets.length > 0
@@ -36,12 +46,16 @@ export async function detectFields(bytes: Buffer, pages: PdfPageRef[]): Promise<
 
   if (acro.length > 0) {
     const fields: PdfFieldDef[] = [];
+    const used = new Set<string>();
     for (const f of acro) {
       const widget = f.widgets[0];
       const page = pages[widget.page];
       if (!page) continue;
+      let id = acroId(f.name);
+      for (let n = 2; used.has(id); n++) id = `${acroId(f.name)}~${n}`;
+      used.add(id);
       fields.push({
-        id: `acro:${f.name}`.slice(0, 64),
+        id,
         origin: 'acroform',
         name: f.name,
         label: f.name,
