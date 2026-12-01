@@ -9,3 +9,11 @@ describe('video subtype', () => {
     expect(OFFICE_SUBTYPES).not.toContain('video');
   });
 });
+
+describe('pdf subtype', () => {
+  it('is a collaborative subtype, an office subtype, and not docs-only', () => {
+    expect(COLLAB_SUBTYPES).toContain('pdf');
+    expect(OFFICE_SUBTYPES).toContain('pdf');
+    expect(DOCS_ONLY_SUBTYPES).not.toContain('pdf');
+  });
+});
