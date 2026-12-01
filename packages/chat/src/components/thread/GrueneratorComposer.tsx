@@ -60,8 +60,11 @@ import {
 } from '../../lib/pastedText';
 import { pillsAfterThreadChange } from '../../lib/pillLifecycle';
 import { useScopedAgentId } from '../../lib/useScopedAgentState';
+import { useArtifactLiveStore } from '../../stores/artifactLiveStore';
 import { useAgentStore } from '../../stores/chatStore';
+import { useSharepicLiveStore } from '../../stores/sharepicLiveStore';
 import { useUserProfileStore } from '../../stores/userProfileStore';
+import { sharepicHeading } from '../artifact-panel/panelKind';
 import { ComposerAttachments } from '../assistant-ui/attachment';
 import { SearchDepthToggle } from '../SearchDepthToggle';
 
@@ -420,6 +423,14 @@ const TYPING_REFRESH_MS = 2000;
 
 const COMPOSER_CORNERS = ['bottom-left', 'bottom-right'] as const;
 
+/** Keeps the artifact placeholder on one line; the panel header shows the full title. */
+const PLACEHOLDER_TITLE_MAX = 28;
+function shortTitle(title: string): string {
+  return title.length > PLACEHOLDER_TITLE_MAX
+    ? `${title.slice(0, PLACEHOLDER_TITLE_MAX - 1).trimEnd()}…`
+    : title;
+}
+
 export const GrueneratorComposer = memo(function GrueneratorComposer({
   isRunning,
   toolbarExtra,
@@ -448,7 +459,24 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
   const isCompact = useChatDensity() === 'compact';
   const canQueue = useAuiState((s) => s.thread.capabilities.queue);
   const isMobile = useIsMobile();
-  const effectivePlaceholder = placeholder ?? (isMobile ? 'Schreibe...' : 'Nachricht schreiben...');
+  const activeArtifactTitle = useSharepicLiveStore((s) =>
+    s.activeVariant
+      ? sharepicHeading(s.activeVariant, s.activeVariant.pages?.length ? 'Karussell' : 'Sharepic')
+          .title
+      : null
+  );
+  const editableArtifactTitle = useArtifactLiveStore((s) => {
+    const a = s.activeArtifact;
+    return a && (a.type === 'document' || a.type === 'html' || a.type === 'svg') ? a.title : null;
+  });
+  const openTitle = activeArtifactTitle ?? editableArtifactTitle;
+  const effectivePlaceholder =
+    placeholder ??
+    (openTitle
+      ? `Änderung an „${shortTitle(openTitle)}“ beschreiben …`
+      : isMobile
+        ? 'Schreibe...'
+        : 'Nachricht schreiben...');
   const isMistral = useAgentStore((s) => s.selectedProvider === 'mistral');
   const pinnedConnector = useAgentStore((s) => s.pinnedConnector);
   const setPinnedConnector = useAgentStore((s) => s.setPinnedConnector);

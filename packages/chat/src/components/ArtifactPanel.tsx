@@ -1,13 +1,16 @@
 'use client';
 
-import { ARTIFACT_TYPE_META, subtypeToArtifactKind } from '@gruenerator/shared/docs';
-import { Code2, Download, ExternalLink, X } from 'lucide-react';
-import { useEffect, useMemo, useRef } from 'react';
+import { Button } from '@gruenerator/ui';
+import { ExternalLink, Share } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { downloadBlob } from '../lib/downloadBlob';
 import { useArtifactLiveStore } from '../stores/artifactLiveStore';
 import { useChatConfigStore } from '../stores/chatConfigStore';
 
+import { ArtifactPanelHeader } from './artifact-panel/ArtifactPanelHeader';
+import { useArtifactSwitcherMenu } from './artifact-panel/ArtifactSwitcherMenu';
+import { artifactPanelKind } from './artifact-panel/panelKind';
 import { BrowserSessionView } from './BrowserSessionView';
 import { ResearchLogView } from './ResearchLogView';
 
@@ -54,8 +57,15 @@ const isRelativeUrl = (url: string) => {
  *    iframe at its own `/office/:id` editor route, same origin as the app.
  * Renders nothing while no artifact is active; hosts decide where to dock it.
  */
-export function ArtifactPanel({ className }: { className?: string }) {
+export function ArtifactPanel({
+  className,
+  compact = false,
+}: {
+  className?: string;
+  compact?: boolean;
+}) {
   const active = useArtifactLiveStore((s) => s.activeArtifact);
+  const openArtifactShare = useChatConfigStore((s) => s.openArtifactShare);
   const isDocument = active?.type === 'document';
   const isResearchLog = active?.type === 'research_log';
   const isBrowserSession = active?.type === 'browser_session';
@@ -85,6 +95,41 @@ export function ArtifactPanel({ className }: { className?: string }) {
     });
   }, [activeDocumentId]);
 
+  // Escape leaves fullscreen (ArtifactPanelHeader listens on our document),
+  // but keys typed into the docked editor stay in the iframe's realm. The
+  // iframe is our own same-origin route, so listen on its window directly —
+  // after the editor's own handlers, which mark a used Escape (closing a menu)
+  // with preventDefault. Re-attached on every load: the frame may navigate.
+  const detachEscapeRef = useRef<(() => void) | null>(null);
+  const onDocumentLoad = useCallback(() => {
+    detachEscapeRef.current?.();
+    detachEscapeRef.current = null;
+    const win = documentIframeRef.current?.contentWindow;
+    if (!win) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      const store = useArtifactLiveStore.getState();
+      if (store.expanded) store.setExpanded(false);
+    };
+    try {
+      win.addEventListener('keydown', onKeyDown);
+    } catch {
+      return; // navigated off-origin: nothing to listen to
+    }
+    detachEscapeRef.current = () => win.removeEventListener('keydown', onKeyDown);
+  }, []);
+  const documentFrameKey = active?.type === 'document' ? active.url : null;
+  useEffect(() => {
+    const iframe = documentIframeRef.current;
+    if (!documentFrameKey || !iframe) return;
+    iframe.addEventListener('load', onDocumentLoad);
+    return () => {
+      iframe.removeEventListener('load', onDocumentLoad);
+      detachEscapeRef.current?.();
+      detachEscapeRef.current = null;
+    };
+  }, [documentFrameKey, onDocumentLoad]);
+
   // Wrap the artifact in a minimal, self-contained HTML document. SVG is
   // centered; HTML is rendered as-is. The document is fed via srcDoc into the
   // sandboxed iframe above; the CSP meta tag is the actual script/network
@@ -108,6 +153,8 @@ export function ArtifactPanel({ className }: { className?: string }) {
     return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${ARTIFACT_CSP}"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;padding:0;font-family:system-ui,sans-serif;color:#1a1a1a}img,svg{max-width:100%;height:auto}</style></head><body>${body}</body></html>`;
   }, [active]);
 
+  const switcherMenu = useArtifactSwitcherMenu(active?.id ?? '', isDocument);
+
   if (!active) return null;
 
   const close = () => useArtifactLiveStore.getState().setActiveArtifact(null);
@@ -124,16 +171,6 @@ export function ArtifactPanel({ className }: { className?: string }) {
     const blob = new Blob([active.content], { type: mime });
     void downloadBlob(blob, `${active.title || 'artefakt'}.${ext}`);
   };
-
-  const badge = isDocument
-    ? ARTIFACT_TYPE_META[subtypeToArtifactKind(active.subtype)].label
-    : isResearchLog
-      ? 'Recherche'
-      : isBrowserSession
-        ? 'Browser'
-        : active.type === 'svg'
-          ? 'SVG'
-          : 'HTML';
 
   // The docked panel is a glance-sized preview, not the full workspace — the
   // editor's own topbar (title/back/share) is redundant with the header this
@@ -153,43 +190,48 @@ export function ArtifactPanel({ className }: { className?: string }) {
       }
       aria-label={`Aktives Artefakt: ${active.title}`}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-white">
-            <Code2 className="h-3 w-3" />
-            {badge}
-          </span>
-          <span className="truncate text-sm font-medium text-foreground">{active.title}</span>
-        </div>
-        <div className="flex items-center gap-1">
-          {isDocument ? (
-            <a
-              href={active.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="rounded p-1 text-foreground-muted hover:bg-primary/10 hover:text-foreground"
-              aria-label="In neuem Tab öffnen"
-            >
-              <ExternalLink className="h-4 w-4" />
-            </a>
-          ) : isResearchLog || isBrowserSession ? null : (
-            <button
-              onClick={download}
-              className="rounded p-1 text-foreground-muted hover:bg-primary/10 hover:text-foreground"
-              aria-label="Artefakt herunterladen"
-            >
-              <Download className="h-4 w-4" />
-            </button>
-          )}
-          <button
-            onClick={close}
-            className="rounded p-1 text-foreground-muted hover:bg-primary/10 hover:text-foreground"
-            aria-label="Artefakt schließen"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
+      <ArtifactPanelHeader
+        kind={artifactPanelKind(active)}
+        title={active.title}
+        menu={switcherMenu}
+        primaryAction={
+          isDocument || isResearchLog || isBrowserSession ? null : (
+            <Button variant="brand" size="brand-sm" onClick={download}>
+              Herunterladen
+            </Button>
+          )
+        }
+        actions={
+          isDocument
+            ? [
+                ...(openArtifactShare
+                  ? [
+                      {
+                        id: 'share',
+                        label: 'Teilen',
+                        icon: Share,
+                        onSelect: () =>
+                          openArtifactShare({
+                            kind: 'document' as const,
+                            documentId: active.documentId,
+                            title: active.title,
+                            subtype: active.subtype,
+                          }),
+                      },
+                    ]
+                  : []),
+                {
+                  id: 'newtab',
+                  label: 'In neuem Tab öffnen',
+                  icon: ExternalLink,
+                  href: active.url,
+                },
+              ]
+            : []
+        }
+        compact={compact}
+        onClose={close}
+      />
 
       {/* `bg-white` is right for the two iframe cases — they render their own
           untuned document and need a neutral sheet under it. The research log is
@@ -232,15 +274,6 @@ export function ArtifactPanel({ className }: { className?: string }) {
           />
         )}
       </div>
-
-      {/* Only for the editable artifacts. A document has its own editor, and a
-          research log or a browser session is a live read-out of a run —
-          inviting edits on any of them promises something the chat cannot do. */}
-      {!isDocument && !isResearchLog && !isBrowserSession && (
-        <p className="border-t border-border px-3 py-2 text-xs text-foreground-muted">
-          Beschreibe Änderungen einfach im Chat — z.B. „mach den Hintergrund grün".
-        </p>
-      )}
     </aside>
   );
 }
