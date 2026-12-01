@@ -34,6 +34,11 @@ minimumReleaseAgeExclude:
   - '@ggraphic/editor@0.1.0-alpha.19'
   - '@ggraphic/editor-chrome@0.1.0-alpha.0'
   - '@ggraphic/schema@0.1.0-alpha.7'
+  # GHSA-ghv9-86vm-4v8m (cross-spawn, critical, Windows only) fails the `pnpm audit`
+  # gate in Guards on every PR; the floor below needs the fix release. cross-spawn
+  # 7.1.2 published 2026-11-29 03:57 UTC by the same maintainer as 7.0.6.
+  # Inert from 2026-12-02 04:00 UTC, remove then.
+  - 'cross-spawn@7.1.2'
 # No exemption by semver: the hijacked releases this gate exists for (chalk/debug,
 # Shai-Hulud) shipped as patch bumps. An urgent fix gets an exact-version entry
 # in a `minimumReleaseAgeExclude:` list here (`name@x.y.z`, with why, publish date
@@ -420,6 +425,9 @@ overrides:
   brace-expansion@>=1 <2: '>=1.1.20 <2'
   brace-expansion@>=2 <3: '>=2.1.6 <3'
   brace-expansion@>=5 <6: '>=5.0.11 <6'
+  # GHSA-ghv9-86vm-4v8m (critical, Windows only), reached via webpack-cli in
+  # the docs build. Linux servers are not affected, the audit gate is.
+  cross-spawn@>=7 <8: '>=7.1.0 <8'
   ajv@<7: '>=6.14.0 <7'
   body-parser@<2: '>=1.20.9 <2'
   body-parser@>=2 <3: '>=2.4.0 <3'

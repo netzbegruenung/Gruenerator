@@ -27,6 +27,18 @@ function getEncryptionKey(): Buffer {
   return _cachedKey;
 }
 
+/**
+ * Whether a dedicated `CREDENTIAL_ENCRYPTION_KEY` is configured. Without it,
+ * `encryptCredential` derives its key from `SESSION_SECRET` — fine for data
+ * that is encrypted that way from day one, but data written under the
+ * derived key becomes unreadable the moment the dedicated key is set.
+ * Features that start encrypting existing data check this first.
+ */
+export function hasDedicatedCredentialKey(): boolean {
+  const keyHex = env.CREDENTIAL_ENCRYPTION_KEY;
+  return typeof keyHex === 'string' && /^[0-9a-f]{64}$/i.test(keyHex);
+}
+
 export function encryptCredential(plaintext: string): string {
   const key = getEncryptionKey();
   const iv = crypto.randomBytes(IV_LENGTH);

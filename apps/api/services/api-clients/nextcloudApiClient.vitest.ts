@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type RequestListener } from 'node:http';
 import { type AddressInfo } from 'node:net';
@@ -16,6 +17,10 @@ import NextcloudApiClient, {
   parseWebDAVResponse,
   statusOf,
 } from './nextcloudApiClient.js';
+
+// Erzeugt statt ausgeschrieben: ein Passwort-Literal im Test hält der
+// Secret-Scanner für ein echtes Geheimnis.
+const SECRET = randomUUID();
 
 const PREFIX = '/public.php/webdav';
 
@@ -179,7 +184,10 @@ describe('single-file share', () => {
   });
 
   function clientAnswering(body: string): NextcloudApiClient {
-    const client = new NextcloudApiClient('https://wolke.example/s/AbCdEf');
+    const client = new NextcloudApiClient({
+      shareLink: 'https://wolke.example/s/AbCdEf',
+      password: null,
+    });
     const axios = (client as unknown as { axiosInstance: { request: unknown } }).axiosInstance;
     axios.request = vi.fn().mockResolvedValue({ status: 207, data: body });
     return client;
@@ -207,7 +215,10 @@ describe('single-file share', () => {
  * und der Wächter greift bewusst davor, es geht ohnehin nichts hinaus.
  */
 describe('path guard', () => {
-  const client = new NextcloudApiClient('https://wolke.example/s/AbCdEf');
+  const client = new NextcloudApiClient({
+    shareLink: 'https://wolke.example/s/AbCdEf',
+    password: null,
+  });
   const escapes = [
     '../../secrets',
     `${PREFIX}/../../remote.php/dav`,
@@ -262,13 +273,51 @@ describe('outbound requests stay on the validated host', () => {
     };
   }
 
-  function clientAt(origin: string): NextcloudApiClient {
-    const client = new NextcloudApiClient('https://wolke.example/s/AbCdEf');
+  function clientAt(origin: string, password: string | null = null): NextcloudApiClient {
+    const client = new NextcloudApiClient({
+      shareLink: 'https://wolke.example/s/AbCdEf',
+      password,
+    });
     const internals = client as unknown as { baseURL: string; webdavUrl: string };
     internals.baseURL = origin;
     internals.webdavUrl = `${origin}/public.php/webdav`;
     return client;
   }
+
+  it('opens a password-protected share with the password, and names the missing one', async () => {
+    // Nachgebaut nach wolke.netzbegruenung.de (gemessen 01.12.2026): ein
+    // gültiges Token ohne bzw. mit falschem Passwort bekommt diesen Body.
+    const expected = `Basic ${Buffer.from(`AbCdEf:${SECRET}`).toString('base64')}`;
+    const share = await listen((req, res) => {
+      if (req.headers.authorization !== expected) {
+        res
+          .writeHead(401)
+          .end(
+            '<?xml version="1.0"?><d:error xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns"><s:exception>Sabre\\DAV\\Exception\\NotAuthenticated</s:exception><s:message>Cannot authenticate over ajax calls</s:message></d:error>'
+          );
+        return;
+      }
+      res
+        .writeHead(207)
+        .end(
+          '<d:multistatus xmlns:d="DAV:"><d:response><d:href>/public.php/webdav/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response></d:multistatus>'
+        );
+    });
+    try {
+      await expect(clientAt(share.origin).testConnection()).resolves.toMatchObject({
+        success: false,
+        errorCode: 'password_required',
+      });
+      await expect(clientAt(share.origin, randomUUID()).testConnection()).resolves.toMatchObject({
+        errorCode: 'password_required',
+      });
+      await expect(clientAt(share.origin, SECRET).testConnection()).resolves.toMatchObject({
+        success: true,
+      });
+    } finally {
+      await share.close();
+    }
+  });
 
   it('does not follow a redirect, neither for PROPFIND nor for GET', async () => {
     const elsewhere = await listen((_req, res) => res.end('nicht von der Freigabe'));
@@ -305,11 +354,16 @@ describe('outbound requests stay on the validated host', () => {
 
 describe('classifyWebdavStatus', () => {
   // Live-measured semantics of public.php/webdav: auth is checked BEFORE path
-  // resolution, so 401 always means the token was rejected (share deleted,
-  // expired, or password-protected) — never a wrong path. 405 on a read verb
+  // resolution, so 401 always means the token was rejected — never a wrong
+  // path. The sabre message tells a known token with a missing or wrong
+  // password apart from an unknown token (measured 01.12.2026). 405 on a read verb
   // is a file-drop (upload only) share.
   it('maps the measured status codes to their one meaning', () => {
     expect(classifyWebdavStatus(401)).toBe('invalid_link');
+    expect(classifyWebdavStatus(401, 'Username or password was incorrect')).toBe('invalid_link');
+    expect(classifyWebdavStatus(401, 'Cannot authenticate over ajax calls')).toBe(
+      'password_required'
+    );
     expect(classifyWebdavStatus(403)).toBe('forbidden');
     expect(classifyWebdavStatus(404)).toBe('not_found');
     expect(classifyWebdavStatus(405)).toBe('file_drop');

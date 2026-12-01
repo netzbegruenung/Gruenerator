@@ -47,6 +47,11 @@ export interface CloudRoot {
    * oder ein SSE-Ereignis wandern.
    */
   readonly secret: string;
+  /**
+   * Nur Wolke-Freigaben: das Passwort einer geschützten Freigabe, sonst
+   * `null`. Dieselbe Regel wie `secret` — nie in Antworten oder Ereignisse.
+   */
+  readonly password?: string | null;
 }
 
 export interface CloudEntry {
@@ -90,7 +95,13 @@ export interface CloudDownload {
 }
 
 export type CloudConnectionErrorCode =
-  'invalid_link' | 'not_found' | 'forbidden' | 'file_drop' | 'file_share' | 'unknown';
+  | 'invalid_link'
+  | 'password_required'
+  | 'not_found'
+  | 'forbidden'
+  | 'file_drop'
+  | 'file_share'
+  | 'unknown';
 
 export interface CloudConnectionTest {
   ok: boolean;

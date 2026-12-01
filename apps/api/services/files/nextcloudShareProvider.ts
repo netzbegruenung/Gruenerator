@@ -29,7 +29,7 @@ import {
 } from './types.js';
 
 import type { NextcloudShareLink } from '../../utils/integrations/nextcloud/types.js';
-import type { NextcloudFile } from '../api-clients/nextcloudApiClient.js';
+import type { NextcloudFile, ShareAccess } from '../api-clients/nextcloudApiClient.js';
 
 const log = createLogger('NextcloudShareProvider');
 
@@ -99,6 +99,11 @@ function toEntry(file: NextcloudFile): CloudEntry {
   };
 }
 
+/** Was der Client von einer Wurzel zum Verbinden braucht. */
+function accessOf(root: CloudRoot): ShareAccess {
+  return { shareLink: root.secret, password: root.password ?? null };
+}
+
 /** Ordner zuerst, danach alphabetisch — dieselbe Ordnung wie im Datei-Browser. */
 function sortEntries(entries: CloudEntry[]): CloudEntry[] {
   return [...entries].sort((a, b) => {
@@ -108,14 +113,17 @@ function sortEntries(entries: CloudEntry[]): CloudEntry[] {
 }
 
 /** Nur die Teile, die der Provider von einem Share-Link wirklich braucht. */
-type ShareLinkRow = Pick<NextcloudShareLink, 'id' | 'share_link' | 'label' | 'is_active'>;
+type ShareLinkRow = Pick<
+  NextcloudShareLink,
+  'id' | 'share_link' | 'password' | 'label' | 'is_active'
+>;
 
 export interface NextcloudProviderDeps {
   listOwnLinks(userId: string): Promise<ShareLinkRow[]>;
   listSharedLinks(
     userId: string
   ): Promise<Array<{ link: ShareLinkRow; groupName: string; sharedByName: string | null }>>;
-  createClient(shareLink: string): Promise<NextcloudApiClient>;
+  createClient(access: ShareAccess): Promise<NextcloudApiClient>;
 }
 
 export class NextcloudShareProvider implements CloudFileProvider {
@@ -164,12 +172,13 @@ export class NextcloudShareProvider implements CloudFileProvider {
       origin,
       isActive: link.is_active !== false,
       secret: link.share_link,
+      password: link.password,
     };
   }
 
   async list(root: CloudRoot, path: string, options: CloudListOptions = {}): Promise<CloudListing> {
     const folder = safePath(path);
-    const client = await this.deps.createClient(root.secret);
+    const client = await this.deps.createClient(accessOf(root));
     const listFolder = (target: string) => client.listFolder(target || undefined);
 
     if (!options.recursive) {
@@ -217,15 +226,19 @@ export class NextcloudShareProvider implements CloudFileProvider {
   async read(root: CloudRoot, path: string): Promise<CloudDownload> {
     const file = safePath(path);
     if (!file) throw new CloudPathError('read braucht einen Dateipfad.');
-    const client = await this.deps.createClient(root.secret);
+    const client = await this.deps.createClient(accessOf(root));
     return client.downloadFile(file);
   }
 
   async test(target: CloudRoot | { link: string }): Promise<CloudConnectionTest> {
-    const link = 'secret' in target ? target.secret : target.link;
+    // Ein neu eingefügter Link (`{ link }`, Chat-Vorschau) kommt ohne
+    // Passwort: Passwörter laufen nie durch den Chat. Eine geschützte
+    // Freigabe meldet dann `password_required`.
+    const access: ShareAccess =
+      'secret' in target ? accessOf(target) : { shareLink: target.link, password: null };
     let client: NextcloudApiClient;
     try {
-      client = await this.deps.createClient(link);
+      client = await this.deps.createClient(access);
     } catch (err) {
       log.warn('client init failed', err);
       return { ok: false, errorCode: 'invalid_link' };
@@ -263,7 +276,7 @@ export const nextcloudShareProvider = new NextcloudShareProvider({
       sharedByName: entry.sharedByName,
     }));
   },
-  createClient: (shareLink) => NextcloudApiClient.create(shareLink),
+  createClient: (access) => NextcloudApiClient.create(access),
 });
 
 export { folderPathFromHref };

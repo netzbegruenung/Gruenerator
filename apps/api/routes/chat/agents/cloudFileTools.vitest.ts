@@ -454,13 +454,22 @@ describe('error classification', () => {
     expect(notes[0][1]).toContain('Nur anzeigen');
   });
 
-  it('mentions expiry and password protection for an unusable link', async () => {
+  it('mentions expiry for an unusable link', async () => {
     const { run } = makeCtx({
       test: async () => ({ ok: false, errorCode: 'invalid_link' as const }),
     });
     const result = await run({ action: 'add_connection', link: 'https://w.example/s/Tot123' });
-    expect(String(result.note)).toContain('passwortgeschützt');
     expect(String(result.note)).toContain('abgelaufen');
+  });
+
+  it('sends a protected share to the settings, never asks for the password in chat', async () => {
+    const { run } = makeCtx({
+      test: async () => ({ ok: false, errorCode: 'password_required' as const }),
+    });
+    const result = await run({ action: 'add_connection', link: 'https://w.example/s/Zu123' });
+    expect(String(result.note)).toContain('passwortgeschützt');
+    expect(String(result.note)).toContain('Einstellungen → Wolke');
+    expect(String(result.note)).toContain('NICHT im Chat');
   });
 });
 
