@@ -51,6 +51,16 @@ describe('QuickEditPanel', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
+  it('clears the marked region once the edit is saved', async () => {
+    useSharepicLiveStore
+      .getState()
+      .setMarkedRegion({ page: 0, x: 0.1, y: 0.1, w: 0.2, h: 0.2 } as never);
+    setup();
+    fireEvent.change(screen.getByLabelText('Erste Zeile'), { target: { value: 'Neu' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    await waitFor(() => expect(useSharepicLiveStore.getState().markedRegion).toBeNull());
+  });
+
   it('lifts the live head to the new version through the shared update handler', async () => {
     setup();
     fireEvent.change(screen.getByLabelText('Erste Zeile'), { target: { value: 'Neu' } });

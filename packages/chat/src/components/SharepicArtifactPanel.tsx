@@ -277,6 +277,8 @@ function PanelInner({
   const hasQuickEditHook = useChatConfigStore((s) => !!s.applySharepicOps);
   const descriptor = getSharepicTemplateDescriptor(active.canvasType);
   const canQuickEdit = hasQuickEditHook && !!descriptor && !descriptor.deck;
+  // A quick edit writes onto the head: not while an older version is on screen.
+  const viewingOlder = viewVersion != null;
   // A variant that is not a canvas yet is minted the first time quick edit opens,
   // through the same call „Im Studio öffnen" makes.
   const openQuickEdit = async (mode: QuickEditMode) => {
@@ -306,6 +308,7 @@ function PanelInner({
           id: 'edit-text',
           label: 'Text bearbeiten',
           icon: Pencil,
+          disabled: viewingOlder,
           onSelect: () => void openQuickEdit('text'),
         },
         ...(descriptor?.backgroundImage
@@ -314,6 +317,7 @@ function PanelInner({
                 id: 'edit-background',
                 label: 'Hintergrund tauschen',
                 icon: ImageIcon,
+                disabled: viewingOlder,
                 onSelect: () => void openQuickEdit('background'),
               },
             ]
@@ -360,7 +364,7 @@ function PanelInner({
       >
         {quickEdit && editCanvasId ? (
           <QuickEditPanel
-            key={quickEdit}
+            key={`${active.variantId}:${quickEdit}`}
             variantId={active.variantId}
             canvasId={editCanvasId}
             canvasType={active.canvasType}
