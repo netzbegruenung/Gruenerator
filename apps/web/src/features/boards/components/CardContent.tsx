@@ -184,7 +184,7 @@ export const CardContent = memo(function CardContent({
         </Badge>
       )}
 
-      <p className="text-sm text-foreground m-0 leading-snug font-medium">
+      <p className="text-sm text-foreground m-0 leading-snug font-medium [overflow-wrap:anywhere]">
         {row.icon && <span className="mr-1">{row.icon}</span>}
         <EditableTitle
           as="span"
@@ -202,7 +202,9 @@ export const CardContent = memo(function CardContent({
       </p>
 
       {description && (
-        <p className="text-xs text-grey-500 m-0 mt-1 line-clamp-2 leading-relaxed">{description}</p>
+        <p className="text-xs text-grey-500 m-0 mt-1 line-clamp-2 leading-relaxed [overflow-wrap:anywhere]">
+          {description}
+        </p>
       )}
 
       {(formattedDate ||
