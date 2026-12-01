@@ -9,6 +9,7 @@ import {
   setScheduledTasksEnabled,
   useAgentStore,
   useChatRuntimeReady,
+  useArtifactPanelExpanded,
   useDockedPanelActive,
   useReportPanelDockable,
   findRegistryAgent,
@@ -34,6 +35,8 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+
+import { ARTIFACT_PANEL_MIN_WIDTH, resolvePanelWidth } from './artifactPanelWidth';
 
 import withAuthRequired from '@/components/common/LoginRequired/withAuthRequired';
 import { useDocumentTitle } from '@/components/hooks/useDocumentTitle';
@@ -93,9 +96,8 @@ const COMPOSER_VARIANT = isDesktopApp() ? 'card' : 'pill';
  */
 const ARTIFACT_DOCK_MIN_WIDTH = 72 * 16;
 
-// Default/minimum docked width — the panel only grows from here via the
-// resize handle, it never gets narrower than the original fixed width.
-const ARTIFACT_PANEL_DEFAULT_WIDTH = 24 * 16;
+// The docked panel opens at half the chat column (resolvePanelWidth) and can
+// be dragged between ARTIFACT_PANEL_MIN_WIDTH and that half.
 // Per-keypress growth for the ArrowLeft/ArrowRight keyboard resize (WAI-ARIA
 // "window splitter" pattern — the handle must be operable without a pointer).
 const ARTIFACT_PANEL_RESIZE_KEY_STEP = 32;
@@ -123,19 +125,28 @@ function ChatPage() {
   const shellRef = useRef<HTMLDivElement>(null);
   const shellNarrow = useIsNarrowerThan(shellRef, ARTIFACT_DOCK_MIN_WIDTH);
   const shellWidth = useContainerWidth(shellRef);
-  const artifactPanelClass = shellNarrow ? ARTIFACT_PANEL_OVERLAY : ARTIFACT_PANEL_DOCKED;
   const dockedPanelActive = useDockedPanelActive();
+  // Vollbild: angedockt füllt die Schiene die Shell (der Faden bleibt darunter
+  // gemountet), im Overlay-Modus die ganze Breite.
+  const panelExpanded = useArtifactPanelExpanded();
+  const artifactPanelClass = shellNarrow
+    ? panelExpanded
+      ? `${ARTIFACT_PANEL_OVERLAY} !w-full`
+      : ARTIFACT_PANEL_OVERLAY
+    : panelExpanded
+      ? `${ARTIFACT_PANEL_DOCKED} absolute inset-0 z-20 !w-auto`
+      : ARTIFACT_PANEL_DOCKED;
 
   // Dieselbe Messung entscheidet auch, ob ein eingehendes Artefakt die Schiene
   // von selbst aufziehen darf — der SSE-Parser kann sie nicht selbst anstellen.
   useReportPanelDockable(!shellNarrow);
 
-  // User-resizable docked panel width, grown by dragging the handle left.
-  // Never below the original fixed width, never past half the chat column —
-  // the thread needs to stay usable, not just "not fully covered".
-  const [panelWidthPx, setPanelWidthPx] = useState(ARTIFACT_PANEL_DEFAULT_WIDTH);
-  const maxPanelWidthPx = Math.max(ARTIFACT_PANEL_DEFAULT_WIDTH, Math.floor(shellWidth / 2));
-  const clampedPanelWidthPx = Math.min(panelWidthPx, maxPanelWidthPx);
+  // User-resizable docked panel width. null = not dragged yet, so the panel
+  // sits at half the chat column. Never below the minimum, never past half the
+  // chat column — the thread needs to stay usable, not just "not fully covered".
+  const [panelWidthPx, setPanelWidthPx] = useState<number | null>(null);
+  const maxPanelWidthPx = Math.max(ARTIFACT_PANEL_MIN_WIDTH, Math.floor(shellWidth / 2));
+  const clampedPanelWidthPx = resolvePanelWidth(panelWidthPx, shellWidth);
 
   // Drag state lives in a ref, not closed-over locals: with pointer capture,
   // move/end fire as React prop callbacks on the handle itself (see below),
@@ -156,14 +167,14 @@ function ChatPage() {
       e.currentTarget.setPointerCapture(e.pointerId);
       panelResizeRef.current = {
         startX: e.clientX,
-        startWidth: clampedPanelWidthPx,
+        startWidth: resolvePanelWidth(panelWidthPx, shellRef.current?.clientWidth ?? 0),
         maxWidth: Math.max(
-          ARTIFACT_PANEL_DEFAULT_WIDTH,
+          ARTIFACT_PANEL_MIN_WIDTH,
           Math.floor((shellRef.current?.clientWidth ?? 0) / 2)
         ),
       };
     },
-    [clampedPanelWidthPx]
+    [panelWidthPx]
   );
 
   const handlePanelResizeMove = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
@@ -172,7 +183,7 @@ function ChatPage() {
     // The handle sits at the panel's left edge — dragging it further left
     // (smaller clientX) grows the panel.
     const next = drag.startWidth + (drag.startX - e.clientX);
-    setPanelWidthPx(Math.min(drag.maxWidth, Math.max(ARTIFACT_PANEL_DEFAULT_WIDTH, next)));
+    setPanelWidthPx(Math.min(drag.maxWidth, Math.max(ARTIFACT_PANEL_MIN_WIDTH, next)));
   }, []);
 
   const handlePanelResizeEnd = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
@@ -187,16 +198,15 @@ function ChatPage() {
   const handlePanelResizeKeyDown = useCallback((e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
-    const dragMaxWidth = Math.max(
-      ARTIFACT_PANEL_DEFAULT_WIDTH,
-      Math.floor((shellRef.current?.clientWidth ?? 0) / 2)
-    );
+    const shellClientWidth = shellRef.current?.clientWidth ?? 0;
+    const dragMaxWidth = Math.max(ARTIFACT_PANEL_MIN_WIDTH, Math.floor(shellClientWidth / 2));
     setPanelWidthPx((current) => {
+      const base = resolvePanelWidth(current, shellClientWidth);
       const next =
         e.key === 'ArrowLeft'
-          ? current + ARTIFACT_PANEL_RESIZE_KEY_STEP
-          : current - ARTIFACT_PANEL_RESIZE_KEY_STEP;
-      return Math.min(dragMaxWidth, Math.max(ARTIFACT_PANEL_DEFAULT_WIDTH, next));
+          ? base + ARTIFACT_PANEL_RESIZE_KEY_STEP
+          : base - ARTIFACT_PANEL_RESIZE_KEY_STEP;
+      return Math.min(dragMaxWidth, Math.max(ARTIFACT_PANEL_MIN_WIDTH, next));
     });
   }, []);
 
@@ -437,7 +447,7 @@ function ChatPage() {
   }
 
   return (
-    <div ref={shellRef} className="flex min-h-0 h-full bg-background" style={shellStyle}>
+    <div ref={shellRef} className="relative flex min-h-0 h-full bg-background" style={shellStyle}>
       {!hub && (
         <ChatThreadRouting
           threadSlug={threadSlug ?? null}
@@ -465,7 +475,12 @@ function ChatPage() {
           Hero in den noch sichtbaren Bereich. Die Variable darf genau hier
           einmal verrechnet werden; ein zweites Padding weiter innen zöge den
           Composer um die doppelte Tastaturhöhe hoch. */}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col pt-4 pb-[var(--mobile-keyboard-offset,0px)] md:pt-0">
+      <div
+        className="flex min-h-0 min-w-0 flex-1 flex-col pt-4 pb-[var(--mobile-keyboard-offset,0px)] md:pt-0"
+        // Angedockt + Vollbild verdeckt die Schiene den Faden — Tab darf den
+        // verdeckten Composer nicht erreichen. Im Overlay bleibt er bedienbar.
+        inert={!shellNarrow && panelExpanded && dockedPanelActive}
+      >
         {hub ? (
           <LandesverbandHub hub={hub} onNavigate={handleNavigate} userLocale={userLocale} />
         ) : effectiveViewMode === 'overview' ? (
@@ -503,40 +518,45 @@ function ChatPage() {
           />
         )}
       </div>
-      {!hub && effectiveViewMode === 'thread' && !shellNarrow && dockedPanelActive && (
-        // Drag handle for the docked panel's width — grows it left, capped at
-        // half the chat column (see ARTIFACT_PANEL_DEFAULT_WIDTH/maxPanelWidthPx
-        // above). Hidden in overlay mode (too narrow to dock, nothing to split)
-        // and while no panel is showing (nothing to resize).
-        <div
-          role="slider"
-          aria-orientation="vertical"
-          aria-label="Panelbreite anpassen"
-          aria-valuenow={clampedPanelWidthPx}
-          aria-valuemin={ARTIFACT_PANEL_DEFAULT_WIDTH}
-          aria-valuemax={maxPanelWidthPx}
-          tabIndex={0}
-          className="w-1 shrink-0 cursor-col-resize touch-none bg-transparent transition-colors hover:bg-primary/20 active:bg-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50"
-          onPointerDown={handlePanelResizeStart}
-          onPointerMove={handlePanelResizeMove}
-          onPointerUp={handlePanelResizeEnd}
-          onPointerCancel={handlePanelResizeEnd}
-          onKeyDown={handlePanelResizeKeyDown}
-        />
-      )}
+      {!hub &&
+        effectiveViewMode === 'thread' &&
+        !shellNarrow &&
+        !panelExpanded &&
+        dockedPanelActive && (
+          // Drag handle for the docked panel's width — grows it left, capped at
+          // half the chat column (see ARTIFACT_PANEL_MIN_WIDTH/maxPanelWidthPx
+          // above). Hidden in overlay mode (too narrow to dock, nothing to split)
+          // and while no panel is showing (nothing to resize).
+          <div
+            role="slider"
+            aria-orientation="vertical"
+            aria-label="Panelbreite anpassen"
+            aria-valuenow={clampedPanelWidthPx}
+            aria-valuemin={ARTIFACT_PANEL_MIN_WIDTH}
+            aria-valuemax={maxPanelWidthPx}
+            tabIndex={0}
+            className="w-1 shrink-0 cursor-col-resize touch-none bg-transparent transition-colors hover:bg-primary/20 active:bg-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50"
+            onPointerDown={handlePanelResizeStart}
+            onPointerMove={handlePanelResizeMove}
+            onPointerUp={handlePanelResizeEnd}
+            onPointerCancel={handlePanelResizeEnd}
+            onKeyDown={handlePanelResizeKeyDown}
+          />
+        )}
       {!hub && effectiveViewMode === 'thread' && (
-        // Sharepic-Modus: pins the active sharepic as a docked artifact while
-        // the user iterates via chat. Too narrow to dock, it covers the thread
-        // instead — the inline card's only effect is opening this panel, so a
+        // Sharepic-/Karussell-/Social-Post-Panel: pins the active canvas artifact
+        // (or a text-only post) beside the thread while the user iterates via
+        // chat. Too narrow to dock, it covers the thread instead (`compact`
+        // header) — the inline card's only effect is opening this panel, so a
         // panel that stays `display:none` makes the card a button that does
         // nothing the user can see.
-        <SharepicArtifactPanel className={artifactPanelClass} />
+        <SharepicArtifactPanel className={artifactPanelClass} compact={shellNarrow} />
       )}
       {!hub && effectiveViewMode === 'thread' && (
         // Artefakt-Modus: pins a generated HTML/SVG artifact (sandboxed iframe)
         // while the user iterates via chat. Renders null unless an artifact is
         // active; opening one closes the sharepic panel (single docked rail).
-        <ArtifactPanel className={artifactPanelClass} />
+        <ArtifactPanel className={artifactPanelClass} compact={shellNarrow} />
       )}
     </div>
   );
