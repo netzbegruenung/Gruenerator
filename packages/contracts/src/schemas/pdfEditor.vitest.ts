@@ -28,4 +28,16 @@ describe('pdfEditsSchema', () => {
       pdfEditsSchema.safeParse({ ...e, fieldStates: { ghost: e.fieldStates.f1 } }).success
     ).toBe(false);
   });
+  it('rejects a redact rect without area', () => {
+    const e = sampleEdits();
+    const redact = (w: number, h: number) => ({
+      type: 'redact' as const,
+      id: 'r1',
+      pageId: e.pages[0].id,
+      rects: [{ x: 0, y: 0, w, h }],
+    });
+    expect(pdfEditsSchema.safeParse({ ...e, items: [redact(10, 10)] }).success).toBe(true);
+    expect(pdfEditsSchema.safeParse({ ...e, items: [redact(10, 0)] }).success).toBe(false);
+    expect(pdfEditsSchema.safeParse({ ...e, items: [redact(0, 10)] }).success).toBe(false);
+  });
 });

@@ -44,6 +44,11 @@ export const pdfColorSchema = z.string().regex(/^#[0-9a-f]{6}$/i);
 const itemBase = { id: z.string().min(1).max(64), pageId: z.string().uuid() };
 const lineWidth = z.number().min(0.5).max(20);
 const rectsSchema = z.array(pdfBoxSchema).min(1).max(200);
+// A redaction needs an area: a zero-width or zero-height rect blacks out nothing.
+const redactRectsSchema = z
+  .array(pdfBoxSchema.extend({ w: z.number().positive(), h: z.number().positive() }))
+  .min(1)
+  .max(200);
 
 export const pdfItemSchema = z.discriminatedUnion('type', [
   z.object({
@@ -88,7 +93,7 @@ export const pdfItemSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('redact'),
     ...itemBase,
-    rects: rectsSchema,
+    rects: redactRectsSchema,
   }),
 ]);
 export type PdfItem = z.infer<typeof pdfItemSchema>;

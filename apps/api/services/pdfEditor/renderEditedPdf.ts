@@ -359,11 +359,27 @@ export async function renderEditedPdf(
   const skippedFields: RenderWarnings['skippedFields'] = [];
 
   // Dropped (never silently): items, fields and signatures that point nowhere.
-  const items = edits.items.filter((item) => {
-    if (refById.has(item.pageId)) return true;
-    skippedFields.push({ fieldId: item.id, reason: 'unknown page' });
-    return false;
-  });
+  const items: PdfItem[] = [];
+  for (const item of edits.items) {
+    if (!refById.has(item.pageId)) {
+      skippedFields.push({ fieldId: item.id, reason: 'unknown page' });
+      continue;
+    }
+    if (item.type === 'redact') {
+      // A degenerate rect must not abort the whole export (and nothing can be blacked out
+      // with it): keep the usable rects, report the rest.
+      const rects = item.rects.filter(
+        (r) => [r.x, r.y, r.w, r.h].every(Number.isFinite) && r.w > 0 && r.h > 0
+      );
+      if (rects.length < item.rects.length) {
+        skippedFields.push({ fieldId: item.id, reason: 'invalid redact rect' });
+      }
+      if (rects.length === 0) continue;
+      items.push({ ...item, rects });
+      continue;
+    }
+    items.push(item);
+  }
   const fields = edits.fields.filter((field) => {
     if (refById.has(field.pageId)) return true;
     skippedFields.push({ fieldId: field.id, reason: 'unknown page' });
@@ -469,7 +485,13 @@ export async function renderEditedPdf(
           p = loadImage(item.imageId).then((img) => embedImage(out, img));
           imageCache.set(item.imageId, p);
         }
-        drawImageInBox(ctx, await p, item.box, false);
+        try {
+          drawImageInBox(ctx, await p, item.box, false);
+        } catch (error) {
+          // A missing or unreadable image file must not take the whole export down.
+          imageCache.delete(item.imageId);
+          skippedFields.push({ fieldId: item.id, reason: `image unavailable: ${String(error)}` });
+        }
         break;
       }
       case 'redact':
@@ -513,7 +535,12 @@ export async function renderEditedPdf(
     for (const [fieldId, sig] of signatures) {
       const field = fieldById.get(fieldId);
       if (!field || field.pageId !== ctx.ref.id) continue;
-      await drawSignature(ctx, fonts, out, loadImage, imageCache, field, sig);
+      try {
+        await drawSignature(ctx, fonts, out, loadImage, imageCache, field, sig);
+      } catch (error) {
+        if (sig.mode === 'image') imageCache.delete(sig.imageId);
+        skippedFields.push({ fieldId, reason: `signature unavailable: ${String(error)}` });
+      }
     }
   };
 
