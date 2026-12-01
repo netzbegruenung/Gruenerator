@@ -85,6 +85,20 @@ describe('OverlayLayer redact', () => {
     expect(toast.info.mock.calls[0][0]).toContain('Geschwärzte Seiten werden beim Herunterladen');
   });
 
+  it('falls back to the default box for a drag that is thin in one direction', async () => {
+    const doc = seededDoc();
+    usePdfUiStore.getState().setTool('redact');
+    const { user } = renderLayer(doc);
+    const surface = await screen.findByTestId('pdfe-tool-redact');
+    await user.pointer([
+      { keys: '[MouseLeft>]', target: surface, coords: { clientX: 10, clientY: 40 } },
+      { coords: { clientX: 130, clientY: 40 } },
+      { keys: '[/MouseLeft]' },
+    ]);
+    const [redact] = items(doc);
+    expect(redact).toMatchObject({ type: 'redact', rects: [{ w: 120, h: 24 }] });
+  });
+
   it('places a default box at the page centre with Enter', async () => {
     const doc = seededDoc();
     usePdfUiStore.getState().setTool('redact');

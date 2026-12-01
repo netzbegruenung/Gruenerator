@@ -5,6 +5,8 @@ import { pagePoint, toolSurfaceStyle, type ToolProps } from './toolSupport';
 
 import type { Point } from '../geometry';
 
+const MIN_DRAG = 4;
+
 const spanOf = (a: Point, b: Point) => ({
   x: Math.min(a.x, b.x),
   y: Math.min(a.y, b.y),
@@ -20,7 +22,8 @@ export function RedactTool({ page, ctx, view }: ToolProps) {
   const finish = () => {
     if (!drag) return;
     let box = spanOf(drag.from, drag.to);
-    if (box.w < 4 && box.h < 4) {
+    // A drag thin in either direction would store a zero-size rect, which the export rejects.
+    if (box.w < MIN_DRAG || box.h < MIN_DRAG) {
       box = { x: drag.from.x, y: drag.from.y, w: REDACT_DEFAULTS.w, h: REDACT_DEFAULTS.h };
     }
     addRedaction(ctx.ydoc, page.pageId, box);
