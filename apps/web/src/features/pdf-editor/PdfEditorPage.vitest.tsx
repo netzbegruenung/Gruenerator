@@ -35,10 +35,10 @@ import PdfEditorPage from './PdfEditorPage';
 
 const ID = '22222222-2222-4222-8222-222222222222';
 
-function renderPage(mode: 'member' | 'guest' = 'member') {
+function renderPage() {
   return renderWithProviders(
     <Routes>
-      <Route path="/pdf/:id" element={<PdfEditorPage mode={mode} />} />
+      <Route path="/pdf/:id" element={<PdfEditorPage />} />
     </Routes>,
     { route: `/pdf/${ID}` }
   );
@@ -64,10 +64,10 @@ describe('PdfEditorPage', () => {
     toast.error.mockReset();
   });
 
-  it.each(['member', 'guest'] as const)('preloads pdf.js on mount (%s)', async (mode) => {
+  it('preloads pdf.js on mount', async () => {
     serve();
     pdfJs.loadPdfJs.mockClear();
-    renderPage(mode);
+    renderPage();
     await waitFor(() => expect(pdfJs.loadPdfJs).toHaveBeenCalled());
   });
 
@@ -118,47 +118,6 @@ describe('PdfEditorPage', () => {
     await waitFor(() => expect(sidebar.className).toContain('max-md:fixed'));
   });
 
-  describe('guest', () => {
-    function serveGuest() {
-      server.use(
-        http.get('*/api/pdf-documents/public/:id', () =>
-          HttpResponse.json({ title: 'Antrag', sources: [], canWrite: false })
-        )
-      );
-    }
-
-    it('shows the pages and the download button without chat, comments and tools', async () => {
-      serveGuest();
-      renderPage('guest');
-      expect(await screen.findByText('Antrag')).toBeInTheDocument();
-      expect(await screen.findByRole('button', { name: 'Herunterladen' })).toBeInTheDocument();
-      expect(screen.getByText('Lesezugriff')).toBeInTheDocument();
-      expect(screen.queryByRole('tab', { name: 'Chat' })).toBeNull();
-      expect(screen.queryByRole('tab', { name: 'Kommentare' })).toBeNull();
-      expect(screen.queryByRole('toolbar', { name: 'Werkzeuge' })).toBeNull();
-      expect(screen.queryByRole('group', { name: 'Modus' })).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Teilen' })).toBeNull();
-    });
-
-    it('downloads from the public export, plainly', async () => {
-      serveGuest();
-      URL.createObjectURL = vi.fn(() => 'blob:x');
-      URL.revokeObjectURL = vi.fn();
-      let hit = '';
-      server.use(
-        http.get('*/api/pdf-documents/public/:id/export', ({ request }) => {
-          hit = new URL(request.url).pathname + new URL(request.url).search;
-          return HttpResponse.arrayBuffer(new ArrayBuffer(4), {
-            headers: { 'Content-Type': 'application/pdf' },
-          });
-        })
-      );
-      const { user } = renderPage('guest');
-      await user.click(await screen.findByRole('button', { name: 'Herunterladen' }));
-      await waitFor(() => expect(hit).toBe(`/api/pdf-documents/public/${ID}/export`));
-    });
-  });
-
   it('has no toolbar for read access', async () => {
     collab.isReadOnly = true;
     serve(false);
@@ -188,22 +147,27 @@ describe('PdfEditorPage', () => {
   });
 
   describe('download menu', () => {
-    const serveComments = (resolved: boolean[]) =>
+    const PARENT = '33333333-3333-4333-8333-000000000000';
+    /** `[resolved, isReply]` per comment; replies point at the first comment. */
+    const serveComments = (items: Array<boolean | [boolean, boolean]>) =>
       server.use(
         http.get('*/api/pdf-documents/:id/comments', () =>
           HttpResponse.json({
-            comments: resolved.map((r, i) => ({
-              id: `33333333-3333-4333-8333-${String(i).padStart(12, '0')}`,
-              parentId: null,
-              pageId: '44444444-4444-4444-8444-444444444444',
-              x: 1,
-              y: 2,
-              authorId: null,
-              authorName: 'Anna',
-              body: 'Hinweis',
-              resolved: r,
-              createdAt: '2026-12-01T10:00:00.000Z',
-            })),
+            comments: items.map((item, i) => {
+              const [r, isReply] = Array.isArray(item) ? item : [item, false];
+              return {
+                id: `33333333-3333-4333-8333-${String(i).padStart(12, '0')}`,
+                parentId: isReply ? PARENT : null,
+                pageId: '44444444-4444-4444-8444-444444444444',
+                x: 1,
+                y: 2,
+                authorId: null,
+                authorName: 'Anna',
+                body: 'Hinweis',
+                resolved: r,
+                createdAt: '2026-12-01T10:00:00.000Z',
+              };
+            }),
           })
         )
       );
@@ -211,6 +175,15 @@ describe('PdfEditorPage', () => {
     it('is a plain button without open comments', async () => {
       serve();
       serveComments([true]);
+      renderPage();
+      const btn = await screen.findByRole('button', { name: 'Herunterladen' });
+      await new Promise((r) => setTimeout(r, 50));
+      expect(btn).not.toHaveAttribute('aria-haspopup');
+    });
+
+    it('ignores an unresolved reply under a resolved thread', async () => {
+      serve();
+      serveComments([true, [false, true]]);
       renderPage();
       const btn = await screen.findByRole('button', { name: 'Herunterladen' });
       await new Promise((r) => setTimeout(r, 50));

@@ -4,7 +4,7 @@
  * only from the document row id and server-generated ids (see pdfStorage.ts);
  * a source id from the URL must be listed in the document's `sources` first.
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import { type PdfEdits, type PdfPageRef, type PdfSource } from '@gruenerator/contracts';
 import { readPdfEdits } from '@gruenerator/contracts/pdf-editor-ydoc';
@@ -15,6 +15,7 @@ import express, {
   type Response,
 } from 'express';
 import multer from 'multer';
+import * as Y from 'yjs';
 import { z } from 'zod';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
@@ -34,10 +35,13 @@ import {
 } from '../../services/pdfEditor/pdfDocumentRepository.js';
 import {
   imageFile,
+  publicExportExists,
+  publicExportPath,
   readImage,
   readSource,
   sourceFilePath,
   writeImage,
+  writePublicExport,
 } from '../../services/pdfEditor/pdfStorage.js';
 import {
   MAX_REDACTED_PAGES,
@@ -277,7 +281,12 @@ async function loadExportComments(documentId: string): Promise<ExportComment[]> 
  * (206), ETag/If-None-Match (304) and a year of private cache. `private` also for public links —
  * a link can be revoked, a shared cache must not keep answering.
  */
-function sendImmutableFile(res: Response, absPath: string, contentType: string): Promise<void> {
+function sendImmutableFile(
+  res: Response,
+  absPath: string,
+  contentType: string,
+  headers: Record<string, string> = {}
+): Promise<void> {
   return new Promise((resolve, reject) => {
     res.sendFile(
       absPath,
@@ -290,6 +299,7 @@ function sendImmutableFile(res: Response, absPath: string, contentType: string):
           'Content-Type': contentType,
           'Cache-Control': 'private, max-age=31536000, immutable',
           'X-Content-Type-Options': 'nosniff',
+          ...headers,
         },
       },
       (error) => {
@@ -300,6 +310,18 @@ function sendImmutableFile(res: Response, absPath: string, contentType: string):
         }
         // Client went away mid-stream: nothing left to answer.
         if (res.headersSent) return resolve();
+        // `send` reports an unsatisfiable Range (416) or failed precondition (412) with a status.
+        const { status, headers: errorHeaders } = error as {
+          status?: unknown;
+          headers?: unknown;
+        };
+        if (typeof status === 'number') {
+          if (typeof errorHeaders === 'object' && errorHeaders !== null) {
+            res.set(errorHeaders as Record<string, string>);
+          }
+          res.status(status).end();
+          return resolve();
+        }
         reject(error);
       }
     );
@@ -338,31 +360,23 @@ export async function sendImage(
   }
 }
 
+type Rendered = Awaited<ReturnType<typeof renderEditedPdf>>;
+
 /**
- * The export shared by members and the public link: live Yjs state → rendered PDF, behind the
- * export gate (503 + Retry-After when busy) and the redaction budget (422). Comments are only
- * stamped when the caller asks; the public route never does.
+ * Renders the edits behind the export gate (503 + Retry-After when busy) and the redaction
+ * budget (422). Answers the request itself on every failure and returns null then.
  */
-export async function sendPdfExport(
+async function renderBehindGate(
   res: Response,
-  doc: { id: string; title: string },
-  withComments: boolean
-): Promise<void> {
-  const ydoc = await loadLiveYjsDoc(doc.id);
-  const read = ydoc ? readPdfEdits(ydoc) : null;
-  if (!read) {
-    res.status(409).json({ error: MESSAGES.exportUnreadable });
-    return;
-  }
-  if (read.dropped > 0) {
-    log.warn(`Export of ${doc.id}: ${read.dropped} unreadable Yjs entries were dropped`);
-  }
-  const comments = withComments ? await loadExportComments(doc.id) : [];
-  let rendered: Awaited<ReturnType<typeof renderEditedPdf>> | 'busy';
+  doc: { id: string },
+  edits: PdfEdits,
+  comments: ExportComment[]
+): Promise<Rendered | null> {
+  let rendered: Rendered | 'busy';
   try {
     rendered = await withExportSlot(() =>
       renderEditedPdf({
-        edits: read.edits,
+        edits,
         loadSource: (sourceId) => readSource(doc.id, sourceId),
         loadImage: (imageId) => readImage(doc.id, imageId),
         comments,
@@ -371,17 +385,50 @@ export async function sendPdfExport(
   } catch (error) {
     if (error instanceof TooManyRedactedPagesError) {
       res.status(422).json({ error: 'too_many_redacted_pages', limit: MAX_REDACTED_PAGES });
-      return;
+      return null;
     }
     log.error(`Export of ${doc.id} failed: ${String(error)}`);
     res.status(500).json({ error: MESSAGES.exportFailed });
-    return;
+    return null;
   }
   if (rendered === 'busy') {
     res.setHeader('Retry-After', '10');
     res.status(503).json({ error: MESSAGES.exportBusy });
-    return;
+    return null;
   }
+  return rendered;
+}
+
+async function loadEditsForExport(
+  res: Response,
+  doc: { id: string }
+): Promise<{ ydoc: Y.Doc; edits: PdfEdits } | null> {
+  const ydoc = await loadLiveYjsDoc(doc.id);
+  const read = ydoc ? readPdfEdits(ydoc) : null;
+  if (!ydoc || !read) {
+    res.status(409).json({ error: MESSAGES.exportUnreadable });
+    return null;
+  }
+  if (read.dropped > 0) {
+    log.warn(`Export of ${doc.id}: ${read.dropped} unreadable Yjs entries were dropped`);
+  }
+  return { ydoc, edits: read.edits };
+}
+
+/**
+ * The member export: live Yjs state → rendered PDF, behind the export gate and the redaction
+ * budget. Comments are only stamped when the caller asks.
+ */
+export async function sendPdfExport(
+  res: Response,
+  doc: { id: string; title: string },
+  withComments: boolean
+): Promise<void> {
+  const loaded = await loadEditsForExport(res, doc);
+  if (!loaded) return;
+  const comments = withComments ? await loadExportComments(doc.id) : [];
+  const rendered = await renderBehindGate(res, doc, loaded.edits, comments);
+  if (!rendered) return;
   const { warnings } = rendered;
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', contentDisposition(doc.title));
@@ -391,6 +438,43 @@ export async function sendPdfExport(
   res.setHeader('X-Dropped-Chars', String(warnings.droppedChars));
   res.setHeader('X-Dropped-Comments', String(warnings.droppedComments));
   res.send(rendered.bytes);
+}
+
+/** Cache key of a guest export: the whole Yjs state plus the stored source ids. */
+function publicExportKey(ydoc: Y.Doc, sources: PdfSource[]): string {
+  return createHash('sha256')
+    .update(Y.encodeStateAsUpdate(ydoc))
+    .update('\0')
+    .update(
+      sources
+        .map((s) => s.id)
+        .sort()
+        .join(',')
+    )
+    .digest('hex');
+}
+
+/**
+ * The guest export: never comments, rendered once per document state and cached as
+ * `public-export-<key>.pdf` (only the newest file is kept). Rendering — the part behind the
+ * export gate — happens on a cache miss only.
+ */
+export async function sendPublicPdfExport(
+  res: Response,
+  doc: { id: string; title: string; sources: PdfSource[] }
+): Promise<void> {
+  const loaded = await loadEditsForExport(res, doc);
+  if (!loaded) return;
+  const key = publicExportKey(loaded.ydoc, doc.sources);
+  if (!(await publicExportExists(doc.id, key))) {
+    const rendered = await renderBehindGate(res, doc, loaded.edits, []);
+    if (!rendered) return;
+    await writePublicExport(doc.id, key, Buffer.from(rendered.bytes));
+  }
+  await sendImmutableFile(res, publicExportPath(doc.id, key), 'application/pdf', {
+    'Cache-Control': 'private, no-cache',
+    'Content-Disposition': contentDisposition(doc.title),
+  });
 }
 
 export const pdfEditorFilesRouter = express.Router();

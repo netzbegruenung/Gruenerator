@@ -1,7 +1,5 @@
 import { platformFetch } from '../../utils/platformFetch';
 
-import { pdfApiPath } from './pdfApiPath';
-
 export interface PdfExportWarnings {
   skippedUnconfirmed: number;
   skippedFields: number;
@@ -45,9 +43,12 @@ export class PdfExportError extends Error {}
 
 const BUSY_MESSAGE =
   'Gerade werden viele PDFs erstellt. Bitte versuch es in ein paar Sekunden noch einmal.';
-const TOO_MANY_REDACTED_MESSAGE = 'Zu viele geschwärzte Seiten: höchstens 200 pro Download.';
 
-async function exportError(res: Response): Promise<Error> {
+const tooManyRedactedMessage = (limit: number) =>
+  `Zu viele geschwärzte Seiten: höchstens ${limit} pro Download.`;
+
+/** The German copy of a refused export (503 busy, 422 redaction budget); a plain Error otherwise. */
+export async function exportError(res: Response): Promise<Error> {
   if (res.status === 503) return new PdfExportError(BUSY_MESSAGE);
   if (res.status === 422) {
     const body: unknown = await res.json().catch(() => null);
@@ -57,7 +58,12 @@ async function exportError(res: Response): Promise<Error> {
       'error' in body &&
       body.error === 'too_many_redacted_pages'
     ) {
-      return new PdfExportError(TOO_MANY_REDACTED_MESSAGE);
+      const limit = 'limit' in body && typeof body.limit === 'number' ? body.limit : null;
+      return new PdfExportError(
+        limit === null
+          ? 'Zu viele geschwärzte Seiten für einen Download.'
+          : tooManyRedactedMessage(limit)
+      );
     }
   }
   return new Error(`export failed: ${res.status}`);
@@ -67,15 +73,12 @@ async function exportError(res: Response): Promise<Error> {
 export async function downloadPdf(
   documentId: string,
   title: string,
-  options: { withComments?: boolean; guest?: boolean } = {}
+  options: { withComments?: boolean } = {}
 ): Promise<PdfExportWarnings> {
-  const query = options.withComments && !options.guest ? '?comments=1' : '';
-  const res = await platformFetch(
-    `${pdfApiPath(documentId, options.guest === true)}/export${query}`,
-    {
-      credentials: 'include',
-    }
-  );
+  const query = options.withComments ? '?comments=1' : '';
+  const res = await platformFetch(`/api/pdf-documents/${documentId}/export${query}`, {
+    credentials: 'include',
+  });
   if (!res.ok) throw await exportError(res);
   const warnings = {
     skippedUnconfirmed: num(res, 'X-Skipped-Unconfirmed'),
@@ -83,7 +86,13 @@ export async function downloadPdf(
     droppedChars: num(res, 'X-Dropped-Chars'),
     droppedComments: num(res, 'X-Dropped-Comments'),
   };
-  const url = URL.createObjectURL(await res.blob());
+  saveBlob(await res.blob(), title);
+  return warnings;
+}
+
+/** Saves a blob as `<title>.pdf` via a temporary link. */
+export function saveBlob(blob: Blob, title: string): void {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = /\.pdf$/i.test(title) ? title : `${title}.pdf`;
@@ -91,5 +100,4 @@ export async function downloadPdf(
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  return warnings;
 }

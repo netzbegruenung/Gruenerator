@@ -12,9 +12,8 @@ vi.mock('../../hooks/useAuth', () => ({
   useAuth: () => ({ user: auth.user, isAuthResolved: auth.resolved }),
 }));
 vi.mock('./docsAdapter', () => ({ webAppDocsAdapter: { getApiBaseUrl: () => '/api' } }));
-vi.mock('../pdf-editor/PdfEditorPage', () => ({
-  default: ({ mode }: { mode?: string }) => <div>pdf-editor:{mode}</div>,
-}));
+vi.mock('../pdf-editor/PdfEditorPage', () => ({ default: () => <div>pdf-editor</div> }));
+vi.mock('../pdf-editor/PdfPublicViewer', () => ({ default: () => <div>pdf-public-viewer</div> }));
 vi.mock('./DocsEditorPage', () => ({ default: () => <div>blocknote-editor</div> }));
 
 import CollabDocRoute from './CollabDocRoute';
@@ -53,17 +52,18 @@ describe('CollabDocRoute', () => {
       new Response(JSON.stringify({ id: 'pdf-1', document_subtype: 'pdf' }), { status: 200 })
     );
     renderAt('/office/pdf-1');
-    expect(await screen.findByText('pdf-editor:member')).toBeTruthy();
+    expect(await screen.findByText('pdf-editor')).toBeTruthy();
     expect(screen.queryByText('blocknote-editor')).toBeNull();
   });
 
-  it('opens a public pdf as a guest without a session', async () => {
+  it('opens a public pdf in the read-only viewer without a session', async () => {
     auth.user = null;
     platformFetch.mockResolvedValue(
       new Response(JSON.stringify({ id: 'pdf-1', document_subtype: 'pdf' }), { status: 200 })
     );
     renderAt('/office/pdf-1');
-    expect(await screen.findByText('pdf-editor:guest')).toBeTruthy();
+    expect(await screen.findByText('pdf-public-viewer')).toBeTruthy();
+    expect(screen.queryByText('pdf-editor')).toBeNull();
   });
 
   it('keeps text documents in BlockNote', async () => {
