@@ -108,37 +108,37 @@ describe('renderEditedPdf', () => {
     expect(pages.map((p) => p.text)).toEqual(['S1', '', 'S0']);
   });
 
-  it('places text correctly on a /Rotate 90 page', async () => {
-    const src = await makeSource('S', 1, { rotate: 90 });
-    const e = edits({
-      pages: [ref(1, 's1', 0, 90)],
-      items: [textItem(ID(1), 'Mitte', 50, 50)],
-    });
-    const { bytes } = await renderEditedPdf({
-      edits: e,
-      loadSource: async () => src,
-      loadImage: noImage,
-    });
-    const [p] = await read(bytes);
-    expect(p.viewport.width).toBe(600);
-    expect(p.viewport.height).toBe(400);
-    const item = p.items.find((i) => i.str === 'Mitte')!;
-    // Item start (baseline-left) in unrotated user space -> viewport (what a viewer shows).
-    const [vx, vy] = p.viewport.convertToViewportPoint(item.transform[4], item.transform[5]);
-    const [cx, cy] = p.viewport.convertToViewportPoint(
-      item.transform[4] + item.width / 2,
-      item.transform[5] + 12 * 0.3
-    );
-    // Editor shows the page rotated 90 clockwise: unrotated top-left (x,y) -> (H - y, x).
-    // Text line top is y=50, baseline ≈ 50 + ascent; centre of x-height ≈ baseline - 0.3*size.
-    expect(vy).toBeCloseTo(50, 0); // along-baseline start is x=50
-    const baselineFromTop = 600 - item.transform[5] - 50; // ascent in pt
-    const expectedCx = 600 - (50 + baselineFromTop - 12 * 0.3);
-    const expectedCy = 50 + item.width / 2;
-    expect(Math.abs(cx - expectedCx)).toBeLessThan(2);
-    expect(Math.abs(cy - expectedCy)).toBeLessThan(2);
-    expect(vx).toBeGreaterThan(400); // unrotated baseline lies at y>50 from top => x = 600-... sanity
-  });
+  it.each([90, 180, 270] as const)(
+    'places text where the editor shows it on a /Rotate %i page',
+    async (rot) => {
+      const src = await makeSource('S', 1, { rotate: rot });
+      const e = edits({
+        pages: [ref(1, 's1', 0, rot)],
+        items: [textItem(ID(1), 'Mitte', 50, 50)],
+      });
+      const { bytes } = await renderEditedPdf({
+        edits: e,
+        loadSource: async () => src,
+        loadImage: noImage,
+      });
+      const [p] = await read(bytes);
+      const swap = rot !== 180;
+      expect(p.viewport.width).toBe(swap ? 600 : 400);
+      const item = p.items.find((i) => i.str === 'Mitte')!;
+      const [vx, vy] = p.viewport.convertToViewportPoint(item.transform[4], item.transform[5]);
+      // Baseline start in the unrotated, top-left frame: x = 50, y = 50 + ascent.
+      const ascent = 600 - item.transform[5] - 50;
+      expect(item.transform[4]).toBeCloseTo(50, 1);
+      expect(ascent).toBeGreaterThan(8);
+      expect(ascent).toBeLessThan(14);
+      const x = 50;
+      const y = 50 + ascent;
+      // The editor renders the page rotated clockwise by `rot`.
+      const expected = { 90: [600 - y, x], 180: [400 - x, 600 - y], 270: [y, 400 - x] }[rot];
+      expect(Math.abs(vx - expected[0])).toBeLessThan(0.5);
+      expect(Math.abs(vy - expected[1])).toBeLessThan(0.5);
+    }
+  );
 
   it('skips unconfirmed anchor fields and counts them', async () => {
     const src = await makeSource('S');
@@ -163,10 +163,10 @@ describe('renderEditedPdf', () => {
         loadImage: noImage,
       });
     const off = await run(false);
-    expect(off.skippedUnconfirmed).toBe(1);
+    expect(off.warnings.skippedUnconfirmed).toBe(1);
     expect((await read(off.bytes))[0].text).not.toContain('Zorro');
     const on = await run(true);
-    expect(on.skippedUnconfirmed).toBe(0);
+    expect(on.warnings.skippedUnconfirmed).toBe(0);
     expect((await read(on.bytes))[0].text).toContain('Zorro');
   });
 
@@ -270,12 +270,176 @@ describe('renderEditedPdf', () => {
         s2: { mode: 'typed', text: 'Max Müller' },
       },
     });
-    const { bytes, skippedUnconfirmed } = await renderEditedPdf({
+    const { bytes, warnings } = await renderEditedPdf({
       edits: e,
       loadSource: async () => Buffer.alloc(0),
       loadImage: noImage,
     });
-    expect(skippedUnconfirmed).toBe(0);
+    expect(warnings.skippedUnconfirmed).toBe(0);
     expect((await read(bytes))[0].text).toContain('Max Müller');
+  });
+
+  it('redacts a text item placed BEFORE the redact over it', async () => {
+    const e = edits({
+      pages: [ref(1, 'blank')],
+      items: [
+        textItem(ID(1), 'Vertraulich', 50, 50),
+        { type: 'redact', id: 'r', pageId: ID(1), rects: [{ x: 40, y: 40, w: 200, h: 40 }] },
+      ],
+    });
+    const { bytes } = await renderEditedPdf({
+      edits: e,
+      loadSource: async () => Buffer.alloc(0),
+      loadImage: noImage,
+    });
+    expect((await read(bytes))[0].text).not.toContain('Vertraulich');
+  });
+
+  it('redacts an anchor value under a redact; a text AFTER the redact stays', async () => {
+    const e = edits({
+      pages: [ref(1, 'blank')],
+      items: [
+        { type: 'redact', id: 'r', pageId: ID(1), rects: [{ x: 40, y: 90, w: 220, h: 40 }] },
+        textItem(ID(1), 'Spaeter', 50, 300),
+      ],
+      fields: [
+        {
+          id: 'a1',
+          origin: 'anchor',
+          name: 'N',
+          label: 'N',
+          kind: 'text',
+          options: [],
+          pageId: ID(1),
+          box: { x: 50, y: 100, w: 200, h: 20 },
+        },
+      ],
+      fieldStates: { a1: { value: 'Geheimwert', confirmed: true, filledBy: 'person' } },
+    });
+    const { bytes } = await renderEditedPdf({
+      edits: e,
+      loadSource: async () => Buffer.alloc(0),
+      loadImage: noImage,
+    });
+    const text = (await read(bytes))[0].text;
+    expect(text).not.toContain('Geheimwert');
+    expect(text).toContain('Spaeter');
+  });
+
+  it('reports dropped chars and unknown references', async () => {
+    const e = edits({
+      pages: [ref(1, 'blank')],
+      items: [textItem(ID(1), 'ab😀c'), textItem(ID(9), 'x')],
+      signatures: { ghost: { mode: 'typed', text: 'x' } },
+    });
+    const { warnings } = await renderEditedPdf({
+      edits: e,
+      loadSource: async () => Buffer.alloc(0),
+      loadImage: noImage,
+    });
+    expect(warnings.droppedChars).toBe(1);
+    expect(warnings.skippedFields).toEqual(
+      expect.arrayContaining([
+        { fieldId: 't-x', reason: 'unknown page' },
+        { fieldId: 'ghost', reason: 'unknown field' },
+      ])
+    );
+  });
+
+  it('reports AcroForm fields fillFormFields skipped, mapped to field ids', async () => {
+    const pdf = await PDFDocument.create();
+    const page = pdf.addPage([400, 600]);
+    pdf.getForm().createTextField('ro').addToPage(page, { x: 50, y: 500, width: 200, height: 24 });
+    pdf.getForm().getTextField('ro').enableReadOnly();
+    const src = Buffer.from(await pdf.save());
+    const e = edits({
+      pages: [ref(1, 's1')],
+      fields: [
+        {
+          id: 'f1',
+          origin: 'acroform',
+          name: 'ro',
+          label: 'R',
+          kind: 'text',
+          options: [],
+          pageId: ID(1),
+          box: { x: 50, y: 76, w: 200, h: 24 },
+        },
+      ],
+      fieldStates: { f1: { value: 'x', confirmed: true, filledBy: 'person' } },
+    });
+    const { warnings } = await renderEditedPdf({
+      edits: e,
+      loadSource: async () => src,
+      loadImage: noImage,
+    });
+    expect(warnings.skippedFields.map((f) => f.fieldId)).toEqual(['f1']);
+  });
+
+  it('honours a MediaBox origin', async () => {
+    const pdf = await PDFDocument.create();
+    const page = pdf.addPage([600, 800]);
+    page.setMediaBox(10, 20, 600, 800);
+    const src = Buffer.from(await pdf.save());
+    const e = edits({
+      pages: [{ ...ref(1, 's1'), width: 600, height: 800 }],
+      items: [textItem(ID(1), 'Rand', 50, 50)],
+    });
+    const { bytes } = await renderEditedPdf({
+      edits: e,
+      loadSource: async () => src,
+      loadImage: noImage,
+    });
+    const [p] = await read(bytes);
+    const item = p.items.find((i) => i.str === 'Rand')!;
+    expect(item.transform[4]).toBeCloseTo(60, 1);
+    const ascent = 820 - 50 - item.transform[5];
+    expect(ascent).toBeGreaterThan(8);
+    expect(ascent).toBeLessThan(14);
+  });
+
+  it('flattens an unfilled AcroForm: no widgets, appearance stays', async () => {
+    const pdf = await PDFDocument.create();
+    const page = pdf.addPage([400, 600]);
+    const f = pdf.getForm().createTextField('pre');
+    f.setText('Vorbelegt');
+    f.addToPage(page, { x: 50, y: 500, width: 200, height: 24 });
+    const src = Buffer.from(await pdf.save());
+    const e = edits({ pages: [ref(1, 's1')] });
+    const { bytes } = await renderEditedPdf({
+      edits: e,
+      loadSource: async () => src,
+      loadImage: noImage,
+    });
+    const out = await PDFDocument.load(bytes);
+    expect(out.catalog.has(PDFName.of('AcroForm'))).toBe(false);
+    expect(out.getPage(0).node.Annots()?.size() ?? 0).toBe(0);
+    expect((await read(bytes))[0].text).toContain('Vorbelegt');
+  });
+
+  it('shrinks anchor text to fit its box', async () => {
+    const e = edits({
+      pages: [ref(1, 'blank')],
+      fields: [
+        {
+          id: 'a1',
+          origin: 'anchor',
+          name: 'N',
+          label: 'N',
+          kind: 'text',
+          options: [],
+          pageId: ID(1),
+          box: { x: 50, y: 100, w: 60, h: 20 },
+        },
+      ],
+      fieldStates: { a1: { value: 'Ein sehr langer Wert', confirmed: true, filledBy: 'person' } },
+    });
+    const { bytes } = await renderEditedPdf({
+      edits: e,
+      loadSource: async () => Buffer.alloc(0),
+      loadImage: noImage,
+    });
+    const item = (await read(bytes))[0].items[0];
+    expect(item.width).toBeLessThanOrEqual(60);
   });
 });
