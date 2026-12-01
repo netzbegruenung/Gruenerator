@@ -4,6 +4,7 @@ const getLast = vi.hoisted(() => vi.fn());
 vi.mock('../services/sharepicVariantHelpers.js', async (orig) => ({
   ...(await orig<typeof import('../services/sharepicVariantHelpers.js')>()),
   getLastSharepicVariant: getLast,
+  getSharepicVariantInWindow: getLast,
 }));
 vi.mock('../services/sharepicEditService.js', async (orig) => ({
   ...(await orig<typeof import('../services/sharepicEditService.js')>()),
@@ -38,6 +39,7 @@ async function run(
     universalEditForced?: boolean;
     intent?: string;
     secondaryIntent?: string;
+    current?: unknown;
   } = {}
 ) {
   getLast.mockResolvedValue(prior(bericht));
@@ -57,7 +59,7 @@ async function run(
     lastUserTextNoMentions: text,
     imageAttachments: (extra.images ?? []) as never,
     universalEditForced: extra.universalEditForced ?? false,
-    rawCurrentSharepic: null,
+    rawCurrentSharepic: (extra.current ?? null) as never,
     rawCurrentSocialPost: null,
   });
   return { out, classifiedState } as { out: any; classifiedState: any };
@@ -147,5 +149,28 @@ describe('early handler: photo swap by attachment', () => {
   it('without a sharepic in the thread nothing changes', async () => {
     const { out } = await run('Nimm dieses Foto fürs Sharepic', [], [], { images: [img] });
     expect(out.sharepicRefinement).toBeUndefined();
+  });
+});
+
+describe('early handler: marked region on a creator sharepic', () => {
+  beforeEach(() => getLast.mockReset());
+
+  it('puts the region hint into the revision instruction', async () => {
+    const { out } = await run('Mach das hier größer.', [], ['sharepic'], {
+      current: {
+        variantId: 'v1',
+        canvasType: 'freeform',
+        region: { page: 0, x: 0.1, y: 0.4, w: 0.5, h: 0.2 },
+      },
+    });
+    expect(out.sharepicRefinement?.instruction).toContain('Mach das hier größer.');
+    expect(out.sharepicRefinement?.instruction).toContain('Überschrift');
+  });
+
+  it('leaves the instruction alone without a region', async () => {
+    const { out } = await run('Mach das hier größer.', [], ['sharepic'], {
+      current: { variantId: 'v1', canvasType: 'freeform' },
+    });
+    expect(out.sharepicRefinement?.instruction).toBe('Mach das hier größer.');
   });
 });

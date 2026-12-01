@@ -1,7 +1,12 @@
 import { getSharepicTemplateDescriptor } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { elementsInRegion, stateForRegion, withRegionHint } from './sharepicRegionHit.js';
+import {
+  creatorRegionHint,
+  elementsInRegion,
+  stateForRegion,
+  withRegionHint,
+} from './sharepicRegionHit.js';
 
 const descriptor = getSharepicTemplateDescriptor('zitat-pure')!;
 const { width, height } = descriptor.canvas;
@@ -44,5 +49,49 @@ describe('elementsInRegion', () => {
     expect(hit.fields).toEqual(['quote']);
     expect(withRegionHint('x', hit, 3)).toContain('gemeint sind: quote');
     expect(withRegionHint('x', hit, 3)).toContain('Folie 3');
+  });
+});
+
+describe('creatorRegionHint', () => {
+  const slide = (items: unknown[]) => ({
+    background: { kind: 'farbe', color: 'tanne' },
+    position: 'mitte',
+    align: 'links',
+    logo: true,
+    items,
+  });
+  const spec = (slides: unknown[]) =>
+    ({ locale: 'de-DE', slides }) as unknown as Parameters<typeof creatorRegionHint>[1];
+
+  it('names the only text of a single-item slide', () => {
+    const out = creatorRegionHint(
+      'Mach das größer',
+      spec([slide([{ type: 'headline', lines: ['Mehr Busse'] }])]),
+      { page: 0, x: 0.1, y: 0.4, w: 0.5, h: 0.2 }
+    );
+    expect(out).toContain('Mach das größer');
+    expect(out).toContain('Überschrift');
+    expect(out).toContain('Mitte');
+  });
+
+  it('lists the elements top to bottom and the position when several exist', () => {
+    const out = creatorRegionHint(
+      'Kürzer',
+      spec([
+        slide([
+          { type: 'headline', lines: ['A'] },
+          { type: 'absatz', lines: ['B'] },
+        ]),
+      ]),
+      { page: 0, x: 0.1, y: 0.0, w: 0.3, h: 0.1 }
+    );
+    expect(out).toContain('oben links');
+    expect(out).toContain('Überschrift, Absatz');
+  });
+
+  it('names the slide of a carousel', () => {
+    const s = slide([{ type: 'headline', lines: ['A'] }]);
+    const out = creatorRegionHint('Größer', spec([s, s]), { page: 1, x: 0, y: 0, w: 0.2, h: 0.2 });
+    expect(out).toContain('Folie 2');
   });
 });

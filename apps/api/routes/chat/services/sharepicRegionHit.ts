@@ -1,4 +1,9 @@
-import { type SharepicRegion, type SharepicTemplateDescriptor } from '@gruenerator/contracts';
+import {
+  SHAREPIC_ITEM_LABELS,
+  type SharepicRegion,
+  type SharepicSpec,
+  type SharepicTemplateDescriptor,
+} from '@gruenerator/contracts';
 
 /**
  * Hit-test for „Bereich markieren“: which fields/elements of the slide lie in
@@ -103,4 +108,28 @@ export function stateForRegion(
       return page.state as Record<string, unknown>;
   }
   return state;
+}
+
+/**
+ * The marked region for a creator sharepic. A creator spec carries no element
+ * boxes (the composer lays the items out), so there is nothing to hit-test:
+ * the model gets the position plus the slide's items in reading order, and a
+ * slide with one item names it outright.
+ */
+export function creatorRegionHint(
+  instruction: string,
+  spec: SharepicSpec,
+  region: SharepicRegion
+): string {
+  const slide = spec.slides[region.page] ?? spec.slides[0];
+  const names = slide ? slide.items.map((item) => SHAREPIC_ITEM_LABELS[item.type]) : [];
+  const where = spec.slides.length > 1 ? ` auf Folie ${region.page + 1}` : '';
+  const position = regionPosition(region);
+  const hint =
+    names.length === 1
+      ? `Markiert${where}; gemeint ist: ${names[0]} (Lage: ${position}).`
+      : `Markierter Bereich${where}, Lage: ${position}.${
+          names.length > 0 ? ` Elemente der Folie von oben nach unten: ${names.join(', ')}.` : ''
+        }`;
+  return `${instruction}\n\n(${hint})`;
 }
