@@ -47,9 +47,10 @@ describe('redactPage', () => {
     const src = await buildPdf({ form: true });
     const out = await redactPage(src, [{ x: 40, y: 170, w: 220, h: 40 }]);
     const pdf = await PDFDocument.load(out);
+    // check before getForm(), which creates an AcroForm on demand
+    expect(pdf.catalog.has(PDFName.of('AcroForm'))).toBe(false);
     expect(pdf.getForm().getFields()).toHaveLength(0);
     expect(pdf.getPage(0).node.has(PDFName.of('Annots'))).toBe(false);
-    expect(pdf.catalog.has(PDFName.of('AcroForm'))).toBe(false);
     expect(Buffer.from(out).includes('FORMWERT')).toBe(false);
     expect(await textItems(out)).toBe(0);
   });
