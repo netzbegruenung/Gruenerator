@@ -51,16 +51,14 @@ export function PdfPageView({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
   const blank = page.source === 'blank';
-  const [near, setNear] = useState(false);
+  const [seen, setNear] = useState(false);
+  const near = seen || typeof IntersectionObserver === 'undefined';
   const { width, height } = displaySize(page, scale);
 
   useEffect(() => {
     const el = hostRef.current;
     if (!el || near || blank) return;
-    if (typeof IntersectionObserver === 'undefined') {
-      setNear(true);
-      return;
-    }
+    if (typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) setNear(true);

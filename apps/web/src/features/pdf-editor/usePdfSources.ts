@@ -5,6 +5,8 @@ import { loadPdfJs } from '../notebook/citation-pdf/pdfDocument';
 
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
+const NO_DOCS: Record<string, PDFDocumentProxy> = {};
+
 /**
  * One pdf.js document per source id that pages reference. Documents load by
  * range and are owned here (the citation viewer's shared cache evicts after
@@ -14,14 +16,17 @@ export function usePdfSources(
   documentId: string,
   sourceIds: string[]
 ): Record<string, PDFDocumentProxy> {
-  const [docs, setDocs] = useState<Record<string, PDFDocumentProxy>>({});
+  const [state, setState] = useState<{ scope: string; docs: Record<string, PDFDocumentProxy> }>({
+    scope: '',
+    docs: {},
+  });
   const key = sourceIds.join('|');
+  const scope = `${documentId}:${key}`;
 
   useEffect(() => {
     const wanted = key ? key.split('|') : [];
     let cancelled = false;
     const opened: { destroy: () => Promise<void> }[] = [];
-    setDocs({});
     for (const sourceId of wanted) {
       void loadPdfJs()
         .then((pdfjs) => {
@@ -36,7 +41,11 @@ export function usePdfSources(
           return task.promise;
         })
         .then((doc) => {
-          if (!cancelled) setDocs((prev) => ({ ...prev, [sourceId]: doc }));
+          if (cancelled) return;
+          setState((prev) => ({
+            scope,
+            docs: { ...(prev.scope === scope ? prev.docs : {}), [sourceId]: doc },
+          }));
         })
         .catch(() => undefined);
     }
@@ -44,7 +53,7 @@ export function usePdfSources(
       cancelled = true;
       for (const task of opened) void task.destroy().catch(() => undefined);
     };
-  }, [documentId, key]);
+  }, [documentId, key, scope]);
 
-  return docs;
+  return state.scope === scope ? state.docs : NO_DOCS;
 }
