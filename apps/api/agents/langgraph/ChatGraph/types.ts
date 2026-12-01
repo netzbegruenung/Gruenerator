@@ -1389,7 +1389,7 @@ export interface ChatGraphState {
   /** Rückfragen der Bearbeitungswerkzeuge in DIESEM Turn (confirmGate) — der
    *  Schreiber zeigt sie knapp, statt das Artefakt neu auszuschreiben. */
   chatArtifactQuestions?: string[] | null;
-  editToolSurface?: 'doc' | 'sheet' | 'presentation' | 'board' | 'canvas' | null;
+  editToolSurface?: 'doc' | 'sheet' | 'presentation' | 'board' | 'canvas' | 'pdf' | null;
   // Human summary of edits the edit_document tool made THIS turn (set by
   // editorTools). Feeds the synth prompt so the model confirms the change in
   // past tense instead of writing empty text (→ fallback) or a false "I can't".

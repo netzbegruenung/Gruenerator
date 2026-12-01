@@ -31,6 +31,11 @@ vi.mock('../../presentations/presentationAiService.js', () => ({
     generatePresentationOperations(o),
 }));
 
+const generatePdfFieldOperations = vi.fn<(o: unknown) => Promise<unknown>>();
+vi.mock('../services/pdfFieldFill.js', () => ({
+  generatePdfFieldOperations: (o: unknown): Promise<unknown> => generatePdfFieldOperations(o),
+}));
+
 const generateBoardOperations = vi.fn<(o: unknown) => Promise<unknown>>();
 vi.mock('../../boards/boardAiService.js', () => ({
   generateBoardOperations: (o: unknown): Promise<unknown> => generateBoardOperations(o),
@@ -274,6 +279,35 @@ describe('makeEditArtifactTool (sheet)', () => {
     expect(out).toMatchObject({ ok: true, operationCount: 1 });
     const emitted = events.find((e) => e.type === 'editor_operations');
     expect((emitted!.payload as { surface: string }).surface).toBe('presentation');
+  });
+
+  it('emits editor_operations with surface=pdf on a planned field fill', async () => {
+    generatePdfFieldOperations.mockResolvedValue([
+      { op: 'set_field', fieldId: 'f1', value: 'Anna' },
+    ]);
+    const events: SseEvent[] = [];
+    const state = sheetState({
+      editToolSurface: 'pdf',
+      currentDocument: {
+        id: 'pdf-1',
+        title: 'Antrag',
+        markdown: '## Formularfelder\n- f1 | Vorname | text | ',
+        selectionText: null,
+      },
+    });
+    const out = (await exec(makeEditArtifactTool(ctx(events, state))!, {
+      instruction: 'Vorname ist Anna',
+    })) as { ok: boolean; operationCount: number };
+
+    expect(out).toMatchObject({ ok: true, operationCount: 1 });
+    expect(generatePdfFieldOperations).toHaveBeenCalledWith(
+      expect.objectContaining({ userPrompt: 'Vorname ist Anna' })
+    );
+    const emitted = events.find((e) => e.type === 'editor_operations');
+    const payload = emitted!.payload as { surface: string; targetId: string };
+    expect(payload.surface).toBe('pdf');
+    expect(payload.targetId).toBe('pdf-1');
+    expect(editorOperationsEventSchema.safeParse(emitted!.payload).success).toBe(true);
   });
 
   it('emits editor_operations and returns a lean summary on a planned edit', async () => {
