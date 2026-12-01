@@ -1,5 +1,10 @@
 'use client';
 
+import {
+  ARTIFACT_PANEL_MESSAGE_SOURCE,
+  type ArtifactExportFormat,
+  type ArtifactPanelCommand,
+} from '@gruenerator/contracts';
 import { Button } from '@gruenerator/ui';
 import { ExternalLink, Share } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
@@ -19,7 +24,7 @@ import { ResearchLogView } from './ResearchLogView';
  * SheetsEditorPage's embedded-mode listener). Same-origin only — the iframe is
  * always our own `/office/:id` route, never third-party.
  */
-const EDITOR_OPS_MESSAGE_SOURCE = 'gruenerator-artifact-panel';
+const EDITOR_OPS_MESSAGE_SOURCE = ARTIFACT_PANEL_MESSAGE_SOURCE;
 
 // Sandbox + CSP, honestly: `sandbox="allow-scripts"` WITHOUT allow-same-origin
 // keeps the iframe on an opaque/null origin — scripts DO run, but they cannot
@@ -153,7 +158,22 @@ export function ArtifactPanel({
     return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${ARTIFACT_CSP}"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;padding:0;font-family:system-ui,sans-serif;color:#1a1a1a}img,svg{max-width:100%;height:auto}</style></head><body>${body}</body></html>`;
   }, [active]);
 
-  const switcherMenu = useArtifactSwitcherMenu(active?.id ?? '', isDocument);
+  // The editor lives in the iframe (docx/xlsx/pdf come out of the live editor,
+  // not the server), so exporting is a command to it, same origin only.
+  const requestDocumentExport = useCallback((format: ArtifactExportFormat) => {
+    const command: ArtifactPanelCommand = {
+      source: ARTIFACT_PANEL_MESSAGE_SOURCE,
+      command: 'export',
+      format,
+    };
+    documentIframeRef.current?.contentWindow?.postMessage(command, window.location.origin);
+  }, []);
+
+  const switcherMenu = useArtifactSwitcherMenu(
+    active?.id ?? '',
+    isDocument,
+    isDocument ? requestDocumentExport : undefined
+  );
 
   if (!active) return null;
 

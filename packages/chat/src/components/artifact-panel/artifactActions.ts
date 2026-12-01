@@ -1,3 +1,4 @@
+import { type ArtifactExportFormat } from '@gruenerator/contracts';
 import { subtypeToArtifactKind } from '@gruenerator/shared/docs';
 
 import { notifyError } from '../../lib/notify';
@@ -6,7 +7,7 @@ import {
   type ActiveArtifact,
   type ThreadArtifactRef,
 } from '../../stores/artifactLiveStore';
-import { useChatConfigStore } from '../../stores/chatConfigStore';
+import { useChatConfigStore, type ArtifactShareTarget } from '../../stores/chatConfigStore';
 import { useSharepicLiveStore, type ActiveSharepic } from '../../stores/sharepicLiveStore';
 
 export type ArtifactActionTarget =
@@ -24,7 +25,43 @@ export function artifactActionTarget(ref: ThreadArtifactRef): ArtifactActionTarg
   if (artifact.type !== 'document') return null;
   const kind = subtypeToArtifactKind(artifact.subtype);
   if (kind === 'pdf' || kind === 'explainable') return null;
+  // A deck the chat made is a canvas; its document id is the canvas id.
+  if (artifact.subtype === 'canvas') {
+    return { kind: 'canvas', canvasId: artifact.documentId, title: artifact.title };
+  }
   return { kind: 'document', documentId: artifact.documentId, title: artifact.title };
+}
+
+/** What the host's share link needs; null where there is nothing to link (pdf, logs, code). */
+export function artifactShareTarget(ref: ThreadArtifactRef): ArtifactShareTarget | null {
+  if (ref.kind === 'sharepic') {
+    return ref.variant.canvasId
+      ? {
+          kind: 'canvas',
+          canvasId: ref.variant.canvasId,
+          title: ref.variant.altText?.trim() ?? '',
+        }
+      : null;
+  }
+  const artifact = ref.artifact;
+  if (artifact.type !== 'document') return null;
+  const kind = subtypeToArtifactKind(artifact.subtype);
+  if (kind === 'pdf' || kind === 'explainable') return null;
+  return {
+    kind: 'document',
+    documentId: artifact.documentId,
+    title: artifact.title,
+    subtype: artifact.subtype,
+  };
+}
+
+/** Formats the docked editor can export; sharepics keep their „Herunterladen“. */
+export function exportFormatsFor(ref: ThreadArtifactRef): ArtifactExportFormat[] {
+  if (ref.kind !== 'artifact' || ref.artifact.type !== 'document') return [];
+  const kind = subtypeToArtifactKind(ref.artifact.subtype);
+  if (kind === 'doc') return ['docx', 'pdf'];
+  if (kind === 'sheet') return ['xlsx'];
+  return [];
 }
 
 function targetUrl(target: ArtifactActionTarget): string {

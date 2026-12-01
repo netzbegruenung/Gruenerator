@@ -289,6 +289,8 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
         void import('../features/chat/ArtifactShareBridge').then((m) =>
           m.requestArtifactShare(target)
         ),
+      copyArtifactLink: (target: ArtifactShareTarget) =>
+        import('../features/chat/artifactLink').then((m) => m.copyArtifactLink(target)),
       // Deferred past the plus menu's close, like the sidebar's settings rows:
       // closing menu and opening dialog would fight over Radix's focus lock.
       onOpenConnectorSettings: () =>

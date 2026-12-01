@@ -1,7 +1,15 @@
 'use client';
 
-import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuSeparator } from '@gruenerator/ui';
-import { Copy, ExternalLink, Pencil } from 'lucide-react';
+import { type ArtifactExportFormat } from '@gruenerator/contracts';
+import {
+  DropdownMenuCheckboxItem,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+} from '@gruenerator/ui';
+import { Copy, Download, ExternalLink, Link as LinkIcon, Pencil } from 'lucide-react';
 import { useState } from 'react';
 
 import {
@@ -10,9 +18,12 @@ import {
   useArtifactLiveStore,
   type ThreadArtifactRef,
 } from '../../stores/artifactLiveStore';
+import { useChatConfigStore } from '../../stores/chatConfigStore';
 
 import {
   artifactActionTarget,
+  artifactShareTarget,
+  exportFormatsFor,
   duplicateArtifact,
   renameArtifact,
   type ArtifactActionTarget,
@@ -20,6 +31,12 @@ import {
 import { artifactPanelKind, panelKindMeta, sharepicHeading, type PanelKind } from './panelKind';
 
 import type { ReactNode } from 'react';
+
+const EXPORT_LABELS: Record<ArtifactExportFormat, string> = {
+  docx: 'Als Word (.docx)',
+  pdf: 'Als PDF',
+  xlsx: 'Als Excel (.xlsx)',
+};
 
 function describe(ref: ThreadArtifactRef): { kind: PanelKind; title: string } {
   if (ref.kind === 'artifact') {
@@ -60,7 +77,15 @@ function RenameField({ target, onDone }: { target: ArtifactActionTarget; onDone:
 }
 
 /** Menu body for the panel title: the thread's artifacts, the open one checked. */
-export function ArtifactSwitcherMenu({ currentKey }: { currentKey: string }) {
+export function ArtifactSwitcherMenu({
+  currentKey,
+  onExport,
+}: {
+  currentKey: string;
+  /** Sends the export command to the docked editor; omit where nothing is docked. */
+  onExport?: (format: ArtifactExportFormat) => void;
+}) {
+  const copyArtifactLink = useChatConfigStore((state) => state.copyArtifactLink);
   const history = useArtifactLiveStore((state) => state.history);
   const current = history.find((ref) => threadArtifactKey(ref) === currentKey);
   const url =
@@ -69,6 +94,8 @@ export function ArtifactSwitcherMenu({ currentKey }: { currentKey: string }) {
       : null;
 
   const target = current ? artifactActionTarget(current) : null;
+  const shareTarget = current ? artifactShareTarget(current) : null;
+  const formats = current && onExport ? exportFormatsFor(current) : [];
   const [renaming, setRenaming] = useState(false);
 
   return (
@@ -118,6 +145,32 @@ export function ArtifactSwitcherMenu({ currentKey }: { currentKey: string }) {
           </DropdownMenuItem>
         </>
       ) : null}
+      {(copyArtifactLink && shareTarget) || formats.length > 0 ? (
+        <>
+          <DropdownMenuSeparator />
+          {copyArtifactLink && shareTarget ? (
+            <DropdownMenuItem onSelect={() => void copyArtifactLink(shareTarget)}>
+              <LinkIcon className="size-4" aria-hidden="true" />
+              Link kopieren
+            </DropdownMenuItem>
+          ) : null}
+          {formats.length > 0 && onExport ? (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>
+                <Download className="size-4" aria-hidden="true" />
+                Exportieren
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
+                {formats.map((format) => (
+                  <DropdownMenuItem key={format} onSelect={() => onExport(format)}>
+                    {EXPORT_LABELS[format]}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          ) : null}
+        </>
+      ) : null}
       {url ? (
         <>
           <DropdownMenuSeparator />
@@ -134,12 +187,16 @@ export function ArtifactSwitcherMenu({ currentKey }: { currentKey: string }) {
 }
 
 /** The header's `menu`, or undefined while there is nothing to switch to or open. */
-export function useArtifactSwitcherMenu(currentKey: string, hasUrl = false): ReactNode | undefined {
+export function useArtifactSwitcherMenu(
+  currentKey: string,
+  hasUrl = false,
+  onExport?: (format: ArtifactExportFormat) => void
+): ReactNode | undefined {
   const count = useArtifactLiveStore((state) => state.history.length);
   const hasActions = useArtifactLiveStore((state) =>
     state.history.some((ref) => threadArtifactKey(ref) === currentKey && artifactActionTarget(ref))
   );
   return count > 1 || hasUrl || hasActions ? (
-    <ArtifactSwitcherMenu currentKey={currentKey} />
+    <ArtifactSwitcherMenu currentKey={currentKey} onExport={onExport} />
   ) : undefined;
 }
