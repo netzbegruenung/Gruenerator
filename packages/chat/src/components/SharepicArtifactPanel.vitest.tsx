@@ -26,6 +26,7 @@ const deckState = {
   selectSlide: vi.fn(),
   requestThumbnails: vi.fn(),
   labelled: true,
+  slideCount: 3,
   canvasId: 'c2' as string | null,
 };
 
@@ -51,7 +52,8 @@ vi.mock('../hooks/useSliderDeckArtifact', () => ({
     renderError: null,
     isExporting: false,
     canvasId: deckState.canvasId,
-    slideCount: 3,
+    slideCount: deckState.slideCount,
+    renderSlide: async () => 'data:image/png;base64,AA',
     selectedIndex: 0,
     selectSlide: deckState.selectSlide,
     slideThumbnail: () => null,
@@ -83,6 +85,7 @@ beforeEach(() => {
     showStepper: false,
   });
   deckState.canvasId = 'c2';
+  deckState.slideCount = 3;
 });
 afterEach(() => {
   useChatConfigStore.setState({ openArtifactShare: undefined });
@@ -115,6 +118,25 @@ describe('SharepicArtifactPanel', () => {
     expect(screen.getByText('3 Folien')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Alle als ZIP' }));
     expect(deck.downloadZip).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers „Abspielen“ only for a carousel with at least two slides', () => {
+    useSharepicLiveStore.getState().setActiveVariant(base);
+    const single = render(<SharepicArtifactPanel />);
+    expect(screen.queryByRole('button', { name: 'Abspielen' })).toBeNull();
+    single.unmount();
+
+    deckState.slideCount = 1;
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, pages: [{}] });
+    const one = render(<SharepicArtifactPanel />);
+    expect(screen.queryByRole('button', { name: 'Abspielen' })).toBeNull();
+    one.unmount();
+
+    deckState.slideCount = 3;
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, pages: [{}, {}, {}] });
+    render(<SharepicArtifactPanel />);
+    fireEvent.click(screen.getByRole('button', { name: 'Abspielen' }));
+    expect(screen.getByRole('dialog', { name: 'Präsentation' })).toBeInTheDocument();
   });
 
   it('shows the version chip and restore only while a past version is viewed', () => {
