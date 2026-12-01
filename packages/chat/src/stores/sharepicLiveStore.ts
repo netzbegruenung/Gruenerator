@@ -96,16 +96,17 @@ export const useSharepicLiveStore = create<SharepicLiveStore>((set, get) => ({
     if (!active) return;
     const revision = variants.find((v) => v.initialProps.revisionOf === active.variantId);
     if (!revision) return;
-    set({
-      activeVariant: {
-        variantId: revision.id,
-        canvasId: revision.canvasId ?? null,
-        canvasType: revision.canvasType,
-        initialProps: revision.initialProps,
-        ...(revision.label ? { label: revision.label } : {}),
-        ...(revision.pages ? { pages: revision.pages } : {}),
-      },
-    });
+    const next: ActiveSharepic = {
+      variantId: revision.id,
+      canvasId: revision.canvasId ?? null,
+      canvasType: revision.canvasType,
+      initialProps: revision.initialProps,
+      ...(revision.label ? { label: revision.label } : {}),
+      ...(revision.pages ? { pages: revision.pages } : {}),
+    };
+    // Artifacts store: setter-only cross-store call (import cycle).
+    useArtifactLiveStore.getState().replaceSharepic(active.variantId, next);
+    set({ activeVariant: next });
   },
 
   clearThumbnailDirty: (variantId) => {

@@ -308,3 +308,69 @@ describe('thread artifact history', () => {
     expect(useArtifactLiveStore.getState().history).toEqual([]);
   });
 });
+
+describe('history stays current', () => {
+  it('followRevision replaces the superseded sharepic entry in place', () => {
+    useSharepicLiveStore.getState().setActiveVariant(VARIANT);
+    useArtifactLiveStore.getState().setActiveArtifact(doc('d'));
+    expect(keys()).toEqual(['d', 'v1']);
+    useSharepicLiveStore.setState({ activeVariant: VARIANT });
+    useSharepicLiveStore.getState().followRevision([
+      {
+        id: 'v2',
+        canvasId: 'c2',
+        canvasType: 'dreizeilen',
+        initialProps: { revisionOf: 'v1' },
+      } as never,
+    ]);
+    expect(keys()).toEqual(['d', 'v2']);
+    expect(useSharepicLiveStore.getState().activeVariant?.variantId).toBe('v2');
+  });
+
+  it('patches a research log in history while another artifact is open', () => {
+    useArtifactLiveStore.getState().setActiveArtifact({
+      id: 'L',
+      type: 'research_log',
+      title: 'L',
+      plan: [],
+      steps: [],
+      status: 'running',
+    });
+    useArtifactLiveStore.getState().setActiveArtifact(doc('d'));
+    useArtifactLiveStore
+      .getState()
+      .upsertResearchLog('L', { steps: [{ id: 's', label: 'x', status: 'done' }], status: 'done' });
+    const ref = useArtifactLiveStore
+      .getState()
+      .history.find((r) => r.kind === 'artifact' && r.artifact.id === 'L');
+    if (!ref) throw new Error('missing');
+    openThreadArtifact(ref);
+    const a = useArtifactLiveStore.getState().activeArtifact;
+    expect(a?.type === 'research_log' && a.steps.length).toBe(1);
+    expect(a?.type === 'research_log' && a.status).toBe('done');
+  });
+
+  it('patches a browser session in history while another artifact is open', () => {
+    useArtifactLiveStore.getState().setActiveArtifact({
+      id: 'B',
+      type: 'browser_session',
+      title: 'B',
+      startUrl: 'https://x.de',
+      status: 'running',
+      steps: [],
+      screenshots: [],
+      summary: null,
+    });
+    useArtifactLiveStore.getState().setActiveArtifact(doc('d'));
+    useArtifactLiveStore
+      .getState()
+      .upsertBrowserSession('B', { status: 'done', summary: 'fertig' });
+    const ref = useArtifactLiveStore
+      .getState()
+      .history.find((r) => r.kind === 'artifact' && r.artifact.id === 'B');
+    if (!ref) throw new Error('missing');
+    openThreadArtifact(ref);
+    const a = useArtifactLiveStore.getState().activeArtifact;
+    expect(a?.type === 'browser_session' && a.summary).toBe('fertig');
+  });
+});

@@ -106,6 +106,25 @@ function pushHistory(history: ThreadArtifactRef[], ref: ThreadArtifactRef): Thre
   );
 }
 
+/** Apply `merge` to the history entry of that id and type; same array if none matches. */
+function patchHistory<T extends 'research_log' | 'browser_session'>(
+  history: ThreadArtifactRef[],
+  id: string,
+  type: T,
+  merge: (a: Extract<ActiveArtifact, { type: T }>) => Extract<ActiveArtifact, { type: T }>
+): ThreadArtifactRef[] {
+  let changed = false;
+  const next = history.map((ref) => {
+    if (ref.kind !== 'artifact' || ref.artifact.type !== type || ref.artifact.id !== id) return ref;
+    changed = true;
+    return {
+      kind: 'artifact' as const,
+      artifact: merge(ref.artifact as Extract<ActiveArtifact, { type: T }>),
+    };
+  });
+  return changed ? next : history;
+}
+
 interface ArtifactLiveStore {
   activeArtifact: ActiveArtifact | null;
   /**
@@ -130,6 +149,8 @@ interface ArtifactLiveStore {
   history: ThreadArtifactRef[];
   rememberSharepic: (variant: ActiveSharepic) => void;
   clearHistory: () => void;
+  /** A revision supersedes a sharepic: its entry is replaced in place, under the new id. */
+  replaceSharepic: (oldVariantId: string, variant: ActiveSharepic) => void;
   setActiveArtifact: (artifact: ActiveArtifact | null) => void;
   setPanelMounted: (mounted: boolean) => void;
   setPanelDockable: (dockable: boolean) => void;
@@ -200,6 +221,18 @@ export const useArtifactLiveStore = create<ArtifactLiveStore>((set) => ({
   rememberSharepic: (variant) =>
     set((state) => ({ history: pushHistory(state.history, { kind: 'sharepic', variant }) })),
   clearHistory: () => set({ history: [] }),
+  replaceSharepic: (oldVariantId, variant) =>
+    set((state) => {
+      const at = state.history.findIndex(
+        (r) => r.kind === 'sharepic' && r.variant.variantId === oldVariantId
+      );
+      if (at < 0) return state;
+      const replacement: ThreadArtifactRef = { kind: 'sharepic', variant };
+      const history = state.history
+        .map((r, i) => (i === at ? replacement : r))
+        .filter((r) => r === replacement || threadArtifactKey(r) !== variant.variantId);
+      return { history };
+    }),
   setActiveArtifact: (artifact) => {
     // Only one docked panel at a time: opening an artifact closes an active
     // sharepic (and the reverse lives in sharepicLiveStore.setActiveVariant).
@@ -217,22 +250,32 @@ export const useArtifactLiveStore = create<ArtifactLiveStore>((set) => ({
   },
   upsertResearchLog: (id, patch) =>
     set((state) => {
+      const merge = (log: ResearchLogArtifact): ResearchLogArtifact => ({
+        ...log,
+        ...patch,
+        plan: patch.plan ?? log.plan,
+        steps: mergeSteps(log.steps, patch.steps ?? []),
+      });
       const active = state.activeArtifact;
-      if (!active || active.type !== 'research_log' || active.id !== id) return state;
+      const isActive = !!active && active.type === 'research_log' && active.id === id;
+      const history = patchHistory(state.history, id, 'research_log', merge);
+      if (!isActive && history === state.history) return state;
       return {
-        activeArtifact: {
-          ...active,
-          ...patch,
-          plan: patch.plan ?? active.plan,
-          steps: mergeSteps(active.steps, patch.steps ?? []),
-        },
+        history,
+        ...(isActive ? { activeArtifact: merge(active) } : {}),
       };
     }),
   upsertBrowserSession: (id, patch) =>
     set((state) => {
+      const merge = (s: BrowserSessionArtifact) => mergeBrowserSession(s, patch);
       const active = state.activeArtifact;
-      if (!active || active.type !== 'browser_session' || active.id !== id) return state;
-      return { activeArtifact: mergeBrowserSession(active, patch) };
+      const isActive = !!active && active.type === 'browser_session' && active.id === id;
+      const history = patchHistory(state.history, id, 'browser_session', merge);
+      if (!isActive && history === state.history) return state;
+      return {
+        history,
+        ...(isActive ? { activeArtifact: merge(active) } : {}),
+      };
     }),
 }));
 
