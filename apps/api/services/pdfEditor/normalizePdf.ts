@@ -6,7 +6,7 @@
  * dropped, so no consumer has to resolve inheritance or pick a box. Rotation
  * stays the page's own /Rotate and is applied absolutely by the renderer.
  */
-import { EncryptedPDFError, PDFDocument, PDFName } from '@cantoo/pdf-lib';
+import { EncryptedPDFError, PDFDocument, PDFName, PDFRef } from '@cantoo/pdf-lib';
 
 export const MAX_PDF_PAGES = 500;
 
@@ -37,7 +37,7 @@ async function loadDecrypted(input: Buffer): Promise<PDFDocument> {
     await PDFDocument.load(input, { ignoreEncryption: true, updateMetadata: false })
   ).context.trailerInfo.Encrypt;
   const doc = await PDFDocument.load(input, { password: '', updateMetadata: false });
-  if (encryptRef) doc.context.delete(encryptRef);
+  if (encryptRef instanceof PDFRef) doc.context.delete(encryptRef);
   return doc;
 }
 
