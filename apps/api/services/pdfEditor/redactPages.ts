@@ -41,18 +41,20 @@ const MAX_PIXELS = 40e6;
 async function normalizePageBox(bytes: Buffer): Promise<Uint8Array> {
   const src = await PDFDocument.load(bytes);
   const page = src.getPage(0);
-  if (page.node.has(PDFName.of('CropBox'))) {
-    const m = page.getMediaBox();
-    const c = page.getCropBox();
-    const x0 = Math.max(m.x, c.x);
-    const y0 = Math.max(m.y, c.y);
-    const x1 = Math.min(m.x + m.width, c.x + c.width);
-    const y1 = Math.min(m.y + m.height, c.y + c.height);
-    if (x1 > x0 && y1 > y0) page.setMediaBox(x0, y0, x1 - x0, y1 - y0);
-  }
-  for (const box of ['CropBox', 'TrimBox', 'BleedBox', 'ArtBox']) {
-    page.node.delete(PDFName.of(box));
-  }
+  // CropBox is inheritable (it may sit on a /Pages ancestor); getCropBox() resolves that
+  // and falls back to the MediaBox.
+  const m = page.getMediaBox();
+  const c = page.getCropBox();
+  const x0 = Math.max(m.x, c.x);
+  const y0 = Math.max(m.y, c.y);
+  const x1 = Math.min(m.x + m.width, c.x + c.width);
+  const y1 = Math.min(m.y + m.height, c.y + c.height);
+  if (x1 > x0 && y1 > y0) page.setMediaBox(x0, y0, x1 - x0, y1 - y0);
+  // An inherited CropBox cannot be deleted from here; an explicit page-level one equal to the
+  // new MediaBox overrides it.
+  const f = page.getMediaBox();
+  page.setCropBox(f.x, f.y, f.width, f.height);
+  for (const box of ['TrimBox', 'BleedBox', 'ArtBox']) page.node.delete(PDFName.of(box));
   return src.save();
 }
 
