@@ -33,7 +33,7 @@ describe('pdfEditsSchema', () => {
     const redact = (w: number, h: number) => ({
       type: 'redact' as const,
       id: 'r1',
-      pageId: e.pages[0].id,
+      pageId: e.pages[0]!.id,
       rects: [{ x: 0, y: 0, w, h }],
     });
     expect(pdfEditsSchema.safeParse({ ...e, items: [redact(10, 10)] }).success).toBe(true);
