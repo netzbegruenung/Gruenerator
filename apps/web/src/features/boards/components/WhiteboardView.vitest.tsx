@@ -72,4 +72,13 @@ describe('WhiteboardView', () => {
     expect(screen.queryByRole('toolbar')).toBeNull();
     expect(pageCount(ydoc)).toBe(0);
   });
+
+  it('tells a viewer of a board nobody has opened that it is still empty', async () => {
+    const ydoc = new Y.Doc();
+    render(view(ydoc, { readOnly: true }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Dieses Whiteboard ist noch leer.');
+    expect(screen.queryByRole('toolbar')).toBeNull();
+    expect(pageCount(ydoc)).toBe(0);
+  });
 });

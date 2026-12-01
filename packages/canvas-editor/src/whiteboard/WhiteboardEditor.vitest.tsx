@@ -75,6 +75,6 @@ describe('WhiteboardEditor', () => {
     const names = Array.from(toolbar.querySelectorAll('[data-tool-id]')).map((n) =>
       n.getAttribute('aria-label')
     );
-    expect(names).toEqual(['Auswahl', 'Hand']);
+    expect(names).toEqual(['Auswählen', 'Hand']);
   });
 });
