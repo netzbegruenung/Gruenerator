@@ -8,7 +8,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import '../notebook/citation-pdf/citationPdf.css';
 import './pdfEditor.css';
 
-import type { PdfPageInfo } from './pageLayers';
+import { overlayTransform, type PdfPageInfo } from './pageLayers';
 
 /** Device pixels per CSS pixel, capped like the citation viewer. */
 const MAX_DPR = 2;
@@ -125,14 +125,24 @@ export function PdfPageView({
       {!blank && textLayer && <div ref={textRef} className="textLayer" />}
       {renderPageOverlays && (
         <div className="pdfe-overlay">
-          {renderPageOverlays({
-            pageId: page.id,
-            index: page.index,
-            width: page.width,
-            height: page.height,
-            rotation: page.rotation,
-            scale,
-          })}
+          <div
+            className="pdfe-overlay-frame"
+            data-testid="pdfe-overlay-frame"
+            style={{
+              width: page.width * scale,
+              height: page.height * scale,
+              transform: overlayTransform(page.rotation, width, height),
+            }}
+          >
+            {renderPageOverlays({
+              pageId: page.id,
+              index: page.index,
+              width: page.width,
+              height: page.height,
+              rotation: page.rotation,
+              scale,
+            })}
+          </div>
         </div>
       )}
     </div>
