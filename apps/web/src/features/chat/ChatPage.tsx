@@ -9,6 +9,7 @@ import {
   setScheduledTasksEnabled,
   useAgentStore,
   useChatRuntimeReady,
+  useArtifactPanelExpanded,
   useDockedPanelActive,
   useReportPanelDockable,
   findRegistryAgent,
@@ -124,8 +125,17 @@ function ChatPage() {
   const shellRef = useRef<HTMLDivElement>(null);
   const shellNarrow = useIsNarrowerThan(shellRef, ARTIFACT_DOCK_MIN_WIDTH);
   const shellWidth = useContainerWidth(shellRef);
-  const artifactPanelClass = shellNarrow ? ARTIFACT_PANEL_OVERLAY : ARTIFACT_PANEL_DOCKED;
   const dockedPanelActive = useDockedPanelActive();
+  // Vollbild: angedockt füllt die Schiene die Shell (der Faden bleibt darunter
+  // gemountet), im Overlay-Modus die ganze Breite.
+  const panelExpanded = useArtifactPanelExpanded();
+  const artifactPanelClass = shellNarrow
+    ? panelExpanded
+      ? `${ARTIFACT_PANEL_OVERLAY} !w-full`
+      : ARTIFACT_PANEL_OVERLAY
+    : panelExpanded
+      ? `${ARTIFACT_PANEL_DOCKED} absolute inset-0 z-20 !w-auto`
+      : ARTIFACT_PANEL_DOCKED;
 
   // Dieselbe Messung entscheidet auch, ob ein eingehendes Artefakt die Schiene
   // von selbst aufziehen darf — der SSE-Parser kann sie nicht selbst anstellen.
@@ -437,7 +447,7 @@ function ChatPage() {
   }
 
   return (
-    <div ref={shellRef} className="flex min-h-0 h-full bg-background" style={shellStyle}>
+    <div ref={shellRef} className="relative flex min-h-0 h-full bg-background" style={shellStyle}>
       {!hub && (
         <ChatThreadRouting
           threadSlug={threadSlug ?? null}
@@ -503,27 +513,31 @@ function ChatPage() {
           />
         )}
       </div>
-      {!hub && effectiveViewMode === 'thread' && !shellNarrow && dockedPanelActive && (
-        // Drag handle for the docked panel's width — grows it left, capped at
-        // half the chat column (see ARTIFACT_PANEL_MIN_WIDTH/maxPanelWidthPx
-        // above). Hidden in overlay mode (too narrow to dock, nothing to split)
-        // and while no panel is showing (nothing to resize).
-        <div
-          role="slider"
-          aria-orientation="vertical"
-          aria-label="Panelbreite anpassen"
-          aria-valuenow={clampedPanelWidthPx}
-          aria-valuemin={ARTIFACT_PANEL_MIN_WIDTH}
-          aria-valuemax={maxPanelWidthPx}
-          tabIndex={0}
-          className="w-1 shrink-0 cursor-col-resize touch-none bg-transparent transition-colors hover:bg-primary/20 active:bg-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50"
-          onPointerDown={handlePanelResizeStart}
-          onPointerMove={handlePanelResizeMove}
-          onPointerUp={handlePanelResizeEnd}
-          onPointerCancel={handlePanelResizeEnd}
-          onKeyDown={handlePanelResizeKeyDown}
-        />
-      )}
+      {!hub &&
+        effectiveViewMode === 'thread' &&
+        !shellNarrow &&
+        !panelExpanded &&
+        dockedPanelActive && (
+          // Drag handle for the docked panel's width — grows it left, capped at
+          // half the chat column (see ARTIFACT_PANEL_MIN_WIDTH/maxPanelWidthPx
+          // above). Hidden in overlay mode (too narrow to dock, nothing to split)
+          // and while no panel is showing (nothing to resize).
+          <div
+            role="slider"
+            aria-orientation="vertical"
+            aria-label="Panelbreite anpassen"
+            aria-valuenow={clampedPanelWidthPx}
+            aria-valuemin={ARTIFACT_PANEL_MIN_WIDTH}
+            aria-valuemax={maxPanelWidthPx}
+            tabIndex={0}
+            className="w-1 shrink-0 cursor-col-resize touch-none bg-transparent transition-colors hover:bg-primary/20 active:bg-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50"
+            onPointerDown={handlePanelResizeStart}
+            onPointerMove={handlePanelResizeMove}
+            onPointerUp={handlePanelResizeEnd}
+            onPointerCancel={handlePanelResizeEnd}
+            onKeyDown={handlePanelResizeKeyDown}
+          />
+        )}
       {!hub && effectiveViewMode === 'thread' && (
         // Sharepic-Modus: pins the active sharepic as a docked artifact while
         // the user iterates via chat. Too narrow to dock, it covers the thread

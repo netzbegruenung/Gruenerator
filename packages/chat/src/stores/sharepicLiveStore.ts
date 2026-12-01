@@ -1,6 +1,8 @@
 import { type CanvasTemplateType, type SharepicVariant } from '@gruenerator/contracts';
 import { create } from 'zustand';
 
+import { useArtifactLiveStore } from './artifactLiveStore';
+
 /**
  * Live state of chat sharepic variants that have been (or are being) edited.
  *
@@ -76,7 +78,15 @@ export const useSharepicLiveStore = create<SharepicLiveStore>((set, get) => ({
     }
   },
 
-  setActiveVariant: (active) => set({ activeVariant: active }),
+  setActiveVariant: (active) => {
+    // One docked panel at a time, and the cross-store calls live in the setter
+    // only: artifactLiveStore imports this module too (cycle), so nothing may
+    // touch the other store while the modules evaluate.
+    const artifacts = useArtifactLiveStore.getState();
+    if (!active) artifacts.setExpanded(false);
+    else if (artifacts.activeArtifact) artifacts.setActiveArtifact(null);
+    set({ activeVariant: active });
+  },
 
   followRevision: (variants) => {
     const active = get().activeVariant;

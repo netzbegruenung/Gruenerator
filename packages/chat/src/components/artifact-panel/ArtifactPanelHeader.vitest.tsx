@@ -1,13 +1,42 @@
 import { ARTIFACT_TYPE_META } from '@gruenerator/shared/docs';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { useArtifactLiveStore } from '../../stores/artifactLiveStore';
 import { axe } from '../../test-utils';
 
 import { ArtifactPanelHeader } from './ArtifactPanelHeader';
 import { panelKindMeta } from './panelKind';
 
 describe('ArtifactPanelHeader', () => {
+  beforeEach(() => {
+    useArtifactLiveStore.setState({ expanded: false });
+  });
+
+  it('Vollbild-Knopf schaltet expanded, Escape beendet es', () => {
+    render(<ArtifactPanelHeader kind="doc" title="T" onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Vollbild' }));
+    expect(useArtifactLiveStore.getState().expanded).toBe(true);
+    expect(screen.getByRole('button', { name: 'Vollbild beenden' })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(useArtifactLiveStore.getState().expanded).toBe(false);
+  });
+
+  it('Escape mit defaultPrevented lässt Vollbild stehen', () => {
+    render(<ArtifactPanelHeader kind="doc" title="T" onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Vollbild' }));
+    const first = (e: KeyboardEvent) => e.preventDefault();
+    document.addEventListener('keydown', first, true);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    document.removeEventListener('keydown', first, true);
+    expect(useArtifactLiveStore.getState().expanded).toBe(true);
+  });
+
+  it('compact blendet den Vollbild-Knopf aus', () => {
+    render(<ArtifactPanelHeader kind="doc" title="T" compact onClose={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Vollbild' })).toBeNull();
+  });
+
   it('zeigt Titel, Art-Label und Schließen', () => {
     const onClose = vi.fn();
     render(<ArtifactPanelHeader kind="sheet" title="Budget Sommerfest" onClose={onClose} />);
