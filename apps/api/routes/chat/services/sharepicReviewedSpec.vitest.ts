@@ -125,7 +125,7 @@ describe('applyCreatorQuickEdit', () => {
       { background: { query: 'Windrad' } },
       resolve
     );
-    expect(resolve).toHaveBeenCalledWith('Windrad');
+    expect(resolve).toHaveBeenCalledWith('Windrad', null);
     expect(out.ok).toBe(true);
     const props = written().toolCalls[0]!.result.variants[0]!.initialProps as {
       creatorSpec: SharepicSpec;
@@ -136,6 +136,22 @@ describe('applyCreatorQuickEdit', () => {
       filename: 'jane-abc-unsplash.jpg',
     });
     expect(props.attributions).toEqual([photo.attribution]);
+  });
+
+  it('asks for a photo other than the one already on the slide', async () => {
+    const onPhoto: SharepicSpec = {
+      locale: 'de-DE',
+      slides: [
+        {
+          ...slide(['Bus für alle']),
+          background: { kind: 'foto', filename: 'old-unsplash.jpg', textSeite: 'unten' },
+        },
+      ],
+    };
+    rows({ ...VARIANT, initialProps: { creatorSpec: onPhoto, attributions: [null] } }, 3);
+    const resolve = vi.fn().mockResolvedValue(photo);
+    await applyCreatorQuickEdit('t1', 'v1', { background: { query: 'Radweg' } }, resolve);
+    expect(resolve).toHaveBeenCalledWith('Radweg', 'old-unsplash.jpg');
   });
 
   it('rejects an item that takes no text and writes nothing', async () => {

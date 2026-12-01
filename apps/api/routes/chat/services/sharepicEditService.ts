@@ -272,7 +272,10 @@ export async function applyCreatorQuickEdit(
   threadId: string,
   variantId: string,
   body: SharepicQuickEditBody,
-  resolvePhoto: (query: string) => Promise<QuickEditPhoto | null> = resolveQuickEditPhoto
+  resolvePhoto: (
+    query: string,
+    current: string | null
+  ) => Promise<QuickEditPhoto | null> = resolveQuickEditPhoto
 ): Promise<CreatorQuickEditOutcome> {
   const hit = (await findVariants(threadId, variantId)).hits[0];
   const props = hit ? parseSharepicChatProps(hit.variant.initialProps) : null;
@@ -295,7 +298,11 @@ export async function applyCreatorQuickEdit(
     const notSwappable = 'Der Hintergrund dieses Sharepics lässt sich nicht tauschen.';
     // Probe first: a download is only tracked for a photo that ends up saved.
     if (!applySharepicBackground(spec, slide, PROBE_PHOTO)) return unprocessable(notSwappable);
-    const photo = await resolvePhoto(body.background.query);
+    const ground = spec.slides[slide]?.background;
+    const photo = await resolvePhoto(
+      body.background.query,
+      ground && ground.kind !== 'farbe' ? ground.filename : null
+    );
     if (!photo) return unprocessable('Kein passendes Hintergrundbild gefunden.');
     spec = applySharepicBackground(spec, slide, photo.filename);
     if (!spec) return unprocessable(notSwappable);
