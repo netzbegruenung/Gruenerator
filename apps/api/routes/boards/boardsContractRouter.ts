@@ -23,9 +23,11 @@ import { aiText } from '../../services/ai/generate.js';
 import {
   BOARD_GENERATION_PROMPT,
   createBoardDocument,
+  duplicateWhiteboardDoc,
   loadBoardState,
   parseBoardStructure,
   postProcessBoardStructure,
+  removeNewBoardDocument,
 } from '../../services/boards/BoardService.js';
 import { listAssignableMembers } from '../../services/boards/cardAssignees.js';
 import {
@@ -376,6 +378,19 @@ export const boardsContractRouter = s.router(boardsContract, {
 
       const boardType = source.boardType === 'whiteboard' ? 'whiteboard' : 'kanban';
       const created = await createBoardDocument(`${source.title} (Kopie)`, userId, boardType);
+
+      // A whiteboard is a ggraphic document: its pages/meta are copied server-side, before
+      // anything else hangs on the new row; if that fails no empty copy stays behind.
+      if (boardType === 'whiteboard') {
+        try {
+          await duplicateWhiteboardDoc(id, created.id);
+        } catch (copyError) {
+          await removeNewBoardDocument(created.id).catch((cleanupError) =>
+            log.error('[Boards Contract] Could not remove failed duplicate:', cleanupError)
+          );
+          throw copyError;
+        }
+      }
 
       const description = descRows[0]?.description ?? null;
       if (description) {

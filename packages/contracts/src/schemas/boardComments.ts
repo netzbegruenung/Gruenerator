@@ -85,6 +85,11 @@ export const commentCountResponseSchema = z.object({
   count: z.number(),
 });
 
+/** Comment count per `card_id` on one board (a whiteboard element id counts as a card id). */
+export const commentCountsResponseSchema = z.object({
+  counts: z.record(z.string(), z.number()),
+});
+
 export const reactionAlreadyExistsResponseSchema = z.object({
   already_exists: z.literal(true),
 });

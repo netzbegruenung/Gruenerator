@@ -27,13 +27,9 @@ packages:
 # the same state froze every dependency change for the whole window (#3216).
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
-  # ggraphic text colour over a coloured accent (Movm/ggraphic#232) and the sidebar chrome as its
-  # own package (Movm/ggraphic#229, a new dependency of editor alpha.19): editor alpha.19,
-  # editor-chrome alpha.0 and schema alpha.7 published 2026-11-25 00:02 UTC. Inert from
-  # 2026-11-28 00:05 UTC, remove then.
-  - '@ggraphic/editor@0.1.0-alpha.19'
-  - '@ggraphic/editor-chrome@0.1.0-alpha.0'
-  - '@ggraphic/schema@0.1.0-alpha.7'
+  # Editor alpha.22 (board pan performance, Movm/ggraphic#239) published 2026-12-01 21:30 UTC.
+  # Inert from 2026-12-04 21:40 UTC, remove then.
+  - '@ggraphic/editor@0.1.0-alpha.22'
   # GHSA-ghv9-86vm-4v8m (cross-spawn, critical, Windows only) fails the `pnpm audit`
   # gate in Guards on every PR; the floor below needs the fix release. cross-spawn
   # 7.1.2 published 2026-11-29 03:57 UTC by the same maintainer as 7.0.6.
