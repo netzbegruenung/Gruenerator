@@ -248,7 +248,10 @@ export const KanbanCards = <T extends KanbanItemProps = KanbanItemProps>({
   const items = useMemo(() => columnCards.map((item) => item.id), [columnCards]);
 
   return (
-    <ScrollArea className="overflow-hidden">
+    // Radix legt um den Inhalt ein `display: table`-Div, das mit dem längsten
+    // unbrechbaren Wort mitwächst — eine lange URL im Kartentitel machte sonst
+    // jede Karte der Spalte breiter als die Spalte. Gescrollt wird nur vertikal.
+    <ScrollArea className="overflow-hidden [&_[data-slot=scroll-area-viewport]>div]:!block">
       <SortableContext items={items}>
         <div className={cn('flex flex-grow flex-col gap-2 px-2 pb-2 pt-1', className)} {...props}>
           {columnCards.map(children)}
