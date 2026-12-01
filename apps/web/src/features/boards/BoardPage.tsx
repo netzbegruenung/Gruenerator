@@ -256,6 +256,18 @@ function BoardContent() {
           isSynced={isSynced}
           readOnly={isReadOnly}
           title={board.title}
+          comments={
+            user?.id
+              ? {
+                  boardId: board.id,
+                  user: {
+                    id: String(user.id),
+                    name: user.display_name ?? '',
+                    avatarRobotId: Number(user.avatar_robot_id) || 1,
+                  },
+                }
+              : undefined
+          }
         />
       ) : (
         <BoardViewContent

@@ -13,6 +13,7 @@ import {
   addReactionBodySchema,
   commentListResponseSchema,
   commentCountResponseSchema,
+  commentCountsResponseSchema,
   boardCommentSchema,
   boardCommentRowSchema,
   commentReactionSchema,
@@ -136,6 +137,20 @@ export const boardCommentsContract = c.router(
         500: boardCommentErrorResponseSchema,
       },
       summary: 'Count comments on a card',
+    },
+
+    /** GET /api/board-comments/:boardId/comment-counts */
+    getCommentCounts: {
+      method: 'GET',
+      path: '/api/board-comments/:boardId/comment-counts',
+      pathParams: z.object({ boardId: z.string() }),
+      responses: {
+        200: commentCountsResponseSchema,
+        401: boardCommentErrorResponseSchema,
+        403: boardCommentErrorResponseSchema,
+        500: boardCommentErrorResponseSchema,
+      },
+      summary: 'Count comments per card (or whiteboard element) of a board',
     },
   },
   { pathPrefix: '' }

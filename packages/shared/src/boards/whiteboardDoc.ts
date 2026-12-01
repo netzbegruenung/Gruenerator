@@ -1,4 +1,4 @@
-import { YDOC_KEYS, readStateKey } from '@ggraphic/core/ydoc';
+import { YDOC_KEYS, readState, readStateKey } from '@ggraphic/core/ydoc';
 import * as Y from 'yjs';
 
 /**
@@ -143,4 +143,47 @@ export function whiteboardTexts(ydoc: Y.Doc, limit: number | null): string[] {
   }
 
   return limit === null ? texts : texts.slice(0, limit);
+}
+
+export interface WhiteboardElementInfo {
+  /** German name of the kind ("Haftnotiz", "Text", …); "Element" when the kind has no name. */
+  kind: string;
+  /** The element's own text, when it has one. */
+  text: string | null;
+}
+
+const KIND_NAMES: Record<string, string> = {
+  [STICKY_KEY]: 'Haftnotiz',
+  [TEXT_KEY]: 'Text',
+  [SECTION_KEY]: 'Bereich',
+  [CONNECTOR_KEY]: 'Verbindung',
+};
+const TEXT_FIELDS = ['text', 'title', 'label'] as const;
+
+/**
+ * Every element of the whiteboard page by id (all collections, read through the codec), with its
+ * kind name and text. The set of ids is what tells a comment on a live element from one on a
+ * deleted element; an empty map means there is no whiteboard page (yet).
+ */
+export function whiteboardElementIndex(ydoc: Y.Doc): Map<string, WhiteboardElementInfo> {
+  const index = new Map<string, WhiteboardElementInfo>();
+  for (const page of whiteboardPagesOf(ydoc)) {
+    const stateY: unknown = page.get(YDOC_KEYS.state);
+    if (!(stateY instanceof Y.Map)) continue;
+    for (const [key, value] of Object.entries(readState(stateY))) {
+      for (const item of asList(value)) {
+        if (typeof item.id !== 'string') continue;
+        let text: string | null = null;
+        for (const field of TEXT_FIELDS) {
+          const raw = item[field];
+          if (typeof raw === 'string' && raw.trim()) {
+            text = raw.trim();
+            break;
+          }
+        }
+        index.set(item.id, { kind: KIND_NAMES[key] ?? 'Element', text });
+      }
+    }
+  }
+  return index;
 }
