@@ -90,6 +90,23 @@ const isCanvasPageDefArray = (v: unknown): v is CanvasPageDef[] =>
   );
 
 /**
+ * Every page of a canvas with its template, as a copy reads them. A canvas
+ * without a page list (a flat, never-paged state) is one page of its own
+ * template; its id is the canvas id, which a copy replaces anyway.
+ */
+async function canvasPageDefs(canvasId: string, templateType: string): Promise<CanvasPageDef[]> {
+  const { state } = await getCanvasSnapshotState(canvasId);
+  if (isCanvasPageDefArray(state.pages)) {
+    return state.pages.map(({ id, configId, state: pageState }) => ({
+      id,
+      configId,
+      state: pageState,
+    }));
+  }
+  return [{ id: canvasId, configId: templateType, state }];
+}
+
+/**
  * A write the collab service refused on purpose is not a server failure: the document is newer
  * than the server can write (409) or the value cannot be stored (400). Null for anything else.
  */
@@ -387,6 +404,11 @@ export const canvasContractRouter = s.router(canvasContract, {
       // Deck canvases additionally expose their per-slide states.
       const isDeck = !!getSharepicTemplateDescriptor(access.canvas.template_type)?.deck;
       const deckPages = isDeck ? (await getCurrentDeckState(args.params.id)).pages : [];
+      // Every page with its template, for copying a design's pages into another one.
+      const pageDefs =
+        args.query.pages === 'defs'
+          ? await canvasPageDefs(args.params.id, access.canvas.template_type)
+          : null;
       return {
         status: 200 as const,
         body: {
@@ -394,6 +416,7 @@ export const canvasContractRouter = s.router(canvasContract, {
           source: current.source,
           version,
           ...(deckPages.length > 0 ? { pages: deckPages.map((p) => p.state) } : {}),
+          ...(pageDefs ? { pageDefs } : {}),
         },
       };
     } catch (error) {
