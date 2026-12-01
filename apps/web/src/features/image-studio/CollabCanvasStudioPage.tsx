@@ -35,7 +35,7 @@ import { useCollaborationConfig } from '../../hooks/useCollaborationConfig';
 import { useHostAwareBack } from '../../hooks/useHostAwareBack';
 import { useAuthStore } from '../../stores/authStore';
 import useCanvasUiStore from '../../stores/canvasUiStore';
-import { isEmbedded } from '../../utils/platform';
+import { isEmbedded, isInlineEmbed } from '../../utils/platform';
 import { useTourAutostart } from '../tours/useTourAutostart';
 import { ExportCanvasVorlageButton } from '../vorlagen/components/ExportCanvasVorlageButton';
 
@@ -388,8 +388,11 @@ function CollabCanvasStudioContent() {
   );
 
   // Immersive layout hides the global app sidebar, so this back button is the
-  // way out of the editor — mirrors the docs EditorTopBar back button.
-  const chromeLeft = (
+  // way out of the editor — mirrors the docs EditorTopBar back button. Docked
+  // in the chat's artifact panel there is nowhere to go back to: the button
+  // would load the whole app start page into the panel. The panel's own close
+  // is the way out there.
+  const chromeLeft = isInlineEmbed() ? null : (
     <button
       type="button"
       onClick={handleCancel}
