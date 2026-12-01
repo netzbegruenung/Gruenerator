@@ -36,6 +36,7 @@ function build(overrides: {
   notebookAnswerMode?: 'auto' | 'chat' | 'praezision';
   formattedMessages?: BuildRequestBodyParams['formattedMessages'];
   notebookSourceRefs?: BuildRequestBodyParams['notebookSourceRefs'];
+  currentSharepic?: BuildRequestBodyParams['currentSharepic'];
 }): Record<string, unknown> {
   return buildRequestBody({
     effectiveMode: overrides.effectiveMode,
@@ -75,7 +76,7 @@ function build(overrides: {
     injectedCurrentCanvas: undefined,
     injectedAttachmentContext: undefined,
     seededInitialAssistantMessage: undefined,
-    currentSharepic: null,
+    currentSharepic: overrides.currentSharepic ?? null,
     currentSocialPost: null,
   });
 }
@@ -208,5 +209,16 @@ describe('buildRequestBody — notebookSourceRefs', () => {
 
   it('leaves the field out when there are none', () => {
     expect(build({ effectiveMode: 'chat' }).notebookSourceRefs).toBeUndefined();
+  });
+});
+
+describe('buildRequestBody — Bereich markieren', () => {
+  it('schickt die Markierung mit currentSharepic', () => {
+    const region = { page: 2, x: 0.1, y: 0.1, w: 0.4, h: 0.4 };
+    const body = build({
+      effectiveMode: 'chat',
+      currentSharepic: { variantId: 'v1', canvasId: 'c1', canvasType: 'zitat-pure', region },
+    });
+    expect((body.currentSharepic as { region: unknown }).region).toEqual(region);
   });
 });

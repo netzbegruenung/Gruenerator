@@ -569,3 +569,27 @@ describe('editOutcomeAfterPreamble', () => {
     expect(editOutcomeAfterPreamble(unchanged, [step(0)], '')).toBeNull();
   });
 });
+
+describe('buildPreLoopEditNotes — markierter Bereich', () => {
+  const sharepic = { variantId: 'v1', canvasType: 'zitat-pure' };
+
+  it('nennt dem Loop Folie und Lage der Markierung', () => {
+    const note = buildPreLoopEditNotes(
+      makeState({
+        currentSharepic: { ...sharepic, region: { page: 2, x: 0.7, y: 0, w: 0.2, h: 0.1 } },
+      })
+    );
+    expect(note).toContain('auf Folie 3 einen Bereich markiert (Lage: oben rechts)');
+  });
+
+  it('lässt „Folie“ bei der ersten Folie weg und schweigt ohne Markierung', () => {
+    const note = buildPreLoopEditNotes(
+      makeState({
+        currentSharepic: { ...sharepic, region: { page: 0, x: 0.7, y: 0, w: 0.2, h: 0.1 } },
+      })
+    );
+    expect(note).toContain('einen Bereich markiert');
+    expect(note).not.toContain('Folie');
+    expect(buildPreLoopEditNotes(makeState({ currentSharepic: sharepic }))).toBe('');
+  });
+});

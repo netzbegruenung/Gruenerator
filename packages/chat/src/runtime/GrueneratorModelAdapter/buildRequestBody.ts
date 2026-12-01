@@ -12,7 +12,12 @@ import { getAvailableClientTools } from '../clientTools';
 import type { parseAllMentions } from '../../lib/mentionParser';
 import type { ThreadMode } from '../../stores/chatStore';
 import type { GrueneratorAdapterConfig } from './types';
-import type { CurrentBoard, CurrentCanvas, NotebookSourceRef } from '@gruenerator/contracts';
+import type {
+  CurrentBoard,
+  CurrentCanvas,
+  NotebookSourceRef,
+  SharepicRegion,
+} from '@gruenerator/contracts';
 
 export type FormattedMessagePart =
   | { type: 'text'; text: string }
@@ -81,6 +86,8 @@ export interface BuildRequestBodyParams {
     variantId: string;
     canvasId: string | null;
     canvasType: string;
+    /** „Bereich markieren“ for this turn only. */
+    region?: SharepicRegion | null;
   } | null;
   /** Social post marked "active for chat editing" (combined post card), if any. */
   currentSocialPost: { postId: string } | null;

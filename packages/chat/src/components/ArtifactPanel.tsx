@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { downloadBlob } from '../lib/downloadBlob';
 import { notifyError } from '../lib/notify';
-import { useArtifactLiveStore } from '../stores/artifactLiveStore';
+import { HIGHLIGHT_REQUEST_TTL_MS, useArtifactLiveStore } from '../stores/artifactLiveStore';
 import { useChatConfigStore } from '../stores/chatConfigStore';
 
 import { refreshDocumentTitle } from './artifact-panel/artifactActions';
@@ -127,7 +127,30 @@ export function ArtifactPanel({
   // after the editor's own handlers, which mark a used Escape (closing a menu)
   // with preventDefault. Re-attached on every load: the frame may navigate.
   const detachEscapeRef = useRef<(() => void) | null>(null);
+  // Whether the docked iframe has loaded: a command posted before is lost.
+  const iframeLoadedRef = useRef(false);
+  const activeDocumentIdRef = useRef<string | null>(null);
+  const postPendingHighlight = useCallback(() => {
+    const request = useArtifactLiveStore.getState().highlightRequest;
+    if (!request) return;
+    if (Date.now() - request.nonce > HIGHLIGHT_REQUEST_TTL_MS) {
+      useArtifactLiveStore.getState().clearHighlightRequest();
+      return;
+    }
+    if (request.documentId !== activeDocumentIdRef.current) return;
+    // Not loaded yet: keep the request, onDocumentLoad posts it.
+    if (!iframeLoadedRef.current) return;
+    const command: ArtifactPanelCommand = {
+      source: ARTIFACT_PANEL_MESSAGE_SOURCE,
+      command: 'highlight_passages',
+      passages: request.passages,
+    };
+    documentIframeRef.current?.contentWindow?.postMessage(command, window.location.origin);
+    useArtifactLiveStore.getState().clearHighlightRequest();
+  }, []);
   const onDocumentLoad = useCallback(() => {
+    iframeLoadedRef.current = true;
+    postPendingHighlight();
     detachEscapeRef.current?.();
     detachEscapeRef.current = null;
     const win = documentIframeRef.current?.contentWindow;
@@ -143,11 +166,12 @@ export function ArtifactPanel({
       return; // navigated off-origin: nothing to listen to
     }
     detachEscapeRef.current = () => win.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [postPendingHighlight]);
   const documentFrameKey = active?.type === 'document' ? active.url : null;
   useEffect(() => {
     const iframe = documentIframeRef.current;
     if (!documentFrameKey || !iframe) return;
+    iframeLoadedRef.current = false;
     iframe.addEventListener('load', onDocumentLoad);
     return () => {
       iframe.removeEventListener('load', onDocumentLoad);
@@ -189,6 +213,24 @@ export function ArtifactPanel({
     };
     documentIframeRef.current?.contentWindow?.postMessage(command, window.location.origin);
   }, []);
+
+  // A confirmed chat edit (edit_doc_text card) marks what it changed in the
+  // docked editor. Only for the document that is open here; otherwise dropped.
+  const highlightRequest = useArtifactLiveStore((s) => s.highlightRequest);
+  useEffect(() => {
+    useArtifactLiveStore.getState().setPanelDocumentId(activeDocumentId);
+    return () => useArtifactLiveStore.getState().setPanelDocumentId(null);
+  }, [activeDocumentId]);
+  useEffect(() => {
+    activeDocumentIdRef.current = activeDocumentId;
+    if (!highlightRequest) return;
+    // Another document than the docked one: nobody can mark it, drop the request.
+    if (highlightRequest.documentId !== activeDocumentId) {
+      useArtifactLiveStore.getState().clearHighlightRequest();
+      return;
+    }
+    postPendingHighlight();
+  }, [highlightRequest, activeDocumentId, postPendingHighlight]);
 
   // The card's title may predate a rename: read the current one once per document.
   const activeSubtype = active?.type === 'document' ? active.subtype : null;

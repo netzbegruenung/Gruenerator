@@ -67,4 +67,20 @@ describe('useArtifactPanelExportCommand', () => {
     message(cmd);
     await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
   });
+
+  it('hands highlight_passages to onHighlightPassages, only from the parent', async () => {
+    const highlight = vi.fn();
+    renderHook(() => useArtifactPanelExportCommand(true, {}, undefined, highlight));
+    const cmd = {
+      source: 'gruenerator-artifact-panel',
+      command: 'highlight_passages',
+      passages: ['Er wächst stark.'],
+    };
+    message(cmd, 'https://evil.example');
+    message(cmd, window.location.origin, null);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(highlight).not.toHaveBeenCalled();
+    message(cmd);
+    await vi.waitFor(() => expect(highlight).toHaveBeenCalledWith(['Er wächst stark.']));
+  });
 });
