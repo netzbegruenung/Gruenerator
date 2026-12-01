@@ -80,19 +80,18 @@ async function failureMessage(response: Response, fallback: string): Promise<str
 }
 
 function applyTitle(target: ArtifactActionTarget, title: string): void {
-  if (target.kind === 'document') {
-    const patch = <T extends ActiveArtifact>(artifact: T): T =>
-      artifact.type === 'document' && artifact.documentId === target.documentId
-        ? { ...artifact, title }
-        : artifact;
-    useArtifactLiveStore.setState((state) => ({
-      activeArtifact: state.activeArtifact ? patch(state.activeArtifact) : null,
-      history: state.history.map((ref) =>
-        ref.kind === 'artifact' ? { kind: 'artifact', artifact: patch(ref.artifact) } : ref
-      ),
-    }));
-    return;
-  }
+  // A chat deck is a `document` artifact (subtype canvas) whose documentId is
+  // the canvas id, so a canvas rename has to patch those too.
+  const id = target.kind === 'document' ? target.documentId : target.canvasId;
+  const patchArtifact = <T extends ActiveArtifact>(artifact: T): T =>
+    artifact.type === 'document' && artifact.documentId === id ? { ...artifact, title } : artifact;
+  useArtifactLiveStore.setState((state) => ({
+    activeArtifact: state.activeArtifact ? patchArtifact(state.activeArtifact) : null,
+    history: state.history.map((ref) =>
+      ref.kind === 'artifact' ? { kind: 'artifact', artifact: patchArtifact(ref.artifact) } : ref
+    ),
+  }));
+  if (target.kind === 'document') return;
   // A sharepic is named by its first slide's text (`altText`, see sharepicHeading).
   const patch = (variant: ActiveSharepic): ActiveSharepic =>
     variant.canvasId === target.canvasId ? { ...variant, altText: title } : variant;
