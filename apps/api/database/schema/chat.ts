@@ -111,6 +111,8 @@ export const chatThreadAttachments = pgTable(
     // Raw file bytes (base64) for tabular attachments only — lets the in-browser
     // pandas interpreter be rehydrated after a thread reload / on another device.
     file_data: text('file_data'),
+    // Upload-time AcroForm verdict for PDFs (every PDF ≤ 8 MB keeps its bytes).
+    pdf_fillable: boolean('pdf_fillable').notNull().default(false),
     // Qdrant document id when a large prose doc was chunked+embedded — follow-up
     // turns retrieve it via RAG instead of re-injecting its truncated full text.
     document_id: uuid('document_id'),
