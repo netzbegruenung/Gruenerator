@@ -174,3 +174,20 @@ describe('early handler: marked region on a creator sharepic', () => {
     expect(out.sharepicRefinement?.instruction).toBe('Mach das hier größer.');
   });
 });
+
+describe('early handler: marked region on the second refinement branch', () => {
+  beforeEach(() => getLast.mockReset());
+
+  it('carries the region and reads the open card, not the last one', async () => {
+    const { out } = await run('Nimm dieses Foto fürs Sharepic', [], ['sharepic'], {
+      images: [{ type: 'image', url: 'data:image/png;base64,AAAA' }],
+      current: {
+        variantId: 'v1',
+        canvasType: 'freeform',
+        region: { page: 0, x: 0.1, y: 0.4, w: 0.5, h: 0.2 },
+      },
+    });
+    expect(out.sharepicRefinement?.instruction).toContain('Überschrift');
+    expect(getLast).toHaveBeenCalledWith('t1', 'v1');
+  });
+});

@@ -29,6 +29,7 @@ export function CreatorQuickEditPanel({
   variantId,
   props,
   mode,
+  canvasBound = false,
   onClose,
 }: {
   threadId: string;
@@ -36,6 +37,8 @@ export function CreatorQuickEditPanel({
   /** The sharepic's current props: the reviewed ones when the review corrected it. */
   props: Record<string, unknown>;
   mode: QuickEditMode;
+  /** The variant is a canvas: saving lets go of it. */
+  canvasBound?: boolean;
   onClose: () => void;
 }) {
   const spec = parseSharepicChatProps(props)?.creatorSpec ?? null;
@@ -56,6 +59,8 @@ export function CreatorQuickEditPanel({
       : query.trim().length >= 2
         ? { background: { query: query.trim() } }
         : null;
+
+  const emptyField = mode === 'text' && Object.values(drafts).some((t) => t.trim().length === 0);
 
   const save = async () => {
     const edit = useChatConfigStore.getState().quickEditCreatorSharepic;
@@ -128,6 +133,11 @@ export function CreatorQuickEditPanel({
           {error}
         </p>
       ) : null}
+      {canvasBound ? (
+        <p className="text-xs text-foreground-muted">
+          Änderungen, die du im Editor gemacht hast, gelten für diese Karte dann nicht mehr.
+        </p>
+      ) : null}
       <div className="flex justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={onClose} disabled={busy}>
           Verwerfen
@@ -136,7 +146,7 @@ export function CreatorQuickEditPanel({
           variant="brand"
           size="brand-sm"
           onClick={() => void save()}
-          disabled={busy || body === null}
+          disabled={busy || body === null || emptyField}
         >
           Übernehmen
         </Button>
