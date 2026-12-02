@@ -90,6 +90,24 @@ async function pauseLogins(): Promise<void> {
   }
 }
 
+/**
+ * Die Form eines Passworts ohne seinen Inhalt — für den Log, wenn Antragsgrün
+ * „Falsches Passwort" meldet, obwohl die Zugangsdaten stimmen. Auf dem Weg
+ * Salt → env-Datei → Container gehen genau diese Dinge verloren oder kommen
+ * dazu: Compose interpoliert `$`, Anführungszeichen bleiben im Wert stehen,
+ * ein `\r` oder Leerzeichen hängt am Ende. Die Länge allein verrät das meist.
+ */
+export function describeSecret(secret: string): string {
+  const yesNo = (b: boolean) => (b ? 'ja' : 'nein');
+  return [
+    `Länge ${secret.length}`,
+    `Rand-Leerraum ${yesNo(secret !== secret.trim())}`,
+    `Zeilenumbruch ${yesNo(/[\r\n]/.test(secret))}`,
+    `Anführungszeichen am Rand ${yesNo(/^\s*["']|["']\s*$/.test(secret))}`,
+    `$ ${(secret.match(/\$/g) ?? []).length}×`,
+  ].join(', ');
+}
+
 const loggedInAt = new WeakMap<FormClient, number>();
 let shared: FormClient | null = null;
 
@@ -147,7 +165,10 @@ export async function login(client: FormClient, config: HostingConfig): Promise<
     fail('captcha', 'Login des Grünerator-Kontos verlangt ein Captcha', res.html);
   }
   log.error(
-    `Login von ${config.botEmail} bei Antragsgrün fehlgeschlagen (${alertsOf(res.html).join(' · ') || 'ohne Meldung'}); Logins ruhen ${LOGIN_PAUSE_SECONDS / 60} min. Zugangsdaten prüfen.`
+    `Login von ${config.botEmail} bei Antragsgrün fehlgeschlagen (${alertsOf(res.html).join(' · ') || 'ohne Meldung'}); ` +
+      `POST ${config.baseUrl}/login → HTTP ${res.status} ${res.url}; ` +
+      `gesendetes Passwort (ANTRAGSGRUEN_BOT_PASSWORD): ${describeSecret(config.botPassword)}; ` +
+      `Logins ruhen ${LOGIN_PAUSE_SECONDS / 60} min.`
   );
   fail('login', 'Login des Grünerator-Kontos fehlgeschlagen', res.html);
 }
