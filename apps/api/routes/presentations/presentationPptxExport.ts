@@ -19,6 +19,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 import {
+  effectiveSlideTextAlign,
   fitScaleForRatio,
   getPresentationBrandTheme,
   PRESENTATION_FONT_SIZE_SCALE,
@@ -375,7 +376,10 @@ async function slideTypeScale(slide: Slide, blocks: Block[], ctx: BrandCtx): Pro
 /** Inline size available to a slide's body, in slide px. */
 function bodyWidthPx(slide: Slide, variant: number): number {
   if (slide.layout === 'split') return (CONTENT_W_PX - SPLIT_GAP) / 2;
-  if (slide.layout === 'quote') return variant === 0 ? CONTENT_W_PX - 34 : CONTENT_W_PX;
+  if (slide.layout === 'quote') {
+    const ruled = variant === 0 && effectiveSlideTextAlign(slide) === 'left';
+    return ruled ? CONTENT_W_PX - 34 : CONTENT_W_PX;
+  }
   if (slide.layout === 'title' && variant === 1) return 960 - 403 - PAD_X;
   return CONTENT_W_PX;
 }
@@ -781,7 +785,8 @@ function bodyColor(dark: boolean): string {
   return dark ? WHITE : INK;
 }
 
-/** Title layout: v0 centered, v1 left + accent side panel, v2 left + accent top bar. */
+/** Title layout: v0 centered, v1 left + accent side panel, v2 left + accent top bar.
+ * An explicit `textAlign` overrides the variant's alignment. */
 function addTitleSlide(
   slide: PptxSlide,
   data: Slide,
@@ -805,7 +810,7 @@ function addTitleSlide(
   }
 
   const textW = variant === 1 ? inch(960 - 403 - PAD_X) : CONTENT_W;
-  const align: PptxHAlign = variant === 0 ? 'center' : 'left';
+  const align: PptxHAlign = effectiveSlideTextAlign(data);
 
   if (variant === 2) {
     slide.addShape('roundRect', {
@@ -853,7 +858,8 @@ function addTitleSlide(
   });
 }
 
-/** Quote layout: italic, larger body, v0 with an accent left rule; v1 centered. */
+/** Quote layout: italic, larger body, v0 with an accent left rule; v1 centered.
+ * An explicit `textAlign` overrides the variant's alignment. */
 function addQuoteSlide(
   slide: PptxSlide,
   data: Slide,
@@ -865,6 +871,10 @@ function addQuoteSlide(
   ts: TypeScale
 ): void {
   const ruleColor = dark ? ctx.onDarkSoftHex : accentHex;
+  const align: PptxHAlign = effectiveSlideTextAlign(data);
+  // The accent rule marks a left-set quote's edge (v0 only); centred or
+  // right-set text drops it, as the deck CSS does.
+  const ruled = variant === 0 && align === 'left';
 
   if (data.title.trim()) {
     slide.addText(data.title, {
@@ -877,7 +887,7 @@ function addQuoteSlide(
       bold: true,
       lineSpacingMultiple: ctx.headingLine,
       color: titleColor(dark, accentHex),
-      align: variant === 1 ? 'center' : 'left',
+      align,
       valign: 'top',
     });
   }
@@ -889,7 +899,7 @@ function addQuoteSlide(
   const bodyY = Math.max(180, ts.bodyTop);
   const bodyH = SURFACE_H - bodyY - PAD_Y;
 
-  if (variant === 0) {
+  if (ruled) {
     slide.addShape('rect', {
       x: MARGIN,
       y: inch(bodyY),
@@ -899,15 +909,15 @@ function addQuoteSlide(
     });
   }
 
-  const bodyX = variant === 0 ? inch(PAD_X + 34) : MARGIN;
+  const bodyX = ruled ? inch(PAD_X + 34) : MARGIN;
   const quoteRuns = blocksToParagraphs(blocks).flat();
   slide.addText(quoteRuns.length ? quoteRuns : [{ text: '' }], {
     x: bodyX,
     y: inch(bodyY),
-    w: variant === 0 ? CONTENT_W - inch(34) : CONTENT_W,
+    w: ruled ? CONTENT_W - inch(34) : CONTENT_W,
     h: inch(bodyH),
     valign: 'middle',
-    align: variant === 1 ? 'center' : 'left',
+    align,
     fontSize: pt(QUOTE_FS * ts.fs),
     italic: true,
     lineSpacingMultiple: 1.2,

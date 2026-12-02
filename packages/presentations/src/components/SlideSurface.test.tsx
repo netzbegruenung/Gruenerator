@@ -61,3 +61,26 @@ describe('SlideSurface images', () => {
     expect(screen.getByAltText('Bild')).toBeInTheDocument();
   });
 });
+
+describe('SlideSurface text alignment', () => {
+  const surface = (container: HTMLElement) => container.querySelector('.gruene-slide');
+
+  it('adds the alignment class to title and quote slides', () => {
+    const { container } = render(
+      <SlideSurface slide={slide({ layout: 'quote', textAlign: 'right' })} />
+    );
+    expect(surface(container)).toHaveClass('text-align-right');
+  });
+
+  it('leaves the variant default in charge when no alignment is set', () => {
+    const { container } = render(<SlideSurface slide={slide({ layout: 'title' })} />);
+    expect(surface(container)?.className).not.toMatch(/text-align-/);
+  });
+
+  it('ignores an alignment on layouts that do not take one', () => {
+    const { container } = render(
+      <SlideSurface slide={slide({ layout: 'content', textAlign: 'center' })} />
+    );
+    expect(surface(container)?.className).not.toMatch(/text-align-/);
+  });
+});

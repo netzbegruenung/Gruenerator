@@ -35,6 +35,18 @@ export const slideFontSizeSchema = z.enum(['xs', 's', 'm', 'l', 'xl']);
 export type SlideFontSize = z.infer<typeof slideFontSizeSchema>;
 
 /**
+ * Per-slide text alignment for the text-led layouts (`title`, `quote`).
+ * Absent/null = the variant decides (title Klassisch and quote Sand centre,
+ * every other variant is left-aligned). Ignored by the other layouts.
+ */
+export const slideTextAlignSchema = z.enum(['left', 'center', 'right']);
+
+export type SlideTextAlign = z.infer<typeof slideTextAlignSchema>;
+
+/** Layouts whose text alignment a slide may override (see slideTextAlignSchema). */
+export const TEXT_ALIGN_LAYOUTS = ['title', 'quote'] as const satisfies readonly SlideLayout[];
+
+/**
  * One slide. `body` is markdown (or source code for the `code` layout).
  * `background` is a CSS color, an image/video URL, or a `linear-gradient(...)`
  * string — the renderer picks the matching reveal `data-background-*`.
@@ -63,6 +75,8 @@ export const slideSchema = z.object({
   variant: z.number().int().min(0).max(2).nullish(),
   /** Font-size preset; null/absent = auto-fit (see slideFontSizeSchema). */
   fontSize: slideFontSizeSchema.nullish(),
+  /** Text alignment; null/absent = the variant decides (see slideTextAlignSchema). */
+  textAlign: slideTextAlignSchema.nullish(),
 });
 
 export type Slide = z.infer<typeof slideSchema>;
@@ -84,6 +98,8 @@ export const presentationOperationSchema = z.discriminatedUnion('type', [
     at: z.number().int().positive().nullish(),
     /** Font-size preset; omitted or 'auto' creates the slide on auto-fit. */
     fontSize: z.enum(['auto', 'xs', 's', 'm', 'l', 'xl']).nullish(),
+    /** Text alignment (title/quote only); omitted or 'auto' leaves it to the variant. */
+    textAlign: z.enum(['auto', 'left', 'center', 'right']).nullish(),
   }),
   z.object({
     type: z.literal('update_slide'),
@@ -107,6 +123,11 @@ export const presentationOperationSchema = z.discriminatedUnion('type', [
      * literal because null means "no change" under patch semantics.
      */
     fontSize: z.enum(['auto', 'xs', 's', 'm', 'l', 'xl']).nullish(),
+    /**
+     * Text alignment (title and quote slides only). 'auto' hands it back to
+     * the variant — an explicit literal because null means "no change".
+     */
+    textAlign: z.enum(['auto', 'left', 'center', 'right']).nullish(),
   }),
   z.object({
     type: z.literal('delete_slide'),

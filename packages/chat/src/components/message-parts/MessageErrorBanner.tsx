@@ -15,7 +15,10 @@ import { useRegenerateMessage } from '../../hooks/useRegenerateMessage';
  */
 export function MessageErrorBanner() {
   const regenerate = useRegenerateMessage();
-  const canReload = useAuiState((s) => s.thread.capabilities.reload);
+  // The server said the same request cannot succeed (`retryable: false`, e.g. a
+  // trashed or read-only thread): a retry button would only repeat the error.
+  const notRetryable = useAuiState((s) => isNotRetryable(s.message.status));
+  const canReload = useAuiState((s) => s.thread.capabilities.reload) && !notRetryable;
 
   return (
     <MessagePrimitive.Error>
@@ -34,5 +37,14 @@ export function MessageErrorBanner() {
         )}
       </ErrorPrimitive.Root>
     </MessagePrimitive.Error>
+  );
+}
+
+/** `errorStatus` sets `retryable: false` only for an explicit server "no". */
+export function isNotRetryable(status: unknown): boolean {
+  return (
+    typeof status === 'object' &&
+    status !== null &&
+    (status as { retryable?: unknown }).retryable === false
   );
 }
