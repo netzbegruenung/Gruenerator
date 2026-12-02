@@ -2,6 +2,7 @@ import {
   getPresentationBrandTheme,
   PRESENTATION_FONT_SIZE_SCALE,
   type Slide,
+  supportsTextAlign,
 } from '@gruenerator/contracts';
 import { type Editor } from '@tiptap/react';
 import { type ComponentProps, type CSSProperties } from 'react';
@@ -156,6 +157,10 @@ export function SlideSurface({
   );
   const fontScale = presetScale ?? autoScale;
 
+  // Explicit alignment only; without it the variant CSS sets the default.
+  const alignClass =
+    slide.textAlign && supportsTextAlign(slide.layout) ? ` text-align-${slide.textAlign}` : '';
+
   // Variant 1 (Geteilt) puts the accent side panel bottom-right where the logo
   // sits, so the logo needs its on-dark variant even on a light surface.
   const logoOnDark = dark || (isTitle && variant === 1);
@@ -163,7 +168,7 @@ export function SlideSurface({
   return (
     <div
       ref={surfaceRef}
-      className={`gruene-slide ${layoutClass} variant-${variant}${dark ? ' is-dark' : ''}${
+      className={`gruene-slide ${layoutClass} variant-${variant}${alignClass}${dark ? ' is-dark' : ''}${
         theme.brand === 'de-AT' ? ' brand-at' : ''
       }`}
       style={
