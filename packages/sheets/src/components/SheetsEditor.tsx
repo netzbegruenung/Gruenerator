@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import * as Y from 'yjs';
+import type * as Y from 'yjs';
 
 import { SHEET_CHART_COMPONENT_KEY } from '../ai/applySheetOperations.js';
 import { attachYjsBridge, type AwarenessLike } from '../collab/bridge.js';

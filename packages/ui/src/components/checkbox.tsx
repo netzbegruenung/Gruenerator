@@ -1,5 +1,5 @@
 import { CheckIcon } from 'lucide-react';
-import * as React from 'react';
+import type * as React from 'react';
 import { Checkbox as CheckboxPrimitive } from 'radix-ui';
 
 import { cn } from '../lib/cn';

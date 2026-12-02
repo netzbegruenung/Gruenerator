@@ -5,7 +5,8 @@ import {
   useAgentStore,
   useChatRuntimeReady,
 } from '@gruenerator/chat';
-import React, { memo, useCallback, useEffect, useRef } from 'react';
+import type React from 'react';
+import { memo, useCallback, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { useFirstName } from '../../../hooks/useFirstName';

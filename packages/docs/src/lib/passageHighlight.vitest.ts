@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { Editor, Mark, Node } from '@tiptap/core';
-import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
+import { type Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { highlightPassages } from './passageHighlight';

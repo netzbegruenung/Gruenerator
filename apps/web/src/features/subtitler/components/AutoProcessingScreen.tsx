@@ -2,7 +2,8 @@ import { type JobErrorCode, type SubtitleSegment } from '@gruenerator/contracts'
 import { getContractsClient } from '@gruenerator/shared/api';
 import { ProcessingState } from '@gruenerator/ui';
 import { motion, AnimatePresence } from 'motion/react';
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import type React from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { MdCheck, MdError } from 'react-icons/md';
 
 import JobErrorNotice from '../../../components/common/JobErrorNotice';

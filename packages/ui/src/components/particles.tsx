@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react';
+import type React from 'react';
+import { useEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react';
 
 import { cn } from '../lib/cn';
 

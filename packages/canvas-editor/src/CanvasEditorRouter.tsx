@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import type React from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 
 import './canvas-editor.css';
 import { CanvasEditor } from './components/CanvasEditor';
