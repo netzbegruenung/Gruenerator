@@ -18,12 +18,12 @@ catalogue==2.0.10
     #   spacy
     #   srsly
     #   thinc
-certifi==2026.10.23
+certifi==2026.11.20
     # via
     #   httpcore
     #   httpx
     #   requests
-charset-normalizer==3.5.2
+charset-normalizer==3.5.3
     # via requests
 click==8.5.1
     # via
@@ -52,7 +52,7 @@ httpcore==1.0.9
     # via httpx
 httptools==0.9.0
     # via uvicorn
-httpx==0.28.1
+httpx==0.29.0
     # via weasel
 idna==3.20
     # via
@@ -81,7 +81,7 @@ opentelemetry-api==1.45.2
     # via fastapi
 orjson==3.13.0
     # via gruenerator-nlp (pyproject.toml)
-packaging==26.3
+packaging==26.4
     # via
     #   spacy
     #   thinc
@@ -103,7 +103,7 @@ pygments==2.21.0
     # via rich
 python-dotenv==1.2.4
     # via uvicorn
-pyyaml==6.0.3
+pyyaml==6.0.4
     # via uvicorn
 requests==2.34.2
     # via
@@ -136,7 +136,7 @@ thinc==8.3.14
     # via spacy
 tqdm==4.70.1
     # via spacy
-typer==0.29.2
+typer==0.29.3
     # via
     #   spacy
     #   weasel
