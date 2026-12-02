@@ -482,7 +482,7 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/sonstiges/inhaltsdatenbank",
     "title": "Inhaltsdatenbank",
     "category": "Sonstiges",
-    "lead": "Der Grünerator durchsucht und indexiert Inhalte aus verschiedenen Quellen der Grünen Partei. Insgesamt sind 1.191.952 Vektoren in der Datenbank gespeichert."
+    "lead": "Der Grünerator durchsucht und indexiert Inhalte aus verschiedenen Quellen der Grünen Partei. Insgesamt sind 1.627.585 Vektoren in der Datenbank gespeichert."
   },
   {
     "url": "/docs/sonstiges/wie-diese-doku-entsteht",
@@ -5113,7 +5113,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Landesverbände",
     "anchor": "#landesverbände",
     "category": "Sonstiges",
-    "text": "Die Landesverbände-Sammlung enthält 27.019 Vektoren aus 14 Quellen. Landesverband | Kürzel | Vektoren | ------------------------------- | ------ | ---------: | Berlin | BE | 4.942 | Hessen Fraktion | HE-F | 3.317 | Bayern Fraktion | BY-F | 2.665 | Thüringen | TH | 2.480 | Mecklenburg-Vorpommern Fraktion | MV-F | 2.422 | Berlin Fraktion | BE-F | 2.352 | Brandenburg | BB | 2.283 | Saarland | SL | 1.934 | Sachsen-Anhalt Fraktion | LSA-F | 1.365 | Mecklenburg-Vorpommern | MV | 1.165 | Bayern | BY | 1.104 | Sachsen-Anhalt | LSA | 595 | Hessen | HE | 376 | Hamburg | HH | 19 | Gesamt | | 27.019 |"
+    "text": "Die Landesverbände-Sammlung enthält 37.590 Vektoren aus 17 Quellen. Landesverband | Kürzel | Vektoren | ------------------------------- | ------ | ---------: | Nordrhein-Westfalen | NRW | 5.400 | Berlin | BE | 4.910 | Hessen Fraktion | HE-F | 3.402 | Bayern Fraktion | BY-F | 2.721 | Nordrhein-Westfalen Fraktion | NRW-F | 2.660 | Thüringen | TH | 2.506 | Mecklenburg-Vorpommern Fraktion | MV-F | 2.429 | Brandenburg | BB | 2.428 | Berlin Fraktion | BE-F | 2.351 | Saarland | SL | 2.261 | Sachsen | SN | 1.734 | Sachsen-Anhalt Fraktion | LSA-F | 1.386 | Mecklenburg-Vorpommern | MV | 1.195 | Bayern | BY | 1.120 | Sachsen-Anhalt | LSA | 620 | Hessen | HE | 423 | Hamburg | HH | 44 | Gesamt | | 37.590 |"
   },
   {
     "url": "/docs/sonstiges/inhaltsdatenbank",
@@ -5121,7 +5121,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Sammlungen",
     "anchor": "#sammlungen",
     "category": "Sonstiges",
-    "text": "Sammlung | Vektoren | ----------------------- | ------------: | Landtag NRW | 634.379 | Abgeordnetenhaus Berlin | 364.243 | Bundestag (DIP) | 94.916 | Bundesrat (DIP) | 30.372 | Landesverbände | 27.044 | Abgeordnetenwatch | 21.297 | KommunalWiki | 6.838 | Bundestag | 3.342 | Böll-Stiftung | 2.853 | Social-Media-Beispiele | 1.893 | gruene.at | 1.666 | Grundsatzprogramm | 968 | gruene.de | 850 | Grünblog | 646 | Grüne Österreich | 645 | Gesamt | 1.191.952 |"
+    "text": "Sammlung | Vektoren | ----------------------- | ------------: | Abgeordnetenhaus Berlin | 841.323 | Landtag NRW | 705.141 | Landesverbände | 37.590 | Abgeordnetenwatch | 21.368 | KommunalWiki | 6.833 | Bundestag | 3.417 | Social-Media-Beispiele | 3.291 | Böll-Stiftung | 2.939 | gruene.de | 1.692 | gruene.at | 1.666 | Grundsatzprogramm | 968 | Grünblog | 712 | Grüne Österreich | 645 | Gesamt | 1.627.585 |"
   },
   {
     "url": "/docs/sonstiges/inhaltsdatenbank",
@@ -5129,7 +5129,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Übersicht",
     "anchor": "#übersicht",
     "category": "Sonstiges",
-    "text": "Der Grünerator durchsucht und indexiert Inhalte aus verschiedenen Quellen der Grünen Partei. Insgesamt sind 1.191.952 Vektoren in der Datenbank gespeichert."
+    "text": "Der Grünerator durchsucht und indexiert Inhalte aus verschiedenen Quellen der Grünen Partei. Insgesamt sind 1.627.585 Vektoren in der Datenbank gespeichert."
   },
   {
     "url": "/docs/sonstiges/wie-diese-doku-entsteht",
