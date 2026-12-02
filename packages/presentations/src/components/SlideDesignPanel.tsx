@@ -3,6 +3,7 @@ import {
   type Slide,
   type SlideLayout,
   type SlideTransition,
+  supportsTextAlign,
 } from '@gruenerator/contracts';
 import { type ReactNode, useState } from 'react';
 import { FiChevronDown, FiImage, FiX } from 'react-icons/fi';
@@ -13,6 +14,7 @@ import {
   FONT_SIZE_OPTIONS,
   LAYOUTS,
   LAYOUT_LABELS,
+  TEXT_ALIGN_OPTIONS,
   TRANSITIONS,
   TRANSITION_LABELS,
   VARIANT_NAMES,
@@ -117,7 +119,9 @@ export function SlideDesignPanel({
                 type="button"
                 // Reset variant/background: the variant index is layout-specific
                 // and the default background changes with the layout.
-                onClick={() => onUpdateSlide({ layout, variant: 0, background: null })}
+                onClick={() =>
+                  onUpdateSlide({ layout, variant: 0, background: null, textAlign: null })
+                }
                 className={segClass(slide.layout === layout)}
               >
                 {LAYOUT_LABELS[layout]}
@@ -167,6 +171,27 @@ export function SlideDesignPanel({
             ))}
           </div>
         </div>
+
+        {/* Text alignment — title and quote only; null hands it back to the variant. */}
+        {supportsTextAlign(slide.layout) && (
+          <div className="flex flex-col gap-2">
+            <SectionLabel>Ausrichtung</SectionLabel>
+            <div className="flex flex-wrap gap-1.5">
+              {TEXT_ALIGN_OPTIONS.map(({ value, label, title }) => (
+                <button
+                  key={label}
+                  type="button"
+                  title={title}
+                  aria-pressed={(slide.textAlign ?? null) === value}
+                  onClick={() => onUpdateSlide({ textAlign: value })}
+                  className={segClass((slide.textAlign ?? null) === value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Background */}
         <div className="flex flex-col gap-2">
