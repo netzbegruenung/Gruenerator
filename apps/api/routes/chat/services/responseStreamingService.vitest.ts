@@ -191,7 +191,7 @@ function makeResolution(
     model: model as unknown as Resolution['model'],
     provider: 'mistral',
     modelName: 'mistral-medium-2604',
-    reasoningEffort: 'low',
+    reasoningEffort: 'off',
     fromAutoPolicy: false,
     ...rest,
   };
@@ -315,15 +315,15 @@ describe('resolveModel', () => {
       intent: 'edit_current_doc',
       complexity: 'complex',
     });
-    expect(editing.reasoningEffort).toBe('high');
+    expect(editing.reasoningEffort).toBe('on');
   });
 
-  it('keeps high for the other explicit selections', async () => {
+  it('keeps thinking on for the other explicit selections', async () => {
     mockResolveModelTuple.mockResolvedValue({ provider: 'melious', model: 'gemma-4-31b:balanced' });
     const resolution = await resolveModel(agentConfig, 'gemma-4', 'req_test', {
       intent: 'produktion',
     });
-    expect(resolution.reasoningEffort).toBe('high');
+    expect(resolution.reasoningEffort).toBe('on');
   });
 });
 
@@ -475,17 +475,10 @@ describe('resolveModel — an image turn’s fallback must see (#4200)', () => {
 // ─── Eine Lesart von reasoningEffort ────────────────────────────────────────
 
 describe('thinksOnThisLane', () => {
-  // Mistrals Dial ist binär; `low` ist auf einem Modell ohne Low-Stufe ein
-  // „nicht denken" — dieselbe Entscheidung, die mistralReasoningOption trifft.
-  it('liest low auf der Mistral-Lane als NICHT denken', () => {
-    expect(thinksOnThisLane('mistral', 'mistral-medium-2604', 'low')).toBe(false);
-    expect(thinksOnThisLane('mistral', 'mistral-medium-2604', 'medium')).toBe(true);
-    expect(thinksOnThisLane('mistral', 'mistral-medium-2604', 'high')).toBe(true);
-  });
-
-  it('lässt Lanes ohne binären Dial bei ihrer Lesart: alles außer off denkt', () => {
-    expect(thinksOnThisLane('melious', 'gemma-4-31b:balanced', 'low')).toBe(true);
-    expect(thinksOnThisLane('litellm', 'verdigado-pro', 'low')).toBe(true);
+  it('on denkt auf jeder Lane, die denken kann', () => {
+    expect(thinksOnThisLane('mistral', 'mistral-medium-2604', 'on')).toBe(true);
+    expect(thinksOnThisLane('melious', 'gemma-4-31b:balanced', 'on')).toBe(true);
+    expect(thinksOnThisLane('litellm', 'verdigado-pro', 'on')).toBe(true);
   });
 
   it('off heißt überall off', () => {
@@ -493,8 +486,8 @@ describe('thinksOnThisLane', () => {
     expect(thinksOnThisLane('melious', 'gemma-4-31b:balanced', 'off')).toBe(false);
   });
 
-  it('ein Mistral-Modell ohne Reasoning denkt auch bei high nicht', () => {
-    expect(thinksOnThisLane('mistral', 'pixtral-large-latest', 'high')).toBe(false);
+  it('ein Mistral-Modell ohne Reasoning denkt auch bei on nicht', () => {
+    expect(thinksOnThisLane('mistral', 'pixtral-large-latest', 'on')).toBe(false);
   });
 });
 
@@ -527,10 +520,10 @@ describe('Mistral-Lane: Denken über die SDK', () => {
     expect(accept?.({ model: 'mistral-medium-2604' })).toBe(true);
   });
 
-  it('fragt bei low kein Reasoning an', async () => {
+  it('fragt bei off kein Reasoning an', async () => {
     mockStreamText.mockReturnValue(streamOf([{ type: 'text-delta', text: 'ok' }]));
     await streamForResolution({
-      resolution: makeResolution({ reasoningEffort: 'low' }),
+      resolution: makeResolution({ reasoningEffort: 'off' }),
       messages: MESSAGES,
       temperature: 0.2,
       sse: makeSse() as never,
@@ -539,10 +532,10 @@ describe('Mistral-Lane: Denken über die SDK', () => {
     expect(mockStreamText.mock.calls[0][0].providerOptions).toBeUndefined();
   });
 
-  it('denkt bei high über die SDK, nicht über den Roh-Pfad', async () => {
+  it('denkt bei on über die SDK, nicht über den Roh-Pfad', async () => {
     mockStreamText.mockReturnValue(streamOf([{ type: 'text-delta', text: 'ok' }]));
     const text = await streamForResolution({
-      resolution: makeResolution({ reasoningEffort: 'high' }),
+      resolution: makeResolution({ reasoningEffort: 'on' }),
       messages: MESSAGES,
       temperature: 0.2,
       sse: makeSse() as never,
@@ -568,7 +561,7 @@ describe('Mistral-Lane: Denken über die SDK', () => {
     });
 
     await streamForResolution({
-      resolution: makeResolution({ reasoningEffort: 'high' }) as never,
+      resolution: makeResolution({ reasoningEffort: 'on' }) as never,
       messages: MESSAGES,
       temperature: 0.2,
       sse: makeSse() as never,
@@ -641,7 +634,7 @@ describe('clampToModelOutputLimit', () => {
       makeResolution({
         provider: 'melious',
         modelName: 'gemma-4-31b:balanced',
-        reasoningEffort: 'high',
+        reasoningEffort: 'on',
       }),
       1000
     );
@@ -662,7 +655,7 @@ describe('clampToModelOutputLimit', () => {
       makeResolution({
         provider: 'melious',
         modelName: 'gemma-4-31b:balanced',
-        reasoningEffort: 'high',
+        reasoningEffort: 'on',
       }),
       1000
     );
@@ -678,7 +671,7 @@ describe('clampToModelOutputLimit', () => {
       makeResolution({
         provider: 'litellm',
         modelName: 'verdigado-pro',
-        reasoningEffort: 'high',
+        reasoningEffort: 'on',
       }),
       40_000
     );
@@ -1019,7 +1012,7 @@ describe('Upstream-Fehler vor dem ersten Token', () => {
         model: { provider: 'melious', model: 'gemma-4-31b:balanced' },
         provider: 'melious',
         modelName: 'gemma-4-31b:balanced',
-        reasoningEffort: 'medium',
+        reasoningEffort: 'on',
         // Sibling BEWUSST ohne Roh-Reasoning-Pfad: sonst liefe der zweite
         // Versuch im Mock erneut über streamWithReasoning statt über das SDK.
         sibling: { provider: 'mistral', model: 'mistral-medium-2604' },
@@ -1044,7 +1037,7 @@ describe('Upstream-Fehler vor dem ersten Token', () => {
           model: { provider: 'melious', model: 'gemma-4-31b:balanced' },
           provider: 'melious',
           modelName: 'gemma-4-31b:balanced',
-          reasoningEffort: 'medium',
+          reasoningEffort: 'on',
           sibling: { provider: 'mistral', model: 'mistral-medium-2604' },
         }),
         sse
@@ -1179,7 +1172,7 @@ describe('Denk-Budget', () => {
     );
     const sse = makeSse();
     const resultPromise = runStream(
-      makeResolution({ ...MELIOUS_GEMMA, reasoningEffort: 'medium' }),
+      makeResolution({ ...MELIOUS_GEMMA, reasoningEffort: 'on' }),
       sse
     );
     // 120 s Denk-Budget < 280 s Turn-Uhr der denkenden Lane: das Budget greift zuerst.
@@ -1199,7 +1192,7 @@ describe('Denk-Budget', () => {
         streamOf([{ type: 'text-delta', text: 'Antwort ohne Denken' }])
       );
     const sse = makeSse();
-    const resultPromise = runStream(makeResolution({ reasoningEffort: 'high' }), sse);
+    const resultPromise = runStream(makeResolution({ reasoningEffort: 'on' }), sse);
     await vi.advanceTimersByTimeAsync(125_000);
     expect(await resultPromise).toBe('Antwort ohne Denken');
     expect(mockStreamText.mock.calls[0][0]).toHaveProperty('providerOptions');
@@ -1219,7 +1212,7 @@ describe('Denk-Budget', () => {
     }));
     const sse = makeSse();
     const resultPromise = runStream(
-      makeResolution({ ...MELIOUS_GEMMA, reasoningEffort: 'medium' }),
+      makeResolution({ ...MELIOUS_GEMMA, reasoningEffort: 'on' }),
       sse
     );
     await vi.advanceTimersByTimeAsync(70_000);
@@ -1254,7 +1247,7 @@ describe('Gemma-Kanal-Loop vor dem ersten Token', () => {
       makeResolution({
         provider: 'litellm',
         modelName: 'verdigado-pro',
-        reasoningEffort: 'high',
+        reasoningEffort: 'on',
         ...SIBLING,
       }),
       sse
@@ -1321,7 +1314,7 @@ describe('Degenerations-Guard auf den Single-Pass-Pfaden (#4444)', () => {
     });
     const sse = makeSse();
     const result = await runStream(
-      makeResolution({ provider: 'litellm', modelName: 'verdigado-pro', reasoningEffort: 'high' }),
+      makeResolution({ provider: 'litellm', modelName: 'verdigado-pro', reasoningEffort: 'on' }),
       sse
     );
 

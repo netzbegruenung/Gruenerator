@@ -74,7 +74,7 @@ const STAR_STANDIN = '\uE000';
  * put back by `rehypeMarkRange`. Same length, so every source offset holds.
  */
 export function protectGenderStars(text: string): string {
-  return text.replace(/(?<=\p{L})\*(?=\p{L})/gu, STAR_STANDIN);
+  return text.replace(/(\p{L})\*(?=\p{L})/gu, `$1${STAR_STANDIN}`);
 }
 
 function restoreStars(node: HastNode): void {

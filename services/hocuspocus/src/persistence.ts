@@ -415,7 +415,8 @@ export class PostgresPersistence {
   async updateContentPreview(documentId: string, ydoc: Y.Doc): Promise<void> {
     try {
       const kind = detectPreviewKind(ydoc);
-      if (kind === 'site') return;
+      // PDF-Editor docs hold no prose; their `content` stays untouched.
+      if (kind === 'site' || kind === 'pdf') return;
       if (kind === 'video') {
         await this.storeVideoPreview(documentId, ydoc);
         return;
@@ -559,7 +560,7 @@ export class PostgresPersistence {
       Y.applyUpdate(ydoc, state);
 
       const kind = detectPreviewKind(ydoc);
-      if (kind === 'site') return null;
+      if (kind === 'site' || kind === 'pdf') return null;
       if (kind === 'video') return await this.storeVideoPreview(documentId, ydoc);
       if (kind !== 'blocknote') {
         return await this.storeTypedPreview(documentId, ydoc, kind);

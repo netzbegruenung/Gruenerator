@@ -19,15 +19,16 @@ jest.mock('../common/BottomSheet', () => ({
 }));
 
 beforeEach(() => {
-  usePreferencesStore.setState({ notebookAnswerMode: 'auto' });
+  usePreferencesStore.setState({ notebookComposerMode: 'auto' });
 });
 
 describe('NotebookAnswerModeSheet', () => {
-  it('lists the three modes, auto as the recommended one', async () => {
+  it('lists the two modes, auto as the recommended one', async () => {
     await render(<NotebookAnswerModeSheet visible onClose={() => {}} theme={lightTheme} />);
     expect(screen.getByText('Magic Search')).toBeTruthy();
-    expect(screen.getByText('Chat')).toBeTruthy();
-    expect(screen.getByText('Präzision')).toBeTruthy();
+    expect(screen.getByText('Manuell')).toBeTruthy();
+    expect(screen.queryByText('Chat')).toBeNull();
+    expect(screen.queryByText('Präzision')).toBeNull();
     expect(screen.getByText('Empfohlen')).toBeTruthy();
   });
 
@@ -35,24 +36,10 @@ describe('NotebookAnswerModeSheet', () => {
     const onClose = jest.fn();
     await render(<NotebookAnswerModeSheet visible onClose={onClose} theme={lightTheme} />);
 
-    await fireEvent.press(screen.getByText('Präzision'));
-
-    expect(usePreferencesStore.getState().notebookAnswerMode).toBe('praezision');
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it('offers Manuell only on a start page', async () => {
-    const { rerender } = await render(
-      <NotebookAnswerModeSheet visible onClose={() => {}} theme={lightTheme} />
-    );
-    expect(screen.queryByText('Manuell')).toBeNull();
-
-    await rerender(
-      <NotebookAnswerModeSheet visible onClose={() => {}} theme={lightTheme} withManual />
-    );
     await fireEvent.press(screen.getByText('Manuell'));
 
-    expect(usePreferencesStore.getState().notebookAnswerMode).toBe('manuell');
+    expect(usePreferencesStore.getState().notebookComposerMode).toBe('manuell');
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -62,14 +49,9 @@ describe('useAnswerModeAccessory', () => {
     expect(result.current.label).toBe('Magic');
   });
 
-  it('shows the default inside a conversation when Manuell is stored', async () => {
-    usePreferencesStore.setState({ notebookAnswerMode: 'manuell' });
-    const inThread = await renderHook(() => useAnswerModeAccessory(() => {}));
-    const startPage = await renderHook(() =>
-      useAnswerModeAccessory(() => {}, { withManual: true })
-    );
-
-    expect(inThread.result.current.label).toBe('Magic');
-    expect(startPage.result.current.label).toBe('Manuell');
+  it('shows the stored Manuell mode', async () => {
+    usePreferencesStore.setState({ notebookComposerMode: 'manuell' });
+    const { result } = await renderHook(() => useAnswerModeAccessory(() => {}));
+    expect(result.current.label).toBe('Manuell');
   });
 });

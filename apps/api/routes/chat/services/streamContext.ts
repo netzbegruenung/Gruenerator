@@ -77,6 +77,7 @@ import {
 import {
   extractPromotablePasteText,
   isTabularAttachment,
+  turnTabularTextsOf,
   processAttachments,
 } from './attachmentProcessingService.js';
 import { countCloudConnections } from './cloudConnectionContext.js';
@@ -1171,8 +1172,11 @@ async function buildStreamContextInner({
   // Tabular files (this turn or earlier) are bridged into the in-browser pandas
   // interpreter by the composer — flag it so respondNode steers the model to
   // compute over `df` instead of doing unreliable mental math.
+  // `processedMeta` too: the CSVs derived from a PDF's tables (#6174) exist only
+  // there on the upload turn, not among the raw attachments.
   const hasTabularAttachment =
     docAttachments.some((a) => isTabularAttachment(a.name, a.type)) ||
+    processedMeta.some((m) => !m.isImage && isTabularAttachment(m.name, m.mimeType)) ||
     previousAttachments.some((a) => isTabularAttachment(a.name, a.mimeType));
 
   // Raw bytes of this turn's FILLABLE PDFs, for the PDF form tools — built by
@@ -1187,9 +1191,7 @@ async function buildStreamContextInner({
   // A large table is vectorized (attachmentContext cleared) and its thread row
   // is only written at the end of the turn — with a standing grant the tool
   // runs before either, and the codegen saw no table at all (live 27.10.2026).
-  const turnTabularTexts = processedMeta
-    .filter((m) => !m.isImage && m.extractedText && isTabularAttachment(m.name, m.mimeType))
-    .map((m) => ({ name: m.name, text: m.extractedText ?? '' }));
+  const turnTabularTexts = turnTabularTextsOf(processedMeta);
 
   // Large prose attachments from earlier turns were embedded into Qdrant — route
   // their document ids through the existing document-chat retrieval fan-out so

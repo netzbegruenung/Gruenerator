@@ -27,6 +27,7 @@ vi.mock('../../../services/pdfForm/pdfFormService.js', () => ({
 
 const { processAttachments, materialSectionHeading, pasteOpening, PASTED_TEXT_HEADING } =
   await import('./attachmentProcessingService.js');
+const { hasReachableForm } = await import('./pdfFormAvailability.js');
 
 const pdf = (over: { name?: string; data?: string; isImage?: boolean } = {}) => ({
   name: over.name ?? 'Antrag.pdf',
@@ -34,6 +35,39 @@ const pdf = (over: { name?: string; data?: string; isImage?: boolean } = {}) => 
   size: 100,
   data: over.data ?? 'cGRm',
   isImage: over.isImage ?? false,
+});
+
+describe('processAttachments — Tabellen aus einem PDF (#6174)', () => {
+  beforeEach(() => {
+    mockReadFormFields.mockReset().mockResolvedValue([]);
+  });
+
+  it('legt neben das PDF eine CSV mit Bytes, die tabelle_auswerten rechnen kann', async () => {
+    mockExtract.mockReset().mockResolvedValue({
+      pageCount: 2,
+      text:
+        '## Seite 1\n\n# Umfrage\n\n| ID | Antwort |\n| --- | --- |\n| 1 | ja |\n| 2 | nein |\n\n' +
+        '## Seite 2\n\n| ID | Antwort |\n| --- | --- |\n| 3 | ja |',
+    });
+
+    const { processedMeta, turnMaterial } = await processAttachments(
+      [pdf({ name: 'Umfrage.pdf' })],
+      'req-1'
+    );
+
+    const csv = processedMeta.find((m) => m.name === 'Umfrage (Tabelle).csv');
+    expect(csv?.mimeType).toBe('text/csv');
+    expect(csv?.extractedText).toBe('ID,Antwort\n1,ja\n2,nein\n3,ja\n');
+    expect(Buffer.from(csv?.fileData ?? '', 'base64').toString('utf-8')).toBe(csv?.extractedText);
+    // Der Text steht schon im PDF-Abschnitt — kein zweites Mal im Material.
+    expect(turnMaterial).toHaveLength(1);
+  });
+
+  it('legt ohne Datentabelle nichts dazu', async () => {
+    mockExtract.mockReset().mockResolvedValue({ text: 'Nur Fliesstext.', pageCount: 1 });
+    const { processedMeta } = await processAttachments([pdf()], 'req-1');
+    expect(processedMeta).toHaveLength(1);
+  });
 });
 
 describe('processAttachments — pdfFormCandidates', () => {
@@ -49,15 +83,17 @@ describe('processAttachments — pdfFormCandidates', () => {
 
     expect(pdfFormCandidates).toEqual([{ name: 'Antrag.pdf', data: 'cGRm' }]);
     expect(processedMeta[0].fileData).toBe('cGRm');
+    expect(processedMeta[0].pdfFillable).toBe(true);
   });
 
-  it('lässt ein Nicht-Formular-PDF draussen — kein Kandidat, keine Bytes', async () => {
+  it('behält die Bytes eines Nicht-Formular-PDFs, ohne es zum Formular zu machen', async () => {
     mockReadFormFields.mockResolvedValue([]);
 
     const { pdfFormCandidates, processedMeta } = await processAttachments([pdf()], 'req-1');
 
     expect(pdfFormCandidates).toEqual([]);
-    expect(processedMeta[0].fileData).toBeUndefined();
+    expect(processedMeta[0].fileData).toBe('cGRm');
+    expect(processedMeta[0].pdfFillable).toBeUndefined();
   });
 
   it('behält ein übergrosses Formular als Kandidaten, ohne es zu persistieren', async () => {
@@ -69,6 +105,26 @@ describe('processAttachments — pdfFormCandidates', () => {
 
     expect(pdfFormCandidates).toHaveLength(1);
     expect(processedMeta[0].fileData).toBeUndefined();
+    // No bytes -> not "fillable" on later turns (the form tools could not read it).
+    expect(processedMeta[0].pdfFillable).toBeUndefined();
+    expect(
+      hasReachableForm({
+        threadAttachments: [
+          {
+            id: 'a1',
+            name: 'Antrag.pdf',
+            mimeType: 'application/pdf',
+            isImage: false,
+            extractedText: null,
+            documentId: null,
+            summary: null,
+            hasFileData: false,
+            pdfFillable: processedMeta[0].pdfFillable === true,
+            createdAt: new Date(0),
+          },
+        ],
+      })
+    ).toBe(false);
   });
 
   it('paart das Urteil pro Objekt, nicht pro Name — Kollision erbt nichts', async () => {

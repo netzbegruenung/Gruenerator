@@ -1219,48 +1219,6 @@ describe('buildToolReplay — was wiederkommt und was nicht', () => {
   });
 });
 
-describe('assembleToolCatalog — toolAllowlist', () => {
-  it('reicht die Liste an den Katalog durch und montiert nichts daneben', async () => {
-    const buildChatToolCatalog = vi.fn(
-      (_params: Parameters<CatalogDeps['buildChatToolCatalog']>[0]) => ({
-        tools: { notebook_quellen: { execute: async () => ({}) } },
-        toolNames: ['notebook_quellen'],
-      })
-    );
-    const buildRecipeCatalog = vi.fn(async () => [
-      {
-        key: 'presse',
-        mention: 'presse',
-        title: 'PM',
-        description: 'PM',
-        source: 'system' as const,
-        origin: 'system' as const,
-        id: null,
-        ownerName: null,
-      },
-    ]);
-    const assembled = await assembleToolCatalog(
-      {
-        state: fakeState(),
-        sourceRegistry: createSourceRegistry(),
-        sse: fakeSse().sse,
-        threadId: 't1',
-        toolAllowlist: ['notebook_quellen'],
-      },
-      deps({
-        buildChatToolCatalog:
-          buildChatToolCatalog as unknown as CatalogDeps['buildChatToolCatalog'],
-        buildRecipeCatalog,
-      })
-    );
-    expect(buildChatToolCatalog.mock.calls[0]![0]).toMatchObject({
-      toolAllowlist: ['notebook_quellen'],
-    });
-    expect(Object.keys(assembled.tools)).toEqual(['notebook_quellen']);
-    expect(buildRecipeCatalog).not.toHaveBeenCalled();
-  });
-});
-
 // Review #5889: der Prompt nennt das eigene Notebook des Agenten — dann darf
 // `notebook_quellen` nicht hinter dem „meine Inhalte"-Lader warten.
 describe('assembleToolCatalog — Notebook des Agenten bleibt sichtbar', () => {

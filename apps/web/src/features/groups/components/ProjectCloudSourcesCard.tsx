@@ -73,7 +73,7 @@ async function pickDriveFiles() {
  * „Cloud" (früher „Wolke & Drive", experimentell, #5945): Quellen, deren Dateien als
  * Projektwissen eingelesen und stündlich abgeglichen werden — ein
  * Nextcloud-Ordner oder im Google Picker gewählte Drive-Dateien. Die Dateien
- * selbst stehen im „Wissen"; hier steht, welche Quellen dahinter hängen.
+ * selbst stehen unter „Dateien"; hier steht, welche Quellen dahinter hängen.
  * Mitglieder sehen die Quellen, Admins fügen hinzu, gleichen ab und trennen.
  */
 export function ProjectCloudSourcesCard({
@@ -206,8 +206,8 @@ export function ProjectCloudSourcesCard({
         )}
         {sources.length === 0 ? (
           <p className="m-0 text-sm text-muted-foreground">
-            Verbinde einen Nextcloud-Ordner oder Dateien aus Google Drive: sie landen im Wissen und
-            bleiben aktuell.
+            Verbinde einen Nextcloud-Ordner oder Dateien aus Google Drive: sie landen bei den
+            Dateien und bleiben aktuell.
           </p>
         ) : (
           <ul className="m-0 flex list-none flex-col gap-xs p-0">

@@ -1,22 +1,13 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { FiChevronLeft, FiChevronRight, FiSearch } from 'react-icons/fi';
+import { memo, useEffect, useMemo, useRef } from 'react';
 
 import { useAssignableMembers } from '../hooks/useAssignableMembers';
-import { useBoardAgentOptions } from '../hooks/useBoardAgentOptions';
 
 import { RobotAvatar } from '@/components/common/RobotAvatar';
-import { PhosphorIcon } from '@/features/agents/icons/PhosphorIcon';
 
 export interface MentionUser {
   userId: string;
   displayName: string;
   avatarRobotId: number;
-  /**
-   * Set when an agent (not a person) was picked. The mention still uses the bot's
-   * userId so the backend bot-detection enqueue fires; this identifier tells it
-   * which specific agent should do the work.
-   */
-  agentId?: string;
 }
 
 interface UserMentionPopoverProps {
@@ -31,9 +22,11 @@ interface UserMentionPopoverProps {
 
 const MAX_PEOPLE = 6;
 
-// Typing "@agents" (or "@agent") jumps straight into the agent sub-view.
-const isAgentsTrigger = (q: string) => /^agents?$/i.test(q.trim());
-
+/**
+ * People of the board plus the Grünerator bot. Since 11/2026 boards offer no
+ * agents any more (#6122): a bot mention runs the default agent, and recipes
+ * stand in front of the agents everywhere else.
+ */
 export const UserMentionPopover = memo(function UserMentionPopover({
   boardId,
   query,
@@ -43,17 +36,9 @@ export const UserMentionPopover = memo(function UserMentionPopover({
   selectedIndex,
 }: UserMentionPopoverProps) {
   const listRef = useRef<HTMLDivElement>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
-  const triggeredRef = useRef(false);
-
-  const [view, setView] = useState<'root' | 'agents'>('root');
-  const [agentSearch, setAgentSearch] = useState('');
 
   const { data: members = [] } = useAssignableMembers(visible ? boardId : undefined);
-  const agents = useBoardAgentOptions(agentSearch);
 
-  // Agent mentions are delegated to the always-assignable Grünerator bot member, so
-  // the existing bot-detection enqueue fires; the chosen agentId rides alongside.
   const botMember = useMemo(() => members.find((m) => m.source === 'bot'), [members]);
 
   const people = useMemo(() => {
@@ -67,47 +52,22 @@ export const UserMentionPopover = memo(function UserMentionPopover({
       .slice(0, MAX_PEOPLE);
   }, [members, query]);
 
-  // A direct "@Grünerator" tag for the general assistant (bot mention with no
-  // agentId) — sits next to the searchable agent sub-view. Surfaces when the
+  // A direct "@Grünerator" tag for the general assistant. Surfaces when the
   // query is empty or matches the bot's name, so typing "@grü" still finds it.
   const botName = botMember?.display_name || botMember?.first_name || 'Grünerator';
   const botQuery = query.trim().toLowerCase();
   const showBotEntry = !!botMember && (!botQuery || botName.toLowerCase().includes(botQuery));
-  const showAgentsEntry = !!botMember;
 
   const botIndex = people.length;
-  const agentsIndex = people.length + (showBotEntry ? 1 : 0);
-  const total = people.length + (showBotEntry ? 1 : 0) + (showAgentsEntry ? 1 : 0);
+  const total = people.length + (showBotEntry ? 1 : 0);
   const activeIndex = total > 0 ? Math.min(selectedIndex, total - 1) : 0;
 
-  // Reset the sub-view whenever the popover closes.
+  // Keep the keyboard-highlighted row in view.
   useEffect(() => {
-    if (!visible) {
-      setView('root');
-      setAgentSearch('');
-    }
-  }, [visible]);
-
-  // Rising-edge "@agents" jumps into the agent sub-view (once), so pressing back
-  // doesn't immediately re-enter while the trigger text is still in the textarea.
-  useEffect(() => {
-    const trig = isAgentsTrigger(query);
-    if (trig && !triggeredRef.current && botMember) setView('agents');
-    if (botMember) triggeredRef.current = trig;
-  }, [query, botMember]);
-
-  // Autofocus the search field when entering the agent sub-view.
-  useEffect(() => {
-    if (visible && view === 'agents') searchRef.current?.focus();
-  }, [visible, view]);
-
-  // Keep the keyboard-highlighted root row in view.
-  useEffect(() => {
-    if (view !== 'root') return;
     listRef.current
       ?.querySelector(`[data-mention-index="${activeIndex}"]`)
       ?.scrollIntoView({ block: 'nearest' });
-  }, [activeIndex, view]);
+  }, [activeIndex]);
 
   if (!visible || !anchorRect) return null;
 
@@ -126,73 +86,7 @@ export const UserMentionPopover = memo(function UserMentionPopover({
         : 'text-foreground hover:bg-grey-100 dark:hover:bg-grey-800'
     }`;
 
-  // ── Agent sub-view: a searchable list of agents ─────────────────────────
-  if (view === 'agents') {
-    return (
-      <div className={containerClass} style={containerStyle}>
-        <div className="flex items-center gap-1.5 border-b border-grey-200 dark:border-grey-700 px-2 py-1.5">
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              setView('root');
-            }}
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-grey-400 hover:bg-grey-100 dark:hover:bg-grey-800 bg-transparent border-none cursor-pointer transition-colors"
-            title="Zurück"
-          >
-            <FiChevronLeft size={16} />
-          </button>
-          <FiSearch size={13} className="shrink-0 text-grey-400" />
-          <input
-            ref={searchRef}
-            value={agentSearch}
-            onChange={(e) => setAgentSearch(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                e.preventDefault();
-                e.stopPropagation();
-                setView('root');
-              }
-            }}
-            placeholder="Agent suchen…"
-            className="flex-1 bg-transparent text-sm outline-none placeholder:text-grey-400 dark:placeholder:text-grey-300"
-          />
-        </div>
-        <div className="max-h-56 overflow-y-auto py-1">
-          {agents.length === 0 ? (
-            <p className="px-3 py-3 text-center text-xs text-grey-400">
-              Keine Agent*innen gefunden.
-            </p>
-          ) : (
-            agents.map((agent) => (
-              <button
-                key={agent.identifier}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  if (!botMember) return;
-                  onSelect({
-                    userId: botMember.user_id,
-                    displayName: agent.title,
-                    avatarRobotId: botMember.avatar_robot_id || 1,
-                    agentId: agent.identifier,
-                  });
-                }}
-                className={rowClass(false)}
-              >
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center text-primary-600 dark:text-primary-400">
-                  <PhosphorIcon name={agent.iconKey} className="h-4 w-4" />
-                </span>
-                <span className="truncate">{agent.title}</span>
-              </button>
-            ))
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  // ── Root view: people + an entry into the agent sub-view ────────────────
-  if (people.length === 0 && !showBotEntry && !showAgentsEntry) return null;
+  if (people.length === 0 && !showBotEntry) return null;
 
   return (
     <div className={containerClass} style={containerStyle}>
@@ -253,26 +147,6 @@ export const UserMentionPopover = memo(function UserMentionPopover({
               alt=""
             />
             <span className="truncate">{botName}</span>
-          </button>
-        )}
-
-        {showAgentsEntry && (
-          <button
-            data-mention-index={agentsIndex}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              setAgentSearch('');
-              setView('agents');
-            }}
-            className={`${rowClass(agentsIndex === activeIndex)} justify-between`}
-          >
-            <span className="flex items-center gap-2.5 truncate">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center text-primary-600 dark:text-primary-400">
-                <PhosphorIcon name="PiRobot" className="h-4 w-4" />
-              </span>
-              <span className="truncate">Agent*innen durchsuchen</span>
-            </span>
-            <FiChevronRight size={14} className="shrink-0 text-grey-400" />
           </button>
         )}
       </div>

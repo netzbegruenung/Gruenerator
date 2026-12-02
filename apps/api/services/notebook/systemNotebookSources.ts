@@ -34,6 +34,7 @@ import {
   composeSourceText,
   DESC_BY_DEFAULT,
   FIND_MAX_LIMIT,
+  joinChunks,
   outlineSource,
   type ChunkLocator,
   type FindMode,
@@ -548,8 +549,7 @@ export function systemOriginalText(
   chunks: readonly DocumentChunkItem[]
 ): string | null {
   if (!full.success || !full.fullText || full.chunkCount !== 1) return null;
-  const joined = chunks.map((c) => c.text).join('\n\n');
-  return full.fullText !== joined ? full.fullText : null;
+  return full.fullText !== joinChunks(chunks).text ? full.fullText : null;
 }
 
 /**

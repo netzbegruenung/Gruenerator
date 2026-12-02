@@ -74,10 +74,14 @@ Regeln für den Code:
 
 const MAX_TABLE_CONTEXT_CHARS = 8000;
 const TABLE_TAIL_CHARS = 2000;
-const MAX_CODE_CHARS = 2000;
-// A form fill touches many cells and prints a line per field — the analyze
-// budget (one aggregation + one print) is far too tight.
-const MAX_FILL_CODE_CHARS = 6000;
+/**
+ * Obergrenze für erzeugten Code. Darüber wird NICHT gekürzt, sondern abgelehnt:
+ * abgeschnittener Python-Code ist ein Syntaxfehler. Bis 12/2026 standen hier
+ * 2000 Zeichen mit `slice` — eine ganze Umfrage-Auswertung (Verteilungen je
+ * Spalte, Mittelwerte, Kommentare) brach dreimal mitten in einer Zeile ab
+ * (live 01.12.2026, #6174). Ein Formular-Ausfüllen brauchte schon vorher 6000.
+ */
+const MAX_CODE_CHARS = 6000;
 
 /** Strip accidental markdown fences — the prompt forbids them, but models slip. */
 function stripCodeFences(raw: string): string {
@@ -225,7 +229,7 @@ Schreibe den Python-Code.`;
     });
 
     const parsed = parseCodegenResponse(content);
-    const code = parsed.code.slice(0, isFill ? MAX_FILL_CODE_CHARS : MAX_CODE_CHARS);
+    const code = parsed.code;
     // Escape valve: the model judged the question unrelated to the table —
     // fall through to the normal pipeline instead of running pointless code.
     if (!parsed.related) {
@@ -234,6 +238,12 @@ Schreibe den Python-Code.`;
     }
     if (!code) {
       log.error('[PandasCompute] Empty codegen response');
+      return { pythonCode: null, computeFailed: true };
+    }
+    if (code.length > MAX_CODE_CHARS) {
+      log.error(
+        `[PandasCompute] Code too long (${code.length} > ${MAX_CODE_CHARS} chars) — not run`
+      );
       return { pythonCode: null, computeFailed: true };
     }
 

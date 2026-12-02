@@ -57,7 +57,6 @@ async function delegateCardToAgent(params: {
   requestedBy: string;
   cardTitle: string | null;
   cardDescription: string | null;
-  agentId: string | null;
   /** Fallback, wenn das Profil kein Land trägt (X-User-Locale der Anfrage). */
   requestLocale: string;
 }): Promise<void> {
@@ -74,7 +73,6 @@ async function delegateCardToAgent(params: {
     requestedBy: params.requestedBy,
     taskText,
     locale: localeRows[0]?.locale ?? params.requestLocale,
-    agentId: params.agentId,
   });
 }
 
@@ -264,19 +262,18 @@ export const boardActivityContractRouter = s.router(boardActivityContract, {
           );
         }
 
-        // Assigning the bot (generic) or a specific agent makes it do the task
-        // described by the card. The legacy worker path gathers full card context,
-        // posts a "working…" comment and replies. Agent slugs never enter
-        // addedAssigneeIds (which is cast to ::uuid[]) — they ride in delegateAgentId.
-        const delegateAgentId = assignPayload.delegateAgentId ?? null;
-        if (delegateAgentId || addedAssigneeIds.includes(GRUENERATOR_BOT_USER_ID)) {
+        // Assigning the bot makes it do the task described by the card. The
+        // legacy worker path gathers full card context, posts a "working…"
+        // comment and replies. Boards offer no agents since 11/2026 (#6122): an
+        // older client's `delegateAgentId` still delegates, but to the default
+        // agent.
+        if (assignPayload.delegateAgentId || addedAssigneeIds.includes(GRUENERATOR_BOT_USER_ID)) {
           void delegateCardToAgent({
             boardId,
             cardId,
             requestedBy: userId,
             cardTitle: assignPayload.cardTitle ?? null,
             cardDescription: assignPayload.cardDescription ?? null,
-            agentId: delegateAgentId,
             requestLocale: extractLocaleFromRequest(args.req),
           }).catch((err) =>
             log.warn('Failed to enqueue assignment delegation', { error: errMsg(err) })

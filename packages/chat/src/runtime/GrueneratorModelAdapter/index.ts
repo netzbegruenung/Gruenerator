@@ -1,8 +1,4 @@
-import {
-  isAiConsentRequiredBody,
-  notebookResolvedAnswerModeSchema,
-  notebookSourceRefSchema,
-} from '@gruenerator/contracts';
+import { isAiConsentRequiredBody, notebookSourceRefSchema } from '@gruenerator/contracts';
 import { getSystemAgent } from '@gruenerator/shared/agents';
 import { notifyAiConsentRequired, unauthorizedInfoFromResponse } from '@gruenerator/shared/api';
 import { buildMentionToken } from '@gruenerator/shared/utils';
@@ -543,18 +539,10 @@ export function createGrueneratorModelAdapter(
           parts.push({ type: 'text', text: '' });
         }
 
-        // Notebook threads only: the auto guard reads the previous answer's
-        // mode to keep a follow-up in it. Other surfaces send what they always did.
-        const answerMode =
-          config.threadMode === 'notebook' && m.role === 'assistant'
-            ? notebookResolvedAnswerModeSchema.safeParse(m.metadata?.custom?.answerMode)
-            : null;
-
         return {
           id: m.id,
           role: m.role,
           parts,
-          ...(answerMode?.success ? { answerMode: answerMode.data } : {}),
         };
       });
 
@@ -912,7 +900,8 @@ export function createGrueneratorModelAdapter(
           const active = useSharepicLiveStore.getState().activeVariant;
           if (!active) return null;
           const { variantId, canvasId, canvasType } = active;
-          return { variantId, canvasId, canvasType };
+          const region = useSharepicLiveStore.getState().markedRegion;
+          return { variantId, canvasId, canvasType, ...(region ? { region } : {}) };
         })(),
         currentSocialPost: (() => {
           const active = useSocialPostLiveStore.getState().activePost;
@@ -946,6 +935,9 @@ export function createGrueneratorModelAdapter(
         };
         return;
       }
+
+      // The mark rode this request; the next turn starts without it.
+      useSharepicLiveStore.getState().setMarkedRegion(null);
 
       let streamOutcome: StreamOutcome = { interrupted: false, indexedDocumentIds: [] };
       // Stop stops the turn on the server too; leaving the thread (detach)

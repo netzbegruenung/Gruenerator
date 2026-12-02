@@ -23,11 +23,11 @@ import { CloudPathError } from '../../utils/validation/cloudPaths.js';
 
 import { formatFileSize } from './helpers.js';
 
-import type { DocumentRequest, WolkeImportResult } from './types.js';
 // Two shapes share the name: the WebDAV listing entry (nullable size, knows
 // about directories) and the narrower one processFile takes.
 import type { NextcloudFile as NextcloudListEntry } from '../../services/api-clients/nextcloudApiClient.js';
 import type { NextcloudFile } from '../../services/sync/types.js';
+import type { DocumentRequest, WolkeImportResult } from './types.js';
 
 const log = createLogger('documents:wolke');
 const router: Router = express.Router();
@@ -84,7 +84,10 @@ router.get(
       const shareLink = await wolkeSyncService.getShareLink(userId, shareLinkId);
 
       // Unfiltered on purpose: the UI decides what to show, the sync path filters.
-      const client = await NextcloudApiClient.create(shareLink.share_link);
+      const client = await NextcloudApiClient.create({
+        shareLink: shareLink.share_link,
+        password: shareLink.password,
+      });
       const listFolder = (path: string) => client.listFolder(path || undefined);
 
       // Non-recursive keeps returning directory entries: the folder tree browser

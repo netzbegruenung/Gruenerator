@@ -33,7 +33,7 @@ import { checkHealth, textStatsBatched } from '../../../services/nlp/nlpClient.j
 import {
   chunksOrThrow,
   findPassages,
-  FIND_MAX_LIMIT,
+  allNotebookSources,
   listNotebookSources,
   matchSourceByName,
   loadPassagePageEnds,
@@ -126,10 +126,6 @@ const NO_NOTEBOOK =
 const TOOL_NAME = 'notebook_quellen';
 const SYSTEM_ONLY =
   'Hier sind nur System-Notebooks freigegeben (z. B. berlin, deutschland) — eigene Notebooks liest dieser Agent nicht.';
-const OUT_OF_SCOPE =
-  'Im Präzisionsmodus sind nur die Notebooks dieser Seite freigegeben — lass notebookId weg oder nimm eines davon.';
-const READ_ONLY_MODE =
-  'Im Präzisionsmodus wird nur gelesen — Quellen entfernen, verschieben, umbenennen oder anlegen geht hier nicht.';
 /** Die Filterfelder, die ein Modell gern eine Ebene zu hoch setzt. */
 const FILTER_KEYS = [
   'sourceType',
@@ -156,6 +152,11 @@ const FAILURE_BY_ACTION: Record<(typeof READ_ACTIONS)[number], string> = {
 };
 
 let helperSingleton: NotebookQdrantHelper | null = null;
+
+/** Die Abhängigkeiten, mit denen `notebook_quellen` liest — für Leser außerhalb des Werkzeugs. */
+export function defaultNotebookSourceDeps(): NotebookSourceToolDeps {
+  return resolveDeps(undefined);
+}
 
 function resolveDeps(partial: Partial<NotebookSourceToolDeps> | undefined): NotebookSourceToolDeps {
   return {
@@ -258,22 +259,35 @@ export function notebookForPrompt(
 }
 
 /**
- * Die Quellen eines eigenen Notebooks für den Prompt des Präzisionsmodus: ref
- * und Titel, damit schon der gepinnte erste Aufruf eine echte sourceId trägt,
- * statt sie zu raten. System-Notebooks und fehlender Zugriff → `null`.
+ * Die Quellen eines eigenen Notebooks für die Quellenliste im Prompt
+ * (`notebookInventory`): ref, Titel, Detailzeile und Seiten.
+ * System-Notebooks und fehlender Zugriff → `null`.
  */
 export async function sourcesForPrompt(
   collectionId: string,
   userId: string,
-  limit: number,
+  /** `null`: alle Quellen, ohne die Grenze der `list`-Aktion. */
+  limit: number | null,
   partial?: Partial<NotebookSourceToolDeps>
-): Promise<{ total: number; items: Array<{ ref: string; title: string }> } | null> {
+): Promise<{
+  total: number;
+  items: Array<{ ref: string; title: string; detail: string; pages: number | null }>;
+} | null> {
   if (!isUserNotebookId(collectionId)) return null;
   const deps = resolveDeps(partial);
   const access = await deps.access(collectionId, userId);
   if (!access.exists || !access.canRead) return null;
-  const { total, items } = await listNotebookSources({ collectionId, sortBy: 'name', limit }, deps);
-  return { total, items: items.map((r) => ({ ref: r.id, title: r.title })) };
+  const { total, items } =
+    limit === null
+      ? await allNotebookSources({ collectionId, sortBy: 'name' }, deps).then((rows) => ({
+          total: rows.length,
+          items: rows,
+        }))
+      : await listNotebookSources({ collectionId, sortBy: 'name', limit }, deps);
+  return {
+    total,
+    items: items.map((r) => ({ ref: r.id, title: r.title, detail: rowDetail(r), pages: r.pages })),
+  };
 }
 
 /**
@@ -560,38 +574,8 @@ export function makeNotebookSourcesTool(
     const target = await resolveNotebook(explicit);
     if (!('error' in target) || target.error !== NO_NOTEBOOK) return { target, from: null };
     const previous = await notebookFromThread();
-    if (!previous || !inScope(previous)) return { target, from: null };
+    if (!previous) return { target, from: null };
     return { target: await resolveNotebook(previous), from: 'thread' };
-  }
-
-  /**
-   * Die Notebooks der Seite im Präzisionsmodus, als Vergleichsschlüssel: ein
-   * System-Notebook über seinen Sammlungsschlüssel (so treffen `hamburg`,
-   * `hamburg-system` und `hamburg-notebook` dasselbe), ein eigenes über die id.
-   * `null` ⇒ keine Sperre.
-   */
-  function scopeKeys(): Set<string> | null {
-    const lock = state.notebookScopeLock;
-    if (!lock) return null;
-    return new Set(lock.ids.map(scopeKey));
-  }
-
-  function scopeKey(id: string): string {
-    const system = resolveSystemCollection(id, collectionsForLocale(state.userLocale ?? null));
-    return system && !('error' in system) ? `system:${system.collection.key}` : `user:${id}`;
-  }
-
-  function inScope(id: string): boolean {
-    const keys = scopeKeys();
-    return keys == null || keys.has(scopeKey(id));
-  }
-
-  function targetInScope(target: Exclude<Target, { error: string }>): boolean {
-    const keys = scopeKeys();
-    if (keys == null) return true;
-    return keys.has(
-      target.kind === 'system' ? `system:${target.collection.key}` : `user:${target.collection.id}`
-    );
   }
 
   /**
@@ -672,16 +656,13 @@ System-Notebooks: notebookId ist der Sammlungsschlüssel aus notebooks action="l
       // Zusage am `catch` vorbei, samt Rohtext bis zum Modell.
       try {
         if (isWriteAction(args.action)) {
-          if (state.notebookScopeLock?.readOnly) return { error: READ_ONLY_MODE };
           return await runWriteAction(
             { ...args, action: args.action },
             { state, sourceRegistry, userId, deps: writeDeps, resolveNotebook: resolveOwnNotebook }
           );
         }
-        if (args.notebookId && !inScope(args.notebookId)) return { error: OUT_OF_SCOPE };
         const { target, from } = await resolveReadNotebook(args.notebookId);
         if ('error' in target) return target;
-        if (!targetInScope(target)) return { error: OUT_OF_SCOPE };
         const read = await runRead(target, args, userId);
         if ('error' in read) return read;
         // Die aufgelöste id steht im Ergebnis, weil der gepinnte erste Aufruf
@@ -774,10 +755,13 @@ System-Notebooks: notebookId ist der Sammlungsschlüssel aus notebooks action="l
   async function resolveSourceArg(
     collection: NotebookCollection,
     userId: string,
-    args: ToolArgs
+    input: ToolArgs
   ): Promise<{ args: ToolArgs } | { error: string; sources?: unknown }> {
-    const needsSource = args.action === 'outline' || args.action === 'read';
-    const wanted = args.sourceId?.trim();
+    const needsSource = input.action === 'outline' || input.action === 'read';
+    // The prompt lists sources as `ref <id>: <title>`; planners copy the label into
+    // the value (#6137), and the identical retry is then blocked as a duplicate.
+    const wanted = input.sourceId?.trim().replace(/^ref(?:\s*:\s*|\s+)/i, '') || undefined;
+    const args = wanted && wanted !== input.sourceId ? { ...input, sourceId: wanted } : input;
     if (!wanted && !needsSource) return { args };
     if (wanted && (await deps.helper.isDocumentInCollection(collection.id, wanted))) {
       return { args };
@@ -1001,7 +985,7 @@ System-Notebooks: notebookId ist der Sammlungsschlüssel aus notebooks action="l
         mode: args.mode,
         // Im Präzisionsmodus (Notebook-Seite, gesperrter Scope) ist find die
         // ganze Antwortgrundlage — dort das volle Fenster, sonst das knappe.
-        limit: args.limit ?? (state.notebookScopeLock ? FIND_MAX_LIMIT : 10),
+        limit: args.limit ?? 10,
         rerank: args.rerank,
         userId,
       },

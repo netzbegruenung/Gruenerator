@@ -3,13 +3,13 @@
   - paragraph: Hol dir den Grünerator aufs Smartphone — und verbinde deine KI-Clients direkt mit dem Grünerator MCP-Server.
   - text: Grünerator App
   - heading "Grünerator aufs Handy holen Beta" [level=2]
-  - paragraph: Die App gibt es für iPhone und iPad (TestFlight-Beta) sowie Android. Scanne den QR-Code oder öffne die Seite auf deinem Mobilgerät.
+  - paragraph: Die App gibt es für iPhone und iPad im App Store sowie für Android bei Google Play. Scanne den QR-Code oder öffne die Seite auf deinem Mobilgerät.
   - link "Android-App bei Google Play öffnen":
     - /url: https://play.google.com/store/apps/details?id=de.gruenerator.app
     - img
     - text: Android
-  - 'link "iPhone & iPad: Beta über TestFlight laden"':
-    - /url: https://testflight.apple.com/join/WZnQJzvU
+  - 'link "iPhone & iPad: im App Store öffnen"':
+    - /url: https://apps.apple.com/de/app/id6740809955
     - img
     - text: iPhone & iPad
   - 'img "QR-Code: Grünerator-App für iPhone & iPad herunterladen"'
@@ -35,4 +35,4 @@
   - heading "Mein Client ist nicht dabei — was nun?" [level=3]:
     - button "Mein Client ist nicht dabei — was nun?"
   - link "Ausführliche Einrichtungsanleitung":
-    - /url: http://localhost:3002/docs/guides/fortgeschrittene/gruenerator-mit-ki-chat-verbinden
+    - /url: http://localhost:3002/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden

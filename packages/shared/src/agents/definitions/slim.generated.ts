@@ -126,6 +126,13 @@ export const AGENT_SLIMS: readonly AgentSlim[] = [
     hiddenFromInventory: true,
   },
   {
+    identifier: 'gruenerator-pdf-editor',
+    title: 'PDF-Assistent',
+    iconKey: 'file-text',
+    hiddenFromInventory: true,
+    audience: 'all',
+  },
+  {
     identifier: 'gruenerator-presentations-editor',
     title: 'Präsentations-Assistent',
     iconKey: 'projector-screen-chart',
@@ -186,6 +193,11 @@ export const AGENT_SLIMS: readonly AgentSlim[] = [
     audience: 'de-DE',
   },
   {
+    identifier: 'gruenerator-oeffentlichkeitsarbeit-sachsen',
+    title: 'Öffentlichkeitsarbeit (Sachsen)',
+    audience: 'de-DE',
+  },
+  {
     identifier: 'gruenerator-buergeranfragen-berlin',
     title: 'Bürger*innenanfragen (Berlin)',
     audience: 'de-DE',
@@ -218,6 +230,11 @@ export const AGENT_SLIMS: readonly AgentSlim[] = [
   {
     identifier: 'gruenerator-buergeranfragen-sachsen-anhalt',
     title: 'Bürger*innenanfragen (Sachsen-Anhalt)',
+    audience: 'de-DE',
+  },
+  {
+    identifier: 'gruenerator-buergeranfragen-sachsen',
+    title: 'Bürger*innenanfragen (Sachsen)',
     audience: 'de-DE',
   },
   {
@@ -281,6 +298,11 @@ export const AGENT_SLIMS: readonly AgentSlim[] = [
     audience: 'de-DE',
   },
   {
+    identifier: 'gruenerator-wahlpruefsteine-sachsen',
+    title: 'Wahlprüfsteine (Sachsen)',
+    audience: 'de-DE',
+  },
+  {
     identifier: 'gruenerator-wahlpruefsteine-hessen',
     title: 'Wahlprüfsteine (Hessen)',
     audience: 'de-DE',
@@ -327,6 +349,11 @@ export const AGENT_SLIMS: readonly AgentSlim[] = [
     title: 'Beschlüsse (Sachsen-Anhalt)',
     audience: 'de-DE',
   },
+  {
+    identifier: 'gruenerator-beschluesse-sachsen',
+    title: 'Beschlüsse (Sachsen)',
+    audience: 'de-DE',
+  },
   { identifier: 'gruenerator-beschluesse-hessen', title: 'Beschlüsse (Hessen)', audience: 'de-DE' },
   {
     identifier: 'gruenerator-beschluesse-nordrhein-westfalen',
@@ -361,6 +388,11 @@ export const AGENT_SLIMS: readonly AgentSlim[] = [
   {
     identifier: 'gruenerator-wahlprogramm-sachsen-anhalt',
     title: 'Wahlprogramm (Sachsen-Anhalt)',
+    audience: 'de-DE',
+  },
+  {
+    identifier: 'gruenerator-wahlprogramm-sachsen',
+    title: 'Wahlprogramm (Sachsen)',
     audience: 'de-DE',
   },
 ];

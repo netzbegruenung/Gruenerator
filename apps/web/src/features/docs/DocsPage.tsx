@@ -25,18 +25,20 @@ import {
   CardGrid,
   useIsMobile,
 } from '@gruenerator/ui';
-import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { FiChevronDown, FiChevronUp, FiFile, FiPlus, FiUsers } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
 import ErrorBoundary from '../../components/ErrorBoundary';
 import { SHOW_SHAREPIC_STUDIO } from '../../config/featureFlags';
+import { getIcon } from '../../config/icons';
 import { OFFICE_SUITE_TOOLS, filterWorkplaceTools } from '../../config/workplaceToolsConfig';
 import { useBoardsTyped } from '../../hooks/useBoardsTyped';
 import { useFirstName } from '../../hooks/useFirstName';
 import { useGridColumns } from '../../hooks/useGridColumns';
 import { boardTemplates, getBoardTemplate } from '../boards/boardTemplates';
 import { useFeatureIndex } from '../global-search/useFeatureIndex';
+import { type ImportSource } from '../import/ImportDialog';
 import {
   getPresentationTemplate,
   presentationTemplates,
@@ -73,9 +75,7 @@ const LazyShareBoardDialog = lazy(() =>
   import('../boards/components/ShareBoardDialog').then((m) => ({ default: m.ShareBoardDialog }))
 );
 const LazyTemplateGalleryModal = lazy(() => import('./TemplateGalleryModal'));
-const LazyFileImportDialog = lazy(() => import('./FileImportDialog'));
-const LazySheetImportDialog = lazy(() => import('../sheets/SheetImportDialog'));
-const LazyWolkeImportModal = lazy(() => import('./WolkeImportModal'));
+const LazyImportDialog = lazy(() => import('../import/ImportDialog'));
 
 type UnifiedItem =
   | {
@@ -114,6 +114,7 @@ export function DocumentsContent({
   showRecents = true,
   scope,
   officeToolStrip = false,
+  officeStripExtra = null,
   heroTitle,
   heroSubtitle,
   heroTextHiddenOnPhone = false,
@@ -128,6 +129,8 @@ export function DocumentsContent({
    * hub. Each tile opens the gallery or creates an empty resource via the handlers
    * below. */
   officeToolStrip?: boolean;
+  /** Extra pills appended to the office action strip (e.g. "PDF öffnen"). */
+  officeStripExtra?: ReactNode;
   /** Overrides the hero heading (the firstName is appended when present). Used by
    * the /office hub so it doesn't show the generic workplace welcome. */
   heroTitle?: string;
@@ -191,9 +194,7 @@ export function DocumentsContent({
   } = useOfficeCreate();
 
   const [showGallery, setShowGallery] = useState(false);
-  const [showImportDialog, setShowImportDialog] = useState(false);
-  const [showSheetImport, setShowSheetImport] = useState(false);
-  const [showWolkeImport, setShowWolkeImport] = useState(false);
+  const [importSource, setImportSource] = useState<ImportSource | null>(null);
   const [creating, setCreating] = useState(false);
   const creatingRef = useRef(false);
   const [shareDoc, setShareDoc] = useState<OfficeShareTarget | null>(null);
@@ -542,9 +543,7 @@ export function DocumentsContent({
   );
 
   const handleComposerImport = useCallback((kind: ImportKind) => {
-    if (kind === 'file') setShowImportDialog(true);
-    else if (kind === 'sheet') setShowSheetImport(true);
-    else setShowWolkeImport(true);
+    setImportSource(kind === 'wolke' ? 'wolke' : 'device');
   }, []);
 
   const composerItems: ComposerItem[] = useMemo(() => {
@@ -681,6 +680,13 @@ export function DocumentsContent({
                 }}
               />
             ))}
+            <OfficeActionPill
+              styleKey="boards"
+              icon={getIcon('navigation', 'boards')!}
+              title="Neues Whiteboard"
+              onClick={() => createBlankBoard('whiteboard')}
+            />
+            {officeStripExtra}
           </div>
         </section>
       )}
@@ -855,21 +861,13 @@ export function DocumentsContent({
         </Suspense>
       )}
 
-      {showImportDialog && (
+      {importSource && (
         <Suspense fallback={null}>
-          <LazyFileImportDialog open={showImportDialog} onOpenChange={setShowImportDialog} />
-        </Suspense>
-      )}
-
-      {showSheetImport && (
-        <Suspense fallback={null}>
-          <LazySheetImportDialog open={showSheetImport} onOpenChange={setShowSheetImport} />
-        </Suspense>
-      )}
-
-      {showWolkeImport && (
-        <Suspense fallback={null}>
-          <LazyWolkeImportModal open={showWolkeImport} onOpenChange={setShowWolkeImport} />
+          <LazyImportDialog
+            open
+            initialSource={importSource}
+            onOpenChange={(open) => !open && setImportSource(null)}
+          />
         </Suspense>
       )}
 

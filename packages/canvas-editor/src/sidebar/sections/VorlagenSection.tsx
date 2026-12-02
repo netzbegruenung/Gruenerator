@@ -93,6 +93,7 @@ import type { BrandLocale } from '../../brand/theme';
 import type {
   CanvasPrintService,
   CanvasVorlagenService,
+  EigeneVorlage,
   VorlagePage,
 } from '../../grueneratorHostServices';
 import type { HeterogeneousPage } from '@ggraphic/editor/config';
@@ -125,7 +126,12 @@ interface VorlageCard {
   id: string;
   titel: string;
   beschreibung: string;
-  thumb: string;
+  /** Null leaves a plain tile. */
+  thumb: string | null;
+  /** What the tile is called in its label and question; a Vorlage unless said otherwise. */
+  noun?: 'Vorlage' | 'Design';
+  /** A short line under the title, such as when a design was last changed. */
+  meta?: string;
   /** All the Vorlage's pages; a page tile picks its own from them. */
   compose: () => Promise<VorlagePage[]>;
   /** Null where the host cannot open a new design. */
@@ -180,6 +186,29 @@ function canvasCard(vorlage: CanvasVorlage): VorlageCard {
     seite: null,
   };
 }
+
+const CHANGED_AT = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short' });
+
+/** One of the viewer's own designs as a whole-Vorlage tile. */
+function ownCard(eigene: EigeneVorlage): VorlageCard {
+  const changed = new Date(eigene.updatedAt);
+  return {
+    id: `eigene:${eigene.id}`,
+    titel: eigene.titel,
+    beschreibung: '',
+    thumb: eigene.thumb,
+    noun: eigene.kind === 'vorlage' ? 'Vorlage' : 'Design',
+    ...(eigene.kind === 'design' && !Number.isNaN(changed.getTime())
+      ? { meta: CHANGED_AT.format(changed) }
+      : {}),
+    compose: eigene.compose,
+    openAsNew: null,
+    seite: null,
+  };
+}
+
+/** Where the tab's Vorlagen come from: the Grünerator's catalogue or the viewer's own. */
+type Quelle = 'gruenerator' | 'meine';
 
 const SEITE_TYP_LABEL: Record<SharepicSeiteTyp, string> = {
   text: 'Text',
@@ -297,7 +326,7 @@ function VorlageTile({
   return (
     <li className="flex flex-col gap-1">
       <span className={cn('group', TILE_IMAGE, aspect)} style={aspectStyle}>
-        {broken ? null : (
+        {broken || !vorlage.thumb ? null : (
           // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- onError ist ein technischer Ladefehler-Fallback, keine Bedienung
           <img
             src={vorlage.thumb}
@@ -313,7 +342,9 @@ function VorlageTile({
           aria-label={
             vorlage.seite
               ? `Seite ${vorlage.seite.n} von ${vorlage.seite.of} aus „${vorlage.titel}“ übernehmen`
-              : `Vorlage „${vorlage.titel}“ anwenden`
+              : vorlage.noun === 'Design'
+                ? `Design „${vorlage.titel}“ übernehmen`
+                : `Vorlage „${vorlage.titel}“ anwenden`
           }
           aria-busy={busy}
           disabled={disabled}
@@ -330,6 +361,11 @@ function VorlageTile({
         {busy && <Spinner />}
       </span>
       <span className={TILE_TITLE}>{vorlage.titel}</span>
+      {vorlage.meta && (
+        <span className="text-[11px] leading-tight text-[var(--editor-text-muted)]">
+          {vorlage.meta}
+        </span>
+      )}
     </li>
   );
 }
@@ -359,6 +395,9 @@ export function VorlagenSection({
   const [typ, setTyp] = useState<SharepicSeiteTyp | 'alle'>('alle');
   const [wholeLoad, setWholeLoad] = useState<Load<VorlageCard>>({ status: 'loading' });
   const [wholeAttempt, setWholeAttempt] = useState(0);
+  const [quelle, setQuelle] = useState<Quelle>('gruenerator');
+  const [mineLoad, setMineLoad] = useState<Load<VorlageCard>>({ status: 'loading' });
+  const [mineAttempt, setMineAttempt] = useState(0);
 
   const format = getCanvasFormat(formatId);
   const printFormat = format && isPrintFormat(format) ? format : null;
@@ -370,6 +409,7 @@ export function VorlagenSection({
   const listCanvas = service?.listCanvas;
   const listPrint = service?.listPrint;
   const openPrintAsNew = service?.openPrintAsNew;
+  const listMine = service?.listMine;
   const composePrint = printService?.composePrint;
   const impressum = printService?.imprint;
 
@@ -436,7 +476,31 @@ export function VorlagenSection({
     wholeAttempt,
   ]);
 
+  // The viewer's own designs load when „Meine" is opened, and again each time: one saved a moment ago belongs in it.
+  useEffect(() => {
+    if (quelle !== 'meine' || !listMine) return;
+    let live = true;
+    listMine().then(
+      (eigene) => {
+        if (live) {
+          setMineLoad({
+            status: 'ready',
+            items: eigene.filter((e) => e.format === formatId).map(ownCard),
+          });
+        }
+      },
+      (err: unknown) => {
+        console.warn('[VorlagenSection] loading the own designs failed', err);
+        if (live) setMineLoad({ status: 'error' });
+      }
+    );
+    return () => {
+      live = false;
+    };
+  }, [quelle, listMine, formatId, mineAttempt]);
+
   const wholeCards = wholeLoad.status === 'ready' ? wholeLoad.items : [];
+  const mineCards = mineLoad.status === 'ready' ? mineLoad.items : [];
 
   const apply = async (vorlage: VorlageCard, pageId: string | null, replacing: boolean) => {
     setBusyId(vorlage.id);
@@ -534,7 +598,7 @@ export function VorlagenSection({
         addFolie(folie.stil, folie.typ, pageId);
         return;
       }
-      const vorlage = wholeCards.find((v) => v.id === id);
+      const vorlage = wholeCards.find((v) => v.id === id) ?? mineCards.find((v) => v.id === id);
       if (vorlage) {
         choose(vorlage, pageId);
         return;
@@ -750,10 +814,78 @@ export function VorlagenSection({
     );
   })();
 
+  const mineGroup = (title: string, cards: VorlageCard[], columns: string) =>
+    cards.length > 0 && (
+      <section aria-label={title} className="flex flex-col gap-1.5">
+        <h4 className="m-0 text-xs font-semibold text-[var(--editor-text-secondary)]">{title}</h4>
+        <ul className={cn('m-0 grid w-full list-none gap-2 p-0', columns)}>
+          {cards.map((vorlage) => (
+            <VorlageTile
+              key={vorlage.id}
+              vorlage={vorlage}
+              aspect={aspect}
+              aspectStyle={aspectStyle}
+              busy={busyId === vorlage.id}
+              disabled={busyId !== null}
+              canDrag={canDrag}
+              onPick={() => choose(vorlage, deck.getActivePageId())}
+            />
+          ))}
+        </ul>
+      </section>
+    );
+
+  const mineView =
+    mineLoad.status === 'error' ? (
+      <LoadError
+        text="Deine Designs konnten nicht geladen werden."
+        onRetry={() => {
+          setMineLoad({ status: 'loading' });
+          setMineAttempt((n) => n + 1);
+        }}
+      />
+    ) : mineLoad.status === 'loading' ? (
+      <LoadingGrid aspect={aspect} aspectStyle={aspectStyle} label="Deine Designs laden" />
+    ) : mineCards.length === 0 ? (
+      <p className={HINT}>
+        Noch keine eigenen Designs in diesem Format. Was du hier gestaltest oder als Vorlage
+        speicherst, steht danach hier.
+      </p>
+    ) : (
+      <>
+        <p className="m-0 text-[12px] text-[var(--editor-text-muted)]">
+          Ein Klick übernimmt das ganze Design. Ist schon etwas da, fragen wir vorher.
+        </p>
+        {mineGroup(
+          'Meine Vorlagen',
+          mineCards.filter((v) => v.noun === 'Vorlage'),
+          'grid-cols-2'
+        )}
+        {mineGroup(
+          'Zuletzt bearbeitet',
+          mineCards.filter((v) => v.noun === 'Design'),
+          'grid-cols-3'
+        )}
+      </>
+    );
+
+  const katalogView = slideDeck ? slidesView : seitenFormat ? seitenView : wholeView;
+
   return (
     <div className="flex w-full flex-col gap-2.5">
+      {listMine && (
+        <GalleryTabs
+          label="Vorlagen von"
+          tabs={[
+            { id: 'gruenerator' as const, label: 'Grünerator-Vorlagen' },
+            { id: 'meine' as const, label: 'Meine' },
+          ]}
+          value={quelle}
+          onChange={setQuelle}
+        />
+      )}
       {errorLine}
-      {slideDeck ? slidesView : seitenFormat ? seitenView : wholeView}
+      {quelle === 'meine' && listMine ? mineView : katalogView}
 
       <AlertDialog open={asking !== null} onOpenChange={(open) => !open && setAsking(null)}>
         <AlertDialogContent>
@@ -761,7 +893,7 @@ export function VorlagenSection({
             <AlertDialogTitle>
               {askingSeite
                 ? `Seite ${askingSeite.n} aus „${asking?.card.titel}“ verwenden?`
-                : `Vorlage „${asking?.card.titel}“ verwenden?`}
+                : `${asking?.card.noun ?? 'Vorlage'} „${asking?.card.titel}“ verwenden?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {askingSeite
@@ -770,7 +902,9 @@ export function VorlagenSection({
                   : 'Die Seite der Vorlage ersetzt diese Seite. Rückgängig geht danach über „Vorlage verwerfen“.'
                 : asking?.card.openAsNew
                   ? 'Auf deinem Design ist schon etwas. Öffne die Vorlage als neues Design oder ersetze dein aktuelles Design damit.'
-                  : 'Die Vorlage ersetzt dein aktuelles Design. Rückgängig geht danach über „Vorlage verwerfen“.'}
+                  : asking?.card.noun === 'Design'
+                    ? 'Das Design ersetzt dein aktuelles Design. Rückgängig geht danach über „Vorlage verwerfen“.'
+                    : 'Die Vorlage ersetzt dein aktuelles Design. Rückgängig geht danach über „Vorlage verwerfen“.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

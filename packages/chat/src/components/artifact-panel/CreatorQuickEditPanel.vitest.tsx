@@ -1,0 +1,133 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { useChatConfigStore } from '../../stores/chatConfigStore';
+import { useSharepicLiveStore } from '../../stores/sharepicLiveStore';
+import { useSharepicReviewStore } from '../../stores/sharepicReviewStore';
+
+import { CreatorQuickEditPanel } from './CreatorQuickEditPanel';
+
+const quickEdit = vi.fn();
+
+const spec = {
+  locale: 'de-DE',
+  slides: [
+    {
+      background: { kind: 'farbe', color: 'tanne' },
+      position: 'mitte',
+      align: 'links',
+      logo: false,
+      items: [
+        { type: 'headline', lines: ['Mehr Busse', 'für alle'] },
+        { type: 'text', text: 'Jetzt.' },
+      ],
+    },
+  ],
+};
+const props = { creatorSpec: spec, attributions: [null] };
+
+function setup(mode: 'text' | 'background' = 'text', canvasBound = false) {
+  const onClose = vi.fn();
+  render(
+    <CreatorQuickEditPanel
+      threadId="t1"
+      variantId="v1"
+      props={props}
+      mode={mode}
+      canvasBound={canvasBound}
+      onClose={onClose}
+    />
+  );
+  return { onClose };
+}
+
+describe('CreatorQuickEditPanel', () => {
+  beforeEach(() => {
+    quickEdit.mockReset().mockResolvedValue({
+      ok: true,
+      result: { creatorSpec: spec, attributions: [null] },
+    });
+    useChatConfigStore.setState({ quickEditCreatorSharepic: quickEdit });
+    useSharepicLiveStore.setState({ entries: {}, activeVariant: null });
+    useSharepicReviewStore.setState({ reviewed: {}, checking: {} });
+  });
+
+  it('takes its fields from the creator spec', () => {
+    setup();
+    expect(screen.getByLabelText('Überschrift')).toHaveValue('Mehr Busse\nfür alle');
+    expect(screen.getByLabelText('Text')).toHaveValue('Jetzt.');
+  });
+
+  it('sends one patch entry per changed field and nothing for the others', async () => {
+    const { onClose } = setup();
+    fireEvent.change(screen.getByLabelText('Text'), { target: { value: 'Heute.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    await waitFor(() => expect(quickEdit).toHaveBeenCalledTimes(1));
+    expect(quickEdit).toHaveBeenCalledWith('t1', 'v1', { texts: [{ item: 1, text: 'Heute.' }] });
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it('shows the saved spec through the reviewed props', async () => {
+    setup();
+    fireEvent.change(screen.getByLabelText('Text'), { target: { value: 'Heute.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    await waitFor(() => expect(useSharepicReviewStore.getState().reviewed.v1).toBeDefined());
+  });
+
+  it('background mode sends the query, never a URL', async () => {
+    setup('background');
+    fireEvent.change(screen.getByLabelText('Neues Hintergrundbild'), {
+      target: { value: 'Windrad im Abendlicht' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    await waitFor(() =>
+      expect(quickEdit).toHaveBeenCalledWith('t1', 'v1', {
+        background: { query: 'Windrad im Abendlicht' },
+      })
+    );
+  });
+
+  it('lets go of the canvas entry when the server detached the canvas', async () => {
+    useSharepicLiveStore.getState().upsertEntry('v1', { canvasId: 'c1' });
+    quickEdit.mockResolvedValue({
+      ok: true,
+      result: { creatorSpec: spec, attributions: [null], editorChangesDropped: true },
+    });
+    setup();
+    fireEvent.change(screen.getByLabelText('Text'), { target: { value: 'Heute.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    await waitFor(() => expect(useSharepicLiveStore.getState().entries.v1).toBeUndefined());
+  });
+
+  it('shows the server reason and stays open on a rejected edit', async () => {
+    quickEdit.mockResolvedValue({ ok: false, error: 'Kein passendes Hintergrundbild gefunden.' });
+    const { onClose } = setup('background');
+    fireEvent.change(screen.getByLabelText('Neues Hintergrundbild'), {
+      target: { value: 'xyzzy' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    expect(await screen.findByText('Kein passendes Hintergrundbild gefunden.')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing when no field changed', () => {
+    setup();
+    expect(screen.getByRole('button', { name: 'Übernehmen' })).toBeDisabled();
+  });
+
+  it('says that editor changes stop counting when the sharepic is a canvas', () => {
+    setup('text', true);
+    expect(screen.getByText(/im Editor gemacht hast/)).toBeInTheDocument();
+  });
+
+  it('shows no note for a sharepic without canvas', () => {
+    setup();
+    expect(screen.queryByText(/im Editor gemacht hast/)).toBeNull();
+  });
+
+  it('disables saving while an edited field is empty', () => {
+    setup();
+    fireEvent.change(screen.getByLabelText('Text'), { target: { value: '   ' } });
+    expect(screen.getByRole('button', { name: 'Übernehmen' })).toBeDisabled();
+  });
+});

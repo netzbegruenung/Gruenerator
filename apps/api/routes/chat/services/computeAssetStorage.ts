@@ -16,6 +16,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { uploadsPath } from '../../../config/uploadsRoot.js';
 import { createLogger } from '../../../utils/logger.js';
 
 import type { ComputePayload } from '@gruenerator/contracts';
@@ -25,8 +26,7 @@ const log = createLogger('ComputeAssetStorage');
 export const COMPUTE_ASSETS_DIR = 'compute-assets';
 
 // Env override exists for tests only (write to a tmp dir, not repo uploads).
-const baseDir = () =>
-  process.env.COMPUTE_ASSETS_BASE_DIR ?? path.join(process.cwd(), 'uploads', COMPUTE_ASSETS_DIR);
+const baseDir = () => process.env.COMPUTE_ASSETS_BASE_DIR ?? uploadsPath(COMPUTE_ASSETS_DIR);
 
 /** Strict shape check so the download route can never be steered outside the
  *  user's asset directory: `{uuid}.{ext}` only. */

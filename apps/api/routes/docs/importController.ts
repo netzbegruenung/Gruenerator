@@ -78,7 +78,21 @@ async function ocrBufferToDocument(
   source: string
 ): Promise<{ documentId: string; url: string }> {
   const base64Data = buffer.toString('base64');
-  const extractionResult = await ocrService.extractTextFromBase64(base64Data, filename, mimeType);
+  let extractionResult: Awaited<ReturnType<typeof ocrService.extractTextFromBase64>>;
+  try {
+    extractionResult = await ocrService.extractTextFromBase64(base64Data, filename, mimeType);
+  } catch (error) {
+    // PDF.js läuft lokal als letzte Stufe für PDFs. Wirft es InvalidPDFException,
+    // ist die Datei selbst kaputt, kein Anbieter ausgefallen — „versuche es
+    // erneut" (der 500er unten) hilft dann nicht.
+    if (error instanceof Error && error.name === 'InvalidPDFException') {
+      throw new OcrImportError(
+        'Die PDF-Datei ist beschädigt oder keine gültige PDF. Bitte exportiere sie neu.',
+        422
+      );
+    }
+    throw error;
+  }
 
   if (!extractionResult.text?.trim()) {
     throw new OcrImportError(
@@ -257,15 +271,16 @@ router.post(
       );
 
       const wolkeSyncService = getWolkeSyncService();
-      const shareLink = (await wolkeSyncService.getShareLink(userId, shareLinkId)) as {
-        share_link?: string;
-      } | null;
+      const shareLink = await wolkeSyncService.getShareLink(userId, shareLinkId);
 
       if (!shareLink?.share_link) {
         return res.status(404).json({ error: 'Wolke-Verbindung nicht gefunden' });
       }
 
-      const client = await NextcloudApiClient.create(shareLink.share_link);
+      const client = await NextcloudApiClient.create({
+        shareLink: shareLink.share_link,
+        password: shareLink.password,
+      });
       const downloaded = await client.downloadFile(filePath);
 
       if (!downloaded.buffer || downloaded.buffer.length === 0) {

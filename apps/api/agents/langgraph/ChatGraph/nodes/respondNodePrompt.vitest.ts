@@ -214,6 +214,7 @@ const protokoll = {
   documentId: null,
   summary: 'Beschluss vom 3. Mai.',
   hasFileData: false,
+  pdfFillable: false,
   createdAt: new Date('2026-09-20T10:00:00Z'),
 };
 

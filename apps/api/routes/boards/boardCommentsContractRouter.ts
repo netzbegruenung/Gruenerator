@@ -167,7 +167,9 @@ export const boardCommentsContractRouter = s.router(boardCommentsContract, {
     try {
       const userId = getAuthedUser(args.req).id;
       const { boardId, cardId } = args.params;
-      const { blocks, parentId, agentId } = args.body;
+      // `agentId` is still accepted from older clients but ignored: boards offer
+      // no agents since 11/2026 (#6122), a bot mention runs the default agent.
+      const { blocks, parentId } = args.body;
 
       if (blocks.length === 0) {
         return { status: 400 as const, body: { error: 'Kommentar darf nicht leer sein' } };
@@ -266,7 +268,6 @@ export const boardCommentsContractRouter = s.router(boardCommentsContract, {
         content,
         parentId: parentId ?? null,
         mentionedUserIds,
-        agentId: agentId ?? null,
         requestLocale: extractLocaleFromRequest(args.req),
       }).catch((err: unknown) => {
         log.warn('Failed to send comment notifications', { error: errMsg(err) });
@@ -431,6 +432,31 @@ export const boardCommentsContractRouter = s.router(boardCommentsContract, {
       };
     }
   },
+
+  getCommentCounts: async (args) => {
+    try {
+      const userId = getAuthedUser(args.req).id;
+      const { boardId } = args.params;
+
+      const { hasAccess } = await checkBoardAccess(boardId, userId);
+      if (!hasAccess) return { status: 403 as const, body: { error: 'Kein Zugriff' } };
+
+      const rows = await db.query<{ card_id: string; count: number }>(
+        `SELECT card_id, COUNT(*)::int AS count FROM board_comments WHERE board_id = $1 GROUP BY card_id`,
+        [boardId]
+      );
+
+      const counts: Record<string, number> = {};
+      for (const row of rows) counts[row.card_id] = row.count;
+      return { status: 200 as const, body: { counts } };
+    } catch (error) {
+      log.error('Error getting comment counts', { error: errMsg(error) });
+      return {
+        status: 500 as const,
+        body: { error: 'Kommentaranzahlen konnten nicht geladen werden' },
+      };
+    }
+  },
 });
 
 export function mountBoardCommentsContractRouter(app: Application): void {
@@ -455,8 +481,6 @@ interface CommentNotificationParams {
   content: string;
   parentId: string | null;
   mentionedUserIds: string[];
-  /** Specific agent the comment delegated to (own / shared / system); null = default. */
-  agentId: string | null;
   /** Fallback, wenn das Profil kein Land trägt (X-User-Locale der Anfrage). */
   requestLocale: string;
 }
@@ -472,7 +496,6 @@ async function fireCommentNotifications(params: CommentNotificationParams): Prom
     content,
     parentId,
     mentionedUserIds,
-    agentId,
     requestLocale,
   } = params;
 
@@ -506,7 +529,6 @@ async function fireCommentNotifications(params: CommentNotificationParams): Prom
         requestedBy: authorId,
         taskText: content,
         locale: localeRows[0]?.locale ?? requestLocale,
-        agentId,
       }).catch((err: unknown) => {
         log.warn('Failed to enqueue agent task', { error: errMsg(err) });
       });

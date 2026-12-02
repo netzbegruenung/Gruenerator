@@ -213,6 +213,14 @@
         ]
       },
       {
+        "id": "sachsen-system",
+        "name": "Grüne Sachsen",
+        "description": "Pressemitteilungen, Beschlüsse und Landtagswahlprogramm 2024 der Grünen Sachsen",
+        "codes": [
+          "SN"
+        ]
+      },
+      {
         "id": "sachsen-anhalt-system",
         "name": "Grüne Sachsen-Anhalt",
         "description": "Pressemitteilungen, Beschlüsse und Landtagswahlprogramm 2026 der Grünen Sachsen-Anhalt (Landesverband & Fraktion)",

@@ -30,7 +30,7 @@ interface ProjectKnowledgeListProps {
   onDiscuss: ((item: GroupFeedItem) => void) | null;
   /** Andere Karten mit derselben Zeilenliste (Rezepte) setzen Titel und Leertext selbst. */
   title?: string;
-  /** „Im Wissen suchen“ — die Präposition hängt am Titel, deshalb eigens. */
+  /** „In Dateien suchen“ — die Präposition hängt am Titel, deshalb eigens. */
   searchLabel?: string;
   emptyText?: ReactNode;
   /** Rechts neben dem Titel, z. B. „+ Rezept“. */
@@ -42,7 +42,7 @@ interface ProjectKnowledgeListProps {
 }
 
 /**
- * „Wissen“: was Chats im Projekt nutzen können — Dateien, Texte, Notebooks,
+ * Was Chats im Projekt nutzen können — „Dateien“ (Dateien, Texte, Docs …), „Notebooks“,
  * Rezepte, Agents … — als eine Liste. Tippen öffnet, „…“ bzw. langes Drücken
  * zeigt das Zeilenmenü.
  */
@@ -51,9 +51,9 @@ export function ProjectKnowledgeList({
   onOpen,
   shareActions,
   onDiscuss,
-  title = 'Wissen',
-  searchLabel = 'Im Wissen suchen',
-  emptyText = 'Noch nichts hinterlegt. Mit „+“ legst du Dateien, Texte oder Notebooks ab, die Chats in diesem Projekt nutzen.',
+  title = 'Dateien',
+  searchLabel = 'In Dateien suchen',
+  emptyText = 'Noch keine Dateien. Mit „+“ lädst du Dateien hoch oder legst Texte und Docs an, die Chats in diesem Projekt nutzen.',
   headerAction = null,
   footer = null,
   singleKind = false,

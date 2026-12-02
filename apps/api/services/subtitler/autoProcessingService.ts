@@ -6,11 +6,11 @@
 
 import fs from 'fs/promises';
 import path from 'path';
-import { fileURLToPath } from 'url';
 
 import { type AutoProgress, type JobErrorCode, type SubtitleSegment } from '@gruenerator/contracts';
 import { v4 as uuidv4 } from 'uuid';
 
+import { UPLOADS_ROOT, uploadsPath } from '../../config/uploadsRoot.js';
 import { toJobError } from '../../utils/errors/index.js';
 import { createLogger } from '../../utils/logger.js';
 import { redisClient } from '../../utils/redis/index.js';
@@ -34,15 +34,12 @@ import { calculateFontSizing } from './subtitleSizingService.js';
 import { transcribeVideoWithWords, type WordTimestamp } from './transcriptionService.js';
 import { probeVideoMetadata } from './videoMetadata.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
 const assService = new AssSubtitleService();
 
 const log = createLogger('auto-processing');
 
-const EXPORTS_DIR = path.join(__dirname, '../../uploads/exports');
-const UPLOADS_BASE_DIR = path.resolve(__dirname, '../../uploads');
+const EXPORTS_DIR = uploadsPath('exports');
+const UPLOADS_BASE_DIR = UPLOADS_ROOT;
 
 function validateVideoPath(videoPath: string, trustedSource = false): void {
   // A system-storage source (parteitag speech) lives outside uploads/ and was

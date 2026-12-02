@@ -1,7 +1,7 @@
 /**
- * Der Controller der Notebook-Seite: welcher Antwortmodus läuft, was davon
- * auf der Leitung steht (`answer_mode`) und was mit der Antwort gespeichert
- * wird. Pipeline und Präzisions-Turn sind Attrappen — sie haben eigene Tests.
+ * Der Controller der Notebook-Seite: was auf der Leitung steht (`answer_mode`)
+ * und was mit der Antwort gespeichert wird. Die Pipeline ist eine Attrappe —
+ * sie hat eigene Tests.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -81,32 +81,12 @@ vi.mock('./notebookStreamCore.js', () => ({
   handleNotebookStream: (...args: unknown[]) => handleNotebookStream(...args),
 }));
 
-const runNotebookPraezisionTurn = vi.fn(async (..._args: unknown[]) => ({
-  answer: 'Loop-Antwort [1]',
-  citations: [{ index: '1' }],
-  sources: [{ document_id: 'd1' }],
-  question: 'Frage?',
-  traceId: 't'.repeat(32),
-  steps: [{ toolCallId: 'c1', toolName: 'notebook_quellen', args: {}, result: {} }],
-  degraded: null,
-}));
-vi.mock('./services/notebookPraezisionTurn.js', () => ({
-  runNotebookPraezisionTurn: (...args: unknown[]) => runNotebookPraezisionTurn(...args),
-}));
-
 const resolveRecipeBody = vi.fn(
   async (_params: { mention: string | null; recipeId?: string | null }): Promise<unknown> => null
 );
 vi.mock('../../services/recipes/resolveRecipeBody.js', () => ({
   resolveRecipeBody: (params: { mention: string | null; recipeId?: string | null }) =>
     resolveRecipeBody(params),
-}));
-
-const aiDecide = vi.fn(async (..._args: unknown[]) => ({
-  mode: { choice: 'praezision', confidence: 0.8, probabilities: {} },
-}));
-vi.mock('../../services/ai/decide.js', () => ({
-  aiDecide: (...args: unknown[]) => aiDecide(...args),
 }));
 
 await import('./notebookStreamController.js');
@@ -163,7 +143,6 @@ beforeEach(() => {
 describe('POST /api/chat-service/notebook/stream — answer mode', () => {
   it('runs the RAG pipeline without a mode and says so on the wire and in the row', async () => {
     await post({});
-    expect(runNotebookPraezisionTurn).not.toHaveBeenCalled();
     const options = handleNotebookStream.mock.calls[0]![0] as Record<string, unknown>;
     expect(options.completionMetadata).toEqual({ answerMode: 'chat', answerModeReason: 'default' });
     expect(sent.find((e) => e.event === 'answer_mode')!.data).toEqual({
@@ -180,95 +159,30 @@ describe('POST /api/chat-service/notebook/stream — answer mode', () => {
     });
   });
 
-  it('runs the precision turn on the page notebooks and persists its tool calls', async () => {
-    await post({ answerMode: 'praezision' });
-    expect(handleNotebookStream).not.toHaveBeenCalled();
-    const params = runNotebookPraezisionTurn.mock.calls[0]![0] as Record<string, unknown>;
-    expect(params).toMatchObject({
-      collectionIds: [USER_NB],
-      userId: 'user-1',
-      userLocale: 'de-DE',
-      threadId: 'thread-1',
-      answerModeReason: 'explicit',
-    });
-    expect(persistedAssistantMetadata()).toEqual({
-      type: 'notebook',
-      citations: [{ index: '1' }],
-      sources: [{ document_id: 'd1' }],
-      traceId: 't'.repeat(32),
-      answerMode: 'praezision',
-      answerModeReason: 'explicit',
-      toolCalls: [{ toolCallId: 'c1', toolName: 'notebook_quellen', args: {}, result: {} }],
-    });
-  });
-
-  it('takes de-AT from the X-User-Locale header when the profile has no country', async () => {
-    await post(
-      { answerMode: 'praezision' },
-      {
-        user: { id: 'user-1', memory_enabled: false },
-        headers: { 'x-user-locale': 'de-AT' },
-      }
-    );
-    const params = runNotebookPraezisionTurn.mock.calls[0]![0] as Record<string, unknown>;
-    expect(params.userLocale).toBe('de-AT');
-  });
+  it.each(['auto', 'chat', 'praezision'] as const)(
+    'accepts the legacy answer mode %s and answers through the RAG pipeline',
+    async (answerMode) => {
+      await post({ answerMode });
+      expect(handleNotebookStream).toHaveBeenCalledTimes(1);
+      expect(sent.find((e) => e.event === 'answer_mode')!.data).toEqual({
+        requested: answerMode,
+        resolved: 'chat',
+        reason: answerMode === 'chat' ? 'explicit' : 'default',
+      });
+      expect(persistedAssistantMetadata().answerMode).toBe('chat');
+    }
+  );
 
   it('announces the mode before the answer starts', async () => {
-    await post({ answerMode: 'praezision' });
+    await post({});
     const events = sent.map((e) => e.event);
     expect(events.indexOf('answer_mode')).toBe(events.indexOf('thread_created') + 1);
   });
 
-  it('falls back to chat with a warning when the page has nothing the loop can read', async () => {
-    await post({ answerMode: 'praezision', collectionIds: ['oesterreich-notebook'] });
-    expect(runNotebookPraezisionTurn).not.toHaveBeenCalled();
-    expect(sent.find((e) => e.event === 'warning')!.data.code).toBe(
-      'notebook_praezision_unavailable'
-    );
-    expect(sent.find((e) => e.event === 'answer_mode')!.data).toMatchObject({
-      resolved: 'chat',
-      reason: 'ineligible',
-    });
-    expect(persistedAssistantMetadata().answerMode).toBe('chat');
-  });
-
-  it('runs a tool ask in auto straight to precision, without the guard', async () => {
-    await post({ answerMode: 'auto' });
-    expect(aiDecide).not.toHaveBeenCalled();
-    expect(sent.find((e) => e.event === 'answer_mode')!.data).toEqual({
-      requested: 'auto',
-      resolved: 'praezision',
-      reason: 'pregate',
-    });
-    expect(persistedAssistantMetadata()).toMatchObject({
-      answerMode: 'praezision',
-      answerModeReason: 'pregate',
-    });
-  });
-
-  it('hands the guard the question and the previous exchange with its mode', async () => {
-    await post({
-      answerMode: 'auto',
-      messages: [
-        { role: 'user', content: 'Liste die neuesten Quellen auf.' },
-        { role: 'assistant', content: '1. A 2. B', answerMode: 'praezision' },
-        { role: 'user', content: 'Und was steht in der zweiten?' },
-      ],
-    });
-    const prompt = (aiDecide.mock.calls[0]![0] as { state: string }).state;
-    expect(prompt).toContain('Nutzer*in: Liste die neuesten Quellen auf.');
-    expect(prompt).toContain('Antwort (Modus: praezision): 1. A 2. B');
-    expect(prompt).toContain('Letzte Nachricht: "Und was steht in der zweiten?"');
-    expect(runNotebookPraezisionTurn.mock.calls[0]![0]).toMatchObject({
-      answerModeReason: 'guard',
-    });
-  });
-
-  it('tolerates an unknown answer mode on a history entry', async () => {
+  it('tolerates an answer mode on a history entry from an older client', async () => {
     await post({
       messages: [
-        { role: 'assistant', content: 'A', answerMode: 'turbo' },
+        { role: 'assistant', content: 'A', answerMode: 'praezision' },
         { role: 'user', content: 'Frage?' },
       ],
     });
@@ -317,15 +231,14 @@ describe('POST /api/chat-service/notebook/stream — recipe', () => {
     untrusted: false,
   };
 
-  it('shapes the RAG answer with the recipe, whatever answer mode was asked for', async () => {
+  it('shapes the RAG answer with the recipe', async () => {
     resolveRecipeBody.mockResolvedValueOnce(WPS);
-    await post({ answerMode: 'praezision', activeSkillMention: 'wahlpruefstein-nrw' });
+    await post({ activeSkillMention: 'wahlpruefstein-nrw' });
     expect(resolveRecipeBody).toHaveBeenCalledWith({
       mention: 'wahlpruefstein-nrw',
       recipeId: null,
       userId: 'user-1',
     });
-    expect(runNotebookPraezisionTurn).not.toHaveBeenCalled();
     const options = handleNotebookStream.mock.calls[0]![0] as Record<string, unknown>;
     expect(options.recipe).toEqual({
       title: 'Wahlprüfsteine NRW',
@@ -334,18 +247,12 @@ describe('POST /api/chat-service/notebook/stream — recipe', () => {
     });
     expect(options.completionMetadata).toEqual({
       answerMode: 'chat',
-      answerModeReason: 'recipe',
+      answerModeReason: 'default',
       recipesUsed: [
         { mention: 'wahlpruefstein-nrw', title: 'Wahlprüfsteine NRW', source: 'system' },
       ],
     });
-    expect(sent.find((e) => e.event === 'answer_mode')!.data).toEqual({
-      requested: 'praezision',
-      resolved: 'chat',
-      reason: 'recipe',
-    });
     expect(persistedAssistantMetadata()).toMatchObject({
-      answerModeReason: 'recipe',
       recipesUsed: [
         { mention: 'wahlpruefstein-nrw', title: 'Wahlprüfsteine NRW', source: 'system' },
       ],
@@ -444,27 +351,18 @@ describe('POST /api/chat-service/notebook/stream — source tier', () => {
 });
 
 describe('POST /api/chat-service/notebook/stream — thread ownership', () => {
-  it('never reuses a thread the user cannot write, in either branch', async () => {
-    canWriteThread.mockResolvedValue(false);
-    await post({ answerMode: 'praezision', threadId: 'foreign-thread' });
-    expect(canWriteThread).toHaveBeenCalledWith('foreign-thread', 'user-1');
-    expect(createThread).toHaveBeenCalled();
-    const params = runNotebookPraezisionTurn.mock.calls[0]![0] as Record<string, unknown>;
-    expect(params.threadId).toBe('thread-1');
-    expect(createMessage.mock.calls.every((c) => c[0] === 'thread-1')).toBe(true);
-
-    vi.clearAllMocks();
+  it('never reuses a thread the user cannot write', async () => {
     canWriteThread.mockResolvedValue(false);
     await post({ threadId: 'foreign-thread' });
+    expect(canWriteThread).toHaveBeenCalledWith('foreign-thread', 'user-1');
     expect(createThread).toHaveBeenCalled();
     expect(createMessage.mock.calls.every((c) => c[0] === 'thread-1')).toBe(true);
   });
 
   it("reuses the user's own thread", async () => {
-    await post({ answerMode: 'praezision', threadId: 'own-thread' });
+    await post({ threadId: 'own-thread' });
     expect(createThread).not.toHaveBeenCalled();
-    const params = runNotebookPraezisionTurn.mock.calls[0]![0] as Record<string, unknown>;
-    expect(params.threadId).toBe('own-thread');
+    expect(createMessage.mock.calls.every((c) => c[0] === 'own-thread')).toBe(true);
   });
 });
 
@@ -492,12 +390,8 @@ describe('POST /api/chat-service/notebook/stream — resumable turn', () => {
   it('keeps aborting on disconnect when the turn cannot be recorded', async () => {
     createPendingAssistantMessage.mockResolvedValueOnce('pending-1');
     const onClose: Array<() => void> = [];
-    await post(
-      { answerMode: 'praezision' },
-      {},
-      { on: (ev: string, fn: () => void) => ev === 'close' && onClose.push(fn) }
-    );
-    const params = runNotebookPraezisionTurn.mock.calls[0]![0] as { abortSignal: AbortSignal };
+    await post({}, {}, { on: (ev: string, fn: () => void) => ev === 'close' && onClose.push(fn) });
+    const params = handleNotebookStream.mock.calls[0]![0] as { abortSignal: AbortSignal };
     onClose.forEach((fn) => fn());
     expect(params.abortSignal.aborted).toBe(true);
   });

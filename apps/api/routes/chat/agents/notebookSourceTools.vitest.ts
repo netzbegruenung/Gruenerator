@@ -137,7 +137,6 @@ interface CtxOptions {
   markdownById?: Record<string, string>;
   pageEndsError?: string;
   nlp?: StatsNlp;
-  scopeLock?: { ids: string[]; readOnly: boolean };
   /** notebookId des vorigen Turns (Thread-Rückfall). */
   threadNotebookId?: string;
 }
@@ -160,7 +159,6 @@ function makeCtx(opts: CtxOptions = {}) {
     userLocale: 'de-DE',
     messages: [],
     notebookIds: opts.notebookIds ?? ['n1'],
-    ...(opts.scopeLock ? { notebookScopeLock: opts.scopeLock } : {}),
   } as unknown as ChatGraphState;
 
   const row = opts.collection === undefined ? collection() : opts.collection;
@@ -426,6 +424,20 @@ describe('geratene sourceId', () => {
     expect(documentService.getDocumentChunks).toHaveBeenCalledWith('owner-1', 'd2');
   });
 
+  it('strips a copied "ref " label from the sourceId (#6137)', async () => {
+    const { run, documentService } = twoSources();
+    await run({ action: 'read', sourceId: 'ref d2', seite: 2 });
+    expect(documentService.getDocumentChunks).toHaveBeenCalledWith('owner-1', 'd2');
+    await run({ action: 'read', sourceId: 'ref: d1', seite: 2 });
+    expect(documentService.getDocumentChunks).toHaveBeenCalledWith('owner-1', 'd1');
+  });
+
+  it('keeps a sourceId that only starts with "ref" (Ref-Liste.pdf)', async () => {
+    const { run } = twoSources();
+    const out = await run({ action: 'read', sourceId: 'Ref-Liste.pdf', seite: 2 });
+    expect(out.error).toMatch(/Keine Quelle „Ref-Liste.pdf"/);
+  });
+
   it('returns the refs with the error when the name matches nothing', async () => {
     const { run, documentService } = twoSources();
     const out = await run({ action: 'read', sourceId: 'Haushaltsplan', seite: 2 });
@@ -583,21 +595,11 @@ describe('find', () => {
     });
   });
 
-  it('searches the full window in precision mode and the narrow one elsewhere', async () => {
+  it('searches the narrow window', async () => {
     const chat = makeCtx({ searchResults, links: ['d1'] });
     await chat.run({ action: 'find', query: 'Radweg' });
     expect(chat.documentService.search).toHaveBeenCalledWith(
       expect.objectContaining({ options: expect.objectContaining({ limit: 30 }) })
-    );
-
-    const praezision = makeCtx({
-      searchResults,
-      links: ['d1'],
-      scopeLock: { ids: ['n1'], readOnly: true },
-    });
-    await praezision.run({ action: 'find', query: 'Radweg' });
-    expect(praezision.documentService.search).toHaveBeenCalledWith(
-      expect.objectContaining({ options: expect.objectContaining({ limit: 60 }) })
     );
   });
 
@@ -1137,58 +1139,5 @@ describe('was der Schreiber im split-Modus sieht', () => {
     await run({ action: 'find', query: 'Mond' });
     expect(registry.freshSize).toBe(0);
     expect(registry.renderAll()).toContain('VORGÄNGE IN DIESEM TURN');
-  });
-});
-
-describe('Präzisionsmodus: Scope-Sperre', () => {
-  const LOCK = { ids: ['n1'], readOnly: true };
-
-  it('refuses a notebook outside the page, even one the person could read', async () => {
-    const { run, deps } = makeCtx({
-      scopeLock: LOCK,
-      collection: collection({ id: 'n2', name: 'Anderes' }),
-    });
-    const out = await run({ action: 'list', notebookId: 'n2' });
-    expect(out.error).toMatch(/Präzisionsmodus/);
-    expect(deps.access).not.toHaveBeenCalled();
-  });
-
-  it('reads a notebook of the page', async () => {
-    const { run } = makeCtx({ scopeLock: LOCK });
-    expect((await run({ action: 'list', notebookId: 'n1' })).notebook).toBe('Kreisverband');
-  });
-
-  it('falls back to the thread notebook only when it is on the page', async () => {
-    const outside = makeCtx({
-      scopeLock: LOCK,
-      notebookIds: [],
-      threadNotebookId: 'n2',
-      collection: collection({ id: 'n2' }),
-    });
-    const refused = await outside.run({ action: 'list' });
-    expect(refused.error).toMatch(/notebookId/);
-    expect(outside.helper.getNotebookCollection).not.toHaveBeenCalledWith('n2');
-
-    const inside = makeCtx({ scopeLock: LOCK, notebookIds: [], threadNotebookId: 'n1' });
-    expect((await inside.run({ action: 'list' })).notebook).toBe('Kreisverband');
-  });
-
-  it('refuses every write action when read-only, before touching anything', async () => {
-    const { run, deps, db } = makeCtx({ scopeLock: LOCK });
-    for (const args of [
-      { action: 'remove', sourceIds: ['d1'] },
-      { action: 'add_note', title: 'Notiz', text: 'x'.repeat(40) },
-      { action: 'move', sourceIds: ['d1'], targetNotebookId: 'n1' },
-    ]) {
-      expect((await run(args)).error).toMatch(/Präzisionsmodus/);
-    }
-    expect(deps.access).not.toHaveBeenCalled();
-    expect(db.query).not.toHaveBeenCalled();
-  });
-
-  it('leaves writes alone when the lock is not read-only', async () => {
-    const { run } = makeCtx({ scopeLock: { ids: ['n1'], readOnly: false } });
-    const out = await run({ action: 'remove', sourceIds: ['d1'] });
-    expect(String(out.error ?? '')).not.toMatch(/Präzisionsmodus/);
   });
 });

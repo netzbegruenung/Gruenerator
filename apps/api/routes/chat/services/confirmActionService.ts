@@ -169,6 +169,12 @@ export const CONFIRM_ACTION_CONFIG: Record<
     icon: 'clipboard-list',
     confirmLabel: 'Übernehmen',
   },
+  edit_doc_text: {
+    title: 'Dokument ändern',
+    description: 'Die Stellen werden im Dokument ersetzt. Vorher und nachher siehst du unten.',
+    icon: 'pencil',
+    confirmLabel: 'Übernehmen',
+  },
   apply_canvas_deck_edit: {
     title: 'Folien löschen',
     description: 'Die Änderung löscht Folien aus der Präsentation.',
@@ -413,7 +419,8 @@ const CONFIRM_CARD_UNSUPPORTED = werkzeugFehler({
 export async function emitToolConfirmAction(
   sse: SSEWriter,
   action: PendingAction,
-  metadata: Array<{ key: string; value: string }>
+  metadata: Array<{ key: string; value: string }>,
+  cancelLabel = 'Abbrechen'
 ): Promise<void> {
   // Ein Client, dessen Enum den Typ nicht kennt, verwirft die Karte still —
   // dann hielte das Modell sie für angezeigt und bäte um eine Bestätigung, die
@@ -432,7 +439,7 @@ export async function emitToolConfirmAction(
     icon: cfg.icon,
     metadata,
     confirmLabel: cfg.confirmLabel,
-    cancelLabel: 'Abbrechen',
+    cancelLabel,
     threadId: action.threadId,
   });
   await pendingActionStore.store(action);

@@ -111,6 +111,9 @@ import { mountParteitageAdminContractRouter } from './routes/parteitage/parteita
 import { mountParteitageContractRouter } from './routes/parteitage/parteitageContractRouter.js';
 import { parteitageMediaRouter } from './routes/parteitage/parteitageMediaRouter.js';
 import { parteitageUnlockLimiter } from './routes/parteitage/unlockLimiter.js';
+import { mountPdfEditorContractRouter } from './routes/pdfEditor/pdfEditorContractRouter.js';
+import { pdfEditorFilesRouter } from './routes/pdfEditor/pdfEditorFiles.js';
+import { pdfEditorPublicRouter } from './routes/pdfEditor/pdfEditorPublic.js';
 import { mountPodcastsContractRouter } from './routes/podcasts/podcastsContractRouter.js';
 import presentationExportRouter from './routes/presentations/presentationExportController.js';
 import { mountPresentationsContractRouter } from './routes/presentations/presentationsContractRouter.js';
@@ -610,6 +613,12 @@ export async function setupRoutes(app: Application): Promise<void> {
   );
   mountExplainablesContractRouter(app);
   app.use('/api/explainables', explainableOwnerFilesRouter);
+  // PDF-Editor: JSON via ts-rest, upload/streams/export via pdfEditorFilesRouter.
+  // Guests of a public link: GET-only, no auth. MUST precede the requireAuth gate below.
+  app.use('/api/pdf-documents/public', publicReadLimiter, pdfEditorPublicRouter);
+  app.use('/api/pdf-documents', requireAuth, authenticatedReadLimiter, standardMutationLimiter);
+  mountPdfEditorContractRouter(app);
+  app.use('/api/pdf-documents', pdfEditorFilesRouter);
   // Podcasts: queued here, written and voiced by services/podcasts/podcastWorker.ts.
   app.use('/api/podcasts', requireAuth, authenticatedReadLimiter);
   app.post('/api/podcasts', aiGenerationLimiter, requireAiConsent, (_req, _res, next) => next());
@@ -707,12 +716,8 @@ export async function setupRoutes(app: Application): Promise<void> {
   // Dev-only: bind a decision journal per turn and dump it to CHAT_DECISION_LOG_DIR
   // so the live eval lane can render a decision map. Returns null — and mounts
   // nothing — unless NODE_ENV is development AND the directory is configured.
-  // Auch auf der Notebook-Seite: dort fällt `notebook.answer_mode`.
   const decisionLog = decisionLogMiddleware();
-  if (decisionLog) {
-    app.use('/api/chat-graph', decisionLog);
-    app.use('/api/chat-service/notebook/stream', decisionLog);
-  }
+  if (decisionLog) app.use('/api/chat-graph', decisionLog);
   // Nur der Titel-Generator: der Verlauf muss nach einem Widerruf lesbar bleiben.
   app.use('/api/chat-service/threads/:threadId/generate-title', requireAiConsent);
   mountThreadsContractRouter(app);

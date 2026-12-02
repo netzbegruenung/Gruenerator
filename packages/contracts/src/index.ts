@@ -52,6 +52,7 @@ export {
   explainablesContract,
   publicExplainablesContract,
   podcastsContract,
+  pdfEditorContract,
   videoAiContract,
   sharesContract,
   sharesReadContract,
@@ -136,6 +137,7 @@ export * from './schemas/threads.js';
 export * from './schemas/chatThreadSharing.js';
 export * from './schemas/explainables.js';
 export * from './schemas/podcasts.js';
+export * from './schemas/artifactPanelMessages.js';
 export * from './schemas/videoAi.js';
 export * from './schemas/studioAssets.js';
 export * from './schemas/mediaImport.js';
@@ -296,3 +298,4 @@ export * from './stickers/profilbildAssets.js';
 export * from './stickers/savedProfilbildSticker.js';
 export * from './canvasPalette.js';
 export * from './studioAssets/labels.js';
+export * from './schemas/pdfEditor.js';

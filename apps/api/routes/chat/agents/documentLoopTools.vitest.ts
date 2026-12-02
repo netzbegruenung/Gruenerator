@@ -18,6 +18,11 @@ vi.mock('../../../services/docs/docTextEditService.js', async (orig) => ({
 vi.mock('../../docs/documentAccess.js', () => ({
   checkDocumentWriteAccess: mocks.checkDocumentWriteAccess,
 }));
+const card = vi.hoisted(() => ({ emit: vi.fn<(...a: unknown[]) => unknown>() }));
+vi.mock('../services/confirmActionService.js', () => ({
+  emitToolConfirmAction: (...a: unknown[]) => card.emit(...a),
+  newActionId: () => 'act1',
+}));
 vi.mock('../../docs/docProseReader.js', () => ({ loadDocumentProse: mocks.loadDocumentProse }));
 
 const { READ_CAP, makeEditDocumentTextTool, makeReadDocumentTool } =
@@ -44,6 +49,7 @@ const planned = [{ alt: 'Der Verkehr wächst.', neu: 'Er wächst stark.' }];
 
 beforeEach(() => {
   Object.values(mocks).forEach((m) => m.mockReset());
+  card.emit.mockReset();
   mocks.checkDocumentWriteAccess.mockResolvedValue(true);
   mocks.loadDocumentProse.mockResolvedValue('x');
   mocks.readDocumentMarkdown.mockResolvedValue('# Antrag\n\nDer Verkehr wächst.');
@@ -131,5 +137,71 @@ describe('edit_document_text', () => {
     expect((await run(edit(stateWith('ja')), { ...change, confirm: true })).error).toMatch(
       /Bearbeitungsrechte/
     );
+  });
+});
+
+describe('edit_document_text — confirm card', () => {
+  const sse = (renders: boolean) => ({ rendersConfirmAction: vi.fn(() => renders) });
+  const withSse = (state: ChatGraphState, s: ReturnType<typeof sse>) =>
+    makeEditDocumentTextTool({ state, threadId: 't1', sse: s as never });
+
+  it('shows one card and writes nothing when the client renders edit_doc_text', async () => {
+    const s = sse(true);
+    const out = await run(withSse(stateWith('Mach die Begründung stärker'), s), {
+      ...change,
+      confirm: false,
+    });
+    expect(s.rendersConfirmAction).toHaveBeenCalledWith('edit_doc_text');
+    expect(card.emit).toHaveBeenCalledTimes(1);
+    const [, pending, metadata, cancel] = card.emit.mock.calls[0] as [
+      unknown,
+      { type: string; payload: unknown },
+      unknown,
+      string,
+    ];
+    expect(pending.type).toBe('edit_doc_text');
+    expect(pending.payload).toEqual({ documentId: 'd-new', ersetzungen: planned });
+    expect(metadata).toEqual([
+      { key: 'Vorher', value: 'Der Verkehr wächst.' },
+      { key: 'Nachher', value: 'Er wächst stark.' },
+    ]);
+    expect(cancel).toBe('Verwerfen');
+    expect(out.note).toMatch(/Noch nichts geändert/);
+    expect(mocks.writeDocumentMarkdown).not.toHaveBeenCalled();
+  });
+
+  it('shows the card even when the model already passes confirm=true', async () => {
+    // Live 01.12.: the model asked in prose, then called with confirm=true after
+    // „Ja, bitte übernehmen." — for a card client only the click may write.
+    const out = await run(withSse(stateWith('Ja, bitte übernehmen.'), sse(true)), {
+      ...change,
+      confirm: true,
+    });
+    expect(card.emit).toHaveBeenCalledTimes(1);
+    expect(out.needsConfirmation).toBe(true);
+    expect(mocks.writeDocumentMarkdown).not.toHaveBeenCalled();
+  });
+
+  it('keeps the text two-step for a client without the card', async () => {
+    const out = await run(withSse(stateWith('Mach die Begründung stärker'), sse(false)), {
+      ...change,
+      confirm: false,
+    });
+    expect(card.emit).not.toHaveBeenCalled();
+    expect(out.needsConfirmation).toBe(true);
+    expect(out.aenderungen).toMatch(/vorher/);
+  });
+
+  it('marks a cut Vorher/Nachher with an ellipsis', async () => {
+    const long = 'x'.repeat(250);
+    mocks.readDocumentMarkdown.mockResolvedValue(`# A\n\n${long}`);
+    mocks.planReplacements.mockResolvedValue({
+      ok: true,
+      ersetzungen: [{ alt: long, neu: 'kurz' }],
+    });
+    await run(withSse(stateWith('x'), sse(true)), { ...change, confirm: false });
+    const metadata = card.emit.mock.calls[0][2] as Array<{ key: string; value: string }>;
+    expect(metadata[0].value).toBe(`${'x'.repeat(200)}…`);
+    expect(metadata[1].value).toBe('kurz');
   });
 });

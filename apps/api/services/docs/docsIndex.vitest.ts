@@ -41,7 +41,7 @@ describe('docs index (generated)', () => {
   it('keeps generated UI labels in the searchable guide text', () => {
     const section = DOCS_SECTIONS.find(
       (entry) =>
-        entry.url === '/docs/guides/einsteigerinnen/magic-search-in-notebooks-nutzen' &&
+        entry.url === '/docs/guides/wissen-projekte/magic-search-in-notebooks-nutzen' &&
         entry.anchor === '#so-gehts'
     );
     expect(section?.text).toContain('Gehe zu Notebooks und öffne das Notebook Berlin.');
@@ -60,7 +60,7 @@ describe('searchDocs', () => {
   it('finds the how-to page for an operating question', () => {
     const hits = searchDocs('wie lege ich ein eigenes notebook an');
     expect(hits.length).toBeGreaterThan(0);
-    expect(hits[0]!.url).toContain('/docs/guides/einsteigerinnen/eigenes-notebook-erstellen');
+    expect(hits[0]!.url).toContain('/docs/guides/wissen-projekte/eigenes-notebook-erstellen');
   });
 
   it('returns absolute, deep-linked URLs', () => {

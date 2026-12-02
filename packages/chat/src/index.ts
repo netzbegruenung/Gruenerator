@@ -77,21 +77,14 @@ export {
   supportsSourceTier,
 } from './lib/notebookSourceTier';
 
-// Notebook answer mode — shared registry for the notebook page's mode picker
+// Notebook composer modes — Magic Search and Manuell on the start pages
 export {
-  NOTEBOOK_ANSWER_MODES,
-  DEFAULT_NOTEBOOK_ANSWER_MODE,
-  notebookAnswerModeDef,
-  answerModeLabel,
-  answerModeAutoHint,
+  DEFAULT_NOTEBOOK_COMPOSER_MODE,
   NOTEBOOK_COMPOSER_MODES,
   notebookComposerModeDef,
-  toNotebookAnswerMode,
   detectMagicIntent,
-  composerModeRunsLiveSearch,
   composerSubmitAction,
   type MagicIntent,
-  type NotebookAnswerModeDef,
   type NotebookComposerMode,
   type NotebookComposerModeDef,
 } from './lib/notebookAnswerMode';
@@ -109,6 +102,7 @@ export {
   useChatConfigStore,
   useChatFetch,
   useChatEndpoints,
+  type ArtifactShareTarget,
   type ChatConfig,
   type ChatVoice,
   type ChatVoiceThread,
@@ -237,6 +231,12 @@ export { ReadonlyThreadView } from './components/shared/ReadonlyThreadView';
 export { SharepicArtifactPanel } from './components/SharepicArtifactPanel';
 export { ArtifactPanel } from './components/ArtifactPanel';
 export { useDockedPanelActive } from './hooks/useDockedPanelActive';
+export {
+  useArtifactLiveStore,
+  useArtifactPanelExpanded,
+  type ResearchLogArtifact,
+  type ResearchLogStep,
+} from './stores/artifactLiveStore';
 export { useReportPanelDockable } from './hooks/useReportPanelDockable';
 export {
   composerActiveChipClass,
@@ -256,7 +256,6 @@ export { useSkillFavoritesStore } from './stores/skillFavoritesStore';
 export { PlusMenu } from './components/thread/PlusMenu';
 export { UserMessage } from './components/thread/UserMessage';
 export { AssistantMessage } from './components/thread/AssistantMessage';
-export { AnswerModeChip } from './components/message-parts/AnswerModeChip';
 export { WelcomeScreen } from './components/thread/WelcomeScreen';
 export { RecipeStarters } from './components/thread/RecipeStarters';
 export { useRecipeMentionRequest, type RecipeLink } from './hooks/useRecipeMentionRequest';

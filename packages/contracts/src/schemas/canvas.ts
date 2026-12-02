@@ -15,6 +15,7 @@
  */
 import { z } from 'zod';
 
+import { canvasAiOperationSchema } from './canvasAi.js';
 import { canvasTemplateTypeSchema } from './canvasTemplateDescriptors.js';
 import { sharepicFormatSchema } from './sharepicCreator.js';
 
@@ -123,17 +124,18 @@ export const updateCanvasBodySchema = z.object({
 
 export type UpdateCanvasBody = z.infer<typeof updateCanvasBodySchema>;
 
+/** One page of a canvas as the editor holds it: its id, its template and that template's state. */
+export const canvasPageDefSchema = z.object({
+  id: z.string(),
+  configId: z.string(),
+  state: z.record(z.string(), z.unknown()),
+});
+
+export type CanvasPageDef = z.infer<typeof canvasPageDefSchema>;
+
 /** PUT /api/canvas/:id/pages — replaces the whole page set of a canvas (autosave of a draft). */
 export const replaceCanvasPagesBodySchema = z.object({
-  pages: z
-    .array(
-      z.object({
-        id: z.string(),
-        configId: z.string(),
-        state: z.record(z.string(), z.unknown()),
-      })
-    )
-    .min(1),
+  pages: z.array(canvasPageDefSchema).min(1),
   format: z.string().optional(),
 });
 
@@ -197,6 +199,17 @@ export const canvasStateResponseSchema = z.object({
   version: z.number().int().nullable(),
   /** Per-slide states for multi-page (deck) canvases, in page order. */
   pages: z.array(z.record(z.string(), z.unknown())).nullish(),
+  /**
+   * Every page with its template, in page order — only when asked for with
+   * `?pages=defs`. A canvas without a page list comes as one page of its
+   * `template_type`. `pages` above drops the templates and, outside decks, the
+   * other pages; whoever copies a design's pages reads this.
+   */
+  pageDefs: z.array(canvasPageDefSchema).nullish(),
+});
+
+export const canvasStateQuerySchema = z.object({
+  pages: z.literal('defs').optional(),
 });
 
 export type CanvasStateResponse = z.infer<typeof canvasStateResponseSchema>;
@@ -225,3 +238,16 @@ export const canvasRestoreResponseSchema = z.object({
   version: z.number().int(),
   state: z.record(z.string(), z.unknown()),
 });
+
+/**
+ * POST /api/canvas/:id/sharepic-ops — panel quick edit. The operations are the
+ * chat edit's own vocabulary, applied through the same server door; the 200
+ * body is the `sharepic_updated` payload without `variantId`
+ * (`sharepicOpsResponseSchema`) — the caller applies it to the variant it holds.
+ */
+export const canvasSharepicOpsBodySchema = z.object({
+  canvasType: canvasTemplateTypeSchema,
+  operations: z.array(canvasAiOperationSchema).min(1).max(20),
+});
+
+export type CanvasSharepicOpsBody = z.infer<typeof canvasSharepicOpsBodySchema>;

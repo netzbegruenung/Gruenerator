@@ -37,6 +37,7 @@ import type {
   ClientPlatform,
   VisualBlockKind,
   SharepicVariant,
+  SharepicRegion,
   PublicOwnership,
   GroupAudience,
   CreateRecurringTaskBody,
@@ -55,6 +56,8 @@ export interface CurrentSharepic {
   variantId: string;
   canvasId?: string | null | undefined;
   canvasType: string;
+  /** „Bereich markieren“: the rectangle drawn for this turn. */
+  region?: SharepicRegion | null | undefined;
 }
 
 /**
@@ -535,11 +538,11 @@ export interface ThreadAttachment {
    *  retrieve it via RAG instead of re-injecting truncated full text. */
   documentId: string | null;
   summary: string | null;
-  /** Ob die Originalbytes des Anhangs gespeichert sind (`file_data`). Für PDFs
-   *  ist das gleichbedeutend mit „beim Upload als ausfüllbares Formular
-   *  erkannt", für Fotos mit „nicht über 8 MB" — siehe die DB-seitige
-   *  ThreadAttachment. */
+  /** Ob die Originalbytes des Anhangs gespeichert sind (`file_data`): jedes PDF
+   *  und Foto bis 8 MB — siehe die DB-seitige ThreadAttachment. */
   hasFileData: boolean;
+  /** PDFs: beim Upload als ausfüllbares Formular erkannt (`isFillablePdf`). */
+  pdfFillable: boolean;
   createdAt: Date;
 }
 
@@ -867,12 +870,6 @@ export interface ChatGraphState {
    * obwohl der Text selbst nichts bestellt.
    */
   acceptedOfferKind?: ArtifactKindId | null;
-  /**
-   * Präzisionsmodus der Notebook-Seite: `notebook_quellen` darf nur diese
-   * Notebooks öffnen (verglichen nach `resolveSystemCollection`), und mit
-   * `readOnly` keine Schreibaktion ausführen. Fehlt ⇒ keine Einschränkung.
-   */
-  notebookScopeLock?: { ids: string[]; readOnly: boolean } | null;
   /** Last user text with mention tokens fully REMOVED — for regex heuristics
    *  that would false-positive on labels ("Bild generieren"). The messages on
    *  state carry the label form ("@Label") instead. */
@@ -1395,11 +1392,13 @@ export interface ChatGraphState {
   /** Rückfragen der Bearbeitungswerkzeuge in DIESEM Turn (confirmGate) — der
    *  Schreiber zeigt sie knapp, statt das Artefakt neu auszuschreiben. */
   chatArtifactQuestions?: string[] | null;
-  editToolSurface?: 'doc' | 'sheet' | 'presentation' | 'board' | 'canvas' | null;
+  editToolSurface?: 'doc' | 'sheet' | 'presentation' | 'board' | 'canvas' | 'pdf' | null;
   // Human summary of edits the edit_document tool made THIS turn (set by
   // editorTools). Feeds the synth prompt so the model confirms the change in
   // past tense instead of writing empty text (→ fallback) or a false "I can't".
   editorEditsSummary?: string | null;
+  /** pdf surface: number of `set_field` ops emitted this turn (silent-model fallback wording). */
+  editorFieldFillCount?: number | null;
   // Set when the sharepic spec edit ran and came back unchanged: the sentence
   // the writer must relay instead of claiming a change it never saw.
   editorEditUnchanged?: string | null;
@@ -1617,6 +1616,12 @@ export interface SaveAsDocPayload {
 export interface ModifyDocPayload {
   docId: string;
   newContent: string;
+}
+
+/** `edit_document_text` behind a confirm card: exactly the replacements the person saw. */
+export interface EditDocTextPayload {
+  documentId: string;
+  ersetzungen: Array<{ alt: string; neu: string }>;
 }
 
 export interface ModifyBoardPayload {
@@ -1838,6 +1843,7 @@ export type PendingAction = {
   | { type: 'create_antragsgruen_site'; payload: CreateAntragsgruenSitePayload }
   | { type: 'create_antragsgruen_motion'; payload: CreateAntragsgruenMotionPayload }
   | { type: 'set_antragsgruen_agenda'; payload: SetAntragsgruenAgendaPayload }
+  | { type: 'edit_doc_text'; payload: EditDocTextPayload }
 );
 
 /**

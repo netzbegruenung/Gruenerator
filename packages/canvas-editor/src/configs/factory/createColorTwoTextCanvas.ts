@@ -47,6 +47,7 @@ import { AssetsSection, CombinedTextSection, FrameSettingsSection } from '../../
 import { chatTab, createCommonSectionEntries, toolsTab, uploadsTab } from '../commonSections';
 
 import { createBaseActions } from './baseActions';
+import { type BoardListState } from './boardListState';
 
 import type { BalkenInstance, BalkenMode } from '../../utils/balkenUtils';
 import type { BackgroundColorOption } from '@ggraphic/editor/internal/sidebar/types';
@@ -63,7 +64,7 @@ import type { StickerRef } from '@gruenerator/contracts';
  * index signature is required by the runtime element renderer for
  * dynamic state-key access (e.g. `state[opacityStateKey]`).
  */
-export interface ColorTwoTextStateBase {
+export interface ColorTwoTextStateBase extends BoardListState {
   [key: string]: unknown;
 
   // Color background

@@ -1,0 +1,9 @@
+{
+  "label": "Wissen & Projekte",
+  "position": 3,
+  "description": "Eigene Dokumente durchsuchbar machen und gemeinsam daran arbeiten.",
+  "link": {
+    "type": "generated-index",
+    "description": "Eigene Dokumente durchsuchbar machen und gemeinsam daran arbeiten."
+  }
+}
