@@ -10,7 +10,8 @@ import {
   DropdownMenuTrigger,
   Input,
 } from '@gruenerator/ui';
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import type React from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { FaFileWord, FaFilePdf } from 'react-icons/fa6';
 import {
   HiOutlineTrash,

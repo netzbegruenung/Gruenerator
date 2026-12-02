@@ -1,6 +1,7 @@
 import { useProjectsStore, validateSubtitleSegments } from '@gruenerator/shared';
 import { Button } from '@gruenerator/ui';
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import type React from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { FaSave, FaCheck, FaDownload, FaPlay, FaPause } from 'react-icons/fa';
 import { HiCog } from 'react-icons/hi';
 

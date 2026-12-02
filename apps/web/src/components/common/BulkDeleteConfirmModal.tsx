@@ -1,4 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
+import type React from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { HiX, HiExclamationCircle, HiTrash } from 'react-icons/hi';
 
 import Spinner from './Spinner';

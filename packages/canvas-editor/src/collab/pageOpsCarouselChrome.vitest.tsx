@@ -10,7 +10,7 @@ import { type CanvasEditorServices } from '@ggraphic/editor/host';
 import { CanvasEditorProvider } from '@ggraphic/editor/shell';
 import { type SharepicSlide } from '@gruenerator/contracts';
 import { act, renderHook } from '@testing-library/react';
-import React from 'react';
+import type React from 'react';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 

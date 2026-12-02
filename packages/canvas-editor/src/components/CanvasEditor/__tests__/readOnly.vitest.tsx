@@ -4,7 +4,7 @@
  */
 import { act, render, screen } from '@testing-library/react';
 import Konva from 'konva';
-import React from 'react';
+import type React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CanvasEditor } from '../index';

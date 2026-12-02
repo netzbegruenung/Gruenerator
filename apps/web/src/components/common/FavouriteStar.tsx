@@ -1,4 +1,5 @@
-import React, { memo } from 'react';
+import type React from 'react';
+import { memo } from 'react';
 import { PiStar, PiStarFill } from 'react-icons/pi';
 
 import useSidebarFavouritesStore, { useIsFavourite } from '../../stores/sidebarFavouritesStore';

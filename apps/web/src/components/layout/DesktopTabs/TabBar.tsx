@@ -1,11 +1,5 @@
-import React, {
-  useRef,
-  useState,
-  useCallback,
-  Component,
-  type ErrorInfo,
-  type ReactNode,
-} from 'react';
+import type React from 'react';
+import { useRef, useState, useCallback, Component, type ErrorInfo, type ReactNode } from 'react';
 
 import { useDesktopTabsStore } from '../../../stores/desktopTabsStore';
 
