@@ -6,9 +6,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@gruenerator/ui';
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useRef, useState } from 'react';
 import {
   PiBookOpenText,
+  PiFilePdf,
   PiFileText,
   PiKanban,
   PiPlus,
@@ -26,6 +27,7 @@ import {
   filterWorkplaceTools,
 } from '../../../config/workplaceToolsConfig';
 import { webAppDocsAdapter } from '../../docs/docsAdapter';
+import { usePdfUpload } from '../../docs/OpenPdfButton';
 import { useOfficeCreate } from '../../docs/useOfficeCreate';
 
 import type { IconType } from '../../../config/icons';
@@ -54,6 +56,8 @@ function NewContentMenuInner() {
   const { createBlankDocument, createBlankBoard, createBlankSheet, createBlankPresentation } =
     useOfficeCreate();
   const [importOpen, setImportOpen] = useState(false);
+  const pdfInput = useRef<HTMLInputElement>(null);
+  const { open: openPdf, uploading: pdfUploading } = usePdfUpload();
 
   // Blank resources first (the common case), then the entries that open a
   // gallery or dialog instead of creating something right away. The Office
@@ -96,18 +100,24 @@ function NewContentMenuInner() {
       onSelect: () => void navigate('/notebooks/neu'),
     },
   ];
-  const more: Entry[] = [
-    ...officeEntries(['vorlagen']),
-    {
-      id: 'import',
-      title: 'Datei importieren …',
-      icon: PiUploadSimple,
-      onSelect: () => setImportOpen(true),
-    },
-  ];
+  const templates = officeEntries(['vorlagen']);
 
   return (
     <>
+      {/* Outside the menu: its content unmounts on close, the picker must outlive it. */}
+      <input
+        ref={pdfInput}
+        type="file"
+        accept="application/pdf"
+        aria-label="PDF bearbeiten"
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (file) void openPdf(file);
+        }}
+      />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
@@ -127,9 +137,28 @@ function NewContentMenuInner() {
             <MenuEntry key={entry.id} entry={entry} />
           ))}
           <DropdownMenuSeparator className="mx-2 my-1.5" />
-          {more.map((entry) => (
+          {templates.map((entry) => (
             <MenuEntry key={entry.id} entry={entry} />
           ))}
+          {/* PDF and import inline: the PDF handler reads a ref, which must not run through a render-time map. */}
+          <MenuEntry
+            entry={{
+              id: 'pdf',
+              title: pdfUploading ? 'PDF wird geladen …' : 'PDF bearbeiten …',
+              icon: PiFilePdf,
+              onSelect: () => {
+                if (!pdfUploading) pdfInput.current?.click();
+              },
+            }}
+          />
+          <MenuEntry
+            entry={{
+              id: 'import',
+              title: 'Datei importieren …',
+              icon: PiUploadSimple,
+              onSelect: () => setImportOpen(true),
+            }}
+          />
         </DropdownMenuContent>
       </DropdownMenu>
       {importOpen && (
@@ -151,7 +180,7 @@ function MenuEntry({ entry }: { entry: Entry }) {
   );
 }
 
-/** The plus beside „Zuletzt": the empty Office resources, a new Notebook, templates and the import. */
+/** The plus beside „Zuletzt": the empty Office resources, a new Notebook, templates, a PDF to edit and the import. */
 export function NewContentMenu() {
   return (
     <DocsProvider adapter={webAppDocsAdapter}>

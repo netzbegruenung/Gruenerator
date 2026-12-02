@@ -20,6 +20,7 @@ import {
   canvasContract,
   getSharepicTemplateDescriptor,
   parseSharepicChatProps,
+  type SharepicUpdatedEvent,
 } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
@@ -64,13 +65,17 @@ import { toUserFacingMessage } from '../../utils/errors/userFacing.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
 import { createLogger } from '../../utils/logger.js';
 import { ThreadId, UserId } from '../../utils/types/branded.js';
-import { mintCanvasForVariant } from '../chat/services/sharepicEditService.js';
+import {
+  applySharepicOpsToCanvas,
+  mintCanvasForVariant,
+} from '../chat/services/sharepicEditService.js';
 import { getThreadAccessLevel } from '../chat/services/threadAccessService.js';
 import { redactDocumentForReader } from '../docs/documentAccess.js';
 import { formatCategory, getServerFormat } from '../exports/pageConstants.js';
 
 import { checkCanvasEdit } from './services/canvasAiCheck.js';
 
+import type { SSEWriter } from '../chat/services/sseHelpers.js';
 import type { Application } from 'express';
 
 const log = createLogger('canvasContractRouter');
@@ -610,6 +615,87 @@ export const canvasContractRouter = s.router(canvasContract, {
       return {
         status: 500 as const,
         body: { error: 'Failed to replace canvas pages', details: err.message },
+      };
+    }
+  },
+
+  sharepicOps: async (args) => {
+    try {
+      const userId = getAuthedUser(args.req).id;
+      const { canvasType, operations } = args.body;
+      // Same permission as the pages write: the quick edit writes a version.
+      const access = await checkCanvasWriteAccess(args.params.id, userId);
+      if (access.kind === 'not_found') {
+        return { status: 404 as const, body: { error: 'Canvas not found' } };
+      }
+      if (access.kind === 'forbidden') {
+        return { status: 403 as const, body: { error: 'Insufficient permissions' } };
+      }
+      const found = await getCanvas(args.params.id, userId);
+      if (found.kind !== 'ok') {
+        return { status: 404 as const, body: { error: 'Canvas not found' } };
+      }
+      const descriptor = getSharepicTemplateDescriptor(canvasType);
+      if (!descriptor || found.canvas.template_type !== canvasType) {
+        return {
+          status: 400 as const,
+          body: {
+            error: `Dieses Sharepic (Typ '${canvasType}') lässt sich hier nicht bearbeiten.`,
+          },
+        };
+      }
+      if (descriptor.deck) {
+        return {
+          status: 422 as const,
+          body: {
+            error:
+              'Folien-Karusselle lassen sich hier nicht direkt bearbeiten. Öffne das Karussell im Studio.',
+          },
+        };
+      }
+      // Fresh state: picks up studio edits made since the panel last rendered.
+      const current = await getCurrentCanvasState(args.params.id);
+      const state = { ...descriptor.defaultState, ...current.state };
+      // The core reports through the chat's SSE writer; here only its
+      // `sharepic_updated` payload is wanted, as the response body.
+      let updated: SharepicUpdatedEvent | null = null;
+      const sse = {
+        send: (event: string, data: unknown) => {
+          if (event === 'sharepic_updated') updated = data as SharepicUpdatedEvent;
+        },
+      } as unknown as SSEWriter;
+      const outcome = await applySharepicOpsToCanvas({
+        canvasId: args.params.id,
+        // The route knows the canvas, not the chat variant: the caller applies the
+        // payload to the variant it holds.
+        variantId: '',
+        canvasType,
+        descriptor,
+        state,
+        operations,
+        summary: 'Schnellbearbeitung',
+        userId,
+        sse,
+        req: args.req,
+      });
+      if (!outcome.ok) {
+        return { status: 422 as const, body: { error: outcome.reason } };
+      }
+      if (updated === null) {
+        log.error('[canvas.sharepicOps] core applied the ops but emitted no sharepic_updated');
+        return { status: 500 as const, body: { error: 'Failed to apply sharepic operations' } };
+      }
+      // The route answers for the canvas: the variant id is the caller's to add.
+      const { variantId: _variantId, ...result } = updated as SharepicUpdatedEvent;
+      return { status: 200 as const, body: result };
+    } catch (error) {
+      const refused = writeRefusalResponse(error) ?? readRefusalResponse(error);
+      if (refused) return refused;
+      const err = error as Error;
+      log.error('[canvas.sharepicOps] Error:', err);
+      return {
+        status: 500 as const,
+        body: { error: 'Failed to apply sharepic operations', details: err.message },
       };
     }
   },

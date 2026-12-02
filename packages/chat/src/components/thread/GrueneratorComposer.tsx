@@ -14,7 +14,7 @@ import { type SharepicVorlage } from '@gruenerator/contracts';
 import { useMobileKeyboardOffset } from '@gruenerator/shared/hooks';
 import { mcpBrandColor } from '@gruenerator/shared/utils';
 import { cn, useIsMobile, useMeasuredCornerReservation } from '@gruenerator/ui';
-import { ArrowUp, Mic, Plug, Search, Square, X } from 'lucide-react';
+import { ArrowUp, Mic, Plug, Scan, Search, Square, X } from 'lucide-react';
 import {
   memo,
   startTransition,
@@ -470,6 +470,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
     return a && (a.type === 'document' || a.type === 'html' || a.type === 'svg') ? a.title : null;
   });
   const openTitle = activeArtifactTitle ?? editableArtifactTitle;
+  const markedPage = useSharepicLiveStore((s) => s.markedRegion?.page ?? null);
   const effectivePlaceholder =
     placeholder ??
     (openTitle
@@ -1080,6 +1081,17 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
     />
   ) : null;
 
+  // „Bereich markieren“: the drawn rectangle rides on the next message only.
+  const markedRegionChip =
+    markedPage != null ? (
+      <ComposerToken
+        icon={Scan}
+        label={`Markierung: Folie ${markedPage + 1}`}
+        removeLabel="Markierung entfernen"
+        onRemove={() => useSharepicLiveStore.getState().setMarkedRegion(null)}
+      />
+    ) : null;
+
   // A switched-off search toggle holds for every message and thread until the
   // page reloads, and the only other place it shows is inside the plus menu —
   // so name it here, with the × switching it back on. Switches at their
@@ -1305,9 +1317,12 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
             {slots?.leading}
             {/* Mobil eine eigene Zeile über der Eingabe, aus demselben Grund
                 wie die Pills darunter; ab `sm` löst sich der Wrapper auf. */}
-            {(pinnedConnectorChip || (disabledToolChips && disabledToolChips.length > 0)) && (
+            {(pinnedConnectorChip ||
+              markedRegionChip ||
+              (disabledToolChips && disabledToolChips.length > 0)) && (
               <div className="flex flex-wrap items-center gap-1 max-sm:order-first max-sm:basis-full max-sm:px-1 max-sm:pt-1.5 sm:contents">
                 {pinnedConnectorChip}
+                {markedRegionChip}
                 {disabledToolChips}
               </div>
             )}
@@ -1348,6 +1363,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
                 {plusMenuNode}
                 {slots?.leading}
                 {pinnedConnectorChip}
+                {markedRegionChip}
                 {disabledToolChips}
                 {showToolToggles && <SearchDepthToggleSlot />}
                 {toolbarExtra}
