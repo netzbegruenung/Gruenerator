@@ -54,9 +54,9 @@ import { useTourAutostart } from '../tours/useTourAutostart';
 
 import { applyHighlight, touchedRanges, undoChatEdit } from './chatEditHighlight';
 import { ChatEditReviewBar } from './ChatEditReviewBar';
-import { downloadActiveWorkbookAsXlsx } from './exportSheetToXlsx';
+import { downloadActiveWorkbook } from './exportSheetToXlsx';
 import { drainPendingSheetOps } from './pendingSheetOps';
-import { SheetFormatMenu, useSheetFormatActions } from './SheetFormatMenu';
+import { SHEET_DOWNLOADS, SheetFormatMenu, useSheetFormatActions } from './SheetFormatMenu';
 import { SheetsChatPanel } from './SheetsChatPanel';
 
 const ShareModal = lazyWithRetry(() =>
@@ -202,7 +202,11 @@ function SheetsEditorContent() {
       ...(formatActions
         ? [
             { id: 'crosshair', label: 'Fadenkreuz', run: formatActions.toggleCrosshair },
-            { id: 'export-xlsx', label: 'Als Excel herunterladen', run: formatActions.exportXlsx },
+            ...SHEET_DOWNLOADS.map(({ format, label }) => ({
+              id: `export-${format}`,
+              label,
+              run: () => formatActions.exportAs(format),
+            })),
           ]
         : []),
     ],
@@ -315,12 +319,13 @@ function SheetsEditorContent() {
 
   // Docked in the chat panel: its „Exportieren“ menu commands this editor, since
   // the workbook only exists in the live Univer instance.
+  const title = docData?.title || 'Tabelle';
   useArtifactPanelExportCommand(
     isInlineEmbed,
     {
-      xlsx: univerAPI
-        ? () => downloadActiveWorkbookAsXlsx(univerAPI, docData?.title || 'Tabelle')
-        : null,
+      xlsx: univerAPI ? () => downloadActiveWorkbook(univerAPI, title, 'xlsx') : null,
+      ods: univerAPI ? () => downloadActiveWorkbook(univerAPI, title, 'ods') : null,
+      csv: univerAPI ? () => downloadActiveWorkbook(univerAPI, title, 'csv') : null,
     },
     () => void queryClient.invalidateQueries({ queryKey: ['document', id] })
   );
