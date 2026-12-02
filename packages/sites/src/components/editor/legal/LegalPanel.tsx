@@ -11,8 +11,8 @@ import {
 import { Button, Input } from '@gruenerator/ui';
 import { useState } from 'react';
 
-import { useFieldRegistry } from '../../../hooks/useFieldRegistry';
 import { rememberedLegal } from '../../../hooks/legalSaveGate';
+import { useFieldRegistry } from '../../../hooks/useFieldRegistry';
 import { useLegalAutosave } from '../../../hooks/useLegalAutosave';
 import { useSite } from '../../../hooks/useSite';
 import { useAuth } from '../../../SitesContext';
@@ -52,9 +52,10 @@ const FIELDS: ReadonlyArray<{
   },
 ];
 
-const HINT_DE = 'Pflichtangaben nach § 5 DDG. Sie stehen im Impressum deiner Website.';
+const HINT_DE =
+  'Pflichtangaben nach § 5 DDG. Sie stehen im Impressum deiner Website. Ob sie für deine Lage vollständig sind, können wir nicht prüfen.';
 const HINT_AT =
-  'Pflichtangaben nach § 5 ECG und § 25 MedienG. Sie stehen im Impressum deiner Website.';
+  'Pflichtangaben nach § 5 ECG und § 25 MedienG. Sie stehen im Impressum deiner Website. Ob sie für deine Lage vollständig sind, können wir nicht prüfen.';
 
 function fieldMessage(key: LegalKey, value: string): string | null {
   if (key === 'phone') return null;
