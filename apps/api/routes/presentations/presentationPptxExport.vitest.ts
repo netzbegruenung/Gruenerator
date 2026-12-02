@@ -343,6 +343,31 @@ describe('layout fidelity against the deck CSS', () => {
     expect(run).toContain(`sz="${Math.round(28 * 1.35 * 0.75 * 100)}"`);
   });
 
+  it('keeps the variant alignment when a slide sets none', async () => {
+    const algnOf = async (partial: Partial<Slide>) =>
+      textBodies(slideXml(await exportPresentationToPptx([slide(partial)], 'Deck', '#316049')))
+        .find((b) => bodyText(b).includes('Text'))
+        ?.match(/algn="(\w+)"/)?.[1];
+    // Title Klassisch and quote Sand centre; title Geteilt and quote Grün are left.
+    expect(await algnOf({ layout: 'title', title: 'Text', variant: 0 })).toBe('ctr');
+    expect(await algnOf({ layout: 'title', title: 'Text', variant: 1 })).toBe('l');
+    expect(await algnOf({ layout: 'quote', body: 'Text', variant: 1 })).toBe('ctr');
+    expect(await algnOf({ layout: 'quote', body: 'Text', variant: 0 })).toBe('l');
+  });
+
+  it('honours an explicit text alignment on title and quote slides', async () => {
+    const xmlOf = async (partial: Partial<Slide>) =>
+      slideXml(await exportPresentationToPptx([slide(partial)], 'Deck', '#316049'));
+    const title = await xmlOf({ layout: 'title', title: 'Text', variant: 0, textAlign: 'right' });
+    expect(textBodies(title).find((b) => bodyText(b).includes('Text'))).toContain('algn="r"');
+
+    // A right-set Grün quote drops the accent rule, as the deck CSS does.
+    const ruled = await xmlOf({ layout: 'quote', body: 'Text', variant: 0 });
+    const right = await xmlOf({ layout: 'quote', body: 'Text', variant: 0, textAlign: 'right' });
+    expect(textBodies(right).find((b) => bodyText(b).includes('Text'))).toContain('algn="r"');
+    expect(shapes(right).length).toBe(shapes(ruled).length - 1);
+  });
+
   it('does not auto-shrink code slides — the screen excludes them too', async () => {
     const buf = await exportPresentationToPptx(
       [slide({ layout: 'code', title: 'Beispiel', body: 'const x = 1;', codeLanguage: 'ts' })],
