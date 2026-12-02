@@ -101,7 +101,7 @@ export function makeTabelleAuswertenTool(): Tool {
   return tool({
     description: `Wertet die angehängte Tabelle (Excel/CSV) aus: erzeugt Python-Code und lässt ihn im Browser der Person rechnen. Liefert die Ausgabe (\`ergebnis\`), erzeugte Dateien und den Code.
 
-NUTZE WENN eine Antwort aus den Tabellendaten berechnet werden muss — jede Summe, jeder Durchschnitt, jede Zählung, Filterung, Sortierung, Datumslogik oder das Ausfüllen der Datei (\`modus: "ausfuellen"\`). Rechne NIE selbst aus dem Tabellentext und schreibe NIE einen Python-Block in die Antwort.
+NUTZE WENN eine Antwort aus den Tabellendaten berechnet werden muss — jede Summe, jeder Durchschnitt, jede Zählung, Filterung, Sortierung, Datumslogik, das Ausfüllen der Datei (\`modus: "ausfuellen"\`) oder eine neue Datei aus den Tabellendaten (Export, anderes Format wie eine Kalenderdatei .ics). Rechne NIE selbst aus dem Tabellentext und schreibe NIE einen Python-Block in die Antwort.
 
 Rufe es direkt auf — die Freigabe fragt das System selbst ab. Bitte nie im Text um Bestätigung und kündige den Aufruf nie nur an.
 
