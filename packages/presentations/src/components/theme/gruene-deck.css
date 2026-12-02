@@ -282,6 +282,32 @@
   padding-left: 0;
 }
 
+/* Explicit text alignment (slide.textAlign, title + quote only). Same
+ * specificity as the variant rules above and declared after them, so it wins;
+ * without the class the variant default stands. */
+.gruene-slide.layout-title.text-align-left,
+.gruene-slide.layout-quote.text-align-left {
+  align-items: flex-start;
+  text-align: left;
+}
+.gruene-slide.layout-title.text-align-center,
+.gruene-slide.layout-quote.text-align-center {
+  align-items: center;
+  text-align: center;
+}
+.gruene-slide.layout-title.text-align-right,
+.gruene-slide.layout-quote.text-align-right {
+  align-items: flex-end;
+  text-align: right;
+}
+/* The accent rule marks the left edge of a left-set quote; centred or right-set
+ * text would leave it hanging on its own. */
+.gruene-slide.layout-quote.text-align-center .gruene-slide__body,
+.gruene-slide.layout-quote.text-align-right .gruene-slide__body {
+  border-left: none;
+  padding-left: 0;
+}
+
 /* Content variants. v0 Liste = accent dot bullets (default). v1 Karten =
  * two-column cards. v2 Nummeriert = numbered accent circles. */
 .gruene-slide.layout-content.variant-1 .gruene-slide__body ul {
