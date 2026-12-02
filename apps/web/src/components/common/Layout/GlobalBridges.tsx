@@ -4,7 +4,7 @@ import { useLocation } from 'react-router-dom';
 import { useDesktopMenu } from '../../../hooks/useDesktopMenu';
 import { useNotificationSSE } from '../../../hooks/useNotificationSSE';
 import { useAuthStore } from '../../../stores/authStore';
-import { isEmbedded } from '../../../utils/platform';
+import { isEmbedded, isInlineEmbed } from '../../../utils/platform';
 
 // Lazy: das Widget zieht @dnd-kit (Launcher) und rendert nur für angemeldete Personen
 // mit aktivem Knopf — es gehört nicht in den Entry.
@@ -15,7 +15,7 @@ export function GlobalBridges() {
   const feedbackButton = useAuthStore((s) => s.user?.feedback_button ?? 'text');
   const { pathname } = useLocation();
   // The start page keeps its bottom edge for the composer; the launcher would sit
-  // on top of it and of „Neu erstellen".
+  // on top of it and of the „Neu erstellen" plus.
   const onStartPage = pathname === '/' || pathname === '/start' || pathname.startsWith('/start/');
 
   useDesktopMenu();
@@ -33,8 +33,9 @@ export function GlobalBridges() {
     }, [])
   );
 
-  // The floating launcher is draggable and sits over the embedded page.
-  if (isEmbedded()) return null;
+  // The floating launcher is draggable and sits over the embedded page. In the
+  // chat's artifact panel the outer page already shows its own launcher.
+  if (isEmbedded() || isInlineEmbed()) return null;
 
   if (!isAuthenticated || feedbackButton === 'off') return null;
 

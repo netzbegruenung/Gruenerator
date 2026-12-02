@@ -4,7 +4,7 @@ import { IMPORT_ACCEPT, routeForFile } from './routeForFile';
 
 describe('routeForFile', () => {
   it.each([
-    ['Antrag.PDF', { kind: 'document', presentation: false }],
+    ['Antrag.PDF', { kind: 'pdf' }],
     ['Rede.docx', { kind: 'document', presentation: false }],
     ['Folien.pptx', { kind: 'document', presentation: true }],
     ['notiz.md', { kind: 'document', presentation: false }],

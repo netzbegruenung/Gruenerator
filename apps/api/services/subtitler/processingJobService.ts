@@ -7,12 +7,12 @@
  * result the contract handler maps onto a `{ status, body }` response.
  */
 import fs from 'fs';
-import path, { dirname } from 'path';
-import { fileURLToPath } from 'url';
+import path from 'path';
 
 import { type ExportRequest, type ProcessRequest } from '@gruenerator/contracts';
 import { v4 as uuidv4 } from 'uuid';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { toJobError } from '../../utils/errors/index.js';
 import { createLogger } from '../../utils/logger.js';
 import { redisClient } from '../../utils/redis/index.js';
@@ -34,8 +34,6 @@ import {
 } from './tusService.js';
 import { getVideoMetadata } from './videoUploadService.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
 const fsPromises = fs.promises;
 const log = createLogger('subtitler-processing-job');
 const FONT_PATH = brandFontPath('GrueneTypeNeue-Regular.ttf');
@@ -215,7 +213,7 @@ export async function startSubtitledVideoExport(body: ExportRequest): Promise<St
     await checkFont();
     const metadata = await getVideoMetadata(inputPath);
     const fileStats = await fsPromises.stat(inputPath);
-    const outputDir = path.join(__dirname, '../../uploads/exports');
+    const outputDir = uploadsPath('exports');
     await fsPromises.mkdir(outputDir, { recursive: true });
     const outputPath = path.join(
       outputDir,

@@ -15,7 +15,8 @@
       "canvas",
       "sheets",
       "presentations",
-      "video"
+      "video",
+      "pdf"
     ],
     "typeLabels": {
       "board": "Board",

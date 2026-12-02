@@ -11,11 +11,11 @@
  * `getPostgresAndCheckMembership`, das getrashte Projekte gar nicht mehr sieht.
  */
 import fs from 'fs';
-import path, { dirname } from 'path';
-import { fileURLToPath } from 'url';
+import path from 'path';
 
 import { sql } from 'drizzle-orm';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { type GroupPostFileRow, type GroupRow } from '../../database/schema/groups.js';
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
@@ -35,10 +35,7 @@ import { deleteGroupPostFile } from './groupPosts.js';
 
 const log = createLogger('groupTrash');
 
-export const GROUP_AVATAR_DIR = path.join(
-  dirname(fileURLToPath(import.meta.url)),
-  '../../uploads/group-avatars'
-);
+export const GROUP_AVATAR_DIR = uploadsPath('group-avatars');
 
 export type GroupTrashResult = 'ok' | 'not_found' | 'forbidden' | 'system';
 

@@ -799,6 +799,7 @@ function switchThread(threadId: string | null, opts: { keepMentions: boolean }):
   // Same for a docked HTML/SVG artifact: activeArtifact is module-global,
   // so without this reset the old thread's artifact stays pinned in the new one.
   useArtifactLiveStore.getState().setActiveArtifact(null);
+  useArtifactLiveStore.getState().clearHistory();
   // Tabular files attached for the in-browser interpreter are session-
   // scoped too — an old thread's Excel/CSV must not leak into the new one.
   usePythonFileStore.getState().clear();

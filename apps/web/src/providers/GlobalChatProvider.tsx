@@ -3,14 +3,28 @@ import {
   TooltipProvider,
   preloadChatRuntime,
   requestThreadListReload,
+  type ArtifactShareTarget,
   type ChatConfig,
   type ChatVoice,
   type SharepicVariant,
 } from '@gruenerator/chat';
-import { type RoleRef } from '@gruenerator/contracts';
+import {
+  type CanvasSharepicOpsBody,
+  type RoleRef,
+  type SharepicQuickEditBody,
+} from '@gruenerator/contracts';
 import { ApiError, getContractsClient, type UnauthorizedInfo } from '@gruenerator/shared/api';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { handleUnauthorized } from '../components/utils/apiClient';
@@ -36,6 +50,10 @@ import { useAuthStore } from '../stores/authStore';
 import { getDesktopToken } from '../utils/desktopAuth';
 import { getDevBypassUserId } from '../utils/devBypassUser';
 import { isDesktopApp, resolveApiAssetUrl } from '../utils/platform';
+
+const ArtifactShareBridge = lazy(() =>
+  import('../features/chat/ArtifactShareBridge').then((m) => ({ default: m.ArtifactShareBridge }))
+);
 
 /**
  * Platform-aware fetch for the chat runtime (streaming endpoints).
@@ -270,6 +288,15 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
       },
       wolkeConnectUrl: '/settings/wolke',
       onOpenSourceDocument: requestChatSourceReader,
+      // The bridge is off the boot path (lazy below); a click before it mounted is a no-op.
+      openArtifactShare: (target: ArtifactShareTarget) =>
+        void import('../features/chat/ArtifactShareBridge').then((m) =>
+          m.requestArtifactShare(target)
+        ),
+      copyArtifactLink: (target: ArtifactShareTarget) =>
+        import('../features/chat/artifactLink').then((m) => m.copyArtifactLink(target)),
+      onCanvasDuplicated: (newCanvasId: string) =>
+        void import('../features/chat/artifactLink').then((m) => m.announceCanvasCopy(newCanvasId)),
       // Deferred past the plus menu's close, like the sidebar's settings rows:
       // closing menu and opening dialog would fight over Radix's focus lock.
       onOpenConnectorSettings: () =>
@@ -370,6 +397,13 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
             );
           });
       },
+      onOpenPdfInEditor: (args: { name: string; bytes: Blob | null; threadId: string | null }) => {
+        // Same popup rule as onEditImage: open the tab inside the click.
+        const tab = window.open('about:blank', '_blank');
+        return import('../features/docs/openPdfInEditor').then((m) =>
+          m.openChatPdfInTab(args, tab)
+        );
+      },
       saveSharepic: (variant: SharepicVariant, threadId: string) =>
         mintChatSharepic(variant, threadId).catch((err: unknown) => {
           // swallow-ok: the sharepic stays in the chat; „Im Studio öffnen" saves it later
@@ -424,6 +458,35 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
         if (result.status !== 200) return null;
         return { version: result.body.version, state: result.body.state };
       },
+      quickEditCreatorSharepic: async (
+        threadId: string,
+        variantId: string,
+        body: SharepicQuickEditBody
+      ) => {
+        const result = await getContractsClient().threads.quickEditSharepic({
+          params: { threadId, variantId },
+          body,
+        });
+        if (result.status === 200) return { ok: true as const, result: result.body };
+        const error = (result.body as { error?: string } | null)?.error;
+        return {
+          ok: false as const,
+          error: error ?? 'Die Änderung konnte nicht gespeichert werden.',
+        };
+      },
+      mintSharepicCanvas: mintChatSharepic,
+      applySharepicOps: async (canvasId: string, body: CanvasSharepicOpsBody) => {
+        const result = await getContractsClient().canvas.sharepicOps({
+          params: { id: canvasId },
+          body,
+        });
+        if (result.status === 200) return { ok: true as const, event: result.body };
+        const error = (result.body as { error?: string } | null)?.error;
+        return {
+          ok: false as const,
+          error: error ?? 'Die Änderung konnte nicht gespeichert werden.',
+        };
+      },
       onExportPdfLetterhead: requestPdfLetterheadExport,
       getPodcastUrl: (podcastSlug: string) => `/podcast/${podcastSlug}`,
       persistActiveRole: (role: RoleRef | null) => {
@@ -476,6 +539,9 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
         {children}
         <ChatPdfLetterheadExportHost />
         <ChatSourceReaderHost />
+        <Suspense fallback={null}>
+          <ArtifactShareBridge />
+        </Suspense>
       </TooltipProvider>
     </GrueneratorChatProvider>
   );

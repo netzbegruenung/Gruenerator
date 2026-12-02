@@ -6,12 +6,12 @@
 
 import fs from 'fs/promises';
 import path from 'path';
-import { fileURLToPath } from 'url';
 
 import { type SubtitleSegment } from '@gruenerator/contracts';
 import { toJobErrorStatus } from '@gruenerator/contracts';
 import { v4 as uuidv4 } from 'uuid';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { type VideoMetadata } from '../../routes/subtitler/types.js';
 import { toJobError } from '../../utils/errors/index.js';
 import { createLogger } from '../../utils/logger.js';
@@ -23,12 +23,9 @@ import { ffmpeg } from './ffmpegWrapper.js';
 import { calculateFontSizing } from './subtitleSizingService.js';
 import { probeVideoMetadata } from './videoMetadata.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
 const log = createLogger('export-service');
 
-const EXPORTS_DIR = path.join(__dirname, '../../uploads/exports');
+const EXPORTS_DIR = uploadsPath('exports');
 
 interface Project {
   id: string;

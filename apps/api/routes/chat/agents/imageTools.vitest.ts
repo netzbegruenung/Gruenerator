@@ -182,6 +182,7 @@ describe('turnImagesOf — Fotos aus früheren Nachrichten', () => {
     documentId: null,
     summary: null,
     hasFileData: true,
+    pdfFillable: false,
     createdAt: new Date(),
     ...over,
   });

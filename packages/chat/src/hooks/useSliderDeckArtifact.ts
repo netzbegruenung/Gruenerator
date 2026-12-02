@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 
-import { slideAltText } from '../lib/slideAltText';
 import { notifyError } from '../lib/notify';
+import { slideAltText } from '../lib/slideAltText';
 import { useChatConfigStore } from '../stores/chatConfigStore';
 import { useAgentStore } from '../stores/chatStore';
 import { useSharepicLiveStore } from '../stores/sharepicLiveStore';
@@ -9,6 +9,8 @@ import { useSharepicLiveStore } from '../stores/sharepicLiveStore';
 import { maybeUploadThumbnail, type SharepicVersionEntry } from './useSharepicArtifact';
 
 import type { SharepicVariant } from './useChatGraphStream';
+
+const THUMBNAIL_CONCURRENCY = 3;
 
 /**
  * Deck sibling of useSharepicArtifact: live rendering, slide pager, version
@@ -45,14 +47,27 @@ export function useSliderDeckArtifact(variant: SharepicVariant) {
   const slideCount = pages.length;
   const safeIndex = Math.min(selectedIndex, Math.max(0, slideCount - 1));
 
+  const [thumbnails, setThumbnails] = useState<Record<number, string>>({});
+
   useEffect(() => {
     epochRef.current += 1;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- thumbnails belong to one page epoch; cleared when pages change
+    setThumbnails({});
   }, [pages]);
+
+  // Unmount ends the current epoch so pending thumbnail workers stop.
+  useEffect(
+    () => () => {
+      epochRef.current += 1;
+    },
+    []
+  );
 
   const renderSlide = useCallback(
     async (index: number): Promise<string | null> => {
       const pageState = pages[index];
       if (!pageState) return null;
+      // Captured before the await: the key must belong to the epoch the render started in.
       const key = `${epochRef.current}:${index}`;
       const cached = renderCache.current.get(key);
       if (cached) return cached;
@@ -64,6 +79,29 @@ export function useSliderDeckArtifact(variant: SharepicVariant) {
     },
     [pages, variant.canvasType]
   );
+
+  const slideThumbnail = useCallback((index: number) => thumbnails[index] ?? null, [thumbnails]);
+
+  /** Renders every slide for the filmstrip, at most THUMBNAIL_CONCURRENCY at a time. */
+  const requestThumbnails = useCallback(() => {
+    const epoch = epochRef.current;
+    const total = pages.length;
+    let next = 0;
+    const worker = async () => {
+      while (next < total && epoch === epochRef.current) {
+        const index = next++;
+        try {
+          const dataUrl = await renderSlide(index);
+          if (dataUrl && epoch === epochRef.current) {
+            setThumbnails((prev) => ({ ...prev, [index]: dataUrl }));
+          }
+        } catch {
+          // a failed thumbnail just stays a numbered placeholder
+        }
+      }
+    };
+    for (let i = 0; i < Math.min(THUMBNAIL_CONCURRENCY, total); i++) void worker();
+  }, [pages, renderSlide]);
 
   // Render the selected slide (and re-render after chat edits / version steps).
   useEffect(() => {
@@ -236,9 +274,18 @@ export function useSliderDeckArtifact(variant: SharepicVariant) {
         initialProps: variant.initialProps,
         pages: headPages,
         ...(variant.label ? { label: variant.label } : {}),
+        ...(variant.altText ? { altText: variant.altText } : {}),
       });
     }
-  }, [variant.id, variant.canvasType, variant.initialProps, variant.label, canvasId, headPages]);
+  }, [
+    variant.id,
+    variant.canvasType,
+    variant.initialProps,
+    variant.label,
+    variant.altText,
+    canvasId,
+    headPages,
+  ]);
 
   const downloadZip = useCallback(async () => {
     const zip = useChatConfigStore.getState().downloadSharepicZip;
@@ -281,8 +328,11 @@ export function useSliderDeckArtifact(variant: SharepicVariant) {
     isExporting,
     canvasId,
     slideCount,
+    renderSlide,
     selectedIndex: safeIndex,
     selectSlide,
+    slideThumbnail,
+    requestThumbnails,
     headVersion,
     viewVersion,
     isActiveForChat,

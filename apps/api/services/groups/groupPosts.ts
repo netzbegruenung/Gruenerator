@@ -14,11 +14,11 @@
  * die Verfasser*in, löschen Verfasser*in oder Admins.
  */
 import fs from 'fs';
-import path, { dirname } from 'path';
-import { fileURLToPath } from 'url';
+import path from 'path';
 
 import { GROUP_POST_FILE_LIMIT, GROUP_POST_MAX } from '@gruenerator/contracts';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { isKnownAttachmentType, lookupMime } from '../../utils/fileAttachments.js';
 import { createLogger } from '../../utils/logger.js';
@@ -29,10 +29,9 @@ import { ARCHIVED_PROJECT_READ_ONLY } from './groupMembership.js';
 
 import type { PostgresService } from '../../database/services/PostgresService.js';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
 const log = createLogger('group-posts');
 
-export const GROUP_POST_DIR = path.join(__dirname, '../../uploads/group-posts');
+export const GROUP_POST_DIR = uploadsPath('group-posts');
 export const GROUP_POST_CONTENT_TYPE = 'group_post';
 
 void fs.promises.mkdir(GROUP_POST_DIR, { recursive: true }).catch((err: unknown) => {

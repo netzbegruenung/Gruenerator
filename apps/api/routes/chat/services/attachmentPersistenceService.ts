@@ -81,11 +81,13 @@ export interface ThreadAttachment {
    *  ein späterer Turn die Datei selbst wieder anfassen (Tabellen-Reload,
    *  `fill_pdf_form`, ein Foto für `bild_ansehen`/`edit_image`) — geschrieben
    *  wird die Spalte für tabellarische Anhänge, für Fotos bis 8 MB und für PDFs,
-   *  die `isFillablePdf` als Formular erkannt hat (attachmentProcessingService).
-   *  Ein PDF ohne Bytes ist damit ein PDF, von dem beim Upload feststand, dass
-   *  es kein ausfüllbares Formular ist; ein Foto ohne Bytes war zu groß oder
-   *  stammt von vor dem 20.11.2026. */
+   *  alle PDFs bis 8 MB (attachmentProcessingService). Ob ein PDF ein Formular
+   *  ist, steht NICHT hier, sondern in `pdfFillable`; ein Foto ohne Bytes war zu
+   *  groß oder stammt von vor dem 20.11.2026. */
   hasFileData: boolean;
+  /** PDFs: `isFillablePdf` hat beim Upload ein AcroForm gefunden. Das Urteil für
+   *  die Formularwerkzeuge — `hasFileData` sagt dazu nichts. */
+  pdfFillable: boolean;
   createdAt: Date;
 }
 
@@ -106,6 +108,8 @@ interface SaveAttachmentParams {
   /** Base64 raw bytes (tabular files only) — persisted so the in-browser pandas
    *  interpreter can be rehydrated after a thread reload. */
   fileData?: string;
+  /** PDFs only: the upload verdict that the file is a fillable form. */
+  pdfFillable?: boolean;
   /** Qdrant id when this file was ALREADY vectorized in this turn
    *  (`enrichContext`). Written straight into the row so nobody has to mint a
    *  second id for the same bytes afterwards. */
@@ -130,6 +134,7 @@ export async function saveThreadAttachment(params: SaveAttachmentParams): Promis
     pageCount,
     imageData,
     fileData,
+    pdfFillable,
     documentId,
   } = params;
 
@@ -143,8 +148,8 @@ export async function saveThreadAttachment(params: SaveAttachmentParams): Promis
   // injected AGAIN in full, and which paid for its own LLM summary.
   const result = await postgres.query(
     `INSERT INTO chat_thread_attachments
-     (thread_id, message_id, user_id, name, mime_type, size_bytes, is_image, extracted_text, page_count, file_data, document_id, content_hash)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+     (thread_id, message_id, user_id, name, mime_type, size_bytes, is_image, extracted_text, page_count, file_data, pdf_fillable, document_id, content_hash)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
      ON CONFLICT (thread_id, content_hash) WHERE thread_id IS NOT NULL AND content_hash IS NOT NULL
      DO NOTHING
      RETURNING id`,
@@ -159,6 +164,7 @@ export async function saveThreadAttachment(params: SaveAttachmentParams): Promis
       extractedText,
       pageCount ?? null,
       fileData ?? null,
+      pdfFillable ?? false,
       documentId ?? null,
       contentHash,
     ]
@@ -223,7 +229,7 @@ export async function getThreadAttachments(
 
   const result = await postgres.query(
     `SELECT id, name, mime_type, is_image, extracted_text, document_id, summary, created_at,
-            file_data IS NOT NULL AS has_file_data
+            file_data IS NOT NULL AS has_file_data, pdf_fillable
      FROM chat_thread_attachments
      WHERE thread_id = $1
      ORDER BY created_at DESC
@@ -240,6 +246,7 @@ export async function getThreadAttachments(
     documentId: row.document_id as string | null,
     summary: row.summary as string | null,
     hasFileData: row.has_file_data === true,
+    pdfFillable: row.pdf_fillable === true,
     createdAt: row.created_at as Date,
   }));
 
@@ -420,8 +427,9 @@ export async function embedThreadAttachmentForRag(params: {
  * thread access.
  *
  * `file_data` is NOT tabular-only any more — fillable PDFs are stored in the
- * same column for fill_pdf_form. Without the mimeType filter below they would
- * be staged into the Pyodide FS and fed to pandas.
+ * same column for fill_pdf_form, and photos too. The SQL keeps their (large)
+ * base64 out of the read; the mimeType filter below is the second line, because
+ * without it a PDF would be staged into the Pyodide FS and fed to pandas.
  */
 export async function getThreadTabularFiles(
   threadId: string
@@ -432,6 +440,7 @@ export async function getThreadTabularFiles(
     `SELECT name, mime_type, file_data
      FROM chat_thread_attachments
      WHERE thread_id = $1 AND file_data IS NOT NULL
+       AND mime_type <> 'application/pdf' AND is_image IS NOT TRUE
      ORDER BY created_at ASC`,
     [threadId]
   );
@@ -446,7 +455,8 @@ export async function getThreadTabularFiles(
 }
 
 /**
- * Raw bytes of a thread's fillable PDF attachments, for the PDF form tools on
+ * Raw bytes of a thread's fillable PDF attachments (`pdf_fillable`; plain PDFs
+ * keep their bytes too but are not returned), for the PDF form tools on
  * follow-up turns (the current turn still has them in `processedMeta`).
  * Ownership is enforced by user_id. Newest first: a re-uploaded form under the
  * same name should resolve to the latest version.
@@ -461,7 +471,7 @@ export async function getThreadPdfFiles(
     `SELECT name, file_data
      FROM chat_thread_attachments
      WHERE thread_id = $1 AND user_id = $2 AND file_data IS NOT NULL
-       AND mime_type = 'application/pdf'
+       AND mime_type = 'application/pdf' AND pdf_fillable = true
      ORDER BY created_at DESC`,
     [threadId, userId]
   );

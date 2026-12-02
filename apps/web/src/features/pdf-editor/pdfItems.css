@@ -1,0 +1,99 @@
+/* The frame itself must not swallow the pointer: the pdf.js text layer stays selectable under it. */
+.pdfe-overlay > .pdfe-overlay-frame {
+  pointer-events: none;
+}
+
+.pdfe-items {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pdfe-item {
+  position: absolute;
+  pointer-events: auto;
+}
+
+.pdfe-item[data-passive='true'] {
+  pointer-events: none;
+}
+
+.pdfe-item-body {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pdfe-item-hit {
+  all: unset;
+  position: absolute;
+  inset: 0;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  cursor: move;
+}
+
+.pdfe-item-hit:focus-visible,
+.pdfe-item[data-selected='true'] > .pdfe-item-hit {
+  outline: 2px solid var(--primary-600, #46962b);
+  outline-offset: 1px;
+}
+
+.pdfe-item-hit:focus-visible {
+  outline-offset: 3px;
+}
+
+.pdfe-item-text {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+  font-family: 'PT Sans', sans-serif;
+}
+
+.pdfe-item-edit {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+  font-family: 'PT Sans', sans-serif;
+  outline: 2px solid var(--primary-600, #46962b);
+  background: rgb(255 255 255 / 0.6);
+}
+
+.pdfe-handle {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border: 2px solid var(--primary-600, #46962b);
+  background: #fff;
+  border-radius: 2px;
+  touch-action: none;
+}
+
+.pdfe-remote-frame {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 2px;
+}
+
+.pdfe-item-hint {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 2px;
+  padding: 1px 6px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--grey-800, #333);
+  border-radius: 2px;
+}

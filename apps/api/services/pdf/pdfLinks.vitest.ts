@@ -11,7 +11,7 @@
  * Diese Datei prüft die drei Dinge, die eine Quelle benutzbar machen: das Ziel
  * ist da, es ist erreichbar, und es ist lesbar.
  */
-import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFString } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFString } from '@cantoo/pdf-lib';
 import { describe, expect, it, vi } from 'vitest';
 
 import { type PdfDocumentSpec } from './pdfDocument.js';

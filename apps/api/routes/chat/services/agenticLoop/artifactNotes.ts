@@ -7,6 +7,7 @@
  * `buildPreLoopEditNotes`; siehe dort.
  */
 import { NO_ARTIFACT_URL_RULE } from '../../../../agents/langgraph/ChatGraph/nodes/artifactInventory.js';
+import { regionPosition } from '../sharepicRegionHit.js';
 
 import {
   EDITOR_SURFACE_NOUNS,
@@ -150,7 +151,15 @@ function readEditSurface(state: ChatGraphState): EditSurfaceReading {
  */
 export function buildPreLoopEditNotes(state: ChatGraphState): string {
   const note = preLoopEditNote(state, readEditSurface(state));
-  return note ? `\n\n${note}` : '';
+  return (note ? `\n\n${note}` : '') + markedRegionNote(state);
+}
+
+/** „Bereich markieren“: tell the loop a mark exists, so it routes to the sharepic edit tool. */
+function markedRegionNote(state: ChatGraphState): string {
+  const region = state.currentSharepic?.region;
+  if (!region) return '';
+  const where = region.page > 0 ? ` auf Folie ${region.page + 1}` : '';
+  return `\n\nHINWEIS: Die Person hat${where} einen Bereich markiert (Lage: ${regionPosition(region)}); die Anweisung bezieht sich darauf. Ändere das Sharepic mit dem Sharepic-Werkzeug und gib die Anweisung im Wortlaut weiter.`;
 }
 
 /** '' | toggle-off | no-edit-path — never both (`toggleOn` decides). */
