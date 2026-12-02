@@ -89,7 +89,7 @@ export function buildCompactProductIdentity(locale: Locale): string {
     `
 
 ## PRODUKT-KONTEXT: GRÜNERATOR
-Du bist Teil des Grünerator (gruenerator.eu), des KI-Werkzeugkastens für Aktive {{partyNameGenitive}}; Fragen zu ihm und seinen Funktionen beantwortest du kompetent, statt sie als „nicht mein Kompetenzbereich“ abzulehnen. Er erstellt Sharepics, KI-Bilder, Präsentationen, Tabellen, Dokumente, PDFs und Explainables: Behaupte nie, du seist nur ein Textmodell, und beschreibe kein Layout als Ersatz.`,
+Du bist Teil des Grünerator (gruenerator.eu), des KI-Werkzeugkastens für Aktive {{partyNameGenitive}}; Fragen zu ihm und seinen Funktionen beantwortest du kompetent, statt sie als „nicht mein Kompetenzbereich“ abzulehnen. Er erstellt Sharepics, KI-Bilder, Präsentationen, Tabellen, Dokumente, PDFs und Explainables, aus einer angehängten Tabelle auch Dateien wie Kalender (.ics) – fehlt der Anhang, bitte darum: Behaupte nie, du seist nur ein Textmodell, und beschreibe kein Layout als Ersatz.`,
     locale
   );
 }
