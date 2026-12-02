@@ -19,9 +19,9 @@ describe('buildDocumentActions', () => {
     });
 
     expect(actions.slice(1, 4)).toEqual([
-      { id: 'docx', label: 'Als Word (.docx)' },
-      { id: 'cloud-microsoft', label: 'In OneDrive speichern' },
-      { id: 'cloud-google', label: 'In Google Drive speichern' },
+      { id: 'docx', label: 'Als Word (.docx)', group: 'save' },
+      { id: 'cloud-microsoft', label: 'In OneDrive speichern', group: 'save' },
+      { id: 'cloud-google', label: 'In Google Drive speichern', group: 'save' },
     ]);
   });
 
@@ -36,16 +36,16 @@ describe('buildDocumentActions', () => {
     });
 
     expect(actions.slice(2, 5)).toEqual([
-      { id: 'cloud-google', label: 'In Google Drive speichern' },
-      { id: 'send-microsoft-teams', label: 'In Teams ablegen …' },
-      { id: 'send-slack', label: 'In Slack posten …' },
+      { id: 'cloud-google', label: 'In Google Drive speichern', group: 'save' },
+      { id: 'send-microsoft-teams', label: 'In Teams ablegen …', group: 'save' },
+      { id: 'send-slack', label: 'In Slack posten …', group: 'save' },
     ]);
     expect(actions[5]?.id).toBe('pdf');
     const ids = actions.map((a) => a.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('offers the editor and both plain downloads by default', () => {
+  it('offers the editor, the documents and the two text files by default', () => {
     const ids = buildDocumentActions({
       hasLinkedDoc: false,
       canExportPdfLetterhead: false,
@@ -53,7 +53,45 @@ describe('buildDocumentActions', () => {
       canCreatePodcast: false,
     }).map((action) => action.id);
 
-    expect(ids).toEqual(['docs', 'docx', 'pdf']);
+    expect(ids).toEqual(['docs', 'docx', 'pdf', 'md', 'txt']);
+  });
+
+  it('offers one CSV per Markdown table, right after the text files', () => {
+    const base = {
+      hasLinkedDoc: false,
+      canExportPdfLetterhead: false,
+      canCreateExplainable: false,
+      canCreatePodcast: false,
+    };
+    expect(buildDocumentActions({ ...base, tableCount: 1 }).slice(-1)).toEqual([
+      { id: 'csv-0', label: 'Tabelle als CSV', group: 'more' },
+    ]);
+    expect(buildDocumentActions({ ...base, tableCount: 2 }).slice(-2)).toEqual([
+      { id: 'csv-0', label: 'Tabelle 1 als CSV', group: 'more' },
+      { id: 'csv-1', label: 'Tabelle 2 als CSV', group: 'more' },
+    ]);
+  });
+
+  it('keeps the first level short: rare formats go to „Weitere Formate“', () => {
+    const actions = buildDocumentActions({
+      hasLinkedDoc: false,
+      canExportPdfLetterhead: true,
+      canCreateExplainable: false,
+      canCreatePodcast: true,
+      canSaveAsRecipe: true,
+      tableCount: 1,
+    });
+    const inGroup = (group: string) => actions.filter((a) => a.group === group).map((a) => a.label);
+
+    expect(inGroup('edit')).toEqual(['Im Editor bearbeiten']);
+    expect(inGroup('save')).toEqual(['Als Word (.docx)', 'Als PDF']);
+    expect(inGroup('more')).toEqual([
+      'PDF mit Briefkopf …',
+      'Markdown (.md)',
+      'Text (.txt)',
+      'Tabelle als CSV',
+    ]);
+    expect(inGroup('reuse')).toEqual(['Als Podcast anhören', 'Als Rezept speichern']);
   });
 
   // Without an injected handler there is no dialog to choose an Absender in, so
@@ -66,7 +104,7 @@ describe('buildDocumentActions', () => {
       canCreatePodcast: false,
     }).map((action) => action.id);
 
-    expect(ids).toEqual(['docs', 'docx', 'pdf', 'pdf-letterhead']);
+    expect(ids).toEqual(['docs', 'docx', 'pdf', 'pdf-letterhead', 'md', 'txt']);
   });
 
   it('says "öffnen" once a document was created from this message', () => {
@@ -90,7 +128,11 @@ describe('buildDocumentActions', () => {
       canCreatePodcast: false,
     });
 
-    expect(actions.at(-1)).toEqual({ id: 'explainable', label: 'Als Explainable öffnen' });
+    expect(actions.at(-1)).toEqual({
+      id: 'explainable',
+      label: 'Als Explainable öffnen',
+      group: 'reuse',
+    });
   });
 
   it('offers the podcast last, only where the host has a player page', () => {
@@ -105,6 +147,8 @@ describe('buildDocumentActions', () => {
       'docs',
       'docx',
       'pdf',
+      'md',
+      'txt',
       'explainable',
       'podcast',
     ]);
@@ -131,6 +175,7 @@ describe('"Als Rezept speichern"', () => {
     expect(buildDocumentActions({ ...options, canSaveAsRecipe: true }).at(-1)).toEqual({
       id: 'recipe',
       label: 'Als Rezept speichern',
+      group: 'reuse',
     });
   });
 
