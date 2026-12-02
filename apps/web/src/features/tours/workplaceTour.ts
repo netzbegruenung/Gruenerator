@@ -81,7 +81,7 @@ export function startWorkplaceTour(navigate: NavigateFn, layout: StartLayout = '
       popover: {
         title: 'Arbeiten: Alles finden',
         description:
-          'Such hier nach deinen Dokumenten, Boards, Tabellen, Präsentationen und Werkzeugen. Neues legst du über „Neu erstellen“ an.',
+          'Such hier nach deinen Dokumenten, Boards, Tabellen, Präsentationen und Werkzeugen. Neues legst du über das Plus neben „Zuletzt“ an.',
         side: 'bottom',
         onPrevClick: crossTab(startTabLink('chat'), SEL.tabs, (drv) => drv.movePrevious()),
       },
