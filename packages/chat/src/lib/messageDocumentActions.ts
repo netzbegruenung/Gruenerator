@@ -18,6 +18,9 @@ export type DocumentActionId =
   | 'docx'
   | 'pdf'
   | 'pdf-letterhead'
+  | 'md'
+  | 'txt'
+  | `csv-${number}`
   | 'explainable'
   | 'podcast'
   | 'recipe'
@@ -63,6 +66,11 @@ export interface DocumentActionOptions {
    * channel or Slack channel), in display order.
    */
   sendTargets?: readonly ConnectorTargetProvider[];
+  /**
+   * Markdown tables in the answer; each can leave as its own CSV. Optional so
+   * callers that never offer it need not name it.
+   */
+  tableCount?: number;
 }
 
 /**
@@ -109,6 +117,7 @@ export function buildDocumentActions({
   canSaveAsRecipe = false,
   cloudTargets = [],
   sendTargets = [],
+  tableCount = 0,
 }: DocumentActionOptions): DocumentActionDescriptor[] {
   return [
     { id: 'docs', label: hasLinkedDoc ? 'Im Editor öffnen' : 'Im Editor bearbeiten' },
@@ -125,6 +134,12 @@ export function buildDocumentActions({
     ...(canExportPdfLetterhead
       ? [{ id: 'pdf-letterhead' as const, label: 'Als PDF mit Briefkopf …' }]
       : []),
+    { id: 'md', label: 'Als Markdown (.md)' },
+    { id: 'txt', label: 'Als Text (.txt)' },
+    ...Array.from({ length: tableCount }, (_, i) => ({
+      id: `csv-${i}` as const,
+      label: tableCount === 1 ? 'Tabelle als CSV' : `Tabelle ${i + 1} als CSV`,
+    })),
     ...(canCreateExplainable
       ? [{ id: 'explainable' as const, label: 'Als Explainable öffnen' }]
       : []),

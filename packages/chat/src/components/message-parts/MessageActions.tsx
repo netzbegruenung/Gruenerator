@@ -13,7 +13,10 @@ import {
 import { getContractsClient } from '@gruenerator/shared/api';
 import {
   slugifyName,
+  markdownTables,
+  markdownToPlainText,
   sourceLinksToCitations,
+  toCsv,
   withSourcesMarkdown,
 } from '@gruenerator/shared/utils';
 import {
@@ -109,6 +112,7 @@ export const MessageActions = memo(function MessageActions({
   // Editor and PDF leave as a document of their own; Word gets its source list
   // from the server (`chatMessageExport`), copy and TTS get none.
   const documentContent = withSourcesMarkdown(exportContent, metadata?.citations);
+  const tables = markdownTables(content);
   const isCompact = useChatDensity() === 'compact';
   const readOnly = useReadonlyMode();
   const canReload = useAuiState((s) => s.thread.capabilities.reload);
@@ -173,6 +177,29 @@ export const MessageActions = memo(function MessageActions({
       console.error('Export error:', error);
       notifyError('Export fehlgeschlagen', 'Die Nachricht konnte nicht heruntergeladen werden.');
     }
+  };
+
+  /**
+   * Text files are built here, not on the server: the answer is already
+   * Markdown. Both carry the source list, as Word does — a file outlives the
+   * chat it came from.
+   */
+  const downloadText = (format: 'md' | 'txt') => {
+    const markdown = withSourcesMarkdown(content, metadata?.citations);
+    const body = format === 'md' ? markdown : markdownToPlainText(markdown);
+    const type = format === 'md' ? 'text/markdown;charset=utf-8' : 'text/plain;charset=utf-8';
+    return downloadBlob(new Blob([body], { type }), `${messageTitle(content)}.${format}`);
+  };
+
+  const downloadTableCsv = (index: number) => {
+    const table = tables[index];
+    if (!table) return Promise.resolve();
+    const name =
+      tables.length === 1 ? messageTitle(content) : `${messageTitle(content)} ${index + 1}`;
+    return downloadBlob(
+      new Blob([toCsv(table)], { type: 'text/csv;charset=utf-8' }),
+      `${name}.csv`
+    );
   };
 
   const handleExportToCloud = async (provider: CloudExportProvider) => {
@@ -362,13 +389,16 @@ export const MessageActions = memo(function MessageActions({
     }),
     cloudTargets,
     sendTargets,
+    tableCount: tables.length,
   });
 
-  const documentActionUi: Record<DocumentActionId, DocumentActionUi> = {
+  const documentActionUi: Record<Exclude<DocumentActionId, `csv-${number}`>, DocumentActionUi> = {
     docs: { icon: <SquarePen className="h-3.5 w-3.5" />, run: handleEditInDocs },
     docx: { icon: <FileText className="h-3.5 w-3.5" />, run: handleExportDocx },
     pdf: { icon: <FileDown className="h-3.5 w-3.5" />, run: handleExportPdf },
     'pdf-letterhead': { icon: <Mail className="h-3.5 w-3.5" />, run: handleExportPdfLetterhead },
+    md: { icon: <FileText className="h-3.5 w-3.5" />, run: () => downloadText('md') },
+    txt: { icon: <FileText className="h-3.5 w-3.5" />, run: () => downloadText('txt') },
     explainable: { icon: <Lightbulb className="h-3.5 w-3.5" />, run: handleCreateExplainable },
     podcast: { icon: <Headphones className="h-3.5 w-3.5" />, run: handleCreatePodcast },
     recipe: {
@@ -394,6 +424,15 @@ export const MessageActions = memo(function MessageActions({
     },
   };
 
+  /** One CSV entry per table — their ids carry the table's index. */
+  const actionUi = (id: DocumentActionId): DocumentActionUi =>
+    id.startsWith('csv-')
+      ? {
+          icon: <FileDown className="h-3.5 w-3.5" />,
+          run: () => downloadTableCsv(Number(id.slice(4))),
+        }
+      : documentActionUi[id as Exclude<DocumentActionId, `csv-${number}`>];
+
   /**
    * One action at a time. Each leaves the chat (download, new tab, dialog),
    * so a second one started underneath the first would land on top of it with
@@ -403,7 +442,9 @@ export const MessageActions = memo(function MessageActions({
     if (busy) return;
     setMenuOpen(false);
     setBusy(id);
-    void documentActionUi[id].run().finally(() => setBusy(null));
+    void actionUi(id)
+      .run()
+      .finally(() => setBusy(null));
   };
 
   return (
@@ -452,7 +493,7 @@ export const MessageActions = memo(function MessageActions({
             disabled={Boolean(busy)}
             onSelect={() => runDocumentAction(action.id)}
           >
-            {documentActionUi[action.id].icon}
+            {actionUi(action.id).icon}
             {action.label}
           </DropdownMenuItem>
         ))}
@@ -461,7 +502,7 @@ export const MessageActions = memo(function MessageActions({
             {documentActions.map((action) => (
               <ResponsiveMenuItem
                 key={action.id}
-                icon={documentActionUi[action.id].icon}
+                icon={actionUi(action.id).icon}
                 disabled={Boolean(busy)}
                 onClick={() => runDocumentAction(action.id)}
               >

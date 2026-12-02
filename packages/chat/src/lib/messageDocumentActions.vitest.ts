@@ -45,7 +45,7 @@ describe('buildDocumentActions', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('offers the editor and both plain downloads by default', () => {
+  it('offers the editor, the documents and the two text files by default', () => {
     const ids = buildDocumentActions({
       hasLinkedDoc: false,
       canExportPdfLetterhead: false,
@@ -53,7 +53,23 @@ describe('buildDocumentActions', () => {
       canCreatePodcast: false,
     }).map((action) => action.id);
 
-    expect(ids).toEqual(['docs', 'docx', 'pdf']);
+    expect(ids).toEqual(['docs', 'docx', 'pdf', 'md', 'txt']);
+  });
+
+  it('offers one CSV per Markdown table, right after the text files', () => {
+    const base = {
+      hasLinkedDoc: false,
+      canExportPdfLetterhead: false,
+      canCreateExplainable: false,
+      canCreatePodcast: false,
+    };
+    expect(buildDocumentActions({ ...base, tableCount: 1 }).slice(-1)).toEqual([
+      { id: 'csv-0', label: 'Tabelle als CSV' },
+    ]);
+    expect(buildDocumentActions({ ...base, tableCount: 2 }).slice(-2)).toEqual([
+      { id: 'csv-0', label: 'Tabelle 1 als CSV' },
+      { id: 'csv-1', label: 'Tabelle 2 als CSV' },
+    ]);
   });
 
   // Without an injected handler there is no dialog to choose an Absender in, so
@@ -66,7 +82,7 @@ describe('buildDocumentActions', () => {
       canCreatePodcast: false,
     }).map((action) => action.id);
 
-    expect(ids).toEqual(['docs', 'docx', 'pdf', 'pdf-letterhead']);
+    expect(ids).toEqual(['docs', 'docx', 'pdf', 'pdf-letterhead', 'md', 'txt']);
   });
 
   it('says "öffnen" once a document was created from this message', () => {
@@ -105,6 +121,8 @@ describe('buildDocumentActions', () => {
       'docs',
       'docx',
       'pdf',
+      'md',
+      'txt',
       'explainable',
       'podcast',
     ]);
