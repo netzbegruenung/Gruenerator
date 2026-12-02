@@ -18,14 +18,14 @@
   },
   "dependencies": {
     "@ggraphic/collab": "0.1.0-alpha.1",
-    "@hocuspocus/provider": "^4.7.1",
+    "@hocuspocus/provider": "^4.9.0",
     "y-indexeddb": "^9.0.12",
     "yjs": "^13.6.33"
   },
   "devDependencies": {
     "@types/react": "19.3.0",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "peerDependencies": {
     "react": "^19.0.0"
