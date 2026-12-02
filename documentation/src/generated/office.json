@@ -704,6 +704,11 @@
             "name": "fontSize",
             "optional": true,
             "doc": "Font-size preset; omitted or 'auto' creates the slide on auto-fit."
+          },
+          {
+            "name": "textAlign",
+            "optional": true,
+            "doc": "Text alignment (title/quote only); omitted or 'auto' leaves it to the variant."
           }
         ]
       },
@@ -765,6 +770,11 @@
             "name": "fontSize",
             "optional": true,
             "doc": "Font-size preset. 'auto' resets the slide to auto-fit — an explicit literal because null means \"no change\" under patch semantics."
+          },
+          {
+            "name": "textAlign",
+            "optional": true,
+            "doc": "Text alignment (title and quote slides only). 'auto' hands it back to the variant — an explicit literal because null means \"no change\"."
           }
         ]
       },
