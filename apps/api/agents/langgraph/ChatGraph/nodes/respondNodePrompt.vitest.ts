@@ -529,6 +529,15 @@ const GOLDEN_CASES: readonly Case[] = [
     name: 'direct mit verbotener artefakt-aktion',
     state: makeState({ intent: 'direct', forbiddenArtifactAction: 'edit_document' } as never),
   },
+  {
+    // „Mach daraus eine txt-Datei" sagte keins der alten Torwörter; ohne den
+    // Hinweis aufs Dokument-Menü kam „Ich kann keine Dateien schreiben".
+    name: 'direct mit dateiwunsch txt',
+    state: makeState({
+      intent: 'direct',
+      messages: [{ role: 'user', content: 'Mach mir daraus eine txt' }],
+    } as never),
+  },
   { name: 'komplexe frage', state: makeState({ complexity: 'complex' } as never) },
   { name: 'aktives rezept (system)', state: makeState({ activeSkillMention: 'instagram' }) },
   {

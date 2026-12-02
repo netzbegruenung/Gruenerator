@@ -43,6 +43,7 @@ import {
 import { EditorTopBar } from '@gruenerator/shared/components/EditorTopBar';
 import { useIsTouchDevice, useMediaQuery } from '@gruenerator/shared/hooks';
 import { hasNativeHost } from '@gruenerator/shared/platform';
+import { markdownToPlainText } from '@gruenerator/shared/utils';
 import { Fab, Skeleton, useIsMobile, useScreenCornerReservation } from '@gruenerator/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -476,6 +477,44 @@ function EditorContent() {
 
   const handleExportPDF = useCallback(() => void runPdfExport(), [runPdfExport]);
 
+  const handleExportODT = useCallback(async () => {
+    if (!docData || !editor) return;
+    if (exportBlockedBySuggestions()) return;
+    try {
+      const { createOdtExporter } = await import('./documentExporters');
+      const exporter = createOdtExporter();
+      const blob = await exporter.toODTDocument(editor.document);
+      await downloadBlob(blob, `${docData.title || 'Dokument'}.odt`);
+      setShowActionsMenu(false);
+    } catch (error) {
+      console.error('ODT export failed:', error);
+      void import('sonner').then(({ toast }) => toast.error('ODT-Export fehlgeschlagen'));
+    }
+  }, [docData, editor, exportBlockedBySuggestions]);
+
+  /**
+   * Markdown is BlockNote's own serialisation (the one Slack already gets);
+   * text is that Markdown without its markup, the same conversion the chat's
+   * answer menu uses.
+   */
+  const handleExportText = useCallback(
+    async (format: 'md' | 'txt') => {
+      if (!docData || !editor) return;
+      if (exportBlockedBySuggestions()) return;
+      try {
+        const markdown = editor.blocksToMarkdownLossy(editor.document);
+        const body = format === 'md' ? markdown : markdownToPlainText(markdown);
+        const type = format === 'md' ? 'text/markdown;charset=utf-8' : 'text/plain;charset=utf-8';
+        await downloadBlob(new Blob([body], { type }), `${docData.title || 'Dokument'}.${format}`);
+        setShowActionsMenu(false);
+      } catch (error) {
+        console.error(`${format} export failed:`, error);
+        void import('sonner').then(({ toast }) => toast.error('Export fehlgeschlagen'));
+      }
+    },
+    [docData, editor, exportBlockedBySuggestions]
+  );
+
   // Docked in the chat panel: its „Exportieren“ menu commands this editor, since
   // docx/pdf are built from the live editor, not by the server. runPdfExport
   // needs no user gesture, so the command can call it directly.
@@ -488,6 +527,9 @@ function EditorContent() {
     {
       docx: editorReadyForExport ? handleExport : null,
       pdf: editorReadyForExport ? () => runPdfExport() : null,
+      odt: editorReadyForExport ? handleExportODT : null,
+      md: editorReadyForExport ? () => handleExportText('md') : null,
+      txt: editorReadyForExport ? () => handleExportText('txt') : null,
     },
     () => void queryClient.invalidateQueries({ queryKey: ['document', id] }),
     (passages) => {
@@ -547,21 +589,6 @@ function EditorContent() {
     },
     [runWithChoice]
   );
-
-  const handleExportODT = useCallback(async () => {
-    if (!docData || !editor) return;
-    if (exportBlockedBySuggestions()) return;
-    try {
-      const { createOdtExporter } = await import('./documentExporters');
-      const exporter = createOdtExporter();
-      const blob = await exporter.toODTDocument(editor.document);
-      await downloadBlob(blob, `${docData.title || 'Dokument'}.odt`);
-      setShowActionsMenu(false);
-    } catch (error) {
-      console.error('ODT export failed:', error);
-      void import('sonner').then(({ toast }) => toast.error('ODT-Export fehlgeschlagen'));
-    }
-  }, [docData, editor, exportBlockedBySuggestions]);
 
   // Fetched when the export submenu opens: a drive connected in the settings
   // since the page loaded shows up without a reload.
@@ -692,6 +719,16 @@ function EditorContent() {
             },
           ]),
       { id: 'export-odt', label: 'Als ODT herunterladen', run: () => void handleExportODT() },
+      {
+        id: 'export-md',
+        label: 'Als Markdown herunterladen',
+        run: () => void handleExportText('md'),
+      },
+      {
+        id: 'export-txt',
+        label: 'Als Text herunterladen',
+        run: () => void handleExportText('txt'),
+      },
     ],
   });
 
@@ -1056,6 +1093,18 @@ function EditorContent() {
                           onClick={handleExportODT}
                         >
                           Als ODT (.odt)
+                        </button>
+                        <button
+                          className="flex items-center gap-2.5 w-full py-2 max-sm:min-h-11 px-3 text-[0.8125rem] text-foreground bg-transparent border-none rounded-lg cursor-pointer text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10 [&_svg]:w-4 [&_svg]:h-4 [&_svg]:text-grey-500"
+                          onClick={() => void handleExportText('md')}
+                        >
+                          Als Markdown (.md)
+                        </button>
+                        <button
+                          className="flex items-center gap-2.5 w-full py-2 max-sm:min-h-11 px-3 text-[0.8125rem] text-foreground bg-transparent border-none rounded-lg cursor-pointer text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10 [&_svg]:w-4 [&_svg]:h-4 [&_svg]:text-grey-500"
+                          onClick={() => void handleExportText('txt')}
+                        >
+                          Als Text (.txt)
                         </button>
                         {cloudTargets.map((provider) => (
                           <button
