@@ -16,8 +16,8 @@ import { MIN_RECENT_FOR_IDEA, countWord, dueLabel } from './composeBriefing.js';
 import { BRIEFING_LANE, BRIEFING_MODEL } from './model.js';
 import { berlinDay, weekdayOf } from './time.js';
 
-import type { BriefingInputs, PersonalLines } from './types.js';
 import type { StructuredValidation } from '../ai/structuredParsing.js';
+import type { BriefingInputs, PersonalLines } from './types.js';
 
 const log = createLogger('briefing:personal');
 
@@ -145,6 +145,9 @@ export function validatePersonalLines(
   if (ctx.allowIdea) {
     recap = d.recap?.trim() || null;
     ideas = cleanList(d.ideas, MAX_IDEAS);
+    // Gemma füllt manchmal nur `suggestions` und lässt `ideas` weg (live 30.11.2026).
+    // Die Aufträge taugen auch als Fortsetzung von ideasLead — das erspart einen Retry.
+    if (ideas.length === 0) ideas = cleanList(d.suggestions, MAX_IDEAS);
     if (!recap)
       return {
         ok: false,
