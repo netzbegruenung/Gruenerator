@@ -114,7 +114,9 @@ describe('LegalPanel', () => {
   it('shows the German hint for de-DE and the Austrian one for de-AT', () => {
     setup();
     expect(
-      screen.getByText('Pflichtangaben nach § 5 DDG. Sie stehen im Impressum deiner Website.')
+      screen.getByText(
+        'Pflichtangaben nach § 5 DDG. Sie stehen im Impressum deiner Website. Ob sie für deine Lage vollständig sind, können wir nicht prüfen.'
+      )
     ).toBeInTheDocument();
   });
 
@@ -123,7 +125,7 @@ describe('LegalPanel', () => {
     setup();
     expect(
       screen.getByText(
-        'Pflichtangaben nach § 5 ECG und § 25 MedienG. Sie stehen im Impressum deiner Website.'
+        'Pflichtangaben nach § 5 ECG und § 25 MedienG. Sie stehen im Impressum deiner Website. Ob sie für deine Lage vollständig sind, können wir nicht prüfen.'
       )
     ).toBeInTheDocument();
     expect(screen.queryByText(/DDG/)).toBeNull();
