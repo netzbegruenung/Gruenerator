@@ -540,7 +540,7 @@ function chunkOverlap(joined: string, next: string): number {
  * Die Offsets zeigen in diesen Text; die Nutzlast-Offsets zeigen ins Original
  * und gelten hier NICHT. Ohne erkannte Überlappung trennt eine Leerzeile.
  */
-export function joinChunks(chunks: DocumentChunkItem[]): {
+export function joinChunks(chunks: readonly DocumentChunkItem[]): {
   text: string;
   chunkMap: ChunkLocator[];
 } {
@@ -566,6 +566,21 @@ export function joinChunks(chunks: DocumentChunkItem[]): {
     };
   });
   return { text, chunkMap };
+}
+
+/**
+ * Der Lesetext einer Quelle: das gespeicherte Original, wo es eins gibt, sonst
+ * die Verkettung der Chunks — samt Offsets jedes Chunks im gewählten Text.
+ * Eine Regel für die Lese-Werkzeuge und die Zitat-Seitenleiste.
+ */
+export function composeSourceText(
+  original: string | null,
+  chunks: DocumentChunkItem[]
+): { text: string; fromOriginal: boolean; chunkMap: ChunkLocator[] } {
+  if (original?.trim()) {
+    return { text: original, fromOriginal: true, chunkMap: locateInOriginal(original, chunks) };
+  }
+  return { ...joinChunks(chunks), fromOriginal: false };
 }
 
 /** Der Fehlertext von `getDocumentChunks` für eine Quelle ohne Chunks. */
@@ -594,16 +609,13 @@ export async function readSourceText(
     deps.documentService.getDocumentChunks(input.ownerUserId, input.sourceId),
   ]);
   const chunks = chunksOrThrow(chunkResult);
-  const original = rows[0]?.markdown_content ?? '';
-  if (original.trim()) {
-    return {
-      text: original,
-      origin: 'original',
-      chunkMap: locateInOriginal(original, chunks),
-      chunks,
-    };
-  }
-  return { ...joinChunks(chunks), origin: 'chunks', chunks };
+  const composed = composeSourceText(rows[0]?.markdown_content ?? null, chunks);
+  return {
+    text: composed.text,
+    origin: composed.fromOriginal ? 'original' : 'chunks',
+    chunkMap: composed.chunkMap,
+    chunks,
+  };
 }
 
 export interface SourceSlice {
