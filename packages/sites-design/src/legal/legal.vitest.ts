@@ -32,4 +32,20 @@ describe('legal templates', () => {
     expect(JSON.stringify([impressumAt, datenschutzAt])).not.toMatch(/DDG|MStV/);
     expect(JSON.stringify([impressumDe, datenschutzDe])).not.toMatch(/ECG|MedienG|DSG\b/);
   });
+  it('every privacy policy explains hosting, embeds and rights in text, not only as open points', () =>
+    [datenschutzDe, datenschutzAt].forEach((t) =>
+      [
+        'Hosting und Server-Protokolle',
+        'Eingebettete Inhalte von Instagram',
+        'Deine Rechte',
+      ].forEach((heading) =>
+        expect(
+          t.sections.find((s) => s.heading === heading)?.blocks.some((b) => b.kind === 'text')
+        ).toBe(true)
+      )
+    ));
+  it('the Austrian privacy policy names the Datenschutzbehörde, the German one does not', () => {
+    expect(JSON.stringify(datenschutzAt)).toContain('Österreichischen Datenschutzbehörde');
+    expect(JSON.stringify(datenschutzDe)).not.toContain('Datenschutzbehörde');
+  });
 });

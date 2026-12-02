@@ -1,7 +1,7 @@
 // DRAFT: this text awaits legal sign-off (spec "Offen" point 2).
 // `status` flips to 'approved' only with that sign-off.
 
-import { type LegalTemplate } from './types.js';
+import { type LegalSection, type LegalTemplate } from './types.js';
 
 export const impressumDe: LegalTemplate = {
   status: 'draft',
@@ -39,41 +39,70 @@ export const datenschutzDe: LegalTemplate = {
       heading: 'Hosting und Server-Protokolle',
       blocks: [
         {
-          kind: 'pending',
-          note: 'Betreiber, Speicherort und Speicherdauer der Server-Protokolle.',
+          kind: 'text',
+          text: 'Diese Website wird mit dem Grünerator erstellt und auf dessen Servern bereitgestellt. Den Betreiber und seine Datenschutzerklärung findest du unter gruenerator.eu/datenschutz. Das Hosting erfolgt durch die Hetzner Online GmbH in Deutschland.',
         },
-      ],
-    },
-    {
-      heading: 'Schriften und Bilder',
-      blocks: [
+        {
+          kind: 'text',
+          text: 'Beim Aufruf verarbeitet der Server technisch notwendige Daten: IP-Adresse, Zeitpunkt, aufgerufene Seite und Browsertyp. Das dient der Auslieferung der Website und ihrem sicheren Betrieb. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO. Die Server-Protokolle werden nach 7 Tagen gelöscht.',
+        },
         {
           kind: 'pending',
-          note: 'Woher Schriften und Bilder geladen werden und ob dabei Daten übertragen werden.',
+          note: 'Ob der Betreiber des Grünerators dabei als Auftragsverarbeiter (Art. 28 DSGVO) oder als eigener Verantwortlicher handelt.',
         },
       ],
     },
     {
-      heading: 'Eingebettete Inhalte von Instagram',
+      heading: 'Schriften, Bilder und Cookies',
       blocks: [
         {
           kind: 'text',
-          text: 'Inhalte von Instagram werden erst nach einem Klick auf „Instagram-Inhalte laden" geladen. Vorher besteht keine Verbindung zu Instagram. Wer „Meine Auswahl für diesen Browser merken" wählt, dessen Entscheidung speichert der Browser lokal.',
+          text: 'Schriften, Bilder und Gestaltung lädt diese Website ausschließlich von ihrer eigenen Adresse. Beim Aufruf wird keine Verbindung zu anderen Anbietern aufgebaut. Die Website setzt keine Cookies und misst keine Reichweite.',
         },
+      ],
+    },
+    instagramSection(
+      'Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO, § 25 Abs. 1 TDDDG).'
+    ),
+    {
+      heading: 'Meldungen',
+      blocks: [
         {
-          kind: 'pending',
-          note: 'Rechtsgrundlage und Angaben zur Verarbeitung durch Meta Platforms Ireland Ltd.',
+          kind: 'text',
+          text: 'Wenn du diese Website über „Seite melden" per E-Mail meldest, erhält der Betreiber des Grünerators deine E-Mail-Adresse und deine Nachricht. Er nutzt sie nur, um die Meldung zu prüfen (Art. 6 Abs. 1 lit. f DSGVO).',
         },
       ],
     },
     {
-      heading: 'Rechte der betroffenen Personen',
+      heading: 'Deine Rechte',
       blocks: [
         {
-          kind: 'pending',
-          note: 'Rechte nach Art. 15 bis 21 DSGVO und das Beschwerderecht bei einer Aufsichtsbehörde.',
+          kind: 'text',
+          text: 'Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch (Art. 15 bis 21 DSGVO). Eine Einwilligung kannst du jederzeit für die Zukunft widerrufen. Außerdem kannst du dich bei einer Datenschutz-Aufsichtsbehörde beschweren (Art. 77 DSGVO), etwa der deines Bundeslandes.',
         },
       ],
     },
   ],
 };
+
+/** Instagram section; only the legal-basis sentence differs between DE and AT. */
+export function instagramSection(legalBasis: string): LegalSection {
+  return {
+    heading: 'Eingebettete Inhalte von Instagram',
+    blocks: [
+      {
+        kind: 'text',
+        text: 'Inhalte von Instagram werden erst nach einem Klick auf „Instagram-Inhalte laden" geladen. Vorher besteht keine Verbindung zu Instagram. Nach dem Klick verbindet sich dein Browser mit Instagram, einem Dienst der Meta Platforms Ireland Ltd. in Dublin. Meta erhält dabei unter anderem deine IP-Adresse und kann Cookies setzen. Eine Übermittlung an die Meta Platforms, Inc. in den USA ist möglich.',
+      },
+      { kind: 'text', text: legalBasis },
+      {
+        kind: 'pending',
+        note: 'Grundlage der Übermittlung in die USA (Art. 44 ff. DSGVO).',
+      },
+      {
+        kind: 'text',
+        text: 'Wer „Meine Auswahl für diesen Browser merken" wählt, dessen Browser speichert die Entscheidung mit Zeitpunkt im lokalen Speicher (Eintrag „gruenerator-sites-embed-consent"). Du widerrufst sie, indem du die Website-Daten dieser Seite in deinem Browser löschst.',
+      },
+    ],
+  };
+}
