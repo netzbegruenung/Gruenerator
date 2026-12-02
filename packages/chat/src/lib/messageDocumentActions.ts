@@ -27,9 +27,17 @@ export type DocumentActionId =
   | `cloud-${CloudExportProvider}`
   | `send-${ConnectorTargetProvider}`;
 
+/**
+ * Where an entry sits in the menu. `more` is the „Weitere Formate“ submenu:
+ * formats few people pick, kept out of the first level so it stays short
+ * enough to scan (nine flat entries with four identical icons did not).
+ */
+export type DocumentActionGroup = 'edit' | 'save' | 'more' | 'reuse';
+
 export interface DocumentActionDescriptor {
   id: DocumentActionId;
   label: string;
+  group: DocumentActionGroup;
 }
 
 export interface DocumentActionOptions {
@@ -120,31 +128,43 @@ export function buildDocumentActions({
   tableCount = 0,
 }: DocumentActionOptions): DocumentActionDescriptor[] {
   return [
-    { id: 'docs', label: hasLinkedDoc ? 'Im Editor öffnen' : 'Im Editor bearbeiten' },
-    { id: 'docx', label: 'Als Word (.docx)' },
+    {
+      id: 'docs',
+      label: hasLinkedDoc ? 'Im Editor öffnen' : 'Im Editor bearbeiten',
+      group: 'edit',
+    },
+    { id: 'docx', label: 'Als Word (.docx)', group: 'save' },
     ...cloudTargets.map((provider) => ({
       id: `cloud-${provider}` as const,
       label: CLOUD_EXPORT_LABELS[provider],
+      group: 'save' as const,
     })),
     ...sendTargets.map((provider) => ({
       id: `send-${provider}` as const,
       label: CONNECTOR_SEND_LABELS[provider],
+      group: 'save' as const,
     })),
-    { id: 'pdf', label: 'Als PDF' },
+    { id: 'pdf', label: 'Als PDF', group: 'save' },
+    // Inside „Weitere Formate“ the „Als“ is said by the submenu already.
     ...(canExportPdfLetterhead
-      ? [{ id: 'pdf-letterhead' as const, label: 'Als PDF mit Briefkopf …' }]
+      ? [{ id: 'pdf-letterhead' as const, label: 'PDF mit Briefkopf …', group: 'more' as const }]
       : []),
-    { id: 'md', label: 'Als Markdown (.md)' },
-    { id: 'txt', label: 'Als Text (.txt)' },
+    { id: 'md', label: 'Markdown (.md)', group: 'more' },
+    { id: 'txt', label: 'Text (.txt)', group: 'more' },
     ...Array.from({ length: tableCount }, (_, i) => ({
       id: `csv-${i}` as const,
       label: tableCount === 1 ? 'Tabelle als CSV' : `Tabelle ${i + 1} als CSV`,
+      group: 'more' as const,
     })),
     ...(canCreateExplainable
-      ? [{ id: 'explainable' as const, label: 'Als Explainable öffnen' }]
+      ? [{ id: 'explainable' as const, label: 'Als Explainable öffnen', group: 'reuse' as const }]
       : []),
-    ...(canCreatePodcast ? [{ id: 'podcast' as const, label: 'Als Podcast anhören' }] : []),
-    ...(canSaveAsRecipe ? [{ id: 'recipe' as const, label: 'Als Rezept speichern' }] : []),
+    ...(canCreatePodcast
+      ? [{ id: 'podcast' as const, label: 'Als Podcast anhören', group: 'reuse' as const }]
+      : []),
+    ...(canSaveAsRecipe
+      ? [{ id: 'recipe' as const, label: 'Als Rezept speichern', group: 'reuse' as const }]
+      : []),
   ];
 }
 
