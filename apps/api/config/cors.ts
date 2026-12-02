@@ -112,6 +112,11 @@ export function createCorsOptions(allowedOrigins: string[]): CorsOptions {
       'Accept-Ranges',
       'Content-Length',
       'Content-Type',
+      // PDF-Editor export warnings
+      'X-Skipped-Unconfirmed',
+      'X-Skipped-Fields',
+      'X-Dropped-Chars',
+      'X-Dropped-Comments',
       // TUS specific headers
       'Upload-Offset',
       'Location',

@@ -51,6 +51,15 @@ const items: RecentItem[] = [
   },
 ];
 
+const pdf: RecentItem = {
+  ...base,
+  id: 'f1',
+  title: '',
+  type: 'doc',
+  documentType: 'pdf',
+  content: '<p>Rohtext-Auszug</p>',
+};
+
 describe('RecentItemsSection previews', () => {
   it('draws board, sheet and presentation content in grid mode', async () => {
     await render(<RecentItemsSection title="Zuletzt" items={items} onOpen={() => {}} />);
@@ -73,5 +82,15 @@ describe('RecentItemsSection previews', () => {
     expect(screen.queryByText('In Arbeit', { includeHiddenElements: true })).toBeNull();
     expect(screen.queryByText('Plakate', { includeHiddenElements: true })).toBeNull();
     expect(screen.getByText('Budget')).toBeTruthy();
+  });
+});
+
+describe('pdf cards', () => {
+  it('show a PDF label and fallback title, never a document preview', async () => {
+    await render(<RecentItemsSection title="Zuletzt" items={[pdf]} onOpen={() => {}} />);
+
+    expect(screen.getByText('PDF', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText('Unbenanntes PDF')).toBeTruthy();
+    expect(screen.queryByText('Rohtext-Auszug', { includeHiddenElements: true })).toBeNull();
   });
 });

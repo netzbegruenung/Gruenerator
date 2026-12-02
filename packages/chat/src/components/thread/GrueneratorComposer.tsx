@@ -14,7 +14,7 @@ import { type SharepicVorlage } from '@gruenerator/contracts';
 import { useMobileKeyboardOffset } from '@gruenerator/shared/hooks';
 import { mcpBrandColor } from '@gruenerator/shared/utils';
 import { cn, useIsMobile, useMeasuredCornerReservation } from '@gruenerator/ui';
-import { ArrowUp, Mic, Plug, Search, Square, X } from 'lucide-react';
+import { ArrowUp, Mic, Plug, Scan, Search, Square, X } from 'lucide-react';
 import {
   memo,
   startTransition,
@@ -60,8 +60,11 @@ import {
 } from '../../lib/pastedText';
 import { pillsAfterThreadChange } from '../../lib/pillLifecycle';
 import { useScopedAgentId } from '../../lib/useScopedAgentState';
+import { useArtifactLiveStore } from '../../stores/artifactLiveStore';
 import { useAgentStore } from '../../stores/chatStore';
+import { useSharepicLiveStore } from '../../stores/sharepicLiveStore';
 import { useUserProfileStore } from '../../stores/userProfileStore';
+import { sharepicHeading } from '../artifact-panel/panelKind';
 import { ComposerAttachments } from '../assistant-ui/attachment';
 import { SearchDepthToggle } from '../SearchDepthToggle';
 
@@ -420,6 +423,14 @@ const TYPING_REFRESH_MS = 2000;
 
 const COMPOSER_CORNERS = ['bottom-left', 'bottom-right'] as const;
 
+/** Keeps the artifact placeholder on one line; the panel header shows the full title. */
+const PLACEHOLDER_TITLE_MAX = 28;
+function shortTitle(title: string): string {
+  return title.length > PLACEHOLDER_TITLE_MAX
+    ? `${title.slice(0, PLACEHOLDER_TITLE_MAX - 1).trimEnd()}…`
+    : title;
+}
+
 export const GrueneratorComposer = memo(function GrueneratorComposer({
   isRunning,
   toolbarExtra,
@@ -448,7 +459,25 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
   const isCompact = useChatDensity() === 'compact';
   const canQueue = useAuiState((s) => s.thread.capabilities.queue);
   const isMobile = useIsMobile();
-  const effectivePlaceholder = placeholder ?? (isMobile ? 'Schreibe...' : 'Nachricht schreiben...');
+  const activeArtifactTitle = useSharepicLiveStore((s) =>
+    s.activeVariant
+      ? sharepicHeading(s.activeVariant, s.activeVariant.pages?.length ? 'Karussell' : 'Sharepic')
+          .title
+      : null
+  );
+  const editableArtifactTitle = useArtifactLiveStore((s) => {
+    const a = s.activeArtifact;
+    return a && (a.type === 'document' || a.type === 'html' || a.type === 'svg') ? a.title : null;
+  });
+  const openTitle = activeArtifactTitle ?? editableArtifactTitle;
+  const markedPage = useSharepicLiveStore((s) => s.markedRegion?.page ?? null);
+  const effectivePlaceholder =
+    placeholder ??
+    (openTitle
+      ? `Änderung an „${shortTitle(openTitle)}“ beschreiben …`
+      : isMobile
+        ? 'Schreibe...'
+        : 'Nachricht schreiben...');
   const isMistral = useAgentStore((s) => s.selectedProvider === 'mistral');
   const pinnedConnector = useAgentStore((s) => s.pinnedConnector);
   const setPinnedConnector = useAgentStore((s) => s.setPinnedConnector);
@@ -1052,6 +1081,17 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
     />
   ) : null;
 
+  // „Bereich markieren“: the drawn rectangle rides on the next message only.
+  const markedRegionChip =
+    markedPage != null ? (
+      <ComposerToken
+        icon={Scan}
+        label={`Markierung: Folie ${markedPage + 1}`}
+        removeLabel="Markierung entfernen"
+        onRemove={() => useSharepicLiveStore.getState().setMarkedRegion(null)}
+      />
+    ) : null;
+
   // A switched-off search toggle holds for every message and thread until the
   // page reloads, and the only other place it shows is inside the plus menu —
   // so name it here, with the × switching it back on. Switches at their
@@ -1277,9 +1317,12 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
             {slots?.leading}
             {/* Mobil eine eigene Zeile über der Eingabe, aus demselben Grund
                 wie die Pills darunter; ab `sm` löst sich der Wrapper auf. */}
-            {(pinnedConnectorChip || (disabledToolChips && disabledToolChips.length > 0)) && (
+            {(pinnedConnectorChip ||
+              markedRegionChip ||
+              (disabledToolChips && disabledToolChips.length > 0)) && (
               <div className="flex flex-wrap items-center gap-1 max-sm:order-first max-sm:basis-full max-sm:px-1 max-sm:pt-1.5 sm:contents">
                 {pinnedConnectorChip}
+                {markedRegionChip}
                 {disabledToolChips}
               </div>
             )}
@@ -1320,6 +1363,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
                 {plusMenuNode}
                 {slots?.leading}
                 {pinnedConnectorChip}
+                {markedRegionChip}
                 {disabledToolChips}
                 {showToolToggles && <SearchDepthToggleSlot />}
                 {toolbarExtra}

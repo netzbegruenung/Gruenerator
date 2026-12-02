@@ -1222,7 +1222,7 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
       !editorSurface &&
       state.editToolSurface !== 'doc'
     ) {
-      const documentCtx = { state, threadId: loop.threadId };
+      const documentCtx = { state, threadId: loop.threadId, sse: loop.sse };
       if (state.enabledTools?.['read_document'] !== false) {
         tools.read_document = makeReadDocumentTool(documentCtx);
       }
@@ -1396,14 +1396,14 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
     // (attachmentProcessing, #2835) for this one. The scope note lives at the
     // predicate, not here, so the two cannot drift.
     //
-    // `hasFileData` is the load-bearing half. It used to be `mimeType` alone,
+    // `pdfFillable` is the load-bearing half (until #6197 it was `hasFileData`,
+    // when only forms kept their bytes; now every PDF ≤ 8 MB does). It used to be `mimeType` alone,
     // with the reasoning that threadAttachments carries no bytes and the tool
     // could report honestly if the stored form turned out not to be fillable.
     // That was true while nobody knew better at mount time — but the upload path
-    // decides the very same question and records the answer: a PDF that
-    // `isFillablePdf` rejects never gets `file_data`
-    // (attachmentProcessingService), and `getThreadPdfFiles` filters on exactly
-    // that column. Mounting an EARLIER turn's PDF on mimeType therefore offered
+    // decides the very same question and records the answer: the verdict
+    // of `isFillablePdf` is stored as `pdf_fillable` (attachmentProcessingService),
+    // and `getThreadPdfFiles` filters on exactly that column. Mounting an EARLIER turn's PDF on mimeType therefore offered
     // two tools that COULD NOT succeed — not even the honest report, since
     // `resolvePdf` never got bytes to probe. The failure was not free: forced to
     // open with a tool call (shouldForceFirstToolCall) the planner reached for

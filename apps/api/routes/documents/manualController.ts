@@ -27,6 +27,7 @@ import {
 import express, { type Router, type Response, type NextFunction, type Request } from 'express';
 import multer from 'multer';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { kickIngestWorker } from '../../services/document-services/DocumentProcessingService/documentIngestWorker.js';
 import { getDocumentProcessingService } from '../../services/document-services/DocumentProcessingService/index.js';
 import { getPostgresDocumentService } from '../../services/document-services/PostgresDocumentService/index.js';
@@ -69,10 +70,7 @@ const upload = multer({
 });
 
 // Pending uploads directory
-const PENDING_UPLOADS_DIR = path.resolve(
-  path.dirname(new URL(import.meta.url).pathname),
-  '../../uploads/pending'
-);
+const PENDING_UPLOADS_DIR = uploadsPath('pending');
 
 // Configure multer with disk storage for upload-only endpoint
 const uploadDisk = multer({

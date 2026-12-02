@@ -207,6 +207,10 @@ export default defineConfig(({ command }) => ({
         __dirname,
         '../../packages/contracts/src/slides/index.ts'
       ),
+      '@gruenerator/contracts/pdf-editor-ydoc': path.resolve(
+        __dirname,
+        '../../packages/contracts/src/pdfEditorYdoc.ts'
+      ),
       '@gruenerator/contracts': path.resolve(__dirname, '../../packages/contracts/src'),
       // @gruenerator/core is imported transitively from the @gruenerator/shared
       // alias (shared/avatar + shared/models re-export from @gruenerator/core).
@@ -403,8 +407,7 @@ export default defineConfig(({ command }) => ({
         // imports only) into a few files instead of ~270 tiny ones — every file
         // before first paint costs a request, a compression context and parse
         // overhead. Lazy-only modules are never tagged `$initial`, so nothing
-        // heavy moves into the boot path; `scripts/check-entry-closure.mjs`
-        // guards that. `boot-app` takes the entry module too: Rolldown then
+        // heavy moves into the boot path. `boot-app` takes the entry module too: Rolldown then
         // emits one chunk named after the entry (`index-*.js`) that keeps
         // `isEntry` in the manifest. Excluding src/index.tsx would add a fifth
         // boot file for the same bytes (measured, #5891).

@@ -7,16 +7,13 @@
 
 import fs from 'fs/promises';
 import path from 'path';
-import { fileURLToPath } from 'url';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { createLogger } from '../../utils/logger.js';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 const log = createLogger('ExportCleanupService');
 
-const EXPORTS_DIR = path.join(__dirname, '../../uploads/exports');
+const EXPORTS_DIR = uploadsPath('exports');
 
 const CLEANUP_CONFIG = {
   MAX_AGE_MS: 24 * 60 * 60 * 1000,

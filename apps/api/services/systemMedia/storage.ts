@@ -1,7 +1,8 @@
 import fs from 'fs';
 import fsPromises from 'fs/promises';
 import path from 'path';
-import { fileURLToPath } from 'url';
+
+import { uploadsPath } from '../../config/uploadsRoot.js';
 
 import type { Readable } from 'stream';
 
@@ -21,8 +22,6 @@ function assertValidKey(key: string): void {
     throw new Error(`Invalid system media key: ${key}`);
   }
 }
-
-const apiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 export class LocalSystemMediaStorage implements SystemMediaStorage {
   constructor(private readonly root: string) {}
@@ -63,7 +62,7 @@ let instance: SystemMediaStorage | null = null;
 
 export function getSystemMediaStorage(): SystemMediaStorage {
   instance ??= new LocalSystemMediaStorage(
-    process.env.SYSTEM_MEDIA_DIR ?? path.join(apiRoot, 'uploads', 'system-media')
+    process.env.SYSTEM_MEDIA_DIR ?? uploadsPath('system-media')
   );
   return instance;
 }

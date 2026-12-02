@@ -25,12 +25,13 @@ import {
   CardGrid,
   useIsMobile,
 } from '@gruenerator/ui';
-import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { FiChevronDown, FiChevronUp, FiFile, FiPlus, FiUsers } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
 import ErrorBoundary from '../../components/ErrorBoundary';
 import { SHOW_SHAREPIC_STUDIO } from '../../config/featureFlags';
+import { getIcon } from '../../config/icons';
 import { OFFICE_SUITE_TOOLS, filterWorkplaceTools } from '../../config/workplaceToolsConfig';
 import { useBoardsTyped } from '../../hooks/useBoardsTyped';
 import { useFirstName } from '../../hooks/useFirstName';
@@ -113,6 +114,7 @@ export function DocumentsContent({
   showRecents = true,
   scope,
   officeToolStrip = false,
+  officeStripExtra = null,
   heroTitle,
   heroSubtitle,
   heroTextHiddenOnPhone = false,
@@ -127,6 +129,8 @@ export function DocumentsContent({
    * hub. Each tile opens the gallery or creates an empty resource via the handlers
    * below. */
   officeToolStrip?: boolean;
+  /** Extra pills appended to the office action strip (e.g. "PDF öffnen"). */
+  officeStripExtra?: ReactNode;
   /** Overrides the hero heading (the firstName is appended when present). Used by
    * the /office hub so it doesn't show the generic workplace welcome. */
   heroTitle?: string;
@@ -676,6 +680,13 @@ export function DocumentsContent({
                 }}
               />
             ))}
+            <OfficeActionPill
+              styleKey="boards"
+              icon={getIcon('navigation', 'boards')!}
+              title="Neues Whiteboard"
+              onClick={() => createBlankBoard('whiteboard')}
+            />
+            {officeStripExtra}
           </div>
         </section>
       )}

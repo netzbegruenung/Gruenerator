@@ -9,21 +9,25 @@
 import { tool, type Tool } from 'ai';
 import { z } from 'zod';
 
+import { applyDocumentReplacements } from '../../../services/docs/applyDocumentReplacements.js';
 import {
   applyReplacements,
   describeReplacements,
   planReplacements,
   readDocumentMarkdown,
-  writeDocumentMarkdown,
   type TextReplacement,
 } from '../../../services/docs/docTextEditService.js';
 import { loadDocumentProse } from '../../docs/docProseReader.js';
 import { checkDocumentWriteAccess } from '../../docs/documentAccess.js';
+import { emitToolConfirmAction, newActionId } from '../services/confirmActionService.js';
 
 import { confirmedArgs, confirmGate, recordArtifactEdit } from './confirmGate.js';
 import { resolveThreadArtifactId } from './threadArtifactTarget.js';
 
-import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
+import type { ChatGraphState, PendingAction } from '../../../agents/langgraph/ChatGraph/types.js';
+import type { SSEWriter } from '../services/sseHelpers.js';
+
+const clip = (text: string, max = 200) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
 const NO_TARGET = 'In diesem Gespräch gibt es kein Dokument.';
 export const READ_CAP = 20_000;
@@ -31,6 +35,8 @@ export const READ_CAP = 20_000;
 interface DocumentToolCtx {
   state: ChatGraphState;
   threadId: string;
+  /** Present in the loop: lets the edit tool show a confirm card to clients that render it. */
+  sse?: SSEWriter;
 }
 
 /** The classifier names the addressed document (docMentionIds) — the default target. */
@@ -80,7 +86,7 @@ export function makeEditDocumentTextTool(ctx: DocumentToolCtx): Tool {
   return tool({
     description: `Ändert gezielt Stellen in einem Dokument dieses Gesprächs: umschreiben, kürzen, ergänzen, ersetzen. Der Server sucht die wörtlichen Stellen selbst heraus; der Rest des Dokuments bleibt unverändert.
 
-NUTZE bei jeder Änderung an einem vorhandenen Dokument, mit dem Wortlaut der Person als "anweisung". Der erste Aufruf zeigt nur die Änderungen (vorher/nachher) und schreibt nichts: zeig sie der Person und rufe nach ihrem „ja" mit confirm=true erneut auf. Schreib das Dokument NIE vollständig in den Chat.`,
+NUTZE bei jeder Änderung an einem vorhandenen Dokument, mit dem Wortlaut der Person als "anweisung". Ruf das Werkzeug direkt auf, frag NICHT vorher selbst im Text nach: der Aufruf zeigt der Person die Änderungen (vorher/nachher) und schreibt nichts. Kommt eine Bestätigungskarte, entscheidet die Person dort; sonst rufe nach ihrem „ja" mit confirm=true erneut auf. Schreib das Dokument NIE vollständig in den Chat.`,
     inputSchema: z.object({
       anweisung: z.string().min(1).describe('Was geändert werden soll — im Wortlaut der Person'),
       documentId: documentIdField,
@@ -118,6 +124,38 @@ NUTZE bei jeder Änderung an einem vorhandenen Dokument, mit dem Wortlaut der Pe
       if (!applied.ok) return { error: applied.error };
 
       const changes = describeReplacements(ersetzungen);
+
+      // A client that renders the card gets it instead of a reply-based
+      // two-step: the click carries the consent (a typed „Ja, bitte
+      // übernehmen." was refused by `acceptsOffer`, #6219). Others keep the text.
+      // Also on confirm=true: the model asked in prose first and then set the
+      // flag itself (live 01.12.) — for a card client only the click writes.
+      if (ctx.sse?.rendersConfirmAction('edit_doc_text')) {
+        const pending: PendingAction = {
+          actionId: newActionId(),
+          threadId: ctx.threadId,
+          userId,
+          title: 'Dokument ändern',
+          preview: changes,
+          createdAt: Date.now(),
+          type: 'edit_doc_text',
+          payload: { documentId: id, ersetzungen },
+        };
+        await emitToolConfirmAction(
+          ctx.sse,
+          pending,
+          ersetzungen.flatMap((r) => [
+            { key: 'Vorher', value: clip(r.alt) },
+            { key: 'Nachher', value: clip(r.neu) },
+          ]),
+          'Verwerfen'
+        );
+        return {
+          ok: true,
+          needsConfirmation: true,
+          note: 'Eine Bestätigungskarte mit Vorher/Nachher wurde angezeigt; die Person entscheidet dort. Noch nichts geändert.',
+        };
+      }
       const stop = confirmGate({
         state: ctx.state,
         threadId: ctx.threadId,
@@ -126,14 +164,8 @@ NUTZE bei jeder Änderung an einem vorhandenen Dokument, mit dem Wortlaut der Pe
       });
       if (stop) return 'note' in stop ? { ...stop, aenderungen: changes, ersetzungen } : stop;
 
-      try {
-        await writeDocumentMarkdown(id, applied.text, userId);
-      } catch {
-        return {
-          error:
-            'Die Änderung konnte nicht ins Dokument geschrieben werden. Versuch es bitte gleich noch einmal.',
-        };
-      }
+      const written = await applyDocumentReplacements(id, userId, ersetzungen);
+      if (!written.ok) return { error: written.error };
       const note = `Das Dokument ist geändert (${ersetzungen.length} Stelle${ersetzungen.length === 1 ? '' : 'n'}).`;
       recordArtifactEdit(ctx.state, note);
       return { ok: true, documentId: id, note };
