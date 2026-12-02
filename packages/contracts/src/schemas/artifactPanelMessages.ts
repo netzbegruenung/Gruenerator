@@ -3,7 +3,18 @@ import { z } from 'zod';
 /** postMessage `source` shared by everything the chat panel sends into its docked editor iframe. */
 export const ARTIFACT_PANEL_MESSAGE_SOURCE = 'gruenerator-artifact-panel';
 
-export const artifactExportFormatSchema = z.enum(['docx', 'pdf', 'xlsx']);
+// Additive only: the chat panel and the editor it embeds come from the same bundle,
+// but a new value must still be ignored by an editor that does not own it.
+export const artifactExportFormatSchema = z.enum([
+  'docx',
+  'pdf',
+  'xlsx',
+  'odt',
+  'md',
+  'txt',
+  'ods',
+  'csv',
+]);
 export type ArtifactExportFormat = z.infer<typeof artifactExportFormatSchema>;
 
 /**
