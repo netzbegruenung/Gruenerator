@@ -22,6 +22,10 @@ import {
 import {
   IconSwap,
   DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   ResponsiveMenu,
   ResponsiveMenuItem,
   ResponsiveMenuSection,
@@ -30,8 +34,12 @@ import {
   Copy,
   Check,
   CloudUpload,
+  Ellipsis,
+  FileCode,
   FileDown,
+  FileSpreadsheet,
   FileText,
+  FileType,
   Headphones,
   BookPlus,
   Lightbulb,
@@ -61,6 +69,8 @@ import {
   canSaveAsRecipe,
   filenameFromDisposition,
   messageTitle,
+  type DocumentActionDescriptor,
+  type DocumentActionGroup,
   type DocumentActionId,
 } from '../../lib/messageDocumentActions';
 import { notifyError } from '../../lib/notify';
@@ -397,8 +407,8 @@ export const MessageActions = memo(function MessageActions({
     docx: { icon: <FileText className="h-3.5 w-3.5" />, run: handleExportDocx },
     pdf: { icon: <FileDown className="h-3.5 w-3.5" />, run: handleExportPdf },
     'pdf-letterhead': { icon: <Mail className="h-3.5 w-3.5" />, run: handleExportPdfLetterhead },
-    md: { icon: <FileText className="h-3.5 w-3.5" />, run: () => downloadText('md') },
-    txt: { icon: <FileText className="h-3.5 w-3.5" />, run: () => downloadText('txt') },
+    md: { icon: <FileCode className="h-3.5 w-3.5" />, run: () => downloadText('md') },
+    txt: { icon: <FileType className="h-3.5 w-3.5" />, run: () => downloadText('txt') },
     explainable: { icon: <Lightbulb className="h-3.5 w-3.5" />, run: handleCreateExplainable },
     podcast: { icon: <Headphones className="h-3.5 w-3.5" />, run: handleCreatePodcast },
     recipe: {
@@ -428,7 +438,7 @@ export const MessageActions = memo(function MessageActions({
   const actionUi = (id: DocumentActionId): DocumentActionUi =>
     id.startsWith('csv-')
       ? {
-          icon: <FileDown className="h-3.5 w-3.5" />,
+          icon: <FileSpreadsheet className="h-3.5 w-3.5" />,
           run: () => downloadTableCsv(Number(id.slice(4))),
         }
       : documentActionUi[id as Exclude<DocumentActionId, `csv-${number}`>];
@@ -446,6 +456,31 @@ export const MessageActions = memo(function MessageActions({
       .run()
       .finally(() => setBusy(null));
   };
+
+  const actionsIn = (group: DocumentActionGroup) =>
+    documentActions.filter((action) => action.group === group);
+  const moreActions = actionsIn('more');
+  const reuseActions = actionsIn('reuse');
+  const desktopItem = (action: DocumentActionDescriptor) => (
+    <DropdownMenuItem
+      key={action.id}
+      disabled={Boolean(busy)}
+      onSelect={() => runDocumentAction(action.id)}
+    >
+      {actionUi(action.id).icon}
+      {action.label}
+    </DropdownMenuItem>
+  );
+  const mobileItem = (action: DocumentActionDescriptor) => (
+    <ResponsiveMenuItem
+      key={action.id}
+      icon={actionUi(action.id).icon}
+      disabled={Boolean(busy)}
+      onClick={() => runDocumentAction(action.id)}
+    >
+      {action.label}
+    </ResponsiveMenuItem>
+  );
 
   return (
     <div className={`${isCompact ? 'mt-2' : 'mt-4'} flex flex-wrap items-center gap-1`}>
@@ -487,29 +522,37 @@ export const MessageActions = memo(function MessageActions({
             )}
           </button>
         }
-        desktopContent={documentActions.map((action) => (
-          <DropdownMenuItem
-            key={action.id}
-            disabled={Boolean(busy)}
-            onSelect={() => runDocumentAction(action.id)}
-          >
-            {actionUi(action.id).icon}
-            {action.label}
-          </DropdownMenuItem>
-        ))}
+        desktopContent={
+          <>
+            {actionsIn('edit').map(desktopItem)}
+            <DropdownMenuSeparator />
+            {actionsIn('save').map(desktopItem)}
+            {moreActions.length > 0 && (
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger disabled={Boolean(busy)}>
+                  <Ellipsis className="h-3.5 w-3.5" />
+                  <span className="flex-1">Weitere Formate</span>
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>{moreActions.map(desktopItem)}</DropdownMenuSubContent>
+              </DropdownMenuSub>
+            )}
+            {reuseActions.length > 0 && <DropdownMenuSeparator />}
+            {reuseActions.map(desktopItem)}
+          </>
+        }
         mobileContent={
-          <ResponsiveMenuSection title="Dokument">
-            {documentActions.map((action) => (
-              <ResponsiveMenuItem
-                key={action.id}
-                icon={actionUi(action.id).icon}
-                disabled={Boolean(busy)}
-                onClick={() => runDocumentAction(action.id)}
-              >
-                {action.label}
-              </ResponsiveMenuItem>
-            ))}
-          </ResponsiveMenuSection>
+          <>
+            {/* A bottom sheet has no submenus: the rare formats get their own
+                section instead, below the ones most people pick. */}
+            <ResponsiveMenuSection title="Dokument">
+              {[...actionsIn('edit'), ...actionsIn('save'), ...reuseActions].map(mobileItem)}
+            </ResponsiveMenuSection>
+            {moreActions.length > 0 && (
+              <ResponsiveMenuSection title="Weitere Formate">
+                {moreActions.map(mobileItem)}
+              </ResponsiveMenuSection>
+            )}
+          </>
         }
       />
       {!readOnly && canReload && mayReplaceTurn && (
