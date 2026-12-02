@@ -11,7 +11,7 @@ import { useMemo } from 'react';
 import { FiCrosshair, FiDownload, FiMoreHorizontal } from 'react-icons/fi';
 import { toast } from 'sonner';
 
-import { downloadActiveWorkbookAsXlsx } from './exportSheetToXlsx';
+import { downloadActiveWorkbook, type SheetDownloadFormat } from './exportSheetToXlsx';
 import { createSheetMenuActions } from './sheetMenuActions';
 
 interface SheetFormatMenuProps {
@@ -37,20 +37,27 @@ interface SheetFormatMenuProps {
 export function useSheetFormatActions(
   univerAPI: FUniver | null,
   documentTitle?: string
-): { toggleCrosshair: () => void; exportXlsx: () => void } | null {
+): { toggleCrosshair: () => void; exportAs: (format: SheetDownloadFormat) => void } | null {
   return useMemo(() => {
     if (!univerAPI) return null;
     const actions = createSheetMenuActions(univerAPI);
     return {
       toggleCrosshair: actions.toggleCrosshair,
-      exportXlsx: () => {
-        downloadActiveWorkbookAsXlsx(univerAPI, documentTitle ?? 'Tabelle').catch(() =>
+      exportAs: (format: SheetDownloadFormat) => {
+        downloadActiveWorkbook(univerAPI, documentTitle ?? 'Tabelle', format).catch(() =>
           toast.error('Export fehlgeschlagen.')
         );
       },
     };
   }, [univerAPI, documentTitle]);
 }
+
+export const SHEET_DOWNLOADS: ReadonlyArray<{ format: SheetDownloadFormat; label: string }> = [
+  { format: 'xlsx', label: 'Als Excel (.xlsx) herunterladen' },
+  { format: 'ods', label: 'Als OpenDocument (.ods) herunterladen' },
+  // One sheet, values only — the label says so, the file cannot.
+  { format: 'csv', label: 'Aktives Blatt als CSV herunterladen' },
+];
 
 export function SheetFormatMenu({ univerAPI, documentTitle }: SheetFormatMenuProps) {
   const actions = useSheetFormatActions(univerAPI, documentTitle);
@@ -72,10 +79,12 @@ export function SheetFormatMenu({ univerAPI, documentTitle }: SheetFormatMenuPro
 
         <DropdownMenuSeparator />
         <DropdownMenuLabel>Datei</DropdownMenuLabel>
-        <DropdownMenuItem onClick={actions.exportXlsx}>
-          <FiDownload className="mr-2 h-4 w-4" />
-          Als Excel (.xlsx) herunterladen
-        </DropdownMenuItem>
+        {SHEET_DOWNLOADS.map(({ format, label }) => (
+          <DropdownMenuItem key={format} onClick={() => actions.exportAs(format)}>
+            <FiDownload className="mr-2 h-4 w-4" />
+            {label}
+          </DropdownMenuItem>
+        ))}
       </DropdownMenuContent>
     </DropdownMenu>
   );
