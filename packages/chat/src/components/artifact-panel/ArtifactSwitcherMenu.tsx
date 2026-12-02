@@ -37,7 +37,12 @@ import type { ReactNode } from 'react';
 const EXPORT_LABELS: Record<ArtifactExportFormat, string> = {
   docx: 'Als Word (.docx)',
   pdf: 'Als PDF',
+  odt: 'Als OpenDocument (.odt)',
+  md: 'Als Markdown (.md)',
+  txt: 'Als Text (.txt)',
   xlsx: 'Als Excel (.xlsx)',
+  ods: 'Als OpenDocument (.ods)',
+  csv: 'Aktives Blatt als CSV',
 };
 
 function describe(ref: ThreadArtifactRef): { kind: PanelKind; title: string } {

@@ -60,8 +60,8 @@ export function artifactShareTarget(ref: ThreadArtifactRef): ArtifactShareTarget
 export function exportFormatsFor(ref: ThreadArtifactRef): ArtifactExportFormat[] {
   if (ref.kind !== 'artifact' || ref.artifact.type !== 'document') return [];
   const kind = subtypeToArtifactKind(ref.artifact.subtype);
-  if (kind === 'doc') return ['docx', 'pdf'];
-  if (kind === 'sheet') return ['xlsx'];
+  if (kind === 'doc') return ['docx', 'pdf', 'odt', 'md', 'txt'];
+  if (kind === 'sheet') return ['xlsx', 'ods', 'csv'];
   return [];
 }
 
