@@ -11,6 +11,7 @@ import { OCRService } from '../../../services/OcrService/index.js';
 import { createLogger } from '../../../utils/logger.js';
 
 import { renderTurnMaterial } from './materialItems.js';
+import { extractPdfTables, pdfTableFileName, tableToCsv } from './pdfTableCsv.js';
 import { describeWorkbookSheets } from './xlsxSheetNames.js';
 
 import type {
@@ -263,9 +264,10 @@ export function extractPromotablePasteText(
  *  Larger sheets keep full-text context but no reload-compute (avoids row bloat). */
 const MAX_TABULAR_BYTES_PERSISTED = 2 * 1024 * 1024;
 
-/** Max raw bytes of a fillable PDF we persist so `fill_pdf_form` still works on
- *  follow-up turns. Its own (larger) cap: form PDFs carry page graphics, and
- *  unlike sheets they are only ever stored when they actually have form fields. */
+/** Max raw bytes of a PDF we persist (every PDF, fillable or not: the PDF-Editor
+ *  opens a chat attachment from these bytes, and `fill_pdf_form` uses them on
+ *  follow-up turns). Its own (larger) cap: PDFs carry page graphics. Whether the
+ *  PDF is a fillable form is tracked separately (`pdfFillable`). */
 const MAX_PDF_BYTES_PERSISTED = 8 * 1024 * 1024;
 
 /** Max raw bytes of a photo we persist so a later turn can still look at or
@@ -276,10 +278,9 @@ const MAX_PDF_BYTES_PERSISTED = 8 * 1024 * 1024;
 const MAX_IMAGE_BYTES_PERSISTED = 8 * 1024 * 1024;
 
 /**
- * Does this PDF carry an interactive AcroForm? Only fillable PDFs get their raw
- * bytes stored — otherwise every uploaded brochure would bloat the attachment
- * table for a capability it can never use. Fail-closed: an unreadable PDF is
- * treated as not fillable.
+ * Does this PDF carry an interactive AcroForm? The verdict is stored apart from
+ * the bytes (`pdfFillable`) and gates the form tools. Fail-closed: an unreadable
+ * PDF is treated as not fillable.
  */
 async function isFillablePdf(bytes: Buffer): Promise<boolean> {
   try {
@@ -308,6 +309,16 @@ export function isTabularAttachment(name: string, mimeType: string): boolean {
   );
 }
 
+/** Die Tabellen dieses Turns (Name + Text) für den Codegen von `tabelle_auswerten`
+ *  — die hochgeladenen und die aus einem PDF abgeleiteten (#6174). */
+export function turnTabularTextsOf(
+  processedMeta: readonly ProcessedAttachmentMeta[]
+): Array<{ name: string; text: string }> {
+  return processedMeta
+    .filter((m) => !m.isImage && m.extractedText && isTabularAttachment(m.name, m.mimeType))
+    .map((m) => ({ name: m.name, text: m.extractedText ?? '' }));
+}
+
 export interface ProcessedAttachmentMeta {
   name: string;
   mimeType: string;
@@ -321,15 +332,53 @@ export interface ProcessedAttachmentMeta {
    *  vision description (summary) for multi-turn image memory. */
   imageData?: string;
   /** Base64 raw bytes. Set for tabular files (CSV/Excel/ODS), so the in-browser
-   *  pandas interpreter can be rehydrated after a thread reload, and for
-   *  fillable PDFs, so `fill_pdf_form` still has the document on follow-up
-   *  turns. Consumers MUST filter by mimeType — see getThreadTabularFiles. */
+   *  pandas interpreter can be rehydrated after a thread reload, and for every
+   *  PDF up to 8 MB (PDF-Editor, `fill_pdf_form` on follow-up turns). Consumers
+   *  MUST filter by mimeType — see getThreadTabularFiles. */
   fileData?: string;
+  /** PDFs only: the upload-time AcroForm verdict (`isFillablePdf`). Independent
+   *  of `fileData` — a plain PDF keeps its bytes but is not a form. */
+  pdfFillable?: boolean;
   /** Qdrant document id, set by `enrichContext` once it vectorized this file in
    *  THIS turn. Its only job is to stop the post-response persistence from
    *  embedding the same bytes a second time under a second id — see
    *  `saveThreadAttachmentsFromMeta`. Absent means "nobody indexed it yet". */
   documentId?: string;
+}
+
+/** Mehr abgeleitete Tabellen je PDF bringen dem Codegen nur Rauschen. */
+const MAX_PDF_TABLES = 5;
+
+/**
+ * Die Tabellen eines PDFs als eigene CSV-Anhänge (#6174): dadurch hängt
+ * `tabelle_auswerten`, und der Browser bekommt über `/tabular-files` echte
+ * Bytes für `df` — ohne sie wäre das Werkzeug montiert, könnte aber nichts
+ * rechnen. Nicht in `turnMaterial`: der Text steht schon im PDF-Abschnitt.
+ */
+function pdfTableAttachments(
+  pdfName: string,
+  text: string,
+  requestId: string
+): ProcessedAttachmentMeta[] {
+  const tables = extractPdfTables(text)
+    .sort((a, b) => b.rows.length - a.rows.length)
+    .slice(0, MAX_PDF_TABLES);
+  return tables.map((table, i) => {
+    const csv = tableToCsv(table);
+    const bytes = Buffer.from(csv, 'utf-8');
+    const name = pdfTableFileName(pdfName, i, tables.length);
+    log.info(
+      `[${requestId}] Table from ${pdfName}: ${name}, ${table.header.length} columns, ${table.rows.length} rows`
+    );
+    return {
+      name,
+      mimeType: 'text/csv',
+      sizeBytes: bytes.length,
+      isImage: false,
+      extractedText: csv,
+      ...(bytes.length <= MAX_TABULAR_BYTES_PERSISTED && { fileData: bytes.toString('base64') }),
+    };
+  });
 }
 
 function fileItem(
@@ -421,7 +470,11 @@ export async function processAttachments(
       if (pdfIsFillable) {
         pdfFormCandidates.push({ name: attachment.name, data: attachment.data });
       }
-      const keepPdf = pdfIsFillable && rawBytes <= MAX_PDF_BYTES_PERSISTED;
+      const keepPdf = attachment.type === 'application/pdf' && rawBytes <= MAX_PDF_BYTES_PERSISTED;
+      // Fillable means "a form AND its bytes are stored": the follow-up turns'
+      // form tools read the bytes via getThreadPdfFiles. An oversized form is
+      // fillable in THIS turn (pdfFormCandidates) but not afterwards.
+      const pdfFillableStored = keepPdf && pdfIsFillable;
       const persistedData =
         (isTabular && rawBytes <= MAX_TABULAR_BYTES_PERSISTED) || keepPdf
           ? attachment.data
@@ -473,8 +526,12 @@ export async function processAttachments(
             extractedText: text,
             ...(pageCount != null && { pageCount }),
             ...(persistedData != null && { fileData: persistedData }),
+            ...(pdfFillableStored && { pdfFillable: true }),
           });
           log.info(`[${requestId}] Extracted ${result.text.length} chars from: ${attachment.name}`);
+          if (attachment.type === 'application/pdf') {
+            processedMeta.push(...pdfTableAttachments(attachment.name, result.text, requestId));
+          }
         } else {
           // OCR succeeded but found nothing (e.g. a scan without a text layer).
           // Without this branch the file vanished from both the context and
@@ -489,6 +546,7 @@ export async function processAttachments(
             extractedText: null,
             ...(pageCount != null && { pageCount }),
             ...(persistedData != null && { fileData: persistedData }),
+            ...(pdfFillableStored && { pdfFillable: true }),
           });
         }
       } catch (error) {
@@ -503,6 +561,7 @@ export async function processAttachments(
           isImage: false,
           extractedText: null,
           ...(persistedData != null && { fileData: persistedData }),
+          ...(pdfFillableStored && { pdfFillable: true }),
         });
       }
     }

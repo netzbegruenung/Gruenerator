@@ -8,6 +8,7 @@ import NextcloudApiClient, {
 } from '../../services/api-clients/nextcloudApiClient.js';
 import { toUserFacingMessage } from '../../utils/errors/index.js';
 import { NextcloudShareManager } from '../../utils/integrations/nextcloud/index.js';
+import { toPublicShareLink } from '../../utils/integrations/nextcloud/linkCodec.js';
 import { createLogger } from '../../utils/logger.js';
 
 import type { ShareLinkUpdates } from '../../utils/integrations/nextcloud/types.js';
@@ -19,15 +20,29 @@ const saveShareLinkSchema = z.object({
   label: z.string().nullish(),
   baseUrl: z.string().nullish(),
   shareToken: z.string().nullish(),
+  /** Passwort einer geschützten Freigabe. Wird nur verschlüsselt abgelegt. */
+  password: z.string().max(512).nullish(),
 });
 
-const testConnectionSchema = z.object({
-  shareLink: z.string().url(),
-});
+/**
+ * Entweder ein neuer Link (mit optionalem Passwort aus dem Formular) oder eine
+ * gespeicherte Verbindung per Id: deren Passwort kennt nur der Server, ein
+ * Test über die URL allein meldete eine geschützte Freigabe als
+ * `password_required`.
+ */
+const testConnectionSchema = z.union([
+  z.object({
+    shareLink: z.string().url(),
+    password: z.string().max(512).nullish(),
+  }),
+  z.object({ shareLinkId: z.string().min(1) }),
+]);
 
 const updateShareLinkSchema = z.object({
   label: z.string().nullish(),
   is_active: z.boolean().nullish(),
+  /** Ein String setzt das Passwort, `null` entfernt es, fehlend lässt es stehen. */
+  password: z.string().max(512).nullable().optional(),
 });
 
 type SaveShareLinkBody = z.infer<typeof saveShareLinkSchema>;
@@ -57,7 +72,7 @@ router.get('/status', async (req: Request, res: Response): Promise<void> => {
 
     res.json({
       connected: shareLinks.length > 0,
-      shareLinks,
+      shareLinks: shareLinks.map(toPublicShareLink),
       stats,
     });
   } catch (error) {
@@ -88,7 +103,7 @@ router.get('/share-links', async (req: Request, res: Response): Promise<void> =>
 
     res.json({
       success: true,
-      shareLinks,
+      shareLinks: shareLinks.map(toPublicShareLink),
     });
   } catch (error) {
     const err = error as Error;
@@ -117,9 +132,13 @@ router.get('/share-links/shared-with-me', async (req: Request, res: Response): P
 
     const sharedWithMe = await NextcloudShareManager.listLinksSharedWithUser(userId);
 
+    // Links anderer Personen: deren Passwort bleibt auf dem Server.
     res.json({
       success: true,
-      sharedWithMe,
+      sharedWithMe: sharedWithMe.map((entry) => ({
+        ...entry,
+        link: toPublicShareLink(entry.link),
+      })),
     });
   } catch (error) {
     const err = error as Error;
@@ -192,6 +211,7 @@ router.post(
       }
 
       const { shareLink, label, baseUrl, shareToken } = req.body;
+      const password = req.body.password || null;
 
       log.debug('[NextcloudApi] Saving new share link', { userId, label });
 
@@ -217,7 +237,7 @@ router.post(
       // Fehlerdeutung braucht — der Wert war längst da.
       let connectionTest: ConnectionTestResult;
       try {
-        const client = await NextcloudApiClient.create(shareLink);
+        const client = await NextcloudApiClient.create({ shareLink, password });
         connectionTest = await client.testConnection();
       } catch (testError) {
         const testErr = testError as Error;
@@ -245,17 +265,31 @@ router.post(
         return;
       }
 
+      // Ebenso eine geschützte Freigabe ohne passendes Passwort: das ist
+      // keine vorübergehende Störung, gespeichert wäre ein Link, der nie liest.
+      if (connectionTest.errorCode === 'password_required') {
+        res.status(400).json({
+          error: 'Password required',
+          errorCode: 'password_required',
+          message: password
+            ? 'Das Passwort stimmt nicht. Prüfe es in der Wolke unter „Teilen".'
+            : 'Dieser Ordner ist mit einem Passwort geschützt. Gib das Passwort der Freigabe ein.',
+        });
+        return;
+      }
+
       const savedLink = await NextcloudShareManager.saveShareLink(
         userId,
         shareLink,
         label || '',
         finalBaseUrl || '',
-        finalShareToken || ''
+        finalShareToken || '',
+        password
       );
 
       res.status(201).json({
         success: true,
-        shareLink: savedLink,
+        shareLink: toPublicShareLink(savedLink),
         connectionTest,
       });
     } catch (error) {
@@ -339,14 +373,25 @@ router.post(
         return;
       }
 
-      const { shareLink } = req.body;
+      let shareLink: string;
+      let password: string | null;
+      if ('shareLinkId' in req.body) {
+        const saved = await NextcloudShareManager.findAccessibleShareLink(
+          userId,
+          req.body.shareLinkId
+        );
+        if (!saved) {
+          res.status(404).json({ error: 'Share link not found' });
+          return;
+        }
+        shareLink = saved.share_link;
+        password = saved.password;
+      } else {
+        shareLink = req.body.shareLink;
+        password = req.body.password || null;
+      }
 
       log.debug('[NextcloudApi] Testing Nextcloud connection', { userId });
-
-      if (!shareLink) {
-        res.status(400).json({ error: 'Share link is required' });
-        return;
-      }
 
       const validation = NextcloudShareManager.validateShareLink(shareLink);
       if (!validation.isValid) {
@@ -362,7 +407,7 @@ router.post(
       // nichtssagenden unknown-Zweig.
       let client: NextcloudApiClient;
       try {
-        client = await NextcloudApiClient.create(shareLink);
+        client = await NextcloudApiClient.create({ shareLink, password });
       } catch (createError) {
         const createErr = createError as Error;
         log.warn('[NextcloudApi] Share link rejected before test', { error: createErr.message });
@@ -404,7 +449,7 @@ router.put(
       }
 
       const shareLinkId = req.params.id;
-      const { label, is_active } = req.body;
+      const { label, is_active, password } = req.body;
 
       log.debug('[NextcloudApi] Updating share link', { userId, shareLinkId });
 
@@ -420,6 +465,9 @@ router.put(
       if (typeof is_active === 'boolean') {
         updates.is_active = is_active;
       }
+      if (password !== undefined) {
+        updates.password = password || null;
+      }
 
       if (Object.keys(updates).length === 0) {
         res.status(400).json({ error: 'No valid updates provided' });
@@ -428,7 +476,7 @@ router.put(
 
       const updatedLink = await NextcloudShareManager.updateShareLink(userId, shareLinkId, updates);
 
-      res.json(updatedLink);
+      res.json(toPublicShareLink(updatedLink));
     } catch (error) {
       const err = error as Error;
       log.error('[NextcloudApi] Error updating share link', { error: err.message });

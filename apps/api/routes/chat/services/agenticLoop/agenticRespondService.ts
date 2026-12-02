@@ -53,6 +53,7 @@ import {
   assembleToolCatalog,
   buildToolReplay,
   createLoopGuards,
+  attachmentNamesOf,
   rehydrateCarriedSources,
   seedTurnMaterial,
   wrapAssembledTools,
@@ -62,7 +63,7 @@ import { LOOP_CLIENT_TOOLS } from './clientToolRegistry.js';
 import { editedArtifactKinds, guardedArtifactKinds } from './editedArtifacts.js';
 import { createTurnClocks, resolveBudget } from './loopBudget.js';
 import { runAgenticLoop, TurnSuspendedError, type AnswerReplacement } from './loopEngine.js';
-import { createEnsureOwedTools, runOrderedArtifact } from './loopGuarantees.js';
+import { createEnsureOwedTools } from './loopGuarantees.js';
 import { MAX_SOURCES } from './loopGuards.js';
 import { resolveLoopLanes } from './loopLanes.js';
 import { createAnswerEmitter } from './loopSse.js';
@@ -71,7 +72,7 @@ import { ingestNamedPages } from './namedPageDocuments.js';
 import { buildUncoveredTermNote } from './questionTermCoverage.js';
 import { type RecipeRegistry } from './recipeRegistry.js';
 import { createRerankDegradedHook } from './rerankWarning.js';
-import { isPureArtifactOrder, rewritesSuppliedText } from './routing.js';
+import { rewritesSuppliedText } from './routing.js';
 import { createSecondArtifactGate } from './secondArtifact.js';
 import { createSourceRegistry } from './sourceRegistry.js';
 import {
@@ -205,9 +206,6 @@ export async function streamAgenticResponse(
     /** Suchfamilie auf die Picker-Auswahl eines gebundenen Agenten beschränken
      *  (siehe `buildChatToolCatalog.searchToolKeys`). */
     searchToolKeys?: readonly string[];
-    /** Nur diese Werkzeuge montieren (Präzisionsmodus der Notebook-Seite).
-     *  Fehlt ⇒ Katalog unverändert. */
-    toolAllowlist?: readonly string[];
     /** Fortsetzung nach einer Freigabe: `scopeKey` → wie oft er das Gate noch
      *  passieren darf. Genau die Einmal-Freigaben dieser Entscheidung. */
     grantedOnce?: ReadonlyMap<string, number>;
@@ -237,7 +235,6 @@ export async function streamAgenticResponse(
     toolHistory,
     disableMcp,
     searchToolKeys,
-    toolAllowlist,
     grantedOnce,
     resumeApproval,
   } = params;
@@ -326,9 +323,7 @@ export async function streamAgenticResponse(
       await ingestNamedPages({
         state: finalState,
         threadId: threadId ?? null,
-        allowed:
-          canReadNamedPages(agentConfig, finalState) &&
-          (!toolAllowlist || toolAllowlist.includes('scrape_url')),
+        allowed: canReadNamedPages(agentConfig, finalState),
       });
     }
 
@@ -339,7 +334,6 @@ export async function streamAgenticResponse(
       ...(req && { req }),
       ...(disableMcp ? { disableMcp } : {}),
       ...(searchToolKeys?.length ? { searchToolKeys } : {}),
-      ...(toolAllowlist ? { toolAllowlist } : {}),
       threadId: threadId ?? null,
       toolHistory: toolHistory ?? null,
       ...(params.resumeApproval && { resumedSteps: params.resumeApproval.priorSteps }),
@@ -374,6 +368,7 @@ export async function streamAgenticResponse(
         sourceRegistry,
         toolHistory: toolHistory ?? null,
         skipTables: 'tabelle_auswerten' in tools,
+        attachmentNames: attachmentNamesOf(finalState),
         onInfo: (m) => log.info(m),
         onError: (m) => log.warn(m),
       });
@@ -617,13 +612,6 @@ export async function streamAgenticResponse(
       onWarn: (m: string) => log.warn(m),
     };
     const ensureOwedTools = createEnsureOwedTools(guaranteeContext);
-    // A pure order builds its artefact before the stream; the model only writes.
-    const orderedArtifactReplay = isPureArtifactOrder(
-      finalState.compoundGenerationKind,
-      lastUserText
-    )
-      ? await runOrderedArtifact(guaranteeContext)
-      : [];
 
     const lanes = resolveLoopLanes({
       resolution,
@@ -689,11 +677,7 @@ export async function streamAgenticResponse(
           : ''),
       // The reconstructed tool-call/result history goes in front of the
       // previous answer, where those calls happened (`spliceToolReplay`).
-      messages: [
-        ...spliceToolReplay(turnMessages, toolReplayMessages),
-        ...resumeReplayMessages,
-        ...orderedArtifactReplay,
-      ],
+      messages: [...spliceToolReplay(turnMessages, toolReplayMessages), ...resumeReplayMessages],
       // The repair writer runs WITHOUT tools — it gets the plain history. Feeding
       // it the replay made it imitate the tool-call pattern in prose instead of
       // answering (live: the entire answer was "Let's perform web_search.").
@@ -704,9 +688,10 @@ export async function streamAgenticResponse(
       // No output cap (OpenWebUI-style): the model window is the backstop.
       // The old 4000-token floor truncated think-lane answers mid-sentence.
       //
-      // The auto policy grades a reasoning strength for every turn, and until
-      // now the loop resolved it and then dropped it: no phase ever sent the
-      // option that actually switches thinking on.
+      // Thinking in the loop is a Mistral-only switch: the option reaches only
+      // Mistral clients. Gemma in the loop never thinks, deliberately —
+      // `meliousFetch` pins `reasoning_effort: 'none'`, and #5494 measured no
+      // quality gain for 15–25 s per turn (see `ReasoningSetting`).
       //
       // `promptCacheKey` keeps the thread's turns on one Mistral prompt cache
       // (cached input is billed at 10 %). Ignored by every non-Mistral client.
@@ -764,10 +749,14 @@ export async function streamAgenticResponse(
         // still has to accept. "Erledigt" would be the one claim the server
         // cannot make — nothing acknowledges the apply, and the change is not
         // in the document until someone says so.
+        // The pdf surface fills fields the person still checks in the editor.
+        const filled = finalState.editorFieldFillCount ?? 0;
         emitter.replaceAndStream(
           finalState.editToolSurface === 'doc'
             ? `${finalState.editorEditsSummary} — die Änderung erscheint als Vorschlag im Dokument, den du annehmen oder verwerfen kannst.`
-            : `Erledigt — ${finalState.editorEditsSummary}.`
+            : finalState.editToolSurface === 'pdf'
+              ? `Ich habe ${filled === 1 ? '1 Feld' : `${filled} Felder`} für das PDF vorgeschlagen – sie stehen im Editor zur Prüfung bereit.`
+              : `Erledigt — ${finalState.editorEditsSummary}.`
         );
       } else {
         degraded = 'no_answer';

@@ -7,6 +7,7 @@ import { IMAGE_MODEL_BY_ID, IMAGE_MODEL_IDS, type ImageModelId } from '@gruenera
 import express, { type Response } from 'express';
 import { z } from 'zod';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { requireAuth } from '../../middleware/authMiddleware.js';
 import { requireAiConsent } from '../../middleware/requireAiConsent.js';
 import { validateBody, type TypedRequest } from '../../middleware/validateBody.js';
@@ -315,7 +316,7 @@ router.post(
 
       const now = new Date();
       const today = now.toISOString().split('T')[0];
-      const baseDir = path.join(process.cwd(), 'uploads', 'imagine', 'pure', today);
+      const baseDir = uploadsPath('imagine', 'pure', today);
 
       if (!fs.existsSync(baseDir)) {
         fs.mkdirSync(baseDir, { recursive: true });

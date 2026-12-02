@@ -2739,8 +2739,6 @@ const VISUAL_BLOCKS_LOOP_HINT =
  * Spiegel von `catalogAssembly`: `rezept_laden` steht, wenn kein Thread-Prompt
  * die Persona ersetzt (außer dem einer Katalog-Rolle) und das Werkzeug nicht
  * abgeschaltet ist; das Rezept selbst nur mit Bausteinarten des Clients.
- * Bewusst nicht gespiegelt: `toolAllowlist` (nur der Notebook-Präzisionsturn, ein
- * einziges Werkzeug) — dieser Turn verliert die Grafik-Anleitung absichtlich.
  */
 function visualBlocksRecipeOffered(state: ChatGraphState, opts: { loop?: boolean }): boolean {
   return (

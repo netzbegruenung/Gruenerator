@@ -327,7 +327,10 @@ export async function extractTextFromBase64PDF(
           const formatted = applyMarkdownFormatting(pageText);
           allPageTexts.push(formatted);
           numberedPages.push({ page: pageNum, text: formatted });
-          if (options.pageMarkers && pageHasTable(textItems)) tablePages.push(pageNum);
+          const continuesTable = tablePages.at(-1) === pageNum - 1;
+          if (options.pageMarkers && pageHasTable(textItems, { continuesTable })) {
+            tablePages.push(pageNum);
+          }
           successfulPages++;
         }
       } catch (error) {

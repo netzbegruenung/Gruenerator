@@ -77,7 +77,10 @@ export async function pollsCreatedToday(userId: string): Promise<number> {
   return rows[0]?.n ?? 0;
 }
 
-export async function orderNuudelPoll(userId: string, order: PollOrder): Promise<OwnPoll> {
+export async function orderNuudelPoll(
+  userId: string,
+  order: PollOrder
+): Promise<OwnPoll & { mailedTo: string }> {
   const base = requireBase();
   if ((await pollsCreatedToday(userId)) >= MAX_POLLS_PER_DAY) {
     throw new OrderRefused(
@@ -101,7 +104,8 @@ export async function orderNuudelPoll(userId: string, order: PollOrder): Promise
      RETURNING id, kind, title, poll_id, admin_id, created_at`,
     [userId, order.kind, order.title, created.pollId, created.adminId]
   )) as Row[];
-  return toOwnPoll(rows[0], base);
+  // An diese Adresse schickt nuudel beide Links — die Person soll wissen, wo sie suchen muss.
+  return { ...toOwnPoll(rows[0], base), mailedTo: contact.email };
 }
 
 export async function pollsOf(userId: string): Promise<OwnPoll[]> {

@@ -197,6 +197,9 @@
        (sidebar, panel, bottom bar) since alpha.2. The editor's default. */
     --editor-height: 100dvh;
     --editor-canvas-bg: #EFEDE8;
+    /* Whiteboard-Grund und Punktraster: bleiben in beiden Modi hell, weil Element-Farben Dokumentdaten sind. */
+    --editor-board-ground: #fafaf9;
+    --editor-board-grid: rgba(0, 0, 0, 0.18);
     --editor-surface: #FFFFFF;
     --editor-inset: #FAF9F5;
     --editor-tile: #F4F2EC;

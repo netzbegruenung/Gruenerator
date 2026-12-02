@@ -17,7 +17,11 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { type MentionAttachment } from '../lib/documentMentionables';
-import { DEFAULT_NOTEBOOK_ANSWER_MODE, type NotebookComposerMode } from '../lib/notebookAnswerMode';
+import {
+  DEFAULT_NOTEBOOK_COMPOSER_MODE,
+  notebookComposerModeDef,
+  type NotebookComposerMode,
+} from '../lib/notebookAnswerMode';
 import { DEFAULT_NOTEBOOK_DEPTH } from '../lib/notebookDepth';
 import { notifyError, notifyWarning } from '../lib/notify';
 import { AUTO_MODEL_ID, type AutoModelId, type SelectedModel } from '../lib/resolveAutoModel';
@@ -148,9 +152,8 @@ interface AgentState {
   notebookDepth: NotebookDepth;
   /** Quellen-Ampel je Notebook (Schlüssel: Notebook-Id); fehlt ein Eintrag, gilt `equal`. */
   notebookSourceTiers: Record<string, NotebookSourceTier>;
-  /** Notebook composer mode (Magic Search/Chat/Präzision/Manuell) — a preference
-   *  like the depth. Holds the client-only `manuell` too, so it is not the wire
-   *  `answerMode`; `toNotebookAnswerMode` derives that. */
+  /** Notebook composer mode on the start pages (Magic Search/Manuell) — a
+   *  preference like the depth. Client-only, never sent. */
   notebookAnswerMode: NotebookComposerMode;
   customSystemPrompt: string | null;
   customRoleName: string | null;
@@ -299,7 +302,7 @@ export const useAgentStore = create<AgentState>()(
       searchMode: 'web' as SearchMode,
       notebookDepth: DEFAULT_NOTEBOOK_DEPTH,
       notebookSourceTiers: {},
-      notebookAnswerMode: DEFAULT_NOTEBOOK_ANSWER_MODE,
+      notebookAnswerMode: DEFAULT_NOTEBOOK_COMPOSER_MODE,
       customSystemPrompt: null,
       customRoleName: null,
       customRoleRef: null,
@@ -596,7 +599,7 @@ export const useAgentStore = create<AgentState>()(
           removeItem: (key: string) => mem.delete(key),
         };
       }),
-      version: 19,
+      version: 20,
       migrate: (persisted: unknown, version: number) => {
         const state = persisted as Record<string, unknown>;
         if (version === 0) {
@@ -728,11 +731,17 @@ export const useAgentStore = create<AgentState>()(
           // New preference. Anything stored under the name that is not a wire
           // value (there was none before v18) falls back to the default.
           const parsed = notebookAnswerModeSchema.safeParse(state.notebookAnswerMode);
-          state.notebookAnswerMode = parsed.success ? parsed.data : DEFAULT_NOTEBOOK_ANSWER_MODE;
+          state.notebookAnswerMode = parsed.success ? parsed.data : DEFAULT_NOTEBOOK_COMPOSER_MODE;
         }
         if (version < 19) {
           // New preference, off until a person turns it on for a notebook.
           state.notebookSourceTiers = {};
+        }
+        if (version < 20) {
+          // Chat and Präzision left the picker: one answer path on the server.
+          state.notebookAnswerMode = notebookComposerModeDef(
+            typeof state.notebookAnswerMode === 'string' ? state.notebookAnswerMode : null
+          ).mode;
         }
         return state;
       },
@@ -790,6 +799,7 @@ function switchThread(threadId: string | null, opts: { keepMentions: boolean }):
   // Same for a docked HTML/SVG artifact: activeArtifact is module-global,
   // so without this reset the old thread's artifact stays pinned in the new one.
   useArtifactLiveStore.getState().setActiveArtifact(null);
+  useArtifactLiveStore.getState().clearHistory();
   // Tabular files attached for the in-browser interpreter are session-
   // scoped too — an old thread's Excel/CSV must not leak into the new one.
   usePythonFileStore.getState().clear();

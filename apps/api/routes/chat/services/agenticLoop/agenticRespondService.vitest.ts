@@ -475,6 +475,34 @@ describe('streamAgenticResponse — degraded-Marker (#3221)', () => {
     expect(outcome.fullText).toContain('Erledigt');
   });
 
+  it('pdf-Fläche: stummes Modell bekommt den Prüfhinweis statt „Erledigt"', async () => {
+    for (const [count, wording] of [
+      [1, '1 Feld'],
+      [3, '3 Felder'],
+    ] as const) {
+      const { sse } = fakeSse();
+      const outcome = await streamAgenticResponse(
+        {
+          ...baseParams(
+            fakeState({
+              editToolSurface: 'pdf',
+              editorEditsSummary: `${count} Änderung am PDF (${count}× set_field)`,
+              editorFieldFillCount: count,
+            } as never),
+            'x'.repeat(4000),
+            'Frage?'
+          ),
+          sse,
+        },
+        fakeDeps({ provider: 'mistral', loopResult: { text: '   ' } })
+      );
+      expect(outcome.fullText).toBe(
+        `Ich habe ${wording} für das PDF vorgeschlagen – sie stehen im Editor zur Prüfung bereit.`
+      );
+      expect(outcome.fullText).not.toContain('set_field');
+    }
+  });
+
   // Die Dokument-Fläche VERSENDET ihre Bearbeitung (#3428): BlockNote macht
   // daraus Vorschlagsmarken, die erst eine Person annimmt. „Erledigt" wäre die
   // eine Behauptung, die der Server nicht decken kann.
@@ -854,36 +882,6 @@ describe('wrapAssembledTools — Zeitgrenze der Erstellungs-Werkzeuge', () => {
     ]) {
       expect(TOOL_TIMEOUT_OVERRIDES_MS[name], `${name} ohne eigene Grenze`).toBeGreaterThan(20_000);
     }
-  });
-});
-
-describe('streamAgenticResponse — toolAllowlist', () => {
-  it('reicht die Liste an die Katalog-Montage durch', async () => {
-    const { sse } = fakeSse();
-    const assemble = vi.fn(
-      async (_params: Parameters<AgenticRespondDeps['assembleToolCatalog']>[0]) => EMPTY_CATALOG
-    );
-    await streamAgenticResponse(
-      {
-        ...baseParams(fakeState(), 'x'.repeat(4000), 'Frage?'),
-        sse,
-        toolAllowlist: ['notebook_quellen'],
-      },
-      fakeDeps({ assemble: assemble as unknown as AgenticRespondDeps['assembleToolCatalog'] })
-    );
-    expect(assemble.mock.calls[0]![0]).toMatchObject({ toolAllowlist: ['notebook_quellen'] });
-  });
-
-  it('lässt das Feld weg, wenn keine Liste kommt', async () => {
-    const { sse } = fakeSse();
-    const assemble = vi.fn(
-      async (_params: Parameters<AgenticRespondDeps['assembleToolCatalog']>[0]) => EMPTY_CATALOG
-    );
-    await streamAgenticResponse(
-      { ...baseParams(fakeState(), 'x'.repeat(4000), 'Frage?'), sse },
-      fakeDeps({ assemble: assemble as unknown as AgenticRespondDeps['assembleToolCatalog'] })
-    );
-    expect(assemble.mock.calls[0]![0]).not.toHaveProperty('toolAllowlist');
   });
 });
 

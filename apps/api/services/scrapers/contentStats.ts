@@ -44,6 +44,7 @@ const LV_SHORT_NAMES: { code: string; label: string }[] = [
   { code: 'NRW-F', label: 'Nordrhein-Westfalen Fraktion' },
   { code: 'SH', label: 'Schleswig-Holstein' },
   { code: 'SL', label: 'Saarland' },
+  { code: 'SN', label: 'Sachsen' },
   { code: 'TH', label: 'Thüringen' },
   { code: 'TH-F', label: 'Thüringen Fraktion' },
 ];

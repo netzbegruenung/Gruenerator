@@ -9,6 +9,7 @@
 
 import fs from 'fs';
 
+import { COLLAB_SUBTYPE_VALUES } from '@gruenerator/contracts';
 import pg from 'pg';
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -43,4 +44,19 @@ describe.skipIf(!url)('runMigrations auf einer leeren Datenbank', () => {
     expect(await runMigrations(pool)).toBe(true);
     expect(await applied()).toEqual(onDisk);
   }, 60_000);
+
+  it('lässt jeden Dokument-Subtyp aus den Contracts zu (auch pdf)', async () => {
+    for (const subtype of COLLAB_SUBTYPE_VALUES) {
+      await pool.query(
+        `INSERT INTO collaborative_documents (title, document_subtype) VALUES ($1, $2)`,
+        [`subtype ${subtype}`, subtype]
+      );
+    }
+    const stored = await pool.query<{ document_subtype: string }>(
+      `SELECT document_subtype FROM collaborative_documents WHERE title LIKE 'subtype %'`
+    );
+    expect(stored.rows.map((r) => r.document_subtype).sort()).toEqual(
+      [...COLLAB_SUBTYPE_VALUES].sort()
+    );
+  }, 30_000);
 });

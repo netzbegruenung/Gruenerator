@@ -54,6 +54,38 @@ afterEach(() => {
 });
 
 describe('DocumentCreatedCard — PDF', () => {
+  afterEach(() => {
+    useArtifactLiveStore.setState({ activeArtifact: null, panelMounted: false });
+  });
+
+  it('opens the docked PDF in a new tab through the authenticated fetch', async () => {
+    useArtifactLiveStore.setState({ panelMounted: true });
+    render(<DocumentCreatedCard document={pdfDocument} />);
+
+    await userEvent.click(screen.getByRole('button', { name: /neuem Tab/i }));
+
+    expect(windowOpen).toHaveBeenCalledWith('', '_blank');
+    expect(configFetch).toHaveBeenCalledWith(pdfDocument.url, { method: 'GET' });
+    expect(screen.queryByRole('link', { name: /neuem Tab/i })).not.toBeInTheDocument();
+  });
+
+  it('docks the PDF in the panel when one is mounted, without opening a tab', async () => {
+    useArtifactLiveStore.setState({ panelMounted: true });
+    render(<DocumentCreatedCard document={pdfDocument} />);
+
+    await userEvent.click(screen.getByRole('button', { name: /PDF öffnen/i }));
+
+    expect(windowOpen).not.toHaveBeenCalled();
+    expect(useArtifactLiveStore.getState().activeArtifact).toEqual({
+      id: `document-${pdfDocument.documentId}`,
+      type: 'document',
+      documentId: pdfDocument.documentId,
+      subtype: 'pdf',
+      title: pdfDocument.title,
+      url: pdfDocument.url,
+    });
+  });
+
   it('offers opening the PDF, not downloading it', () => {
     render(<DocumentCreatedCard document={pdfDocument} />);
 
@@ -198,10 +230,26 @@ describe('DocumentCreatedCard — Explainable', () => {
     url: '/erklaert/was-ist-eine-schwammstadt-abc123',
   };
 
-  it('links to its own page even where the artifact panel is mounted', () => {
-    // The panel iframes collaborative documents; an explainable page has no
-    // embedded mode, so the card must not hand it to the panel.
+  it('docks in the panel when one is mounted, keeping a new-tab link', async () => {
     useArtifactLiveStore.setState({ panelMounted: true });
+    render(<DocumentCreatedCard document={explainable} />);
+
+    await userEvent.click(screen.getByRole('button', { name: /Explainable öffnen/i }));
+
+    expect(useArtifactLiveStore.getState().activeArtifact).toMatchObject({
+      type: 'document',
+      subtype: 'explainable',
+      url: explainable.url,
+    });
+    expect(screen.getByRole('link', { name: /neuem Tab/i })).toHaveAttribute(
+      'href',
+      explainable.url
+    );
+    useArtifactLiveStore.setState({ activeArtifact: null, panelMounted: false });
+  });
+
+  it('links to its own page where no panel is mounted', () => {
+    useArtifactLiveStore.setState({ panelMounted: false });
     render(<DocumentCreatedCard document={explainable} />);
 
     const link = screen.getByRole('link', { name: /Explainable öffnen/i });

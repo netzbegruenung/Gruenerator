@@ -24,7 +24,13 @@ vi.mock('../../../utils/redis/client.js', () => ({
 }));
 
 import { FormStepError, FormClient, type FetchLike } from '../../webForms/formClient.js';
-import { login, loginRefusalText, resetBotSessionForTests, type HostingConfig } from './session.js';
+import {
+  describeSecret,
+  login,
+  loginRefusalText,
+  resetBotSessionForTests,
+  type HostingConfig,
+} from './session.js';
 
 const CONFIG: HostingConfig = {
   baseUrl: 'https://antragsgruen.de',
@@ -94,6 +100,19 @@ describe('login', () => {
     await expect(login(client, CONFIG)).rejects.toMatchObject({ step: 'login' });
     await expect(login(client, CONFIG)).rejects.toMatchObject({ step: 'login-paused' });
     expect(posts).toHaveLength(1);
+  });
+});
+
+describe('describeSecret', () => {
+  it('names the shape of a password without its content', () => {
+    expect(describeSecret('geheim')).toBe(
+      'Länge 6, Rand-Leerraum nein, Zeilenumbruch nein, Anführungszeichen am Rand nein, $ 0×'
+    );
+    const mangled = describeSecret('"ab$c"\r');
+    expect(mangled).toBe(
+      'Länge 7, Rand-Leerraum ja, Zeilenumbruch ja, Anführungszeichen am Rand ja, $ 1×'
+    );
+    expect(mangled).not.toContain('ab');
   });
 });
 

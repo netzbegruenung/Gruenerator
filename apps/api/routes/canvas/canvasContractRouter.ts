@@ -20,6 +20,7 @@ import {
   canvasContract,
   getSharepicTemplateDescriptor,
   parseSharepicChatProps,
+  type SharepicUpdatedEvent,
 } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
@@ -64,13 +65,17 @@ import { toUserFacingMessage } from '../../utils/errors/userFacing.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
 import { createLogger } from '../../utils/logger.js';
 import { ThreadId, UserId } from '../../utils/types/branded.js';
-import { mintCanvasForVariant } from '../chat/services/sharepicEditService.js';
+import {
+  applySharepicOpsToCanvas,
+  mintCanvasForVariant,
+} from '../chat/services/sharepicEditService.js';
 import { getThreadAccessLevel } from '../chat/services/threadAccessService.js';
 import { redactDocumentForReader } from '../docs/documentAccess.js';
 import { formatCategory, getServerFormat } from '../exports/pageConstants.js';
 
 import { checkCanvasEdit } from './services/canvasAiCheck.js';
 
+import type { SSEWriter } from '../chat/services/sseHelpers.js';
 import type { Application } from 'express';
 
 const log = createLogger('canvasContractRouter');
@@ -88,6 +93,23 @@ const isCanvasPageDefArray = (v: unknown): v is CanvasPageDef[] =>
       typeof (p as CanvasPageDef).configId === 'string' &&
       typeof (p as CanvasPageDef).state === 'object'
   );
+
+/**
+ * Every page of a canvas with its template, as a copy reads them. A canvas
+ * without a page list (a flat, never-paged state) is one page of its own
+ * template; its id is the canvas id, which a copy replaces anyway.
+ */
+async function canvasPageDefs(canvasId: string, templateType: string): Promise<CanvasPageDef[]> {
+  const { state } = await getCanvasSnapshotState(canvasId);
+  if (isCanvasPageDefArray(state.pages)) {
+    return state.pages.map(({ id, configId, state: pageState }) => ({
+      id,
+      configId,
+      state: pageState,
+    }));
+  }
+  return [{ id: canvasId, configId: templateType, state }];
+}
 
 /**
  * A write the collab service refused on purpose is not a server failure: the document is newer
@@ -387,6 +409,11 @@ export const canvasContractRouter = s.router(canvasContract, {
       // Deck canvases additionally expose their per-slide states.
       const isDeck = !!getSharepicTemplateDescriptor(access.canvas.template_type)?.deck;
       const deckPages = isDeck ? (await getCurrentDeckState(args.params.id)).pages : [];
+      // Every page with its template, for copying a design's pages into another one.
+      const pageDefs =
+        args.query.pages === 'defs'
+          ? await canvasPageDefs(args.params.id, access.canvas.template_type)
+          : null;
       return {
         status: 200 as const,
         body: {
@@ -394,6 +421,7 @@ export const canvasContractRouter = s.router(canvasContract, {
           source: current.source,
           version,
           ...(deckPages.length > 0 ? { pages: deckPages.map((p) => p.state) } : {}),
+          ...(pageDefs ? { pageDefs } : {}),
         },
       };
     } catch (error) {
@@ -587,6 +615,87 @@ export const canvasContractRouter = s.router(canvasContract, {
       return {
         status: 500 as const,
         body: { error: 'Failed to replace canvas pages', details: err.message },
+      };
+    }
+  },
+
+  sharepicOps: async (args) => {
+    try {
+      const userId = getAuthedUser(args.req).id;
+      const { canvasType, operations } = args.body;
+      // Same permission as the pages write: the quick edit writes a version.
+      const access = await checkCanvasWriteAccess(args.params.id, userId);
+      if (access.kind === 'not_found') {
+        return { status: 404 as const, body: { error: 'Canvas not found' } };
+      }
+      if (access.kind === 'forbidden') {
+        return { status: 403 as const, body: { error: 'Insufficient permissions' } };
+      }
+      const found = await getCanvas(args.params.id, userId);
+      if (found.kind !== 'ok') {
+        return { status: 404 as const, body: { error: 'Canvas not found' } };
+      }
+      const descriptor = getSharepicTemplateDescriptor(canvasType);
+      if (!descriptor || found.canvas.template_type !== canvasType) {
+        return {
+          status: 400 as const,
+          body: {
+            error: `Dieses Sharepic (Typ '${canvasType}') lässt sich hier nicht bearbeiten.`,
+          },
+        };
+      }
+      if (descriptor.deck) {
+        return {
+          status: 422 as const,
+          body: {
+            error:
+              'Folien-Karusselle lassen sich hier nicht direkt bearbeiten. Öffne das Karussell im Studio.',
+          },
+        };
+      }
+      // Fresh state: picks up studio edits made since the panel last rendered.
+      const current = await getCurrentCanvasState(args.params.id);
+      const state = { ...descriptor.defaultState, ...current.state };
+      // The core reports through the chat's SSE writer; here only its
+      // `sharepic_updated` payload is wanted, as the response body.
+      let updated: SharepicUpdatedEvent | null = null;
+      const sse = {
+        send: (event: string, data: unknown) => {
+          if (event === 'sharepic_updated') updated = data as SharepicUpdatedEvent;
+        },
+      } as unknown as SSEWriter;
+      const outcome = await applySharepicOpsToCanvas({
+        canvasId: args.params.id,
+        // The route knows the canvas, not the chat variant: the caller applies the
+        // payload to the variant it holds.
+        variantId: '',
+        canvasType,
+        descriptor,
+        state,
+        operations,
+        summary: 'Schnellbearbeitung',
+        userId,
+        sse,
+        req: args.req,
+      });
+      if (!outcome.ok) {
+        return { status: 422 as const, body: { error: outcome.reason } };
+      }
+      if (updated === null) {
+        log.error('[canvas.sharepicOps] core applied the ops but emitted no sharepic_updated');
+        return { status: 500 as const, body: { error: 'Failed to apply sharepic operations' } };
+      }
+      // The route answers for the canvas: the variant id is the caller's to add.
+      const { variantId: _variantId, ...result } = updated as SharepicUpdatedEvent;
+      return { status: 200 as const, body: result };
+    } catch (error) {
+      const refused = writeRefusalResponse(error) ?? readRefusalResponse(error);
+      if (refused) return refused;
+      const err = error as Error;
+      log.error('[canvas.sharepicOps] Error:', err);
+      return {
+        status: 500 as const,
+        body: { error: 'Failed to apply sharepic operations', details: err.message },
       };
     }
   },

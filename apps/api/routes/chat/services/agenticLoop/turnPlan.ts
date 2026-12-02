@@ -198,10 +198,9 @@ export interface TurnPlanInput {
   pipelineForceIntent: ChatIntentId | null;
   /**
    * Der Turn ist das „ja" auf ein Artefakt-Angebot: die angebotene Art. Sie gilt
-   * als bestellt, der Loop baut sie vor der Antwort (`runOrderedArtifact`, mit
-   * dem aufgelösten Auftrag). Bis 11/2026 blieb ein „ja" im Einzeldurchlauf,
-   * weil der Planer aus „ja" nicht ablesen konnte, was er bauen soll (#4367) —
-   * diese Frage stellt sich ihm nicht mehr.
+   * als bestellt; ruft das Modell das Werkzeug nicht, baut `ensureOwedTools` sie
+   * nach dem Strom mit dem aufgelösten Auftrag (`creationTopic` bzw.
+   * `resolveReferentialTopic`), nie mit dem blossen „ja" (#4367, #6169).
    */
   acceptedOfferKind: CompoundGenerationKind | null;
   /**

@@ -260,7 +260,7 @@ export default function NavigationAnnouncementDialog({
           <Features
             items={[
               'Der Chat: Fragen stellen, Texte schreiben, Sharepics erstellen.',
-              '„Zuletzt“ zeigt deine letzten Inhalte, „Neu erstellen“ legt Neues an.',
+              '„Zuletzt“ zeigt deine letzten Inhalte, das Plus daneben legt Neues an.',
               'Darunter deine Werkzeuge, das Studio („Gestalte grüne Inhalte“) und das Briefing („Bleib informiert“).',
               'Neu: Notebooks und Rezepte findest du jetzt in den Projekten.',
             ]}

@@ -1026,6 +1026,7 @@ describe('toolCatalog: Formularwerkzeuge hängen am Formular, nicht am MIME-Typ'
     name: 'Datenschutzerklaerung.pdf',
     mimeType: 'application/pdf',
     hasFileData: false,
+    pdfFillable: false,
     ...over,
   });
 
@@ -1035,10 +1036,17 @@ describe('toolCatalog: Formularwerkzeuge hängen am Formular, nicht am MIME-Typ'
     expect(names).not.toContain('fill_pdf_form');
   });
 
+  it('lässt sie weg, wenn ein Nicht-Formular-PDF seine Bytes trotzdem behalten hat', () => {
+    const names = catalogFor({ threadAttachments: [pdf({ hasFileData: true })] });
+    expect(names).not.toContain('read_pdf_form');
+  });
+
   it('montiert sie für ein PDF aus einem FRÜHEREN Turn, dessen Bytes liegen', () => {
     // Die Regression, gegen die das Gitter nicht schiessen darf: ein Formular,
     // das im Upload-Turn kam, steht später nur noch in `threadAttachments`.
-    const names = catalogFor({ threadAttachments: [pdf({ hasFileData: true })] });
+    const names = catalogFor({
+      threadAttachments: [pdf({ hasFileData: true, pdfFillable: true })],
+    });
     expect(names).toContain('read_pdf_form');
     expect(names).toContain('fill_pdf_form');
   });
@@ -1053,7 +1061,7 @@ describe('toolCatalog: Formularwerkzeuge hängen am Formular, nicht am MIME-Typ'
 
   it('lässt sie weg, wenn gar kein PDF im Spiel ist', () => {
     const names = catalogFor({
-      threadAttachments: [pdf({ mimeType: 'text/plain', hasFileData: true })],
+      threadAttachments: [pdf({ mimeType: 'text/plain', hasFileData: true, pdfFillable: true })],
     });
     expect(names).not.toContain('read_pdf_form');
   });
@@ -2394,7 +2402,7 @@ describe('toolCatalog: Picker-Schlüssel, die nichts erreichten (#3307)', () => 
   });
 });
 
-describe('toolAllowlist (Präzisionsmodus der Notebook-Seite)', () => {
+describe('toolAllowlist (Sprachport)', () => {
   function namesWith(toolAllowlist?: readonly string[]): string[] {
     const state = {
       intent: 'agentic',

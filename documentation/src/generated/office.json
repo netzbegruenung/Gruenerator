@@ -15,7 +15,8 @@
       "canvas",
       "sheets",
       "presentations",
-      "video"
+      "video",
+      "pdf"
     ],
     "typeLabels": {
       "board": "Board",
@@ -664,10 +665,12 @@
     "import": {
       "formats": [
         ".csv",
+        ".ods",
+        ".tsv",
         ".xls",
         ".xlsx"
       ],
-      "maxSizeMB": 25
+      "maxSizeMB": 50
     }
   },
   "presentations": {

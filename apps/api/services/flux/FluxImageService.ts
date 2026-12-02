@@ -7,6 +7,7 @@ import axios, { type AxiosResponse, type AxiosRequestConfig } from 'axios';
 import sharp from 'sharp';
 
 import { env } from '../../config/env.js';
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { recordOperation } from '../usage/UsageTrackingService.js';
 
 import type { Readable } from 'stream';
@@ -635,8 +636,7 @@ class FluxImageService {
   async download(resultUrl: string, options: DownloadOptions = {}): Promise<DownloadResult> {
     const now = new Date();
     const today = now.toISOString().split('T')[0];
-    const baseDir =
-      options.baseDir || path.join(process.cwd(), 'uploads', 'flux', 'results', today);
+    const baseDir = options.baseDir || uploadsPath('flux', 'results', today);
     const extension = options.extension || 'jpg';
     const nameBase =
       options.fileNameBase || `generated_image_${now.toISOString().replace(/[:.]/g, '-')}`;

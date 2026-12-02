@@ -17,14 +17,22 @@ export async function fetchShareLinks(): Promise<ShareLink[]> {
   throw new Error('Failed to fetch share links');
 }
 
-export async function addShareLink(url: string, label?: string): Promise<ShareLink> {
+export async function addShareLink(
+  url: string,
+  label?: string,
+  password?: string
+): Promise<ShareLink> {
   const apiClient = getGlobalApiClient();
   // Die Ablehnung trägt eine lesbare `message` (z. B. „Link auf eine einzelne
   // Datei"), die sonst hinter axios' Statuszeile verschwindet. Bewusst im catch
   // statt über `validateStatus`: ein durchgelassener 401 umginge die
   // Session-Prüfung des globalen Interceptors.
   const response = await apiClient
-    .post('/nextcloud/share-links', { shareLink: url.trim(), label: (label || '').trim() })
+    .post('/nextcloud/share-links', {
+      shareLink: url.trim(),
+      label: (label || '').trim(),
+      ...(password ? { password } : {}),
+    })
     .catch((error: unknown) => {
       const message = (error as { response?: { data?: { message?: unknown } } }).response?.data
         ?.message;
@@ -44,11 +52,33 @@ export async function deleteShareLink(id: string): Promise<void> {
   }
 }
 
-export async function testConnection(shareLink: string): Promise<ConnectionTestResult> {
+/**
+ * Ein neuer Link wird mit dem Passwort aus dem Formular geprüft, eine
+ * gespeicherte Verbindung per Id — ihr Passwort kennt nur der Server.
+ */
+export type ConnectionTestTarget =
+  { shareLink: string; password?: string } | { shareLinkId: string };
+
+export async function testConnection(target: ConnectionTestTarget): Promise<ConnectionTestResult> {
   const apiClient = getGlobalApiClient();
-  const response = await apiClient.post('/nextcloud/test-connection', {
-    shareLink: shareLink.trim(),
-  });
+  const body =
+    'shareLinkId' in target
+      ? { shareLinkId: target.shareLinkId }
+      : {
+          shareLink: target.shareLink.trim(),
+          ...(target.password ? { password: target.password } : {}),
+        };
+  const response = await apiClient.post('/nextcloud/test-connection', body);
+  return response.data;
+}
+
+/** Setzt (String) oder entfernt (`null`) das Passwort einer gespeicherten Verbindung. */
+export async function updateShareLinkPassword(
+  id: string,
+  password: string | null
+): Promise<ShareLink> {
+  const apiClient = getGlobalApiClient();
+  const response = await apiClient.put(`/nextcloud/share-links/${id}`, { password });
   return response.data;
 }
 

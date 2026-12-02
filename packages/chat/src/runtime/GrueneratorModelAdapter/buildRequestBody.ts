@@ -15,8 +15,8 @@ import type { GrueneratorAdapterConfig } from './types';
 import type {
   CurrentBoard,
   CurrentCanvas,
-  NotebookResolvedAnswerMode,
   NotebookSourceRef,
+  SharepicRegion,
 } from '@gruenerator/contracts';
 
 export type FormattedMessagePart =
@@ -28,9 +28,6 @@ export interface FormattedMessage {
   id: string;
   role: string;
   parts: FormattedMessagePart[];
-  /** Notebook answers only: the mode the answer ran in, so the server's auto
-   *  guard can carry it into a follow-up question. */
-  answerMode?: NotebookResolvedAnswerMode;
 }
 
 export interface ExtractedAttachment {
@@ -89,6 +86,8 @@ export interface BuildRequestBodyParams {
     variantId: string;
     canvasId: string | null;
     canvasType: string;
+    /** „Bereich markieren“ for this turn only. */
+    region?: SharepicRegion | null;
   } | null;
   /** Social post marked "active for chat editing" (combined post card), if any. */
   currentSocialPost: { postId: string } | null;
@@ -111,14 +110,13 @@ const lastUserText = (formattedMessages: FormattedMessage[]): string =>
  */
 const toContentMessages = (
   formattedMessages: FormattedMessage[]
-): Array<{ role: string; content: string; answerMode?: NotebookResolvedAnswerMode }> =>
+): Array<{ role: string; content: string }> =>
   formattedMessages.map((m) => ({
     role: m.role,
     content: m.parts
       .filter((p): p is { type: 'text'; text: string } => p.type === 'text')
       .map((p) => p.text)
       .join(''),
-    ...(m.answerMode ? { answerMode: m.answerMode } : {}),
   }));
 
 const EDITOR_EDIT_TOOL_KEY_SET: ReadonlySet<string> = new Set(EDITOR_EDIT_TOOL_KEYS);
@@ -250,9 +248,6 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
         ? { filters: notebookFilters }
         : {}),
       mode: config.notebookMode || DEFAULT_NOTEBOOK_DEPTH,
-      // Omitted when unset: the server reads a missing field as `chat`, the
-      // behaviour every request had before answer modes existed.
-      ...(config.notebookAnswerMode ? { answerMode: config.notebookAnswerMode } : {}),
       threadId: config.threadId,
     };
   }

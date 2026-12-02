@@ -143,7 +143,10 @@ export async function fetchOriginal(
   if (!link || !link.is_active) {
     throw new DocumentReadError('Die Wolke-Freigabe ist nicht mehr verfügbar.');
   }
-  const client = await NextcloudApiClient.create(link.share_link);
+  const client = await NextcloudApiClient.create({
+    shareLink: link.share_link,
+    password: link.password,
+  });
   const download = await client.downloadFile(origin.filePath);
   return {
     buffer: download.buffer,

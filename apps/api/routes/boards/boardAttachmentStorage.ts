@@ -4,17 +4,14 @@
  * random UUID; the DB row keeps the original file name + stored filename.
  */
 import fs from 'fs';
-import path, { dirname } from 'path';
-import { fileURLToPath } from 'url';
+import path from 'path';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { createLogger } from '../../utils/logger.js';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
 
 const log = createLogger('board-attachments');
 
-export const ATTACHMENT_DIR = path.join(__dirname, '../../uploads/board-attachments');
+export const ATTACHMENT_DIR = uploadsPath('board-attachments');
 export const MAX_ATTACHMENT_SIZE = 25 * 1024 * 1024; // 25 MB
 
 export { isSafeToInline, lookupMime } from '../../utils/fileAttachments.js';

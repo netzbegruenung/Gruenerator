@@ -81,6 +81,46 @@ describe('Tabellenerkennung — gebaute Seiten', () => {
     expect(pageHasTable(items)).toBe(true);
   });
 
+  it('erkennt Zeilen, über und unter denen mehrere Zellen umbrechen', () => {
+    // Umfrage-Export (01.12.2026): Datum und Kommentar brechen um, die
+    // kurzen Zellen stehen mittig. Über jeder Zeile steht „2026- | Schöner"
+    // — zwei Zellen, die in der zweiten Spalte beginnen.
+    const header = ['ID', 'Datum', 'Ortsteil', 'Alter', 'Verkehrsmittel', 'Zustimmung'].map(
+      (label, k) => at(label, [41, 62, 103, 162, 235, 346][k], 740)
+    );
+    const rows = [0, 1, 2, 3].flatMap((i) => {
+      const y = 700 - i * 28;
+      return [
+        at('2026-', 62, y + 6),
+        at('Schöner', 521, y + 6),
+        at(`${46 + i}`, 37, y),
+        at('Westend', 103, y),
+        at('65+', 162, y),
+        at('Auto', 235, y),
+        at('gar nicht', 346, y),
+        at('10-29', 62, y - 6),
+        at('Marktplatz', 521, y - 6),
+      ];
+    });
+    expect(pageHasTable([...header, ...rows])).toBe(true);
+  });
+
+  it('erkennt die Restseite einer Tabelle mit nur einer Zeile, wenn davor eine Tabelle stand', () => {
+    const header = at('ID', 41, 740);
+    const rest = [
+      header,
+      at('Ortsteil', 103, 740),
+      at('Alter', 162, 740),
+      at('Verkehrsmittel', 235, 740),
+      at('412', 37, 708),
+      at('Nordviertel', 103, 708),
+      at('50-64', 162, 708),
+      at('Fahrrad', 235, 708),
+    ];
+    expect(pageHasTable(rest)).toBe(false);
+    expect(pageHasTable(rest, { continuesTable: true })).toBe(true);
+  });
+
   it('meldet keine Tabelle bei einspaltigem Fliesstext', () => {
     const items = Array.from({ length: 20 }, (_, i) => at(PROSE, 60, 700 - i * 14));
     expect(pageHasTable(items)).toBe(false);
