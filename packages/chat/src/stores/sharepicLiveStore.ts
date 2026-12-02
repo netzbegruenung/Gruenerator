@@ -1,4 +1,9 @@
-import { type CanvasTemplateType, type SharepicVariant } from '@gruenerator/contracts';
+import {
+  type CanvasTemplateType,
+  type SharepicUpdatedEvent,
+  type SharepicRegion,
+  type SharepicVariant,
+} from '@gruenerator/contracts';
 import { create } from 'zustand';
 
 import { useArtifactLiveStore } from './artifactLiveStore';
@@ -50,10 +55,15 @@ interface SharepicLiveStore {
   /** variantId → live entry. */
   entries: Record<string, SharepicLiveEntry>;
   activeVariant: ActiveSharepic | null;
+  /** „Bereich markieren“: the rectangle for the NEXT turn; sent once, then cleared. */
+  markedRegion: SharepicRegion | null;
+  setMarkedRegion: (region: SharepicRegion | null) => void;
   upsertEntry: (
     variantId: string,
     entry: Partial<SharepicLiveEntry> & { canvasId: string }
   ) => void;
+  /** Forgets a variant's canvas entry — it no longer follows a canvas (quick edit let go of it). */
+  dropEntry: (variantId: string) => void;
   setActiveVariant: (active: ActiveSharepic | null) => void;
   /**
    * A revision of the open card arrived (`sharepic_complete`, `revisionOf`):
@@ -67,6 +77,9 @@ interface SharepicLiveStore {
 export const useSharepicLiveStore = create<SharepicLiveStore>((set, get) => ({
   entries: {},
   activeVariant: null,
+  markedRegion: null,
+
+  setMarkedRegion: (region) => set({ markedRegion: region }),
 
   upsertEntry: (variantId, entry) => {
     const prev = get().entries[variantId];
@@ -80,6 +93,11 @@ export const useSharepicLiveStore = create<SharepicLiveStore>((set, get) => ({
     }
   },
 
+  dropEntry: (variantId) => {
+    const { [variantId]: _dropped, ...rest } = get().entries;
+    set({ entries: rest });
+  },
+
   setActiveVariant: (active) => {
     // One docked panel at a time, and the cross-store calls live in the setter
     // only: artifactLiveStore imports this module too (cycle), so nothing may
@@ -90,7 +108,9 @@ export const useSharepicLiveStore = create<SharepicLiveStore>((set, get) => ({
       if (artifacts.activeArtifact) artifacts.setActiveArtifact(null);
       artifacts.rememberSharepic(active);
     }
-    set({ activeVariant: active });
+    // A mark belongs to the variant it was drawn on.
+    const sameVariant = active?.variantId === get().activeVariant?.variantId;
+    set({ activeVariant: active, ...(sameVariant ? {} : { markedRegion: null }) });
   },
 
   followRevision: (variants) => {
@@ -109,7 +129,7 @@ export const useSharepicLiveStore = create<SharepicLiveStore>((set, get) => ({
     };
     // Artifacts store: setter-only cross-store call (import cycle).
     useArtifactLiveStore.getState().replaceSharepic(active.variantId, next);
-    set({ activeVariant: next });
+    set({ activeVariant: next, markedRegion: null });
   },
 
   clearThumbnailDirty: (variantId) => {
@@ -118,3 +138,20 @@ export const useSharepicLiveStore = create<SharepicLiveStore>((set, get) => ({
     set({ entries: { ...get().entries, [variantId]: { ...prev, thumbnailDirty: false } } });
   },
 }));
+
+/**
+ * A sharepic edit landed (`sharepic_updated`): the chat stream and the panel's
+ * quick edit both feed the live entry through this one handler, so card, panel
+ * and version chip follow either path identically.
+ */
+export function applySharepicUpdate(payload: SharepicUpdatedEvent): void {
+  useSharepicLiveStore.getState().upsertEntry(payload.variantId, {
+    canvasId: payload.canvasId,
+    canvasType: payload.canvasType,
+    version: payload.version,
+    state: payload.state ?? null,
+    ...(payload.pages ? { pages: payload.pages } : {}),
+    summary: payload.summary,
+    thumbnailDirty: true,
+  });
+}

@@ -1,14 +1,21 @@
 'use client';
 
-import { SOCIAL_PLATFORM_INFO } from '@gruenerator/contracts';
+import {
+  getSharepicTemplateDescriptor,
+  parseSharepicChatProps,
+  SOCIAL_PLATFORM_INFO,
+} from '@gruenerator/contracts';
 import { Button } from '@gruenerator/ui';
-import { ExternalLink, Loader2, Play, Share } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { ExternalLink, ImageIcon, Loader2, Pencil, Play, Scan, Share } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useSharepicArtifact } from '../hooks/useSharepicArtifact';
 import { useSliderDeckArtifact } from '../hooks/useSliderDeckArtifact';
+import { notifyError } from '../lib/notify';
 import { useChatConfigStore } from '../stores/chatConfigStore';
+import { useAgentStore } from '../stores/chatStore';
 import { useSharepicLiveStore, type ActiveSharepic } from '../stores/sharepicLiveStore';
+import { useSharepicReviewStore } from '../stores/sharepicReviewStore';
 import { useSocialPostLiveStore } from '../stores/socialPostLiveStore';
 
 import {
@@ -16,13 +23,20 @@ import {
   type ArtifactPanelAction,
 } from './artifact-panel/ArtifactPanelHeader';
 import { useArtifactSwitcherMenu } from './artifact-panel/ArtifactSwitcherMenu';
+import { CreatorQuickEditPanel } from './artifact-panel/CreatorQuickEditPanel';
 import { sharepicHeading } from './artifact-panel/panelKind';
-import { PanelStage, STAGE_IMAGE_CLASS, VersionChip } from './artifact-panel/PanelStage';
+import {
+  MarkableImage,
+  PanelStage,
+  STAGE_IMAGE_CLASS,
+  VersionChip,
+} from './artifact-panel/PanelStage';
+import { QuickEditPanel, type QuickEditMode } from './artifact-panel/QuickEditPanel';
 import { SlideshowOverlay } from './artifact-panel/SlideshowOverlay';
 import { CopyTextButton } from './message-parts/CopyTextButton';
 
 import type { SharepicVariant } from '../hooks/useChatGraphStream';
-import type { SocialPostPayload } from '@gruenerator/contracts';
+import type { SharepicRegion, SocialPostPayload } from '@gruenerator/contracts';
 import type { ReactNode } from 'react';
 
 /**
@@ -99,6 +113,24 @@ function useCanvasActions(
       : []),
     { id: 'studio', label: 'Im Studio öffnen', icon: ExternalLink, onSelect: openInStudio },
   ];
+}
+
+/** „Bereich markieren“: draw mode + the header action that starts it. */
+function useRegionMarking(page: number) {
+  const [drawing, setDrawing] = useState(false);
+  const region = useSharepicLiveStore((s) => s.markedRegion);
+  const stop = useCallback(() => setDrawing(false), []);
+  const onRegion = useCallback((r: SharepicRegion) => {
+    useSharepicLiveStore.getState().setMarkedRegion(r);
+    setDrawing(false);
+  }, []);
+  const action: ArtifactPanelAction = {
+    id: 'mark-region',
+    label: 'Bereich markieren',
+    icon: Scan,
+    onSelect: () => setDrawing(true),
+  };
+  return { action, markable: { drawing, page, region, onRegion, onCancel: stop } };
 }
 
 /** Clear BOTH artifact modes — the combined panel closes as one unit. */
@@ -242,7 +274,72 @@ function PanelInner({
     openInStudio,
     canvasId,
   } = useSharepicArtifact(variant);
-  const canvasActions = useCanvasActions(canvasId, label, openInStudio);
+  const marking = useRegionMarking(0);
+  const baseActions = useCanvasActions(canvasId, label, openInStudio);
+  const [quickEdit, setQuickEdit] = useState<QuickEditMode | null>(null);
+  const liveEntry = useSharepicLiveStore((s) => s.entries[active.variantId]);
+  const liveState = liveEntry?.state;
+  const editCanvasId = canvasId ?? liveEntry?.canvasId ?? null;
+  const hasQuickEditHook = useChatConfigStore((s) => !!s.applySharepicOps);
+  const descriptor = getSharepicTemplateDescriptor(active.canvasType);
+  // A chat creator sharepic (freeform*) has no template descriptor: its texts come
+  // from the creator spec and the thread's persisted spec is what gets edited.
+  const reviewedProps = useSharepicReviewStore((s) => s.reviewed[active.variantId]);
+  const creatorProps = reviewedProps ?? active.initialProps;
+  const isCreator = !descriptor && parseSharepicChatProps(creatorProps) !== null;
+  const hasCreatorHook = useChatConfigStore((s) => !!s.quickEditCreatorSharepic);
+  const threadId = useAgentStore((s) => s.currentThreadId);
+  const canQuickEdit =
+    (hasQuickEditHook && !!descriptor && !descriptor.deck) ||
+    (hasCreatorHook && isCreator && !!threadId);
+  // A quick edit writes onto the head: not while an older version is on screen.
+  const viewingOlder = viewVersion != null;
+  // A variant that is not a canvas yet is minted the first time quick edit opens,
+  // through the same call „Im Studio öffnen" makes.
+  const openQuickEdit = async (mode: QuickEditMode) => {
+    if (!editCanvasId && !isCreator) {
+      const { mintSharepicCanvas } = useChatConfigStore.getState();
+      const threadId = useAgentStore.getState().currentThreadId;
+      if (!mintSharepicCanvas || !threadId) {
+        notifyError('Sharepic konnte nicht geöffnet werden — bitte Chat neu laden.');
+        return;
+      }
+      try {
+        const minted = await mintSharepicCanvas(variant, threadId);
+        useSharepicLiveStore
+          .getState()
+          .upsertEntry(active.variantId, { canvasId: minted, canvasType: active.canvasType });
+      } catch {
+        notifyError('Sharepic konnte nicht geöffnet werden — bitte erneut versuchen.');
+        return;
+      }
+    }
+    setQuickEdit(mode);
+  };
+  const canvasActions: ArtifactPanelAction[] = canQuickEdit
+    ? [
+        marking.action,
+        {
+          id: 'edit-text',
+          label: 'Text bearbeiten',
+          icon: Pencil,
+          disabled: viewingOlder,
+          onSelect: () => void openQuickEdit('text'),
+        },
+        ...(descriptor?.backgroundImage || isCreator
+          ? [
+              {
+                id: 'edit-background',
+                label: 'Hintergrund tauschen',
+                icon: ImageIcon,
+                disabled: viewingOlder,
+                onSelect: () => void openQuickEdit('background'),
+              },
+            ]
+          : []),
+        ...baseActions,
+      ]
+    : [marking.action, ...baseActions];
   const heading = sharepicHeading(active, 'Sharepic');
 
   return (
@@ -280,6 +377,27 @@ function PanelInner({
           ) : null
         }
       >
+        {quickEdit && isCreator && threadId ? (
+          <CreatorQuickEditPanel
+            key={`${active.variantId}:${quickEdit}`}
+            threadId={threadId}
+            variantId={active.variantId}
+            props={creatorProps}
+            mode={quickEdit}
+            canvasBound={!!editCanvasId}
+            onClose={() => setQuickEdit(null)}
+          />
+        ) : quickEdit && editCanvasId ? (
+          <QuickEditPanel
+            key={`${active.variantId}:${quickEdit}`}
+            variantId={active.variantId}
+            canvasId={editCanvasId}
+            canvasType={active.canvasType}
+            mode={quickEdit}
+            values={liveState ?? active.initialProps}
+            onClose={() => setQuickEdit(null)}
+          />
+        ) : null}
         {postSection}
         {renderError ? (
           <div className="rounded-lg border border-border bg-background p-4 text-sm text-foreground-muted">
@@ -299,11 +417,13 @@ function PanelInner({
               </div>
             )}
             {imageBase64 && (
-              <img
-                src={imageBase64}
-                alt={`${label}-Sharepic`}
-                className={`${STAGE_IMAGE_CLASS} ${isRendering ? 'opacity-50' : 'opacity-100'}`}
-              />
+              <MarkableImage {...marking.markable}>
+                <img
+                  src={imageBase64}
+                  alt={`${label}-Sharepic`}
+                  className={`${STAGE_IMAGE_CLASS} ${isRendering ? 'opacity-50' : 'opacity-100'}`}
+                />
+              </MarkableImage>
             )}
           </>
         )}
@@ -362,7 +482,9 @@ function DeckPanelInner({
   const deckHeading = sharepicHeading(active, 'Karussell');
   const [presenting, setPresenting] = useState(false);
   const asideRef = useRef<HTMLElement>(null);
-  const baseActions = useCanvasActions(canvasId, deckHeading.title, openInStudio);
+  const marking = useRegionMarking(selectedIndex);
+  const studioActions = useCanvasActions(canvasId, deckHeading.title, openInStudio);
+  const baseActions = [marking.action, ...studioActions];
   const canvasActions: ArtifactPanelAction[] =
     slideCount >= 2
       ? [
@@ -450,11 +572,13 @@ function DeckPanelInner({
               </div>
             )}
             {imageBase64 && (
-              <img
-                src={imageBase64}
-                alt={imageAltText}
-                className={`${STAGE_IMAGE_CLASS} ${isRendering ? 'opacity-50' : 'opacity-100'}`}
-              />
+              <MarkableImage {...marking.markable}>
+                <img
+                  src={imageBase64}
+                  alt={imageAltText}
+                  className={`${STAGE_IMAGE_CLASS} ${isRendering ? 'opacity-50' : 'opacity-100'}`}
+                />
+              </MarkableImage>
             )}
           </>
         )}
