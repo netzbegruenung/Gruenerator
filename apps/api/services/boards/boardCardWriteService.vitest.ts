@@ -22,27 +22,45 @@ vi.mock('./BoardService.js', () => ({
 
 const { updateCard } = await import('./boardCardWriteService.js');
 
-/** Ein Board mit einer Karte, deren Zuständigkeitszelle `assignee` trägt. */
-function boardWith(assignee: string): Y.Doc {
+/**
+ * Ein Board mit einer Karte, deren Zuständigkeitszelle `assignee` trägt. `json`
+ * ist die Form, die das Web schreibt (`useBoardState`), `ymap` die, die der
+ * Server bis #6274 anhängte — beide liegen in bestehenden Boards.
+ */
+function boardWith(assignee: string, shape: 'json' | 'ymap' = 'json'): Y.Doc {
   const d = new Y.Doc();
-  const row = new Y.Map<unknown>();
-  row.set('id', 'r1');
-  const cells = new Y.Map<unknown>();
-  cells.set('field-title', 'Plakate');
-  cells.set('field-assignee', assignee);
-  row.set('cells', cells);
-  d.getArray<Y.Map<unknown>>('rows').push([row]);
+  const rows = d.getArray<unknown>('rows');
+  const cells = { 'field-title': 'Plakate', 'field-assignee': assignee };
+  if (shape === 'json') {
+    rows.push([{ id: 'r0', cells: { 'field-title': 'Davor' } }]);
+    rows.push([{ id: 'r1', cells, createdBy: 'u1', createdAt: '2026-12-01' }]);
+    rows.push([{ id: 'r2', cells: { 'field-title': 'Danach' } }]);
+  } else {
+    const row = new Y.Map<unknown>();
+    row.set('id', 'r1');
+    const yCells = new Y.Map<unknown>();
+    for (const [k, v] of Object.entries(cells)) yCells.set(k, v);
+    row.set('cells', yCells);
+    rows.push([row]);
+  }
   return d;
 }
 
-/** Die Zelle, wie sie persistiert wurde — aus dem geschriebenen Update gelesen. */
-async function persistedAssigneeCell(): Promise<string> {
+/** Die Zeilen, wie sie persistiert wurden — aus dem geschriebenen Update gelesen. */
+async function persistedRows(): Promise<Array<{ id: string; cells: Record<string, unknown> }>> {
   const write = dbQuery.mock.calls.find((c) => String(c[0]).includes('yjs_document_updates'));
   const { gunzipSync } = await import('zlib');
   const restored = new Y.Doc();
   Y.applyUpdate(restored, gunzipSync((write?.[1] as unknown[])[1] as Buffer));
-  const row = restored.getArray<Y.Map<unknown>>('rows').get(0);
-  return (row.get('cells') as Y.Map<unknown>).get('field-assignee') as string;
+  return restored.getArray('rows').toJSON() as Array<{
+    id: string;
+    cells: Record<string, unknown>;
+  }>;
+}
+
+async function persistedAssigneeCell(): Promise<string> {
+  const row = (await persistedRows()).find((r) => r.id === 'r1');
+  return row?.cells['field-assignee'] as string;
 }
 
 const anna = { id: '11111111-1111-4111-8111-111111111111', name: 'Anna', avatarRobotId: 2 };
@@ -75,5 +93,37 @@ describe('updateCard — Zuständige', () => {
     const out = await updateCard('b1', 'r1', { assignees: { mode: 'add', person: anna } });
     expect(out.applied).toEqual([]);
     expect(out.addedAssigneeIds).toEqual([]);
+  });
+});
+
+// #6274: das Web legt Karten als einfache Objekte ab; `row.get` warf dort
+// „row.get is not a function", jede Chat-Änderung an einer Web-Karte scheiterte.
+describe('updateCard — Zeilenform', () => {
+  beforeEach(() => {
+    dbQuery.mockReset();
+    dbQuery.mockResolvedValue([]);
+  });
+
+  it('ändert eine Web-Karte an ihrem Platz und lässt die Nachbarn stehen', async () => {
+    doc = boardWith('', 'json');
+    const out = await updateCard('b1', 'r1', { dueDate: '2026-12-05', title: 'Flyer drucken' });
+    expect(out.applied).toEqual(['Titel', 'Fällig']);
+    const rows = await persistedRows();
+    expect(rows.map((r) => r.id)).toEqual(['r0', 'r1', 'r2']);
+    expect(rows[1]).toMatchObject({
+      createdBy: 'u1',
+      cells: { 'field-title': 'Flyer drucken', 'field-due': '2026-12-05' },
+    });
+    expect(rows[0].cells).toEqual({ 'field-title': 'Davor' });
+  });
+
+  it('liest auch eine ältere Y.Map-Karte und schreibt sie als einfaches Objekt zurück', async () => {
+    doc = boardWith('', 'ymap');
+    await updateCard('b1', 'r1', { dueDate: '2026-12-05' });
+    expect(doc.getArray('rows').get(0)).not.toBeInstanceOf(Y.Map);
+    expect((await persistedRows())[0].cells).toMatchObject({
+      'field-title': 'Plakate',
+      'field-due': '2026-12-05',
+    });
   });
 });

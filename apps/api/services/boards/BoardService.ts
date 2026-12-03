@@ -637,28 +637,29 @@ export async function addRowsToBoard(
   const fields = doc.getArray('fields').toJSON() as FieldDef[];
   const now = new Date().toISOString();
 
+  // Plain JSON rows, the shape the web board writes and replaces (`useBoardState`);
+  // a `Y.Map` row could not be edited by the web or by `updateCard` (#6274).
   doc.transact(() => {
     for (const row of rows) {
-      const newRow = new Y.Map();
       const rowId = row.id
         ? String(row.id)
         : `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      newRow.set('id', rowId);
-      newRow.set('createdBy', userId);
-      newRow.set('createdAt', now);
-
-      const cells = new Y.Map();
-      cells.set(FIELD_IDS.TITLE, String(row.title || ''));
       // Ein Spaltenname (Chat, MCP) wird zur Id; Unbekanntes bleibt wie bisher stehen.
       const status = String(row.status || '');
-      cells.set(FIELD_IDS.STATUS, status ? (resolveStatusId(fields, status) ?? status) : '');
-      cells.set(FIELD_IDS.DESCRIPTION, String(row.description || ''));
-      cells.set(FIELD_IDS.DUE_DATE, row.dueDate ? String(row.dueDate) : null);
-      cells.set(FIELD_IDS.LABELS, []);
-      cells.set(FIELD_IDS.ASSIGNEE, assigneeCell(row.assignee));
-      cells.set(FIELD_IDS.LINKED_DOCS, '[]');
-      newRow.set('cells', cells);
-
+      const newRow: RowDef = {
+        id: rowId,
+        createdBy: userId,
+        createdAt: now,
+        cells: {
+          [FIELD_IDS.TITLE]: String(row.title || ''),
+          [FIELD_IDS.STATUS]: status ? (resolveStatusId(fields, status) ?? status) : '',
+          [FIELD_IDS.DESCRIPTION]: String(row.description || ''),
+          [FIELD_IDS.DUE_DATE]: row.dueDate ? String(row.dueDate) : null,
+          [FIELD_IDS.LABELS]: [],
+          [FIELD_IDS.ASSIGNEE]: assigneeCell(row.assignee),
+          [FIELD_IDS.LINKED_DOCS]: '[]',
+        },
+      };
       yRows.push([newRow]);
     }
   });
