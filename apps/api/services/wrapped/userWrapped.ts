@@ -6,6 +6,8 @@
  */
 import { WRAPPED_EDITION, type WrappedMe } from '@gruenerator/contracts';
 
+import { getPostgresInstance } from '../../database/services/PostgresService.js';
+import { firstNameOf } from '../briefing/collectInputs.js';
 import { computeUserActivityWindow } from '../usage/userActivityStats.js';
 import { computeUserUsage } from '../usage/userUsageStats.js';
 
@@ -14,9 +16,10 @@ import { pickLeaderQuiz } from './quiz.js';
 const TOP_FEATURES = 5;
 
 export async function computeUserWrapped(userId: string): Promise<WrappedMe> {
-  const [works, usage] = await Promise.all([
+  const [works, usage, firstName] = await Promise.all([
     computeUserActivityWindow(userId, { from: WRAPPED_EDITION.from, to: WRAPPED_EDITION.to }),
     computeUserUsage(userId, { from: WRAPPED_EDITION.usageFrom, to: WRAPPED_EDITION.to }),
+    loadFirstName(userId),
   ]);
 
   const byFeature = usage.byFeature
@@ -33,6 +36,7 @@ export async function computeUserWrapped(userId: string): Promise<WrappedMe> {
 
   return {
     edition: WRAPPED_EDITION.id,
+    firstName,
     works,
     usage:
       usage.totals.requests > 0
@@ -53,4 +57,13 @@ export async function computeUserWrapped(userId: string): Promise<WrappedMe> {
       `${WRAPPED_EDITION.id}:${userId}`
     ),
   };
+}
+
+async function loadFirstName(userId: string): Promise<string | null> {
+  const rows = (await getPostgresInstance().query(
+    'SELECT first_name, display_name FROM profiles WHERE id = $1',
+    [userId]
+  )) as Array<{ first_name: string | null; display_name: string | null }>;
+  const row = rows[0];
+  return row ? firstNameOf(row.first_name, row.display_name) : null;
 }
