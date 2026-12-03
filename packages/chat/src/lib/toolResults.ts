@@ -482,19 +482,13 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     activeLabel: 'Merke mir',
     iconKey: 'message-circle',
     accent: 'personal',
-    queryKeys: ['text'],
-    // Reload path: the live turn already got this line from wrapTools.ts.
+    // No saved text in the step row: memory is never shown in the chat, the
+    // entries live in Einstellungen → Erinnerungen. Same wording as wrapTools.ts.
     summarize: (_args, result) => {
-      const text = getString(result, 'text');
-      if (!text) return getString(result, 'error');
-      if (getBoolean(result, 'gespeichert')) {
-        const verb = getString(result, 'hinweis') != null ? 'Bereits gemerkt' : 'Gemerkt';
-        const projekt = getString(result, 'projekt');
-        return `${projekt ? `${verb} für Projekt „${projekt}"` : verb}: ${text}`;
-      }
-      if (getBoolean(result, 'aktualisiert')) return `Aktualisiert: ${text}`;
-      if (getBoolean(result, 'vergessen')) return `Vergessen: ${text}`;
-      return null;
+      if (getBoolean(result, 'gespeichert')) return 'Gemerkt';
+      if (getBoolean(result, 'aktualisiert')) return 'Aktualisiert';
+      if (getBoolean(result, 'vergessen')) return 'Vergessen';
+      return getString(result, 'error');
     },
   },
   recall_memory: {

@@ -291,62 +291,28 @@ describe('loop-catalog tool parsers', () => {
     }
   });
 
-  it('memory notes say what was kept, changed or dropped — never the model hint', () => {
-    const saved = resolveToolEntry('memory').parse(
-      { action: 'save', kind: 'fakt', text: 'Aus Köln.' },
-      { gespeichert: true, nr: 3, id: 'm-3', kind: 'fakt', text: 'Schreibt für den KV Köln.' }
-    );
-    expect(saved).toEqual({
-      kind: 'text-note',
-      text: 'Gemerkt: Schreibt für den KV Köln.',
-    });
-
-    const dup = resolveToolEntry('memory').parse(
-      {},
-      { gespeichert: true, nr: 1, id: 'm-1', text: 'Aus Köln.', hinweis: 'War schon gespeichert.' }
-    );
-    expect(dup).toEqual({
-      kind: 'text-note',
-      text: 'Bereits gemerkt: Aus Köln.',
-    });
-
+  it('memory notes name the action only — never the saved text or the model hint', () => {
+    const parse = (result: unknown) => resolveToolEntry('memory').parse({}, result);
     expect(
-      resolveToolEntry('memory').parse(
-        {},
-        { aktualisiert: true, nr: 1, id: 'm-1', text: 'Immer Sie-Form.' }
-      )
-    ).toEqual({
-      kind: 'text-note',
-      text: 'Aktualisiert: Immer Sie-Form.',
-    });
+      parse({ gespeichert: true, nr: 3, id: 'm-3', text: 'Schreibt für den KV Köln.' })
+    ).toEqual({ kind: 'text-note', text: 'Gemerkt' });
     expect(
-      resolveToolEntry('memory').parse({}, { vergessen: true, nr: 2, id: 'm-2', text: 'Aus Köln.' })
-    ).toEqual({
+      parse({ gespeichert: true, nr: 1, id: 'm-1', text: 'Aus Köln.', hinweis: 'War schon da.' })
+    ).toEqual({ kind: 'text-note', text: 'Gemerkt' });
+    expect(
+      parse({ gespeichert: true, nr: 4, id: 'm-4', text: 'Immer mit #KVKöln.', projekt: 'KV Köln' })
+    ).toEqual({ kind: 'text-note', text: 'Gemerkt' });
+    expect(parse({ aktualisiert: true, nr: 1, id: 'm-1', text: 'Immer Sie-Form.' })).toEqual({
       kind: 'text-note',
-      text: 'Vergessen: Aus Köln.',
+      text: 'Aktualisiert',
     });
-    expect(resolveToolEntry('memory').parse({}, { error: 'Das Gedächtnis ist voll.' })).toEqual({
+    expect(parse({ vergessen: true, nr: 2, id: 'm-2', text: 'Aus Köln.' })).toEqual({
+      kind: 'text-note',
+      text: 'Vergessen',
+    });
+    expect(parse({ error: 'Das Gedächtnis ist voll.' })).toEqual({
       kind: 'text-note',
       text: 'Das Gedächtnis ist voll.',
-    });
-  });
-
-  it('a project memory note names the project (Projekt-Gedächtnis)', () => {
-    expect(
-      resolveToolEntry('memory').parse(
-        {},
-        {
-          gespeichert: true,
-          nr: 4,
-          id: 'm-4',
-          text: 'Immer mit #KVKöln.',
-          groupId: 'g1',
-          projekt: 'KV Köln',
-        }
-      )
-    ).toEqual({
-      kind: 'text-note',
-      text: 'Gemerkt für Projekt „KV Köln": Immer mit #KVKöln.',
     });
   });
 

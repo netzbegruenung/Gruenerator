@@ -375,16 +375,12 @@ function summarize(result: unknown): string | undefined {
   // rezept_laden: the card names the recipe; the prompt body stays server-side.
   if (typeof r.titel === 'string' && r.geladen === true) return `Rezept: ${r.titel}`;
   if (r.geladen === false) return 'Rezept nicht verfügbar';
-  // memory: a line for the tool step; the chat draws no card for it (memory
-  // shows only in Einstellungen → Erinnerungen).
+  // memory: the step line names the action, never the saved text — memory is
+  // not shown in the chat (it lives in Einstellungen → Erinnerungen).
   if (typeof r.text === 'string') {
-    if (r.gespeichert === true) {
-      const verb = r.hinweis ? 'Bereits gemerkt' : 'Gemerkt';
-      const scope = typeof r.projekt === 'string' ? ` für Projekt „${r.projekt}"` : '';
-      return `${verb}${scope}: ${r.text}`;
-    }
-    if (r.aktualisiert === true) return `Aktualisiert: ${r.text}`;
-    if (r.vergessen === true) return `Vergessen: ${r.text}`;
+    if (r.gespeichert === true) return 'Gemerkt';
+    if (r.aktualisiert === true) return 'Aktualisiert';
+    if (r.vergessen === true) return 'Vergessen';
   }
   return undefined;
 }
