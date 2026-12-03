@@ -375,6 +375,9 @@ export const NEAR_DUPLICATE_EXEMPT_TOOLS: ReadonlySet<string> = new Set([
   'antragsgruen_seite_lesen',
   'antragsgruen_antrag_stellen',
   'antragsgruen_seite_anlegen',
+  // Erst die Lage, dann derselbe Abruf mit Thema, Land oder Zeitraum: die Verfeinerung
+  // trägt die Argumente der ersten Frage mit.
+  'briefing_lesen',
   // Ein korrigierter Termin oder eine zweite Umfrage teilt fast alle Argumente.
   'nuudel_umfrage_anlegen',
   // Erst die jüngste, dann eine andere über ihren Titel: ein Argument Unterschied.

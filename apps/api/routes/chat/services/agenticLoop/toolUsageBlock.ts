@@ -23,6 +23,7 @@ const SEARCH_TOOL_NAMES = new Set([
   'web_search',
   'scrape_url',
   'umfragen',
+  'briefing_lesen',
 ]);
 
 /** Tools that produce an artifact the closing rules have to account for. */
