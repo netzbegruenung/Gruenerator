@@ -61,6 +61,7 @@ export { sharepicTextContract } from './sharepicTextContract.js';
 export { unsplashContract } from './unsplashContract.js';
 export { notificationsContract } from './notificationsContract.js';
 export { memoryContract, type MemoryContract } from './memoryContract.js';
+export { privacyContract, type PrivacyContract } from './privacyContract.js';
 export { emailContract } from './emailContract.js';
 export { feedbackContract } from './feedbackContract.js';
 export { newsletterContract } from './newsletterContract.js';
