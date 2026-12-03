@@ -55,6 +55,7 @@ import {
   mcpServersContract,
   mediaImportContract,
   memoryContract,
+  privacyContract,
   modelPreferencesContract,
   monitorContract,
   wrappedContract,
@@ -163,6 +164,7 @@ export type ContractRegistryName =
   | 'mcpServersContract'
   | 'mediaImportContract'
   | 'memoryContract'
+  | 'privacyContract'
   | 'modelPreferencesContract'
   | 'monitorContract'
   | 'wrappedContract'
@@ -267,6 +269,7 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   mcpServersContract,
   mediaImportContract,
   memoryContract,
+  privacyContract,
   modelPreferencesContract,
   monitorContract,
   wrappedContract,
