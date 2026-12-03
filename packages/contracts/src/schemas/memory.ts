@@ -14,9 +14,20 @@ export const memoryKindSchema = z.enum(['anweisung', 'fakt']);
 export type MemoryKind = z.infer<typeof memoryKindSchema>;
 
 /** `chat` = the model saved it through the `memory` tool; `manual` = the person
- *  typed it into the settings tab. */
+ *  typed it into the settings tab.
+ *
+ *  Frozen at two values: the contracts client validates responses, so a third
+ *  value here would break older desktop builds loading the list. The full
+ *  origin travels in `origin`; `source` is its legacy projection. Remove
+ *  `source` from the wire no earlier than 2027-06-01. */
 export const memorySourceSchema = z.enum(['chat', 'manual']);
 export type MemorySource = z.infer<typeof memorySourceSchema>;
+
+/** Where a memory came from — the value of `user_memories.source`.
+ *  `auto` = proposed by the automatic review, `import` = brought in from
+ *  another assistant. */
+export const memoryOriginSchema = z.enum(['chat', 'manual', 'auto', 'import']);
+export type MemoryOrigin = z.infer<typeof memoryOriginSchema>;
 
 /** Upper bound for one memory. Enforced by the DB check, the service and the
  *  tool schema alike — a memory is one sentence, not a document. */
@@ -26,7 +37,9 @@ export const userMemorySchema = z.object({
   id: z.string().guid(),
   kind: memoryKindSchema,
   text: z.string().min(1).max(MEMORY_TEXT_MAX_CHARS),
+  /** Legacy projection of `origin` (`auto → chat`, `import → manual`). */
   source: memorySourceSchema,
+  origin: memoryOriginSchema,
   created_at: z.string(),
   updated_at: z.string(),
 });

@@ -132,9 +132,18 @@ export const ImageResultVMSchema = z.object({
 });
 export type ImageResultVM = z.infer<typeof ImageResultVMSchema>;
 
+/** What a `memory` tool call did to which row — lets the web card offer
+ *  "Vergessen". Optional, so the mobile card renders the note unchanged. */
+export const MemoryNoteRefSchema = z.object({
+  id: z.string(),
+  change: z.enum(['saved', 'updated', 'forgotten']),
+});
+export type MemoryNoteRef = z.infer<typeof MemoryNoteRefSchema>;
+
 export const TextNoteVMSchema = z.object({
   kind: z.literal('text-note'),
   text: z.string(),
+  memory: MemoryNoteRefSchema.optional(),
 });
 export type TextNoteVM = z.infer<typeof TextNoteVMSchema>;
 

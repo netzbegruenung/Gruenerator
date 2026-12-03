@@ -15,7 +15,7 @@
  * best-effort, because Postgres is the truth and a missing vector only costs
  * retrieval.
  */
-import { MEMORY_TEXT_MAX_CHARS } from '@gruenerator/contracts';
+import { MEMORY_TEXT_MAX_CHARS, type MemorySource } from '@gruenerator/contracts';
 
 import { createLogger } from '../../utils/logger.js';
 
@@ -58,7 +58,15 @@ export interface CreateResult {
 export interface MemoryService {
   list(userId: string): Promise<UserMemoryRow[]>;
   create(input: NewMemory): Promise<CreateResult>;
-  update(userId: string, id: string, text: string): Promise<UserMemoryRow | null>;
+  /** `source` is who edited: REST → `manual`, the chat tool → `chat`. An
+   *  `auto`/`import` row becomes theirs, so a later automatic review never
+   *  overwrites text the person (or the chat on their request) wrote. */
+  update(
+    userId: string,
+    id: string,
+    text: string,
+    source: MemorySource
+  ): Promise<UserMemoryRow | null>;
   remove(userId: string, id: string): Promise<UserMemoryRow | null>;
   removeAll(userId: string): Promise<number>;
 }
@@ -123,12 +131,12 @@ export function createMemoryService(deps: { db: MemoryDb; vectors: MemoryVectors
       return { row, duplicate: false };
     },
 
-    async update(userId, id, rawText) {
+    async update(userId, id, rawText, source) {
       const text = cleanText(rawText);
       // Same aggregate budget as `create`: the block is in every prompt, and
       // repeated edits must not grow it past the cap a fresh save respects.
       assertWithinBudget(await db.list(userId), text.length, id);
-      const row = await db.update(userId, id, text);
+      const row = await db.update(userId, id, text, source);
       if (!row) return null;
       if (row.kind === 'fakt') await mirror(() => vectors.upsert(row), 'upsert');
       return row;

@@ -23,7 +23,7 @@ import {
   toast,
 } from '@gruenerator/ui';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { Trash2, Plus, RefreshCw, Search, Pencil, Check, X, Download } from 'lucide-react';
+import { Trash2, Plus, RefreshCw, Search, Pencil, Check, X, Download, Copy } from 'lucide-react';
 import type React from 'react';
 import { memo, useState, useMemo } from 'react';
 
@@ -67,6 +67,19 @@ const KIND_HINT: Record<MemoryKind, string> = {
 };
 
 const KINDS: MemoryKind[] = ['anweisung', 'fakt'];
+
+const KIND_HEADING: Record<MemoryKind, string> = {
+  anweisung: 'Anweisungen',
+  fakt: 'Fakten',
+};
+
+/** Markdown list grouped by kind — to paste into another assistant or a note. */
+function memoriesAsText(memories: readonly UserMemory[]): string {
+  return KINDS.flatMap((kind) => {
+    const lines = memories.filter((m) => m.kind === kind).map((m) => `- ${m.text}`);
+    return lines.length ? [`## ${KIND_HEADING[kind]}\n\n${lines.join('\n')}`] : [];
+  }).join('\n\n');
+}
 
 const FILTER_OPTIONS: Array<{ value: MemoryKind | 'alle'; label: string }> = [
   { value: 'alle', label: 'Alle' },
@@ -216,6 +229,15 @@ export default memo(function MemoriesSection() {
       await downloadBlob(blob, `gruenerator-erinnerungen-${res.body.exportedAt.slice(0, 10)}.json`);
     } catch (err: unknown) {
       toast.error((err instanceof Error ? err.message : null) ?? 'Export fehlgeschlagen.');
+    }
+  }
+
+  async function handleCopyText() {
+    try {
+      await navigator.clipboard.writeText(memoriesAsText(memories));
+      toast.success('Erinnerungen kopiert.');
+    } catch {
+      toast.error('Kopieren fehlgeschlagen.');
     }
   }
 
@@ -456,6 +478,15 @@ export default memo(function MemoriesSection() {
             <Button variant="outline" size="sm" onClick={() => void handleExport()}>
               <Download className="size-3.5" />
               Exportieren
+            </Button>
+          </ManageRow>
+          <ManageRow
+            title="Als Text kopieren"
+            description="Alle Einträge als Liste, nach Anweisungen und Fakten getrennt"
+          >
+            <Button variant="outline" size="sm" onClick={() => void handleCopyText()}>
+              <Copy className="size-3.5" />
+              Kopieren
             </Button>
           </ManageRow>
           <ManageRow

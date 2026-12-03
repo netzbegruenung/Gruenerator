@@ -1331,7 +1331,7 @@ CREATE TABLE IF NOT EXISTS user_memories (
     user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
     kind TEXT NOT NULL CHECK (kind IN ('anweisung', 'fakt')),
     text TEXT NOT NULL CHECK (char_length(text) BETWEEN 1 AND 400),
-    source TEXT NOT NULL CHECK (source IN ('chat', 'manual')),
+    source TEXT NOT NULL CHECK (source IN ('chat', 'manual', 'auto', 'import')),
     thread_id UUID REFERENCES chat_threads(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()

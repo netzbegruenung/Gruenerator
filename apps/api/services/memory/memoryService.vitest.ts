@@ -41,10 +41,11 @@ function fakeDb(seed: UserMemoryRow[] = []): MemoryDb & { rows: UserMemoryRow[] 
       rows.push(inserted);
       return inserted;
     },
-    async update(userId, id, text) {
+    async update(userId, id, text, source) {
       const r = rows.find((x) => x.id === id && x.user_id === userId);
       if (!r) return null;
       r.text = text;
+      r.source = source;
       return r;
     },
     async remove(userId, id) {
@@ -144,16 +145,37 @@ describe('memoryService.update budget', () => {
     for (let i = 0; i < MAX_TOTAL_CHARS / 320; i++) {
       created.push((await svc.create(input(rowText(i)))).row.id);
     }
-    await expect(svc.update('u1', created[0], 'y'.repeat(400))).rejects.toMatchObject({
+    await expect(svc.update('u1', created[0], 'y'.repeat(400), 'manual')).rejects.toMatchObject({
       reason: 'full',
     });
     // Same length passes: the row's OLD length must not be counted on top of
     // the new one. Shorter passes too.
     const sameLength = 'z'.repeat(320);
-    await expect(svc.update('u1', created[0], sameLength)).resolves.toMatchObject({
+    await expect(svc.update('u1', created[0], sameLength, 'manual')).resolves.toMatchObject({
       text: sameLength,
     });
-    await expect(svc.update('u1', created[0], 'kurz.')).resolves.toMatchObject({ text: 'kurz.' });
+    await expect(svc.update('u1', created[0], 'kurz.', 'manual')).resolves.toMatchObject({
+      text: 'kurz.',
+    });
+  });
+});
+
+describe('memoryService.update origin', () => {
+  it('an edit makes an auto or imported memory the editor’s: REST → manual, tool → chat', async () => {
+    const db = fakeDb();
+    const svc = createMemoryService({ db, vectors: fakeVectors() });
+    const auto = (await svc.create({ ...input('Aus Köln.'), source: 'auto' })).row;
+    const imported = (await svc.create({ ...input('Immer kurz.', 'anweisung'), source: 'import' }))
+      .row;
+
+    expect(await svc.update('u1', auto.id, 'Aus Bonn.', 'manual')).toMatchObject({
+      text: 'Aus Bonn.',
+      source: 'manual',
+    });
+    expect(await svc.update('u1', imported.id, 'Immer sehr kurz.', 'chat')).toMatchObject({
+      text: 'Immer sehr kurz.',
+      source: 'chat',
+    });
   });
 });
 
@@ -163,7 +185,7 @@ describe('memoryService ownership', () => {
     const vectors = fakeVectors();
     const svc = createMemoryService({ db, vectors });
     const { row } = await svc.create(input('Aus Köln.'));
-    expect(await svc.update('u2', row.id, 'Aus Bonn.')).toBeNull();
+    expect(await svc.update('u2', row.id, 'Aus Bonn.', 'manual')).toBeNull();
     expect(await svc.remove('u2', row.id)).toBeNull();
     expect(db.rows[0].text).toBe('Aus Köln.');
     expect(vectors.remove).not.toHaveBeenCalled();
