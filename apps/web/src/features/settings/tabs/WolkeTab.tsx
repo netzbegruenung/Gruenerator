@@ -11,6 +11,11 @@ import { useCallback, useState } from 'react';
 import { SettingsList } from '../components/SettingsListRow';
 import SettingsSection from '../components/SettingsSection';
 import { SettingsCardsSkeleton } from '../components/SettingsSkeleton';
+import { antragsgruenSitesQuery, useAntragsgruenSites } from '../hooks/useAntragsgruenSites';
+import { nuudelPollsQuery, useNuudelPolls } from '../hooks/useNuudelPolls';
+
+import AntragsgruenTab from './AntragsgruenTab';
+import NuudelTab from './NuudelTab';
 
 import SharedWolkeConnectionCard from '@/features/wolke/components/SharedWolkeConnectionCard';
 import WolkeAddForm from '@/features/wolke/components/WolkeAddForm';
@@ -28,6 +33,8 @@ export const prefetch = (queryClient: QueryClient) => {
     queryFn: () => fetchShareLinks(),
     staleTime: 30_000,
   });
+  void queryClient.prefetchQuery(antragsgruenSitesQuery);
+  void queryClient.prefetchQuery(nuudelPollsQuery);
 };
 
 const WolkeTab = () => {
@@ -35,6 +42,13 @@ const WolkeTab = () => {
   const { data: sharedWithMe = [] } = useSharedWithMeLinks();
   const [showWizard, setShowWizard] = useState(false);
   const [showManualForm, setShowManualForm] = useState(false);
+  // Antragsgrün und Umfragen erscheinen nur, wo der Dienst eingerichtet ist
+  // oder die Person dort schon etwas hat (Antragsgrün: experimentell, nur de-DE).
+  const { data: antragsgruen } = useAntragsgruenSites();
+  const { data: nuudel } = useNuudelPolls();
+  const showAntragsgruen =
+    !!antragsgruen && (antragsgruen.enabled || antragsgruen.sites.length > 0);
+  const showNuudel = !!nuudel && (nuudel.enabled || nuudel.polls.length > 0);
 
   const hasLinks = !isLoading && shareLinks.length > 0;
   const hasSharedWithMe = sharedWithMe.length > 0;
@@ -153,6 +167,9 @@ const WolkeTab = () => {
           </SettingsList>
         </SettingsSection>
       )}
+
+      {showAntragsgruen && <AntragsgruenTab />}
+      {showNuudel && <NuudelTab />}
     </div>
   );
 };
