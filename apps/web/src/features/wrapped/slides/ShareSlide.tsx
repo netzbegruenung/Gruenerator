@@ -58,13 +58,13 @@ export interface ShareChoice {
  * under the navigation. With several cards a switch picks one; the last card
  * (the personal one, when there is one) is shown first.
  */
-export function ShareSlide({ cards }: { cards: ShareChoice[] }) {
+export function ShareSlide({ title, cards }: { title: string; cards: ShareChoice[] }) {
   const [picked, setPicked] = useState(cards.length - 1);
   const current = cards[Math.min(picked, cards.length - 1)];
   if (!current) return null;
   return (
     <>
-      <Display>Zum Teilen</Display>
+      <Display>{title}</Display>
       <Lead>Speichere das Bild oder teile es direkt.</Lead>
       {cards.length > 1 && (
         <div className="wr-switch" role="group" aria-label="Welches Bild?">
