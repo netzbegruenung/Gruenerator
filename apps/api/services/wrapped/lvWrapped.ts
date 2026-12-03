@@ -63,6 +63,8 @@ export interface LvWrappedResult {
   payload: WrappedLv | null;
   documents: number;
   dated: number;
+  /** Share of every topic the LV wrote about, for the match (not stored). */
+  topicShares?: Map<TopicCategory, number>;
 }
 
 /** The busiest of a map's entries, earliest key on ties; `null` when empty. */
@@ -155,10 +157,13 @@ export function buildLvWrapped(input: LvWrappedInput): LvWrappedResult {
           overview.topics.map((t) => ({ value: t.topic, count: t.count })),
           `${seed}:topic`
         ),
-        // Needs the other LVs' words; filled in once all stories are built.
+        // Need the other LVs' stories; filled in once all are built.
         term: null,
+        match: null,
       },
+      match: null,
     },
+    topicShares: new Map(overview.topics.map((t) => [t.topic, t.share])),
   };
 }
 
@@ -174,7 +179,8 @@ export function omitSection(payload: WrappedLv, section: WrappedOmitSection): Wr
         ...payload,
         topics: [],
         standout: null,
-        quizzes: { ...payload.quizzes, topic: null },
+        match: null,
+        quizzes: { ...payload.quizzes, topic: null, match: null },
       };
   }
 }

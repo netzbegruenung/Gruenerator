@@ -114,10 +114,25 @@ export const wrappedLvSchema = z.object({
   /** Words typical of this LV against all others. */
   terms: z.array(z.object({ word: z.string(), count: countSchema, lift: z.number() })),
   persons: z.array(z.object({ person: z.string(), count: countSchema })),
+  /**
+   * The Landesverband whose topics lean the same way (deviation from the
+   * all-LV share, cosine), with the topics both write more about than average.
+   * `null` outside the LV collection or without a clear partner.
+   */
+  match: z
+    .object({
+      lvId: landesverbandIdSchema,
+      name: z.string(),
+      similarity: z.number(),
+      shared: z.array(topicCategorySchema).min(1),
+    })
+    .nullable(),
   quizzes: z.object({
     month: wrappedQuizSchema.nullable(),
     topic: wrappedQuizSchema.nullable(),
     term: wrappedQuizSchema.nullable(),
+    /** Options are Landesverband ids. */
+    match: wrappedQuizSchema.nullable(),
   }),
 });
 export type WrappedLv = z.infer<typeof wrappedLvSchema>;

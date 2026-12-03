@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { toHeadDoc, type HeadDoc } from '../notebook/notebookOverviewService.js';
 
+import { findLvMatches, type TopicProfile } from './lvMatch.js';
 import { buildLvWrapped, editionMonths, MIN_DATED_DOCUMENTS, omitSection } from './lvWrapped.js';
 import { estimateQuiz, pickLeaderQuiz, pickTermQuiz } from './quiz.js';
 
@@ -163,5 +164,45 @@ describe('dev fixture', () => {
       const month = story.quizzes.month;
       expect(month && new Set<unknown>(month.options).size).toBe(4);
     }
+  });
+});
+
+describe('findLvMatches', () => {
+  // Climate leads everywhere; what differs is the leaning around it.
+  const baseline = new Map([
+    ['klima', 0.4],
+    ['mobilitaet', 0.2],
+    ['wohnen', 0.2],
+    ['landwirtschaft', 0.2],
+  ] as const);
+  const profile = (lvId: TopicProfile['lvId'], shares: Record<string, number>): TopicProfile => ({
+    lvId,
+    name: lvId,
+    shares: new Map(Object.entries(shares)) as TopicProfile['shares'],
+  });
+  const profiles = [
+    profile('berlin', { klima: 0.4, mobilitaet: 0.3, wohnen: 0.25, landwirtschaft: 0.05 }),
+    profile('hamburg', { klima: 0.42, mobilitaet: 0.28, wohnen: 0.27, landwirtschaft: 0.03 }),
+    profile('bayern', { klima: 0.45, mobilitaet: 0.15, wohnen: 0.1, landwirtschaft: 0.3 }),
+    profile('sachsen', { klima: 0.38, mobilitaet: 0.14, wohnen: 0.12, landwirtschaft: 0.36 }),
+  ];
+
+  it('pairs LVs that lean the same way, not the ones with the same leader', () => {
+    const matches = findLvMatches(profiles, baseline, 's');
+    expect(matches.get('berlin')?.match?.lvId).toBe('hamburg');
+    expect(matches.get('bayern')?.match?.lvId).toBe('sachsen');
+  });
+
+  it('names the topics both write more about than average, strongest first', () => {
+    const match = findLvMatches(profiles, baseline, 's').get('berlin')?.match;
+    expect(match?.shared).toEqual(['mobilitaet', 'wohnen']);
+  });
+
+  it('gives no match when nobody leans the same way', () => {
+    const lonely = [
+      profile('berlin', { klima: 0.4, mobilitaet: 0.4, wohnen: 0.1, landwirtschaft: 0.1 }),
+      profile('bayern', { klima: 0.4, mobilitaet: 0.0, wohnen: 0.3, landwirtschaft: 0.3 }),
+    ];
+    expect(findLvMatches(lonely, baseline, 's').get('berlin')).toEqual({ match: null, quiz: null });
   });
 });
