@@ -247,7 +247,7 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     tab: 'erinnerungen',
     title: 'Von selbst merken',
     description:
-      'Der Grünerator liest ab und zu mit, was du selbst schreibst, und merkt sich Dauerhaftes über dich — nie aus eingefügten Texten oder Dateien. Was er sich merkt, zeigt er unter der Antwort; dort kannst du es gleich wieder vergessen lassen.',
+      'Der Grünerator liest ab und zu mit, was du selbst in den Chat schreibst, und merkt sich Dauerhaftes über dich. Anhänge und lange eingefügte Texte liest er dafür nicht. Was er sich merkt, zeigt er unter der Antwort; dort kannst du es gleich wieder vergessen lassen.',
   },
   {
     id: 'tagesbriefing.schalter',

@@ -229,6 +229,15 @@ const modelOpSchema = z.discriminatedUnion('action', [
 ]);
 const modelAnswerSchema = z.object({ operations: z.array(modelOpSchema) });
 
+/** A written change plus what undoing it needs. Server-side only — the wire
+ *  carries `MemoryChange` (`toWireChanges`). `previousText` is the text a
+ *  `replace` overwrote; null for an add. */
+export type AppliedChange = MemoryChange & { previousText: string | null };
+
+export function toWireChanges(changes: readonly AppliedChange[]): MemoryChange[] {
+  return changes.map((c) => ({ id: c.id, kind: c.kind, text: c.text, action: c.action }));
+}
+
 export type ReviewOp =
   | { action: 'add'; kind: UserMemoryRow['kind']; text: string }
   | { action: 'replace'; id: string; text: string };
@@ -325,7 +334,8 @@ export function createMemoryReview(deps: { service: MemoryService; generate: Gen
 
     /**
      * Writes the planned operations with origin `auto` into `groupId`'s scope
-     * and returns what was actually written. An add past
+     * and returns what was actually written (with the text a `replace`
+     * overwrote, so the caller can undo it). An add past
      * `MEMORY_AUTO_MAX_ENTRIES`, a duplicate, a full memory or a `replace`
      * whose row is no longer the review's own is skipped, never an error.
      */
@@ -334,13 +344,13 @@ export function createMemoryReview(deps: { service: MemoryService; generate: Gen
       groupId: MemoryScope,
       threadId: string | null,
       ops: readonly ReviewOp[]
-    ): Promise<MemoryChange[]> {
+    ): Promise<AppliedChange[]> {
       if (ops.length === 0) return [];
       const rows = await service.listApplicable(userId, groupId);
       let autoCount = rows.filter(
         (r) => r.source === 'auto' && (r.group_id ?? null) === groupId
       ).length;
-      const changes: MemoryChange[] = [];
+      const changes: AppliedChange[] = [];
       for (const op of ops) {
         try {
           if (op.action === 'add') {
@@ -355,11 +365,25 @@ export function createMemoryReview(deps: { service: MemoryService; generate: Gen
             });
             if (duplicate) continue;
             autoCount++;
-            changes.push({ id: row.id, kind: row.kind, text: row.text, action: 'added' });
+            changes.push({
+              id: row.id,
+              kind: row.kind,
+              text: row.text,
+              action: 'added',
+              previousText: null,
+            });
           } else {
+            const previousText = rows.find((r) => r.id === op.id)?.text ?? null;
             const row = await service.replaceAuto(userId, op.id, op.text, groupId);
-            if (row)
-              changes.push({ id: row.id, kind: row.kind, text: row.text, action: 'replaced' });
+            if (row) {
+              changes.push({
+                id: row.id,
+                kind: row.kind,
+                text: row.text,
+                action: 'replaced',
+                previousText,
+              });
+            }
           }
         } catch (err) {
           if (!(err instanceof MemoryRejectedError)) throw err;

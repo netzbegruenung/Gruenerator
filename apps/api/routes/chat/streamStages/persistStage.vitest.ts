@@ -32,15 +32,16 @@ vi.mock('../services/threadPersistenceService.js', () => ({
   discardPendingAssistantIfEmpty: vi.fn(async () => {}),
 }));
 
-const applyMemoryReviewNow = vi.fn(async (_run: unknown, _ops: unknown) => {
-  order.push('review-apply');
-  return [{ id: 'm1', kind: 'fakt', text: 'Ist Stadträtin.', action: 'added' }];
-});
-const applyMemoryReviewLate = vi.fn(async (_run: unknown, _messageId: string) => {});
-vi.mock('./memoryReviewStage.js', () => ({
-  applyMemoryReviewNow: (r: unknown, o: unknown) => applyMemoryReviewNow(r, o),
-  applyMemoryReviewLate: (r: unknown, m: string) => applyMemoryReviewLate(r, m),
+// The real memoryReviewStage runs (settle, rollback, the early limit); only
+// its heavy imports are stubbed. Each test builds a run with fake deps.
+vi.mock('../../../database/services/PostgresService.js', () => ({
+  getPostgresInstance: vi.fn(),
 }));
+vi.mock('../../../services/memory/memoryService.js', () => ({
+  memoryService: { remove: vi.fn(), replaceAuto: vi.fn() },
+  MemoryRejectedError: class extends Error {},
+}));
+vi.mock('../../../services/ai/generate.js', () => ({ aiObject: vi.fn() }));
 
 const { runPersistStage } = await import('./persistStage.js');
 
@@ -80,8 +81,6 @@ beforeEach(() => {
   order.length = 0;
   contributeDocumentToOpenTurn.mockClear();
   persistAssistantResponse.mockClear();
-  applyMemoryReviewNow.mockClear();
-  applyMemoryReviewLate.mockClear();
 });
 
 describe('persist stage — save_as_doc', () => {
@@ -111,55 +110,156 @@ describe('persist stage — save_as_doc', () => {
 
 describe('persist stage — „Von selbst merken"', () => {
   const OPS = [{ action: 'add', kind: 'fakt', text: 'Ist Stadträtin.' }];
-  const reviewRun = (plan: unknown) => ({ ready: () => plan });
+  const ADDED = {
+    id: 'm1',
+    kind: 'fakt',
+    text: 'Ist Stadträtin.',
+    action: 'added',
+    previousText: null,
+  };
+  const REPLACED = {
+    id: 'm2',
+    kind: 'anweisung',
+    text: 'Immer duzen, auch im Antrag.',
+    action: 'replaced',
+    previousText: 'Immer duzen.',
+  };
+  const WIRE = [
+    { id: 'm1', kind: 'fakt', text: 'Ist Stadträtin.', action: 'added' },
+    { id: 'm2', kind: 'anweisung', text: 'Immer duzen, auch im Antrag.', action: 'replaced' },
+  ];
+
+  /** A review run whose plan is `plan` (null = still running). */
+  function reviewRun(plan: unknown, apply: () => Promise<unknown> = async () => [ADDED, REPLACED]) {
+    const deps = {
+      review: {
+        plan: vi.fn(),
+        apply: vi.fn(async () => {
+          order.push('review-apply');
+          return apply();
+        }),
+      },
+      isSharedThread: vi.fn(async () => false),
+      attachChanges: vi.fn(async () => true),
+      forget: vi.fn(async () => true),
+      restore: vi.fn(async () => null),
+    };
+    const settled = Promise.resolve(plan ?? OPS);
+    return {
+      run: { userId: 'u1', groupId: null, threadId: 't1', ready: () => plan, settled, deps },
+      deps,
+    };
+  }
+
+  /** The persist outcome for the next call, still recording its order. */
+  function persistReturns(outcome: Record<string, unknown>) {
+    persistAssistantResponse.mockImplementationOnce(async () => {
+      order.push('persist');
+      return outcome as never;
+    });
+  }
+
+  const events = (sse: { send: ReturnType<typeof vi.fn> }) => sse.send.mock.calls.map((c) => c[0]);
 
   it('a ready plan is written before the persist, sent before done and carried into the message', async () => {
-    const sse = { send: vi.fn(), end: vi.fn() };
-    await run('universal', { sse, memoryReviewRun: reviewRun(OPS) });
+    const { run: memoryReviewRun, deps } = reviewRun(OPS);
+    persistReturns({ ok: true, messageId: 'msg1' });
+    const sse = { send: vi.fn(), end: vi.fn(), isEnded: () => false };
+    await run('universal', { sse, memoryReviewRun });
 
     expect(order).toEqual(['review-apply', 'persist']);
-    const events = sse.send.mock.calls.map((c) => c[0]);
-    expect(events.indexOf('memory_changes')).toBeGreaterThanOrEqual(0);
-    expect(events.indexOf('memory_changes')).toBeLessThan(events.indexOf('done'));
+    expect(events(sse).indexOf('memory_changes')).toBeGreaterThanOrEqual(0);
+    expect(events(sse).indexOf('memory_changes')).toBeLessThan(events(sse).indexOf('done'));
+    // Wire form on the stream and in the metadata — no undo text.
+    const sent = sse.send.mock.calls.find((c) => c[0] === 'memory_changes')![1];
+    expect(sent).toEqual({ changes: WIRE });
     const persisted = persistAssistantResponse.mock.calls[0]![0] as {
       finalState: { memoryChanges?: unknown };
     };
-    expect(persisted.finalState.memoryChanges).toEqual([
-      { id: 'm1', kind: 'fakt', text: 'Ist Stadträtin.', action: 'added' },
-    ]);
-    expect(applyMemoryReviewLate).not.toHaveBeenCalled();
+    expect(persisted.finalState.memoryChanges).toEqual(WIRE);
+    expect(deps.review.apply).toHaveBeenCalledTimes(1);
+    expect(deps.forget).not.toHaveBeenCalled();
+    expect(deps.restore).not.toHaveBeenCalled();
+  });
+
+  it('early apply, then a discarded persist: adds forgotten, replaces restored', async () => {
+    const { run: memoryReviewRun, deps } = reviewRun(OPS);
+    persistReturns({ ok: true, discarded: true });
+    await run('universal', { memoryReviewRun });
+
+    await vi.waitFor(() => expect(deps.restore).toHaveBeenCalled());
+    expect(deps.forget).toHaveBeenCalledWith('u1', 'm1');
+    expect(deps.restore).toHaveBeenCalledWith('u1', 'm2', 'Immer duzen.', null);
+    expect(deps.attachChanges).not.toHaveBeenCalled();
+  });
+
+  it('early apply, then a failed persist without a message: rolled back too', async () => {
+    const { run: memoryReviewRun, deps } = reviewRun(OPS);
+    persistReturns({ ok: false });
+    await run('universal', { memoryReviewRun });
+
+    await vi.waitFor(() => expect(deps.forget).toHaveBeenCalledWith('u1', 'm1'));
+  });
+
+  it('a slow early apply holds neither done nor the persist, and is attached late — applied once', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      let finish: (v: unknown) => void = () => {};
+      const slow = new Promise((resolve) => {
+        finish = resolve;
+      });
+      const { run: memoryReviewRun, deps } = reviewRun(OPS, () => slow);
+      persistReturns({ ok: true, messageId: 'msg1' });
+      const sse = { send: vi.fn(), end: vi.fn(), isEnded: () => false };
+      const stage = run('universal', { sse, memoryReviewRun });
+      await vi.advanceTimersByTimeAsync(3_000);
+      await stage;
+
+      expect(events(sse)).toContain('done');
+      expect(events(sse)).not.toContain('memory_changes');
+      const persisted = persistAssistantResponse.mock.calls[0]![0] as {
+        finalState: { memoryChanges?: unknown };
+      };
+      expect(persisted.finalState.memoryChanges).toBeUndefined();
+
+      finish([ADDED, REPLACED]);
+      await vi.waitFor(() => expect(deps.attachChanges).toHaveBeenCalledWith('msg1', WIRE));
+      expect(deps.review.apply).toHaveBeenCalledTimes(1);
+      expect(deps.forget).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('a pending plan is applied late, into the saved message', async () => {
-    persistAssistantResponse.mockResolvedValueOnce({ ok: true, messageId: 'msg1' } as never);
-    const memoryReviewRun = reviewRun(null);
-    const sse = { send: vi.fn(), end: vi.fn() };
+    const { run: memoryReviewRun, deps } = reviewRun(null);
+    persistReturns({ ok: true, messageId: 'msg1' });
+    const sse = { send: vi.fn(), end: vi.fn(), isEnded: () => false };
     await run('universal', { sse, memoryReviewRun });
 
-    expect(applyMemoryReviewNow).not.toHaveBeenCalled();
-    expect(sse.send.mock.calls.map((c) => c[0])).not.toContain('memory_changes');
-    expect(applyMemoryReviewLate).toHaveBeenCalledWith(memoryReviewRun, 'msg1');
+    expect(events(sse)).not.toContain('memory_changes');
+    await vi.waitFor(() => expect(deps.attachChanges).toHaveBeenCalledWith('msg1', WIRE));
+    expect(order).toEqual(['persist', 'review-apply']);
   });
 
   it('writes nothing when no assistant message was saved', async () => {
-    persistAssistantResponse.mockResolvedValueOnce({ ok: true, discarded: true } as never);
-    await run('universal', { memoryReviewRun: reviewRun(null) });
-    persistAssistantResponse.mockResolvedValueOnce({ ok: false } as never);
-    await run('universal', { memoryReviewRun: reviewRun(null) });
+    const a = reviewRun(null);
+    persistReturns({ ok: true, discarded: true });
+    await run('universal', { memoryReviewRun: a.run });
+    const b = reviewRun(null);
+    persistReturns({ ok: false });
+    await run('universal', { memoryReviewRun: b.run });
+    await new Promise((r) => setTimeout(r, 0));
 
-    expect(applyMemoryReviewLate).not.toHaveBeenCalled();
+    expect(a.deps.review.apply).not.toHaveBeenCalled();
+    expect(b.deps.review.apply).not.toHaveBeenCalled();
   });
 
   it('does not apply early for a turn that saves nothing', async () => {
-    await run('universal', { memoryReviewRun: reviewRun(OPS), fullText: '' });
+    const { run: memoryReviewRun, deps } = reviewRun(OPS);
+    await run('universal', { memoryReviewRun, fullText: '' });
+    await new Promise((r) => setTimeout(r, 0));
 
-    expect(applyMemoryReviewNow).not.toHaveBeenCalled();
-  });
-
-  it('does nothing without a review', async () => {
-    await run('universal');
-
-    expect(applyMemoryReviewNow).not.toHaveBeenCalled();
-    expect(applyMemoryReviewLate).not.toHaveBeenCalled();
+    expect(deps.review.apply).not.toHaveBeenCalled();
   });
 });
