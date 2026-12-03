@@ -24,7 +24,8 @@ import {
 } from '@gruenerator/ui';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Trash2, Plus, RefreshCw, Search, Pencil, Check, X, Download } from 'lucide-react';
-import React, { memo, useState, useMemo } from 'react';
+import type React from 'react';
+import { memo, useState, useMemo } from 'react';
 
 import { downloadBlob } from '../../../utils/downloadFile';
 import SegmentedControl from '../components/SegmentedControl';

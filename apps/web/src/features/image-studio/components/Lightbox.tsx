@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from 'motion/react';
-import React from 'react';
+import type React from 'react';
 
 interface LightboxProps {
   isOpen: boolean;

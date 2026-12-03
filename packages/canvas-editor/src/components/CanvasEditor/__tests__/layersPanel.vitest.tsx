@@ -6,7 +6,7 @@
 import { defaultCanvasEditorStore } from '@ggraphic/editor/internal/stores/createCanvasEditorStore';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import Konva from 'konva';
-import React from 'react';
+import type React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { axe } from '../../../test-utils';

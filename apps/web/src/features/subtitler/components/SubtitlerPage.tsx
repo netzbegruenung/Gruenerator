@@ -1,6 +1,7 @@
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { Button, UploadZone } from '@gruenerator/ui';
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import type React from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { PiVideoCamera } from 'react-icons/pi';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import * as tus from 'tus-js-client';

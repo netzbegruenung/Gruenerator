@@ -9,7 +9,7 @@ import {
   FiEdit3,
   FiGrid,
 } from 'react-icons/fi';
-import * as Y from 'yjs';
+import type * as Y from 'yjs';
 
 import { useSlides } from '../collab/useSlides.js';
 import { buildBlankDeckSlides } from '../lib/blankDeck.js';

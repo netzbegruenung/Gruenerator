@@ -1,4 +1,4 @@
-import { HocuspocusProvider } from '@hocuspocus/provider';
+import { type HocuspocusProvider } from '@hocuspocus/provider';
 import { cn } from '@gruenerator/ui';
 import { useCollaborators } from '@gruenerator/collab';
 
