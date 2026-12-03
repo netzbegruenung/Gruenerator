@@ -136,7 +136,7 @@ Betrifft eine Korrektur eine bestehende Anweisung („statt X lieber Y"): update
 
         if (input.action === 'update') {
           if (!input.text) return { error: 'update braucht text.' };
-          const row = await service.update(userId, target.id, input.text);
+          const row = await service.update(userId, target.id, input.text, 'chat');
           if (!row) return { error: `Erinnerung Nr. ${input.nr} existiert nicht mehr.` };
           target.text = row.text;
           log.info(`[Memory] updated nr=${input.nr}`);

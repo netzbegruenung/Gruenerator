@@ -17,17 +17,30 @@ import { createLogger } from '../../utils/logger.js';
 import { toIsoString } from '../../utils/toIsoString.js';
 
 import type { UserMemoryRow } from '../../database/schema/index.js';
-import type { UserMemory } from '@gruenerator/contracts';
+import type { MemoryOrigin, MemorySource, UserMemory } from '@gruenerator/contracts';
 import type { Application } from 'express';
 
 const log = createLogger('memoryContractRouter');
+
+/**
+ * `source` stays two-valued on the wire because older clients validate it
+ * against `['chat','manual']`; `origin` carries the stored value. Drop the
+ * projection no earlier than 2027-06-01, once those builds are gone.
+ */
+const LEGACY_SOURCE: Record<MemoryOrigin, MemorySource> = {
+  chat: 'chat',
+  manual: 'manual',
+  auto: 'chat',
+  import: 'manual',
+};
 
 function toWire(row: UserMemoryRow): UserMemory {
   return {
     id: row.id,
     kind: row.kind,
     text: row.text,
-    source: row.source,
+    source: LEGACY_SOURCE[row.source],
+    origin: row.source,
     created_at: toIsoString(row.created_at),
     updated_at: toIsoString(row.updated_at),
   };
@@ -92,7 +105,8 @@ export const memoryContractRouter = s.router(memoryContract, {
       const row = await memoryService.update(
         getAuthedUser(args.req).id,
         args.params.id,
-        args.body.text
+        args.body.text,
+        'manual'
       );
       if (!row) return { status: 404 as const, body: NOT_FOUND };
       return { status: 200 as const, body: { memory: toWire(row), duplicate: false } };

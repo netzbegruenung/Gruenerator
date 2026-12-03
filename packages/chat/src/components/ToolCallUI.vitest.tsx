@@ -1,8 +1,15 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { ToolCallUI } from './ToolCallUI';
+
+const memoryRemove = vi.hoisted(() => vi.fn());
+
+vi.mock('@gruenerator/shared/api', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  getContractsClient: () => ({ memory: { remove: memoryRemove } }),
+}));
 
 /**
  * The regression these guard: `rezept_laden` had no entry in TOOL_METADATA or
@@ -198,5 +205,47 @@ describe('ToolCallUI — a failed call must not look successful', () => {
     expect(container.querySelector('[data-slot="tool-error"]')).toBeNull();
     await user.click(screen.getByRole('button'));
     expect(container.querySelector('[data-slot="tool-error"]')).not.toBeNull();
+  });
+});
+
+/**
+ * The chat card was the only place the person saw what the chat kept, but
+ * taking it back meant a trip to the settings tab. The card forgets in place.
+ */
+describe('ToolCallUI — memory card', () => {
+  const MEMORY_ID = '33333333-3333-4333-8333-333333333333';
+
+  it('forgets a just-saved memory through the memory contract', async () => {
+    memoryRemove.mockResolvedValueOnce({ status: 200, body: { success: true } });
+    const user = userEvent.setup();
+    render(
+      <ToolCallUI
+        toolName="memory"
+        args={{ action: 'save' }}
+        state="result"
+        result={{ gespeichert: true, nr: 1, id: MEMORY_ID, kind: 'fakt', text: 'Aus Köln.' }}
+      />
+    );
+    await user.click(screen.getByRole('button'));
+    await user.click(screen.getByRole('button', { name: 'Erinnerung vergessen' }));
+
+    expect(memoryRemove).toHaveBeenCalledWith({ params: { id: MEMORY_ID }, body: {} });
+    expect(await screen.findByRole('status')).toHaveTextContent('Vergessen');
+    expect(screen.queryByRole('button', { name: 'Erinnerung vergessen' })).not.toBeInTheDocument();
+  });
+
+  it('offers nothing to forget on a card that already forgot', async () => {
+    const user = userEvent.setup();
+    render(
+      <ToolCallUI
+        toolName="memory"
+        args={{ action: 'forget' }}
+        state="result"
+        result={{ vergessen: true, nr: 1, id: MEMORY_ID, text: 'Aus Köln.' }}
+      />
+    );
+    await user.click(screen.getByRole('button'));
+    expect(screen.getByRole('button')).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.queryByRole('button', { name: 'Erinnerung vergessen' })).not.toBeInTheDocument();
   });
 });

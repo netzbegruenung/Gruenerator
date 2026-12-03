@@ -23,7 +23,7 @@ import { createLogger } from '../../utils/logger.js';
 import { mistralEmbeddingService } from '../mistral/index.js';
 
 import type { QdrantFilter } from '../../database/services/QdrantService/types.js';
-import type { MemoryKind, MemorySource } from '@gruenerator/contracts';
+import type { MemoryKind, MemoryOrigin, MemorySource } from '@gruenerator/contracts';
 
 const log = createLogger('MemoryStore');
 
@@ -47,7 +47,7 @@ export interface NewMemory {
   userId: string;
   kind: MemoryKind;
   text: string;
-  source: MemorySource;
+  source: MemoryOrigin;
   threadId: string | null;
 }
 
@@ -57,8 +57,15 @@ export interface MemoryDb {
   /** Exact-text duplicate (case- and whitespace-insensitive), or null. */
   findByText(userId: string, normalizedText: string): Promise<UserMemoryRow | null>;
   insert(row: NewMemory): Promise<UserMemoryRow>;
-  /** Null when the row is not the person's (fail closed, never someone else's). */
-  update(userId: string, id: string, text: string): Promise<UserMemoryRow | null>;
+  /** Null when the row is not the person's (fail closed, never someone else's).
+   *  `source` is who edited it: an edit makes the text that person's (or the
+   *  chat's), whatever its origin was. */
+  update(
+    userId: string,
+    id: string,
+    text: string,
+    source: MemorySource
+  ): Promise<UserMemoryRow | null>;
   remove(userId: string, id: string): Promise<UserMemoryRow | null>;
   removeAll(userId: string): Promise<number>;
 }
@@ -113,11 +120,11 @@ export const drizzleMemoryDb: MemoryDb = {
       .returning();
     return inserted;
   },
-  async update(userId, id, text) {
+  async update(userId, id, text, source) {
     const db = getDrizzleInstance();
     const [updated] = await db
       .update(user_memories)
-      .set({ text, updated_at: new Date() })
+      .set({ text, source, updated_at: new Date() })
       .where(and(eq(user_memories.user_id, userId), eq(user_memories.id, id)))
       .returning();
     return updated ?? null;

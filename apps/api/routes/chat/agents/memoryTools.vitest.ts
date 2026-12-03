@@ -45,7 +45,7 @@ function makeCtx(opts: { memories?: RenderedMemory[]; userId?: string | null } =
     duplicate: false,
   }));
   const update = vi.fn(
-    async (_u: string, id: string, text: string): Promise<UserMemoryRow | null> =>
+    async (_u: string, id: string, text: string, _source: string): Promise<UserMemoryRow | null> =>
       row(id, 'anweisung', text)
   );
   const remove = vi.fn(async (_u: string, id: string) => row(id, 'fakt', 'weg'));
@@ -129,7 +129,7 @@ describe('memory tool — update / forget by number', () => {
       nr: 1,
       text: 'Immer Sie-Form.',
     });
-    expect(update).toHaveBeenCalledWith('u1', 'a', 'Immer Sie-Form.');
+    expect(update).toHaveBeenCalledWith('u1', 'a', 'Immer Sie-Form.', 'chat');
     expect(await run({ action: 'forget', nr: 2 })).toMatchObject({ vergessen: true, nr: 2 });
     expect(remove).toHaveBeenCalledWith('u1', 'f');
     expect(sourceRegistry.renderAll()).toContain('Vergessen');

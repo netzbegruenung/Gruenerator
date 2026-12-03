@@ -6,7 +6,7 @@
  */
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { http, HttpResponse } from 'msw';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../../test/msw-server';
 
@@ -37,6 +37,7 @@ const ROWS = [
     kind: 'anweisung',
     text: 'Immer in der Sie-Form schreiben.',
     source: 'chat',
+    origin: 'chat',
     created_at: '2026-08-12T10:00:00.000Z',
     updated_at: '2026-08-12T10:00:00.000Z',
   },
@@ -45,6 +46,7 @@ const ROWS = [
     kind: 'fakt',
     text: 'Schreibt für den Kreisverband Köln.',
     source: 'manual',
+    origin: 'manual',
     created_at: '2026-07-03T08:00:00.000Z',
     updated_at: '2026-07-03T08:00:00.000Z',
   },
@@ -118,5 +120,17 @@ describe('MemoriesSection', () => {
     );
     expect(screen.queryByText('Immer in der Sie-Form schreiben.')).not.toBeInTheDocument();
     expect(screen.getByText('Schreibt für den Kreisverband Köln.')).toBeInTheDocument();
+  });
+
+  it('copies every memory as a Markdown list grouped by kind', async () => {
+    server.use(http.get(LIST, () => HttpResponse.json({ memories: ROWS })));
+    const { user } = renderWithProviders(<MemoriesSection />);
+    await screen.findByText('Immer in der Sie-Form schreiben.');
+    // After setup: user-event installs its own clipboard stub.
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    await user.click(screen.getByRole('button', { name: 'Kopieren' }));
+    expect(writeText).toHaveBeenCalledWith(
+      '## Anweisungen\n\n- Immer in der Sie-Form schreiben.\n\n## Fakten\n\n- Schreibt für den Kreisverband Köln.'
+    );
   });
 });
