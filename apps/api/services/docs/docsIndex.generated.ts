@@ -2825,7 +2825,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Welcher Einstieg passt zu mir?",
     "anchor": "#welcher-einstieg-passt-zu-mir",
     "category": "Guides",
-    "text": "Vorlage verwenden: Du suchst zuerst einen passenden Look und ersetzt anschließend die Inhalte. Im Studio erstellen: Du hast schon ein Thema oder einen Text und möchtest daraus gezielt ein Sharepic machen. Im Chat erstellen: Du arbeitest ohnehin an einem Beitrag und möchtest im selben Gespräch ein Sharepic dazu erzeugen."
+    "text": "Vorlage verwenden Du suchst zuerst einen passenden Look und ersetzt anschließend die Inhalte. Im Studio erstellen Du hast schon ein Thema oder einen Text und möchtest daraus gezielt ein Sharepic machen. Im Chat erstellen Du arbeitest ohnehin an einem Beitrag und möchtest im selben Gespräch ein Sharepic dazu erzeugen."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
