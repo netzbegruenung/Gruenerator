@@ -1,0 +1,83 @@
+name: Wrapped Compute
+
+# Grünerator Wrapped: compute, check or publish the frozen stories of the
+# current edition (apps/api/services/wrapped/). Run in this order:
+#   1. dry      — coverage table per Landesverband, writes nothing
+#   2. compute  — drafts; instance admins check them at /wrapped?preview=1
+#   3. publish  — releases the drafts without recomputing
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'dry | compute | publish'
+        required: true
+        default: dry
+        type: choice
+        options: [dry, compute, publish]
+      lv:
+        description: 'Only this Landesverband id (e.g. berlin); empty = all plus the platform story'
+        required: false
+        default: ''
+      omit:
+        description: 'Comma-separated <lvId>:<section> to blank (persons, terms, topics)'
+        required: false
+        default: ''
+      target:
+        description: 'prod | beta'
+        required: true
+        default: prod
+        type: choice
+        options: [prod, beta]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wrapped-compute-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    name: Wrapped ${{ inputs.action }} (${{ inputs.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Call the compute endpoint
+        env:
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          API_URL: ${{ inputs.target == 'beta' && (vars.MONITOR_BETA_API_URL || 'https://beta.gruenerator.eu') || (vars.MONITOR_API_URL || 'https://gruenerator.eu') }}
+          ACTION: ${{ inputs.action }}
+          LV: ${{ inputs.lv }}
+          OMIT: ${{ inputs.omit }}
+        run: |
+          if [ -z "$ADMIN_TOKEN" ]; then
+            echo "::error::ADMIN_TOKEN repository secret is empty or unset."
+            exit 1
+          fi
+
+          BODY=$(jq -n --arg action "$ACTION" --arg lv "$LV" --arg omit "$OMIT" '
+            {action: $action}
+            + (if $lv == "" then {} else {lv: $lv} end)
+            + (if $omit == "" then {} else {omit: ($omit | split(",") | map(gsub("^\\s+|\\s+$"; "")))} end)')
+          echo "POST $API_URL/api/internal/wrapped/compute $BODY"
+
+          HTTP_CODE=$(curl -s -o /tmp/wrapped-body -w '%{http_code}' \
+            -X POST "$API_URL/api/internal/wrapped/compute" \
+            -H "x-admin-token: $ADMIN_TOKEN" \
+            -H 'content-type: application/json' \
+            --data "$BODY" \
+            --max-time 600 || echo "000")
+          echo "HTTP $HTTP_CODE"
+          jq . /tmp/wrapped-body 2>/dev/null || cat /tmp/wrapped-body
+
+          if [ "$HTTP_CODE" = "200" ]; then
+            {
+              echo "## Wrapped $ACTION (${{ inputs.target }})"
+              echo ""
+              echo "| Story | Status | Documents | Dated | Topics | Quizzes |"
+              echo "|---|---|--:|--:|--:|--:|"
+              jq -r '.rows[] | "| \(.ref) | \(.status) | \(.documents) | \(.dated) | \(.topics) | \(.quizzes) |"' /tmp/wrapped-body
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            exit 1
+          fi

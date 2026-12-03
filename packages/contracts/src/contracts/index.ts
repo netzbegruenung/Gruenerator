@@ -93,6 +93,7 @@ export { videoRenderContract } from './videoRenderContract.js';
 export { groupsContract } from './groupsContract.js';
 export { contentSyncContract } from './contentSyncContract.js';
 export { monitorContract } from './monitorContract.js';
+export { wrappedContract } from './wrappedContract.js';
 export { sitesContract } from './sitesContract.js';
 export { texteContract } from './texteContract.js';
 export { reisekostenContract } from './reisekostenContract.js';
