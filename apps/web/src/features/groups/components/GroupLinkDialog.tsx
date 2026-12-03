@@ -91,6 +91,7 @@ const GroupLinkDialog = ({ isOpen, onClose, onSave, isSaving, link }: GroupLinkD
               onChange={(e) => setTitle(e.target.value)}
               placeholder="z.B. Signal-Gruppe"
               maxLength={100}
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- link dialog opened by the user
               autoFocus
             />
           </div>
