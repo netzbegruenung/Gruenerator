@@ -1,5 +1,5 @@
 import { useDocsAdapter } from '@gruenerator/docs';
-import { cn } from '@gruenerator/ui';
+import { cn, Skeleton } from '@gruenerator/ui';
 import {
   type WolkeFileItem,
   getFileIcon,
@@ -176,7 +176,7 @@ function WolkeFileBrowser({
     return (
       <div className="flex flex-col gap-1 py-2">
         {[1, 2, 3].map((i) => (
-          <div key={i} className="h-10 rounded-lg bg-black/5 dark:bg-white/5 animate-pulse" />
+          <Skeleton key={i} className="h-10 rounded-lg bg-black/5 dark:bg-white/5" />
         ))}
       </div>
     );

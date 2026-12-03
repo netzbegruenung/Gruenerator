@@ -1,4 +1,5 @@
 import { CollaboratorList } from '@gruenerator/docs';
+import { Skeleton } from '@gruenerator/ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { PiCaretRight, PiLink, PiPlus, PiUsersThree } from 'react-icons/pi';
 
@@ -107,15 +108,15 @@ function OwnerAccess({ canvasId, nav }: { canvasId: string; nav: ShareNav }) {
 
   if (isLoading) {
     return (
-      <div aria-busy="true" aria-label="Freigaben werden geladen" className="animate-pulse">
+      <div aria-busy="true" aria-label="Freigaben werden geladen">
         {[0, 1, 2].map((i) => (
           <div key={i} className="flex items-center gap-3 py-2">
-            <span className="size-[30px] shrink-0 rounded-full bg-[var(--editor-tile)]" />
-            <span className="h-3.5 flex-1 rounded bg-[var(--editor-tile)]" />
-            <span className="h-6 w-20 rounded bg-[var(--editor-tile)]" />
+            <Skeleton className="size-[30px] shrink-0 rounded-full bg-[var(--editor-tile)]" />
+            <Skeleton className="h-3.5 flex-1 rounded bg-[var(--editor-tile)]" />
+            <Skeleton className="h-6 w-20 rounded bg-[var(--editor-tile)]" />
           </div>
         ))}
-        <div className="mt-2 h-10 rounded-lg bg-[var(--editor-tile)]" />
+        <Skeleton className="mt-2 h-10 rounded-lg bg-[var(--editor-tile)]" />
       </div>
     );
   }

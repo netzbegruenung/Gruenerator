@@ -19,6 +19,7 @@ import {
   EmptyHeader,
   EmptyTitle,
   toast,
+  Skeleton,
 } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
@@ -126,7 +127,7 @@ export function NotebookHub({ slugOrId, isNew }: { slugOrId: string; isNew: bool
 
   if (hub.query.isPending) {
     return (
-      <div className="mx-auto mt-2xl h-40 w-full max-w-[65rem] animate-pulse rounded-xl bg-grey-100 dark:bg-grey-900" />
+      <Skeleton className="mx-auto mt-2xl h-40 w-full max-w-[65rem] rounded-xl bg-grey-100 dark:bg-grey-900" />
     );
   }
 

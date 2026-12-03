@@ -24,6 +24,7 @@ import {
   Button,
   CardGrid,
   useIsMobile,
+  Skeleton,
 } from '@gruenerator/ui';
 import { lazy, type ReactNode, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { FiChevronDown, FiChevronUp, FiFile, FiPlus, FiUsers } from 'react-icons/fi';
@@ -712,9 +713,9 @@ export function DocumentsContent({
             // the skeleton, never a partial/stale grid or an error flash.
             <CardGrid columns="auto" gap="md">
               {Array.from({ length: 6 }).map((_, i) => (
-                <div
+                <Skeleton
                   key={i}
-                  className="h-[240px] animate-pulse rounded-xl border border-grey-200 bg-grey-100 dark:border-grey-700 dark:bg-grey-800"
+                  className="h-[240px] rounded-xl border border-grey-200 bg-grey-100 dark:border-grey-700 dark:bg-grey-800"
                 />
               ))}
             </CardGrid>
