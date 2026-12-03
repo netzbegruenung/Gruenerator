@@ -1,0 +1,81 @@
+import { type AdminStatsKind, type UserWorksDto, WRAPPED_EDITION } from '@gruenerator/contracts';
+
+import { formatCount } from '../../utils/usageFormat';
+
+const MONTHS = [
+  'Januar',
+  'Februar',
+  'März',
+  'April',
+  'Mai',
+  'Juni',
+  'Juli',
+  'August',
+  'September',
+  'Oktober',
+  'November',
+  'Dezember',
+];
+
+/** "2026-03" -> "März". */
+export function monthLabel(key: string): string {
+  const month = Number(key.slice(5, 7));
+  return MONTHS[month - 1] ?? key;
+}
+
+/** "2026-03" -> "Mär" (chart axis). */
+export function monthShort(key: string): string {
+  return monthLabel(key).slice(0, 3);
+}
+
+/** "2026-07-24" -> "24. Juli". */
+export function dayLabel(iso: string): string {
+  const [, month, day] = iso.split('-').map(Number);
+  return month && day ? `${day}. ${MONTHS[month - 1]}` : iso;
+}
+
+/** "seit 24. Juli": every usage figure covers only this window. */
+export const SINCE = `seit ${dayLabel(WRAPPED_EDITION.usageFrom)}`;
+
+export const SINCE_NOTE = `Nutzungszahlen ${SINCE}, ab da wird die Nutzung erfasst.`;
+
+export const WORKS_NOTE =
+  'Gezählt werden nur Inhalte, die zum Stichtag 30. November noch existierten.';
+
+export function formatPercent(share: number): string {
+  return `${Math.round(share * 100)} %`;
+}
+
+export { formatCount };
+
+export const KIND_LABELS: Record<AdminStatsKind, string> = {
+  active_users: 'Aktive Personen',
+  signups: 'Neue Konten',
+  chats: 'Chats',
+  chat_messages: 'Chat-Nachrichten',
+  documents: 'Dokumente',
+  designs: 'Designs',
+  ai_images: 'KI-Bilder',
+  notebooks: 'Notebooks',
+  text_generations: 'Texte',
+  reels: 'Reels',
+  podcasts: 'Podcasts',
+  explainables: 'Erklärseiten',
+  deep_research: 'Tiefenrecherchen',
+  agents: 'Agents',
+  recipes: 'Rezepte',
+  templates: 'Vorlagen',
+  projects: 'Projekte',
+  project_posts: 'Projekt-Beiträge',
+};
+
+export const USER_WORK_LABELS: Record<keyof UserWorksDto, string> = {
+  chats: 'Chats',
+  user_messages: 'Nachrichten von dir',
+  assistant_words: 'Wörter vom Grünerator',
+  documents: 'Dokumente',
+  designs: 'Designs',
+  ai_images: 'KI-Bilder',
+  subtitled_videos: 'Untertitelte Videos',
+  deep_research: 'Tiefenrecherchen',
+};
