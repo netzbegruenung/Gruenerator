@@ -1,0 +1,118 @@
+/**
+ * Folds the rows of yearActivity.ts into the year figures of the platform
+ * story and of "Dein Jahr". Pure functions.
+ */
+import { type WrappedFormat, type WrappedMe, type WrappedPlatform } from '@gruenerator/contracts';
+
+import { MIN_GROUP_SIZE } from '../usage/platformUsageStats.js';
+
+import { editionMonths } from './lvWrapped.js';
+import { formatOf, isChatFormat, type PlatformYearRow, type UserYearRow } from './yearActivity.js';
+
+/** "Du gehörst zu den aktivsten … %" — the tiers a person can land in. */
+const TIERS = [1, 5, 10, 25, 50] as const;
+
+function sortedFormats(counts: Map<WrappedFormat, number>, min: number) {
+  return [...counts]
+    .filter(([, count]) => count >= min)
+    .map(([format, count]) => ({ format, count }))
+    .sort((a, b) => b.count - a.count);
+}
+
+export function summarizePlatformYear(rows: PlatformYearRow[]): WrappedPlatform['year'] {
+  const monthly = new Map(editionMonths().map((m) => [m, { month: m, chat: 0, generators: 0 }]));
+  const formats = new Map<WrappedFormat, number>();
+  const perOwner = new Map<string, number>();
+  let requests = 0;
+
+  for (const row of rows) {
+    requests += row.n;
+    const month = monthly.get(row.month);
+    if (month) {
+      if (isChatFormat(row.source)) month.chat += row.n;
+      else month.generators += row.n;
+    }
+    const format = formatOf(row.source);
+    formats.set(format, (formats.get(format) ?? 0) + row.n);
+    if (row.owner) perOwner.set(row.owner, (perOwner.get(row.owner) ?? 0) + row.n);
+  }
+
+  const counts = [...perOwner.values()].sort((a, b) => b - a);
+  if (counts.length < MIN_GROUP_SIZE) return null;
+
+  const tiers = TIERS.flatMap((top) => {
+    const people = Math.ceil((counts.length * top) / 100);
+    const minRequests = counts[people - 1];
+    return people >= MIN_GROUP_SIZE && minRequests !== undefined ? [{ top, minRequests }] : [];
+  });
+
+  return {
+    requests,
+    activeUsers: counts.length,
+    monthly: [...monthly.values()],
+    formats: sortedFormats(formats, MIN_GROUP_SIZE),
+    tiers,
+  };
+}
+
+/** Days are "YYYY-MM-DD"; Monday is 0. */
+const weekdayOf = (day: string): number => (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
+
+const nextDay = (day: string): string => {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+};
+
+export function summarizeUserYear(
+  rows: UserYearRow[],
+  memberSince: string | null
+): WrappedMe['year'] {
+  if (rows.length === 0) return null;
+
+  const hours = Array.from({ length: 24 }, () => 0);
+  const weekdays = Array.from({ length: 7 }, () => 0);
+  const perDay = new Map<string, number>();
+  const perMonth = new Map<string, number>();
+  const formats = new Map<WrappedFormat, number>();
+  let requests = 0;
+
+  for (const row of rows) {
+    requests += row.n;
+    hours[row.hour] = (hours[row.hour] ?? 0) + row.n;
+    weekdays[weekdayOf(row.day)] = (weekdays[weekdayOf(row.day)] ?? 0) + row.n;
+    perDay.set(row.day, (perDay.get(row.day) ?? 0) + row.n);
+    const month = row.day.slice(0, 7);
+    perMonth.set(month, (perMonth.get(month) ?? 0) + row.n);
+    const format = formatOf(row.source);
+    formats.set(format, (formats.get(format) ?? 0) + row.n);
+  }
+
+  let strongestMonth: { month: string; requests: number } | null = null;
+  for (const [month, n] of perMonth) {
+    if (!strongestMonth || n > strongestMonth.requests) strongestMonth = { month, requests: n };
+  }
+
+  type Streak = { days: number; start: string; end: string };
+  let longestStreak: Streak | null = null;
+  let current: Streak | null = null;
+  for (const day of [...perDay.keys()].sort()) {
+    const continues: boolean = current !== null && nextDay(current.end) === day;
+    current =
+      continues && current
+        ? { days: current.days + 1, start: current.start, end: day }
+        : { days: 1, start: day, end: day };
+    if (!longestStreak || current.days > longestStreak.days) longestStreak = current;
+  }
+
+  return {
+    requests,
+    memberSince,
+    activeDays: perDay.size,
+    strongestMonth,
+    longestStreak,
+    hours,
+    weekdays,
+    formats: sortedFormats(formats, 1),
+  };
+}

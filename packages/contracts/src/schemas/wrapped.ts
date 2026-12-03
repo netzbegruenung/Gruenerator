@@ -14,16 +14,45 @@ import { usageFeatureSchema, userWorksSchema } from './userUsage.js';
 
 /**
  * The edition on show. `to` is exclusive: 2026-12-01 means "up to and
- * including 30 November", eleven full months. `usageFrom` is the day
- * `user_usage_daily` started recording — every usage figure covers only
- * `usageFrom..to`, and every slide showing one has to say so.
+ * including 30 November", eleven full months. `usageFrom` is the first day
+ * with rows in `user_usage_daily` on production (the code shipped on 24.07.,
+ * production recorded from 11.08.) — every energy figure covers only
+ * `usageFrom..to`, and every slide showing one has to say so. Requests are
+ * counted for the whole edition from chat messages and `generation_logs`.
  */
 export const WRAPPED_EDITION = {
   id: '2026',
   from: '2026-01-01',
   to: '2026-12-01',
-  usageFrom: '2026-07-24',
+  usageFrom: '2026-08-11',
 } as const;
+
+/**
+ * What a request was for, over the whole year: the kind of chat thread it was
+ * sent in, or the text generator that handled it (`generation_logs`, until
+ * June 2026). `other` collects generator types without an entry.
+ */
+export const wrappedFormatSchema = z.enum([
+  'chat',
+  'notebook',
+  'search',
+  'eigener',
+  'social',
+  'universal',
+  'antrag',
+  'rede',
+  'wahlprogramm',
+  'buergeranfragen',
+  'text_improver',
+  'leichte_sprache',
+  'custom_generator',
+  'other',
+]);
+export type WrappedFormat = z.infer<typeof wrappedFormatSchema>;
+
+const formatCountsSchema = z.array(
+  z.object({ format: wrappedFormatSchema, count: z.number().int().nonnegative() })
+);
 
 export const wrappedEditionIdSchema = z.enum([WRAPPED_EDITION.id]);
 
@@ -55,6 +84,28 @@ export const wrappedPlatformSchema = z.object({
   computedAt: z.string(),
   /** What was created in the whole edition window; kinds under the group threshold are left out. */
   works: z.array(z.object({ kind: adminStatsKindSchema, count: countSchema })),
+  /**
+   * Requests over the whole edition: messages people wrote in the chat plus
+   * text generations. A lower bound — purged threads and deleted accounts are
+   * gone. `null` on an instance with too few people to publish.
+   */
+  year: z
+    .object({
+      requests: countSchema,
+      activeUsers: countSchema,
+      /** One entry per month of the edition, oldest first. */
+      monthly: z.array(z.object({ month: z.string(), chat: countSchema, generators: countSchema })),
+      /** Most first; formats under the group threshold are left out. */
+      formats: formatCountsSchema,
+      /**
+       * Fewest requests that still put a person among the most active `top`
+       * percent, for "Du gehörst zu den aktivsten 10 %". Only tiers holding at
+       * least the group threshold of people.
+       */
+      tiers: z.array(z.object({ top: z.number().int().positive(), minRequests: countSchema })),
+    })
+    .nullable()
+    .default(null),
   /** `usageFrom..to` only; `null` when Transparenz had too little data to publish. */
   usage: z
     .object({
@@ -75,6 +126,8 @@ export const wrappedPlatformSchema = z.object({
   quizzes: z.object({
     feature: wrappedQuizSchema.nullable(),
     energy: wrappedQuizSchema.nullable(),
+    /** Options are formats. */
+    format: wrappedQuizSchema.nullable().default(null),
   }),
 });
 export type WrappedPlatform = z.infer<typeof wrappedPlatformSchema>;
@@ -151,6 +204,27 @@ export const wrappedMeSchema = z.object({
   firstName: z.string().nullable(),
   /** Created inside the edition window (Europe/Berlin days). */
   works: userWorksSchema,
+  /**
+   * The person's requests over the whole edition (chat messages in their own
+   * threads plus text generations), Europe/Berlin time. `null` without any.
+   */
+  year: z
+    .object({
+      requests: countSchema,
+      /** First day the person showed up, account or first generation, whichever is earlier. */
+      memberSince: z.string().nullable(),
+      activeDays: countSchema,
+      strongestMonth: z.object({ month: z.string(), requests: countSchema }).nullable(),
+      longestStreak: z.object({ days: countSchema, start: z.string(), end: z.string() }).nullable(),
+      /** Requests per hour of the day, index 0 = 0–1 Uhr. */
+      hours: z.array(countSchema).length(24),
+      /** Requests per weekday, index 0 = Monday. */
+      weekdays: z.array(countSchema).length(7),
+      /** Most first. */
+      formats: formatCountsSchema,
+    })
+    .nullable()
+    .default(null),
   /** `usageFrom..to` (UTC days); `null` without any recorded request. */
   usage: z
     .object({
