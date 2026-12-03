@@ -126,8 +126,10 @@ export function formatPercent(share: number): string {
  * The CO₂ as a car trip, the comparison Transparenz uses (person-kilometres,
  * `CAR_G_PER_PERSON_KM`). Without it a kilogram figure means nothing to anyone.
  */
-export function carTrip(emissionsG: number): string {
-  const km = emissionsG / CAR_G_PER_PERSON_KM;
+export function carTrip(emissionsG: number, approx = false): string {
+  const exact = emissionsG / CAR_G_PER_PERSON_KM;
+  // An estimate gets two significant digits, not a false "1.585 km".
+  const km = approx && exact >= 100 ? Number(exact.toPrecision(2)) : exact;
   return km >= 10 ? `${formatCount(Math.round(km))} km` : `${formatCount(Math.round(km * 1000))} m`;
 }
 
