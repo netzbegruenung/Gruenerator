@@ -6,9 +6,9 @@
  * ein paar Nutzungstage ab dem 24.07.2026, damit „Dein Jahr“ Zahlen zeigt.
  *
  *   cd apps/api
- *   npx tsx scripts/seed-dev-wrapped.ts            # Stories veröffentlicht
- *   npx tsx scripts/seed-dev-wrapped.ts --draft    # nur als Entwurf (?preview=1)
- *   npx tsx scripts/seed-dev-wrapped.ts --reset    # alles wieder weg
+ *   npx tsx --conditions=development scripts/seed-dev-wrapped.ts            # Stories veröffentlicht
+ *   npx tsx --conditions=development scripts/seed-dev-wrapped.ts --draft    # nur als Entwurf (?preview=1)
+ *   npx tsx --conditions=development scripts/seed-dev-wrapped.ts --reset    # alles wieder weg
  */
 import 'dotenv/config';
 
