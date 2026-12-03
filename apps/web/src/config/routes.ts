@@ -882,11 +882,9 @@ const standardRoutes: RouteConfig[] = [
   // Gruppen-Route
   { path: '/join-group/:joinToken', component: JoinGroupPage },
   {
-    // "Rollen einrichten" (chat PlusMenu) → the tab that now hosts RolesSection.
+    // "Rollen einrichten" (chat PlusMenu) → the roles tab.
     path: '/dein-gruenerator',
-    component: lazy(() =>
-      Promise.resolve({ default: createRedirect('/settings/personalisierung') })
-    ),
+    component: lazy(() => Promise.resolve({ default: createRedirect('/settings/rollen') })),
   },
   {
     path: '/chat/settings',
