@@ -10,7 +10,6 @@ import {
   DropdownMenuTrigger,
   Input,
 } from '@gruenerator/ui';
-import type React from 'react';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { FaFileWord, FaFilePdf } from 'react-icons/fa6';
 import {
@@ -47,6 +46,8 @@ import EnhancedSelect from './EnhancedSelect/EnhancedSelect';
 import { getActionItems } from './ItemActionBuilder';
 import SelectAllCheckbox from './SelectAllCheckbox';
 import Spinner from './Spinner';
+
+import type React from 'react';
 
 // Define default values outside component to prevent re-creation on every render.
 // Stable empty arrays matter for props used in effect dependency arrays (e.g.
@@ -636,6 +637,7 @@ const DocumentOverview = ({
                   if (e.key === 'Escape') handleTitleCancel();
                 }}
                 onClick={(e: React.MouseEvent) => e.stopPropagation()}
+                // eslint-disable-next-line jsx-a11y/no-autofocus -- inline title edit opened by the user
                 autoFocus
               />
               <div className="flex gap-xs">

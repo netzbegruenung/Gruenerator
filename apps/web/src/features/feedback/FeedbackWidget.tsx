@@ -196,6 +196,7 @@ export default function FeedbackWidget({
             onChange={(e) => setMessage(e.target.value)}
             placeholder="Dein Feedback an die Entwicklung…"
             rows={5}
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- feedback dialog opened by the user
             autoFocus
           />
 

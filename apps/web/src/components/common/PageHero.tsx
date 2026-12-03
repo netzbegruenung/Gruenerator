@@ -102,6 +102,7 @@ export function PageHeroSearch({
       <div className="absolute top-0 right-[calc(100%-2.25rem)] z-10 w-[clamp(11.25rem,30vw,17.5rem)] bg-background">
         <Input
           type="search"
+          // eslint-disable-next-line jsx-a11y/no-autofocus -- search field opened by the user's click
           autoFocus
           value={query}
           onChange={(e) => onQuery(e.target.value)}

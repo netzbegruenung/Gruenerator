@@ -52,6 +52,7 @@ export function GroupPostContent({
           <Textarea
             ref={textarea}
             {...draft.inputProps}
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- inline post edit opened by the user
             autoFocus
             rows={4}
             aria-label="Beitrag bearbeiten"
