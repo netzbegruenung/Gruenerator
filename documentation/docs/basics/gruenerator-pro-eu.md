@@ -1,4 +1,6 @@
 ---
+sidebar_custom_props:
+  group: Erste Schritte
 sidebar_label: Pro-EU
 laender: [de, at]
 sidebar_position: 3

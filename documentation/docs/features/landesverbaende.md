@@ -1,4 +1,6 @@
 ---
+sidebar_custom_props:
+  group: Wissen
 laender: [de, at]
 sidebar_position: 9
 description: 'Regional getunte Rezepte, die im Stil ihres Landesverbands schreiben und in dessen Pressemitteilungen, Beschlüssen und Programmen recherchieren.'

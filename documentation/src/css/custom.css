@@ -306,7 +306,7 @@
   font-weight: 500;
 }
 
-/* Category headings: small, sentence case, grey — a label, not a link to
+/* Category headings: small, sentence case, bold — a label, not a link to
    click. Nested lists sit flush below them instead of indented. */
 .menu__list-item-collapsible,
 .menu__list-item-collapsible:hover {
@@ -317,8 +317,8 @@
    container; the two-class selector outranks the active rule above. */
 .menu__list-item-collapsible > .menu__link {
   font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--text-faint) !important;
+  font-weight: 600;
+  color: var(--ifm-font-color-base) !important;
   padding-top: 0.25rem;
   padding-bottom: 0.25rem;
 }
