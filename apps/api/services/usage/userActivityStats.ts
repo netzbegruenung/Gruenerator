@@ -17,7 +17,7 @@ import { collabSubtypeSchema, getUserActivityResponseSchema } from '@gruenerator
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { getCachedJson, setCachedJson } from '../../utils/redis/jsonCache.js';
 
-import type { GetUserActivityResponseDto } from '@gruenerator/contracts';
+import type { GetUserActivityResponseDto, UserWorksDto } from '@gruenerator/contracts';
 
 /**
  * The word count scans every assistant message the user ever received, which
@@ -62,6 +62,43 @@ const TOTALS_SQL = `
       WHERE user_id = $1 AND media_type = 'image' AND content_origin = 'ki') AS ai_images,
     (SELECT count(*)::int FROM subtitler_projects WHERE user_id = $1) AS subtitled_videos,
     (SELECT count(*)::int FROM deep_research_runs WHERE user_id = $1::text) AS deep_research
+`;
+
+/**
+ * TOTALS_SQL inside a window of Europe/Berlin days ($2 inclusive, $3
+ * exclusive), for Grünerator Wrapped. Written out as one literal rather than
+ * built from TOTALS_SQL so `sqlPrepare.db.vitest.ts` can PREPARE it.
+ */
+const WINDOW_TOTALS_SQL = `
+  WITH w AS (
+    SELECT ($2::date::timestamp AT TIME ZONE 'Europe/Berlin') AS lo,
+           ($3::date::timestamp AT TIME ZONE 'Europe/Berlin') AS hi
+  )
+  SELECT
+    (SELECT count(*)::int FROM chat_threads, w
+      WHERE user_id = $1 AND created_at >= w.lo AND created_at < w.hi) AS chats,
+    (SELECT count(*)::int
+       FROM chat_messages m JOIN chat_threads t ON t.id = m.thread_id, w
+      WHERE t.user_id = $1 AND m.role = 'user'
+        AND m.created_at >= w.lo AND m.created_at < w.hi) AS user_messages,
+    (SELECT coalesce(sum(array_length(regexp_split_to_array(btrim(m.content), '\\s+'), 1)), 0)::float8
+       FROM chat_messages m JOIN chat_threads t ON t.id = m.thread_id, w
+      WHERE t.user_id = $1 AND m.role = 'assistant' AND btrim(m.content) <> ''
+        AND m.created_at >= w.lo AND m.created_at < w.hi) AS assistant_words,
+    (SELECT count(*)::int FROM collaborative_documents, w
+      WHERE created_by = $1
+        AND coalesce(document_subtype, 'docs') NOT IN ('canvas', 'boards', 'video')
+        AND created_at >= w.lo AND created_at < w.hi) AS documents,
+    (SELECT count(*)::int FROM collaborative_documents, w
+      WHERE created_by = $1 AND document_subtype = 'canvas'
+        AND created_at >= w.lo AND created_at < w.hi) AS designs,
+    (SELECT count(*)::int FROM shared_media, w
+      WHERE user_id = $1 AND media_type = 'image' AND content_origin = 'ki'
+        AND created_at >= w.lo AND created_at < w.hi) AS ai_images,
+    (SELECT count(*)::int FROM subtitler_projects, w
+      WHERE user_id = $1 AND created_at >= w.lo AND created_at < w.hi) AS subtitled_videos,
+    (SELECT count(*)::int FROM deep_research_runs, w
+      WHERE user_id = $1::text AND started_at >= w.lo AND started_at < w.hi) AS deep_research
 `;
 
 const DOCUMENTS_BY_TYPE_SQL = `
@@ -122,6 +159,27 @@ export async function computeUserActivity(userId: string): Promise<GetUserActivi
       return parsed.success ? [{ subtype: parsed.data, count: row.count }] : [];
     }),
     heatmap,
+  };
+}
+
+/** What one account created between two Europe/Berlin days (`to` exclusive); not cached. */
+export async function computeUserActivityWindow(
+  userId: string,
+  window: { from: string; to: string }
+): Promise<UserWorksDto> {
+  const totals = await getPostgresInstance().queryOne<Omit<TotalsRow, 'member_since'>>(
+    WINDOW_TOTALS_SQL,
+    [userId, window.from, window.to]
+  );
+  return {
+    chats: totals?.chats ?? 0,
+    user_messages: totals?.user_messages ?? 0,
+    assistant_words: totals?.assistant_words ?? 0,
+    documents: totals?.documents ?? 0,
+    designs: totals?.designs ?? 0,
+    ai_images: totals?.ai_images ?? 0,
+    subtitled_videos: totals?.subtitled_videos ?? 0,
+    deep_research: totals?.deep_research ?? 0,
   };
 }
 

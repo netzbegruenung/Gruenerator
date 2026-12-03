@@ -496,6 +496,11 @@
     "subtitle": "Programme & Beschlüsse befragen",
     "path": "/marktplatz?art=notebooks"
   },
+  "workplace.wrapped": {
+    "title": "Grünerator Wrapped",
+    "subtitle": "Dein Jahr 2026 und das der Landesverbände",
+    "path": "/wrapped"
+  },
   "workplace.zeichenzaehler": {
     "title": "Zeichenzähler",
     "subtitle": "Wörter zählen",

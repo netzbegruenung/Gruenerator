@@ -27,7 +27,7 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', async (imp
   getPostgresInstance: () => adapter,
 }));
 
-const { computeUserActivity } = await import('./userActivityStats.js');
+const { computeUserActivity, computeUserActivityWindow } = await import('./userActivityStats.js');
 
 const me = randomUUID();
 const other = randomUUID();
@@ -150,6 +150,20 @@ describe.skipIf(!url)('computeUserActivity', () => {
     const total = heatmap.reduce((sum, e) => sum + e.count, 0);
     // 2 own user messages + 6 own documents/designs/boards + 1 AI image.
     expect(total).toBe(9);
+  });
+
+  it('counts a window by Berlin days, `to` exclusive', async () => {
+    const dayAfter = new Date(Date.parse(berlinNextDay) + 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    // The late-night message is the only row ten days back, and it is on the Berlin day.
+    const inside = await computeUserActivityWindow(me, { from: berlinNextDay, to: dayAfter });
+    expect(inside.user_messages).toBe(1);
+    expect(inside.chats).toBe(0);
+    expect(inside.documents).toBe(0);
+
+    const before = await computeUserActivityWindow(me, { from: utcDay, to: berlinNextDay });
+    expect(before.user_messages).toBe(0);
   });
 
   it('returns zeros for an account without content', async () => {
