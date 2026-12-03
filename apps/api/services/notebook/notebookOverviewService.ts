@@ -79,6 +79,7 @@ const HEAD_FIELDS = [
   'source_id',
   'source_name',
   'source_type',
+  'date_precision',
 ];
 
 export interface HeadDoc {
@@ -94,6 +95,8 @@ export interface HeadDoc {
   sourceName: string | null;
   /** `landesverband` or `fraktion` in the LV collection. */
   sourceType: string | null;
+  /** `year` = the day was guessed (15 June); `null` = day-precise or unknown. */
+  datePrecision: string | null;
 }
 
 export type OverviewAggregate = Omit<
@@ -126,6 +129,7 @@ export function toHeadDoc(id: string | number, payload: Record<string, unknown>)
     sourceId: str(payload.source_id),
     sourceName: str(payload.source_name),
     sourceType: str(payload.source_type),
+    datePrecision: str(payload.date_precision),
   };
 }
 
@@ -580,7 +584,7 @@ export function aggregateOverview(
   };
 }
 
-async function scrollHeadDocs(
+export async function scrollHeadDocs(
   client: QdrantClient,
   collection: string,
   filter: Record<string, unknown>
@@ -604,12 +608,28 @@ async function scrollHeadDocs(
   return docs;
 }
 
+/**
+ * Publication window as RFC 3339 instants (with offset), `to` exclusive.
+ * Undated documents fall out of a windowed filter.
+ */
+export interface PublishedWindow {
+  from: string;
+  to: string;
+}
+
 /** `null` = every Landesverband. */
-export function headFilter(collectionId: string | null): Record<string, unknown> {
+export function headFilter(
+  collectionId: string | null,
+  window: PublishedWindow | null = null
+): Record<string, unknown> {
   const base = collectionId ? (applyDefaultFilter(collectionId, undefined) ?? {}) : {};
   const filter = {
     ...base,
-    must: [...(base.must ?? []), { key: 'chunk_index', match: { value: 0 } }],
+    must: [
+      ...(base.must ?? []),
+      { key: 'chunk_index', match: { value: 0 } },
+      ...(window ? [{ key: 'published_at', range: { gte: window.from, lt: window.to } }] : []),
+    ],
   };
   const config = collectionId ? getSystemCollectionConfig(collectionId) : null;
   const isLv =
@@ -686,12 +706,15 @@ async function loadInstagram(
 }
 
 /** Topic shares over every Landesverband — the yardstick for one LV's profile. */
-async function loadLvBaseline(client: QdrantClient): Promise<Map<TopicCategory, number>> {
+export async function loadLvBaseline(
+  client: QdrantClient,
+  window: PublishedWindow | null = null
+): Promise<Map<TopicCategory, number>> {
   const result = await client.facet(LV_COLLECTION, {
     key: 'primary_topic',
     limit: 50,
     exact: true,
-    filter: headFilter(null),
+    filter: headFilter(null, window),
   });
   const counts = new Map<TopicCategory, number>();
   for (const hit of result.hits) {
