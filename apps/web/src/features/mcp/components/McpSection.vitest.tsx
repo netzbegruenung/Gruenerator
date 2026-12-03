@@ -324,8 +324,10 @@ describe('McpSection — Anmeldung für eigene Server', () => {
     const { created, probed } = serveForm();
     const { container } = renderWithProviders(<McpSection onSuccess={vi.fn()} onError={vi.fn()} />);
 
-    await userEvent.type(await screen.findByLabelText('Name des Servers'), 'Nextcloud');
-    await userEvent.type(screen.getByLabelText('Server-URL'), 'https://mcp.example.org/mcp');
+    // Only the URL is asked first; „Weiter" opens the rest and names the server.
+    await userEvent.type(await screen.findByLabelText('Server-URL'), 'https://mcp.example.org/mcp');
+    await userEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    expect(screen.getByLabelText('Name des Servers')).toHaveValue('Example');
     await userEvent.click(screen.getByRole('radio', { name: 'API-Token (Bearer)' }));
     const submit = screen.getByRole('button', { name: 'MCP-Server hinzufügen' });
     expect(submit).toBeDisabled();
@@ -337,7 +339,12 @@ describe('McpSection — Anmeldung für eigene Server', () => {
     expect(probed).toEqual(['https://mcp.example.org/mcp']);
     await waitFor(() =>
       expect(created).toEqual([
-        expect.objectContaining({ authType: 'bearer', token: 'geheim', oauthClientId: null }),
+        expect.objectContaining({
+          name: 'Example',
+          authType: 'bearer',
+          token: 'geheim',
+          oauthClientId: null,
+        }),
       ])
     );
     expect(await axe(container)).toHaveNoViolations();
