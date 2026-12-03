@@ -9,6 +9,7 @@ import {
   RAMP_MID,
   type ChoroplethValues,
 } from '@gruenerator/shared/monitor';
+import { Skeleton } from '@gruenerator/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { feature } from 'topojson-client';
 
@@ -161,9 +162,9 @@ function MapChart({ geo, fitGeo, width, height, values, labelMin, domain }: MapC
 
 function MapSkeleton({ width, height }: { width: number; height: number }) {
   return (
-    <div
+    <Skeleton
       style={{ width, height, maxWidth: '100%' }}
-      className="animate-pulse rounded-2xl bg-(--dash-skeleton)"
+      className="rounded-2xl bg-(--dash-skeleton)"
     />
   );
 }
