@@ -37,6 +37,10 @@
       "label": "Rollen"
     },
     {
+      "value": "landesverband",
+      "label": "Landesverband"
+    },
+    {
       "value": "erinnerungen",
       "label": "Erinnerungen"
     },
