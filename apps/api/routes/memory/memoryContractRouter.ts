@@ -16,8 +16,8 @@
 import { memoryContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
-import { memoryService, MemoryRejectedError } from '../../services/memory/index.js';
 import { getGroupForMember } from '../../services/groups/groupQueries.js';
+import { memoryService, MemoryRejectedError } from '../../services/memory/index.js';
 import { memoryImport, MemoryImportFailedError } from '../../services/memory/memoryImport.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';

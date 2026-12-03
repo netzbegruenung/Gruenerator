@@ -10,8 +10,8 @@
 import { type NotebookSourceRef } from '@gruenerator/contracts';
 
 import { type PersistedStep } from '../../services/agenticLoop/types.js';
-import { TEMPORARY_THREAD_TITLE } from '../../services/temporaryThread.js';
 import { parseRecordedOffer } from '../../services/artifactOffer.js';
+import { TEMPORARY_THREAD_TITLE } from '../../services/temporaryThread.js';
 import { type ThreadCloudFiles, NO_CLOUD_FILES } from '../../services/threadCloudFiles.js';
 import {
   type ThreadMentionRefs,

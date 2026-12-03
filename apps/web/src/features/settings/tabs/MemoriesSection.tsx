@@ -28,7 +28,6 @@ import {
 } from '@gruenerator/ui';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Trash2, Plus, RefreshCw, Search, Download, Copy, Upload } from 'lucide-react';
-import type React from 'react';
 import { memo, useState, useMemo } from 'react';
 
 import { downloadBlob } from '../../../utils/downloadFile';
@@ -47,6 +46,8 @@ import {
   MemoryList,
   memoryTextareaClass,
 } from './MemoryList';
+
+import type React from 'react';
 
 import { QUERY_KEYS, useProfile } from '@/features/auth/hooks/useProfileData';
 import { profileApiService, type Profile } from '@/features/auth/services/profileApiService';
