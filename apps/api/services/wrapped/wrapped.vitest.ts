@@ -152,3 +152,16 @@ describe('buildLvWrapped', () => {
     expect(withoutTopics.formats).toEqual(payload.formats);
   });
 });
+
+describe('dev fixture', () => {
+  it('matches the contract the seed writes against', async () => {
+    const { wrappedLvSchema, wrappedPlatformSchema } = await import('@gruenerator/contracts');
+    const { DEV_LV_STORIES, DEV_PLATFORM } = await import('./devFixture.js');
+    expect(wrappedPlatformSchema.safeParse(DEV_PLATFORM).success).toBe(true);
+    for (const story of DEV_LV_STORIES) {
+      expect(wrappedLvSchema.safeParse(story).success).toBe(true);
+      const month = story.quizzes.month;
+      expect(month && new Set(month.options).size).toBe(4);
+    }
+  });
+});
