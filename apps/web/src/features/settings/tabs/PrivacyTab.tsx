@@ -10,15 +10,56 @@
  * Die beiden Barrierefreiheits-Schalter (zuvor eigener Reiter, dann untere
  * Hälfte dieses Bereichs) stehen seit 17.11.2026 als „Bedienungshilfen" in
  * Allgemein.
+ *
+ * „Deine Daten" (nach dem Vorbild von claude.ai): Export als ZIP, die
+ * Freigaben und die Chat-Anhänge je als eigene Ansicht im Bereich, dazu die
+ * Sprünge ins Gedächtnis und in den Konto-Bereich (Papierkorb, Konto löschen),
+ * die dort bleiben, wo sie gebaut sind.
  */
 
-import { Switch } from '@gruenerator/ui';
-import { useSyncExternalStore } from 'react';
+import { getContractsClient } from '@gruenerator/shared/api';
+import { Button, Switch, toast } from '@gruenerator/ui';
+import { useMutation } from '@tanstack/react-query';
+import { Download } from 'lucide-react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 
 import SettingsRow from '../components/SettingsRow';
 import SettingsSection from '../components/SettingsSection';
+import { useSettingsDialogStore } from '../settingsDialogStore';
+
+import SharedContentView from './privacy/SharedContentView';
+import UploadedFilesView from './privacy/UploadedFilesView';
 
 import { useAuthStore } from '@/stores/authStore';
+import { downloadBlob } from '@/utils/downloadFile';
+
+/** Die Ansichten hinter „Verwalten". */
+type PrivacyView = 'geteilt' | 'dateien';
+
+/**
+ * Der Export kommt als Blob, auch eine Absage (413 zu groß, 429 Limiter):
+ * deren Satz steht als JSON im Blob.
+ */
+async function exportData(): Promise<void> {
+  const res = await getContractsClient().privacy.exportData();
+  if (res.status === 200) {
+    await downloadBlob(
+      res.body as Blob,
+      `gruenerator-daten-${new Date().toISOString().slice(0, 10)}.zip`
+    );
+    return;
+  }
+  let message = 'Der Export ist fehlgeschlagen.';
+  try {
+    const raw: unknown = res.body instanceof Blob ? JSON.parse(await res.body.text()) : res.body;
+    if (raw && typeof raw === 'object' && 'message' in raw && typeof raw.message === 'string') {
+      message = raw.message;
+    }
+  } catch {
+    // keep the generic sentence
+  }
+  throw new Error(message);
+}
 
 const ANALYTICS_CONSENT_KEY = 'analyticsConsent';
 
@@ -51,10 +92,39 @@ const PrivacyTab = () => {
   const aiConsentAt = useAuthStore((s) => s.user?.ai_consent_at ?? null);
   const setAiConsent = useAuthStore((s) => s.setAiConsent);
 
+  const [view, setView] = useState<PrivacyView | null>(null);
+  const manageButtons = useRef<Partial<Record<PrivacyView, HTMLButtonElement | null>>>({});
+  const closeView = () => {
+    const from = view;
+    setView(null);
+    // Nach dem Zurück steht der Fokus wieder auf dem Knopf, der die Ansicht öffnete.
+    if (from) requestAnimationFrame(() => manageButtons.current[from]?.focus());
+  };
+
+  const exportMutation = useMutation({
+    mutationFn: exportData,
+    onError: (error) => toast.error(error.message),
+  });
+
   const toggleAnalytics = (checked: boolean) => {
     if (checked) window.grantAnalyticsConsent?.();
     else window.revokeAnalyticsConsent?.();
   };
+
+  if (view === 'geteilt') return <SharedContentView onBack={closeView} />;
+  if (view === 'dateien') return <UploadedFilesView onBack={closeView} />;
+
+  const manageButton = (target: PrivacyView) => (
+    <Button
+      variant="outline"
+      ref={(el) => {
+        manageButtons.current[target] = el;
+      }}
+      onClick={() => setView(target)}
+    >
+      Verwalten
+    </Button>
+  );
 
   return (
     <div className="flex flex-col gap-8">
@@ -97,6 +167,37 @@ const PrivacyTab = () => {
             .
           </p>
         </div>
+      </SettingsSection>
+
+      <SettingsSection title="Deine Daten">
+        <SettingsRow id="datenschutz.export">
+          <Button
+            variant="outline"
+            disabled={exportMutation.isPending}
+            onClick={() => exportMutation.mutate()}
+          >
+            <Download aria-hidden="true" className="mr-xs h-4 w-4" />
+            {exportMutation.isPending ? 'Wird erstellt …' : 'Exportieren'}
+          </Button>
+        </SettingsRow>
+        <SettingsRow id="datenschutz.geteilt">{manageButton('geteilt')}</SettingsRow>
+        <SettingsRow id="datenschutz.dateien">{manageButton('dateien')}</SettingsRow>
+        <SettingsRow id="datenschutz.gedaechtnis">
+          <Button
+            variant="outline"
+            onClick={() => useSettingsDialogStore.getState().setTab('erinnerungen')}
+          >
+            Verwalten
+          </Button>
+        </SettingsRow>
+        <SettingsRow id="datenschutz.konto">
+          <Button
+            variant="outline"
+            onClick={() => useSettingsDialogStore.getState().setTab('konto')}
+          >
+            Zum Konto
+          </Button>
+        </SettingsRow>
       </SettingsSection>
     </div>
   );
