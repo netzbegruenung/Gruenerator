@@ -33,6 +33,8 @@ export type UntrustedKind =
   | 'gedaechtnis'
   /** Text aus einem anderen Assistenten, den die Person zum Import einfügt. */
   | 'gedaechtnis_import'
+  /** Kurzer Anriss früherer Antworten für die Gedächtnis-Durchsicht. */
+  | 'antwort_anriss'
   | 'agenten_prompt';
 
 /**

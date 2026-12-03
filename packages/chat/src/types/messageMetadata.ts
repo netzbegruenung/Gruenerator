@@ -20,6 +20,7 @@ import type {
   BahnPayload,
   SharepicVorlagenSuggestions,
   BrowserSessionMeta,
+  MemoryChange,
 } from '@gruenerator/contracts';
 
 // Wire enum lives in @gruenerator/contracts (chatStreamEvents); the
@@ -89,6 +90,9 @@ export type ChatMessageMetadata = {
    * zugscheibenlokal, siehe threadMessageConversion.ts.
    */
   evidenceWeak?: string;
+  /** „Von selbst merken": entries the automatic review wrote in this turn —
+   *  live from `memory_changes`, after a reload from the persisted row. */
+  memoryChanges?: MemoryChange[];
   // Notebook specific
   rawCitations?: RawCitation[];
   sources?: Source[];

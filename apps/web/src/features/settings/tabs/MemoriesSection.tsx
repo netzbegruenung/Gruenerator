@@ -2,9 +2,10 @@
  * Erinnerungen — what the person asked the Grünerator to keep, and the switch
  * that turns the whole thing off.
  *
- * Everything shown here is explicit: a row exists because the person said
- * "merk dir …" in a chat (origin `chat`), typed it in below (`manual`) or
- * imported it from another assistant or an own export (`import`).
+ * A row exists because the person said "merk dir …" in a chat (origin
+ * `chat`), typed it in below (`manual`), imported it from another assistant
+ * or an own export (`import`), or — with „Von selbst merken" switched on —
+ * because the automatic review kept it (`auto`, filter „Automatisch").
  * Two kinds: an Anweisung is followed on every answer, a Fakt is used when it
  * fits the question. Search and the kind filter are client-side — the list is
  * capped at 60 rows server-side, a round trip would be slower than a filter.
@@ -74,9 +75,12 @@ function memoriesAsText(memories: readonly UserMemory[]): string {
   }).join('\n\n');
 }
 
-const FILTER_OPTIONS: Array<{ value: MemoryKind | 'alle'; label: string }> = [
+type MemoryFilter = MemoryKind | 'alle' | 'auto';
+
+const FILTER_OPTIONS: Array<{ value: MemoryFilter; label: string }> = [
   { value: 'alle', label: 'Alle' },
   ...KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] })),
+  { value: 'auto', label: 'Automatisch' },
 ];
 
 function ManageRow({
@@ -108,6 +112,7 @@ export default memo(function MemoriesSection() {
   const { data: profileData } = useProfile(userId);
   const profile = profileData as Profile | undefined;
   const memoryEnabled = profile?.memory_enabled ?? true;
+  const memoryAutoEnabled = profile?.memory_auto_enabled ?? false;
 
   const {
     data: memories = [],
@@ -126,7 +131,7 @@ export default memo(function MemoriesSection() {
   const [showDeleteAllDialog, setShowDeleteAllDialog] = useState(false);
   const [showImportDialog, setShowImportDialog] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterKind, setFilterKind] = useState<MemoryKind | 'alle'>('alle');
+  const [filterKind, setFilterKind] = useState<MemoryFilter>('alle');
 
   // Project names only when there is a project entry to label.
   const hasProjectEntries = memories.some((m) => m.groupId);
@@ -137,7 +142,8 @@ export default memo(function MemoriesSection() {
 
   const filteredMemories = useMemo(() => {
     let result = memories;
-    if (filterKind !== 'alle') result = result.filter((m) => m.kind === filterKind);
+    if (filterKind === 'auto') result = result.filter((m) => m.origin === 'auto');
+    else if (filterKind !== 'alle') result = result.filter((m) => m.kind === filterKind);
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       result = result.filter((m) => m.text.toLowerCase().includes(q));
@@ -147,6 +153,18 @@ export default memo(function MemoriesSection() {
 
   const toggleMutation = useMutation({
     mutationFn: (enabled: boolean) => profileApiService.updateProfile({ memory_enabled: enabled }),
+    onSuccess: (updated: Profile) => {
+      queryClient.setQueryData(QUERY_KEYS.profile(userId), (old: Profile | undefined) => ({
+        ...old,
+        ...updated,
+      }));
+    },
+    onError: () => toast.error('Der Schalter konnte nicht gespeichert werden.'),
+  });
+
+  const autoToggleMutation = useMutation({
+    mutationFn: (enabled: boolean) =>
+      profileApiService.updateProfile({ memory_auto_enabled: enabled }),
     onSuccess: (updated: Profile) => {
       queryClient.setQueryData(QUERY_KEYS.profile(userId), (old: Profile | undefined) => ({
         ...old,
@@ -215,6 +233,14 @@ export default memo(function MemoriesSection() {
             onCheckedChange={(checked) => toggleMutation.mutate(checked)}
             disabled={toggleMutation.isPending || !profile}
             aria-label="Gedächtnis einschalten"
+          />
+        </SettingsRow>
+        <SettingsRow id="erinnerungen.von_selbst_merken">
+          <Switch
+            checked={memoryEnabled && memoryAutoEnabled}
+            onCheckedChange={(checked) => autoToggleMutation.mutate(checked)}
+            disabled={autoToggleMutation.isPending || !profile || !memoryEnabled}
+            aria-label="Von selbst merken einschalten"
           />
         </SettingsRow>
       </SettingsSection>

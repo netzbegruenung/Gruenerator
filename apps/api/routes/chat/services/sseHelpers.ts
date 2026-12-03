@@ -40,6 +40,7 @@ import type {
   BrowserSessionStart,
   BrowserSessionUpdate,
   NotebookAnswerModeEvent,
+  MemoryChange,
 } from '@gruenerator/contracts';
 import type { Response } from 'express';
 
@@ -100,6 +101,7 @@ export type SSEEventType =
   | 'compute'
   | 'bahn'
   | 'memory_context'
+  | 'memory_changes'
   | 'completion'
   | 'canvas_operations_start'
   | 'canvas_operations'
@@ -283,6 +285,7 @@ export interface SSEEventPayloads {
   };
   confirm_action: ConfirmActionEvent;
   mcp_tool_grant: McpToolGrant;
+  memory_changes: { changes: MemoryChange[] };
   memory_context: {
     memoryCount: number;
     memories: Array<{ content: string; category: string | null }>;

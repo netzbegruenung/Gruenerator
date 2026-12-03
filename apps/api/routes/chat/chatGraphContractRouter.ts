@@ -29,7 +29,9 @@ import { chatGraphContract } from '@gruenerator/contracts';
 import { sanitizeMentionTokens } from '@gruenerator/shared/utils';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
+import { sessionHasAiConsent } from '../../middleware/requireAiConsent.js';
 import { resumableStreams, startStreamRecorder } from '../../services/chat/resumableStreams.js';
+import { countUserTurns } from '../../services/memory/memoryReview.js';
 import { type ThreadRunLease } from '../../services/chat/threadRunLock.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
@@ -57,6 +59,7 @@ import { suspendForLoopClientTool } from './streamStages/clientToolLoopSuspend.j
 import { runCreateIntentStage } from './streamStages/createIntentStage.js';
 import { runEarlyHandlerStage } from './streamStages/earlyHandlerStage.js';
 import { runForcedIntentStage } from './streamStages/forcedIntentStage.js';
+import { startMemoryReview } from './streamStages/memoryReviewStage.js';
 import { runPersistStage } from './streamStages/persistStage.js';
 import { runRecallStage } from './streamStages/recallStage.js';
 import { runResponseStage } from './streamStages/responseStage.js';
@@ -142,6 +145,25 @@ export const chatGraphContractRouter = s.router(chatGraphContract, {
       // NOT the raw body copy: the single-pass stages, the suspend base and the
       // persisted requestContext must gate on the same record as the loop.
       const enabledTools = initialState.enabledTools;
+
+      // „Von selbst merken": plans next to the answer, never awaited here; only
+      // the persist stage writes (memoryReviewStage.ts). Null = off for this turn.
+      const sessionUser = getUser(req);
+      const memoryReviewRun = startMemoryReview({
+        userId,
+        threadId: actualThreadId,
+        groupId: initialState.project?.id ?? null,
+        messages: validMessages,
+        lastIsPaste: promptIsPastedText,
+        gate: {
+          memoryEnabled,
+          autoEnabled: sessionUser?.memory_auto_enabled === true,
+          aiConsent: sessionUser ? sessionHasAiConsent(sessionUser) : false,
+          temporary: initialState.temporaryChat === true,
+          regenerate: args.body.regenerate === true,
+          userTurn: countUserTurns(validMessages),
+        },
+      });
 
       // A placeholder assistant row was minted in buildStreamContext. Its writer
       // accumulates the streamed reply so an aborted/crashed turn keeps whatever
@@ -486,6 +508,7 @@ export const chatGraphContractRouter = s.router(chatGraphContract, {
         agentId,
         rawDocMentionIds,
         rawBoardIds,
+        memoryReviewRun,
       });
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';

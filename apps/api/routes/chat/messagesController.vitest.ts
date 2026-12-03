@@ -294,3 +294,17 @@ describe('DELETE /api/chat-service/messages', () => {
     );
   });
 });
+
+describe('GET /api/chat-service/messages — „Von selbst merken"', () => {
+  it('passes the review’s changes through, so the chip survives a reload', async () => {
+    const memoryChanges = [{ id: 'm-1', kind: 'fakt', text: 'Aus Köln.', action: 'added' }];
+    expect((await load({ intent: 'direct', memoryChanges })).memoryChanges).toEqual(memoryChanges);
+  });
+
+  it('drops an empty list and malformed entries', async () => {
+    expect(await load({ intent: 'direct', memoryChanges: [] })).not.toHaveProperty('memoryChanges');
+    expect(
+      await load({ intent: 'direct', memoryChanges: [{ id: 'm-1', action: 'deleted' }] })
+    ).not.toHaveProperty('memoryChanges');
+  });
+});

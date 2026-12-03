@@ -6,7 +6,7 @@
 // runtime lives in GrueneratorChatRuntime.tsx and is loaded lazily.
 
 import { type ThreadMessageLike, type ToolCallMessagePart } from '@assistant-ui/react';
-import { type BrowserSessionMeta } from '@gruenerator/contracts';
+import { type BrowserSessionMeta, type MemoryChange } from '@gruenerator/contracts';
 
 import {
   type ComputeData,
@@ -101,6 +101,8 @@ export interface LoadedMessage {
     recipesUsed?: { mention: string; title: string; source?: 'system' | 'user' }[];
     /** Freigabe-Karten für geänderte Konnektor-Werkzeuge (`resolved` nach der Antwort). */
     toolGrants?: McpToolGrant[];
+    /** „Von selbst merken": what the automatic review wrote in this turn. */
+    memoryChanges?: MemoryChange[];
     /** Werkzeugaufrufe, die auf eine Freigabe warten (oder gewartet haben).
      *  Solange `resolved` falsch ist, zeigt der Thread nach einem Reload wieder
      *  die Karte und kann entschieden werden. */
@@ -262,6 +264,7 @@ export const PASSTHROUGH_METADATA_FIELDS = [
   'interrupted',
   'turnDurationMs',
   'followUpSuggestions',
+  'memoryChanges',
 ] as const;
 
 /**

@@ -109,6 +109,69 @@ describe('MemoriesSection', () => {
     await waitFor(() => expect(sent).toEqual({ memory_enabled: false }));
   });
 
+  it('persists „Von selbst merken" through the profile update', async () => {
+    server.use(http.get(LIST, () => HttpResponse.json({ memories: [] })));
+    let sent: unknown = null;
+    server.use(
+      http.put(PROFILE, async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json({
+          success: true,
+          profile: { id: 'u1', memory_auto_enabled: true },
+        });
+      })
+    );
+    const { user } = renderWithProviders(<MemoriesSection />);
+    const toggle = await screen.findByRole('switch', { name: 'Von selbst merken einschalten' });
+    await waitFor(() => expect(toggle).toBeEnabled());
+    expect(toggle).not.toBeChecked();
+    await user.click(toggle);
+    await waitFor(() => expect(sent).toEqual({ memory_auto_enabled: true }));
+  });
+
+  it('locks „Von selbst merken" while the Gedächtnis is off', async () => {
+    server.use(
+      http.get(LIST, () => HttpResponse.json({ memories: [] })),
+      http.get(PROFILE, () =>
+        HttpResponse.json({
+          success: true,
+          user: { id: 'u1', memory_enabled: false, memory_auto_enabled: true },
+        })
+      )
+    );
+    renderWithProviders(<MemoriesSection />);
+    const toggle = await screen.findByRole('switch', { name: 'Von selbst merken einschalten' });
+    // useProfile serves placeholderData (no memory_enabled → reads as on)
+    // until the real profile lands — wait for that, not just for „enabled".
+    // The contract body is `{ success, user }`.
+    await waitFor(() =>
+      expect(screen.getByRole('switch', { name: 'Gedächtnis einschalten' })).not.toBeChecked()
+    );
+    expect(toggle).toBeDisabled();
+    expect(toggle).not.toBeChecked();
+  });
+
+  it('filters the automatic entries', async () => {
+    const auto = {
+      ...ROWS[1],
+      id: '44444444-4444-4444-8444-444444444444',
+      text: 'Lebt in Graz.',
+      source: 'chat',
+      origin: 'auto',
+    };
+    server.use(http.get(LIST, () => HttpResponse.json({ memories: [...ROWS, auto] })));
+    const { user } = renderWithProviders(<MemoriesSection />);
+    await screen.findByText('Lebt in Graz.');
+    await user.click(
+      within(screen.getByRole('radiogroup', { name: 'Nach Art filtern' })).getByRole('radio', {
+        name: 'Automatisch',
+      })
+    );
+    expect(screen.getByText('Lebt in Graz.')).toBeInTheDocument();
+    expect(screen.queryByText('Immer in der Sie-Form schreiben.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Schreibt für den Kreisverband Köln.')).not.toBeInTheDocument();
+  });
+
   it('filters by kind client-side', async () => {
     server.use(http.get(LIST, () => HttpResponse.json({ memories: ROWS })));
     const { user } = renderWithProviders(<MemoriesSection />);

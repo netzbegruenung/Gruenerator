@@ -43,6 +43,7 @@ import type {
   CreateRecurringTaskBody,
   McpToolGrant,
   BrowserSessionMeta,
+  MemoryChange,
 } from '@gruenerator/contracts';
 import type { SlideDeckOperation } from '@gruenerator/contracts/slides';
 import type { RoleLandesverbandInput } from '@gruenerator/shared/agents';
@@ -1117,6 +1118,10 @@ export interface ChatGraphState {
   /** „Temporärer Chat": the reason `memoryEnabled` is false, named in the
    *  honesty note when the person asks to be remembered. */
   temporaryChat?: boolean;
+  /** „Von selbst merken": what the automatic review wrote this turn. Set by
+   *  the persist stage just before the message is saved, so the chip survives
+   *  a reload (`memoryChanges` in the message metadata). */
+  memoryChanges?: MemoryChange[];
   /** profiles.scheduled_tasks_enabled — without it no `recurring_tasks` tool and no pin. */
   scheduledTasksEnabled: boolean;
   memoryRetrieveTimeMs: number;

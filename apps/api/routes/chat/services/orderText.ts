@@ -70,7 +70,9 @@ function readsAsOrder(p: string): boolean {
   );
 }
 
-function splitOrder(message: string): { order: string; material: boolean } {
+/** `material` is true only when a material paragraph was split off; then
+ *  `order` is the order part alone. Otherwise `order` is the whole message. */
+export function splitOrder(message: string): { order: string; material: boolean } {
   const t = (message ?? '').trim();
   const paragraphs = t
     .split(/\n\s*\n/)

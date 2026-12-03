@@ -301,6 +301,7 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
       // closing menu and opening dialog would fight over Radix's focus lock.
       onOpenConnectorSettings: () =>
         setTimeout(() => useSettingsDialogStore.getState().openSettings('konnektoren'), 0),
+      onOpenMemorySettings: () => useSettingsDialogStore.getState().openSettings('erinnerungen'),
       // Nur für Instanz-Admins: die Rolle lebt in apps/web, die Route auch.
       // packages/chat bekommt fertig entschieden, ob es etwas anzuzeigen gibt.
       chunkInspectorHref: isInstanceAdmin
