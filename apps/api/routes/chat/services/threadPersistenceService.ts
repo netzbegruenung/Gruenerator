@@ -16,6 +16,7 @@ import { type PersistedStep } from './agenticLoop/types.js';
 import { type ArtifactKindId } from './artifactKindRegistry.js';
 import { parseRecordedOffer } from './artifactOffer.js';
 import { toJsonbParam, toTextParam } from './jsonbParam.js';
+import { TEMPORARY_THREAD_TITLE } from './temporaryThread.js';
 import { type ThreadCloudFiles, parseThreadCloudFiles } from './threadCloudFiles.js';
 import {
   type ThreadMentionRefs,
@@ -81,6 +82,8 @@ export async function createThread(
     notebookCollectionIds?: string[];
     /** Projekt, in dem der Thread liegt (nur nach geprüfter Mitgliedschaft setzen). */
     groupId?: string;
+    /** „Temporärer Chat": not listed, no memory, hard-deleted after 24 h. */
+    temporary?: boolean;
   }
 ): Promise<{
   id: string;
@@ -93,18 +96,19 @@ export async function createThread(
   const postgres = getPostgresInstance();
   const result = (await insertThreadWithSlugRetry((slugSuffix) =>
     postgres.query(
-      `INSERT INTO chat_threads (user_id, agent_id, title, thread_type, notebook_collection_id, notebook_collection_ids, slug_suffix, group_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      `INSERT INTO chat_threads (user_id, agent_id, title, thread_type, notebook_collection_id, notebook_collection_ids, slug_suffix, group_id, is_temporary)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        RETURNING id, user_id, agent_id, title, thread_type, slug_suffix`,
       [
         userId,
         agentId,
-        title || null,
+        options?.temporary ? TEMPORARY_THREAD_TITLE : title || null,
         threadType || 'chat',
         options?.notebookCollectionId || null,
         options?.notebookCollectionIds ? JSON.stringify(options.notebookCollectionIds) : null,
         slugSuffix,
         options?.groupId ?? null,
+        options?.temporary === true,
       ]
     )
   )) as {
@@ -116,6 +120,18 @@ export async function createThread(
     slug_suffix: string | null;
   }[];
   return result[0];
+}
+
+/**
+ * Is this thread a „Temporärer Chat"? Read per turn: the column, not the
+ * request body, decides whether a turn runs with memory.
+ */
+export async function isThreadTemporary(threadId: string): Promise<boolean> {
+  const row = (await getPostgresInstance().queryOne(
+    `SELECT is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL`,
+    [threadId]
+  )) as { is_temporary: boolean } | null;
+  return row?.is_temporary === true;
 }
 
 /**

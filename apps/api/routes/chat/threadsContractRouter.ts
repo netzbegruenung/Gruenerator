@@ -28,6 +28,7 @@ import { ThreadId, UserId } from '../../utils/types/branded.js';
 
 import { getThreadTabularFiles } from './services/attachmentPersistenceService.js';
 import { applyCreatorQuickEdit, saveReviewedCreatorSpec } from './services/sharepicEditService.js';
+import { TEMPORARY_THREAD_TITLE } from './services/temporaryThread.js';
 import {
   canWriteThread,
   getThreadAccessLevel,
@@ -94,6 +95,11 @@ export const threadsContractRouter = s.router(threadsContract, {
         params.push(slugSuffix);
         cursorClause += ` AND t.slug_suffix = $${params.length}`;
       }
+      // A „Temporärer Chat" is never listed. A lookup by id or slug still
+      // returns it, or a reload and a deep link into the open thread break.
+      if (!threadId && !slugSuffix) {
+        cursorClause += ' AND t.is_temporary = false';
+      }
       // Keyset on (updated_at at millisecond precision, id): the cursor travels
       // as an ISO string, which cannot carry Postgres' microseconds, so both the
       // order and the comparison use the truncated value or rows would be
@@ -123,7 +129,7 @@ export const threadsContractRouter = s.router(threadsContract, {
                 COALESCE(t.status, 'regular') as status, COALESCE(t.thread_type, 'chat') as thread_type,
                 t.notebook_collection_id, t.notebook_collection_ids,
                 (SELECT g.id FROM groups g WHERE g.id = t.group_id AND g.deleted_at IS NULL) AS group_id,
-                COALESCE(t.tags, '[]'::jsonb) as tags, t.slug_suffix,
+                COALESCE(t.tags, '[]'::jsonb) as tags, t.slug_suffix, t.is_temporary,
                 (SELECT p.display_name FROM profiles p WHERE p.id = t.user_id) AS owner_name,
                 EXISTS (
                   SELECT 1 FROM groups tg
@@ -201,6 +207,7 @@ export const threadsContractRouter = s.router(threadsContract, {
         ownerName: (row.owner_name as string | null) ?? null,
         teamShared: row.team_shared === true,
         shared: row.shared === true,
+        temporary: row.is_temporary === true,
         createdAt: row.created_at as Date | string,
         updatedAt: row.updated_at as Date | string,
         user_id: row.user_id as string,
@@ -241,6 +248,7 @@ export const threadsContractRouter = s.router(threadsContract, {
         ownerName: t.ownerName,
         teamShared: t.teamShared,
         shared: t.shared,
+        ...(t.temporary ? { temporary: true } : {}),
         createdAt: toIsoString(t.createdAt),
         updatedAt: toIsoString(t.updatedAt),
         lastMessage: t.lastMessage
@@ -263,7 +271,18 @@ export const threadsContractRouter = s.router(threadsContract, {
   create: async (args) => {
     try {
       const userId = getUserId(args.req);
-      const { title, agentId, threadType, groupId, teamShared } = args.body;
+      const { title, agentId, threadType, groupId, teamShared, temporary } = args.body;
+
+      // A team chat is shared by definition; a temporary one must never be.
+      if (temporary && teamShared) {
+        return {
+          status: 400 as const,
+          body: {
+            error: 'Ein temporärer Chat kann kein Team-Chat sein.',
+            code: 'temporary_chat_not_shareable',
+          },
+        };
+      }
 
       // Same gate as filing a thread afterwards (`update`): member of the
       // Projekt and allowed to share into it — no system group for non-admins.
@@ -298,16 +317,17 @@ export const threadsContractRouter = s.router(threadsContract, {
         }
       }
 
-      const insertSql = `INSERT INTO chat_threads (user_id, agent_id, title, thread_type, slug_suffix, group_id)
-           VALUES ($1, $2, $3, $4, $5, $6::uuid)
-           RETURNING id, user_id, agent_id, title, slug_suffix, created_at, updated_at, COALESCE(thread_type, 'chat') as thread_type`;
+      const insertSql = `INSERT INTO chat_threads (user_id, agent_id, title, thread_type, slug_suffix, group_id, is_temporary)
+           VALUES ($1, $2, $3, $4, $5, $6::uuid, $7)
+           RETURNING id, user_id, agent_id, title, slug_suffix, created_at, updated_at, COALESCE(thread_type, 'chat') as thread_type, is_temporary`;
       const insertParams = (slugSuffix: string) => [
         userId,
         agentId || 'gruenerator-universal',
-        title ?? null,
+        temporary ? TEMPORARY_THREAD_TITLE : (title ?? null),
         threadType || 'chat',
         slugSuffix,
         groupId ?? null,
+        temporary === true,
       ];
       const result: Record<string, unknown>[] =
         teamShared && groupId != null
@@ -343,6 +363,7 @@ export const threadsContractRouter = s.router(threadsContract, {
           slugSuffix: (thread.slug_suffix as string) ?? null,
           createdAt: (thread.created_at as Date).toISOString(),
           updatedAt: (thread.updated_at as Date).toISOString(),
+          ...(thread.is_temporary === true ? { temporary: true } : {}),
         },
       };
     } catch (error) {

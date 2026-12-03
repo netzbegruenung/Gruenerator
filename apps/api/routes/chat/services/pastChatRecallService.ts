@@ -76,6 +76,7 @@ export async function resolveSpaceThreadIds(
     const rows = (await db.query(
       `SELECT id, title FROM chat_threads
        WHERE group_id = $1::uuid AND deleted_at IS NULL
+         AND is_temporary = false
          AND COALESCE(status, 'regular') = 'regular'
          AND (${ownsThreadSql('chat_threads', '$2')} OR (
            EXISTS (SELECT 1 FROM group_memberships gm
@@ -113,6 +114,7 @@ export async function getSpaceRecallScope(
        FROM chat_threads t
        JOIN groups g ON g.id = t.group_id
        WHERE t.id = $1::uuid AND t.deleted_at IS NULL AND g.deleted_at IS NULL
+         AND t.is_temporary = false
          AND COALESCE(g.is_active, TRUE) = TRUE
          AND (${ownsThreadSql('t', '$2')} OR (
            EXISTS (SELECT 1 FROM group_memberships gm
@@ -444,6 +446,7 @@ export async function listRecentThreads(
         ? `(${ownsThreadSql('chat_threads', '$1')} OR ${teamChatMemberSql('chat_threads', '$1')})`
         : ownsThreadSql('chat_threads', '$1'),
       `COALESCE(status, 'regular') = 'regular'`,
+      'is_temporary = false',
     ];
     if (excludeThreadId) {
       params.push(excludeThreadId);
@@ -492,7 +495,8 @@ export async function getThreadRecallContext(
        WHERE id = $1::uuid AND deleted_at IS NULL
          AND (${ownsThreadSql('chat_threads', '$2')} OR permissions ? $2::text
               OR ${teamChatMemberSql('chat_threads', '$2')})
-         AND COALESCE(status, 'regular') = 'regular'`,
+         AND COALESCE(status, 'regular') = 'regular'
+         AND is_temporary = false`,
       [threadId, userId]
     )) as Array<{
       title: string | null;
@@ -665,7 +669,8 @@ async function hydrateThreadsAsResults(
        FROM chat_threads t
        WHERE t.id = ANY($1::uuid[]) AND t.deleted_at IS NULL
          AND (${ownsThreadSql('t', '$2')} OR t.permissions ? $2::text OR ${teamChatMemberSql('t', '$2')})
-         AND COALESCE(t.status, 'regular') = 'regular'`,
+         AND COALESCE(t.status, 'regular') = 'regular'
+         AND t.is_temporary = false`,
       [threadIds, userId]
     )) as Array<{
       thread_id: string;
