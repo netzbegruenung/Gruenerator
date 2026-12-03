@@ -51,6 +51,21 @@ const TEMPLATE: readonly SlideEntry<LvData>[] = [
 
 export const lvPlan = (data: LvData): string[] => buildSlidePlan(TEMPLATE, data);
 
+/** Regions that take an article: "im Saarland", not "in Saarland". */
+const WITH_ARTICLE = new Set(['Saarland']);
+
+/**
+ * "in Berlin", "im Saarland": the story speaks of "die Grünen in Berlin",
+ * the people, not the organisation's name ("Grüne Berlin"). That is plural,
+ * so verbs around it agree in plural.
+ */
+export function lvPlace(lv: Pick<WrappedLv, 'lvId' | 'name'>): string {
+  const region =
+    LANDESVERBAENDE.find((entry) => entry.id === lv.lvId)?.title ??
+    lv.name.replace(/^Grüne\s+/, '');
+  return `${WITH_ARTICLE.has(region) ? 'im' : 'in'} ${region}`;
+}
+
 export const topicName = (topic: TopicCategory): string => TOPIC_CONFIG[topic].name;
 
 export const monthOption = (option: string | number): string => monthLabel(String(option));

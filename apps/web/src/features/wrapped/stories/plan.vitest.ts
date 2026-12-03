@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { type GeneralData, generalPlan, generalShareCard, personalShareCard } from './generalStory';
 import { carTrip } from '../format';
 
-import { lvNotebookPath, lvPlan, wordOption } from './lvStory';
+import { lvNotebookPath, lvPlace, lvPlan, wordOption } from './lvStory';
 import { buildSlidePlan, isLeadIn, needsLeadIn } from './plan';
 
 const quiz: WrappedQuiz = { kind: 'pick', options: ['a', 'b'], answer: 0 };
@@ -233,6 +233,14 @@ describe('wording helpers', () => {
 
   it('capitalises lemma answers in the term quiz', () => {
     expect(wordOption('radweg')).toBe('Radweg');
+  });
+});
+
+describe('lvPlace', () => {
+  it('names the region the way people say it', () => {
+    expect(lvPlace({ lvId: 'berlin', name: 'Grüne Berlin' })).toBe('in Berlin');
+    expect(lvPlace({ lvId: 'saarland', name: 'Grüne Saarland' })).toBe('im Saarland');
+    expect(lvPlace({ lvId: 'unbekannt', name: 'Grüne Bremen' })).toBe('in Bremen');
   });
 });
 
