@@ -226,8 +226,12 @@ describe('buildRequestBody — Bereich markieren', () => {
 });
 
 describe('buildRequestBody — Temporärer Chat', () => {
-  it('sends temporary when asked', () => {
-    expect(build({ effectiveMode: 'chat', temporary: true }).temporary).toBe(true);
+  it('sends temporary on a turn of an existing temporary thread too', () => {
+    // The thread id is already set: the flag still travels, so a server that
+    // has to re-create a reaped thread keeps it temporary.
+    const body = build({ effectiveMode: 'chat', temporary: true });
+    expect(body.threadId).toBeTruthy();
+    expect(body.temporary).toBe(true);
   });
 
   it('omits it otherwise', () => {

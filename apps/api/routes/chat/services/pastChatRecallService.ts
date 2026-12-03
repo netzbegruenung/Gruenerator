@@ -114,7 +114,6 @@ export async function getSpaceRecallScope(
        FROM chat_threads t
        JOIN groups g ON g.id = t.group_id
        WHERE t.id = $1::uuid AND t.deleted_at IS NULL AND g.deleted_at IS NULL
-         AND t.is_temporary = false
          AND COALESCE(g.is_active, TRUE) = TRUE
          AND (${ownsThreadSql('t', '$2')} OR (
            EXISTS (SELECT 1 FROM group_memberships gm

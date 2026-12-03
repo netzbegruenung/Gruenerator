@@ -45,6 +45,7 @@ import {
   deleteEmptyStreamingRows,
   discardPendingAssistantIfEmpty,
   finalizeAssistantMessage,
+  isThreadTemporary,
   touchThread,
 } from './services/threadPersistenceService.js';
 
@@ -253,8 +254,16 @@ router.post(
           })
       : Promise.resolve(null);
 
+    // A „Temporärer Chat" runs without memory on every surface; an unreadable
+    // flag counts as temporary (same fail-closed rule as `streamContext`).
+    const temporaryThread = threadId
+      ? await isThreadTemporary(threadId).catch((err: unknown) => {
+          log.warn('[notebookStream] Could not read is_temporary — running without memory:', err);
+          return true;
+        })
+      : false;
     const [standingInstructions, recipe] = await Promise.all([
-      loadStandingInstructions(user.id, user.memory_enabled ?? true),
+      loadStandingInstructions(user.id, (user.memory_enabled ?? true) && !temporaryThread),
       loadRecipe(activeSkillMention ?? null, activeRecipeId ?? null, user.id),
     ]);
     // „Rezept: …" an der Antwort, live und nach dem Reload — dieselbe Form wie im Chat.

@@ -696,7 +696,9 @@ async function buildStreamContextInner({
       });
       const userText = sanitizeMentionTokens(extractTextContent(lastUserMessage.content), 'label');
       // A reaped thread loses its row, so the client's `temporary` is all
-      // that is left to carry the „Temporärer Chat" over to the new one.
+      // that is left to carry the „Temporärer Chat" over to the new one. The
+      // web sends it on every turn of a temporary thread (from its
+      // `isThreadTemporary` cache), not only on the first send.
       const thread = await createThread(
         userId,
         agentId ?? 'gruenerator-universal',

@@ -466,15 +466,22 @@ describe('Temporärer Chat never enters recall', () => {
     expect(sqlOf(0)).toContain('is_temporary = false');
   });
 
-  it('the Space scope lists no temporary thread and gives a temporary one no scope', async () => {
+  it('the Space scope lists no temporary thread, but a temporary chat keeps its Projekt scope', async () => {
     const { resolveSpaceThreadIds, getSpaceRecallScope } =
       await import('./pastChatRecallService.js');
     mockQuery.mockResolvedValueOnce([]);
     await resolveSpaceThreadIds('g-1', 'user-1');
     expect(sqlOf(0)).toContain('is_temporary = false');
 
-    mockQuery.mockResolvedValueOnce([]);
-    await getSpaceRecallScope('t-1', 'user-1');
-    expect(sqlOf(1)).toContain('t.is_temporary = false');
+    // getSpaceRecallScope looks up the CURRENT thread's Projekt — a temporary
+    // chat filed in one must still recall inside it, not across all chats.
+    mockQuery.mockReset();
+    mockQuery
+      .mockResolvedValueOnce([{ id: 'g-1', name: 'Kreisverband', is_member: false }])
+      .mockResolvedValue([]);
+    const scope = await getSpaceRecallScope('t-1', 'user-1');
+    expect(sqlOf(0)).not.toContain('is_temporary');
+    expect(scope).not.toBeNull();
+    expect(scope?.spaceName).toBe('Kreisverband');
   });
 });

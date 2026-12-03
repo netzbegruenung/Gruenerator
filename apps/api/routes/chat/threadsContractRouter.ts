@@ -590,7 +590,7 @@ export const threadsContractRouter = s.router(threadsContract, {
       const postgres = getPostgresInstance();
 
       const threads = await postgres.query(
-        `SELECT id, user_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL LIMIT 1`,
+        `SELECT id, user_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL LIMIT 1`,
         [threadId]
       );
 
@@ -604,6 +604,15 @@ export const threadsContractRouter = s.router(threadsContract, {
           `[generate-title] Forbidden — thread owner=${threads[0].user_id as string}, requester=${userId}`
         );
         return { status: 403 as const, body: { error: 'Forbidden' } };
+      }
+
+      // A „Temporärer Chat" never gets a generated title — not even after a
+      // PATCH emptied its fixed one (`threadNeedsTitle` would say yes then).
+      if (threads[0].is_temporary === true) {
+        return {
+          status: 202 as const,
+          body: { status: 'skipped' as const, reason: 'temporary', title: null },
+        };
       }
 
       const messages = await postgres.query(
