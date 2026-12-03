@@ -13,10 +13,8 @@ import { type IconType } from 'react-icons';
 import {
   FiBarChart2,
   FiBell,
-  FiCalendar,
   FiChevronLeft,
   FiChevronRight,
-  FiClipboard,
   FiCloud,
   FiGlobe,
   FiHelpCircle,
@@ -39,8 +37,6 @@ import {
 } from 'react-icons/pi';
 
 import { SettingsTabSkeleton } from './components/SettingsSkeleton';
-import { useAntragsgruenSites } from './hooks/useAntragsgruenSites';
-import { useNuudelPolls } from './hooks/useNuudelPolls';
 import { useSettingsDialogStore, type SettingsTab } from './settingsDialogStore';
 import { searchSettings, type SettingsSearchHit } from './settingsSearch';
 import {
@@ -65,13 +61,7 @@ const NAV_GROUPS: { key: SettingsNavGroup; label: string }[] = [
 
 type SettingsNavGroup = 'praeferenzen' | 'gruenerator' | 'verbindungen' | 'uebersicht';
 
-/** Reiter, die es nur gibt, wo ihr Dienst eingerichtet ist oder die Person dort schon etwas hat. */
-export type OptionalSettingsTab = Extract<SettingsTab, 'antragsgruen' | 'nuudel'>;
-export type AvailableOptionalTabs = Partial<Record<OptionalSettingsTab, boolean>>;
-
 // onlyWhileOnboarding: verschwindet, sobald die Einrichtung erledigt ist.
-// onlyWith: nur, wo der Dienst eingerichtet ist oder die Person dort schon
-// etwas hat — Antragsgrün-Seiten (experimentell, nur de-DE), nuudel-Umfragen.
 //
 // Die Liste bleibt ein statisches, flaches Array-Literal in Anzeigereihenfolge:
 // documentation/scripts/generate-settings.mjs liest sie per AST aus, um die
@@ -83,7 +73,6 @@ const NAV: {
   icon: IconType;
   group?: SettingsNavGroup;
   onlyWhileOnboarding?: boolean;
-  onlyWith?: OptionalSettingsTab;
 }[] = [
   {
     value: 'onboarding',
@@ -120,22 +109,10 @@ const NAV: {
     icon: FiServer,
     group: 'verbindungen',
   },
-  { value: 'wolke', label: 'Wolke', icon: FiCloud, group: 'verbindungen' },
+  // Antragsgrün und Umfragen (nuudel) stehen seit 03.12.2026 als Abschnitte in
+  // diesem Bereich; ihre alten Schlüssel leiten über TAB_ALIASES hierher.
+  { value: 'wolke', label: 'Wolke & Grüne Tools', icon: FiCloud, group: 'verbindungen' },
   { value: 'websites', label: 'Meine Websites', icon: FiGlobe, group: 'verbindungen' },
-  {
-    value: 'antragsgruen',
-    label: 'Antragsgrün',
-    icon: FiClipboard,
-    group: 'verbindungen',
-    onlyWith: 'antragsgruen',
-  },
-  {
-    value: 'nuudel',
-    label: 'Umfragen',
-    icon: FiCalendar,
-    group: 'verbindungen',
-    onlyWith: 'nuudel',
-  },
   { value: 'nutzung', label: 'Nutzung', icon: FiBarChart2, group: 'uebersicht' },
   { value: 'support', label: 'Support', icon: FiHelpCircle, group: 'uebersicht' },
 ];
@@ -161,12 +138,8 @@ export function groupSettingsNav(
 }
 
 /** Die Seitenleiste, wie sie in diesem Moment aussieht. */
-export function visibleSettingsNav(isOnboarding: boolean, available: AvailableOptionalTabs = {}) {
-  return NAV.filter(
-    (entry) =>
-      (!entry.onlyWhileOnboarding || isOnboarding) &&
-      (!entry.onlyWith || available[entry.onlyWith] === true)
-  );
+export function visibleSettingsNav(isOnboarding: boolean) {
+  return NAV.filter((entry) => !entry.onlyWhileOnboarding || isOnboarding);
 }
 
 /**
@@ -185,11 +158,10 @@ export function visibleSettingsNav(isOnboarding: boolean, available: AvailableOp
 export function resolveSettingsTab(
   tab: SettingsTab,
   tabWasNamed: boolean,
-  isOnboarding: boolean,
-  available: AvailableOptionalTabs = {}
+  isOnboarding: boolean
 ): SettingsTab {
   const wanted = !tabWasNamed && isOnboarding ? 'onboarding' : tab;
-  return visibleSettingsNav(isOnboarding, available).some((entry) => entry.value === wanted)
+  return visibleSettingsNav(isOnboarding).some((entry) => entry.value === wanted)
     ? wanted
     : 'allgemein';
 }
@@ -257,18 +229,8 @@ const SettingsDialog = () => {
   const flashedRowRef = useRef<HTMLElement | null>(null);
   const [query, setQuery] = useState('');
 
-  const { data: antragsgruenSites } = useAntragsgruenSites();
-  // Solange die Liste lädt, bleibt ein direkt angesteuerter Reiter stehen,
-  // statt auf Allgemein zurückzufallen.
-  const { data: nuudelPolls } = useNuudelPolls();
-  const available: AvailableOptionalTabs = {
-    antragsgruen: antragsgruenSites
-      ? antragsgruenSites.enabled || antragsgruenSites.sites.length > 0
-      : tab === 'antragsgruen',
-    nuudel: nuudelPolls ? nuudelPolls.enabled || nuudelPolls.polls.length > 0 : tab === 'nuudel',
-  };
-  const nav = visibleSettingsNav(isOnboarding, available);
-  const activeTab = resolveSettingsTab(tab, tabWasNamed, isOnboarding, available);
+  const nav = visibleSettingsNav(isOnboarding);
+  const activeTab = resolveSettingsTab(tab, tabWasNamed, isOnboarding);
   const activeEntry = nav.find((entry) => entry.value === activeTab);
 
   // Schmal steht entweder die Liste oder der Bereich da. Die offene

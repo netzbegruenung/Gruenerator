@@ -44,8 +44,6 @@ const LOADERS: Record<SettingsTab, () => Promise<SettingsTabModule>> = {
   konnektoren: () => import('./tabs/ConnectorsTab'),
   wolke: () => import('./tabs/WolkeTab'),
   websites: () => import('./tabs/WebsitesTab'),
-  antragsgruen: () => import('./tabs/AntragsgruenTab'),
-  nuudel: () => import('./tabs/NuudelTab'),
   datenschutz: () => import('./tabs/PrivacyTab'),
   nutzung: () => import('./tabs/UsageTab'),
   support: () => import('./tabs/SupportTab'),

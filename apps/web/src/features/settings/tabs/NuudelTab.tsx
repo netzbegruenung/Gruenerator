@@ -1,5 +1,5 @@
 /**
- * Settings tab „Umfragen" — the polls the Grünerator created for the person on
+ * Section „Umfragen" in the settings area „Wolke & Grüne Tools" — the polls the Grünerator created for the person on
  * nuudel.digitalcourage.de, with the participation link to share and the admin
  * link to edit, export or delete the poll there.
  *

@@ -1,5 +1,5 @@
 /**
- * Settings tab „Antragsgrün" (experimental) — the person's sites on
+ * Section „Antragsgrün" (experimental) in the settings area „Wolke & Grüne Tools" — the person's sites on
  * antragsgruen.de (created by the Grünerator or connected by the person), the
  * way to connect an existing one, and the way to take its access away again.
  *
