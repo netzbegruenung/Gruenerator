@@ -27,6 +27,7 @@ function customOf(metadata: LoadedMessage['metadata']): Record<string, unknown> 
 // field name so the `it.each` below cannot pass unless each key is handled.
 const PASSTHROUGH_SAMPLES: Record<(typeof PASSTHROUGH_METADATA_FIELDS)[number], unknown> = {
   followUpSuggestions: ['Was steht heute an?'],
+  memoryChanges: [{ id: 'm1', kind: 'fakt', text: 'Aus Köln.', action: 'added' }],
   citations: [{ id: 'c1', title: 'Quelle' }],
   searchImages: [
     {

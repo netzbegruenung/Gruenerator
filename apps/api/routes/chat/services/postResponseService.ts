@@ -544,6 +544,8 @@ export async function persistAssistantResponse(params: PersistParams): Promise<P
       // einen Reload überlebt — gleiche Daten wie auf dem `done`-Event.
       ...(finalState.usedRecipes?.length && { recipesUsed: finalState.usedRecipes }),
       ...(finalState.toolGrants?.length && { toolGrants: finalState.toolGrants }),
+      // „Von selbst merken": the chip under this answer, after a reload.
+      ...(finalState.memoryChanges?.length && { memoryChanges: finalState.memoryChanges }),
       ...recordedOffer(
         finalState,
         fullText,

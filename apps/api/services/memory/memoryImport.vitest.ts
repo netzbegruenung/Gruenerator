@@ -43,6 +43,7 @@ function fakeService(rows: UserMemoryRow[] = [], create?: MemoryService['create'
     ),
     create: vi.fn(create ?? (async (input) => ({ row: row(input.text), duplicate: false }))),
     update: vi.fn(),
+    replaceAuto: vi.fn(),
     remove: vi.fn(),
     removeAll: vi.fn(),
     removeForGroup: vi.fn(),

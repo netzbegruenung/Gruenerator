@@ -85,6 +85,16 @@ export interface MemoryService {
     text: string,
     source: MemorySource
   ): Promise<UserMemoryRow | null>;
+  /** The automatic review rewording an entry it wrote itself. Only a row of
+   *  the person in `groupId`'s scope whose origin is still `auto`; it stays
+   *  `auto`. Null when there is no such row — an entry the person edited
+   *  became theirs and is never overwritten. */
+  replaceAuto(
+    userId: string,
+    id: string,
+    text: string,
+    groupId: MemoryScope
+  ): Promise<UserMemoryRow | null>;
   remove(userId: string, id: string): Promise<UserMemoryRow | null>;
   removeAll(userId: string): Promise<number>;
   /** The person left or was removed from the project: their entries go. */
@@ -187,6 +197,15 @@ export function createMemoryService(deps: { db: MemoryDb; vectors: MemoryVectors
         scope
       );
       const row = await db.update(userId, id, text, source);
+      if (!row) return null;
+      if (row.kind === 'fakt') await mirror(() => vectors.upsert(row), 'upsert');
+      return row;
+    },
+
+    async replaceAuto(userId, id, rawText, groupId) {
+      const text = cleanText(rawText);
+      assertWithinBudget(await db.listScope(userId, groupId), text.length, id, groupId);
+      const row = await db.replaceAuto(userId, id, text, groupId);
       if (!row) return null;
       if (row.kind === 'fakt') await mirror(() => vectors.upsert(row), 'upsert');
       return row;

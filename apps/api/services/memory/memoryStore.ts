@@ -79,6 +79,16 @@ export interface MemoryDb {
     text: string,
     source: MemorySource
   ): Promise<UserMemoryRow | null>;
+  /** The automatic review rewording one of its own entries: matches only a
+   *  row of the person in `scope` whose stored source is still `auto`, and
+   *  keeps it `auto`. Null when no such row exists (edited, removed, other
+   *  scope, other person). */
+  replaceAuto(
+    userId: string,
+    id: string,
+    text: string,
+    scope: MemoryScope
+  ): Promise<UserMemoryRow | null>;
   remove(userId: string, id: string): Promise<UserMemoryRow | null>;
   removeAll(userId: string): Promise<number>;
   /** The person's entries of one project — on leaving or being removed. */
@@ -159,6 +169,22 @@ export const drizzleMemoryDb: MemoryDb = {
       .update(user_memories)
       .set({ text, source, updated_at: new Date() })
       .where(and(eq(user_memories.user_id, userId), eq(user_memories.id, id)))
+      .returning();
+    return updated ?? null;
+  },
+  async replaceAuto(userId, id, text, scope) {
+    const db = getDrizzleInstance();
+    const [updated] = await db
+      .update(user_memories)
+      .set({ text, updated_at: new Date() })
+      .where(
+        and(
+          eq(user_memories.user_id, userId),
+          eq(user_memories.id, id),
+          eq(user_memories.source, 'auto'),
+          scopeSql(scope)
+        )
+      )
       .returning();
     return updated ?? null;
   },

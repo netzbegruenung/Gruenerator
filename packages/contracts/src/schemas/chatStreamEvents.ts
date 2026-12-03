@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { bahnPayloadSchema } from './bahn.js';
 import { canvasTemplateTypeSchema } from './canvasTemplateDescriptors.js';
 import { mcpToolGrantSchema } from './mcpServers.js';
+import { memoryChangesSchema } from './memory.js';
 import { notebookCitationSchema } from './notebook.js';
 import {
   notebookAnswerModeEventSchema,
@@ -877,6 +878,10 @@ export const chatStreamEventSchemas: Record<string, z.ZodTypeAny> = {
   browser_session_update: browserSessionUpdateSchema.passthrough(),
   compute: z.object({ compute: computePayloadSchema.passthrough().optional() }).passthrough(),
   bahn: z.object({ bahn: bahnPayloadSchema.passthrough().optional() }).passthrough(),
+  /** „Von selbst merken": the entries the automatic review wrote this turn.
+   *  Sent before `done`; a review that finishes later reaches the client only
+   *  on reload (`memoryChanges` on the message). */
+  memory_changes: z.object({ changes: memoryChangesSchema }).passthrough(),
   // variants stay unknown[] here: per-item validation (sharepicVariantSchema)
   // happens in coerceSharepicVariants so ONE malformed variant drops alone
   // instead of killing the whole event.

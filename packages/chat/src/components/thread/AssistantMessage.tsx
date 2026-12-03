@@ -18,6 +18,7 @@ import {
   type StatusPartLike,
 } from '../../lib/toolStatusLine';
 import { cn } from '../../lib/utils';
+import { useChatConfigStore } from '../../stores/chatConfigStore';
 import { findRegistryAgent, useUserAgentsRegistry } from '../../stores/userAgentsRegistry';
 import { GrueneratorHomeIconLoading } from '../icons';
 import { ArtifactCard } from '../message-parts/ArtifactCard';
@@ -27,7 +28,7 @@ import { ComputeCard } from '../message-parts/ComputeCard';
 import { FollowUpSuggestions } from '../message-parts/FollowUpSuggestions';
 import { GeneratedImageDisplay } from '../message-parts/GeneratedImageDisplay';
 import { ImageGenerationFrame } from '../message-parts/ImageGenerationFrame';
-import { MemoryIndicator } from '../message-parts/MemoryIndicator';
+import { MemoryChangesChip } from '../message-parts/MemoryChangesChip';
 import { MessageActions } from '../message-parts/MessageActions';
 import { MessageErrorBanner } from '../message-parts/MessageErrorBanner';
 import { MessageDaySeparator } from '../message-parts/MessageTimestamp';
@@ -199,6 +200,8 @@ export const AssistantMessage = memo(function AssistantMessage() {
   // generischen). Kommt live über `done.metadata.recipesUsed` und auf Reload
   // aus der persistierten Nachricht (threadMessageConversion).
   const recipesUsed = custom?.streamMetadata?.recipesUsed;
+  const memoryChanges = custom?.memoryChanges;
+  const onOpenMemorySettings = useChatConfigStore((s) => s.onOpenMemorySettings);
 
   // `citations` resolved, not `custom.citations`: the Word export renders its
   // "Verwendete Quellen" appendix from this list, and a notebook answer restored
@@ -418,8 +421,11 @@ export const AssistantMessage = memo(function AssistantMessage() {
             </p>
           )}
 
-          {!isStreaming && custom?.progress?.memoryContext && (
-            <MemoryIndicator memoryContext={custom.progress.memoryContext} />
+          {!isStreaming && memoryChanges && memoryChanges.length > 0 && (
+            <MemoryChangesChip
+              changes={memoryChanges}
+              {...(onOpenMemorySettings && { onManageMemories: onOpenMemorySettings })}
+            />
           )}
         </div>
       </MessagePrimitive.Root>

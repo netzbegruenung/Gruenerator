@@ -59,6 +59,14 @@ function fakeDb(seed: UserMemoryRow[] = []): MemoryDb & { rows: UserMemoryRow[] 
       r.source = source;
       return r;
     },
+    async replaceAuto(userId, id, text, scope) {
+      const r = rows.find(
+        (x) => x.id === id && x.user_id === userId && x.source === 'auto' && x.group_id === scope
+      );
+      if (!r) return null;
+      r.text = text;
+      return r;
+    },
     async remove(userId, id) {
       const i = rows.findIndex((x) => x.id === id && x.user_id === userId);
       if (i < 0) return null;
@@ -200,6 +208,33 @@ describe('memoryService.update origin', () => {
       text: 'Immer sehr kurz.',
       source: 'chat',
     });
+  });
+});
+
+describe('memoryService.replaceAuto', () => {
+  it('rewords an auto entry of the same person and scope and keeps it auto', async () => {
+    const db = fakeDb();
+    const svc = createMemoryService({ db, vectors: fakeVectors() });
+    const auto = (await svc.create({ ...input('Aus Köln.'), source: 'auto' })).row;
+    expect(await svc.replaceAuto('u1', auto.id, 'Aus Bonn.', null)).toMatchObject({
+      text: 'Aus Bonn.',
+      source: 'auto',
+    });
+  });
+
+  it('never touches a non-auto entry, another person’s or another scope’s', async () => {
+    const db = fakeDb();
+    const svc = createMemoryService({ db, vectors: fakeVectors() });
+    const own = (await svc.create(input('Aus Köln.'))).row;
+    const auto = (await svc.create({ ...inProject('Mag Radwege.'), source: 'auto' })).row;
+    const edited = (await svc.create({ ...input('Immer kurz.', 'anweisung'), source: 'auto' })).row;
+    await svc.update('u1', edited.id, 'Immer kurz.', 'manual');
+
+    expect(await svc.replaceAuto('u1', own.id, 'X', null)).toBeNull();
+    expect(await svc.replaceAuto('u2', auto.id, 'X', 'g1')).toBeNull();
+    expect(await svc.replaceAuto('u1', auto.id, 'X', null)).toBeNull();
+    expect(await svc.replaceAuto('u1', edited.id, 'X', null)).toBeNull();
+    expect(db.rows.map((r) => r.text)).toEqual(['Aus Köln.', 'Mag Radwege.', 'Immer kurz.']);
   });
 });
 

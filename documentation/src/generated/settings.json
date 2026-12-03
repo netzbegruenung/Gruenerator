@@ -166,7 +166,12 @@
     "erinnerungen.gedaechtnis": {
       "tab": "erinnerungen",
       "title": "Gedächtnis",
-      "description": "Der Grünerator merkt sich nur, was du ihm ausdrücklich sagst („merk dir …\") — und berücksichtigt es in jedem Chat. Aus: nichts wird gespeichert oder verwendet."
+      "description": "Der Grünerator merkt sich, was du ihm ausdrücklich sagst („merk dir …\") — und berücksichtigt es in jedem Chat. Aus: nichts wird gespeichert oder verwendet."
+    },
+    "erinnerungen.von_selbst_merken": {
+      "tab": "erinnerungen",
+      "title": "Von selbst merken",
+      "description": "Der Grünerator liest ab und zu mit, was du selbst schreibst, und merkt sich Dauerhaftes über dich — nie aus eingefügten Texten oder Dateien. Was er sich merkt, zeigt er unter der Antwort; dort kannst du es gleich wieder vergessen lassen."
     },
     "tagesbriefing.schalter": {
       "tab": "tagesbriefing",
