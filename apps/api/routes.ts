@@ -186,6 +186,7 @@ import voiceRouter from './routes/voice/voiceController.js';
 import { mountSharedTemplateContractRouter } from './routes/vorlagen/sharedTemplateContractRouter.js';
 import { mountRecentActivityContractRouter } from './routes/workplace/recentActivityContractRouter.js';
 import recentActivityRouter from './routes/workplace/recentActivityController.js';
+import { mountWrappedContractRouter } from './routes/wrapped/wrappedContractRouter.js';
 import { parseAppBundle, recordAppBundleUse } from './services/appBundles/appBundleUsage.js';
 import * as tusServiceModule from './services/subtitler/tusService.js';
 import { requireSitesAccess } from './services/user/sitesEntitlement.js';
@@ -1221,6 +1222,10 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.use('/api/internal/monitor', requireAdminToken);
   app.use('/api/monitor', requireAuth, publicReadLimiter);
   mountMonitorContractRouter(app);
+  // Grünerator Wrapped: the stories for every logged-in person, the compute
+  // run under the /api/internal admin-token gate registered above.
+  app.use('/api/wrapped', requireAuth, publicReadLimiter);
+  mountWrappedContractRouter(app);
 
   app.get(
     '/api/internal/route-stats',
