@@ -1,4 +1,5 @@
 ---
+sidebar_label: Übersicht
 laender: [de, at]
 sidebar_position: 1
 description: 'Projekte, Office, Marktplatz, Notebooks, Landesverband-Rezepte und Video im Überblick.'

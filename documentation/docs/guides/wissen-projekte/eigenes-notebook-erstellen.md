@@ -1,4 +1,5 @@
 ---
+sidebar_label: 'Eigenes Notebook erstellen'
 laender: [de, at]
 sidebar_position: 1
 sidebar_custom_props:

@@ -1,6 +1,7 @@
 {
   "label": "Texte & Dokumente",
   "position": 1,
+  "collapsible": false,
   "description": "Posts, Anträge und Dokumente schreiben, überarbeiten, übersetzen und vertonen.",
   "link": {
     "type": "generated-index",

@@ -1,4 +1,5 @@
 ---
+sidebar_label: 'Protokoll mit Sally'
 laender: [de, at]
 sidebar_position: 4
 tags: [konnektoren, protokolle]
