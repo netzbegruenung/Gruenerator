@@ -340,7 +340,10 @@ function categoryTerms(docs: HeadDoc[]): Set<string> {
  * address) fill every list otherwise — frequent and distinctive, but they say
  * nothing about what the notebook covers. People have their own card.
  */
-function topicTermFilter(docs: HeadDoc[], region: ReadonlySet<string>): (word: string) => boolean {
+export function topicTermFilter(
+  docs: HeadDoc[],
+  region: ReadonlySet<string>
+): (word: string) => boolean {
   const names = nameFragments(docs);
   const categories = [...categoryTerms(docs)];
   return (word) => {

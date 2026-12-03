@@ -125,6 +125,8 @@ export const wrappedLvSchema = z.object({
       name: z.string(),
       similarity: z.number(),
       shared: z.array(topicCategorySchema).min(1),
+      /** Up to three content words both use clearly more often than the others. */
+      words: z.array(z.string()),
     })
     .nullable(),
   quizzes: z.object({

@@ -132,8 +132,15 @@ if (berlin && nrw) {
     name: nrw.name,
     similarity: 0.82,
     shared: ['mobilitaet', 'wohnen'],
+    words: ['radverkehr', 'mietpreisbremse'],
   };
-  nrw.match = { lvId: berlin.lvId, name: berlin.name, similarity: 0.82, shared: ['mobilitaet'] };
+  nrw.match = {
+    lvId: berlin.lvId,
+    name: berlin.name,
+    similarity: 0.82,
+    shared: ['mobilitaet'],
+    words: [],
+  };
   berlin.quizzes.match = {
     kind: 'pick',
     options: ['hessen', 'nordrhein-westfalen', 'bayern', 'sachsen'],
