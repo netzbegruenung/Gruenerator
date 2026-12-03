@@ -36,6 +36,7 @@ const LOADERS: Record<SettingsTab, () => Promise<SettingsTabModule>> = {
   hintergrund: () => import('./tabs/BackgroundTab'),
   personalisierung: () => import('./tabs/InstructionsTab'),
   rollen: () => import('./tabs/RolesSection'),
+  landesverband: () => import('./tabs/LandesverbandTab'),
   erinnerungen: () => import('./tabs/MemoriesSection'),
   tagesbriefing: () => import('./tabs/BriefingTab'),
   friends: () => import('./tabs/FriendsTab'),
