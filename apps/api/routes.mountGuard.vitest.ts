@@ -77,6 +77,15 @@ describe('routes.ts mount order', () => {
     }
   });
 
+  it('gates the memory import preview with auth, consent and its limiter before the mount', () => {
+    const gate = firstIndexOf(
+      "app.use('/api/memory/import/preview', requireAuth, requireAiConsent, memoryImportPreviewLimiter)"
+    );
+    const mountCall = firstIndexOf('mountMemoryContractRouter(app)');
+    expect(gate).toBeGreaterThan(-1);
+    expect(gate).toBeLessThan(mountCall);
+  });
+
   /**
    * Endpoints that call a model are rate-limited on their own sub-path rather
    * than on the prefix, so that listing and reading the surrounding CRUD does

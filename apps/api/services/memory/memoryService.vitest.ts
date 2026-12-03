@@ -4,6 +4,8 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
+import { MEMORY_PROJECT_MAX_ENTRIES } from '@gruenerator/contracts';
+
 import {
   createMemoryService,
   MAX_MEMORIES_PER_USER,
@@ -22,9 +24,17 @@ function fakeDb(seed: UserMemoryRow[] = []): MemoryDb & { rows: UserMemoryRow[] 
     async list(userId) {
       return rows.filter((r) => r.user_id === userId);
     },
-    async findByText(userId, normalized) {
+    async listScope(userId, scope) {
+      return rows.filter((r) => r.user_id === userId && r.group_id === scope);
+    },
+    async findByText(userId, normalized, scope) {
       return (
-        rows.find((r) => r.user_id === userId && normalizeMemoryText(r.text) === normalized) ?? null
+        rows.find(
+          (r) =>
+            r.user_id === userId &&
+            r.group_id === scope &&
+            normalizeMemoryText(r.text) === normalized
+        ) ?? null
       );
     },
     async insert(row) {
@@ -35,14 +45,24 @@ function fakeDb(seed: UserMemoryRow[] = []): MemoryDb & { rows: UserMemoryRow[] 
         text: row.text,
         source: row.source,
         thread_id: row.threadId,
+        group_id: row.groupId,
         created_at: new Date(),
         updated_at: new Date(),
       };
       rows.push(inserted);
       return inserted;
     },
-    async update(userId, id, text) {
+    async update(userId, id, text, source) {
       const r = rows.find((x) => x.id === id && x.user_id === userId);
+      if (!r) return null;
+      r.text = text;
+      r.source = source;
+      return r;
+    },
+    async replaceAuto(userId, id, text, scope) {
+      const r = rows.find(
+        (x) => x.id === id && x.user_id === userId && x.source === 'auto' && x.group_id === scope
+      );
       if (!r) return null;
       r.text = text;
       return r;
@@ -57,6 +77,12 @@ function fakeDb(seed: UserMemoryRow[] = []): MemoryDb & { rows: UserMemoryRow[] 
       for (let i = rows.length - 1; i >= 0; i--) if (rows[i].user_id === userId) rows.splice(i, 1);
       return before - rows.length;
     },
+    async removeForGroup(userId, groupId) {
+      const before = rows.length;
+      for (let i = rows.length - 1; i >= 0; i--)
+        if (rows[i].user_id === userId && rows[i].group_id === groupId) rows.splice(i, 1);
+      return before - rows.length;
+    },
   };
 }
 
@@ -65,6 +91,8 @@ function fakeVectors(over: Partial<MemoryVectors> = {}): MemoryVectors {
     upsert: vi.fn(async () => {}),
     remove: vi.fn(async () => {}),
     removeAll: vi.fn(async () => {}),
+    removeForGroup: vi.fn(async () => {}),
+    removeGroup: vi.fn(async () => {}),
     search: vi.fn(async () => []),
     ...over,
   };
@@ -76,6 +104,11 @@ const input = (text: string, kind: 'anweisung' | 'fakt' = 'fakt') => ({
   text,
   source: 'chat' as const,
   threadId: null,
+  groupId: null as string | null,
+});
+const inProject = (text: string, groupId = 'g1', kind: 'anweisung' | 'fakt' = 'fakt') => ({
+  ...input(text, kind),
+  groupId,
 });
 
 describe('memoryService.create', () => {
@@ -144,16 +177,64 @@ describe('memoryService.update budget', () => {
     for (let i = 0; i < MAX_TOTAL_CHARS / 320; i++) {
       created.push((await svc.create(input(rowText(i)))).row.id);
     }
-    await expect(svc.update('u1', created[0], 'y'.repeat(400))).rejects.toMatchObject({
+    await expect(svc.update('u1', created[0], 'y'.repeat(400), 'manual')).rejects.toMatchObject({
       reason: 'full',
     });
     // Same length passes: the row's OLD length must not be counted on top of
     // the new one. Shorter passes too.
     const sameLength = 'z'.repeat(320);
-    await expect(svc.update('u1', created[0], sameLength)).resolves.toMatchObject({
+    await expect(svc.update('u1', created[0], sameLength, 'manual')).resolves.toMatchObject({
       text: sameLength,
     });
-    await expect(svc.update('u1', created[0], 'kurz.')).resolves.toMatchObject({ text: 'kurz.' });
+    await expect(svc.update('u1', created[0], 'kurz.', 'manual')).resolves.toMatchObject({
+      text: 'kurz.',
+    });
+  });
+});
+
+describe('memoryService.update origin', () => {
+  it('an edit makes an auto or imported memory the editor’s: REST → manual, tool → chat', async () => {
+    const db = fakeDb();
+    const svc = createMemoryService({ db, vectors: fakeVectors() });
+    const auto = (await svc.create({ ...input('Aus Köln.'), source: 'auto' })).row;
+    const imported = (await svc.create({ ...input('Immer kurz.', 'anweisung'), source: 'import' }))
+      .row;
+
+    expect(await svc.update('u1', auto.id, 'Aus Bonn.', 'manual')).toMatchObject({
+      text: 'Aus Bonn.',
+      source: 'manual',
+    });
+    expect(await svc.update('u1', imported.id, 'Immer sehr kurz.', 'chat')).toMatchObject({
+      text: 'Immer sehr kurz.',
+      source: 'chat',
+    });
+  });
+});
+
+describe('memoryService.replaceAuto', () => {
+  it('rewords an auto entry of the same person and scope and keeps it auto', async () => {
+    const db = fakeDb();
+    const svc = createMemoryService({ db, vectors: fakeVectors() });
+    const auto = (await svc.create({ ...input('Aus Köln.'), source: 'auto' })).row;
+    expect(await svc.replaceAuto('u1', auto.id, 'Aus Bonn.', null)).toMatchObject({
+      text: 'Aus Bonn.',
+      source: 'auto',
+    });
+  });
+
+  it('never touches a non-auto entry, another person’s or another scope’s', async () => {
+    const db = fakeDb();
+    const svc = createMemoryService({ db, vectors: fakeVectors() });
+    const own = (await svc.create(input('Aus Köln.'))).row;
+    const auto = (await svc.create({ ...inProject('Mag Radwege.'), source: 'auto' })).row;
+    const edited = (await svc.create({ ...input('Immer kurz.', 'anweisung'), source: 'auto' })).row;
+    await svc.update('u1', edited.id, 'Immer kurz.', 'manual');
+
+    expect(await svc.replaceAuto('u1', own.id, 'X', null)).toBeNull();
+    expect(await svc.replaceAuto('u2', auto.id, 'X', 'g1')).toBeNull();
+    expect(await svc.replaceAuto('u1', auto.id, 'X', null)).toBeNull();
+    expect(await svc.replaceAuto('u1', edited.id, 'X', null)).toBeNull();
+    expect(db.rows.map((r) => r.text)).toEqual(['Aus Köln.', 'Mag Radwege.', 'Immer kurz.']);
   });
 });
 
@@ -163,7 +244,7 @@ describe('memoryService ownership', () => {
     const vectors = fakeVectors();
     const svc = createMemoryService({ db, vectors });
     const { row } = await svc.create(input('Aus Köln.'));
-    expect(await svc.update('u2', row.id, 'Aus Bonn.')).toBeNull();
+    expect(await svc.update('u2', row.id, 'Aus Bonn.', 'manual')).toBeNull();
     expect(await svc.remove('u2', row.id)).toBeNull();
     expect(db.rows[0].text).toBe('Aus Köln.');
     expect(vectors.remove).not.toHaveBeenCalled();
@@ -177,5 +258,65 @@ describe('memoryService ownership', () => {
     await svc.create(input('B.', 'anweisung'));
     expect(await svc.removeAll('u1')).toBe(2);
     expect(vectors.removeAll).toHaveBeenCalledWith('u1');
+  });
+});
+
+describe('memoryService project scope (Projekt-Gedächtnis)', () => {
+  it('dedups per scope: the same sentence may exist generally and for a project', async () => {
+    const db = fakeDb();
+    const svc = createMemoryService({ db, vectors: fakeVectors() });
+    const general = await svc.create(input('Aus Köln.'));
+    const project = await svc.create(inProject('Aus Köln.'));
+    expect(project.duplicate).toBe(false);
+    expect(project.row.id).not.toBe(general.row.id);
+    expect((await svc.create(inProject('aus köln.'))).duplicate).toBe(true);
+    expect(db.rows).toHaveLength(2);
+  });
+
+  it('caps each project separately from the general entries and from other projects', async () => {
+    const db = fakeDb();
+    const svc = createMemoryService({ db, vectors: fakeVectors() });
+    for (let i = 0; i < MEMORY_PROJECT_MAX_ENTRIES; i++) await svc.create(inProject(`Fakt ${i}.`));
+    await expect(svc.create(inProject('Noch einer.'))).rejects.toMatchObject({ reason: 'full' });
+    // A full project does not block the general scope or another project.
+    await expect(svc.create(input('Allgemein.'))).resolves.toMatchObject({ duplicate: false });
+    await expect(svc.create(inProject('Anderes Projekt.', 'g2'))).resolves.toMatchObject({
+      duplicate: false,
+    });
+  });
+
+  it('listApplicable: general only without a project, general plus that project inside one', async () => {
+    const db = fakeDb();
+    const svc = createMemoryService({ db, vectors: fakeVectors() });
+    await svc.create(input('Allgemein.'));
+    await svc.create(inProject('Projekt eins.', 'g1'));
+    await svc.create(inProject('Projekt zwei.', 'g2'));
+    expect((await svc.listApplicable('u1', null)).map((r) => r.text)).toEqual(['Allgemein.']);
+    expect((await svc.listApplicable('u1', 'g1')).map((r) => r.text)).toEqual([
+      'Allgemein.',
+      'Projekt eins.',
+    ]);
+  });
+
+  it('removeForGroup drops the person’s entries of that project and their vectors only', async () => {
+    const db = fakeDb();
+    const vectors = fakeVectors();
+    const svc = createMemoryService({ db, vectors });
+    await svc.create(input('Allgemein.'));
+    await svc.create(inProject('Projekt eins.', 'g1'));
+    await svc.create({ ...inProject('Fremd.', 'g1'), userId: 'u2' });
+    expect(await svc.removeForGroup('u1', 'g1')).toBe(1);
+    expect(db.rows.map((r) => r.text).sort()).toEqual(['Allgemein.', 'Fremd.']);
+    expect(vectors.removeForGroup).toHaveBeenCalledWith('u1', 'g1');
+  });
+
+  it('removeGroupVectors swallows a vector failure', async () => {
+    const vectors = fakeVectors({
+      removeGroup: vi.fn(async () => {
+        throw new Error('qdrant down');
+      }),
+    });
+    const svc = createMemoryService({ db: fakeDb(), vectors });
+    await expect(svc.removeGroupVectors('g1')).resolves.toBeUndefined();
   });
 });

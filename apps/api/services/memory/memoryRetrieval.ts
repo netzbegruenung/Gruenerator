@@ -8,11 +8,17 @@
  * question. When the search fails or returns nothing, the most
  * recent facts go in instead of nothing: an outage must not make the assistant
  * forget, it may only make it less precise.
+ *
+ * In a project chat (`groupId` set — the caller got it from the
+ * membership-bound project scope) the person's entries for THAT project join
+ * the general ones: one pool of instructions, one pool of facts, and the
+ * search filters to the same two scopes. Outside a project only the general
+ * entries apply.
  */
 import { createLogger } from '../../utils/logger.js';
 
 import { memoryService, type MemoryService } from './memoryService.js';
-import { qdrantMemoryVectors, type MemoryVectors } from './memoryStore.js';
+import { qdrantMemoryVectors, type MemoryScope, type MemoryVectors } from './memoryStore.js';
 
 import type { UserMemoryRow } from '../../database/schema/index.js';
 
@@ -29,12 +35,13 @@ export interface TurnMemories {
 export async function loadTurnMemories(
   userId: string,
   queryText: string,
-  deps: { list: MemoryService['list']; search: MemoryVectors['search'] } = {
-    list: memoryService.list,
+  scope: { groupId: MemoryScope },
+  deps: { list: MemoryService['listApplicable']; search: MemoryVectors['search'] } = {
+    list: memoryService.listApplicable,
     search: qdrantMemoryVectors.search,
   }
 ): Promise<TurnMemories> {
-  const rows = await deps.list(userId);
+  const rows = await deps.list(userId, scope.groupId);
   const anweisungen = rows.filter((r) => r.kind === 'anweisung');
   const allFacts = rows.filter((r) => r.kind === 'fakt');
   if (allFacts.length <= FACT_INLINE_LIMIT) return { anweisungen, fakten: allFacts };
@@ -44,7 +51,7 @@ export async function loadTurnMemories(
   if (!queryText.trim()) return { anweisungen, fakten: recent() };
 
   try {
-    const ids = await deps.search(userId, queryText, FACT_SEARCH_LIMIT);
+    const ids = await deps.search(userId, queryText, FACT_SEARCH_LIMIT, scope.groupId);
     const hits = ids.map((id) => byId.get(id)).filter((r): r is UserMemoryRow => r != null);
     return { anweisungen, fakten: hits.length > 0 ? hits : recent() };
   } catch (err) {

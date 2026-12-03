@@ -264,6 +264,7 @@ export const INTERMEDIATE_LANES = {
    *   qualityGateNode          —
    *   briefGeneratorNode       —
    *   QueryExpansionService    —
+   *   memoryImport             —
    *
    * Die Zeitsperren setzen voraus, dass diese Stufe NICHT denkt. Wer hier ein
    * denkendes Modell einsetzt, misst die Sperren neu.
@@ -282,7 +283,8 @@ export const INTERMEDIATE_LANES = {
   /**
    * Die Qualitätslatte: Zusammenfassungen, der Boards-Agent,
    * Deep-Research-Planung. (Die mem0-Extraktion war bis 01.09.2026 der vierte
-   * Abnehmer; das explizite Gedächtnis in `services/memory/` ruft kein Modell.)
+   * Abnehmer. Das explizite Gedächtnis in `services/memory/` ruft ein Modell
+   * nur beim Import, und zwar über `standard`.)
    *
    * Gemma 4 statt Small 4. Belegt ist EIN Grund, und der ist schmal: der
    * Zusammenfassungs-Prompt verlangt Überschriften „für Hauptthemen", Small 4

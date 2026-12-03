@@ -239,3 +239,13 @@ describe('detectSearchSources: chat_history', () => {
     expect(sources).toContain('documents');
   });
 });
+
+describe('searchChatHistory and the Temporärer Chat', () => {
+  it('never returns a temporary thread (recall and global search share this query)', async () => {
+    mockQuery.mockResolvedValueOnce([]);
+    await searchChatHistory('user-1', 'Klimaschutz');
+
+    const [sql] = mockQuery.mock.calls[mockQuery.mock.calls.length - 1];
+    expect(sql).toContain('t.is_temporary = false');
+  });
+});
