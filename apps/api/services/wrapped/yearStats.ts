@@ -12,6 +12,7 @@ import {
 import { MIN_GROUP_SIZE } from '../usage/platformUsageStats.js';
 
 import { editionMonths } from './lvWrapped.js';
+import { roundSignificant } from './quiz.js';
 import {
   chatToolsOf,
   formatOf,
@@ -92,6 +93,38 @@ export function summarizePlatformYear(
     formats: sortedFormats(formats, MIN_GROUP_SIZE),
     tools: summarizeChatTools(toolRows, MIN_GROUP_SIZE),
     tiers,
+    footprint: null,
+  };
+}
+
+/**
+ * Scales the measured footprint of `from..to` up to the whole edition by
+ * requests. The start month counts with the share of its days inside the
+ * window, because the year is only counted per month.
+ */
+export function extrapolateFootprint(
+  monthly: ReadonlyArray<{ month: string; chat: number; generators: number }>,
+  measured: { energyWh: number; emissionsG: number },
+  from: string
+): { energyWh: number; emissionsG: number } | null {
+  const startMonth = from.slice(0, 7);
+  const startDay = Number(from.slice(8, 10));
+  const [y, m] = startMonth.split('-').map(Number);
+  const daysInStart = new Date(Date.UTC(y ?? 0, m ?? 0, 0)).getUTCDate();
+  let total = 0;
+  let inWindow = 0;
+  for (const month of monthly) {
+    const n = month.chat + month.generators;
+    total += n;
+    if (month.month > startMonth) inWindow += n;
+    else if (month.month === startMonth)
+      inWindow += (n * (daysInStart - startDay + 1)) / daysInStart;
+  }
+  if (!(inWindow > 0) || !(measured.energyWh > 0)) return null;
+  const factor = total / inWindow;
+  return {
+    energyWh: roundSignificant(measured.energyWh * factor),
+    emissionsG: roundSignificant(measured.emissionsG * factor),
   };
 }
 

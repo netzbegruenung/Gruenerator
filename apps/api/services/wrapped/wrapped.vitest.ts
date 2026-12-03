@@ -6,7 +6,12 @@ import { findLvMatches, type LvProfile } from './lvMatch.js';
 import { buildLvWrapped, editionMonths, MIN_DATED_DOCUMENTS, omitSection } from './lvWrapped.js';
 import { creationQuiz, estimateQuiz, pickLeaderQuiz, pickTermQuiz } from './quiz.js';
 import { formatOf } from './yearActivity.js';
-import { summarizeChatTools, summarizePlatformYear, summarizeUserYear } from './yearStats.js';
+import {
+  extrapolateFootprint,
+  summarizeChatTools,
+  summarizePlatformYear,
+  summarizeUserYear,
+} from './yearStats.js';
 
 let nextId = 0;
 function doc(payload: Record<string, unknown>): HeadDoc {
@@ -250,6 +255,31 @@ describe('formatOf', () => {
     expect(formatOf('t:something-new')).toBe('chat');
     expect(formatOf('g:antrag_simple')).toBe('antrag');
     expect(formatOf('g:gruene_jugend')).toBe('other');
+  });
+});
+
+describe('extrapolateFootprint', () => {
+  it('scales by requests and counts the start month by its days in the window', () => {
+    const monthly = [
+      { month: '2026-07', chat: 100, generators: 0 },
+      // 11.08.: 21 of 31 days in the window → 31 × 21/31 = 21 requests.
+      { month: '2026-08', chat: 31, generators: 0 },
+      { month: '2026-09', chat: 79, generators: 0 },
+    ];
+    // 210 requests in total, 100 in the window → factor 2.1.
+    expect(
+      extrapolateFootprint(monthly, { energyWh: 1000, emissionsG: 300 }, '2026-08-11')
+    ).toEqual({
+      energyWh: 2100,
+      emissionsG: 630,
+    });
+  });
+
+  it('gives up without requests or energy in the window', () => {
+    const monthly = [{ month: '2026-07', chat: 100, generators: 0 }];
+    expect(
+      extrapolateFootprint(monthly, { energyWh: 1000, emissionsG: 1 }, '2026-08-11')
+    ).toBeNull();
   });
 });
 

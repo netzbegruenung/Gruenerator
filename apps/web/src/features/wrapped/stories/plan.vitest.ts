@@ -54,6 +54,7 @@ const year: NonNullable<WrappedPlatform['year']> = {
     { top: 10, minRequests: 90 },
     { top: 50, minRequests: 9 },
   ],
+  footprint: null,
 };
 
 const madeYear = { ...year, tools: [...year.tools, { tool: 'sharepic' as const, count: 9 }] };

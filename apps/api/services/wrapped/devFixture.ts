@@ -64,6 +64,7 @@ export const DEV_PLATFORM: WrappedPlatform = {
       { top: 25, minRequests: 31 },
       { top: 50, minRequests: 9 },
     ],
+    footprint: { energyWh: 1_100_000, emissionsG: 260_000 },
   },
   usage: {
     since: WRAPPED_EDITION.usageFrom,
@@ -85,7 +86,7 @@ export const DEV_PLATFORM: WrappedPlatform = {
   },
   quizzes: {
     feature: { kind: 'pick', options: ['notebook', 'chat', 'sharepic', 'docs'], answer: 1 },
-    energy: { kind: 'estimate', options: [41_000, 410_000, 4_100_000, 41_000_000], answer: 1 },
+    energy: { kind: 'estimate', options: [110_000, 1_100_000, 11_000_000, 110_000_000], answer: 1 },
     format: null,
     tool: { kind: 'pick', options: ['bild', 'sharepic', 'dokument', 'zusammenfassung'], answer: 1 },
   },

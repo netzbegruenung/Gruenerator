@@ -71,7 +71,7 @@ export function pickTermQuiz(
   return { kind: 'pick', ...placeAnswer(answer, distractors, seed) };
 }
 
-function roundSignificant(value: number): number {
+export function roundSignificant(value: number): number {
   if (value <= 0) return 0;
   const magnitude = 10 ** (Math.floor(Math.log10(value)) - 1);
   return Math.round(value / magnitude) * magnitude;
