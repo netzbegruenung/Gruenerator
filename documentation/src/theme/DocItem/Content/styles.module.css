@@ -1,0 +1,38 @@
+.wrapper {
+  position: relative;
+  max-width: 46rem;
+}
+
+.copy {
+  position: absolute;
+  top: 0.35rem;
+  right: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+
+.copy:hover {
+  background: var(--surface-chip);
+  color: var(--ifm-font-color-base);
+}
+
+.copy:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+}
+
+.status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

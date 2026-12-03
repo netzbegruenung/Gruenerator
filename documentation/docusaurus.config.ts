@@ -80,6 +80,9 @@ const config: Config = {
           ],
           // "Edit this page" points at the docs in the monorepo.
           editUrl: 'https://github.com/netzbegruenung/Gruenerator/tree/master/documentation/',
+          // The sidebar already says where a page sits; a breadcrumb row above
+          // every title repeated it (quiet layout, 12/2026).
+          breadcrumbs: false,
         },
         blog: false,
         theme: {
@@ -483,6 +486,12 @@ const config: Config = {
     //   // Optional: whether the insights feature is enabled or not on Docsearch (`false` by default)
     //   insights: false,
     // },
+    // Only the page's main sections: an h3 level doubled long guides' TOC
+    // to a dozen entries.
+    tableOfContents: {
+      minHeadingLevel: 2,
+      maxHeadingLevel: 2,
+    },
     navbar: {
       logo: {
         alt: 'Grünerator Doku Logo',
@@ -523,6 +532,12 @@ const config: Config = {
           to: EXTRA_LINKS.webinare.to,
           label: EXTRA_LINKS.webinare.label,
           position: 'left',
+        },
+        {
+          href: 'https://gruenerator.eu',
+          label: 'Zum Grünerator',
+          position: 'right',
+          className: 'navbar-cta',
         },
       ],
     },
