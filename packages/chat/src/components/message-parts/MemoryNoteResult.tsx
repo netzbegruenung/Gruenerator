@@ -1,13 +1,22 @@
 import { getContractsClient } from '@gruenerator/shared/api';
-import { memo, useState } from 'react';
+import { createContext, memo, useContext, useState } from 'react';
 
 import { useReadonlyMode } from '../../context/ReadonlyModeContext';
 import { notifyError } from '../../lib/notify';
 
 /**
+ * False inside a turn someone else sent (a teammate's turn in a shared
+ * thread): the memory belongs to them, the DELETE would answer 404 for this
+ * person and the line would look forgotten while the entry stays. Provided by
+ * `AssistantMessage`; outside a message the default lets the button show.
+ */
+export const MemoryForgetAllowedContext = createContext(true);
+
+/**
  * A saved or changed memory, with "Vergessen" in place — the settings tab is
  * otherwise the only way to take back what the chat just kept. A 404 means
- * the row is already gone, which is the outcome the person asked for.
+ * the row is already gone, which is the outcome the person asked for (only the
+ * turn's author sees the button, see `MemoryForgetAllowedContext`).
  */
 export const MemoryNoteResult = memo(function MemoryNoteResult({
   text,
@@ -17,6 +26,7 @@ export const MemoryNoteResult = memo(function MemoryNoteResult({
   memoryId: string;
 }) {
   const readonly = useReadonlyMode();
+  const forgetAllowed = useContext(MemoryForgetAllowedContext);
   const [status, setStatus] = useState<'idle' | 'pending' | 'forgotten'>('idle');
 
   const forget = async () => {
@@ -49,7 +59,7 @@ export const MemoryNoteResult = memo(function MemoryNoteResult({
         <span role="status" className="shrink-0 text-foreground-muted">
           Vergessen
         </span>
-      ) : readonly ? null : (
+      ) : readonly || !forgetAllowed ? null : (
         <button
           type="button"
           onClick={() => void forget()}

@@ -38,7 +38,7 @@ vi.mock('../../../database/services/PostgresService.js', () => ({
   getPostgresInstance: vi.fn(),
 }));
 vi.mock('../../../services/memory/memoryService.js', () => ({
-  memoryService: { remove: vi.fn(), replaceAuto: vi.fn() },
+  memoryService: { remove: vi.fn(), removeAuto: vi.fn(), replaceAuto: vi.fn() },
   MemoryRejectedError: class extends Error {},
 }));
 vi.mock('../../../services/ai/generate.js', () => ({ aiObject: vi.fn() }));

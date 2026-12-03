@@ -5,6 +5,8 @@ import { type SkillIcon } from '@gruenerator/shared/agents';
 import { memo, useCallback, useMemo, useState } from 'react';
 
 import { CitationProvider, useFetchFullText } from '../../context/CitationContext';
+import { useCurrentUserId } from '../../context/CurrentUserContext';
+import { mayReplaceTurn, type SenderMessage } from '../../hooks/mayReplaceTurn';
 import { agentsList, getDefaultAgent } from '../../lib/agents';
 import { resolveCitations } from '../../lib/citationUtils';
 import { SOURCE_TIER_LABEL } from '../../lib/notebookSourceTier';
@@ -29,6 +31,7 @@ import { FollowUpSuggestions } from '../message-parts/FollowUpSuggestions';
 import { GeneratedImageDisplay } from '../message-parts/GeneratedImageDisplay';
 import { ImageGenerationFrame } from '../message-parts/ImageGenerationFrame';
 import { MemoryChangesChip } from '../message-parts/MemoryChangesChip';
+import { MemoryForgetAllowedContext } from '../message-parts/MemoryNoteResult';
 import { MessageActions } from '../message-parts/MessageActions';
 import { MessageErrorBanner } from '../message-parts/MessageErrorBanner';
 import { MessageDaySeparator } from '../message-parts/MessageTimestamp';
@@ -101,6 +104,14 @@ function AssistantMessageParts() {
 
 export const AssistantMessage = memo(function AssistantMessage() {
   const message = useAuiState((s) => s.message);
+  // „Vergessen" only for the author of this turn: a memory written in a
+  // teammate's turn is theirs. For an assistant message `mayReplaceTurn` (without
+  // the owner override) is exactly that check — the sender of the user message
+  // before it; unknown senders (private chats, live turns) count as own.
+  const currentUserId = useCurrentUserId();
+  const ownTurn = useAuiState((s) =>
+    mayReplaceTurn(s.thread.messages as readonly SenderMessage[], s.message.id, currentUserId)
+  );
   const density = useChatDensity();
   const isCompact = density === 'compact';
   const custom = message.metadata?.custom as ChatMessageMetadata | undefined;
@@ -244,7 +255,7 @@ export const AssistantMessage = memo(function AssistantMessage() {
   const showActions = useChatMessageActions() && !isStreaming && textContent.length > 0;
 
   return (
-    <>
+    <MemoryForgetAllowedContext.Provider value={ownTurn}>
       <MessageDaySeparator />
       <MessagePrimitive.Root
         // No `gap` on the row: the icon column carries its own right margin so it
@@ -429,6 +440,6 @@ export const AssistantMessage = memo(function AssistantMessage() {
           )}
         </div>
       </MessagePrimitive.Root>
-    </>
+    </MemoryForgetAllowedContext.Provider>
   );
 });

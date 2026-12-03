@@ -6,17 +6,21 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
+import { getPostgresInstance } from '../../../database/services/PostgresService.js';
+import { memoryService } from '../../../services/memory/memoryService.js';
+
 vi.mock('../../../database/services/PostgresService.js', () => ({
   getPostgresInstance: vi.fn(),
 }));
 vi.mock('../../../services/memory/memoryService.js', () => ({
-  memoryService: { remove: vi.fn(), replaceAuto: vi.fn() },
+  memoryService: { remove: vi.fn(), removeAuto: vi.fn(), replaceAuto: vi.fn() },
   MemoryRejectedError: class extends Error {},
 }));
 vi.mock('../../../services/ai/generate.js', () => ({ aiObject: vi.fn() }));
 
 import {
   applyMemoryReviewLate,
+  isSharedThread,
   applyMemoryReviewNow,
   rollbackMemoryChanges,
   settleMemoryChanges,
@@ -66,6 +70,7 @@ const gate = (over: Partial<ReviewGate> = {}): ReviewGate => ({
   temporary: false,
   regenerate: false,
   userTurn: 1,
+  platform: null,
   ...over,
 });
 
@@ -199,5 +204,50 @@ describe('rollbackMemoryChanges', () => {
     ]);
     expect(d.restore).toHaveBeenCalledTimes(1);
     expect(d.restore).toHaveBeenCalledWith('u1', 'o2', 'Alt.', null);
+  });
+});
+
+describe('default rollback of an add', () => {
+  it('forgets through removeAuto, so a row the person edited meanwhile stays', async () => {
+    // No deps argument: the production `forget`.
+    const run = startMemoryReview({
+      userId: 'u1',
+      threadId: 't1',
+      groupId: null,
+      messages: [{ role: 'user', content: 'Ich bin Stadträtin.' }],
+      lastIsPaste: false,
+      gate: gate(),
+    })!;
+    await run.settled;
+    await rollbackMemoryChanges(run, [ADDED]);
+    expect(memoryService.removeAuto).toHaveBeenCalledWith('u1', 'n1');
+    expect(memoryService.remove).not.toHaveBeenCalled();
+  });
+});
+
+describe('isSharedThread', () => {
+  function pg(shared: boolean) {
+    const query = vi.fn(async (_sql: string, _params?: unknown[]) => [{ shared }]);
+    vi.mocked(getPostgresInstance).mockReturnValue({ query } as unknown as ReturnType<
+      typeof getPostgresInstance
+    >);
+    return query;
+  }
+
+  it('counts a project share and a link, public or named-person share of a live thread', async () => {
+    const query = pg(true);
+    await expect(isSharedThread('t1')).resolves.toBe(true);
+    const sql = String(query.mock.calls[0]![0]);
+    expect(sql).toContain('group_content_shares');
+    expect(sql).toMatch(/COALESCE\(share_mode, 'private'\) <> 'private'/);
+    expect(sql).toContain('is_public = true');
+    expect(sql).toContain("COALESCE(permissions, '{}'::jsonb) <> '{}'::jsonb");
+    expect(sql).toContain('deleted_at IS NULL');
+    expect(query.mock.calls[0]![1]).toEqual(['t1', 't1']);
+  });
+
+  it('is false for a private thread', async () => {
+    pg(false);
+    await expect(isSharedThread('t1')).resolves.toBe(false);
   });
 });

@@ -58,6 +58,7 @@ function fakeService(rows: UserMemoryRow[] = []): MemoryService {
       row({ id, text, source: 'auto' })
     ),
     remove: vi.fn(),
+    removeAuto: vi.fn(),
     removeAll: vi.fn(),
     removeForGroup: vi.fn(),
     removeGroupVectors: vi.fn(),
@@ -71,6 +72,7 @@ const gate = (over: Partial<ReviewGate> = {}): ReviewGate => ({
   temporary: false,
   regenerate: false,
   userTurn: 1,
+  platform: null,
   ...over,
 });
 
@@ -100,6 +102,12 @@ describe('shouldReview', () => {
   it('stays off in a temporary chat and on a regenerate', () => {
     expect(shouldReview(gate({ temporary: true }))).toBe(false);
     expect(shouldReview(gate({ regenerate: true }))).toBe(false);
+  });
+
+  it('stays off for a turn from the app, runs for the web with or without the field', () => {
+    expect(shouldReview(gate({ platform: 'app' }))).toBe(false);
+    expect(shouldReview(gate({ platform: 'web' }))).toBe(true);
+    expect(shouldReview(gate({ platform: null }))).toBe(true);
   });
 });
 
