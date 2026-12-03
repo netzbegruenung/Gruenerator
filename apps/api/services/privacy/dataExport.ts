@@ -180,7 +180,8 @@ export async function collectExportData(userId: string): Promise<ExportData> {
 
   const threadIds = threads.map((t) => t.id);
   // In a team chat other members write into the owner's thread; their
-  // messages are their data, not the owner's.
+  // messages are their data, not the owner's. Assistant replies carry the
+  // user_id of whoever asked, so the same rule applies to both roles.
   const messages = threadIds.length
     ? await db
         .select({
@@ -193,13 +194,8 @@ export async function collectExportData(userId: string): Promise<ExportData> {
         .where(
           and(
             inArray(chatMessages.thread_id, threadIds),
-            or(
-              eq(chatMessages.role, 'assistant'),
-              and(
-                eq(chatMessages.role, 'user'),
-                or(eq(chatMessages.user_id, userId), isNull(chatMessages.user_id))
-              )
-            )
+            inArray(chatMessages.role, ['user', 'assistant']),
+            or(eq(chatMessages.user_id, userId), isNull(chatMessages.user_id))
           )
         )
         .orderBy(asc(chatMessages.created_at))

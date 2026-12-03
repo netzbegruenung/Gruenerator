@@ -102,8 +102,9 @@ const readDocuments: Reader = async (userId) => {
     title: row.title,
     changedAt: toIsoOrNull(row.updated_at),
     audience: row.share_mode === 'authenticated' ? 'angemeldete' : 'link',
-    // Boards share the table but open in the board view; /docs would load the text editor.
-    url: row.document_subtype === 'boards' ? `/boards/${row.id}` : `/docs/${row.id}`,
+    // Boards share the table but open in the board view; /office picks the editor
+    // for every other subtype (text, sheets, slides, PDF, canvas).
+    url: row.document_subtype === 'boards' ? `/boards/${row.id}` : `/office/${row.id}`,
   }));
 };
 

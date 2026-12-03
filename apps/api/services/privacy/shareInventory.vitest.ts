@@ -121,7 +121,7 @@ describe('listSharedContent', () => {
       audience: 'angemeldete',
       url: '/chat/geteilt/kita-am-lindenweg-abc123',
     });
-    expect(items.find((i) => i.id === 'd1')).toMatchObject({ audience: 'link', url: '/docs/d1' });
+    expect(items.find((i) => i.id === 'd1')).toMatchObject({ audience: 'link', url: '/office/d1' });
     expect(items.find((i) => i.id === 'b1')?.url).toBe('/boards/b1');
     expect(items.find((i) => i.id === 'e1')).toMatchObject({
       audience: 'angemeldete',
