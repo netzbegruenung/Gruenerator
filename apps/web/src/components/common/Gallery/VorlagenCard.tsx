@@ -172,7 +172,7 @@ const VorlagenCard = memo(
                     onToggleLike();
                   }}
                   disabled={likeToggling}
-                  className={cn(overlayAction, liked && 'bg-primary-500')}
+                  className={cn(overlayAction, liked && 'bg-primary-600')}
                   aria-label={liked ? 'Gefällt mir nicht mehr' : 'Gefällt mir'}
                   aria-pressed={liked}
                   title={liked ? 'Gefällt mir nicht mehr' : 'Gefällt mir'}
@@ -193,7 +193,7 @@ const VorlagenCard = memo(
                     onToggleFavorite();
                   }}
                   disabled={favoriteToggling}
-                  className={cn(overlayAction, favorited && 'bg-primary-500')}
+                  className={cn(overlayAction, favorited && 'bg-primary-600')}
                   aria-label="Merken"
                   aria-pressed={favorited}
                   title={favorited ? 'Gemerkt' : 'Merken'}
