@@ -151,10 +151,24 @@ describe('renderSharepicToImage', () => {
 
   // Its root inherits no context: without these the canvas would load every
   // share and stock photo as the multi-MB original instead of the WebP tier.
-  it("hands the offscreen canvas the Grünerator's image URLs", async () => {
+  it("hands a full render the Grünerator's image URLs", async () => {
+    handle.settled = true;
+    await Promise.all([
+      renderSharepicToImage('dreizeilen', { line1: `x${seq++}` }, { quality: 'full' }),
+      vi.advanceTimersByTimeAsync(500),
+    ]);
+    expect(mounts.services).toEqual([{ imageUrls: webCanvasImageUrls }]);
+  });
+
+  it('hands a chat preview the 1200 tier, also for a photo filling the frame', async () => {
     handle.settled = true;
     await Promise.all([render(), vi.advanceTimersByTimeAsync(500)]);
-    expect(mounts.services).toEqual([{ imageUrls: webCanvasImageUrls }]);
+    const urls = (mounts.services[0] as { imageUrls: typeof webCanvasImageUrls }).imageUrls;
+    const stock = '/api/image-picker/stock-image/a.jpg';
+    expect(urls.previewUrl(stock)).toBe(`${stock}?w=1200&fmt=webp`);
+    // The editor budgets a box at 2x against previewWidth: a full-width 1080px
+    // photo must stay on the preview tier, not fall through to the original.
+    expect(1080 * 2).toBeLessThanOrEqual(urls.previewWidth);
   });
 
   // #5255: a live Unsplash photo can take longer than ten seconds the first
