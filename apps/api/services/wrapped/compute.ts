@@ -94,8 +94,8 @@ async function computeLvStories(
     payload: WrappedLv | null;
     documents: number;
     dated: number;
-    /** Topic shares for the match; only LVs measured against the all-LV baseline. */
-    topicShares: Map<TopicCategory, number> | null;
+    /** Topic shares and word counts for the match; only LVs measured against the all-LV baseline. */
+    profile: { shares: Map<TopicCategory, number>; words: Map<string, number> } | null;
   }>
 > {
   const qdrant = getQdrantInstance();
@@ -123,7 +123,7 @@ async function computeLvStories(
         payload: null,
         documents: 0,
         dated: 0,
-        topicShares: null,
+        profile: null,
       });
       continue;
     }
@@ -147,7 +147,10 @@ async function computeLvStories(
       payload: built.payload,
       documents: built.documents,
       dated: built.dated,
-      topicShares: isLv ? (built.topicShares ?? null) : null,
+      profile:
+        isLv && built.topicShares && built.wordCounts
+          ? { shares: built.topicShares, words: built.wordCounts }
+          : null,
     });
   }
 
@@ -170,8 +173,8 @@ async function computeLvStories(
   // The match compares every story with every other, Österreich excluded
   // (no all-LV baseline to lean away from).
   const profiles = results.flatMap((r) =>
-    r.payload && r.topicShares
-      ? [{ lvId: r.lvId, name: r.payload.name, shares: r.topicShares }]
+    r.payload && r.profile
+      ? [{ lvId: r.lvId, name: r.payload.name, documents: r.documents, ...r.profile }]
       : []
   );
   const matches = findLvMatches(profiles, baseline, WRAPPED_EDITION.id);

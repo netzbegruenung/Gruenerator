@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { toHeadDoc, type HeadDoc } from '../notebook/notebookOverviewService.js';
 
-import { findLvMatches, type TopicProfile } from './lvMatch.js';
+import { findLvMatches, type LvProfile } from './lvMatch.js';
 import { buildLvWrapped, editionMonths, MIN_DATED_DOCUMENTS, omitSection } from './lvWrapped.js';
 import { estimateQuiz, pickLeaderQuiz, pickTermQuiz } from './quiz.js';
 
@@ -175,10 +175,16 @@ describe('findLvMatches', () => {
     ['wohnen', 0.2],
     ['landwirtschaft', 0.2],
   ] as const);
-  const profile = (lvId: TopicProfile['lvId'], shares: Record<string, number>): TopicProfile => ({
+  const profile = (
+    lvId: LvProfile['lvId'],
+    shares: Record<string, number>,
+    words: Record<string, number> = {}
+  ): LvProfile => ({
     lvId,
     name: lvId,
-    shares: new Map(Object.entries(shares)) as TopicProfile['shares'],
+    shares: new Map(Object.entries(shares)) as LvProfile['shares'],
+    words: new Map(Object.entries(words)),
+    documents: 100,
   });
   const profiles = [
     profile('berlin', { klima: 0.4, mobilitaet: 0.3, wohnen: 0.25, landwirtschaft: 0.05 }),
@@ -196,6 +202,35 @@ describe('findLvMatches', () => {
   it('names the topics both write more about than average, strongest first', () => {
     const match = findLvMatches(profiles, baseline, 's').get('berlin')?.match;
     expect(match?.shared).toEqual(['mobilitaet', 'wohnen']);
+  });
+
+  it('names words both use clearly more often, never words only one or two LVs know', () => {
+    // "hitzeschutz": common to all four, heavy in berlin and hamburg. "senat": berlin and hamburg only (local).
+    const withWords = [
+      profile(
+        'berlin',
+        { klima: 0.4, mobilitaet: 0.3, wohnen: 0.25, landwirtschaft: 0.05 },
+        { hitzeschutz: 20, senat: 30, wahl: 5 }
+      ),
+      profile(
+        'hamburg',
+        { klima: 0.42, mobilitaet: 0.28, wohnen: 0.27, landwirtschaft: 0.03 },
+        { hitzeschutz: 18, senat: 25, wahl: 5 }
+      ),
+      profile(
+        'bayern',
+        { klima: 0.45, mobilitaet: 0.15, wohnen: 0.1, landwirtschaft: 0.3 },
+        { hitzeschutz: 2, wahl: 5 }
+      ),
+      profile(
+        'sachsen',
+        { klima: 0.38, mobilitaet: 0.14, wohnen: 0.12, landwirtschaft: 0.36 },
+        { hitzeschutz: 2, wahl: 5 }
+      ),
+    ];
+    const match = findLvMatches(withWords, baseline, 's').get('berlin')?.match;
+    expect(match?.lvId).toBe('hamburg');
+    expect(match?.words).toEqual(['hitzeschutz']);
   });
 
   it('gives no match when nobody leans the same way', () => {

@@ -14,10 +14,12 @@ import {
   type WrappedLv,
   type WrappedOmitSection,
 } from '@gruenerator/contracts';
+import { LANDESVERBAENDE } from '@gruenerator/shared/agents';
 
 import {
   aggregateOverview,
   regionTerms,
+  topicTermFilter,
   type HeadDoc,
 } from '../notebook/notebookOverviewService.js';
 
@@ -65,6 +67,29 @@ export interface LvWrappedResult {
   dated: number;
   /** Share of every topic the LV wrote about, for the match (not stored). */
   topicShares?: Map<TopicCategory, number>;
+  /** Documents per content word (names, region, roles filtered), for the match (not stored). */
+  wordCounts?: Map<string, number>;
+}
+
+/**
+ * The region's own words: from the notebook name and from the registry title,
+ * because some names are short ("Grüne NRW" knows "nrw", not "nordrhein-westfalen").
+ */
+export function lvRegionTerms(lvId: LandesverbandId, name: string): Set<string> {
+  const title = LANDESVERBAENDE.find((lv) => lv.id === lvId)?.title;
+  return new Set([...regionTerms(name), ...(title ? regionTerms(title) : [])]);
+}
+
+/** In how many documents each content word occurs. */
+function contentWordCounts(docs: HeadDoc[], region: ReadonlySet<string>): Map<string, number> {
+  const isContent = topicTermFilter(docs, region);
+  const counts = new Map<string, number>();
+  for (const doc of docs) {
+    for (const word of new Set(doc.keywords)) {
+      if (isContent(word)) counts.set(word, (counts.get(word) ?? 0) + 1);
+    }
+  }
+  return counts;
 }
 
 /** The busiest of a map's entries, earliest key on ties; `null` when empty. */
@@ -101,9 +126,8 @@ export function buildLvWrapped(input: LvWrappedInput): LvWrappedResult {
 
   if (dated < MIN_DATED_DOCUMENTS) return { payload: null, documents: docs.length, dated };
 
-  const signature = input.allLvDocs
-    ? { lvDocs: input.allLvDocs, region: regionTerms(input.name) }
-    : null;
+  const region = lvRegionTerms(input.lvId, input.name);
+  const signature = input.allLvDocs ? { lvDocs: input.allLvDocs, region } : null;
   const overview = aggregateOverview(docs, input.computedAt, input.baseline, signature);
 
   const topics = overview.topics.slice(0, TOP_TOPICS).map((t) => ({
@@ -164,6 +188,7 @@ export function buildLvWrapped(input: LvWrappedInput): LvWrappedResult {
       match: null,
     },
     topicShares: new Map(overview.topics.map((t) => [t.topic, t.share])),
+    wordCounts: contentWordCounts(docs, region),
   };
 }
 
