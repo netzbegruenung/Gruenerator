@@ -4,7 +4,7 @@ import { toHeadDoc, type HeadDoc } from '../notebook/notebookOverviewService.js'
 
 import { findLvMatches, type LvProfile } from './lvMatch.js';
 import { buildLvWrapped, editionMonths, MIN_DATED_DOCUMENTS, omitSection } from './lvWrapped.js';
-import { estimateQuiz, pickLeaderQuiz, pickTermQuiz } from './quiz.js';
+import { creationQuiz, estimateQuiz, pickLeaderQuiz, pickTermQuiz } from './quiz.js';
 import { formatOf } from './yearActivity.js';
 import { summarizeChatTools, summarizePlatformYear, summarizeUserYear } from './yearStats.js';
 
@@ -335,5 +335,26 @@ describe('summarizeChatTools', () => {
     const rows = ['a', 'b', 'c'].map((owner) => ({ owner, keys: ['i:web'], n: 1 }));
     rows.push({ owner: 'a', keys: ['i:compute'], n: 50 });
     expect(summarizeChatTools(rows, 3)).toEqual([{ tool: 'websuche', count: 3 }]);
+  });
+});
+
+describe('creationQuiz', () => {
+  it('asks only about things that were made, never about lookups', () => {
+    const quiz = creationQuiz(
+      [
+        { tool: 'parteiwissen', count: 900 },
+        { tool: 'websuche', count: 500 },
+        { tool: 'sharepic', count: 300 },
+        { tool: 'bild', count: 100 },
+        { tool: 'dokument', count: 90 },
+        { tool: 'praesentation', count: 10 },
+      ],
+      'seed'
+    );
+    expect(quiz?.kind).toBe('pick');
+    expect(quiz?.options).toHaveLength(4);
+    expect(quiz?.options).not.toContain('parteiwissen');
+    expect(quiz?.options).not.toContain('websuche');
+    expect(quiz && quiz.options[quiz.answer]).toBe('sharepic');
   });
 });
