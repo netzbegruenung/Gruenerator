@@ -4,7 +4,8 @@
  * Oben steht, was die Rolle freischaltet (Notebook, Projekt, Rezepte) als
  * Schnellzugriff. Darunter, nur für LV-Admins (`landesverband_admins`), die
  * Verwaltung: Zitatgeber*innen und Lage im Land (die `{{lv:…}}`-Platzhalter in
- * den Rezepten), Vorgaben je Rezept, Sichtbarkeit und LV-weit geteilte Rezepte.
+ * den Rezepten), die Abschnitte der eigenen Rezepte, Vorgaben je Rezept,
+ * Sichtbarkeit und LV-weit geteilte Rezepte.
  * Was hier gespeichert wird, liest `resolveRecipeBody` beim nächsten Turn.
  *
  * Sichtbar ist der Reiter, wenn die Rolle einen Landesverband zuteilt ODER die
@@ -14,9 +15,12 @@ import { useUserLandesverbaende } from '@gruenerator/chat';
 import { useUserProfileStore } from '@gruenerator/chat/stores';
 import {
   type LandesverbandAudience,
+  type LandesverbandRecipeSection,
+  type LandesverbandRecipeSectionHistoryEntry,
   type LandesverbandShareCandidate,
   type LandesverbandSpokespersonInput,
   LANDESVERBAND_RECIPE_NOTE_MAX,
+  LANDESVERBAND_RECIPE_SECTION_MAX,
 } from '@gruenerator/contracts';
 import { getLandesverbandHubsByIds, landesverbandIdsForRoles } from '@gruenerator/shared/agents';
 import { landesverbandHubHref } from '@gruenerator/shared/marketplace';
@@ -35,11 +39,13 @@ import {
   type LandesverbandSkillEntry,
   useLandesverbandContent,
   useLandesverbandDetail,
+  useLandesverbandRecipeSections,
   useLandesverbandRecipeShares,
   useLandesverbandSkills,
   useMyLandesverbandAdminScopes,
   useReplaceLandesverbandSpokespeople,
   useSetLandesverbandRecipeNote,
+  useSetLandesverbandRecipeSection,
   useSetLandesverbandSkillHidden,
   useToggleLandesverbandRecipeShare,
   useUpdateLandesverbandSituation,
@@ -394,30 +400,211 @@ function AudienceSelect({
   );
 }
 
+// ─── Abschnitte eines eigenen Rezepts ───────────────────────────────────────
+
+const formatDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' });
+
+function SectionEditor({
+  lvId,
+  mention,
+  section,
+  history,
+}: {
+  lvId: string;
+  mention: string;
+  section: LandesverbandRecipeSection;
+  history: LandesverbandRecipeSectionHistoryEntry[];
+}) {
+  const save = useSetLandesverbandRecipeSection(lvId, mention);
+  const current = section.lvText ?? section.defaultText;
+  const [text, setText] = useState(current);
+  const [showHistory, setShowHistory] = useState(false);
+  const fieldId = `lv-section-${mention}-${section.key}`;
+  const dirty = text.trim() !== current.trim();
+  const persist = (next: string | null) =>
+    save.mutate(
+      { sectionKey: section.key, text: next },
+      { onSuccess: () => setText(next?.trim() || section.defaultText) }
+    );
+
+  return (
+    <div className="flex flex-col gap-xs rounded-md border border-grey-200 p-sm dark:border-grey-800">
+      <div className="flex flex-wrap items-baseline justify-between gap-xs">
+        <label htmlFor={fieldId} className="text-sm font-semibold">
+          {section.title}
+        </label>
+        <span className="text-xs text-grey-600 dark:text-grey-400">
+          {section.lvText && section.updatedAt
+            ? `Angepasst${section.updatedByName ? ` von ${section.updatedByName}` : ''} am ${formatDate(section.updatedAt)}`
+            : 'Grünerator-Vorlage'}
+        </span>
+      </div>
+      {section.defaultChanged && (
+        <p className="m-0 text-xs text-amber-800 dark:text-amber-300">
+          Die Grünerator-Vorlage für diesen Abschnitt wurde geändert, seit ihr ihn angepasst habt.
+          Vergleicht sie unten mit eurem Text.
+        </p>
+      )}
+      <Textarea
+        id={fieldId}
+        rows={Math.min(14, Math.max(4, Math.ceil(text.length / 90)))}
+        maxLength={LANDESVERBAND_RECIPE_SECTION_MAX}
+        value={text}
+        placeholder={
+          section.defaultText
+            ? undefined
+            : 'Die Vorlage ist hier leer. Beschreibt, was für euren Landesverband gilt – etwa Selbstbezeichnung, Ton oder typische Themen.'
+        }
+        onChange={(e) => setText(e.target.value)}
+      />
+      <div className="flex flex-wrap items-center gap-xs">
+        <Button size="sm" disabled={!dirty || save.isPending} onClick={() => persist(text)}>
+          Speichern
+        </Button>
+        {section.lvText !== null && (
+          <Button variant="ghost" size="sm" disabled={save.isPending} onClick={() => persist(null)}>
+            Auf Vorlage zurücksetzen
+          </Button>
+        )}
+        {history.length > 0 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-expanded={showHistory}
+            onClick={() => setShowHistory(!showHistory)}
+          >
+            Verlauf ({history.length})
+          </Button>
+        )}
+        <span className="ml-auto text-xs text-grey-500">
+          {text.length.toLocaleString('de-DE')} /{' '}
+          {LANDESVERBAND_RECIPE_SECTION_MAX.toLocaleString('de-DE')}
+        </span>
+      </div>
+      {save.isError && <ErrorLine>Speichern hat nicht geklappt.</ErrorLine>}
+      {section.lvText !== null && section.defaultText && (
+        <details className="text-xs">
+          <summary className="cursor-pointer text-grey-600 dark:text-grey-400">
+            Grünerator-Vorlage anzeigen
+          </summary>
+          <p className="m-0 mt-xs whitespace-pre-wrap rounded bg-grey-50 p-xs text-grey-700 dark:bg-grey-900 dark:text-grey-300">
+            {section.defaultText}
+          </p>
+        </details>
+      )}
+      {showHistory && (
+        <ul className="m-0 flex list-none flex-col gap-xs p-0 text-xs">
+          {history.map((entry) => (
+            <li
+              key={entry.createdAt}
+              className="flex items-start justify-between gap-xs border-t border-grey-200 pt-xs dark:border-grey-800"
+            >
+              <span className="text-grey-600 dark:text-grey-400">
+                {formatDate(entry.createdAt)}
+                {entry.byName ? ` · ${entry.byName}` : ''} ·{' '}
+                {entry.text === null ? 'auf Vorlage zurückgesetzt' : `${entry.text.slice(0, 120)}…`}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setText(entry.text ?? section.defaultText)}
+              >
+                Übernehmen
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Die Abschnitte, die der Verband an seinem Rezept selbst pflegt. Was nicht
+ * darin steht (Arbeitsweise, Quellenprüfung, Zitatgeber*innen, Lage), bleibt
+ * Teil der Grünerator-Vorlage. */
+function RecipeSectionsPanel({ lvId, mention, id }: { lvId: string; mention: string; id: string }) {
+  const { data, isPending, isError } = useLandesverbandRecipeSections(lvId, mention);
+  const navigate = useNavigate();
+  const closeSettings = useSettingsDialogStore((s) => s.close);
+
+  return (
+    <div id={id} className="flex flex-col gap-sm pl-[46px]">
+      <p className="m-0 text-xs text-grey-600 dark:text-grey-400">
+        Diese Abschnitte gehören eurem Landesverband: Euer Text ersetzt die Grünerator-Vorlage für
+        alle, die das Rezept nutzen. Arbeitsweise, Quellenprüfung, Zitatgeber*innen und Lage im Land
+        bleiben fest.
+      </p>
+      {isPending && <p className="m-0 text-xs text-grey-500">Lädt …</p>}
+      {isError && <ErrorLine>Abschnitte konnten nicht geladen werden.</ErrorLine>}
+      {data?.sections.map((section) => (
+        <SectionEditor
+          key={`${section.key}:${section.lvText ?? ''}`}
+          lvId={lvId}
+          mention={mention}
+          section={section}
+          history={data.history.filter((entry) => entry.sectionKey === section.key)}
+        />
+      ))}
+      {data && (
+        <div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              closeSettings();
+              void navigate(`/chat?rezept=${encodeURIComponent(mention)}`);
+            }}
+          >
+            Im Chat ausprobieren
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function RecipeRow({ lvId, skill }: { lvId: string; skill: LandesverbandSkillEntry }) {
   const setNote = useSetLandesverbandRecipeNote(lvId);
   const setHidden = useSetLandesverbandSkillHidden(lvId);
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [text, setText] = useState(skill.lvNote ?? '');
   const [audience, setAudience] = useState<LandesverbandAudience>(
     skill.lvNoteAudience ?? 'members'
   );
   const panelId = `lv-note-${skill.mention}`;
+  const sectionsId = `lv-sections-${skill.mention}`;
+  const editable = skill.editableSections ?? 0;
+  const customized = skill.customizedSections ?? 0;
+  const meta = [
+    customized > 0 ? `${customized} von ${editable} Abschnitten angepasst` : null,
+    skill.lvNote
+      ? skill.lvNoteAudience === 'lgs'
+        ? 'Mit Vorgaben · nur Landesgeschäftsstelle'
+        : 'Mit Vorgaben des Landesverbands'
+      : null,
+  ].filter(Boolean);
 
   return (
     <SettingsListRow
       mark={initials(skill.title)}
       name={skill.title}
-      meta={
-        skill.lvNote
-          ? skill.lvNoteAudience === 'lgs'
-            ? 'Mit Vorgaben · nur Landesgeschäftsstelle'
-            : 'Mit Vorgaben des Landesverbands'
-          : `@${skill.mention}`
-      }
+      meta={meta.length > 0 ? meta.join(' · ') : `@${skill.mention}`}
       badge={skill.hiddenForLv ? { label: 'Ausgeblendet', tone: 'neutral' } : undefined}
       actions={
         <>
+          {editable > 0 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-expanded={editing}
+              aria-controls={sectionsId}
+              onClick={() => setEditing(!editing)}
+            >
+              Bearbeiten
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"
@@ -438,6 +625,7 @@ function RecipeRow({ lvId, skill }: { lvId: string; skill: LandesverbandSkillEnt
         </>
       }
     >
+      {editing && <RecipeSectionsPanel lvId={lvId} mention={skill.mention} id={sectionsId} />}
       {open && (
         <form
           id={panelId}
@@ -487,7 +675,7 @@ function RecipesSection({ lvId, lvName }: { lvId: string; lvName: string }) {
   return (
     <SettingsSection
       title={`Rezepte für ${lvName}`}
-      description="Vorgaben ergänzen ein Rezept für alle im Landesverband. Ausgeblendete Rezepte stehen nicht mehr im Marktplatz, lassen sich per @-Erwähnung aber weiter nutzen."
+      description="Eure eigenen Rezepte könnt ihr abschnittsweise selbst bearbeiten. Vorgaben ergänzen ein Rezept für alle im Landesverband. Ausgeblendete Rezepte stehen nicht mehr im Marktplatz, lassen sich per @-Erwähnung aber weiter nutzen."
     >
       {isError && <ErrorLine>Rezepte konnten nicht geladen werden.</ErrorLine>}
       <SettingsList

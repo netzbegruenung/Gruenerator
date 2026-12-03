@@ -22,6 +22,8 @@ import {
   fetchLandesverbandRecipeShares,
   addLandesverbandRecipeShare,
   removeLandesverbandRecipeShare,
+  fetchLandesverbandRecipeSections,
+  setLandesverbandRecipeSection,
 } from '../../../hooks/useLandesverbandAdminTyped';
 import { useAuthStore } from '../../../stores/authStore';
 
@@ -168,6 +170,29 @@ export function useToggleLandesverbandRecipeShare(landesverbandId: string | null
         : removeLandesverbandRecipeShare(landesverbandId!, textFormId),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['landesverband-recipe-shares', landesverbandId] });
+    },
+  });
+}
+
+export function useLandesverbandRecipeSections(landesverbandId: string | null, mention: string) {
+  return useQuery({
+    queryKey: ['landesverband-recipe-sections', landesverbandId, mention],
+    queryFn: () => fetchLandesverbandRecipeSections(landesverbandId!, mention),
+    enabled: Boolean(landesverbandId),
+    staleTime: 10_000,
+  });
+}
+
+export function useSetLandesverbandRecipeSection(landesverbandId: string | null, mention: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ sectionKey, text }: { sectionKey: string; text: string | null }) =>
+      setLandesverbandRecipeSection(landesverbandId!, mention, sectionKey, text),
+    onSuccess: () => {
+      void qc.invalidateQueries({
+        queryKey: ['landesverband-recipe-sections', landesverbandId, mention],
+      });
+      void qc.invalidateQueries({ queryKey: ['landesverband-skills', landesverbandId] });
     },
   });
 }

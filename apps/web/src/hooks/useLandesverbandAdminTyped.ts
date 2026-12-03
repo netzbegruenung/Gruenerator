@@ -153,3 +153,26 @@ export async function removeLandesverbandRecipeShare(
   });
   assertOk(result.status, 'Failed to remove recipe share');
 }
+
+export async function fetchLandesverbandRecipeSections(landesverbandId: string, mention: string) {
+  const result = await getContractsClient().landesverbandAdmin.listRecipeSections({
+    params: { landesverbandId, mention },
+  });
+  if (result.status !== 200) {
+    throw new ApiError(result.status, `Failed to fetch recipe sections (HTTP ${result.status})`);
+  }
+  return result.body.data;
+}
+
+export async function setLandesverbandRecipeSection(
+  landesverbandId: string,
+  mention: string,
+  sectionKey: string,
+  text: string | null
+): Promise<void> {
+  const result = await getContractsClient().landesverbandAdmin.setRecipeSection({
+    params: { landesverbandId, mention, sectionKey },
+    body: { text },
+  });
+  assertOk(result.status, 'Failed to update recipe section');
+}
