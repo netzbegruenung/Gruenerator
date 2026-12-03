@@ -1,7 +1,8 @@
 /**
  * ts-rest contract router for the person's explicit memory (`/api/memory`).
  *
- * Six routes: list, export, create, update, remove, removeAll. The user is
+ * Eight routes: list, export, create, importPreview, import, update, remove,
+ * removeAll. The user is
  * always the authenticated one; auth and the mutation limiter sit on the
  * prefix in routes.ts because createExpressEndpoints registers the handlers
  * straight on `app`.
@@ -10,6 +11,7 @@ import { memoryContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { memoryService, MemoryRejectedError } from '../../services/memory/index.js';
+import { memoryImport, MemoryImportFailedError } from '../../services/memory/memoryImport.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
 import { setContentDisposition } from '../../utils/http/contentDisposition.js';
@@ -96,6 +98,36 @@ export const memoryContractRouter = s.router(memoryContract, {
         return { status: 400 as const, body: { message: error.userMessage } };
       }
       log.error('[memoryContract.create] Error:', error);
+      return { status: 500 as const, body: INTERNAL };
+    }
+  },
+
+  importPreview: async (args) => {
+    try {
+      const body = await memoryImport.preview(getAuthedUser(args.req).id, args.body.text);
+      return { status: 200 as const, body };
+    } catch (error) {
+      if (error instanceof MemoryImportFailedError) {
+        log.warn(`[memoryContract.importPreview] model failed: ${error.message}`);
+        return {
+          status: 502 as const,
+          body: {
+            message:
+              'Der Text konnte gerade nicht ausgewertet werden. Versuch es gleich noch einmal.',
+          },
+        };
+      }
+      log.error('[memoryContract.importPreview] Error:', error);
+      return { status: 500 as const, body: INTERNAL };
+    }
+  },
+
+  import: async (args) => {
+    try {
+      const body = await memoryImport.importEntries(getAuthedUser(args.req).id, args.body.entries);
+      return { status: 200 as const, body };
+    } catch (error) {
+      log.error('[memoryContract.import] Error:', error);
       return { status: 500 as const, body: INTERNAL };
     }
   },

@@ -15,7 +15,12 @@
  * best-effort, because Postgres is the truth and a missing vector only costs
  * retrieval.
  */
-import { MEMORY_TEXT_MAX_CHARS, type MemorySource } from '@gruenerator/contracts';
+import {
+  MEMORY_MAX_ENTRIES,
+  MEMORY_MAX_TOTAL_CHARS,
+  MEMORY_TEXT_MAX_CHARS,
+  type MemorySource,
+} from '@gruenerator/contracts';
 
 import { createLogger } from '../../utils/logger.js';
 
@@ -32,8 +37,8 @@ import type { UserMemoryRow } from '../../database/schema/index.js';
 
 const log = createLogger('MemoryService');
 
-export const MAX_MEMORIES_PER_USER = 60;
-export const MAX_TOTAL_CHARS = 8_000;
+export const MAX_MEMORIES_PER_USER = MEMORY_MAX_ENTRIES;
+export const MAX_TOTAL_CHARS = MEMORY_MAX_TOTAL_CHARS;
 
 /** A rejected write — the message is written for the model AND the person. */
 export class MemoryRejectedError extends Error {
