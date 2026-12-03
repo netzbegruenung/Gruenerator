@@ -222,7 +222,7 @@ function gewaehlteBereiche(eingabe: Eingabe, region: MonitorLocale, land: Monito
   if (eingabe.landesverband) return new Set<Bereich>(['landesverbaende']);
   const alle = new Set<Bereich>(BRIEFING_BEREICHE);
   if (land) alle.delete('x_trends');
-  else alle.delete('landtag');
+  if (!land || landtagCollectionOf(land) === null) alle.delete('landtag');
   if (region === 'at') alle.delete('landesverbaende');
   return alle;
 }
@@ -428,8 +428,8 @@ export function makeBriefingLesenTool(ctx: {
   const isAT = state.userLocale === 'de-AT';
   const laender = monitorLandSchema.options.join(', ');
   return tool({
-    description: `Lage des Tages aus dem Nachrichten-Monitor (stündlich): Themen, Schlagwörter, X-Trends, „Heute wichtig“, Presse über die Grünen${isAT ? '' : ', Landesverbände'}. land = Landesansicht (${laender}); thema/suche = Meldungen der letzten Tage.
-NUTZE WENN nach der aktuellen Lage gefragt wird ("Was ist heute los?", "Was trendet auf X?", "Was schreibt die Presse über die Grünen?") oder ein Text an aktuelle Anlässe anknüpfen soll.
+    description: `Lage des Tages (Nachrichten-Monitor, stündlich): Themen, Schlagwörter, X-Trends, „Heute wichtig“, Presse über die Grünen${isAT ? '' : ', Landesverbände'}. Ohne land bundesweit, land = Landesansicht (${laender}); thema/suche = Meldungen der letzten Tage.
+NUTZE WENN nach der aktuellen Lage${isAT ? '' : ' oder Neuem aus einem Landesverband'} gefragt wird ("Was ist heute los?", "Was trendet auf X?") oder ein Text an Aktuelles anknüpfen soll.
 NICHT für Umfragewerte (umfragen), Recherche darüber hinaus (web_search) oder bloß, weil ein Briefing als Text bestellt wird.`,
     inputSchema: briefingLesenInputSchema,
     execute: async (eingabe) => {
