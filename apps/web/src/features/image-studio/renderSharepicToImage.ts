@@ -121,9 +121,14 @@ const PREPARE_TIMEOUT_MS: Record<RenderQuality, number> = {
  * again; only a reload showed the photo (#5255). Waiting costs the card a
  * longer placeholder, nothing else. The app's render page keeps ten seconds:
  * its attempts have 30 s (see `PREPARE_TIMEOUT_MS`).
+ *
+ * 20 s since the preview loads its photo at 1200px and its tone sample at
+ * 200px instead of the original: the slow first load #5255 measured was the
+ * full-size photo. Lower it only with that capture-and-cache trap in mind — a
+ * capture without its photo stays that way until a reload.
  */
 const CAPTURE_WAIT_MS: Record<RenderQuality, number> = {
-  preview: 30_000,
+  preview: 20_000,
   app: 10_000,
   full: 10_000,
 };
@@ -321,6 +326,23 @@ async function renderCreatorSlide(
   } catch {
     return null;
   }
+}
+
+let preloading: Promise<void> | null = null;
+
+/**
+ * Loads what the first render of a session waits for — the canvas editor
+ * chunk and the brand fonts — while the sharepic is still being drafted.
+ * Idempotent; a failed load is forgotten so the next turn tries again, and the
+ * render itself loads both regardless.
+ */
+export function preloadSharepicRenderer(): Promise<void> {
+  preloading ??= import('@gruenerator/canvas-editor')
+    .then((editor) => editor.ensureFontsReady())
+    .catch(() => {
+      preloading = null;
+    });
+  return preloading;
 }
 
 export function renderSharepicToImage(
