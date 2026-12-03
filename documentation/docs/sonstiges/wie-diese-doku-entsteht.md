@@ -1,4 +1,5 @@
 ---
+sidebar_label: Über diese Doku
 laender: [de, at]
 sidebar_position: 8
 title: Wie diese Doku entsteht
