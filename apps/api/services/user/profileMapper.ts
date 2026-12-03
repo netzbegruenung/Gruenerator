@@ -71,6 +71,7 @@ export function toUserProfile(row: ProfileSelectModel): UserProfile {
     memory_enabled: row.memory_enabled,
     proactive_briefing_enabled: row.proactive_briefing_enabled,
     scheduled_tasks_enabled: row.scheduled_tasks_enabled,
+    memory_auto_enabled: row.memory_auto_enabled,
     panda_enabled: row.panda_enabled,
     sites_unlocked: row.sites_unlocked,
 

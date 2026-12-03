@@ -1123,6 +1123,9 @@ export interface ChatGraphState {
   memoryContext: string | null;
   memories: RenderedMemory[] | null;
   memoryEnabled: boolean;
+  /** „Temporärer Chat": the reason `memoryEnabled` is false, named in the
+   *  honesty note when the person asks to be remembered. */
+  temporaryChat?: boolean;
   /** profiles.scheduled_tasks_enabled — without it no `recurring_tasks` tool and no pin. */
   scheduledTasksEnabled: boolean;
   memoryRetrieveTimeMs: number;
@@ -1655,6 +1658,8 @@ export interface CreateGroupPayload {
 /** Projekt des Chats (`ChatGraphState.project`). */
 export interface ChatProject {
   id: string;
+  /** Name des Projekts — das Werkzeug `memory` nennt ihn dem Modell für die Bestätigung. */
+  name?: string;
   /** Suchbereich: fertige Dateien + indexierte Docs, nach Zugriff geprüft. */
   documentIds: string[];
 }

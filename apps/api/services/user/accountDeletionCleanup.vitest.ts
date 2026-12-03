@@ -1,7 +1,8 @@
 /**
  * Account deletion clears what no FK cascade reaches (#3845, #3850): the
  * sole-owned documents, the user's notebooks in Qdrant with their likes, the
- * user's own likes, and every Nango connection — a token left behind would keep
+ * user's own likes, the memory and chat-recall vectors in Qdrant, and every
+ * Nango connection — a token left behind would keep
  * reading the deleted person's OneDrive/Drive. One failing item never blocks
  * the rest.
  */
@@ -46,6 +47,12 @@ const purgeUserAgent = vi.fn(async (id: string, cutoff: Date | null) => {
 const purgeTextForm = vi.fn(async (id: string, cutoff: Date | null) => {
   effects.push(`purge recipe ${id} ${String(cutoff)}`);
   return true;
+});
+const removeAllMemoryVectors = vi.fn(async (userId: string) => {
+  effects.push(`memory vectors of ${userId}`);
+});
+const deleteThreadRecallPointsForUser = vi.fn(async (userId: string) => {
+  effects.push(`recall points of ${userId}`);
 });
 const reportBackgroundError = vi.fn();
 const env: Record<string, string | undefined> = {};
@@ -97,6 +104,10 @@ vi.mock('../sites/userSiteTrash.js', () => ({
   reassignSitesBeforeAccountDeletion,
   closeSiteRooms,
 }));
+vi.mock('../memory/memoryStore.js', () => ({
+  qdrantMemoryVectors: { removeAll: removeAllMemoryVectors },
+}));
+vi.mock('../chat/threadRecallEmbeddingService.js', () => ({ deleteThreadRecallPointsForUser }));
 vi.mock('../../utils/reportBackgroundError.js', () => ({ reportBackgroundError }));
 const removeUserOriginals = vi.fn(async () => undefined);
 vi.mock('../document-services/documentOriginals.js', () => ({ removeUserOriginals }));
@@ -126,6 +137,8 @@ describe('cleanUpBeforeProfileDelete', () => {
       'likes notebook nb-1',
       'delete notebook nb-2',
       'likes notebook nb-2',
+      'memory vectors of user-1',
+      'recall points of user-1',
       'purge agent a-1 null',
       'purge agent a-2 null',
       'purge recipe r-1 null',
@@ -272,5 +285,24 @@ describe('cleanUpBeforeProfileDelete', () => {
       expect.any(Error),
       expect.objectContaining({ job: 'account-deletion', store: 'document_originals' })
     );
+  });
+
+  it('clears the chat-recall points when the memory vectors fail, and reports both', async () => {
+    removeAllMemoryVectors.mockRejectedValueOnce(new Error('qdrant down'));
+    deleteThreadRecallPointsForUser.mockRejectedValueOnce(new Error('qdrant down'));
+
+    await cleanUpBeforeProfileDelete('user-1');
+
+    expect(deleteThreadRecallPointsForUser).toHaveBeenCalledWith('user-1');
+    expect(reportBackgroundError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'qdrant down' }),
+      expect.objectContaining({ job: 'account-deletion', store: 'user_memories' })
+    );
+    expect(reportBackgroundError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'qdrant down' }),
+      expect.objectContaining({ job: 'account-deletion', store: 'chat_thread_recall' })
+    );
+    expect(effects).toContain('purge agent a-1 null');
+    expect(effects).toContain('nango google c-g');
   });
 });

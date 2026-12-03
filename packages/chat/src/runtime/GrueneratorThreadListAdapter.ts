@@ -1,5 +1,6 @@
 'use client';
 
+import { TEMPORARY_CHAT_TITLE } from '@gruenerator/contracts';
 import {
   getContractsClient,
   isServerRestarting,
@@ -32,6 +33,7 @@ interface ApiThread {
   shared?: boolean;
   readOnly?: boolean | null;
   briefing?: { day: string; unread: boolean } | null;
+  temporary?: boolean;
   createdAt: string;
   updatedAt: string;
   lastMessage?: {
@@ -151,6 +153,15 @@ export function cacheThreadShareMetaForTest(
   tagListeners.forEach((l) => l());
 }
 
+// „Temporärer Chat" threads. The server never lists them, so this is fed only
+// by the one-thread lookups (reload, deep link) and by `initialize`.
+const temporaryThreadCache = new Set<string>();
+
+/** A „Temporärer Chat": not in the history, no memory, deleted after 24 h. */
+export function isThreadTemporary(remoteId: string): boolean {
+  return temporaryThreadCache.has(remoteId);
+}
+
 // Tagesbriefing threads that were not opened yet; drives the "Neu" badge.
 const unreadBriefingCache = new Set<string>();
 
@@ -209,6 +220,7 @@ function forgetThreadCaches(remoteId: string): void {
   threadReadOnlyCache.delete(remoteId);
   threadTeamSharedCache.delete(remoteId);
   unreadBriefingCache.delete(remoteId);
+  temporaryThreadCache.delete(remoteId);
 }
 
 const EMPTY_TAGS: readonly string[] = [];
@@ -343,6 +355,12 @@ function populateThreadCaches(t: ApiThread): boolean {
   if (threadReadOnlyCache.has(t.id) !== readOnly) {
     if (readOnly) threadReadOnlyCache.add(t.id);
     else threadReadOnlyCache.delete(t.id);
+    shareMetaChanged = true;
+  }
+  const temporary = t.temporary === true;
+  if (temporaryThreadCache.has(t.id) !== temporary) {
+    if (temporary) temporaryThreadCache.add(t.id);
+    else temporaryThreadCache.delete(t.id);
     shareMetaChanged = true;
   }
   const briefingUnread = t.briefing?.unread === true;
@@ -528,15 +546,23 @@ export function createGrueneratorThreadListAdapter(
         const groupId =
           pendingGroup && pendingGroup.expiresAt > Date.now() ? pendingGroup.id : null;
         const teamShared = !!groupId && pendingGroup?.teamShared === true;
-        const result = await apiClient.post<{ id: string; slugSuffix?: string | null }>(
-          '/api/chat-service/threads',
-          {
-            agentId: effectiveAgentId,
-            threadType: threadMode,
-            ...(groupId ? { groupId } : {}),
-            ...(teamShared ? { teamShared: true } : {}),
-          }
-        );
+        // A team chat is never temporary (the server refuses the pair).
+        const temporary = state.temporaryDraft && !teamShared;
+        const result = await apiClient.post<{
+          id: string;
+          slugSuffix?: string | null;
+          temporary?: boolean;
+        }>('/api/chat-service/threads', {
+          agentId: effectiveAgentId,
+          threadType: threadMode,
+          ...(groupId ? { groupId } : {}),
+          ...(teamShared ? { teamShared: true } : {}),
+          ...(temporary ? { temporary: true } : {}),
+        });
+        if (result.temporary === true) {
+          temporaryThreadCache.add(result.id);
+          tagListeners.forEach((l) => l());
+        }
         threadTypeCache.set(result.id, threadMode);
         threadAgentCache.set(result.id, effectiveAgentId);
         cacheThreadSlug(result.id, result.slugSuffix);
@@ -665,6 +691,12 @@ export function createGrueneratorThreadListAdapter(
           return;
         }
         titleGeneratedFor.add(remoteId);
+
+        // A „Temporärer Chat" keeps its fixed title; the server generates none.
+        if (temporaryThreadCache.has(remoteId)) {
+          controller.appendText(TEMPORARY_CHAT_TITLE);
+          return;
+        }
 
         // Shown immediately so the sidebar is not blank while the request runs —
         // but deliberately NOT written to the database. Generated titles have

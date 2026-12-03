@@ -15,8 +15,10 @@ vi.mock('../../middleware/requireAiConsent.js', () => ({ requireAiConsent: vi.fn
 vi.mock('../../utils/logger.js', () => ({
   createLogger: () => ({ warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() }),
 }));
+const memoryList = vi.fn(async (..._args: unknown[]): Promise<unknown[]> => []);
 vi.mock('../../services/memory/index.js', () => ({
-  memoryService: { list: vi.fn(async () => []) },
+  // The notebook reads the general scope only (`listApplicable(userId, null)`).
+  memoryService: { listApplicable: (...args: unknown[]) => memoryList(...args) },
 }));
 
 const sent: Array<{ event: string; data: Record<string, unknown> }> = [];
@@ -45,6 +47,7 @@ const createPendingAssistantMessage = vi.fn(async (..._args: unknown[]): Promise
   throw new Error('no placeholder');
 });
 const finalizeAssistantMessage = vi.fn(async (..._args: unknown[]) => true);
+const isThreadTemporary = vi.fn(async (..._args: unknown[]) => false);
 vi.mock('./services/threadPersistenceService.js', () => ({
   getUser: (req: { user?: unknown }) => req.user,
   createThread: (...args: unknown[]) => createThread(...args),
@@ -54,6 +57,7 @@ vi.mock('./services/threadPersistenceService.js', () => ({
   deleteEmptyStreamingRows: vi.fn(async () => {}),
   discardPendingAssistantIfEmpty: vi.fn(async () => {}),
   touchThread: vi.fn(async () => {}),
+  isThreadTemporary: (...args: unknown[]) => isThreadTemporary(...args),
 }));
 vi.mock('./services/pendingAssistantWriter.js', () => ({
   createPendingAssistantWriter: () => ({ onText: vi.fn(), stop: vi.fn(async () => {}) }),
@@ -138,6 +142,8 @@ beforeEach(() => {
   sent.length = 0;
   vi.clearAllMocks();
   canWriteThread.mockResolvedValue(true);
+  isThreadTemporary.mockResolvedValue(false);
+  memoryList.mockResolvedValue([]);
 });
 
 describe('POST /api/chat-service/notebook/stream — answer mode', () => {
@@ -411,5 +417,36 @@ describe('POST /api/chat-service/notebook/stream — resumable turn', () => {
     finalizeAssistantMessage.mockResolvedValueOnce(false);
     await post({});
     expect(createMessage.mock.calls.some((c) => c[1] === 'assistant')).toBe(false);
+  });
+});
+
+describe('POST /api/chat-service/notebook/stream — Temporärer Chat', () => {
+  const memoryOn = { user: { id: 'user-1', locale: 'de-DE', memory_enabled: true } };
+  const instructionsPassed = () =>
+    (handleNotebookStream.mock.calls[0]![0] as Record<string, unknown>).standingInstructions;
+
+  beforeEach(() => {
+    memoryList.mockResolvedValue([{ kind: 'anweisung', text: 'Immer kurz antworten.' }]);
+  });
+
+  it('gives a normal thread the standing instructions', async () => {
+    await post({ threadId: 'own-thread' }, memoryOn);
+    expect(instructionsPassed()).toEqual(['Immer kurz antworten.']);
+    // General entries only: a Projekt-Gedächtnis entry must not reach the notebook.
+    expect(memoryList).toHaveBeenCalledWith(expect.any(String), null);
+  });
+
+  it('gives a temporary thread none', async () => {
+    isThreadTemporary.mockResolvedValue(true);
+    await post({ threadId: 'own-thread' }, memoryOn);
+    expect(isThreadTemporary).toHaveBeenCalledWith('own-thread');
+    expect(memoryList).not.toHaveBeenCalled();
+    expect(instructionsPassed()).toBeUndefined();
+  });
+
+  it('gives none when the flag cannot be read', async () => {
+    isThreadTemporary.mockRejectedValue(new Error('pool down'));
+    await post({ threadId: 'own-thread' }, memoryOn);
+    expect(instructionsPassed()).toBeUndefined();
   });
 });

@@ -6,9 +6,17 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { db, closeGroupCollabRooms } = vi.hoisted(() => ({
-  db: { queryOne: vi.fn(), query: vi.fn() },
+const { db, closeGroupCollabRooms, removeGroupVectors } = vi.hoisted(() => ({
+  db: {
+    queryOne: vi.fn(),
+    query: vi.fn(),
+    transaction: vi.fn(),
+    transactionQueryOne: vi.fn(),
+    transactionQuery: vi.fn(),
+    transactionExec: vi.fn(),
+  },
   closeGroupCollabRooms: vi.fn(),
+  removeGroupVectors: vi.fn(),
 }));
 
 vi.mock('../../database/services/PostgresService.js', () => ({ getPostgresInstance: () => db }));
@@ -18,8 +26,13 @@ vi.mock('../notifications/index.js', async (importOriginal) => ({
   notifyGroupMembers: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('../collab/collabRooms.js', () => ({ closeGroupCollabRooms }));
+vi.mock('../memory/index.js', () => ({ memoryService: { removeGroupVectors } }));
+vi.mock('../sites/userSiteTrash.js', () => ({
+  closeSiteRooms: vi.fn(),
+  removeSiteSideStores: vi.fn(),
+}));
 
-const { trashGroup } = await import('./groupTrash.js');
+const { trashGroup, purgeGroup } = await import('./groupTrash.js');
 
 const GROUP_ID = '550e8400-e29b-41d4-a716-446655440009';
 const CREATOR = 'creator-1';
@@ -63,5 +76,26 @@ describe('trashGroup', () => {
     db.query.mockResolvedValue([]);
     expect(await trashGroup(CREATOR, GROUP_ID)).toBe('not_found');
     expect(closeGroupCollabRooms).not.toHaveBeenCalled();
+  });
+});
+
+describe('purgeGroup', () => {
+  beforeEach(() => {
+    removeGroupVectors.mockReset().mockResolvedValue(undefined);
+    db.transaction.mockReset().mockImplementation(async (fn: (c: unknown) => unknown) => fn({}));
+    db.transactionQuery.mockReset().mockResolvedValue([]);
+    db.transactionExec.mockReset().mockResolvedValue({ changes: 2 });
+  });
+
+  it('räumt nach dem Commit die Gedächtnis-Vektoren des Projekts ab (#5944)', async () => {
+    db.transactionQueryOne.mockReset().mockResolvedValue({ name: 'KV', avatar_url: null });
+    expect(await purgeGroup(GROUP_ID, null)).toBe(true);
+    expect(removeGroupVectors).toHaveBeenCalledWith(GROUP_ID);
+  });
+
+  it('lässt die Vektoren stehen, wenn nichts gelöscht wurde', async () => {
+    db.transactionQueryOne.mockReset().mockResolvedValue(null);
+    expect(await purgeGroup(GROUP_ID, null)).toBe(false);
+    expect(removeGroupVectors).not.toHaveBeenCalled();
   });
 });

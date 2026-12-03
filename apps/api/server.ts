@@ -56,6 +56,7 @@ import { startBoardAgentWorker } from './services/boards/boardAgentWorker.js';
 import { startBoardScheduleWorker } from './services/boards/boardScheduleWorker.js';
 import { startCardDueReminderWorker } from './services/boards/cardDueReminderWorker.js';
 import { startNotebookLinkCleanup } from './services/cleanup/notebookLinkCleanupService.js';
+import { startTemporaryThreadSweeper } from './services/cleanup/temporaryThreadSweeper.js';
 import { startUploadsCleanup } from './services/cleanup/uploadsCleanupService.js';
 import { startCollabSearchIndexWorker } from './services/docs/collabSearchIndex.js';
 import { startDocsIndexRefresh } from './services/docs/docsIndexRefresh.js';
@@ -121,6 +122,7 @@ if (skipCluster) {
   startUploadsCleanup();
   startNotebookLinkCleanup();
   startTrashPurge();
+  startTemporaryThreadSweeper();
   startNotificationCleanup();
   startDeepResearchCleanup();
   startModelLatencyCleanup();
@@ -205,6 +207,7 @@ if (skipCluster) {
   startUploadsCleanup();
   startNotebookLinkCleanup();
   startTrashPurge();
+  startTemporaryThreadSweeper();
   startNotificationCleanup();
   startDeepResearchCleanup();
   startModelLatencyCleanup();

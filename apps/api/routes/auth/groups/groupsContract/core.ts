@@ -28,6 +28,7 @@ import {
 import { trashGroup } from '../../../../services/groups/groupTrash.js';
 import { teamChatShareExistsSql } from '../../../../services/groups/projectThreadScope.js';
 import { SYSTEM_GROUP_FORBIDDEN } from '../../../../services/groups/systemGroup.js';
+import { forgetProjectMemories } from '../../../../services/memory/index.js';
 import {
   createNotification,
   notifyGroupMembers,
@@ -743,6 +744,8 @@ export const coreRoutes = {
       );
       if (result.changes === 0) throw new Error('Mitgliedschaft konnte nicht entfernt werden.');
       void closeGroupCollabRooms(groupId, userId);
+      // Projekt-Gedächtnis: entries are bound to the membership.
+      await forgetProjectMemories(userId, groupId);
 
       const leaverName = (args.req.user as UserProfile | undefined)?.display_name || 'Jemand';
       void notifyGroupMembers({
