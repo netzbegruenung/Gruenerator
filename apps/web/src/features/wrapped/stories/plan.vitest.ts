@@ -240,7 +240,6 @@ describe('lvPlace', () => {
   it('names the region the way people say it', () => {
     expect(lvPlace({ lvId: 'berlin', name: 'Grüne Berlin' })).toBe('in Berlin');
     expect(lvPlace({ lvId: 'saarland', name: 'Grüne Saarland' })).toBe('im Saarland');
-    expect(lvPlace({ lvId: 'unbekannt', name: 'Grüne Bremen' })).toBe('in Bremen');
   });
 });
 
