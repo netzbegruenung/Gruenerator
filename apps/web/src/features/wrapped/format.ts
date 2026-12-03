@@ -2,6 +2,7 @@ import {
   type AdminStatsKind,
   type UserWorksDto,
   WRAPPED_EDITION,
+  type WrappedChatTool,
   type WrappedFormat,
 } from '@gruenerator/contracts';
 
@@ -51,6 +52,45 @@ export const SINCE_NOTE = `Gemessen ${SINCE}, ab da wird die Nutzung erfasst.`;
 
 export const YEAR_NOTE =
   'Chat-Nachrichten und Generator-Texte, Januar bis November. Gelöschtes fehlt.';
+
+export const TOOLS_NOTE =
+  'Jede Chat-Antwort zählt einmal je Art, Januar bis November. Gelöschtes fehlt.';
+
+export const CHAT_TOOL_LABELS: Record<WrappedChatTool, string> = {
+  sharepic: 'Sharepics',
+  bild: 'Bilder',
+  video: 'Reels',
+  websuche: 'Websuche',
+  parteiwissen: 'Grünes Wissen',
+  parlament: 'Parlamente',
+  webseite: 'Webseiten',
+  dokument: 'Dokumente',
+  praesentation: 'Präsentationen',
+  tabelle: 'Tabellen',
+  zusammenfassung: 'Zusammenfassungen',
+  rechnen: 'Rechnen',
+};
+
+/** What the chat did, as a participle phrase: "Der Chat hat … {phrase}". */
+const CHAT_TOOL_PHRASES: Record<WrappedChatTool, string> = {
+  sharepic: 'an Sharepics gearbeitet',
+  bild: 'Bilder gemalt oder bearbeitet',
+  video: 'Reels bearbeitet',
+  websuche: 'im Netz gesucht',
+  parteiwissen: 'in grünem Wissen gesucht',
+  parlament: 'in Parlamenten nachgesehen',
+  webseite: 'Webseiten gelesen',
+  dokument: 'an Dokumenten gearbeitet',
+  praesentation: 'Präsentationen gebaut',
+  tabelle: 'mit Tabellen gearbeitet',
+  zusammenfassung: 'zusammengefasst',
+  rechnen: 'gerechnet',
+};
+
+/** "34-mal an Sharepics gearbeitet", "Einmal gerechnet". */
+export function chatToolTimes(tool: WrappedChatTool, count: number): string {
+  return `${count === 1 ? 'Einmal' : `${formatCount(count)}-mal`} ${CHAT_TOOL_PHRASES[tool]}`;
+}
 
 export const FORMAT_LABELS: Record<WrappedFormat, string> = {
   chat: 'Chat',

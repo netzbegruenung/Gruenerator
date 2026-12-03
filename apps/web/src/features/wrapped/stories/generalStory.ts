@@ -45,6 +45,10 @@ const TEMPLATE: readonly SlideEntry<GeneralData>[] = [
         'intro-formate'
       ),
       'reveal-formate',
+      {
+        when: ({ platform }) => (platform.year?.tools.length ?? 0) > 0,
+        slides: ['info-werkzeuge'],
+      },
     ],
   },
   // Instances without the year figures keep the usage-window slides.
@@ -88,6 +92,7 @@ const TEMPLATE: readonly SlideEntry<GeneralData>[] = [
           // Right after "Jetzt bist du dran" a second transition would be one too many.
           { when: (d) => d.me?.quiz == null && hasMyWorks(d), slides: ['intro-du-typ'] },
           'reveal-du-typ',
+          { when: (d) => (myYear(d)?.tools.length ?? 0) > 0, slides: ['info-du-werkzeuge'] },
           'info-du-serie',
           'intro-du-rhythmus',
           'reveal-du-rhythmus',
