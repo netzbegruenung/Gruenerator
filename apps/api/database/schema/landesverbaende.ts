@@ -1,3 +1,4 @@
+import { type LandesverbandAudience } from '@gruenerator/contracts';
 import { type InferSelectModel } from 'drizzle-orm';
 import {
   boolean,
@@ -115,6 +116,8 @@ export const landesverbandRecipeNotes = pgTable(
       .references(() => landesverbaende.id, { onDelete: 'cascade' }),
     skill_mention: text('skill_mention').notNull(),
     note: text('note').notNull(),
+    // 'members' | 'lgs' — siehe landesverbandAudienceSchema
+    audience: text('audience').$type<LandesverbandAudience>().notNull().default('members'),
     updated_by: uuid('updated_by').references(() => profiles.id, { onDelete: 'set null' }),
     updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -136,6 +139,7 @@ export const landesverbandRecipeShares = pgTable(
     text_form_id: uuid('text_form_id').notNull(),
     shared_by: uuid('shared_by').references(() => profiles.id, { onDelete: 'set null' }),
     source_group_id: uuid('source_group_id'),
+    audience: text('audience').$type<LandesverbandAudience>().notNull().default('members'),
     shared_at: timestamp('shared_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => ({

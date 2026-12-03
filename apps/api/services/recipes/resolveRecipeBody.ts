@@ -121,7 +121,7 @@ async function landesverbandLayerFor(
     const recipeLv = skill ? lvIdForAgentIdentifier(skill.identifier) : null;
     const lvId = recipeLv ?? (userId ? await getProfileLandesverbandId(userId) : null);
     if (!lvId) return null;
-    return await loadLandesverbandRecipeLayer(lvId, mention);
+    return await loadLandesverbandRecipeLayer(lvId, mention, userId);
   } catch (error) {
     log.warn(`[Rezept] LV-Ebene nicht geladen mention=${mention}: ${(error as Error).message}`);
     return null;

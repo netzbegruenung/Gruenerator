@@ -217,6 +217,23 @@ async function loadSharesFor(textFormIds: string[]): Promise<Map<string, TextFor
   return byForm;
 }
 
+/** Erreicht die Person `viewer` (SQL-Parameter) die LV-Freigabe `lrs`?
+ * `members`: alle mit `profiles.landesverband_id` = Verband. `lgs`: nur aktive
+ * Mitglieder des LV-Projekts (`groups.auto_landesverband`), also die
+ * Landesgeschäftsstelle — dieselbe Regel wie bei den Vorgaben in
+ * `services/landesverband/landesverbandContent.ts`. */
+function lvShareReaches(viewer: string): string {
+  return `((lrs.audience = 'members' AND EXISTS (
+            SELECT 1 FROM profiles lp
+             WHERE lp.id = ${viewer}::uuid AND lp.landesverband_id = lrs.landesverband_id
+          )) OR EXISTS (
+            SELECT 1 FROM groups lgs
+             INNER JOIN group_memberships lgm
+                     ON lgm.group_id = lgs.id AND lgm.user_id = ${viewer}::uuid AND lgm.is_active = TRUE
+             WHERE lgs.auto_landesverband = lrs.landesverband_id AND lgs.deleted_at IS NULL
+          ))`;
+}
+
 /**
  * The user's own recipes plus every recipe shared into a group they belong to
  * or with their whole Landesverband (`landesverband_recipe_shares`).
@@ -259,10 +276,9 @@ export async function listTextForms(userId: string): Promise<TextForm[]> {
        FROM user_text_forms tf
        INNER JOIN landesverband_recipe_shares lrs ON lrs.text_form_id = tf.id
        INNER JOIN landesverbaende l ON l.id = lrs.landesverband_id
-       INNER JOIN profiles viewer
-               ON viewer.id = $2::uuid AND viewer.landesverband_id = lrs.landesverband_id
        LEFT JOIN profiles p ON p.id = tf.user_id
       WHERE tf.user_id <> $2::uuid
+        AND ${lvShareReaches('$2')}
         AND tf.share_mode <> 'private'
         AND tf.moderation <> 'removed'
         AND tf.deleted_at IS NULL
@@ -373,8 +389,8 @@ function viewerAudience(locale: string): Exclude<GroupAudience, 'all'> {
  * moderation outcome reaches the Projekte too (#4700); a hidden one stays.
  *
  * A Landesverband share (`landesverband_recipe_shares`, set by an LV-admin)
- * counts as the same kind of share: it reaches everyone whose
- * `profiles.landesverband_id` is that LV, under the same private/removed bar. */
+ * counts as the same kind of share, under the same private/removed bar; whom it
+ * reaches (whole LV or only the LGS) says `lvShareReaches`. */
 const GROUP_SHARE_EXISTS = `(tf.share_mode <> 'private' AND tf.moderation <> 'removed' AND (EXISTS (
           SELECT 1 FROM group_content_shares gcs
            INNER JOIN group_memberships gm
@@ -383,9 +399,7 @@ const GROUP_SHARE_EXISTS = `(tf.share_mode <> 'private' AND tf.moderation <> 're
            WHERE gcs.content_type = $2 AND gcs.content_id = tf.id::text
         ) OR EXISTS (
           SELECT 1 FROM landesverband_recipe_shares lrs
-           INNER JOIN profiles lp
-                   ON lp.id = $1::uuid AND lp.landesverband_id = lrs.landesverband_id
-           WHERE lrs.text_form_id = tf.id
+           WHERE lrs.text_form_id = tf.id AND ${lvShareReaches('$1')}
         )))`;
 
 /** The public disjunct: listed, authenticated, unmoderated — and custom, never a system override.

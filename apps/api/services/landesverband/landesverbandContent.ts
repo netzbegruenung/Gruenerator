@@ -17,7 +17,7 @@
  * Alles hier ist Text Dritter und erreicht den Prompt nur eingefasst
  * (`embedUntrusted('lv_anweisung', …)`).
  */
-import { type TextFormKind } from '@gruenerator/contracts';
+import { type LandesverbandAudience, type TextFormKind } from '@gruenerator/contracts';
 import { and, asc, eq } from 'drizzle-orm';
 
 import {
@@ -127,18 +127,24 @@ export async function replaceLandesverbandSpokespeople(
 
 // ─── Vorgaben je Rezept ─────────────────────────────────────────────────────
 
+export interface LandesverbandRecipeNote {
+  note: string;
+  audience: LandesverbandAudience;
+}
+
 export async function listLandesverbandRecipeNotes(
   landesverbandId: string
-): Promise<Map<string, string>> {
+): Promise<Map<string, LandesverbandRecipeNote>> {
   const db = getDrizzleInstance();
   const rows = await db
     .select({
       mention: landesverbandRecipeNotes.skill_mention,
       note: landesverbandRecipeNotes.note,
+      audience: landesverbandRecipeNotes.audience,
     })
     .from(landesverbandRecipeNotes)
     .where(eq(landesverbandRecipeNotes.landesverband_id, landesverbandId));
-  return new Map(rows.map((row) => [row.mention, row.note]));
+  return new Map(rows.map((row) => [row.mention, { note: row.note, audience: row.audience }]));
 }
 
 /** `null` oder leerer Text löscht die Vorgabe. */
@@ -146,6 +152,7 @@ export async function setLandesverbandRecipeNote(
   landesverbandId: string,
   mention: string,
   note: string | null,
+  audience: LandesverbandAudience,
   updatedBy: string
 ): Promise<void> {
   const db = getDrizzleInstance();
@@ -167,11 +174,12 @@ export async function setLandesverbandRecipeNote(
       landesverband_id: landesverbandId,
       skill_mention: mention,
       note: text,
+      audience,
       updated_by: updatedBy,
     })
     .onConflictDoUpdate({
       target: [landesverbandRecipeNotes.landesverband_id, landesverbandRecipeNotes.skill_mention],
-      set: { note: text, updated_by: updatedBy, updated_at: new Date() },
+      set: { note: text, audience, updated_by: updatedBy, updated_at: new Date() },
     });
 }
 
@@ -183,6 +191,7 @@ export interface LandesverbandRecipeShareEntry {
   mention: string;
   ownerName: string | null;
   sourceGroupName: string | null;
+  audience: LandesverbandAudience;
   sharedAt: string;
 }
 
@@ -203,6 +212,7 @@ interface ShareRow {
   mention: string;
   owner_name: string | null;
   source_group_name: string | null;
+  audience: LandesverbandAudience;
   shared_at: string;
 }
 
@@ -211,7 +221,7 @@ export async function listLandesverbandRecipeShares(
 ): Promise<LandesverbandRecipeShareEntry[]> {
   const rows = await getPostgresInstance().query<ShareRow>(
     `SELECT lrs.text_form_id, tf.title, tf.mention, p.display_name AS owner_name,
-            g.name AS source_group_name, lrs.shared_at
+            g.name AS source_group_name, lrs.audience, lrs.shared_at
        FROM landesverband_recipe_shares lrs
        JOIN user_text_forms tf ON tf.id = lrs.text_form_id AND tf.deleted_at IS NULL
        LEFT JOIN profiles p ON p.id = tf.user_id
@@ -226,6 +236,7 @@ export async function listLandesverbandRecipeShares(
     mention: row.mention,
     ownerName: row.owner_name,
     sourceGroupName: row.source_group_name,
+    audience: row.audience,
     sharedAt: new Date(row.shared_at).toISOString(),
   }));
 }
@@ -286,12 +297,13 @@ export async function listLandesverbandShareCandidates(
 
 export class LandesverbandShareForbiddenError extends Error {}
 
-/** Teilt ein Rezept mit dem ganzen Verband — nur, was `listLandesverbandShareCandidates`
- * dieser Person anbietet, und nichts Privates. */
+/** Teilt ein Rezept mit dem Verband — nur, was `listLandesverbandShareCandidates`
+ * dieser Person anbietet, und nichts Privates. Erneutes Teilen ändert die Reichweite. */
 export async function addLandesverbandRecipeShare(
   landesverbandId: string,
   textFormId: string,
-  userId: string
+  userId: string,
+  audience: LandesverbandAudience
 ): Promise<void> {
   const candidates = await listLandesverbandShareCandidates(userId);
   const candidate = candidates.find((c) => c.textFormId === textFormId);
@@ -304,9 +316,11 @@ export async function addLandesverbandRecipeShare(
       text_form_id: textFormId,
       shared_by: userId,
       source_group_id: candidate.groupId,
+      audience,
     })
-    .onConflictDoNothing({
+    .onConflictDoUpdate({
       target: [landesverbandRecipeShares.landesverband_id, landesverbandRecipeShares.text_form_id],
+      set: { audience },
     });
 }
 
@@ -413,10 +427,29 @@ export function appendLandesverbandNote(
   };
 }
 
-/** Lädt die Ebene für (Verband, Rezept). `null`, wenn es den Verband nicht gibt. */
+/**
+ * Gehört die Person zur Landesgeschäftsstelle dieses Verbands? Gemessen am
+ * LV-Projekt (`groups.auto_landesverband`): automatisch Admin wird dort nur,
+ * wer die LGS-Rolle UND eine bestätigte Mail auf der LV-Domain hat, alle
+ * anderen nur per Einladung. Die selbst eingetragene Rolle allein reicht
+ * nicht. Dieselbe Regel steht als SQL in `textFormRepository.ts`
+ * (`GROUP_SHARE_EXISTS`) für die Reichweite `lgs` der Freigaben.
+ */
+const NOTE_FOR_VIEWER_SQL = `SELECT n.note FROM landesverband_recipe_notes n
+   WHERE n.landesverband_id = $1 AND n.skill_mention = $2
+     AND (n.audience = 'members' OR EXISTS (
+       SELECT 1 FROM groups lg
+         JOIN group_memberships gm
+           ON gm.group_id = lg.id AND gm.user_id = $3::uuid AND gm.is_active = TRUE
+        WHERE lg.auto_landesverband = n.landesverband_id AND lg.deleted_at IS NULL
+     ))`;
+
+/** Lädt die Ebene für (Verband, Rezept, Person). `null`, wenn es den Verband nicht gibt.
+ * Eine Vorgabe mit Reichweite `lgs` kommt nur für die Landesgeschäftsstelle mit. */
 export async function loadLandesverbandRecipeLayer(
   landesverbandId: string,
-  mention: string
+  mention: string,
+  userId: string | null
 ): Promise<LandesverbandRecipeLayer | null> {
   const db = getDrizzleInstance();
   const [lv] = await db
@@ -429,17 +462,13 @@ export async function loadLandesverbandRecipeLayer(
     .from(landesverbaende)
     .where(eq(landesverbaende.id, landesverbandId));
   if (!lv) return null;
-  const [spokespeople, noteRows] = await Promise.all([
+  const [spokespeople, noteRow] = await Promise.all([
     listLandesverbandSpokespeople(landesverbandId),
-    db
-      .select({ note: landesverbandRecipeNotes.note })
-      .from(landesverbandRecipeNotes)
-      .where(
-        and(
-          eq(landesverbandRecipeNotes.landesverband_id, landesverbandId),
-          eq(landesverbandRecipeNotes.skill_mention, mention)
-        )
-      ),
+    getPostgresInstance().queryOne<{ note: string }>(NOTE_FOR_VIEWER_SQL, [
+      landesverbandId,
+      mention,
+      userId,
+    ]),
   ]);
   return {
     landesverbandName: lv.name,
@@ -449,7 +478,7 @@ export async function loadLandesverbandRecipeLayer(
       coalition: lv.coalition,
       inStateParliament: lv.inStateParliament,
     },
-    note: noteRows[0]?.note ?? null,
+    note: noteRow?.note ?? null,
   };
 }
 
