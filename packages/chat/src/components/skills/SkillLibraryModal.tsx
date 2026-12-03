@@ -141,6 +141,7 @@ export function SkillLibraryModal({ open, onClose, onSelect }: SkillLibraryModal
               placeholder="Rezepte durchsuchen…"
               aria-label="Rezepte durchsuchen"
               className="flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-foreground-muted"
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- inside the modal, opened by the user
               autoFocus
             />
           </div>

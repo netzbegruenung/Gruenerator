@@ -1112,6 +1112,8 @@ const BearerConnectDialog = ({
               type="password"
               placeholder="API-Token einfügen"
               value={token}
+
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- token field appears after the user picks a connector
               autoFocus
               onChange={(e) => setToken(e.target.value)}
               onKeyDown={(e) => {

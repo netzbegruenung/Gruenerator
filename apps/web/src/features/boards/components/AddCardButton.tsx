@@ -33,6 +33,8 @@ export const AddCardButton = memo(function AddCardButton({ onAdd }: AddCardButto
           // autoFocus runs during commit, unlike a post-paint effect which the
           // DndContext DragOverlay portal / concurrent rendering can drop —
           // without focus the typed title never registers and Enter is a no-op.
+
+          // eslint-disable-next-line jsx-a11y/no-autofocus -- inline add-card field, opened by the user
           autoFocus
           value={value}
           onChange={(e) => setValue(e.target.value)}

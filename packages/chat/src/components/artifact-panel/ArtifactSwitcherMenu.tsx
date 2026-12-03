@@ -61,6 +61,7 @@ function RenameField({ target, onDone }: { target: ArtifactActionTarget; onDone:
   const [value, setValue] = useState(target.title);
   return (
     <input
+      // eslint-disable-next-line jsx-a11y/no-autofocus -- search inside a menu opened by the user
       autoFocus
       aria-label="Titel"
       value={value}

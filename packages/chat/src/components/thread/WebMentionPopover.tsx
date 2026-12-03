@@ -52,6 +52,7 @@ export function WebMentionPopover({ visible, onSelect, onDismiss }: WebMentionPo
         <input
           type="url"
           inputMode="url"
+          // eslint-disable-next-line jsx-a11y/no-autofocus -- inside a popover opened by the user
           autoFocus
           value={value}
           onChange={(e) => setValue(e.target.value)}
