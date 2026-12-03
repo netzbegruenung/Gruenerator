@@ -774,3 +774,44 @@
     animation: none;
   }
 }
+
+/* Top list (LV topics): numbered like a chart; place one set largest. */
+.wr-ranking {
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+  max-width: 34rem;
+}
+.wr-ranking__row {
+  display: grid;
+  grid-template-columns: 2.25rem 1fr;
+  align-items: baseline;
+  column-gap: 0.75rem;
+  padding: 0.65rem 0;
+  border-top: 2px solid color-mix(in srgb, var(--wr-fg) 20%, var(--wr-bg));
+}
+.wr-ranking__place {
+  grid-row: 1 / span 2;
+  color: var(--wr-fg);
+  font-size: 1.5rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.wr-ranking__name {
+  color: var(--wr-accent);
+  font-size: clamp(1.5rem, 6.5vw, 2.25rem);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+.wr-ranking__row:first-child .wr-ranking__name {
+  color: var(--wr-fg);
+  font-size: clamp(2rem, 9vw, 3.25rem);
+}
+.wr-ranking__detail {
+  grid-column: 2;
+  margin-top: 0.2rem;
+  color: var(--wr-fg);
+  font-size: 0.95rem;
+  font-weight: 500;
+}

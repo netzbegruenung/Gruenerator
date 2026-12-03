@@ -48,6 +48,7 @@ const noWorks = {
 
 const me = (over: Partial<WrappedMe> = {}): WrappedMe => ({
   edition: '2026',
+  firstName: null,
   works: { ...noWorks, chats: 3 },
   usage: null,
   quiz: null,

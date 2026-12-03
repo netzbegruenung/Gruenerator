@@ -1,5 +1,5 @@
 import { useUserProfileStore } from '@gruenerator/chat/stores';
-import { type WrappedMe } from '@gruenerator/contracts';
+import { WRAPPED_EDITION, type WrappedMe } from '@gruenerator/contracts';
 import { landesverbandIdsForRoles } from '@gruenerator/shared/agents';
 import { type ReactNode } from 'react';
 
@@ -10,6 +10,8 @@ import { useQuizGate } from '../engine/useQuizGate';
 import {
   carTrip,
   dayLabel,
+  dayRhythm,
+  daysBetween,
   formatCount,
   formatPercent,
   KIND_LABELS,
@@ -36,6 +38,7 @@ import {
 } from './generalStory';
 
 const HIDDEN_KINDS = new Set(['active_users', 'signups']);
+const USAGE_DAYS = daysBetween(WRAPPED_EDITION.usageFrom, WRAPPED_EDITION.to);
 
 /** Messages and words are not works; they get one sentence under the bars. */
 function conversation(works: WrappedMe['works']): string | null {
@@ -53,6 +56,7 @@ export function GeneralStory({ data }: { data: GeneralData }) {
   const { platform, me, index } = data;
   const usage = platform.usage;
   const messages = platform.works.find((w) => w.kind === 'chat_messages')?.count ?? 0;
+  const named = (text: string) => (me?.firstName ? `${text}, ${me.firstName}` : text);
 
   const ownLv = landesverbandIdsForRoles(roles, locale);
   const links: OutroLink[] = [...index.stories]
@@ -80,15 +84,15 @@ export function GeneralStory({ data }: { data: GeneralData }) {
           <Cover
             slideId={id}
             eyebrow="Grünerator Wrapped 2026"
-            title="Unser Jahr im Grünerator"
-            subtitle="Was wir 2026 gemeinsam geschaffen haben – und wie viel Strom das gekostet hat."
+            title={named('Mach dich bereit')}
+            subtitle="Erst siehst du, was alle zusammen geschafft haben. Dann bist du dran."
           />
         );
       case 'reveal-werke':
         return (
           <>
             <Eyebrow>Januar bis November 2026</Eyebrow>
-            <Display>Das haben wir gemeinsam gemacht</Display>
+            <Display>Das ist 2026 im Grünerator entstanden</Display>
             <Bars
               label="Erstellte Inhalte"
               items={[...platform.works]
@@ -109,13 +113,17 @@ export function GeneralStory({ data }: { data: GeneralData }) {
         return quiz(
           id,
           platform.quizzes.feature,
-          `Welche Funktion wurde ${SINCE} am häufigsten genutzt?`,
+          `Was wurde ${SINCE} am häufigsten genutzt?`,
           featureOption
         );
       case 'reveal-funktionen':
         return (
           <>
-            <Display>Die beliebtesten Funktionen</Display>
+            <Display>
+              {usage?.byFeature[0]
+                ? `Ganz vorn: ${FEATURE_LABELS[usage.byFeature[0].feature]}`
+                : 'Die beliebtesten Funktionen'}
+            </Display>
             <Bars
               label="Anfragen je Funktion"
               items={(usage?.byFeature ?? []).slice(0, 5).map((f) => ({
@@ -131,7 +139,7 @@ export function GeneralStory({ data }: { data: GeneralData }) {
         return (
           usage && (
             <>
-              <Eyebrow>{`Aktivität ${SINCE}`}</Eyebrow>
+              <Eyebrow>Ganz schön viel</Eyebrow>
               <Figures
                 items={[
                   { value: formatCount(usage.requests), label: 'Anfragen' },
@@ -140,7 +148,9 @@ export function GeneralStory({ data }: { data: GeneralData }) {
                   { value: formatCount(usage.searches), label: 'Recherchen' },
                 ]}
               />
-              <Lead>{`Von ${formatCount(usage.activeUsers)} aktiven Personen.`}</Lead>
+              <Lead>
+                {`Von ${formatCount(usage.activeUsers)} Menschen.${me?.usage ? ' Du warst eine davon.' : ''}`}
+              </Lead>
               <SinceNote />
             </>
           )
@@ -149,14 +159,14 @@ export function GeneralStory({ data }: { data: GeneralData }) {
         return quiz(
           id,
           platform.quizzes.energy,
-          `Wie viel Strom haben alle Anfragen ${SINCE} verbraucht?`,
+          `Wie viel Strom haben alle Anfragen ${SINCE} gebraucht?`,
           energyOption
         );
       case 'info-fussabdruck':
         return (
           usage && (
             <>
-              <Display>Der Fußabdruck</Display>
+              <Display>Und das hat es gekostet</Display>
               <Figures
                 items={[
                   { value: formatEnergy(usage.energyWh), label: 'Strom' },
@@ -173,8 +183,8 @@ export function GeneralStory({ data }: { data: GeneralData }) {
         return (
           <>
             <Eyebrow>Jetzt wird’s persönlich</Eyebrow>
-            <Display>Dein Jahr</Display>
-            <Lead>Was du 2026 im Grünerator gemacht hast.</Lead>
+            <Display>{named('Jetzt bist du dran')}</Display>
+            <Lead>Der Grünerator hat mitgezählt.</Lead>
           </>
         );
       case 'reveal-du-werke':
@@ -212,7 +222,6 @@ export function GeneralStory({ data }: { data: GeneralData }) {
         const top = mine.byFeature[0];
         return (
           <>
-            <Eyebrow>{`Deine Nutzung ${SINCE}`}</Eyebrow>
             <Figures
               items={[
                 ...(top
@@ -222,8 +231,11 @@ export function GeneralStory({ data }: { data: GeneralData }) {
                 { value: formatCount(mine.requests), label: 'Anfragen' },
               ]}
             />
+            {dayRhythm(mine.activeDays, USAGE_DAYS) && (
+              <Lead>{dayRhythm(mine.activeDays, USAGE_DAYS)}</Lead>
+            )}
             {mine.busiestDay && (
-              <Lead>{`Dein stärkster Tag: ${dayLabel(mine.busiestDay.day)} mit ${formatCount(mine.busiestDay.requests)} Anfragen.`}</Lead>
+              <Lead>{`Dein stärkster Tag war der ${dayLabel(mine.busiestDay.day)} mit ${formatCount(mine.busiestDay.requests)} Anfragen.`}</Lead>
             )}
             <SinceNote />
           </>
@@ -233,7 +245,7 @@ export function GeneralStory({ data }: { data: GeneralData }) {
         return (
           me?.usage && (
             <>
-              <Display>Dein Fußabdruck</Display>
+              <Display>Und so viel Strom hat das gebraucht</Display>
               <Figures
                 items={[
                   { value: formatEnergy(me.usage.energyWh), label: 'Strom' },
@@ -250,7 +262,7 @@ export function GeneralStory({ data }: { data: GeneralData }) {
           <>
             <Display>Bei dir ist es noch ruhig</Display>
             <Lead>
-              Für dich haben wir noch nichts gezählt. Probier den Grünerator aus, dann steht hier
+              Für dich gibt es noch nichts zu zählen. Probier den Grünerator aus, dann steht hier
               bald dein Jahr.
             </Lead>
           </>
@@ -258,11 +270,12 @@ export function GeneralStory({ data }: { data: GeneralData }) {
       case 'share':
         return (
           <ShareSlide
+            title="Teil dein Jahr"
             cards={[
               {
                 card: generalShareCard(data),
                 filename: 'gruenerator-wrapped-2026.png',
-                label: 'Unser Jahr',
+                label: 'Alle zusammen',
               },
               ...(me && hasPersonalData(data)
                 ? [
@@ -279,11 +292,11 @@ export function GeneralStory({ data }: { data: GeneralData }) {
       case 'outro':
         return (
           <Outro
-            title="Das war unser Jahr"
+            title="Das war dein Jahr im Grünerator"
             lead={
               links.length > 0
-                ? 'Schau dir an, was in den Landesverbänden los war.'
-                : 'Danke fürs Mitmachen.'
+                ? 'Danke, dass du dabei warst. Schau dir an, was in den Landesverbänden los war.'
+                : 'Danke, dass du dabei warst.'
             }
             links={links}
           />

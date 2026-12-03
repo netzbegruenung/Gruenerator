@@ -111,3 +111,32 @@ export function parseCountable(
     suffix,
   };
 }
+
+/** Whole days from `from` to `to` (exclusive), both ISO dates. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+}
+
+const ORDINAL = ['', '', 'zweite', 'dritte', 'vierte', 'fünfte', 'sechste', 'siebte'];
+
+/**
+ * How often someone was there, as a rhythm: "Das ist etwa jeder dritte Tag."
+ * Silent below once a week, where a rhythm says nothing.
+ */
+export function dayRhythm(activeDays: number, windowDays: number): string | null {
+  if (activeDays <= 0 || windowDays <= 0) return null;
+  const every = Math.round(windowDays / activeDays);
+  if (every <= 1) return 'Das ist fast jeder Tag.';
+  const ordinal = ORDINAL[every];
+  return ordinal ? `Das ist etwa jeder ${ordinal} Tag.` : null;
+}
+
+/** Publications per day or week across a window: "Im Schnitt 9 pro Woche." */
+export function publishingPace(count: number, windowDays: number): string | null {
+  if (count <= 0 || windowDays <= 0) return null;
+  const perDay = count / windowDays;
+  if (perDay > 1) return 'Im Schnitt mehr als eine am Tag.';
+  const perWeek = Math.round(perDay * 7);
+  if (perWeek >= 2) return `Im Schnitt ${perWeek} pro Woche.`;
+  return perWeek === 1 ? 'Im Schnitt eine pro Woche.' : null;
+}
