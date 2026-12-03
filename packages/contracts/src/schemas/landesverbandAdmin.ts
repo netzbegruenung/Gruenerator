@@ -37,7 +37,6 @@ export const landesverbandDetailSchema = z.object({
   id: z.string(),
   name: z.string(),
   country: landesverbandCountrySchema,
-  greetingText: z.string().nullable(),
   memberCount: z.number(),
 });
 
@@ -46,9 +45,16 @@ export const landesverbandDetailResponseSchema = z.object({
   data: landesverbandDetailSchema,
 });
 
-export const updateLandesverbandGreetingBodySchema = z.object({
-  greetingText: z.string().max(2000).nullable(),
-});
+/**
+ * Wen eine Vorgabe oder eine LV-weite Freigabe erreicht:
+ * - `members`: alle, deren Profil zu diesem Landesverband gehört
+ *   (`profiles.landesverband_id`, also auch KV/OV im Bundesland)
+ * - `lgs`: nur die Landesgeschäftsstelle — aktive Mitglieder des LV-Projekts
+ *   (`groups.auto_landesverband`), in das nur mit bestätigter LV-Mail oder
+ *   Einladung kommt, wer die Rolle trägt
+ */
+export const landesverbandAudienceSchema = z.enum(['members', 'lgs']);
+export type LandesverbandAudience = z.infer<typeof landesverbandAudienceSchema>;
 
 export const landesverbandSkillEntrySchema = z.object({
   mention: z.string(),
@@ -60,6 +66,7 @@ export const landesverbandSkillEntrySchema = z.object({
   ownedByLv: z.boolean().optional(),
   /** „Vorgaben des Landesverbands" zu diesem Rezept. */
   lvNote: z.string().nullable().optional(),
+  lvNoteAudience: landesverbandAudienceSchema.nullable().optional(),
 });
 
 export const landesverbandSkillsResponseSchema = z.object({
@@ -120,6 +127,7 @@ export const replaceLandesverbandSpokespeopleBodySchema = z.object({
 
 export const setLandesverbandRecipeNoteBodySchema = z.object({
   note: z.string().max(LANDESVERBAND_RECIPE_NOTE_MAX).nullable(),
+  audience: landesverbandAudienceSchema.default('members'),
 });
 
 export const landesverbandRecipeShareSchema = z.object({
@@ -128,6 +136,7 @@ export const landesverbandRecipeShareSchema = z.object({
   mention: z.string(),
   ownerName: z.string().nullable(),
   sourceGroupName: z.string().nullable(),
+  audience: landesverbandAudienceSchema,
   sharedAt: z.string(),
 });
 
@@ -150,6 +159,7 @@ export const landesverbandRecipeSharesResponseSchema = z.object({
 
 export const addLandesverbandRecipeShareBodySchema = z.object({
   textFormId: z.string().uuid(),
+  audience: landesverbandAudienceSchema.default('members'),
 });
 
 export type LandesverbandSituation = z.infer<typeof landesverbandSituationSchema>;

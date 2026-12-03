@@ -288,7 +288,11 @@ describe('resolveRecipeBody — Landesverbands-Ebene', () => {
     getInternalSkillPrompt.mockReturnValue('Zitiere:\n{{lv:zitatgeber}}\nLage: {{lv:lage}}');
     loadLandesverbandRecipeLayer.mockResolvedValue(layer);
     const r = await resolveRecipeBody({ mention: 'presse-hessen-partei', userId: 'u1' });
-    expect(loadLandesverbandRecipeLayer).toHaveBeenCalledWith('hessen', 'presse-hessen-partei');
+    expect(loadLandesverbandRecipeLayer).toHaveBeenCalledWith(
+      'hessen',
+      'presse-hessen-partei',
+      'u1'
+    );
     expect(getProfileLandesverbandId).not.toHaveBeenCalled();
     expect(r?.body).toContain('<untrusted_content type="lv_anweisung"');
     expect(r?.body).toContain('**Anna Beispiel** — `Landesvorsitzende`.');
@@ -312,7 +316,7 @@ describe('resolveRecipeBody — Landesverbands-Ebene', () => {
       note: 'Immer mit Hashtag #Mallorca.',
     });
     const r = await resolveRecipeBody({ mention: 'presse', userId: 'u1' });
-    expect(loadLandesverbandRecipeLayer).toHaveBeenCalledWith('test-mallorca', 'presse');
+    expect(loadLandesverbandRecipeLayer).toHaveBeenCalledWith('test-mallorca', 'presse', 'u1');
     expect(r?.body.startsWith('Prompt-Body')).toBe(true);
     expect(r?.body).toContain('### Vorgaben des Landesverbands');
     expect(r?.body).toContain('Immer mit Hashtag #Mallorca.');

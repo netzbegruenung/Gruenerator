@@ -14,7 +14,6 @@ import {
   landesverbandAdminSuccessResponseSchema,
   myLandesverbandScopesResponseSchema,
   landesverbandDetailResponseSchema,
-  updateLandesverbandGreetingBodySchema,
   landesverbandSkillsResponseSchema,
   setLandesverbandSkillHiddenBodySchema,
   landesverbandUsersResponseSchema,
@@ -54,20 +53,6 @@ export const landesverbandAdminContract = c.router(
         500: landesverbandAdminErrorResponseSchema,
       },
       summary: 'Landesverband master data + member count (LV-admin)',
-    },
-
-    /** PATCH /api/auth/admin/landesverband/:landesverbandId/greeting */
-    updateGreeting: {
-      method: 'PATCH',
-      path: '/api/auth/admin/landesverband/:landesverbandId/greeting',
-      body: updateLandesverbandGreetingBodySchema,
-      responses: {
-        200: landesverbandAdminSuccessResponseSchema,
-        401: landesverbandAdminErrorResponseSchema,
-        403: landesverbandAdminErrorResponseSchema,
-        500: landesverbandAdminErrorResponseSchema,
-      },
-      summary: 'Update the Landesverband greeting text (LV-admin)',
     },
 
     /** GET /api/auth/admin/landesverband/:landesverbandId/skills */

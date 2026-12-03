@@ -24,11 +24,16 @@ ALTER TABLE landesverbaende ADD COLUMN IF NOT EXISTS head_of_government TEXT;
 ALTER TABLE landesverbaende ADD COLUMN IF NOT EXISTS coalition TEXT;
 ALTER TABLE landesverbaende ADD COLUMN IF NOT EXISTS in_state_parliament BOOLEAN;
 
+-- Reichweite einer Vorgabe bzw. Freigabe:
+--   'members' = alle mit profiles.landesverband_id = Verband
+--   'lgs'     = nur aktive Mitglieder des LV-Projekts (groups.auto_landesverband),
+--               also die Landesgeschäftsstelle mit bestätigter LV-Mail
 -- Vorgaben je Rezept, angehängt an den Rezeptrumpf.
 CREATE TABLE IF NOT EXISTS landesverband_recipe_notes (
   landesverband_id  TEXT NOT NULL REFERENCES landesverbaende(id) ON DELETE CASCADE,
   skill_mention     TEXT NOT NULL,
   note              TEXT NOT NULL,
+  audience          TEXT NOT NULL DEFAULT 'members' CHECK (audience IN ('members', 'lgs')),
   updated_by        UUID REFERENCES profiles(id) ON DELETE SET NULL,
   updated_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (landesverband_id, skill_mention)
@@ -41,9 +46,11 @@ CREATE TABLE IF NOT EXISTS landesverband_recipe_shares (
   text_form_id      UUID NOT NULL REFERENCES user_text_forms(id) ON DELETE CASCADE,
   shared_by         UUID REFERENCES profiles(id) ON DELETE SET NULL,
   source_group_id   UUID REFERENCES groups(id) ON DELETE SET NULL,
+  audience          TEXT NOT NULL DEFAULT 'members' CHECK (audience IN ('members', 'lgs')),
   shared_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (landesverband_id, text_form_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_landesverband_recipe_shares_form
   ON landesverband_recipe_shares(text_form_id);
+
