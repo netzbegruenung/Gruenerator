@@ -62,6 +62,8 @@ const BOUNDARY_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ['bundestag', 'abgeordnetenwatch'],
   ['bundestag_reden', 'parlament_lesen'],
   ['notebooks', 'notebook_quellen'],
+  ['briefing_lesen', 'umfragen'],
+  ['briefing_lesen', 'web_search'],
 ];
 
 /** Begriffe, die in modellseitigen Texten nichts mehr verloren haben (CLAUDE.md, Sprachregelungen). */

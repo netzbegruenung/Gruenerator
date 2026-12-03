@@ -395,6 +395,13 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     accent: 'retrieval',
     queryKeys: ['topic', 'bundesland'],
   },
+  briefing_lesen: {
+    label: 'Briefing gelesen',
+    activeLabel: 'Lese das Briefing',
+    iconKey: 'globe',
+    accent: 'retrieval',
+    queryKeys: ['suche', 'thema', 'land', 'landesverband'],
+  },
   abgeordnetenwatch: {
     label: 'Abgeordnetenwatch',
     activeLabel: 'Frage Abgeordnetenwatch ab',
