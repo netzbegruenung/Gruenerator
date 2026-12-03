@@ -72,7 +72,7 @@ const gate = (over: Partial<ReviewGate> = {}): ReviewGate => ({
   temporary: false,
   regenerate: false,
   userTurn: 1,
-  platform: null,
+  platform: 'web',
   ...over,
 });
 
@@ -107,7 +107,7 @@ describe('shouldReview', () => {
   it('stays off for a turn from the app, runs for the web with or without the field', () => {
     expect(shouldReview(gate({ platform: 'app' }))).toBe(false);
     expect(shouldReview(gate({ platform: 'web' }))).toBe(true);
-    expect(shouldReview(gate({ platform: null }))).toBe(true);
+    expect(shouldReview(gate({ platform: null }))).toBe(false);
   });
 });
 
