@@ -17,7 +17,11 @@
  * that actually need it (download, studio, gallery thumbnails).
  */
 
-import { parseSharepicChatProps, type SharepicChatProps } from '@gruenerator/contracts';
+import {
+  parseSharepicChatProps,
+  shareCanvasPreviewUrl,
+  type SharepicChatProps,
+} from '@gruenerator/contracts';
 import * as Sentry from '@sentry/react';
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -26,7 +30,7 @@ import { composeCreatorSharepic, sharepicPhotoSrc } from './freitext/composeForR
 import { createSerialQueue } from './serialRenderQueue';
 import { webCanvasImageUrls } from './webCanvasImageUrls';
 
-import type { CanvasConfigId } from '@gruenerator/canvas-editor';
+import type { CanvasConfigId, CanvasImageUrlService } from '@gruenerator/canvas-editor';
 import type { Root } from 'react-dom/client';
 
 /**
@@ -40,6 +44,27 @@ import type { Root } from 'react-dom/client';
  * default. The chips are the same image scaled down by CSS.
  */
 const PREVIEW_PIXEL_RATIO = 0.7;
+
+/**
+ * The image tier a chat preview loads its photos at. The capture keeps 840px
+ * of width, so 1200 carries every pixel it uses at about a third of the bytes
+ * of the editor's 2160 tier. The capture waits for the photo, and on a slow
+ * line that download is what ran it into its deadline: the sharepic came out
+ * without its photo.
+ */
+const PREVIEW_IMAGE_WIDTH = 1200;
+
+/**
+ * The editor's image URLs, sized for a preview capture. `canvasImageSourceUrl`
+ * budgets a box against `previewWidth` at its export ratio of 2; scaled by the
+ * preview's own ratio, a box gets the original only when the capture really
+ * needs more than 1200px of it (a photo zoomed far into its frame).
+ */
+const previewImageUrls: CanvasImageUrlService = {
+  ...webCanvasImageUrls,
+  previewWidth: Math.floor((PREVIEW_IMAGE_WIDTH * 2) / PREVIEW_PIXEL_RATIO),
+  previewUrl: (url) => shareCanvasPreviewUrl(url, PREVIEW_IMAGE_WIDTH) ?? url,
+};
 
 /**
  * Export scale, and the default: every path whose pixels outlive the view that
@@ -96,9 +121,14 @@ const PREPARE_TIMEOUT_MS: Record<RenderQuality, number> = {
  * again; only a reload showed the photo (#5255). Waiting costs the card a
  * longer placeholder, nothing else. The app's render page keeps ten seconds:
  * its attempts have 30 s (see `PREPARE_TIMEOUT_MS`).
+ *
+ * 20 s since the preview loads its photo at 1200px and its tone sample at
+ * 200px instead of the original: the slow first load #5255 measured was the
+ * full-size photo. Lower it only with that capture-and-cache trap in mind — a
+ * capture without its photo stays that way until a reload.
  */
 const CAPTURE_WAIT_MS: Record<RenderQuality, number> = {
-  preview: 30_000,
+  preview: 20_000,
   app: 10_000,
   full: 10_000,
 };
@@ -176,7 +206,11 @@ function runRender(
         // A root of its own inherits no context: the editor's image URLs come along.
         createElement(
           CanvasEditorProvider,
-          { services: { imageUrls: webCanvasImageUrls } },
+          {
+            services: {
+              imageUrls: quality === 'preview' ? previewImageUrls : webCanvasImageUrls,
+            },
+          },
           createElement(StandaloneCanvas, {
             configId: canvasType as CanvasConfigId,
             ...(formatId ? { formatId } : {}),
@@ -292,6 +326,23 @@ async function renderCreatorSlide(
   } catch {
     return null;
   }
+}
+
+let preloading: Promise<void> | null = null;
+
+/**
+ * Loads what the first render of a session waits for — the canvas editor
+ * chunk and the brand fonts — while the sharepic is still being drafted.
+ * Idempotent; a failed load is forgotten so the next turn tries again, and the
+ * render itself loads both regardless.
+ */
+export function preloadSharepicRenderer(): Promise<void> {
+  preloading ??= import('@gruenerator/canvas-editor')
+    .then((editor) => editor.ensureFontsReady())
+    .catch(() => {
+      preloading = null;
+    });
+  return preloading;
 }
 
 export function renderSharepicToImage(

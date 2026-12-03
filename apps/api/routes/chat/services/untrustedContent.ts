@@ -28,6 +28,9 @@ export type UntrustedKind =
   | 'nutzer_anweisung'
   /** Anweisungen der Projekt-Admins (group_instructions) — Text Dritter. */
   | 'projekt_anweisung'
+  /** Was LV-Admins pflegen: Vorgaben je Rezept, Zitatgeber*innen, Lage im
+   *  Land (landesverband_recipe_notes / _spokespeople) — Text Dritter. */
+  | 'lv_anweisung'
   /** Titel der ins Projekt geteilten Dokumente — von Mitgliedern gesetzt. */
   | 'projekt_dokumente'
   | 'gedaechtnis'

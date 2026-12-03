@@ -39,6 +39,8 @@ export const TAB_NOTES: TabNote[] = [
       'Die Sprachwahl entscheidet nicht nur über Wortwahl, sondern auch über Inhalte: Mit „Deutsch (Österreich)" bekommst du österreichische Quellen und Begriffe statt deutscher.',
       '**Animationen reduzieren** und **Transparenz reduzieren** (Gruppe „Bedienungshilfen") schalten dekorative Bewegung bzw. durchscheinende Flächen und Unschärfe ab — hilfreich bei Reizempfindlichkeit oder auf schwächerer Hardware. Sie folgen zunächst den Vorgaben deines Betriebssystems, gelten auf allen Geräten, an denen du angemeldet bist, und greifen sofort.',
       'Der Link **/settings/barrierefreiheit** führt weiterhin hierher — bis zum 28.08.2026 war das ein eigener Bereich, danach die untere Hälfte von „Datenschutz".',
+
+      '**Tagesbriefing im Chat** (Gruppe „Funktionen") entscheidet, ob dir der Grünerator beim ersten Besuch des Tages zuerst schreibt. Es ist aus, bis du es einschaltest, und braucht deine Einwilligung in die KI-Verarbeitung. Das Briefing erscheint als neuer Chat in der Seitenleiste; eines, auf das du nicht geantwortet hast, wird am nächsten Tag durch das neue ersetzt. Der Link **/settings/tagesbriefing** führt hierher.',
     ],
   },
   {
@@ -65,10 +67,13 @@ export const TAB_NOTES: TabNote[] = [
   {
     tab: 'datenschutz',
     intro:
-      'Die beiden Einwilligungen, die der Grünerator von dir einholt: Beide gelten mit Wirkung für die Zukunft und lassen sich jederzeit zurücknehmen — was bereits verarbeitet wurde, bleibt davon unberührt.',
+      'Die beiden Einwilligungen, die der Grünerator von dir einholt, und unter „Deine Daten" alles, was du über deine gespeicherten Inhalte wissen und mitnehmen willst. Die Einwilligungen gelten mit Wirkung für die Zukunft und lassen sich jederzeit zurücknehmen — was bereits verarbeitet wurde, bleibt davon unberührt.',
     extras: [
       '**Reichweitenmessung** steuert die anonyme Statistik mit Umami, die wir auf eigenen Servern in der EU betreiben. Ohne deine Zustimmung wird das Skript gar nicht erst geladen; der Schalter gilt für den Browser, in dem du ihn umlegst.',
       '**Einwilligung in die KI-Verarbeitung** ist die ausdrückliche Einwilligung nach Art. 9 DSGVO: Weil über den Grünerator politische Inhalte entstehen, können sich aus deinen Eingaben politische Meinungen ergeben. Nimmst du sie zurück, fragen wir beim nächsten Aufruf der KI-Funktionen erneut.',
+      '**Daten exportieren** lädt deine Chats, Erinnerungen, Dokumente, Agents, Rezepte, Vorlagen, Freigaben und deine Nutzung als ZIP herunter (Art. 15 und 20 DSGVO). Bilder, Videos und Audios stehen darin als Liste; die Dateien selbst lädst du in der Mediathek herunter.',
+      '**Geteilte Inhalte** zeigt alles, was du per Link oder öffentlich teilst — Chats, Dokumente, Explainables, Notebooks, Datei-Transfers, Websites, Agents, Rezepte und Vorlagen — und beendet jede Freigabe mit einem Klick. Was du in Projekten teilst, siehst du im jeweiligen Projekt.',
+      '**Hochgeladene Dateien** listet die Dateien, die du in Chats angehängt hast. Löschst du eine, verschwinden die Datei und ihr ausgelesener Text; Antworten, die der Grünerator schon daraus geschrieben hat, bleiben im Chat stehen.',
     ],
   },
   {
@@ -109,15 +114,6 @@ export const TAB_NOTES: TabNote[] = [
     ],
   },
   {
-    tab: 'tagesbriefing',
-    intro:
-      'Ob dir der Grünerator beim ersten Besuch des Tages zuerst schreibt. Das Tagesbriefing ist aus, bis du es einschaltest, und braucht deine Einwilligung in die KI-Verarbeitung.',
-    extras: [
-      'Es erscheint als neuer Chat in der Seitenleiste: deine offenen Aufgaben aus den Boards, Schlagzeilen aus Partei und Welt mit Quelle, ein Rückblick auf deine Arbeit und zwei bis vier Ideen für heute.',
-      'Ein Briefing, auf das du nicht geantwortet hast, wird am nächsten Tag durch das neue ersetzt.',
-    ],
-  },
-  {
     tab: 'benachrichtigungen',
     intro:
       'Worüber und wie du informiert wirst. Am einfachsten wählst du eine der drei Stufen; wer es genauer mag, schaltet jede Meldungsart einzeln pro Kanal.',
@@ -125,7 +121,13 @@ export const TAB_NOTES: TabNote[] = [
   {
     tab: 'wolke',
     intro:
-      'Die Verbindung zur Grünen Wolke (Nextcloud). Über einen Freigabe-Link liest der Grünerator die Dateien eines Ordners — im Chat per Erwähnung, in Notebooks und im Docs-Editor. Er liest nur, er schreibt nichts zurück. Ein Assistent führt durch die Einrichtung.',
+      'Die Verbindung zur Grünen Wolke (Nextcloud) und die Grünen Tools, die der Grünerator für dich bedient. Über einen Freigabe-Link liest der Grünerator die Dateien eines Ordners — im Chat per Erwähnung, in Notebooks und im Docs-Editor. Er liest nur, er schreibt nichts zurück. Ein Assistent führt durch die Einrichtung.',
+    extras: [
+      '**Antragsgrün** (experimentell): die Seiten, die der Grünerator für dich auf antragsgruen.de angelegt hat. Solange er dort Admin ist, kann er im Chat Anträge einreichen und die Tagesordnung pflegen — jeweils erst, wenn du bestätigst. Der Abschnitt erscheint nur, wo der Grünerator Antragsgrün-Seiten anlegen kann oder du schon eine hast.',
+      'Antragsgrün lässt den Grünerator sich nicht selbst austragen. **Zugriff entziehen** zeigt, welches Konto du in der Personenverwaltung deiner Seite entfernst, und prüft danach, ob der Zugriff weg ist. **Aus der Liste entfernen** löscht nur unseren Eintrag: Der Grünerator speichert danach nichts mehr über die Seite, die Seite selbst bleibt bestehen.',
+      '**Umfragen** (experimentell): die Umfragen und Terminfindungen, die der Grünerator für dich auf nuudel.digitalcourage.de angelegt hat. Im Chat kann er ihr Ergebnis lesen und sie nach deiner Freigabe ändern oder löschen. **Öffnen** führt zur Umfrage, wie die Teilnehmenden sie sehen; **Verwalten** zur Admin-Seite bei nuudel.',
+      'Bei Umfragen löscht **Aus der Liste entfernen** ebenfalls nur unseren Eintrag: Der Grünerator vergisst den Admin-Link, die Umfrage bleibt bei nuudel bestehen, bis sie abläuft.',
+    ],
   },
   {
     tab: 'websites',
@@ -134,25 +136,6 @@ export const TAB_NOTES: TabNote[] = [
     extras: [
       'Funktioniert mit WordPress-Websites, deren REST-Schnittstelle öffentlich erreichbar ist.',
       'Die Kategorien der Website werden einmal abgefragt und stehen danach überall zur Auswahl.',
-    ],
-  },
-  {
-    tab: 'antragsgruen',
-    intro:
-      'Die Antragsgrün-Seiten, die der Grünerator für dich auf antragsgruen.de angelegt hat (experimentell). Solange er dort Admin ist, kann er im Chat Anträge einreichen und die Tagesordnung pflegen — jeweils erst, wenn du bestätigst.',
-    extras: [
-      'Der Bereich erscheint nur, wo der Grünerator Antragsgrün-Seiten anlegen kann oder du schon eine hast.',
-      'Antragsgrün lässt den Grünerator sich nicht selbst austragen. **Zugriff entziehen** zeigt, welches Konto du in der Personenverwaltung deiner Seite entfernst, und prüft danach, ob der Zugriff weg ist.',
-      '**Aus der Liste entfernen** löscht nur unseren Eintrag: Der Grünerator speichert danach nichts mehr über die Seite, die Seite selbst bleibt bestehen.',
-    ],
-  },
-  {
-    tab: 'nuudel',
-    intro:
-      'Die Umfragen und Terminfindungen, die der Grünerator für dich auf nuudel.digitalcourage.de angelegt hat (experimentell). Im Chat kann er ihr Ergebnis lesen, zum Beispiel welcher Termin am besten passt, und sie nach deiner Freigabe ändern oder löschen.',
-    extras: [
-      '**Öffnen** führt zur Umfrage, wie die Teilnehmenden sie sehen; **Verwalten** zur Admin-Seite bei nuudel, auf der du die Umfrage bearbeitest, exportierst oder löschst.',
-      '**Aus der Liste entfernen** löscht nur unseren Eintrag: Der Grünerator vergisst den Admin-Link, die Umfrage bleibt bei nuudel bestehen, bis sie abläuft.',
     ],
   },
   {

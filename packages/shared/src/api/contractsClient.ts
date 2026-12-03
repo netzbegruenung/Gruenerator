@@ -37,7 +37,11 @@ import type * as ContractsModule from '@gruenerator/contracts';
  * set manually and pass responseType:'blob' to axios for matches. Without
  * this, axios would try to JSON-parse the binary body and corrupt it.
  */
-const BINARY_RESPONSE_PATHS = new Set<string>(['/api/exports/docx', '/api/exports/pdf']);
+const BINARY_RESPONSE_PATHS = new Set<string>([
+  '/api/exports/docx',
+  '/api/exports/pdf',
+  '/api/privacy/export',
+]);
 
 /**
  * Strip the leading `/api` from a contract path so it's relative to the
@@ -271,6 +275,7 @@ const NAMESPACES = {
   chatThreadSharing: { contract: 'chatThreadSharingContract', opts: 'plain' },
   notifications: { contract: 'notificationsContract', opts: 'plain' },
   memory: { contract: 'memoryContract', opts: 'plain' },
+  privacy: { contract: 'privacyContract', opts: 'plain' },
   email: { contract: 'emailContract', opts: 'plain' },
   feedback: { contract: 'feedbackContract', opts: 'plain' },
   newsletter: { contract: 'newsletterContract', opts: 'plain' },

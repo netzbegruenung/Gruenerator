@@ -945,8 +945,8 @@ export async function handleSharepicEdit(args: HandleSharepicEditArgs): Promise<
       await finishWithText(
         args,
         `Welche Variante soll ich bearbeiten? Hier gibt es ${options}. ` +
-          'Schreib mir zum Beispiel „Variante 2: <deine Änderung>" — oder aktiviere auf der ' +
-          'gewünschten Karte „Im Chat bearbeiten" und schick mir die Änderung noch einmal.'
+          'Schreib mir zum Beispiel „Variante 2: <deine Änderung>" — oder öffne die ' +
+          'gewünschte Karte mit „Bearbeiten" und schick mir die Änderung noch einmal.'
       );
       return true;
     }
