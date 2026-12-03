@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { downloadShareImage, renderShareImageWhenReady, shareImage } from '../share/share-canvas';
 import { type ShareCard } from '../share/share-kit';
@@ -46,15 +46,43 @@ function CardPreview({ card, filename }: { card: ShareCard; filename: string }) 
   );
 }
 
-export function ShareSlide({ cards }: { cards: { card: ShareCard; filename: string }[] }) {
+export interface ShareChoice {
+  card: ShareCard;
+  filename: string;
+  /** Names the card in the switch when there is more than one. */
+  label: string;
+}
+
+/**
+ * One card at a time: two stacked previews do not fit a phone screen and slid
+ * under the navigation. With several cards a switch picks one; the last card
+ * (the personal one, when there is one) is shown first.
+ */
+export function ShareSlide({ cards }: { cards: ShareChoice[] }) {
+  const [picked, setPicked] = useState(cards.length - 1);
+  const current = cards[Math.min(picked, cards.length - 1)];
+  if (!current) return null;
   return (
     <>
       <Display>Zum Teilen</Display>
       <Lead>Speichere das Bild oder teile es direkt.</Lead>
+      {cards.length > 1 && (
+        <div className="wr-switch" role="group" aria-label="Welches Bild?">
+          {cards.map((choice, index) => (
+            <button
+              key={choice.filename}
+              type="button"
+              className="wr-switch__option"
+              aria-pressed={index === picked}
+              onClick={() => setPicked(index)}
+            >
+              {choice.label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="wr-share">
-        {cards.map(({ card, filename }) => (
-          <CardPreview key={filename} card={card} filename={filename} />
-        ))}
+        <CardPreview key={current.filename} card={current.card} filename={current.filename} />
       </div>
     </>
   );

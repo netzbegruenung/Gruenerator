@@ -4,6 +4,7 @@ import {
   type WrappedLv,
 } from '@gruenerator/contracts';
 import { LANDESVERBAENDE } from '@gruenerator/shared/agents';
+import { overviewNounCase } from '@gruenerator/shared/notebooks';
 
 import { TOPIC_CONFIG } from '../../monitor/topicConfig';
 import { getNotebookById } from '../../notebook/config/notebooksConfig';
@@ -56,7 +57,7 @@ export const topicName = (topic: TopicCategory): string => TOPIC_CONFIG[topic].n
 export const monthOption = (option: string | number): string => monthLabel(String(option));
 export const topicOption = (option: string | number): string =>
   option in TOPIC_CONFIG ? topicName(option as TopicCategory) : String(option);
-export const wordOption = (option: string | number): string => String(option);
+export const wordOption = (option: string | number): string => overviewNounCase(String(option));
 
 /** Path of the notebook overview of this Landesverband, or `null` without a notebook. */
 export function lvNotebookPath(lvId: string): string | null {

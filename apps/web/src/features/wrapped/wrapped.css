@@ -327,6 +327,11 @@
   background: #8a2d2d;
   color: #ffffff;
 }
+/* On the result colours the dark letter disc would vanish. */
+.wr-choice:is([data-status='correct'], [data-status='wrong']) .wr-choice__letter {
+  background: var(--wr-sand);
+  color: var(--wr-ink);
+}
 .wr-choice[data-status='other'] {
   background: var(--wr-sand);
   color: #285040;
@@ -405,7 +410,8 @@
   position: relative;
   width: 100%;
   border-radius: 0.4rem 0.4rem 0 0;
-  background: var(--wr-muted);
+  /* Quiet bars, so the strongest month (full accent) stands out. */
+  background: color-mix(in srgb, var(--wr-accent) 45%, var(--wr-bg));
 }
 .wr-months__count {
   position: absolute;
@@ -430,6 +436,9 @@
   list-style: none;
 }
 .wr-words__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
   padding: 0.35rem 0.9rem;
   border: 2px solid var(--wr-accent);
   border-radius: 999px;
@@ -485,10 +494,36 @@
   gap: 0.75rem;
 }
 .wr-share__canvas {
-  width: min(16rem, 60vw);
+  width: min(18rem, 70vw);
   aspect-ratio: 1080 / 1350;
   border-radius: 0.75rem;
   background: var(--wr-ink);
+}
+/* Picks one share card when there are several. */
+.wr-switch {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 2px solid var(--wr-btn-bg);
+  border-radius: 999px;
+}
+.wr-switch__option {
+  padding: 0.4rem 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--wr-fg);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.wr-switch__option[aria-pressed='true'] {
+  background: var(--wr-btn-bg);
+  color: var(--wr-btn-fg);
+}
+.wr-switch__option:focus-visible {
+  outline: 3px solid var(--wr-accent);
+  outline-offset: 2px;
 }
 .wr-share__actions {
   display: flex;

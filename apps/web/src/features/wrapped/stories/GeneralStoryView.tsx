@@ -1,4 +1,5 @@
 import { useUserProfileStore } from '@gruenerator/chat/stores';
+import { type WrappedMe } from '@gruenerator/contracts';
 import { landesverbandIdsForRoles } from '@gruenerator/shared/agents';
 import { type ReactNode } from 'react';
 
@@ -7,17 +8,19 @@ import { ScrollContainer } from '../engine/ScrollContainer';
 import { SlideSection } from '../engine/SlideSection';
 import { useQuizGate } from '../engine/useQuizGate';
 import {
+  carTrip,
   dayLabel,
   formatCount,
   formatPercent,
   KIND_LABELS,
+  NOT_A_WORK,
   SINCE,
   USER_WORK_LABELS,
 } from '../format';
 import { Bars } from '../slides/Bars';
 import { Cover } from '../slides/Cover';
 import { Outro, type OutroLink } from '../slides/Outro';
-import { BigNumber, Display, Eyebrow, Lead, SinceNote, WorksNote } from '../slides/parts';
+import { BigNumber, Display, Eyebrow, Lead, Note, SinceNote, WorksNote } from '../slides/parts';
 import { QuizSlide } from '../slides/QuizSlide';
 import { ShareSlide } from '../slides/ShareSlide';
 
@@ -34,12 +37,22 @@ import {
 
 const HIDDEN_KINDS = new Set(['active_users', 'signups']);
 
+/** Messages and words are not works; they get one sentence under the bars. */
+function conversation(works: WrappedMe['works']): string | null {
+  const parts = [
+    works.user_messages > 0 && `${formatCount(works.user_messages)} Nachrichten von dir`,
+    works.assistant_words > 0 && `${formatCount(works.assistant_words)} Wörter vom Grünerator`,
+  ].filter(Boolean);
+  return parts.length > 0 ? `Dazu ${parts.join(' und ')}.` : null;
+}
+
 export function GeneralStory({ data }: { data: GeneralData }) {
   const gate = useQuizGate();
   const roles = useUserProfileStore((s) => s.roles);
   const locale = useUserProfileStore((s) => s.locale);
   const { platform, me, index } = data;
   const usage = platform.usage;
+  const messages = platform.works.find((w) => w.kind === 'chat_messages')?.count ?? 0;
 
   const ownLv = landesverbandIdsForRoles(roles, locale);
   const links: OutroLink[] = [...index.stories]
@@ -79,15 +92,16 @@ export function GeneralStory({ data }: { data: GeneralData }) {
             <Bars
               label="Erstellte Inhalte"
               items={[...platform.works]
-                .filter((w) => !HIDDEN_KINDS.has(w.kind))
+                .filter((w) => !HIDDEN_KINDS.has(w.kind) && !NOT_A_WORK.has(w.kind))
                 .sort((a, b) => b.count - a.count)
-                .slice(0, 6)
+                .slice(0, 5)
                 .map((w) => ({
                   label: KIND_LABELS[w.kind],
                   value: w.count,
                   display: formatCount(w.count),
                 }))}
             />
+            {messages > 0 && <Lead>{`Dazu ${formatCount(messages)} Chat-Nachrichten.`}</Lead>}
             <WorksNote />
           </>
         );
@@ -141,7 +155,8 @@ export function GeneralStory({ data }: { data: GeneralData }) {
               <Display>Der Fußabdruck</Display>
               <BigNumber value={formatEnergy(usage.energyWh)} label="Strom" />
               <BigNumber value={formatGrams(usage.emissionsG)} label="CO₂" />
-              <Lead>{`${formatPercent(usage.measuredShare)} des Stroms wurden gemessen, der Rest ist geschätzt.`}</Lead>
+              <Lead>{`So viel CO₂ wie ${carTrip(usage.emissionsG)} Autofahrt.`}</Lead>
+              <Note>{`${formatPercent(usage.measuredShare)} des Stroms wurden gemessen, der Rest ist geschätzt.`}</Note>
               <SinceNote />
             </>
           )
@@ -162,15 +177,16 @@ export function GeneralStory({ data }: { data: GeneralData }) {
               <Bars
                 label="Deine Werke"
                 items={Object.entries(me.works)
-                  .filter(([, count]) => count > 0)
+                  .filter(([key, count]) => count > 0 && !NOT_A_WORK.has(key))
                   .sort(([, a], [, b]) => b - a)
-                  .slice(0, 6)
+                  .slice(0, 5)
                   .map(([key, count]) => ({
                     label: USER_WORK_LABELS[key as keyof typeof USER_WORK_LABELS],
                     value: count,
                     display: formatCount(count),
                   }))}
               />
+              {conversation(me.works) && <Lead>{conversation(me.works)}</Lead>}
               <WorksNote />
             </>
           )
@@ -208,6 +224,7 @@ export function GeneralStory({ data }: { data: GeneralData }) {
               <Display>Dein Fußabdruck</Display>
               <BigNumber value={formatEnergy(me.usage.energyWh)} label="Strom" />
               <BigNumber value={formatGrams(me.usage.emissionsG)} label="CO₂" />
+              <Lead>{`So viel CO₂ wie ${carTrip(me.usage.emissionsG)} Autofahrt.`}</Lead>
               <SinceNote />
             </>
           )
@@ -226,9 +243,19 @@ export function GeneralStory({ data }: { data: GeneralData }) {
         return (
           <ShareSlide
             cards={[
-              { card: generalShareCard(data), filename: 'gruenerator-wrapped-2026.png' },
+              {
+                card: generalShareCard(data),
+                filename: 'gruenerator-wrapped-2026.png',
+                label: 'Unser Jahr',
+              },
               ...(me && hasPersonalData(data)
-                ? [{ card: personalShareCard(me), filename: 'mein-gruenerator-wrapped-2026.png' }]
+                ? [
+                    {
+                      card: personalShareCard(me),
+                      filename: 'mein-gruenerator-wrapped-2026.png',
+                      label: 'Dein Jahr',
+                    },
+                  ]
                 : []),
             ]}
           />

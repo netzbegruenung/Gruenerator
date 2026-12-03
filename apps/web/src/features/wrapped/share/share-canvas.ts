@@ -53,8 +53,9 @@ export function renderShareImage(canvas: HTMLCanvasElement, card: ShareCard): vo
     setFont(ctx, size, 800);
     ctx.fillStyle = COLORS.onPlate;
     ctx.fillText(stat.value, MARGIN + 40, y + plateH * 0.5);
-    setFont(ctx, 30, 600);
-    ctx.fillText(stat.label, MARGIN + 40, y + plateH * 0.5 + 44);
+    // Read at phone width in a feed, so the label cannot be fine print.
+    setFont(ctx, 38, 600);
+    ctx.fillText(stat.label, MARGIN + 40, y + plateH * 0.5 + 50);
     y += plateH + 20;
   }
 
