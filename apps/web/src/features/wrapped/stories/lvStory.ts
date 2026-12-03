@@ -36,7 +36,6 @@ const TEMPLATE: readonly SlideEntry<LvData>[] = [
       'reveal-themen',
     ],
   },
-  { when: ({ lv }) => lv.standout !== null, slides: ['intro-besonders', 'info-besonders'] },
   {
     when: ({ lv }) => lv.terms.length > 0,
     slides: [
