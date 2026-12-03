@@ -143,6 +143,33 @@ export const PRODUCT_GLOSSARY = [
     docsPath: '/docs/guides/wissen-projekte/projekt-erstellen',
   },
   {
+    id: 'von-selbst-merken',
+    label: 'Von selbst merken',
+    terms: /\bvon selbst merk\w*/i,
+    routes: /\bvon selbst merk\w*/i,
+    definition:
+      'Schalter in Einstellungen → Erinnerungen, zu Beginn ausgeschaltet: ist er an, liest der Grünerator ab und zu mit, was die Person selbst in den Chat schreibt (keine Anhänge, keine langen eingefügten Texte), und merkt sich Dauerhaftes über sie. Jeder neue Eintrag steht unter der Antwort als „Gemerkt: …" mit „Vergessen".',
+    docsPath: '/docs/guides/einrichten/erinnerungen-erstellen',
+  },
+  {
+    id: 'temporaerer-chat',
+    label: 'Temporärer Chat',
+    terms: /\btempor(?:ä|ae)r\w*[- ]chats?\b/iu,
+    routes: /\btempor(?:ä|ae)r\w*[- ]chats?\b/iu,
+    definition:
+      'Ein Chat ohne Spuren: nicht im Verlauf und nicht in der Suche, ohne Gedächtnis, nicht teilbar; 24 Stunden nach der letzten Nachricht endgültig gelöscht. Was darin erstellt wird (Dokumente, Sharepics, Dateien), bleibt erhalten. Start im neuen Chat über „Temporärer Chat" unter dem Eingabefeld.',
+    docsPath: '/docs/guides/einrichten/erinnerungen-erstellen',
+  },
+  {
+    id: 'projekt-gedaechtnis',
+    label: 'Projekt-Gedächtnis',
+    terms: /\bprojekt[- ]?ged(?:ä|ae)chtnis\w*/iu,
+    routes: /\bprojekt[- ]?ged(?:ä|ae)chtnis\w*/iu,
+    definition:
+      'Erinnerungen, die nur in den Chats eines Projekts gelten und nur für die Person selbst: „merk dir …" im Projekt-Chat speichert standardmäßig dorthin, die Karte „Gedächtnis" auf der Projektseite zeigt und pflegt sie. Wer das Projekt verlässt, verliert sie.',
+    docsPath: '/docs/guides/einrichten/erinnerungen-erstellen',
+  },
+  {
     id: 'papierkorb',
     label: 'Papierkorb',
     terms: /\b(papierkorb|wiederherstell\w*)\b/i,
