@@ -86,7 +86,8 @@ export const DEV_PLATFORM: WrappedPlatform = {
   quizzes: {
     feature: { kind: 'pick', options: ['notebook', 'chat', 'sharepic', 'docs'], answer: 1 },
     energy: { kind: 'estimate', options: [41_000, 410_000, 4_100_000, 41_000_000], answer: 1 },
-    format: { kind: 'pick', options: ['social', 'chat', 'universal', 'notebook'], answer: 1 },
+    format: null,
+    tool: { kind: 'pick', options: ['bild', 'sharepic', 'dokument', 'zusammenfassung'], answer: 1 },
   },
 };
 

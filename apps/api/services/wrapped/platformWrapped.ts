@@ -12,7 +12,7 @@ import { WRAPPED_EDITION, type AdminStatsKind, type WrappedPlatform } from '@gru
 import { computeAdminStats } from '../usage/adminContentStats.js';
 import { computePlatformUsageStats, MIN_GROUP_SIZE } from '../usage/platformUsageStats.js';
 
-import { estimateQuiz, pickLeaderQuiz } from './quiz.js';
+import { creationQuiz, estimateQuiz, pickLeaderQuiz } from './quiz.js';
 import { loadPlatformToolRows, loadPlatformYearRows } from './yearActivity.js';
 import { summarizePlatformYear } from './yearStats.js';
 
@@ -89,12 +89,9 @@ export async function computePlatformWrapped(computedAt: Date): Promise<WrappedP
       energy: usage.sufficient_data
         ? estimateQuiz(usage.footprint.energy_wh, `${seed}:energy`)
         : null,
-      format: pickLeaderQuiz(
-        (year?.formats ?? [])
-          .filter((f) => f.format !== 'other')
-          .map((f) => ({ value: f.format, count: f.count })),
-        `${seed}:format`
-      ),
+      // Nearly everything went through the chat, so "Chat" won every format quiz.
+      format: null,
+      tool: creationQuiz(year?.tools ?? [], `${seed}:tool`),
     },
   };
 }

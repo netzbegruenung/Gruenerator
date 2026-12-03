@@ -12,7 +12,7 @@ import { firstNameOf } from '../briefing/collectInputs.js';
 import { computeUserActivityWindow } from '../usage/userActivityStats.js';
 import { computeUserUsage } from '../usage/userUsageStats.js';
 
-import { pickLeaderQuiz } from './quiz.js';
+import { creationQuiz } from './quiz.js';
 import { loadMemberSince, loadUserToolRows, loadUserYearRows } from './yearActivity.js';
 import { summarizeUserYear } from './yearStats.js';
 
@@ -58,13 +58,10 @@ export async function computeUserWrapped(userId: string): Promise<WrappedMe> {
             emissionsG: usage.footprint.emissions_g,
           }
         : null,
-    // "Was hast du 2026 am häufigsten gemacht?" — over the whole year, not the energy window.
-    quiz: pickLeaderQuiz(
-      (year?.formats ?? [])
-        .filter((f) => f.format !== 'other')
-        .map((f) => ({ value: f.format, count: f.count })),
-      `${WRAPPED_EDITION.id}:${userId}`
-    ),
+    // Nearly everything went through the chat, so "Chat" won every format quiz.
+    quiz: null,
+    // "Was hast du dir 2026 am häufigsten erstellen lassen?" — over the whole year.
+    toolQuiz: creationQuiz(year?.tools ?? [], `${WRAPPED_EDITION.id}:${userId}`),
   };
 }
 

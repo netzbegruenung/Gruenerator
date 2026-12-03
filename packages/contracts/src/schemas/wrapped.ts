@@ -74,6 +74,26 @@ export const wrappedChatToolSchema = z.enum([
 ]);
 export type WrappedChatTool = z.infer<typeof wrappedChatToolSchema>;
 
+/**
+ * The kinds that leave something behind — what a person asked the chat to
+ * make. The rest (web search, party knowledge, parliaments, reading a page,
+ * arithmetic) is mostly the model looking things up on its own initiative.
+ * Plain text answers have no kind: whether an answer wrote a text or answered
+ * a question cannot be told apart from what is stored.
+ */
+export const WRAPPED_CREATION_TOOLS = [
+  'sharepic',
+  'bild',
+  'video',
+  'dokument',
+  'praesentation',
+  'tabelle',
+  'zusammenfassung',
+] as const satisfies readonly WrappedChatTool[];
+
+export const isCreationTool = (tool: WrappedChatTool): boolean =>
+  (WRAPPED_CREATION_TOOLS as readonly WrappedChatTool[]).includes(tool);
+
 const chatToolCountsSchema = z
   .array(z.object({ tool: wrappedChatToolSchema, count: z.number().int().nonnegative() }))
   .default([]);
@@ -152,8 +172,10 @@ export const wrappedPlatformSchema = z.object({
   quizzes: z.object({
     feature: wrappedQuizSchema.nullable(),
     energy: wrappedQuizSchema.nullable(),
-    /** Options are formats. */
+    /** Options are formats. No longer generated: nearly everything went through the chat. */
     format: wrappedQuizSchema.nullable().default(null),
+    /** Options are creation kinds (`WRAPPED_CREATION_TOOLS`). */
+    tool: wrappedQuizSchema.nullable().default(null),
   }),
 });
 export type WrappedPlatform = z.infer<typeof wrappedPlatformSchema>;
@@ -265,7 +287,10 @@ export const wrappedMeSchema = z.object({
       emissionsG: z.number(),
     })
     .nullable(),
+  /** Options were formats. No longer generated: nearly everything went through the chat. */
   quiz: wrappedQuizSchema.nullable(),
+  /** Options are creation kinds (`WRAPPED_CREATION_TOOLS`). */
+  toolQuiz: wrappedQuizSchema.nullable().default(null),
 });
 export type WrappedMe = z.infer<typeof wrappedMeSchema>;
 
