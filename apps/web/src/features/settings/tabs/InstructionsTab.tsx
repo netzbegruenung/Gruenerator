@@ -7,11 +7,9 @@ import SettingsSection from '../components/SettingsSection';
 import { SettingsFormSkeleton } from '../components/SettingsSkeleton';
 
 import { readCustomPrompt } from './customPromptField';
-import RolesSection from './RolesSection';
 
 import { QUERY_KEYS, useProfile } from '@/features/auth/hooks/useProfileData';
 import { profileApiService, type Profile } from '@/features/auth/services/profileApiService';
-import { userDefaultsQuery } from '@/features/user-defaults/userDefaultsQueries';
 import { useAuthStore } from '@/stores/authStore';
 
 export const prefetch = (queryClient: QueryClient) => {
@@ -23,8 +21,6 @@ export const prefetch = (queryClient: QueryClient) => {
       staleTime: 15 * 60 * 1000,
     });
   }
-  // RolesSection renders below the prompt and reads the same blob.
-  void queryClient.prefetchQuery(userDefaultsQuery);
 };
 
 const CustomPromptSection = () => {
@@ -89,7 +85,7 @@ const CustomPromptSection = () => {
           }}
           aria-label="Anweisungen"
           placeholder="z.B. 'Duze die Leser*innen und schreibe knapp.'"
-          rows={4}
+          rows={10}
           className="w-full resize-y rounded-md border border-grey-300 bg-input-bg p-sm text-sm text-foreground placeholder:text-grey-400 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:border-grey-600"
         />
         <div className="flex justify-end">
@@ -118,11 +114,4 @@ const CustomPromptSection = () => {
   );
 };
 
-const PersonalizationTab = () => (
-  <div className="flex flex-col gap-8">
-    <CustomPromptSection />
-    <RolesSection />
-  </div>
-);
-
-export default PersonalizationTab;
+export default CustomPromptSection;
