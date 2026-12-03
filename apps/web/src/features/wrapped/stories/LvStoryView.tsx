@@ -182,14 +182,17 @@ export function LvStory({ data }: { data: LvData }) {
         );
       case 'intro-koepfe':
         return (
-          <Teaser title="Ein paar Namen fielen immer wieder" lead="Wer stand im Mittelpunkt?" />
+          <Teaser title="Ein paar Namen fielen immer wieder" lead="Über wen wurde geschrieben?" />
         );
       case 'reveal-koepfe':
         return (
           <>
-            <Display>Diese Köpfe kamen am häufigsten vor</Display>
+            <Display>Über diese Menschen wurde am meisten geschrieben</Display>
             <People people={lv.persons.slice(0, 5)} />
-            <Note>Die Zahl zeigt, in wie vielen Veröffentlichungen.</Note>
+            <Note>
+              Die Zahl zeigt, in wie vielen Veröffentlichungen sie vorkommen, auch politische
+              Gegner*innen.
+            </Note>
           </>
         );
       case 'share':
