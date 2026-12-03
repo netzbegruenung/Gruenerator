@@ -348,6 +348,13 @@ const TOOLS = [
     icon: { navigation: 'transparenz' },
     menuItem: { description: 'Verbrauch & CO₂ des Grünerators' },
   },
+  {
+    id: 'wrapped',
+    title: 'Grünerator Wrapped',
+    path: '/wrapped',
+    icon: { navigation: 'wrapped' },
+    menuItem: { description: 'Dein Jahr 2026 und das der Landesverbände' },
+  },
   // F1: id of the former KI-Bilder tile. Sharepics and KI-Bilder are made in
   // the chat now: the Studio's first card and the KI-Bild search hit open it.
   {
@@ -684,6 +691,7 @@ const MENU_ORDER = [
   'zeichenzaehler',
   'newsletter',
   'transparenz',
+  'wrapped',
 ] as const satisfies readonly MenuItemToolId[];
 
 // Curated search-catalog order. Deliberately its own list: the catalog wants

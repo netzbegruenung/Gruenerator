@@ -167,6 +167,29 @@ describe('NotebookOverviewPage', () => {
     );
   });
 
+  it('links the Wrapped story only when the edition has one for this LV', async () => {
+    const index = (stories: Array<{ lvId: string; name: string }>) => ({
+      edition: '2026',
+      from: '2026-01-01',
+      to: '2026-12-01',
+      usageFrom: '2026-07-24',
+      platform: null,
+      stories,
+    });
+    server.use(
+      http.get(ENDPOINT('mecklenburg-vorpommern-system'), () => HttpResponse.json(overview())),
+      http.get('http://localhost/api/wrapped', () =>
+        HttpResponse.json(index([{ lvId: 'mecklenburg-vorpommern', name: 'Grüne MV' }]))
+      )
+    );
+    renderAt('/notebooks/mecklenburg-vorpommern/uebersicht');
+
+    expect(await screen.findByRole('link', { name: /Wrapped 2026 ansehen/ })).toHaveAttribute(
+      'href',
+      '/wrapped/mecklenburg-vorpommern'
+    );
+  });
+
   it('renders the exact figures, without an agents card', async () => {
     server.use(
       http.get(ENDPOINT('mecklenburg-vorpommern-system'), () => HttpResponse.json(overview()))
