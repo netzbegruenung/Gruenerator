@@ -1649,7 +1649,7 @@ export interface CreateGroupPayload {
 /** Projekt des Chats (`ChatGraphState.project`). */
 export interface ChatProject {
   id: string;
-  /** Name des Projekts — für die Gedächtnis-Karte „Gemerkt für Projekt „X"". */
+  /** Name des Projekts — das Werkzeug `memory` nennt ihn dem Modell für die Bestätigung. */
   name?: string;
   /** Suchbereich: fertige Dateien + indexierte Docs, nach Zugriff geprüft. */
   documentIds: string[];

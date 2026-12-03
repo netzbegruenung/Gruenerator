@@ -357,22 +357,13 @@ function parseTextNoteVM(args: unknown, result: unknown): ToolResultVM {
 
 // memory draws no card in the chat (SEARCH_PROGRESS_TOOLS in toolStatusLine.ts);
 // the entry exists so a label resolves and the drift guard stays total. The
-// note never carries the model-facing `hinweis`.
+// note names the action only, never the saved text or the model-facing `hinweis`.
 function parseMemoryVM(args: unknown, result: unknown): ToolResultVM {
   const error = getString(result, 'error');
   if (error) return { kind: 'text-note', text: error };
-  const text = getString(result, 'text');
-  if (!text) return parseGenericFallback(args, result);
-  if (getBoolean(result, 'gespeichert')) {
-    const already = getString(result, 'hinweis') != null;
-    const projekt = getString(result, 'projekt');
-    const verb = already ? 'Bereits gemerkt' : 'Gemerkt';
-    const line = `${projekt ? `${verb} für Projekt „${projekt}"` : verb}: ${text}`;
-    return { kind: 'text-note', text: line };
-  }
-  if (getBoolean(result, 'aktualisiert'))
-    return { kind: 'text-note', text: `Aktualisiert: ${text}` };
-  if (getBoolean(result, 'vergessen')) return { kind: 'text-note', text: `Vergessen: ${text}` };
+  if (getBoolean(result, 'gespeichert')) return { kind: 'text-note', text: 'Gemerkt' };
+  if (getBoolean(result, 'aktualisiert')) return { kind: 'text-note', text: 'Aktualisiert' };
+  if (getBoolean(result, 'vergessen')) return { kind: 'text-note', text: 'Vergessen' };
   return parseGenericFallback(args, result);
 }
 

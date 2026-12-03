@@ -146,7 +146,7 @@ Betrifft eine Korrektur eine bestehende Anweisung („statt X lieber Y"): update
             kind: row.kind,
             text: row.text,
             groupId: row.group_id ?? null,
-            // „Gemerkt für Projekt „X"" in the step line — only for a project entry.
+            // Lets the answer say which project the entry applies to — only for a project entry.
             ...(row.group_id && project?.name ? { projekt: project.name } : {}),
             ...(duplicate ? { hinweis: 'War schon gespeichert — nichts doppelt angelegt.' } : {}),
           };
