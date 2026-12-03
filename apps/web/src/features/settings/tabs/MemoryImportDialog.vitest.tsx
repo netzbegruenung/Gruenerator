@@ -1,0 +1,169 @@
+/**
+ * Import never saves before the person confirms: pasted text goes through the
+ * server preview, an own export is read locally (no preview call), duplicates
+ * cannot be picked, and only the picked rows — with the kind the person set —
+ * reach the import route. A failing preview says so; an empty one says that
+ * nothing was found.
+ */
+import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
+import { http, HttpResponse } from 'msw';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { server } from '../../../test/msw-server';
+
+import MemoryImportDialog from './MemoryImportDialog';
+
+import { axe, renderWithProviders, screen, waitFor, within } from '@/test-utils';
+
+const PREVIEW = 'http://localhost/api/memory/import/preview';
+const IMPORT = 'http://localhost/api/memory/import';
+
+beforeAll(() => {
+  setGlobalApiClient(createApiClient({ baseURL: 'http://localhost/api', authMode: 'cookie' }));
+});
+
+afterEach(() => {
+  server.resetHandlers();
+});
+
+const EXISTING = [
+  {
+    id: '11111111-1111-4111-8111-111111111111',
+    kind: 'fakt' as const,
+    text: 'Wohnt in Leipzig.',
+    source: 'manual' as const,
+    origin: 'manual' as const,
+    created_at: '2026-08-12T10:00:00.000Z',
+    updated_at: '2026-08-12T10:00:00.000Z',
+  },
+];
+
+function renderDialog(onImported = vi.fn()) {
+  const view = renderWithProviders(
+    <MemoryImportDialog open onOpenChange={() => {}} existing={EXISTING} onImported={onImported} />
+  );
+  return { ...view, onImported };
+}
+
+describe('MemoryImportDialog', () => {
+  it('previews pasted text, keeps duplicates out and imports the picked rows with their kind', async () => {
+    let previewed: unknown = null;
+    let imported: unknown = null;
+    server.use(
+      http.post(PREVIEW, async ({ request }) => {
+        previewed = await request.json();
+        return HttpResponse.json({
+          candidates: [
+            { kind: 'fakt', text: 'Wohnt in Leipzig.', status: 'duplicate' },
+            { kind: 'fakt', text: 'Immer duzen.', status: 'new' },
+            { kind: 'fakt', text: 'Arbeitet im Kreisverband.', status: 'new' },
+          ],
+          remaining: { entries: 59, chars: 7983 },
+        });
+      }),
+      http.post(IMPORT, async ({ request }) => {
+        imported = await request.json();
+        return HttpResponse.json({ created: 1, skipped: [] });
+      })
+    );
+    const { user, onImported, baseElement } = renderDialog();
+
+    await user.type(
+      screen.getByRole('textbox', { name: 'Text aus dem anderen Assistenten' }),
+      'Meine Erinnerungen'
+    );
+    await user.click(screen.getByRole('button', { name: 'Vorschau' }));
+
+    const duplicate = await screen.findByRole('checkbox', { name: /Wohnt in Leipzig/ });
+    expect(previewed).toEqual({ text: 'Meine Erinnerungen' });
+    expect(duplicate).toBeDisabled();
+    expect(duplicate).not.toBeChecked();
+    expect(screen.getByText('2 von 59 freien Einträgen ·', { exact: false })).toBeInTheDocument();
+
+    await user.click(
+      within(screen.getByRole('radiogroup', { name: 'Art: Immer duzen.' })).getByRole('radio', {
+        name: 'Anweisung',
+      })
+    );
+    await user.click(screen.getByRole('checkbox', { name: 'Arbeitet im Kreisverband.' }));
+    expect(await axe(baseElement)).toHaveNoViolations();
+
+    await user.click(screen.getByRole('button', { name: 'Importieren' }));
+    await waitFor(() => expect(onImported).toHaveBeenCalled());
+    expect(imported).toEqual({ entries: [{ kind: 'anweisung', text: 'Immer duzen.' }] });
+  });
+
+  it('shows the server message when the preview fails', async () => {
+    server.use(
+      http.post(PREVIEW, () =>
+        HttpResponse.json(
+          {
+            message:
+              'Der Text konnte gerade nicht ausgewertet werden. Versuch es gleich noch einmal.',
+          },
+          { status: 502 }
+        )
+      )
+    );
+    const { user } = renderDialog();
+    await user.type(screen.getByRole('textbox', { name: 'Text aus dem anderen Assistenten' }), 'x');
+    await user.click(screen.getByRole('button', { name: 'Vorschau' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Der Text konnte gerade nicht ausgewertet werden.'
+    );
+    expect(screen.queryByRole('button', { name: 'Importieren' })).not.toBeInTheDocument();
+  });
+
+  it('says that nothing was found when the preview is empty', async () => {
+    server.use(
+      http.post(PREVIEW, () =>
+        HttpResponse.json({ candidates: [], remaining: { entries: 59, chars: 7983 } })
+      )
+    );
+    const { user } = renderDialog();
+    await user.type(screen.getByRole('textbox', { name: 'Text aus dem anderen Assistenten' }), 'x');
+    await user.click(screen.getByRole('button', { name: 'Vorschau' }));
+
+    expect(await screen.findByText(/nichts gefunden/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Importieren' })).toBeDisabled();
+  });
+
+  it('reads an own export without a preview call, tolerating missing fields', async () => {
+    const previewCall = vi.fn();
+    server.use(http.post(PREVIEW, previewCall));
+    const { user } = renderDialog();
+
+    await user.click(screen.getByRole('radio', { name: 'Datei' }));
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!input) throw new Error('no file input');
+    // An older export: no `origin`, and an extra field nobody reads.
+    const file = new File(
+      [
+        JSON.stringify({
+          exportedAt: '2026-09-01T00:00:00.000Z',
+          memories: [
+            { kind: 'fakt', text: 'wohnt in leipzig.', source: 'manual' },
+            { kind: 'anweisung', text: 'Kurze Sätze.', source: 'chat', extra: 1 },
+          ],
+        }),
+      ],
+      'gruenerator-erinnerungen.json',
+      { type: 'application/json' }
+    );
+    await user.upload(input, file);
+
+    expect(await screen.findByRole('checkbox', { name: 'Kurze Sätze.' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /wohnt in leipzig/ })).toBeDisabled();
+    expect(previewCall).not.toHaveBeenCalled();
+  });
+
+  it('rejects a file that is not an own export', async () => {
+    const { user } = renderDialog();
+    await user.click(screen.getByRole('radio', { name: 'Datei' }));
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!input) throw new Error('no file input');
+    await user.upload(input, new File(['{"foo": 1}'], 'andere.json', { type: 'application/json' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('kein Export');
+  });
+});

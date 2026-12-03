@@ -122,6 +122,35 @@ describe('MemoriesSection', () => {
     expect(screen.getByText('Schreibt für den Kreisverband Köln.')).toBeInTheDocument();
   });
 
+  it('labels each row by its origin', async () => {
+    const imported = {
+      ...ROWS[1],
+      id: '33333333-3333-4333-8333-333333333333',
+      text: 'Arbeitet zu Verkehrspolitik.',
+      origin: 'import',
+    };
+    const auto = {
+      ...ROWS[1],
+      id: '44444444-4444-4444-8444-444444444444',
+      text: 'Lebt in Graz.',
+      source: 'chat',
+      origin: 'auto',
+    };
+    server.use(http.get(LIST, () => HttpResponse.json({ memories: [...ROWS, imported, auto] })));
+    renderWithProviders(<MemoriesSection />);
+    await screen.findByText('Arbeitet zu Verkehrspolitik.');
+    expect(screen.getByText(/^Importiert ·/)).toBeInTheDocument();
+    expect(screen.getByText(/^Automatisch ·/)).toBeInTheDocument();
+    expect(screen.getByText(/^Manuell ·/)).toBeInTheDocument();
+  });
+
+  it('offers the import even when there are no memories yet', async () => {
+    server.use(http.get(LIST, () => HttpResponse.json({ memories: [] })));
+    renderWithProviders(<MemoriesSection />);
+    expect(await screen.findByRole('button', { name: 'Importieren' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Exportieren' })).not.toBeInTheDocument();
+  });
+
   it('copies every memory as a Markdown list grouped by kind', async () => {
     server.use(http.get(LIST, () => HttpResponse.json({ memories: ROWS })));
     const { user } = renderWithProviders(<MemoriesSection />);

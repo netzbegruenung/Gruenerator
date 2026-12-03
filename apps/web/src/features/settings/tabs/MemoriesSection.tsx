@@ -3,12 +3,18 @@
  * that turns the whole thing off.
  *
  * Everything shown here is explicit: a row exists because the person said
- * "merk dir …" in a chat (source `chat`) or typed it in below (`manual`).
+ * "merk dir …" in a chat (origin `chat`), typed it in below (`manual`) or
+ * imported it from another assistant or an own export (`import`).
  * Two kinds: an Anweisung is followed on every answer, a Fakt is used when it
  * fits the question. Search and the kind filter are client-side — the list is
  * capped at 60 rows server-side, a round trip would be slower than a filter.
  */
-import { MEMORY_TEXT_MAX_CHARS, type MemoryKind, type UserMemory } from '@gruenerator/contracts';
+import {
+  MEMORY_TEXT_MAX_CHARS,
+  type MemoryKind,
+  type MemoryOrigin,
+  type UserMemory,
+} from '@gruenerator/contracts';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { formatRelativeTime } from '@gruenerator/shared/utils';
 import {
@@ -23,7 +29,18 @@ import {
   toast,
 } from '@gruenerator/ui';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { Trash2, Plus, RefreshCw, Search, Pencil, Check, X, Download, Copy } from 'lucide-react';
+import {
+  Trash2,
+  Plus,
+  RefreshCw,
+  Search,
+  Pencil,
+  Check,
+  X,
+  Download,
+  Copy,
+  Upload,
+} from 'lucide-react';
 import type React from 'react';
 import { memo, useState, useMemo } from 'react';
 
@@ -33,6 +50,8 @@ import { SettingsList, SettingsListRow } from '../components/SettingsListRow';
 import SettingsRow from '../components/SettingsRow';
 import SettingsSection from '../components/SettingsSection';
 import { SettingsCardsSkeleton } from '../components/SettingsSkeleton';
+
+import MemoryImportDialog from './MemoryImportDialog';
 
 import { QUERY_KEYS, useProfile } from '@/features/auth/hooks/useProfileData';
 import { profileApiService, type Profile } from '@/features/auth/services/profileApiService';
@@ -67,6 +86,14 @@ const KIND_HINT: Record<MemoryKind, string> = {
 };
 
 const KINDS: MemoryKind[] = ['anweisung', 'fakt'];
+
+/** Shown before the date; a memory saved from the chat needs no mark. */
+const ORIGIN_LABEL: Record<MemoryOrigin, string | null> = {
+  chat: null,
+  manual: 'Manuell',
+  auto: 'Automatisch',
+  import: 'Importiert',
+};
 
 const KIND_HEADING: Record<MemoryKind, string> = {
   anweisung: 'Anweisungen',
@@ -132,6 +159,7 @@ export default memo(function MemoriesSection() {
   const [newKind, setNewKind] = useState<MemoryKind>('fakt');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [showDeleteAllDialog, setShowDeleteAllDialog] = useState(false);
+  const [showImportDialog, setShowImportDialog] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterKind, setFilterKind] = useState<MemoryKind | 'alle'>('alle');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -420,7 +448,7 @@ export default memo(function MemoriesSection() {
                     label: KIND_LABEL[memory.kind],
                     tone: memory.kind === 'anweisung' ? 'primary' : 'neutral',
                   }}
-                  meta={`${memory.source === 'manual' ? 'Manuell · ' : ''}${formatRelativeTime(memory.updated_at)}`}
+                  meta={`${ORIGIN_LABEL[memory.origin] ? `${ORIGIN_LABEL[memory.origin]} · ` : ''}${formatRelativeTime(memory.updated_at)}`}
                   actions={
                     confirmDeleteId === memory.id ? (
                       <>
@@ -472,39 +500,57 @@ export default memo(function MemoriesSection() {
         )}
       </SettingsSection>
 
-      {memories.length > 0 && (
-        <SettingsSection title="Verwalten">
-          <ManageRow title="Erinnerungen exportieren" description="Alle Einträge als JSON-Datei">
-            <Button variant="outline" size="sm" onClick={() => void handleExport()}>
-              <Download className="size-3.5" />
-              Exportieren
-            </Button>
-          </ManageRow>
-          <ManageRow
-            title="Als Text kopieren"
-            description="Alle Einträge als Liste, nach Anweisungen und Fakten getrennt"
-          >
-            <Button variant="outline" size="sm" onClick={() => void handleCopyText()}>
-              <Copy className="size-3.5" />
-              Kopieren
-            </Button>
-          </ManageRow>
-          <ManageRow
-            title="Alle Erinnerungen löschen"
-            description="Entfernt jeden Eintrag. Das lässt sich nicht rückgängig machen."
-          >
-            <Button
-              variant="outline"
-              size="sm"
-              className="text-red-700 hover:text-red-700 dark:text-red-300"
-              onClick={() => setShowDeleteAllDialog(true)}
+      <SettingsSection title="Verwalten">
+        <ManageRow
+          title="Erinnerungen importieren"
+          description="Aus einem anderen Assistenten oder aus einem eigenen Export"
+        >
+          <Button variant="outline" size="sm" onClick={() => setShowImportDialog(true)}>
+            <Upload className="size-3.5" />
+            Importieren
+          </Button>
+        </ManageRow>
+        {memories.length > 0 && (
+          <>
+            <ManageRow title="Erinnerungen exportieren" description="Alle Einträge als JSON-Datei">
+              <Button variant="outline" size="sm" onClick={() => void handleExport()}>
+                <Download className="size-3.5" />
+                Exportieren
+              </Button>
+            </ManageRow>
+            <ManageRow
+              title="Als Text kopieren"
+              description="Alle Einträge als Liste, nach Anweisungen und Fakten getrennt"
             >
-              <Trash2 className="size-3.5" />
-              Alle löschen
-            </Button>
-          </ManageRow>
-        </SettingsSection>
-      )}
+              <Button variant="outline" size="sm" onClick={() => void handleCopyText()}>
+                <Copy className="size-3.5" />
+                Kopieren
+              </Button>
+            </ManageRow>
+            <ManageRow
+              title="Alle Erinnerungen löschen"
+              description="Entfernt jeden Eintrag. Das lässt sich nicht rückgängig machen."
+            >
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-red-700 hover:text-red-700 dark:text-red-300"
+                onClick={() => setShowDeleteAllDialog(true)}
+              >
+                <Trash2 className="size-3.5" />
+                Alle löschen
+              </Button>
+            </ManageRow>
+          </>
+        )}
+      </SettingsSection>
+
+      <MemoryImportDialog
+        open={showImportDialog}
+        onOpenChange={setShowImportDialog}
+        existing={memories}
+        onImported={() => void queryClient.invalidateQueries({ queryKey })}
+      />
 
       <Dialog open={showDeleteAllDialog} onOpenChange={setShowDeleteAllDialog}>
         <DialogContent>

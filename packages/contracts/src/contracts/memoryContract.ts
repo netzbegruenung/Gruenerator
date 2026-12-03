@@ -12,6 +12,10 @@ import {
   createMemoryBodySchema,
   memoryErrorResponseSchema,
   memoryExportResponseSchema,
+  memoryImportBodySchema,
+  memoryImportPreviewBodySchema,
+  memoryImportPreviewResponseSchema,
+  memoryImportResponseSchema,
   memoryItemResponseSchema,
   memoryListResponseSchema,
   memoryOkResponseSchema,
@@ -56,6 +60,38 @@ export const memoryContract = c.router(
         500: memoryErrorResponseSchema,
       },
       summary: 'Create memory',
+    },
+    /**
+     * POST /api/memory/import/preview — pasted text from another assistant,
+     * split into candidates by a model. Writes nothing. AI consent and a
+     * tighter limiter sit on this path in routes.ts.
+     */
+    importPreview: {
+      method: 'POST',
+      path: '/api/memory/import/preview',
+      body: memoryImportPreviewBodySchema,
+      responses: {
+        200: memoryImportPreviewResponseSchema,
+        400: memoryErrorResponseSchema,
+        401: memoryErrorResponseSchema,
+        403: memoryErrorResponseSchema,
+        500: memoryErrorResponseSchema,
+        502: memoryErrorResponseSchema,
+      },
+      summary: 'Preview memories from pasted text',
+    },
+    /** POST /api/memory/import — save the entries the person picked in the preview. */
+    import: {
+      method: 'POST',
+      path: '/api/memory/import',
+      body: memoryImportBodySchema,
+      responses: {
+        200: memoryImportResponseSchema,
+        400: memoryErrorResponseSchema,
+        401: memoryErrorResponseSchema,
+        500: memoryErrorResponseSchema,
+      },
+      summary: 'Import memories',
     },
     update: {
       method: 'PATCH',
