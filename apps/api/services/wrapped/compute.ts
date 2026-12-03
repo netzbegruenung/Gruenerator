@@ -18,6 +18,7 @@ import {
   type WrappedLv,
 } from '@gruenerator/contracts';
 
+import { ANTRAGSGRUEN_SOURCE_IDS } from '../../config/antragsgruenInstances.js';
 import {
   getSystemCollectionConfig,
   isRemoteCollection,
@@ -98,10 +99,14 @@ async function computeLvStories(
   if (!qdrant.isContentAvailable()) throw new Error('Qdrant client unavailable');
 
   const window = editionWindow();
+  // Party-conference motions arrive in bulk on one day and fill the words
+  // with motion boilerplate ("Antragskommission", "Zeile"); the year of a
+  // Landesverband is its website, press and parliament work.
+  const skip = ANTRAGSGRUEN_SOURCE_IDS;
   const lvClient = qdrant.readClient(LV_COLLECTION);
   const [allLvDocs, baseline] = await Promise.all([
-    scrollHeadDocs(lvClient, LV_COLLECTION, headFilter(null, window)),
-    loadLvBaseline(lvClient, window),
+    scrollHeadDocs(lvClient, LV_COLLECTION, headFilter(null, window, skip)),
+    loadLvBaseline(lvClient, window, skip),
   ]);
 
   const results = [];
@@ -115,7 +120,7 @@ async function computeLvStories(
     const docs: HeadDoc[] = await scrollHeadDocs(
       qdrant.readClient(config.qdrantCollection),
       config.qdrantCollection,
-      headFilter(config.id, window)
+      headFilter(config.id, window, skip)
     );
     const built = buildLvWrapped({
       lvId,
