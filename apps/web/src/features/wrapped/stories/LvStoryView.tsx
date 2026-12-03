@@ -61,7 +61,7 @@ export function LvStory({ data }: { data: LvData }) {
             slideId={id}
             eyebrow="Grünerator Wrapped 2026"
             title={lv.name}
-            subtitle="Das Jahr in den Dokumenten: was veröffentlicht wurde und worüber geredet wurde."
+            subtitle="Das Jahr in den Dokumenten: was erschienen ist, welche Themen vorn lagen und wer genannt wurde."
           />
         );
       case 'reveal-dokumente':
@@ -97,7 +97,7 @@ export function LvStory({ data }: { data: LvData }) {
         return quiz(
           id,
           lv.quizzes.topic,
-          `Welches Thema kam in ${lv.name} am häufigsten vor?`,
+          `Welches Thema kam bei ${lv.name} am häufigsten vor?`,
           topicOption
         );
       case 'reveal-themen':
@@ -119,7 +119,7 @@ export function LvStory({ data }: { data: LvData }) {
           lv.standout && (
             <>
               <Eyebrow>Das fällt auf</Eyebrow>
-              <Display>{`${topicName(lv.standout.topic)} ist hier besonders groß`}</Display>
+              <Display>{`Hier geht es öfter um ${topicName(lv.standout.topic)}`}</Display>
               <Lead>{`${formatPercent(lv.standout.share)} der Dokumente – im Schnitt aller Landesverbände sind es ${formatPercent(lv.standout.baselineShare)}.`}</Lead>
             </>
           )
@@ -132,7 +132,8 @@ export function LvStory({ data }: { data: LvData }) {
             <Display>Typische Begriffe</Display>
             <Words words={lv.terms.slice(0, 10)} />
             <Note>
-              Wörter, die hier deutlich öfter vorkommen als in den anderen Landesverbänden.
+              Wörter, die hier deutlich öfter vorkommen als in den anderen Landesverbänden. Die Zahl
+              sagt, in wie vielen Dokumenten.
             </Note>
           </>
         );
@@ -141,6 +142,7 @@ export function LvStory({ data }: { data: LvData }) {
           <>
             <Display>Die Köpfe</Display>
             <People people={lv.persons.slice(0, 5)} />
+            <Note>Am häufigsten genannt. Die Zahl sagt, in wie vielen Dokumenten.</Note>
           </>
         );
       case 'reveal-formate':
@@ -160,7 +162,9 @@ export function LvStory({ data }: { data: LvData }) {
       case 'share':
         return (
           <ShareSlide
-            cards={[{ card: lvShareCard(lv), filename: `wrapped-2026-${lv.lvId}.png` }]}
+            cards={[
+              { card: lvShareCard(lv), filename: `wrapped-2026-${lv.lvId}.png`, label: lv.name },
+            ]}
           />
         );
       case 'outro':

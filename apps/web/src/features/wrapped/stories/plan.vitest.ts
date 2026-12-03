@@ -7,7 +7,9 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import { type GeneralData, generalPlan, generalShareCard, personalShareCard } from './generalStory';
-import { lvNotebookPath, lvPlan } from './lvStory';
+import { carTrip } from '../format';
+
+import { lvNotebookPath, lvPlan, wordOption } from './lvStory';
 import { buildSlidePlan } from './plan';
 
 const quiz: WrappedQuiz = { kind: 'pick', options: ['a', 'b'], answer: 0 };
@@ -161,6 +163,17 @@ describe('lvPlan', () => {
     const plan = lvPlan({ lv: { ...lv, totals: { ...lv.totals, dated: 0 } }, stories: [] });
     expect(plan).not.toContain('quiz-monat');
     expect(plan).not.toContain('reveal-verlauf');
+  });
+});
+
+describe('wording helpers', () => {
+  it('puts CO₂ in car metres or kilometres (164 g per person-km)', () => {
+    expect(carTrip(98_000)).toBe('598 km');
+    expect(carTrip(500)).toBe('3.049 m');
+  });
+
+  it('capitalises lemma answers in the term quiz', () => {
+    expect(wordOption('radweg')).toBe('Radweg');
   });
 });
 

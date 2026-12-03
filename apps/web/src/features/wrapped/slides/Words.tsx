@@ -1,3 +1,4 @@
+import { overviewNounCase } from '@gruenerator/shared/notebooks';
 import { motion } from 'motion/react';
 
 import { ENTER } from '../engine/motion';
@@ -14,8 +15,8 @@ export function Words({ words }: { words: { word: string; count: number }[] }) {
           className="wr-words__chip"
           data-large={i < 3 || undefined}
         >
-          {w.word}
-          <span className="wr-words__count"> · {formatCount(w.count)}×</span>
+          {overviewNounCase(w.word)}
+          <span className="wr-words__count">· {formatCount(w.count)}</span>
         </motion.li>
       ))}
     </ul>

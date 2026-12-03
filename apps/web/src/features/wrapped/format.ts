@@ -1,6 +1,6 @@
 import { type AdminStatsKind, type UserWorksDto, WRAPPED_EDITION } from '@gruenerator/contracts';
 
-import { formatCount } from '../../utils/usageFormat';
+import { CAR_G_PER_PERSON_KM, formatCount } from '../../utils/usageFormat';
 
 const MONTHS = [
   'Januar',
@@ -45,6 +45,18 @@ export const WORKS_NOTE =
 export function formatPercent(share: number): string {
   return `${Math.round(share * 100)} %`;
 }
+
+/**
+ * The CO₂ as a car trip, the comparison Transparenz uses (person-kilometres,
+ * `CAR_G_PER_PERSON_KM`). Without it a kilogram figure means nothing to anyone.
+ */
+export function carTrip(emissionsG: number): string {
+  const km = emissionsG / CAR_G_PER_PERSON_KM;
+  return km >= 10 ? `${formatCount(Math.round(km))} km` : `${formatCount(Math.round(km * 1000))} m`;
+}
+
+/** Counted on the works slides, but not a created thing: messages and words. */
+export const NOT_A_WORK = new Set(['chat_messages', 'user_messages', 'assistant_words']);
 
 export { formatCount };
 

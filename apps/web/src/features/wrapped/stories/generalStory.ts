@@ -6,7 +6,7 @@ import {
 } from '@gruenerator/contracts';
 
 import { FEATURE_LABELS, formatEnergy, formatGrams } from '../../../utils/usageFormat';
-import { formatCount, SINCE } from '../format';
+import { formatCount, NOT_A_WORK, SINCE } from '../format';
 import { type QuizModel } from '../quiz/engine';
 import { type ShareCard } from '../share/share-kit';
 
@@ -18,9 +18,6 @@ export interface GeneralData {
   /** `null` while loading or when the personal chapter failed. */
   me: WrappedMe | null;
 }
-
-/** Counted on the work slides, but not a created thing: summing them would turn words into works. */
-const NOT_A_WORK = new Set(['chat_messages', 'user_messages', 'assistant_words']);
 
 const worksTotal = (works: Record<string, number>) =>
   Object.entries(works).reduce((sum, [kind, count]) => sum + (NOT_A_WORK.has(kind) ? 0 : count), 0);
