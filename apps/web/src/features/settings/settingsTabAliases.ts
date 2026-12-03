@@ -20,4 +20,7 @@ export const TAB_ALIASES: Record<string, SettingsTab> = {
   // Bis zum 28.08.2026 ein eigener Bereich, in „Datenschutz & Barrierefreiheit"
   // aufgegangen, seit 17.11.2026 die Gruppe „Bedienungshilfen" in Allgemein.
   barrierefreiheit: 'allgemein',
+  // Bis zum 03.12.2026 eigene Bereiche, jetzt Abschnitte in „Wolke & Grüne Tools".
+  antragsgruen: 'wolke',
+  nuudel: 'wolke',
 };
