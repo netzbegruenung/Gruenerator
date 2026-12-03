@@ -25,7 +25,7 @@ import {
 import { getLandesverbandHubsByIds, landesverbandIdsForRoles } from '@gruenerator/shared/agents';
 import { landesverbandHubHref } from '@gruenerator/shared/marketplace';
 import { Button, Input, Switch, Textarea } from '@gruenerator/ui';
-import { useState, type ReactNode } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { FiBookOpen, FiChevronRight, FiFolder, FiLayers } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
@@ -402,6 +402,15 @@ function AudienceSelect({
 
 // ─── Abschnitte eines eigenen Rezepts ───────────────────────────────────────
 
+const RecipeMarkdownEditor = lazy(() => import('./RecipeMarkdownEditor'));
+
+/** Verlaufszeile ohne Markdown-Zeichen. */
+const plainPreview = (markdown: string) =>
+  markdown
+    .replace(/[*`_\\]/g, '')
+    .replace(/\s+/g, ' ')
+    .slice(0, 120);
+
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -419,21 +428,28 @@ function SectionEditor({
   const save = useSetLandesverbandRecipeSection(lvId, mention);
   const current = section.lvText ?? section.defaultText;
   const [text, setText] = useState(current);
+  // Der Editor ist ungesteuert: neuer Inhalt von außen (Verlauf) hängt ihn neu ein.
+  const [loaded, setLoaded] = useState({ text: current, version: 0 });
   const [showHistory, setShowHistory] = useState(false);
-  const fieldId = `lv-section-${mention}-${section.key}`;
+  const titleId = `lv-section-${mention}-${section.key}`;
+  const tooLong = text.length > LANDESVERBAND_RECIPE_SECTION_MAX;
   const dirty = text.trim() !== current.trim();
+  const load = (next: string) => {
+    setText(next);
+    setLoaded((prev) => ({ text: next, version: prev.version + 1 }));
+  };
   const persist = (next: string | null) =>
     save.mutate(
       { sectionKey: section.key, text: next },
-      { onSuccess: () => setText(next?.trim() || section.defaultText) }
+      { onSuccess: () => load(next?.trim() || section.defaultText) }
     );
 
   return (
     <div className="flex flex-col gap-xs rounded-md border border-grey-200 p-sm dark:border-grey-800">
       <div className="flex flex-wrap items-baseline justify-between gap-xs">
-        <label htmlFor={fieldId} className="text-sm font-semibold">
+        <span id={titleId} className="text-sm font-semibold">
           {section.title}
-        </label>
+        </span>
         <span className="text-xs text-grey-600 dark:text-grey-400">
           {section.lvText && section.updatedAt
             ? `Angepasst${section.updatedByName ? ` von ${section.updatedByName}` : ''} am ${formatDate(section.updatedAt)}`
@@ -446,20 +462,25 @@ function SectionEditor({
           Vergleicht sie unten mit eurem Text.
         </p>
       )}
-      <Textarea
-        id={fieldId}
-        rows={Math.min(14, Math.max(4, Math.ceil(text.length / 90)))}
-        maxLength={LANDESVERBAND_RECIPE_SECTION_MAX}
-        value={text}
-        placeholder={
-          section.defaultText
-            ? undefined
-            : 'Die Vorlage ist hier leer. Beschreibt, was für euren Landesverband gilt – etwa Selbstbezeichnung, Ton oder typische Themen.'
-        }
-        onChange={(e) => setText(e.target.value)}
-      />
+      <Suspense fallback={<div className="h-24 rounded-md bg-grey-50 dark:bg-grey-900" />}>
+        <RecipeMarkdownEditor
+          key={loaded.version}
+          initialMarkdown={loaded.text}
+          onChange={setText}
+          labelledBy={titleId}
+          placeholder={
+            section.defaultText
+              ? undefined
+              : 'Die Vorlage ist hier leer. Beschreibt, was für euren Landesverband gilt – etwa Selbstbezeichnung, Ton oder typische Themen.'
+          }
+        />
+      </Suspense>
       <div className="flex flex-wrap items-center gap-xs">
-        <Button size="sm" disabled={!dirty || save.isPending} onClick={() => persist(text)}>
+        <Button
+          size="sm"
+          disabled={!dirty || tooLong || save.isPending}
+          onClick={() => persist(text)}
+        >
           Speichern
         </Button>
         {section.lvText !== null && (
@@ -477,7 +498,9 @@ function SectionEditor({
             Verlauf ({history.length})
           </Button>
         )}
-        <span className="ml-auto text-xs text-grey-500">
+        <span
+          className={`ml-auto text-xs ${tooLong ? 'text-red-700 dark:text-red-300' : 'text-grey-500'}`}
+        >
           {text.length.toLocaleString('de-DE')} /{' '}
           {LANDESVERBAND_RECIPE_SECTION_MAX.toLocaleString('de-DE')}
         </span>
@@ -488,9 +511,20 @@ function SectionEditor({
           <summary className="cursor-pointer text-grey-600 dark:text-grey-400">
             Grünerator-Vorlage anzeigen
           </summary>
-          <p className="m-0 mt-xs whitespace-pre-wrap rounded bg-grey-50 p-xs text-grey-700 dark:bg-grey-900 dark:text-grey-300">
-            {section.defaultText}
-          </p>
+          <div id={`${titleId}-vorlage`} className="mt-xs flex flex-col gap-xs">
+            <Suspense fallback={null}>
+              <RecipeMarkdownEditor
+                readOnly
+                initialMarkdown={section.defaultText}
+                labelledBy={`${titleId}-vorlage`}
+              />
+            </Suspense>
+            <div>
+              <Button variant="ghost" size="sm" onClick={() => load(section.defaultText)}>
+                Vorlage in den Editor übernehmen
+              </Button>
+            </div>
+          </div>
         </details>
       )}
       {showHistory && (
@@ -503,12 +537,12 @@ function SectionEditor({
               <span className="text-grey-600 dark:text-grey-400">
                 {formatDate(entry.createdAt)}
                 {entry.byName ? ` · ${entry.byName}` : ''} ·{' '}
-                {entry.text === null ? 'auf Vorlage zurückgesetzt' : `${entry.text.slice(0, 120)}…`}
+                {entry.text === null ? 'auf Vorlage zurückgesetzt' : `${plainPreview(entry.text)}…`}
               </span>
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => setText(entry.text ?? section.defaultText)}
+                onClick={() => load(entry.text ?? section.defaultText)}
               >
                 Übernehmen
               </Button>
