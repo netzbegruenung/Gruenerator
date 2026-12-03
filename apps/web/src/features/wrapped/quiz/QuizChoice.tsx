@@ -13,12 +13,16 @@ import { type QuizOption } from './engine';
 
 export function QuizChoice({ option, answered }: { option: QuizOption; answered: boolean }) {
   const reduce = useReducedMotion();
+  // An own `animate` target detaches the button from the parent's variants, so
+  // the feedback has to carry the settled `visible` state; without it the
+  // button falls back to `hidden` and the two tiles that matter vanish.
+  const settled = { opacity: 1, y: 0 };
   const feedback = reduce
     ? undefined
     : option.status === 'wrong'
-      ? { x: [0, -6, 6, -3, 3, 0], transition: { duration: 0.3 } }
+      ? { ...settled, x: [0, -6, 6, -3, 3, 0], transition: { duration: 0.3 } }
       : option.status === 'correct'
-        ? { scale: [1, 1.05, 1], transition: { duration: 0.35 } }
+        ? { ...settled, scale: [1, 1.05, 1], transition: { duration: 0.35 } }
         : undefined;
   return (
     <motion.button
