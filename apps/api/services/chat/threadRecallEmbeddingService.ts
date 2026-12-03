@@ -130,6 +130,16 @@ export async function deleteThreadRecallPoint(threadId: string): Promise<void> {
 }
 
 /**
+ * Remove every recall point of a person (account deletion). Throws, unlike the
+ * per-thread delete, so the caller can report a Qdrant failure.
+ */
+export async function deleteThreadRecallPointsForUser(userId: string): Promise<void> {
+  const ops = await getOps();
+  const filter: QdrantFilter = { must: [{ key: 'user_id', match: { value: userId } }] };
+  await ops.batchDelete(CHAT_THREAD_RECALL_COLLECTION, filter);
+}
+
+/**
  * Semantic search over the user's own threads. Returns matching thread ids in
  * descending relevance. Throws on Qdrant/Mistral failure so the caller can fall
  * back to keyword-only.
