@@ -33,6 +33,10 @@
       "label": "Personalisierung"
     },
     {
+      "value": "landesverband",
+      "label": "Landesverband"
+    },
+    {
       "value": "erinnerungen",
       "label": "Erinnerungen"
     },
