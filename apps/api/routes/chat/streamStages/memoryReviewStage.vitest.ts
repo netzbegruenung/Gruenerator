@@ -70,7 +70,7 @@ const gate = (over: Partial<ReviewGate> = {}): ReviewGate => ({
   temporary: false,
   regenerate: false,
   userTurn: 1,
-  platform: null,
+  platform: 'web',
   ...over,
 });
 

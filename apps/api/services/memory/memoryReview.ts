@@ -72,23 +72,24 @@ export interface ReviewGate {
   regenerate: boolean;
   /** 1-based count of the person's messages in this turn's history. */
   userTurn: number;
-  /** `platform` of the stream body; null when the client sent none (the web
-   *  before the field existed). The app shows no chip and has no memory
-   *  settings to undo an entry, so it never gets a review. */
+  /** `platform` of the stream body; null when the client sent none. Only a
+   *  client that says `web` gets a review: the app shows no chip and has no
+   *  memory settings to undo an entry, and a build that sends nothing (older
+   *  app and desktop versions) predates the chip. */
   platform: ClientPlatform | null;
 }
 
 /**
  * Turn 1, then every third (4, 7, …). Never without the switches and the
- * consent, never in a temporary chat, never on a regenerate, never from the
- * app (no chip there, nothing to undo with). Team chats,
+ * consent, never in a temporary chat, never on a regenerate, only from the
+ * web (the one client that shows the chip). Team chats,
  * resumes and headless runs are kept out by the caller (the stream handler is
  * the only one that starts a review, and it checks the team share).
  */
 export function shouldReview(gate: ReviewGate): boolean {
   if (!gate.memoryEnabled || !gate.autoEnabled || !gate.aiConsent) return false;
   if (gate.temporary || gate.regenerate) return false;
-  if (gate.platform === 'app') return false;
+  if (gate.platform !== 'web') return false;
   if (gate.userTurn < 1) return false;
   return (gate.userTurn - 1) % 3 === 0;
 }

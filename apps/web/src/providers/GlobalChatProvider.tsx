@@ -302,6 +302,9 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
       onOpenConnectorSettings: () =>
         setTimeout(() => useSettingsDialogStore.getState().openSettings('konnektoren'), 0),
       onOpenMemorySettings: () => useSettingsDialogStore.getState().openSettings('erinnerungen'),
+      // Said out loud, although the server assumes it: the memory review only
+      // runs for a client that names itself — one that renders its chip.
+      platform: 'web' as const,
       // Nur für Instanz-Admins: die Rolle lebt in apps/web, die Route auch.
       // packages/chat bekommt fertig entschieden, ob es etwas anzuzeigen gibt.
       chunkInspectorHref: isInstanceAdmin
