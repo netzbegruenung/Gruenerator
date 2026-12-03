@@ -1,7 +1,8 @@
 'use client';
 
+import { announce } from '@gruenerator/ui';
 import { X } from 'lucide-react';
-import { memo } from 'react';
+import { memo, useEffect } from 'react';
 
 import { usePacedLabel } from '../../../hooks/usePacedLabel';
 import { selectStatusLabel } from '../../../lib/statusLineView';
@@ -33,6 +34,17 @@ export const ProgressTracker = memo(function ProgressTracker({
   // (before any early return).
   const status = selectStatusLabel({ steps, pendingNarration, toolStatus });
   const pacedLabel = usePacedLabel(status?.label ?? '');
+  const failedLabel = status?.failed ? status.label : '';
+
+  // The shimmer line is visual only; screen readers hear each paced stage once
+  // (polite) and a failed step right away (assertive). Paced, not raw, so a
+  // burst of narration doesn't queue up a backlog of stale sentences.
+  useEffect(() => {
+    if (failedLabel) announce(failedLabel, 'assertive');
+  }, [failedLabel]);
+  useEffect(() => {
+    if (pacedLabel && !failedLabel) announce(pacedLabel);
+  }, [pacedLabel, failedLabel]);
 
   if (steps.length === 0 || !status) return null;
 
