@@ -548,6 +548,8 @@ const GroupInfoSection = memo(
                   className="w-full rounded-md border-2 border-primary-500 bg-background px-sm py-xs text-2xl font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-primary-500/20"
                   placeholder="Name"
                   maxLength={100}
+
+                  // eslint-disable-next-line jsx-a11y/no-autofocus -- inline name edit, opened by the user
                   autoFocus
                   aria-label="Name bearbeiten"
                 />

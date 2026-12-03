@@ -381,6 +381,7 @@ export function CloudFileBrowser({
           {active && !isGoogle && (
             <input
               type="text"
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- inside the browser dialog, opened by the user
               autoFocus
               value={filter}
               onChange={(e) => setFilter(e.target.value)}

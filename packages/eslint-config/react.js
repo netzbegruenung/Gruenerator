@@ -121,9 +121,12 @@ export default [
       // eigenes Ticket — siehe docs/barrierefreiheit-followup-audit.md.
       'jsx-a11y/media-has-caption': 'warn',
 
-      // In Dialogen ist Autofokus meist richtig (Radix setzt ihn ohnehin
-      // selbst). Die Regel dient als Inventarliste, nicht als Verbot.
-      'jsx-a11y/no-autofocus': ['warn', { ignoreNonDOM: true }],
+      // WCAG 3.2.1 (On Focus): Autofokus beim Laden einer Seite ist ein
+      // unangekündigter Kontextwechsel. Erlaubt ist er nur, wenn das Feld auf
+      // eine Nutzeraktion hin erscheint (Dialog, Popover, Inline-Bearbeitung).
+      // Solche begründeten Ausnahmen tragen ein eigenes
+      // `eslint-disable-next-line jsx-a11y/no-autofocus -- <Grund>`.
+      'jsx-a11y/no-autofocus': ['error', { ignoreNonDOM: true }],
     },
   },
   {
