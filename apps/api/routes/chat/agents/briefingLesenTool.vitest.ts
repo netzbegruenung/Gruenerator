@@ -240,6 +240,19 @@ describe('briefing_lesen — Landesansicht', () => {
       'Landtags-Dokumente gibt es in der Landesansicht heute nur für'
     );
   });
+
+  it('meldet ungefragt keine Grenze, die das Land gar nicht hat', async () => {
+    getLandBriefing.mockResolvedValue({
+      ...landBriefing,
+      land: 'steiermark',
+      landesverband: null,
+      landtag: null,
+    });
+    const result = await run({ land: 'steiermark' }).out;
+
+    expect(result.hinweis ?? '').not.toContain('Landtag');
+    expect(result.hinweis ?? '').not.toContain('Landesverbands-Feed');
+  });
 });
 
 describe('briefing_lesen — Suche', () => {
