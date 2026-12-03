@@ -14,7 +14,7 @@ import { computePlatformUsageStats, MIN_GROUP_SIZE } from '../usage/platformUsag
 
 import { creationQuiz, estimateQuiz, pickLeaderQuiz } from './quiz.js';
 import { loadPlatformToolRows, loadPlatformYearRows } from './yearActivity.js';
-import { summarizePlatformYear } from './yearStats.js';
+import { extrapolateFootprint, summarizePlatformYear } from './yearStats.js';
 
 /** Not something anyone "created": people, and Agents (closed for new ones since 21.11.2026). */
 const NOT_WORKS: ReadonlySet<AdminStatsKind> = new Set(['active_users', 'signups', 'agents']);
@@ -41,7 +41,17 @@ export async function computePlatformWrapped(computedAt: Date): Promise<WrappedP
     loadPlatformYearRows(),
     loadPlatformToolRows(),
   ]);
-  const year = summarizePlatformYear(yearRows, toolRows);
+  const summary = summarizePlatformYear(yearRows, toolRows);
+  const year = summary && {
+    ...summary,
+    footprint: usage.sufficient_data
+      ? extrapolateFootprint(
+          summary.monthly,
+          { energyWh: usage.footprint.energy_wh, emissionsG: usage.footprint.emissions_g },
+          WRAPPED_EDITION.usageFrom
+        )
+      : null,
+  };
 
   const works = content.live
     .filter((series) => !NOT_WORKS.has(series.kind))
@@ -86,8 +96,9 @@ export async function computePlatformWrapped(computedAt: Date): Promise<WrappedP
           .map((f) => ({ value: f.feature, count: f.requests })),
         `${seed}:feature`
       ),
+      // About the year when it could be extrapolated, else about the usage window.
       energy: usage.sufficient_data
-        ? estimateQuiz(usage.footprint.energy_wh, `${seed}:energy`)
+        ? estimateQuiz(year?.footprint?.energyWh ?? usage.footprint.energy_wh, `${seed}:energy`)
         : null,
       // Nearly everything went through the chat, so "Chat" won every format quiz.
       format: null,

@@ -281,7 +281,9 @@ export function GeneralStory({ data }: { data: GeneralData }) {
         return quiz(
           id,
           platform.quizzes.energy,
-          `Wie viel Strom haben alle Anfragen ${SINCE} gebraucht?`,
+          platform.year?.footprint
+            ? 'Wie viel Strom hat der Grünerator 2026 ungefähr gebraucht?'
+            : `Wie viel Strom haben alle Anfragen ${SINCE} gebraucht?`,
           energyOption
         );
       case 'intro-fussabdruck':
@@ -291,7 +293,26 @@ export function GeneralStory({ data }: { data: GeneralData }) {
             lead="Was ist da zusammengekommen?"
           />
         );
-      case 'info-fussabdruck':
+      case 'info-fussabdruck': {
+        const yearFootprint = platform.year?.footprint;
+        if (yearFootprint) {
+          return (
+            <>
+              <Display>Und das hat es gekostet</Display>
+              <Figures
+                items={[
+                  { value: `ca. ${formatEnergy(yearFootprint.energyWh)}`, label: 'Strom 2026' },
+                  { value: `ca. ${formatGrams(yearFootprint.emissionsG)}`, label: 'CO₂ 2026' },
+                ]}
+              />
+              <Lead>{`So viel CO₂ wie ${carTrip(yearFootprint.emissionsG)} Autofahrt.`}</Lead>
+              <Note>
+                Hochgerechnet aus den Messungen seit 11. August. Eher zu hoch: Im Frühjahr hat der
+                Chat pro Anfrage weniger gerechnet.
+              </Note>
+            </>
+          );
+        }
         return (
           usage && (
             <>
@@ -308,6 +329,7 @@ export function GeneralStory({ data }: { data: GeneralData }) {
             </>
           )
         );
+      }
       case 'intro-du':
         return (
           <Teaser title={named('Jetzt bist du dran')} lead="Mal sehen, was du so gemacht hast." />

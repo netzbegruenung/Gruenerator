@@ -149,6 +149,15 @@ export const wrappedPlatformSchema = z.object({
        * least the group threshold of people.
        */
       tiers: z.array(z.object({ top: z.number().int().positive(), minRequests: countSchema })),
+      /**
+       * Strom und CO₂ of the whole edition, extrapolated from the usage window
+       * by requests (two significant digits). Likely high: the chat made fewer
+       * model calls per request in spring than in autumn. `null` without usage.
+       */
+      footprint: z
+        .object({ energyWh: z.number(), emissionsG: z.number() })
+        .nullable()
+        .default(null),
     })
     .nullable()
     .default(null),
