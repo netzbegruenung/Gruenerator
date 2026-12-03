@@ -305,7 +305,7 @@ export function GeneralStory({ data }: { data: GeneralData }) {
                   { value: `ca. ${formatGrams(yearFootprint.emissionsG)}`, label: 'CO₂ 2026' },
                 ]}
               />
-              <Lead>{`So viel CO₂ wie ${carTrip(yearFootprint.emissionsG)} Autofahrt.`}</Lead>
+              <Lead>{`So viel CO₂ wie rund ${carTrip(yearFootprint.emissionsG, true)} Autofahrt.`}</Lead>
               <Note>
                 Hochgerechnet aus den Messungen seit 11. August. Eher zu hoch: Im Frühjahr hat der
                 Chat pro Anfrage weniger gerechnet.
