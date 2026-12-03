@@ -21,7 +21,7 @@ import {
 } from '../format';
 import { Bars } from '../slides/Bars';
 import { Cover } from '../slides/Cover';
-import { Outro, type OutroLink } from '../slides/Outro';
+import { Outro } from '../slides/Outro';
 import { Display, Eyebrow, Figures, Lead, Note, SinceNote, WorksNote } from '../slides/parts';
 import { QuizSlide } from '../slides/QuizSlide';
 import { ShareSlide } from '../slides/ShareSlide';
@@ -60,9 +60,9 @@ export function GeneralStory({ data }: { data: GeneralData }) {
   const named = (text: string) => (me?.firstName ? `${text}, ${me.firstName}` : text);
 
   const ownLv = landesverbandIdsForRoles(roles, locale);
-  const links: OutroLink[] = [...index.stories]
-    .sort((a, b) => Number(ownLv.includes(b.lvId)) - Number(ownLv.includes(a.lvId)))
-    .map((story) => ({ to: `/wrapped/${story.lvId}`, label: `Wrapped ${story.name}` }));
+  const stories = [...index.stories].sort(
+    (a, b) => Number(ownLv.includes(b.lvId)) - Number(ownLv.includes(a.lvId))
+  );
 
   const quiz = (
     id: string,
@@ -316,11 +316,12 @@ export function GeneralStory({ data }: { data: GeneralData }) {
           <Outro
             title="Das war dein Jahr im Grünerator"
             lead={
-              links.length > 0
+              stories.length > 0
                 ? 'Danke, dass du dabei warst. Schau dir an, was in den Landesverbänden los war.'
                 : 'Danke, dass du dabei warst.'
             }
-            links={links}
+            links={[]}
+            stories={stories}
           />
         );
       default:

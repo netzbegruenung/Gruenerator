@@ -24,7 +24,7 @@ export function photoCredit(lvIds: readonly LandesverbandId[]): string {
   return `${authors.length === 1 ? 'Foto' : 'Fotos'}: ${AND_LIST.format(authors)} (Unsplash)`;
 }
 
-function Photo({
+export function Photo({
   lvId,
   className,
   named = true,
@@ -194,20 +194,18 @@ export function MatchSwipe({
   );
 }
 
-/** Two tilted photo postcards with a heart between them: the match, at rest. */
+/** Two tilted photo postcards with a heart between them: the match, at rest. The slide credits the photos. */
 export function MatchPostcards({ own, match }: { own: LandesverbandId; match: LandesverbandId }) {
   return (
-    <motion.figure
+    <motion.div
       variants={ENTER.rise}
       className="wr-postcards"
+      role="img"
       aria-label={`Perfect Match: ${lvOption(own)} und ${lvOption(match)}`}
     >
-      <div className="wr-postcards__pair" aria-hidden="true">
-        <Photo lvId={own} className="wr-photo wr-photo--postcard wr-photo--left" />
-        <Photo lvId={match} className="wr-photo wr-photo--postcard wr-photo--right" />
-        <Heart />
-      </div>
-      <figcaption className="wr-credit">{photoCredit([own, match])}</figcaption>
-    </motion.figure>
+      <Photo lvId={own} className="wr-photo wr-photo--postcard wr-photo--left" />
+      <Photo lvId={match} className="wr-photo wr-photo--postcard wr-photo--right" />
+      <Heart />
+    </motion.div>
   );
 }
