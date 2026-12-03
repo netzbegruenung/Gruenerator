@@ -166,7 +166,10 @@ describe('lead-ins', () => {
       persons: [{ name: 'A', count: 3 }],
       quizzes: { month: null, topic: quiz, term: null },
     } as unknown as WrappedLv;
-    expect(coldOpens(lvPlan({ lv: full, stories: [] }))).toEqual([]);
+    const plan = lvPlan({ lv: full, stories: [] });
+    expect(coldOpens(plan)).toEqual([]);
+    // The comparison carries on the topics chapter, without a lead-in of its own.
+    expect(plan[plan.indexOf('reveal-themen') + 1]).toBe('info-besonders');
   });
 });
 

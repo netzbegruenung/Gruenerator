@@ -36,6 +36,8 @@ const TEMPLATE: readonly SlideEntry<LvData>[] = [
       'reveal-themen',
     ],
   },
+  // Second slide of the topics chapter: no lead-in of its own.
+  { when: ({ lv }) => lv.standout !== null, slides: ['info-besonders'] },
   {
     when: ({ lv }) => lv.terms.length > 0,
     slides: [
