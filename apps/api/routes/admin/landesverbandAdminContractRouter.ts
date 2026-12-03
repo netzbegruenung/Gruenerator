@@ -7,10 +7,23 @@
  * behind scope isolation between Landesverbände.
  */
 import { landesverbandAdminContract } from '@gruenerator/contracts';
-import { SKILLS, isUserFacingSkill } from '@gruenerator/shared/agents';
+import { SKILLS, isUserFacingSkill, lvIdForAgentIdentifier } from '@gruenerator/shared/agents';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
+import {
+  addLandesverbandRecipeShare,
+  getLandesverbandSituation,
+  LandesverbandShareForbiddenError,
+  listLandesverbandRecipeNotes,
+  listLandesverbandRecipeShares,
+  listLandesverbandShareCandidates,
+  listLandesverbandSpokespeople,
+  removeLandesverbandRecipeShare,
+  replaceLandesverbandSpokespeople,
+  setLandesverbandRecipeNote,
+  updateLandesverbandSituation,
+} from '../../services/landesverband/landesverbandContent.js';
 import { getHiddenSkillMentions } from '../../services/skills/AdminHiddenSkillsService.js';
 import {
   getHiddenSkillMentionsForLandesverband,
@@ -37,6 +50,13 @@ interface MyScopeRow {
   id: string;
   name: string;
   country: 'DE' | 'AT';
+  assigned: boolean;
+}
+
+const KNOWN_SKILL_MENTIONS = new Set(SKILLS.filter(isUserFacingSkill).map((s) => s.mention));
+
+function serverError(message: string) {
+  return { status: 500 as const, body: { success: false, message } };
 }
 
 interface LandesverbandDetailRow {
@@ -65,13 +85,18 @@ export const landesverbandAdminContractRouter = s.router(landesverbandAdminContr
 
       if (authedUser.is_admin) {
         const rows = await postgres.query<MyScopeRow>(
-          'SELECT id, name, country FROM landesverbaende ORDER BY country, name'
+          `SELECT l.id, l.name, l.country,
+                  EXISTS (SELECT 1 FROM landesverband_admins a
+                           WHERE a.landesverband_id = l.id AND a.user_id = $1) AS assigned
+             FROM landesverbaende l
+            ORDER BY l.country, l.name`,
+          [authedUser.id]
         );
         return { status: 200 as const, body: { success: true, data: rows } };
       }
 
       const rows = await postgres.query<MyScopeRow>(
-        `SELECT l.id, l.name, l.country
+        `SELECT l.id, l.name, l.country, TRUE AS assigned
          FROM landesverband_admins a
          JOIN landesverbaende l ON l.id = a.landesverband_id
          WHERE a.user_id = $1
@@ -170,9 +195,10 @@ export const landesverbandAdminContractRouter = s.router(landesverbandAdminContr
         return FORBIDDEN;
       }
 
-      const [globallyHidden, lvHidden] = await Promise.all([
+      const [globallyHidden, lvHidden, notes] = await Promise.all([
         getHiddenSkillMentions(),
         getHiddenSkillMentionsForLandesverband(landesverbandId),
+        listLandesverbandRecipeNotes(landesverbandId),
       ]);
       const globallyHiddenSet = new Set(globallyHidden);
       const lvHiddenSet = new Set(lvHidden);
@@ -183,6 +209,8 @@ export const landesverbandAdminContractRouter = s.router(landesverbandAdminContr
         skillCategory: skill.skillCategory ?? null,
         hiddenGlobally: globallyHiddenSet.has(skill.mention),
         hiddenForLv: lvHiddenSet.has(skill.mention),
+        ownedByLv: lvIdForAgentIdentifier(skill.identifier) === landesverbandId,
+        lvNote: notes.get(skill.mention) ?? null,
       }));
 
       return { status: 200 as const, body: { success: true, data } };
@@ -264,6 +292,163 @@ export const landesverbandAdminContractRouter = s.router(landesverbandAdminContr
         status: 500 as const,
         body: { success: false, message: 'Fehler beim Laden der Mitgliederliste.' },
       };
+    }
+  },
+
+  getContent: async (args) => {
+    try {
+      const authedUser = getAuthedUser(args.req);
+      const { landesverbandId } = args.params;
+      if (!(await requireLandesverbandAdmin(authedUser.id, landesverbandId, authedUser.email))) {
+        return FORBIDDEN;
+      }
+      const [situation, spokespeople] = await Promise.all([
+        getLandesverbandSituation(landesverbandId),
+        listLandesverbandSpokespeople(landesverbandId),
+      ]);
+      if (!situation) {
+        return {
+          status: 403 as const,
+          body: { success: false, message: 'Landesverband nicht gefunden.' },
+        };
+      }
+      return { status: 200 as const, body: { success: true, data: { situation, spokespeople } } };
+    } catch (error) {
+      log.error('[landesverbandAdminContract.getContent] Error:', error);
+      return serverError('Fehler beim Laden der Landesverbands-Angaben.');
+    }
+  },
+
+  updateSituation: async (args) => {
+    try {
+      const authedUser = getAuthedUser(args.req);
+      const { landesverbandId } = args.params;
+      if (!(await requireLandesverbandAdmin(authedUser.id, landesverbandId, authedUser.email))) {
+        return FORBIDDEN;
+      }
+      await updateLandesverbandSituation(landesverbandId, {
+        headOfGovernment: args.body.headOfGovernment || null,
+        coalition: args.body.coalition || null,
+        inStateParliament: args.body.inStateParliament,
+      });
+      log.info(
+        `[landesverbandAdminContract] situation updated for ${landesverbandId} by ${authedUser.id}`
+      );
+      return { status: 200 as const, body: { success: true } };
+    } catch (error) {
+      log.error('[landesverbandAdminContract.updateSituation] Error:', error);
+      return serverError('Fehler beim Speichern der Lage im Land.');
+    }
+  },
+
+  replaceSpokespeople: async (args) => {
+    try {
+      const authedUser = getAuthedUser(args.req);
+      const { landesverbandId } = args.params;
+      if (!(await requireLandesverbandAdmin(authedUser.id, landesverbandId, authedUser.email))) {
+        return FORBIDDEN;
+      }
+      await replaceLandesverbandSpokespeople(
+        landesverbandId,
+        args.body.spokespeople.map((p) => ({ ...p, note: p.note || null })),
+        authedUser.id
+      );
+      log.info(
+        `[landesverbandAdminContract] ${args.body.spokespeople.length} spokespeople set for ${landesverbandId} by ${authedUser.id}`
+      );
+      return { status: 200 as const, body: { success: true } };
+    } catch (error) {
+      log.error('[landesverbandAdminContract.replaceSpokespeople] Error:', error);
+      return serverError('Fehler beim Speichern der Zitatgeber*innen.');
+    }
+  },
+
+  setRecipeNote: async (args) => {
+    try {
+      const authedUser = getAuthedUser(args.req);
+      const { landesverbandId, mention } = args.params;
+      if (!(await requireLandesverbandAdmin(authedUser.id, landesverbandId, authedUser.email))) {
+        return FORBIDDEN;
+      }
+      // Nur echte Rezepte: eine Notiz zu einer frei erfundenen Mention würde
+      // nie geladen, sie läge bloss als Datenmüll herum.
+      if (!KNOWN_SKILL_MENTIONS.has(mention)) {
+        return {
+          status: 403 as const,
+          body: { success: false, message: 'Unbekanntes Rezept.' },
+        };
+      }
+      await setLandesverbandRecipeNote(landesverbandId, mention, args.body.note, authedUser.id);
+      log.info(
+        `[landesverbandAdminContract] note on ${mention} for ${landesverbandId} by ${authedUser.id}`
+      );
+      return { status: 200 as const, body: { success: true } };
+    } catch (error) {
+      log.error('[landesverbandAdminContract.setRecipeNote] Error:', error);
+      return serverError('Fehler beim Speichern der Vorgaben.');
+    }
+  },
+
+  listRecipeShares: async (args) => {
+    try {
+      const authedUser = getAuthedUser(args.req);
+      const { landesverbandId } = args.params;
+      if (!(await requireLandesverbandAdmin(authedUser.id, landesverbandId, authedUser.email))) {
+        return FORBIDDEN;
+      }
+      const [shared, candidates] = await Promise.all([
+        listLandesverbandRecipeShares(landesverbandId),
+        listLandesverbandShareCandidates(authedUser.id),
+      ]);
+      return { status: 200 as const, body: { success: true, data: { shared, candidates } } };
+    } catch (error) {
+      log.error('[landesverbandAdminContract.listRecipeShares] Error:', error);
+      return serverError('Fehler beim Laden der geteilten Rezepte.');
+    }
+  },
+
+  addRecipeShare: async (args) => {
+    try {
+      const authedUser = getAuthedUser(args.req);
+      const { landesverbandId } = args.params;
+      if (!(await requireLandesverbandAdmin(authedUser.id, landesverbandId, authedUser.email))) {
+        return FORBIDDEN;
+      }
+      await addLandesverbandRecipeShare(landesverbandId, args.body.textFormId, authedUser.id);
+      log.info(
+        `[landesverbandAdminContract] recipe ${args.body.textFormId} shared with ${landesverbandId} by ${authedUser.id}`
+      );
+      return { status: 200 as const, body: { success: true } };
+    } catch (error) {
+      if (error instanceof LandesverbandShareForbiddenError) {
+        return {
+          status: 403 as const,
+          body: {
+            success: false,
+            message: 'Dieses Rezept kannst du nicht mit dem Landesverband teilen.',
+          },
+        };
+      }
+      log.error('[landesverbandAdminContract.addRecipeShare] Error:', error);
+      return serverError('Fehler beim Teilen des Rezepts.');
+    }
+  },
+
+  removeRecipeShare: async (args) => {
+    try {
+      const authedUser = getAuthedUser(args.req);
+      const { landesverbandId, textFormId } = args.params;
+      if (!(await requireLandesverbandAdmin(authedUser.id, landesverbandId, authedUser.email))) {
+        return FORBIDDEN;
+      }
+      await removeLandesverbandRecipeShare(landesverbandId, textFormId);
+      log.info(
+        `[landesverbandAdminContract] recipe ${textFormId} unshared from ${landesverbandId} by ${authedUser.id}`
+      );
+      return { status: 200 as const, body: { success: true } };
+    } catch (error) {
+      log.error('[landesverbandAdminContract.removeRecipeShare] Error:', error);
+      return serverError('Fehler beim Zurücknehmen der Freigabe.');
     }
   },
 });
