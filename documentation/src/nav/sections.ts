@@ -40,15 +40,12 @@ export const SECTIONS: DocSection[] = [
     navbarOrder: 1,
     topPages: [
       { label: 'Einführung', to: '/docs/basics/intro' },
-      {
-        label: 'Wie nachhaltig ist der Grünerator?',
-        to: '/docs/basics/nachhaltigkeit',
-      },
-      { label: 'Deine Daten im Grünerator', to: '/docs/basics/notebook' },
+      { label: 'Nachhaltigkeit', to: '/docs/basics/nachhaltigkeit' },
+      { label: 'Deine Daten', to: '/docs/basics/notebook' },
       { label: 'Barrierefreiheit', to: '/docs/basics/barrierefreiheit' },
-      { label: 'Wie LLMs funktionieren', to: '/docs/basics/wie-llms-funktionieren' },
-      { label: 'Risiken & Gefahren', to: '/docs/basics/risiken-und-gefahren-von-llms' },
-      { label: 'Kennzeichnungs-Guide', to: '/docs/basics/Kennzeichnungs-Guide' },
+      { label: 'Sprachmodelle', to: '/docs/basics/wie-llms-funktionieren' },
+      { label: 'Risiken', to: '/docs/basics/risiken-und-gefahren-von-llms' },
+      { label: 'Kennzeichnung', to: '/docs/basics/Kennzeichnungs-Guide' },
     ],
   },
   {
