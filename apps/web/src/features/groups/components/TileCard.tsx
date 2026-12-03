@@ -11,7 +11,8 @@ export interface TileTone {
 }
 
 interface TileCardProps {
-  href: string;
+  /** Ziel der Kachel; ohne `href` ist sie nicht klickbar (z. B. fremde öffentliche Projekte). */
+  href?: string;
   title: string;
   tone: TileTone;
   /** CSS-Variablen einer gewählten Projektfarbe (`--tile-*`). */
@@ -24,6 +25,8 @@ interface TileCardProps {
   /** Einträge im „…"-Menü oben rechts; ohne Einträge und ohne `onDelete` kein Menü. */
   menu?: ReactNode;
   onDelete?: () => void;
+  /** Eigenes Bedienelement oben rechts statt des „…"-Menüs (z. B. „Beitritt anfragen"). */
+  action?: ReactNode;
 }
 
 /**
@@ -41,28 +44,23 @@ export function TileCard({
   description,
   menu,
   onDelete,
+  action,
 }: TileCardProps) {
   const navigate = useNavigate();
   const activate = (e: MouseEvent<HTMLElement>) => {
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (!href || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     void navigate(href);
   };
 
-  return (
-    <InteractiveCard
-      href={href}
-      label={title}
-      onActivate={activate}
-      style={style}
-      className={cn(
-        'flex flex-col justify-between gap-2 rounded-2xl p-4',
-        'transition-shadow duration-150 hover:shadow-[0_4px_12px_rgba(0,0,0,0.08)]',
-        'dark:hover:shadow-[0_4px_12px_rgba(0,0,0,0.30)]',
-        'min-h-[148px]',
-        tone.tile
-      )}
-    >
+  const frame = cn(
+    'flex flex-col justify-between gap-2 rounded-2xl p-4',
+    'min-h-[148px]',
+    tone.tile
+  );
+
+  const content = (
+    <>
       <span className="flex items-start justify-between gap-sm">
         <span
           className={cn(
@@ -72,18 +70,22 @@ export function TileCard({
         >
           {badge}
         </span>
-        <CardActionsMenu
-          onDelete={onDelete}
-          // Der Auslöser trägt sonst Grau, das auf den Tönen zu schwach wird.
-          className={cn(
-            '-mr-2 -mt-1',
-            interactiveCardControl,
-            tone.desc,
-            '[&_button]:text-current'
-          )}
-        >
-          {menu}
-        </CardActionsMenu>
+        {action ? (
+          <span className={cn('shrink-0', interactiveCardControl)}>{action}</span>
+        ) : (
+          <CardActionsMenu
+            onDelete={onDelete}
+            // Der Auslöser trägt sonst Grau, das auf den Tönen zu schwach wird.
+            className={cn(
+              '-mr-2 -mt-1',
+              interactiveCardControl,
+              tone.desc,
+              '[&_button]:text-current'
+            )}
+          >
+            {menu}
+          </CardActionsMenu>
+        )}
       </span>
       <span className="min-w-0">
         <span
@@ -112,6 +114,30 @@ export function TileCard({
           </span>
         )}
       </span>
+    </>
+  );
+
+  if (!href) {
+    return (
+      <div style={style} className={frame}>
+        {content}
+      </div>
+    );
+  }
+
+  return (
+    <InteractiveCard
+      href={href}
+      label={title}
+      onActivate={activate}
+      style={style}
+      className={cn(
+        frame,
+        'transition-shadow duration-150 hover:shadow-[0_4px_12px_rgba(0,0,0,0.08)]',
+        'dark:hover:shadow-[0_4px_12px_rgba(0,0,0,0.30)]'
+      )}
+    >
+      {content}
     </InteractiveCard>
   );
 }
