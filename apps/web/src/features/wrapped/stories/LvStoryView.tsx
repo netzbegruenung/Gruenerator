@@ -222,6 +222,9 @@ export function LvStory({ data }: { data: LvData }) {
             <Lead>
               {`Beide schreiben öfter als der Durchschnitt über ${AND_LIST.format(match.shared.map(topicName))}.`}
             </Lead>
+            {match.words.length > 0 && (
+              <Note>{`Typische Wörter bei beiden: ${AND_LIST.format(match.words.map(wordOption))}.`}</Note>
+            )}
             {hasStory && (
               <motion.p variants={ENTER.rise}>
                 <Link to={`/wrapped/${match.lvId}`} className="wr-link">
