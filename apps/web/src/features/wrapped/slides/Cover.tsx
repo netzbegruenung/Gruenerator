@@ -1,3 +1,4 @@
+import { WRAPPED_EDITION } from '@gruenerator/contracts';
 import { motion } from 'motion/react';
 import { use, type ReactNode } from 'react';
 
@@ -23,6 +24,12 @@ export function Cover({
   return (
     <>
       <Eyebrow>{eyebrow}</Eyebrow>
+      {/* The year is already in the eyebrow; this is its poster form, with the
+          underscore from the logo. */}
+      <motion.p variants={ENTER.pop} className="wr-hero" aria-hidden="true">
+        {WRAPPED_EDITION.id}
+        <span className="wr-hero__cursor" />
+      </motion.p>
       <Display level={1}>{title}</Display>
       {subtitle && <Lead>{subtitle}</Lead>}
       {children}

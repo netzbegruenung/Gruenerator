@@ -1,10 +1,12 @@
 /**
  * Ported from Bundestag Wrapped (github.com/Movm/Bundestag_Wrapped, AGPL-3.0)
  *
- * Canvas kit for the share images: a flat Grünerator-green field, Raleway
- * type, big numbers. Uses only basic 2D calls so it also runs against minimal
+ * Canvas kit for the share images: a flat Grünerator-green field with the
+ * logo gear, Raleway type, big numbers. Uses only basic 2D calls so it also runs against minimal
  * test contexts.
  */
+import { GEAR_PATH, GEAR_VIEWBOX } from '../engine/gear';
+
 export const WIDTH = 1080;
 export const HEIGHT = 1350;
 export const MARGIN = 80;
@@ -16,7 +18,8 @@ export const COLORS = {
   accent: '#B1E0C9',
   plate: '#F5F1E9',
   onPlate: '#123624',
-  shape: '#316049',
+  /** The gear, as in the logo. Decoration only. */
+  shape: '#008939',
 } as const;
 
 export interface ShareStat {
@@ -99,15 +102,22 @@ export function roundedRect(
   else ctx.rect(x, y, w, h);
 }
 
-/** Flat field plus two discs pushed to the edges. */
+/** Draws the logo gear with its top-left corner at (x, y), `size` px wide. */
+function drawGear(ctx: CanvasRenderingContext2D, x: number, y: number, size: number): void {
+  const scale = size / GEAR_VIEWBOX.size;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.translate(-GEAR_VIEWBOX.x, -GEAR_VIEWBOX.y);
+  ctx.fill(new Path2D(GEAR_PATH));
+  ctx.restore();
+}
+
+/** Flat field plus the logo gear cut off at the bottom-right corner, below the stat plates (they end 200 px above the bottom). */
 export function drawField(ctx: CanvasRenderingContext2D): void {
   ctx.fillStyle = COLORS.bg;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
   ctx.fillStyle = COLORS.shape;
-  ctx.beginPath();
-  ctx.arc(WIDTH * 0.98, HEIGHT * 0.02, 330, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(40, HEIGHT - 40, 220, 0, Math.PI * 2);
-  ctx.fill();
+  // Minimal test contexts have no Path2D; the field stays flat there.
+  if (typeof Path2D === 'function') drawGear(ctx, WIDTH - 300, HEIGHT - 200, 460);
 }

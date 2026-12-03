@@ -12,6 +12,10 @@
  *   quiz tiles: #123624 on #FFFFFF 13.30; right #FFFFFF on #316049 7.24;
  *   wrong #FFFFFF on #8A2D2D 8.42; other #285040 on #F5F1E9 8.06
  * No opacity on text anywhere.
+ * Shapes (--wr-gear, --wr-form) are decoration: aria-hidden, never under
+ * text, so they carry no contrast requirement.
+ * Progress: open segment (fg 60 % into bg) >= 3:1 on every surface, and the
+ * done segment is thicker, so the state never rests on colour alone.
  */
 
 [data-wrapped] {
@@ -34,6 +38,8 @@
   --wr-btn-bg: #f5f1e9;
   --wr-btn-fg: #123624;
   --wr-track: #1f3f33;
+  --wr-gear: #008939;
+  --wr-form: #b1e0c9;
 }
 [data-wrapped] [data-surface='deep'] {
   --wr-bg: #316049;
@@ -43,6 +49,8 @@
   --wr-btn-bg: #f5f1e9;
   --wr-btn-fg: #123624;
   --wr-track: #285040;
+  --wr-gear: #123624;
+  --wr-form: #b1e0c9;
 }
 [data-wrapped] [data-surface='mint'] {
   --wr-bg: #b1e0c9;
@@ -52,6 +60,8 @@
   --wr-btn-bg: #123624;
   --wr-btn-fg: #f5f1e9;
   --wr-track: #d8f0e6;
+  --wr-gear: #316049;
+  --wr-form: #008939;
 }
 [data-wrapped] [data-surface='sand'] {
   --wr-bg: #f5f1e9;
@@ -61,6 +71,8 @@
   --wr-btn-bg: #123624;
   --wr-btn-fg: #f5f1e9;
   --wr-track: #d8f0e6;
+  --wr-gear: #008939;
+  --wr-form: #b1e0c9;
 }
 
 .wr-root {
@@ -93,7 +105,9 @@
   color: var(--wr-fg);
 }
 .wr-section {
+  position: relative;
   height: 100%;
+  overflow-x: hidden;
   overflow-y: auto;
   display: flex;
   align-items: center;
@@ -104,6 +118,8 @@
   outline: none;
 }
 .wr-section__inner {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -121,18 +137,21 @@
 }
 
 .wr-eyebrow {
+  align-self: flex-start;
   margin: 0;
-  color: var(--wr-accent);
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  background: var(--wr-btn-bg);
+  color: var(--wr-btn-fg);
   font-size: 0.95rem;
   font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 .wr-display {
   margin: 0;
-  font-size: clamp(2rem, 6vw, 4.25rem);
-  font-weight: 800;
-  line-height: 1.05;
+  font-size: clamp(2.1rem, 7vw, 4.75rem);
+  font-weight: 900;
+  letter-spacing: -0.025em;
+  line-height: 1;
   text-wrap: balance;
 }
 .wr-lead {
@@ -154,17 +173,139 @@
   display: flex;
   flex-direction: column;
 }
+.wr-hero {
+  margin: 0;
+  font-size: clamp(5rem, 26vw, 11rem);
+  font-weight: 900;
+  letter-spacing: -0.055em;
+  line-height: 0.82;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* The underscore from the logo. */
+.wr-hero__cursor {
+  display: inline-block;
+  width: 0.45em;
+  height: 0.09em;
+  margin-left: 0.06em;
+  background: var(--wr-accent);
+}
 .wr-bignumber__value {
   color: var(--wr-accent);
-  font-size: clamp(2.5rem, 9vw, 5.5rem);
-  font-weight: 800;
-  line-height: 1;
+  font-size: clamp(3.5rem, 17vw, 8rem);
+  font-weight: 900;
+  letter-spacing: -0.05em;
+  line-height: 0.88;
   font-variant-numeric: tabular-nums;
 }
 .wr-bignumber__label {
+  margin-top: 0.4rem;
   color: var(--wr-fg);
-  font-size: 1.1rem;
-  font-weight: 700;
+  font-size: clamp(1.25rem, 3vw, 1.75rem);
+  font-weight: 900;
+}
+
+/* ── Shapes at the edges (decoration) ──────────────────────
+   Each role keeps its text off the shapes by padding the slide by the depth
+   a shape reaches into it (--wr-top / --wr-bottom), not by stacking order. */
+
+.wr-shapes {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.wr-shape {
+  position: absolute;
+  display: block;
+  width: var(--s);
+  height: var(--s);
+}
+.wr-shape--gear {
+  fill: var(--wr-gear);
+}
+.wr-shape--leaf {
+  border-radius: 0 100% 0 100%;
+  background: var(--wr-form);
+}
+.wr-shape--ring {
+  border: calc(var(--s) * 0.15) solid var(--wr-form);
+  border-radius: 50%;
+}
+.wr-section[data-role] {
+  padding-top: max(4.5rem, var(--wr-top, 0px));
+  padding-bottom: max(6rem, var(--wr-bottom, 0px));
+}
+
+.wr-shapes--cover .wr-shape--gear {
+  --s: min(60vmin, 26rem);
+  top: calc(var(--s) * -0.42);
+  right: calc(var(--s) * -0.36);
+}
+.wr-shapes--cover .wr-shape--leaf {
+  --s: min(24vmin, 7rem);
+  bottom: calc(var(--s) * -0.3);
+  left: calc(var(--s) * -0.35);
+}
+.wr-section[data-role='cover'] {
+  --wr-top: calc(min(60vmin, 26rem) * 0.58 + 1rem);
+}
+.wr-section[data-active='true'] .wr-shapes--cover .wr-shape--gear {
+  animation: wr-spin 60s linear infinite;
+}
+@keyframes wr-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+.wr-shapes--section .wr-shape--gear {
+  --s: min(50vmin, 22rem);
+  top: calc(var(--s) * -0.45);
+  left: calc(var(--s) * -0.4);
+}
+.wr-shapes--section .wr-shape--leaf {
+  --s: min(20vmin, 5.5rem);
+  bottom: calc(var(--s) * -0.3);
+  right: calc(var(--s) * -0.3);
+}
+.wr-section[data-role='section'] {
+  --wr-top: calc(min(50vmin, 22rem) * 0.55 + 1rem);
+}
+
+/* Top-right belongs to the close button, so small gears go to the other corners. */
+.wr-shapes--quiz .wr-shape--gear {
+  --s: min(30vmin, 9rem);
+  top: calc(var(--s) * -0.45);
+  left: calc(var(--s) * -0.4);
+}
+.wr-shapes--reveal .wr-shape--gear,
+.wr-shapes--share .wr-shape--gear {
+  --s: min(32vmin, 9.5rem);
+  bottom: calc(var(--s) * -0.42);
+  left: calc(var(--s) * -0.42);
+}
+.wr-shapes--info .wr-shape--gear {
+  --s: min(18vmin, 5rem);
+  top: calc(var(--s) * -0.3);
+  right: calc(var(--s) * -0.3);
+}
+.wr-shapes--info .wr-shape--ring {
+  --s: min(46vmin, 18rem);
+  bottom: calc(var(--s) * -0.45);
+  right: calc(var(--s) * -0.4);
+}
+.wr-section[data-role='info'] {
+  --wr-bottom: calc(min(46vmin, 18rem) * 0.55 + 1rem);
+}
+.wr-shapes--finale .wr-shape--gear {
+  --s: min(46vmin, 18rem);
+  bottom: calc(var(--s) * -0.45);
+  right: calc(var(--s) * -0.45);
+}
+.wr-section[data-role='finale'] {
+  --wr-bottom: calc(min(46vmin, 18rem) * 0.55 + 1rem);
 }
 
 /* ── Buttons, close, navigation ─────────────────────────── */
@@ -232,12 +373,24 @@
   display: flex;
   gap: 4px;
 }
+.wr-progress {
+  align-items: center;
+}
+/* Open: a thin line, 60 % of the text colour; done: the full, thicker bar.
+   The segment carries the surface colour underneath, so the line keeps its
+   3:1 where the cover gear runs behind the strip. */
 .wr-progress__segment {
   flex: 1;
-  height: 4px;
+  height: 6px;
   overflow: hidden;
-  border-radius: 2px;
-  background: var(--wr-track);
+  border-radius: 3px;
+  background:
+    linear-gradient(
+        color-mix(in srgb, var(--wr-fg) 60%, var(--wr-bg)),
+        color-mix(in srgb, var(--wr-fg) 60%, var(--wr-bg))
+      )
+      center / 100% 2px no-repeat,
+    var(--wr-bg);
 }
 .wr-progress__fill {
   display: block;
@@ -322,6 +475,7 @@
 .wr-choice[data-status='correct'] {
   background: #316049;
   color: #ffffff;
+  rotate: -2deg;
 }
 .wr-choice[data-status='wrong'] {
   background: #8a2d2d;
@@ -444,6 +598,12 @@
   border-radius: 999px;
   font-weight: 800;
 }
+.wr-words__chip:nth-child(3n + 1) {
+  rotate: -2deg;
+}
+.wr-words__chip:nth-child(3n + 2) {
+  rotate: 1.5deg;
+}
 .wr-words__chip[data-large] {
   background: var(--wr-accent);
   color: var(--wr-bg);
@@ -556,5 +716,8 @@
 @media (prefers-reduced-motion: reduce) {
   .wr-progress__fill {
     transition: none;
+  }
+  .wr-section[data-active='true'] .wr-shapes--cover .wr-shape--gear {
+    animation: none;
   }
 }
