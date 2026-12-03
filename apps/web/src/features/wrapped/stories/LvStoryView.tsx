@@ -156,8 +156,8 @@ export function LvStory({ data }: { data: LvData }) {
       case 'intro-besonders':
         return (
           <Teaser
-            title="Jeder Landesverband setzt eigene Schwerpunkte"
-            lead={`Und wo liegen sie ${place}?`}
+            title="Und im Vergleich zu den anderen Landesverbänden?"
+            lead="Ein Thema sticht heraus."
           />
         );
       case 'info-besonders':
