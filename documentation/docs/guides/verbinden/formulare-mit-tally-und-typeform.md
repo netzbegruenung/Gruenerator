@@ -1,4 +1,5 @@
 ---
+sidebar_label: 'Formulare mit Tally & Typeform'
 laender: [de, at]
 sidebar_position: 3
 tags: [konnektoren, formulare]

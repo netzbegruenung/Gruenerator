@@ -1,4 +1,7 @@
 ---
+sidebar_custom_props:
+  group: Hintergrund
+sidebar_label: Open Source
 laender: [de, at]
 sidebar_position: 5
 title: Worauf der Grünerator aufbaut

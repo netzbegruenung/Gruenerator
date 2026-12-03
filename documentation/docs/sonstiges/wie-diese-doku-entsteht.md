@@ -1,4 +1,5 @@
 ---
+sidebar_label: Über diese Doku
 laender: [de, at]
 sidebar_position: 8
 title: Wie diese Doku entsteht
@@ -33,7 +34,6 @@ Für die Teile, die reine Aufzählung sind, gibt es keine abgetippte Kopie in de
 
 | Was                                               | Woraus                                                                        | Wo du es siehst                                                                                                    |
 | ------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Werkzeuge und ihre Gruppen                        | Die Kachel- und Katalog-Konfiguration der Weboberfläche                       | [Alle Werkzeuge](/docs/basics/tools)                                                                               |
 | Chat-Fähigkeiten                                  | Die Liste der Absichten, die der Chat erkennen kann, plus die @-Erwähnungen   | [Was kann ich fragen?](/docs/chat/was-kann-ich-fragen)                                                             |
 | Einstellungen                                     | Der Aufbau des Einstellungen-Dialogs und alle Schalter darin                  | [Einstellungen](/docs/sonstiges/einstellungen)                                                                     |
 | Office-Funktionen                                 | Die Verträge zwischen App und KI — und was der Editor davon wirklich ausführt | [Office-Überblick](/docs/features/office)                                                                          |

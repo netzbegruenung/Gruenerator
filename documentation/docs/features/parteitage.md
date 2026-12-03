@@ -1,4 +1,6 @@
 ---
+sidebar_custom_props:
+  group: Wissen
 laender: [de, at]
 sidebar_position: 14
 title: Parteitage
