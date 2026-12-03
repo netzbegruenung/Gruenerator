@@ -13,6 +13,7 @@ import {
   landesverbandIdSchema,
   wrappedOmitSectionSchema,
   type LandesverbandId,
+  type TopicCategory,
   type WrappedComputeBody,
   type WrappedComputeResponse,
   type WrappedLv,
@@ -33,6 +34,7 @@ import {
   type PublishedWindow,
 } from '../notebook/notebookOverviewService.js';
 
+import { findLvMatches } from './lvMatch.js';
 import { buildLvWrapped, omitSection } from './lvWrapped.js';
 import { computePlatformWrapped } from './platformWrapped.js';
 import { pickTermQuiz } from './quiz.js';
@@ -92,6 +94,8 @@ async function computeLvStories(
     payload: WrappedLv | null;
     documents: number;
     dated: number;
+    /** Topic shares for the match; only LVs measured against the all-LV baseline. */
+    topicShares: Map<TopicCategory, number> | null;
   }>
 > {
   const qdrant = getQdrantInstance();
@@ -113,7 +117,14 @@ async function computeLvStories(
   for (const lvId of lvIds) {
     const config = getSystemCollectionConfig(lvCollectionId(lvId));
     if (!config || isRemoteCollection(config)) {
-      results.push({ lvId, status: 'unavailable' as const, payload: null, documents: 0, dated: 0 });
+      results.push({
+        lvId,
+        status: 'unavailable' as const,
+        payload: null,
+        documents: 0,
+        dated: 0,
+        topicShares: null,
+      });
       continue;
     }
     const isLv = config.qdrantCollection === LV_COLLECTION;
@@ -136,6 +147,7 @@ async function computeLvStories(
       payload: built.payload,
       documents: built.documents,
       dated: built.dated,
+      topicShares: isLv ? (built.topicShares ?? null) : null,
     });
   }
 
@@ -153,6 +165,21 @@ async function computeLvStories(
       foreign,
       `${WRAPPED_EDITION.id}:${result.lvId}:term`
     );
+  }
+
+  // The match compares every story with every other, Österreich excluded
+  // (no all-LV baseline to lean away from).
+  const profiles = results.flatMap((r) =>
+    r.payload && r.topicShares
+      ? [{ lvId: r.lvId, name: r.payload.name, shares: r.topicShares }]
+      : []
+  );
+  const matches = findLvMatches(profiles, baseline, WRAPPED_EDITION.id);
+  for (const result of results) {
+    const found = matches.get(result.lvId);
+    if (!result.payload || !found) continue;
+    result.payload.match = found.match;
+    result.payload.quizzes.match = found.quiz;
   }
   return results;
 }

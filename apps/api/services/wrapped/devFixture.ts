@@ -89,6 +89,7 @@ function lv(
     standout: { topic: 'mobilitaet', share: 0.22, baselineShare: 0.14 },
     terms: terms.map((word, i) => ({ word, count: 40 - i * 4, lift: 6 - i * 0.5 })),
     persons: persons.map((person, i) => ({ person, count: 30 - i * 5 })),
+    match: null,
     quizzes: {
       month: {
         kind: 'pick',
@@ -101,6 +102,7 @@ function lv(
         options: ['werft', terms[0] ?? 'radweg', 'braunkohle', 'alm'],
         answer: 1,
       },
+      match: null,
     },
   };
 }
@@ -121,3 +123,20 @@ export const DEV_LV_STORIES: WrappedLv[] = [
     ['Mona Neubaur', 'Tim Achtermeyer']
   ),
 ];
+
+// Each other's twin, so the match slide (and its quiz in Berlin) shows locally.
+const [berlin, nrw] = DEV_LV_STORIES;
+if (berlin && nrw) {
+  berlin.match = {
+    lvId: nrw.lvId,
+    name: nrw.name,
+    similarity: 0.82,
+    shared: ['mobilitaet', 'wohnen'],
+  };
+  nrw.match = { lvId: berlin.lvId, name: berlin.name, similarity: 0.82, shared: ['mobilitaet'] };
+  berlin.quizzes.match = {
+    kind: 'pick',
+    options: ['hessen', 'nordrhein-westfalen', 'bayern', 'sachsen'],
+    answer: 1,
+  };
+}
