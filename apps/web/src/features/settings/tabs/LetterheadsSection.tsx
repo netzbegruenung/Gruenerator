@@ -134,6 +134,7 @@ function LetterheadForm({
         <input
           id="lh-org"
           className={FIELD}
+          autoComplete="organization"
           value={organization}
           maxLength={120}
           onChange={(e) => setOrganization(e.target.value)}
@@ -145,6 +146,7 @@ function LetterheadForm({
         </label>
         <textarea
           id="lh-address"
+          autoComplete="street-address"
           className={`${FIELD} resize-y`}
           rows={3}
           maxLength={300}
