@@ -43,6 +43,7 @@ import { ThreadLoadingSkeleton } from './ThreadLoadingSkeleton';
 import { ThreadProjectCrumb } from './ThreadProjectCrumb';
 import { ThreadSearchBar } from './ThreadSearchBar';
 import { UserMessage } from './UserMessage';
+import { useRunAnnouncements } from './useRunAnnouncements';
 import { WelcomeScreen } from './WelcomeScreen';
 
 interface GrueneratorThreadProps {
@@ -171,6 +172,7 @@ export function GrueneratorThread({
   userLocale,
 }: GrueneratorThreadProps = {}) {
   const isRunning = useAuiState((s) => s.thread.isRunning);
+  useRunAnnouncements(isRunning);
   const messageComponents = useMemo(() => ({ UserMessage, AssistantMessage }), []);
   // The Viewport owns the scroll box AND the viewport context provider, which
   // is rendered inside it — a sibling above cannot read that context, but the

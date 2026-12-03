@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { Announcer } from '@gruenerator/ui';
+import { act, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ProgressTracker } from './ProgressTracker';
 
@@ -39,5 +40,45 @@ describe('ProgressTracker', () => {
       <ProgressTracker steps={[step({ status: 'completed', label: 'Alles erledigt' })]} />
     );
     expect(container).toBeEmptyDOMElement();
+  });
+
+  describe('screen reader announcements', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function region(politeness: 'polite' | 'assertive') {
+      return document.querySelector(`[data-announcer="${politeness}"]`);
+    }
+
+    it('announces the running stage politely', () => {
+      vi.useFakeTimers();
+      render(
+        <>
+          <Announcer />
+          <ProgressTracker steps={[step({ label: 'Recherche' })]} />
+        </>
+      );
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+      expect(region('polite')).toHaveTextContent('Recherche');
+      expect(region('assertive')).toBeEmptyDOMElement();
+    });
+
+    it('announces a failed step assertively', () => {
+      vi.useFakeTimers();
+      render(
+        <>
+          <Announcer />
+          <ProgressTracker steps={[step({ status: 'failed', label: 'Suche fehlgeschlagen' })]} />
+        </>
+      );
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+      expect(region('assertive')).toHaveTextContent('Suche fehlgeschlagen');
+      expect(region('polite')).toBeEmptyDOMElement();
+    });
   });
 });
