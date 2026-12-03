@@ -47,6 +47,7 @@ export type SettingsTab =
   | 'datenschutz'
   | 'friends'
   | 'personalisierung'
+  | 'landesverband'
   | 'briefe'
   | 'erinnerungen'
   | 'tagesbriefing'
