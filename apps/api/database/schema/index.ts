@@ -43,6 +43,7 @@ export * from './userUsage.js';
 export * from './platformCreation.js';
 export * from './groups.js';
 export * from './monitor.js';
+export * from './wrapped.js';
 export * from './contentSync.js';
 export * from './userWebsites.js';
 export * from './userLetterheads.js';
