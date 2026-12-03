@@ -14,7 +14,7 @@ export interface MemoryChangesChipProps {
 
 /**
  * The automatic memory review's trace under an answer: one „Gemerkt: …" line
- * per entry, each with „Vergessen" (the same action as the memory tool card),
+ * per added entry („Angepasst: …" for one it reworded), each with „Vergessen" (the same action as the memory tool card),
  * and a link to the settings. Nothing is written without this showing.
  */
 export const MemoryChangesChip = memo(function MemoryChangesChip({
@@ -28,7 +28,11 @@ export const MemoryChangesChip = memo(function MemoryChangesChip({
       className="mt-xs space-y-1 rounded-md border border-border px-2 py-1.5"
     >
       {changes.map((change) => (
-        <MemoryNoteResult key={change.id} text={`Gemerkt: ${change.text}`} memoryId={change.id} />
+        <MemoryNoteResult
+          key={change.id}
+          text={`${change.action === 'replaced' ? 'Angepasst' : 'Gemerkt'}: ${change.text}`}
+          memoryId={change.id}
+        />
       ))}
       {onManageMemories && (
         <button

@@ -1,7 +1,8 @@
 /**
  * The stream side of „Von selbst merken": the gate starts nothing, a team chat
- * and a failed review settle as „nothing", and the late path writes only into
- * a saved message — or takes its adds back when the row cannot carry them.
+ * and a failed review settle as „nothing", and nothing stays in the memory
+ * without a saved message that carries its chip — adds are forgotten and
+ * replaces get their previous text back.
  */
 import { describe, expect, it, vi } from 'vitest';
 
@@ -9,7 +10,7 @@ vi.mock('../../../database/services/PostgresService.js', () => ({
   getPostgresInstance: vi.fn(),
 }));
 vi.mock('../../../services/memory/memoryService.js', () => ({
-  memoryService: { remove: vi.fn() },
+  memoryService: { remove: vi.fn(), replaceAuto: vi.fn() },
   MemoryRejectedError: class extends Error {},
 }));
 vi.mock('../../../services/ai/generate.js', () => ({ aiObject: vi.fn() }));
@@ -17,7 +18,10 @@ vi.mock('../../../services/ai/generate.js', () => ({ aiObject: vi.fn() }));
 import {
   applyMemoryReviewLate,
   applyMemoryReviewNow,
+  rollbackMemoryChanges,
+  settleMemoryChanges,
   startMemoryReview,
+  withinEarlyLimit,
   type MemoryReviewDeps,
 } from './memoryReviewStage.js';
 
@@ -29,8 +33,17 @@ const ADDED = {
   kind: 'fakt' as const,
   text: 'Ist Stadträtin.',
   action: 'added' as const,
+  previousText: null,
 };
-const REPLACED = { id: 'o1', kind: 'fakt' as const, text: 'Neu.', action: 'replaced' as const };
+const REPLACED = {
+  id: 'o1',
+  kind: 'fakt' as const,
+  text: 'Neu.',
+  action: 'replaced' as const,
+  previousText: 'Alt.',
+};
+const WIRE_ADDED = { id: 'n1', kind: 'fakt', text: 'Ist Stadträtin.', action: 'added' };
+const WIRE_REPLACED = { id: 'o1', kind: 'fakt', text: 'Neu.', action: 'replaced' };
 
 function deps(over: Partial<MemoryReviewDeps> = {}): MemoryReviewDeps {
   return {
@@ -41,6 +54,7 @@ function deps(over: Partial<MemoryReviewDeps> = {}): MemoryReviewDeps {
     isSharedThread: vi.fn(async () => false),
     attachChanges: vi.fn(async () => true),
     forget: vi.fn(async () => true),
+    restore: vi.fn(async () => null),
     ...over,
   };
 }
@@ -55,7 +69,10 @@ const gate = (over: Partial<ReviewGate> = {}): ReviewGate => ({
   ...over,
 });
 
-const start = (d: MemoryReviewDeps, over: { threadId?: string; gate?: Partial<ReviewGate> } = {}) =>
+const start = (
+  d: MemoryReviewDeps,
+  over: { threadId?: string; gate?: Partial<ReviewGate>; signal?: AbortSignal } = {}
+) =>
   startMemoryReview(
     {
       userId: 'u1',
@@ -64,6 +81,7 @@ const start = (d: MemoryReviewDeps, over: { threadId?: string; gate?: Partial<Re
       messages: [{ role: 'user', content: 'Ich bin Stadträtin.' }],
       lastIsPaste: false,
       gate: gate(over.gate),
+      ...(over.signal && { signal: over.signal }),
     },
     d
   );
@@ -84,6 +102,13 @@ describe('startMemoryReview', () => {
     expect(run.ready()).toEqual([ADD]);
   });
 
+  it('hands the turn’s cancel signal to the model call', async () => {
+    const d = deps();
+    const cancel = new AbortController();
+    await start(d, { signal: cancel.signal })!.settled;
+    expect(vi.mocked(d.review.plan).mock.calls[0]![0].signal).toBe(cancel.signal);
+  });
+
   it('stays out of a thread shared into a project', async () => {
     const d = deps({ isSharedThread: vi.fn(async () => true) });
     const run = start(d)!;
@@ -102,18 +127,26 @@ describe('applyMemoryReviewNow', () => {
   it('returns [] when the write fails', async () => {
     const d = deps();
     vi.mocked(d.review.apply).mockRejectedValueOnce(new Error('db down'));
-    const run = start(d)!;
-    await expect(applyMemoryReviewNow(run, [ADD])).resolves.toEqual([]);
+    await expect(applyMemoryReviewNow(start(d)!, [ADD])).resolves.toEqual([]);
+  });
+});
+
+describe('withinEarlyLimit', () => {
+  it('returns the result in time, null when the apply is slower', async () => {
+    await expect(withinEarlyLimit(Promise.resolve([ADDED]), 50)).resolves.toEqual([ADDED]);
+    const never = new Promise<never>(() => {});
+    await expect(withinEarlyLimit(never, 10)).resolves.toBeNull();
   });
 });
 
 describe('applyMemoryReviewLate', () => {
-  it('writes and attaches the changes to the saved message', async () => {
+  it('writes and attaches the changes, in wire form, to the saved message', async () => {
     const d = deps();
     await applyMemoryReviewLate(start(d)!, 'msg1');
     expect(d.review.apply).toHaveBeenCalledWith('u1', null, 't1', [ADD]);
-    expect(d.attachChanges).toHaveBeenCalledWith('msg1', [ADDED, REPLACED]);
+    expect(d.attachChanges).toHaveBeenCalledWith('msg1', [WIRE_ADDED, WIRE_REPLACED]);
     expect(d.forget).not.toHaveBeenCalled();
+    expect(d.restore).not.toHaveBeenCalled();
   });
 
   it('writes nothing for an empty plan', async () => {
@@ -123,10 +156,48 @@ describe('applyMemoryReviewLate', () => {
     expect(d.attachChanges).not.toHaveBeenCalled();
   });
 
-  it('takes the adds back when the message cannot carry the chip', async () => {
+  it('rolls back when attaching fails: add forgotten, replace restored', async () => {
     const d = deps({ attachChanges: vi.fn(async () => Promise.reject(new Error('gone'))) });
     await applyMemoryReviewLate(start(d)!, 'msg1');
     expect(d.forget).toHaveBeenCalledTimes(1);
     expect(d.forget).toHaveBeenCalledWith('u1', 'n1');
+    expect(d.restore).toHaveBeenCalledWith('u1', 'o1', 'Alt.', null);
+  });
+
+  it('rolls back the same way when the row is gone', async () => {
+    const d = deps({ attachChanges: vi.fn(async () => false) });
+    await applyMemoryReviewLate(start(d)!, 'msg1');
+    expect(d.forget).toHaveBeenCalledWith('u1', 'n1');
+    expect(d.restore).toHaveBeenCalledWith('u1', 'o1', 'Alt.', null);
+  });
+});
+
+describe('settleMemoryChanges', () => {
+  it('rolls back an applied change when no message was saved', async () => {
+    const d = deps();
+    await settleMemoryChanges(start(d)!, null, Promise.resolve([ADDED, REPLACED]));
+    expect(d.attachChanges).not.toHaveBeenCalled();
+    expect(d.forget).toHaveBeenCalledWith('u1', 'n1');
+    expect(d.restore).toHaveBeenCalledWith('u1', 'o1', 'Alt.', null);
+  });
+
+  it('attaches to the saved message when there is one', async () => {
+    const d = deps();
+    await settleMemoryChanges(start(d)!, 'msg1', Promise.resolve([ADDED]));
+    expect(d.attachChanges).toHaveBeenCalledWith('msg1', [WIRE_ADDED]);
+    expect(d.forget).not.toHaveBeenCalled();
+  });
+});
+
+describe('rollbackMemoryChanges', () => {
+  it('keeps going past a failed undo and skips a replace without previous text', async () => {
+    const d = deps({ forget: vi.fn(async () => Promise.reject(new Error('db'))) });
+    await rollbackMemoryChanges(start(d)!, [
+      ADDED,
+      { ...REPLACED, previousText: null },
+      { ...REPLACED, id: 'o2' },
+    ]);
+    expect(d.restore).toHaveBeenCalledTimes(1);
+    expect(d.restore).toHaveBeenCalledWith('u1', 'o2', 'Alt.', null);
   });
 });

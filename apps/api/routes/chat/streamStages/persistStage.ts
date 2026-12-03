@@ -9,6 +9,7 @@
  * client before `sse.end()`.
  */
 
+import { toWireChanges, type AppliedChange } from '../../../services/memory/memoryReview.js';
 import { createLogger } from '../../../utils/logger.js';
 import { emitConfirmAction } from '../services/confirmActionService.js';
 import { buildCreateTurnContext } from '../services/createTurn.js';
@@ -21,6 +22,8 @@ import { discardPendingAssistantIfEmpty } from '../services/threadPersistenceSer
 import {
   applyMemoryReviewLate,
   applyMemoryReviewNow,
+  settleMemoryChanges,
+  withinEarlyLimit,
   type MemoryReviewRun,
 } from './memoryReviewStage.js';
 import { type CleanupPending, type StreamBody, type StreamHandlerResult } from './types.js';
@@ -142,7 +145,9 @@ export async function runPersistStage({
   // when the write starts, so the chip must be in it by then. Only for a turn
   // that will save a message (same test as persistAssistantResponse);
   // everything else falls through to the late path below, which drops the
-  // plan when no message was saved.
+  // plan when no message was saved. The write is bounded (a hanging embedding
+  // or Qdrant call must not hold `done`); a slow one is attached late, and
+  // whatever no saved message carries is rolled back after the persist.
   const reviewPlan = memoryReviewRun?.ready() ?? null;
   const turnPersists =
     !!actualThreadId &&
@@ -153,11 +158,21 @@ export async function runPersistStage({
       !!finalState.createdBoard);
   const reviewAppliedNow = memoryReviewRun != null && reviewPlan !== null && turnPersists;
   let persistState = finalState;
+  // The one in-flight early apply — reused by the follow-up, never restarted.
+  let earlyApply: Promise<AppliedChange[]> | null = null;
+  let earlyShown = false;
   if (memoryReviewRun && reviewPlan !== null && reviewAppliedNow) {
-    const memoryChanges = await applyMemoryReviewNow(memoryReviewRun, reviewPlan);
-    if (memoryChanges.length > 0) {
-      sse.send('memory_changes', { changes: memoryChanges });
-      persistState = { ...finalState, memoryChanges };
+    earlyApply = applyMemoryReviewNow(memoryReviewRun, reviewPlan);
+    const applied = await withinEarlyLimit(earlyApply);
+    if (applied !== null) {
+      earlyShown = true;
+      if (applied.length > 0) {
+        const memoryChanges = toWireChanges(applied);
+        sse.send('memory_changes', { changes: memoryChanges });
+        persistState = { ...finalState, memoryChanges };
+      }
+    } else {
+      log.warn('[MemoryReview] early apply slower than its limit — attaching it late');
     }
   }
 
@@ -245,9 +260,17 @@ export async function runPersistStage({
   // === „Von selbst merken", review still running at `done` ===
   // After the stream closed and never awaited: it writes only when the
   // answer was saved and attaches the chip to that row (shown on reload).
-  if (memoryReviewRun && !reviewAppliedNow) {
+  if (memoryReviewRun) {
     const savedId = persistOutcome.discarded ? null : (persistOutcome.messageId ?? null);
-    if (savedId) void applyMemoryReviewLate(memoryReviewRun, savedId);
+    if (earlyApply) {
+      // Shown live and saved with the message: done. Shown but not saved →
+      // roll back. Too slow to show → attach to the saved row (or roll back).
+      if (!(earlyShown && savedId)) {
+        void settleMemoryChanges(memoryReviewRun, earlyShown ? null : savedId, earlyApply);
+      }
+    } else if (savedId) {
+      void applyMemoryReviewLate(memoryReviewRun, savedId);
+    }
   }
   return { status: 200 as const, body: undefined };
 }

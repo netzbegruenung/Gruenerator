@@ -31,8 +31,8 @@ import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { sessionHasAiConsent } from '../../middleware/requireAiConsent.js';
 import { resumableStreams, startStreamRecorder } from '../../services/chat/resumableStreams.js';
-import { countUserTurns } from '../../services/memory/memoryReview.js';
 import { type ThreadRunLease } from '../../services/chat/threadRunLock.js';
+import { countUserTurns } from '../../services/memory/memoryReview.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
 import { ThreadId, UserId } from '../../utils/types/branded.js';
@@ -163,6 +163,8 @@ export const chatGraphContractRouter = s.router(chatGraphContract, {
           regenerate: args.body.regenerate === true,
           userTurn: countUserTurns(validMessages),
         },
+        // A cancelled turn stops paying for the review's model call.
+        signal: cancelTurn.signal,
       });
 
       // A placeholder assistant row was minted in buildStreamContext. Its writer

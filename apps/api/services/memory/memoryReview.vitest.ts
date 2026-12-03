@@ -17,6 +17,7 @@ import {
   numberReviewEntries,
   reviewableText,
   shouldReview,
+  toWireChanges,
   validateReviewAnswer,
   type ReviewGate,
   type ReviewOp,
@@ -306,7 +307,9 @@ describe('memoryReview.plan', () => {
 
 describe('memoryReview.apply', () => {
   it('writes adds with origin auto into the chat’s scope and replaces via replaceAuto', async () => {
-    const service = fakeService();
+    const service = fakeService([
+      row({ id: 'own', text: 'Mag kurze Texte.', source: 'auto', group_id: 'g1' }),
+    ]);
     const review = createMemoryReview({ service, generate: vi.fn() });
     const changes = await review.apply('u1', 'g1', 't1', [
       { action: 'add', kind: 'fakt', text: 'Ist Stadträtin.' },
@@ -322,9 +325,22 @@ describe('memoryReview.apply', () => {
     });
     expect(service.replaceAuto).toHaveBeenCalledWith('u1', 'own', 'Mag sehr kurze Texte.', 'g1');
     expect(changes).toEqual([
-      { id: 'new1', kind: 'fakt', text: 'Ist Stadträtin.', action: 'added' },
-      { id: 'own', kind: 'fakt', text: 'Mag sehr kurze Texte.', action: 'replaced' },
+      { id: 'new1', kind: 'fakt', text: 'Ist Stadträtin.', action: 'added', previousText: null },
+      {
+        id: 'own',
+        kind: 'fakt',
+        text: 'Mag sehr kurze Texte.',
+        action: 'replaced',
+        previousText: 'Mag kurze Texte.',
+      },
     ]);
+    // The wire never carries the undo text.
+    expect(toWireChanges(changes)[1]).toEqual({
+      id: 'own',
+      kind: 'fakt',
+      text: 'Mag sehr kurze Texte.',
+      action: 'replaced',
+    });
   });
 
   it(`adds nothing past ${MEMORY_AUTO_MAX_ENTRIES} automatic entries in the scope`, async () => {

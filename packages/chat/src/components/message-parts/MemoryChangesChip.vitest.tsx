@@ -24,13 +24,15 @@ const CHANGES = [
 ];
 
 describe('MemoryChangesChip', () => {
-  it('lists each entry with „Vergessen" and links to the settings', async () => {
+  it('lists each entry with „Vergessen", says „Angepasst" for a replace, links to the settings', async () => {
     const onManage = vi.fn();
     const { container } = render(
       <MemoryChangesChip changes={CHANGES} onManageMemories={onManage} />
     );
     expect(screen.getByText('Gemerkt: Ist Stadträtin in Köln.')).toBeInTheDocument();
-    expect(screen.getByText('Gemerkt: Immer duzen.')).toBeInTheDocument();
+    // A reworded entry is not „gemerkt" — it says what happened to it.
+    expect(screen.getByText('Angepasst: Immer duzen.')).toBeInTheDocument();
+    expect(screen.queryByText('Gemerkt: Immer duzen.')).not.toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Erinnerung vergessen' })).toHaveLength(2);
     await userEvent.setup().click(screen.getByRole('button', { name: 'Erinnerungen verwalten' }));
     expect(onManage).toHaveBeenCalledTimes(1);
