@@ -13,7 +13,7 @@ import { computeAdminStats } from '../usage/adminContentStats.js';
 import { computePlatformUsageStats, MIN_GROUP_SIZE } from '../usage/platformUsageStats.js';
 
 import { estimateQuiz, pickLeaderQuiz } from './quiz.js';
-import { loadPlatformYearRows } from './yearActivity.js';
+import { loadPlatformToolRows, loadPlatformYearRows } from './yearActivity.js';
 import { summarizePlatformYear } from './yearStats.js';
 
 /** Not something anyone "created": people, and Agents (closed for new ones since 21.11.2026). */
@@ -27,7 +27,7 @@ function lastDay(): string {
 }
 
 export async function computePlatformWrapped(computedAt: Date): Promise<WrappedPlatform> {
-  const [content, usage, yearRows] = await Promise.all([
+  const [content, usage, yearRows, toolRows] = await Promise.all([
     computeAdminStats({
       from: WRAPPED_EDITION.from,
       to: lastDay(),
@@ -39,8 +39,9 @@ export async function computePlatformWrapped(computedAt: Date): Promise<WrappedP
       to: WRAPPED_EDITION.to,
     }),
     loadPlatformYearRows(),
+    loadPlatformToolRows(),
   ]);
-  const year = summarizePlatformYear(yearRows);
+  const year = summarizePlatformYear(yearRows, toolRows);
 
   const works = content.live
     .filter((series) => !NOT_WORKS.has(series.kind))

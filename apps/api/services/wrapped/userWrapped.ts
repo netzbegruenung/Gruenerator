@@ -13,21 +13,22 @@ import { computeUserActivityWindow } from '../usage/userActivityStats.js';
 import { computeUserUsage } from '../usage/userUsageStats.js';
 
 import { pickLeaderQuiz } from './quiz.js';
-import { loadMemberSince, loadUserYearRows } from './yearActivity.js';
+import { loadMemberSince, loadUserToolRows, loadUserYearRows } from './yearActivity.js';
 import { summarizeUserYear } from './yearStats.js';
 
 const TOP_FEATURES = 5;
 
 export async function computeUserWrapped(userId: string): Promise<WrappedMe> {
-  const [works, usage, firstName, yearRows, memberSince] = await Promise.all([
+  const [works, usage, firstName, yearRows, memberSince, toolRows] = await Promise.all([
     computeUserActivityWindow(userId, { from: WRAPPED_EDITION.from, to: WRAPPED_EDITION.to }),
     computeUserUsage(userId, { from: WRAPPED_EDITION.usageFrom, to: WRAPPED_EDITION.to }),
     loadFirstName(userId),
     loadUserYearRows(userId),
     loadMemberSince(userId),
+    loadUserToolRows(userId),
   ]);
 
-  const year = summarizeUserYear(yearRows, memberSince);
+  const year = summarizeUserYear(yearRows, memberSince, toolRows);
   const byFeature = usage.byFeature
     .filter((f) => f.requests > 0)
     .map((f) => ({ feature: f.feature, requests: f.requests }))
