@@ -17,6 +17,21 @@ vi.mock('../../services/user/ProfileService.js', () => ({
   getProfileService: () => ({ getProfileById: vi.fn() }),
 }));
 vi.mock('../../services/monitor/UmfragenService.js', () => ({ lookupUmfragen: vi.fn() }));
+vi.mock('../../services/monitor/MonitorService.js', () => ({
+  findArticles: vi.fn(),
+  getKeywordArticles: vi.fn(async () => ({ keywords: [], articles: [] })),
+  getLatestSnapshot: vi.fn(async () => ({
+    id: 's1',
+    createdAt: '2026-12-03T09:15:00Z',
+    topics: [{ topic: 'klima', score: 1, articleCount: 9, topArticles: [] }],
+    keywords: [{ keyword: 'Klimageld', count: 12, topic: 'klima' }],
+    socialTrends: [],
+    totalArticles: 9,
+    sources: [],
+    articlesByLocale: { de: 9, at: 0 },
+  })),
+  searchArticlesByKeywords: vi.fn(async () => []),
+}));
 vi.mock('../chat/agents/directSearchExecutors.js', () => ({
   executeDirectSearch: vi.fn(),
   executeDirectExamplesSearch: vi.fn(),
@@ -160,5 +175,40 @@ describe('notebook source management', () => {
     const reader = build(['content:read']);
     expect(enumOptions(reader, 'notebook_quellen', 'action')).toEqual([...READ_ACTIONS]);
     expect(enumOptions(reader, 'notebooks', 'action')).not.toContain('update');
+  });
+});
+
+describe('briefing_lesen', () => {
+  it('is offered with the search scope only', () => {
+    expect(build(['search']).tools.has('briefing_lesen')).toBe(true);
+    expect(build(['content:read']).tools.has('briefing_lesen')).toBe(false);
+  });
+
+  it('keeps the topics when no article matches, instead of reporting no hits', async () => {
+    let handler: ((args: Record<string, unknown>) => Promise<unknown>) | null = null;
+    const spy = vi
+      .spyOn(McpServer.prototype, 'registerTool')
+      .mockImplementation((name, _config, cb) => {
+        if (name === 'briefing_lesen') handler = cb as typeof handler;
+        return {} as never;
+      });
+    try {
+      buildAuthenticatedMcpServer({
+        userId: 'user-1',
+        scopes: new Set(['search']),
+        userLocale: 'de-DE',
+        req: { app: { locals: {} } } as never,
+      });
+    } finally {
+      spy.mockRestore();
+    }
+
+    const out = (await handler!({ bereiche: ['themen'] })) as {
+      content: Array<{ text: string }>;
+      isError?: boolean;
+    };
+    expect(out.isError).toBeFalsy();
+    expect(out.content[0]!.text).toContain('Klima & Umwelt');
+    expect(out.content[0]!.text).not.toContain('Keine Treffer');
   });
 });
