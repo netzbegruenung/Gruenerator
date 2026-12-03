@@ -8,7 +8,7 @@ import { Bars } from '../slides/Bars';
 import { Cover } from '../slides/Cover';
 import { MonthChart } from '../slides/MonthChart';
 import { Outro, type OutroLink } from '../slides/Outro';
-import { BigNumber, Display, Eyebrow, Lead, Note } from '../slides/parts';
+import { Display, Eyebrow, Figures, Lead, Note } from '../slides/parts';
 import { People } from '../slides/People';
 import { QuizSlide } from '../slides/QuizSlide';
 import { ShareSlide } from '../slides/ShareSlide';
@@ -68,7 +68,9 @@ export function LvStory({ data }: { data: LvData }) {
         return (
           <>
             <Eyebrow>Januar bis November 2026</Eyebrow>
-            <BigNumber value={formatCount(lv.totals.documents)} label="Veröffentlichungen" />
+            <Figures
+              items={[{ value: formatCount(lv.totals.documents), label: 'Veröffentlichungen' }]}
+            />
             <Lead>{`${formatCount(lv.totals.party)} von der Partei, ${formatCount(lv.totals.fraktion)} aus der Fraktion.`}</Lead>
           </>
         );

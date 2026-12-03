@@ -20,7 +20,7 @@ import {
 import { Bars } from '../slides/Bars';
 import { Cover } from '../slides/Cover';
 import { Outro, type OutroLink } from '../slides/Outro';
-import { BigNumber, Display, Eyebrow, Lead, Note, SinceNote, WorksNote } from '../slides/parts';
+import { Display, Eyebrow, Figures, Lead, Note, SinceNote, WorksNote } from '../slides/parts';
 import { QuizSlide } from '../slides/QuizSlide';
 import { ShareSlide } from '../slides/ShareSlide';
 
@@ -132,10 +132,14 @@ export function GeneralStory({ data }: { data: GeneralData }) {
           usage && (
             <>
               <Eyebrow>{`Aktivität ${SINCE}`}</Eyebrow>
-              <BigNumber value={formatCount(usage.requests)} label="Anfragen" />
-              <BigNumber value={formatCount(usage.images)} label="Bilder" />
-              <BigNumber value={formatCount(usage.transcriptions)} label="Transkriptionen" />
-              <BigNumber value={formatCount(usage.searches)} label="Recherchen" />
+              <Figures
+                items={[
+                  { value: formatCount(usage.requests), label: 'Anfragen' },
+                  { value: formatCount(usage.images), label: 'Bilder' },
+                  { value: formatCount(usage.transcriptions), label: 'Transkriptionen' },
+                  { value: formatCount(usage.searches), label: 'Recherchen' },
+                ]}
+              />
               <Lead>{`Von ${formatCount(usage.activeUsers)} aktiven Personen.`}</Lead>
               <SinceNote />
             </>
@@ -153,8 +157,12 @@ export function GeneralStory({ data }: { data: GeneralData }) {
           usage && (
             <>
               <Display>Der Fußabdruck</Display>
-              <BigNumber value={formatEnergy(usage.energyWh)} label="Strom" />
-              <BigNumber value={formatGrams(usage.emissionsG)} label="CO₂" />
+              <Figures
+                items={[
+                  { value: formatEnergy(usage.energyWh), label: 'Strom' },
+                  { value: formatGrams(usage.emissionsG), label: 'CO₂' },
+                ]}
+              />
               <Lead>{`So viel CO₂ wie ${carTrip(usage.emissionsG)} Autofahrt.`}</Lead>
               <Note>{`${formatPercent(usage.measuredShare)} des Stroms wurden gemessen, der Rest ist geschätzt.`}</Note>
               <SinceNote />
@@ -205,11 +213,15 @@ export function GeneralStory({ data }: { data: GeneralData }) {
         return (
           <>
             <Eyebrow>{`Deine Nutzung ${SINCE}`}</Eyebrow>
-            {top && (
-              <BigNumber value={FEATURE_LABELS[top.feature]} label="dein Lieblingswerkzeug" />
-            )}
-            <BigNumber value={formatCount(mine.activeDays)} label="aktive Tage" />
-            <BigNumber value={formatCount(mine.requests)} label="Anfragen" />
+            <Figures
+              items={[
+                ...(top
+                  ? [{ value: FEATURE_LABELS[top.feature], label: 'dein Lieblingswerkzeug' }]
+                  : []),
+                { value: formatCount(mine.activeDays), label: 'aktive Tage' },
+                { value: formatCount(mine.requests), label: 'Anfragen' },
+              ]}
+            />
             {mine.busiestDay && (
               <Lead>{`Dein stärkster Tag: ${dayLabel(mine.busiestDay.day)} mit ${formatCount(mine.busiestDay.requests)} Anfragen.`}</Lead>
             )}
@@ -222,8 +234,12 @@ export function GeneralStory({ data }: { data: GeneralData }) {
           me?.usage && (
             <>
               <Display>Dein Fußabdruck</Display>
-              <BigNumber value={formatEnergy(me.usage.energyWh)} label="Strom" />
-              <BigNumber value={formatGrams(me.usage.emissionsG)} label="CO₂" />
+              <Figures
+                items={[
+                  { value: formatEnergy(me.usage.energyWh), label: 'Strom' },
+                  { value: formatGrams(me.usage.emissionsG), label: 'CO₂' },
+                ]}
+              />
               <Lead>{`So viel CO₂ wie ${carTrip(me.usage.emissionsG)} Autofahrt.`}</Lead>
               <SinceNote />
             </>
