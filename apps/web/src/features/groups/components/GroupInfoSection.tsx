@@ -72,6 +72,7 @@ import GroupLinksSection from './GroupLinksSection';
 import GroupMembersList from './GroupMembersList';
 import GroupVisibilityDialog from './GroupVisibilityDialog';
 import { ProjectAddMenu } from './ProjectAddMenu';
+import { ProjectBoardTasksCard } from './ProjectBoardTasksCard';
 import { ProjectChatComposer } from './ProjectChatComposer';
 import { ProjectCloudSourcesCard } from './ProjectCloudSourcesCard';
 import { ProjectEmailMenu } from './ProjectEmailMenu';
@@ -357,6 +358,10 @@ const GroupInfoSection = memo(
     const fileItems = useMemo(
       () =>
         feedItems.filter((i) => i.kind !== 'post' && i.kind !== 'recipe' && i.kind !== 'notebook'),
+      [feedItems]
+    );
+    const boardItems = useMemo(
+      () => feedItems.filter((i) => i.kind === 'board').map((i) => ({ id: i.id, title: i.title })),
       [feedItems]
     );
     const sharedKeys = useMemo(() => sharedContentKeys(feedItems), [feedItems]);
@@ -908,6 +913,14 @@ const GroupInfoSection = memo(
                       </Button>
                     ) : null
                   }
+                />
+              )}
+              {!isSystem && (
+                <ProjectBoardTasksCard
+                  groupId={groupId}
+                  boards={boardItems}
+                  canLink={!!data?.isAdmin && !isArchived}
+                  onErrorMessage={onErrorMessage}
                 />
               )}
               <ProjectKnowledgeList
