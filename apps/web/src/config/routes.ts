@@ -422,8 +422,15 @@ const PodcastPage = lazy(() => import('../features/podcasts/PodcastPage'));
 const CollabCanvasStudioPage = lazy(loadCanvasStudioPage);
 const GruenOMatDemoPage = lazy(() => import('../features/gruen-o-mat/GruenOMatDemoPage'));
 const TestsommerPage = lazy(() => import('../features/testsommer/TestsommerPage'));
-const WrappedPage = lazy(() => import('../features/wrapped/WrappedPage'));
-const LvWrappedPage = lazy(() => import('../features/wrapped/LvWrappedPage'));
+// Wrapped is admin only for now — see adminToolsGate.
+const WrappedPage = lazy(async () => {
+  const { default: Page } = await import('../features/wrapped/WrappedPage');
+  return { default: withAdminToolGate(Page) };
+});
+const LvWrappedPage = lazy(async () => {
+  const { default: Page } = await import('../features/wrapped/LvWrappedPage');
+  return { default: withAdminToolGate(Page) };
+});
 const MonitorBriefingPage = lazy(() => import('../features/monitor/pages/MonitorBriefingPage'));
 const MonitorTopicPage = lazy(() => import('../features/monitor/pages/MonitorTopicPage'));
 const MonitorUmfragenPage = lazy(() => import('../features/monitor/pages/MonitorUmfragenPage'));

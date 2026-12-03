@@ -14,10 +14,13 @@ import { type ToolId } from './toolRegistry';
  *   `PARTEITAGE_ADMIN_ONLY` in `services/parteitage/adminOnlyGate.ts`.
  * - `studio-ki-schnitt`: test phase; API gate `requireInstanceAdminMiddleware`
  *   on `/api/video-ai` in `routes.ts`.
+ * - `wrapped`: until the stories are checked on prod; API gate
+ *   `WRAPPED_ADMIN_ONLY` in `services/wrapped/adminOnlyGate.ts`.
  */
 const ADMIN_ONLY_TOOLS = [
   { id: 'parteitage', path: '/parteitage' },
   { id: 'studio-ki-schnitt', path: '/studio/ki-schnitt' },
+  { id: 'wrapped', path: '/wrapped' },
 ] as const satisfies readonly { id: ToolId; path: string }[];
 
 export const isAdminOnlyTool = (id: string): boolean => ADMIN_ONLY_TOOLS.some((t) => t.id === id);
