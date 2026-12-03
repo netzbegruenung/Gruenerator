@@ -377,7 +377,11 @@ function summarize(result: unknown): string | undefined {
   if (r.geladen === false) return 'Rezept nicht verfügbar';
   // memory: the card is the only place the person sees what was kept.
   if (typeof r.text === 'string') {
-    if (r.gespeichert === true) return `${r.hinweis ? 'Bereits gemerkt' : 'Gemerkt'}: ${r.text}`;
+    if (r.gespeichert === true) {
+      const verb = r.hinweis ? 'Bereits gemerkt' : 'Gemerkt';
+      const scope = typeof r.projekt === 'string' ? ` für Projekt „${r.projekt}"` : '';
+      return `${verb}${scope}: ${r.text}`;
+    }
     if (r.aktualisiert === true) return `Aktualisiert: ${r.text}`;
     if (r.vergessen === true) return `Vergessen: ${r.text}`;
   }

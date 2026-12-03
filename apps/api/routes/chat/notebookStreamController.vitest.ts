@@ -17,7 +17,8 @@ vi.mock('../../utils/logger.js', () => ({
 }));
 const memoryList = vi.fn(async (..._args: unknown[]): Promise<unknown[]> => []);
 vi.mock('../../services/memory/index.js', () => ({
-  memoryService: { list: (...args: unknown[]) => memoryList(...args) },
+  // The notebook reads the general scope only (`listApplicable(userId, null)`).
+  memoryService: { listApplicable: (...args: unknown[]) => memoryList(...args) },
 }));
 
 const sent: Array<{ event: string; data: Record<string, unknown> }> = [];
@@ -431,6 +432,8 @@ describe('POST /api/chat-service/notebook/stream — Temporärer Chat', () => {
   it('gives a normal thread the standing instructions', async () => {
     await post({ threadId: 'own-thread' }, memoryOn);
     expect(instructionsPassed()).toEqual(['Immer kurz antworten.']);
+    // General entries only: a Projekt-Gedächtnis entry must not reach the notebook.
+    expect(memoryList).toHaveBeenCalledWith(expect.any(String), null);
   });
 
   it('gives a temporary thread none', async () => {

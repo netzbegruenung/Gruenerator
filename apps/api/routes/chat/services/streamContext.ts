@@ -47,7 +47,7 @@ import { getProjectFileDocumentIds } from '../../../services/groups/projectFiles
 import { readThreadProjectRecipeSettings } from '../../../services/groups/projectLandesverband.js';
 import { getProjectNotebookIds } from '../../../services/groups/projectNotebooks.js';
 import { getProjectRecipeIds } from '../../../services/groups/projectRecipes.js';
-import { getThreadProjectId } from '../../../services/groups/projectRunContext.js';
+import { getThreadProject } from '../../../services/groups/projectRunContext.js';
 import { extractLocaleFromRequest } from '../../../services/localization/index.js';
 import {
   loadTurnMemories,
@@ -1010,16 +1010,20 @@ async function buildStreamContextInner({
   // @notebook-Wahl des Turns schlägt die Vorgabe (`agentNotebookDocIds`).
   let projectFileDocumentIds: string[] = [];
   let projectId: string | null = null;
+  let projectName: string | null = null;
   if (actualThreadId) {
     try {
-      [projectId, projectFileDocumentIds] = await withTimeout(
+      let threadProject: { id: string; name: string } | null;
+      [threadProject, projectFileDocumentIds] = await withTimeout(
         Promise.all([
-          getThreadProjectId(actualThreadId, userId),
+          getThreadProject(actualThreadId, userId),
           getProjectFileDocumentIds(actualThreadId, userId),
         ]),
         EXTERNAL_CONTEXT_TIMEOUT_MS,
         'project files'
       );
+      projectId = threadProject?.id ?? null;
+      projectName = threadProject?.name ?? null;
     } catch (err) {
       log.warn('[StreamContext] Could not load project files (continuing):', err);
     }
@@ -1244,12 +1248,16 @@ async function buildStreamContextInner({
     try {
       const memoryStartTime = Date.now();
       const turn = await withTimeout(
-        loadTurnMemories(userId, sanitizeMentionTokens(lastUserTextRaw, 'remove')),
+        // Projekt-Gedächtnis: only the project the membership-bound scope
+        // above resolved — never a project id from the request.
+        loadTurnMemories(userId, sanitizeMentionTokens(lastUserTextRaw, 'remove'), {
+          groupId: projectId,
+        }),
         EXTERNAL_CONTEXT_TIMEOUT_MS,
         'memory lookup'
       );
       memories = numberMemories(turn);
-      memoryContext = memories.length > 0 ? renderMemoryLines(memories) : null;
+      memoryContext = memories.length > 0 ? renderMemoryLines(memories, projectName) : null;
       memoryRetrieveTimeMs = Date.now() - memoryStartTime;
       if (memories.length > 0) {
         log.info(
@@ -1482,7 +1490,13 @@ async function buildStreamContextInner({
     userInstructions,
     projectInstructions,
     projectDocs,
-    project: projectId ? { id: projectId, documentIds: projectFileDocumentIds } : null,
+    project: projectId
+      ? {
+          id: projectId,
+          documentIds: projectFileDocumentIds,
+          ...(projectName ? { name: projectName } : {}),
+        }
+      : null,
     ...(projectRecipeIds.length > 0 && { projectRecipeIds }),
     ...(projectLandesverband && { projectLandesverband }),
     ...(projectRecipesExclusive && { projectRecipesExclusive }),

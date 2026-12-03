@@ -488,7 +488,9 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
       const text = getString(result, 'text');
       if (!text) return getString(result, 'error');
       if (getBoolean(result, 'gespeichert')) {
-        return `${getString(result, 'hinweis') != null ? 'Bereits gemerkt' : 'Gemerkt'}: ${text}`;
+        const verb = getString(result, 'hinweis') != null ? 'Bereits gemerkt' : 'Gemerkt';
+        const projekt = getString(result, 'projekt');
+        return `${projekt ? `${verb} für Projekt „${projekt}"` : verb}: ${text}`;
       }
       if (getBoolean(result, 'aktualisiert')) return `Aktualisiert: ${text}`;
       if (getBoolean(result, 'vergessen')) return `Vergessen: ${text}`;

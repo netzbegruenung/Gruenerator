@@ -102,7 +102,13 @@ const MEMORY_TIMEOUT_MS = 3_000;
 async function loadStandingInstructions(userId: string, memoryEnabled: boolean): Promise<string[]> {
   if (!memoryEnabled) return [];
   try {
-    const rows = await withTimeout(memoryService.list(userId), MEMORY_TIMEOUT_MS, 'memory lookup');
+    // General entries only: the notebook surface has no project, so a
+    // Projekt-Gedächtnis entry must not reach it.
+    const rows = await withTimeout(
+      memoryService.listApplicable(userId, null),
+      MEMORY_TIMEOUT_MS,
+      'memory lookup'
+    );
     return rows.filter((r) => r.kind === 'anweisung').map((r) => r.text);
   } catch (err) {
     log.warn('Memory lookup failed (continuing without):', err);

@@ -4,6 +4,8 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
+import { MEMORY_PROJECT_MAX_ENTRIES } from '@gruenerator/contracts';
+
 import {
   createMemoryService,
   MAX_MEMORIES_PER_USER,
@@ -22,9 +24,17 @@ function fakeDb(seed: UserMemoryRow[] = []): MemoryDb & { rows: UserMemoryRow[] 
     async list(userId) {
       return rows.filter((r) => r.user_id === userId);
     },
-    async findByText(userId, normalized) {
+    async listScope(userId, scope) {
+      return rows.filter((r) => r.user_id === userId && r.group_id === scope);
+    },
+    async findByText(userId, normalized, scope) {
       return (
-        rows.find((r) => r.user_id === userId && normalizeMemoryText(r.text) === normalized) ?? null
+        rows.find(
+          (r) =>
+            r.user_id === userId &&
+            r.group_id === scope &&
+            normalizeMemoryText(r.text) === normalized
+        ) ?? null
       );
     },
     async insert(row) {
@@ -35,6 +45,7 @@ function fakeDb(seed: UserMemoryRow[] = []): MemoryDb & { rows: UserMemoryRow[] 
         text: row.text,
         source: row.source,
         thread_id: row.threadId,
+        group_id: row.groupId,
         created_at: new Date(),
         updated_at: new Date(),
       };
@@ -58,6 +69,12 @@ function fakeDb(seed: UserMemoryRow[] = []): MemoryDb & { rows: UserMemoryRow[] 
       for (let i = rows.length - 1; i >= 0; i--) if (rows[i].user_id === userId) rows.splice(i, 1);
       return before - rows.length;
     },
+    async removeForGroup(userId, groupId) {
+      const before = rows.length;
+      for (let i = rows.length - 1; i >= 0; i--)
+        if (rows[i].user_id === userId && rows[i].group_id === groupId) rows.splice(i, 1);
+      return before - rows.length;
+    },
   };
 }
 
@@ -66,6 +83,8 @@ function fakeVectors(over: Partial<MemoryVectors> = {}): MemoryVectors {
     upsert: vi.fn(async () => {}),
     remove: vi.fn(async () => {}),
     removeAll: vi.fn(async () => {}),
+    removeForGroup: vi.fn(async () => {}),
+    removeGroup: vi.fn(async () => {}),
     search: vi.fn(async () => []),
     ...over,
   };
@@ -77,6 +96,11 @@ const input = (text: string, kind: 'anweisung' | 'fakt' = 'fakt') => ({
   text,
   source: 'chat' as const,
   threadId: null,
+  groupId: null as string | null,
+});
+const inProject = (text: string, groupId = 'g1', kind: 'anweisung' | 'fakt' = 'fakt') => ({
+  ...input(text, kind),
+  groupId,
 });
 
 describe('memoryService.create', () => {
@@ -199,5 +223,65 @@ describe('memoryService ownership', () => {
     await svc.create(input('B.', 'anweisung'));
     expect(await svc.removeAll('u1')).toBe(2);
     expect(vectors.removeAll).toHaveBeenCalledWith('u1');
+  });
+});
+
+describe('memoryService project scope (Projekt-Gedächtnis)', () => {
+  it('dedups per scope: the same sentence may exist generally and for a project', async () => {
+    const db = fakeDb();
+    const svc = createMemoryService({ db, vectors: fakeVectors() });
+    const general = await svc.create(input('Aus Köln.'));
+    const project = await svc.create(inProject('Aus Köln.'));
+    expect(project.duplicate).toBe(false);
+    expect(project.row.id).not.toBe(general.row.id);
+    expect((await svc.create(inProject('aus köln.'))).duplicate).toBe(true);
+    expect(db.rows).toHaveLength(2);
+  });
+
+  it('caps each project separately from the general entries and from other projects', async () => {
+    const db = fakeDb();
+    const svc = createMemoryService({ db, vectors: fakeVectors() });
+    for (let i = 0; i < MEMORY_PROJECT_MAX_ENTRIES; i++) await svc.create(inProject(`Fakt ${i}.`));
+    await expect(svc.create(inProject('Noch einer.'))).rejects.toMatchObject({ reason: 'full' });
+    // A full project does not block the general scope or another project.
+    await expect(svc.create(input('Allgemein.'))).resolves.toMatchObject({ duplicate: false });
+    await expect(svc.create(inProject('Anderes Projekt.', 'g2'))).resolves.toMatchObject({
+      duplicate: false,
+    });
+  });
+
+  it('listApplicable: general only without a project, general plus that project inside one', async () => {
+    const db = fakeDb();
+    const svc = createMemoryService({ db, vectors: fakeVectors() });
+    await svc.create(input('Allgemein.'));
+    await svc.create(inProject('Projekt eins.', 'g1'));
+    await svc.create(inProject('Projekt zwei.', 'g2'));
+    expect((await svc.listApplicable('u1', null)).map((r) => r.text)).toEqual(['Allgemein.']);
+    expect((await svc.listApplicable('u1', 'g1')).map((r) => r.text)).toEqual([
+      'Allgemein.',
+      'Projekt eins.',
+    ]);
+  });
+
+  it('removeForGroup drops the person’s entries of that project and their vectors only', async () => {
+    const db = fakeDb();
+    const vectors = fakeVectors();
+    const svc = createMemoryService({ db, vectors });
+    await svc.create(input('Allgemein.'));
+    await svc.create(inProject('Projekt eins.', 'g1'));
+    await svc.create({ ...inProject('Fremd.', 'g1'), userId: 'u2' });
+    expect(await svc.removeForGroup('u1', 'g1')).toBe(1);
+    expect(db.rows.map((r) => r.text).sort()).toEqual(['Allgemein.', 'Fremd.']);
+    expect(vectors.removeForGroup).toHaveBeenCalledWith('u1', 'g1');
+  });
+
+  it('removeGroupVectors swallows a vector failure', async () => {
+    const vectors = fakeVectors({
+      removeGroup: vi.fn(async () => {
+        throw new Error('qdrant down');
+      }),
+    });
+    const svc = createMemoryService({ db: fakeDb(), vectors });
+    await expect(svc.removeGroupVectors('g1')).resolves.toBeUndefined();
   });
 });

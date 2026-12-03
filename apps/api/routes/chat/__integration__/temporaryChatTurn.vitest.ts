@@ -103,6 +103,7 @@ const storedMemory: UserMemoryRow = {
   text: 'MEM-ANW-1 Immer kurz antworten.',
   source: 'chat',
   thread_id: null,
+  group_id: null,
   created_at: new Date(Date.UTC(2026, 8, 1, 12)),
   updated_at: new Date(Date.UTC(2026, 8, 1, 12)),
 };
