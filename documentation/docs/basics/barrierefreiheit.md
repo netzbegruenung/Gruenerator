@@ -1,4 +1,6 @@
 ---
+sidebar_custom_props:
+  group: Hintergrund
 sidebar_label: Barrierefreiheit
 laender: [de, at]
 sidebar_position: 6

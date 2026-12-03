@@ -2,6 +2,7 @@ import { themes as prismThemes } from 'prism-react-renderer';
 import type { Config } from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 import { SECTIONS, EXTRA_LINKS } from './src/nav/sections';
+import { groupedSidebarItems } from './src/nav/sidebarGroups';
 
 // This runs in Node.js - Don't use client-side code here (browser APIs, JSX...)
 
@@ -88,6 +89,8 @@ const config: Config = {
           // The sidebar already says where a page sits; a breadcrumb row above
           // every title repeated it (quiet layout, 12/2026).
           breadcrumbs: false,
+          // Group headings inside Basics and Features — see src/nav/sidebarGroups.ts.
+          sidebarItemsGenerator: groupedSidebarItems,
         },
         blog: false,
         theme: {

@@ -1,4 +1,6 @@
 ---
+sidebar_custom_props:
+  group: KI verstehen
 sidebar_label: Kennzeichnung
 laender: [de, at]
 sidebar_position: 9

@@ -1,4 +1,6 @@
 ---
+sidebar_custom_props:
+  group: 'Bilder & Medien'
 laender: [de, at]
 sidebar_position: 15
 title: Sites
