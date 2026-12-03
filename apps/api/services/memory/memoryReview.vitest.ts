@@ -267,8 +267,11 @@ describe('memoryReview.plan', () => {
       expect(call.prompt).toContain('Bitte immer duzen.');
       expect(call.prompt).not.toContain('Mitgliederversammlung');
       expect(call.prompt).toContain('Nr. 1 (Fakt, automatisch): Mag kurze Texte.');
-      return call.validate!({ operations: [{ action: 'add', kind: 'anweisung', text: 'Duzen.' }] })
-        .ok
+      return call.validate!(
+        { operations: [{ action: 'add', kind: 'anweisung', text: 'Duzen.' }] },
+        1,
+        1
+      ).ok
         ? {
             ok: true as const,
             data: [{ action: 'add' as const, kind: 'anweisung' as const, text: 'Duzen.' }],

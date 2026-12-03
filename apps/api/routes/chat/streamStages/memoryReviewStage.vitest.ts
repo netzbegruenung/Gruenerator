@@ -71,12 +71,12 @@ const gate = (over: Partial<ReviewGate> = {}): ReviewGate => ({
 
 const start = (
   d: MemoryReviewDeps,
-  over: { threadId?: string; gate?: Partial<ReviewGate>; signal?: AbortSignal } = {}
+  over: { threadId?: string | null; gate?: Partial<ReviewGate>; signal?: AbortSignal } = {}
 ) =>
   startMemoryReview(
     {
       userId: 'u1',
-      threadId: 'threadId' in over ? over.threadId : 't1',
+      threadId: 'threadId' in over ? (over.threadId ?? undefined) : 't1',
       groupId: null,
       messages: [{ role: 'user', content: 'Ich bin Stadträtin.' }],
       lastIsPaste: false,
@@ -90,7 +90,7 @@ describe('startMemoryReview', () => {
   it('starts nothing when the gate is closed or there is no thread', () => {
     const d = deps();
     expect(start(d, { gate: { autoEnabled: false } })).toBeNull();
-    expect(start(d, { threadId: undefined })).toBeNull();
+    expect(start(d, { threadId: null })).toBeNull();
     expect(d.isSharedThread).not.toHaveBeenCalled();
     expect(d.review.plan).not.toHaveBeenCalled();
   });
