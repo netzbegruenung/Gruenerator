@@ -23,6 +23,9 @@ export const myLandesverbandScopeSchema = z.object({
   id: z.string(),
   name: z.string(),
   country: landesverbandCountrySchema,
+  /** `true` = eigene Zeile in `landesverband_admins`; `false` = nur über die
+   * Instanz-Admin-Rolle erreichbar. Optional für ältere Server. */
+  assigned: z.boolean().optional(),
 });
 
 export const myLandesverbandScopesResponseSchema = z.object({
@@ -53,6 +56,10 @@ export const landesverbandSkillEntrySchema = z.object({
   skillCategory: z.string().nullable(),
   hiddenGlobally: z.boolean(),
   hiddenForLv: z.boolean(),
+  /** Gehört das Rezept diesem Landesverband (PM Hessen …)? Optional für ältere Server. */
+  ownedByLv: z.boolean().optional(),
+  /** „Vorgaben des Landesverbands" zu diesem Rezept. */
+  lvNote: z.string().nullable().optional(),
 });
 
 export const landesverbandSkillsResponseSchema = z.object({
@@ -76,3 +83,78 @@ export const landesverbandUsersResponseSchema = z.object({
   success: z.boolean(),
   data: z.array(landesverbandUserSummarySchema),
 });
+
+// ─── Inhalte, die LV-Admins für die Rezepte pflegen ────────────────────────
+
+export const LANDESVERBAND_RECIPE_NOTE_MAX = 4000;
+
+export const landesverbandSituationSchema = z.object({
+  headOfGovernment: z.string().trim().max(200).nullable(),
+  coalition: z.string().trim().max(200).nullable(),
+  inStateParliament: z.boolean().nullable(),
+});
+
+export const landesverbandSpokespersonInputSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  roleTitle: z.string().trim().min(1).max(160),
+  note: z.string().trim().max(300).nullable(),
+});
+
+export const landesverbandSpokespersonSchema = landesverbandSpokespersonInputSchema.extend({
+  id: z.string(),
+});
+
+export const landesverbandContentSchema = z.object({
+  situation: landesverbandSituationSchema,
+  spokespeople: z.array(landesverbandSpokespersonSchema),
+});
+
+export const landesverbandContentResponseSchema = z.object({
+  success: z.boolean(),
+  data: landesverbandContentSchema,
+});
+
+export const replaceLandesverbandSpokespeopleBodySchema = z.object({
+  spokespeople: z.array(landesverbandSpokespersonInputSchema).max(12),
+});
+
+export const setLandesverbandRecipeNoteBodySchema = z.object({
+  note: z.string().max(LANDESVERBAND_RECIPE_NOTE_MAX).nullable(),
+});
+
+export const landesverbandRecipeShareSchema = z.object({
+  textFormId: z.string(),
+  title: z.string(),
+  mention: z.string(),
+  ownerName: z.string().nullable(),
+  sourceGroupName: z.string().nullable(),
+  sharedAt: z.string(),
+});
+
+export const landesverbandShareCandidateSchema = z.object({
+  textFormId: z.string(),
+  title: z.string(),
+  mention: z.string(),
+  groupId: z.string().nullable(),
+  groupName: z.string().nullable(),
+  isPrivate: z.boolean(),
+});
+
+export const landesverbandRecipeSharesResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    shared: z.array(landesverbandRecipeShareSchema),
+    candidates: z.array(landesverbandShareCandidateSchema),
+  }),
+});
+
+export const addLandesverbandRecipeShareBodySchema = z.object({
+  textFormId: z.string().uuid(),
+});
+
+export type LandesverbandSituation = z.infer<typeof landesverbandSituationSchema>;
+export type LandesverbandSpokesperson = z.infer<typeof landesverbandSpokespersonSchema>;
+export type LandesverbandSpokespersonInput = z.infer<typeof landesverbandSpokespersonInputSchema>;
+export type LandesverbandContent = z.infer<typeof landesverbandContentSchema>;
+export type LandesverbandRecipeShare = z.infer<typeof landesverbandRecipeShareSchema>;
+export type LandesverbandShareCandidate = z.infer<typeof landesverbandShareCandidateSchema>;
