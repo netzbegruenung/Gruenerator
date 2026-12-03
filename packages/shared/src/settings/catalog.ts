@@ -38,6 +38,9 @@
  * `baeume` ist in `nutzung` aufgegangen (das Kontingent steht über dem
  * Verbrauch, der es aufbraucht); `tagesbriefing` ist dafür aus den Erinnerungen
  * herausgezogen.
+ *
+ * `antragsgruen` und `nuudel` sind am 03.12.2026 als Abschnitte in `wolke`
+ * („Wolke & Grüne Tools") aufgegangen.
  */
 export type SettingsTab =
   | 'onboarding'
@@ -55,8 +58,6 @@ export type SettingsTab =
   | 'benachrichtigungen'
   | 'wolke'
   | 'websites'
-  | 'antragsgruen'
-  | 'nuudel'
   | 'konnektoren'
   | 'nutzung'
   | 'support';
