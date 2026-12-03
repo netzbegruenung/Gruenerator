@@ -80,6 +80,7 @@ const readDocuments: Reader = async (userId) => {
       share_mode: collaborative_documents.share_mode,
       is_public: collaborative_documents.is_public,
       updated_at: collaborative_documents.updated_at,
+      document_subtype: collaborative_documents.document_subtype,
     })
     .from(collaborative_documents)
     .where(
@@ -101,7 +102,8 @@ const readDocuments: Reader = async (userId) => {
     title: row.title,
     changedAt: toIsoOrNull(row.updated_at),
     audience: row.share_mode === 'authenticated' ? 'angemeldete' : 'link',
-    url: `/docs/${row.id}`,
+    // Boards share the table but open in the board view; /docs would load the text editor.
+    url: row.document_subtype === 'boards' ? `/boards/${row.id}` : `/docs/${row.id}`,
   }));
 };
 
