@@ -1,5 +1,5 @@
 import { CommandType } from '@univerjs/presets';
-import * as Y from 'yjs';
+import type * as Y from 'yjs';
 
 import {
   SHEET_COMPACT_ORIGIN,

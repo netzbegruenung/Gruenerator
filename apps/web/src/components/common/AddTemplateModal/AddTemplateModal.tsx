@@ -1,7 +1,8 @@
 import { type UserTemplatePreview } from '@gruenerator/contracts';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { Button, Dialog, DialogContent, DialogHeader, DialogTitle } from '@gruenerator/ui';
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import type React from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { HiArrowLeft, HiOutlineSparkles, HiPhotograph } from 'react-icons/hi';
 
 import { useAuthStore } from '../../../stores/authStore';
