@@ -2,14 +2,14 @@
 laender: [de, at]
 sidebar_position: 6
 title: Barrierefreiheit
-description: 'Wie barrierefrei der Grünerator heute ist, einschließlich der Stellen, an denen er es noch nicht ist. Stand: 26. Oktober 2026.'
+description: 'Wie barrierefrei der Grünerator heute ist, einschließlich der Stellen, an denen er es noch nicht ist. Stand: 3. Dezember 2026.'
 ---
 
 # Barrierefreiheit
 
 Diese Seite sagt, wie barrierefrei der Grünerator heute ist — einschließlich der Stellen, an denen er es **noch nicht** ist. Eine geschönte Liste hilft niemandem: Wer auf eine Barriere stößt, die hier nicht steht, verliert Zeit mit der Frage, ob es an ihm liegt.
 
-**Stand: 26. Oktober 2026.**
+**Stand: 3. Dezember 2026.**
 
 ## Was wir anstreben
 
@@ -27,12 +27,17 @@ Behoben und nachgemessen sind unter anderem:
 - **Die Initialen im Avatar** (sichtbar, solange kein Bild hinterlegt ist) standen weiß auf einem Grün mit 3,73:1. Sie erreichen jetzt 7,24:1.
 - **Rund 300 Bedienelemente der Mobil-App** hatten keinen vorlesbaren Namen — mit Screenreader hörte man nur „Schaltfläche", ohne zu erfahren, welche. Alle haben jetzt einen.
 - **Der Sharepic- und Canvas-Editor** ist ohne Maus bedienbar, siehe den eigenen Abschnitt weiter unten.
+- **Seitentitel:** Die Übersichts- und Werkzeugseiten tragen einen eigenen Titel im Browser-Tab statt eines allgemeinen. Ein Screenreader sagt so beim Seitenwechsel an, wo du bist.
+- **Kein ungefragter Fokussprung mehr:** Ein Eingabefeld bekommt den Fokus nur noch, wenn du es selbst geöffnet hast (Dialog, Suche, Bearbeiten), nicht beim Laden einer Seite.
+- **Boards:** Die Menüknöpfe der Spalten und die Knöpfe „Spalte hinzufügen“ und „Ansicht hinzufügen“ haben einen vorlesbaren Namen.
+- **Gemerkte Vorlagen:** Das weiße Herz- und Merk-Symbol steht auf einem dunkleren Grün und erreicht 7,24:1.
+- **Eigene Angaben in Formularen** (zum Beispiel Organisation und Adresse im Briefkopf) sind so gekennzeichnet, dass Browser und Hilfsmittel sie automatisch ausfüllen können.
 
 ## Was noch nicht erfüllt ist
 
 - **Statusmeldungen werden kaum angesagt.** Wenn eine Chat-Antwort beginnt oder endet, ein Werkzeug arbeitet, ein Upload fertig wird oder ein Formular einen Fehler meldet, erfährt ein Screenreader das in den meisten Fällen nicht. Das ist derzeit die größte offene Lücke.
 - **Videos haben keine Untertitelspur.** Der Grünerator kann Untertitel erzeugen, verlangt sie aber bei eingebetteten Videos nicht.
-- **Einzelne Farbpaare liegen weiter unter dem geforderten Wert** — bekannt sind ein Blau-auf-Blau-Paar im Bereich _Projekte_, das weiße Herz-Symbol auf grünem Grund bei gemerkten Vorlagen und Stellen im dunklen Modus, an denen das Primärgrün noch zu wenig Kontrast bietet.
+- **Einzelne Farbpaare liegen weiter unter dem geforderten Wert** — bekannt sind ein früher gemeldetes Blau-auf-Blau-Paar im Bereich _Projekte_ (im Quelltext nicht wiedergefunden, die Nachmessung steht aus) und Stellen im dunklen Modus, an denen das Primärgrün als Text auf Karten noch zu wenig Kontrast bietet. Zwei davon sind behoben, eine vollständige Durchsicht steht aus.
 - **Die Seitenstruktur ist uneinheitlich.** Nicht jede Seite kennzeichnet ihren Hauptbereich und ihre Navigationsleisten so, dass ein Screenreader direkt dorthin springen kann.
 - **Die Mobil-App ist nicht auf einem Gerät geprüft.** Die Namen der Bedienelemente sind gesetzt, aber Kontrast, Reihenfolge beim Durchtippen und die tatsächlichen Ansagen von VoiceOver und TalkBack sind ungeprüft.
 - **Der Sharepic- und Canvas-Editor zeigt seine Fläche nur als Bild.** Die Fläche ist gezeichnet; ein Screenreader bekommt den Inhalt über die Ebenen-Liste und die Kurzbeschreibung der Seite, nicht aus den Pixeln. Wie ein Motiv aussieht, Farben und Anordnung eingeschlossen, sagen sie nicht.
@@ -96,7 +101,7 @@ Hilfreich ist: welche Seite, was du tun wolltest, und womit du arbeitest (Browse
 
 **Selbstbewertung**, kein externer Test. Konkret:
 
-- **axe-core** über 14 Routen der Web-Oberfläche — die Einstiegsseiten der Hauptbereiche — sowie über die Plusmenü-Überlagerung in zwei Fensterbreiten, jede davon in hellem **und** dunklem Modus. Zuletzt am 13. August 2026.
+- **axe-core** über 12 Routen der Web-Oberfläche — die Einstiegsseiten der Hauptbereiche — sowie über die Plusmenü-Überlagerung in zwei Fensterbreiten, jede davon in hellem **und** dunklem Modus. Seit Dezember 2026 prüft derselbe Lauf auch, dass jede dieser Seiten genau einen Hauptbereich und eindeutig benannte Navigationsbereiche hat.
 - **ESLint-Regelsätze** (`jsx-a11y` für das Web, `react-native-a11y` für die Mobil-App) laufen bei jeder Änderung mit.
 - **Komponententests** mit `axe` an den Stellen, an denen ARIA von Hand gesetzt wird, auch für den Canvas-Editor (Kontextleiste, Bereichs- und Auswahl-Leisten, Ebenen-Liste, Texteditor).
 - **Browser-Test des Canvas-Editors** (Playwright, axe und ein Tastatur-Durchlauf: Sprunglink, Ebenen, Text bearbeiten, Löschen, Rückgängig) am 26. Oktober 2026, Desktop und mobile Breite, heller Modus.
