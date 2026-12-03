@@ -422,6 +422,15 @@ const PodcastPage = lazy(() => import('../features/podcasts/PodcastPage'));
 const CollabCanvasStudioPage = lazy(loadCanvasStudioPage);
 const GruenOMatDemoPage = lazy(() => import('../features/gruen-o-mat/GruenOMatDemoPage'));
 const TestsommerPage = lazy(() => import('../features/testsommer/TestsommerPage'));
+// Wrapped is admin only for now — see adminToolsGate.
+const WrappedPage = lazy(async () => {
+  const { default: Page } = await import('../features/wrapped/WrappedPage');
+  return { default: withAdminToolGate(Page) };
+});
+const LvWrappedPage = lazy(async () => {
+  const { default: Page } = await import('../features/wrapped/LvWrappedPage');
+  return { default: withAdminToolGate(Page) };
+});
 const MonitorBriefingPage = lazy(() => import('../features/monitor/pages/MonitorBriefingPage'));
 const MonitorTopicPage = lazy(() => import('../features/monitor/pages/MonitorTopicPage'));
 const MonitorUmfragenPage = lazy(() => import('../features/monitor/pages/MonitorUmfragenPage'));
@@ -480,6 +489,8 @@ const standardRoutes: RouteConfig[] = [
       },
   { path: '/startseite', component: Startseite, public: true, layoutMode: 'noChrome' as const },
   { path: '/testsommer', component: TestsommerPage, public: true, layoutMode: 'noChrome' as const },
+  { path: '/wrapped', component: WrappedPage, layoutMode: 'noChrome' as const },
+  { path: '/wrapped/:lvId', component: LvWrappedPage, layoutMode: 'noChrome' as const },
   // Unified Text Generator route (wildcard for path-based tab navigation)
   { path: '/texte/*', component: GrueneratorenBundle.Texte, withForm: true },
   { path: '/workplace/wissen', component: NotebooksMarketplaceRedirect },
@@ -871,11 +882,9 @@ const standardRoutes: RouteConfig[] = [
   // Gruppen-Route
   { path: '/join-group/:joinToken', component: JoinGroupPage },
   {
-    // "Rollen einrichten" (chat PlusMenu) → the tab that now hosts RolesSection.
+    // "Rollen einrichten" (chat PlusMenu) → the roles tab.
     path: '/dein-gruenerator',
-    component: lazy(() =>
-      Promise.resolve({ default: createRedirect('/settings/personalisierung') })
-    ),
+    component: lazy(() => Promise.resolve({ default: createRedirect('/settings/rollen') })),
   },
   {
     path: '/chat/settings',

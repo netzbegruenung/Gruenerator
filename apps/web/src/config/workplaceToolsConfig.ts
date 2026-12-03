@@ -264,6 +264,13 @@ export const TOOL_MENUS: WorkplaceToolMenu[] = [
         path: '/transparenz',
         icon: getIcon('navigation', 'transparenz')!,
       },
+      {
+        id: 'wrapped',
+        title: 'Grünerator Wrapped',
+        description: 'Dein Jahr 2026 und das der Landesverbände',
+        path: '/wrapped',
+        icon: getIcon('navigation', 'wrapped')!,
+      },
     ],
   },
 ] satisfies RegisteredMenu[];

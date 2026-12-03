@@ -34,10 +34,12 @@ describe('admin tools gate', () => {
     expect(screen.getByText('Admin-Inhalt')).toBeTruthy();
   });
 
-  it('covers Parteitage and KI-Schnitt with their sub-pages', () => {
+  it('covers Parteitage, KI-Schnitt and Wrapped with their sub-pages', () => {
     expect(isAdminOnlyPath('/parteitage/ldk-nrw')).toBe(true);
     expect(isAdminOnlyPath('/studio/ki-schnitt')).toBe(true);
     expect(isAdminOnlyPath('/studio/ki-schnitt/radweg-a1b2c3')).toBe(true);
+    expect(isAdminOnlyPath('/wrapped')).toBe(true);
+    expect(isAdminOnlyPath('/wrapped/berlin')).toBe(true);
     expect(isAdminOnlyPath('/studio/videoeditor')).toBe(false);
   });
 

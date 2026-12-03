@@ -43,7 +43,7 @@ import {
   Switch,
   toast,
 } from '@gruenerator/ui';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useState, useCallback, useEffect, useMemo, useRef, memo } from 'react';
 import { HiOutlineArrowLeft, HiOutlineArrowPath, HiOutlineTrash, HiPlus } from 'react-icons/hi2';
 
@@ -53,7 +53,11 @@ import { QUERY_KEYS } from '../../../features/auth/hooks/useProfileData';
 import { profileApiService, type Profile } from '../../../features/auth/services/profileApiService';
 import { useAuthStore } from '../../../stores/authStore';
 import { platformFetch } from '../../../utils/platformFetch';
-import { useSetUserDefault, useUserDefault } from '../../user-defaults/userDefaultsQueries';
+import {
+  useSetUserDefault,
+  useUserDefault,
+  userDefaultsQuery,
+} from '../../user-defaults/userDefaultsQueries';
 import { SettingsList, SettingsListRow } from '../components/SettingsListRow';
 import SettingsSection from '../components/SettingsSection';
 import { useSettingsDialogStore } from '../settingsDialogStore';
@@ -206,6 +210,12 @@ function RoleCard({
 function roleKey(role: UserRole): string {
   return [role.ebene, role.rolle, role.bundesland, role.gliederung, role.abgeordnete].join('|');
 }
+
+// Eigener Bereich „Rollen“ in den Einstellungen: die Liste liest den
+// User-Defaults-Blob, also den vorwärmen, sobald der Chunk da ist.
+export const prefetch = (queryClient: QueryClient) => {
+  void queryClient.prefetchQuery(userDefaultsQuery);
+};
 
 // ─── Main Component ──────────────────────────────────────────────────────────
 
