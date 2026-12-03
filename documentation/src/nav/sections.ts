@@ -1,4 +1,4 @@
-// Single source for the docs' presentation layer: the startpage grid,
+// Single source for the docs' presentation layer: the startpage lists,
 // the navbar and the footer are all built from this file. Every link here
 // ends up in a rendered page, so `onBrokenLinks: 'throw'` turns a stale
 // entry into a build failure — keep ids matching the docs/ folder names
@@ -10,7 +10,7 @@ export type DocSection = {
   id: string;
   label: string;
   description: string;
-  /** The page a startpage card and the category redirect land on. */
+  /** The page a startpage entry and the category redirect land on. */
   intro: string;
   /** Matches a key in sidebars.ts. */
   sidebarId: string;
@@ -21,11 +21,16 @@ export type DocSection = {
    * one keep their array order behind those that have one.
    *
    * Separate from the array order on purpose: this list also drives the
-   * startpage grid and the footer, where the reading order is a different
+   * startpage and the footer, where the reading order is a different
    * question from what belongs leftmost in the header.
    */
   navbarOrder?: number;
-  topPages: { label: string; to: string }[];
+  /**
+   * Shortcuts into the section. Only two places read them: the Features
+   * navbar dropdown and the footer's "Verstehen" column (Basics) — the other
+   * sections leave them out. Labels match the pages' sidebar_label.
+   */
+  topPages?: { label: string; to: string }[];
 };
 
 export const SECTIONS: DocSection[] = [
@@ -57,44 +62,6 @@ export const SECTIONS: DocSection[] = [
     sidebarId: 'guidesSidebar',
     navbar: 'direct',
     navbarOrder: 2,
-    topPages: [
-      {
-        label: 'Wie untertitele ich ein Video automatisch?',
-        to: '/docs/guides/bilder-videos/video-untertiteln',
-      },
-      {
-        label: 'Wie erstelle ich KI-Bilder?',
-        to: '/docs/guides/bilder-videos/ki-bilder-erstellen',
-      },
-      {
-        label: 'Wie erstelle ich ein Sharepic?',
-        to: '/docs/guides/bilder-videos/sharepic-erstellen',
-      },
-      {
-        label: 'Wie erstelle ich ein Projekt und lade andere ein?',
-        to: '/docs/guides/wissen-projekte/projekt-erstellen',
-      },
-      {
-        label: 'Wie erstelle ich ein eigenes Notebook?',
-        to: '/docs/guides/wissen-projekte/eigenes-notebook-erstellen',
-      },
-      {
-        label: 'Wie vertone ich einen Text?',
-        to: '/docs/guides/texte-dokumente/text-vertonen',
-      },
-      {
-        label: 'Wie übersetze ich Texte und Dokumente?',
-        to: '/docs/guides/texte-dokumente/texte-dokumente-uebersetzen',
-      },
-      {
-        label: 'Wie binde ich die Grüne Wolke ein?',
-        to: '/docs/guides/verbinden/gruene-wolke-einbinden',
-      },
-      {
-        label: 'Wie richte ich den Grünerator für meinen Landesverband ein?',
-        to: '/docs/guides/einrichten/landesverband-einrichten',
-      },
-    ],
   },
   {
     id: 'chat',
@@ -104,11 +71,6 @@ export const SECTIONS: DocSection[] = [
     intro: '/docs/chat/ki-chat',
     sidebarId: 'chatSidebar',
     navbar: 'features',
-    topPages: [
-      { label: 'Was kann ich fragen?', to: '/docs/chat/was-kann-ich-fragen' },
-      { label: 'KI-Modelle', to: '/docs/chat/ki-modelle' },
-      { label: 'Dateien hinzufügen', to: '/docs/chat/dateien-hinzufuegen' },
-    ],
   },
   {
     id: 'features',
@@ -119,12 +81,11 @@ export const SECTIONS: DocSection[] = [
     sidebarId: 'featuresSidebar',
     navbar: 'direct',
     topPages: [
-      { label: 'Überblick', to: '/docs/features/intro' },
       { label: 'Office', to: '/docs/features/office' },
       { label: 'Sharepics', to: '/docs/features/sharepics' },
       { label: 'Marktplatz', to: '/docs/features/marktplatz' },
       { label: 'Notebooks', to: '/docs/features/notebooks' },
-      { label: 'Landesverbände', to: '/docs/features/landesverbaende' },
+      { label: 'Landesverband-Rezepte', to: '/docs/features/landesverbaende' },
     ],
   },
   {
@@ -134,14 +95,6 @@ export const SECTIONS: DocSection[] = [
     intro: '/docs/sonstiges/inhaltsdatenbank',
     sidebarId: 'sonstigesSidebar',
     navbar: 'direct',
-    topPages: [
-      { label: 'Einstellungen', to: '/docs/sonstiges/einstellungen' },
-      { label: 'Inhaltsdatenbank', to: '/docs/sonstiges/inhaltsdatenbank' },
-      {
-        label: 'Wie diese Doku entsteht',
-        to: '/docs/sonstiges/wie-diese-doku-entsteht',
-      },
-    ],
   },
 ];
 

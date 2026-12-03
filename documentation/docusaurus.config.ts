@@ -518,11 +518,11 @@ const config: Config = {
                   label: s.label,
                   position: 'left' as const,
                   items: [
-                    { label: 'Überblick', to: s.intro },
+                    { label: 'Übersicht', to: s.intro },
                     ...SECTIONS.filter((candidate) => candidate.navbar === 'features').map(
                       (candidate) => ({ label: candidate.label, to: candidate.intro })
                     ),
-                    ...s.topPages
+                    ...(s.topPages ?? [])
                       .filter((page) => page.to !== s.intro)
                       .map((page) => ({ label: page.label, to: page.to })),
                   ],
@@ -556,7 +556,7 @@ const config: Config = {
         },
         {
           title: 'Verstehen',
-          items: section('basics').topPages,
+          items: section('basics').topPages ?? [],
         },
         {
           title: 'Mehr',
