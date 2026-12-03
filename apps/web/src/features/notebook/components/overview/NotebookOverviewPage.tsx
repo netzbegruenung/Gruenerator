@@ -136,8 +136,8 @@ function OverviewBody({ config }: { config: NotebookConfig }) {
               </a>
             )}
           </p>
+          {lv && <WrappedOverviewLink lvId={lv.id} className="mt-2 self-start" />}
         </div>
-        {lv && <WrappedOverviewLink lvId={lv.id} />}
       </header>
 
       {isPending ? (

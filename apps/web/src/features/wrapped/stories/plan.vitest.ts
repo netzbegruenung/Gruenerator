@@ -6,8 +6,8 @@ import {
 } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { type GeneralData, generalPlan } from './generalStory';
-import { lvPlan } from './lvStory';
+import { type GeneralData, generalPlan, generalShareCard, personalShareCard } from './generalStory';
+import { lvNotebookPath, lvPlan } from './lvStory';
 import { buildSlidePlan } from './plan';
 
 const quiz: WrappedQuiz = { kind: 'pick', options: ['a', 'b'], answer: 0 };
@@ -109,6 +109,29 @@ describe('generalPlan', () => {
   });
 });
 
+describe('share cards', () => {
+  it('counts created things as works, never messages or words', () => {
+    const card = personalShareCard(
+      me({
+        works: { ...noWorks, chats: 3, documents: 2, user_messages: 40, assistant_words: 9000 },
+      })
+    );
+    expect(card.stats[0]).toEqual({ value: '5', label: 'Werke im Jahr 2026' });
+    const platformCard = generalShareCard(
+      general({
+        platform: {
+          ...platform,
+          works: [
+            { kind: 'chats', count: 5 },
+            { kind: 'chat_messages', count: 500 },
+          ],
+        },
+      })
+    );
+    expect(platformCard.stats[0]?.value).toBe('5');
+  });
+});
+
 describe('lvPlan', () => {
   const lv = {
     totals: { documents: 10, dated: 8, party: 5, fraktion: 5 },
@@ -138,5 +161,11 @@ describe('lvPlan', () => {
     const plan = lvPlan({ lv: { ...lv, totals: { ...lv.totals, dated: 0 } }, stories: [] });
     expect(plan).not.toContain('quiz-monat');
     expect(plan).not.toContain('reveal-verlauf');
+  });
+});
+
+describe('lvNotebookPath', () => {
+  it('links the overview under the notebook slug, not the registry id', () => {
+    expect(lvNotebookPath('berlin')).toBe('/notebooks/berlin/uebersicht');
   });
 });

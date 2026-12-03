@@ -20,6 +20,11 @@
   font-family: 'Raleway', system-ui, sans-serif;
   color-scheme: light;
 }
+/* The app colours headings globally (`h2 { color: var(--font-color-h) }`,
+   which follows dark mode); on a surface they must take the surface text. */
+[data-wrapped] :is(h1, h2, h3, h4) {
+  color: inherit;
+}
 
 [data-wrapped] [data-surface='ink'] {
   --wr-bg: #123624;
@@ -387,10 +392,27 @@
   font-size: 0.8rem;
   font-weight: 700;
 }
+/* Only the track scales with the data; the labels around it keep their size. */
+.wr-months__track {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  padding-top: 1.25rem;
+}
 .wr-months__bar {
+  position: relative;
   width: 100%;
   border-radius: 0.4rem 0.4rem 0 0;
   background: var(--wr-muted);
+}
+.wr-months__count {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding-bottom: 0.2rem;
 }
 .wr-months__col[data-strongest] .wr-months__bar {
   background: var(--wr-accent);
