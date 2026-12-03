@@ -25,13 +25,16 @@ describe('visibleSettingsNav', () => {
     expect(visibleSettingsNav(true)).toHaveLength(visibleSettingsNav(false).length + 1);
   });
 
-  it('führt Antragsgrün nur, wo es die Funktion gibt', () => {
-    expect(visibleSettingsNav(false).map((e) => e.value)).not.toContain('antragsgruen');
-    expect(visibleSettingsNav(false, { antragsgruen: true }).map((e) => e.value)).toContain(
-      'antragsgruen'
+  it('führt Antragsgrün und Umfragen in „Wolke & Grüne Tools“ statt als eigene Bereiche', () => {
+    const values = visibleSettingsNav(false).map((e) => String(e.value));
+    expect(values).not.toContain('antragsgruen');
+    expect(values).not.toContain('nuudel');
+    expect(visibleSettingsNav(false).find((e) => e.value === 'wolke')?.label).toBe(
+      'Wolke & Grüne Tools'
     );
-    expect(visibleSettingsNav(false).map((e) => e.value)).not.toContain('nuudel');
-    expect(visibleSettingsNav(false, { nuudel: true }).map((e) => e.value)).toContain('nuudel');
+  });
+
+  it('führt den Landesverband nur, wenn die Person ihn mitbringt', () => {
     expect(visibleSettingsNav(false).map((e) => e.value)).not.toContain('landesverband');
     expect(visibleSettingsNav(false, { landesverband: true }).map((e) => e.value)).toContain(
       'landesverband'
@@ -53,7 +56,7 @@ describe('groupSettingsNav', () => {
   });
 
   it('verliert keinen Eintrag und behält die Reihenfolge', () => {
-    const flat = visibleSettingsNav(true, { antragsgruen: true, nuudel: true });
+    const flat = visibleSettingsNav(true);
     const regrouped = groupSettingsNav(flat).flatMap((g) => g.entries);
     expect(regrouped.map((e) => e.value)).toEqual(flat.map((e) => e.value));
   });
@@ -110,6 +113,8 @@ describe('SETTINGS_TAB_MAP', () => {
     expect(SETTINGS_TAB_MAP.barrierefreiheit).toBe('allgemein');
     expect(SETTINGS_TAB_MAP.profil).toBe('allgemein');
     expect(SETTINGS_TAB_MAP.mcp).toBe('konnektoren');
+    expect(SETTINGS_TAB_MAP.antragsgruen).toBe('wolke');
+    expect(SETTINGS_TAB_MAP.nuudel).toBe('wolke');
   });
 
   it('kennt Onboarding, obwohl es aus der Seitenleiste verschwindet', () => {

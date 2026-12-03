@@ -125,7 +125,13 @@ export const TAB_NOTES: TabNote[] = [
   {
     tab: 'wolke',
     intro:
-      'Die Verbindung zur Grünen Wolke (Nextcloud). Über einen Freigabe-Link liest der Grünerator die Dateien eines Ordners — im Chat per Erwähnung, in Notebooks und im Docs-Editor. Er liest nur, er schreibt nichts zurück. Ein Assistent führt durch die Einrichtung.',
+      'Die Verbindung zur Grünen Wolke (Nextcloud) und die Grünen Tools, die der Grünerator für dich bedient. Über einen Freigabe-Link liest der Grünerator die Dateien eines Ordners — im Chat per Erwähnung, in Notebooks und im Docs-Editor. Er liest nur, er schreibt nichts zurück. Ein Assistent führt durch die Einrichtung.',
+    extras: [
+      '**Antragsgrün** (experimentell): die Seiten, die der Grünerator für dich auf antragsgruen.de angelegt hat. Solange er dort Admin ist, kann er im Chat Anträge einreichen und die Tagesordnung pflegen — jeweils erst, wenn du bestätigst. Der Abschnitt erscheint nur, wo der Grünerator Antragsgrün-Seiten anlegen kann oder du schon eine hast.',
+      'Antragsgrün lässt den Grünerator sich nicht selbst austragen. **Zugriff entziehen** zeigt, welches Konto du in der Personenverwaltung deiner Seite entfernst, und prüft danach, ob der Zugriff weg ist. **Aus der Liste entfernen** löscht nur unseren Eintrag: Der Grünerator speichert danach nichts mehr über die Seite, die Seite selbst bleibt bestehen.',
+      '**Umfragen** (experimentell): die Umfragen und Terminfindungen, die der Grünerator für dich auf nuudel.digitalcourage.de angelegt hat. Im Chat kann er ihr Ergebnis lesen und sie nach deiner Freigabe ändern oder löschen. **Öffnen** führt zur Umfrage, wie die Teilnehmenden sie sehen; **Verwalten** zur Admin-Seite bei nuudel.',
+      'Bei Umfragen löscht **Aus der Liste entfernen** ebenfalls nur unseren Eintrag: Der Grünerator vergisst den Admin-Link, die Umfrage bleibt bei nuudel bestehen, bis sie abläuft.',
+    ],
   },
   {
     tab: 'websites',
@@ -134,25 +140,6 @@ export const TAB_NOTES: TabNote[] = [
     extras: [
       'Funktioniert mit WordPress-Websites, deren REST-Schnittstelle öffentlich erreichbar ist.',
       'Die Kategorien der Website werden einmal abgefragt und stehen danach überall zur Auswahl.',
-    ],
-  },
-  {
-    tab: 'antragsgruen',
-    intro:
-      'Die Antragsgrün-Seiten, die der Grünerator für dich auf antragsgruen.de angelegt hat (experimentell). Solange er dort Admin ist, kann er im Chat Anträge einreichen und die Tagesordnung pflegen — jeweils erst, wenn du bestätigst.',
-    extras: [
-      'Der Bereich erscheint nur, wo der Grünerator Antragsgrün-Seiten anlegen kann oder du schon eine hast.',
-      'Antragsgrün lässt den Grünerator sich nicht selbst austragen. **Zugriff entziehen** zeigt, welches Konto du in der Personenverwaltung deiner Seite entfernst, und prüft danach, ob der Zugriff weg ist.',
-      '**Aus der Liste entfernen** löscht nur unseren Eintrag: Der Grünerator speichert danach nichts mehr über die Seite, die Seite selbst bleibt bestehen.',
-    ],
-  },
-  {
-    tab: 'nuudel',
-    intro:
-      'Die Umfragen und Terminfindungen, die der Grünerator für dich auf nuudel.digitalcourage.de angelegt hat (experimentell). Im Chat kann er ihr Ergebnis lesen, zum Beispiel welcher Termin am besten passt, und sie nach deiner Freigabe ändern oder löschen.',
-    extras: [
-      '**Öffnen** führt zur Umfrage, wie die Teilnehmenden sie sehen; **Verwalten** zur Admin-Seite bei nuudel, auf der du die Umfrage bearbeitest, exportierst oder löschst.',
-      '**Aus der Liste entfernen** löscht nur unseren Eintrag: Der Grünerator vergisst den Admin-Link, die Umfrage bleibt bei nuudel bestehen, bis sie abläuft.',
     ],
   },
   {
