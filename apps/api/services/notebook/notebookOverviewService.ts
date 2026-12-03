@@ -79,6 +79,7 @@ const HEAD_FIELDS = [
   'source_id',
   'source_name',
   'source_type',
+  'date_precision',
 ];
 
 export interface HeadDoc {
@@ -94,6 +95,8 @@ export interface HeadDoc {
   sourceName: string | null;
   /** `landesverband` or `fraktion` in the LV collection. */
   sourceType: string | null;
+  /** `year` = the day was guessed (15 June); `null` = day-precise or unknown. */
+  datePrecision: string | null;
 }
 
 export type OverviewAggregate = Omit<
@@ -126,6 +129,7 @@ export function toHeadDoc(id: string | number, payload: Record<string, unknown>)
     sourceId: str(payload.source_id),
     sourceName: str(payload.source_name),
     sourceType: str(payload.source_type),
+    datePrecision: str(payload.date_precision),
   };
 }
 
@@ -336,7 +340,10 @@ function categoryTerms(docs: HeadDoc[]): Set<string> {
  * address) fill every list otherwise — frequent and distinctive, but they say
  * nothing about what the notebook covers. People have their own card.
  */
-function topicTermFilter(docs: HeadDoc[], region: ReadonlySet<string>): (word: string) => boolean {
+export function topicTermFilter(
+  docs: HeadDoc[],
+  region: ReadonlySet<string>
+): (word: string) => boolean {
   const names = nameFragments(docs);
   const categories = [...categoryTerms(docs)];
   return (word) => {
@@ -580,7 +587,7 @@ export function aggregateOverview(
   };
 }
 
-async function scrollHeadDocs(
+export async function scrollHeadDocs(
   client: QdrantClient,
   collection: string,
   filter: Record<string, unknown>
@@ -604,23 +611,53 @@ async function scrollHeadDocs(
   return docs;
 }
 
+/**
+ * Publication window as RFC 3339 instants (with offset), `to` exclusive.
+ * Undated documents fall out of a windowed filter.
+ */
+export interface PublishedWindow {
+  from: string;
+  to: string;
+}
+
 /** `null` = every Landesverband. */
-export function headFilter(collectionId: string | null): Record<string, unknown> {
+export function headFilter(
+  collectionId: string | null,
+  window: PublishedWindow | null = null,
+  /** Sources to leave out entirely (Wrapped skips party-conference motions). */
+  excludeSourceIds: readonly string[] = []
+): Record<string, unknown> {
   const base = collectionId ? (applyDefaultFilter(collectionId, undefined) ?? {}) : {};
   const filter = {
     ...base,
-    must: [...(base.must ?? []), { key: 'chunk_index', match: { value: 0 } }],
+    must: [
+      ...(base.must ?? []),
+      { key: 'chunk_index', match: { value: 0 } },
+      ...(window ? [{ key: 'published_at', range: { gte: window.from, lt: window.to } }] : []),
+    ],
   };
   const config = collectionId ? getSystemCollectionConfig(collectionId) : null;
   const isLv =
     collectionId === null ||
     (config != null && !isRemoteCollection(config) && config.qdrantCollection === LV_COLLECTION);
-  if (!isLv) return filter;
+  const excluded =
+    excludeSourceIds.length > 0
+      ? [{ key: 'source_id', match: { any: [...excludeSourceIds] } }]
+      : [];
+  if (!isLv) {
+    return excluded.length > 0
+      ? { ...filter, must_not: [...(base.must_not ?? []), ...excluded] }
+      : filter;
+  }
   // Instagram posts sit in the LV corpus for the chat; the statistics would
   // jump with every daily post, so they get their own card instead.
   return {
     ...filter,
-    must_not: [...(base.must_not ?? []), { key: 'content_type', match: { value: INSTAGRAM_TYPE } }],
+    must_not: [
+      ...(base.must_not ?? []),
+      { key: 'content_type', match: { value: INSTAGRAM_TYPE } },
+      ...excluded,
+    ],
   };
 }
 
@@ -686,12 +723,16 @@ async function loadInstagram(
 }
 
 /** Topic shares over every Landesverband — the yardstick for one LV's profile. */
-async function loadLvBaseline(client: QdrantClient): Promise<Map<TopicCategory, number>> {
+export async function loadLvBaseline(
+  client: QdrantClient,
+  window: PublishedWindow | null = null,
+  excludeSourceIds: readonly string[] = []
+): Promise<Map<TopicCategory, number>> {
   const result = await client.facet(LV_COLLECTION, {
     key: 'primary_topic',
     limit: 50,
     exact: true,
-    filter: headFilter(null),
+    filter: headFilter(null, window, excludeSourceIds),
   });
   const counts = new Map<TopicCategory, number>();
   for (const hit of result.hits) {

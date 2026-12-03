@@ -319,6 +319,7 @@ const NAMESPACES = {
   canvas: { contract: 'canvasContract', opts: 'validated' },
   videoProjects: { contract: 'videoProjectsContract', opts: 'validated' },
   monitor: { contract: 'monitorContract', opts: 'plain' },
+  wrapped: { contract: 'wrappedContract', opts: 'plain' },
   sites: { contract: 'sitesContract', opts: 'plain' },
   texte: { contract: 'texteContract', opts: 'plain' },
   subtitler: { contract: 'subtitlerContract', opts: 'validated' },
