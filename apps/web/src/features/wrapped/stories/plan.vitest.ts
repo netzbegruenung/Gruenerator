@@ -164,10 +164,12 @@ describe('lead-ins', () => {
       standout: { topic: 'klima', share: 0.3, baselineShare: 0.1 },
       terms: [{ term: 'radweg', score: 1 }],
       persons: [{ name: 'A', count: 3 }],
-      quizzes: { month: null, topic: quiz, term: null },
+      match: { lvId: 'hessen', name: 'Grüne Hessen', similarity: 0.6, shared: ['klima'] },
+      quizzes: { month: null, topic: quiz, term: null, match: null },
     } as unknown as WrappedLv;
     const plan = lvPlan({ lv: full, stories: [] });
     expect(coldOpens(plan)).toEqual([]);
+    expect(plan.slice(-4)).toEqual(['intro-match', 'reveal-match', 'share', 'outro']);
     // The comparison carries on the topics chapter, without a lead-in of its own.
     expect(plan[plan.indexOf('reveal-themen') + 1]).toBe('info-besonders');
   });
@@ -206,7 +208,8 @@ describe('lvPlan', () => {
     standout: null,
     terms: [],
     persons: [],
-    quizzes: { month: quiz, topic: null, term: null },
+    match: null,
+    quizzes: { month: quiz, topic: null, term: null, match: null },
   } as unknown as WrappedLv;
 
   it('keeps only the chapters that have data', () => {
