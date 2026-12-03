@@ -130,6 +130,8 @@ export type WrappedOmitSection = z.infer<typeof wrappedOmitSectionSchema>;
 
 export const wrappedMeSchema = z.object({
   edition: wrappedEditionIdSchema,
+  /** For "Mach dich bereit, …"; `null` without a name in the profile. */
+  firstName: z.string().nullable(),
   /** Created inside the edition window (Europe/Berlin days). */
   works: userWorksSchema,
   /** `usageFrom..to` (UTC days); `null` without any recorded request. */
