@@ -1,4 +1,6 @@
 import {
+  isCreationTool,
+  type WrappedChatTool,
   type WrappedFormat,
   type WrappedIndexResponse,
   type WrappedMe,
@@ -7,7 +9,7 @@ import {
 } from '@gruenerator/contracts';
 
 import { FEATURE_LABELS, formatEnergy, formatGrams } from '../../../utils/usageFormat';
-import { FORMAT_LABELS, formatCount, NOT_A_WORK, SINCE } from '../format';
+import { CHAT_TOOL_LABELS, formatCount, NOT_A_WORK, SINCE } from '../format';
 import { type QuizModel } from '../quiz/engine';
 import { type ShareCard } from '../share/share-kit';
 
@@ -39,15 +41,16 @@ const TEMPLATE: readonly SlideEntry<GeneralData>[] = [
     slides: [
       'intro-jahr',
       'reveal-jahr',
-      ...leadIn<GeneralData>(
-        'quiz-format',
-        (d) => d.platform.quizzes.format !== null,
-        'intro-formate'
-      ),
-      'reveal-formate',
       {
-        when: ({ platform }) => (platform.year?.tools.length ?? 0) > 0,
-        slides: ['info-werkzeuge'],
+        when: ({ platform }) => creations(platform.year?.tools ?? []).length > 0,
+        slides: [
+          ...leadIn<GeneralData>(
+            'quiz-erstellt',
+            (d) => d.platform.quizzes.tool !== null,
+            'intro-erstellt'
+          ),
+          'reveal-erstellt',
+        ],
       },
     ],
   },
@@ -88,11 +91,10 @@ const TEMPLATE: readonly SlideEntry<GeneralData>[] = [
       {
         when: (d) => myYear(d) !== null,
         slides: [
-          { when: ({ me }) => me?.quiz != null, slides: ['quiz-du-format'] },
+          { when: ({ me }) => me?.toolQuiz != null, slides: ['quiz-du-erstellt'] },
           // Right after "Jetzt bist du dran" a second transition would be one too many.
-          { when: (d) => d.me?.quiz == null && hasMyWorks(d), slides: ['intro-du-typ'] },
+          { when: (d) => d.me?.toolQuiz == null && hasMyWorks(d), slides: ['intro-du-typ'] },
           'reveal-du-typ',
-          { when: (d) => (myYear(d)?.tools.length ?? 0) > 0, slides: ['info-du-werkzeuge'] },
           'info-du-serie',
           'intro-du-rhythmus',
           'reveal-du-rhythmus',
@@ -127,17 +129,28 @@ export function toQuizModel(
 export const featureOption = (option: string | number): string =>
   FEATURE_LABELS[option as keyof typeof FEATURE_LABELS] ?? String(option);
 
-export const formatOption = (option: string | number): string =>
-  FORMAT_LABELS[option as WrappedFormat] ?? String(option);
+export const toolOption = (option: string | number): string =>
+  CHAT_TOOL_LABELS[option as WrappedChatTool] ?? String(option);
 
-type FormatCounts = NonNullable<WrappedMe['year']>['formats'];
+type ToolCounts = NonNullable<WrappedMe['year']>['tools'];
 
-/** Who someone is, from what they did most. `null` without any format. */
-const PERSONAS: Record<WrappedFormat, string> = {
-  chat: 'Chat-Profi',
-  notebook: 'Rechercheur*in',
-  search: 'Faktenfinder*in',
-  eigener: 'Prompt-Tüftler*in',
+/** What the chat made, most first — lookups left out. */
+export const creations = (tools: ToolCounts): ToolCounts =>
+  tools.filter((t) => isCreationTool(t.tool));
+
+/** Who someone is, from what they had the chat make most. */
+const MAKER_PERSONAS: Partial<Record<WrappedChatTool, string>> = {
+  sharepic: 'Sharepic-Profi',
+  bild: 'Bildermacher*in',
+  video: 'Reel-Macher*in',
+  dokument: 'Dokumenten-Profi',
+  praesentation: 'Folien-Profi',
+  tabelle: 'Zahlenmensch',
+  zusammenfassung: 'Auf-den-Punkt-Bringer*in',
+};
+
+/** Until June the text generators: someone who only used those is named after them. */
+const GENERATOR_PERSONAS: Partial<Record<WrappedFormat, string>> = {
   social: 'Social-Media-Macher*in',
   universal: 'Allrounder*in',
   antrag: 'Antragsschreiber*in',
@@ -147,23 +160,40 @@ const PERSONAS: Record<WrappedFormat, string> = {
   text_improver: 'Textfeiler*in',
   leichte_sprache: 'Klartext-Profi',
   custom_generator: 'Grünerator-Bastler*in',
-  other: 'Allrounder*in',
 };
 
-/** Below this share of the top format, with three or more formats, someone is an Allrounder*in. */
+/** Below this share of the top kind, with three or more kinds, someone is an Allrounder*in. */
 const SPREAD_SHARE = 0.4;
 
-export function persona(
-  formats: FormatCounts
-): { title: string; format: WrappedFormat | null; share: number } | null {
-  const total = formats.reduce((sum, f) => sum + f.count, 0);
-  const top = formats[0];
-  if (!top || total === 0) return null;
-  const share = top.count / total;
-  if (share < SPREAD_SHARE && formats.length >= 3) {
-    return { title: 'Allrounder*in', format: null, share };
+export type Persona =
+  | { basis: 'made'; title: string; top: WrappedChatTool | null; made: ToolCounts }
+  | { basis: 'generator'; title: string; format: WrappedFormat }
+  | { basis: 'text'; title: string };
+
+/**
+ * Nearly everyone works in the chat, so the place says nothing — what came out
+ * of it does. Without anything made, the generators of the first half year
+ * decide; without those, the person wrote texts.
+ */
+export function persona(year: NonNullable<WrappedMe['year']>): Persona {
+  const made = creations(year.tools);
+  const total = made.reduce((sum, t) => sum + t.count, 0);
+  const top = made[0];
+  if (top && total > 0) {
+    if (top.count / total < SPREAD_SHARE && made.length >= 3) {
+      return { basis: 'made', title: 'Allrounder*in', top: null, made };
+    }
+    return {
+      basis: 'made',
+      title: MAKER_PERSONAS[top.tool] ?? 'Allrounder*in',
+      top: top.tool,
+      made,
+    };
   }
-  return { title: PERSONAS[top.format], format: top.format, share };
+  const generator = year.formats.find((f) => GENERATOR_PERSONAS[f.format]);
+  const title = generator && GENERATOR_PERSONAS[generator.format];
+  if (generator && title) return { basis: 'generator', title, format: generator.format };
+  return { basis: 'text', title: 'Text-Profi' };
 }
 
 const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
@@ -255,9 +285,8 @@ export function generalShareCard(data: GeneralData): ShareCard {
 export function personalShareCard(me: WrappedMe, tier: number | null): ShareCard {
   const stats = [{ value: formatCount(worksTotal(me.works)), label: 'Werke im Jahr 2026' }];
   if (me.year) {
-    const who = persona(me.year.formats);
     stats.unshift({ value: formatCount(me.year.requests), label: 'Anfragen 2026' });
-    if (who) stats.push({ value: who.title, label: 'mein Typ' });
+    stats.push({ value: persona(me.year).title, label: 'mein Typ' });
     if (tier !== null) stats.push({ value: `Top ${tier} %`, label: 'der Aktivsten' });
   } else if (me.usage) {
     stats.push(

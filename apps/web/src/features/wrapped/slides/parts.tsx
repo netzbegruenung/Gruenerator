@@ -2,7 +2,7 @@ import { motion } from 'motion/react';
 import { type ReactNode } from 'react';
 
 import { ENTER } from '../engine/motion';
-import { SINCE_NOTE, TOOLS_NOTE, WORKS_NOTE, YEAR_NOTE } from '../format';
+import { MADE_NOTE, SINCE_NOTE, WORKS_NOTE, YEAR_NOTE } from '../format';
 
 import { CountUp } from './CountUp';
 
@@ -45,8 +45,8 @@ export const SinceNote = () => <Note>{SINCE_NOTE}</Note>;
 /** Year slides: requests are counted from chat messages and generator texts. */
 export const YearNote = () => <Note>{YEAR_NOTE}</Note>;
 
-/** Chat-tool slides: answers, not finished pieces. */
-export const ToolsNote = () => <Note>{TOOLS_NOTE}</Note>;
+/** What the chat made: answers that created or edited something, not finished pieces. */
+export const MadeNote = () => <Note>{MADE_NOTE}</Note>;
 
 /** Works slides: only content still existing on the cut-off date counts. */
 export const WorksNote = () => <Note>{WORKS_NOTE}</Note>;

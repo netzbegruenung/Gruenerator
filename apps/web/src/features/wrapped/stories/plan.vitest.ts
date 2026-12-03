@@ -41,7 +41,7 @@ const platform: WrappedPlatform = {
   works: [{ kind: 'chats', count: 5 }],
   year: null,
   usage,
-  quizzes: { feature: quiz, energy: null, format: null },
+  quizzes: { feature: quiz, energy: null, format: null, tool: null },
 };
 
 const year: NonNullable<WrappedPlatform['year']> = {
@@ -55,6 +55,8 @@ const year: NonNullable<WrappedPlatform['year']> = {
     { top: 50, minRequests: 9 },
   ],
 };
+
+const madeYear = { ...year, tools: [...year.tools, { tool: 'sharepic' as const, count: 9 }] };
 
 const hours = (at: Record<number, number>) => Array.from({ length: 24 }, (_, h) => at[h] ?? 0);
 
@@ -101,6 +103,7 @@ const me = (over: Partial<WrappedMe> = {}): WrappedMe => ({
   year: null,
   usage: null,
   quiz: null,
+  toolQuiz: null,
   ...over,
 });
 
@@ -152,20 +155,12 @@ describe('generalPlan', () => {
     expect(plan).not.toContain('reveal-du-nutzung');
   });
 
-  it('follows each format slide with what the chat did, only when counted', () => {
-    const plan = generalPlan(
-      general({ platform: { ...platform, year }, me: me({ year: meYear }) })
-    );
-    expect(plan[plan.indexOf('reveal-formate') + 1]).toBe('info-werkzeuge');
-    expect(plan[plan.indexOf('reveal-du-typ') + 1]).toBe('info-du-werkzeuge');
-    const without = generalPlan(
-      general({
-        platform: { ...platform, year: { ...year, tools: [] } },
-        me: me({ year: { ...meYear, tools: [] } }),
-      })
-    );
-    expect(without).not.toContain('info-werkzeuge');
-    expect(without).not.toContain('info-du-werkzeuge');
+  it('shows what the chat made only when something was made', () => {
+    const plan = generalPlan(general({ platform: { ...platform, year: madeYear } }));
+    expect(plan).toContain('reveal-erstellt');
+    const lookupsOnly = generalPlan(general({ platform: { ...platform, year } }));
+    expect(lookupsOnly).not.toContain('reveal-erstellt');
+    expect(lookupsOnly).not.toContain('intro-erstellt');
   });
 
   it('skips the personal chapter while it has not loaded', () => {
@@ -194,14 +189,19 @@ describe('lead-ins', () => {
       platform: {
         ...platform,
         usage: fullUsage,
-        quizzes: { feature: null, energy: quiz, format: null },
+        quizzes: { feature: null, energy: quiz, format: null, tool: null },
       },
     }),
     general({ platform: { ...platform, year }, me: me({ year: meYear }) }),
     general({ platform: { ...platform, year }, me: me({ works: noWorks, year: meYear }) }),
+    general({ platform: { ...platform, year: madeYear }, me: me({ year: meYear }) }),
     general({
-      platform: { ...platform, year, quizzes: { feature: null, energy: null, format: quiz } },
-      me: me({ year: meYear, quiz, usage: meUsage }),
+      platform: {
+        ...platform,
+        year: madeYear,
+        quizzes: { feature: null, energy: null, format: null, tool: quiz },
+      },
+      me: me({ year: meYear, toolQuiz: quiz, usage: meUsage }),
     }),
   ];
 
@@ -214,7 +214,12 @@ describe('lead-ins', () => {
     expect(withQuiz).toContain('quiz-funktion');
     expect(withQuiz).not.toContain('intro-funktionen');
     const withoutQuiz = generalPlan(
-      general({ platform: { ...platform, quizzes: { feature: null, energy: null, format: null } } })
+      general({
+        platform: {
+          ...platform,
+          quizzes: { feature: null, energy: null, format: null, tool: null },
+        },
+      })
     );
     expect(withoutQuiz).toContain('intro-funktionen');
   });
@@ -355,7 +360,7 @@ describe('lvNotebookPath', () => {
 describe('year chapter', () => {
   it('shows the whole year instead of the usage window, and keeps the footprint', () => {
     const plan = generalPlan(general({ platform: { ...platform, year } }));
-    expect(plan).toEqual(expect.arrayContaining(['reveal-jahr', 'reveal-formate']));
+    expect(plan).toEqual(expect.arrayContaining(['reveal-jahr']));
     expect(plan).not.toContain('reveal-funktionen');
     expect(plan).not.toContain('reveal-anfragen');
     expect(plan).toContain('info-fussabdruck');
@@ -385,16 +390,26 @@ describe('year chapter', () => {
 });
 
 describe('persona', () => {
-  it('names the top format, or Allrounder*in when nothing dominates', () => {
-    expect(persona(meYear.formats)?.title).toBe('Social-Media-Macher*in');
+  it('reads the type from what the chat made first', () => {
+    expect(persona(meYear).title).toBe('Sharepic-Profi');
     expect(
-      persona([
-        { format: 'chat', count: 3 },
-        { format: 'rede', count: 3 },
-        { format: 'antrag', count: 3 },
-      ])?.title
+      persona({
+        ...meYear,
+        tools: [
+          { tool: 'sharepic', count: 3 },
+          { tool: 'bild', count: 3 },
+          { tool: 'dokument', count: 3 },
+        ],
+      }).title
     ).toBe('Allrounder*in');
-    expect(persona([])).toBeNull();
+  });
+
+  it('ignores lookups, then falls back to generator formats and plain text', () => {
+    const lookups = { ...meYear, tools: [{ tool: 'websuche' as const, count: 50 }] };
+    expect(persona(lookups).title).toBe('Social-Media-Macher*in');
+    expect(persona({ ...lookups, formats: [{ format: 'chat', count: 9 }] }).title).toBe(
+      'Text-Profi'
+    );
   });
 });
 

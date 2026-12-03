@@ -1,5 +1,5 @@
 import { useUserProfileStore } from '@gruenerator/chat/stores';
-import { WRAPPED_EDITION, type WrappedFormat, type WrappedMe } from '@gruenerator/contracts';
+import { WRAPPED_EDITION, type WrappedMe } from '@gruenerator/contracts';
 import { landesverbandIdsForRoles } from '@gruenerator/shared/agents';
 import { type ReactNode } from 'react';
 
@@ -10,7 +10,6 @@ import { useQuizGate } from '../engine/useQuizGate';
 import {
   CHAT_TOOL_LABELS,
   carTrip,
-  chatToolTimes,
   dateLabel,
   dayLabel,
   dayRhythm,
@@ -19,6 +18,7 @@ import {
   FORMAT_LABELS,
   formatPercent,
   KIND_LABELS,
+  lookupSentence,
   monthLabel,
   NOT_A_WORK,
   SINCE,
@@ -34,8 +34,8 @@ import {
   Figures,
   Lead,
   Note,
+  MadeNote,
   SinceNote,
-  ToolsNote,
   WorksNote,
   YearNote,
 } from '../slides/parts';
@@ -44,30 +44,38 @@ import { ShareSlide } from '../slides/ShareSlide';
 import { Teaser } from '../slides/Teaser';
 
 import {
+  creations,
   energyOption,
   featureOption,
-  formatOption,
   type GeneralData,
   generalPlan,
   generalShareCard,
   hasPersonalData,
   myTier,
   persona,
+  type Persona,
   personalShareCard,
   rhythm,
+  toolOption,
   toQuizModel,
 } from './generalStory';
 
 const HIDDEN_KINDS = new Set(['active_users', 'signups']);
-/** Chat kinds are a place requests went through, generator formats are what they were. */
-const THROUGH: Partial<Record<WrappedFormat, string>> = {
-  chat: 'liefen über den Chat',
-  notebook: 'liefen über Notebooks',
-  search: 'liefen über die Recherche',
-  eigener: 'liefen über deinen eigenen Chat',
-};
-const formatShareSentence = (format: WrappedFormat): string =>
-  THROUGH[format] ?? `waren ${FORMAT_LABELS[format]}`;
+/** One sentence under "Dein Typ", from what the type was read from. */
+function typeLead(who: Persona): string {
+  if (who.basis === 'made') {
+    return who.top
+      ? `Am häufigsten hast du dir ${CHAT_TOOL_LABELS[who.top]} erstellen lassen.`
+      : `Bei dir ist alles dabei: ${who.made
+          .slice(0, 3)
+          .map((t) => CHAT_TOOL_LABELS[t.tool])
+          .join(', ')}.`;
+  }
+  if (who.basis === 'generator') {
+    return `Am häufigsten hast du ${FORMAT_LABELS[who.format]} mit den Generatoren geschrieben.`;
+  }
+  return 'Du hast den Chat vor allem zum Schreiben genutzt.';
+}
 
 /** "Im Januar … Generatoren, im November … Chat": the year's shift in one sentence. */
 function shift(monthly: NonNullable<GeneralData['platform']['year']>['monthly']): string | null {
@@ -179,56 +187,39 @@ export function GeneralStory({ data }: { data: GeneralData }) {
           </>
         );
       }
-      case 'quiz-format':
+      case 'quiz-erstellt':
         return quiz(
           id,
-          platform.quizzes.format,
-          'Wofür wurde der Grünerator 2026 am häufigsten genutzt?',
-          formatOption
+          platform.quizzes.tool,
+          'Was hat der Chat 2026 neben Texten am häufigsten erstellt?',
+          toolOption
         );
-      case 'intro-formate':
+      case 'intro-erstellt':
         return (
-          <Teaser title="Eine Sache war beliebter als alle anderen" lead="Rate mal, welche." />
+          <Teaser
+            title="Neben Texten entstand noch viel mehr"
+            lead="Rate mal, was am häufigsten."
+          />
         );
-      case 'reveal-formate': {
-        const formats = platform.year?.formats ?? [];
-        const top = formats[0];
-        return (
-          <>
-            <Display>{top ? `Ganz vorn: ${FORMAT_LABELS[top.format]}` : 'Wofür 2026'}</Display>
-            <Bars
-              label="Anfragen nach Art"
-              items={formats.slice(0, 5).map((f) => ({
-                label: FORMAT_LABELS[f.format],
-                value: f.count,
-                display: formatCount(f.count),
-              }))}
-            />
-            <Lead>
-              Bis Juni liefen Social Media, Anträge und Reden über eigene Generatoren. Seitdem macht
-              der Chat das alles.
-            </Lead>
-            <YearNote />
-          </>
-        );
-      }
-      case 'info-werkzeuge': {
+      case 'reveal-erstellt': {
         const tools = platform.year?.tools ?? [];
-        const top = tools[0];
+        const made = creations(tools);
+        const top = made[0];
         if (!top) return null;
+        const lookups = lookupSentence(tools, false);
         return (
           <>
-            <Display>{`Ganz vorn im Chat: ${CHAT_TOOL_LABELS[top.tool]}`}</Display>
+            <Display>{`Neben Texten am häufigsten: ${CHAT_TOOL_LABELS[top.tool]}`}</Display>
             <Bars
-              label="Chat-Antworten nach Art"
-              items={tools.slice(0, 5).map((t) => ({
+              label="Im Chat erstellt oder bearbeitet"
+              items={made.slice(0, 5).map((t) => ({
                 label: CHAT_TOOL_LABELS[t.tool],
                 value: t.count,
                 display: formatCount(t.count),
               }))}
             />
-            <Lead>{`Der Chat hat ${chatToolTimes(top.tool, top.count)}.`}</Lead>
-            <ToolsNote />
+            {lookups && <Lead>{lookups}</Lead>}
+            <MadeNote />
           </>
         );
       }
@@ -347,55 +338,37 @@ export function GeneralStory({ data }: { data: GeneralData }) {
             </>
           )
         );
-      case 'quiz-du-format':
-        return quiz(id, me?.quiz, 'Was hast du 2026 am häufigsten gemacht?', formatOption);
+      case 'quiz-du-erstellt':
+        return quiz(
+          id,
+          me?.toolQuiz,
+          'Was hast du dir 2026 im Chat am häufigsten erstellen lassen?',
+          toolOption
+        );
       case 'intro-du-typ':
         return <Teaser title="Was für ein Typ bist du?" lead="Wir haben nachgezählt." />;
       case 'reveal-du-typ': {
-        const formats = me?.year?.formats ?? [];
-        const who = persona(formats);
-        if (!who) return null;
+        const y = me?.year;
+        if (!y) return null;
+        const who = persona(y);
+        const lookups = lookupSentence(y.tools, true);
         return (
           <>
             <Eyebrow>Dein Typ</Eyebrow>
             <Display>{who.title}</Display>
-            <Bars
-              label="Deine Anfragen nach Art"
-              items={formats.slice(0, 4).map((f) => ({
-                label: FORMAT_LABELS[f.format],
-                value: f.count,
-                display: formatCount(f.count),
-              }))}
-            />
-            <Lead>
-              {who.format
-                ? `${formatPercent(who.share)} deiner Anfragen ${formatShareSentence(who.format)}.`
-                : `Bei dir ist alles dabei: ${formats
-                    .slice(0, 3)
-                    .map((f) => FORMAT_LABELS[f.format])
-                    .join(', ')}.`}
-            </Lead>
-            <YearNote />
-          </>
-        );
-      }
-      case 'info-du-werkzeuge': {
-        const tools = me?.year?.tools ?? [];
-        const top = tools[0];
-        if (!top) return null;
-        return (
-          <>
-            <Eyebrow>Das hat der Chat für dich getan</Eyebrow>
-            <Display>{chatToolTimes(top.tool, top.count)}</Display>
-            <Bars
-              label="Deine Chat-Antworten nach Art"
-              items={tools.slice(0, 4).map((t) => ({
-                label: CHAT_TOOL_LABELS[t.tool],
-                value: t.count,
-                display: formatCount(t.count),
-              }))}
-            />
-            <ToolsNote />
+            {who.basis === 'made' && (
+              <Bars
+                label="Das hast du im Chat erstellen lassen"
+                items={who.made.slice(0, 4).map((t) => ({
+                  label: CHAT_TOOL_LABELS[t.tool],
+                  value: t.count,
+                  display: formatCount(t.count),
+                }))}
+              />
+            )}
+            <Lead>{typeLead(who)}</Lead>
+            {lookups && <Lead>{lookups}</Lead>}
+            {who.basis === 'made' ? <MadeNote /> : <YearNote />}
           </>
         );
       }

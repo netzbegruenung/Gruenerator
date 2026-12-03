@@ -53,43 +53,49 @@ export const SINCE_NOTE = `Gemessen ${SINCE}, ab da wird die Nutzung erfasst.`;
 export const YEAR_NOTE =
   'Chat-Nachrichten und Generator-Texte, Januar bis November. Gelöschtes fehlt.';
 
-export const TOOLS_NOTE =
-  'Jede Chat-Antwort zählt einmal je Art, Januar bis November. Gelöschtes fehlt.';
+export const MADE_NOTE =
+  'Gezählt wird jede Chat-Antwort, die etwas erstellt oder bearbeitet hat, Januar bis November.';
 
 export const CHAT_TOOL_LABELS: Record<WrappedChatTool, string> = {
   sharepic: 'Sharepics',
-  bild: 'Bilder',
+  bild: 'KI-Bilder',
   video: 'Reels',
-  websuche: 'Websuche',
-  parteiwissen: 'Grünes Wissen',
-  parlament: 'Parlamente',
-  webseite: 'Webseiten',
   dokument: 'Dokumente',
   praesentation: 'Präsentationen',
   tabelle: 'Tabellen',
   zusammenfassung: 'Zusammenfassungen',
+  websuche: 'Websuche',
+  parteiwissen: 'Programme und Notebooks',
+  parlament: 'Parlamente',
+  webseite: 'Webseiten',
   rechnen: 'Rechnen',
 };
 
-/** What the chat did, as a participle phrase: "Der Chat hat … {phrase}". */
-const CHAT_TOOL_PHRASES: Record<WrappedChatTool, string> = {
-  sharepic: 'an Sharepics gearbeitet',
-  bild: 'Bilder gemalt oder bearbeitet',
-  video: 'Reels bearbeitet',
+/** What the chat looked up on the way, as a participle phrase. */
+const LOOKUP_PHRASES: Partial<Record<WrappedChatTool, string>> = {
+  parteiwissen: 'in grünen Programmen und Notebooks nachgeschlagen',
   websuche: 'im Netz gesucht',
-  parteiwissen: 'in grünem Wissen gesucht',
-  parlament: 'in Parlamenten nachgesehen',
+  parlament: 'in Parlamentsdokumenten nachgesehen',
   webseite: 'Webseiten gelesen',
-  dokument: 'an Dokumenten gearbeitet',
-  praesentation: 'Präsentationen gebaut',
-  tabelle: 'mit Tabellen gearbeitet',
-  zusammenfassung: 'zusammengefasst',
-  rechnen: 'gerechnet',
 };
 
-/** "34-mal an Sharepics gearbeitet", "Einmal gerechnet". */
-export function chatToolTimes(tool: WrappedChatTool, count: number): string {
-  return `${count === 1 ? 'Einmal' : `${formatCount(count)}-mal`} ${CHAT_TOOL_PHRASES[tool]}`;
+const times = (count: number): string => (count === 1 ? 'einmal' : `${formatCount(count)}-mal`);
+
+/**
+ * "Dafür hat der Chat 14.800-mal in grünen Programmen und Notebooks
+ * nachgeschlagen und 6.100-mal im Netz gesucht." — the two biggest lookups;
+ * `null` without any.
+ */
+export function lookupSentence(
+  tools: ReadonlyArray<{ tool: WrappedChatTool; count: number }>,
+  forYou: boolean
+): string | null {
+  const parts = tools
+    .filter((t) => LOOKUP_PHRASES[t.tool])
+    .slice(0, 2)
+    .map((t) => `${times(t.count)} ${LOOKUP_PHRASES[t.tool]}`);
+  if (parts.length === 0) return null;
+  return `Dafür hat der Chat ${forYou ? 'für dich ' : ''}${parts.join(' und ')}.`;
 }
 
 export const FORMAT_LABELS: Record<WrappedFormat, string> = {
