@@ -260,3 +260,89 @@ describe('McpSection — eigener Server ohne Snapshot', () => {
     expect(tested).toEqual([]);
   });
 });
+
+/**
+ * Eigene Server und Treffer aus dem offenen Register kamen immer ohne
+ * Anmeldung an: ein Server hinter OAuth oder Token (Cotlet/Nextcloud) lief in
+ * HTTP 401, ohne dass man die Art umstellen konnte. Das Backend kann alle drei.
+ */
+describe('McpSection — Anmeldung für eigene Server', () => {
+  const REGISTRY_HIT = {
+    name: 'dev.cotlet/nextcloud',
+    title: 'Nextcloud by Cotlet',
+    description: null,
+    url: 'https://cotlet.example/mcp/v1/nextcloud/connect',
+    websiteUrl: null,
+    authHint: 'none',
+    recommended: false,
+    category: null,
+  };
+
+  function serveForm(registryServers: unknown[] = []) {
+    const created: unknown[] = [];
+    server.use(
+      http.get(`${API}/mcp/servers`, () => HttpResponse.json({ servers: [] })),
+      http.get(`${API}/mcp/servers/registry`, () =>
+        HttpResponse.json({
+          recommended: [],
+          servers: registryServers,
+          nextCursor: null,
+          oauthRedirectUri: 'http://localhost/api/mcp/oauth/callback',
+        })
+      ),
+      http.post(`${API}/mcp/servers`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        created.push(body);
+        return HttpResponse.json({
+          server: {
+            id: '5e1f0000-0000-0000-0000-000000000000',
+            name: body.name,
+            url: body.url,
+            authType: body.authType,
+            hasToken: body.authType === 'bearer',
+            enabled: true,
+            createdAt: '2026-12-03T00:00:00.000Z',
+            updatedAt: '2026-12-03T00:00:00.000Z',
+            description: null,
+            toolNames: null,
+          },
+        });
+      })
+    );
+    return created;
+  }
+
+  it('legt einen Server mit API-Token an', async () => {
+    const created = serveForm();
+    const { container } = renderWithProviders(<McpSection onSuccess={vi.fn()} onError={vi.fn()} />);
+
+    await userEvent.type(await screen.findByLabelText('Name des Servers'), 'Nextcloud');
+    await userEvent.type(screen.getByLabelText('Server-URL'), 'https://mcp.example.org/mcp');
+    await userEvent.click(screen.getByRole('radio', { name: 'API-Token (Bearer)' }));
+    const submit = screen.getByRole('button', { name: 'MCP-Server hinzufügen' });
+    expect(submit).toBeDisabled();
+
+    await userEvent.type(screen.getByLabelText('API-Token'), 'geheim');
+    await userEvent.click(submit);
+
+    await waitFor(() =>
+      expect(created).toEqual([
+        expect.objectContaining({ authType: 'bearer', token: 'geheim', oauthClientId: null }),
+      ])
+    );
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('wählt für einen Treffer aus dem offenen Register OAuth vor', async () => {
+    serveForm([REGISTRY_HIT]);
+    renderWithProviders(<McpSection onSuccess={vi.fn()} onError={vi.fn()} />);
+
+    const title = await screen.findByText('Nextcloud by Cotlet');
+    await userEvent.click(
+      within(title.closest('li') ?? document.body).getByRole('button', { name: 'Verbinden' })
+    );
+
+    expect(await screen.findByRole('radio', { name: 'OAuth 2.0' })).toBeChecked();
+    expect(screen.getByLabelText('Server-URL')).toHaveValue(REGISTRY_HIT.url);
+  });
+});

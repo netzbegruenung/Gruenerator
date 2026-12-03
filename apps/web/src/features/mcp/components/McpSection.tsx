@@ -203,6 +203,12 @@ interface McpPrefill {
   serverId?: string | null;
 }
 
+const AUTH_CHOICES: { value: McpAuthType; label: string }[] = [
+  { value: 'none', label: 'Keine' },
+  { value: 'oauth', label: 'OAuth 2.0' },
+  { value: 'bearer', label: 'API-Token (Bearer)' },
+];
+
 const McpAddForm = memo(
   ({
     onSuccess,
@@ -218,9 +224,8 @@ const McpAddForm = memo(
     const update = useUpdateMcpServer();
     const [name, setName] = useState('');
     const [url, setUrl] = useState('');
-    // Manual adds are always tokenless; OAuth is only reached via a prefill from
-    // the directory (providers that need pre-registration).
     const [authType, setAuthType] = useState<McpAuthType>('none');
+    const [token, setToken] = useState('');
     const [clientId, setClientId] = useState('');
     const [clientSecret, setClientSecret] = useState('');
     const [setupUrl, setSetupUrl] = useState<string | null>(null);
@@ -244,6 +249,7 @@ const McpAddForm = memo(
       setName('');
       setUrl('');
       setAuthType('none');
+      setToken('');
       setClientId('');
       setClientSecret('');
       setSetupUrl(null);
@@ -253,6 +259,7 @@ const McpAddForm = memo(
     const submit = (e: React.FormEvent) => {
       e.preventDefault();
       if (!name.trim() || !url.trim()) return;
+      if (authType === 'bearer' && !token.trim()) return;
       if (serverId) {
         // The row exists (its AS moved, or it rejected DCR): store the client
         // on it — creating a second one would collide on the unique name.
@@ -280,7 +287,7 @@ const McpAddForm = memo(
           name: name.trim(),
           url: url.trim(),
           authType,
-          token: null,
+          token: authType === 'bearer' ? token.trim() : null,
           oauthClientId: authType === 'oauth' ? clientId.trim() || null : null,
           oauthClientSecret: authType === 'oauth' ? clientSecret.trim() || null : null,
         },
@@ -320,6 +327,44 @@ const McpAddForm = memo(
             onChange={(e) => setUrl(e.target.value)}
           />
         </div>
+        {/* A row waiting for its client and a provider that needs a hand-registered
+            app are OAuth by definition — no choice to offer there. */}
+        {serverId === null && !setupUrl && (
+          <fieldset className="flex flex-col gap-xs">
+            <legend className="text-xs font-medium text-grey-600 dark:text-grey-400 mb-1">
+              Anmeldung
+            </legend>
+            <div className="flex flex-wrap gap-x-md gap-y-xs">
+              {AUTH_CHOICES.map((choice) => (
+                <label
+                  key={choice.value}
+                  className="inline-flex items-center gap-1.5 text-sm text-foreground cursor-pointer"
+                >
+                  <input
+                    type="radio"
+                    name="mcp-auth-type"
+                    value={choice.value}
+                    checked={authType === choice.value}
+                    onChange={() => setAuthType(choice.value)}
+                    className="accent-primary-600"
+                  />
+                  {choice.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        {authType === 'bearer' && (
+          <input
+            className={inputClass}
+            type="password"
+            autoComplete="off"
+            aria-label="API-Token"
+            placeholder="API-Token"
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+          />
+        )}
         {authType === 'oauth' && (
           <div className="flex flex-col gap-xs">
             <p className="text-xs text-grey-500 leading-relaxed">
@@ -374,6 +419,7 @@ const McpAddForm = memo(
             update.isPending ||
             !name.trim() ||
             !url.trim() ||
+            (authType === 'bearer' && !token.trim()) ||
             // Without a Client-ID the update would wipe the stored client.
             (serverId !== null && !clientId.trim())
           }
@@ -1251,10 +1297,11 @@ const McpSection = memo(({ onSuccess, onError, afterConnected }: McpSectionProps
     openKeyDialog(entry);
   };
 
-  // Registry hits have no declared auth — prefill the add-form so the user picks
-  // the auth type (and can eyeball the URL) instead of us guessing bearer/OAuth.
+  // Registry hits declare no auth. Preselect OAuth: „Autorisieren“ discovers it
+  // and flips an open server to 'none' itself (McpOAuthService), so only a
+  // token server needs the user to change the choice.
   const handlePickExternal = (entry: McpRegistryEntry) => {
-    setPrefill({ name: entry.title, url: entry.url, authType: 'none' });
+    setPrefill({ name: entry.title, url: entry.url, authType: 'oauth' });
     requestAnimationFrame(() =>
       addFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     );
