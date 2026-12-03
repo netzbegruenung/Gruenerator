@@ -184,7 +184,7 @@ const SidebarAccount = memo(function SidebarAccount({
         onPointerLeave={cancelSettingsHoverPreload}
       >
         <FiSliders className="size-4" />
-        <span>Personalisierung</span>
+        <span>Anweisungen</span>
       </DropdownMenuItem>
       <DropdownMenuItem
         onSelect={() => openSettingsDeferred('konnektoren')}
