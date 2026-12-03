@@ -11,7 +11,6 @@ const NAV = [
   { value: 'personalisierung', label: 'Anweisungen' },
   { value: 'rollen', label: 'Rollen' },
   { value: 'erinnerungen', label: 'Erinnerungen' },
-  { value: 'tagesbriefing', label: 'Tagesbriefing' },
 ] as const;
 
 describe('searchSettings', () => {
