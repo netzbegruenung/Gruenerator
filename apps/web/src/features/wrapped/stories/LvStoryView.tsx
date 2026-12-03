@@ -69,12 +69,13 @@ export function LvStory({ data }: { data: LvData }) {
   const Greens = `Die Grünen ${place}`;
   const notebook = lvNotebookPath(lv.lvId);
   const links: OutroLink[] = [
-    ...(notebook ? [{ to: notebook, label: `Notebook ${lv.name} ansehen` }] : []),
+    ...(notebook ? [{ to: notebook, label: `Notebook ${lv.name}` }] : []),
     { to: '/wrapped', label: 'Wrapped für alle' },
-    ...stories
-      .filter((story) => story.lvId !== lv.lvId)
-      .map((story) => ({ to: `/wrapped/${story.lvId}`, label: `Wrapped ${story.name}` })),
   ];
+  // The match first: the slide before just pointed there.
+  const otherStories = stories
+    .filter((story) => story.lvId !== lv.lvId)
+    .sort((a, b) => Number(b.lvId === lv.match?.lvId) - Number(a.lvId === lv.match?.lvId));
 
   const slide = (id: string): ReactNode => {
     switch (id) {
@@ -256,9 +257,13 @@ export function LvStory({ data }: { data: LvData }) {
         return (
           <Outro
             title={`Das war das Jahr der Grünen ${place}`}
-            lead="Weiter geht es hier:"
+            lead={
+              otherStories.length > 0 ? 'Und die anderen Landesverbände?' : 'Weiter geht es hier:'
+            }
             links={links}
+            stories={otherStories}
             hero={lv.match && <MatchPostcards own={lv.lvId} match={lv.match.lvId} />}
+            heroPhotos={lv.match ? [lv.lvId, lv.match.lvId] : []}
           />
         );
       default:
