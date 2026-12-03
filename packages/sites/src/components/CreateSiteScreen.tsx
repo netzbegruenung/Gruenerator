@@ -162,7 +162,6 @@ export function CreateSiteScreen({
                 onEnter={() => canProceed && setStep(1)}
                 onStateChange={setAddressState}
                 disabled={isProcessing}
-                autoFocus
                 large
               />
               {projects.length > 0 && onProjectChange && (

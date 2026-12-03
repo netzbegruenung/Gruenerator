@@ -46,6 +46,7 @@ export default function LabelsField({ labels, onChange, disabled = false }: Labe
           <Input
             type="text"
             value={draft}
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- label field opened by the user
             autoFocus
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {

@@ -342,7 +342,7 @@ const ScannerTab = () => {
             <div className="flex justify-center">
               {isMobileView && (
                 <button
-                  className="cursor-pointer rounded-md border-none bg-none px-sm py-xs text-sm font-medium text-primary transition-colors duration-200 hover:bg-primary-50 dark:hover:bg-primary-900"
+                  className="cursor-pointer rounded-md border-none bg-none px-sm py-xs text-sm font-medium text-primary transition-colors duration-200 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900"
                   onClick={() => setShowCamera(true)}
                   type="button"
                 >

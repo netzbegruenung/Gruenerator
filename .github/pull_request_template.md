@@ -11,5 +11,6 @@
 - [ ] Conventional Commits in English, subject lower case after the colon
 - [ ] Tests added or updated for the changed behaviour
 - [ ] Austria (de-AT) considered where texts, agents or prompts change
+- [ ] New or changed controls: accessible name, keyboard operable, status changes announced (see `docs/CLAUDE-a11y.md`)
 - [ ] No party-internal content added (`pnpm check:internal`)
 - [ ] No rename of stored IDs, DB columns, contract fields or env vars (F0), or the change is additive

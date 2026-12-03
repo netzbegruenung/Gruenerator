@@ -151,6 +151,8 @@ function Composer({ documentId, pageNumber }: { documentId: string; pageNumber: 
         id="pdfe-new-comment"
         rows={3}
         maxLength={2000}
+
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- comment field opened by the user
         autoFocus
         value={body}
         onChange={(e) => setBody(e.target.value)}

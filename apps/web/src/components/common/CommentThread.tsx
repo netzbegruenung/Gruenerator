@@ -67,6 +67,7 @@ function CommentInput({ placeholder, onSubmit, onCancel, autoFocus }: CommentInp
         }}
       >
         <input
+          // eslint-disable-next-line jsx-a11y/no-autofocus -- opt-in per caller; only passed when the user opens a reply
           autoFocus={autoFocus}
           value={text}
           maxLength={GROUP_COMMENT_MAX}
