@@ -173,18 +173,15 @@ const modusName = (theme: Theme): string => (theme === 'dark' ? 'dunkel' : 'hell
  * Grau-Rampe erledigt. Zwölf Routen sind jetzt ohne jede Ausnahme.
  */
 const KNOWN_VIOLATIONS: Record<string, string[]> = {
-  // Beide Befunde sitzen im Board-Kopf, nicht in den Karten: `button-name` an
-  // zwei Radix-Auslösern ohne zugänglichen Namen, `color-contrast` an der
-  // Filterleiste.
-  //
-  // `nested-interactive` steht hier bewusst NICHT (mehr). Nicht, weil die
+  // `/boards/:id` ist ohne Eintrag (`button-name` an den Spaltenmenüs und
+  // `color-contrast` an der Schnellleiste sind behoben). `nested-interactive`
+  // steht bewusst nicht dort: nicht, weil die
   // Lane es widerlegt hätte — sie kann es gar nicht sehen: die Karten leben
   // in einem Yjs-Dokument, das über Hocuspocus per WebSocket synchronisiert
   // wird (`useBoardState`), und ohne diesen Server bleibt `isSynced` false.
   // `page.route()` erreicht das nicht. Die Zusage für die Karten kommt
   // deshalb aus den Komponententests neben der Komponente
   // (`kanban.vitest.tsx`, `list.vitest.tsx`, mit Gegenprobe), nicht von hier.
-  [`/boards/${FIXTURE_BOARD_ID}`]: ['button-name', 'color-contrast'],
 };
 
 /**
@@ -580,6 +577,38 @@ test.describe('Barrierefreiheit (WCAG 2.2 AA)', () => {
           ).toEqual([]);
         });
       }
+    });
+  }
+});
+
+/**
+ * Seitenstruktur (WCAG 1.3.1, 2.4.1): genau ein `<main>`, unterscheidbare
+ * Landmarks. axe führt diese Regeln unter `best-practice`, deshalb laufen sie
+ * NICHT im Tag-Satz oben — der soll Normverstöße von Empfehlungen trennen. Hier
+ * stehen sie getrennt und namentlich, weil die Selbstauskunft „uneinheitliche
+ * Seitenstruktur" als offene Lücke führt. Nur hell: Landmarks hängen nicht am
+ * Farbmodus.
+ */
+const STRUKTUR_REGELN = ['landmark-one-main', 'landmark-no-duplicate-main', 'landmark-unique'];
+
+test.describe('Barrierefreiheit: Seitenstruktur', () => {
+  test.beforeAll(() => {
+    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
+  });
+  test.use({ colorScheme: 'light' });
+
+  for (const route of ROUTES) {
+    test(`${route} hat genau ein main und eindeutige Landmarks`, async ({ page }) => {
+      await gotoAuthenticated(page, 'light', route);
+      const { violations } = await new AxeBuilder({ page, axeSource: AXE_SOURCE })
+        .withRules(STRUKTUR_REGELN)
+        .analyze();
+      expect(
+        violations.map((v) => ({
+          rule: v.id,
+          stellen: v.nodes.map((n) => n.target.join(' ')).slice(0, 5),
+        }))
+      ).toEqual([]);
     });
   }
 });

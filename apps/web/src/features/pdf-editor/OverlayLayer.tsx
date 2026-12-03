@@ -284,6 +284,8 @@ function TextEdit({
         className="pdfe-item-edit"
         aria-label={`Text auf Seite ${pageNumber} bearbeiten`}
         aria-describedby={atLimit ? `pdfe-limit-${item.id}` : undefined}
+
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- text box created by the user's click on the page
         autoFocus
         maxLength={MAX_TEXT_LENGTH}
         defaultValue={item.text}

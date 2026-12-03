@@ -298,6 +298,7 @@ export function GroupComposer({
               ref={textarea}
               {...mention.inputProps}
               onKeyDown={onKeyDown}
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- composer expanded by the user's click
               autoFocus
               rows={3}
               aria-label="Beitrag an das Projekt"

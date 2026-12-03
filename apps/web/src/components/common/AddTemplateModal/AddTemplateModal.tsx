@@ -1,7 +1,6 @@
 import { type UserTemplatePreview } from '@gruenerator/contracts';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { Button, Dialog, DialogContent, DialogHeader, DialogTitle } from '@gruenerator/ui';
-import type React from 'react';
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { HiArrowLeft, HiOutlineSparkles, HiPhotograph } from 'react-icons/hi';
 
@@ -16,6 +15,8 @@ import TemplateImagesEditor, {
   fileToDataUrl,
   resolveTemplateImages,
 } from './TemplateImagesEditor';
+
+import type React from 'react';
 
 const READ_ONLY_PERMISSIONS = { read: true, write: false, collaborative: false };
 
@@ -457,6 +458,7 @@ const AddTemplateModal = ({
           value={authorName}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setAuthorName(e.target.value)}
           placeholder="Autor*in"
+          autoComplete="name"
           className={INPUT_CLASS}
         />
         <input
@@ -464,6 +466,7 @@ const AddTemplateModal = ({
           value={contactEmail}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setContactEmail(e.target.value)}
           placeholder="Kontakt E-Mail"
+          autoComplete="email"
           className={INPUT_CLASS}
         />
       </div>
@@ -513,6 +516,7 @@ const AddTemplateModal = ({
                     setTemplateUrl(e.target.value)
                   }
                   placeholder="Canva-Link einfügen..."
+                  // eslint-disable-next-line jsx-a11y/no-autofocus -- inside the modal, opened by the user
                   autoFocus
                   className={cn(INPUT_CLASS, isValidTemplate && 'border-primary-500')}
                 />

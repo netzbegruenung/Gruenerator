@@ -99,6 +99,7 @@ export function AddressField({
           placeholder="dein-name"
           readOnly={locked}
           disabled={disabled}
+          // eslint-disable-next-line jsx-a11y/no-autofocus -- opt-in per caller; callers only pass it for user-triggered steps
           autoFocus={autoFocus}
           autoCapitalize="none"
           autoComplete="off"
