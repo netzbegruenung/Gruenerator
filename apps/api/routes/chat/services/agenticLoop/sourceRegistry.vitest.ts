@@ -135,11 +135,12 @@ describe('createSourceRegistry', () => {
     const block = registry.register([result({ title: 'Lang', content: long })], {
       snippetChars: 6_000,
     });
-    // The default cap truncates the first source; the override keeps the second
-    // intact — and renderAll must honor the per-result cap, not re-apply the default.
+    // The override keeps the second intact in the tool's own block — and
+    // renderAll must not re-apply the default to it. Below the block budget
+    // renderAll shows the first source whole as well (`blockAllowance`).
     expect(block).toContain('ENDE');
     const all = registry.renderAll();
-    expect(all).not.toContain('SCHLUSS');
+    expect(all).toContain('SCHLUSS');
     expect(all).toContain('ENDE');
   });
 
@@ -520,6 +521,40 @@ describe('sourceRegistry.note', () => {
       expect(longestBody(block)).toBeLessThan(1500);
     });
 
+    /**
+     * Live 03.12.2026: a project turn with a block of ~27k still logged
+     * `cap hit: 5648 → 1500` (carried) and `15386 → 6000` (attached passages) —
+     * the per-registration cap bound although the budget had room for all of it.
+     */
+    it('shows every source whole while the block fits the budget', () => {
+      const reg = createSourceRegistry();
+      reg.seedCarried(filled(2, 5600, 'frueher'));
+      reg.seedAttached(filled(1, 15_000, 'anhang'), 6000);
+      const bodies = reg
+        .renderAll()
+        .split('\n')
+        .filter((l) => /^\[\d+\]/.test(l))
+        .map((l) => (l.split(' — ')[1] ?? '').length);
+      expect(bodies).toEqual([5600, 5600, 15_000]);
+      expect(reg.renderReference()).toContain('x'.repeat(14_000));
+    });
+
+    it('shares the room above the caps evenly once the full text no longer fits', () => {
+      const reg = createSourceRegistry();
+      reg.seedCarried(filled(2, 20_000, 'frueher'));
+      reg.register(filled(4, 1000, 'kurz'));
+      // Caps: 2x1500 + 4x1000 = 7000; the rest (31 000) lifts both long ones evenly.
+      const bodies = reg
+        .renderAll()
+        .split('\n')
+        .filter((l) => /^\[\d+\]/.test(l))
+        .map((l) => (l.split(' — ')[1] ?? '').length);
+      expect(bodies.slice(2)).toEqual([1000, 1000, 1000, 1000]);
+      expect(bodies[0]).toBe(bodies[1]);
+      expect(bodies.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(38_000);
+      expect(bodies[0]).toBeGreaterThan(16_000);
+    });
+
     it('never shortens a snippet below the evidence floor', () => {
       const reg = createSourceRegistry();
       reg.register(filled(200, 1500));
@@ -593,16 +628,17 @@ describe('sourceRegistry.note', () => {
     it('weitet dabei den Deckel des mitgeführten Eintrags auf', () => {
       // Der eigentliche Schaden der Dublette: 1500 Zeichen Budget gingen an eine
       // zweite Fassung derselben Datei. Ohne Zusammenführung greift die
-      // Aufweitung in `add` nie.
+      // Aufweitung in `add` nie. Unter dem Blockbudget steht die eine Quelle
+      // inzwischen ganz da (`blockAllowance`) — und genau einmal.
       const reg = createSourceRegistry();
       reg.seedCarried([doc({ content: 'x'.repeat(9000) })]);
       reg.seedAttached([doc({ content: 'y'.repeat(9000) })], 6000);
-      const line =
-        reg
-          .renderAll()
-          .split('\n')
-          .find((l) => l.startsWith('[1]')) ?? '';
-      expect(line.split(' — ')[1] ?? '').toHaveLength(6000);
+      const lines = reg
+        .renderAll()
+        .split('\n')
+        .filter((l) => /^\[\d+\]/.test(l));
+      expect(lines).toHaveLength(1);
+      expect(lines[0]?.split(' — ')[1] ?? '').toBe('y'.repeat(9000));
     });
 
     it('nimmt beim Wiederfund den frischen Inhalt, nicht den des Vorturns', () => {

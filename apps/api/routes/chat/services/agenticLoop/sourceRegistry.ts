@@ -547,6 +547,65 @@ export function createSourceRegistry(): SourceRegistry {
     return snippetLine(index, r, cap, prior, coverageOf(entry.result, entry.ranges));
   };
 
+  /**
+   * Wie viel jede Quelle im Gesamtblock zeigen darf (`renderAll`, `renderReference`).
+   *
+   * Der Deckel einer Registrierung (`cap`) bemisst die Zeile, die ein Werkzeug
+   * SOFORT zurückgibt — im Gesamtblock ist er eine Untergrenze, kein Ziel. Bis
+   * 12/2026 kürzte der Block trotzdem jede Quelle auf ihn, auch wenn alles
+   * zusammen weit unter `SOURCE_BLOCK_CHARS` lag: eine mitgeführte Quelle aus
+   * dem Vorturn (immer 1500) verlor live 73 % (`cap hit: 5648 → 1500`), ein
+   * angehängtes Dokument 61 % (`15386 → 6000`), bei einem Block von rund 20k.
+   *
+   * Darum in drei Stufen, jede nur, wenn die vorige das Budget sprengt:
+   * 1. alles passt → jede Quelle ganz;
+   * 2. die Deckel passen → der Rest des Budgets geht gleichmässig an die Quellen
+   *    über ihrem Deckel (eine gemeinsame Wasserlinie, nie unter den Deckel);
+   * 3. nicht einmal die Deckel passen → das klassenbewusste Schrumpfen unten.
+   */
+  const blockAllowance = (): ((e: Entry) => number) => {
+    if (entries.length === 0) return (e) => e.cap;
+    const full = entries.reduce((sum, e) => sum + contentLength(e), 0);
+    if (full <= SOURCE_BLOCK_CHARS) return (e) => Math.max(e.cap, contentLength(e));
+
+    const atLevel = (level: number) =>
+      entries.reduce((sum, e) => sum + Math.min(contentLength(e), Math.max(e.cap, level)), 0);
+    if (atLevel(0) <= SOURCE_BLOCK_CHARS) {
+      // Höchste Wasserlinie, die noch ins Budget passt.
+      let lo = 0;
+      let hi = Math.max(...entries.map(contentLength));
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        if (atLevel(mid) <= SOURCE_BLOCK_CHARS) lo = mid;
+        else hi = mid - 1;
+      }
+      return (e) => Math.max(e.cap, lo);
+    }
+
+    // The shrink is class-aware, because a uniform one inverts the point of
+    // reading a page. Measured live on a two-round `tiefenrecherche` turn (34
+    // sources, 6 of them crawled): a flat cap of 38 000/34 = 1117 took 72 % off
+    // each read page and 25 % off each snippet — the deep tier spent seconds
+    // fetching six pages and then handed the model less of them than of the
+    // snippets it already had. Worse, a digest is assembled in DOCUMENT order,
+    // so a head cut on it keeps the earliest selected passages rather than the
+    // best ones (the same defect `respondNode` fixes by dropping the weakest).
+    //
+    // So the snippets give way first, down to the evidence floor. Only if that
+    // is still not enough does everything shrink together.
+    const need = (e: Entry) => Math.min(e.cap, contentLength(e));
+    const read = entries.filter((e) => e.result.crawled === true);
+    const snips = entries.filter((e) => e.result.crawled !== true);
+    const readNeed = read.reduce((sum, e) => sum + need(e), 0);
+    const snippetBudget = SOURCE_BLOCK_CHARS - readNeed;
+    if (read.length > 0 && snips.length > 0 && snippetBudget >= snips.length * MIN_SNIPPET_CHARS) {
+      const snippetCap = Math.floor(snippetBudget / snips.length);
+      return (e) => (e.result.crawled === true ? e.cap : Math.min(e.cap, snippetCap));
+    }
+    const uniform = Math.max(MIN_SNIPPET_CHARS, Math.floor(SOURCE_BLOCK_CHARS / entries.length));
+    return (e) => Math.min(e.cap, uniform);
+  };
+
   return {
     register(results, opts) {
       const cap = opts?.snippetChars ?? SNIPPET_CHARS;
@@ -616,43 +675,9 @@ export function createSourceRegistry(): SourceRegistry {
       // same numbering, `buildCitations` numbers the chips in this order, and a
       // missing entry silently shifts every later [N] onto the wrong source.
       // So every source keeps its number and its line — they just get shorter
-      // together once the block would exceed the budget. Below the budget
-      // nothing changes at all.
-      //
-      // The shrink is class-aware, because a uniform one inverts the point of
-      // reading a page. Measured live on a two-round `tiefenrecherche` turn (34
-      // sources, 6 of them crawled): a flat cap of 38 000/34 = 1117 took 72 % off
-      // each read page and 25 % off each snippet — the deep tier spent seconds
-      // fetching six pages and then handed the model less of them than of the
-      // snippets it already had. Worse, a digest is assembled in DOCUMENT order,
-      // so a head cut on it keeps the earliest selected passages rather than the
-      // best ones (the same defect `respondNode` fixes by dropping the weakest).
-      //
-      // So the snippets give way first, down to the evidence floor. Only if that
-      // is still not enough does everything shrink together, as before.
-      const capFor = (() => {
-        const need = (e: Entry) => Math.min(e.cap, contentLength(e));
-        const total = entries.reduce((sum, e) => sum + need(e), 0);
-        if (total <= SOURCE_BLOCK_CHARS || entries.length === 0) return null;
-
-        const read = entries.filter((e) => e.result.crawled === true);
-        const snips = entries.filter((e) => e.result.crawled !== true);
-        const readNeed = read.reduce((sum, e) => sum + need(e), 0);
-        const snippetBudget = SOURCE_BLOCK_CHARS - readNeed;
-        if (
-          read.length > 0 &&
-          snips.length > 0 &&
-          snippetBudget >= snips.length * MIN_SNIPPET_CHARS
-        ) {
-          const snippetCap = Math.floor(snippetBudget / snips.length);
-          return (e: Entry) => (e.result.crawled === true ? e.cap : snippetCap);
-        }
-        const uniform = Math.max(
-          MIN_SNIPPET_CHARS,
-          Math.floor(SOURCE_BLOCK_CHARS / entries.length)
-        );
-        return () => uniform;
-      })();
+      // together once the block would exceed the budget. Below the budget every
+      // source is shown whole (`blockAllowance`).
+      const allowance = blockAllowance();
       // Retrieved snippets are third-party text — a scraped page, a web result,
       // an MCP server's return — and go into the prompt as DATA, delimited the
       // same way the single-pass path delimits search results (respondNode).
@@ -661,7 +686,7 @@ export function createSourceRegistry(): SourceRegistry {
       // from an actual system rule. The notes and the provenance line below are
       // OUR statements about the turn, so they stay outside the wrapper.
       const snippets = entries
-        .map((e, i) => lineFor(i + 1, e.result, Math.min(e.cap, capFor?.(e) ?? e.cap), e.prior))
+        .map((e, i) => lineFor(i + 1, e.result, allowance(e), e.prior))
         .join('\n');
       const current = snippets ? embedUntrusted('suchergebnis', snippets) : '';
       // Unnumbered and explicitly labelled: the synth must be able to REPORT
@@ -696,7 +721,12 @@ export function createSourceRegistry(): SourceRegistry {
       // Same numbering as renderAll, without the per-line provenance marker:
       // this block briefs artifact/edit generators, and "(frühere Recherche)"
       // pasted into a source list is text inside the finished document.
-      const lines = entries.map((e, i) => lineFor(i + 1, e.result, e.cap)).join('\n');
+      // Dieselbe Aufweitung wie im Gesamtblock, aber nie unter den eigenen
+      // Deckel: der Generator bekam schon bisher jede Quelle bis zu ihm.
+      const allowance = blockAllowance();
+      const lines = entries
+        .map((e, i) => lineFor(i + 1, e.result, Math.max(e.cap, allowance(e))))
+        .join('\n');
       if (!lines) return '';
       // The provenance still has to travel — just as a separate instruction
       // rather than as part of a citable line. Without it the generator cannot
