@@ -174,6 +174,42 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
       'Ausdrückliche Einwilligung nach Art. 9 DSGVO, weil sich aus deinen Eingaben politische Meinungen ergeben können',
     platforms: BOTH,
   },
+  // „Deine Daten": was gespeichert ist, was geteilt ist, und es mitnehmen
+  // (Art. 15/20 DSGVO). Web-only, die Endpunkte unter /api/privacy sind für die
+  // App schon nutzbar.
+  {
+    id: 'datenschutz.export',
+    tab: 'datenschutz',
+    title: 'Daten exportieren',
+    description:
+      'Deine Chats, Erinnerungen, Dokumente, Agents, Rezepte und Vorlagen als ZIP. Medien lädst du in der Mediathek herunter',
+  },
+  {
+    id: 'datenschutz.geteilt',
+    tab: 'datenschutz',
+    title: 'Geteilte Inhalte',
+    description:
+      'Alles, was du per Link oder öffentlich teilst. Hier kannst du jede Freigabe beenden',
+  },
+  {
+    id: 'datenschutz.dateien',
+    tab: 'datenschutz',
+    title: 'Hochgeladene Dateien',
+    description: 'Dateien, die du in Chats angehängt hast',
+  },
+  {
+    id: 'datenschutz.gedaechtnis',
+    tab: 'datenschutz',
+    title: 'Gedächtnis',
+    description: 'Was sich der Grünerator über dich merkt',
+  },
+  {
+    id: 'datenschutz.konto',
+    tab: 'datenschutz',
+    title: 'Konto',
+    description:
+      'Gelöschtes aus dem Papierkorb zurückholen oder dein Konto mit allen Daten löschen',
+  },
   {
     id: 'barrierefreiheit.animationen',
     tab: 'allgemein',
