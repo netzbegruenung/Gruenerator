@@ -48,6 +48,8 @@ export interface RunActivityView {
   /** The collapsed row: `Gearbeitet für 1 Min. 40 Sek. · 6 Schritte`. */
   readonly label: string;
   readonly steps: ReadonlyArray<RunActivityStep>;
+  /** Opening prose the turn folded away (see sharepicPlacement), shown above the steps. */
+  readonly preamble: string | null;
 }
 
 /** `45 Sek.`, `1 Min. 40 Sek.`, `3 Min.` — whole seconds, no hours (a turn is capped well below). */
@@ -65,11 +67,15 @@ export function formatRunDuration(ms: number): string {
  *
  * `durationMs` is null on turns persisted before the duration was recorded;
  * those still get the row by step count, just without the time.
+ *
+ * A folded `preamble` always gets the row, whatever the steps: it is the only
+ * place left to read the sentence.
  */
 export function selectRunActivity(
   parts: ReadonlyArray<StatusPartLike>,
   durationMs: number | null,
-  isRunning: boolean
+  isRunning: boolean,
+  preamble: string | null = null
 ): RunActivityView | null {
   if (isRunning) return null;
 
@@ -83,12 +89,14 @@ export function selectRunActivity(
     });
   }
 
-  if (steps.length < RUN_ACTIVITY_MIN_STEPS) return null;
-  const long = durationMs != null && durationMs >= RUN_ACTIVITY_MIN_DURATION_MS;
-  if (!long && steps.length < RUN_ACTIVITY_MANY_STEPS) return null;
+  if (preamble == null) {
+    if (steps.length < RUN_ACTIVITY_MIN_STEPS) return null;
+    const long = durationMs != null && durationMs >= RUN_ACTIVITY_MIN_DURATION_MS;
+    if (!long && steps.length < RUN_ACTIVITY_MANY_STEPS) return null;
+  }
 
-  const count = `${steps.length} Schritte`;
+  const count = steps.length === 1 ? '1 Schritt' : `${steps.length} Schritte`;
   const label =
     durationMs != null ? `Gearbeitet für ${formatRunDuration(durationMs)} · ${count}` : count;
-  return { label, steps };
+  return { label, steps, preamble };
 }
