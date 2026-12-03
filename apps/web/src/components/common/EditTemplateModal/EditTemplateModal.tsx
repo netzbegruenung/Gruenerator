@@ -1,7 +1,8 @@
 import { type TemplateImage } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@gruenerator/ui';
-import React, { useState, useCallback } from 'react';
+import type React from 'react';
+import { useState, useCallback } from 'react';
 import { HiOutlineSparkles } from 'react-icons/hi';
 
 import TemplateImagesEditor, {

@@ -8,7 +8,7 @@ import {
   memo,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { BlockNoteEditor as BlockNoteEditorCore } from '@blocknote/core';
+import { type BlockNoteEditor as BlockNoteEditorCore } from '@blocknote/core';
 import { CommentsExtension } from '@blocknote/core/comments';
 import { de } from '@blocknote/core/locales';
 import {
@@ -36,8 +36,8 @@ import { DefaultChatTransport } from 'ai';
 import '@blocknote/core/fonts/inter.css';
 import '@blocknote/shadcn/style.css';
 import '@blocknote/xl-ai/style.css';
-import * as Y from 'yjs';
-import { HocuspocusProvider } from '@hocuspocus/provider';
+import type * as Y from 'yjs';
+import { type HocuspocusProvider } from '@hocuspocus/provider';
 
 import { useEditorStore } from '../../stores/editorStore';
 import { useBlockNoteComments } from '../../hooks/useBlockNoteComments';

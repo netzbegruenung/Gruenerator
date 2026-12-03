@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/react';
-import React, { lazy, useEffect, Suspense } from 'react';
+import type React from 'react';
+import { lazy, useEffect, Suspense } from 'react';
 import {
   BrowserRouter as Router,
   Routes as RouterRoutes,

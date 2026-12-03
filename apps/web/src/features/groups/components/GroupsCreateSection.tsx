@@ -9,7 +9,8 @@ import {
   DialogTitle,
   Textarea,
 } from '@gruenerator/ui';
-import React, { useState, useEffect, useCallback } from 'react';
+import type React from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { PiPaperclip, PiX } from 'react-icons/pi';
 
 /** Was die Erstellung über den Namen hinaus mitgibt. */

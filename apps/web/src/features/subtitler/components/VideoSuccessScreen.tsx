@@ -6,7 +6,8 @@ import {
   DropdownMenuTrigger,
 } from '@gruenerator/ui';
 import { motion } from 'motion/react';
-import React, { useState, useEffect, useCallback } from 'react';
+import type React from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   FaChevronDown,
   FaEdit,

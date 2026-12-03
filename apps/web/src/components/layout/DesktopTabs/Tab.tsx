@@ -1,4 +1,5 @@
-import React, { useRef } from 'react';
+import type React from 'react';
+import { useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { useDesktopTabsStore, type Tab as TabType } from '../../../stores/desktopTabsStore';

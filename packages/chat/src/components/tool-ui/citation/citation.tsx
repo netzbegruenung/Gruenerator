@@ -1,7 +1,7 @@
 'use client';
 
 import { ExternalLink, Globe } from 'lucide-react';
-import * as React from 'react';
+import type * as React from 'react';
 
 import { extractDomain } from '../../../lib/urlUtils';
 import { openSafeNavigationHref, sanitizeHref } from '../shared/media';

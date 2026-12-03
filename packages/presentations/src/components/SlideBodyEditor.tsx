@@ -2,7 +2,7 @@ import { slideBodyExtensions } from '@gruenerator/contracts/presentations-richte
 import { Collaboration } from '@tiptap/extension-collaboration';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import { useEffect, useMemo, useRef } from 'react';
-import * as Y from 'yjs';
+import type * as Y from 'yjs';
 
 import { getBodyFragment } from '../lib/ydocSchema.js';
 

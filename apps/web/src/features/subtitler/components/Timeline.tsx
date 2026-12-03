@@ -1,4 +1,5 @@
-import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import type React from 'react';
+import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 
 import { cn } from '@/utils/cn';
 
