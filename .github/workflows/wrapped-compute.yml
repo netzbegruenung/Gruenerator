@@ -19,7 +19,7 @@ on:
         required: false
         default: ''
       omit:
-        description: 'Comma-separated <lvId>:<section> to blank (persons, terms, topics, formats)'
+        description: 'Comma-separated <lvId>:<section> to blank (persons, terms, topics)'
         required: false
         default: ''
       target:

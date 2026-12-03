@@ -144,7 +144,6 @@ describe('lvPlan', () => {
     standout: null,
     terms: [],
     persons: [],
-    formats: [],
     quizzes: { month: quiz, topic: null, term: null },
   } as unknown as WrappedLv;
 

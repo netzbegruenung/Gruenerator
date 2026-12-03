@@ -149,7 +149,7 @@ describe('buildLvWrapped', () => {
     const withoutTopics = omitSection(payload, 'topics');
     expect(withoutTopics.topics).toEqual([]);
     expect(withoutTopics.quizzes.topic).toBeNull();
-    expect(withoutTopics.formats).toEqual(payload.formats);
+    expect(withoutTopics.persons).toEqual(payload.persons);
   });
 });
 

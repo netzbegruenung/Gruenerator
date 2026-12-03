@@ -2,7 +2,7 @@
  * The Wrapped story of one Landesverband, from the head chunks of its notebook
  * inside the edition window.
  *
- * Topics, people, words and formats come from the notebook overview's own
+ * Topics, people and words come from the notebook overview's own
  * rules (`aggregateOverview`, `signatureTerms`) — the story must not contradict
  * the overview page it links to. What the overview does not need (months of
  * one fixed year, the busiest day, party vs. Fraktion) is reduced here.
@@ -29,7 +29,6 @@ const TOP_TOPICS = 5;
 const TOP_PERSONS = 5;
 /** NER spans seen once or twice are as often noise as people. */
 const MIN_PERSON_DOCUMENTS = 3;
-const TOP_FORMATS = 5;
 /** A standout topic has to be this far (share points) above the all-LV share. */
 const STANDOUT_MIN_GAP = 0.02;
 const STANDOUT_MIN_DOCUMENTS = 5;
@@ -145,9 +144,6 @@ export function buildLvWrapped(input: LvWrappedInput): LvWrappedResult {
         .filter((p) => p.count >= MIN_PERSON_DOCUMENTS)
         .slice(0, TOP_PERSONS)
         .map(({ person, count }) => ({ person, count })),
-      formats: overview.contentTypes
-        .slice(0, TOP_FORMATS)
-        .map(({ label, count }) => ({ label, count })),
       quizzes: {
         month: pickLeaderQuiz(
           [...monthly]
@@ -180,7 +176,5 @@ export function omitSection(payload: WrappedLv, section: WrappedOmitSection): Wr
         standout: null,
         quizzes: { ...payload.quizzes, topic: null },
       };
-    case 'formats':
-      return { ...payload, formats: [] };
   }
 }
