@@ -37,6 +37,15 @@ import type { SourceRegistry } from '../services/agenticLoop/sourceRegistry.js';
 
 const log = createLogger('memoryTools');
 
+/**
+ * Binding note to the writer (`fuerSchreiber`, toolOutcome.ts): the chat shows
+ * nothing of this tool, so the answer has to say what happened. Without it a
+ * turn that also wrote a text saved silently (live 03.12.2026: „Merk dir …
+ * und schreib mir einen Post" answered with the post only).
+ */
+const CONFIRM_IN_ANSWER =
+  'Sag der Person in einem kurzen Satz, was du dir gemerkt, geändert oder vergessen hast — im Chat wird das sonst nirgends angezeigt.';
+
 export interface MemoryToolCtx {
   state: ChatGraphState;
   threadId: string | null;
@@ -149,6 +158,7 @@ Betrifft eine Korrektur eine bestehende Anweisung („statt X lieber Y"): update
             // Lets the answer say which project the entry applies to — only for a project entry.
             ...(row.group_id && project?.name ? { projekt: project.name } : {}),
             ...(duplicate ? { hinweis: 'War schon gespeichert — nichts doppelt angelegt.' } : {}),
+            fuerSchreiber: CONFIRM_IN_ANSWER,
           };
         }
 
@@ -168,7 +178,13 @@ Betrifft eine Korrektur eine bestehende Anweisung („statt X lieber Y"): update
           target.text = row.text;
           log.info(`[Memory] updated nr=${input.nr}`);
           sourceRegistry.note('Erinnerung aktualisiert', row.text);
-          return { aktualisiert: true, nr: input.nr, id: row.id, text: row.text };
+          return {
+            aktualisiert: true,
+            nr: input.nr,
+            id: row.id,
+            text: row.text,
+            fuerSchreiber: CONFIRM_IN_ANSWER,
+          };
         }
 
         const row = await service.remove(userId, target.id);
@@ -176,7 +192,13 @@ Betrifft eine Korrektur eine bestehende Anweisung („statt X lieber Y"): update
         known.splice(known.indexOf(target), 1);
         log.info(`[Memory] forgot nr=${input.nr}`);
         sourceRegistry.note('Vergessen', row.text);
-        return { vergessen: true, nr: input.nr, id: row.id, text: row.text };
+        return {
+          vergessen: true,
+          nr: input.nr,
+          id: row.id,
+          text: row.text,
+          fuerSchreiber: CONFIRM_IN_ANSWER,
+        };
       } catch (err) {
         if (err instanceof MemoryRejectedError) return { error: err.userMessage };
         // Anything else is infrastructure. The wrapper logs and cards it; the
