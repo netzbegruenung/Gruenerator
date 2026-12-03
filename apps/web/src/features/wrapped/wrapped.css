@@ -140,7 +140,7 @@
 }
 .wr-teaser .wr-display {
   max-width: 18ch;
-  font-size: clamp(2rem, 6vw, 3.75rem);
+  font-size: clamp(2rem, 6vmin, 3.75rem);
 }
 .wr-teaser .wr-lead {
   max-width: 28ch;
@@ -166,7 +166,7 @@
 }
 .wr-display {
   margin: 0;
-  font-size: clamp(2.1rem, 7vw, 4.75rem);
+  font-size: clamp(2.1rem, 7vmin, 4.75rem);
   font-weight: 900;
   letter-spacing: -0.025em;
   line-height: 1;
@@ -175,7 +175,7 @@
 .wr-lead {
   margin: 0;
   color: var(--wr-muted);
-  font-size: clamp(1.1rem, 2.4vw, 1.5rem);
+  font-size: clamp(1.1rem, 2.4vmin, 1.5rem);
   font-weight: 600;
   line-height: 1.4;
 }
@@ -193,7 +193,7 @@
 }
 .wr-hero {
   margin: 0;
-  font-size: clamp(5rem, 26vw, 11rem);
+  font-size: clamp(5rem, 26vmin, 11rem);
   font-weight: 900;
   letter-spacing: -0.055em;
   line-height: 0.82;
@@ -210,7 +210,7 @@
 }
 .wr-bignumber__value {
   color: var(--wr-accent);
-  font-size: clamp(3.5rem, 17vw, 8rem);
+  font-size: clamp(3.5rem, 17vmin, 8rem);
   font-weight: 900;
   letter-spacing: -0.03em;
   line-height: 0.88;
@@ -219,7 +219,7 @@
 .wr-bignumber__label {
   margin-top: 0.4rem;
   color: var(--wr-fg);
-  font-size: clamp(1.25rem, 3vw, 1.75rem);
+  font-size: clamp(1.25rem, 3vmin, 1.75rem);
   font-weight: 900;
 }
 
@@ -262,7 +262,7 @@
   margin: 0;
   justify-self: end;
   color: var(--wr-accent);
-  font-size: clamp(2rem, 9vw, 3.25rem);
+  font-size: clamp(2rem, 9vmin, 3.25rem);
   font-weight: 900;
   letter-spacing: -0.03em;
   line-height: 1;
@@ -272,7 +272,7 @@
   grid-column: 2;
   grid-row: 1;
   color: var(--wr-fg);
-  font-size: clamp(1.05rem, 2.5vw, 1.35rem);
+  font-size: clamp(1.05rem, 2.5vmin, 1.35rem);
   font-weight: 700;
 }
 
@@ -506,7 +506,7 @@
   max-width: 36rem;
 }
 .wr-quiz__question {
-  font-size: clamp(1.6rem, 4.5vw, 2.75rem);
+  font-size: clamp(1.6rem, 4.5vmin, 2.75rem);
 }
 .wr-quiz__tiles {
   display: flex;
@@ -529,7 +529,7 @@
   background: var(--wr-sand);
   color: var(--wr-ink);
   font: inherit;
-  font-size: clamp(1.2rem, 4vw, 1.6rem);
+  font-size: clamp(1.2rem, 4vmin, 1.6rem);
   font-weight: 800;
   letter-spacing: -0.01em;
   text-align: left;
@@ -625,7 +625,7 @@
 .wr-months {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: 1fr;
+  grid-auto-columns: minmax(0, 1fr);
   align-items: end;
   gap: 0.35rem;
   width: 100%;
@@ -641,7 +641,7 @@
   align-items: center;
   gap: 0.25rem;
   height: 100%;
-  font-size: 0.8rem;
+  font-size: clamp(0.65rem, 2.6vmin, 0.8rem);
   font-weight: 700;
 }
 /* Only the track scales with the data; the labels around it keep their size. */
@@ -747,7 +747,7 @@
   gap: 0.75rem;
 }
 .wr-share__canvas {
-  width: min(18rem, 70vw);
+  width: min(18rem, 70vw, 36dvh);
   aspect-ratio: 1080 / 1350;
   border-radius: 0.75rem;
   background: var(--wr-ink);
@@ -839,14 +839,14 @@
 }
 .wr-ranking__name {
   color: var(--wr-accent);
-  font-size: clamp(1.5rem, 6.5vw, 2.25rem);
+  font-size: clamp(1.5rem, 6.5vmin, 2.25rem);
   font-weight: 900;
   letter-spacing: -0.02em;
   line-height: 1.05;
 }
 .wr-ranking__row:first-child .wr-ranking__name {
   color: var(--wr-fg);
-  font-size: clamp(2rem, 9vw, 3.25rem);
+  font-size: clamp(2rem, 9vmin, 3.25rem);
 }
 .wr-ranking__detail {
   grid-column: 2;
@@ -951,7 +951,7 @@
 }
 .wr-swipe__question {
   margin: 0;
-  font-size: clamp(1.75rem, 6vw, 2.5rem);
+  font-size: clamp(1.75rem, 6vmin, 2.5rem);
   font-weight: 800;
   line-height: 1.08;
   letter-spacing: -0.02em;
@@ -1148,4 +1148,60 @@
 }
 .wr-section[data-role='finale'] .wr-credit {
   font-size: 0.75rem;
+}
+
+/* Short phones (iPhone SE and smaller, landscape): the same slides, tighter.
+   The closing slide drops the postcards; the reveal right before showed the
+   same pair. */
+@media (max-height: 760px) {
+  .wr-section[data-role='finale'] .wr-postcards {
+    display: none;
+  }
+  .wr-photo--face {
+    width: clamp(5.5rem, 17dvh, 9.5rem);
+  }
+  .wr-swipe__stack {
+    width: min(14.5rem, 60vw, 30dvh);
+    margin-top: 1.75rem;
+  }
+  .wr-section__inner {
+    gap: 0.9rem;
+  }
+  .wr-swipe__result,
+  .wr-quiz,
+  .wr-section[data-role='finale'] .wr-section__inner {
+    gap: 0.7rem;
+  }
+  .wr-choice {
+    min-height: 3.6rem;
+    padding-block: 0.5rem;
+  }
+  .wr-choice__letter {
+    width: 2.1rem;
+    height: 2.1rem;
+  }
+  .wr-ranking__row {
+    padding-block: 0.4rem;
+  }
+  .wr-bars {
+    gap: 0.5rem;
+  }
+  .wr-bars__track {
+    height: 0.65rem;
+  }
+  .wr-share__canvas {
+    width: min(18rem, 70vw, 31dvh);
+  }
+  .wr-section[data-role='finale'] .wr-links {
+    gap: 0.4rem;
+  }
+}
+
+/* Phones held sideways: a story is built upright, so slides may scroll here,
+   but the chrome must not eat half of the 360 px. */
+@media (max-height: 500px) {
+  .wr-section[data-role] {
+    padding-top: 3.75rem;
+    padding-bottom: 4.5rem;
+  }
 }
