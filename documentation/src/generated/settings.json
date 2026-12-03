@@ -128,6 +128,31 @@
       "title": "Einwilligung in die KI-Verarbeitung",
       "description": "Ausdrückliche Einwilligung nach Art. 9 DSGVO, weil sich aus deinen Eingaben politische Meinungen ergeben können"
     },
+    "datenschutz.export": {
+      "tab": "datenschutz",
+      "title": "Daten exportieren",
+      "description": "Deine Chats, Erinnerungen, Dokumente, Agents, Rezepte und Vorlagen als ZIP. Medien lädst du in der Mediathek herunter"
+    },
+    "datenschutz.geteilt": {
+      "tab": "datenschutz",
+      "title": "Geteilte Inhalte",
+      "description": "Alles, was du per Link oder öffentlich teilst. Hier kannst du jede Freigabe beenden"
+    },
+    "datenschutz.dateien": {
+      "tab": "datenschutz",
+      "title": "Hochgeladene Dateien",
+      "description": "Dateien, die du in Chats angehängt hast"
+    },
+    "datenschutz.gedaechtnis": {
+      "tab": "datenschutz",
+      "title": "Gedächtnis",
+      "description": "Was sich der Grünerator über dich merkt"
+    },
+    "datenschutz.konto": {
+      "tab": "datenschutz",
+      "title": "Konto",
+      "description": "Gelöschtes aus dem Papierkorb zurückholen oder dein Konto mit allen Daten löschen"
+    },
     "barrierefreiheit.animationen": {
       "tab": "allgemein",
       "title": "Animationen reduzieren",
