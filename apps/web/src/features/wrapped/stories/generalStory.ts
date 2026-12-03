@@ -19,8 +19,11 @@ export interface GeneralData {
   me: WrappedMe | null;
 }
 
+/** Counted on the work slides, but not a created thing: summing them would turn words into works. */
+const NOT_A_WORK = new Set(['chat_messages', 'user_messages', 'assistant_words']);
+
 const worksTotal = (works: Record<string, number>) =>
-  Object.values(works).reduce((sum, count) => sum + count, 0);
+  Object.entries(works).reduce((sum, [kind, count]) => sum + (NOT_A_WORK.has(kind) ? 0 : count), 0);
 
 export const hasPersonalData = ({ me }: GeneralData): boolean =>
   me !== null && (me.usage !== null || worksTotal(me.works) > 0);

@@ -21,14 +21,14 @@ export function MonthChart({
           data-strongest={m.month === strongest || undefined}
           aria-label={`${monthLabel(m.month)}: ${formatCount(m.count)}`}
         >
-          <span className="wr-months__count" aria-hidden="true">
-            {formatCount(m.count)}
+          <span className="wr-months__track" aria-hidden="true">
+            <span
+              className="wr-months__bar"
+              style={{ height: `${Math.max(3, (m.count / max) * 100)}%` }}
+            >
+              <span className="wr-months__count">{formatCount(m.count)}</span>
+            </span>
           </span>
-          <span
-            className="wr-months__bar"
-            aria-hidden="true"
-            style={{ height: `${Math.max(3, (m.count / max) * 100)}%` }}
-          />
           <span className="wr-months__name" aria-hidden="true">
             {monthShort(m.month)}
           </span>

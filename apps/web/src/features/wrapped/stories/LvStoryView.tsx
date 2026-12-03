@@ -88,7 +88,7 @@ export function LvStory({ data }: { data: LvData }) {
               <Lead>{`Stärkster Monat: ${monthLabel(lv.strongestMonth.month)} mit ${formatCount(lv.strongestMonth.count)} Dokumenten.`}</Lead>
             )}
             {lv.busiestDay && (
-              <Lead>{`Aktivster Tag: ${dayLabel(lv.busiestDay.day)} mit ${formatCount(lv.busiestDay.count)}.`}</Lead>
+              <Lead>{`Aktivster Tag: ${dayLabel(lv.busiestDay.day)} mit ${formatCount(lv.busiestDay.count)} ${lv.busiestDay.count === 1 ? 'Dokument' : 'Dokumenten'}.`}</Lead>
             )}
             <Note>{`Zeitangaben beruhen auf ${formatCount(lv.totals.dated)} Dokumenten mit tagesgenauem Datum.`}</Note>
           </>

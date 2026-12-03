@@ -6,6 +6,7 @@ import {
 import { LANDESVERBAENDE } from '@gruenerator/shared/agents';
 
 import { TOPIC_CONFIG } from '../../monitor/topicConfig';
+import { getNotebookById } from '../../notebook/config/notebooksConfig';
 import { dayLabel, formatCount, monthLabel } from '../format';
 import { type ShareCard } from '../share/share-kit';
 
@@ -59,8 +60,9 @@ export const wordOption = (option: string | number): string => String(option);
 
 /** Path of the notebook overview of this Landesverband, or `null` without a notebook. */
 export function lvNotebookPath(lvId: string): string | null {
-  const entry = LANDESVERBAENDE.find((lv) => lv.id === lvId);
-  return entry ? `/notebooks/${entry.notebookId}/uebersicht` : null;
+  const notebookId = LANDESVERBAENDE.find((lv) => lv.id === lvId)?.notebookId;
+  const notebook = notebookId ? getNotebookById(notebookId) : undefined;
+  return notebook ? `${notebook.path}/uebersicht` : null;
 }
 
 export function lvShareCard(lv: WrappedLv): ShareCard {
