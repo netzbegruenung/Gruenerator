@@ -89,6 +89,7 @@ import {
   makeAntragsgruenTool,
 } from './antragsgruenTools.js';
 import { makeAtlassianTool } from './atlassianTools.js';
+import { makeBriefingLesenTool } from './briefingLesenTool.js';
 import { makeWebsiteErkundenTool } from './browserAgentTool.js';
 import { makeCloudFilesTool } from './cloudFileTools.js';
 import { makeEditDocumentTextTool, makeReadDocumentTool } from './documentLoopTools.js';
@@ -1057,6 +1058,11 @@ NICHT für eine Zusammenfassung des ganzen Dokuments — dafür gibt es \`summar
     if (state.enabledTools?.['meinungsbild'] !== false) {
       tools.umfragen = makeUmfragenTool({ sourceRegistry, state });
     }
+    // Das Briefing (/briefing): Lage des Tages aus dem Monitor. Nicht LOCALE-gated —
+    // der Monitor führt beide Regionen, das Werkzeug liest `state.userLocale` selbst.
+    // Keine Gruppe in `toolScope.ts`: „Was ist heute los?" trägt kein Stichwort,
+    // an dem ein Tor sicher öffnen könnte.
+    tools.briefing_lesen = makeBriefingLesenTool({ sourceRegistry, state });
     // Documentation search (`hilfe`). Mounted broadly like the other domain
     // tools — the classifier routinely labels an operating question `direct` or
     // `search`, and gating on intent would hide the tool exactly then. In-process
