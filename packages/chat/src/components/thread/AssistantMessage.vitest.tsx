@@ -46,7 +46,6 @@ vi.mock('../message-parts/MessageActions', () => ({
 }));
 
 const { AssistantMessage } = await import('./AssistantMessage');
-const { CurrentUserContext } = await import('../../context/CurrentUserContext');
 const { ChatMessageActionsContext } = await import('./chatDensityContext');
 
 const EVIDENCE_MESSAGE =
@@ -117,34 +116,21 @@ describe('AssistantMessage — action row', () => {
   });
 });
 
-describe('AssistantMessage — „Vergessen" only for the turn’s author', () => {
-  const CHANGE = { id: 'mem1', kind: 'fakt', text: 'Ist Stadträtin.', action: 'added' };
-  const renderAs = (viewer: string) => {
-    h.message.metadata = { custom: { memoryChanges: [CHANGE] } };
-    h.message.status = { type: 'complete' };
-    h.thread.messages = [
-      { id: 'u1', role: 'user', metadata: { custom: { senderId: 'anna' } } },
-      { id: 'm1', role: 'assistant', metadata: {} },
-    ];
-    return render(
-      <CurrentUserContext.Provider value={viewer}>
-        <AssistantMessage />
-      </CurrentUserContext.Provider>
-    );
-  };
+describe('AssistantMessage — memory stays out of the chat', () => {
   afterEach(() => {
-    h.thread.messages = [];
+    h.message.metadata = { custom: {} };
   });
 
-  it('offers it to the person who sent the turn', () => {
-    renderAs('anna');
-    expect(screen.getByText('Gemerkt: Ist Stadträtin.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Erinnerung vergessen' })).toBeInTheDocument();
-  });
-
-  it('hides it from a teammate reading the same thread (their DELETE would 404)', () => {
-    renderAs('ben');
-    expect(screen.getByText('Gemerkt: Ist Stadträtin.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Erinnerung vergessen' })).toBeNull();
+  it('renders nothing about memory, even for an older row that still carries memoryChanges', () => {
+    h.message.metadata = {
+      custom: {
+        memoryChanges: [{ id: 'mem1', kind: 'fakt', text: 'Ist Stadträtin.', action: 'added' }],
+      },
+    };
+    h.message.status = { type: 'complete' };
+    render(<AssistantMessage />);
+    expect(screen.queryByText(/Ist Stadträtin/)).toBeNull();
+    expect(screen.queryByText(/Gemerkt/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /vergessen/i })).toBeNull();
   });
 });

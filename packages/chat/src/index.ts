@@ -330,10 +330,6 @@ export { ChatThreadList } from './components/ChatThreadList';
 export { ChatThreadRouting, type ChatThreadRoutingProps } from './components/ChatThreadRouting';
 export { MarkdownContent } from './components/MarkdownContent';
 export { CitationMarkdownText } from './components/message-parts/CitationMarkdownText';
-export {
-  MemoryChangesChip,
-  type MemoryChangesChipProps,
-} from './components/message-parts/MemoryChangesChip';
 export { ToolCallUI } from './components/ToolCallUI';
 export { grueneratorToolkit } from './components/tool-ui/GrueneratorToolUIs';
 export { ThemeProvider, useTheme } from './components/ThemeProvider';

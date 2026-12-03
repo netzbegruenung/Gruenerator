@@ -7,8 +7,9 @@
  * carries every instruction and the matching facts, numbered — `update` and
  * `forget` address those numbers, so there is no search action and no listing.
  *
- * Results carry the row `id` next to the turn-local `nr`, so a chat card can
- * offer "vergessen" without a round trip through the settings tab.
+ * Results carry the row `id` next to the turn-local `nr`. The chat draws no
+ * card for this tool: memory shows only in Einstellungen → Erinnerungen, and
+ * the answer text is the person's confirmation.
  *
  * The result is grounded through `sourceRegistry.note`, not `register`: in
  * split mode the writer model never sees tool return values, only the rendered
@@ -145,7 +146,7 @@ Betrifft eine Korrektur eine bestehende Anweisung („statt X lieber Y"): update
             kind: row.kind,
             text: row.text,
             groupId: row.group_id ?? null,
-            // The card says „Gemerkt für Projekt „X"" — only for a project entry.
+            // „Gemerkt für Projekt „X"" in the step line — only for a project entry.
             ...(row.group_id && project?.name ? { projekt: project.name } : {}),
             ...(duplicate ? { hinweis: 'War schon gespeichert — nichts doppelt angelegt.' } : {}),
           };

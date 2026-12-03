@@ -1,4 +1,4 @@
-import { type MemoryChange, type SourceCoverage } from '@gruenerator/contracts';
+import { type SourceCoverage } from '@gruenerator/contracts';
 
 import {
   decidedApprovalPills,
@@ -73,8 +73,6 @@ export interface LoadedMessage {
     };
     /** Freigabe-Karten für geänderte Konnektor-Werkzeuge (`resolved` nach der Antwort). */
     toolGrants?: McpToolGrant[];
-    /** „Von selbst merken": what the automatic review wrote in this turn. */
-    memoryChanges?: MemoryChange[];
     pendingApproval?: PersistedApprovalPause;
     /** Die früher im selben Zug entschiedenen Freigaben (#5051). */
     decidedApprovals?: PersistedApprovalPause[];
@@ -271,7 +269,6 @@ export function convertToThreadMessageLike(messages: LoadedMessage[]): Converted
       if (m.metadata?.turnDurationMs) custom.turnDurationMs = m.metadata.turnDurationMs;
       if (m.metadata?.followUpSuggestions?.length)
         custom.followUpSuggestions = m.metadata.followUpSuggestions;
-      if (m.metadata?.memoryChanges?.length) custom.memoryChanges = m.metadata.memoryChanges;
       Object.assign(custom, buildToolDerivedCustom(m.metadata?.toolCalls));
       if (m.metadata?.intent || m.metadata?.traceId)
         custom.streamMetadata = {

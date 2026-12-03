@@ -90,10 +90,6 @@ export interface MemoryDb {
     scope: MemoryScope
   ): Promise<UserMemoryRow | null>;
   remove(userId: string, id: string): Promise<UserMemoryRow | null>;
-  /** Taking back an add of the automatic review: deletes only while the
-   *  stored source is still `auto`. Null when the person edited the row in
-   *  the meantime (it became theirs) or it is gone. */
-  removeAuto(userId: string, id: string): Promise<UserMemoryRow | null>;
   removeAll(userId: string): Promise<number>;
   /** The person's entries of one project — on leaving or being removed. */
   removeForGroup(userId: string, groupId: string): Promise<number>;
@@ -199,20 +195,6 @@ export const drizzleMemoryDb: MemoryDb = {
     const [removed] = await db
       .delete(user_memories)
       .where(and(eq(user_memories.user_id, userId), eq(user_memories.id, id)))
-      .returning();
-    return removed ?? null;
-  },
-  async removeAuto(userId, id) {
-    const db = getDrizzleInstance();
-    const [removed] = await db
-      .delete(user_memories)
-      .where(
-        and(
-          eq(user_memories.user_id, userId),
-          eq(user_memories.id, id),
-          eq(user_memories.source, 'auto')
-        )
-      )
       .returning();
     return removed ?? null;
   },
