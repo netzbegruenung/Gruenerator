@@ -1,3 +1,4 @@
+import { Skeleton } from '@gruenerator/ui';
 import { useInView } from 'motion/react';
 import { lazy, Suspense, useRef, type ReactNode } from 'react';
 // import { Link } from 'react-router-dom';
@@ -61,7 +62,7 @@ const containerMaxWidth = 'max-w-[1200px] 3xl:max-w-[1500px] 4xl:max-w-[1600px] 
 
 const suspenseFallback = (
   <div className="min-h-[350px] flex items-center justify-center">
-    <div className="w-[90%] h-[250px] animate-pulse bg-background-alt rounded-lg" />
+    <Skeleton className="w-[90%] h-[250px] bg-background-alt rounded-lg" />
   </div>
 );
 
