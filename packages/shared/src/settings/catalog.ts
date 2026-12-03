@@ -51,6 +51,7 @@ export type SettingsTab =
   | 'friends'
   | 'personalisierung'
   | 'rollen'
+  | 'landesverband'
   | 'briefe'
   | 'erinnerungen'
   | 'tagesbriefing'
