@@ -186,9 +186,11 @@ import voiceRouter from './routes/voice/voiceController.js';
 import { mountSharedTemplateContractRouter } from './routes/vorlagen/sharedTemplateContractRouter.js';
 import { mountRecentActivityContractRouter } from './routes/workplace/recentActivityContractRouter.js';
 import recentActivityRouter from './routes/workplace/recentActivityController.js';
+import { mountWrappedContractRouter } from './routes/wrapped/wrappedContractRouter.js';
 import { parseAppBundle, recordAppBundleUse } from './services/appBundles/appBundleUsage.js';
 import * as tusServiceModule from './services/subtitler/tusService.js';
 import { requireSitesAccess } from './services/user/sitesEntitlement.js';
+import { WRAPPED_ADMIN_ONLY } from './services/wrapped/adminOnlyGate.js';
 import { decisionLogMiddleware } from './utils/decisionLog.js';
 import { toUserFacingMessage } from './utils/errors/index.js';
 import { createLogger } from './utils/logger.js';
@@ -1221,6 +1223,16 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.use('/api/internal/monitor', requireAdminToken);
   app.use('/api/monitor', requireAuth, publicReadLimiter);
   mountMonitorContractRouter(app);
+  // Grünerator Wrapped: the stories for every logged-in person (instance admins
+  // only while WRAPPED_ADMIN_ONLY holds), the compute run under the
+  // /api/internal admin-token gate registered above.
+  app.use(
+    '/api/wrapped',
+    requireAuth,
+    ...(WRAPPED_ADMIN_ONLY ? [requireInstanceAdminMiddleware] : []),
+    publicReadLimiter
+  );
+  mountWrappedContractRouter(app);
 
   app.get(
     '/api/internal/route-stats',

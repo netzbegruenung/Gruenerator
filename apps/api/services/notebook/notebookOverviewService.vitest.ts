@@ -440,6 +440,31 @@ describe('trendOf', () => {
   });
 });
 
+describe('headFilter window', () => {
+  const window = { from: '2026-01-01T00:00:00+01:00', to: '2026-12-01T00:00:00+01:00' };
+
+  it('adds a half-open published_at range next to the head-chunk condition', () => {
+    const filter = headFilter('berlin-system', window) as { must: unknown[] };
+    expect(filter.must).toContainEqual({ key: 'chunk_index', match: { value: 0 } });
+    expect(filter.must).toContainEqual({
+      key: 'published_at',
+      range: { gte: window.from, lt: window.to },
+    });
+  });
+
+  it('adds no range without a window', () => {
+    const filter = headFilter('berlin-system') as { must: Array<{ key: string }> };
+    expect(filter.must.some((c) => c.key === 'published_at')).toBe(false);
+  });
+});
+
+describe('toHeadDoc', () => {
+  it('reads the date precision', () => {
+    expect(toHeadDoc(1, { date_precision: 'year' }).datePrecision).toBe('year');
+    expect(toHeadDoc(2, {}).datePrecision).toBeNull();
+  });
+});
+
 describe('Instagram posts', () => {
   const excludesInstagram = { key: 'content_type', match: { value: 'instagram' } };
 

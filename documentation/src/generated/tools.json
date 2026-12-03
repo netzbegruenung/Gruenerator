@@ -152,6 +152,12 @@
           "title": "Transparenz",
           "description": "Verbrauch & CO₂ des Grünerators",
           "path": "/transparenz"
+        },
+        {
+          "id": "wrapped",
+          "title": "Grünerator Wrapped",
+          "description": "Dein Jahr 2026 und das der Landesverbände",
+          "path": "/wrapped"
         }
       ]
     }

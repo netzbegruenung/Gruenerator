@@ -83,6 +83,7 @@ import {
   PiPresentation,
   PiImages,
   PiLeaf,
+  PiConfetti,
   RiMagicLine,
   RiRobot3Line,
 } from '@/config/shellIcons.generated';
@@ -168,6 +169,7 @@ export type NavigationIconName =
   | 'voice'
   | 'monitor'
   | 'transparenz'
+  | 'wrapped'
   | 'zeichenzaehler'
   | 'uebersetzer';
 
@@ -299,6 +301,7 @@ export const ICONS: IconRegistry = {
     voice: PiSpeakerHigh,
     monitor: PiChartBar,
     transparenz: PiLeaf,
+    wrapped: PiConfetti,
     zeichenzaehler: PiTextAa,
     uebersetzer: PiTranslate,
   },
