@@ -18,7 +18,7 @@
  */
 
 import { getContractsClient } from '@gruenerator/shared/api';
-import { Button, Switch, toast } from '@gruenerator/ui';
+import { Button, ConfirmDialogProvider, Switch, toast } from '@gruenerator/ui';
 import { useMutation } from '@tanstack/react-query';
 import { Download } from 'lucide-react';
 import { useRef, useState, useSyncExternalStore } from 'react';
@@ -111,8 +111,18 @@ const PrivacyTab = () => {
     else window.revokeAnalyticsConsent?.();
   };
 
-  if (view === 'geteilt') return <SharedContentView onBack={closeView} />;
-  if (view === 'dateien') return <UploadedFilesView onBack={closeView} />;
+  if (view) {
+    // Without a provider useConfirm falls back to window.confirm, which blocks the page.
+    return (
+      <ConfirmDialogProvider>
+        {view === 'geteilt' ? (
+          <SharedContentView onBack={closeView} />
+        ) : (
+          <UploadedFilesView onBack={closeView} />
+        )}
+      </ConfirmDialogProvider>
+    );
+  }
 
   const manageButton = (target: PrivacyView) => (
     <Button

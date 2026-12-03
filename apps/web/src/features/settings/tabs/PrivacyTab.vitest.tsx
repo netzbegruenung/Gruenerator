@@ -6,14 +6,14 @@
  */
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { http, HttpResponse } from 'msw';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { server } from '../../../test/msw-server';
 
 import PrivacyTab from './PrivacyTab';
 
 import { useAuthStore } from '@/stores/authStore';
-import { axe, renderWithProviders, screen, waitFor } from '@/test-utils';
+import { axe, renderWithProviders, screen, waitFor, within } from '@/test-utils';
 
 const SHARES = {
   items: [
@@ -36,13 +36,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   useAuthStore.setState({ user: { id: 'u1' } as never });
-  // Ohne ConfirmDialogProvider fällt useConfirm auf window.confirm zurück.
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
   server.use(http.get('http://localhost/api/privacy/shares', () => HttpResponse.json(SHARES)));
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
 });
 
 describe('PrivacyTab › Deine Daten', () => {
@@ -77,6 +71,8 @@ describe('PrivacyTab › Deine Daten', () => {
     expect(await axe(container)).toHaveNoViolations();
 
     await user.click(screen.getByRole('button', { name: 'Freigabe beenden' }));
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Freigabe beenden' }));
     await waitFor(() => expect(sharedMode).toEqual({ shareMode: 'private' }));
 
     await user.click(screen.getByRole('button', { name: /Datenschutz/ }));
