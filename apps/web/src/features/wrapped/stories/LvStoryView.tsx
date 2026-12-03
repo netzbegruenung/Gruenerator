@@ -1,6 +1,9 @@
 import { WRAPPED_EDITION } from '@gruenerator/contracts';
+import { motion } from 'motion/react';
 import { type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 
+import { ENTER } from '../engine/motion';
 import { ScrollContainer } from '../engine/ScrollContainer';
 import { SlideSection } from '../engine/SlideSection';
 import { useQuizGate } from '../engine/useQuizGate';
@@ -33,8 +36,11 @@ import {
   topicName,
   topicOption,
   wordOption,
+  lvOption,
   lvPlace,
 } from './lvStory';
+
+const AND_LIST = new Intl.ListFormat('de', { type: 'conjunction' });
 
 const EDITION_DAYS = daysBetween(WRAPPED_EDITION.from, WRAPPED_EDITION.to);
 
@@ -195,6 +201,37 @@ export function LvStory({ data }: { data: LvData }) {
             </Note>
           </>
         );
+      case 'quiz-match':
+        return quiz(
+          id,
+          lv.quizzes.match,
+          `Welcher Landesverband tickt am ehesten wie ${greens}?`,
+          lvOption
+        );
+      case 'intro-match':
+        return <Teaser title="Ein Landesverband tickt ganz ähnlich" lead="Weißt du, welcher?" />;
+      case 'reveal-match': {
+        const match = lv.match;
+        if (!match) return null;
+        const twin = `die Grünen ${lvPlace(match)}`;
+        const hasStory = stories.some((story) => story.lvId === match.lvId);
+        return (
+          <>
+            <Eyebrow>Perfect Match</Eyebrow>
+            <Display>{`${Greens} ticken wie ${twin}`}</Display>
+            <Lead>
+              {`Beide schreiben öfter als der Durchschnitt über ${AND_LIST.format(match.shared.map(topicName))}.`}
+            </Lead>
+            {hasStory && (
+              <motion.p variants={ENTER.rise}>
+                <Link to={`/wrapped/${match.lvId}`} className="wr-link">
+                  {`Wrapped ${match.name} ansehen`}
+                </Link>
+              </motion.p>
+            )}
+          </>
+        );
+      }
       case 'share':
         return (
           <ShareSlide

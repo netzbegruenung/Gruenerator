@@ -46,6 +46,13 @@ const TEMPLATE: readonly SlideEntry<LvData>[] = [
     ],
   },
   { when: ({ lv }) => lv.persons.length > 0, slides: ['intro-koepfe', 'reveal-koepfe'] },
+  {
+    when: ({ lv }) => lv.match !== null,
+    slides: [
+      ...leadIn<LvData>('quiz-match', ({ lv }) => lv.quizzes.match !== null, 'intro-match'),
+      'reveal-match',
+    ],
+  },
   'share',
   'outro',
 ];
@@ -72,6 +79,9 @@ export const topicName = (topic: TopicCategory): string => TOPIC_CONFIG[topic].n
 export const monthOption = (option: string | number): string => monthLabel(String(option));
 export const topicOption = (option: string | number): string =>
   option in TOPIC_CONFIG ? topicName(option as TopicCategory) : String(option);
+/** Quiz option of the match: a Landesverband id, shown as its region ("Hessen"). */
+export const lvOption = (option: string | number): string =>
+  LANDESVERBAENDE.find((entry) => entry.id === option)?.title ?? String(option);
 export const wordOption = (option: string | number): string => overviewNounCase(String(option));
 
 /** Path of the notebook overview of this Landesverband, or `null` without a notebook. */
