@@ -11,7 +11,7 @@ import { getNotebookById } from '../../notebook/config/notebooksConfig';
 import { dayLabel, formatCount, monthLabel } from '../format';
 import { type ShareCard } from '../share/share-kit';
 
-import { buildSlidePlan, type SlideEntry } from './plan';
+import { buildSlidePlan, leadIn, type SlideEntry } from './plan';
 
 export interface LvData {
   lv: WrappedLv;
@@ -21,30 +21,30 @@ export interface LvData {
 
 const TEMPLATE: readonly SlideEntry<LvData>[] = [
   'intro',
-  { when: ({ lv }) => lv.totals.documents > 0, slides: ['reveal-dokumente'] },
+  { when: ({ lv }) => lv.totals.documents > 0, slides: ['intro-dokumente', 'reveal-dokumente'] },
   {
     when: ({ lv }) => lv.monthly.length > 0 && lv.totals.dated > 0,
     slides: [
-      { when: ({ lv }) => lv.quizzes.month !== null, slides: ['quiz-monat'] },
+      ...leadIn<LvData>('quiz-monat', ({ lv }) => lv.quizzes.month !== null, 'intro-verlauf'),
       'reveal-verlauf',
     ],
   },
   {
     when: ({ lv }) => lv.topics.length > 0,
     slides: [
-      { when: ({ lv }) => lv.quizzes.topic !== null, slides: ['quiz-thema'] },
+      ...leadIn<LvData>('quiz-thema', ({ lv }) => lv.quizzes.topic !== null, 'intro-themen'),
       'reveal-themen',
     ],
   },
-  { when: ({ lv }) => lv.standout !== null, slides: ['info-besonders'] },
+  { when: ({ lv }) => lv.standout !== null, slides: ['intro-besonders', 'info-besonders'] },
   {
     when: ({ lv }) => lv.terms.length > 0,
     slides: [
-      { when: ({ lv }) => lv.quizzes.term !== null, slides: ['quiz-begriff'] },
+      ...leadIn<LvData>('quiz-begriff', ({ lv }) => lv.quizzes.term !== null, 'intro-begriffe'),
       'reveal-begriffe',
     ],
   },
-  { when: ({ lv }) => lv.persons.length > 0, slides: ['reveal-koepfe'] },
+  { when: ({ lv }) => lv.persons.length > 0, slides: ['intro-koepfe', 'reveal-koepfe'] },
   'share',
   'outro',
 ];

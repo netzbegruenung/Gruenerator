@@ -8,6 +8,25 @@ export interface SlideGroup<D> {
 }
 export type SlideEntry<D> = string | SlideGroup<D>;
 
+/**
+ * Spotify's rhythm: a reveal never opens cold. Its quiz leads in when there is
+ * one; without it, a transition slide (`intro-…`) does.
+ */
+export function leadIn<D>(
+  quiz: string,
+  hasQuiz: (data: D) => boolean,
+  teaser: string
+): SlideEntry<D>[] {
+  return [
+    { when: hasQuiz, slides: [quiz] },
+    { when: (data) => !hasQuiz(data), slides: [teaser] },
+  ];
+}
+
+/** Slides that show a result and so need a lead-in right before them. */
+export const needsLeadIn = (id: string): boolean => /^(reveal|info)-/.test(id);
+export const isLeadIn = (id: string): boolean => /^(quiz|intro)-/.test(id);
+
 export function buildSlidePlan<D>(template: readonly SlideEntry<D>[], data: D): string[] {
   const ids = template.flatMap((entry): string[] =>
     typeof entry === 'string' ? [entry] : entry.when(data) ? buildSlidePlan(entry.slides, data) : []

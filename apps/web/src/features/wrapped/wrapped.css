@@ -128,6 +128,23 @@
   width: min(100%, 44rem);
   margin: auto;
 }
+/* Transition slide: centred like Spotify's, slightly smaller than a reveal
+   headline, so the number that follows stays the loudest thing. */
+.wr-teaser {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  text-align: center;
+}
+.wr-teaser .wr-display {
+  max-width: 18ch;
+  font-size: clamp(2rem, 6vw, 3.75rem);
+}
+.wr-teaser .wr-lead {
+  max-width: 28ch;
+}
 .wr-message {
   height: 100%;
   display: flex;
