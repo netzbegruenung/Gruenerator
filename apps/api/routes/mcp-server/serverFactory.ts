@@ -16,6 +16,7 @@ import { lookupUmfragen } from '../../services/monitor/UmfragenService.js';
 import { runNotebookSearch } from '../../services/notebook/notebookToolSearch.js';
 import { getProfileService } from '../../services/user/ProfileService.js';
 import { createLogger } from '../../utils/logger.js';
+import { makeBriefingLesenTool } from '../chat/agents/briefingLesenTool.js';
 import {
   executeDirectExamplesSearch,
   executeDirectPressemitteilungExamples,
@@ -568,6 +569,31 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
         const result = await lookupUmfragen(topic ?? '', bundesland).catch(() => null);
         return result ? text(result) : text('Keine Umfragedaten verfügbar.', true);
       })
+    );
+
+    // Die Brücke rendert ein `results`-Feld als blosse Zeilenliste; Themen,
+    // Schlagwörter und X-Trends fielen dabei weg, und ein reiner Themen-Aufruf
+    // käme als „Keine Treffer.“ an. Als `meldungen` geht das ganze Ergebnis als
+    // JSON hinaus. `sources` ist der Chat-Registerblock, hier immer leer.
+    const briefing = makeBriefingLesenTool(ctx);
+    registerAiTool(
+      server,
+      'briefing_lesen',
+      {
+        ...briefing,
+        execute: async (args, options) => {
+          const result = (await briefing.execute!(args, options)) as Record<string, unknown>;
+          if (!Array.isArray(result.results)) return result;
+          const { results, sources: _sources, ...rest } = result;
+          return { ...rest, meldungen: results };
+        },
+      },
+      {
+        title: 'Briefing: Lage des Tages',
+        description:
+          'Die Lage des Tages aus dem Nachrichten-Monitor des Grünerators (stündlich aktualisiert), wie auf der Seite /briefing: Themen nach Zahl der Meldungen, Schlagwörter, X-Trends, „Heute wichtig“, Presse über die Grünen und neue Beiträge der Landesverbände (nur Deutschland). Mit land die Landesansicht eines Bundeslands, mit thema oder suche die passenden Meldungen der letzten bis zu 7 Tage, mit landesverband nur dessen Beiträge. Region ohne Angabe: die der Person. Für Umfragewerte gibt es umfragen.',
+        readOnly: true,
+      }
     );
   }
 

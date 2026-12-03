@@ -16,7 +16,14 @@ vi.mock('../../database/services/PostgresService.js', () => ({
     query: async (sql: string, params?: unknown[]) => (await pool.query(sql, params)).rows,
   }),
 }));
-const { getKeywordArticles, pruneOldArticles } = await import('./MonitorService.js');
+const {
+  findArticles,
+  getKeywordArticles,
+  getTopicArticles,
+  pruneOldArticles,
+  searchArticles,
+  searchArticlesByKeywords,
+} = await import('./MonitorService.js');
 
 const url = process.env.MIGRATIONS_TEST_DATABASE_URL;
 vi.setConfig({ testTimeout: 30_000 });
@@ -36,6 +43,36 @@ async function insert(
       opts.hoursAgo ?? 1,
       JSON.stringify(nouns.map(([noun, count]) => ({ noun, count }))),
       opts.lastSeenDaysAgo ?? 0,
+    ]
+  );
+}
+
+async function insertArticle(
+  url: string,
+  opts: {
+    title?: string;
+    excerpt?: string;
+    locale?: string;
+    topic?: string | null;
+    topicScore?: number;
+    lands?: string[];
+    hoursAgo?: number;
+  } = {}
+) {
+  const topic = opts.topic ?? null;
+  await pool.query(
+    `INSERT INTO monitor_articles
+       (url, title, excerpt, source, locale, published_at, primary_topic, topic_scores, lands)
+     VALUES ($1, $2, $3, 'Quelle', $4, now() - make_interval(hours => $5), $6, $7::jsonb, $8)`,
+    [
+      url,
+      opts.title ?? url,
+      opts.excerpt ?? '',
+      opts.locale ?? 'de',
+      opts.hoursAgo ?? 1,
+      topic,
+      JSON.stringify(topic ? { [topic]: opts.topicScore ?? 0.5 } : {}),
+      opts.lands ?? [],
     ]
   );
 }
@@ -95,6 +132,84 @@ describe.skipIf(!url)('monitor_articles readers', () => {
     expect(result.keywords.slice(0, 3)).toEqual(['Wehrpflicht', 'Bundeswehr', 'Haushalt']);
     expect(result.articles.map((a) => a.url)).toEqual(['three-light', 'two-heavy']);
     expect(result.articles[1]!.matchedKeywords).toEqual(['Wehrpflicht', 'Bundeswehr']);
+  });
+
+  it('findArticles combines topic, text, locale and Land; a topic sorts by its score', async () => {
+    const lands = ['nordrhein-westfalen'];
+    await insertArticle('weak', {
+      title: 'Mieten in Köln',
+      topic: 'wohnen',
+      topicScore: 0.4,
+      lands,
+    });
+    await insertArticle('strong', {
+      title: 'Mieten steigen',
+      topic: 'wohnen',
+      topicScore: 0.9,
+      lands,
+    });
+    await insertArticle('other-topic', { title: 'Mieten und Verkehr', topic: 'mobilitaet', lands });
+    await insertArticle('other-land', {
+      title: 'Mieten in Kassel',
+      topic: 'wohnen',
+      lands: ['hessen'],
+    });
+    await insertArticle('austrian', {
+      title: 'Mieten in Graz',
+      topic: 'wohnen',
+      locale: 'at',
+      lands,
+    });
+    await insertArticle('no-match', { title: 'Wohngeld', topic: 'wohnen', lands });
+
+    const articles = await findArticles({
+      topic: 'wohnen',
+      query: 'mieten',
+      locale: 'de',
+      land: 'nordrhein-westfalen',
+    });
+
+    expect(articles.map((a) => a.url)).toEqual(['strong', 'weak']);
+  });
+
+  it('findArticles reaches back as far as asked, never past the retention', async () => {
+    await insertArticle('today', { hoursAgo: 2 });
+    await insertArticle('two-days', { hoursAgo: 48 });
+    await insertArticle('eight-days', { hoursAgo: 8 * 24 });
+
+    const urls = async (sinceHours?: number) =>
+      (await findArticles(sinceHours === undefined ? {} : { sinceHours })).map((a) => a.url).sort();
+
+    expect(await urls()).toEqual(['today']);
+    expect(await urls(72)).toEqual(['today', 'two-days']);
+    expect(await urls(10 * 24)).toEqual(['today', 'two-days']);
+  });
+
+  it('findArticles matches LIKE wildcards in the text literally', async () => {
+    await insertArticle('percent', { title: '100% Ökostrom bis 2030' });
+    await insertArticle('plain', { title: '100 Windräder genehmigt' });
+    await insertArticle('underscore', { excerpt: 'Tag snake_case im Text' });
+
+    expect((await findArticles({ query: '100%' })).map((a) => a.url)).toEqual(['percent']);
+    expect((await findArticles({ query: '_' })).map((a) => a.url)).toEqual(['underscore']);
+  });
+
+  it('keeps the topic and search wrappers and the keyword window as before', async () => {
+    await insertArticle('topic-hit', { title: 'Grüne fordern Klimageld', topic: 'klima' });
+    await insertArticle('old-hit', {
+      title: 'Die Grünen im Landtag',
+      topic: 'klima',
+      hoursAgo: 48,
+    });
+
+    expect((await getTopicArticles('klima', 20, 'de')).map((a) => a.url)).toEqual(['topic-hit']);
+    expect((await searchArticles('klimageld', 'de')).map((a) => a.url)).toEqual(['topic-hit']);
+    expect((await searchArticlesByKeywords(['grüne'], 'de')).map((a) => a.url)).toEqual([
+      'topic-hit',
+    ]);
+    expect(
+      (await searchArticlesByKeywords(['grüne'], 'de', 50, [], 72)).map((a) => a.url).sort()
+    ).toEqual(['old-hit', 'topic-hit']);
   });
 
   it('prunes rows unseen for more than a week and keeps the rest', async () => {
