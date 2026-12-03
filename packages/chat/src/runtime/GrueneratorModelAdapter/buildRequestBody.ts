@@ -81,8 +81,10 @@ export interface BuildRequestBodyParams {
   injectedCurrentCanvas: CurrentCanvas | undefined;
   injectedAttachmentContext: string | undefined;
   seededInitialAssistantMessage: string | undefined;
-  /** Start a „Temporärer Chat" — only counts on the request that creates the
-   *  thread (no `threadId` yet); the thread row is the truth afterwards. */
+  /** A „Temporärer Chat": set on the first send of a temporary draft and on
+   *  every turn of a temporary thread. The server reads it only when it mints
+   *  the thread (no `threadId` yet, or a reaped thread re-created); otherwise
+   *  the row is the truth. */
   temporary?: boolean;
   /** Variant marked "active for chat editing" on a sharepic card, if any. */
   currentSharepic: {

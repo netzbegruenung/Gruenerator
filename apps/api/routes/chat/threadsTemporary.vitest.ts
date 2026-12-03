@@ -18,7 +18,17 @@ vi.mock('../../services/groups/groupMembership.js', () => ({
   assertCanShareToGroup: (groupId: string, userId: string) => assertCanShare(groupId, userId),
 }));
 vi.mock('../../services/chat/threadRecallEmbeddingService.js', () => ({}));
-vi.mock('../../services/chat/threadTitleService.js', () => ({}));
+const threadNeedsTitle = vi.fn(async () => true);
+const generateThreadTitle = vi.fn(async () => 'Generiert');
+vi.mock('../../services/chat/threadTitleService.js', () => ({
+  threadNeedsTitle: () => threadNeedsTitle(),
+  generateThreadTitle: () => generateThreadTitle(),
+}));
+vi.mock('./services/threadAccessService.js', () => ({
+  canWriteThread: vi.fn(async () => true),
+  getThreadAccessLevel: vi.fn(async () => 'owner'),
+  isThreadOwner: vi.fn(async () => true),
+}));
 vi.mock('./services/attachmentPersistenceService.js', () => ({}));
 vi.mock('./services/threadPersistenceService.js', () => ({
   getThreadSettings: vi.fn(),
@@ -50,6 +60,7 @@ beforeEach(() => {
   assertCanShare.mockReset().mockResolvedValue({});
   query.mockReset();
   insertThread.mockReset();
+  generateThreadTitle.mockClear();
 });
 
 describe('create temporary', () => {
@@ -150,5 +161,48 @@ describe('list hides temporary chats', () => {
     await threadsContractRouter.list({ req, query: { slugSuffix: 'abc123' } } as never);
 
     expect(listSql()).not.toContain('is_temporary = false');
+  });
+});
+
+describe('generate-title skips temporary chats', () => {
+  it('generates nothing even when the title was emptied', async () => {
+    query.mockImplementation((sql: string) =>
+      Promise.resolve(
+        sql.includes('FROM chat_threads')
+          ? [{ id: THREAD, user_id: 'user-1', is_temporary: true }]
+          : [
+              { role: 'user', content: 'Hallo' },
+              { role: 'assistant', content: 'Hi' },
+            ]
+      )
+    );
+
+    const res = await threadsContractRouter.generateTitle({
+      req,
+      params: { threadId: THREAD },
+    } as never);
+
+    expect(res).toMatchObject({ status: 202, body: { status: 'skipped', reason: 'temporary' } });
+    expect(generateThreadTitle).not.toHaveBeenCalled();
+  });
+
+  it('still titles a regular chat', async () => {
+    query.mockImplementation((sql: string) =>
+      Promise.resolve(
+        sql.includes('FROM chat_threads')
+          ? [{ id: THREAD, user_id: 'user-1', is_temporary: false }]
+          : [
+              { role: 'user', content: 'Hallo' },
+              { role: 'assistant', content: 'Hi' },
+            ]
+      )
+    );
+
+    const res = await threadsContractRouter.generateTitle({
+      req,
+      params: { threadId: THREAD },
+    } as never);
+
+    expect(res).toMatchObject({ status: 202, body: { status: 'accepted', title: 'Generiert' } });
   });
 });
