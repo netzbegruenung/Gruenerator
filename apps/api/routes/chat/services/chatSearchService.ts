@@ -168,7 +168,7 @@ export async function searchChatHistory(
       m.created_at AS matched_at
     FROM chat_messages m
     INNER JOIN chat_threads t ON t.id = m.thread_id
-    WHERE t.deleted_at IS NULL AND (
+    WHERE t.deleted_at IS NULL AND t.is_temporary = false AND (
       ${ownsThreadSql('t', '$1')}
       OR t.permissions ? $1::text
       ${threadIds && threadIds.length > 0 ? `OR ${teamChatMemberSql('t', '$1')}` : ''}

@@ -15,7 +15,6 @@ import {
 } from '../../../agents/langgraph/ChatGraph/index.js';
 import { knownArtifactRefs } from '../../../agents/langgraph/ChatGraph/nodes/artifactInventory.js';
 import { promptCacheKeyForThread } from '../../../services/ai/promptCacheKey.js';
-import { looksLikeMemoryRequest } from '../../../services/memory/memoryRequest.js';
 import {
   BOTH_LANES_FAILED,
   buildAiTelemetry,
@@ -54,6 +53,7 @@ import { persistSourcesOnFailure } from '../services/threadPersistenceService.js
 import { turnMaterialChars } from '../services/turnMaterial.js';
 
 import { type SharepicRefinement } from './earlyHandlerStage.js';
+import { memoryUnavailableNote } from './memoryNote.js';
 import { type BuildTurnTrace } from './responseAgentic.js';
 import { type CleanupPending, type MaybeHandled, type StreamBody } from './types.js';
 
@@ -176,15 +176,7 @@ export async function runSinglePassAnswer({
     // attachment, compound turn) kept out of the loop has no tool to honour
     // it. The answer must say so — the model used to confirm "gespeichert"
     // into the void.
-    const memoryNote = looksLikeMemoryRequest(lastUserText)
-      ? `\n\nHINWEIS ZUM GEDÄCHTNIS: In diesem Turn kann NICHTS gespeichert werden${
-          finalState.memoryEnabled ? '' : ' — das Gedächtnis ist in den Einstellungen ausgeschaltet'
-        }. Bestätige KEINE Speicherung. Sag knapp, dass du dir das gerade nicht merken kannst${
-          finalState.memoryEnabled
-            ? ' und schlage vor, es in einer neuen Nachricht ohne Anhang oder Notebook zu wiederholen'
-            : ' und dass das Gedächtnis unter Einstellungen → Erinnerungen eingeschaltet werden kann'
-        }. Erledige den Rest der Nachricht normal.`
-      : '';
+    const memoryNote = memoryUnavailableNote(finalState, lastUserText, 'single_pass');
     // Der eingefügte Text geht in die Nachricht, nicht in den Prompt (#5431).
     const { systemMessage: basePrompt, turnPaste } = await buildTurnPrompt(finalState);
     const systemMessage = basePrompt + memoryNote;

@@ -20,6 +20,7 @@ import { type GroupRow } from '../../database/schema/groups.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { createLogger } from '../../utils/logger.js';
 import { closeGroupCollabRooms } from '../collab/collabRooms.js';
+import { forgetProjectMemories } from '../memory/index.js';
 import { notifyGroupMembers } from '../notifications/index.js';
 import { dismissGroup } from '../notifications/NotificationService.js';
 
@@ -355,6 +356,8 @@ export async function removeGroupMember(
   );
   if (result.changes === 0) throw new Error('Mitgliedschaft konnte nicht entfernt werden.');
   void closeGroupCollabRooms(groupId, memberId);
+  // Projekt-Gedächtnis: entries are bound to the membership.
+  await forgetProjectMemories(memberId, groupId);
   // Die Person soll keine Benachrichtigungen eines Projekts behalten, das sie nicht mehr sieht.
   void dismissGroup(`group:${groupId}`, memberId).catch(() => {});
   // Wer entfernt wurde, darf nicht mit dem alten Link zurückkommen.

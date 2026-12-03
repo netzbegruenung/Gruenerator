@@ -74,6 +74,9 @@ export const chatThreads = pgTable(
     // groups(id) ON DELETE SET NULL. A thread has one home space (personal or
     // team); it can additionally be shared to more spaces via group_content_shares.
     group_id: uuid('group_id'),
+    // Temporärer Chat: not listed, no memory, never in search or recall,
+    // hard-deleted 24 h after the last message (temporaryThreadSweeper).
+    is_temporary: boolean('is_temporary').notNull().default(false),
   },
   (t) => [
     index('idx_chat_threads_tags').using('gin', t.tags),

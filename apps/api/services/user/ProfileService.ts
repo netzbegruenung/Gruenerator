@@ -173,6 +173,7 @@ class ProfileService {
         'memory_enabled',
         'proactive_briefing_enabled',
         'scheduled_tasks_enabled',
+        'memory_auto_enabled',
         'reduce_motion',
         'reduce_transparency',
         'show_skip_link',

@@ -625,7 +625,7 @@ export interface QdrantFilter {
   /** None of these conditions should match */
   must_not?: FilterCondition[] | undefined;
   /** At least one condition should match */
-  should?: FilterCondition[] | undefined;
+  should?: Array<FilterCondition | IsEmptyCondition> | undefined;
 }
 
 // =============================================================================
