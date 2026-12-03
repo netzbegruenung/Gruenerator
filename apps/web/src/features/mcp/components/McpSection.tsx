@@ -36,6 +36,7 @@ import {
   connectRegistryConnector,
   createMcpServer,
   deleteMcpServer,
+  detectMcpAuth,
   fetchMcpServers,
   startMcpOAuth,
   testMcpServer,
@@ -201,7 +202,24 @@ interface McpPrefill {
   setupUrl?: string | null;
   /** Existing row that needs Client-ID/Secret — updated in place, not created. */
   serverId?: string | null;
+  /** Registry hit without declared auth: probe the URL and preselect the result. */
+  detect?: boolean;
 }
+
+/** State of the auth probe for the URL in the form. */
+type AuthDetection =
+  | { status: 'idle' }
+  | { status: 'running' }
+  | { status: 'done'; authType: McpAuthType | null; message: string | null };
+
+const isHttpUrl = (value: string): boolean => {
+  try {
+    const { protocol } = new URL(value);
+    return protocol === 'https:' || protocol === 'http:';
+  } catch {
+    return false;
+  }
+};
 
 const AUTH_CHOICES: { value: McpAuthType; label: string }[] = [
   { value: 'none', label: 'Keine' },
@@ -230,6 +248,25 @@ const McpAddForm = memo(
     const [clientSecret, setClientSecret] = useState('');
     const [setupUrl, setSetupUrl] = useState<string | null>(null);
     const [serverId, setServerId] = useState<string | null>(null);
+    const [detection, setDetection] = useState<AuthDetection>({ status: 'idle' });
+    // Once the person picks an auth type, a probe answer no longer overrides it.
+    const authTouched = useRef(false);
+    // Only the answer for the URL probed last may land.
+    const probedUrl = useRef<string | null>(null);
+
+    const runDetection = (target: string) => {
+      const candidate = target.trim();
+      if (!isHttpUrl(candidate) || candidate === probedUrl.current) return;
+      probedUrl.current = candidate;
+      setDetection({ status: 'running' });
+      void detectMcpAuth(candidate)
+        .catch(() => ({ authType: null, message: 'Die Anmeldung konnte nicht erkannt werden.' }))
+        .then((result) => {
+          if (probedUrl.current !== candidate) return;
+          setDetection({ status: 'done', ...result });
+          if (result.authType && !authTouched.current) setAuthType(result.authType);
+        });
+    };
 
     // A pick from the discover list fills the form so the user only confirms.
     useEffect(() => {
@@ -242,6 +279,10 @@ const McpAddForm = memo(
         setAuthType(prefill.authType);
         setSetupUrl(prefill.setupUrl ?? null);
         setServerId(prefill.serverId ?? null);
+        authTouched.current = false;
+        probedUrl.current = null;
+        setDetection({ status: 'idle' });
+        if (prefill.detect) runDetection(prefill.url);
       }
     }, [prefill]);
 
@@ -254,6 +295,9 @@ const McpAddForm = memo(
       setClientSecret('');
       setSetupUrl(null);
       setServerId(null);
+      setDetection({ status: 'idle' });
+      authTouched.current = false;
+      probedUrl.current = null;
     };
 
     const submit = (e: React.FormEvent) => {
@@ -325,6 +369,7 @@ const McpAddForm = memo(
             value={url}
             readOnly={serverId !== null}
             onChange={(e) => setUrl(e.target.value)}
+            onBlur={() => serverId === null && !setupUrl && runDetection(url)}
           />
         </div>
         {/* A row waiting for its client and a provider that needs a hand-registered
@@ -333,6 +378,13 @@ const McpAddForm = memo(
           <fieldset className="flex flex-col gap-xs">
             <legend className="text-xs font-medium text-grey-600 dark:text-grey-400 mb-1">
               Anmeldung
+              <span aria-live="polite" className="font-normal">
+                {detection.status === 'running' && ' · wird erkannt …'}
+                {detection.status === 'done' &&
+                  detection.authType !== null &&
+                  detection.authType === authType &&
+                  ' · automatisch erkannt'}
+              </span>
             </legend>
             <div className="flex flex-wrap gap-x-md gap-y-xs">
               {AUTH_CHOICES.map((choice) => (
@@ -345,13 +397,21 @@ const McpAddForm = memo(
                     name="mcp-auth-type"
                     value={choice.value}
                     checked={authType === choice.value}
-                    onChange={() => setAuthType(choice.value)}
+                    onChange={() => {
+                      authTouched.current = true;
+                      setAuthType(choice.value);
+                    }}
                     className="accent-primary-600"
                   />
                   {choice.label}
                 </label>
               ))}
             </div>
+            {detection.status === 'done' && detection.authType === null && detection.message && (
+              <p className="text-xs text-amber-700 dark:text-amber-400">
+                Nicht erkannt: {detection.message}
+              </p>
+            )}
           </fieldset>
         )}
         {authType === 'bearer' && (
@@ -1297,11 +1357,10 @@ const McpSection = memo(({ onSuccess, onError, afterConnected }: McpSectionProps
     openKeyDialog(entry);
   };
 
-  // Registry hits declare no auth. Preselect OAuth: „Autorisieren“ discovers it
-  // and flips an open server to 'none' itself (McpOAuthService), so only a
-  // token server needs the user to change the choice.
+  // Registry hits declare no auth: probe the URL and preselect the answer. OAuth
+  // stands until then — „Autorisieren“ flips an open server to 'none' itself.
   const handlePickExternal = (entry: McpRegistryEntry) => {
-    setPrefill({ name: entry.title, url: entry.url, authType: 'oauth' });
+    setPrefill({ name: entry.title, url: entry.url, authType: 'oauth', detect: true });
     requestAnimationFrame(() =>
       addFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     );

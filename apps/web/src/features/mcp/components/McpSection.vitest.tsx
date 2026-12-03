@@ -278,9 +278,17 @@ describe('McpSection — Anmeldung für eigene Server', () => {
     category: null,
   };
 
-  function serveForm(registryServers: unknown[] = []) {
+  function serveForm(registryServers: unknown[] = [], detected: string | null = 'none') {
     const created: unknown[] = [];
+    const probed: string[] = [];
     server.use(
+      http.post(`${API}/mcp/servers/detect-auth`, async ({ request }) => {
+        probed.push(((await request.json()) as { url: string }).url);
+        return HttpResponse.json({
+          authType: detected,
+          message: detected ? null : 'Unter dieser URL antwortet kein MCP-Server (HTTP 404).',
+        });
+      }),
       http.get(`${API}/mcp/servers`, () => HttpResponse.json({ servers: [] })),
       http.get(`${API}/mcp/servers/registry`, () =>
         HttpResponse.json({
@@ -309,11 +317,11 @@ describe('McpSection — Anmeldung für eigene Server', () => {
         });
       })
     );
-    return created;
+    return { created, probed };
   }
 
-  it('legt einen Server mit API-Token an', async () => {
-    const created = serveForm();
+  it('legt einen Server mit API-Token an, auch wenn die Erkennung „keine" meint', async () => {
+    const { created, probed } = serveForm();
     const { container } = renderWithProviders(<McpSection onSuccess={vi.fn()} onError={vi.fn()} />);
 
     await userEvent.type(await screen.findByLabelText('Name des Servers'), 'Nextcloud');
@@ -325,6 +333,8 @@ describe('McpSection — Anmeldung für eigene Server', () => {
     await userEvent.type(screen.getByLabelText('API-Token'), 'geheim');
     await userEvent.click(submit);
 
+    // Leaving the URL field probed it; the answer must not undo the choice.
+    expect(probed).toEqual(['https://mcp.example.org/mcp']);
     await waitFor(() =>
       expect(created).toEqual([
         expect.objectContaining({ authType: 'bearer', token: 'geheim', oauthClientId: null }),
@@ -333,8 +343,8 @@ describe('McpSection — Anmeldung für eigene Server', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it('wählt für einen Treffer aus dem offenen Register OAuth vor', async () => {
-    serveForm([REGISTRY_HIT]);
+  it('erkennt die Anmeldung eines Treffers aus dem offenen Register und wählt sie vor', async () => {
+    const { probed } = serveForm([REGISTRY_HIT], 'bearer');
     renderWithProviders(<McpSection onSuccess={vi.fn()} onError={vi.fn()} />);
 
     const title = await screen.findByText('Nextcloud by Cotlet');
@@ -342,7 +352,22 @@ describe('McpSection — Anmeldung für eigene Server', () => {
       within(title.closest('li') ?? document.body).getByRole('button', { name: 'Verbinden' })
     );
 
-    expect(await screen.findByRole('radio', { name: 'OAuth 2.0' })).toBeChecked();
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: 'API-Token (Bearer)' })).toBeChecked()
+    );
+    expect(screen.getByText(/automatisch erkannt/)).toBeInTheDocument();
+    expect(probed).toEqual([REGISTRY_HIT.url]);
     expect(screen.getByLabelText('Server-URL')).toHaveValue(REGISTRY_HIT.url);
+  });
+
+  it('sagt, warum nichts erkannt wurde, und lässt die Auswahl stehen', async () => {
+    serveForm([], null);
+    renderWithProviders(<McpSection onSuccess={vi.fn()} onError={vi.fn()} />);
+
+    await userEvent.type(await screen.findByLabelText('Server-URL'), 'https://falsch.example.org');
+    await userEvent.tab();
+
+    expect(await screen.findByText(/Nicht erkannt: .*HTTP 404/)).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Keine' })).toBeChecked();
   });
 });
