@@ -8,6 +8,7 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import withAuthRequired from '../../../../components/common/LoginRequired/withAuthRequired';
 import PageContainer from '../../../../components/common/PageContainer';
 import { formatRelativeDate } from '../../../../utils/dateFormatter';
+import { WrappedOverviewLink } from '../../../wrapped/WrappedOverviewLink';
 import {
   getNotebookPath,
   getSystemNotebookConfig,
@@ -136,6 +137,7 @@ function OverviewBody({ config }: { config: NotebookConfig }) {
             )}
           </p>
         </div>
+        {lv && <WrappedOverviewLink lvId={lv.id} />}
       </header>
 
       {isPending ? (
