@@ -2,7 +2,7 @@
 
 import { announce } from '@gruenerator/ui';
 import { X } from 'lucide-react';
-import { memo, useEffect } from 'react';
+import { memo, useEffect, useRef } from 'react';
 
 import { usePacedLabel } from '../../../hooks/usePacedLabel';
 import { selectStatusLabel } from '../../../lib/statusLineView';
@@ -42,8 +42,13 @@ export const ProgressTracker = memo(function ProgressTracker({
   useEffect(() => {
     if (failedLabel) announce(failedLabel, 'assertive');
   }, [failedLabel]);
+  // Each paced label is spoken at most once: the paced value lags the live one,
+  // so a failure clearing inside that window must not replay a stale stage.
+  const lastSpoken = useRef('');
   useEffect(() => {
-    if (pacedLabel && !failedLabel) announce(pacedLabel);
+    if (!pacedLabel || pacedLabel === lastSpoken.current) return;
+    lastSpoken.current = pacedLabel;
+    if (!failedLabel) announce(pacedLabel);
   }, [pacedLabel, failedLabel]);
 
   if (steps.length === 0 || !status) return null;
