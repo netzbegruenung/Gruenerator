@@ -8,7 +8,9 @@ import { ScrollContainer } from '../engine/ScrollContainer';
 import { SlideSection } from '../engine/SlideSection';
 import { useQuizGate } from '../engine/useQuizGate';
 import {
+  CHAT_TOOL_LABELS,
   carTrip,
+  chatToolTimes,
   dateLabel,
   dayLabel,
   dayRhythm,
@@ -33,6 +35,7 @@ import {
   Lead,
   Note,
   SinceNote,
+  ToolsNote,
   WorksNote,
   YearNote,
 } from '../slides/parts';
@@ -209,6 +212,26 @@ export function GeneralStory({ data }: { data: GeneralData }) {
           </>
         );
       }
+      case 'info-werkzeuge': {
+        const tools = platform.year?.tools ?? [];
+        const top = tools[0];
+        if (!top) return null;
+        return (
+          <>
+            <Display>{`Ganz vorn im Chat: ${CHAT_TOOL_LABELS[top.tool]}`}</Display>
+            <Bars
+              label="Chat-Antworten nach Art"
+              items={tools.slice(0, 5).map((t) => ({
+                label: CHAT_TOOL_LABELS[t.tool],
+                value: t.count,
+                display: formatCount(t.count),
+              }))}
+            />
+            <Lead>{`Der Chat hat ${chatToolTimes(top.tool, top.count)}.`}</Lead>
+            <ToolsNote />
+          </>
+        );
+      }
       case 'quiz-funktion':
         return quiz(
           id,
@@ -353,6 +376,26 @@ export function GeneralStory({ data }: { data: GeneralData }) {
                     .join(', ')}.`}
             </Lead>
             <YearNote />
+          </>
+        );
+      }
+      case 'info-du-werkzeuge': {
+        const tools = me?.year?.tools ?? [];
+        const top = tools[0];
+        if (!top) return null;
+        return (
+          <>
+            <Eyebrow>Das hat der Chat für dich getan</Eyebrow>
+            <Display>{chatToolTimes(top.tool, top.count)}</Display>
+            <Bars
+              label="Deine Chat-Antworten nach Art"
+              items={tools.slice(0, 4).map((t) => ({
+                label: CHAT_TOOL_LABELS[t.tool],
+                value: t.count,
+                display: formatCount(t.count),
+              }))}
+            />
+            <ToolsNote />
           </>
         );
       }

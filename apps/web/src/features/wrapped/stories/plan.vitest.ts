@@ -49,6 +49,7 @@ const year: NonNullable<WrappedPlatform['year']> = {
   activeUsers: 50,
   monthly: [{ month: '2026-01', chat: 0, generators: 10 }],
   formats: [{ format: 'chat', count: 900 }],
+  tools: [{ tool: 'parteiwissen', count: 300 }],
   tiers: [
     { top: 10, minRequests: 90 },
     { top: 50, minRequests: 9 },
@@ -69,6 +70,7 @@ const meYear: NonNullable<WrappedMe['year']> = {
     { format: 'social', count: 80 },
     { format: 'chat', count: 40 },
   ],
+  tools: [{ tool: 'sharepic', count: 12 }],
 };
 
 const noWorks = {
@@ -148,6 +150,22 @@ describe('generalPlan', () => {
     expect(plan).toEqual(expect.arrayContaining(['intro-du', 'reveal-du-werke']));
     expect(plan).not.toContain('quiz-du-werkzeug');
     expect(plan).not.toContain('reveal-du-nutzung');
+  });
+
+  it('follows each format slide with what the chat did, only when counted', () => {
+    const plan = generalPlan(
+      general({ platform: { ...platform, year }, me: me({ year: meYear }) })
+    );
+    expect(plan[plan.indexOf('reveal-formate') + 1]).toBe('info-werkzeuge');
+    expect(plan[plan.indexOf('reveal-du-typ') + 1]).toBe('info-du-werkzeuge');
+    const without = generalPlan(
+      general({
+        platform: { ...platform, year: { ...year, tools: [] } },
+        me: me({ year: { ...meYear, tools: [] } }),
+      })
+    );
+    expect(without).not.toContain('info-werkzeuge');
+    expect(without).not.toContain('info-du-werkzeuge');
   });
 
   it('skips the personal chapter while it has not loaded', () => {
