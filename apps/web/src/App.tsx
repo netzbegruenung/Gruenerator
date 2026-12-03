@@ -1,10 +1,13 @@
 import * as Sentry from '@sentry/react';
+
 import type React from 'react';
-import { lazy, useEffect, Suspense } from 'react';
+
+import { lazy, useEffect, useRef, Suspense } from 'react';
 import {
   BrowserRouter as Router,
   Routes as RouterRoutes,
   Route,
+  matchPath,
   useLocation,
 } from 'react-router-dom';
 
@@ -53,8 +56,8 @@ const ReactQueryDevtools = import.meta.env.DEV
     )
   : () => null;
 
-import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster, toast, TooltipProvider } from '@gruenerator/ui';
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { shouldRetryQuery } from './components/utils/queryRetry';
 import { toastApiError } from './components/utils/toastError';
@@ -132,6 +135,23 @@ const RouteLogger = () => {
       }));
     }
   }, [location]);
+  return null;
+};
+
+// WCAG 2.4.2: titles come from the route registry. A title a page set itself
+// (useDocumentTitle) is left alone: we only overwrite what we wrote last.
+const DEFAULT_TITLE = 'Grünerator - Grüne KI';
+const RouteTitle = () => {
+  const { pathname } = useLocation();
+  const applied = useRef<string | null>(null);
+  useEffect(() => {
+    const match = routes.find((r) => r.path !== '*' && matchPath(r.path, pathname));
+    const next = match?.title ? `${match.title} – Grünerator` : DEFAULT_TITLE;
+    if (applied.current === null || document.title === applied.current) {
+      document.title = next;
+      applied.current = next;
+    }
+  }, [pathname]);
   return null;
 };
 
@@ -216,6 +236,7 @@ function App() {
             <AuthBootstrap />
             <ScrollToTop />
             <RouteLogger />
+            <RouteTitle />
             {/* Chat runtime mounts ONCE here (inside Router so useNavigate/
                 useLocation work), wrapping all routes — not per-page in
                 PageLayout, which re-mounted the runtime on every navigation
