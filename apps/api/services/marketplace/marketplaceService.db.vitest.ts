@@ -65,6 +65,12 @@ vi.mock('../../database/services/NotebookQdrantHelper.js', () => ({
 vi.mock('../connections/ConnectionService.js', () => ({
   ConnectionService: { deleteAllConnections: async () => 0 },
 }));
+vi.mock('../memory/memoryStore.js', () => ({
+  qdrantMemoryVectors: { removeAll: async () => {} },
+}));
+vi.mock('../chat/threadRecallEmbeddingService.js', () => ({
+  deleteThreadRecallPointsForUser: async () => {},
+}));
 
 const { buildMarketplaceContext } = await import('./context.js');
 const { listMarketplace, setLike, setSaved } = await import('./marketplaceService.js');
