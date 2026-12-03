@@ -2753,7 +2753,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Direkt im Chat erstellen",
     "anchor": "#direkt-im-chat-erstellen",
     "category": "Guides",
-    "text": "Schreibe im normalen Chat zum Beispiel: „Erstelle dazu ein Sharepic“ oder „Mach daraus ein Karussell mit drei Slides“. Der Grünerator erzeugt das Sharepic direkt in der Antwort. Unter der Vorschau findest du drei Aktionen: „Im Chat bearbeiten“ aktiviert den Sharepic-Modus. Die Vorschau bleibt rechts angeheftet. Weitere Nachrichten wie „Kürze die zweite Folie“ oder „Mach die Überschrift sachlicher“ ändern genau dieses Sharepic. „Herunterladen“ speichert das Bild; ein Karussell kannst du als ZIP herunterladen. „Studio“ öffnet das Sharepic im Studio-Editor. Im Chat vorgeschlagene Designs erscheinen unter „Diese Design-Optionen passen zu deinem Beitrag“. Mit „Mit meinem Text erstellen“ wird dein Beitrag in die gewählte Vorlage eingesetzt; „Kopie bearbeiten“ öffnet eine unveränderte Kopie."
+    "text": "Schreibe im normalen Chat zum Beispiel: „Erstelle dazu ein Sharepic“ oder „Mach daraus ein Karussell mit drei Slides“. Der Grünerator erzeugt das Sharepic direkt in der Antwort. Während das Sharepic entsteht, sagt der Grünerator in einem Satz, wie er es gestaltet; sobald es fertig ist, klappt dieser Satz unter „Gearbeitet für …“ ein. Fährst du mit der Maus über das Sharepic, erscheinen zwei Knöpfe (auf dem Handy sind sie immer sichtbar): „Bearbeiten“ (oder ein Klick aufs Bild) öffnet die Seitenleiste. Dort findest du „Herunterladen“, „Text bearbeiten“, „Im Studio öffnen“ und die Versionen. Solange die Seitenleiste offen ist, ändern weitere Nachrichten wie „Kürze die zweite Folie“ oder „Mach die Überschrift sachlicher“ genau dieses Sharepic. Das Download-Symbol speichert das Bild direkt. Im Chat vorgeschlagene Designs erscheinen unter „Diese Design-Optionen passen zu deinem Beitrag“. Mit „Mit meinem Text erstellen“ wird dein Beitrag in die gewählte Vorlage eingesetzt; „Kopie bearbeiten“ öffnet eine unveränderte Kopie."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -2769,7 +2769,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Im Editor weiterarbeiten",
     "anchor": "#im-editor-weiterarbeiten",
     "category": "Guides",
-    "text": "Mit „Herunterladen“ speicherst du ein einzelnes Sharepic als PNG. Bei einem Karussell heißt der Button „Als ZIP herunterladen“. Mit „Im Editor öffnen“ wird das Ergebnis als bearbeitbare Leinwand angelegt; bei einem Karussell wird jede Slide zu einer eigenen Seite. Dort kannst du Texte, Größen, Positionen und weitere Gestaltungselemente einzeln ändern. Öffnest du ein Sharepic aus dem normalen Chat, heißt der entsprechende Button dort kurz „Studio“. Die einzelnen Schritte mit Screenshots findest du im Guide Wie bearbeite ich Sharepics im Editor?."
+    "text": "Mit „Herunterladen“ speicherst du ein einzelnes Sharepic als PNG. Bei einem Karussell heißt der Button „Als ZIP herunterladen“. Mit „Im Editor öffnen“ wird das Ergebnis als bearbeitbare Leinwand angelegt; bei einem Karussell wird jede Slide zu einer eigenen Seite. Dort kannst du Texte, Größen, Positionen und weitere Gestaltungselemente einzeln ändern. Aus dem normalen Chat erreichst du den Editor über „Bearbeiten“ und dann „Im Studio öffnen“. Die einzelnen Schritte mit Screenshots findest du im Guide Wie bearbeite ich Sharepics im Editor?."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
