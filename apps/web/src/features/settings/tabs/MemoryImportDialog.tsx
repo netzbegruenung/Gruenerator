@@ -46,6 +46,8 @@ interface PreviewRow {
 interface Preview {
   rows: PreviewRow[];
   remaining: MemoryImportPreviewResponse['remaining'];
+  /** Project entries of the own export, left out: the import writes general ones only. */
+  omittedProjectEntries: number;
 }
 
 const KIND_OPTIONS: Array<{ value: MemoryKind; label: string }> = [
@@ -82,7 +84,12 @@ function previewFromExport(raw: string, existing: readonly UserMemory[]): Previe
   const held = new Set(existing.map((m) => normalize(m.text)));
   const seen = new Set<string>();
   const rows: PreviewRow[] = [];
+  let omittedProjectEntries = 0;
   for (const memory of parsed.data.memories) {
+    if (memory.groupId != null) {
+      omittedProjectEntries++;
+      continue;
+    }
     const text = memory.text.trim().replace(/\s+/g, ' ');
     const key = normalize(text);
     if (!text || text.length > MEMORY_TEXT_MAX_CHARS || seen.has(key)) continue;
@@ -90,7 +97,7 @@ function previewFromExport(raw: string, existing: readonly UserMemory[]): Previe
     const status = held.has(key) ? 'duplicate' : 'new';
     rows.push({ kind: memory.kind, text, status, selected: status === 'new' });
   }
-  return { rows, remaining: remainingFor(existing) };
+  return { rows, remaining: remainingFor(existing), omittedProjectEntries };
 }
 
 interface MemoryImportDialogProps {
@@ -134,6 +141,7 @@ export default function MemoryImportDialog({
       setPreview({
         rows: body.candidates.map((c) => ({ ...c, selected: c.status === 'new' })),
         remaining: body.remaining,
+        omittedProjectEntries: 0,
       }),
     onError: (err: Error) => setError(err.message || 'Die Vorschau ist fehlgeschlagen.'),
   });
@@ -345,6 +353,14 @@ export default function MemoryImportDialog({
               </p>
             </div>
           ))}
+
+        {preview && preview.omittedProjectEntries > 0 && (
+          <p className="m-0 text-xs text-grey-600 dark:text-grey-400">
+            {preview.omittedProjectEntries === 1
+              ? '1 Projekt-Eintrag wurde ausgelassen. Er gehört zu einem Projekt und lässt sich nicht importieren.'
+              : `${preview.omittedProjectEntries} Projekt-Einträge wurden ausgelassen. Sie gehören zu einem Projekt und lassen sich nicht importieren.`}
+          </p>
+        )}
 
         {error && (
           <p role="alert" className="m-0 text-sm text-red-700 dark:text-red-300">

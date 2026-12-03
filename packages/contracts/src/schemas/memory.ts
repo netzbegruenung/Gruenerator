@@ -167,7 +167,14 @@ export type MemoryImportResponse = z.infer<typeof memoryImportResponseSchema>;
  * exports from older builds carry no `origin` and would fail it.
  */
 export const memoryImportFileSchema = z.object({
-  memories: z.array(z.object({ kind: memoryKindSchema, text: z.string() })),
+  memories: z.array(
+    z.object({
+      kind: memoryKindSchema,
+      text: z.string(),
+      /** Project entries are left out of the import — it writes general ones only. */
+      groupId: z.string().nullable().optional(),
+    })
+  ),
 });
 
 export const memoryOkResponseSchema = z.object({ success: z.literal(true) });

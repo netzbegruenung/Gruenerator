@@ -45,6 +45,7 @@ function fakeService(rows: UserMemoryRow[] = [], create?: MemoryService['create'
     update: vi.fn(),
     replaceAuto: vi.fn(),
     remove: vi.fn(),
+    removeAuto: vi.fn(),
     removeAll: vi.fn(),
     removeForGroup: vi.fn(),
     removeGroupVectors: vi.fn(),

@@ -162,6 +162,7 @@ export const chatGraphContractRouter = s.router(chatGraphContract, {
           temporary: initialState.temporaryChat === true,
           regenerate: args.body.regenerate === true,
           userTurn: countUserTurns(validMessages),
+          platform: args.body.platform ?? null,
         },
         // A cancelled turn stops paying for the review's model call.
         signal: cancelTurn.signal,

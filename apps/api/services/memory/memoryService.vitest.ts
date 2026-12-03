@@ -72,6 +72,11 @@ function fakeDb(seed: UserMemoryRow[] = []): MemoryDb & { rows: UserMemoryRow[] 
       if (i < 0) return null;
       return rows.splice(i, 1)[0];
     },
+    async removeAuto(userId, id) {
+      const i = rows.findIndex((x) => x.id === id && x.user_id === userId && x.source === 'auto');
+      if (i < 0) return null;
+      return rows.splice(i, 1)[0];
+    },
     async removeAll(userId) {
       const before = rows.length;
       for (let i = rows.length - 1; i >= 0; i--) if (rows[i].user_id === userId) rows.splice(i, 1);
@@ -235,6 +240,26 @@ describe('memoryService.replaceAuto', () => {
     expect(await svc.replaceAuto('u1', auto.id, 'X', null)).toBeNull();
     expect(await svc.replaceAuto('u1', edited.id, 'X', null)).toBeNull();
     expect(db.rows.map((r) => r.text)).toEqual(['Aus Köln.', 'Mag Radwege.', 'Immer kurz.']);
+  });
+});
+
+describe('memoryService.removeAuto', () => {
+  it('deletes an auto entry, but not one the person edited meanwhile or another person’s', async () => {
+    const db = fakeDb();
+    const vectors = fakeVectors();
+    const svc = createMemoryService({ db, vectors });
+    const auto = (await svc.create({ ...input('Aus Köln.'), source: 'auto' })).row;
+    const edited = (await svc.create({ ...input('Mag Radwege.'), source: 'auto' })).row;
+    await svc.update('u1', edited.id, 'Mag breite Radwege.', 'manual');
+
+    expect(await svc.removeAuto('u2', auto.id)).toBeNull();
+    expect(await svc.removeAuto('u1', edited.id)).toBeNull();
+    expect(db.rows.map((r) => r.text)).toEqual(['Aus Köln.', 'Mag breite Radwege.']);
+    expect(vectors.remove).not.toHaveBeenCalled();
+
+    expect(await svc.removeAuto('u1', auto.id)).toMatchObject({ id: auto.id });
+    expect(db.rows.map((r) => r.text)).toEqual(['Mag breite Radwege.']);
+    expect(vectors.remove).toHaveBeenCalledWith(auto.id);
   });
 });
 

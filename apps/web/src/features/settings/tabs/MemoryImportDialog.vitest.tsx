@@ -158,6 +158,47 @@ describe('MemoryImportDialog', () => {
     expect(previewCall).not.toHaveBeenCalled();
   });
 
+  it('leaves project entries of an own export out and says how many', async () => {
+    let imported: unknown = null;
+    server.use(
+      http.post(IMPORT, async ({ request }) => {
+        imported = await request.json();
+        return HttpResponse.json({ created: 1, skipped: [] });
+      })
+    );
+    const { user } = renderDialog();
+
+    await user.click(screen.getByRole('radio', { name: 'Datei' }));
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!input) throw new Error('no file input');
+    const groupId = '22222222-2222-4222-8222-222222222222';
+    const file = new File(
+      [
+        JSON.stringify({
+          exportedAt: '2026-12-01T00:00:00.000Z',
+          memories: [
+            { kind: 'anweisung', text: 'Kurze Sätze.', origin: 'manual', groupId: null },
+            { kind: 'anweisung', text: 'Immer mit Hashtag #KV.', origin: 'manual', groupId },
+            { kind: 'fakt', text: 'Leitet die AG Verkehr.', origin: 'auto', groupId },
+          ],
+        }),
+      ],
+      'gruenerator-erinnerungen.json',
+      { type: 'application/json' }
+    );
+    await user.upload(input, file);
+
+    expect(await screen.findByRole('checkbox', { name: 'Kurze Sätze.' })).toBeChecked();
+    expect(screen.queryByText('Immer mit Hashtag #KV.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Leitet die AG Verkehr.')).not.toBeInTheDocument();
+    expect(screen.getByText(/2 Projekt-Einträge wurden ausgelassen/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Importieren' }));
+    await waitFor(() =>
+      expect(imported).toEqual({ entries: [{ kind: 'anweisung', text: 'Kurze Sätze.' }] })
+    );
+  });
+
   it('rejects a file that is not an own export', async () => {
     const { user } = renderDialog();
     await user.click(screen.getByRole('radio', { name: 'Datei' }));

@@ -19,7 +19,8 @@
  * Paths that never reach the persist stage (early handlers, suspends, aborted
  * streams) never write either: the plan is simply never applied.
  *
- * Rolling back: an add is forgotten, a replace gets its previous text back
+ * Rolling back: an add is forgotten while it is still `auto` (one the person
+ * edited meanwhile stays), a replace gets its previous text back
  * (`AppliedChange.previousText`).
  */
 import { type MemoryChange } from '@gruenerator/contracts';
@@ -49,29 +50,49 @@ export const EARLY_APPLY_LIMIT_MS = 3_000;
 
 export interface MemoryReviewDeps {
   review: MemoryReview;
-  /** Shared into a project („Für das Team") — the review then stays out. */
+  /** Shared into a project („Für das Team") or by link — the review then stays out. */
   isSharedThread(threadId: string): Promise<boolean>;
   /** Attach the changes to the saved assistant row; false when it is gone. */
   attachChanges(messageId: string, changes: readonly MemoryChange[]): Promise<boolean>;
-  /** Undo an add whose message could not carry it. */
+  /** Undo an add whose message could not carry it — only while the row is
+   *  still `auto`; one the person edited in the meantime stays. */
   forget(userId: string, id: string): Promise<unknown>;
   /** Undo a replace: put the previous text back (auto rows of the scope only). */
   restore(userId: string, id: string, text: string, groupId: string | null): Promise<unknown>;
 }
 
+/**
+ * Whether other people can read the thread: shared into a project (any
+ * share, read-only too), shared by link (`share_mode`), public, or opened to
+ * named people (`permissions`) — the same set the thread list calls shared.
+ * `messagesController` hands `memoryChanges` to every reader, so a chip with
+ * personal facts must never land in such a thread.
+ */
+export async function isSharedThread(threadId: string): Promise<boolean> {
+  const rows = (await getPostgresInstance().query(
+    `SELECT (
+       EXISTS (
+         SELECT 1 FROM group_content_shares
+         WHERE content_type = 'chat_threads' AND content_id = $1::text
+       )
+       OR EXISTS (
+         SELECT 1 FROM chat_threads
+         WHERE id = $2::uuid AND deleted_at IS NULL
+           AND (
+             COALESCE(share_mode, 'private') <> 'private'
+             OR is_public = true
+             OR COALESCE(permissions, '{}'::jsonb) <> '{}'::jsonb
+           )
+       )
+     ) AS shared`,
+    [threadId, threadId]
+  )) as { shared: boolean }[];
+  return rows[0]?.shared === true;
+}
+
 const defaultDeps: MemoryReviewDeps = {
   review: defaultMemoryReview,
-  async isSharedThread(threadId) {
-    // Any share counts, read-only too: the review never learns from a thread
-    // other people can see or write into.
-    const rows = await getPostgresInstance().query(
-      `SELECT 1 FROM group_content_shares
-       WHERE content_type = 'chat_threads' AND content_id = $1::text
-       LIMIT 1`,
-      [threadId]
-    );
-    return rows.length > 0;
-  },
+  isSharedThread,
   async attachChanges(messageId, changes) {
     // After `finalizeAssistantMessage`, which replaces `tool_results` whole.
     const rows = (await getPostgresInstance().query(
@@ -83,7 +104,7 @@ const defaultDeps: MemoryReviewDeps = {
     )) as { id: string }[];
     return rows.length === 1;
   },
-  forget: (userId, id) => memoryService.remove(userId, id),
+  forget: (userId, id) => memoryService.removeAuto(userId, id),
   restore: (userId, id, text, groupId) => memoryService.replaceAuto(userId, id, text, groupId),
 };
 

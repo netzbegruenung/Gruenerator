@@ -46,6 +46,7 @@ vi.mock('../message-parts/MessageActions', () => ({
 }));
 
 const { AssistantMessage } = await import('./AssistantMessage');
+const { CurrentUserContext } = await import('../../context/CurrentUserContext');
 const { ChatMessageActionsContext } = await import('./chatDensityContext');
 
 const EVIDENCE_MESSAGE =
@@ -113,5 +114,37 @@ describe('AssistantMessage — action row', () => {
   it('leaves them out where the surface turns them off', () => {
     withText(false);
     expect(screen.queryByTestId('message-actions')).toBeNull();
+  });
+});
+
+describe('AssistantMessage — „Vergessen" only for the turn’s author', () => {
+  const CHANGE = { id: 'mem1', kind: 'fakt', text: 'Ist Stadträtin.', action: 'added' };
+  const renderAs = (viewer: string) => {
+    h.message.metadata = { custom: { memoryChanges: [CHANGE] } };
+    h.message.status = { type: 'complete' };
+    h.thread.messages = [
+      { id: 'u1', role: 'user', metadata: { custom: { senderId: 'anna' } } },
+      { id: 'm1', role: 'assistant', metadata: {} },
+    ];
+    return render(
+      <CurrentUserContext.Provider value={viewer}>
+        <AssistantMessage />
+      </CurrentUserContext.Provider>
+    );
+  };
+  afterEach(() => {
+    h.thread.messages = [];
+  });
+
+  it('offers it to the person who sent the turn', () => {
+    renderAs('anna');
+    expect(screen.getByText('Gemerkt: Ist Stadträtin.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Erinnerung vergessen' })).toBeInTheDocument();
+  });
+
+  it('hides it from a teammate reading the same thread (their DELETE would 404)', () => {
+    renderAs('ben');
+    expect(screen.getByText('Gemerkt: Ist Stadträtin.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Erinnerung vergessen' })).toBeNull();
   });
 });
