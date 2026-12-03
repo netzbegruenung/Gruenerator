@@ -23,8 +23,12 @@ export function leadIn<D>(
   ];
 }
 
-/** Slides that show a result and so need a lead-in right before them. */
-export const needsLeadIn = (id: string): boolean => /^(reveal|info)-/.test(id);
+/**
+ * A reveal opens a chapter and needs a lead-in right before it. An `info-`
+ * slide carries on the chapter before it (the comparison after the top
+ * topics), so a second lead-in there would interrupt.
+ */
+export const needsLeadIn = (id: string): boolean => id.startsWith('reveal-');
 export const isLeadIn = (id: string): boolean => /^(quiz|intro)-/.test(id);
 
 export function buildSlidePlan<D>(template: readonly SlideEntry<D>[], data: D): string[] {

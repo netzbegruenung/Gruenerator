@@ -151,10 +151,17 @@ export function LvStory({ data }: { data: LvData }) {
                 detail: `${formatCount(t.count)} Veröffentlichungen · ${formatPercent(t.share)}`,
               }))}
             />
-            {lv.standout && (
-              <Lead>{`Öfter als anderswo: ${topicName(lv.standout.topic)}, mit ${formatPercent(lv.standout.share)} statt ${formatPercent(lv.standout.baselineShare)} im Schnitt aller Landesverbände.`}</Lead>
-            )}
           </>
+        );
+      case 'info-besonders':
+        return (
+          lv.standout && (
+            <>
+              <Eyebrow>Im Vergleich</Eyebrow>
+              <Display>{`${Greens} schreiben öfter über ${topicName(lv.standout.topic)}`}</Display>
+              <Lead>{`${formatPercent(lv.standout.share)} statt ${formatPercent(lv.standout.baselineShare)} im Schnitt aller Landesverbände.`}</Lead>
+            </>
+          )
         );
       case 'quiz-begriff':
         return quiz(id, lv.quizzes.term, `Welches Wort ist typisch für ${greens}?`, wordOption);
