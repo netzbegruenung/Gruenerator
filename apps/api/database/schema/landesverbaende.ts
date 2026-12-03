@@ -1,5 +1,16 @@
+import { type LandesverbandAudience } from '@gruenerator/contracts';
 import { type InferSelectModel } from 'drizzle-orm';
-import { index, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 import { profiles } from './core.js';
 
@@ -13,6 +24,10 @@ export const landesverbaende = pgTable('landesverbaende', {
   country: text('country').notNull(),
   email_domains: text('email_domains').array().notNull().default([]),
   greeting_text: text('greeting_text'),
+  // „Lage im Land" für {{lv:lage}} in den Rezepten; NULL = nicht gepflegt.
+  head_of_government: text('head_of_government'),
+  coalition: text('coalition'),
+  in_state_parliament: boolean('in_state_parliament'),
   created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -66,3 +81,122 @@ export const landesverbandHiddenSkills = pgTable(
 );
 
 export type LandesverbandHiddenSkill = InferSelectModel<typeof landesverbandHiddenSkills>;
+
+// Zitatgeber*innen für {{lv:zitatgeber}} in den Partei-Rezepten des Verbands.
+// Gepflegt von LV-Admins im Einstellungsreiter; nur aktuelle Personen.
+export const landesverbandSpokespeople = pgTable(
+  'landesverband_spokespeople',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    landesverband_id: text('landesverband_id')
+      .notNull()
+      .references(() => landesverbaende.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    role_title: text('role_title').notNull(),
+    note: text('note'),
+    position: integer('position').notNull().default(0),
+    updated_by: uuid('updated_by').references(() => profiles.id, { onDelete: 'set null' }),
+    created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    lvIdx: index('idx_landesverband_spokespeople_lv').on(table.landesverband_id, table.position),
+  })
+);
+
+export type LandesverbandSpokesperson = InferSelectModel<typeof landesverbandSpokespeople>;
+
+// „Vorgaben des Landesverbands" je Rezept: an den Rezeptrumpf angehängt
+// (services/recipes/resolveRecipeBody.ts), auch an persönliche Fassungen.
+export const landesverbandRecipeNotes = pgTable(
+  'landesverband_recipe_notes',
+  {
+    landesverband_id: text('landesverband_id')
+      .notNull()
+      .references(() => landesverbaende.id, { onDelete: 'cascade' }),
+    skill_mention: text('skill_mention').notNull(),
+    note: text('note').notNull(),
+    // 'members' | 'lgs' — siehe landesverbandAudienceSchema
+    audience: text('audience').$type<LandesverbandAudience>().notNull().default('members'),
+    updated_by: uuid('updated_by').references(() => profiles.id, { onDelete: 'set null' }),
+    updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.landesverband_id, table.skill_mention] }),
+  })
+);
+
+export type LandesverbandRecipeNote = InferSelectModel<typeof landesverbandRecipeNotes>;
+
+// Abschnitte eines LV-Rezepts, die der Verband überschrieben hat
+// (services/landesverband/recipeSections.ts). Die Vorlage steht im internen Repo.
+export const landesverbandRecipeSections = pgTable(
+  'landesverband_recipe_sections',
+  {
+    landesverband_id: text('landesverband_id')
+      .notNull()
+      .references(() => landesverbaende.id, { onDelete: 'cascade' }),
+    skill_mention: text('skill_mention').notNull(),
+    section_key: text('section_key').notNull(),
+    body: text('body').notNull(),
+    base_hash: text('base_hash').notNull(),
+    updated_by: uuid('updated_by').references(() => profiles.id, { onDelete: 'set null' }),
+    updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    pk: primaryKey({
+      columns: [table.landesverband_id, table.skill_mention, table.section_key],
+    }),
+  })
+);
+
+export type LandesverbandRecipeSection = InferSelectModel<typeof landesverbandRecipeSections>;
+
+// Jede Änderung eines Abschnitts; `body` NULL = auf die Vorlage zurückgesetzt.
+export const landesverbandRecipeSectionHistory = pgTable(
+  'landesverband_recipe_section_history',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    landesverband_id: text('landesverband_id')
+      .notNull()
+      .references(() => landesverbaende.id, { onDelete: 'cascade' }),
+    skill_mention: text('skill_mention').notNull(),
+    section_key: text('section_key').notNull(),
+    body: text('body'),
+    updated_by: uuid('updated_by').references(() => profiles.id, { onDelete: 'set null' }),
+    created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    recipeIdx: index('idx_landesverband_recipe_section_history_recipe').on(
+      table.landesverband_id,
+      table.skill_mention,
+      table.created_at
+    ),
+  })
+);
+
+export type LandesverbandRecipeSectionHistory = InferSelectModel<
+  typeof landesverbandRecipeSectionHistory
+>;
+
+// Eigene Rezepte (user_text_forms), die ein LV-Admin mit dem ganzen Verband
+// teilt. FKs auf user_text_forms/groups stehen nur in der SQL-Migration.
+export const landesverbandRecipeShares = pgTable(
+  'landesverband_recipe_shares',
+  {
+    landesverband_id: text('landesverband_id')
+      .notNull()
+      .references(() => landesverbaende.id, { onDelete: 'cascade' }),
+    text_form_id: uuid('text_form_id').notNull(),
+    shared_by: uuid('shared_by').references(() => profiles.id, { onDelete: 'set null' }),
+    source_group_id: uuid('source_group_id'),
+    audience: text('audience').$type<LandesverbandAudience>().notNull().default('members'),
+    shared_at: timestamp('shared_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.landesverband_id, table.text_form_id] }),
+    formIdx: index('idx_landesverband_recipe_shares_form').on(table.text_form_id),
+  })
+);
+
+export type LandesverbandRecipeShare = InferSelectModel<typeof landesverbandRecipeShares>;

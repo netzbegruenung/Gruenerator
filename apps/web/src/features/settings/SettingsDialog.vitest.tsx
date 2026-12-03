@@ -33,6 +33,13 @@ describe('visibleSettingsNav', () => {
       'Wolke & Grüne Tools'
     );
   });
+
+  it('führt den Landesverband nur, wenn die Person ihn mitbringt', () => {
+    expect(visibleSettingsNav(false).map((e) => e.value)).not.toContain('landesverband');
+    expect(visibleSettingsNav(false, { landesverband: true }).map((e) => e.value)).toContain(
+      'landesverband'
+    );
+  });
 });
 
 describe('groupSettingsNav', () => {
