@@ -594,3 +594,23 @@ describe('cacheability', () => {
     expect(parsed.success ? null : parsed.error.message).toBeNull();
   });
 });
+
+describe('fixed range', () => {
+  it('bounds the census to the range and reports its first day and length', async () => {
+    selectQueue = [
+      [{ day: '2026-07-30', activeUsers: MIN_GROUP_SIZE }],
+      [{ activeUsers: MIN_GROUP_SIZE }],
+      [row()],
+    ];
+    const stats = await computePlatformUsageStats(30, null, null, {
+      from: '2026-07-24',
+      to: '2026-12-01',
+    });
+
+    expect(stats.since).toBe('2026-07-24');
+    expect(stats.days).toBe(130);
+    const census = boundValues(whereArgs[0]);
+    expect(census).toContain('2026-07-24');
+    expect(census).toContain('2026-12-01');
+  });
+});

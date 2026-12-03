@@ -17,6 +17,8 @@ export function GlobalBridges() {
   // The start page keeps its bottom edge for the composer; the launcher would sit
   // on top of it and of the „Neu erstellen" plus.
   const onStartPage = pathname === '/' || pathname === '/start' || pathname.startsWith('/start/');
+  // Wrapped is a full-screen story whose bottom edge holds its own navigation.
+  const onWrapped = pathname === '/wrapped' || pathname.startsWith('/wrapped/');
 
   useDesktopMenu();
 
@@ -41,7 +43,7 @@ export function GlobalBridges() {
 
   return (
     <Suspense fallback={null}>
-      <FeedbackWidget variant={feedbackButton} showLauncher={!onStartPage} />
+      <FeedbackWidget variant={feedbackButton} showLauncher={!onStartPage && !onWrapped} />
     </Suspense>
   );
 }
