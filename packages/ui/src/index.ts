@@ -226,6 +226,7 @@ export {
 } from './components/multi-step-form';
 export { SelectCard, type SelectCardProps } from './components/select-card';
 export { LiteTooltip, type LiteTooltipProps } from './components/lite-tooltip';
+export { Announcer, announce } from './components/announcer';
 export { Toaster } from './components/sonner';
 export { toast } from 'sonner';
 export { isToastEvent } from './lib/toastEvent';

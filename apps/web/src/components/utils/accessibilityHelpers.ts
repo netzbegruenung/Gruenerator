@@ -3,6 +3,8 @@
  * screen reader support, and ARIA enhancements
  */
 
+import { announce } from '@gruenerator/ui';
+
 /**
  * Element with optional label for ARIA enhancement
  */
@@ -31,16 +33,6 @@ export interface AccessibilityPreferences {
 }
 
 /**
- * Passive screen reader announcements - use existing form-error-announcer
- */
-export const announceToScreenReader = (message: string): void => {
-  const announcer = document.getElementById('form-error-announcer');
-  if (announcer) {
-    announcer.textContent = message;
-  }
-};
-
-/**
  * Set focus on a specific element by ID
  */
 export const setFocus = (elementId: string): void => {
@@ -48,41 +40,6 @@ export const setFocus = (elementId: string): void => {
   if (element) {
     element.focus();
   }
-};
-
-/**
- * Create an aria-live region for announcements
- */
-export const createAriaLiveRegion = (
-  id = 'aria-live-region',
-  ariaLive: 'polite' | 'assertive' = 'polite'
-): HTMLElement => {
-  let region = document.getElementById(id);
-  if (!region) {
-    region = document.createElement('div');
-    region.id = id;
-    region.setAttribute('aria-live', ariaLive);
-    region.setAttribute('aria-atomic', 'true');
-    region.style.position = 'absolute';
-    region.style.width = '1px';
-    region.style.height = '1px';
-    region.style.margin = '-1px';
-    region.style.padding = '0';
-    region.style.overflow = 'hidden';
-    region.style.clip = 'rect(0, 0, 0, 0)';
-    region.style.whiteSpace = 'nowrap';
-    region.style.border = '0';
-    document.body.appendChild(region);
-  }
-  return region;
-};
-
-/**
- * Update an aria-live region with a message
- */
-export const updateAriaLiveRegion = (message: string, id = 'aria-live-region'): void => {
-  const region = createAriaLiveRegion(id);
-  region.textContent = message;
 };
 
 /**
@@ -223,22 +180,14 @@ export const announceFormError = (errorMessage: string, fieldName = ''): void =>
     ? `Fehler in Feld ${fieldName}: ${errorMessage}`
     : `Formularfehler: ${errorMessage}`;
 
-  updateAriaLiveRegion(message, 'form-error-announcer');
-
-  setTimeout(() => {
-    updateAriaLiveRegion('', 'form-error-announcer');
-  }, 3000);
+  announce(message, 'assertive');
 };
 
 /**
  * Success announcement
  */
 export const announceFormSuccess = (message = 'Formular erfolgreich übermittelt'): void => {
-  updateAriaLiveRegion(message, 'form-success-announcer');
-
-  setTimeout(() => {
-    updateAriaLiveRegion('', 'form-success-announcer');
-  }, 3000);
+  announce(message);
 };
 
 /**
