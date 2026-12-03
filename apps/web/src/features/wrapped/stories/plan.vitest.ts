@@ -10,7 +10,7 @@ import { type GeneralData, generalPlan, generalShareCard, personalShareCard } fr
 import { carTrip } from '../format';
 
 import { lvNotebookPath, lvPlan, wordOption } from './lvStory';
-import { buildSlidePlan } from './plan';
+import { buildSlidePlan, isLeadIn, needsLeadIn } from './plan';
 
 const quiz: WrappedQuiz = { kind: 'pick', options: ['a', 'b'], answer: 0 };
 
@@ -44,6 +44,16 @@ const noWorks = {
   ai_images: 0,
   subtitled_videos: 0,
   deep_research: 0,
+};
+
+const meUsage: NonNullable<WrappedMe['usage']> = {
+  since: '2026-07-24',
+  requests: 40,
+  activeDays: 12,
+  busiestDay: null,
+  byFeature: [{ feature: 'chat', requests: 40 }],
+  energyWh: 5,
+  emissionsG: 2,
 };
 
 const me = (over: Partial<WrappedMe> = {}): WrappedMe => ({
@@ -93,7 +103,6 @@ describe('generalPlan', () => {
   it('shows one friendly slide when the person has nothing yet', () => {
     const plan = generalPlan(general({ me: me({ works: noWorks }) }));
     expect(plan).toContain('info-du-leer');
-    expect(plan).not.toContain('intro-du');
     expect(plan).not.toContain('reveal-du-werke');
   });
 
@@ -109,6 +118,55 @@ describe('generalPlan', () => {
     expect(plan).not.toContain('intro-du');
     expect(plan).not.toContain('info-du-leer');
     expect(plan.slice(-2)).toEqual(['share', 'outro']);
+  });
+});
+
+/** Spotify's rhythm: every result slide follows a quiz or a transition slide. */
+function coldOpens(plan: string[]): string[] {
+  return plan.filter((id, i) => needsLeadIn(id) && !isLeadIn(plan[i - 1] ?? ''));
+}
+
+describe('lead-ins', () => {
+  const fullUsage = { ...usage, byFeature: [{ feature: 'chat' as const, requests: 100 }] };
+  const variants: GeneralData[] = [
+    general(),
+    general({ me: null }),
+    general({ me: me({ works: noWorks }) }),
+    general({ me: me({ usage: meUsage, quiz }) }),
+    general({ me: me({ usage: meUsage }) }),
+    general({ me: me({ works: noWorks, usage: meUsage }) }),
+    general({
+      platform: { ...platform, usage: fullUsage, quizzes: { feature: null, energy: quiz } },
+    }),
+  ];
+
+  it('never opens a general reveal cold', () => {
+    for (const data of variants) expect(coldOpens(generalPlan(data))).toEqual([]);
+  });
+
+  it('puts a transition where the quiz is missing, and none where it exists', () => {
+    const withQuiz = generalPlan(general());
+    expect(withQuiz).toContain('quiz-funktion');
+    expect(withQuiz).not.toContain('intro-funktionen');
+    const withoutQuiz = generalPlan(
+      general({ platform: { ...platform, quizzes: { feature: null, energy: null } } })
+    );
+    expect(withoutQuiz).toContain('intro-funktionen');
+  });
+
+  it('never opens an lv reveal cold', () => {
+    const full = {
+      totals: { documents: 10, dated: 8, party: 5, fraktion: 5 },
+      monthly: [{ month: '2026-01', count: 4 }],
+      strongestMonth: null,
+      busiestDay: null,
+      topics: [{ topic: 'klima', count: 3, share: 0.3 }],
+      standout: { topic: 'klima', share: 0.3, baselineShare: 0.1 },
+      terms: [{ term: 'radweg', score: 1 }],
+      persons: [{ name: 'A', count: 3 }],
+      quizzes: { month: null, topic: quiz, term: null },
+    } as unknown as WrappedLv;
+    expect(coldOpens(lvPlan({ lv: full, stories: [] }))).toEqual([]);
   });
 });
 
@@ -151,6 +209,7 @@ describe('lvPlan', () => {
   it('keeps only the chapters that have data', () => {
     expect(lvPlan({ lv, stories: [] })).toEqual([
       'intro',
+      'intro-dokumente',
       'reveal-dokumente',
       'quiz-monat',
       'reveal-verlauf',

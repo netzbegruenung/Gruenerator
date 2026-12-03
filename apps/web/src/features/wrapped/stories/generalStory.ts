@@ -10,7 +10,7 @@ import { formatCount, NOT_A_WORK, SINCE } from '../format';
 import { type QuizModel } from '../quiz/engine';
 import { type ShareCard } from '../share/share-kit';
 
-import { buildSlidePlan, type SlideEntry } from './plan';
+import { buildSlidePlan, leadIn, type SlideEntry } from './plan';
 
 export interface GeneralData {
   index: WrappedIndexResponse;
@@ -29,30 +29,52 @@ const hasUsage = ({ platform }: GeneralData) => platform.usage !== null;
 
 const TEMPLATE: readonly SlideEntry<GeneralData>[] = [
   'intro',
-  { when: ({ platform }) => platform.works.length > 0, slides: ['reveal-werke'] },
-  {
-    when: (d) => hasUsage(d) && d.platform.quizzes.feature !== null,
-    slides: ['quiz-funktion'],
-  },
+  { when: ({ platform }) => platform.works.length > 0, slides: ['intro-werke', 'reveal-werke'] },
   {
     when: (d) => (d.platform.usage?.byFeature.length ?? 0) > 0,
-    slides: ['reveal-funktionen'],
+    slides: [
+      ...leadIn<GeneralData>(
+        'quiz-funktion',
+        (d) => d.platform.quizzes.feature !== null,
+        'intro-funktionen'
+      ),
+      'reveal-funktionen',
+    ],
   },
-  { when: hasUsage, slides: ['reveal-anfragen'] },
   {
-    when: (d) => hasUsage(d) && d.platform.quizzes.energy !== null,
-    slides: ['quiz-strom'],
+    when: hasUsage,
+    slides: [
+      'intro-anfragen',
+      'reveal-anfragen',
+      ...leadIn<GeneralData>(
+        'quiz-strom',
+        (d) => d.platform.quizzes.energy !== null,
+        'intro-fussabdruck'
+      ),
+      'info-fussabdruck',
+    ],
   },
-  { when: hasUsage, slides: ['info-fussabdruck'] },
+  { when: (d) => d.me !== null, slides: ['intro-du'] },
   {
     when: hasPersonalData,
     slides: [
-      'intro-du',
       { when: ({ me }) => me !== null && worksTotal(me.works) > 0, slides: ['reveal-du-werke'] },
-      { when: ({ me }) => me?.quiz != null, slides: ['quiz-du-werkzeug'] },
       {
         when: ({ me }) => me?.usage != null,
-        slides: ['reveal-du-nutzung', 'reveal-du-fussabdruck'],
+        slides: [
+          // Right after "Jetzt bist du dran" a second transition would be one too many.
+          {
+            when: ({ me }) => me !== null && (me.quiz != null || worksTotal(me.works) > 0),
+            slides: leadIn<GeneralData>(
+              'quiz-du-werkzeug',
+              ({ me }) => me?.quiz != null,
+              'intro-du-nutzung'
+            ),
+          },
+          'reveal-du-nutzung',
+          'intro-du-fussabdruck',
+          'reveal-du-fussabdruck',
+        ],
       },
     ],
   },

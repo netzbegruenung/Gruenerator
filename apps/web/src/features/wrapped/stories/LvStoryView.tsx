@@ -20,6 +20,7 @@ import { People } from '../slides/People';
 import { QuizSlide } from '../slides/QuizSlide';
 import { Ranking } from '../slides/Ranking';
 import { ShareSlide } from '../slides/ShareSlide';
+import { Teaser } from '../slides/Teaser';
 import { Words } from '../slides/Words';
 
 import { toQuizModel } from './generalStory';
@@ -74,6 +75,13 @@ export function LvStory({ data }: { data: LvData }) {
             subtitle="Finde es heraus."
           />
         );
+      case 'intro-dokumente':
+        return (
+          <Teaser
+            title={`${lv.name} hatte 2026 einiges zu sagen`}
+            lead="Der Grünerator hat mitgezählt."
+          />
+        );
       case 'reveal-dokumente':
         return (
           <>
@@ -98,6 +106,8 @@ export function LvStory({ data }: { data: LvData }) {
           `In welchem Monat war bei ${lv.name} am meisten los?`,
           monthOption
         );
+      case 'intro-verlauf':
+        return <Teaser title="Manche Monate waren voller als andere" lead="Welcher lag vorn?" />;
       case 'reveal-verlauf':
         return (
           <>
@@ -119,6 +129,13 @@ export function LvStory({ data }: { data: LvData }) {
           `Worüber hat ${lv.name} am meisten geschrieben?`,
           topicOption
         );
+      case 'intro-themen':
+        return (
+          <Teaser
+            title={`${lv.name} hat über vieles geschrieben`}
+            lead="Ein paar Themen kamen immer wieder."
+          />
+        );
       case 'reveal-themen':
         return (
           <>
@@ -132,6 +149,13 @@ export function LvStory({ data }: { data: LvData }) {
             />
           </>
         );
+      case 'intro-besonders':
+        return (
+          <Teaser
+            title="Jeder Landesverband setzt eigene Schwerpunkte"
+            lead={`Und wo liegt der von ${lv.name}?`}
+          />
+        );
       case 'info-besonders':
         return (
           lv.standout && (
@@ -144,6 +168,13 @@ export function LvStory({ data }: { data: LvData }) {
         );
       case 'quiz-begriff':
         return quiz(id, lv.quizzes.term, `Welches Wort ist typisch für ${lv.name}?`, wordOption);
+      case 'intro-begriffe':
+        return (
+          <Teaser
+            title="Manche Wörter fallen hier besonders oft"
+            lead={`Welche sind typisch für ${lv.name}?`}
+          />
+        );
       case 'reveal-begriffe':
         return (
           <>
@@ -151,6 +182,10 @@ export function LvStory({ data }: { data: LvData }) {
             <Words words={lv.terms.slice(0, 10)} />
             <Note>Diese Wörter kommen hier viel öfter vor als in anderen Landesverbänden.</Note>
           </>
+        );
+      case 'intro-koepfe':
+        return (
+          <Teaser title="Ein paar Namen fielen immer wieder" lead="Wer stand im Mittelpunkt?" />
         );
       case 'reveal-koepfe':
         return (

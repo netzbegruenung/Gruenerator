@@ -25,6 +25,7 @@ import { Outro, type OutroLink } from '../slides/Outro';
 import { Display, Eyebrow, Figures, Lead, Note, SinceNote, WorksNote } from '../slides/parts';
 import { QuizSlide } from '../slides/QuizSlide';
 import { ShareSlide } from '../slides/ShareSlide';
+import { Teaser } from '../slides/Teaser';
 
 import {
   energyOption,
@@ -88,6 +89,8 @@ export function GeneralStory({ data }: { data: GeneralData }) {
             subtitle="Erst siehst du, was alle zusammen geschafft haben. Dann bist du dran."
           />
         );
+      case 'intro-werke':
+        return <Teaser title="Im Grünerator war 2026 ganz schön was los" lead="Halt dich fest." />;
       case 'reveal-werke':
         return (
           <>
@@ -116,6 +119,10 @@ export function GeneralStory({ data }: { data: GeneralData }) {
           `Was wurde ${SINCE} am häufigsten genutzt?`,
           featureOption
         );
+      case 'intro-funktionen':
+        return (
+          <Teaser title="Ein Werkzeug war beliebter als alle anderen" lead="Rate mal, welches." />
+        );
       case 'reveal-funktionen':
         return (
           <>
@@ -135,11 +142,15 @@ export function GeneralStory({ data }: { data: GeneralData }) {
             <SinceNote />
           </>
         );
+      case 'intro-anfragen':
+        return (
+          <Teaser title="Seit Juli wurde ganz schön viel gefragt" lead="Rate mal, wie viel." />
+        );
       case 'reveal-anfragen':
         return (
           usage && (
             <>
-              <Eyebrow>Ganz schön viel</Eyebrow>
+              <Eyebrow>Wow</Eyebrow>
               <Figures
                 items={[
                   { value: formatCount(usage.requests), label: 'Anfragen' },
@@ -162,6 +173,13 @@ export function GeneralStory({ data }: { data: GeneralData }) {
           `Wie viel Strom haben alle Anfragen ${SINCE} gebraucht?`,
           energyOption
         );
+      case 'intro-fussabdruck':
+        return (
+          <Teaser
+            title="Jede Anfrage braucht ein bisschen Strom"
+            lead="Was ist da zusammengekommen?"
+          />
+        );
       case 'info-fussabdruck':
         return (
           usage && (
@@ -181,11 +199,15 @@ export function GeneralStory({ data }: { data: GeneralData }) {
         );
       case 'intro-du':
         return (
-          <>
-            <Eyebrow>Jetzt wird’s persönlich</Eyebrow>
-            <Display>{named('Jetzt bist du dran')}</Display>
-            <Lead>Der Grünerator hat mitgezählt.</Lead>
-          </>
+          <Teaser title={named('Jetzt bist du dran')} lead="Mal sehen, was du so gemacht hast." />
+        );
+      case 'intro-du-nutzung':
+        return (
+          <Teaser title="Wie oft warst du eigentlich hier?" lead="Der Grünerator hat mitgezählt." />
+        );
+      case 'intro-du-fussabdruck':
+        return (
+          <Teaser title="Auch deine Anfragen brauchten Strom" lead="Wie viel war es bei dir?" />
         );
       case 'reveal-du-werke':
         return (
