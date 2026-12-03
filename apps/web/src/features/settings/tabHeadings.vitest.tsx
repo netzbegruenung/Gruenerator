@@ -13,7 +13,6 @@ import { server } from '../../test/msw-server';
 
 import AccountTab from './tabs/AccountTab';
 import BackgroundTab from './tabs/BackgroundTab';
-import BriefingTab from './tabs/BriefingTab';
 import ConnectorsTab from './tabs/ConnectorsTab';
 import FriendsTab from './tabs/FriendsTab';
 import GeneralTab from './tabs/GeneralTab';
@@ -40,7 +39,6 @@ const TABS: [string, ComponentType][] = [
   ['hintergrund', BackgroundTab],
   ['personalisierung', InstructionsTab],
   ['rollen', RolesSection],
-  ['tagesbriefing', BriefingTab],
   ['friends', FriendsTab],
   ['datenschutz', PrivacyTab],
   ['nutzung', UsageTab],
