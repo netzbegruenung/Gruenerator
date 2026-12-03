@@ -6,6 +6,8 @@
  */
 import { useState } from 'react';
 
+import { playSound } from '../sound/sounds';
+
 export interface QuizModel {
   question: string;
   options: string[];
@@ -60,6 +62,7 @@ export function useQuizEngine(quiz: QuizModel, onAnswer: (correct: boolean) => v
       select: () => {
         if (answered) return;
         setSelected(index);
+        playSound(index === quiz.answer ? 'correct' : 'wrong');
         onAnswer(index === quiz.answer);
       },
     };

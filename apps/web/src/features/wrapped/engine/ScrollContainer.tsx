@@ -16,6 +16,8 @@ import {
   type ReactNode,
 } from 'react';
 
+import { playSound } from '../sound/sounds';
+
 import { ProgressSegments } from './ProgressSegments';
 import { boundedTarget, isChapterCut, WheelGesture } from './slide-navigation';
 import { type SlideSectionProps } from './SlideSection';
@@ -61,6 +63,8 @@ export function ScrollContainer({ children }: { children: ReactNode }) {
     const target = boundedTarget(from, requested, gates);
     if (target === from) return;
     userMoved.current = true;
+    // Leaving the cover starts the story; every other move is a page turn.
+    playSound(from === 0 ? 'start' : 'whoosh');
     if (!prefersReducedMotion() && isChapterCut(all[from], all[target])) {
       flood.current?.play(surfaceForSlide(all[from]), surfaceForSlide(all[target]), {
         x: window.innerWidth / 2,

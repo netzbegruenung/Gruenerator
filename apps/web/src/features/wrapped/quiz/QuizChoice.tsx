@@ -8,6 +8,7 @@
 import { motion, useReducedMotion } from 'motion/react';
 
 import { ENTER } from '../engine/motion';
+import { playSound } from '../sound/sounds';
 
 import { type QuizOption } from './engine';
 
@@ -32,6 +33,9 @@ export function QuizChoice({ option, answered }: { option: QuizOption; answered:
       className="wr-choice"
       variants={ENTER.rise}
       animate={feedback}
+      onPointerEnter={(event) => {
+        if (!answered && event.pointerType === 'mouse') playSound('hover');
+      }}
       onClick={() => {
         if (!answered) option.select();
       }}
