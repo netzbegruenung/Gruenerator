@@ -81,10 +81,11 @@ function SiteRow({ site, access, botAccount, onCheck, checking }: SiteCardProps)
   const stillAdmin = access !== 'removed';
 
   return (
-    <li className="flex flex-col gap-sm py-3">
-      {/* Icon and text always side by side; on narrow screens the actions
+    <li className="@container flex flex-col gap-sm py-3">
+      {/* Icon and text always side by side; in a narrow row (measured on the row, not the window: the settings pane
+          is only ~480px wide on a 768px tablet) the actions
           wrap below, indented under the text instead of under the icon. */}
-      <div className="grid grid-cols-[30px_minmax(0,1fr)] items-center gap-x-md gap-y-sm sm:grid-cols-[30px_minmax(0,1fr)_auto]">
+      <div className="grid grid-cols-[30px_minmax(0,1fr)] items-center gap-x-md gap-y-sm @xl:grid-cols-[30px_minmax(0,1fr)_auto]">
         <span
           aria-hidden
           className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg bg-primary-100 text-primary-700 dark:bg-primary-950 dark:text-primary-200"
@@ -102,7 +103,7 @@ function SiteRow({ site, access, botAccount, onCheck, checking }: SiteCardProps)
             <AccessLine access={access} />
           </div>
         </div>
-        <div className="col-start-2 flex flex-wrap items-center gap-xs sm:col-start-3">
+        <div className="col-start-2 flex flex-wrap items-center gap-xs @xl:col-start-3">
           <Button asChild variant="outline" size="sm">
             <a href={site.url} target="_blank" rel="noopener noreferrer">
               <HiExternalLink size={12} aria-hidden />
