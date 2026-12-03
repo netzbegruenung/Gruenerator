@@ -1,9 +1,19 @@
 import { getGroupInitials } from '@gruenerator/shared/groups';
-import { Badge, Button, CardGrid, SectionHeader } from '@gruenerator/ui';
+import { Badge, Button, SectionHeader } from '@gruenerator/ui';
 import { memo, useMemo, useState } from 'react';
 import { HiUserGroup } from 'react-icons/hi';
 
+import { getToolTheme } from '../../../config/toolTheme';
 import { useDiscoverPublicGroups, useRequestToJoin } from '../hooks/useGroupRequests';
+
+import { TileCard, type TileTone } from './TileCard';
+
+const FALLBACK_TONE: TileTone = {
+  tile: 'bg-grey-50 dark:bg-grey-800/40',
+  icon: 'text-secondary-600',
+  title: 'text-foreground-heading',
+  desc: 'text-muted-foreground',
+};
 
 interface PublicGroupsSectionProps {
   onSuccessMessage: (msg: string) => void;
@@ -16,6 +26,7 @@ const PublicGroupsSection = memo(
     const requestToJoin = useRequestToJoin();
     const [search, setSearch] = useState('');
     const [pendingId, setPendingId] = useState<string | null>(null);
+    const tone = getToolTheme('projekte') ?? FALLBACK_TONE;
 
     const filtered = useMemo(() => {
       const groups = publicGroups ?? [];
@@ -47,47 +58,43 @@ const PublicGroupsSection = memo(
             Keine öffentlichen Projekte gefunden.
           </p>
         ) : (
-          <CardGrid columns="2">
+          // Dasselbe Raster und dieselbe Kachel wie „Deine Rezepte". Ohne Link:
+          // ein fremdes Projekt hat keine Seite, die man vor dem Beitritt öffnen kann.
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(240px,1fr))] sm:gap-4">
             {filtered.map((group) => {
               const isPending = group.request_status === 'pending';
               const wasDenied = group.request_status === 'denied';
               const isSubmitting = pendingId === group.id && requestToJoin.isPending;
               return (
-                <div
+                <TileCard
                   key={group.id}
-                  className="flex items-center gap-sm rounded-md border border-grey-200 dark:border-grey-700 bg-background p-sm"
-                >
-                  <div className="flex items-center justify-center size-10 rounded-full bg-primary-50 dark:bg-primary-950/20 shrink-0">
-                    <span className="text-sm font-semibold text-primary-600 dark:text-primary-400">
-                      {getGroupInitials(group.name)}
-                    </span>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-foreground truncate m-0">{group.name}</p>
-                    <p className="text-xs text-grey-500 truncate mt-xxs m-0">
-                      {group.member_count} Mitglied{group.member_count === 1 ? '' : 'er'}
-                    </p>
-                  </div>
-                  {isPending ? (
-                    <Badge variant="outline" className="shrink-0">
-                      Anfrage gesendet
-                    </Badge>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="shrink-0"
-                      disabled={isSubmitting}
-                      onClick={() => handleRequest(group.id)}
-                    >
-                      <HiUserGroup className="size-4" />
-                      {wasDenied ? 'Erneut anfragen' : 'Beitritt anfragen'}
-                    </Button>
-                  )}
-                </div>
+                  title={group.name}
+                  tone={tone}
+                  badge={<span className="text-sm font-bold">{getGroupInitials(group.name)}</span>}
+                  meta={[`${group.member_count} Mitglied${group.member_count === 1 ? '' : 'er'}`]}
+                  description={group.description}
+                  action={
+                    isPending ? (
+                      <Badge variant="outline" className="rounded-full">
+                        Anfrage gesendet
+                      </Badge>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="rounded-full border-0 bg-white/80 hover:bg-white dark:bg-white/10 dark:hover:bg-white/20"
+                        disabled={isSubmitting}
+                        onClick={() => handleRequest(group.id)}
+                      >
+                        <HiUserGroup className="size-4" />
+                        {wasDenied ? 'Erneut anfragen' : 'Beitritt anfragen'}
+                      </Button>
+                    )
+                  }
+                />
               );
             })}
-          </CardGrid>
+          </div>
         )}
       </div>
     );
