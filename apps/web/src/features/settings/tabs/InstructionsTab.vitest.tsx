@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { server } from '../../../test/msw-server';
 
-import PersonalizationTab from './PersonalizationTab';
+import InstructionsTab from './InstructionsTab';
 
 import { useAuthStore } from '@/stores/authStore';
 import { renderWithProviders, screen } from '@/test-utils';
@@ -29,9 +29,9 @@ afterEach(() => {
   server.resetHandlers();
 });
 
-describe('PersonalizationTab', () => {
+describe('InstructionsTab', () => {
   it('keeps the save button mounted so focus survives a save', async () => {
-    const { user } = renderWithProviders(<PersonalizationTab />);
+    const { user } = renderWithProviders(<InstructionsTab />);
     const field = await screen.findByRole('textbox', { name: 'Anweisungen' });
     const button = screen.getByRole('button', { name: 'Speichern' });
     // aria-disabled, nicht disabled: ein disabled gewordener Knopf gibt in

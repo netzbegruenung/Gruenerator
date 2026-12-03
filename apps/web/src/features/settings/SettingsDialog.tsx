@@ -31,6 +31,7 @@ import {
 import {
   PiBrain,
   PiEnvelopeSimple,
+  PiIdentificationBadge,
   PiPaintBrushBroad,
   PiRobot,
   PiRocketLaunch,
@@ -101,7 +102,10 @@ const NAV: {
     icon: FiShield,
     group: 'praeferenzen',
   },
-  { value: 'personalisierung', label: 'Personalisierung', icon: FiSliders, group: 'gruenerator' },
+  // Der Schlüssel `personalisierung` bleibt für alte Links; seit der Trennung
+  // von den Rollen steht darunter nur noch das Feld „Anweisungen“.
+  { value: 'personalisierung', label: 'Anweisungen', icon: FiSliders, group: 'gruenerator' },
+  { value: 'rollen', label: 'Rollen', icon: PiIdentificationBadge, group: 'gruenerator' },
   {
     value: 'erinnerungen',
     label: 'Erinnerungen',

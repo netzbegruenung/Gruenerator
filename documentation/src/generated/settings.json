@@ -30,7 +30,11 @@
     },
     {
       "value": "personalisierung",
-      "label": "Personalisierung"
+      "label": "Anweisungen"
+    },
+    {
+      "value": "rollen",
+      "label": "Rollen"
     },
     {
       "value": "erinnerungen",
@@ -170,7 +174,7 @@
       "description": "Wenn du es einschaltest, schreibt dir der Grünerator beim ersten Besuch des Tages eine kurze Übersicht: deine offenen Aufgaben, was los ist, und eine Idee für heute."
     },
     "personalisierung.rollen": {
-      "tab": "personalisierung",
+      "tab": "rollen",
       "title": "Rollen",
       "description": "Deine Ämter und Ebenen — der Grünerator richtet Ansprache und Inhalte danach aus. Anlegen und Ändern am Rechner."
     },
