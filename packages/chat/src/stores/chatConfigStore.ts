@@ -148,6 +148,12 @@ export interface ChatConfig {
     options?: { quality?: 'preview' | 'full' }
   ) => Promise<string | null>;
   /**
+   * Loads the sharepic renderer (canvas editor, fonts) ahead of the first
+   * render. Called as soon as a turn turns out to make a sharepic, so the
+   * cold start overlaps the draft instead of following it. Idempotent. Web only.
+   */
+  preloadSharepicRenderer?: () => void;
+  /**
    * Renders a whole creator sharepic for the model's `check_sharepic` review:
    * one image, a carousel as a numbered contact sheet. Web only.
    */
@@ -426,6 +432,7 @@ interface ChatConfigStore extends ResolvedChatConfig {
   onEditImage?: ChatConfig['onEditImage'];
   onOpenPdfInEditor?: ChatConfig['onOpenPdfInEditor'];
   renderSharepic?: ChatConfig['renderSharepic'];
+  preloadSharepicRenderer?: ChatConfig['preloadSharepicRenderer'];
   renderSharepicSheet?: ChatConfig['renderSharepicSheet'];
   openArtifactShare?: ChatConfig['openArtifactShare'];
   copyArtifactLink?: ChatConfig['copyArtifactLink'];
@@ -578,6 +585,7 @@ export const useChatConfigStore = create<ChatConfigStore>((set, get) => ({
       onEditImage: config?.onEditImage,
       onOpenPdfInEditor: config?.onOpenPdfInEditor,
       renderSharepic: config?.renderSharepic,
+      preloadSharepicRenderer: config?.preloadSharepicRenderer,
       renderSharepicSheet: config?.renderSharepicSheet,
       openArtifactShare: config?.openArtifactShare,
       copyArtifactLink: config?.copyArtifactLink,

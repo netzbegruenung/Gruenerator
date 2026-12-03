@@ -2,6 +2,7 @@ import '../canvasHost';
 import { type PhotoTone } from '@gruenerator/canvas-editor/composer';
 import { getCanvasFormatOrDefault } from '@gruenerator/canvas-editor/formats';
 import {
+  shareCanvasPreviewUrl,
   type SharepicFormat,
   type SharepicSpec,
   type SharepicTextSide,
@@ -15,6 +16,15 @@ const sampleHeight = (format?: SharepicFormat) => {
 };
 /** Share of the picture the text side covers. */
 const SIDE_SHARE = { links: 0.6, rechts: 0.6, unten: 0.62, oben: 0.62 } as const;
+
+/**
+ * The photo tier the tone is read from. The sample is 54px wide, and the bare
+ * source is the original — up to 7.5 MB for a stock file, full size for a live
+ * Unsplash photo — which every chat sharepic downloaded before it could render,
+ * and then the canvas loaded the photo again at its own size.
+ */
+const TONE_SOURCE_WIDTH = 200;
+const toneSource = (src: string): string => shareCanvasPreviewUrl(src, TONE_SOURCE_WIDTH) ?? src;
 
 /** Longest wait for a photo; drafting never blocks longer on a tone. */
 const LOAD_TIMEOUT_MS = 5000;
@@ -115,7 +125,7 @@ export async function primePhotoTones(
     if (cache.has(k) || jobs.has(k)) continue;
     jobs.set(
       k,
-      measure(photoSrc(bg.filename), bg.textSeite, sampleH).then((tone) => {
+      measure(toneSource(photoSrc(bg.filename)), bg.textSeite, sampleH).then((tone) => {
         if (tone) cache.set(k, tone);
       })
     );

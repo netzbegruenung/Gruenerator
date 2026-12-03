@@ -81,7 +81,7 @@ describe('draftSharepic — live Unsplash photos', () => {
     const draft = await draftSharepic('Windkraft ausbauen', 'de-DE', null, [], {});
 
     expect(errors).toEqual([]);
-    expect(unsplash.searchPhotos).toHaveBeenCalledWith('wind turbines', 1, 4, 'portrait');
+    expect(unsplash.searchPhotos).toHaveBeenCalledWith('wind turbines', 1, 4, 'portrait', 4_000);
     expect(prompts[0]).toContain(`- ${LIVE}: wind turbines on a green hill`);
     expect(draft.spec.slides[0]!.background).toMatchObject({ filename: LIVE });
     expect(draft.attributions?.[0]).toMatchObject({ photographer: 'Jane Q. Doe' });
