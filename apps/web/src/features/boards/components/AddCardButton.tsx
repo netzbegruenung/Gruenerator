@@ -76,7 +76,7 @@ export const AddCardButton = memo(function AddCardButton({ onAdd }: AddCardButto
   return (
     <button
       onClick={() => setIsAdding(true)}
-      className="flex items-center gap-xs w-full px-sm py-sm sm:py-xs pb-md text-sm text-grey-500 hover:text-foreground bg-transparent border-none cursor-pointer rounded-b-md transition-colors"
+      className="flex items-center gap-xs w-full px-sm py-sm sm:py-xs pb-md text-sm text-muted-foreground hover:text-foreground bg-transparent border-none cursor-pointer rounded-b-md transition-colors"
     >
       <FiPlus size={14} />
       Karte hinzufügen
