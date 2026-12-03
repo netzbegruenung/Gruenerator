@@ -19,7 +19,15 @@ import {
 } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { memo, type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { FiSearch, FiCheck, FiRefreshCw, FiAlertCircle } from 'react-icons/fi';
+import {
+  FiSearch,
+  FiCheck,
+  FiRefreshCw,
+  FiAlertCircle,
+  FiKey,
+  FiLoader,
+  FiLock,
+} from 'react-icons/fi';
 
 import {
   useMcpServers,
@@ -36,6 +44,7 @@ import {
   connectRegistryConnector,
   createMcpServer,
   deleteMcpServer,
+  detectMcpAuth,
   fetchMcpServers,
   startMcpOAuth,
   testMcpServer,
@@ -201,7 +210,54 @@ interface McpPrefill {
   setupUrl?: string | null;
   /** Existing row that needs Client-ID/Secret — updated in place, not created. */
   serverId?: string | null;
+  /** Registry hit without declared auth: probe the URL and preselect the result. */
+  detect?: boolean;
 }
+
+/** State of the auth probe for the URL in the form. */
+type AuthDetection =
+  | { status: 'idle' }
+  | { status: 'running' }
+  | { status: 'done'; authType: McpAuthType | null; message: string | null };
+
+/** Labels that name the kind of endpoint, not the service. */
+const GENERIC_HOST_LABELS = new Set(['mcp', 'api', 'www', 'ai', 'app', 'server', 'remote']);
+
+/** Name suggestion from the URL: `mcp.linear.app` → „Linear“, `kalender-mcp.…` → „Kalender“. */
+const suggestNameFromUrl = (value: string): string => {
+  let host: string;
+  try {
+    host = new URL(value).hostname;
+  } catch {
+    return '';
+  }
+  const labels = host.split('.').slice(0, -1);
+  const label = labels.find((l) => !GENERIC_HOST_LABELS.has(l)) ?? labels[0] ?? host;
+  const core = label.replace(/^mcp-|-mcp$/g, '') || label;
+  return core.charAt(0).toUpperCase() + core.slice(1);
+};
+
+const isHttpUrl = (value: string): boolean => {
+  try {
+    const { protocol } = new URL(value);
+    return protocol === 'https:' || protocol === 'http:';
+  } catch {
+    return false;
+  }
+};
+
+const AUTH_CHOICES: { value: McpAuthType; label: string }[] = [
+  { value: 'none', label: 'Keine' },
+  { value: 'oauth', label: 'OAuth' },
+  { value: 'bearer', label: 'API-Token' },
+];
+
+/** The status line that stands in for the choice once the probe has answered. */
+const AUTH_SUMMARY: Record<McpAuthType, { icon: typeof FiLock; text: string }> = {
+  none: { icon: FiCheck, text: 'Keine Anmeldung nötig' },
+  oauth: { icon: FiLock, text: 'Anmeldung beim Anbieter (OAuth)' },
+  bearer: { icon: FiKey, text: 'API-Token nötig' },
+};
 
 const McpAddForm = memo(
   ({
@@ -218,13 +274,35 @@ const McpAddForm = memo(
     const update = useUpdateMcpServer();
     const [name, setName] = useState('');
     const [url, setUrl] = useState('');
-    // Manual adds are always tokenless; OAuth is only reached via a prefill from
-    // the directory (providers that need pre-registration).
     const [authType, setAuthType] = useState<McpAuthType>('none');
+    const [token, setToken] = useState('');
     const [clientId, setClientId] = useState('');
     const [clientSecret, setClientSecret] = useState('');
     const [setupUrl, setSetupUrl] = useState<string | null>(null);
     const [serverId, setServerId] = useState<string | null>(null);
+    const [detection, setDetection] = useState<AuthDetection>({ status: 'idle' });
+    // Only the URL is asked first; the rest opens once there is an address.
+    const [revealed, setRevealed] = useState(false);
+    // The choice stays folded behind „Ändern" while the probe's answer stands.
+    const [choosing, setChoosing] = useState(false);
+    // Once the person picks an auth type, a probe answer no longer overrides it.
+    const authTouched = useRef(false);
+    // Only the answer for the URL probed last may land.
+    const probedUrl = useRef<string | null>(null);
+
+    const runDetection = (target: string) => {
+      const candidate = target.trim();
+      if (!isHttpUrl(candidate) || candidate === probedUrl.current) return;
+      probedUrl.current = candidate;
+      setDetection({ status: 'running' });
+      void detectMcpAuth(candidate)
+        .catch(() => ({ authType: null, message: 'Die Anmeldung konnte nicht erkannt werden.' }))
+        .then((result) => {
+          if (probedUrl.current !== candidate) return;
+          setDetection({ status: 'done', ...result });
+          if (result.authType && !authTouched.current) setAuthType(result.authType);
+        });
+    };
 
     // A pick from the discover list fills the form so the user only confirms.
     useEffect(() => {
@@ -237,6 +315,12 @@ const McpAddForm = memo(
         setAuthType(prefill.authType);
         setSetupUrl(prefill.setupUrl ?? null);
         setServerId(prefill.serverId ?? null);
+        authTouched.current = false;
+        probedUrl.current = null;
+        setDetection({ status: 'idle' });
+        setRevealed(true);
+        setChoosing(false);
+        if (prefill.detect) runDetection(prefill.url);
       }
     }, [prefill]);
 
@@ -244,15 +328,34 @@ const McpAddForm = memo(
       setName('');
       setUrl('');
       setAuthType('none');
+      setToken('');
       setClientId('');
       setClientSecret('');
       setSetupUrl(null);
       setServerId(null);
+      setDetection({ status: 'idle' });
+      setRevealed(false);
+      setChoosing(false);
+      authTouched.current = false;
+      probedUrl.current = null;
+    };
+
+    /** Open the rest of the form for a usable URL: suggest a name, probe the auth. */
+    const reveal = () => {
+      if (!isHttpUrl(url.trim())) return;
+      setRevealed(true);
+      if (!name.trim()) setName(suggestNameFromUrl(url.trim()));
+      runDetection(url);
     };
 
     const submit = (e: React.FormEvent) => {
       e.preventDefault();
+      if (!revealed) {
+        reveal();
+        return;
+      }
       if (!name.trim() || !url.trim()) return;
+      if (authType === 'bearer' && !token.trim()) return;
       if (serverId) {
         // The row exists (its AS moved, or it rejected DCR): store the client
         // on it — creating a second one would collide on the unique name.
@@ -280,7 +383,7 @@ const McpAddForm = memo(
           name: name.trim(),
           url: url.trim(),
           authType,
-          token: null,
+          token: authType === 'bearer' ? token.trim() : null,
           oauthClientId: authType === 'oauth' ? clientId.trim() || null : null,
           oauthClientSecret: authType === 'oauth' ? clientSecret.trim() || null : null,
         },
@@ -298,95 +401,241 @@ const McpAddForm = memo(
       );
     };
 
-    return (
-      <form onSubmit={submit} className="flex flex-col gap-sm">
+    // The probe answered with a type and nobody asked to change it: show the
+    // answer, not the question.
+    const showAuthChoice =
+      choosing || !(detection.status === 'done' && detection.authType !== null);
+    const SummaryIcon = AUTH_SUMMARY[authType].icon;
+
+    const oauthClientFields = (
+      <>
+        {redirectUri ? (
+          <code className="text-xs bg-grey-100 dark:bg-grey-800 px-sm py-1 rounded-lg break-all">
+            {redirectUri}
+          </code>
+        ) : (
+          <span className="text-xs text-amber-600 dark:text-amber-400">
+            Die Redirect-URI ist gerade nicht verfügbar — bitte die Seite neu laden.
+          </span>
+        )}
         <div className="flex flex-col sm:flex-row gap-sm">
-          {/* Saving a client onto an existing row sends only the client — name
-              and URL stay as they are, so they are not editable here. */}
           <input
             className={inputClass}
-            aria-label="Name des Servers"
-            placeholder="Name (z. B. Linear)"
-            value={name}
-            readOnly={serverId !== null}
-            onChange={(e) => setName(e.target.value)}
+            placeholder={setupUrl || serverId ? 'Client-ID' : 'Client-ID (optional)'}
+            value={clientId}
+            onChange={(e) => setClientId(e.target.value)}
           />
           <input
             className={inputClass}
-            aria-label="Server-URL"
-            placeholder="Server-URL (https://…/mcp)"
-            value={url}
-            readOnly={serverId !== null}
-            onChange={(e) => setUrl(e.target.value)}
+            type="password"
+            placeholder={setupUrl ? 'Client-Secret' : 'Client-Secret (optional)'}
+            value={clientSecret}
+            onChange={(e) => setClientSecret(e.target.value)}
           />
         </div>
-        {authType === 'oauth' && (
-          <div className="flex flex-col gap-xs">
-            <p className="text-xs text-grey-500 leading-relaxed">
-              {setupUrl ? (
-                <>
-                  Dieser Anbieter erfordert eine eigene App. 1) Im{' '}
-                  <a
-                    href={setupUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 underline"
-                  >
-                    Entwickler-Portal
-                  </a>{' '}
-                  eine App anlegen, 2) untenstehende Redirect-URI dort eintragen, 3) Client-ID +
-                  Secret hier einfügen und speichern, dann „Autorisieren“.
-                </>
-              ) : (
-                'Meist genügt „Autorisieren“ (dynamische Registrierung). Für Anbieter ohne DCR eine App mit dieser Redirect-URI anlegen und Client-ID/Secret eintragen:'
+      </>
+    );
+
+    return (
+      <form onSubmit={submit} className="flex flex-col gap-sm">
+        {/* Saving a client onto an existing row sends only the client — name
+            and URL stay as they are, so they are not editable here. */}
+        <div className="flex gap-sm">
+          <div className="relative flex-1">
+            <input
+              className={cn(inputClass, 'pr-10')}
+              type="url"
+              inputMode="url"
+              aria-label="Server-URL"
+              placeholder="https://…/mcp"
+              value={url}
+              readOnly={serverId !== null}
+              onChange={(e) => setUrl(e.target.value)}
+              onBlur={() => serverId === null && !setupUrl && reveal()}
+            />
+            {/* Status only — the line under „Anmeldung" says it for screen readers. */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
+            >
+              {detection.status === 'running' && (
+                <FiLoader className="w-4 h-4 text-grey-400 animate-spin motion-reduce:animate-none" />
               )}
-            </p>
-            {redirectUri ? (
-              <code className="text-xs bg-grey-100 dark:bg-grey-800 px-sm py-1 rounded-lg break-all">
-                {redirectUri}
-              </code>
-            ) : (
-              <span className="text-xs text-amber-600 dark:text-amber-400">
-                Die Redirect-URI ist gerade nicht verfügbar — bitte die Seite neu laden.
-              </span>
-            )}
-            <div className="flex flex-col sm:flex-row gap-sm">
-              <input
-                className={inputClass}
-                placeholder={setupUrl || serverId ? 'Client-ID' : 'Client-ID (optional)'}
-                value={clientId}
-                onChange={(e) => setClientId(e.target.value)}
-              />
-              <input
-                className={inputClass}
-                type="password"
-                placeholder={setupUrl ? 'Client-Secret' : 'Client-Secret (optional)'}
-                value={clientSecret}
-                onChange={(e) => setClientSecret(e.target.value)}
-              />
+              {detection.status === 'done' && detection.authType !== null && (
+                <FiCheck className={cn('w-4 h-4', okTextClass)} />
+              )}
+              {detection.status === 'done' && detection.authType === null && (
+                <FiAlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+              )}
+            </span>
+          </div>
+          {!revealed && (
+            <button
+              type="submit"
+              disabled={!isHttpUrl(url.trim())}
+              className={cn(secondaryBtnClass, 'flex-none disabled:opacity-50')}
+            >
+              Weiter
+            </button>
+          )}
+        </div>
+        <div
+          className={cn(
+            'grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none',
+            revealed ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+          )}
+          inert={!revealed}
+        >
+          <div className="overflow-hidden">
+            <div className="flex flex-col gap-md pt-xs">
+              <label className="flex flex-col gap-1">
+                <span className="text-xs font-medium text-grey-600 dark:text-grey-400">Name</span>
+                <input
+                  className={inputClass}
+                  aria-label="Name des Servers"
+                  placeholder="z. B. Linear"
+                  value={name}
+                  readOnly={serverId !== null}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </label>
+              {/* A row waiting for its client and a provider that needs a
+                  hand-registered app are OAuth by definition — no choice there. */}
+              {serverId === null && !setupUrl && (
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs font-medium text-grey-600 dark:text-grey-400">
+                    Anmeldung
+                  </span>
+                  <div aria-live="polite">
+                    {detection.status === 'running' ? (
+                      <p className="m-0 inline-flex items-center gap-2 text-sm text-grey-600 dark:text-grey-400">
+                        <FiLoader
+                          aria-hidden="true"
+                          className="w-4 h-4 animate-spin motion-reduce:animate-none"
+                        />
+                        Wird geprüft …
+                      </p>
+                    ) : showAuthChoice ? (
+                      <fieldset className="m-0 flex flex-col gap-xs border-0 p-0">
+                        <legend className="sr-only">Anmeldung wählen</legend>
+                        {detection.status === 'done' &&
+                          detection.authType === null &&
+                          detection.message && (
+                            <p className="m-0 text-xs text-amber-700 dark:text-amber-400">
+                              Nicht erkannt: {detection.message} Wähle die Anmeldung selbst.
+                            </p>
+                          )}
+                        <div className="inline-flex self-start rounded-xl border border-grey-200 dark:border-grey-700 p-0.5">
+                          {AUTH_CHOICES.map((choice) => (
+                            <label
+                              key={choice.value}
+                              className={cn(
+                                'px-md py-1.5 rounded-lg text-sm cursor-pointer transition-colors',
+                                'has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary-500',
+                                authType === choice.value
+                                  ? 'bg-primary-600 text-white dark:bg-primary-500'
+                                  : 'text-foreground hover:bg-grey-100 dark:hover:bg-grey-800'
+                              )}
+                            >
+                              <input
+                                type="radio"
+                                name="mcp-auth-type"
+                                value={choice.value}
+                                checked={authType === choice.value}
+                                onChange={() => {
+                                  authTouched.current = true;
+                                  setAuthType(choice.value);
+                                }}
+                                className="sr-only"
+                              />
+                              {choice.label}
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+                    ) : (
+                      <p className="m-0 flex items-center gap-2 text-sm text-foreground">
+                        <SummaryIcon
+                          aria-hidden="true"
+                          className={cn('w-4 h-4 flex-none', okTextClass)}
+                        />
+                        <span>{AUTH_SUMMARY[authType].text}</span>
+                        <button
+                          type="button"
+                          onClick={() => setChoosing(true)}
+                          className="ml-auto text-sm text-primary-700 dark:text-primary-400 underline-offset-2 hover:underline cursor-pointer bg-transparent border-0 p-0"
+                        >
+                          Ändern
+                        </button>
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+              {authType === 'bearer' && (
+                <input
+                  className={inputClass}
+                  type="password"
+                  autoComplete="off"
+                  aria-label="Dein API-Token"
+                  placeholder="API-Token einfügen"
+                  value={token}
+                  onChange={(e) => setToken(e.target.value)}
+                />
+              )}
+              {authType === 'oauth' && (
+                <div className="flex flex-col gap-xs">
+                  <p className="m-0 text-xs text-grey-600 dark:text-grey-400 leading-relaxed">
+                    {setupUrl ? (
+                      <>
+                        Dieser Anbieter erfordert eine eigene App. 1) Im{' '}
+                        <a
+                          href={setupUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 underline"
+                        >
+                          Entwickler-Portal
+                        </a>{' '}
+                        eine App anlegen, 2) untenstehende Redirect-URI dort eintragen, 3) Client-ID
+                        + Secret hier einfügen und speichern, dann „Autorisieren“.
+                      </>
+                    ) : serverId ? (
+                      'Dieser Anbieter verlangt eine eigene App: dort diese Redirect-URI eintragen, dann Client-ID und Secret hier speichern.'
+                    ) : (
+                      'Nach dem Hinzufügen meldest du dich über „Autorisieren“ beim Anbieter an.'
+                    )}
+                  </p>
+                  {/* Client-ID/Secret only when the provider needs its own app —
+                      known up front (setupUrl) or after „Autorisieren" hit
+                      dcr_rejected (serverId). Never offered speculatively. */}
+                  {(setupUrl || serverId) && oauthClientFields}
+                </div>
+              )}
+              <button
+                type="submit"
+                disabled={
+                  create.isPending ||
+                  update.isPending ||
+                  !name.trim() ||
+                  !url.trim() ||
+                  (authType === 'bearer' && !token.trim()) ||
+                  // Without a Client-ID the update would wipe the stored client.
+                  (serverId !== null && !clientId.trim())
+                }
+                className={cn(secondaryBtnClass, 'self-start disabled:opacity-50')}
+              >
+                {serverId
+                  ? update.isPending
+                    ? 'Speichere…'
+                    : 'Client speichern'
+                  : create.isPending
+                    ? 'Füge hinzu…'
+                    : 'MCP-Server hinzufügen'}
+              </button>
             </div>
           </div>
-        )}
-        <button
-          type="submit"
-          disabled={
-            create.isPending ||
-            update.isPending ||
-            !name.trim() ||
-            !url.trim() ||
-            // Without a Client-ID the update would wipe the stored client.
-            (serverId !== null && !clientId.trim())
-          }
-          className={cn(secondaryBtnClass, 'self-start disabled:opacity-50')}
-        >
-          {serverId
-            ? update.isPending
-              ? 'Speichere…'
-              : 'Client speichern'
-            : create.isPending
-              ? 'Füge hinzu…'
-              : 'MCP-Server hinzufügen'}
-        </button>
+        </div>
       </form>
     );
   }
@@ -1251,10 +1500,10 @@ const McpSection = memo(({ onSuccess, onError, afterConnected }: McpSectionProps
     openKeyDialog(entry);
   };
 
-  // Registry hits have no declared auth — prefill the add-form so the user picks
-  // the auth type (and can eyeball the URL) instead of us guessing bearer/OAuth.
+  // Registry hits declare no auth: probe the URL and preselect the answer. OAuth
+  // stands until then — „Autorisieren“ flips an open server to 'none' itself.
   const handlePickExternal = (entry: McpRegistryEntry) => {
-    setPrefill({ name: entry.title, url: entry.url, authType: 'none' });
+    setPrefill({ name: entry.title, url: entry.url, authType: 'oauth', detect: true });
     requestAnimationFrame(() =>
       addFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     );
