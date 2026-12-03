@@ -28,7 +28,7 @@ describe('pickLeaderQuiz', () => {
   it('offers four distinct options with the leader at the answer index', () => {
     const quiz = pickLeaderQuiz(ranked, 'seed');
     expect(quiz?.kind).toBe('pick');
-    expect(new Set(quiz?.options).size).toBe(4);
+    expect(new Set<unknown>(quiz?.options).size).toBe(4);
     expect(quiz?.options[quiz.answer]).toBe('a');
   });
 
@@ -161,7 +161,7 @@ describe('dev fixture', () => {
     for (const story of DEV_LV_STORIES) {
       expect(wrappedLvSchema.safeParse(story).success).toBe(true);
       const month = story.quizzes.month;
-      expect(month && new Set(month.options).size).toBe(4);
+      expect(month && new Set<unknown>(month.options).size).toBe(4);
     }
   });
 });
