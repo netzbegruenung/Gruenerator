@@ -89,11 +89,6 @@ function lv(
     standout: { topic: 'mobilitaet', share: 0.22, baselineShare: 0.14 },
     terms: terms.map((word, i) => ({ word, count: 40 - i * 4, lift: 6 - i * 0.5 })),
     persons: persons.map((person, i) => ({ person, count: 30 - i * 5 })),
-    formats: [
-      { label: 'Pressemitteilung', count: Math.round(dated * 0.7) },
-      { label: 'Beschluss', count: Math.round(dated * 0.2) },
-      { label: 'Wahlprüfstein', count: Math.round(dated * 0.1) },
-    ],
     quizzes: {
       month: {
         kind: 'pick',

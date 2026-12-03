@@ -145,20 +145,6 @@ export function LvStory({ data }: { data: LvData }) {
             <Note>Am häufigsten genannt. Die Zahl sagt, in wie vielen Dokumenten.</Note>
           </>
         );
-      case 'reveal-formate':
-        return (
-          <>
-            <Display>Die Formate</Display>
-            <Bars
-              label="Häufigste Formate"
-              items={lv.formats.slice(0, 5).map((f) => ({
-                label: f.label,
-                value: f.count,
-                display: formatCount(f.count),
-              }))}
-            />
-          </>
-        );
       case 'share':
         return (
           <ShareSlide

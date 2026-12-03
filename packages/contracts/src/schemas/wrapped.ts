@@ -114,7 +114,6 @@ export const wrappedLvSchema = z.object({
   /** Words typical of this LV against all others. */
   terms: z.array(z.object({ word: z.string(), count: countSchema, lift: z.number() })),
   persons: z.array(z.object({ person: z.string(), count: countSchema })),
-  formats: z.array(z.object({ label: z.string(), count: countSchema })),
   quizzes: z.object({
     month: wrappedQuizSchema.nullable(),
     topic: wrappedQuizSchema.nullable(),
@@ -124,7 +123,7 @@ export const wrappedLvSchema = z.object({
 export type WrappedLv = z.infer<typeof wrappedLvSchema>;
 
 /** The sections a compute run may blank for one LV (`berlin:persons`). */
-export const wrappedOmitSectionSchema = z.enum(['persons', 'terms', 'topics', 'formats']);
+export const wrappedOmitSectionSchema = z.enum(['persons', 'terms', 'topics']);
 export type WrappedOmitSection = z.infer<typeof wrappedOmitSectionSchema>;
 
 // ── Personal ────────────────────────────────────────────────────────────────
@@ -182,9 +181,7 @@ export const wrappedComputeBodySchema = z.object({
   lv: landesverbandIdSchema.optional(),
   /** `<lvId>:<section>`, blanked before writing. */
   omit: z
-    .array(
-      z.string().regex(/^[a-z-]+:(persons|terms|topics|formats)$/, 'expected <lvId>:<section>')
-    )
+    .array(z.string().regex(/^[a-z-]+:(persons|terms|topics)$/, 'expected <lvId>:<section>'))
     .max(50)
     .optional(),
 });

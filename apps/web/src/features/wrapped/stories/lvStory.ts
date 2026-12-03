@@ -45,7 +45,6 @@ const TEMPLATE: readonly SlideEntry<LvData>[] = [
     ],
   },
   { when: ({ lv }) => lv.persons.length > 0, slides: ['reveal-koepfe'] },
-  { when: ({ lv }) => lv.formats.length > 0, slides: ['reveal-formate'] },
   'share',
   'outro',
 ];
