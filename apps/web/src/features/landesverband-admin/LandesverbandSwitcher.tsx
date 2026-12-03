@@ -16,7 +16,10 @@ export default function LandesverbandSwitcher({ currentLvId }: { currentLvId: st
   if (!scopes || scopes.length <= 1) return null;
 
   return (
-    <Select value={currentLvId} onValueChange={(lvId) => navigate(`/admin/landesverband/${lvId}`)}>
+    <Select
+      value={currentLvId}
+      onValueChange={(lvId) => navigate(`/admin/landesverband/${lvId}/nutzer`)}
+    >
       <SelectTrigger className="w-full" aria-label="Landesverband wechseln">
         <SelectValue placeholder="Landesverband wählen" />
       </SelectTrigger>

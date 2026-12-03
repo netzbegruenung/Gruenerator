@@ -1,9 +1,10 @@
 /**
  * useLandesverbandAdminTyped — typed ts-rest client wrappers for the
- * Landesverband-Admin self-service surface (greeting, LV-scoped Rezepte
+ * Landesverband-Admin self-service surface (LV-scoped Rezepte
  * visibility, own member list, own scopes).
  */
 import {
+  type LandesverbandAudience,
   type LandesverbandSituation,
   type LandesverbandSpokespersonInput,
 } from '@gruenerator/contracts';
@@ -28,20 +29,6 @@ export async function fetchLandesverbandDetail(landesverbandId: string) {
     throw new ApiError(result.status, `Failed to fetch Landesverband (HTTP ${result.status})`);
   }
   return result.body.data;
-}
-
-export async function updateLandesverbandGreeting(
-  landesverbandId: string,
-  greetingText: string | null
-): Promise<void> {
-  const client = getContractsClient();
-  const result = await client.landesverbandAdmin.updateGreeting({
-    params: { landesverbandId },
-    body: { greetingText },
-  });
-  if (result.status !== 200) {
-    throw new ApiError(result.status, `Failed to update greeting (HTTP ${result.status})`);
-  }
 }
 
 export async function fetchLandesverbandSkills(landesverbandId: string) {
@@ -125,11 +112,12 @@ export async function replaceLandesverbandSpokespeople(
 export async function setLandesverbandRecipeNote(
   landesverbandId: string,
   mention: string,
-  note: string | null
+  note: string | null,
+  audience: LandesverbandAudience
 ): Promise<void> {
   const result = await getContractsClient().landesverbandAdmin.setRecipeNote({
     params: { landesverbandId, mention },
-    body: { note },
+    body: { note, audience },
   });
   assertOk(result.status, 'Failed to update recipe note');
 }
@@ -146,11 +134,12 @@ export async function fetchLandesverbandRecipeShares(landesverbandId: string) {
 
 export async function addLandesverbandRecipeShare(
   landesverbandId: string,
-  textFormId: string
+  textFormId: string,
+  audience: LandesverbandAudience
 ): Promise<void> {
   const result = await getContractsClient().landesverbandAdmin.addRecipeShare({
     params: { landesverbandId },
-    body: { textFormId },
+    body: { textFormId, audience },
   });
   assertOk(result.status, 'Failed to share recipe');
 }

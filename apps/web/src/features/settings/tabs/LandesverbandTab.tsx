@@ -11,12 +11,14 @@
  * Person ausdrücklich LV-Admin ist (SettingsDialog, `onlyWith: 'landesverband'`).
  */
 import { useUserLandesverbaende } from '@gruenerator/chat';
+import { useUserProfileStore } from '@gruenerator/chat/stores';
 import {
+  type LandesverbandAudience,
   type LandesverbandShareCandidate,
   type LandesverbandSpokespersonInput,
   LANDESVERBAND_RECIPE_NOTE_MAX,
 } from '@gruenerator/contracts';
-import { getLandesverbandHubsByIds } from '@gruenerator/shared/agents';
+import { getLandesverbandHubsByIds, landesverbandIdsForRoles } from '@gruenerator/shared/agents';
 import { landesverbandHubHref } from '@gruenerator/shared/marketplace';
 import { Button, Input, Switch, Textarea } from '@gruenerator/ui';
 import { useState, type ReactNode } from 'react';
@@ -43,6 +45,7 @@ import {
   useUpdateLandesverbandSituation,
 } from '@/features/landesverband-admin/hooks/useLandesverbandAdmin';
 import { getNotebookById } from '@/features/notebook/config/notebooksConfig';
+import { useSetUserDefault, useUserDefault } from '@/features/user-defaults/userDefaultsQueries';
 
 /** Die Landesverbände, die diese Person ausdrücklich verwaltet — ohne den
  * „alle"-Zugriff der Instanz-Admins, der hier nur Rauschen wäre. */
@@ -144,7 +147,48 @@ function QuickAccess({ lvIds }: { lvIds: readonly string[] }) {
           onClick={() => goTo(landesverbandHubHref(hub.slug))}
         />
       </div>
+      <SidebarShortcutRow lvId={hub.lvId} />
     </SettingsSection>
+  );
+}
+
+/**
+ * Derselbe Schalter wie auf der Rollenkarte: er setzt `showInSidebar` an den
+ * Rollen, die diesem Verband zugeteilt sind. Sichtbar heißt „mindestens eine
+ * dieser Rollen zeigt ihn"; Standard ist „anzeigen", dann bleibt das Feld weg.
+ */
+function SidebarShortcutRow({ lvId }: { lvId: string }) {
+  const locale = useUserProfileStore((s) => s.locale);
+  const { value: roles } = useUserDefault('profile', 'roles');
+  const setRoles = useSetUserDefault<'profile', 'roles'>();
+  const all = roles ?? [];
+  const forLv = (role: (typeof all)[number]) =>
+    landesverbandIdsForRoles([role], locale).includes(lvId);
+  if (!all.some(forLv)) return null;
+  const shown = all.some((role) => forLv(role) && role.showInSidebar !== false);
+
+  return (
+    <SettingsRowLayout
+      title="In der Seitenleiste"
+      description="Eintrag mit Notebook, Projekt und Rezepten in der linken Leiste."
+    >
+      <Switch
+        aria-label="Landesverband in der Seitenleiste zeigen"
+        checked={shown}
+        disabled={setRoles.isPending}
+        onCheckedChange={(show) =>
+          setRoles.mutate({
+            generator: 'profile',
+            key: 'roles',
+            value: all.map((role) => {
+              if (!forLv(role)) return role;
+              const { showInSidebar: _previous, ...rest } = role;
+              return show ? rest : { ...rest, showInSidebar: false };
+            }),
+          })
+        }
+      />
+    </SettingsRowLayout>
   );
 }
 
@@ -315,18 +359,62 @@ function SituationSection({ lvId }: { lvId: string }) {
 
 // ─── Rezepte: Vorgaben und Sichtbarkeit ─────────────────────────────────────
 
+const AUDIENCE_LABEL: Record<LandesverbandAudience, string> = {
+  members: 'Alle im Landesverband',
+  lgs: 'Nur Landesgeschäftsstelle',
+};
+
+/** Reichweite einer Vorgabe oder Freigabe. „Landesgeschäftsstelle" heißt: aktiv
+ * im LV-Projekt — automatisch nur mit LGS-Rolle und bestätigter LV-Mail. */
+function AudienceSelect({
+  value,
+  onChange,
+  label,
+  disabled,
+}: {
+  value: LandesverbandAudience;
+  onChange: (audience: LandesverbandAudience) => void;
+  label: string;
+  disabled?: boolean;
+}) {
+  return (
+    <select
+      aria-label={label}
+      className="h-8 rounded-md border border-grey-300 bg-background px-2 text-xs dark:border-grey-700"
+      value={value}
+      disabled={disabled}
+      onChange={(e) => onChange(e.target.value as LandesverbandAudience)}
+    >
+      {(Object.keys(AUDIENCE_LABEL) as LandesverbandAudience[]).map((key) => (
+        <option key={key} value={key}>
+          {AUDIENCE_LABEL[key]}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 function RecipeRow({ lvId, skill }: { lvId: string; skill: LandesverbandSkillEntry }) {
   const setNote = useSetLandesverbandRecipeNote(lvId);
   const setHidden = useSetLandesverbandSkillHidden(lvId);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState(skill.lvNote ?? '');
+  const [audience, setAudience] = useState<LandesverbandAudience>(
+    skill.lvNoteAudience ?? 'members'
+  );
   const panelId = `lv-note-${skill.mention}`;
 
   return (
     <SettingsListRow
       mark={initials(skill.title)}
       name={skill.title}
-      meta={skill.lvNote ? 'Mit Vorgaben des Landesverbands' : `@${skill.mention}`}
+      meta={
+        skill.lvNote
+          ? skill.lvNoteAudience === 'lgs'
+            ? 'Mit Vorgaben · nur Landesgeschäftsstelle'
+            : 'Mit Vorgaben des Landesverbands'
+          : `@${skill.mention}`
+      }
       badge={skill.hiddenForLv ? { label: 'Ausgeblendet', tone: 'neutral' } : undefined}
       actions={
         <>
@@ -357,7 +445,7 @@ function RecipeRow({ lvId, skill }: { lvId: string; skill: LandesverbandSkillEnt
           onSubmit={(event) => {
             event.preventDefault();
             setNote.mutate(
-              { mention: skill.mention, note: text.trim() || null },
+              { mention: skill.mention, note: text.trim() || null, audience },
               { onSuccess: () => setOpen(false) }
             );
           }}
@@ -377,6 +465,7 @@ function RecipeRow({ lvId, skill }: { lvId: string; skill: LandesverbandSkillEnt
             <Button type="submit" size="sm" disabled={setNote.isPending}>
               Speichern
             </Button>
+            <AudienceSelect label="Vorgaben gelten für" value={audience} onChange={setAudience} />
             <span className="text-xs text-grey-500">
               {text.length} / {LANDESVERBAND_RECIPE_NOTE_MAX.toLocaleString('de-DE')}
             </span>
@@ -444,6 +533,7 @@ function SharesSection({ lvId, lvName }: { lvId: string; lvName: string }) {
   const { data, isPending, isError } = useLandesverbandRecipeShares(lvId);
   const toggle = useToggleLandesverbandRecipeShare(lvId);
   const [picking, setPicking] = useState(false);
+  const [pickAudience, setPickAudience] = useState<LandesverbandAudience>('members');
   const shared = data?.shared ?? [];
   const sharedIds = new Set(shared.map((s) => s.textFormId));
   const candidates = (data?.candidates ?? []).filter((c) => !sharedIds.has(c.textFormId));
@@ -451,7 +541,7 @@ function SharesSection({ lvId, lvName }: { lvId: string; lvName: string }) {
   return (
     <SettingsSection
       title={`Für ganz ${lvName} geteilt`}
-      description="Eigene Rezepte oder Rezepte aus Projekten, die du verwaltest. Alle im Landesverband sehen und nutzen sie."
+      description="Eigene Rezepte oder Rezepte aus Projekten, die du verwaltest — für alle im Landesverband oder nur für die Landesgeschäftsstelle."
       aside={
         <Button variant="outline" size="sm" onClick={() => setPicking(!picking)}>
           {picking ? 'Fertig' : 'Hinzufügen'}
@@ -474,24 +564,37 @@ function SharesSection({ lvId, lvName }: { lvId: string; lvName: string }) {
                 : (item.ownerName ?? `@${item.mention}`)
             }
             actions={
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={toggle.isPending}
-                onClick={() => toggle.mutate({ textFormId: item.textFormId, shared: false })}
-                aria-label={`Freigabe von ${item.title} zurücknehmen`}
-              >
-                Entfernen
-              </Button>
+              <>
+                <AudienceSelect
+                  label={`${item.title} geteilt mit`}
+                  value={item.audience}
+                  disabled={toggle.isPending}
+                  onChange={(next) =>
+                    toggle.mutate({ textFormId: item.textFormId, audience: next })
+                  }
+                />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={toggle.isPending}
+                  onClick={() => toggle.mutate({ textFormId: item.textFormId, audience: null })}
+                  aria-label={`Freigabe von ${item.title} zurücknehmen`}
+                >
+                  Entfernen
+                </Button>
+              </>
             }
           />
         ))}
       </SettingsList>
       {picking && (
         <div className="py-3">
-          <p className="m-0 pb-xs text-xs font-medium text-grey-600 dark:text-grey-400">
-            Teilbare Rezepte
-          </p>
+          <div className="flex items-center justify-between gap-xs pb-xs">
+            <p className="m-0 text-xs font-medium text-grey-600 dark:text-grey-400">
+              Teilbare Rezepte
+            </p>
+            <AudienceSelect label="Teilen mit" value={pickAudience} onChange={setPickAudience} />
+          </div>
           <SettingsList isEmpty={candidates.length === 0} empty="Nichts weiter zum Teilen.">
             {candidates.map((c) => (
               <SettingsListRow
@@ -504,7 +607,9 @@ function SharesSection({ lvId, lvName }: { lvId: string; lvName: string }) {
                     variant="outline"
                     size="sm"
                     disabled={c.isPrivate || toggle.isPending}
-                    onClick={() => toggle.mutate({ textFormId: c.textFormId, shared: true })}
+                    onClick={() =>
+                      toggle.mutate({ textFormId: c.textFormId, audience: pickAudience })
+                    }
                   >
                     Teilen
                   </Button>
