@@ -10,6 +10,7 @@
 import { type NotebookSourceRef } from '@gruenerator/contracts';
 
 import { type PersistedStep } from '../../services/agenticLoop/types.js';
+import { TEMPORARY_THREAD_TITLE } from '../../services/temporaryThread.js';
 import { parseRecordedOffer } from '../../services/artifactOffer.js';
 import { type ThreadCloudFiles, NO_CLOUD_FILES } from '../../services/threadCloudFiles.js';
 import {
@@ -49,6 +50,8 @@ export interface FakeThread {
   mentionRefs: ThreadMentionRefs | null;
   customSystemPrompt: string | null;
   customEnabledTools: Record<string, boolean> | null;
+  /** Mirrors `chat_threads.is_temporary` („Temporärer Chat"). */
+  isTemporary: boolean;
 }
 
 export interface FakeMessage {
@@ -142,7 +145,8 @@ export async function createThread(
   userId: string,
   agentId: string,
   title?: string,
-  threadType?: 'chat' | 'search' | 'notebook'
+  threadType?: 'chat' | 'search' | 'notebook',
+  options?: { temporary?: boolean }
 ): Promise<{
   id: string;
   user_id: string;
@@ -154,11 +158,12 @@ export async function createThread(
   // A fresh id per call is load-bearing: fixed ids make thread-reap and
   // sameThread assertions structurally unable to fail.
   const id = crypto.randomUUID();
+  const storedTitle = options?.temporary ? TEMPORARY_THREAD_TITLE : title || null;
   threads.set(id, {
     id,
     userId,
     agentId,
-    title: title || null,
+    title: storedTitle,
     threadType: threadType || 'chat',
     slugSuffix: crypto.randomUUID(),
     lastMcpServerId: null,
@@ -168,12 +173,13 @@ export async function createThread(
     mentionRefs: null,
     customSystemPrompt: null,
     customEnabledTools: null,
+    isTemporary: options?.temporary === true,
   });
   return {
     id,
     user_id: userId,
     agent_id: agentId,
-    title: title || null,
+    title: storedTitle,
     thread_type: threadType || 'chat',
     slug_suffix: threads.get(id)?.slugSuffix ?? null,
   };
@@ -199,8 +205,14 @@ export async function ensureDocChatThread(
     mentionRefs: null,
     customSystemPrompt: null,
     customEnabledTools: null,
+    isTemporary: false,
   });
   return { id };
+}
+
+export async function isThreadTemporary(threadId: string): Promise<boolean> {
+  threadReads.push({ read: 'isThreadTemporary', threadId });
+  return threads.get(threadId)?.isTemporary === true;
 }
 
 export async function createMessage(

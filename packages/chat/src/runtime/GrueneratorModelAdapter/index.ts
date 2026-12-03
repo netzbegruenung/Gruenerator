@@ -896,6 +896,7 @@ export function createGrueneratorModelAdapter(
         injectedCurrentCanvas,
         injectedAttachmentContext,
         seededInitialAssistantMessage,
+        temporary: !config.threadId && useAgentStore.getState().temporaryDraft,
         currentSharepic: (() => {
           const active = useSharepicLiveStore.getState().activeVariant;
           if (!active) return null;

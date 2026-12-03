@@ -1512,6 +1512,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_entity_reactions_item
 -- nur unter lebenden Zeilen gilt (zz_20260929b_trash_partial_unique.sql).
 ALTER TABLE collaborative_documents ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ NULL;
 ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ NULL;
+-- Temporärer Chat (zz_20261203c_chat_threads_is_temporary.sql).
+ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS is_temporary BOOLEAN NOT NULL DEFAULT false;
+CREATE INDEX IF NOT EXISTS idx_chat_threads_temporary ON chat_threads (created_at) WHERE is_temporary = true;
 ALTER TABLE documents ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ NULL;
 ALTER TABLE shared_media ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ NULL;
 ALTER TABLE subtitler_projects ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ NULL;

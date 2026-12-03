@@ -442,3 +442,39 @@ describe('formatSpaceContentBlock', () => {
     expect(formatSpaceContentBlock(null)).toBe('');
   });
 });
+
+describe('Temporärer Chat never enters recall', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const sqlOf = (call: number): string => String(mockQuery.mock.calls[call]?.[0] ?? '');
+
+  it('listRecentThreads and the hydration both exclude temporary threads', async () => {
+    const { listRecentThreads } = await import('./pastChatRecallService.js');
+    mockQuery.mockResolvedValueOnce([{ id: 't-1' }]).mockResolvedValueOnce([]);
+
+    await listRecentThreads('user-1');
+
+    expect(sqlOf(0)).toContain('is_temporary = false');
+    expect(sqlOf(1)).toContain('t.is_temporary = false');
+  });
+
+  it('getThreadRecallContext does not deep-read a temporary thread', async () => {
+    mockQuery.mockResolvedValueOnce([]);
+    await getThreadRecallContext('t-1', 'user-1');
+    expect(sqlOf(0)).toContain('is_temporary = false');
+  });
+
+  it('the Space scope lists no temporary thread and gives a temporary one no scope', async () => {
+    const { resolveSpaceThreadIds, getSpaceRecallScope } =
+      await import('./pastChatRecallService.js');
+    mockQuery.mockResolvedValueOnce([]);
+    await resolveSpaceThreadIds('g-1', 'user-1');
+    expect(sqlOf(0)).toContain('is_temporary = false');
+
+    mockQuery.mockResolvedValueOnce([]);
+    await getSpaceRecallScope('t-1', 'user-1');
+    expect(sqlOf(1)).toContain('t.is_temporary = false');
+  });
+});
