@@ -13,7 +13,7 @@
  */
 import * as crypto from 'crypto';
 
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql, type SQL } from 'drizzle-orm';
 
 import { user_memories, type UserMemoryRow } from '../../database/schema/index.js';
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
@@ -49,13 +49,26 @@ export interface NewMemory {
   text: string;
   source: MemoryOrigin;
   threadId: string | null;
+  /** Projekt-Gedächtnis: the project the entry applies in; null = everywhere.
+   *  The caller has checked membership — the store does not. */
+  groupId: string | null;
 }
+
+/** Which of the person's entries a read or a cap counts: the general ones
+ *  (`null`) or those of one project. */
+export type MemoryScope = string | null;
 
 export interface MemoryDb {
   /** All rows of the person, oldest first — the order the prompt numbers them in. */
   list(userId: string): Promise<UserMemoryRow[]>;
-  /** Exact-text duplicate (case- and whitespace-insensitive), or null. */
-  findByText(userId: string, normalizedText: string): Promise<UserMemoryRow | null>;
+  /** The rows of one scope only (general, or one project), oldest first. */
+  listScope(userId: string, scope: MemoryScope): Promise<UserMemoryRow[]>;
+  /** Exact-text duplicate (case- and whitespace-insensitive) in that scope, or null. */
+  findByText(
+    userId: string,
+    normalizedText: string,
+    scope: MemoryScope
+  ): Promise<UserMemoryRow | null>;
   insert(row: NewMemory): Promise<UserMemoryRow>;
   /** Null when the row is not the person's (fail closed, never someone else's).
    *  `source` is who edited it: an edit makes the text that person's (or the
@@ -68,15 +81,25 @@ export interface MemoryDb {
   ): Promise<UserMemoryRow | null>;
   remove(userId: string, id: string): Promise<UserMemoryRow | null>;
   removeAll(userId: string): Promise<number>;
+  /** The person's entries of one project — on leaving or being removed. */
+  removeForGroup(userId: string, groupId: string): Promise<number>;
 }
 
 export interface MemoryVectors {
   upsert(row: UserMemoryRow): Promise<void>;
   remove(id: string): Promise<void>;
   removeAll(userId: string): Promise<void>;
-  /** Ids of the person's facts closest to the query, best first. */
-  search(userId: string, query: string, limit: number): Promise<string[]>;
+  /** The person's points of one project. */
+  removeForGroup(userId: string, groupId: string): Promise<void>;
+  /** Every point of a project, whoever wrote it — after the project is purged. */
+  removeGroup(groupId: string): Promise<void>;
+  /** Ids of the person's facts closest to the query, best first: the general
+   *  ones plus, when `groupId` is set, that project's. Never another project's. */
+  search(userId: string, query: string, limit: number, groupId: MemoryScope): Promise<string[]>;
 }
+
+const scopeSql = (scope: MemoryScope): SQL =>
+  scope === null ? isNull(user_memories.group_id) : eq(user_memories.group_id, scope);
 
 /** What the dedup compares: trimmed, single-spaced, case-folded. */
 export function normalizeMemoryText(text: string): string {
@@ -92,7 +115,15 @@ export const drizzleMemoryDb: MemoryDb = {
       .where(eq(user_memories.user_id, userId))
       .orderBy(asc(user_memories.created_at));
   },
-  async findByText(userId, normalizedText) {
+  async listScope(userId, scope) {
+    const db = getDrizzleInstance();
+    return db
+      .select()
+      .from(user_memories)
+      .where(and(eq(user_memories.user_id, userId), scopeSql(scope)))
+      .orderBy(asc(user_memories.created_at));
+  },
+  async findByText(userId, normalizedText, scope) {
     const db = getDrizzleInstance();
     const rows = await db
       .select()
@@ -100,6 +131,7 @@ export const drizzleMemoryDb: MemoryDb = {
       .where(
         and(
           eq(user_memories.user_id, userId),
+          scopeSql(scope),
           sql`lower(regexp_replace(btrim(${user_memories.text}), '\s+', ' ', 'g')) = ${normalizedText}`
         )
       )
@@ -116,6 +148,7 @@ export const drizzleMemoryDb: MemoryDb = {
         text: row.text,
         source: row.source,
         thread_id: row.threadId,
+        group_id: row.groupId,
       })
       .returning();
     return inserted;
@@ -145,6 +178,14 @@ export const drizzleMemoryDb: MemoryDb = {
       .returning({ id: user_memories.id });
     return removed.length;
   },
+  async removeForGroup(userId, groupId) {
+    const db = getDrizzleInstance();
+    const removed = await db
+      .delete(user_memories)
+      .where(and(eq(user_memories.user_id, userId), eq(user_memories.group_id, groupId)))
+      .returning({ id: user_memories.id });
+    return removed.length;
+  },
 };
 
 /** Stable 52-bit numeric point id from the memory UUID (Qdrant wants numbers). */
@@ -168,7 +209,14 @@ export const qdrantMemoryVectors: MemoryVectors = {
       {
         id: pointId(row.id),
         vector,
-        payload: { memory_id: row.id, user_id: row.user_id, kind: row.kind, text: row.text },
+        payload: {
+          memory_id: row.id,
+          user_id: row.user_id,
+          kind: row.kind,
+          text: row.text,
+          // Points without the field (written before #5944) count as general.
+          group_id: row.group_id,
+        },
       },
     ]);
   },
@@ -184,7 +232,22 @@ export const qdrantMemoryVectors: MemoryVectors = {
     const filter: QdrantFilter = { must: [{ key: 'user_id', match: { value: userId } }] };
     await q.batchDelete(USER_MEMORIES_COLLECTION, filter);
   },
-  async search(userId, query, limit) {
+  async removeForGroup(userId, groupId) {
+    const q = await ops();
+    const filter: QdrantFilter = {
+      must: [
+        { key: 'user_id', match: { value: userId } },
+        { key: 'group_id', match: { value: groupId } },
+      ],
+    };
+    await q.batchDelete(USER_MEMORIES_COLLECTION, filter);
+  },
+  async removeGroup(groupId) {
+    const q = await ops();
+    const filter: QdrantFilter = { must: [{ key: 'group_id', match: { value: groupId } }] };
+    await q.batchDelete(USER_MEMORIES_COLLECTION, filter);
+  },
+  async search(userId, query, limit, groupId) {
     await mistralEmbeddingService.init();
     const vector = await mistralEmbeddingService.generateQueryEmbedding(query);
     const q = await ops();
@@ -192,7 +255,18 @@ export const qdrantMemoryVectors: MemoryVectors = {
       must: [
         { key: 'user_id', match: { value: userId } },
         { key: 'kind', match: { value: 'fakt' } },
+        ...(groupId === null ? [{ is_empty: { key: 'group_id' } }] : []),
       ],
+      // In a project: general facts (no `group_id`) or this project's — never
+      // another project's. Top-level `should` next to `must` needs one match.
+      ...(groupId === null
+        ? {}
+        : {
+            should: [
+              { is_empty: { key: 'group_id' } },
+              { key: 'group_id', match: { value: groupId } },
+            ],
+          }),
     };
     const hits = await q.vectorSearch(USER_MEMORIES_COLLECTION, vector, filter, {
       limit,

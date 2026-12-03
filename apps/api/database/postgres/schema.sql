@@ -1333,11 +1333,14 @@ CREATE TABLE IF NOT EXISTS user_memories (
     text TEXT NOT NULL CHECK (char_length(text) BETWEEN 1 AND 400),
     source TEXT NOT NULL CHECK (source IN ('chat', 'manual', 'auto', 'import')),
     thread_id UUID REFERENCES chat_threads(id) ON DELETE SET NULL,
+    -- Projekt-Gedächtnis: NULL = gilt überall, sonst nur in Chats dieses Projekts.
+    group_id UUID REFERENCES groups(id) ON DELETE CASCADE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE INDEX IF NOT EXISTS idx_user_memories_user ON user_memories(user_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_user_memories_user_group ON user_memories(user_id, group_id);
 
 
 -- ============================================================================

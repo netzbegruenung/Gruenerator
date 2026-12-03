@@ -370,7 +370,9 @@ function parseMemoryVM(args: unknown, result: unknown): ToolResultVM {
       : { kind: 'text-note', text: line };
   if (getBoolean(result, 'gespeichert')) {
     const already = getString(result, 'hinweis') != null;
-    return note(`${already ? 'Bereits gemerkt' : 'Gemerkt'}: ${text}`, 'saved');
+    const projekt = getString(result, 'projekt');
+    const verb = already ? 'Bereits gemerkt' : 'Gemerkt';
+    return note(`${projekt ? `${verb} für Projekt „${projekt}"` : verb}: ${text}`, 'saved');
   }
   if (getBoolean(result, 'aktualisiert')) return note(`Aktualisiert: ${text}`, 'updated');
   if (getBoolean(result, 'vergessen')) return note(`Vergessen: ${text}`, 'forgotten');

@@ -150,7 +150,11 @@ export function createMemoryImport(deps: { service: MemoryService; generate: Ext
 
   return {
     async preview(userId: string, text: string): Promise<MemoryImportPreviewResponse> {
-      const [rows, entries] = await Promise.all([service.list(userId), extract(text)]);
+      // The import writes to the general scope, so it counts against those caps only.
+      const [rows, entries] = await Promise.all([
+        service.listApplicable(userId, null),
+        extract(text),
+      ]);
       const held = new Set(rows.map((r) => normalizeMemoryText(r.text)));
       const candidates: MemoryImportCandidate[] = entries.map((e) => ({
         ...e,
@@ -181,6 +185,7 @@ export function createMemoryImport(deps: { service: MemoryService; generate: Ext
             text: entry.text,
             source: 'import',
             threadId: null,
+            groupId: null,
           });
           if (duplicate) skipped.push({ text: entry.text, reason: 'duplicate' });
           else created++;

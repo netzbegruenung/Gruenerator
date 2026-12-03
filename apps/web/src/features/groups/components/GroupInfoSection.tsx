@@ -79,6 +79,7 @@ import { ProjectInstructionsCard } from './ProjectInstructionsCard';
 import { ProjectKnowledgeList } from './ProjectKnowledgeList';
 import { ProjectLandesverbandSelect } from './ProjectLandesverbandSelect';
 import { ProjectMembersCard } from './ProjectMembersCard';
+import { ProjectMemoryCard } from './ProjectMemoryCard';
 import { ProjectRecipesCard } from './ProjectRecipesCard';
 import { ProjectRecipesExclusiveSwitch } from './ProjectRecipesExclusiveSwitch';
 import { ProjectTasksCard } from './ProjectTasksCard';
@@ -870,6 +871,9 @@ const GroupInfoSection = memo(
                   onErrorMessage={onErrorMessage}
                 />
               )}
+              {/* Projekt-Gedächtnis: die eigenen Einträge für Chats hier. Nicht im
+                  System-Projekt — dort gibt es keine Chats. */}
+              {!isSystem && <ProjectMemoryCard groupId={groupId} />}
               {!isSystem && (
                 <ProjectTasksCard groupId={groupId} archived={!!data?.groupInfo?.archived_at} />
               )}

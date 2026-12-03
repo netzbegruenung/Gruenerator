@@ -335,6 +335,26 @@ describe('loop-catalog tool parsers', () => {
     });
   });
 
+  it('a project memory card names the project (Projekt-Gedächtnis)', () => {
+    expect(
+      resolveToolEntry('memory').parse(
+        {},
+        {
+          gespeichert: true,
+          nr: 4,
+          id: 'm-4',
+          text: 'Immer mit #KVKöln.',
+          groupId: 'g1',
+          projekt: 'KV Köln',
+        }
+      )
+    ).toEqual({
+      kind: 'text-note',
+      text: 'Gemerkt für Projekt „KV Köln": Immer mit #KVKöln.',
+      memory: { id: 'm-4', change: 'saved' },
+    });
+  });
+
   it('a memory result without id (older persisted turns) stays a plain note', () => {
     expect(
       resolveToolEntry('memory').parse({}, { gespeichert: true, nr: 3, text: 'Aus Köln.' })

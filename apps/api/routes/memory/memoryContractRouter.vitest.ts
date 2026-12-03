@@ -1,7 +1,8 @@
 /**
  * The import routes: both run on the authenticated person, a failed model call
  * is a 502 with a readable message (not a bare 500), and saving reports the
- * service's skip reasons unchanged.
+ * service's skip reasons unchanged. Project entries (Projekt-Gedächtnis) are
+ * written only by active members of the project.
  */
 import {
   memoryImportPreviewResponseSchema,
@@ -20,10 +21,14 @@ vi.mock('../../services/memory/memoryImport.js', () => ({
   memoryImport: { preview: imports.preview, importEntries: imports.importEntries },
   MemoryImportFailedError: imports.MemoryImportFailedError,
 }));
+const memory = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn(), update: vi.fn() }));
+const getGroupForMember = vi.hoisted(() => vi.fn());
+
 vi.mock('../../services/memory/index.js', () => ({
-  memoryService: {},
+  memoryService: memory,
   MemoryRejectedError: class extends Error {},
 }));
+vi.mock('../../services/groups/groupQueries.js', () => ({ getGroupForMember }));
 
 const { memoryContractRouter } = await import('./memoryContractRouter.js');
 
@@ -32,6 +37,77 @@ const req = { user: { id: 'user-1' } } as unknown as Request;
 beforeEach(() => {
   imports.preview.mockReset();
   imports.importEntries.mockReset();
+  memory.list.mockReset();
+  memory.create.mockReset();
+  memory.update.mockReset();
+  getGroupForMember.mockReset();
+});
+
+const G1 = '11111111-1111-4111-8111-111111111111';
+const M1 = '22222222-2222-4222-8222-222222222222';
+
+function dbRow(groupId: string | null) {
+  const at = new Date('2026-12-03T10:00:00Z');
+  return {
+    id: M1,
+    user_id: 'user-1',
+    kind: 'fakt',
+    text: 'Aus Köln.',
+    source: 'manual',
+    thread_id: null,
+    group_id: groupId,
+    created_at: at,
+    updated_at: at,
+  };
+}
+
+describe('memoryContractRouter project scope', () => {
+  it('creates a project entry for a member and returns its groupId', async () => {
+    getGroupForMember.mockResolvedValue({ id: G1 });
+    memory.create.mockResolvedValue({ row: dbRow(G1), duplicate: false });
+    const res = await memoryContractRouter.create({
+      req,
+      body: { kind: 'fakt', text: 'Aus Köln.', groupId: G1 },
+    } as never);
+
+    expect(getGroupForMember).toHaveBeenCalledWith(G1, 'user-1');
+    expect(memory.create).toHaveBeenCalledWith(expect.objectContaining({ groupId: G1 }));
+    expect(res.status).toBe(200);
+    expect((res.body as { memory: { groupId: string } }).memory.groupId).toBe(G1);
+  });
+
+  it('refuses a project entry for a non-member with 404 and writes nothing', async () => {
+    getGroupForMember.mockResolvedValue(null);
+    const res = await memoryContractRouter.create({
+      req,
+      body: { kind: 'fakt', text: 'Aus Köln.', groupId: G1 },
+    } as never);
+    expect(res.status).toBe(404);
+    expect(memory.create).not.toHaveBeenCalled();
+  });
+
+  it('creates a general entry without asking about any project', async () => {
+    memory.create.mockResolvedValue({ row: dbRow(null), duplicate: false });
+    const res = await memoryContractRouter.create({
+      req,
+      body: { kind: 'fakt', text: 'Aus Köln.' },
+    } as never);
+    expect(getGroupForMember).not.toHaveBeenCalled();
+    expect(memory.create).toHaveBeenCalledWith(expect.objectContaining({ groupId: null }));
+    expect((res.body as { memory: { groupId: string | null } }).memory.groupId).toBeNull();
+  });
+
+  it('refuses to edit a project entry once the person is no longer a member', async () => {
+    memory.list.mockResolvedValue([dbRow(G1)]);
+    getGroupForMember.mockResolvedValue(null);
+    const res = await memoryContractRouter.update({
+      req,
+      params: { id: M1 },
+      body: { text: 'Aus Bonn.' },
+    } as never);
+    expect(res.status).toBe(404);
+    expect(memory.update).not.toHaveBeenCalled();
+  });
 });
 
 describe('memoryContractRouter import', () => {

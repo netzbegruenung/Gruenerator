@@ -14,6 +14,10 @@
  * split mode the writer model never sees tool return values, only the rendered
  * source block, and a "Gemerkt" line is an outcome to report, not research
  * material (personalDataTools.ts explains the difference).
+ *
+ * Projekt-Gedächtnis (#5944): only in a project chat (`state.project`, which
+ * is bound to the person's active membership) the tool takes `geltung`, and a
+ * save defaults to the project. Outside a project there is no way to name one.
  */
 import { MEMORY_TEXT_MAX_CHARS, memoryKindSchema } from '@gruenerator/contracts';
 import { tool, type Tool } from 'ai';
@@ -66,11 +70,23 @@ const memoryInputSchema = z.object({
     .describe('Bei update und forget: die Nummer aus dem Abschnitt GEDÄCHTNIS des Systemprompts.'),
 });
 
-type MemoryInput = z.infer<typeof memoryInputSchema>;
+const projectInputSchema = memoryInputSchema.extend({
+  geltung: z
+    .enum(['projekt', 'ueberall'])
+    .optional()
+    .describe(
+      'Nur bei save. projekt (Vorgabe) = gilt nur in Chats dieses Projekts; ueberall = gilt in jedem Chat. ueberall nur, wenn die Person es ausdrücklich allgemein meint.'
+    ),
+});
+
+type MemoryInput = z.infer<typeof projectInputSchema>;
 
 export function makeMemoryTool(ctx: MemoryToolCtx): Tool {
   const { state, threadId, sourceRegistry } = ctx;
   const service = ctx.service ?? memoryService;
+  const project = state.project ?? null;
+  // `geltung` exists only where a project does; both schemas parse to MemoryInput.
+  const inputSchema: z.ZodType<MemoryInput> = project ? projectInputSchema : memoryInputSchema;
 
   // The numbers the model can address: what the prompt rendered, plus what
   // this turn saved (a save followed by "nein, doch nicht" must resolve).
@@ -84,8 +100,12 @@ NUTZE NUR WENN die Person es ausdrücklich verlangt („merk dir", „ab jetzt i
 
 NICHT, weil etwas nur erwähnt wurde. NICHT für Korrekturen an genau diesem Text („nein, kürzer" — das ist keine Regel). NICHT für Aufgaben und To-dos (dafür 'boards_tasks') und nicht für Terminerinnerungen.
 
-Betrifft eine Korrektur eine bestehende Anweisung („statt X lieber Y"): update mit deren Nummer, nicht save. Ein Satz je Erinnerung; zwei Dinge = zwei Aufrufe.`,
-    inputSchema: memoryInputSchema,
+Betrifft eine Korrektur eine bestehende Anweisung („statt X lieber Y"): update mit deren Nummer, nicht save. Ein Satz je Erinnerung; zwei Dinge = zwei Aufrufe.${
+      project
+        ? '\n\nDieser Chat liegt in einem Projekt: save merkt sich etwas standardmäßig nur für dieses Projekt. geltung: ueberall nur, wenn die Person es für alle Chats will („generell", „überall").'
+        : ''
+    }`,
+    inputSchema,
     execute: async (input: MemoryInput) => {
       const userId = state.agentConfig?.userId ?? null;
       if (!userId) return { error: NO_SESSION };
@@ -95,12 +115,14 @@ Betrifft eine Korrektur eine bestehende Anweisung („statt X lieber Y"): update
           if (!input.text || !input.kind) {
             return { error: 'save braucht kind (anweisung|fakt) und text.' };
           }
+          const groupId = project && input.geltung !== 'ueberall' ? project.id : null;
           const { row, duplicate } = await service.create({
             userId,
             kind: input.kind,
             text: input.text,
             source: 'chat',
             threadId,
+            groupId,
           });
           const already = known.find((m) => m.id === row.id);
           const nr = already?.nr ?? known.length + 1;
@@ -111,6 +133,7 @@ Betrifft eine Korrektur eine bestehende Anweisung („statt X lieber Y"): update
               kind: row.kind,
               text: row.text,
               updatedAt: row.updated_at,
+              groupId: row.group_id ?? null,
             });
           }
           log.info(`[Memory] ${duplicate ? 'duplicate' : 'saved'} kind=${row.kind} nr=${nr}`);
@@ -121,6 +144,9 @@ Betrifft eine Korrektur eine bestehende Anweisung („statt X lieber Y"): update
             id: row.id,
             kind: row.kind,
             text: row.text,
+            groupId: row.group_id ?? null,
+            // The card says „Gemerkt für Projekt „X"" — only for a project entry.
+            ...(row.group_id && project?.name ? { projekt: project.name } : {}),
             ...(duplicate ? { hinweis: 'War schon gespeichert — nichts doppelt angelegt.' } : {}),
           };
         }

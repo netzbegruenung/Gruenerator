@@ -40,6 +40,11 @@ export const MEMORY_TEXT_MAX_CHARS = 400;
 export const MEMORY_MAX_ENTRIES = 60;
 export const MEMORY_MAX_TOTAL_CHARS = 8_000;
 
+/** The same caps for the person's entries of ONE project (Projekt-Gedächtnis).
+ *  Counted per project, separately from the general ones above. */
+export const MEMORY_PROJECT_MAX_ENTRIES = 30;
+export const MEMORY_PROJECT_MAX_TOTAL_CHARS = 4_000;
+
 /** Upper bound for text pasted into the import preview. */
 export const MEMORY_IMPORT_TEXT_MAX_CHARS = 20_000;
 
@@ -50,6 +55,9 @@ export const userMemorySchema = z.object({
   /** Legacy projection of `origin` (`auto → chat`, `import → manual`). */
   source: memorySourceSchema,
   origin: memoryOriginSchema,
+  /** Projekt-Gedächtnis: the project this entry applies in; null = everywhere.
+   *  Optional on the wire so older builds' fixtures keep parsing. */
+  groupId: z.string().guid().nullable().optional(),
   created_at: z.string(),
   updated_at: z.string(),
 });
@@ -65,6 +73,8 @@ export type MemoryListResponse = z.infer<typeof memoryListResponseSchema>;
 export const createMemoryBodySchema = z.object({
   kind: memoryKindSchema,
   text: z.string().min(1).max(MEMORY_TEXT_MAX_CHARS),
+  /** Save for this project only (the person must be a member). Omitted = everywhere. */
+  groupId: z.string().guid().optional(),
 });
 export type CreateMemoryBody = z.infer<typeof createMemoryBodySchema>;
 
@@ -113,8 +123,12 @@ export const memoryImportPreviewResponseSchema = z.object({
 });
 export type MemoryImportPreviewResponse = z.infer<typeof memoryImportPreviewResponseSchema>;
 
+/** Import always writes to the general scope — no `groupId` per entry. */
 export const memoryImportBodySchema = z.object({
-  entries: z.array(createMemoryBodySchema).min(1).max(MEMORY_MAX_ENTRIES),
+  entries: z
+    .array(createMemoryBodySchema.omit({ groupId: true }))
+    .min(1)
+    .max(MEMORY_MAX_ENTRIES),
 });
 export type MemoryImportBody = z.infer<typeof memoryImportBodySchema>;
 

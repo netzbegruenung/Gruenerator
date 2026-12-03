@@ -162,4 +162,32 @@ describe('MemoriesSection', () => {
       '## Anweisungen\n\n- Immer in der Sie-Form schreiben.\n\n## Fakten\n\n- Schreibt für den Kreisverband Köln.'
     );
   });
+
+  it('badges a project entry with its project name', async () => {
+    const projectEntry = {
+      ...ROWS[1],
+      id: '55555555-5555-4555-8555-555555555555',
+      text: 'Kampagne läuft bis März.',
+      groupId: '66666666-6666-4666-8666-666666666666',
+    };
+    server.use(
+      http.get(LIST, () => HttpResponse.json({ memories: [...ROWS, projectEntry] })),
+      http.get('http://localhost/api/auth/groups', () =>
+        HttpResponse.json({
+          success: true,
+          groups: [
+            {
+              id: '66666666-6666-4666-8666-666666666666',
+              name: 'KV Köln',
+              role: 'member',
+              isAdmin: false,
+            },
+          ],
+        })
+      )
+    );
+    renderWithProviders(<MemoriesSection />);
+    await screen.findByText('Kampagne läuft bis März.');
+    expect(await screen.findByText('Fakt · KV Köln')).toBeInTheDocument();
+  });
 });

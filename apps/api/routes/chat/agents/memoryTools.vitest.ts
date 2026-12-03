@@ -25,6 +25,7 @@ function row(id: string, kind: 'anweisung' | 'fakt', text: string): UserMemoryRo
     text,
     source: 'chat',
     thread_id: null,
+    group_id: null,
     created_at: new Date('2026-08-12'),
     updated_at: new Date('2026-08-12'),
   };
@@ -36,14 +37,22 @@ function rendered(
   kind: 'anweisung' | 'fakt',
   text: string
 ): RenderedMemory {
-  return { nr, id, kind, text, updatedAt: new Date('2026-08-12') };
+  return { nr, id, kind, text, updatedAt: new Date('2026-08-12'), groupId: null };
 }
 
-function makeCtx(opts: { memories?: RenderedMemory[]; userId?: string | null } = {}) {
-  const create = vi.fn(async (input: { kind: 'anweisung' | 'fakt'; text: string }) => ({
-    row: row('new-1', input.kind, input.text.trim()),
-    duplicate: false,
-  }));
+function makeCtx(
+  opts: {
+    memories?: RenderedMemory[];
+    userId?: string | null;
+    project?: { id: string; documentIds: string[]; name?: string } | null;
+  } = {}
+) {
+  const create = vi.fn(
+    async (input: { kind: 'anweisung' | 'fakt'; text: string; groupId: string | null }) => ({
+      row: { ...row('new-1', input.kind, input.text.trim()), group_id: input.groupId },
+      duplicate: false,
+    })
+  );
   const update = vi.fn(
     async (_u: string, id: string, text: string, _source: string): Promise<UserMemoryRow | null> =>
       row(id, 'anweisung', text)
@@ -53,6 +62,7 @@ function makeCtx(opts: { memories?: RenderedMemory[]; userId?: string | null } =
   const state = {
     agentConfig: { userId: opts.userId === undefined ? 'u1' : opts.userId },
     memories: opts.memories ?? null,
+    project: opts.project ?? null,
   } as unknown as ChatGraphState;
   const ctx: MemoryToolCtx = {
     state,
@@ -66,7 +76,7 @@ function makeCtx(opts: { memories?: RenderedMemory[]; userId?: string | null } =
       toolCallId: 'c1',
       messages: [],
     });
-  return { run, create, update, remove, sourceRegistry };
+  return { run, create, update, remove, sourceRegistry, tool };
 }
 
 describe('memory tool — save', () => {
@@ -155,5 +165,46 @@ describe('memory tool — update / forget by number', () => {
     const { run, update } = makeCtx({ memories: [rendered('a', 1, 'anweisung', 'x')] });
     update.mockResolvedValueOnce(null);
     expect(await run({ action: 'update', nr: 1, text: 'y' })).toHaveProperty('error');
+  });
+});
+
+describe('memory tool — Projekt-Gedächtnis', () => {
+  const project = { id: 'g1', documentIds: [], name: 'KV Köln' };
+  const schemaKeys = (t: unknown): string[] => {
+    const schema = (t as { inputSchema: { shape?: Record<string, unknown> } }).inputSchema;
+    return Object.keys(schema.shape ?? {});
+  };
+
+  it('offers geltung only in a project chat', () => {
+    expect(schemaKeys(makeCtx().tool)).not.toContain('geltung');
+    expect(schemaKeys(makeCtx({ project }).tool)).toContain('geltung');
+  });
+
+  it('outside a project always saves generally, even if geltung slips through', async () => {
+    const { run, create } = makeCtx();
+    const res = await run({ action: 'save', kind: 'fakt', text: 'Aus Köln.', geltung: 'projekt' });
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ groupId: null }));
+    expect(res).toMatchObject({ groupId: null });
+    expect(res).not.toHaveProperty('projekt');
+  });
+
+  it('in a project saves for the project by default and names it for the card', async () => {
+    const { run, create } = makeCtx({ project });
+    const res = await run({ action: 'save', kind: 'anweisung', text: 'Immer mit #KVKöln.' });
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ groupId: 'g1' }));
+    expect(res).toMatchObject({ gespeichert: true, groupId: 'g1', projekt: 'KV Köln' });
+  });
+
+  it('geltung ueberall saves generally inside a project', async () => {
+    const { run, create } = makeCtx({ project });
+    const res = await run({
+      action: 'save',
+      kind: 'anweisung',
+      text: 'Immer duzen.',
+      geltung: 'ueberall',
+    });
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ groupId: null }));
+    expect(res).toMatchObject({ groupId: null });
+    expect(res).not.toHaveProperty('projekt');
   });
 });

@@ -6,11 +6,18 @@
  * always the authenticated one; auth and the mutation limiter sit on the
  * prefix in routes.ts because createExpressEndpoints registers the handlers
  * straight on `app`.
+ *
+ * Projekt-Gedächtnis (#5944): the list and the export carry every entry of the
+ * person with its `groupId` (the client filters). Writing into a project —
+ * creating there, or editing an entry of it — needs an active membership in a
+ * live project (`getGroupForMember`); otherwise it is a 404, as if the project
+ * did not exist. Deleting one's own entry needs no membership.
  */
 import { memoryContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { memoryService, MemoryRejectedError } from '../../services/memory/index.js';
+import { getGroupForMember } from '../../services/groups/groupQueries.js';
 import { memoryImport, MemoryImportFailedError } from '../../services/memory/memoryImport.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
@@ -43,6 +50,7 @@ function toWire(row: UserMemoryRow): UserMemory {
     text: row.text,
     source: LEGACY_SOURCE[row.source],
     origin: row.source,
+    groupId: row.group_id ?? null,
     created_at: toIsoString(row.created_at),
     updated_at: toIsoString(row.updated_at),
   };
@@ -50,6 +58,12 @@ function toWire(row: UserMemoryRow): UserMemory {
 
 const INTERNAL = { message: 'Das Gedächtnis ist gerade nicht erreichbar.' };
 const NOT_FOUND = { message: 'Erinnerung nicht gefunden.' };
+const PROJECT_NOT_FOUND = { message: 'Projekt nicht gefunden oder du bist nicht Mitglied.' };
+
+/** True when the person may write into this project's memory right now. */
+async function isActiveMember(groupId: string, userId: string): Promise<boolean> {
+  return (await getGroupForMember(groupId, userId)) !== null;
+}
 
 const s = initServer();
 
@@ -85,12 +99,18 @@ export const memoryContractRouter = s.router(memoryContract, {
 
   create: async (args) => {
     try {
+      const userId = getAuthedUser(args.req).id;
+      const groupId = args.body.groupId ?? null;
+      if (groupId && !(await isActiveMember(groupId, userId))) {
+        return { status: 404 as const, body: PROJECT_NOT_FOUND };
+      }
       const { row, duplicate } = await memoryService.create({
-        userId: getAuthedUser(args.req).id,
+        userId,
         kind: args.body.kind,
         text: args.body.text,
         source: 'manual',
         threadId: null,
+        groupId,
       });
       return { status: 200 as const, body: { memory: toWire(row), duplicate } };
     } catch (error) {
@@ -134,12 +154,13 @@ export const memoryContractRouter = s.router(memoryContract, {
 
   update: async (args) => {
     try {
-      const row = await memoryService.update(
-        getAuthedUser(args.req).id,
-        args.params.id,
-        args.body.text,
-        'manual'
-      );
+      const userId = getAuthedUser(args.req).id;
+      const existing = (await memoryService.list(userId)).find((r) => r.id === args.params.id);
+      if (!existing) return { status: 404 as const, body: NOT_FOUND };
+      if (existing.group_id && !(await isActiveMember(existing.group_id, userId))) {
+        return { status: 404 as const, body: NOT_FOUND };
+      }
+      const row = await memoryService.update(userId, args.params.id, args.body.text, 'manual');
       if (!row) return { status: 404 as const, body: NOT_FOUND };
       return { status: 200 as const, body: { memory: toWire(row), duplicate: false } };
     } catch (error) {

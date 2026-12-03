@@ -48,7 +48,8 @@ export const memoryContract = c.router(
       },
       summary: 'Export memories',
     },
-    /** POST /api/memory — a memory typed into the settings tab. */
+    /** POST /api/memory — a memory typed into the settings tab or a project
+     *  page. 404 when `groupId` names a project the person is not a member of. */
     create: {
       method: 'POST',
       path: '/api/memory',
@@ -57,6 +58,7 @@ export const memoryContract = c.router(
         200: memoryItemResponseSchema,
         400: memoryErrorResponseSchema,
         401: memoryErrorResponseSchema,
+        404: memoryErrorResponseSchema,
         500: memoryErrorResponseSchema,
       },
       summary: 'Create memory',

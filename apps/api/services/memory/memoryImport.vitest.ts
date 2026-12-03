@@ -28,6 +28,7 @@ function row(text: string, id = 'm1'): UserMemoryRow {
     text,
     source: 'manual',
     thread_id: null,
+    group_id: null,
     created_at: new Date(),
     updated_at: new Date(),
   };
@@ -36,10 +37,16 @@ function row(text: string, id = 'm1'): UserMemoryRow {
 function fakeService(rows: UserMemoryRow[] = [], create?: MemoryService['create']): MemoryService {
   return {
     list: vi.fn(async () => rows),
+    // The import counts and dedups against the general scope only.
+    listApplicable: vi.fn(async (_u: string, groupId: string | null) =>
+      rows.filter((r) => r.group_id === groupId)
+    ),
     create: vi.fn(create ?? (async (input) => ({ row: row(input.text), duplicate: false }))),
     update: vi.fn(),
     remove: vi.fn(),
     removeAll: vi.fn(),
+    removeForGroup: vi.fn(),
+    removeGroupVectors: vi.fn(),
   };
 }
 
@@ -89,7 +96,13 @@ describe('preview', () => {
         { kind: 'anweisung' as const, text: 'Immer duzen.' },
       ],
     }));
-    const service = fakeService([row('wohnt in  Leipzig.'), row('x'.repeat(100), 'm2')]);
+    const service = fakeService([
+      row('wohnt in  Leipzig.'),
+      row('x'.repeat(100), 'm2'),
+      // A project entry neither counts against the general caps nor marks
+      // the same sentence as already held — the import writes generally.
+      { ...row('Immer duzen.', 'm3'), group_id: 'g1' },
+    ]);
     const result = await createMemoryImport({ service, generate }).preview('u1', 'Text');
 
     const call = generate.mock.calls[0]?.[0];
@@ -138,6 +151,7 @@ describe('importEntries', () => {
       text: 'neu',
       source: 'import',
       threadId: null,
+      groupId: null,
     });
     expect(generate).not.toHaveBeenCalled();
   });
