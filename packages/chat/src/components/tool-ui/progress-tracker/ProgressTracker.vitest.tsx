@@ -66,6 +66,35 @@ describe('ProgressTracker', () => {
       expect(region('assertive')).toBeEmptyDOMElement();
     });
 
+    it('does not replay the previous stage when a failure clears quickly', () => {
+      vi.useFakeTimers();
+      const tree = (steps: ProgressStep[]) => (
+        <>
+          <Announcer />
+          <ProgressTracker steps={steps} />
+        </>
+      );
+      const view = render(tree([step({ label: 'Websuche läuft' })]));
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+      region('polite')!.textContent = '';
+      view.rerender(tree([step({ status: 'failed', label: 'Websuche fehlgeschlagen' })]));
+      view.rerender(tree([step({ label: 'Antwort wird geschrieben' })]));
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+      expect(region('polite')).not.toHaveTextContent('Websuche läuft');
+      // Pacing flush, then the announcer's clear-then-set delay.
+      act(() => {
+        vi.advanceTimersByTime(2000);
+      });
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+      expect(region('polite')).toHaveTextContent('Antwort wird geschrieben');
+    });
+
     it('announces a failed step assertively', () => {
       vi.useFakeTimers();
       render(
