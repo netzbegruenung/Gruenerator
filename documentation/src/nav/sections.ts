@@ -9,7 +9,6 @@ export type DocSection = {
   /** Matches the folder name under docs/. */
   id: string;
   label: string;
-  icon: string;
   description: string;
   /** The page a startpage card and the category redirect land on. */
   intro: string;
@@ -33,7 +32,6 @@ export const SECTIONS: DocSection[] = [
   {
     id: 'basics',
     label: 'Basics',
-    icon: '🧠',
     description:
       'Was der Grünerator ist, welche Werkzeuge es gibt, worauf er aufbaut — und wie Sprachmodelle funktionieren und wo ihre Grenzen liegen.',
     intro: '/docs/basics/intro',
@@ -57,7 +55,6 @@ export const SECTIONS: DocSection[] = [
   {
     id: 'guides',
     label: 'Guides',
-    icon: '📖',
     description:
       'Kurze Schritt-für-Schritt-Anleitungen für einzelne Aufgaben — sortiert nach dem, was du erledigen willst.',
     intro: '/docs/guides/intro',
@@ -106,7 +103,6 @@ export const SECTIONS: DocSection[] = [
   {
     id: 'chat',
     label: 'Chat',
-    icon: '✨',
     description:
       'Im Gespräch arbeiten: fragen, recherchieren, Dateien mitgeben, Inhalte erstellen.',
     intro: '/docs/chat/ki-chat',
@@ -121,7 +117,6 @@ export const SECTIONS: DocSection[] = [
   {
     id: 'features',
     label: 'Features',
-    icon: '📄',
     description:
       'Office, der Marktplatz und die Inhalte der Landesverbände — was der Grünerator neben dem Chat kann.',
     intro: '/docs/features/intro',
@@ -139,7 +134,6 @@ export const SECTIONS: DocSection[] = [
   {
     id: 'sonstiges',
     label: 'Sonstiges',
-    icon: '🗃️',
     description: 'Was in keinen der anderen Bereiche gehört.',
     intro: '/docs/sonstiges/inhaltsdatenbank',
     sidebarId: 'sonstigesSidebar',
