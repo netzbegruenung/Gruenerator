@@ -17,7 +17,11 @@
  * that actually need it (download, studio, gallery thumbnails).
  */
 
-import { parseSharepicChatProps, type SharepicChatProps } from '@gruenerator/contracts';
+import {
+  parseSharepicChatProps,
+  shareCanvasPreviewUrl,
+  type SharepicChatProps,
+} from '@gruenerator/contracts';
 import * as Sentry from '@sentry/react';
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -26,7 +30,7 @@ import { composeCreatorSharepic, sharepicPhotoSrc } from './freitext/composeForR
 import { createSerialQueue } from './serialRenderQueue';
 import { webCanvasImageUrls } from './webCanvasImageUrls';
 
-import type { CanvasConfigId } from '@gruenerator/canvas-editor';
+import type { CanvasConfigId, CanvasImageUrlService } from '@gruenerator/canvas-editor';
 import type { Root } from 'react-dom/client';
 
 /**
@@ -40,6 +44,27 @@ import type { Root } from 'react-dom/client';
  * default. The chips are the same image scaled down by CSS.
  */
 const PREVIEW_PIXEL_RATIO = 0.7;
+
+/**
+ * The image tier a chat preview loads its photos at. The capture keeps 840px
+ * of width, so 1200 carries every pixel it uses at about a third of the bytes
+ * of the editor's 2160 tier. The capture waits for the photo, and on a slow
+ * line that download is what ran it into its deadline: the sharepic came out
+ * without its photo.
+ */
+const PREVIEW_IMAGE_WIDTH = 1200;
+
+/**
+ * The editor's image URLs, sized for a preview capture. `canvasImageSourceUrl`
+ * budgets a box against `previewWidth` at its export ratio of 2; scaled by the
+ * preview's own ratio, a box gets the original only when the capture really
+ * needs more than 1200px of it (a photo zoomed far into its frame).
+ */
+const previewImageUrls: CanvasImageUrlService = {
+  ...webCanvasImageUrls,
+  previewWidth: Math.floor((PREVIEW_IMAGE_WIDTH * 2) / PREVIEW_PIXEL_RATIO),
+  previewUrl: (url) => shareCanvasPreviewUrl(url, PREVIEW_IMAGE_WIDTH) ?? url,
+};
 
 /**
  * Export scale, and the default: every path whose pixels outlive the view that
@@ -181,7 +206,11 @@ function runRender(
         // A root of its own inherits no context: the editor's image URLs come along.
         createElement(
           CanvasEditorProvider,
-          { services: { imageUrls: webCanvasImageUrls } },
+          {
+            services: {
+              imageUrls: quality === 'preview' ? previewImageUrls : webCanvasImageUrls,
+            },
+          },
           createElement(StandaloneCanvas, {
             configId: canvasType as CanvasConfigId,
             ...(formatId ? { formatId } : {}),

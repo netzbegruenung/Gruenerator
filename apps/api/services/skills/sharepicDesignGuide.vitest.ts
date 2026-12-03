@@ -17,10 +17,11 @@ const repo = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const source = (path: string) => readFileSync(join(repo, path), 'utf8');
 
 const UI_NAMES: [label: string, file: string][] = [
-  ['Im Chat bearbeiten', 'packages/chat/src/components/message-parts/SharepicVariantCard.tsx'],
-  ['Studio', 'packages/chat/src/components/message-parts/SharepicVariantCard.tsx'],
-  ['Herunterladen', 'packages/chat/src/components/message-parts/SharepicVariantCard.tsx'],
-  ['Wiederherstellen', 'packages/chat/src/components/message-parts/SharepicVariantCard.tsx'],
+  ['Bearbeiten', 'packages/chat/src/components/message-parts/SharepicVariantCard.tsx'],
+  ['Im Studio öffnen', 'packages/chat/src/components/SharepicArtifactPanel.tsx'],
+  ['Herunterladen', 'packages/chat/src/components/SharepicArtifactPanel.tsx'],
+  ['Text bearbeiten', 'packages/chat/src/components/SharepicArtifactPanel.tsx'],
+  ['Wiederherstellen', 'packages/chat/src/components/artifact-panel/PanelStage.tsx'],
   ['Als {label}', 'packages/chat/src/components/message-parts/SharepicVariantStack.tsx'],
   ["title: 'Sharepic-Vorlage'", 'packages/chat/src/lib/mentionables.ts'],
   ['Im Chat erstellen', 'apps/web/src/features/vorlagen/components/SharepicVorlageDialog.tsx'],

@@ -78,6 +78,7 @@ export {
   unsplashContract,
   notificationsContract,
   memoryContract,
+  privacyContract,
   emailContract,
   feedbackContract,
   newsletterContract,
@@ -213,6 +214,7 @@ export * from './schemas/sharepicText.js';
 export * from './schemas/unsplash.js';
 export * from './schemas/notifications.js';
 export * from './schemas/memory.js';
+export * from './schemas/privacy.js';
 export * from './schemas/email.js';
 export * from './schemas/feedback.js';
 export * from './schemas/newsletter.js';
