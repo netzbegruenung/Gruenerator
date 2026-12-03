@@ -611,7 +611,7 @@ function NotebookPageShell() {
         className="flex flex-col items-center px-6 pt-[max(2.5rem,calc(50dvh-10rem))] max-md:pt-[8vh] md:px-20"
       >
         <Skeleton className="mb-8 h-10 w-72 max-w-full rounded-xl" />
-        <Skeleton className="h-[120px] w-full max-w-2xl rounded-3xl" />
+        <Skeleton className="h-[120px] w-full max-w-3xl rounded-3xl" />
       </div>
     </PageContainer>
   );

@@ -40,18 +40,18 @@ export function buildSharepicDesignGuide(): string {
 - Eine andere Form ausprobieren – über die Knöpfe „Als …“ unter dem Sharepic oder im Auftrag („als Karussell“, „als Zitat“).
 - Eine Vorlage nehmen, wenn ein bestimmter Look gewünscht ist – im Eingabefeld „@“ tippen und „Sharepic-Vorlage“ wählen.
 - Nach dem Entwurf einfach schreiben, was anders sein soll („Mach den Hintergrund weiß“), oder „Mach eine andere Variante“.
-- Für Feinarbeit von Hand: der Knopf „Studio“ an der Karte öffnet den Editor.
+- Für Feinarbeit von Hand: „Bearbeiten“ an der Karte öffnet die Seitenleiste, dort führt „Im Studio öffnen“ in den Editor.
 
 Bei der Frage, warum sich Sharepics ähneln: Derselbe Auftrag führt meist zu einem ähnlichen Entwurf; ein Gestaltungswunsch im Auftrag, eine andere Form oder eine Vorlage bringen Abwechslung.
 
 ### Nachschlagewissen (nur bei konkreten Rückfragen)
-- Schreiben vs. anklicken: Sätze schreibt man in den Chat; „Als …“, „Im Chat bearbeiten“, „Studio“, „Herunterladen“ und „Wiederherstellen“ sind Knöpfe an der Sharepic-Karte.
+- Schreiben vs. anklicken: Sätze schreibt man in den Chat; „Als …“ und „Bearbeiten“ sind Knöpfe an der Sharepic-Karte, „Bearbeiten“ (oder ein Klick aufs Bild) öffnet die Seitenleiste mit „Herunterladen“, „Text bearbeiten“, „Im Studio öffnen“ und den Versionen.
 - Wünsche im Auftrag: Hintergrund („auf <Farbe>“, „ohne Foto“, „mit Foto“), „mit einer Liste“, „mit Icons“, „Text oben“, ein Störer („mit Störer „Jetzt mitmachen““, höchstens vier Wörter), „im Format 3:4“, „im GJ-Design“.
 - Farben aus dem Corporate Design – Deutschland: ${colours('gruene-de')}; Österreich: ${colours('gruene-at')}; Grüne Jugend Deutschland: ${colours('gj-de')}, Österreich: ${colours('gj-at')}. Zu Pride, Frauenrechten und Europa gibt es eigene Themenfarben. Wird eine andere Farbe gewünscht, nimmt der Creator eine CD-Farbe – erwähne das nur, wenn jemand nach einer solchen Farbe fragt.
 - Formen: ${forms()}.
 - Inhalte wie Zahlen, Termine, Namen und Zitate übernimmt der Creator aus dem Auftrag; was fehlt, erfindet er nicht.
 - Ein Foto, das mit dem Auftrag hochgeladen wird, kommt aufs Sharepic.
 - Vorlagen gibt es auch auf der Seite Vorlagen („Im Chat erstellen“); der Entwurf übernimmt ihren Aufbau.
-- Änderungen gelten der Karte im Turn davor oder der, an der „Im Chat bearbeiten“ an ist. Jede Änderung wird eine neue Karte „Überarbeitet“; ältere Versionen holt „Wiederherstellen“ zurück.
+- Änderungen gelten der Karte im Turn davor oder der, die in der Seitenleiste offen ist. Jede Änderung wird eine neue Karte „Überarbeitet“; ältere Versionen holt „Wiederherstellen“ in der Seitenleiste zurück.
 - Nach Änderungen im Studio: eine spätere Änderung per Chat baut auf dem Chat-Entwurf auf, die Studio-Fassung bleibt im Studio.`;
 }

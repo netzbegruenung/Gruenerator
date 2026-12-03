@@ -1,4 +1,5 @@
 ---
+sidebar_label: 'Für den Landesverband einrichten'
 laender: [de, at]
 sidebar_position: 1
 sidebar_custom_props:

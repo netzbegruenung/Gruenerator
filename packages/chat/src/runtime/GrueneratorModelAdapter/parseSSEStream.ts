@@ -564,7 +564,9 @@ async function* parseStream(
             else if (ARTIFACT_STAGE_INTENTS.has(intent)) stage = 'generating_artifact';
             else if (intent === 'image' || intent === 'sharepic' || intent === 'social_post')
               stage = 'generating_image';
-            else if (intent === 'summary') stage = 'summarizing';
+            if (intent === 'sharepic' || intent === 'social_post') {
+              useChatConfigStore.getState().preloadSharepicRenderer?.();
+            } else if (intent === 'summary') stage = 'summarizing';
             transitionStep(stage);
             currentProgress = { stage, message, intent, reasoning };
 
@@ -1025,6 +1027,7 @@ async function* parseStream(
             breakReasoningBlock();
             const stepData = data as ToolStepStartData;
             const { stepId, toolName } = stepData;
+            if (toolName === 'sharepic') useChatConfigStore.getState().preloadSharepicRenderer?.();
             // Associate narration with this card: prefer the server-stamped value
             // (also survives reload); else drain the client buffer (old server).
             const cardNarration =

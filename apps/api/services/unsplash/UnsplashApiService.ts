@@ -347,7 +347,8 @@ export class UnsplashApiService {
     query: string,
     page: number = 1,
     perPage: number = 20,
-    orientation: UnsplashOrientation = 'landscape'
+    orientation: UnsplashOrientation = 'landscape',
+    timeoutMs: number = REQUEST_TIMEOUT_MS
   ): Promise<SearchResult> {
     if (!query || query.trim().length === 0) {
       return { results: [], total: 0, total_pages: 0 };
@@ -376,10 +377,11 @@ export class UnsplashApiService {
     console.log(`[UnsplashAPI] Searching: ${query} (page ${page})`);
 
     try {
-      const response = await fetchWithTimeout(url.toString(), {
-        method: 'GET',
-        headers: this.getHeaders(),
-      });
+      const response = await fetchWithTimeout(
+        url.toString(),
+        { method: 'GET', headers: this.getHeaders() },
+        timeoutMs
+      );
 
       const data = await this.handleResponse<UnsplashSearchResponse>(response);
 

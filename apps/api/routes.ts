@@ -117,6 +117,7 @@ import { pdfEditorPublicRouter } from './routes/pdfEditor/pdfEditorPublic.js';
 import { mountPodcastsContractRouter } from './routes/podcasts/podcastsContractRouter.js';
 import presentationExportRouter from './routes/presentations/presentationExportController.js';
 import { mountPresentationsContractRouter } from './routes/presentations/presentationsContractRouter.js';
+import { mountPrivacyContractRouter } from './routes/privacy/privacyContractRouter.js';
 import protokollRouter from './routes/protokoll/index.js';
 import { mountRecurringTasksContractRouter } from './routes/recurringTasks/recurringTasksContractRouter.js';
 import { mountReisekostenContractRouter } from './routes/reisekosten/reisekostenContractRouter.js';
@@ -252,6 +253,21 @@ const feedbackLimiter = isRateLimitDisabled
       legacyHeaders: false,
       keyGenerator: perUserOrIpKey,
       message: { error: 'Too many requests, please try again later.' },
+    });
+
+// Data export builds the whole archive in memory per call — a handful per
+// hour is plenty for a person and keeps a loop from tying up a worker.
+const dataExportLimiter = isRateLimitDisabled
+  ? (_req: Request, _res: Response, next: NextFunction) => next()
+  : rateLimit({
+      windowMs: 60 * 60 * 1000,
+      max: 5,
+      standardHeaders: true,
+      legacyHeaders: false,
+      keyGenerator: perUserOrIpKey,
+      message: {
+        message: 'Du hast deine Daten gerade erst exportiert. Versuch es in einer Stunde wieder.',
+      },
     });
 
 // Each signup call triggers a Brevo mail to the person's address — cap per user.
@@ -1006,6 +1022,11 @@ export async function setupRoutes(app: Application): Promise<void> {
   // createExpressEndpoints registers handlers straight on `app`.
   app.use('/api/memory', requireAuth, standardMutationLimiter);
   mountMemoryContractRouter(app);
+  // "Deine Daten" in the Datenschutz settings. The export is a POST and gets
+  // its own tight limiter on top; reads ride the authenticated read limiter.
+  app.use('/api/privacy/export', requireAuth, dataExportLimiter);
+  app.use('/api/privacy', requireAuth, authenticatedReadLimiter, standardMutationLimiter);
+  mountPrivacyContractRouter(app);
   // Tagesbriefing — `today` is idempotent per user and day (one read after the
   // first call), so the mutation limiter is enough. The dev rerun 404s outside
   // the dev auth bypass (see briefingContractRouter).

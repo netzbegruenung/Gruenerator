@@ -64,11 +64,13 @@ describe('Einstellungen breit', () => {
       'settings-nav-verbindungen',
       'settings-nav-uebersicht',
     ]);
-    expect(within(nav).getByRole('button', { name: 'Wolke' })).toHaveAttribute(
+    expect(within(nav).getByRole('button', { name: 'Wolke & Grüne Tools' })).toHaveAttribute(
       'aria-current',
       'page'
     );
-    expect(screen.getByRole('region', { name: 'Wolke' })).toHaveTextContent('Inhalt wolke');
+    expect(screen.getByRole('region', { name: 'Wolke & Grüne Tools' })).toHaveTextContent(
+      'Inhalt wolke'
+    );
   });
 
   it('wechselt den Bereich per Klick', async () => {
@@ -113,7 +115,7 @@ describe('Einstellungen Suche', () => {
     expect(within(nav).queryByText('Präferenzen')).toBeNull();
     await userEvent.click(within(nav).getAllByRole('button', { name: /Wolke/ })[0]);
 
-    expect(screen.getByRole('region', { name: 'Wolke' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Wolke & Grüne Tools' })).toBeInTheDocument();
     expect(field).toHaveValue('');
     expect(within(nav).getAllByRole('list').length).toBeGreaterThan(1);
   });

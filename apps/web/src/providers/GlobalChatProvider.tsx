@@ -332,6 +332,11 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
         (await import('../features/image-studio/renderSharepicToImage')).renderSharepicToImage(
           ...args
         ),
+      preloadSharepicRenderer: () => {
+        void import('../features/image-studio/renderSharepicToImage').then((m) =>
+          m.preloadSharepicRenderer()
+        );
+      },
       renderSharepicSheet: async (initialProps: Record<string, unknown>) =>
         (await import('../features/image-studio/freitext/creatorRender')).renderSharepicSheet(
           initialProps

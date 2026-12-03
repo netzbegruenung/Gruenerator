@@ -1,4 +1,7 @@
 ---
+sidebar_custom_props:
+  group: KI verstehen
+sidebar_label: Kennzeichnung
 laender: [de, at]
 sidebar_position: 9
 description: 'Wann du kennzeichnen musst, dass ein Text von KI stammt — und wann nicht. Mit Formulierungen zum Übernehmen.'

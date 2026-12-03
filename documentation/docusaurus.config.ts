@@ -2,6 +2,7 @@ import { themes as prismThemes } from 'prism-react-renderer';
 import type { Config } from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 import { SECTIONS, EXTRA_LINKS } from './src/nav/sections';
+import { groupedSidebarItems } from './src/nav/sidebarGroups';
 
 // This runs in Node.js - Don't use client-side code here (browser APIs, JSX...)
 
@@ -77,9 +78,19 @@ const config: Config = {
             'basics/finetuning.md',
             'basics/welches-ki-tool-wofuer.md',
             'integrationen/chrome-erweiterung.md',
+            // "Alle Werkzeuge" is out of the docs (12/2026): a full tool list
+            // read as noise next to the guides. The generator behind it
+            // (tools:generate) keeps running; remove this entry, the one in
+            // EXCLUDED_FILES and the redirect below to bring it back.
+            'basics/tools.mdx',
           ],
           // "Edit this page" points at the docs in the monorepo.
           editUrl: 'https://github.com/netzbegruenung/Gruenerator/tree/master/documentation/',
+          // The sidebar already says where a page sits; a breadcrumb row above
+          // every title repeated it (quiet layout, 12/2026).
+          breadcrumbs: false,
+          // Group headings inside Basics and Features — see src/nav/sidebarGroups.ts.
+          sidebarItemsGenerator: groupedSidebarItems,
         },
         blog: false,
         theme: {
@@ -333,7 +344,8 @@ const config: Config = {
           },
           // Basics: "Über den Grünerator" and "Grundlagen" merged into basics/
           { from: '/docs/ueber-den-gruenerator/intro', to: '/docs/basics/intro' },
-          { from: '/docs/ueber-den-gruenerator/tools', to: '/docs/basics/tools' },
+          { from: '/docs/ueber-den-gruenerator/tools', to: '/docs/basics/intro' },
+          { from: '/docs/basics/tools', to: '/docs/basics/intro' },
           {
             from: '/docs/ueber-den-gruenerator/gruenerator-pro-eu',
             to: '/docs/basics/gruenerator-pro-eu',
@@ -483,6 +495,12 @@ const config: Config = {
     //   // Optional: whether the insights feature is enabled or not on Docsearch (`false` by default)
     //   insights: false,
     // },
+    // Only the page's main sections: an h3 level doubled long guides' TOC
+    // to a dozen entries.
+    tableOfContents: {
+      minHeadingLevel: 2,
+      maxHeadingLevel: 2,
+    },
     navbar: {
       logo: {
         alt: 'Grünerator Doku Logo',
@@ -503,11 +521,11 @@ const config: Config = {
                   label: s.label,
                   position: 'left' as const,
                   items: [
-                    { label: 'Überblick', to: s.intro },
+                    { label: 'Übersicht', to: s.intro },
                     ...SECTIONS.filter((candidate) => candidate.navbar === 'features').map(
                       (candidate) => ({ label: candidate.label, to: candidate.intro })
                     ),
-                    ...s.topPages
+                    ...(s.topPages ?? [])
                       .filter((page) => page.to !== s.intro)
                       .map((page) => ({ label: page.label, to: page.to })),
                   ],
@@ -524,6 +542,12 @@ const config: Config = {
           label: EXTRA_LINKS.webinare.label,
           position: 'left',
         },
+        {
+          href: 'https://gruenerator.eu',
+          label: 'Zum Grünerator',
+          position: 'right',
+          className: 'navbar-cta',
+        },
       ],
     },
     footer: {
@@ -535,7 +559,7 @@ const config: Config = {
         },
         {
           title: 'Verstehen',
-          items: section('basics').topPages,
+          items: section('basics').topPages ?? [],
         },
         {
           title: 'Mehr',

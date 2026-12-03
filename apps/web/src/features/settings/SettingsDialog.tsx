@@ -13,10 +13,8 @@ import { type IconType } from 'react-icons';
 import {
   FiBarChart2,
   FiBell,
-  FiCalendar,
   FiChevronLeft,
   FiChevronRight,
-  FiClipboard,
   FiCloud,
   FiGlobe,
   FiHelpCircle,
@@ -29,18 +27,17 @@ import {
   FiX,
 } from 'react-icons/fi';
 import {
+  PiBank,
   PiBrain,
   PiEnvelopeSimple,
   PiIdentificationBadge,
   PiPaintBrushBroad,
   PiRobot,
   PiRocketLaunch,
-  PiSunHorizon,
 } from 'react-icons/pi';
 
 import { SettingsTabSkeleton } from './components/SettingsSkeleton';
-import { useAntragsgruenSites } from './hooks/useAntragsgruenSites';
-import { useNuudelPolls } from './hooks/useNuudelPolls';
+import { useLandesverbandTabAvailability } from './hooks/useLandesverbandTabAvailability';
 import { useSettingsDialogStore, type SettingsTab } from './settingsDialogStore';
 import { searchSettings, type SettingsSearchHit } from './settingsSearch';
 import {
@@ -65,13 +62,13 @@ const NAV_GROUPS: { key: SettingsNavGroup; label: string }[] = [
 
 type SettingsNavGroup = 'praeferenzen' | 'gruenerator' | 'verbindungen' | 'uebersicht';
 
-/** Reiter, die es nur gibt, wo ihr Dienst eingerichtet ist oder die Person dort schon etwas hat. */
-export type OptionalSettingsTab = Extract<SettingsTab, 'antragsgruen' | 'nuudel'>;
+/** Reiter, die es nur gibt, wo die Person dafür etwas mitbringt. */
+export type OptionalSettingsTab = Extract<SettingsTab, 'landesverband'>;
 export type AvailableOptionalTabs = Partial<Record<OptionalSettingsTab, boolean>>;
 
 // onlyWhileOnboarding: verschwindet, sobald die Einrichtung erledigt ist.
-// onlyWith: nur, wo der Dienst eingerichtet ist oder die Person dort schon
-// etwas hat — Antragsgrün-Seiten (experimentell, nur de-DE), nuudel-Umfragen.
+// onlyWith: nur, wo die Person dafür etwas mitbringt — der Landesverband
+// (Rolle in der Landesgeschäftsstelle oder LV-Admin).
 //
 // Die Liste bleibt ein statisches, flaches Array-Literal in Anzeigereihenfolge:
 // documentation/scripts/generate-settings.mjs liest sie per AST aus, um die
@@ -107,12 +104,18 @@ const NAV: {
   { value: 'personalisierung', label: 'Anweisungen', icon: FiSliders, group: 'gruenerator' },
   { value: 'rollen', label: 'Rollen', icon: PiIdentificationBadge, group: 'gruenerator' },
   {
+    value: 'landesverband',
+    label: 'Landesverband',
+    icon: PiBank,
+    group: 'gruenerator',
+    onlyWith: 'landesverband',
+  },
+  {
     value: 'erinnerungen',
     label: 'Erinnerungen',
     icon: PiBrain,
     group: 'gruenerator',
   },
-  { value: 'tagesbriefing', label: 'Tagesbriefing', icon: PiSunHorizon, group: 'gruenerator' },
   { value: 'briefe', label: 'Briefe', icon: PiEnvelopeSimple, group: 'gruenerator' },
   {
     value: 'konnektoren',
@@ -120,22 +123,10 @@ const NAV: {
     icon: FiServer,
     group: 'verbindungen',
   },
-  { value: 'wolke', label: 'Wolke', icon: FiCloud, group: 'verbindungen' },
+  // Antragsgrün und Umfragen (nuudel) stehen seit 03.12.2026 als Abschnitte in
+  // diesem Bereich; ihre alten Schlüssel leiten über TAB_ALIASES hierher.
+  { value: 'wolke', label: 'Wolke & Grüne Tools', icon: FiCloud, group: 'verbindungen' },
   { value: 'websites', label: 'Meine Websites', icon: FiGlobe, group: 'verbindungen' },
-  {
-    value: 'antragsgruen',
-    label: 'Antragsgrün',
-    icon: FiClipboard,
-    group: 'verbindungen',
-    onlyWith: 'antragsgruen',
-  },
-  {
-    value: 'nuudel',
-    label: 'Umfragen',
-    icon: FiCalendar,
-    group: 'verbindungen',
-    onlyWith: 'nuudel',
-  },
   { value: 'nutzung', label: 'Nutzung', icon: FiBarChart2, group: 'uebersicht' },
   { value: 'support', label: 'Support', icon: FiHelpCircle, group: 'uebersicht' },
 ];
@@ -257,17 +248,16 @@ const SettingsDialog = () => {
   const flashedRowRef = useRef<HTMLElement | null>(null);
   const [query, setQuery] = useState('');
 
-  const { data: antragsgruenSites } = useAntragsgruenSites();
-  // Solange die Liste lädt, bleibt ein direkt angesteuerter Reiter stehen,
-  // statt auf Allgemein zurückzufallen.
-  const { data: nuudelPolls } = useNuudelPolls();
+  const lvTab = useLandesverbandTabAvailability();
+  // Solange das lädt, bleibt ein direkt angesteuerter Reiter stehen, statt auf
+  // Allgemein zurückzufallen.
   const available: AvailableOptionalTabs = {
-    antragsgruen: antragsgruenSites
-      ? antragsgruenSites.enabled || antragsgruenSites.sites.length > 0
-      : tab === 'antragsgruen',
-    nuudel: nuudelPolls ? nuudelPolls.enabled || nuudelPolls.polls.length > 0 : tab === 'nuudel',
+    landesverband: lvTab.available ?? tab === 'landesverband',
   };
-  const nav = visibleSettingsNav(isOnboarding, available);
+  // Der Reiter trägt den Namen des Verbands („Grüne Hessen"), wo er bekannt ist.
+  const nav = visibleSettingsNav(isOnboarding, available).map((entry) =>
+    entry.value === 'landesverband' && lvTab.label ? { ...entry, label: lvTab.label } : entry
+  );
   const activeTab = resolveSettingsTab(tab, tabWasNamed, isOnboarding, available);
   const activeEntry = nav.find((entry) => entry.value === activeTab);
 

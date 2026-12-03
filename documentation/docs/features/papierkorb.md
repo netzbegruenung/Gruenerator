@@ -1,4 +1,6 @@
 ---
+sidebar_custom_props:
+  group: Organisieren
 laender: [de, at]
 sidebar_position: 11
 title: Papierkorb

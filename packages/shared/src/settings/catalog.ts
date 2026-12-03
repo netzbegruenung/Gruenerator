@@ -36,8 +36,12 @@
  * `allgemein.papierkorb` behalten ihren Namen.
  *
  * `baeume` ist in `nutzung` aufgegangen (das Kontingent steht über dem
- * Verbrauch, der es aufbraucht); `tagesbriefing` ist dafür aus den Erinnerungen
- * herausgezogen.
+ * Verbrauch, der es aufbraucht). `tagesbriefing` war vom 11.11. bis 03.12.2026
+ * ein eigener Bereich und ist jetzt eine Zeile in `allgemein` („Funktionen");
+ * die Zeilen-id `tagesbriefing.schalter` bleibt, die App liest sie.
+ *
+ * `antragsgruen` und `nuudel` sind am 03.12.2026 als Abschnitte in `wolke`
+ * („Wolke & Grüne Tools") aufgegangen.
  */
 export type SettingsTab =
   | 'onboarding'
@@ -48,14 +52,12 @@ export type SettingsTab =
   | 'friends'
   | 'personalisierung'
   | 'rollen'
+  | 'landesverband'
   | 'briefe'
   | 'erinnerungen'
-  | 'tagesbriefing'
   | 'benachrichtigungen'
   | 'wolke'
   | 'websites'
-  | 'antragsgruen'
-  | 'nuudel'
   | 'konnektoren'
   | 'nutzung'
   | 'support';
@@ -174,6 +176,42 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
       'Ausdrückliche Einwilligung nach Art. 9 DSGVO, weil sich aus deinen Eingaben politische Meinungen ergeben können',
     platforms: BOTH,
   },
+  // „Deine Daten": was gespeichert ist, was geteilt ist, und es mitnehmen
+  // (Art. 15/20 DSGVO). Web-only, die Endpunkte unter /api/privacy sind für die
+  // App schon nutzbar.
+  {
+    id: 'datenschutz.export',
+    tab: 'datenschutz',
+    title: 'Daten exportieren',
+    description:
+      'Deine Chats, Erinnerungen, Dokumente, Agents, Rezepte und Vorlagen als ZIP. Medien lädst du in der Mediathek herunter',
+  },
+  {
+    id: 'datenschutz.geteilt',
+    tab: 'datenschutz',
+    title: 'Geteilte Inhalte',
+    description:
+      'Alles, was du per Link oder öffentlich teilst. Hier kannst du jede Freigabe beenden',
+  },
+  {
+    id: 'datenschutz.dateien',
+    tab: 'datenschutz',
+    title: 'Hochgeladene Dateien',
+    description: 'Dateien, die du in Chats angehängt hast',
+  },
+  {
+    id: 'datenschutz.gedaechtnis',
+    tab: 'datenschutz',
+    title: 'Gedächtnis',
+    description: 'Was sich der Grünerator über dich merkt',
+  },
+  {
+    id: 'datenschutz.konto',
+    tab: 'datenschutz',
+    title: 'Konto',
+    description:
+      'Gelöschtes aus dem Papierkorb zurückholen oder dein Konto mit allen Daten löschen',
+  },
   {
     id: 'barrierefreiheit.animationen',
     tab: 'allgemein',
@@ -251,11 +289,11 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
   },
   {
     id: 'tagesbriefing.schalter',
-    tab: 'tagesbriefing',
+    tab: 'allgemein',
     title: 'Tagesbriefing im Chat',
     platforms: BOTH,
     description:
-      'Wenn du es einschaltest, schreibt dir der Grünerator beim ersten Besuch des Tages eine kurze Übersicht: deine offenen Aufgaben, was los ist, und eine Idee für heute.',
+      'Wenn du es einschaltest, schreibt dir der Grünerator beim ersten Besuch des Tages als neuer Chat eine kurze Übersicht: deine offenen Aufgaben, Schlagzeilen aus Partei und Welt mit Quelle, woran du zuletzt gearbeitet hast, und Ideen für heute.',
   },
   {
     // Die Id stammt aus der Zeit, als die Rollen unter „Personalisierung“
