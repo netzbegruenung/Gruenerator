@@ -38,7 +38,7 @@ Behoben und nachgemessen sind unter anderem:
 
 ## Was noch nicht erfüllt ist
 
-- **Statusmeldungen werden kaum angesagt.** Wenn eine Chat-Antwort beginnt oder endet, ein Werkzeug arbeitet, ein Upload fertig wird oder ein Formular einen Fehler meldet, erfährt ein Screenreader das in den meisten Fällen nicht. Das ist derzeit die größte offene Lücke.
+- **Statusmeldungen werden nur teilweise angesagt.** Im Chat sagt ein Screenreader an, wann eine Antwort beginnt, woran sie gerade arbeitet und ob sie fertig, abgebrochen oder fehlgeschlagen ist. Ob ein Upload fertig ist oder welches Formularfeld einen Fehler hat, erfährt er an vielen Stellen noch nicht.
 - **Videos haben keine Untertitelspur.** Der Grünerator kann Untertitel erzeugen, verlangt sie aber bei eingebetteten Videos nicht.
 - **Einzelne Farbpaare liegen weiter unter dem geforderten Wert** — bekannt sind ein früher gemeldetes Blau-auf-Blau-Paar im Bereich _Projekte_ (im Quelltext nicht wiedergefunden, die Nachmessung steht aus) und Stellen im dunklen Modus, an denen das Primärgrün als Text auf Karten noch zu wenig Kontrast bietet. Zwei davon sind behoben, eine vollständige Durchsicht steht aus.
 - **Die Seitenstruktur ist uneinheitlich.** Nicht jede Seite kennzeichnet ihren Hauptbereich und ihre Navigationsleisten so, dass ein Screenreader direkt dorthin springen kann.
