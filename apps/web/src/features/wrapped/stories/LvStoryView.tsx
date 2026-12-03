@@ -33,6 +33,7 @@ import {
   topicName,
   topicOption,
   wordOption,
+  lvPlace,
 } from './lvStory';
 
 const EDITION_DAYS = daysBetween(WRAPPED_EDITION.from, WRAPPED_EDITION.to);
@@ -55,6 +56,9 @@ export function LvStory({ data }: { data: LvData }) {
       />
     ) : null;
 
+  const place = lvPlace(lv); // "in Berlin"
+  const greens = `die Grünen ${place}`;
+  const Greens = `Die Grünen ${place}`;
   const notebook = lvNotebookPath(lv.lvId);
   const links: OutroLink[] = [
     ...(notebook ? [{ to: notebook, label: `Notebook ${lv.name} ansehen` }] : []),
@@ -71,14 +75,14 @@ export function LvStory({ data }: { data: LvData }) {
           <Cover
             slideId={id}
             eyebrow="Grünerator Wrapped 2026"
-            title={`Was hat ${lv.name} bewegt?`}
+            title={`Was hat ${greens} bewegt?`}
             subtitle="Finde es heraus."
           />
         );
       case 'intro-dokumente':
         return (
           <Teaser
-            title={`${lv.name} hatte 2026 einiges zu sagen`}
+            title={`${Greens} hatten 2026 einiges zu sagen`}
             lead="Der Grünerator hat mitgezählt."
           />
         );
@@ -103,7 +107,7 @@ export function LvStory({ data }: { data: LvData }) {
         return quiz(
           id,
           lv.quizzes.month,
-          `In welchem Monat war bei ${lv.name} am meisten los?`,
+          `In welchem Monat war bei den Grünen ${place} am meisten los?`,
           monthOption
         );
       case 'intro-verlauf':
@@ -126,20 +130,20 @@ export function LvStory({ data }: { data: LvData }) {
         return quiz(
           id,
           lv.quizzes.topic,
-          `Worüber hat ${lv.name} am meisten geschrieben?`,
+          `Worüber haben ${greens} am meisten geschrieben?`,
           topicOption
         );
       case 'intro-themen':
         return (
           <Teaser
-            title={`${lv.name} hat über vieles geschrieben`}
+            title={`${Greens} haben über vieles geschrieben`}
             lead="Ein paar Themen kamen immer wieder."
           />
         );
       case 'reveal-themen':
         return (
           <>
-            <Display>{`Die Top-Themen von ${lv.name}`}</Display>
+            <Display>{`Die Top-Themen der Grünen ${place}`}</Display>
             <Ranking
               label="Häufigste Themen"
               items={lv.topics.slice(0, 5).map((t) => ({
@@ -153,7 +157,7 @@ export function LvStory({ data }: { data: LvData }) {
         return (
           <Teaser
             title="Jeder Landesverband setzt eigene Schwerpunkte"
-            lead={`Und wo liegt der von ${lv.name}?`}
+            lead={`Und wo liegen sie ${place}?`}
           />
         );
       case 'info-besonders':
@@ -161,24 +165,24 @@ export function LvStory({ data }: { data: LvData }) {
           lv.standout && (
             <>
               <Eyebrow>Das fällt auf</Eyebrow>
-              <Display>{`${lv.name} schreibt öfter über ${topicName(lv.standout.topic)}`}</Display>
+              <Display>{`${Greens} schreiben öfter über ${topicName(lv.standout.topic)}`}</Display>
               <Lead>{`${formatPercent(lv.standout.share)} statt ${formatPercent(lv.standout.baselineShare)} im Schnitt aller Landesverbände.`}</Lead>
             </>
           )
         );
       case 'quiz-begriff':
-        return quiz(id, lv.quizzes.term, `Welches Wort ist typisch für ${lv.name}?`, wordOption);
+        return quiz(id, lv.quizzes.term, `Welches Wort ist typisch für ${greens}?`, wordOption);
       case 'intro-begriffe':
         return (
           <Teaser
             title="Manche Wörter fallen hier besonders oft"
-            lead={`Welche sind typisch für ${lv.name}?`}
+            lead={`Welche sind typisch für ${greens}?`}
           />
         );
       case 'reveal-begriffe':
         return (
           <>
-            <Display>{`Typisch ${lv.name}`}</Display>
+            <Display>{`So schreiben ${greens}`}</Display>
             <Words words={lv.terms.slice(0, 10)} />
             <Note>Diese Wörter kommen hier viel öfter vor als in anderen Landesverbänden.</Note>
           </>
@@ -198,7 +202,7 @@ export function LvStory({ data }: { data: LvData }) {
       case 'share':
         return (
           <ShareSlide
-            title={`Teil das Jahr von ${lv.name}`}
+            title={`Teil das Jahr der Grünen ${place}`}
             cards={[
               { card: lvShareCard(lv), filename: `wrapped-2026-${lv.lvId}.png`, label: lv.name },
             ]}
@@ -207,7 +211,7 @@ export function LvStory({ data }: { data: LvData }) {
       case 'outro':
         return (
           <Outro
-            title={`Das war das Jahr von ${lv.name}`}
+            title={`Das war das Jahr der Grünen ${place}`}
             lead="Weiter geht es hier:"
             links={links}
           />
