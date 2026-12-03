@@ -19,7 +19,15 @@ import {
 } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { memo, type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { FiSearch, FiCheck, FiRefreshCw, FiAlertCircle } from 'react-icons/fi';
+import {
+  FiSearch,
+  FiCheck,
+  FiRefreshCw,
+  FiAlertCircle,
+  FiKey,
+  FiLoader,
+  FiLock,
+} from 'react-icons/fi';
 
 import {
   useMcpServers,
@@ -240,9 +248,16 @@ const isHttpUrl = (value: string): boolean => {
 
 const AUTH_CHOICES: { value: McpAuthType; label: string }[] = [
   { value: 'none', label: 'Keine' },
-  { value: 'oauth', label: 'OAuth 2.0' },
-  { value: 'bearer', label: 'API-Token (Bearer)' },
+  { value: 'oauth', label: 'OAuth' },
+  { value: 'bearer', label: 'API-Token' },
 ];
+
+/** The status line that stands in for the choice once the probe has answered. */
+const AUTH_SUMMARY: Record<McpAuthType, { icon: typeof FiLock; text: string }> = {
+  none: { icon: FiCheck, text: 'Keine Anmeldung nötig' },
+  oauth: { icon: FiLock, text: 'Anmeldung beim Anbieter (OAuth)' },
+  bearer: { icon: FiKey, text: 'API-Token nötig' },
+};
 
 const McpAddForm = memo(
   ({
@@ -268,6 +283,8 @@ const McpAddForm = memo(
     const [detection, setDetection] = useState<AuthDetection>({ status: 'idle' });
     // Only the URL is asked first; the rest opens once there is an address.
     const [revealed, setRevealed] = useState(false);
+    // The choice stays folded behind „Ändern" while the probe's answer stands.
+    const [choosing, setChoosing] = useState(false);
     // Once the person picks an auth type, a probe answer no longer overrides it.
     const authTouched = useRef(false);
     // Only the answer for the URL probed last may land.
@@ -302,6 +319,7 @@ const McpAddForm = memo(
         probedUrl.current = null;
         setDetection({ status: 'idle' });
         setRevealed(true);
+        setChoosing(false);
         if (prefill.detect) runDetection(prefill.url);
       }
     }, [prefill]);
@@ -317,6 +335,7 @@ const McpAddForm = memo(
       setServerId(null);
       setDetection({ status: 'idle' });
       setRevealed(false);
+      setChoosing(false);
       authTouched.current = false;
       probedUrl.current = null;
     };
@@ -382,6 +401,12 @@ const McpAddForm = memo(
       );
     };
 
+    // The probe answered with a type and nobody asked to change it: show the
+    // answer, not the question.
+    const showAuthChoice =
+      choosing || !(detection.status === 'done' && detection.authType !== null);
+    const SummaryIcon = AUTH_SUMMARY[authType].icon;
+
     const oauthClientFields = (
       <>
         {redirectUri ? (
@@ -416,17 +441,34 @@ const McpAddForm = memo(
         {/* Saving a client onto an existing row sends only the client — name
             and URL stay as they are, so they are not editable here. */}
         <div className="flex gap-sm">
-          <input
-            className={inputClass}
-            type="url"
-            inputMode="url"
-            aria-label="Server-URL"
-            placeholder="https://…/mcp"
-            value={url}
-            readOnly={serverId !== null}
-            onChange={(e) => setUrl(e.target.value)}
-            onBlur={() => serverId === null && !setupUrl && reveal()}
-          />
+          <div className="relative flex-1">
+            <input
+              className={cn(inputClass, 'pr-10')}
+              type="url"
+              inputMode="url"
+              aria-label="Server-URL"
+              placeholder="https://…/mcp"
+              value={url}
+              readOnly={serverId !== null}
+              onChange={(e) => setUrl(e.target.value)}
+              onBlur={() => serverId === null && !setupUrl && reveal()}
+            />
+            {/* Status only — the line under „Anmeldung" says it for screen readers. */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
+            >
+              {detection.status === 'running' && (
+                <FiLoader className="w-4 h-4 text-grey-400 animate-spin motion-reduce:animate-none" />
+              )}
+              {detection.status === 'done' && detection.authType !== null && (
+                <FiCheck className={cn('w-4 h-4', okTextClass)} />
+              )}
+              {detection.status === 'done' && detection.authType === null && (
+                <FiAlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+              )}
+            </span>
+          </div>
           {!revealed && (
             <button
               type="submit"
@@ -437,11 +479,6 @@ const McpAddForm = memo(
             </button>
           )}
         </div>
-        {!revealed && (
-          <p className="m-0 text-xs text-grey-600 dark:text-grey-400">
-            Füge die Adresse des Servers ein. Name und Anmeldung erkennen wir danach automatisch.
-          </p>
-        )}
         <div
           className={cn(
             'grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none',
@@ -465,53 +502,82 @@ const McpAddForm = memo(
               {/* A row waiting for its client and a provider that needs a
                   hand-registered app are OAuth by definition — no choice there. */}
               {serverId === null && !setupUrl && (
-                <fieldset className="flex flex-col gap-xs">
-                  <legend className="text-xs font-medium text-grey-600 dark:text-grey-400 mb-1">
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs font-medium text-grey-600 dark:text-grey-400">
                     Anmeldung
-                    <span aria-live="polite" className="font-normal">
-                      {detection.status === 'running' && ' · wird erkannt …'}
-                      {detection.status === 'done' &&
-                        detection.authType !== null &&
-                        detection.authType === authType &&
-                        ' · automatisch erkannt'}
-                    </span>
-                  </legend>
-                  <div className="flex flex-wrap gap-x-md gap-y-xs">
-                    {AUTH_CHOICES.map((choice) => (
-                      <label
-                        key={choice.value}
-                        className="inline-flex items-center gap-1.5 text-sm text-foreground cursor-pointer"
-                      >
-                        <input
-                          type="radio"
-                          name="mcp-auth-type"
-                          value={choice.value}
-                          checked={authType === choice.value}
-                          onChange={() => {
-                            authTouched.current = true;
-                            setAuthType(choice.value);
-                          }}
-                          className="accent-primary-600"
+                  </span>
+                  <div aria-live="polite">
+                    {detection.status === 'running' ? (
+                      <p className="m-0 inline-flex items-center gap-2 text-sm text-grey-600 dark:text-grey-400">
+                        <FiLoader
+                          aria-hidden="true"
+                          className="w-4 h-4 animate-spin motion-reduce:animate-none"
                         />
-                        {choice.label}
-                      </label>
-                    ))}
-                  </div>
-                  {detection.status === 'done' &&
-                    detection.authType === null &&
-                    detection.message && (
-                      <p className="m-0 text-xs text-amber-700 dark:text-amber-400">
-                        Nicht erkannt: {detection.message}
+                        Wird geprüft …
+                      </p>
+                    ) : showAuthChoice ? (
+                      <fieldset className="m-0 flex flex-col gap-xs border-0 p-0">
+                        <legend className="sr-only">Anmeldung wählen</legend>
+                        {detection.status === 'done' &&
+                          detection.authType === null &&
+                          detection.message && (
+                            <p className="m-0 text-xs text-amber-700 dark:text-amber-400">
+                              Nicht erkannt: {detection.message} Wähle die Anmeldung selbst.
+                            </p>
+                          )}
+                        <div className="inline-flex self-start rounded-xl border border-grey-200 dark:border-grey-700 p-0.5">
+                          {AUTH_CHOICES.map((choice) => (
+                            <label
+                              key={choice.value}
+                              className={cn(
+                                'px-md py-1.5 rounded-lg text-sm cursor-pointer transition-colors',
+                                'has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary-500',
+                                authType === choice.value
+                                  ? 'bg-primary-600 text-white dark:bg-primary-500'
+                                  : 'text-foreground hover:bg-grey-100 dark:hover:bg-grey-800'
+                              )}
+                            >
+                              <input
+                                type="radio"
+                                name="mcp-auth-type"
+                                value={choice.value}
+                                checked={authType === choice.value}
+                                onChange={() => {
+                                  authTouched.current = true;
+                                  setAuthType(choice.value);
+                                }}
+                                className="sr-only"
+                              />
+                              {choice.label}
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+                    ) : (
+                      <p className="m-0 flex items-center gap-2 text-sm text-foreground">
+                        <SummaryIcon
+                          aria-hidden="true"
+                          className={cn('w-4 h-4 flex-none', okTextClass)}
+                        />
+                        <span>{AUTH_SUMMARY[authType].text}</span>
+                        <button
+                          type="button"
+                          onClick={() => setChoosing(true)}
+                          className="ml-auto text-sm text-primary-700 dark:text-primary-400 underline-offset-2 hover:underline cursor-pointer bg-transparent border-0 p-0"
+                        >
+                          Ändern
+                        </button>
                       </p>
                     )}
-                </fieldset>
+                  </div>
+                </div>
               )}
               {authType === 'bearer' && (
                 <input
                   className={inputClass}
                   type="password"
                   autoComplete="off"
-                  aria-label="API-Token"
+                  aria-label="Dein API-Token"
                   placeholder="API-Token einfügen"
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
@@ -540,20 +606,10 @@ const McpAddForm = memo(
                       'Nach dem Hinzufügen meldest du dich über „Autorisieren“ beim Anbieter an.'
                     )}
                   </p>
-                  {setupUrl || serverId ? (
-                    oauthClientFields
-                  ) : (
-                    <details className="text-xs text-grey-600 dark:text-grey-400">
-                      <summary className="cursor-pointer select-none">Eigene App verwenden</summary>
-                      <div className="flex flex-col gap-xs pt-xs">
-                        <span>
-                          Nur nötig, wenn der Anbieter keine automatische Registrierung kann. Lege
-                          dort eine App mit dieser Redirect-URI an:
-                        </span>
-                        {oauthClientFields}
-                      </div>
-                    </details>
-                  )}
+                  {/* Client-ID/Secret only when the provider needs its own app —
+                      known up front (setupUrl) or after „Autorisieren" hit
+                      dcr_rejected (serverId). Never offered speculatively. */}
+                  {(setupUrl || serverId) && oauthClientFields}
                 </div>
               )}
               <button

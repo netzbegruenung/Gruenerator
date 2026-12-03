@@ -328,11 +328,15 @@ describe('McpSection — Anmeldung für eigene Server', () => {
     await userEvent.type(await screen.findByLabelText('Server-URL'), 'https://mcp.example.org/mcp');
     await userEvent.click(screen.getByRole('button', { name: 'Weiter' }));
     expect(screen.getByLabelText('Name des Servers')).toHaveValue('Example');
-    await userEvent.click(screen.getByRole('radio', { name: 'API-Token (Bearer)' }));
+    // The probe says „none"; the answer stands until „Ändern" opens the choice.
+    expect(await screen.findByText('Keine Anmeldung nötig')).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Ändern' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'API-Token' }));
     const submit = screen.getByRole('button', { name: 'MCP-Server hinzufügen' });
     expect(submit).toBeDisabled();
 
-    await userEvent.type(screen.getByLabelText('API-Token'), 'geheim');
+    await userEvent.type(screen.getByLabelText('Dein API-Token'), 'geheim');
     await userEvent.click(submit);
 
     // Leaving the URL field probed it; the answer must not undo the choice.
@@ -359,10 +363,9 @@ describe('McpSection — Anmeldung für eigene Server', () => {
       within(title.closest('li') ?? document.body).getByRole('button', { name: 'Verbinden' })
     );
 
-    await waitFor(() =>
-      expect(screen.getByRole('radio', { name: 'API-Token (Bearer)' })).toBeChecked()
-    );
-    expect(screen.getByText(/automatisch erkannt/)).toBeInTheDocument();
+    expect(await screen.findByText('API-Token nötig')).toBeInTheDocument();
+    expect(screen.getByLabelText('Dein API-Token')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ändern' })).toBeInTheDocument();
     expect(probed).toEqual([REGISTRY_HIT.url]);
     expect(screen.getByLabelText('Server-URL')).toHaveValue(REGISTRY_HIT.url);
   });
