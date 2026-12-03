@@ -2,7 +2,7 @@ import { motion } from 'motion/react';
 import { type ReactNode } from 'react';
 
 import { ENTER } from '../engine/motion';
-import { SINCE_NOTE, WORKS_NOTE } from '../format';
+import { SINCE_NOTE, WORKS_NOTE, YEAR_NOTE } from '../format';
 
 import { CountUp } from './CountUp';
 
@@ -41,6 +41,9 @@ export function Note({ children }: { children: ReactNode }) {
 
 /** Every slide that shows a usage figure carries this line. */
 export const SinceNote = () => <Note>{SINCE_NOTE}</Note>;
+
+/** Year slides: requests are counted from chat messages and generator texts. */
+export const YearNote = () => <Note>{YEAR_NOTE}</Note>;
 
 /** Works slides: only content still existing on the cut-off date counts. */
 export const WorksNote = () => <Note>{WORKS_NOTE}</Note>;

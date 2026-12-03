@@ -1,4 +1,9 @@
-import { type AdminStatsKind, type UserWorksDto, WRAPPED_EDITION } from '@gruenerator/contracts';
+import {
+  type AdminStatsKind,
+  type UserWorksDto,
+  WRAPPED_EDITION,
+  type WrappedFormat,
+} from '@gruenerator/contracts';
 
 import { CAR_G_PER_PERSON_KM, formatCount } from '../../utils/usageFormat';
 
@@ -34,10 +39,35 @@ export function dayLabel(iso: string): string {
   return month && day ? `${day}. ${MONTHS[month - 1]}` : iso;
 }
 
-/** "seit 24. Juli": every usage figure covers only this window. */
+/** "7. Dezember 2025". */
+export function dateLabel(iso: string): string {
+  return `${dayLabel(iso)} ${iso.slice(0, 4)}`;
+}
+
+/** "seit 11. August": every energy figure covers only this window. */
 export const SINCE = `seit ${dayLabel(WRAPPED_EDITION.usageFrom)}`;
 
-export const SINCE_NOTE = `Nutzungszahlen ${SINCE}, ab da wird die Nutzung erfasst.`;
+export const SINCE_NOTE = `Gemessen ${SINCE}, ab da wird die Nutzung erfasst.`;
+
+export const YEAR_NOTE =
+  'Chat-Nachrichten und Generator-Texte, Januar bis November. Gelöschtes fehlt.';
+
+export const FORMAT_LABELS: Record<WrappedFormat, string> = {
+  chat: 'Chat',
+  notebook: 'Notebooks',
+  search: 'Recherche',
+  eigener: 'Eigener Chat',
+  social: 'Social Media',
+  universal: 'Universelle Texte',
+  antrag: 'Anträge',
+  rede: 'Reden',
+  wahlprogramm: 'Wahlprogramm',
+  buergeranfragen: 'Bürger*innenanfragen',
+  text_improver: 'Text verbessern',
+  leichte_sprache: 'Leichte Sprache',
+  custom_generator: 'Eigene Grüneratoren',
+  other: 'Sonstiges',
+};
 
 export const WORKS_NOTE =
   'Gezählt werden nur Inhalte, die zum Stichtag 30. November noch existierten.';
