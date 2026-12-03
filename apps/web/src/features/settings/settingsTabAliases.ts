@@ -22,5 +22,7 @@ export const TAB_ALIASES: Record<string, SettingsTab> = {
   barrierefreiheit: 'allgemein',
   // Bis zum 03.12.2026 eigene Bereiche, jetzt Abschnitte in „Wolke & Grüne Tools".
   antragsgruen: 'wolke',
+  // Vom 11.11. bis 03.12.2026 ein eigener Bereich, jetzt eine Zeile in Allgemein → „Funktionen".
+  tagesbriefing: 'allgemein',
   nuudel: 'wolke',
 };

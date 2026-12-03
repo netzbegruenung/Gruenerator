@@ -8,7 +8,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { server } from '../../../test/msw-server';
 
-import BriefingTab from './BriefingTab';
+import BriefingSetting from './BriefingSetting';
 
 import { useAuthStore } from '@/stores/authStore';
 import { axe, renderWithProviders, screen, waitFor } from '@/test-utils';
@@ -28,7 +28,7 @@ afterEach(() => {
   server.resetHandlers();
 });
 
-describe('BriefingTab', () => {
+describe('BriefingSetting', () => {
   it('persists the switch through the profile update, and passes axe', async () => {
     let sent: unknown = null;
     server.use(
@@ -40,7 +40,7 @@ describe('BriefingTab', () => {
         });
       })
     );
-    const { user, container } = renderWithProviders(<BriefingTab />);
+    const { user, container } = renderWithProviders(<BriefingSetting />);
     const toggle = await screen.findByRole('switch', { name: 'Tagesbriefing im Chat einschalten' });
     await waitFor(() => expect(toggle).toBeEnabled());
     // opt-in: off until the person switches it on
@@ -51,7 +51,7 @@ describe('BriefingTab', () => {
   });
 
   it('hides the dev rerun buttons outside the dev auth bypass', async () => {
-    renderWithProviders(<BriefingTab />);
+    renderWithProviders(<BriefingSetting />);
     await screen.findByRole('switch', { name: 'Tagesbriefing im Chat einschalten' });
     expect(screen.queryByText('Folgetag simulieren')).not.toBeInTheDocument();
   });
