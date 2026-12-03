@@ -1,4 +1,4 @@
-import { Button, Input } from '@gruenerator/ui';
+import { Button, Input, Skeleton } from '@gruenerator/ui';
 import { useEffect, useRef, useState } from 'react';
 import { HiArrowUpTray, HiMagnifyingGlass } from 'react-icons/hi2';
 
@@ -112,11 +112,7 @@ export function MediaPickerGrid({
       {isLoading && items.length === 0 ? (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3 max-[600px]:grid-cols-[repeat(auto-fill,minmax(100px,1fr))]">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div
-              key={i}
-              aria-hidden
-              className="aspect-square animate-pulse rounded-lg bg-background-alt"
-            />
+            <Skeleton key={i} aria-hidden className="aspect-square rounded-lg bg-background-alt" />
           ))}
         </div>
       ) : items.length === 0 ? (

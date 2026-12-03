@@ -12,6 +12,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  Skeleton,
 } from '@gruenerator/ui';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
@@ -457,9 +458,9 @@ export function ResearchDocumentReader({
                   role="status"
                 >
                   {[92, 100, 85, 97, 60].map((w, i) => (
-                    <div
+                    <Skeleton
                       key={i}
-                      className="h-4 animate-pulse rounded bg-grey-100 dark:bg-grey-800"
+                      className="h-4 rounded bg-grey-100 dark:bg-grey-800"
                       style={{ width: `${w}%` }}
                     />
                   ))}
