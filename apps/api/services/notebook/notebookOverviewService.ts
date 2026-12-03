@@ -620,7 +620,9 @@ export interface PublishedWindow {
 /** `null` = every Landesverband. */
 export function headFilter(
   collectionId: string | null,
-  window: PublishedWindow | null = null
+  window: PublishedWindow | null = null,
+  /** Sources to leave out entirely (Wrapped skips party-conference motions). */
+  excludeSourceIds: readonly string[] = []
 ): Record<string, unknown> {
   const base = collectionId ? (applyDefaultFilter(collectionId, undefined) ?? {}) : {};
   const filter = {
@@ -635,12 +637,24 @@ export function headFilter(
   const isLv =
     collectionId === null ||
     (config != null && !isRemoteCollection(config) && config.qdrantCollection === LV_COLLECTION);
-  if (!isLv) return filter;
+  const excluded =
+    excludeSourceIds.length > 0
+      ? [{ key: 'source_id', match: { any: [...excludeSourceIds] } }]
+      : [];
+  if (!isLv) {
+    return excluded.length > 0
+      ? { ...filter, must_not: [...(base.must_not ?? []), ...excluded] }
+      : filter;
+  }
   // Instagram posts sit in the LV corpus for the chat; the statistics would
   // jump with every daily post, so they get their own card instead.
   return {
     ...filter,
-    must_not: [...(base.must_not ?? []), { key: 'content_type', match: { value: INSTAGRAM_TYPE } }],
+    must_not: [
+      ...(base.must_not ?? []),
+      { key: 'content_type', match: { value: INSTAGRAM_TYPE } },
+      ...excluded,
+    ],
   };
 }
 
@@ -708,13 +722,14 @@ async function loadInstagram(
 /** Topic shares over every Landesverband — the yardstick for one LV's profile. */
 export async function loadLvBaseline(
   client: QdrantClient,
-  window: PublishedWindow | null = null
+  window: PublishedWindow | null = null,
+  excludeSourceIds: readonly string[] = []
 ): Promise<Map<TopicCategory, number>> {
   const result = await client.facet(LV_COLLECTION, {
     key: 'primary_topic',
     limit: 50,
     exact: true,
-    filter: headFilter(null, window),
+    filter: headFilter(null, window, excludeSourceIds),
   });
   const counts = new Map<TopicCategory, number>();
   for (const hit of result.hits) {
