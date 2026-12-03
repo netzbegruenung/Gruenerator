@@ -374,6 +374,23 @@ export const mcpServersContractRouter = s.router(mcpServersContract, {
     }
   },
 
+  detectAuth: async (args) => {
+    try {
+      getAuthedUser(args.req);
+      const urlCheck = await validateUrlForFetch(args.body.url);
+      if (!urlCheck.isValid) {
+        return {
+          status: 400 as const,
+          body: { error: `Diese Server-URL ist nicht erlaubt: ${urlCheck.error ?? 'blockiert'}` },
+        };
+      }
+      return { status: 200 as const, body: await McpOAuthService.detectAuthType(args.body.url) };
+    } catch (error) {
+      log.error('detectAuth failed', error);
+      return { status: 500 as const, body: { error: (error as Error).message || 'Fehler' } };
+    }
+  },
+
   oauthStart: async (args) => {
     try {
       const userId = getAuthedUser(args.req).id;
