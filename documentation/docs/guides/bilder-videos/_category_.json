@@ -1,6 +1,7 @@
 {
   "label": "Bilder & Videos",
   "position": 2,
+  "collapsible": false,
   "description": "Sharepics, KI-Bilder und Reels für eure Kanäle, vom Entwurf bis zum Download.",
   "link": {
     "type": "generated-index",
