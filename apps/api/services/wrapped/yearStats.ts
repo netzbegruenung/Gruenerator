@@ -2,12 +2,24 @@
  * Folds the rows of yearActivity.ts into the year figures of the platform
  * story and of "Dein Jahr". Pure functions.
  */
-import { type WrappedFormat, type WrappedMe, type WrappedPlatform } from '@gruenerator/contracts';
+import {
+  type WrappedChatTool,
+  type WrappedFormat,
+  type WrappedMe,
+  type WrappedPlatform,
+} from '@gruenerator/contracts';
 
 import { MIN_GROUP_SIZE } from '../usage/platformUsageStats.js';
 
 import { editionMonths } from './lvWrapped.js';
-import { formatOf, isChatFormat, type PlatformYearRow, type UserYearRow } from './yearActivity.js';
+import {
+  chatToolsOf,
+  formatOf,
+  isChatFormat,
+  type ChatToolRow,
+  type PlatformYearRow,
+  type UserYearRow,
+} from './yearActivity.js';
 
 /** "Du gehörst zu den aktivsten … %" — the tiers a person can land in. */
 const TIERS = [1, 5, 10, 25, 50] as const;
@@ -19,7 +31,34 @@ function sortedFormats(counts: Map<WrappedFormat, number>, min: number) {
     .sort((a, b) => b.count - a.count);
 }
 
-export function summarizePlatformYear(rows: PlatformYearRow[]): WrappedPlatform['year'] {
+/**
+ * Chat turns per kind, most first. `minPeople` drops kinds fewer people used
+ * (the platform story's group threshold); rows without an owner count as one person.
+ */
+export function summarizeChatTools(
+  rows: ChatToolRow[],
+  minPeople: number
+): Array<{ tool: WrappedChatTool; count: number }> {
+  const counts = new Map<WrappedChatTool, number>();
+  const people = new Map<WrappedChatTool, Set<string>>();
+  for (const row of rows) {
+    for (const tool of chatToolsOf(row.keys)) {
+      counts.set(tool, (counts.get(tool) ?? 0) + row.n);
+      const seen = people.get(tool) ?? new Set<string>();
+      seen.add(row.owner ?? '');
+      people.set(tool, seen);
+    }
+  }
+  return [...counts]
+    .filter(([tool]) => (people.get(tool)?.size ?? 0) >= minPeople)
+    .map(([tool, count]) => ({ tool, count }))
+    .sort((a, b) => b.count - a.count);
+}
+
+export function summarizePlatformYear(
+  rows: PlatformYearRow[],
+  toolRows: ChatToolRow[]
+): WrappedPlatform['year'] {
   const monthly = new Map(editionMonths().map((m) => [m, { month: m, chat: 0, generators: 0 }]));
   const formats = new Map<WrappedFormat, number>();
   const perOwner = new Map<string, number>();
@@ -51,6 +90,7 @@ export function summarizePlatformYear(rows: PlatformYearRow[]): WrappedPlatform[
     activeUsers: counts.length,
     monthly: [...monthly.values()],
     formats: sortedFormats(formats, MIN_GROUP_SIZE),
+    tools: summarizeChatTools(toolRows, MIN_GROUP_SIZE),
     tiers,
   };
 }
@@ -66,7 +106,8 @@ const nextDay = (day: string): string => {
 
 export function summarizeUserYear(
   rows: UserYearRow[],
-  memberSince: string | null
+  memberSince: string | null,
+  toolRows: ChatToolRow[]
 ): WrappedMe['year'] {
   if (rows.length === 0) return null;
 
@@ -114,5 +155,6 @@ export function summarizeUserYear(
     hours,
     weekdays,
     formats: sortedFormats(formats, 1),
+    tools: summarizeChatTools(toolRows, 1),
   };
 }

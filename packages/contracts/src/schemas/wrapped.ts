@@ -54,6 +54,30 @@ const formatCountsSchema = z.array(
   z.object({ format: wrappedFormatSchema, count: z.number().int().nonnegative() })
 );
 
+/**
+ * What the chat did in a turn, from the intent and the tool calls stored with
+ * each answer (`chat_messages.tool_results`). A turn counts once per kind.
+ */
+export const wrappedChatToolSchema = z.enum([
+  'sharepic',
+  'bild',
+  'video',
+  'websuche',
+  'parteiwissen',
+  'parlament',
+  'webseite',
+  'dokument',
+  'praesentation',
+  'tabelle',
+  'zusammenfassung',
+  'rechnen',
+]);
+export type WrappedChatTool = z.infer<typeof wrappedChatToolSchema>;
+
+const chatToolCountsSchema = z
+  .array(z.object({ tool: wrappedChatToolSchema, count: z.number().int().nonnegative() }))
+  .default([]);
+
 export const wrappedEditionIdSchema = z.enum([WRAPPED_EDITION.id]);
 
 /**
@@ -97,6 +121,8 @@ export const wrappedPlatformSchema = z.object({
       monthly: z.array(z.object({ month: z.string(), chat: countSchema, generators: countSchema })),
       /** Most first; formats under the group threshold are left out. */
       formats: formatCountsSchema,
+      /** Chat turns per kind, most first; kinds used by fewer people than the group threshold are left out. */
+      tools: chatToolCountsSchema,
       /**
        * Fewest requests that still put a person among the most active `top`
        * percent, for "Du gehörst zu den aktivsten 10 %". Only tiers holding at
@@ -222,6 +248,8 @@ export const wrappedMeSchema = z.object({
       weekdays: z.array(countSchema).length(7),
       /** Most first. */
       formats: formatCountsSchema,
+      /** Chat turns per kind, most first. */
+      tools: chatToolCountsSchema,
     })
     .nullable()
     .default(null),

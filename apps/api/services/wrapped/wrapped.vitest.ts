@@ -6,7 +6,7 @@ import { findLvMatches, type LvProfile } from './lvMatch.js';
 import { buildLvWrapped, editionMonths, MIN_DATED_DOCUMENTS, omitSection } from './lvWrapped.js';
 import { estimateQuiz, pickLeaderQuiz, pickTermQuiz } from './quiz.js';
 import { formatOf } from './yearActivity.js';
-import { summarizePlatformYear, summarizeUserYear } from './yearStats.js';
+import { summarizeChatTools, summarizePlatformYear, summarizeUserYear } from './yearStats.js';
 
 let nextId = 0;
 function doc(payload: Record<string, unknown>): HeadDoc {
@@ -262,7 +262,7 @@ describe('summarizePlatformYear', () => {
   rows.push({ owner: 'u0', month: '2026-01', source: 'g:social', n: 10 });
 
   it('splits months into chat and generators and counts every request once', () => {
-    const year = summarizePlatformYear(rows);
+    const year = summarizePlatformYear(rows, []);
     expect(year?.requests).toBe(210 + 10);
     expect(year?.activeUsers).toBe(20);
     expect(year?.monthly).toHaveLength(11);
@@ -272,14 +272,14 @@ describe('summarizePlatformYear', () => {
 
   it('publishes only tiers that hold enough people', () => {
     // 25 % of 20 = 5 people (u0 has 30, u4 has 16); 10 % would be 2 people.
-    expect(summarizePlatformYear(rows)?.tiers).toEqual([
+    expect(summarizePlatformYear(rows, [])?.tiers).toEqual([
       { top: 25, minRequests: 16 },
       { top: 50, minRequests: 11 },
     ]);
   });
 
   it('is null with fewer people than the group threshold', () => {
-    expect(summarizePlatformYear(rows.slice(0, 3))).toBeNull();
+    expect(summarizePlatformYear(rows.slice(0, 3), [])).toBeNull();
   });
 });
 
@@ -292,7 +292,8 @@ describe('summarizeUserYear', () => {
         { day: '2026-04-01', hour: 9, source: 'g:rede', n: 1 },
         { day: '2026-04-10', hour: 23, source: 't:notebook', n: 5 },
       ],
-      '2025-12-07'
+      '2025-12-07',
+      []
     );
     expect(year?.requests).toBe(9);
     expect(year?.activeDays).toBe(4);
@@ -307,6 +308,32 @@ describe('summarizeUserYear', () => {
   });
 
   it('is null without any request', () => {
-    expect(summarizeUserYear([], null)).toBeNull();
+    expect(summarizeUserYear([], null, [])).toBeNull();
+  });
+});
+
+describe('summarizeChatTools', () => {
+  it('counts an answer once per kind, whether intent or tool call says it', () => {
+    const tools = summarizeChatTools(
+      [
+        // early-year router branch: only the intent
+        { owner: 'a', keys: ['i:sharepic'], n: 3 },
+        // loop turn: intent and tool name both say sharepic, plus a web search
+        { owner: 'b', keys: ['i:agentic', 't:edit_sharepic', 't:sharepic', 't:web_search'], n: 2 },
+        // plumbing only: not counted
+        { owner: 'c', keys: ['i:direct', 't:rezept_laden'], n: 9 },
+      ],
+      1
+    );
+    expect(tools).toEqual([
+      { tool: 'sharepic', count: 5 },
+      { tool: 'websuche', count: 2 },
+    ]);
+  });
+
+  it('drops kinds fewer people used than the threshold', () => {
+    const rows = ['a', 'b', 'c'].map((owner) => ({ owner, keys: ['i:web'], n: 1 }));
+    rows.push({ owner: 'a', keys: ['i:compute'], n: 50 });
+    expect(summarizeChatTools(rows, 3)).toEqual([{ tool: 'websuche', count: 3 }]);
   });
 });

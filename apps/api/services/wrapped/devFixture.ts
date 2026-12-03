@@ -44,6 +44,19 @@ export const DEV_PLATFORM: WrappedPlatform = {
       { format: 'text_improver', count: 988 },
       { format: 'rede', count: 815 },
     ],
+    // Rough fold of the prod intent/tool counts of 03.12.2026.
+    tools: [
+      { tool: 'parteiwissen', count: 14_800 },
+      { tool: 'websuche', count: 6_100 },
+      { tool: 'sharepic', count: 3_400 },
+      { tool: 'webseite', count: 1_900 },
+      { tool: 'bild', count: 1_150 },
+      { tool: 'dokument', count: 1_120 },
+      { tool: 'zusammenfassung', count: 760 },
+      { tool: 'rechnen', count: 450 },
+      { tool: 'video', count: 300 },
+      { tool: 'praesentation', count: 110 },
+    ],
     tiers: [
       { top: 1, minRequests: 610 },
       { top: 5, minRequests: 180 },
