@@ -375,7 +375,8 @@ function summarize(result: unknown): string | undefined {
   // rezept_laden: the card names the recipe; the prompt body stays server-side.
   if (typeof r.titel === 'string' && r.geladen === true) return `Rezept: ${r.titel}`;
   if (r.geladen === false) return 'Rezept nicht verfügbar';
-  // memory: the card is the only place the person sees what was kept.
+  // memory: a line for the tool step; the chat draws no card for it (memory
+  // shows only in Einstellungen → Erinnerungen).
   if (typeof r.text === 'string') {
     if (r.gespeichert === true) {
       const verb = r.hinweis ? 'Bereits gemerkt' : 'Gemerkt';

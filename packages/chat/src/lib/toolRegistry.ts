@@ -28,7 +28,7 @@ import {
 } from './toolResults';
 
 import type { SerializableCitation } from '../components/tool-ui/citation/schema';
-import type { KeyValueEntry, MemoryNoteRef, ToolResultVM, ToolViewKind } from './toolViewModels';
+import type { KeyValueEntry, ToolResultVM, ToolViewKind } from './toolViewModels';
 
 export const UI_TOOL_NAMES = z.enum([
   'gruenerator_search',
@@ -355,27 +355,24 @@ function parseTextNoteVM(args: unknown, result: unknown): ToolResultVM {
   return { kind: 'text-note', text };
 }
 
-// memory: the card is the only place the person sees what was kept, changed
-// or dropped — so it shows the text, never the model-facing `hinweis`. The row
-// `id` rides along so the card can offer "Vergessen" in place.
+// memory draws no card in the chat (SEARCH_PROGRESS_TOOLS in toolStatusLine.ts);
+// the entry exists so a label resolves and the drift guard stays total. The
+// note never carries the model-facing `hinweis`.
 function parseMemoryVM(args: unknown, result: unknown): ToolResultVM {
   const error = getString(result, 'error');
   if (error) return { kind: 'text-note', text: error };
   const text = getString(result, 'text');
   if (!text) return parseGenericFallback(args, result);
-  const id = getString(result, 'id');
-  const note = (line: string, change: MemoryNoteRef['change']): ToolResultVM =>
-    id
-      ? { kind: 'text-note', text: line, memory: { id, change } }
-      : { kind: 'text-note', text: line };
   if (getBoolean(result, 'gespeichert')) {
     const already = getString(result, 'hinweis') != null;
     const projekt = getString(result, 'projekt');
     const verb = already ? 'Bereits gemerkt' : 'Gemerkt';
-    return note(`${projekt ? `${verb} für Projekt „${projekt}"` : verb}: ${text}`, 'saved');
+    const line = `${projekt ? `${verb} für Projekt „${projekt}"` : verb}: ${text}`;
+    return { kind: 'text-note', text: line };
   }
-  if (getBoolean(result, 'aktualisiert')) return note(`Aktualisiert: ${text}`, 'updated');
-  if (getBoolean(result, 'vergessen')) return note(`Vergessen: ${text}`, 'forgotten');
+  if (getBoolean(result, 'aktualisiert'))
+    return { kind: 'text-note', text: `Aktualisiert: ${text}` };
+  if (getBoolean(result, 'vergessen')) return { kind: 'text-note', text: `Vergessen: ${text}` };
   return parseGenericFallback(args, result);
 }
 

@@ -10,9 +10,10 @@
  *  - taking instructions from pasted material → the model never sees
  *    attachments, tool or search results, and a message is only read when
  *    `orderText`'s split leaves a short order (see `reviewableText`);
- *  - writing without showing it → this module only PLANS (`plan`) and
- *    APPLIES (`apply`); the persist stage decides when, and only together with
- *    a saved assistant message that carries the chip.
+ *  - writing for a turn that did not happen → this module only PLANS (`plan`)
+ *    and APPLIES (`apply`); the persist stage applies only after the assistant
+ *    message was saved. Nothing is shown in the chat — the entries are listed
+ *    in Einstellungen → Erinnerungen.
  *
  * Off by default (`profiles.memory_auto_enabled`); `shouldReview` is the gate.
  */
@@ -20,7 +21,6 @@ import {
   MEMORY_TEXT_MAX_CHARS,
   memoryKindSchema,
   type ClientPlatform,
-  type MemoryChange,
 } from '@gruenerator/contracts';
 import { sanitizeMentionTokens } from '@gruenerator/shared/utils';
 import { z } from 'zod';
@@ -73,16 +73,16 @@ export interface ReviewGate {
   /** 1-based count of the person's messages in this turn's history. */
   userTurn: number;
   /** `platform` of the stream body; null when the client sent none. Only a
-   *  client that says `web` gets a review: the app shows no chip and has no
-   *  memory settings to undo an entry, and a build that sends nothing (older
-   *  app and desktop versions) predates the chip. */
+   *  client that says `web` gets a review: the app has no memory management
+   *  where a person could review or delete an automatic entry, and a build
+   *  that sends nothing (older app and desktop versions) cannot say it has. */
   platform: ClientPlatform | null;
 }
 
 /**
  * Turn 1, then every third (4, 7, …). Never without the switches and the
  * consent, never in a temporary chat, never on a regenerate, only from the
- * web (the one client that shows the chip). Team chats,
+ * web (the one client with memory management to review entries). Team chats,
  * resumes and headless runs are kept out by the caller (the stream handler is
  * the only one that starts a review, and it checks the team share).
  */
@@ -241,13 +241,12 @@ const modelOpSchema = z.discriminatedUnion('action', [
 ]);
 const modelAnswerSchema = z.object({ operations: z.array(modelOpSchema) });
 
-/** A written change plus what undoing it needs. Server-side only — the wire
- *  carries `MemoryChange` (`toWireChanges`). `previousText` is the text a
- *  `replace` overwrote; null for an add. */
-export type AppliedChange = MemoryChange & { previousText: string | null };
-
-export function toWireChanges(changes: readonly AppliedChange[]): MemoryChange[] {
-  return changes.map((c) => ({ id: c.id, kind: c.kind, text: c.text, action: c.action }));
+/** One entry the review actually wrote. Server-side only — logged, never sent. */
+export interface AppliedChange {
+  id: string;
+  kind: UserMemoryRow['kind'];
+  text: string;
+  action: 'added' | 'replaced';
 }
 
 export type ReviewOp =
@@ -346,8 +345,7 @@ export function createMemoryReview(deps: { service: MemoryService; generate: Gen
 
     /**
      * Writes the planned operations with origin `auto` into `groupId`'s scope
-     * and returns what was actually written (with the text a `replace`
-     * overwrote, so the caller can undo it). An add past
+     * and returns what was actually written. An add past
      * `MEMORY_AUTO_MAX_ENTRIES`, a duplicate, a full memory or a `replace`
      * whose row is no longer the review's own is skipped, never an error.
      */
@@ -382,10 +380,8 @@ export function createMemoryReview(deps: { service: MemoryService; generate: Gen
               kind: row.kind,
               text: row.text,
               action: 'added',
-              previousText: null,
             });
           } else {
-            const previousText = rows.find((r) => r.id === op.id)?.text ?? null;
             const row = await service.replaceAuto(userId, op.id, op.text, groupId);
             if (row) {
               changes.push({
@@ -393,7 +389,6 @@ export function createMemoryReview(deps: { service: MemoryService; generate: Gen
                 kind: row.kind,
                 text: row.text,
                 action: 'replaced',
-                previousText,
               });
             }
           }

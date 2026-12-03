@@ -63,25 +63,6 @@ export const userMemorySchema = z.object({
 });
 export type UserMemory = z.infer<typeof userMemorySchema>;
 
-// ── „Von selbst merken" (automatic review) ───────────────────────────────────
-
-/** What the automatic review did to one entry. */
-export const memoryChangeActionSchema = z.enum(['added', 'replaced']);
-export type MemoryChangeAction = z.infer<typeof memoryChangeActionSchema>;
-
-/** One entry the automatic review wrote in a turn — the chip under the answer
- *  („Gemerkt: …" with „Vergessen"). Live as the SSE event `memory_changes`,
- *  after a reload from `memoryChanges` on the assistant message. */
-export const memoryChangeSchema = z.object({
-  id: z.string(),
-  kind: memoryKindSchema,
-  text: z.string(),
-  action: memoryChangeActionSchema,
-});
-export type MemoryChange = z.infer<typeof memoryChangeSchema>;
-
-export const memoryChangesSchema = z.array(memoryChangeSchema);
-
 // ── HTTP shapes (memoryContract) ─────────────────────────────────────────────
 
 export const memoryListResponseSchema = z.object({

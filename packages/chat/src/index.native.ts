@@ -293,13 +293,6 @@ export {
   type DatedEntry,
 } from './components/message-parts/messageTimestampLabels';
 
-// „Von selbst merken": the chip under an answer. DOM markup — exported for
-// barrel parity; the app does not render it.
-export {
-  MemoryChangesChip,
-  type MemoryChangesChipProps,
-} from './components/message-parts/MemoryChangesChip';
-
 // Citation Utils
 export { mapRawCitationsToChat, resolveCitations } from './lib/citationUtils';
 

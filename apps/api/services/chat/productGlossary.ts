@@ -148,7 +148,7 @@ export const PRODUCT_GLOSSARY = [
     terms: /\bvon selbst merk\w*/i,
     routes: /\bvon selbst merk\w*/i,
     definition:
-      'Schalter in Einstellungen → Erinnerungen, zu Beginn ausgeschaltet: ist er an, liest der Grünerator ab und zu mit, was die Person selbst in den Chat schreibt (keine Anhänge, keine langen eingefügten Texte), und merkt sich Dauerhaftes über sie. Jeder neue Eintrag steht unter der Antwort als „Gemerkt: …" mit „Vergessen".',
+      'Schalter in Einstellungen → Erinnerungen, zu Beginn ausgeschaltet: ist er an, liest der Grünerator ab und zu mit, was die Person selbst in den Chat schreibt (keine Anhänge, keine langen eingefügten Texte), und merkt sich Dauerhaftes über sie. Im Chat erscheint davon nichts: Die Einträge stehen in Einstellungen → Erinnerungen (Filter „Automatisch"), wo die Person sie ändern oder löschen kann.',
     docsPath: '/docs/guides/einrichten/erinnerungen-erstellen',
   },
   {

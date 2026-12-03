@@ -4,7 +4,6 @@
  */
 
 import {
-  memoryChangesSchema,
   notebookAnswerModeReasonSchema,
   notebookResolvedAnswerModeSchema,
   notebookSourceRefSchema,
@@ -14,7 +13,6 @@ import {
   type NotebookResolvedAnswerMode,
   type RecipeUsed,
   type NotebookSourceTier,
-  type MemoryChange,
 } from '@gruenerator/contracts';
 import { z } from 'zod';
 
@@ -270,7 +268,6 @@ router.get('/', async (req, res) => {
             answerMode?: NotebookResolvedAnswerMode;
             answerModeReason?: NotebookAnswerModeReason;
             recipesUsed?: RecipeUsed[];
-            memoryChanges?: MemoryChange[];
             sourceTier?: NotebookSourceTier;
             followUpSuggestions?: string[];
             briefing?: Record<string, unknown>;
@@ -301,7 +298,6 @@ router.get('/', async (req, res) => {
           const answerModeReason = notebookAnswerModeReasonSchema.safeParse(meta.answerModeReason);
           const sourceTier = notebookSourceTierSchema.safeParse(meta.sourceTier);
           const recipesUsed = recipesUsedSchema.safeParse(meta.recipesUsed);
-          const memoryChanges = memoryChangesSchema.safeParse(meta.memoryChanges);
           metadata = {
             ...(typeof meta.intent === 'string' && { intent: meta.intent }),
             ...(typeof meta.searchCount === 'number' && { searchCount: meta.searchCount }),
@@ -339,9 +335,6 @@ router.get('/', async (req, res) => {
             // hier bis 11/2026, die Zeile verschwand beim Reload.
             ...(recipesUsed.success &&
               recipesUsed.data.length > 0 && { recipesUsed: recipesUsed.data }),
-            // „Von selbst merken": the „Gemerkt: …" chip under the answer.
-            ...(memoryChanges.success &&
-              memoryChanges.data.length > 0 && { memoryChanges: memoryChanges.data }),
             // Quellen-Ampel: the note under a notebook answer that ran with the tier on.
             ...(sourceTier.success &&
               sourceTier.data === 'documents-first' && {

@@ -39,7 +39,6 @@ import {
 
 import { ToolCall } from './assistant-ui/elements/tool-call';
 import { ToolError } from './assistant-ui/elements/tool-error';
-import { MemoryNoteResult } from './message-parts/MemoryNoteResult';
 import { PressemitteilungExamplesCard } from './PressemitteilungExamplesCard';
 import { CitationList } from './tool-ui/citation';
 import { LinkPreview } from './tool-ui/link-preview';
@@ -248,8 +247,6 @@ const ToolResultRenderer = memo(function ToolResultRenderer({
       return <ImageResult vm={vm} />;
     case 'text-note':
       if (!vm.text) return <p className="text-xs text-foreground-muted">Keine Ergebnisse</p>;
-      if (vm.memory && vm.memory.change !== 'forgotten')
-        return <MemoryNoteResult text={vm.text} memoryId={vm.memory.id} />;
       return <p className="text-xs text-foreground-muted whitespace-pre-wrap">{vm.text}</p>;
     case 'interactive':
       // ask_human renders through its own toolkit component, never here.

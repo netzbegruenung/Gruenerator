@@ -7,7 +7,6 @@ import {
   type BrowserSessionStart,
   type BrowserSessionUpdate,
   type ChatErrorEventPayload,
-  type MemoryChange,
   type SocialPostPayload,
   type BahnPayload,
   type SharepicChatReview,
@@ -291,7 +290,6 @@ async function* parseStream(
   // the store: the panel only opens where it can dock, the message always gets it.
   let receivedBrowserSession: BrowserSessionMeta | null = null;
   let evidenceWeakAccum: string | null = null;
-  let receivedMemoryChanges: MemoryChange[] = [];
   let activeToolCall: ToolCallPart | null = null;
   const allToolCalls: ToolCallPart[] = [...(carryOver?.toolCalls ?? [])];
   const knownToolCallIds = carryOver?.knownToolCallIds ?? new Set<string>();
@@ -432,7 +430,6 @@ async function* parseStream(
     if (receivedCreatedDocument) custom.createdDocument = receivedCreatedDocument;
     if (receivedBrowserSession) custom.browserSession = receivedBrowserSession;
     if (evidenceWeakAccum) custom.evidenceWeak = evidenceWeakAccum;
-    if (receivedMemoryChanges.length > 0) custom.memoryChanges = receivedMemoryChanges;
     if (turnDurationMs != null) custom.turnDurationMs = turnDurationMs;
     if (agentInfo?.agentId) {
       custom.agentId = agentInfo.agentId;
@@ -1553,14 +1550,6 @@ async function* parseStream(
               orderPushCard(sourcesToolCall);
             }
             transitionStep('generating', 'Generierung');
-            break;
-          }
-
-          case 'memory_changes': {
-            // „Von selbst merken": the chip under this answer. The gate above
-            // already checked the shape (`memoryChangesSchema`).
-            receivedMemoryChanges = (data as { changes: MemoryChange[] }).changes;
-            yield buildResult();
             break;
           }
 

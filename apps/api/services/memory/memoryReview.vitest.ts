@@ -17,7 +17,6 @@ import {
   numberReviewEntries,
   reviewableText,
   shouldReview,
-  toWireChanges,
   validateReviewAnswer,
   type ReviewGate,
   type ReviewOp,
@@ -58,7 +57,6 @@ function fakeService(rows: UserMemoryRow[] = []): MemoryService {
       row({ id, text, source: 'auto' })
     ),
     remove: vi.fn(),
-    removeAuto: vi.fn(),
     removeAll: vi.fn(),
     removeForGroup: vi.fn(),
     removeGroupVectors: vi.fn(),
@@ -336,22 +334,9 @@ describe('memoryReview.apply', () => {
     });
     expect(service.replaceAuto).toHaveBeenCalledWith('u1', 'own', 'Mag sehr kurze Texte.', 'g1');
     expect(changes).toEqual([
-      { id: 'new1', kind: 'fakt', text: 'Ist Stadträtin.', action: 'added', previousText: null },
-      {
-        id: 'own',
-        kind: 'fakt',
-        text: 'Mag sehr kurze Texte.',
-        action: 'replaced',
-        previousText: 'Mag kurze Texte.',
-      },
+      { id: 'new1', kind: 'fakt', text: 'Ist Stadträtin.', action: 'added' },
+      { id: 'own', kind: 'fakt', text: 'Mag sehr kurze Texte.', action: 'replaced' },
     ]);
-    // The wire never carries the undo text.
-    expect(toWireChanges(changes)[1]).toEqual({
-      id: 'own',
-      kind: 'fakt',
-      text: 'Mag sehr kurze Texte.',
-      action: 'replaced',
-    });
   });
 
   it(`adds nothing past ${MEMORY_AUTO_MAX_ENTRIES} automatic entries in the scope`, async () => {

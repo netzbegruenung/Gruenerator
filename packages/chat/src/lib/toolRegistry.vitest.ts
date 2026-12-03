@@ -291,7 +291,7 @@ describe('loop-catalog tool parsers', () => {
     }
   });
 
-  it('memory cards show what was kept, changed or dropped — never the model hint', () => {
+  it('memory notes say what was kept, changed or dropped — never the model hint', () => {
     const saved = resolveToolEntry('memory').parse(
       { action: 'save', kind: 'fakt', text: 'Aus Köln.' },
       { gespeichert: true, nr: 3, id: 'm-3', kind: 'fakt', text: 'Schreibt für den KV Köln.' }
@@ -299,7 +299,6 @@ describe('loop-catalog tool parsers', () => {
     expect(saved).toEqual({
       kind: 'text-note',
       text: 'Gemerkt: Schreibt für den KV Köln.',
-      memory: { id: 'm-3', change: 'saved' },
     });
 
     const dup = resolveToolEntry('memory').parse(
@@ -309,7 +308,6 @@ describe('loop-catalog tool parsers', () => {
     expect(dup).toEqual({
       kind: 'text-note',
       text: 'Bereits gemerkt: Aus Köln.',
-      memory: { id: 'm-1', change: 'saved' },
     });
 
     expect(
@@ -320,14 +318,12 @@ describe('loop-catalog tool parsers', () => {
     ).toEqual({
       kind: 'text-note',
       text: 'Aktualisiert: Immer Sie-Form.',
-      memory: { id: 'm-1', change: 'updated' },
     });
     expect(
       resolveToolEntry('memory').parse({}, { vergessen: true, nr: 2, id: 'm-2', text: 'Aus Köln.' })
     ).toEqual({
       kind: 'text-note',
       text: 'Vergessen: Aus Köln.',
-      memory: { id: 'm-2', change: 'forgotten' },
     });
     expect(resolveToolEntry('memory').parse({}, { error: 'Das Gedächtnis ist voll.' })).toEqual({
       kind: 'text-note',
@@ -335,7 +331,7 @@ describe('loop-catalog tool parsers', () => {
     });
   });
 
-  it('a project memory card names the project (Projekt-Gedächtnis)', () => {
+  it('a project memory note names the project (Projekt-Gedächtnis)', () => {
     expect(
       resolveToolEntry('memory').parse(
         {},
@@ -351,14 +347,7 @@ describe('loop-catalog tool parsers', () => {
     ).toEqual({
       kind: 'text-note',
       text: 'Gemerkt für Projekt „KV Köln": Immer mit #KVKöln.',
-      memory: { id: 'm-4', change: 'saved' },
     });
-  });
-
-  it('a memory result without id (older persisted turns) stays a plain note', () => {
-    expect(
-      resolveToolEntry('memory').parse({}, { gespeichert: true, nr: 3, text: 'Aus Köln.' })
-    ).toEqual({ kind: 'text-note', text: 'Gemerkt: Aus Köln.' });
   });
 
   it('rezept_laden failure reports the reason, not a success line', () => {

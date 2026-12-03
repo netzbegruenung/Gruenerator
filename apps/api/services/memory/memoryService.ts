@@ -96,9 +96,6 @@ export interface MemoryService {
     groupId: MemoryScope
   ): Promise<UserMemoryRow | null>;
   remove(userId: string, id: string): Promise<UserMemoryRow | null>;
-  /** The automatic review taking back an add: only while the row is still
-   *  `auto` — an entry the person edited in the meantime stays. */
-  removeAuto(userId: string, id: string): Promise<UserMemoryRow | null>;
   removeAll(userId: string): Promise<number>;
   /** The person left or was removed from the project: their entries go. */
   removeForGroup(userId: string, groupId: string): Promise<number>;
@@ -216,13 +213,6 @@ export function createMemoryService(deps: { db: MemoryDb; vectors: MemoryVectors
 
     async remove(userId, id) {
       const row = await db.remove(userId, id);
-      if (!row) return null;
-      if (row.kind === 'fakt') await mirror(() => vectors.remove(id), 'delete');
-      return row;
-    },
-
-    async removeAuto(userId, id) {
-      const row = await db.removeAuto(userId, id);
       if (!row) return null;
       if (row.kind === 'fakt') await mirror(() => vectors.remove(id), 'delete');
       return row;

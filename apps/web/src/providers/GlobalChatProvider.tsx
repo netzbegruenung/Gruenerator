@@ -301,9 +301,9 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
       // closing menu and opening dialog would fight over Radix's focus lock.
       onOpenConnectorSettings: () =>
         setTimeout(() => useSettingsDialogStore.getState().openSettings('konnektoren'), 0),
-      onOpenMemorySettings: () => useSettingsDialogStore.getState().openSettings('erinnerungen'),
-      // Said out loud, although the server assumes it: the memory review only
-      // runs for a client that names itself — one that renders its chip.
+      // The memory review („Von selbst merken") only runs for a client that
+      // names itself as web — the one with memory management (Einstellungen →
+      // Erinnerungen) to review or delete what it keeps.
       platform: 'web' as const,
       // Nur für Instanz-Admins: die Rolle lebt in apps/web, die Route auch.
       // packages/chat bekommt fertig entschieden, ob es etwas anzuzeigen gibt.

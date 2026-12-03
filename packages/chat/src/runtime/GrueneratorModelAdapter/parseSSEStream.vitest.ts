@@ -778,22 +778,3 @@ describe('parseSSEStream browser_session handling', () => {
     }
   });
 });
-
-describe('parseSSEStream memory_changes', () => {
-  it('carries „Von selbst merken" on custom.memoryChanges, after the answer text', async () => {
-    const changes = [{ id: 'm1', kind: 'fakt', text: 'Ist Stadträtin.', action: 'added' }];
-    const outcome = { interrupted: false, indexedDocumentIds: [] as string[] };
-    let last: { metadata?: { custom?: Record<string, unknown> } } | undefined;
-    for await (const result of parseSSEStream(
-      sseResponse([
-        { event: 'text_delta', data: { text: 'Antwort.' } },
-        { event: 'memory_changes', data: { changes } },
-      ]),
-      callbacks,
-      outcome
-    )) {
-      last = result as typeof last;
-    }
-    expect(last?.metadata?.custom?.memoryChanges).toEqual(changes);
-  });
-});

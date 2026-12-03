@@ -9,7 +9,6 @@
  * client before `sse.end()`.
  */
 
-import { toWireChanges, type AppliedChange } from '../../../services/memory/memoryReview.js';
 import { createLogger } from '../../../utils/logger.js';
 import { emitConfirmAction } from '../services/confirmActionService.js';
 import { buildCreateTurnContext } from '../services/createTurn.js';
@@ -19,13 +18,7 @@ import { persistAssistantResponse } from '../services/postResponseService.js';
 import { sendChatWarning, type SSEWriter } from '../services/sseHelpers.js';
 import { discardPendingAssistantIfEmpty } from '../services/threadPersistenceService.js';
 
-import {
-  applyMemoryReviewLate,
-  applyMemoryReviewNow,
-  settleMemoryChanges,
-  withinEarlyLimit,
-  type MemoryReviewRun,
-} from './memoryReviewStage.js';
+import { applyMemoryReviewAfterPersist, type MemoryReviewRun } from './memoryReviewStage.js';
 import { type CleanupPending, type StreamBody, type StreamHandlerResult } from './types.js';
 
 import type { ChatGraphState, CreatedDocument } from '../../../agents/langgraph/ChatGraph/types.js';
@@ -71,7 +64,8 @@ export interface PersistStageParams {
   /** Nur in einer Fortsetzung gesetzt — siehe `PersistParams.resolvedPause`. */
   resolvedPause?: PersistParams['resolvedPause'];
   /** „Von selbst merken", started by the stream handler; null/absent = off
-   *  (and always absent in a resume). Written only here — memoryReviewStage.ts. */
+   *  (and always absent in a resume). Applied only here, after a saved
+   *  answer — memoryReviewStage.ts. */
   memoryReviewRun?: MemoryReviewRun | null;
 }
 
@@ -140,42 +134,6 @@ export async function runPersistStage({
       })) ?? createdDocument;
   }
 
-  // === Stage 4a': „Von selbst merken", review already finished ===
-  // Written BEFORE the persist kickoff: the metadata is built from the state
-  // when the write starts, so the chip must be in it by then. Only for a turn
-  // that will save a message (same test as persistAssistantResponse);
-  // everything else falls through to the late path below, which drops the
-  // plan when no message was saved. The write is bounded (a hanging embedding
-  // or Qdrant call must not hold `done`); a slow one is attached late, and
-  // whatever no saved message carries is rolled back after the persist.
-  const reviewPlan = memoryReviewRun?.ready() ?? null;
-  const turnPersists =
-    !!actualThreadId &&
-    (!!fullText ||
-      !!generatedImage ||
-      sharepicVariants.length > 0 ||
-      !!turnDocument ||
-      !!finalState.createdBoard);
-  const reviewAppliedNow = memoryReviewRun != null && reviewPlan !== null && turnPersists;
-  let persistState = finalState;
-  // The one in-flight early apply — reused by the follow-up, never restarted.
-  let earlyApply: Promise<AppliedChange[]> | null = null;
-  let earlyShown = false;
-  if (memoryReviewRun && reviewPlan !== null && reviewAppliedNow) {
-    earlyApply = applyMemoryReviewNow(memoryReviewRun, reviewPlan);
-    const applied = await withinEarlyLimit(earlyApply);
-    if (applied !== null) {
-      earlyShown = true;
-      if (applied.length > 0) {
-        const memoryChanges = toWireChanges(applied);
-        sse.send('memory_changes', { changes: memoryChanges });
-        persistState = { ...finalState, memoryChanges };
-      }
-    } else {
-      log.warn('[MemoryReview] early apply slower than its limit — attaching it late');
-    }
-  }
-
   // Kicked off here but awaited only after sse.end(): the client already
   // has the full response, so a slow Postgres write must not delay the
   // done event. persistAssistantResponse catches its own errors.
@@ -183,7 +141,7 @@ export async function runPersistStage({
     threadId: actualThreadId!,
     userId,
     fullText,
-    finalState: persistState,
+    finalState,
     classifiedState,
     generatedImage,
     sharepicVariants,
@@ -257,20 +215,12 @@ export async function runPersistStage({
   // still an empty streaming row (e.g. persist bailed on its own guard),
   // drop it so it can't read as an interrupted turn.
   if (pendingId) await discardPendingAssistantIfEmpty(pendingId).catch(() => {});
-  // === „Von selbst merken", review still running at `done` ===
-  // After the stream closed and never awaited: it writes only when the
-  // answer was saved and attaches the chip to that row (shown on reload).
-  if (memoryReviewRun) {
-    const savedId = persistOutcome.discarded ? null : (persistOutcome.messageId ?? null);
-    if (earlyApply) {
-      // Shown live and saved with the message: done. Shown but not saved →
-      // roll back. Too slow to show → attach to the saved row (or roll back).
-      if (!(earlyShown && savedId)) {
-        void settleMemoryChanges(memoryReviewRun, earlyShown ? null : savedId, earlyApply);
-      }
-    } else if (savedId) {
-      void applyMemoryReviewLate(memoryReviewRun, savedId);
-    }
+  // === „Von selbst merken" ===
+  // Writes only now that the answer is saved (not discarded), after the
+  // stream ended and never awaited — it cannot delay `done`. Nothing of it
+  // reaches the client.
+  if (memoryReviewRun && !persistOutcome.discarded && persistOutcome.messageId) {
+    void applyMemoryReviewAfterPersist(memoryReviewRun);
   }
   return { status: 200 as const, body: undefined };
 }
