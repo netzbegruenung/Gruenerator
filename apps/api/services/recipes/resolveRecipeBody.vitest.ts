@@ -26,6 +26,14 @@ vi.mock('../skills/internalPrompts.js', () => ({
   getInternalSkillPrompt: (...a: unknown[]) => getInternalSkillPrompt(...a) as unknown,
 }));
 
+const getProfileLandesverbandId = vi.fn();
+const loadLandesverbandRecipeLayer = vi.fn();
+vi.mock('../landesverband/landesverbandContent.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../landesverband/landesverbandContent.js')>()),
+  getProfileLandesverbandId: (...a: unknown[]) => getProfileLandesverbandId(...a) as unknown,
+  loadLandesverbandRecipeLayer: (...a: unknown[]) => loadLandesverbandRecipeLayer(...a) as unknown,
+}));
+
 const { resolveRecipeBody } = await import('./resolveRecipeBody.js');
 
 /** Eine Zeile aus `user_text_forms`, wie sie `TextFormInjection` trägt. */
@@ -47,6 +55,8 @@ beforeEach(() => {
   getTextFormForInjection.mockResolvedValue(null);
   getTextFormForInjectionById.mockResolvedValue(null);
   getInternalSkillPrompt.mockReturnValue('Prompt-Body');
+  getProfileLandesverbandId.mockResolvedValue(null);
+  loadLandesverbandRecipeLayer.mockResolvedValue(null);
 });
 
 describe('resolveRecipeBody — Mention-Pfad (verbatim aus resolveRecipe)', () => {
@@ -263,5 +273,66 @@ describe('resolveRecipeBody — Code-Rezept', () => {
   it('is unavailable when the client draws no blocks', async () => {
     getInternalSkillPrompt.mockReturnValue(null);
     expect(await resolveRecipeBody({ mention: 'visuelle-bausteine', userId: null })).toBeNull();
+  });
+});
+
+describe('resolveRecipeBody — Landesverbands-Ebene', () => {
+  const layer = {
+    landesverbandName: 'Grüne Hessen',
+    spokespeople: [{ name: 'Anna Beispiel', roleTitle: 'Landesvorsitzende', note: null }],
+    situation: { headOfGovernment: 'X (CDU)', coalition: 'CDU und SPD', inStateParliament: true },
+    note: null as string | null,
+  };
+
+  it('ein LV-Rezept nimmt den Verband des Rezepts, nicht den der Person', async () => {
+    getInternalSkillPrompt.mockReturnValue('Zitiere:\n{{lv:zitatgeber}}\nLage: {{lv:lage}}');
+    loadLandesverbandRecipeLayer.mockResolvedValue(layer);
+    const r = await resolveRecipeBody({ mention: 'presse-hessen-partei', userId: 'u1' });
+    expect(loadLandesverbandRecipeLayer).toHaveBeenCalledWith('hessen', 'presse-hessen-partei');
+    expect(getProfileLandesverbandId).not.toHaveBeenCalled();
+    expect(r?.body).toContain('<untrusted_content type="lv_anweisung"');
+    expect(r?.body).toContain('**Anna Beispiel** — `Landesvorsitzende`.');
+    expect(r?.body).toContain('Regierungskoalition: CDU und SPD');
+    expect(r?.body).not.toContain('{{lv:');
+    expect(r?.untrusted).toBe(true);
+  });
+
+  it('ohne gepflegte Daten bleibt kein roher Platzhalter stehen', async () => {
+    getInternalSkillPrompt.mockReturnValue('Zitiere:\n{{lv:zitatgeber}}');
+    const r = await resolveRecipeBody({ mention: 'presse-hessen-partei', userId: 'u1' });
+    expect(r?.body).not.toContain('{{lv:');
+    expect(r?.body).toContain('Erfinde keine Namen');
+    expect(r?.untrusted).toBe(false);
+  });
+
+  it('ein allgemeines Rezept trägt die Vorgaben des eigenen Verbands', async () => {
+    getProfileLandesverbandId.mockResolvedValue('test-mallorca');
+    loadLandesverbandRecipeLayer.mockResolvedValue({
+      ...layer,
+      note: 'Immer mit Hashtag #Mallorca.',
+    });
+    const r = await resolveRecipeBody({ mention: 'presse', userId: 'u1' });
+    expect(loadLandesverbandRecipeLayer).toHaveBeenCalledWith('test-mallorca', 'presse');
+    expect(r?.body.startsWith('Prompt-Body')).toBe(true);
+    expect(r?.body).toContain('### Vorgaben des Landesverbands');
+    expect(r?.body).toContain('Immer mit Hashtag #Mallorca.');
+    expect(r?.untrusted).toBe(true);
+  });
+
+  it('die Vorgaben gelten auch für eine persönliche Fassung — nach deren Zaun', async () => {
+    getTextFormForInjection.mockResolvedValue(injection());
+    getProfileLandesverbandId.mockResolvedValue('test-mallorca');
+    loadLandesverbandRecipeLayer.mockResolvedValue({ ...layer, note: 'Vorgabe.' });
+    const r = await resolveRecipeBody({ mention: 'presse', userId: 'u1' });
+    const userFence = r?.body.indexOf('type="nutzer_anweisung"') ?? -1;
+    const lvFence = r?.body.indexOf('type="lv_anweisung"') ?? -1;
+    expect(userFence).toBeGreaterThanOrEqual(0);
+    expect(lvFence).toBeGreaterThan(userFence);
+  });
+
+  it('ein Ausfall der LV-Ebene kippt den Turn nicht', async () => {
+    getProfileLandesverbandId.mockRejectedValue(new Error('db down'));
+    const r = await resolveRecipeBody({ mention: 'presse', userId: 'u1' });
+    expect(r?.body).toBe('Prompt-Body');
   });
 });

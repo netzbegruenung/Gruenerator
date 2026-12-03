@@ -30,10 +30,17 @@
  * noch gespeichert, und er ist kein Werkzeug-Ergebnis.
  */
 import { type TextFormKind, type VisualBlockKind } from '@gruenerator/contracts';
-import { hasSystemRecipe, SKILLS } from '@gruenerator/shared/agents';
+import { hasSystemRecipe, lvIdForAgentIdentifier, SKILLS } from '@gruenerator/shared/agents';
 
 import { embedUntrusted } from '../../routes/chat/services/untrustedContent.js';
 import { createLogger } from '../../utils/logger.js';
+import {
+  appendLandesverbandNote,
+  getProfileLandesverbandId,
+  loadLandesverbandRecipeLayer,
+  type LandesverbandRecipeLayer,
+  substituteLandesverbandRefs,
+} from '../landesverband/landesverbandContent.js';
 import { CODE_RECIPE_BODIES } from '../skills/codeRecipes.js';
 import { getInternalSkillPrompt } from '../skills/internalPrompts.js';
 import { normalizeTextFormMention } from '../user/textFormKind.js';
@@ -74,21 +81,51 @@ export interface ResolvedRecipeBody {
  * gepinntes Rezept gilt auch dann unter seinem eigenen Namen, wenn im Composer
  * gerade eine andere Mention steht (#2939).
  */
-function fromUserForm(form: TextFormInjection): ResolvedRecipeBody {
+function fromUserForm(
+  form: TextFormInjection,
+  layer: LandesverbandRecipeLayer | null
+): ResolvedRecipeBody {
   const skill = SKILLS.find((s) => s.mention === form.mention);
+  // Eine persönliche Fassung kann die `{{lv:…}}`-Platzhalter aus dem
+  // Systemrumpf mitgenommen haben; sie steht ganz im Zaun, also hier ohne
+  // eigenen Zaun einsetzen.
+  const styleBlock = substituteLandesverbandRefs(form.styleBlock, layer, { fenced: false }).text;
+  const withNote = appendLandesverbandNote(embedUntrusted('nutzer_anweisung', styleBlock), layer);
   return {
     id: form.id,
     mention: form.mention,
     // Gibt es ein Systemrezept, trägt die Überschrift dessen Titel — der Stil
     // ersetzt den Rezepttext, nicht das Rezept (#2939).
     title: skill?.title ?? form.title,
-    body: embedUntrusted('nutzer_anweisung', form.styleBlock),
+    body: withNote.body,
     source: 'user',
     replacesSystem: hasSystemRecipe(form.mention),
     untrusted: true,
     kind: form.kind,
     access: form.access,
   };
+}
+
+/**
+ * Die Landesverbands-Ebene zum Rezept (Zitatgeber*innen, Lage, Vorgaben):
+ * der Verband, dem das Rezept gehört, sonst der der Person. Ein Ausfall hier
+ * kippt den Turn nicht — das Rezept läuft dann ohne die Ebene, und die
+ * Platzhalter bekommen ihren „nicht hinterlegt"-Text.
+ */
+async function landesverbandLayerFor(
+  mention: string,
+  userId: string | null
+): Promise<LandesverbandRecipeLayer | null> {
+  try {
+    const skill = SKILLS.find((s) => s.mention === mention);
+    const recipeLv = skill ? lvIdForAgentIdentifier(skill.identifier) : null;
+    const lvId = recipeLv ?? (userId ? await getProfileLandesverbandId(userId) : null);
+    if (!lvId) return null;
+    return await loadLandesverbandRecipeLayer(lvId, mention);
+  } catch (error) {
+    log.warn(`[Rezept] LV-Ebene nicht geladen mention=${mention}: ${(error as Error).message}`);
+    return null;
+  }
 }
 
 /**
@@ -128,7 +165,7 @@ export async function resolveRecipeBody(params: {
 
   if (recipeId && userId) {
     const form = await getTextFormForInjectionById(recipeId, userId);
-    if (form) return fromUserForm(form);
+    if (form) return fromUserForm(form, await landesverbandLayerFor(form.mention, userId));
     log.debug(
       `[Rezept] gepinnte id nicht sichtbar, faellt auf Mention zurueck id=${recipeId} mention=${mention ?? '-'}`
     );
@@ -136,7 +173,7 @@ export async function resolveRecipeBody(params: {
 
   if (userId && mention) {
     const form = await getTextFormForInjection(userId, mention);
-    if (form) return fromUserForm(form);
+    if (form) return fromUserForm(form, await landesverbandLayerFor(form.mention, userId));
   }
 
   const skill = mention ? SKILLS.find((s) => s.mention === mention) : undefined;
@@ -147,14 +184,20 @@ export async function resolveRecipeBody(params: {
     : getInternalSkillPrompt(skill.mention);
   if (!internal) return null;
 
+  const layer = await landesverbandLayerFor(skill.mention, userId);
+  const substituted = substituteLandesverbandRefs(internal, layer, { fenced: true });
+  const withNote = appendLandesverbandNote(substituted.text, layer);
+
   return {
     id: null,
     mention: skill.mention,
     title: skill.title,
-    body: internal,
+    body: withNote.body,
     source: 'system',
     replacesSystem: false,
-    untrusted: false,
+    // Der Systemrumpf selbst ist nie eingefasst; was der Landesverband
+    // beisteuert, schon — und dann muss die Regelhierarchie in den Prompt.
+    untrusted: substituted.untrusted || withNote.untrusted,
     kind: null,
     access: null,
   };
