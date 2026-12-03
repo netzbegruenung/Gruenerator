@@ -1,7 +1,7 @@
 /**
  * Ported from Bundestag Wrapped (github.com/Movm/Bundestag_Wrapped, AGPL-3.0)
  *
- * Tiles layout only. Once answered, the options stay and show the result, the
+ * One layout: full-width answer bars, one under the other. Once answered, the options stay and show the result, the
  * result is announced in a polite status region, and the story moves on by
  * itself after a pause (a hit reads faster than a miss).
  */
