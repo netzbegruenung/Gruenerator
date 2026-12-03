@@ -1724,6 +1724,16 @@ CREATE TABLE IF NOT EXISTS monitor_lagebilder (
 
 CREATE INDEX IF NOT EXISTS idx_monitor_lagebilder_locale_generated ON monitor_lagebilder(locale, generated_at DESC);
 
+-- Grünerator Wrapped: frozen stories per edition (services/wrapped/).
+CREATE TABLE IF NOT EXISTS wrapped_snapshots (
+    edition TEXT NOT NULL,
+    ref TEXT NOT NULL,
+    payload JSONB NOT NULL,
+    computed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    published_at TIMESTAMPTZ,
+    PRIMARY KEY (edition, ref)
+);
+
 CREATE TABLE IF NOT EXISTS antragsgruen_hosted_sites (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id UUID REFERENCES profiles(id) ON DELETE SET NULL,

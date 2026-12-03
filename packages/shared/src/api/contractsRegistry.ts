@@ -57,6 +57,7 @@ import {
   memoryContract,
   modelPreferencesContract,
   monitorContract,
+  wrappedContract,
   notebookCollectionsContract,
   notebookContract,
   notebookSharingContract,
@@ -164,6 +165,7 @@ export type ContractRegistryName =
   | 'memoryContract'
   | 'modelPreferencesContract'
   | 'monitorContract'
+  | 'wrappedContract'
   | 'notebookCollectionsContract'
   | 'notebookContract'
   | 'notebookSharingContract'
@@ -267,6 +269,7 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   memoryContract,
   modelPreferencesContract,
   monitorContract,
+  wrappedContract,
   notebookCollectionsContract,
   notebookContract,
   notebookSharingContract,

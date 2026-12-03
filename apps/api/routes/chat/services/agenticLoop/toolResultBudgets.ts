@@ -70,6 +70,9 @@ export const UNCAPPED_READ_TOOLS: readonly string[] = [
   // Produktwissen: gemessen 29.10.2026 15.453 Zeichen (de-DE), 10.622 (de-AT); wächst mit
   // Agents, Glossar und verbundenen MCP-Servern.
   'product_knowledge',
+  // Briefing: begrenzt in Meldungen (höchstens 8 je Bereich), nicht in Zeichen; der
+  // Quellenblock ist von der Kürzung ausgenommen und liesse sonst den Wortlisten keinen Platz.
+  'briefing_lesen',
 ];
 
 /** Konnektor-Ergebnisse: die Kappe des Katalogs, der sie liefert. */

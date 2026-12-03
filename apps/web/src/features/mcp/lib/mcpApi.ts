@@ -5,6 +5,7 @@ import {
   type McpRegistryResponse,
   type McpOauthStartResult,
   type McpServerTestResult,
+  type McpDetectAuthResult,
 } from '@gruenerator/contracts';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 
@@ -105,6 +106,15 @@ export async function startMcpOAuth(id: string): Promise<McpOauthStartResult> {
     throw new McpOAuthStartError(body.error || 'OAuth konnte nicht gestartet werden', body.code);
   }
   return result.body;
+}
+
+/** Probe a URL before adding it; the result only preselects the auth choice. */
+export async function detectMcpAuth(url: string): Promise<McpDetectAuthResult> {
+  const client = getContractsClient();
+  const result = await client.mcpServers.detectAuth({ body: { url } });
+  if (result.status === 200) return result.body;
+  const body = result.body as { error?: string };
+  return { authType: null, message: body.error || 'Die Anmeldung konnte nicht erkannt werden.' };
 }
 
 export async function testMcpServer(id: string): Promise<McpServerTestResult> {

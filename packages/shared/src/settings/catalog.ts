@@ -47,6 +47,7 @@ export type SettingsTab =
   | 'datenschutz'
   | 'friends'
   | 'personalisierung'
+  | 'rollen'
   | 'landesverband'
   | 'briefe'
   | 'erinnerungen'
@@ -251,8 +252,10 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
       'Wenn du es einschaltest, schreibt dir der Grünerator beim ersten Besuch des Tages eine kurze Übersicht: deine offenen Aufgaben, was los ist, und eine Idee für heute.',
   },
   {
+    // Die Id stammt aus der Zeit, als die Rollen unter „Personalisierung“
+    // standen; die App liest sie, deshalb bleibt sie.
     id: 'personalisierung.rollen',
-    tab: 'personalisierung',
+    tab: 'rollen',
     title: 'Rollen',
     description:
       'Deine Ämter und Ebenen — der Grünerator richtet Ansprache und Inhalte danach aus. Anlegen und Ändern am Rechner.',
