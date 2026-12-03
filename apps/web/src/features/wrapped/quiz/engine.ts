@@ -32,8 +32,8 @@ export interface QuizEngine {
   options: QuizOption[];
   answered: boolean;
   isCorrect: boolean;
-  /** Short visible verdict. */
-  verdict: string;
+  /** Visible line under a miss; a hit needs none, its bar says "richtig". */
+  verdict: string | null;
   /** Full sentence for the live region. */
   spoken: string;
 }
@@ -73,7 +73,7 @@ export function useQuizEngine(quiz: QuizModel, onAnswer: (correct: boolean) => v
     options,
     answered,
     isCorrect,
-    verdict: isCorrect ? 'Genau richtig!' : `Diesmal nicht. Richtig ist: ${correctText}`,
+    verdict: isCorrect ? null : `Diesmal nicht. Richtig ist: ${correctText}`,
     spoken: isCorrect
       ? 'Deine Antwort ist richtig.'
       : `Deine Antwort ist falsch. Richtig ist: ${correctText}.`,
