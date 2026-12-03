@@ -10,3 +10,6 @@ export interface StoryState {
 }
 
 export const StoryContext = createContext<StoryState>({ activeId: '', next: () => {} });
+
+/** Whether the surrounding slide is the one on screen; set by `SlideSection`. */
+export const SlideActiveContext = createContext(false);

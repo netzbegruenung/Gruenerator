@@ -9,7 +9,7 @@ import { use, type ReactNode } from 'react';
 
 import { STAGGER } from './motion';
 import { SlideShapes } from './SlideShapes';
-import { StoryContext } from './StoryContext';
+import { SlideActiveContext, StoryContext } from './StoryContext';
 import { slideRole, surfaceForSlide } from './surfaces';
 
 export interface SlideSectionProps {
@@ -47,7 +47,7 @@ export function SlideSection({ id, label, children }: SlideSectionProps) {
         initial="hidden"
         animate={active ? 'visible' : 'hidden'}
       >
-        {children}
+        <SlideActiveContext value={active}>{children}</SlideActiveContext>
       </motion.div>
     </section>
   );

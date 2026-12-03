@@ -91,3 +91,23 @@ export const USER_WORK_LABELS: Record<keyof UserWorksDto, string> = {
   subtitled_videos: 'Untertitelte Videos',
   deep_research: 'Tiefenrecherchen',
 };
+
+const COUNTABLE = /^(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?(\s.*)?$/;
+
+/**
+ * The number at the start of a formatted figure, for counting it up:
+ * "1.284.000" → 1284000, "1.240 kWh" → 1240 + " kWh", "2,5 kg" → 2.5 with one
+ * decimal. Anything else ("Chat", "14. September") is shown as it is.
+ */
+export function parseCountable(
+  value: string
+): { to: number; decimals: number; suffix: string } | null {
+  const match = COUNTABLE.exec(value);
+  if (!match) return null;
+  const [, whole, fraction = '', suffix = ''] = match;
+  return {
+    to: Number(`${whole.replaceAll('.', '')}.${fraction || '0'}`),
+    decimals: fraction.length,
+    suffix,
+  };
+}
