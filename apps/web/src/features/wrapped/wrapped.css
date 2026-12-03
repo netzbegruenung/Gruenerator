@@ -403,6 +403,12 @@
   font-weight: 800;
   cursor: pointer;
 }
+/* The sound toggle sits left of the close button, same chip. */
+.wr-close--sound {
+  right: 4.25rem;
+  display: grid;
+  place-items: center;
+}
 .wr-nav {
   position: absolute;
   bottom: 1.25rem;
@@ -422,7 +428,7 @@
   position: absolute;
   top: 1rem;
   left: 1rem;
-  right: 4.5rem;
+  right: 8rem;
   z-index: 20;
   display: flex;
   gap: 4px;

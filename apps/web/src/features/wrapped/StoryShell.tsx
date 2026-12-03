@@ -1,8 +1,30 @@
+import { Volume2, VolumeX } from 'lucide-react';
 import { MotionConfig } from 'motion/react';
-import { type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
+import { playSound, preloadSounds, setMuted, useMuted } from './sound/sounds';
+
 import './wrapped.css';
+
+/** Sound on or off; remembered across visits. */
+function SoundButton() {
+  const muted = useMuted();
+  return (
+    <button
+      type="button"
+      className="wr-close wr-close--sound"
+      aria-pressed={!muted}
+      aria-label="Ton"
+      onClick={() => {
+        setMuted(!muted);
+        if (muted) playSound('click');
+      }}
+    >
+      {muted ? <VolumeX aria-hidden="true" size={20} /> : <Volume2 aria-hidden="true" size={20} />}
+    </button>
+  );
+}
 
 /** Closes Wrapped: back where the person came from, or home when the page was opened directly. */
 function CloseButton() {
@@ -20,11 +42,13 @@ function CloseButton() {
   );
 }
 
-/** Page frame of every Wrapped screen: own surface tokens, reduced-motion handling, close button. */
+/** Page frame of every Wrapped screen: own surface tokens, reduced-motion handling, sound and close buttons. */
 export function StoryShell({ children }: { children: ReactNode }) {
+  useEffect(preloadSounds, []);
   return (
     <MotionConfig reducedMotion="user">
       <div data-wrapped className="wr-root">
+        <SoundButton />
         <CloseButton />
         {children}
       </div>
