@@ -1,4 +1,5 @@
 import {
+  type LandesverbandId,
   type TopicCategory,
   type WrappedIndexResponse,
   type WrappedLv,
@@ -80,6 +81,23 @@ export const monthOption = (option: string | number): string => monthLabel(Strin
 export const topicOption = (option: string | number): string =>
   option in TOPIC_CONFIG ? topicName(option as TopicCategory) : String(option);
 /** Quiz option of the match: a Landesverband id, shown as its region ("Hessen"). */
+const DECK_SIZE = 4;
+
+/**
+ * The cards of the match reveal, the match last. With a quiz they are its
+ * options, so the reveal swipes away the wrong answers; without one, other
+ * Landesverbände with a story fill the deck.
+ */
+export function matchDeck({ lv, stories }: LvData, match: LandesverbandId): LandesverbandId[] {
+  const quiz = lv.quizzes.match;
+  const candidates: string[] =
+    quiz?.kind === 'pick' ? quiz.options : stories.map((story) => story.lvId);
+  const others = candidates
+    .flatMap((id) => LANDESVERBAENDE.filter((entry) => entry.id === id).map((entry) => entry.id))
+    .filter((id) => id !== match && id !== lv.lvId);
+  return [...new Set(others)].slice(0, DECK_SIZE - 1).concat(match);
+}
+
 export const lvOption = (option: string | number): string =>
   LANDESVERBAENDE.find((entry) => entry.id === option)?.title ?? String(option);
 export const wordOption = (option: string | number): string => overviewNounCase(String(option));

@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { type GeneralData, generalPlan, generalShareCard, personalShareCard } from './generalStory';
 import { carTrip } from '../format';
 
-import { lvNotebookPath, lvPlace, lvPlan, wordOption } from './lvStory';
+import { lvNotebookPath, lvPlace, lvPlan, matchDeck, wordOption } from './lvStory';
 import { buildSlidePlan, isLeadIn, needsLeadIn } from './plan';
 
 const quiz: WrappedQuiz = { kind: 'pick', options: ['a', 'b'], answer: 0 };
@@ -228,6 +228,37 @@ describe('lvPlan', () => {
     const plan = lvPlan({ lv: { ...lv, totals: { ...lv.totals, dated: 0 } }, stories: [] });
     expect(plan).not.toContain('quiz-monat');
     expect(plan).not.toContain('reveal-verlauf');
+  });
+});
+
+describe('matchDeck', () => {
+  const lv = { lvId: 'berlin', quizzes: { match: null } } as unknown as WrappedLv;
+  const stories = ['berlin', 'hessen', 'bayern', 'sachsen', 'saarland'].map((lvId) => ({
+    lvId: lvId as WrappedLv['lvId'],
+    name: lvId,
+  }));
+
+  it('swipes away the wrong quiz answers and ends on the match', () => {
+    const withQuiz = {
+      ...lv,
+      quizzes: {
+        match: { kind: 'pick', options: ['hessen', 'nordrhein-westfalen', 'bayern'], answer: 1 },
+      },
+    } as unknown as WrappedLv;
+    expect(matchDeck({ lv: withQuiz, stories }, 'nordrhein-westfalen')).toEqual([
+      'hessen',
+      'bayern',
+      'nordrhein-westfalen',
+    ]);
+  });
+
+  it('fills the deck with other stories, never the own one', () => {
+    expect(matchDeck({ lv, stories }, 'nordrhein-westfalen')).toEqual([
+      'hessen',
+      'bayern',
+      'sachsen',
+      'nordrhein-westfalen',
+    ]);
   });
 });
 

@@ -16,6 +16,7 @@ import {
   publishingPace,
 } from '../format';
 import { Cover } from '../slides/Cover';
+import { MatchPostcards, MatchSwipe } from '../slides/Match';
 import { MonthChart } from '../slides/MonthChart';
 import { Outro, type OutroLink } from '../slides/Outro';
 import { Display, Eyebrow, Figures, Lead, Note } from '../slides/parts';
@@ -32,6 +33,7 @@ import {
   lvNotebookPath,
   lvPlan,
   lvShareCard,
+  matchDeck,
   monthOption,
   topicName,
   topicOption,
@@ -216,12 +218,18 @@ export function LvStory({ data }: { data: LvData }) {
         const twin = `die Grünen ${lvPlace(match)}`;
         const hasStory = stories.some((story) => story.lvId === match.lvId);
         return (
-          <>
-            <Eyebrow>Perfect Match</Eyebrow>
-            <Display>{`${Greens} ticken wie ${twin}`}</Display>
-            <Lead>
-              {`Beide schreiben öfter als der Durchschnitt über ${AND_LIST.format(match.shared.map(topicName))}.`}
-            </Lead>
+          <MatchSwipe
+            own={lv.lvId}
+            deck={matchDeck(data, match.lvId)}
+            question={`Wer tickt wie ${greens}?`}
+          >
+            <Display>It’s a Match!</Display>
+            <Lead>{`${Greens} ticken wie ${twin}. Beide schreiben öfter als der Durchschnitt über:`}</Lead>
+            <motion.ul variants={ENTER.rise} className="wr-pills">
+              {match.shared.map((topic) => (
+                <li key={topic}>{topicName(topic)}</li>
+              ))}
+            </motion.ul>
             {match.words.length > 0 && (
               <Note>{`Typische Wörter bei beiden: ${AND_LIST.format(match.words.map(wordOption))}.`}</Note>
             )}
@@ -232,7 +240,7 @@ export function LvStory({ data }: { data: LvData }) {
                 </Link>
               </motion.p>
             )}
-          </>
+          </MatchSwipe>
         );
       }
       case 'share':
@@ -250,6 +258,7 @@ export function LvStory({ data }: { data: LvData }) {
             title={`Das war das Jahr der Grünen ${place}`}
             lead="Weiter geht es hier:"
             links={links}
+            hero={lv.match && <MatchPostcards own={lv.lvId} match={lv.match.lvId} />}
           />
         );
       default:
