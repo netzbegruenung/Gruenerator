@@ -1,5 +1,6 @@
-import type React from 'react';
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+
+import type React from 'react';
 
 import { cn } from '@/utils/cn';
 
@@ -236,6 +237,8 @@ const Timeline: React.FC<TimelineProps> = ({
                   // autoFocus on the per-segment input that mounts when editing
                   // begins (replaces a useEffect focus that can be dropped under
                   // concurrent rendering); select-all keeps the prior edit UX.
+
+                  // eslint-disable-next-line jsx-a11y/no-autofocus -- inline segment edit, opened by the user
                   autoFocus
                   onFocus={(e) => e.currentTarget.select()}
                   type="text"

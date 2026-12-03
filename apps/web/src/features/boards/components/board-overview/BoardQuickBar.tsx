@@ -77,7 +77,7 @@ export const BoardQuickBar = memo(function BoardQuickBar({
               className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs border cursor-pointer transition-colors ${
                 active
                   ? 'bg-primary-600/10 text-primary-600 dark:text-primary-400 border-primary-600/30'
-                  : 'bg-transparent text-grey-500 hover:text-foreground border-grey-200 dark:border-grey-700 hover:bg-grey-100 dark:hover:bg-grey-800'
+                  : 'bg-transparent text-muted-foreground hover:text-foreground border-grey-200 dark:border-grey-700 hover:bg-grey-100 dark:hover:bg-grey-800'
               }`}
             >
               {chip.label}
@@ -91,7 +91,7 @@ export const BoardQuickBar = memo(function BoardQuickBar({
           className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs border cursor-pointer transition-colors ${
             includeArchived
               ? 'bg-primary-600/10 text-primary-600 dark:text-primary-400 border-primary-600/30'
-              : 'bg-transparent text-grey-500 hover:text-foreground border-grey-200 dark:border-grey-700 hover:bg-grey-100 dark:hover:bg-grey-800'
+              : 'bg-transparent text-muted-foreground hover:text-foreground border-grey-200 dark:border-grey-700 hover:bg-grey-100 dark:hover:bg-grey-800'
           }`}
         >
           <FiArchive size={11} />

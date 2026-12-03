@@ -54,6 +54,7 @@ function UserMessageEditor({ initialText, onDone }: { initialText: string; onDon
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- inline message edit, opened by the user
         autoFocus
         aria-label="Nachricht bearbeiten"
         rows={Math.min(8, Math.max(1, text.split('\n').length))}

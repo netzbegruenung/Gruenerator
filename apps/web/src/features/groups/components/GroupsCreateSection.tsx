@@ -9,9 +9,10 @@ import {
   DialogTitle,
   Textarea,
 } from '@gruenerator/ui';
-import type React from 'react';
 import { useState, useEffect, useCallback } from 'react';
 import { PiPaperclip, PiX } from 'react-icons/pi';
+
+import type React from 'react';
 
 /** Was die Erstellung über den Namen hinaus mitgibt. */
 export interface CreateGroupExtras {
@@ -150,6 +151,8 @@ const GroupsCreateSection: React.FC<GroupsCreateSectionProps> = ({
               placeholder="Name des Projekts"
               maxLength={100}
               required
+
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- inside the create dialog, opened by the user
               autoFocus
               disabled={isCreatingGroup}
             />

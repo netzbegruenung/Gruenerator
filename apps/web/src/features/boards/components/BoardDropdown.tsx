@@ -277,6 +277,7 @@ export const BoardDropdown = memo(function BoardDropdown({
                 value={renameValue}
                 onChange={(e) => setRenameValue(e.target.value)}
                 placeholder="Board-Name"
+                // eslint-disable-next-line jsx-a11y/no-autofocus -- rename dialog opened by the user
                 autoFocus
               />
             </div>

@@ -764,6 +764,7 @@ export function PlannerKanban({
                   <button
                     className="flex items-center justify-center w-8 h-8 mt-2 rounded-lg bg-transparent text-grey-400 hover:text-foreground hover:bg-grey-200 dark:hover:bg-[#2a2a2a] cursor-pointer transition-colors border-none"
                     title="Spalte hinzufügen"
+                    aria-label="Spalte hinzufügen"
                   >
                     <FiPlus size={16} />
                   </button>
