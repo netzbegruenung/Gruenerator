@@ -53,7 +53,9 @@ interface MyScopeRow {
   assigned: boolean;
 }
 
-const KNOWN_SKILL_MENTIONS = new Set(SKILLS.filter(isUserFacingSkill).map((s) => s.mention));
+const KNOWN_SKILL_MENTIONS = new Set<string>(
+  SKILLS.filter(isUserFacingSkill).map((s) => s.mention)
+);
 
 function serverError(message: string) {
   return { status: 500 as const, body: { success: false, message } };
@@ -63,7 +65,6 @@ interface LandesverbandDetailRow {
   id: string;
   name: string;
   country: 'DE' | 'AT';
-  greeting_text: string | null;
   member_count: string;
 }
 
@@ -123,7 +124,7 @@ export const landesverbandAdminContractRouter = s.router(landesverbandAdminContr
 
       const postgres = getPostgresInstance();
       const row = await postgres.queryOne<LandesverbandDetailRow>(
-        `SELECT l.id, l.name, l.country, l.greeting_text,
+        `SELECT l.id, l.name, l.country,
                 COUNT(p.id) AS member_count
          FROM landesverbaende l
          LEFT JOIN profiles p ON p.landesverband_id = l.id
@@ -146,7 +147,6 @@ export const landesverbandAdminContractRouter = s.router(landesverbandAdminContr
             id: row.id,
             name: row.name,
             country: row.country,
-            greetingText: row.greeting_text,
             memberCount: Number(row.member_count),
           },
         },
@@ -156,33 +156,6 @@ export const landesverbandAdminContractRouter = s.router(landesverbandAdminContr
       return {
         status: 500 as const,
         body: { success: false, message: 'Fehler beim Laden des Landesverbands.' },
-      };
-    }
-  },
-
-  updateGreeting: async (args) => {
-    try {
-      const authedUser = getAuthedUser(args.req);
-      const { landesverbandId } = args.params;
-      if (!(await requireLandesverbandAdmin(authedUser.id, landesverbandId, authedUser.email))) {
-        return FORBIDDEN;
-      }
-
-      const postgres = getPostgresInstance();
-      await postgres.query(
-        'UPDATE landesverbaende SET greeting_text = $1, updated_at = now() WHERE id = $2',
-        [args.body.greetingText, landesverbandId]
-      );
-
-      log.info(
-        `[landesverbandAdminContract] greeting updated for ${landesverbandId} by ${authedUser.id}`
-      );
-      return { status: 200 as const, body: { success: true } };
-    } catch (error) {
-      log.error('[landesverbandAdminContract.updateGreeting] Error:', error);
-      return {
-        status: 500 as const,
-        body: { success: false, message: 'Fehler beim Speichern des Begrüßungstexts.' },
       };
     }
   },
@@ -210,7 +183,8 @@ export const landesverbandAdminContractRouter = s.router(landesverbandAdminContr
         hiddenGlobally: globallyHiddenSet.has(skill.mention),
         hiddenForLv: lvHiddenSet.has(skill.mention),
         ownedByLv: lvIdForAgentIdentifier(skill.identifier) === landesverbandId,
-        lvNote: notes.get(skill.mention) ?? null,
+        lvNote: notes.get(skill.mention)?.note ?? null,
+        lvNoteAudience: notes.get(skill.mention)?.audience ?? null,
       }));
 
       return { status: 200 as const, body: { success: true, data } };
@@ -378,7 +352,13 @@ export const landesverbandAdminContractRouter = s.router(landesverbandAdminContr
           body: { success: false, message: 'Unbekanntes Rezept.' },
         };
       }
-      await setLandesverbandRecipeNote(landesverbandId, mention, args.body.note, authedUser.id);
+      await setLandesverbandRecipeNote(
+        landesverbandId,
+        mention,
+        args.body.note,
+        args.body.audience,
+        authedUser.id
+      );
       log.info(
         `[landesverbandAdminContract] note on ${mention} for ${landesverbandId} by ${authedUser.id}`
       );
@@ -414,7 +394,12 @@ export const landesverbandAdminContractRouter = s.router(landesverbandAdminContr
       if (!(await requireLandesverbandAdmin(authedUser.id, landesverbandId, authedUser.email))) {
         return FORBIDDEN;
       }
-      await addLandesverbandRecipeShare(landesverbandId, args.body.textFormId, authedUser.id);
+      await addLandesverbandRecipeShare(
+        landesverbandId,
+        args.body.textFormId,
+        authedUser.id,
+        args.body.audience
+      );
       log.info(
         `[landesverbandAdminContract] recipe ${args.body.textFormId} shared with ${landesverbandId} by ${authedUser.id}`
       );
