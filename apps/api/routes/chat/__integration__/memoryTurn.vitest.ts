@@ -108,6 +108,7 @@ function memory(kind: UserMemoryRow['kind'], text: string): UserMemoryRow {
     text,
     source: 'chat',
     thread_id: null,
+    group_id: null,
     created_at: at,
     updated_at: at,
   };
@@ -164,6 +165,19 @@ describe('Gedächtnis erreicht das Modell', () => {
     expect(envelope).toContain('MEM-ANW-1');
     expect(envelope).toContain('### Fakten zur Person');
     expect(envelope).toContain('MEM-FAKT-1');
+  });
+
+  it('lässt Projekt-Einträge aus einem Chat ohne Projekt heraus (Projekt-Gedächtnis)', async () => {
+    memoryControl.rows = [
+      memory('anweisung', 'MEM-ANW-1 Immer ohne Gendersternchen schreiben.'),
+      { ...memory('fakt', 'MEM-PROJEKT-1 Kampagne läuft bis März.'), group_id: 'g-other' },
+    ];
+
+    await runTurn(suite.baseUrl(), { messages: [userTurn(GREETING)] });
+
+    const system = systemText();
+    expect(memoryEnvelope(system)).toContain('MEM-ANW-1');
+    expect(system).not.toContain('MEM-PROJEKT-1');
   });
 
   it('trägt denselben Block in den agentischen Loop', async () => {

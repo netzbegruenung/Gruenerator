@@ -81,6 +81,11 @@ export interface BuildRequestBodyParams {
   injectedCurrentCanvas: CurrentCanvas | undefined;
   injectedAttachmentContext: string | undefined;
   seededInitialAssistantMessage: string | undefined;
+  /** A „Temporärer Chat": set on the first send of a temporary draft and on
+   *  every turn of a temporary thread. The server reads it only when it mints
+   *  the thread (no `threadId` yet, or a reaped thread re-created); otherwise
+   *  the row is the truth. */
+  temporary?: boolean;
   /** Variant marked "active for chat editing" on a sharepic card, if any. */
   currentSharepic: {
     variantId: string;
@@ -208,6 +213,7 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
     injectedCurrentCanvas,
     injectedAttachmentContext,
     seededInitialAssistantMessage,
+    temporary,
     currentSharepic,
     currentSocialPost,
   } = params;
@@ -309,6 +315,7 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
     confirmActions: [...confirmActionTypeSchema.options],
     defaultNotebookId: config.selectedNotebookId || undefined,
     initialAssistantMessage: seededInitialAssistantMessage,
+    temporary: temporary || undefined,
     // Typed mention first: the store's value is ambient (set on popover select,
     // may still carry an earlier turn's choice) — what the user wrote in THIS
     // message is the explicit order. The backend prefers the durable

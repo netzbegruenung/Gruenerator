@@ -278,7 +278,14 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     tab: 'erinnerungen',
     title: 'Gedächtnis',
     description:
-      'Der Grünerator merkt sich nur, was du ihm ausdrücklich sagst („merk dir …") — und berücksichtigt es in jedem Chat. Aus: nichts wird gespeichert oder verwendet.',
+      'Der Grünerator merkt sich, was du ihm ausdrücklich sagst („merk dir …") — und berücksichtigt es in jedem Chat. Aus: nichts wird gespeichert oder verwendet.',
+  },
+  {
+    id: 'erinnerungen.von_selbst_merken',
+    tab: 'erinnerungen',
+    title: 'Von selbst merken',
+    description:
+      'Der Grünerator liest ab und zu mit, was du selbst in den Chat schreibst, und merkt sich Dauerhaftes über dich. Anhänge und lange eingefügte Texte liest er dafür nicht. Was er behalten hat, findest du unten mit dem Filter „Automatisch“; dort kannst du es ändern oder löschen.',
   },
   {
     id: 'tagesbriefing.schalter',

@@ -7,6 +7,10 @@ vi.mock('../workplace/components/ChatInner', () => ({
 }));
 vi.mock('../workplace/components/WorkplaceGreeting', () => ({ default: () => <h1>Hallo</h1> }));
 vi.mock('../workplace/workplace-sunrise.css', () => ({}));
+vi.mock('./TemporaryChat', () => ({
+  TemporaryChatBanner: () => null,
+  TemporaryChatToggle: () => <button type="button">Temporärer Chat</button>,
+}));
 
 vi.mock('@gruenerator/chat', () => ({
   RecipeStarters: () => (

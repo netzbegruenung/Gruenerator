@@ -56,7 +56,9 @@ interface ThreadRecallRow {
 /**
  * Embed (or re-embed) a single thread into the recall collection. Idempotent:
  * the point id is derived from the thread id, so repeated calls overwrite.
- * No-op for threads with nothing meaningful to embed yet.
+ * No-op for threads with nothing meaningful to embed yet, and for a
+ * „Temporärer Chat": this one SQL gate covers every writer (title seeding,
+ * compaction, unarchive, restore from trash, the backfill script).
  */
 export async function upsertThreadRecallPoint(threadId: string): Promise<void> {
   const db = getPostgresInstance();
@@ -75,7 +77,8 @@ export async function upsertThreadRecallPoint(threadId: string): Promise<void> {
          ORDER BY m.created_at ASC LIMIT 1
        ) AS first_message
      FROM chat_threads t
-     WHERE t.id = $1::uuid AND t.deleted_at IS NULL AND COALESCE(t.status, 'regular') = 'regular'`,
+     WHERE t.id = $1::uuid AND t.deleted_at IS NULL AND COALESCE(t.status, 'regular') = 'regular'
+       AND t.is_temporary = false`,
     [threadId]
   )) as ThreadRecallRow[];
 
