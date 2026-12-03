@@ -294,6 +294,19 @@ const contentReportLimiter = isRateLimitDisabled
       message: { error: 'Too many requests, please try again later.' },
     });
 
+// The memory import preview runs a model over up to 20 000 pasted characters.
+// A person imports once, perhaps a few times while trying — 10 per 15 minutes.
+const memoryImportPreviewLimiter = isRateLimitDisabled
+  ? (_req: Request, _res: Response, next: NextFunction) => next()
+  : rateLimit({
+      windowMs: 15 * 60 * 1000,
+      max: 10,
+      standardHeaders: true,
+      legacyHeaders: false,
+      keyGenerator: perUserOrIpKey,
+      message: { message: 'Zu viele Importversuche. Bitte versuche es später erneut.' },
+    });
+
 // Each import runs ffprobe and moves a file of up to 3 GB; a person finishes a
 // handful of uploads at a time, so 30 per 15 minutes (tus creation has its own limit).
 const mediaImportLimiter = isRateLimitDisabled
@@ -1002,6 +1015,9 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.use('/api/notifications', requireAuth);
   app.use('/api/auth/profile', requireAuth);
   mountNotificationsContractRouter(app);
+  // The memory import preview calls a model: AI consent and its own limiter,
+  // mounted before the prefix so both run ahead of the general one.
+  app.use('/api/memory/import/preview', requireAuth, requireAiConsent, memoryImportPreviewLimiter);
   // Explicit user memory — auth and limiter on the prefix, because
   // createExpressEndpoints registers handlers straight on `app`.
   app.use('/api/memory', requireAuth, standardMutationLimiter);

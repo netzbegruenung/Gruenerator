@@ -24,7 +24,17 @@ describe('PRODUCT_GLOSSARY', () => {
   });
 
   it('recognises the terms that failed live, not everyday size words', () => {
-    for (const text of ['Panda', 'Ultra', 'Explainable', 'Podcast', 'Öko-Modus', 'Papierkorb']) {
+    for (const text of [
+      'Panda',
+      'Ultra',
+      'Explainable',
+      'Podcast',
+      'Öko-Modus',
+      'Papierkorb',
+      'Was ist ein temporärer Chat?',
+      'Wie funktioniert Von selbst merken?',
+      'das Projekt-Gedächtnis',
+    ]) {
       expect(GLOSSARY_TERM_RE.test(text), text).toBe(true);
     }
     for (const text of ['ein kleiner Ortsverband', 'mittelfristig', 'Kohleausstieg']) {

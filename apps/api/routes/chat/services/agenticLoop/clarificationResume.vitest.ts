@@ -54,6 +54,7 @@ vi.mock('../threadPersistenceService.js', () => ({
   createMessage: createMessageMock,
   setThreadToolContext: vi.fn(async () => undefined),
   discardPendingAssistantIfEmpty: vi.fn(async () => undefined),
+  isThreadTemporary: vi.fn(async () => false),
 }));
 vi.mock('../../../../services/chat/threadTitleService.js', () => ({
   threadNeedsTitle: vi.fn(async () => true),

@@ -45,6 +45,7 @@ import { usePublicUserAgents, useSharedUserAgents, useUserAgents } from '@/featu
 import { isAdoptOpenThreadState } from '@/features/chat/adoptOpenThread';
 import ChatHero from '@/features/chat/ChatHero';
 import { LandesverbandHub } from '@/features/chat/LandesverbandHub';
+import { TemporaryChatBanner } from '@/features/chat/TemporaryChat';
 import { useRecipeDeepLink } from '@/features/chat/useRecipeDeepLink';
 import { useGroupDetails } from '@/features/groups/hooks/useGroups';
 import { useScheduledTasksEnabled } from '@/features/recurring-tasks/useScheduledTasksEnabled';
@@ -288,6 +289,8 @@ function ChatPage() {
     rawModeParam === 'search' || rawModeParam === 'notebook' || rawModeParam === 'eigener'
       ? rawModeParam
       : null;
+  // `/chat?temporaer=1`: the next new chat starts as a „Temporärer Chat".
+  const temporaryParam = searchParams.get('temporaer') === '1';
 
   // When the URL carries an agent/mode param or a thread deep link, jump
   // straight into the thread — otherwise users land on the new-chat hero
@@ -352,9 +355,14 @@ function ChatPage() {
       store.setThreadMode(modeParam);
       store.setChatViewMode('thread');
     }
+    // After the reset above, which clears the flag.
+    if (temporaryParam && !threadSlug && !store.temporaryDraft) {
+      store.setTemporaryDraft(true);
+    }
   }, [
     agentParam,
     modeParam,
+    temporaryParam,
     threadSlug,
     adoptOpenThread,
     userLocale,
@@ -502,20 +510,23 @@ function ChatPage() {
             <ChatHero projectName={projektName} />
           </div>
         ) : (
-          <GrueneratorThread
-            onNavigate={handleNavigate}
-            firstName={firstName}
-            requireProfileHydration
-            enableSearch
-            // `neutral` promises "kein Verlauf — nur der Seitenhintergrund", so
-            // it gets no band either. Every other preset does: the band is the
-            // same one regardless of which was picked, because it is the
-            // composer's light and not the page's colour.
-            {...(chatBackground.key === 'neutral' ? {} : { className: 'chat-thread-glow' })}
-            composerVariant={COMPOSER_VARIANT}
-            enablePastedTextAttachments
-            userLocale={userLocale}
-          />
+          <>
+            <TemporaryChatBanner />
+            <GrueneratorThread
+              onNavigate={handleNavigate}
+              firstName={firstName}
+              requireProfileHydration
+              enableSearch
+              // `neutral` promises "kein Verlauf — nur der Seitenhintergrund", so
+              // it gets no band either. Every other preset does: the band is the
+              // same one regardless of which was picked, because it is the
+              // composer's light and not the page's colour.
+              {...(chatBackground.key === 'neutral' ? {} : { className: 'chat-thread-glow' })}
+              composerVariant={COMPOSER_VARIANT}
+              enablePastedTextAttachments
+              userLocale={userLocale}
+            />
+          </>
         )}
       </div>
       {!hub &&

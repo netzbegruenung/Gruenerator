@@ -299,6 +299,11 @@ export const chatStreamBodySchema = z.object({
   // message of the newly created thread so it survives reloads. Ignored when
   // threadId is set (i.e. not a new-thread request).
   initialAssistantMessage: z.string().max(50_000).nullish(),
+  // Start a „Temporärer Chat" when the server creates the thread itself (no or
+  // a reaped `threadId`). Ignored for an existing thread: its
+  // `chat_threads.is_temporary` column is the truth. The web client creates
+  // threads over REST and sends `temporary` there.
+  temporary: z.boolean().nullish(),
   // Mention key of the currently-active skill (e.g. 'instagram', 'presse',
   // 'twitter'). When set, the backend looks up the skill in SKILLS and
   // appends its `skillSystemPrompt` to the agent's systemRole for this turn,

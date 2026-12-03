@@ -92,6 +92,8 @@ export const profileUpdateBodySchema = z.object({
   proactive_briefing_enabled: z.boolean().optional(),
   /** The experimental „Geplante Aufgaben" switch (profiles.scheduled_tasks_enabled). */
   scheduled_tasks_enabled: z.boolean().optional(),
+  /** „Von selbst merken" in the Erinnerungen tab (profiles.memory_auto_enabled). */
+  memory_auto_enabled: z.boolean().optional(),
   /**
    * Ausdrückliche Einwilligung nach Art. 9 Abs. 2 lit. a DSGVO. Der Client
    * schreibt nur „erteilt/widerrufen" — den Zeitstempel setzt der Server, damit
@@ -254,6 +256,7 @@ export const userProfileSchema = z.object({
   memory_enabled: z.boolean().optional(),
   proactive_briefing_enabled: z.boolean().optional(),
   scheduled_tasks_enabled: z.boolean().optional(),
+  memory_auto_enabled: z.boolean().optional(),
   /**
    * „Panda" lane unlock, written only by an instance admin; null = instance
    * default. Deliberately absent from `profileUpdateBodySchema`.

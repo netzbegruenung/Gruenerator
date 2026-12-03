@@ -63,7 +63,14 @@ export const threadSchema = z.object({
   // Set when this thread is a daily briefing ("Tagesbriefing"). Optional (F0):
   // older servers do not send it.
   briefing: threadBriefingSchema.nullable().optional(),
+  // „Temporärer Chat": not in the list, no memory, never in search or recall,
+  // hard-deleted 24 h after the last message. Only a lookup by `threadId` /
+  // `slugSuffix` returns such a thread. Optional (F0): older servers omit it.
+  temporary: z.boolean().optional(),
 });
+
+/** Fixed title of a „Temporärer Chat" — it never gets a generated one. */
+export const TEMPORARY_CHAT_TITLE = 'Temporärer Chat';
 
 // ── Request bodies ──────────────────────────────────────────────────────────
 
@@ -77,6 +84,9 @@ export const createThreadBodySchema = z.object({
   // Start the chat „Für das Team": the thread is shared into `groupId` with
   // read + write in the same transaction. Team Projekte only.
   teamShared: z.boolean().optional(),
+  // Start a „Temporärer Chat" (see `threadSchema.temporary`). Rejected together
+  // with `teamShared`; allowed with `groupId`.
+  temporary: z.boolean().optional(),
 });
 
 export const patchThreadBodySchema = z.object({
@@ -129,6 +139,8 @@ export const createThreadResponseSchema = z.object({
   slugSuffix: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
+  // Echoes `createThreadBodySchema.temporary`. Optional (F0).
+  temporary: z.boolean().optional(),
 });
 
 export const patchThreadResponseSchema = z.object({

@@ -35,6 +35,7 @@ import {
   getThreadTags,
   isBriefingUnread,
   isThreadReadOnly,
+  isThreadTemporary,
   subscribeThreadTags,
 } from '../../runtime/GrueneratorThreadListAdapter';
 import { useAgentStore } from '../../stores/chatStore';
@@ -247,6 +248,16 @@ export function GrueneratorThreadListItem() {
   const togglePin = useCallback(() => {
     if (remoteId) useChatPinsStore.getState().togglePin(remoteId);
   }, [remoteId]);
+
+  // A „Temporärer Chat" is not in the history: the server never lists it, and
+  // the open one (which the runtime keeps as a list item) draws no row either.
+  const temporary = useSyncExternalStore(
+    subscribeThreadTags,
+    () => isThreadTemporary(remoteId ?? ''),
+    () => isThreadTemporary(remoteId ?? '')
+  );
+
+  if (temporary) return null;
 
   if (externalId) {
     return <ExternalThreadItem />;

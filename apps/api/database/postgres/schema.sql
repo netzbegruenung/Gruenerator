@@ -103,6 +103,7 @@ CREATE TABLE IF NOT EXISTS profiles (
     memory_enabled BOOLEAN DEFAULT TRUE,
     proactive_briefing_enabled BOOLEAN NOT NULL DEFAULT FALSE,
     scheduled_tasks_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    memory_auto_enabled BOOLEAN NOT NULL DEFAULT FALSE,
     panda_enabled BOOLEAN,
     feedback_button TEXT NOT NULL DEFAULT 'text' CHECK (feedback_button IN ('text', 'icon', 'off')),
     reduce_motion BOOLEAN NOT NULL DEFAULT FALSE,
@@ -119,6 +120,7 @@ ALTER TABLE profiles ADD COLUMN IF NOT EXISTS bundestag_api_enabled BOOLEAN DEFA
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS memory_enabled BOOLEAN DEFAULT TRUE;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS proactive_briefing_enabled BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS scheduled_tasks_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS memory_auto_enabled BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS panda_enabled BOOLEAN;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS feedback_button TEXT NOT NULL DEFAULT 'text' CHECK (feedback_button IN ('text', 'icon', 'off'));
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS reduce_motion BOOLEAN NOT NULL DEFAULT FALSE;
@@ -1331,13 +1333,16 @@ CREATE TABLE IF NOT EXISTS user_memories (
     user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
     kind TEXT NOT NULL CHECK (kind IN ('anweisung', 'fakt')),
     text TEXT NOT NULL CHECK (char_length(text) BETWEEN 1 AND 400),
-    source TEXT NOT NULL CHECK (source IN ('chat', 'manual')),
+    source TEXT NOT NULL CHECK (source IN ('chat', 'manual', 'auto', 'import')),
     thread_id UUID REFERENCES chat_threads(id) ON DELETE SET NULL,
+    -- Projekt-Gedächtnis: NULL = gilt überall, sonst nur in Chats dieses Projekts.
+    group_id UUID REFERENCES groups(id) ON DELETE CASCADE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE INDEX IF NOT EXISTS idx_user_memories_user ON user_memories(user_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_user_memories_user_group ON user_memories(user_id, group_id);
 
 
 -- ============================================================================
@@ -1512,6 +1517,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_entity_reactions_item
 -- nur unter lebenden Zeilen gilt (zz_20260929b_trash_partial_unique.sql).
 ALTER TABLE collaborative_documents ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ NULL;
 ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ NULL;
+-- Temporärer Chat (zz_20261203c_chat_threads_is_temporary.sql).
+ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS is_temporary BOOLEAN NOT NULL DEFAULT false;
+CREATE INDEX IF NOT EXISTS idx_chat_threads_temporary ON chat_threads (created_at) WHERE is_temporary = true;
 ALTER TABLE documents ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ NULL;
 ALTER TABLE shared_media ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ NULL;
 ALTER TABLE subtitler_projects ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ NULL;

@@ -115,3 +115,22 @@ describe('AssistantMessage — action row', () => {
     expect(screen.queryByTestId('message-actions')).toBeNull();
   });
 });
+
+describe('AssistantMessage — memory stays out of the chat', () => {
+  afterEach(() => {
+    h.message.metadata = { custom: {} };
+  });
+
+  it('renders nothing about memory, even for an older row that still carries memoryChanges', () => {
+    h.message.metadata = {
+      custom: {
+        memoryChanges: [{ id: 'mem1', kind: 'fakt', text: 'Ist Stadträtin.', action: 'added' }],
+      },
+    };
+    h.message.status = { type: 'complete' };
+    render(<AssistantMessage />);
+    expect(screen.queryByText(/Ist Stadträtin/)).toBeNull();
+    expect(screen.queryByText(/Gemerkt/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /vergessen/i })).toBeNull();
+  });
+});

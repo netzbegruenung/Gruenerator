@@ -129,6 +129,8 @@ export const chatThreadSharingContract = c.router(
       body: z.object({}),
       responses: {
         200: forkThreadResponseSchema,
+        // A „Temporärer Chat" is not copied (additive, 12/2026).
+        403: errorResponseSchema,
         404: errorResponseSchema,
         500: errorResponseSchema,
       },

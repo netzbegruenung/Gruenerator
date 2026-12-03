@@ -177,6 +177,7 @@ describe('delete — the Papierkorb for chat threads', () => {
   function givenDb(opts: {
     owner?: string | null;
     docId?: string | null;
+    temporary?: boolean;
     hasMessages?: boolean;
     deleted?: unknown[];
     trashed?: Record<string, unknown> | null;
@@ -186,9 +187,17 @@ describe('delete — the Papierkorb for chat threads', () => {
     queryMock.mockImplementation((sql: string) => {
       const s = sql.replace(/\s+/g, ' ').trim();
       effects.push(s);
-      if (s.startsWith('SELECT user_id, doc_id FROM chat_threads')) {
+      if (s.startsWith('SELECT user_id, doc_id, is_temporary FROM chat_threads')) {
         return Promise.resolve(
-          opts.owner ? [{ user_id: opts.owner, doc_id: opts.docId ?? null }] : []
+          opts.owner
+            ? [
+                {
+                  user_id: opts.owner,
+                  doc_id: opts.docId ?? null,
+                  is_temporary: opts.temporary === true,
+                },
+              ]
+            : []
         );
       }
       if (
@@ -245,7 +254,7 @@ describe('delete — the Papierkorb for chat threads', () => {
 
     expect(res).toMatchObject({ status: 200, body: { trashed: true } });
     expect(effects).toEqual([
-      'SELECT user_id, doc_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+      'SELECT user_id, doc_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
       'SELECT 1 FROM chat_messages WHERE thread_id = $1 LIMIT 1',
       'UPDATE chat_threads SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL RETURNING deleted_at',
       'delete recall point',
@@ -263,7 +272,7 @@ describe('delete — the Papierkorb for chat threads', () => {
 
     expect(res).toMatchObject({ status: 200, body: { trashed: false } });
     expect(effects).toEqual([
-      'SELECT user_id, doc_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+      'SELECT user_id, doc_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
       'SELECT 1 FROM chat_messages WHERE thread_id = $1 LIMIT 1',
       'read attachment handles',
       'DELETE FROM chat_threads WHERE id = $1 AND deleted_at IS NULL RETURNING id',
@@ -282,7 +291,7 @@ describe('delete — the Papierkorb for chat threads', () => {
 
     expect(res).toMatchObject({ status: 409 });
     expect(effects).toEqual([
-      'SELECT user_id, doc_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+      'SELECT user_id, doc_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
       'read attachment handles',
       'BEGIN',
       'SELECT id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL FOR UPDATE',
@@ -299,7 +308,7 @@ describe('delete — the Papierkorb for chat threads', () => {
 
     expect(res).toMatchObject({ status: 200, body: { trashed: false } });
     expect(effects).toEqual([
-      'SELECT user_id, doc_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+      'SELECT user_id, doc_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
       'read attachment handles',
       'BEGIN',
       'SELECT id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL FOR UPDATE',
@@ -330,7 +339,23 @@ describe('delete — the Papierkorb for chat threads', () => {
 
     expect(res).toMatchObject({ status: 200, body: { trashed: false } });
     expect(effects).toEqual([
-      'SELECT user_id, doc_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+      'SELECT user_id, doc_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+      'read attachment handles',
+      'DELETE FROM chat_threads WHERE id = $1 AND deleted_at IS NULL RETURNING id',
+      'delete attachment vectors',
+      'delete recall point',
+    ]);
+    expect(effects.some((e) => e.startsWith('UPDATE'))).toBe(false);
+  });
+
+  it('hard-deletes a temporary chat even with messages — no Papierkorb', async () => {
+    givenDb({ owner: OWNER, temporary: true, hasMessages: true, deleted: [{ id: THREAD_ID }] });
+
+    const res = await remove();
+
+    expect(res).toMatchObject({ status: 200, body: { trashed: false } });
+    expect(effects).toEqual([
+      'SELECT user_id, doc_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
       'read attachment handles',
       'DELETE FROM chat_threads WHERE id = $1 AND deleted_at IS NULL RETURNING id',
       'delete attachment vectors',
