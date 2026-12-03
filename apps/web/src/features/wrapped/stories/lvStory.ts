@@ -66,7 +66,7 @@ export function lvNotebookPath(lvId: string): string | null {
 }
 
 export function lvShareCard(lv: WrappedLv): ShareCard {
-  const stats = [{ value: formatCount(lv.totals.documents), label: 'Dokumente 2026' }];
+  const stats = [{ value: formatCount(lv.totals.documents), label: 'Veröffentlichungen 2026' }];
   if (lv.strongestMonth) {
     stats.push({ value: monthLabel(lv.strongestMonth.month), label: 'stärkster Monat' });
   }

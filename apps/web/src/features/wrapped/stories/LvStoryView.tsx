@@ -61,14 +61,14 @@ export function LvStory({ data }: { data: LvData }) {
             slideId={id}
             eyebrow="Grünerator Wrapped 2026"
             title={lv.name}
-            subtitle="Das Jahr in den Dokumenten: was erschienen ist, welche Themen vorn lagen und wer genannt wurde."
+            subtitle="Euer Jahr 2026: was ihr veröffentlicht habt, worüber ihr am meisten geschrieben habt und wer dabei vorkam."
           />
         );
       case 'reveal-dokumente':
         return (
           <>
             <Eyebrow>Januar bis November 2026</Eyebrow>
-            <BigNumber value={formatCount(lv.totals.documents)} label="Dokumente" />
+            <BigNumber value={formatCount(lv.totals.documents)} label="Veröffentlichungen" />
             <Lead>{`${formatCount(lv.totals.party)} von der Partei, ${formatCount(lv.totals.fraktion)} aus der Fraktion.`}</Lead>
           </>
         );
@@ -76,34 +76,33 @@ export function LvStory({ data }: { data: LvData }) {
         return quiz(
           id,
           lv.quizzes.month,
-          'In welchem Monat erschienen die meisten Dokumente?',
+          'In welchem Monat habt ihr am meisten veröffentlicht?',
           monthOption
         );
       case 'reveal-verlauf':
         return (
           <>
-            <Display>Das Jahr im Verlauf</Display>
+            <Display>Euer Jahr im Verlauf</Display>
             <MonthChart monthly={lv.monthly} strongest={lv.strongestMonth?.month ?? null} />
             {lv.strongestMonth && (
-              <Lead>{`Stärkster Monat: ${monthLabel(lv.strongestMonth.month)} mit ${formatCount(lv.strongestMonth.count)} Dokumenten.`}</Lead>
+              <Lead>{`Stärkster Monat: ${monthLabel(lv.strongestMonth.month)} mit ${formatCount(lv.strongestMonth.count)} Veröffentlichungen.`}</Lead>
             )}
             {lv.busiestDay && (
-              <Lead>{`Aktivster Tag: ${dayLabel(lv.busiestDay.day)} mit ${formatCount(lv.busiestDay.count)} ${lv.busiestDay.count === 1 ? 'Dokument' : 'Dokumenten'}.`}</Lead>
+              <Lead>{`Aktivster Tag: ${dayLabel(lv.busiestDay.day)} mit ${formatCount(lv.busiestDay.count)} ${lv.busiestDay.count === 1 ? 'Veröffentlichung' : 'Veröffentlichungen'}.`}</Lead>
             )}
-            <Note>{`Zeitangaben beruhen auf ${formatCount(lv.totals.dated)} Dokumenten mit tagesgenauem Datum.`}</Note>
           </>
         );
       case 'quiz-thema':
         return quiz(
           id,
           lv.quizzes.topic,
-          `Welches Thema kam bei ${lv.name} am häufigsten vor?`,
+          'Über welches Thema habt ihr am meisten geschrieben?',
           topicOption
         );
       case 'reveal-themen':
         return (
           <>
-            <Display>Die Top-Themen</Display>
+            <Display>Eure Top-Themen</Display>
             <Bars
               label="Häufigste Themen"
               items={lv.topics.slice(0, 5).map((t) => ({
@@ -119,30 +118,27 @@ export function LvStory({ data }: { data: LvData }) {
           lv.standout && (
             <>
               <Eyebrow>Das fällt auf</Eyebrow>
-              <Display>{`Hier geht es öfter um ${topicName(lv.standout.topic)}`}</Display>
-              <Lead>{`${formatPercent(lv.standout.share)} der Dokumente – im Schnitt aller Landesverbände sind es ${formatPercent(lv.standout.baselineShare)}.`}</Lead>
+              <Display>{`Bei euch geht es öfter um ${topicName(lv.standout.topic)}`}</Display>
+              <Lead>{`${formatPercent(lv.standout.share)} eurer Veröffentlichungen – im Schnitt aller Landesverbände sind es ${formatPercent(lv.standout.baselineShare)}.`}</Lead>
             </>
           )
         );
       case 'quiz-begriff':
-        return quiz(id, lv.quizzes.term, `Welches Wort ist typisch für ${lv.name}?`, wordOption);
+        return quiz(id, lv.quizzes.term, 'Welches Wort ist typisch für euch?', wordOption);
       case 'reveal-begriffe':
         return (
           <>
-            <Display>Typische Begriffe</Display>
+            <Display>Eure Wörter</Display>
             <Words words={lv.terms.slice(0, 10)} />
-            <Note>
-              Wörter, die hier deutlich öfter vorkommen als in den anderen Landesverbänden. Die Zahl
-              sagt, in wie vielen Dokumenten.
-            </Note>
+            <Note>Diese Wörter kamen bei euch viel öfter vor als anderswo.</Note>
           </>
         );
       case 'reveal-koepfe':
         return (
           <>
-            <Display>Die Köpfe</Display>
+            <Display>Eure Köpfe</Display>
             <People people={lv.persons.slice(0, 5)} />
-            <Note>Am häufigsten genannt. Die Zahl sagt, in wie vielen Dokumenten.</Note>
+            <Note>Wer bei euch am häufigsten vorkam.</Note>
           </>
         );
       case 'share':
@@ -154,7 +150,7 @@ export function LvStory({ data }: { data: LvData }) {
           />
         );
       case 'outro':
-        return <Outro title="Das war das Jahr" lead="Weiter geht es hier:" links={links} />;
+        return <Outro title="Das war euer Jahr" lead="Weiter geht es hier:" links={links} />;
       default:
         return null;
     }
