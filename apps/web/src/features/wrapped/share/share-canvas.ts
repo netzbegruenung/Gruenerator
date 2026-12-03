@@ -31,7 +31,7 @@ export function renderShareImage(canvas: HTMLCanvasElement, card: ShareCard): vo
 
   setFont(ctx, 34, 800);
   ctx.fillStyle = COLORS.accent;
-  ctx.fillText(card.kicker.toUpperCase(), MARGIN, 130);
+  ctx.fillText(card.kicker, MARGIN, 130);
 
   let y = 190;
   setFont(ctx, 84, 800);

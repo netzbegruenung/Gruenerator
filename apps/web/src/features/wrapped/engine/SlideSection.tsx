@@ -8,8 +8,9 @@ import { motion } from 'motion/react';
 import { use, type ReactNode } from 'react';
 
 import { STAGGER } from './motion';
+import { SlideShapes } from './SlideShapes';
 import { StoryContext } from './StoryContext';
-import { surfaceForSlide } from './surfaces';
+import { slideRole, surfaceForSlide } from './surfaces';
 
 export interface SlideSectionProps {
   id: string;
@@ -23,11 +24,13 @@ export interface SlideSectionProps {
 export function SlideSection({ id, label, children }: SlideSectionProps) {
   const { activeId } = use(StoryContext);
   const active = activeId === id;
+  const role = slideRole(id);
   return (
     <section
       id={`wr-${id}`}
       data-slide-id={id}
       data-surface={surfaceForSlide(id)}
+      data-role={role}
       data-active={active}
       tabIndex={-1}
       inert={!active}
@@ -37,6 +40,7 @@ export function SlideSection({ id, label, children }: SlideSectionProps) {
       }
       className="wr-section"
     >
+      <SlideShapes role={role} />
       <motion.div
         className="wr-section__inner"
         variants={STAGGER}
