@@ -99,6 +99,16 @@ describe('memory tool — save', () => {
     expect(sourceRegistry.renderAll()).toContain('Schreibt für den KV Köln.');
   });
 
+  it('tells the writer to confirm in the answer — the chat shows nothing else', async () => {
+    const { run } = makeCtx({ memories: [rendered('a', 1, 'anweisung', 'Immer Du-Form.')] });
+    const saved = await run({ action: 'save', kind: 'fakt', text: 'Aus Köln.' });
+    const updated = await run({ action: 'update', nr: 1, text: 'Immer Sie-Form.' });
+    const forgotten = await run({ action: 'forget', nr: 1 });
+    for (const res of [saved, updated, forgotten]) {
+      expect(res).toMatchObject({ fuerSchreiber: expect.stringContaining('kurzen Satz') });
+    }
+  });
+
   it('reports a duplicate as already remembered instead of a fresh save', async () => {
     const { run, create } = makeCtx({ memories: [rendered('a', 1, 'fakt', 'Aus Köln.')] });
     create.mockResolvedValueOnce({ row: row('a', 'fakt', 'Aus Köln.'), duplicate: true });
@@ -188,7 +198,7 @@ describe('memory tool — Projekt-Gedächtnis', () => {
     expect(res).not.toHaveProperty('projekt');
   });
 
-  it('in a project saves for the project by default and names it for the card', async () => {
+  it('in a project saves for the project by default and names it for the answer', async () => {
     const { run, create } = makeCtx({ project });
     const res = await run({ action: 'save', kind: 'anweisung', text: 'Immer mit #KVKöln.' });
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ groupId: 'g1' }));
