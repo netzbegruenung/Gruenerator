@@ -97,7 +97,7 @@ export const briefingLesenInputSchema = z.object({
   bereiche: z
     .array(z.enum(BRIEFING_BEREICHE))
     .optional()
-    .describe('Nur diese Bereiche (ohne thema/suche); weglassen = alle'),
+    .describe('Ohne thema/suche; weglassen = alle'),
   region: z.enum(['de', 'at']).optional().describe('Weglassen = Region der Person'),
   land: monitorLandSchema.optional(),
   thema: topicCategorySchema.optional().describe('Meldungen zu diesem Politikfeld'),
@@ -108,14 +108,8 @@ export const briefingLesenInputSchema = z.object({
     .max(100)
     .optional()
     .describe('Meldungen mit diesem Text, z.B. "Klimageld"'),
-  zeitraum_tage: z
-    .number()
-    .int()
-    .min(1)
-    .max(7)
-    .optional()
-    .describe('Tage zurück; Standard 1, Landesverbände 7'),
-  landesverband: z.enum(LV_IDS).optional(),
+  zeitraum_tage: z.number().int().min(1).max(7).optional().describe('Standard 1, Landesverbände 7'),
+  landesverband: z.enum(LV_IDS).optional().describe('Nur wenn erfragt'),
   anzahl: z
     .number()
     .int()
