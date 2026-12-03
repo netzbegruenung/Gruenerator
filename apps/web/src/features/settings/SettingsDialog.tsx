@@ -34,7 +34,6 @@ import {
   PiPaintBrushBroad,
   PiRobot,
   PiRocketLaunch,
-  PiSunHorizon,
 } from 'react-icons/pi';
 
 import { SettingsTabSkeleton } from './components/SettingsSkeleton';
@@ -117,7 +116,6 @@ const NAV: {
     icon: PiBrain,
     group: 'gruenerator',
   },
-  { value: 'tagesbriefing', label: 'Tagesbriefing', icon: PiSunHorizon, group: 'gruenerator' },
   { value: 'briefe', label: 'Briefe', icon: PiEnvelopeSimple, group: 'gruenerator' },
   {
     value: 'konnektoren',
