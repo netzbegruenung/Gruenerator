@@ -52,6 +52,14 @@ describe('listSharedContent', () => {
     ]);
     rowsByTable.set(collaborative_documents, [
       { id: 'd1', title: 'Antrag', share_mode: 'public', is_public: true, updated_at: at(9) },
+      {
+        id: 'b1',
+        title: 'Whiteboard',
+        share_mode: 'public',
+        is_public: true,
+        updated_at: at(0),
+        document_subtype: 'boards',
+      },
     ]);
     rowsByTable.set(explainables, [
       {
@@ -96,13 +104,25 @@ describe('listSharedContent', () => {
     const { items, unavailable } = await listSharedContent('user-1');
 
     expect(unavailable).toEqual([]);
-    expect(items.map((i) => i.id)).toEqual(['n1', 'd1', 'v1', 'r1', 'a1', 's1', 'm1', 'e1', 't1']);
+    expect(items.map((i) => i.id)).toEqual([
+      'n1',
+      'd1',
+      'v1',
+      'r1',
+      'a1',
+      's1',
+      'm1',
+      'e1',
+      't1',
+      'b1',
+    ]);
     expect(items.find((i) => i.id === 't1')).toMatchObject({
       kind: 'chat_thread',
       audience: 'angemeldete',
       url: '/chat/geteilt/kita-am-lindenweg-abc123',
     });
     expect(items.find((i) => i.id === 'd1')).toMatchObject({ audience: 'link', url: '/docs/d1' });
+    expect(items.find((i) => i.id === 'b1')?.url).toBe('/boards/b1');
     expect(items.find((i) => i.id === 'e1')).toMatchObject({
       audience: 'angemeldete',
       url: '/e/tok',
