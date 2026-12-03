@@ -5,6 +5,8 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { useSettingsDialogStore } from '../settingsDialogStore';
+
 import RolesSection from './RolesSection';
 
 /**
@@ -166,46 +168,28 @@ describe('RolesSection — Seitenleiste je Rolle', () => {
 });
 
 /**
- * Der Weg zum zugeteilten Landesverband: bei genau einem direkt auf seine Seite
- * im Marktplatz, bei mehreren ein Knopf je Landesverband. Lässt sich keiner
- * auflösen, bleibt es beim gefilterten Marktplatz.
+ * Der Weg zum zugeteilten Landesverband führt seit dem Reiter „Landesverband"
+ * dorthin, statt direkt in den Marktplatz — Notebook, Projekt und Rezepte
+ * stehen dort als Schnellzugriff.
  */
 describe('RolesSection — Weg zum Landesverband', () => {
   afterEach(() => {
     lv.ids = null;
+    useSettingsDialogStore.setState({ tab: 'allgemein' });
   });
 
-  it('führt bei einem Landesverband auf dessen Seite', async () => {
+  it('öffnet den Reiter Landesverband', async () => {
     lv.ids = ['berlin'];
     const user = userEvent.setup();
     renderSection();
     await user.click(screen.getByRole('button', { name: 'Zu deinem Landesverband' }));
-    expect(screen.getByRole('status', { name: 'Adresse', hidden: true })).toHaveTextContent(
-      '/marktplatz/landesverband/gruene-berlin'
-    );
+    expect(useSettingsDialogStore.getState().tab).toBe('landesverband');
   });
 
-  it('zeigt bei zwei Landesverbänden zwei Knöpfe', async () => {
-    lv.ids = ['berlin', 'hessen'];
-    const user = userEvent.setup();
+  it('zeigt den Weg nicht ohne Zuteilung', () => {
+    lv.ids = [];
     renderSection();
     expect(screen.queryByRole('button', { name: 'Zu deinem Landesverband' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Grüne Berlin' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Grüne Hessen' }));
-    expect(screen.getByRole('status', { name: 'Adresse', hidden: true })).toHaveTextContent(
-      '/marktplatz/landesverband/gruene-hessen'
-    );
-  });
-
-  it('bleibt beim gefilterten Marktplatz, wenn sich kein Landesverband auflösen lässt', async () => {
-    // Hamburg ist abgeschaltet (`enabled: false`) — seine Seite gibt es nicht.
-    lv.ids = ['hamburg'];
-    const user = userEvent.setup();
-    renderSection();
-    await user.click(screen.getByRole('button', { name: 'Zu deinem Landesverband' }));
-    expect(screen.getByRole('status', { name: 'Adresse', hidden: true })).toHaveTextContent(
-      '/marktplatz?von=landesverband'
-    );
   });
 });
 

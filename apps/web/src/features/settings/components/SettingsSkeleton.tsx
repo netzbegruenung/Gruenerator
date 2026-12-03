@@ -163,6 +163,7 @@ const TAB_SKELETONS: Record<SettingsTab, () => React.ReactElement> = {
   friends: () => <SettingsCardsSkeleton cards={4} />,
   personalisierung: () => <SettingsFormSkeleton />,
   rollen: () => <SettingsCardsSkeleton cards={2} />,
+  landesverband: () => <SettingsCardsSkeleton cards={3} />,
   briefe: () => <SettingsCardsSkeleton cards={2} />,
   erinnerungen: () => <SettingsCardsSkeleton cards={4} />,
   tagesbriefing: () => <SettingsRowsSkeleton rows={1} />,

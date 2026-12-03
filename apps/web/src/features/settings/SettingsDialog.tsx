@@ -27,6 +27,7 @@ import {
   FiX,
 } from 'react-icons/fi';
 import {
+  PiBank,
   PiBrain,
   PiEnvelopeSimple,
   PiIdentificationBadge,
@@ -37,6 +38,7 @@ import {
 } from 'react-icons/pi';
 
 import { SettingsTabSkeleton } from './components/SettingsSkeleton';
+import { useLandesverbandTabAvailability } from './hooks/useLandesverbandTabAvailability';
 import { useSettingsDialogStore, type SettingsTab } from './settingsDialogStore';
 import { searchSettings, type SettingsSearchHit } from './settingsSearch';
 import {
@@ -61,7 +63,13 @@ const NAV_GROUPS: { key: SettingsNavGroup; label: string }[] = [
 
 type SettingsNavGroup = 'praeferenzen' | 'gruenerator' | 'verbindungen' | 'uebersicht';
 
+/** Reiter, die es nur gibt, wo die Person dafür etwas mitbringt. */
+export type OptionalSettingsTab = Extract<SettingsTab, 'landesverband'>;
+export type AvailableOptionalTabs = Partial<Record<OptionalSettingsTab, boolean>>;
+
 // onlyWhileOnboarding: verschwindet, sobald die Einrichtung erledigt ist.
+// onlyWith: nur, wo die Person dafür etwas mitbringt — der Landesverband
+// (Rolle in der Landesgeschäftsstelle oder LV-Admin).
 //
 // Die Liste bleibt ein statisches, flaches Array-Literal in Anzeigereihenfolge:
 // documentation/scripts/generate-settings.mjs liest sie per AST aus, um die
@@ -73,6 +81,7 @@ const NAV: {
   icon: IconType;
   group?: SettingsNavGroup;
   onlyWhileOnboarding?: boolean;
+  onlyWith?: OptionalSettingsTab;
 }[] = [
   {
     value: 'onboarding',
@@ -95,6 +104,13 @@ const NAV: {
   // von den Rollen steht darunter nur noch das Feld „Anweisungen“.
   { value: 'personalisierung', label: 'Anweisungen', icon: FiSliders, group: 'gruenerator' },
   { value: 'rollen', label: 'Rollen', icon: PiIdentificationBadge, group: 'gruenerator' },
+  {
+    value: 'landesverband',
+    label: 'Landesverband',
+    icon: PiBank,
+    group: 'gruenerator',
+    onlyWith: 'landesverband',
+  },
   {
     value: 'erinnerungen',
     label: 'Erinnerungen',
@@ -138,8 +154,12 @@ export function groupSettingsNav(
 }
 
 /** Die Seitenleiste, wie sie in diesem Moment aussieht. */
-export function visibleSettingsNav(isOnboarding: boolean) {
-  return NAV.filter((entry) => !entry.onlyWhileOnboarding || isOnboarding);
+export function visibleSettingsNav(isOnboarding: boolean, available: AvailableOptionalTabs = {}) {
+  return NAV.filter(
+    (entry) =>
+      (!entry.onlyWhileOnboarding || isOnboarding) &&
+      (!entry.onlyWith || available[entry.onlyWith] === true)
+  );
 }
 
 /**
@@ -158,10 +178,11 @@ export function visibleSettingsNav(isOnboarding: boolean) {
 export function resolveSettingsTab(
   tab: SettingsTab,
   tabWasNamed: boolean,
-  isOnboarding: boolean
+  isOnboarding: boolean,
+  available: AvailableOptionalTabs = {}
 ): SettingsTab {
   const wanted = !tabWasNamed && isOnboarding ? 'onboarding' : tab;
-  return visibleSettingsNav(isOnboarding).some((entry) => entry.value === wanted)
+  return visibleSettingsNav(isOnboarding, available).some((entry) => entry.value === wanted)
     ? wanted
     : 'allgemein';
 }
@@ -229,8 +250,17 @@ const SettingsDialog = () => {
   const flashedRowRef = useRef<HTMLElement | null>(null);
   const [query, setQuery] = useState('');
 
-  const nav = visibleSettingsNav(isOnboarding);
-  const activeTab = resolveSettingsTab(tab, tabWasNamed, isOnboarding);
+  const lvTab = useLandesverbandTabAvailability();
+  // Solange das lädt, bleibt ein direkt angesteuerter Reiter stehen, statt auf
+  // Allgemein zurückzufallen.
+  const available: AvailableOptionalTabs = {
+    landesverband: lvTab.available ?? tab === 'landesverband',
+  };
+  // Der Reiter trägt den Namen des Verbands („Grüne Hessen"), wo er bekannt ist.
+  const nav = visibleSettingsNav(isOnboarding, available).map((entry) =>
+    entry.value === 'landesverband' && lvTab.label ? { ...entry, label: lvTab.label } : entry
+  );
+  const activeTab = resolveSettingsTab(tab, tabWasNamed, isOnboarding, available);
   const activeEntry = nav.find((entry) => entry.value === activeTab);
 
   // Schmal steht entweder die Liste oder der Bereich da. Die offene

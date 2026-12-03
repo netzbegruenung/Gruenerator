@@ -14,10 +14,17 @@ import {
   landesverbandAdminSuccessResponseSchema,
   myLandesverbandScopesResponseSchema,
   landesverbandDetailResponseSchema,
-  updateLandesverbandGreetingBodySchema,
   landesverbandSkillsResponseSchema,
   setLandesverbandSkillHiddenBodySchema,
   landesverbandUsersResponseSchema,
+  landesverbandContentResponseSchema,
+  landesverbandSituationSchema,
+  replaceLandesverbandSpokespeopleBodySchema,
+  setLandesverbandRecipeNoteBodySchema,
+  landesverbandRecipeSharesResponseSchema,
+  addLandesverbandRecipeShareBodySchema,
+  landesverbandRecipeSectionsResponseSchema,
+  setLandesverbandRecipeSectionBodySchema,
 } from '../schemas/landesverbandAdmin.js';
 
 const c = initContract();
@@ -48,20 +55,6 @@ export const landesverbandAdminContract = c.router(
         500: landesverbandAdminErrorResponseSchema,
       },
       summary: 'Landesverband master data + member count (LV-admin)',
-    },
-
-    /** PATCH /api/auth/admin/landesverband/:landesverbandId/greeting */
-    updateGreeting: {
-      method: 'PATCH',
-      path: '/api/auth/admin/landesverband/:landesverbandId/greeting',
-      body: updateLandesverbandGreetingBodySchema,
-      responses: {
-        200: landesverbandAdminSuccessResponseSchema,
-        401: landesverbandAdminErrorResponseSchema,
-        403: landesverbandAdminErrorResponseSchema,
-        500: landesverbandAdminErrorResponseSchema,
-      },
-      summary: 'Update the Landesverband greeting text (LV-admin)',
     },
 
     /** GET /api/auth/admin/landesverband/:landesverbandId/skills */
@@ -102,6 +95,131 @@ export const landesverbandAdminContract = c.router(
         500: landesverbandAdminErrorResponseSchema,
       },
       summary: 'Minimal member list of this Landesverband (LV-admin)',
+    },
+
+    /** GET /api/auth/admin/landesverband/:landesverbandId/content */
+    getContent: {
+      method: 'GET',
+      path: '/api/auth/admin/landesverband/:landesverbandId/content',
+      responses: {
+        200: landesverbandContentResponseSchema,
+        401: landesverbandAdminErrorResponseSchema,
+        403: landesverbandAdminErrorResponseSchema,
+        500: landesverbandAdminErrorResponseSchema,
+      },
+      summary: 'Zitatgeber*innen und Lage im Land für die Rezepte (LV-admin)',
+    },
+
+    /** PUT /api/auth/admin/landesverband/:landesverbandId/situation */
+    updateSituation: {
+      method: 'PUT',
+      path: '/api/auth/admin/landesverband/:landesverbandId/situation',
+      body: landesverbandSituationSchema,
+      responses: {
+        200: landesverbandAdminSuccessResponseSchema,
+        401: landesverbandAdminErrorResponseSchema,
+        403: landesverbandAdminErrorResponseSchema,
+        500: landesverbandAdminErrorResponseSchema,
+      },
+      summary: 'Lage im Land setzen ({{lv:lage}}) (LV-admin)',
+    },
+
+    /** PUT /api/auth/admin/landesverband/:landesverbandId/spokespeople */
+    replaceSpokespeople: {
+      method: 'PUT',
+      path: '/api/auth/admin/landesverband/:landesverbandId/spokespeople',
+      body: replaceLandesverbandSpokespeopleBodySchema,
+      responses: {
+        200: landesverbandAdminSuccessResponseSchema,
+        401: landesverbandAdminErrorResponseSchema,
+        403: landesverbandAdminErrorResponseSchema,
+        500: landesverbandAdminErrorResponseSchema,
+      },
+      summary: 'Zitatgeber*innen ersetzen ({{lv:zitatgeber}}) (LV-admin)',
+    },
+
+    /** PUT /api/auth/admin/landesverband/:landesverbandId/skills/:mention/note */
+    setRecipeNote: {
+      method: 'PUT',
+      path: '/api/auth/admin/landesverband/:landesverbandId/skills/:mention/note',
+      body: setLandesverbandRecipeNoteBodySchema,
+      responses: {
+        200: landesverbandAdminSuccessResponseSchema,
+        401: landesverbandAdminErrorResponseSchema,
+        403: landesverbandAdminErrorResponseSchema,
+        500: landesverbandAdminErrorResponseSchema,
+      },
+      summary: 'Vorgaben des Landesverbands zu einem Rezept (LV-admin)',
+    },
+
+    /** GET /api/auth/admin/landesverband/:landesverbandId/skills/:mention/sections */
+    listRecipeSections: {
+      method: 'GET',
+      path: '/api/auth/admin/landesverband/:landesverbandId/skills/:mention/sections',
+      responses: {
+        200: landesverbandRecipeSectionsResponseSchema,
+        401: landesverbandAdminErrorResponseSchema,
+        403: landesverbandAdminErrorResponseSchema,
+        404: landesverbandAdminErrorResponseSchema,
+        500: landesverbandAdminErrorResponseSchema,
+      },
+      summary: 'Bearbeitbare Abschnitte eines eigenen LV-Rezepts samt Verlauf (LV-admin)',
+    },
+
+    /** PUT /api/auth/admin/landesverband/:landesverbandId/skills/:mention/sections/:sectionKey */
+    setRecipeSection: {
+      method: 'PUT',
+      path: '/api/auth/admin/landesverband/:landesverbandId/skills/:mention/sections/:sectionKey',
+      body: setLandesverbandRecipeSectionBodySchema,
+      responses: {
+        200: landesverbandAdminSuccessResponseSchema,
+        401: landesverbandAdminErrorResponseSchema,
+        403: landesverbandAdminErrorResponseSchema,
+        404: landesverbandAdminErrorResponseSchema,
+        500: landesverbandAdminErrorResponseSchema,
+      },
+      summary: 'Abschnitt eines eigenen LV-Rezepts überschreiben oder zurücksetzen (LV-admin)',
+    },
+
+    /** GET /api/auth/admin/landesverband/:landesverbandId/recipe-shares */
+    listRecipeShares: {
+      method: 'GET',
+      path: '/api/auth/admin/landesverband/:landesverbandId/recipe-shares',
+      responses: {
+        200: landesverbandRecipeSharesResponseSchema,
+        401: landesverbandAdminErrorResponseSchema,
+        403: landesverbandAdminErrorResponseSchema,
+        500: landesverbandAdminErrorResponseSchema,
+      },
+      summary: 'LV-weit geteilte Rezepte und was die Person teilen darf (LV-admin)',
+    },
+
+    /** POST /api/auth/admin/landesverband/:landesverbandId/recipe-shares */
+    addRecipeShare: {
+      method: 'POST',
+      path: '/api/auth/admin/landesverband/:landesverbandId/recipe-shares',
+      body: addLandesverbandRecipeShareBodySchema,
+      responses: {
+        200: landesverbandAdminSuccessResponseSchema,
+        401: landesverbandAdminErrorResponseSchema,
+        403: landesverbandAdminErrorResponseSchema,
+        500: landesverbandAdminErrorResponseSchema,
+      },
+      summary: 'Ein eigenes oder Projekt-Rezept mit dem ganzen Landesverband teilen (LV-admin)',
+    },
+
+    /** DELETE /api/auth/admin/landesverband/:landesverbandId/recipe-shares/:textFormId */
+    removeRecipeShare: {
+      method: 'DELETE',
+      path: '/api/auth/admin/landesverband/:landesverbandId/recipe-shares/:textFormId',
+      body: c.noBody(),
+      responses: {
+        200: landesverbandAdminSuccessResponseSchema,
+        401: landesverbandAdminErrorResponseSchema,
+        403: landesverbandAdminErrorResponseSchema,
+        500: landesverbandAdminErrorResponseSchema,
+      },
+      summary: 'LV-weite Freigabe eines Rezepts zurücknehmen (LV-admin)',
     },
   },
   { pathPrefix: '' }
