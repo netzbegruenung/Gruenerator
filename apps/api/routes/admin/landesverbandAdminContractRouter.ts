@@ -13,18 +13,28 @@ import { createExpressEndpoints, initServer } from '@ts-rest/express';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import {
   addLandesverbandRecipeShare,
+  countLandesverbandRecipeSections,
   getLandesverbandSituation,
   LandesverbandShareForbiddenError,
   listLandesverbandRecipeNotes,
+  listLandesverbandRecipeSectionHistory,
+  listLandesverbandRecipeSections,
   listLandesverbandRecipeShares,
   listLandesverbandShareCandidates,
   listLandesverbandSpokespeople,
   removeLandesverbandRecipeShare,
   replaceLandesverbandSpokespeople,
   setLandesverbandRecipeNote,
+  setLandesverbandRecipeSection,
   updateLandesverbandSituation,
 } from '../../services/landesverband/landesverbandContent.js';
+import {
+  parseRecipeSections,
+  type RecipeSection,
+  sectionBaseHash,
+} from '../../services/landesverband/recipeSections.js';
 import { getHiddenSkillMentions } from '../../services/skills/AdminHiddenSkillsService.js';
+import { getInternalSkillPrompt } from '../../services/skills/internalPrompts.js';
 import {
   getHiddenSkillMentionsForLandesverband,
   hideSkillForLandesverband,
@@ -56,6 +66,26 @@ interface MyScopeRow {
 const KNOWN_SKILL_MENTIONS = new Set<string>(
   SKILLS.filter(isUserFacingSkill).map((s) => s.mention)
 );
+
+/**
+ * Die bearbeitbaren Abschnitte eines Rezepts, das DIESEM Verband gehört —
+ * `null`, wenn es nicht seins ist. Allgemeine Rezepte bleiben unberührt:
+ * dort ergänzt ein Verband nur über die Vorgaben.
+ */
+function ownedRecipeSections(
+  landesverbandId: string,
+  mention: string
+): { title: string; sections: RecipeSection[] } | null {
+  const skill = SKILLS.find((s) => s.mention === mention && isUserFacingSkill(s));
+  if (!skill || lvIdForAgentIdentifier(skill.identifier) !== landesverbandId) return null;
+  const body = getInternalSkillPrompt(skill.mention);
+  return { title: skill.title, sections: body ? parseRecipeSections(body) : [] };
+}
+
+const NOT_EDITABLE = {
+  status: 404 as const,
+  body: { success: false, message: 'Dieses Rezept hat keine bearbeitbaren Abschnitte.' },
+};
 
 function serverError(message: string) {
   return { status: 500 as const, body: { success: false, message } };
@@ -168,24 +198,30 @@ export const landesverbandAdminContractRouter = s.router(landesverbandAdminContr
         return FORBIDDEN;
       }
 
-      const [globallyHidden, lvHidden, notes] = await Promise.all([
+      const [globallyHidden, lvHidden, notes, customized] = await Promise.all([
         getHiddenSkillMentions(),
         getHiddenSkillMentionsForLandesverband(landesverbandId),
         listLandesverbandRecipeNotes(landesverbandId),
+        countLandesverbandRecipeSections(landesverbandId),
       ]);
       const globallyHiddenSet = new Set(globallyHidden);
       const lvHiddenSet = new Set(lvHidden);
 
-      const data = SKILLS.filter(isUserFacingSkill).map((skill) => ({
-        mention: skill.mention,
-        title: skill.title,
-        skillCategory: skill.skillCategory ?? null,
-        hiddenGlobally: globallyHiddenSet.has(skill.mention),
-        hiddenForLv: lvHiddenSet.has(skill.mention),
-        ownedByLv: lvIdForAgentIdentifier(skill.identifier) === landesverbandId,
-        lvNote: notes.get(skill.mention)?.note ?? null,
-        lvNoteAudience: notes.get(skill.mention)?.audience ?? null,
-      }));
+      const data = SKILLS.filter(isUserFacingSkill).map((skill) => {
+        const owned = ownedRecipeSections(landesverbandId, skill.mention);
+        return {
+          mention: skill.mention,
+          title: skill.title,
+          skillCategory: skill.skillCategory ?? null,
+          hiddenGlobally: globallyHiddenSet.has(skill.mention),
+          hiddenForLv: lvHiddenSet.has(skill.mention),
+          ownedByLv: owned !== null,
+          lvNote: notes.get(skill.mention)?.note ?? null,
+          lvNoteAudience: notes.get(skill.mention)?.audience ?? null,
+          editableSections: owned?.sections.length ?? 0,
+          customizedSections: customized.get(skill.mention) ?? 0,
+        };
+      });
 
       return { status: 200 as const, body: { success: true, data } };
     } catch (error) {
@@ -366,6 +402,82 @@ export const landesverbandAdminContractRouter = s.router(landesverbandAdminContr
     } catch (error) {
       log.error('[landesverbandAdminContract.setRecipeNote] Error:', error);
       return serverError('Fehler beim Speichern der Vorgaben.');
+    }
+  },
+
+  listRecipeSections: async (args) => {
+    try {
+      const authedUser = getAuthedUser(args.req);
+      const { landesverbandId, mention } = args.params;
+      if (!(await requireLandesverbandAdmin(authedUser.id, landesverbandId, authedUser.email))) {
+        return FORBIDDEN;
+      }
+      const owned = ownedRecipeSections(landesverbandId, mention);
+      if (!owned || owned.sections.length === 0) return NOT_EDITABLE;
+      const [stored, history] = await Promise.all([
+        listLandesverbandRecipeSections(landesverbandId, mention),
+        listLandesverbandRecipeSectionHistory(landesverbandId, mention),
+      ]);
+      const byKey = new Map(stored.map((row) => [row.key, row]));
+      const sections = owned.sections.map((section) => {
+        const row = byKey.get(section.key);
+        return {
+          key: section.key,
+          title: section.title,
+          defaultText: section.defaultText,
+          lvText: row?.body ?? null,
+          updatedAt: row?.updatedAt ?? null,
+          updatedByName: row?.updatedByName ?? null,
+          defaultChanged: row ? row.baseHash !== sectionBaseHash(section.defaultText) : false,
+        };
+      });
+      const keys = new Set(owned.sections.map((section) => section.key));
+      return {
+        status: 200 as const,
+        body: {
+          success: true,
+          data: {
+            mention,
+            title: owned.title,
+            sections,
+            // Ein Abschnitt, den die Vorlage nicht mehr kennt, hat keine Stelle mehr.
+            history: history.filter((entry) => keys.has(entry.sectionKey)),
+          },
+        },
+      };
+    } catch (error) {
+      log.error('[landesverbandAdminContract.listRecipeSections] Error:', error);
+      return serverError('Fehler beim Laden der Rezept-Abschnitte.');
+    }
+  },
+
+  setRecipeSection: async (args) => {
+    try {
+      const authedUser = getAuthedUser(args.req);
+      const { landesverbandId, mention, sectionKey } = args.params;
+      if (!(await requireLandesverbandAdmin(authedUser.id, landesverbandId, authedUser.email))) {
+        return FORBIDDEN;
+      }
+      const section = ownedRecipeSections(landesverbandId, mention)?.sections.find(
+        (s) => s.key === sectionKey
+      );
+      if (!section) return NOT_EDITABLE;
+      await setLandesverbandRecipeSection({
+        landesverbandId,
+        mention,
+        sectionKey,
+        text: args.body.text,
+        defaultText: section.defaultText,
+        baseHash: sectionBaseHash(section.defaultText),
+        updatedBy: authedUser.id,
+      });
+      log.info(
+        `[landesverbandAdminContract] section ${mention}/${sectionKey} ${args.body.text?.trim() ? 'set' : 'reset'} for ${landesverbandId} by ${authedUser.id}`
+      );
+      return { status: 200 as const, body: { success: true } };
+    } catch (error) {
+      log.error('[landesverbandAdminContract.setRecipeSection] Error:', error);
+      return serverError('Fehler beim Speichern des Abschnitts.');
     }
   },
 

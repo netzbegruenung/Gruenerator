@@ -67,6 +67,10 @@ export const landesverbandSkillEntrySchema = z.object({
   /** „Vorgaben des Landesverbands" zu diesem Rezept. */
   lvNote: z.string().nullable().optional(),
   lvNoteAudience: landesverbandAudienceSchema.nullable().optional(),
+  /** Wie viele Abschnitte der Verband an diesem Rezept bearbeiten kann (nur eigene Rezepte). */
+  editableSections: z.number().optional(),
+  /** Wie viele davon er überschrieben hat. */
+  customizedSections: z.number().optional(),
 });
 
 export const landesverbandSkillsResponseSchema = z.object({
@@ -161,6 +165,51 @@ export const addLandesverbandRecipeShareBodySchema = z.object({
   textFormId: z.string().uuid(),
   audience: landesverbandAudienceSchema.default('members'),
 });
+
+// ─── Abschnitte eines eigenen Rezepts ───────────────────────────────────────
+
+export const LANDESVERBAND_RECIPE_SECTION_MAX = 8000;
+
+export const landesverbandRecipeSectionSchema = z.object({
+  key: z.string(),
+  title: z.string(),
+  /** Grünerator-Vorlage aus dem internen Repo. */
+  defaultText: z.string(),
+  /** Text des Landesverbands; `null` = es gilt die Vorlage. */
+  lvText: z.string().nullable(),
+  updatedAt: z.string().nullable(),
+  updatedByName: z.string().nullable(),
+  /** Die Vorlage hat sich geändert, seit der Verband den Abschnitt überschrieben hat. */
+  defaultChanged: z.boolean(),
+});
+
+export const landesverbandRecipeSectionHistoryEntrySchema = z.object({
+  sectionKey: z.string(),
+  /** `null` = auf die Vorlage zurückgesetzt. */
+  text: z.string().nullable(),
+  createdAt: z.string(),
+  byName: z.string().nullable(),
+});
+
+export const landesverbandRecipeSectionsResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    mention: z.string(),
+    title: z.string(),
+    sections: z.array(landesverbandRecipeSectionSchema),
+    history: z.array(landesverbandRecipeSectionHistoryEntrySchema),
+  }),
+});
+
+export const setLandesverbandRecipeSectionBodySchema = z.object({
+  /** `null` oder leer = zurück auf die Vorlage. */
+  text: z.string().max(LANDESVERBAND_RECIPE_SECTION_MAX).nullable(),
+});
+
+export type LandesverbandRecipeSection = z.infer<typeof landesverbandRecipeSectionSchema>;
+export type LandesverbandRecipeSectionHistoryEntry = z.infer<
+  typeof landesverbandRecipeSectionHistoryEntrySchema
+>;
 
 export type LandesverbandSituation = z.infer<typeof landesverbandSituationSchema>;
 export type LandesverbandSpokesperson = z.infer<typeof landesverbandSpokespersonSchema>;
