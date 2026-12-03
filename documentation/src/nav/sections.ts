@@ -40,7 +40,6 @@ export const SECTIONS: DocSection[] = [
     navbarOrder: 1,
     topPages: [
       { label: 'Einführung', to: '/docs/basics/intro' },
-      { label: 'Alle Werkzeuge', to: '/docs/basics/tools' },
       {
         label: 'Wie nachhaltig ist der Grünerator?',
         to: '/docs/basics/nachhaltigkeit',

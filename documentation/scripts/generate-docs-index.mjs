@@ -51,6 +51,7 @@ const EXCLUDED_FILES = new Set([
   'basics/finetuning',
   'basics/welches-ki-tool-wofuer',
   'integrationen/chrome-erweiterung',
+  'basics/tools',
 ]);
 
 /** Human labels per top-level folder — becomes the page-map grouping. */

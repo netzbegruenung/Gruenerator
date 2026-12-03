@@ -77,6 +77,11 @@ const config: Config = {
             'basics/finetuning.md',
             'basics/welches-ki-tool-wofuer.md',
             'integrationen/chrome-erweiterung.md',
+            // "Alle Werkzeuge" is out of the docs (12/2026): a full tool list
+            // read as noise next to the guides. The generator behind it
+            // (tools:generate) keeps running; remove this entry, the one in
+            // EXCLUDED_FILES and the redirect below to bring it back.
+            'basics/tools.mdx',
           ],
           // "Edit this page" points at the docs in the monorepo.
           editUrl: 'https://github.com/netzbegruenung/Gruenerator/tree/master/documentation/',
@@ -336,7 +341,8 @@ const config: Config = {
           },
           // Basics: "Über den Grünerator" and "Grundlagen" merged into basics/
           { from: '/docs/ueber-den-gruenerator/intro', to: '/docs/basics/intro' },
-          { from: '/docs/ueber-den-gruenerator/tools', to: '/docs/basics/tools' },
+          { from: '/docs/ueber-den-gruenerator/tools', to: '/docs/basics/intro' },
+          { from: '/docs/basics/tools', to: '/docs/basics/intro' },
           {
             from: '/docs/ueber-den-gruenerator/gruenerator-pro-eu',
             to: '/docs/basics/gruenerator-pro-eu',

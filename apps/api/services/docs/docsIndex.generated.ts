@@ -83,12 +83,6 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "lead": "Zugegeben, KI ist praktisch. Aber wir wären nicht bei den GRÜNEN, wenn wir nicht auch darauf achten würden, welche Risiken und Gefahren KI zugrunde liegen. Ich würde folgende Punkte fokussieren:"
   },
   {
-    "url": "/docs/basics/tools",
-    "title": "Alle Werkzeuge",
-    "category": "Basics",
-    "lead": "Der Grünerator ist kein einzelnes Programm, sondern eine Sammlung von Werkzeugen. Diese Seite zeigt, welche es gibt und wofür man sie nimmt — damit du nicht suchen musst, wo du etwas findest."
-  },
-  {
     "url": "/docs/basics/wie-llms-funktionieren",
     "title": "Wie LLMs funktionieren",
     "category": "Basics",
@@ -1138,78 +1132,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#verzerrungen-bias",
     "category": "Basics",
     "text": "LLMs können verzerrte Ergebnisse (Biases) reproduzieren, die aus den Trainingsdaten stammen. Da diese Modelle mit riesigen Mengen an Daten trainiert werden, die menschliche Vorurteile und gesellschaftliche Ungleichheiten widerspiegeln können, können sie diskriminierende Muster fortschreiben und verstärken. Dies kann sich in unterschiedlicher Leistung zwischen demografischen Gruppen (z.B. basierend auf Dialekt, Religion, Geschlecht oder Rasse) zeigen. Im kommunalpolitischen Kontext könnte dies beispielsweise bedeuten, dass KI-Systeme bei der Bewertung von Sozialleistungen unbewusst bestimmte Bevölkerungsgruppen benachteiligen, wenn die Trainingsdaten historische Ungleichheiten widerspiegeln."
-  },
-  {
-    "url": "/docs/basics/tools",
-    "pageTitle": "Alle Werkzeuge",
-    "heading": "Alle Werkzeuge",
-    "anchor": "",
-    "category": "Basics",
-    "text": "Der Grünerator ist kein einzelnes Programm, sondern eine Sammlung von Werkzeugen. Diese Seite zeigt, welche es gibt und wofür man sie nimmt — damit du nicht suchen musst, wo du etwas findest."
-  },
-  {
-    "url": "/docs/basics/tools",
-    "pageTitle": "Alle Werkzeuge",
-    "heading": "Die Oberfläche hat zwei Tabs",
-    "anchor": "#die-oberfläche-hat-zwei-tabs",
-    "category": "Basics",
-    "text": "Oben in der Mitte sitzen zwei Umschalter, und dahinter steckt die wichtigste Entscheidung: Chat ist die Startseite. Hier schreibst du in normalem Deutsch, was du brauchst, und der Grünerator wählt selbst, was er dafür tut — nachschlagen, recherchieren, rechnen, etwas erstellen. Für die meisten Aufgaben ist das der schnellste Weg, und du musst kein Werkzeug kennen. Was dort alles möglich ist, steht unter Was kann ich fragen?. Arbeiten ist die Werkzeugkiste. Hierher gehst du, wenn du gezielt etwas öffnen willst — ein bestimmtes Board, die Bildbearbeitung, deine Notebooks. Viele Werkzeuge auf dieser Seite lassen sich auch aus dem Chat heraus auslösen. „Mach mir daraus ein Sharepic\" oder „Erstell eine Tabelle mit den Zahlen\" führt ans selbe Ziel, ohne dass du den Bereich wechselst. Ein Doppelklick auf einen Text auf der Leinwand öffnet ihn zum Bearbeiten, mit einer kleinen Werkzeugleiste darüber: Aufzählung, nummerierte Liste und Unterstreichen (⌘U) überall, in den längeren Textfeldern — dem Text der Info-Vorlage und den Unterzeilen des Sliders — zusätzlich fett und kursiv, auch per ⌘B/⌘I."
-  },
-  {
-    "url": "/docs/basics/tools",
-    "pageTitle": "Alle Werkzeuge",
-    "heading": "Die Oberfläche hat zwei Tabs",
-    "anchor": "#die-oberfläche-hat-zwei-tabs",
-    "category": "Basics",
-    "text": "Das geht auch per Chat: „Setz den ersten Satz fett\" oder „Mach aus den drei Punkten eine Aufzählung\" ändert das Sharepic entsprechend. Überschriften, Dreizeiler und Zitate bleiben bewusst ohne Fett und Kursiv — die Hausschrift hat nur einen Schnitt."
-  },
-  {
-    "url": "/docs/basics/tools",
-    "pageTitle": "Alle Werkzeuge",
-    "heading": "Drei Bereiche, dann die Einzelwerkzeuge",
-    "anchor": "#drei-bereiche-dann-die-einzelwerkzeuge",
-    "category": "Basics",
-    "text": "Der Arbeiten-Tab gliedert sich in drei große Bereiche — Office für Text und Zahlen, Studio für Bilder und Videos, Notebooks für Recherche. Jeder öffnet eine eigene Seite mit den zugehörigen Werkzeugen. Daneben liegen die Werkzeuge zum Organisieren und ein Menü mit dem Rest. Insgesamt sind es 22 Werkzeuge: Die drei Bereiche. Office: Der Sammelpunkt für alles, woran man schreibt und plant: Dokumente, Boards, Tabellen und Präsentationen. Alle vier liegen im selben System, teilen sich Ordner und Freigaben und lassen sich gemeinsam bearbeiten. Studio: Alles Visuelle auf einer Seite: oben die Werkzeuge, darunter deine Mediathek mit allen Videos, Sharepics, KI-Bildern, Uploads und Audios — per Ziehen hochladen, filtern, durchsuchen, Titel und Alt-Text pflegen, teilen oder in den Papierkorb verschieben. Sharepics und KI-Bilder entstehen im Chat und landen von selbst hier. Notebooks: Quellensammlungen durchsuchen und im Chat als Grundlage verwenden. Die Kachel führt in den Marktplatz, zu den offiziellen wie Programmen und Beschlüssen und zu denen, die andere öffentlich teilen. Office — Dokumente, Boards, Tabellen, Folien."
-  },
-  {
-    "url": "/docs/basics/tools",
-    "pageTitle": "Alle Werkzeuge",
-    "heading": "Drei Bereiche, dann die Einzelwerkzeuge",
-    "anchor": "#drei-bereiche-dann-die-einzelwerkzeuge",
-    "category": "Basics",
-    "text": "Vorlagen: Startet ein neues Dokument aus einer fertigen Vorlage statt aus einem leeren Blatt — etwa ein Antrag oder eine Pressemitteilung mit passender Gliederung. Leeres Dokument: Ein Textdokument für Anträge, Pressemitteilungen, Protokolle und Notizen. Mehrere Personen können gleichzeitig schreiben. Leeres Board: Ein Kanban-Board für Aufgaben und Redaktionsplanung. Der Grünerator kann in Karten mitarbeiten und ganze Spalten automatisch befüllen. Leere Tabelle: Eine Kalkulationstabelle mit Formeln, Filtern und bedingter Formatierung. Bestehende Excel- und CSV-Dateien lassen sich importieren. Leere Präsentation: Eine Foliensammlung mit Präsentationsmodus. Aus einem Rechercheauftrag im Chat kann direkt ein fertiger Foliensatz entstehen. Studio — Bilder, Sharepics, Reels. Sharepic im Chat erstellen: Öffnet den Chat mit einem angefangenen Auftrag für ein Sharepic: Thema ergänzen, abschicken, und der Chat baut Entwürfe. Der erste Entwurf landet von selbst im Studio unter „Deine Inhalte“. Video-Editor: Schneidet Clips auf einer Zeitleiste, setzt Texte ins Bild und legt Musik darunter. Nimm ihn, wenn ein Clip mehr braucht als Untertitel. Noch in der Beta."
-  },
-  {
-    "url": "/docs/basics/tools",
-    "pageTitle": "Alle Werkzeuge",
-    "heading": "Drei Bereiche, dann die Einzelwerkzeuge",
-    "anchor": "#drei-bereiche-dann-die-einzelwerkzeuge",
-    "category": "Basics",
-    "text": "Auto-Untertitel: Untertitelt Videoclips automatisch und brennt die Untertitel ein. Gedacht für kurze Social-Clips. Organisieren. Marktplatz: Offizielle, Landesverbands- und öffentliche Agents, Rezepte, Vorlagen, Sticker und Hintergründe: stöbern, ausprobieren, zu deinen Grüneratoren holen und Eigenes teilen. Projekte: Projekte bündeln Chats, Dokumente und Mitglieder zu einem Arbeitszusammenhang — etwa für eine Kampagne oder einen Ortsverband. Sites: Eine eigene Website für deine Kandidatur, dein Mandat oder dein Amt: die KI schlägt aus einer kurzen Beschreibung eine fertige Seite vor, im Editor passt du sie an. Pro Konto gibt es eine Website. In der Testphase nur nach Freischaltung. Weitere Werkzeuge. Übersetzer: Übersetzt Texte und ganze Dokumente (DOCX, PPTX, PDF …) mit DeepL — das gepflegte Grünen-Glossar wird automatisch angewendet. Apps & MCP: Verbindet den Grünerator mit ChatGPT, Claude oder Le Chat, sodass du dort auf grüne Programme und Beschlüsse zugreifen kannst. Transkription: Verschriftlicht Audioaufnahmen — für Interviews, Sitzungen und Sprachnotizen. Scanner: Wandelt Fotos und Scans in bearbeitbaren Text um — praktisch für abfotografierte Anträge oder Handzettel."
-  },
-  {
-    "url": "/docs/basics/tools",
-    "pageTitle": "Alle Werkzeuge",
-    "heading": "Drei Bereiche, dann die Einzelwerkzeuge",
-    "anchor": "#drei-bereiche-dann-die-einzelwerkzeuge",
-    "category": "Basics",
-    "text": "Zeichenzähler: Zählt Zeichen und Wörter, mit den Grenzwerten der gängigen Social-Media-Plattformen. Newsletter: Der Grünerator-Newsletter mit neuen Funktionen und Beispielen. Führt auf ein externes Anmeldeformular. Transparenz: Zeigt, was der Grünerator insgesamt an KI verbraucht — Tokens, Energie und CO₂, mit den Konstanten, mit denen gerechnet wurde. In der Expertinnenübersicht lässt sich nach Bereich (etwa Chat oder Monitor) und nach Eingabe- und Ausgabe-Tokens aufschlüsseln. Grünerator Wrapped: Dein Jahr 2026 und das der Landesverbände"
-  },
-  {
-    "url": "/docs/basics/tools",
-    "pageTitle": "Alle Werkzeuge",
-    "heading": "Videos im Studio",
-    "anchor": "#videos-im-studio",
-    "category": "Basics",
-    "text": "Unter Neues Video wählst du Untertitel für ein fertiges Video mit eingebranntem Text oder Video Editor für Schnitt und Gestaltung in der Zeitleiste. Zum Guide für Auto-Untertitel · Zum Guide für den Video Editor KI-Schnitt erstellt einen Schnittvorschlag aus Rohmaterial. Der Einstieg erscheint derzeit für Instanz-Admins."
-  },
-  {
-    "url": "/docs/basics/tools",
-    "pageTitle": "Alle Werkzeuge",
-    "heading": "Wenn du etwas nicht findest",
-    "anchor": "#wenn-du-etwas-nicht-findest",
-    "category": "Basics",
-    "text": "Such nach dem Namen. Die Suche im Grünerator kennt auch die gängigen Bezeichnungen — „Untertitel\" findet Auto-Untertitel, „OCR\" den Scanner. Manches gibt es nur im Web. Einige Werkzeuge brauchen eine große Oberfläche. In der App siehst du die Inhalte dann, kannst sie aber nicht überall bearbeiten. Bei jedem Werkzeug oben steht, wo es läuft. Namen, Beschreibungen und Pfade stammen direkt aus dem Programmcode des Grünerators. Kommt ein Werkzeug dazu oder wird eines umbenannt, meldet sich die Doku-Prüfung automatisch, bis die Seite nachgezogen ist — sie kann also nicht stillschweigend veralten. Es gibt mehrere Grünerator-Instanzen — neben dem allgemeinen etwa eine Testumgebung und eine für die Bundesgeschäftsstelle. Einzelne Instanzen können abweichen: nicht jede bietet alle hier beschriebenen Werkzeuge, Notebooks und Agents an. Was deine Instanz anbietet, siehst du immer in ihrer eigenen Oberfläche."
   },
   {
     "url": "/docs/basics/wie-llms-funktionieren",
@@ -5209,7 +5131,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was direkt aus dem Code kommt",
     "anchor": "#was-direkt-aus-dem-code-kommt",
     "category": "Sonstiges",
-    "text": "Für die Teile, die reine Aufzählung sind, gibt es keine abgetippte Kopie in der Doku. Ein Skript liest die Konfigurationsdateien des Grünerators und schreibt daraus eine Datenliste, die die Doku-Seite beim Bauen einbindet: Was | Woraus | Wo du es siehst | ------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | Werkzeuge und ihre Gruppen | Die Kachel- und Katalog-Konfiguration der Weboberfläche | Alle Werkzeuge | Chat-Fähigkeiten | Die Liste der Absichten, die der Chat erkennen kann, plus die @-Erwähnungen | Was kann ich fragen?"
+    "text": "Für die Teile, die reine Aufzählung sind, gibt es keine abgetippte Kopie in der Doku. Ein Skript liest die Konfigurationsdateien des Grünerators und schreibt daraus eine Datenliste, die die Doku-Seite beim Bauen einbindet: Was | Woraus | Wo du es siehst | ------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | Chat-Fähigkeiten | Die Liste der Absichten, die der Chat erkennen kann, plus die @-Erwähnungen | Was kann ich fragen? | Einstellungen | Der Aufbau des Einstellungen-Dialogs und alle Schalter darin | Einstellungen | Office-Funktionen | Die Verträge zwischen App und KI — und was der Editor davon wirklich ausführt | Office-Überblick | Dateilimits, Sammlungen, Konnektoren | Die Upload-Prüfung und die Konnektor-Registry | Dateien hinzufügen, Konnektoren | Namen von Werkzeugen und Menüpunkten im Fließtext | Dieselben Konfigurationen | überall dort, wo ein Name genannt wird | Zwei Eigenschaften dieses Verfahrens sind entscheidend: Es wird nichts geraten."
   },
   {
     "url": "/docs/sonstiges/wie-diese-doku-entsteht",
@@ -5217,15 +5139,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was direkt aus dem Code kommt",
     "anchor": "#was-direkt-aus-dem-code-kommt",
     "category": "Sonstiges",
-    "text": "| Einstellungen | Der Aufbau des Einstellungen-Dialogs und alle Schalter darin | Einstellungen | Office-Funktionen | Die Verträge zwischen App und KI — und was der Editor davon wirklich ausführt | Office-Überblick | Dateilimits, Sammlungen, Konnektoren | Die Upload-Prüfung und die Konnektor-Registry | Dateien hinzufügen, Konnektoren | Namen von Werkzeugen und Menüpunkten im Fließtext | Dieselben Konfigurationen | überall dort, wo ein Name genannt wird | Zwei Eigenschaften dieses Verfahrens sind entscheidend: Es wird nichts geraten. Das Skript liest den Code als Struktur, so wie ein Editor das tut, und übernimmt nur Zeichenketten daraus. Die App selbst wird dabei nie ausgeführt. Veraltung bricht den Bau. Wird im Grünerator ein Werkzeug umbenannt und die Liste nicht neu erzeugt, schlägt die Prüfung im Pull Request fehl. Eine falsche Bezeichnung kann hier nicht unbemerkt online gehen. Was das Verfahren nicht leistet: Es beschreibt, was die App anbietet — nicht, ob es gut funktioniert oder wann man es benutzen sollte. Deshalb steht neben jeder ausgelesenen Liste geschriebener Text: Beispielfragen, Hinweise, Einordnung."
-  },
-  {
-    "url": "/docs/sonstiges/wie-diese-doku-entsteht",
-    "pageTitle": "Wie diese Doku entsteht",
-    "heading": "Was direkt aus dem Code kommt",
-    "anchor": "#was-direkt-aus-dem-code-kommt",
-    "category": "Sonstiges",
-    "text": "Das ist die Hälfte aus der zweiten Zeile der Tabelle — meist von der KI formuliert, immer von einem Menschen freigegeben."
+    "text": "Das Skript liest den Code als Struktur, so wie ein Editor das tut, und übernimmt nur Zeichenketten daraus. Die App selbst wird dabei nie ausgeführt. Veraltung bricht den Bau. Wird im Grünerator ein Werkzeug umbenannt und die Liste nicht neu erzeugt, schlägt die Prüfung im Pull Request fehl. Eine falsche Bezeichnung kann hier nicht unbemerkt online gehen. Was das Verfahren nicht leistet: Es beschreibt, was die App anbietet — nicht, ob es gut funktioniert oder wann man es benutzen sollte. Deshalb steht neben jeder ausgelesenen Liste geschriebener Text: Beispielfragen, Hinweise, Einordnung. Das ist die Hälfte aus der zweiten Zeile der Tabelle — meist von der KI formuliert, immer von einem Menschen freigegeben."
   },
   {
     "url": "/docs/webinare",
