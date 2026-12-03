@@ -645,7 +645,7 @@ const ARTIFACT_CLAIM_RE = Object.fromEntries(
 const SHAREPIC_EDIT_TAIL_RE = /^sag\s+mir,\s+wenn\s+noch\s+etwas\s+anders\s+sein\s+soll\.?$/iu;
 
 export const PHANTOM_SHAREPIC_EDIT_FALLBACK =
-  'Diese Änderung habe ich nicht am Sharepic umgesetzt. Nenne sie direkt am Feld (z. B. „Headline kürzer" oder „Dachzeile: …") oder aktiviere an der Karte „Im Chat bearbeiten".';
+  'Diese Änderung habe ich nicht am Sharepic umgesetzt. Nenne sie direkt am Feld (z. B. „Headline kürzer" oder „Dachzeile: …") oder öffne die Karte mit „Bearbeiten".';
 export const PHANTOM_ARTIFACT_EDIT_FALLBACK =
   'Diese Änderung habe ich nicht umgesetzt — es lief kein Werkzeug, das sie ausgeführt hätte. Sag mir bitte noch einmal, was sich ändern soll.';
 
