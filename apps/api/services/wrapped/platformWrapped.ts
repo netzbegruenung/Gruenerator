@@ -1,6 +1,7 @@
 /**
  * The platform story: what everyone created in the edition window, and the
- * Transparenz numbers since usage recording began (`usageFrom`).
+ * requests over the whole year (yearActivity.ts), and the Transparenz numbers
+ * since usage recording began (`usageFrom`).
  *
  * Both sources apply their own group threshold; on top of that a work kind
  * smaller than MIN_GROUP_SIZE is left out — a count of two podcasts says more
@@ -12,6 +13,8 @@ import { computeAdminStats } from '../usage/adminContentStats.js';
 import { computePlatformUsageStats, MIN_GROUP_SIZE } from '../usage/platformUsageStats.js';
 
 import { estimateQuiz, pickLeaderQuiz } from './quiz.js';
+import { loadPlatformYearRows } from './yearActivity.js';
+import { summarizePlatformYear } from './yearStats.js';
 
 /** Not something anyone "created": people, and Agents (closed for new ones since 21.11.2026). */
 const NOT_WORKS: ReadonlySet<AdminStatsKind> = new Set(['active_users', 'signups', 'agents']);
@@ -24,7 +27,7 @@ function lastDay(): string {
 }
 
 export async function computePlatformWrapped(computedAt: Date): Promise<WrappedPlatform> {
-  const [content, usage] = await Promise.all([
+  const [content, usage, yearRows] = await Promise.all([
     computeAdminStats({
       from: WRAPPED_EDITION.from,
       to: lastDay(),
@@ -35,7 +38,9 @@ export async function computePlatformWrapped(computedAt: Date): Promise<WrappedP
       from: WRAPPED_EDITION.usageFrom,
       to: WRAPPED_EDITION.to,
     }),
+    loadPlatformYearRows(),
   ]);
+  const year = summarizePlatformYear(yearRows);
 
   const works = content.live
     .filter((series) => !NOT_WORKS.has(series.kind))
@@ -58,6 +63,7 @@ export async function computePlatformWrapped(computedAt: Date): Promise<WrappedP
     edition: WRAPPED_EDITION.id,
     computedAt: computedAt.toISOString(),
     works,
+    year,
     usage: usage.sufficient_data
       ? {
           since: WRAPPED_EDITION.usageFrom,
@@ -82,6 +88,12 @@ export async function computePlatformWrapped(computedAt: Date): Promise<WrappedP
       energy: usage.sufficient_data
         ? estimateQuiz(usage.footprint.energy_wh, `${seed}:energy`)
         : null,
+      format: pickLeaderQuiz(
+        (year?.formats ?? [])
+          .filter((f) => f.format !== 'other')
+          .map((f) => ({ value: f.format, count: f.count })),
+        `${seed}:format`
+      ),
     },
   };
 }

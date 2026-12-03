@@ -255,6 +255,7 @@ const ALLOWLIST: readonly AllowEntry[] = [
   ['apps/api/services/usage/userActivityStats.ts', 'shared_media', PERMANENT_CREATED_COUNT],
   ['apps/api/services/usage/userActivityStats.ts', 'subtitler_projects', PERMANENT_CREATED_COUNT],
   ['apps/api/services/usage/adminContentStats.ts', 'chat_threads', PERMANENT_CREATED_COUNT],
+  ['apps/api/services/wrapped/yearActivity.ts', 'chat_threads', PERMANENT_CREATED_COUNT],
   [
     'apps/api/services/usage/adminContentStats.ts',
     'collaborative_documents',

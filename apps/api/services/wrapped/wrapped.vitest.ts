@@ -5,6 +5,8 @@ import { toHeadDoc, type HeadDoc } from '../notebook/notebookOverviewService.js'
 import { findLvMatches, type LvProfile } from './lvMatch.js';
 import { buildLvWrapped, editionMonths, MIN_DATED_DOCUMENTS, omitSection } from './lvWrapped.js';
 import { estimateQuiz, pickLeaderQuiz, pickTermQuiz } from './quiz.js';
+import { formatOf } from './yearActivity.js';
+import { summarizePlatformYear, summarizeUserYear } from './yearStats.js';
 
 let nextId = 0;
 function doc(payload: Record<string, unknown>): HeadDoc {
@@ -239,5 +241,72 @@ describe('findLvMatches', () => {
       profile('bayern', { klima: 0.4, mobilitaet: 0.0, wohnen: 0.3, landwirtschaft: 0.3 }),
     ];
     expect(findLvMatches(lonely, baseline, 's').get('berlin')).toEqual({ match: null, quiz: null });
+  });
+});
+
+describe('formatOf', () => {
+  it('maps thread kinds and generator types, unknown ones to a safe default', () => {
+    expect(formatOf('t:notebook')).toBe('notebook');
+    expect(formatOf('t:something-new')).toBe('chat');
+    expect(formatOf('g:antrag_simple')).toBe('antrag');
+    expect(formatOf('g:gruene_jugend')).toBe('other');
+  });
+});
+
+describe('summarizePlatformYear', () => {
+  const owners = Array.from({ length: 20 }, (_, i) => `u${i}`);
+  // u0 sends 20 requests, u1 19, … u19 1.
+  const rows = owners.flatMap((owner, i) => [
+    { owner, month: '2026-03', source: 't:chat', n: 20 - i },
+  ]);
+  rows.push({ owner: 'u0', month: '2026-01', source: 'g:social', n: 10 });
+
+  it('splits months into chat and generators and counts every request once', () => {
+    const year = summarizePlatformYear(rows);
+    expect(year?.requests).toBe(210 + 10);
+    expect(year?.activeUsers).toBe(20);
+    expect(year?.monthly).toHaveLength(11);
+    expect(year?.monthly[0]).toEqual({ month: '2026-01', chat: 0, generators: 10 });
+    expect(year?.monthly[2]).toEqual({ month: '2026-03', chat: 210, generators: 0 });
+  });
+
+  it('publishes only tiers that hold enough people', () => {
+    // 25 % of 20 = 5 people (u0 has 30, u4 has 16); 10 % would be 2 people.
+    expect(summarizePlatformYear(rows)?.tiers).toEqual([
+      { top: 25, minRequests: 16 },
+      { top: 50, minRequests: 11 },
+    ]);
+  });
+
+  it('is null with fewer people than the group threshold', () => {
+    expect(summarizePlatformYear(rows.slice(0, 3))).toBeNull();
+  });
+});
+
+describe('summarizeUserYear', () => {
+  it('finds the strongest month, the longest streak across a month end and the rhythm', () => {
+    const year = summarizeUserYear(
+      [
+        { day: '2026-03-30', hour: 23, source: 't:chat', n: 2 },
+        { day: '2026-03-31', hour: 23, source: 't:chat', n: 1 },
+        { day: '2026-04-01', hour: 9, source: 'g:rede', n: 1 },
+        { day: '2026-04-10', hour: 23, source: 't:notebook', n: 5 },
+      ],
+      '2025-12-07'
+    );
+    expect(year?.requests).toBe(9);
+    expect(year?.activeDays).toBe(4);
+    expect(year?.memberSince).toBe('2025-12-07');
+    expect(year?.strongestMonth).toEqual({ month: '2026-04', requests: 6 });
+    expect(year?.longestStreak).toEqual({ days: 3, start: '2026-03-30', end: '2026-04-01' });
+    expect(year?.hours[23]).toBe(8);
+    // 2026-03-30 is a Monday, 2026-04-10 a Friday.
+    expect(year?.weekdays[0]).toBe(2);
+    expect(year?.weekdays[4]).toBe(5);
+    expect(year?.formats[0]).toEqual({ format: 'notebook', count: 5 });
+  });
+
+  it('is null without any request', () => {
+    expect(summarizeUserYear([], null)).toBeNull();
   });
 });
