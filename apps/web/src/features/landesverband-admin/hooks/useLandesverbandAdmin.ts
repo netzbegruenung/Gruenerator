@@ -1,4 +1,11 @@
+import {
+  type LandesverbandSituation,
+  type LandesverbandSpokespersonInput,
+  type landesverbandSkillEntrySchema,
+  type myLandesverbandScopeSchema,
+} from '@gruenerator/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type z } from 'zod';
 
 import {
   fetchMyLandesverbandScopes,
@@ -7,14 +14,17 @@ import {
   fetchLandesverbandSkills,
   setLandesverbandSkillHidden,
   fetchLandesverbandUsers,
+  fetchLandesverbandContent,
+  updateLandesverbandSituation,
+  replaceLandesverbandSpokespeople,
+  setLandesverbandRecipeNote,
+  fetchLandesverbandRecipeShares,
+  addLandesverbandRecipeShare,
+  removeLandesverbandRecipeShare,
 } from '../../../hooks/useLandesverbandAdminTyped';
 import { useAuthStore } from '../../../stores/authStore';
 
-export interface LandesverbandScope {
-  id: string;
-  name: string;
-  country: 'DE' | 'AT';
-}
+export type LandesverbandScope = z.infer<typeof myLandesverbandScopeSchema>;
 
 export interface LandesverbandDetail {
   id: string;
@@ -24,13 +34,7 @@ export interface LandesverbandDetail {
   memberCount: number;
 }
 
-export interface LandesverbandSkillEntry {
-  mention: string;
-  title: string;
-  skillCategory: string | null;
-  hiddenGlobally: boolean;
-  hiddenForLv: boolean;
-}
+export type LandesverbandSkillEntry = z.infer<typeof landesverbandSkillEntrySchema>;
 
 export interface LandesverbandUserSummary {
   id: string;
@@ -108,5 +112,69 @@ export function useLandesverbandUsers(landesverbandId: string | null) {
     queryFn: () => fetchLandesverbandUsers(landesverbandId!),
     enabled: Boolean(landesverbandId),
     staleTime: 10_000,
+  });
+}
+
+export function useLandesverbandContent(landesverbandId: string | null) {
+  return useQuery({
+    queryKey: ['landesverband-content', landesverbandId],
+    queryFn: () => fetchLandesverbandContent(landesverbandId!),
+    enabled: Boolean(landesverbandId),
+    staleTime: 10_000,
+  });
+}
+
+export function useUpdateLandesverbandSituation(landesverbandId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (situation: LandesverbandSituation) =>
+      updateLandesverbandSituation(landesverbandId!, situation),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['landesverband-content', landesverbandId] });
+    },
+  });
+}
+
+export function useReplaceLandesverbandSpokespeople(landesverbandId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (people: LandesverbandSpokespersonInput[]) =>
+      replaceLandesverbandSpokespeople(landesverbandId!, people),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['landesverband-content', landesverbandId] });
+    },
+  });
+}
+
+export function useSetLandesverbandRecipeNote(landesverbandId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ mention, note }: { mention: string; note: string | null }) =>
+      setLandesverbandRecipeNote(landesverbandId!, mention, note),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['landesverband-skills', landesverbandId] });
+    },
+  });
+}
+
+export function useLandesverbandRecipeShares(landesverbandId: string | null) {
+  return useQuery({
+    queryKey: ['landesverband-recipe-shares', landesverbandId],
+    queryFn: () => fetchLandesverbandRecipeShares(landesverbandId!),
+    enabled: Boolean(landesverbandId),
+    staleTime: 10_000,
+  });
+}
+
+export function useToggleLandesverbandRecipeShare(landesverbandId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ textFormId, shared }: { textFormId: string; shared: boolean }) =>
+      shared
+        ? addLandesverbandRecipeShare(landesverbandId!, textFormId)
+        : removeLandesverbandRecipeShare(landesverbandId!, textFormId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['landesverband-recipe-shares', landesverbandId] });
+    },
   });
 }

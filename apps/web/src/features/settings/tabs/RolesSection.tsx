@@ -1,12 +1,7 @@
 import { type UserRole, useUserLandesverbaende } from '@gruenerator/chat';
-import {
-  getLandesverbandHubsByIds,
-  isLandesverbandRolle,
-  landesverbandOfferForBundesland,
-} from '@gruenerator/shared/agents';
+import { isLandesverbandRolle, landesverbandOfferForBundesland } from '@gruenerator/shared/agents';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { getInstance } from '@gruenerator/shared/instances';
-import { landesverbandHubHref } from '@gruenerator/shared/marketplace';
 import {
   type EbeneConfig,
   DE_EBENEN,
@@ -51,7 +46,6 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, useCallback, useEffect, useMemo, useRef, memo } from 'react';
 import { HiOutlineArrowLeft, HiOutlineArrowPath, HiOutlineTrash, HiPlus } from 'react-icons/hi2';
-import { useNavigate } from 'react-router-dom';
 
 import { roleHasSidebarShortcut } from '../../../components/layout/Sidebar/roleShortcuts';
 import { CURRENT_INSTANCE } from '../../../config/instance';
@@ -249,17 +243,7 @@ export default function RolesSection() {
   // Die Landesverbands-Zuteilung dieser Person — dieselbe Quelle, aus der
   // Agentur, Bibliothek und Mention-Menü sie lesen.
   const { lvIds, headings: lvHeadings } = useUserLandesverbaende();
-  // One button per Landesverband page; none resolvable keeps the filtered Marktplatz.
-  const lvHubs = useMemo(() => getLandesverbandHubsByIds(lvIds ?? [], CURRENT_INSTANCE), [lvIds]);
-  const navigate = useNavigate();
-  const closeSettings = useSettingsDialogStore((s) => s.close);
-  const goTo = useCallback(
-    (to: string) => {
-      closeSettings();
-      void navigate(to);
-    },
-    [closeSettings, navigate]
-  );
+  const setSettingsTab = useSettingsDialogStore((s) => s.setTab);
 
   const [roles, setRoles] = useState<UserRole[]>(serverRoles ?? []);
   const seededRef = useRef(serverRoles !== undefined);
@@ -1013,16 +997,9 @@ export default function RolesSection() {
               )}
 
               {/* Die Zuteilung war bisher unsichtbar: man legte eine Rolle an
-          und musste selbst darauf kommen, in der Agentur nachzusehen.
-          Dieser Weg schließt den Kreis — er erscheint nur, wenn
-          wirklich etwas zugeteilt ist, sonst führte er ins Leere. Der
-          Dialog schließt mit, sonst läge die Agentur dahinter.
-
-          Grüneratoren und Rezepte des Landesverbands stehen seit dem
-          Regal-Umbau beide im Marktplatz unter von=landesverband, deshalb
-          ein Knopf statt zwei. Die Herkunft steht AUSDRÜCKLICH im Link:
-          ein nacktes `/marktplatz` zeigt alle, und das Zugeteilte stünde
-          zwischen den offiziellen. */}
+          und musste selbst darauf kommen, wo die Inhalte stehen. Seit es den
+          Reiter „Landesverband" gibt (Notebook, Projekt, Rezepte und für
+          LV-Admins die Verwaltung), führt dieser Weg dorthin. */}
               {lvIds !== null && lvIds.length > 0 && (
                 <div className="py-3">
                   <p className="m-0 text-sm text-grey-600 dark:text-grey-400">
@@ -1030,26 +1007,13 @@ export default function RolesSection() {
                     zugeteilt.
                   </p>
                   <div className="mt-sm flex flex-wrap gap-sm">
-                    {lvHubs.length === 0 ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => goTo('/marktplatz?von=landesverband')}
-                      >
-                        Zu deinem Landesverband
-                      </Button>
-                    ) : (
-                      lvHubs.map((hub) => (
-                        <Button
-                          key={hub.lvId}
-                          variant="outline"
-                          size="sm"
-                          onClick={() => goTo(landesverbandHubHref(hub.slug))}
-                        >
-                          {lvHubs.length === 1 ? 'Zu deinem Landesverband' : hub.name}
-                        </Button>
-                      ))
-                    )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setSettingsTab('landesverband')}
+                    >
+                      Zu deinem Landesverband
+                    </Button>
                   </div>
                 </div>
               )}

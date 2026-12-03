@@ -3,6 +3,10 @@
  * Landesverband-Admin self-service surface (greeting, LV-scoped Rezepte
  * visibility, own member list, own scopes).
  */
+import {
+  type LandesverbandSituation,
+  type LandesverbandSpokespersonInput,
+} from '@gruenerator/contracts';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 
 export async function fetchMyLandesverbandScopes() {
@@ -77,4 +81,86 @@ export async function fetchLandesverbandUsers(landesverbandId: string) {
     );
   }
   return result.body.data;
+}
+
+function assertOk(status: number, what: string): void {
+  if (status !== 200) throw new ApiError(status, `${what} (HTTP ${status})`);
+}
+
+export async function fetchLandesverbandContent(landesverbandId: string) {
+  const result = await getContractsClient().landesverbandAdmin.getContent({
+    params: { landesverbandId },
+  });
+  if (result.status !== 200) {
+    throw new ApiError(
+      result.status,
+      `Failed to fetch Landesverband content (HTTP ${result.status})`
+    );
+  }
+  return result.body.data;
+}
+
+export async function updateLandesverbandSituation(
+  landesverbandId: string,
+  body: LandesverbandSituation
+): Promise<void> {
+  const result = await getContractsClient().landesverbandAdmin.updateSituation({
+    params: { landesverbandId },
+    body,
+  });
+  assertOk(result.status, 'Failed to update situation');
+}
+
+export async function replaceLandesverbandSpokespeople(
+  landesverbandId: string,
+  spokespeople: LandesverbandSpokespersonInput[]
+): Promise<void> {
+  const result = await getContractsClient().landesverbandAdmin.replaceSpokespeople({
+    params: { landesverbandId },
+    body: { spokespeople },
+  });
+  assertOk(result.status, 'Failed to update spokespeople');
+}
+
+export async function setLandesverbandRecipeNote(
+  landesverbandId: string,
+  mention: string,
+  note: string | null
+): Promise<void> {
+  const result = await getContractsClient().landesverbandAdmin.setRecipeNote({
+    params: { landesverbandId, mention },
+    body: { note },
+  });
+  assertOk(result.status, 'Failed to update recipe note');
+}
+
+export async function fetchLandesverbandRecipeShares(landesverbandId: string) {
+  const result = await getContractsClient().landesverbandAdmin.listRecipeShares({
+    params: { landesverbandId },
+  });
+  if (result.status !== 200) {
+    throw new ApiError(result.status, `Failed to fetch recipe shares (HTTP ${result.status})`);
+  }
+  return result.body.data;
+}
+
+export async function addLandesverbandRecipeShare(
+  landesverbandId: string,
+  textFormId: string
+): Promise<void> {
+  const result = await getContractsClient().landesverbandAdmin.addRecipeShare({
+    params: { landesverbandId },
+    body: { textFormId },
+  });
+  assertOk(result.status, 'Failed to share recipe');
+}
+
+export async function removeLandesverbandRecipeShare(
+  landesverbandId: string,
+  textFormId: string
+): Promise<void> {
+  const result = await getContractsClient().landesverbandAdmin.removeRecipeShare({
+    params: { landesverbandId, textFormId },
+  });
+  assertOk(result.status, 'Failed to remove recipe share');
 }

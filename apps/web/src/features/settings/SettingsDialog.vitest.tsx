@@ -32,6 +32,10 @@ describe('visibleSettingsNav', () => {
     );
     expect(visibleSettingsNav(false).map((e) => e.value)).not.toContain('nuudel');
     expect(visibleSettingsNav(false, { nuudel: true }).map((e) => e.value)).toContain('nuudel');
+    expect(visibleSettingsNav(false).map((e) => e.value)).not.toContain('landesverband');
+    expect(visibleSettingsNav(false, { landesverband: true }).map((e) => e.value)).toContain(
+      'landesverband'
+    );
   });
 });
 
