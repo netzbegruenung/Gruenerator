@@ -146,7 +146,9 @@ export const drizzleMemoryDb: MemoryDb = {
         and(
           eq(user_memories.user_id, userId),
           scopeSql(scope),
-          sql`lower(regexp_replace(btrim(${user_memories.text}), '\s+', ' ', 'g')) = ${normalizedText}`
+          // `\\s`: a single backslash dies in the template literal (`\s` cooks to `s`),
+          // and the regex would then replace every run of the letter s.
+          sql`lower(regexp_replace(btrim(${user_memories.text}), '\\s+', ' ', 'g')) = ${normalizedText}`
         )
       )
       .limit(1);
