@@ -128,6 +128,57 @@ export const landesverbandRecipeNotes = pgTable(
 
 export type LandesverbandRecipeNote = InferSelectModel<typeof landesverbandRecipeNotes>;
 
+// Abschnitte eines LV-Rezepts, die der Verband überschrieben hat
+// (services/landesverband/recipeSections.ts). Die Vorlage steht im internen Repo.
+export const landesverbandRecipeSections = pgTable(
+  'landesverband_recipe_sections',
+  {
+    landesverband_id: text('landesverband_id')
+      .notNull()
+      .references(() => landesverbaende.id, { onDelete: 'cascade' }),
+    skill_mention: text('skill_mention').notNull(),
+    section_key: text('section_key').notNull(),
+    body: text('body').notNull(),
+    base_hash: text('base_hash').notNull(),
+    updated_by: uuid('updated_by').references(() => profiles.id, { onDelete: 'set null' }),
+    updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    pk: primaryKey({
+      columns: [table.landesverband_id, table.skill_mention, table.section_key],
+    }),
+  })
+);
+
+export type LandesverbandRecipeSection = InferSelectModel<typeof landesverbandRecipeSections>;
+
+// Jede Änderung eines Abschnitts; `body` NULL = auf die Vorlage zurückgesetzt.
+export const landesverbandRecipeSectionHistory = pgTable(
+  'landesverband_recipe_section_history',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    landesverband_id: text('landesverband_id')
+      .notNull()
+      .references(() => landesverbaende.id, { onDelete: 'cascade' }),
+    skill_mention: text('skill_mention').notNull(),
+    section_key: text('section_key').notNull(),
+    body: text('body'),
+    updated_by: uuid('updated_by').references(() => profiles.id, { onDelete: 'set null' }),
+    created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    recipeIdx: index('idx_landesverband_recipe_section_history_recipe').on(
+      table.landesverband_id,
+      table.skill_mention,
+      table.created_at
+    ),
+  })
+);
+
+export type LandesverbandRecipeSectionHistory = InferSelectModel<
+  typeof landesverbandRecipeSectionHistory
+>;
+
 // Eigene Rezepte (user_text_forms), die ein LV-Admin mit dem ganzen Verband
 // teilt. FKs auf user_text_forms/groups stehen nur in der SQL-Migration.
 export const landesverbandRecipeShares = pgTable(

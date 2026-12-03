@@ -23,6 +23,8 @@ import {
   setLandesverbandRecipeNoteBodySchema,
   landesverbandRecipeSharesResponseSchema,
   addLandesverbandRecipeShareBodySchema,
+  landesverbandRecipeSectionsResponseSchema,
+  setLandesverbandRecipeSectionBodySchema,
 } from '../schemas/landesverbandAdmin.js';
 
 const c = initContract();
@@ -148,6 +150,35 @@ export const landesverbandAdminContract = c.router(
         500: landesverbandAdminErrorResponseSchema,
       },
       summary: 'Vorgaben des Landesverbands zu einem Rezept (LV-admin)',
+    },
+
+    /** GET /api/auth/admin/landesverband/:landesverbandId/skills/:mention/sections */
+    listRecipeSections: {
+      method: 'GET',
+      path: '/api/auth/admin/landesverband/:landesverbandId/skills/:mention/sections',
+      responses: {
+        200: landesverbandRecipeSectionsResponseSchema,
+        401: landesverbandAdminErrorResponseSchema,
+        403: landesverbandAdminErrorResponseSchema,
+        404: landesverbandAdminErrorResponseSchema,
+        500: landesverbandAdminErrorResponseSchema,
+      },
+      summary: 'Bearbeitbare Abschnitte eines eigenen LV-Rezepts samt Verlauf (LV-admin)',
+    },
+
+    /** PUT /api/auth/admin/landesverband/:landesverbandId/skills/:mention/sections/:sectionKey */
+    setRecipeSection: {
+      method: 'PUT',
+      path: '/api/auth/admin/landesverband/:landesverbandId/skills/:mention/sections/:sectionKey',
+      body: setLandesverbandRecipeSectionBodySchema,
+      responses: {
+        200: landesverbandAdminSuccessResponseSchema,
+        401: landesverbandAdminErrorResponseSchema,
+        403: landesverbandAdminErrorResponseSchema,
+        404: landesverbandAdminErrorResponseSchema,
+        500: landesverbandAdminErrorResponseSchema,
+      },
+      summary: 'Abschnitt eines eigenen LV-Rezepts überschreiben oder zurücksetzen (LV-admin)',
     },
 
     /** GET /api/auth/admin/landesverband/:landesverbandId/recipe-shares */

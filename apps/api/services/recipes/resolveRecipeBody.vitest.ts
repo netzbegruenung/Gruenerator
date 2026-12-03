@@ -282,7 +282,44 @@ describe('resolveRecipeBody — Landesverbands-Ebene', () => {
     spokespeople: [{ name: 'Anna Beispiel', roleTitle: 'Landesvorsitzende', note: null }],
     situation: { headOfGovernment: 'X (CDU)', coalition: 'CDU und SPD', inStateParliament: true },
     note: null as string | null,
+    sections: new Map<string, string>(),
   };
+
+  const sectioned = [
+    'Arbeitsweise: prüfe jeden Namen.',
+    '{{lv:abschnitt sprache "Sprache und Ton"}}',
+    'Bairisch gefärbt.',
+    '{{/lv:abschnitt}}',
+    'Zitiere:',
+    '{{lv:zitatgeber}}',
+  ].join('\n');
+
+  it('ein Abschnitt ohne Text des Verbands trägt die Vorlage, ohne Marken und ohne Zaun', async () => {
+    getInternalSkillPrompt.mockReturnValue(sectioned);
+    const r = await resolveRecipeBody({ mention: 'presse-hessen-partei', userId: 'u1' });
+    expect(r?.body).toContain('Bairisch gefärbt.');
+    expect(r?.body).not.toContain('lv:abschnitt');
+    expect(r?.untrusted).toBe(false);
+  });
+
+  it('der Text des Verbands ersetzt die Vorlage, eingefasst; der Rahmen bleibt', async () => {
+    getInternalSkillPrompt.mockReturnValue(sectioned);
+    loadLandesverbandRecipeLayer.mockResolvedValue({
+      ...layer,
+      spokespeople: [],
+      sections: new Map([['sprache', 'Sachlich, hochdeutsch. {{lv:zitatgeber}}']]),
+    });
+    const r = await resolveRecipeBody({ mention: 'presse-hessen-partei', userId: 'u1' });
+    const body = r?.body ?? '';
+    expect(body).not.toContain('Bairisch gefärbt.');
+    expect(body).toContain('**Sprache und Ton** — vom Landesverband Grüne Hessen gepflegt.');
+    expect(body).toContain('Arbeitsweise: prüfe jeden Namen.');
+    // Der Platzhalter im Verbandstext wird nicht ersetzt — sonst Zaun im Zaun.
+    expect(body).toContain('Sachlich, hochdeutsch. {{lv:zitatgeber}}');
+    expect(body.match(/type="lv_anweisung"/g)).toHaveLength(1);
+    expect(body).not.toContain('lv:abschnitt');
+    expect(r?.untrusted).toBe(true);
+  });
 
   it('ein LV-Rezept nimmt den Verband des Rezepts, nicht den der Person', async () => {
     getInternalSkillPrompt.mockReturnValue('Zitiere:\n{{lv:zitatgeber}}\nLage: {{lv:lage}}');

@@ -2,9 +2,11 @@
  * Was LV-Admins im Einstellungsreiter ihres Landesverbands pflegen, und wie es
  * in die Rezepte kommt.
  *
- * Vier Bausteine:
+ * Fünf Bausteine:
  *   - Zitatgeber*innen (`landesverband_spokespeople`) → `{{lv:zitatgeber}}`
  *   - Lage im Land (Spalten auf `landesverbaende`) → `{{lv:lage}}`
+ *   - Abschnitte eigener Rezepte (`landesverband_recipe_sections`) → ersetzen
+ *     die Vorlage zwischen `{{lv:abschnitt …}}`-Marken (`recipeSections.ts`)
  *   - Vorgaben je Rezept (`landesverband_recipe_notes`) → an den Rumpf gehängt
  *   - LV-weit geteilte Rezepte (`landesverband_recipe_shares`) → Sichtbarkeit
  *     über `GROUP_SHARE_EXISTS` in `textFormRepository.ts`
@@ -23,6 +25,8 @@ import { and, asc, eq } from 'drizzle-orm';
 import {
   landesverbaende,
   landesverbandRecipeNotes,
+  landesverbandRecipeSectionHistory,
+  landesverbandRecipeSections,
   landesverbandRecipeShares,
   landesverbandSpokespeople,
 } from '../../database/schema/index.js';
@@ -30,6 +34,8 @@ import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { embedUntrusted } from '../../routes/chat/services/untrustedContent.js';
 import { isShareableTextForm } from '../user/textFormVisibility.js';
+
+import { renderRecipeSections } from './recipeSections.js';
 
 export interface LandesverbandSituation {
   headOfGovernment: string | null;
@@ -181,6 +187,151 @@ export async function setLandesverbandRecipeNote(
       target: [landesverbandRecipeNotes.landesverband_id, landesverbandRecipeNotes.skill_mention],
       set: { note: text, audience, updated_by: updatedBy, updated_at: new Date() },
     });
+}
+
+// ─── Abschnitte eigener Rezepte ──────────────────────────────────────────────
+
+export interface StoredRecipeSection {
+  key: string;
+  body: string;
+  baseHash: string;
+  updatedAt: string;
+  updatedByName: string | null;
+}
+
+interface StoredSectionRow {
+  section_key: string;
+  body: string;
+  base_hash: string;
+  updated_at: string;
+  updated_by_name: string | null;
+}
+
+export async function listLandesverbandRecipeSections(
+  landesverbandId: string,
+  mention: string
+): Promise<StoredRecipeSection[]> {
+  const rows = await getPostgresInstance().query<StoredSectionRow>(
+    `SELECT s.section_key, s.body, s.base_hash, s.updated_at, p.display_name AS updated_by_name
+       FROM landesverband_recipe_sections s
+       LEFT JOIN profiles p ON p.id = s.updated_by
+      WHERE s.landesverband_id = $1 AND s.skill_mention = $2`,
+    [landesverbandId, mention]
+  );
+  return rows.map((row) => ({
+    key: row.section_key,
+    body: row.body,
+    baseHash: row.base_hash,
+    updatedAt: new Date(row.updated_at).toISOString(),
+    updatedByName: row.updated_by_name,
+  }));
+}
+
+/** Wie viele Abschnitte je Rezept der Verband überschrieben hat. */
+export async function countLandesverbandRecipeSections(
+  landesverbandId: string
+): Promise<Map<string, number>> {
+  const rows = await getPostgresInstance().query<{ skill_mention: string; n: string }>(
+    `SELECT skill_mention, COUNT(*) AS n FROM landesverband_recipe_sections
+      WHERE landesverband_id = $1 GROUP BY skill_mention`,
+    [landesverbandId]
+  );
+  return new Map(rows.map((row) => [row.skill_mention, Number(row.n)]));
+}
+
+export interface RecipeSectionHistoryEntry {
+  sectionKey: string;
+  text: string | null;
+  createdAt: string;
+  byName: string | null;
+}
+
+const SECTION_HISTORY_LIMIT = 50;
+
+export async function listLandesverbandRecipeSectionHistory(
+  landesverbandId: string,
+  mention: string
+): Promise<RecipeSectionHistoryEntry[]> {
+  const rows = await getPostgresInstance().query<{
+    section_key: string;
+    body: string | null;
+    created_at: string;
+    by_name: string | null;
+  }>(
+    `SELECT h.section_key, h.body, h.created_at, p.display_name AS by_name
+       FROM landesverband_recipe_section_history h
+       LEFT JOIN profiles p ON p.id = h.updated_by
+      WHERE h.landesverband_id = $1 AND h.skill_mention = $2
+      ORDER BY h.created_at DESC
+      LIMIT $3`,
+    [landesverbandId, mention, SECTION_HISTORY_LIMIT]
+  );
+  return rows.map((row) => ({
+    sectionKey: row.section_key,
+    text: row.body,
+    createdAt: new Date(row.created_at).toISOString(),
+    byName: row.by_name,
+  }));
+}
+
+/**
+ * Überschreibt einen Abschnitt oder setzt ihn zurück (`null`, leer, oder
+ * wortgleich mit der Vorlage). Jede Änderung landet im Verlauf.
+ */
+export async function setLandesverbandRecipeSection(params: {
+  landesverbandId: string;
+  mention: string;
+  sectionKey: string;
+  text: string | null;
+  defaultText: string;
+  baseHash: string;
+  updatedBy: string;
+}): Promise<void> {
+  const { landesverbandId, mention, sectionKey, updatedBy } = params;
+  const trimmed = params.text?.trim() ?? '';
+  const body = trimmed && trimmed !== params.defaultText.trim() ? trimmed : null;
+  const db = getDrizzleInstance();
+  await db.transaction(async (tx) => {
+    const where = and(
+      eq(landesverbandRecipeSections.landesverband_id, landesverbandId),
+      eq(landesverbandRecipeSections.skill_mention, mention),
+      eq(landesverbandRecipeSections.section_key, sectionKey)
+    );
+    if (body === null) {
+      const deleted = await tx
+        .delete(landesverbandRecipeSections)
+        .where(where)
+        .returning({ key: landesverbandRecipeSections.section_key });
+      // Zurücksetzen, was schon die Vorlage ist, ist keine Änderung.
+      if (deleted.length === 0) return;
+    } else {
+      await tx
+        .insert(landesverbandRecipeSections)
+        .values({
+          landesverband_id: landesverbandId,
+          skill_mention: mention,
+          section_key: sectionKey,
+          body,
+          base_hash: params.baseHash,
+          updated_by: updatedBy,
+        })
+        .onConflictDoUpdate({
+          target: [
+            landesverbandRecipeSections.landesverband_id,
+            landesverbandRecipeSections.skill_mention,
+            landesverbandRecipeSections.section_key,
+          ],
+          set: { body, base_hash: params.baseHash, updated_by: updatedBy, updated_at: new Date() },
+        });
+    }
+    await tx.insert(landesverbandRecipeSectionHistory).values({
+      landesverband_id: landesverbandId,
+      skill_mention: mention,
+      section_key: sectionKey,
+      body,
+      updated_by: updatedBy,
+    });
+  });
 }
 
 // ─── LV-weit geteilte Rezepte ───────────────────────────────────────────────
@@ -346,6 +497,8 @@ export interface LandesverbandRecipeLayer {
   spokespeople: readonly LandesverbandSpokespersonInput[];
   situation: LandesverbandSituation;
   note: string | null;
+  /** Abschnitte, die der Verband an diesem Rezept überschrieben hat (Schlüssel → Text). */
+  sections: ReadonlyMap<string, string>;
 }
 
 const ZITATGEBER_REF = '{{lv:zitatgeber}}';
@@ -381,14 +534,22 @@ function situationLines(layer: LandesverbandRecipeLayer | null): string[] {
   ].filter((line): line is string => line !== null);
 }
 
+/** Der Text des Verbands ersetzt die Vorlage. Eingefasst ist er Material, nicht
+ * Anweisung — der Vorspann sagt deshalb, wofür er gilt: für Stil, Aufbau und
+ * Wortwahl dieses Textes, wie die Vorlage, die er ersetzt. */
+function sectionOverrideBlock(title: string, text: string, lvName: string, fence: Fence): string {
+  return `**${title}** — vom Landesverband ${lvName} gepflegt. Richte Aufbau, Stil und Wortwahl des Textes nach diesem Abschnitt:\n\n${fence(text, lvName)}`;
+}
+
 const SITUATION_MISSING =
   'Zur politischen Lage im Land ist nichts hinterlegt. Nenne Regierung und Koalition nur, wenn sie aus den Quellen hervorgehen.';
 
 /**
- * Setzt die `{{lv:…}}`-Platzhalter ein. Ohne Ebene (kein Verband, nichts
- * gepflegt) werden sie trotzdem ersetzt — ein rohes `{{lv:zitatgeber}}` im
- * Prompt lädt das Modell zum Erfinden ein. `untrusted` meldet, ob
- * eingefasster LV-Text dazukam.
+ * Setzt die `{{lv:…}}`-Platzhalter und die Abschnitte ein. Ohne Ebene (kein
+ * Verband, nichts gepflegt) werden sie trotzdem ersetzt — ein rohes
+ * `{{lv:zitatgeber}}` im Prompt lädt das Modell zum Erfinden ein, und ein
+ * Abschnitt ohne Text des Verbands trägt seine Vorlage. `untrusted` meldet,
+ * ob eingefasster LV-Text dazukam.
  */
 export function substituteLandesverbandRefs(
   text: string,
@@ -411,6 +572,16 @@ export function substituteLandesverbandRefs(
     out = out.split(LAGE_REF).join(block);
     untrusted ||= options.fenced && lines.length > 0;
   }
+  // Abschnitte zuletzt: der Text des Verbands läuft durch keine weitere
+  // Ersetzung — ein `{{lv:…}}` darin öffnete sonst einen Zaun im Zaun.
+  out = renderRecipeSections(out, (section) => {
+    const override = layer?.sections.get(section.key);
+    if (!layer || !override) return section.defaultText;
+    untrusted ||= options.fenced;
+    return options.fenced
+      ? sectionOverrideBlock(section.title, override, layer.landesverbandName, fence)
+      : override;
+  });
   return { text: out, untrusted };
 }
 
@@ -462,13 +633,25 @@ export async function loadLandesverbandRecipeLayer(
     .from(landesverbaende)
     .where(eq(landesverbaende.id, landesverbandId));
   if (!lv) return null;
-  const [spokespeople, noteRow] = await Promise.all([
+  const [spokespeople, noteRow, sectionRows] = await Promise.all([
     listLandesverbandSpokespeople(landesverbandId),
     getPostgresInstance().queryOne<{ note: string }>(NOTE_FOR_VIEWER_SQL, [
       landesverbandId,
       mention,
       userId,
     ]),
+    db
+      .select({
+        key: landesverbandRecipeSections.section_key,
+        body: landesverbandRecipeSections.body,
+      })
+      .from(landesverbandRecipeSections)
+      .where(
+        and(
+          eq(landesverbandRecipeSections.landesverband_id, landesverbandId),
+          eq(landesverbandRecipeSections.skill_mention, mention)
+        )
+      ),
   ]);
   return {
     landesverbandName: lv.name,
@@ -479,6 +662,7 @@ export async function loadLandesverbandRecipeLayer(
       inStateParliament: lv.inStateParliament,
     },
     note: noteRow?.note ?? null,
+    sections: new Map(sectionRows.map((row) => [row.key, row.body])),
   };
 }
 
