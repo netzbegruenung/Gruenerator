@@ -9,6 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   StatusBanner,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useMemo, useState } from 'react';
 import {
@@ -169,6 +170,10 @@ function GrueneratorenPage() {
       matchesAgenturaType(type, item) && (!searching || matchesQuery(marketItemText(item), q))
   );
 
+  // Die Zahl steht nicht mehr sichtbar da, bleibt aber hörbar: ohne sie
+  // wechselt bei Suche oder Filter lautlos der Inhalt.
+  useAnnouncement(`${items.length} ${items.length === 1 ? 'Eintrag' : 'Einträge'}`);
+
   const typeActive = type !== 'all';
   // „Leer" erst, wenn alles geladen ist — vorher sind die Pools nur leere
   // Rückfälle, und „Noch nichts angelegt" wäre eine Behauptung ohne Grundlage.
@@ -258,11 +263,6 @@ function GrueneratorenPage() {
 
       <OwnAgentsConversionNotice agents={userAgents} className="mb-md" />
 
-      {/* Die Zahl steht nicht mehr sichtbar da, bleibt aber hörbar: ohne sie
-          wechselt bei Suche oder Filter lautlos der Inhalt. */}
-      <span role="status" aria-live="polite" className="sr-only">
-        {`${items.length} ${items.length === 1 ? 'Eintrag' : 'Einträge'}`}
-      </span>
       {filters.isFiltered && (
         <GalleryCountRow count={null} onReset={filters.reset}>
           {typeActive && (
