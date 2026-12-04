@@ -63,6 +63,10 @@ export const groups = pgTable('groups', {
   archived_at: timestamp('archived_at', { withTimezone: true }),
   // Optional tile colour from the fixed palette; null = the default blue.
   color: text('color').$type<GroupColor>(),
+  // Aufgaben-Board: ein ins Projekt geteiltes Kanban-Board (collaborative_documents,
+  // ON DELETE SET NULL). Gelesen nur, solange es lebt und geteilt ist
+  // (services/groups/projectTaskBoard.ts).
+  task_board_id: uuid('task_board_id'),
 });
 
 export const group_memberships = pgTable('group_memberships', {
