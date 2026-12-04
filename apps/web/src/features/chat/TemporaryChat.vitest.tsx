@@ -22,6 +22,8 @@ const useAgentStore = create<{
 
 vi.mock('@gruenerator/chat', () => ({
   useAgentStore,
+  composerActiveChipClass: () => 'chip-active',
+  composerActiveChipIconClass: 'chip-icon',
   isThreadTemporary: (id: string) => temporaryThreads.has(id),
   subscribeThreadTags: (cb: () => void) => {
     listeners.add(cb);

@@ -82,6 +82,8 @@ interface ChatInnerProps {
   projectId?: string;
   /** Der Chat wird mit dem Team geteilt (nur mit `projectId`). */
   teamShared?: boolean;
+  /** Startfläche: weitere Schalter rechts neben der Projektwahl (z. B. „Temporärer Chat“). */
+  besideProjectPicker?: React.ReactNode;
 }
 
 const ChatInnerReady: React.FC<ChatInnerProps> = ({
@@ -89,6 +91,7 @@ const ChatInnerReady: React.FC<ChatInnerProps> = ({
   teamShared = false,
   wide = false,
   variant = 'pill',
+  besideProjectPicker,
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -181,8 +184,14 @@ const ChatInnerReady: React.FC<ChatInnerProps> = ({
       {/* Der KI-Hinweis des Composers ist hier ausgeblendet (s. o.); auf der
           Startfläche steht er in einer Zeile mit der Projektwahl. */}
       {!projectId && (
-        <div className="mt-1 flex items-center justify-center gap-3 sm:has-[button]:justify-between">
-          <ComposerProjectPicker onCreateProject={handleCreateProject} className="max-sm:hidden" />
+        <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 sm:has-[button]:justify-between">
+          <div className="flex items-center gap-1 empty:hidden">
+            <ComposerProjectPicker
+              onCreateProject={handleCreateProject}
+              className="max-sm:hidden"
+            />
+            {besideProjectPicker}
+          </div>
           <p className="text-xs text-foreground-muted">{AI_DISCLAIMER_COMPACT}</p>
         </div>
       )}
