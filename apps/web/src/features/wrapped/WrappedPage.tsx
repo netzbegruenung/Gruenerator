@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useWrapped } from './hooks/useWrapped';
 import { useWrappedMe } from './hooks/useWrappedMe';
 import { GeneralStory } from './stories/GeneralStoryView';
-import { StoryMessage, StoryShell } from './StoryShell';
+import { StoryLoading, StoryMessage, StoryShell } from './StoryShell';
 
 /** `/wrapped`: the platform story plus the personal chapter. */
 export default function WrappedPage() {
@@ -12,7 +12,7 @@ export default function WrappedPage() {
   const index = useWrapped(preview);
   const me = useWrappedMe();
 
-  if (index.isPending || me.isPending) return <StoryMessage title="Wrapped lädt …" />;
+  if (index.isPending || me.isPending) return <StoryLoading />;
   if (index.isError) {
     return (
       <StoryMessage title="Das hat nicht geklappt">
