@@ -8,3 +8,4 @@ export * from './researchSearch.js';
 export * from './serverRestartSignal.js';
 export * from './unauthorizedInfo.js';
 export * from './revokeSharedContent.js';
+export * from './itemUsage.js';
