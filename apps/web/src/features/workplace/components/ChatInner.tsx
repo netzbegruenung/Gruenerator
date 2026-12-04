@@ -168,12 +168,6 @@ const ChatInnerReady: React.FC<ChatInnerProps> = ({
       )}
     >
       <NavigateToChatOnSend />
-      {/* Mobil über dem Composer: darunter öffnet sich die Tastatur. */}
-      {!projectId && (
-        <div className="mb-2 empty:hidden sm:hidden">
-          <ComposerProjectPicker onCreateProject={handleCreateProject} />
-        </div>
-      )}
       <GrueneratorComposer
         variant={variant}
         onNavigate={handleNavigate}
@@ -182,17 +176,14 @@ const ChatInnerReady: React.FC<ChatInnerProps> = ({
         enablePastedTextAttachments
       />
       {/* Der KI-Hinweis des Composers ist hier ausgeblendet (s. o.); auf der
-          Startfläche steht er in einer Zeile mit der Projektwahl. */}
+          Startfläche steht er neben der Projektwahl, mobil darunter. */}
       {!projectId && (
-        <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 sm:has-[button]:justify-between">
-          <div className="flex items-center gap-1 empty:hidden">
-            <ComposerProjectPicker
-              onCreateProject={handleCreateProject}
-              className="max-sm:hidden"
-            />
+        <div className="mt-1 flex flex-col items-center gap-1 sm:flex-row sm:justify-center sm:gap-3 sm:has-[button]:justify-between">
+          <div className="flex flex-wrap items-center justify-center gap-1 empty:hidden">
+            <ComposerProjectPicker onCreateProject={handleCreateProject} />
             {besideProjectPicker}
           </div>
-          <p className="text-xs text-foreground-muted">{AI_DISCLAIMER_COMPACT}</p>
+          <p className="text-center text-xs text-foreground-muted">{AI_DISCLAIMER_COMPACT}</p>
         </div>
       )}
     </ThreadPrimitive.Root>
