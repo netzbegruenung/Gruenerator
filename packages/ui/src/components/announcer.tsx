@@ -15,6 +15,8 @@
  * two turns) is no change, so nothing would be read the second time.
  */
 
+import { useEffect, useRef } from 'react';
+
 type Politeness = 'polite' | 'assertive';
 
 const regions: Record<Politeness, HTMLElement | null> = { polite: null, assertive: null };
@@ -39,6 +41,20 @@ export function announce(message: string, politeness: Politeness = 'polite'): vo
     region.textContent = text;
     pending[politeness] = null;
   }, REANNOUNCE_DELAY_MS);
+}
+
+/**
+ * Announce `message` whenever it changes — the hook form of a component's own
+ * `<span aria-live>{message}</span>`. Like a live region that is already
+ * mounted, the first value is not read; an empty message says nothing.
+ */
+export function useAnnouncement(message: string, politeness: Politeness = 'polite'): void {
+  const previous = useRef(message);
+  useEffect(() => {
+    if (message === previous.current) return;
+    previous.current = message;
+    announce(message, politeness);
+  }, [message, politeness]);
 }
 
 function register(politeness: Politeness) {
