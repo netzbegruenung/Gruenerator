@@ -5,7 +5,7 @@ import {
   USER_RECIPE_DESCRIPTION_MIN,
 } from '@gruenerator/contracts';
 import { useDescribeRecipe } from '@gruenerator/shared/grueneratoren';
-import { Textarea, useConfirm } from '@gruenerator/ui';
+import { FieldError, Textarea, useConfirm } from '@gruenerator/ui';
 import { useState } from 'react';
 import { PiSparkleFill } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
@@ -45,6 +45,7 @@ export function RecipeForm({ editor }: RecipeFormProps) {
     mentionError: `${fieldIds.mention}-error`,
     styleError: `${fieldIds.styleBlock}-error`,
     descriptionHint: `${fieldIds.description}-hint`,
+    descriptionError: `${fieldIds.description}-error`,
   };
 
   const showHandle = !editor.canEditMention || form.title.trim().length > 0 || form.mentionTouched;
@@ -97,11 +98,9 @@ export function RecipeForm({ editor }: RecipeFormProps) {
             className="min-w-0 flex-1 border-0 bg-transparent py-xxs text-xl font-bold text-foreground outline-none placeholder:text-foreground-muted/70"
           />
         </div>
-        {fieldErrors.title && (
-          <p id={ids.titleError} className={errorCls}>
-            {fieldErrors.title}
-          </p>
-        )}
+        <FieldError id={ids.titleError} className={errorCls}>
+          {fieldErrors.title}
+        </FieldError>
 
         {showHandle && (
           <div className="flex min-w-0 flex-wrap items-center gap-x-sm pl-[3.25rem] text-sm text-foreground-muted">
@@ -129,17 +128,16 @@ export function RecipeForm({ editor }: RecipeFormProps) {
           </div>
         )}
         {mentionMessage && (
-          <p id={ids.mentionError} role="alert" className={cn(errorCls, 'pl-[3.25rem]')}>
-            {mentionMessage.text}
+          <div className="flex flex-wrap gap-x-xs pl-[3.25rem]">
+            <FieldError id={ids.mentionError} className={errorCls}>
+              {mentionMessage.text}
+            </FieldError>
             {mentionMessage.href && (
-              <>
-                {' '}
-                <Link to={mentionMessage.href} className="underline">
-                  Zum Rezept
-                </Link>
-              </>
+              <Link to={mentionMessage.href} className={cn(errorCls, 'underline')}>
+                Zum Rezept
+              </Link>
             )}
-          </p>
+          </div>
         )}
       </div>
 
@@ -187,11 +185,9 @@ export function RecipeForm({ editor }: RecipeFormProps) {
             className="max-h-[75vh] min-h-[calc(3lh+1rem)] font-mono text-sm leading-relaxed"
           />
         )}
-        {fieldErrors.styleBlock && !examplesOpen && (
-          <p id={ids.styleError} className={errorCls}>
-            {fieldErrors.styleBlock}
-          </p>
-        )}
+        <FieldError id={ids.styleError} className={errorCls}>
+          {!examplesOpen && fieldErrors.styleBlock}
+        </FieldError>
         {editor.examplesProblem && <p className={errorCls}>{editor.examplesProblem}</p>}
       </div>
 
@@ -207,7 +203,11 @@ export function RecipeForm({ editor }: RecipeFormProps) {
           maxLength={MAX_TEXT_FORM_DESCRIPTION_CHARS}
           placeholder="z. B. für Einladungen zur Mitgliederversammlung"
           aria-invalid={fieldErrors.description ? true : undefined}
-          aria-describedby={ids.descriptionHint}
+          aria-describedby={
+            fieldErrors.description
+              ? `${ids.descriptionHint} ${ids.descriptionError}`
+              : ids.descriptionHint
+          }
           className="max-h-[30vh] min-h-0"
         />
         <div className="flex min-h-6 items-center justify-between gap-sm">
@@ -242,7 +242,9 @@ export function RecipeForm({ editor }: RecipeFormProps) {
             </span>
           )}
         </div>
-        {fieldErrors.description && <p className={errorCls}>{fieldErrors.description}</p>}
+        <FieldError id={ids.descriptionError} className={errorCls}>
+          {fieldErrors.description}
+        </FieldError>
         {describeError && (
           <p role="alert" className={errorCls}>
             {describeError}

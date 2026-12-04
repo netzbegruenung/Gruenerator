@@ -163,13 +163,8 @@ export const enhanceAriaSupport = (formElement: HTMLElement | null): void => {
     }
   }
 
-  const errorElements = formElement.querySelectorAll('.form-field-error');
-  errorElements.forEach((errorEl) => {
-    if (!errorEl.getAttribute('role') && !errorEl.getAttribute('aria-live')) {
-      errorEl.setAttribute('role', 'alert');
-      errorEl.setAttribute('aria-live', 'polite');
-    }
-  });
+  // Field errors are announced by `FieldError` through the central announcer;
+  // a role="alert" here would read them twice.
 };
 
 /**
