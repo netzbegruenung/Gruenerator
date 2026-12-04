@@ -8,6 +8,7 @@ import { ScrollContainer } from '../engine/ScrollContainer';
 import { SlideSection } from '../engine/SlideSection';
 import { useQuizGate } from '../engine/useQuizGate';
 import {
+  CHAT_TOOL_ICONS,
   CHAT_TOOL_LABELS,
   carTrip,
   dateLabel,
@@ -24,7 +25,17 @@ import {
   SINCE,
   USER_WORK_LABELS,
 } from '../format';
-import { Bars } from '../slides/Bars';
+import {
+  Calendar,
+  CardStack,
+  Clock,
+  countItems,
+  Hand,
+  Receipt,
+  Stamp,
+  Stickers,
+  TypeCard,
+} from '../slides/collage';
 import { Cover } from '../slides/Cover';
 import { MonthChart } from '../slides/MonthChart';
 import { Outro } from '../slides/Outro';
@@ -61,6 +72,17 @@ import {
 } from './generalStory';
 
 const HIDDEN_KINDS = new Set(['active_users', 'signups']);
+/** What the chat made, as cards with their icons. */
+const madeItems = (made: ReturnType<typeof creations>, limit: number) =>
+  countItems(
+    made.map((t) => ({
+      label: CHAT_TOOL_LABELS[t.tool],
+      value: t.count,
+      icon: CHAT_TOOL_ICONS[t.tool],
+    })),
+    limit
+  );
+
 /** One sentence under "Dein Typ", from what the type was read from. */
 function typeLead(who: Persona): string {
   if (who.basis === 'made') {
@@ -140,17 +162,14 @@ export function GeneralStory({ data }: { data: GeneralData }) {
           <>
             <Eyebrow>Januar bis November 2026</Eyebrow>
             <Display>Das ist 2026 im Grünerator entstanden</Display>
-            <Bars
+            <Stickers
               label="Erstellte Inhalte"
-              items={[...platform.works]
-                .filter((w) => !HIDDEN_KINDS.has(w.kind) && !NOT_A_WORK.has(w.kind))
-                .sort((a, b) => b.count - a.count)
-                .slice(0, 5)
-                .map((w) => ({
-                  label: KIND_LABELS[w.kind],
-                  value: w.count,
-                  display: formatCount(w.count),
-                }))}
+              items={countItems(
+                platform.works
+                  .filter((w) => !HIDDEN_KINDS.has(w.kind) && !NOT_A_WORK.has(w.kind))
+                  .map((w) => ({ label: KIND_LABELS[w.kind], value: w.count })),
+                6
+              )}
             />
             {messages > 0 && <Lead>{`Dazu ${formatCount(messages)} Chat-Nachrichten.`}</Lead>}
             <WorksNote />
@@ -182,6 +201,7 @@ export function GeneralStory({ data }: { data: GeneralData }) {
               strongest={strongest?.month ?? null}
               label="Anfragen pro Monat"
             />
+            {strongest && <Hand deg={-6}>{`${monthLabel(strongest.month)}!`}</Hand>}
             {shift(y.monthly) && <Lead>{shift(y.monthly)}</Lead>}
             <YearNote />
           </>
@@ -206,19 +226,10 @@ export function GeneralStory({ data }: { data: GeneralData }) {
         const made = creations(tools);
         const top = made[0];
         if (!top) return null;
-        const lookups = lookupSentence(tools, false);
         return (
           <>
             <Display>{`Neben Texten am häufigsten: ${CHAT_TOOL_LABELS[top.tool]}`}</Display>
-            <Bars
-              label="Im Chat erstellt oder bearbeitet"
-              items={made.slice(0, 5).map((t) => ({
-                label: CHAT_TOOL_LABELS[t.tool],
-                value: t.count,
-                display: formatCount(t.count),
-              }))}
-            />
-            {lookups && <Lead>{lookups}</Lead>}
+            <CardStack label="Im Chat erstellt oder bearbeitet" items={madeItems(made, 3)} />
             <MadeNote />
           </>
         );
@@ -242,13 +253,15 @@ export function GeneralStory({ data }: { data: GeneralData }) {
                 ? `Ganz vorn: ${FEATURE_LABELS[usage.byFeature[0].feature]}`
                 : 'Die beliebtesten Funktionen'}
             </Display>
-            <Bars
+            <Stickers
               label="Anfragen je Funktion"
-              items={(usage?.byFeature ?? []).slice(0, 5).map((f) => ({
-                label: FEATURE_LABELS[f.feature],
-                value: f.requests,
-                display: formatCount(f.requests),
-              }))}
+              items={countItems(
+                (usage?.byFeature ?? []).map((f) => ({
+                  label: FEATURE_LABELS[f.feature],
+                  value: f.requests,
+                })),
+                5
+              )}
             />
             <SinceNote />
           </>
@@ -299,16 +312,24 @@ export function GeneralStory({ data }: { data: GeneralData }) {
           return (
             <>
               <Display>Und das hat es gekostet</Display>
-              <Figures
-                items={[
-                  { value: `ca. ${formatEnergy(yearFootprint.energyWh)}`, label: 'Strom 2026' },
-                  { value: `ca. ${formatGrams(yearFootprint.emissionsG)}`, label: 'CO₂ 2026' },
+              <Receipt
+                title="Grünerator, Januar bis November"
+                rows={
+                  platform.year
+                    ? [{ label: 'Anfragen', value: formatCount(platform.year.requests) }]
+                    : []
+                }
+                totals={[
+                  { value: `ca. ${formatEnergy(yearFootprint.energyWh)}`, label: 'Strom' },
+                  { value: `ca. ${formatGrams(yearFootprint.emissionsG)}`, label: 'CO₂' },
                 ]}
-              />
-              <Lead>{`So viel CO₂ wie rund ${carTrip(yearFootprint.emissionsG, true)} Autofahrt.`}</Lead>
+              >
+                <p>{`So viel CO₂ wie rund ${carTrip(yearFootprint.emissionsG, true)} Autofahrt.`}</p>
+              </Receipt>
+              <Hand deg={-5}>eher zu hoch</Hand>
               <Note>
-                Hochgerechnet aus den Messungen seit 11. August. Eher zu hoch: Im Frühjahr hat der
-                Chat pro Anfrage weniger gerechnet.
+                Hochgerechnet aus den Messungen seit 11. August. Im Frühjahr hat der Chat pro
+                Anfrage weniger gerechnet.
               </Note>
             </>
           );
@@ -317,13 +338,16 @@ export function GeneralStory({ data }: { data: GeneralData }) {
           usage && (
             <>
               <Display>Und das hat es gekostet</Display>
-              <Figures
-                items={[
+              <Receipt
+                title={`Grünerator, ${SINCE}`}
+                rows={[{ label: 'Anfragen', value: formatCount(usage.requests) }]}
+                totals={[
                   { value: formatEnergy(usage.energyWh), label: 'Strom' },
                   { value: formatGrams(usage.emissionsG), label: 'CO₂' },
                 ]}
-              />
-              <Lead>{`So viel CO₂ wie ${carTrip(usage.emissionsG)} Autofahrt.`}</Lead>
+              >
+                <p>{`So viel CO₂ wie ${carTrip(usage.emissionsG)} Autofahrt.`}</p>
+              </Receipt>
               <Note>{`${formatPercent(usage.measuredShare)} des Stroms wurden gemessen, der Rest ist geschätzt.`}</Note>
               <SinceNote />
             </>
@@ -343,17 +367,17 @@ export function GeneralStory({ data }: { data: GeneralData }) {
           me && (
             <>
               <Display>Das hast du geschaffen</Display>
-              <Bars
+              <Stickers
                 label="Deine Werke"
-                items={Object.entries(me.works)
-                  .filter(([key, count]) => count > 0 && !NOT_A_WORK.has(key))
-                  .sort(([, a], [, b]) => b - a)
-                  .slice(0, 5)
-                  .map(([key, count]) => ({
-                    label: USER_WORK_LABELS[key as keyof typeof USER_WORK_LABELS],
-                    value: count,
-                    display: formatCount(count),
-                  }))}
+                items={countItems(
+                  Object.entries(me.works)
+                    .filter(([key, count]) => count > 0 && !NOT_A_WORK.has(key))
+                    .map(([key, count]) => ({
+                      label: USER_WORK_LABELS[key as keyof typeof USER_WORK_LABELS],
+                      value: count,
+                    })),
+                  5
+                )}
               />
               {conversation(me.works) && <Lead>{conversation(me.works)}</Lead>}
               <WorksNote />
@@ -377,19 +401,13 @@ export function GeneralStory({ data }: { data: GeneralData }) {
         return (
           <>
             <Eyebrow>Dein Typ</Eyebrow>
-            <Display>{who.title}</Display>
-            {who.basis === 'made' && (
-              <Bars
-                label="Das hast du im Chat erstellen lassen"
-                items={who.made.slice(0, 4).map((t) => ({
-                  label: CHAT_TOOL_LABELS[t.tool],
-                  value: t.count,
-                  display: formatCount(t.count),
-                }))}
-              />
-            )}
-            <Lead>{typeLead(who)}</Lead>
-            {lookups && <Lead>{lookups}</Lead>}
+            <h2 className="sr-only">{who.title}</h2>
+            <TypeCard
+              title={who.title}
+              items={who.basis === 'made' ? madeItems(who.made, 4) : []}
+            />
+            <Hand deg={6}>das bist du!</Hand>
+            <Lead>{lookups ? `${typeLead(who)} ${lookups}` : typeLead(who)}</Lead>
             {who.basis === 'made' ? <MadeNote /> : <YearNote />}
           </>
         );
@@ -408,17 +426,26 @@ export function GeneralStory({ data }: { data: GeneralData }) {
           <>
             {y.memberSince && <Eyebrow>{`Dabei seit ${dateLabel(y.memberSince)}`}</Eyebrow>}
             <Display>So oft warst du da</Display>
-            <Figures
-              items={[
-                { value: formatCount(y.activeDays), label: 'aktive Tage' },
-                ...(y.strongestMonth
-                  ? [{ value: monthLabel(y.strongestMonth.month), label: 'dein stärkster Monat' }]
-                  : []),
-                ...(streak && streak.days >= 2
-                  ? [{ value: `${streak.days} Tage`, label: 'am Stück' }]
-                  : []),
-              ]}
-            />
+            <div className="wr-pinboard">
+              <Calendar value={formatCount(y.activeDays)} label="Aktive Tage" />
+              <Stickers
+                label="Deine Bestwerte"
+                items={[
+                  ...(y.strongestMonth
+                    ? [
+                        {
+                          label: 'dein stärkster Monat',
+                          value: 0,
+                          display: monthLabel(y.strongestMonth.month),
+                        },
+                      ]
+                    : []),
+                  ...(streak && streak.days >= 2
+                    ? [{ label: 'am Stück', value: streak.days, display: `${streak.days} Tage` }]
+                    : []),
+                ]}
+              />
+            </div>
             {dayRhythm(y.activeDays, windowDays) && (
               <Lead>{dayRhythm(y.activeDays, windowDays)}</Lead>
             )}
@@ -439,15 +466,17 @@ export function GeneralStory({ data }: { data: GeneralData }) {
         return (
           <>
             <Display>{r.title}</Display>
-            <Figures
-              items={[
-                r.habit
-                  ? { value: formatPercent(r.habit.share), label: r.habit.label }
-                  : { value: `${r.peakHour} Uhr`, label: 'deine Lieblingsstunde' },
-                { value: r.peakDay, label: 'dein Lieblingstag' },
-              ]}
+            <Clock
+              hours={y.hours}
+              marked={new Set(r.habit?.hours.length ? r.habit.hours : [r.peakHour])}
+              label={`Anfragen nach Uhrzeit, am meisten gegen ${r.peakHour} Uhr`}
             />
-            <Lead>{r.lead}</Lead>
+            <Hand deg={5}>
+              {r.habit
+                ? `${formatPercent(r.habit.share)} ${r.habit.label}`
+                : `am liebsten gegen ${r.peakHour} Uhr`}
+            </Hand>
+            <Figures items={[{ value: r.peakDay, label: 'dein Lieblingstag' }]} />
           </>
         );
       }
@@ -463,6 +492,7 @@ export function GeneralStory({ data }: { data: GeneralData }) {
         if (tier === null || !me?.year) return null;
         return (
           <>
+            <Stamp top="Grünerator 2026" value={`Top ${tier} %`} bottom="der Aktivsten" />
             <Display>
               {tier >= 50
                 ? 'Du gehörst zur aktiveren Hälfte'
@@ -478,13 +508,15 @@ export function GeneralStory({ data }: { data: GeneralData }) {
           me?.usage && (
             <>
               <Display>Und so viel Strom hat das gebraucht</Display>
-              <Figures
-                items={[
+              <Receipt
+                title={`Deine Quittung, ${SINCE}`}
+                totals={[
                   { value: formatEnergy(me.usage.energyWh), label: 'Strom' },
                   { value: formatGrams(me.usage.emissionsG), label: 'CO₂' },
                 ]}
-              />
-              <Lead>{`So viel CO₂ wie ${carTrip(me.usage.emissionsG)} Autofahrt.`}</Lead>
+              >
+                <p>{`So viel CO₂ wie ${carTrip(me.usage.emissionsG)} Autofahrt.`}</p>
+              </Receipt>
               <SinceNote />
             </>
           )
