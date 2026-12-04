@@ -1,5 +1,5 @@
 import { stripRoleBlock } from '@gruenerator/shared/roles';
-import { Button, toast } from '@gruenerator/ui';
+import { Button, toast, useAnnouncement } from '@gruenerator/ui';
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 
@@ -67,6 +67,7 @@ const CustomPromptSection = () => {
   });
 
   const savedLabel = justSaved ? 'Gespeichert' : 'Speichern';
+  useAnnouncement(justSaved && !isDirty ? 'Anweisungen gespeichert' : '');
 
   if (isLoading) return <SettingsFormSkeleton />;
 
@@ -105,9 +106,6 @@ const CustomPromptSection = () => {
           >
             {saveMutation.isPending ? 'Wird gespeichert…' : isDirty ? 'Speichern' : savedLabel}
           </Button>
-          <span role="status" className="sr-only">
-            {justSaved && !isDirty ? 'Anweisungen gespeichert' : ''}
-          </span>
         </div>
       </div>
     </SettingsSection>

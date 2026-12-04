@@ -41,6 +41,7 @@ import {
   ToggleGroup,
   toast,
   ToggleGroupItem,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
@@ -301,6 +302,7 @@ export function ProfilbildEditor({
   const pendingSave = useRef<(() => void) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
+  useAnnouncement(announcement);
   const pendingAnnouncement = useRef<string | null>(null);
   const announceTimer = useRef<number | null>(null);
 
@@ -855,6 +857,8 @@ export function ProfilbildEditor({
       ? 'Eigenes Bild'
       : (flat?.label ?? knownPresets.find((p) => p.id === activeId)?.label ?? '');
   const hasPhoto = !!cutoutUrl;
+  // Gespeichert wird still; die Ansage bleibt für Screenreader.
+  useAnnouncement(hasPhoto ? SAVE_STATUS[saveState] : '');
 
   const downloadButton = (
     <Button
@@ -1074,10 +1078,6 @@ export function ProfilbildEditor({
             )}
           </div>
         </div>
-        {/* Gespeichert wird still; die Ansage bleibt für Screenreader. */}
-        <p role="status" className="sr-only">
-          {hasPhoto ? SAVE_STATUS[saveState] : ''}
-        </p>
         {!isMobile && hasPhoto ? (
           <div className="flex items-center gap-2">
             <ToggleGroup
@@ -1280,10 +1280,6 @@ export function ProfilbildEditor({
           </nav>
         </>
       ) : null}
-
-      <div aria-live="polite" className="sr-only">
-        {announcement}
-      </div>
 
       <input
         ref={fileRef}
