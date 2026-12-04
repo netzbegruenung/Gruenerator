@@ -3,7 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { useLvWrapped } from './hooks/useLvWrapped';
 import { useWrapped } from './hooks/useWrapped';
 import { LvStory } from './stories/LvStoryView';
-import { StoryMessage, StoryShell } from './StoryShell';
+import { StoryLoading, StoryMessage, StoryShell } from './StoryShell';
 
 /** `/wrapped/:lvId`: the story of one Landesverband. */
 export default function LvWrappedPage() {
@@ -13,7 +13,7 @@ export default function LvWrappedPage() {
   const lv = useLvWrapped(lvId, preview);
   const index = useWrapped(preview);
 
-  if (lv.isPending) return <StoryMessage title="Wrapped lädt …" />;
+  if (lv.isPending) return <StoryLoading />;
   if (lv.isError) {
     return (
       <StoryMessage title="Das hat nicht geklappt">
