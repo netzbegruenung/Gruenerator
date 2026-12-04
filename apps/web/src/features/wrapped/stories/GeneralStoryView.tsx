@@ -8,38 +8,82 @@ import { ScrollContainer } from '../engine/ScrollContainer';
 import { SlideSection } from '../engine/SlideSection';
 import { useQuizGate } from '../engine/useQuizGate';
 import {
+  CHAT_TOOL_LABELS,
   carTrip,
+  dateLabel,
   dayLabel,
   dayRhythm,
   daysBetween,
   formatCount,
+  FORMAT_LABELS,
   formatPercent,
   KIND_LABELS,
+  lookupSentence,
+  monthLabel,
   NOT_A_WORK,
   SINCE,
   USER_WORK_LABELS,
 } from '../format';
 import { Bars } from '../slides/Bars';
 import { Cover } from '../slides/Cover';
+import { MonthChart } from '../slides/MonthChart';
 import { Outro } from '../slides/Outro';
-import { Display, Eyebrow, Figures, Lead, Note, SinceNote, WorksNote } from '../slides/parts';
+import {
+  Display,
+  Eyebrow,
+  Figures,
+  Lead,
+  Note,
+  MadeNote,
+  SinceNote,
+  WorksNote,
+  YearNote,
+} from '../slides/parts';
 import { QuizSlide } from '../slides/QuizSlide';
 import { ShareSlide } from '../slides/ShareSlide';
 import { Teaser } from '../slides/Teaser';
 
 import {
+  creations,
   energyOption,
   featureOption,
   type GeneralData,
   generalPlan,
   generalShareCard,
   hasPersonalData,
+  myTier,
+  persona,
+  type Persona,
   personalShareCard,
+  rhythm,
+  toolOption,
   toQuizModel,
 } from './generalStory';
 
 const HIDDEN_KINDS = new Set(['active_users', 'signups']);
-const USAGE_DAYS = daysBetween(WRAPPED_EDITION.usageFrom, WRAPPED_EDITION.to);
+/** One sentence under "Dein Typ", from what the type was read from. */
+function typeLead(who: Persona): string {
+  if (who.basis === 'made') {
+    return who.top
+      ? `Am häufigsten hast du dir ${CHAT_TOOL_LABELS[who.top]} erstellen lassen.`
+      : `Bei dir ist alles dabei: ${who.made
+          .slice(0, 3)
+          .map((t) => CHAT_TOOL_LABELS[t.tool])
+          .join(', ')}.`;
+  }
+  if (who.basis === 'generator') {
+    return `Am häufigsten hast du ${FORMAT_LABELS[who.format]} mit den Generatoren geschrieben.`;
+  }
+  return 'Du hast den Chat vor allem zum Schreiben genutzt.';
+}
+
+/** "Im Januar … Generatoren, im November … Chat": the year's shift in one sentence. */
+function shift(monthly: NonNullable<GeneralData['platform']['year']>['monthly']): string | null {
+  const first = monthly[0];
+  const last = monthly[monthly.length - 1];
+  if (!first || !last || first.generators === 0 || last.chat === 0) return null;
+  return `Im ${monthLabel(first.month)} liefen ${formatCount(first.generators)} Anfragen über die Generatoren, im ${monthLabel(last.month)} ${formatCount(last.chat)} über den Chat.`;
+}
 
 /** Messages and words are not works; they get one sentence under the bars. */
 function conversation(works: WrappedMe['works']): string | null {
@@ -112,6 +156,73 @@ export function GeneralStory({ data }: { data: GeneralData }) {
             <WorksNote />
           </>
         );
+      case 'intro-jahr':
+        return (
+          <Teaser title="2026 wurde im Grünerator viel geschrieben" lead="Rate mal, wie viel." />
+        );
+      case 'reveal-jahr': {
+        const y = platform.year;
+        if (!y) return null;
+        const months = y.monthly.map((m) => ({ month: m.month, count: m.chat + m.generators }));
+        const strongest = months.reduce<(typeof months)[number] | null>(
+          (best, m) => (!best || m.count > best.count ? m : best),
+          null
+        );
+        return (
+          <>
+            <Eyebrow>Januar bis November 2026</Eyebrow>
+            <Figures
+              items={[
+                { value: formatCount(y.requests), label: 'Anfragen' },
+                { value: formatCount(y.activeUsers), label: 'Menschen' },
+              ]}
+            />
+            <MonthChart
+              monthly={months}
+              strongest={strongest?.month ?? null}
+              label="Anfragen pro Monat"
+            />
+            {shift(y.monthly) && <Lead>{shift(y.monthly)}</Lead>}
+            <YearNote />
+          </>
+        );
+      }
+      case 'quiz-erstellt':
+        return quiz(
+          id,
+          platform.quizzes.tool,
+          'Was hat der Chat 2026 neben Texten am häufigsten erstellt?',
+          toolOption
+        );
+      case 'intro-erstellt':
+        return (
+          <Teaser
+            title="Neben Texten entstand noch viel mehr"
+            lead="Rate mal, was am häufigsten."
+          />
+        );
+      case 'reveal-erstellt': {
+        const tools = platform.year?.tools ?? [];
+        const made = creations(tools);
+        const top = made[0];
+        if (!top) return null;
+        const lookups = lookupSentence(tools, false);
+        return (
+          <>
+            <Display>{`Neben Texten am häufigsten: ${CHAT_TOOL_LABELS[top.tool]}`}</Display>
+            <Bars
+              label="Im Chat erstellt oder bearbeitet"
+              items={made.slice(0, 5).map((t) => ({
+                label: CHAT_TOOL_LABELS[t.tool],
+                value: t.count,
+                display: formatCount(t.count),
+              }))}
+            />
+            {lookups && <Lead>{lookups}</Lead>}
+            <MadeNote />
+          </>
+        );
+      }
       case 'quiz-funktion':
         return quiz(
           id,
@@ -144,7 +255,7 @@ export function GeneralStory({ data }: { data: GeneralData }) {
         );
       case 'intro-anfragen':
         return (
-          <Teaser title="Seit Juli wurde ganz schön viel gefragt" lead="Rate mal, wie viel." />
+          <Teaser title="Seit August wurde ganz schön viel gefragt" lead="Rate mal, wie viel." />
         );
       case 'reveal-anfragen':
         return (
@@ -170,7 +281,9 @@ export function GeneralStory({ data }: { data: GeneralData }) {
         return quiz(
           id,
           platform.quizzes.energy,
-          `Wie viel Strom haben alle Anfragen ${SINCE} gebraucht?`,
+          platform.year?.footprint
+            ? 'Wie viel Strom hat der Grünerator 2026 ungefähr gebraucht?'
+            : `Wie viel Strom haben alle Anfragen ${SINCE} gebraucht?`,
           energyOption
         );
       case 'intro-fussabdruck':
@@ -180,7 +293,26 @@ export function GeneralStory({ data }: { data: GeneralData }) {
             lead="Was ist da zusammengekommen?"
           />
         );
-      case 'info-fussabdruck':
+      case 'info-fussabdruck': {
+        const yearFootprint = platform.year?.footprint;
+        if (yearFootprint) {
+          return (
+            <>
+              <Display>Und das hat es gekostet</Display>
+              <Figures
+                items={[
+                  { value: `ca. ${formatEnergy(yearFootprint.energyWh)}`, label: 'Strom 2026' },
+                  { value: `ca. ${formatGrams(yearFootprint.emissionsG)}`, label: 'CO₂ 2026' },
+                ]}
+              />
+              <Lead>{`So viel CO₂ wie rund ${carTrip(yearFootprint.emissionsG, true)} Autofahrt.`}</Lead>
+              <Note>
+                Hochgerechnet aus den Messungen seit 11. August. Eher zu hoch: Im Frühjahr hat der
+                Chat pro Anfrage weniger gerechnet.
+              </Note>
+            </>
+          );
+        }
         return (
           usage && (
             <>
@@ -197,13 +329,10 @@ export function GeneralStory({ data }: { data: GeneralData }) {
             </>
           )
         );
+      }
       case 'intro-du':
         return (
           <Teaser title={named('Jetzt bist du dran')} lead="Mal sehen, was du so gemacht hast." />
-        );
-      case 'intro-du-nutzung':
-        return (
-          <Teaser title="Wie oft warst du eigentlich hier?" lead="Der Grünerator hat mitgezählt." />
         );
       case 'intro-du-fussabdruck':
         return (
@@ -231,35 +360,116 @@ export function GeneralStory({ data }: { data: GeneralData }) {
             </>
           )
         );
-      case 'quiz-du-werkzeug':
+      case 'quiz-du-erstellt':
         return quiz(
           id,
-          me?.quiz,
-          `Welches Werkzeug hast du ${SINCE} am häufigsten genutzt?`,
-          featureOption
+          me?.toolQuiz,
+          'Was hast du dir 2026 im Chat am häufigsten erstellen lassen?',
+          toolOption
         );
-      case 'reveal-du-nutzung': {
-        const mine = me?.usage;
-        if (!mine) return null;
-        const top = mine.byFeature[0];
+      case 'intro-du-typ':
+        return <Teaser title="Was für ein Typ bist du?" lead="Wir haben nachgezählt." />;
+      case 'reveal-du-typ': {
+        const y = me?.year;
+        if (!y) return null;
+        const who = persona(y);
+        const lookups = lookupSentence(y.tools, true);
         return (
           <>
+            <Eyebrow>Dein Typ</Eyebrow>
+            <Display>{who.title}</Display>
+            {who.basis === 'made' && (
+              <Bars
+                label="Das hast du im Chat erstellen lassen"
+                items={who.made.slice(0, 4).map((t) => ({
+                  label: CHAT_TOOL_LABELS[t.tool],
+                  value: t.count,
+                  display: formatCount(t.count),
+                }))}
+              />
+            )}
+            <Lead>{typeLead(who)}</Lead>
+            {lookups && <Lead>{lookups}</Lead>}
+            {who.basis === 'made' ? <MadeNote /> : <YearNote />}
+          </>
+        );
+      }
+      case 'info-du-serie': {
+        const y = me?.year;
+        if (!y) return null;
+        const streak = y.longestStreak;
+        // Someone who joined in June was not absent from January to May.
+        const start =
+          y.memberSince && y.memberSince > WRAPPED_EDITION.from
+            ? y.memberSince
+            : WRAPPED_EDITION.from;
+        const windowDays = daysBetween(start, WRAPPED_EDITION.to);
+        return (
+          <>
+            {y.memberSince && <Eyebrow>{`Dabei seit ${dateLabel(y.memberSince)}`}</Eyebrow>}
+            <Display>So oft warst du da</Display>
             <Figures
               items={[
-                ...(top
-                  ? [{ value: FEATURE_LABELS[top.feature], label: 'dein Lieblingswerkzeug' }]
+                { value: formatCount(y.activeDays), label: 'aktive Tage' },
+                ...(y.strongestMonth
+                  ? [{ value: monthLabel(y.strongestMonth.month), label: 'dein stärkster Monat' }]
                   : []),
-                { value: formatCount(mine.activeDays), label: 'aktive Tage' },
-                { value: formatCount(mine.requests), label: 'Anfragen' },
+                ...(streak && streak.days >= 2
+                  ? [{ value: `${streak.days} Tage`, label: 'am Stück' }]
+                  : []),
               ]}
             />
-            {dayRhythm(mine.activeDays, USAGE_DAYS) && (
-              <Lead>{dayRhythm(mine.activeDays, USAGE_DAYS)}</Lead>
+            {dayRhythm(y.activeDays, windowDays) && (
+              <Lead>{dayRhythm(y.activeDays, windowDays)}</Lead>
             )}
-            {mine.busiestDay && (
-              <Lead>{`Dein stärkster Tag war der ${dayLabel(mine.busiestDay.day)} mit ${formatCount(mine.busiestDay.requests)} Anfragen.`}</Lead>
+            {streak && streak.days >= 2 && (
+              <Lead>{`Deine längste Serie lief vom ${dayLabel(streak.start)} bis zum ${dayLabel(streak.end)}.`}</Lead>
             )}
-            <SinceNote />
+          </>
+        );
+      }
+      case 'intro-du-rhythmus':
+        return (
+          <Teaser title="Und wann arbeitest du eigentlich?" lead="Die Uhrzeit verrät einiges." />
+        );
+      case 'reveal-du-rhythmus': {
+        const y = me?.year;
+        if (!y) return null;
+        const r = rhythm(y.hours, y.weekdays);
+        return (
+          <>
+            <Display>{r.title}</Display>
+            <Figures
+              items={[
+                r.habit
+                  ? { value: formatPercent(r.habit.share), label: r.habit.label }
+                  : { value: `${r.peakHour} Uhr`, label: 'deine Lieblingsstunde' },
+                { value: r.peakDay, label: 'dein Lieblingstag' },
+              ]}
+            />
+            <Lead>{r.lead}</Lead>
+          </>
+        );
+      }
+      case 'intro-du-einordnung':
+        return (
+          <Teaser
+            title="Wie aktiv warst du im Vergleich?"
+            lead="Ohne Namen und ohne Rangliste, nur für dich."
+          />
+        );
+      case 'reveal-du-einordnung': {
+        const tier = myTier(data);
+        if (tier === null || !me?.year) return null;
+        return (
+          <>
+            <Display>
+              {tier >= 50
+                ? 'Du gehörst zur aktiveren Hälfte'
+                : `Du gehörst zu den aktivsten ${tier} %`}
+            </Display>
+            <Lead>{`Mit ${formatCount(me.year.requests)} Anfragen im Jahr 2026.`}</Lead>
+            <YearNote />
           </>
         );
       }
@@ -302,7 +512,7 @@ export function GeneralStory({ data }: { data: GeneralData }) {
               ...(me && hasPersonalData(data)
                 ? [
                     {
-                      card: personalShareCard(me),
+                      card: personalShareCard(me, myTier(data)),
                       filename: 'mein-gruenerator-wrapped-2026.png',
                       label: 'Dein Jahr',
                     },

@@ -14,16 +14,89 @@ import { usageFeatureSchema, userWorksSchema } from './userUsage.js';
 
 /**
  * The edition on show. `to` is exclusive: 2026-12-01 means "up to and
- * including 30 November", eleven full months. `usageFrom` is the day
- * `user_usage_daily` started recording — every usage figure covers only
- * `usageFrom..to`, and every slide showing one has to say so.
+ * including 30 November", eleven full months. `usageFrom` is the first day
+ * with rows in `user_usage_daily` on production (the code shipped on 24.07.,
+ * production recorded from 11.08.) — every energy figure covers only
+ * `usageFrom..to`, and every slide showing one has to say so. Requests are
+ * counted for the whole edition from chat messages and `generation_logs`.
  */
 export const WRAPPED_EDITION = {
   id: '2026',
   from: '2026-01-01',
   to: '2026-12-01',
-  usageFrom: '2026-07-24',
+  usageFrom: '2026-08-11',
 } as const;
+
+/**
+ * What a request was for, over the whole year: the kind of chat thread it was
+ * sent in, or the text generator that handled it (`generation_logs`, until
+ * June 2026). `other` collects generator types without an entry.
+ */
+export const wrappedFormatSchema = z.enum([
+  'chat',
+  'notebook',
+  'search',
+  'eigener',
+  'social',
+  'universal',
+  'antrag',
+  'rede',
+  'wahlprogramm',
+  'buergeranfragen',
+  'text_improver',
+  'leichte_sprache',
+  'custom_generator',
+  'other',
+]);
+export type WrappedFormat = z.infer<typeof wrappedFormatSchema>;
+
+const formatCountsSchema = z.array(
+  z.object({ format: wrappedFormatSchema, count: z.number().int().nonnegative() })
+);
+
+/**
+ * What the chat did in a turn, from the intent and the tool calls stored with
+ * each answer (`chat_messages.tool_results`). A turn counts once per kind.
+ */
+export const wrappedChatToolSchema = z.enum([
+  'sharepic',
+  'bild',
+  'video',
+  'websuche',
+  'parteiwissen',
+  'parlament',
+  'webseite',
+  'dokument',
+  'praesentation',
+  'tabelle',
+  'zusammenfassung',
+  'rechnen',
+]);
+export type WrappedChatTool = z.infer<typeof wrappedChatToolSchema>;
+
+/**
+ * The kinds that leave something behind — what a person asked the chat to
+ * make. The rest (web search, party knowledge, parliaments, reading a page,
+ * arithmetic) is mostly the model looking things up on its own initiative.
+ * Plain text answers have no kind: whether an answer wrote a text or answered
+ * a question cannot be told apart from what is stored.
+ */
+export const WRAPPED_CREATION_TOOLS = [
+  'sharepic',
+  'bild',
+  'video',
+  'dokument',
+  'praesentation',
+  'tabelle',
+  'zusammenfassung',
+] as const satisfies readonly WrappedChatTool[];
+
+export const isCreationTool = (tool: WrappedChatTool): boolean =>
+  (WRAPPED_CREATION_TOOLS as readonly WrappedChatTool[]).includes(tool);
+
+const chatToolCountsSchema = z
+  .array(z.object({ tool: wrappedChatToolSchema, count: z.number().int().nonnegative() }))
+  .default([]);
 
 export const wrappedEditionIdSchema = z.enum([WRAPPED_EDITION.id]);
 
@@ -55,6 +128,39 @@ export const wrappedPlatformSchema = z.object({
   computedAt: z.string(),
   /** What was created in the whole edition window; kinds under the group threshold are left out. */
   works: z.array(z.object({ kind: adminStatsKindSchema, count: countSchema })),
+  /**
+   * Requests over the whole edition: messages people wrote in the chat plus
+   * text generations. A lower bound — purged threads and deleted accounts are
+   * gone. `null` on an instance with too few people to publish.
+   */
+  year: z
+    .object({
+      requests: countSchema,
+      activeUsers: countSchema,
+      /** One entry per month of the edition, oldest first. */
+      monthly: z.array(z.object({ month: z.string(), chat: countSchema, generators: countSchema })),
+      /** Most first; formats under the group threshold are left out. */
+      formats: formatCountsSchema,
+      /** Chat turns per kind, most first; kinds used by fewer people than the group threshold are left out. */
+      tools: chatToolCountsSchema,
+      /**
+       * Fewest requests that still put a person among the most active `top`
+       * percent, for "Du gehörst zu den aktivsten 10 %". Only tiers holding at
+       * least the group threshold of people.
+       */
+      tiers: z.array(z.object({ top: z.number().int().positive(), minRequests: countSchema })),
+      /**
+       * Strom und CO₂ of the whole edition, extrapolated from the usage window
+       * by requests (two significant digits). Likely high: the chat made fewer
+       * model calls per request in spring than in autumn. `null` without usage.
+       */
+      footprint: z
+        .object({ energyWh: z.number(), emissionsG: z.number() })
+        .nullable()
+        .default(null),
+    })
+    .nullable()
+    .default(null),
   /** `usageFrom..to` only; `null` when Transparenz had too little data to publish. */
   usage: z
     .object({
@@ -75,6 +181,10 @@ export const wrappedPlatformSchema = z.object({
   quizzes: z.object({
     feature: wrappedQuizSchema.nullable(),
     energy: wrappedQuizSchema.nullable(),
+    /** Options are formats. No longer generated: nearly everything went through the chat. */
+    format: wrappedQuizSchema.nullable().default(null),
+    /** Options are creation kinds (`WRAPPED_CREATION_TOOLS`). */
+    tool: wrappedQuizSchema.nullable().default(null),
   }),
 });
 export type WrappedPlatform = z.infer<typeof wrappedPlatformSchema>;
@@ -151,6 +261,29 @@ export const wrappedMeSchema = z.object({
   firstName: z.string().nullable(),
   /** Created inside the edition window (Europe/Berlin days). */
   works: userWorksSchema,
+  /**
+   * The person's requests over the whole edition (chat messages in their own
+   * threads plus text generations), Europe/Berlin time. `null` without any.
+   */
+  year: z
+    .object({
+      requests: countSchema,
+      /** First day the person showed up, account or first generation, whichever is earlier. */
+      memberSince: z.string().nullable(),
+      activeDays: countSchema,
+      strongestMonth: z.object({ month: z.string(), requests: countSchema }).nullable(),
+      longestStreak: z.object({ days: countSchema, start: z.string(), end: z.string() }).nullable(),
+      /** Requests per hour of the day, index 0 = 0–1 Uhr. */
+      hours: z.array(countSchema).length(24),
+      /** Requests per weekday, index 0 = Monday. */
+      weekdays: z.array(countSchema).length(7),
+      /** Most first. */
+      formats: formatCountsSchema,
+      /** Chat turns per kind, most first. */
+      tools: chatToolCountsSchema,
+    })
+    .nullable()
+    .default(null),
   /** `usageFrom..to` (UTC days); `null` without any recorded request. */
   usage: z
     .object({
@@ -163,7 +296,10 @@ export const wrappedMeSchema = z.object({
       emissionsG: z.number(),
     })
     .nullable(),
+  /** Options were formats. No longer generated: nearly everything went through the chat. */
   quiz: wrappedQuizSchema.nullable(),
+  /** Options are creation kinds (`WRAPPED_CREATION_TOOLS`). */
+  toolQuiz: wrappedQuizSchema.nullable().default(null),
 });
 export type WrappedMe = z.infer<typeof wrappedMeSchema>;
 
