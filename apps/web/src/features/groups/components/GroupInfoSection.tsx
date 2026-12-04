@@ -72,6 +72,7 @@ import GroupLinksSection from './GroupLinksSection';
 import GroupMembersList from './GroupMembersList';
 import GroupVisibilityDialog from './GroupVisibilityDialog';
 import { ProjectAddMenu } from './ProjectAddMenu';
+import { ProjectBoardTasksCard } from './ProjectBoardTasksCard';
 import { ProjectChatComposer } from './ProjectChatComposer';
 import { ProjectCloudSourcesCard } from './ProjectCloudSourcesCard';
 import { ProjectEmailMenu } from './ProjectEmailMenu';
@@ -912,6 +913,13 @@ const GroupInfoSection = memo(
                       </Button>
                     ) : null
                   }
+                />
+              )}
+              {!isSystem && (
+                <ProjectBoardTasksCard
+                  groupId={groupId}
+                  canLink={!!data?.isAdmin && !isArchived}
+                  onErrorMessage={onErrorMessage}
                 />
               )}
               <ProjectKnowledgeList
