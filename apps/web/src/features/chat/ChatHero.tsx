@@ -1,5 +1,3 @@
-import { RecipeStarters } from '@gruenerator/chat';
-
 import ChatInner from '../workplace/components/ChatInner';
 import WorkplaceGreeting from '../workplace/components/WorkplaceGreeting';
 
@@ -23,10 +21,6 @@ const ChatHero = ({ projectName }: ChatHeroProps = {}) => {
       <div className="max-w-3xl mx-auto">
         <TemporaryChatBanner className="mb-2" />
         <ChatInner />
-        {/* Rezepte unter dem Composer; der Composer in ChatInner hört auf requestMention. */}
-        <div className="flex justify-center">
-          <RecipeStarters limit={5} layout="row" />
-        </div>
         <div className="mt-2 flex justify-center">
           <TemporaryChatToggle />
         </div>

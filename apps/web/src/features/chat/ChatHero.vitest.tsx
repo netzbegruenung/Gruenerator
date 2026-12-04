@@ -1,4 +1,4 @@
-/** Der Hero auf /chat zeigt die Rezept-Vorschläge unter dem Composer. */
+/** Der Hero auf /chat zeigt Begrüßung, Composer und den Schalter für temporäre Chats, keine Rezept-Pillen. */
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -12,24 +12,17 @@ vi.mock('./TemporaryChat', () => ({
   TemporaryChatToggle: () => <button type="button">Temporärer Chat</button>,
 }));
 
-vi.mock('@gruenerator/chat', () => ({
-  RecipeStarters: () => (
-    <ul aria-label="Rezepte">
-      <li>Pressemitteilung</li>
-    </ul>
-  ),
-}));
-
 const { default: ChatHero } = await import('./ChatHero');
 
 describe('ChatHero', () => {
-  it('renders recipe starters below the composer', () => {
+  it('renders the composer followed by the temporary chat toggle, without recipe starters', () => {
     render(<ChatHero />);
 
     const composer = screen.getByTestId('composer');
-    const starters = screen.getByRole('list', { name: 'Rezepte' });
+    const toggle = screen.getByRole('button', { name: 'Temporärer Chat' });
     expect(
-      composer.compareDocumentPosition(starters) & Node.DOCUMENT_POSITION_FOLLOWING
+      composer.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
+    expect(screen.queryByRole('list', { name: 'Rezepte' })).toBeNull();
   });
 });
