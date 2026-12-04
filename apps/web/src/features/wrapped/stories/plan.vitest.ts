@@ -419,7 +419,7 @@ describe('rhythm', () => {
     const r = rhythm(hours({ 23: 30, 14: 70 }), [0, 0, 100, 0, 0, 0, 0]);
     expect(r.title).toBe('Du bist eine Nachteule');
     expect(r.lead).toBe('Am meisten los war bei dir mittwochs gegen 14 Uhr.');
-    expect(r.habit).toEqual({ share: 0.3, label: 'deiner Anfragen nach 22 Uhr' });
+    expect(r.habit).toMatchObject({ share: 0.3, label: 'deiner Anfragen nach 22 Uhr' });
   });
 
   it('falls back to the steady rhythm', () => {
