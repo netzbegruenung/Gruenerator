@@ -6,7 +6,15 @@ import {
 } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { type GeneralData, generalPlan, generalShareCard, personalShareCard } from './generalStory';
+import {
+  type GeneralData,
+  generalPlan,
+  generalShareCard,
+  persona,
+  personalShareCard,
+  rhythm,
+  topTier,
+} from './generalStory';
 import { carTrip } from '../format';
 
 import { lvNotebookPath, lvPlace, lvPlan, matchDeck, wordOption } from './lvStory';
@@ -31,8 +39,41 @@ const platform: WrappedPlatform = {
   edition: '2026',
   computedAt: '2026-12-01',
   works: [{ kind: 'chats', count: 5 }],
+  year: null,
   usage,
-  quizzes: { feature: quiz, energy: null },
+  quizzes: { feature: quiz, energy: null, format: null, tool: null },
+};
+
+const year: NonNullable<WrappedPlatform['year']> = {
+  requests: 1000,
+  activeUsers: 50,
+  monthly: [{ month: '2026-01', chat: 0, generators: 10 }],
+  formats: [{ format: 'chat', count: 900 }],
+  tools: [{ tool: 'parteiwissen', count: 300 }],
+  tiers: [
+    { top: 10, minRequests: 90 },
+    { top: 50, minRequests: 9 },
+  ],
+  footprint: null,
+};
+
+const madeYear = { ...year, tools: [...year.tools, { tool: 'sharepic' as const, count: 9 }] };
+
+const hours = (at: Record<number, number>) => Array.from({ length: 24 }, (_, h) => at[h] ?? 0);
+
+const meYear: NonNullable<WrappedMe['year']> = {
+  requests: 120,
+  memberSince: '2025-12-07',
+  activeDays: 30,
+  strongestMonth: { month: '2026-09', requests: 40 },
+  longestStreak: { days: 5, start: '2026-09-01', end: '2026-09-05' },
+  hours: hours({ 21: 100, 10: 20 }),
+  weekdays: [10, 80, 10, 10, 10, 0, 0],
+  formats: [
+    { format: 'social', count: 80 },
+    { format: 'chat', count: 40 },
+  ],
+  tools: [{ tool: 'sharepic', count: 12 }],
 };
 
 const noWorks = {
@@ -60,8 +101,10 @@ const me = (over: Partial<WrappedMe> = {}): WrappedMe => ({
   edition: '2026',
   firstName: null,
   works: { ...noWorks, chats: 3 },
+  year: null,
   usage: null,
   quiz: null,
+  toolQuiz: null,
   ...over,
 });
 
@@ -113,6 +156,14 @@ describe('generalPlan', () => {
     expect(plan).not.toContain('reveal-du-nutzung');
   });
 
+  it('shows what the chat made only when something was made', () => {
+    const plan = generalPlan(general({ platform: { ...platform, year: madeYear } }));
+    expect(plan).toContain('reveal-erstellt');
+    const lookupsOnly = generalPlan(general({ platform: { ...platform, year } }));
+    expect(lookupsOnly).not.toContain('reveal-erstellt');
+    expect(lookupsOnly).not.toContain('intro-erstellt');
+  });
+
   it('skips the personal chapter while it has not loaded', () => {
     const plan = generalPlan(general({ me: null }));
     expect(plan).not.toContain('intro-du');
@@ -136,7 +187,22 @@ describe('lead-ins', () => {
     general({ me: me({ usage: meUsage }) }),
     general({ me: me({ works: noWorks, usage: meUsage }) }),
     general({
-      platform: { ...platform, usage: fullUsage, quizzes: { feature: null, energy: quiz } },
+      platform: {
+        ...platform,
+        usage: fullUsage,
+        quizzes: { feature: null, energy: quiz, format: null, tool: null },
+      },
+    }),
+    general({ platform: { ...platform, year }, me: me({ year: meYear }) }),
+    general({ platform: { ...platform, year }, me: me({ works: noWorks, year: meYear }) }),
+    general({ platform: { ...platform, year: madeYear }, me: me({ year: meYear }) }),
+    general({
+      platform: {
+        ...platform,
+        year: madeYear,
+        quizzes: { feature: null, energy: null, format: null, tool: quiz },
+      },
+      me: me({ year: meYear, toolQuiz: quiz, usage: meUsage }),
     }),
   ];
 
@@ -149,7 +215,12 @@ describe('lead-ins', () => {
     expect(withQuiz).toContain('quiz-funktion');
     expect(withQuiz).not.toContain('intro-funktionen');
     const withoutQuiz = generalPlan(
-      general({ platform: { ...platform, quizzes: { feature: null, energy: null } } })
+      general({
+        platform: {
+          ...platform,
+          quizzes: { feature: null, energy: null, format: null, tool: null },
+        },
+      })
     );
     expect(withoutQuiz).toContain('intro-funktionen');
   });
@@ -180,7 +251,8 @@ describe('share cards', () => {
     const card = personalShareCard(
       me({
         works: { ...noWorks, chats: 3, documents: 2, user_messages: 40, assistant_words: 9000 },
-      })
+      }),
+      null
     );
     expect(card.stats[0]).toEqual({ value: '5', label: 'Werke im Jahr 2026' });
     const platformCard = generalShareCard(
@@ -283,5 +355,84 @@ describe('lvPlace', () => {
 describe('lvNotebookPath', () => {
   it('links the overview under the notebook slug, not the registry id', () => {
     expect(lvNotebookPath('berlin')).toBe('/notebooks/berlin/uebersicht');
+  });
+});
+
+describe('year chapter', () => {
+  it('shows the whole year instead of the usage window, and keeps the footprint', () => {
+    const plan = generalPlan(general({ platform: { ...platform, year } }));
+    expect(plan).toEqual(expect.arrayContaining(['reveal-jahr']));
+    expect(plan).not.toContain('reveal-funktionen');
+    expect(plan).not.toContain('reveal-anfragen');
+    expect(plan).toContain('info-fussabdruck');
+  });
+
+  it('builds the six personal slides from the year, the ranking only with a tier', () => {
+    const plan = generalPlan(
+      general({ platform: { ...platform, year }, me: me({ year: meYear }) })
+    );
+    expect(plan).toEqual(
+      expect.arrayContaining([
+        'reveal-du-werke',
+        'reveal-du-typ',
+        'info-du-serie',
+        'reveal-du-rhythmus',
+        'reveal-du-einordnung',
+      ])
+    );
+    const quiet = generalPlan(
+      general({
+        platform: { ...platform, year },
+        me: me({ year: { ...meYear, requests: 3 } }),
+      })
+    );
+    expect(quiet).not.toContain('reveal-du-einordnung');
+  });
+});
+
+describe('persona', () => {
+  it('reads the type from what the chat made first', () => {
+    expect(persona(meYear).title).toBe('Sharepic-Profi');
+    expect(
+      persona({
+        ...meYear,
+        tools: [
+          { tool: 'sharepic', count: 3 },
+          { tool: 'bild', count: 3 },
+          { tool: 'dokument', count: 3 },
+        ],
+      }).title
+    ).toBe('Allrounder*in');
+  });
+
+  it('ignores lookups, then falls back to generator formats and plain text', () => {
+    const lookups = { ...meYear, tools: [{ tool: 'websuche' as const, count: 50 }] };
+    expect(persona(lookups).title).toBe('Social-Media-Macher*in');
+    expect(persona({ ...lookups, formats: [{ format: 'chat', count: 9 }] }).title).toBe(
+      'Text-Profi'
+    );
+  });
+});
+
+describe('rhythm', () => {
+  it('spots the night owl and names the peak', () => {
+    const r = rhythm(hours({ 23: 30, 14: 70 }), [0, 0, 100, 0, 0, 0, 0]);
+    expect(r.title).toBe('Du bist eine Nachteule');
+    expect(r.lead).toBe('Am meisten los war bei dir mittwochs gegen 14 Uhr.');
+    expect(r.habit).toEqual({ share: 0.3, label: 'deiner Anfragen nach 22 Uhr' });
+  });
+
+  it('falls back to the steady rhythm', () => {
+    expect(rhythm(hours({ 14: 10 }), [10, 0, 0, 0, 0, 0, 0]).title).toBe(
+      'Du hast deinen festen Rhythmus'
+    );
+  });
+});
+
+describe('topTier', () => {
+  it('picks the smallest tier reached', () => {
+    expect(topTier(120, year.tiers)).toBe(10);
+    expect(topTier(20, year.tiers)).toBe(50);
+    expect(topTier(3, year.tiers)).toBeNull();
   });
 });
