@@ -268,6 +268,8 @@ describe('appendRowsToBoardDoc', () => {
       cells: Record<string, unknown>;
     }>;
     expect(rows).toHaveLength(2);
+    // Die Form des Webs (`useBoardState`), keine Y.Map — sonst scheitert jede spätere Änderung (#6274).
+    expect(doc.getArray('rows').get(0)).not.toBeInstanceOf(Y.Map);
 
     const first = rows[0];
     expect(first.createdBy).toBe('user-1');
