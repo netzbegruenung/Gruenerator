@@ -22,13 +22,10 @@ const ChatHero = ({ projectName }: ChatHeroProps = {}) => {
 
       <div className="max-w-3xl mx-auto">
         <TemporaryChatBanner className="mb-2" />
-        <ChatInner />
+        <ChatInner besideProjectPicker={<TemporaryChatToggle />} />
         {/* Rezepte unter dem Composer; der Composer in ChatInner hört auf requestMention. */}
         <div className="flex justify-center">
           <RecipeStarters limit={5} layout="row" />
-        </div>
-        <div className="mt-2 flex justify-center">
-          <TemporaryChatToggle />
         </div>
       </div>
     </div>
