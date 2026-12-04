@@ -744,3 +744,78 @@ test.describe('Barrierefreiheit: Canvas-Editor', () => {
     await expect(bereich).toHaveAttribute('aria-label', /Text: Hallo Welt/);
   });
 });
+
+/**
+ * Umbruch (WCAG 1.4.10) und Textabstände (1.4.12).
+ *
+ * 320 CSS-Pixel Breite entsprechen 1280 px bei 400 % Zoom — die Breite, an der
+ * 1.4.10 misst. Geprüft wird, dass die SEITE nicht seitlich scrollt; ein
+ * eigener Rollbereich (Tabelle, Karussell, Kanban-Spalten) darf es, denn den
+ * nimmt 1.4.10 ausdrücklich aus. Gemeldet werden deshalb nur Elemente, die
+ * über den rechten Rand ragen und in keinem waagrecht rollenden Vorfahren
+ * liegen — ohne diese Ausnahme wäre jede Tabelle ein Befund.
+ *
+ * Für 1.4.12 setzt der zweite Lauf die Abstände aus dem Kriterium als
+ * `!important` (Zeilenhöhe 1,5, Absatzabstand 2, Buchstaben 0,12, Wörter 0,16)
+ * und misst dasselbe. Abgeschnittener Text in fester Höhe sieht diese Messung
+ * NICHT — sie belegt nur, dass nichts aus der Seite herausläuft.
+ */
+const TEXTABSTAND_CSS = `*:not(svg *) { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }
+p { margin-bottom: 2em !important; }`;
+
+async function ueberstand(
+  page: Page
+): Promise<{ seite: number; breite: number; stellen: string[] }> {
+  return page.evaluate(() => {
+    const breite = document.documentElement.clientWidth;
+    const rolltWaagrecht = (el: Element | null): boolean => {
+      for (let p = el?.parentElement ?? null; p; p = p.parentElement) {
+        const ox = getComputedStyle(p).overflowX;
+        if (
+          (ox === 'auto' || ox === 'scroll' || ox === 'hidden' || ox === 'clip') &&
+          p !== document.body &&
+          p !== document.documentElement
+        )
+          return true;
+      }
+      return false;
+    };
+    const stellen: string[] = [];
+    for (const el of Array.from(document.querySelectorAll('body *'))) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0 || r.right <= breite + 1) continue;
+      if (getComputedStyle(el).position === 'fixed') continue;
+      if (rolltWaagrecht(el)) continue;
+      const name = `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${typeof el.className === 'string' && el.className ? `.${el.className.split(/\s+/).slice(0, 3).join('.')}` : ''}`;
+      stellen.push(`${name} (rechts ${Math.round(r.right)} px)`);
+      if (stellen.length >= 5) break;
+    }
+    return { seite: document.documentElement.scrollWidth, breite, stellen };
+  });
+}
+
+test.describe('Barrierefreiheit: Umbruch bei 320 px und Textabstände', () => {
+  test.beforeAll(() => {
+    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
+  });
+  test.use({ colorScheme: 'light', viewport: { width: 320, height: 640 } });
+
+  for (const route of ROUTES) {
+    for (const abstand of [false, true]) {
+      test(`${route} rollt bei 320 px nicht seitlich${abstand ? ' (mit Textabständen)' : ''}`, async ({
+        page,
+      }) => {
+        await gotoAuthenticated(page, 'light', route);
+        if (abstand) {
+          await page.addStyleTag({ content: TEXTABSTAND_CSS });
+          await page.waitForTimeout(300);
+        }
+        const m = await ueberstand(page);
+        expect(
+          { seite: m.seite, stellen: m.stellen },
+          `${route} ist ${m.seite} px breit bei ${m.breite} px Fenster.`
+        ).toEqual({ seite: m.breite, stellen: [] });
+      });
+    }
+  }
+});
