@@ -8,7 +8,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
-import { copyWhiteboardDoc, isLegacyExcalidrawDoc, whiteboardTexts } from './whiteboardDoc';
+import { copyWhiteboardDoc, whiteboardTexts } from './whiteboardDoc';
 
 const HOST_KEYS = ['stickyNotes', 'penStrokes', 'connectors', 'boardSections'];
 const options = (lift: boolean) => ({ classes: stateKeyClasses(HOST_KEYS), lift });
@@ -92,46 +92,6 @@ describe.each([
 describe('whiteboardTexts, empty', () => {
   it('returns [] for an empty doc', () => {
     expect(whiteboardTexts(new Y.Doc(), null)).toEqual([]);
-  });
-});
-
-// Removed with the Excalidraw cleanup PR.
-describe('legacy Excalidraw fallback', () => {
-  const legacyDoc = (): Y.Doc => {
-    const doc = new Y.Doc();
-    doc
-      .getArray<unknown>('elements')
-      .push([
-        { el: { type: 'text', text: ' Alt ' } },
-        { el: { type: 'text', text: 'weg', isDeleted: true } },
-        { el: { type: 'rect' } },
-        { el: { type: 'text', text: 'Zwei' } },
-      ]);
-    return doc;
-  };
-
-  it('reads non-deleted element texts when there is no ggraphic whiteboard page', () => {
-    expect(whiteboardTexts(legacyDoc(), null)).toEqual(['Alt', 'Zwei']);
-    expect(whiteboardTexts(legacyDoc(), 1)).toEqual(['Alt']);
-  });
-
-  it('prefers the ggraphic page when both exist', () => {
-    const doc = whiteboardDoc(STATE, true);
-    doc.getArray<unknown>('elements').push([{ el: { type: 'text', text: 'Alt' } }]);
-    expect(whiteboardTexts(doc, null)).toEqual(['Bereich', 'Zweite', 'Erste']);
-  });
-
-  it('detects a legacy drawing by a live element, and not once a whiteboard page exists', () => {
-    expect(isLegacyExcalidrawDoc(legacyDoc())).toBe(true);
-    expect(isLegacyExcalidrawDoc(new Y.Doc())).toBe(false);
-
-    const deleted = new Y.Doc();
-    deleted.getArray<unknown>('elements').push([{ el: { type: 'text', isDeleted: true } }]);
-    expect(isLegacyExcalidrawDoc(deleted)).toBe(false);
-
-    const doc = whiteboardDoc(STATE, true);
-    doc.getArray<unknown>('elements').push([{ el: { type: 'text', text: 'Alt' } }]);
-    expect(isLegacyExcalidrawDoc(doc)).toBe(false);
   });
 });
 

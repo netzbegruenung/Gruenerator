@@ -27,8 +27,6 @@ const SHEET_SNAPSHOT = 'snapshot';
 const PRESENTATION_SLIDES = 'slides';
 const BOARD_FIELDS = 'fields';
 const BOARD_ROWS = 'rows';
-// Legacy Excalidraw root (see whiteboardDoc.ts); removed with the Excalidraw cleanup PR.
-const BOARD_ELEMENTS = 'elements';
 const BOARD_STATUS_FIELD_ID = 'field-status';
 
 const MAX_TABLE_ROWS = 5;
@@ -48,7 +46,7 @@ export function detectPreviewKind(ydoc: Y.Doc): PreviewKind {
   if (ydoc.share.has(SITE_META)) return 'site';
   if (ydoc.share.has(SHEET_META)) return 'sheets';
   if (ydoc.share.has(PRESENTATION_SLIDES)) return 'presentations';
-  if (ydoc.share.has(BOARD_ROWS) || ydoc.share.has(BOARD_ELEMENTS) || hasWhiteboardPage(ydoc)) {
+  if (ydoc.share.has(BOARD_ROWS) || hasWhiteboardPage(ydoc)) {
     return 'board';
   }
   if (ydoc.share.has(VIDEO_META)) return 'video';

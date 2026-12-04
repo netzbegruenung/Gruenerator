@@ -71,12 +71,4 @@ describe('boardPreview: whiteboard notes', () => {
     expect(detectPreviewKind(ydoc)).toBe('board');
     expect(boardPreview(ydoc)).toEqual({ notes: ['Notiz'] });
   });
-
-  // Removed with the Excalidraw cleanup PR.
-  it('legacy Excalidraw fallback: previews text elements of an old board', () => {
-    const ydoc = new Y.Doc();
-    ydoc.getArray<unknown>('elements').push([{ el: { type: 'text', text: 'Alt' } }]);
-    expect(detectPreviewKind(ydoc)).toBe('board');
-    expect(boardPreview(ydoc)).toEqual({ notes: ['Alt'] });
-  });
 });
