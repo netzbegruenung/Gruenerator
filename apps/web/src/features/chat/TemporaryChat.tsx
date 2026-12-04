@@ -1,5 +1,10 @@
-import { isThreadTemporary, subscribeThreadTags, useAgentStore } from '@gruenerator/chat';
-import { Button } from '@gruenerator/ui';
+import {
+  composerActiveChipClass,
+  composerActiveChipIconClass,
+  isThreadTemporary,
+  subscribeThreadTags,
+  useAgentStore,
+} from '@gruenerator/chat';
 import { useSyncExternalStore } from 'react';
 import { HiOutlineEyeOff } from 'react-icons/hi';
 
@@ -40,19 +45,26 @@ export function TemporaryChatBanner({ className }: { className?: string }) {
   );
 }
 
-/** Empty-chat toggle: the next send starts a „Temporärer Chat". */
+/**
+ * Empty-chat toggle: the next send starts a „Temporärer Chat". Sits beside the
+ * project picker under the composer and looks like it: muted when off, the
+ * composer's active chip when on.
+ */
 export function TemporaryChatToggle() {
   const draft = useAgentStore((s) => s.temporaryDraft);
   return (
-    <Button
+    <button
       type="button"
-      variant={draft ? 'brand-outline' : 'brand-ghost'}
-      size="sm"
       aria-pressed={draft}
       onClick={() => useAgentStore.getState().setTemporaryDraft(!draft)}
+      className={
+        draft
+          ? composerActiveChipClass()
+          : 'inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-foreground-muted transition-colors hover:bg-grey-100 hover:text-foreground dark:hover:bg-grey-800'
+      }
     >
-      <HiOutlineEyeOff aria-hidden className="size-4" />
+      <HiOutlineEyeOff aria-hidden className={draft ? composerActiveChipIconClass : 'size-4'} />
       Temporärer Chat
-    </Button>
+    </button>
   );
 }
