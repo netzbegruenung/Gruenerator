@@ -1,16 +1,19 @@
 import { ThreadPrimitive, useAui, useAuiState, useVoiceState } from '@assistant-ui/react';
 import {
+  AI_DISCLAIMER_COMPACT,
+  ComposerProjectPicker,
   GrueneratorComposer,
   hasPendingHandoff,
   useAgentStore,
   useChatRuntimeReady,
 } from '@gruenerator/chat';
-import type React from 'react';
 import { memo, useCallback, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { useFirstName } from '../../../hooks/useFirstName';
 import { ADOPT_OPEN_THREAD_STATE } from '../../chat/adoptOpenThread';
+
+import type React from 'react';
 
 import { cn } from '@/utils/cn';
 
@@ -95,6 +98,7 @@ const ChatInnerReady: React.FC<ChatInnerProps> = ({
   const onChat = location.pathname.startsWith('/chat');
 
   const handleNavigate = useCallback((path: string) => navigate(path), [navigate]);
+  const handleCreateProject = useCallback(() => navigate('/projekte?neu=1'), [navigate]);
 
   // The workplace composer is a "new chat" entry point — reset any agent/skill
   // context carried over from a previous session AND start a fresh thread so a
@@ -161,6 +165,12 @@ const ChatInnerReady: React.FC<ChatInnerProps> = ({
       )}
     >
       <NavigateToChatOnSend />
+      {/* Mobil über dem Composer: darunter öffnet sich die Tastatur. */}
+      {!projectId && (
+        <div className="mb-2 empty:hidden sm:hidden">
+          <ComposerProjectPicker onCreateProject={handleCreateProject} />
+        </div>
+      )}
       <GrueneratorComposer
         variant={variant}
         onNavigate={handleNavigate}
@@ -168,6 +178,14 @@ const ChatInnerReady: React.FC<ChatInnerProps> = ({
         requireProfileHydration
         enablePastedTextAttachments
       />
+      {/* Der KI-Hinweis des Composers ist hier ausgeblendet (s. o.); auf der
+          Startfläche steht er in einer Zeile mit der Projektwahl. */}
+      {!projectId && (
+        <div className="mt-1 flex items-center justify-center gap-3 sm:has-[button]:justify-between">
+          <ComposerProjectPicker onCreateProject={handleCreateProject} className="max-sm:hidden" />
+          <p className="text-xs text-foreground-muted">{AI_DISCLAIMER_COMPACT}</p>
+        </div>
+      )}
     </ThreadPrimitive.Root>
   );
 };
