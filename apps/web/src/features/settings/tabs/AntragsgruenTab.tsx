@@ -10,7 +10,7 @@
  * stores nothing about the site and never acts on it again.
  */
 import { type AntragsgruenSite, type AntragsgruenSiteAccess } from '@gruenerator/contracts';
-import { Button, Input } from '@gruenerator/ui';
+import { Button, FieldError, Input } from '@gruenerator/ui';
 import { type QueryClient } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
 import { HiClipboardList, HiExternalLink } from 'react-icons/hi';
@@ -278,6 +278,7 @@ function ConnectSite({ botAccount }: { botAccount: string | null }) {
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           aria-invalid={connect.isError}
+          aria-describedby={connect.isError ? `${inputId}-error` : undefined}
           className="min-w-0 flex-1 basis-64"
         />
         <Button type="submit" size="sm" disabled={connect.isPending || !url.trim()}>
@@ -287,11 +288,9 @@ function ConnectSite({ botAccount }: { botAccount: string | null }) {
           Abbrechen
         </Button>
       </div>
-      {connect.isError && (
-        <p role="alert" className="m-0 text-xs text-red-700 dark:text-red-300">
-          {connect.error.message}
-        </p>
-      )}
+      <FieldError id={`${inputId}-error`} className="m-0 text-xs text-red-700 dark:text-red-300">
+        {connect.isError ? connect.error.message : null}
+      </FieldError>
     </form>
   );
 }
