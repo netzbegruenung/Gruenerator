@@ -5,7 +5,7 @@
  */
 import { type RecurringTask } from '@gruenerator/contracts';
 import { DELIVERY_LABEL, describeRecurrence } from '@gruenerator/shared/grueneratoren';
-import { ConfirmDialogProvider, useConfirm } from '@gruenerator/ui';
+import { ConfirmDialogProvider, useAnnouncement, useConfirm } from '@gruenerator/ui';
 import { useEffect, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
@@ -32,6 +32,8 @@ function TaskRow({ task, highlighted }: { task: RecurringTask; highlighted: bool
     rowRef.current.focus();
   }, [highlighted]);
   const { start: startRun, isBusy } = useRecurringRunNow(task, (url) => void navigate(url));
+  // Toasts erreichen Screenreader nicht verlässlich.
+  useAnnouncement(isBusy ? `Lauf „${task.title}" läuft.` : '');
 
   return (
     <div
@@ -98,10 +100,6 @@ function TaskRow({ task, highlighted }: { task: RecurringTask; highlighted: bool
         >
           {isBusy ? 'Läuft …' : 'Jetzt ausführen'}
         </button>
-        {/* Toasts erreichen Screenreader nicht verlässlich. */}
-        <span role="status" aria-live="polite" className="sr-only">
-          {isBusy ? `Lauf „${task.title}" läuft.` : ''}
-        </span>
         <button
           onClick={() => {
             void confirm({

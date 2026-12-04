@@ -1,4 +1,4 @@
-import { Button, Input } from '@gruenerator/ui';
+import { Button, FieldError, Input } from '@gruenerator/ui';
 import { useId, useState, type FormEvent } from 'react';
 import {
   HiOutlineChartBar,
@@ -70,13 +70,15 @@ export function UnlockDialog({ title, busy, onUnlock, onCancel }: UnlockDialogPr
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             aria-invalid={error !== null}
+            aria-describedby={error ? `${inputId}-error` : undefined}
             className={error ? 'ring-2 ring-error' : undefined}
           />
-          {error ? (
-            <p role="alert" className="m-0 rounded-sm bg-error-bg px-sm py-xs text-sm text-error">
-              {error}
-            </p>
-          ) : null}
+          <FieldError
+            id={`${inputId}-error`}
+            className="m-0 rounded-sm bg-error-bg px-sm py-xs text-sm text-error"
+          >
+            {error}
+          </FieldError>
         </div>
         <div className="flex flex-wrap gap-sm">
           <Button

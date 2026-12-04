@@ -8,7 +8,7 @@ import {
   siteLegalSchema,
   type SiteLegalDraft,
 } from '@gruenerator/contracts';
-import { Button, Input } from '@gruenerator/ui';
+import { Button, FieldError, Input } from '@gruenerator/ui';
 import { useState } from 'react';
 
 import { rememberedLegal } from '../../../hooks/legalSaveGate';
@@ -106,11 +106,9 @@ function LegalForm({ siteId, initial }: { siteId: string; initial: SiteLegalDraf
               onFocus={() => handleFieldFocus('legal', `legal.${key}`)}
               onBlur={() => onBlur(key)}
             />
-            {message ? (
-              <p id={`${id}-error`} className="mt-1 text-xs text-red-700 dark:text-red-400">
-                {message}
-              </p>
-            ) : null}
+            <FieldError id={`${id}-error`} className="text-xs text-red-700 dark:text-red-400">
+              {message}
+            </FieldError>
           </Field>
         );
       })}
