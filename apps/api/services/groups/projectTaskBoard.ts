@@ -15,6 +15,7 @@ import { boardAssigneeUserIds, getBoardDoneStatusId } from '@gruenerator/shared/
 import { embedUntrusted } from '../../routes/chat/services/untrustedContent.js';
 import {
   FIELD_IDS,
+  boardTypeOfContent,
   loadBoardState,
   resolveCardDisplay,
   type BoardState,
@@ -31,7 +32,8 @@ export const PROJECT_TASK_PROMPT_LIMIT = 10;
 
 const TITLE_MAX_CHARS = 120;
 
-export type ProjectTaskBoard = Omit<GroupTaskBoardResponse, 'success'>;
+export type ProjectTaskBoard = Omit<GroupTaskBoardResponse, 'success' | 'boards'>;
+type LinkableBoard = GroupTaskBoardResponse['boards'][number];
 
 const NO_BOARD: ProjectTaskBoard = { board: null, tasks: [], openCount: 0 };
 
@@ -60,16 +62,14 @@ export function openBoardTasks(board: BoardState, userId: string): ProjectBoardT
   return sortByDue(tasks);
 }
 
-/**
- * Das Aufgaben-Board eines Projekts samt offenen Karten. Wirft, wenn die Person
- * nicht Mitglied ist (der Handler macht daraus 403).
- */
-export async function loadProjectTaskBoard(
+type Postgres = Awaited<ReturnType<typeof getPostgresAndCheckMembership>>['postgres'];
+
+async function readTaskBoard(
+  postgres: Postgres,
   groupId: string,
   userId: string,
-  limit: number = PROJECT_TASK_LIMIT
+  limit: number
 ): Promise<ProjectTaskBoard> {
-  const { postgres } = await getPostgresAndCheckMembership(groupId, userId);
   const linked = await postgres.queryOne<{ id: string }>(
     `SELECT cd.id::text AS id
        FROM groups g
@@ -97,6 +97,63 @@ export async function loadProjectTaskBoard(
   };
 }
 
+/** Ins Projekt geteilte, lebende Boards samt `content` (für die Board-Art). */
+async function sharedBoards(
+  postgres: Postgres,
+  groupId: string,
+  boardId: string | null
+): Promise<Array<LinkableBoard & { content: unknown }>> {
+  return postgres.query<LinkableBoard & { content: unknown }>(
+    `SELECT cd.id::text AS id, COALESCE(cd.title, 'Ohne Titel') AS title, cd.content
+       FROM collaborative_documents cd
+      WHERE cd.document_subtype = 'boards'
+        AND cd.deleted_at IS NULL AND cd.is_deleted = false
+        AND ($2::uuid IS NULL OR cd.id = $2::uuid)
+        AND EXISTS (
+          SELECT 1 FROM group_content_shares gcs
+           WHERE gcs.group_id = $1::uuid
+             AND gcs.content_type = 'collaborative_documents'
+             AND gcs.content_id = cd.id::text
+        )
+      ORDER BY cd.title`,
+    [groupId, boardId],
+    { table: 'collaborative_documents' }
+  );
+}
+
+/** Nur Boards mit Karten führen Aufgaben; ein Whiteboard hat keine. */
+function linkable(rows: Array<LinkableBoard & { content: unknown }>): LinkableBoard[] {
+  return rows
+    .filter((row) => boardTypeOfContent(row.content) !== 'whiteboard')
+    .map(({ id, title }) => ({ id, title }));
+}
+
+/**
+ * Das Aufgaben-Board eines Projekts samt offenen Karten. Wirft, wenn die Person
+ * nicht Mitglied ist (der Handler macht daraus 403).
+ */
+export async function loadProjectTaskBoard(
+  groupId: string,
+  userId: string,
+  limit: number = PROJECT_TASK_LIMIT
+): Promise<ProjectTaskBoard> {
+  const { postgres } = await getPostgresAndCheckMembership(groupId, userId);
+  return readTaskBoard(postgres, groupId, userId, limit);
+}
+
+/** Wie `loadProjectTaskBoard`, dazu die Boards, die sich verknüpfen lassen (Projektseite). */
+export async function loadProjectTaskBoardWithChoices(
+  groupId: string,
+  userId: string
+): Promise<ProjectTaskBoard & { boards: LinkableBoard[] }> {
+  const { postgres } = await getPostgresAndCheckMembership(groupId, userId);
+  const [taskBoard, rows] = await Promise.all([
+    readTaskBoard(postgres, groupId, userId, PROJECT_TASK_LIMIT),
+    sharedBoards(postgres, groupId, null),
+  ]);
+  return { ...taskBoard, boards: linkable(rows) };
+}
+
 /**
  * Ein ins Projekt geteiltes Kanban-Board als Aufgaben-Board verknüpfen
  * (`boardId: null` löst die Verknüpfung). Nur Projekt-Admins, nicht im
@@ -111,23 +168,11 @@ export async function setProjectTaskBoard(
   if (isArchived) throw new ProjectTaskBoardError(ARCHIVED_PROJECT_READ_ONLY);
 
   if (boardId) {
-    const shared = await postgres.queryOne(
-      `SELECT cd.id
-         FROM collaborative_documents cd
-        WHERE cd.id = $1::uuid AND cd.document_subtype = 'boards'
-          AND cd.deleted_at IS NULL AND cd.is_deleted = false
-          AND EXISTS (
-            SELECT 1 FROM group_content_shares gcs
-             WHERE gcs.group_id = $2::uuid
-               AND gcs.content_type = 'collaborative_documents'
-               AND gcs.content_id = cd.id::text
-          )`,
-      [boardId, groupId],
-      { table: 'collaborative_documents' }
-    );
-    if (!shared) throw new ProjectTaskBoardError('Dieses Board ist nicht in diesem Projekt.');
-    const board = await loadBoardState(boardId, userId);
-    if (!board || board.boardType === 'whiteboard') {
+    const rows = await sharedBoards(postgres, groupId, boardId);
+    if (rows.length === 0) {
+      throw new ProjectTaskBoardError('Dieses Board ist nicht in diesem Projekt.');
+    }
+    if (linkable(rows).length === 0) {
       throw new ProjectTaskBoardError(
         'Nur ein Board mit Karten kann die Aufgaben des Projekts führen.'
       );

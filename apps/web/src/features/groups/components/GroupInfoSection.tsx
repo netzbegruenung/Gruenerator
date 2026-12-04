@@ -361,10 +361,6 @@ const GroupInfoSection = memo(
         feedItems.filter((i) => i.kind !== 'post' && i.kind !== 'recipe' && i.kind !== 'notebook'),
       [feedItems]
     );
-    const boardItems = useMemo(
-      () => feedItems.filter((i) => i.kind === 'board').map((i) => ({ id: i.id, title: i.title })),
-      [feedItems]
-    );
     const sharedKeys = useMemo(() => sharedContentKeys(feedItems), [feedItems]);
     // Wer verwalten darf, entscheidet dieselbe Regel wie auf dem Server
     // (`updateContentPermissions`, `removeGroupContent`): Admin oder die Person,
@@ -922,7 +918,6 @@ const GroupInfoSection = memo(
               {!isSystem && (
                 <ProjectBoardTasksCard
                   groupId={groupId}
-                  boards={boardItems}
                   canLink={!!data?.isAdmin && !isArchived}
                   onErrorMessage={onErrorMessage}
                 />

@@ -2,9 +2,24 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../database/services/PostgresService.js', () => ({ getPostgresInstance: vi.fn() }));
 
-import { FIELD_IDS, type BoardState } from '../boards/BoardService.js';
+const db = vi.hoisted(() => ({ query: vi.fn(), queryOne: vi.fn(), exec: vi.fn() }));
+const membership = vi.hoisted(() => ({ isArchived: false }));
+vi.mock('./groupMembership.js', () => ({
+  ARCHIVED_PROJECT_READ_ONLY: 'Archiviert.',
+  getPostgresAndCheckMembership: vi.fn(async () => ({
+    postgres: db,
+    isArchived: membership.isArchived,
+  })),
+}));
 
-import { formatProjectTaskBoard, openBoardTasks } from './projectTaskBoard.js';
+import { boardTypeOfContent, FIELD_IDS, type BoardState } from '../boards/BoardService.js';
+
+import {
+  formatProjectTaskBoard,
+  loadProjectTaskBoardWithChoices,
+  openBoardTasks,
+  setProjectTaskBoard,
+} from './projectTaskBoard.js';
 
 const ME = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';
@@ -106,5 +121,51 @@ describe('formatProjectTaskBoard', () => {
       '- Flyer freigeben · fällig 2026-12-02 · To-do · zuständig: Moritz (cardId=r3)'
     );
     expect(text).toContain('`boards_tasks`');
+  });
+});
+
+describe('boardTypeOfContent', () => {
+  it('reads the TEXT column as JSON, as pg returns it', () => {
+    expect(boardTypeOfContent('{"board_type":"whiteboard","preview":{}}')).toBe('whiteboard');
+    expect(boardTypeOfContent('{"preview":{"columns":[]}}')).toBe('kanban');
+  });
+
+  it('accepts an object and falls back to kanban', () => {
+    expect(boardTypeOfContent({ board_type: 'whiteboard' })).toBe('whiteboard');
+    expect(boardTypeOfContent(null)).toBe('kanban');
+    expect(boardTypeOfContent('<p>kein JSON</p>')).toBe('kanban');
+  });
+});
+
+describe('linkable boards', () => {
+  const KANBAN = { id: 'b-kanban', title: 'Wahlkampf', content: '{"preview":{}}' };
+  const WHITEBOARD = { id: 'b-white', title: 'Ideen', content: '{"board_type":"whiteboard"}' };
+
+  it('lists shared boards with cards, never a whiteboard', async () => {
+    db.queryOne.mockResolvedValueOnce(null);
+    db.query.mockResolvedValueOnce([KANBAN, WHITEBOARD]);
+    const result = await loadProjectTaskBoardWithChoices('g1', ME);
+    expect(result.boards).toEqual([{ id: 'b-kanban', title: 'Wahlkampf' }]);
+    expect(result.board).toBeNull();
+  });
+
+  it('refuses to link a whiteboard and links a kanban board', async () => {
+    db.query.mockResolvedValueOnce([WHITEBOARD]);
+    await expect(setProjectTaskBoard('g1', ME, 'b-white')).rejects.toThrow(
+      'Nur ein Board mit Karten'
+    );
+    expect(db.exec).not.toHaveBeenCalled();
+
+    db.query.mockResolvedValueOnce([]);
+    await expect(setProjectTaskBoard('g1', ME, 'b-fremd')).rejects.toThrow(
+      'nicht in diesem Projekt'
+    );
+
+    db.query.mockResolvedValueOnce([KANBAN]);
+    await setProjectTaskBoard('g1', ME, 'b-kanban');
+    expect(db.exec).toHaveBeenCalledWith(expect.stringContaining('task_board_id'), [
+      'b-kanban',
+      'g1',
+    ]);
   });
 });

@@ -202,6 +202,27 @@ export async function listUserBoards(
   return result as unknown as BoardListItem[];
 }
 
+/**
+ * Board-Art aus `collaborative_documents.content`. Die Spalte ist `TEXT`, `pg`
+ * liefert also einen String mit JSON (`{board_type, preview}`); ein Objekt wie
+ * in Tests wird ebenso gelesen. Fehlt die Angabe oder ist sie unlesbar: Kanban.
+ */
+export function boardTypeOfContent(content: unknown): 'kanban' | 'whiteboard' {
+  let value = content;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return 'kanban';
+    }
+  }
+  return value !== null &&
+    typeof value === 'object' &&
+    (value as { board_type?: unknown }).board_type === 'whiteboard'
+    ? 'whiteboard'
+    : 'kanban';
+}
+
 export async function loadBoardState(boardId: string, userId: string): Promise<BoardState | null> {
   const db = getPostgresInstance();
 
@@ -219,8 +240,7 @@ export async function loadBoardState(boardId: string, userId: string): Promise<B
   if (boardResult.length === 0) return null;
 
   const title = boardResult[0].title as string;
-  const content = boardResult[0].content as { board_type?: string } | null;
-  const boardType = content?.board_type ?? 'kanban';
+  const boardType = boardTypeOfContent(boardResult[0].content);
 
   if (boardType === 'whiteboard') {
     const ydoc = await loadBoardYjsDoc(boardId);
