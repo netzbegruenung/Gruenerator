@@ -5,6 +5,21 @@ import {
   type WrappedChatTool,
   type WrappedFormat,
 } from '@gruenerator/contracts';
+import {
+  BookOpen,
+  Calculator,
+  Clapperboard,
+  FileText,
+  Globe,
+  Image,
+  Landmark,
+  type LucideIcon,
+  Presentation,
+  ScrollText,
+  Search,
+  Sparkles,
+  Table,
+} from 'lucide-react';
 
 import { CAR_G_PER_PERSON_KM, formatCount } from '../../utils/usageFormat';
 
@@ -69,6 +84,21 @@ export const CHAT_TOOL_LABELS: Record<WrappedChatTool, string> = {
   parlament: 'Parlamente',
   webseite: 'Webseiten',
   rechnen: 'Rechnen',
+};
+
+export const CHAT_TOOL_ICONS: Record<WrappedChatTool, LucideIcon> = {
+  sharepic: Image,
+  bild: Sparkles,
+  video: Clapperboard,
+  dokument: FileText,
+  praesentation: Presentation,
+  tabelle: Table,
+  zusammenfassung: ScrollText,
+  websuche: Search,
+  parteiwissen: BookOpen,
+  parlament: Landmark,
+  webseite: Globe,
+  rechnen: Calculator,
 };
 
 /** What the chat looked up on the way, as a participle phrase. */

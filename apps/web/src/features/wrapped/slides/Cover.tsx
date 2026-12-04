@@ -24,11 +24,10 @@ export function Cover({
   return (
     <>
       <Eyebrow>{eyebrow}</Eyebrow>
-      {/* The year is already in the eyebrow; this is its poster form, with the
-          underscore from the logo. */}
+      {/* The year is already in the eyebrow; this is its poster form, a taped sticker. */}
       <motion.p variants={ENTER.pop} className="wr-hero" aria-hidden="true">
+        <span className="wr-tape" />
         {WRAPPED_EDITION.id}
-        <span className="wr-hero__cursor" />
       </motion.p>
       <Display level={1}>{title}</Display>
       {subtitle && <Lead>{subtitle}</Lead>}

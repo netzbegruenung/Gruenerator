@@ -215,6 +215,8 @@ const sumAt = (values: readonly number[], indices: readonly number[]): number =>
 
 /** Night is 22–5 Uhr, morning 5–9 Uhr; a quarter of the requests makes the habit. */
 const HABIT_SHARE = 0.25;
+const NIGHT = [22, 23, 0, 1, 2, 3, 4];
+const MORNING = [5, 6, 7, 8];
 const WEEKEND_SHARE = 0.35;
 
 export function rhythm(
@@ -226,23 +228,29 @@ export function rhythm(
   peakHour: number;
   peakDay: string;
   /** The evidence for the title, shown as the big figure; `null` for the steady rhythm. */
-  habit: { share: number; label: string } | null;
+  habit: { share: number; label: string; hours: readonly number[] } | null;
 } {
   const total = hours.reduce((sum, v) => sum + v, 0) || 1;
   const peakHour = argmax(hours);
   const peakDay = argmax(weekdays);
-  const night = sumAt(hours, [22, 23, 0, 1, 2, 3, 4]) / total;
-  const morning = sumAt(hours, [5, 6, 7, 8]) / total;
+  const night = sumAt(hours, NIGHT) / total;
+  const morning = sumAt(hours, MORNING) / total;
   const weekend = sumAt(weekdays, [5, 6]) / total;
   const [title, habit] =
     night >= HABIT_SHARE
-      ? ['Du bist eine Nachteule', { share: night, label: 'deiner Anfragen nach 22 Uhr' }]
+      ? [
+          'Du bist eine Nachteule',
+          { share: night, label: 'deiner Anfragen nach 22 Uhr', hours: NIGHT },
+        ]
       : morning >= HABIT_SHARE
-        ? ['Du bist früh dran', { share: morning, label: 'deiner Anfragen vor 9 Uhr' }]
+        ? [
+            'Du bist früh dran',
+            { share: morning, label: 'deiner Anfragen vor 9 Uhr', hours: MORNING },
+          ]
         : weekend >= WEEKEND_SHARE
           ? [
               'Du machst Politik am Wochenende',
-              { share: weekend, label: 'deiner Anfragen am Wochenende' },
+              { share: weekend, label: 'deiner Anfragen am Wochenende', hours: [] },
             ]
           : ['Du hast deinen festen Rhythmus', null];
   return {
