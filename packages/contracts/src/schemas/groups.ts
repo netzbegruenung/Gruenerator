@@ -769,6 +769,8 @@ export const groupTaskBoardResponseSchema = z.object({
   tasks: z.array(projectBoardTaskSchema),
   /** Alle offenen Karten, auch über die gelieferten hinaus. */
   openCount: z.number().int(),
+  /** Die Boards, die sich verknüpfen lassen: ins Projekt geteilt, mit Karten (kein Whiteboard). */
+  boards: z.array(z.object({ id: z.string(), title: z.string() })),
 });
 export type GroupTaskBoardResponse = z.infer<typeof groupTaskBoardResponseSchema>;
 

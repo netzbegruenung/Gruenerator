@@ -29,8 +29,6 @@ const SHOWN = 5;
 
 interface ProjectBoardTasksCardProps {
   groupId: string;
-  /** Die ins Projekt geteilten Boards, zur Auswahl. */
-  boards: readonly { id: string; title: string }[];
   /** Projekt-Admin in einem nicht archivierten Projekt. */
   canLink: boolean;
   onErrorMessage?: ((message: string) => void) | undefined;
@@ -42,7 +40,6 @@ interface ProjectBoardTasksCardProps {
  */
 export function ProjectBoardTasksCard({
   groupId,
-  boards,
   canLink,
   onErrorMessage,
 }: ProjectBoardTasksCardProps) {
@@ -54,6 +51,8 @@ export function ProjectBoardTasksCard({
 
   const board = data?.board ?? null;
   if (!data || (!board && !canLink)) return null;
+  // Vom Server: ins Projekt geteilt und mit Karten, also nie ein Whiteboard.
+  const boards = data.boards;
 
   const link = (boardId: string | null) =>
     setBoard.mutate(boardId, { onError: (error: Error) => onErrorMessage?.(error.message) });

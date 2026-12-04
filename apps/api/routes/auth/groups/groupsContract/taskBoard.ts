@@ -6,7 +6,7 @@ import { groupsContract } from '@gruenerator/contracts';
 
 import {
   ProjectTaskBoardError,
-  loadProjectTaskBoard,
+  loadProjectTaskBoardWithChoices,
   setProjectTaskBoard,
 } from '../../../../services/groups/projectTaskBoard.js';
 import { toUserFacingMessage } from '../../../../utils/errors/index.js';
@@ -16,7 +16,10 @@ import { getUserId, groupErrorResponse, s } from './shared.js';
 export const taskBoardRoutes = {
   getGroupTaskBoard: s.route(groupsContract.getGroupTaskBoard, async (args) => {
     try {
-      const taskBoard = await loadProjectTaskBoard(args.params.groupId, getUserId(args.req));
+      const taskBoard = await loadProjectTaskBoardWithChoices(
+        args.params.groupId,
+        getUserId(args.req)
+      );
       return { status: 200 as const, body: { success: true as const, ...taskBoard } };
     } catch (error) {
       return groupErrorResponse(
