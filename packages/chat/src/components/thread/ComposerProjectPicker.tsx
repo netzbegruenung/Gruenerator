@@ -122,7 +122,13 @@ export const ComposerProjectPicker = memo(function ComposerProjectPicker({
         placeholder="Projekte durchsuchen"
       />
       <div role="menu" aria-orientation="vertical" aria-label="Projekt">
-        <DropdownMenuRadioGroup value={value} onValueChange={pick}>
+        {/* Nur die Liste scrollt: so bleiben Suche und „Neues Projekt“ sichtbar,
+            und das Menü passt unter den Composer, statt ihn zu überdecken. */}
+        <DropdownMenuRadioGroup
+          value={value}
+          onValueChange={pick}
+          className="max-h-[16rem] overflow-y-auto"
+        >
           {matches ? (
             matches.length > 0 ? (
               matches.map(desktopItem)
