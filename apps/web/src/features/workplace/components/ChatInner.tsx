@@ -183,7 +183,9 @@ const ChatInnerReady: React.FC<ChatInnerProps> = ({
             <ComposerProjectPicker onCreateProject={handleCreateProject} />
             {besideProjectPicker}
           </div>
-          <p className="text-center text-xs text-foreground-muted">{AI_DISCLAIMER_COMPACT}</p>
+          <p className="text-xs text-foreground-muted max-sm:text-center">
+            {AI_DISCLAIMER_COMPACT}
+          </p>
         </div>
       )}
     </ThreadPrimitive.Root>
