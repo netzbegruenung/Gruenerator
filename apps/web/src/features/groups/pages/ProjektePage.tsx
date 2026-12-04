@@ -18,9 +18,9 @@ import {
   StatusBanner,
 } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, useCallback, useMemo, useRef } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { PiPlus, PiSortAscending } from 'react-icons/pi';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import withAuthRequired from '../../../components/common/LoginRequired/withAuthRequired';
 import PageContainer from '../../../components/common/PageContainer';
@@ -61,7 +61,9 @@ const ProjektePage = () => {
     !!idOrSlug && !isUuid && extractSlugSuffix(idOrSlug) !== null
   );
   const resolvedGroupId = isUuid ? idOrSlug : (groupResolver.data?.id ?? null);
-  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  // „Neues Projekt" aus der Projektwahl unter dem Start-Composer: `?neu=1`.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [createDialogOpen, setCreateDialogOpen] = useState(() => searchParams.get('neu') === '1');
   const [createName, setCreateName] = useState('');
   const queryClient = useQueryClient();
   const [successMessage, setSuccessMessage] = useState('');
@@ -107,6 +109,19 @@ const ProjektePage = () => {
     setSuccessMessage('');
     setErrorMessage('');
   }, []);
+
+  // Den Parameter nach dem Öffnen aus der Adresse nehmen, damit Zurück und
+  // Neuladen den Dialog nicht erneut öffnen.
+  useEffect(() => {
+    if (searchParams.get('neu') !== '1') return;
+    setSearchParams(
+      (params) => {
+        params.delete('neu');
+        return params;
+      },
+      { replace: true }
+    );
+  }, [searchParams, setSearchParams]);
 
   // Nach dem Anlegen, im Hintergrund: dieselbe Tür wie „Datei hinzufügen" im
   // Projekt (Hochladen und im selben Zug ins Projekt teilen).
