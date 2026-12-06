@@ -1,0 +1,13 @@
+{
+  "total": 10,
+  "files": {
+    "apps/web/src/components/common/DottedBackground.tsx": 1,
+    "apps/web/src/features/boards/components/CardDetailPanel.tsx": 1,
+    "apps/web/src/features/docs/DocsPage.tsx": 1,
+    "apps/web/src/features/docs/PdfExportDialog.tsx": 2,
+    "apps/web/src/features/monitor/components/TopicDetail.tsx": 2,
+    "apps/web/src/features/notebook/manual-search/ResearchResultsToolbar.tsx": 1,
+    "apps/web/src/features/workplace/components/NavigationAnnouncementDialog.tsx": 1,
+    "packages/docs/src/components/chat/ChatSidebar.tsx": 1
+  }
+}
