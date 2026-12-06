@@ -212,13 +212,7 @@ const KNOWN_VIOLATIONS: Record<string, string[]> = {
  * Leer = der Dunkelmodus trägt so weit wie der helle. Der Baseline-Lauf vom
  * 13.08.2026 fand über alle Routen keinen einzigen Dunkelmodus-Verstoß.
  */
-const KNOWN_VIOLATIONS_DARK: Record<string, string[]> = {
-  // `text-secondary-600` (#587C6D) auf dunklem Grund #1a1a1a: 3,74:1. Das Token
-  // trägt auch 48 Flächen (`bg-`), darf also dunkel nicht verschoben werden —
-  // die Textstellen bekommen eine eigene Dunkelstufe. Arbeitsvorrat von #6268.
-  '/podcast/die-verkehrswende-abc123': ['color-contrast'],
-  '/share/pruef-token': ['color-contrast'],
-};
+const KNOWN_VIOLATIONS_DARK: Record<string, string[]> = {};
 
 function bekannteAusnahmen(theme: Theme, route: string): string[] {
   const basis = KNOWN_VIOLATIONS[route] ?? [];
@@ -870,8 +864,6 @@ interface Zustand {
   route: string;
   scope: string;
   herstellen: (page: Page) => Promise<void>;
-  /** Bekannte Verstöße nur im Dunkelmodus, jeder mit Issue (wie KNOWN_VIOLATIONS_DARK). */
-  dunkelBekannt?: string[];
 }
 
 /** Eine SSE-Antwort, wie `parseSSEStream` sie liest: `event:` + `data:` je Ereignis. */
@@ -932,9 +924,6 @@ const EINSTELLUNGEN = [
 const ZUSTAENDE: Zustand[] = [
   ...EINSTELLUNGEN.map((bereich): Zustand => ({
     name: `Einstellungen: ${bereich}`,
-    // Der Standard-Button aus `@gruenerator/ui` (`bg-primary`) steht dunkel
-    // auf #52907A mit weißer Schrift: 3,73:1. Arbeitsvorrat von #6268.
-    ...(bereich === 'wolke' ? { dunkelBekannt: ['color-contrast'] } : {}),
     route: '/start',
     scope: '[role="dialog"]',
     herstellen: async (page) => {
@@ -1083,11 +1072,7 @@ leere Auswahl prüfen und null Verstöße melden.`
           // `color-contrast` Zwischenwerte.
           await page.waitForTimeout(500);
 
-          const builder = wcagAxe(page).include(zustand.scope);
-          if (theme === 'dark' && zustand.dunkelBekannt?.length) {
-            builder.disableRules(zustand.dunkelBekannt);
-          }
-          const { violations } = await builder.analyze();
+          const { violations } = await wcagAxe(page).include(zustand.scope).analyze();
           expect(
             violations.map((v) => ({
               rule: v.id,
