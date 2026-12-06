@@ -1,4 +1,5 @@
 import { PRIDE_STRIPES, type SavedProfilbild } from '@gruenerator/shared/profilbild';
+import { Announcer } from '@gruenerator/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { forwardRef, useImperativeHandle } from 'react';
@@ -146,6 +147,7 @@ const CUTOUT = 'data:image/png;base64,CUT';
 const renderPage = (state: unknown = null, search = '') =>
   render(
     <QueryClientProvider client={new QueryClient()}>
+      <Announcer />
       <MemoryRouter initialEntries={[{ pathname: '/studio/profilbild', search, state }]}>
         <Routes>
           <Route path="/studio/profilbild" element={<ProfilbildPage />} />
@@ -166,7 +168,7 @@ const stickersOnStage = (count: number) =>
   waitFor(() => expect(screen.queryAllByTestId('konva-sticker')).toHaveLength(count));
 
 /** What the stage last announced to screen readers. */
-const live = () => document.querySelector('.sr-only[aria-live="polite"]')?.textContent;
+const live = () => document.querySelector('[data-announcer="polite"]')?.textContent;
 
 const downloadAndGetCompose = async () => {
   const button = await screen.findByRole('button', { name: 'Herunterladen' });
@@ -925,7 +927,7 @@ describe('ProfilbildPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Sticker Vielfalt hinzufügen' }));
     await screen.findByRole('button', { name: 'Sticker entfernen' });
     fireEvent.keyDown(mover, { key: 'ArrowRight' });
-    expect(live()).toBe('Vielfalt nach rechts verschoben');
+    await waitFor(() => expect(live()).toBe('Vielfalt nach rechts verschoben'));
   });
 
   it('works with a bottom bar, sheets and a long-press preview on the phone', async () => {
