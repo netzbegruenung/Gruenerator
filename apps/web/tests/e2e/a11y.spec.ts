@@ -849,6 +849,31 @@ test.describe('Barrierefreiheit: Umbruch bei 320 px und Textabstände', () => {
 });
 
 /**
+ * Text vergrößern auf 200 % (WCAG 1.4.4), gemessen als Browser-Zoom: 1280×720
+ * bei 200 % sind 640×360 CSS-Pixel. Das ist ein anderer Bereich der Haltepunkte
+ * als 320 px — Tablet-Layouts mit Seitenleiste, die bei 320 px schon gestapelt
+ * sind. Gemessen wird dasselbe wie oben: nichts ragt aus der Seite. Text, der
+ * in einer festen Höhe abgeschnitten wird, sieht auch diese Messung nicht.
+ */
+test.describe('Barrierefreiheit: 200 % Zoom', () => {
+  test.beforeAll(() => {
+    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
+  });
+  test.use({ colorScheme: 'light', viewport: { width: 640, height: 360 }, timezoneId: 'UTC' });
+
+  for (const route of ROUTES) {
+    test(`${route} rollt bei 200 % Zoom nicht seitlich`, async ({ page }) => {
+      await gotoAuthenticated(page, 'light', route);
+      const m = await ueberstand(page);
+      expect(
+        { seite: m.seite, stellen: m.stellen },
+        `${route} ist ${m.seite} px breit bei ${m.breite} px Fenster.`
+      ).toEqual({ seite: m.breite, stellen: [] });
+    });
+  }
+});
+
+/**
  * Zustände statt Ladebilder (#6267). Die Routen-Prüfungen oben sehen jede
  * Seite genau einmal: direkt nach dem Laden. Ein Fehlerhinweis, ein Toast, ein
  * laufender Upload oder eine Antwort, die gerade entsteht, stehen dann noch gar
