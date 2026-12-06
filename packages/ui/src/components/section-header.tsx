@@ -17,7 +17,7 @@ const sectionHeaderVariants = cva('flex items-center justify-between', {
 });
 
 const plusButtonClass =
-  'flex items-center justify-center w-7 h-7 rounded-full text-primary-600 hover:bg-primary-600/10 transition-colors cursor-pointer border-none bg-transparent';
+  'flex items-center justify-center w-7 h-7 rounded-full text-primary-600 dark:text-primary-400 hover:bg-primary-600/10 transition-colors cursor-pointer border-none bg-transparent';
 
 const iconButtonClass =
   'flex items-center justify-center w-7 h-7 rounded-full text-grey-500 hover:text-foreground hover:bg-grey-200/40 dark:hover:bg-grey-700/40 transition-colors cursor-pointer border-none bg-transparent';

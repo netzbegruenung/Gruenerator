@@ -113,7 +113,7 @@ export const BoardDropdown = memo(function BoardDropdown({
       id: 'favourite',
       label: isFavourite ? 'Aus Favoriten entfernen' : 'Zu Favoriten',
       icon: isFavourite ? (
-        <PiStarFill className="mr-2 text-primary-600" size={14} />
+        <PiStarFill className="mr-2 text-primary-600 dark:text-primary-400" size={14} />
       ) : (
         <PiStar className="mr-2" size={14} />
       ),

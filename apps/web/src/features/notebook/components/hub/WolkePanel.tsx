@@ -276,7 +276,7 @@ export function WolkePanel({
                       aria-hidden
                       className={cn(
                         'inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-background',
-                        error ? 'text-red-600' : 'text-secondary-600'
+                        error ? 'text-red-600' : 'text-secondary-600 dark:text-secondary-400'
                       )}
                     >
                       <HiCloud className="size-4" />

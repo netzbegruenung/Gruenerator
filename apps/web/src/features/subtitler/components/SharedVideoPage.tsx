@@ -2,7 +2,6 @@ import { getContractsClient } from '@gruenerator/shared/api';
 import { Button } from '@gruenerator/ui';
 import { useQuery } from '@tanstack/react-query';
 import { QRCodeSVG } from 'qrcode.react';
-import type React from 'react';
 import { useState, useEffect, useCallback } from 'react';
 import { FaInstagram } from 'react-icons/fa';
 import { useParams } from 'react-router-dom';
@@ -15,6 +14,8 @@ import { useAuthStore } from '../../../stores/authStore';
 import { downloadBlob } from '../../../utils/downloadFile';
 import { getPublicAppOrigin } from '../../../utils/platform';
 import { canShare, shareContent, copyToClipboard } from '../../../utils/shareUtils';
+
+import type React from 'react';
 
 const baseURL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api';
 
@@ -314,7 +315,7 @@ const SharedVideoPage = () => {
                   message="Melde dich an, um dieses Video herunterzuladen."
                 />
               ) : downloadSuccess ? (
-                <div className="flex items-center gap-sm text-primary-600">
+                <div className="flex items-center gap-sm text-primary-600 dark:text-primary-400">
                   <svg
                     width="24"
                     height="24"
@@ -367,7 +368,7 @@ const SharedVideoPage = () => {
                   href={buildUrl('/subtitler')}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-medium text-primary-600 hover:underline"
+                  className="font-medium text-primary-600 dark:text-primary-400 hover:underline"
                 >
                   Grünerator
                 </a>{' '}

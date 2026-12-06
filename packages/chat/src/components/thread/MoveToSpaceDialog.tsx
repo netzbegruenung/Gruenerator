@@ -120,7 +120,7 @@ export const MoveToSpaceDialog = memo(function MoveToSpaceDialog({
         >
           <div className="mb-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Users className="h-5 w-5 text-primary-600" />
+              <Users className="h-5 w-5 text-primary-600 dark:text-primary-400" />
               <DialogPrimitive.Title className="text-lg font-semibold text-foreground">
                 Zu Projekt hinzufügen
               </DialogPrimitive.Title>

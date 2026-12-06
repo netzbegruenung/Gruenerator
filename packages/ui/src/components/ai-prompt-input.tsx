@@ -78,7 +78,7 @@ function ActionButton({
       <button
         type="button"
         disabled
-        className={cn(base, 'bg-primary text-primary-foreground cursor-default')}
+        className={cn(base, 'bg-primary-600 text-primary-foreground cursor-default')}
         aria-label="Absenden"
         aria-busy="true"
       >
@@ -97,7 +97,7 @@ function ActionButton({
         className={cn(
           base,
           allowed
-            ? 'bg-primary text-primary-foreground hover:bg-primary/90'
+            ? 'bg-primary-600 text-primary-foreground hover:bg-primary-600/90'
             : 'bg-grey-200 text-grey-400 cursor-not-allowed dark:bg-grey-800 dark:text-grey-600'
         )}
         aria-label="Absenden"
@@ -141,7 +141,7 @@ function ActionButton({
     <button
       type="button"
       onClick={onSubmit}
-      className={cn(base, 'bg-primary text-primary-foreground hover:bg-primary/90')}
+      className={cn(base, 'bg-primary-600 text-primary-foreground hover:bg-primary-600/90')}
       aria-label="Absenden"
     >
       <ArrowRight className="size-3.5" />

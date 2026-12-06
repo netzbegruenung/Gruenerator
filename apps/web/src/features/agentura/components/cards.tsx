@@ -13,7 +13,8 @@ import { getAgentIcon } from '@/components/layout/Sidebar/sidebarAgentConfig';
 
 const CARD_CLASS =
   'group relative flex flex-row bg-background border border-grey-200 dark:border-grey-700 rounded-md overflow-hidden cursor-pointer transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-md';
-const ICON_BTN = 'rounded-md p-2 text-secondary-600 transition-colors hover:bg-secondary-600/10';
+const ICON_BTN =
+  'rounded-md p-2 text-secondary-600 dark:text-secondary-400 transition-colors hover:bg-secondary-600/10';
 
 /**
  * Type badge so a card is recognizable as an agent (chat persona) or a recipe
@@ -59,7 +60,7 @@ export function SkillCard({ skill, isFavorite, onToggleFavorite, onSelect }: Ski
   const Icon = skill.icon ?? PiSparkle;
   return (
     <div className={CARD_CLASS}>
-      <div className="flex items-center justify-center px-md text-secondary-600 shrink-0">
+      <div className="flex items-center justify-center px-md text-secondary-600 dark:text-secondary-400 shrink-0">
         <Icon className="text-2xl" />
       </div>
       <div className="flex flex-col flex-1 p-md min-w-0">
@@ -112,7 +113,7 @@ export function AgentCard({
   const Icon = getAgentIcon(agent.identifier);
   return (
     <div className={CARD_CLASS}>
-      <div className="flex items-center justify-center px-md text-secondary-600 shrink-0">
+      <div className="flex items-center justify-center px-md text-secondary-600 dark:text-secondary-400 shrink-0">
         {iconOverride ?? <Icon className="text-2xl" />}
       </div>
       <div className="flex flex-col flex-1 p-md min-w-0">
@@ -196,7 +197,7 @@ export function SharedAgentCard({
   const Icon = getAgentIcon(agent.identifier);
   return (
     <div className={CARD_CLASS}>
-      <div className="flex items-center justify-center px-md text-secondary-600 shrink-0">
+      <div className="flex items-center justify-center px-md text-secondary-600 dark:text-secondary-400 shrink-0">
         <Icon className="text-2xl" />
       </div>
       <div className="flex flex-col flex-1 p-md min-w-0">

@@ -200,7 +200,7 @@ function PostOnlyHeader({ seed, compact }: { seed: SocialPostPayload; compact: b
           text={live.text}
           ariaLabel="Post-Text kopieren"
           showLabel
-          className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-white hover:opacity-90"
+          className="inline-flex items-center gap-1 rounded-md bg-primary-600 px-2.5 py-1 text-xs font-medium text-white hover:opacity-90"
         />
       }
       compact={compact}

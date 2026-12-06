@@ -172,7 +172,7 @@ const FieldRow = memo(function FieldRow({
           {TYPE_LABEL[field.type] ?? field.type}
         </span>
         {locked ? (
-          <FiLock size={12} className="text-grey-300" title="Systemfeld" />
+          <FiLock size={12} className="text-muted-foreground" title="Systemfeld" />
         ) : (
           <button
             onClick={async () => {

@@ -269,7 +269,7 @@ export function WordpressPanel({ hub, groups, total }: WordpressPanelProps) {
                 >
                   <span
                     aria-hidden
-                    className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-background-alt text-secondary-600"
+                    className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-background-alt text-secondary-600 dark:text-secondary-400"
                   >
                     <HiGlobeAlt className="size-4" />
                   </span>
