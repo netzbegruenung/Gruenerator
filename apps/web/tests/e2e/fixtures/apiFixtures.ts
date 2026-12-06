@@ -40,11 +40,14 @@ export const FIXTURE_BOARD_ID = '11111111-1111-4111-8111-111111111111';
 const NUTZER_ID = '00000000-0000-4000-a000-000000000001';
 const ZEITPUNKT = '2026-01-15T10:00:00.000Z';
 
-const STATUS_FELD_ID = 'feld-status';
-const TITEL_FELD_ID = 'feld-titel';
+// Dieselben IDs wie `FIELD_IDS` in features/boards/types.ts: `useBoardState` und
+// die Karten lesen Titel und Spalte nur über sie — mit eigenen IDs bliebe jede
+// Karte „Unbenannt" und alle landeten in einer Spalte.
+const STATUS_FELD_ID = 'field-status';
+const TITEL_FELD_ID = 'field-title';
 
 /** Genau eine Karte je Spalte: mehr prüft dieselben Komponenten noch einmal. */
-const KARTEN = [
+export const KARTEN = [
   { id: 'karte-1', titel: 'Antrag zur Verkehrswende schreiben', status: 'offen' },
   { id: 'karte-2', titel: 'Pressemitteilung abstimmen', status: 'in-arbeit' },
   { id: 'karte-3', titel: 'Kreisverband informieren', status: 'erledigt' },
@@ -281,7 +284,7 @@ const sharedMedia = {
 
 const emptyMarketplace = { sections: [] } satisfies MarketplaceListResponse;
 
-const boardState = {
+export const boardState = {
   id: FIXTURE_BOARD_ID,
   title: 'Prüf-Board',
   boardType: 'kanban',
@@ -293,9 +296,9 @@ const boardState = {
       type: 'select',
       typeOptions: {
         options: [
-          { id: 'offen', name: 'Offen', color: 'grey' },
-          { id: 'in-arbeit', name: 'In Arbeit', color: 'yellow' },
-          { id: 'erledigt', name: 'Erledigt', color: 'green' },
+          { id: 'offen', name: 'Offen', color: '#8da4bf' },
+          { id: 'in-arbeit', name: 'In Arbeit', color: '#c4b08b' },
+          { id: 'erledigt', name: 'Erledigt', color: '#7c9885', isDone: true },
         ],
       },
       order: 1,
