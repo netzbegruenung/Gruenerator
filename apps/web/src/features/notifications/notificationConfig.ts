@@ -96,18 +96,24 @@ const DEFAULT_CONFIG: NotificationTypeConfig = {
 // direct key lookup below would miss the subtype and fall back to DEFAULT_CONFIG
 // — meaning no icon, group, or action button. This reverse index maps each
 // subtype back to its parent key so subtypes inherit the parent's config.
-const SUBTYPE_TO_PARENT: Record<string, string> = Object.entries(NOTIFICATION_TYPES).reduce(
-  (acc, [key, cfg]) => {
-    cfg.subtypes?.forEach((sub) => {
-      acc[sub] = key;
-    });
-    return acc;
-  },
-  {} as Record<string, string>
-);
+//
+// Built on first use, not at module load: `./types` imports this module, so
+// when `./types` is loaded first, NOTIFICATION_TYPES is still uninitialised
+// while this file evaluates.
+let subtypeToParent: Record<string, string> | null = null;
 
 function resolveKey(type: string): string {
-  return NOTIFICATION_TYPES[type] ? type : (SUBTYPE_TO_PARENT[type] ?? type);
+  if (NOTIFICATION_TYPES[type]) return type;
+  subtypeToParent ??= Object.entries(NOTIFICATION_TYPES).reduce<Record<string, string>>(
+    (acc, [key, cfg]) => {
+      cfg.subtypes?.forEach((sub) => {
+        acc[sub] = key;
+      });
+      return acc;
+    },
+    {}
+  );
+  return subtypeToParent[type] ?? type;
 }
 
 export function getNotificationConfig(type: string): NotificationTypeConfig {
