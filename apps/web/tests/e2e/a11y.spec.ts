@@ -823,7 +823,10 @@ test.describe('Barrierefreiheit: Umbruch bei 320 px und Textabstände', () => {
   test.beforeAll(() => {
     test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
   });
-  test.use({ colorScheme: 'light', viewport: { width: 320, height: 640 } });
+  // UTC, nicht die Zeitzone der Maschine: `/login` fragt außerhalb deutscher
+  // und österreichischer Zeitzonen nach dem Land und zeigt zwei Knöpfe statt
+  // einem. Das ist die breitere Fassung, und nur sie lief in CI über den Rand.
+  test.use({ colorScheme: 'light', viewport: { width: 320, height: 640 }, timezoneId: 'UTC' });
 
   for (const route of ROUTES) {
     for (const abstand of [false, true]) {
