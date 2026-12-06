@@ -938,7 +938,14 @@ const ZUSTAENDE: Zustand[] = [
     route: '/start',
     scope: '[role="dialog"]',
     herstellen: async (page) => {
-      await page.goto(`/settings/${bereich}`, { waitUntil: 'domcontentloaded' });
+      // Clientseitig navigieren statt `page.goto`: jeder Seitenaufruf lädt die
+      // ganze App neu, und zwei davon sprengten in CI das Zeitbudget (Lauf
+      // 47702782135). `/settings/:tab` direkt anzusteuern geht nicht, die Route
+      // leitet auf /start weiter und `gotoAuthenticated` lehnt das ab.
+      await page.evaluate((pfad) => {
+        window.history.pushState({}, '', pfad);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      }, `/settings/${bereich}`);
       await expect(page.locator('[role="dialog"]')).toBeVisible({ timeout: 15_000 });
       // Der Bereich wird nachgeladen; erst sein Inhalt ist die Aussage.
       await page.waitForLoadState('load');
