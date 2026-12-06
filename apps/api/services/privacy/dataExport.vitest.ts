@@ -44,6 +44,7 @@ function data(overrides: Partial<ExportData> = {}): ExportData {
     shares: { items: [], unavailable: [] },
     usage: {},
     media: [{ title: 'Plakat' }],
+    supportChat: [{ from: 'support', text: 'Gern geholfen!', createdAt: null }],
     ...overrides,
   };
 }
@@ -70,11 +71,15 @@ describe('buildExportZip', () => {
       'nutzung.json',
       'profil.json',
       'rezepte.json',
+      'support-chat.json',
       'vorlagen.json',
     ]);
     expect(JSON.parse(files.get('profil.json') ?? '')).toEqual({ display_name: 'Jana' });
     expect(files.get('dokumente/satzung-doc00000.md')).toBe('# Satzung\n\n§1 Name\n');
     expect(files.get('README.txt')).toContain('Deine Chats mit allen Nachrichten (1)');
+    expect(JSON.parse(files.get('support-chat.json') ?? '')).toEqual([
+      { from: 'support', text: 'Gern geholfen!', createdAt: null },
+    ]);
   });
 
   it('führt im Dokument-Index nur Metadaten, den Text nur in der .md', () => {
