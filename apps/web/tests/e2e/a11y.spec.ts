@@ -132,6 +132,17 @@ const ROUTES = [
   // 1,04:1, und die einzige Stelle im Haus, die den Dunkelmodus überhaupt
   // misst, sah die Route nicht an.
   '/uebersetzer',
+  // Seitentypen aus der WCAG-EM-Stichprobe (#6267). Jede Route rendert mit den
+  // Fixtures in apiFixtures.ts echten Inhalt. Nicht dabei: die Editoren unter
+  // `/office/:id` — sie zeigen ohne Hocuspocus nur „Verbinde mit Server …",
+  // und `page.route()` erreicht keinen WebSocket.
+  '/papierkorb',
+  '/briefing',
+  '/notebooks/parteitage',
+  '/erklaert/pruef-erklaerung-abc123',
+  '/e/0123456789abcdef0123456789abcdef',
+  '/podcast/die-verkehrswende-abc123',
+  '/share/pruef-token',
 ];
 
 /**
@@ -193,7 +204,13 @@ const KNOWN_VIOLATIONS: Record<string, string[]> = {
  * Leer = der Dunkelmodus trägt so weit wie der helle. Der Baseline-Lauf vom
  * 13.08.2026 fand über alle Routen keinen einzigen Dunkelmodus-Verstoß.
  */
-const KNOWN_VIOLATIONS_DARK: Record<string, string[]> = {};
+const KNOWN_VIOLATIONS_DARK: Record<string, string[]> = {
+  // `text-secondary-600` (#587C6D) auf dunklem Grund #1a1a1a: 3,74:1. Das Token
+  // trägt auch 48 Flächen (`bg-`), darf also dunkel nicht verschoben werden —
+  // die Textstellen bekommen eine eigene Dunkelstufe. Arbeitsvorrat von #6268.
+  '/podcast/die-verkehrswende-abc123': ['color-contrast'],
+  '/share/pruef-token': ['color-contrast'],
+};
 
 function bekannteAusnahmen(theme: Theme, route: string): string[] {
   const basis = KNOWN_VIOLATIONS[route] ?? [];
@@ -817,5 +834,294 @@ test.describe('Barrierefreiheit: Umbruch bei 320 px und Textabstände', () => {
         ).toEqual({ seite: m.breite, stellen: [] });
       });
     }
+  }
+});
+
+/**
+ * Zustände statt Ladebilder (#6267). Die Routen-Prüfungen oben sehen jede
+ * Seite genau einmal: direkt nach dem Laden. Ein Fehlerhinweis, ein Toast, ein
+ * laufender Upload oder eine Antwort, die gerade entsteht, stehen dann noch gar
+ * nicht im DOM — und eine Lane, die sie nie herstellt, meldet über sie nichts,
+ * auch nicht „sauber".
+ *
+ * Jeder Eintrag stellt seinen Zustand selbst her (Klick, Tastatur, gehaltene
+ * Antwort) und belegt danach mit einem `expect`, dass er wirklich da ist —
+ * sonst prüft axe die Seite ohne ihn und meldet null Verstöße. Gemessen wird
+ * nur `scope`, damit ein Befund auf die Fläche zeigt, um die es geht.
+ *
+ * Halten statt Liefern: `page.route()` beantwortet eine Anfrage nur ganz oder
+ * gar nicht. Für „während" bleibt die Anfrage deshalb unbeantwortet — die
+ * Oberfläche zeigt dann genau den Zwischenzustand, den Menschen auch sehen,
+ * solange der Server rechnet.
+ */
+interface Zustand {
+  name: string;
+  route: string;
+  scope: string;
+  herstellen: (page: Page) => Promise<void>;
+  /** Bekannte Verstöße nur im Dunkelmodus, jeder mit Issue (wie KNOWN_VIOLATIONS_DARK). */
+  dunkelBekannt?: string[];
+}
+
+/** Eine SSE-Antwort, wie `parseSSEStream` sie liest: `event:` + `data:` je Ereignis. */
+function sse(ereignisse: Array<[string, unknown]>): string {
+  return ereignisse.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join('');
+}
+
+async function chatFrageStellen(page: Page): Promise<void> {
+  const eingabe = page.getByRole('textbox').first();
+  await eingabe.click();
+  await eingabe.fill('Was steht im Antrag zur Verkehrswende?');
+  await page.keyboard.press('Enter');
+}
+
+async function dateiAblegen(page: Page): Promise<void> {
+  // Die Mediathek nimmt Dateien nur per Ablegen an; ein Drop mit echter
+  // `DataTransfer` ist derselbe Weg wie mit der Maus.
+  await page
+    .locator('main [class*="relative flex flex-col"]')
+    .first()
+    .evaluate((ziel) => {
+      const daten = new DataTransfer();
+      daten.items.add(new File(['GIF89a'], 'pruefbild.gif', { type: 'image/gif' }));
+      for (const typ of ['dragenter', 'dragover', 'drop'] as const) {
+        ziel.dispatchEvent(
+          new DragEvent(typ, { bubbles: true, cancelable: true, dataTransfer: daten })
+        );
+      }
+    });
+}
+
+/**
+ * Die Einstellungen sind ein Dialog, keine Seite: `/settings/<bereich>` öffnet
+ * ihn und leitet auf `/start` weiter. Jeder Bereich ist ein eigener Zustand —
+ * Radix hängt die nicht gewählten Bereiche ab, ein einziger Lauf sähe also nur
+ * „Allgemein". `onboarding` fehlt: ohne offene Einrichtung fällt der Dialog
+ * selbst auf „Allgemein" zurück.
+ */
+const EINSTELLUNGEN = [
+  'allgemein',
+  'konto',
+  'hintergrund',
+  'personalisierung',
+  'rollen',
+  'landesverband',
+  'erinnerungen',
+  'friends',
+  'benachrichtigungen',
+  'briefe',
+  'konnektoren',
+  'wolke',
+  'websites',
+  'datenschutz',
+  'nutzung',
+  'support',
+];
+
+const ZUSTAENDE: Zustand[] = [
+  ...EINSTELLUNGEN.map((bereich): Zustand => ({
+    name: `Einstellungen: ${bereich}`,
+    // Der Standard-Button aus `@gruenerator/ui` (`bg-primary`) steht dunkel
+    // auf #52907A mit weißer Schrift: 3,73:1. Arbeitsvorrat von #6268.
+    ...(bereich === 'wolke' ? { dunkelBekannt: ['color-contrast'] } : {}),
+    route: '/start',
+    scope: '[role="dialog"]',
+    herstellen: async (page) => {
+      await page.goto(`/settings/${bereich}`, { waitUntil: 'domcontentloaded' });
+      await expect(page.locator('[role="dialog"]')).toBeVisible({ timeout: 15_000 });
+      // Der Bereich wird nachgeladen; erst sein Inhalt ist die Aussage.
+      await page.waitForLoadState('load');
+      await page.waitForTimeout(1000);
+    },
+  })),
+  {
+    name: 'Menü (Dokumentoptionen in /office)',
+    route: '/office',
+    scope: '[role="menu"]',
+    herstellen: async (page) => {
+      await page.getByRole('button', { name: 'Dokumentoptionen' }).first().click();
+    },
+  },
+  {
+    name: 'Dialog (Löschen bestätigen in /office)',
+    route: '/office',
+    scope: '[role="alertdialog"], [role="dialog"]',
+    herstellen: async (page) => {
+      await page.getByRole('button', { name: 'Dokumentoptionen' }).first().click();
+      await page.getByRole('menuitem', { name: /Löschen|Papierkorb/ }).click();
+    },
+  },
+  {
+    name: 'Toast (Rückgängig nach dem Löschen)',
+    route: '/office',
+    scope: '[data-sonner-toast]',
+    herstellen: async (page) => {
+      await page.getByRole('button', { name: 'Dokumentoptionen' }).first().click();
+      await page.getByRole('menuitem', { name: /Löschen|Papierkorb/ }).click();
+      const dialog = page.locator('[role="alertdialog"], [role="dialog"]');
+      if (await dialog.count()) {
+        await dialog
+          .getByRole('button', { name: /Löschen|Papierkorb/ })
+          .last()
+          .click();
+      }
+      await expect(page.locator('[data-sonner-toast]')).toBeVisible();
+    },
+  },
+  {
+    name: 'Formular mit Feldfehlern (neues Rezept, leer gespeichert)',
+    route: '/projekte/rezept/neu',
+    scope: 'main',
+    herstellen: async (page) => {
+      await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+      await expect(page.locator('main .text-destructive').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'Upload läuft (Mediathek)',
+    route: '/studio',
+    scope: 'main',
+    herstellen: async (page) => {
+      // Unbeantwortet lassen: der Eintrag bleibt auf „lädt hoch".
+      await page.route(
+        (url) => url.pathname.endsWith('/media/upload'),
+        () => undefined
+      );
+      await dateiAblegen(page);
+      await expect(page.getByText('pruefbild.gif')).toBeVisible();
+    },
+  },
+  {
+    name: 'Upload fertig (Mediathek)',
+    route: '/studio',
+    scope: 'main',
+    herstellen: async (page) => {
+      await page.route(
+        (url) => url.pathname.endsWith('/media/upload'),
+        (route) => route.fulfill({ json: { success: true, data: [] } })
+      );
+      await dateiAblegen(page);
+      await expect(page.getByText('Hochgeladen', { exact: false }).first()).toBeVisible();
+    },
+  },
+  {
+    name: 'Chat, während die Antwort entsteht',
+    route: '/chat',
+    scope: 'main',
+    herstellen: async (page) => {
+      await page.route(
+        (url) => url.pathname === '/api/chat-graph/stream',
+        () => undefined
+      );
+      await chatFrageStellen(page);
+      await expect(page.getByRole('button', { name: /Stopp|Abbrechen|Anhalten/ })).toBeVisible();
+    },
+  },
+  {
+    name: 'Chat, nachdem die Antwort da ist',
+    route: '/chat',
+    scope: 'main',
+    herstellen: async (page) => {
+      await page.route(
+        (url) => url.pathname === '/api/chat-graph/stream',
+        (route) =>
+          route.fulfill({
+            status: 200,
+            headers: { 'content-type': 'text/event-stream' },
+            body: sse([
+              ['response_start', {}],
+              ['text_delta', { text: 'Der Antrag fordert **mehr Busverbindungen** auf dem Land.' }],
+              ['done', {}],
+            ]),
+          })
+      );
+      await chatFrageStellen(page);
+      await expect(page.getByText('mehr Busverbindungen')).toBeVisible();
+    },
+  },
+];
+
+test.describe('Barrierefreiheit: Zustände', () => {
+  test.beforeAll(() => {
+    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
+  });
+
+  for (const theme of THEMES) {
+    test.describe(modusName(theme), () => {
+      test.use({ colorScheme: theme });
+
+      for (const zustand of ZUSTAENDE) {
+        test(`${zustand.name} hat keine WCAG-2.2-AA-Verstöße`, async ({ page }) => {
+          await gotoAuthenticated(page, theme, zustand.route);
+          await zustand.herstellen(page);
+
+          const inhalt = page.locator(zustand.scope).first();
+          await expect(
+            inhalt,
+            `${zustand.name}: der Zustand ist nicht erschienen — axe würde eine
+leere Auswahl prüfen und null Verstöße melden.`
+          ).toBeVisible();
+          // Radix und Sonner blenden mit Opazität ein; währenddessen misst
+          // `color-contrast` Zwischenwerte.
+          await page.waitForTimeout(500);
+
+          const builder = wcagAxe(page).include(zustand.scope);
+          if (theme === 'dark' && zustand.dunkelBekannt?.length) {
+            builder.disableRules(zustand.dunkelBekannt);
+          }
+          const { violations } = await builder.analyze();
+          expect(
+            violations.map((v) => ({
+              rule: v.id,
+              impact: v.impact,
+              stellen: v.nodes.map((n) => n.target.join(' ')).slice(0, 5),
+              messwerte: v.nodes[0]?.failureSummary?.replace(/\s+/g, ' ').slice(0, 300),
+            }))
+          ).toEqual([]);
+        });
+      }
+    });
+  }
+});
+
+/**
+ * Die Nicht-gefunden-Seite (#6267). Sie steht nicht in `ROUTES`, weil
+ * `gotoAuthenticated()` eine 404 dort zu Recht als Fehler der Lane meldet; hier
+ * ist sie das Prüfobjekt, und der Riegel dreht sich um: ohne
+ * `.not-found-container` hätte die Prüfung eine andere Seite gemessen.
+ */
+test.describe('Barrierefreiheit: Nicht-gefunden-Seite', () => {
+  test.beforeAll(() => {
+    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
+  });
+
+  for (const theme of THEMES) {
+    test.describe(modusName(theme), () => {
+      test.use({ colorScheme: theme });
+
+      test('eine unbekannte Adresse hat keine WCAG-2.2-AA-Verstöße', async ({ page }) => {
+        await page.addInitScript((gewuenscht) => {
+          localStorage.setItem(
+            'themePreference',
+            JSON.stringify({ value: gewuenscht, timestamp: Date.now() })
+          );
+        }, theme);
+        await installApiFixtures(page);
+        await page.goto('/diese-seite-gibt-es-nicht', { waitUntil: 'load' });
+        await expect(page.locator('.not-found-container')).toBeVisible({ timeout: 20_000 });
+        await page.evaluate(() => document.fonts.ready);
+        expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(theme);
+        await page.waitForTimeout(500);
+
+        const { violations } = await wcagAxe(page).analyze();
+        expect(
+          violations.map((v) => ({
+            rule: v.id,
+            stellen: v.nodes.map((n) => n.target.join(' ')).slice(0, 5),
+            messwerte: v.nodes[0]?.failureSummary?.replace(/\s+/g, ' ').slice(0, 300),
+          }))
+        ).toEqual([]);
+      });
+    });
   }
 });
