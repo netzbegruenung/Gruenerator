@@ -5,14 +5,14 @@ sidebar_label: Barrierefreiheit
 laender: [de, at]
 sidebar_position: 6
 title: Barrierefreiheit
-description: 'Wie barrierefrei der Grünerator heute ist, einschließlich der Stellen, an denen er es noch nicht ist. Stand: 3. Dezember 2026.'
+description: 'Wie barrierefrei der Grünerator heute ist, einschließlich der Stellen, an denen er es noch nicht ist. Stand: 6. Dezember 2026.'
 ---
 
 # Barrierefreiheit
 
 Diese Seite sagt, wie barrierefrei der Grünerator heute ist — einschließlich der Stellen, an denen er es **noch nicht** ist. Eine geschönte Liste hilft niemandem: Wer auf eine Barriere stößt, die hier nicht steht, verliert Zeit mit der Frage, ob es an ihm liegt.
 
-**Stand: 3. Dezember 2026.**
+**Stand: 6. Dezember 2026.**
 
 ## Was wir anstreben
 
@@ -104,7 +104,10 @@ Hilfreich ist: welche Seite, was du tun wolltest, und womit du arbeitest (Browse
 
 **Selbstbewertung**, kein externer Test. Konkret:
 
-- **axe-core** über 12 Routen der Web-Oberfläche — die Einstiegsseiten der Hauptbereiche — sowie über die Plusmenü-Überlagerung in zwei Fensterbreiten, jede davon in hellem **und** dunklem Modus. Seit Dezember 2026 prüft derselbe Lauf auch, dass jede dieser Seiten genau einen Hauptbereich und eindeutig benannte Navigationsbereiche hat.
+- **axe-core** über 19 Routen der Web-Oberfläche, jede in hellem **und** dunklem Modus: die Einstiegsseiten der Hauptbereiche und seit Dezember 2026 auch Papierkorb, Briefing, ein Notebook, ein Explainable (eigene Ansicht und öffentlicher Link), ein Podcast, eine geteilte Datei und die Nicht-gefunden-Seite. Derselbe Lauf prüft, dass jede Seite genau einen Hauptbereich und eindeutig benannte Navigationsbereiche hat.
+- **Zustände statt nur Ladebilder** (seit Dezember 2026): ein offenes Menü, ein Bestätigungsdialog, ein Hinweis nach dem Löschen, ein Formular mit Feldfehlern, ein laufender und ein fertiger Upload, der Chat während und nach einer Antwort sowie alle sechzehn Bereiche der Einstellungen — ebenfalls hell und dunkel.
+- **Umbruch bei 320 px Breite** (WCAG 1.4.10) und **vergrößerte Text-, Zeilen- und Absatzabstände** (WCAG 1.4.12) über alle geprüften Routen: keine Seite darf dabei seitlich rollen.
+- Nicht automatisch geprüft sind die Editoren für Dokumente, Tabellen und Präsentationen sowie Boards mit Karten: sie laden ihren Inhalt über eine Live-Verbindung, die der Prüflauf nicht nachbildet.
 - **ESLint-Regelsätze** (`jsx-a11y` für das Web, `react-native-a11y` für die Mobil-App) laufen bei jeder Änderung mit.
 - **Komponententests** mit `axe` an den Stellen, an denen ARIA von Hand gesetzt wird, auch für den Canvas-Editor (Kontextleiste, Bereichs- und Auswahl-Leisten, Ebenen-Liste, Texteditor).
 - **Browser-Test des Canvas-Editors** (Playwright, axe und ein Tastatur-Durchlauf: Sprunglink, Ebenen, Text bearbeiten, Löschen, Rückgängig) am 26. Oktober 2026, Desktop und mobile Breite, heller Modus.
