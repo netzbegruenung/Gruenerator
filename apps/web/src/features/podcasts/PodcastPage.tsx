@@ -205,7 +205,7 @@ function Transcript({ podcast }: { podcast: PodcastDto }) {
       <ol className="mt-md flex flex-col gap-md">
         {podcast.script.turns.map((turn, i) => (
           <li key={i} className={turn.speaker === 'b' ? 'pl-md' : ''}>
-            <p className="text-xs font-semibold uppercase tracking-wide text-secondary-600">
+            <p className="text-xs font-semibold uppercase tracking-wide text-secondary-600 dark:text-secondary-400">
               {SPEAKER_LABEL[turn.speaker]}
             </p>
             <p className="mt-0.5 text-base leading-relaxed text-foreground">{turn.text}</p>
@@ -290,7 +290,7 @@ function PodcastBody() {
   return (
     <article>
       <header className="mb-lg">
-        <p className="flex items-center gap-xs text-sm font-medium text-secondary-600">
+        <p className="flex items-center gap-xs text-sm font-medium text-secondary-600 dark:text-secondary-400">
           <Headphones className="h-4 w-4" aria-hidden="true" />
           Podcast
         </p>

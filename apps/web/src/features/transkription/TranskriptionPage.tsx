@@ -470,7 +470,8 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
                         <div
                           className={cn(
                             'font-medium',
-                            selectedProtokollTyp === typ.value && 'text-primary-600'
+                            selectedProtokollTyp === typ.value &&
+                              'text-primary-600 dark:text-primary-400'
                           )}
                         >
                           {typ.label}

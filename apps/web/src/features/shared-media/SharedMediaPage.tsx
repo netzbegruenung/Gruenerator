@@ -414,7 +414,7 @@ const SharedMediaPage = () => {
                   message={`Melde dich an, um ${words.dieses} herunterzuladen.`}
                 />
               ) : downloadSuccess ? (
-                <div className="flex items-center gap-sm p-md bg-background rounded-sm text-secondary-600 border border-grey-200 dark:border-grey-700">
+                <div className="flex items-center gap-sm p-md bg-background rounded-sm text-secondary-600 dark:text-secondary-400 border border-grey-200 dark:border-grey-700">
                   <svg
                     className="shrink-0"
                     width="24"
@@ -471,7 +471,7 @@ const SharedMediaPage = () => {
                   href={buildUrl(words.toolPath)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-secondary-600 underline"
+                  className="text-secondary-600 dark:text-secondary-400 underline"
                 >
                   Grünerator
                 </a>{' '}

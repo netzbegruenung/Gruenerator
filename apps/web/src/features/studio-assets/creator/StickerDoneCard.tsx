@@ -35,7 +35,10 @@ export function StickerDoneCard({
         className
       )}
     >
-      <PiCheckCircle aria-hidden="true" className="size-12 text-primary-600" />
+      <PiCheckCircle
+        aria-hidden="true"
+        className="size-12 text-primary-600 dark:text-primary-400"
+      />
       {previewUrl ? (
         <img src={previewUrl} alt="" className="max-h-[240px] max-w-full object-contain" />
       ) : null}

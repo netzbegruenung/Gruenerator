@@ -234,7 +234,7 @@ function App() {
             <button
               type="button"
               onClick={() => setDialogOpen(true)}
-              className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700"
+              className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700"
             >
               Modal öffnen
             </button>

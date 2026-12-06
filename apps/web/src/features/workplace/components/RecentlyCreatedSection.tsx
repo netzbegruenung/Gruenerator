@@ -12,7 +12,9 @@ import {
 } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { Download, Share2, Trash2 } from 'lucide-react';
+
 import type React from 'react';
+
 import { memo, useCallback, useId, useState, lazy, Suspense } from 'react';
 import { PiStar, PiStarFill } from 'react-icons/pi';
 import { useNavigate } from 'react-router-dom';
@@ -263,7 +265,7 @@ const FavouriteMenuItem = memo(({ id }: { id: string }) => {
   const toggleFavourite = useSidebarFavouritesStore((s) => s.toggleFavourite);
   return (
     <DropdownMenuItem onClick={() => toggleFavourite(id)}>
-      {starred ? <PiStarFill className="text-primary-600" /> : <PiStar />}
+      {starred ? <PiStarFill className="text-primary-600 dark:text-primary-400" /> : <PiStar />}
       {starred ? 'Aus Favoriten entfernen' : 'Zu Favoriten'}
     </DropdownMenuItem>
   );

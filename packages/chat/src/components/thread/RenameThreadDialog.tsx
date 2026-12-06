@@ -75,7 +75,7 @@ export const RenameThreadDialog = memo(function RenameThreadDialog({
           <form onSubmit={(e) => void handleSubmit(e)}>
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <Pencil className="h-5 w-5 text-primary-600" aria-hidden />
+                <Pencil className="h-5 w-5 text-primary-600 dark:text-primary-400" aria-hidden />
                 <DialogPrimitive.Title className="text-lg font-semibold text-foreground">
                   Unterhaltung umbenennen
                 </DialogPrimitive.Title>
