@@ -39,11 +39,16 @@ export function GlobalBridges() {
   // chat's artifact panel the outer page already shows its own launcher.
   if (isEmbedded() || isInlineEmbed()) return null;
 
-  if (!isAuthenticated || feedbackButton === 'off') return null;
+  if (!isAuthenticated) return null;
 
+  // „Aus" hides only the floating button: the Support-Chat stays reachable from
+  // the settings and from a reply notification (`?support=1`).
   return (
     <Suspense fallback={null}>
-      <FeedbackWidget variant={feedbackButton} showLauncher={!onStartPage && !onWrapped} />
+      <FeedbackWidget
+        variant={feedbackButton === 'off' ? 'text' : feedbackButton}
+        showLauncher={feedbackButton !== 'off' && !onStartPage && !onWrapped}
+      />
     </Suspense>
   );
 }
