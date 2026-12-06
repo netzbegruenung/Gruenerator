@@ -55,7 +55,9 @@ export default defineConfig({
         url: 'http://localhost:3000',
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,
-        stdout: 'ignore',
+        // In CI sichtbar: dort zeigt nur diese Ausgabe, ob Vite Abhängigkeiten
+        // neu bündelt und offene Seiten neu lädt.
+        stdout: process.env.CI ? 'pipe' : 'ignore',
         stderr: 'pipe',
       },
 });
