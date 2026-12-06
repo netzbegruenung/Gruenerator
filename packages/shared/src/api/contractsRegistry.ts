@@ -9,6 +9,7 @@ import {
   adminContentSyncContract,
   adminReportsContract,
   adminStatsContract,
+  adminSupportContract,
   adminVorlagenContract,
   agentVisibilityContract,
   antragsgruenSitesContract,
@@ -90,6 +91,7 @@ import {
   speechContract,
   studioAssetsContract,
   subtitlerContract,
+  supportContract,
   tableRepairContract,
   templateInteractionsContract,
   texteContract,
@@ -118,6 +120,7 @@ export type ContractRegistryName =
   | 'adminContentSyncContract'
   | 'adminReportsContract'
   | 'adminStatsContract'
+  | 'adminSupportContract'
   | 'adminVorlagenContract'
   | 'agentVisibilityContract'
   | 'antragsgruenSitesContract'
@@ -199,6 +202,7 @@ export type ContractRegistryName =
   | 'speechContract'
   | 'studioAssetsContract'
   | 'subtitlerContract'
+  | 'supportContract'
   | 'tableRepairContract'
   | 'templateInteractionsContract'
   | 'texteContract'
@@ -223,6 +227,7 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   adminContentSyncContract,
   adminReportsContract,
   adminStatsContract,
+  adminSupportContract,
   adminVorlagenContract,
   agentVisibilityContract,
   antragsgruenSitesContract,
@@ -304,6 +309,7 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   speechContract,
   studioAssetsContract,
   subtitlerContract,
+  supportContract,
   tableRepairContract,
   templateInteractionsContract,
   texteContract,
