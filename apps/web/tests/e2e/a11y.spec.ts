@@ -30,8 +30,17 @@ import { createRequire } from 'node:module';
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Page } from '@playwright/test';
 import { type Spec } from 'axe-core';
+import * as decoding from 'lib0/decoding';
+import * as encoding from 'lib0/encoding';
+import * as syncProtocol from 'y-protocols/sync';
+import * as Y from 'yjs';
 
-import { FIXTURE_BOARD_ID, installApiFixtures } from './fixtures/apiFixtures.js';
+import {
+  FIXTURE_BOARD_ID,
+  KARTEN,
+  boardState,
+  installApiFixtures,
+} from './fixtures/apiFixtures.js';
 
 /**
  * Der Bypass, an dem diese Lane hängt, ist **rein clientseitig**:
@@ -185,14 +194,13 @@ const modusName = (theme: Theme): string => (theme === 'dark' ? 'dunkel' : 'hell
  */
 const KNOWN_VIOLATIONS: Record<string, string[]> = {
   // `/boards/:id` ist ohne Eintrag (`button-name` an den Spaltenmenüs und
-  // `color-contrast` an der Schnellleiste sind behoben). `nested-interactive`
-  // steht bewusst nicht dort: nicht, weil die
-  // Lane es widerlegt hätte — sie kann es gar nicht sehen: die Karten leben
-  // in einem Yjs-Dokument, das über Hocuspocus per WebSocket synchronisiert
-  // wird (`useBoardState`), und ohne diesen Server bleibt `isSynced` false.
-  // `page.route()` erreicht das nicht. Die Zusage für die Karten kommt
-  // deshalb aus den Komponententests neben der Komponente
-  // (`kanban.vitest.tsx`, `list.vitest.tsx`, mit Gegenprobe), nicht von hier.
+  // `color-contrast` an der Schnellleiste sind behoben). Die Routen-Prüfung
+  // sieht nur ein LEERES Board: die Karten leben in einem Yjs-Dokument, das
+  // über Hocuspocus per WebSocket synchronisiert wird (`useBoardState`), und
+  // ohne diesen Server bleibt `isSynced` false. Die Karten (`nested-interactive`
+  // u. a.) misst `Barrierefreiheit: Board mit Karten` weiter unten, mit einem
+  // Hocuspocus-Ersatz über `page.routeWebSocket()`. Die Komponententests
+  // (`kanban.vitest.tsx`, `list.vitest.tsx`) bleiben die Gegenprobe.
 };
 
 /**
@@ -1112,6 +1120,94 @@ test.describe('Barrierefreiheit: Nicht-gefunden-Seite', () => {
         await page.evaluate(() => document.fonts.ready);
         expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(theme);
         await page.waitForTimeout(500);
+
+        const { violations } = await wcagAxe(page).analyze();
+        expect(
+          violations.map((v) => ({
+            rule: v.id,
+            stellen: v.nodes.map((n) => n.target.join(' ')).slice(0, 5),
+            messwerte: v.nodes[0]?.failureSummary?.replace(/\s+/g, ' ').slice(0, 300),
+          }))
+        ).toEqual([]);
+      });
+    });
+  }
+});
+
+/**
+ * Ein Hocuspocus-Ersatz im Testprozess, eingehängt per `page.routeWebSocket()`.
+ *
+ * Ohne Server bleibt `isSynced` false, und die Lane misst ein leeres Board —
+ * grün, ohne eine Karte gesehen zu haben. Der Ersatz spricht gerade so viel
+ * vom Protokoll (`@hocuspocus/provider`: Dokumentname, Nachrichtentyp, dann
+ * Auth bzw. y-protocols/sync), dass der Client die Karten bekommt: Token
+ * quittieren, SyncStep1 mit SyncStep2 beantworten, Updates einspielen.
+ * Das Dokument hat dieselbe Gestalt, die `useBoardState` liest: drei
+ * Y.Arrays `fields`, `rows`, `views` mit den Objekten aus `boardState`.
+ */
+const HOCUSPOCUS_AUTH = 2;
+const HOCUSPOCUS_SYNC = 0;
+
+function boardDokument(): Y.Doc {
+  const doc = new Y.Doc();
+  doc.transact(() => {
+    doc.getArray('fields').push(boardState.fields);
+    doc.getArray('rows').push(boardState.rows);
+    doc.getArray('views').push(boardState.views);
+  });
+  return doc;
+}
+
+async function hocuspocusErsatz(page: Page, doc: Y.Doc): Promise<void> {
+  await page.routeWebSocket(/\/ws(\?.*)?$/, (ws) => {
+    ws.onMessage((nachricht) => {
+      const daten = typeof nachricht === 'string' ? Buffer.from(nachricht) : nachricht;
+      const decoder = decoding.createDecoder(new Uint8Array(daten));
+      const dokumentName = decoding.readVarString(decoder);
+      const typ = decoding.readVarUint(decoder);
+
+      if (typ === HOCUSPOCUS_AUTH) {
+        // Token (Untertyp 0) quittieren: Untertyp 2 = Authenticated + Scope.
+        const antwort = encoding.createEncoder();
+        encoding.writeVarString(antwort, dokumentName);
+        encoding.writeVarUint(antwort, HOCUSPOCUS_AUTH);
+        encoding.writeVarUint(antwort, 2);
+        encoding.writeVarString(antwort, 'read-write');
+        ws.send(Buffer.from(encoding.toUint8Array(antwort)));
+      } else if (typ === HOCUSPOCUS_SYNC) {
+        const antwort = encoding.createEncoder();
+        encoding.writeVarString(antwort, dokumentName);
+        encoding.writeVarUint(antwort, HOCUSPOCUS_SYNC);
+        const leer = encoding.length(antwort);
+        syncProtocol.readSyncMessage(decoder, antwort, doc, 'e2e');
+        if (encoding.length(antwort) > leer) ws.send(Buffer.from(encoding.toUint8Array(antwort)));
+      }
+      // Awareness (1) und alles Übrige braucht dieses Board nicht.
+    });
+  });
+}
+
+test.describe('Barrierefreiheit: Board mit Karten', () => {
+  test.beforeAll(() => {
+    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
+  });
+
+  for (const theme of THEMES) {
+    test.describe(modusName(theme), () => {
+      test.use({ colorScheme: theme });
+
+      test('das Kanban mit drei Karten hat keine WCAG-2.2-AA-Verstöße', async ({ page }) => {
+        await hocuspocusErsatz(page, boardDokument());
+        await gotoAuthenticated(page, theme, `/boards/${FIXTURE_BOARD_ID}`);
+
+        // Ohne diese Zusicherung wäre ein grüner Lauf wertlos: axe misst auf
+        // einem leeren Board nichts von dem, wofür dieser Block existiert.
+        for (const karte of KARTEN) {
+          await expect(
+            page.getByText(karte.titel).first(),
+            `Die Karte „${karte.titel}" fehlt — das Board wurde nicht synchronisiert.`
+          ).toBeVisible({ timeout: 15_000 });
+        }
 
         const { violations } = await wcagAxe(page).analyze();
         expect(
