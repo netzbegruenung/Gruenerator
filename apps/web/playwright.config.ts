@@ -30,6 +30,14 @@ export default defineConfig({
   // One worker locally (fewer surprises with dev server); several in CI.
   workers: process.env.CI ? 4 : 1,
 
+  // In CI one full app load against the Vite dev server already costs most of
+  // the default 30 s: run 47702782135 (06.12.2026) measured a median of 20.5 s
+  // and a p90 of 24.5 s per passing a11y test, each loading the app once. Every
+  // test that loads it twice (settings over /start, the sites gate) timed out
+  // in all three attempts while `page.goto` was still fetching modules — slow,
+  // not hung. Locally a load takes a few seconds, so 30 s stays the limit there.
+  timeout: process.env.CI ? 60_000 : 30_000,
+
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : [['list']],
 
   use: {
