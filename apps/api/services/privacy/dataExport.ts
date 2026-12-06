@@ -18,6 +18,8 @@ import {
   documents,
   profiles,
   sharedMedia,
+  supportChats,
+  supportMessages,
   userAgents,
   userTemplates,
   userTextForms,
@@ -71,6 +73,8 @@ export interface ExportData {
   shares: unknown;
   usage: unknown;
   media: unknown[];
+  /** The support chat; replies carry the team label, never an admin's identity. */
+  supportChat: { from: 'du' | 'support'; text: string; createdAt: string | null }[];
 }
 
 function json(value: unknown): string {
@@ -93,6 +97,7 @@ function readme(data: ExportData): string {
     '  geteilte-inhalte.json   Was du gerade per Link oder öffentlich teilst',
     '  nutzung.json            Deine Nutzung der KI-Modelle',
     `  medien-liste.json       Deine Mediathek als Liste (${data.media.length})`,
+    `  support-chat.json       Dein Chat mit dem Grünerator-Support (${data.supportChat.length})`,
     '',
     'Nicht enthalten:',
     '  Bilder, Videos, Audios und Dateien selbst. Du kannst sie einzeln in der',
@@ -114,6 +119,7 @@ export function buildExportZip(data: ExportData): Buffer {
     ['geteilte-inhalte.json', json(data.shares)],
     ['nutzung.json', json(data.usage)],
     ['medien-liste.json', json(data.media)],
+    ['support-chat.json', json(data.supportChat)],
   ];
   for (const chat of data.chats) {
     files.push([
@@ -284,6 +290,17 @@ export async function collectExportData(userId: string): Promise<ExportData> {
     .where(and(eq(sharedMedia.user_id, userId), notTrashed(sharedMedia)))
     .orderBy(desc(sharedMedia.created_at));
 
+  const support = await db
+    .select({
+      role: supportMessages.sender_role,
+      body: supportMessages.body,
+      created_at: supportMessages.created_at,
+    })
+    .from(supportMessages)
+    .innerJoin(supportChats, eq(supportChats.id, supportMessages.chat_id))
+    .where(eq(supportChats.user_id, userId))
+    .orderBy(asc(supportMessages.created_at));
+
   const [memories, shares, usage] = await Promise.all([
     memoryService.list(userId),
     listSharedContent(userId),
@@ -319,5 +336,10 @@ export async function collectExportData(userId: string): Promise<ExportData> {
     shares,
     usage,
     media,
+    supportChat: support.map((m) => ({
+      from: m.role === 'admin' ? ('support' as const) : ('du' as const),
+      text: m.body,
+      createdAt: toIsoOrNull(m.created_at),
+    })),
   };
 }
