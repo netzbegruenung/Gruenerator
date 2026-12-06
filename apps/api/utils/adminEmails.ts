@@ -11,3 +11,8 @@ export function isAdminByEmail(email: string | null | undefined): boolean {
   if (!email) return false;
   return adminEmailsSet.has(email.toLowerCase());
 }
+
+/** Every address in `ADMIN_EMAILS`, lower-cased. */
+export function adminEmailList(): string[] {
+  return [...adminEmailsSet];
+}
