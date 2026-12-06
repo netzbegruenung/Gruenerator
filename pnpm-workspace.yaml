@@ -29,7 +29,9 @@ minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
   # Editor alpha.22 (board pan performance, Movm/ggraphic#239) published 2026-12-01 21:30 UTC.
   # Inert from 2026-12-04 21:40 UTC, remove then.
-  - '@ggraphic/editor@0.1.0-alpha.22'
+  # Editor alpha.24 (Unsplash tab in the background replace picker, Movm/ggraphic#246) published 2026-12-06 UTC.
+  # Inert from 2026-12-09 18:00 UTC, remove then.
+  - '@ggraphic/editor@0.1.0-alpha.24'
   # GHSA-ghv9-86vm-4v8m (cross-spawn, critical, Windows only) fails the `pnpm audit`
   # gate in Guards on every PR; the floor below needs the fix release. cross-spawn
   # 7.1.2 published 2026-11-29 03:57 UTC by the same maintainer as 7.0.6.
