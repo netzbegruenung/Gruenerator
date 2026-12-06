@@ -477,7 +477,7 @@ const SettingsDialog = () => {
                   {group.label && (
                     <h3
                       id={`settings-nav-${group.key}`}
-                      className="m-0 px-2.5 pt-1.5 pb-1 text-xs font-normal text-foreground/65"
+                      className="m-0 px-2.5 pt-1.5 pb-1 text-xs font-normal text-muted-foreground"
                     >
                       {group.label}
                     </h3>
