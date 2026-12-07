@@ -80,7 +80,8 @@ const CopyButton = ({
       onClick={handleCopy}
       className={cn(
         'inline-flex items-center justify-center gap-2 px-5 py-2.5 border-none rounded-[5px] bg-secondary-600 text-white cursor-pointer text-base no-underline transition-all duration-200 hover:bg-secondary-700',
-        compact && 'p-2 w-9 h-9 rounded bg-transparent text-primary-600 border border-primary-600',
+        compact &&
+          'p-2 w-9 h-9 rounded bg-transparent text-primary-600 dark:text-primary-400 border border-primary-600',
         isCopied && compact && 'bg-primary-600 text-white',
         className
       )}

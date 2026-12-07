@@ -80,7 +80,7 @@ function UserMessageEditor({ initialText, onDone }: { initialText: string; onDon
         <button
           type="button"
           onClick={save}
-          className="rounded-lg bg-primary px-3 py-1 font-medium text-primary-foreground hover:bg-primary/90"
+          className="rounded-lg bg-primary-600 px-3 py-1 font-medium text-primary-foreground hover:bg-primary-600/90"
         >
           Senden
         </button>

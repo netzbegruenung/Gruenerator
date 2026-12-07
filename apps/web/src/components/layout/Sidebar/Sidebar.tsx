@@ -370,7 +370,7 @@ const Sidebar = ({ isDesktop = false, onNavigate, railHidden = false }: SidebarP
         >
           <img src="/images/logo-square.png" alt="Grünerator" className="w-8 h-8 shrink-0" />
           {isOpen && (
-            <span className="font-semibold text-base whitespace-nowrap text-primary-600">
+            <span className="font-semibold text-base whitespace-nowrap text-primary-600 dark:text-primary-400">
               Grünerator
             </span>
           )}
@@ -805,7 +805,7 @@ const SidebarFavourites = memo(function SidebarFavourites({
     <button
       type="button"
       className={cn(
-        'ml-auto shrink-0 text-primary-600 hover:text-red-500 transition-all p-0.5',
+        'ml-auto shrink-0 text-primary-600 dark:text-primary-400 hover:text-red-500 transition-all p-0.5',
         expanded ? 'opacity-100' : 'hidden'
       )}
       onClick={(e) => {

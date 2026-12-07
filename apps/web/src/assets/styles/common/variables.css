@@ -251,7 +251,7 @@
 
     /* Form Input Styles */
     --input-background: var(--grey-100);
-    --input-border: var(--border-subtle);
+    --input-border: 1px solid var(--grey-500);
     --input-border-focus: 2px solid var(--interactive-accent-color);
     --input-border-error: 2px solid var(--error-red);
     --input-text-color: var(--font-color);

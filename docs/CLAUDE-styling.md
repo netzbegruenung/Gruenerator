@@ -34,19 +34,20 @@ Use for all new code. Import `cn()` from `@/utils/cn` for conditional classes.
 - **Color architecture**: Values in `variables.css` as `-val` CSS vars with light/dark pairs. `@theme` in `index.css` is a pure mapping layer. Never hardcode hex in `@theme`.
 - **`@layer` order**: `base < legacy < components < utilities`. Package CSS with `:root` defaults → `layer(legacy)`, not `layer(components)`.
 - **`dark:` variant**: Configured via `@custom-variant dark` in `index.css`. For gradients, always add `dark:from-*` explicitly.
+- **Text colours must pass 4.5:1 in both modes.** Only `grey-400`/`grey-500` switch with the theme; every other grey step and the dark greens are fixed. Muted text → `text-muted-foreground`. `text-primary-600/700/800` → add `dark:text-primary-400`; `text-secondary-600/700` → `dark:text-secondary-400`. Solid primary surfaces with white text → `bg-primary-600` (dark `bg-primary` is #52907A, 3.73:1 with white). `node scripts/check-text-contrast.mjs` (CI) blocks new violations; details in `docs/CLAUDE-a11y.md`.
 
 ## CSS Variable Names — Do NOT Invent
 
 | Wrong (undefined)       | Correct (defined)                                      |
 |-------------------------|--------------------------------------------------------|
 | `--text-primary`        | `--font-color` or `text-foreground`                    |
-| `--text-tertiary`       | `--font-color-muted` or `text-grey-400`                |
+| `--text-tertiary`       | `--font-color-muted` or `text-muted-foreground`        |
 | `--border-default/color`| `--border-subtle` / `--card-border` or Tailwind border tokens |
 | `--border-radius*`      | Use `rounded-lg` directly                              |
 | `--background-hover`    | `--hover-color-alt` or `bg-hover-alt`                  |
 | `--background-active/subtle` | Use `bg-grey-100 dark:bg-grey-800`                |
 | `--bg-color`            | `--background-color` or `bg-background`                |
-| `--primary-color`       | `--primary-600` or `text-primary-600`                  |
+| `--primary-color`       | `--primary-600` or `text-primary-600 dark:text-primary-400` |
 
 Prefer Tailwind utilities over `var(--)`. Only use variables confirmed in `variables.css`.
 

@@ -28,7 +28,7 @@ export const pillInactive = cn(
 );
 
 export const pillActive = cn(
-  'border-primary-500 bg-primary-500/10 text-primary-700',
+  'border-primary-500 bg-primary-500/10 text-primary-700 dark:text-primary-400',
   'dark:border-primary-400 dark:bg-primary-400/10 dark:text-primary-300',
   'hover:bg-primary-500/15 dark:hover:bg-primary-400/15'
 );

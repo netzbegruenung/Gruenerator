@@ -418,7 +418,7 @@ export function CloudFileBrowser({
                   href={wolkeConnectUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-1 inline-flex items-center rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-white hover:bg-primary/90"
+                  className="mt-1 inline-flex items-center rounded-md bg-primary-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-600/90"
                   onMouseDown={(e) => e.stopPropagation()}
                 >
                   Wolke verbinden
@@ -493,7 +493,7 @@ export function CloudFileBrowser({
                 e.preventDefault();
                 handleConfirm();
               }}
-              className="rounded-md bg-primary px-3 py-1 text-xs font-medium text-white hover:bg-primary/90 disabled:opacity-50"
+              className="rounded-md bg-primary-600 px-3 py-1 text-xs font-medium text-white hover:bg-primary-600/90 disabled:opacity-50"
             >
               Hinzufügen
             </button>
