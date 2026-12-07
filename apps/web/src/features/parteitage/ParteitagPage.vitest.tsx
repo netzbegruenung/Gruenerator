@@ -224,6 +224,37 @@ describe('ParteitagPage', () => {
       play.mockRestore();
     });
 
+    it('opens the editor where the video stands', async () => {
+      const play = vi
+        .spyOn(HTMLMediaElement.prototype, 'play')
+        .mockImplementation(() => Promise.resolve());
+      const w = (word: string, start: number) => ({ word, start, end: start + 0.4 });
+      server.use(
+        http.get(`${BASE}/essen-2026`, () => HttpResponse.json(detail)),
+        http.get(`${BASE}/reden/s1`, () =>
+          HttpResponse.json({
+            ...detail.speeches[0],
+            transcript: 'egal',
+            words: [w('Liebe', 0), w('Freunde.', 0.5), w('Wir', 5), w('kämpfen.', 5.5)],
+          })
+        )
+      );
+      const { user } = renderPage();
+      await user.click(await screen.findByRole('button', { name: /Anna Muster/ }));
+      const dialog = await screen.findByRole('dialog');
+      await user.click(await within(dialog).findByRole('button', { name: 'Ab 0:05 abspielen' }));
+      await user.click(within(dialog).getByRole('button', { name: 'Bearbeiten' }));
+      expect(await screen.findByRole('menuitem', { name: 'Im Editor schneiden' })).toHaveAttribute(
+        'href',
+        '/studio/videoeditor?parteitagRede=s1&ab=5'
+      );
+      expect(screen.getByRole('menuitem', { name: 'Nur untertiteln' })).toHaveAttribute(
+        'href',
+        '/studio/video?parteitagRede=s1'
+      );
+      play.mockRestore();
+    });
+
     it('hero shows the date range, the report and source links', async () => {
       server.use(
         http.get(`${BASE}/essen-2026`, () =>

@@ -63,6 +63,9 @@ function SpeechDetailBody({ speech }: { speech: ConventionSpeechPublic }) {
   const downloadUrl = `${speech.reelUrl}${speech.reelUrl.includes('?') ? '&' : '?'}download=1`;
   const id = encodeURIComponent(speech.id);
   const keywords = speechKeywords(speech.analysis.signatur);
+  // Where the video stood when the menu opened: the editor starts there.
+  const [editorStart, setEditorStart] = useState(0);
+  const editorAb = editorStart >= 1 ? `&ab=${Math.round(editorStart * 10) / 10}` : '';
 
   const seek = (seconds: number) => {
     const video = videoRef.current;
@@ -112,7 +115,11 @@ function SpeechDetailBody({ speech }: { speech: ConventionSpeechPublic }) {
             </p>
           ) : null}
           <div className="flex flex-wrap items-center gap-sm">
-            <DropdownMenu>
+            <DropdownMenu
+              onOpenChange={(open) => {
+                if (open) setEditorStart(videoRef.current?.currentTime ?? 0);
+              }}
+            >
               <DropdownMenuTrigger asChild>
                 <Button variant="brand" size="brand-sm" className="h-10">
                   <HiOutlinePencilSquare aria-hidden="true" />
@@ -122,7 +129,7 @@ function SpeechDetailBody({ speech }: { speech: ConventionSpeechPublic }) {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
                 <DropdownMenuItem asChild>
-                  <Link to={`/studio/videoeditor?parteitagRede=${id}`}>
+                  <Link to={`/studio/videoeditor?parteitagRede=${id}${editorAb}`}>
                     <HiOutlineFilm aria-hidden="true" />
                     Im Editor schneiden
                   </Link>
