@@ -19,3 +19,22 @@ export function getDevBypassUserId(): string | null {
     return null;
   }
 }
+
+/**
+ * Admin flag for the bypass user. The a11y lane needs it for the admin-only
+ * tools (`/wrapped`, see `adminToolsGate`); every other run keeps a normal user.
+ * Set `sessionStorage['gr.devBypassAdmin'] = 'true'` before the app boots.
+ * Same guards as {@link getDevBypassUserId}.
+ */
+export const DEV_BYPASS_ADMIN_STORAGE_KEY = 'gr.devBypassAdmin';
+
+export function getDevBypassAdmin(): boolean {
+  if (import.meta.env.VITE_E2E_AUTH_BYPASS !== 'true') return false;
+  if (typeof window === 'undefined') return false;
+  if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname)) return false;
+  try {
+    return window.sessionStorage.getItem(DEV_BYPASS_ADMIN_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}

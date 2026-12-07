@@ -1,7 +1,7 @@
 import { MessagePrimitive, useAui, useAuiState } from '@assistant-ui/react-native';
 import { parseMentionTokens } from '@gruenerator/shared/utils';
 import { Fragment, memo, useCallback, type ReactNode } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet, type AccessibilityActionEvent } from 'react-native';
 
 import { useTheme } from '../../../hooks/useTheme';
 import { spacing } from '../../../theme';
@@ -65,7 +65,15 @@ export const UserMessage = memo(function UserMessage() {
           onLongPress={handleLongPress}
           delayLongPress={350}
           testID="chat-message-edit"
-          {...(mayEdit && { accessibilityLabel: 'Nachricht bearbeiten' })}
+          // No accessibilityLabel here: it replaced the bubble's text, so VoiceOver read
+          // "Nachricht bearbeiten" instead of what the person wrote (#6271). Editing is a
+          // custom action on the bubble, next to its text.
+          {...(mayEdit && {
+            accessibilityActions: [{ name: 'edit', label: 'Nachricht bearbeiten' }],
+            onAccessibilityAction: (e: AccessibilityActionEvent) => {
+              if (e.nativeEvent.actionName === 'edit') handleLongPress();
+            },
+          })}
           style={({ pressed }) => [
             messageLayout.userBubble,
             accent && { backgroundColor: accent },
