@@ -1,7 +1,7 @@
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { Route, Routes } from 'react-router-dom';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../test/msw-server';
@@ -73,13 +73,21 @@ const detail = {
   speeches: [speech('s1', 'Anna', 1), speech('s2', 'Ben', 2, { resultPercent: null })],
 };
 
-function renderPage() {
+function LocationProbe() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="location">{pathname + search}</output>;
+}
+
+function renderPage(route = '/parteitage/essen-2026') {
   return renderWithProviders(
-    <Routes>
-      <Route path="/parteitage/:slug" element={<ParteitagPage />} />
-      <Route path="/parteitage" element={<p>Parteitage-Liste</p>} />
-    </Routes>,
-    { route: '/parteitage/essen-2026' }
+    <>
+      <Routes>
+        <Route path="/parteitage/:slug" element={<ParteitagPage />} />
+        <Route path="/parteitage" element={<p>Parteitage-Liste</p>} />
+      </Routes>
+      <LocationProbe />
+    </>,
+    { route }
   );
 }
 
@@ -282,6 +290,38 @@ describe('ParteitagPage', () => {
       expect(screen.queryByText('Kampfkandidatur')).not.toBeInTheDocument();
       expect(screen.queryByText(/%/)).not.toBeInTheDocument();
       expect(screen.queryByRole('link', { name: /In Editor laden/ })).not.toBeInTheDocument();
+    });
+
+    it('opening a speech puts its slug in the url and closing removes it', async () => {
+      const { user } = open();
+      await user.click(await screen.findByRole('button', { name: /Anna Muster/ }));
+      await screen.findByRole('dialog');
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/parteitage/essen-2026?rede=rede-s1'
+      );
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/parteitage\/essen-2026$/);
+    });
+
+    it('a shared link opens the speech and closing stays on the page', async () => {
+      server.use(http.get(`${BASE}/essen-2026`, () => HttpResponse.json(detail)));
+      const { user } = renderPage('/parteitage/essen-2026?rede=rede-s2');
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByRole('heading', { name: 'Ben Muster' })).toBeInTheDocument();
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/parteitage\/essen-2026$/);
+    });
+
+    it('an unknown rede param is dropped', async () => {
+      server.use(http.get(`${BASE}/essen-2026`, () => HttpResponse.json(detail)));
+      renderPage('/parteitage/essen-2026?rede=gibt-es-nicht');
+      await screen.findByText(/Anna Muster/);
+      await waitFor(() =>
+        expect(screen.getByTestId('location')).toHaveTextContent(/^\/parteitage\/essen-2026$/)
+      );
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
     it('video carries a German captions track', async () => {
