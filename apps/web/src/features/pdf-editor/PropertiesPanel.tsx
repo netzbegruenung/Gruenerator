@@ -2,6 +2,7 @@ import { type PdfItem } from '@gruenerator/contracts';
 import { Button } from '@gruenerator/ui';
 import { useState } from 'react';
 
+import { GeometryInput } from './GeometryInput';
 import { itemBounds } from './itemBounds';
 import { duplicateItem, moveItemZ, removeItem, translateItem, updateItem } from './mutations/items';
 import { MIN_SIZE } from './OverlayLayer';
@@ -74,64 +75,6 @@ function FontSizeInput({
       }}
       className="w-16"
     />
-  );
-}
-
-/**
- * Typed alternative to dragging and corner handles (WCAG 2.5.7): the same `updateItem` writes
- * the drag does. Values are PDF points, applied on blur or Enter like the font size.
- */
-function GeometryInput({
-  label,
-  value,
-  min,
-  disabled,
-  onCommit,
-}: {
-  label: string;
-  value: number;
-  min: number | null;
-  disabled: boolean;
-  onCommit: (value: number) => void;
-}) {
-  const shown = String(Math.round(value * 100) / 100);
-  const [draft, setDraft] = useState(shown);
-  const [seen, setSeen] = useState(shown);
-  if (seen !== shown) {
-    setSeen(shown);
-    setDraft(shown);
-  }
-  const commit = () => {
-    const n = Number(draft);
-    if (draft.trim() === '' || !Number.isFinite(n)) {
-      setDraft(shown);
-      return;
-    }
-    const next = min === null ? n : Math.max(min, n);
-    setDraft(String(Math.round(next * 100) / 100));
-    if (next !== value) onCommit(next);
-  };
-  return (
-    <label className="flex items-center gap-xs text-sm">
-      <span className="w-14">{label}</span>
-      <input
-        type="number"
-        aria-label={`${label} in Punkt`}
-        min={min ?? undefined}
-        step={1}
-        disabled={disabled}
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') commit();
-        }}
-        className="w-20"
-      />
-      <span aria-hidden="true" className="text-muted-foreground">
-        pt
-      </span>
-    </label>
   );
 }
 
