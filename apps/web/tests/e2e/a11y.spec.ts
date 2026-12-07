@@ -32,6 +32,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { type Spec } from 'axe-core';
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
+import * as awarenessProtocol from 'y-protocols/awareness';
 import * as syncProtocol from 'y-protocols/sync';
 import * as Y from 'yjs';
 
@@ -39,8 +40,10 @@ import {
   FIXTURE_BOARD_ID,
   KARTEN,
   OFFICE_EDITOREN,
+  PDF_FIXTURE_ID,
   boardState,
   installApiFixtures,
+  pdfEdits,
 } from './fixtures/apiFixtures.js';
 
 /**
@@ -1189,13 +1192,29 @@ function boardDokument(): Y.Doc {
   return doc;
 }
 
-async function hocuspocusErsatz(page: Page, doc: Y.Doc): Promise<void> {
+/**
+ * Ein zweiter Mensch im Dokument: `person(...)` meldet über das Awareness-
+ * Protokoll (Nachrichtentyp 1) einen Client mit Namen und Farbe, optional mit
+ * Cursor (relative Yjs-Positionen im Dokument des Ersatzes).
+ */
+interface Mitleser {
+  person(
+    name: string,
+    farbe: string,
+    cursor?: { anchor: Y.RelativePosition; head: Y.RelativePosition }
+  ): void;
+}
+
+async function hocuspocusErsatz(page: Page, doc: Y.Doc): Promise<Mitleser> {
+  let verbindung: { name: string; senden: (daten: Buffer) => void } | null = null;
+  let naechsteClientId = 900_001;
   await page.routeWebSocket(/\/ws(\?.*)?$/, (ws) => {
     ws.onMessage((nachricht) => {
       const daten = typeof nachricht === 'string' ? Buffer.from(nachricht) : nachricht;
       const decoder = decoding.createDecoder(new Uint8Array(daten));
       const dokumentName = decoding.readVarString(decoder);
       const typ = decoding.readVarUint(decoder);
+      verbindung ??= { name: dokumentName, senden: (daten) => ws.send(daten) };
 
       if (typ === HOCUSPOCUS_AUTH) {
         // Token (Untertyp 0) quittieren: Untertyp 2 = Authenticated + Scope.
@@ -1216,6 +1235,26 @@ async function hocuspocusErsatz(page: Page, doc: Y.Doc): Promise<void> {
       // Awareness (1) und alles Übrige braucht dieses Board nicht.
     });
   });
+  return {
+    person(name, farbe, cursor) {
+      if (!verbindung) throw new Error('Noch keine Verbindung: erst die Seite öffnen.');
+      const doc2 = new Y.Doc();
+      doc2.clientID = naechsteClientId++;
+      const awareness = new awarenessProtocol.Awareness(doc2);
+      awareness.setLocalState({
+        user: { id: `mit-${doc2.clientID}`, name, color: farbe },
+        ...(cursor ? { cursor } : {}),
+      });
+      const antwort = encoding.createEncoder();
+      encoding.writeVarString(antwort, verbindung.name);
+      encoding.writeVarUint(antwort, 1);
+      encoding.writeVarUint8Array(
+        antwort,
+        awarenessProtocol.encodeAwarenessUpdate(awareness, [doc2.clientID])
+      );
+      verbindung.senden(Buffer.from(encoding.toUint8Array(antwort)));
+    },
+  };
 }
 
 test.describe('Barrierefreiheit: Board mit Karten', () => {
@@ -1264,7 +1303,24 @@ const EDITOR_BEREIT: Record<string, (page: Page) => ReturnType<Page['locator']>>
   blank: (page) => page.locator('[contenteditable="true"]').first(),
   sheets: (page) => page.getByText('Tabelle1').first(),
   presentations: (page) => page.getByRole('button', { name: 'Präsentieren' }),
+  pdf: (page) => page.getByRole('group', { name: 'Seite 2 von 2' }).first(),
 };
+
+/** Leer für Text, Tabelle, Folien (sie legen ihren Grundzustand selbst an); das PDF braucht Seiten. */
+function officeYDoc(subtype: string): Y.Doc {
+  const doc = new Y.Doc();
+  if (subtype !== 'pdf') return doc;
+  // Gestalt von `seedPdfYdoc` (@gruenerator/contracts/pdfEditorYdoc, dort `PDF_YDOC_KEYS`):
+  // das Paket ist im Playwright-Prozess nicht ohne Build ladbar.
+  const eintrag = (wert: object) => new Y.Map<unknown>(Object.entries(wert));
+  doc.transact(() => {
+    doc.getMap('pdfMeta').set('v', 1);
+    doc.getArray('pdfPages').push(pdfEdits.pages.map(eintrag));
+    doc.getArray('pdfItems').push(pdfEdits.items.map(eintrag));
+    doc.getArray('pdfFields').push(pdfEdits.fields.map(eintrag));
+  });
+  return doc;
+}
 
 test.describe('Barrierefreiheit: Office-Editoren', () => {
   test.beforeAll(() => {
@@ -1279,7 +1335,7 @@ test.describe('Barrierefreiheit: Office-Editoren', () => {
         test(`${dokument.title} (${dokument.document_subtype}) hat keine WCAG-2.2-AA-Verstöße`, async ({
           page,
         }) => {
-          await hocuspocusErsatz(page, new Y.Doc());
+          await hocuspocusErsatz(page, officeYDoc(dokument.document_subtype));
           await gotoAuthenticated(page, theme, `/office/${dokument.id}`);
 
           const bereit = EDITOR_BEREIT[dokument.document_subtype];
@@ -1315,7 +1371,7 @@ test.describe('Barrierefreiheit: Office-Editoren', () => {
   // „Vergrößern“, Zoom-Regler und Blattmenü (#6270).
   for (const dokument of OFFICE_EDITOREN) {
     test(`${dokument.title}: der Support-Button verdeckt kein Bedienelement`, async ({ page }) => {
-      await hocuspocusErsatz(page, new Y.Doc());
+      await hocuspocusErsatz(page, officeYDoc(dokument.document_subtype));
       await gotoAuthenticated(page, 'light', `/office/${dokument.id}`);
       const bereit = EDITOR_BEREIT[dokument.document_subtype];
       if (!bereit) throw new Error(`Kein Bereitschaftszeichen für ${dokument.document_subtype}`);
@@ -1383,6 +1439,17 @@ test.describe('Barrierefreiheit: Office-Editoren', () => {
     await page.keyboard.press('ArrowDown');
     await expect(polite).toHaveText('A2, leer');
 
+    // Formel und Bereich: von A2 aus A2=1, A3=2, A4=SUM(A1:A2). Der Formeltext
+    // wird mitgesprochen, Umschalt+Pfeil sagt den markierten Bereich an.
+    await page.keyboard.type('1\n2\n=SUM(A1:A2)\n');
+    // Das Ergebnis rechnet Univer asynchron; davor liest die Zelle „leer".
+    await page.waitForTimeout(500);
+    await page.keyboard.press('ArrowUp');
+    await expect(polite).toHaveText('A4, 1, Formel =SUM(A1:A2)');
+    await page.keyboard.press('Shift+ArrowUp');
+    await expect(polite).toHaveText('A3 bis A4 markiert, A4, 1, Formel =SUM(A1:A2)');
+    await page.keyboard.press('ArrowDown');
+
     await page.keyboard.press('Escape');
     await expect(zellbezug).toBeFocused();
 
@@ -1393,4 +1460,199 @@ test.describe('Barrierefreiheit: Office-Editoren', () => {
     await page.keyboard.press('F6');
     await expect(zellbezug).toBeFocused();
   });
+});
+
+/**
+ * PDF-Editor im Browser (#6270): vorher nur jsdom. Tab-Reihenfolge von oben,
+ * jeder Stopp hat Rolle und Namen, und unter 768 px bleibt das Umsortieren der
+ * Seiten ohne Ziehen erreichbar (die Leiste ist dort `hidden`).
+ */
+test.describe('Barrierefreiheit: PDF-Editor', () => {
+  test.beforeAll(() => {
+    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
+  });
+
+  async function oeffnePdf(page: Page): Promise<void> {
+    await hocuspocusErsatz(page, officeYDoc('pdf'));
+    await gotoAuthenticated(page, 'light', `/office/${PDF_FIXTURE_ID}`);
+    await expect(EDITOR_BEREIT.pdf!(page)).toBeVisible({ timeout: 20_000 });
+  }
+
+  test('Tab geht ohne Falle durch alle Stopps, jeder hat einen Namen', async ({ page }) => {
+    await oeffnePdf(page);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    const stopps: { name: string; unbenannt: boolean }[] = [];
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press('Tab');
+      stopps.push(
+        await page.evaluate(() => {
+          const e = document.activeElement as HTMLElement | null;
+          if (!e || e === document.body) return { name: 'BODY', unbenannt: false };
+          // Nur im Dev-Server: der Knopf der TanStack-Devtools.
+          const name =
+            e.getAttribute('aria-label') ||
+            (e as HTMLInputElement).labels?.[0]?.textContent?.trim() ||
+            e.textContent?.trim() ||
+            '';
+          return { name: name || e.tagName, unbenannt: !name };
+        })
+      );
+    }
+    expect(stopps.filter((s) => s.unbenannt)).toEqual([]);
+    const namen = stopps.map((s) => s.name);
+    // Die Reihenfolge wiederholt sich: ein Ausgang existiert, nichts hält den Fokus fest.
+    expect(namen.filter((n) => n === 'Zurück').length).toBeGreaterThan(1);
+    expect(namen).toEqual(expect.arrayContaining(['Zu Seite 1', 'Zu Seite 2', 'Vergrößern']));
+  });
+
+  test.describe('unter 768 px', () => {
+    test.use({ viewport: { width: 375, height: 812 } });
+
+    test('Seiten lassen sich ohne Ziehen und ohne Dauerleiste umsortieren', async ({ page }) => {
+      await oeffnePdf(page);
+      const leiste = page.getByRole('navigation', { name: 'Seiten' });
+      await expect(leiste).toBeHidden();
+
+      const oeffnen = page.getByRole('button', { name: 'Seiten', exact: true });
+      await oeffnen.click();
+      await expect(leiste).toBeVisible();
+
+      const polite = page.locator('[data-announcer="polite"]');
+      await leiste
+        .getByRole('group', { name: 'Seite 1' })
+        .getByRole('button', { name: 'Nach unten' })
+        .click();
+      await expect(polite).toHaveText('Seite 1 verschoben, jetzt Seite 2 von 2.');
+
+      await page.keyboard.press('Escape');
+      await expect(leiste).toBeHidden();
+      await expect(oeffnen).toBeFocused();
+    });
+  });
+});
+
+/**
+ * Ein zweiter Mensch im Text-Editor (#6270): Avatar in der Kopfzeile und Cursor
+ * mit Namensschild im Text. Gemessen wurden vorher nur einzelne Sitzungen, in
+ * denen beides nicht erscheint. Der Avatar trug nur den Anfangsbuchstaben, das
+ * Namensschild stand mitten im Absatz und wurde mitgelesen.
+ */
+test('Dokument: Mitbearbeitende haben einen Namen, das Cursor-Schild stört den Text nicht', async ({
+  page,
+}) => {
+  test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
+  const doc = new Y.Doc();
+  const mit = await hocuspocusErsatz(page, doc);
+  const dokument = OFFICE_EDITOREN.find((d) => d.document_subtype === 'blank');
+  if (!dokument) throw new Error('Kein Text-Dokument in den Fixtures');
+  await gotoAuthenticated(page, 'light', `/office/${dokument.id}`);
+  const editor = page.getByRole('textbox', { name: 'Dokumentinhalt' });
+  await expect(editor).toBeVisible({ timeout: 20_000 });
+  await editor.click();
+  await page.keyboard.type('Hallo Welt');
+  await expect(async () => {
+    expect(doc.getXmlFragment('document-store').toString()).toContain('Hallo Welt');
+  }).toPass();
+
+  const absatz = doc.getXmlFragment('document-store').get(0) as Y.XmlElement;
+  const text = (absatz.get(0) as Y.XmlElement).get(0) as Y.XmlText;
+  mit.person('Anna Beispiel', '#ff8800', {
+    anchor: Y.createRelativePositionFromTypeIndex(text, 2),
+    head: Y.createRelativePositionFromTypeIndex(text, 5),
+  });
+
+  await expect(page.locator('.bn-collaboration-cursor__label')).toHaveText('Anna Beispiel');
+  await expect(page.getByRole('img', { name: 'Anna Beispiel' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Gerade im Dokument' })).toBeVisible();
+  await expect(editor).toHaveAccessibleName('Dokumentinhalt');
+  // Das Schild liegt im Text, ist aber für Screenreader versteckt.
+  expect(await editor.ariaSnapshot()).not.toContain('Anna Beispiel');
+  const { violations } = await wcagAxe(page).analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+});
+
+/**
+ * WCAG 2.4.11 (Fokus nicht verdeckt): Tab durch eine Seite, und bei jedem
+ * Stopp prüfen, ob etwas anderes als das Element selbst (oder seine Vorfahren
+ * und Nachfahren) an dessen Mittelpunkt oben liegt. Dort liegen feste Leisten
+ * (Kopfzeile, Chat-Eingabe, Support-Knopf), die ein beim Tab gescrolltes
+ * Element zudecken können. Gezählt wird der Mittelpunkt: ein Stopp, der nur am
+ * Rand berührt wird, ist nicht „verdeckt“ im Sinn des Kriteriums.
+ */
+async function verdeckteFokusStopps(
+  page: Page,
+  schritte: number
+): Promise<{ stopp: string; verdeckt: string }[]> {
+  const befunde: { stopp: string; verdeckt: string }[] = [];
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  for (let i = 0; i < schritte; i++) {
+    await page.keyboard.press('Tab');
+    await page.waitForTimeout(60);
+    const befund = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) return null;
+      // Nur im Dev-Server: der Knopf der TanStack-Devtools.
+      if (el.closest('.tsqd-parent-container, [aria-label^="Open Tanstack"]')) return null;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) return null;
+      const x = Math.min(Math.max(r.left + r.width / 2, 0), innerWidth - 1);
+      const y = Math.min(Math.max(r.top + r.height / 2, 0), innerHeight - 1);
+      const name = `${el.tagName} ${el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 30) ?? ''}`;
+      const oben = document.elementsFromPoint(x, y).find((e) => {
+        const style = getComputedStyle(e);
+        // Dev-Server: die TanStack-Devtools liegen unten rechts über allem.
+        if (e.closest('.tsqd-parent-container, .tsqd-open-btn-container')) return false;
+        return style.pointerEvents !== 'none' && style.visibility !== 'hidden';
+      });
+      if (!oben || oben === el || el.contains(oben) || oben.contains(el)) return null;
+      return {
+        stopp: name,
+        verdeckt: `${oben.tagName} in ${oben.closest('button,a,[role],[class]')?.outerHTML.slice(0, 200)} || FOCUS ${el.outerHTML.slice(0, 200)}`,
+      };
+    });
+    if (befund) befunde.push(befund);
+  }
+  return befunde;
+}
+
+test.describe('Barrierefreiheit: Fokus nicht verdeckt (2.4.11)', () => {
+  test.beforeAll(() => {
+    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
+  });
+
+  const FORMATE = [
+    { name: 'Desktop', viewport: { width: 1400, height: 900 } },
+    { name: 'Handy', viewport: { width: 375, height: 812 } },
+  ] as const;
+  const TEXT_DOKUMENT = '/office/22222222-2222-4222-8222-222222222222';
+
+  for (const format of FORMATE) {
+    test.describe(format.name, () => {
+      test.use({ viewport: format.viewport });
+
+      for (const route of ['/chat', TEXT_DOKUMENT]) {
+        test(`${route.startsWith('/office') ? 'Text-Editor' : route}: kein Tab-Stopp liegt unter einer festen Leiste`, async ({
+          page,
+        }) => {
+          await hocuspocusErsatz(page, new Y.Doc());
+          await gotoAuthenticated(page, 'light', route);
+          if (route === TEXT_DOKUMENT) {
+            await expect(EDITOR_BEREIT.blank!(page)).toBeVisible({ timeout: 20_000 });
+          }
+          expect(await verdeckteFokusStopps(page, 40)).toEqual([]);
+        });
+      }
+
+      test('Einstellungen: kein Tab-Stopp liegt unter einer festen Leiste', async ({ page }) => {
+        await gotoAuthenticated(page, 'light', '/start');
+        await page.evaluate(() => {
+          window.history.pushState({}, '', '/settings/allgemein');
+          window.dispatchEvent(new PopStateEvent('popstate'));
+        });
+        await expect(page.locator('[role="dialog"]')).toBeVisible({ timeout: 15_000 });
+        await page.waitForTimeout(1000);
+        expect(await verdeckteFokusStopps(page, 40)).toEqual([]);
+      });
+    });
+  }
 });
