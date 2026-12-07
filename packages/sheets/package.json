@@ -34,7 +34,7 @@
     "@univerjs/preset-sheets-thread-comment": "1.6.2",
     "@univerjs/presets": "1.6.2",
     "@univerjs/sheets-crosshair-highlight": "1.6.2",
-    "recharts": "3.11.2",
+    "recharts": "3.11.3",
     "yjs": "^13.6.33"
   },
   "devDependencies": {
