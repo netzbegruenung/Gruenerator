@@ -30,6 +30,7 @@ import {
   SheetContent,
   SheetTitle,
   StatusBanner,
+  useAnnouncement,
   useIsMobile,
 } from '@gruenerator/ui';
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
@@ -214,6 +215,12 @@ const GroupInfoSection = memo(
     const regenerateJoinToken = useRegenerateJoinToken(groupId);
     // Erster Klick fragt nach, zweiter erneuert: der alte Link wird ungültig.
     const [confirmRenewLink, setConfirmRenewLink] = useState(false);
+    useAnnouncement(
+      confirmRenewLink
+        ? 'Der bisherige Link wird ungültig, auch in schon verschickten Einladungen.'
+        : '',
+      'polite'
+    );
     const renewJoinLink = useCallback(() => {
       regenerateJoinToken.mutate(undefined, {
         onSuccess: () => {
@@ -1084,7 +1091,7 @@ const GroupInfoSection = memo(
                     )}
                   </div>
                   {confirmRenewLink && (
-                    <span role="status" className="text-xs text-grey-500">
+                    <span className="text-xs text-grey-500">
                       Der bisherige Link wird ungültig, auch in schon verschickten Einladungen.
                     </span>
                   )}

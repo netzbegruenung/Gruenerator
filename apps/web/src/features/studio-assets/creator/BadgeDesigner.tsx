@@ -17,7 +17,15 @@ import {
   swatchColor,
   type BadgeShapeId,
 } from '@gruenerator/shared/stickers';
-import { Button, Label, Slider, Textarea, ToggleGroup, ToggleGroupItem } from '@gruenerator/ui';
+import {
+  Button,
+  Label,
+  Slider,
+  Textarea,
+  ToggleGroup,
+  ToggleGroupItem,
+  useAnnouncement,
+} from '@gruenerator/ui';
 import { type KonvaEventObject } from 'konva/lib/Node';
 import {
   useEffect,
@@ -775,6 +783,7 @@ function BackgroundImageButton({
 }): JSX.Element {
   const inputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState(false);
+  useAnnouncement(error ? 'Das Bild konnte nicht gelesen werden.' : '', 'assertive');
   const pick = (file: File) => {
     setError(false);
     const reader = new FileReader();
@@ -798,9 +807,7 @@ function BackgroundImageButton({
         </Button>
       ) : null}
       {error ? (
-        <p role="alert" className="m-0 text-sm text-error">
-          Das Bild konnte nicht gelesen werden.
-        </p>
+        <p className="m-0 text-sm text-error">Das Bild konnte nicht gelesen werden.</p>
       ) : null}
       <input
         ref={inputRef}

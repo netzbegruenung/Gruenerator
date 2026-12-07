@@ -7,6 +7,7 @@ import {
   DialogTitle,
   UploadZone,
   cn,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useCallback, useState } from 'react';
 import { FiFileText, FiType, FiUpload } from 'react-icons/fi';
@@ -67,6 +68,8 @@ export default function ImportDialog({
   const [step, setStep] = useState<Step>({ kind: 'upload' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(step.kind === 'working' ? step.message : '', 'polite');
+  useAnnouncement(error ?? '', 'assertive');
 
   const close = useCallback(() => {
     onOpenChange(false);
@@ -325,7 +328,7 @@ export default function ImportDialog({
           )}
 
           {step.kind === 'working' && (
-            <div className="flex items-center justify-center gap-2 py-8" role="status">
+            <div className="flex items-center justify-center gap-2 py-8">
               <div className="h-5 w-5 animate-spin rounded-full border-2 border-grey-300 border-t-primary-600" />
               <span className="text-sm text-grey-500">{step.message}</span>
             </div>
@@ -369,11 +372,7 @@ export default function ImportDialog({
             />
           )}
 
-          {error && (
-            <p className="text-center text-sm text-red-600 dark:text-red-400" role="alert">
-              {error}
-            </p>
-          )}
+          {error && <p className="text-center text-sm text-red-600 dark:text-red-400">{error}</p>}
         </div>
       </DialogContent>
     </Dialog>

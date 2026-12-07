@@ -314,9 +314,9 @@ describe('RecipeEditor', () => {
 
     await user.click(screen.getByRole('button', { name: 'Mit KI erstellen' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Beschreibung konnte nicht erstellt werden.'
-    );
+    expect(
+      await screen.findByText('Beschreibung konnte nicht erstellt werden.')
+    ).toBeInTheDocument();
     expect(screen.getByLabelText(WANN)).toHaveValue('');
   });
 

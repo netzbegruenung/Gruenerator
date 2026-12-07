@@ -15,6 +15,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   Skeleton,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -109,6 +110,7 @@ export default function PdfEditorPage() {
   const mode = usePdfUiStore((s) => s.mode);
   const tool = usePdfUiStore((s) => s.tool);
   const zoom = usePdfUiStore((s) => s.zoom);
+  useAnnouncement(`${Math.round(zoom * 100)} %`, 'polite');
   const setMode = usePdfUiStore((s) => s.setMode);
   const setTool = usePdfUiStore((s) => s.setTool);
   const zoomIn = usePdfUiStore((s) => s.zoomIn);
@@ -463,9 +465,7 @@ export default function PdfEditorPage() {
               >
                 −
               </button>
-              <span aria-live="polite" className="text-sm min-w-12 text-center">
-                {Math.round(zoom * 100)} %
-              </span>
+              <span className="text-sm min-w-12 text-center">{Math.round(zoom * 100)} %</span>
               <button
                 type="button"
                 className="glass-btn"

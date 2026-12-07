@@ -301,6 +301,7 @@ export function ProfilbildEditor({
   const lastSaved = useRef<string | undefined>(reopen ? undefined : '');
   const pendingSave = useRef<(() => void) | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error ?? '', 'assertive');
   const [announcement, setAnnouncement] = useState('');
   useAnnouncement(announcement);
   const pendingAnnouncement = useRef<string | null>(null);
@@ -1036,7 +1037,7 @@ export function ProfilbildEditor({
     );
 
   const errorAlert = error ? (
-    <Alert variant="destructive" role="alert" className="w-full max-w-[500px]">
+    <Alert variant="destructive" role="none" className="w-full max-w-[500px]">
       <AlertDescription>{error}</AlertDescription>
     </Alert>
   ) : null;

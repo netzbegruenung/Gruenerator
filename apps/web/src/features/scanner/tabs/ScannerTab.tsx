@@ -8,7 +8,7 @@ import {
   type OcrProvider,
   type ScannerExtractResponse,
 } from '@gruenerator/contracts';
-import { FeatureToggle, useIsMobile } from '@gruenerator/ui';
+import { FeatureToggle, useAnnouncement, useIsMobile } from '@gruenerator/ui';
 import { motion, AnimatePresence } from 'motion/react';
 import { lazy, Suspense, useState, useCallback, useRef, useEffect } from 'react';
 import { HiX } from 'react-icons/hi';
@@ -46,6 +46,7 @@ const ScannerTab = () => {
   const [scannerState, setScannerState] = useState<ScannerState>('upload');
   const [processingLabel, setProcessingLabel] = useState('Text wird extrahiert …');
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error ?? '', 'assertive');
   const [isDragOver, setIsDragOver] = useState(false);
   const [showCamera, setShowCamera] = useState(false);
   const [useHandwriting, setUseHandwriting] = useState(false);
@@ -404,8 +405,6 @@ const ScannerTab = () => {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            role="alert"
-            aria-live="assertive"
             className="m-0 flex items-center justify-between gap-sm rounded-lg border border-error bg-error/10 px-md py-sm font-medium text-error dark:border-[rgba(211,47,47,0.6)] dark:bg-[rgba(211,47,47,0.15)]"
           >
             <span className="flex-1 leading-[1.4]">{error}</span>

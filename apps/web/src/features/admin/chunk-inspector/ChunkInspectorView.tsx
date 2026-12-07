@@ -8,6 +8,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useState } from 'react';
 
@@ -166,6 +167,16 @@ export function ChunkInspectorView({
     (search.data?.hits ?? []).map((hit) => [hit.index, hit.similarity] as const)
   );
   const { data, isLoading, isError, error } = useDocumentChunks(documentId, collection, offset);
+  useAnnouncement(
+    search.data
+      ? `${search.data.hits.length} von ${search.data.totalResults} Treffern stammen aus diesem Dokument.`
+      : '',
+    'polite'
+  );
+  useAnnouncement(
+    search.isError ? (search.error?.message ?? 'Die Suche ist fehlgeschlagen.') : '',
+    'assertive'
+  );
 
   if (isLoading) {
     return (
@@ -210,7 +221,7 @@ export function ChunkInspectorView({
           placeholder="Frage stellen, wie im Chat"
           className="w-full max-w-xl rounded-md border border-grey-300 bg-background px-sm py-1.5 text-sm dark:border-grey-700"
         />
-        <div className="text-sm text-grey-600 dark:text-grey-400" aria-live="polite">
+        <div className="text-sm text-grey-600 dark:text-grey-400">
           {search.data && (
             <>
               <p className="m-0">

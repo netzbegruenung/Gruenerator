@@ -460,7 +460,7 @@ describe('ProfilbildPage', () => {
     renderPage(null, '?share=tok9');
     // The shop sticker that failed to load is kept in the saved state, not drawn.
     await stickersOnStage(1);
-    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(await screen.findByText(/503|nicht vollständig geladen/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Tanne' }));
     const opts = await downloadAndGetCompose();

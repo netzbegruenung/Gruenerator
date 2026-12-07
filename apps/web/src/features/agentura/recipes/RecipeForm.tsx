@@ -5,7 +5,7 @@ import {
   USER_RECIPE_DESCRIPTION_MIN,
 } from '@gruenerator/contracts';
 import { useDescribeRecipe } from '@gruenerator/shared/grueneratoren';
-import { FieldError, Textarea, useConfirm } from '@gruenerator/ui';
+import { FieldError, Textarea, useAnnouncement, useConfirm } from '@gruenerator/ui';
 import { useState } from 'react';
 import { PiSparkleFill } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
@@ -39,6 +39,7 @@ export function RecipeForm({ editor }: RecipeFormProps) {
   const confirm = useConfirm();
   const describeMut = useDescribeRecipe();
   const [describeError, setDescribeError] = useState<string | null>(null);
+  useAnnouncement(describeError ?? '', 'assertive');
 
   const ids = {
     titleError: `${fieldIds.title}-error`,
@@ -232,7 +233,6 @@ export function RecipeForm({ editor }: RecipeFormProps) {
           {!editor.descriptionValid && (
             <span
               id={ids.descriptionHint}
-              aria-live="polite"
               className={cn(
                 'text-xs tabular-nums',
                 fieldErrors.description ? 'text-destructive' : 'text-foreground-muted'
@@ -245,11 +245,7 @@ export function RecipeForm({ editor }: RecipeFormProps) {
         <FieldError id={ids.descriptionError} className={errorCls}>
           {fieldErrors.description}
         </FieldError>
-        {describeError && (
-          <p role="alert" className={errorCls}>
-            {describeError}
-          </p>
-        )}
+        {describeError && <p className={errorCls}>{describeError}</p>}
       </div>
     </div>
   );
