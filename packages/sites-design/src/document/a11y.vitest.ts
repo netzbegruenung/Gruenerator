@@ -7,6 +7,7 @@ import { fullSnapshot, maxSnapshot } from '../testing/fixtures.js';
 
 const cases = [
   ['home dunkel de-DE', 'home', fullSnapshot({ variant: 'dunkel', locale: 'de-DE' })],
+  ['home hell de-DE', 'home', fullSnapshot({ variant: 'hell', locale: 'de-DE' })],
   ['home leuchtend de-AT', 'home', fullSnapshot({ variant: 'leuchtend', locale: 'de-AT' })],
   ['home max', 'home', maxSnapshot()],
   ['impressum de-DE', 'impressum', fullSnapshot({ locale: 'de-DE' })],
