@@ -34,6 +34,9 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
+// The full file list passed the 1 MiB default buffer at about 19,400 paths (12/2026).
+const GIT_LS_FILES_MAX_BUFFER = 64 * 1024 * 1024;
+
 const SKILLS_DIR = 'packages/shared/src/agents/skills';
 const AGENTS_DIR = 'packages/shared/src/agents/definitions';
 
@@ -47,7 +50,7 @@ const PRIVATE_PREFIXES = [
 ];
 
 // ── 1. Tracked files under a private prefix ─────────────────────────────────
-const tracked = execFileSync('git', ['ls-files'], { encoding: 'utf8' }).split('\n').filter(Boolean);
+const tracked = execFileSync('git', ['ls-files'], { encoding: 'utf8', maxBuffer: GIT_LS_FILES_MAX_BUFFER }).split('\n').filter(Boolean);
 const leaked = tracked.filter((f) => PRIVATE_PREFIXES.some((p) => f.startsWith(p)));
 
 if (leaked.length > 0) {
