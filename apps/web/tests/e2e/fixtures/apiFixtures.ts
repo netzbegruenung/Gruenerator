@@ -17,7 +17,21 @@
  * Leerzustand ist ein gültiges Prüfziel, eine Seite im Fehlerzustand wäre es
  * auch, aber nicht reproduzierbar.
  */
-import { type MarketplaceListResponse, type OfficeResponse } from '@gruenerator/contracts';
+import {
+  type AntragsgruenSiteListResponse,
+  type EntityResult,
+  type ExplainableDto,
+  type GetUserActivityResponseDto,
+  type GetUserUsageResponseDto,
+  type KeywordArticlesResult,
+  type MarketplaceListResponse,
+  type MonitorSnapshot,
+  type NuudelPollListResponse,
+  type OfficeResponse,
+  type PodcastDto,
+  type TrashListResponse,
+  type WhatHappenedResult,
+} from '@gruenerator/contracts';
 import { type Page, type Route } from '@playwright/test';
 
 /** Feste ID, damit die Route in `ROUTES` und der Mock dieselbe Karte meinen. */
@@ -26,11 +40,14 @@ export const FIXTURE_BOARD_ID = '11111111-1111-4111-8111-111111111111';
 const NUTZER_ID = '00000000-0000-4000-a000-000000000001';
 const ZEITPUNKT = '2026-01-15T10:00:00.000Z';
 
-const STATUS_FELD_ID = 'feld-status';
-const TITEL_FELD_ID = 'feld-titel';
+// Dieselben IDs wie `FIELD_IDS` in features/boards/types.ts: `useBoardState` und
+// die Karten lesen Titel und Spalte nur über sie — mit eigenen IDs bliebe jede
+// Karte „Unbenannt" und alle landeten in einer Spalte.
+const STATUS_FELD_ID = 'field-status';
+const TITEL_FELD_ID = 'field-title';
 
 /** Genau eine Karte je Spalte: mehr prüft dieselben Komponenten noch einmal. */
-const KARTEN = [
+export const KARTEN = [
   { id: 'karte-1', titel: 'Antrag zur Verkehrswende schreiben', status: 'offen' },
   { id: 'karte-2', titel: 'Pressemitteilung abstimmen', status: 'in-arbeit' },
   { id: 'karte-3', titel: 'Kreisverband informieren', status: 'erledigt' },
@@ -92,9 +109,204 @@ const officeResponse = {
   hasMore: false,
 } satisfies OfficeResponse;
 
+/**
+ * Die drei Editoren unter `/office/:id` (Text, Tabelle, Präsentation), wie
+ * `CollabDocRoute` sie über `/api/docs/resolve/:id` auflöst. `can_edit`, damit
+ * die Lane die Bearbeitungsleisten misst und nicht die Lesezugriff-Ansicht.
+ * Den Inhalt liefert der Hocuspocus-Ersatz in `a11y.spec.ts`.
+ */
+export const OFFICE_EDITOREN = officeResponse.items
+  .filter((item) => item.document_subtype !== 'boards')
+  .map((item) => ({
+    id: item.id,
+    title: item.title,
+    document_subtype: item.document_subtype,
+    created_by: NUTZER_ID,
+    permissions: { [NUTZER_ID]: { level: 'owner', granted_at: ZEITPUNKT } },
+    is_public: false,
+    is_deleted: false,
+    created_at: ZEITPUNKT,
+    updated_at: ZEITPUNKT,
+    content: '',
+    can_edit: true,
+  }));
+
+/** `/papierkorb`: echte Zeilen statt Leerzustand, drei Arten (`trashListResponseSchema`). */
+const trashResponse = {
+  items: (
+    [
+      {
+        kind: 'collaborative_document',
+        id: 'papier-1',
+        title: 'Antrag Verkehrswende',
+        subtype: 'blank',
+      },
+      { kind: 'chat_thread', id: 'papier-2', title: 'Dein Tag · 3. Dez.', subtype: null },
+      { kind: 'podcast', id: 'papier-3', title: 'Die Verkehrswende', subtype: null },
+    ] as const
+  ).map((item) => ({
+    ...item,
+    deletedAt: '2026-12-01T10:00:00.000Z',
+    purgeAt: '2026-12-31T10:00:00.000Z',
+  })),
+  nextCursor: null,
+} satisfies TrashListResponse;
+
+/** `/briefing`: Artikel-Grundform (`monitorArticleSchema`). */
+const MONITOR_ARTIKEL = [
+  {
+    url: 'https://example.org/verkehrswende',
+    title: 'Verkehrswende: Länder fordern mehr Geld für den Nahverkehr',
+    source: 'example.org',
+    publishedAt: ZEITPUNKT,
+    excerpt: 'Die Länder dringen auf eine höhere Finanzierung des Nahverkehrs.',
+    locale: 'de' as const,
+    topics: { mobilitaet: 0.8 },
+    primaryTopic: 'mobilitaet' as const,
+  },
+  {
+    url: 'https://example.org/klima',
+    title: 'Klimaschutz: Neue Zahlen zum Ausbau der Erneuerbaren',
+    source: 'example.org',
+    publishedAt: ZEITPUNKT,
+    excerpt: 'Der Ausbau der Windkraft liegt über dem Plan.',
+    locale: 'de' as const,
+    topics: { klima: 0.9 },
+    primaryTopic: 'klima' as const,
+  },
+];
+
+/** `/briefing`: `GET /api/monitor/latest` — Themen, Keywords, X-Trends. */
+const monitorSnapshot = {
+  id: 'snapshot-1',
+  createdAt: ZEITPUNKT,
+  topics: [
+    { topic: 'mobilitaet', score: 0.8, articleCount: 12, topArticles: [MONITOR_ARTIKEL[0]] },
+    { topic: 'klima', score: 0.7, articleCount: 9, topArticles: [MONITOR_ARTIKEL[1]] },
+  ],
+  keywords: [
+    { keyword: 'Nahverkehr', count: 14, topic: 'mobilitaet' },
+    { keyword: 'Windkraft', count: 9, topic: 'klima' },
+  ],
+  socialTrends: [{ rank: 1, name: 'Verkehrswende', url: 'https://example.org/trend' }],
+  totalArticles: 21,
+  sources: ['example.org'],
+  articlesByLocale: { de: 21, at: 0 },
+} satisfies MonitorSnapshot;
+
+/** `/briefing`: „Heute wichtig" (`keywordArticlesResponseSchema`). */
+const keywordArticles = {
+  keywords: ['Nahverkehr', 'Windkraft'],
+  articles: MONITOR_ARTIKEL.map((a) => ({ ...a, matchedKeywords: ['Nahverkehr'] })),
+} satisfies KeywordArticlesResult;
+
+/** `/briefing`: „Über die Grünen" (`entityResultsResponseSchema`). */
+const entityGruene = {
+  entity: { id: 'gruene', label: 'Die Grünen' },
+  count: MONITOR_ARTIKEL.length,
+  sources: ['example.org'],
+  articles: MONITOR_ARTIKEL,
+} satisfies EntityResult;
+
+/** `/briefing`: „Landesverbände" (`whatHappenedResponseSchema`). */
+const whatHappened = {
+  days: [
+    {
+      date: '2026-12-03',
+      counts: { stored: 1, updated: 0 },
+      articles: [
+        {
+          title: 'Landesverband beschließt Verkehrskonzept',
+          sourceUrl: 'https://example.org/lv-konzept',
+          sourceGroupId: 'gruene-de',
+          sourceName: 'gruene.de',
+          excerpt: 'Der Landesverband legt ein neues Konzept vor.',
+          landesverband: 'hessen',
+          collection: 'gruene-de-documents',
+          eventType: 'stored' as const,
+          publishedAt: ZEITPUNKT,
+          indexedAt: ZEITPUNKT,
+          syncRunUrl: null,
+        },
+      ],
+    },
+  ],
+  totalCount: 1,
+  sourceGroups: ['gruene-de'],
+  landesverbaende: ['hessen'],
+} satisfies WhatHappenedResult;
+
+/** `/erklaert/<slug>` und `/e/<token>`: `explainableDtoSchema`, ein Bild fertig. */
+const FIXTURE_EXPLAINABLE_TOKEN = '0123456789abcdef0123456789abcdef';
+const explainable = {
+  id: '66666666-6666-4666-8666-666666666666',
+  slugSuffix: 'abc123',
+  title: 'Die Verkehrswende einfach erklärt',
+  status: 'ready',
+  content: {
+    title: 'Die Verkehrswende einfach erklärt',
+    summary: 'Warum Bus, Bahn und Rad in den nächsten Jahren wichtiger werden.',
+    sections: [
+      {
+        heading: 'Was ist die Verkehrswende?',
+        paragraphs: ['Weniger Autos, mehr Bus, Bahn und Rad.'],
+        image: {
+          prompt: 'A bus, a train and a bicycle on a green street',
+          alt: 'Bus, Bahn und Fahrrad nebeneinander',
+          status: 'done',
+        },
+      },
+      {
+        heading: 'Warum jetzt?',
+        paragraphs: ['Der Verkehr verursacht viele Treibhausgase.'],
+      },
+    ],
+    keyTakeaways: ['Nahverkehr ausbauen', 'Radwege sicherer machen'],
+    glossary: [{ term: 'Nahverkehr', definition: 'Busse und Bahnen für kurze Strecken.' }],
+    sources: [{ index: 1, title: 'Beschluss zur Verkehrswende', url: null }],
+  },
+  shareMode: 'public',
+  shareToken: FIXTURE_EXPLAINABLE_TOKEN,
+  isOwner: true,
+  createdAt: ZEITPUNKT,
+  updatedAt: ZEITPUNKT,
+} satisfies ExplainableDto;
+
+/** `/podcast/<slug>`: `podcastDtoSchema`, fertig; Slug = Titel + Suffix, sonst leitet die Seite um. */
+const podcast = {
+  id: '55555555-5555-4555-8555-555555555555',
+  slugSuffix: 'abc123',
+  title: 'Die Verkehrswende',
+  status: 'ready',
+  error: null,
+  script: {
+    turns: [
+      { speaker: 'a', text: 'Heute sprechen wir über die Verkehrswende.' },
+      { speaker: 'b', text: 'Sie bedeutet vor allem mehr Bus, Bahn und Rad.' },
+    ],
+  },
+  durationSeconds: 95,
+  mediaId: '77777777-7777-4777-8777-777777777777',
+  shareToken: 'pruef-token',
+  voices: { a: '1885', b: '1887' },
+  createdAt: ZEITPUNKT,
+} satisfies PodcastDto;
+
+/** Ein 1×1-PNG für `<img>`-Anfragen (Erklärbild, Vorschau): JSON würde als kaputtes Bild enden. */
+const PNG_1X1 = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64'
+);
+
+/** `/share/<token>`: `ShareApiResponse` aus `SharedMediaPage.tsx`, ein fertiges Bild. */
+const sharedMedia = {
+  success: true,
+  share: { title: 'Prüf-Sharepic', mediaType: 'image', sharerName: 'Test User', status: 'ready' },
+};
+
 const emptyMarketplace = { sections: [] } satisfies MarketplaceListResponse;
 
-const boardState = {
+export const boardState = {
   id: FIXTURE_BOARD_ID,
   title: 'Prüf-Board',
   boardType: 'kanban',
@@ -106,9 +318,9 @@ const boardState = {
       type: 'select',
       typeOptions: {
         options: [
-          { id: 'offen', name: 'Offen', color: 'grey' },
-          { id: 'in-arbeit', name: 'In Arbeit', color: 'yellow' },
-          { id: 'erledigt', name: 'Erledigt', color: 'green' },
+          { id: 'offen', name: 'Offen', color: '#8da4bf' },
+          { id: 'in-arbeit', name: 'In Arbeit', color: '#c4b08b' },
+          { id: 'erledigt', name: 'Erledigt', color: '#7c9885', isDone: true },
         ],
       },
       order: 1,
@@ -306,14 +518,94 @@ export async function installApiFixtures(page: Page): Promise<void> {
     // Saved notebooks on /wissen read `sections.some` through useMarketplaceKind.
     '/api/marketplace': emptyMarketplace,
     '/api/content/office': officeResponse,
+    '/api/trash': trashResponse,
+    '/api/monitor/latest': monitorSnapshot,
+    '/api/monitor/keyword-articles': keywordArticles,
+    '/api/monitor/entities/gruene': entityGruene,
+    '/api/monitor/what-happened': whatHappened,
+    '/api/share/pruef-token': sharedMedia,
+    '/api/podcasts/die-verkehrswende-abc123': podcast,
+    '/api/explainables/pruef-erklaerung-abc123': explainable,
+    [`/api/explainables/shared/${FIXTURE_EXPLAINABLE_TOKEN}`]: explainable,
     // `marketplaceFrontpageResponseSchema`: `shelves` is read with `.find`, so the
     // catch-all object would crash „Start" into the error boundary.
     '/api/marketplace/frontpage': { featured: null, featureId: null, shelves: [], collections: [] },
+    // Einstellungen „Wolke": `sites.length` bzw. `polls.length` auf der
+    // Auffangregel stürzte den Bereich in die Fehlergrenze.
+    '/api/auth/antragsgruen-sites': {
+      enabled: false,
+      botAccount: null,
+      limit: 0,
+      sites: [],
+    } satisfies AntragsgruenSiteListResponse,
+    '/api/auth/nuudel-polls': {
+      enabled: false,
+      limitPerDay: 0,
+      polls: [],
+    } satisfies NuudelPollListResponse,
+    // Einstellungen „Nutzung": `totals.requests` ohne Umweg.
+    '/api/usage/me': {
+      success: true,
+      days: 30,
+      since: ZEITPUNKT,
+      totals: {
+        requests: 40,
+        input_tokens: 120_000,
+        output_tokens: 30_000,
+        total_tokens: 150_000,
+        images: 2,
+        transcriptions: 1,
+        searches: 6,
+        speech_seconds: 0,
+      },
+      footprint: {
+        energy_wh: 12.5,
+        emissions_g: 4.1,
+        measured_share: 0.6,
+        bounded_share: 0.2,
+        covered_share: 1,
+        image_energy_wh: 1.2,
+        image_emissions_g: 0.4,
+        reference_energy_wh: 30,
+        reference_emissions_g: 10,
+        market_emissions_g: 1.2,
+        image_market_emissions_g: 0.1,
+        market_backed_share: 0.5,
+      },
+      daily: [],
+      byFeature: [],
+      byModel: [],
+    } satisfies GetUserUsageResponseDto,
+    // Einstellungen „Nutzung": liest `works.chats` ohne Umweg.
+    '/api/usage/me/activity': {
+      success: true,
+      member_since: ZEITPUNKT,
+      works: {
+        chats: 12,
+        user_messages: 48,
+        assistant_words: 9_300,
+        documents: 4,
+        designs: 3,
+        ai_images: 2,
+        subtitled_videos: 1,
+        deep_research: 0,
+      },
+      documents_by_type: [],
+      heatmap: [{ day: '2026-01-15', count: 3 }],
+    } satisfies GetUserActivityResponseDto,
   };
+  // Bilder zuletzt registriert, damit sie vor den JSON-Regeln gewinnen.
   for (const [pfad, antwort] of Object.entries(SONDERFORMEN)) {
     await page.route(
       (url) => url.pathname === pfad,
       (route) => json(route, antwort)
+    );
+  }
+
+  for (const dokument of OFFICE_EDITOREN) {
+    await page.route(
+      (url) => url.pathname === `/api/docs/resolve/${dokument.id}`,
+      (route) => json(route, dokument)
     );
   }
 
@@ -324,5 +616,11 @@ export async function installApiFixtures(page: Page): Promise<void> {
   await page.route(
     (url) => url.pathname === `/api/boards/${FIXTURE_BOARD_ID}/state`,
     (route) => json(route, boardState)
+  );
+
+  await page.route(
+    (url) =>
+      /\/(images\/\d+|preview)$/.test(url.pathname) && /explainables|share/.test(url.pathname),
+    (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG_1X1 })
   );
 }

@@ -30,6 +30,7 @@ export function InlineEditable({ value, onChange, placeholder, className }: Inli
       role="textbox"
       tabIndex={0}
       data-placeholder={placeholder}
+      aria-label={placeholder}
       onInput={(e) => onChange(e.currentTarget.textContent ?? '')}
       onKeyDown={(e) => {
         if (e.key === 'Enter') {

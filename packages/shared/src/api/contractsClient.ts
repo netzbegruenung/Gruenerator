@@ -281,6 +281,7 @@ const NAMESPACES = {
   newsletter: { contract: 'newsletterContract', opts: 'plain' },
   contentReports: { contract: 'contentReportContract', opts: 'plain' },
   adminReports: { contract: 'adminReportsContract', opts: 'plain' },
+  adminRenderBenchmark: { contract: 'adminRenderBenchmarkContract', opts: 'plain' },
   support: { contract: 'supportContract', opts: 'plain' },
   adminSupport: { contract: 'adminSupportContract', opts: 'plain' },
   adminContentSync: { contract: 'adminContentSyncContract', opts: 'plain' },

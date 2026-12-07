@@ -2,6 +2,7 @@ packages:
   - 'apps/*'
   - 'packages/*'
   - 'services/hocuspocus'
+  - 'services/reel-render'
   - 'documentation'
 
 # Supply-chain settings (docs/CLAUDE-deps.md › B6). Both need pnpm >= 10.21;
@@ -70,6 +71,13 @@ trustPolicyIgnoreAfter: 525600
 # `@blocknote/shadcn>tailwind-merge` in pnpm.overrides puts that one subtree on
 # 2.6.0: same range, and old enough to predate the trusted-publishing era.
 # Exact on purpose — a caret resolves straight back to 2.6.1.
+# Same pattern for `hyperframes>puppeteer-core` (services/reel-render): from
+# puppeteer-core 25.13.0 on it pins chromium-bidi 157.0.8090-0, published by the
+# token account chrome-devtools-npm@google.com, while chromium-bidi 17.x came
+# through GitHub trusted publishing -- a downgrade the policy rejects (checked
+# 2026-12-07). 25.12.0 is the last puppeteer-core on chromium-bidi 17.0.2 and
+# still inside hyperframes' `^25.10.0`. Drop the pin once chromium-bidi
+# publishes with provenance again.
 
 # Moved here from .npmrc: pnpm 11 reads only auth and registry settings from
 # .npmrc. Kept as hoisted because Metro/React Native in apps/mobile cannot
@@ -494,6 +502,7 @@ overrides:
   tsx>esbuild: ^0.28.1
   '@blocknote/xl-ai>ai': ^6.0.224
   '@blocknote/shadcn>tailwind-merge': 2.6.0
+  hyperframes>puppeteer-core: 25.12.0
   '@types/node': 26.6.11
   '@tanstack/react-query': ^5.108.4
   zustand: 5.1.0

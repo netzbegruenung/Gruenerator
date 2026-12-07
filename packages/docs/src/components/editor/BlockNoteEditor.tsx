@@ -127,7 +127,9 @@ function useDocumentTheme(): 'light' | 'dark' {
 }
 
 const EDITOR_DOM_ATTRIBUTES = {
-  editor: { class: 'blocknote-editor-content' },
+  // The contenteditable is a `role="textbox"` and needs a name (axe
+  // `aria-input-field-name`); BlockNote spreads these onto that element.
+  editor: { class: 'blocknote-editor-content', 'aria-label': 'Dokumentinhalt' },
 } as const;
 
 // BlockNote sets ProseMirror's `scrollMargin` (where to scroll the caret) to
