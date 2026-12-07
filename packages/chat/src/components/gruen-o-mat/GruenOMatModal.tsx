@@ -18,7 +18,7 @@ export interface GruenOMatModalProps {
 function ModalContent({ title, suggestions }: Pick<GruenOMatModalProps, 'title' | 'suggestions'>) {
   return (
     <>
-      <div className="flex items-center gap-2 border-b border-border bg-primary px-4 py-3 text-white">
+      <div className="flex items-center gap-2 border-b border-border bg-primary-600 px-4 py-3 text-white">
         <Leaf className="size-4" />
         <span className="flex-1 text-sm font-semibold">{title || 'Grün-O-Mat'}</span>
         <AssistantModalPrimitive.Trigger asChild>
@@ -73,7 +73,7 @@ export function GruenOMatModal({
           <AssistantModalPrimitive.Trigger asChild>
             <button
               type="button"
-              className="flex h-14 w-14 items-center justify-center rounded-full bg-primary text-white shadow-lg transition-transform hover:scale-105"
+              className="flex h-14 w-14 items-center justify-center rounded-full bg-primary-600 text-white shadow-lg transition-transform hover:scale-105"
               aria-label={title + ' öffnen'}
             >
               <Leaf className="size-6" />

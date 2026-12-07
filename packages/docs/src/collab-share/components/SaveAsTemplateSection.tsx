@@ -40,7 +40,7 @@ export const SaveAsTemplateSection = ({ onSave, defaultTitle }: SaveAsTemplateSe
             setMode('editing');
             setError(null);
           }}
-          className="cursor-pointer border-none bg-transparent p-0 text-sm font-medium text-secondary-600 hover:underline"
+          className="cursor-pointer border-none bg-transparent p-0 text-sm font-medium text-secondary-600 dark:text-secondary-400 hover:underline"
         >
           Als Vorlage speichern
         </button>

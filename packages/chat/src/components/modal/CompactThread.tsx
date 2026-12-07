@@ -22,7 +22,7 @@ const ModalUserMessage = memo(function ModalUserMessage() {
 
   return (
     <div className="flex w-full justify-end py-2">
-      <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-3 py-2 text-xs text-white">
+      <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-primary-600 px-3 py-2 text-xs text-white">
         {text}
       </div>
     </div>
@@ -113,7 +113,7 @@ function ModalComposer({ placeholder, extras }: ModalComposerProps) {
           </ComposerPrimitive.Cancel>
         ) : (
           <ComposerPrimitive.Send
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-white transition-opacity disabled:opacity-30"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-600 text-white transition-opacity disabled:opacity-30"
             aria-label="Senden"
           >
             <ArrowUp className="h-4 w-4" />

@@ -135,7 +135,7 @@ export const BoardInlineHeader = memo(function BoardInlineHeader({
           className="flex items-center justify-center w-7 h-7 max-sm:hidden rounded-md hover:bg-grey-100 dark:hover:bg-[#2a2a2a] bg-transparent border-none cursor-pointer transition-colors"
         >
           {isFavourite ? (
-            <PiStarFill size={16} className="text-primary-600" />
+            <PiStarFill size={16} className="text-primary-600 dark:text-primary-400" />
           ) : (
             <PiStar size={16} className="text-grey-400" />
           )}

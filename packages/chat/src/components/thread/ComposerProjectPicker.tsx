@@ -108,7 +108,9 @@ export const ComposerProjectPicker = memo(function ComposerProjectPicker({
     <DropdownMenuRadioItem key={p.id} value={p.id} className={radioItemClass}>
       <FolderOpen className="h-3.5 w-3.5" aria-hidden />
       <span className="flex-1 truncate">{p.name}</span>
-      {p.id === value && <Check className="h-3.5 w-3.5 text-primary-600" aria-hidden />}
+      {p.id === value && (
+        <Check className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" aria-hidden />
+      )}
     </DropdownMenuRadioItem>
   );
 
@@ -143,7 +145,10 @@ export const ComposerProjectPicker = memo(function ComposerProjectPicker({
                 <FolderMinus className="h-3.5 w-3.5" aria-hidden />
                 <span className="flex-1">Kein Projekt</span>
                 {value === NO_PROJECT && (
-                  <Check className="h-3.5 w-3.5 text-primary-600" aria-hidden />
+                  <Check
+                    className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400"
+                    aria-hidden
+                  />
                 )}
               </DropdownMenuRadioItem>
               {recent.length > 0 && (

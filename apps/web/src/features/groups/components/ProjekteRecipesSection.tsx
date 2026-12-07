@@ -11,7 +11,7 @@ import { TileCard, type TileTone } from './TileCard';
 
 const FALLBACK_TONE: TileTone = {
   tile: 'bg-grey-50 dark:bg-grey-800/40',
-  icon: 'text-secondary-600',
+  icon: 'text-secondary-600 dark:text-secondary-400',
   title: 'text-foreground-heading',
   desc: 'text-muted-foreground',
 };
