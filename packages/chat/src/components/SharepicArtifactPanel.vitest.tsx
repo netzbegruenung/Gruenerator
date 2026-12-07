@@ -31,6 +31,12 @@ const deckState = {
   canvasId: 'c2' as string | null,
 };
 
+const generateSlideAltTexts = vi.hoisted(() => vi.fn());
+vi.mock('@gruenerator/shared/api', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  getContractsClient: () => ({ texte: { generateSlideAltTexts } }),
+}));
+
 vi.mock('../hooks/useSharepicArtifact', () => ({
   useSharepicArtifact: () => ({
     imageBase64: 'data:image/png;base64,AA',
@@ -95,6 +101,47 @@ afterEach(() => {
 });
 
 describe('SharepicArtifactPanel', () => {
+  it('uses the alt text only once the person confirmed the suggestion', async () => {
+    generateSlideAltTexts.mockResolvedValue({
+      status: 200,
+      body: { altTexts: ['Sharepic mit dem Zitat „Mehr Bus“.'] },
+    });
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, altText: 'Mehr Bus' });
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getByRole('img', { name: 'Zitat-Sharepic' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Alt-Text vorschlagen' }));
+    await screen.findByRole('textbox', { name: 'Alt-Text' });
+    expect(generateSlideAltTexts).toHaveBeenCalledWith({
+      body: { slides: [{ imageBase64: 'data:image/png;base64,AA', texts: ['Mehr Bus'] }] },
+    });
+    // Suggested, not yet confirmed: the image keeps its plain name.
+    expect(screen.getByRole('img', { name: 'Zitat-Sharepic' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    expect(
+      screen.getByRole('img', { name: 'Sharepic mit dem Zitat „Mehr Bus“.' })
+    ).toBeInTheDocument();
+  });
+
+  it('keeps an alt text confirmed on an older version off the head image', async () => {
+    generateSlideAltTexts.mockResolvedValue({ status: 200, body: { altTexts: ['Version zwei'] } });
+    Object.assign(sharepicState, { headVersion: 3, viewVersion: 2, showStepper: true });
+    useSharepicLiveStore.getState().setActiveVariant(base);
+    render(<SharepicArtifactPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Alt-Text vorschlagen' }));
+    await screen.findByRole('textbox', { name: 'Alt-Text' });
+    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    expect(screen.getByRole('img', { name: 'Version zwei' })).toBeInTheDocument();
+
+    // Back to the head: its image is a different one, the text must not follow.
+    Object.assign(sharepicState, { viewVersion: null });
+    // Re-render through the store, as a live update would.
+    act(() => useSharepicLiveStore.getState().setActiveVariant({ ...base }));
+    expect(screen.getByRole('img', { name: 'Zitat-Sharepic' })).toBeInTheDocument();
+  });
+
   it('shows the shared header with download and studio actions, no mode pill or dialog', () => {
     useSharepicLiveStore.getState().setActiveVariant(base);
     render(<SharepicArtifactPanel />);

@@ -10,6 +10,7 @@ import Spinner from '../../../components/common/Spinner';
 import FloatingActionButton from '../../../components/common/UI/FloatingActionButton';
 import { useAuthStore } from '../../../stores/authStore';
 import { useSubtitlerExportStore } from '../../../stores/subtitlerExportStore';
+import { segmentsToVtt } from '../../../utils/webVtt';
 import { formatSubtitleBlocks } from '../utils/subtitleSegmentUtils';
 
 import LiveSubtitlePreview from './LiveSubtitlePreview';
@@ -397,6 +398,20 @@ const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
     [segments, onSegmentsChange]
   );
 
+  // Captions track for the preview: only while segments carry text; revoked on change/unmount.
+  const [captionsUrl, setCaptionsUrl] = useState<string | null>(null);
+  useEffect(() => {
+    const vtt = segmentsToVtt(segments);
+    if (!vtt) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Blob-URL ist externer Zustand, der mit segments synchron gehalten wird
+      setCaptionsUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }));
+    setCaptionsUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [segments]);
+
   if ((!videoFile && !videoUrlProp) || segments.length === 0) {
     console.log('[SubtitleEditor] Missing required props');
     return (
@@ -590,6 +605,7 @@ const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
             <div className="flex items-center justify-center overflow-hidden rounded-lg">
               {videoUrl ? (
                 <div className="relative aspect-[9/16] max-h-[50vh] lg:max-h-[60vh]">
+                  {/* eslint-disable-next-line jsx-a11y/media-has-caption -- Spur nur, wenn Segmente mit Text vorliegen (kein leerer Platzhalter) */}
                   <video
                     ref={videoRef}
                     className="block h-full w-full rounded-lg object-contain shadow-md"
@@ -601,6 +617,9 @@ const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
                     onPlay={() => setIsPlaying(true)}
                     onPause={() => setIsPlaying(false)}
                   >
+                    {captionsUrl && (
+                      <track kind="captions" srcLang="de" label="Deutsch" src={captionsUrl} />
+                    )}
                     Dein Browser unterstützt keine Video-Wiedergabe.
                   </video>
 
