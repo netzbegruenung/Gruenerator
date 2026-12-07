@@ -523,7 +523,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Der aktuelle Stand: teilweise konform",
     "anchor": "#der-aktuelle-stand-teilweise-konform",
     "category": "Basics",
-    "text": "Eigene Angaben in Formularen (zum Beispiel Organisation und Adresse im Briefkopf) sind so gekennzeichnet, dass Browser und Hilfsmittel sie automatisch ausfüllen können. Tabellen in Chat-Antworten haben echte Spaltenköpfe, die ein Screenreader bei jeder Zelle mitliest. Breite Tabellen lassen sich per Tastatur seitlich scrollen. Diagramme im Chat bieten ihre Werte zusätzlich als Tabelle an („Daten als Tabelle“). Im Untertitel-Werkzeug hat das Video eine deutsche Untertitelspur aus dem Transkript, die du im Player einschalten kannst. Ohne Transkript gibt es keine leere Spur. Alt-Text für Sharepics im Chat: „Alt-Text vorschlagen“ erstellt einen Vorschlag aus Bild und Text. Du prüfst und änderst ihn, erst „Übernehmen“ macht ihn zum Alt-Text, den du zum Posten kopieren kannst."
+    "text": "Eigene Angaben in Formularen (zum Beispiel Organisation und Adresse im Briefkopf) sind so gekennzeichnet, dass Browser und Hilfsmittel sie automatisch ausfüllen können. E-Mails des Grünerators (Einladungen, Benachrichtigungen, Zusammenfassungen) setzten graue und bernsteinfarbene Hinweise mit nur 3,1:1 bis 4,4:1 auf ihren hellen Flächen. Alle Textfarben der Vorlagen erreichen jetzt mindestens 4,5:1, ein Test prüft jede neue Farbe. Kandidat:innen-Seiten (Sites): Alle Bausteine wurden in den drei Farbvarianten, für Deutschland und Österreich, bei 1280 und 320 Pixel Breite mit axe geprüft — ohne Verstoß. Text auf Fotos misst axe nicht; gerechnet gegen ein rein weißes Foto lagen die Aktionskacheln bei 2,1:1. Sie sind jetzt stärker abgedunkelt und erreichen 3,35:1 für ihre große Schrift, der Foto-Schleier im Kopfbereich 6,57:1 (Deutschland) bzw. 4,95:1 (Österreich). Diese Dokumentation: Alle 112 Seiten wurden in hellem und dunklem Modus, bei 1280 und 320 Pixel Breite mit axe geprüft."
+  },
+  {
+    "url": "/docs/basics/barrierefreiheit",
+    "pageTitle": "Barrierefreiheit",
+    "heading": "Der aktuelle Stand: teilweise konform",
+    "anchor": "#der-aktuelle-stand-teilweise-konform",
+    "category": "Basics",
+    "text": "Graue Überschriften im Fuß, die Zeile „Gilt für“, abgeblendete Karten und ein Knopf im dunklen Modus lagen unter 4,5:1; ein Download-Link nannte für Screenreader einen anderen Text als sichtbar; breite Tabellen ließen sich auf dem Handy seitlich nur mit Finger oder Maus verschieben, nicht mit der Tastatur. Nach der Korrektur meldet axe auf allen Seiten keinen Verstoß. Tabellen in Chat-Antworten haben echte Spaltenköpfe, die ein Screenreader bei jeder Zelle mitliest. Breite Tabellen lassen sich per Tastatur seitlich scrollen. Diagramme im Chat bieten ihre Werte zusätzlich als Tabelle an („Daten als Tabelle“). Im Untertitel-Werkzeug hat das Video eine deutsche Untertitelspur aus dem Transkript, die du im Player einschalten kannst. Ohne Transkript gibt es keine leere Spur. Alt-Text für Sharepics im Chat: „Alt-Text vorschlagen“ erstellt einen Vorschlag aus Bild und Text. Du prüfst und änderst ihn, erst „Übernehmen“ macht ihn zum Alt-Text, den du zum Posten kopieren kannst."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -619,7 +627,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was noch nicht erfüllt ist",
     "anchor": "#was-noch-nicht-erfüllt-ist",
     "category": "Basics",
-    "text": "Der Tabellen-Editor bringt die Mängel seiner Tabellen-Bibliothek mit: Aufklappknöpfe, die als einfache Fläche statt als Knopf ausgezeichnet sind, ein Knopf „Blatt hinzufügen“ ohne vorlesbaren Namen, das Feld für die Zellbezeichnung (zum Beispiel „A1“) ohne Beschriftung und Bedienziele, die mit 16 Pixeln kleiner sind als die geforderten 24. Ob wir diese Stellen in der Bibliothek beheben oder eine gleichwertige Alternative anbieten, ist noch offen. Alternativtexte gibt es im Editor für das fertige Bild, nicht je Seite. Bei mehrseitigen Entwürfen gilt ein Text für das Ganze. Nicht gemessen wurden bisher: die veröffentlichten Kandidat:innen-Seiten, die Desktop-App und diese Dokumentationsseite selbst."
+    "text": "Der Tabellen-Editor bringt die Mängel seiner Tabellen-Bibliothek mit: Aufklappknöpfe, die als einfache Fläche statt als Knopf ausgezeichnet sind, ein Knopf „Blatt hinzufügen“ ohne vorlesbaren Namen, das Feld für die Zellbezeichnung (zum Beispiel „A1“) ohne Beschriftung und Bedienziele, die mit 16 Pixeln kleiner sind als die geforderten 24. Ob wir diese Stellen in der Bibliothek beheben oder eine gleichwertige Alternative anbieten, ist noch offen. Alternativtexte gibt es im Editor für das fertige Bild, nicht je Seite. Bei mehrseitigen Entwürfen gilt ein Text für das Ganze. Nicht gemessen wurden bisher: die Desktop-App, die Mobil-App mit VoiceOver auf iOS und die E-Mails der Anmeldung (Bestätigung, Passwort), die der Anmeldedienst und nicht der Grünerator verschickt."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -643,7 +651,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie geprüft wurde",
     "anchor": "#wie-geprüft-wurde",
     "category": "Basics",
-    "text": "Editoren und Boards mit Inhalt (seit Dezember 2026): Dokument-, Tabellen- und Präsentations-Editor sowie ein Board mit Karten, hell und dunkel. Der Prüflauf liefert ihnen ein Dokument über einen nachgebildeten Collab-Server, sonst stünden sie auf „Verbinde mit Server …“. ESLint-Regelsätze (jsx-a11y für das Web, react-native-a11y für die Mobil-App) laufen bei jeder Änderung mit. Komponententests mit axe an den Stellen, an denen ARIA von Hand gesetzt wird, auch für den Canvas-Editor (Kontextleiste, Bereichs- und Auswahl-Leisten, Ebenen-Liste, Texteditor). Browser-Test des Canvas-Editors (Playwright, axe und ein Tastatur-Durchlauf: Sprunglink, Ebenen, Text bearbeiten, Löschen, Rückgängig) am 26. Oktober 2026, Desktop und mobile Breite, heller Modus. Der Tastatur-Durchlauf lief am 6. Dezember 2026 zwanzigmal hintereinander ohne Wiederholung grün, seit die Ebenen-Liste den Fokus auch dann hält, wenn die Auswahl erst nach dem Öffnen ankommt (Editor-Version 0.1.0-alpha.23). Ein BITV-Test durch eine unabhängige Prüfstelle hat nicht stattgefunden."
+    "text": "Editoren und Boards mit Inhalt (seit Dezember 2026): Dokument-, Tabellen- und Präsentations-Editor sowie ein Board mit Karten, hell und dunkel. Der Prüflauf liefert ihnen ein Dokument über einen nachgebildeten Collab-Server, sonst stünden sie auf „Verbinde mit Server …“. ESLint-Regelsätze (jsx-a11y für das Web, react-native-a11y für die Mobil-App) laufen bei jeder Änderung mit. Komponententests mit axe an den Stellen, an denen ARIA von Hand gesetzt wird, auch für den Canvas-Editor (Kontextleiste, Bereichs- und Auswahl-Leisten, Ebenen-Liste, Texteditor). Browser-Test des Canvas-Editors (Playwright, axe und ein Tastatur-Durchlauf: Sprunglink, Ebenen, Text bearbeiten, Löschen, Rückgängig) am 26. Oktober 2026, Desktop und mobile Breite, heller Modus. Der Tastatur-Durchlauf lief am 6. Dezember 2026 zwanzigmal hintereinander ohne Wiederholung grün, seit die Ebenen-Liste den Fokus auch dann hält, wenn die Auswahl erst nach dem Öffnen ankommt (Editor-Version 0.1.0-alpha.23). axe-core über die Kandidat:innen-Seiten (alle Bausteine, drei Farbvarianten, Deutschland und Österreich, 1280 und 320 Pixel) und über alle Seiten dieser Dokumentation (hell und dunkel, 1280 und 320 Pixel) am 7."
+  },
+  {
+    "url": "/docs/basics/barrierefreiheit",
+    "pageTitle": "Barrierefreiheit",
+    "heading": "Wie geprüft wurde",
+    "anchor": "#wie-geprüft-wurde",
+    "category": "Basics",
+    "text": "Dezember 2026. Text auf Fotos ist für den Fall eines rein weißen Fotos gerechnet, weil axe ihn nicht entscheiden kann. Ein BITV-Test durch eine unabhängige Prüfstelle hat nicht stattgefunden."
   },
   {
     "url": "/docs/basics/gruenerator-pro-eu",
