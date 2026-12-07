@@ -89,7 +89,9 @@ const AdminPage = () => {
         <ErrorBoundary key={active?.id ?? 'overview'}>
           {active ? (
             <>
-              <AdminPageHeader title={active.title} description={active.description} />
+              {!active.fullHeight && (
+                <AdminPageHeader title={active.title} description={active.description} />
+              )}
               <Suspense fallback={<SectionFallback />}>
                 <active.Component />
               </Suspense>

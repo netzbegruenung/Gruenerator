@@ -60,6 +60,8 @@ export interface AdminSection {
   badge?: ComponentType;
   /** Die Seite liest einen zweiten Pfadteil (`/admin/<id>/<detail>`). */
   hasDetail?: boolean;
+  /** Ohne Seitenkopf über die ganze Höhe, z. B. ein Chat; die Seite trägt ihre Überschrift selbst. */
+  fullHeight?: boolean;
   available?: (instanceId: InstanceId) => boolean;
   Component: ComponentType;
   /** Lädt das Code-Chunk vorab, ohne die Seite zu zeigen. */
@@ -94,6 +96,7 @@ export const ADMIN_SECTIONS = [
       'Nachrichten an den Support beantworten. Unbeantwortete Chats stehen oben; die Person bekommt deine Antwort als Benachrichtigung und per E-Mail.',
     badge: SupportNavBadge,
     hasDetail: true,
+    fullHeight: true,
     ...lazySection(() => import('./tabs/SupportTab')),
   },
   {
