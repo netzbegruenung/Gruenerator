@@ -13,6 +13,7 @@ import {
   DialogDescription,
   DialogTitle,
   Skeleton,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
@@ -74,12 +75,10 @@ function PassageNav({
   onStep: (delta: number) => void;
   className?: string;
 }) {
+  useAnnouncement(`Stelle ${active + 1} von ${count}`, 'polite');
   return (
     <div className={cn('flex items-center gap-1', className)}>
-      <span
-        className="mr-1 text-sm whitespace-nowrap text-grey-600 dark:text-grey-300"
-        aria-live="polite"
-      >
+      <span className="mr-1 text-sm whitespace-nowrap text-grey-600 dark:text-grey-300">
         Stelle {active + 1} von {count}
       </span>
       <Button

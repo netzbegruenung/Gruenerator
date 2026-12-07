@@ -58,7 +58,7 @@ function SectionFallback() {
 }
 
 /**
- * `/admin` (Überblick), `/admin/:section` und `/admin/chunks/:documentId` —
+ * `/admin` (Überblick), `/admin/:section` und `/admin/<detail-seite>/:documentId` —
  * alles eine Route, damit die Hülle beim Wechsel stehen bleibt.
  * Welche Unterseiten es gibt, steht in `adminSections.tsx`.
  */
@@ -68,7 +68,7 @@ const AdminPage = () => {
   const active = section ? SECTIONS.find((s) => s.id === section) : null;
 
   if (section && !active) return <Navigate to="/admin" replace />;
-  if (documentId && active?.id !== 'chunks') return <Navigate to={`/admin/${section}`} replace />;
+  if (documentId && !active?.hasDetail) return <Navigate to={`/admin/${section}`} replace />;
 
   return (
     <RequireAdmin type="instanceAdmin">
@@ -89,7 +89,9 @@ const AdminPage = () => {
         <ErrorBoundary key={active?.id ?? 'overview'}>
           {active ? (
             <>
-              <AdminPageHeader title={active.title} description={active.description} />
+              {!active.fullHeight && (
+                <AdminPageHeader title={active.title} description={active.description} />
+              )}
               <Suspense fallback={<SectionFallback />}>
                 <active.Component />
               </Suspense>

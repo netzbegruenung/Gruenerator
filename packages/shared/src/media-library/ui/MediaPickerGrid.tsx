@@ -1,4 +1,4 @@
-import { Button, Input, Skeleton } from '@gruenerator/ui';
+import { Button, Input, Skeleton, useAnnouncement } from '@gruenerator/ui';
 import { useEffect, useRef, useState } from 'react';
 import { HiArrowUpTray, HiMagnifyingGlass } from 'react-icons/hi2';
 
@@ -61,7 +61,7 @@ export function MediaPickerGrid({
     if (result) onUploaded?.(result);
   };
 
-  const shownError = uploadError ?? error;
+  useAnnouncement(uploadError ?? '', 'assertive');
 
   return (
     <div className="flex flex-col gap-md">
@@ -103,10 +103,14 @@ export function MediaPickerGrid({
         />
       </div>
 
-      {shownError && (
-        <p role="alert" className="m-0 text-sm text-error">
-          {shownError}
-        </p>
+      {uploadError ? (
+        <p className="m-0 text-sm text-error">{uploadError}</p>
+      ) : (
+        error && (
+          <p role="alert" className="m-0 text-sm text-error">
+            {error}
+          </p>
+        )
       )}
 
       {isLoading && items.length === 0 ? (

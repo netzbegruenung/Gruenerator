@@ -1,4 +1,4 @@
-import { Button } from '@gruenerator/ui';
+import { announce, Button } from '@gruenerator/ui';
 import { BookOpen, Bot, ScrollText, Search } from 'lucide-react';
 import { motion } from 'motion/react';
 import { type ReactNode } from 'react';
@@ -359,11 +359,14 @@ export default function NavigationAnnouncementDialog({
             <Button
               variant={onePage ? 'default' : 'outline'}
               className="rounded-full"
-              onClick={() => void updateStartLayout(onePage ? 'tabs' : 'combined')}
+              onClick={() => {
+                announce(onePage ? 'Aktiv: Tabs.' : 'Aktiv: alles auf einer Seite.', 'polite');
+                void updateStartLayout(onePage ? 'tabs' : 'combined');
+              }}
             >
               {onePage ? 'Tabs ausprobieren' : 'Zurück zu einer Seite'}
             </Button>
-            <p className="m-0 mt-2 text-xs text-muted-foreground" role="status">
+            <p className="m-0 mt-2 text-xs text-muted-foreground">
               {onePage ? 'Aktiv: alles auf einer Seite.' : 'Aktiv: Tabs.'}
             </p>
           </div>

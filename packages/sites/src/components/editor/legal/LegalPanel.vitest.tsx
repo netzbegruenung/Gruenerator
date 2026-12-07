@@ -148,11 +148,11 @@ describe('LegalPanel', () => {
     setup();
     type('Name', 'Anna');
     await act(() => vi.advanceTimersByTimeAsync(800));
-    expect(screen.getByRole('alert')).toHaveTextContent('Speichern fehlgeschlagen');
+    expect(screen.getByText('Speichern fehlgeschlagen')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(hoisted.updateSite).toHaveBeenCalledTimes(2);
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('Speichern fehlgeschlagen')).toBeNull();
     expect(screen.queryByText('Gespeichert')).toBeNull();
   });
 
@@ -195,20 +195,20 @@ describe('LegalPanel', () => {
 
     setup();
     expect(screen.getByLabelText('Name')).toHaveValue('Anna');
-    expect(screen.getByRole('alert')).toHaveTextContent('Speichern fehlgeschlagen');
+    expect(screen.getByText('Speichern fehlgeschlagen')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(hoisted.updateSite).toHaveBeenLastCalledWith({
       id: 's-fail',
       data: { legal: { name: 'Anna' } },
     });
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('Speichern fehlgeschlagen')).toBeNull();
   });
 
   it('does not carry a failed save over to another site', async () => {
     hoisted.site.current = { id: 's-other', legal: null };
     setup();
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('Speichern fehlgeschlagen')).toBeNull();
     expect(screen.getByLabelText('Name')).toHaveValue('');
   });
 });

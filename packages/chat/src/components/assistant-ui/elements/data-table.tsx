@@ -10,6 +10,7 @@
  */
 'use client';
 
+import { announce } from '@gruenerator/ui';
 import { useEffect, useState, type ComponentProps } from 'react';
 
 import { safeHref } from '../utils/href';
@@ -442,7 +443,6 @@ export function DataTable({
   ...props
 }: DataTableProps) {
   const [internalSort, setInternalSort] = useState<DataTableSort | null>(defaultSort ?? null);
-  const [announcement, setAnnouncement] = useState('');
   const activeSort = sort === undefined ? internalSort : sort;
   const hasRelativeDates = columns.some(
     (column) => column.format?.kind === 'date' && column.format.style === 'relative'
@@ -488,7 +488,7 @@ export function DataTable({
           ? { key: column.key, direction: 'desc' as const }
           : null;
     if (sort === undefined) setInternalSort(next);
-    setAnnouncement(
+    announce(
       next
         ? `Sortiert nach ${column.label}, ${next.direction === 'asc' ? 'aufsteigend' : 'absteigend'}`
         : 'Sortierung aufgehoben'
@@ -638,9 +638,6 @@ export function DataTable({
           ))
         )}
       </div>
-      <p aria-live="polite" className="sr-only">
-        {announcement}
-      </p>
     </div>
   );
 }

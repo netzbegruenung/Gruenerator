@@ -30,6 +30,7 @@ import {
   SheetContent,
   SheetTitle,
   StatusBanner,
+  useAnnouncement,
   useIsMobile,
 } from '@gruenerator/ui';
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
@@ -72,6 +73,7 @@ import GroupLinksSection from './GroupLinksSection';
 import GroupMembersList from './GroupMembersList';
 import GroupVisibilityDialog from './GroupVisibilityDialog';
 import { ProjectAddMenu } from './ProjectAddMenu';
+import { ProjectBoardTasksCard } from './ProjectBoardTasksCard';
 import { ProjectChatComposer } from './ProjectChatComposer';
 import { ProjectCloudSourcesCard } from './ProjectCloudSourcesCard';
 import { ProjectEmailMenu } from './ProjectEmailMenu';
@@ -215,6 +217,12 @@ const GroupInfoSection = memo(
     const regenerateJoinToken = useRegenerateJoinToken(groupId);
     // Erster Klick fragt nach, zweiter erneuert: der alte Link wird ungültig.
     const [confirmRenewLink, setConfirmRenewLink] = useState(false);
+    useAnnouncement(
+      confirmRenewLink
+        ? 'Der bisherige Link wird ungültig, auch in schon verschickten Einladungen.'
+        : '',
+      'polite'
+    );
     const renewJoinLink = useCallback(() => {
       regenerateJoinToken.mutate(undefined, {
         onSuccess: () => {
@@ -914,6 +922,13 @@ const GroupInfoSection = memo(
                   }
                 />
               )}
+              {!isSystem && (
+                <ProjectBoardTasksCard
+                  groupId={groupId}
+                  canLink={!!data?.isAdmin && !isArchived}
+                  onErrorMessage={onErrorMessage}
+                />
+              )}
               <ProjectKnowledgeList
                 items={fileItems}
                 onUseTemplate={handleCloneTemplate}
@@ -1088,7 +1103,7 @@ const GroupInfoSection = memo(
                     )}
                   </div>
                   {confirmRenewLink && (
-                    <span role="status" className="text-xs text-grey-500">
+                    <span className="text-xs text-grey-500">
                       Der bisherige Link wird ungültig, auch in schon verschickten Einladungen.
                     </span>
                   )}

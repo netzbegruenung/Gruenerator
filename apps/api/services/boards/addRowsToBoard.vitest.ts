@@ -43,8 +43,10 @@ function emptyBoard(): Buffer {
 function writtenCells(): Record<string, unknown> {
   const d = new Y.Doc();
   Y.applyUpdate(d, gunzipSync(writes[writes.length - 1]));
-  const row = d.getArray<Y.Map<unknown>>('rows').get(0);
-  return (row.get('cells') as Y.Map<unknown>).toJSON();
+  const row = d.getArray('rows').get(0);
+  // Eine einfache JSON-Zeile wie im Web (`useBoardState`), keine Y.Map (#6274).
+  expect(row).not.toBeInstanceOf(Y.Map);
+  return (row as { cells: Record<string, unknown> }).cells;
 }
 
 describe('addRowsToBoard', () => {
