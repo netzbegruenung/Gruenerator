@@ -1,15 +1,28 @@
+import coverAbgeordnetenwatch from '@gruenerator/shared/assets/notebook-covers/abgeordnetenwatch.webp';
 import coverBayern from '@gruenerator/shared/assets/notebook-covers/bayern.webp';
 import coverBerlin from '@gruenerator/shared/assets/notebook-covers/berlin.webp';
+import coverBoellStiftung from '@gruenerator/shared/assets/notebook-covers/boell-stiftung.webp';
 import coverBrandenburg from '@gruenerator/shared/assets/notebook-covers/brandenburg.webp';
+import coverBundesrat from '@gruenerator/shared/assets/notebook-covers/bundesrat.webp';
+import coverBundestagDip from '@gruenerator/shared/assets/notebook-covers/bundestag-dip.webp';
 import coverBundestagsfraktion from '@gruenerator/shared/assets/notebook-covers/bundestagsfraktion.webp';
 import coverBundesverband from '@gruenerator/shared/assets/notebook-covers/bundesverband.webp';
+import coverGruenblog from '@gruenerator/shared/assets/notebook-covers/gruenblog.webp';
+import coverGruenerator from '@gruenerator/shared/assets/notebook-covers/gruenerator.webp';
 import coverHessen from '@gruenerator/shared/assets/notebook-covers/hessen.webp';
 import coverKommunalwiki from '@gruenerator/shared/assets/notebook-covers/kommunalwiki.webp';
+import coverLandtagBayern from '@gruenerator/shared/assets/notebook-covers/landtag-bayern.webp';
+import coverLandtagBerlin from '@gruenerator/shared/assets/notebook-covers/landtag-berlin.webp';
+import coverLandtagNrw from '@gruenerator/shared/assets/notebook-covers/landtag-nrw.webp';
 import coverMecklenburgVorpommern from '@gruenerator/shared/assets/notebook-covers/mecklenburg-vorpommern.webp';
 import coverNordrheinWestfalen from '@gruenerator/shared/assets/notebook-covers/nordrhein-westfalen.webp';
+import coverOesterreich from '@gruenerator/shared/assets/notebook-covers/oesterreich.webp';
+import coverParteitage from '@gruenerator/shared/assets/notebook-covers/parteitage.webp';
 import coverSaarland from '@gruenerator/shared/assets/notebook-covers/saarland.webp';
 import coverSachsenAnhalt from '@gruenerator/shared/assets/notebook-covers/sachsen-anhalt.webp';
+import coverSachsen from '@gruenerator/shared/assets/notebook-covers/sachsen.webp';
 import coverThueringen from '@gruenerator/shared/assets/notebook-covers/thueringen.webp';
+import coverWahlpruefsteine from '@gruenerator/shared/assets/notebook-covers/wahlpruefsteine.webp';
 import { NOTEBOOK_ICONS } from '@gruenerator/shared/notebook-icons';
 import {
   NOTEBOOK_REGISTRY,
@@ -116,6 +129,19 @@ const NOTEBOOK_COVERS: Partial<Record<NotebookId, string>> = {
   'saarland-notebook': coverSaarland,
   'nordrhein-westfalen-notebook': coverNordrheinWestfalen,
   'kommunalwiki-notebook': coverKommunalwiki,
+  'abgeordnetenwatch-notebook': coverAbgeordnetenwatch,
+  'boell-stiftung-notebook': coverBoellStiftung,
+  'bundesrat-notebook': coverBundesrat,
+  'bundestag-dip-notebook': coverBundestagDip,
+  'gruenblog-notebook': coverGruenblog,
+  'gruenerator-notebook': coverGruenerator,
+  'landtag-bayern-notebook': coverLandtagBayern,
+  'landtag-berlin-notebook': coverLandtagBerlin,
+  'landtag-nrw-notebook': coverLandtagNrw,
+  'oesterreich-notebook': coverOesterreich,
+  'parteitage-notebook': coverParteitage,
+  'sachsen-notebook': coverSachsen,
+  'wahlpruefsteine-notebook': coverWahlpruefsteine,
 };
 
 const toEntry = (nb: NotebookDefinition): NotebookConfigEntry => ({

@@ -15,6 +15,7 @@
     "resume-research": "cross-env NODE_OPTIONS=--conditions=development npx tsx resume-research.ts",
     "eval:chat": "cross-env NODE_OPTIONS=--conditions=development npx tsx evals/runChatEval.ts",
     "eval:metis": "cross-env NODE_OPTIONS=--conditions=development npx tsx --env-file=.env evals/metis/runMetisResolverEval.ts",
+    "eval:memory-review": "cross-env NODE_OPTIONS=--conditions=development npx tsx --env-file=.env evals/memory/runMemoryReviewEval.ts",
     "eval:cortecs": "cross-env NODE_OPTIONS=--conditions=development npx tsx --env-file-if-exists=.env evals/models/probeCortecsModels.ts",
     "eval:review": "cross-env NODE_OPTIONS=--conditions=development npx tsx evals/renderReview.ts",
     "eval:judge": "cross-env NODE_OPTIONS=--conditions=development npx tsx evals/judge/runJudge.ts",
@@ -149,7 +150,7 @@
   "devDependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.3.332",
     "@anthropic-ai/sdk": "^1.14.0",
-    "@ggraphic/editor": "0.1.0-alpha.22",
+    "@ggraphic/editor": "0.1.0-alpha.24",
     "@gruenerator/eslint-config": "workspace:*",
     "@types/compression": "^1.8.1",
     "@types/cors": "^2.8.19",

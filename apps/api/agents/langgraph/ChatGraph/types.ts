@@ -18,6 +18,7 @@ import type { AgentConfig } from '../../../routes/chat/agents/types.js';
 import type { ArtifactKindId } from '../../../routes/chat/services/artifactKindRegistry.js';
 import type { EditableArtifact } from '../../../routes/chat/services/editAddressee.js';
 import type { ProjectCollabDoc } from '../../../services/groups/projectCollabDocs.js';
+import type { ProjectTaskBoard } from '../../../services/groups/projectTaskBoard.js';
 import type { RenderedMemory } from '../../../services/memory/memoryPrompt.js';
 import type { SystemCollection } from '../../../services/notebook/systemNotebookSources.js';
 import type { UserAgentInput } from '../../../services/userAgents/userAgentsRepository.js';
@@ -733,6 +734,8 @@ export interface ChatGraphInput {
   /** Anweisungen des Projekts, in dem der Chat liegt (`group_instructions`). */
   projectInstructions?: { projectName: string; text: string } | null | undefined;
   projectDocs?: ProjectCollabDoc[] | null | undefined;
+  /** Aufgaben-Board des Projekts samt offenen Karten. Siehe `ChatGraphState.projectTaskBoard`. */
+  projectTaskBoard?: ProjectTaskBoard | null | undefined;
   /** Projekt des Threads samt durchsuchbarer Dokument-IDs. Siehe `ChatGraphState.project`. */
   project?: ChatProject | null | undefined;
   /** Ins Projekt des Threads geteilte Rezepte (`user_text_forms`-Ids). Siehe `ChatGraphState.projectRecipeIds`. */
@@ -1094,6 +1097,12 @@ export interface ChatGraphState {
   /** Shared docs of the thread's project, titles only (`projectCollabDocs.ts`). */
   projectDocs: ProjectCollabDoc[] | null;
   /**
+   * Das Aufgaben-Board des Projekts (`groups.task_board_id`) mit den fälligsten
+   * offenen Karten (`projectTaskBoard.ts`). Der Prompt nennt sie, der Loop hält
+   * `boards_tasks` sichtbar. `null` ohne Projekt oder ohne Board.
+   */
+  projectTaskBoard?: ProjectTaskBoard | null;
+  /**
    * Das Projekt, in dem der Chat liegt (Zugriff wie `projectThreadScopeSql`),
    * mit den Dokument-IDs seines Suchbereichs (Dateien + indexierte Docs). Der
    * Loop hält damit die Projekt-Werkzeuge sichtbar (`catalogAssembly`) und
@@ -1114,6 +1123,9 @@ export interface ChatGraphState {
   memoryContext: string | null;
   memories: RenderedMemory[] | null;
   memoryEnabled: boolean;
+  /** „Temporärer Chat": the reason `memoryEnabled` is false, named in the
+   *  honesty note when the person asks to be remembered. */
+  temporaryChat?: boolean;
   /** profiles.scheduled_tasks_enabled — without it no `recurring_tasks` tool and no pin. */
   scheduledTasksEnabled: boolean;
   memoryRetrieveTimeMs: number;
@@ -1646,6 +1658,8 @@ export interface CreateGroupPayload {
 /** Projekt des Chats (`ChatGraphState.project`). */
 export interface ChatProject {
   id: string;
+  /** Name des Projekts — das Werkzeug `memory` nennt ihn dem Modell für die Bestätigung. */
+  name?: string;
   /** Suchbereich: fertige Dateien + indexierte Docs, nach Zugriff geprüft. */
   documentIds: string[];
 }

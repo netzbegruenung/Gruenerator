@@ -16,6 +16,7 @@ import { requireInstanceAdminMiddleware } from './middleware/requireInstanceAdmi
 import { mountAdminContentSyncContractRouter } from './routes/admin/adminContentSyncContractRouter.js';
 import { mountAdminReportsContractRouter } from './routes/admin/adminReportsContractRouter.js';
 import { mountAdminStatsContractRouter } from './routes/admin/adminStatsContractRouter.js';
+import { mountAdminSupportContractRouter } from './routes/admin/adminSupportContractRouter.js';
 import { mountChunkInspectorContractRouter } from './routes/admin/chunkInspectorContractRouter.js';
 import { mountConnectorTestContractRouter } from './routes/admin/connectorTestContractRouter.js';
 import { mountInstanceAdminOverviewContractRouter } from './routes/admin/instanceAdminOverviewContractRouter.js';
@@ -150,6 +151,7 @@ import subtitlerRouter from './routes/subtitler/processingController.js';
 import subtitlerProjectRouter from './routes/subtitler/projectController.js';
 import subtitlerShareRouter from './routes/subtitler/shareController.js';
 import { mountSubtitlerContractRouter } from './routes/subtitler/subtitlerContractRouter.js';
+import { mountSupportContractRouter } from './routes/support/supportContractRouter.js';
 import { universalRouter, textAdjustmentRouter } from './routes/texte/index.js';
 import { mountTexteContractRouter } from './routes/texte/texteContractRouter.js';
 import { mountTranslationContractRouter } from './routes/translation/translationContractRouter.js';
@@ -255,6 +257,20 @@ const feedbackLimiter = isRateLimitDisabled
       message: { error: 'Too many requests, please try again later.' },
     });
 
+// Support-Chat writes: a person types a few lines at a time, each send can
+// carry a screenshot. Reads (the open chat polls) are not counted.
+const supportWriteLimiter = isRateLimitDisabled
+  ? (_req: Request, _res: Response, next: NextFunction) => next()
+  : rateLimit({
+      windowMs: 15 * 60 * 1000,
+      max: 60,
+      standardHeaders: true,
+      legacyHeaders: false,
+      keyGenerator: perUserOrIpKey,
+      skip: (req) => req.method === 'GET',
+      message: { error: 'Too many requests, please try again later.' },
+    });
+
 // Data export builds the whole archive in memory per call — a handful per
 // hour is plenty for a person and keeps a loop from tying up a worker.
 const dataExportLimiter = isRateLimitDisabled
@@ -292,6 +308,19 @@ const contentReportLimiter = isRateLimitDisabled
       legacyHeaders: false,
       keyGenerator: perUserOrIpKey,
       message: { error: 'Too many requests, please try again later.' },
+    });
+
+// The memory import preview runs a model over up to 20 000 pasted characters.
+// A person imports once, perhaps a few times while trying — 10 per 15 minutes.
+const memoryImportPreviewLimiter = isRateLimitDisabled
+  ? (_req: Request, _res: Response, next: NextFunction) => next()
+  : rateLimit({
+      windowMs: 15 * 60 * 1000,
+      max: 10,
+      standardHeaders: true,
+      legacyHeaders: false,
+      keyGenerator: perUserOrIpKey,
+      message: { message: 'Zu viele Importversuche. Bitte versuche es später erneut.' },
     });
 
 // Each import runs ffprobe and moves a file of up to 3 GB; a person finishes a
@@ -969,6 +998,9 @@ export async function setupRoutes(app: Application): Promise<void> {
   // handler can attribute feedback to the signed-in user; tight dedicated limiter.
   app.use('/api/feedback', requireAuth, feedbackLimiter);
   mountFeedbackContractRouter(app);
+  // Support-Chat, person side: own chat only; requireAuth at the prefix.
+  app.use('/api/support', requireAuth, supportWriteLimiter);
+  mountSupportContractRouter(app);
   // One-click newsletter double opt-in for the signed-in person's address.
   app.use('/api/newsletter', requireAuth, newsletterLimiter);
   mountNewsletterContractRouter(app);
@@ -1002,6 +1034,9 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.use('/api/notifications', requireAuth);
   app.use('/api/auth/profile', requireAuth);
   mountNotificationsContractRouter(app);
+  // The memory import preview calls a model: AI consent and its own limiter,
+  // mounted before the prefix so both run ahead of the general one.
+  app.use('/api/memory/import/preview', requireAuth, requireAiConsent, memoryImportPreviewLimiter);
   // Explicit user memory — auth and limiter on the prefix, because
   // createExpressEndpoints registers handlers straight on `app`.
   app.use('/api/memory', requireAuth, standardMutationLimiter);
@@ -1056,6 +1091,9 @@ export async function setupRoutes(app: Application): Promise<void> {
   // Präfix, requireInstanceAdmin pro Handler.
   app.use('/api/auth/admin/reports', requireAuth);
   mountAdminReportsContractRouter(app);
+  // Support-Chat, admin side: same pattern, requireInstanceAdmin per handler.
+  app.use('/api/auth/admin/support', requireAuth);
+  mountAdminSupportContractRouter(app);
   app.use('/api/auth/admin/content-sync', requireAuth);
   mountAdminContentSyncContractRouter(app);
   // Per-user external MCP server registry (EXPERIMENTAL). requireAuth at the

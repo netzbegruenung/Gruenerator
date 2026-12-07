@@ -85,6 +85,7 @@ export {
   isThreadReadOnly,
   isThreadTeamChat,
   isThreadCollaborative,
+  isThreadTemporary,
   markThreadTeamShared,
   setThreadGroupId,
   subscribeThreadTags,

@@ -716,6 +716,8 @@ export const COLLECTION_SCHEMAS: Record<string, CollectionSchema> = {
       { field: 'user_id', type: 'keywordTenant' },
       { field: 'kind', type: 'keyword' },
       { field: 'memory_id', type: 'keyword' },
+      // Projekt-Gedächtnis (#5944): absent/null = general entry.
+      { field: 'group_id', type: 'keyword' },
     ],
   },
   // One point per chat thread (title + tags + first message + compaction

@@ -28,7 +28,6 @@ import { ComputeCard } from '../message-parts/ComputeCard';
 import { FollowUpSuggestions } from '../message-parts/FollowUpSuggestions';
 import { GeneratedImageDisplay } from '../message-parts/GeneratedImageDisplay';
 import { ImageGenerationFrame } from '../message-parts/ImageGenerationFrame';
-import { MemoryIndicator } from '../message-parts/MemoryIndicator';
 import { MessageActions } from '../message-parts/MessageActions';
 import { MessageErrorBanner } from '../message-parts/MessageErrorBanner';
 import { MessageDaySeparator } from '../message-parts/MessageTimestamp';
@@ -446,10 +445,6 @@ export const AssistantMessage = memo(function AssistantMessage() {
             <p className="mt-1 text-xs text-foreground-muted">
               Rezept: {recipesUsed.map((r) => r.title).join(' · ')}
             </p>
-          )}
-
-          {!isStreaming && custom?.progress?.memoryContext && (
-            <MemoryIndicator memoryContext={custom.progress.memoryContext} />
           )}
         </div>
       </MessagePrimitive.Root>
