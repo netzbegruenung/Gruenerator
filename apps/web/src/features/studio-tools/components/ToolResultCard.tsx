@@ -1,4 +1,4 @@
-import { Alert, AlertDescription, Button } from '@gruenerator/ui';
+import { Alert, AlertDescription, Button, useAnnouncement } from '@gruenerator/ui';
 import { type ReactNode, useId, useState } from 'react';
 
 import { downloadDataUrl } from '../../../utils/downloadFile';
@@ -38,6 +38,7 @@ export function ToolResultCard({
   const [view, setView] = useState<View>('after');
   const [canvasBusy, setCanvasBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error ?? '', 'assertive');
 
   const src = view === 'after' ? afterSrc : beforeSrc;
   const showChecker = transparent && view === 'after';
@@ -84,7 +85,6 @@ export function ToolResultCard({
       </div>
 
       <div
-        aria-live="polite"
         className={cn(
           'flex min-h-[200px] items-center justify-center overflow-hidden rounded-[10px] bg-grey-50 dark:bg-grey-900',
           showChecker && CHECKERBOARD
@@ -115,7 +115,7 @@ export function ToolResultCard({
       </div>
 
       {error ? (
-        <Alert variant="destructive" role="alert">
+        <Alert variant="destructive" role="none">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}

@@ -1,4 +1,4 @@
-import { Button, Skeleton } from '@gruenerator/ui';
+import { Button, Skeleton, useAnnouncement } from '@gruenerator/ui';
 import { useState } from 'react';
 import { FiChevronDown, FiChevronRight } from 'react-icons/fi';
 
@@ -39,6 +39,7 @@ export default function GrueneApiTestView() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set());
+  useAnnouncement(error ?? '', 'assertive');
 
   const runTest = async () => {
     setLoading(true);
@@ -87,10 +88,7 @@ export default function GrueneApiTestView() {
       </div>
 
       {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-grey-200 bg-background px-md py-sm text-sm text-red-700 dark:border-grey-800 dark:text-red-300"
-        >
+        <div className="rounded-xl border border-grey-200 bg-background px-md py-sm text-sm text-red-700 dark:border-grey-800 dark:text-red-300">
           {error}
         </div>
       )}

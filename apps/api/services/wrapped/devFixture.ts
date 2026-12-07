@@ -26,6 +26,46 @@ export const DEV_PLATFORM: WrappedPlatform = {
     { kind: 'notebooks', count: 1_212 },
     { kind: 'podcasts', count: 318 },
   ],
+  year: {
+    requests: 85_344,
+    activeUsers: 2_914,
+    monthly: editionMonths().map((month, i) => ({
+      month,
+      chat: [0, 44, 969, 3_676, 4_728, 7_008, 6_193, 6_705, 8_553, 10_446, 13_730][i] ?? 0,
+      generators: [8_116, 6_880, 5_860, 1_823, 597, 16][i] ?? 0,
+    })),
+    formats: [
+      { format: 'chat', count: 58_900 },
+      { format: 'social', count: 16_170 },
+      { format: 'universal', count: 2_517 },
+      { format: 'notebook', count: 1_980 },
+      { format: 'antrag', count: 1_752 },
+      { format: 'eigener', count: 1_090 },
+      { format: 'text_improver', count: 988 },
+      { format: 'rede', count: 815 },
+    ],
+    // Rough fold of the prod intent/tool counts of 03.12.2026.
+    tools: [
+      { tool: 'parteiwissen', count: 14_800 },
+      { tool: 'websuche', count: 6_100 },
+      { tool: 'sharepic', count: 3_400 },
+      { tool: 'webseite', count: 1_900 },
+      { tool: 'bild', count: 1_150 },
+      { tool: 'dokument', count: 1_120 },
+      { tool: 'zusammenfassung', count: 760 },
+      { tool: 'rechnen', count: 450 },
+      { tool: 'video', count: 300 },
+      { tool: 'praesentation', count: 110 },
+    ],
+    tiers: [
+      { top: 1, minRequests: 610 },
+      { top: 5, minRequests: 180 },
+      { top: 10, minRequests: 92 },
+      { top: 25, minRequests: 31 },
+      { top: 50, minRequests: 9 },
+    ],
+    footprint: { energyWh: 1_100_000, emissionsG: 260_000 },
+  },
   usage: {
     since: WRAPPED_EDITION.usageFrom,
     activeUsers: 8_412,
@@ -46,7 +86,9 @@ export const DEV_PLATFORM: WrappedPlatform = {
   },
   quizzes: {
     feature: { kind: 'pick', options: ['notebook', 'chat', 'sharepic', 'docs'], answer: 1 },
-    energy: { kind: 'estimate', options: [41_000, 410_000, 4_100_000, 41_000_000], answer: 1 },
+    energy: { kind: 'estimate', options: [110_000, 1_100_000, 11_000_000, 110_000_000], answer: 1 },
+    format: null,
+    tool: { kind: 'pick', options: ['bild', 'sharepic', 'dokument', 'zusammenfassung'], answer: 1 },
   },
 };
 

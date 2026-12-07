@@ -32,6 +32,7 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
+  useAnnouncement,
   useConfirm,
 } from '@gruenerator/ui';
 import { useMemo, useState } from 'react';
@@ -259,6 +260,7 @@ function UserRecipeView({
   const [shareOpen, setShareOpen] = useState(false);
   const [tab, setTab] = useState<'anleitung' | 'beispiele'>('anleitung');
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  useAnnouncement(deleteError ?? '', 'assertive');
 
   const isOwn = source === 'own';
   const isFavorite = library.has('recipe', form.id);
@@ -362,11 +364,7 @@ function UserRecipeView({
         )}
       </div>
 
-      {deleteError && (
-        <p role="alert" className="mb-md text-sm text-destructive">
-          {deleteError}
-        </p>
-      )}
+      {deleteError && <p className="mb-md text-sm text-destructive">{deleteError}</p>}
 
       {isOwn && (
         <ShareRecipeModal mention={form.mention} open={shareOpen} onOpenChange={setShareOpen} />

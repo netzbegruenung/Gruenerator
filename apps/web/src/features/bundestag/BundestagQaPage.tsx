@@ -7,7 +7,7 @@ import {
   bundestagDrucksachetypSchema,
   bundestagUrheberSchema,
 } from '@gruenerator/contracts';
-import { Button } from '@gruenerator/ui';
+import { Button, useAnnouncement } from '@gruenerator/ui';
 import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 
 import withAuthRequired from '../../components/common/LoginRequired/withAuthRequired';
@@ -172,6 +172,11 @@ export function BundestagQaPage() {
   const result = answer.data;
   const knownCitations = new Set(result?.citations.map((c) => c.n) ?? []);
 
+  useAnnouncement(plan.isError ? plan.error.message : '', 'assertive');
+  useAnnouncement(overLimit ? `Höchstens ${MAX_REFS} Dokumente auswählen.` : '', 'assertive');
+  useAnnouncement(answer.isPending ? 'Das Lesen dauert meist 30 bis 150 Sekunden.' : '', 'polite');
+  useAnnouncement(answer.isError ? answer.error.message : '', 'assertive');
+
   return (
     <PageContainer maxWidth="lg">
       <div className="flex flex-col gap-lg pb-xl pt-md">
@@ -212,11 +217,7 @@ export function BundestagQaPage() {
                   : 'Kandidaten suchen'}
             </Button>
           </div>
-          {plan.isError && (
-            <p role="alert" className="text-error">
-              {plan.error.message}
-            </p>
-          )}
+          {plan.isError && <p className="text-error">{plan.error.message}</p>}
         </section>
 
         {planData && (
@@ -392,11 +393,7 @@ export function BundestagQaPage() {
                   ))}
                 </ul>
               )}
-              {overLimit && (
-                <p role="alert" className="text-error">
-                  Höchstens {MAX_REFS} Dokumente auswählen.
-                </p>
-              )}
+              {overLimit && <p className="text-error">Höchstens {MAX_REFS} Dokumente auswählen.</p>}
               <fieldset className="mt-sm">
                 <legend className="mb-xs font-medium text-foreground-heading">Auftrag</legend>
                 <div className="flex gap-md">
@@ -435,15 +432,11 @@ export function BundestagQaPage() {
                 </Button>
               </div>
               {answer.isPending && (
-                <p role="status" className="text-foreground-muted">
+                <p className="text-foreground-muted">
                   Das Lesen dauert meist 30 bis 150 Sekunden ({elapsed} s vergangen).
                 </p>
               )}
-              {answer.isError && (
-                <p role="alert" className="text-error">
-                  {answer.error.message}
-                </p>
-              )}
+              {answer.isError && <p className="text-error">{answer.error.message}</p>}
             </section>
           </>
         )}

@@ -8,7 +8,6 @@ import { motion } from 'motion/react';
 import { use, type ReactNode } from 'react';
 
 import { STAGGER } from './motion';
-import { SlideShapes } from './SlideShapes';
 import { SlideActiveContext, StoryContext } from './StoryContext';
 import { slideRole, surfaceForSlide } from './surfaces';
 
@@ -40,7 +39,6 @@ export function SlideSection({ id, label, children }: SlideSectionProps) {
       }
       className="wr-section"
     >
-      <SlideShapes role={role} />
       <motion.div
         className="wr-section__inner"
         variants={STAGGER}

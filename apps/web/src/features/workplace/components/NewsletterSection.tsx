@@ -11,6 +11,7 @@ import {
   Input,
   Label,
   cn,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
@@ -75,6 +76,15 @@ export function NewsletterCard() {
   const status = mutation.data ?? null;
   const inputId = useId();
 
+  const statusMessage =
+    status === 'confirmation_sent'
+      ? `Fast geschafft: Bitte bestätige die Mail an ${mutation.variables}.`
+      : status === 'already_subscribed'
+        ? 'Du bekommst den Newsletter schon.'
+        : '';
+  useAnnouncement(statusMessage, 'polite');
+  useAnnouncement(mutation.isError ? mutation.error.message : '', 'assertive');
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
     mutation.mutate(email.trim(), { onSuccess: () => setOpen(false) });
@@ -93,14 +103,14 @@ export function NewsletterCard() {
         <MailStack />
       </div>
 
-      <div aria-live="polite">
+      <div>
         {status === 'confirmation_sent' && (
-          <p role="status" className="m-0 text-base font-semibold text-foreground-heading">
+          <p className="m-0 text-base font-semibold text-foreground-heading">
             Fast geschafft: Bitte bestätige die Mail an {mutation.variables}.
           </p>
         )}
         {status === 'already_subscribed' && (
-          <p role="status" className="m-0 text-base font-semibold text-foreground-heading">
+          <p className="m-0 text-base font-semibold text-foreground-heading">
             Du bekommst den Newsletter schon.
           </p>
         )}
@@ -148,7 +158,7 @@ export function NewsletterCard() {
               )}
             </div>
             {mutation.isError && (
-              <p role="alert" className="m-0 text-sm text-destructive">
+              <p className="m-0 text-sm text-destructive">
                 {mutation.error.message}{' '}
                 <a
                   href={NEWSLETTER_SIGNUP_URL}

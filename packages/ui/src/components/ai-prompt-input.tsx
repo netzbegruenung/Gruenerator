@@ -3,6 +3,8 @@ import React, { useCallback, type ReactNode } from 'react';
 
 import { cn } from '../lib/cn';
 
+import { useAnnouncement } from './announcer';
+
 export interface AIPromptInputExample {
   label: string;
   text: string;
@@ -178,6 +180,7 @@ export const AIPromptInput = React.memo(function AIPromptInput({
   const { isDictating, toggle: toggleDictation } = useDictation({
     onTranscript: (text) => onChange(text),
   });
+  useAnnouncement(error ?? '', 'assertive');
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement | HTMLInputElement>) => {
@@ -257,11 +260,7 @@ export const AIPromptInput = React.memo(function AIPromptInput({
           </div>
         )}
 
-        {error && (
-          <p role="alert" className="text-red-500 text-sm mt-2 text-center">
-            {error}
-          </p>
-        )}
+        {error && <p className="text-red-500 text-sm mt-2 text-center">{error}</p>}
 
         {footer && (
           <div className="flex flex-wrap items-center justify-center gap-2 mt-4">{footer}</div>
@@ -319,11 +318,7 @@ export const AIPromptInput = React.memo(function AIPromptInput({
         </div>
       </div>
 
-      {error && (
-        <p role="alert" className="text-red-500 text-sm mt-2">
-          {error}
-        </p>
-      )}
+      {error && <p className="text-red-500 text-sm mt-2">{error}</p>}
 
       {footer && (
         <div className="flex flex-wrap items-center justify-center gap-2 mt-4">{footer}</div>

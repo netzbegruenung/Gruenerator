@@ -1,6 +1,7 @@
 'use client';
 
 import { useAuiState } from '@assistant-ui/react';
+import { useAnnouncement } from '@gruenerator/ui';
 import { ArrowRight, Check, Globe, Loader2, TriangleAlert } from 'lucide-react';
 import { memo } from 'react';
 
@@ -83,6 +84,7 @@ export const BrowserSessionCard = memo(function BrowserSessionCard({
   const host = hostOf(session.startUrl);
   const steps = stepCount ?? session.steps.length;
   const text = errorText ?? (session.summary !== '' ? session.summary : null);
+  useAnnouncement(STATUS_LABEL[status], 'polite');
 
   const open = () => {
     const store = useArtifactLiveStore.getState();
@@ -110,11 +112,7 @@ export const BrowserSessionCard = memo(function BrowserSessionCard({
           </span>
           <div className="min-w-0">
             <p className="truncate font-medium text-foreground">{host}</p>
-            <p
-              role="status"
-              aria-live="polite"
-              className="flex items-center gap-1.5 text-xs text-foreground-muted"
-            >
+            <p className="flex items-center gap-1.5 text-xs text-foreground-muted">
               {status === 'running' ? (
                 <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
               ) : status === 'done' ? (

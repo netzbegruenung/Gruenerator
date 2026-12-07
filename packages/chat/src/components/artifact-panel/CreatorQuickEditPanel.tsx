@@ -5,7 +5,7 @@ import {
   sharepicQuickEditFields,
   type SharepicQuickEditBody,
 } from '@gruenerator/contracts';
-import { Button } from '@gruenerator/ui';
+import { Button, useAnnouncement } from '@gruenerator/ui';
 import { useState } from 'react';
 
 import { dropCachedSharepicRender } from '../../hooks/useSharepicThumbnail';
@@ -47,6 +47,7 @@ export function CreatorQuickEditPanel({
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error ?? '', 'assertive');
 
   const body: SharepicQuickEditBody | null =
     mode === 'text'
@@ -128,11 +129,7 @@ export function CreatorQuickEditPanel({
           />
         </label>
       )}
-      {error ? (
-        <p role="alert" className="text-xs text-red-600 dark:text-red-400">
-          {error}
-        </p>
-      ) : null}
+      {error ? <p className="text-xs text-red-600 dark:text-red-400">{error}</p> : null}
       {canvasBound ? (
         <p className="text-xs text-foreground-muted">
           Änderungen, die du im Editor gemacht hast, gelten für diese Karte dann nicht mehr.

@@ -7,6 +7,7 @@ import {
   DialogFooter,
   DialogTitle,
   Textarea,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useState } from 'react';
 
@@ -25,6 +26,7 @@ interface ShareNoteDialogProps {
 export function ShareNoteDialog({ groupId, shareId, onClose }: ShareNoteDialogProps) {
   const [note, setNote] = useState('');
   const update = useUpdateGroupShare(groupId);
+  useAnnouncement(update.isError ? errMessage(update.error) : '', 'assertive');
 
   const save = () => {
     if (!shareId || !note.trim()) return;
@@ -45,9 +47,7 @@ export function ShareNoteDialog({ groupId, shareId, onClose }: ShareNoteDialogPr
           className="resize-none"
         />
         {update.isError && (
-          <p role="alert" className="m-0 text-sm text-red-600 dark:text-red-400">
-            {errMessage(update.error)}
-          </p>
+          <p className="m-0 text-sm text-red-600 dark:text-red-400">{errMessage(update.error)}</p>
         )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
