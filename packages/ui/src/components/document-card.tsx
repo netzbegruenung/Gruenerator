@@ -38,7 +38,7 @@ export function DocumentCard({
       </p>
 
       {excerpt && (
-        <p className="text-xs text-foreground/70 leading-relaxed m-0 line-clamp-3 flex-1">
+        <p className="text-xs text-muted-foreground leading-relaxed m-0 line-clamp-3 flex-1">
           {excerpt}
         </p>
       )}
