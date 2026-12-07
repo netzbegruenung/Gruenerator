@@ -9,8 +9,8 @@ import {
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { pdfPageRefSchema } from '@gruenerator/contracts';
-import { Button } from '@gruenerator/ui';
-import { useRef } from 'react';
+import { Button, announce } from '@gruenerator/ui';
+import { useEffect, useRef } from 'react';
 import {
   FiChevronDown,
   FiChevronUp,
@@ -76,9 +76,10 @@ interface RailItemProps {
   doc: PDFDocumentProxy | null;
   ydoc: Y.Doc;
   readOnly: boolean;
+  onDeleted: (index: number) => void;
 }
 
-function RailItem({ page, index, count, doc, ydoc, readOnly }: RailItemProps) {
+function RailItem({ page, index, count, doc, ydoc, readOnly, onDeleted }: RailItemProps) {
   const { setNodeRef, transform, transition, listeners, isDragging } = useSortable({
     id: page.id,
     disabled: readOnly,
@@ -86,15 +87,28 @@ function RailItem({ page, index, count, doc, ydoc, readOnly }: RailItemProps) {
   const scale = RAIL_WIDTH / displaySize(page, 1).width;
   const n = index + 1;
 
+  // Jede Änderung wird angesagt: die Leiste zeigt sie nur als Bild.
+  const move = (to: number) => {
+    if (to < 0 || to >= count) return;
+    movePage(ydoc, page.id, to);
+    announce(`Seite ${n} verschoben, jetzt Seite ${to + 1} von ${count}.`);
+  };
+
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (!e.altKey || readOnly) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      movePage(ydoc, page.id, index + 1);
+      move(index + 1);
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      movePage(ydoc, page.id, index - 1);
+      move(index - 1);
     }
+  };
+
+  const goTo = () => {
+    const target = document.getElementById(`pdfe-page-${page.id}`);
+    target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    target?.focus({ preventScroll: true });
   };
 
   return (
@@ -117,11 +131,7 @@ function RailItem({ page, index, count, doc, ydoc, readOnly }: RailItemProps) {
         aria-label={`Zu Seite ${n}`}
         aria-keyshortcuts={readOnly ? undefined : 'Alt+ArrowUp Alt+ArrowDown'}
         onKeyDown={onKeyDown}
-        onClick={() =>
-          document
-            .getElementById(`pdfe-page-${page.id}`)
-            ?.scrollIntoView({ block: 'start', behavior: 'smooth' })
-        }
+        onClick={goTo}
       >
         <span aria-hidden="true" className="pointer-events-none">
           <PdfPageView
@@ -144,7 +154,7 @@ function RailItem({ page, index, count, doc, ydoc, readOnly }: RailItemProps) {
           aria-label="Nach oben"
           title="Nach oben"
           disabled={readOnly || index === 0}
-          onClick={() => movePage(ydoc, page.id, index - 1)}
+          onClick={() => move(index - 1)}
         >
           <FiChevronUp aria-hidden="true" />
         </button>
@@ -154,7 +164,7 @@ function RailItem({ page, index, count, doc, ydoc, readOnly }: RailItemProps) {
           aria-label="Nach unten"
           title="Nach unten"
           disabled={readOnly || index === count - 1}
-          onClick={() => movePage(ydoc, page.id, index + 1)}
+          onClick={() => move(index + 1)}
         >
           <FiChevronDown aria-hidden="true" />
         </button>
@@ -164,7 +174,10 @@ function RailItem({ page, index, count, doc, ydoc, readOnly }: RailItemProps) {
           aria-label="Drehen"
           title="Drehen"
           disabled={readOnly}
-          onClick={() => rotatePage(ydoc, page.id)}
+          onClick={() => {
+            rotatePage(ydoc, page.id);
+            announce(`Seite ${n} gedreht.`);
+          }}
         >
           <FiRotateCw aria-hidden="true" />
         </button>
@@ -174,7 +187,10 @@ function RailItem({ page, index, count, doc, ydoc, readOnly }: RailItemProps) {
           aria-label="Seite danach einfügen"
           title="Seite danach einfügen"
           disabled={readOnly}
-          onClick={() => insertBlankAfter(ydoc, page.id)}
+          onClick={() => {
+            insertBlankAfter(ydoc, page.id);
+            announce(`Leere Seite nach Seite ${n} eingefügt, ${count + 1} Seiten.`);
+          }}
         >
           <FiFilePlus aria-hidden="true" />
         </button>
@@ -184,7 +200,11 @@ function RailItem({ page, index, count, doc, ydoc, readOnly }: RailItemProps) {
           aria-label="Seite löschen"
           title={count <= 1 ? LAST_PAGE_TITLE : 'Seite löschen'}
           disabled={readOnly || count <= 1}
-          onClick={() => deletePage(ydoc, page.id)}
+          onClick={() => {
+            onDeleted(index);
+            deletePage(ydoc, page.id);
+            announce(`Seite ${n} gelöscht. Noch ${count - 1} Seiten.`);
+          }}
         >
           <FiTrash2 aria-hidden="true" />
         </button>
@@ -208,6 +228,17 @@ export function PageRail({
   readOnly: boolean;
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  // Nach dem Löschen ist der fokussierte Knopf weg; der Fokus geht zur Seite,
+  // die jetzt an derselben Stelle steht (oder zur neuen letzten).
+  const focusAfterDelete = useRef<number | null>(null);
+  useEffect(() => {
+    const index = focusAfterDelete.current;
+    if (index === null) return;
+    focusAfterDelete.current = null;
+    const targets = navRef.current?.querySelectorAll<HTMLElement>('[aria-label^="Zu Seite "]');
+    if (targets?.length) targets[Math.min(index, targets.length - 1)]?.focus();
+  }, [pages.length]);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
@@ -218,6 +249,7 @@ export function PageRail({
 
   return (
     <nav
+      ref={navRef}
       aria-label="Seiten"
       className="hidden md:flex flex-col gap-sm overflow-y-auto p-sm border-r border-grey-200 dark:border-grey-700 bg-background"
       style={{ width: RAIL_WIDTH + 24 }}
@@ -233,6 +265,9 @@ export function PageRail({
               doc={docs[page.source] ?? null}
               ydoc={ydoc}
               readOnly={readOnly}
+              onDeleted={(index) => {
+                focusAfterDelete.current = index;
+              }}
             />
           ))}
         </SortableContext>
