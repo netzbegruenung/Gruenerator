@@ -162,3 +162,17 @@ describe('ProjektePage — Archiv', () => {
     expect(screen.queryByText(EMPTY_TEXT)).not.toBeInTheDocument();
   });
 });
+
+describe('ProjektePage — Anlegen aus der Projektwahl', () => {
+  it('öffnet den Anlegen-Dialog bei ?neu=1', async () => {
+    useGroups.mockReturnValue(groupsResult({ userGroups: [] }));
+    renderWithProviders(<ProjektePage />, { route: '/projekte?neu=1' });
+    expect(await screen.findByRole('dialog', { name: 'Neues Projekt' })).toBeInTheDocument();
+  });
+
+  it('öffnet ihn ohne den Parameter nicht', () => {
+    useGroups.mockReturnValue(groupsResult({ userGroups: [] }));
+    renderWithProviders(<ProjektePage />, { route: '/projekte' });
+    expect(screen.queryByRole('dialog', { name: 'Neues Projekt' })).not.toBeInTheDocument();
+  });
+});

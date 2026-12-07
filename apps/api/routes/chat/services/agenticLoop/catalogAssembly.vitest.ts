@@ -1262,14 +1262,18 @@ describe('assembleToolCatalog — Notebook des Agenten bleibt sichtbar', () => {
 // Im Projekt-Chat nennt der Prompt die Docs des Projekts und `read_artifact`;
 // „Fasse das Protokoll zusammen" trifft den Hinweis von „meine Inhalte" nicht.
 describe('assembleToolCatalog — Projekt-Werkzeuge bleiben im Projekt-Chat sichtbar', () => {
-  const visibleFor = async (project: { id: string; documentIds: string[] } | null) => {
+  const visibleFor = async (
+    project: { id: string; documentIds: string[] } | null,
+    projectTaskBoard: ChatGraphState['projectTaskBoard'] = null
+  ) => {
     const buildChatToolCatalog = vi.fn(() => ({
       tools: {
         read_artifact: { execute: async () => ({}) },
         groups: { execute: async () => ({}) },
+        boards_tasks: { execute: async () => ({}) },
         media: { execute: async () => ({}) },
       },
-      toolNames: ['read_artifact', 'groups', 'media'],
+      toolNames: ['read_artifact', 'groups', 'boards_tasks', 'media'],
     }));
     const assembled = await assembleToolCatalog(
       {
@@ -1277,6 +1281,7 @@ describe('assembleToolCatalog — Projekt-Werkzeuge bleiben im Projekt-Chat sich
           agentConfig: { identifier: 'universal', userId: 'u1' },
           lastUserTextNoMentions: 'Fasse das Protokoll zusammen',
           project,
+          projectTaskBoard,
         }),
         sourceRegistry: createSourceRegistry(),
         sse: fakeSse().sse,
@@ -1294,6 +1299,15 @@ describe('assembleToolCatalog — Projekt-Werkzeuge bleiben im Projekt-Chat sich
     const visible = await visibleFor({ id: 'g1', documentIds: ['d1'] });
     expect(visible).toEqual(expect.arrayContaining(['read_artifact', 'groups']));
     expect(visible).not.toContain('media');
+    expect(visible).not.toContain('boards_tasks');
+  });
+
+  it('hält boards_tasks sichtbar, wenn das Projekt ein Aufgaben-Board führt', async () => {
+    const visible = await visibleFor(
+      { id: 'g1', documentIds: [] },
+      { board: { id: 'b1', title: 'Wahlkampf' }, tasks: [], openCount: 0 }
+    );
+    expect(visible).toContain('boards_tasks');
   });
 
   it('außerhalb von Projekten bleiben sie hinter dem Lader', async () => {

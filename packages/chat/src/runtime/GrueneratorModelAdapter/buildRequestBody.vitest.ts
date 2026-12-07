@@ -37,6 +37,7 @@ function build(overrides: {
   formattedMessages?: BuildRequestBodyParams['formattedMessages'];
   notebookSourceRefs?: BuildRequestBodyParams['notebookSourceRefs'];
   currentSharepic?: BuildRequestBodyParams['currentSharepic'];
+  temporary?: boolean;
 }): Record<string, unknown> {
   return buildRequestBody({
     effectiveMode: overrides.effectiveMode,
@@ -76,6 +77,7 @@ function build(overrides: {
     injectedCurrentCanvas: undefined,
     injectedAttachmentContext: undefined,
     seededInitialAssistantMessage: undefined,
+    ...(overrides.temporary !== undefined ? { temporary: overrides.temporary } : {}),
     currentSharepic: overrides.currentSharepic ?? null,
     currentSocialPost: null,
   });
@@ -220,5 +222,23 @@ describe('buildRequestBody — Bereich markieren', () => {
       currentSharepic: { variantId: 'v1', canvasId: 'c1', canvasType: 'zitat-pure', region },
     });
     expect((body.currentSharepic as { region: unknown }).region).toEqual(region);
+  });
+});
+
+describe('buildRequestBody — Temporärer Chat', () => {
+  it('sends temporary on a turn of an existing temporary thread too', () => {
+    // The thread id is already set: the flag still travels, so a server that
+    // has to re-create a reaped thread keeps it temporary.
+    const body = build({ effectiveMode: 'chat', temporary: true });
+    expect(body.threadId).toBeTruthy();
+    expect(body.temporary).toBe(true);
+  });
+
+  it('omits it otherwise', () => {
+    expect(build({ effectiveMode: 'chat', temporary: false })).not.toHaveProperty(
+      'temporary',
+      false
+    );
+    expect(build({ effectiveMode: 'chat' }).temporary).toBeUndefined();
   });
 });

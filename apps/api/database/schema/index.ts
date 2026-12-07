@@ -57,6 +57,7 @@ export * from './podcasts.js';
 export * from './videoAi.js';
 export * from './studioAssets.js';
 export * from './contentReports.js';
+export * from './support.js';
 export * from './parteitage.js';
 export * from './videoProjects.js';
 export * from './pdfDocuments.js';

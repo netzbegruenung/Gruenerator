@@ -202,6 +202,27 @@ export async function listUserBoards(
   return result as unknown as BoardListItem[];
 }
 
+/**
+ * Board-Art aus `collaborative_documents.content`. Die Spalte ist `TEXT`, `pg`
+ * liefert also einen String mit JSON (`{board_type, preview}`); ein Objekt wie
+ * in Tests wird ebenso gelesen. Fehlt die Angabe oder ist sie unlesbar: Kanban.
+ */
+export function boardTypeOfContent(content: unknown): 'kanban' | 'whiteboard' {
+  let value = content;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return 'kanban';
+    }
+  }
+  return value !== null &&
+    typeof value === 'object' &&
+    (value as { board_type?: unknown }).board_type === 'whiteboard'
+    ? 'whiteboard'
+    : 'kanban';
+}
+
 export async function loadBoardState(boardId: string, userId: string): Promise<BoardState | null> {
   const db = getPostgresInstance();
 
@@ -219,8 +240,7 @@ export async function loadBoardState(boardId: string, userId: string): Promise<B
   if (boardResult.length === 0) return null;
 
   const title = boardResult[0].title as string;
-  const content = boardResult[0].content as { board_type?: string } | null;
-  const boardType = content?.board_type ?? 'kanban';
+  const boardType = boardTypeOfContent(boardResult[0].content);
 
   if (boardType === 'whiteboard') {
     const ydoc = await loadBoardYjsDoc(boardId);
@@ -637,28 +657,29 @@ export async function addRowsToBoard(
   const fields = doc.getArray('fields').toJSON() as FieldDef[];
   const now = new Date().toISOString();
 
+  // Plain JSON rows, the shape the web board writes and replaces (`useBoardState`);
+  // a `Y.Map` row could not be edited by the web or by `updateCard` (#6274).
   doc.transact(() => {
     for (const row of rows) {
-      const newRow = new Y.Map();
       const rowId = row.id
         ? String(row.id)
         : `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      newRow.set('id', rowId);
-      newRow.set('createdBy', userId);
-      newRow.set('createdAt', now);
-
-      const cells = new Y.Map();
-      cells.set(FIELD_IDS.TITLE, String(row.title || ''));
       // Ein Spaltenname (Chat, MCP) wird zur Id; Unbekanntes bleibt wie bisher stehen.
       const status = String(row.status || '');
-      cells.set(FIELD_IDS.STATUS, status ? (resolveStatusId(fields, status) ?? status) : '');
-      cells.set(FIELD_IDS.DESCRIPTION, String(row.description || ''));
-      cells.set(FIELD_IDS.DUE_DATE, row.dueDate ? String(row.dueDate) : null);
-      cells.set(FIELD_IDS.LABELS, []);
-      cells.set(FIELD_IDS.ASSIGNEE, assigneeCell(row.assignee));
-      cells.set(FIELD_IDS.LINKED_DOCS, '[]');
-      newRow.set('cells', cells);
-
+      const newRow: RowDef = {
+        id: rowId,
+        createdBy: userId,
+        createdAt: now,
+        cells: {
+          [FIELD_IDS.TITLE]: String(row.title || ''),
+          [FIELD_IDS.STATUS]: status ? (resolveStatusId(fields, status) ?? status) : '',
+          [FIELD_IDS.DESCRIPTION]: String(row.description || ''),
+          [FIELD_IDS.DUE_DATE]: row.dueDate ? String(row.dueDate) : null,
+          [FIELD_IDS.LABELS]: [],
+          [FIELD_IDS.ASSIGNEE]: assigneeCell(row.assignee),
+          [FIELD_IDS.LINKED_DOCS]: '[]',
+        },
+      };
       yRows.push([newRow]);
     }
   });

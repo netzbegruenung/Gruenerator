@@ -36,8 +36,10 @@ import {
   groupShareCommentResponseSchema,
   groupShareCommentsResponseSchema,
   groupSuccessResponseSchema,
+  groupTaskBoardResponseSchema,
   groupVisibilityResponseSchema,
   groupVorlagenResponseSchema,
+  setGroupTaskBoardBodySchema,
   updateGroupPostBodySchema,
   updateGroupShareBodySchema,
   inviteToGroupBodySchema,
@@ -780,5 +782,33 @@ export const groupsContract = c.router({
     },
     summary:
       'Detach a synced source; its files leave the Projekt, the source is untouched (admins)',
+  },
+
+  getGroupTaskBoard: {
+    method: 'GET',
+    path: '/api/auth/groups/:groupId/task-board',
+    pathParams: z.object({ groupId: z.string() }),
+    responses: {
+      200: groupTaskBoardResponseSchema,
+      401: groupErrorResponseSchema,
+      403: groupErrorResponseSchema,
+      500: groupErrorResponseSchema,
+    },
+    summary: 'The linked task board of a Projekt with its open cards, most urgent first (members)',
+  },
+
+  setGroupTaskBoard: {
+    method: 'PUT',
+    path: '/api/auth/groups/:groupId/task-board',
+    pathParams: z.object({ groupId: z.string() }),
+    body: setGroupTaskBoardBodySchema,
+    responses: {
+      200: groupOkResponseSchema,
+      400: groupErrorResponseSchema,
+      401: groupErrorResponseSchema,
+      403: groupErrorResponseSchema,
+      500: groupErrorResponseSchema,
+    },
+    summary: 'Link a kanban board shared into the Projekt as its task board, or unlink (admins)',
   },
 });

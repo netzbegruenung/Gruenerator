@@ -76,6 +76,7 @@ export {
   useGroupCloudSources,
   useSyncGroupCloudSource,
 } from './cloudSources.js';
+export { groupTaskBoardKey, useGroupTaskBoard, useSetGroupTaskBoard } from './taskBoard.js';
 export { type GroupPostUploadFile, type NativeUploadFile } from './postFormData.js';
 export { landesverbandOptions, type LandesverbandOption } from './landesverbandOptions.js';
 

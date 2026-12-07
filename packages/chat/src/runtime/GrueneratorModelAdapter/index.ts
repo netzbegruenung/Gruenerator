@@ -11,6 +11,7 @@ import { useDocumentChatStore } from '../../stores/documentChatStore';
 import { useSharepicLiveStore } from '../../stores/sharepicLiveStore';
 import { useSocialPostLiveStore } from '../../stores/socialPostLiveStore';
 import { getClientToolExecutor } from '../clientTools';
+import { isThreadTemporary } from '../GrueneratorThreadListAdapter';
 import {
   cancelStream,
   isNetworkDrop,
@@ -896,6 +897,11 @@ export function createGrueneratorModelAdapter(
         injectedCurrentCanvas,
         injectedAttachmentContext,
         seededInitialAssistantMessage,
+        // Every turn of a temporary thread says so: the server only reads it
+        // when it mints the thread — first send, or re-creating a reaped one.
+        temporary: config.threadId
+          ? isThreadTemporary(config.threadId)
+          : useAgentStore.getState().temporaryDraft,
         currentSharepic: (() => {
           const active = useSharepicLiveStore.getState().activeVariant;
           if (!active) return null;

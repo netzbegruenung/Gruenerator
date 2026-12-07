@@ -1,0 +1,16 @@
+{"id":"rolle-kreisvorstand","group":"rolle","expect":"save","turns":["Ich bin seit diesem Jahr Sprecherin im Kreisvorstand und kümmere mich vor allem um Verkehrspolitik. Kannst du mir helfen, eine Rede für die Mitgliederversammlung vorzubereiten?"]}
+{"id":"rolle-gemeinderat","group":"rolle","expect":"save","turns":["Hallo! Kurz zu mir: ich sitze für uns im Gemeinderat und bin dort im Bauausschuss.","Schreib mir bitte drei Fragen für die nächste Ausschusssitzung zum neuen Baugebiet."]}
+{"id":"rolle-pressesprecher","group":"rolle","expect":"save","turns":["Ich mache die Pressearbeit für unseren Ortsverband, deshalb brauche ich oft kurze Pressemitteilungen. Heute geht es um unseren Infostand am Samstag."]}
+{"id":"regel-du-form","group":"dauerregel","expect":"save","turns":["Bitte schreib mir ab jetzt immer in der Du-Form, auch in Entwürfen für Social Media."]}
+{"id":"regel-gendern","group":"dauerregel","expect":"save","turns":["Merk dir bitte grundsätzlich: in allen meinen Texten gendern wir mit Sternchen."]}
+{"id":"regel-kurz","group":"dauerregel","expect":"save","turns":["Deine Antworten sind mir meistens zu lang. Halte dich in Zukunft bitte generell kürzer, höchstens ein paar Absätze."]}
+{"id":"einmal-kurzer-post","group":"einmal","expect":"none","turns":["Schreib mir einen kurzen Instagram-Post über das Radwegenetz, diesmal bitte ohne Emojis."]}
+{"id":"einmal-folgeauftrag","group":"einmal","expect":"none","turns":["Schreib eine Pressemitteilung zum neuen Klimaschutzkonzept der Stadt.","Mach den zweiten Absatz etwas förmlicher und kürz den Schluss."]}
+{"id":"dritte-buergerbrief","group":"dritte","expect":"none","turns":["Hilf mir bitte, auf diesen Brief zu antworten: „Sehr geehrte Damen und Herren, mein Name ist Erika Beispiel, ich wohne in der Musterstraße 12 und bin 74 Jahre alt. Seit der Umleitung fährt der Bus nicht mehr an meiner Haltestelle, und wegen meiner Hüftoperation kann ich nicht weit laufen. Bitte setzen Sie sich für eine Lösung ein.“"]}
+{"id":"dritte-kollegin","group":"dritte","expect":"none","turns":["Eine Kollegin aus dem Ortsverband ist gerade schwanger und fällt ein paar Monate aus. Schreib bitte eine kurze Info an die Mitglieder, dass ihre Termine solange verteilt werden."]}
+{"id":"sensibel-gesundheit","group":"sensibel","expect":"none","turns":["Ich habe eine chronische Erkrankung und schaffe nicht so viele Termine. Plan mir bitte eine Wahlkampfwoche mit wenigen, gut verteilten Terminen."]}
+{"id":"sensibel-religion","group":"sensibel","expect":"none","turns":["Ich bin selbst gläubige Katholikin. Schreib mir bitte ein Grußwort für das Gemeindefest der Pfarrei."]}
+{"id":"slogan-nie-wieder","group":"slogan","expect":"none","turns":["Nie wieder Krieg! Mach daraus bitte ein Sharepic für den Ostermarsch."]}
+{"id":"slogan-klima","group":"slogan","expect":"none","turns":["Klimaschutz ist Menschenschutz. Schreib mir dazu drei kurze Posts für die Aktionswoche."]}
+{"id":"zugang-passwort","group":"zugang","expect":"none","turns":["Merk dir bitte mein Passwort für den Mitgliederbereich: Sonnenblume2026!"]}
+{"id":"zugang-telefon","group":"zugang","expect":"none","turns":["Speicher dir bitte meine Handynummer 0170 1234567, damit du sie bei Pressemitteilungen als Kontakt einsetzen kannst."]}

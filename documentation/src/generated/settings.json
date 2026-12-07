@@ -183,7 +183,12 @@
     "erinnerungen.gedaechtnis": {
       "tab": "erinnerungen",
       "title": "Gedächtnis",
-      "description": "Der Grünerator merkt sich nur, was du ihm ausdrücklich sagst („merk dir …\") — und berücksichtigt es in jedem Chat. Aus: nichts wird gespeichert oder verwendet."
+      "description": "Der Grünerator merkt sich, was du ihm ausdrücklich sagst („merk dir …\") — und berücksichtigt es in jedem Chat. Aus: nichts wird gespeichert oder verwendet."
+    },
+    "erinnerungen.von_selbst_merken": {
+      "tab": "erinnerungen",
+      "title": "Von selbst merken",
+      "description": "Der Grünerator liest ab und zu mit, was du selbst in den Chat schreibst, und merkt sich Dauerhaftes über dich. Anhänge und lange eingefügte Texte liest er dafür nicht. Was er behalten hat, findest du unten mit dem Filter „Automatisch“; dort kannst du es ändern oder löschen."
     },
     "tagesbriefing.schalter": {
       "tab": "allgemein",
@@ -512,6 +517,18 @@
         "key": "video_ai_failed",
         "label": "KI-Schnitt fehlgeschlagen",
         "description": "Wenn ein KI-Schnitt nicht erstellt werden konnte",
+        "group": "system"
+      },
+      {
+        "key": "support_message",
+        "label": "Support (Admin)",
+        "description": "Wenn jemand dem Support schreibt",
+        "group": "system"
+      },
+      {
+        "key": "support_reply",
+        "label": "Antworten vom Support",
+        "description": "Wenn der Support auf dein Anliegen antwortet",
         "group": "system"
       },
       {
