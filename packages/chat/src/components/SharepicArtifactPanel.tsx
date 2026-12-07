@@ -18,6 +18,7 @@ import { useSharepicLiveStore, type ActiveSharepic } from '../stores/sharepicLiv
 import { useSharepicReviewStore } from '../stores/sharepicReviewStore';
 import { useSocialPostLiveStore } from '../stores/socialPostLiveStore';
 
+import { AltTextConfirm } from './artifact-panel/AltTextConfirm';
 import {
   ArtifactPanelHeader,
   type ArtifactPanelAction,
@@ -341,6 +342,12 @@ function PanelInner({
       ]
     : [marking.action, ...baseActions];
   const heading = sharepicHeading(active, 'Sharepic');
+  // Gilt nur für den Stand, für den er bestätigt wurde: eine neue Version
+  // bekommt einen neuen Vorschlag (der Schlüssel unten setzt das Feld zurück).
+  // Keyed on the version on screen: stepping to another version shows another image.
+  const altKey = `${active.variantId}:${viewVersion ?? headVersion ?? 0}`;
+  const [confirmedAlt, setConfirmedAlt] = useState<{ key: string; text: string } | null>(null);
+  const altText = confirmedAlt?.key === altKey ? confirmedAlt.text : `${label}-Sharepic`;
 
   return (
     <aside
@@ -420,10 +427,18 @@ function PanelInner({
               <MarkableImage {...marking.markable}>
                 <img
                   src={imageBase64}
-                  alt={`${label}-Sharepic`}
+                  alt={altText}
                   className={`${STAGE_IMAGE_CLASS} ${isRendering ? 'opacity-50' : 'opacity-100'}`}
                 />
               </MarkableImage>
+            )}
+            {imageBase64 && !isRendering && (
+              <AltTextConfirm
+                key={altKey}
+                imageBase64={imageBase64}
+                texts={active.altText ? [active.altText] : []}
+                onConfirm={(text) => setConfirmedAlt({ key: altKey, text })}
+              />
             )}
           </>
         )}
