@@ -11,7 +11,14 @@ import { CSS } from '@dnd-kit/utilities';
 import { pdfPageRefSchema } from '@gruenerator/contracts';
 import { Button } from '@gruenerator/ui';
 import { useRef } from 'react';
-import { FiFilePlus, FiPaperclip, FiRotateCw, FiTrash2 } from 'react-icons/fi';
+import {
+  FiChevronDown,
+  FiChevronUp,
+  FiFilePlus,
+  FiPaperclip,
+  FiRotateCw,
+  FiTrash2,
+} from 'react-icons/fi';
 import { z } from 'zod';
 
 import { platformFetch } from '../../utils/platformFetch';
@@ -130,6 +137,27 @@ function RailItem({ page, index, count, doc, ydoc, readOnly }: RailItemProps) {
         <span className="text-xs text-grey-500">{n}</span>
       </button>
       <div className="flex items-center gap-1">
+        {/* Umsortieren ohne Ziehen (WCAG 2.5.7): dieselbe Mutation wie Drag und Alt+Pfeil. */}
+        <button
+          type="button"
+          className="glass-btn"
+          aria-label="Nach oben"
+          title="Nach oben"
+          disabled={readOnly || index === 0}
+          onClick={() => movePage(ydoc, page.id, index - 1)}
+        >
+          <FiChevronUp aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="glass-btn"
+          aria-label="Nach unten"
+          title="Nach unten"
+          disabled={readOnly || index === count - 1}
+          onClick={() => movePage(ydoc, page.id, index + 1)}
+        >
+          <FiChevronDown aria-hidden="true" />
+        </button>
         <button
           type="button"
           className="glass-btn"

@@ -41,3 +41,21 @@
   color: inherit;
   text-align: initial;
 }
+
+/* WCAG 2.5.8 (target size, 24 × 24 px): Univer draws three of its controls
+ * smaller than that — the "… Mehr" arrow beside a split toolbar button (16 px
+ * wide, flush against its main button), the sheet-bar menu button (16 px) and
+ * the zoom slider's thumb (14 px, sitting on top of the 24 px reset button).
+ * Widen the first two. The thumb grows to 28 px so that at 100 % it covers the
+ * reset button completely: the button is laid out 2 px lower than the thumb's
+ * centre, and axe counts a 2 px sliver of it as an undersized target. */
+.gruenerator-sheets-editor .univer-toolbar-button-selector-trigger,
+.gruenerator-sheets-editor [data-u-comp='button'][aria-label='Menü'] {
+  min-width: 24px;
+  justify-content: center;
+}
+
+.gruenerator-sheets-editor [role='slider'] {
+  width: 28px;
+  height: 28px;
+}

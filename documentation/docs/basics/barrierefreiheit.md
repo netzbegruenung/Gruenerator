@@ -36,6 +36,8 @@ Behoben und nachgemessen sind unter anderem:
 - **Boards:** Die Menüknöpfe der Spalten und die Knöpfe „Spalte hinzufügen“ und „Ansicht hinzufügen“ haben einen vorlesbaren Namen.
 - **Dokument- und Präsentations-Editor:** Die Schreibflächen haben einen vorlesbaren Namen, die Folienvorschau nennt Nummer und Titel der Folie, und graue Hinweise sowie der Knopf „Folie hinzufügen“ erreichen den geforderten Kontrast.
 - **Gemerkte Vorlagen:** Das weiße Herz- und Merk-Symbol steht auf einem dunkleren Grün und erreicht 7,24:1.
+- **Tabellen-Editor:** Aufklappknöpfe der Bedienleiste sind als Knöpfe ausgezeichnet, „Tabellenblatt hinzufügen“ und das Feld für die Zellbezeichnung haben einen vorlesbaren Namen, und alle Bedienziele sind mindestens 24 Pixel groß. Der Support-Button verdeckt dort Zoom und Blattmenü nicht mehr.
+- **Umsortieren und Verschieben ohne Ziehen:** PDF-Seiten haben die Knöpfe „Nach oben“ und „Nach unten“, Elemente und selbst gesetzte Formularfelder im PDF-Editor Zahlenfelder für Position und Größe, Tabs der Desktop-App ein Kontextmenü zum Verschieben, Person, Sticker, Text und Emojis im Profilbild- und im Abzeichen-Editor Knöpfe zum Verschieben, Drehen und Vergrößern, Karten auf Boards die Menüpunkte „Nach oben“ und „Nach unten“, und die Ecke des Support-Buttons lässt sich im Feedback-Dialog wählen.
 - **Eigene Angaben in Formularen** (zum Beispiel Organisation und Adresse im Briefkopf) sind so gekennzeichnet, dass Browser und Hilfsmittel sie automatisch ausfüllen können.
 - **E-Mails des Grünerators** (Einladungen, Benachrichtigungen, Zusammenfassungen) setzten graue und bernsteinfarbene Hinweise mit nur 3,1:1 bis 4,4:1 auf ihren hellen Flächen. Alle Textfarben der Vorlagen erreichen jetzt mindestens 4,5:1, ein Test prüft jede neue Farbe.
 - **Kandidat:innen-Seiten (Sites):** Alle Bausteine wurden in den drei Farbvarianten, für Deutschland und Österreich, bei 1280 und 320 Pixel Breite mit axe geprüft — ohne Verstoß. Text auf Fotos misst axe nicht; gerechnet gegen ein rein weißes Foto lagen die Aktionskacheln bei 2,1:1. Sie sind jetzt stärker abgedunkelt und erreichen 3,35:1 für ihre große Schrift, der Foto-Schleier im Kopfbereich 6,57:1 (Deutschland) bzw. 4,95:1 (Österreich).
@@ -56,7 +58,8 @@ Behoben und nachgemessen sind unter anderem:
 - **Die Seitenstruktur ist uneinheitlich.** Nicht jede Seite kennzeichnet ihren Hauptbereich und ihre Navigationsleisten so, dass ein Screenreader direkt dorthin springen kann.
 - **Die Mobil-App ist nicht auf einem Gerät geprüft.** Die Namen der Bedienelemente sind gesetzt, aber Kontrast, Reihenfolge beim Durchtippen und die tatsächlichen Ansagen von VoiceOver und TalkBack sind ungeprüft.
 - **Der Sharepic- und Canvas-Editor zeigt seine Fläche nur als Bild.** Die Fläche ist gezeichnet; ein Screenreader bekommt den Inhalt über die Ebenen-Liste und die Kurzbeschreibung der Seite, nicht aus den Pixeln. Wie ein Motiv aussieht, Farben und Anordnung eingeschlossen, sagen sie nicht.
-- **Der Tabellen-Editor** bringt die Mängel seiner Tabellen-Bibliothek mit: Aufklappknöpfe, die als einfache Fläche statt als Knopf ausgezeichnet sind, ein Knopf „Blatt hinzufügen“ ohne vorlesbaren Namen, das Feld für die Zellbezeichnung (zum Beispiel „A1“) ohne Beschriftung und Bedienziele, die mit 16 Pixeln kleiner sind als die geforderten 24. Ob wir diese Stellen in der Bibliothek beheben oder eine gleichwertige Alternative anbieten, ist noch offen.
+- **Im Tabellen-Editor ist das Zellraster selbst nicht geprüft.** Die Bedienleisten bestehen die automatische Prüfung; ob das gezeichnete Raster Zellinhalt und Position einem Screenreader ansagt, ist noch nicht durchgegangen.
+- **Die Zeitleiste der Boards kennt kein Enddatum.** Ein Balken lässt sich am rechten Ende ziehen, die neue Länge wird aber nicht gespeichert; das Startdatum steht in der Karte und lässt sich dort ohne Ziehen setzen.
 - **Alternativtexte gibt es im Editor für das fertige Bild, nicht je Seite.** Bei mehrseitigen Entwürfen gilt ein Text für das Ganze.
 - **Nicht gemessen wurden bisher:** die Desktop-App, die Mobil-App mit VoiceOver auf iOS und die E-Mails der Anmeldung (Bestätigung, Passwort), die der Anmeldedienst und nicht der Grünerator verschickt.
 
@@ -76,6 +79,8 @@ Hellen und dunklen Modus stellst du unter **Einstellungen → Allgemein** ein; d
 Der Grünerator ist weitgehend mit der Tastatur bedienbar, aber nicht überall: Die Fläche des Sharepic- und Canvas-Editors ist ein gezeichnetes Bild, und freies Positionieren mit der Maus hat dort nur Ersatzwege (siehe unten). Mit **Tab** wanderst du vorwärts durch die Bedienelemente, mit **Umschalt+Tab** zurück, **Enter** und **Leertaste** lösen aus, **Escape** schließt Dialoge.
 
 In Listen mit vielen gleichartigen Einträgen — etwa den Segmenten im Untertitel-Werkzeug — wechseln die **Pfeiltasten** innerhalb der Liste; Tab führt aus der Liste heraus.
+
+In der Tab-Leiste der Desktop-App wechseln **Pfeil links/rechts**, **Pos1** und **Ende** zwischen den offenen Tabs, **Enter** öffnet den Tab, **Strg+Umschalt+Pfeil** verschiebt ihn. Mit der Maus geht das Verschieben auch ohne Ziehen, über das Kontextmenü des Tabs (Rechtsklick). Geprüft ist das bisher im automatischen Test, noch nicht in der Desktop-App selbst.
 
 ## Sharepic- und Canvas-Editor
 
