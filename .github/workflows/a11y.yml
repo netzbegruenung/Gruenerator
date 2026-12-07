@@ -10,6 +10,8 @@ name: Barrierefreiheit
 # Required Check auf master. Ein per `paths:` nie gestarteter Workflow meldet
 # gar keinen Status, der PR wartet dann ewig; ein per `if:` uebersprungener
 # Job zaehlt dagegen als bestanden.
+# Deshalb laufen beide Lanes, wenn der Filter selbst scheitert: sonst wuerde
+# ein roter Filter-Job die Pruefung still ueberspringen und als gruen zaehlen.
 #
 # Zielstandard und Abarbeitungsplan: docs/barrierefreiheit-audit-plan.md
 
@@ -60,7 +62,7 @@ jobs:
     # teure Job ueberhaupt anlaeuft.
     name: a11y-Lint (jsx-a11y / react-native-a11y)
     needs: changes
-    if: needs.changes.outputs.frontend == 'true'
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.frontend == 'true') }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -90,7 +92,7 @@ jobs:
   axe:
     name: axe-core (WCAG 2.2 AA)
     needs: changes
-    if: needs.changes.outputs.frontend == 'true'
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.frontend == 'true') }}
     runs-on: ubuntu-latest
     # Mit Zustaenden, Einstellungen und Umbruch sind es ~175 Pruefungen. Ein
     # Abbruch am Zeitlimit ueberspringt den Bericht-Upload, dann fehlen genau
