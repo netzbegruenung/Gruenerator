@@ -29,7 +29,7 @@ describe('segmentsToVtt', () => {
       { startTime: 0, endTime: 1, text: '   ' },
       { startTime: 1, endTime: 2, text: 'ok' },
     ]);
-    expect(vtt?.match(/-->/g)).toHaveLength(1);
+    expect(vtt?.split('-->')).toHaveLength(2);
   });
 
   it('returns null for no segments or only empty text', () => {

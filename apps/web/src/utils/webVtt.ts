@@ -19,7 +19,8 @@ function timestamp(seconds: number): string {
 /** A cue text may neither contain `-->` nor a blank line; both would end the cue. */
 function cueText(text: string): string {
   return text
-    .replace(/-->/g, '→')
+    .split('-->')
+    .join('→')
     .replace(/\r\n?/g, '\n')
     .split('\n')
     .map((line) => line.trim())
