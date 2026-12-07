@@ -136,6 +136,7 @@ export function ApprovalCard({
       {choice ? (
         <ApprovalCardReceipt id={id} title={title} choice={choice} className={className} />
       ) : (
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the dialog handles Escape/Enter for its own buttons; it is the keyboard handler of the dialog, not a click target
         <article
           className={cn(
             'flex w-full min-w-64 max-w-md flex-col gap-3',
