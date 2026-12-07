@@ -67,6 +67,7 @@ export { feedbackContract } from './feedbackContract.js';
 export { newsletterContract } from './newsletterContract.js';
 export { contentReportContract } from './contentReportContract.js';
 export { adminReportsContract } from './adminReportsContract.js';
+export { adminRenderBenchmarkContract } from './adminRenderBenchmarkContract.js';
 export { supportContract } from './supportContract.js';
 export { adminSupportContract } from './adminSupportContract.js';
 export { adminContentSyncContract } from './adminContentSyncContract.js';
