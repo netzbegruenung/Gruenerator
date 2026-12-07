@@ -91,6 +91,7 @@ function speech(place: number, reel: string, poster: string) {
     area: 'kreisfreie_stadt' as const,
     contested: false,
     elected: true,
+    electedPlace: null,
     resultPercent: 91.2,
     deliveredBy: null,
     topic: 'klima',

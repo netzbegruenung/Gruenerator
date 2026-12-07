@@ -181,6 +181,7 @@ CREATE TABLE IF NOT EXISTS convention_speeches (
     area            TEXT NOT NULL CHECK (area IN ('kreisfreie_stadt', 'kreis', 'ohne')),
     contested       BOOLEAN NOT NULL,
     elected         BOOLEAN NULL,
+    elected_place   INTEGER NULL,
     result_percent  NUMERIC NULL,
     delivered_by    TEXT NULL,
     topic           TEXT NOT NULL,
