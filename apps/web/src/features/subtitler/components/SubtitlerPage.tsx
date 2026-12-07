@@ -1,5 +1,5 @@
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
-import { Button, UploadZone } from '@gruenerator/ui';
+import { Button, UploadZone, useAnnouncement } from '@gruenerator/ui';
 import type React from 'react';
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { PiVideoCamera } from 'react-icons/pi';
@@ -138,6 +138,7 @@ const SubtitlerPage = (): React.ReactElement => {
   // SubtitleEditor on remount.
   const [segments, setSegments] = useState<SubtitleSegment[]>([]);
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error ?? '', 'assertive');
   const {
     socialText,
     isGenerating,
