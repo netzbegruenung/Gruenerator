@@ -20,11 +20,11 @@ const SupportTab = () => (
     {canRequestFeedback() && (
       <SettingsRowLayout
         id="support.chat"
-        title="Support-Chat"
-        description="Schreib uns direkt hier im Grünerator. Ein Mensch aus dem Team antwortet im selben Chat, du bekommst dazu eine Benachrichtigung."
+        title="Support"
+        description="Schreib uns direkt hier im Grünerator, ein Anliegen je Problem. Ein Mensch aus dem Team antwortet darin, du bekommst dazu eine Benachrichtigung."
       >
         <button type="button" onClick={openSupportChat} className={LINK_CLASS}>
-          → Support-Chat öffnen
+          → Support öffnen
         </button>
       </SettingsRowLayout>
     )}

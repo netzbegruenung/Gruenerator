@@ -41,7 +41,7 @@ export function GlobalBridges() {
 
   if (!isAuthenticated) return null;
 
-  // „Aus" hides only the floating button: the Support-Chat stays reachable from
+  // „Aus" hides only the floating button: Support stays reachable from
   // the settings and from a reply notification (`?support=1`).
   return (
     <Suspense fallback={null}>

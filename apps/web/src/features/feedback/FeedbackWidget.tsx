@@ -1,4 +1,4 @@
-import { type FeedbackPageContext } from '@gruenerator/contracts';
+import { type FeedbackPageContext, type SupportThreadSummary } from '@gruenerator/contracts';
 import { useMediaQuery } from '@gruenerator/shared/hooks';
 import {
   Dialog,
@@ -8,13 +8,16 @@ import {
   registerFeedbackRequestHandler,
   toast,
 } from '@gruenerator/ui';
-import { Camera, Loader2 } from 'lucide-react';
-import { useCallback, useEffect, useState, type JSX } from 'react';
+import { ArrowLeft, Camera, CheckCircle2, Loader2, Plus, RotateCcw, X } from 'lucide-react';
+import { useCallback, useEffect, useState, type JSX, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import {
-  useOwnSupportChat,
+  useCreateSupportThread,
+  useOwnSupportThread,
+  useOwnSupportThreads,
   useSendSupportMessage,
+  useSetOwnThreadStatus,
   useSupportUnread,
 } from '../support/supportQueries';
 import { SupportThread } from '../support/SupportThread';
@@ -29,8 +32,15 @@ import { cn } from '@/utils/cn';
 // Fläche. Die Einstellung bleibt unangetastet, nur ihre Darstellung schrumpft.
 const COMPACT_LAUNCHER_QUERY = '(width < 64rem)';
 
-/** `?support=1` (link of a reply notification) opens the panel. */
+/**
+ * `?support=<threadId>` (link of a reply notification) opens that thread;
+ * any other value (`?support=1`) opens the list.
+ */
 const OPEN_PARAM = 'support';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** `auto`: the list, or straight to a new thread while there is none yet. */
+type PanelView = { kind: 'auto' } | { kind: 'new' } | { kind: 'thread'; id: string };
 
 interface FeedbackWidgetProps {
   position?: LauncherCorner;
@@ -118,6 +128,354 @@ function ScreenshotToggle({
   );
 }
 
+const listTime = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short' });
+
+function PanelHeader({
+  title,
+  onBack,
+  actions,
+  description,
+}: {
+  title: string;
+  onBack?: () => void;
+  actions?: ReactNode;
+  description?: string;
+}) {
+  return (
+    <div className="flex min-h-14 items-center gap-1 border-b border-border py-2 pr-12 pl-2">
+      {onBack ? (
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="Zurück zu deinen Anliegen"
+          className="flex size-8 shrink-0 items-center justify-center rounded-full text-foreground-muted hover:bg-primary/10 hover:text-foreground"
+        >
+          <ArrowLeft className="size-4" aria-hidden />
+        </button>
+      ) : (
+        <span className="w-2 shrink-0" aria-hidden />
+      )}
+      <div className="min-w-0 flex-1">
+        <DialogTitle className="truncate text-base">{title}</DialogTitle>
+        {description ? (
+          <DialogDescription className="text-xs">{description}</DialogDescription>
+        ) : (
+          <DialogDescription className="sr-only">Support-Anliegen</DialogDescription>
+        )}
+      </div>
+      {actions}
+    </div>
+  );
+}
+
+function PanelMessage({ children, onRetry }: { children: ReactNode; onRetry?: () => void }) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-sm text-foreground-muted">
+      {children}
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="font-medium text-primary-600 hover:underline dark:text-primary-400"
+        >
+          Erneut versuchen
+        </button>
+      )}
+    </div>
+  );
+}
+
+const Loading = () => (
+  <PanelMessage>
+    <span className="flex items-center">
+      <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
+      Wird geladen…
+    </span>
+  </PanelMessage>
+);
+
+function ThreadRow({ thread, onOpen }: { thread: SupportThreadSummary; onOpen: () => void }) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-hover-alt"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline gap-2">
+            <span
+              className={cn(
+                'min-w-0 flex-1 truncate text-sm text-foreground',
+                thread.unread && 'font-semibold'
+              )}
+            >
+              {thread.title}
+            </span>
+            {thread.lastMessageAt && (
+              <span className="shrink-0 text-xs text-foreground-muted">
+                {listTime.format(new Date(thread.lastMessageAt))}
+              </span>
+            )}
+          </span>
+          {thread.preview && (
+            <span className="mt-0.5 block truncate text-xs text-foreground-muted">
+              {thread.preview}
+            </span>
+          )}
+        </span>
+        {thread.unread && (
+          <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary-600">
+            <span className="sr-only">Neue Antwort</span>
+          </span>
+        )}
+      </button>
+    </li>
+  );
+}
+
+function ThreadList({
+  threads,
+  onOpen,
+  onNew,
+}: {
+  threads: readonly SupportThreadSummary[];
+  onOpen: (id: string) => void;
+  onNew: () => void;
+}) {
+  const open = threads.filter((t) => t.status === 'open');
+  const resolved = threads.filter((t) => t.status === 'resolved');
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-2 py-2">
+      <button
+        type="button"
+        onClick={onNew}
+        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-primary-700 hover:bg-hover-alt dark:text-primary-300"
+      >
+        <span className="flex size-6 items-center justify-center rounded-full bg-primary/15">
+          <Plus className="size-3.5" aria-hidden />
+        </span>
+        Neues Anliegen
+      </button>
+      {open.length > 0 && (
+        <ul className="m-0 flex list-none flex-col p-0" aria-label="Offene Anliegen">
+          {open.map((t) => (
+            <ThreadRow key={t.id} thread={t} onOpen={() => onOpen(t.id)} />
+          ))}
+        </ul>
+      )}
+      {resolved.length > 0 && (
+        <section aria-labelledby="support-resolved-heading">
+          <h3
+            id="support-resolved-heading"
+            className="m-0 px-3 pb-1 text-xs font-medium text-foreground-muted"
+          >
+            Erledigt
+          </h3>
+          <ul className="m-0 flex list-none flex-col p-0">
+            {resolved.map((t) => (
+              <ThreadRow key={t.id} thread={t} onOpen={() => onOpen(t.id)} />
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function StatusButton({
+  resolved,
+  pending,
+  onToggle,
+}: {
+  resolved: boolean;
+  pending: boolean;
+  onToggle: () => void;
+}) {
+  const Icon = resolved ? RotateCcw : CheckCircle2;
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      disabled={pending}
+      aria-label={resolved ? 'Anliegen wieder öffnen' : 'Anliegen als erledigt markieren'}
+      className="flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-foreground-muted hover:bg-primary/10 hover:text-foreground disabled:opacity-50"
+    >
+      <Icon className="size-3.5" aria-hidden />
+      {resolved ? 'Wieder öffnen' : 'Erledigt'}
+    </button>
+  );
+}
+
+interface ComposerExtras {
+  screenshot: string | null;
+  capturing: boolean;
+  onToggleScreenshot: () => void;
+  onClearScreenshot: () => void;
+}
+
+function composerProps({
+  screenshot,
+  capturing,
+  onToggleScreenshot,
+  onClearScreenshot,
+}: ComposerExtras) {
+  return {
+    composerPreview: screenshot && (
+      <div className="relative w-fit">
+        <img
+          src={screenshot}
+          alt="Angehängter Screenshot"
+          className="h-16 w-12 rounded-lg object-cover object-top ring-1 ring-border"
+        />
+        <button
+          type="button"
+          onClick={onClearScreenshot}
+          aria-label="Screenshot entfernen"
+          className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full bg-foreground text-background"
+        >
+          <X className="size-3" aria-hidden />
+        </button>
+      </div>
+    ),
+    composerAddon: (
+      <ScreenshotToggle
+        screenshot={screenshot}
+        capturing={capturing}
+        onToggle={onToggleScreenshot}
+      />
+    ),
+  };
+}
+
+function OpenThread({
+  id,
+  onBack,
+  extras,
+  onSent,
+}: {
+  id: string;
+  onBack: () => void;
+  extras: ComposerExtras;
+  onSent: () => void;
+}) {
+  const thread = useOwnSupportThread(id);
+  const send = useSendSupportMessage(id);
+  const setStatus = useSetOwnThreadStatus(id);
+  const resolved = thread.data?.thread.status === 'resolved';
+
+  const handleSend = useCallback(
+    async (text: string) => {
+      try {
+        await send.mutateAsync({
+          message: text,
+          pageContext: collectPageContext(),
+          screenshot: extras.screenshot,
+        });
+        onSent();
+      } catch {
+        toast.error('Deine Nachricht konnte nicht gesendet werden. Bitte versuch es noch einmal.');
+      }
+    },
+    [send, extras.screenshot, onSent]
+  );
+
+  return (
+    <>
+      <PanelHeader
+        title={thread.data?.thread.title ?? 'Anliegen'}
+        onBack={onBack}
+        actions={
+          thread.data && (
+            <StatusButton
+              resolved={resolved}
+              pending={setStatus.isPending}
+              onToggle={() =>
+                setStatus.mutate(resolved ? 'open' : 'resolved', {
+                  onError: () => toast.error('Der Status konnte nicht geändert werden.'),
+                })
+              }
+            />
+          )
+        }
+      />
+      {thread.isPending ? (
+        <Loading />
+      ) : thread.isError ? (
+        <PanelMessage onRetry={() => void thread.refetch()}>
+          Das Anliegen konnte nicht geladen werden.
+        </PanelMessage>
+      ) : (
+        <SupportThread
+          viewer="user"
+          compact
+          messages={thread.data.messages}
+          onSend={handleSend}
+          sending={send.isPending}
+          placeholder={resolved ? 'Schreib, um es wieder zu öffnen…' : 'Nachricht schreiben…'}
+          {...composerProps(extras)}
+        />
+      )}
+    </>
+  );
+}
+
+function NewThread({
+  onBack,
+  extras,
+  onCreated,
+}: {
+  onBack: (() => void) | undefined;
+  extras: ComposerExtras;
+  onCreated: (id: string) => void;
+}) {
+  const create = useCreateSupportThread();
+  const handleSend = useCallback(
+    async (text: string) => {
+      try {
+        const { thread } = await create.mutateAsync({
+          message: text,
+          pageContext: collectPageContext(),
+          screenshot: extras.screenshot,
+        });
+        onCreated(thread.id);
+      } catch {
+        toast.error('Deine Nachricht konnte nicht gesendet werden. Bitte versuch es noch einmal.');
+      }
+    },
+    [create, extras.screenshot, onCreated]
+  );
+
+  return (
+    <>
+      <PanelHeader
+        title={onBack ? 'Neues Anliegen' : 'Support'}
+        description={onBack ? undefined : 'Ein Mensch aus dem Grünerator-Team antwortet dir hier.'}
+        onBack={onBack}
+      />
+      <SupportThread
+        viewer="user"
+        compact
+        messages={[]}
+        onSend={handleSend}
+        sending={create.isPending}
+        placeholder="Deine Frage oder was dir aufgefallen ist…"
+        {...composerProps(extras)}
+        emptyState={
+          <div className="rounded-2xl bg-muted/60 p-4 text-sm text-foreground-muted">
+            <p className="mb-2 font-medium text-foreground">Wie können wir helfen?</p>
+            <p>
+              Frag uns zum Grünerator oder beschreib, was dir aufgefallen ist. Mit deiner Nachricht
+              schicken wir die aktuelle Seite und Browser-Infos mit, auf Wunsch auch einen
+              Screenshot. Fragen an die KI stellst du im Chat.
+            </p>
+          </div>
+        }
+      />
+    </>
+  );
+}
+
 export default function FeedbackWidget({
   position = 'bottom-right',
   visible = true,
@@ -126,13 +484,13 @@ export default function FeedbackWidget({
 }: FeedbackWidgetProps): JSX.Element | null {
   const compactLauncher = useMediaQuery(COMPACT_LAUNCHER_QUERY);
   const [open, setOpen] = useState(false);
+  const [view, setView] = useState<PanelView>({ kind: 'auto' });
   const [screenshot, setScreenshot] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const chat = useOwnSupportChat(open);
+  const threads = useOwnSupportThreads(open);
   const unread = useSupportUnread(visible && !open);
-  const send = useSendSupportMessage();
 
   const openPanel = useCallback(() => setOpen(true), []);
 
@@ -143,12 +501,17 @@ export default function FeedbackWidget({
     return registerFeedbackRequestHandler(openPanel);
   }, [visible, openPanel]);
 
-  // A notification link opens the panel; the parameter is then dropped so a
-  // reload or back step does not reopen it.
-  const openRequested = visible && searchParams.get(OPEN_PARAM) !== null;
-  if (openRequested && !open) setOpen(true);
+  // A notification link opens the panel (on its thread); the parameter is then
+  // dropped so a reload or back step does not reopen it.
+  const requested = visible ? searchParams.get(OPEN_PARAM) : null;
+  const [handledRequest, setHandledRequest] = useState<string | null>(null);
+  if (requested !== null && requested !== handledRequest) {
+    setHandledRequest(requested);
+    setOpen(true);
+    setView(UUID_RE.test(requested) ? { kind: 'thread', id: requested } : { kind: 'auto' });
+  }
   useEffect(() => {
-    if (!openRequested) return;
+    if (requested === null) return;
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -157,7 +520,7 @@ export default function FeedbackWidget({
       },
       { replace: true }
     );
-  }, [openRequested, setSearchParams]);
+  }, [requested, setSearchParams]);
 
   const toggleScreenshot = useCallback(() => {
     if (screenshot !== null) {
@@ -172,23 +535,65 @@ export default function FeedbackWidget({
     });
   }, [screenshot]);
 
-  const handleSend = useCallback(
-    async (text: string) => {
-      try {
-        await send.mutateAsync({
-          message: text,
-          pageContext: collectPageContext(),
-          screenshot,
-        });
-        setScreenshot(null);
-      } catch {
-        toast.error('Deine Nachricht konnte nicht gesendet werden. Bitte versuch es noch einmal.');
-      }
-    },
-    [send, screenshot]
-  );
+  const extras: ComposerExtras = {
+    screenshot,
+    capturing,
+    onToggleScreenshot: toggleScreenshot,
+    onClearScreenshot: () => setScreenshot(null),
+  };
+  const refetchThreads = threads.refetch;
+  // The other side may have answered or resolved meanwhile; the list has no push for that.
+  const toList = useCallback(() => {
+    setView({ kind: 'auto' });
+    void refetchThreads();
+  }, [refetchThreads]);
+  const clearScreenshot = useCallback(() => setScreenshot(null), []);
+  const openThread = useCallback((id: string) => {
+    setScreenshot(null);
+    setView({ kind: 'thread', id });
+  }, []);
 
   if (!visible) return null;
+
+  const hasThreads = (threads.data?.length ?? 0) > 0;
+  let content: ReactNode;
+  if (view.kind === 'thread') {
+    content = (
+      <OpenThread
+        key={view.id}
+        id={view.id}
+        onBack={toList}
+        extras={extras}
+        onSent={clearScreenshot}
+      />
+    );
+  } else if (view.kind === 'new' || (threads.isSuccess && !hasThreads)) {
+    content = (
+      <NewThread onBack={hasThreads ? toList : undefined} extras={extras} onCreated={openThread} />
+    );
+  } else {
+    content = (
+      <>
+        <PanelHeader
+          title="Support"
+          description="Ein Mensch aus dem Grünerator-Team antwortet dir hier."
+        />
+        {threads.isPending ? (
+          <Loading />
+        ) : threads.isError ? (
+          <PanelMessage onRetry={() => void threads.refetch()}>
+            Deine Anliegen konnten nicht geladen werden.
+          </PanelMessage>
+        ) : (
+          <ThreadList
+            threads={threads.data}
+            onOpen={openThread}
+            onNew={() => setView({ kind: 'new' })}
+          />
+        )}
+      </>
+    );
+  }
 
   return (
     <>
@@ -212,55 +617,7 @@ export default function FeedbackWidget({
             'sm:max-w-[26rem] data-[state=open]:zoom-in-100 data-[state=open]:slide-in-from-bottom-4'
           )}
         >
-          <div className="border-b border-border px-4 py-3 pr-12">
-            <DialogTitle className="text-base">Support</DialogTitle>
-            <DialogDescription className="text-xs">
-              Ein Mensch aus dem Grünerator-Team antwortet dir hier.
-            </DialogDescription>
-          </div>
-
-          {chat.isPending ? (
-            <div className="flex flex-1 items-center justify-center text-sm text-foreground-muted">
-              <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
-              Wird geladen…
-            </div>
-          ) : chat.isError ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-sm text-foreground-muted">
-              Der Support-Chat konnte nicht geladen werden.
-              <button
-                type="button"
-                onClick={() => void chat.refetch()}
-                className="font-medium text-primary-600 hover:underline dark:text-primary-400"
-              >
-                Erneut versuchen
-              </button>
-            </div>
-          ) : (
-            <SupportThread
-              viewer="user"
-              messages={chat.data}
-              onSend={handleSend}
-              sending={send.isPending}
-              placeholder="Deine Frage oder was dir aufgefallen ist…"
-              composerAddon={
-                <ScreenshotToggle
-                  screenshot={screenshot}
-                  capturing={capturing}
-                  onToggle={toggleScreenshot}
-                />
-              }
-              emptyState={
-                <div className="rounded-2xl bg-muted/60 p-4 text-sm text-foreground-muted">
-                  <p className="mb-2 font-medium text-foreground">Wie können wir helfen?</p>
-                  <p>
-                    Frag uns zum Grünerator oder beschreib, was dir aufgefallen ist. Mit deiner
-                    Nachricht schicken wir die aktuelle Seite und Browser-Infos mit, auf Wunsch auch
-                    einen Screenshot. Fragen an die KI stellst du im Chat.
-                  </p>
-                </div>
-              }
-            />
-          )}
+          {content}
         </DialogContent>
       </Dialog>
     </>

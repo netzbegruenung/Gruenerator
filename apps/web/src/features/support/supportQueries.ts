@@ -1,27 +1,30 @@
 import {
-  type AdminSupportChatResponse,
-  type SupportMessage,
+  type AdminSupportThreadResponse,
   type SupportSendBody,
+  type SupportThreadResponse,
+  type SupportThreadStatus,
 } from '@gruenerator/contracts';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 /** All support queries live under this key; the notification stream invalidates it. */
 export const SUPPORT_QUERY_KEY = ['support'] as const;
-const OWN_KEY = [...SUPPORT_QUERY_KEY, 'own'] as const;
+const OWN_LIST_KEY = [...SUPPORT_QUERY_KEY, 'own', 'list'] as const;
+const ownThreadKey = (id: string) => [...SUPPORT_QUERY_KEY, 'own', 'thread', id] as const;
 const UNREAD_KEY = [...SUPPORT_QUERY_KEY, 'unread'] as const;
-const ADMIN_LIST_KEY = [...SUPPORT_QUERY_KEY, 'admin', 'list'] as const;
-const ADMIN_STATS_KEY = [...SUPPORT_QUERY_KEY, 'admin', 'stats'] as const;
-const adminChatKey = (id: string) => [...SUPPORT_QUERY_KEY, 'admin', 'chat', id] as const;
-/** Reading a chat marks its notifications read on the server; the bell must follow. */
+const ADMIN_KEY = [...SUPPORT_QUERY_KEY, 'admin'] as const;
+const adminListKey = (status: SupportThreadStatus) => [...ADMIN_KEY, 'list', status] as const;
+const ADMIN_STATS_KEY = [...ADMIN_KEY, 'stats'] as const;
+const adminThreadKey = (id: string) => [...ADMIN_KEY, 'thread', id] as const;
+/** Reading a thread marks its notifications read on the server; the bell must follow. */
 const NOTIFICATIONS_KEY = ['notifications'] as const;
 
 /**
- * Fallback while a chat is on screen: the notification stream (SSE) already
+ * Fallback while a thread is on screen: the notification stream (SSE) already
  * invalidates on every support notification, but it is off in the desktop shell
  * and a burst only notifies once.
  */
-const OPEN_CHAT_POLL_MS = 15_000;
+const OPEN_THREAD_POLL_MS = 15_000;
 
 function fail(status: number, what: string): never {
   throw new ApiError(status, `${what} (HTTP ${status})`);
@@ -29,19 +32,33 @@ function fail(status: number, what: string): never {
 
 // ── Person side ─────────────────────────────────────────────────────────────
 
-export function useOwnSupportChat(open: boolean) {
+export function useOwnSupportThreads(open: boolean) {
+  return useQuery({
+    queryKey: OWN_LIST_KEY,
+    enabled: open,
+    refetchInterval: open ? OPEN_THREAD_POLL_MS : false,
+    queryFn: async () => {
+      const res = await getContractsClient().support.threads();
+      if (res.status !== 200) fail(res.status, 'Anliegen konnten nicht geladen werden');
+      return res.body.threads;
+    },
+  });
+}
+
+export function useOwnSupportThread(threadId: string | null) {
   const queryClient = useQueryClient();
   return useQuery({
-    queryKey: OWN_KEY,
-    enabled: open,
-    refetchInterval: open ? OPEN_CHAT_POLL_MS : false,
+    queryKey: ownThreadKey(threadId ?? ''),
+    enabled: threadId !== null,
+    refetchInterval: OPEN_THREAD_POLL_MS,
     queryFn: async () => {
-      const res = await getContractsClient().support.messages();
-      if (res.status !== 200) fail(res.status, 'Support-Chat konnte nicht geladen werden');
-      // Reading the chat marks every reply and its notification as read on the server.
-      queryClient.setQueryData(UNREAD_KEY, 0);
+      const res = await getContractsClient().support.thread({ params: { id: threadId ?? '' } });
+      if (res.status !== 200) fail(res.status, 'Anliegen konnte nicht geladen werden');
+      // Opening marks the replies and their notification read: list dot, badge and bell follow.
+      void queryClient.invalidateQueries({ queryKey: OWN_LIST_KEY });
+      void queryClient.invalidateQueries({ queryKey: UNREAD_KEY });
       void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY });
-      return res.body.messages;
+      return res.body;
     },
   });
 }
@@ -59,31 +76,74 @@ export function useSupportUnread(enabled: boolean) {
   });
 }
 
-export function useSendSupportMessage() {
+export function useCreateSupportThread() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (body: SupportSendBody) => {
-      const res = await getContractsClient().support.send({ body });
+      const res = await getContractsClient().support.create({ body });
+      if (res.status !== 200) fail(res.status, 'Nachricht konnte nicht gesendet werden');
+      return res.body;
+    },
+    onSuccess: ({ thread, message }) => {
+      queryClient.setQueryData<SupportThreadResponse>(ownThreadKey(thread.id), {
+        thread,
+        messages: [message],
+      });
+      void queryClient.invalidateQueries({ queryKey: OWN_LIST_KEY });
+    },
+  });
+}
+
+export function useSendSupportMessage(threadId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: SupportSendBody) => {
+      const res = await getContractsClient().support.send({ params: { id: threadId }, body });
       if (res.status !== 200) fail(res.status, 'Nachricht konnte nicht gesendet werden');
       return res.body.message;
     },
     onSuccess: (message) => {
-      queryClient.setQueryData<SupportMessage[]>(OWN_KEY, (prev) => [...(prev ?? []), message]);
+      queryClient.setQueryData<SupportThreadResponse>(ownThreadKey(threadId), (prev) =>
+        prev
+          ? { thread: { ...prev.thread, status: 'open' }, messages: [...prev.messages, message] }
+          : prev
+      );
+      void queryClient.invalidateQueries({ queryKey: OWN_LIST_KEY });
+    },
+  });
+}
+
+export function useSetOwnThreadStatus(threadId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (status: SupportThreadStatus) => {
+      const res = await getContractsClient().support.setStatus({
+        params: { id: threadId },
+        body: { status },
+      });
+      if (res.status !== 200) fail(res.status, 'Status konnte nicht geändert werden');
+      return res.body.thread;
+    },
+    onSuccess: (thread) => {
+      queryClient.setQueryData<SupportThreadResponse>(ownThreadKey(threadId), (prev) =>
+        prev ? { ...prev, thread } : prev
+      );
+      void queryClient.invalidateQueries({ queryKey: OWN_LIST_KEY });
     },
   });
 }
 
 // ── Admin side ──────────────────────────────────────────────────────────────
 
-export function useAdminSupportChats() {
+export function useAdminSupportThreads(status: SupportThreadStatus) {
   return useQuery({
-    queryKey: ADMIN_LIST_KEY,
+    queryKey: adminListKey(status),
     staleTime: 30_000,
-    refetchInterval: OPEN_CHAT_POLL_MS,
+    refetchInterval: OPEN_THREAD_POLL_MS,
     queryFn: async () => {
-      const res = await getContractsClient().adminSupport.list();
-      if (res.status !== 200) fail(res.status, 'Support-Chats konnten nicht geladen werden');
-      return res.body.chats;
+      const res = await getContractsClient().adminSupport.list({ query: { status } });
+      if (res.status !== 200) fail(res.status, 'Anliegen konnten nicht geladen werden');
+      return res.body.threads;
     },
   });
 }
@@ -94,52 +154,93 @@ export function useAdminSupportStats() {
     staleTime: 30_000,
     queryFn: async () => {
       const res = await getContractsClient().adminSupport.stats();
-      if (res.status !== 200) fail(res.status, 'Support-Chats konnten nicht gezählt werden');
+      if (res.status !== 200) fail(res.status, 'Anliegen konnten nicht gezählt werden');
       return res.body.unanswered;
     },
   });
 }
 
-export function useAdminSupportChat(chatId: string | null) {
+export function useAdminSupportThread(threadId: string | null) {
   const queryClient = useQueryClient();
   return useQuery({
-    queryKey: adminChatKey(chatId ?? ''),
-    enabled: chatId !== null,
-    refetchInterval: OPEN_CHAT_POLL_MS,
+    queryKey: adminThreadKey(threadId ?? ''),
+    enabled: threadId !== null,
+    refetchInterval: OPEN_THREAD_POLL_MS,
     queryFn: async () => {
-      const res = await getContractsClient().adminSupport.chat({ params: { id: chatId ?? '' } });
-      if (res.status !== 200) fail(res.status, 'Support-Chat konnte nicht geladen werden');
-      // Opening marks the chat and its notifications read: list dot, badge and bell follow.
-      void queryClient.invalidateQueries({ queryKey: ADMIN_LIST_KEY });
+      const res = await getContractsClient().adminSupport.thread({
+        params: { id: threadId ?? '' },
+      });
+      if (res.status !== 200) fail(res.status, 'Anliegen konnte nicht geladen werden');
+      // Opening marks the thread and its notifications read: list dot, badge and bell follow.
+      void queryClient.invalidateQueries({ queryKey: [...ADMIN_KEY, 'list'] });
       void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY });
       return res.body;
     },
   });
 }
 
-export function useAdminSupportReply(chatId: string) {
+/** After a reply or a status change: lists, counter and the thread itself. */
+function refreshAdmin(
+  queryClient: ReturnType<typeof useQueryClient>,
+  threadId: string,
+  update: (prev: AdminSupportThreadResponse) => AdminSupportThreadResponse
+) {
+  queryClient.setQueryData<AdminSupportThreadResponse>(adminThreadKey(threadId), (prev) =>
+    prev ? update(prev) : prev
+  );
+  void queryClient.invalidateQueries({ queryKey: [...ADMIN_KEY, 'list'] });
+  void queryClient.invalidateQueries({ queryKey: ADMIN_STATS_KEY });
+}
+
+export function useAdminSupportReply(threadId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (message: string) => {
       const res = await getContractsClient().adminSupport.reply({
-        params: { id: chatId },
+        params: { id: threadId },
         body: { message },
       });
       if (res.status !== 200) fail(res.status, 'Antwort konnte nicht gesendet werden');
       return res.body.message;
     },
-    onSuccess: (message) => {
-      queryClient.setQueryData<AdminSupportChatResponse>(adminChatKey(chatId), (prev) =>
-        prev ? { ...prev, messages: [...prev.messages, message] } : prev
-      );
-      void queryClient.invalidateQueries({ queryKey: ADMIN_LIST_KEY });
-      void queryClient.invalidateQueries({ queryKey: ADMIN_STATS_KEY });
-    },
+    onSuccess: (message) =>
+      refreshAdmin(queryClient, threadId, (prev) => ({
+        thread: { ...prev.thread, status: 'open', unanswered: false },
+        messages: [...prev.messages, message],
+      })),
   });
 }
 
-/** A screenshot, fetched only when someone opens it. */
-export async function fetchSupportAttachment(side: 'user' | 'admin', id: string): Promise<string> {
+export function useAdminSetThreadStatus(threadId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (status: SupportThreadStatus) => {
+      const res = await getContractsClient().adminSupport.setStatus({
+        params: { id: threadId },
+        body: { status },
+      });
+      if (res.status !== 200) fail(res.status, 'Status konnte nicht geändert werden');
+      return res.body.thread;
+    },
+    onSuccess: (thread) => refreshAdmin(queryClient, threadId, (prev) => ({ ...prev, thread })),
+  });
+}
+
+/**
+ * A screenshot as data URL, fetched only when shown. Own key outside
+ * `['support']`: the notification stream invalidates that prefix on every
+ * support event, and an image never changes.
+ */
+export function useSupportAttachment(side: 'user' | 'admin', id: string) {
+  return useQuery({
+    queryKey: ['support-attachment', side, id],
+    staleTime: Infinity,
+    gcTime: 30 * 60_000,
+    queryFn: () => fetchSupportAttachment(side, id),
+  });
+}
+
+async function fetchSupportAttachment(side: 'user' | 'admin', id: string): Promise<string> {
   const client = getContractsClient();
   const res =
     side === 'admin'

@@ -284,14 +284,14 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
     group: 'system',
   },
   support_message: {
-    label: 'Support-Chat (Admin)',
+    label: 'Support (Admin)',
     description: 'Wenn jemand dem Support schreibt',
     icon: LifeBuoy,
     group: 'system',
   },
   support_reply: {
     label: 'Antworten vom Support',
-    description: 'Wenn der Support dir im Support-Chat antwortet',
+    description: 'Wenn der Support auf dein Anliegen antwortet',
     icon: LifeBuoy,
     group: 'system',
   },
