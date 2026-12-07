@@ -1,6 +1,5 @@
 import { useProjectsStore, validateSubtitleSegments } from '@gruenerator/shared';
 import { Button } from '@gruenerator/ui';
-import type React from 'react';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { FaSave, FaCheck, FaDownload, FaPlay, FaPause } from 'react-icons/fa';
 import { HiCog } from 'react-icons/hi';
@@ -23,6 +22,7 @@ import type {
   HeightPreference,
   SubtitlePreference,
 } from '../types';
+import type React from 'react';
 
 /**
  * Minimal project reference the editor needs to attribute saves /
@@ -342,8 +342,6 @@ const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
     }
   };
 
-  const scrubTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   const handleTimelineSeek = useCallback((timeInSeconds: number): void => {
     if (!videoRef.current) return;
 
@@ -353,20 +351,11 @@ const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
     // currentTimeInSeconds in sync with the real playback position.
     const maxTime = Number.isFinite(video.duration) ? video.duration : timeInSeconds;
     const clampedTime = Math.min(Math.max(0, timeInSeconds), maxTime);
+    // Kein play()/pause() mehr, um das Bild nach dem Sprung zu erzwingen:
+    // auf dem iPhone öffnete das ohne playsInline das Vollbild und lief mit
+    // playsInline trotz pause() bis zum Ende weiter (mit Ton, während getippt wird).
     video.currentTime = clampedTime;
     setCurrentTimeInSeconds(clampedTime);
-
-    if (scrubTimeoutRef.current) {
-      clearTimeout(scrubTimeoutRef.current);
-    }
-    scrubTimeoutRef.current = setTimeout(() => {
-      if (video.paused) {
-        video
-          .play()
-          .then(() => video.pause())
-          .catch(() => {});
-      }
-    }, 50);
   }, []);
 
   const scrollToSegment = useCallback((segmentId: number): void => {
@@ -381,6 +370,10 @@ const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
       setSelectedSegmentId(segmentId);
       const segment = segments.find((s) => s.id === segmentId);
       if (segment && videoRef.current) {
+        // Wer ein Segment wählt, will es lesen oder ändern: ein weiterlaufendes
+        // Video wechselt sonst ständig das aktive Segment und zeichnet die
+        // Liste neu, während auf dem Handy die Tastatur offen ist.
+        videoRef.current.pause();
         videoRef.current.currentTime = segment.startTime;
       }
     },
@@ -610,6 +603,8 @@ const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
                     ref={videoRef}
                     className="block h-full w-full rounded-lg object-contain shadow-md"
                     controls
+                    // Ohne playsInline startet iOS jedes play() im Vollbild.
+                    playsInline
                     crossOrigin="use-credentials"
                     src={videoUrl}
                     onLoadedMetadata={handleVideoLoadedMetadata}
