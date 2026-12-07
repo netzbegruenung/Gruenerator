@@ -890,7 +890,7 @@ export default function RolesSection() {
             <textarea
               value={wizInstructions}
               onChange={(e) => setWizInstructions(e.target.value)}
-              className="w-full rounded-lg border border-grey-200 bg-input-bg p-md text-sm leading-relaxed text-foreground resize-vertical placeholder:text-grey-400 focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 dark:border-grey-700"
+              className="w-full rounded-lg border border-grey-500 bg-input-bg p-md text-sm leading-relaxed text-foreground resize-vertical placeholder:text-grey-400 focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 dark:border-grey-700"
               rows={4}
               placeholder="z.B. Schreibe Pressemitteilungen immer mit Zitat des Fraktionsvorsitzenden."
               ref={instructionsRef}
