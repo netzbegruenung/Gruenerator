@@ -119,30 +119,29 @@ export const isNewBoardRow = (v: unknown): v is NewBoardRow => {
  * indistinguishable from one created in the browser.
  */
 export function appendRowsToBoardDoc(doc: Y.Doc, rows: NewBoardRow[], userId: string): void {
-  const yRows = doc.getArray<Y.Map<unknown>>('rows');
+  // Plain JSON rows, the shape the web board writes and replaces in place
+  // (`useBoardState`); a `Y.Map` row broke every later edit (#6274).
+  const yRows = doc.getArray<unknown>('rows');
   const now = new Date().toISOString();
   doc.transact(() => {
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
-      const newRow = new Y.Map<unknown>();
-      newRow.set(
-        'id',
-        row.id ?? `row-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 8)}`
-      );
-      newRow.set('createdBy', userId);
-      newRow.set('createdAt', now);
-
-      const cells = new Y.Map<unknown>();
-      cells.set(BOARD_FIELD_IDS.TITLE, row.title);
-      cells.set(BOARD_FIELD_IDS.STATUS, row.status ?? '');
-      cells.set(BOARD_FIELD_IDS.DESCRIPTION, row.description ?? '');
-      cells.set(BOARD_FIELD_IDS.DUE_DATE, row.dueDate ?? null);
-      cells.set(BOARD_FIELD_IDS.LABELS, []);
-      cells.set(BOARD_FIELD_IDS.ASSIGNEE, '');
-      cells.set(BOARD_FIELD_IDS.LINKED_DOCS, '[]');
-      newRow.set('cells', cells);
-
-      yRows.push([newRow]);
+      yRows.push([
+        {
+          id: row.id ?? `row-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 8)}`,
+          createdBy: userId,
+          createdAt: now,
+          cells: {
+            [BOARD_FIELD_IDS.TITLE]: row.title,
+            [BOARD_FIELD_IDS.STATUS]: row.status ?? '',
+            [BOARD_FIELD_IDS.DESCRIPTION]: row.description ?? '',
+            [BOARD_FIELD_IDS.DUE_DATE]: row.dueDate ?? null,
+            [BOARD_FIELD_IDS.LABELS]: [],
+            [BOARD_FIELD_IDS.ASSIGNEE]: '',
+            [BOARD_FIELD_IDS.LINKED_DOCS]: '[]',
+          },
+        },
+      ]);
     }
   }, TRANSACT_ORIGIN);
 }

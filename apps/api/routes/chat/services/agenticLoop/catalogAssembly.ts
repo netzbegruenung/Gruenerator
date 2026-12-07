@@ -601,6 +601,10 @@ export async function assembleToolCatalog(
       // Beide dürfen nicht hinter „meine Inhalte" warten — „Fasse das Protokoll
       // zusammen" trifft dessen Hinweis nicht.
       ...(state.project ? ['read_artifact', 'groups'] : []),
+      // Führt das Projekt ein Aufgaben-Board, nennt der Prompt dessen Karten und
+      // verweist für Änderungen auf `boards_tasks` — „Setz die Plakate auf
+      // erledigt" trifft den Hinweis von „meine Inhalte" nicht.
+      ...(state.projectTaskBoard?.board ? ['boards_tasks'] : []),
     ],
     enforce: isToolScopeEnforced(),
   });

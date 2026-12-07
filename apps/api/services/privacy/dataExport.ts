@@ -18,6 +18,8 @@ import {
   documents,
   profiles,
   sharedMedia,
+  supportMessages,
+  supportThreads,
   userAgents,
   userTemplates,
   userTextForms,
@@ -71,6 +73,12 @@ export interface ExportData {
   shares: unknown;
   usage: unknown;
   media: unknown[];
+  /** Support threads; replies carry the team label, never an admin's identity. */
+  support: {
+    title: string;
+    status: 'offen' | 'erledigt';
+    messages: { from: 'du' | 'support'; text: string; createdAt: string | null }[];
+  }[];
 }
 
 function json(value: unknown): string {
@@ -93,6 +101,7 @@ function readme(data: ExportData): string {
     '  geteilte-inhalte.json   Was du gerade per Link oder öffentlich teilst',
     '  nutzung.json            Deine Nutzung der KI-Modelle',
     `  medien-liste.json       Deine Mediathek als Liste (${data.media.length})`,
+    `  support.json            Deine Anliegen beim Grünerator-Support (${data.support.length})`,
     '',
     'Nicht enthalten:',
     '  Bilder, Videos, Audios und Dateien selbst. Du kannst sie einzeln in der',
@@ -114,6 +123,7 @@ export function buildExportZip(data: ExportData): Buffer {
     ['geteilte-inhalte.json', json(data.shares)],
     ['nutzung.json', json(data.usage)],
     ['medien-liste.json', json(data.media)],
+    ['support.json', json(data.support)],
   ];
   for (const chat of data.chats) {
     files.push([
@@ -284,6 +294,37 @@ export async function collectExportData(userId: string): Promise<ExportData> {
     .where(and(eq(sharedMedia.user_id, userId), notTrashed(sharedMedia)))
     .orderBy(desc(sharedMedia.created_at));
 
+  const supportRows = await db
+    .select({
+      threadId: supportThreads.id,
+      title: supportThreads.title,
+      status: supportThreads.status,
+      role: supportMessages.sender_role,
+      body: supportMessages.body,
+      created_at: supportMessages.created_at,
+    })
+    .from(supportMessages)
+    .innerJoin(supportThreads, eq(supportThreads.id, supportMessages.thread_id))
+    .where(eq(supportThreads.user_id, userId))
+    .orderBy(asc(supportThreads.created_at), asc(supportMessages.created_at));
+  const support = new Map<string, ExportData['support'][number]>();
+  for (const row of supportRows) {
+    let thread = support.get(row.threadId);
+    if (!thread) {
+      thread = {
+        title: row.title,
+        status: row.status === 'resolved' ? 'erledigt' : 'offen',
+        messages: [],
+      };
+      support.set(row.threadId, thread);
+    }
+    thread.messages.push({
+      from: row.role === 'admin' ? 'support' : 'du',
+      text: row.body,
+      createdAt: toIsoOrNull(row.created_at),
+    });
+  }
+
   const [memories, shares, usage] = await Promise.all([
     memoryService.list(userId),
     listSharedContent(userId),
@@ -319,5 +360,6 @@ export async function collectExportData(userId: string): Promise<ExportData> {
     shares,
     usage,
     media,
+    support: [...support.values()],
   };
 }

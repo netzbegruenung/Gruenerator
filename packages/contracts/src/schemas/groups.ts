@@ -744,3 +744,38 @@ export const groupCloudSourceSyncResponseSchema = z.object({
   summary: groupCloudSyncSummarySchema,
 });
 export type GroupCloudSourceSyncResponse = z.infer<typeof groupCloudSourceSyncResponseSchema>;
+
+// ── Aufgaben-Board des Projekts ────────────────────────────────────────────────
+
+/** Eine offene Karte des Aufgaben-Boards eines Projekts. */
+export const projectBoardTaskSchema = z.object({
+  cardId: z.string(),
+  title: z.string(),
+  /** `YYYY-MM-DD` oder null. */
+  dueDate: z.string().nullable(),
+  /** Name der Status-Spalte, null ohne Status. */
+  status: z.string().nullable(),
+  /** Anzeigenamen der Zuständigen. */
+  assignees: z.array(z.string()),
+  /** Der anfragenden Person zugewiesen (per Profil-Id). */
+  mine: z.boolean(),
+});
+export type ProjectBoardTask = z.infer<typeof projectBoardTaskSchema>;
+
+/** Das verknüpfte Board samt offenen Karten, die fälligsten zuerst; `board: null` = keins. */
+export const groupTaskBoardResponseSchema = z.object({
+  success: z.literal(true),
+  board: z.object({ id: z.string(), title: z.string() }).nullable(),
+  tasks: z.array(projectBoardTaskSchema),
+  /** Alle offenen Karten, auch über die gelieferten hinaus. */
+  openCount: z.number().int(),
+  /** Die Boards, die sich verknüpfen lassen: ins Projekt geteilt, mit Karten (kein Whiteboard). */
+  boards: z.array(z.object({ id: z.string(), title: z.string() })),
+});
+export type GroupTaskBoardResponse = z.infer<typeof groupTaskBoardResponseSchema>;
+
+/** Ein ins Projekt geteiltes Kanban-Board verknüpfen; `null` löst die Verknüpfung. */
+export const setGroupTaskBoardBodySchema = z.object({
+  boardId: z.string().guid().nullable(),
+});
+export type SetGroupTaskBoardBody = z.infer<typeof setGroupTaskBoardBodySchema>;

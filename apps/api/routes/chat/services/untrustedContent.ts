@@ -33,6 +33,8 @@ export type UntrustedKind =
   | 'lv_anweisung'
   /** Titel der ins Projekt geteilten Dokumente — von Mitgliedern gesetzt. */
   | 'projekt_dokumente'
+  /** Karten des Aufgaben-Boards eines Projekts — von Mitgliedern geschrieben. */
+  | 'projekt_aufgaben'
   | 'gedaechtnis'
   /** Text aus einem anderen Assistenten, den die Person zum Import einfügt. */
   | 'gedaechtnis_import'

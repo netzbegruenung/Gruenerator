@@ -273,6 +273,20 @@ const fullMaterial = {
   userInstructions: 'Ich bin Pressesprecherin im Landesverband.',
   projectInstructions: { projectName: 'Wärmeplanung', text: 'Antworte im Du.' },
   projectDocs: [{ id: '11111111-1111-1111-1111-111111111111', title: 'Wärmeplan', kind: 'doc' }],
+  projectTaskBoard: {
+    board: { id: '22222222-2222-2222-2222-222222222222', title: 'Wahlkampf' },
+    tasks: [
+      {
+        cardId: 'row-1',
+        title: 'Flyer freigeben',
+        dueDate: '2026-09-02',
+        status: 'To-do',
+        assignees: ['Moritz'],
+        mine: true,
+      },
+    ],
+    openCount: 3,
+  },
   memoryContext: '### Dauerhafte Anweisungen\nNr. 1 (01.09.2026): Ab jetzt duzen.',
   chatHistoryContext: '## FRÜHERE GESPRÄCHE\n\nEs ging um Verkehr.',
   boardContext: 'Spalte To Do: Karte „Antrag schreiben"',

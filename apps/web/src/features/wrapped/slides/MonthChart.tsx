@@ -6,13 +6,15 @@ import { formatCount, monthLabel, monthShort } from '../format';
 export function MonthChart({
   monthly,
   strongest,
+  label = 'Veröffentlichungen pro Monat',
 }: {
   monthly: { month: string; count: number }[];
   strongest: string | null;
+  label?: string;
 }) {
   const max = Math.max(1, ...monthly.map((m) => m.count));
   return (
-    <ol className="wr-months" aria-label="Veröffentlichungen pro Monat">
+    <ol className="wr-months" aria-label={label}>
       {monthly.map((m) => (
         <motion.li
           key={m.month}

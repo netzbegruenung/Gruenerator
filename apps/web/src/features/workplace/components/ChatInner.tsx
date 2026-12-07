@@ -1,16 +1,19 @@
 import { ThreadPrimitive, useAui, useAuiState, useVoiceState } from '@assistant-ui/react';
 import {
+  AI_DISCLAIMER_COMPACT,
+  ComposerProjectPicker,
   GrueneratorComposer,
   hasPendingHandoff,
   useAgentStore,
   useChatRuntimeReady,
 } from '@gruenerator/chat';
-import type React from 'react';
 import { memo, useCallback, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { useFirstName } from '../../../hooks/useFirstName';
 import { ADOPT_OPEN_THREAD_STATE } from '../../chat/adoptOpenThread';
+
+import type React from 'react';
 
 import { cn } from '@/utils/cn';
 
@@ -79,6 +82,8 @@ interface ChatInnerProps {
   projectId?: string;
   /** Der Chat wird mit dem Team geteilt (nur mit `projectId`). */
   teamShared?: boolean;
+  /** Startfläche: weitere Schalter rechts neben der Projektwahl (z. B. „Temporärer Chat“). */
+  besideProjectPicker?: React.ReactNode;
 }
 
 const ChatInnerReady: React.FC<ChatInnerProps> = ({
@@ -86,6 +91,7 @@ const ChatInnerReady: React.FC<ChatInnerProps> = ({
   teamShared = false,
   wide = false,
   variant = 'pill',
+  besideProjectPicker,
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -95,6 +101,7 @@ const ChatInnerReady: React.FC<ChatInnerProps> = ({
   const onChat = location.pathname.startsWith('/chat');
 
   const handleNavigate = useCallback((path: string) => navigate(path), [navigate]);
+  const handleCreateProject = useCallback(() => navigate('/projekte?neu=1'), [navigate]);
 
   // The workplace composer is a "new chat" entry point — reset any agent/skill
   // context carried over from a previous session AND start a fresh thread so a
@@ -168,6 +175,19 @@ const ChatInnerReady: React.FC<ChatInnerProps> = ({
         requireProfileHydration
         enablePastedTextAttachments
       />
+      {/* Der KI-Hinweis des Composers ist hier ausgeblendet (s. o.); auf der
+          Startfläche steht er neben der Projektwahl, mobil darunter. */}
+      {!projectId && (
+        <div className="mt-1 flex flex-col items-center gap-1 sm:flex-row sm:justify-center sm:gap-3 sm:has-[button]:justify-between">
+          <div className="flex flex-wrap items-center justify-center gap-1 empty:hidden">
+            <ComposerProjectPicker onCreateProject={handleCreateProject} />
+            {besideProjectPicker}
+          </div>
+          <p className="text-xs text-foreground-muted max-sm:text-center">
+            {AI_DISCLAIMER_COMPACT}
+          </p>
+        </div>
+      )}
     </ThreadPrimitive.Root>
   );
 };

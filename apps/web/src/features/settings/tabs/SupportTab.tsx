@@ -1,5 +1,14 @@
+import { canRequestFeedback, requestFeedback } from '@gruenerator/ui';
+
 import { SettingsRowLayout } from '../components/SettingsRow';
 import SettingsSection from '../components/SettingsSection';
+import { useSettingsDialogStore } from '../settingsDialogStore';
+
+// The settings dialog is modal; the support panel beside it would be inert.
+const openSupportChat = () => {
+  useSettingsDialogStore.getState().close();
+  requestFeedback();
+};
 
 const LINK_CLASS = 'text-sm font-medium text-primary-600 hover:underline dark:text-primary-400';
 
@@ -8,6 +17,18 @@ const SupportTab = () => (
     title="Hilfe bekommen"
     description="Fragen zum Grünerator oder Unterstützung nötig? Diese Wege stehen dir offen."
   >
+    {canRequestFeedback() && (
+      <SettingsRowLayout
+        id="support.chat"
+        title="Support"
+        description="Schreib uns direkt hier im Grünerator, ein Anliegen je Problem. Ein Mensch aus dem Team antwortet darin, du bekommst dazu eine Benachrichtigung."
+      >
+        <button type="button" onClick={openSupportChat} className={LINK_CLASS}>
+          → Support öffnen
+        </button>
+      </SettingsRowLayout>
+    )}
+
     <SettingsRowLayout
       id="support.kontakt"
       title="Chat Begrünung"
