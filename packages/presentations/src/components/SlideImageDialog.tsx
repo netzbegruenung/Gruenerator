@@ -128,7 +128,7 @@ export function SlideImageDialog({ onInsert, onClose }: SlideImageDialogProps) {
               placeholder="Was ist auf dem Bild zu sehen?"
               aria-describedby={hintId}
             />
-            <p id={hintId} className="m-0 text-xs text-foreground/60">
+            <p id={hintId} className="m-0 text-xs text-muted-foreground">
               Pflichtfeld – ohne Alternativtext bleibt das Bild für Screenreader stumm.
             </p>
           </div>
