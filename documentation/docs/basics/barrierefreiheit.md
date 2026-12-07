@@ -5,14 +5,14 @@ sidebar_label: Barrierefreiheit
 laender: [de, at]
 sidebar_position: 6
 title: Barrierefreiheit
-description: 'Wie barrierefrei der Grünerator heute ist, einschließlich der Stellen, an denen er es noch nicht ist. Stand: 3. Dezember 2026.'
+description: 'Wie barrierefrei der Grünerator heute ist, einschließlich der Stellen, an denen er es noch nicht ist. Stand: 7. Dezember 2026.'
 ---
 
 # Barrierefreiheit
 
 Diese Seite sagt, wie barrierefrei der Grünerator heute ist — einschließlich der Stellen, an denen er es **noch nicht** ist. Eine geschönte Liste hilft niemandem: Wer auf eine Barriere stößt, die hier nicht steht, verliert Zeit mit der Frage, ob es an ihm liegt.
 
-**Stand: 3. Dezember 2026.**
+**Stand: 7. Dezember 2026.**
 
 ## Was wir anstreben
 
@@ -35,6 +35,9 @@ Behoben und nachgemessen sind unter anderem:
 - **Boards:** Die Menüknöpfe der Spalten und die Knöpfe „Spalte hinzufügen“ und „Ansicht hinzufügen“ haben einen vorlesbaren Namen.
 - **Gemerkte Vorlagen:** Das weiße Herz- und Merk-Symbol steht auf einem dunkleren Grün und erreicht 7,24:1.
 - **Eigene Angaben in Formularen** (zum Beispiel Organisation und Adresse im Briefkopf) sind so gekennzeichnet, dass Browser und Hilfsmittel sie automatisch ausfüllen können.
+- **E-Mails des Grünerators** (Einladungen, Benachrichtigungen, Zusammenfassungen) setzten graue und bernsteinfarbene Hinweise mit nur 3,1:1 bis 4,4:1 auf ihren hellen Flächen. Alle Textfarben der Vorlagen erreichen jetzt mindestens 4,5:1, ein Test prüft jede neue Farbe.
+- **Kandidat:innen-Seiten (Sites):** Alle Bausteine wurden in den drei Farbvarianten, für Deutschland und Österreich, bei 1280 und 320 Pixel Breite mit axe geprüft — ohne Verstoß. Text auf Fotos misst axe nicht; gerechnet gegen ein rein weißes Foto lagen die Aktionskacheln bei 2,1:1. Sie sind jetzt stärker abgedunkelt und erreichen 3,35:1 für ihre große Schrift, der Foto-Schleier im Kopfbereich 6,57:1 (Deutschland) bzw. 4,95:1 (Österreich).
+- **Diese Dokumentation:** Alle 112 Seiten wurden in hellem und dunklem Modus, bei 1280 und 320 Pixel Breite mit axe geprüft. Graue Überschriften im Fuß, die Zeile „Gilt für“, abgeblendete Karten und ein Knopf im dunklen Modus lagen unter 4,5:1; ein Download-Link nannte für Screenreader einen anderen Text als sichtbar; breite Tabellen ließen sich auf dem Handy seitlich nur mit Finger oder Maus verschieben, nicht mit der Tastatur. Nach der Korrektur meldet axe auf allen Seiten keinen Verstoß.
 
 ## Was noch nicht erfüllt ist
 
@@ -45,7 +48,7 @@ Behoben und nachgemessen sind unter anderem:
 - **Die Mobil-App ist nicht auf einem Gerät geprüft.** Die Namen der Bedienelemente sind gesetzt, aber Kontrast, Reihenfolge beim Durchtippen und die tatsächlichen Ansagen von VoiceOver und TalkBack sind ungeprüft.
 - **Der Sharepic- und Canvas-Editor zeigt seine Fläche nur als Bild.** Die Fläche ist gezeichnet; ein Screenreader bekommt den Inhalt über die Ebenen-Liste und die Kurzbeschreibung der Seite, nicht aus den Pixeln. Wie ein Motiv aussieht, Farben und Anordnung eingeschlossen, sagen sie nicht.
 - **Alternativtexte gibt es im Editor für das fertige Bild, nicht je Seite.** Bei mehrseitigen Entwürfen gilt ein Text für das Ganze.
-- **Nicht gemessen wurden bisher:** die veröffentlichten Kandidat:innen-Seiten, die Desktop-App und diese Dokumentationsseite selbst.
+- **Nicht gemessen wurden bisher:** die Desktop-App, die Mobil-App mit VoiceOver auf iOS und die E-Mails der Anmeldung (Bestätigung, Passwort), die der Anmeldedienst und nicht der Grünerator verschickt.
 
 ## Einstellungen, die du selbst setzen kannst
 
@@ -108,6 +111,8 @@ Hilfreich ist: welche Seite, was du tun wolltest, und womit du arbeitest (Browse
 - **ESLint-Regelsätze** (`jsx-a11y` für das Web, `react-native-a11y` für die Mobil-App) laufen bei jeder Änderung mit.
 - **Komponententests** mit `axe` an den Stellen, an denen ARIA von Hand gesetzt wird, auch für den Canvas-Editor (Kontextleiste, Bereichs- und Auswahl-Leisten, Ebenen-Liste, Texteditor).
 - **Browser-Test des Canvas-Editors** (Playwright, axe und ein Tastatur-Durchlauf: Sprunglink, Ebenen, Text bearbeiten, Löschen, Rückgängig) am 26. Oktober 2026, Desktop und mobile Breite, heller Modus.
+
+- **axe-core über die Kandidat:innen-Seiten** (alle Bausteine, drei Farbvarianten, Deutschland und Österreich, 1280 und 320 Pixel) und über **alle Seiten dieser Dokumentation** (hell und dunkel, 1280 und 320 Pixel) am 7. Dezember 2026. Text auf Fotos ist für den Fall eines rein weißen Fotos gerechnet, weil axe ihn nicht entscheiden kann.
 
 Ein **BITV-Test durch eine unabhängige Prüfstelle** hat nicht stattgefunden.
 
