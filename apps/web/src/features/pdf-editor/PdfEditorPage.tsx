@@ -155,6 +155,11 @@ export default function PdfEditorPage() {
   const [showShare, setShowShare] = useState(false);
   // Below md the sidebar is a full-screen overlay (like the Dokument editor); from md up it is always there.
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [railOpen, setRailOpen] = useState(false);
+  const closeRail = useCallback(() => {
+    setRailOpen(false);
+    document.getElementById('pdfe-rail-open')?.focus();
+  }, []);
   useEffect(() => {
     if (!sidebarOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -388,6 +393,8 @@ export default function PdfEditorPage() {
             documentId={id}
             ydoc={ydoc}
             readOnly={readOnly}
+            open={railOpen}
+            onClose={closeRail}
           />
 
           <div className="flex flex-col flex-1 min-w-0">
@@ -440,6 +447,24 @@ export default function PdfEditorPage() {
               aria-label="Zoom"
               className="flex items-center justify-end gap-1 px-md py-xs border-t border-grey-200 dark:border-grey-700 bg-background"
             >
+              <Button
+                variant="outline"
+                size="sm"
+                className="md:hidden"
+                id="pdfe-rail-open"
+                aria-expanded={railOpen}
+                aria-controls="pdfe-rail"
+                onClick={() => {
+                  setRailOpen(true);
+                  requestAnimationFrame(() =>
+                    document
+                      .querySelector<HTMLElement>('#pdfe-rail [aria-label^="Zu Seite "]')
+                      ?.focus()
+                  );
+                }}
+              >
+                Seiten
+              </Button>
               <Button
                 variant="outline"
                 size="sm"
