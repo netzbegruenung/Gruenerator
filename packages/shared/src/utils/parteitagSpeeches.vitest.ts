@@ -5,6 +5,7 @@ import {
   seatTypeOfPlace,
   sentenceAt,
   speechDisplayPlace,
+  speechMatchesSearch,
   transcriptParagraphs,
 } from './parteitagSpeeches';
 
@@ -92,5 +93,15 @@ describe('transcriptParagraphs', () => {
     expect(sentenceAt(paras, 0.5)).toBe(-1);
     expect(sentenceAt(paras, 1.5)).toBe(0);
     expect(sentenceAt(paras, 5)).toBe(1);
+  });
+});
+
+describe('speechMatchesSearch', () => {
+  const s = { firstName: 'Julia', lastName: 'Eisentraut', kv: 'Lippe' };
+  it('finds by name or Kreisverband, ignoring case and outer spaces', () => {
+    expect(speechMatchesSearch(s, ' lippe ')).toBe(true);
+    expect(speechMatchesSearch(s, 'EISEN')).toBe(true);
+    expect(speechMatchesSearch(s, '')).toBe(true);
+    expect(speechMatchesSearch(s, 'essen')).toBe(false);
   });
 });

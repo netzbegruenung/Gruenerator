@@ -157,6 +157,7 @@ export {
 export type { BoardAssignee, BoardAssigneeChange, BoardStatusOption } from './boardCards.js';
 
 // Parteitag-Import: Manifest-Dateien und Warten auf einen langsamen Import (Skript und Admin-Reiter)
+export { formatDateRange } from './formatDateRange.js';
 export { isStillRunning, manifestFiles, waitForHashes } from './parteitagImport.js';
 export type { ManifestFile } from './parteitagImport.js';
 export {
@@ -168,6 +169,7 @@ export {
   sentenceAt,
   speechDisplayPlace,
   speechKeywords,
+  speechMatchesSearch,
   speechPersonName,
   transcriptParagraphs,
 } from './parteitagSpeeches.js';

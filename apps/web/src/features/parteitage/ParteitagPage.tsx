@@ -1,6 +1,6 @@
 import { type ConventionDetail, type ConventionSpeechPublic } from '@gruenerator/contracts';
 import { useConvention, useUnlockConvention } from '@gruenerator/shared/parteitage';
-import { speechDisplayPlace } from '@gruenerator/shared/utils';
+import { formatDateRange, speechDisplayPlace } from '@gruenerator/shared/utils';
 import {
   Button,
   DropdownMenu,
@@ -28,7 +28,6 @@ import { PageHero, PageShell } from '../../components/common/PageHero';
 import { SpeechDetail } from './components/SpeechDetail';
 import { SpeechFilterBar, SpeechGrid, type SpeechToolbarFilters } from './components/SpeechGrid';
 import { UnlockDialog } from './components/UnlockDialog';
-import { formatDateRange } from './formatDateRange';
 import { ParteitagStats } from './stats/ParteitagStats';
 import { useParteitagFilters } from './stats/useParteitagFilters';
 
