@@ -5,6 +5,7 @@ import { SHEET_CHART_COMPONENT_KEY } from '../ai/applySheetOperations.js';
 import { attachYjsBridge, type AwarenessLike } from '../collab/bridge.js';
 import { attachSelectionPresence } from '../collab/presence.js';
 import { createUniverInstance, type SheetCurrentUser } from '../lib/createUniverInstance.js';
+import { attachGridKeyboard } from '../lib/gridKeyboard.js';
 import { attachUniverA11y } from '../lib/univerA11y.js';
 
 import { SheetChartFloat } from './SheetChartFloat.js';
@@ -27,6 +28,12 @@ export interface SheetsEditorProps {
   seedWorkbook?: Partial<IWorkbookData> | null;
   /** Logged-in user; attributes thread comments/notes. */
   currentUser?: SheetCurrentUser | null;
+  /**
+   * Speaks grid positions and cell values ("B3, 42") through the host's
+   * screen-reader announcer; the grid itself is a canvas a screen reader
+   * cannot read.
+   */
+  onAnnounce?: (message: string) => void;
 }
 
 /**
@@ -43,11 +50,14 @@ export function SheetsEditor({
   onReady,
   seedWorkbook,
   currentUser,
+  onAnnounce,
 }: SheetsEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const apiRef = useRef<FUniver | null>(null);
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
+  const onAnnounceRef = useRef(onAnnounce);
+  onAnnounceRef.current = onAnnounce;
   const editableRef = useRef(editable);
   // Captured once — the seed only applies on first attach, so a changing prop
   // identity must not re-create the instance.
@@ -88,12 +98,16 @@ export function SheetsEditor({
     });
     if (!editableRef.current) bridge.workbook.setEditable(false);
     const detachPresence = awareness ? attachSelectionPresence(bridge.workbook, awareness) : null;
+    const detachGrid = attachGridKeyboard(container, bridge.workbook, (message) =>
+      onAnnounceRef.current?.(message)
+    );
 
     apiRef.current = univerAPI;
     onReadyRef.current?.(univerAPI);
 
     return () => {
       detachA11y();
+      detachGrid();
       detachPresence?.();
       bridge.dispose();
       apiRef.current = null;
