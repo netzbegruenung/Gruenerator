@@ -50,9 +50,29 @@ describe('PageRail', () => {
     expect(ids(ydoc)).toEqual([ID2, PAGE_ID]);
   });
 
+  // WCAG 2.5.7: Umsortieren geht auch ohne Ziehen und ohne Tastatur.
+  it('"Nach unten" on page 1 swaps pages 1 and 2 with a single click', async () => {
+    const { ydoc } = setup();
+    const [down] = screen.getAllByRole('button', { name: 'Nach unten' });
+    await userEvent.click(down!);
+    expect(ids(ydoc)).toEqual([ID2, PAGE_ID]);
+  });
+
+  it('disables "Nach oben" on the first and "Nach unten" on the last page', () => {
+    setup();
+    expect(screen.getAllByRole('button', { name: 'Nach oben' })[0]).toBeDisabled();
+    expect(screen.getAllByRole('button', { name: 'Nach unten' })[1]).toBeDisabled();
+  });
+
   it('disables everything while read-only', () => {
     setup(true);
-    for (const name of ['Drehen', 'Seite danach einfügen', 'Seite löschen']) {
+    for (const name of [
+      'Nach oben',
+      'Nach unten',
+      'Drehen',
+      'Seite danach einfügen',
+      'Seite löschen',
+    ]) {
       for (const b of screen.getAllByRole('button', { name })) expect(b).toBeDisabled();
     }
     expect(screen.getByRole('button', { name: /PDF anhängen/ })).toBeDisabled();
