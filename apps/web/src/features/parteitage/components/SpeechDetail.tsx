@@ -21,6 +21,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
@@ -220,6 +221,8 @@ function Transcript({
     () => (q ? paragraphs.flat().filter((s) => s.text.toLowerCase().includes(q)).length : 0),
     [paragraphs, q]
   );
+  const hitsLabel = q ? (hits === 1 ? '1 Satz gefunden' : `${hits} Sätze gefunden`) : '';
+  useAnnouncement(hitsLabel);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -265,11 +268,7 @@ function Transcript({
           </div>
         ) : null}
       </div>
-      {q ? (
-        <p role="status" className="m-0 text-xs text-foreground-muted">
-          {hits === 1 ? '1 Satz gefunden' : `${hits} Sätze gefunden`}
-        </p>
-      ) : null}
+      {hitsLabel ? <p className="m-0 text-xs text-foreground-muted">{hitsLabel}</p> : null}
       {isLoading ? (
         <p className="m-0 text-sm text-foreground-muted">Lädt …</p>
       ) : isError || !data ? (
