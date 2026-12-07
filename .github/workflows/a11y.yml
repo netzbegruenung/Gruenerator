@@ -3,7 +3,13 @@ name: Barrierefreiheit
 # Eigener Workflow statt eines Jobs in ci.yml: die Lane braucht einen
 # Playwright-Browser, ein laufendes Backend und mehrere Minuten. In ci.yml
 # gehaengt wuerde sie jeden PR verlangsamen, auch die, die nichts am Frontend
-# aendern. Deshalb Pfad-gefiltert.
+# aendern. Deshalb gefiltert: der Job `changes` prueft die Pfade, Lint und
+# axe laufen nur, wenn das Frontend betroffen ist.
+#
+# Der Filter sitzt im Job, nicht im Trigger: `axe-core (WCAG 2.2 AA)` ist ein
+# Required Check auf master. Ein per `paths:` nie gestarteter Workflow meldet
+# gar keinen Status, der PR wartet dann ewig; ein per `if:` uebersprungener
+# Job zaehlt dagegen als bestanden.
 #
 # Zielstandard und Abarbeitungsplan: docs/barrierefreiheit-audit-plan.md
 
@@ -11,13 +17,6 @@ on:
   # Kein `branches:`-Filter, damit gestapelte PRs (Basis = ein anderer
   # Feature-Branch) nicht durchfallen — Begruendung in ci.yml, Befund in #3100.
   pull_request:
-    paths:
-      - 'apps/web/**'
-      - 'packages/ui/**'
-      - 'packages/chat/**'
-      - 'packages/sites/**'
-      - 'packages/sites-design/**'
-      - '.github/workflows/a11y.yml'
   workflow_dispatch:
 
 permissions:
@@ -32,11 +31,36 @@ env:
   TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
 
 jobs:
+  changes:
+    name: a11y-Pfade
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      frontend: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.frontend == 'true' }}
+    steps:
+      - uses: dorny/paths-filter@v4
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          filters: |
+            frontend:
+              - 'apps/web/**'
+              - 'packages/ui/**'
+              - 'packages/chat/**'
+              - 'packages/sites/**'
+              - 'packages/sites-design/**'
+              - '.github/workflows/a11y.yml'
+
   lint:
     # Das statische Gitter. Braucht weder Browser noch Backend und ist deshalb
     # in Sekunden fertig — es meldet die Haelfte der Regressionen, bevor der
     # teure Job ueberhaupt anlaeuft.
     name: a11y-Lint (jsx-a11y / react-native-a11y)
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -65,6 +89,8 @@ jobs:
 
   axe:
     name: axe-core (WCAG 2.2 AA)
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     # Mit Zustaenden, Einstellungen und Umbruch sind es ~175 Pruefungen. Ein
     # Abbruch am Zeitlimit ueberspringt den Bericht-Upload, dann fehlen genau
