@@ -79,7 +79,7 @@ describe('ReportDialog', () => {
 
     await user.click(screen.getByRole('radio', { name: 'Rechtswidrig' }));
     await user.click(screen.getByRole('button', { name: 'Melden' }));
-    await screen.findByRole('alert');
+    await screen.findByText(/nicht mehr verfügbar/);
     expect(onReported).not.toHaveBeenCalled();
 
     status = 200;
@@ -97,7 +97,7 @@ describe('ReportDialog', () => {
     await user.click(screen.getByRole('radio', { name: 'Rechtswidrig' }));
     await user.click(screen.getByRole('button', { name: 'Melden' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('nicht mehr verfügbar');
+    expect(await screen.findByText(/nicht mehr verfügbar/)).toBeInTheDocument();
     expect(toastSuccess).not.toHaveBeenCalled();
     expect(onOpenChange).not.toHaveBeenCalled();
   });

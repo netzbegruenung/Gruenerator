@@ -5,6 +5,7 @@
  * result is announced in a polite status region, and the story moves on by
  * itself after a pause (a hit reads faster than a miss).
  */
+import { useAnnouncement } from '@gruenerator/ui';
 import { motion } from 'motion/react';
 import { use, useEffect, useId } from 'react';
 
@@ -30,6 +31,7 @@ export function Quiz({
   const questionId = useId();
   const answered = engine.answered;
   const right = engine.isCorrect;
+  useAnnouncement(answered ? `${engine.spoken} Weiter geht es mit der nächsten Folie.` : '');
 
   useEffect(() => {
     if (!answered) return;
@@ -49,15 +51,6 @@ export function Quiz({
       </div>
       <p className="wr-quiz__verdict" aria-hidden="true">
         {answered ? engine.verdict : ' '}
-      </p>
-      <p
-        data-testid="quiz-result"
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-        className="sr-only"
-      >
-        {answered ? `${engine.spoken} Weiter geht es mit der nächsten Folie.` : ''}
       </p>
     </div>
   );

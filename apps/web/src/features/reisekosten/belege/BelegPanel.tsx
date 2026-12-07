@@ -5,7 +5,7 @@ import {
   postenOf,
   sortBelegeNachFormular,
 } from '@gruenerator/shared/reisekosten';
-import { cn } from '@gruenerator/ui';
+import { cn, useAnnouncement } from '@gruenerator/ui';
 import { useId, useRef, useState, type DragEvent } from 'react';
 import { PiCloudArrowUp, PiTrash, PiWarningCircle } from 'react-icons/pi';
 
@@ -145,6 +145,20 @@ export function BelegPanel({
   onDismissUpload: (id: string) => void;
 }) {
   const inputId = useId();
+  useAnnouncement(
+    uploads
+      .filter((u) => u.fehler)
+      .map((u) => `${u.dateiname}: ${u.fehler}`)
+      .join('. '),
+    'assertive'
+  );
+  useAnnouncement(
+    uploads
+      .filter((u) => !u.fehler)
+      .map((u) => `${u.dateiname} wird gelesen …`)
+      .join('. '),
+    'polite'
+  );
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -203,7 +217,7 @@ export function BelegPanel({
       </div>
 
       {uploads.length > 0 && (
-        <ul className="m-0 flex list-none flex-col gap-xs p-0" aria-live="polite">
+        <ul className="m-0 flex list-none flex-col gap-xs p-0">
           {uploads.map((u) => (
             <li
               key={u.id}

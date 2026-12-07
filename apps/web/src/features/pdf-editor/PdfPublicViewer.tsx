@@ -1,5 +1,5 @@
 import { EditorTopBar } from '@gruenerator/shared/components/EditorTopBar';
-import { Skeleton } from '@gruenerator/ui';
+import { Skeleton, useAnnouncement } from '@gruenerator/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FiDownload } from 'react-icons/fi';
@@ -68,6 +68,7 @@ export default function PdfPublicViewer() {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<ViewState>({ status: 'loading' });
   const [zoom, setZoom] = useState(1);
+  useAnnouncement(`${Math.round(zoom * 100)} %`, 'polite');
   const [scrollRoot, setScrollRoot] = useState<HTMLElement | null>(null);
   const opened = useRef<(() => Promise<void>) | null>(null);
 
@@ -227,9 +228,7 @@ export default function PdfPublicViewer() {
             >
               −
             </button>
-            <span aria-live="polite" className="text-sm min-w-12 text-center">
-              {Math.round(zoom * 100)} %
-            </span>
+            <span className="text-sm min-w-12 text-center">{Math.round(zoom * 100)} %</span>
             <button
               type="button"
               className="glass-btn"

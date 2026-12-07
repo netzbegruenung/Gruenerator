@@ -6,6 +6,7 @@ import {
   Flag,
   Heart,
   LayoutDashboard,
+  LifeBuoy,
   Megaphone,
   MessageSquare,
   Newspaper,
@@ -243,6 +244,14 @@ export const NOTIFICATION_TYPES: Record<string, NotificationTypeConfig> = {
     icon: CloudDownload,
     group: 'system',
     actions: (ctx) => [openLinkAction('Notebook öffnen')(ctx)],
+  },
+  support_reply: {
+    label: 'Support',
+    description: 'Antworten vom Support und, für Admins, neue Nachrichten an den Support',
+    icon: LifeBuoy,
+    group: 'system',
+    subtypes: ['support_reply', 'support_message'],
+    actions: (ctx) => [openLinkAction('Chat öffnen')(ctx)],
   },
   daily_briefing: {
     label: 'Tagesbriefing',

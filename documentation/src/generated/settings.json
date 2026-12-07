@@ -520,6 +520,18 @@
         "group": "system"
       },
       {
+        "key": "support_message",
+        "label": "Support (Admin)",
+        "description": "Wenn jemand dem Support schreibt",
+        "group": "system"
+      },
+      {
+        "key": "support_reply",
+        "label": "Antworten vom Support",
+        "description": "Wenn der Support auf dein Anliegen antwortet",
+        "group": "system"
+      },
+      {
         "key": "new_avatars",
         "label": "Neue Avatare",
         "description": "Wenn neue Profil-Avatare verfügbar sind",

@@ -1,18 +1,16 @@
 // useAccessibility.ts
 /* global process */
+import { announce } from '@gruenerator/ui';
 import { useEffect, useCallback, useRef } from 'react';
 
 import {
-  announceToScreenReader,
   setFocus,
-  updateAriaLiveRegion,
   setupEnhancedKeyboardNavigation,
   enhanceAriaSupport,
   announceFormError,
   announceFormSuccess,
   detectAccessibilityPreferences,
   applyAccessibilityPreferences,
-  createAriaLiveRegion,
 } from '../utils/accessibilityHelpers';
 
 interface UseAccessibilityOptions {
@@ -79,19 +77,6 @@ const useAccessibility = (options: UseAccessibilityOptions = {}) => {
     keyboardNavigationOptions = {},
   } = options;
 
-  // Initialize essential accessibility features only
-  useEffect(() => {
-    // Only create essential aria-live regions - reduce duplication
-    // Most screen readers handle form announcements natively
-    createAriaLiveRegion('form-error-announcer', 'assertive');
-
-    // Remove duplicate sr-announcer - form-error-announcer serves the same purpose
-    const existingSrAnnouncer = document.getElementById('sr-announcer');
-    if (existingSrAnnouncer) {
-      existingSrAnnouncer.remove();
-    }
-  }, []);
-
   // Setup enhanced accessibility when form ref is available
   useEffect(() => {
     if (!formRef.current) return;
@@ -124,11 +109,6 @@ const useAccessibility = (options: UseAccessibilityOptions = {}) => {
       cleanupFunctions.current = [];
     };
   }, [enableEnhancedNavigation, enableAriaSupport, keyboardNavigationOptions]);
-
-  const announce = useCallback((message: string): void => {
-    announceToScreenReader(message);
-    updateAriaLiveRegion(message);
-  }, []);
 
   const focusElement = useCallback((elementId: string): void => {
     setFocus(elementId);

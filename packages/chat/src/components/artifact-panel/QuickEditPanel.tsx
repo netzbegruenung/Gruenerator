@@ -5,7 +5,7 @@ import {
   type CanvasAiOperation,
   type CanvasTemplateType,
 } from '@gruenerator/contracts';
-import { Button } from '@gruenerator/ui';
+import { Button, useAnnouncement } from '@gruenerator/ui';
 import { useState } from 'react';
 
 import { useChatConfigStore } from '../../stores/chatConfigStore';
@@ -44,6 +44,7 @@ export function QuickEditPanel({
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error ?? '', 'assertive');
 
   const current = (stateKey: string) =>
     typeof values[stateKey] === 'string' ? (values[stateKey] as string) : '';
@@ -111,11 +112,7 @@ export function QuickEditPanel({
           />
         </label>
       )}
-      {error ? (
-        <p role="alert" className="text-xs text-red-600 dark:text-red-400">
-          {error}
-        </p>
-      ) : null}
+      {error ? <p className="text-xs text-red-600 dark:text-red-400">{error}</p> : null}
       <div className="flex justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={onClose} disabled={busy}>
           Verwerfen
