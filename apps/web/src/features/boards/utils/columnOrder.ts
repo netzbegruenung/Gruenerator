@@ -10,8 +10,7 @@ import type { Row, RowGroup } from '../types';
 export function moveWithinColumn(
   groups: RowGroup[],
   rowId: string,
-  direction: 'up' | 'down',
-  groupByFieldId: string
+  direction: 'up' | 'down'
 ): Row[] | null {
   const group = groups.find((g) => g.rows.some((r) => r.id === rowId));
   if (!group) return null;
@@ -20,10 +19,8 @@ export function moveWithinColumn(
   if (target < 0 || target >= group.rows.length) return null;
   const swapped = group.rows.slice();
   [swapped[index], swapped[target]] = [swapped[target]!, swapped[index]!];
-  return groups.flatMap((g) =>
-    (g === group ? swapped : g.rows).map((r) => ({
-      ...r,
-      cells: { ...r.cells, [groupByFieldId]: g.groupId },
-    }))
-  );
+  // Die Zellen bleiben unberührt: innerhalb einer Spalte ändert sich der
+  // Gruppenwert nicht, und `groupId` ist nicht immer dieser Wert (`_checked`,
+  // `_unchecked`, `_ungrouped`, `_all`). `onDragReorder` ordnet dann nur um.
+  return groups.flatMap((g) => (g === group ? swapped : g.rows));
 }

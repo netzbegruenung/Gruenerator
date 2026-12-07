@@ -16,21 +16,34 @@ const ids = (rows: Row[] | null) => rows?.map((r) => r.id) ?? null;
 
 describe('moveWithinColumn', () => {
   it('swaps a card with the one below it and keeps the other columns', () => {
-    expect(ids(moveWithinColumn(groups, 'a', 'down', 'status'))).toEqual(['b', 'a', 'c', 'd']);
+    expect(ids(moveWithinColumn(groups, 'a', 'down'))).toEqual(['b', 'a', 'c', 'd']);
   });
 
   it('swaps a card with the one above it', () => {
-    expect(ids(moveWithinColumn(groups, 'c', 'up', 'status'))).toEqual(['a', 'c', 'b', 'd']);
+    expect(ids(moveWithinColumn(groups, 'c', 'up'))).toEqual(['a', 'c', 'b', 'd']);
   });
 
-  it('stamps every row with its column, like the drag reorder', () => {
-    const rows = moveWithinColumn(groups, 'b', 'down', 'status');
-    expect(rows?.map((r) => r.cells.status)).toEqual(['todo', 'todo', 'todo', 'done']);
+  // Gruppiert eine Checkbox, heißen die Spalten `_checked`/`_unchecked`; der
+  // Zellwert bleibt `true`/`false`. Ein Umsortieren darf ihn nicht überschreiben.
+  it('leaves every cell untouched, also for checkbox and ungrouped columns', () => {
+    const done = { id: 'e', cells: { erledigt: true } } as unknown as Row;
+    const open = { id: 'f', cells: { erledigt: false } } as unknown as Row;
+    const loose = { id: 'g', cells: { erledigt: null } } as unknown as Row;
+    const rows = moveWithinColumn(
+      [group('_unchecked', [open, loose]), group('_checked', [done])],
+      'f',
+      'down'
+    );
+    expect(rows?.map((r) => [r.id, r.cells.erledigt])).toEqual([
+      ['g', null],
+      ['f', false],
+      ['e', true],
+    ]);
   });
 
   it('does nothing at the edges or for an unknown card', () => {
-    expect(moveWithinColumn(groups, 'a', 'up', 'status')).toBeNull();
-    expect(moveWithinColumn(groups, 'd', 'down', 'status')).toBeNull();
-    expect(moveWithinColumn(groups, 'x', 'down', 'status')).toBeNull();
+    expect(moveWithinColumn(groups, 'a', 'up')).toBeNull();
+    expect(moveWithinColumn(groups, 'd', 'down')).toBeNull();
+    expect(moveWithinColumn(groups, 'x', 'down')).toBeNull();
   });
 });
