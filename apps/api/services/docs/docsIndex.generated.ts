@@ -635,7 +635,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie geprüft wurde",
     "anchor": "#wie-geprüft-wurde",
     "category": "Basics",
-    "text": "Editoren und Boards mit Inhalt (seit Dezember 2026): Dokument-, Tabellen- und Präsentations-Editor sowie ein Board mit Karten, hell und dunkel. Der Prüflauf liefert ihnen ein Dokument über einen nachgebildeten Collab-Server, sonst stünden sie auf „Verbinde mit Server …“. ESLint-Regelsätze (jsx-a11y für das Web, react-native-a11y für die Mobil-App) laufen bei jeder Änderung mit. Komponententests mit axe an den Stellen, an denen ARIA von Hand gesetzt wird, auch für den Canvas-Editor (Kontextleiste, Bereichs- und Auswahl-Leisten, Ebenen-Liste, Texteditor). Browser-Test des Canvas-Editors (Playwright, axe und ein Tastatur-Durchlauf: Sprunglink, Ebenen, Text bearbeiten, Löschen, Rückgängig) am 26. Oktober 2026, Desktop und mobile Breite, heller Modus. axe-core über die Kandidat:innen-Seiten (alle Bausteine, drei Farbvarianten, Deutschland und Österreich, 1280 und 320 Pixel) und über alle Seiten dieser Dokumentation (hell und dunkel, 1280 und 320 Pixel) am 7. Dezember 2026. Text auf Fotos ist für den Fall eines rein weißen Fotos gerechnet, weil axe ihn nicht entscheiden kann. Ein BITV-Test durch eine unabhängige Prüfstelle hat nicht stattgefunden."
+    "text": "Editoren und Boards mit Inhalt (seit Dezember 2026): Dokument-, Tabellen- und Präsentations-Editor sowie ein Board mit Karten, hell und dunkel. Der Prüflauf liefert ihnen ein Dokument über einen nachgebildeten Collab-Server, sonst stünden sie auf „Verbinde mit Server …“. ESLint-Regelsätze (jsx-a11y für das Web, react-native-a11y für die Mobil-App) laufen bei jeder Änderung mit. Komponententests mit axe an den Stellen, an denen ARIA von Hand gesetzt wird, auch für den Canvas-Editor (Kontextleiste, Bereichs- und Auswahl-Leisten, Ebenen-Liste, Texteditor). Browser-Test des Canvas-Editors (Playwright, axe und ein Tastatur-Durchlauf: Sprunglink, Ebenen, Text bearbeiten, Löschen, Rückgängig) am 26. Oktober 2026, Desktop und mobile Breite, heller Modus. Der Tastatur-Durchlauf lief am 6. Dezember 2026 zwanzigmal hintereinander ohne Wiederholung grün, seit die Ebenen-Liste den Fokus auch dann hält, wenn die Auswahl erst nach dem Öffnen ankommt (Editor-Version 0.1.0-alpha.23). axe-core über die Kandidat:innen-Seiten (alle Bausteine, drei Farbvarianten, Deutschland und Österreich, 1280 und 320 Pixel) und über alle Seiten dieser Dokumentation (hell und dunkel, 1280 und 320 Pixel) am 7."
+  },
+  {
+    "url": "/docs/basics/barrierefreiheit",
+    "pageTitle": "Barrierefreiheit",
+    "heading": "Wie geprüft wurde",
+    "anchor": "#wie-geprüft-wurde",
+    "category": "Basics",
+    "text": "Dezember 2026. Text auf Fotos ist für den Fall eines rein weißen Fotos gerechnet, weil axe ihn nicht entscheiden kann. Ein BITV-Test durch eine unabhängige Prüfstelle hat nicht stattgefunden."
   },
   {
     "url": "/docs/basics/gruenerator-pro-eu",
