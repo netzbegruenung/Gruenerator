@@ -476,7 +476,7 @@
 .footer__title {
   font-size: 0.8125rem;
   font-weight: 600;
-  color: #9ca3af;
+  color: var(--text-faint);
   margin-bottom: 1rem;
 }
 
@@ -494,10 +494,6 @@
   background: var(--surface-background);
 }
 
-[data-theme='dark'] .footer__title {
-  color: #6b7280;
-}
-
 [data-theme='dark'] .footer__link-item {
   color: #9ca3af;
 }
@@ -510,7 +506,7 @@
   margin-top: 2rem;
   padding-top: 1.5rem;
   border-top: 1px solid var(--surface-border);
-  color: #9ca3af;
+  color: var(--text-faint);
   font-size: 0.8125rem;
 }
 

@@ -1,5 +1,6 @@
 import React from 'react';
 
+import TableScroll from '@site/src/components/TableScroll';
 import manifestJson from '@site/src/generated/reference.json';
 
 import styles from './styles.module.css';
@@ -78,7 +79,7 @@ export function CollectionTable({
 }): React.JSX.Element {
   const rows = manifest.collections[kind];
   return (
-    <table>
+    <TableScroll>
       <thead>
         <tr>
           <th>Sammlung</th>
@@ -95,7 +96,7 @@ export function CollectionTable({
           </tr>
         ))}
       </tbody>
-    </table>
+    </TableScroll>
   );
 }
 
@@ -106,7 +107,7 @@ export function ConnectorTable(): React.JSX.Element {
       {Object.entries(manifest.connectors).map(([category, entries]) => (
         <section key={category} className={styles.group}>
           <h3>{category}</h3>
-          <table>
+          <TableScroll>
             <thead>
               <tr>
                 <th>Dienst</th>
@@ -125,7 +126,7 @@ export function ConnectorTable(): React.JSX.Element {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </TableScroll>
         </section>
       ))}
     </>
@@ -141,7 +142,7 @@ export function ManagedConnectorTable(): React.JSX.Element | null {
   const entries = manifest.managedConnectors;
   if (entries.length === 0) return null;
   return (
-    <table>
+    <TableScroll>
       <thead>
         <tr>
           <th>Dienst</th>
@@ -160,7 +161,7 @@ export function ManagedConnectorTable(): React.JSX.Element | null {
           </tr>
         ))}
       </tbody>
-    </table>
+    </TableScroll>
   );
 }
 
