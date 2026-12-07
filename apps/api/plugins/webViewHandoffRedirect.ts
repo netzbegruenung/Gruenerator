@@ -45,6 +45,9 @@ export const EMBEDDABLE_PATH_PREFIXES: readonly string[] = [
   // (`/videoeditor/app/`, same origin, loaded as a subframe). Whole path: the
   // page takes no id.
   '/studio/videoeditor',
+  // Simple Reel ("Nur untertiteln" on a Parteitag speech, `?parteitagRede=`).
+  // Whole path: the page takes no id.
+  '/studio/video',
   '/texte/',
   // A Grünerator-Vorlage opened from the Marktplatz (`marketplaceOpenTarget`).
   '/vorlagen/v/',

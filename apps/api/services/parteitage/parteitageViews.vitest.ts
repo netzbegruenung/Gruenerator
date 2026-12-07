@@ -12,7 +12,7 @@ vi.mock('../../database/services/DrizzleService.js', () => ({
   }),
 }));
 
-const { listAllConventions } = await import('./parteitageViews.js');
+const { listAllConventions, toPublicSpeech } = await import('./parteitageViews.js');
 
 const convention = (hash: string | null) => ({
   id: 'c1',
@@ -38,5 +38,42 @@ describe('listAllConventions', () => {
     ];
     const list = await listAllConventions();
     expect(list.map((c) => c.hasPassword)).toEqual([true, false]);
+  });
+});
+
+describe('toPublicSpeech', () => {
+  const row = {
+    id: 's1',
+    slug_suffix: 'abc123',
+    speech_key: 'k',
+    day: '2026-11-13',
+    day_label: 'Freitag',
+    list_place: 1,
+    seat_type: 'offen',
+    first_name: 'Erika',
+    last_name: 'Muster',
+    kv: 'Essen',
+    area: 'kreis',
+    contested: false,
+    elected: true,
+    elected_place: null,
+    result_percent: null,
+    delivered_by: null,
+    topic: 'Klima',
+    duration_s: '60',
+    word_count: 10,
+    analysis: {},
+    reel_media_id: 'reel',
+    poster_media_id: 'poster',
+  };
+  it('serves variant urls when present and null otherwise', () => {
+    const s = toPublicSpeech({
+      ...row,
+      poster_small_media_id: 'ps',
+      preview_media_id: null,
+    } as never);
+    expect(s.posterSmallUrl).toBe('/api/parteitage/media/ps');
+    expect(s.previewUrl).toBeNull();
+    expect(s.posterUrl).toBe('/api/parteitage/media/poster');
   });
 });

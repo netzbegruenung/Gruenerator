@@ -47,6 +47,8 @@ export const TOOL_ICON_KEYS = {
   sharepic: 'imageSquare',
   reel: 'videoCamera',
   videoeditor: 'filmSlate',
+  // Reden eines Parteitags; web zeigt dasselbe Reel-Symbol.
+  parteitage: 'videoCamera',
   wissen: 'book',
   profilbild: 'userCircle',
   sticker: 'sticker',

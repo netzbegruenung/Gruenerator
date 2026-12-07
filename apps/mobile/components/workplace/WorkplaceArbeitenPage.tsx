@@ -23,6 +23,7 @@ import {
   type RecentItem,
 } from '../../hooks/useRecentActivity';
 import { useStudioMedia } from '../../hooks/useStudioMedia';
+import { useStudioTools } from '../../hooks/useStudioTools';
 import { useTabBarClearance } from '../../hooks/useTabBarClearance';
 import { useDocsStore } from '../../stores/docsStore';
 import { useToolFavoritesStore } from '../../stores/toolFavoritesStore';
@@ -48,7 +49,7 @@ import {
 } from '../office/officeItem';
 import { useOfficeExtraItems } from '../office/useOfficeExtraItems';
 import { ToolDock } from '../tools/ToolDock';
-import { STUDIO_TOOLS, STUDIO_TOOL_GLYPHS, WORKPLACE_TILES } from '../tools/toolsConfig';
+import { STUDIO_TOOL_GLYPHS, WORKPLACE_TILES } from '../tools/toolsConfig';
 
 import { LoadErrorNotice } from './LoadErrorNotice';
 import {
@@ -108,6 +109,7 @@ function MoreToggle({
  * Favourited tiles move to the front of the row, as on web.
  */
 export function WorkplaceArbeitenPage() {
+  const studioTools = useStudioTools();
   const isDark = useColorScheme() === 'dark';
   const theme = isDark ? darkTheme : lightTheme;
   const router = useRouter();
@@ -327,7 +329,7 @@ export function WorkplaceArbeitenPage() {
       tone: officeTypeColor('sheet', isDark),
       onPress: () => openDocPage('start'),
     },
-    ...STUDIO_TOOLS.map((tool) => ({
+    ...studioTools.map((tool) => ({
       key: tool.id,
       glyph: STUDIO_TOOL_GLYPHS[tool.id] ?? 'sparkles',
       title: tool.title,
@@ -347,7 +349,7 @@ export function WorkplaceArbeitenPage() {
   const menuEntries = useMemo<CreateMenuEntry[]>(() => {
     const docsTone = getToolTheme('docs', isDark);
     return [
-      ...STUDIO_TOOLS.map((tool) => {
+      ...studioTools.map((tool) => {
         const tone = getToolTheme(tool.id, isDark);
         return {
           key: tool.id,
@@ -368,7 +370,7 @@ export function WorkplaceArbeitenPage() {
         onPress: () => setDocStep('start'),
       },
     ];
-  }, [isDark, router]);
+  }, [isDark, router, studioTools]);
 
   const viewToggle = <ViewModeToggle mode={viewMode} onChange={setViewMode} />;
 

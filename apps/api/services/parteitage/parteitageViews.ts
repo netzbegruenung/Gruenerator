@@ -82,6 +82,7 @@ export function toPublicSpeech(
     area: s.area,
     contested: s.contested,
     elected: s.elected,
+    electedPlace: s.elected_place,
     resultPercent: s.result_percent === null ? null : Number(s.result_percent),
     deliveredBy: s.delivered_by,
     topic: s.topic,
@@ -90,6 +91,8 @@ export function toPublicSpeech(
     analysis: s.analysis,
     reelUrl: mediaUrl(s.reel_media_id),
     posterUrl: mediaUrl(s.poster_media_id),
+    posterSmallUrl: s.poster_small_media_id ? mediaUrl(s.poster_small_media_id) : null,
+    previewUrl: s.preview_media_id ? mediaUrl(s.preview_media_id) : null,
   };
 }
 

@@ -12,7 +12,6 @@ import {
   countBy,
   listBlocks,
   type ParteitagFilters,
-  resultPoints,
   schlussCounts,
 } from './aggregate';
 import { AreaLegend, AreaMark } from './AreaLegend';
@@ -22,7 +21,6 @@ import { KreisMap } from './KreisMap';
 import { kvToAgs } from './kvToKreis';
 import { ListStrip } from './ListStrip';
 import { Methodik } from './Methodik';
-import { ResultScatter } from './ResultScatter';
 import { AREA_LABEL, AREA_ORDER, CARD, TEXT_CLASS } from './shared';
 import { TopicBars } from './TopicBars';
 
@@ -38,13 +36,15 @@ const SEAT_LABEL: Record<SeatType, string> = {
   offen: 'Offener Platz',
 };
 const SEAT_ORDER: SeatType[] = ['frauenplatz', 'offen'];
+/** Zeile bzw. Abschnitt mit Wahlergebnissen aus dem Export (`messwert`/`Wahlergebnis`). */
+const RESULT_CATEGORY = 'Wahlergebnis';
+const RESULT_METHOD_TITLE = 'Wahlergebnisse';
 
 const CLEAR: ParteitagFilters = {
   area: null,
   seatType: null,
   topic: null,
   day: null,
-  outcome: null,
   kreis: null,
 };
 
@@ -81,6 +81,9 @@ export function ParteitagStats({ stats, speeches, filters, onFilter }: Props) {
   );
   const hasKreisData = speeches.some((s) => kvToAgs(s.kv) !== null);
   const active = Object.values(filters).some((v) => v !== null);
+  // Keine Wahlergebnisse auf der Seite, auch nicht als Gruppenvergleich (Entscheidung 07.12.2026).
+  const comparison = stats.vergleichRaum.filter((r) => r.kategorie !== RESULT_CATEGORY);
+  const methodik = stats.methodik.filter((m) => m.titel !== RESULT_METHOD_TITLE);
   const toggleArea = (a: ConventionArea) => onFilter({ area: filters.area === a ? null : a });
 
   return (
@@ -89,7 +92,7 @@ export function ParteitagStats({ stats, speeches, filters, onFilter }: Props) {
         Statistik
       </h2>
 
-      <Finding rows={stats.vergleichRaum} />
+      <Finding rows={comparison} />
 
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter">
         {AREA_ORDER.map((a) => (
@@ -115,28 +118,11 @@ export function ParteitagStats({ stats, speeches, filters, onFilter }: Props) {
             {label}
           </Chip>
         ))}
-        <Chip
-          pressed={filters.outcome === 'gewaehlt'}
-          onClick={() => onFilter({ outcome: filters.outcome === 'gewaehlt' ? null : 'gewaehlt' })}
-        >
-          gewählt
-        </Chip>
-        <Chip
-          pressed={filters.outcome === 'unterlegen'}
-          onClick={() =>
-            onFilter({ outcome: filters.outcome === 'unterlegen' ? null : 'unterlegen' })
-          }
-        >
-          unterlegen
-        </Chip>
       </div>
 
       <AreaLegend />
 
-      <div className="grid gap-md md:grid-cols-2">
-        <ListStrip blocks={listBlocks(filtered)} onArea={toggleArea} />
-        <ResultScatter points={resultPoints(filtered)} onArea={toggleArea} />
-      </div>
+      <ListStrip blocks={listBlocks(filtered)} onArea={toggleArea} />
 
       {hasKreisData ? (
         <KreisMap
@@ -168,12 +154,12 @@ export function ParteitagStats({ stats, speeches, filters, onFilter }: Props) {
         </div>
       ) : (
         <>
-          <GroupCompare rows={stats.vergleichRaum} />
+          <GroupCompare rows={comparison} />
           <Signatures stats={stats} />
         </>
       )}
 
-      <Methodik stats={stats} />
+      <Methodik stats={{ ...stats, methodik }} />
     </section>
   );
 }
