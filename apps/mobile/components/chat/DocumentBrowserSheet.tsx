@@ -155,7 +155,7 @@ export function DocumentBrowserSheet({
   const isLoading = loadingCollections || loadingContent;
 
   return (
-    <BottomSheet visible={visible} onClose={onDismiss} maxHeight="80%">
+    <BottomSheet visible={visible} onClose={onDismiss} maxHeight="80%" keyboardAvoiding>
       <View style={[styles.header, { borderBottomColor: theme.border }]}>
         {level.type === 'collection' ? (
           <Pressable
