@@ -13,7 +13,11 @@ vi.mock('../../../database/services/PostgresService.js', () => ({
 }));
 vi.mock('sharp', () => ({ default: () => ({}) }));
 
-import { applyCreatorQuickEdit, saveReviewedCreatorSpec } from './sharepicEditService.js';
+import {
+  applyCreatorQuickEdit,
+  saveConfirmedAltText,
+  saveReviewedCreatorSpec,
+} from './sharepicEditService.js';
 
 const slide = (lines: string[]): SharepicSpec['slides'][number] => ({
   background: { kind: 'farbe', color: 'tanne' },
@@ -92,6 +96,32 @@ describe('saveReviewedCreatorSpec', () => {
   it('says not_found before the turn is persisted', async () => {
     query.mockResolvedValue([]);
     expect(await saveReviewedCreatorSpec('t1', 'v1', REVIEWED)).toBe('not_found');
+  });
+});
+
+describe('saveConfirmedAltText (#6269)', () => {
+  it('keeps the confirmed text on the persisted variant, per version and slide', async () => {
+    rows({ ...VARIANT, confirmedAlts: { '0:0': 'Alt' } });
+    expect(await saveConfirmedAltText('t1', 'v1', { version: 2, slide: 1, text: 'Neu' })).toBe(
+      'saved'
+    );
+    expect(written().toolCalls[0]!.result.variants[0]!.confirmedAlts).toEqual({
+      '0:0': 'Alt',
+      '2:1': 'Neu',
+    });
+  });
+
+  it('says not_found for a variant that is not persisted', async () => {
+    query.mockResolvedValue([]);
+    expect(await saveConfirmedAltText('t1', 'v1', { version: 0, slide: 0, text: 'x' })).toBe(
+      'not_found'
+    );
+  });
+
+  it('drops the confirmed texts when the spec is replaced', async () => {
+    rows({ ...VARIANT, confirmedAlts: { '0:0': 'Alt' } });
+    await saveReviewedCreatorSpec('t1', 'v1', REVIEWED);
+    expect(written().toolCalls[0]!.result.variants[0]!.confirmedAlts).toBeUndefined();
   });
 });
 
