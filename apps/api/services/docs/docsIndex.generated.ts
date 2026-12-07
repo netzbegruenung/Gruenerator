@@ -507,7 +507,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Der aktuelle Stand: teilweise konform",
     "anchor": "#der-aktuelle-stand-teilweise-konform",
     "category": "Basics",
-    "text": "Behoben und nachgemessen sind unter anderem: Die eingeklappte Hauptnavigation. Sie war mit Screenreader unbenutzbar — die Beschriftungen der Knöpfe waren nicht nur unsichtbar, sondern vollständig aus der Vorlesereihenfolge entfernt. Das war mit Abstand die schwerste Barriere. Die Tastaturfalle im Untertitel-Werkzeug. Die Tabulatortaste kam aus der Segmentliste nicht mehr heraus. Jetzt wechseln die Pfeiltasten das Segment, und Tab bleibt Tab. Aufgabenkarten auf Boards haben einen echten Ziehgriff, der per Tastatur bedienbar ist. Ziehen mit der Maus funktioniert weiter auf der ganzen Karte. Weißer Text auf den Markenfarben erreichte den geforderten Kontrast nicht. Das betraf den Marken-Button und alle Abzeichen in Eukalyptus-Grün. Graue Textstufen erreichen jetzt in hellem wie dunklem Modus die geforderten 4,5:1. Die Initialen im Avatar (sichtbar, solange kein Bild hinterlegt ist) standen weiß auf einem Grün mit 3,73:1. Sie erreichen jetzt 7,24:1. Rund 300 Bedienelemente der Mobil-App hatten keinen vorlesbaren Namen — mit Screenreader hörte man nur „Schaltfläche\", ohne zu erfahren, welche. Alle haben jetzt einen."
+    "text": "Behoben und nachgemessen sind unter anderem: Die eingeklappte Hauptnavigation. Sie war mit Screenreader unbenutzbar — die Beschriftungen der Knöpfe waren nicht nur unsichtbar, sondern vollständig aus der Vorlesereihenfolge entfernt. Das war mit Abstand die schwerste Barriere. Die Tastaturfalle im Untertitel-Werkzeug. Die Tabulatortaste kam aus der Segmentliste nicht mehr heraus. Jetzt wechseln die Pfeiltasten das Segment, und Tab bleibt Tab. Aufgabenkarten auf Boards haben einen echten Ziehgriff, der per Tastatur bedienbar ist. Ziehen mit der Maus funktioniert weiter auf der ganzen Karte. Weißer Text auf den Markenfarben erreichte den geforderten Kontrast nicht. Das betraf den Marken-Button und alle Abzeichen in Eukalyptus-Grün. Checkboxen, ausgeschaltete Schalter, Schieberegler und Eingabefelder hoben sich mit 1,1:1 bis 3:1 kaum vom Hintergrund ab. Ihr Rahmen bzw. ihre Spur erreicht jetzt in beiden Farbmodi mindestens 3,7:1; Eingabefelder haben dafür einen grauen Rahmen bekommen. Graue Textstufen erreichen jetzt in hellem wie dunklem Modus die geforderten 4,5:1. Die Initialen im Avatar (sichtbar, solange kein Bild hinterlegt ist) standen weiß auf einem Grün mit 3,73:1."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -515,7 +515,31 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Der aktuelle Stand: teilweise konform",
     "anchor": "#der-aktuelle-stand-teilweise-konform",
     "category": "Basics",
-    "text": "Der Sharepic- und Canvas-Editor ist ohne Maus bedienbar, siehe den eigenen Abschnitt weiter unten. Seitentitel: Die Übersichts- und Werkzeugseiten tragen einen eigenen Titel im Browser-Tab statt eines allgemeinen. Ein Screenreader sagt so beim Seitenwechsel an, wo du bist. Kein ungefragter Fokussprung mehr: Ein Eingabefeld bekommt den Fokus nur noch, wenn du es selbst geöffnet hast (Dialog, Suche, Bearbeiten), nicht beim Laden einer Seite. Boards: Die Menüknöpfe der Spalten und die Knöpfe „Spalte hinzufügen“ und „Ansicht hinzufügen“ haben einen vorlesbaren Namen. Dokument- und Präsentations-Editor: Die Schreibflächen haben einen vorlesbaren Namen, die Folienvorschau nennt Nummer und Titel der Folie, und graue Hinweise sowie der Knopf „Folie hinzufügen“ erreichen den geforderten Kontrast. Gemerkte Vorlagen: Das weiße Herz- und Merk-Symbol steht auf einem dunkleren Grün und erreicht 7,24:1. Eigene Angaben in Formularen (zum Beispiel Organisation und Adresse im Briefkopf) sind so gekennzeichnet, dass Browser und Hilfsmittel sie automatisch ausfüllen können."
+    "text": "Sie erreichen jetzt 7,24:1. Rund 300 Bedienelemente der Mobil-App hatten keinen vorlesbaren Namen — mit Screenreader hörte man nur „Schaltfläche\", ohne zu erfahren, welche. Alle haben jetzt einen. Der Sharepic- und Canvas-Editor ist ohne Maus bedienbar, siehe den eigenen Abschnitt weiter unten. Seitentitel: Die Übersichts- und Werkzeugseiten tragen einen eigenen Titel im Browser-Tab statt eines allgemeinen. Ein Screenreader sagt so beim Seitenwechsel an, wo du bist. Kein ungefragter Fokussprung mehr: Ein Eingabefeld bekommt den Fokus nur noch, wenn du es selbst geöffnet hast (Dialog, Suche, Bearbeiten), nicht beim Laden einer Seite. Boards: Die Menüknöpfe der Spalten und die Knöpfe „Spalte hinzufügen“ und „Ansicht hinzufügen“ haben einen vorlesbaren Namen. Dokument- und Präsentations-Editor: Die Schreibflächen haben einen vorlesbaren Namen, die Folienvorschau nennt Nummer und Titel der Folie, und graue Hinweise sowie der Knopf „Folie hinzufügen“ erreichen den geforderten Kontrast. Gemerkte Vorlagen: Das weiße Herz- und Merk-Symbol steht auf einem dunkleren Grün und erreicht 7,24:1."
+  },
+  {
+    "url": "/docs/basics/barrierefreiheit",
+    "pageTitle": "Barrierefreiheit",
+    "heading": "Der aktuelle Stand: teilweise konform",
+    "anchor": "#der-aktuelle-stand-teilweise-konform",
+    "category": "Basics",
+    "text": "Tabellen-Editor: Aufklappknöpfe der Bedienleiste sind als Knöpfe ausgezeichnet, „Tabellenblatt hinzufügen“ und das Feld für die Zellbezeichnung haben einen vorlesbaren Namen, und alle Bedienziele sind mindestens 24 Pixel groß. Der Support-Button verdeckt dort Zoom und Blattmenü nicht mehr. Umsortieren und Verschieben ohne Ziehen: PDF-Seiten haben die Knöpfe „Nach oben“ und „Nach unten“, Elemente und selbst gesetzte Formularfelder im PDF-Editor Zahlenfelder für Position und Größe, Tabs der Desktop-App ein Kontextmenü zum Verschieben, Person, Sticker, Text und Emojis im Profilbild- und im Abzeichen-Editor Knöpfe zum Verschieben, Drehen und Vergrößern, Karten auf Boards die Menüpunkte „Nach oben“ und „Nach unten“, und die Ecke des Support-Buttons lässt sich im Feedback-Dialog wählen. Eigene Angaben in Formularen (zum Beispiel Organisation und Adresse im Briefkopf) sind so gekennzeichnet, dass Browser und Hilfsmittel sie automatisch ausfüllen können. E-Mails des Grünerators (Einladungen, Benachrichtigungen, Zusammenfassungen) setzten graue und bernsteinfarbene Hinweise mit nur 3,1:1 bis 4,4:1 auf ihren hellen Flächen."
+  },
+  {
+    "url": "/docs/basics/barrierefreiheit",
+    "pageTitle": "Barrierefreiheit",
+    "heading": "Der aktuelle Stand: teilweise konform",
+    "anchor": "#der-aktuelle-stand-teilweise-konform",
+    "category": "Basics",
+    "text": "Alle Textfarben der Vorlagen erreichen jetzt mindestens 4,5:1, ein Test prüft jede neue Farbe. Kandidat:innen-Seiten (Sites): Alle Bausteine wurden in den drei Farbvarianten, für Deutschland und Österreich, bei 1280 und 320 Pixel Breite mit axe geprüft — ohne Verstoß. Text auf Fotos misst axe nicht; gerechnet gegen ein rein weißes Foto lagen die Aktionskacheln bei 2,1:1. Sie sind jetzt stärker abgedunkelt und erreichen 3,35:1 für ihre große Schrift, der Foto-Schleier im Kopfbereich 6,57:1 (Deutschland) bzw. 4,95:1 (Österreich). Diese Dokumentation: Alle 112 Seiten wurden in hellem und dunklem Modus, bei 1280 und 320 Pixel Breite mit axe geprüft. Graue Überschriften im Fuß, die Zeile „Gilt für“, abgeblendete Karten und ein Knopf im dunklen Modus lagen unter 4,5:1; ein Download-Link nannte für Screenreader einen anderen Text als sichtbar; breite Tabellen ließen sich auf dem Handy seitlich nur mit Finger oder Maus verschieben, nicht mit der Tastatur. Nach der Korrektur meldet axe auf allen Seiten keinen Verstoß. Tabellen in Chat-Antworten haben echte Spaltenköpfe, die ein Screenreader bei jeder Zelle mitliest. Breite Tabellen lassen sich per Tastatur seitlich scrollen."
+  },
+  {
+    "url": "/docs/basics/barrierefreiheit",
+    "pageTitle": "Barrierefreiheit",
+    "heading": "Der aktuelle Stand: teilweise konform",
+    "anchor": "#der-aktuelle-stand-teilweise-konform",
+    "category": "Basics",
+    "text": "Diagramme im Chat bieten ihre Werte zusätzlich als Tabelle an („Daten als Tabelle“). Im Untertitel-Werkzeug hat das Video eine deutsche Untertitelspur aus dem Transkript, die du im Player einschalten kannst. Ohne Transkript gibt es keine leere Spur. Alt-Text für Sharepics im Chat: „Alt-Text vorschlagen“ erstellt einen Vorschlag aus Bild und Text. Du prüfst und änderst ihn, erst „Übernehmen“ macht ihn zum Alt-Text, den du zum Posten kopieren kannst."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -579,7 +603,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Tastaturbedienung",
     "anchor": "#tastaturbedienung",
     "category": "Basics",
-    "text": "Der Grünerator ist weitgehend mit der Tastatur bedienbar, aber nicht überall: Die Fläche des Sharepic- und Canvas-Editors ist ein gezeichnetes Bild, und freies Positionieren mit der Maus hat dort nur Ersatzwege (siehe unten). Mit Tab wanderst du vorwärts durch die Bedienelemente, mit Umschalt+Tab zurück, Enter und Leertaste lösen aus, Escape schließt Dialoge. In Listen mit vielen gleichartigen Einträgen — etwa den Segmenten im Untertitel-Werkzeug — wechseln die Pfeiltasten innerhalb der Liste; Tab führt aus der Liste heraus."
+    "text": "Der Grünerator ist weitgehend mit der Tastatur bedienbar, aber nicht überall: Die Fläche des Sharepic- und Canvas-Editors ist ein gezeichnetes Bild, und freies Positionieren mit der Maus hat dort nur Ersatzwege (siehe unten). Mit Tab wanderst du vorwärts durch die Bedienelemente, mit Umschalt+Tab zurück, Enter und Leertaste lösen aus, Escape schließt Dialoge. In Listen mit vielen gleichartigen Einträgen — etwa den Segmenten im Untertitel-Werkzeug — wechseln die Pfeiltasten innerhalb der Liste; Tab führt aus der Liste heraus. In der Tab-Leiste der Desktop-App wechseln Pfeil links/rechts, Pos1 und Ende zwischen den offenen Tabs, Enter öffnet den Tab, Strg+Umschalt+Pfeil verschiebt ihn. Mit der Maus geht das Verschieben auch ohne Ziehen, über das Kontextmenü des Tabs (Rechtsklick). Geprüft ist das bisher im automatischen Test, noch nicht in der Desktop-App selbst."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -587,7 +611,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was noch nicht erfüllt ist",
     "anchor": "#was-noch-nicht-erfüllt-ist",
     "category": "Basics",
-    "text": "Statusmeldungen sind automatisch geprüft, aber noch nicht mit einem echten Screenreader. Ein Screenreader erfährt über eine zentrale Ansage, wann eine Chat-Antwort beginnt, woran sie arbeitet und wie sie endet, welche Dateien angehängt oder in die Mediathek hochgeladen wurden und welche Fehlermeldung zu welchem Formularfeld gehört. Auch alle anderen kurzlebigen Meldungen (gespeichert, fehlgeschlagen, fertig) laufen über diese eine Ansage; eigene Live-Regionen haben nur noch Lade-, Fehler- und Leerzustände, die stehen bleiben, solange sie gelten. Hinweis und Fehlermeldung eines Felds sind getrennt: das Feld ist bei einem Fehler als ungültig markiert und mit beiden Texten verknüpft. Ein Durchgang mit NVDA, JAWS oder VoiceOver steht noch aus. Videos haben keine Untertitelspur. Der Grünerator kann Untertitel erzeugen, verlangt sie aber bei eingebetteten Videos nicht. Einzelne Farbpaare liegen weiter unter dem geforderten Wert — bekannt sind ein früher gemeldetes Blau-auf-Blau-Paar im Bereich Projekte (im Quelltext nicht wiedergefunden, die Nachmessung steht aus) und Stellen im dunklen Modus, an denen das Primärgrün als Text auf Karten noch zu wenig Kontrast bietet."
+    "text": "Statusmeldungen sind automatisch geprüft, aber noch nicht mit einem echten Screenreader. Ein Screenreader erfährt über eine zentrale Ansage, wann eine Chat-Antwort beginnt, woran sie arbeitet und wie sie endet, welche Dateien angehängt oder in die Mediathek hochgeladen wurden und welche Fehlermeldung zu welchem Formularfeld gehört. Auch alle anderen kurzlebigen Meldungen (gespeichert, fehlgeschlagen, fertig) laufen über diese eine Ansage; eigene Live-Regionen haben nur noch Lade-, Fehler- und Leerzustände, die stehen bleiben, solange sie gelten. Hinweis und Fehlermeldung eines Felds sind getrennt: das Feld ist bei einem Fehler als ungültig markiert und mit beiden Texten verknüpft. Ein Durchgang mit NVDA, JAWS oder VoiceOver steht noch aus. Videos haben keine Untertitelspur. Der Grünerator kann Untertitel erzeugen, verlangt sie aber bei eingebetteten Videos nicht. Einzelne Farbpaare können weiter unter dem geforderten Wert liegen. Seit dem 7."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -595,7 +619,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was noch nicht erfüllt ist",
     "anchor": "#was-noch-nicht-erfüllt-ist",
     "category": "Basics",
-    "text": "Zwei davon sind behoben, eine vollständige Durchsicht steht aus. Die Seitenstruktur ist uneinheitlich. Nicht jede Seite kennzeichnet ihren Hauptbereich und ihre Navigationsleisten so, dass ein Screenreader direkt dorthin springen kann. Die Mobil-App ist nicht auf einem Gerät geprüft. Die Namen der Bedienelemente sind gesetzt, aber Kontrast, Reihenfolge beim Durchtippen und die tatsächlichen Ansagen von VoiceOver und TalkBack sind ungeprüft. Der Sharepic- und Canvas-Editor zeigt seine Fläche nur als Bild. Die Fläche ist gezeichnet; ein Screenreader bekommt den Inhalt über die Ebenen-Liste und die Kurzbeschreibung der Seite, nicht aus den Pixeln. Wie ein Motiv aussieht, Farben und Anordnung eingeschlossen, sagen sie nicht. Der Tabellen-Editor bringt die Mängel seiner Tabellen-Bibliothek mit: Aufklappknöpfe, die als einfache Fläche statt als Knopf ausgezeichnet sind, ein Knopf „Blatt hinzufügen“ ohne vorlesbaren Namen, das Feld für die Zellbezeichnung (zum Beispiel „A1“) ohne Beschriftung und Bedienziele, die mit 16 Pixeln kleiner sind als die geforderten 24. Ob wir diese Stellen in der Bibliothek beheben oder eine gleichwertige Alternative anbieten, ist noch offen."
+    "text": "Dezember 2026 besteht jede Seite und jeder Zustand der automatischen Prüfung (184 Prüfungen, hell und dunkel, einschließlich der Editoren für Dokumente, Tabellen und Präsentationen) ohne Kontrast-Ausnahme: dunkelgrüne und graue Schrift hat in beiden Farbmodi einen eigenen Farbwert, und Knöpfe in Primärgrün tragen im dunklen Modus wieder lesbare weiße Schrift. Nicht gemessen sind Seiten außerhalb dieser Prüfung, halbtransparente Schrift und ein früher gemeldetes Blau-auf-Blau-Paar im Bereich Projekte (im Quelltext nicht wiedergefunden). Rahmen und Symbole außerhalb der gemeinsamen Bedienelemente (Checkbox, Schalter, Schieberegler, Eingabefeld) sind nicht systematisch gemessen. Geteilte Videos haben keine Untertitelspur. Auf den Seiten geteilter Videos und Medien und nach dem Export eines Reels fehlt das Transkript, aus dem eine Spur entstehen könnte. Karussells im Chat bekommen noch keinen Alt-Text-Vorschlag. Den gibt es bisher nur für einzelne Sharepics."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -603,7 +627,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was noch nicht erfüllt ist",
     "anchor": "#was-noch-nicht-erfüllt-ist",
     "category": "Basics",
-    "text": "Alternativtexte gibt es im Editor für das fertige Bild, nicht je Seite. Bei mehrseitigen Entwürfen gilt ein Text für das Ganze. Nicht gemessen wurden bisher: die veröffentlichten Kandidat:innen-Seiten, die Desktop-App und diese Dokumentationsseite selbst."
+    "text": "Einzelne Farbpaare liegen weiter unter dem geforderten Wert — bekannt sind ein früher gemeldetes Blau-auf-Blau-Paar im Bereich Projekte (im Quelltext nicht wiedergefunden, die Nachmessung steht aus) und Stellen im dunklen Modus, an denen das Primärgrün als Text auf Karten noch zu wenig Kontrast bietet. Zwei davon sind behoben, eine vollständige Durchsicht steht aus. Die Seitenstruktur ist uneinheitlich. Nicht jede Seite kennzeichnet ihren Hauptbereich und ihre Navigationsleisten so, dass ein Screenreader direkt dorthin springen kann. Die Mobil-App ist nicht auf einem Gerät geprüft. Die Namen der Bedienelemente sind gesetzt, aber Kontrast, Reihenfolge beim Durchtippen und die tatsächlichen Ansagen von VoiceOver und TalkBack sind ungeprüft. Der Sharepic- und Canvas-Editor zeigt seine Fläche nur als Bild. Die Fläche ist gezeichnet; ein Screenreader bekommt den Inhalt über die Ebenen-Liste und die Kurzbeschreibung der Seite, nicht aus den Pixeln. Wie ein Motiv aussieht, Farben und Anordnung eingeschlossen, sagen sie nicht. Im Tabellen-Editor ist das Zellraster selbst nicht geprüft."
+  },
+  {
+    "url": "/docs/basics/barrierefreiheit",
+    "pageTitle": "Barrierefreiheit",
+    "heading": "Was noch nicht erfüllt ist",
+    "anchor": "#was-noch-nicht-erfüllt-ist",
+    "category": "Basics",
+    "text": "Die Bedienleisten bestehen die automatische Prüfung; ob das gezeichnete Raster Zellinhalt und Position einem Screenreader ansagt, ist noch nicht durchgegangen. Die Zeitleiste der Boards kennt kein Enddatum. Ein Balken lässt sich am rechten Ende ziehen, die neue Länge wird aber nicht gespeichert; das Startdatum steht in der Karte und lässt sich dort ohne Ziehen setzen. Alternativtexte gibt es im Editor für das fertige Bild, nicht je Seite. Bei mehrseitigen Entwürfen gilt ein Text für das Ganze. Nicht gemessen wurden bisher: die Desktop-App, die Mobil-App mit VoiceOver auf iOS und die E-Mails der Anmeldung (Bestätigung, Passwort), die der Anmeldedienst und nicht der Grünerator verschickt."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -627,7 +659,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie geprüft wurde",
     "anchor": "#wie-geprüft-wurde",
     "category": "Basics",
-    "text": "Editoren und Boards mit Inhalt (seit Dezember 2026): Dokument-, Tabellen- und Präsentations-Editor sowie ein Board mit Karten, hell und dunkel. Der Prüflauf liefert ihnen ein Dokument über einen nachgebildeten Collab-Server, sonst stünden sie auf „Verbinde mit Server …“. ESLint-Regelsätze (jsx-a11y für das Web, react-native-a11y für die Mobil-App) laufen bei jeder Änderung mit. Komponententests mit axe an den Stellen, an denen ARIA von Hand gesetzt wird, auch für den Canvas-Editor (Kontextleiste, Bereichs- und Auswahl-Leisten, Ebenen-Liste, Texteditor). Browser-Test des Canvas-Editors (Playwright, axe und ein Tastatur-Durchlauf: Sprunglink, Ebenen, Text bearbeiten, Löschen, Rückgängig) am 26. Oktober 2026, Desktop und mobile Breite, heller Modus. Ein BITV-Test durch eine unabhängige Prüfstelle hat nicht stattgefunden."
+    "text": "Editoren und Boards mit Inhalt (seit Dezember 2026): Dokument-, Tabellen- und Präsentations-Editor sowie ein Board mit Karten, hell und dunkel. Der Prüflauf liefert ihnen ein Dokument über einen nachgebildeten Collab-Server, sonst stünden sie auf „Verbinde mit Server …“. ESLint-Regelsätze (jsx-a11y für das Web, react-native-a11y für die Mobil-App) laufen bei jeder Änderung mit. Komponententests mit axe an den Stellen, an denen ARIA von Hand gesetzt wird, auch für den Canvas-Editor (Kontextleiste, Bereichs- und Auswahl-Leisten, Ebenen-Liste, Texteditor). Browser-Test des Canvas-Editors (Playwright, axe und ein Tastatur-Durchlauf: Sprunglink, Ebenen, Text bearbeiten, Löschen, Rückgängig) am 26. Oktober 2026, Desktop und mobile Breite, heller Modus. Der Tastatur-Durchlauf lief am 6. Dezember 2026 zwanzigmal hintereinander ohne Wiederholung grün, seit die Ebenen-Liste den Fokus auch dann hält, wenn die Auswahl erst nach dem Öffnen ankommt (Editor-Version 0.1.0-alpha.23). axe-core über die Kandidat:innen-Seiten (alle Bausteine, drei Farbvarianten, Deutschland und Österreich, 1280 und 320 Pixel) und über alle Seiten dieser Dokumentation (hell und dunkel, 1280 und 320 Pixel) am 7."
+  },
+  {
+    "url": "/docs/basics/barrierefreiheit",
+    "pageTitle": "Barrierefreiheit",
+    "heading": "Wie geprüft wurde",
+    "anchor": "#wie-geprüft-wurde",
+    "category": "Basics",
+    "text": "Dezember 2026. Text auf Fotos ist für den Fall eines rein weißen Fotos gerechnet, weil axe ihn nicht entscheiden kann. Ein BITV-Test durch eine unabhängige Prüfstelle hat nicht stattgefunden."
   },
   {
     "url": "/docs/basics/gruenerator-pro-eu",

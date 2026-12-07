@@ -1,5 +1,6 @@
 import React from 'react';
 
+import TableScroll from '@site/src/components/TableScroll';
 import manifestJson from '@site/src/generated/chat-capabilities.json';
 
 interface Skill {
@@ -55,7 +56,7 @@ export function RecipeTables(): React.JSX.Element {
       {categories.map(([id, label]) => (
         <React.Fragment key={id}>
           <h4>{label}</h4>
-          <table>
+          <TableScroll>
             <thead>
               <tr>
                 <th>Befehl</th>
@@ -81,7 +82,7 @@ export function RecipeTables(): React.JSX.Element {
                   </tr>
                 ))}
             </tbody>
-          </table>
+          </TableScroll>
         </React.Fragment>
       ))}
     </>
@@ -91,7 +92,7 @@ export function RecipeTables(): React.JSX.Element {
 /** The `@`-sources (system notebooks) in gallery order. */
 export function SourceTable(): React.JSX.Element {
   return (
-    <table>
+    <TableScroll>
       <thead>
         <tr>
           <th>Kürzel</th>
@@ -115,7 +116,7 @@ export function SourceTable(): React.JSX.Element {
           </tr>
         ))}
       </tbody>
-    </table>
+    </TableScroll>
   );
 }
 
@@ -128,7 +129,7 @@ export function ToolMentionTable(): React.JSX.Element {
     .filter(([, m]) => Boolean(m.mention))
     .sort(([, a], [, b]) => (a.mention as string).localeCompare(b.mention as string, 'de'));
   return (
-    <table>
+    <TableScroll>
       <thead>
         <tr>
           <th>Kürzel</th>
@@ -150,6 +151,6 @@ export function ToolMentionTable(): React.JSX.Element {
           </tr>
         ))}
       </tbody>
-    </table>
+    </TableScroll>
   );
 }

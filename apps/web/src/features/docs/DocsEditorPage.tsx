@@ -785,7 +785,7 @@ function EditorContent() {
         {isGuest && (
           <a
             href={`/login?redirectTo=${encodeURIComponent(`/office/${id}`)}`}
-            className="text-secondary-600 underline"
+            className="text-secondary-600 dark:text-secondary-400 underline"
           >
             Anmelden
           </a>
@@ -800,7 +800,7 @@ function EditorContent() {
         <span>{getAuthErrorMessage(authError) || 'Verbindung zum Dokument fehlgeschlagen.'}</span>
         <a
           href={`/login?redirectTo=${encodeURIComponent(`/office/${id}`)}`}
-          className="text-secondary-600 underline"
+          className="text-secondary-600 dark:text-secondary-400 underline"
         >
           Anmelden
         </a>
@@ -1010,7 +1010,7 @@ function EditorContent() {
                             <FiEdit3 />
                             <span className="flex-1">Änderungen nachverfolgen (Experimentell)</span>
                             {suggestionModeEnabled && (
-                              <FiCheck className="!h-4 !w-4 text-primary-600" />
+                              <FiCheck className="!h-4 !w-4 text-primary-600 dark:text-primary-400" />
                             )}
                           </button>
                         )}

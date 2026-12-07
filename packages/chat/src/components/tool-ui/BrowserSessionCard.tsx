@@ -132,7 +132,7 @@ export const BrowserSessionCard = memo(function BrowserSessionCard({
             type="button"
             onClick={open}
             aria-label={`Ansehen: ${host}`}
-            className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-sm text-white transition-colors hover:bg-primary/90"
+            className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-full bg-primary-600 px-3 py-1.5 text-sm text-white transition-colors hover:bg-primary-600/90"
           >
             Ansehen
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

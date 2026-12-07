@@ -351,6 +351,13 @@ jobs:
       - name: No new silent error swallows
         run: node scripts/check-silent-swallows.mjs
 
+      # Only grey-400/500 switch with the colour mode; every other grey step and
+      # the dark greens are fixed colours that fail in one mode (WCAG 1.4.3).
+      # Ratchet per file against a baseline (#6268); the measurement itself is
+      # the axe lane in a11y.yml.
+      - name: No new text colour without a counterpart for the other mode
+        run: node scripts/check-text-contrast.mjs
+
       # This repo is public. Party-internal content (skill prompt bodies, corpus
       # dumps) must stay out of it — and .gitignore alone does not do that for
       # files git already tracks. A push here is irreversible in practice.

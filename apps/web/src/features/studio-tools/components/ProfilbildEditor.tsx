@@ -56,6 +56,7 @@ import {
   PiSticker,
 } from 'react-icons/pi';
 
+import { MoveButtons, type MoveDirection } from '../../../components/common/MoveButtons';
 import { useAuthStore } from '../../../stores/authStore';
 import { downloadDataUrl } from '../../../utils/downloadFile';
 import { BACKGROUND_ACCEPT } from '../../studio-assets/backgroundImage';
@@ -147,6 +148,13 @@ const SAVE_STATUS = {
 };
 const PERSON = 'Person';
 
+const MOVE_VECTORS: Record<MoveDirection, [number, number]> = {
+  links: [-1, 0],
+  rechts: [1, 0],
+  oben: [0, -1],
+  unten: [0, 1],
+};
+
 /**
  * A plain colour stays an editable profilbild canvas, its stickers as movable
  * elements; gradients, presets and own photos are handed over flattened as one
@@ -204,6 +212,7 @@ export function ProfilbildEditor({
   const backgroundHeadingId = useId();
   const stickerHeadingId = useId();
   const sizeHeadingId = useId();
+  const moveHeadingId = useId();
   const isMobile = useMediaQuery('(max-width: 767px)');
   const [sheet, setSheet] = useState<MobileSheet | null>(null);
   const [peek, setPeek] = useState(false);
@@ -619,6 +628,14 @@ export function ProfilbildEditor({
     announce(`${name} ${verb}: ${Math.round(scale * 100)} %`);
   };
 
+  const rotate = (clockwise: boolean, name: string) => {
+    const active = stickers.find((st) => st.uid === selectedSticker);
+    if (!active) return;
+    const rotation = active.rotation + (clockwise ? ROTATE_STEP : -ROTATE_STEP);
+    changeSticker(active.uid, { ...active, rotation });
+    announce(`${name} gedreht: ${(((rotation % 360) + 360) % 360).toString()}°`);
+  };
+
   const onEditorKey = (e: React.KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const active = stickers.find((st) => st.uid === selectedSticker);
@@ -633,9 +650,7 @@ export function ProfilbildEditor({
       resize(e.key !== '-', name);
     } else if (active && (e.key === '[' || e.key === ']')) {
       e.preventDefault();
-      const rotation = active.rotation + (e.key === ']' ? ROTATE_STEP : -ROTATE_STEP);
-      changeSticker(active.uid, { ...active, rotation });
-      announce(`${name} gedreht: ${(((rotation % 360) + 360) % 360).toString()}°`);
+      rotate(e.key === ']', name);
     } else if (active && (e.key === 'Delete' || e.key === 'Backspace')) {
       e.preventDefault();
       removeSticker(active.uid);
@@ -871,6 +886,22 @@ export function ProfilbildEditor({
     >
       Herunterladen
     </Button>
+  );
+
+  const activeSticker = stickers.find((st) => st.uid === selectedSticker) ?? null;
+  const activeName = activeSticker
+    ? (stickerNames.get(activeSticker.uid) ?? activeSticker.label)
+    : PERSON;
+  const movePad = (
+    <MoveButtons
+      name={activeSticker ? `Sticker ${activeName}` : activeName}
+      onMove={(direction) => {
+        const [dx, dy] = MOVE_VECTORS[direction];
+        nudge(dx * NUDGE, dy * NUDGE, direction, activeName);
+      }}
+      onResize={activeSticker ? (grow) => resize(grow, activeName) : undefined}
+      onRotate={activeSticker ? (clockwise) => rotate(clockwise, activeName) : undefined}
+    />
   );
 
   const sizeSlider = (
@@ -1180,6 +1211,14 @@ export function ProfilbildEditor({
                   </div>
                   {sizeSlider}
                 </section>
+                <section aria-labelledby={moveHeadingId} className="flex flex-col gap-3.5">
+                  {sectionHead(
+                    'Verschieben',
+                    activeSticker ? `Sticker ${activeName}` : activeName,
+                    moveHeadingId
+                  )}
+                  {movePad}
+                </section>
                 {flattenForCanvas ? (
                   <p className="mt-auto mb-0 text-[13px] leading-normal text-muted-foreground">
                     „In Canvas bearbeiten“ übernimmt das Bild als Ganzes – Person und Sticker sind
@@ -1227,6 +1266,7 @@ export function ProfilbildEditor({
                     <span className="tabular-nums text-muted-foreground">{scalePct} %</span>
                   </div>
                   <div className="px-1 py-2">{sizeSlider}</div>
+                  {movePad}
                 </div>
               ) : null}
               {sheet === 'mehr' ? (

@@ -43,7 +43,10 @@ beforeAll(() => {
   setGlobalApiClient(createApiClient({ baseURL: 'http://localhost/api', authMode: 'cookie' }));
 });
 
-afterEach(() => setViewportWidth(originalWidth));
+afterEach(() => {
+  setViewportWidth(originalWidth);
+  localStorage.clear();
+});
 
 function useEmptyChat(unread = 0) {
   server.use(
@@ -183,5 +186,27 @@ describe('FeedbackWidget (Support)', () => {
     expect(screen.getByText('Grünerator-Support')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Export bricht ab' })).toBeInTheDocument();
     expect(await axe(container.ownerDocument.body)).toHaveNoViolations();
+  });
+
+  // WCAG 2.5.7: die Ecke des Knopfs lässt sich ohne Ziehen und ohne Pfeiltasten wählen.
+  it('verschiebt den Support-Button über die Auswahl im Dialog', async () => {
+    useEmptyChat();
+    setViewportWidth(1280);
+    const { user } = renderWithProviders(<FeedbackWidget variant="text" />);
+    const launcher = screen.getByRole('button', { name: /^Support$/ });
+    expect(launcher.style.bottom).toBe('1rem');
+
+    await user.click(launcher);
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: 'Support-Button anzeigen' }),
+      'oben links'
+    );
+    expect(localStorage.getItem('feedback-launcher-corner')).toBe('top-left');
+
+    // Solange der Dialog offen ist, steht der Knopf nicht auf der Seite.
+    await user.keyboard('{Escape}');
+    const moved = await screen.findByRole('button', { name: /^Support$/ });
+    expect(moved.style.top).toBe('1rem');
+    expect(moved.style.left).toBe('1rem');
   });
 });

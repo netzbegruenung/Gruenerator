@@ -3,7 +3,7 @@ import { PDF_YDOC_KEYS, seedPdfYdoc } from '@gruenerator/contracts/pdf-editor-yd
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
-import { act, axe, renderWithProviders, screen, waitFor } from '../../../test-utils';
+import { act, axe, renderWithProviders, screen, waitFor, within } from '../../../test-utils';
 import { baseEdits, PAGE_ID } from '../testFixtures';
 import { usePdfEdits } from '../usePdfEdits';
 
@@ -34,6 +34,13 @@ function Harness({ ydoc }: { ydoc: Y.Doc }) {
   if (!edits) return null;
   return <FieldsPanel documentId="d1" ydoc={ydoc} edits={edits} readOnly={false} />;
 }
+
+const boxOf = (doc: Y.Doc, id: string) =>
+  doc
+    .getArray<Y.Map<unknown>>(PDF_YDOC_KEYS.fields)
+    .toArray()
+    .find((f) => f.get('id') === id)
+    ?.get('box');
 
 const stateOf = (doc: Y.Doc, id: string) =>
   doc.getMap<Y.Map<unknown>>(PDF_YDOC_KEYS.fieldStates).get(id)?.toJSON();
@@ -72,6 +79,30 @@ describe('FieldsPanel', () => {
     const { user } = renderWithProviders(<Harness ydoc={doc} />);
     await user.click(await screen.findByRole('button', { name: 'Heute' }));
     expect(stateOf(doc, 'd')?.['value']).toBe('01.12.2026');
+  });
+
+  // WCAG 2.5.7: Lage und Größe eines gesetzten Felds gehen auch ohne Ziehen.
+  it('sets position and size of a placed field by typing', async () => {
+    const doc = docWith([field('a'), field('b', { origin: 'anchor' })]);
+    const { user } = renderWithProviders(<Harness ydoc={doc} />);
+    const item = (await screen.findByLabelText('Feld b')).closest('li');
+    if (!item) throw new Error('Listeneintrag fehlt');
+    const acroItem = screen.getByLabelText('Feld a').closest('li');
+    if (!acroItem) throw new Error('Listeneintrag fehlt');
+    expect(within(acroItem).queryByText('Position und Größe')).toBeNull();
+
+    await user.click(within(item).getByText('Position und Größe'));
+    const width = within(item).getByRole('spinbutton', { name: 'Breite in Punkt' });
+    await user.clear(width);
+    await user.type(width, '150{Enter}');
+    const x = within(item).getByRole('spinbutton', { name: 'X in Punkt' });
+    await user.clear(x);
+    await user.type(x, '40{Enter}');
+
+    expect(boxOf(doc, 'b')).toEqual({ x: 40, y: 10, w: 150, h: 20 });
+    // Getippte Werte bestätigen die Lage nicht: der Eintrag bleibt, wo er ist, samt Fokus.
+    expect(stateOf(doc, 'b')?.['confirmed']).not.toBe(true);
+    expect(x).toHaveFocus();
   });
 
   it('has no axe violations', async () => {

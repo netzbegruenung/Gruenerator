@@ -189,7 +189,7 @@ function SendButton({
         disabled
         aria-label="Profil wird geladen"
         title="Profil wird geladen…"
-        className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary text-white opacity-30`}
+        className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary-600 text-white opacity-30`}
       >
         <span className="block h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent" />
       </button>
@@ -203,7 +203,7 @@ function SendButton({
         onClick={onSendWithPillMentions}
         aria-label="Nachricht senden"
         title={title}
-        className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary text-white hover:bg-primary-600 active:scale-95`}
+        className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary-600 text-white hover:bg-primary-600/90 active:scale-95`}
       >
         <ArrowUp className={isCompact ? 'h-4 w-4' : 'h-5 w-5'} />
       </button>
@@ -217,7 +217,7 @@ function SendButton({
       // send() reads the state. Always, not only with pills: this click never
       // reaches the form's onSubmit, the other place the draft is flushed.
       onClick={onFlushPillMentions}
-      className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary text-white enabled:hover:bg-primary-600 enabled:active:scale-95 disabled:opacity-30`}
+      className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary-600 text-white enabled:hover:bg-primary-600/90 enabled:active:scale-95 disabled:opacity-30`}
       aria-label="Nachricht senden"
       title={title}
     >
@@ -237,7 +237,7 @@ function TextSubmitButton({ kind }: { kind: 'search' | 'send' }) {
       type="submit"
       disabled={isEmpty}
       aria-label={kind === 'search' ? 'Suchen' : 'Nachricht senden'}
-      className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary text-white enabled:hover:bg-primary-600 enabled:active:scale-95 disabled:opacity-30`}
+      className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary-600 text-white enabled:hover:bg-primary-600/90 enabled:active:scale-95 disabled:opacity-30`}
     >
       {kind === 'search' ? (
         <Search className={iconClass} strokeWidth={2.25} />
@@ -268,7 +268,7 @@ function DisabledSendButton({ title }: { title: string }) {
       disabled
       aria-label="Nachricht senden"
       title={title}
-      className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary text-white opacity-30`}
+      className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary-600 text-white opacity-30`}
     >
       <ArrowUp className={isCompact ? 'h-4 w-4' : 'h-5 w-5'} />
     </button>
@@ -318,7 +318,7 @@ function ComposerVoiceToggle() {
           'flex items-center justify-center rounded-full transition-colors',
           isCompact ? 'm-1.5 h-7 w-7' : 'm-2 h-8 w-8',
           isActive
-            ? 'bg-primary text-white'
+            ? 'bg-primary-600 text-white'
             : 'text-foreground-muted hover:bg-grey-100 hover:text-foreground dark:hover:bg-grey-800',
           isStarting && 'animate-pulse'
         )}

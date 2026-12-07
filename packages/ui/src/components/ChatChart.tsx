@@ -65,8 +65,59 @@ export function ChatChart({ data }: { data: ChatChartData }) {
       ) : null}
       {chart}
       {data.note ? <p className="mt-2 text-xs text-foreground-muted">{data.note}</p> : null}
+      <ChartDataTable data={data} />
     </figure>
   );
+}
+
+/**
+ * Die Werte hinter dem Diagramm als Tabelle (WCAG 1.1.1): ein gezeichnetes
+ * Diagramm sagt einem Screenreader nur einzelne Punkte an, und Farben
+ * unterscheiden die Reihen nicht für alle. Eingeklappt, damit die Antwort
+ * kurz bleibt (#6269).
+ */
+function ChartDataTable({ data }: { data: ChatChartData }) {
+  const columns = [data.xKey, ...data.yKeys];
+  return (
+    <details className="mt-2 text-sm">
+      <summary className="cursor-pointer text-foreground-muted hover:text-foreground">
+        Daten als Tabelle
+      </summary>
+      <div className="mt-2 overflow-x-auto">
+        <table className="w-full border-collapse text-left">
+          {data.title ? <caption className="sr-only">{data.title}</caption> : null}
+          <thead>
+            <tr>
+              {columns.map((key) => (
+                <th key={key} scope="col" className="border border-border px-2 py-1 font-semibold">
+                  {key}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {data.data.map((row, i) => (
+              <tr key={`${String(row[data.xKey])}-${i}`}>
+                <th scope="row" className="border border-border px-2 py-1 font-normal">
+                  {String(row[data.xKey] ?? '')}
+                </th>
+                {data.yKeys.map((key) => (
+                  <td key={key} className="border border-border px-2 py-1 tabular-nums">
+                    {formatCell(row[key])}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
+}
+
+function formatCell(value: string | number | undefined): string {
+  if (typeof value === 'number') return value.toLocaleString('de-DE');
+  return value ?? '';
 }
 
 function renderChart(

@@ -24,7 +24,7 @@ export function FileCard({ name, size, icon, onRemove, className }: FileCardProp
       )}
     >
       {icon && (
-        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-600/10 text-primary-600">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-600/10 text-primary-600 dark:text-primary-400">
           {icon}
         </div>
       )}

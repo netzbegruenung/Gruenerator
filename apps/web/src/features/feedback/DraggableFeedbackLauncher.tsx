@@ -15,7 +15,7 @@ import {
   type ScreenCorner,
 } from '@gruenerator/ui';
 import { LifeBuoy } from 'lucide-react';
-import { useCallback, useId, useRef, useState, type JSX, type RefObject } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type JSX, type RefObject } from 'react';
 
 import { cn } from '@/utils/cn';
 
@@ -41,6 +41,29 @@ function loadCorner(fallback: LauncherCorner): LauncherCorner {
   } catch {
     return fallback;
   }
+}
+
+const CORNER_EVENT = 'feedback-launcher-corner';
+
+/** Beschriftungen der vier Ecken, für die Auswahl im Feedback-Dialog. */
+export const LAUNCHER_CORNER_LABELS: Readonly<Record<LauncherCorner, string>> = cornerLabels;
+
+/** Die gespeicherte Ecke des Support-Buttons. */
+export function storedLauncherCorner(fallback: LauncherCorner): LauncherCorner {
+  return loadCorner(fallback);
+}
+
+/**
+ * Verschiebt den Support-Button ohne Ziehen (WCAG 2.5.7): speichert die Ecke
+ * und meldet sie dem montierten Button.
+ */
+export function setLauncherCorner(next: LauncherCorner): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, next);
+  } catch {
+    /* private mode */
+  }
+  window.dispatchEvent(new CustomEvent<LauncherCorner>(CORNER_EVENT, { detail: next }));
 }
 
 function cornerAfterArrow(corner: LauncherCorner, key: string): LauncherCorner | null {
@@ -167,6 +190,15 @@ export default function DraggableFeedbackLauncher({
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
   const clearance = useCornerClearance(corner);
+
+  useEffect(() => {
+    const onCorner = (event: Event) => {
+      const next = (event as CustomEvent<unknown>).detail;
+      if (typeof next === 'string' && isCorner(next)) setCorner(next);
+    };
+    window.addEventListener(CORNER_EVENT, onCorner);
+    return () => window.removeEventListener(CORNER_EVENT, onCorner);
+  }, []);
 
   const moveToCorner = useCallback((next: LauncherCorner) => {
     setCorner(next);

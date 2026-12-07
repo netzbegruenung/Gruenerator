@@ -5,6 +5,7 @@ import { SHEET_CHART_COMPONENT_KEY } from '../ai/applySheetOperations.js';
 import { attachYjsBridge, type AwarenessLike } from '../collab/bridge.js';
 import { attachSelectionPresence } from '../collab/presence.js';
 import { createUniverInstance, type SheetCurrentUser } from '../lib/createUniverInstance.js';
+import { attachUniverA11y } from '../lib/univerA11y.js';
 
 import { SheetChartFloat } from './SheetChartFloat.js';
 
@@ -73,6 +74,7 @@ export function SheetsEditor({
       currentUser: currentUserRef.current,
     });
     setCurrentUserRef.current = setCurrentUser;
+    const detachA11y = attachUniverA11y(container);
     // Register the chart component BEFORE the bridge loads the snapshot, so a
     // workbook that already contains charts renders them on first paint.
     univerAPI.registerComponent(SHEET_CHART_COMPONENT_KEY, SheetChartFloat);
@@ -91,6 +93,7 @@ export function SheetsEditor({
     onReadyRef.current?.(univerAPI);
 
     return () => {
+      detachA11y();
       detachPresence?.();
       bridge.dispose();
       apiRef.current = null;
