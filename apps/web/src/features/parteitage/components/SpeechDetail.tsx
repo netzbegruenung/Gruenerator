@@ -79,7 +79,7 @@ function SpeechDetailBody({ speech }: { speech: ConventionSpeechPublic }) {
         playsInline
         preload="metadata"
         poster={speech.posterUrl}
-        src={speech.reelUrl}
+        src={speech.previewUrl ?? speech.reelUrl}
         className="aspect-[9/16] max-h-[45dvh] w-full bg-black object-contain max-md:sticky max-md:top-0 max-md:z-10 md:h-full md:max-h-none"
       >
         <track

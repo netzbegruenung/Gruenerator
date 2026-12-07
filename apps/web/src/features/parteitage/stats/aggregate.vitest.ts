@@ -43,6 +43,8 @@ function speech(over: Partial<ConventionSpeechPublic> = {}): ConventionSpeechPub
     },
     reelUrl: '',
     posterUrl: '',
+    posterSmallUrl: null,
+    previewUrl: null,
     ...over,
   };
 }

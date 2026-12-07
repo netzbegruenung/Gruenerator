@@ -4,7 +4,7 @@
  * Media is content-addressed and a speech's files can be shared, so a speech
  * delete only removes media no other row still references.
  */
-import { eq, inArray, or } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 
 import {
   conventionAccess,
@@ -15,6 +15,8 @@ import {
 } from '../../database/schema/parteitage.js';
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { getSystemMediaStorage } from '../systemMedia/storage.js';
+
+import { speechMediaIds, usedMediaIds } from './mediaRefs.js';
 
 async function removeMediaFiles(storageKeys: string[]): Promise<void> {
   const storage = getSystemMediaStorage();
@@ -37,26 +39,8 @@ export async function deleteSpeech(speechId: string): Promise<void> {
       .onConflictDoNothing();
     await tx.delete(conventionSpeeches).where(eq(conventionSpeeches.id, speechId));
 
-    const candidates = [speech.reel_media_id, speech.poster_media_id];
-    const stillUsed = new Set<string>();
-    const speechRefs = await tx
-      .select({ r: conventionSpeeches.reel_media_id, p: conventionSpeeches.poster_media_id })
-      .from(conventionSpeeches)
-      .where(
-        or(
-          inArray(conventionSpeeches.reel_media_id, candidates),
-          inArray(conventionSpeeches.poster_media_id, candidates)
-        )
-      );
-    for (const r of speechRefs) {
-      stillUsed.add(r.r);
-      stillUsed.add(r.p);
-    }
-    const reportRefs = await tx
-      .select({ id: conventions.report_media_id })
-      .from(conventions)
-      .where(inArray(conventions.report_media_id, candidates));
-    for (const r of reportRefs) if (r.id) stillUsed.add(r.id);
+    const candidates = speechMediaIds(speech);
+    const stillUsed = await usedMediaIds(tx, candidates);
 
     const orphanIds = candidates.filter((id) => !stillUsed.has(id));
     if (orphanIds.length === 0) return [];
@@ -80,10 +64,7 @@ export async function deleteConvention(id: string): Promise<void> {
       .from(conventionSpeeches)
       .where(eq(conventionSpeeches.convention_id, id));
     const mediaIds = new Set<string>();
-    for (const s of speeches) {
-      mediaIds.add(s.reel_media_id);
-      mediaIds.add(s.poster_media_id);
-    }
+    for (const s of speeches) for (const id of speechMediaIds(s)) mediaIds.add(id);
     if (convention.report_media_id) mediaIds.add(convention.report_media_id);
 
     await tx.delete(conventionSpeeches).where(eq(conventionSpeeches.convention_id, id));

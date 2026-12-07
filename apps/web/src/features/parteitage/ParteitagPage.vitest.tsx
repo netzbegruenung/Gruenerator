@@ -36,6 +36,8 @@ function speech(id: string, firstName: string, listPlace: number, extra = {}) {
     contested: false,
     elected: true,
     electedPlace: null,
+    posterSmallUrl: null,
+    previewUrl: null,
     resultPercent: 91.2,
     deliveredBy: null,
     topic: 'Klima',
@@ -347,6 +349,34 @@ describe('ParteitagPage', () => {
       expect(scroll.mock.contexts[0]).toHaveAttribute('id', 'parteitag-tag-2026-11-15');
       expect(screen.getByText(/Anna Muster/)).toBeInTheDocument();
       expect(screen.getByText(/Ben Muster/)).toBeInTheDocument();
+    });
+
+    it('uses the small poster and the preview reel when present', async () => {
+      const withVariants = speech('s1', 'Anna', 1, {
+        posterSmallUrl: '/api/parteitage/media/ps1',
+        previewUrl: '/api/parteitage/media/pv1',
+      });
+      server.use(
+        http.get(`${BASE}/essen-2026`, () =>
+          HttpResponse.json({ ...detail, speeches: [withVariants, speech('s2', 'Ben', 2)] })
+        ),
+        http.get(`${BASE}/reden/s1`, () =>
+          HttpResponse.json({ ...withVariants, transcript: 'x', words: [] })
+        )
+      );
+      const { user } = renderPage();
+      const anna = await screen.findByRole('button', { name: /Anna Muster/ });
+      expect(anna.querySelector('img')).toHaveAttribute('src', '/api/parteitage/media/ps1');
+      expect(
+        screen.getByRole('button', { name: /Ben Muster/ }).querySelector('img')
+      ).toHaveAttribute('src', '/api/parteitage/media/s2.jpg');
+      await user.click(anna);
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog.querySelector('video')).toHaveAttribute('src', '/api/parteitage/media/pv1');
+      expect(within(dialog).getByRole('link', { name: 'Herunterladen' })).toHaveAttribute(
+        'href',
+        '/api/parteitage/media/s1.mp4?download=1'
+      );
     });
 
     it('video carries a German captions track', async () => {

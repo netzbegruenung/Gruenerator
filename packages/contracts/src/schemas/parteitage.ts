@@ -224,7 +224,16 @@ export const conventionSpeechManifestSchema = z
     ...speechCoreShape,
     transcript: z.string(),
     words: z.array(subtitleWordSchema),
-    files: z.object({ reel: manifestFileSchema, poster: manifestFileSchema }).strict(),
+    files: z
+      .object({
+        reel: manifestFileSchema,
+        poster: manifestFileSchema,
+        /** Schmales Poster (400 px breit) für die Kacheln. Fehlt in Exporten vor 12/2026. */
+        posterSmall: manifestFileSchema.optional(),
+        /** Leichtere Fassung (720 px breit) zum Anschauen; Original bleibt für Editor und Download. */
+        preview: manifestFileSchema.optional(),
+      })
+      .strict(),
   })
   .strict();
 export type ConventionSpeechManifest = z.infer<typeof conventionSpeechManifestSchema>;
@@ -275,6 +284,10 @@ export const conventionSpeechPublicSchema = z.object({
   slug: z.string(),
   reelUrl: z.string(),
   posterUrl: z.string(),
+  /** Kleines Poster, wenn der Export eines hat; sonst `posterUrl` nehmen. */
+  posterSmallUrl: z.string().nullable().default(null),
+  /** Vorschau-Reel, wenn der Export eines hat; sonst `reelUrl` nehmen. */
+  previewUrl: z.string().nullable().default(null),
   /** Only present for instance admins. */
   moderation: z.enum(['ok', 'hidden']).optional(),
   hiddenReason: z.string().nullable().optional(),

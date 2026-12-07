@@ -92,6 +92,8 @@ export const conventionSpeeches = pgTable(
     analysis: jsonb('analysis').$type<SpeechAnalysis>().notNull(),
     reel_media_id: uuid('reel_media_id').notNull(),
     poster_media_id: uuid('poster_media_id').notNull(),
+    poster_small_media_id: uuid('poster_small_media_id'),
+    preview_media_id: uuid('preview_media_id'),
     moderation: text('moderation').$type<'ok' | 'hidden'>().notNull().default('ok'),
     hidden_reason: text('hidden_reason'),
   },

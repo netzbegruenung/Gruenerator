@@ -65,6 +65,8 @@ function speech(id: string, topic: string): ConventionSpeechPublic {
     },
     reelUrl: '',
     posterUrl: '',
+    posterSmallUrl: null,
+    previewUrl: null,
   } as ConventionSpeechPublic;
 }
 
