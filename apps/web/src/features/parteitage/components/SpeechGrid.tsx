@@ -241,7 +241,7 @@ function SpeechTile({
     >
       <span className="relative block aspect-[4/5] w-full overflow-hidden rounded-md bg-background-alt">
         <img
-          src={speech.posterUrl}
+          src={speech.posterSmallUrl ?? speech.posterUrl}
           alt=""
           loading="lazy"
           className="size-full object-cover object-[50%_8%] transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"

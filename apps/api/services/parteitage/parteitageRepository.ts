@@ -132,7 +132,9 @@ export async function findOwnerOfMedia(
     .where(
       or(
         eq(conventionSpeeches.reel_media_id, mediaId),
-        eq(conventionSpeeches.poster_media_id, mediaId)
+        eq(conventionSpeeches.poster_media_id, mediaId),
+        eq(conventionSpeeches.poster_small_media_id, mediaId),
+        eq(conventionSpeeches.preview_media_id, mediaId)
       )
     )
     .limit(1);

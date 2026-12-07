@@ -91,6 +91,8 @@ export function toPublicSpeech(
     analysis: s.analysis,
     reelUrl: mediaUrl(s.reel_media_id),
     posterUrl: mediaUrl(s.poster_media_id),
+    posterSmallUrl: s.poster_small_media_id ? mediaUrl(s.poster_small_media_id) : null,
+    previewUrl: s.preview_media_id ? mediaUrl(s.preview_media_id) : null,
   };
 }
 

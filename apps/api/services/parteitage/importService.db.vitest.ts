@@ -141,6 +141,11 @@ function uploadsFor(m: ReturnType<typeof manifest>): Record<string, string> {
   for (const s of m.speeches) {
     out[s.files.reel.name] = s.files.reel.name;
     out[s.files.poster.name] = s.files.poster.name;
+    for (const f of [
+      (s.files as { posterSmall?: { name: string } }).posterSmall,
+      (s.files as { preview?: { name: string } }).preview,
+    ])
+      if (f) out[f.name] = f.name;
   }
   return out;
 }
@@ -271,6 +276,69 @@ describe.skipIf(!url)('importConvention (postgres)', () => {
     ).toBe(0);
     expect((await pool.query('SELECT 1 FROM system_media')).rowCount).toBe(2);
     expect((await pool.query('SELECT id FROM convention_speeches')).rows[0].id).toBe(speechId);
+  });
+
+  it('stores poster and preview variants and drops them when a re-import has none', async () => {
+    const base = speech(1, 'a', 'a');
+    const withVariants = {
+      ...base,
+      files: {
+        ...base.files,
+        posterSmall: fakeFile('posters-small-1.jpg', 'poster-small-a'),
+        preview: fakeFile('previews-1.mp4', 'preview-a'),
+      },
+    };
+    const m1 = manifest([withVariants]);
+    await svc.importConvention({
+      manifest: m1,
+      uploads: uploadsFor(m1),
+      password: null,
+      adminUserId: admin,
+    });
+    const row = (
+      await pool.query('SELECT poster_small_media_id, preview_media_id FROM convention_speeches')
+    ).rows[0];
+    expect(row.poster_small_media_id).not.toBeNull();
+    expect(row.preview_media_id).not.toBeNull();
+
+    const m2 = manifest([speech(1, 'a', 'a')]);
+    const r = await svc.importConvention({
+      manifest: m2,
+      uploads: {},
+      password: null,
+      adminUserId: admin,
+    });
+    expect(r).toMatchObject({ speeches: { added: 0, updated: 1 }, filesRemoved: 2 });
+    const after = (
+      await pool.query('SELECT poster_small_media_id, preview_media_id FROM convention_speeches')
+    ).rows[0];
+    expect(after).toEqual({ poster_small_media_id: null, preview_media_id: null });
+    expect((await pool.query('SELECT 1 FROM system_media')).rowCount).toBe(2);
+  });
+
+  it('deleting a speech also removes its poster and preview variants', async () => {
+    const base = speech(1, 'a', 'a');
+    const m = manifest([
+      {
+        ...base,
+        files: {
+          ...base.files,
+          posterSmall: fakeFile('posters-small-1.jpg', 'poster-small-a'),
+          preview: fakeFile('previews-1.mp4', 'preview-a'),
+        },
+      },
+    ]);
+    await svc.importConvention({
+      manifest: m,
+      uploads: uploadsFor(m),
+      password: null,
+      adminUserId: admin,
+    });
+    expect((await pool.query('SELECT 1 FROM system_media')).rowCount).toBe(4);
+    const { id } = (await pool.query('SELECT id FROM convention_speeches')).rows[0];
+    const { deleteSpeech } = await import('./deleteService.js');
+    await deleteSpeech(id);
+    expect((await pool.query('SELECT 1 FROM system_media')).rowCount).toBe(0);
   });
 
   it('removes speeches absent from a re-import with their media, without blocking them', async () => {
