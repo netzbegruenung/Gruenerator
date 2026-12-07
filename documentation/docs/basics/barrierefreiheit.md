@@ -45,7 +45,7 @@ Behoben und nachgemessen sind unter anderem:
 - **Tabellen in Chat-Antworten** haben echte Spaltenköpfe, die ein Screenreader bei jeder Zelle mitliest. Breite Tabellen lassen sich per Tastatur seitlich scrollen.
 - **Diagramme im Chat** bieten ihre Werte zusätzlich als Tabelle an („Daten als Tabelle“).
 - **Im Untertitel-Werkzeug** hat das Video eine deutsche Untertitelspur aus dem Transkript, die du im Player einschalten kannst. Ohne Transkript gibt es keine leere Spur.
-- **Alt-Text für Sharepics im Chat:** „Alt-Text vorschlagen“ erstellt einen Vorschlag aus Bild und Text. Du prüfst und änderst ihn, erst „Übernehmen“ macht ihn zum Alt-Text, den du zum Posten kopieren kannst.
+- **Alt-Text für Sharepics und Karussells im Chat:** „Alt-Text vorschlagen“ erstellt einen Vorschlag aus Bild und Text, im Karussell für jede Folie einzeln. Du prüfst und änderst ihn, erst „Übernehmen“ macht ihn zum Alt-Text, den du zum Posten kopieren kannst.
 
 ## Was noch nicht erfüllt ist
 
@@ -53,7 +53,6 @@ Behoben und nachgemessen sind unter anderem:
 - **Videos haben keine Untertitelspur.** Der Grünerator kann Untertitel erzeugen, verlangt sie aber bei eingebetteten Videos nicht.
 - **Einzelne Farbpaare können weiter unter dem geforderten Wert liegen.** Seit dem 7. Dezember 2026 besteht jede Seite und jeder Zustand der automatischen Prüfung (184 Prüfungen, hell und dunkel, einschließlich der Editoren für Dokumente, Tabellen und Präsentationen) ohne Kontrast-Ausnahme: dunkelgrüne und graue Schrift hat in beiden Farbmodi einen eigenen Farbwert, und Knöpfe in Primärgrün tragen im dunklen Modus wieder lesbare weiße Schrift. Halbtransparente Standardschrift unter 75 % Deckkraft, die auf Weiß oder Sand unter 4,5:1 fiel (bei 70 % auf Sand 4,33:1), ist durch die gedämpfte Schriftfarbe ersetzt (26 Stellen, darunter Einstellungen, Suche, Werkzeug-Karten im Chat und Reiter); ein Wächter lässt sie nicht wieder herein. Nicht gemessen sind Seiten außerhalb dieser Prüfung, halbtransparente weiße und grüne Schrift und ein früher gemeldetes Blau-auf-Blau-Paar im Bereich _Projekte_ (im Quelltext nicht wiedergefunden). Rahmen und Symbole außerhalb der gemeinsamen Bedienelemente (Checkbox, Schalter, Schieberegler, Eingabefeld) sind nicht systematisch gemessen.
 - **Geteilte Videos haben keine Untertitelspur.** Auf den Seiten geteilter Videos und Medien und nach dem Export eines Reels fehlt das Transkript, aus dem eine Spur entstehen könnte.
-- **Karussells im Chat bekommen noch keinen Alt-Text-Vorschlag.** Den gibt es bisher nur für einzelne Sharepics.
 - **Einzelne Farbpaare liegen weiter unter dem geforderten Wert** — bekannt sind ein früher gemeldetes Blau-auf-Blau-Paar im Bereich _Projekte_ (im Quelltext nicht wiedergefunden, die Nachmessung steht aus) und Stellen im dunklen Modus, an denen das Primärgrün als Text auf Karten noch zu wenig Kontrast bietet. Zwei davon sind behoben, eine vollständige Durchsicht steht aus.
 - **Die Seitenstruktur ist uneinheitlich.** Nicht jede Seite kennzeichnet ihren Hauptbereich und ihre Navigationsleisten so, dass ein Screenreader direkt dorthin springen kann.
 - **Die Mobil-App ist nicht auf einem Gerät geprüft.** Die Namen der Bedienelemente sind gesetzt, aber Kontrast, Reihenfolge beim Durchtippen und die tatsächlichen Ansagen von VoiceOver und TalkBack sind ungeprüft.
