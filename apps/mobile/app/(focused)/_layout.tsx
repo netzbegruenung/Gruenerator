@@ -13,6 +13,9 @@ export default function FocusedLayout() {
     headerShown: true,
     headerStyle: { backgroundColor: theme.background },
     headerTintColor: theme.text,
+    // Without it iOS names the back button after the screen below, in its route
+    // spelling: VoiceOver read "wissen" on Vorlagen (#6271).
+    headerBackTitle: 'Zurück',
     headerShadowVisible: false,
   };
 
