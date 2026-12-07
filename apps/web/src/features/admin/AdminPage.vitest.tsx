@@ -93,6 +93,7 @@ describe('AdminPage', () => {
       'Tabellen-Reparatur',
       'Konnektor-Test',
       'Grüne-API-Test',
+      'Render-Benchmark',
     ]);
   });
 
