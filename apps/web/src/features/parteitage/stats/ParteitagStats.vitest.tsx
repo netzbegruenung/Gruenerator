@@ -35,6 +35,7 @@ function speech(id: string, topic: string): ConventionSpeechPublic {
     area: 'kreis',
     contested: false,
     elected: true,
+    electedPlace: null,
     resultPercent: 90,
     deliveredBy: null,
     topic,

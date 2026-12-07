@@ -2,7 +2,7 @@ import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../test/msw-server';
 import { axe, renderWithProviders } from '../../test-utils';
@@ -35,6 +35,7 @@ function speech(id: string, firstName: string, listPlace: number, extra = {}) {
     area: 'kreisfreie_stadt',
     contested: false,
     elected: true,
+    electedPlace: null,
     resultPercent: 91.2,
     deliveredBy: null,
     topic: 'Klima',
@@ -142,7 +143,7 @@ describe('ParteitagPage', () => {
     await user.click(screen.getByRole('button', { name: 'Entsperren' }));
     expect(await screen.findByText(/Anna Muster/)).toBeInTheDocument();
     expect(screen.getByText(/Ben Muster/)).toBeInTheDocument();
-    expect(screen.getByText(/91,2 %/)).toBeInTheDocument();
+    expect(screen.queryByText(/91,2 %/)).not.toBeInTheDocument();
   });
 
   describe('unlocked', () => {
@@ -156,25 +157,61 @@ describe('ParteitagPage', () => {
       return renderPage();
     }
 
-    it('detail links', async () => {
+    it('detail offers both edit paths in one menu and a download', async () => {
       const { user } = open();
       await user.click(await screen.findByRole('button', { name: /Anna Muster/ }));
       const dialog = await screen.findByRole('dialog');
-      expect(within(dialog).getByRole('link', { name: 'In Editor laden' })).toHaveAttribute(
-        'href',
-        '/studio/videoeditor?parteitagRede=s1'
-      );
-      expect(within(dialog).getByRole('link', { name: 'Nur untertiteln' })).toHaveAttribute(
-        'href',
-        '/studio/video?parteitagRede=s1'
-      );
       expect(within(dialog).getByRole('link', { name: 'Herunterladen' })).toHaveAttribute(
         'href',
         '/api/parteitage/media/s1.mp4?download=1'
       );
+      expect(within(dialog).queryByRole('button', { name: /Nächste|Vorherige/ })).toBeNull();
+      await user.click(within(dialog).getByRole('button', { name: 'Bearbeiten' }));
+      expect(await screen.findByRole('menuitem', { name: 'Im Editor schneiden' })).toHaveAttribute(
+        'href',
+        '/studio/videoeditor?parteitagRede=s1'
+      );
+      expect(screen.getByRole('menuitem', { name: 'Nur untertiteln' })).toHaveAttribute(
+        'href',
+        '/studio/video?parteitagRede=s1'
+      );
+    });
+
+    it('falls back to the plain transcript without word timestamps', async () => {
+      const { user } = open();
+      await user.click(await screen.findByRole('button', { name: /Anna Muster/ }));
+      const dialog = await screen.findByRole('dialog');
       await waitFor(() =>
         expect(within(dialog).getByText('Liebe Freund*innen')).toBeInTheDocument()
       );
+    });
+
+    it('transcript follows the words: paragraphs, seeking and search', async () => {
+      const play = vi
+        .spyOn(HTMLMediaElement.prototype, 'play')
+        .mockImplementation(() => Promise.resolve());
+      const w = (word: string, start: number) => ({ word, start, end: start + 0.4 });
+      server.use(
+        http.get(`${BASE}/essen-2026`, () => HttpResponse.json(detail)),
+        http.get(`${BASE}/reden/s1`, () =>
+          HttpResponse.json({
+            ...detail.speeches[0],
+            transcript: 'egal',
+            words: [w('Liebe', 0), w('Freunde.', 0.5), w('Wir', 5), w('kämpfen.', 5.5)],
+          })
+        )
+      );
+      const { user } = renderPage();
+      await user.click(await screen.findByRole('button', { name: /Anna Muster/ }));
+      const dialog = await screen.findByRole('dialog');
+      const jump = await within(dialog).findByRole('button', { name: 'Ab 0:05 abspielen' });
+      await user.click(jump);
+      expect(dialog.querySelector('video')!.currentTime).toBe(5);
+      expect(play).toHaveBeenCalled();
+      await user.type(within(dialog).getByLabelText('Im Transkript suchen'), 'kämpf');
+      expect(within(dialog).getByText('1 Satz gefunden')).toBeInTheDocument();
+      expect(dialog.querySelector('mark')).toHaveTextContent('kämpf');
+      play.mockRestore();
     });
 
     it('hero shows the date range, the report and source links', async () => {
@@ -220,31 +257,31 @@ describe('ParteitagPage', () => {
       expect(screen.getByText('1 Rede')).toBeInTheDocument();
     });
 
-    it('cards carry both actions and show a result only for the elected', async () => {
+    it('tiles show the place someone was elected to, never results or contests', async () => {
       server.use(
         http.get(`${BASE}/essen-2026`, () =>
           HttpResponse.json({
             ...detail,
             speeches: [
               speech('s1', 'Anna', 1),
-              speech('s2', 'Ben', 2, { elected: false, contested: true, resultPercent: 40 }),
+              speech('s2', 'Ben', 2, {
+                elected: false,
+                electedPlace: 6,
+                contested: true,
+                resultPercent: 40,
+              }),
+              speech('s3', 'Cem', 2, { elected: false, contested: true, resultPercent: 30 }),
             ],
           })
         )
       );
       renderPage();
-      await screen.findByText(/Anna Muster/);
-      expect(screen.getByRole('link', { name: 'In Editor laden: Anna Muster' })).toHaveAttribute(
-        'href',
-        '/studio/videoeditor?parteitagRede=s1'
-      );
-      expect(screen.getByRole('link', { name: 'Nur untertiteln: Ben Muster' })).toHaveAttribute(
-        'href',
-        '/studio/video?parteitagRede=s2'
-      );
-      expect(screen.getAllByText(/Gewählt mit/)).toHaveLength(1);
-      expect(screen.getByText('Kampfkandidatur')).toBeInTheDocument();
-      expect(screen.queryByText(/40 %/)).not.toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: /Platz\s*6.*Ben Muster/ })).toBeVisible();
+      expect(screen.getByRole('button', { name: /^Cem Muster/ })).toBeVisible();
+      expect(screen.getByText('Plätze 1 bis 6, 3 Reden')).toBeInTheDocument();
+      expect(screen.queryByText('Kampfkandidatur')).not.toBeInTheDocument();
+      expect(screen.queryByText(/%/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /In Editor laden/ })).not.toBeInTheDocument();
     });
 
     it('video carries a German captions track', async () => {

@@ -1,4 +1,5 @@
 import { type ConventionDetail, type ConventionSpeechPublic } from '@gruenerator/contracts';
+import { speechDisplayPlace } from '@gruenerator/shared/utils';
 import {
   Button,
   DropdownMenu,
@@ -78,7 +79,9 @@ function Figure({ value, label }: { value: number; label: string }) {
 
 function ConventionHeader({ convention }: { convention: ConventionDetail }) {
   const days = new Set(convention.speeches.map((s) => s.day)).size;
-  const places = new Set(convention.speeches.map((s) => s.listPlace)).size;
+  const places = new Set(
+    convention.speeches.map(speechDisplayPlace).filter((p): p is number => p !== null)
+  ).size;
   return (
     <header className="flex flex-col gap-sm">
       <Breadcrumb current={convention.shortTitle} />
