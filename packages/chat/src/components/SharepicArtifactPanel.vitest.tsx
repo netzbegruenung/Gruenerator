@@ -29,6 +29,7 @@ const deckState = {
   labelled: true,
   slideCount: 3,
   canvasId: 'c2' as string | null,
+  selectedIndex: 0,
 };
 
 const generateSlideAltTexts = vi.hoisted(() => vi.fn());
@@ -61,7 +62,7 @@ vi.mock('../hooks/useSliderDeckArtifact', () => ({
     canvasId: deckState.canvasId,
     slideCount: deckState.slideCount,
     renderSlide: async () => 'data:image/png;base64,AA',
-    selectedIndex: 0,
+    selectedIndex: deckState.selectedIndex,
     selectSlide: deckState.selectSlide,
     slideThumbnail: () => null,
     requestThumbnails: deckState.requestThumbnails,
@@ -93,6 +94,7 @@ beforeEach(() => {
   });
   deckState.canvasId = 'c2';
   deckState.slideCount = 3;
+  deckState.selectedIndex = 0;
 });
 afterEach(() => {
   useChatConfigStore.setState({ openArtifactShare: undefined });
@@ -122,6 +124,28 @@ describe('SharepicArtifactPanel', () => {
     expect(
       screen.getByRole('img', { name: 'Sharepic mit dem Zitat „Mehr Bus“.' })
     ).toBeInTheDocument();
+  });
+
+  // #6269: carousels get the same confirm flow, one alt text per slide.
+  it('confirms an alt text per carousel slide', async () => {
+    generateSlideAltTexts.mockResolvedValue({ status: 200, body: { altTexts: ['Folie eins'] } });
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, pages: [{}, {}, {}] });
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getByRole('img', { name: 'Karussell' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Alt-Text vorschlagen' }));
+    await screen.findByRole('textbox', { name: 'Alt-Text' });
+    expect(generateSlideAltTexts).toHaveBeenCalledWith({
+      body: { slides: [{ imageBase64: 'data:image/png;base64,AA', texts: [] }] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    expect(screen.getByRole('img', { name: 'Folie eins' })).toBeInTheDocument();
+
+    // The next slide is another image: the confirmed text stays on slide one.
+    deckState.selectedIndex = 1;
+    act(() => useSharepicLiveStore.getState().setActiveVariant({ ...base, pages: [{}, {}, {}] }));
+    expect(screen.getByRole('img', { name: 'Karussell' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Alt-Text vorschlagen' })).toBeInTheDocument();
   });
 
   it('keeps an alt text confirmed on an older version off the head image', async () => {

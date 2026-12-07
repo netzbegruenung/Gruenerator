@@ -495,6 +495,11 @@ function DeckPanelInner({
     canvasId,
   } = useSliderDeckArtifact(variant);
   const deckHeading = sharepicHeading(active, 'Karussell');
+  // One confirmed alt text per slide and version: another slide or version is
+  // another image, so a text confirmed for one must not follow to the next.
+  const altKey = `${active.variantId}:${viewVersion ?? headVersion ?? 0}:${selectedIndex}`;
+  const [confirmedAlts, setConfirmedAlts] = useState<Record<string, string>>({});
+  const slideAlt = confirmedAlts[altKey] ?? imageAltText;
   const [presenting, setPresenting] = useState(false);
   const asideRef = useRef<HTMLElement>(null);
   const marking = useRegionMarking(selectedIndex);
@@ -590,10 +595,20 @@ function DeckPanelInner({
               <MarkableImage {...marking.markable}>
                 <img
                   src={imageBase64}
-                  alt={imageAltText}
+                  alt={slideAlt}
                   className={`${STAGE_IMAGE_CLASS} ${isRendering ? 'opacity-50' : 'opacity-100'}`}
                 />
               </MarkableImage>
+            )}
+            {imageBase64 && !isRendering && (
+              <AltTextConfirm
+                key={altKey}
+                imageBase64={imageBase64}
+                // The slide's texts sit in untyped page state; the model reads them
+                // from the image instead.
+                texts={[]}
+                onConfirm={(text) => setConfirmedAlts((prev) => ({ ...prev, [altKey]: text }))}
+              />
             )}
           </>
         )}
