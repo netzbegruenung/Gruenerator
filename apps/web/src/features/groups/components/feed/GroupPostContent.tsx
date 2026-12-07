@@ -6,7 +6,7 @@ import {
   useUpdateGroupPost,
   type GroupPostContent as PostContent,
 } from '@gruenerator/shared/groups';
-import { Button, cn, Textarea } from '@gruenerator/ui';
+import { Button, cn, Textarea, useAnnouncement } from '@gruenerator/ui';
 import { useRef } from 'react';
 import { PiDownloadSimple } from 'react-icons/pi';
 
@@ -39,6 +39,7 @@ export function GroupPostContent({
   const draft = useMentionDraft(GROUP_POST_MAX, post.body);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const update = useUpdateGroupPost(groupId);
+  useAnnouncement(update.isError ? errMessage(update.error) : '', 'assertive');
   const images = post.files.filter((f) => f.isImage);
   const others = post.files.filter((f) => !f.isImage);
   const grid = gridFor(images.length);
@@ -63,9 +64,7 @@ export function GroupPostContent({
           />
           <MentionSuggestions {...draft.listProps} inputRef={textarea} className="top-full" />
           {update.isError && (
-            <p role="alert" className="m-0 text-sm text-red-600 dark:text-red-400">
-              {errMessage(update.error)}
-            </p>
+            <p className="m-0 text-sm text-red-600 dark:text-red-400">{errMessage(update.error)}</p>
           )}
           <div className="flex justify-end gap-xs">
             <Button variant="ghost" size="sm" onClick={onEditDone} disabled={update.isPending}>

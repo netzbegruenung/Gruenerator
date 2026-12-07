@@ -58,7 +58,7 @@ const Datenschutz = () => {
   return (
     <div className="page-container">
       <h1>Datenschutzerklärung</h1>
-      <p>Stand: 16. November 2026</p>
+      <p>Stand: 4. Dezember 2026</p>
 
       <h2>Einleitung</h2>
       <p>
@@ -399,6 +399,14 @@ const Datenschutz = () => {
             <td>bis zur Löschung durch die Nutzer*in</td>
           </tr>
           <tr>
+            <td>Erinnerungen (Gedächtnis)</td>
+            <td>bis zur Löschung durch die Nutzer*in, spätestens mit dem Konto</td>
+          </tr>
+          <tr>
+            <td>Temporärer Chat</td>
+            <td>24 Stunden nach der letzten Nachricht</td>
+          </tr>
+          <tr>
             <td>KI-Anfragen bei KI-Dienstleistern</td>
             <td>max. 30 Tage (Missbrauchserkennung)</td>
           </tr>
@@ -467,6 +475,59 @@ const Datenschutz = () => {
         Kategorien (z. B. politische Meinungen), stützt sich deren Verarbeitung auf Art. 9 Abs. 2
         lit. a DSGVO (Deine ausdrückliche Einwilligung, die wir vor der ersten Nutzung der
         KI-Funktionen gesondert einholen).
+      </p>
+
+      <h3 id="gedaechtnis">Gedächtnis (Erinnerungen)</h3>
+      <p>
+        Der GRÜNERATOR kann sich Angaben über Dich und Deine Arbeitsweise merken, damit Du sie nicht
+        in jedem Chat wiederholen musst. Eine Erinnerung ist ein kurzer Satz, etwa Deine Funktion
+        oder die gewünschte Anrede. Sie entsteht, wenn Du es im Chat ausdrücklich verlangst („Merk
+        dir …“), wenn Du sie in den Einstellungen selbst einträgst oder wenn Du Erinnerungen
+        importierst. Beim Import aus eingefügtem Text zerlegt ein KI-Modell eines der unter{' '}
+        <a href="#ki-textgenerierung">KI-Textgenerierung und Chat</a> genannten Dienstleister den
+        Text in einzelne Einträge; gespeichert wird erst, was Du in der Vorschau bestätigst.
+      </p>
+      <p>
+        Die Erinnerungen liegen in unserer Datenbank und, für die Suche nach passenden Einträgen, in
+        unserem Suchindex bei unseren oben genannten Hosting-Dienstleistern in der EU. Für den
+        Suchindex wird der Text einer Erinnerung an Mistral AI übermittelt und dort in einen
+        Zahlenvektor umgerechnet. Passende Erinnerungen werden Deinen Anfragen im Chat und in
+        Notebooks beigefügt und dabei an den jeweils eingesetzten KI-Dienstleister übermittelt.
+        Erinnerungen, die Du in einem Projekt anlegst, gelten nur in Deinen Chats dieses Projekts;
+        andere Mitglieder sehen sie nicht, und wenn Du das Projekt verlässt, werden sie gelöscht.
+      </p>
+      <p>
+        Mit dem Schalter „Von selbst merken“ kannst Du zusätzlich erlauben, dass ein KI-Modell in
+        regelmäßigen Abständen liest, was Du selbst in den Chat geschrieben hast, und Dauerhaftes
+        über Dich als Erinnerung anlegt. Der Schalter ist ausgeschaltet, bis Du ihn einschaltest.
+        Anhänge, eingefügte längere Texte und Suchergebnisse liest das Modell dafür nicht; in
+        temporären Chats, in geteilten Chats und in der App findet keine solche Durchsicht statt.
+        Das Modell ist angewiesen, keine Angaben über andere Personen, keine Angaben zu Gesundheit,
+        Religion oder Weltanschauung, sexueller Orientierung, Herkunft, Gewerkschaftszugehörigkeit
+        und Finanzen sowie keine Zugangsdaten zu speichern. Technisch ausschließen lässt sich ein
+        solcher Eintrag nicht; Du erkennst automatisch angelegte Erinnerungen in den Einstellungen
+        an der Kennzeichnung „Automatisch“.
+      </p>
+      <p>
+        Unter Einstellungen → Erinnerungen siehst Du alle Einträge, kannst sie ändern, einzeln
+        löschen und exportieren; gelöschte Erinnerungen werden sofort und endgültig entfernt. Dort
+        schaltest Du auch das Gedächtnis insgesamt oder nur „Von selbst merken“ ab. Mit der Löschung
+        Deines Kontos werden alle Erinnerungen gelöscht. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b
+        DSGVO; enthält eine Erinnerung besondere Kategorien personenbezogener Daten, stützt sich
+        deren Verarbeitung auf Art. 9 Abs. 2 lit. a DSGVO (Deine ausdrückliche Einwilligung).
+      </p>
+
+      <h3 id="temporaerer-chat">Temporärer Chat</h3>
+      <p>
+        Einen Chat kannst Du als temporären Chat beginnen. Er erscheint nicht in Deinem Verlauf und
+        nicht in der Suche, nutzt das Gedächtnis nicht, legt keine Erinnerungen an und lässt sich
+        nicht teilen. 24 Stunden nach der letzten Nachricht löschen wir ihn samt seinen Nachrichten
+        endgültig, ohne Umweg über den Papierkorb. Inhalte, die Du in einem temporären Chat
+        erstellst (z. B. Dokumente oder Sharepics), bleiben erhalten, bis Du sie selbst löschst.
+        Auch im temporären Chat werden Deine Eingaben zur Bearbeitung an die KI-Dienstleister
+        übermittelt; die dort und bei der{' '}
+        <a href="#qualitaetssicherung">Qualitätssicherung der Chat-Funktion</a> genannten Fristen
+        gelten unverändert.
       </p>
 
       <h3>Bildbearbeitung und -generierung (Grünerator Imagine)</h3>
@@ -605,7 +666,7 @@ const Datenschutz = () => {
         Behebung von Fehlern und Sicherheitslücken).
       </p>
 
-      <h3>Qualitätssicherung der KI-Chat-Funktion (Langfuse)</h3>
+      <h3 id="qualitaetssicherung">Qualitätssicherung der KI-Chat-Funktion (Langfuse)</h3>
       <p>
         Zur Fehleranalyse und Qualitätssicherung der Chat-Funktion nutzen wir die selbst gehostete
         Open-Source-Software Langfuse auf eigenen Servern in Deutschland. Verarbeitet werden

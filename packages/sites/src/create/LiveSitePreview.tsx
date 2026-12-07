@@ -5,7 +5,7 @@ import {
   type SiteGenerationStep,
   type SupportedLocale,
 } from '@gruenerator/contracts';
-import { Button } from '@gruenerator/ui';
+import { Button, useAnnouncement } from '@gruenerator/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useGenerationFocus } from '../components/common/useGenerationFocus';
@@ -126,6 +126,7 @@ function LiveStatus({
     : current
       ? `${SITE_GENERATION_STEP_LABELS[current]} …`
       : 'Es geht gleich los …';
+  useAnnouncement(label, 'polite');
 
   return (
     <section
@@ -138,9 +139,7 @@ function LiveStatus({
         aria-hidden="true"
         className="size-2.5 shrink-0 rounded-full bg-secondary-600 motion-safe:animate-pulse"
       />
-      <p role="status" className="m-0 font-semibold">
-        {label}
-      </p>
+      <p className="m-0 font-semibold">{label}</p>
       {!creating && index >= 0 && steps.length > 1 && (
         <span className="text-grey-600 dark:text-grey-400 whitespace-nowrap">
           Schritt {index + 1} von {steps.length}

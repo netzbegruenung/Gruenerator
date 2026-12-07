@@ -8,6 +8,7 @@ import { formatRelativeTime } from '@gruenerator/shared/utils';
 import {
   Badge,
   Button,
+  FieldError,
   Input,
   Separator,
   Sheet,
@@ -194,6 +195,14 @@ export function WordpressPanel({ hub, groups, total }: WordpressPanelProps) {
   const sheetTitle =
     sheet?.mode === 'select' ? sheet.name : (selectedWebsite?.siteName ?? 'Unbekannte Website');
 
+  const fieldError =
+    connectError ??
+    (duplicate
+      ? 'Diese Website ist bereits im Notebook.'
+      : url && !urlValid
+        ? WP_ERROR_MESSAGES.invalid_url
+        : null);
+
   return (
     <section aria-label="WordPress-Websites" className="flex flex-col gap-md">
       <div className="flex flex-col gap-xs">
@@ -215,8 +224,8 @@ export function WordpressPanel({ hub, groups, total }: WordpressPanelProps) {
               if (e.key === 'Enter') void connect();
             }}
             placeholder="https://gruene-beispiel.de"
-            aria-invalid={Boolean(url && !urlValid) || duplicate || Boolean(connectError)}
-            aria-describedby="hub-wp-hint"
+            aria-invalid={Boolean(fieldError)}
+            aria-describedby={fieldError ? 'hub-wp-hint hub-wp-error' : 'hub-wp-hint'}
             className="h-9 min-w-0 flex-[1_1_15rem]"
           />
           <Button
@@ -228,22 +237,15 @@ export function WordpressPanel({ hub, groups, total }: WordpressPanelProps) {
             {connecting ? 'Wird geprüft…' : 'Verbinden'}
           </Button>
         </div>
-        <span
-          id="hub-wp-hint"
-          className={cn(
-            'text-xs text-pretty',
-            (url && !urlValid) || duplicate || connectError
-              ? 'text-red-700 dark:text-red-400'
-              : 'text-grey-500'
-          )}
-        >
-          {connectError ??
-            (duplicate
-              ? 'Diese Website ist bereits im Notebook.'
-              : url && !urlValid
-                ? WP_ERROR_MESSAGES.invalid_url
-                : 'Öffentliche Beiträge und Seiten werden importiert; mit „Synchronisieren" kommen neue dazu.')}
+        <span id="hub-wp-hint" className="text-xs text-pretty text-muted-foreground">
+          Öffentliche Beiträge und Seiten werden importiert; mit „Synchronisieren“ kommen neue dazu.
         </span>
+        <FieldError
+          id="hub-wp-error"
+          className="m-0 text-xs text-pretty text-red-700 dark:text-red-400"
+        >
+          {fieldError}
+        </FieldError>
       </div>
 
       {groups.length === 0 ? (

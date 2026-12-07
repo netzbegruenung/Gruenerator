@@ -157,14 +157,18 @@ const ConnectorStatusNote = ({ connector }: { connector: Mentionable }) =>
  * separators (axe `aria-required-children`), so the dropdown is a dialog. Escape closes the menu even
  * with a query: Radix listens for it on the document in the capture phase.
  */
-const MenuSearchField = ({
+export const MenuSearchField = ({
   value,
   onChange,
   autoFocus,
+  label = 'Im Menü suchen',
+  placeholder = 'Suchen …',
 }: {
   value: string;
   onChange: (value: string) => void;
   autoFocus?: boolean;
+  label?: string;
+  placeholder?: string;
 }) => (
   <div className="relative px-1 pb-1">
     <Search
@@ -173,8 +177,8 @@ const MenuSearchField = ({
     />
     <input
       type="search"
-      aria-label="Im Menü suchen"
-      placeholder="Suchen …"
+      aria-label={label}
+      placeholder={placeholder}
       value={value}
       // Desktop only: the dropdown opens on an explicit click, while on a phone
       // focusing would throw the keyboard over the sheet.

@@ -1,4 +1,25 @@
-import { type AdminStatsKind, type UserWorksDto, WRAPPED_EDITION } from '@gruenerator/contracts';
+import {
+  type AdminStatsKind,
+  type UserWorksDto,
+  WRAPPED_EDITION,
+  type WrappedChatTool,
+  type WrappedFormat,
+} from '@gruenerator/contracts';
+import {
+  BookOpen,
+  Calculator,
+  Clapperboard,
+  FileText,
+  Globe,
+  Image,
+  Landmark,
+  type LucideIcon,
+  Presentation,
+  ScrollText,
+  Search,
+  Sparkles,
+  Table,
+} from 'lucide-react';
 
 import { CAR_G_PER_PERSON_KM, formatCount } from '../../utils/usageFormat';
 
@@ -34,10 +55,95 @@ export function dayLabel(iso: string): string {
   return month && day ? `${day}. ${MONTHS[month - 1]}` : iso;
 }
 
-/** "seit 24. Juli": every usage figure covers only this window. */
+/** "7. Dezember 2025". */
+export function dateLabel(iso: string): string {
+  return `${dayLabel(iso)} ${iso.slice(0, 4)}`;
+}
+
+/** "seit 11. August": every energy figure covers only this window. */
 export const SINCE = `seit ${dayLabel(WRAPPED_EDITION.usageFrom)}`;
 
-export const SINCE_NOTE = `Nutzungszahlen ${SINCE}, ab da wird die Nutzung erfasst.`;
+export const SINCE_NOTE = `Gemessen ${SINCE}, ab da wird die Nutzung erfasst.`;
+
+export const YEAR_NOTE =
+  'Chat-Nachrichten und Generator-Texte, Januar bis November. Gelöschtes fehlt.';
+
+export const MADE_NOTE =
+  'Gezählt wird jede Chat-Antwort, die etwas erstellt oder bearbeitet hat, Januar bis November.';
+
+export const CHAT_TOOL_LABELS: Record<WrappedChatTool, string> = {
+  sharepic: 'Sharepics',
+  bild: 'KI-Bilder',
+  video: 'Reels',
+  dokument: 'Dokumente',
+  praesentation: 'Präsentationen',
+  tabelle: 'Tabellen',
+  zusammenfassung: 'Zusammenfassungen',
+  websuche: 'Websuche',
+  parteiwissen: 'Programme und Notebooks',
+  parlament: 'Parlamente',
+  webseite: 'Webseiten',
+  rechnen: 'Rechnen',
+};
+
+export const CHAT_TOOL_ICONS: Record<WrappedChatTool, LucideIcon> = {
+  sharepic: Image,
+  bild: Sparkles,
+  video: Clapperboard,
+  dokument: FileText,
+  praesentation: Presentation,
+  tabelle: Table,
+  zusammenfassung: ScrollText,
+  websuche: Search,
+  parteiwissen: BookOpen,
+  parlament: Landmark,
+  webseite: Globe,
+  rechnen: Calculator,
+};
+
+/** What the chat looked up on the way, as a participle phrase. */
+const LOOKUP_PHRASES: Partial<Record<WrappedChatTool, string>> = {
+  parteiwissen: 'in grünen Programmen und Notebooks nachgeschlagen',
+  websuche: 'im Netz gesucht',
+  parlament: 'in Parlamentsdokumenten nachgesehen',
+  webseite: 'Webseiten gelesen',
+};
+
+const times = (count: number): string => (count === 1 ? 'einmal' : `${formatCount(count)}-mal`);
+
+/**
+ * "Dafür hat der Chat 14.800-mal in grünen Programmen und Notebooks
+ * nachgeschlagen und 6.100-mal im Netz gesucht." — the two biggest lookups;
+ * `null` without any.
+ */
+export function lookupSentence(
+  tools: ReadonlyArray<{ tool: WrappedChatTool; count: number }>,
+  forYou: boolean
+): string | null {
+  const parts = tools
+    .filter((t) => LOOKUP_PHRASES[t.tool])
+    .slice(0, 2)
+    .map((t) => `${times(t.count)} ${LOOKUP_PHRASES[t.tool]}`);
+  if (parts.length === 0) return null;
+  return `Dafür hat der Chat ${forYou ? 'für dich ' : ''}${parts.join(' und ')}.`;
+}
+
+export const FORMAT_LABELS: Record<WrappedFormat, string> = {
+  chat: 'Chat',
+  notebook: 'Notebooks',
+  search: 'Recherche',
+  eigener: 'Eigener Chat',
+  social: 'Social Media',
+  universal: 'Universelle Texte',
+  antrag: 'Anträge',
+  rede: 'Reden',
+  wahlprogramm: 'Wahlprogramm',
+  buergeranfragen: 'Bürger*innenanfragen',
+  text_improver: 'Text verbessern',
+  leichte_sprache: 'Leichte Sprache',
+  custom_generator: 'Eigene Grüneratoren',
+  other: 'Sonstiges',
+};
 
 export const WORKS_NOTE =
   'Gezählt werden nur Inhalte, die zum Stichtag 30. November noch existierten.';
@@ -50,8 +156,10 @@ export function formatPercent(share: number): string {
  * The CO₂ as a car trip, the comparison Transparenz uses (person-kilometres,
  * `CAR_G_PER_PERSON_KM`). Without it a kilogram figure means nothing to anyone.
  */
-export function carTrip(emissionsG: number): string {
-  const km = emissionsG / CAR_G_PER_PERSON_KM;
+export function carTrip(emissionsG: number, approx = false): string {
+  const exact = emissionsG / CAR_G_PER_PERSON_KM;
+  // An estimate gets two significant digits, not a false "1.585 km".
+  const km = approx && exact >= 100 ? Number(exact.toPrecision(2)) : exact;
   return km >= 10 ? `${formatCount(Math.round(km))} km` : `${formatCount(Math.round(km * 1000))} m`;
 }
 

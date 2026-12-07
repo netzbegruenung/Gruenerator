@@ -1,5 +1,5 @@
 import { getContractsClient } from '@gruenerator/shared/api';
-import { Button } from '@gruenerator/ui';
+import { Button, useAnnouncement } from '@gruenerator/ui';
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
@@ -57,6 +57,7 @@ export function CreateFlow({
   const [failure, setFailure] = useState<{ message: string; retry: (() => void) | null } | null>(
     null
   );
+  useAnnouncement(failure?.message ?? '', 'assertive');
 
   const [subdomainInput, setSubdomainInput] = useState<string | null>(null);
   const subdomain =
@@ -216,7 +217,7 @@ export function CreateFlow({
           onProjectChange={setProjectId}
         />
         {failure && (
-          <div role="alert" className="mx-auto max-w-xl p-md text-center">
+          <div className="mx-auto max-w-xl p-md text-center">
             <p className="text-foreground mb-sm">{failure.message}</p>
             {failure.retry && <Button onClick={failure.retry}>Noch einmal versuchen</Button>}
           </div>

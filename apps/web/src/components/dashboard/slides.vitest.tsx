@@ -1,4 +1,5 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { Announcer } from '@gruenerator/ui';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -36,13 +37,22 @@ describe('SlideStack', () => {
 
   it('moves between the dots with the arrow keys and announces the slide', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<SlideStack slides={SLIDES} />);
+    renderWithProviders(
+      <>
+        <Announcer />
+        <SlideStack slides={SLIDES} />
+      </>
+    );
 
     await user.click(screen.getByRole('button', { name: 'Erste Folie' }));
     await user.keyboard('{ArrowRight}');
     expect(screen.getByRole('button', { name: 'Zweite Folie' })).toHaveFocus();
     expect(slide('Zweite Folie')).not.toHaveAttribute('inert');
-    expect(screen.getByText('Zweite Folie, 2 von 3')).toHaveAttribute('aria-live', 'polite');
+    await waitFor(() =>
+      expect(document.querySelector('[data-announcer="polite"]')).toHaveTextContent(
+        'Zweite Folie, 2 von 3'
+      )
+    );
 
     await user.keyboard('{End}');
     expect(screen.getByRole('button', { name: 'Dritte Folie' })).toHaveAttribute(

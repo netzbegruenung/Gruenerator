@@ -17,6 +17,7 @@ import {
   Textarea,
   ToggleGroup,
   ToggleGroupItem,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { Sparkles } from 'lucide-react';
 import { useState } from 'react';
@@ -60,6 +61,8 @@ const ScriptAssistant = ({ preset, onDraft }: ScriptAssistantProps) => {
   const [context, setContext] = useState('');
 
   const draft = useDraftScript();
+  useAnnouncement(draft.error ? draft.error.message : '', 'assertive');
+  useAnnouncement(draft.isPending ? 'Entwurf wird geschrieben …' : '', 'polite');
 
   const body = (): DraftScriptBody | null => {
     if (preset === 'mailbox') {
@@ -230,9 +233,7 @@ const ScriptAssistant = ({ preset, onDraft }: ScriptAssistantProps) => {
           ) : null}
 
           {draft.error ? (
-            <p role="alert" className="m-0 text-sm text-destructive">
-              {draft.error.message}
-            </p>
+            <p className="m-0 text-sm text-destructive">{draft.error.message}</p>
           ) : null}
         </div>
         <DialogFooter className="items-center gap-sm sm:justify-start">
@@ -246,7 +247,7 @@ const ScriptAssistant = ({ preset, onDraft }: ScriptAssistantProps) => {
             Entwurf erstellen
           </Button>
           {draft.isPending ? (
-            <span role="status" aria-live="polite" className="flex items-center gap-xs text-sm">
+            <span className="flex items-center gap-xs text-sm">
               <Spinner />
               Entwurf wird geschrieben …
             </span>

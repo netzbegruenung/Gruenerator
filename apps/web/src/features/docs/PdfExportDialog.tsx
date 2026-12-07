@@ -163,10 +163,7 @@ export function PdfExportDialog({
           Brief nach DIN 5008. Dein Name wird automatisch ergänzt.
         </p>
 
-        <div
-          className="mb-4 flex items-center gap-3 rounded-xl border border-black/10 bg-black/[0.02] p-3 dark:border-white/10 dark:bg-white/[0.03]"
-          aria-live="polite"
-        >
+        <div className="mb-4 flex items-center gap-3 rounded-xl border border-black/10 bg-black/[0.02] p-3 dark:border-white/10 dark:bg-white/[0.03]">
           <PagePreview isLetter={isLetter} />
           <div>
             <p className="text-[0.8125rem] font-medium text-foreground">

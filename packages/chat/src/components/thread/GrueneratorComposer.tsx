@@ -431,6 +431,9 @@ function shortTitle(title: string): string {
     : title;
 }
 
+/** Kurzfassung des KI-Hinweises (Art. 50 Abs. 4 KI-VO), auch für Startflächen neben dem Composer. */
+export const AI_DISCLAIMER_COMPACT = 'KI-Ergebnisse vor der Veröffentlichung prüfen.';
+
 export const GrueneratorComposer = memo(function GrueneratorComposer({
   isRunning,
   toolbarExtra,
@@ -438,7 +441,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
   firstName,
   placeholder,
   disclaimer = 'KI-generierte Ergebnisse vor der Veröffentlichung prüfen — sie können fehlerhaft, unvollständig oder irreführend sein.',
-  disclaimerCompact = 'KI-Ergebnisse vor der Veröffentlichung prüfen.',
+  disclaimerCompact = AI_DISCLAIMER_COMPACT,
   showMentions = true,
   showPlusMenu = true,
   showToolToggles = true,

@@ -14,6 +14,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
@@ -59,6 +60,7 @@ export function ShareCanvasDialog({ canvasId, open, onOpenChange }: ShareCanvasD
     unshareFromGroup,
     error: sharingError,
   } = useCanvasSharing(canvasId);
+  useAnnouncement(sharingError ?? '', 'assertive');
   const queryClient = useQueryClient();
 
   const handleShareAsVorlage = useCallback(async () => {
@@ -141,9 +143,7 @@ export function ShareCanvasDialog({ canvasId, open, onOpenChange }: ShareCanvasD
         />
 
         {sharingError && (
-          <p role="alert" className="m-0 text-sm text-red-600 dark:text-red-400">
-            {sharingError}
-          </p>
+          <p className="m-0 text-sm text-red-600 dark:text-red-400">{sharingError}</p>
         )}
 
         {userGroups.length > 0 && (

@@ -118,6 +118,11 @@ describe('ProjectCloudSourcesCard', () => {
     await user.type(input, 'keinlink');
     expect(screen.getByText(/sieht nicht nach einem Nextcloud-Freigabelink/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Verbinden' })).toBeDisabled();
+    // Hint and error stay apart: the hint is not swapped out, the error is added (#6266).
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAccessibleDescription(
+      expect.stringMatching(/Ordner → Teilen.*sieht nicht nach einem Nextcloud-Freigabelink/)
+    );
 
     await user.clear(input);
     await user.type(input, 'https://wolke.netzbegruenung.de/s/AbCdEf123');

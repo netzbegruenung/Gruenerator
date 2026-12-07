@@ -8,7 +8,7 @@ import {
   PROFILBILD_SIZE,
 } from '@gruenerator/shared/profilbild';
 import { galleryTarget } from '@gruenerator/shared/stickers';
-import { Alert, AlertDescription, Button, UploadZone } from '@gruenerator/ui';
+import { Alert, AlertDescription, Button, UploadZone, useAnnouncement } from '@gruenerator/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { PiUserFill } from 'react-icons/pi';
@@ -71,6 +71,8 @@ function PhotoStage({
   onRetry: () => void;
   onReset: () => void;
 }) {
+  useAnnouncement(status === 'error' ? BACKGROUND_REMOVAL_ERROR : '', 'assertive');
+  useAnnouncement(uploadError ?? '', 'assertive');
   const overlay =
     'absolute inset-0 flex flex-col items-center justify-center gap-sm p-md text-center';
   if (status === 'processing')
@@ -92,9 +94,7 @@ function PhotoStage({
   if (status === 'error')
     return (
       <div className={cn(overlay, 'bg-background/85 backdrop-blur-sm')}>
-        <p role="alert" className="m-0 text-sm text-error">
-          {BACKGROUND_REMOVAL_ERROR}
-        </p>
+        <p className="m-0 text-sm text-error">{BACKGROUND_REMOVAL_ERROR}</p>
         <div className="flex flex-wrap justify-center gap-sm">
           <Button type="button" size="sm" variant="brand" onClick={onRetry}>
             Erneut versuchen
@@ -128,10 +128,7 @@ function PhotoStage({
         onError={onUploadError}
       />
       {uploadError ? (
-        <p
-          role="alert"
-          className="m-0 mt-xs rounded-md bg-background/90 px-sm py-xs text-sm text-error"
-        >
+        <p className="m-0 mt-xs rounded-md bg-background/90 px-sm py-xs text-sm text-error">
           {uploadError}
         </p>
       ) : null}

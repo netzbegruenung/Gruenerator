@@ -56,7 +56,24 @@ export function StoryShell({ children }: { children: ReactNode }) {
   );
 }
 
-/** Loading, empty and error states share one calm screen. */
+/**
+ * While the story loads: the bare surface, no visible text. The data is
+ * usually there within a blink, and a title that flashes up and vanishes
+ * reads as a glitch. Screen readers still hear that it is loading.
+ */
+export function StoryLoading() {
+  return (
+    <StoryShell>
+      <main className="wr-message" data-surface="ink" aria-busy="true">
+        <p className="sr-only" role="status">
+          Wrapped lädt …
+        </p>
+      </main>
+    </StoryShell>
+  );
+}
+
+/** Empty and error states share one calm screen. */
 export function StoryMessage({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <StoryShell>

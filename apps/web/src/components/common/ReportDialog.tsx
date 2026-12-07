@@ -10,6 +10,7 @@ import {
   DialogTitle,
   Textarea,
   toast,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useId, useRef, useState } from 'react';
 
@@ -83,6 +84,7 @@ function ReportForm({
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error ?? '', 'assertive');
 
   const submit = async () => {
     if (!reason || busy) return;
@@ -145,11 +147,7 @@ function ReportForm({
         placeholder="Anmerkung (optional)"
         aria-label="Anmerkung (optional)"
       />
-      {error ? (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400 m-0">
-          {error}
-        </p>
-      ) : null}
+      {error ? <p className="text-sm text-red-600 dark:text-red-400 m-0">{error}</p> : null}
       <DialogFooter>
         <button
           type="button"

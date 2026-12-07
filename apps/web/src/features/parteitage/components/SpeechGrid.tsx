@@ -1,5 +1,5 @@
 import { type ConventionSpeechPublic, type SeatType } from '@gruenerator/contracts';
-import { Button } from '@gruenerator/ui';
+import { Button, useAnnouncement } from '@gruenerator/ui';
 import { useId, useMemo } from 'react';
 import { HiCheck, HiChevronDown, HiMagnifyingGlass } from 'react-icons/hi2';
 import { Link } from 'react-router-dom';
@@ -123,6 +123,7 @@ export function SpeechFilterBar({
     () => filterSpeeches(speeches, { ...value, stats }).length,
     [speeches, value, stats]
   );
+  useAnnouncement(count === 1 ? '1 Rede' : `${count} Reden`, 'polite');
   const toolbarActive = value.search !== '' || value.day || value.kv || value.seatType;
   const set = (patch: Partial<SpeechToolbarFilters>) => onChange({ ...value, ...patch });
 
@@ -203,7 +204,7 @@ export function SpeechFilterBar({
         </SelectField>
       </div>
       <GalleryCountRow
-        count={<span aria-live="polite">{count === 1 ? '1 Rede' : `${count} Reden`}</span>}
+        count={<span>{count === 1 ? '1 Rede' : `${count} Reden`}</span>}
         onReset={
           toolbarActive || statsActive
             ? () => {

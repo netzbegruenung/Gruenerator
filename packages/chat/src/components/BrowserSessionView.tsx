@@ -1,3 +1,4 @@
+import { useAnnouncement } from '@gruenerator/ui';
 import { Loader2 } from 'lucide-react';
 import { useId } from 'react';
 
@@ -22,6 +23,15 @@ export function BrowserSessionView({ artifact }: { artifact: BrowserSessionArtif
   const { steps, screenshots, status, summary, startUrl } = artifact;
   const stepsHeadingId = useId();
   const screenshotsHeadingId = useId();
+
+  const statusMessage = [
+    status === 'running' && steps.length > 0 ? 'Der Browser-Agent arbeitet …' : '',
+    status === 'failed' ? 'Nicht abgeschlossen' : '',
+    status !== 'running' && summary ? summary : '',
+  ]
+    .filter(Boolean)
+    .join('. ');
+  useAnnouncement(statusMessage, 'polite');
 
   const latest = steps.at(-1) ?? null;
   const latestScreen = [...steps].reverse().find((s) => s.imageUrl !== '') ?? null;
@@ -52,7 +62,7 @@ export function BrowserSessionView({ artifact }: { artifact: BrowserSessionArtif
         )}
       </ComputerUse>
 
-      <div role="status" className="mt-3 text-sm">
+      <div className="mt-3 text-sm">
         {status === 'running' && steps.length > 0 && (
           <p className="flex items-center gap-2 text-foreground-muted">
             <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden />

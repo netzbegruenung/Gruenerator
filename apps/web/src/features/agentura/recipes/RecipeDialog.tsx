@@ -12,6 +12,7 @@ import {
   DialogContent,
   DialogTitle,
   toast,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
@@ -146,6 +147,7 @@ function DialogBody({
     // bearbeitetes steht schon drin.
     projectId: mode === 'create' ? projectId : null,
   });
+  useAnnouncement(editor.error ?? '', 'assertive');
   const titleId = editor.fieldIds.title;
   useEffect(() => {
     document.getElementById(titleId)?.focus();
@@ -167,11 +169,7 @@ function DialogBody({
   return (
     <>
       <div className="min-h-0 flex-1 overflow-y-auto px-lg pt-lg pb-lg">
-        {editor.error && (
-          <p role="alert" className="mb-md text-sm text-destructive">
-            {editor.error}
-          </p>
-        )}
+        {editor.error && <p className="mb-md text-sm text-destructive">{editor.error}</p>}
         <RecipeForm editor={editor} />
       </div>
       <div className="flex flex-wrap items-center gap-sm border-t border-grey-200 px-lg py-sm dark:border-grey-700">
