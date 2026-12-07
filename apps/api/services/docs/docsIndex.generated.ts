@@ -547,7 +547,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Der aktuelle Stand: teilweise konform",
     "anchor": "#der-aktuelle-stand-teilweise-konform",
     "category": "Basics",
-    "text": "Diagramme im Chat bieten ihre Werte zusätzlich als Tabelle an („Daten als Tabelle“). Im Untertitel-Werkzeug hat das Video eine deutsche Untertitelspur aus dem Transkript, die du im Player einschalten kannst. Ohne Transkript gibt es keine leere Spur. Alt-Text für Sharepics und Karussells im Chat: „Alt-Text vorschlagen“ erstellt einen Vorschlag aus Bild und Text, im Karussell für jede Folie einzeln. Du prüfst und änderst ihn, erst „Übernehmen“ macht ihn zum Alt-Text, den du zum Posten kopieren kannst."
+    "text": "Diagramme im Chat bieten ihre Werte zusätzlich als Tabelle an („Daten als Tabelle“). Im Untertitel-Werkzeug hat das Video eine deutsche Untertitelspur aus dem Transkript, die du im Player einschalten kannst, ebenso nach dem Export eines Reels und auf den Seiten geteilter Videos und Medien, sofern das Video im Untertitel-Werkzeug entstanden ist. Ohne Transkript gibt es keine leere Spur; die geteilte Seite sagt dann, dass keine Untertitelspur vorliegt. Alt-Text für Sharepics und Karussells im Chat: „Alt-Text vorschlagen“ erstellt einen Vorschlag aus Bild und Text, im Karussell für jede Folie einzeln. Du prüfst und änderst ihn, erst „Übernehmen“ macht ihn zum Alt-Text, den du zum Posten kopieren kannst. Der übernommene Text wird mit dem Chat gespeichert, steht nach dem Neuladen wieder da und ist der Alternativtext des Bildes im Chat; eine Änderung am Bild verwirft ihn. PDF-Exporte aus Chat, Dokumenten, Briefen und Explainables sind getaggt: mit Strukturbaum, Sprache und Titel (gemessen an einer Beispieldatei mit pdf.js). Die Reisekostenabrechnung trägt eine einfache Struktur: jede Seite ist ein Absatz, jeder angehängte Beleg eine Abbildung mit seinem Namen als Alternativtext."
+  },
+  {
+    "url": "/docs/basics/barrierefreiheit",
+    "pageTitle": "Barrierefreiheit",
+    "heading": "Der aktuelle Stand: teilweise konform",
+    "anchor": "#der-aktuelle-stand-teilweise-konform",
+    "category": "Basics",
+    "text": "Gegen PDF/UA geprüft (etwa mit veraPDF) ist keiner dieser Exporte. PowerPoint-Export einer Präsentation: Bilder tragen ihren Alternativtext, auch das große Bild einer Bildfolie."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -627,7 +635,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was noch nicht erfüllt ist",
     "anchor": "#was-noch-nicht-erfüllt-ist",
     "category": "Basics",
-    "text": "Dezember 2026 besteht jede Seite und jeder Zustand der automatischen Prüfung (184 Prüfungen, hell und dunkel, einschließlich der Editoren für Dokumente, Tabellen und Präsentationen) ohne Kontrast-Ausnahme: dunkelgrüne und graue Schrift hat in beiden Farbmodi einen eigenen Farbwert, und Knöpfe in Primärgrün tragen im dunklen Modus wieder lesbare weiße Schrift. Halbtransparente Standardschrift unter 75 % Deckkraft, die auf Weiß oder Sand unter 4,5:1 fiel (bei 70 % auf Sand 4,33:1), ist durch die gedämpfte Schriftfarbe ersetzt (26 Stellen, darunter Einstellungen, Suche, Werkzeug-Karten im Chat und Reiter); ein Wächter lässt sie nicht wieder herein. Nicht gemessen sind Seiten außerhalb dieser Prüfung, halbtransparente weiße und grüne Schrift und ein früher gemeldetes Blau-auf-Blau-Paar im Bereich Projekte (im Quelltext nicht wiedergefunden). Rahmen und Symbole außerhalb der gemeinsamen Bedienelemente (Checkbox, Schalter, Schieberegler, Eingabefeld) sind nicht systematisch gemessen. Geteilte Videos haben keine Untertitelspur. Auf den Seiten geteilter Videos und Medien und nach dem Export eines Reels fehlt das Transkript, aus dem eine Spur entstehen könnte."
+    "text": "Dezember 2026 besteht jede Seite und jeder Zustand der automatischen Prüfung (184 Prüfungen, hell und dunkel, einschließlich der Editoren für Dokumente, Tabellen und Präsentationen) ohne Kontrast-Ausnahme: dunkelgrüne und graue Schrift hat in beiden Farbmodi einen eigenen Farbwert, und Knöpfe in Primärgrün tragen im dunklen Modus wieder lesbare weiße Schrift. Halbtransparente Standardschrift unter 75 % Deckkraft, die auf Weiß oder Sand unter 4,5:1 fiel (bei 70 % auf Sand 4,33:1), ist durch die gedämpfte Schriftfarbe ersetzt (26 Stellen, darunter Einstellungen, Suche, Werkzeug-Karten im Chat und Reiter); ein Wächter lässt sie nicht wieder herein. Nicht gemessen sind Seiten außerhalb dieser Prüfung, halbtransparente weiße und grüne Schrift und ein früher gemeldetes Blau-auf-Blau-Paar im Bereich Projekte (im Quelltext nicht wiedergefunden). Rahmen und Symbole außerhalb der gemeinsamen Bedienelemente (Checkbox, Schalter, Schieberegler, Eingabefeld) sind nicht systematisch gemessen. Geteilte Videos, die nicht im Untertitel-Werkzeug entstanden sind, haben keine Untertitelspur."
+  },
+  {
+    "url": "/docs/basics/barrierefreiheit",
+    "pageTitle": "Barrierefreiheit",
+    "heading": "Was noch nicht erfüllt ist",
+    "anchor": "#was-noch-nicht-erfüllt-ist",
+    "category": "Basics",
+    "text": "Die Spur kommt aus dem gespeicherten Transkript des Projekts; wird das Projekt nach dem Teilen geändert, kann sie vom eingebrannten Text abweichen. Nicht jeder Export ist barrierefrei. Der PDF-Editor exportiert ohne Tags, auch wenn das Original getaggt war: Seiten werden neu zusammengesetzt, Formulare und Schwärzungen flach gemacht. PDF- und PowerPoint-Exporte aus dem Canvas-Editor (Druck, Folien, Whiteboard) haben nach dem Quelltext keine Tags und keine Alternativtexte; gemessen ist das nicht. Im PowerPoint-Export einer Präsentation sind Folientitel normale Textfelder statt Titelplatzhalter, und das Logo der Titelfolie hat keinen Alternativtext. Im Word-Export des Dokument-Editors bekommt ein Bild nur dann einen Alternativtext, wenn es eine Bildunterschrift hat. Der Gruenerator Video Editor (/studio/videoeditor) ist eine eingebettete Anwendung eines externen Anbieters. Seine Bedienung (Zeitleiste, Vorschau, Tastatur) haben wir nicht geprüft und können sie nicht selbst verbessern; wir geben dafür keine Konformität an. Barrierefrei bedienbar ist der Weg über Simple Reel (/studio/video), der auch die Untertitelspur erzeugt."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
