@@ -81,6 +81,7 @@ export const conventionSpeeches = pgTable(
     area: text('area').$type<ConventionArea>().notNull(),
     contested: boolean('contested').notNull(),
     elected: boolean('elected'),
+    elected_place: integer('elected_place'),
     result_percent: numeric('result_percent'),
     delivered_by: text('delivered_by'),
     topic: text('topic').notNull(),

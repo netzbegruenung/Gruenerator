@@ -82,6 +82,7 @@ export function toPublicSpeech(
     area: s.area,
     contested: s.contested,
     elected: s.elected,
+    electedPlace: s.elected_place,
     resultPercent: s.result_percent === null ? null : Number(s.result_percent),
     deliveredBy: s.delivered_by,
     topic: s.topic,

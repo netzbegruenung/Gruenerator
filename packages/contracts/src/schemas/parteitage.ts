@@ -205,6 +205,12 @@ const speechCoreShape = {
   area: conventionAreaSchema,
   contested: z.boolean(),
   elected: z.boolean().nullable(),
+  /**
+   * Platz auf der beschlossenen Liste, wenn er vom Bewerbungsplatz abweicht
+   * (wer einen Wahlgang verlor und später gewählt wurde). Null: nicht auf der
+   * Liste oder gleich `listPlace`. Fehlt in Manifesten vor 12/2026.
+   */
+  electedPlace: z.number().int().nullable().default(null),
   resultPercent: z.number().nullable(),
   deliveredBy: z.string().nullable(),
   topic: z.string(),
@@ -285,6 +291,8 @@ export type ConventionDetail = z.infer<typeof conventionDetailSchema>;
 
 export const conventionSpeechDetailSchema = conventionSpeechPublicSchema.extend({
   transcript: z.string(),
+  /** Wort-Zeitstempel für das an das Video gekoppelte Transkript. Fehlt bei älteren Servern. */
+  words: z.array(subtitleWordSchema).default([]),
 });
 export type ConventionSpeechDetail = z.infer<typeof conventionSpeechDetailSchema>;
 
