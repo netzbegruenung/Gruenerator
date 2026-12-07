@@ -124,6 +124,24 @@ describe('SharepicArtifactPanel', () => {
     ).toBeInTheDocument();
   });
 
+  it('keeps an alt text confirmed on an older version off the head image', async () => {
+    generateSlideAltTexts.mockResolvedValue({ status: 200, body: { altTexts: ['Version zwei'] } });
+    Object.assign(sharepicState, { headVersion: 3, viewVersion: 2, showStepper: true });
+    useSharepicLiveStore.getState().setActiveVariant(base);
+    render(<SharepicArtifactPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Alt-Text vorschlagen' }));
+    await screen.findByRole('textbox', { name: 'Alt-Text' });
+    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    expect(screen.getByRole('img', { name: 'Version zwei' })).toBeInTheDocument();
+
+    // Back to the head: its image is a different one, the text must not follow.
+    Object.assign(sharepicState, { viewVersion: null });
+    // Re-render through the store, as a live update would.
+    act(() => useSharepicLiveStore.getState().setActiveVariant({ ...base }));
+    expect(screen.getByRole('img', { name: 'Zitat-Sharepic' })).toBeInTheDocument();
+  });
+
   it('shows the shared header with download and studio actions, no mode pill or dialog', () => {
     useSharepicLiveStore.getState().setActiveVariant(base);
     render(<SharepicArtifactPanel />);
