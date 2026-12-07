@@ -19,6 +19,7 @@ import { ActivityIndicator, View, Text, Pressable, StyleSheet, Alert } from 'rea
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDrawerStore } from '../../hooks/useDrawerStore';
+import { useStudioTools } from '../../hooks/useStudioTools';
 import { useTheme } from '../../hooks/useTheme';
 import { useSettingsSheetStore } from '../../stores/settingsSheetStore';
 import { useToolFavoritesStore } from '../../stores/toolFavoritesStore';
@@ -30,7 +31,7 @@ import { drawerOpenMode, threadRoute, type CurrentRoute } from '../../utils/thre
 import { ProfileAvatar } from '../common';
 import { MeshSurface } from '../common/MeshSurface';
 import { MenuIcon } from '../icons/WebMirrorIcons';
-import { STUDIO_TOOLS, type ToolDef } from '../tools/toolsConfig';
+import { type ToolDef } from '../tools/toolsConfig';
 
 import { asThreadMenuId, buildThreadMenuActions } from './menuActions';
 import { MenuActionSheet } from './MenuActionSheet';
@@ -402,16 +403,15 @@ export const ThreadListDrawer = memo(function ThreadListDrawer({ theme: themePro
   const activeThreadId = useAuiState((s) => s.threadListItem.id);
   const isLoadingThreads = useAuiState((s) => s.threads.isLoading);
   const favouriteIds = useToolFavoritesStore((s) => s.favorites);
+  const studioTools = useStudioTools();
   // The starred Studio tools, in the order they were starred. The top-level
   // tools are tiles on Arbeiten, not entries here.
   // A star on `sharepic` or `ki-bildgenerierung` finds no tool any more: both
   // are made in the chat now.
   const tools = useMemo(() => {
     const rank = (t: ToolDef) => favouriteIds.indexOf(t.id);
-    return STUDIO_TOOLS.filter((t) => favouriteIds.includes(t.id)).sort(
-      (a, b) => rank(a) - rank(b)
-    );
-  }, [favouriteIds]);
+    return studioTools.filter((t) => favouriteIds.includes(t.id)).sort((a, b) => rank(a) - rank(b));
+  }, [favouriteIds, studioTools]);
 
   const handleNavigate = useCallback(
     (path: AppRoute) => {
