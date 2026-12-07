@@ -1,20 +1,15 @@
 import { sharepicVorlageThumbPath } from '@gruenerator/contracts';
 import { cn } from '@gruenerator/ui';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { HiPlay } from 'react-icons/hi2';
 import { PiFilmSlate, PiMusicNotes, PiTextT } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
-import { DASH_CARD } from '../../../components/dashboard/dashboardStyles';
 import { usePopularVorlagen } from '../../vorlagen/hooks/usePopularVorlagen';
 
 import { SECTION_LINK } from './arbeitenGrid';
 import { ArbeitenSection } from './ArbeitenSections';
-
-import { getToolTheme } from '@/config/toolTheme';
-
-const HEADING = 'm-0 text-xl font-bold leading-tight text-foreground-heading md:text-2xl';
-const SUB = 'm-0 mt-1.5 text-base text-(--dash-mg-sub)';
+import { PromoCard } from './PromoCard';
 
 /** The Network Information API (Chromium only; Safari and Firefox leave it out). */
 type NetworkInfo = { saveData?: boolean; effectiveType?: string };
@@ -193,51 +188,6 @@ function VorlagenFan() {
           )}
         </span>
       ))}
-    </div>
-  );
-}
-
-/** One promotion card: the picture on a tinted stage on top, then heading and line. */
-function PromoCard({
-  title,
-  badge,
-  text,
-  picture,
-  theme,
-}: {
-  title: string;
-  badge?: string;
-  text: string;
-  picture: ReactNode;
-  /** `toolTheme` key for the stage's tint. */
-  theme: string;
-}) {
-  return (
-    <div
-      className={cn(
-        'flex h-full flex-col overflow-hidden rounded-2xl md:rounded-[20px]',
-        DASH_CARD
-      )}
-    >
-      <div
-        className={cn(
-          'flex h-56 items-center justify-center overflow-hidden px-6',
-          getToolTheme(theme)?.tile
-        )}
-      >
-        {picture}
-      </div>
-      <div className="flex flex-1 flex-col p-6">
-        <h3 className={cn(HEADING, 'flex flex-wrap items-center gap-2')}>
-          {title}
-          {badge && (
-            <span className="rounded-full bg-primary-600 px-2 py-0.5 text-xs leading-tight font-bold text-white">
-              {badge}
-            </span>
-          )}
-        </h3>
-        <p className={SUB}>{text}</p>
-      </div>
     </div>
   );
 }
