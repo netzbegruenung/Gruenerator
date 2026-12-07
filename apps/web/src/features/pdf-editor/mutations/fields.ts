@@ -65,13 +65,22 @@ export function confirmAllFields(ydoc: Y.Doc): void {
   }, PDF_LOCAL_ORIGIN);
 }
 
-/** Moves a field's box; the person has placed it, so it counts as confirmed. */
-export function moveFieldBox(ydoc: Y.Doc, fieldId: string, box: PdfBox): void {
+/**
+ * Moves a field's box. A drag places the field in one gesture, so by default it counts as
+ * confirmed. Typed values come one at a time (`confirm: false`): confirming after the first
+ * would move the field to another list group mid-edit and take the focus with it.
+ */
+export function moveFieldBox(
+  ydoc: Y.Doc,
+  fieldId: string,
+  box: PdfBox,
+  { confirm = true }: { confirm?: boolean } = {}
+): void {
   const field = findField(ydoc, fieldId);
   if (!field) return;
   ydoc.transact(() => {
     field.set('box', { x: box.x, y: box.y, w: box.w, h: box.h });
-    writeState(ydoc, fieldId, { confirmed: true });
+    if (confirm) writeState(ydoc, fieldId, { confirmed: true });
   }, PDF_LOCAL_ORIGIN);
 }
 

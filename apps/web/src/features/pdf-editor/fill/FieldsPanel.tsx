@@ -1,11 +1,19 @@
-import { type PdfFieldDef, type PdfFieldState } from '@gruenerator/contracts';
+import { type PdfBox, type PdfFieldDef, type PdfFieldState } from '@gruenerator/contracts';
 import { PDF_LOCAL_ORIGIN } from '@gruenerator/contracts/pdf-editor-ydoc';
 import { Button } from '@gruenerator/ui';
 import { useMemo, useState } from 'react';
 
-import { confirmAllFields, confirmField, setFieldValue, setSignature } from '../mutations/fields';
+import { GeometryInput } from '../GeometryInput';
+import {
+  confirmAllFields,
+  confirmField,
+  moveFieldBox,
+  setFieldValue,
+  setSignature,
+} from '../mutations/fields';
 import { type SidebarPanelProps } from '../sidebarPanels';
 
+import { MIN_FIELD_SIZE } from './FieldOverlay';
 import {
   fieldStatus,
   nextField,
@@ -97,6 +105,49 @@ function FieldInput({
         />
       );
   }
+}
+
+/**
+ * Lage und Größe eines selbst gesetzten Felds ohne Ziehen (WCAG 2.5.7): schreibt über
+ * dieselbe `moveFieldBox`, die auch Ziehen und Pfeiltasten auf der Seite nutzen.
+ */
+function FieldGeometry({ def, onBox }: { def: PdfFieldDef; onBox: (box: PdfBox) => void }) {
+  const { box } = def;
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer">Position und Größe</summary>
+      <div className="flex flex-col gap-xs pt-xs">
+        <GeometryInput
+          label="X"
+          min={null}
+          disabled={false}
+          value={box.x}
+          onCommit={(x) => onBox({ ...box, x })}
+        />
+        <GeometryInput
+          label="Y"
+          min={null}
+          disabled={false}
+          value={box.y}
+          onCommit={(y) => onBox({ ...box, y })}
+        />
+        <GeometryInput
+          label="Breite"
+          min={MIN_FIELD_SIZE}
+          disabled={false}
+          value={box.w}
+          onCommit={(w) => onBox({ ...box, w })}
+        />
+        <GeometryInput
+          label="Höhe"
+          min={MIN_FIELD_SIZE}
+          disabled={false}
+          value={box.h}
+          onCommit={(h) => onBox({ ...box, h })}
+        />
+      </div>
+    </details>
+  );
 }
 
 export function FieldsPanel({ documentId, ydoc, edits, readOnly }: SidebarPanelProps) {
@@ -232,6 +283,12 @@ export function FieldsPanel({ documentId, ydoc, edits, readOnly }: SidebarPanelP
                       Auf der Seite zeigen
                     </Button>
                   </div>
+                  {def.origin === 'anchor' && !readOnly && (
+                    <FieldGeometry
+                      def={def}
+                      onBox={(box) => moveFieldBox(ydoc, def.id, box, { confirm: false })}
+                    />
+                  )}
                 </li>
               ))}
             </ul>
