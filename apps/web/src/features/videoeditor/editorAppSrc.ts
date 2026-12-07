@@ -2,7 +2,7 @@ export const VIDEO_EDITOR_APP_PATH = '/videoeditor/app/';
 
 /**
  * The editor app's URL. Only known parameters go through: `parteitagRede`
- * opens a party-conference speech, `ki` (project id) and `v` (version) open a
+ * opens a party-conference speech (`ab`: at that second), `ki` (project id) and `v` (version) open a
  * KI-Schnitt as the editor's own project instead of the free one, and
  * `untertitel` (subtitler project id) opens a subtitled video with its
  * captions („Bearbeiten“ in Untertitel). `projekt`
@@ -11,7 +11,7 @@ export const VIDEO_EDITOR_APP_PATH = '/videoeditor/app/';
 export function editorAppSrc(search: string, projectSlug: string | null): string {
   const from = new URLSearchParams(search);
   const to = new URLSearchParams();
-  for (const key of ['parteitagRede', 'ki', 'v', 'untertitel']) {
+  for (const key of ['parteitagRede', 'ab', 'ki', 'v', 'untertitel']) {
     const value = from.get(key);
     if (value) to.set(key, value);
   }
