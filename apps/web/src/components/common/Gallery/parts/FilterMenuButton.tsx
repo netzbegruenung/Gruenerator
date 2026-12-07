@@ -46,7 +46,8 @@ export function FilterMenuButton({
         <Button
           variant="ghost"
           size="icon"
-          aria-label={label}
+          // The dot below only shows the state; the name carries it for everyone else.
+          aria-label={active ? `${label}, Filter aktiv` : label}
           title={label}
           className={cn(
             'relative touch-target',

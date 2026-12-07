@@ -232,6 +232,16 @@ function ChartTooltipContent({
 
 const ChartLegend = RechartsPrimitive.Legend;
 
+/**
+ * Dash pattern per line series (WCAG 1.4.1): colour alone must not be what tells
+ * two lines apart. The first series stays solid; the legend draws the same dash.
+ */
+const SERIES_DASHES = [undefined, '6 3', '2 3', '9 3 2 3'] as const;
+
+function seriesDash(index: number): string | undefined {
+  return SERIES_DASHES[index % SERIES_DASHES.length];
+}
+
 function ChartLegendContent({
   className,
   hideIcon = false,
@@ -272,6 +282,20 @@ function ChartLegendContent({
             >
               {itemConfig?.icon && !hideIcon ? (
                 <itemConfig.icon />
+              ) : item.type === 'line' ? (
+                <svg width="18" height="8" aria-hidden="true" className="shrink-0">
+                  <line
+                    x1="0"
+                    y1="4"
+                    x2="18"
+                    y2="4"
+                    stroke={item.color}
+                    strokeWidth="2"
+                    strokeDasharray={
+                      (item.payload as { strokeDasharray?: string } | undefined)?.strokeDasharray
+                    }
+                  />
+                </svg>
               ) : (
                 <div
                   className="h-2 w-2 shrink-0 rounded-[2px]"
@@ -315,6 +339,7 @@ function getPayloadConfigFromPayload(config: ChartConfig, payload: unknown, key:
 }
 
 export {
+  seriesDash,
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
