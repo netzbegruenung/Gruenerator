@@ -227,7 +227,6 @@ export default function ParteitagPage() {
                 seatType: null,
                 topic: null,
                 day: null,
-                outcome: null,
                 kreis: null,
               })
             }
