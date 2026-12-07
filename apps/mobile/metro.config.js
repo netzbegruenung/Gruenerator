@@ -71,6 +71,8 @@ const mathjaxCjsImports = {
   '#default-font/*': '@mathjax/mathjax-tex-font/cjs/*',
 };
 
+const IONICONS_WRAPPER = path.resolve(projectRoot, 'components/icons/Ionicons.tsx');
+
 // Custom resolver for various edge cases
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   // Dedupe React to a single physical copy for the whole bundle.
@@ -94,6 +96,16 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
       moduleName,
       platform
     );
+  }
+
+  // Every Ionicons import in the app gets the decorative-by-default wrapper
+  // (components/icons/Ionicons.tsx). The wrapper itself imports the real package,
+  // so requests from that file go through untouched.
+  if (
+    moduleName === '@react-native-vector-icons/ionicons' &&
+    context.originModulePath !== IONICONS_WRAPPER
+  ) {
+    return { type: 'sourceFile', filePath: IONICONS_WRAPPER };
   }
 
   // Dedupe @tanstack/react-query (+ query-core) to a single physical copy, for
