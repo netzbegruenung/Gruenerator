@@ -38,6 +38,7 @@ import * as Y from 'yjs';
 import {
   FIXTURE_BOARD_ID,
   KARTEN,
+  OFFICE_EDITOREN,
   boardState,
   installApiFixtures,
 } from './fixtures/apiFixtures.js';
@@ -201,6 +202,21 @@ const KNOWN_VIOLATIONS: Record<string, string[]> = {
   // u. a.) misst `Barrierefreiheit: Board mit Karten` weiter unten, mit einem
   // Hocuspocus-Ersatz über `page.routeWebSocket()`. Die Komponententests
   // (`kanban.vitest.tsx`, `list.vitest.tsx`) bleiben die Gegenprobe.
+
+  // Der Tabellen-Editor (gemessen in `Barrierefreiheit: Office-Editoren`). Jede
+  // Stelle liegt im DOM von Univer (`univer-…`-Klassen, `data-u-comp`), keine in
+  // unserer Hülle: Popover-Auslöser als `<div>` mit `aria-expanded`, eine
+  // erfundene Rolle `track`, der Knopf „Blatt hinzufügen" ohne Namen, das
+  // Namensfeld (`A1`) ohne Label, 16-px-Ziele an „… Mehr" und am Zoom-Regler.
+  // Ob wir Univer patchen oder eine gleichwertige Alternative anbieten, ist
+  // die Entscheidung aus #6270.
+  '/office/33333333-3333-4333-8333-333333333333': [
+    'aria-allowed-attr',
+    'aria-roles',
+    'button-name',
+    'label',
+    'target-size',
+  ],
 };
 
 /**
@@ -1117,8 +1133,14 @@ leere Auswahl prüfen und null Verstöße melden.`
             violations.map((v) => ({
               rule: v.id,
               impact: v.impact,
-              stellen: v.nodes.map((n) => n.target.join(' ')).slice(0, 5),
-              messwerte: v.nodes[0]?.failureSummary?.replace(/\s+/g, ' ').slice(0, 300),
+              stellen: v.nodes
+                .map(
+                  (n) =>
+                    n.html.slice(0, 220) +
+                    ' || ' +
+                    (n.failureSummary ?? '').replace(/\s+/g, ' ').slice(0, 200)
+                )
+                .slice(0, 8),
             }))
           ).toEqual([]);
         });
@@ -1253,6 +1275,64 @@ test.describe('Barrierefreiheit: Board mit Karten', () => {
           }))
         ).toEqual([]);
       });
+    });
+  }
+});
+
+/**
+ * Die Editoren unter `/office/:id`. Ohne Collab-Server standen sie auf
+ * „Verbinde mit Server …“; derselbe Hocuspocus-Ersatz wie beim Board liefert
+ * ein leeres Dokument, und jeder Editor legt seinen Grundzustand selbst an
+ * (leere Seite, `Tabelle1`, Starterfolien). Vor axe wird zugesichert, dass die
+ * Bearbeitungsfläche da ist — sonst misst die Lane den Ladebildschirm.
+ */
+const EDITOR_BEREIT: Record<string, (page: Page) => ReturnType<Page['locator']>> = {
+  blank: (page) => page.locator('[contenteditable="true"]').first(),
+  sheets: (page) => page.getByText('Tabelle1').first(),
+  presentations: (page) => page.getByRole('button', { name: 'Präsentieren' }),
+};
+
+test.describe('Barrierefreiheit: Office-Editoren', () => {
+  test.beforeAll(() => {
+    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
+  });
+
+  for (const theme of THEMES) {
+    test.describe(modusName(theme), () => {
+      test.use({ colorScheme: theme });
+
+      for (const dokument of OFFICE_EDITOREN) {
+        test(`${dokument.title} (${dokument.document_subtype}) hat keine WCAG-2.2-AA-Verstöße`, async ({
+          page,
+        }) => {
+          await hocuspocusErsatz(page, new Y.Doc());
+          await gotoAuthenticated(page, theme, `/office/${dokument.id}`);
+
+          const bereit = EDITOR_BEREIT[dokument.document_subtype];
+          if (!bereit)
+            throw new Error(`Kein Bereitschaftszeichen für ${dokument.document_subtype}`);
+          await expect(
+            bereit(page),
+            `${dokument.title}: der Editor ist nicht erschienen — axe würde den Ladezustand messen.`
+          ).toBeVisible({ timeout: 20_000 });
+          await expect(page.getByText(/Verbinde mit Server|wird geladen/)).toHaveCount(0);
+          await expect(page.getByText('Lesezugriff')).toHaveCount(0);
+          await page.waitForTimeout(500);
+
+          const builder = wcagAxe(page);
+          const known = bekannteAusnahmen(theme, `/office/${dokument.id}`);
+          if (known.length) builder.disableRules(known);
+
+          const { violations } = await builder.analyze();
+          expect(
+            violations.map((v) => ({
+              rule: v.id,
+              stellen: v.nodes.map((n) => n.target.join(' ')).slice(0, 5),
+              messwerte: v.nodes[0]?.failureSummary?.replace(/\s+/g, ' ').slice(0, 300),
+            }))
+          ).toEqual([]);
+        });
+      }
     });
   }
 });

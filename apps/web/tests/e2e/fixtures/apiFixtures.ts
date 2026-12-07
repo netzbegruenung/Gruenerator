@@ -109,6 +109,28 @@ const officeResponse = {
   hasMore: false,
 } satisfies OfficeResponse;
 
+/**
+ * Die drei Editoren unter `/office/:id` (Text, Tabelle, Präsentation), wie
+ * `CollabDocRoute` sie über `/api/docs/resolve/:id` auflöst. `can_edit`, damit
+ * die Lane die Bearbeitungsleisten misst und nicht die Lesezugriff-Ansicht.
+ * Den Inhalt liefert der Hocuspocus-Ersatz in `a11y.spec.ts`.
+ */
+export const OFFICE_EDITOREN = officeResponse.items
+  .filter((item) => item.document_subtype !== 'boards')
+  .map((item) => ({
+    id: item.id,
+    title: item.title,
+    document_subtype: item.document_subtype,
+    created_by: NUTZER_ID,
+    permissions: { [NUTZER_ID]: { level: 'owner', granted_at: ZEITPUNKT } },
+    is_public: false,
+    is_deleted: false,
+    created_at: ZEITPUNKT,
+    updated_at: ZEITPUNKT,
+    content: '',
+    can_edit: true,
+  }));
+
 /** `/papierkorb`: echte Zeilen statt Leerzustand, drei Arten (`trashListResponseSchema`). */
 const trashResponse = {
   items: (
@@ -577,6 +599,13 @@ export async function installApiFixtures(page: Page): Promise<void> {
     await page.route(
       (url) => url.pathname === pfad,
       (route) => json(route, antwort)
+    );
+  }
+
+  for (const dokument of OFFICE_EDITOREN) {
+    await page.route(
+      (url) => url.pathname === `/api/docs/resolve/${dokument.id}`,
+      (route) => json(route, dokument)
     );
   }
 
