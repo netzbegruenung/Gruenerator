@@ -1131,7 +1131,7 @@ const BearerConnectDialog = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-lg py-sm rounded-xl font-medium text-sm cursor-pointer bg-primary-600 text-white hover:bg-primary-600 transition-colors border-none"
+              className="px-lg py-sm rounded-xl font-medium text-sm cursor-pointer bg-primary-600 text-white hover:bg-primary-600/90 transition-colors border-none"
             >
               Fertig
             </button>
@@ -1144,7 +1144,7 @@ const BearerConnectDialog = ({
                 type="button"
                 onClick={() => void connect()}
                 disabled={busy || !token.trim()}
-                className="inline-flex items-center gap-2 px-lg py-sm rounded-xl font-medium text-sm cursor-pointer bg-primary-600 text-white hover:bg-primary-600 transition-colors border-none disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-lg py-sm rounded-xl font-medium text-sm cursor-pointer bg-primary-600 text-white hover:bg-primary-600/90 transition-colors border-none disabled:opacity-50"
               >
                 {busy && (
                   <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
