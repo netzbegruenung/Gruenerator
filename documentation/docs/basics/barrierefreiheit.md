@@ -48,7 +48,8 @@ Behoben und nachgemessen sind unter anderem:
 - **Die Mobil-App ist nicht auf einem Gerät geprüft.** Die Namen der Bedienelemente sind gesetzt, aber Kontrast, Reihenfolge beim Durchtippen und die tatsächlichen Ansagen von VoiceOver und TalkBack sind ungeprüft.
 - **Der Sharepic- und Canvas-Editor zeigt seine Fläche nur als Bild.** Die Fläche ist gezeichnet; ein Screenreader bekommt den Inhalt über die Ebenen-Liste und die Kurzbeschreibung der Seite, nicht aus den Pixeln. Wie ein Motiv aussieht, Farben und Anordnung eingeschlossen, sagen sie nicht.
 - **Im Tabellen-Editor ist das Zellraster selbst nicht geprüft.** Die Bedienleisten bestehen die automatische Prüfung; ob das gezeichnete Raster Zellinhalt und Position einem Screenreader ansagt, ist noch nicht durchgegangen.
-- **Ohne Ziehen geht noch nicht alles.** Ohne Ersatzweg sind: das Enddatum einer Karte in der Zeitleiste der Boards, die Größe von Formularfeldern im PDF-Editor (ihre Lage nur mit den Pfeiltasten), die Reihenfolge der Tabs in der Desktop-App sowie die Lage von Person und Stickern im Profilbild- und im Abzeichen-Editor (nur mit den Pfeiltasten).
+- **Ohne Ziehen geht noch nicht alles.** Ohne Ersatzweg sind: die Größe von Formularfeldern im PDF-Editor (ihre Lage nur mit den Pfeiltasten) sowie die Lage von Person und Stickern im Profilbild- und im Abzeichen-Editor (nur mit den Pfeiltasten).
+- **Die Zeitleiste der Boards kennt kein Enddatum.** Ein Balken lässt sich am rechten Ende ziehen, die neue Länge wird aber nicht gespeichert; das Startdatum steht in der Karte und lässt sich dort ohne Ziehen setzen.
 - **Alternativtexte gibt es im Editor für das fertige Bild, nicht je Seite.** Bei mehrseitigen Entwürfen gilt ein Text für das Ganze.
 - **Nicht gemessen wurden bisher:** die veröffentlichten Kandidat:innen-Seiten, die Desktop-App und diese Dokumentationsseite selbst.
 
@@ -68,6 +69,8 @@ Hellen und dunklen Modus stellst du unter **Einstellungen → Allgemein** ein; d
 Der Grünerator ist weitgehend mit der Tastatur bedienbar, aber nicht überall: Die Fläche des Sharepic- und Canvas-Editors ist ein gezeichnetes Bild, und freies Positionieren mit der Maus hat dort nur Ersatzwege (siehe unten). Mit **Tab** wanderst du vorwärts durch die Bedienelemente, mit **Umschalt+Tab** zurück, **Enter** und **Leertaste** lösen aus, **Escape** schließt Dialoge.
 
 In Listen mit vielen gleichartigen Einträgen — etwa den Segmenten im Untertitel-Werkzeug — wechseln die **Pfeiltasten** innerhalb der Liste; Tab führt aus der Liste heraus.
+
+In der Tab-Leiste der Desktop-App wechseln **Pfeil links/rechts**, **Pos1** und **Ende** zwischen den offenen Tabs, **Enter** öffnet den Tab, **Strg+Umschalt+Pfeil** verschiebt ihn. Mit der Maus geht das Verschieben auch ohne Ziehen, über das Kontextmenü des Tabs (Rechtsklick). Geprüft ist das bisher im automatischen Test, noch nicht in der Desktop-App selbst.
 
 ## Sharepic- und Canvas-Editor
 
