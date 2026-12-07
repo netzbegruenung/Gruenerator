@@ -28,7 +28,7 @@ export const prefetch = (queryClient: QueryClient) => {
 };
 
 const FIELD =
-  'w-full rounded-md border border-grey-500 bg-input-bg p-sm text-sm text-foreground placeholder:text-grey-400 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:border-grey-600';
+  'w-full rounded-md border border-grey-500 bg-input-bg p-sm text-sm text-foreground placeholder:text-grey-400 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:border-grey-500';
 const LABEL = 'text-xs font-medium text-grey-600 dark:text-grey-300';
 
 const EMPTY: LetterheadInput = {

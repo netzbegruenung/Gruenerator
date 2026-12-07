@@ -203,7 +203,7 @@ export default function MemoryImportDialog({
     (selected.length > preview.remaining.entries || selectedChars > preview.remaining.chars);
 
   const textareaClass =
-    'w-full resize-y rounded-md border border-grey-500 bg-input-bg p-sm text-sm text-foreground placeholder:text-grey-400 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:border-grey-600';
+    'w-full resize-y rounded-md border border-grey-500 bg-input-bg p-sm text-sm text-foreground placeholder:text-grey-400 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:border-grey-500';
 
   return (
     <Dialog
