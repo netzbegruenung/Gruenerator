@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { type ConventionSpeechManifest } from '@gruenerator/contracts';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -111,7 +112,7 @@ function speech(place: number, reel: string, poster: string) {
     files: {
       reel: fakeFile(`reel-${place}-${reel}.mp4`, `reel-${reel}`),
       poster: fakeFile(`poster-${place}-${poster}.jpg`, `poster-${poster}`),
-    },
+    } as ConventionSpeechManifest['files'],
   };
 }
 
