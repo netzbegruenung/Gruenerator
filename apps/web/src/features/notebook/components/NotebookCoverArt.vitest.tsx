@@ -18,6 +18,14 @@ describe('NotebookCoverArt', () => {
     expect(screen.getByText('von Jamie Grün')).toBeInTheDocument();
   });
 
+  it('sets the subtitle dark: it sits on the pale end of the gradient, white is under 3:1 there', () => {
+    render(<NotebookCoverArt title="Titel" subtitle="von Jamie Grün" />);
+
+    // jsdom normalises the colour to rgb(); #3a0f24 is 6.4:1 on #c095a8, the
+    // darkest colour behind the subtitle (white is 2.6:1 there).
+    expect(screen.getByText('von Jamie Grün').style.color).toBe('rgb(58, 15, 36)');
+  });
+
   it('omits the subtitle line when none is given', () => {
     const { container } = render(<NotebookCoverArt title="Nur Titel" />);
 

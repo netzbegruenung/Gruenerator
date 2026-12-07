@@ -44,7 +44,7 @@ export function Transcript({ entries, streamingText }: TranscriptProps) {
       ))}
 
       {streamingText && (
-        <div className="max-w-[80%] self-start rounded-lg bg-grey-100 dark:bg-grey-800 text-foreground px-md py-sm text-sm opacity-70">
+        <div className="max-w-[80%] self-start rounded-lg bg-grey-100 dark:bg-grey-800 text-foreground px-md py-sm text-sm opacity-80">
           {streamingText}
           <span className="ml-1 inline-block h-3 w-1 animate-pulse bg-foreground" />
         </div>

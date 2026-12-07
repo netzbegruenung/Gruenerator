@@ -96,7 +96,7 @@ export function RecipeForm({ editor }: RecipeFormProps) {
             autoComplete="off"
             aria-invalid={fieldErrors.title ? true : undefined}
             aria-describedby={fieldErrors.title ? ids.titleError : undefined}
-            className="min-w-0 flex-1 border-0 bg-transparent py-xxs text-xl font-bold text-foreground outline-none placeholder:text-foreground-muted/70"
+            className="min-w-0 flex-1 border-0 bg-transparent py-xxs text-xl font-bold text-foreground outline-none placeholder:text-foreground-muted"
           />
         </div>
         <FieldError id={ids.titleError} className={errorCls}>

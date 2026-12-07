@@ -247,7 +247,7 @@ const SharedMediaPage = () => {
         <div className="bg-background rounded-xl shadow-lg max-w-[500px] w-full overflow-hidden border border-grey-200 dark:border-grey-700">
           <div className="p-2xl text-center">
             <div className="size-12 border-4 border-grey-200 border-t-secondary-600 rounded-full animate-spin mx-auto mb-md" />
-            <p className="text-grey-400 m-0">Medium wird geladen...</p>
+            <p className="text-muted-foreground m-0">Medium wird geladen...</p>
           </div>
         </div>
       </div>
@@ -294,7 +294,7 @@ const SharedMediaPage = () => {
             <p className="text-grey-400 m-0">
               Das Medium wird gerade vorbereitet. Dies kann einige Minuten dauern.
             </p>
-            <p className="text-sm mt-md text-grey-400 opacity-70">
+            <p className="text-sm mt-md text-muted-foreground">
               Diese Seite aktualisiert sich automatisch.
             </p>
           </div>

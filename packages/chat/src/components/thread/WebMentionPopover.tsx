@@ -46,7 +46,7 @@ export function WebMentionPopover({ visible, onSelect, onDismiss }: WebMentionPo
           }
         }}
       >
-        <span className="text-xs font-semibold uppercase tracking-wider text-foreground-muted/70">
+        <span className="text-xs font-semibold uppercase tracking-wider text-foreground-muted">
           Link anhängen
         </span>
         <input

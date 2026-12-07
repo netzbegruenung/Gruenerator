@@ -118,6 +118,7 @@ const StickerCanvasPage = (): JSX.Element => {
               onClick={leave}
               aria-label="Zurück"
               title="Zurück"
+              // contrast-ok: icon on the editor menubar gradient, white/90 on its darkest stop (#00553B) is 7.5:1
               className="flex size-[34px] cursor-pointer items-center justify-center rounded-[10px] border-none bg-transparent text-white/90 transition-[background-color,color] duration-200 hover:bg-white/15 hover:text-white max-canvas-mobile:size-8"
             >
               <PiArrowLeft size={20} />
