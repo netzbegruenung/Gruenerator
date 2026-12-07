@@ -27,6 +27,7 @@ import {
   DialogTitle,
   UploadZone,
   toast,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useMutation } from '@tanstack/react-query';
 import { Copy, RefreshCw, Upload } from 'lucide-react';
@@ -118,6 +119,7 @@ export default function MemoryImportDialog({
   const [text, setText] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error ?? '', 'assertive');
 
   function reset() {
     setText('');
@@ -362,11 +364,7 @@ export default function MemoryImportDialog({
           </p>
         )}
 
-        {error && (
-          <p role="alert" className="m-0 text-sm text-red-700 dark:text-red-300">
-            {error}
-          </p>
-        )}
+        {error && <p className="m-0 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
         {preview && (
           <DialogFooter>

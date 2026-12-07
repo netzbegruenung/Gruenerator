@@ -24,7 +24,7 @@ import {
 } from '@gruenerator/contracts';
 import { getLandesverbandHubsByIds, landesverbandIdsForRoles } from '@gruenerator/shared/agents';
 import { landesverbandHubHref } from '@gruenerator/shared/marketplace';
-import { Button, Input, Switch, Textarea } from '@gruenerator/ui';
+import { Button, Input, Switch, Textarea, useAnnouncement } from '@gruenerator/ui';
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { FiBookOpen, FiChevronRight, FiFolder, FiLayers } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
@@ -68,9 +68,13 @@ const initials = (name: string) =>
     .map((part) => part[0]?.toUpperCase())
     .join('');
 
-function ErrorLine({ children }: { children: ReactNode }) {
+function ErrorLine({ children, announce = false }: { children: ReactNode; announce?: boolean }) {
+  useAnnouncement(announce && typeof children === 'string' ? children : '', 'assertive');
   return (
-    <p role="alert" className="m-0 py-2 text-sm text-red-700 dark:text-red-300">
+    <p
+      role={announce ? undefined : 'alert'}
+      className="m-0 py-2 text-sm text-red-700 dark:text-red-300"
+    >
       {children}
     </p>
   );
@@ -290,7 +294,7 @@ function SpokespeopleSection({ lvId, lvName }: { lvId: string; lvName: string })
           </div>
         </form>
       )}
-      {save.isError && <ErrorLine>Speichern hat nicht geklappt.</ErrorLine>}
+      {save.isError && <ErrorLine announce>Speichern hat nicht geklappt.</ErrorLine>}
     </SettingsSection>
   );
 }
@@ -358,7 +362,7 @@ function SituationSection({ lvId }: { lvId: string }) {
           onCheckedChange={(checked) => persist(checked)}
         />
       </SettingsRowLayout>
-      {save.isError && <ErrorLine>Speichern hat nicht geklappt.</ErrorLine>}
+      {save.isError && <ErrorLine announce>Speichern hat nicht geklappt.</ErrorLine>}
     </SettingsSection>
   );
 }
@@ -505,7 +509,7 @@ function SectionEditor({
           {LANDESVERBAND_RECIPE_SECTION_MAX.toLocaleString('de-DE')}
         </span>
       </div>
-      {save.isError && <ErrorLine>Speichern hat nicht geklappt.</ErrorLine>}
+      {save.isError && <ErrorLine announce>Speichern hat nicht geklappt.</ErrorLine>}
       {section.lvText !== null && section.defaultText && (
         <details className="text-xs">
           <summary className="cursor-pointer text-grey-600 dark:text-grey-400">
@@ -692,7 +696,7 @@ function RecipeRow({ lvId, skill }: { lvId: string; skill: LandesverbandSkillEnt
               {text.length} / {LANDESVERBAND_RECIPE_NOTE_MAX.toLocaleString('de-DE')}
             </span>
           </div>
-          {setNote.isError && <ErrorLine>Speichern hat nicht geklappt.</ErrorLine>}
+          {setNote.isError && <ErrorLine announce>Speichern hat nicht geklappt.</ErrorLine>}
         </form>
       )}
     </SettingsListRow>
@@ -841,7 +845,7 @@ function SharesSection({ lvId, lvName }: { lvId: string; lvName: string }) {
           </SettingsList>
         </div>
       )}
-      {toggle.isError && <ErrorLine>Das hat nicht geklappt.</ErrorLine>}
+      {toggle.isError && <ErrorLine announce>Das hat nicht geklappt.</ErrorLine>}
     </SettingsSection>
   );
 }

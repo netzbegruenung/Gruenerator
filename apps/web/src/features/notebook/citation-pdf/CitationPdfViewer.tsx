@@ -6,6 +6,7 @@ import {
   DialogDescription,
   DialogTitle,
   Skeleton,
+  useAnnouncement,
   useContainerWidth,
 } from '@gruenerator/ui';
 import { ArrowLeft, ExternalLink, Info, Maximize2, Minus, Plus } from 'lucide-react';
@@ -104,21 +105,18 @@ function MatchNotice({
   location: MarkLocation | undefined;
   onShowText: () => void;
 }) {
-  if (!location || location.status === 'found') return null;
   const text =
-    location.status === 'searching'
+    !location || location.status === 'found' || location.status === 'searching'
       ? null
       : location.status === 'page-only' && location.reason === 'no-text'
         ? `Gescannte Seite ${location.page}: Die Stelle lässt sich hier nicht markieren.`
         : location.status === 'page-only'
           ? `Stelle auf Seite ${location.page} nicht genau gefunden. Der Text der PDF weicht vom ausgelesenen Text ab.`
           : 'Stelle in der PDF nicht gefunden. Der Text der PDF weicht vom ausgelesenen Text ab.';
+  useAnnouncement(text ?? '', 'polite');
   if (!text) return null;
   return (
-    <div
-      role="status"
-      className="mx-4 my-3 flex items-start gap-2 rounded-lg border border-border bg-background px-3 py-2 text-[0.84rem] text-foreground"
-    >
+    <div className="mx-4 my-3 flex items-start gap-2 rounded-lg border border-border bg-background px-3 py-2 text-[0.84rem] text-foreground">
       <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-foreground-muted" />
       <span>
         {text}{' '}

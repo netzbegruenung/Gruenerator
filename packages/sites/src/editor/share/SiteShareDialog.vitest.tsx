@@ -73,9 +73,9 @@ describe('SiteShareDialog', () => {
     setup();
     const select = await screen.findByRole('combobox', { name: 'Rolle von Anna' });
     await userEvent.selectOptions(select, 'viewer');
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Mindestens eine Person muss Admin bleiben.'
-    );
+    expect(
+      await screen.findByText('Mindestens eine Person muss Admin bleiben.')
+    ).toBeInTheDocument();
   });
 
   it('hides the project section and asks nothing for a project site', async () => {

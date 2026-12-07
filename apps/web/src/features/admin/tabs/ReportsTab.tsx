@@ -3,7 +3,13 @@ import {
   type AdminReportGroup,
   type ContentReportStatus,
 } from '@gruenerator/contracts';
-import { ConfirmDialogProvider, Skeleton, toast, useConfirm } from '@gruenerator/ui';
+import {
+  ConfirmDialogProvider,
+  Skeleton,
+  toast,
+  useAnnouncement,
+  useConfirm,
+} from '@gruenerator/ui';
 import { useState } from 'react';
 
 import SegmentedControl from '../../settings/components/SegmentedControl';
@@ -35,6 +41,13 @@ function ReportsList() {
   const { data: stats } = useAdminReportStats();
   const resolve = useResolveReport();
   const confirm = useConfirm();
+
+  useAnnouncement(
+    reports && !isLoading && !isError
+      ? `${reports.length} ${reports.length === 1 ? 'Meldung' : 'Meldungen'}`
+      : '',
+    'polite'
+  );
 
   const handleAction = async (report: AdminReportGroup, action: AdminReportAction) => {
     if (action === 'remove') {
@@ -71,7 +84,7 @@ function ReportsList() {
           aria-label="Status der Meldungen"
         />
         {reports && !isLoading && !isError ? (
-          <span className="text-sm text-grey-600 dark:text-grey-400" aria-live="polite">
+          <span className="text-sm text-grey-600 dark:text-grey-400">
             {reports.length} {reports.length === 1 ? 'Meldung' : 'Meldungen'}
           </span>
         ) : null}

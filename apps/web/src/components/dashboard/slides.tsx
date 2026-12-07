@@ -1,4 +1,4 @@
-import { cn } from '@gruenerator/ui';
+import { cn, useAnnouncement } from '@gruenerator/ui';
 import {
   useCallback,
   useEffect,
@@ -182,11 +182,8 @@ export function SlideDots({
 
 /** Sagt eine von Hand gewählte Folie an (unsichtbar, `aria-live`). Leer, solange niemand gewechselt hat. */
 export function SlideStatus({ text }: { text: string | null }) {
-  return (
-    <span className="sr-only" aria-live="polite" aria-atomic="true">
-      {text ?? ''}
-    </span>
-  );
+  useAnnouncement(text ?? '');
+  return null;
 }
 
 export interface Slide {

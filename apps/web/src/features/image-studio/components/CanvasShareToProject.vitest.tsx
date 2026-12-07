@@ -85,6 +85,6 @@ describe('CanvasShareToProject', () => {
     );
     await user.selectOptions(screen.getByLabelText('Projekt'), 'g1');
     await user.click(screen.getByRole('button', { name: 'Posten' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('nur Admins');
+    expect(await screen.findByText(/nur Admins/)).toBeInTheDocument();
   });
 });

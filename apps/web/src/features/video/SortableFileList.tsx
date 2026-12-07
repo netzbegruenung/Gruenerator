@@ -15,7 +15,6 @@
  * (`aria-disabled`) so focus is never dropped, and removing a row moves focus
  * to the next row, or to `afterLastRemoved` when the list empties.
  */
-import { useRef, useState } from 'react';
 
 import {
   closestCenter,
@@ -35,9 +34,11 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Button } from '@gruenerator/ui';
-import { cn } from '@/utils/cn';
+import { Button, useAnnouncement } from '@gruenerator/ui';
 import { ArrowDown, ArrowUp, Film, GripVertical, Image, Music, Trash2 } from 'lucide-react';
+import { useRef, useState } from 'react';
+
+import { cn } from '@/utils/cn';
 
 export interface PickedFile {
   id: string;
@@ -143,6 +144,7 @@ export function SortableFileList({
 }) {
   const listRef = useRef<HTMLOListElement>(null);
   const [status, setStatus] = useState('');
+  useAnnouncement(status);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
@@ -218,9 +220,6 @@ export function SortableFileList({
           ))}
         </ol>
       </SortableContext>
-      <p role="status" className="sr-only">
-        {status}
-      </p>
     </DndContext>
   );
 }

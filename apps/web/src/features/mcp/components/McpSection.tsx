@@ -16,6 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
   Switch,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { memo, type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
@@ -281,6 +282,7 @@ const McpAddForm = memo(
     const [setupUrl, setSetupUrl] = useState<string | null>(null);
     const [serverId, setServerId] = useState<string | null>(null);
     const [detection, setDetection] = useState<AuthDetection>({ status: 'idle' });
+    useAnnouncement(detection.status === 'running' ? 'Wird geprüft …' : '', 'polite');
     // Only the URL is asked first; the rest opens once there is an address.
     const [revealed, setRevealed] = useState(false);
     // The choice stays folded behind „Ändern" while the probe's answer stands.
@@ -506,7 +508,7 @@ const McpAddForm = memo(
                   <span className="text-xs font-medium text-grey-600 dark:text-grey-400">
                     Anmeldung
                   </span>
-                  <div aria-live="polite">
+                  <div>
                     {detection.status === 'running' ? (
                       <p className="m-0 inline-flex items-center gap-2 text-sm text-grey-600 dark:text-grey-400">
                         <FiLoader

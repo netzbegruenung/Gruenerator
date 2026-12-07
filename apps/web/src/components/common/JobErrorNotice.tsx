@@ -1,5 +1,5 @@
 import { type JobErrorCode } from '@gruenerator/contracts';
-import { Button } from '@gruenerator/ui';
+import { Button, useAnnouncement } from '@gruenerator/ui';
 import { MdErrorOutline } from 'react-icons/md';
 
 import { cn } from '../../utils/cn';
@@ -41,6 +41,7 @@ export function JobErrorNotice({
   onDismiss,
   className,
 }: JobErrorNoticeProps): React.ReactElement | null {
+  useAnnouncement(message ?? '', 'assertive');
   if (!message) return null;
 
   const hint = code ? HINTS[code] : null;
@@ -52,7 +53,6 @@ export function JobErrorNotice({
         'flex flex-col gap-sm rounded-lg border border-red-600 bg-red-50 p-md text-red-700 dark:bg-grey-800 dark:text-red-400',
         className
       )}
-      role="alert"
     >
       <div className="flex items-start gap-sm">
         <MdErrorOutline className="mt-0.5 size-5 shrink-0" aria-hidden />

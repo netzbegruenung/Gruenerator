@@ -1,5 +1,5 @@
 import { type SiteGenerationStep } from '@gruenerator/contracts';
-import { Button } from '@gruenerator/ui';
+import { Button, useAnnouncement } from '@gruenerator/ui';
 
 import { SITE_GENERATION_STEP_LABELS } from '../../generation/stepLabels';
 
@@ -24,6 +24,7 @@ export function GenerationProgress({ message, steps, current, onCancel }: Genera
   const progress = currentIndex >= 0 ? currentIndex + 0.5 : 0;
   const percent = steps.length > 0 ? Math.round((100 * progress) / steps.length) : 0;
   const currentLabel = current ? SITE_GENERATION_STEP_LABELS[current] : '';
+  useAnnouncement(currentLabel);
 
   return (
     <section
@@ -35,9 +36,6 @@ export function GenerationProgress({ message, steps, current, onCancel }: Genera
       <h2 id="generation-progress-title" className="text-lg font-medium text-foreground mb-2">
         {message}
       </h2>
-      <p role="status" className="sr-only">
-        {currentLabel}
-      </p>
       {steps.length > 0 && (
         <>
           <ol className="mt-4 mb-4 list-none p-0 text-left text-sm">

@@ -9,7 +9,7 @@
  */
 import { requestDailyBriefingNow, requestThreadListReload } from '@gruenerator/chat';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
-import { Button, Switch } from '@gruenerator/ui';
+import { Button, Switch, useAnnouncement } from '@gruenerator/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -55,6 +55,8 @@ export default function BriefingSetting() {
     onError: () => setError('Das Tagesbriefing konnte nicht neu erzeugt werden.'),
   });
 
+  useAnnouncement(error ?? '', 'assertive');
+
   if (!userId) return null;
 
   return (
@@ -68,11 +70,7 @@ export default function BriefingSetting() {
         />
       </SettingsRow>
 
-      {error && (
-        <p role="alert" className="m-0 py-2 text-sm text-red-700 dark:text-red-300">
-          {error}
-        </p>
-      )}
+      {error && <p className="m-0 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
       {import.meta.env.VITE_E2E_AUTH_BYPASS === 'true' && (
         <div className="flex flex-wrap gap-sm py-3">
