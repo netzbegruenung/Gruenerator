@@ -7,7 +7,7 @@ import {
   type RenderBenchmarkWorkers,
 } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
-import { Button, Label } from '@gruenerator/ui';
+import { Button, Label, useAnnouncement } from '@gruenerator/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 
@@ -147,6 +147,7 @@ function LastRun({ job }: { job: RenderBenchmarkJob }) {
 export default function RenderBenchmarkView() {
   const { data, isLoading, error } = useBenchmarks();
   const start = useStartBenchmark();
+  useAnnouncement(start.error?.message ?? '', 'assertive');
   const [duration, setDuration] = useState<RenderBenchmarkDuration>(15);
   const [workers, setWorkers] = useState<RenderBenchmarkWorkers>('auto');
   const durationId = useId();
@@ -214,9 +215,7 @@ export default function RenderBenchmarkView() {
               </Button>
             </div>
             {start.error && (
-              <p role="alert" className="m-0 text-sm text-red-700 dark:text-red-300">
-                {start.error.message}
-              </p>
+              <p className="m-0 text-sm text-red-700 dark:text-red-300">{start.error.message}</p>
             )}
             {active && <Progress job={active} />}
           </div>
