@@ -15,7 +15,7 @@ import { captureAuthIssue } from '../lib/observability/captureAuthIssue';
 import { sessionDebug } from '../lib/sessionDebug';
 import { sessionUserToProfile } from '../lib/sessionUserToProfile';
 import { useAuthStore, type User } from '../stores/authStore';
-import { getDevBypassUserId } from '../utils/devBypassUser';
+import { getDevBypassAdmin, getDevBypassUserId } from '../utils/devBypassUser';
 
 /**
  * Hit Better Auth's native session endpoint and adapt the response to the
@@ -396,6 +396,7 @@ const buildE2EBypassAuthData = (): AuthData => {
       locale: 'de-DE',
       default_startpage: 'chat',
       start_layout: 'combined',
+      is_admin: getDevBypassAdmin(),
       feedback_button: 'text',
       reduce_motion: false,
       reduce_transparency: false,
