@@ -98,7 +98,7 @@ const SearchBar = ({
             'flex items-center justify-center transition-opacity duration-200 disabled:cursor-not-allowed',
             isComposer
               ? cn(
-                  'm-2 size-8 rounded-full bg-primary text-white hover:bg-primary/90',
+                  'm-2 size-8 rounded-full bg-primary-600 text-white hover:bg-primary-600/90',
                   'disabled:opacity-30'
                 )
               : cn(

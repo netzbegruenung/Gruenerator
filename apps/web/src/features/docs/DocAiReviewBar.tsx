@@ -53,12 +53,15 @@ export function DocAiReviewBar({
       <span className="flex items-center gap-1.5 text-sm font-semibold text-grey-800 dark:text-grey-200">
         {isStreaming ? (
           <>
-            <PiSpinner size={16} className="animate-spin text-secondary-600" />
+            <PiSpinner
+              size={16}
+              className="animate-spin text-secondary-600 dark:text-secondary-400"
+            />
             KI schreibt …
           </>
         ) : (
           <>
-            <PiSparkle size={16} className="text-secondary-600" />
+            <PiSparkle size={16} className="text-secondary-600 dark:text-secondary-400" />
             KI-Vorschlag
           </>
         )}
