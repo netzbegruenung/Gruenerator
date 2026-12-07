@@ -11,10 +11,12 @@ export const VIDEO_EDITOR_APP_PATH = '/videoeditor/app/';
 export function editorAppSrc(search: string, projectSlug: string | null): string {
   const from = new URLSearchParams(search);
   const to = new URLSearchParams();
-  for (const key of ['parteitagRede', 'ab', 'ki', 'v', 'untertitel']) {
+  for (const key of ['parteitagRede', 'ki', 'v', 'untertitel']) {
     const value = from.get(key);
     if (value) to.set(key, value);
   }
+  const ab = Number(from.get('ab') ?? '');
+  if (from.get('parteitagRede') && Number.isFinite(ab) && ab > 0) to.set('ab', String(ab));
   if (projectSlug) to.set('projekt', projectSlug);
   const query = to.toString();
   return query ? `${VIDEO_EDITOR_APP_PATH}?${query}` : VIDEO_EDITOR_APP_PATH;

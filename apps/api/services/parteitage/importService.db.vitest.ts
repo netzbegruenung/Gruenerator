@@ -278,6 +278,40 @@ describe.skipIf(!url)('importConvention (postgres)', () => {
     expect((await pool.query('SELECT id FROM convention_speeches')).rows[0].id).toBe(speechId);
   });
 
+  it('a re-import that only adds variants updates the speech and keeps its media', async () => {
+    const m1 = manifest([speech(1, 'a', 'a')]);
+    await svc.importConvention({
+      manifest: m1,
+      uploads: uploadsFor(m1),
+      password: null,
+      adminUserId: admin,
+    });
+    const base = speech(1, 'a', 'a');
+    const m2 = manifest([
+      {
+        ...base,
+        files: {
+          ...base.files,
+          posterSmall: fakeFile('posters-small-1.jpg', 'poster-small-a'),
+          preview: fakeFile('previews-1.mp4', 'preview-a'),
+        },
+      },
+    ]);
+    const r = await svc.importConvention({
+      manifest: m2,
+      uploads: uploadsFor(m2),
+      password: null,
+      adminUserId: admin,
+    });
+    expect(r).toMatchObject({ speeches: { added: 0, updated: 1 }, filesRemoved: 0 });
+    const row = (
+      await pool.query('SELECT poster_small_media_id, preview_media_id FROM convention_speeches')
+    ).rows[0];
+    expect(row.poster_small_media_id).not.toBeNull();
+    expect(row.preview_media_id).not.toBeNull();
+    expect((await pool.query('SELECT 1 FROM system_media')).rowCount).toBe(4);
+  });
+
   it('stores poster and preview variants and drops them when a re-import has none', async () => {
     const base = speech(1, 'a', 'a');
     const withVariants = {

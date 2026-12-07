@@ -65,7 +65,10 @@ function SpeechDetailBody({ speech }: { speech: ConventionSpeechPublic }) {
   const keywords = speechKeywords(speech.analysis.signatur);
   // Where the video stood when the menu opened: the editor starts there.
   const [editorStart, setEditorStart] = useState(0);
-  const editorAb = editorStart >= 1 ? `&ab=${Math.round(editorStart * 10) / 10}` : '';
+  const editorAb =
+    Number.isFinite(editorStart) && editorStart >= 1
+      ? `&ab=${Math.round(editorStart * 10) / 10}`
+      : '';
 
   const seek = (seconds: number) => {
     const video = videoRef.current;

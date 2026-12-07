@@ -95,22 +95,24 @@ export function SpeechFilterBar({
   onResetStats,
 }: SpeechFilterBarProps) {
   const searchId = useId();
+  const visible = useMemo(
+    () => filterSpeeches(speeches, { ...value, stats }),
+    [speeches, value, stats]
+  );
+  // Only days the grid shows: a button for a filtered-out day would have no heading to jump to.
   const days = useMemo(
     () =>
-      [...new Map(speeches.map((s) => [s.day, s.dayLabel])).entries()].sort((a, b) =>
+      [...new Map(visible.map((s) => [s.day, s.dayLabel])).entries()].sort((a, b) =>
         a[0].localeCompare(b[0])
       ),
-    [speeches]
+    [visible]
   );
   const kvs = useMemo(
     () => [...new Set(speeches.map((s) => s.kv))].sort((a, b) => a.localeCompare(b, 'de')),
     [speeches]
   );
   const statsActive = Object.values(stats).some((v) => v !== null);
-  const count = useMemo(
-    () => filterSpeeches(speeches, { ...value, stats }).length,
-    [speeches, value, stats]
-  );
+  const count = visible.length;
   useAnnouncement(count === 1 ? '1 Rede' : `${count} Reden`, 'polite');
   const moreActive = (value.kv ? 1 : 0) + (value.seatType ? 1 : 0);
   const toolbarActive = value.search !== '' || moreActive > 0;

@@ -380,6 +380,10 @@ describe('ParteitagPage', () => {
       expect(scroll.mock.contexts[0]).toHaveAttribute('id', 'parteitag-tag-2026-11-15');
       expect(screen.getByText(/Anna Muster/)).toBeInTheDocument();
       expect(screen.getByText(/Ben Muster/)).toBeInTheDocument();
+      await user.type(screen.getByLabelText('Reden durchsuchen'), 'Ben');
+      const nav = screen.getByRole('navigation', { name: 'Zu einem Tag springen' });
+      expect(within(nav).queryByRole('button', { name: 'Samstag' })).toBeNull();
+      expect(within(nav).getByRole('button', { name: 'Sonntag' })).toBeInTheDocument();
     });
 
     it('uses the small poster and the preview reel when present', async () => {
