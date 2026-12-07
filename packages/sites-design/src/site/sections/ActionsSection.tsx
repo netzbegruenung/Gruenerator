@@ -73,7 +73,7 @@ export function ActionsSection({
                     slot="tile"
                     field={itemField(block, action.id, 'imageUrl')}
                     focus={action.imageFocus}
-                    className="site:absolute site:inset-0 site:-z-10 site:after:absolute site:after:inset-0 site:after:bg-[rgb(0_0_0/0.3)] site:motion-safe:[&_img]:transition-transform site:motion-safe:[&_img]:duration-500 site:motion-safe:group-has-[a:hover]/tile:[&_img]:scale-105"
+                    className="site:absolute site:inset-0 site:-z-10 site:after:absolute site:after:inset-0 site:after:bg-[rgb(0_0_0/0.45)] site:motion-safe:[&_img]:transition-transform site:motion-safe:[&_img]:duration-500 site:motion-safe:group-has-[a:hover]/tile:[&_img]:scale-105"
                   />
                   <div className="site:flex site:size-full site:items-center site:justify-center site:p-5">
                     <p className="site:min-w-0 site:text-center site:font-display site:text-tile site:leading-[1.05] site:hyphens-auto site:break-words site:[text-shadow:0_1px_12px_rgb(0_0_0/0.35)]">
