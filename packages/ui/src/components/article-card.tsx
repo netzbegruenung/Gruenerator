@@ -51,7 +51,7 @@ function ArticleCard({ url, title, excerpt, source, publishedAt, className }: Ar
       </p>
 
       {excerpt && (
-        <p className="text-xs text-foreground/70 leading-relaxed m-0 line-clamp-2">{excerpt}</p>
+        <p className="text-xs text-muted-foreground leading-relaxed m-0 line-clamp-2">{excerpt}</p>
       )}
 
       {publishedAt && (
