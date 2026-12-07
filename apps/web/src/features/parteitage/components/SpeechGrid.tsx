@@ -3,6 +3,7 @@ import {
   groupSpeechesByDay,
   seatTypeOfPlace,
   speechDisplayPlace,
+  speechMatchesSearch,
   speechPersonName,
 } from '@gruenerator/shared/utils';
 import { Button, Popover, PopoverContent, PopoverTrigger, useAnnouncement } from '@gruenerator/ui';
@@ -33,10 +34,9 @@ export function filterSpeeches(
   speeches: ConventionSpeechPublic[],
   filters: SpeechFilters
 ): ConventionSpeechPublic[] {
-  const q = filters.search.trim().toLowerCase();
   const base = filters.stats ? applyFilters(speeches, filters.stats) : speeches;
   return base
-    .filter((s) => !q || `${speechPersonName(s)} ${s.kv}`.toLowerCase().includes(q))
+    .filter((s) => speechMatchesSearch(s, filters.search))
     .filter((s) => !filters.kv || s.kv === filters.kv)
     .filter((s) => !filters.seatType || displaySeatType(s) === filters.seatType);
 }

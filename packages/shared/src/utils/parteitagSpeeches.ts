@@ -34,6 +34,15 @@ export function speechPersonName(speech: Pick<ConventionSpeechPublic, 'firstName
   return `${speech.firstName} ${speech.lastName}`.trim();
 }
 
+/** Suche über Name und Kreisverband, ohne Groß- und Kleinschreibung. */
+export function speechMatchesSearch(
+  speech: Pick<ConventionSpeechPublic, 'firstName' | 'lastName' | 'kv'>,
+  search: string
+): boolean {
+  const q = search.trim().toLowerCase();
+  return !q || `${speechPersonName(speech)} ${speech.kv}`.toLowerCase().includes(q);
+}
+
 export function formatSpeechDuration(seconds: number): string {
   const total = Math.max(0, Math.round(seconds));
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;

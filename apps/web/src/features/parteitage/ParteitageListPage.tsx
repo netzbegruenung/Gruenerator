@@ -1,4 +1,5 @@
 import { useConventions } from '@gruenerator/shared/parteitage';
+import { formatDateRange } from '@gruenerator/shared/utils';
 import {
   HiCalendar,
   HiChevronRight,
@@ -11,8 +12,6 @@ import {
 import { Link } from 'react-router-dom';
 
 import { PageHero, PageShell } from '../../components/common/PageHero';
-
-import { formatDateRange } from './formatDateRange';
 
 import type { ConventionSummary } from '@gruenerator/contracts';
 import type { ReactNode } from 'react';
