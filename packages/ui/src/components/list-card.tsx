@@ -25,7 +25,7 @@ function ListCardIcon({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="list-card-icon"
-      className={cn('text-base text-secondary-600 shrink-0', className)}
+      className={cn('text-base text-secondary-600 dark:text-secondary-400 shrink-0', className)}
       {...props}
     />
   );

@@ -182,7 +182,7 @@ function AgentConvertVisual() {
         Agent
       </motion.span>
       <motion.span {...enter(200)}>
-        <HiArrowRight className="size-5 text-primary-700" />
+        <HiArrowRight className="size-5 text-primary-700 dark:text-primary-400" />
       </motion.span>
       <div className="flex flex-col gap-2">
         {[

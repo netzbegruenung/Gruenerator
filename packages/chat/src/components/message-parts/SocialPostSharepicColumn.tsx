@@ -126,7 +126,7 @@ function SharepicColumnContent({
         )}
         {imageBase64 && !isRendering && (
           <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-opacity group-hover/hero:bg-black/30 group-hover/hero:opacity-100">
-            <span className="flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-white shadow-lg">
+            <span className="flex items-center gap-1.5 rounded-full bg-primary-600 px-3 py-1.5 text-xs font-medium text-white shadow-lg">
               <ExternalLink className="h-3.5 w-3.5" />
               <span>Im Studio öffnen</span>
             </span>

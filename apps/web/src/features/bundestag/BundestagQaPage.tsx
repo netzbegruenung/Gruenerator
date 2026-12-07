@@ -87,7 +87,7 @@ function AnswerText({ text, known }: { text: string; known: Set<number> }) {
           type="button"
           onClick={() => jump(n)}
           aria-label={`Zu Beleg ${n} springen`}
-          className="mx-0.5 rounded-sm text-primary-600 underline focus-visible:outline-2 focus-visible:outline-primary-500"
+          className="mx-0.5 rounded-sm text-primary-600 dark:text-primary-400 underline focus-visible:outline-2 focus-visible:outline-primary-500"
         >
           [{n}]
         </button>
@@ -384,7 +384,7 @@ export function BundestagQaPage() {
                           href={c.pdfUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="ml-lg text-sm text-primary-600 underline focus-visible:outline-2 focus-visible:outline-primary-500"
+                          className="ml-lg text-sm text-primary-600 dark:text-primary-400 underline focus-visible:outline-2 focus-visible:outline-primary-500"
                         >
                           PDF öffnen<span className="sr-only"> ({c.ref}, neues Fenster)</span>
                         </a>
@@ -477,7 +477,7 @@ export function BundestagQaPage() {
                       href={c.pdfUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-sm text-primary-600 underline focus-visible:outline-2 focus-visible:outline-primary-500"
+                      className="text-sm text-primary-600 dark:text-primary-400 underline focus-visible:outline-2 focus-visible:outline-primary-500"
                     >
                       PDF öffnen<span className="sr-only"> (Beleg {c.n}, neues Fenster)</span>
                     </a>

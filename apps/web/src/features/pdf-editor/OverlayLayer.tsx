@@ -24,7 +24,7 @@ import './pdfItems.css';
 
 type Corner = 'nw' | 'ne' | 'sw' | 'se';
 const CORNERS: Corner[] = ['nw', 'ne', 'sw', 'se'];
-const MIN_SIZE = 6;
+export const MIN_SIZE = 6;
 const DRAG_THRESHOLD = 3;
 
 const imageUrls = new Map<string, Promise<string | null>>();

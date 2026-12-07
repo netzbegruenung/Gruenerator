@@ -358,6 +358,7 @@ const SharedMediaPage = () => {
         </button>
         <div className="shrink-0 flex items-center justify-center bg-background-alt">
           {isVideo ? (
+            // eslint-disable-next-line jsx-a11y/media-has-caption -- kein Transkript im Share-Payload, siehe #6269
             <video
               className="block max-h-[80vh] max-md:max-h-[50vh] max-md:w-full"
               controls
@@ -414,7 +415,7 @@ const SharedMediaPage = () => {
                   message={`Melde dich an, um ${words.dieses} herunterzuladen.`}
                 />
               ) : downloadSuccess ? (
-                <div className="flex items-center gap-sm p-md bg-background rounded-sm text-secondary-600 border border-grey-200 dark:border-grey-700">
+                <div className="flex items-center gap-sm p-md bg-background rounded-sm text-secondary-600 dark:text-secondary-400 border border-grey-200 dark:border-grey-700">
                   <svg
                     className="shrink-0"
                     width="24"
@@ -471,7 +472,7 @@ const SharedMediaPage = () => {
                   href={buildUrl(words.toolPath)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-secondary-600 underline"
+                  className="text-secondary-600 dark:text-secondary-400 underline"
                 >
                   Grünerator
                 </a>{' '}

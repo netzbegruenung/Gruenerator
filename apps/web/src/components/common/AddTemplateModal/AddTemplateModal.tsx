@@ -441,7 +441,7 @@ const AddTemplateModal = ({
           type="button"
           onClick={() => void generateDescription()}
           disabled={images.length === 0 || isDescribing}
-          className="absolute top-2 right-2 z-[2] flex items-center justify-center w-7 h-7 rounded-md text-primary-600 hover:bg-primary-600/10 disabled:opacity-40 disabled:hover:bg-transparent transition-colors cursor-pointer border-none bg-transparent"
+          className="absolute top-2 right-2 z-[2] flex items-center justify-center w-7 h-7 rounded-md text-primary-600 dark:text-primary-400 hover:bg-primary-600/10 disabled:opacity-40 disabled:hover:bg-transparent transition-colors cursor-pointer border-none bg-transparent"
           aria-label="Beschreibung mit KI generieren"
           title="Beschreibung aus Vorschaubild generieren"
         >
@@ -521,7 +521,7 @@ const AddTemplateModal = ({
                   className={cn(INPUT_CLASS, isValidTemplate && 'border-primary-500')}
                 />
                 {isLoadingPreview && (
-                  <span className="text-xs text-primary-600 flex items-center gap-xs">
+                  <span className="text-xs text-primary-600 dark:text-primary-400 flex items-center gap-xs">
                     <span className="inline-block w-3 h-3 border-2 border-primary-600 border-t-transparent rounded-full animate-spin" />
                     Vorschau wird geladen...
                   </span>

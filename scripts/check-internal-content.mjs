@@ -34,9 +34,6 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-// The full file list passed the 1 MiB default buffer at about 19,400 paths (12/2026).
-const GIT_LS_FILES_MAX_BUFFER = 64 * 1024 * 1024;
-
 const SKILLS_DIR = 'packages/shared/src/agents/skills';
 const AGENTS_DIR = 'packages/shared/src/agents/definitions';
 
@@ -50,7 +47,10 @@ const PRIVATE_PREFIXES = [
 ];
 
 // ── 1. Tracked files under a private prefix ─────────────────────────────────
-const tracked = execFileSync('git', ['ls-files'], { encoding: 'utf8', maxBuffer: GIT_LS_FILES_MAX_BUFFER }).split('\n').filter(Boolean);
+// The file list passed execFileSync's 1 MiB default in 12/2026 (ENOBUFS).
+const tracked = execFileSync('git', ['ls-files'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+  .split('\n')
+  .filter(Boolean);
 const leaked = tracked.filter((f) => PRIVATE_PREFIXES.some((p) => f.startsWith(p)));
 
 if (leaked.length > 0) {
@@ -117,7 +117,10 @@ if (nonEmptyRoles.length > 0) {
 const SHARE_TOKEN = String.raw`wolke\.netzbegruenung\.de/(index\.php/)?s/[A-Za-z0-9]{12,}`;
 let shareHits = '';
 try {
-  shareHits = execFileSync('git', ['grep', '-nE', SHARE_TOKEN], { encoding: 'utf8' });
+  shareHits = execFileSync('git', ['grep', '-nE', SHARE_TOKEN], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
 } catch (error) {
   if (error.status !== 1) throw error; // 1 = no match
 }

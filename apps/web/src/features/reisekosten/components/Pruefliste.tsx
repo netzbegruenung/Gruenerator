@@ -119,7 +119,7 @@ export function Pruefliste({ punkte, findings }: { punkte: PruefPunkt[]; finding
           {ok.map((p) => (
             <Row
               key={p.id}
-              icon={icon('text-primary-600', PiCheckCircleFill)}
+              icon={icon('text-primary-600 dark:text-primary-400', PiCheckCircleFill)}
               label={p.label}
               section={SECTION_OF_POSTEN[p.posten]}
             />
