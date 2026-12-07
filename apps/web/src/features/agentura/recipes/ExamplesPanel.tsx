@@ -16,7 +16,7 @@ import {
   EXAMPLE_SEPARATOR,
   splitExamples,
 } from '@gruenerator/shared/grueneratoren';
-import { Button, Textarea, toast, useConfirm } from '@gruenerator/ui';
+import { Button, FieldError, Textarea, toast, useAnnouncement, useConfirm } from '@gruenerator/ui';
 import { useId, useMemo, useRef, useState } from 'react';
 import { FiUpload } from 'react-icons/fi';
 
@@ -56,6 +56,8 @@ export function ExamplesPanel({
   const examplesFieldId = useId();
   const examplesStatusId = useId();
   const examplesHintId = useId();
+  const examplesErrorId = useId();
+  const analyzeErrorId = useId();
   const [isReadingFiles, setIsReadingFiles] = useState(false);
   // Warum die Analyse nicht lief — als Meldung neben dem Knopf statt als Toast.
   // Ein Toast ist nach Sekunden weg, und der Editor stellt seine Fehler ohnehin
@@ -175,6 +177,27 @@ export function ExamplesPanel({
   };
 
   const overLimit = tooManyExamples || tooManyChars;
+  const counter =
+    filledExamples.length > 0
+      ? `${filledExamples.length} ${filledExamples.length === 1 ? 'Beispiel' : 'Beispiele'} erkannt`
+      : '';
+  const limitError =
+    [
+      tooManyExamples && `Höchstens ${MAX_TEXT_FORM_EXAMPLES} Beispiele möglich.`,
+      tooManyChars &&
+        `${NUM(usedChars)} von ${NUM(MAX_TEXT_FORM_EXAMPLES_TOTAL_CHARS)} Zeichen, bitte kürzen.`,
+    ]
+      .filter(Boolean)
+      .join(' ') || null;
+  useAnnouncement(counter);
+  const describedBy = [
+    examplesHintId,
+    examplesStatusId,
+    limitError && examplesErrorId,
+    analyzeError && analyzeErrorId,
+  ]
+    .filter(Boolean)
+    .join(' ');
   return (
     <div className="flex flex-col gap-sm">
       {/* Keine sichtbare Überschrift: „Aus Beispielen lernen" steht schon darüber.
@@ -196,24 +219,15 @@ export function ExamplesPanel({
           'Füge zwei oder drei Texte ein, die so klingen sollen …\n\n---\n\nMehrere Texte mit --- trennen.'
         }
         rows={6}
-        aria-describedby={`${examplesHintId} ${examplesStatusId}`}
-        aria-invalid={overLimit ? true : undefined}
+        aria-describedby={describedBy}
+        aria-invalid={overLimit || analyzeError ? true : undefined}
       />
-      <p
-        id={examplesStatusId}
-        aria-live="polite"
-        className={
-          overLimit
-            ? 'm-0 min-h-4 text-xs text-destructive'
-            : 'm-0 min-h-4 text-xs text-foreground-muted'
-        }
-      >
-        {filledExamples.length > 0 &&
-          `${filledExamples.length} ${filledExamples.length === 1 ? 'Beispiel' : 'Beispiele'} erkannt`}
-        {tooManyExamples && ` — höchstens ${MAX_TEXT_FORM_EXAMPLES} möglich.`}
-        {tooManyChars &&
-          ` — ${NUM(usedChars)} von ${NUM(MAX_TEXT_FORM_EXAMPLES_TOTAL_CHARS)} Zeichen, bitte kürzen.`}
+      <p id={examplesStatusId} className="m-0 min-h-4 text-xs text-foreground-muted">
+        {counter}
       </p>
+      <FieldError id={examplesErrorId} className="m-0 text-xs text-destructive">
+        {limitError}
+      </FieldError>
 
       <div className="flex flex-wrap items-center gap-sm">
         <button
@@ -254,11 +268,9 @@ export function ExamplesPanel({
       {labelMissing && filledExamples.length > 0 && (
         <p className="m-0 text-xs text-foreground-muted">Gib dem Rezept oben einen Namen.</p>
       )}
-      {analyzeError && (
-        <p role="alert" className="m-0 text-sm text-destructive">
-          {analyzeError}
-        </p>
-      )}
+      <FieldError id={analyzeErrorId} className="m-0 text-sm text-destructive">
+        {analyzeError}
+      </FieldError>
     </div>
   );
 }

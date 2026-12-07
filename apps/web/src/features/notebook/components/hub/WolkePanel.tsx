@@ -8,6 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  FieldError,
   Input,
   toast,
   useConfirm,
@@ -178,6 +179,8 @@ export function WolkePanel({
       return next;
     });
 
+  const fieldError = duplicate ? 'Dieser Ordner ist bereits im Notebook.' : problem;
+
   return (
     <section aria-label="Wolke-Ordner" className="flex flex-col gap-md">
       <div className="flex flex-col gap-xs">
@@ -193,8 +196,8 @@ export function WolkePanel({
               if (e.key === 'Enter') void connect();
             }}
             placeholder="https://wolke.netzbegruenung.de/s/…"
-            aria-invalid={Boolean(problem) || duplicate}
-            aria-describedby="hub-wolke-hint"
+            aria-invalid={Boolean(fieldError)}
+            aria-describedby={fieldError ? 'hub-wolke-hint hub-wolke-error' : 'hub-wolke-hint'}
             className="h-9 min-w-0 flex-[1_1_15rem]"
           />
           <Button
@@ -206,18 +209,16 @@ export function WolkePanel({
             {connecting ? 'Wird gelesen…' : 'Hinzufügen'}
           </Button>
         </div>
-        <span
-          id="hub-wolke-hint"
-          className={cn(
-            'text-xs text-pretty',
-            problem || duplicate ? 'text-red-700 dark:text-red-400' : 'text-grey-500'
-          )}
-        >
-          {duplicate
-            ? 'Dieser Ordner ist bereits im Notebook.'
-            : (problem ??
-              'In der Wolke: Ordner (oder einzelne Datei) → Teilen → „Link kopieren". Die ersten Dateien werden sofort übernommen, der Rest erscheint unter „Neue Dateien".')}
+        <span id="hub-wolke-hint" className="text-xs text-pretty text-muted-foreground">
+          In der Wolke: Ordner (oder einzelne Datei) → Teilen → „Link kopieren“. Die ersten Dateien
+          werden sofort übernommen, der Rest erscheint unter „Neue Dateien“.
         </span>
+        <FieldError
+          id="hub-wolke-error"
+          className="m-0 text-xs text-pretty text-red-700 dark:text-red-400"
+        >
+          {fieldError}
+        </FieldError>
       </div>
 
       {isOwner && folders.length > 0 ? (

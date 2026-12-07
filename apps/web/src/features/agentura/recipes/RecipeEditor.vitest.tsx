@@ -624,7 +624,12 @@ describe('RecipeEditor', () => {
     });
     await user.click(screen.getByRole('button', { name: 'Anleitung erstellen' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('ohne Ergebnis');
+    // The error describes the examples field and is announced once (#6266).
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: /Beispiele/ })).toHaveAccessibleDescription(
+        expect.stringContaining('ohne Ergebnis')
+      )
+    );
     // Das Formular steht noch, die Anleitung ist unberührt.
     await user.click(screen.getByRole('button', { name: 'Zur Anleitung' }));
     expect(screen.getByLabelText('Anleitung')).toHaveValue('');
@@ -642,8 +647,12 @@ describe('RecipeEditor', () => {
     });
     await user.click(screen.getByRole('button', { name: 'Anleitung erstellen' }));
 
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Analyse fehlgeschlagen: Modell nicht erreichbar.');
+    // Visible next to the button and read with the field; FieldError announces it (#6266).
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: /Beispiele/ })).toHaveAccessibleDescription(
+        expect.stringContaining('Analyse fehlgeschlagen: Modell nicht erreichbar.')
+      )
+    );
   });
 
   it('ist frei von Verstößen gegen die Zugänglichkeit mit gelistetem Rezept', async () => {

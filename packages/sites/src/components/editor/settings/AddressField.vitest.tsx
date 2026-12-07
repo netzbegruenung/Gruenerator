@@ -52,6 +52,19 @@ describe('AddressField', () => {
     expect(check).toHaveBeenCalledWith({ query: { subdomain: 'anna' } });
   });
 
+  it('describes the field with the error and keeps no live region of its own', async () => {
+    check.mockResolvedValue({ status: 200, body: { available: false } });
+    const user = userEvent.setup();
+    render(<Harness />);
+    const field = screen.getByLabelText('Adresse');
+    await user.type(field, 'anna');
+    await screen.findByText('Diese Adresse ist bereits vergeben');
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    expect(field).toHaveAccessibleDescription('Diese Adresse ist bereits vergeben');
+    // Status and errors go through the app's announcer (#6266).
+    expect(document.querySelector('[role="status"], [aria-live]')).toBeNull();
+  });
+
   it('shows the free message and the host of public_origin', async () => {
     check.mockResolvedValue({ status: 200, body: { available: true } });
     const user = userEvent.setup();
