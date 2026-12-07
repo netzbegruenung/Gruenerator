@@ -32,7 +32,11 @@ export function SlideBodyEditor({ ydoc, slideId, onEditor }: SlideBodyEditorProp
     {
       extensions: [...slideBodyExtensions, Collaboration.configure({ fragment })],
       editorProps: {
-        attributes: { class: 'gruene-slide__body', 'data-placeholder': 'Inhalt …' },
+        attributes: {
+          class: 'gruene-slide__body',
+          'data-placeholder': 'Inhalt …',
+          'aria-label': 'Folieninhalt',
+        },
       },
       immediatelyRender: true,
     },
