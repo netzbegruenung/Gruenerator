@@ -1,4 +1,4 @@
-import { Badge, Input, Skeleton, Switch } from '@gruenerator/ui';
+import { Badge, Input, Skeleton, Switch, useAnnouncement } from '@gruenerator/ui';
 import { useId, useState } from 'react';
 
 import { AdminEmptyState, AdminPanel } from '../components/adminUi';
@@ -15,6 +15,11 @@ export default function AgentsTab() {
   const setHiddenMutation = useSetAgentHidden();
   const [query, setQuery] = useState('');
   const searchId = useId();
+
+  const countMessage = agents?.length
+    ? `${agents.filter((a) => !a.hidden).length} sichtbar · ${agents.filter((a) => a.hidden).length} ausgeblendet`
+    : '';
+  useAnnouncement(countMessage, 'polite');
 
   if (isLoading) {
     return (
@@ -52,7 +57,7 @@ export default function AgentsTab() {
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        <p className="m-0 text-sm text-grey-600 dark:text-grey-400" aria-live="polite">
+        <p className="m-0 text-sm text-grey-600 dark:text-grey-400">
           {agents.length - hiddenCount} sichtbar · {hiddenCount} ausgeblendet
         </p>
       </div>

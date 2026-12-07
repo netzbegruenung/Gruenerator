@@ -14,7 +14,7 @@ import {
   personInitials,
   useCreateGroupPost,
 } from '@gruenerator/shared/groups';
-import { Button, cn, Textarea } from '@gruenerator/ui';
+import { Button, cn, Textarea, useAnnouncement } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { type DragEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react';
@@ -218,6 +218,7 @@ export function GroupComposer({
       : createPost.isError
         ? uploadError(createPost.error)
         : null);
+  useAnnouncement(error ?? '', 'assertive');
   const avatar = (
     <span
       aria-hidden
@@ -391,9 +392,7 @@ export function GroupComposer({
           )}
 
           {error && (
-            <p role="alert" className="mx-md mb-xs mt-0 text-sm text-red-600 dark:text-red-400">
-              {error}
-            </p>
+            <p className="mx-md mb-xs mt-0 text-sm text-red-600 dark:text-red-400">{error}</p>
           )}
 
           <div className="flex flex-wrap items-center gap-xs border-t border-grey-100 px-sm py-sm dark:border-grey-800">

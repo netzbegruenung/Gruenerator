@@ -134,17 +134,15 @@ describe('EditPage', () => {
     const ydoc: Y.Doc = seededDoc({});
     hoisted.session.current = { state: 'ready', ydoc, provider: {}, save: 'saving' };
     renderAt();
-    expect(screen.getByRole('status')).toHaveTextContent('Wird gespeichert …');
+    expect(screen.getByText('Wird gespeichert …')).toBeInTheDocument();
     expect(unloadCancelled()).toBe(true);
 
     setSession({ state: 'ready', ydoc, provider: {}, save: 'saved' });
-    expect(screen.getByRole('status')).toHaveTextContent('Gespeichert');
+    expect(screen.getByText('Gespeichert')).toBeInTheDocument();
     expect(unloadCancelled()).toBe(false);
 
     setSession({ state: 'ready', ydoc, provider: {}, save: 'offline' });
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Offline – Änderungen bleiben auf diesem Gerät'
-    );
+    expect(screen.getByText('Offline – Änderungen bleiben auf diesem Gerät')).toBeInTheDocument();
     expect(unloadCancelled()).toBe(true);
   });
 

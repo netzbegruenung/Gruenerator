@@ -9,6 +9,7 @@ import { useCanvasEditorServices } from '@ggraphic/editor/host-react';
 import { Skeleton } from '@ggraphic/editor/internal/ui/skeleton';
 import { cn } from '@ggraphic/editor/internal/utils/cn';
 import { useAnnounce, type EditorTabSectionProps } from '@ggraphic/editor/shell';
+import { announce as announceError } from '@gruenerator/ui';
 import { useEffect, useState } from 'react';
 
 import { deckPages } from '../../collab/sharepicSource';
@@ -75,7 +76,7 @@ export function DesignSection({ pages, deck }: EditorTabSectionProps) {
     } catch {
       const text = 'Das Design ließ sich nicht ändern. Bitte versuche es noch einmal.';
       setStatus({ text, error: true });
-      announce(text);
+      announceError(text, 'assertive');
     } finally {
       setBusy(null);
     }
@@ -147,7 +148,6 @@ export function DesignSection({ pages, deck }: EditorTabSectionProps) {
       )}
       {status && (
         <p
-          role={status.error ? 'alert' : 'status'}
           className={cn(
             'm-0 text-[13px]',
             status.error ? 'text-[var(--editor-danger-fg)]' : 'text-foreground-muted'

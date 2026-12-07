@@ -10,6 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  useAnnouncement,
   useConfirm,
 } from '@gruenerator/ui';
 import { useState } from 'react';
@@ -47,6 +48,8 @@ function RecipeEditor({ mode, initialState, onCancel, projectId = null }: Recipe
   const editor = useRecipeEditor({ mode, initialState, projectId });
   const { form, mention, recipeId } = editor;
   const [shareOpen, setShareOpen] = useState(false);
+  useAnnouncement(editor.error ?? '', 'assertive');
+  useAnnouncement(editor.justSaved ? 'Gespeichert' : '', 'polite');
 
   const handleSave = async () => {
     const result = await editor.save();
@@ -92,20 +95,14 @@ function RecipeEditor({ mode, initialState, onCancel, projectId = null }: Recipe
       <div className="flex min-h-full flex-col px-md py-2xl">
         <div className="mx-auto my-auto w-full max-w-[640px]">
           <h1 className="sr-only">{mode === 'create' ? 'Neues Rezept' : 'Rezept bearbeiten'}</h1>
-          {editor.error && (
-            <p role="alert" className="mb-md text-sm text-destructive">
-              {editor.error}
-            </p>
-          )}
+          {editor.error && <p className="mb-md text-sm text-destructive">{editor.error}</p>}
           <RecipeForm editor={editor} />
 
           <footer className="sticky bottom-0 z-10 mt-lg flex flex-wrap items-center gap-sm border-t border-grey-200 bg-background py-sm pb-[max(var(--spacing-sm),env(safe-area-inset-bottom))] dark:border-grey-700">
             <RecipeCategoryChip value={form.category} onChange={(v) => editor.set('category', v)} />
             <div className="ml-auto flex items-center gap-xs">
               {editor.justSaved && (
-                <span role="status" className="text-sm text-foreground-muted">
-                  Gespeichert ✓
-                </span>
+                <span className="text-sm text-foreground-muted">Gespeichert ✓</span>
               )}
               {mode === 'edit' && (
                 <DropdownMenu>

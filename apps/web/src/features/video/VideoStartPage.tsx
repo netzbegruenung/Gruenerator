@@ -5,7 +5,7 @@
  * the upload itself runs on the page of that way, which receives the files as
  * router state (`VideoStartState`), order kept.
  */
-import { Button, UploadZone } from '@gruenerator/ui';
+import { Button, UploadZone, useAnnouncement } from '@gruenerator/ui';
 import { type KeyboardEvent, useRef, useState } from 'react';
 import { PiFilmSlate, PiMagicWand, PiSubtitles } from 'react-icons/pi';
 import { Link, useNavigate } from 'react-router-dom';
@@ -80,6 +80,7 @@ function VideoStart() {
   const [way, setWay] = useState<WayId>('untertitel');
   const [files, setFiles] = useState<PickedFile[]>([]);
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error ?? '', 'assertive');
   // KI-Schnitt is still behind the admin tool gate (adminToolsGate.tsx).
   const canSeeKiSchnitt = useCanSeeAdminTools();
   const ways = WAYS.filter((w) => w.id !== 'ki-schnitt' || canSeeKiSchnitt);
@@ -165,10 +166,7 @@ function VideoStart() {
       </div>
 
       {error && (
-        <div
-          role="alert"
-          className="flex w-full max-w-[600px] items-center justify-between gap-md rounded-lg border border-red-600 bg-red-50 p-md text-red-600 dark:bg-grey-800"
-        >
+        <div className="flex w-full max-w-[600px] items-center justify-between gap-md rounded-lg border border-red-600 bg-red-50 p-md text-red-600 dark:bg-grey-800">
           <span>{error}</span>
           <Button variant="outline" size="sm" onClick={() => setError(null)}>
             Schließen

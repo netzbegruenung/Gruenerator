@@ -5,7 +5,7 @@ import {
   type TableRepairResultStatus,
   type TableRepairSource,
 } from '@gruenerator/contracts';
-import { Button } from '@gruenerator/ui';
+import { Button, useAnnouncement } from '@gruenerator/ui';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -83,6 +83,7 @@ export default function TableRepairView() {
   const [repairing, setRepairing] = useState(false);
   const [results, setResults] = useState<Map<string, TableRepairResultStatus>>(new Map());
   const stopRef = useRef(false);
+  useAnnouncement(error ?? '', 'assertive');
 
   const candidates = findings.filter((f) => f.state === 'fixable');
   const open = candidates.filter((f) => !results.has(f.documentId));
@@ -156,11 +157,7 @@ export default function TableRepairView() {
         </div>
       </AdminPanel>
 
-      {error && (
-        <p role="alert" className="m-0 text-sm text-red-700 dark:text-red-300">
-          {error}
-        </p>
-      )}
+      {error && <p className="m-0 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
       {phase !== 'idle' && (
         <AdminStatGrid>

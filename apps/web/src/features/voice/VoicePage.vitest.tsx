@@ -112,11 +112,9 @@ describe('VoicePage', () => {
 
     fireEvent.change(textarea(), { target: { value: 'a'.repeat(9000) } });
 
-    // "Announces" is the whole point: the notice has to sit in a live region the
-    // textarea points at, or a screen-reader user first learns about the split
-    // from the result heading after submitting.
+    // The notice is announced centrally and the textarea points at it, so a
+    // screen-reader user learns about the split before submitting.
     const notice = screen.getByText(/Wird in 2 Abschnitten erzeugt/);
-    expect(notice).toHaveAttribute('aria-live', 'polite');
     expect(textarea().getAttribute('aria-describedby')?.split(' ')).toContain(notice.id);
   });
 
@@ -273,9 +271,7 @@ describe('VoicePage', () => {
     await user.click(screen.getByRole('button', { name: /Vertonen/ }));
 
     await waitFor(() =>
-      expect(screen.getByRole('alert')).toHaveTextContent(
-        'Das tägliche Kontingent ist aufgebraucht.'
-      )
+      expect(screen.getByText('Das tägliche Kontingent ist aufgebraucht.')).toBeInTheDocument()
     );
     // An expected refusal the server explained is not an error report.
     expect(Sentry.captureException).not.toHaveBeenCalled();
@@ -293,7 +289,7 @@ describe('VoicePage', () => {
     fireEvent.change(textarea(), { target: { value: 'Ein Satz.' } });
     await user.click(screen.getByRole('button', { name: /Vertonen/ }));
 
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Too many requests'));
+    await waitFor(() => expect(screen.getByText(/Too many requests/)).toBeInTheDocument());
     expect(Sentry.captureException).not.toHaveBeenCalled();
   });
 
@@ -313,7 +309,7 @@ describe('VoicePage', () => {
     await user.click(screen.getByRole('button', { name: /Vertonen/ }));
 
     await waitFor(() =>
-      expect(screen.getByRole('alert')).toHaveTextContent('Der Server war gerade nicht erreichbar.')
+      expect(screen.getByText(/Der Server war gerade nicht erreichbar\./)).toBeInTheDocument()
     );
     expect(Sentry.captureException).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'ApiError', status: 502 }),
@@ -329,7 +325,7 @@ describe('VoicePage', () => {
     await user.click(screen.getByRole('button', { name: /Vertonen/ }));
 
     await waitFor(() =>
-      expect(screen.getByRole('alert')).toHaveTextContent('Keine Verbindung zum Server.')
+      expect(screen.getByText(/Keine Verbindung zum Server\./)).toBeInTheDocument()
     );
     expect(Sentry.captureException).not.toHaveBeenCalled();
   });

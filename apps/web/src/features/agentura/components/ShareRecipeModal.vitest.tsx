@@ -85,9 +85,11 @@ describe('ShareRecipeModal', () => {
 
     await userEvent.click(await screen.findByRole('switch', { name: 'Alle mit Anmeldung' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Angepasste System-Rezepte lassen sich nicht teilen — nur eigene Rezepte.'
-    );
+    expect(
+      await screen.findByText(
+        'Angepasste System-Rezepte lassen sich nicht teilen — nur eigene Rezepte.'
+      )
+    ).toBeInTheDocument();
   });
 
   it('fällt bei einem 500 auf die Sammelzeile zurück', async () => {
@@ -96,9 +98,9 @@ describe('ShareRecipeModal', () => {
 
     await userEvent.click(await screen.findByRole('switch', { name: 'Alle mit Anmeldung' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Die Freigabe konnte nicht geändert werden.'
-    );
+    expect(
+      await screen.findByText('Die Freigabe konnte nicht geändert werden.')
+    ).toBeInTheDocument();
   });
 
   it('listet die Eigentumsfrage als gedrückte Schalter', async () => {
@@ -183,9 +185,9 @@ describe('ShareRecipeModal', () => {
     await userEvent.click(await screen.findByLabelText('Projekt hinzufügen'));
     await userEvent.click(await screen.findByRole('option', { name: 'KV Köln' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Mit diesem Projekt darfst du nicht teilen.'
-    );
+    expect(
+      await screen.findByText('Mit diesem Projekt darfst du nicht teilen.')
+    ).toBeInTheDocument();
   });
 
   it('zeigt den Link auf die Rezeptseite', async () => {
