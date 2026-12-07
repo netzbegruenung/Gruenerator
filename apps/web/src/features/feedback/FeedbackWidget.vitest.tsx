@@ -14,7 +14,10 @@ function setViewportWidth(width: number) {
   Object.defineProperty(window, 'innerWidth', { value: width, configurable: true });
 }
 
-afterEach(() => setViewportWidth(originalWidth));
+afterEach(() => {
+  setViewportWidth(originalWidth);
+  localStorage.clear();
+});
 
 describe('FeedbackWidget', () => {
   it('zeigt die Textpille auf breiten Schirmen', () => {
@@ -51,5 +54,27 @@ describe('FeedbackWidget', () => {
     expect(dialog).toHaveTextContent(/kein Chat/);
     expect(dialog).toHaveTextContent(/per E-Mail an die Entwicklung/);
     expect(dialog).toHaveTextContent(/Antwort kommt nicht hier/);
+  });
+
+  // WCAG 2.5.7: die Ecke des Knopfs lässt sich ohne Ziehen und ohne Pfeiltasten wählen.
+  it('verschiebt den Support-Button über die Auswahl im Dialog', async () => {
+    setViewportWidth(1280);
+    const { user } = renderWithProviders(<FeedbackWidget variant="text" />);
+    const launcher = screen.getByRole('button', { name: /^Support$/ });
+    expect(launcher.style.bottom).toBe('1rem');
+
+    await user.click(launcher);
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: 'Support-Button anzeigen' }),
+      'oben links'
+    );
+
+    // Der offene Dialog blendet den Rest der Seite für Hilfstechnik aus; der
+    // Knopf wird deshalb über seine Klasse gesucht.
+    const moved = document.querySelector<HTMLElement>('.feedback-widget-fab');
+    if (!moved) throw new Error('Support-Button fehlt');
+    expect(moved.style.top).toBe('1rem');
+    expect(moved.style.left).toBe('1rem');
+    expect(localStorage.getItem('feedback-launcher-corner')).toBe('top-left');
   });
 });

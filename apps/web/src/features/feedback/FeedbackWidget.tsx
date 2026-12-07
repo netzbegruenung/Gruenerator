@@ -18,7 +18,12 @@ import { useMutation } from '@tanstack/react-query';
 import { Info, Loader2, Maximize2 } from 'lucide-react';
 import { useCallback, useEffect, useState, type JSX } from 'react';
 
-import DraggableFeedbackLauncher, { type LauncherCorner } from './DraggableFeedbackLauncher';
+import DraggableFeedbackLauncher, {
+  LAUNCHER_CORNER_LABELS,
+  setLauncherCorner,
+  storedLauncherCorner,
+  type LauncherCorner,
+} from './DraggableFeedbackLauncher';
 
 // Unterhalb von Tailwinds `lg:` — Handys und Tablets. Dort ist die Textpille
 // (~110px) breit genug, um Bedienelemente am Rand zu überdecken, und der Platz
@@ -239,6 +244,8 @@ export default function FeedbackWidget({
             </div>
           )}
 
+          {showLauncher && <LauncherCornerSelect fallback={position} />}
+
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={submit.isPending}>
               Abbrechen
@@ -266,5 +273,34 @@ export default function FeedbackWidget({
         </Dialog>
       )}
     </>
+  );
+}
+
+/**
+ * Der Support-Button lässt sich ziehen oder mit den Pfeiltasten verschieben.
+ * Wer weder ziehen noch die Tastatur nutzen kann, wählt die Ecke hier
+ * (WCAG 2.5.7).
+ */
+function LauncherCornerSelect({ fallback }: { fallback: LauncherCorner }): JSX.Element {
+  const [corner, setCorner] = useState<LauncherCorner>(() => storedLauncherCorner(fallback));
+  return (
+    <label className="flex items-center gap-2 text-sm">
+      Support-Button anzeigen
+      <select
+        value={corner}
+        onChange={(e) => {
+          const next = e.target.value as LauncherCorner;
+          setCorner(next);
+          setLauncherCorner(next);
+        }}
+        className="h-9 rounded-md border border-border bg-background px-2 text-sm"
+      >
+        {(Object.keys(LAUNCHER_CORNER_LABELS) as LauncherCorner[]).map((c) => (
+          <option key={c} value={c}>
+            {LAUNCHER_CORNER_LABELS[c]}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
