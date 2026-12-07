@@ -22,7 +22,12 @@ import {
 } from '../support/supportQueries';
 import { SupportThread } from '../support/SupportThread';
 
-import DraggableFeedbackLauncher, { type LauncherCorner } from './DraggableFeedbackLauncher';
+import DraggableFeedbackLauncher, {
+  LAUNCHER_CORNER_LABELS,
+  setLauncherCorner,
+  storedLauncherCorner,
+  type LauncherCorner,
+} from './DraggableFeedbackLauncher';
 
 import { cn } from '@/utils/cn';
 
@@ -618,8 +623,42 @@ export default function FeedbackWidget({
           )}
         >
           {content}
+          {showLauncher && view.kind !== 'thread' && (
+            <div className="border-t border-border px-4 py-3">
+              <LauncherCornerSelect fallback={position} />
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+/**
+ * Der Support-Button lässt sich ziehen oder mit den Pfeiltasten verschieben.
+ * Wer weder ziehen noch die Tastatur nutzen kann, wählt die Ecke hier
+ * (WCAG 2.5.7).
+ */
+function LauncherCornerSelect({ fallback }: { fallback: LauncherCorner }): JSX.Element {
+  const [corner, setCorner] = useState<LauncherCorner>(() => storedLauncherCorner(fallback));
+  return (
+    <label className="flex items-center gap-2 text-sm">
+      Support-Button anzeigen
+      <select
+        value={corner}
+        onChange={(e) => {
+          const next = e.target.value as LauncherCorner;
+          setCorner(next);
+          setLauncherCorner(next);
+        }}
+        className="h-9 rounded-md border border-border bg-background px-2 text-sm"
+      >
+        {(Object.keys(LAUNCHER_CORNER_LABELS) as LauncherCorner[]).map((c) => (
+          <option key={c} value={c}>
+            {LAUNCHER_CORNER_LABELS[c]}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

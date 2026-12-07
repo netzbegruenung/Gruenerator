@@ -172,7 +172,12 @@ for (const glob of new Set(imageGlobs)) {
 // Schicht 3: was den pull_request-Trigger auslöst, muss auch ein Image bauen.
 const prPaths = parseTriggerPaths('pull_request');
 if (prPaths.length > 0) {
-  const tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n');
+  const tracked = execFileSync('git', ['ls-files'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    // The file list passed the 1 MiB default in 12/2026 (ENOBUFS).
+    maxBuffer: 64 * 1024 * 1024,
+  }).split('\n');
   for (const file of tracked.filter((f) => f && matchesAny(prPaths, f))) {
     if (!matchesAny(imageGlobs, file)) {
       errors.push(

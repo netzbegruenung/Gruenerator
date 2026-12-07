@@ -9,7 +9,8 @@ import { usePdfUiStore } from '../pdfUiStore';
 import { fieldStatus } from './fieldProgress';
 import { useFillStore } from './fillStore';
 
-const MIN_SIZE = 8;
+/** Smallest field edge in PDF points, for the drag and the typed size alike. */
+export const MIN_FIELD_SIZE = 8;
 
 type Drag = {
   kind: 'move' | 'resize';
@@ -76,8 +77,8 @@ function FieldBox({
           ? { ...d.origin, x: d.origin.x + dx, y: d.origin.y + dy }
           : {
               ...d.origin,
-              w: Math.max(MIN_SIZE, d.origin.w + dx),
-              h: Math.max(MIN_SIZE, d.origin.h + dy),
+              w: Math.max(MIN_FIELD_SIZE, d.origin.w + dx),
+              h: Math.max(MIN_FIELD_SIZE, d.origin.h + dy),
             },
     });
   };

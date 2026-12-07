@@ -636,6 +636,33 @@ describe('ProfilbildPage', () => {
     expect((await downloadAndGetCompose())?.position).toEqual({ x: 196, y: 162 });
   });
 
+  // WCAG 2.5.7: Verschieben, Drehen und Größe gehen auch mit einzelnen Klicks.
+  it('moves the person with the position buttons instead of dragging', async () => {
+    renderHandoff();
+    await screen.findByTestId('konva-stage');
+    const pad = await screen.findByRole('group', { name: 'Person verschieben' });
+    fireEvent.click(within(pad).getByRole('button', { name: 'Nach links' }));
+    expect((await downloadAndGetCompose())?.position).toEqual({ x: 186, y: 162 });
+  });
+
+  it('rotates and grows the selected sticker with buttons', async () => {
+    vi.mocked(mintProfilbildCanvas).mockResolvedValue({ id: 'c4' } as never);
+    renderHandoff();
+    await screen.findByTestId('konva-stage');
+    fireEvent.click(await screen.findByRole('button', { name: 'Sticker Vielfalt hinzufügen' }));
+    await stickersOnStage(1);
+    const pad = await screen.findByRole('group', { name: 'Sticker Vielfalt verschieben' });
+    fireEvent.click(within(pad).getByRole('button', { name: 'Nach rechts drehen' }));
+    fireEvent.click(within(pad).getByRole('button', { name: 'Größer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'In Canvas bearbeiten' }));
+    expect(await screen.findByText('canvas page')).toBeTruthy();
+    const [, , , , assets] = vi.mocked(mintProfilbildCanvas).mock.calls[0] ?? [];
+    expect(assets).toEqual([expect.objectContaining({ assetId: 'vielfalt', rotation: 15 })]);
+    const width = 1080 * 0.25 * 1.1;
+    const [asset] = (assets ?? []) as { scale: number }[];
+    expect(asset?.scale).toBeGreaterThan((width * 800) / 600 / 150);
+  });
+
   it('hands the chosen colour to the canvas', async () => {
     vi.mocked(mintProfilbildCanvas).mockResolvedValue({ id: 'c1' } as never);
     renderHandoff();

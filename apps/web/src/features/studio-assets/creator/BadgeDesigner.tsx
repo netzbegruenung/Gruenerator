@@ -39,6 +39,7 @@ import {
 } from 'react';
 import { Image as KonvaImage, Layer, Line, Path, Stage, Text, Transformer } from 'react-konva';
 
+import { MoveButtons, type MoveDirection } from '../../../components/common/MoveButtons';
 import { TOOL_HINT, TOOL_LABEL, TOOL_PILL } from '../../studio-tools/components/ToolUi';
 
 import {
@@ -68,6 +69,13 @@ const TEXT_SCALE = { min: 0.4, max: 2, step: 0.05 };
 const SNAP = 18;
 const NUDGE = 10;
 const NUDGE_FAST = NUDGE * 10;
+const MOVE_VECTORS: Record<MoveDirection, [number, number]> = {
+  links: [-1, 0],
+  rechts: [1, 0],
+  oben: [0, -1],
+  unten: [0, 1],
+};
+
 const ARROWS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
@@ -380,29 +388,32 @@ export function BadgeDesigner({
     select(hit ? hit.uid : null);
   };
 
+  // Shared by the arrow keys and the buttons (the non-drag path, WCAG 2.5.7).
+  const moveElementBy = (el: PlacedElement, dx: number, dy: number) =>
+    changeElement(el.uid, { x: clampX(el.x + dx), y: clampY(el.y + dy) });
+  const resizeElement = (el: PlacedElement, grow: boolean) =>
+    changeElement(el.uid, {
+      size: clamp(el.size * (grow ? 1.1 : 1 / 1.1), MIN_ELEMENT, Math.max(designW, designH)),
+    });
+  const rotateElement = (el: PlacedElement, clockwise: boolean) =>
+    changeElement(el.uid, { rotation: el.rotation + (clockwise ? 1 : -1) * ROTATE_STEP });
+
   const onKey = (e: KeyboardEvent) => {
     const arrow = ARROWS[e.key];
     const el = selectedElement;
     if (arrow) {
       e.preventDefault();
       const step = e.shiftKey ? NUDGE_FAST : NUDGE;
-      if (el)
-        changeElement(el.uid, {
-          x: clampX(el.x + arrow[0] * step),
-          y: clampY(el.y + arrow[1] * step),
-        });
+      if (el) moveElementBy(el, arrow[0] * step, arrow[1] * step);
       else moveBy(arrow[0] * step, arrow[1] * step);
     } else if (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '_') {
       e.preventDefault();
       const grow = e.key === '+' || e.key === '=';
-      if (el)
-        changeElement(el.uid, {
-          size: clamp(el.size * (grow ? 1.1 : 1 / 1.1), MIN_ELEMENT, Math.max(designW, designH)),
-        });
+      if (el) resizeElement(el, grow);
       else resizeTo(placement.scale + (grow ? 1 : -1) * TEXT_SCALE.step * 2);
     } else if (el && (e.key === '[' || e.key === ']')) {
       e.preventDefault();
-      changeElement(el.uid, { rotation: el.rotation + (e.key === ']' ? 1 : -1) * ROTATE_STEP });
+      rotateElement(el, e.key === ']');
     } else if (el && (e.key === 'Delete' || e.key === 'Backspace')) {
       e.preventDefault();
       removeElement(el.uid);
@@ -630,6 +641,13 @@ export function BadgeDesigner({
             >
               Text zurücksetzen
             </Button>
+            <MoveButtons
+              name="Text"
+              onMove={(direction) => {
+                const [dx, dy] = MOVE_VECTORS[direction];
+                moveBy(dx * NUDGE, dy * NUDGE);
+              }}
+            />
           </div>
         </div>
       ) : null}
@@ -702,6 +720,15 @@ export function BadgeDesigner({
                 >
                   Entfernen
                 </Button>
+                <MoveButtons
+                  name={selectedElement.label}
+                  onMove={(direction) => {
+                    const [dx, dy] = MOVE_VECTORS[direction];
+                    moveElementBy(selectedElement, dx * NUDGE, dy * NUDGE);
+                  }}
+                  onResize={(grow) => resizeElement(selectedElement, grow)}
+                  onRotate={(clockwise) => rotateElement(selectedElement, clockwise)}
+                />
               </div>
             ) : elements.length ? (
               <p className={cn(TOOL_HINT, 'text-xs')}>
@@ -727,6 +754,15 @@ export function BadgeDesigner({
                 >
                   Entfernen
                 </Button>
+                <MoveButtons
+                  name={selectedElement.label}
+                  onMove={(direction) => {
+                    const [dx, dy] = MOVE_VECTORS[direction];
+                    moveElementBy(selectedElement, dx * NUDGE, dy * NUDGE);
+                  }}
+                  onResize={(grow) => resizeElement(selectedElement, grow)}
+                  onRotate={(clockwise) => rotateElement(selectedElement, clockwise)}
+                />
               </div>
             ) : elements.length ? (
               <p className={cn(TOOL_HINT, 'text-xs')}>
