@@ -745,6 +745,7 @@ function BoardViewContent({
               boardTitle={boardTitle}
               currentUserId={currentUserId}
               expertMode={expertMode}
+              showEndDate={boardState.views.some((v) => v.layout === 'gantt')}
             />
           )}
 
