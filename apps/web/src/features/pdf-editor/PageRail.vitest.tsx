@@ -1,5 +1,7 @@
 import { PDF_YDOC_KEYS } from '@gruenerator/contracts/pdf-editor-ydoc';
+import { Announcer } from '@gruenerator/ui';
 import { http, HttpResponse } from 'msw';
+import { useEffect, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../test/msw-server';
@@ -32,6 +34,35 @@ function setup(readOnly = false, two = true) {
   );
   return { ydoc, ...view };
 }
+
+/** Re-renders from the Y.Doc like PdfEditorPage, so deletions reach the rail. */
+function LiveRail({ ydoc }: { ydoc: ReturnType<typeof seededDoc> }) {
+  const arr = ydoc.getArray(PDF_YDOC_KEYS.pages);
+  const [pages, setPages] = useState(() => arr.toJSON() as never[]);
+  useEffect(() => {
+    const update = () => setPages(arr.toJSON() as never[]);
+    arr.observeDeep(update);
+    return () => arr.unobserveDeep(update);
+  }, [arr]);
+  return (
+    <>
+      <Announcer />
+      <PageRail pages={pages} docs={{}} documentId="doc1" ydoc={ydoc} readOnly={false} />
+      {pages.map((p: { id: string }, i) => (
+        <div key={p.id} id={`pdfe-page-${p.id}`} tabIndex={-1} aria-label={`Seite ${i + 1}`} />
+      ))}
+    </>
+  );
+}
+
+function setupLive() {
+  const ydoc = seededDoc();
+  appendPages(ydoc, [{ id: ID2, source: 'blank', index: 0, rotation: 0, width: 595, height: 842 }]);
+  render(<LiveRail ydoc={ydoc} />);
+  return ydoc;
+}
+
+const polite = () => document.querySelector('[data-announcer="polite"]')?.textContent ?? '';
 
 beforeEach(() => toast.error.mockReset());
 
@@ -131,5 +162,36 @@ describe('PageRail', () => {
   it('has no axe violations', async () => {
     const { container } = setup();
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('"Zu Seite n" moves focus to that page, not only the scroll position', async () => {
+    setupLive();
+    Element.prototype.scrollIntoView = vi.fn();
+    await userEvent.click(screen.getByRole('button', { name: 'Zu Seite 2' }));
+    expect(document.activeElement).toBe(document.getElementById(`pdfe-page-${ID2}`));
+  });
+
+  it('keeps focus in the rail after deleting a page', async () => {
+    setupLive();
+    const [first] = screen.getAllByRole('button', { name: 'Seite löschen' });
+    await userEvent.click(first!);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Zu Seite 1' }))
+    );
+  });
+
+  it('announces move, rotate, insert and delete', async () => {
+    setupLive();
+    await userEvent.click(screen.getAllByRole('button', { name: 'Nach unten' })[0]!);
+    await waitFor(() => expect(polite()).toBe('Seite 1 verschoben, jetzt Seite 2 von 2.'));
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'Drehen' })[0]!);
+    await waitFor(() => expect(polite()).toBe('Seite 1 gedreht.'));
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'Seite danach einfügen' })[1]!);
+    await waitFor(() => expect(polite()).toBe('Leere Seite nach Seite 2 eingefügt, 3 Seiten.'));
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'Seite löschen' })[2]!);
+    await waitFor(() => expect(polite()).toBe('Seite 3 gelöscht. Noch 2 Seiten.'));
   });
 });
