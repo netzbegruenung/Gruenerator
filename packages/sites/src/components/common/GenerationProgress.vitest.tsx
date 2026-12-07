@@ -1,3 +1,4 @@
+import { Announcer } from '@gruenerator/ui';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -33,9 +34,24 @@ describe('GenerationProgress', () => {
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
   });
 
-  it('announces the current step in a status region', () => {
-    render(<GenerationProgress message="m" steps={FLYER_STEPS} current="analyze" />);
-    expect(screen.getByRole('status')).toHaveTextContent('Flyer wird ausgewertet');
+  it('announces each next step through the announcer', async () => {
+    const view = render(
+      <>
+        <Announcer />
+        <GenerationProgress message="m" steps={FLYER_STEPS} current="extract" />
+      </>
+    );
+    view.rerender(
+      <>
+        <Announcer />
+        <GenerationProgress message="m" steps={FLYER_STEPS} current="analyze" />
+      </>
+    );
+    await waitFor(() =>
+      expect(document.querySelector('[data-announcer="polite"]')).toHaveTextContent(
+        'Flyer wird ausgewertet'
+      )
+    );
   });
 
   it('calls onCancel', async () => {

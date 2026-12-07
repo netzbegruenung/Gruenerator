@@ -1,5 +1,6 @@
 'use client';
 
+import { useAnnouncement } from '@gruenerator/ui';
 import { Loader2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -39,6 +40,7 @@ export function SlideshowOverlay({
   );
   const [images, setImages] = useState<Record<number, string>>({});
   const [failed, setFailed] = useState<Record<number, boolean>>({});
+  useAnnouncement(`Folie ${index + 1} von ${slideCount}`);
 
   const go = useCallback(
     (delta: number) => setIndex((i) => Math.min(Math.max(i + delta, 0), slideCount - 1)),
@@ -171,9 +173,6 @@ export function SlideshowOverlay({
       ) : (
         <Loader2 className="size-8 animate-spin text-white/70" aria-label="Rendere Folie" />
       )}
-      <span className="sr-only" aria-live="polite">
-        {`Folie ${index + 1} von ${slideCount}`}
-      </span>
     </div>,
     document.body
   );

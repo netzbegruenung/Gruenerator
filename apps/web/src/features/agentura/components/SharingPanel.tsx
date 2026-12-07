@@ -39,6 +39,7 @@ import {
   SelectTrigger,
   SelectValue,
   Switch,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useId, useMemo, useState } from 'react';
 import { HiTrash } from 'react-icons/hi';
@@ -80,6 +81,7 @@ export function SharingPanel(props: SharingPanelProps) {
   const ownershipHeadingId = useId();
 
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error ?? '', 'assertive');
   // Schalter an, Eigentumsfrage noch offen: gelistet wird erst mit der Antwort.
   const [askingOwnership, setAskingOwnership] = useState(false);
 
@@ -156,11 +158,7 @@ export function SharingPanel(props: SharingPanelProps) {
 
   return (
     <div className="flex flex-col gap-md">
-      {error ? (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-          {error}
-        </p>
-      ) : null}
+      {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}
 
       <div>
         <p className="text-sm font-semibold" id={projectsHeadingId}>

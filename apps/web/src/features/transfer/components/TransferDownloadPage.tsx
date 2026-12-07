@@ -1,4 +1,4 @@
-import { Button, Input } from '@gruenerator/ui';
+import { Button, FieldError, Input } from '@gruenerator/ui';
 import { useState } from 'react';
 import {
   PiDownloadSimple,
@@ -191,11 +191,16 @@ export default function TransferDownloadPage({ shareToken, shareData }: Transfer
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') void handleDownload();
                 }}
+                aria-invalid={passwordError ? true : undefined}
+                aria-describedby={passwordError ? 'transfer-password-error' : undefined}
                 className="text-sm"
               />
-              {passwordError && (
-                <p className="m-0 text-xs text-red-600 dark:text-red-400">{passwordError}</p>
-              )}
+              <FieldError
+                id="transfer-password-error"
+                className="m-0 text-xs text-red-600 dark:text-red-400"
+              >
+                {passwordError}
+              </FieldError>
             </div>
           )}
 

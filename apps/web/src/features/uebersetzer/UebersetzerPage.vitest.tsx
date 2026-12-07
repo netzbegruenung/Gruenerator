@@ -213,9 +213,7 @@ describe('UebersetzerPage', () => {
     const { user } = renderWithProviders(<UebersetzerPage />);
     await user.type(await screen.findByLabelText('Ausgangstext'), 'Hallo');
 
-    expect(await screen.findByRole('alert', {}, { timeout: 4000 })).toHaveTextContent(
-      /Tagesbudget/
-    );
+    expect(await screen.findByText(/Tagesbudget/, {}, { timeout: 4000 })).toBeInTheDocument();
     expect((await visiblePanel()).getByText('Heute noch 0 von 10 Bäumen.')).toBeInTheDocument();
   });
 
@@ -250,9 +248,13 @@ describe('UebersetzerPage', () => {
     const { user } = renderWithProviders(<UebersetzerPage />);
     await user.type(await screen.findByLabelText('Ausgangstext'), 'Hallo');
 
-    expect(await screen.findByRole('alert', {}, { timeout: 4000 })).toHaveTextContent(
-      'Das Kontingent lässt sich gerade nicht prüfen.'
-    );
+    expect(
+      await screen.findByText(
+        'Das Kontingent lässt sich gerade nicht prüfen.',
+        {},
+        { timeout: 4000 }
+      )
+    ).toBeInTheDocument();
   });
 
   it('offers the formality switch only for targets that support it', async () => {
@@ -697,9 +699,9 @@ describe('UebersetzerPage', () => {
       new File(['png'], 'wiese.png', { type: 'image/png' })
     );
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Auf diesem Bild wurde kein Text gefunden.'
-    );
+    expect(
+      await screen.findByText('Auf diesem Bild wurde kein Text gefunden.')
+    ).toBeInTheDocument();
     // Staying put matters: a jump to an empty source field would look like the
     // upload was lost rather than like a picture without writing on it.
     expect(screen.getByRole('tab', { name: /Bild/ })).toHaveAttribute('aria-selected', 'true');

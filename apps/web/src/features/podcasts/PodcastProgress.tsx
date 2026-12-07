@@ -1,4 +1,5 @@
 import { type PodcastStatus } from '@gruenerator/contracts';
+import { useAnnouncement } from '@gruenerator/ui';
 import { Check } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
@@ -64,13 +65,14 @@ export function PodcastProgress({
   const active = ACTIVE_STEP[status];
   const copy = COPY[status];
   const elapsed = useElapsedSeconds(createdAt);
+  useAnnouncement(`${copy.headline}. ${copy.detail}`, 'polite');
 
   return (
     <div className="rounded-xl bg-background-alt p-md sm:p-lg">
       <div className="flex items-center gap-md">
         <Equalizer />
         {/* Only the step text is announced — the ticking clock would talk over everything. */}
-        <div aria-live="polite" className="min-w-0">
+        <div className="min-w-0">
           <p className="text-base font-semibold text-foreground-heading">{copy.headline}</p>
           <p className="mt-0.5 text-sm text-grey-500">{copy.detail}</p>
         </div>

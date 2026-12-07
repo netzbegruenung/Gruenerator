@@ -17,10 +17,7 @@ export function UploadQueueList({
   const busy = queue.some((entry) => entry.status === 'waiting' || entry.status === 'uploading');
 
   return (
-    <div
-      className="flex flex-col gap-1 rounded-lg bg-background-alt p-sm text-sm"
-      aria-live="polite"
-    >
+    <div className="flex flex-col gap-1 rounded-lg bg-background-alt p-sm text-sm">
       {queue.map((entry) => (
         <div key={entry.id} className="flex items-center gap-sm px-xs">
           <span className="min-w-0 flex-1 truncate">{entry.name}</span>

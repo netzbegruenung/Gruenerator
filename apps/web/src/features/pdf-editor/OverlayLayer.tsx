@@ -1,4 +1,5 @@
 import { type PdfBox, type PdfItem } from '@gruenerator/contracts';
+import { useAnnouncement } from '@gruenerator/ui';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useParams } from 'react-router-dom';
 
@@ -278,6 +279,7 @@ function TextEdit({
   onDone: (empty: boolean) => void;
 }) {
   const [atLimit, setAtLimit] = useState(item.text.length >= MAX_TEXT_LENGTH);
+  useAnnouncement(atLimit ? `Höchstens ${MAX_TEXT_LENGTH} Zeichen.` : '', 'polite');
   return (
     <>
       <textarea
@@ -306,7 +308,7 @@ function TextEdit({
         onBlur={(e) => onDone(e.target.value === '')}
       />
       {atLimit && (
-        <span id={`pdfe-limit-${item.id}`} role="status" className="pdfe-item-hint">
+        <span id={`pdfe-limit-${item.id}`} className="pdfe-item-hint">
           Höchstens {MAX_TEXT_LENGTH} Zeichen.
         </span>
       )}

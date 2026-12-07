@@ -105,7 +105,11 @@ describe('StickerCanvasPage', () => {
     await waitFor(() => expect(within(dialog).getByLabelText('Titel')).toHaveValue('Mein Sticker'));
     await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
 
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/studio/sticker'));
+    // Exact path: the start route /studio/sticker/gestalten contains '/studio/sticker',
+    // so a substring match passed before the save had run (#6047).
+    await waitFor(() =>
+      expect(screen.getByTestId('where')).toHaveTextContent(/^\/studio\/sticker$/)
+    );
     expect(body).toMatchObject({ shareToken: 'tok-1', kind: 'sticker', source: 'badge' });
   });
 

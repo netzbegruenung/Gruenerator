@@ -1,3 +1,4 @@
+import { FieldError } from '@gruenerator/ui';
 import {
   cloneElement,
   type ReactElement,
@@ -52,10 +53,10 @@ const FormFieldWrapper = ({
         </small>
       )}
 
-      {error && (
-        <small id={errorId} className="form-field-error" role="alert" aria-live="polite">
+      {errorId && (
+        <FieldError id={errorId} className="form-field-error">
           {error}
-        </small>
+        </FieldError>
       )}
     </div>
   );

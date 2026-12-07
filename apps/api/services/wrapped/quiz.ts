@@ -6,7 +6,7 @@
  * of the runner-up by LEAD_RATIO, otherwise a quiz would "mark wrong" an
  * answer that is practically a tie.
  */
-import { type WrappedQuiz } from '@gruenerator/contracts';
+import { isCreationTool, type WrappedChatTool, type WrappedQuiz } from '@gruenerator/contracts';
 
 export const LEAD_RATIO = 1.15;
 const PICK_OPTIONS = 4;
@@ -44,6 +44,17 @@ export function pickLeaderQuiz(
   return { kind: 'pick', ...placeAnswer(top.value, distractors, seed) };
 }
 
+/** "Was hat der Chat (neben Texten) am häufigsten erstellt?" — creation kinds only. */
+export function creationQuiz(
+  tools: ReadonlyArray<{ tool: WrappedChatTool; count: number }>,
+  seed: string
+): WrappedQuiz | null {
+  return pickLeaderQuiz(
+    tools.filter((t) => isCreationTool(t.tool)).map((t) => ({ value: t.tool, count: t.count })),
+    seed
+  );
+}
+
 /** "Which word is typical of us?" — distractors are other Landesverbände's typical words. */
 export function pickTermQuiz(
   answer: string | null,
@@ -60,7 +71,7 @@ export function pickTermQuiz(
   return { kind: 'pick', ...placeAnswer(answer, distractors, seed) };
 }
 
-function roundSignificant(value: number): number {
+export function roundSignificant(value: number): number {
   if (value <= 0) return 0;
   const magnitude = 10 ** (Math.floor(Math.log10(value)) - 1);
   return Math.round(value / magnitude) * magnitude;

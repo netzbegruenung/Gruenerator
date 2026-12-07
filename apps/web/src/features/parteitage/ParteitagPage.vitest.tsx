@@ -123,8 +123,9 @@ describe('ParteitagPage', () => {
     const { user } = renderPage();
     await user.type(await screen.findByLabelText('Passwort'), 'falsch');
     await user.click(screen.getByRole('button', { name: 'Entsperren' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Das Passwort stimmt nicht.');
-    expect(screen.getByLabelText('Passwort')).toBeInTheDocument();
+    const field = screen.getByLabelText('Passwort');
+    await waitFor(() => expect(field).toHaveAttribute('aria-invalid', 'true'));
+    expect(field).toHaveAccessibleDescription('Das Passwort stimmt nicht.');
   });
 
   it('cancel on the unlock dialog goes to the list', async () => {
