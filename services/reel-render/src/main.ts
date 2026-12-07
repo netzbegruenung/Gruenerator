@@ -5,6 +5,7 @@
  * can tell whether a worker is there.
  */
 import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,7 +21,12 @@ const HEARTBEAT_EVERY_MS = 20_000;
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const fixtureDir = process.env.REEL_RENDER_FIXTURE_DIR ?? join(root, 'fixture');
-const cliPath = process.env.REEL_RENDER_CLI ?? join(root, 'node_modules', '.bin', 'hyperframes');
+// Resolved like an import, so it works in the hoisted dev tree and in the
+// image's isolated one; run with this node, no exec bit needed.
+const require = createRequire(import.meta.url);
+const cliPath =
+  process.env.REEL_RENDER_CLI ??
+  join(dirname(require.resolve('hyperframes/package.json')), 'bin', 'hyperframes.mjs');
 
 const redisUrl = process.env.REDIS_URL;
 if (!redisUrl) throw new Error('REDIS_URL is not set');
@@ -51,7 +57,7 @@ async function loop(): Promise<void> {
       if (!job) continue;
       console.info(`[reel-render] job ${job.id}: ${job.durationSeconds}s, workers ${job.workers}`);
       const done = await runJob(job, {
-        spawn: (cmd, args, opts) => spawn(cmd, args, { env: opts.env }),
+        spawn: (cmd, args, opts) => spawn(process.execPath, [cmd, ...args], { env: opts.env }),
         save: saveJob,
         readHardware,
         cliPath,

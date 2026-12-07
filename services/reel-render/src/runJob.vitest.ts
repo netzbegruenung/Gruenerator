@@ -99,6 +99,29 @@ describe('runJob', () => {
     expect(job.error?.split('\n')).toHaveLength(20);
   });
 
+  it('fails the job instead of crashing when the cli cannot be started', async () => {
+    const spawn: RunJobDeps['spawn'] = () => {
+      const child = Object.assign(new EventEmitter(), {
+        stdout: new PassThrough(),
+        stderr: new PassThrough(),
+      });
+      setImmediate(() => {
+        child.emit(
+          'error',
+          Object.assign(new Error('spawn hyperframes ENOENT'), { code: 'ENOENT' })
+        );
+        child.stdout.end();
+        child.stderr.end();
+        setImmediate(() => child.emit('close', -2));
+      });
+      return child;
+    };
+    const job = await runJob(queuedJob(), deps(spawn));
+
+    expect(job.status).toBe('failed');
+    expect(job.error).toContain('ENOENT');
+  });
+
   it('passes length and workers to the cli and switches telemetry off', async () => {
     const { spawn, calls } = fakeSpawn([], [], 0);
     await runJob(queuedJob({ durationSeconds: 15, workers: 4 }), deps(spawn));

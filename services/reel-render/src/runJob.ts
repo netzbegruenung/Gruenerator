@@ -17,13 +17,14 @@ interface ChildLike {
   stdout: Readable;
   stderr: Readable;
   on(event: 'close', listener: (code: number | null) => void): unknown;
+  on(event: 'error', listener: (error: Error) => void): unknown;
 }
 
 export interface RunJobDeps {
   spawn: (cmd: string, args: string[], opts: { env: NodeJS.ProcessEnv }) => ChildLike;
   save: (job: BenchmarkJob) => Promise<void>;
   readHardware: () => Promise<Hardware>;
-  /** Path of the `hyperframes` executable. */
+  /** Path of the `hyperframes` CLI entry script (main.ts runs it with node). */
   cliPath: string;
   /** Directory holding the test composition (`index.html` + `assets/`). */
   fixtureDir: string;
@@ -94,7 +95,15 @@ export async function runJob(queued: BenchmarkJob, deps: RunJobDeps): Promise<Be
         if (stderrTail.length > STDERR_LINES) stderrTail.shift();
       }
     })();
-    const code = await new Promise<number | null>((resolve) => child.on('close', resolve));
+    // A CLI that cannot be started emits 'error' (unhandled, it would take the
+    // whole worker down) and may or may not emit 'close' afterwards.
+    const outcome = await new Promise<{ code: number | null; spawnError: Error | null }>(
+      (resolve) => {
+        child.on('close', (code) => resolve({ code, spawnError: null }));
+        child.on('error', (spawnError) => resolve({ code: null, spawnError }));
+      }
+    );
+    const { code, spawnError } = outcome;
     await Promise.all([stdoutDone, stderrDone, pending]);
 
     const finished = Date.now();
@@ -106,7 +115,9 @@ export async function runJob(queued: BenchmarkJob, deps: RunJobDeps): Promise<Be
         ? { status: 'completed' as const, progressPct: 100 }
         : {
             status: 'failed' as const,
-            error: stderrTail.join('\n') || `hyperframes render endete mit Code ${code}.`,
+            error:
+              spawnError?.message ??
+              (stderrTail.join('\n') || `hyperframes render endete mit Code ${code}.`),
           }),
     };
     return job;
