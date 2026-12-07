@@ -1,4 +1,5 @@
 import { type ConventionSpeechPublic, type SubtitleWord } from '@gruenerator/contracts';
+import { useSpeechDetail } from '@gruenerator/shared/parteitage';
 import {
   formatSpeechDuration,
   SEAT_TYPE_LABEL,
@@ -31,8 +32,6 @@ import {
   HiOutlinePencilSquare,
 } from 'react-icons/hi2';
 import { Link } from 'react-router-dom';
-
-import { useSpeechDetail } from '../hooks/useParteitage';
 
 interface SpeechDetailProps {
   speech: ConventionSpeechPublic | null;

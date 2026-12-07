@@ -286,6 +286,12 @@
       "import": "./dist/grueneratoren/index.js",
       "default": "./dist/grueneratoren/index.js"
     },
+    "./parteitage": {
+      "development": "./src/parteitage/index.ts",
+      "types": "./src/parteitage/index.ts",
+      "import": "./dist/parteitage/index.js",
+      "default": "./dist/parteitage/index.js"
+    },
     "./agents": {
       "development": "./src/agents/index.ts",
       "types": "./src/agents/index.ts",
