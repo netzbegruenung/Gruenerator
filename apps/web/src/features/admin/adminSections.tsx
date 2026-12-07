@@ -89,11 +89,11 @@ export const ADMIN_SECTIONS = [
   {
     id: 'support',
     group: 'moderation',
-    label: 'Support-Chat',
+    label: 'Support',
     icon: FiLifeBuoy,
-    title: 'Support-Chat',
+    title: 'Support',
     description:
-      'Nachrichten an den Support beantworten. Unbeantwortete Chats stehen oben; die Person bekommt deine Antwort als Benachrichtigung und per E-Mail.',
+      'Anliegen an den Support beantworten und erledigen. Unbeantwortete stehen oben; die Person bekommt deine Antwort als Benachrichtigung und per E-Mail.',
     badge: SupportNavBadge,
     hasDetail: true,
     fullHeight: true,

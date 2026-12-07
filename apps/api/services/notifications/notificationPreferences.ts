@@ -76,7 +76,7 @@ const TYPE_IMPORTANCE: Record<NotificationType, 1 | 2 | 3> = {
   // Started on purpose and often left running — the person waits for it.
   video_ai_ready: 1,
   video_ai_failed: 1,
-  // Support-Chat: a person waits for an answer, an admin for the question —
+  // Support: a person waits for an answer, an admin for the question —
   // both deliver (incl. email) at every level. Bundled per unread burst.
   support_message: 1,
   support_reply: 1,

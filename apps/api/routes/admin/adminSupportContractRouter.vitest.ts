@@ -1,18 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const requireInstanceAdmin = vi.fn();
-const listChats = vi.fn();
-const countUnansweredChats = vi.fn();
-const readChatAsAdmin = vi.fn();
+const listThreads = vi.fn();
+const countUnansweredThreads = vi.fn();
+const readThreadAsAdmin = vi.fn();
 const replyAsAdmin = vi.fn();
+const setThreadStatusAsAdmin = vi.fn();
 const anyAttachment = vi.fn();
 
 vi.mock('../../utils/adminAuthz.js', () => ({ requireInstanceAdmin }));
 vi.mock('../../services/support/supportService.js', () => ({
-  listChats,
-  countUnansweredChats,
-  readChatAsAdmin,
+  listThreads,
+  countUnansweredThreads,
+  readThreadAsAdmin,
   replyAsAdmin,
+  setThreadStatusAsAdmin,
   anyAttachment,
   toDataUrl: (att: { mime: string; data: Buffer }) =>
     `data:${att.mime};base64,${att.data.toString('base64')}`,
@@ -30,43 +32,55 @@ async function loadRouter() {
 
 beforeEach(() => {
   requireInstanceAdmin.mockReset().mockResolvedValue(true);
-  listChats.mockReset().mockResolvedValue([]);
-  countUnansweredChats.mockReset().mockResolvedValue(3);
-  readChatAsAdmin.mockReset().mockResolvedValue(null);
+  listThreads.mockReset().mockResolvedValue([]);
+  countUnansweredThreads.mockReset().mockResolvedValue(3);
+  readThreadAsAdmin.mockReset().mockResolvedValue(null);
   replyAsAdmin.mockReset().mockResolvedValue(null);
+  setThreadStatusAsAdmin.mockReset().mockResolvedValue(null);
   anyAttachment.mockReset().mockResolvedValue(null);
 });
 
 describe('adminSupportContractRouter', () => {
-  it('refuses every route to non-admins before touching a chat', async () => {
+  it('refuses every route to non-admins before touching a thread', async () => {
     requireInstanceAdmin.mockResolvedValue(false);
     const router = await loadRouter();
     const results = await Promise.all([
-      router.list({ req } as never),
-      router.chat({ req, params } as never),
+      router.list({ req, query: { status: 'open' } } as never),
+      router.thread({ req, params } as never),
       router.reply({ req, params, body: { message: 'Hallo' } } as never),
+      router.setStatus({ req, params, body: { status: 'resolved' } } as never),
       router.stats({ req } as never),
       router.attachment({ req, params } as never),
     ]);
     for (const res of results) expect(res.status).toBe(403);
     expect(requireInstanceAdmin).toHaveBeenCalledWith('admin-1', 'admin@example.org');
     for (const fn of [
-      listChats,
-      readChatAsAdmin,
+      listThreads,
+      readThreadAsAdmin,
       replyAsAdmin,
-      countUnansweredChats,
+      setThreadStatusAsAdmin,
+      countUnansweredThreads,
       anyAttachment,
     ]) {
       expect(fn).not.toHaveBeenCalled();
     }
   });
 
-  it('answers 404 for a chat that does not exist', async () => {
+  it('lists threads of the requested status', async () => {
     const router = await loadRouter();
-    expect((await router.chat({ req, params } as never)).status).toBe(404);
+    await router.list({ req, query: { status: 'resolved' } } as never);
+    expect(listThreads).toHaveBeenCalledWith('resolved');
+  });
+
+  it('answers 404 for a thread that does not exist', async () => {
+    const router = await loadRouter();
+    expect((await router.thread({ req, params } as never)).status).toBe(404);
     expect((await router.reply({ req, params, body: { message: 'Hi' } } as never)).status).toBe(
       404
     );
+    expect(
+      (await router.setStatus({ req, params, body: { status: 'open' } } as never)).status
+    ).toBe(404);
     expect((await router.attachment({ req, params } as never)).status).toBe(404);
   });
 
@@ -81,13 +95,13 @@ describe('adminSupportContractRouter', () => {
     expect(replyAsAdmin).toHaveBeenCalledWith({ id: 'admin-1', name: 'Ada' }, params.id, 'Hi');
   });
 
-  it('counts unanswered chats and answers 500 when the service throws', async () => {
+  it('counts unanswered threads and answers 500 when the service throws', async () => {
     const router = await loadRouter();
     expect(await router.stats({ req } as never)).toEqual({
       status: 200,
       body: { unanswered: 3 },
     });
-    countUnansweredChats.mockRejectedValue(new Error('db down'));
+    countUnansweredThreads.mockRejectedValue(new Error('db down'));
     expect((await router.stats({ req } as never)).status).toBe(500);
   });
 });

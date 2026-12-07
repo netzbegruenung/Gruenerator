@@ -119,7 +119,7 @@ function LauncherButton({
         }
       }}
       aria-label={variant === 'icon' || unread > 0 ? `Support öffnen${unreadLabel}` : undefined}
-      title="Support-Chat öffnen – ein Mensch aus dem Team antwortet"
+      title="Support öffnen – ein Mensch aus dem Team antwortet"
       aria-describedby={instructionsId}
       style={{
         ...cornerInsetStyle(corner, clearance),

@@ -1,5 +1,5 @@
 /**
- * ts-rest contract for the admin side of the Support-Chat.
+ * ts-rest contract for the admin side of the support threads.
  *
  * Mounted under `/api/auth/admin/support`: `requireAuth` at the prefix
  * (routes.ts), every handler checks `requireInstanceAdmin` itself.
@@ -7,14 +7,17 @@
 import { initContract } from '@ts-rest/core';
 
 import {
-  adminSupportChatListResponseSchema,
-  adminSupportChatResponseSchema,
+  adminSupportListQuerySchema,
   adminSupportReplyBodySchema,
   adminSupportStatsResponseSchema,
+  adminSupportStatusResponseSchema,
+  adminSupportThreadListResponseSchema,
+  adminSupportThreadResponseSchema,
   supportAttachmentResponseSchema,
   supportErrorSchema,
   supportIdParamsSchema,
   supportSendResponseSchema,
+  supportStatusBodySchema,
 } from '../schemas/support.js';
 
 const c = initContract();
@@ -29,20 +32,21 @@ export const adminSupportContract = c.router(
   {
     list: {
       method: 'GET',
-      path: '/api/auth/admin/support/chats',
-      responses: { 200: adminSupportChatListResponseSchema, ...ERRORS },
-      summary: 'Alle Support-Chats, unbeantwortete zuerst (Admin)',
+      path: '/api/auth/admin/support/threads',
+      query: adminSupportListQuerySchema,
+      responses: { 200: adminSupportThreadListResponseSchema, ...ERRORS },
+      summary: 'Support-Anliegen nach Status, unbeantwortete zuerst (Admin)',
     },
-    chat: {
+    thread: {
       method: 'GET',
-      path: '/api/auth/admin/support/chats/:id',
+      path: '/api/auth/admin/support/threads/:id',
       pathParams: supportIdParamsSchema,
-      responses: { 200: adminSupportChatResponseSchema, 404: supportErrorSchema, ...ERRORS },
-      summary: 'Einen Support-Chat lesen (markiert ihn für alle Admins als gelesen)',
+      responses: { 200: adminSupportThreadResponseSchema, 404: supportErrorSchema, ...ERRORS },
+      summary: 'Ein Anliegen lesen (markiert es für alle Admins als gelesen)',
     },
     reply: {
       method: 'POST',
-      path: '/api/auth/admin/support/chats/:id/messages',
+      path: '/api/auth/admin/support/threads/:id/messages',
       pathParams: supportIdParamsSchema,
       body: adminSupportReplyBodySchema,
       responses: {
@@ -51,13 +55,21 @@ export const adminSupportContract = c.router(
         404: supportErrorSchema,
         ...ERRORS,
       },
-      summary: 'Im Support-Chat antworten (Admin)',
+      summary: 'Im Anliegen antworten (Admin)',
+    },
+    setStatus: {
+      method: 'POST',
+      path: '/api/auth/admin/support/threads/:id/status',
+      pathParams: supportIdParamsSchema,
+      body: supportStatusBodySchema,
+      responses: { 200: adminSupportStatusResponseSchema, 404: supportErrorSchema, ...ERRORS },
+      summary: 'Anliegen als erledigt markieren oder wieder öffnen (Admin)',
     },
     stats: {
       method: 'GET',
       path: '/api/auth/admin/support/stats',
       responses: { 200: adminSupportStatsResponseSchema, ...ERRORS },
-      summary: 'Anzahl unbeantworteter Support-Chats (Admin)',
+      summary: 'Anzahl unbeantworteter offener Anliegen (Admin)',
     },
     attachment: {
       method: 'GET',

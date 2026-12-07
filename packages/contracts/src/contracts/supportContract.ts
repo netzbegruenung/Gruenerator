@@ -1,18 +1,22 @@
 /**
- * ts-rest contract for the person's side of the Support-Chat.
+ * ts-rest contract for the person's side of the support threads.
  *
  * Mounted under `/api/support` behind `requireAuth` (routes.ts); every route
- * acts on the signed-in person's own chat only.
+ * acts on the signed-in person's own threads only.
  */
 import { initContract } from '@ts-rest/core';
 
 import {
   supportAttachmentResponseSchema,
+  supportCreateResponseSchema,
   supportErrorSchema,
   supportIdParamsSchema,
-  supportMessagesResponseSchema,
   supportSendBodySchema,
   supportSendResponseSchema,
+  supportStatusBodySchema,
+  supportStatusResponseSchema,
+  supportThreadListResponseSchema,
+  supportThreadResponseSchema,
   supportUnreadResponseSchema,
 } from '../schemas/support.js';
 
@@ -25,18 +29,46 @@ const ERRORS = {
 
 export const supportContract = c.router(
   {
-    messages: {
+    threads: {
       method: 'GET',
-      path: '/api/support/messages',
-      responses: { 200: supportMessagesResponseSchema, ...ERRORS },
-      summary: 'Eigenen Support-Chat lesen (markiert Antworten als gelesen)',
+      path: '/api/support/threads',
+      responses: { 200: supportThreadListResponseSchema, ...ERRORS },
+      summary: 'Eigene Support-Anliegen, offene zuerst',
+    },
+    create: {
+      method: 'POST',
+      path: '/api/support/threads',
+      body: supportSendBodySchema,
+      responses: { 200: supportCreateResponseSchema, 400: supportErrorSchema, ...ERRORS },
+      summary: 'Neues Support-Anliegen mit der ersten Nachricht',
+    },
+    thread: {
+      method: 'GET',
+      path: '/api/support/threads/:id',
+      pathParams: supportIdParamsSchema,
+      responses: { 200: supportThreadResponseSchema, 404: supportErrorSchema, ...ERRORS },
+      summary: 'Ein eigenes Anliegen lesen (markiert Antworten als gelesen)',
     },
     send: {
       method: 'POST',
-      path: '/api/support/messages',
+      path: '/api/support/threads/:id/messages',
+      pathParams: supportIdParamsSchema,
       body: supportSendBodySchema,
-      responses: { 200: supportSendResponseSchema, 400: supportErrorSchema, ...ERRORS },
-      summary: 'Nachricht an den Support schreiben',
+      responses: {
+        200: supportSendResponseSchema,
+        400: supportErrorSchema,
+        404: supportErrorSchema,
+        ...ERRORS,
+      },
+      summary: 'Im eigenen Anliegen schreiben (öffnet ein erledigtes wieder)',
+    },
+    setStatus: {
+      method: 'POST',
+      path: '/api/support/threads/:id/status',
+      pathParams: supportIdParamsSchema,
+      body: supportStatusBodySchema,
+      responses: { 200: supportStatusResponseSchema, 404: supportErrorSchema, ...ERRORS },
+      summary: 'Eigenes Anliegen als erledigt markieren oder wieder öffnen',
     },
     unread: {
       method: 'GET',

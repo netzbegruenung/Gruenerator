@@ -1,7 +1,8 @@
 /**
- * Support-Chat gegen ein echtes PostgreSQL: ein Chat je Person, Lesestände,
- * die Bündelung der Benachrichtigungen (eine je ungelesener Folge), der
- * Screenshot nur für die eigene Person und die Kaskade beim Löschen des Profils.
+ * Support gegen ein echtes PostgreSQL: ein Thread je Anliegen mit Titel und
+ * Status, Lesestände, die Bündelung der Benachrichtigungen (eine je
+ * ungelesener Folge), der Screenshot nur für die eigene Person und die Kaskade
+ * beim Löschen des Profils.
  *
  * Läuft nur mit `MIGRATIONS_TEST_DATABASE_URL` (CI-Job „Tests") und legt sich
  * wie `contentReportsService.db.vitest.ts` eine eigene Datenbank an.
@@ -53,14 +54,18 @@ vi.mock('../../utils/adminAuthz.js', () => ({
 }));
 
 const {
-  countUnansweredChats,
+  countUnansweredThreads,
   countUnreadReplies,
-  listChats,
+  createThread,
+  listOwnThreads,
+  listThreads,
   ownAttachment,
-  readChatAsAdmin,
-  readOwnChat,
+  readOwnThread,
+  readThreadAsAdmin,
   replyAsAdmin,
   sendUserMessage,
+  setOwnThreadStatus,
+  setThreadStatusAsAdmin,
 } = await import('./supportService.js');
 
 // 1×1 JPEG header bytes are enough: the service checks the media type, not the image.
@@ -75,9 +80,11 @@ const ctx = {
 /** Let the fire-and-forget notifications settle. */
 const settle = () => new Promise((r) => setTimeout(r, 20));
 
-describe.skipIf(!url)('Support-Chat (supportService)', () => {
-  const dbName = `support_chat_${randomUUID().replace(/-/g, '')}`;
+describe.skipIf(!url)('Support (supportService)', () => {
+  const dbName = `support_${randomUUID().replace(/-/g, '')}`;
   const adminPool = new pg.Pool({ connectionString: url });
+  const eva = { id: person, name: 'Eva' };
+  const ada = { id: admin, name: 'Ada' };
 
   beforeAll(async () => {
     await adminPool.query(`CREATE DATABASE ${dbName}`);
@@ -101,102 +108,146 @@ describe.skipIf(!url)('Support-Chat (supportService)', () => {
   });
 
   beforeEach(async () => {
-    await pool.query('DELETE FROM support_chats');
+    await pool.query('DELETE FROM support_threads');
     createNotification.mockClear();
     createNotificationsForUsers.mockClear();
     markGroupAsRead.mockClear();
   });
 
-  it('creates one chat per person and keeps every message in it', async () => {
-    await sendUserMessage({ id: person, name: 'Eva' }, { message: 'Erste Frage' });
-    await sendUserMessage({ id: person, name: 'Eva' }, { message: 'Noch etwas' });
+  it('opens one thread per problem, titled with the start of its first message', async () => {
+    const long = `Der Export bricht ab ${'und zwar immer wieder '.repeat(8)}`;
+    const first = await createThread(eva, { message: long });
+    const second = await createThread(eva, { message: 'Zweites Problem' });
+    await sendUserMessage(eva, first.thread.id, { message: 'Noch etwas' });
 
-    const chats = await pool.query('SELECT id FROM support_chats WHERE user_id = $1', [person]);
-    expect(chats.rowCount).toBe(1);
-    expect((await readOwnChat(person)).map((m) => m.body)).toEqual(['Erste Frage', 'Noch etwas']);
-    expect(await countUnansweredChats()).toBe(1);
+    expect(first.thread.title.length).toBeLessThanOrEqual(80);
+    expect(first.thread.title.startsWith('Der Export bricht ab')).toBe(true);
+    expect((await listOwnThreads(person)).map((t) => t.id).sort()).toEqual(
+      [first.thread.id, second.thread.id].sort()
+    );
+    const opened = await readOwnThread(person, first.thread.id);
+    expect(opened?.messages.map((m) => m.body)).toEqual([long, 'Noch etwas']);
+    expect(await countUnansweredThreads()).toBe(2);
+  });
+
+  it('keeps foreign threads closed to the person', async () => {
+    const { thread } = await createThread(eva, { message: 'Meins' });
+    expect(await readOwnThread(other, thread.id)).toBeNull();
+    expect(
+      await sendUserMessage({ id: other, name: null }, thread.id, { message: 'x' })
+    ).toBeNull();
+    expect(await setOwnThreadStatus(other, thread.id, 'resolved')).toBeNull();
+    expect(await listOwnThreads(other)).toEqual([]);
   });
 
   it('notifies the admins once per unread burst, and again once they have read', async () => {
-    const eva = { id: person, name: 'Eva' };
-    await sendUserMessage(eva, { message: 'Eins' });
-    await sendUserMessage(eva, { message: 'Zwei' });
-    await sendUserMessage(eva, { message: 'Drei' });
+    const { thread } = await createThread(eva, { message: 'Eins' });
+    await sendUserMessage(eva, thread.id, { message: 'Zwei' });
+    await sendUserMessage(eva, thread.id, { message: 'Drei' });
     await settle();
     expect(createNotificationsForUsers).toHaveBeenCalledTimes(1);
     const [ids, params] = createNotificationsForUsers.mock.calls[0]!;
     expect(ids).toEqual([admin, envAdmin]);
-    expect(params).toMatchObject({ type: 'support_message', body: 'Eins' });
+    expect(params).toMatchObject({
+      type: 'support_message',
+      body: 'Eins',
+      actionUrl: `/admin/support/${thread.id}`,
+    });
 
-    const [summary] = await listChats();
-    await readChatAsAdmin(admin, summary!.id);
-    await sendUserMessage(eva, { message: 'Vier' });
+    await readThreadAsAdmin(admin, thread.id);
+    await sendUserMessage(eva, thread.id, { message: 'Vier' });
     await settle();
     expect(createNotificationsForUsers).toHaveBeenCalledTimes(2);
   });
 
-  it('marks the chat read for the admins and notifies the person once per reply burst', async () => {
-    await sendUserMessage({ id: person, name: 'Eva' }, { message: 'Hilfe?' });
-    const [summary] = await listChats();
-    expect(summary).toMatchObject({ userName: 'Eva', unanswered: true, unread: true });
+  it('marks the thread read for the admins and notifies the person once per reply burst', async () => {
+    const { thread } = await createThread(eva, { message: 'Hilfe?' });
+    const [summary] = await listThreads('open');
+    expect(summary).toMatchObject({
+      id: thread.id,
+      userName: 'Eva',
+      unanswered: true,
+      unread: true,
+    });
 
-    const opened = await readChatAsAdmin(admin, summary!.id);
+    const opened = await readThreadAsAdmin(admin, thread.id);
     expect(opened?.messages[0]).toMatchObject({ body: 'Hilfe?', role: 'user' });
-    expect((await listChats())[0]).toMatchObject({ unanswered: true, unread: false });
+    expect((await listThreads('open'))[0]).toMatchObject({ unanswered: true, unread: false });
 
-    const ada = { id: admin, name: 'Ada' };
-    await replyAsAdmin(ada, summary!.id, 'Gern!');
-    await replyAsAdmin(ada, summary!.id, 'Und noch ein Tipp.');
+    await replyAsAdmin(ada, thread.id, 'Gern!');
+    await replyAsAdmin(ada, thread.id, 'Und noch ein Tipp.');
     await settle();
     expect(createNotification).toHaveBeenCalledTimes(1);
     expect(createNotification.mock.calls[0]![0]).toMatchObject({
       userId: person,
       type: 'support_reply',
-      actionUrl: '/?support=1',
+      actionUrl: `/?support=${thread.id}`,
     });
     expect(await countUnreadReplies(person)).toBe(2);
-    expect(await countUnansweredChats()).toBe(0);
+    expect((await listOwnThreads(person))[0]).toMatchObject({ unread: true });
+    expect(await countUnansweredThreads()).toBe(0);
 
     // The person sees the support, never the admin's name.
-    const own = await readOwnChat(person);
-    expect(own.at(-1)).toMatchObject({ role: 'admin', senderName: null, pageContext: null });
+    const own = await readOwnThread(person, thread.id);
+    expect(own?.messages.at(-1)).toMatchObject({
+      role: 'admin',
+      senderName: null,
+      pageContext: null,
+    });
     expect(await countUnreadReplies(person)).toBe(0);
-    expect(markGroupAsRead).toHaveBeenCalledWith(`support:${summary!.id}`, person);
+    expect(markGroupAsRead).toHaveBeenCalledWith(`support:${thread.id}`, person);
+  });
+
+  it('resolves from either side and reopens on a new message', async () => {
+    const { thread } = await createThread(eva, { message: 'Geht nicht' });
+    expect((await setOwnThreadStatus(person, thread.id, 'resolved'))?.status).toBe('resolved');
+    expect(await listThreads('open')).toEqual([]);
+    expect((await listThreads('resolved')).map((t) => t.id)).toEqual([thread.id]);
+    expect(await countUnansweredThreads()).toBe(0);
+
+    await sendUserMessage(eva, thread.id, { message: 'Doch noch nicht' });
+    expect((await listThreads('open'))[0]).toMatchObject({ id: thread.id, status: 'open' });
+
+    expect((await setThreadStatusAsAdmin(thread.id, 'resolved'))?.status).toBe('resolved');
+    await replyAsAdmin(ada, thread.id, 'Melde dich gern wieder.');
+    expect((await listOwnThreads(person))[0]).toMatchObject({ status: 'open' });
   });
 
   it('shows the screenshot only to its own person and keeps the page for the admins', async () => {
-    const msg = await sendUserMessage(
-      { id: person, name: 'Eva' },
-      { message: 'Siehe Bild', pageContext: ctx, screenshot: JPEG }
-    );
-    expect(msg.attachmentId).not.toBeNull();
-    expect(await ownAttachment(person, msg.attachmentId!)).toMatchObject({ mime: 'image/jpeg' });
-    expect(await ownAttachment(other, msg.attachmentId!)).toBeNull();
+    const { thread, message } = await createThread(eva, {
+      message: 'Siehe Bild',
+      pageContext: ctx,
+      screenshot: JPEG,
+    });
+    expect(message.attachmentId).not.toBeNull();
+    expect(await ownAttachment(person, message.attachmentId!)).toMatchObject({
+      mime: 'image/jpeg',
+    });
+    expect(await ownAttachment(other, message.attachmentId!)).toBeNull();
 
-    const [summary] = await listChats();
-    const opened = await readChatAsAdmin(admin, summary!.id);
+    const opened = await readThreadAsAdmin(admin, thread.id);
     expect(opened?.messages[0]?.pageContext?.pathname).toBe('/chat');
   });
 
   it('drops a screenshot that is not an image', async () => {
-    const msg = await sendUserMessage(
-      { id: person, name: 'Eva' },
-      { message: 'Kein Bild', screenshot: 'data:text/html;base64,PGgxPkhpPC9oMT4=' }
-    );
-    expect(msg.attachmentId).toBeNull();
+    const { message } = await createThread(eva, {
+      message: 'Kein Bild',
+      screenshot: 'data:text/html;base64,PGgxPkhpPC9oMT4=',
+    });
+    expect(message.attachmentId).toBeNull();
   });
 
-  it('removes chat, messages and screenshots with the profile', async () => {
+  it('removes threads, messages and screenshots with the profile', async () => {
     const gone = randomUUID();
     await pool.query('INSERT INTO profiles (id, display_name) VALUES ($1, $2)', [gone, 'Weg']);
-    await sendUserMessage({ id: gone, name: 'Weg' }, { message: 'Hallo', screenshot: JPEG });
+    await createThread({ id: gone, name: 'Weg' }, { message: 'Hallo', screenshot: JPEG });
     await pool.query('DELETE FROM profiles WHERE id = $1', [gone]);
 
     const left = await pool.query(
-      `SELECT (SELECT count(*) FROM support_chats WHERE user_id = $1)::int AS chats,
+      `SELECT (SELECT count(*) FROM support_threads WHERE user_id = $1)::int AS threads,
               (SELECT count(*) FROM support_attachments)::int AS attachments`,
       [gone]
     );
-    expect(left.rows[0]).toEqual({ chats: 0, attachments: 0 });
+    expect(left.rows[0]).toEqual({ threads: 0, attachments: 0 });
   });
 });
