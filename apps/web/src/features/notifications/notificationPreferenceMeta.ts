@@ -20,6 +20,7 @@ import {
   Flag,
   Heart,
   LayoutDashboard,
+  LifeBuoy,
   Megaphone,
   MessageSquare,
   Newspaper,
@@ -280,6 +281,18 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
     label: 'KI-Schnitt fehlgeschlagen',
     description: 'Wenn ein KI-Schnitt nicht erstellt werden konnte',
     icon: Sparkles,
+    group: 'system',
+  },
+  support_message: {
+    label: 'Support (Admin)',
+    description: 'Wenn jemand dem Support schreibt',
+    icon: LifeBuoy,
+    group: 'system',
+  },
+  support_reply: {
+    label: 'Antworten vom Support',
+    description: 'Wenn der Support auf dein Anliegen antwortet',
+    icon: LifeBuoy,
     group: 'system',
   },
   new_avatars: {

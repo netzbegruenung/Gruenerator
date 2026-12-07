@@ -27,7 +27,7 @@ import {
   type MarketplaceFilters,
 } from '@gruenerator/shared/marketplace';
 import { useDebouncedSearch } from '@gruenerator/shared/studio-assets';
-import { Button, cn } from '@gruenerator/ui';
+import { Button, cn, useAnnouncement } from '@gruenerator/ui';
 import { type JSX } from 'react';
 import { LuArrowDownUp } from 'react-icons/lu';
 import { PiFunnel, PiFunnelFill } from 'react-icons/pi';
@@ -181,6 +181,9 @@ export function MarketplaceBrowser({
       ? sectionsQuery.sections.filter((s) => s.items.length > 0)
       : [{ kind: singleKind, items: kindQuery.items, hasMore: false }];
   const items = sections.flatMap((s) => s.items);
+  useAnnouncement(
+    showFrontpage ? '' : `${items.length} ${items.length === 1 ? 'Eintrag' : 'Einträge'}`
+  );
   const active = singleKind === null ? sectionsQuery : kindQuery;
 
   const set = (patch: Partial<MarketplaceFilters>) => onChange({ ...filters, ...patch });
@@ -295,9 +298,6 @@ export function MarketplaceBrowser({
         <MarketplaceFrontpage actions={actions} onSelect={select} onBrowse={set} />
       ) : (
         <>
-          <span role="status" aria-live="polite" className="sr-only">
-            {`${items.length} ${items.length === 1 ? 'Eintrag' : 'Einträge'}`}
-          </span>
           {filtered && (
             <GalleryCountRow count={null} onReset={reset}>
               {origin && (

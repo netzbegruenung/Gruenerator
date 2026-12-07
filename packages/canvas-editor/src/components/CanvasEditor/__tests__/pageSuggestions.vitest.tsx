@@ -153,7 +153,9 @@ describe('Grünerator page picker: Passende Vorlagen', () => {
 
     fireEvent.click(tiles()[0]!);
 
-    expect((await screen.findByRole('alert')).textContent).toContain('ließ sich nicht einfügen');
+    expect((await screen.findByText(/ließ sich nicht einfügen/)).textContent).toContain(
+      'ließ sich nicht einfügen'
+    );
     expect(addPage).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -239,7 +241,7 @@ describe('Grünerator page picker: Passende Vorlagen', () => {
 
       fireEvent.click(aiButton());
 
-      expect((await screen.findByRole('alert')).textContent).toContain('KI-Seite');
+      expect((await screen.findByText(/KI-Seite/)).textContent).toContain('KI-Seite');
       expect(addPage).not.toHaveBeenCalled();
       expect(onClose).not.toHaveBeenCalled();
     });
@@ -316,7 +318,9 @@ describe('Grünerator page picker: Passende Vorlagen', () => {
 
       fireEvent.click(restyleTiles()[0]!);
 
-      expect((await screen.findByRole('alert')).textContent).toContain('nicht übertragen');
+      expect((await screen.findByText(/nicht übertragen/)).textContent).toContain(
+        'nicht übertragen'
+      );
       expect(onSelectTemplate).not.toHaveBeenCalled();
     });
 

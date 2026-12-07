@@ -7,6 +7,7 @@ import {
   type SupportedLocale,
 } from '@gruenerator/contracts';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
+import { announce } from '@gruenerator/ui';
 import axios from 'axios';
 import { create } from 'zustand';
 
@@ -191,6 +192,8 @@ export const useSubtitlerExportStore = create<SubtitlerExportStoreState>((set, g
       pollingStartTime: Date.now(),
       exportToken: null,
     });
+    // Errors are spoken by JobErrorNotice where they are shown.
+    announce('Video wird exportiert …', 'polite');
 
     try {
       // Call the export API via the ts-rest contract client.
@@ -293,6 +296,7 @@ export const useSubtitlerExportStore = create<SubtitlerExportStoreState>((set, g
             progress: 100,
             projectId: progressData.projectId ?? null,
           });
+          announce('Dein Video ist fertig!', 'polite');
           get().stopPolling();
         } else if (progressData.status === 'error') {
           set({
@@ -443,6 +447,7 @@ export const useSubtitlerExportStore = create<SubtitlerExportStoreState>((set, g
         status: EXPORT_STATUS.COMPLETE,
         progress: 100,
       });
+      announce('Dein Video ist fertig!', 'polite');
 
       console.log('[SubtitlerExportStore] Streaming download completed successfully');
     } catch (error: unknown) {

@@ -86,7 +86,7 @@ describe('ImportDialog — PDF', () => {
     await user.upload(input, pdf());
     await user.click(await screen.findByRole('button', { name: /Als PDF bearbeiten/ }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Das PDF ist passwortgeschützt.');
+    expect(await screen.findByText('Das PDF ist passwortgeschützt.')).toBeInTheDocument();
     expect(navigate).not.toHaveBeenCalled();
   });
 

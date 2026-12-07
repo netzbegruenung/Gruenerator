@@ -56,7 +56,7 @@ const ReactQueryDevtools = import.meta.env.DEV
     )
   : () => null;
 
-import { Toaster, toast, TooltipProvider } from '@gruenerator/ui';
+import { Announcer, Toaster, toast, TooltipProvider } from '@gruenerator/ui';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { shouldRetryQuery } from './components/utils/queryRetry';
@@ -231,6 +231,7 @@ function App() {
       <QueryClientProvider client={queryClient}>
         <UserProfileHydrationBridge />
         <Toaster richColors position="top-right" theme={darkMode ? 'dark' : 'light'} />
+        <Announcer />
         <TooltipProvider>
           <Router>
             <AuthBootstrap />
@@ -265,8 +266,6 @@ function App() {
               )}
               <SuspenseWrapper>
                 {/* <PopupAustriaLaunch /> */}
-                <div id="aria-live-region" aria-live="polite" className="sr-only" />
-
                 <Routes>
                   {/* Legacy redirect: /generator/:slug -> /gruenerator/:slug */}
                   <Route path="/generator/:slug" element={<LegacyGeneratorRedirect />} />

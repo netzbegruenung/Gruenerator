@@ -1,6 +1,7 @@
 import { type ExplainableContent } from '@gruenerator/contracts';
-import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { Announcer } from '@gruenerator/ui';
+import { act, render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 
 import { ExplainableView } from './ExplainableView';
 
@@ -95,5 +96,45 @@ describe('ExplainableView', () => {
   it('passes axe', async () => {
     const { container } = renderView();
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('ExplainableView illustration announcement', () => {
+  const withImages = (status: 'pending' | 'done' | 'failed'): ExplainableContent => ({
+    ...content,
+    sections: content.sections.map((s) => ({ ...s, image: s.image && { ...s.image, status } })),
+  });
+  const polite = () => document.querySelector('[data-announcer="polite"]');
+  const view = (c: ExplainableContent) => (
+    <>
+      <Announcer />
+      <ExplainableView content={c} imageUrl={(i) => `/img/${i}`} />
+    </>
+  );
+  const flush = () =>
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+
+  it('says when the last illustration has arrived', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(view(withImages('pending')));
+    rerender(view(withImages('done')));
+    flush();
+    expect(polite()).toHaveTextContent('Die Illustrationen sind fertig.');
+    vi.useRealTimers();
+  });
+
+  it('stays silent when a finished Explainable is opened or every image failed', () => {
+    vi.useFakeTimers();
+    const { unmount } = render(view(withImages('done')));
+    flush();
+    expect(polite()).toBeEmptyDOMElement();
+    unmount();
+    const second = render(view(withImages('pending')));
+    second.rerender(view(withImages('failed')));
+    flush();
+    expect(polite()).toBeEmptyDOMElement();
+    vi.useRealTimers();
   });
 });
