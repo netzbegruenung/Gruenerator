@@ -3,6 +3,7 @@
  * simplified: one slide per screen, moved by wheel, keys, swipe or button; no
  * reading mode and no hash deep links.
  */
+import { useAnnouncement } from '@gruenerator/ui';
 import {
   Children,
   isValidElement,
@@ -50,6 +51,7 @@ export function ScrollContainer({ children }: { children: ReactNode }) {
   const count = ids.length;
   const current = Math.min(index, Math.max(0, count - 1));
   const activeId = ids[current] ?? '';
+  useAnnouncement(`Folie ${current + 1} von ${count}`);
 
   // Handlers read the latest values through a ref, so listeners bind once.
   const latest = useRef({ current, blocked, ids });
@@ -194,9 +196,6 @@ export function ScrollContainer({ children }: { children: ReactNode }) {
         </div>
         <SurfaceFlood ref={flood} />
         <ProgressSegments index={current} count={count} surface={surface} />
-        <span className="sr-only" role="status" aria-live="polite">
-          Folie {current + 1} von {count}
-        </span>
         <div className="wr-nav" data-surface={surface}>
           {current > 0 && (
             <button type="button" className="wr-button wr-button--ghost" onClick={previous}>

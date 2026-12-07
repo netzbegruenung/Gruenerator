@@ -96,9 +96,7 @@ export function ResearchLogView({ artifact }: { artifact: ResearchLogArtifact })
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-foreground-muted">
             Schritte
           </h3>
-          {/* aria-live so the running commentary reaches screen readers without
-              them having to poll the panel; polite, because it updates often. */}
-          <ul className="space-y-1.5" aria-live="polite">
+          <ul className="space-y-1.5">
             {steps.map((step) => (
               <li key={step.id} className="flex items-start gap-2 text-sm">
                 <StepIcon status={step.status} />

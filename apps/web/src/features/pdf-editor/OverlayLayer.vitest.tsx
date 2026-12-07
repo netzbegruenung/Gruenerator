@@ -174,7 +174,7 @@ describe('OverlayLayer', () => {
     expect(box).toHaveAttribute('maxlength', '5000');
     await user.click(box);
     await user.paste('a'.repeat(5000));
-    expect(await screen.findByRole('status')).toHaveTextContent('Höchstens 5000 Zeichen.');
+    expect(await screen.findByText('Höchstens 5000 Zeichen.')).toBeInTheDocument();
     expect(items(doc)[0]).toMatchObject({ type: 'text' });
   });
 

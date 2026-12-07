@@ -25,6 +25,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  FieldError,
   Input,
   toast,
   useConfirm,
@@ -291,20 +292,21 @@ export function ProjectCloudSourcesCard({
               }}
               placeholder="https://wolke.netzbegruenung.de/s/…"
               aria-invalid={Boolean(problem)}
-              aria-describedby="projekt-wolke-hint"
+              aria-describedby={
+                problem ? 'projekt-wolke-hint projekt-wolke-error' : 'projekt-wolke-hint'
+              }
               disabled={attachWolke.isPending}
             />
-            <span
-              id="projekt-wolke-hint"
-              className={
-                problem
-                  ? 'text-xs text-pretty text-red-700 dark:text-red-400'
-                  : 'text-xs text-pretty text-muted-foreground'
-              }
-            >
-              {problem ??
-                'In der Wolke: Ordner → Teilen → „Link kopieren". Höchstens 200 Dateien je Ordner; große Ordner kommen über mehrere Abgleiche herein.'}
+            <span id="projekt-wolke-hint" className="text-xs text-pretty text-muted-foreground">
+              In der Wolke: Ordner → Teilen → „Link kopieren“. Höchstens 200 Dateien je Ordner;
+              große Ordner kommen über mehrere Abgleiche herein.
             </span>
+            <FieldError
+              id="projekt-wolke-error"
+              className="m-0 text-xs text-pretty text-red-700 dark:text-red-400"
+            >
+              {problem}
+            </FieldError>
             <label htmlFor="projekt-wolke-name" className="mt-xs text-sm font-semibold">
               Name im Projekt <span className="font-normal text-muted-foreground">(optional)</span>
             </label>

@@ -1,4 +1,4 @@
-import { Alert, AlertDescription, Button, UploadZone } from '@gruenerator/ui';
+import { Alert, AlertDescription, Button, UploadZone, useAnnouncement } from '@gruenerator/ui';
 import { type ReactNode } from 'react';
 import { PiArrowLeft } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
@@ -56,6 +56,7 @@ export function ToolUpload({
   onFile: (file: File) => void;
   onError: (message: string) => void;
 }) {
+  useAnnouncement(error ?? '', 'assertive');
   return (
     <>
       <UploadZone
@@ -69,7 +70,7 @@ export function ToolUpload({
         onError={onError}
       />
       {error ? (
-        <Alert variant="destructive" role="alert">
+        <Alert variant="destructive" role="none">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
@@ -78,8 +79,9 @@ export function ToolUpload({
 }
 
 export function ToolSpinner({ label, className }: { label: string; className?: string }) {
+  useAnnouncement(label, 'polite');
   return (
-    <div role="status" aria-live="polite" className={cn('flex items-center gap-sm', className)}>
+    <div className={cn('flex items-center gap-sm', className)}>
       <span
         aria-hidden="true"
         className="size-5 shrink-0 animate-spin rounded-full border-2 border-grey-300 border-t-primary-600 dark:border-grey-600 dark:border-t-primary-400"
