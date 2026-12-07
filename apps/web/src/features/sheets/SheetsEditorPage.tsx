@@ -30,7 +30,7 @@ import {
   type FUniver,
   type IWorkbookData,
 } from '@gruenerator/sheets';
-import { Skeleton, useScreenCornerReservation } from '@gruenerator/ui';
+import { Skeleton, announce, useScreenCornerReservation } from '@gruenerator/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiMessageSquare, FiShare2 } from 'react-icons/fi';
@@ -520,6 +520,7 @@ function SheetsEditorContent() {
               onReady={setUniverAPI}
               seedWorkbook={seedWorkbook}
               currentUser={currentUser}
+              onAnnounce={announce}
             />
           ) : syncGate === 'unavailable' ? (
             <CollabUnavailable provider={provider} />

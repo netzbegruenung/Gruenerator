@@ -1361,4 +1361,36 @@ test.describe('Barrierefreiheit: Office-Editoren', () => {
         .toEqual([]);
     });
   }
+  // WCAG 2.1.2 / 4.1.2: Univer nimmt Tab, Umschalt+Tab, Escape und F6 für die
+  // Zellbewegung — ohne Ausgang blieb der Fokus im Raster gefangen, und ein
+  // Screenreader hörte weder Zelle noch Inhalt (#6270). Gemessen am echten
+  // Univer, weil nur der zeigt, ob unser Listener vor seinem greift.
+  test('Tabellenraster: Escape und F6 führen hinaus, Zellen werden angesagt', async ({ page }) => {
+    const dokument = OFFICE_EDITOREN.find((d) => d.document_subtype === 'sheets');
+    if (!dokument) throw new Error('Kein Tabellen-Dokument in den Fixtures');
+    await hocuspocusErsatz(page, new Y.Doc());
+    await gotoAuthenticated(page, 'light', `/office/${dokument.id}`);
+    await expect(EDITOR_BEREIT.sheets!(page)).toBeVisible({ timeout: 20_000 });
+    const zellbezug = page.getByRole('textbox', { name: 'Zellbezug' });
+    const polite = page.locator('[data-announcer="polite"]');
+
+    await page.getByRole('button', { name: 'Benannte Bereiche' }).focus();
+    await page.keyboard.press('Tab');
+    const zelle = page.getByRole('textbox', { name: 'Zelle A1' });
+    await expect(zelle).toBeFocused();
+    await expect(polite).toHaveText(/^Tabellenraster, A1, leer\. Mit Escape oder F6/);
+
+    await page.keyboard.press('ArrowDown');
+    await expect(polite).toHaveText('A2, leer');
+
+    await page.keyboard.press('Escape');
+    await expect(zellbezug).toBeFocused();
+
+    // Zurück ins Raster: Zellbezug → „Benannte Bereiche" → Raster.
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('textbox', { name: /^Zelle / })).toBeFocused();
+    await page.keyboard.press('F6');
+    await expect(zellbezug).toBeFocused();
+  });
 });
