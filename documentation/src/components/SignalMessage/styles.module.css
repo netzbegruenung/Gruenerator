@@ -48,6 +48,11 @@
   color: var(--primary-950);
 }
 
+/* Hover darkens the background to primary-600; the dark text would drop to 1.9:1. */
+[data-theme='dark'] .button:hover {
+  color: #fff;
+}
+
 .button:active {
   transform: translateY(1px);
 }
