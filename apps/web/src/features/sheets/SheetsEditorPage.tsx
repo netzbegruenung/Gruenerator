@@ -30,7 +30,7 @@ import {
   type FUniver,
   type IWorkbookData,
 } from '@gruenerator/sheets';
-import { Skeleton } from '@gruenerator/ui';
+import { Skeleton, useScreenCornerReservation } from '@gruenerator/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiMessageSquare, FiShare2 } from 'react-icons/fi';
@@ -132,6 +132,10 @@ function SheetsEditorContent() {
   const [showShareModal, setShowShareModal] = useState(false);
   const [univerAPI, setUniverAPI] = useState<FUniver | null>(null);
   const [darkMode] = useDarkMode();
+  // Univers Fußleiste (Blatt-Reiter, Zoom, Blattmenü) reicht bis zur unteren
+  // rechten Ecke. Ohne Anmeldung legt sich der Support-Button über Zoom-Regler
+  // und Zoomwert und verdeckt sie samt Fokusring (WCAG 2.4.11, #6270).
+  useScreenCornerReservation({ corner: 'bottom-right', vertical: '2.5rem' });
   const [chatOpen, setChatOpen] = useState(false);
   // Sticky: once opened, the chat panel stays mounted so runtime + Hocuspocus
   // connection survive close/reopen (docs pattern).

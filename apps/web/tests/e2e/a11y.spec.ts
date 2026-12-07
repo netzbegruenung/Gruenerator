@@ -1324,4 +1324,56 @@ test.describe('Barrierefreiheit: Office-Editoren', () => {
       }
     });
   }
+  // WCAG 2.4.11: der schwebende Support-Button darf kein Bedienelement des
+  // Editors zudecken. axe sieht das nicht — es prüft Elemente, nicht deren
+  // Überlagerung durch ein `fixed`-Element. Im Tabellen-Editor lag er über
+  // „Vergrößern“, Zoom-Regler und Blattmenü (#6270).
+  for (const dokument of OFFICE_EDITOREN) {
+    test(`${dokument.title}: der Support-Button verdeckt kein Bedienelement`, async ({ page }) => {
+      await hocuspocusErsatz(page, new Y.Doc());
+      await gotoAuthenticated(page, 'light', `/office/${dokument.id}`);
+      const bereit = EDITOR_BEREIT[dokument.document_subtype];
+      if (!bereit) throw new Error(`Kein Bereitschaftszeichen für ${dokument.document_subtype}`);
+      await expect(bereit(page)).toBeVisible({ timeout: 20_000 });
+      await expect(page.locator('.feedback-widget-fab')).toBeVisible();
+
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const fab = document.querySelector('.feedback-widget-fab');
+              if (!fab) return ['kein Support-Button'];
+              const f = fab.getBoundingClientRect();
+              const bedienbar =
+                'button, a[href], input, select, textarea, [role="slider"], [role="button"], [tabindex]:not([tabindex="-1"])';
+              return (
+                [...document.querySelectorAll<HTMLElement>(bedienbar)]
+                  .filter((el) => !fab.contains(el) && !el.contains(fab))
+                  // Nur im Dev-Server: der Knopf der TanStack-Devtools.
+                  .filter((el) => !el.closest('.tsqd-parent-container'))
+                  // Gezählt wird der verdeckte Anteil: 2.4.11 verlangt, dass ein
+                  // fokussiertes Element nicht ganz verdeckt ist. Eine Ecke der
+                  // Tabellenfläche (ein fokussierbares `<canvas>`) darf unter dem
+                  // Knopf liegen, ein Zoom-Regler nicht zur Hälfte.
+                  .filter((el) => {
+                    const r = el.getBoundingClientRect();
+                    if (r.width === 0 || r.height === 0) return false;
+                    const w = Math.min(r.right, f.right) - Math.max(r.left, f.left);
+                    const h = Math.min(r.bottom, f.bottom) - Math.max(r.top, f.top);
+                    if (w <= 0 || h <= 0) return false;
+                    return (w * h) / (r.width * r.height) > 0.2;
+                  })
+                  .map(
+                    (el) =>
+                      el.getAttribute('aria-label') ||
+                      el.textContent?.trim().slice(0, 30) ||
+                      `${el.tagName} ${el.className}`.slice(0, 80)
+                  )
+              );
+            }),
+          { message: `${dokument.title}: Bedienelemente unter dem Support-Button`, timeout: 3_000 }
+        )
+        .toEqual([]);
+    });
+  }
 });
