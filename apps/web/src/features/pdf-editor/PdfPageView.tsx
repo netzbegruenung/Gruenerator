@@ -116,6 +116,8 @@ export function PdfPageView({
     <div
       ref={hostRef}
       id={anchor ? `pdfe-page-${page.id}` : undefined}
+      // Ziel für „Zu Seite n" in der Seitenleiste: der Fokus folgt dem Sprung.
+      tabIndex={anchor ? -1 : undefined}
       className="cpdf-page pdfe-page"
       role="group"
       aria-label={label}
