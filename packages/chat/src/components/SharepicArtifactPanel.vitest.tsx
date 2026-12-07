@@ -31,6 +31,12 @@ const deckState = {
   canvasId: 'c2' as string | null,
 };
 
+const generateSlideAltTexts = vi.hoisted(() => vi.fn());
+vi.mock('@gruenerator/shared/api', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  getContractsClient: () => ({ texte: { generateSlideAltTexts } }),
+}));
+
 vi.mock('../hooks/useSharepicArtifact', () => ({
   useSharepicArtifact: () => ({
     imageBase64: 'data:image/png;base64,AA',
@@ -95,6 +101,29 @@ afterEach(() => {
 });
 
 describe('SharepicArtifactPanel', () => {
+  it('uses the alt text only once the person confirmed the suggestion', async () => {
+    generateSlideAltTexts.mockResolvedValue({
+      status: 200,
+      body: { altTexts: ['Sharepic mit dem Zitat „Mehr Bus“.'] },
+    });
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, altText: 'Mehr Bus' });
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getByRole('img', { name: 'Zitat-Sharepic' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Alt-Text vorschlagen' }));
+    await screen.findByRole('textbox', { name: 'Alt-Text' });
+    expect(generateSlideAltTexts).toHaveBeenCalledWith({
+      body: { slides: [{ imageBase64: 'data:image/png;base64,AA', texts: ['Mehr Bus'] }] },
+    });
+    // Suggested, not yet confirmed: the image keeps its plain name.
+    expect(screen.getByRole('img', { name: 'Zitat-Sharepic' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    expect(
+      screen.getByRole('img', { name: 'Sharepic mit dem Zitat „Mehr Bus“.' })
+    ).toBeInTheDocument();
+  });
+
   it('shows the shared header with download and studio actions, no mode pill or dialog', () => {
     useSharepicLiveStore.getState().setActiveVariant(base);
     render(<SharepicArtifactPanel />);
