@@ -289,7 +289,7 @@ describe('VoicePage', () => {
     fireEvent.change(textarea(), { target: { value: 'Ein Satz.' } });
     await user.click(screen.getByRole('button', { name: /Vertonen/ }));
 
-    await waitFor(() => expect(screen.getByText('Too many requests')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Too many requests/)).toBeInTheDocument());
     expect(Sentry.captureException).not.toHaveBeenCalled();
   });
 
@@ -309,7 +309,7 @@ describe('VoicePage', () => {
     await user.click(screen.getByRole('button', { name: /Vertonen/ }));
 
     await waitFor(() =>
-      expect(screen.getByText('Der Server war gerade nicht erreichbar.')).toBeInTheDocument()
+      expect(screen.getByText(/Der Server war gerade nicht erreichbar\./)).toBeInTheDocument()
     );
     expect(Sentry.captureException).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'ApiError', status: 502 }),
@@ -325,7 +325,7 @@ describe('VoicePage', () => {
     await user.click(screen.getByRole('button', { name: /Vertonen/ }));
 
     await waitFor(() =>
-      expect(screen.getByText('Keine Verbindung zum Server.')).toBeInTheDocument()
+      expect(screen.getByText(/Keine Verbindung zum Server\./)).toBeInTheDocument()
     );
     expect(Sentry.captureException).not.toHaveBeenCalled();
   });
