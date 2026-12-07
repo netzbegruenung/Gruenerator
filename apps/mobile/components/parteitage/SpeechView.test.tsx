@@ -13,13 +13,35 @@ import { EditMenu } from './EditMenu';
 import { shareSpeechVideo } from './shareSpeech';
 import { SpeechView } from './SpeechView';
 
+import type React from 'react';
 import type { ReactNode } from 'react';
 
 jest.mock('@gruenerator/shared/api', () => ({ getContractsClient: jest.fn() }));
-jest.mock('../common/BottomSheet', () => ({
-  BottomSheet: ({ visible, children }: { visible: boolean; children: unknown }) =>
-    visible ? children : null,
-}));
+// Like the real sheet, `onDismissed` fires only after it has closed.
+jest.mock('../common/BottomSheet', () => {
+  const { useEffect, useRef } = jest.requireActual<typeof React>('react');
+  return {
+    BottomSheet: ({
+      visible,
+      children,
+      onDismissed,
+    }: {
+      visible: boolean;
+      children: unknown;
+      onDismissed?: () => void;
+    }) => {
+      const wasOpen = useRef(false);
+      useEffect(() => {
+        if (visible) wasOpen.current = true;
+        else if (wasOpen.current) {
+          wasOpen.current = false;
+          onDismissed?.();
+        }
+      }, [visible, onDismissed]);
+      return visible ? children : null;
+    },
+  };
+});
 jest.mock('../../services/apiMedia', () => ({
   apiMediaSource: (path: string) => ({ uri: `https://api.test${path}` }),
   useApiToken: () => 'token',
@@ -182,6 +204,18 @@ describe('EditMenu', () => {
       pathname: '/(fullscreen)/web-viewer',
       params: expect.objectContaining({ path: '/studio/video?parteitagRede=rede%201' }),
     });
+  });
+
+  it('navigates only once the sheet has closed', async () => {
+    const sheetOpenAtPush: boolean[] = [];
+    mockPush.mockImplementation(() => {
+      sheetOpenAtPush.push(screen.queryByRole('button', { name: 'Nur untertiteln' }) !== null);
+    });
+    await render(<EditMenu speechId="r" editorSupported currentTime={() => 0} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Bearbeiten' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Nur untertiteln' }));
+    expect(sheetOpenAtPush).toEqual([false]);
+    mockPush.mockReset();
   });
 
   it('starts the editor at the beginning below one second', async () => {
