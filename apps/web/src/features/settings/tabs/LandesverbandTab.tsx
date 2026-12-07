@@ -109,7 +109,7 @@ function QuickTile({
         <span className="block text-sm font-medium text-foreground">{title}</span>
         <span className="block truncate text-xs text-grey-500 dark:text-grey-400">{meta}</span>
       </span>
-      <FiChevronRight aria-hidden size={16} className="text-foreground/40" />
+      <FiChevronRight aria-hidden size={16} className="text-muted-foreground" />
     </button>
   );
 }

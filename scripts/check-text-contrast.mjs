@@ -9,6 +9,10 @@
 //                  text-secondary-600/700 auf #1a1a1a (2,99 / 2,23 / 1,53;
 //                  2,4 … ; 3,75 …)
 //
+// Abgeblendete Standardschrift (`text-foreground/70` und weniger, auch mit
+// Breakpoint- oder `placeholder:`-Präfix) zählt als hell kaputt: sie fällt auf
+// Sand unter 4,5:1.
+//
 // Für gedämpften Text gibt es `text-muted-foreground` (beide Modi ≥ 5,7:1);
 // ein Grünton braucht seine dunkle Stufe auf derselben Zeile
 // (`dark:text-primary-400`, `dark:text-secondary-400`). Eine Zeile mit festem
@@ -30,6 +34,7 @@ const SCANNED_DIRS = [
   'apps/web/src',
   'packages/chat/src',
   'packages/docs/src',
+  'packages/presentations/src',
   'packages/sites/src',
   'packages/ui/src',
 ];
@@ -38,6 +43,12 @@ const B = `(^|[\\s"'\`])`; // Klassengrenze ohne Varianten-Präfix
 const E = `(?=[\\s"'\`]|$)`;
 
 const LIGHT_FAIL = new RegExp(`${B}text-grey-(100|200|300)${E}`);
+// Abgedunkelte Schrift: #3a3a3a mit 70 % Deckkraft liegt auf Sand bei 4,33:1,
+// mit 65 % auf Weiß bei 4,01:1. Erst ab 75 % reicht es in beiden Fällen.
+// Breakpoint- und Platzhalter-Varianten zeigen die Farbe im Ruhezustand und
+// zählen mit; `hover:`/`focus:` usw. sind Zustände und bleiben außen vor.
+const OPACITY_VARIANT = '(?:(?:sm|md|lg|xl|2xl|max-(?:sm|md|lg|xl|2xl)|placeholder):)*';
+const OPACITY_FAIL = new RegExp(`${B}${OPACITY_VARIANT}text-foreground/([0-6]?\\d|70)${E}`);
 const DARK_FAIL = new RegExp(
   `${B}text-(grey-(600|700|800)|primary-(600|700|800)|secondary-(600|700))${E}`
 );
@@ -69,7 +80,7 @@ function hitsOf(path) {
   const hits = [];
   lines.forEach((line, i) => {
     if (/contrast-ok:/.test(line) || /contrast-ok:/.test(lines[i - 1] ?? '')) return;
-    if (LIGHT_FAIL.test(line)) hits.push({ line: i + 1, mode: 'hell' });
+    if (LIGHT_FAIL.test(line) || OPACITY_FAIL.test(line)) hits.push({ line: i + 1, mode: 'hell' });
     const fixedLight = FIXED_LIGHT_BG.test(line) && !/dark:bg-/.test(line);
     if (DARK_FAIL.test(line) && !HAS_DARK_TEXT.test(line) && !fixedLight) {
       hits.push({ line: i + 1, mode: 'dunkel' });

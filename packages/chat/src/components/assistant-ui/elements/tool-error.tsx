@@ -36,9 +36,9 @@ export function ToolError({ name, target, message, className }: ToolErrorProps) 
         <AlertCircleIcon className="text-destructive size-3.5 shrink-0" />
         <span className="text-foreground/80 text-[13px] font-medium">{name}</span>
         {target && (
-          <span className="text-foreground/55 min-w-0 flex-1 truncate text-xs">{target}</span>
+          <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">{target}</span>
         )}
-        <span className={cn(mono, 'text-foreground/30 ms-auto shrink-0')}>fehlgeschlagen</span>
+        <span className={cn(mono, 'text-muted-foreground ms-auto shrink-0')}>fehlgeschlagen</span>
       </div>
       <div
         className={cn(
