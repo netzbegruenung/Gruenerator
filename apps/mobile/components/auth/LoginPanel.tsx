@@ -62,6 +62,7 @@ export function LoginPanel({
   const [pending, setPending] = useState<LoginProviderId | null>(null);
   const [error, setError] = useState<string | null>(null);
   const isLoading = pending !== null;
+  const toggleLabel = providersOpen ? 'Anbieter ausblenden' : 'Weitere Anbieter';
 
   const startLogin = (id: LoginProviderId) => {
     setPending(id);
@@ -123,11 +124,12 @@ export function LoginPanel({
         disabled={isLoading}
         style={styles.toggle}
         accessibilityRole="button"
+        // Without an explicit label iOS joins the children, and the chevron is an
+        // icon-font glyph: VoiceOver read "Weitere Anbieter, " (#6271).
+        accessibilityLabel={toggleLabel}
         accessibilityState={{ expanded: providersOpen }}
       >
-        <Text style={[styles.toggleText, { color: theme.textSecondary }]}>
-          {providersOpen ? 'Anbieter ausblenden' : 'Weitere Anbieter'}
-        </Text>
+        <Text style={[styles.toggleText, { color: theme.textSecondary }]}>{toggleLabel}</Text>
         <Ionicons
           name={providersOpen ? 'chevron-up' : 'chevron-down'}
           size={14}
