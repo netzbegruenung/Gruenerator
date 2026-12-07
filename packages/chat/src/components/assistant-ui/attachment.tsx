@@ -8,6 +8,7 @@ import {
   useAui,
 } from '@assistant-ui/react';
 import {
+  announce,
   Avatar,
   AvatarFallback,
   AvatarImage,
@@ -33,7 +34,7 @@ import {
   Paperclip,
   FilePenLine,
 } from 'lucide-react';
-import { type PropsWithChildren, useEffect, useState, type FC } from 'react';
+import { type PropsWithChildren, useEffect, useRef, useState, type FC } from 'react';
 import { useShallow } from 'zustand/shallow';
 
 import {
@@ -197,6 +198,7 @@ const GruenAttachmentChip: FC = () => {
           <button
             type="button"
             aria-label={`Erwähnung ${name} entfernen`}
+            onClick={() => announce(`Entfernt: ${name}`)}
             className="flex h-3.5 w-3.5 flex-shrink-0 items-center justify-center rounded-full opacity-60 transition-opacity hover:opacity-100"
           >
             <XIcon className="h-3 w-3" />
@@ -487,6 +489,7 @@ const FileAttachmentChip: FC = () => {
           <button
             type="button"
             aria-label={`Anhang ${name} entfernen`}
+            onClick={() => announce(`Entfernt: ${name}`)}
             className={chipRemoveButtonClass}
           >
             <XIcon className="size-3.5" />
@@ -587,7 +590,23 @@ export const UserMessageAttachments: FC = () => {
   );
 };
 
+/**
+ * The tiles are visual only: tell screen readers which files were attached.
+ * (Removal is said by the remove button; sending clears the list silently.)
+ */
+function useAttachmentAddedAnnouncements(): void {
+  const names = useAuiState((s) => s.composer.attachments.map((a) => a.name).join('\n'));
+  const previous = useRef(names);
+  useEffect(() => {
+    const before = previous.current ? previous.current.split('\n') : [];
+    previous.current = names;
+    const added = (names ? names.split('\n') : []).filter((n) => !before.includes(n));
+    if (added.length > 0) announce(`Angehängt: ${added.join(', ')}`);
+  }, [names]);
+}
+
 export const ComposerAttachments: FC<{ className?: string }> = ({ className }) => {
+  useAttachmentAddedAnnouncements();
   return (
     <div
       className={cn(

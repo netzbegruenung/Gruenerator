@@ -1,4 +1,5 @@
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
+import { Announcer } from '@gruenerator/ui';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -7,7 +8,7 @@ import { server } from '../../../test/msw-server';
 import InstructionsTab from './InstructionsTab';
 
 import { useAuthStore } from '@/stores/authStore';
-import { renderWithProviders, screen } from '@/test-utils';
+import { renderWithProviders, screen, waitFor } from '@/test-utils';
 
 const PROFILE = 'http://localhost/api/auth/profile';
 
@@ -31,7 +32,12 @@ afterEach(() => {
 
 describe('InstructionsTab', () => {
   it('keeps the save button mounted so focus survives a save', async () => {
-    const { user } = renderWithProviders(<InstructionsTab />);
+    const { user } = renderWithProviders(
+      <>
+        <Announcer />
+        <InstructionsTab />
+      </>
+    );
     const field = await screen.findByRole('textbox', { name: 'Anweisungen' });
     const button = screen.getByRole('button', { name: 'Speichern' });
     // aria-disabled, nicht disabled: ein disabled gewordener Knopf gibt in
@@ -48,7 +54,11 @@ describe('InstructionsTab', () => {
     expect(saved).toHaveAttribute('aria-disabled', 'true');
     expect(saved).not.toBeDisabled();
     expect(saved).toHaveFocus();
-    expect(screen.getByRole('status')).toHaveTextContent('Anweisungen gespeichert');
+    await waitFor(() =>
+      expect(document.querySelector('[data-announcer="polite"]')).toHaveTextContent(
+        'Anweisungen gespeichert'
+      )
+    );
 
     await user.type(field, '!');
     expect(screen.getByRole('button', { name: 'Speichern' })).toHaveAttribute(

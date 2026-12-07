@@ -13,6 +13,7 @@ import {
   PopoverContent,
   PopoverTrigger,
   Skeleton,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useMemo, useState } from 'react';
 import { HiChevronDown, HiExclamation } from 'react-icons/hi';
@@ -162,6 +163,7 @@ export function WordpressSelection({
       ? discoveryQuery.error.message
       : WP_ERROR_MESSAGES.internal
     : null;
+  useAnnouncement(error ?? discoveryError ?? '', 'assertive');
 
   return (
     <div className="flex flex-col gap-sm">
@@ -272,10 +274,7 @@ export function WordpressSelection({
       </div>
 
       {error || discoveryError ? (
-        <div
-          role="alert"
-          className="flex items-start gap-xs rounded-md bg-amber-50 px-sm py-xs text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
-        >
+        <div className="flex items-start gap-xs rounded-md bg-amber-50 px-sm py-xs text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
           <HiExclamation size={14} className="mt-[1px] shrink-0" aria-hidden />
           <span>{error ?? discoveryError}</span>
         </div>

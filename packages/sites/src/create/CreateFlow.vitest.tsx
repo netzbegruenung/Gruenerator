@@ -200,7 +200,7 @@ describe('CreateFlow', () => {
       .mockRejectedValueOnce(new SiteGenerationError('Die Verbindung ist abgebrochen.', true))
       .mockResolvedValueOnce(generated);
     const user = await fillAndGenerate();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Die Verbindung ist abgebrochen.');
+    expect(await screen.findByText('Die Verbindung ist abgebrochen.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Noch einmal versuchen' }));
     expect(m.generate).toHaveBeenCalledTimes(2);
     await waitFor(() => expect(m.createSite).toHaveBeenCalledTimes(1));
@@ -212,9 +212,7 @@ describe('CreateFlow', () => {
       .mockRejectedValueOnce(new Error('network'))
       .mockResolvedValueOnce({ subdomain: 'anna' });
     const user = await fillAndGenerate();
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Die Seite konnte nicht angelegt werden.'
-    );
+    expect(await screen.findByText('Die Seite konnte nicht angelegt werden.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Noch einmal versuchen' }));
     await waitFor(() => expect(m.createSite).toHaveBeenCalledTimes(2));
     expect(m.createSite).toHaveBeenLastCalledWith(expect.objectContaining({ sections: SECTIONS }));
@@ -224,7 +222,7 @@ describe('CreateFlow', () => {
   it('offers no retry for a final error', async () => {
     m.generate.mockRejectedValue(new SiteGenerationError('Nicht lesbar.', false));
     await fillAndGenerate();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Nicht lesbar.');
+    expect(await screen.findByText('Nicht lesbar.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Noch einmal versuchen' })).toBeNull();
   });
 

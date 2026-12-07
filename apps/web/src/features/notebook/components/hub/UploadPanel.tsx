@@ -3,7 +3,7 @@ import {
   NOTEBOOK_MAX_DOCUMENTS,
   type NotebookDocumentRecord,
 } from '@gruenerator/contracts';
-import { toast, useConfirm } from '@gruenerator/ui';
+import { toast, useAnnouncement, useConfirm } from '@gruenerator/ui';
 import { useRef, useState, type DragEvent } from 'react';
 import { HiUpload } from 'react-icons/hi';
 
@@ -169,6 +169,14 @@ export function UploadPanel({
   onReindex,
 }: UploadPanelProps) {
   const [dragOver, setDragOver] = useState(false);
+  useAnnouncement(
+    uploading === 0
+      ? ''
+      : uploading === 1
+        ? 'Eine Datei wird hochgeladen…'
+        : `${uploading} Dateien werden hochgeladen…`,
+    'polite'
+  );
 
   const dropHandlers = {
     onDragEnter: (e: DragEvent<HTMLElement>) => {
@@ -203,7 +211,7 @@ export function UploadPanel({
       )}
     >
       {uploading > 0 ? (
-        <p role="status" className="m-0 text-sm text-grey-500">
+        <p className="m-0 text-sm text-grey-500">
           {uploading === 1
             ? 'Eine Datei wird hochgeladen…'
             : `${uploading} Dateien werden hochgeladen…`}

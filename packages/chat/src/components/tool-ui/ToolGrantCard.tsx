@@ -1,5 +1,6 @@
 'use client';
 
+import { useAnnouncement } from '@gruenerator/ui';
 import { KeyRound, Check, X } from 'lucide-react';
 import { memo, useState } from 'react';
 
@@ -28,6 +29,7 @@ export const ToolGrantCard = memo(function ToolGrantCard({ grant }: { grant: Mcp
   const [resolved, setResolved] = useState<McpToolGrantScope | null>(grant.resolved ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error ?? '', 'assertive');
   const tools = toolGrantTools(grant);
 
   if (resolved) {
@@ -95,11 +97,7 @@ export const ToolGrantCard = memo(function ToolGrantCard({ grant }: { grant: Mcp
           );
         })}
       </div>
-      {error && (
-        <p role="alert" className="ms-[38px] mt-2 text-xs text-[var(--error-red)]">
-          {error}
-        </p>
-      )}
+      {error && <p className="ms-[38px] mt-2 text-xs text-[var(--error-red)]">{error}</p>}
     </div>
   );
 });

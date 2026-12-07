@@ -348,7 +348,6 @@ describe('GrueneratorenPage — Meine: eigene und geteilte Agenten', () => {
     publicAgents.current = [agent()];
     renderPage();
 
-    await screen.findByRole('status');
     await waitFor(() => expect(library.list).toHaveBeenCalled());
     expect(useAgentFavoritesStore.getState().favoriteIdentifiers).toEqual(['gruene-poesie']);
   });

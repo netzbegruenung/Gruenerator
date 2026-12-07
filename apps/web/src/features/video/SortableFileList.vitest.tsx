@@ -1,3 +1,4 @@
+import { Announcer } from '@gruenerator/ui';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -36,13 +37,19 @@ describe('SortableFileList', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it('moves with the arrow buttons and announces the new position', () => {
-    renderWithProviders(<Harness initial={three()} />);
+  it('moves with the arrow buttons and announces the new position', async () => {
+    renderWithProviders(
+      <>
+        <Announcer />
+        <Harness initial={three()} />
+      </>
+    );
     fireEvent.click(screen.getByRole('button', { name: 'c.mp4 nach oben' }));
     expect(screen.getByTestId('order')).toHaveTextContent('a.mp4,c.mp4,b.mp4');
-    expect(screen.getByText('c.mp4 ist jetzt an Position 2 von 3.')).toHaveAttribute(
-      'role',
-      'status'
+    await waitFor(() =>
+      expect(document.querySelector('[data-announcer="polite"]')).toHaveTextContent(
+        'c.mp4 ist jetzt an Position 2 von 3.'
+      )
     );
   });
 

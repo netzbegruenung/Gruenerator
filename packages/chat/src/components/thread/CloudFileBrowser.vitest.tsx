@@ -184,6 +184,6 @@ describe('CloudFileBrowser', () => {
 
     await user.click(await screen.findByText('In Google Drive auswählen…'));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Google Drive ist abgelaufen/);
+    expect(await screen.findByText(/Google Drive ist abgelaufen/)).toBeInTheDocument();
   });
 });
