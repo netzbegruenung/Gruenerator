@@ -20,6 +20,9 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 
+// The full file list passed the 1 MiB default buffer at about 19,400 paths (12/2026).
+const GIT_LS_FILES_MAX_BUFFER = 64 * 1024 * 1024;
+
 const ROOT = new URL('..', import.meta.url).pathname;
 const WORKFLOW = '.github/workflows/build-images.yml';
 const workflow = readFileSync(join(ROOT, WORKFLOW), 'utf8').split('\n');
@@ -172,7 +175,11 @@ for (const glob of new Set(imageGlobs)) {
 // Schicht 3: was den pull_request-Trigger auslöst, muss auch ein Image bauen.
 const prPaths = parseTriggerPaths('pull_request');
 if (prPaths.length > 0) {
-  const tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n');
+  const tracked = execFileSync('git', ['ls-files'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    maxBuffer: GIT_LS_FILES_MAX_BUFFER,
+  }).split('\n');
   for (const file of tracked.filter((f) => f && matchesAny(prPaths, f))) {
     if (!matchesAny(imageGlobs, file)) {
       errors.push(
