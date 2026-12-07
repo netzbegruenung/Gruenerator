@@ -1,5 +1,5 @@
 import { CollaboratorList } from '@gruenerator/docs';
-import { Skeleton } from '@gruenerator/ui';
+import { Skeleton, useAnnouncement } from '@gruenerator/ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { PiCaretRight, PiLink, PiPlus, PiUsersThree } from 'react-icons/pi';
 
@@ -101,6 +101,7 @@ function OwnerAccess({ canvasId, nav }: { canvasId: string; nav: ShareNav }) {
     unshareFromGroup,
     error: sharingError,
   } = useCanvasSharing(canvasId);
+  useAnnouncement(sharingError ?? '', 'assertive');
 
   const [confirmOff, setConfirmOff] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
@@ -305,9 +306,7 @@ function OwnerAccess({ canvasId, nav }: { canvasId: string; nav: ShareNav }) {
         ))}
 
       {sharingError && (
-        <p role="alert" className="m-0 py-2 text-sm text-[var(--editor-danger-fg)]">
-          {sharingError}
-        </p>
+        <p className="m-0 py-2 text-sm text-[var(--editor-danger-fg)]">{sharingError}</p>
       )}
 
       <CopyLinkButton canvasId={canvasId} />

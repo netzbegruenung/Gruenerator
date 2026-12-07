@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
   Skeleton,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useState } from 'react';
 
@@ -52,6 +53,13 @@ export default function VorlagenTab() {
   const approveMutation = useApproveVorlage();
   const rejectMutation = useRejectVorlage();
 
+  useAnnouncement(
+    !isLoading && vorlagen
+      ? `${vorlagen.length} ${vorlagen.length === 1 ? 'Vorlage' : 'Vorlagen'}`
+      : '',
+    'polite'
+  );
+
   const statCounts: Record<StatusTab, number> = {
     pending_review: stats?.pending ?? 0,
     published: stats?.published ?? 0,
@@ -90,7 +98,7 @@ export default function VorlagenTab() {
           aria-label="Status der Vorlagen"
         />
         {!isLoading && vorlagen ? (
-          <span className="text-sm text-grey-600 dark:text-grey-400" aria-live="polite">
+          <span className="text-sm text-grey-600 dark:text-grey-400">
             {vorlagen.length} {vorlagen.length === 1 ? 'Vorlage' : 'Vorlagen'}
           </span>
         ) : null}

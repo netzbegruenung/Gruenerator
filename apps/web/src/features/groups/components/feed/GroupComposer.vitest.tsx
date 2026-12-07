@@ -91,7 +91,7 @@ describe('GroupComposer', () => {
     await user.click(screen.getByRole('button', { name: 'Schreib etwas an das Projekt …' }));
     await user.type(screen.getByRole('textbox', { name: 'Beitrag an das Projekt' }), 'x');
     await user.click(screen.getByRole('button', { name: 'Posten' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Dateityp nicht erlaubt: tool.exe');
+    expect(await screen.findByText('Dateityp nicht erlaubt: tool.exe')).toBeInTheDocument();
   });
 
   it('attaches a picked item and shares it only on Posten, the text as its note', async () => {
@@ -172,9 +172,7 @@ describe('GroupComposer', () => {
     await user.click(screen.getByRole('button', { name: 'Aus meinen Inhalten' }));
     await user.click(screen.getByRole('button', { name: 'Posten' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Du kannst nur eigene Inhalte teilen.'
-    );
+    expect(await screen.findByText('Du kannst nur eigene Inhalte teilen.')).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Angehängte Inhalte' })).toHaveTextContent(
       'Protokoll.txt'
     );

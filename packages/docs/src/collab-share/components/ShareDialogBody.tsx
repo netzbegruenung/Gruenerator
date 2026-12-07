@@ -1,3 +1,5 @@
+import { useAnnouncement } from '@gruenerator/ui';
+
 import { type ShareMode } from '../types.js';
 import { type DocumentSharing } from '../useDocumentSharing.js';
 
@@ -48,6 +50,7 @@ export const ShareDialogBody = ({
     unshareFromGroup,
     error,
   } = sharing;
+  useAnnouncement(error ?? '', 'assertive');
 
   if (isLoading || !shareSettings) {
     return <p className="py-md text-sm text-grey-500">Laden…</p>;
@@ -82,11 +85,7 @@ export const ShareDialogBody = ({
         isSharing={shareWithGroup.isPending}
       />
 
-      {error && (
-        <p role="alert" className="m-0 text-sm text-red-600 dark:text-red-400">
-          {error}
-        </p>
-      )}
+      {error && <p className="m-0 text-sm text-red-600 dark:text-red-400">{error}</p>}
 
       <CollaboratorList
         collaborators={collaborators}

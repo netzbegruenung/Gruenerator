@@ -8,6 +8,7 @@ import {
 } from '@dnd-kit/core';
 import { restrictToWindowEdges } from '@dnd-kit/modifiers';
 import {
+  announce,
   cornerInsetStyle,
   useCornerClearance,
   type CornerClearance,
@@ -161,7 +162,6 @@ export default function DraggableFeedbackLauncher({
   unread = 0,
 }: DraggableFeedbackLauncherProps): JSX.Element | null {
   const [corner, setCorner] = useState<LauncherCorner>(() => loadCorner(defaultCorner));
-  const [announcement, setAnnouncement] = useState('');
   const suppressClickRef = useRef(false);
   const instructionsId = useId();
 
@@ -170,7 +170,7 @@ export default function DraggableFeedbackLauncher({
 
   const moveToCorner = useCallback((next: LauncherCorner) => {
     setCorner(next);
-    setAnnouncement(`Support-Button verschoben nach ${cornerLabels[next]}.`);
+    announce(`Support-Button verschoben nach ${cornerLabels[next]}.`);
     try {
       localStorage.setItem(STORAGE_KEY, next);
     } catch {
@@ -182,7 +182,7 @@ export default function DraggableFeedbackLauncher({
     setCorner((current) => {
       const next = cornerAfterArrow(current, key);
       if (!next || next === current) return current;
-      setAnnouncement(`Support-Button verschoben nach ${cornerLabels[next]}.`);
+      announce(`Support-Button verschoben nach ${cornerLabels[next]}.`);
       try {
         localStorage.setItem(STORAGE_KEY, next);
       } catch {
@@ -233,9 +233,6 @@ export default function DraggableFeedbackLauncher({
       <span id={instructionsId} className="sr-only">
         Mit den Pfeiltasten verschiebst du den Button in eine andere Bildschirmecke, aktuell{' '}
         {cornerLabels[corner]}.
-      </span>
-      <span aria-live="polite" className="sr-only">
-        {announcement}
       </span>
     </DndContext>
   );

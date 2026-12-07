@@ -103,7 +103,7 @@ describe('DesignSection', () => {
       apply: vi.fn(async () => ({ ops: { updates: [], inserts: [], removes: [] }, dropped: 2 })),
     });
     await user.click(await screen.findByRole('button', { name: 'Keine' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('2 Handänderungen');
+    expect(await screen.findByText(/2 Handänderungen/)).toBeInTheDocument();
   });
 
   it('says so when the deck cannot be composed, and changes nothing', async () => {
@@ -113,7 +113,7 @@ describe('DesignSection', () => {
       }),
     });
     await user.click(await screen.findByRole('button', { name: 'Keine' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('ließ sich nicht ändern');
+    expect(await screen.findByText(/ließ sich nicht ändern/)).toBeInTheDocument();
     expect(deck.replaceDeck).not.toHaveBeenCalled();
   });
 
