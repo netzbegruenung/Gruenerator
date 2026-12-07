@@ -164,4 +164,26 @@ describe('handgeschriebene Eingabefelder (WCAG 1.4.11)', () => {
     }
     expect(weak).toEqual([]);
   });
+
+  it('im Dunkelmodus trägt kein Feld mit bg-input-bg einen Rahmen über grey-500', () => {
+    // Dunkel liegt bg-input-bg auf --dark-elevation-2 (#242424): grey-500 (#7c7c7c)
+    // erreicht 3,72:1, grey-600 nur 2,66:1 und grey-700 1,99:1.
+    const files = execSync(
+      `grep -rlE "bg-input-bg" apps/web/src packages/chat/src packages/ui/src packages/sites/src --include=*.tsx`,
+      { cwd: root, encoding: 'utf8' }
+    )
+      .split('\n')
+      .filter(Boolean);
+    const weak: string[] = [];
+    for (const file of files) {
+      read(file)
+        .split('\n')
+        .forEach((line, i) => {
+          if (/bg-input-bg/.test(line) && /dark:border-grey-[6-9]00(?![\w-])/.test(line)) {
+            weak.push(`${file}:${i + 1}`);
+          }
+        });
+    }
+    expect(weak).toEqual([]);
+  });
 });
