@@ -24,9 +24,17 @@ export function EditMenu({ speechId, editorSupported, currentTime }: EditMenuPro
   const [start, setStart] = useState(0);
   const id = encodeURIComponent(speechId);
 
+  // Erst navigieren, wenn das Blatt zu ist: ein Push während das Modal noch
+  // ausblendet, geht auf iOS verloren (siehe `BottomSheet.onDismissed`).
+  const [pending, setPending] = useState<{ path: string; title: string } | null>(null);
   const openWeb = (path: string, title: string) => {
+    setPending({ path, title });
     setOpen(false);
-    router.push({ pathname: '/(fullscreen)/web-viewer', params: { path, title } });
+  };
+  const navigate = () => {
+    if (!pending) return;
+    setPending(null);
+    router.push({ pathname: '/(fullscreen)/web-viewer', params: pending });
   };
   const ab = Number.isFinite(start) && start >= 1 ? `&ab=${Math.round(start * 10) / 10}` : '';
 
@@ -44,7 +52,7 @@ export function EditMenu({ speechId, editorSupported, currentTime }: EditMenuPro
         <Ionicons name="create-outline" size={18} color={colors.white} />
         <Text style={styles.triggerText}>Bearbeiten</Text>
       </Pressable>
-      <BottomSheet visible={open} onClose={() => setOpen(false)} padded>
+      <BottomSheet visible={open} onClose={() => setOpen(false)} onDismissed={navigate} padded>
         <View style={styles.options}>
           {editorSupported ? (
             <Option
