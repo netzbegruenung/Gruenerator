@@ -344,7 +344,8 @@ function PanelInner({
   const heading = sharepicHeading(active, 'Sharepic');
   // Gilt nur für den Stand, für den er bestätigt wurde: eine neue Version
   // bekommt einen neuen Vorschlag (der Schlüssel unten setzt das Feld zurück).
-  const altKey = `${active.variantId}:${headVersion ?? 0}`;
+  // Keyed on the version on screen: stepping to another version shows another image.
+  const altKey = `${active.variantId}:${viewVersion ?? headVersion ?? 0}`;
   const [confirmedAlt, setConfirmedAlt] = useState<{ key: string; text: string } | null>(null);
   const altText = confirmedAlt?.key === altKey ? confirmedAlt.text : `${label}-Sharepic`;
 
