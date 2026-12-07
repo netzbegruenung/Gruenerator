@@ -1068,7 +1068,10 @@ export const CardDetailPanel = memo(function CardDetailPanel({
             <Button
               variant="ghost"
               size="icon-sm"
-              className={cn('size-10 sm:size-9', showActivity && 'text-primary-600')}
+              className={cn(
+                'size-10 sm:size-9',
+                showActivity && 'text-primary-600 dark:text-primary-400'
+              )}
               onClick={() => setShowActivity((v) => !v)}
               title="Aktivität"
             >

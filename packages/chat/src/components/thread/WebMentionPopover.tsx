@@ -87,7 +87,7 @@ export function WebMentionPopover({ visible, onSelect, onDismiss }: WebMentionPo
               e.preventDefault();
               confirm();
             }}
-            className="rounded-md bg-primary px-3 py-1 text-xs font-medium text-white hover:bg-primary/90 disabled:opacity-50"
+            className="rounded-md bg-primary-600 px-3 py-1 text-xs font-medium text-white hover:bg-primary-600/90 disabled:opacity-50"
           >
             Anhängen
           </button>

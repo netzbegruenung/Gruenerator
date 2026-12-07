@@ -22,7 +22,7 @@ function PdfOpenButton({ document, label }: { document: DocumentCreatedData; lab
     <button
       type="button"
       onClick={() => void openPdfInNewTab(document.url).then((ok) => !ok && setUnavailable(true))}
-      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-full bg-primary text-white hover:bg-primary/90 transition-colors flex-shrink-0"
+      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-full bg-primary-600 text-white hover:bg-primary-600/90 transition-colors flex-shrink-0"
     >
       {label} öffnen
       <ExternalLink className="h-3.5 w-3.5" />
@@ -74,7 +74,7 @@ export const DocumentCreatedCard = memo(function DocumentCreatedCard({
             href={document.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-full bg-primary text-white hover:bg-primary/90 transition-colors flex-shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-full bg-primary-600 text-white hover:bg-primary-600/90 transition-colors flex-shrink-0"
           >
             {meta.label} öffnen
             <ExternalLink className="h-3.5 w-3.5" />
@@ -95,7 +95,7 @@ export const DocumentCreatedCard = memo(function DocumentCreatedCard({
                       url: document.url,
                     })
                   }
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-full bg-primary text-white hover:bg-primary/90 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-full bg-primary-600 text-white hover:bg-primary-600/90 transition-colors"
                 >
                   {meta.label} öffnen
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -130,7 +130,7 @@ export const DocumentCreatedCard = memo(function DocumentCreatedCard({
                 href={document.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-full bg-primary text-white hover:bg-primary/90 transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-full bg-primary-600 text-white hover:bg-primary-600/90 transition-colors"
               >
                 {meta.label} öffnen
                 <ExternalLink className="h-3.5 w-3.5" />

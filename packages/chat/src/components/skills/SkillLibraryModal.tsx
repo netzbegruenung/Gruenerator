@@ -163,7 +163,7 @@ export function SkillLibraryModal({ open, onClose, onSelect }: SkillLibraryModal
                       className="flex flex-1 items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-primary/5"
                       onClick={() => onSelect(skill)}
                     >
-                      <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md text-secondary-600">
+                      <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md text-secondary-600 dark:text-secondary-400">
                         {Icon ? <Icon className="h-5 w-5" /> : null}
                       </span>
                       <div className="min-w-0 flex-1">
@@ -182,7 +182,7 @@ export function SkillLibraryModal({ open, onClose, onSelect }: SkillLibraryModal
                         title={isFav ? 'Aus Favoriten entfernen' : 'Zu Favoriten hinzufügen'}
                       >
                         <Star
-                          className={`h-4 w-4 ${isFav ? 'fill-secondary-600 text-secondary-600' : 'text-foreground-muted'}`}
+                          className={`h-4 w-4 ${isFav ? 'fill-secondary-600 text-secondary-600 dark:text-secondary-400' : 'text-foreground-muted'}`}
                         />
                       </button>
                     )}
@@ -207,7 +207,7 @@ export function SkillLibraryModal({ open, onClose, onSelect }: SkillLibraryModal
                       className="flex flex-1 items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-primary/5"
                       onClick={() => onSelect(skill)}
                     >
-                      <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md text-secondary-600">
+                      <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md text-secondary-600 dark:text-secondary-400">
                         <Icon className="h-5 w-5" />
                       </span>
                       <div className="min-w-0 flex-1">

@@ -63,7 +63,7 @@ export const ShareThreadDialog = memo(function ShareThreadDialog({
         >
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
-              <Users className="h-5 w-5 text-primary-600" />
+              <Users className="h-5 w-5 text-primary-600 dark:text-primary-400" />
               <DialogPrimitive.Title className="text-lg font-semibold text-foreground">
                 Chat teilen
               </DialogPrimitive.Title>
@@ -77,7 +77,7 @@ export const ShareThreadDialog = memo(function ShareThreadDialog({
           <div className="mb-4 rounded-lg border border-grey-200 dark:border-grey-700 p-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <Link2 className="h-4 w-4 shrink-0 text-primary-600" />
+                <Link2 className="h-4 w-4 shrink-0 text-primary-600 dark:text-primary-400" />
                 <span className="text-sm text-foreground">Per Link teilen</span>
               </div>
               <button
@@ -162,7 +162,7 @@ export const ShareThreadDialog = memo(function ShareThreadDialog({
                         <span>{group.name}</span>
                       </div>
                       {isShared && (
-                        <span className="flex items-center gap-1 text-xs text-primary-600">
+                        <span className="flex items-center gap-1 text-xs text-primary-600 dark:text-primary-400">
                           <Check className="h-3.5 w-3.5" />
                           Geteilt
                         </span>

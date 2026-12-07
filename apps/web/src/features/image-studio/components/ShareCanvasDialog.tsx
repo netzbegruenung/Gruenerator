@@ -186,7 +186,7 @@ export function ShareCanvasDialog({ canvasId, open, onOpenChange }: ShareCanvasD
               </Button>
             </div>
             {vorlageStatus === 'shared' && vorlageSharedGroupName && (
-              <div className="mt-1.5 flex items-center gap-1.5 text-xs text-primary-600">
+              <div className="mt-1.5 flex items-center gap-1.5 text-xs text-primary-600 dark:text-primary-400">
                 <FiCheckCircle size={13} />
                 <span>Als Vorlage in „{vorlageSharedGroupName}" geteilt.</span>
               </div>

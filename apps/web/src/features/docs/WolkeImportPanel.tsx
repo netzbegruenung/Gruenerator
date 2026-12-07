@@ -96,7 +96,7 @@ export function WolkeImportPanel({ onBusyChange, onImported }: WolkeImportPanelP
               onClick={() => setSelectedShareLinkId(link.id)}
               className="flex items-center gap-2 rounded-lg border border-grey-200 px-3 py-2.5 text-left transition-colors hover:bg-grey-50 dark:border-grey-700 dark:hover:bg-grey-800"
             >
-              <FiFolder className="shrink-0 text-primary-600" />
+              <FiFolder className="shrink-0 text-primary-600 dark:text-primary-400" />
               <div>
                 <span className="text-sm font-medium text-foreground">
                   {link.label || 'Wolke-Verbindung'}

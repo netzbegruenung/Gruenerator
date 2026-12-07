@@ -231,7 +231,9 @@ export const CardContent = memo(function CardContent({
             <span
               className={cn(
                 'inline-flex items-center gap-0.5 text-[10px]',
-                checklist.done === checklist.total ? 'text-primary-600' : 'text-grey-400'
+                checklist.done === checklist.total
+                  ? 'text-primary-600 dark:text-primary-400'
+                  : 'text-grey-400'
               )}
             >
               <FiCheckSquare size={10} />

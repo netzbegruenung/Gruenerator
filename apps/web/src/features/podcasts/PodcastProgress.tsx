@@ -90,7 +90,7 @@ export function PodcastProgress({
                     done
                       ? 'bg-secondary-600 text-white'
                       : current
-                        ? 'podcast-step-active border-2 border-secondary-600 bg-background text-secondary-600'
+                        ? 'podcast-step-active border-2 border-secondary-600 bg-background text-secondary-600 dark:text-secondary-400'
                         : 'border border-grey-300 bg-background text-grey-500 dark:border-grey-600'
                   }`}
                   aria-hidden="true"
