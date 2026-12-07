@@ -30,6 +30,9 @@ import {
   type OfficeResponse,
   type PodcastDto,
   type TrashListResponse,
+  type WrappedIndexResponse,
+  type WrappedLv,
+  type WrappedMe,
   type WhatHappenedResult,
 } from '@gruenerator/contracts';
 import { type Page, type Route } from '@playwright/test';
@@ -451,6 +454,178 @@ export async function quietEditorChrome(page: Page): Promise<void> {
   await page.route('**/react-scan/**', (route) => route.abort());
 }
 
+/**
+ * Grünerator Wrapped (`/wrapped`, `/wrapped/berlin`). Die Antworten sind so
+ * gefüllt, dass jede Folie der Vorlage (`stories/generalStory.ts`, `lvStory.ts`)
+ * erscheint: Jahr, Werkzeuge, Verbrauch, Quiz, persönliches Kapitel; beim LV
+ * Themen, Begriffe, Personen, Match und Quiz.
+ */
+const WRAPPED_MONTHS = [
+  '2026-01',
+  '2026-02',
+  '2026-03',
+  '2026-04',
+  '2026-05',
+  '2026-06',
+  '2026-07',
+  '2026-08',
+  '2026-09',
+  '2026-10',
+  '2026-11',
+];
+
+export const WRAPPED_INDEX = {
+  edition: '2026',
+  from: '2026-01-01',
+  to: '2026-12-01',
+  usageFrom: '2026-08-11',
+  stories: [
+    { lvId: 'berlin', name: 'Berlin' },
+    { lvId: 'bayern', name: 'Bayern' },
+  ],
+  platform: {
+    edition: '2026',
+    computedAt: '2026-12-01T06:00:00.000Z',
+    works: [
+      { kind: 'chats', count: 5200 },
+      { kind: 'documents', count: 1900 },
+      { kind: 'designs', count: 760 },
+      { kind: 'ai_images', count: 410 },
+    ],
+    year: {
+      requests: 48210,
+      activeUsers: 612,
+      monthly: WRAPPED_MONTHS.map((month, i) => ({
+        month,
+        chat: 1800 + i * 400,
+        generators: 600 - i * 40,
+      })),
+      formats: [
+        { format: 'chat', count: 30100 },
+        { format: 'notebook', count: 9100 },
+        { format: 'social', count: 4300 },
+      ],
+      tools: [
+        { tool: 'sharepic', count: 2100 },
+        { tool: 'dokument', count: 900 },
+        { tool: 'websuche', count: 1500 },
+      ],
+      tiers: [
+        { top: 10, minRequests: 220 },
+        { top: 25, minRequests: 90 },
+      ],
+      footprint: { energyWh: 18000, emissionsG: 6200 },
+    },
+    usage: {
+      since: '2026-08-11',
+      activeUsers: 480,
+      requests: 21300,
+      images: 410,
+      transcriptions: 130,
+      searches: 2900,
+      byFeature: [
+        { feature: 'chat', requests: 14000 },
+        { feature: 'notebook', requests: 4100 },
+        { feature: 'sharepic', requests: 1300 },
+      ],
+      energyWh: 9100,
+      emissionsG: 3100,
+      measuredShare: 0.82,
+    },
+    quizzes: {
+      feature: { kind: 'pick', options: ['chat', 'notebook', 'sharepic'], answer: 0 },
+      energy: { kind: 'estimate', options: [2000, 9100, 30000], answer: 1 },
+      format: null,
+      tool: { kind: 'pick', options: ['sharepic', 'bild', 'dokument'], answer: 0 },
+    },
+  },
+} satisfies WrappedIndexResponse;
+
+export const WRAPPED_ME = {
+  edition: '2026',
+  firstName: 'Lena',
+  works: {
+    chats: 41,
+    user_messages: 220,
+    assistant_words: 31000,
+    documents: 12,
+    designs: 9,
+    ai_images: 4,
+    subtitled_videos: 1,
+    deep_research: 2,
+  },
+  year: {
+    requests: 420,
+    memberSince: '2026-02-03',
+    activeDays: 64,
+    strongestMonth: { month: '2026-10', requests: 96 },
+    longestStreak: { days: 9, start: '2026-10-05', end: '2026-10-13' },
+    hours: Array.from({ length: 24 }, (_, h) => (h >= 8 && h <= 18 ? 30 : 4)),
+    weekdays: [80, 90, 70, 60, 50, 20, 10],
+    formats: [
+      { format: 'chat', count: 300 },
+      { format: 'notebook', count: 90 },
+    ],
+    tools: [
+      { tool: 'sharepic', count: 40 },
+      { tool: 'dokument', count: 12 },
+    ],
+  },
+  usage: {
+    since: '2026-08-11',
+    requests: 230,
+    activeDays: 40,
+    busiestDay: { day: '2026-10-09', requests: 31 },
+    byFeature: [
+      { feature: 'chat', requests: 150 },
+      { feature: 'notebook', requests: 60 },
+    ],
+    energyWh: 41,
+    emissionsG: 14,
+  },
+  quiz: null,
+  toolQuiz: { kind: 'pick', options: ['sharepic', 'bild', 'dokument'], answer: 0 },
+} satisfies WrappedMe;
+
+export const WRAPPED_LV = {
+  edition: '2026',
+  computedAt: '2026-12-01T06:00:00.000Z',
+  lvId: 'berlin',
+  name: 'Berlin',
+  totals: { documents: 940, dated: 880, party: 610, fraktion: 330 },
+  monthly: WRAPPED_MONTHS.map((month, i) => ({ month, count: 50 + i * 12 })),
+  strongestMonth: { month: '2026-09', count: 170 },
+  busiestDay: { day: '2026-09-14', count: 23 },
+  topics: [
+    { topic: 'mobilitaet', count: 140, share: 0.16, baselineShare: 0.09 },
+    { topic: 'wohnen', count: 120, share: 0.14, baselineShare: 0.08 },
+    { topic: 'klima', count: 100, share: 0.12, baselineShare: 0.15 },
+  ],
+  standout: { topic: 'mobilitaet', share: 0.16, baselineShare: 0.09 },
+  terms: [
+    { word: 'Radschnellweg', count: 31, lift: 6.2 },
+    { word: 'Mietendeckel', count: 24, lift: 4.8 },
+    { word: 'Kiez', count: 19, lift: 3.9 },
+  ],
+  persons: [
+    { person: 'Bettina Jarasch', count: 34 },
+    { person: 'Werner Graf', count: 21 },
+  ],
+  match: {
+    lvId: 'hamburg',
+    name: 'Hamburg',
+    similarity: 0.91,
+    shared: ['mobilitaet', 'wohnen'],
+    words: ['Quartier', 'Verkehrswende'],
+  },
+  quizzes: {
+    month: { kind: 'pick', options: ['2026-03', '2026-09', '2026-11'], answer: 1 },
+    topic: { kind: 'pick', options: ['mobilitaet', 'wohnen', 'klima'], answer: 0 },
+    term: { kind: 'pick', options: ['Radschnellweg', 'Kiez', 'Mietendeckel'], answer: 0 },
+    match: { kind: 'pick', options: ['hamburg', 'bayern', 'sachsen'], answer: 0 },
+  },
+} satisfies WrappedLv;
+
 export async function installApiFixtures(page: Page): Promise<void> {
   await quietEditorChrome(page);
 
@@ -645,6 +820,19 @@ export async function installApiFixtures(page: Page): Promise<void> {
       (route) => json(route, antwort)
     );
   }
+
+  await page.route(
+    (url) => url.pathname === '/api/wrapped',
+    (route) => json(route, WRAPPED_INDEX)
+  );
+  await page.route(
+    (url) => url.pathname === '/api/wrapped/me',
+    (route) => json(route, WRAPPED_ME)
+  );
+  await page.route(
+    (url) => url.pathname === '/api/wrapped/lv/berlin',
+    (route) => json(route, WRAPPED_LV)
+  );
 
   for (const dokument of OFFICE_EDITOREN) {
     await page.route(

@@ -156,6 +156,10 @@ const ROUTES = [
   '/e/0123456789abcdef0123456789abcdef',
   '/podcast/die-verkehrswende-abc123',
   '/share/pruef-token',
+  // Nur für Instanz-Admins (adminToolsGate): `gotoAuthenticated` setzt für diese
+  // Pfade den Admin-Schalter des Bypass-Nutzers.
+  '/wrapped',
+  '/wrapped/berlin',
 ];
 
 /**
@@ -235,6 +239,9 @@ async function gotoAuthenticated(page: Page, theme: Theme, route: string): Promi
       JSON.stringify({ value: gewuenscht, timestamp: Date.now() })
     );
   }, theme);
+  if (route.startsWith('/wrapped')) {
+    await page.addInitScript(() => sessionStorage.setItem('gr.devBypassAdmin', 'true'));
+  }
   await installApiFixtures(page);
   await page.goto(route, { waitUntil: 'domcontentloaded' });
   // Auf Ruhe warten statt auf `networkidle`: die App hält SSE-Verbindungen
@@ -605,6 +612,60 @@ test.describe('Barrierefreiheit (WCAG 2.2 AA)', () => {
         });
       }
     });
+  }
+});
+
+/**
+ * Grünerator Wrapped, jede Folie einzeln. Die Routen-Prüfung oben sieht nur die
+ * Titelfolie: die übrigen liegen im DOM, sind aber `inert`, bis die Person sie
+ * mit Taste, Rad oder Wischen erreicht — axe misst sie dort nicht. Deshalb geht
+ * dieser Block die Folien mit der Pfeiltaste durch und prüft jede nach dem
+ * Umblättern. Es gibt keinen Selbstablauf (kein `setInterval` im Feature), also
+ * keinen Bedarf für einen Pause-Schalter nach 2.2.2.
+ */
+test.describe('Barrierefreiheit: Wrapped, jede Folie', () => {
+  test.beforeAll(() => {
+    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
+  });
+
+  // Nur hell und Desktop: dunkel und 375 px sind nicht belegt — der Lauf blieb dort
+  // nach 10 Minuten ohne Ergebnis stehen (#6271).
+  for (const theme of ['light'] as const) {
+    for (const [name, viewport] of [['Desktop', { width: 1280, height: 720 }]] as const) {
+      for (const route of ['/wrapped', '/wrapped/berlin']) {
+        test(`${route} (${modusName(theme)}, ${name}): jede Folie ohne Verstöße`, async ({
+          browser,
+        }) => {
+          test.setTimeout(180_000);
+          const context = await browser.newContext({ colorScheme: theme, viewport });
+          const page = await context.newPage();
+          try {
+            await gotoAuthenticated(page, theme, route);
+            const ids = await page
+              .locator('[data-slide-id]')
+              .evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.slideId ?? ''));
+            expect(ids.length, `${route} rendert keine Folien.`).toBeGreaterThan(5);
+            const funde: unknown[] = [];
+            for (const id of ids) {
+              await page.waitForTimeout(1800);
+              const { violations } = await wcagAxe(page).analyze();
+              for (const v of violations) {
+                funde.push({
+                  folie: id,
+                  rule: v.id,
+                  stellen: v.nodes.map((n) => n.target.join(' ')).slice(0, 3),
+                  messwerte: v.nodes[0]?.failureSummary?.replace(/\s+/g, ' ').slice(0, 250),
+                });
+              }
+              await page.keyboard.press('ArrowDown');
+            }
+            expect(funde).toEqual([]);
+          } finally {
+            await context.close();
+          }
+        });
+      }
+    }
   }
 });
 
