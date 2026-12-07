@@ -323,7 +323,7 @@ export default memo(function MemoriesSection() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Erinnerungen durchsuchen..."
                 aria-label="Erinnerungen durchsuchen"
-                className="w-full rounded-md border border-grey-300 bg-input-bg py-1.5 pl-8 pr-sm text-sm text-foreground placeholder:text-grey-400 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:border-grey-600"
+                className="w-full rounded-md border border-grey-500 bg-input-bg py-1.5 pl-8 pr-sm text-sm text-foreground placeholder:text-grey-400 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:border-grey-600"
               />
             </div>
             <SegmentedControl

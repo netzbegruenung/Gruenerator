@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -97,6 +98,37 @@ const CONTROLS = [
       /rounded-full bg-grey-\d+ dark:bg-grey-(\d+)/
     ),
   },
+  {
+    name: 'Rahmen des Auswahlfelds (Select)',
+    ...shades(
+      'packages/ui/src/components/select.tsx',
+      /rounded-md border border-grey-(\d+) /,
+      /$^/
+    ),
+  },
+  {
+    name: 'inaktiver Punkt der Seitenanzeige',
+    ...shades('packages/ui/src/components/dot-indicators.tsx', /w-1\.5 bg-grey-(\d+)/, /$^/),
+  },
+  {
+    name: 'Rand des aktiven Tabs',
+    ...shades(
+      'packages/ui/src/components/tabs.tsx',
+      /\[--tabs-active-border:var\(--color-grey-(\d+)\)\]/,
+      /dark:\[--tabs-active-border:var\(--color-grey-(\d+)\)\]/
+    ),
+  },
+  // `border-input` (Toggle, Combobox, Kalender) liest dieses Token: hell der erste
+  // Treffer, dunkel die beiden folgenden (data-theme und prefers-color-scheme).
+  ...(() => {
+    const hexes = [...variables.matchAll(/--color-input-val:\s*(#[0-9a-fA-F]{6})/g)].map(
+      (m) => m[1]!
+    );
+    return [
+      { name: 'Token --color-input-val', light: hexes[0]!, dark: hexes[1]! },
+      { name: 'Token --color-input-val (prefers-color-scheme)', light: hexes[0]!, dark: hexes[2]! },
+    ];
+  })(),
 ];
 
 describe('Kontrast von Bedienelementen (WCAG 1.4.11)', () => {
@@ -110,4 +142,26 @@ describe('Kontrast von Bedienelementen (WCAG 1.4.11)', () => {
       expect(failing).toEqual([]);
     });
   }
+});
+
+describe('handgeschriebene Eingabefelder (WCAG 1.4.11)', () => {
+  it('kein Feld mit bg-input-bg trägt einen Rahmen unter grey-500', () => {
+    const files = execSync(
+      `grep -rlE "bg-input-bg" apps/web/src packages/chat/src packages/ui/src packages/sites/src --include=*.tsx`,
+      { cwd: root, encoding: 'utf8' }
+    )
+      .split('\n')
+      .filter(Boolean);
+    const weak: string[] = [];
+    for (const file of files) {
+      read(file)
+        .split('\n')
+        .forEach((line, i) => {
+          if (/bg-input-bg/.test(line) && /(^|[\s'"`])border-grey-[1-4]00(?![\w-])/.test(line)) {
+            weak.push(`${file}:${i + 1}`);
+          }
+        });
+    }
+    expect(weak).toEqual([]);
+  });
 });
