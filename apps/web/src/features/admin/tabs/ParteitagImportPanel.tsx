@@ -1,4 +1,4 @@
-import { Alert, AlertDescription, Button, Input } from '@gruenerator/ui';
+import { Alert, AlertDescription, Button, Input, useAnnouncement } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 
@@ -37,6 +37,15 @@ export function ParteitagImportPanel() {
   const [done, setDone] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const running = progress !== null;
+  // The percentage ticks; announce the file, not every step.
+  useAnnouncement(
+    progress
+      ? progress.phase === 'uploading'
+        ? `Datei ${progress.done + 1} von ${progress.total}: ${progress.fileName}`
+        : progressText(progress)
+      : (done ?? ''),
+    'polite'
+  );
 
   // Leaving the page stops the upload; the next run resumes, but say so before it happens.
   useEffect(() => {
@@ -149,11 +158,7 @@ export function ParteitagImportPanel() {
           )}
         </div>
 
-        <p
-          role="status"
-          aria-live="polite"
-          className="m-0 text-sm text-grey-600 dark:text-grey-400"
-        >
+        <p className="m-0 text-sm text-grey-600 dark:text-grey-400">
           {progress ? progressText(progress) : (done ?? '')}
         </p>
         {error && (

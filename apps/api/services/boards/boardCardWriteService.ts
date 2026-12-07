@@ -30,7 +30,13 @@ import * as Y from 'yjs';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { createLogger } from '../../utils/logger.js';
 
-import { FIELD_IDS, loadBoardYjsDoc, resolveStatusId, type FieldDef } from './BoardService.js';
+import {
+  FIELD_IDS,
+  loadBoardYjsDoc,
+  resolveStatusId,
+  type FieldDef,
+  type RowDef,
+} from './BoardService.js';
 
 const gzipAsync = promisify(gzip);
 const log = createLogger('boardCardWriteService');
@@ -107,67 +113,69 @@ export async function updateCard(
   let dueDateForMirror: string | null | undefined;
 
   // try/finally so the Y.Doc is always destroyed — including the throws below
-  // (missing card, unknown status inside transact) which would otherwise leak it.
+  // (missing card, unknown status) which would otherwise leak it.
   try {
     const fields = doc.getArray('fields').toJSON() as FieldDef[];
-    const yRows = doc.getArray<Y.Map<unknown>>('rows');
-
-    let target: Y.Map<unknown> | null = null;
-    for (const row of yRows) {
-      if (row.get('id') === cardId) {
-        target = row;
-        break;
-      }
-    }
-    if (!target)
+    // Rows are read as JSON and replaced at their index, exactly like the web
+    // board (`useBoardState`): the web stores a row as a plain object, which
+    // has no `.get()` and cannot be changed in place; `toJSON()` also flattens
+    // the older `Y.Map` rows the server used to append (#6274).
+    const yRows = doc.getArray<unknown>('rows');
+    const rows = yRows.toJSON() as RowDef[];
+    const index = rows.findIndex((row) => row.id === cardId);
+    if (index === -1)
       throw new BoardCardError(
         `Karte ${cardId} nicht auf Board ${boardId} gefunden. Nimm die Karten-id aus boards_tasks (action="get_cards"), nicht den Titel.`
       );
+    const row = rows[index];
+    if (!row.cells || typeof row.cells !== 'object')
+      throw new BoardCardError(`Karte ${cardId} hat keine Zellen.`);
+    const cells: Record<string, unknown> = { ...row.cells };
 
-    const cells = target.get('cells') as Y.Map<unknown> | undefined;
-    if (!cells) throw new BoardCardError(`Karte ${cardId} hat keine Zellen.`);
+    if (typeof changes.title === 'string') {
+      cells[FIELD_IDS.TITLE] = changes.title;
+      applied.push('Titel');
+    }
+    if (typeof changes.description === 'string') {
+      cells[FIELD_IDS.DESCRIPTION] = changes.description;
+      applied.push('Beschreibung');
+    }
+    if (changes.assignees) {
+      const raw = cells[FIELD_IDS.ASSIGNEE];
+      const before = new Set(boardAssigneeUserIds(raw));
+      const next = applyBoardAssigneeChange(parseBoardAssignees(raw), changes.assignees);
+      const serialized = serializeBoardAssignees(next);
+      if (serialized !== (typeof raw === 'string' ? raw : '')) {
+        cells[FIELD_IDS.ASSIGNEE] = serialized;
+        addedAssigneeIds = boardAssigneeUserIds(serialized).filter((id) => !before.has(id));
+        assigneeNames = next.map((a) => a.name);
+        applied.push('Zuständig');
+      }
+    }
+    if (changes.status !== undefined) {
+      const statusId = resolveStatusId(fields, changes.status);
+      if (!statusId)
+        throw new BoardCardError(
+          `Spalte/Status "${changes.status}" existiert nicht auf diesem Board.`
+        );
+      cells[FIELD_IDS.STATUS] = statusId;
+      applied.push('Status');
+    }
+    if (changes.dueDate !== undefined) {
+      cells[FIELD_IDS.DUE_DATE] = changes.dueDate;
+      dueDateForMirror = changes.dueDate;
+      applied.push('Fällig');
+    }
 
-    doc.transact(() => {
-      if (typeof changes.title === 'string') {
-        cells.set(FIELD_IDS.TITLE, changes.title);
-        applied.push('Titel');
-      }
-      if (typeof changes.description === 'string') {
-        cells.set(FIELD_IDS.DESCRIPTION, changes.description);
-        applied.push('Beschreibung');
-      }
-      if (changes.assignees) {
-        const raw = cells.get(FIELD_IDS.ASSIGNEE);
-        const before = new Set(boardAssigneeUserIds(raw));
-        const next = applyBoardAssigneeChange(parseBoardAssignees(raw), changes.assignees);
-        const serialized = serializeBoardAssignees(next);
-        if (serialized !== (typeof raw === 'string' ? raw : '')) {
-          cells.set(FIELD_IDS.ASSIGNEE, serialized);
-          addedAssigneeIds = boardAssigneeUserIds(serialized).filter((id) => !before.has(id));
-          assigneeNames = next.map((a) => a.name);
-          applied.push('Zuständig');
-        }
-      }
-      if (changes.status !== undefined) {
-        const statusId = resolveStatusId(fields, changes.status);
-        if (!statusId)
-          throw new BoardCardError(
-            `Spalte/Status "${changes.status}" existiert nicht auf diesem Board.`
-          );
-        cells.set(FIELD_IDS.STATUS, statusId);
-        applied.push('Status');
-      }
-      if (changes.dueDate !== undefined) {
-        cells.set(FIELD_IDS.DUE_DATE, changes.dueDate);
-        dueDateForMirror = changes.dueDate;
-        applied.push('Fällig');
-      }
-    });
-
-    const title = cells.get(FIELD_IDS.TITLE);
+    const title = cells[FIELD_IDS.TITLE];
     cardTitle = typeof title === 'string' && title.trim() ? title : null;
     if (applied.length === 0)
       return { ok: true, cardId, applied, addedAssigneeIds, assigneeNames, cardTitle };
+
+    doc.transact(() => {
+      yRows.delete(index, 1);
+      yRows.insert(index, [{ ...row, cells }]);
+    });
 
     const update = Y.encodeStateAsUpdate(doc);
     const compressed = await gzipAsync(Buffer.from(update));

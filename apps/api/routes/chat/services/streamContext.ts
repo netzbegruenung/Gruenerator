@@ -48,6 +48,11 @@ import { readThreadProjectRecipeSettings } from '../../../services/groups/projec
 import { getProjectNotebookIds } from '../../../services/groups/projectNotebooks.js';
 import { getProjectRecipeIds } from '../../../services/groups/projectRecipes.js';
 import { getThreadProject } from '../../../services/groups/projectRunContext.js';
+import {
+  PROJECT_TASK_PROMPT_LIMIT,
+  loadProjectTaskBoard,
+  type ProjectTaskBoard,
+} from '../../../services/groups/projectTaskBoard.js';
 import { extractLocaleFromRequest } from '../../../services/localization/index.js';
 import {
   loadTurnMemories,
@@ -1064,6 +1069,22 @@ async function buildStreamContextInner({
     }
   }
 
+  // === Aufgaben-Board des Projekts ===
+  // Die fälligsten offenen Karten stehen im Prompt; Änderungen laufen über
+  // `boards_tasks` (projectTaskBoard.ts).
+  let projectTaskBoard: ProjectTaskBoard | null = null;
+  if (projectId) {
+    try {
+      projectTaskBoard = await withTimeout(
+        loadProjectTaskBoard(projectId, userId, PROJECT_TASK_PROMPT_LIMIT),
+        EXTERNAL_CONTEXT_TIMEOUT_MS,
+        'project task board'
+      );
+    } catch (err) {
+      log.warn('[StreamContext] Could not load project task board (continuing):', err);
+    }
+  }
+
   // === Notebooks des Projekts ===
   // Ins Projekt geteilte Notebooks sind Vorgabe-Suche jedes Turns, wie die
   // `defaultNotebookIds` eines Agents; gebunden (Tor, Lesezugriff) werden sie
@@ -1490,6 +1511,7 @@ async function buildStreamContextInner({
     userInstructions,
     projectInstructions,
     projectDocs,
+    projectTaskBoard,
     project: projectId
       ? {
           id: projectId,

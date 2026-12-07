@@ -5,7 +5,7 @@
  * Below, the person's earlier KI-Schnitte.
  */
 import { VIDEO_AI_LIMITS, videoAiTreeUnits } from '@gruenerator/contracts';
-import { Badge, Button, UploadZone } from '@gruenerator/ui';
+import { Badge, Button, UploadZone, useAnnouncement } from '@gruenerator/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Film, Image, Loader2, Music, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -93,6 +93,7 @@ function KiSchnittNew() {
   const [files, setFiles] = useState<UploadedMaterial[]>([]);
   const [pending, setPending] = useState<Pending[]>([]);
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error ?? '', 'assertive');
 
   const upload = async (picked: File[]) => {
     setError(null);
@@ -156,10 +157,7 @@ function KiSchnittNew() {
       </div>
 
       {error && (
-        <div
-          role="alert"
-          className="flex w-full max-w-[600px] items-center justify-between gap-md rounded-lg border border-red-600 bg-red-50 p-md text-red-600 dark:bg-grey-800"
-        >
+        <div className="flex w-full max-w-[600px] items-center justify-between gap-md rounded-lg border border-red-600 bg-red-50 p-md text-red-600 dark:bg-grey-800">
           <span>{error}</span>
           <Button variant="outline" size="sm" onClick={() => setError(null)}>
             Schließen

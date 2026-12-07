@@ -1,3 +1,4 @@
+import { useAdminSupportStats } from '../../support/supportQueries';
 import { useAdminReportStats } from '../hooks/useAdminReports';
 import { useVorlagenStats } from '../hooks/useAdminVorlagen';
 
@@ -18,4 +19,9 @@ export function ReportsNavBadge() {
 export function VorlagenNavBadge() {
   const { data } = useVorlagenStats();
   return data?.pending ? <CountBadge count={data.pending} label="ausstehend" /> : null;
+}
+
+export function SupportNavBadge() {
+  const { data: unanswered } = useAdminSupportStats();
+  return unanswered ? <CountBadge count={unanswered} label="unbeantwortet" /> : null;
 }

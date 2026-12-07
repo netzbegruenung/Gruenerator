@@ -11,6 +11,7 @@ import {
   type EditorShellProviderProps,
   type EditorTabSectionProps,
 } from '@ggraphic/editor/shell';
+import { useAnnouncement } from '@gruenerator/ui';
 import { useCallback } from 'react';
 
 import { CREATOR_CONFIGS } from '../../collab/sharepicSource';
@@ -140,6 +141,7 @@ function GrueneratorPagePicker({
     currentState: flyout.currentState,
     onClose: flyout.onClose,
   });
+  useAnnouncement(suggestions?.error ?? '', 'assertive');
   const busy = (suggestions?.busyId ?? null) !== null;
 
   const isAdd = mode === 'add';
@@ -163,7 +165,7 @@ function GrueneratorPagePicker({
               <p className="m-0 mb-3 text-[13px] text-foreground-muted">{suggestions.status}</p>
             )}
             {suggestions.error && (
-              <p role="alert" className="m-0 mb-3 text-[13px] text-[var(--editor-danger-fg)]">
+              <p className="m-0 mb-3 text-[13px] text-[var(--editor-danger-fg)]">
                 {suggestions.error}
               </p>
             )}

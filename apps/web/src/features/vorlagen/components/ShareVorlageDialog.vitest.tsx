@@ -182,9 +182,9 @@ describe('ShareVorlageDialog', () => {
     await userEvent.selectOptions(await screen.findByDisplayValue('Projekt auswählen...'), 'team');
     await userEvent.click(screen.getByRole('button', { name: 'Teilen' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Du kannst in diesem Projekt nichts teilen.'
-    );
+    expect(
+      await screen.findByText('Du kannst in diesem Projekt nichts teilen.')
+    ).toBeInTheDocument();
   });
 
   it('hat keine a11y-Verstöße', async () => {

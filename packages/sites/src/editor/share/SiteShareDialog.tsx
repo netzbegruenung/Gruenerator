@@ -6,6 +6,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useState, type RefObject } from 'react';
 
@@ -89,6 +90,7 @@ function ShareBody({ site, isProjectSite }: { site: SiteData; isProjectSite: boo
   const sharing = useSiteSharing(site.id, true, !isProjectSite);
   const projects = useSiteProjects();
   const [message, setMessage] = useState<string | null>(null);
+  useAnnouncement(message ?? '', 'assertive');
   const [pick, setPick] = useState('');
 
   const members = sharing.members.data ?? [];
@@ -114,11 +116,7 @@ function ShareBody({ site, isProjectSite }: { site: SiteData; isProjectSite: boo
         </DialogDescription>
       </DialogHeader>
 
-      {message && (
-        <p role="alert" className="m-0 min-w-0 text-sm text-red-600 dark:text-red-400">
-          {message}
-        </p>
-      )}
+      {message && <p className="m-0 min-w-0 text-sm text-red-600 dark:text-red-400">{message}</p>}
 
       <section aria-labelledby="share-people" className="min-w-0">
         <h3 id="share-people" className="mb-xs text-base font-semibold text-foreground">
