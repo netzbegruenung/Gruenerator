@@ -9,7 +9,7 @@ import {
   speechPersonName,
 } from '@gruenerator/shared/utils';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { VideoView, useVideoPlayer } from 'expo-video';
+import { type VideoPlayer, VideoView, useVideoPlayer } from 'expo-video';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -68,6 +68,13 @@ export function SpeechView({ speechId }: { speechId: string }) {
   return <SpeechBody speech={data} token={auth.token} />;
 }
 
+// Outside the component: the React Compiler refuses a component that writes to
+// a value a hook returned (same pattern as `seekPlayer` in useSubtitleEditor).
+function seekAndPlay(player: VideoPlayer, seconds: number) {
+  player.currentTime = seconds;
+  player.play();
+}
+
 function SpeechBody({ speech, token }: { speech: ConventionSpeechDetail; token: string | null }) {
   const theme = useTheme();
   const { height } = useWindowDimensions();
@@ -86,10 +93,7 @@ function SpeechBody({ speech, token }: { speech: ConventionSpeechDetail; token: 
     return () => sub.remove();
   }, [player]);
 
-  const seek = (seconds: number) => {
-    player.currentTime = seconds;
-    player.play();
-  };
+  const seek = (seconds: number) => seekAndPlay(player, seconds);
   const share = () => {
     setSharing(true);
     shareSpeechVideo(speech, token)
