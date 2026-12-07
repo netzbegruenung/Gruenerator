@@ -39,6 +39,15 @@ export default function FocusedLayout() {
         name="marktplatz/landesverband/[slug]"
         options={{ ...toolHeader, title: 'Marktplatz' }}
       />
+      <Stack.Screen name="parteitage/index" options={{ ...toolHeader, title: 'Parteitage' }} />
+      <Stack.Screen
+        name="parteitage/[slug]/index"
+        options={{ ...toolHeader, title: 'Parteitag' }}
+      />
+      <Stack.Screen
+        name="parteitage/[slug]/rede/[speechId]"
+        options={{ ...toolHeader, title: 'Rede' }}
+      />
       <Stack.Screen name="sticker-neu" options={{ ...toolHeader, title: 'Sticker erstellen' }} />
       <Stack.Screen
         name="projekte/[id]/text"
