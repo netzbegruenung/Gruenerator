@@ -82,6 +82,11 @@ const TOOL_THEME: Record<string, ToolThemePair> = {
     light: { tile: '#F5DEE6', icon: '#8A3E5C', title: '#6E2E48', desc: '#85576A' },
     dark: { tile: '#2B1620', icon: '#CB8AA6', title: '#E4B0C6', desc: '#AB7E94' },
   },
+  // Speeches are reels too: the same hue.
+  parteitage: {
+    light: { tile: '#F5DEE6', icon: '#8A3E5C', title: '#6E2E48', desc: '#85576A' },
+    dark: { tile: '#2B1620', icon: '#CB8AA6', title: '#E4B0C6', desc: '#AB7E94' },
+  },
   // Same hue as reel, as on web (`studio-videoeditor`).
   videoeditor: {
     light: { tile: '#F5DEE6', icon: '#8A3E5C', title: '#6E2E48', desc: '#85576A' },

@@ -112,12 +112,25 @@ export const STUDIO_TOOLS: ToolDef[] = [
 ];
 
 /**
+ * Speeches of a party convention (web: `parteitage`). Admin-only like on web,
+ * so it is not in the static list: `useStudioTools` adds it.
+ */
+export const PARTEITAGE_TOOL: ToolDef = {
+  id: 'parteitage',
+  title: 'Parteitage',
+  description: 'Reden ansehen und schneiden',
+  icon: toolIconKey('parteitage'),
+  route: '/(focused)/parteitage',
+};
+
+/**
  * Ionicons equivalents of the studio tools' shared glyph keys, for the places
  * that speak Ionicons (`EmptyState`, the create sheet's rows).
  */
 export const STUDIO_TOOL_GLYPHS: Record<string, IoniconsIconName> = {
   reel: 'videocam',
   videoeditor: 'film',
+  parteitage: 'mic',
   profilbild: 'person-circle',
   sticker: 'happy',
 };
