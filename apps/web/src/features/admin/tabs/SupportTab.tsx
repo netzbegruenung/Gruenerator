@@ -1,6 +1,6 @@
 import { type AdminSupportChatSummary, type SupportMessage } from '@gruenerator/contracts';
-import { toast } from '@gruenerator/ui';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger, toast } from '@gruenerator/ui';
+import { ArrowLeft, Info, Loader2 } from 'lucide-react';
 import { useCallback, type JSX } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
@@ -151,36 +151,59 @@ function ChatPane({ chatId }: { chatId: string }) {
         >
           <ArrowLeft className="size-3.5" aria-hidden /> Alle Chats
         </Link>
-        <h2 className="text-sm font-semibold text-foreground">{personLabel(data.chat)}</h2>
-        <p className="text-xs text-foreground-muted">
-          {data.chat.userEmail && (
-            <a href={`mailto:${data.chat.userEmail}`} className="hover:underline">
-              {data.chat.userEmail}
-            </a>
-          )}
-          {ctx && (
-            <>
-              {data.chat.userEmail && ' · '}
-              zuletzt auf{' '}
-              {pageHref ? (
-                <a
-                  href={pageHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:underline"
+        <div className="flex items-center gap-1.5">
+          <h2 className="text-sm font-semibold text-foreground">{personLabel(data.chat)}</h2>
+          {(data.chat.userEmail || ctx) && (
+            <Popover>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Infos zur Person und zur Seite"
+                  className="rounded-full p-1 text-foreground-muted hover:bg-primary/5 hover:text-foreground"
                 >
-                  {ctx.pathname}
-                </a>
-              ) : (
-                ctx.pathname
-              )}
-              {` · ${ctx.viewport.width}×${ctx.viewport.height}`}
-            </>
+                  <Info className="size-4" aria-hidden />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-80 text-xs">
+                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
+                  {data.chat.userEmail && (
+                    <>
+                      <dt className="text-foreground-muted">E-Mail</dt>
+                      <dd className="min-w-0 break-all">
+                        <a href={`mailto:${data.chat.userEmail}`} className="hover:underline">
+                          {data.chat.userEmail}
+                        </a>
+                      </dd>
+                    </>
+                  )}
+                  {ctx && (
+                    <>
+                      <dt className="text-foreground-muted">Zuletzt auf</dt>
+                      <dd className="min-w-0 break-all">
+                        {pageHref ? (
+                          <a
+                            href={pageHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="hover:underline"
+                          >
+                            {ctx.pathname}
+                          </a>
+                        ) : (
+                          ctx.pathname
+                        )}
+                      </dd>
+                      <dt className="text-foreground-muted">Fenster</dt>
+                      <dd>{`${ctx.viewport.width}×${ctx.viewport.height}`}</dd>
+                      <dt className="text-foreground-muted">Browser</dt>
+                      <dd className="min-w-0 break-words text-foreground-muted">{ctx.userAgent}</dd>
+                    </>
+                  )}
+                </dl>
+              </PopoverContent>
+            </Popover>
           )}
-        </p>
-        {ctx && (
-          <p className="mt-0.5 truncate text-[11px] text-foreground-muted">{ctx.userAgent}</p>
-        )}
+        </div>
       </div>
       <SupportThread
         key={chatId}
@@ -200,7 +223,9 @@ export default function SupportTab(): JSX.Element {
   const { data: chats, isPending, isError } = useAdminSupportChats();
 
   return (
-    <div className="flex h-[min(44rem,calc(100dvh-12rem))] overflow-hidden rounded-lg border border-border bg-background">
+    // Same height as the sticky admin sidebar next to it, so both end on one line.
+    <div className="flex h-[calc(100dvh-3rem)] overflow-hidden rounded-lg border border-border bg-background max-md:h-[calc(100dvh-8rem)]">
+      <h1 className="sr-only">Support-Chat</h1>
       <nav
         aria-label="Support-Chats"
         className={cn(
