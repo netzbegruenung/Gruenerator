@@ -1,3 +1,4 @@
+import { Announcer } from '@gruenerator/ui';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { type ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -133,6 +134,7 @@ describe('SlideshowOverlay', () => {
     render(
       // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
       <div onClick={outer}>
+        <Announcer />
         <SlideshowOverlay
           slideCount={3}
           renderSlide={renderSlide}
@@ -142,8 +144,11 @@ describe('SlideshowOverlay', () => {
       </div>
     );
     await screen.findByAltText('Folie 1 von 3');
-    expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent('Folie 1 von 3');
     fireEvent.click(screen.getByRole('dialog'));
+    await screen.findByAltText('Folie 2 von 3');
+    await waitFor(() =>
+      expect(document.querySelector('[data-announcer="polite"]')).toHaveTextContent('Folie 2 von 3')
+    );
     expect(outer).not.toHaveBeenCalled();
   });
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { ApiError } from '@gruenerator/shared/api';
+import { useAnnouncement } from '@gruenerator/ui';
 import { useEffect, useMemo, useState } from 'react';
 
 import {
@@ -127,6 +128,7 @@ export function CloudFileBrowser({
   const [googlePicked, setGooglePicked] = useState<PickedGoogleFile[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerError, setPickerError] = useState<string | null>(null);
+  useAnnouncement(pickerError ?? '', 'assertive');
 
   useEffect(() => {
     if (!visible) {
@@ -440,9 +442,7 @@ export function CloudFileBrowser({
                     : 'In Google Drive auswählen…'}
                 </button>
                 {pickerError ? (
-                  <p role="alert" className="text-xs text-foreground-muted">
-                    {pickerError}
-                  </p>
+                  <p className="text-xs text-foreground-muted">{pickerError}</p>
                 ) : (
                   googlePicked.length === 0 && (
                     <p className="text-xs text-foreground-muted">

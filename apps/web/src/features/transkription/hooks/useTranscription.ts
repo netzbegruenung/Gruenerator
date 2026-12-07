@@ -3,6 +3,7 @@ import {
   type TranscriptionSegment,
   type VoiceErrorResponse,
 } from '@gruenerator/contracts';
+import { announce } from '@gruenerator/ui';
 import { useCallback, useRef, useState } from 'react';
 import * as tus from 'tus-js-client';
 
@@ -265,6 +266,8 @@ export function useTranscription() {
               speakerMap: data.speakerMap ?? {},
               error: null,
             });
+            // Spoken here, not from the page's status: restore() also sets 'done'.
+            announce('Transkription fertig', 'polite');
           },
         });
 

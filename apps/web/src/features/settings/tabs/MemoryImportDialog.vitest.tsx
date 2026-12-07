@@ -109,9 +109,9 @@ describe('MemoryImportDialog', () => {
     await user.type(screen.getByRole('textbox', { name: 'Text aus dem anderen Assistenten' }), 'x');
     await user.click(screen.getByRole('button', { name: 'Vorschau' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Der Text konnte gerade nicht ausgewertet werden.'
-    );
+    expect(
+      await screen.findByText(/Der Text konnte gerade nicht ausgewertet werden\./)
+    ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Importieren' })).not.toBeInTheDocument();
   });
 
@@ -205,6 +205,6 @@ describe('MemoryImportDialog', () => {
     const input = document.querySelector<HTMLInputElement>('input[type="file"]');
     if (!input) throw new Error('no file input');
     await user.upload(input, new File(['{"foo": 1}'], 'andere.json', { type: 'application/json' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('kein Export');
+    expect(await screen.findByText(/kein Export/)).toBeInTheDocument();
   });
 });

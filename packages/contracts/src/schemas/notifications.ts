@@ -58,6 +58,8 @@ export const notificationTypeSchema = z.enum([
   'daily_briefing',
   'video_ai_ready',
   'video_ai_failed',
+  'support_message',
+  'support_reply',
 ]);
 export type NotificationType = z.infer<typeof notificationTypeSchema>;
 

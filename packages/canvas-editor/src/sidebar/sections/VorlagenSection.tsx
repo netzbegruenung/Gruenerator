@@ -66,6 +66,7 @@ import {
   type DeckStilId,
   type FolienTypId,
 } from '@gruenerator/contracts/slides';
+import { useAnnouncement } from '@gruenerator/ui';
 import {
   useEffect,
   useImperativeHandle,
@@ -390,6 +391,7 @@ export function VorlagenSection({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [asking, setAsking] = useState<{ card: VorlageCard; pageId: string | null } | null>(null);
   const [applyError, setApplyError] = useState<string | null>(null);
+  useAnnouncement(applyError ?? '', 'assertive');
   const [seitenLoad, setSeitenLoad] = useState<Load<SeiteTile>>({ status: 'loading' });
   const [seitenAttempt, setSeitenAttempt] = useState(0);
   const [typ, setTyp] = useState<SharepicSeiteTyp | 'alle'>('alle');
@@ -635,9 +637,7 @@ export function VorlagenSection({
   const askingSeite = asking?.card.seite ?? null;
 
   const errorLine = applyError && (
-    <p role="alert" className="m-0 text-[13px] text-[var(--editor-danger-fg)]">
-      {applyError}
-    </p>
+    <p className="m-0 text-[13px] text-[var(--editor-danger-fg)]">{applyError}</p>
   );
 
   const wholeList = (

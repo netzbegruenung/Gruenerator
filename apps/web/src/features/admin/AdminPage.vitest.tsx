@@ -28,6 +28,7 @@ vi.mock('./components/RequireAdmin', () => ({
 vi.mock('./components/AdminNavBadges', () => ({
   ReportsNavBadge: () => null,
   VorlagenNavBadge: () => null,
+  SupportNavBadge: () => null,
 }));
 vi.mock('./AdminOverview', () => ({ default: () => <div>Überblicksinhalt</div> }));
 vi.mock('./tabs/UsersTab', () => ({ default: () => <div>Nutzerliste</div> }));
@@ -76,6 +77,7 @@ describe('AdminPage', () => {
     expect(navEntries()).toEqual([
       'Überblick',
       'Meldungen',
+      'Support',
       'Vorlagen',
       'Nutzer:innen',
       'Rollen',

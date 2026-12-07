@@ -12,7 +12,7 @@ import {
   useMyGroupsForSharing,
   type ScheduleState,
 } from '@gruenerator/shared/grueneratoren';
-import { Button, Input, Textarea } from '@gruenerator/ui';
+import { Button, Input, Textarea, useAnnouncement } from '@gruenerator/ui';
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
@@ -53,6 +53,7 @@ function Builder({
   const [groupId, setGroupId] = useState(initial.groupId);
   const [schedule, setSchedule] = useState(initial.schedule);
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error ?? '', 'assertive');
   const saving = createMut.isPending || updateMut.isPending;
   const canSave = title.trim().length > 0 && instruction.trim().length > 0 && !saving;
 
@@ -90,11 +91,7 @@ function Builder({
       <h1 className="mb-lg text-xl font-bold tracking-tight text-foreground-heading">
         {taskId ? 'Aufgabe bearbeiten' : 'Neue wiederkehrende Aufgabe'}
       </h1>
-      {error && (
-        <p role="alert" className="mb-md text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      {error && <p className="mb-md text-sm text-destructive">{error}</p>}
       <div className="flex flex-col gap-lg">
         <label className={labelCls}>
           Titel

@@ -281,9 +281,7 @@ describe('StickerCreatorPage', () => {
     await designUpload(user);
     const dialog = await save(user);
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'Das Hochladen hat nicht geklappt'
-    );
+    expect(await within(dialog).findByText(/Das Hochladen hat nicht geklappt/)).toBeInTheDocument();
     expect(body).toBeNull();
     expect(within(dialog).getByRole('button', { name: 'Speichern' })).toBeEnabled();
   });
@@ -341,7 +339,7 @@ describe('StickerCreatorPage', () => {
     const { user } = renderWithProviders(<StickerCreatorPage />);
     await designCutout(user);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Freistellen ist gerade nicht');
+    expect(await screen.findByText(/Freistellen ist gerade nicht/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sticker speichern' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
 

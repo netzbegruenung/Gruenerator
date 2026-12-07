@@ -5,7 +5,7 @@
  */
 import { type VideoAiProjectDto, type VideoAiStatus } from '@gruenerator/contracts';
 import { extractSlugSuffix } from '@gruenerator/shared/utils';
-import { Button, Textarea } from '@gruenerator/ui';
+import { Button, Textarea, useAnnouncement } from '@gruenerator/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
@@ -164,6 +164,8 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
     onError,
   });
 
+  useAnnouncement(isActive(project.status) ? `${STATUS_LABEL[project.status]} …` : '', 'polite');
+
   const trash = (
     <Button variant="outline" size="sm" onClick={() => remove.mutate()} disabled={remove.isPending}>
       In den Papierkorb
@@ -172,10 +174,7 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
 
   if (isActive(project.status)) {
     return (
-      <div
-        role="status"
-        className="mt-lg rounded-xl border border-grey-200 p-lg text-center dark:border-grey-700"
-      >
+      <div className="mt-lg rounded-xl border border-grey-200 p-lg text-center dark:border-grey-700">
         <Loader2 className="mx-auto h-8 w-8 animate-spin text-grey-500" aria-hidden />
         <p className="mt-sm font-medium">{STATUS_LABEL[project.status]} …</p>
         <Steps status={project.status} />
