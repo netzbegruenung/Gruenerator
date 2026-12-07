@@ -6,6 +6,7 @@ import {
   FiBarChart2,
   FiBookOpen,
   FiCpu,
+  FiFilm,
   FiFlag,
   FiGlobe,
   FiGrid,
@@ -253,6 +254,16 @@ export const ADMIN_SECTIONS = [
     title: 'Grüne-API-Test',
     description: 'Die Anbindung an die Grüne-API von Hand ausprobieren.',
     ...lazySection(() => import('./gruene-api/GrueneApiTestView')),
+  },
+  {
+    id: 'render-benchmark',
+    group: 'werkzeuge',
+    label: 'Render-Benchmark',
+    icon: FiFilm,
+    title: 'Render-Benchmark',
+    description:
+      'Misst, wie lange der Server für ein animiertes Reel braucht – mit einer festen Test-Komposition, ohne echte Videos.',
+    ...lazySection(() => import('./render-benchmark/RenderBenchmarkView')),
   },
 ] as const satisfies readonly AdminSection[];
 

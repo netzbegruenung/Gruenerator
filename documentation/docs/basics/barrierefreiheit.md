@@ -38,11 +38,16 @@ Behoben und nachgemessen sind unter anderem:
 - **Tabellen-Editor:** Aufklappknöpfe der Bedienleiste sind als Knöpfe ausgezeichnet, „Tabellenblatt hinzufügen“ und das Feld für die Zellbezeichnung haben einen vorlesbaren Namen, und alle Bedienziele sind mindestens 24 Pixel groß. Der Support-Button verdeckt dort Zoom und Blattmenü nicht mehr.
 - **Umsortieren und Verschieben ohne Ziehen:** PDF-Seiten haben die Knöpfe „Nach oben“ und „Nach unten“, Elemente und selbst gesetzte Formularfelder im PDF-Editor Zahlenfelder für Position und Größe, Tabs der Desktop-App ein Kontextmenü zum Verschieben, Person, Sticker, Text und Emojis im Profilbild- und im Abzeichen-Editor Knöpfe zum Verschieben, Drehen und Vergrößern, Karten auf Boards die Menüpunkte „Nach oben“ und „Nach unten“, und die Ecke des Support-Buttons lässt sich im Feedback-Dialog wählen.
 - **Eigene Angaben in Formularen** (zum Beispiel Organisation und Adresse im Briefkopf) sind so gekennzeichnet, dass Browser und Hilfsmittel sie automatisch ausfüllen können.
+- **Tabellen in Chat-Antworten** haben echte Spaltenköpfe, die ein Screenreader bei jeder Zelle mitliest. Breite Tabellen lassen sich per Tastatur seitlich scrollen.
+- **Diagramme im Chat** bieten ihre Werte zusätzlich als Tabelle an („Daten als Tabelle“).
+- **Im Untertitel-Werkzeug** hat das Video eine deutsche Untertitelspur aus dem Transkript, die du im Player einschalten kannst. Ohne Transkript gibt es keine leere Spur.
+- **Alt-Text für Sharepics im Chat:** „Alt-Text vorschlagen“ erstellt einen Vorschlag aus Bild und Text. Du prüfst und änderst ihn, erst „Übernehmen“ macht ihn zum Alt-Text, den du zum Posten kopieren kannst.
 
 ## Was noch nicht erfüllt ist
 
 - **Statusmeldungen sind automatisch geprüft, aber noch nicht mit einem echten Screenreader.** Ein Screenreader erfährt über eine zentrale Ansage, wann eine Chat-Antwort beginnt, woran sie arbeitet und wie sie endet, welche Dateien angehängt oder in die Mediathek hochgeladen wurden und welche Fehlermeldung zu welchem Formularfeld gehört. Auch alle anderen kurzlebigen Meldungen (gespeichert, fehlgeschlagen, fertig) laufen über diese eine Ansage; eigene Live-Regionen haben nur noch Lade-, Fehler- und Leerzustände, die stehen bleiben, solange sie gelten. Hinweis und Fehlermeldung eines Felds sind getrennt: das Feld ist bei einem Fehler als ungültig markiert und mit beiden Texten verknüpft. Ein Durchgang mit NVDA, JAWS oder VoiceOver steht noch aus.
-- **Videos haben keine Untertitelspur.** Der Grünerator kann Untertitel erzeugen, verlangt sie aber bei eingebetteten Videos nicht.
+- **Geteilte Videos haben keine Untertitelspur.** Auf den Seiten geteilter Videos und Medien und nach dem Export eines Reels fehlt das Transkript, aus dem eine Spur entstehen könnte.
+- **Karussells im Chat bekommen noch keinen Alt-Text-Vorschlag.** Den gibt es bisher nur für einzelne Sharepics.
 - **Einzelne Farbpaare liegen weiter unter dem geforderten Wert** — bekannt sind ein früher gemeldetes Blau-auf-Blau-Paar im Bereich _Projekte_ (im Quelltext nicht wiedergefunden, die Nachmessung steht aus) und Stellen im dunklen Modus, an denen das Primärgrün als Text auf Karten noch zu wenig Kontrast bietet. Zwei davon sind behoben, eine vollständige Durchsicht steht aus.
 - **Die Seitenstruktur ist uneinheitlich.** Nicht jede Seite kennzeichnet ihren Hauptbereich und ihre Navigationsleisten so, dass ein Screenreader direkt dorthin springen kann.
 - **Die Mobil-App ist nicht auf einem Gerät geprüft.** Die Namen der Bedienelemente sind gesetzt, aber Kontrast, Reihenfolge beim Durchtippen und die tatsächlichen Ansagen von VoiceOver und TalkBack sind ungeprüft.
@@ -118,7 +123,7 @@ Hilfreich ist: welche Seite, was du tun wolltest, und womit du arbeitest (Browse
 - **Editoren und Boards mit Inhalt** (seit Dezember 2026): Dokument-, Tabellen- und Präsentations-Editor sowie ein Board mit Karten, hell und dunkel. Der Prüflauf liefert ihnen ein Dokument über einen nachgebildeten Collab-Server, sonst stünden sie auf „Verbinde mit Server …“.
 - **ESLint-Regelsätze** (`jsx-a11y` für das Web, `react-native-a11y` für die Mobil-App) laufen bei jeder Änderung mit.
 - **Komponententests** mit `axe` an den Stellen, an denen ARIA von Hand gesetzt wird, auch für den Canvas-Editor (Kontextleiste, Bereichs- und Auswahl-Leisten, Ebenen-Liste, Texteditor).
-- **Browser-Test des Canvas-Editors** (Playwright, axe und ein Tastatur-Durchlauf: Sprunglink, Ebenen, Text bearbeiten, Löschen, Rückgängig) am 26. Oktober 2026, Desktop und mobile Breite, heller Modus.
+- **Browser-Test des Canvas-Editors** (Playwright, axe und ein Tastatur-Durchlauf: Sprunglink, Ebenen, Text bearbeiten, Löschen, Rückgängig) am 26. Oktober 2026, Desktop und mobile Breite, heller Modus. Der Tastatur-Durchlauf lief am 6. Dezember 2026 zwanzigmal hintereinander ohne Wiederholung grün, seit die Ebenen-Liste den Fokus auch dann hält, wenn die Auswahl erst nach dem Öffnen ankommt (Editor-Version 0.1.0-alpha.23).
 
 Ein **BITV-Test durch eine unabhängige Prüfstelle** hat nicht stattgefunden.
 

@@ -358,6 +358,7 @@ const SharedMediaPage = () => {
         </button>
         <div className="shrink-0 flex items-center justify-center bg-background-alt">
           {isVideo ? (
+            // eslint-disable-next-line jsx-a11y/media-has-caption -- kein Transkript im Share-Payload, siehe #6269
             <video
               className="block max-h-[80vh] max-md:max-h-[50vh] max-md:w-full"
               controls

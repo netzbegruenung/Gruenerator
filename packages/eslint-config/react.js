@@ -116,10 +116,10 @@ export default [
       // Repo waren genau das — Fehlalarme, kein einziger echter Defekt.
       'jsx-a11y/anchor-is-valid': ['error', { specialLink: ['to'] }],
 
-      // Bleibt 'warn': eine Untertitelspur ohne Datei dahinter erfüllt WCAG
-      // 1.2.2 nicht, sie täuscht Konformität nur vor. Inhaltliche Arbeit,
-      // eigenes Ticket — siehe docs/barrierefreiheit-followup-audit.md.
-      'jsx-a11y/media-has-caption': 'warn',
+      // WCAG 1.2.2: Eine Untertitelspur gibt es nur, wo ein Transkript vorliegt
+      // (kein leerer Platzhalter). Wo keins existiert (dekorative Vorschau,
+      // Nutzer-Upload), steht ein `eslint-disable-next-line` mit Grund, siehe #6269.
+      'jsx-a11y/media-has-caption': 'error',
 
       // WCAG 3.2.1 (On Focus): Autofokus beim Laden einer Seite ist ein
       // unangekündigter Kontextwechsel. Erlaubt ist er nur, wenn das Feld auf
