@@ -159,6 +159,19 @@ export type { BoardAssignee, BoardAssigneeChange, BoardStatusOption } from './bo
 // Parteitag-Import: Manifest-Dateien und Warten auf einen langsamen Import (Skript und Admin-Reiter)
 export { isStillRunning, manifestFiles, waitForHashes } from './parteitagImport.js';
 export type { ManifestFile } from './parteitagImport.js';
+export {
+  compareSpeechesByPlace,
+  formatSpeechDuration,
+  groupSpeechesByDay,
+  SEAT_TYPE_LABEL,
+  seatTypeOfPlace,
+  sentenceAt,
+  speechDisplayPlace,
+  speechKeywords,
+  speechPersonName,
+  transcriptParagraphs,
+} from './parteitagSpeeches.js';
+export type { SpeechDayGroup, TranscriptSentence } from './parteitagSpeeches.js';
 
 // Plain-file exports of Markdown (.txt, .csv) — chat answers and the document editor
 export { markdownTables, markdownToPlainText, toCsv } from './textExport.js';
