@@ -40,7 +40,7 @@ import { BoardGanttView } from './components/BoardGanttView';
 import { BoardInlineHeader } from './components/BoardInlineHeader';
 import { BoardListView } from './components/BoardListView';
 import { BoardTableView } from './components/BoardTableView';
-import { CardContextMenu } from './components/CardContextMenu';
+import { CardContextMenu, type ColumnOrder } from './components/CardContextMenu';
 import { CardDetailPanel } from './components/CardDetailPanel';
 import { PlannerKanban } from './components/PlannerKanban';
 import { ViewSwitcher } from './components/ViewSwitcher';
@@ -63,6 +63,7 @@ import {
   type DeckExportFormat,
 } from './transfer/exportDeck';
 import { FIELD_IDS, getBoardType, isBoardArchived } from './types';
+import { moveWithinColumn } from './utils/columnOrder';
 import { getDoneStatusId } from './utils/taskDone';
 
 import type { BoardInitialStructure, RecurringSpawn, StatusChange } from './hooks/useBoardState';
@@ -444,6 +445,33 @@ function BoardViewContent({
     [boardState, recordSpawns]
   );
 
+  // Single-pointer alternative to dragging a card within its column (WCAG 2.5.7):
+  // swaps two neighbours in the displayed order and persists it via the same
+  // path as the drag reorder. Only where that order is the stored order.
+  const columnOrder = useMemo<ColumnOrder | null>(() => {
+    const groupBy = activeView?.groupByFieldId;
+    const ordered =
+      !!groupBy &&
+      !swimlanes &&
+      (activeView?.layout === 'kanban' || activeView?.layout === 'list') &&
+      (activeView?.sorts.length ?? 0) === 0;
+    if (!ordered) return null;
+    const locate = (row: Row) => {
+      const group = groups.find((g) => g.rows.some((r) => r.id === row.id));
+      return group ? { group, index: group.rows.findIndex((r) => r.id === row.id) } : null;
+    };
+    return {
+      position: (row) => {
+        const hit = locate(row);
+        return hit ? { index: hit.index, count: hit.group.rows.length } : null;
+      },
+      move: (row, direction) => {
+        const rows = moveWithinColumn(groups, row.id, direction, groupBy);
+        if (rows) handleDragReorder(rows, groupBy);
+      },
+    };
+  }, [activeView, swimlanes, groups, handleDragReorder]);
+
   const queryClient = useQueryClient();
   const { setRowStatus, setRowDone, updateRowCell } = boardState;
   const recordStatusChange = useCallback(
@@ -569,6 +597,7 @@ function BoardViewContent({
           onUpdateRow={boardState.updateRow}
           onDelete={boardState.deleteRow}
           onDuplicate={handleDuplicateRow}
+          columnOrder={columnOrder}
         >
           <BoardQuickBar
             search={searchQuery}
