@@ -202,21 +202,10 @@ const KNOWN_VIOLATIONS: Record<string, string[]> = {
   // u. a.) misst `Barrierefreiheit: Board mit Karten` weiter unten, mit einem
   // Hocuspocus-Ersatz über `page.routeWebSocket()`. Die Komponententests
   // (`kanban.vitest.tsx`, `list.vitest.tsx`) bleiben die Gegenprobe.
-
-  // Der Tabellen-Editor (gemessen in `Barrierefreiheit: Office-Editoren`). Jede
-  // Stelle liegt im DOM von Univer (`univer-…`-Klassen, `data-u-comp`), keine in
-  // unserer Hülle: Popover-Auslöser als `<div>` mit `aria-expanded`, eine
-  // erfundene Rolle `track`, der Knopf „Blatt hinzufügen" ohne Namen, das
-  // Namensfeld (`A1`) ohne Label, 16-px-Ziele an „… Mehr" und am Zoom-Regler.
-  // Ob wir Univer patchen oder eine gleichwertige Alternative anbieten, ist
-  // die Entscheidung aus #6270.
-  '/office/33333333-3333-4333-8333-333333333333': [
-    'aria-allowed-attr',
-    'aria-roles',
-    'button-name',
-    'label',
-    'target-size',
-  ],
+  //
+  // Auch die Office-Editoren (`Barrierefreiheit: Office-Editoren`) stehen ohne
+  // Eintrag: Univers Rollen und Namen repariert `univerA11y.ts`, die
+  // Zielgrößen `SheetsEditor.css` (#6270).
 };
 
 /**
