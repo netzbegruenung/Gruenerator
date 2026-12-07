@@ -729,7 +729,7 @@ const DocumentOverview = ({
               )}
               {item.custom_prompt && (
                 <div className="mt-sm p-sm bg-grey-50 dark:bg-grey-800 rounded-lg border-l-[3px] border-l-primary-600 dark:border-l-primary-400">
-                  <strong className="block text-primary-600 text-[0.75rem] uppercase tracking-wide mb-xs">
+                  <strong className="block text-primary-600 dark:text-primary-400 text-[0.75rem] uppercase tracking-wide mb-xs">
                     Anweisungen:
                   </strong>
                   <p className="m-0 text-foreground text-sm leading-normal italic">

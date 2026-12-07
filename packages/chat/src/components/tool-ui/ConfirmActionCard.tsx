@@ -216,7 +216,7 @@ export const ConfirmActionCard = memo(function ConfirmActionCard({
         <button
           onClick={() => handleConfirm(true)}
           disabled={status === 'loading'}
-          className="px-3 py-1.5 text-sm rounded-full bg-primary text-white hover:bg-primary/90 disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer inline-flex items-center gap-1.5"
+          className="px-3 py-1.5 text-sm rounded-full bg-primary-600 text-white hover:bg-primary-600/90 disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer inline-flex items-center gap-1.5"
         >
           {status === 'loading' ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />

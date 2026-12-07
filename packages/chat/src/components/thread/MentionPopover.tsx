@@ -178,7 +178,7 @@ function MentionItem({
         onSelect(mentionable);
       }}
     >
-      <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md text-secondary-600">
+      <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md text-secondary-600 dark:text-secondary-400">
         {row.icon ? <row.icon className="h-4 w-4" /> : null}
       </span>
       <span

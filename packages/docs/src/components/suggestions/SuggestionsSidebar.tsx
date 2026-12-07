@@ -38,7 +38,11 @@ const KIND_META: Record<
   SuggestionKind,
   { label: string; icon: typeof FiEdit3; className: string }
 > = {
-  insertion: { label: 'Einfügung', icon: FiPlusCircle, className: 'text-primary-600' },
+  insertion: {
+    label: 'Einfügung',
+    icon: FiPlusCircle,
+    className: 'text-primary-600 dark:text-primary-400',
+  },
   deletion: { label: 'Löschung', icon: FiTrash2, className: 'text-red-500' },
   modification: { label: 'Formatierung', icon: FiEdit3, className: 'text-amber-500' },
 };
@@ -149,7 +153,7 @@ export function SuggestionsSidebar({ editor, ydoc, canEdit }: SuggestionsSidebar
                     <div className="mt-1.5 flex gap-2 pl-[calc(1.75rem+var(--spacing-sm,0.5rem))]">
                       <button
                         onClick={() => runOne(s.id, acceptSuggestionById)}
-                        className="text-xs font-medium text-primary-600 hover:underline"
+                        className="text-xs font-medium text-primary-600 dark:text-primary-400 hover:underline"
                       >
                         Annehmen
                       </button>

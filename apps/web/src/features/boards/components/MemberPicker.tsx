@@ -106,7 +106,12 @@ export function MemberPicker({
                   <span className="truncate flex-1">
                     {member.display_name || member.first_name || 'Unbekannt'}
                   </span>
-                  {isSelected && <FiCheck size={14} className="shrink-0 text-primary-600" />}
+                  {isSelected && (
+                    <FiCheck
+                      size={14}
+                      className="shrink-0 text-primary-600 dark:text-primary-400"
+                    />
+                  )}
                 </button>
               );
             })}

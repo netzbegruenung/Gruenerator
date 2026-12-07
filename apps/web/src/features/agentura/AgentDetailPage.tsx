@@ -178,7 +178,7 @@ function AgentDetailPage() {
           onClick={() => toggleAgentFavorite(ref, agent.title)}
         >
           {isFavorite ? (
-            <PiStarFill className="h-[18px] w-[18px] text-secondary-600" />
+            <PiStarFill className="h-[18px] w-[18px] text-secondary-600 dark:text-secondary-400" />
           ) : (
             <PiStar className="h-[18px] w-[18px]" />
           )}
