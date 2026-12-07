@@ -1,7 +1,6 @@
 'use client';
 
 import { ExternalLink, Globe } from 'lucide-react';
-import type * as React from 'react';
 
 import { extractDomain } from '../../../lib/urlUtils';
 import { openSafeNavigationHref, sanitizeHref } from '../shared/media';
@@ -13,6 +12,7 @@ import { CITATION_TYPE_ICONS } from './typeIcons';
 import { useHoverPopover } from './useHoverPopover';
 
 import type { SerializableCitation, CitationVariant } from './schema';
+import type * as React from 'react';
 
 const FALLBACK_LOCALE = 'en-US';
 
@@ -181,8 +181,8 @@ export function Citation(props: CitationProps) {
               {iconElement}
               <span className="truncate font-medium">{domain}</span>
               {(author || publishedAt) && (
-                <span className="opacity-70">
-                  <span className="opacity-60"> — </span>
+                <span>
+                  <span> — </span>
                   {author}
                   {author && publishedAt && ', '}
                   {publishedAt && (

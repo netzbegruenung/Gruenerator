@@ -1,6 +1,5 @@
 import { useProjectsStore, validateSubtitleSegments } from '@gruenerator/shared';
 import { Button } from '@gruenerator/ui';
-import type React from 'react';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { FaSave, FaCheck, FaDownload, FaPlay, FaPause } from 'react-icons/fa';
 import { HiCog } from 'react-icons/hi';
@@ -23,6 +22,7 @@ import type {
   HeightPreference,
   SubtitlePreference,
 } from '../types';
+import type React from 'react';
 
 /**
  * Minimal project reference the editor needs to attribute saves /
@@ -638,7 +638,7 @@ const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
                 </div>
               )}
             </div>
-            <p className="py-xxs text-center text-xs opacity-70">
+            <p className="py-xxs text-center text-xs text-muted-foreground">
               Nur eine Vorschau. Das finale Styling sieht besser aus!
             </p>
             <div className="flex justify-center gap-xs">

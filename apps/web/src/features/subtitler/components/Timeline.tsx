@@ -256,7 +256,7 @@ const Timeline: React.FC<TimelineProps> = ({
                   {segment.text}
                 </span>
               )}
-              <span className="absolute right-2 top-1.5 font-mono text-[0.65rem] font-medium text-foreground opacity-60">
+              <span className="absolute right-2 top-1.5 font-mono text-[0.65rem] font-medium text-muted-foreground">
                 {formatTime(segment.startTime)}
               </span>
             </div>

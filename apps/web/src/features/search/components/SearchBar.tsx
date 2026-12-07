@@ -189,7 +189,7 @@ const SearchBar = ({
               className={cn(
                 'w-full flex-1 border-none bg-transparent text-base text-foreground shadow-none outline-none focus:border-none focus:bg-transparent focus:shadow-none focus:outline-none',
                 isComposer
-                  ? 'h-14 min-h-14 px-5 placeholder:text-foreground-muted/60'
+                  ? 'h-14 min-h-14 px-5 placeholder:text-foreground-muted'
                   : 'h-20 min-h-20 px-7 placeholder:text-muted-foreground max-md:h-[46px] max-md:min-h-[46px] max-md:px-4'
               )}
               placeholder={placeholder}
@@ -235,7 +235,7 @@ const SearchBar = ({
         {!hideDisclaimer && (
           <div
             className={cn(
-              'text-center leading-snug text-foreground opacity-70',
+              'text-center leading-snug text-muted-foreground',
               isComposer ? 'mt-1 hidden text-xs sm:block' : 'mt-md px-sm text-[13px]'
             )}
           >
