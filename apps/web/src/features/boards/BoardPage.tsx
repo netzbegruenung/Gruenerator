@@ -466,7 +466,7 @@ function BoardViewContent({
         return hit ? { index: hit.index, count: hit.group.rows.length } : null;
       },
       move: (row, direction) => {
-        const rows = moveWithinColumn(groups, row.id, direction, groupBy);
+        const rows = moveWithinColumn(groups, row.id, direction);
         if (rows) handleDragReorder(rows, groupBy);
       },
     };
