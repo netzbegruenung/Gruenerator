@@ -181,6 +181,7 @@ CREATE TABLE IF NOT EXISTS convention_speeches (
     area            TEXT NOT NULL CHECK (area IN ('kreisfreie_stadt', 'kreis', 'ohne')),
     contested       BOOLEAN NOT NULL,
     elected         BOOLEAN NULL,
+    elected_place   INTEGER NULL,
     result_percent  NUMERIC NULL,
     delivered_by    TEXT NULL,
     topic           TEXT NOT NULL,
@@ -191,6 +192,8 @@ CREATE TABLE IF NOT EXISTS convention_speeches (
     analysis        JSONB NOT NULL DEFAULT '{}'::jsonb,
     reel_media_id   UUID NOT NULL REFERENCES system_media(id) ON DELETE RESTRICT,
     poster_media_id UUID NOT NULL REFERENCES system_media(id) ON DELETE RESTRICT,
+    poster_small_media_id UUID NULL REFERENCES system_media(id) ON DELETE RESTRICT,
+    preview_media_id UUID NULL REFERENCES system_media(id) ON DELETE RESTRICT,
     moderation      TEXT NOT NULL DEFAULT 'ok' CHECK (moderation IN ('ok', 'hidden')),
     hidden_reason   TEXT NULL,
     UNIQUE (convention_id, speech_key)

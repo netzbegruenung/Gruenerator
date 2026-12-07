@@ -5,7 +5,6 @@ import {
   applyFilters,
   countBy,
   listBlocks,
-  resultPoints,
   schlussCounts,
   type ParteitagFilters,
 } from './aggregate';
@@ -27,6 +26,7 @@ function speech(over: Partial<ConventionSpeechPublic> = {}): ConventionSpeechPub
     area: 'kreis',
     contested: false,
     elected: true,
+    electedPlace: null,
     resultPercent: 80,
     deliveredBy: null,
     topic: 'Klima',
@@ -43,6 +43,8 @@ function speech(over: Partial<ConventionSpeechPublic> = {}): ConventionSpeechPub
     },
     reelUrl: '',
     posterUrl: '',
+    posterSmallUrl: null,
+    previewUrl: null,
     ...over,
   };
 }
@@ -52,7 +54,6 @@ const none: ParteitagFilters = {
   seatType: null,
   topic: null,
   day: null,
-  outcome: null,
   kreis: null,
 };
 
@@ -80,14 +81,10 @@ describe('applyFilters', () => {
     expect(applyFilters(all, { ...none, area: 'kreis', day: '2026-01-11' })).toEqual([c]);
     expect(applyFilters(all, { ...none, seatType: 'frauenplatz', topic: 'Klima' })).toEqual([a]);
   });
-  it('maps outcome', () => {
-    expect(applyFilters(all, { ...none, outcome: 'gewaehlt' })).toEqual([a]);
-    expect(applyFilters(all, { ...none, outcome: 'unterlegen' })).toEqual([b]);
-  });
 });
 
 describe('listBlocks', () => {
-  it('sums to elected count', () => {
+  it('counts every speech on its displayed place', () => {
     const sp = [
       speech({ listPlace: 1, area: 'kreis' }),
       speech({ listPlace: 10, area: 'ohne' }),
@@ -95,26 +92,18 @@ describe('listBlocks', () => {
       speech({ listPlace: 25, area: 'kreis', elected: false, contested: true }),
       speech({ listPlace: 26, area: 'kreis', elected: null }),
     ];
-    const blocks = listBlocks(sp);
-    const sum = blocks.reduce((s, x) => s + x.kreisfreieStadt + x.kreis + x.ohne, 0);
-    expect(sum).toBe(3);
-    expect(blocks).toEqual([
+    expect(listBlocks(sp)).toEqual([
       { block: '1–10', kreisfreieStadt: 0, kreis: 1, ohne: 1 },
       { block: '11–20', kreisfreieStadt: 1, kreis: 0, ohne: 0 },
+      { block: '21–30', kreisfreieStadt: 0, kreis: 1, ohne: 0 },
     ]);
   });
-});
-
-describe('resultPoints', () => {
-  it('excludes contested and null results', () => {
-    const sp = [
-      speech({ listPlace: 1, resultPercent: 90 }),
-      speech({ listPlace: 2, contested: true, resultPercent: 55 }),
-      speech({ listPlace: 3, resultPercent: null }),
-    ];
-    const pts = resultPoints(sp);
-    expect(pts).toHaveLength(1);
-    expect(pts[0]).toMatchObject({ listPlace: 1, resultPercent: 90, area: 'kreis' });
+  it('listBlocks uses the elected place', () => {
+    const moved = speech({ listPlace: 12, area: 'kreis', elected: false, electedPlace: 21 });
+    const off = speech({ listPlace: 13, area: 'kreis', elected: false, electedPlace: null });
+    expect(listBlocks([moved, off])).toEqual([
+      { block: '21–30', kreisfreieStadt: 0, kreis: 1, ohne: 0 },
+    ]);
   });
 });
 

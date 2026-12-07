@@ -1,3 +1,4 @@
+import { type UnlockOutcome } from '@gruenerator/shared/parteitage';
 import { Button, FieldError, Input } from '@gruenerator/ui';
 import { useId, useState, type FormEvent } from 'react';
 import {
@@ -6,8 +7,6 @@ import {
   HiOutlinePlay,
   HiOutlineScissors,
 } from 'react-icons/hi2';
-
-import { type UnlockOutcome } from '../hooks/useParteitage';
 
 const ERRORS: Record<Exclude<UnlockOutcome, 'ok'>, string> = {
   wrong_password: 'Das Passwort stimmt nicht.',
