@@ -107,6 +107,25 @@ describe('PropertiesPanel', () => {
     expect(items(doc)).toHaveLength(1);
   });
 
+  it('sets the width and moves the item from number inputs', async () => {
+    const doc = seededDoc();
+    addItem(doc, text('a'));
+    usePdfUiStore.getState().setSelection(['a']);
+    const { user } = renderWithProviders(<Panel ydoc={doc} />);
+    const width = await screen.findByRole('spinbutton', { name: 'Breite in Punkt' });
+    await user.clear(width);
+    await user.type(width, '150{Enter}');
+    expect(items(doc)[0]).toMatchObject({ box: { x: 10, y: 10, w: 150, h: 24 } });
+    const x = screen.getByRole('spinbutton', { name: 'X in Punkt' });
+    await user.clear(x);
+    await user.type(x, '40{Enter}');
+    expect(items(doc)[0]).toMatchObject({ box: { x: 40, y: 10, w: 150, h: 24 } });
+    const height = screen.getByRole('spinbutton', { name: 'Höhe in Punkt' });
+    await user.clear(height);
+    await user.type(height, '1{Enter}');
+    expect(items(doc)[0]).toMatchObject({ box: { h: 6 } });
+  });
+
   it('passes axe with a text item selected', async () => {
     const doc = seededDoc();
     addItem(doc, text('a'));

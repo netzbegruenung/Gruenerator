@@ -2,7 +2,9 @@ import { type PdfItem } from '@gruenerator/contracts';
 import { Button } from '@gruenerator/ui';
 import { useState } from 'react';
 
-import { duplicateItem, moveItemZ, removeItem, updateItem } from './mutations/items';
+import { itemBounds } from './itemBounds';
+import { duplicateItem, moveItemZ, removeItem, translateItem, updateItem } from './mutations/items';
+import { MIN_SIZE } from './OverlayLayer';
 import { usePdfItemUiStore, type PdfShapeKind } from './pdfItemUiStore';
 import { usePdfUiStore } from './pdfUiStore';
 
@@ -75,6 +77,64 @@ function FontSizeInput({
   );
 }
 
+/**
+ * Typed alternative to dragging and corner handles (WCAG 2.5.7): the same `updateItem` writes
+ * the drag does. Values are PDF points, applied on blur or Enter like the font size.
+ */
+function GeometryInput({
+  label,
+  value,
+  min,
+  disabled,
+  onCommit,
+}: {
+  label: string;
+  value: number;
+  min: number | null;
+  disabled: boolean;
+  onCommit: (value: number) => void;
+}) {
+  const shown = String(Math.round(value * 100) / 100);
+  const [draft, setDraft] = useState(shown);
+  const [seen, setSeen] = useState(shown);
+  if (seen !== shown) {
+    setSeen(shown);
+    setDraft(shown);
+  }
+  const commit = () => {
+    const n = Number(draft);
+    if (draft.trim() === '' || !Number.isFinite(n)) {
+      setDraft(shown);
+      return;
+    }
+    const next = min === null ? n : Math.max(min, n);
+    setDraft(String(Math.round(next * 100) / 100));
+    if (next !== value) onCommit(next);
+  };
+  return (
+    <label className="flex items-center gap-xs text-sm">
+      <span className="w-14">{label}</span>
+      <input
+        type="number"
+        aria-label={`${label} in Punkt`}
+        min={min ?? undefined}
+        step={1}
+        disabled={disabled}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') commit();
+        }}
+        className="w-20"
+      />
+      <span aria-hidden="true" className="text-muted-foreground">
+        pt
+      </span>
+    </label>
+  );
+}
+
 /** Properties of the selected items (Variante C). */
 export function PropertiesPanel({ ydoc, edits, readOnly }: SidebarPanelProps) {
   const selection = usePdfUiStore((s) => s.selection);
@@ -116,6 +176,8 @@ export function PropertiesPanel({ ydoc, edits, readOnly }: SidebarPanelProps) {
   }
 
   const apply = (fn: (item: PdfItem) => void) => items.forEach(fn);
+  const sole = items.length === 1 ? items[0] : null;
+  const soleBounds = sole ? itemBounds(sole) : null;
   const firstText = texts[0];
 
   return (
@@ -236,6 +298,50 @@ export function PropertiesPanel({ ydoc, edits, readOnly }: SidebarPanelProps) {
               </option>
             ))}
           </select>
+        </section>
+      )}
+
+      {sole && soleBounds && (
+        <section className={section} aria-labelledby="pdfe-prop-position">
+          <h3 id="pdfe-prop-position" className={heading}>
+            Position und Größe
+          </h3>
+          <GeometryInput
+            key={`${sole.id}-x`}
+            label="X"
+            min={null}
+            disabled={readOnly}
+            value={soleBounds.x}
+            onCommit={(x) => updateItem(ydoc, sole.id, translateItem(sole, x - soleBounds.x, 0))}
+          />
+          <GeometryInput
+            key={`${sole.id}-y`}
+            label="Y"
+            min={null}
+            disabled={readOnly}
+            value={soleBounds.y}
+            onCommit={(y) => updateItem(ydoc, sole.id, translateItem(sole, 0, y - soleBounds.y))}
+          />
+          {(sole.type === 'text' || sole.type === 'shape' || sole.type === 'image') && (
+            <>
+              <GeometryInput
+                key={`${sole.id}-w`}
+                label="Breite"
+                min={MIN_SIZE}
+                disabled={readOnly}
+                value={sole.box.w}
+                onCommit={(w) => updateItem(ydoc, sole.id, { box: { ...sole.box, w } })}
+              />
+              <GeometryInput
+                key={`${sole.id}-h`}
+                label="Höhe"
+                min={MIN_SIZE}
+                disabled={readOnly}
+                value={sole.box.h}
+                onCommit={(h) => updateItem(ydoc, sole.id, { box: { ...sole.box, h } })}
+              />
+            </>
+          )}
         </section>
       )}
 
