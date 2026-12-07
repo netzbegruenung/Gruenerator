@@ -126,7 +126,6 @@ function SortableSlideCard({
       <button
         type="button"
         onClick={() => onSelect(index)}
-        aria-label={`Folie ${index + 1}`}
         aria-current={active ? 'true' : undefined}
         {...(dragWholeCard ? attributes : {})}
         {...(dragWholeCard ? listeners : {})}
@@ -136,7 +135,8 @@ function SortableSlideCard({
             : 'shadow-[0_1px_4px_rgba(27,42,34,0.08)]'
         }`}
       >
-        <div className="pointer-events-none">
+        {/* The miniature repeats the slide text; the caption below names the slide. */}
+        <div className="pointer-events-none" aria-hidden="true">
           <ScaledSlide>
             <SlideSurface slide={slide} accent={accent} brand={brand} showLogo={showLogo} />
           </ScaledSlide>
@@ -146,13 +146,21 @@ function SortableSlideCard({
             className={`flex h-[18px] w-[18px] flex-none items-center justify-center rounded-md text-[10.5px] font-bold ${
               active
                 ? 'bg-primary-600 text-white'
-                : 'bg-[#E4EBE7] dark:bg-grey-700 text-[#6E7E74] dark:text-grey-300'
+                : 'bg-[#E4EBE7] dark:bg-grey-700 text-[#4A5A51] dark:text-grey-300'
             }`}
+            aria-hidden="true"
           >
             {index + 1}
           </span>
           <span className="truncate text-[11px] font-bold text-[#42544A] dark:text-grey-300">
-            {slide.title || `Folie ${index + 1}`}
+            {slide.title ? (
+              <>
+                <span className="sr-only">{`Folie ${index + 1}: `}</span>
+                {slide.title}
+              </>
+            ) : (
+              `Folie ${index + 1}`
+            )}
           </span>
         </div>
       </button>
@@ -324,7 +332,7 @@ export function SlideThumbnailList({
         <button
           type="button"
           onClick={onAdd}
-          className={`flex items-center justify-center gap-[7px] rounded-[10px] border-[1.5px] border-dashed border-[#B9C7BE] text-[13px] font-bold text-primary-500 hover:border-primary-500 hover:bg-[#E4EBE7] dark:hover:bg-grey-800 ${
+          className={`flex items-center justify-center gap-[7px] rounded-[10px] border-[1.5px] border-dashed border-[#B9C7BE] text-[13px] font-bold text-primary-600 dark:text-primary-400 hover:border-primary-500 hover:bg-[#E4EBE7] dark:hover:bg-grey-800 ${
             orientation === 'horizontal'
               ? 'h-[92px] w-[64px] flex-none flex-col'
               : orientation === 'grid'
