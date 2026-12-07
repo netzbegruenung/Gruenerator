@@ -50,7 +50,7 @@ export default function TrashRow({ item, onRemove }: TrashRowProps) {
           · {purgeCountdown(item.purgeAt)}
         </p>
       </div>
-      <div className="flex items-center gap-sm">
+      <div className="flex flex-wrap items-center gap-sm">
         <Button
           type="button"
           size="sm"
