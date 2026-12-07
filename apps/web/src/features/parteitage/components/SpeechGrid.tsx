@@ -10,13 +10,10 @@ import { useId, useMemo } from 'react';
 import { HiAdjustmentsHorizontal, HiChevronDown, HiMagnifyingGlass } from 'react-icons/hi2';
 
 import { FilterChip, GalleryCountRow } from '../../../components/common/Gallery/parts';
-import { cn } from '../../../utils/cn';
 import { applyFilters, type ParteitagFilters } from '../stats/aggregate';
 
 export interface SpeechToolbarFilters {
   search: string;
-  /** ISO day (`ConventionSpeechPublic.day`). */
-  day: string | null;
   kv: string | null;
   seatType: SeatType | null;
 }
@@ -40,7 +37,6 @@ export function filterSpeeches(
   const base = filters.stats ? applyFilters(speeches, filters.stats) : speeches;
   return base
     .filter((s) => !q || `${speechPersonName(s)} ${s.kv}`.toLowerCase().includes(q))
-    .filter((s) => !filters.day || s.day === filters.day)
     .filter((s) => !filters.kv || s.kv === filters.kv)
     .filter((s) => !filters.seatType || displaySeatType(s) === filters.seatType);
 }
@@ -117,7 +113,7 @@ export function SpeechFilterBar({
   );
   useAnnouncement(count === 1 ? '1 Rede' : `${count} Reden`, 'polite');
   const moreActive = (value.kv ? 1 : 0) + (value.seatType ? 1 : 0);
-  const toolbarActive = value.search !== '' || value.day || moreActive > 0;
+  const toolbarActive = value.search !== '' || moreActive > 0;
   const set = (patch: Partial<SpeechToolbarFilters>) => onChange({ ...value, ...patch });
 
   return (
@@ -144,37 +140,21 @@ export function SpeechFilterBar({
           />
         </div>
         <div className="flex min-w-0 items-center gap-sm max-[480px]:w-full">
-          <div
-            role="group"
-            aria-label="Tag"
+          <nav
+            aria-label="Zu einem Tag springen"
             className="flex h-11 min-w-0 flex-1 items-center gap-0.5 rounded-sm bg-input-bg p-1"
           >
-            {[[null, 'Alle'] as const, ...days.map(([d, l]) => [d, l] as const)].map(
-              ([day, label]) => (
-                <button
-                  key={day ?? 'all'}
-                  type="button"
-                  aria-pressed={value.day === day}
-                  onClick={() => set({ day })}
-                  className={cn(
-                    'h-full flex-1 cursor-pointer rounded-xs border-0 px-3 text-sm max-[480px]:px-1.5 font-medium whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                    value.day === day
-                      ? 'bg-background text-foreground shadow-sm'
-                      : 'bg-transparent text-foreground-muted hover:text-foreground'
-                  )}
-                >
-                  {day === null ? (
-                    <>
-                      <span aria-hidden="true">{label}</span>
-                      <span className="sr-only">Alle Tage</span>
-                    </>
-                  ) : (
-                    label
-                  )}
-                </button>
-              )
-            )}
-          </div>
+            {days.map(([day, label]) => (
+              <button
+                key={day}
+                type="button"
+                onClick={() => scrollToDay(day)}
+                className="h-full flex-1 cursor-pointer rounded-xs border-0 bg-transparent px-3 text-sm font-medium whitespace-nowrap text-foreground-muted outline-none hover:bg-background hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 max-[480px]:px-1.5"
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
           <Popover>
             <PopoverTrigger asChild>
               <Button
@@ -223,7 +203,7 @@ export function SpeechFilterBar({
         onReset={
           toolbarActive || statsActive
             ? () => {
-                onChange({ search: '', day: null, kv: null, seatType: null });
+                onChange({ search: '', kv: null, seatType: null });
                 if (statsActive) onResetStats();
               }
             : undefined
@@ -285,6 +265,16 @@ function SpeechTile({
   );
 }
 
+/** Springt zur Überschrift des Tages; ohne sichtbare Reden an dem Tag passiert nichts. */
+function scrollToDay(day: string) {
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  document
+    .getElementById(dayHeadingId(day))
+    ?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+}
+
+const dayHeadingId = (day: string) => `parteitag-tag-${day}`;
+
 function placeRange(first: number | null, last: number | null): string | null {
   if (first === null || last === null) return null;
   return first === last ? `Platz ${first}` : `Plätze ${first} bis ${last}`;
@@ -310,11 +300,14 @@ export function SpeechGrid({ speeches, filters, onSelect }: SpeechGridProps) {
     <div className="flex flex-col gap-lg">
       {groups.map((group) => {
         const range = placeRange(group.firstPlace, group.lastPlace);
-        const headingId = `parteitag-tag-${group.day}`;
+        const headingId = dayHeadingId(group.day);
         return (
           <section key={group.day} aria-labelledby={headingId} className="flex flex-col gap-sm">
             <div className="flex flex-wrap items-baseline gap-x-sm gap-y-0.5 border-b border-grey-200 pb-1.5 dark:border-grey-700">
-              <h2 id={headingId} className="m-0 text-lg font-bold text-foreground-heading">
+              <h2
+                id={headingId}
+                className="m-0 scroll-mt-24 text-lg font-bold text-foreground-heading"
+              >
                 {group.dayLabel}
               </h2>
               <p className="m-0 text-sm text-foreground-muted tabular-nums">

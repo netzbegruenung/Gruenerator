@@ -36,7 +36,6 @@ import type { ReactNode } from 'react';
 
 const NO_TOOLBAR_FILTERS: SpeechToolbarFilters = {
   search: '',
-  day: null,
   kv: null,
   seatType: null,
 };

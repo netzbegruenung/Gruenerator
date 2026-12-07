@@ -324,6 +324,31 @@ describe('ParteitagPage', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
+    it('day buttons jump instead of filtering', async () => {
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      server.use(
+        http.get(`${BASE}/essen-2026`, () =>
+          HttpResponse.json({
+            ...detail,
+            speeches: [
+              speech('s1', 'Anna', 1),
+              speech('s2', 'Ben', 2, { day: '2026-11-15', dayLabel: 'Sonntag' }),
+            ],
+          })
+        )
+      );
+      const { user } = renderPage();
+      await screen.findByText(/Anna Muster/);
+      const sonntag = screen.getByRole('button', { name: 'Sonntag' });
+      expect(sonntag).not.toHaveAttribute('aria-pressed');
+      await user.click(sonntag);
+      expect(scroll).toHaveBeenCalledTimes(1);
+      expect(scroll.mock.contexts[0]).toHaveAttribute('id', 'parteitag-tag-2026-11-15');
+      expect(screen.getByText(/Anna Muster/)).toBeInTheDocument();
+      expect(screen.getByText(/Ben Muster/)).toBeInTheDocument();
+    });
+
     it('video carries a German captions track', async () => {
       const { user } = open();
       await user.click(await screen.findByRole('button', { name: /Anna Muster/ }));
