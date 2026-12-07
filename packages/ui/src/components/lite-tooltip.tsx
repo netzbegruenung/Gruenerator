@@ -22,6 +22,7 @@ function LiteTooltip({ label, side = 'bottom', children, className }: LiteToolti
   const [show, setShow] = React.useState(false);
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- hover only mirrors the tooltip; the wrapped child owns the keyboard and focus behaviour
     <div
       className={cn('relative inline-flex', className)}
       onMouseEnter={() => setShow(true)}

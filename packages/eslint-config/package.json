@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./base": "./base.js",
+    "./a11y": "./a11y.js",
     "./react": "./react.js",
     "./react-native": "./react-native.js",
     "./node": "./node.js"
