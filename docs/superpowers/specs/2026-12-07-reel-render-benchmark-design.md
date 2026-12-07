@@ -23,7 +23,7 @@ Ein Instanz-Admin startet unter `/admin/render-benchmark` einen Test-Render auf 
 
 ## Ansätze
 
-1. **Eigener Dienst `services/reel-render` mit Redis-Warteschlange (gewählt).** Er folgt dem vorhandenen Muster aus `apps/api/routes/video/renderController.ts` (`video-render:queue` für den nie ausgerollten Remotion-Dienst, Issue #5937). Der Container hat feste CPU- und RAM-Grenzen und wird später der Worker für den echten Reel-Export.
+1. **Eigener Dienst `services/reel-render` mit Redis-Warteschlange (gewählt).** Er folgt dem Muster des früheren `apps/api/routes/video/renderController.ts` (`video-render:queue` für den nie ausgerollten Remotion-Dienst, Issue #5937; der Controller ist seit Commit 144434c684 entfernt). Der Container hat feste CPU- und RAM-Grenzen und wird später der Worker für den echten Reel-Export.
 2. *Benchmark per `child_process` im API-Container.* Damit gibt es schneller eine Zahl, aber das API-Image wächst um Chromium (1–2 GB), und ein Render konkurriert mit der API um die CPU. Verworfen.
 3. *Einmal per SSH messen.* Dafür braucht es keinen Code, aber die Messung ist nicht wiederholbar und kein Schritt zum Feature. Moritz wollte den Admin-Test.
 
