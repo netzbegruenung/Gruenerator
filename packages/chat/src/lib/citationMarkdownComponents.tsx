@@ -4,6 +4,7 @@ import { type ReactNode } from 'react';
 import { ChatCodeBlock } from '../components/message-parts/ChatCodeBlock';
 
 import { processChildren } from './citationProcessing';
+import { MarkdownTable, MarkdownTableHeaderCell } from './markdownTable';
 
 import type { Citation } from '../hooks/useChatGraphStream';
 
@@ -68,14 +69,8 @@ export function makeCitationComponents(citationMap: Map<number, Citation>) {
     blockquote: ({ children }: { children?: ReactNode }) => (
       <blockquote className="my-2 border-l-4 border-primary pl-4 italic">{children}</blockquote>
     ),
-    table: ({ children }: { children?: ReactNode }) => (
-      <div className="my-4 overflow-x-auto">
-        <table className="w-full min-w-[28rem] border-collapse">{children}</table>
-      </div>
-    ),
-    th: ({ children }: { children?: ReactNode }) => (
-      <th className="border border-border px-3 py-2 text-left font-semibold">{children}</th>
-    ),
+    table: MarkdownTable,
+    th: MarkdownTableHeaderCell,
     td: ({ children }: { children?: ReactNode }) => (
       <td className="border border-border px-3 py-2">{withCitations(children)}</td>
     ),

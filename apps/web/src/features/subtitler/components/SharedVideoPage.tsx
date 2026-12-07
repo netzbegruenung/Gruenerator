@@ -287,6 +287,7 @@ const SharedVideoPage = () => {
 
         <div className="flex flex-col md:flex-row">
           <div className="flex-1 bg-black">
+            {/* eslint-disable-next-line jsx-a11y/media-has-caption -- kein Transkript im Share-Payload, siehe #6269 */}
             <video
               className="block aspect-[9/16] w-full object-contain md:max-h-[70vh]"
               controls
