@@ -14,6 +14,9 @@ export const WORKPLACE_TABS = [
   { id: 'arbeiten', label: 'Arbeiten' },
 ] as const;
 
+/** Largest text scale the tab labels follow; 15 pt x 1.4 still fits two pills in 402 pt. */
+export const TAB_MAX_FONT_SCALE = 1.4;
+
 export type WorkplaceTab = (typeof WORKPLACE_TABS)[number]['id'];
 
 /**
@@ -55,7 +58,7 @@ export function GlassTopTabs<T extends string>({
 
   const thumbColor = isDark ? colors.grey[800] : colors.white;
   const activeText = isDark ? colors.grey[100] : colors.grey[900];
-  const idleText = isDark ? colors.grey[400] : colors.grey[600];
+  const idleText = isDark ? colors.grey[300] : colors.grey[600];
 
   const [first, second] = frames;
   const thumbStyle = useAnimatedStyle(() => {
@@ -134,7 +137,13 @@ function TabLabel({
     ),
   }));
 
-  return <Animated.Text style={[styles.label, colorStyle]}>{label}</Animated.Text>;
+  // Capped: the capsule is measured around its labels and sits on one row, so at
+  // the accessibility sizes "Arbeiten" was cut to "Arbeit" (iOS AX3, #6271).
+  return (
+    <Animated.Text maxFontSizeMultiplier={TAB_MAX_FONT_SCALE} style={[styles.label, colorStyle]}>
+      {label}
+    </Animated.Text>
+  );
 }
 
 const styles = StyleSheet.create({
