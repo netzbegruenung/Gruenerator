@@ -45,11 +45,14 @@ export function announce(message: string, politeness: Politeness = 'polite'): vo
 
 /**
  * Announce `message` whenever it changes — the hook form of a component's own
- * `<span aria-live>{message}</span>`. Like a live region that is already
- * mounted, the first value is not read; an empty message says nothing.
+ * live region; an empty message says nothing. `polite` behaves like
+ * `role="status"`: the first value is not read. `assertive` behaves like
+ * `role="alert"`, which screen readers read when it is inserted: an error the
+ * component already holds on mount is announced, because callers usually
+ * render it only once there is an error (same as FieldError).
  */
 export function useAnnouncement(message: string, politeness: Politeness = 'polite'): void {
-  const previous = useRef(message);
+  const previous = useRef(politeness === 'assertive' ? '' : message);
   useEffect(() => {
     if (message === previous.current) return;
     previous.current = message;
