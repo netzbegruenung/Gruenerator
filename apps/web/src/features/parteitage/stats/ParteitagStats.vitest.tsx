@@ -12,11 +12,24 @@ const stats = {
   gesamt: { n: 2, topWoerter: [], anrede: [] },
   liste: { bloecke: [] },
   vergleichRaum: [
-    { art: 'ergebnis', kategorie: 'Ergebnis', a: 0.9, na: 10, b: 0.8, nb: 12, p: 0.012, q: 0.29 },
-    { art: 'ergebnis', kategorie: 'Dauer', a: 1, na: 10, b: 2, nb: 12, p: 0.001, q: 0.01 },
+    {
+      art: 'messwert',
+      kategorie: 'Wahlergebnis',
+      a: 91.9,
+      na: 10,
+      b: 93.3,
+      nb: 12,
+      p: 0.4,
+      q: 0.6,
+    },
+    { art: 'anrede', kategorie: 'Liebe Grüne', a: 4, na: 10, b: 1, nb: 12, p: 0.012, q: 0.29 },
+    { art: 'messwert', kategorie: 'Dauer', a: 1, na: 10, b: 2, nb: 12, p: 0.001, q: 0.01 },
   ],
   signaturRaum: { kreis: [['Heimat', 5, 2, 3]] },
-  methodik: [{ titel: 'Datenbasis', text: 'Alle Reden des Parteitags.' }],
+  methodik: [
+    { titel: 'Datenbasis', text: 'Alle Reden des Parteitags.' },
+    { titel: 'Wahlergebnisse', text: 'Prozente aus dem Protokoll.' },
+  ],
   grenzen: 'Kleine Gruppen.',
 } as unknown as ConventionStatsPublic;
 
@@ -60,7 +73,6 @@ const none: ParteitagFilters = {
   seatType: null,
   topic: null,
   day: null,
-  outcome: null,
   kreis: null,
 };
 const speeches = [speech('1', 'Klima'), speech('2', 'Verkehr')];
@@ -126,6 +138,15 @@ describe('ParteitagStats', () => {
     expect(rows[1]).toHaveTextContent('0,012');
     expect(rows[1]).toHaveTextContent('0,29');
     expect(rows[2]).toHaveTextContent('Belastbarer Unterschied');
+  });
+
+  it('shows no results or outcome filters', () => {
+    render(<ParteitagStats stats={stats} speeches={speeches} filters={none} onFilter={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'gewählt' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'unterlegen' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/%/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Wahlergebnis/)).not.toBeInTheDocument();
+    expect(screen.getAllByText('Dauer').length).toBeGreaterThan(0);
   });
 
   it('renders methodik from stats', () => {
