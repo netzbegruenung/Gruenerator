@@ -249,6 +249,7 @@ const VideoSuccessScreen: React.FC<VideoSuccessScreenProps> = ({
             >
               {videoUrl && (
                 <div className="flex shrink-0 justify-center overflow-hidden rounded-lg">
+                  {/* eslint-disable-next-line jsx-a11y/media-has-caption -- Ergebnis-Vorschau ohne Transkript im Bildschirm-Zustand, siehe #6269 */}
                   <video
                     className="block aspect-[9/16] max-h-[60vh] rounded-lg object-contain max-md:max-h-[40vh]"
                     controls
