@@ -147,8 +147,10 @@ export const darkTheme = {
   // heller genuegt: 8,05:1 bzw. 5,78:1. Mobile braucht dafuer eine andere
   // Stufe als das Web, weil grey[900] hier #3d3d3d ist und dort #2e2e2e.
   textSecondary: colors.grey[300],
-  textGreen: colors.primary[400],
-  link: colors.primary[400],
+  // primary[400] erreichte auf surface/card (#3d3d3d) 4,03:1 und auf
+  // buttonBackground/backgroundSand (#464646) 3,50:1. primary[300]: 5,72:1 bzw. 4,97:1.
+  textGreen: colors.primary[300],
+  link: colors.primary[300],
   border: 'rgba(255, 255, 255, 0.1)',
   buttonBackground: colors.grey[800],
   buttonText: colors.white,
