@@ -5,14 +5,14 @@ sidebar_label: Barrierefreiheit
 laender: [de, at]
 sidebar_position: 6
 title: Barrierefreiheit
-description: 'Wie barrierefrei der Grünerator heute ist, einschließlich der Stellen, an denen er es noch nicht ist. Stand: 7. Dezember 2026.'
+description: 'Wie barrierefrei der Grünerator heute ist, einschließlich der Stellen, an denen er es noch nicht ist. Stand: 8. Dezember 2026.'
 ---
 
 # Barrierefreiheit
 
 Diese Seite sagt, wie barrierefrei der Grünerator heute ist — einschließlich der Stellen, an denen er es **noch nicht** ist. Eine geschönte Liste hilft niemandem: Wer auf eine Barriere stößt, die hier nicht steht, verliert Zeit mit der Frage, ob es an ihm liegt.
 
-**Stand: 7. Dezember 2026.**
+**Stand: 8. Dezember 2026.**
 
 ## Was wir anstreben
 
