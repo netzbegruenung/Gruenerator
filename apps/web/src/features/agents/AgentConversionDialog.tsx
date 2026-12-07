@@ -28,6 +28,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useState } from 'react';
 import { PiArrowRight, PiCheckCircle, PiClock, PiMinusCircle } from 'react-icons/pi';
@@ -67,6 +68,13 @@ export function AgentConversionDialog({ agent, open, onOpenChange }: AgentConver
   const blocked = done ? null : (preview.data?.blocked ?? null);
   const items: AgentConversionItem[] = done?.items ?? preview.data?.items ?? [];
   const noun = AGENT_CONVERSION_TARGET_LABEL[target];
+  useAnnouncement(
+    done
+      ? `Das ${noun} ist angelegt. Es kam aber nicht alles mit, was angekündigt war. Unten steht, was fehlt.`
+      : '',
+    'polite'
+  );
+  useAnnouncement(convert.isError ? convert.error.message : '', 'assertive');
 
   const openSuccessor = (path: string) => {
     onOpenChange(false);
@@ -94,7 +102,7 @@ export function AgentConversionDialog({ agent, open, onOpenChange }: AgentConver
 
         <div className="flex max-h-[65vh] flex-col gap-md overflow-y-auto">
           {done && (
-            <p className="rounded-lg bg-secondary-600/5 p-sm text-sm text-foreground" role="status">
+            <p className="rounded-lg bg-secondary-600/5 p-sm text-sm text-foreground">
               Das {noun} ist angelegt. Es kam aber nicht alles mit, was angekündigt war. Unten
               steht, was fehlt.
             </p>
@@ -185,11 +193,7 @@ export function AgentConversionDialog({ agent, open, onOpenChange }: AgentConver
             </p>
           )}
 
-          {convert.isError && (
-            <p className="text-sm text-destructive" role="alert">
-              {convert.error.message}
-            </p>
-          )}
+          {convert.isError && <p className="text-sm text-destructive">{convert.error.message}</p>}
         </div>
 
         <DialogFooter>

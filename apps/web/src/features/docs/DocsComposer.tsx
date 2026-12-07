@@ -16,6 +16,7 @@ import {
   ResponsiveMenuSection,
   TypingAnimation,
   cn,
+  useAnnouncement,
   useIsMobile,
 } from '@gruenerator/ui';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
@@ -412,6 +413,14 @@ export function DocsComposer({
   const clampedActive = Math.min(active, Math.max(0, options.length - 1));
   // Search-only: an empty result list still opens, to say there was nothing.
   const showDropdown = search && open && query.length > 0 && (options.length > 0 || !canCreate);
+  useAnnouncement(
+    showDropdown && chatIntent && canCreate
+      ? 'Das klingt nach einer Frage. Hier entstehen Dokumente, Boards, Tabellen und Präsentationen — antworten kann der Chat.'
+      : '',
+    'polite'
+  );
+  // The query itself is left out so typing on does not repeat the announcement.
+  useAnnouncement(showDropdown && options.length === 0 ? 'Keine Treffer' : '', 'polite');
   const openActive = () => options[clampedActive]?.onSelect();
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -564,10 +573,7 @@ export function DocsComposer({
           }}
         >
           {chatIntent && canCreate && (
-            <div
-              role="status"
-              className="mb-1 flex items-start gap-2.5 rounded-xl bg-[#F2F6F3] px-3 py-2.5 dark:bg-grey-700/60"
-            >
+            <div className="mb-1 flex items-start gap-2.5 rounded-xl bg-[#F2F6F3] px-3 py-2.5 dark:bg-grey-700/60">
               <FiMessageCircle
                 size={15}
                 aria-hidden="true"
@@ -585,9 +591,7 @@ export function DocsComposer({
             </div>
           )}
           {options.length === 0 && (
-            <p role="status" className="m-0 px-3 py-2.5 text-sm text-muted-brand">
-              Keine Treffer für „{query}“
-            </p>
+            <p className="m-0 px-3 py-2.5 text-sm text-muted-brand">Keine Treffer für „{query}“</p>
           )}
           {options.map((opt, i) => (
             <button

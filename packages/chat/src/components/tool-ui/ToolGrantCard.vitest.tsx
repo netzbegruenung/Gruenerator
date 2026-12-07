@@ -56,7 +56,7 @@ describe('ToolGrantCard', () => {
 
     await user.click(screen.getByRole('button', { name: 'Immer' }));
 
-    expect((await screen.findByRole('alert')).textContent).toBe('Kaputt');
+    expect((await screen.findByText('Kaputt')).textContent).toBe('Kaputt');
     expect(screen.getByRole('button', { name: 'Immer' })).toBeTruthy();
   });
 

@@ -3,6 +3,7 @@ import {
   EDITOR_KEY_SHIELD_ATTRIBUTE,
   type CanvasEditorExportApi,
 } from '@gruenerator/canvas-editor';
+import { useAnnouncement } from '@gruenerator/ui';
 import {
   useCallback,
   useEffect,
@@ -118,6 +119,7 @@ export function CanvasPresentMode({
   }, []);
 
   const total = images?.length ?? 0;
+  useAnnouncement(total > 0 ? `${index + 1} / ${total}` : '', 'polite');
   const go = useCallback(
     (delta: number) => setIndex((i) => Math.min(Math.max(i + delta, 0), Math.max(total - 1, 0))),
     [total]
@@ -215,10 +217,7 @@ export function CanvasPresentMode({
         <PiX size={18} aria-hidden="true" />
       </button>
       {total > 0 && (
-        <p
-          aria-live="polite"
-          className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-white/15 px-3 py-1 text-xs text-white"
-        >
+        <p className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-white/15 px-3 py-1 text-xs text-white">
           {index + 1} / {total}
         </p>
       )}

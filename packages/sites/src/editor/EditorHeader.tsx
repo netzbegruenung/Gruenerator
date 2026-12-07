@@ -1,5 +1,5 @@
 import { cn } from '@gruenerator/shared/utils';
-import { Button } from '@gruenerator/ui';
+import { Button, useAnnouncement } from '@gruenerator/ui';
 import { type ReactNode, type Ref } from 'react';
 import {
   FiArrowLeft,
@@ -78,6 +78,7 @@ export function EditorHeader({
 }: EditorHeaderProps) {
   const history = useDraftHistory();
   useUndoShortcuts(typeof window === 'undefined' ? null : window);
+  useAnnouncement(SAVE_LABELS[save], 'polite');
   const width = CANVAS_DEVICE_WIDTH[device];
 
   return (
@@ -100,7 +101,6 @@ export function EditorHeader({
       )}
       <div className="flex min-w-0 items-center">{menu}</div>
       <span
-        role="status"
         className={cn(
           'ml-xs truncate text-xs text-grey-600 dark:text-grey-400',
           // On a phone only a problem is worth the room.

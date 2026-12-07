@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
   FieldError,
   Input,
+  announce,
   toast,
   useConfirm,
 } from '@gruenerator/ui';
@@ -120,8 +121,13 @@ export function WolkePanel({
       return true;
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Die Wolke hat nicht geantwortet.';
-      if (key) setErrors((p) => new Map(p).set(key, message));
-      else toast.error(message);
+      if (key) {
+        setErrors((p) => new Map(p).set(key, message));
+        announce(
+          `${message} Prüfe, ob der Freigabelink noch gültig ist, und versuche es erneut.`,
+          'assertive'
+        );
+      } else toast.error(message);
       return false;
     } finally {
       if (key)
@@ -381,10 +387,7 @@ export function WolkePanel({
                 </div>
 
                 {error ? (
-                  <div
-                    role="alert"
-                    className="border-t border-grey-200 bg-red-600/5 px-md py-xs pl-[3.625rem] text-[13px] text-pretty text-red-700 dark:border-grey-700 dark:text-red-400"
-                  >
+                  <div className="border-t border-grey-200 bg-red-600/5 px-md py-xs pl-[3.625rem] text-[13px] text-pretty text-red-700 dark:border-grey-700 dark:text-red-400">
                     {error} Prüfe, ob der Freigabelink noch gültig ist, und versuche es erneut.
                   </div>
                 ) : null}

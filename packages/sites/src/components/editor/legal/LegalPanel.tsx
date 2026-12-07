@@ -8,7 +8,7 @@ import {
   siteLegalSchema,
   type SiteLegalDraft,
 } from '@gruenerator/contracts';
-import { Button, FieldError, Input } from '@gruenerator/ui';
+import { Button, FieldError, Input, useAnnouncement } from '@gruenerator/ui';
 import { useState } from 'react';
 
 import { rememberedLegal } from '../../../hooks/legalSaveGate';
@@ -69,6 +69,7 @@ function LegalForm({ siteId, initial }: { siteId: string; initial: SiteLegalDraf
   const [legal, setLegal] = useState<SiteLegalDraft>(initial);
   const [messages, setMessages] = useState<Partial<Record<LegalKey, string>>>({});
   const { status, retry } = useLegalAutosave(siteId, legal);
+  useAnnouncement(status === 'error' ? 'Speichern fehlgeschlagen' : '', 'assertive');
 
   const onBlur = (key: LegalKey) => {
     handleFieldBlur();
@@ -116,9 +117,7 @@ function LegalForm({ siteId, initial }: { siteId: string; initial: SiteLegalDraf
       <div className="flex items-center gap-sm">
         {status === 'error' ? (
           <>
-            <span role="alert" className="text-xs text-red-700 dark:text-red-400">
-              Speichern fehlgeschlagen
-            </span>
+            <span className="text-xs text-red-700 dark:text-red-400">Speichern fehlgeschlagen</span>
             <Button type="button" variant="outline" size="sm" onClick={retry}>
               Erneut versuchen
             </Button>

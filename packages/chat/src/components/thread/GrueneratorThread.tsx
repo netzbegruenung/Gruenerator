@@ -8,6 +8,7 @@ import {
 } from '@assistant-ui/react';
 import { useAuiState } from '@assistant-ui/store';
 import { useCollaborators, PresenceAvatars, TypingIndicator } from '@gruenerator/collab';
+import { useAnnouncement } from '@gruenerator/ui';
 import { QuoteIcon } from 'lucide-react';
 import {
   useCallback,
@@ -107,6 +108,7 @@ function VoiceOrbOverlay() {
     voice?.subscribeActivity ?? noSubscription,
     voice?.getActivity ?? noActivity
   );
+  useAnnouncement(activity ? `${activity} …` : '', 'polite');
   const disconnectRef = useRef(disconnect);
   disconnectRef.current = disconnect;
 
@@ -140,9 +142,7 @@ function VoiceOrbOverlay() {
           )}
         />
       </button>
-      <p aria-live="polite" className="min-h-5 text-sm text-foreground-muted">
-        {activity ? `${activity} …` : null}
-      </p>
+      <p className="min-h-5 text-sm text-foreground-muted">{activity ? `${activity} …` : null}</p>
       {/* Kennzeichnung als KI-Dialog (Art. 50 Abs. 1 KI-VO): der Orb allein
           sagt nicht, dass hier eine KI antwortet. */}
       <p className="rounded-full bg-background/80 px-3 py-1 text-xs font-medium text-foreground-muted backdrop-blur">
