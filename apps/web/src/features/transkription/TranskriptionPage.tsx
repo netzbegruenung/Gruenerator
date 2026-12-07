@@ -356,6 +356,16 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
           : '',
     'polite'
   );
+  // "Transkription fertig" is spoken by useTranscription: restore() also sets 'done'.
+  useAnnouncement(state.status === 'error' ? (state.error ?? '') : '', 'assertive');
+  useAnnouncement(
+    protokollState.status === 'generating' ? 'Protokoll wird erstellt...' : '',
+    'polite'
+  );
+  useAnnouncement(
+    protokollState.status === 'error' ? (protokollState.error ?? '') : '',
+    'assertive'
+  );
 
   const cancelButton = (
     <button
