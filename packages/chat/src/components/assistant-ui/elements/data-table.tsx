@@ -352,7 +352,7 @@ function Value({
       <span
         className={cn(
           'inline-flex rounded-full px-2 py-0.5 text-xs font-medium',
-          tone === 'neutral' && cn(field, 'text-foreground/60'),
+          tone === 'neutral' && cn(field, 'text-muted-foreground'),
           tone === 'success' && 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
           tone === 'warning' && 'bg-amber-500/12 text-amber-700 dark:text-amber-300',
           tone === 'danger' && 'bg-red-500/12 text-red-700 dark:text-red-300'
@@ -371,7 +371,7 @@ function Value({
         {shown.map((item, index) => (
           <span
             key={index}
-            className={cn(field, 'text-foreground/60 rounded-md px-1.5 py-0.5 text-xs')}
+            className={cn(field, 'text-muted-foreground rounded-md px-1.5 py-0.5 text-xs')}
           >
             {item}
           </span>

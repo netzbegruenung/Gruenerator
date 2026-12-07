@@ -408,7 +408,7 @@ const SettingsDialog = () => {
               type="button"
               onClick={showNav}
               aria-label="Zurück zu allen Bereichen"
-              className="-ml-xs flex size-11 items-center justify-center rounded-md text-foreground/70 hover:bg-hover-alt hover:text-foreground"
+              className="-ml-xs flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-hover-alt hover:text-foreground"
             >
               <FiChevronLeft size={20} />
             </button>
@@ -418,7 +418,7 @@ const SettingsDialog = () => {
           </DialogTitle>
           <DialogClose
             aria-label="Einstellungen schließen"
-            className="flex size-9 items-center justify-center rounded-md text-foreground/70 hover:bg-hover-alt hover:text-foreground pointer-coarse:size-11"
+            className="flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-hover-alt hover:text-foreground pointer-coarse:size-11"
           >
             <FiX size={18} />
           </DialogClose>
@@ -435,7 +435,7 @@ const SettingsDialog = () => {
               <FiSearch
                 size={15}
                 aria-hidden
-                className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-foreground/60"
+                className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
               />
               <input
                 type="search"
@@ -444,12 +444,12 @@ const SettingsDialog = () => {
                 placeholder="Suchen"
                 aria-label="Einstellungen durchsuchen"
                 autoComplete="off"
-                className="h-11 w-full rounded-md border-0 bg-input-bg pr-3 pl-9 text-sm text-input-text outline-none placeholder:text-foreground/70 focus-visible:ring-[3px] focus-visible:ring-ring/50 md:h-[34px]"
+                className="h-11 w-full rounded-md border-0 bg-input-bg pr-3 pl-9 text-sm text-input-text outline-none placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 md:h-[34px]"
               />
             </div>
             {searching ? (
               hits.length === 0 ? (
-                <p className="m-0 px-2.5 text-sm text-foreground/65">
+                <p className="m-0 px-2.5 text-sm text-muted-foreground">
                   Keine Treffer für „{query.trim()}“
                 </p>
               ) : (
@@ -463,7 +463,7 @@ const SettingsDialog = () => {
                       >
                         <span>{hit.title}</span>
                         {hit.tabLabel && (
-                          <span className="text-xs text-foreground/65">{hit.tabLabel}</span>
+                          <span className="text-xs text-muted-foreground">{hit.tabLabel}</span>
                         )}
                       </button>
                     </li>
@@ -511,7 +511,11 @@ const SettingsDialog = () => {
                           <Icon size={16} className="shrink-0" aria-hidden />
                           <span className="min-w-0 flex-1">{label}</span>
                           {narrowView === 'nav' && (
-                            <FiChevronRight size={16} className="text-foreground/50" aria-hidden />
+                            <FiChevronRight
+                              size={16}
+                              className="text-muted-foreground"
+                              aria-hidden
+                            />
                           )}
                         </button>
                       </li>
