@@ -3,8 +3,9 @@ import {
   type ConventionSpeechDetail,
   type ConventionSummary,
 } from '@gruenerator/contracts';
-import { getContractsClient } from '@gruenerator/shared/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { getContractsClient } from '../api/index.js';
 
 const KEY = ['parteitage'] as const;
 
