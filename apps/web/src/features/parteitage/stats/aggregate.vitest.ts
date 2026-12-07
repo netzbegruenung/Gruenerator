@@ -27,6 +27,7 @@ function speech(over: Partial<ConventionSpeechPublic> = {}): ConventionSpeechPub
     area: 'kreis',
     contested: false,
     elected: true,
+    electedPlace: null,
     resultPercent: 80,
     deliveredBy: null,
     topic: 'Klima',
