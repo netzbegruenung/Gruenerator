@@ -328,6 +328,15 @@ auditConfig:
     # cacheable-request; that code runs only when got gets a `cache` option,
     # and neither crawlee nor our UrlCrawler passes one. Re-check 2026-11-02.
     - GHSA-ch52-4w7c-c8xp
+    # unzipper <=0.12.3 Zip Slip in Extract() (GHSA-2756-j7rr-9464). Only via
+    # apps/web -> @mertdeveci55/univer-import-export -> @zwight/exceljs 4.4.2
+    # (latest, declares unzipper ^0.10.11, so the patched 0.12.4+ is outside its
+    # range and an override would force a new major line, with other deps, under
+    # an unmaintained fork we cannot test against). exceljs only calls
+    # unzip.Parse() in its streaming WorkbookReader, never Extract(), and the
+    # xlsx import runs in the browser, which has no filesystem to write to.
+    # Re-check 2027-01-08 for a @zwight/exceljs release with a patched unzipper.
+    - GHSA-2756-j7rr-9464
     # braces <=3.0.3 stack exhaustion on nested patterns (no patched release).
     # Via apps/mobile → react-native → metro-file-map → micromatch (the
     # bundler, fed with our own config globs, never shipped in the app).
