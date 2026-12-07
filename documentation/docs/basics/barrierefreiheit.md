@@ -5,14 +5,14 @@ sidebar_label: Barrierefreiheit
 laender: [de, at]
 sidebar_position: 6
 title: Barrierefreiheit
-description: 'Wie barrierefrei der Grünerator heute ist, einschließlich der Stellen, an denen er es noch nicht ist. Stand: 4. Dezember 2026.'
+description: 'Wie barrierefrei der Grünerator heute ist, einschließlich der Stellen, an denen er es noch nicht ist. Stand: 7. Dezember 2026.'
 ---
 
 # Barrierefreiheit
 
 Diese Seite sagt, wie barrierefrei der Grünerator heute ist — einschließlich der Stellen, an denen er es **noch nicht** ist. Eine geschönte Liste hilft niemandem: Wer auf eine Barriere stößt, die hier nicht steht, verliert Zeit mit der Frage, ob es an ihm liegt.
 
-**Stand: 4. Dezember 2026.**
+**Stand: 7. Dezember 2026.**
 
 ## Was wir anstreben
 
@@ -38,7 +38,7 @@ Behoben und nachgemessen sind unter anderem:
 
 ## Was noch nicht erfüllt ist
 
-- **Statusmeldungen sind automatisch geprüft, aber noch nicht mit einem echten Screenreader.** Ein Screenreader erfährt über eine zentrale Ansage, wann eine Chat-Antwort beginnt, woran sie arbeitet und wie sie endet, welche Dateien angehängt oder in die Mediathek hochgeladen wurden und welche Fehlermeldung zu welchem Formularfeld gehört. An fünf Stellen teilen sich Hinweis und Fehler noch ein Element (Cloud-Quellen im Projekt, WordPress- und Wolke-Anbindung im Notebook, Website-Adresse in Sites, Beispiel-Zähler bei Rezepten). Ein Durchgang mit NVDA, JAWS oder VoiceOver steht noch aus.
+- **Statusmeldungen sind automatisch geprüft, aber noch nicht mit einem echten Screenreader.** Ein Screenreader erfährt über eine zentrale Ansage, wann eine Chat-Antwort beginnt, woran sie arbeitet und wie sie endet, welche Dateien angehängt oder in die Mediathek hochgeladen wurden und welche Fehlermeldung zu welchem Formularfeld gehört. Hinweis und Fehlermeldung eines Felds sind getrennt: das Feld ist bei einem Fehler als ungültig markiert und mit beiden Texten verknüpft. Ein Durchgang mit NVDA, JAWS oder VoiceOver steht noch aus.
 - **Videos haben keine Untertitelspur.** Der Grünerator kann Untertitel erzeugen, verlangt sie aber bei eingebetteten Videos nicht.
 - **Einzelne Farbpaare liegen weiter unter dem geforderten Wert** — bekannt sind ein früher gemeldetes Blau-auf-Blau-Paar im Bereich _Projekte_ (im Quelltext nicht wiedergefunden, die Nachmessung steht aus) und Stellen im dunklen Modus, an denen das Primärgrün als Text auf Karten noch zu wenig Kontrast bietet. Zwei davon sind behoben, eine vollständige Durchsicht steht aus.
 - **Die Seitenstruktur ist uneinheitlich.** Nicht jede Seite kennzeichnet ihren Hauptbereich und ihre Navigationsleisten so, dass ein Screenreader direkt dorthin springen kann.
