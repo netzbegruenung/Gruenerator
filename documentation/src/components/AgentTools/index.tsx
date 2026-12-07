@@ -1,5 +1,6 @@
 import React from 'react';
 
+import TableScroll from '@site/src/components/TableScroll';
 import manifestJson from '@site/src/generated/agent-tools.json';
 
 interface Tool {
@@ -23,7 +24,7 @@ const manifest = manifestJson as Manifest;
 export default function AgentTools(): React.JSX.Element {
   const defaults = new Set(manifest.defaults);
   return (
-    <table>
+    <TableScroll>
       <thead>
         <tr>
           <th>Werkzeug</th>
@@ -41,7 +42,7 @@ export default function AgentTools(): React.JSX.Element {
           </tr>
         ))}
       </tbody>
-    </table>
+    </TableScroll>
   );
 }
 
