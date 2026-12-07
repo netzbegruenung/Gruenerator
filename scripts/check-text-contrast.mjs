@@ -40,7 +40,10 @@ const E = `(?=[\\s"'\`]|$)`;
 const LIGHT_FAIL = new RegExp(`${B}text-grey-(100|200|300)${E}`);
 // Abgedunkelte Schrift: #3a3a3a mit 70 % Deckkraft liegt auf Sand bei 4,33:1,
 // mit 65 % auf Weiß bei 4,01:1. Erst ab 75 % reicht es in beiden Fällen.
-const OPACITY_FAIL = new RegExp(`${B}text-foreground/([0-6]?\\d|70)${E}`);
+// Breakpoint- und Platzhalter-Varianten zeigen die Farbe im Ruhezustand und
+// zählen mit; `hover:`/`focus:` usw. sind Zustände und bleiben außen vor.
+const OPACITY_VARIANT = '(?:(?:sm|md|lg|xl|2xl|max-(?:sm|md|lg|xl|2xl)|placeholder):)*';
+const OPACITY_FAIL = new RegExp(`${B}${OPACITY_VARIANT}text-foreground/([0-6]?\\d|70)${E}`);
 const DARK_FAIL = new RegExp(
   `${B}text-(grey-(600|700|800)|primary-(600|700|800)|secondary-(600|700))${E}`
 );
