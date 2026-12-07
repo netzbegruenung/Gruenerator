@@ -49,7 +49,7 @@ const CONTROLS = [
     name: 'Rahmen der Checkbox',
     ...shades(
       'packages/ui/src/components/checkbox.tsx',
-      /(?<![:-])border-grey-(\d+)/,
+      /[\s'"]border-grey-(\d+)/,
       /dark:border-grey-(\d+)/
     ),
   },
@@ -57,8 +57,36 @@ const CONTROLS = [
     name: 'Spur des ausgeschalteten Schalters',
     ...shades(
       'packages/ui/src/components/switch.tsx',
-      /(?<!dark:)data-\[state=unchecked\]:bg-grey-(\d+)/,
+      /[\s'"]data-\[state=unchecked\]:bg-grey-(\d+)/,
       /dark:data-\[state=unchecked\]:bg-grey-(\d+)/
+    ),
+  },
+  {
+    name: 'Rahmen des Eingabefelds',
+    ...shades('packages/ui/src/components/input.tsx', /rounded-sm border border-grey-(\d+)/, /$^/),
+  },
+  {
+    name: 'Rahmen des mehrzeiligen Eingabefelds',
+    ...shades(
+      'packages/ui/src/components/textarea.tsx',
+      /rounded-sm border border-grey-(\d+)/,
+      /$^/
+    ),
+  },
+  {
+    name: 'Rahmen der Eingabegruppe',
+    ...shades(
+      'packages/ui/src/components/input-group.tsx',
+      /rounded-md border border-grey-(\d+)/,
+      /$^/
+    ),
+  },
+  {
+    name: 'Rahmen der CSS-Eingabefelder (--input-border)',
+    ...shades(
+      'apps/web/src/assets/styles/common/variables.css',
+      /--input-border:\s*1px solid var\(--grey-(\d+)\)/,
+      /$^/
     ),
   },
   {
