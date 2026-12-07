@@ -203,7 +203,7 @@ function SendButton({
         onClick={onSendWithPillMentions}
         aria-label="Nachricht senden"
         title={title}
-        className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary-600 text-white hover:bg-primary-600 active:scale-95`}
+        className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary-600 text-white hover:bg-primary-600/90 active:scale-95`}
       >
         <ArrowUp className={isCompact ? 'h-4 w-4' : 'h-5 w-5'} />
       </button>
@@ -217,7 +217,7 @@ function SendButton({
       // send() reads the state. Always, not only with pills: this click never
       // reaches the form's onSubmit, the other place the draft is flushed.
       onClick={onFlushPillMentions}
-      className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary-600 text-white enabled:hover:bg-primary-600 enabled:active:scale-95 disabled:opacity-30`}
+      className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary-600 text-white enabled:hover:bg-primary-600/90 enabled:active:scale-95 disabled:opacity-30`}
       aria-label="Nachricht senden"
       title={title}
     >
@@ -237,7 +237,7 @@ function TextSubmitButton({ kind }: { kind: 'search' | 'send' }) {
       type="submit"
       disabled={isEmpty}
       aria-label={kind === 'search' ? 'Suchen' : 'Nachricht senden'}
-      className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary-600 text-white enabled:hover:bg-primary-600 enabled:active:scale-95 disabled:opacity-30`}
+      className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary-600 text-white enabled:hover:bg-primary-600/90 enabled:active:scale-95 disabled:opacity-30`}
     >
       {kind === 'search' ? (
         <Search className={iconClass} strokeWidth={2.25} />
