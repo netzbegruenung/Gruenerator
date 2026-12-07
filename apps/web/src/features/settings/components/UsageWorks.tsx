@@ -124,6 +124,12 @@ function ActivityCalendar({ heatmap }: { heatmap: UserActivityDayDto[] }) {
       </h3>
       <div
         ref={scrollRef}
+        // Wider than the dialog on small screens; the summary for screen readers
+        // is the img label below.
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable region must be keyboard-reachable
+        tabIndex={0}
+        role="region"
+        aria-label="Aktivität im letzten Jahr, seitlich scrollbar"
         className="overflow-x-auto rounded-xl border border-grey-200 p-sm dark:border-grey-700"
       >
         <div

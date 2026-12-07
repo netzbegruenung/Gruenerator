@@ -30,8 +30,18 @@ import { createRequire } from 'node:module';
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Page } from '@playwright/test';
 import { type Spec } from 'axe-core';
+import * as decoding from 'lib0/decoding';
+import * as encoding from 'lib0/encoding';
+import * as syncProtocol from 'y-protocols/sync';
+import * as Y from 'yjs';
 
-import { FIXTURE_BOARD_ID, installApiFixtures } from './fixtures/apiFixtures.js';
+import {
+  FIXTURE_BOARD_ID,
+  KARTEN,
+  OFFICE_EDITOREN,
+  boardState,
+  installApiFixtures,
+} from './fixtures/apiFixtures.js';
 
 /**
  * Der Bypass, an dem diese Lane hängt, ist **rein clientseitig**:
@@ -132,6 +142,17 @@ const ROUTES = [
   // 1,04:1, und die einzige Stelle im Haus, die den Dunkelmodus überhaupt
   // misst, sah die Route nicht an.
   '/uebersetzer',
+  // Seitentypen aus der WCAG-EM-Stichprobe (#6267). Jede Route rendert mit den
+  // Fixtures in apiFixtures.ts echten Inhalt. Nicht dabei: die Editoren unter
+  // `/office/:id` — sie zeigen ohne Hocuspocus nur „Verbinde mit Server …",
+  // und `page.route()` erreicht keinen WebSocket.
+  '/papierkorb',
+  '/briefing',
+  '/notebooks/parteitage',
+  '/erklaert/pruef-erklaerung-abc123',
+  '/e/0123456789abcdef0123456789abcdef',
+  '/podcast/die-verkehrswende-abc123',
+  '/share/pruef-token',
 ];
 
 /**
@@ -174,14 +195,28 @@ const modusName = (theme: Theme): string => (theme === 'dark' ? 'dunkel' : 'hell
  */
 const KNOWN_VIOLATIONS: Record<string, string[]> = {
   // `/boards/:id` ist ohne Eintrag (`button-name` an den Spaltenmenüs und
-  // `color-contrast` an der Schnellleiste sind behoben). `nested-interactive`
-  // steht bewusst nicht dort: nicht, weil die
-  // Lane es widerlegt hätte — sie kann es gar nicht sehen: die Karten leben
-  // in einem Yjs-Dokument, das über Hocuspocus per WebSocket synchronisiert
-  // wird (`useBoardState`), und ohne diesen Server bleibt `isSynced` false.
-  // `page.route()` erreicht das nicht. Die Zusage für die Karten kommt
-  // deshalb aus den Komponententests neben der Komponente
-  // (`kanban.vitest.tsx`, `list.vitest.tsx`, mit Gegenprobe), nicht von hier.
+  // `color-contrast` an der Schnellleiste sind behoben). Die Routen-Prüfung
+  // sieht nur ein LEERES Board: die Karten leben in einem Yjs-Dokument, das
+  // über Hocuspocus per WebSocket synchronisiert wird (`useBoardState`), und
+  // ohne diesen Server bleibt `isSynced` false. Die Karten (`nested-interactive`
+  // u. a.) misst `Barrierefreiheit: Board mit Karten` weiter unten, mit einem
+  // Hocuspocus-Ersatz über `page.routeWebSocket()`. Die Komponententests
+  // (`kanban.vitest.tsx`, `list.vitest.tsx`) bleiben die Gegenprobe.
+
+  // Der Tabellen-Editor (gemessen in `Barrierefreiheit: Office-Editoren`). Jede
+  // Stelle liegt im DOM von Univer (`univer-…`-Klassen, `data-u-comp`), keine in
+  // unserer Hülle: Popover-Auslöser als `<div>` mit `aria-expanded`, eine
+  // erfundene Rolle `track`, der Knopf „Blatt hinzufügen" ohne Namen, das
+  // Namensfeld (`A1`) ohne Label, 16-px-Ziele an „… Mehr" und am Zoom-Regler.
+  // Ob wir Univer patchen oder eine gleichwertige Alternative anbieten, ist
+  // die Entscheidung aus #6270.
+  '/office/33333333-3333-4333-8333-333333333333': [
+    'aria-allowed-attr',
+    'aria-roles',
+    'button-name',
+    'label',
+    'target-size',
+  ],
 };
 
 /**
@@ -193,7 +228,13 @@ const KNOWN_VIOLATIONS: Record<string, string[]> = {
  * Leer = der Dunkelmodus trägt so weit wie der helle. Der Baseline-Lauf vom
  * 13.08.2026 fand über alle Routen keinen einzigen Dunkelmodus-Verstoß.
  */
-const KNOWN_VIOLATIONS_DARK: Record<string, string[]> = {};
+const KNOWN_VIOLATIONS_DARK: Record<string, string[]> = {
+  // `text-secondary-600` (#587C6D) auf dunklem Grund #1a1a1a: 3,74:1. Das Token
+  // trägt auch 48 Flächen (`bg-`), darf also dunkel nicht verschoben werden —
+  // die Textstellen bekommen eine eigene Dunkelstufe. Arbeitsvorrat von #6268.
+  '/podcast/die-verkehrswende-abc123': ['color-contrast'],
+  '/share/pruef-token': ['color-contrast'],
+};
 
 function bekannteAusnahmen(theme: Theme, route: string): string[] {
   const basis = KNOWN_VIOLATIONS[route] ?? [];
@@ -743,4 +784,555 @@ test.describe('Barrierefreiheit: Canvas-Editor', () => {
     await expect(ansage.filter({ hasText: 'Rückgängig gemacht' })).toHaveCount(1);
     await expect(bereich).toHaveAttribute('aria-label', /Text: Hallo Welt/);
   });
+});
+
+/**
+ * Umbruch (WCAG 1.4.10) und Textabstände (1.4.12).
+ *
+ * 320 CSS-Pixel Breite entsprechen 1280 px bei 400 % Zoom — die Breite, an der
+ * 1.4.10 misst. Geprüft wird, dass die SEITE nicht seitlich scrollt; ein
+ * eigener Rollbereich (Tabelle, Karussell, Kanban-Spalten) darf es, denn den
+ * nimmt 1.4.10 ausdrücklich aus. Gemeldet werden deshalb nur Elemente, die
+ * über den rechten Rand ragen und in keinem waagrecht rollenden Vorfahren
+ * liegen — ohne diese Ausnahme wäre jede Tabelle ein Befund.
+ *
+ * Für 1.4.12 setzt der zweite Lauf die Abstände aus dem Kriterium als
+ * `!important` (Zeilenhöhe 1,5, Absatzabstand 2, Buchstaben 0,12, Wörter 0,16)
+ * und misst dasselbe. Abgeschnittener Text in fester Höhe sieht diese Messung
+ * NICHT — sie belegt nur, dass nichts aus der Seite herausläuft.
+ */
+const TEXTABSTAND_CSS = `*:not(svg *) { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }
+p { margin-bottom: 2em !important; }`;
+
+async function ueberstand(
+  page: Page
+): Promise<{ seite: number; breite: number; stellen: string[] }> {
+  return page.evaluate(() => {
+    const breite = document.documentElement.clientWidth;
+    const rolltWaagrecht = (el: Element | null): boolean => {
+      for (let p = el?.parentElement ?? null; p; p = p.parentElement) {
+        const ox = getComputedStyle(p).overflowX;
+        if (
+          (ox === 'auto' || ox === 'scroll' || ox === 'hidden' || ox === 'clip') &&
+          p !== document.body &&
+          p !== document.documentElement
+        )
+          return true;
+      }
+      return false;
+    };
+    const stellen: string[] = [];
+    for (const el of Array.from(document.querySelectorAll('body *'))) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0 || r.right <= breite + 1) continue;
+      if (getComputedStyle(el).position === 'fixed') continue;
+      if (rolltWaagrecht(el)) continue;
+      const name = `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${typeof el.className === 'string' && el.className ? `.${el.className.split(/\s+/).slice(0, 3).join('.')}` : ''}`;
+      stellen.push(`${name} (rechts ${Math.round(r.right)} px)`);
+      if (stellen.length >= 5) break;
+    }
+    return { seite: document.documentElement.scrollWidth, breite, stellen };
+  });
+}
+
+test.describe('Barrierefreiheit: Umbruch bei 320 px und Textabstände', () => {
+  test.beforeAll(() => {
+    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
+  });
+  // UTC, nicht die Zeitzone der Maschine: `/login` fragt außerhalb deutscher
+  // und österreichischer Zeitzonen nach dem Land und zeigt zwei Knöpfe statt
+  // einem. Das ist die breitere Fassung, und nur sie lief in CI über den Rand.
+  test.use({ colorScheme: 'light', viewport: { width: 320, height: 640 }, timezoneId: 'UTC' });
+
+  for (const route of ROUTES) {
+    for (const abstand of [false, true]) {
+      test(`${route} rollt bei 320 px nicht seitlich${abstand ? ' (mit Textabständen)' : ''}`, async ({
+        page,
+      }) => {
+        await gotoAuthenticated(page, 'light', route);
+        if (abstand) {
+          await page.addStyleTag({ content: TEXTABSTAND_CSS });
+          await page.waitForTimeout(300);
+        }
+        const m = await ueberstand(page);
+        expect(
+          { seite: m.seite, stellen: m.stellen },
+          `${route} ist ${m.seite} px breit bei ${m.breite} px Fenster.`
+        ).toEqual({ seite: m.breite, stellen: [] });
+      });
+    }
+  }
+});
+
+/**
+ * Text vergrößern auf 200 % (WCAG 1.4.4), gemessen als Browser-Zoom: 1280×720
+ * bei 200 % sind 640×360 CSS-Pixel. Das ist ein anderer Bereich der Haltepunkte
+ * als 320 px — Tablet-Layouts mit Seitenleiste, die bei 320 px schon gestapelt
+ * sind. Gemessen wird dasselbe wie oben: nichts ragt aus der Seite. Text, der
+ * in einer festen Höhe abgeschnitten wird, sieht auch diese Messung nicht.
+ */
+test.describe('Barrierefreiheit: 200 % Zoom', () => {
+  test.beforeAll(() => {
+    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
+  });
+  test.use({ colorScheme: 'light', viewport: { width: 640, height: 360 }, timezoneId: 'UTC' });
+
+  for (const route of ROUTES) {
+    test(`${route} rollt bei 200 % Zoom nicht seitlich`, async ({ page }) => {
+      await gotoAuthenticated(page, 'light', route);
+      const m = await ueberstand(page);
+      expect(
+        { seite: m.seite, stellen: m.stellen },
+        `${route} ist ${m.seite} px breit bei ${m.breite} px Fenster.`
+      ).toEqual({ seite: m.breite, stellen: [] });
+    });
+  }
+});
+
+/**
+ * Zustände statt Ladebilder (#6267). Die Routen-Prüfungen oben sehen jede
+ * Seite genau einmal: direkt nach dem Laden. Ein Fehlerhinweis, ein Toast, ein
+ * laufender Upload oder eine Antwort, die gerade entsteht, stehen dann noch gar
+ * nicht im DOM — und eine Lane, die sie nie herstellt, meldet über sie nichts,
+ * auch nicht „sauber".
+ *
+ * Jeder Eintrag stellt seinen Zustand selbst her (Klick, Tastatur, gehaltene
+ * Antwort) und belegt danach mit einem `expect`, dass er wirklich da ist —
+ * sonst prüft axe die Seite ohne ihn und meldet null Verstöße. Gemessen wird
+ * nur `scope`, damit ein Befund auf die Fläche zeigt, um die es geht.
+ *
+ * Halten statt Liefern: `page.route()` beantwortet eine Anfrage nur ganz oder
+ * gar nicht. Für „während" bleibt die Anfrage deshalb unbeantwortet — die
+ * Oberfläche zeigt dann genau den Zwischenzustand, den Menschen auch sehen,
+ * solange der Server rechnet.
+ */
+interface Zustand {
+  name: string;
+  route: string;
+  scope: string;
+  herstellen: (page: Page) => Promise<void>;
+  /** Bekannte Verstöße nur im Dunkelmodus, jeder mit Issue (wie KNOWN_VIOLATIONS_DARK). */
+  dunkelBekannt?: string[];
+}
+
+/** Eine SSE-Antwort, wie `parseSSEStream` sie liest: `event:` + `data:` je Ereignis. */
+function sse(ereignisse: Array<[string, unknown]>): string {
+  return ereignisse.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join('');
+}
+
+async function chatFrageStellen(page: Page): Promise<void> {
+  const eingabe = page.getByRole('textbox').first();
+  await eingabe.click();
+  await eingabe.fill('Was steht im Antrag zur Verkehrswende?');
+  await page.keyboard.press('Enter');
+}
+
+async function dateiAblegen(page: Page): Promise<void> {
+  // Die Mediathek nimmt Dateien nur per Ablegen an; ein Drop mit echter
+  // `DataTransfer` ist derselbe Weg wie mit der Maus.
+  await page
+    .locator('main [class*="relative flex flex-col"]')
+    .first()
+    .evaluate((ziel) => {
+      const daten = new DataTransfer();
+      daten.items.add(new File(['GIF89a'], 'pruefbild.gif', { type: 'image/gif' }));
+      for (const typ of ['dragenter', 'dragover', 'drop'] as const) {
+        ziel.dispatchEvent(
+          new DragEvent(typ, { bubbles: true, cancelable: true, dataTransfer: daten })
+        );
+      }
+    });
+}
+
+/**
+ * Die Einstellungen sind ein Dialog, keine Seite: `/settings/<bereich>` öffnet
+ * ihn und leitet auf `/start` weiter. Jeder Bereich ist ein eigener Zustand —
+ * Radix hängt die nicht gewählten Bereiche ab, ein einziger Lauf sähe also nur
+ * „Allgemein". `onboarding` fehlt: ohne offene Einrichtung fällt der Dialog
+ * selbst auf „Allgemein" zurück.
+ */
+const EINSTELLUNGEN = [
+  'allgemein',
+  'konto',
+  'hintergrund',
+  'personalisierung',
+  'rollen',
+  'landesverband',
+  'erinnerungen',
+  'friends',
+  'benachrichtigungen',
+  'briefe',
+  'konnektoren',
+  'wolke',
+  'websites',
+  'datenschutz',
+  'nutzung',
+  'support',
+];
+
+const ZUSTAENDE: Zustand[] = [
+  ...EINSTELLUNGEN.map((bereich): Zustand => ({
+    name: `Einstellungen: ${bereich}`,
+    // Der Standard-Button aus `@gruenerator/ui` (`bg-primary`) steht dunkel
+    // auf #52907A mit weißer Schrift: 3,73:1. Arbeitsvorrat von #6268.
+    ...(bereich === 'wolke' ? { dunkelBekannt: ['color-contrast'] } : {}),
+    route: '/start',
+    scope: '[role="dialog"]',
+    herstellen: async (page) => {
+      // Clientseitig navigieren statt `page.goto`: jeder Seitenaufruf lädt die
+      // ganze App neu, und zwei davon sprengten in CI das Zeitbudget (Lauf
+      // 47702782135). `/settings/:tab` direkt anzusteuern geht nicht, die Route
+      // leitet auf /start weiter und `gotoAuthenticated` lehnt das ab.
+      await page.evaluate((pfad) => {
+        window.history.pushState({}, '', pfad);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      }, `/settings/${bereich}`);
+      await expect(page.locator('[role="dialog"]')).toBeVisible({ timeout: 15_000 });
+      // Der Bereich wird nachgeladen; erst sein Inhalt ist die Aussage.
+      await page.waitForLoadState('load');
+      await page.waitForTimeout(1000);
+    },
+  })),
+  {
+    name: 'Menü (Dokumentoptionen in /office)',
+    route: '/office',
+    scope: '[role="menu"]',
+    herstellen: async (page) => {
+      await page.getByRole('button', { name: 'Dokumentoptionen' }).first().click();
+    },
+  },
+  {
+    name: 'Dialog (Löschen bestätigen in /office)',
+    route: '/office',
+    scope: '[role="alertdialog"], [role="dialog"]',
+    herstellen: async (page) => {
+      await page.getByRole('button', { name: 'Dokumentoptionen' }).first().click();
+      await page.getByRole('menuitem', { name: /Löschen|Papierkorb/ }).click();
+    },
+  },
+  {
+    name: 'Toast (Rückgängig nach dem Löschen)',
+    route: '/office',
+    scope: '[data-sonner-toast]',
+    herstellen: async (page) => {
+      await page.getByRole('button', { name: 'Dokumentoptionen' }).first().click();
+      await page.getByRole('menuitem', { name: /Löschen|Papierkorb/ }).click();
+      const dialog = page.locator('[role="alertdialog"], [role="dialog"]');
+      if (await dialog.count()) {
+        await dialog
+          .getByRole('button', { name: /Löschen|Papierkorb/ })
+          .last()
+          .click();
+      }
+      await expect(page.locator('[data-sonner-toast]')).toBeVisible();
+    },
+  },
+  {
+    name: 'Formular mit Feldfehlern (neues Rezept, leer gespeichert)',
+    route: '/projekte/rezept/neu',
+    scope: 'main',
+    herstellen: async (page) => {
+      await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+      await expect(page.locator('main .text-destructive').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'Upload läuft (Mediathek)',
+    route: '/studio',
+    scope: 'main',
+    herstellen: async (page) => {
+      // Unbeantwortet lassen: der Eintrag bleibt auf „lädt hoch".
+      await page.route(
+        (url) => url.pathname.endsWith('/media/upload'),
+        () => undefined
+      );
+      await dateiAblegen(page);
+      await expect(page.getByText('pruefbild.gif')).toBeVisible();
+    },
+  },
+  {
+    name: 'Upload fertig (Mediathek)',
+    route: '/studio',
+    scope: 'main',
+    herstellen: async (page) => {
+      await page.route(
+        (url) => url.pathname.endsWith('/media/upload'),
+        (route) => route.fulfill({ json: { success: true, data: [] } })
+      );
+      await dateiAblegen(page);
+      await expect(page.getByText('Hochgeladen', { exact: false }).first()).toBeVisible();
+    },
+  },
+  {
+    name: 'Chat, während die Antwort entsteht',
+    route: '/chat',
+    scope: 'main',
+    herstellen: async (page) => {
+      await page.route(
+        (url) => url.pathname === '/api/chat-graph/stream',
+        () => undefined
+      );
+      await chatFrageStellen(page);
+      await expect(page.getByRole('button', { name: /Stopp|Abbrechen|Anhalten/ })).toBeVisible();
+    },
+  },
+  {
+    name: 'Chat, nachdem die Antwort da ist',
+    route: '/chat',
+    scope: 'main',
+    herstellen: async (page) => {
+      await page.route(
+        (url) => url.pathname === '/api/chat-graph/stream',
+        (route) =>
+          route.fulfill({
+            status: 200,
+            headers: { 'content-type': 'text/event-stream' },
+            body: sse([
+              ['response_start', {}],
+              ['text_delta', { text: 'Der Antrag fordert **mehr Busverbindungen** auf dem Land.' }],
+              ['done', {}],
+            ]),
+          })
+      );
+      await chatFrageStellen(page);
+      await expect(page.getByText('mehr Busverbindungen')).toBeVisible();
+    },
+  },
+];
+
+test.describe('Barrierefreiheit: Zustände', () => {
+  test.beforeAll(() => {
+    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
+  });
+
+  for (const theme of THEMES) {
+    test.describe(modusName(theme), () => {
+      test.use({ colorScheme: theme });
+
+      for (const zustand of ZUSTAENDE) {
+        test(`${zustand.name} hat keine WCAG-2.2-AA-Verstöße`, async ({ page }) => {
+          await gotoAuthenticated(page, theme, zustand.route);
+          await zustand.herstellen(page);
+
+          const inhalt = page.locator(zustand.scope).first();
+          await expect(
+            inhalt,
+            `${zustand.name}: der Zustand ist nicht erschienen — axe würde eine
+leere Auswahl prüfen und null Verstöße melden.`
+          ).toBeVisible();
+          // Radix und Sonner blenden mit Opazität ein; währenddessen misst
+          // `color-contrast` Zwischenwerte.
+          await page.waitForTimeout(500);
+
+          const builder = wcagAxe(page).include(zustand.scope);
+          if (theme === 'dark' && zustand.dunkelBekannt?.length) {
+            builder.disableRules(zustand.dunkelBekannt);
+          }
+          const { violations } = await builder.analyze();
+          expect(
+            violations.map((v) => ({
+              rule: v.id,
+              impact: v.impact,
+              stellen: v.nodes
+                .map(
+                  (n) =>
+                    n.html.slice(0, 220) +
+                    ' || ' +
+                    (n.failureSummary ?? '').replace(/\s+/g, ' ').slice(0, 200)
+                )
+                .slice(0, 8),
+            }))
+          ).toEqual([]);
+        });
+      }
+    });
+  }
+});
+
+/**
+ * Die Nicht-gefunden-Seite (#6267). Sie steht nicht in `ROUTES`, weil
+ * `gotoAuthenticated()` eine 404 dort zu Recht als Fehler der Lane meldet; hier
+ * ist sie das Prüfobjekt, und der Riegel dreht sich um: ohne
+ * `.not-found-container` hätte die Prüfung eine andere Seite gemessen.
+ */
+test.describe('Barrierefreiheit: Nicht-gefunden-Seite', () => {
+  test.beforeAll(() => {
+    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
+  });
+
+  for (const theme of THEMES) {
+    test.describe(modusName(theme), () => {
+      test.use({ colorScheme: theme });
+
+      test('eine unbekannte Adresse hat keine WCAG-2.2-AA-Verstöße', async ({ page }) => {
+        await page.addInitScript((gewuenscht) => {
+          localStorage.setItem(
+            'themePreference',
+            JSON.stringify({ value: gewuenscht, timestamp: Date.now() })
+          );
+        }, theme);
+        await installApiFixtures(page);
+        await page.goto('/diese-seite-gibt-es-nicht', { waitUntil: 'load' });
+        await expect(page.locator('.not-found-container')).toBeVisible({ timeout: 20_000 });
+        await page.evaluate(() => document.fonts.ready);
+        expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(theme);
+        await page.waitForTimeout(500);
+
+        const { violations } = await wcagAxe(page).analyze();
+        expect(
+          violations.map((v) => ({
+            rule: v.id,
+            stellen: v.nodes.map((n) => n.target.join(' ')).slice(0, 5),
+            messwerte: v.nodes[0]?.failureSummary?.replace(/\s+/g, ' ').slice(0, 300),
+          }))
+        ).toEqual([]);
+      });
+    });
+  }
+});
+
+/**
+ * Ein Hocuspocus-Ersatz im Testprozess, eingehängt per `page.routeWebSocket()`.
+ *
+ * Ohne Server bleibt `isSynced` false, und die Lane misst ein leeres Board —
+ * grün, ohne eine Karte gesehen zu haben. Der Ersatz spricht gerade so viel
+ * vom Protokoll (`@hocuspocus/provider`: Dokumentname, Nachrichtentyp, dann
+ * Auth bzw. y-protocols/sync), dass der Client die Karten bekommt: Token
+ * quittieren, SyncStep1 mit SyncStep2 beantworten, Updates einspielen.
+ * Das Dokument hat dieselbe Gestalt, die `useBoardState` liest: drei
+ * Y.Arrays `fields`, `rows`, `views` mit den Objekten aus `boardState`.
+ */
+const HOCUSPOCUS_AUTH = 2;
+const HOCUSPOCUS_SYNC = 0;
+
+function boardDokument(): Y.Doc {
+  const doc = new Y.Doc();
+  doc.transact(() => {
+    doc.getArray('fields').push(boardState.fields);
+    doc.getArray('rows').push(boardState.rows);
+    doc.getArray('views').push(boardState.views);
+  });
+  return doc;
+}
+
+async function hocuspocusErsatz(page: Page, doc: Y.Doc): Promise<void> {
+  await page.routeWebSocket(/\/ws(\?.*)?$/, (ws) => {
+    ws.onMessage((nachricht) => {
+      const daten = typeof nachricht === 'string' ? Buffer.from(nachricht) : nachricht;
+      const decoder = decoding.createDecoder(new Uint8Array(daten));
+      const dokumentName = decoding.readVarString(decoder);
+      const typ = decoding.readVarUint(decoder);
+
+      if (typ === HOCUSPOCUS_AUTH) {
+        // Token (Untertyp 0) quittieren: Untertyp 2 = Authenticated + Scope.
+        const antwort = encoding.createEncoder();
+        encoding.writeVarString(antwort, dokumentName);
+        encoding.writeVarUint(antwort, HOCUSPOCUS_AUTH);
+        encoding.writeVarUint(antwort, 2);
+        encoding.writeVarString(antwort, 'read-write');
+        ws.send(Buffer.from(encoding.toUint8Array(antwort)));
+      } else if (typ === HOCUSPOCUS_SYNC) {
+        const antwort = encoding.createEncoder();
+        encoding.writeVarString(antwort, dokumentName);
+        encoding.writeVarUint(antwort, HOCUSPOCUS_SYNC);
+        const leer = encoding.length(antwort);
+        syncProtocol.readSyncMessage(decoder, antwort, doc, 'e2e');
+        if (encoding.length(antwort) > leer) ws.send(Buffer.from(encoding.toUint8Array(antwort)));
+      }
+      // Awareness (1) und alles Übrige braucht dieses Board nicht.
+    });
+  });
+}
+
+test.describe('Barrierefreiheit: Board mit Karten', () => {
+  test.beforeAll(() => {
+    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
+  });
+
+  for (const theme of THEMES) {
+    test.describe(modusName(theme), () => {
+      test.use({ colorScheme: theme });
+
+      test('das Kanban mit drei Karten hat keine WCAG-2.2-AA-Verstöße', async ({ page }) => {
+        await hocuspocusErsatz(page, boardDokument());
+        await gotoAuthenticated(page, theme, `/boards/${FIXTURE_BOARD_ID}`);
+
+        // Ohne diese Zusicherung wäre ein grüner Lauf wertlos: axe misst auf
+        // einem leeren Board nichts von dem, wofür dieser Block existiert.
+        for (const karte of KARTEN) {
+          await expect(
+            page.getByText(karte.titel).first(),
+            `Die Karte „${karte.titel}" fehlt — das Board wurde nicht synchronisiert.`
+          ).toBeVisible({ timeout: 15_000 });
+        }
+
+        const { violations } = await wcagAxe(page).analyze();
+        expect(
+          violations.map((v) => ({
+            rule: v.id,
+            stellen: v.nodes.map((n) => n.target.join(' ')).slice(0, 5),
+            messwerte: v.nodes[0]?.failureSummary?.replace(/\s+/g, ' ').slice(0, 300),
+          }))
+        ).toEqual([]);
+      });
+    });
+  }
+});
+
+/**
+ * Die Editoren unter `/office/:id`. Ohne Collab-Server standen sie auf
+ * „Verbinde mit Server …“; derselbe Hocuspocus-Ersatz wie beim Board liefert
+ * ein leeres Dokument, und jeder Editor legt seinen Grundzustand selbst an
+ * (leere Seite, `Tabelle1`, Starterfolien). Vor axe wird zugesichert, dass die
+ * Bearbeitungsfläche da ist — sonst misst die Lane den Ladebildschirm.
+ */
+const EDITOR_BEREIT: Record<string, (page: Page) => ReturnType<Page['locator']>> = {
+  blank: (page) => page.locator('[contenteditable="true"]').first(),
+  sheets: (page) => page.getByText('Tabelle1').first(),
+  presentations: (page) => page.getByRole('button', { name: 'Präsentieren' }),
+};
+
+test.describe('Barrierefreiheit: Office-Editoren', () => {
+  test.beforeAll(() => {
+    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
+  });
+
+  for (const theme of THEMES) {
+    test.describe(modusName(theme), () => {
+      test.use({ colorScheme: theme });
+
+      for (const dokument of OFFICE_EDITOREN) {
+        test(`${dokument.title} (${dokument.document_subtype}) hat keine WCAG-2.2-AA-Verstöße`, async ({
+          page,
+        }) => {
+          await hocuspocusErsatz(page, new Y.Doc());
+          await gotoAuthenticated(page, theme, `/office/${dokument.id}`);
+
+          const bereit = EDITOR_BEREIT[dokument.document_subtype];
+          if (!bereit)
+            throw new Error(`Kein Bereitschaftszeichen für ${dokument.document_subtype}`);
+          await expect(
+            bereit(page),
+            `${dokument.title}: der Editor ist nicht erschienen — axe würde den Ladezustand messen.`
+          ).toBeVisible({ timeout: 20_000 });
+          await expect(page.getByText(/Verbinde mit Server|wird geladen/)).toHaveCount(0);
+          await expect(page.getByText('Lesezugriff')).toHaveCount(0);
+          await page.waitForTimeout(500);
+
+          const builder = wcagAxe(page);
+          const known = bekannteAusnahmen(theme, `/office/${dokument.id}`);
+          if (known.length) builder.disableRules(known);
+
+          const { violations } = await builder.analyze();
+          expect(
+            violations.map((v) => ({
+              rule: v.id,
+              stellen: v.nodes.map((n) => n.target.join(' ')).slice(0, 5),
+              messwerte: v.nodes[0]?.failureSummary?.replace(/\s+/g, ' ').slice(0, 300),
+            }))
+          ).toEqual([]);
+        });
+      }
+    });
+  }
 });

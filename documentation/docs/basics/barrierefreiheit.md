@@ -33,6 +33,7 @@ Behoben und nachgemessen sind unter anderem:
 - **Seitentitel:** Die Übersichts- und Werkzeugseiten tragen einen eigenen Titel im Browser-Tab statt eines allgemeinen. Ein Screenreader sagt so beim Seitenwechsel an, wo du bist.
 - **Kein ungefragter Fokussprung mehr:** Ein Eingabefeld bekommt den Fokus nur noch, wenn du es selbst geöffnet hast (Dialog, Suche, Bearbeiten), nicht beim Laden einer Seite.
 - **Boards:** Die Menüknöpfe der Spalten und die Knöpfe „Spalte hinzufügen“ und „Ansicht hinzufügen“ haben einen vorlesbaren Namen.
+- **Dokument- und Präsentations-Editor:** Die Schreibflächen haben einen vorlesbaren Namen, die Folienvorschau nennt Nummer und Titel der Folie, und graue Hinweise sowie der Knopf „Folie hinzufügen“ erreichen den geforderten Kontrast.
 - **Gemerkte Vorlagen:** Das weiße Herz- und Merk-Symbol steht auf einem dunkleren Grün und erreicht 7,24:1.
 - **Eigene Angaben in Formularen** (zum Beispiel Organisation und Adresse im Briefkopf) sind so gekennzeichnet, dass Browser und Hilfsmittel sie automatisch ausfüllen können.
 
@@ -44,6 +45,7 @@ Behoben und nachgemessen sind unter anderem:
 - **Die Seitenstruktur ist uneinheitlich.** Nicht jede Seite kennzeichnet ihren Hauptbereich und ihre Navigationsleisten so, dass ein Screenreader direkt dorthin springen kann.
 - **Die Mobil-App ist nicht auf einem Gerät geprüft.** Die Namen der Bedienelemente sind gesetzt, aber Kontrast, Reihenfolge beim Durchtippen und die tatsächlichen Ansagen von VoiceOver und TalkBack sind ungeprüft.
 - **Der Sharepic- und Canvas-Editor zeigt seine Fläche nur als Bild.** Die Fläche ist gezeichnet; ein Screenreader bekommt den Inhalt über die Ebenen-Liste und die Kurzbeschreibung der Seite, nicht aus den Pixeln. Wie ein Motiv aussieht, Farben und Anordnung eingeschlossen, sagen sie nicht.
+- **Der Tabellen-Editor** bringt die Mängel seiner Tabellen-Bibliothek mit: Aufklappknöpfe, die als einfache Fläche statt als Knopf ausgezeichnet sind, ein Knopf „Blatt hinzufügen“ ohne vorlesbaren Namen, das Feld für die Zellbezeichnung (zum Beispiel „A1“) ohne Beschriftung und Bedienziele, die mit 16 Pixeln kleiner sind als die geforderten 24. Ob wir diese Stellen in der Bibliothek beheben oder eine gleichwertige Alternative anbieten, ist noch offen.
 - **Alternativtexte gibt es im Editor für das fertige Bild, nicht je Seite.** Bei mehrseitigen Entwürfen gilt ein Text für das Ganze.
 - **Nicht gemessen wurden bisher:** die veröffentlichten Kandidat:innen-Seiten, die Desktop-App und diese Dokumentationsseite selbst.
 
@@ -104,7 +106,11 @@ Hilfreich ist: welche Seite, was du tun wolltest, und womit du arbeitest (Browse
 
 **Selbstbewertung**, kein externer Test. Konkret:
 
-- **axe-core** über 12 Routen der Web-Oberfläche — die Einstiegsseiten der Hauptbereiche — sowie über die Plusmenü-Überlagerung in zwei Fensterbreiten, jede davon in hellem **und** dunklem Modus. Seit Dezember 2026 prüft derselbe Lauf auch, dass jede dieser Seiten genau einen Hauptbereich und eindeutig benannte Navigationsbereiche hat.
+- **axe-core** über 19 Routen der Web-Oberfläche, jede in hellem **und** dunklem Modus: die Einstiegsseiten der Hauptbereiche und seit Dezember 2026 auch Papierkorb, Briefing, ein Notebook, ein Explainable (eigene Ansicht und öffentlicher Link), ein Podcast, eine geteilte Datei und die Nicht-gefunden-Seite. Derselbe Lauf prüft, dass jede Seite genau einen Hauptbereich und eindeutig benannte Navigationsbereiche hat.
+- **Zustände statt nur Ladebilder** (seit Dezember 2026): ein offenes Menü, ein Bestätigungsdialog, ein Hinweis nach dem Löschen, ein Formular mit Feldfehlern, ein laufender und ein fertiger Upload, der Chat während und nach einer Antwort sowie alle sechzehn Bereiche der Einstellungen — ebenfalls hell und dunkel.
+- **Umbruch bei 320 px Breite** (WCAG 1.4.10) und **vergrößerte Text-, Zeilen- und Absatzabstände** (WCAG 1.4.12) über alle geprüften Routen: keine Seite darf dabei seitlich rollen.
+- **200 % Zoom** (WCAG 1.4.4) über dieselben Routen, gemessen als Browser-Zoom (640 × 360 Pixel): auch dort rollt keine Seite seitlich. Text, der in einem Feld fester Höhe abgeschnitten wird, erkennt diese Messung nicht.
+- **Editoren und Boards mit Inhalt** (seit Dezember 2026): Dokument-, Tabellen- und Präsentations-Editor sowie ein Board mit Karten, hell und dunkel. Der Prüflauf liefert ihnen ein Dokument über einen nachgebildeten Collab-Server, sonst stünden sie auf „Verbinde mit Server …“.
 - **ESLint-Regelsätze** (`jsx-a11y` für das Web, `react-native-a11y` für die Mobil-App) laufen bei jeder Änderung mit.
 - **Komponententests** mit `axe` an den Stellen, an denen ARIA von Hand gesetzt wird, auch für den Canvas-Editor (Kontextleiste, Bereichs- und Auswahl-Leisten, Ebenen-Liste, Texteditor).
 - **Browser-Test des Canvas-Editors** (Playwright, axe und ein Tastatur-Durchlauf: Sprunglink, Ebenen, Text bearbeiten, Löschen, Rückgängig) am 26. Oktober 2026, Desktop und mobile Breite, heller Modus. Der Tastatur-Durchlauf lief am 6. Dezember 2026 zwanzigmal hintereinander ohne Wiederholung grün, seit die Ebenen-Liste den Fokus auch dann hält, wenn die Auswahl erst nach dem Öffnen ankommt (Editor-Version 0.1.0-alpha.23).

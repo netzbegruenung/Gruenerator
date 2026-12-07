@@ -14,6 +14,7 @@ import { rateLimitMiddleware } from './middleware/rateLimitMiddleware.js';
 import { requireAiConsent } from './middleware/requireAiConsent.js';
 import { requireInstanceAdminMiddleware } from './middleware/requireInstanceAdminMiddleware.js';
 import { mountAdminContentSyncContractRouter } from './routes/admin/adminContentSyncContractRouter.js';
+import { mountAdminRenderBenchmarkContractRouter } from './routes/admin/adminRenderBenchmarkContractRouter.js';
 import { mountAdminReportsContractRouter } from './routes/admin/adminReportsContractRouter.js';
 import { mountAdminStatsContractRouter } from './routes/admin/adminStatsContractRouter.js';
 import { mountAdminSupportContractRouter } from './routes/admin/adminSupportContractRouter.js';
@@ -1091,6 +1092,8 @@ export async function setupRoutes(app: Application): Promise<void> {
   // Präfix, requireInstanceAdmin pro Handler.
   app.use('/api/auth/admin/reports', requireAuth);
   mountAdminReportsContractRouter(app);
+  app.use('/api/auth/admin/render-benchmark', requireAuth);
+  mountAdminRenderBenchmarkContractRouter(app);
   // Support-Chat, admin side: same pattern, requireInstanceAdmin per handler.
   app.use('/api/auth/admin/support', requireAuth);
   mountAdminSupportContractRouter(app);

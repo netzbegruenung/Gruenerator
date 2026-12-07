@@ -84,6 +84,7 @@ export {
   newsletterContract,
   contentReportContract,
   adminReportsContract,
+  adminRenderBenchmarkContract,
   supportContract,
   adminSupportContract,
   adminContentSyncContract,
@@ -222,6 +223,7 @@ export * from './schemas/feedback.js';
 export * from './schemas/newsletter.js';
 export * from './schemas/contentReport.js';
 export * from './schemas/adminReports.js';
+export * from './schemas/adminRenderBenchmark.js';
 export * from './schemas/support.js';
 export * from './schemas/adminContentSync.js';
 export * from './schemas/translation.js';
