@@ -157,7 +157,7 @@ export function SpeechFilterBar({
                   aria-pressed={value.day === day}
                   onClick={() => set({ day })}
                   className={cn(
-                    'h-full flex-1 cursor-pointer rounded-xs border-0 px-3 text-sm font-medium whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                    'h-full flex-1 cursor-pointer rounded-xs border-0 px-3 text-sm max-[480px]:px-1.5 font-medium whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
                     value.day === day
                       ? 'bg-background text-foreground shadow-sm'
                       : 'bg-transparent text-foreground-muted hover:text-foreground'
@@ -177,9 +177,13 @@ export function SpeechFilterBar({
           </div>
           <Popover>
             <PopoverTrigger asChild>
-              <Button variant="brand-outline" size="brand-sm" className="h-11 shrink-0">
+              <Button
+                variant="brand-outline"
+                size="brand-sm"
+                className="h-11 shrink-0 max-[480px]:px-3"
+              >
                 <HiAdjustmentsHorizontal aria-hidden="true" />
-                Filter
+                <span className="max-[480px]:sr-only">Filter</span>
                 {moreActive > 0 ? (
                   <span className="rounded-full bg-primary-600 px-1.5 text-xs leading-5 text-white tabular-nums">
                     <span className="sr-only">, aktiv: </span>

@@ -283,22 +283,31 @@ function Transcript({
               >
                 {formatSpeechDuration(paragraph[0]!.start)}
               </button>
-              <p className="m-0 text-sm leading-relaxed text-foreground">
+              {/* Sätze sind Spans, weil ein <button> nie inline umbricht (Chrome macht
+                  daraus inline-block). Klick springt per Delegation; per Tastatur
+                  springt man über die Zeitmarke links. */}
+              {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions */}
+              <p
+                className="m-0 text-sm leading-relaxed text-foreground"
+                onClick={(e) => {
+                  const start = (e.target as HTMLElement).closest<HTMLElement>('[data-start]')
+                    ?.dataset.start;
+                  if (start) onSeek(Number(start));
+                }}
+              >
                 {paragraph.map((sentence) => (
-                  <button
+                  <span
                     key={sentence.index}
-                    type="button"
-                    tabIndex={-1}
                     data-sentence={sentence.index}
-                    onClick={() => onSeek(sentence.start)}
+                    data-start={sentence.start}
                     className={
                       sentence.index === active
-                        ? 'inline cursor-pointer rounded-xs border-0 bg-primary-100 p-0 text-left font-[inherit] text-inherit dark:bg-primary-900'
-                        : 'inline cursor-pointer rounded-xs border-0 bg-transparent p-0 text-left font-[inherit] text-inherit hover:bg-grey-100 dark:hover:bg-grey-800'
+                        ? 'cursor-pointer rounded-xs bg-primary-100 dark:bg-primary-900'
+                        : 'cursor-pointer rounded-xs hover:bg-grey-100 dark:hover:bg-grey-800'
                     }
                   >
                     {highlight(sentence.text, q)}{' '}
-                  </button>
+                  </span>
                 ))}
               </p>
             </div>
