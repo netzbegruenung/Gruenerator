@@ -66,7 +66,10 @@ jobs:
   axe:
     name: axe-core (WCAG 2.2 AA)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # Mit Zustaenden, Einstellungen und Umbruch sind es ~175 Pruefungen. Ein
+    # Abbruch am Zeitlimit ueberspringt den Bericht-Upload, dann fehlen genau
+    # die Traces, mit denen sich ein Haenger erklaeren liesse.
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v7

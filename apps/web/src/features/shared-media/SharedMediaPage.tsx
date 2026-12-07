@@ -342,11 +342,13 @@ const SharedMediaPage = () => {
           className="absolute top-md right-md z-10 bg-none border-none p-0 cursor-pointer transition-transform duration-200 hover:scale-105 max-md:hidden"
           onClick={handleShare}
           title={copied ? 'Link kopiert!' : 'Klicken zum Teilen'}
+          aria-label={copied ? 'Link kopiert' : 'Link zum Teilen kopieren'}
         >
           <QRCodeSVG
             value={`${getPublicAppOrigin()}${window.location.pathname}${window.location.search}`}
             size={64}
             level="M"
+            aria-hidden
           />
           {copied && (
             <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-primary-600 text-white px-sm py-xxs rounded-sm text-xs whitespace-nowrap">
@@ -469,7 +471,7 @@ const SharedMediaPage = () => {
                   href={buildUrl(words.toolPath)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-secondary-600 no-underline hover:underline"
+                  className="text-secondary-600 underline"
                 >
                   Grünerator
                 </a>{' '}
