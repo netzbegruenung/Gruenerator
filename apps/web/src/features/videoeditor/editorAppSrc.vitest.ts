@@ -9,6 +9,14 @@ describe('editorAppSrc', () => {
     );
   });
 
+  it('drops an ab that is not a usable second', () => {
+    for (const ab of ['-5', 'abc', 'Infinity', '']) {
+      expect(editorAppSrc(`?parteitagRede=a&ab=${ab}`, null)).toBe(
+        '/videoeditor/app/?parteitagRede=a'
+      );
+    }
+  });
+
   it('forwards parteitagRede', () => {
     expect(editorAppSrc('?parteitagRede=abc&x=1', null)).toBe(
       '/videoeditor/app/?parteitagRede=abc'
