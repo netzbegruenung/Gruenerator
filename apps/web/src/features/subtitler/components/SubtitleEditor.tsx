@@ -1,6 +1,5 @@
 import { useProjectsStore, validateSubtitleSegments } from '@gruenerator/shared';
 import { Button } from '@gruenerator/ui';
-import type React from 'react';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { FaSave, FaCheck, FaDownload, FaPlay, FaPause } from 'react-icons/fa';
 import { HiCog } from 'react-icons/hi';
@@ -8,9 +7,9 @@ import { HiCog } from 'react-icons/hi';
 import JobErrorNotice from '../../../components/common/JobErrorNotice';
 import Spinner from '../../../components/common/Spinner';
 import FloatingActionButton from '../../../components/common/UI/FloatingActionButton';
+import { useCaptionsUrl } from '../../../hooks/useCaptionsUrl';
 import { useAuthStore } from '../../../stores/authStore';
 import { useSubtitlerExportStore } from '../../../stores/subtitlerExportStore';
-import { segmentsToVtt } from '../../../utils/webVtt';
 import { formatSubtitleBlocks } from '../utils/subtitleSegmentUtils';
 
 import LiveSubtitlePreview from './LiveSubtitlePreview';
@@ -23,6 +22,7 @@ import type {
   HeightPreference,
   SubtitlePreference,
 } from '../types';
+import type React from 'react';
 
 /**
  * Minimal project reference the editor needs to attribute saves /
@@ -399,18 +399,7 @@ const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
   );
 
   // Captions track for the preview: only while segments carry text; revoked on change/unmount.
-  const [captionsUrl, setCaptionsUrl] = useState<string | null>(null);
-  useEffect(() => {
-    const vtt = segmentsToVtt(segments);
-    if (!vtt) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- Blob-URL ist externer Zustand, der mit segments synchron gehalten wird
-      setCaptionsUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }));
-    setCaptionsUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [segments]);
+  const captionsUrl = useCaptionsUrl(segments);
 
   if ((!videoFile && !videoUrlProp) || segments.length === 0) {
     console.log('[SubtitleEditor] Missing required props');
