@@ -306,6 +306,7 @@ const SharedVideoPage = () => {
               Dein Browser unterstützt keine Video-Wiedergabe.
             </video>
             {!captionsUrl && (
+              // contrast-ok: steht in beiden Modi auf bg-black, grey-200 (#dcdcdc) dort 15,3:1
               <p className="px-md py-xs text-xs text-grey-200">
                 Zu diesem Video liegt kein Transkript vor, daher gibt es keine Untertitelspur.
               </p>
