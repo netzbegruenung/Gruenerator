@@ -16,6 +16,11 @@ import { UnlockSheet } from './UnlockSheet';
 
 type Row = readonly ConventionSpeechPublic[];
 
+interface ScrollToIndexFailure {
+  index: number;
+  averageItemLength: number;
+}
+
 interface Section {
   day: string;
   title: string;
@@ -47,6 +52,7 @@ export function ParteitagGrid({ slug, onOpenSpeech, onLeave }: ParteitagGridProp
   const token = useApiToken();
   const reduceMotion = useReducedMotion();
   const listRef = useRef<SectionList<Row, Section>>(null);
+  const pendingJump = useRef<number | null>(null);
   const [search, setSearch] = useState('');
   const { data, isPending, isError } = useConvention(slug);
   const unlock = useUnlockConvention(slug);
@@ -96,13 +102,35 @@ export function ParteitagGrid({ slug, onOpenSpeech, onLeave }: ParteitagGridProp
     );
   }
 
-  const jumpTo = (sectionIndex: number) =>
+  const jumpTo = (sectionIndex: number) => {
+    pendingJump.current = sectionIndex;
     listRef.current?.scrollToLocation({
       sectionIndex,
       itemIndex: 0,
       viewOffset: 0,
       animated: !reduceMotion,
     });
+  };
+
+  // A day further down is not measured yet, so the list reports a failure
+  // instead of scrolling. Jump near it by the average row height, then aim
+  // again once those rows are laid out; one retry, never a loop.
+  const reachUnmeasured = ({ index, averageItemLength }: ScrollToIndexFailure) => {
+    const sectionIndex = pendingJump.current;
+    if (sectionIndex === null) return;
+    pendingJump.current = null;
+    listRef.current
+      ?.getScrollResponder()
+      ?.scrollTo({ y: averageItemLength * index, animated: false });
+    setTimeout(() => {
+      listRef.current?.scrollToLocation({
+        sectionIndex,
+        itemIndex: 0,
+        viewOffset: 0,
+        animated: false,
+      });
+    }, 100);
+  };
 
   return (
     <SectionList<Row, Section>
@@ -113,7 +141,7 @@ export function ParteitagGrid({ slug, onOpenSpeech, onLeave }: ParteitagGridProp
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       contentContainerStyle={styles.content}
-      onScrollToIndexFailed={() => {}}
+      onScrollToIndexFailed={reachUnmeasured}
       ListHeaderComponent={
         <View style={styles.header}>
           <TextInput

@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { SectionList } from 'react-native';
 
 import { ParteitagGrid } from './ParteitagGrid';
@@ -170,6 +170,42 @@ describe('ParteitagGrid', () => {
     expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ sectionIndex: 1, itemIndex: 0 }));
     expect(screen.getByLabelText('Platz 13, Anna Aal, KV Essen')).toBeTruthy();
     scroll.mockRestore();
+  });
+
+  it('reaches a day that is not rendered yet', async () => {
+    jest.useFakeTimers();
+    // Like the real list: an unmeasured target is reported, not scrolled to.
+    let measured = false;
+    const scroll = jest
+      .spyOn(SectionList.prototype, 'scrollToLocation')
+      .mockImplementation(function (this: SectionList) {
+        if (measured) return;
+        measured = true;
+        this.props.onScrollToIndexFailed?.({
+          index: 4,
+          averageItemLength: 250,
+          highestMeasuredFrameIndex: 2,
+        });
+      });
+    const scrollTo = jest.fn();
+    const responder = jest
+      .spyOn(SectionList.prototype, 'getScrollResponder')
+      .mockReturnValue({ scrollTo } as never);
+    get.mockResolvedValue({ status: 200, body: detail });
+    await render(
+      <ParteitagGrid slug="ldk-2026" onOpenSpeech={onOpenSpeech} onLeave={jest.fn()} />,
+      { wrapper }
+    );
+    await screen.findByRole('header', { name: 'Freitag' });
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Sonntag' }));
+    expect(scrollTo).toHaveBeenCalledWith({ y: 1000, animated: false });
+    await act(() => jest.runOnlyPendingTimers());
+    expect(scroll).toHaveBeenCalledTimes(2);
+    expect(scroll).toHaveBeenLastCalledWith(expect.objectContaining({ sectionIndex: 1 }));
+    scroll.mockRestore();
+    responder.mockRestore();
+    jest.useRealTimers();
   });
 
   it('asks for the password and keeps the sheet open on a wrong one', async () => {
