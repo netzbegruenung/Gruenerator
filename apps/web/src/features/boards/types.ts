@@ -172,6 +172,10 @@ export const FIELD_IDS = {
   COMMENTS: 'field-comments',
   CHECKLIST: 'field-checklist',
   RECURRENCE: 'field-recurrence',
+  // End of a card's span in the Gantt view (start = due date). Not created with
+  // new boards: a cell exists only once someone sets an end. F0 — stored in
+  // board documents.
+  END_DATE: 'field-end-date',
 } as const;
 
 // ---------------------------------------------------------------------------
