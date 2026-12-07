@@ -9,6 +9,10 @@
 //                  text-secondary-600/700 auf #1a1a1a (2,99 / 2,23 / 1,53;
 //                  2,4 … ; 3,75 …)
 //
+// Abgeblendete Standardschrift (`text-foreground/70` und weniger, auch mit
+// Breakpoint- oder `placeholder:`-Präfix) zählt als hell kaputt: sie fällt auf
+// Sand unter 4,5:1.
+//
 // Für gedämpften Text gibt es `text-muted-foreground` (beide Modi ≥ 5,7:1);
 // ein Grünton braucht seine dunkle Stufe auf derselben Zeile
 // (`dark:text-primary-400`, `dark:text-secondary-400`). Eine Zeile mit festem
@@ -30,6 +34,7 @@ const SCANNED_DIRS = [
   'apps/web/src',
   'packages/chat/src',
   'packages/docs/src',
+  'packages/presentations/src',
   'packages/sites/src',
   'packages/ui/src',
 ];
