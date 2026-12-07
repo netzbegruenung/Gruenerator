@@ -34,10 +34,13 @@ describe('moveWithinColumn', () => {
       'f',
       'down'
     );
-    expect(rows?.map((r) => [r.id, r.cells.erledigt])).toEqual([
-      ['g', null],
-      ['f', false],
-      ['e', true],
+    expect(rows?.map((r) => r.id)).toEqual(['g', 'f', 'e']);
+    // The whole cell object, not just the one field: a reorder must not write
+    // any key at all (the old code stamped the group id onto the field).
+    expect(rows?.map((r) => r.cells)).toEqual([
+      { erledigt: null },
+      { erledigt: false },
+      { erledigt: true },
     ]);
   });
 
