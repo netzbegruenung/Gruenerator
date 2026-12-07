@@ -79,7 +79,11 @@ export async function runJob(queued: BenchmarkJob, deps: RunJobDeps): Promise<Be
           if (Date.now() - lastSave >= SAVE_INTERVAL_MS) {
             lastSave = Date.now();
             const snapshot = job;
-            pending = pending.then(() => deps.save(snapshot));
+            // A lost progress write must not reject the chain: nothing awaits
+            // it before the render ends, and an unhandled rejection kills the worker.
+            pending = pending
+              .then(() => deps.save(snapshot))
+              .catch((err: unknown) => console.error('[reel-render] progress save failed', err));
           }
           continue;
         }

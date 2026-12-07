@@ -122,6 +122,19 @@ describe('runJob', () => {
     expect(job.error).toContain('ENOENT');
   });
 
+  it('survives a failed progress write', async () => {
+    const { spawn } = fakeSpawn(['@hf-progress {"code":"capture","pct":40}', SUMMARY], [], 0);
+    const d = deps(spawn);
+    let calls = 0;
+    d.save = async () => {
+      calls += 1;
+      if (calls > 1) throw new Error('redis down');
+    };
+    const job = await runJob(queuedJob(), d);
+
+    expect(job.status).toBe('completed');
+  });
+
   it('passes length and workers to the cli and switches telemetry off', async () => {
     const { spawn, calls } = fakeSpawn([], [], 0);
     await runJob(queuedJob({ durationSeconds: 15, workers: 4 }), deps(spawn));

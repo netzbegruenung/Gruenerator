@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { createClient } from 'redis';
 
 import { readHardware } from './hardware.js';
+import { isRunnable, keepLock, releaseLock } from './lock.js';
 import { failOrphanedJob } from './orphan.js';
 import { runJob } from './runJob.js';
 import { type BenchmarkJob, JOB_TTL_S, KEYS } from './types.js';
@@ -47,6 +48,7 @@ async function saveJob(job: BenchmarkJob): Promise<void> {
 }
 
 let stopping = false;
+let currentJobId: string | null = null;
 
 async function loop(): Promise<void> {
   while (!stopping) {
@@ -54,7 +56,9 @@ async function loop(): Promise<void> {
     if (!next) continue;
     const job = await loadJob(next.element);
     try {
-      if (!job) continue;
+      if (!job || !isRunnable(job)) continue;
+      currentJobId = job.id;
+      await keepLock(redis, job.id);
       console.info(`[reel-render] job ${job.id}: ${job.durationSeconds}s, workers ${job.workers}`);
       const done = await runJob(job, {
         spawn: (cmd, args, opts) => spawn(process.execPath, [cmd, ...args], { env: opts.env }),
@@ -76,7 +80,8 @@ async function loop(): Promise<void> {
         });
       }
     } finally {
-      await redis.del(KEYS.active);
+      currentJobId = null;
+      if (job && isRunnable(job)) await releaseLock(redis, job.id);
     }
   }
 }
@@ -85,7 +90,10 @@ async function main(): Promise<void> {
   await Promise.all([redis.connect(), queue.connect()]);
   const orphan = await failOrphanedJob(redis);
   if (orphan) console.warn(`[reel-render] marked orphaned job ${orphan} as failed`);
-  const beat = () => redis.set(KEYS.heartbeat, '1', { EX: HEARTBEAT_TTL_S });
+  const beat = async () => {
+    await redis.set(KEYS.heartbeat, '1', { EX: HEARTBEAT_TTL_S });
+    if (currentJobId) await keepLock(redis, currentJobId);
+  };
   await beat();
   const timer = setInterval(() => {
     beat().catch((err: unknown) => console.error('[reel-render] heartbeat failed', err));
