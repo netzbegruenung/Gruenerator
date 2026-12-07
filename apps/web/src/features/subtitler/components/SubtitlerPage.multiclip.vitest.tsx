@@ -1,5 +1,6 @@
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
-import { screen } from '@testing-library/react';
+import { Announcer } from '@gruenerator/ui';
+import { screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -99,5 +100,26 @@ describe('SubtitlerPage with several clips from /video', () => {
     await user.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
 
     expect(await screen.findByText('Vorschau lokal')).toBeInTheDocument();
+  });
+
+  it('announces a failed project load assertively', async () => {
+    server.use(
+      http.get('http://localhost/api/subtitler/projects/missing', () =>
+        HttpResponse.json({ error: 'nope' }, { status: 404 })
+      )
+    );
+    renderWithProviders(
+      <>
+        <Announcer />
+        <SubtitlerPage />
+      </>,
+      { route: '/studio/video?project=missing' }
+    );
+
+    await waitFor(() =>
+      expect(document.querySelector('[data-announcer="assertive"]')).toHaveTextContent(
+        'Projekt konnte nicht geladen werden.'
+      )
+    );
   });
 });

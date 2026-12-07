@@ -115,7 +115,10 @@ describe('AntragsgruenTab', () => {
     );
     // Ohne https:// darf der Browser das Absenden nicht blockieren.
     await user.click(screen.getByRole('button', { name: 'Verbinden' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/nicht Admin/);
+    const fehler = await screen.findByText(/nicht Admin/);
+    const feld = screen.getByLabelText('Adresse der Antragsgrün-Seite');
+    expect(feld).toHaveAttribute('aria-invalid', 'true');
+    expect(feld.getAttribute('aria-describedby')).toContain(fehler.id);
 
     await user.click(screen.getByRole('button', { name: 'Verbinden' }));
     expect(await screen.findByText(/verbunden am/)).toBeInTheDocument();

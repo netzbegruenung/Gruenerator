@@ -5,6 +5,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  useAnnouncement,
   useIsMobile,
 } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
@@ -297,6 +298,7 @@ const SettingsDialog = () => {
 
   const searching = query.trim() !== '';
   const hits = searching ? searchSettings(query, nav) : [];
+  useAnnouncement(searching ? `${hits.length} Treffer` : '');
 
   const cancelFind = () => {
     if (findFrameRef.current !== null) cancelAnimationFrame(findFrameRef.current);
@@ -444,9 +446,6 @@ const SettingsDialog = () => {
                 autoComplete="off"
                 className="h-11 w-full rounded-md border-0 bg-input-bg pr-3 pl-9 text-sm text-input-text outline-none placeholder:text-foreground/70 focus-visible:ring-[3px] focus-visible:ring-ring/50 md:h-[34px]"
               />
-              <p className="sr-only" aria-live="polite">
-                {searching ? `${hits.length} Treffer` : ''}
-              </p>
             </div>
             {searching ? (
               hits.length === 0 ? (

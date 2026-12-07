@@ -16,6 +16,7 @@ import {
   SheetHeader,
   SheetTitle,
   toast,
+  useAnnouncement,
   useMeasuredCornerReservation,
 } from '@gruenerator/ui';
 import { AudioLines, ChevronDown, ChevronRight, History, SlidersHorizontal } from 'lucide-react';
@@ -84,6 +85,11 @@ const VoicePage = ({ embedded = false }: { embedded?: boolean }) => {
     axis: 'vertical',
   });
   const generate = useGenerateSpeech();
+  useAnnouncement(
+    generate.isPending ? 'Sprache wird erzeugt … das dauert einen Moment.' : '',
+    'polite'
+  );
+  useAnnouncement(generate.error ? generate.error.message : '', 'assertive');
 
   const def = VOICE_PRESETS[preset];
   const canSubmit = text.trim().length > 0 && !generate.isPending;
@@ -322,7 +328,7 @@ const VoicePage = ({ embedded = false }: { embedded?: boolean }) => {
           ref={submitBarRef}
           className="flex items-center justify-end gap-md max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-20 max-sm:flex-col-reverse max-sm:gap-xxs max-sm:border-t max-sm:border-grey-200 max-sm:bg-background-pure max-sm:px-md max-sm:pt-sm max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] dark:max-sm:border-grey-700"
         >
-          <p className="m-0 text-xs text-muted-foreground" aria-live="polite">
+          <p className="m-0 text-xs text-muted-foreground">
             {estimatedSeconds > 0
               ? `≈ ${formatAudioDuration(estimatedSeconds)} Min. Audio`
               : 'Dauer wird beim Eintippen geschätzt'}
@@ -339,15 +345,13 @@ const VoicePage = ({ embedded = false }: { embedded?: boolean }) => {
         </div>
 
         {generate.isPending ? (
-          <div role="status" aria-live="polite" className="flex items-center gap-sm text-sm">
+          <div className="flex items-center gap-sm text-sm">
             <Spinner />
             <span>Sprache wird erzeugt … das dauert einen Moment.</span>
           </div>
         ) : null}
         {generate.error ? (
-          <p role="alert" className="m-0 text-sm text-destructive">
-            {generate.error.message}
-          </p>
+          <p className="m-0 text-sm text-destructive">{generate.error.message}</p>
         ) : null}
         {result && playable && !generate.isPending ? (
           <VoiceResult

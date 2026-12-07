@@ -336,9 +336,7 @@ describe('VorlagenSection on a sharepic', () => {
       service: { composeSeite: vi.fn(async () => Promise.reject(new Error('x'))) },
     });
     await user.click(await seitenTile('Zwei Absätze'));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Die Seite ließ sich nicht einfügen.'
-    );
+    expect(await screen.findByText(/^Die Seite ließ sich nicht einfügen\./)).toBeInTheDocument();
     expect(deck.replaceDeck).not.toHaveBeenCalled();
   });
 

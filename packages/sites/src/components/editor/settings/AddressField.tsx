@@ -1,5 +1,5 @@
 import { cn } from '@gruenerator/shared/utils';
-import { Label } from '@gruenerator/ui';
+import { FieldError, Label, useAnnouncement } from '@gruenerator/ui';
 import { useEffect } from 'react';
 
 import { useHandleCheck, type HandleCheck } from '../../../hooks/useHandleCheck';
@@ -65,9 +65,12 @@ export function AddressField({
 
   const message = locked ? ADDRESS_LOCKED_MESSAGE : HANDLE_CHECK_MESSAGES[state];
   const messageId = `${id}-status`;
+  const errorId = `${id}-error`;
   const failed = !locked && (state === 'taken' || state === 'invalid' || state === 'reserved');
   // A free address shows as a green border; its message stays for screen readers only.
   const available = !locked && state === 'available';
+  // Progress and "frei" are announced politely; an error goes through FieldError.
+  useAnnouncement(!locked && !failed ? (message ?? '') : '');
 
   return (
     <div>
@@ -104,7 +107,7 @@ export function AddressField({
           autoCapitalize="none"
           autoComplete="off"
           spellCheck={false}
-          aria-describedby={messageId}
+          aria-describedby={failed ? errorId : messageId}
           aria-invalid={failed || undefined}
           className={cn(
             'flex-1 min-w-0 bg-transparent text-foreground placeholder:text-grey-400 border-none outline-none px-2',
@@ -112,17 +115,21 @@ export function AddressField({
           )}
         />
       </div>
-      <p
-        id={messageId}
-        role="status"
-        className={cn(
-          'mt-2 min-h-5 text-sm',
-          available && 'sr-only',
-          failed ? 'text-red-700 dark:text-red-400' : 'text-grey-600 dark:text-grey-400'
-        )}
-      >
-        {message}
-      </p>
+      {failed ? (
+        <FieldError id={errorId} className="mt-2 min-h-5 text-sm text-red-700 dark:text-red-400">
+          {message}
+        </FieldError>
+      ) : (
+        <p
+          id={messageId}
+          className={cn(
+            'mt-2 min-h-5 text-sm text-grey-600 dark:text-grey-400',
+            available && 'sr-only'
+          )}
+        >
+          {message}
+        </p>
+      )}
     </div>
   );
 }

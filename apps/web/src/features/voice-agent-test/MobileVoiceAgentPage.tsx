@@ -9,6 +9,7 @@ import {
   useVoiceState,
 } from '@assistant-ui/react';
 import { GrueneratorHomeIconLoading, VoiceOrb } from '@gruenerator/chat';
+import { useAnnouncement } from '@gruenerator/ui';
 import { type HostedVariant, TOOL_LABEL, type ToolCall } from '@gruenerator/voice/mistral';
 import { Mic, MicOff, Phone, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -98,6 +99,7 @@ function OrbWithGear({ tool }: { tool: ToolCall | null }) {
   const voice = useVoiceState();
   const { connect } = useVoiceControls();
   const idle = voice?.status.type !== 'running' && voice?.status.type !== 'starting';
+  useAnnouncement(tool ? `${TOOL_LABEL[tool.name] ?? 'Schlage nach'} …` : '', 'polite');
   return (
     <div className="flex flex-col items-center gap-2">
       <button
@@ -123,7 +125,7 @@ function OrbWithGear({ tool }: { tool: ToolCall | null }) {
           )}
         />
       </button>
-      <p aria-live="polite" className="min-h-5 text-sm text-foreground-muted">
+      <p className="min-h-5 text-sm text-foreground-muted">
         {tool
           ? `${TOOL_LABEL[tool.name] ?? 'Schlage nach'} …`
           : idle
@@ -205,6 +207,7 @@ function VoiceScreen({
   const voice = useVoiceState();
   const live = voice?.status.type === 'running' || voice?.status.type === 'starting';
   const shownError = error ?? (variant === 'notebook' ? lv.error : null);
+  useAnnouncement(shownError ?? '', 'assertive');
 
   return (
     <div className="flex h-dvh flex-col bg-background">
@@ -258,10 +261,7 @@ function VoiceScreen({
       <footer className="flex flex-col items-center gap-3 px-4 pt-2 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)]">
         <OrbWithGear tool={tool} />
         {shownError ? (
-          <p
-            role="alert"
-            className="rounded-xl bg-red-100 px-4 py-2 text-sm text-red-800 dark:bg-red-900/40 dark:text-red-200"
-          >
+          <p className="rounded-xl bg-red-100 px-4 py-2 text-sm text-red-800 dark:bg-red-900/40 dark:text-red-200">
             {shownError}
           </p>
         ) : null}

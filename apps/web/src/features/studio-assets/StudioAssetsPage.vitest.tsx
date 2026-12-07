@@ -326,7 +326,7 @@ describe('StudioAssetsPage follow-ups', () => {
 
     await user.click(screen.getByRole('button', { name: 'Mehr laden' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Kaputt.');
+    expect(await screen.findByText('Kaputt.')).toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'Sonnenblume' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Erneut versuchen' })).toBeEnabled();
   });
