@@ -75,8 +75,9 @@ describe('Prompt-Konsistenz: angeboten vs. verboten', () => {
   it('findet überhaupt Operationen — sonst prüft der Wächter nichts', () => {
     // Ohne diese Zeile wäre der Test grün, sobald sich das Prompt-Format ändert
     // und die Regex ins Leere greift.
+    // `disabled` darf leer sein (seit add_chart wieder läuft, ist es das);
+    // die Disjunktheit unten prüft dann nichts, schadet aber auch nicht.
     expect(offered.size).toBeGreaterThan(5);
-    expect(disabled.size).toBeGreaterThan(0);
   });
 
   it('bietet keine Operation an, die der Prompt selbst verbietet', () => {
