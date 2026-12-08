@@ -67,6 +67,43 @@ export function FriendsSection({
     },
   });
 
+  const setProactive = useMutation({
+    mutationFn: async (vars: { friendId: FriendId; proactive: boolean }) => {
+      const res = await getContractsClient().friends.settings({
+        params: { friendId: vars.friendId },
+        body: { proactive: vars.proactive },
+      });
+      if (res.status !== 200) throw new Error('friend settings failed');
+      return res.body;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: FRIENDS_KEY });
+    },
+    onError: () => {
+      Alert.alert('Nicht gespeichert', 'Bitte versuch es gleich noch einmal.');
+    },
+  });
+
+  /** „Meldet sich von selbst“ as a native dialog: the state, and the one action that changes it. */
+  const askProactive = (friendId: FriendId, title: string, summary: FriendSummary | null) => {
+    const proactive = summary?.proactive ?? true;
+    Alert.alert(
+      `${title} meldet sich von selbst`,
+      proactive
+        ? 'An: schreibt dir, wenn es einen Anlass gibt.'
+        : summary?.pausedReason === 'failures'
+          ? 'Pausiert: das Nachsehen ist mehrmals fehlgeschlagen.'
+          : 'Aus: antwortet nur, wenn du schreibst.',
+      [
+        { text: 'Abbrechen', style: 'cancel' },
+        {
+          text: proactive ? 'Ausschalten' : 'Wieder einschalten',
+          onPress: () => setProactive.mutate({ friendId, proactive: !proactive }),
+        },
+      ]
+    );
+  };
+
   if (!friends.data) return null;
 
   const byId = new Map(friends.data.map((f) => [f.id, f]));
@@ -75,25 +112,49 @@ export function FriendsSection({
     <View accessibilityLabel="Friends" style={styles.section}>
       <Text style={[styles.heading, { color: theme.textSecondary }]}>Friends</Text>
       {FRIENDS.map((friend) => {
-        const unread = byId.get(friend.id)?.unread ?? false;
+        const summary = byId.get(friend.id) ?? null;
+        const unread = summary?.unread ?? false;
+        const paused =
+          summary?.proactive === false
+            ? summary.pausedReason === 'failures'
+              ? 'gestört'
+              : 'still'
+            : null;
+        const label = [friend.title, paused, unread ? 'neue Nachricht' : null]
+          .filter(Boolean)
+          .join(', ');
         return (
-          <Pressable
-            key={friend.id}
-            onPress={() => open.mutate(friend.id)}
-            disabled={open.isPending}
-            accessibilityRole="button"
-            accessibilityLabel={unread ? `${friend.title}, neue Nachricht` : friend.title}
-            style={({ pressed }) => [
-              styles.row,
-              { backgroundColor: pressed ? theme.surface : 'transparent' },
-            ]}
-          >
-            <Ionicons name="megaphone-outline" size={20} color={theme.text} />
-            <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
-              {friend.title}
-            </Text>
-            {unread && <View style={[styles.dot, { backgroundColor: colors.primary[500] }]} />}
-          </Pressable>
+          <View key={friend.id} style={styles.rowWrap}>
+            <Pressable
+              onPress={() => open.mutate(friend.id)}
+              disabled={open.isPending}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+              style={({ pressed }) => [
+                styles.row,
+                { backgroundColor: pressed ? theme.surface : 'transparent' },
+              ]}
+            >
+              <Ionicons name="megaphone-outline" size={20} color={theme.text} />
+              <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
+                {friend.title}
+              </Text>
+              {paused && (
+                <Text style={[styles.paused, { color: theme.textSecondary }]}>{paused}</Text>
+              )}
+              {unread && <View style={[styles.dot, { backgroundColor: colors.primary[500] }]} />}
+            </Pressable>
+            <Pressable
+              onPress={() => askProactive(friend.id, friend.title, summary)}
+              disabled={setProactive.isPending}
+              accessibilityRole="button"
+              accessibilityLabel={`Einstellungen von ${friend.title}`}
+              hitSlop={4}
+              style={styles.settings}
+            >
+              <Ionicons name="ellipsis-horizontal" size={20} color={theme.textSecondary} />
+            </Pressable>
+          </View>
         );
       })}
       <View style={[styles.divider, { backgroundColor: theme.border }]} />
@@ -109,7 +170,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.small,
     paddingVertical: spacing.xsmall,
   },
+  rowWrap: { flexDirection: 'row', alignItems: 'center' },
   row: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.small,
@@ -117,6 +180,8 @@ const styles = StyleSheet.create({
     minHeight: 52,
     borderRadius: borderRadius.medium,
   },
+  paused: { ...chatType.chatLabel },
+  settings: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   title: { ...chatType.chatBody, flex: 1, fontFamily: BODY_FONT },
   dot: { width: 8, height: 8, borderRadius: 4 },
   divider: {
