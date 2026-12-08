@@ -3,7 +3,6 @@ import {
   type GroupEmailNotifications,
   type GroupPostCreatedResponse,
   type GroupShareComment,
-  type ProjectOverviewLayout,
   type ProjectSidebarCard,
   type ProjectView,
   type UpdateGroupInfoBody,
@@ -364,8 +363,8 @@ export const useSetGroupViewPrefs = (groupId: string) => {
       hiddenSidebarCards?: ProjectSidebarCard[];
       widgetOrder?: ProjectSidebarCard[];
       startView?: ProjectView | null;
-      overviewLayout?: ProjectOverviewLayout;
       showChatsTab?: boolean;
+      mainWidgets?: ProjectSidebarCard[];
     }) => {
       const res = await getContractsClient().groups.setGroupViewPrefs({
         params: { groupId },
@@ -388,10 +387,8 @@ export const useSetGroupViewPrefs = (groupId: string) => {
                   : {}),
                 ...(prefs.widgetOrder !== undefined ? { widget_order: prefs.widgetOrder } : {}),
                 ...(prefs.startView !== undefined ? { start_view: prefs.startView } : {}),
-                ...(prefs.overviewLayout !== undefined
-                  ? { overview_layout: prefs.overviewLayout }
-                  : {}),
                 ...(prefs.showChatsTab !== undefined ? { show_chats_tab: prefs.showChatsTab } : {}),
+                ...(prefs.mainWidgets !== undefined ? { main_widgets: prefs.mainWidgets } : {}),
               },
             }
           : old

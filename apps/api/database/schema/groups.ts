@@ -97,12 +97,13 @@ export const group_memberships = pgTable('group_memberships', {
   hidden_sidebar_cards: text('hidden_sidebar_cards')
     .array()
     .notNull()
-    .default(['mitglieder', 'cloud', 'aufgaben']),
+    .default(['mitglieder', 'cloud', 'aufgaben', 'chats']),
   widget_order: text('widget_order').array().notNull().default([]),
   start_view: text('start_view'),
-  // zz_20261209f_project_overview_layout.sql
-  overview_layout: text('overview_layout'),
+  // zz_20261209f_project_overview_layout.sql (nur noch show_chats_tab)
   show_chats_tab: boolean('show_chats_tab').notNull().default(false),
+  // zz_20261209i_drop_overview_layout.sql
+  main_widgets: text('main_widgets').array().notNull().default(['aktivitaet']),
 });
 
 export const group_join_requests = pgTable('group_join_requests', {

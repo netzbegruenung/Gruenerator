@@ -3,10 +3,12 @@ import {
   closestCenter,
   DndContext,
   type DragEndEvent,
+  type DragOverEvent,
   KeyboardSensor,
   MouseSensor,
   TouchSensor,
   type UniqueIdentifier,
+  useDroppable,
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
@@ -20,11 +22,15 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { type ProjectSidebarCard } from '@gruenerator/contracts';
 import { cn, Switch } from '@gruenerator/ui';
-import { type SyntheticEvent, useId } from 'react';
+import { type ReactNode, type SyntheticEvent, useId, useState } from 'react';
 import { type IconType } from 'react-icons';
 import {
   PiBookOpen,
+  PiArrowLineLeft,
+  PiArrowLineRight,
   PiBrain,
+  PiChatsCircle,
+  PiPulse,
   PiCaretDown,
   PiCaretUp,
   PiClockCounterClockwise,
@@ -56,6 +62,8 @@ const WIDGET_ICONS: Record<ProjectSidebarCard, IconType> = {
   cloud: PiCloud,
   links: PiLink,
   mitglieder: PiUsers,
+  aktivitaet: PiPulse,
+  chats: PiChatsCircle,
 };
 
 /** Eine Zeile, wozu das Widget da ist. */
@@ -70,6 +78,8 @@ const WIDGET_DESCRIPTIONS: Record<ProjectSidebarCard, string> = {
   cloud: 'Nextcloud oder Google Drive, bleibt aktuell',
   links: 'Wichtige Links für alle im Projekt',
   mitglieder: 'Wer im Projekt ist',
+  aktivitaet: 'Was zuletzt im Projekt passiert ist',
+  chats: 'Die letzten Chats im Projekt',
 };
 
 interface ProjectWidgetsPaneProps extends ProjectWidgetLayout {
@@ -78,7 +88,10 @@ interface ProjectWidgetsPaneProps extends ProjectWidgetLayout {
   onReset: (() => void) | null;
 }
 
-const label = (id: UniqueIdentifier) => PROJECT_SIDEBAR_CARD_LABELS[id as ProjectSidebarCard] ?? '';
+const label = (id: UniqueIdentifier) =>
+  id === 'main' || id === 'side'
+    ? { main: 'Hauptbereich', side: 'Seitenleiste' }[id]
+    : (PROJECT_SIDEBAR_CARD_LABELS[id as ProjectSidebarCard] ?? '');
 
 // dnd-kit spricht von Haus aus Englisch.
 const announcements: Announcements = {
@@ -91,45 +104,103 @@ const announcements: Announcements = {
 };
 const screenReaderInstructions = {
   draggable:
-    'Leertaste nimmt das Widget auf. Pfeiltasten verschieben es. Leertaste legt es ab, Escape bricht ab.',
+    'Leertaste nimmt das Widget auf. Pfeiltasten verschieben es, auch in die andere Liste. Leertaste legt es ab, Escape bricht ab.',
 };
 
+type Column = 'main' | 'side';
+const COLUMN_TITLES: Record<Column, string> = { main: 'Hauptbereich', side: 'Seitenleiste' };
+const isColumn = (id: UniqueIdentifier): id is Column => id === 'main' || id === 'side';
+
 /**
- * Einstellungen „Widgets": alle Widgets des Projekts in ihrer Reihenfolge, je
- * mit Schalter fürs Anzeigen. Ziehen sortiert; die Pfeile tun dasselbe ohne
- * Ziehen (WCAG 2.5.7). Anweisungen, Kontext und Rezepte stehen fest und
- * tauchen hier nicht auf.
+ * Einstellungen „Widgets": zwei Listen, Hauptbereich (breit, links) und
+ * Seitenleiste (rechts), je in ihrer Reihenfolge und mit Schalter fürs
+ * Anzeigen. Ziehen sortiert und verschiebt zwischen den Listen; Pfeile und
+ * Spaltenknopf tun dasselbe ohne Ziehen (WCAG 2.5.7). Gespeichert wird beim
+ * Ablegen, nicht bei jedem Zwischenstand.
+ * Anweisungen, Kontext und Rezepte stehen fest und tauchen hier nicht auf.
  */
-export function ProjectWidgetsPane({ order, hidden, onChange, onReset }: ProjectWidgetsPaneProps) {
+export function ProjectWidgetsPane({
+  main,
+  side,
+  hidden,
+  onChange,
+  onReset,
+}: ProjectWidgetsPaneProps) {
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
+  const saved: Record<Column, ProjectSidebarCard[]> = { main, side };
+  // Während des Ziehens die lokale Fassung, sonst die gespeicherte.
+  const [dragging, setDragging] = useState<Record<Column, ProjectSidebarCard[]> | null>(null);
+  const columns = dragging ?? saved;
+  const columnOf = (cols: Record<Column, ProjectSidebarCard[]>, id: UniqueIdentifier) =>
+    isColumn(id)
+      ? id
+      : cols.main.includes(id as ProjectSidebarCard)
+        ? 'main'
+        : cols.side.includes(id as ProjectSidebarCard)
+          ? 'side'
+          : null;
 
-  const reorder = (from: number, to: number) => {
-    if (to < 0 || to >= order.length || from === to) return;
-    onChange({ order: arrayMove(order, from, to), hidden });
+  const update = (next: Partial<ProjectWidgetLayout>) => onChange({ main, side, hidden, ...next });
+  const reorder = (column: Column, from: number, to: number) => {
+    const list = saved[column];
+    if (to < 0 || to >= list.length || from === to) return;
+    update({ [column]: arrayMove(list, from, to) });
   };
   const toggle = (card: ProjectSidebarCard, show: boolean) =>
-    onChange({
-      order,
-      hidden: show ? hidden.filter((c) => c !== card) : [...hidden, card],
-    });
-  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    update({ hidden: show ? hidden.filter((c) => c !== card) : [...hidden, card] });
+  const switchColumn = (card: ProjectSidebarCard) =>
+    main.includes(card)
+      ? update({ main: main.filter((c) => c !== card), side: [...side, card] })
+      : update({ main: [...main, card], side: side.filter((c) => c !== card) });
+
+  // Über die andere Liste gezogen: das Widget wechselt schon beim Ziehen hinüber.
+  const onDragOver = ({ active, over }: DragOverEvent) => {
     if (!over) return;
-    reorder(
-      order.indexOf(active.id as ProjectSidebarCard),
-      order.indexOf(over.id as ProjectSidebarCard)
-    );
+    setDragging((prev) => {
+      const cols = prev ?? saved;
+      const from = columnOf(cols, active.id);
+      const to = columnOf(cols, over.id);
+      if (!from || !to || from === to) return prev;
+      const card = active.id as ProjectSidebarCard;
+      const target = cols[to];
+      const at = isColumn(over.id) ? target.length : target.indexOf(over.id as ProjectSidebarCard);
+      return {
+        ...cols,
+        [from]: cols[from].filter((c) => c !== card),
+        [to]: [...target.slice(0, at), card, ...target.slice(at)],
+      };
+    });
   };
-  const hiddenAi = order.some((c) => hidden.includes(c) && AI_CONTEXT_CARDS.has(c));
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    const cols = dragging ?? saved;
+    setDragging(null);
+    if (!over) return;
+    const column = columnOf(cols, active.id);
+    let next = cols;
+    if (column && !isColumn(over.id) && column === columnOf(cols, over.id)) {
+      const list = cols[column];
+      const from = list.indexOf(active.id as ProjectSidebarCard);
+      const to = list.indexOf(over.id as ProjectSidebarCard);
+      if (from !== to) next = { ...cols, [column]: arrayMove(list, from, to) };
+    }
+    if (next.main.join() !== main.join() || next.side.join() !== side.join()) {
+      update({ main: next.main, side: next.side });
+    }
+  };
+  const hiddenAi = [...main, ...side]
+    .filter((c) => hidden.includes(c) && AI_CONTEXT_CARDS.has(c))
+    .map((c) => PROJECT_SIDEBAR_CARD_LABELS[c]);
 
   return (
-    <div className="flex flex-col">
-      <div className="flex flex-wrap items-center gap-x-md gap-y-xs pb-[11px] text-[13.5px] text-muted-foreground">
+    <div className="flex flex-col gap-md">
+      <div className="flex flex-wrap items-center gap-x-md gap-y-xs text-[13.5px] text-muted-foreground">
         <span className="min-w-0 flex-1">
-          Was in der Übersicht unter Anweisungen, Kontext und Rezepten steht. Ziehen sortiert.
+          Der Hauptbereich steht breit unter dem Chat, die Seitenleiste rechts unter Anweisungen,
+          Kontext und Rezepten. Ziehen sortiert.
         </span>
         {onReset && (
           <button
@@ -145,31 +216,66 @@ export function ProjectWidgetsPane({ order, hidden, onChange, onReset }: Project
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
+        onDragStart={() => setDragging(saved)}
+        onDragOver={onDragOver}
         onDragEnd={onDragEnd}
+        onDragCancel={() => setDragging(null)}
         accessibility={{ announcements, screenReaderInstructions }}
       >
-        <SortableContext items={order} strategy={verticalListSortingStrategy}>
-          <ul className="m-0 flex list-none flex-col p-0">
-            {order.map((card, i) => (
-              <WidgetRow
-                key={card}
-                card={card}
-                shown={!hidden.includes(card)}
-                onToggle={toggle}
-                onUp={i > 0 ? () => reorder(i, i - 1) : null}
-                onDown={i < order.length - 1 ? () => reorder(i, i + 1) : null}
-              />
-            ))}
-          </ul>
-        </SortableContext>
+        {(['main', 'side'] as const).map((column) => (
+          <section key={column} aria-label={COLUMN_TITLES[column]} className="flex flex-col">
+            <h3 className="m-0 pb-1 text-[13px] font-bold text-muted-foreground">
+              {COLUMN_TITLES[column]}
+            </h3>
+            <SortableContext items={columns[column]} strategy={verticalListSortingStrategy}>
+              <DropList column={column}>
+                {columns[column].map((card, i) => (
+                  <WidgetRow
+                    key={card}
+                    card={card}
+                    column={column}
+                    shown={!hidden.includes(card)}
+                    onToggle={toggle}
+                    onSwitchColumn={switchColumn}
+                    onUp={i > 0 ? () => reorder(column, i, i - 1) : null}
+                    onDown={i < columns[column].length - 1 ? () => reorder(column, i, i + 1) : null}
+                  />
+                ))}
+                {columns[column].length === 0 && (
+                  <li className="border-t border-grey-200 py-[11px] text-[13.5px] text-muted-foreground dark:border-grey-700">
+                    Hierher ziehen.
+                  </li>
+                )}
+              </DropList>
+            </SortableContext>
+          </section>
+        ))}
       </DndContext>
 
-      {hiddenAi && (
+      {hiddenAi.length > 0 && (
         <p className="m-0 border-t border-grey-200 pt-[11px] text-[13px] text-muted-foreground dark:border-grey-700">
-          Gedächtnis und Wiederkehrend wirken in Chats weiter, auch wenn sie ausgeblendet sind.
+          {hiddenAi.join(' und ')} {hiddenAi.length > 1 ? 'wirken' : 'wirkt'} in Chats weiter, auch
+          wenn {hiddenAi.length > 1 ? 'sie ausgeblendet sind' : 'es ausgeblendet ist'}.
         </p>
       )}
     </div>
+  );
+}
+
+/** Eine Liste als Ablageziel — auch leer, damit man etwas hineinziehen kann. */
+function DropList({ column, children }: { column: Column; children: ReactNode }) {
+  const { setNodeRef, isOver, active } = useDroppable({ id: column });
+  return (
+    <ul
+      ref={setNodeRef}
+      className={cn(
+        '-mx-2 m-0 flex min-h-[48px] list-none flex-col rounded-[12px] px-2 outline-2 transition-[outline-color]',
+        active ? 'outline-dashed outline-grey-300 dark:outline-grey-600' : 'outline-transparent',
+        isOver && 'outline-solid outline-primary-400 dark:outline-primary-600'
+      )}
+    >
+      {children}
+    </ul>
   );
 }
 
@@ -183,14 +289,18 @@ const ARROW =
 
 function WidgetRow({
   card,
+  column,
   shown,
   onToggle,
+  onSwitchColumn,
   onUp,
   onDown,
 }: {
   card: ProjectSidebarCard;
+  column: Column;
   shown: boolean;
   onToggle: (card: ProjectSidebarCard, show: boolean) => void;
+  onSwitchColumn: (card: ProjectSidebarCard) => void;
   onUp: (() => void) | null;
   onDown: (() => void) | null;
 }) {
@@ -268,6 +378,17 @@ function WidgetRow({
           className={ARROW}
         >
           <PiCaretDown aria-hidden />
+        </button>
+        <button
+          type="button"
+          onClick={() => onSwitchColumn(card)}
+          aria-label={
+            column === 'main' ? `${name} in die Seitenleiste` : `${name} in den Hauptbereich`
+          }
+          title={column === 'main' ? 'In die Seitenleiste' : 'In den Hauptbereich'}
+          className={ARROW}
+        >
+          {column === 'main' ? <PiArrowLineRight aria-hidden /> : <PiArrowLineLeft aria-hidden />}
         </button>
       </span>
       <Switch id={switchId} checked={shown} onCheckedChange={(v) => onToggle(card, v)} />

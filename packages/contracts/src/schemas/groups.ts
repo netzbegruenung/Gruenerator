@@ -254,8 +254,13 @@ export const projectSidebarCardSchema = z.enum([
   'cloud',
   'links',
   'mitglieder',
+  // Added 2026-12 (additive, F0): activity feed and recent chats as widgets.
+  'aktivitaet',
+  'chats',
 ]);
 export type ProjectSidebarCard = z.infer<typeof projectSidebarCardSchema>;
+/** Widgets in the overview's wide main column by default; the rest sit in the sidebar. */
+export const DEFAULT_MAIN_WIDGETS: readonly ProjectSidebarCard[] = ['aktivitaet'];
 /**
  * Hidden until a member shows them: the member list is one click away in the
  * project menu; cloud sources and the board are niche. Mirrors the column
@@ -265,11 +270,8 @@ export const DEFAULT_HIDDEN_SIDEBAR_CARDS: readonly ProjectSidebarCard[] = [
   'mitglieder',
   'cloud',
   'aufgaben',
+  'chats',
 ];
-
-// Wie die Übersicht eines Projekts aufgebaut ist; null in der DB = 'karten'.
-export const projectOverviewLayoutSchema = z.enum(['karten', 'zeitleiste']);
-export type ProjectOverviewLayout = z.infer<typeof projectOverviewLayoutSchema>;
 
 export const projectViewSchema = z.enum([
   'uebersicht',
@@ -296,8 +298,8 @@ export const groupMembershipSchema = z.object({
   widget_order: z.array(z.string()).default([]),
   start_view: z.string().nullish(),
   // Read tolerantly as a string, like start_view; null = 'karten'.
-  overview_layout: z.string().nullish(),
   show_chats_tab: z.boolean().default(false),
+  main_widgets: z.array(z.string()).optional(),
 });
 export type GroupMembershipDto = z.infer<typeof groupMembershipSchema>;
 
@@ -410,8 +412,8 @@ export const setGroupViewPrefsBodySchema = z.object({
     .optional(),
   // null resets to the default view; absent leaves it alone.
   startView: projectViewSchema.nullish(),
-  overviewLayout: projectOverviewLayoutSchema.optional(),
   showChatsTab: z.boolean().optional(),
+  mainWidgets: z.array(projectSidebarCardSchema).max(20).optional(),
 });
 export type SetGroupViewPrefsBody = z.infer<typeof setGroupViewPrefsBodySchema>;
 
@@ -499,8 +501,8 @@ export const groupViewPrefsResponseSchema = z.object({
   hidden_sidebar_cards: z.array(z.string()),
   widget_order: z.array(z.string()),
   start_view: z.string().nullable(),
-  overview_layout: z.string().nullable(),
   show_chats_tab: z.boolean(),
+  main_widgets: z.array(z.string()),
 });
 
 // ── Content sharing (migrated from the legacy groupContent.ts routes) ──────────

@@ -1,12 +1,16 @@
-import { DEFAULT_HIDDEN_SIDEBAR_CARDS, type ProjectSidebarCard } from '@gruenerator/contracts';
-import { useCallback, useMemo } from 'react';
+import {
+  DEFAULT_HIDDEN_SIDEBAR_CARDS,
+  DEFAULT_MAIN_WIDGETS,
+  type ProjectSidebarCard,
+} from '@gruenerator/contracts';
+import { useCallback } from 'react';
 
 import { useSetGroupViewPrefs } from '../../../hooks/useGroups';
 
 import {
   isWidgetLayoutCustomized,
-  orderWidgets,
   type ProjectWidgetLayout,
+  splitWidgetLayout,
   widgetLayoutPrefs,
 } from './widgetLayout';
 
@@ -17,19 +21,22 @@ interface WidgetLayoutInput {
   /** Gespeichert je Person; ohne Mitgliedschaft gilt der Standard neuer Mitglieder. */
   savedHidden: readonly string[] | undefined;
   savedOrder: readonly string[] | undefined;
+  savedMain: readonly string[] | undefined;
   onErrorMessage: ((msg: string) => void) | undefined;
 }
 
-/** Welche Widgets eine Person sieht, in ihrer Reihenfolge — und wie sie das ändert. */
+/** Welche Widgets eine Person wo sieht, in ihrer Reihenfolge — und wie sie das ändert. */
 export function useProjectWidgetLayout({
   groupId,
   available,
   savedHidden,
   savedOrder,
+  savedMain,
   onErrorMessage,
 }: WidgetLayoutInput) {
   const hidden = savedHidden ?? DEFAULT_HIDDEN_SIDEBAR_CARDS;
-  const order = useMemo(() => savedOrder ?? [], [savedOrder]);
+  const order = savedOrder ?? [];
+  const main = savedMain ?? DEFAULT_MAIN_WIDGETS;
   const setViewPrefs = useSetGroupViewPrefs(groupId);
   const failed = useCallback(
     (err: Error) =>
@@ -37,19 +44,28 @@ export function useProjectWidgetLayout({
     [onErrorMessage]
   );
 
-  const ordered = orderWidgets(available, order);
-  const visibleCards = ordered.filter((c) => !hidden.includes(c));
-  const hiddenCards = ordered.filter((c) => hidden.includes(c));
+  const layout = splitWidgetLayout(available, { order, hidden, main });
+  const shown = (c: ProjectSidebarCard) => !layout.hidden.includes(c);
 
-  const save = (layout: ProjectWidgetLayout) =>
-    setViewPrefs.mutate(widgetLayoutPrefs(layout, hidden, available), { onError: failed });
-  const reset = isWidgetLayoutCustomized(order, hidden)
+  const save = (next: ProjectWidgetLayout) =>
+    setViewPrefs.mutate(widgetLayoutPrefs(next, hidden, available), { onError: failed });
+  const reset = isWidgetLayoutCustomized(order, hidden, main)
     ? () =>
         setViewPrefs.mutate(
-          { widgetOrder: [], hiddenSidebarCards: [...DEFAULT_HIDDEN_SIDEBAR_CARDS] },
+          {
+            widgetOrder: [],
+            mainWidgets: [...DEFAULT_MAIN_WIDGETS],
+            hiddenSidebarCards: [...DEFAULT_HIDDEN_SIDEBAR_CARDS],
+          },
           { onError: failed }
         )
     : null;
 
-  return { visibleCards, orderedCards: ordered, hiddenCards, save, reset };
+  return {
+    layout,
+    mainCards: layout.main.filter(shown),
+    sideCards: layout.side.filter(shown),
+    save,
+    reset,
+  };
 }

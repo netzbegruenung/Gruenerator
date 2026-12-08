@@ -61,11 +61,6 @@ export interface GroupFeedCardProps {
   actions: ShareActions | null;
   /** In der Austausch-Liste: die Karte ist die aufgeklappte Zeile; null = keine Zeile, nichts einzuklappen. */
   onCollapse?: (() => void) | null;
-  /**
-   * Übersicht „Zuletzt im Projekt": ein geteilter Inhalt als eine Zeile mit
-   * kleinem Vorschaubild statt der großen Vorschau. Beiträge bleiben, wie sie sind.
-   */
-  compact?: boolean;
 }
 
 const BOARD_CELLS = [1, 1, 1, 1, 1, 0, 1].map((filled, i) => ({ id: `c${i}`, filled: !!filled }));
@@ -184,36 +179,6 @@ export function FeedPreview({
   );
 }
 
-/** Die kleine Vorschau: Bild oder Art-Symbol, daneben Titel und eine Zeile Auszug. */
-function CompactPreview({ item, href }: { item: GroupFeedItem; href: string | null }) {
-  const Icon = FEED_KIND_ICONS[item.kind];
-  const body = (
-    <>
-      <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-[12px] bg-background-alt text-primary-600 dark:text-primary-400">
-        {item.thumbnailUrl ? (
-          <img src={item.thumbnailUrl} alt="" loading="lazy" className="size-full object-cover" />
-        ) : (
-          <Icon aria-hidden className="size-6" />
-        )}
-      </span>
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="truncate text-[15px] font-semibold text-foreground">{item.title}</span>
-        {item.excerpt && (
-          <span className="line-clamp-1 text-[13.5px] text-muted-foreground">{item.excerpt}</span>
-        )}
-      </span>
-    </>
-  );
-  const cls = 'mx-md mt-sm flex items-center gap-sm rounded-[14px] no-underline';
-  return href ? (
-    <Link to={href} className={cn(cls, 'hover:bg-background-alt')}>
-      {body}
-    </Link>
-  ) : (
-    <div className={cls}>{body}</div>
-  );
-}
-
 export function GroupFeedCard({
   item,
   groupId,
@@ -226,7 +191,6 @@ export function GroupFeedCard({
   isCloning,
   actions,
   onCollapse = null,
-  compact = false,
 }: GroupFeedCardProps) {
   const [open, setOpen] = useState(defaultOpen);
   const [editing, setEditing] = useState(false);
@@ -365,8 +329,7 @@ export function GroupFeedCard({
         </p>
       )}
 
-      {!post && compact && <CompactPreview item={item} href={href} />}
-      {!post && !compact && (
+      {!post && (
         <div className="mx-md mt-md">
           {href ? (
             <Link to={href} tabIndex={-1} aria-hidden className="block">
@@ -383,7 +346,7 @@ export function GroupFeedCard({
       )}
 
       <footer className="flex items-center justify-between gap-sm px-md py-sm">
-        {post || compact ? (
+        {post ? (
           <span />
         ) : (
           <h3 className="m-0 min-w-0 truncate text-[17px] font-semibold">{item.title}</h3>

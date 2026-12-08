@@ -263,11 +263,11 @@ CREATE TABLE IF NOT EXISTS group_memberships (
     notifications_muted BOOLEAN NOT NULL DEFAULT FALSE,
     email_notifications TEXT NOT NULL DEFAULT 'mentions' CHECK (email_notifications IN ('all', 'mentions', 'none')),
     last_seen_at TIMESTAMPTZ,
-    hidden_sidebar_cards TEXT[] NOT NULL DEFAULT '{mitglieder,cloud,aufgaben}',
+    hidden_sidebar_cards TEXT[] NOT NULL DEFAULT '{mitglieder,cloud,aufgaben,chats}',
     widget_order TEXT[] NOT NULL DEFAULT '{}',
     start_view TEXT,
-    overview_layout TEXT,
     show_chats_tab BOOLEAN NOT NULL DEFAULT FALSE,
+    main_widgets TEXT[] NOT NULL DEFAULT '{aktivitaet}',
     UNIQUE(group_id, user_id)
 );
 
