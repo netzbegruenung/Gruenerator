@@ -23,6 +23,7 @@ import {
   Alert,
   Keyboard,
   useColorScheme,
+  useWindowDimensions,
 } from 'react-native';
 
 import { useContentColumn } from '../../hooks/useLayout';
@@ -423,6 +424,7 @@ function ComposerBody({
   const resolvedTheme = useTheme();
   const theme = props.theme ?? resolvedTheme;
   const variant = props.variant ?? 'card';
+  const { fontScale } = useWindowDimensions();
   const isBar = variant === 'bar';
   const enterSubmits = props.submitOnEnter ?? isBar;
   const iconSize = composerIconSize(variant);
@@ -602,7 +604,7 @@ function ComposerBody({
           <TextInput
             ref={inputRef}
             testID={props.testIDPrefix ? `${props.testIDPrefix}-input` : undefined}
-            style={[composerInputStyle(variant), { color: theme.text }]}
+            style={[composerInputStyle(variant, fontScale), { color: theme.text }]}
             placeholder={props.placeholder ?? 'Nachricht eingeben...'}
             placeholderTextColor={theme.textSecondary}
             {...(props.accentColor && {

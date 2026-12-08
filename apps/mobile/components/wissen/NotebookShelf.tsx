@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { memo, useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 
 import { getLandesverbandPhoto } from '../../config/landesverbandPhotos';
@@ -17,7 +17,7 @@ import {
   type ShelfCollection,
   type ShelfEntry,
 } from './useNotebookShelves';
-import { CARD_GAP } from './WissenLayout';
+import { CARD_GAP, shelfTileWidth } from './WissenLayout';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -96,6 +96,7 @@ const ShelfTile = memo(function ShelfTile({
   onCreate: () => void;
 }) {
   const c = useDashboardColors();
+  const { fontScale } = useWindowDimensions();
   const style = [
     styles.tile,
     { backgroundColor: c.mgTint },
@@ -112,7 +113,7 @@ const ShelfTile = memo(function ShelfTile({
     <PressableCard
       onPress={onPress}
       style={style}
-      containerStyle={styles.tileSlot}
+      containerStyle={[styles.tileSlot, shelfTileWidth(fontScale)]}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={shelf.kind === 'group' ? { expanded: isOpen } : undefined}
@@ -133,6 +134,7 @@ const EntryCard = memo(function EntryCard({
   onOwnActions: (collection: ShelfCollection) => void;
 }) {
   const c = useDashboardColors();
+  const { fontScale } = useWindowDimensions();
   const { id, title, meta } = describeEntry(entry);
   return (
     <PressableCard
@@ -142,7 +144,7 @@ const EntryCard = memo(function EntryCard({
       accessibilityLabel={`${title}, ${meta}`}
       accessibilityHint={entry.kind === 'own' ? 'Lange drücken für Teilen und Löschen' : undefined}
       style={[styles.tile, { backgroundColor: c.mgTint }]}
-      containerStyle={styles.tileSlot}
+      containerStyle={[styles.tileSlot, shelfTileWidth(fontScale)]}
     >
       <TileText title={title} meta={meta} titleSize={15} />
     </PressableCard>
@@ -308,6 +310,9 @@ const styles = StyleSheet.create({
   header: {
     minHeight: 44,
     flexDirection: 'row',
+    // At the largest text sizes „Neues erstellen“ goes under the heading instead of
+    // being pushed off the right edge (#6271).
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingTop: 10,
@@ -317,8 +322,8 @@ const styles = StyleSheet.create({
   createText: { fontFamily: BODY_FONT, fontSize: 15, fontWeight: '700' },
   browser: { gap: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: CARD_GAP },
-  // Zwei Spalten in Handybreite; eine einzelne Kachel bleibt halb breit, wie im Web.
-  tileSlot: { flexBasis: '45%', flexGrow: 1, maxWidth: '50%' },
+  // Breite nach Schriftgröße: `shelfTileWidth`.
+  tileSlot: { flexGrow: 1 },
   tile: {
     minHeight: 84,
     justifyContent: 'flex-end',
