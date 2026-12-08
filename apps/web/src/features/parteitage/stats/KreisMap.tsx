@@ -105,7 +105,7 @@ export function KreisMap({ counts, selected, onSelect }: Props) {
           type="button"
           aria-pressed={asTable}
           onClick={() => setAsTable((v) => !v)}
-          className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-2 text-sm font-medium text-primary-600 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-primary-300"
+          className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-2 text-sm font-medium text-primary-600 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring dark:text-primary-300"
         >
           <HiOutlineTableCells aria-hidden="true" />
           {asTable ? 'Als Karte zeigen' : 'Als Tabelle zeigen'}

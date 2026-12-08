@@ -444,7 +444,7 @@ const SettingsDialog = () => {
                 placeholder="Suchen"
                 aria-label="Einstellungen durchsuchen"
                 autoComplete="off"
-                className="h-11 w-full rounded-md border-0 bg-input-bg pr-3 pl-9 text-sm text-input-text outline-none placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 md:h-[34px]"
+                className="h-11 w-full rounded-md border-0 bg-input-bg pr-3 pl-9 text-sm text-input-text outline-none placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring md:h-[34px]"
               />
             </div>
             {searching ? (

@@ -66,7 +66,7 @@ export function IconPicker({ value, onChange, backgroundColor, compact }: IconPi
             type="button"
             title="Icon ändern"
             aria-label="Icon ändern"
-            className="rounded-full transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="rounded-full transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <AgentAvatar iconKey={value} backgroundColor={backgroundColor} size="md" />
           </button>
