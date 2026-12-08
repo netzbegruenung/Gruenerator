@@ -9,6 +9,8 @@
 import { videoProjectsContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
+import { CREATE_IN_GROUP_FORBIDDEN, createInGroup } from '../../services/groups/createInGroup.js';
+import { GroupShareForbiddenError } from '../../services/groups/groupShareWriter.js';
 import {
   createVideoProject,
   deleteVideoProject,
@@ -39,9 +41,27 @@ export const videoProjectsContractRouter = s.router(videoProjectsContract, {
 
   create: async (args) => {
     try {
-      const result = await createVideoProject(getAuthedUser(args.req).id, args.body);
-      return { status: 201 as const, body: result };
+      const userId = getAuthedUser(args.req).id;
+      const { group_id: groupId, ...input } = args.body;
+      const result = groupId
+        ? await createInGroup({
+            userId,
+            groupId,
+            insert: async (query) => {
+              const created = await createVideoProject(userId, input, query);
+              // createInGroup wants the document id at the top level.
+              return { ...created, id: created.project.id };
+            },
+          })
+        : await createVideoProject(userId, input);
+      return {
+        status: 201 as const,
+        body: { project: result.project, created: result.created },
+      };
     } catch (error) {
+      if (error instanceof GroupShareForbiddenError) {
+        return { status: 403 as const, body: { error: CREATE_IN_GROUP_FORBIDDEN } };
+      }
       log.error('[videoProjects.create] Error:', error as Error);
       return { status: 500 as const, body: { error: 'Failed to create video project' } };
     }

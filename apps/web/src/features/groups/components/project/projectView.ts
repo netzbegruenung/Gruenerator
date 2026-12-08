@@ -1,5 +1,5 @@
 import { type ProjectView } from '@gruenerator/contracts';
-import { type GroupFeedItem } from '@gruenerator/shared/groups';
+import { type GroupFeedItem, projectAreaOf } from '@gruenerator/shared/groups';
 import { groupMentionsToPlain } from '@gruenerator/shared/utils';
 
 /** Reiter der Projektseite. */
@@ -9,7 +9,10 @@ export const PROJECT_TAB_LABELS: Record<ProjectTab, string> = {
   uebersicht: 'Übersicht',
   chats: 'Chats',
   austausch: 'Austausch',
+  // Kein Reiter mehr: der Kontext steht im Dialog am festen Widget; der Wert bleibt (F0).
   inhalte: 'Kontext',
+  office: 'Projektoffice',
+  studio: 'Projektstudio',
   aufgaben: 'Aufgaben',
   // Kein Reiter mehr, Widgets stehen in den Einstellungen; der Wert bleibt (F0).
   widgets: 'Widgets',
@@ -19,7 +22,8 @@ export interface ProjectTabFlags {
   /** Wer im Projekt Chats starten darf (nicht im System-Projekt, nicht archiviert). */
   showChats: boolean;
   showAustausch: boolean;
-  hasContents: boolean;
+  hasOffice: boolean;
+  hasStudio: boolean;
   hasBoard: boolean;
 }
 
@@ -28,7 +32,8 @@ export function visibleProjectViews(f: ProjectTabFlags): ProjectView[] {
   const views: ProjectView[] = ['uebersicht'];
   if (f.showChats) views.push('chats');
   if (f.showAustausch) views.push('austausch');
-  if (f.hasContents) views.push('inhalte');
+  if (f.hasOffice) views.push('office');
+  if (f.hasStudio) views.push('studio');
   if (f.hasBoard) views.push('aufgaben');
   return views;
 }
@@ -47,10 +52,19 @@ export function resolveProjectTab(
 ): ProjectTab {
   const isVisible = (v: string | null | undefined): v is ProjectView =>
     !!v && (visible as readonly string[]).includes(v);
-  if (isVisible(param)) return param;
+  // Der frühere Reiter „Kontext“ ist im Projektoffice aufgegangen (Wert bleibt F0).
+  const current = (v: string | null | undefined) => (v === 'inhalte' ? 'office' : v);
+  if (isVisible(current(param))) return current(param) as ProjectView;
   if (hasBeitragLink && visible.includes('austausch')) return 'austausch';
-  if (isVisible(startView)) return startView;
+  if (isVisible(current(startView))) return current(startView) as ProjectView;
   return 'uebersicht';
+}
+
+/** Welcher Reiter einen Eintrag zeigt; `null`, wo kein Reiter dafür da ist (Kontext, Rezepte). */
+export function tabOfItem(item: GroupFeedItem): ProjectTab | null {
+  if (item.kind === 'post') return 'austausch';
+  const area = projectAreaOf(item);
+  return area === 'office' || area === 'studio' ? area : null;
 }
 
 export interface NewSinceVisit {

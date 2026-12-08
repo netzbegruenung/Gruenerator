@@ -6,6 +6,7 @@ import {
   newSinceVisit,
   resolveProjectTab,
   summaryPrompt,
+  tabOfItem,
   visibleProjectViews,
 } from './projectView';
 
@@ -44,10 +45,11 @@ describe('visibleProjectViews', () => {
       visibleProjectViews({
         showChats: true,
         showAustausch: false,
-        hasContents: true,
+        hasOffice: true,
+        hasStudio: true,
         hasBoard: false,
       })
-    ).toEqual(['uebersicht', 'chats', 'inhalte']);
+    ).toEqual(['uebersicht', 'chats', 'office', 'studio']);
   });
 
   it('team with board: all tabs in the fixed order', () => {
@@ -55,10 +57,11 @@ describe('visibleProjectViews', () => {
       visibleProjectViews({
         showChats: true,
         showAustausch: true,
-        hasContents: true,
+        hasOffice: true,
+        hasStudio: true,
         hasBoard: true,
       })
-    ).toEqual(['uebersicht', 'chats', 'austausch', 'inhalte', 'aufgaben']);
+    ).toEqual(['uebersicht', 'chats', 'austausch', 'office', 'studio', 'aufgaben']);
   });
 });
 
@@ -73,10 +76,34 @@ describe('resolveProjectTab', () => {
     expect(resolveProjectTab(null, true, 'chats', visible)).toBe('austausch');
   });
 
+  it('the retired Kontext tab opens the Projektoffice, as link or as stored start view', () => {
+    const withOffice = ['uebersicht', 'office', 'studio'] as const;
+    expect(resolveProjectTab('inhalte', false, null, withOffice)).toBe('office');
+    expect(resolveProjectTab(null, false, 'inhalte', withOffice)).toBe('office');
+    expect(resolveProjectTab('inhalte', false, 'inhalte', visible)).toBe('uebersicht');
+  });
+
   it('falls back to the start view, then the overview', () => {
     expect(resolveProjectTab(null, false, 'chats', visible)).toBe('chats');
     expect(resolveProjectTab(null, false, 'aufgaben', visible)).toBe('uebersicht');
     expect(resolveProjectTab('mitglieder', false, null, visible)).toBe('uebersicht');
+  });
+});
+
+describe('tabOfItem', () => {
+  const at = '2026-12-08T10:00:00Z';
+  it('sends posts to the Austausch and creations to their tab', () => {
+    expect(tabOfItem(item('a', 'post', at))).toBe('austausch');
+    expect(tabOfItem(item('b', 'sheet', at))).toBe('office');
+    expect(tabOfItem(item('c', 'pdf', at))).toBe('office');
+    expect(tabOfItem(item('d', 'video', at))).toBe('studio');
+    expect(tabOfItem(item('e', 'sharepic', at))).toBe('studio');
+    expect(tabOfItem({ ...item('f', 'sharepic', at), format: 'slide-16-9' })).toBe('office');
+  });
+
+  it('has no tab for context and recipes', () => {
+    expect(tabOfItem(item('g', 'document', at))).toBeNull();
+    expect(tabOfItem(item('h', 'recipe', at))).toBeNull();
   });
 });
 

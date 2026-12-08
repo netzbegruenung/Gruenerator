@@ -3,6 +3,7 @@ import {
   type GroupFeedItem,
   canManageShare,
   hasAustauschContent,
+  projectAreaOf,
   useGroupTaskBoard,
   useSetGroupArchived,
   useUpdateGroupInfo,
@@ -11,6 +12,7 @@ import { StatusBanner } from '@gruenerator/ui';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { NEW_IN_OFFICE, NEW_IN_STUDIO, type NewInProjectKind } from '../../createInProject';
 import { type GroupAudience } from '../../hooks/useGroupRequests';
 import { useCloneCanvasTemplate, useGroupMembers, type GroupLink } from '../../hooks/useGroups';
 import { AddLinkDialog } from '../AddLinkDialog';
@@ -36,6 +38,7 @@ import { ProjectOverview } from './overview/ProjectOverview';
 import { ProjectTimeline } from './overview/ProjectTimeline';
 import { type ProjectContextValue, ProjectProvider } from './ProjectContext';
 import { ProjectHeader } from './ProjectHeader';
+import { ProjectNewButton } from './ProjectNewButton';
 import { ProjectTabs } from './ProjectTabs';
 import { visibleProjectViews } from './projectView';
 import { ProjectSettingsDialog } from './settings/ProjectSettingsDialog';
@@ -212,8 +215,18 @@ const ProjectPage = memo(
     // Beiträge gehören in den Austausch, Rezepte haben ein eigenes Widget;
     // „Inhalte" ist der Rest, Notebooks eingeschlossen.
     const recipeItems = useMemo(() => feedItems.filter((i) => i.kind === 'recipe'), [feedItems]);
+    // Kontext für Chats (Dateien, Texte, Vorlagen, Notebooks …); Gemeinsames Erstellen
+    // steht in den Reitern Projektoffice und Projektstudio.
     const fileItems = useMemo(
-      () => feedItems.filter((i) => i.kind !== 'post' && i.kind !== 'recipe'),
+      () => feedItems.filter((i) => projectAreaOf(i) === 'context'),
+      [feedItems]
+    );
+    const officeItems = useMemo(
+      () => feedItems.filter((i) => projectAreaOf(i) === 'office'),
+      [feedItems]
+    );
+    const studioItems = useMemo(
+      () => feedItems.filter((i) => projectAreaOf(i) === 'studio'),
       [feedItems]
     );
 
@@ -282,10 +295,19 @@ const ProjectPage = memo(
         visibleProjectViews({
           showChats: showChatsTab,
           showAustausch: hasAustauschTab,
-          hasContents: fileItems.length > 0 || (canShare && !isSystem),
+          hasOffice: officeItems.length > 0 || (canShare && !isSystem),
+          hasStudio: studioItems.length > 0 || (canShare && !isSystem),
           hasBoard,
         }),
-      [showChatsTab, hasAustauschTab, fileItems.length, canShare, isSystem, hasBoard]
+      [
+        showChatsTab,
+        hasAustauschTab,
+        officeItems.length,
+        studioItems.length,
+        canShare,
+        isSystem,
+        hasBoard,
+      ]
     );
     const { view, canGo, selectTab, goToTab, settingsSection, openSettings } = useProjectTab(
       visibleViews,
@@ -377,6 +399,11 @@ const ProjectPage = memo(
       },
       onError: (message: string) => onErrorMessage?.(message),
     };
+
+    const newAction = (kinds: readonly NewInProjectKind[]) =>
+      canShare && !isSystem ? (
+        <ProjectNewButton groupId={groupId} kinds={kinds} onError={(m) => onErrorMessage?.(m)} />
+      ) : null;
 
     const widgetData: Omit<ProjectWidgetData, 'activity'> = {
       recipeItems,
@@ -539,10 +566,19 @@ const ProjectPage = memo(
           pane={({ onDiscuss }) =>
             view === 'chats' ? (
               composer('open')
-            ) : view === 'inhalte' ? (
+            ) : view === 'office' ? (
               <ProjectContentsPane
-                items={fileItems}
-                emptyText="Dateien und Docs, die Chats hier nutzen."
+                label="Projektoffice"
+                items={officeItems}
+                emptyText="Hier schreiben, rechnen und planen alle im Projekt gemeinsam: Docs, Sheets, Präsentationen und Boards."
+                action={newAction(NEW_IN_OFFICE)}
+              />
+            ) : view === 'studio' ? (
+              <ProjectContentsPane
+                label="Projektstudio"
+                items={studioItems}
+                emptyText="Hier gestalten alle im Projekt gemeinsam: Sharepics und Videos."
+                action={newAction(NEW_IN_STUDIO)}
               />
             ) : view === 'aufgaben' ? (
               <ProjectBoardTasksCard
@@ -647,7 +683,12 @@ const ProjectPage = memo(
           actions={shareActions}
           addMenu={
             canShare && !isSystem ? (
-              <ProjectAddMenu {...addMenuProps} compact onPickExisting={addExisting.openDialog} />
+              <ProjectAddMenu
+                {...addMenuProps}
+                compact
+                newKinds={[]}
+                onPickExisting={addExisting.openDialog}
+              />
             ) : null
           }
         />
