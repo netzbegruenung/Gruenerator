@@ -216,7 +216,7 @@ const ProjectPage = memo(
     // „Inhalte" ist der Rest, Notebooks eingeschlossen.
     const recipeItems = useMemo(() => feedItems.filter((i) => i.kind === 'recipe'), [feedItems]);
     // Kontext für Chats (Dateien, Texte, Vorlagen, Notebooks …); Gemeinsames Erstellen
-    // steht in den Reitern Projektoffice und Projektstudio.
+    // steht in den Reitern Office und Studio.
     const fileItems = useMemo(
       () => feedItems.filter((i) => projectAreaOf(i) === 'context'),
       [feedItems]
@@ -566,14 +566,14 @@ const ProjectPage = memo(
               composer('open')
             ) : view === 'office' ? (
               <ProjectContentsPane
-                label="Projektoffice"
+                label="Office"
                 items={officeItems}
                 emptyText="Hier schreiben, rechnen und planen alle im Projekt gemeinsam: Docs, Sheets, Präsentationen und Boards."
                 action={newAction(NEW_IN_OFFICE)}
               />
             ) : view === 'studio' ? (
               <ProjectContentsPane
-                label="Projektstudio"
+                label="Studio"
                 items={studioItems}
                 emptyText="Hier gestalten alle im Projekt gemeinsam: Sharepics und Videos."
                 action={newAction(NEW_IN_STUDIO)}

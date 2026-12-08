@@ -29,7 +29,7 @@ describe('ProjectContentsPane', () => {
   it('lists the items, calls a slide deck Präsentation, and filters by kind', async () => {
     const { user, container } = renderWithProviders(
       <ProjectContentsPane
-        label="Projektoffice"
+        label="Office"
         emptyText="leer"
         action={<button type="button">Neu</button>}
         items={[
@@ -39,7 +39,7 @@ describe('ProjectContentsPane', () => {
         ]}
       />
     );
-    expect(screen.getByRole('list', { name: 'Projektoffice' })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Office' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Neu' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Präsentationen 1' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Sharepics/ })).not.toBeInTheDocument();
@@ -54,7 +54,7 @@ describe('ProjectContentsPane', () => {
   it('shows the hint and the create action when the tab is empty', () => {
     renderWithProviders(
       <ProjectContentsPane
-        label="Projektstudio"
+        label="Studio"
         emptyText="Hier gestalten alle gemeinsam."
         action={<button type="button">Neu</button>}
         items={[]}
@@ -67,7 +67,7 @@ describe('ProjectContentsPane', () => {
   it('links a video project to the editor', () => {
     renderWithProviders(
       <ProjectContentsPane
-        label="Projektstudio"
+        label="Studio"
         emptyText="leer"
         items={[item('v', 'video', { slug: 'reel-Ab3xK9' })]}
       />
@@ -76,5 +76,26 @@ describe('ProjectContentsPane', () => {
       'href',
       '/studio/videoeditor/reel-Ab3xK9'
     );
+  });
+
+  it('previews a doc by its heading and a board by its columns', () => {
+    renderWithProviders(
+      <ProjectContentsPane
+        label="Office"
+        emptyText="leer"
+        items={[
+          item('d', 'doc', { previewContent: '<h1>Radweg jetzt</h1><p>Wir fordern mehr.</p>' }),
+          item('b', 'board', {
+            boardPreview: {
+              boardType: 'kanban',
+              preview: { columns: [{ name: 'Zu erledigen', count: 3 }], notes: [] },
+            },
+          }),
+        ]}
+      />
+    );
+    expect(screen.getByText('Radweg jetzt')).toBeInTheDocument();
+    expect(screen.getByText('Wir fordern mehr.')).toBeInTheDocument();
+    expect(screen.getByText(/Zu erledigen/i)).toBeInTheDocument();
   });
 });

@@ -20,7 +20,7 @@ interface ProjectNewButtonProps {
 }
 
 /**
- * „Neu“ der Reiter Projektoffice und Projektstudio: legt den Inhalt direkt im
+ * „Neu“ der Reiter Office und Studio: legt den Inhalt direkt im
  * Projekt an (geteilt, Mitglieder bearbeiten mit) und öffnet ihn.
  */
 export function ProjectNewButton({ groupId, kinds, onError }: ProjectNewButtonProps) {

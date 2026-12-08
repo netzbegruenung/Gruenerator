@@ -76,7 +76,7 @@ describe('resolveProjectTab', () => {
     expect(resolveProjectTab(null, true, 'chats', visible)).toBe('austausch');
   });
 
-  it('the retired Kontext tab opens the Projektoffice, as link or as stored start view', () => {
+  it('the retired Kontext tab opens the Office, as link or as stored start view', () => {
     const withOffice = ['uebersicht', 'office', 'studio'] as const;
     expect(resolveProjectTab('inhalte', false, null, withOffice)).toBe('office');
     expect(resolveProjectTab(null, false, 'inhalte', withOffice)).toBe('office');
