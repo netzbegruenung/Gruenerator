@@ -10,6 +10,7 @@
 import { createLogger } from '../../../utils/logger.js';
 import { aiObject } from '../../ai/generate.js';
 import { type CutBrief } from '../decideCut.js';
+import { isClickbait } from '../hookTitles.js';
 import { videoAiPrompt } from '../prompts.js';
 import { type TranscriptUnit } from '../transcriptUnits.js';
 
@@ -185,7 +186,11 @@ function checkAnswer(
         `${where}: titel hat ${titel.length} Zeichen, höchstens ${TITLE_MAX}.`
       );
     }
-    // TODO(#6342): run isClickbait once hookTitles.ts is on master
+    if (isClickbait(titel)) {
+      return void errors.push(
+        `${where}: titel "${titel}" ist reißerisch. Schreibe ihn sachlich, ohne Ausrufe und Lockrufe.`
+      );
+    }
     clips.push({
       fromUnit,
       toUnit,
@@ -212,7 +217,8 @@ async function askWindow(
     schema: TOOL_SCHEMA,
     temperature: 0.2,
     maxOutputTokens: 4000,
-    timeoutMs: 120_000,
+    timeoutMs: 180_000,
+    maxAttemptMs: 60_000,
     attempts: 2,
     label: 'video_ai_highlights',
     validate: (raw, attempt, attempts) => {
