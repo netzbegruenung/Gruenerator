@@ -116,6 +116,16 @@ describe('KiSchnittHighlights', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('shows a still frame from the API on each card', async () => {
+    const { container } = render();
+    await screen.findByRole('heading', { level: 3, name: 'Der Radweg kommt' });
+    const srcs = Array.from(container.querySelectorAll('img')).map((i) => i.getAttribute('src'));
+    expect(srcs.some((s) => s?.endsWith(`/video-ai/projects/${ID(1)}/highlights/h1/still`))).toBe(
+      true
+    );
+    expect(srcs).toHaveLength(3);
+  });
+
   it('cuts a proposal through the endpoint and opens the child project', async () => {
     const cut: string[] = [];
     server.use(
