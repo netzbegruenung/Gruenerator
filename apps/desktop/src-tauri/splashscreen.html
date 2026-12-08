@@ -42,7 +42,6 @@
       margin-top: 16px;
       font-size: 14px;
       font-weight: 400;
-      opacity: 0.85;
       letter-spacing: 0.5px;
     }
 
@@ -77,7 +76,6 @@
 
     .status {
       font-size: 11px;
-      opacity: 0.6;
       font-weight: 300;
     }
 
@@ -85,7 +83,6 @@
       position: absolute;
       bottom: 20px;
       font-size: 11px;
-      opacity: 0.5;
       font-weight: 300;
     }
 
@@ -109,6 +106,17 @@
       bottom: -100px;
       right: -100px;
       animation-delay: 1.5s;
+    }
+
+    /* Text stays fully opaque: with opacity 0.5–0.85 it reached only 2.5–4.1:1 on the
+       gradient (measured per pixel in the 400 × 300 window, #6271). */
+
+    @media (prefers-reduced-motion: reduce) {
+      .splash-container,
+      .loader::after,
+      .bg-glow {
+        animation: none;
+      }
     }
 
     @keyframes fadeIn {
@@ -148,7 +156,7 @@
   <div class="bg-glow"></div>
 
   <div class="splash-container">
-    <svg class="logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 487.5 150" preserveAspectRatio="xMidYMid meet">
+    <svg class="logo" role="img" aria-label="Grünerator" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 487.5 150" preserveAspectRatio="xMidYMid meet">
       <g fill="#ffffff">
         <g transform="translate(0.214, 103.222)">
           <path d="M 26.047 0.359 C 22.754 0.359 19.645 -0.266 16.719 -1.516 C 13.801 -2.766 11.238 -4.531 9.031 -6.812 C 6.821 -9.094 5.094 -11.797 3.844 -14.922 C 2.594 -18.055 1.969 -21.551 1.969 -25.406 C 1.969 -28.883 2.602 -32.129 3.875 -35.141 C 5.145 -38.16 6.91 -40.821 9.172 -43.125 C 11.43 -45.426 14.078 -47.223 17.109 -48.516 C 20.149 -49.816 23.43 -50.469 26.953 -50.469 C 31.566 -50.469 35.641 -49.477 39.172 -47.5 C 42.703 -45.52 45.312 -42.863 47 -39.531 L 38.391 -33.031 C 37.266 -35.238 35.629 -36.977 33.484 -38.25 C 31.348 -39.52 29.031 -40.156 26.531 -40.156 C 24.656 -40.156 22.926 -39.766 21.344 -38.984 C 19.77 -38.211 18.406 -37.133 17.25 -35.75 C 16.102 -34.363 15.223 -32.75 14.609 -30.906 C 13.993 -29.07 13.688 -27.098 13.688 -24.984 C 13.688 -22.816 14.016 -20.816 14.672 -18.984 C 15.336 -17.148 16.258 -15.562 17.438 -14.219 C 18.613 -12.875 20.008 -11.828 21.625 -11.078 C 23.25 -10.328 25.051 -9.953 27.031 -9.953 C 29.426 -9.953 31.719 -10.551 33.906 -11.75 C 36.094 -12.946 38.109 -14.723 39.953 -17.078 L 39.953 -5.641 C 35.953 -1.641 31.316 0.359 26.047 0.359 Z M 39.234 -17.781 L 29.5 -17.781 L 29.5 -26.188 L 48.844 -26.188 L 48.844 0 L 39.234 0 Z"/>
@@ -194,7 +202,7 @@
 
     <div class="loader-container">
       <div class="loader"></div>
-      <span class="status">Wird geladen...</span>
+      <span class="status" role="status">Wird geladen …</span>
     </div>
   </div>
 
