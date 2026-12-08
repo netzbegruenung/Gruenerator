@@ -1,5 +1,7 @@
 import { memo } from 'react';
 
+import { readableTextOn } from '../utils/labelColor';
+
 import type { CollaborationUser } from '@gruenerator/collab';
 
 import { RobotAvatar } from '@/components/common/RobotAvatar';
@@ -20,8 +22,8 @@ export const PresenceAvatars = memo(function PresenceAvatars({
       {collaborators.slice(0, MAX_VISIBLE).map((user) => (
         <div
           key={user.id}
-          className="w-7 h-7 rounded-full border-2 border-background flex items-center justify-center text-xs font-medium text-white overflow-hidden"
-          style={{ backgroundColor: user.color }}
+          className="w-7 h-7 rounded-full border-2 border-background flex items-center justify-center text-xs font-medium overflow-hidden"
+          style={{ backgroundColor: user.color, color: readableTextOn(user.color) }}
           title={user.name}
         >
           <RobotAvatar
@@ -29,13 +31,13 @@ export const PresenceAvatars = memo(function PresenceAvatars({
             displayName={user.name}
             sizePx={28}
             className="w-full h-full"
-            fallbackClassName="bg-transparent text-white"
+            fallbackClassName="bg-transparent text-inherit"
             alt=""
           />
         </div>
       ))}
       {collaborators.length > MAX_VISIBLE && (
-        <div className="w-7 h-7 rounded-full border-2 border-background bg-grey-400 flex items-center justify-center text-xs font-medium text-white">
+        <div className="w-7 h-7 rounded-full border-2 border-background bg-grey-600 flex items-center justify-center text-xs font-medium text-white">
           +{collaborators.length - MAX_VISIBLE}
         </div>
       )}

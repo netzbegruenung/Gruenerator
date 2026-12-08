@@ -38,7 +38,7 @@ const DURATIONS: readonly RenderBenchmarkDuration[] = [15, 60];
 const WORKERS: readonly RenderBenchmarkWorkers[] = ['auto', 1, 2, 4, 8];
 
 const selectCls =
-  'h-11 w-full rounded-sm border-0 bg-input-bg px-sm text-sm text-input-text outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50';
+  'h-11 w-full rounded-sm border-0 bg-input-bg px-sm text-sm text-input-text outline-none focus-visible:ring-[3px] focus-visible:ring-ring';
 
 const seconds = (value: number) =>
   `${value.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;

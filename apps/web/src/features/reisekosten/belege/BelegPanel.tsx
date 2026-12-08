@@ -190,7 +190,7 @@ export function BelegPanel({
           htmlFor={inputId}
           className={cn(
             'flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-[1.5px] border-dashed px-5 py-6 text-center transition-colors',
-            'has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50',
+            'has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring',
             dragging
               ? 'border-primary-500 bg-primary-50 dark:bg-primary-950'
               : 'border-grey-200 bg-grey-50 hover:border-primary dark:border-grey-700 dark:bg-grey-900'

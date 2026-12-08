@@ -43,7 +43,7 @@ const STATUS_LABEL: Record<ConventionStatus, string> = {
 };
 
 const selectCls =
-  'h-11 rounded-sm border-0 bg-input-bg px-sm text-sm text-input-text outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50';
+  'h-11 rounded-sm border-0 bg-input-bg px-sm text-sm text-input-text outline-none focus-visible:ring-[3px] focus-visible:ring-ring';
 
 type ApiResult = { status: number; body: unknown };
 
