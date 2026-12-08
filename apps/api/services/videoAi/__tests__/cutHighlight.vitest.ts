@@ -289,15 +289,54 @@ describe('cutHighlight', () => {
     expect(reserve).toHaveBeenCalledTimes(2);
   });
 
-  it('keeps the child usable after the parent goes to the Papierkorb', async () => {
+  // The child surviving a purged parent (shared proxy shares) is covered by
+  // purgeSharedProxy.vitest.ts; here the child must not read the parent row at all.
+  it('gives a child that renders on its own: assets resolve through its inputs', async () => {
     await seedParent();
-    const first = await cutHighlight(USER, PARENT_ID, 'h1');
-    if (!first.ok) throw new Error('setup');
-    rows.get(PARENT_ID)!.deleted_at = new Date();
-    const child = rows.get(first.projectId)!;
-    expect(child.deleted_at).toBeNull();
-    expect(child.status).toBe('cutting');
-    expect((child.analysis as { clips: unknown[] }).clips).toHaveLength(1);
+    const row = rows.get(PARENT_ID)!;
+    row.inputs = [
+      { id: 'c1', mediaId: 'm-1', role: 'footage', title: 'Langes Video' },
+      { id: 'c2', mediaId: 'm-9', role: 'broll', title: 'B-Roll' },
+      { id: 'a1', mediaId: 'm-2', role: 'image', title: 'logo.png' },
+    ];
+    row.analysis = {
+      clips: [footage()],
+      assets: [{ id: 'a1', kind: 'image', description: null, durationSeconds: null }],
+    };
+    const result = await cutHighlight(USER, PARENT_ID, 'h1');
+    if (!result.ok) throw new Error('setup');
+    // Parent is gone to the Papierkorb: the child timeline must not need it.
+    row.deleted_at = new Date();
+    const child = rows.get(result.projectId)!;
+    expect((child.inputs as { id: string }[]).map((i) => i.id)).toEqual(['c1', 'a1']);
+
+    const { compileTimeline } = await import('../projectTimeline.js');
+    const analysis = child.analysis as { clips: StoredClipAnalysis[] };
+    const firstUnit = (await unitsOf(analysis.clips[0]))[0];
+    const timeline = compileTimeline(
+      child as never,
+      child.analysis as never,
+      {
+        version: 1,
+        edl: {
+          version: 1,
+          format: '9:16',
+          segments: [{ unitId: firstUnit.id }],
+          captions: { enabled: true, template: 'tanne' },
+          overlays: [],
+          music: null,
+        },
+        summary: 'Erster Schnitt',
+        omitted: {},
+        rationale: null,
+        createdAt: '2026-12-09T00:00:00.000Z',
+      },
+      new Map([['m-2', 'share-logo']])
+    );
+    expect(timeline.assets).toEqual([
+      expect.objectContaining({ id: 'a1', title: 'logo.png', shareToken: 'share-logo' }),
+    ]);
+    expect(timeline.clips[0].shareToken).toBe('tok-c1');
   });
 });
 
