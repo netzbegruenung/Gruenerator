@@ -239,7 +239,7 @@ async function deliver(
 ): Promise<{ actionUrl: string | null; notifyTitle: string; notifyBody: string }> {
   if (task.delivery === 'document') {
     const docTitle = deriveTitle(task.title, content);
-    const doc = await createDocumentWithContent(docTitle, content, 'blank', task.user_id);
+    const doc = await createDocumentWithContent(docTitle, content, 'blank', task.user_id, 'job');
     return {
       actionUrl: `/office/${doc.id}`,
       notifyTitle: `Dein Dokument ist fertig: ${docTitle}`,
@@ -253,8 +253,11 @@ async function deliver(
     // Im Projekt nur, wenn der Lauf Projektmaterial bekam (Mitgliedschaft geprüft).
     const thread =
       groupId != null
-        ? await createThread(task.user_id, agentId, task.title, 'chat', { groupId })
-        : await createThread(task.user_id, agentId, task.title, 'chat');
+        ? await createThread(task.user_id, agentId, task.title, 'chat', {
+            groupId,
+            createdVia: 'job',
+          })
+        : await createThread(task.user_id, agentId, task.title, 'chat', { createdVia: 'job' });
     await createMessage(thread.id, 'user', task.instruction, undefined, task.user_id);
     await createMessage(
       thread.id,
