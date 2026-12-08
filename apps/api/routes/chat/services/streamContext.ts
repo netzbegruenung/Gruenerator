@@ -37,6 +37,7 @@ import {
   resolveUserNotebookDocumentIds,
 } from '../../../config/notebookCollectionMap.js';
 import { acquireThreadRun, type ThreadRunLease } from '../../../services/chat/threadRunLock.js';
+import { friendAgentForThread } from '../../../services/friends/friendThread.js';
 import { readThreadProjectInstructions } from '../../../services/groups/groupInstructions.js';
 import {
   getProjectCollabDocs,
@@ -1393,10 +1394,20 @@ async function buildStreamContextInner({
   const contextWindowTokens = turnContextWindow(modelId);
 
   // === Initialize state ===
+  // A friend thread always runs as its friend (Grünerator Friends), whatever
+  // agent the client has selected.
+  let friendAgentId: string | null = null;
+  if (actualThreadId && !isNewThread) {
+    try {
+      friendAgentId = await friendAgentForThread(actualThreadId);
+    } catch (err) {
+      log.warn('[StreamContext] Could not read the friend of the thread (continuing):', err);
+    }
+  }
   const initialState = await initializeChatState({
     messages: validMessages,
     threadId: actualThreadId,
-    agentId: agentId ?? 'gruenerator-universal',
+    agentId: friendAgentId ?? agentId ?? 'gruenerator-universal',
     userId,
     enabledTools: enabledTools ?? {
       search: true,

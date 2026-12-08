@@ -65,7 +65,7 @@ const BASE_REF = /\{\{base:([a-z0-9-]+)\}\}\n?/g;
 /** `{{recipe:<mention>}}` — see {@link resolveRecipeRefs}. */
 const RECIPE_REF = /\{\{recipe:([a-z0-9-]+)\}\}\n?/g;
 
-type Kind = 'skills' | 'agents' | 'rollen' | 'skills/_base';
+type Kind = 'skills' | 'agents' | 'rollen' | 'friends' | 'skills/_base';
 
 const caches = new Map<Kind, Map<string, string>>();
 
@@ -202,6 +202,16 @@ export function getInternalAgentPrompt(identifier: string): string | null {
  */
 export function getInternalRolePrompt(key: string): string | null {
   return get('rollen', key);
+}
+
+/**
+ * Ein Auftrag für Grünerator Friends außerhalb des Chats, etwa der proaktive
+ * Lauf (`friends/<friendId>-proaktiv.md`). Null heißt: nicht ausgerollt — der
+ * Aufrufer (`services/friends/proactiveRun.ts`) lässt den Lauf dann aus, statt
+ * mit einem leeren Auftrag zu schreiben.
+ */
+export function getInternalFriendPrompt(key: string): string | null {
+  return get('friends', key);
 }
 
 /** How many bodies are loaded. Boot diagnostics and the prompt endpoint use it. */
