@@ -96,6 +96,9 @@ function harness(overrides: Partial<VideoAiWorkerDeps> = {}, cancelled = false):
     decideDesign: vi.fn(async () => {
       throw new Error('not set');
     }),
+    findHighlights: vi.fn(async () => {
+      throw new Error('not set');
+    }),
     notify: vi.fn(async () => undefined),
     releaseTrees: vi.fn(async () => undefined),
     ...overrides,
@@ -280,5 +283,58 @@ describe('claim', () => {
     const { deps, queries } = recording();
     await handleFailure({ ...ROW, attempts: 1 }, new Error('provider down'), deps);
     expect(queries.at(-1)?.params).toEqual([ROW.id, String(STALE_CLAIM_MS - RETRY_DELAY_MS)]);
+  });
+});
+
+describe('highlights mode', () => {
+  const HL_ROW: ClaimedProject = {
+    ...ROW,
+    brief: { ...ROW.brief, mode: 'highlights' },
+    inputs: [{ id: 'c1', mediaId: 'm-1', role: 'footage', title: 'Rede' }],
+  };
+
+  function highlightsHarness(overrides: Partial<VideoAiWorkerDeps> = {}) {
+    let stored: { highlights: { source: string }[]; sql: string } | null = null;
+    const h = harness(overrides);
+    const query = h.deps.db.query;
+    h.deps.db.query = async <T>(text: string, params: unknown[] = []): Promise<T[]> => {
+      if (text.includes("SET status = 'ready'") && text.includes('highlights')) {
+        stored = { highlights: JSON.parse(params[1] as string), sql: text };
+      }
+      return query<T>(text, params);
+    };
+    return { ...h, stored: () => stored };
+  }
+
+  it('ends ready with checked proposals and never runs stage A or B', async () => {
+    const h = highlightsHarness({
+      findHighlights: vi.fn(async () => [
+        { fromUnit: 'c1.s1', toUnit: 'c1.s6', titel: 'Radweg', grund: 'Klar.', score: 0.9 },
+      ]),
+    });
+    await processClaimed(HL_ROW, h.deps);
+
+    expect(h.deps.decideCut).not.toHaveBeenCalled();
+    expect(h.deps.decideDesign).not.toHaveBeenCalled();
+    expect(h.deps.findHighlights).toHaveBeenCalledTimes(1);
+    expect(h.stored()?.highlights.length).toBeGreaterThan(0);
+    expect(h.stored()?.highlights.every((x) => x.source === 'ki')).toBe(true);
+    expect(h.stored()?.sql).not.toContain('versions');
+    expect(h.deps.notify).toHaveBeenCalledWith(HL_ROW, 'ready');
+  });
+
+  it('falls back to "ohne-ki" proposals when the model fails, and still ends ready', async () => {
+    const h = highlightsHarness({
+      findHighlights: vi.fn(async () => {
+        throw new Error('Melious 502');
+      }),
+    });
+    await processClaimed(HL_ROW, h.deps);
+
+    expect(h.stored()?.highlights.length).toBeGreaterThan(0);
+    expect(h.stored()?.highlights.every((x) => x.source === 'ohne-ki')).toBe(true);
+    expect(h.deps.decideCut).not.toHaveBeenCalled();
+    expect(h.deps.notify).toHaveBeenCalledWith(HL_ROW, 'ready');
+    expect(h.deps.releaseTrees).not.toHaveBeenCalled();
   });
 });

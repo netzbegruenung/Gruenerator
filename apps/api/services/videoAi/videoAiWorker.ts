@@ -13,7 +13,11 @@
  * cannot be analysed. A failed job gives its trees back; a cancelled one
  * stops at the next step.
  */
-import { VIDEO_AI_ACTIVE_STATUSES, type VideoAiEdl } from '@gruenerator/contracts';
+import {
+  VIDEO_AI_ACTIVE_STATUSES,
+  type VideoAiEdl,
+  type VideoAiHighlight,
+} from '@gruenerator/contracts';
 
 import { type VideoAiProjectRow } from '../../database/schema/index.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
@@ -33,6 +37,9 @@ import {
 import { decideCut, type CutDecision, type CutInput } from './decideCut.js';
 import { decideDesign, type DesignDecision, type DesignInput } from './decideDesign.js';
 import { fallbackCut, fallbackDesign } from './fallbackPlan.js';
+import { checkHighlights } from './highlights/checkHighlights.js';
+import { fallbackHighlights } from './highlights/fallbackHighlights.js';
+import { findHighlights, type HighlightCandidate } from './highlights/findHighlights.js';
 import { planContext, withAutoRoles } from './projectContext.js';
 import {
   type StoredAssetAnalysis,
@@ -93,6 +100,7 @@ export interface VideoAiWorkerDeps {
   ) => Promise<StoredAssetAnalysis[]>;
   decideCut: (input: CutInput) => Promise<CutDecision>;
   decideDesign: (input: DesignInput) => Promise<DesignDecision>;
+  findHighlights: (input: Parameters<typeof findHighlights>[0]) => Promise<HighlightCandidate[]>;
   notify: (row: NotifiedProject, outcome: 'ready' | 'failed') => Promise<void>;
   releaseTrees: (userId: string, units: number, day: string) => Promise<void>;
 }
@@ -154,6 +162,13 @@ const FINISH_SQL = `UPDATE video_ai_projects
   WHERE id = $1 AND status IN (${ACTIVE_LIST}) AND deleted_at IS NULL
   RETURNING id`;
 
+/** Highlights end `ready` with proposals and no edit version; Task 5 creates one per chosen clip. */
+const FINISH_HIGHLIGHTS_SQL = `UPDATE video_ai_projects
+    SET status = 'ready', highlights = $2, warnings = $3, error = NULL,
+        claim_at = NULL, updated_at = now()
+  WHERE id = $1 AND status IN (${ACTIVE_LIST}) AND deleted_at IS NULL
+  RETURNING id`;
+
 const FAIL_SQL = `UPDATE video_ai_projects
     SET status = 'failed', error = $2, tree_units = 0, claim_at = NULL, updated_at = now()
   WHERE id = $1 AND status IN (${ACTIVE_LIST})
@@ -205,6 +220,26 @@ export async function completeAnalysis(
     await guarded(deps, SAVE_ANALYSIS_SQL, [row.id, JSON.stringify(analysis)]);
   }
   return analysis;
+}
+
+/** The model's proposals, checked; the speech-density fallback when the model fails. */
+export async function decideHighlights(
+  row: ClaimedProject,
+  analysis: StoredVideoAiAnalysis,
+  deps: VideoAiWorkerDeps
+): Promise<VideoAiHighlight[]> {
+  const ctx = planContext(row, analysis);
+  try {
+    const candidates = await deps.findHighlights({
+      units: ctx.ordered,
+      brief: ctx.cutInput.brief,
+      locale: row.locale,
+    });
+    return checkHighlights(candidates, ctx.ordered, { source: 'ki' });
+  } catch (error) {
+    log.warn(`KI-Schnitt ${row.id}: highlights fell back (${(error as Error).message})`);
+    return fallbackHighlights(ctx.ordered);
+  }
 }
 
 /** Gemma first, the fallback plan when a stage gives up. */
@@ -269,6 +304,16 @@ export async function processClaimed(row: ClaimedProject, deps: VideoAiWorkerDep
     throw new VideoAiFinalError(
       'In den Videos wird nichts gesprochen. Der KI-Schnitt braucht mindestens ein Video mit Sprache.'
     );
+  }
+  if (row.brief.mode === 'highlights') {
+    const highlights = await decideHighlights(row, analysis, deps);
+    await guarded(deps, FINISH_HIGHLIGHTS_SQL, [
+      row.id,
+      JSON.stringify(highlights),
+      JSON.stringify(warnings),
+    ]);
+    await deps.notify(row, 'ready');
+    return;
   }
   const version = await decidePlan(row, analysis, deps);
   await guarded(deps, FINISH_SQL, [row.id, JSON.stringify([version]), JSON.stringify(warnings)]);
@@ -360,6 +405,7 @@ export function defaultDeps(): VideoAiWorkerDeps {
     analyzeAssets,
     decideCut: (input) => decideCut(input),
     decideDesign: (input) => decideDesign(input),
+    findHighlights: (input) => findHighlights(input),
     notify: async (row, outcome) => {
       await createNotification({
         userId: row.user_id,
