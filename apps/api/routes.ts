@@ -120,6 +120,7 @@ import { pdfEditorPublicRouter } from './routes/pdfEditor/pdfEditorPublic.js';
 import { mountPodcastsContractRouter } from './routes/podcasts/podcastsContractRouter.js';
 import presentationExportRouter from './routes/presentations/presentationExportController.js';
 import { mountPresentationsContractRouter } from './routes/presentations/presentationsContractRouter.js';
+import { createPreviewPageRouter } from './routes/preview/previewPageRouter.js';
 import { mountPrivacyContractRouter } from './routes/privacy/privacyContractRouter.js';
 import protokollRouter from './routes/protokoll/index.js';
 import { mountRecurringTasksContractRouter } from './routes/recurringTasks/recurringTasksContractRouter.js';
@@ -1145,6 +1146,7 @@ export async function setupRoutes(app: Application): Promise<void> {
   mountMediaImportContractRouter(app);
   app.use('/api/media', requireAuth, authenticatedReadLimiter, mediaRouter);
   app.use('/api/og/docs', publicReadLimiter, ogDocsRouter);
+  app.use('/api/preview/page', publicReadLimiter, createPreviewPageRouter());
   app.use('/api/docs/resolve', optionalAuth, publicReadLimiter, docResolveRouter);
   app.use('/api/docs/public', publicReadLimiter, publicDocRouter);
   // ts-rest contract router for /api/docs — mounts BEFORE the legacy docsRouter
