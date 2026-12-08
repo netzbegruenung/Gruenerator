@@ -389,6 +389,7 @@ function makeSharepicSpecEditTool(ctx: EditorToolCtx): Tool {
           null,
           false,
           order,
+          false,
           allowedSharepicSizes(ctx.state)
         );
       } catch (err) {

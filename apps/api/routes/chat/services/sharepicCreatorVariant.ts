@@ -214,6 +214,7 @@ export async function createCreatorSharepic(args: {
         null,
         false,
         args.brief,
+        false,
         args.sizes
       )
     : await draftSharepic(
@@ -230,6 +231,7 @@ export async function createCreatorSharepic(args: {
         args.brand,
         false,
         args.request,
+        false,
         args.sizes
       );
   // A themed Vorlage's theme is part of the look the person picked: the model
@@ -257,7 +259,12 @@ export async function reviseCreatorSharepic(args: {
   photoBericht?: readonly SharepicBerichtEintrag[];
   /** The sizes the client can show (`allowedSharepicSizes(state)`) — the draft default is all of them. */
   sizes: readonly SharepicSize[];
-}): Promise<SharepicVariant> {
+  /**
+   * Ask the draft to report the part of the wish it did not carry out. Only then the result
+   * carries `offen` — not part of the variant: the caller takes it off.
+   */
+  reportUnmet?: boolean;
+}): Promise<SharepicVariant & { offen?: string }> {
   const instruction = args.instruction.slice(0, SHAREPIC_PROMPT_MAX);
   const draft = await draftSharepic(
     instruction,
@@ -275,13 +282,16 @@ export async function reviseCreatorSharepic(args: {
     (parseSharepicChatProps(args.prior.props)?.bericht ?? []).some(
       (e) => e.art === 'fehlt' && e.fakt === 'termin'
     ),
+    // The default of `request`: the order itself.
     instruction,
+    args.reportUnmet ?? false,
     args.sizes
   );
-  return toCreatorVariant(draft, {
+  const variant = toCreatorVariant(draft, {
     revisionOf: args.prior.variantId,
     editorChangesDropped: args.prior.canvasId !== null,
     photos: args.photos,
     ...(args.photoBericht && { photoBericht: args.photoBericht }),
   });
+  return draft.offen ? { ...variant, offen: draft.offen } : variant;
 }
