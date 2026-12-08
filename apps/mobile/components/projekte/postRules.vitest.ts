@@ -37,6 +37,14 @@ describe('canWritePost', () => {
     expect(canWritePost({ is_system: true }, false)).toBe(false);
     expect(canWritePost({ is_system: true }, true)).toBe(true);
   });
+  it('follows „nur Admins teilen“', () => {
+    expect(canWritePost({ share_policy: 'admins' }, false)).toBe(false);
+    expect(canWritePost({ share_policy: 'admins' }, true)).toBe(true);
+  });
+  it('is closed when the Austausch is off or the project is archived', () => {
+    expect(canWritePost({ austausch_enabled: false }, true)).toBe(false);
+    expect(canWritePost({ archived_at: '2026-12-01T00:00:00Z' }, true)).toBe(false);
+  });
 });
 
 describe('canEditPost / canDeletePost', () => {

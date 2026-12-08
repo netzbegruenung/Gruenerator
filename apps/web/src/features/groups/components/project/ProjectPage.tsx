@@ -2,6 +2,8 @@ import { type GroupEmailNotifications, type LandesverbandId } from '@gruenerator
 import {
   availableWidgets,
   canManageShare,
+  canShareIntoGroup,
+  canStartProjectChat,
   type GroupFeedItem,
   hasAustauschContent,
   projectAreaOf,
@@ -200,10 +202,17 @@ const ProjectPage = memo(
     const isArchived = !!info?.archived_at;
     // Chats brauchen nur die Mitgliedschaft; Teilen (Inhalte, Beiträge, Chat fürs Team)
     // zusätzlich die Freigabe der Projekteinstellung „Wer darf teilen“.
-    const canUseProject = (!isSystem || isAdmin) && !isArchived;
-    const canShare = canUseProject && (info?.share_policy !== 'admins' || isAdmin);
+    const canShare = canShareIntoGroup({
+      is_system: isSystem,
+      isAdmin,
+      archived_at: info?.archived_at ?? null,
+      share_policy: info?.share_policy ?? null,
+    });
     // Chats gibt es in Projekten, nicht im System-Projekt „Grünerator".
-    const showChats = canUseProject && !isSystem;
+    const showChats = canStartProjectChat({
+      is_system: isSystem,
+      archived_at: info?.archived_at ?? null,
+    });
     // Der Reiter „Chats" ist ein Opt-in je Person; sonst führt „Zuletzt" unter
     // dem Composer zu den Chats.
     const showChatsTab = showChats && membership?.show_chats_tab === true;

@@ -1,6 +1,7 @@
 import {
   austauschItems,
   canShareIntoGroup,
+  canStartProjectChat,
   filterGroupFeed,
   hasAustauschContent,
   type GroupFeedItem,
@@ -95,6 +96,7 @@ export default function ProjektDetailScreen() {
       is_system: group.is_system,
       isAdmin,
       archived_at: group.archived_at ?? null,
+      share_policy: group.share_policy,
     });
   const shareActions = useShareItemActions(id ?? null, isAdmin, hasOthers);
   const addActions = useProjectAddActions(id ?? null);
@@ -145,7 +147,7 @@ export default function ProjektDetailScreen() {
   const notebooks = useMemo(() => notebookItems(items), [items]);
   const recipes = useMemo(() => recipeItems(items), [items]);
   const members = membersQuery.data ?? [];
-  const showChats = canAdd && !isSystem;
+  const showChats = !!group && canStartProjectChat(group);
   const chatsQuery = useProjectChats(id, showChats);
   const onDiscuss = !hasAustausch
     ? null
@@ -262,7 +264,12 @@ export default function ProjektDetailScreen() {
       >
         {showChats && id ? (
           <View style={styles.padded}>
-            <ProjectChatComposer groupId={id} groupName={group.name} />
+            <ProjectChatComposer
+              groupId={id}
+              groupName={group.name}
+              sharedDefault={group.chats_shared_default}
+              canShare={canAdd}
+            />
           </View>
         ) : null}
 
