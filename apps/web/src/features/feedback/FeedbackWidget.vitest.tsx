@@ -10,6 +10,12 @@ import FeedbackWidget from './FeedbackWidget';
 // In jsdom gibt es nichts zu zeichnen; der echte Aufruf würde nur Warnungen liefern.
 vi.mock('modern-screenshot', () => ({ domToJpeg: () => Promise.resolve(null) }));
 
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock('@gruenerator/ui', async (importOriginal) => {
+  const actual = await importOriginal<{ toast: object }>();
+  return { ...actual, toast: Object.assign(actual.toast, { error: toastError }) };
+});
+
 const THREADS = 'http://localhost/api/support/threads';
 const UNREAD = 'http://localhost/api/support/unread';
 const THREAD_ID = '7d3c3a2e-6c1e-4a0f-9a62-1f3b4e1c9d11';
@@ -139,6 +145,30 @@ describe('FeedbackWidget (Support)', () => {
       await screen.findByRole('button', { name: 'Anliegen als erledigt markieren' })
     ).toBeInTheDocument();
     expect(screen.getByText('Hallo', { selector: 'div' })).toBeInTheDocument();
+  });
+
+  // Ein abgelehnter Screenshot darf nicht still verschwinden: die Person liest den Grund.
+  it('zeigt den Satz des Servers, wenn er die Nachricht ablehnt', async () => {
+    const reason =
+      'Der Screenshot konnte nicht mitgesendet werden. Entferne ihn und sende die Nachricht noch einmal.';
+    server.use(
+      http.get(UNREAD, () => HttpResponse.json({ unread: 0 })),
+      http.get(THREADS, () => HttpResponse.json({ threads: [] })),
+      http.post(THREADS, () =>
+        HttpResponse.json({ success: false, message: reason }, { status: 400 })
+      )
+    );
+    setViewportWidth(1280);
+    const { user } = renderWithProviders(<FeedbackWidget variant="text" />);
+
+    await user.click(screen.getByRole('button', { name: /^Support$/ }));
+    await user.type(
+      await screen.findByRole('textbox', { name: 'Nachricht an den Support' }),
+      'diagramm'
+    );
+    await user.click(screen.getByRole('button', { name: 'Senden' }));
+
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith(reason));
   });
 
   it('listet die Anliegen und öffnet eines', async () => {
