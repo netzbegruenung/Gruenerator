@@ -322,6 +322,7 @@ export const coreRoutes = {
       const row = (await postgres.queryOne(
         `SELECT gm.role, gm.joined_at, gm.email_notifications,
                 gm.last_seen_at, gm.hidden_sidebar_cards, gm.widget_order, gm.start_view,
+                gm.overview_layout, gm.show_chats_tab,
                 g.id, g.name, g.description, g.created_at, g.created_by, g.join_token,
                 g.settings, g.avatar_url, g.links, g.is_public, g.audience, g.slug_suffix,
                 g.group_type, g.is_system, g.landesverband, g.recipes_exclusive, g.archived_at, g.color,
@@ -339,6 +340,8 @@ export const coreRoutes = {
         hidden_sidebar_cards: string[] | null;
         widget_order: string[] | null;
         start_view: string | null;
+        overview_layout: string | null;
+        show_chats_tab: boolean | null;
         id: string;
         name: string;
         description: string | null;
@@ -413,6 +416,8 @@ export const coreRoutes = {
             hidden_sidebar_cards: row.hidden_sidebar_cards ?? [],
             widget_order: row.widget_order ?? [],
             start_view: row.start_view ?? null,
+            overview_layout: row.overview_layout ?? null,
+            show_chats_tab: row.show_chats_tab === true,
           },
         },
       };

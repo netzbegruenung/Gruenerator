@@ -59,7 +59,16 @@ function element(props: Props = {}) {
       hasAustausch
       view="austausch"
       tabBar={<p>REITER</p>}
-      pane={<p>ÜBERSICHT</p>}
+      pane={({ onDiscuss }) => (
+        <div>
+          <p>ÜBERSICHT</p>
+          {onDiscuss && (
+            <button type="button" onClick={() => onDiscuss(items[0]!)}>
+              besprechen
+            </button>
+          )}
+        </div>
+      )}
       onOpenAustausch={() => {}}
       isSystem={false}
       currentUserId="me"
@@ -69,16 +78,6 @@ function element(props: Props = {}) {
       actions={null}
       onUseTemplate={() => {}}
       cloningId={null}
-      sidebar={({ onDiscuss }) => (
-        <div>
-          <p>SEITENSPALTE</p>
-          {onDiscuss && (
-            <button type="button" onClick={() => onDiscuss(items[0]!)}>
-              besprechen
-            </button>
-          )}
-        </div>
-      )}
       {...props}
     />
   );
@@ -93,8 +92,6 @@ describe('GroupContentArea', () => {
     const { user, container } = render();
     expect(screen.getByText('REITER')).toBeInTheDocument();
     expect(screen.queryByText('ÜBERSICHT')).not.toBeInTheDocument();
-    // Die Seitenleiste steht nur in der Übersicht.
-    expect(screen.queryByText('SEITENSPALTE')).not.toBeInTheDocument();
     expect(screen.getByRole('tabpanel')).toContainElement(
       screen.getByRole('heading', { name: 'Austausch' })
     );
@@ -124,7 +121,7 @@ describe('GroupContentArea', () => {
         hasAustausch
         view="austausch"
         tabBar={<p>REITER</p>}
-        pane={<p>ÜBERSICHT</p>}
+        pane={() => <p>ÜBERSICHT</p>}
         onOpenAustausch={() => {}}
         isSystem={false}
         currentUserId="me"
@@ -134,7 +131,6 @@ describe('GroupContentArea', () => {
         actions={null}
         onUseTemplate={() => {}}
         cloningId={null}
-        sidebar={() => <p>SEITENSPALTE</p>}
         searchSignal={1}
       />
     );
@@ -146,7 +142,7 @@ describe('GroupContentArea', () => {
 
   it('“Im Austausch besprechen” brings the shared item into Austausch and opens the tab', async () => {
     const onOpenAustausch = vi.fn();
-    // Die Seitenleiste steht nur in der Übersicht; der Wechsel kommt vom Elternteil.
+    // Besprochen wird aus der Übersicht heraus; der Wechsel kommt vom Elternteil.
     const { user, rerender } = render({ onOpenAustausch, view: 'uebersicht' });
     await user.click(screen.getByRole('button', { name: 'besprechen' }));
     expect(onOpenAustausch).toHaveBeenCalledOnce();
@@ -158,12 +154,6 @@ describe('GroupContentArea', () => {
     render({ view: 'uebersicht' });
     expect(screen.getByText('ÜBERSICHT')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Austausch' })).not.toBeInTheDocument();
-  });
-
-  it('overview: the widgets stand beside the panel, not in it', () => {
-    render({ view: 'uebersicht' });
-    expect(screen.getByText('SEITENSPALTE')).toBeInTheDocument();
-    expect(screen.getByRole('tabpanel')).not.toContainElement(screen.getByText('SEITENSPALTE'));
   });
 
   it('deep link ?beitrag=<shareId> shows that item, even without a note', () => {

@@ -35,7 +35,8 @@ import { DeleteProjectDialog, LeaveProjectDialog } from './dialogs/ConfirmDialog
 import { InviteDialog } from './dialogs/InviteDialog';
 import { MembersDialog } from './dialogs/MembersDialog';
 import { ProjectNewCard } from './overview/ProjectNewCard';
-import { ProjectOverviewPane } from './overview/ProjectOverviewPane';
+import { ProjectOverview } from './overview/ProjectOverview';
+import { ProjectTimeline } from './overview/ProjectTimeline';
 import { type ProjectContextValue, ProjectProvider } from './ProjectContext';
 import { ProjectHeader } from './ProjectHeader';
 import { ProjectTabs } from './ProjectTabs';
@@ -80,6 +81,8 @@ export interface GroupData {
     start_view?: string | null;
     hidden_sidebar_cards?: string[];
     widget_order?: string[];
+    overview_layout?: string | null;
+    show_chats_tab?: boolean;
   };
   groupInfo?: GroupInfo;
   joinToken?: string;
@@ -193,6 +196,10 @@ const ProjectPage = memo(
     const canShare = (!isSystem || isAdmin) && !isArchived;
     // Chats gibt es in Projekten, nicht im System-Projekt „Grünerator".
     const showChats = canShare && !isSystem;
+    // Der Reiter „Chats" ist ein Opt-in je Person; sonst führt „Zuletzt" unter
+    // dem Composer zu den Chats.
+    const showChatsTab = showChats && membership?.show_chats_tab === true;
+    const overviewLayout = membership?.overview_layout === 'zeitleiste' ? 'zeitleiste' : 'karten';
     // Austausch ausgeschaltet: der Reiter bleibt, solange es Bisheriges zu lesen gibt.
     const austauschEnabled = info?.austausch_enabled !== false;
     const hasAustauschTab =
@@ -277,13 +284,13 @@ const ProjectPage = memo(
     const visibleViews = useMemo(
       () =>
         visibleProjectViews({
-          showChats,
+          showChats: showChatsTab,
           showAustausch: hasAustauschTab,
           hasContents: fileItems.length > 0 || (canShare && !isSystem),
           hasBoard,
           showWidgets: isMember,
         }),
-      [showChats, hasAustauschTab, fileItems.length, canShare, isSystem, hasBoard, isMember]
+      [showChatsTab, hasAustauschTab, fileItems.length, canShare, isSystem, hasBoard, isMember]
     );
     const { view, canGo, selectTab, goToTab, settingsSection, openSettings } = useProjectTab(
       visibleViews,
@@ -419,6 +426,25 @@ const ProjectPage = memo(
       />
     );
 
+    // Neu seit dem letzten Besuch — dieselbe Regel wie „Neu seit …"; gelesen: nichts.
+    const newKeys = read.allRead ? new Set<string>() : new Set(read.news.latest.map((i) => i.key));
+    // Ein Element als volle Karte wie im Austausch; `onCollapse` klappt es in der
+    // Zeitleiste wieder zu.
+    const feedCard = (item: GroupFeedItem, onCollapse: (() => void) | null) => (
+      <GroupFeedCard
+        item={item}
+        groupId={groupId}
+        isAdmin={isAdmin}
+        canComment
+        currentUserId={currentUserId ?? null}
+        currentUserName={currentUserName ?? null}
+        onUseTemplate={handleCloneTemplate}
+        isCloning={cloneTemplate.isPending && cloneTemplate.variables === item.id}
+        actions={shareActions}
+        onCollapse={onCollapse}
+      />
+    );
+
     return (
       <ProjectProvider value={project}>
         {isArchived && (
@@ -513,7 +539,7 @@ const ProjectPage = memo(
               />
             ) : null
           }
-          pane={
+          pane={({ onDiscuss }) =>
             view === 'chats' ? (
               composer('open')
             ) : view === 'inhalte' ? (
@@ -535,8 +561,28 @@ const ProjectPage = memo(
                 onErrorMessage={onErrorMessage}
               />
             ) : (
-              <ProjectOverviewPane
+              <ProjectOverview
+                layout={overviewLayout}
                 composer={showChats ? composer('none') : null}
+                items={feedItems}
+                canGo={canGo}
+                onGo={goToTab}
+                widgets={(layout) => (
+                  <ProjectWidgetList
+                    layout={layout}
+                    cards={widgets.visibleCards}
+                    hiddenCount={widgets.hiddenCards.length}
+                    onCustomize={isMember ? () => selectTab('widgets') : null}
+                    render={(card) => (
+                      <ProjectWidget
+                        card={card}
+                        data={widgetData}
+                        menu={widgetMenu(card)}
+                        onDiscuss={onDiscuss}
+                      />
+                    )}
+                  />
+                )}
                 newCard={
                   read.visitSince && read.news.latest.length > 0 ? (
                     <ProjectNewCard
@@ -551,23 +597,16 @@ const ProjectPage = memo(
                     />
                   ) : null
                 }
-                items={feedItems}
-                canGo={canGo}
-                onGo={goToTab}
-                renderPost={(item, onCollapse) => (
-                  <GroupFeedCard
-                    item={item}
-                    groupId={groupId}
-                    isAdmin={isAdmin}
-                    canComment
-                    currentUserId={currentUserId ?? null}
-                    currentUserName={currentUserName ?? null}
-                    onUseTemplate={handleCloneTemplate}
-                    isCloning={false}
-                    actions={shareActions}
-                    onCollapse={onCollapse}
+                renderCard={(item) => feedCard(item, null)}
+                timeline={
+                  <ProjectTimeline
+                    items={feedItems}
+                    newKeys={newKeys}
+                    onReadAll={newKeys.size > 0 ? read.markAllRead : null}
+                    onSummarize={showChats && newKeys.size > 0 ? read.summarizeNews : null}
+                    renderPost={feedCard}
                   />
-                )}
+                }
               />
             )
           }
@@ -579,21 +618,6 @@ const ProjectPage = memo(
           actions={shareActions}
           onUseTemplate={handleCloneTemplate}
           cloningId={cloneTemplate.isPending ? (cloneTemplate.variables ?? null) : null}
-          sidebar={({ onDiscuss }) => (
-            <ProjectWidgetList
-              cards={widgets.visibleCards}
-              hiddenCount={widgets.hiddenCards.length}
-              onCustomize={isMember ? () => selectTab('widgets') : null}
-              render={(card) => (
-                <ProjectWidget
-                  card={card}
-                  data={widgetData}
-                  menu={widgetMenu(card)}
-                  onDiscuss={onDiscuss}
-                />
-              )}
-            />
-          )}
         />
 
         {addExisting.overlays}
@@ -655,6 +679,8 @@ const ProjectPage = memo(
             emailLevel={membership?.email_notifications}
             showEmail={isTeam && hasOthers}
             startView={membership?.start_view}
+            overviewLayout={overviewLayout}
+            showChatsTab={showChats ? showChatsTab : null}
             views={visibleViews}
             onOpenWidgets={fromSettings(() => selectTab('widgets'))}
             collab={{

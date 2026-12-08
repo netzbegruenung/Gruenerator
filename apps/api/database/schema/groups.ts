@@ -97,6 +97,9 @@ export const group_memberships = pgTable('group_memberships', {
   hidden_sidebar_cards: text('hidden_sidebar_cards').array().notNull().default(['mitglieder']),
   widget_order: text('widget_order').array().notNull().default([]),
   start_view: text('start_view'),
+  // zz_20261209f_project_overview_layout.sql
+  overview_layout: text('overview_layout'),
+  show_chats_tab: boolean('show_chats_tab').notNull().default(false),
 });
 
 export const group_join_requests = pgTable('group_join_requests', {

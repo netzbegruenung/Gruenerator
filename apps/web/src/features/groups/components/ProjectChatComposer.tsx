@@ -1,15 +1,33 @@
-import { cn, Switch } from '@gruenerator/ui';
+import {
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+  Switch,
+} from '@gruenerator/ui';
 import { useId, useState } from 'react';
+import { PiCaretDown, PiChatCircle } from 'react-icons/pi';
+import { Link } from 'react-router-dom';
 
 import ChatInner from '../../workplace/components/ChatInner';
 
-import { PROJECT_CHAT_ROW_CONTROL, SpaceChatsSection } from './SpaceChatsSection';
+import {
+  ChatAccessBadge,
+  chatHref,
+  formatRelativeDate,
+  PROJECT_CHAT_ROW_CONTROL,
+  SpaceChatsSection,
+  useProjectChats,
+} from './SpaceChatsSection';
 
 interface ProjectChatComposerProps {
   groupId: string;
   /**
    * Die Liste der bisherigen Chats darunter: eingeklappt (Standard), offen
-   * (Reiter „Chats") oder gar nicht (Übersicht, die Liste hat ihren Reiter).
+   * (Reiter „Chats") oder als Menü „Zuletzt" rechts neben dem Teilen-Schalter
+   * (Übersicht).
    */
   chatList?: 'collapsed' | 'open' | 'none';
   /** Startwert des Schalters „Im Projekt teilen" (Projekteinstellung). */
@@ -63,7 +81,10 @@ export function ProjectChatComposer({
       </h2>
       <ChatInner projectId={groupId} teamShared={shared} />
       {chatList === 'none' ? (
-        <div className="-mx-3 flex">{shareSwitch}</div>
+        <div className="-mx-3 flex flex-wrap items-start justify-between gap-sm">
+          {shareSwitch}
+          <RecentChatsMenu groupId={groupId} />
+        </div>
       ) : (
         <SpaceChatsSection
           groupId={groupId}
@@ -72,5 +93,53 @@ export function ProjectChatComposer({
         />
       )}
     </section>
+  );
+}
+
+/**
+ * „Zuletzt": die Chats des Projekts als Menü unter dem Composer — der Weg zu
+ * ihnen, wenn der Reiter „Chats" ausgeblendet ist. Neueste zuerst.
+ */
+function RecentChatsMenu({ groupId }: { groupId: string }) {
+  const { threads, loaded, isPending, refetch } = useProjectChats(groupId);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className={cn(PROJECT_CHAT_ROW_CONTROL, 'cursor-pointer')}>
+          Zuletzt
+          {loaded && threads.length > 0 ? (
+            <span className="font-normal">{threads.length}</span>
+          ) : null}
+          <PiCaretDown aria-hidden className="size-3.5" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="max-h-[min(60vh,420px)] w-80 overflow-y-auto">
+        <DropdownMenuLabel>Chats im Projekt</DropdownMenuLabel>
+        {isPending ? (
+          <p className="m-0 px-2 py-1.5 text-sm text-muted-foreground">Chats werden geladen …</p>
+        ) : !loaded ? (
+          <DropdownMenuItem onSelect={() => void refetch()}>
+            Konnten nicht geladen werden – erneut versuchen
+          </DropdownMenuItem>
+        ) : threads.length === 0 ? (
+          <p className="m-0 px-2 py-1.5 text-sm text-muted-foreground">
+            Noch keine Chats. Starte oben den ersten.
+          </p>
+        ) : (
+          threads.map((t) => (
+            <DropdownMenuItem key={t.id} asChild>
+              <Link to={chatHref(t)} className="flex items-center gap-sm no-underline">
+                <PiChatCircle aria-hidden className="size-4 shrink-0 text-grey-500" />
+                <span className="min-w-0 flex-1 truncate">{t.title || 'Neue Unterhaltung'}</span>
+                <ChatAccessBadge thread={t} />
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {formatRelativeDate(t.updatedAt)}
+                </span>
+              </Link>
+            </DropdownMenuItem>
+          ))
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

@@ -30,8 +30,12 @@ interface GroupContentAreaProps {
   view: ProjectTab;
   /** Die Reiterleiste über dem Inhalt der linken Spalte. */
   tabBar: ReactNode;
-  /** Inhalt der übrigen Reiter (Übersicht, Chats, Inhalte, Aufgaben, Mitglieder). */
-  pane: ReactNode;
+  /**
+   * Inhalt der übrigen Reiter (Übersicht, Chats, Inhalte, Aufgaben, Widgets), in
+   * voller Breite — Spalten legt der Reiter selbst an. `onDiscuss` holt ein
+   * Wissen-Element in den Austausch (null: es gibt keinen Austausch).
+   */
+  pane: (ctx: { onDiscuss: ((item: GroupFeedItem) => void) | null }) => ReactNode;
   /** „Im Austausch besprechen" an einem Wissen-Element: in den Reiter wechseln. */
   onOpenAustausch: () => void;
   isSystem: boolean;
@@ -47,13 +51,6 @@ interface GroupContentAreaProps {
   actions: ShareActions | null;
   onUseTemplate: (id: string) => void;
   cloningId: string | null;
-  /**
-   * Rechte Spalte (Anweisungen, Wissen, Mitglieder) neben Chats und Austausch.
-   * `onDiscuss` holt ein Wissen-Element in den Austausch (null: es gibt keinen
-   * Austausch).
-   */
-  /** Die Widgets der Übersicht: breit daneben, schmal darunter. */
-  sidebar: (ctx: { onDiscuss: ((item: GroupFeedItem) => void) | null }) => ReactNode;
   /**
    * Zählt hoch, wenn jemand „Im Austausch suchen" im Projektmenü wählt: dann
    * scrollt der Austausch ins Bild, und das Suchfeld erscheint mit Fokus. 0 = nie gewählt.
@@ -80,7 +77,6 @@ export function GroupContentArea({
   actions,
   onUseTemplate,
   cloningId,
-  sidebar,
   searchSignal = 0,
 }: GroupContentAreaProps) {
   const [searchParams] = useSearchParams();
@@ -250,29 +246,19 @@ export function GroupContentArea({
     </section>
   );
 
-  // Links die Reiter, rechts die Widgets — nur in der Übersicht, damit die
-  // übrigen Reiter die volle Breite haben. Schmal stehen die Widgets darunter.
-  const content = view === 'austausch' && hasAustausch ? austauschSection : pane;
+  const content = view === 'austausch' && hasAustausch ? austauschSection : pane({ onDiscuss });
   return (
     <GroupMentionProvider value={mentionOptions}>
-      {/* Die Reiter stehen allein über beiden Spalten; darunter beginnen
-          Inhalt und Widgets auf derselben Höhe. */}
+      {/* Die Reiter stehen allein über dem Inhalt, mit Luft darunter. */}
       <div className="flex flex-col gap-lg">
         {tabBar}
-        <div className="flex flex-col gap-lg min-[900px]:flex-row min-[900px]:items-start min-[900px]:gap-xl">
-          <div
-            role="tabpanel"
-            id={PROJECT_TABPANEL_ID}
-            aria-labelledby={`projekt-reiter-${view}`}
-            className="flex min-w-0 flex-1 flex-col gap-md"
-          >
-            {isLoading ? <LoadingSection label="Inhalte werden geladen …" /> : content}
-          </div>
-          {view === 'uebersicht' && (
-            <div className="flex min-w-0 flex-col gap-md min-[900px]:w-[340px] min-[900px]:shrink-0">
-              {sidebar({ onDiscuss })}
-            </div>
-          )}
+        <div
+          role="tabpanel"
+          id={PROJECT_TABPANEL_ID}
+          aria-labelledby={`projekt-reiter-${view}`}
+          className="flex min-w-0 flex-col gap-md"
+        >
+          {isLoading ? <LoadingSection label="Inhalte werden geladen …" /> : content}
         </div>
       </div>
     </GroupMentionProvider>

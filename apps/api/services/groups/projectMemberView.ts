@@ -4,7 +4,7 @@
  * (`group_memberships.last_seen_at | hidden_sidebar_cards | start_view`).
  * Own membership only; no admin rights involved.
  */
-import { type ProjectView } from '@gruenerator/contracts';
+import { type ProjectOverviewLayout, type ProjectView } from '@gruenerator/contracts';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 
@@ -52,6 +52,8 @@ export interface GroupViewPrefs {
   hidden_sidebar_cards: string[];
   widget_order: string[];
   start_view: string | null;
+  overview_layout: string | null;
+  show_chats_tab: boolean;
 }
 
 /**
@@ -65,6 +67,8 @@ export async function setGroupViewPrefs(
     hiddenSidebarCards?: string[] | undefined;
     widgetOrder?: string[] | undefined;
     startView?: ProjectView | null | undefined;
+    overviewLayout?: ProjectOverviewLayout | undefined;
+    showChatsTab?: boolean | undefined;
   },
   postgres: Postgres = getPostgresInstance()
 ): Promise<GroupViewPrefs | null> {
@@ -82,13 +86,22 @@ export async function setGroupViewPrefs(
     params.push(input.startView);
     sets.push(`start_view = $${params.length}`);
   }
+  if (input.overviewLayout !== undefined) {
+    // 'karten' is the default: store it as NULL so a later default change reaches everyone.
+    params.push(input.overviewLayout === 'karten' ? null : input.overviewLayout);
+    sets.push(`overview_layout = $${params.length}`);
+  }
+  if (input.showChatsTab !== undefined) {
+    params.push(input.showChatsTab);
+    sets.push(`show_chats_tab = $${params.length}`);
+  }
   // Nothing to change: still answer with the stored values.
   const assignment =
     sets.length > 0 ? sets.join(', ') : 'hidden_sidebar_cards = hidden_sidebar_cards';
   const row = (await postgres.queryOne(
     `UPDATE group_memberships SET ${assignment}
       WHERE group_id = $1 AND user_id = $2 AND is_active IS NOT FALSE
-      RETURNING hidden_sidebar_cards, widget_order, start_view`,
+      RETURNING hidden_sidebar_cards, widget_order, start_view, overview_layout, show_chats_tab`,
     params,
     { table: 'group_memberships' }
   )) as GroupViewPrefs | null;
@@ -97,6 +110,8 @@ export async function setGroupViewPrefs(
         hidden_sidebar_cards: row.hidden_sidebar_cards ?? [],
         widget_order: row.widget_order ?? [],
         start_view: row.start_view ?? null,
+        overview_layout: row.overview_layout ?? null,
+        show_chats_tab: row.show_chats_tab === true,
       }
     : null;
 }
