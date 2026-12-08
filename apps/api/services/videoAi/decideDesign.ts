@@ -380,7 +380,12 @@ function toEdl(
             },
           ]
         : overlays,
-      music: answer.musik ? { assetId: answer.musik.id, volume: answer.musik.lautstaerke } : null,
+      // Without uploaded music the field means nothing: models fill it with `keine`
+      // anyway, and the EDL check then threw the whole design away (08.12.2026).
+      music:
+        answer.musik && input.assets.some((a) => a.kind === 'audio')
+          ? { assetId: answer.musik.id, volume: answer.musik.lautstaerke }
+          : null,
       hookTitleVariants: hookTitleVariants.length > 0 ? hookTitleVariants : null,
     },
   };
