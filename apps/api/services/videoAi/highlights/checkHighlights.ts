@@ -348,5 +348,6 @@ export function checkHighlights(
     score: Math.min(1, Math.max(0, c.score)),
     source: options.source,
     childProjectId: null,
+    dismissed: false,
   }));
 }
