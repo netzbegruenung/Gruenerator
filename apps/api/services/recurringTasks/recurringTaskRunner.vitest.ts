@@ -357,3 +357,37 @@ describe('runRecurringTask — Projekt der Aufgabe (#5939)', () => {
     expect(loadProject).not.toHaveBeenCalled();
   });
 });
+
+describe('runRecurringTask — letzter Lauf vor `ends_at`', () => {
+  const DAILY = 'FREQ=DAILY;BYHOUR=9;BYMINUTE=0';
+
+  it('der letzte Lauf bekommt den Hinweis in der Anweisung, geprüft wird gegen die reine', async () => {
+    const deps = makeDeps({ turns: [turn()] });
+    // Morgen 23:59 Berlin: heute passt ein Lauf, morgen 9:00 auch → heute nicht letzter.
+    // Heute 23:59 UTC-Ende: nach dem jetzigen Lauf passt keiner mehr.
+    const endsAt = new Date(Date.now() + 60 * 60 * 1000);
+    await runRecurringTask(task({ rrule: DAILY, ends_at: endsAt }), RUN_ID, deps);
+
+    const params = deps.runTurnMock.mock.calls[0]![0] as { instruction: string };
+    expect(params.instruction).toContain('Fasse die Woche zusammen.');
+    expect(params.instruction).toContain('Dies ist der letzte Lauf dieser Aufgabe (endet am ');
+    expect(deps.verifyMock).toHaveBeenCalledWith(
+      expect.objectContaining({ instruction: 'Fasse die Woche zusammen.' })
+    );
+  });
+
+  it('liegt nach diesem Lauf noch einer vor dem Ende, bleibt die Anweisung unverändert', async () => {
+    const deps = makeDeps({ turns: [turn()] });
+    const endsAt = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
+    await runRecurringTask(task({ rrule: DAILY, ends_at: endsAt }), RUN_ID, deps);
+    const params = deps.runTurnMock.mock.calls[0]![0] as { instruction: string };
+    expect(params.instruction).toBe('Fasse die Woche zusammen.');
+  });
+
+  it('ohne ends_at unverändert', async () => {
+    const deps = makeDeps({ turns: [turn()] });
+    await runRecurringTask(task({ rrule: DAILY, ends_at: null }), RUN_ID, deps);
+    const params = deps.runTurnMock.mock.calls[0]![0] as { instruction: string };
+    expect(params.instruction).toBe('Fasse die Woche zusammen.');
+  });
+});
