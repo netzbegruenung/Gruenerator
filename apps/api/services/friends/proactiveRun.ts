@@ -253,6 +253,38 @@ async function loadMemoryLines(userId: string): Promise<string> {
   return renderMemoryLines(numberMemories(turn));
 }
 
+/**
+ * Jahrestags-Fenster des Laufs: Vortag und Tag selbst vor einem Jahr. Ein Post
+ * kommt so erst an seinem Jahrestag vor das Modell, nicht schon am Tag davor;
+ * den Vortag braucht es für einen Lauf, der gestern ausgefallen ist. Das Chat-
+ * Werkzeug fragt dagegen ±1 Tag (`anniversaryWindow`).
+ */
+export function proactiveAnniversaryWindow(day: string): { since: string; until: string } {
+  const around = anniversaryWindow(day);
+  return { since: around.since, until: shiftDay(around.until, -1) };
+}
+
+/**
+ * Was der Lauf dem Modell vorlegt: nur Posts, die dieser Friend noch nicht
+ * beurteilt hat. `seen` ist der Fingerabdruck — jede URL, die ein früherer Lauf
+ * vorgelegt hat, ob er dann schrieb oder schwieg. Bleibt nichts übrig, gibt es
+ * keinen Modellaufruf.
+ */
+export function selectMaterial(
+  lists: { regional: SocialPost[]; national: SocialPost[]; yearAgo: SocialPost[] },
+  seen: ReadonlySet<string>
+): { recent: SocialPost[]; anniversary: SocialPost[] } {
+  const fresh = (p: SocialPost) => !seen.has(p.url);
+  const recent = dedupe([...lists.regional, ...lists.national])
+    .filter(fresh)
+    .slice(0, RECENT_LIMIT);
+  const inRecent = new Set(recent.map((p) => p.url));
+  return {
+    recent,
+    anniversary: lists.yearAgo.filter((p) => fresh(p) && !inRecent.has(p.url)),
+  };
+}
+
 /** Posts aus beiden Listen ohne Doppel (ein LV-Post steht auch im Länder-Abruf). */
 function dedupe(posts: SocialPost[]): SocialPost[] {
   const seen = new Set<string>();
@@ -486,43 +518,44 @@ export async function runFriendProactive(
     const country = profile.locale === 'de-AT' ? 'AT' : 'DE';
     const since = (await previousRunDay(userId, friendId, day)) ?? shiftDay(day, -2);
     const lv = lvForRoles(profile.roles, profile.locale);
-    const anniversary = anniversaryWindow(day);
-    const [national, regional, yearAgo, tail, memoryLines, seen, feedback] = await Promise.all([
+    // Erst das Material: ohne einen noch nicht beurteilten Post endet der Lauf
+    // hier — kein Modell, keine Gedächtnissuche (Einbettung + Qdrant).
+    const [national, regional, yearAgo, seen] = await Promise.all([
       readSocialPosts({ since, country, limit: RECENT_LIMIT * 2 }),
       lv
         ? Promise.all(
             lv.codes.map((code) => readSocialPosts({ since, landesverband: code, limit: LV_LIMIT }))
           ).then((lists) => lists.flat())
         : Promise.resolve([]),
-      readSocialPosts({ ...anniversary, country, limit: ANNIVERSARY_LIMIT }),
-      loadThreadTail(thread.threadId),
-      loadMemoryLines(userId),
+      readSocialPosts({ ...proactiveAnniversaryWindow(day), country, limit: ANNIVERSARY_LIMIT }),
       loadSeen(userId, friendId, day),
-      loadFeedback(userId, friendId, day),
     ]);
-
-    const inputs: Inputs = {
-      locale: profile.locale,
-      firstName: profile.firstName,
-      lvName: lv?.name ?? null,
-      recent: dedupe([...regional, ...national])
-        .filter((p) => !seen.has(p.url))
-        .slice(0, RECENT_LIMIT),
-      anniversary: yearAgo,
-      threadTail: tail.tail,
-      memoryLines,
-      feedback,
-    };
-    const shown = [...inputs.recent, ...inputs.anniversary].map((p) => p.url);
-    if (inputs.recent.length === 0 && inputs.anniversary.length === 0) {
+    const material = selectMaterial({ regional, national, yearAgo }, seen);
+    if (material.recent.length === 0 && material.anniversary.length === 0) {
       return await finish(
         userId,
         friendId,
         day,
         'silent',
-        'Keine neuen Posts und nichts von vor einem Jahr.'
+        'Nichts, was der Friend nicht schon beurteilt hat — ohne Modell entschieden.'
       );
     }
+
+    const [tail, memoryLines, feedback] = await Promise.all([
+      loadThreadTail(thread.threadId),
+      loadMemoryLines(userId),
+      loadFeedback(userId, friendId, day),
+    ]);
+    const inputs: Inputs = {
+      locale: profile.locale,
+      firstName: profile.firstName,
+      lvName: lv?.name ?? null,
+      ...material,
+      threadTail: tail.tail,
+      memoryLines,
+      feedback,
+    };
+    const shown = [...inputs.recent, ...inputs.anniversary].map((p) => p.url);
 
     const decided = await runWithUsageContext(
       { req: { user: { id: userId } }, feature: 'friends' },
