@@ -174,6 +174,7 @@ export {
   isWidgetLayoutCustomized,
   orderWidgets,
   splitWidgetLayout,
+  toggleHiddenCard,
   widgetLayoutPrefs,
   type ProjectWidgetLayout,
   type WidgetAvailability,
