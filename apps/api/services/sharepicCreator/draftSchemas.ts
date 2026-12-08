@@ -160,7 +160,7 @@ export const SPEC_SCHEMA = {
       type: 'string',
       enum: sharepicFormatSchema.options,
       description:
-        '"post-portrait-tall" (3:4) nur, wenn der Auftrag ausdrücklich 3:4 verlangt; sonst weglassen (4:5).',
+        'Nur, wenn der Auftrag ausdrücklich eine Größe verlangt: "post-portrait-tall" = 3:4, "profile-square" = 1:1 (quadratisch), "story-portrait" = 9:16 (Story). Sonst weglassen (4:5).',
     },
     seitenzahl: {
       type: 'string',

@@ -1,10 +1,11 @@
 import './canvasHost';
 import { CanvasEditorProvider } from '@gruenerator/canvas-editor';
-import { sharepicBlockSpec, sharepicSeiteSpec } from '@gruenerator/contracts';
+import { sharepicBlockSpec, sharepicSeiteSpec, sharepicSizeLabel } from '@gruenerator/contracts';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { canRequestFeedback, requestFeedback } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useMemo, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import { useAuthStore } from '../../stores/authStore';
 import { fillSpecWithText } from '../vorlagen/fillSpecWithText';
@@ -18,15 +19,19 @@ import {
 } from '../vorlagen/hooks/useSharepicVorlagen';
 
 import { CanvasChatDraftIdContext } from './CanvasChatDocContext';
+import { canvasQueryOptions, seedCanvasQuery } from './canvasQuery';
 import { fetchEigeneVorlagen } from './eigeneVorlagen';
 import { webCanvasEditorServices } from './webCanvasEditorServices';
 
 import type {
   CanvasDesignService,
   CanvasEditorServices,
+  DesignPage,
   VorlagePage,
 } from '@gruenerator/canvas-editor';
+import type { SharepicTweakChoice } from '@gruenerator/canvas-editor/composer';
 import type {
+  CanvasDocument,
   SharepicBlock,
   SharepicBrand,
   SharepicColor,
@@ -59,23 +64,70 @@ const composeSeite = (seite: SharepicSeite, format: SharepicFormat) =>
   composeSpec(sharepicSeiteSpec(seite, format), [seite.attribution]);
 
 /** The „Design" tab: the creator looks of a deck (loaded on the first open, like the composer). */
-const design: CanvasDesignService = {
-  options: async (pages, deck) => (await import('./retweakDeck')).deckTweaks(pages, deck),
-  apply: async (getPages, deck, choice) => {
-    const [{ retweakDeck }, { composeCreatorSharepic, creatorPhotoSrc }] = await Promise.all([
-      import('./retweakDeck'),
-      import('./freitext/composeForRender'),
-    ]);
-    return retweakDeck(getPages, deck, choice, (spec, attributions, { ownPhoto, kiLabel }) =>
+async function recomposeDeck(
+  getPages: () => readonly DesignPage[],
+  deck: string,
+  choice: SharepicTweakChoice,
+  format?: SharepicFormat
+) {
+  const [{ retweakDeck }, { composeCreatorSharepic, creatorPhotoSrc }] = await Promise.all([
+    import('./retweakDeck'),
+    import('./freitext/composeForRender'),
+  ]);
+  return retweakDeck(
+    getPages,
+    deck,
+    choice,
+    (spec, attributions, { ownPhoto, kiLabel }) =>
       composeCreatorSharepic(
         spec,
         attributions,
         (filename) => ownPhoto(filename) ?? creatorPhotoSrc(filename),
         kiLabel
-      )
-    );
-  },
+      ),
+    format
+  );
+}
+
+const design: CanvasDesignService = {
+  options: async (pages, deck) => (await import('./retweakDeck')).deckTweaks(pages, deck),
+  apply: recomposeDeck,
 };
+
+/**
+ * „Größe ändern": the deck composed in `format`, stored as a new canvas. The
+ * pages come from the live design, in the look it has now; null when the deck
+ * is gone.
+ */
+async function copyDeckInSize(
+  getPages: () => readonly DesignPage[],
+  deck: string,
+  format: SharepicFormat,
+  title: string
+): Promise<CanvasDocument | null> {
+  const { deckPages } = await import('@gruenerator/canvas-editor/composer');
+  const members = deckPages(getPages(), deck);
+  const result = await recomposeDeck(getPages, deck, members[0]?.source.tweaks ?? {}, format);
+  if (!result || members.length === 0) return null;
+  const pages = members.map((m, i) => ({
+    id: `seed-${i}`,
+    configId: m.page.configId,
+    state: result.ops.updates.find((u) => u.pageId === m.page.id)!.state,
+  }));
+  const res = await getContractsClient().canvas.create({
+    body: {
+      title: `${title} (${sharepicSizeLabel(format)})`,
+      template_type: pages[0]!.configId,
+      initial_state: { ...pages[0]!.state, pages },
+      format,
+      page_count: pages.length,
+    },
+  });
+  if (res.status !== 201) {
+    throw new ApiError(res.status, `Canvas konnte nicht erstellt werden (HTTP ${res.status}).`);
+  }
+  return res.body;
+}
 
 /** „Mit KI hinzufügen": the server picks one of the candidates and writes it as the next page. */
 async function draftNextSeite({
@@ -137,6 +189,7 @@ export function WebCanvasEditorProvider({
   const userId = useAuthStore((s) => s.user?.id ?? null);
   const draftId = useId();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   // The gallery's „Verwenden": compose the print Vorlage into a new canvas and open it.
   const { openPrintVorlage } = usePrintVorlage();
   const services = useMemo<CanvasEditorServices>(() => {
@@ -159,7 +212,21 @@ export function WebCanvasEditorProvider({
               listBloecke: (brand) => queryClient.fetchQuery(sharepicBloeckeQuery(brand)),
               composeBlock,
             },
-            design,
+            design: canvasId
+              ? {
+                  ...design,
+                  resize: async (getPages, deck, format) => {
+                    const title =
+                      queryClient.getQueryData(canvasQueryOptions(canvasId).queryKey)?.title ??
+                      'Sharepic';
+                    const copy = await copyDeckInSize(getPages, deck, format, title);
+                    if (!copy) return false;
+                    seedCanvasQuery(queryClient, copy);
+                    void navigate(`/studio/canvas/${copy.id}`);
+                    return true;
+                  },
+                }
+              : design,
           }
         : {}),
       feedback: { canRequest: canRequestFeedback, request: requestFeedback },
@@ -172,6 +239,7 @@ export function WebCanvasEditorProvider({
     allowStickerCreator,
     allowVorlagen,
     queryClient,
+    navigate,
     openPrintVorlage,
   ]);
   return (
