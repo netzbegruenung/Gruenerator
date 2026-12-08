@@ -1,0 +1,86 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { SharepicPhone } from './StudioSection';
+
+import { type User, useAuthStore } from '@/stores/authStore';
+
+let intersect: ((entries: { isIntersecting: boolean }[]) => void) | null = null;
+const play = vi.fn();
+const pause = vi.fn();
+
+beforeEach(() => {
+  intersect = null;
+  play.mockReset();
+  pause.mockReset();
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(cb: (entries: { isIntersecting: boolean }[]) => void) {
+        intersect = cb;
+      }
+      observe() {}
+      disconnect() {}
+    }
+  );
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  const paused = new WeakMap<HTMLMediaElement, boolean>();
+  vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockImplementation(function (
+    this: HTMLMediaElement
+  ) {
+    return paused.get(this) ?? true;
+  });
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (
+    this: HTMLMediaElement
+  ) {
+    play();
+    paused.set(this, false);
+    this.dispatchEvent(new Event('play'));
+    return Promise.resolve();
+  });
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function (
+    this: HTMLMediaElement
+  ) {
+    pause();
+    paused.set(this, true);
+    this.dispatchEvent(new Event('pause'));
+  });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  useAuthStore.setState({ user: null });
+});
+
+function setReduceMotion(on: boolean) {
+  useAuthStore.setState({ user: { id: 'u1', reduce_motion: on } as User });
+}
+
+describe('SharepicPhone film (WCAG 2.2.2)', () => {
+  it('does not play when the app setting „Animationen reduzieren" is on', () => {
+    setReduceMotion(true);
+    render(<SharepicPhone />);
+    act(() => intersect?.([{ isIntersecting: true }]));
+    expect(play).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('can be paused, and stays paused when it scrolls back into view', () => {
+    setReduceMotion(false);
+    render(<SharepicPhone />);
+    act(() => intersect?.([{ isIntersecting: true }]));
+    expect(play).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Film anhalten' }));
+    expect(screen.getByRole('button', { name: 'Film abspielen' })).toBeInTheDocument();
+
+    act(() => intersect?.([{ isIntersecting: false }]));
+    act(() => intersect?.([{ isIntersecting: true }]));
+    expect(play).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Film abspielen' }));
+    expect(play).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('button', { name: 'Film anhalten' })).toBeInTheDocument();
+  });
+});
