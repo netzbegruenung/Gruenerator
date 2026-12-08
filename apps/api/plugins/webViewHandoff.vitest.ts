@@ -164,7 +164,14 @@ describe('webViewHandoff session bookkeeping', () => {
     redis.sets.set(key, new Set(['web-old']));
     redis.expiries.set(key, later);
 
-    await redeem({ ott: await mint() });
+    // ttl() and the plugin each read Date.now(); a second boundary between the
+    // two reads would add one second to the carried-over expiry.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      await redeem({ ott: await mint() });
+    } finally {
+      vi.useRealTimers();
+    }
 
     expect(redis.expiries.get(key)).toBe(later);
     expect(redis.sets.get(key)).toEqual(new Set(['web-old', 'web-token-1']));
