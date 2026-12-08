@@ -2,10 +2,11 @@ import { type ProjectSidebarCard } from '@gruenerator/contracts';
 import { Fragment, type ReactNode, useId, useLayoutEffect, useRef } from 'react';
 
 interface ProjectWidgetListProps {
+  /** Das feste Widget „Projekt" (Anweisungen, Kontext, Rezepte), immer zuerst. */
+  fixed: ReactNode;
   cards: readonly ProjectSidebarCard[];
   render: (card: ProjectSidebarCard) => ReactNode;
-  hiddenCount: number;
-  /** Führt in den Reiter „Widgets"; null ohne Mitgliedschaft (nichts einzurichten). */
+  /** Öffnet die Einstellungen „Widgets"; null ohne Mitgliedschaft (nichts einzurichten). */
   onCustomize: (() => void) | null;
   /**
    * `column`: untereinander in der Seitenspalte (Übersicht „Karten").
@@ -17,11 +18,11 @@ interface ProjectWidgetListProps {
 const LINK =
   'min-h-[34px] cursor-pointer border-none bg-transparent px-0.5 font-[inherit] text-[13.5px] font-semibold text-primary-700 hover:underline dark:text-primary-300';
 
-/** Die sichtbaren Widgets und der Weg zum Anpassen. */
+/** Das feste Widget und die sichtbaren Widgets; im Raster mit dem Weg zum Anpassen. */
 export function ProjectWidgetList({
+  fixed,
   cards,
   render,
-  hiddenCount,
   onCustomize,
   layout,
 }: ProjectWidgetListProps) {
@@ -29,42 +30,40 @@ export function ProjectWidgetList({
 
   if (layout === 'grid') {
     return (
-      <section aria-labelledby={titleId} className="flex flex-col gap-sm">
-        <div className="flex items-baseline justify-between gap-xs">
-          <h2 id={titleId} className="m-0 text-[15px] font-semibold">
-            Widgets
-          </h2>
-          {onCustomize && (
-            <button type="button" onClick={onCustomize} className={LINK}>
-              Anpassen
-            </button>
-          )}
-        </div>
-        {/* Mauerwerk: jede Zeile ist 4 px hoch, jedes Widget belegt so viele, wie
+      <div className="flex flex-col gap-md">
+        {fixed}
+        {(cards.length > 0 || onCustomize) && (
+          <section aria-labelledby={titleId} className="flex flex-col gap-sm">
+            <div className="flex items-baseline justify-between gap-xs">
+              <h2 id={titleId} className="m-0 text-[15px] font-semibold">
+                Widgets
+              </h2>
+              {onCustomize && (
+                <button type="button" onClick={onCustomize} className={LINK}>
+                  Anpassen
+                </button>
+              )}
+            </div>
+            {/* Mauerwerk: jede Zeile ist 4 px hoch, jedes Widget belegt so viele, wie
             es braucht — keine Lücke unter einem kurzen Widget, die Reihenfolge
             bleibt zeilenweise. */}
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] auto-rows-[4px] gap-x-md">
-          {cards.map((card) => (
-            <MasonryCell key={card}>{render(card)}</MasonryCell>
-          ))}
-        </div>
-      </section>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] auto-rows-[4px] gap-x-md">
+              {cards.map((card) => (
+                <MasonryCell key={card}>{render(card)}</MasonryCell>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-md">
+      {fixed}
       {cards.map((card) => (
         <Fragment key={card}>{render(card)}</Fragment>
       ))}
-      {onCustomize && (
-        <div className="flex items-center justify-between gap-xs px-1 text-[13.5px] text-muted-foreground">
-          <span>{hiddenCount > 0 ? `${hiddenCount} ausgeblendet` : ''}</span>
-          <button type="button" onClick={onCustomize} className={LINK}>
-            Widgets anpassen
-          </button>
-        </div>
-      )}
     </div>
   );
 }

@@ -107,9 +107,6 @@ function RecentChatsMenu({ groupId }: { groupId: string }) {
       <DropdownMenuTrigger asChild>
         <button type="button" className={cn(PROJECT_CHAT_ROW_CONTROL, 'cursor-pointer')}>
           Zuletzt
-          {loaded && threads.length > 0 ? (
-            <span className="font-normal">{threads.length}</span>
-          ) : null}
           <PiCaretDown aria-hidden className="size-3.5" />
         </button>
       </DropdownMenuTrigger>

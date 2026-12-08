@@ -30,18 +30,16 @@ import {
   toast,
   useConfirm,
 } from '@gruenerator/ui';
-import { type ReactNode, useState } from 'react';
-import { PiCloud, PiDotsThreeVertical, PiGoogleDriveLogo, PiPlus } from 'react-icons/pi';
+import { useState } from 'react';
+import { PiCloud, PiDotsThreeVertical, PiGoogleDriveLogo } from 'react-icons/pi';
 
-import { ProjectCardHeader } from './ProjectCardHeader';
+import { PROJECT_CARD_ACTION, ProjectCardHeader } from './ProjectCardHeader';
 
 interface ProjectCloudSourcesCardProps {
   groupId: string;
   isAdmin: boolean;
   /** Archivierte Projekte nehmen nichts Neues an; der Abgleich ruht. */
   archived: boolean;
-  /** Platz für das „⋮“-Menü im Kartenkopf. */
-  headerMenu?: ReactNode;
 }
 
 // Rückmeldung als Toast wie im Notebook-Wolke-Bereich: das Status-Banner der
@@ -85,7 +83,6 @@ export function ProjectCloudSourcesCard({
   groupId,
   isAdmin,
   archived,
-  headerMenu,
 }: ProjectCloudSourcesCardProps) {
   const { data: sources = [] } = useGroupCloudSources(groupId);
   const attachWolke = useAttachGroupWolkeFolder(groupId);
@@ -174,23 +171,20 @@ export function ProjectCloudSourcesCard({
           icon={PiCloud}
           title="Cloud"
           titleId="projekt-ablagen-titel"
-          menu={headerMenu}
           actions={
             <>
               <Badge variant="outline">Experimentell</Badge>
               {canEdit && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      className="rounded-full"
+                    <button
+                      type="button"
                       disabled={busy}
                       aria-label={busy ? 'Wird eingelesen …' : 'Quelle hinzufügen'}
-                      title={busy ? 'Wird eingelesen …' : 'Quelle hinzufügen'}
+                      className={PROJECT_CARD_ACTION}
                     >
-                      <PiPlus aria-hidden />
-                    </Button>
+                      {busy ? 'Wird eingelesen …' : 'Hinzufügen'}
+                    </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onSelect={() => setOpen(true)}>
@@ -212,11 +206,7 @@ export function ProjectCloudSourcesCard({
             Pausiert, solange das Projekt archiviert ist.
           </p>
         )}
-        {sources.length === 0 ? (
-          <p className="m-0 text-sm text-muted-foreground">
-            Nextcloud oder Google Drive, bleibt aktuell.
-          </p>
-        ) : (
+        {sources.length === 0 ? null : (
           <ul className="m-0 flex list-none flex-col gap-xs p-0">
             {sources.map((source) => {
               const syncing = sync.isPending && sync.variables === source.id;

@@ -11,9 +11,14 @@ interface ProjectCardHeaderProps {
   badge?: string | null;
   /** Aktionen rechts vom Titel (Hinzufügen, Lupe …). */
   actions?: ReactNode;
-  /** Platz für das „⋮“-Menü der Karte, ganz rechts. */
-  menu?: ReactNode;
 }
+
+/**
+ * Die Aktion im Kartenkopf als Text („Hinzufügen", „Anpassen") statt Symbol —
+ * jedes Widget hat genau eine, wie bei Claude.
+ */
+export const PROJECT_CARD_ACTION =
+  'inline-flex shrink-0 cursor-pointer items-center rounded-md border-none bg-transparent px-2 py-1 font-[inherit] text-sm font-medium text-primary-600 hover:bg-muted dark:text-primary-400 disabled:cursor-default disabled:opacity-50';
 
 /** Der eine Kopf aller Karten in der Projekt-Seitenleiste. */
 export function ProjectCardHeader({
@@ -23,7 +28,6 @@ export function ProjectCardHeader({
   count,
   badge,
   actions,
-  menu,
 }: ProjectCardHeaderProps) {
   return (
     <div className="flex items-center gap-sm">
@@ -40,7 +44,6 @@ export function ProjectCardHeader({
         </span>
       )}
       {actions}
-      {menu}
     </div>
   );
 }

@@ -3,8 +3,12 @@ import { useCallback, useMemo } from 'react';
 
 import { useSetGroupViewPrefs } from '../../../hooks/useGroups';
 
-import { type ProjectWidgetLayout } from './ProjectWidgetsPane';
-import { isWidgetLayoutCustomized, orderWidgets, widgetLayoutPrefs } from './widgetLayout';
+import {
+  isWidgetLayoutCustomized,
+  orderWidgets,
+  type ProjectWidgetLayout,
+  widgetLayoutPrefs,
+} from './widgetLayout';
 
 interface WidgetLayoutInput {
   groupId: string;
@@ -13,7 +17,6 @@ interface WidgetLayoutInput {
   /** Gespeichert je Person; ohne Mitgliedschaft gilt der Standard neuer Mitglieder. */
   savedHidden: readonly string[] | undefined;
   savedOrder: readonly string[] | undefined;
-  onSuccessMessage: ((msg: string) => void) | undefined;
   onErrorMessage: ((msg: string) => void) | undefined;
 }
 
@@ -23,7 +26,6 @@ export function useProjectWidgetLayout({
   available,
   savedHidden,
   savedOrder,
-  onSuccessMessage,
   onErrorMessage,
 }: WidgetLayoutInput) {
   const hidden = savedHidden ?? DEFAULT_HIDDEN_SIDEBAR_CARDS;
@@ -39,20 +41,6 @@ export function useProjectWidgetLayout({
   const visibleCards = ordered.filter((c) => !hidden.includes(c));
   const hiddenCards = ordered.filter((c) => hidden.includes(c));
 
-  const hide = useCallback(
-    (card: ProjectSidebarCard) =>
-      setViewPrefs.mutate(
-        {
-          hiddenSidebarCards: [...(hidden.filter((c) => c !== card) as ProjectSidebarCard[]), card],
-        },
-        {
-          onSuccess: () =>
-            onSuccessMessage?.('Widget ausgeblendet. Im Reiter „Widgets“ holst du es zurück.'),
-          onError: failed,
-        }
-      ),
-    [setViewPrefs, hidden, onSuccessMessage, failed]
-  );
   const save = (layout: ProjectWidgetLayout) =>
     setViewPrefs.mutate(widgetLayoutPrefs(layout, hidden, available), { onError: failed });
   const reset = isWidgetLayoutCustomized(order, hidden)
@@ -63,5 +51,5 @@ export function useProjectWidgetLayout({
         )
     : null;
 
-  return { visibleCards, hiddenCards, hide, save, reset };
+  return { visibleCards, orderedCards: ordered, hiddenCards, save, reset };
 }

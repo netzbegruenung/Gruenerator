@@ -1,12 +1,11 @@
 import { describeRecurrence } from '@gruenerator/shared/grueneratoren';
-import { type ReactNode } from 'react';
-import { PiClockCounterClockwise, PiPlus } from 'react-icons/pi';
+import { PiClockCounterClockwise } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
 import { useRecurringTasks } from '../../recurring-tasks/api';
 import { useScheduledTasksEnabled } from '../../recurring-tasks/useScheduledTasksEnabled';
 
-import { ProjectCardHeader } from './ProjectCardHeader';
+import { PROJECT_CARD_ACTION, ProjectCardHeader } from './ProjectCardHeader';
 
 const SHOWN = 3;
 
@@ -19,15 +18,7 @@ const SHOWN = 3;
  * `archived`: ein archiviertes Projekt nimmt nichts Neues an, also keine neue
  * Aufgabe; seine Aufgaben ruhen (der Scheduler überspringt sie, #5951).
  */
-export function ProjectTasksCard({
-  groupId,
-  archived,
-  headerMenu,
-}: {
-  groupId: string;
-  archived: boolean;
-  headerMenu?: ReactNode;
-}) {
+export function ProjectTasksCard({ groupId, archived }: { groupId: string; archived: boolean }) {
   const { data: tasks = [] } = useRecurringTasks();
   const own = tasks.filter((t) => t.groupId === groupId);
   // Experimental feature, off by default (Settings → Allgemein → Experimentell).
@@ -42,16 +33,14 @@ export function ProjectTasksCard({
         icon={PiClockCounterClockwise}
         title="Wiederkehrend"
         titleId="projekt-geplant-titel"
-        menu={headerMenu}
         actions={
           !archived && (
             <Link
               to={`/wiederkehrend/neu?projekt=${groupId}`}
-              aria-label="Wiederkehrende Aufgabe anlegen"
-              title="Wiederkehrende Aufgabe anlegen"
-              className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-foreground hover:bg-muted"
+              aria-label="Wiederkehrende Aufgabe hinzufügen"
+              className={PROJECT_CARD_ACTION}
             >
-              <PiPlus aria-hidden />
+              Hinzufügen
             </Link>
           )
         }
@@ -61,11 +50,7 @@ export function ProjectTasksCard({
           Pausiert, solange das Projekt archiviert ist.
         </p>
       )}
-      {own.length === 0 ? (
-        <p className="m-0 text-sm text-muted-foreground">
-          Aufträge, die der Grünerator regelmäßig erledigt.
-        </p>
-      ) : (
+      {own.length === 0 ? null : (
         <ul className="m-0 flex list-none flex-col gap-xs p-0">
           {own.slice(0, SHOWN).map((task) => (
             <li key={task.id}>

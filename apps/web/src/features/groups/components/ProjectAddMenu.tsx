@@ -23,6 +23,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../../stores/authStore';
 import { NEW_IN_PROJECT, type NewInProjectKind, createInProject } from '../createInProject';
 
+import { PROJECT_CARD_ACTION } from './ProjectCardHeader';
 import { ProjectFileUploadButton, type ProjectFileUploadHandle } from './ProjectFileUploadButton';
 import { ProjectTextAddButton } from './ProjectTextAddButton';
 
@@ -89,16 +90,9 @@ export function ProjectAddMenu({
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           {compact ? (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="rounded-full"
-              disabled={uploading || creating}
-              aria-label={busyLabel ?? 'Zu den Inhalten hinzufügen'}
-              title={busyLabel ?? 'Hinzufügen'}
-            >
-              <PiPlus aria-hidden />
-            </Button>
+            <button type="button" disabled={uploading || creating} className={PROJECT_CARD_ACTION}>
+              {busyLabel ?? 'Hinzufügen'}
+            </button>
           ) : (
             <Button
               variant="brand"

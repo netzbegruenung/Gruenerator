@@ -1,8 +1,4 @@
-import {
-  type GroupEmailNotifications,
-  type LandesverbandId,
-  type ProjectSidebarCard,
-} from '@gruenerator/contracts';
+import { type GroupEmailNotifications, type LandesverbandId } from '@gruenerator/contracts';
 import {
   type GroupFeedItem,
   canManageShare,
@@ -44,7 +40,7 @@ import { visibleProjectViews } from './projectView';
 import { ProjectSettingsDialog } from './settings/ProjectSettingsDialog';
 import { useProjectReadState } from './state/useProjectReadState';
 import { useProjectTab } from './state/useProjectTab';
-import { ProjectCardMenu } from './widgets/ProjectCardMenu';
+import { ProjectFixedWidget } from './widgets/ProjectFixedWidget';
 import { ProjectWidget, type ProjectWidgetData } from './widgets/ProjectWidget';
 import { ProjectWidgetList } from './widgets/ProjectWidgetList';
 import { ProjectWidgetsPane } from './widgets/ProjectWidgetsPane';
@@ -208,16 +204,11 @@ const ProjectPage = memo(
     const hasBoard = !!taskBoard.data?.board;
     const groupLinks = info?.links ?? [];
 
-    // Beiträge gehören in den Austausch; Rezepte und Notebooks haben je ein
-    // eigenes Widget, „Inhalte" ist der Rest.
+    // Beiträge gehören in den Austausch, Rezepte haben ein eigenes Widget;
+    // „Inhalte" ist der Rest, Notebooks eingeschlossen.
     const recipeItems = useMemo(() => feedItems.filter((i) => i.kind === 'recipe'), [feedItems]);
-    const notebookItems = useMemo(
-      () => feedItems.filter((i) => i.kind === 'notebook'),
-      [feedItems]
-    );
     const fileItems = useMemo(
-      () =>
-        feedItems.filter((i) => i.kind !== 'post' && i.kind !== 'recipe' && i.kind !== 'notebook'),
+      () => feedItems.filter((i) => i.kind !== 'post' && i.kind !== 'recipe'),
       [feedItems]
     );
 
@@ -288,9 +279,8 @@ const ProjectPage = memo(
           showAustausch: hasAustauschTab,
           hasContents: fileItems.length > 0 || (canShare && !isSystem),
           hasBoard,
-          showWidgets: isMember,
         }),
-      [showChatsTab, hasAustauschTab, fileItems.length, canShare, isSystem, hasBoard, isMember]
+      [showChatsTab, hasAustauschTab, fileItems.length, canShare, isSystem, hasBoard]
     );
     const { view, canGo, selectTab, goToTab, settingsSection, openSettings } = useProjectTab(
       visibleViews,
@@ -311,14 +301,10 @@ const ProjectPage = memo(
       available: availableWidgets({
         isSystem,
         isTeam,
-        canShare,
-        hasRecipes: recipeItems.length > 0,
-        hasNotebooks: notebookItems.length > 0,
         hasLinks: !!onUpdateLink && !!onDeleteLink && groupLinks.length > 0,
       }),
       savedHidden: membership?.hidden_sidebar_cards,
       savedOrder: membership?.widget_order,
-      onSuccessMessage,
       onErrorMessage,
     });
 
@@ -386,7 +372,6 @@ const ProjectPage = memo(
 
     const widgetData: ProjectWidgetData = {
       recipeItems,
-      notebookItems,
       fileItems,
       landesverband: info?.landesverband,
       addMenuProps,
@@ -402,20 +387,13 @@ const ProjectPage = memo(
           : null,
       members: members ?? [],
       onShowMembers: () => setMembersOpen(true),
+      onOpenContents: () => selectTab('inhalte'),
     };
-    const widgetMenu = (card: ProjectSidebarCard) =>
-      isMember ? (
-        <ProjectCardMenu
-          card={card}
-          onHide={widgets.hide}
-          onCustomize={() => selectTab('widgets')}
-        />
-      ) : null;
-
     const onlineMembers =
       isTeam && !isLoadingMembers
         ? (members ?? []).filter(
-            (m) => onlineUserIds?.has(m.user_id) || String(m.user_id) === String(currentUserId)
+            // Wer sonst gerade da ist — die Person selbst weiß, dass sie da ist.
+            (m) => onlineUserIds?.has(m.user_id) && String(m.user_id) !== String(currentUserId)
           )
         : [];
     const composer = (chatList: 'none' | 'open') => (
@@ -430,7 +408,7 @@ const ProjectPage = memo(
     const newKeys = read.allRead ? new Set<string>() : new Set(read.news.latest.map((i) => i.key));
     // Ein Element als volle Karte wie im Austausch; `onCollapse` klappt es in der
     // Zeitleiste wieder zu.
-    const feedCard = (item: GroupFeedItem, onCollapse: (() => void) | null) => (
+    const feedCard = (item: GroupFeedItem, onCollapse: (() => void) | null, compact = false) => (
       <GroupFeedCard
         item={item}
         groupId={groupId}
@@ -442,6 +420,7 @@ const ProjectPage = memo(
         isCloning={cloneTemplate.isPending && cloneTemplate.variables === item.id}
         actions={shareActions}
         onCollapse={onCollapse}
+        compact={compact}
       />
     );
 
@@ -547,13 +526,6 @@ const ProjectPage = memo(
                 items={fileItems}
                 emptyText="Dateien und Docs, die Chats hier nutzen."
               />
-            ) : view === 'widgets' ? (
-              <ProjectWidgetsPane
-                visible={widgets.visibleCards}
-                hidden={widgets.hiddenCards}
-                onChange={widgets.save}
-                onReset={widgets.reset}
-              />
             ) : view === 'aufgaben' ? (
               <ProjectBoardTasksCard
                 groupId={groupId}
@@ -570,17 +542,10 @@ const ProjectPage = memo(
                 widgets={(layout) => (
                   <ProjectWidgetList
                     layout={layout}
+                    fixed={<ProjectFixedWidget data={widgetData} onDiscuss={onDiscuss} />}
                     cards={widgets.visibleCards}
-                    hiddenCount={widgets.hiddenCards.length}
-                    onCustomize={isMember ? () => selectTab('widgets') : null}
-                    render={(card) => (
-                      <ProjectWidget
-                        card={card}
-                        data={widgetData}
-                        menu={widgetMenu(card)}
-                        onDiscuss={onDiscuss}
-                      />
-                    )}
+                    onCustomize={isMember ? () => openSettings('widgets') : null}
+                    render={(card) => <ProjectWidget card={card} data={widgetData} />}
                   />
                 )}
                 newCard={
@@ -597,7 +562,7 @@ const ProjectPage = memo(
                     />
                   ) : null
                 }
-                renderCard={(item) => feedCard(item, null)}
+                renderCard={(item) => feedCard(item, null, item.kind !== 'post')}
                 timeline={
                   <ProjectTimeline
                     items={feedItems}
@@ -682,7 +647,16 @@ const ProjectPage = memo(
             overviewLayout={overviewLayout}
             showChatsTab={showChats ? showChatsTab : null}
             views={visibleViews}
-            onOpenWidgets={fromSettings(() => selectTab('widgets'))}
+            widgets={
+              widgets.orderedCards.length > 0 ? (
+                <ProjectWidgetsPane
+                  order={widgets.orderedCards}
+                  hidden={widgets.hiddenCards}
+                  onChange={widgets.save}
+                  onReset={widgets.reset}
+                />
+              ) : null
+            }
             collab={{
               chats_shared_default: info?.chats_shared_default !== false,
               share_policy: info?.share_policy ?? 'members',

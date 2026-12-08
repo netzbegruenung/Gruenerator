@@ -20,7 +20,6 @@ import {
 import { type ReactNode, useId } from 'react';
 
 import { useSetGroupEmailNotifications, useSetGroupViewPrefs } from '../../../hooks/useGroups';
-
 import { PROJECT_TAB_LABELS } from '../projectView';
 
 import { OverviewLayoutPreview } from './OverviewLayoutPreview';
@@ -28,6 +27,7 @@ import { OverviewLayoutPreview } from './OverviewLayoutPreview';
 export const PROJECT_SETTINGS_SECTIONS = [
   { id: 'benachrichtigungen', label: 'Benachrichtigungen', scope: 'me' },
   { id: 'ansicht', label: 'Ansicht', scope: 'me' },
+  { id: 'widgets', label: 'Widgets', scope: 'me' },
   { id: 'allgemein', label: 'Allgemein', scope: 'all' },
   { id: 'zusammenarbeit', label: 'Zusammenarbeit', scope: 'all' },
   { id: 'zugang', label: 'Mitglieder und Zugang', scope: 'all' },
@@ -63,8 +63,8 @@ interface ProjectSettingsDialogProps {
   overviewLayout: ProjectOverviewLayout;
   /** Der Reiter „Chats“ ist an; null, wo es im Projekt keine Chats gibt. */
   showChatsTab: boolean | null;
-  /** Öffnet den Reiter „Widgets“ (und schließt den Dialog). */
-  onOpenWidgets: () => void;
+  /** Auswahl und Reihenfolge der Widgets (`ProjectWidgetsPane`); null ohne Widgets. */
+  widgets: ReactNode;
   collab: ProjectCollabSettings;
   /** Admin-Bereich „Allgemein": Landesverband, Rezepte, Farbe (fertige Bausteine). */
   general: ReactNode;
@@ -187,6 +187,7 @@ export function ProjectSettingsDialog(p: ProjectSettingsDialogProps) {
 
   const sections = PROJECT_SETTINGS_SECTIONS.filter((s) => {
     if (s.id === 'benachrichtigungen') return p.showEmail;
+    if (s.id === 'widgets') return p.widgets !== null;
     if (s.id === 'allgemein') return p.isAdmin;
     if (s.id === 'zusammenarbeit' || s.id === 'zugang') return p.isAdmin && !p.isSystem;
     if (s.id === 'gefahr') return !p.isSystem && (p.isAdmin || !!p.onLeave);
@@ -223,10 +224,7 @@ export function ProjectSettingsDialog(p: ProjectSettingsDialogProps) {
   } else if (active === 'ansicht') {
     body = (
       <>
-        <Row
-          title="Übersicht"
-          description="Wie die Startseite des Projekts aufgebaut ist."
-        >
+        <Row title="Übersicht" description="Wie die Startseite des Projekts aufgebaut ist.">
           <div className="flex items-center gap-3">
             <OverviewLayoutPreview layout={p.overviewLayout} />
             <Segmented
@@ -284,16 +282,10 @@ export function ProjectSettingsDialog(p: ProjectSettingsDialogProps) {
             </select>
           </Row>
         )}
-        <Row
-          title="Widgets"
-          description="Reihenfolge und Auswahl legst du im Reiter „Widgets“ fest."
-        >
-          <Button variant="outline" size="sm" className="rounded-full" onClick={p.onOpenWidgets}>
-            Öffnen
-          </Button>
-        </Row>
       </>
     );
+  } else if (active === 'widgets') {
+    body = p.widgets;
   } else if (active === 'allgemein') {
     body = (
       <>

@@ -263,7 +263,7 @@ CREATE TABLE IF NOT EXISTS group_memberships (
     notifications_muted BOOLEAN NOT NULL DEFAULT FALSE,
     email_notifications TEXT NOT NULL DEFAULT 'mentions' CHECK (email_notifications IN ('all', 'mentions', 'none')),
     last_seen_at TIMESTAMPTZ,
-    hidden_sidebar_cards TEXT[] NOT NULL DEFAULT '{mitglieder}',
+    hidden_sidebar_cards TEXT[] NOT NULL DEFAULT '{mitglieder,cloud,aufgaben}',
     widget_order TEXT[] NOT NULL DEFAULT '{}',
     start_view TEXT,
     overview_layout TEXT,

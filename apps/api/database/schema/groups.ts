@@ -94,7 +94,10 @@ export const group_memberships = pgTable('group_memberships', {
   // Per-member project view (zz_20261209c_project_member_view.sql): last visit
   // for the "new since" markers, hidden sidebar cards, preferred start view.
   last_seen_at: timestamp('last_seen_at', { withTimezone: true }),
-  hidden_sidebar_cards: text('hidden_sidebar_cards').array().notNull().default(['mitglieder']),
+  hidden_sidebar_cards: text('hidden_sidebar_cards')
+    .array()
+    .notNull()
+    .default(['mitglieder', 'cloud', 'aufgaben']),
   widget_order: text('widget_order').array().notNull().default([]),
   start_view: text('start_view'),
   // zz_20261209f_project_overview_layout.sql
