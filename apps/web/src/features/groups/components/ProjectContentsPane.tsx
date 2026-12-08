@@ -50,9 +50,9 @@ export function ProjectContentsPane({ items, emptyText }: ProjectContentsPanePro
     );
 
   return (
-    <div className="flex flex-col gap-sm">
+    <div className="flex flex-col gap-md">
       {kinds.length > 1 && (
-        <div className="flex flex-wrap gap-[5px]" role="group" aria-label="Nach Art filtern">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Nach Art filtern">
           <button
             type="button"
             aria-pressed={!active}
@@ -74,7 +74,7 @@ export function ProjectContentsPane({ items, emptyText }: ProjectContentsPanePro
           ))}
         </div>
       )}
-      <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5 p-0">
+      <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-md p-0">
         {shown.map((item) => (
           <li key={item.key}>
             <ContentTile item={item} />
@@ -97,7 +97,7 @@ export function ContentTile({ item }: { item: GroupFeedItem }) {
     .join(' · ');
   const body = (
     <>
-      <div className="grid h-[78px] place-items-center overflow-hidden bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-100">
+      <div className="grid h-[104px] place-items-center overflow-hidden bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-100">
         {item.thumbnailUrl ? (
           <img
             src={resolveApiAssetUrl(item.thumbnailUrl)}
@@ -109,14 +109,13 @@ export function ContentTile({ item }: { item: GroupFeedItem }) {
           <Icon aria-hidden className="size-7" />
         )}
       </div>
-      <div className="px-2.5 py-2 text-[13px]">
+      <div className="px-3 py-2.5 text-[13px]">
         <span className="line-clamp-2 font-semibold text-foreground">{item.title}</span>
-        <small className="block truncate text-xs text-muted-foreground">{meta}</small>
+        <small className="mt-0.5 block truncate text-xs text-muted-foreground">{meta}</small>
       </div>
     </>
   );
-  const tile =
-    'block h-full overflow-hidden rounded-[14px] bg-card shadow-[0_2px_8px_rgba(0,0,0,0.05)] no-underline';
+  const tile = 'block h-full overflow-hidden rounded-[20px] bg-card shadow-sm no-underline';
   return href ? (
     <Link to={href} className={cn(tile, 'transition-shadow hover:shadow-md')}>
       {body}

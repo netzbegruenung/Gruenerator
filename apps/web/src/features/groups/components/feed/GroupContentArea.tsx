@@ -86,6 +86,12 @@ export function GroupContentArea({
   const [searchParams] = useSearchParams();
   const linkedShareId = searchParams.get('beitrag');
   const [focusShareId, setFocusShareId] = useState<string | null>(linkedShareId);
+  // Auch ein später gesetzter Link (aus „Zuletzt im Projekt“) öffnet seinen Beitrag.
+  const [seenLink, setSeenLink] = useState(linkedShareId);
+  if (linkedShareId !== seenLink) {
+    setSeenLink(linkedShareId);
+    if (linkedShareId) setFocusShareId(linkedShareId);
+  }
   // Wissen-Elemente, die jemand aus der Liste in den Austausch geholt hat.
   const [discussed, setDiscussed] = useState<ReadonlySet<string>>(new Set());
   const [query, setQuery] = useState('');
