@@ -17,6 +17,7 @@ import {
   type SharepicDraftResponse,
   type SharepicFormat,
   type SharepicFormId,
+  type SharepicSize,
   type SharepicSpec,
   type SharepicVariant,
   type SharepicVorlage,
@@ -190,6 +191,8 @@ export async function createCreatorSharepic(args: {
   /** The person's own photos of this chat, analysed and stored. */
   photos: readonly SharepicOwnPhotoWithUrl[];
   photoBericht?: readonly SharepicBerichtEintrag[];
+  /** The sizes the client can show (`state.sharepicSizes`); absent: the two every client knows. */
+  sizes?: readonly SharepicSize[];
 }): Promise<SharepicVariant> {
   const { vorlage } = args;
   // Only the request's own dates must reach the sharepic, not the material's.
@@ -204,7 +207,14 @@ export async function createCreatorSharepic(args: {
         args.photos,
         paintersFor(args.userId),
         vorlage.form,
-        args.brief
+        args.brief,
+        null,
+        null,
+        false,
+        null,
+        false,
+        args.brief,
+        args.sizes
       )
     : await draftSharepic(
         buildCreatorPrompt(args),
@@ -219,7 +229,8 @@ export async function createCreatorSharepic(args: {
         args.oneSlide,
         args.brand,
         false,
-        args.request
+        args.request,
+        args.sizes
       );
   // A themed Vorlage's theme is part of the look the person picked: the model
   // drops it now and then (a remembrance on plain green), so it is kept here.
@@ -244,6 +255,8 @@ export async function reviseCreatorSharepic(args: {
   /** Photos the revised sharepic already holds plus this turn's. */
   photos: readonly SharepicOwnPhotoWithUrl[];
   photoBericht?: readonly SharepicBerichtEintrag[];
+  /** The sizes the client can show (`state.sharepicSizes`); absent: the two every client knows. */
+  sizes?: readonly SharepicSize[];
 }): Promise<SharepicVariant> {
   const instruction = args.instruction.slice(0, SHAREPIC_PROMPT_MAX);
   const draft = await draftSharepic(
@@ -261,7 +274,9 @@ export async function reviseCreatorSharepic(args: {
     // The report of the draft being revised said the Termin was missing: it still is, unless this edit added one.
     (parseSharepicChatProps(args.prior.props)?.bericht ?? []).some(
       (e) => e.art === 'fehlt' && e.fakt === 'termin'
-    )
+    ),
+    instruction,
+    args.sizes
   );
   return toCreatorVariant(draft, {
     revisionOf: args.prior.variantId,

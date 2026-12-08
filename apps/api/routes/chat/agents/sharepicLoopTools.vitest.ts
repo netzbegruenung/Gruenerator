@@ -206,6 +206,25 @@ describe('edit_sharepic', () => {
       expect(complete.payload).not.toHaveProperty('review');
     });
 
+    it('refuses a size the client did not declare, without a card or a draft', async () => {
+      resolveTarget.mockResolvedValue(target);
+      const { ctx, events, run } = setup();
+      (ctx as { state: ChatGraphState }).state.sharepicSizes = ['4:5', '3:4'];
+      const out = await run(makeEditSharepicTool(ctx), { groesse: '1:1' });
+      expect(out).toMatchObject({ unchanged: true });
+      expect(out.error).toContain('1:1 gibt es in dieser App-Version noch nicht');
+      expect(reviseCreatorSharepic).not.toHaveBeenCalled();
+      expect(events.some((e) => e.type === 'sharepic_complete')).toBe(false);
+    });
+
+    it('sets a declared size as before', async () => {
+      resolveTarget.mockResolvedValue(target);
+      const { ctx, run } = setup();
+      (ctx as { state: ChatGraphState }).state.sharepicSizes = ['4:5', '3:4', '1:1', '9:16'];
+      const out = await run(makeEditSharepicTool(ctx), { groesse: '9:16' });
+      expect(out.unchanged).toBe(false);
+    });
+
     it('says so when the sharepic already has that size', async () => {
       resolveTarget.mockResolvedValue(target);
       const { ctx, events, run } = setup();

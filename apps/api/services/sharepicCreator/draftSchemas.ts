@@ -1,6 +1,8 @@
 import {
   SHAREPIC_EMOJI,
   SHAREPIC_FORMS,
+  SHAREPIC_SIZE_LABELS,
+  type SharepicSize,
   sharepicCreatorLocaleSchema,
   sharepicFormSchema,
   sharepicFormatSchema,
@@ -194,6 +196,37 @@ export const SPEC_SCHEMA = {
  */
 const DE_ITEMS_NOTE =
   ' Nur Deutschland: {"type":"vergleich",…,"stil":"spalten"} teilt die Slide randlos (links Mint, rechts Grasgrün, VS dazwischen; dann allein auf der Slide, titel bis 48 Zeichen mit einer ++…++-Box, 2–5 punkte bis 70 Zeichen; ein Punkt der anderen Seite, der stimmt, beginnt mit „✓ “); in termine darf der titel eines Eintrags mit dem Ort in ++…++ beginnen („++Altstadt++ Radtour“); {"type":"liste","stil":"kasten"} ohne Aufzählungszeichen, jeder Punkt beginnt mit seiner Kennzahl in ++…++ („++fast 7 Jahre++ die Finanzierung …“); {"type":"absatz",…,"klein":true} hält einen Absatz in Grundschrift (Schlusszeile „Das ganze Interview auf ++medium.de++“, lange Textseiten); ein zitat darf bis 600, ein absatz bis 500 Zeichen lang sein – lange Textseiten wie Interview-Auszüge.';
+
+/**
+ * The draft schema restricted to the sizes the client can show. A shipped app drops
+ * a creator spec in a size its bundled enum lacks, so the model may only name those.
+ * All four sizes: the schema unchanged.
+ */
+export function withSizes<S extends typeof SPEC_SCHEMA>(
+  schema: S,
+  sizes: readonly SharepicSize[]
+): S {
+  const formats = sharepicFormatSchema.options.filter((format) =>
+    sizes.includes(SHAREPIC_SIZE_LABELS[format])
+  );
+  if (formats.length === sharepicFormatSchema.options.length) return schema;
+  const named = formats
+    .filter((f) => f !== 'post-portrait')
+    .map((f) => `"${f}" = ${SHAREPIC_SIZE_LABELS[f]}`)
+    .join(', ');
+  const format = {
+    type: 'string',
+    enum: formats,
+    description: `Nur, wenn der Auftrag ausdrücklich eine Größe verlangt: ${named}. Andere Größen (quadratisch, Story) gibt es in dieser App-Version nicht. Sonst weglassen (4:5).`,
+  };
+  // The enum narrows to a subset of the format literals: a boundary cast, the keys stay the same.
+  return { ...schema, properties: { ...schema.properties, format } } as unknown as S;
+}
+
+/** Said to the model when the client cannot show every size (same limit as `withSizes`). */
+export function sizesNote(sizes: readonly SharepicSize[]): string {
+  return `Größen in dieser App-Version: ${sizes.join(', ')}. Eine andere Größe (quadratisch 1:1, Story 9:16) gibt es hier nicht: "format" dann weglassen und nichts dafür umbauen.`;
+}
 
 /** GRÜNE JUGEND Deutschland: the DE options without the party's sunflower and band. */
 export function specSchemaGjDe(): typeof SPEC_SCHEMA_DE {

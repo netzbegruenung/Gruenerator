@@ -376,7 +376,12 @@ function makeSharepicSpecEditTool(ctx: EditorToolCtx): Tool {
           null,
           order,
           focus,
-          instruction !== order ? instruction : null
+          instruction !== order ? instruction : null,
+          false,
+          null,
+          false,
+          order,
+          ctx.state.sharepicSizes
         );
       } catch (err) {
         // Finished, just unsuccessfully — a retry runs alone.

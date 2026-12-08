@@ -17,6 +17,7 @@
  * directly instead of the annotation-derived type.
  */
 
+import { resolveSharepicSizes } from '@gruenerator/contracts';
 import { LANDESVERBAENDE, resolveSkillMention } from '@gruenerator/shared/agents';
 
 import {
@@ -177,6 +178,7 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
     userLocale: input.userLocale || 'de-DE',
     clientPlatform: input.clientPlatform || 'web',
     visualBlocks: input.visualBlocks ?? [],
+    sharepicSizes: input.sharepicSizes ?? resolveSharepicSizes(null),
     lastToolContext: null,
 
     // Attachment context

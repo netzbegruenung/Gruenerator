@@ -138,6 +138,12 @@ Fotos des Turns gehen automatisch mit. Was sich wirklich geändert hat, steht im
     execute: async ({ anweisung: rawOrder, groesse, variantId }, options) => {
       const anweisung = rawOrder?.trim() ?? '';
       if (!anweisung && !groesse) return { error: 'Sag, was am Sharepic geändert werden soll.' };
+      // A shipped app drops a spec in a size its bundled enum lacks: refuse it, send no card.
+      if (groesse && state.sharepicSizes && !state.sharepicSizes.includes(groesse)) {
+        const unavailable = `Die Größe ${groesse} gibt es in dieser App-Version noch nicht – dafür braucht es ein Update der App. Biete eine der Größen ${state.sharepicSizes.join(', ')} an.`;
+        state.editorEditUnchanged = unavailable;
+        return { error: unavailable, unchanged: true };
+      }
       const target = await resolveLoopSharepicTarget(threadId, state.currentSharepic, variantId);
       const original = target?.props.creatorSpec;
       if (!target || !original) return { error: NO_TARGET };
@@ -212,6 +218,7 @@ Fotos des Turns gehen automatisch mit. Was sich wirklich geändert hat, steht im
           userId: state.agentConfig?.userId ?? null,
           photos,
           photoBericht,
+          ...(state.sharepicSizes && { sizes: state.sharepicSizes }),
         });
         // The loop wrote this call off (timeout) and told the model it failed —
         // a late card would change the sharepic behind that answer.
