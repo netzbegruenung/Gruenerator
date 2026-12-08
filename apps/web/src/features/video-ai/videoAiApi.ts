@@ -95,6 +95,12 @@ export async function cutHighlight(id: string, highlightId: string) {
   fail(res.body, 'Der Clip konnte nicht geschnitten werden.');
 }
 
+export async function dismissHighlight(id: string, highlightId: string, dismissed: boolean) {
+  const res = await client().dismissHighlight({ params: { id, highlightId }, body: { dismissed } });
+  if (res.status === 200) return res.body;
+  fail(res.body, 'Diesen Vorschlag gibt es nicht mehr.');
+}
+
 export async function applyOps(id: string, body: ApplyVideoAiOpsBody) {
   const res = await client().applyOps({ params: { id }, body });
   if (res.status === 200) return res.body;

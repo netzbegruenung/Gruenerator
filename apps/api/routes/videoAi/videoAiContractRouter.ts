@@ -17,6 +17,7 @@ import { probeVideoMetadata } from '../../services/subtitler/videoMetadata.js';
 import { getTreeBudget } from '../../services/trees/index.js';
 import { completeBrief, reserveVideoAiTrees } from '../../services/videoAi/defaults.js';
 import { cutHighlight } from '../../services/videoAi/highlights/cutHighlight.js';
+import { dismissHighlight } from '../../services/videoAi/highlights/dismissHighlight.js';
 import { checkMaterial } from '../../services/videoAi/material.js';
 import { applyDirectOps, reviseProject } from '../../services/videoAi/projectEditing.js';
 import {
@@ -167,6 +168,11 @@ export const videoAiContractRouter = s.router(videoAiContract, {
         }
       : { status: result.status, body: { error: result.error } };
   },
+
+  dismissHighlight: async ({ req, params, body }) =>
+    (await dismissHighlight(getUser(req).id, params.id, params.highlightId, body.dismissed))
+      ? { status: 200 as const, body: { success: true as const } }
+      : { status: 404 as const, body: { error: 'Vorschlag nicht gefunden.' } },
 
   applyOps: async ({ req, params, body }) => {
     const result = await applyDirectOps(params.id, getUser(req).id, body);
