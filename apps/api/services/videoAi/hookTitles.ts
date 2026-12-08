@@ -17,9 +17,9 @@ export const CLICKBAIT_PATTERNS: readonly RegExp[] = [
   /schock/i,
   /du wirst (?:es )?nicht glauben/i,
   /unglaublich/i,
-  /\bkrass\b/i,
+  /(?<!\p{L})krass(?:e[rsmn]?)?(?!\p{L})/iu,
   /musst du (?:unbedingt )?sehen/i,
-  /bis zum (?:ende|schluss)/i,
+  /bis zum (?:ende|schluss) (?:schauen|ansehen|gucken|dranbleiben|anschauen|zusehen)/i,
   /eilmeldung/i,
   /!!/,
   /(?:\p{Extended_Pictographic}[\s️‍]*){3,}/u,
@@ -46,9 +46,13 @@ export function screenHookVariants(
   ctx: { spokenNumbers: ReadonlySet<string>; spokenText: string }
 ): HookVariant[] {
   const kept: HookVariant[] = [];
+  const seen = new Set<VideoAiHookArt>();
   for (const v of variants) {
+    // The first variant of an art decides, even when it is dropped below.
+    if (seen.has(v.art)) continue;
+    seen.add(v.art);
     const text = v.text.trim();
-    if (text === '' || kept.some((k) => k.art === v.art)) continue;
+    if (text === '') continue;
     if (text.split(/\s+/).length > MAX_HOOK_WORDS || text.length > MAX_HOOK_CHARS) continue;
     if (numbersIn(text).some((n) => !ctx.spokenNumbers.has(n))) continue;
     if (quotesIn(text).some((q) => !ctx.spokenText.includes(normalizeText(q)))) continue;
