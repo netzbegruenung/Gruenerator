@@ -111,7 +111,7 @@ export function useNotificationSSE(onNotification?: OnNotificationCallback): voi
           requestThreadListReload();
         }
         // Friend threads stay out of the thread list; the sidebar section reads its own query.
-        if (data.type === 'friend_message') {
+        if (data.type === 'friend_message' || data.type === 'friend_attention') {
           void queryClient.invalidateQueries({ queryKey: ['friends'] });
         }
         if (data.type === 'support_reply' || data.type === 'support_message') {

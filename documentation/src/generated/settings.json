@@ -270,6 +270,10 @@
   "notifications": {
     "groups": [
       {
+        "key": "attention",
+        "label": "Braucht dich"
+      },
+      {
         "key": "documents",
         "label": "Dokumente"
       },
@@ -512,6 +516,12 @@
         "label": "Friends",
         "description": "Wenn dir ein Friend von sich aus schreibt",
         "group": "system"
+      },
+      {
+        "key": "friend_attention",
+        "label": "Friends: braucht dich",
+        "description": "Wenn ein Friend nach Fehlern pausiert und du ihn wieder einschalten musst",
+        "group": "attention"
       },
       {
         "key": "video_ai_ready",
