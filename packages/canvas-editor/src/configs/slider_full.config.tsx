@@ -1033,14 +1033,13 @@ function createSliderConfig(brand: SliderBrand): FullCanvasConfig<SliderState, S
             : getSliderColors(state.colorScheme, style).arrowFill;
           const patch: Partial<SliderState> = {
             currentImageSrc: nextSrc,
-            ...PHOTO_ALT_CLEARED,
             backgroundImageFile: file,
             imageAttribution: nextSrc ? (attribution ?? null) : null,
             iconStates: recolorIconInstances(state.iconStates, ARROW_ICON_ID, nextColor),
             ...straightenResetFor(state),
           };
           setState(patch);
-          saveToHistory({ ...state, ...patch });
+          saveToHistory({ ...state, ...patch, ...PHOTO_ALT_CLEARED });
         },
         setImageScale: (scale: number) => {
           const zoom = zoomBackground(getState(), scale, SLIDER_CONFIG.canvas);

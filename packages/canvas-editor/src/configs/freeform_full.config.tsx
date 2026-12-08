@@ -534,7 +534,7 @@ const withFreeformAi = (
           layerOrder: s.layerOrder.includes(text.id) ? s.layerOrder : [...s.layerOrder, text.id],
         });
         setState(change);
-        saveToHistory(change(getState()));
+        saveToHistory({ ...change(getState()), ...PHOTO_ALT_CLEARED });
       },
 
       /**
@@ -603,7 +603,6 @@ const withFreeformAi = (
         const change = (s: FreeformState): FreeformState => ({
           ...s,
           currentImageSrc: src,
-          ...PHOTO_ALT_CLEARED,
           backgroundImageFile: file,
           imageAttribution: attribution ?? null,
           hasBackgroundImage: !!src,
