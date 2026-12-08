@@ -169,6 +169,27 @@ describe('proactive decision', () => {
     expect(prompt).not.toContain('Österreich');
   });
 
+  it('marks an anniversary post from the day before, and only that one', () => {
+    const prompt = buildPrompt(
+      {
+        locale: 'de-DE',
+        firstName: null,
+        lvName: null,
+        recent: [],
+        anniversary: [
+          post({ url: 'https://x/heute', publishedAt: '2025-12-08T09:00:00.000Z' }),
+          post({ url: 'https://x/gestern', publishedAt: '2025-12-07T09:00:00.000Z' }),
+        ],
+        threadTail: [],
+        memoryLines: '',
+        feedback: [],
+      },
+      '2026-12-08'
+    );
+    expect(prompt).toContain('[J1] 2025-12-08 · instagram');
+    expect(prompt).toContain('[J2] 2025-12-07 (gestern vor einem Jahr, nicht heute) · instagram');
+  });
+
   it('tells the model when the person works in Austria', () => {
     const prompt = buildPrompt(
       {
