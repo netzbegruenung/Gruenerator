@@ -346,13 +346,17 @@ function unitTexts(analysis: StoredVideoAiAnalysis | null): Map<string, string> 
   return texts;
 }
 
+const reportedBadHighlights = new Set<string>();
+
 export function toProjectDto(row: ProjectRow): VideoAiProjectDto {
   const version = row.versions.find((v) => v.version === row.current_version) ?? null;
   // A highlights parent has no cut, so nothing is omitted: skip the (large) text index.
   const texts = row.versions.length > 0 ? unitTexts(row.analysis) : new Map<string, string>();
   const parsed =
     row.highlights === null ? null : videoAiHighlightSchema.array().safeParse(row.highlights);
-  if (parsed && !parsed.success) {
+  if (parsed && !parsed.success && !reportedBadHighlights.has(row.id)) {
+    // The page polls this DTO; one line per project and process is enough.
+    reportedBadHighlights.add(row.id);
     log.error(`Project ${row.id}: stored highlights do not parse, sending none`);
   }
   return {

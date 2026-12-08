@@ -3,7 +3,7 @@
  *
  * Port of the framing maths from AutoClip (MIT licence), backend/services/studio/framing.py:
  * `window_fraction`, `crop_x_for_subject`, `segment_track`, `_steady`, `_with_ease`,
- * `_absorb_short`. Differences: works on a face track sampled by `observeFaces`, emits keys on the
+ * `_absorb_short`. Differences: a speaker change cuts hard instead of easing; works on a face track sampled by `observeFaces`, emits keys on the
  * output clock (EDL `VideoAiCrop`) instead of ffmpeg crop expressions, and a piece carries one mode.
  *
  * Pure: no I/O, no clocks.
@@ -30,8 +30,6 @@ export const MIN_JUMP = 0.12;
 export const REVERSAL_GAP = 0.8;
 /** Seconds; segments shorter than this are absorbed by a neighbour. */
 export const MIN_SEGMENT = 1.2;
-/** Seconds an interior speaker change eases over. */
-export const PAN_EASE = 0.45;
 /** A window fraction at or above this means no crop is needed. */
 export const NO_CROP_FRACTION = 0.98;
 /** Crop height / source height for zoom `nah`. */
@@ -305,15 +303,11 @@ export function deriveCrop(input: {
     const points =
       shot.points && shot.points.length > 0 ? shot.points : [{ ...held, start: shot.start }];
     points.forEach((point, index) => {
-      if (index === 0) {
-        // A shot start is a cut: close the previous framing there, then jump.
-        if (keys.length > 0) push(shot.start, held);
-        push(shot.start, point);
-      } else {
-        // Interior change: hold the old framing to here, then ease over PAN_EASE.
-        push(point.start, held);
-        push(Math.min(point.start + PAN_EASE, shot.end), point);
-      }
+      // A shot start or a speaker change: close the previous framing there, then
+      // jump. AutoClip eases a speaker change over 0.45 s (`_with_ease`); a slow
+      // sideways pan reads as dated in reels, so we cut hard instead (08.12.2026).
+      if (index > 0 || keys.length > 0) push(point.start, held);
+      push(point.start, point);
       held = point;
     });
   }

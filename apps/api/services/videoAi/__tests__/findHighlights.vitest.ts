@@ -157,6 +157,30 @@ describe('findHighlights', () => {
     expect(await findHighlights({ units, brief, locale: 'de-DE' })).toEqual([]);
   });
 
+  it('sends a clickbait title back for repair and keeps the sober one', async () => {
+    const seen: StructuredValidation<unknown>[] = [];
+    aiObject.mockImplementation(async (call: Call) => {
+      seen.push(
+        call.validate(
+          { clips: [{ ...clip('c1.s1', 'c1.s2'), titel: 'Schock: Radweg gestrichen' }] },
+          1,
+          2
+        )
+      );
+      const second = call.validate({ clips: [clip('c1.s1', 'c1.s2')] }, 2, 2);
+      return second.ok ? { ok: true, data: second.value } : { ok: false, error: second.error };
+    });
+    const result = await findHighlights({ units, brief, locale: 'de-DE' });
+    expect(seen[0]).toEqual({ ok: false, error: expect.stringContaining('reißerisch') });
+    expect(result.map((c) => c.titel)).toEqual(['Radwege in der Stadt']);
+  });
+
+  it('caps each provider at 60 s so the last one in the chain still gets time', async () => {
+    scripted({ clips: [] });
+    await findHighlights({ units, brief, locale: 'de-DE' });
+    expect(aiObject.mock.calls[0][0]).toMatchObject({ timeoutMs: 180_000, maxAttemptMs: 60_000 });
+  });
+
   it('puts the duration profile of the whole recording into the prompt', async () => {
     const at = (end: number): TranscriptUnit[] => [{ ...makeUnits(1)[0], start: 0, end }];
     const cases: [number, string][] = [

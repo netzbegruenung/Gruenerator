@@ -371,6 +371,21 @@ describe('mergeContiguousPieces', () => {
     expect(merged).toHaveLength(2);
   });
 
+  it('joins two tracked pieces whatever their labels say: the track draws the picture', () => {
+    const track = (t: number) => ({ mode: 'crop' as const, keys: [{ t, x: 0.5 }] });
+    const merged = mergeContiguousPieces(
+      [
+        piece({ segmentIndex: 0, outStart: 0, sourceStart: 10, sourceEnd: 12, crop: track(0) }),
+        piece({ segmentIndex: 1, outStart: 2, sourceStart: 12, sourceEnd: 14, crop: track(2) }),
+      ],
+      [
+        { unitId: 'c1.s1', framing: 'links', zoom: 'normal' },
+        { unitId: 'c1.s2', framing: 'mitte', zoom: 'nah' },
+      ]
+    );
+    expect(merged).toHaveLength(1);
+  });
+
   it('keeps both crop tracks, with a hard jump where the second piece began', () => {
     const [m] = mergeContiguousPieces(
       [
