@@ -256,6 +256,7 @@ export const threadsContractRouter = s.router(threadsContract, {
         teamShared: t.teamShared,
         shared: t.shared,
         ...(t.temporary ? { temporary: true } : {}),
+        ...(t.friendId ? { friendId: t.friendId } : {}),
         createdAt: toIsoString(t.createdAt),
         updatedAt: toIsoString(t.updatedAt),
         lastMessage: t.lastMessage
