@@ -69,7 +69,7 @@ export function applyOps(edl: VideoAiEdl, ops: readonly VideoAiOp[], ctx: OpsCon
       if (i < 0) return { ok: false, error: `${op.unitId} ist nicht im Schnitt.` };
       segments[i] =
         op.kind === 'set_framing'
-          ? { ...segments[i], framing: op.framing }
+          ? { ...segments[i], framing: op.framing, framingManual: true }
           : { ...segments[i], zoom: op.zoom };
     }
   }
