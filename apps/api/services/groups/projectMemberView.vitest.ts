@@ -51,6 +51,7 @@ describe('setGroupViewPrefs', () => {
       widget_order: [],
       start_view: null,
       show_chats_tab: false,
+      main_widgets: [],
     });
     const [sql, params] = postgres.queryOne.mock.calls[0] as [string, unknown[]];
     expect(sql).toContain('hidden_sidebar_cards = $3::text[]');
