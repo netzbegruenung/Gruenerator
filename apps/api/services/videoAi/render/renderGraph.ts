@@ -16,6 +16,8 @@ import {
   type VideoAiTimeline,
 } from '@gruenerator/contracts';
 
+import { ZOOM_NAH_SCALE } from '../faces/cropTrack.js';
+
 /** A PNG placed at pixel x/y of the output, visible between output seconds `from` and `to`. */
 export interface RenderOverlayInput {
   path: string;
@@ -29,6 +31,8 @@ export interface RenderSource {
   path: string;
   width: number;
   height: number;
+  /** False: the file has no audio stream; silence of the piece length is used. */
+  hasAudio: boolean;
 }
 
 export interface RenderGraphInput {
@@ -53,8 +57,6 @@ const FADE_IN = 0.008;
 const FADE_OUT = 0.012;
 /** Centre of the person for a fixed framing: as the editor places it. */
 const FRAMING_X: Record<VideoAiFraming, number> = { links: 0.25, mitte: 0.5, rechts: 0.75 };
-/** Crop height / source height for zoom `nah` (ZOOM_NAH_SCALE in faces/cropTrack.ts). */
-const ZOOM_NAH_SCALE = 0.8;
 
 const num = (v: number): string => String(Number(v.toFixed(5)));
 /** Commas separate filters in a graph; inside an expression they must be escaped. */
@@ -103,9 +105,14 @@ export function cropExpression(
   };
 }
 
-/** A path as a filter option value (two escape levels: graph, then option). */
+/**
+ * A path as a filter option value, escaped for both levels: first the option
+ * level (`\`, `'`, `:` would end or quote the value), then the filtergraph
+ * level (`\`, `'`, `[`, `]`, `,`, `;`).
+ */
 function filterPath(p: string): string {
-  return p.replace(/[':,;[\]=]/g, (c) => `\\\\${c}`);
+  const option = p.replace(/[\\':]/g, (c) => `\\${c}`);
+  return option.replace(/[\\'[\],;]/g, (c) => `\\${c}`);
 }
 
 /** Whole frame over a darkened, blurred copy of itself that fills the output. */
@@ -141,8 +148,8 @@ function frameChains(
   let keys: VideoAiCropKey[] | null = null;
   if (track?.mode === 'fit') keys = null;
   else if (track && track.keys.length > 0) keys = track.keys;
-  else if (srcAspect >= outAspect * 0.98) {
-    // No track: the fixed framing; a portrait source on a landscape frame has no crop to offer.
+  else if (!(srcAspect < 1 && outAspect > 1)) {
+    // No track: the fixed framing; only a portrait source on a landscape frame has no crop to offer.
     keys = [
       {
         t: piece.outStart,
@@ -160,13 +167,13 @@ function frameChains(
       k.x === first.x && (k.y ?? 0.5) === (first.y ?? 0.5) && (k.scale ?? 1) === (first.scale ?? 1)
   );
   if (constant) {
-    const h = Math.min((first.scale ?? 1) * src.height, src.width / outAspect);
-    const w = h * outAspect;
-    const x = Math.min(Math.max(first.x * src.width - w / 2, 0), src.width - w);
-    const y = Math.min(Math.max((first.y ?? 0.5) * src.height - h / 2, 0), src.height - h);
-    return [
-      `${inLabel}crop=${num(w)}:${num(h)}:${num(x)}:${num(y)},scale=${out.width}:${out.height}[${outLabel}]`,
-    ];
+    // Even integers keep the encoder and the scaler happy; the window stays inside the source.
+    const even = (v: number) => Math.floor(v / 2) * 2;
+    const h = even(Math.min((first.scale ?? 1) * src.height, src.width / outAspect));
+    const w = even(h * outAspect);
+    const x = even(Math.min(Math.max(first.x * src.width - w / 2, 0), src.width - w));
+    const y = even(Math.min(Math.max((first.y ?? 0.5) * src.height - h / 2, 0), src.height - h));
+    return [`${inLabel}crop=${w}:${h}:${x}:${y},scale=${out.width}:${out.height}[${outLabel}]`];
   }
   const e = cropExpression(keys, piece, src, out);
   return [
@@ -206,8 +213,10 @@ export function buildRenderGraph(input: RenderGraphInput): string[] {
     );
     chains.push(`[c${i}]setsar=1,format=yuv420p[v${i}]`);
     chains.push(
-      `[${i}:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,` +
-        `afade=t=in:d=${FADE_IN},afade=t=out:st=${num(Math.max(0, duration - FADE_OUT))}:d=${FADE_OUT}[a${i}]`
+      src.hasAudio
+        ? `[${i}:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,` +
+            `afade=t=in:d=${FADE_IN},afade=t=out:st=${num(Math.max(0, duration - FADE_OUT))}:d=${FADE_OUT}[a${i}]`
+        : `anullsrc=r=48000:cl=stereo:d=${num(duration)}[a${i}]`
     );
     concatInputs.push(`[v${i}][a${i}]`);
   });

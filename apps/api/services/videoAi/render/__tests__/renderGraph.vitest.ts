@@ -12,7 +12,7 @@ import { buildRenderGraph, cropExpression, type RenderGraphInput } from '../rend
 
 const run = promisify(execFile);
 const OUT = { width: 540, height: 960, fps: 30 as const };
-const SRC = { path: '/in/a.mp4', width: 1920, height: 1080 };
+const SRC = { path: '/in/a.mp4', width: 1920, height: 1080, hasAudio: true };
 
 type Piece = VideoAiTimeline['pieces'][number];
 
@@ -50,9 +50,131 @@ function input(
 
 const graphOf = (args: string[]) => args[args.indexOf('-filter_complex') + 1];
 
-describe('cropExpression', () => {
-  it('turns two keys with a jump into a stepped, piece-local if/lt chain', () => {
-    const e = cropExpression(
+/** Evaluates the escaped ffmpeg expressions: numbers, t, overlay_w/h, + - * /, if lt min max ceil. */
+function evaluate(expr: string, vars: Record<string, number>): number {
+  const src = expr.replace(/\\,/g, ',');
+  let pos = 0;
+  const peek = () => src[pos];
+  const parseExpr = (): number => {
+    let v = parseTerm();
+    while (peek() === '+' || peek() === '-') {
+      const op = src[pos++];
+      const r = parseTerm();
+      v = op === '+' ? v + r : v - r;
+    }
+    return v;
+  };
+  const parseTerm = (): number => {
+    let v = parseUnary();
+    while (peek() === '*' || peek() === '/') {
+      const op = src[pos++];
+      const r = parseUnary();
+      v = op === '*' ? v * r : v / r;
+    }
+    return v;
+  };
+  const parseUnary = (): number => {
+    if (peek() === '-') {
+      pos++;
+      return -parseUnary();
+    }
+    return parsePrimary();
+  };
+  const parsePrimary = (): number => {
+    if (peek() === '(') {
+      pos++;
+      const v = parseExpr();
+      pos++;
+      return v;
+    }
+    const m = /^(?:\d+\.?\d*|\.\d+)|^[a-z_]+/.exec(src.slice(pos));
+    if (!m) throw new Error(`cannot parse at ${pos}: ${src.slice(pos)}`);
+    pos += m[0].length;
+    if (/^[\d.]/.test(m[0])) return Number(m[0]);
+    if (peek() === '(') {
+      pos++;
+      const args: number[] = [parseExpr()];
+      while (peek() === ',') {
+        pos++;
+        args.push(parseExpr());
+      }
+      pos++;
+      switch (m[0]) {
+        case 'if':
+          return args[0] !== 0 ? args[1] : args[2];
+        case 'lt':
+          return args[0] < args[1] ? 1 : 0;
+        case 'min':
+          return Math.min(...args);
+        case 'max':
+          return Math.max(...args);
+        case 'ceil':
+          return Math.ceil(args[0]);
+        default:
+          throw new Error(`unknown function ${m[0]}`);
+      }
+    }
+    if (!(m[0] in vars)) throw new Error(`unknown variable ${m[0]}`);
+    return vars[m[0]];
+  };
+  const v = parseExpr();
+  if (pos !== src.length) throw new Error(`trailing input at ${pos}: ${src.slice(pos)}`);
+  return v;
+}
+
+describe('cropExpression (evaluated)', () => {
+  const src = { width: 1920, height: 1080 };
+  const keys = [
+    { t: 5, x: 0.1, y: 0.4, scale: 1 },
+    { t: 7, x: 0.9, y: 0.6, scale: 0.5 },
+  ];
+  const e = cropExpression(keys, { outStart: 5 }, src, OUT);
+
+  /** The visible window in source units, derived from scaled size and overlay offset. */
+  function windowAt(t: number, expr = e) {
+    const w = evaluate(expr.w, { t });
+    const h = evaluate(expr.h, { t });
+    const ox = evaluate(expr.x, { t, overlay_w: w, overlay_h: h });
+    const oy = evaluate(expr.y, { t, overlay_w: w, overlay_h: h });
+    return { w, h, ox, oy };
+  }
+
+  it('shows the window the keys describe, within a pixel', () => {
+    for (const t of [0, 0.5, 1, 1.5, 2, 3]) {
+      const k = Math.min(t, 2) / 2;
+      const scale = 1 - 0.5 * k;
+      const { w, h, ox, oy } = windowAt(t);
+      // Scaled frame is the source blown up so the window is exactly output-high (even rounding).
+      expect(Math.abs(h - OUT.height / scale)).toBeLessThanOrEqual(2);
+      // Window centre in scaled pixels, clamped so the window stays inside the frame.
+      const wantX = Math.min(Math.max((0.1 + 0.8 * k) * w, OUT.width / 2), w - OUT.width / 2);
+      const wantY = Math.min(Math.max((0.4 + 0.2 * k) * h, OUT.height / 2), h - OUT.height / 2);
+      expect(Math.abs(OUT.width / 2 - ox - wantX)).toBeLessThanOrEqual(1);
+      expect(Math.abs(OUT.height / 2 - oy - wantY)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('never lets the window leave the source, even with keys at the edges', () => {
+    const edge = cropExpression(
+      [
+        { t: 0, x: 0, y: 0, scale: 0.3 },
+        { t: 2, x: 1, y: 1, scale: 1 },
+      ],
+      { outStart: 0 },
+      src,
+      OUT
+    );
+    for (let t = 0; t <= 2.5; t += 0.1) {
+      const { w, h, ox, oy } = windowAt(t, edge);
+      expect(ox).toBeLessThanOrEqual(0);
+      expect(ox).toBeGreaterThanOrEqual(OUT.width - w);
+      expect(oy).toBeLessThanOrEqual(0);
+      expect(oy).toBeGreaterThanOrEqual(OUT.height - h);
+    }
+  });
+
+  it('jumps by the full step where two keys share a time', () => {
+    const jump = cropExpression(
       [
         { t: 5, x: 0.2 },
         { t: 6, x: 0.2 },
@@ -60,36 +182,19 @@ describe('cropExpression', () => {
         { t: 7, x: 0.8 },
       ],
       { outStart: 5 },
-      { width: 1920, height: 1080 },
+      src,
       OUT
     );
-    // Piece-local: 5..7 becomes 0..2; the jump at local 1 switches 0.2 -> 0.8 without a ramp.
-    expect(e.x).toContain('if(lt(t\\,1)\\,0.2\\,if(lt(t\\,2)\\,0.8\\,0.8))');
-    expect(e.x).not.toContain('(t-1)');
+    const before = windowAt(0.999, jump);
+    const after = windowAt(1, jump);
+    const centre = (r: ReturnType<typeof windowAt>) => OUT.width / 2 - r.ox;
+    expect(Math.abs(centre(after) - centre(before) - 0.6 * before.w)).toBeLessThanOrEqual(1.5);
+    expect(Math.abs(centre(before) - 0.2 * before.w)).toBeLessThanOrEqual(1);
+    expect(Math.abs(centre(after) - 0.8 * after.w)).toBeLessThanOrEqual(1);
+  });
+
+  it('escapes every comma for the filtergraph', () => {
     expect(e.x).not.toMatch(/(?<!\\),/);
-  });
-
-  it('interpolates linearly between different keys and holds the ends', () => {
-    const e = cropExpression(
-      [
-        { t: 0, x: 0.2 },
-        { t: 2, x: 0.6 },
-      ],
-      { outStart: 0 },
-      { width: 1920, height: 1080 },
-      OUT
-    );
-    expect(e.x).toContain('0.2+(0.4)*(t-0)/2');
-  });
-
-  it('turns scale into the height of the scaled frame', () => {
-    const e = cropExpression(
-      [{ t: 0, x: 0.5, scale: 0.5 }],
-      { outStart: 0 },
-      { width: 1920, height: 1080 },
-      OUT
-    );
-    expect(e.h).toBe('ceil(960/(0.5)/2)*2');
   });
 });
 
@@ -111,19 +216,63 @@ describe('buildRenderGraph', () => {
       )
     );
     const g = graphOf(args);
-    // 1080 high window, 607.5 wide; centre 25 % / 75 % of 1920 px.
-    expect(g).toContain('crop=607.5:1080:176.25:0');
-    expect(g).toContain('crop=486:864:1197:108');
+    // 1080 high window, 606 wide (even); centre 25 % / 75 % of 1920 px; even offsets.
+    expect(g).toContain('crop=606:1080:176:0');
+    expect(g).toContain('crop=486:864:1196:108');
   });
 
   it('puts fit on a portrait source for a landscape output', () => {
     const args = buildRenderGraph(
       input([piece({ segmentIndex: 0, outStart: 0 })], [], {
-        sources: new Map([['c1', { path: '/in/p.mp4', width: 1080, height: 1920 }]]),
+        sources: new Map([
+          ['c1', { path: '/in/p.mp4', width: 1080, height: 1920, hasAudio: true }],
+        ]),
         output: { width: 1920, height: 1080, fps: 30 },
       })
     );
     expect(graphOf(args)).toContain('boxblur=20');
+  });
+
+  it('gives a portrait source on a 4:5 or 1:1 output a cover crop, not fit', () => {
+    for (const out of [
+      { width: 1080, height: 1350, fps: 30 as const },
+      { width: 1080, height: 1080, fps: 30 as const },
+    ]) {
+      const g = graphOf(
+        buildRenderGraph(
+          input([piece({ segmentIndex: 0, outStart: 0 })], [], {
+            sources: new Map([
+              ['c1', { path: '/in/p.mp4', width: 1080, height: 1920, hasAudio: true }],
+            ]),
+            output: out,
+          })
+        )
+      );
+      expect(g).not.toContain('boxblur');
+      expect(g).toContain('crop=');
+    }
+  });
+
+  it('uses silence of the piece length for a source without audio', () => {
+    const args = buildRenderGraph(
+      input([piece({ segmentIndex: 0, outStart: 0 })], [], {
+        sources: new Map([['c1', { ...SRC, hasAudio: false }]]),
+      })
+    );
+    const g = graphOf(args);
+    expect(g).toContain('anullsrc=r=48000:cl=stereo:d=2[a0]');
+    expect(g).not.toContain('[0:a]');
+    expect(g).toContain('[v0][a0]concat=n=1:v=1:a=1[vcat][aout]');
+  });
+
+  it('escapes a path with a space, a colon and a quote for both levels', () => {
+    const g = graphOf(
+      buildRenderGraph(
+        input([piece({ segmentIndex: 0, outStart: 0 })], [], { assPath: "/tmp/a b:c'd.ass" })
+      )
+    );
+    // option level: \: and \' ; graph level doubles the backslash in front of each.
+    expect(g).toContain("ass=/tmp/a b\\\\:c\\\\\\'d.ass");
   });
 
   it('fades every piece audio in 8 ms and out 12 ms before its end', () => {
@@ -196,7 +345,7 @@ describe.skipIf(!TESTSET)('buildRenderGraph with ffmpeg', () => {
         ],
         [{}, { framing: 'links' }]
       ),
-      sources: new Map([['c1', { path: source, width, height }]]),
+      sources: new Map([['c1', { path: source, width, height, hasAudio: true }]]),
       output: { width: 540, height: 960, fps: 30 },
       outputPath,
     });
