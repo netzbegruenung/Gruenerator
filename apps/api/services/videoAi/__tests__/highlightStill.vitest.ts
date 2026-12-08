@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   extractStill,
   faceCenterAt,
+  highlightFocusX,
+  resolvePreviewToken,
   resolveStillSource,
   stillArgs,
 } from '../highlights/highlightStill.js';
@@ -97,6 +99,44 @@ describe('resolveStillSource', () => {
     expect(resolveStillSource({ ...ok, analysis: analysis('c2') }, 'h1', path)).toBeNull();
     expect(resolveStillSource({ ...ok, analysis: null }, 'h1', path)).toBeNull();
     expect(resolveStillSource(ok, 'h1', () => null)).toBeNull();
+  });
+});
+
+describe('resolvePreviewToken', () => {
+  it('is the proxy share token of the clip the highlight comes from', () => {
+    const row = { highlights: [highlight()], analysis: analysis() };
+    expect(resolvePreviewToken(row, 'h1')).toBe('tok');
+  });
+
+  it('is null for an unknown highlight or a missing clip', () => {
+    const ok = { highlights: [highlight()], analysis: analysis() };
+    expect(resolvePreviewToken(ok, 'nope')).toBeNull();
+    expect(resolvePreviewToken({ ...ok, analysis: analysis('c2') }, 'h1')).toBeNull();
+    expect(resolvePreviewToken({ ...ok, analysis: null }, 'h1')).toBeNull();
+  });
+});
+
+describe('highlightFocusX', () => {
+  it('is the face centre at the second the still shows', () => {
+    const withFace = {
+      clips: [
+        {
+          clipId: 'c1',
+          proxyShareToken: 'tok',
+          faces: {
+            version: 1,
+            samples: [{ t: 68, faces: [{ cx: 0.7, cy: 0.4, w: 0.1, h: 0.2 }] }],
+          },
+        },
+      ],
+      assets: [],
+    } as unknown as ProjectRow['analysis'];
+    expect(highlightFocusX(withFace, highlight())).toBe(0.7);
+  });
+
+  it('is null without faces or without the clip', () => {
+    expect(highlightFocusX(analysis(), highlight())).toBeNull();
+    expect(highlightFocusX(analysis('c2'), highlight())).toBeNull();
   });
 });
 

@@ -25,7 +25,7 @@ import { useDocumentTitle } from '@/components/hooks/useDocumentTitle';
 import { useAuthStore } from '@/stores/authStore';
 
 const selectCls =
-  'h-11 w-full rounded-sm border-0 bg-input-bg px-sm text-sm text-input-text outline-none transition-all focus-visible:ring-[3px] focus-visible:ring-ring/50';
+  'h-11 w-full rounded-sm border-0 bg-input-bg px-sm text-sm text-input-text outline-none transition-all focus-visible:ring-[3px] focus-visible:ring-ring';
 const labelCls = 'flex flex-col gap-xs text-sm font-medium';
 
 interface InitialValues {
@@ -33,6 +33,23 @@ interface InitialValues {
   instruction: string;
   groupId: string;
   schedule: ScheduleState;
+  /** Enddatum als `YYYY-MM-DD` (lokal), leer = unbegrenzt. */
+  endDate: string;
+}
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/** ISO-Zeitpunkt → lokales Datum `YYYY-MM-DD` für das Datumsfeld. */
+function isoToLocalDate(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+/** „Endet am" gilt den ganzen Tag: der Lauf an diesem Tag findet noch statt. */
+function endOfLocalDayIso(date: string): string {
+  const [y, m, d] = date.split('-').map((n) => parseInt(n, 10));
+  return new Date(y, m - 1, d, 23, 59, 59).toISOString();
 }
 
 function Builder({
@@ -52,6 +69,7 @@ function Builder({
   const [instruction, setInstruction] = useState(initial.instruction);
   const [groupId, setGroupId] = useState(initial.groupId);
   const [schedule, setSchedule] = useState(initial.schedule);
+  const [endDate, setEndDate] = useState(initial.endDate);
   const [error, setError] = useState<string | null>(null);
   useAnnouncement(error ?? '', 'assertive');
   const saving = createMut.isPending || updateMut.isPending;
@@ -68,14 +86,19 @@ function Builder({
       timezone: schedule.timezone,
       groupId: groupId || null,
     };
+    const endsAt = endDate ? endOfLocalDayIso(endDate) : null;
     try {
       if (taskId) {
-        await updateMut.mutateAsync({ id: taskId, patch: base });
+        // Nur senden, wenn das Datum geändert wurde: ein bereits vergangenes
+        // Ende bliebe sonst bei jeder anderen Änderung als „in der Vergangenheit" hängen.
+        const patch = endDate === initial.endDate ? base : { ...base, endsAt };
+        await updateMut.mutateAsync({ id: taskId, patch });
         void navigate(`/wiederkehrend?task=${taskId}`);
       } else {
         const created = await createMut.mutateAsync({
           ...base,
           agentIdentifier: null,
+          endsAt,
           locale,
           enabled: true,
         });
@@ -132,6 +155,31 @@ function Builder({
           </span>
         </label>
         <RecurrenceFields value={schedule} onChange={setSchedule} />
+        <div className="flex flex-col gap-xs">
+          <label htmlFor="recurring-task-ends-at" className="text-sm font-medium">
+            Endet am (optional)
+          </label>
+          <div className="flex items-center gap-sm">
+            <input
+              id="recurring-task-ends-at"
+              type="date"
+              className={selectCls}
+              value={endDate}
+              min={isoToLocalDate(new Date().toISOString())}
+              onChange={(e) => setEndDate(e.target.value)}
+              aria-describedby="recurring-task-ends-at-hint"
+            />
+            {endDate && (
+              <Button variant="ghost" size="sm" onClick={() => setEndDate('')}>
+                Entfernen
+              </Button>
+            )}
+          </div>
+          <span id="recurring-task-ends-at-hint" className="text-xs text-foreground-muted">
+            Der Lauf an diesem Tag findet noch statt, danach schaltet sich die Aufgabe ab. Leer
+            lassen, damit sie unbegrenzt läuft.
+          </span>
+        </div>
         <div className="flex gap-sm">
           <Button
             variant="brand"
@@ -175,6 +223,7 @@ function RecurringTaskBuilderPage() {
             ...DEFAULT_SCHEDULE,
             timezone: locale === 'de-AT' ? 'Europe/Vienna' : DEFAULT_SCHEDULE.timezone,
           },
+          endDate: '',
         }}
       />
     );
@@ -194,6 +243,7 @@ function RecurringTaskBuilderPage() {
         instruction: task.instruction,
         groupId: task.groupId ?? '',
         schedule: recurrenceToSchedule(task),
+        endDate: isoToLocalDate(task.endsAt),
       }}
     />
   );

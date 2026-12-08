@@ -14,4 +14,5 @@ Deine Aufgabe: Schlage Clips vor. Ein Clip reicht von einer Start-Satz-ID (`from
 - `titel`: sachlich und nüchtern, höchstens 80 Zeichen, sagt, worum es geht. Keine Fragen als Köder, keine Übertreibung, keine Ausrufezeichen.
 - `grund`: ein bis zwei Sätze, warum der Clip für sich steht (höchstens 200 Zeichen).
 - `score`: Zahl von 0 bis 1. Sie sagt, wie gut der Clip für sich allein steht: 1 = vollständig, verständlich und aussagekräftig ohne jeden Kontext, 0,5 = brauchbar, aber mit Vorwissen, unter 0,3 schlage ihn nicht vor.
+- `bewertung`: je `stark`, `mittel` oder `schwach` für `einstieg` (zieht der erste Satz hinein?), `aussage` (gibt es einen klaren Punkt?) und `verstaendlich` (versteht man ihn ohne den Rest des Videos?). Bewerte den Clip, nicht die Person.
 - Ändere nie den Sinn und erfinde keinen Inhalt.

@@ -546,6 +546,23 @@ describe('images in the body', () => {
     expect(slideXml(buf)).toContain('descr="Ein Diagramm"');
   });
 
+  // #6326: pptxgenjs falls back to the data-URI file name, so an image without alt
+  // text was announced as "preencoded.png".
+  it.each(['image', 'content'] as const)(
+    'writes no file name as alt text for a %s image without alt',
+    async (layout) => {
+      const body = (await pngBody()).replace('![Ein Diagramm]', '![]');
+      const buf = await exportPresentationToPptx(
+        [slide({ layout, title: 'Ohne Alt', body })],
+        'Deck',
+        '#316049'
+      );
+      const pic = slideXml(buf).match(/<p:pic>[\s\S]*?<\/p:pic>/)?.[0] ?? '';
+      expect(pic).toContain('<p:pic>');
+      expect(pic).not.toMatch(/descr="[^"]*\.png"/);
+    }
+  );
+
   it('keeps the image aspect ratio inside the body box', async () => {
     const buf = await exportPresentationToPptx(
       [slide({ body: await pngBody() })],

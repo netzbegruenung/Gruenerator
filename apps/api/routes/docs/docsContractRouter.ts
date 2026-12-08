@@ -731,7 +731,8 @@ export const docsContractRouter = s.router(docsContract, {
         generated.title,
         generated.content,
         generated.subtype,
-        userId
+        userId,
+        'ui'
       );
 
       return { status: 201 as const, body: document as unknown as CollaborativeDocument };

@@ -150,7 +150,7 @@ Unter all diesen Funktionen liegt ein Fundament aus bewährten Open-Source-Baust
 **pdf.js, pdf-lib & docx** lesen und erzeugen Dateien. pdf.js liest den Inhalt hochgeladener PDFs aus, pdf-lib und docx erstellen die PDF- und Word-Dateien, die du aus Dokumenten herunterladen kannst.
 
 **pdf.js:** [GitHub](https://github.com/mozilla/pdf.js) · [NPM](https://www.npmjs.com/package/pdfjs-dist)<br />
-**pdf-lib:** [GitHub](https://github.com/Hopding/pdf-lib) · [NPM](https://www.npmjs.com/package/pdf-lib)<br />
+**pdf-lib** (gepflegter Fork von Cantoo): [GitHub](https://github.com/cantoo-scribe/pdf-lib) · [NPM](https://www.npmjs.com/package/@cantoo/pdf-lib)<br />
 **docx:** [GitHub](https://github.com/dolanmiu/docx) · [NPM](https://www.npmjs.com/package/docx)
 
 **Recharts** zeichnet die Diagramme und Auswertungen.

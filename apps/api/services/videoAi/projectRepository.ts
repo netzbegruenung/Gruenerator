@@ -26,6 +26,7 @@ import {
   type OwnedTrashTable,
 } from '../trash/ownedRowTrash.js';
 
+import { highlightFocusX } from './highlights/highlightStill.js';
 import {
   clipUnits,
   type StoredVideoAiAnalysis,
@@ -384,7 +385,9 @@ export function toProjectDto(row: ProjectRow): VideoAiProjectDto {
     })),
     rationale: version?.rationale ?? null,
     handedOff: row.handed_off_at !== null,
-    highlights: parsed?.success ? parsed.data : null,
+    highlights: parsed?.success
+      ? parsed.data.map((h) => ({ ...h, focusX: highlightFocusX(row.analysis, h) }))
+      : null,
     parentProjectId: row.parent_project_id ?? null,
     createdAt: new Date(row.created_at).toISOString(),
   };
@@ -392,9 +395,12 @@ export function toProjectDto(row: ProjectRow): VideoAiProjectDto {
 
 export async function listOwnVideoAiProjects(userId: string): Promise<VideoAiProjectListItem[]> {
   const rows = await getPostgresInstance().query<
-    Pick<VideoAiProjectRow, 'id' | 'slug_suffix' | 'title' | 'status' | 'created_at'>
+    Pick<
+      VideoAiProjectRow,
+      'id' | 'slug_suffix' | 'title' | 'status' | 'created_at' | 'parent_project_id'
+    >
   >(
-    `SELECT id, slug_suffix, title, status, created_at
+    `SELECT id, slug_suffix, title, status, created_at, parent_project_id
        FROM video_ai_projects
       WHERE user_id = $1 AND deleted_at IS NULL
       ORDER BY created_at DESC
@@ -407,6 +413,7 @@ export async function listOwnVideoAiProjects(userId: string): Promise<VideoAiPro
     title: row.title,
     status: row.status,
     createdAt: new Date(row.created_at).toISOString(),
+    parentProjectId: row.parent_project_id,
   }));
 }
 

@@ -1881,3 +1881,9 @@ CREATE TABLE IF NOT EXISTS support_attachments (
 
 CREATE INDEX IF NOT EXISTS idx_support_attachments_message
     ON support_attachments (message_id);
+
+-- zz_20261209e_created_via.sql (counter triggers stay in the migration)
+ALTER TABLE collaborative_documents ADD COLUMN IF NOT EXISTS created_via TEXT DEFAULT 'ui'
+    CHECK (created_via IN ('ui', 'chat', 'job', 'copy'));
+ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS created_via TEXT DEFAULT 'ui'
+    CHECK (created_via IN ('ui', 'chat', 'job', 'copy'));

@@ -163,8 +163,9 @@ export function createUniverInstance({
           zoomSlider: !isNarrowViewport,
         },
       }),
-      // Float DOM support (embedded React charts anchored to a range). Univer's
-      // native charts are Pro-only; we render Recharts into a float DOM instead.
+      // Images, which is also how charts live in the sheet (Univer's own charts
+      // are Pro-only; see charts/sheetCharts.ts), plus the float DOM that still
+      // renders pre-07/2026 charts.
       UniverSheetsDrawingPreset(),
       UniverSheetsFilterPreset(),
       UniverSheetsSortPreset(),
