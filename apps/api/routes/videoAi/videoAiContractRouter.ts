@@ -3,7 +3,11 @@
  * prefix in routes.ts; `create` additionally behind aiGenerationLimiter +
  * requireAiConsent. The work happens in services/videoAi/videoAiWorker.ts.
  */
-import { videoAiContract, videoAiTreeUnits } from '@gruenerator/contracts';
+import {
+  videoAiContract,
+  videoAiHighlightTreeUnits,
+  videoAiTreeUnits,
+} from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { extractLocaleFromRequest } from '../../services/localization/index.js';
@@ -81,10 +85,14 @@ export const videoAiContractRouter = s.router(videoAiContract, {
       user.id,
       body.inputs.map((i) => i.mediaId)
     );
-    const material = checkMaterial(body.inputs, media, await probeMissingDurations(media));
+    const mode = body.mode ?? 'statement';
+    const material = checkMaterial(body.inputs, media, await probeMissingDurations(media), mode);
     if (!material.ok) return { status: 400 as const, body: { error: material.error } };
 
-    const units = videoAiTreeUnits(material.clipSeconds);
+    const units =
+      mode === 'highlights'
+        ? videoAiHighlightTreeUnits(material.clipSeconds)
+        : videoAiTreeUnits(material.clipSeconds);
     const reservation = await reserveVideoAiTrees(user.id, units);
     if (!reservation.ok) return { status: reservation.status, body: { error: reservation.error } };
 
@@ -92,7 +100,7 @@ export const videoAiContractRouter = s.router(videoAiContract, {
     try {
       created = await insertVideoAiProject({
         userId: user.id,
-        brief: completeBrief(material.inputs),
+        brief: completeBrief(material.inputs, mode),
         inputs: material.inputs,
         locale: extractLocaleFromRequest(req) === 'de-AT' ? 'de-AT' : 'de-DE',
         treeUnits: units,
@@ -145,6 +153,12 @@ export const videoAiContractRouter = s.router(videoAiContract, {
       ? { status: 409 as const, body: { error: 'Der KI-Schnitt läuft nicht mehr.' } }
       : NOT_FOUND;
   },
+
+  // Real implementation: Plan 5, task 5.
+  cutHighlight: async () => ({
+    status: 501 as const,
+    body: { error: 'Highlights schneiden ist noch nicht verfügbar.' },
+  }),
 
   applyOps: async ({ req, params, body }) => {
     const result = await applyDirectOps(params.id, getUser(req).id, body);

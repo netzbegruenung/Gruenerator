@@ -21,6 +21,23 @@ export const VIDEO_AI_LIMITS = {
 } as const;
 
 /**
+ * Mode `highlights`: one long recording yields scored clip proposals; each
+ * chosen proposal becomes a normal KI-Schnitt child project (own limits).
+ */
+export const VIDEO_AI_HIGHLIGHT_LIMITS = {
+  maxClips: 1,
+  /** 3 hours of material. */
+  maxFootageSeconds: 3 * 60 * 60,
+} as const;
+
+/**
+ * Search price of the highlights mode, per second of material: one Baum per
+ * 15 minutes. Provisional (not measured against provider prices); every
+ * chosen clip then books like a normal KI-Schnitt by its own length.
+ */
+export const VIDEO_AI_HIGHLIGHT_SECONDS_PER_TREE = 900;
+
+/**
  * Price of a KI-Schnitt in tree units (hundredths of a Baum), per second of
  * clips: one Baum per two minutes, at least one. Here, not in the API's
  * treeCosts.ts, so the page's estimate and the booking are the same number.
@@ -30,6 +47,17 @@ export const VIDEO_AI_SECONDS_PER_TREE = 120;
 
 export function videoAiTreeUnits(clipSeconds: number): number {
   return Math.max(100, Math.ceil((Math.max(0, clipSeconds) * 100) / VIDEO_AI_SECONDS_PER_TREE));
+}
+
+/** Missing `brief.mode` means `statement`. */
+export const videoAiModeSchema = z.enum(['statement', 'highlights']);
+export type VideoAiMode = z.infer<typeof videoAiModeSchema>;
+
+export function videoAiHighlightTreeUnits(footageSeconds: number): number {
+  return Math.max(
+    100,
+    Math.ceil((Math.max(0, footageSeconds) * 100) / VIDEO_AI_HIGHLIGHT_SECONDS_PER_TREE)
+  );
 }
 
 export const videoAiFormatSchema = z.enum(['9:16', '4:5', '1:1', '16:9']);
@@ -198,6 +226,8 @@ const briefTarget = z
  * without a name there is no lower third.
  */
 export const videoAiBriefSchema = z.object({
+  /** Absent = `statement` (projects stored before the highlights mode). */
+  mode: videoAiModeSchema.nullish(),
   title: z.string().trim().min(1).max(120),
   /** What the video is about, in the person's words; null = read it from the transcript. */
   topic: z.string().trim().max(500).nullish(),
@@ -242,6 +272,8 @@ export const VIDEO_AI_ACTIVE_STATUSES = [
  * length and keyterms come back as body fields once a page asks for them.
  */
 export const createVideoAiProjectBodySchema = z.object({
+  /** Absent = `statement`; `highlights` takes exactly one long recording. */
+  mode: videoAiModeSchema.nullish(),
   inputs: z
     .array(videoAiInputSchema)
     .min(1)
@@ -272,6 +304,33 @@ export const videoAiVersionSummarySchema = z.object({
   createdAt: z.string(),
 });
 
+/** `ki` = chosen by the model, `ohne-ki` = fallback by speech density ("ohne KI gewählt"). */
+export const videoAiHighlightSourceSchema = z.enum(['ki', 'ohne-ki']);
+export type VideoAiHighlightSource = z.infer<typeof videoAiHighlightSourceSchema>;
+
+/** One proposed clip of a long video. `start`/`end` are source seconds. */
+export const videoAiHighlightSchema = z
+  .object({
+    id: z.string().min(1).max(40),
+    fromUnit: z.string().min(1),
+    toUnit: z.string().min(1),
+    start: z.number().min(0),
+    end: z.number().min(0),
+    titel: z.string().trim().min(1).max(80),
+    grund: z.string().trim().max(200),
+    score: z.number().min(0).max(1),
+    source: videoAiHighlightSourceSchema,
+    /** Set once the person cut this proposal; choosing it again opens that project. */
+    childProjectId: z.string().guid().nullable(),
+  })
+  .refine((h) => h.start < h.end, { message: 'Der Anfang liegt nicht vor dem Ende.' });
+export type VideoAiHighlight = z.infer<typeof videoAiHighlightSchema>;
+
+export const cutVideoAiHighlightResponseSchema = z.object({
+  projectId: z.string().guid(),
+  slugSuffix: z.string(),
+});
+
 export const videoAiProjectDtoSchema = z.object({
   id: z.string().guid(),
   slugSuffix: z.string(),
@@ -291,6 +350,10 @@ export const videoAiProjectDtoSchema = z.object({
   rationale: z.string().nullable(),
   /** Opened in the editor: from then on the editor's autosave is the truth, no more rounds. */
   handedOff: z.boolean(),
+  /** Highlights mode: the proposals; null/absent otherwise. Old clients ignore it. */
+  highlights: z.array(videoAiHighlightSchema).nullish(),
+  /** Child project of a highlights project; null once the parent is gone. */
+  parentProjectId: z.string().guid().nullish(),
   createdAt: z.string(),
 });
 export type VideoAiProjectDto = z.infer<typeof videoAiProjectDtoSchema>;

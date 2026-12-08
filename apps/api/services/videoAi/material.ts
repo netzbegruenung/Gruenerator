@@ -3,7 +3,12 @@
  * item is the person's own, of the right kind, ready, and within the limits
  * of VIDEO_AI_LIMITS. Pure; the router loads the rows.
  */
-import { VIDEO_AI_LIMITS, type VideoAiInput } from '@gruenerator/contracts';
+import {
+  VIDEO_AI_HIGHLIGHT_LIMITS,
+  VIDEO_AI_LIMITS,
+  type VideoAiInput,
+  type VideoAiMode,
+} from '@gruenerator/contracts';
 
 import { mediaTypeFits, type MediaForInput } from './projectRepository.js';
 import { assignInputIds, type StoredVideoAiInput } from './projectTypes.js';
@@ -26,7 +31,8 @@ const ROLE_NOUN: Record<VideoAiInput['role'], string> = {
 export function checkMaterial(
   inputs: readonly VideoAiInput[],
   media: readonly MediaForInput[],
-  durations: ReadonlyMap<string, number> = new Map()
+  durations: ReadonlyMap<string, number> = new Map(),
+  mode: VideoAiMode = 'statement'
 ): MaterialCheck {
   if (new Set(inputs.map((i) => i.mediaId)).size !== inputs.length) {
     return { ok: false, error: 'Eine Datei ist doppelt ausgewählt.' };
@@ -60,6 +66,18 @@ export function checkMaterial(
   if (!stored.some((i) => i.role === 'footage')) {
     return { ok: false, error: 'Es fehlt ein Video, in dem gesprochen wird.' };
   }
+  if (mode === 'highlights') {
+    const limits = VIDEO_AI_HIGHLIGHT_LIMITS;
+    if (clips > limits.maxClips || stored.some((i) => i.role === 'broll')) {
+      return { ok: false, error: 'Für Highlights nimmst du genau ein langes Video.' };
+    }
+    if (footageSeconds > limits.maxFootageSeconds) {
+      return {
+        ok: false,
+        error: `Das Video ist länger als ${limits.maxFootageSeconds / 3600} Stunden.`,
+      };
+    }
+  }
   if (clips > VIDEO_AI_LIMITS.maxClips) {
     return { ok: false, error: `Höchstens ${VIDEO_AI_LIMITS.maxClips} Videos pro KI-Schnitt.` };
   }
@@ -69,7 +87,7 @@ export function checkMaterial(
       error: `Höchstens ${VIDEO_AI_LIMITS.maxAssets} Bilder, Logos und Audios pro KI-Schnitt.`,
     };
   }
-  if (footageSeconds > VIDEO_AI_LIMITS.maxFootageSeconds) {
+  if (mode !== 'highlights' && footageSeconds > VIDEO_AI_LIMITS.maxFootageSeconds) {
     return {
       ok: false,
       error: `Das Rohmaterial ist länger als ${VIDEO_AI_LIMITS.maxFootageSeconds / 60} Minuten.`,

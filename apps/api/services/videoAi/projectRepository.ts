@@ -142,11 +142,14 @@ export type ProjectRow = Pick<
   | 'versions'
   | 'current_version'
   | 'handed_off_at'
+  | 'highlights'
+  | 'parent_project_id'
   | 'created_at'
 >;
 
 const PROJECT_COLUMNS = `id, user_id, slug_suffix, title, locale, status, error, brief, inputs,
-  warnings, analysis, versions, current_version, handed_off_at, created_at`;
+  warnings, analysis, versions, current_version, handed_off_at, highlights, parent_project_id,
+  created_at`;
 
 /** The full own row, for the steps that change it. */
 export async function loadOwnProjectRow(ref: string, userId: string): Promise<ProjectRow | null> {
@@ -257,6 +260,8 @@ export function toProjectDto(row: ProjectRow): VideoAiProjectDto {
     })),
     rationale: version?.rationale ?? null,
     handedOff: row.handed_off_at !== null,
+    highlights: row.highlights ?? null,
+    parentProjectId: row.parent_project_id ?? null,
     createdAt: new Date(row.created_at).toISOString(),
   };
 }
