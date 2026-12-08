@@ -326,6 +326,18 @@ export function logoBox(
       };
 }
 
+/** The hook title as a PNG at its place on a cover frame of size `canvas` (face = the person's face on that frame). */
+export async function renderCoverTitle(
+  text: string,
+  canvas: { width: number; height: number },
+  face: FaceBox | null,
+  fontsAvailable: boolean
+): Promise<{ png: Buffer; left: number; top: number }> {
+  const box = titleBox('hook', canvas, face, false);
+  const png = await renderTextBlock('hook', text, box, fontFor(fontsAvailable));
+  return { png, left: box.left, top: box.top };
+}
+
 export async function buildOverlayImages(
   timeline: Pick<VideoAiTimeline, 'pieces' | 'edl' | 'duration' | 'locale' | 'person' | 'assets'>,
   output: { width: number; height: number },
