@@ -13,21 +13,27 @@ import { useProjekteTone } from './projekteTone';
 /**
  * „Neuen Chat im Projekt starten": first message plus the Projekt go to the
  * chat screen, which creates the thread filed in the Projekt before the first
- * turn. „Im Projekt teilen" (default on) makes it a chat every member can read
- * and write in; off keeps it private but still uses the Projekt's knowledge.
+ * turn. „Im Projekt teilen" makes it a chat every member can read and write in;
+ * off keeps it private but still uses the Projekt's knowledge. It starts with the
+ * project's `chats_shared_default` and stays off (locked) for whoever may not share.
  */
 export function ProjectChatComposer({
   groupId,
   groupName,
+  sharedDefault,
+  canShare,
 }: {
   groupId: string;
   groupName: string;
+  sharedDefault: boolean;
+  canShare: boolean;
 }) {
   const router = useRouter();
   const theme = useTheme();
   const tone = useProjekteTone();
   const [text, setText] = useState('');
-  const [teamShared, setTeamShared] = useState(true);
+  const [teamSharedChoice, setTeamShared] = useState(sharedDefault);
+  const teamShared = canShare && teamSharedChoice;
   const trimmed = text.trim();
 
   const start = () => {
@@ -76,13 +82,18 @@ export function ProjectChatComposer({
             <Switch
               value={teamShared}
               onValueChange={setTeamShared}
+              disabled={!canShare}
               accessibilityLabel="Im Projekt teilen"
               trackColor={{ true: tone.accent }}
             />
           </View>
         }
         hint={
-          teamShared ? null : (
+          !canShare ? (
+            <Text style={[styles.hint, { color: theme.textSecondary }]}>
+              In diesem Projekt teilen nur Admins. Dein Chat bleibt privat.
+            </Text>
+          ) : teamShared ? null : (
             <Text style={[styles.hint, { color: theme.textSecondary }]}>
               Privat – nutzt trotzdem das Wissen des Projekts
             </Text>
