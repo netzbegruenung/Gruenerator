@@ -10,25 +10,16 @@ import {
   DialogTitle,
   Textarea,
 } from '@gruenerator/ui';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { PiSlidersHorizontal } from 'react-icons/pi';
 
-import { ProjectCardHeader } from './ProjectCardHeader';
-
-/** Bis zu dieser Länge stehen die Anweisungen ganz da, darüber gekürzt (ganz im Dialog). */
-const PREVIEW_MAX_CHARS = 300;
-const preview = (text: string) => {
-  const t = text.trim();
-  return t.length <= PREVIEW_MAX_CHARS ? t : `${t.slice(0, PREVIEW_MAX_CHARS).trimEnd()}…`;
-};
+import { PROJECT_CARD_ACTION, ProjectCardHeader } from './ProjectCardHeader';
 
 interface ProjectInstructionsCardProps {
   groupId: string;
   isAdmin: boolean;
   onSuccessMessage?: (msg: string) => void;
   onErrorMessage?: (msg: string) => void;
-  /** Platz für das „⋮“-Menü im Kartenkopf. */
-  headerMenu?: ReactNode;
 }
 
 /**
@@ -41,7 +32,6 @@ export function ProjectInstructionsCard({
   isAdmin,
   onSuccessMessage,
   onErrorMessage,
-  headerMenu,
 }: ProjectInstructionsCardProps) {
   const { data: instructions = '' } = useGroupInstructions(groupId);
   const save = useSetGroupInstructions(groupId);
@@ -70,27 +60,18 @@ export function ProjectInstructionsCard({
     <>
       <section
         aria-labelledby="projekt-anweisungen-titel"
-        className="flex flex-col gap-xs rounded-[20px] bg-card px-md py-sm shadow-sm"
+        className="flex flex-col gap-xs px-md py-sm"
       >
         <ProjectCardHeader
           icon={PiSlidersHorizontal}
           title="Anweisungen"
           titleId="projekt-anweisungen-titel"
-          menu={headerMenu}
           actions={
-            <button
-              type="button"
-              onClick={openDialog}
-              className="inline-flex shrink-0 cursor-pointer items-center rounded-md border-none bg-transparent px-2 py-1 font-[inherit] text-sm font-medium text-primary-600 hover:bg-muted dark:text-primary-400"
-            >
+            <button type="button" onClick={openDialog} className={PROJECT_CARD_ACTION}>
               {isAdmin ? 'Anpassen' : 'Ansehen'}
             </button>
           }
         />
-        {/* Kurze Anweisungen ganz, lange gekürzt: man soll lesen können, was gilt. */}
-        <p className="m-0 whitespace-pre-line break-words text-sm text-muted-foreground">
-          {instructions ? preview(instructions) : 'Ton, Zielgruppe oder Schwerpunkt festlegen'}
-        </p>
       </section>
 
       <Dialog open={open} onOpenChange={setOpen}>

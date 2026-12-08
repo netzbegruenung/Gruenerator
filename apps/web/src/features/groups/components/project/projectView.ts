@@ -9,8 +9,9 @@ export const PROJECT_TAB_LABELS: Record<ProjectTab, string> = {
   uebersicht: 'Übersicht',
   chats: 'Chats',
   austausch: 'Austausch',
-  inhalte: 'Inhalte',
+  inhalte: 'Kontext',
   aufgaben: 'Aufgaben',
+  // Kein Reiter mehr, Widgets stehen in den Einstellungen; der Wert bleibt (F0).
   widgets: 'Widgets',
 };
 
@@ -20,8 +21,6 @@ export interface ProjectTabFlags {
   showAustausch: boolean;
   hasContents: boolean;
   hasBoard: boolean;
-  /** Einrichten können nur Mitglieder. */
-  showWidgets: boolean;
 }
 
 /** Nur Reiter mit Inhalt; die Übersicht steht immer da. Reihenfolge wie im Entwurf. */
@@ -31,7 +30,6 @@ export function visibleProjectViews(f: ProjectTabFlags): ProjectView[] {
   if (f.showAustausch) views.push('austausch');
   if (f.hasContents) views.push('inhalte');
   if (f.hasBoard) views.push('aufgaben');
-  if (f.showWidgets) views.push('widgets');
   return views;
 }
 

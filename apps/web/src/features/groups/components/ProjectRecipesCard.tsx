@@ -5,13 +5,12 @@ import {
   landesverbandTitle,
 } from '@gruenerator/shared/agents';
 import { type GroupFeedItem } from '@gruenerator/shared/groups';
-import { Button } from '@gruenerator/ui';
-import { lazy, Suspense, type ReactNode, useState } from 'react';
-import { PiNotebook, PiPlus } from 'react-icons/pi';
+import { lazy, Suspense, useState } from 'react';
+import { PiNotebook } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
-import { ProjectCardHeader } from './ProjectCardHeader';
-import { KnowledgeRow } from './ProjectKnowledgeList';
+import { KnowledgeRow } from './KnowledgeRow';
+import { PROJECT_CARD_ACTION, ProjectCardHeader } from './ProjectCardHeader';
 import { type ShareActions } from './shareActions';
 
 import { useAuthStore } from '@/stores/authStore';
@@ -37,8 +36,6 @@ interface ProjectRecipesCardProps {
   onDiscuss: ((item: GroupFeedItem) => void) | null;
   /** Der Landesverband des Projekts: seine Rezepte gelten hier von selbst. */
   landesverband?: LandesverbandId | null | undefined;
-  /** Platz für das „⋮“-Menü im Kartenkopf. */
-  headerMenu?: ReactNode;
 }
 
 /**
@@ -54,7 +51,6 @@ export function ProjectRecipesCard({
   actions,
   onDiscuss,
   landesverband,
-  headerMenu,
 }: ProjectRecipesCardProps) {
   const [dialog, setDialog] = useState<RecipeDialogState | null>(null);
   const userId = useAuthStore((st) => st.user?.id ?? null);
@@ -69,37 +65,25 @@ export function ProjectRecipesCard({
     });
   const lvTitle = landesverband ? landesverbandTitle(landesverband) : null;
   return (
-    <section
-      aria-labelledby="projekt-rezepte-titel"
-      className="flex flex-col gap-xs rounded-[20px] bg-card px-md py-sm shadow-sm"
-    >
+    <section aria-labelledby="projekt-rezepte-titel" className="flex flex-col gap-xs px-md py-sm">
       <ProjectCardHeader
         icon={PiNotebook}
         title="Rezepte"
         titleId="projekt-rezepte-titel"
-        menu={headerMenu}
         actions={
           canAdd && (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="rounded-full"
+            <button
+              type="button"
               aria-label="Rezept hinzufügen"
-              title="Rezept hinzufügen"
               onClick={() => setDialog({ kind: 'create' })}
+              className={PROJECT_CARD_ACTION}
             >
-              <PiPlus aria-hidden />
-            </Button>
+              Hinzufügen
+            </button>
           )
         }
       />
-      {items.length === 0 ? (
-        lvRecipes.length === 0 && (
-          <p className="m-0 text-sm text-muted-foreground">
-            Textregeln, die jeder Chat hier nutzt.
-          </p>
-        )
-      ) : (
+      {items.length > 0 && (
         <ul className="m-0 flex list-none flex-col p-0">
           {items.map((item) => {
             // Ein geteiltes eigenes Rezept ist ein Verweis auf die Zeile der

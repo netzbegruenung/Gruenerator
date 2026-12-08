@@ -10,22 +10,16 @@ import {
 const team = {
   isSystem: false,
   isTeam: true,
-  canShare: true,
-  hasRecipes: false,
-  hasNotebooks: false,
   hasLinks: false,
 };
 
 describe('availableWidgets', () => {
   it('offers every widget but links in a project', () => {
+    // Anweisungen, Kontext und Rezepte stehen fest im Widget „Projekt".
     expect(availableWidgets(team)).toEqual([
-      'anweisungen',
       'gedaechtnis',
       'wiederkehrend',
-      'rezepte',
-      'notebooks',
       'aufgaben',
-      'inhalte',
       'cloud',
       'mitglieder',
     ]);
@@ -37,10 +31,8 @@ describe('availableWidgets', () => {
         ...team,
         isSystem: true,
         isTeam: false,
-        canShare: false,
-        hasNotebooks: true,
       })
-    ).toEqual(['notebooks', 'inhalte']);
+    ).toEqual([]);
   });
 });
 
@@ -53,9 +45,10 @@ describe('orderWidgets', () => {
 
 describe('isWidgetLayoutCustomized', () => {
   it('is false for the default and true once order or selection differ', () => {
-    expect(isWidgetLayoutCustomized([], ['mitglieder'])).toBe(false);
-    expect(isWidgetLayoutCustomized(['inhalte'], ['mitglieder'])).toBe(true);
-    expect(isWidgetLayoutCustomized([], ['cloud'])).toBe(true);
+    expect(isWidgetLayoutCustomized([], ['mitglieder', 'cloud', 'aufgaben'])).toBe(false);
+    expect(isWidgetLayoutCustomized([], ['aufgaben', 'mitglieder', 'cloud'])).toBe(false);
+    expect(isWidgetLayoutCustomized(['inhalte'], ['mitglieder', 'cloud', 'aufgaben'])).toBe(true);
+    expect(isWidgetLayoutCustomized([], ['mitglieder'])).toBe(true);
     expect(isWidgetLayoutCustomized([], [])).toBe(true);
   });
 });
@@ -64,10 +57,10 @@ describe('widgetLayoutPrefs', () => {
   it('saves order and selection and keeps hidden widgets the project lacks', () => {
     expect(
       widgetLayoutPrefs(
-        { visible: ['inhalte'], hidden: ['cloud'] },
+        { order: ['cloud', 'gedaechtnis'], hidden: ['cloud'] },
         ['links', 'cloud'],
-        ['inhalte', 'cloud']
+        ['gedaechtnis', 'cloud']
       )
-    ).toEqual({ widgetOrder: ['inhalte', 'cloud'], hiddenSidebarCards: ['cloud', 'links'] });
+    ).toEqual({ widgetOrder: ['cloud', 'gedaechtnis'], hiddenSidebarCards: ['cloud', 'links'] });
   });
 });

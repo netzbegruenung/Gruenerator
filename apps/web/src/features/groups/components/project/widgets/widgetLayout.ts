@@ -5,23 +5,47 @@ export interface WidgetAvailability {
   isSystem: boolean;
   /** Projekt mit Mitgliedern (alles außer dem System-Projekt). */
   isTeam: boolean;
-  canShare: boolean;
-  hasRecipes: boolean;
-  hasNotebooks: boolean;
   /** Links-Widget: Links vorhanden und die Seite kann sie bearbeiten. */
   hasLinks: boolean;
 }
 
-/** Welche Widgets es in diesem Projekt gibt, in Standardreihenfolge. Ausblenden ist eine Sicht pro Person. */
+/** Namen der Widgets, wie sie im Kopf und in den Einstellungen stehen. */
+export const PROJECT_SIDEBAR_CARD_LABELS: Record<ProjectSidebarCard, string> = {
+  anweisungen: 'Anweisungen',
+  gedaechtnis: 'Gedächtnis',
+  wiederkehrend: 'Wiederkehrend',
+  rezepte: 'Rezepte',
+  notebooks: 'Notebooks',
+  aufgaben: 'Aufgaben',
+  inhalte: 'Kontext',
+  cloud: 'Cloud',
+  links: 'Links',
+  mitglieder: 'Mitglieder',
+};
+
+/** Widgets, die die KI im Projekt steuern: ausgeblendet wirken sie weiter. */
+export const AI_CONTEXT_CARDS: ReadonlySet<ProjectSidebarCard> = new Set([
+  'gedaechtnis',
+  'wiederkehrend',
+]);
+
+/**
+ * Welche Widgets es in diesem Projekt gibt, in Standardreihenfolge. Ausblenden
+ * ist eine Sicht pro Person. Anweisungen, Kontext und Rezepte sind keine
+ * Widgets: sie stehen fest als Zeilen im Widget „Projekt" (`ProjectFixedWidget`),
+ * weil sie bestimmen, womit jeder Chat hier arbeitet. Ihre Kennungen bleiben
+ * (F0, gespeicherte Reihenfolgen); `orderWidgets` lässt sie fallen.
+ */
 export function availableWidgets(a: WidgetAvailability): ProjectSidebarCard[] {
   const available: Record<ProjectSidebarCard, boolean> = {
-    anweisungen: !a.isSystem,
+    anweisungen: false,
     gedaechtnis: !a.isSystem,
     wiederkehrend: !a.isSystem,
-    rezepte: !a.isSystem || a.canShare || a.hasRecipes,
-    notebooks: a.hasNotebooks || (a.canShare && !a.isSystem),
+    rezepte: false,
+    // Notebooks zählen zum Kontext.
+    notebooks: false,
     aufgaben: !a.isSystem,
-    inhalte: true,
+    inhalte: false,
     cloud: !a.isSystem,
     links: a.hasLinks,
     mitglieder: a.isTeam,
@@ -56,12 +80,18 @@ export function isWidgetLayoutCustomized(
   );
 }
 
+/** Reihenfolge aller Widgets und welche davon aus sind — so, wie die Einstellungen sie zeigen. */
+export interface ProjectWidgetLayout {
+  order: ProjectSidebarCard[];
+  hidden: ProjectSidebarCard[];
+}
+
 /**
- * Ein Zug im Reiter „Widgets" ändert Reihenfolge und Auswahl in einem Rutsch.
+ * Ein Zug in den Einstellungen ändert Reihenfolge und Auswahl in einem Rutsch.
  * Ausgeblendete, die es hier gerade nicht gibt, bleiben ausgeblendet.
  */
 export function widgetLayoutPrefs(
-  layout: { visible: readonly ProjectSidebarCard[]; hidden: readonly ProjectSidebarCard[] },
+  layout: ProjectWidgetLayout,
   savedHidden: readonly string[],
   available: readonly ProjectSidebarCard[]
 ): { widgetOrder: ProjectSidebarCard[]; hiddenSidebarCards: ProjectSidebarCard[] } {
@@ -69,7 +99,7 @@ export function widgetLayoutPrefs(
     (c): c is ProjectSidebarCard => !(available as readonly string[]).includes(c)
   );
   return {
-    widgetOrder: [...layout.visible, ...layout.hidden],
+    widgetOrder: [...layout.order],
     hiddenSidebarCards: [...layout.hidden, ...elsewhere],
   };
 }

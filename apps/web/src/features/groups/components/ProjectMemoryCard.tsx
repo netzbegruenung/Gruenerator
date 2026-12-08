@@ -8,10 +8,10 @@ import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { Button, toast } from '@gruenerator/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, RefreshCw } from 'lucide-react';
-import { type ReactNode, useMemo, useState } from 'react';
-import { PiBrain, PiPlus } from 'react-icons/pi';
+import { useMemo, useState } from 'react';
+import { PiBrain } from 'react-icons/pi';
 
-import { ProjectCardHeader } from './ProjectCardHeader';
+import { PROJECT_CARD_ACTION, ProjectCardHeader } from './ProjectCardHeader';
 
 import SegmentedControl from '@/features/settings/components/SegmentedControl';
 import {
@@ -27,8 +27,6 @@ import { useAuthStore } from '@/stores/authStore';
 
 interface ProjectMemoryCardProps {
   groupId: string;
-  /** Platz für das „⋮“-Menü im Kartenkopf. */
-  headerMenu?: ReactNode;
 }
 
 /**
@@ -38,7 +36,7 @@ interface ProjectMemoryCardProps {
  * (in einem Team-Chat in den Turns, die die Person selbst abschickt).
  * Dieselbe Liste wie in den Einstellungen, hier auf das Projekt gefiltert.
  */
-export function ProjectMemoryCard({ groupId, headerMenu }: ProjectMemoryCardProps) {
+export function ProjectMemoryCard({ groupId }: ProjectMemoryCardProps) {
   const userId = useAuthStore((s) => s.user?.id);
   const queryClient = useQueryClient();
   const queryKey = memoriesQueryKey(userId);
@@ -86,20 +84,17 @@ export function ProjectMemoryCard({ groupId, headerMenu }: ProjectMemoryCardProp
         title="Gedächtnis"
         titleId="projekt-gedaechtnis-titel"
         badge="Nur für dich"
-        menu={headerMenu}
         actions={
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="rounded-full"
+          <button
+            type="button"
             aria-label="Erinnerung hinzufügen"
-            title="Erinnerung hinzufügen"
             aria-expanded={showAddForm}
             onClick={() => setShowAddForm(!showAddForm)}
             disabled={full}
+            className={PROJECT_CARD_ACTION}
           >
-            <PiPlus aria-hidden />
-          </Button>
+            Hinzufügen
+          </button>
         }
       />
 
@@ -143,7 +138,7 @@ export function ProjectMemoryCard({ groupId, headerMenu }: ProjectMemoryCardProp
         </div>
       )}
 
-      {!isLoading && (
+      {!isLoading && projectMemories.length > 0 && (
         <MemoryList
           memories={projectMemories}
           queryKey={queryKey}

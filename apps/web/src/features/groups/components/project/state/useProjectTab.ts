@@ -1,5 +1,5 @@
 import { type ProjectView } from '@gruenerator/contracts';
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import { resolveProjectTab, type ProjectTab } from '../projectView';
@@ -63,6 +63,16 @@ export function useProjectTab(views: readonly ProjectView[], startView: string |
       }),
     [updateParams]
   );
+
+  // Der frühere Reiter „Widgets“ lebt in den Einstellungen; alte Links führen dorthin.
+  const legacyWidgetsTab = searchParams.get('ansicht') === 'widgets';
+  useEffect(() => {
+    if (!legacyWidgetsTab) return;
+    updateParams((next) => {
+      next.delete('ansicht');
+      next.set('einstellungen', 'widgets');
+    });
+  }, [legacyWidgetsTab, updateParams]);
 
   return { view, canGo, selectTab, goToTab, settingsSection, openSettings };
 }

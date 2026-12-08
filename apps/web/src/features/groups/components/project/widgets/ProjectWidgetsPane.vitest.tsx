@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { axe, renderWithProviders } from '../../../../../test-utils';
@@ -6,38 +6,38 @@ import { axe, renderWithProviders } from '../../../../../test-utils';
 import { ProjectWidgetsPane } from './ProjectWidgetsPane';
 
 describe('ProjectWidgetsPane', () => {
-  it('moves widgets between the lists without dragging', async () => {
+  it('switches widgets on and off and reorders them without dragging', async () => {
     const onChange = vi.fn();
     const { user, container } = renderWithProviders(
       <ProjectWidgetsPane
-        visible={['anweisungen', 'inhalte']}
+        order={['gedaechtnis', 'cloud', 'mitglieder']}
         hidden={['gedaechtnis']}
         onChange={onChange}
         onReset={null}
       />
     );
-    const sidebar = screen.getByRole('region', { name: /In der Seitenleiste/ });
-    const more = screen.getByRole('region', { name: /Weitere Widgets/ });
-    expect(within(sidebar).getByText('Anweisungen')).toBeInTheDocument();
-    expect(within(more).getByText('Gedächtnis')).toBeInTheDocument();
     // Hidden AI widgets keep working, and the list says so.
-    expect(within(more).getByText(/wirken in Chats weiter/)).toBeInTheDocument();
+    expect(screen.getByText(/wirken in Chats weiter/)).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Gedächtnis' })).not.toBeChecked();
 
-    await user.click(
-      screen.getByRole('button', { name: 'Gedächtnis zur Seitenleiste hinzufügen' })
-    );
+    await user.click(screen.getByRole('switch', { name: 'Gedächtnis' }));
     expect(onChange).toHaveBeenLastCalledWith({
-      visible: ['anweisungen', 'inhalte', 'gedaechtnis'],
+      order: ['gedaechtnis', 'cloud', 'mitglieder'],
       hidden: [],
     });
 
-    await user.click(
-      screen.getByRole('button', { name: 'Anweisungen aus der Seitenleiste nehmen' })
-    );
+    await user.click(screen.getByRole('switch', { name: 'Cloud' }));
     expect(onChange).toHaveBeenLastCalledWith({
-      visible: ['inhalte'],
-      hidden: ['gedaechtnis', 'anweisungen'],
+      order: ['gedaechtnis', 'cloud', 'mitglieder'],
+      hidden: ['gedaechtnis', 'cloud'],
     });
+
+    await user.click(screen.getByRole('button', { name: 'Mitglieder nach oben' }));
+    expect(onChange).toHaveBeenLastCalledWith({
+      order: ['gedaechtnis', 'mitglieder', 'cloud'],
+      hidden: ['gedaechtnis'],
+    });
+    expect(screen.getByRole('button', { name: 'Gedächtnis nach oben' })).toBeDisabled();
 
     expect(
       screen.queryByRole('button', { name: 'Standard wiederherstellen' })
@@ -48,9 +48,8 @@ describe('ProjectWidgetsPane', () => {
   it('offers a reset once something was changed', async () => {
     const onReset = vi.fn();
     const { user } = renderWithProviders(
-      <ProjectWidgetsPane visible={['cloud']} hidden={[]} onChange={vi.fn()} onReset={onReset} />
+      <ProjectWidgetsPane order={['cloud']} hidden={[]} onChange={vi.fn()} onReset={onReset} />
     );
-    expect(screen.getByText('Alle Widgets stehen in der Seitenleiste.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Standard wiederherstellen' }));
     expect(onReset).toHaveBeenCalledOnce();
   });

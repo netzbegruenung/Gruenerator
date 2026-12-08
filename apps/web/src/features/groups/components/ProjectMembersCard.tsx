@@ -1,5 +1,4 @@
 import { personInitials, type GroupMember } from '@gruenerator/shared/groups';
-import { type ReactNode } from 'react';
 import { PiUsers } from 'react-icons/pi';
 
 import { ProjectCardHeader } from './ProjectCardHeader';
@@ -9,16 +8,10 @@ const MEMBER_PREVIEW = 4;
 interface ProjectMembersCardProps {
   members: GroupMember[];
   onShowMembers: () => void;
-  /** Platz für das „⋮“-Menü im Kartenkopf. */
-  headerMenu?: ReactNode;
 }
 
 /** Nur für Gruppen mit mehr als einer Person — allein wäre die Karte Rauschen. */
-export function ProjectMembersCard({
-  members,
-  onShowMembers,
-  headerMenu,
-}: ProjectMembersCardProps) {
+export function ProjectMembersCard({ members, onShowMembers }: ProjectMembersCardProps) {
   if (members.length < 2) return null;
   return (
     <section
@@ -30,7 +23,6 @@ export function ProjectMembersCard({
         title="Mitglieder"
         titleId="projekt-mitglieder-titel"
         count={members.length}
-        menu={headerMenu}
       />
       <ul className="m-0 flex list-none flex-col gap-sm p-0">
         {members.slice(0, MEMBER_PREVIEW).map((m) => {

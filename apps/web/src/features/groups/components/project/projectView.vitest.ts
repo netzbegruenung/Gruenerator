@@ -46,7 +46,6 @@ describe('visibleProjectViews', () => {
         showAustausch: false,
         hasContents: true,
         hasBoard: false,
-        showWidgets: false,
       })
     ).toEqual(['uebersicht', 'chats', 'inhalte']);
   });
@@ -58,9 +57,8 @@ describe('visibleProjectViews', () => {
         showAustausch: true,
         hasContents: true,
         hasBoard: true,
-        showWidgets: true,
       })
-    ).toEqual(['uebersicht', 'chats', 'austausch', 'inhalte', 'aufgaben', 'widgets']);
+    ).toEqual(['uebersicht', 'chats', 'austausch', 'inhalte', 'aufgaben']);
   });
 });
 

@@ -258,9 +258,14 @@ export const projectSidebarCardSchema = z.enum([
 export type ProjectSidebarCard = z.infer<typeof projectSidebarCardSchema>;
 /**
  * Hidden until a member shows them: the member list is one click away in the
- * project menu. Mirrors the column default of `group_memberships.hidden_sidebar_cards`.
+ * project menu; cloud sources and the board are niche. Mirrors the column
+ * default of `group_memberships.hidden_sidebar_cards`.
  */
-export const DEFAULT_HIDDEN_SIDEBAR_CARDS: readonly ProjectSidebarCard[] = ['mitglieder'];
+export const DEFAULT_HIDDEN_SIDEBAR_CARDS: readonly ProjectSidebarCard[] = [
+  'mitglieder',
+  'cloud',
+  'aufgaben',
+];
 
 // Wie die Übersicht eines Projekts aufgebaut ist; null in der DB = 'karten'.
 export const projectOverviewLayoutSchema = z.enum(['karten', 'zeitleiste']);

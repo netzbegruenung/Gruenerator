@@ -18,7 +18,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@gruenerator/ui';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { PiArrowSquareOut, PiDotsThree, PiKanban, PiPlus } from 'react-icons/pi';
 import { Link, useNavigate } from 'react-router-dom';
 
@@ -34,8 +34,6 @@ interface ProjectBoardTasksCardProps {
   /** Projekt-Admin in einem nicht archivierten Projekt. */
   canLink: boolean;
   onErrorMessage?: ((message: string) => void) | undefined;
-  /** Platz für das „⋮“-Menü im Kartenkopf. */
-  headerMenu?: ReactNode;
 }
 
 /**
@@ -46,7 +44,6 @@ export function ProjectBoardTasksCard({
   groupId,
   canLink,
   onErrorMessage,
-  headerMenu,
 }: ProjectBoardTasksCardProps) {
   const { data } = useGroupTaskBoard(groupId);
   const setBoard = useSetGroupTaskBoard(groupId);
@@ -96,7 +93,6 @@ export function ProjectBoardTasksCard({
         icon={PiKanban}
         title="Aufgaben"
         titleId="projekt-aufgaben-titel"
-        menu={headerMenu}
         actions={
           board && (
             <DropdownMenu>
@@ -181,7 +177,6 @@ export function ProjectBoardTasksCard({
         />
       ) : (
         <>
-          <p className="m-0 text-[15px] text-muted-foreground">Zeigt, was im Board fällig ist.</p>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
