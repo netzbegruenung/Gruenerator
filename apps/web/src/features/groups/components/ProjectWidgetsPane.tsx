@@ -255,7 +255,7 @@ function WidgetColumn({
   cards: ProjectSidebarCard[];
   onMove: (card: ProjectSidebarCard, to: Column) => void;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id: column });
+  const { setNodeRef, isOver, active } = useDroppable({ id: column });
   const titleId = `widgets-${column}`;
   const showAiNote = column === 'weitere' && cards.some((c) => AI_CONTEXT_CARDS.has(c));
 
@@ -263,11 +263,10 @@ function WidgetColumn({
     <section
       aria-labelledby={titleId}
       className={cn(
-        'flex flex-col gap-sm rounded-[20px] p-sm transition-colors',
-        column === 'seitenleiste'
-          ? 'bg-background-alt'
-          : 'border border-dashed border-grey-300 dark:border-grey-600',
-        isOver && 'ring-2 ring-primary-300 dark:ring-primary-700'
+        // Beide Listen ruhig gleich; als Ablageziel erst während des Ziehens markiert.
+        'flex flex-col gap-4 rounded-[20px] bg-background-alt p-4 outline-2 outline-offset-2 transition-[outline-color]',
+        active ? 'outline-dashed outline-grey-300 dark:outline-grey-600' : 'outline-transparent',
+        isOver && 'outline-solid outline-primary-400 dark:outline-primary-600'
       )}
     >
       <h2 id={titleId} className="m-0 px-1 text-[15px] font-semibold">
@@ -275,7 +274,7 @@ function WidgetColumn({
         <span className="ml-1.5 text-[13px] font-normal text-muted-foreground">{cards.length}</span>
       </h2>
       <SortableContext items={cards} strategy={verticalListSortingStrategy}>
-        <ul ref={setNodeRef} className="m-0 flex min-h-[64px] list-none flex-col gap-1.5 p-0">
+        <ul ref={setNodeRef} className="m-0 flex min-h-[72px] list-none flex-col gap-2.5 p-0">
           {cards.map((card) => (
             <WidgetTile key={card} card={card} column={column} onMove={onMove} />
           ))}
@@ -341,8 +340,9 @@ function WidgetTile({
       {...pointerHandlers}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
-        'flex cursor-grab select-none items-center gap-2 rounded-[14px] bg-card px-2 py-2 shadow-[0_2px_8px_rgba(0,0,0,0.05)]',
-        isDragging && 'relative z-10 cursor-grabbing opacity-80 shadow-lg'
+        // Flach auf der Fläche; erst die gezogene Kachel hebt sich mit Schatten ab.
+        'group/tile flex cursor-grab select-none items-center gap-3 rounded-[14px] border border-grey-200 bg-card py-3 pr-4 pl-2 dark:border-grey-700',
+        isDragging && 'relative z-10 cursor-grabbing shadow-lg'
       )}
     >
       <button
@@ -352,7 +352,7 @@ function WidgetTile({
         {...attributes}
         onKeyDown={onKeyDown}
         aria-label={`${name} verschieben`}
-        className="grid size-8 shrink-0 cursor-grab place-items-center rounded-full border-none bg-transparent text-muted-foreground hover:bg-background-alt focus-visible:outline-2 focus-visible:outline-primary-700"
+        className="-mr-1 grid h-8 w-6 shrink-0 cursor-grab place-items-center rounded-md border-none bg-transparent text-muted-foreground transition-opacity focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-primary-700 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/tile:opacity-100"
       >
         <PiDotsSixVertical aria-hidden className="size-5" />
       </button>
@@ -379,10 +379,15 @@ const TileBody = memo(function TileBody({
   const name = PROJECT_SIDEBAR_CARD_LABELS[card];
   return (
     <>
-      <Icon aria-hidden className="size-5 shrink-0 text-primary-600 dark:text-primary-400" />
+      <span
+        aria-hidden
+        className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-50 text-primary-700 dark:bg-primary-900/40 dark:text-primary-300"
+      >
+        <Icon className="size-[18px]" />
+      </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] font-semibold">{name}</span>
-        <span className="block truncate text-[13px] text-muted-foreground">
+        <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">
           {WIDGET_DESCRIPTIONS[card]}
         </span>
       </span>
