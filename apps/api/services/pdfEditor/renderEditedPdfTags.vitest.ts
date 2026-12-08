@@ -191,6 +191,26 @@ describe('PDF-Editor export keeps the original tags only for unchanged pages', (
     expect(hasTags(out)).toBe(false);
   });
 
+  it('drops the tags when an original signature field is signed', async () => {
+    const signed = filledName();
+    signed.fields = [
+      ...signed.fields,
+      {
+        ...signed.fields[0],
+        id: 'sig',
+        name: 'unterschrift',
+        label: 'Unterschrift',
+        kind: 'signature',
+      },
+    ];
+    const out = await exportWith({
+      pages: [page(1, 0), page(2, 1)],
+      ...signed,
+      signatures: { sig: { mode: 'typed', text: 'Max Müller' } },
+    });
+    expect(hasTags(out)).toBe(false);
+  });
+
   it('drops the tags when a field of its own is placed on a page', async () => {
     const own = filledName();
     own.fields = own.fields.map((f) => ({ ...f, origin: 'anchor' as const }));

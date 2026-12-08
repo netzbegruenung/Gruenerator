@@ -443,12 +443,15 @@ export async function renderEditedPdf(
   }
 
   // 2. Build pages in order. When only the original form was filled (pages untouched:
-  // nothing reordered, deleted or added; nothing drawn, redacted or placed as a field of
-  // its own) the source itself is edited and saved, so its tag structure survives. Drawn
+  // nothing reordered, deleted or added; nothing drawn, signed, redacted or placed as a
+  // field of its own) the source itself is edited and saved, so its tag structure survives. Drawn
   // content would sit untagged in a tagged document, so any other export copies pages
   // into a new, untagged document.
   const onlySource = sourceIds.length === 1 ? sourceDocs.get(sourceIds[0]) : null;
-  const onlyFormFilled = items.length === 0 && fields.every((field) => field.origin === 'acroform');
+  const onlyFormFilled =
+    items.length === 0 &&
+    signatures.length === 0 &&
+    fields.every((field) => field.origin === 'acroform');
   const inPlace =
     onlySource && onlyFormFilled && pagesAreUnchanged(edits.pages, onlySource) ? onlySource : null;
   if (inPlace) pruneDanglingStructRefs(inPlace);
