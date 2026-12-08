@@ -9,7 +9,7 @@ vi.mock('@assistant-ui/react', () => ({
   useAuiState: (selector: (s: unknown) => unknown) =>
     selector({
       message: { id: 'u1', role: 'user', content: [{ type: 'text', text: 'Hallo' }], metadata: {} },
-      thread: { capabilities: { edit: false } },
+      thread: { capabilities: { edit: false }, messages: [] },
     }),
   useAui: () => ({ message: {} }),
   useMessageQuote: () => null,
