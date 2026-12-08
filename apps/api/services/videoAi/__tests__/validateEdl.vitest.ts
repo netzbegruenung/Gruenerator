@@ -259,3 +259,56 @@ describe('validateEdl overlay density and clickbait', () => {
     expect(r.ok).toBe(true);
   });
 });
+
+describe('validateEdl with a baseline (edits to plans stored before the overlay rules)', () => {
+  const short = ['c1.s5', 'c1.s6', 'c1.s7', 'c1.s11'];
+  const open = { ...ctx, target: null };
+  const t = (atUnit: string, text: string) =>
+    ({ kind: 'titel', preset: 'statement', text, atUnit, durationSeconds: 2 }) as const;
+  const legacy = edl(short, {
+    overlays: [
+      t('c1.s5', 'A'),
+      t('c1.s5', 'B'),
+      t('c1.s6', 'C'),
+      t('c1.s7', 'D'),
+      t('c1.s11', 'E'),
+    ],
+  });
+
+  it('is rejected without a baseline, so the legacy plan does violate the rules', () => {
+    expect(validateEdl(legacy, open).ok).toBe(false);
+  });
+
+  it('lets an unrelated edit through', () => {
+    const edited = { ...legacy, captions: { enabled: false, template: 'tanne' } };
+    expect(validateEdl(edited, open, { baseline: legacy }).ok).toBe(true);
+  });
+
+  it('still rejects an overlay the edit adds', () => {
+    const added = {
+      ...legacy,
+      overlays: [
+        ...legacy.overlays,
+        { kind: 'asset', assetId: 'a1', layout: 'sticker', atUnit: 'c1.s11', durationSeconds: 2 },
+      ],
+    } as VideoAiEdl;
+    const r = validateEdl(added, open, { baseline: legacy });
+    expect(r.ok).toBe(false);
+  });
+
+  it('keeps a legacy clickbait title, rejects a new one', () => {
+    const old = edl(short, { overlays: [t('c1.s5', 'Unglaublich, dieser Radweg')] });
+    expect(
+      validateEdl({ ...old, captions: { enabled: false, template: 'tanne' } }, open, {
+        baseline: old,
+      }).ok
+    ).toBe(true);
+    const clean = edl(short, {
+      overlays: [{ ...t('c1.s5', 'Der Radweg'), preset: 'hook' }],
+    });
+    const worse = edl(short, {
+      overlays: [{ ...t('c1.s5', 'Unglaublich, dieser Radweg'), preset: 'hook' }],
+    });
+    expect(validateEdl(worse, open, { baseline: clean }).ok).toBe(false);
+  });
+});

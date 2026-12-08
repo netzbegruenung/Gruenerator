@@ -74,7 +74,7 @@ const ANSWER = {
   untertitel: 'balken-tanne',
   titel: [
     { art: 'hook', text: 'Sicherer Schulweg für 400 Kinder', stueck: 0, sekunden: 3 },
-    { art: 'statement', text: 'Radweg jetzt planen und bauen', stueck: 4, sekunden: 3 },
+    { art: 'statement', text: 'Radweg jetzt planen und bauen', stueck: 5, sekunden: 3 },
   ],
   bilder: [{ id: 'a1', darstellung: 'vollbild', stueck: 3, sekunden: 2.8 }],
   broll: [{ clip: 'c2', ab_sekunde: 0, stueck: 2, sekunden: null }],
