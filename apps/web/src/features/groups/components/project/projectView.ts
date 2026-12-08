@@ -55,20 +55,6 @@ export function resolveProjectTab(
   return 'uebersicht';
 }
 
-/**
- * Reihenfolge der Widgets: zuerst die gespeicherte, dann alle übrigen in der
- * Standardreihenfolge — so taucht ein neues Widget auf, ohne dass jemand die
- * eigene Reihenfolge verliert. Unbekannte Kennungen fallen heraus.
- */
-export function orderWidgets<T extends string>(
-  available: readonly T[],
-  saved: readonly string[]
-): T[] {
-  const known = saved.filter((id): id is T => (available as readonly string[]).includes(id));
-  const unique = [...new Set(known)];
-  return [...unique, ...available.filter((id) => !unique.includes(id))];
-}
-
 export interface NewSinceVisit {
   posts: GroupFeedItem[];
   contents: GroupFeedItem[];

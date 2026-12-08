@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import {
   newSinceLabel,
   newSinceVisit,
-  orderWidgets,
   resolveProjectTab,
   summaryPrompt,
   visibleProjectViews,
@@ -80,13 +79,6 @@ describe('resolveProjectTab', () => {
     expect(resolveProjectTab(null, false, 'chats', visible)).toBe('chats');
     expect(resolveProjectTab(null, false, 'aufgaben', visible)).toBe('uebersicht');
     expect(resolveProjectTab('mitglieder', false, null, visible)).toBe('uebersicht');
-  });
-});
-
-describe('orderWidgets', () => {
-  it('keeps the saved order, appends new widgets, drops unknown ids', () => {
-    expect(orderWidgets(['a', 'b', 'c', 'd'], ['c', 'x', 'a', 'c'])).toEqual(['c', 'a', 'b', 'd']);
-    expect(orderWidgets(['a', 'b'], [])).toEqual(['a', 'b']);
   });
 });
 

@@ -2,7 +2,7 @@ import { type GroupFeedItem } from '@gruenerator/shared/groups';
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { axe, renderWithProviders } from '../../../test-utils';
+import { axe, renderWithProviders } from '../../../../../test-utils';
 
 import { ProjectOverviewPane } from './ProjectOverviewPane';
 

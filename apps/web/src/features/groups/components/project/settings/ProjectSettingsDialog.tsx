@@ -15,9 +15,9 @@ import {
 } from '@gruenerator/ui';
 import { type ReactNode, useId } from 'react';
 
-import { useSetGroupEmailNotifications, useSetGroupViewPrefs } from '../hooks/useGroups';
+import { useSetGroupEmailNotifications, useSetGroupViewPrefs } from '../../../hooks/useGroups';
 
-import { PROJECT_TAB_LABELS } from './projectView';
+import { PROJECT_TAB_LABELS } from '../projectView';
 
 export const PROJECT_SETTINGS_SECTIONS = [
   { id: 'benachrichtigungen', label: 'Benachrichtigungen', scope: 'me' },

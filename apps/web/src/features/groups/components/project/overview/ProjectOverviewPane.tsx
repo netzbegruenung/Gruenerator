@@ -5,11 +5,11 @@ import { type ReactNode, useState } from 'react';
 import { PiCaretRight } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
-import { feedItemHref } from '../config/groupFeedPresentation';
+import { feedItemHref } from '../../../config/groupFeedPresentation';
 
-import { ContentTile } from './ProjectContentsPane';
-import { PROJECT_TAB_LABELS, type ProjectTab } from './projectView';
-import { formatRelativeDate } from './SpaceChatsSection';
+import { ContentTile } from '../../ProjectContentsPane';
+import { PROJECT_TAB_LABELS, type ProjectTab } from '../projectView';
+import { formatRelativeDate } from '../../SpaceChatsSection';
 
 const RECENT_SHOWN = 5;
 
