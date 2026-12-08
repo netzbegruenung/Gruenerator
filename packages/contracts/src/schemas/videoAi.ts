@@ -136,6 +136,15 @@ export const videoAiCaptionFixSchema = z.object({
 });
 export type VideoAiCaptionFix = z.infer<typeof videoAiCaptionFixSchema>;
 
+export const videoAiHookArtSchema = z.enum(['widerspruch', 'ergebnis', 'frage']);
+export type VideoAiHookArt = z.infer<typeof videoAiHookArtSchema>;
+
+export const videoAiHookTitleVariantSchema = z.object({
+  art: videoAiHookArtSchema,
+  text: z.string().min(1).max(VIDEO_AI_LIMITS.maxOverlayTextChars),
+});
+export type VideoAiHookTitleVariant = z.infer<typeof videoAiHookTitleVariantSchema>;
+
 export const videoAiEdlSchema = z.object({
   version: z.literal(1),
   format: videoAiFormatSchema,
@@ -162,6 +171,8 @@ export const videoAiEdlSchema = z.object({
    * by the word's source start time inside its unit; the timing stays.
    */
   captionFixes: z.array(videoAiCaptionFixSchema).max(200).nullish(),
+  /** Alternative hook titles (one per kind) the person can pick from. */
+  hookTitleVariants: z.array(videoAiHookTitleVariantSchema).max(3).nullish(),
 });
 export type VideoAiEdl = z.infer<typeof videoAiEdlSchema>;
 
@@ -365,6 +376,10 @@ export const videoAiOpSchema = z.discriminatedUnion('kind', [
     start: z.number().min(0),
     text: z.string().trim().min(1).max(40),
   }),
+  z.object({
+    kind: z.literal('set_hook_title'),
+    text: z.string().min(1).max(VIDEO_AI_LIMITS.maxOverlayTextChars),
+  }),
 ]);
 export type VideoAiOp = z.infer<typeof videoAiOpSchema>;
 
@@ -416,6 +431,15 @@ export const videoAiCropSchema = z.object({
 });
 export type VideoAiCrop = z.infer<typeof videoAiCropSchema>;
 
+/** Face box of a piece in 0..1 of the OUTPUT frame (after the crop); x/y = top-left corner. */
+export const videoAiFaceBoxSchema = z.object({
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  w: z.number().min(0).max(1),
+  h: z.number().min(0).max(1),
+});
+export type VideoAiFaceBox = z.infer<typeof videoAiFaceBoxSchema>;
+
 // ---------------------------------------------------------------------------
 // The compiled plan for the editor: everything it needs to build its own
 // timeline, in seconds.
@@ -437,6 +461,7 @@ export const videoAiTimelineSchema = z.object({
       outStart: z.number(),
       outEnd: z.number(),
       crop: videoAiCropSchema.optional(),
+      faceBox: videoAiFaceBoxSchema.optional(),
     })
   ),
   /** Caption words in output time, corrections applied. */
