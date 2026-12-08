@@ -38,10 +38,6 @@ jest.mock('../common/BottomSheet', () => ({
 }));
 jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
 jest.mock('react-native-reanimated', () => jest.requireActual('react-native-reanimated/mock'));
-// The native module is not linked under jest; a plain ScrollView keeps the layout.
-jest.mock('react-native-keyboard-controller', () => ({
-  KeyboardAwareScrollView: jest.requireActual<{ ScrollView: unknown }>('react-native').ScrollView,
-}));
 
 type LanguagesQuery = ReturnType<typeof useTranslationLanguages>;
 
