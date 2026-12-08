@@ -126,6 +126,16 @@ describe('shared media', () => {
     expect(await preview(`/share/${TOKEN}`)).toMatchObject({ title: 'Geteiltes Bild' });
   });
 
+  it('shows nothing for a password-protected transfer', async () => {
+    mocks.mediaShare.mockResolvedValue({
+      title: 'Wahlkampfunterlagen',
+      media_type: 'transfer',
+      thumbnail_path: null,
+      password_hash: 'salt:hash',
+    });
+    expect(await preview(`/share/${TOKEN}`)).toBeNull();
+  });
+
   it('shows nothing for an expired, blocked or unknown share', async () => {
     mocks.mediaShare.mockResolvedValue(share);
     mocks.expired.mockReturnValue(true);
