@@ -156,4 +156,34 @@ describe('deriveCrop', () => {
     expect(crop.mode).toBe('crop');
     expect(new Set(crop.keys.map((k) => k.x)).size).toBe(1);
   });
+
+  it('returns null for a track format it does not know', () => {
+    const t = {
+      ...track(10, () => [face(0.7, { speaking: true })]),
+      version: 2,
+    } as unknown as FaceTrack;
+    expect(deriveCrop({ ...base, track: t, piece })).toBeNull();
+  });
+
+  describe('sample borrow across a scene cut', () => {
+    const shortPiece = { sourceStart: 4.2, sourceEnd: 5, outStart: 0 };
+    const sample = (t: number, cx: number): FaceSample => ({
+      t,
+      faces: [face(cx, { speaking: true })],
+    });
+
+    it('borrows the sample before the cut (sample-free shot, cut at its end)', () => {
+      // No sample lies in [4.2, 5); the sample at 5 is on the other side of the cut at 5.
+      const t: FaceTrack = { version: 1, samples: [sample(4, 0.7), sample(5, 0.2)] };
+      const crop = deriveCrop({ ...base, track: t, piece: shortPiece, sceneCuts: [5] })!;
+      expect(crop.mode).toBe('crop');
+      expect(crop.keys[0].x).toBeCloseTo(0.7, 1);
+    });
+
+    it('fits when the only nearby sample lies across the cut', () => {
+      const t: FaceTrack = { version: 1, samples: [sample(5, 0.7)] };
+      const crop = deriveCrop({ ...base, track: t, piece: shortPiece, sceneCuts: [5] })!;
+      expect(crop.mode).toBe('fit');
+    });
+  });
 });

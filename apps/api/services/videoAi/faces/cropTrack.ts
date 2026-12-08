@@ -244,6 +244,8 @@ export function deriveCrop(input: {
 }): VideoAiCrop | null {
   const { track, source, format, piece, zoom } = input;
   if (!track || !source) return null;
+  // A future track format must not be misread as version 1.
+  if (track.version !== 1) return null;
   const fraction = windowFraction(source, format);
   if (fraction >= NO_CROP_FRACTION) return null;
 
