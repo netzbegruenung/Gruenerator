@@ -172,9 +172,9 @@ async function pauseAfterFailures(
   log.warn(`friend paused after ${MAX_ATTEMPTS} failed runs user=${userId} friend=${friendId}`);
   await createNotification({
     userId,
-    type: 'friend_message',
+    type: 'friend_attention',
     title: `${thread.threadTitle} meldet sich nicht mehr von selbst`,
-    body: `Das Nachsehen ist heute ${MAX_ATTEMPTS}-mal fehlgeschlagen (${reason.slice(0, 80)}). Du kannst es in der Aktivität wieder einschalten.`,
+    body: `Das Nachsehen ist heute ${MAX_ATTEMPTS}-mal fehlgeschlagen (${reason.slice(0, 80)}). Schalte ihn hier oder in seiner Aktivität wieder ein.`,
     actionUrl: `/chat/${buildChatThreadSlug(thread.threadTitle, thread.slugSuffix)}`,
     groupKey: `friend-${friendId}-paused`,
     metadata: { friendId, paused: true },
