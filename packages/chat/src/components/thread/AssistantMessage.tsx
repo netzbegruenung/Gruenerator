@@ -1,6 +1,7 @@
 'use client';
 
 import { MessagePrimitive, groupPartByType, useAuiState } from '@assistant-ui/react';
+import { FRIEND_PROACTIVE_INTENT } from '@gruenerator/contracts';
 import { type SkillIcon } from '@gruenerator/shared/agents';
 import { memo, useCallback, useMemo, useState } from 'react';
 
@@ -260,6 +261,9 @@ export const AssistantMessage = memo(function AssistantMessage() {
   // A text-less turn (image only) renders no action row, so the trigger has
   // nowhere to live — the list falls back to carrying its own.
   const showActions = useChatMessageActions() && !isStreaming && textContent.length > 0;
+  // Persisted `intent` also carries values outside the classifier enum, such as
+  // a Friend's own message; read it as a plain string.
+  const persistedIntent: string | undefined = custom?.streamMetadata?.intent;
 
   return (
     <>
@@ -424,7 +428,10 @@ export const AssistantMessage = memo(function AssistantMessage() {
             <MessageActions
               content={textContent}
               metadata={actionsMetadata}
-              showFeedback={custom?.streamMetadata?.traceId != null}
+              showFeedback={
+                custom?.streamMetadata?.traceId != null ||
+                persistedIntent === FRIEND_PROACTIVE_INTENT
+              }
               {...(showSearchResults
                 ? { sources: citations, sourcesOpen, onToggleSources: toggleSources }
                 : {})}

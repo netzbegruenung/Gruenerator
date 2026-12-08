@@ -25,15 +25,15 @@
  * LV-main accounts only. If example quality proves insufficient,
  * Phase 2 adds Fraktion handles with codes like 'BE-F', 'TH-F'.
  *
- * Federal accounts (`die_gruenen`, `B90DieGruenen`, `diegruenen`,
- * `diegruenen.at`) stay in `SocialMediaExamplesScraper.ts` —
- * they have no `lv` and feed all-Germany / all-Austria contexts.
+ * Federal, Fraktion, Jugend, person and Austrian Landesorganisation
+ * accounts live in `gruenenSocialAccounts.ts` — they have no `lv` code of
+ * this roster and feed all-Germany / all-Austria contexts.
  */
 
 export interface LvSocialAccount {
   /**
    * Landesverband short code matching `landesverband` payload elsewhere.
-   * Canonical codes: 'HH', 'SH', 'TH', 'BY', 'BE', 'MV', 'BB'.
+   * Canonical codes: 'HH', 'SH', 'TH', 'BY', 'BE', 'MV', 'BB', 'NRW', 'HB'.
    */
   lv: string;
   platform: 'instagram' | 'facebook';
@@ -219,11 +219,51 @@ export const LV_SOCIAL_ACCOUNTS: readonly LvSocialAccount[] = [
     verifiedSource: 'https://gruene-sachsen.de',
   },
 
-  // ─── TODO: Schleswig-Holstein (SH) ────────────────────────────────────
-  // SH has no full scraper config in landesverbaendeConfig.ts (only PDF
-  // sources for wahlprogramm.pdf), so discover-lv-social-handles.ts can't
-  // reach a homepage. To populate: manually visit https://sh-gruene.de
-  // and add IG + FB handles from the footer with verifiedSource set.
-  // Note: PR-SH agent's notebook is currently `enabled: false` in web
-  // anyway — low urgency.
+  // ─── Schleswig-Holstein (SH) ──────────────────────────────────────────
+  {
+    lv: 'SH',
+    platform: 'instagram',
+    handle: 'gruenesh',
+    country: 'DE',
+    verifiedSource: 'https://sh-gruene.de',
+  },
+  {
+    lv: 'SH',
+    platform: 'facebook',
+    handle: 'gruenesh',
+    country: 'DE',
+    verifiedSource: 'https://sh-gruene.de',
+  },
+
+  // ─── Nordrhein-Westfalen (NRW) ────────────────────────────────────────
+  {
+    lv: 'NRW',
+    platform: 'instagram',
+    handle: 'gruenenrw',
+    country: 'DE',
+    verifiedSource: 'https://gruene-nrw.de',
+  },
+  {
+    lv: 'NRW',
+    platform: 'facebook',
+    handle: 'gruenenrw',
+    country: 'DE',
+    verifiedSource: 'https://gruene-nrw.de',
+  },
+
+  // ─── Bremen (HB) ──────────────────────────────────────────────────────
+  {
+    lv: 'HB',
+    platform: 'instagram',
+    handle: 'gruenebremen',
+    country: 'DE',
+    verifiedSource: 'https://www.gruene-bremen.de',
+  },
+  {
+    lv: 'HB',
+    platform: 'facebook',
+    handle: 'gruenebremen',
+    country: 'DE',
+    verifiedSource: 'https://www.gruene-bremen.de',
+  },
 ] as const;

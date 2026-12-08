@@ -144,7 +144,10 @@ export async function decideCut(
     temperature: 0.2,
     // Reasoning tokens count against the output budget (generate.ts).
     maxOutputTokens: 8000,
-    timeoutMs: 120_000,
+    // A job in the background: waiting beats failing. 60 s per provider keeps a
+    // slow Melious from starving the Mistral fallback (08.12.2026).
+    timeoutMs: 180_000,
+    maxAttemptMs: 60_000,
     ...(signal !== null && { signal }),
     label: 'video_ai_cut',
     validate: (raw) => {

@@ -54,40 +54,70 @@ export function buildTimeline({ unitIds, units, clipDurations }: TimelineInput):
   const clipWords = wordsByClip(units);
   let cursor = 0;
 
-  unitIds.forEach((unitId, segmentIndex) => {
+  const planned = unitIds.flatMap((unitId, segmentIndex) => {
     const unit = units.get(unitId);
     if (!unit) throw new Error(`Unknown unit ${unitId}`);
+    const runs = keptRuns(unit, clipWords.get(unit.clipId) ?? []);
+    return runs.map((run) => ({ run, unit, segmentIndex }));
+  });
+
+  planned.forEach(({ run, unit, segmentIndex }, i) => {
     const clipEnd = clipDurations.get(unit.clipId) ?? Number.POSITIVE_INFINITY;
+    const before = run.prevEnd === null ? PADDING_SECONDS : (run.first.start - run.prevEnd) / 2;
+    const after = run.nextStart === null ? PADDING_SECONDS : (run.nextStart - run.last.end) / 2;
+    // The next sentence follows on in the source after a short pause: keep the
+    // pause, as inside a sentence, so the two pieces touch and play as one.
+    const joinsNext = continuesAfter(run, unit, planned[i + 1]);
+    const joinsPrev = i > 0 && continuesAfter(planned[i - 1].run, planned[i - 1].unit, planned[i]);
+    const sourceStart = Math.max(
+      0,
+      run.first.start - (joinsPrev ? before : Math.min(PADDING_SECONDS, before))
+    );
+    const sourceEnd = Math.min(
+      clipEnd,
+      run.last.end + (joinsNext ? after : Math.min(PADDING_SECONDS, after))
+    );
+    const length = sourceEnd - sourceStart;
 
-    for (const run of keptRuns(unit, clipWords.get(unit.clipId) ?? [])) {
-      const before = run.prevEnd === null ? PADDING_SECONDS : (run.first.start - run.prevEnd) / 2;
-      const after = run.nextStart === null ? PADDING_SECONDS : (run.nextStart - run.last.end) / 2;
-      const sourceStart = Math.max(0, run.first.start - Math.min(PADDING_SECONDS, before));
-      const sourceEnd = Math.min(clipEnd, run.last.end + Math.min(PADDING_SECONDS, after));
-      const length = sourceEnd - sourceStart;
-
-      pieces.push({
+    pieces.push({
+      segmentIndex,
+      unitId: unit.id,
+      clipId: unit.clipId,
+      sourceStart,
+      sourceEnd,
+      outStart: cursor,
+      outEnd: cursor + length,
+    });
+    for (const w of run.words) {
+      words.push({
+        ...w,
+        outStart: cursor + (w.start - sourceStart),
+        outEnd: cursor + (w.end - sourceStart),
         segmentIndex,
-        unitId,
-        clipId: unit.clipId,
-        sourceStart,
-        sourceEnd,
-        outStart: cursor,
-        outEnd: cursor + length,
       });
-      for (const w of run.words) {
-        words.push({
-          ...w,
-          outStart: cursor + (w.start - sourceStart),
-          outEnd: cursor + (w.end - sourceStart),
-          segmentIndex,
-        });
-      }
-      cursor += length;
     }
+    cursor += length;
   });
 
   return { pieces, words, duration: cursor };
+}
+
+/**
+ * True when `next` is the very next speech in the same clip after `run`, across
+ * a sentence boundary, with a pause no longer than MAX_KEPT_PAUSE. Inside a
+ * sentence keptRuns already keeps such pauses; between sentences they used to
+ * be cut down to 2 × PADDING, which left a seam at every sentence boundary.
+ */
+function continuesAfter(
+  run: Run,
+  unit: TranscriptUnit,
+  next: { run: Run; unit: TranscriptUnit } | undefined
+): boolean {
+  if (!next || next.unit.clipId !== unit.clipId) return false;
+  return (
+    run.nextStart === next.run.first.start &&
+    next.run.first.start - run.last.end <= MAX_KEPT_PAUSE_SECONDS
+  );
 }
 
 interface Run {

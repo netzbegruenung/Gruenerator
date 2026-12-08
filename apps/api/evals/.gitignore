@@ -2,3 +2,10 @@ last-run.json
 judge-verdicts.json
 review.html
 review-data.json
+# Test material must never be committed
+video-ai/**/*.mp4
+video-ai/**/*.mov
+video-ai/**/*.mkv
+video-ai/**/*.webm
+video-ai/**/*.png
+video-ai/**/*.jpg

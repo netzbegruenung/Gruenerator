@@ -101,8 +101,10 @@ export const threadsContractRouter = s.router(threadsContract, {
       }
       // A „Temporärer Chat" is never listed. A lookup by id or slug still
       // returns it, or a reload and a deep link into the open thread break.
+      // A friend thread (Grünerator Friends) has its own place in the sidebar,
+      // so it is not listed under "Chats" either — same lookup exception.
       if (!threadId && !slugSuffix) {
-        cursorClause += ' AND t.is_temporary = false';
+        cursorClause += ' AND t.is_temporary = false AND t.friend_id IS NULL';
       }
       // Keyset on (updated_at at millisecond precision, id): the cursor travels
       // as an ISO string, which cannot carry Postgres' microseconds, so both the
@@ -133,7 +135,7 @@ export const threadsContractRouter = s.router(threadsContract, {
                 COALESCE(t.status, 'regular') as status, COALESCE(t.thread_type, 'chat') as thread_type,
                 t.notebook_collection_id, t.notebook_collection_ids,
                 (SELECT g.id FROM groups g WHERE g.id = t.group_id AND g.deleted_at IS NULL) AS group_id,
-                COALESCE(t.tags, '[]'::jsonb) as tags, t.slug_suffix, t.is_temporary,
+                COALESCE(t.tags, '[]'::jsonb) as tags, t.slug_suffix, t.is_temporary, t.friend_id,
                 (SELECT p.display_name FROM profiles p WHERE p.id = t.user_id) AS owner_name,
                 EXISTS (
                   SELECT 1 FROM groups tg
@@ -212,6 +214,7 @@ export const threadsContractRouter = s.router(threadsContract, {
         teamShared: row.team_shared === true,
         shared: row.shared === true,
         temporary: row.is_temporary === true,
+        friendId: (row.friend_id as string | null) ?? null,
         createdAt: row.created_at as Date | string,
         updatedAt: row.updated_at as Date | string,
         user_id: row.user_id as string,
@@ -253,6 +256,7 @@ export const threadsContractRouter = s.router(threadsContract, {
         teamShared: t.teamShared,
         shared: t.shared,
         ...(t.temporary ? { temporary: true } : {}),
+        ...(t.friendId ? { friendId: t.friendId } : {}),
         createdAt: toIsoString(t.createdAt),
         updatedAt: toIsoString(t.updatedAt),
         lastMessage: t.lastMessage

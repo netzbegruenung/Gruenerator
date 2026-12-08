@@ -280,6 +280,26 @@ describe('the wall clock', () => {
     expect(budgets.reduce((a, b) => a + b, 0)).toBe(45_000);
   });
 
+  it('caps every attempt but the last at maxAttemptMs', async () => {
+    // KI-Schnitt stage A, 08.12.2026: with 120 s the split was 80 │ 20 │ 20 and
+    // a slow primary left Mistral no time for a long structured answer.
+    executeProvider.mockImplementation(hang);
+
+    const failed = aiText({
+      lane: 'doc_generation',
+      prompt: 'x',
+      timeoutMs: 180_000,
+      maxAttemptMs: 60_000,
+    }).catch((e: unknown) => e as Error);
+    await vi.advanceTimersByTimeAsync(180_000);
+    await failed;
+
+    const budgets = executeProvider.mock.calls.map(
+      (c) => (c[2] as { timeoutMs: number }).timeoutMs
+    );
+    expect(budgets).toEqual([60_000, 60_000, 60_000]);
+  });
+
   it('gives a shorter chain a more generous primary', async () => {
     // Richtig herum: der Primär ist das für die Lane GEWÄHLTE Modell und
     // beantwortet den Normalfall. `qa_draft` liegt auf Mistral, die Kette ist
