@@ -7,6 +7,7 @@
  * photo layout, colour): the review corrects a draft, it does not redesign it.
  */
 import {
+  type SharepicItem,
   type SharepicReviewMode,
   type SharepicReviewResponse,
   type SharepicSlide,
@@ -18,6 +19,7 @@ import {
   isSharepicSceneRef,
   isSharepicUploadId,
   isSharepicVorlageRef,
+  accentLines,
   SHAREPIC_MARKER_PASSAGES,
   stripHandMarks,
   stripInlineMarks,
@@ -61,7 +63,7 @@ Diese Elemente SIND Corporate Design und kein Fehler: der Datumskreis (Deutschla
 Im Design der GRÜNEN JUGEND (Deutschland) ebenso: schwarze Schrift auf Hellgrün, Lavendel, Pink und Apricot, weiße und hellgrüne Zeilenbalken ohne Abstand und ohne Rundung (die erste Zeile weiß), der schwarze Zackenstern als Störer, die schräge Wortmarke „GRÜNE JUGEND“ unten links. Grüne Jugend Österreich: Headlines in Versalien, Waldgrün mit cremefarbener Schrift, gelbe Wörter, die gelbe gedrehte Ellipse als Störer, weiße Karten mit schwarzem Rand und hartem Schatten, kein Logo.
 In Karussells sind Slides ohne Headline gewollt: Geschichte, Kontext und Kritik stehen dort als Absätze (absatz), oft in Zeilenboxen. Mach daraus keine Headline – kürze höchstens den Text.
 Eine Headline mit "groesse":"gross" ist auf Wunsch der Person größer gesetzt: nicht als zu groß bemängeln; ein set_headline darauf behält die Größe.
-Die handgezeichneten Markierungen im Text – ((Wort)) als Kreis, __Wort__ als Unterstreichung – und die ==Akzente== sind gewolltes Design, kein Fehler: der Kreis überdeckt den Text nicht und macht ihn nicht unleserlich. Bemängle sie nicht, und ein set_text oder set_headline darf sie weder entfernen noch hinzufügen; ändere Zeichensetzung nur, wenn sie offensichtlich falsch ist.
+Die handgezeichneten Markierungen im Text – ((Wort)) als Kreis, __Wort__ als Unterstreichung – und die Akzente (==Wort==, ++Passage++) sind gewolltes Design, kein Fehler: der Kreis überdeckt den Text nicht und macht ihn nicht unleserlich. Bemängle sie nicht, und ein set_text oder set_headline darf sie weder entfernen noch hinzufügen; ändere Zeichensetzung nur, wenn sie offensichtlich falsch ist.
 Ein Zitat (zitat) bleibt ein Zitat mit seinem Namen: mach es nie zur Headline und lass es nie weg.
 Eine Liste (liste) steht in Deutschland auf einer weißen Karte mit dunkler Schrift, ebenso jedes Diagramm: ihr Kontrast hängt nicht von der Folienfarbe ab – bemängle ihn nicht über den Hintergrund und setz dafür keine Farbe.
 Ein Diagramm (diagramm) auf der weißen Karte ist gewollt: kein set_text darauf, nicht weglassen; seine Werte stammen aus dem Auftrag.
@@ -108,15 +110,26 @@ type PatchOp = SharepicReviewResponse['patch'][number];
  * (08.12.2026) it turned "((Jede Stunde)) ein Bus, auch am Abend." into
  * "Jede Stunde ein Bus, auch am Abend.-" and "Mehr Busse" into "Mehr ==Busse==":
  * it read the hand-drawn circle as a defect. A text op is dropped when it adds
- * or removes a hand mark or accent, or (set_text only: a headline may gain a
+ * or removes a hand mark or accent (or changes a headline's line accent
+ * on unchanged lines), or (set_text only: a headline may gain a
  * closing "!" from the review) when it differs from the old text only by
- * punctuation (whitespace and line breaks are layout, they pass).
+ * punctuation at its edges (whitespace and line breaks are layout, they pass).
  */
-const MARK_TOKENS = /\(\(|\)\)|__|==/g;
+const MARK_TOKENS = /\(\(|\)\)|__|==|\+\+/g;
 const marksOf = (text: string) => (text.match(MARK_TOKENS) ?? []).join('');
 const plainOf = (text: string) =>
   stripInlineMarks(stripHandMarks(text)).replace(/\s+/g, ' ').trim();
-const lettersOf = (text: string) => plainOf(text).replace(/[^\p{L}\p{N}]/gu, '');
+/** Plain text without the punctuation and spaces at its edges: what a stray "-" is made of. */
+const coreOf = (text: string) => plainOf(text).replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+
+/** The wording an item carries, as the applier's `withText` addresses it; null: no text op reaches it. */
+function wordingOf(item: SharepicItem | undefined): string | null {
+  if (!item) return null;
+  if (item.type === 'headline') return item.lines.join(' ');
+  if (item.type === 'liste') return item.items.join('\n');
+  if (item.type === 'iconliste') return item.zeilen.map((z) => z.text).join('\n');
+  return 'text' in item && typeof item.text === 'string' ? item.text : null;
+}
 
 function rewritesAcceptedWording(op: PatchOp, slides: SharepicSlide[]): boolean {
   if (op.op !== 'set_text' && op.op !== 'set_headline') return false;
@@ -127,19 +140,22 @@ function rewritesAcceptedWording(op: PatchOp, slides: SharepicSlide[]): boolean 
       : op.op === 'set_headline'
         ? items.find((i) => i.type === 'headline')
         : undefined;
-  const before =
-    target && 'lines' in target && Array.isArray(target.lines)
-      ? target.lines.join(' ')
-      : target && 'text' in target && typeof target.text === 'string'
-        ? target.text
-        : null;
+  const before = wordingOf(target);
   if (before === null) return false;
   const after = op.op === 'set_text' ? op.text : op.lines.join(' ');
+  // An absent akzent clears the accent (the applier builds the headline anew), so it counts as none.
+  const accentChanged =
+    op.op === 'set_headline' &&
+    target?.type === 'headline' &&
+    target.lines.length === op.lines.length &&
+    target.lines.every((line, k) => plainOf(line) === plainOf(op.lines[k]!)) &&
+    accentLines(target.akzent).join() !== accentLines(op.akzent).join();
   const dropped =
     marksOf(before) !== marksOf(after) ||
+    accentChanged ||
     (op.op === 'set_text' &&
       plainOf(before) !== plainOf(after) &&
-      lettersOf(before) === lettersOf(after));
+      coreOf(before) === coreOf(after));
   if (dropped) log.info(`review op dropped, it rewrites accepted wording: ${JSON.stringify(op)}`);
   return dropped;
 }
