@@ -408,9 +408,9 @@
     "path": "/studio"
   },
   "workplace.canvas-ki": {
-    "title": "Sharepic im Chat erstellen",
-    "subtitle": "Thema nennen, Entwürfe bekommen",
-    "path": "/chat"
+    "title": "Neues Sharepic",
+    "subtitle": "Mit Vorlage oder leerer Seite starten",
+    "path": "/studio/sharepic/neu"
   },
   "workplace.docs": {
     "title": "Leeres Dokument",

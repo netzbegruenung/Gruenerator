@@ -1,7 +1,6 @@
-import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { type NativeStackOptionsArgs, router, Stack } from 'expo-router';
-import { Pressable } from 'react-native';
 
+import { HeaderBackButton } from '../../../components/navigation/HeaderBackButton';
 import { useTheme } from '../../../hooks/useTheme';
 
 /**
@@ -32,16 +31,7 @@ export default function GrueneratorenLayout() {
         animation: 'slide_from_right',
         contentStyle: { backgroundColor: theme.background },
         ...(navigation.getState().routes[0]?.key === route.key && {
-          headerLeft: () => (
-            <Pressable
-              onPress={() => router.back()}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Zurück"
-            >
-              <Ionicons name="chevron-back" size={26} color={theme.text} />
-            </Pressable>
-          ),
+          headerLeft: () => <HeaderBackButton onPress={() => router.back()} />,
         }),
       })}
     />

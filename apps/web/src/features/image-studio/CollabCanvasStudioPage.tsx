@@ -24,7 +24,7 @@ import { EditableTitle } from '@gruenerator/shared/components/EditableTitle';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PiArrowLeft, PiCheck, PiPresentationChart, PiUsersThree } from 'react-icons/pi';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 
 import { DottedBackground } from '../../components/common/DottedBackground';
 import withAuthRequired from '../../components/common/LoginRequired/withAuthRequired';
@@ -42,6 +42,7 @@ import { ExportCanvasVorlageButton } from '../vorlagen/components/ExportCanvasVo
 import { CanvasChatDocContext } from './CanvasChatDocContext';
 import { CanvasPresentMode } from './CanvasPresentMode';
 import { canvasQueryOptions } from './canvasQuery';
+import { openTabFromState } from './openTabState';
 import { updateCanvasThumbnail } from './services/canvasThumbnailService';
 import { useNativeEditorChrome } from './useNativeEditorChrome';
 import { waitForCollabSync } from './waitForCollabSync';
@@ -82,10 +83,13 @@ function CollabCanvasStudioContent() {
   const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
   // Einmal geöffnet bleibt der Dialog gemountet, damit seine Schließ-Animation läuft.
   const [saveTemplateMounted, setSaveTemplateMounted] = useState(false);
-  // Read once per canvas: the editor only seeds its tab from it on mount.
+  // Read once per canvas: the editor only seeds its tab from it on mount. The
+  // creator's router state (Studio „Neues Sharepic" → Vorlagen) wins.
+  const routerState: unknown = useLocation().state;
   const initialTab = useMemo(
-    () => (id ? useCanvasUiStore.getState().initialTabFor(id) : null),
-    [id]
+    () =>
+      openTabFromState(routerState) ?? (id ? useCanvasUiStore.getState().initialTabFor(id) : null),
+    [id, routerState]
   );
   const handleActiveTabChange = useCallback(
     (tab: SidebarTabId | null) => {

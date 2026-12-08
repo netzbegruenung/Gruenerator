@@ -164,7 +164,10 @@ function SheetModal({
           dragStyle,
         ]}
         onPress={() => {}}
-        accessibilityRole="none"
+        // Swallows taps, but must not be an accessibility element: on iOS an accessible
+        // element hides everything inside it, and VoiceOver read the settings sheet as one
+        // element, „Schließen, Einstellungen, Dein Friend, Rollen, …" (#6271).
+        accessible={false}
       >
         <GestureDetector gesture={dragToDismiss}>
           <View style={styles.handleRow}>

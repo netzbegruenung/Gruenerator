@@ -99,7 +99,7 @@ export function GlassTopTabs<T extends string>({
           }}
           accessibilityRole="tab"
           accessibilityState={{ selected: tab.id === active }}
-          hitSlop={4}
+          hitSlop={TAB_HIT_SLOP}
           style={styles.pill}
         >
           <TabLabel
@@ -145,6 +145,12 @@ function TabLabel({
     </Animated.Text>
   );
 }
+
+/**
+ * The pill is about 30 pt high (6 + 6 padding around a 15 pt label). The slop lifts the
+ * touch target over Apple's 44 pt (#6271) without changing the capsule's look.
+ */
+export const TAB_HIT_SLOP = { top: 10, bottom: 10, left: 4, right: 4 } as const;
 
 const styles = StyleSheet.create({
   capsule: {

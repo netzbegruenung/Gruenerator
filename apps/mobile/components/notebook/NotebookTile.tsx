@@ -2,12 +2,21 @@ import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ioni
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { memo, useMemo, type ReactNode } from 'react';
-import { View, Text, Pressable, StyleSheet, useColorScheme, type ViewStyle } from 'react-native';
+import {
+  View,
+  Text,
+  Pressable,
+  StyleSheet,
+  useColorScheme,
+  useWindowDimensions,
+  type ViewStyle,
+} from 'react-native';
 
 import { useLayout } from '../../hooks/useLayout';
 import { spacing, borderRadius, BODY_FONT, HEADING_FONT_BOLD } from '../../theme';
 import { gridColumns } from '../../theme/layout';
 import { getToolTheme } from '../../theme/toolTheme';
+import { STACK_CARDS_FONT_SCALE } from '../wissen/WissenLayout';
 
 /**
  * Notebook gallery tile — the mobile port of web's `NotebookGalleryCard`.
@@ -115,11 +124,22 @@ const MIN_TILE = 160;
  */
 export function useNotebookTileGrid(): { size: number } {
   const { gridWidth } = useLayout();
+  const { fontScale } = useWindowDimensions();
 
-  return useMemo(() => {
-    const columns = gridColumns(gridWidth, MIN_TILE, GAP);
-    return { size: Math.floor((gridWidth - GAP * (columns - 1)) / columns) };
-  }, [gridWidth]);
+  return useMemo(() => ({ size: notebookTileSize(gridWidth, fontScale) }), [gridWidth, fontScale]);
+}
+
+/**
+ * Edge length of a tile. Past `STACK_CARDS_FONT_SCALE` a tile needs twice the
+ * room — one column on a phone: in a 177 pt square „Zum Marktplatz“ was cut to
+ * „Zum Mark“ at the largest text size (iOS AX5, #6271).
+ */
+export function notebookTileSize(gridWidth: number, fontScale: number): number {
+  const columns =
+    fontScale > STACK_CARDS_FONT_SCALE
+      ? Math.max(1, Math.floor((gridWidth + GAP) / (MIN_TILE * 2 + GAP)))
+      : gridColumns(gridWidth, MIN_TILE, GAP);
+  return Math.floor((gridWidth - GAP * (columns - 1)) / columns);
 }
 
 /** Wrapper style for a shelf of tiles — spread on the `View` around them. */

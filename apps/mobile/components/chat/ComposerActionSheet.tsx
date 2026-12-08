@@ -356,6 +356,7 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
           onPress={() => (detail ? setDetail(null) : close())}
           hitSlop={10}
           style={styles.headerButton}
+          accessibilityRole="button"
           accessibilityLabel={detail ? 'Zurück' : 'Schließen'}
         >
           <Ionicons name={detail ? 'chevron-back' : 'close'} size={24} color={theme.text} />
