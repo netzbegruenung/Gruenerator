@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   videoAiEdlSchema,
   videoAiOpSchema,
+  videoAiPostTextsSchema,
+  videoAiProjectDtoSchema,
+  videoAiRenderDtoSchema,
   videoAiSegmentSchema,
   videoAiTimelineSchema,
 } from './videoAi.js';
@@ -104,5 +107,28 @@ describe('videoAi timeline piece faceBox', () => {
     expect(pieceCrop({ ...basePiece, faceBox: { x: 1.2, y: 0, w: 0.1, h: 0.1 } }).success).toBe(
       false
     );
+  });
+});
+
+describe('videoAi render schemas', () => {
+  it('accepts a partial post text record and rejects unknown platforms', () => {
+    expect(videoAiPostTextsSchema.safeParse({ instagram: 'Text' }).success).toBe(true);
+    expect(videoAiPostTextsSchema.safeParse({ myspace: 'Text' }).success).toBe(false);
+  });
+
+  it('parses a project DTO without renders (old rows) and a render DTO', () => {
+    expect(videoAiProjectDtoSchema.shape.renders.safeParse(undefined).success).toBe(true);
+    expect(
+      videoAiRenderDtoSchema.safeParse({
+        id: '00000000-0000-4000-8000-0000000000bb',
+        version: 1,
+        status: 'ready',
+        error: null,
+        videoShareToken: 't',
+        coverShareToken: 'c',
+        postTexts: { bluesky: 'x' },
+        createdAt: '2026-12-09T09:00:00.000Z',
+      }).success
+    ).toBe(true);
   });
 });

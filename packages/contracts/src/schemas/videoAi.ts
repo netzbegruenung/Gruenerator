@@ -283,6 +283,44 @@ export const videoAiVersionSummarySchema = z.object({
   createdAt: z.string(),
 });
 
+export const videoAiPostPlatformSchema = z.enum([
+  'instagram',
+  'tiktok',
+  'youtube_shorts',
+  'linkedin',
+  'bluesky',
+  'mastodon',
+]);
+export type VideoAiPostPlatform = z.infer<typeof videoAiPostPlatformSchema>;
+
+export const videoAiRenderStatusSchema = z.enum([
+  'queued',
+  'rendering',
+  'ready',
+  'failed',
+  'cancelled',
+]);
+export type VideoAiRenderStatus = z.infer<typeof videoAiRenderStatusSchema>;
+
+/** Partial: a platform without a text (generation failed for it) is simply absent. */
+export const videoAiPostTextsSchema = z.partialRecord(videoAiPostPlatformSchema, z.string());
+export type VideoAiPostTexts = z.infer<typeof videoAiPostTextsSchema>;
+
+export const videoAiRenderDtoSchema = z.object({
+  id: z.string().guid(),
+  version: z.number().int().min(1),
+  status: videoAiRenderStatusSchema,
+  /** Set when `failed` — a sentence for the person. */
+  error: z.string().nullable(),
+  videoShareToken: z.string().nullable(),
+  coverShareToken: z.string().nullable(),
+  postTexts: videoAiPostTextsSchema.nullable(),
+  createdAt: z.string(),
+});
+export type VideoAiRenderDto = z.infer<typeof videoAiRenderDtoSchema>;
+
+export const createVideoAiRenderBodySchema = z.object({ version: z.number().int().min(1) });
+
 export const videoAiProjectDtoSchema = z.object({
   id: z.string().guid(),
   slugSuffix: z.string(),
@@ -303,6 +341,8 @@ export const videoAiProjectDtoSchema = z.object({
   /** Opened in the editor: from then on the editor's autosave is the truth, no more rounds. */
   handedOff: z.boolean(),
   createdAt: z.string(),
+  /** Finished-video renders, newest first. The server always fills it; optional for old clients. */
+  renders: z.array(videoAiRenderDtoSchema).optional(),
 });
 export type VideoAiProjectDto = z.infer<typeof videoAiProjectDtoSchema>;
 
