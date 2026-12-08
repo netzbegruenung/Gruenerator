@@ -3,7 +3,7 @@ import { FRIENDS } from '@gruenerator/shared/agents';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { Alert, View, Text, Pressable, StyleSheet } from 'react-native';
 
 import { colors, spacing, borderRadius, BODY_FONT, chatType } from '../../theme';
 
@@ -17,14 +17,20 @@ export interface FriendTarget {
   agentId: string;
 }
 
+/**
+ * The server decides access (FRIENDS_ADMIN_ONLY answers 404), not the app: a
+ * client-side admin check would keep shipped binaries blind once Friends opens
+ * up. "No access" is cached as `null` data, so the drawer doesn't re-ask on
+ * every mount.
+ */
 function useFriends() {
   return useQuery({
     queryKey: FRIENDS_KEY,
-    staleTime: 60_000,
-    // A 404/403 means "no access" (FRIENDS_ADMIN_ONLY), not a hiccup: no retries, no error UI.
+    staleTime: 10 * 60_000,
     retry: false,
-    queryFn: async (): Promise<FriendSummary[]> => {
+    queryFn: async (): Promise<FriendSummary[] | null> => {
       const res = await getContractsClient().friends.list();
+      if (res.status === 404 || res.status === 403) return null;
       if (res.status !== 200) throw new Error('friends list failed');
       return res.body.friends;
     },
@@ -55,6 +61,9 @@ export function FriendsSection({
       void queryClient.invalidateQueries({ queryKey: FRIENDS_KEY });
       const friend = FRIENDS.find((f) => f.id === friendId);
       if (friend) onOpen({ threadId: thread.threadId, agentId: friend.agentId });
+    },
+    onError: () => {
+      Alert.alert('Friend konnte nicht geöffnet werden', 'Bitte versuch es gleich noch einmal.');
     },
   });
 

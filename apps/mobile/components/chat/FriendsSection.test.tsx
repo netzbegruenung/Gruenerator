@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { getContractsClient } from '@gruenerator/shared/api';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 
 import { lightTheme } from '../../theme/colors';
 
@@ -82,5 +83,31 @@ describe('FriendsSection', () => {
     await waitFor(() => expect(list).toHaveBeenCalled());
     expect(screen.queryByText('Friends')).toBeNull();
     expect(screen.queryByLabelText('Social Media')).toBeNull();
+  });
+
+  it('caches "no access" as data instead of an error', async () => {
+    list.mockResolvedValue({ status: 404, body: {} });
+    await render(<FriendsSection theme={lightTheme} onOpen={onOpen} />, { wrapper });
+
+    await waitFor(() => expect(client.getQueryState(['friends'])?.status).toBe('success'));
+    expect(client.getQueryData(['friends'])).toBeNull();
+  });
+
+  it('tells the person when the thread cannot be opened', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    list.mockResolvedValue({ status: 200, body: { friends: [summary(false)] } });
+    thread.mockResolvedValue({ status: 500, body: {} });
+    await render(<FriendsSection theme={lightTheme} onOpen={onOpen} />, { wrapper });
+
+    await fireEvent.press(await screen.findByLabelText('Social Media'));
+
+    await waitFor(() =>
+      expect(alert).toHaveBeenCalledWith(
+        'Friend konnte nicht geöffnet werden',
+        'Bitte versuch es gleich noch einmal.'
+      )
+    );
+    expect(onOpen).not.toHaveBeenCalled();
+    alert.mockRestore();
   });
 });
