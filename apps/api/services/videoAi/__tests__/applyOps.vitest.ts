@@ -376,3 +376,21 @@ describe('set_hook', () => {
     expect(r.ok && r.edl.segments.map((s) => s.unitId)).toEqual(['c1.s6', 'c1.s5', 'c1.s7']);
   });
 });
+
+describe('framingManual', () => {
+  it('is set by set_framing and left alone by set_zoom', () => {
+    const framed = applyOps(
+      plain(['c1.s5', 'c1.s6']),
+      [{ kind: 'set_framing', unitId: 'c1.s5', framing: 'links' }],
+      ctx
+    );
+    expect(framed.ok && framed.edl.segments[0].framingManual).toBe(true);
+    expect(framed.ok && framed.edl.segments[1].framingManual).toBeUndefined();
+    const zoomed = applyOps(
+      plain(['c1.s5', 'c1.s6']),
+      [{ kind: 'set_zoom', unitId: 'c1.s5', zoom: 'nah' }],
+      ctx
+    );
+    expect(zoomed.ok && zoomed.edl.segments[0].framingManual).toBeUndefined();
+  });
+});

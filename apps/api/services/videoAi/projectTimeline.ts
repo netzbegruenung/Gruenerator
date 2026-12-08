@@ -6,6 +6,7 @@
  */
 import { type VideoAiTimeline } from '@gruenerator/contracts';
 
+import { deriveCrop } from './faces/cropTrack.js';
 import { planContext } from './projectContext.js';
 import { type ProjectRow } from './projectRepository.js';
 import { type StoredVideoAiAnalysis, type StoredVideoAiVersion } from './projectTypes.js';
@@ -24,6 +25,25 @@ export function compileTimeline(
     units: ctx.units,
     clipDurations: new Map(analysis.clips.map((c) => [c.clipId, c.duration])),
   });
+  const clipsById = new Map(analysis.clips.map((c) => [c.clipId, c]));
+  // A manual framing choice wins: the derived track only fills in what the person left alone.
+  const pieces = timeline.pieces.map((piece) => {
+    const segment = edl.segments[piece.segmentIndex];
+    const clip = clipsById.get(piece.clipId);
+    if (!clip || segment.framingManual === true) return piece;
+    const crop = deriveCrop({
+      track: clip.faces,
+      source:
+        clip.width !== null && clip.height !== null
+          ? { width: clip.width, height: clip.height }
+          : null,
+      format: edl.format,
+      piece,
+      sceneCuts: clip.detectors.sceneCuts,
+      zoom: segment.zoom,
+    });
+    return crop ? { ...piece, crop } : piece;
+  });
   const fixes = edl.captionFixes ?? [];
   const fixed = (unitId: string, start: number, text: string) =>
     fixes.find((f) => f.unitId === unitId && Math.abs(f.start - start) < 0.01)?.text ?? text;
@@ -35,7 +55,7 @@ export function compileTimeline(
     locale: row.locale,
     edl,
     duration: timeline.duration,
-    pieces: timeline.pieces,
+    pieces,
     words: timeline.words.map((w) => ({
       text: fixed(edl.segments[w.segmentIndex].unitId, w.start, w.word),
       outStart: w.outStart,
