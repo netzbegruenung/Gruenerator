@@ -237,7 +237,8 @@ describe('runRecurringTask — die EINE Reparatur-Runde', () => {
       expect.any(String),
       'Besserer Entwurf',
       'blank',
-      'user-1'
+      'user-1',
+      'job'
     );
     expect(finishRun).toHaveBeenCalledWith(
       expect.objectContaining({ verdict: { ok: true, repaired: true } })
@@ -251,7 +252,13 @@ describe('runRecurringTask — die EINE Reparatur-Runde', () => {
     });
     await runRecurringTask(task(), RUN_ID, deps);
 
-    expect(createDoc).toHaveBeenCalledWith(expect.any(String), 'Erster Entwurf', 'blank', 'user-1');
+    expect(createDoc).toHaveBeenCalledWith(
+      expect.any(String),
+      'Erster Entwurf',
+      'blank',
+      'user-1',
+      'job'
+    );
     expect(finishRun).toHaveBeenCalledWith(
       expect.objectContaining({
         status: 'completed',
@@ -281,7 +288,8 @@ describe('runRecurringTask — Delivery unverändert', () => {
       'user-1',
       'gruenerator-universal',
       'Wochenbericht',
-      'chat'
+      'chat',
+      { createdVia: 'job' }
     );
     expect(createMessageMock).toHaveBeenCalledTimes(2);
     expect(finishRun).toHaveBeenCalledWith(
@@ -322,7 +330,7 @@ describe('runRecurringTask — Projekt der Aufgabe (#5939)', () => {
       'gruenerator-universal',
       'Wochenbericht',
       'chat',
-      { groupId: GROUP }
+      { groupId: GROUP, createdVia: 'job' }
     );
   });
 
@@ -337,7 +345,8 @@ describe('runRecurringTask — Projekt der Aufgabe (#5939)', () => {
       'user-1',
       'gruenerator-universal',
       'Wochenbericht',
-      'chat'
+      'chat',
+      { createdVia: 'job' }
     );
     expect(finishRun).toHaveBeenCalledWith(expect.objectContaining({ status: 'completed' }));
   });

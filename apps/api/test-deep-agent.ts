@@ -115,7 +115,13 @@ async function main(): Promise<void> {
       console.error('✗ --write braucht --user <userId>');
       process.exit(1);
     }
-    const doc = await createDocumentWithContent(result.title, result.markdown, 'docs', userId);
+    const doc = await createDocumentWithContent(
+      result.title,
+      result.markdown,
+      'docs',
+      userId,
+      'job'
+    );
     console.log(`Dokument angelegt: /office/${doc.id}`);
   } else {
     console.log('── Bericht ──\n');
