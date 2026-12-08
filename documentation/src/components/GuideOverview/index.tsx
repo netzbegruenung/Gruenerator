@@ -11,7 +11,7 @@ import type {
 import styles from './styles.module.css';
 
 /**
- * The Guides overview, built from the sidebar it sits in: one card per
+ * The overview of a sidebar area (Guides, Features), built from the sidebar it sits in: one card per
  * category, then one list per category. Reading the sidebar instead of
  * listing guides by hand means a new guide appears here the moment it lands in
  * its folder — a hand-written list drifts, and `onBrokenLinks` would only
@@ -52,7 +52,10 @@ function GuideEntry({ item }: { item: PropSidebarItemLink }): ReactNode {
   );
 }
 
-export default function GuideOverview(): ReactNode {
+/** Singular and plural noun for the per-category count on each card. */
+type Unit = readonly [one: string, many: string];
+
+export default function GuideOverview({ unit = ['Guide', 'Guides'] }: { unit?: Unit }): ReactNode {
   const sidebar = useDocsSidebar();
   const categories = (sidebar?.items ?? []).filter(isCategory);
 
@@ -67,7 +70,7 @@ export default function GuideOverview(): ReactNode {
                 <h3 className={styles.cardTitle}>🗃️ {category.label}</h3>
                 {category.description && <p className={styles.cardText}>{category.description}</p>}
                 <span className={styles.cardCount}>
-                  {count === 1 ? '1 Guide' : `${count} Guides`}
+                  {count === 1 ? `1 ${unit[0]}` : `${count} ${unit[1]}`}
                 </span>
               </Link>
             </li>
