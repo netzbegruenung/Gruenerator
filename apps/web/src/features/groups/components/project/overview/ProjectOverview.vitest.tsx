@@ -1,5 +1,5 @@
 import { type GroupFeedItem } from '@gruenerator/shared/groups';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { axe, renderWithProviders } from '../../../../../test-utils';
@@ -94,16 +94,24 @@ describe('ProjectTimeline', () => {
       />
     );
     expect(screen.getByText('1 neu')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /hat „Pressemitteilung“ geteilt/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /„Pressemitteilung“ geteilt von/ })).toHaveAttribute(
       'href',
       '/office/d1'
     );
-    await user.click(screen.getByRole('button', { name: /hat einen Beitrag geschrieben/ }));
+    await user.click(screen.getByRole('button', { name: /Neuer Beitrag von/ }));
     expect(screen.getByText('VOLLE KARTE Entwurf Haushaltsrede')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Einklappen' }));
     expect(screen.queryByText(/VOLLE KARTE/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Alles gelesen' }));
     expect(onReadAll).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('button', { name: 'Ältere anzeigen' })).not.toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
+
+    // The title opens everything in a dialog.
+    await user.click(screen.getByRole('button', { name: 'Aktivität' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Aktivität' });
+    expect(
+      within(dialog).getByRole('link', { name: /„Pressemitteilung“ geteilt von/ })
+    ).toBeVisible();
   });
 });

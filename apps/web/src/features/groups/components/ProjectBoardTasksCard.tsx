@@ -24,7 +24,7 @@ import { Link, useNavigate } from 'react-router-dom';
 
 import { dueLabel, localDay } from '../utils/boardTaskDue';
 
-import { ProjectCardHeader } from './ProjectCardHeader';
+import { PROJECT_CARD_ACTION, ProjectCardHeader } from './ProjectCardHeader';
 
 /** So viele Aufgaben zeigt die Karte; der Rest steht im Board. */
 const SHOWN = 5;
@@ -94,7 +94,7 @@ export function ProjectBoardTasksCard({
         title="Aufgaben"
         titleId="projekt-aufgaben-titel"
         actions={
-          board && (
+          board ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -164,41 +164,34 @@ export function ProjectBoardTasksCard({
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
+          ) : (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" className={PROJECT_CARD_ACTION} disabled={busy}>
+                  {busy ? 'Wird verknüpft …' : 'Board wählen'}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                {boards.map((b) => (
+                  <DropdownMenuItem key={b.id} disabled={busy} onSelect={() => link(b.id)}>
+                    <span className="truncate">{b.title}</span>
+                  </DropdownMenuItem>
+                ))}
+                {boards.length > 0 && <DropdownMenuSeparator />}
+                {newBoardItem}
+              </DropdownMenuContent>
+            </DropdownMenu>
           )
         }
       />
 
-      {board ? (
+      {board && (
         <TaskList
           boardId={board.id}
           tasks={mineOnly ? data.tasks.filter((t) => t.mine) : data.tasks}
           openCount={mineOnly ? null : data.openCount}
           mineOnly={mineOnly}
         />
-      ) : (
-        <>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                className="self-start rounded-full"
-                disabled={busy}
-              >
-                {busy ? 'Wird verknüpft …' : 'Board wählen'}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-56">
-              {boards.map((b) => (
-                <DropdownMenuItem key={b.id} disabled={busy} onSelect={() => link(b.id)}>
-                  <span className="truncate">{b.title}</span>
-                </DropdownMenuItem>
-              ))}
-              {boards.length > 0 && <DropdownMenuSeparator />}
-              {newBoardItem}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </>
       )}
     </section>
   );
