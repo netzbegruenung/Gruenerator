@@ -44,7 +44,8 @@ describe('toProjectDto highlights', () => {
     const dto = toProjectDto(
       row({ highlights: [HIGHLIGHT], parent_project_id: '4f1c2a9e-8f5b-4a3e-9d2a-1b2c3d4e5f60' })
     );
-    expect(dto.highlights).toEqual([{ ...HIGHLIGHT, dismissed: false }]);
+    // No analysis on the row, so no face to frame: focusX is null.
+    expect(dto.highlights).toEqual([{ ...HIGHLIGHT, dismissed: false, focusX: null }]);
     expect(dto.parentProjectId).toBe('4f1c2a9e-8f5b-4a3e-9d2a-1b2c3d4e5f60');
   });
 
