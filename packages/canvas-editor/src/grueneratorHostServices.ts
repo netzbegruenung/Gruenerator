@@ -154,6 +154,17 @@ export interface CanvasDesignService {
     deck: string,
     choice: SharepicTweakChoice
   ) => Promise<{ ops: ReplaceDeckOps; dropped: number } | null>;
+  /**
+   * „Größe ändern": the deck composed in `format` and opened as a copy; the
+   * open design stays as it is (its format belongs to the document, not to
+   * the undo history). False when the deck is gone. When omitted, the tab
+   * offers no sizes.
+   */
+  resize?: (
+    getPages: () => readonly DesignPage[],
+    deck: string,
+    format: SharepicFormat
+  ) => Promise<boolean>;
 }
 
 declare module '@ggraphic/editor/host' {
