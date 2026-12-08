@@ -71,8 +71,46 @@ describe('enforcePostLimits', () => {
   });
 });
 
+describe('enforcePostLimits edge cases', () => {
+  it('replaces an empty text by the hook title cut to the platform limit', () => {
+    const hook = 'Radwege sind kein Luxus. '.repeat(8).trim();
+    const out = enforcePostLimits(
+      texts({ instagram: '#Unsaid', youtube_shorts: '#Radwege' }),
+      WORDS,
+      hook
+    );
+    expect(out.instagram).toBe(hook);
+    expect(out.youtube_shorts.length).toBeLessThanOrEqual(100);
+    expect(out.youtube_shorts.length).toBeGreaterThan(0);
+  });
+
+  it('removes the space before punctuation after a dropped hashtag', () => {
+    expect(
+      enforcePostLimits(texts({ linkedin: 'Radwege #Unsaid, ja #Unsaid.' }), WORDS).linkedin
+    ).toBe('Radwege, ja.');
+  });
+
+  it('matches NFC and decomposed umlauts', () => {
+    const out = enforcePostLimits(texts({ instagram: 'Hi #Mu\u0308tter' }), ['M\u00fctter']);
+    expect(out.instagram).toContain('#');
+  });
+
+  it('ignores a sentence end below half the limit and a dot between digits', () => {
+    const early = `Kurz. ${'wort '.repeat(80)}`;
+    const a = enforcePostLimits(texts({ bluesky: early }), WORDS).bluesky;
+    expect(a.endsWith('…')).toBe(true);
+    const b = enforcePostLimits(
+      texts({ bluesky: `${'wort '.repeat(55)}kostet 3.5${' x'.repeat(40)}` }),
+      WORDS
+    ).bluesky;
+    expect(b).not.toMatch(/3\.$/);
+  });
+});
+
 describe('generatePostTexts', () => {
-  beforeEach(() => aiObject.mockReset());
+  beforeEach(() => {
+    aiObject.mockReset();
+  });
   const input = {
     hookTitle: 'Radwege sind kein Luxus',
     transcriptText: 'Radwege sind kein Luxus.',
@@ -85,6 +123,20 @@ describe('generatePostTexts', () => {
     aiObject.mockResolvedValue({ ok: false, error: 'down' });
     const out = await generatePostTexts(input);
     expect(Object.values(out)).toEqual(Array(6).fill('Radwege sind kein Luxus'));
+  });
+
+  it('falls back when the model call rejects or throws, also with non-Errors', async () => {
+    aiObject.mockRejectedValue(new Error('boom'));
+    expect((await generatePostTexts(input)).bluesky).toBe('Radwege sind kein Luxus');
+    aiObject.mockRejectedValue('plain string');
+    expect((await generatePostTexts(input)).mastodon).toBe('Radwege sind kein Luxus');
+  });
+
+  it('falls back when the model call throws synchronously', async () => {
+    aiObject.mockImplementation(() => {
+      throw new Error('sync');
+    });
+    expect((await generatePostTexts(input)).tiktok).toBe('Radwege sind kein Luxus');
   });
 
   it('sends the Austrian context in the prompt for de-AT and enforces limits on the answer', async () => {

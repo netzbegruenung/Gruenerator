@@ -32,6 +32,7 @@ const PLATFORMS = videoAiPostPlatformSchema.options;
 /** Case-insensitive, umlaut spellings equal (ä = ae …), punctuation gone. */
 export function normalizeTag(token: string): string {
   return token
+    .normalize('NFC')
     .toLowerCase()
     .replace(/ä/g, 'ae')
     .replace(/ö/g, 'oe')
@@ -53,6 +54,7 @@ function limitHashtags(text: string, spoken: ReadonlySet<string>, max: number): 
     .split('\n')
     .map((line) => line.replace(/[ \t]{2,}/g, ' ').trimEnd())
     .join('\n')
+    .replace(/\s+([.,!?;:])/g, '$1')
     .trim();
 }
 
@@ -61,17 +63,27 @@ function shorten(text: string, max: number): string {
   const head = text.slice(0, max);
   let end = -1;
   for (const m of head.matchAll(/[.!?](?=\s|$)/g)) end = m.index;
-  if (end >= 0) return head.slice(0, end + 1);
+  // A sentence end only counts if it keeps at least half the room.
+  if (end + 1 >= max / 2) return head.slice(0, end + 1);
   const space = head.slice(0, max - 1).search(/\s\S*$/);
   return `${(space > 0 ? head.slice(0, space) : head.slice(0, max - 1)).trimEnd()}…`;
 }
 
-export function enforcePostLimits(texts: Texts, transcriptWords: readonly string[]): Texts {
+/** An empty result (only unsaid hashtags) becomes the hook title, cut to the limit. */
+export function enforcePostLimits(
+  texts: Texts,
+  transcriptWords: readonly string[],
+  hookTitle = ''
+): Texts {
   const spoken = new Set(transcriptWords.map(normalizeTag).filter((w) => w !== ''));
   const out = {} as Texts;
   for (const platform of PLATFORMS) {
     const limit = POST_LIMITS[platform];
-    out[platform] = shorten(limitHashtags(texts[platform], spoken, limit.hashtags), limit.chars);
+    const text = shorten(
+      limitHashtags(texts[platform].normalize('NFC'), spoken, limit.hashtags),
+      limit.chars
+    );
+    out[platform] = text === '' ? shorten(hookTitle.normalize('NFC'), limit.chars) : text;
   }
   return out;
 }
@@ -144,9 +156,11 @@ export async function generatePostTexts(input: PostTextsInput): Promise<Texts> {
       },
     });
     if (!result.ok) throw result.cause ?? new Error(result.error);
-    return enforcePostLimits(result.data, input.transcriptWords);
+    return enforcePostLimits(result.data, input.transcriptWords, input.hookTitle);
   } catch (error) {
-    log.warn(`post texts fell back to the hook title: ${(error as Error).message}`);
+    log.warn(
+      `post texts fell back to the hook title: ${error instanceof Error ? error.message : String(error)}`
+    );
     return fallback;
   }
 }
