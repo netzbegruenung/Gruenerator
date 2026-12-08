@@ -393,8 +393,8 @@ export const reviseVideoAiResponseSchema = z.object({
 });
 
 /**
- * Crop track of a timeline piece (9:16 window over the source frame).
- * `t` is seconds within the piece. Keys are sorted by `t` and linearly
+ * Crop track of a timeline piece (window in the EDL format over the source frame).
+ * `t` is output time in seconds (same clock as `outStart`). Keys are sorted by `t` and linearly
  * interpolated; two keys with the same `t` are a hard cut (the second applies
  * from there on); before the first / after the last key that key holds.
  * `x`/`y` are the window centre in 0..1 of the source (`y` missing = 0.5),
