@@ -81,6 +81,7 @@ export function ClipPager({ parentId, currentId }: { parentId: string; currentId
         <Icon className="size-4" aria-hidden />
       </Link>
     ) : (
+      // contrast-ok: the greyed-out arrow at either end, aria-hidden; the count says where you are
       <span className="inline-flex size-8 items-center justify-center text-grey-300" aria-hidden>
         <Icon className="size-4" />
       </span>

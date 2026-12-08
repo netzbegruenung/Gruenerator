@@ -32,7 +32,11 @@ const baseURL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/a
 const highlightUrl = (projectId: string, highlightId: string, kind: 'still' | 'preview') =>
   resolveApiAssetUrl(`${baseURL}/video-ai/projects/${projectId}/highlights/${highlightId}/${kind}`);
 
-const mss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+/** Rounded to whole seconds first, so 119.6 s reads 2:00, not 1:60. */
+const mss = (seconds: number) => {
+  const s = Math.round(seconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' &&
