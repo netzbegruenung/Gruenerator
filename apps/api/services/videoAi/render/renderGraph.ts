@@ -11,6 +11,7 @@
  * on a black canvas of the output size. A constant window is a plain `crop`.
  */
 import {
+  type VideoAiCrop,
   type VideoAiCropKey,
   type VideoAiFraming,
   type VideoAiTimeline,
@@ -76,6 +77,8 @@ type Piece = Pick<
   'segmentIndex' | 'clipId' | 'sourceStart' | 'sourceEnd' | 'outStart' | 'crop'
 >;
 
+/** Two pieces closer than this in the source (and in the output) continue each other. */
+const CONTIGUOUS_EPS = 0.002;
 const FADE_IN = 0.008;
 const FADE_OUT = 0.012;
 const BROLL_FADE = 0.25;
@@ -230,27 +233,90 @@ function frameChains(
   ];
 }
 
+type Segments = Pick<VideoAiTimeline, 'edl'>['edl']['segments'];
+
+/** The keys of `b` appended to `a`'s, with a hard jump at `b.outStart` (where the editor switches pieces). */
+function joinCrop(a: VideoAiCrop | undefined, b: VideoAiCrop | undefined, at: number) {
+  if (a === undefined && b === undefined) return { ok: true as const, crop: undefined };
+  if (a?.mode === 'fit' && b?.mode === 'fit') return { ok: true as const, crop: a };
+  if (a?.mode !== 'crop' || b?.mode !== 'crop' || a.keys.length === 0 || b.keys.length === 0) {
+    return { ok: false as const };
+  }
+  const last = a.keys[a.keys.length - 1];
+  const crop: VideoAiCrop = {
+    ...a,
+    keys: [...a.keys, { ...last, t: at }, { ...b.keys[0], t: at }, ...b.keys],
+  };
+  return { ok: true as const, crop };
+}
+
+/**
+ * Pieces that continue each other in the same source become one piece: no seam,
+ * no fade and no second seek where the cut keeps two neighbouring sentences
+ * together. Every piece used to be its own input, so a sentence boundary
+ * sounded and looked like a cut (a talk-show draft had 12 seams for 4 real cuts).
+ * Merged only with the same framing and zoom and compatible crop tracks.
+ */
+export function mergeContiguousPieces(pieces: readonly Piece[], segments: Segments): Piece[] {
+  const out: Piece[] = [];
+  for (const piece of pieces) {
+    const prev = out[out.length - 1];
+    if (prev && prev.clipId === piece.clipId) {
+      const prevOutEnd = prev.outStart + (prev.sourceEnd - prev.sourceStart);
+      const sa = segments[prev.segmentIndex];
+      const sb = segments[piece.segmentIndex];
+      const joined = joinCrop(prev.crop, piece.crop, piece.outStart);
+      if (
+        Math.abs(piece.sourceStart - prev.sourceEnd) <= CONTIGUOUS_EPS &&
+        Math.abs(piece.outStart - prevOutEnd) <= CONTIGUOUS_EPS &&
+        (sa?.framing ?? null) === (sb?.framing ?? null) &&
+        (sa?.zoom ?? null) === (sb?.zoom ?? null) &&
+        joined.ok
+      ) {
+        out[out.length - 1] = { ...prev, sourceEnd: piece.sourceEnd, crop: joined.crop };
+        continue;
+      }
+    }
+    out.push(piece);
+  }
+  return out;
+}
+
 export function buildRenderGraph(input: RenderGraphInput): string[] {
   const { timeline, sources, overlays, assPath, output, outputPath } = input;
-  const pieces = timeline.pieces;
+  const pieces = mergeContiguousPieces(timeline.pieces, timeline.edl.segments);
   const args: string[] = [];
   const extraArgs: string[] = [];
   const chains: string[] = [];
   const concatInputs: string[] = [];
   // Separate sound inputs come last (after music), so no other input index shifts.
-  const audioInputs: { piece: number; path: string }[] = [];
+  const audioInputs: { piece: number; path: string; length: number }[] = [];
   const audioBase = () =>
     pieces.length + overlays.length + (input.broll ?? []).length + (input.music ? 1 : 0);
 
   pieces.forEach((piece, i) => {
     const src = sources.get(piece.clipId);
     if (!src) throw new Error(`no source for clip ${piece.clipId}`);
-    const duration = piece.sourceEnd - piece.sourceStart;
+    // Picture and sound of a piece get the same length, a whole number of frames
+    // counted on the output clock. The sound used to keep the exact length while
+    // the picture was rounded to frames, so it ran a little longer per seam and
+    // drifted behind the picture (130 ms after 12 seams, 08.12.2026).
+    const frames = Math.max(
+      1,
+      Math.round((piece.outStart + piece.sourceEnd - piece.sourceStart) * output.fps) -
+        Math.round(piece.outStart * output.fps)
+    );
+    const duration = frames / output.fps;
+    // One frame of slack, so the decoder always delivers enough to trim from.
+    const inputLength = duration + 1 / output.fps;
     const segment = timeline.edl.segments[piece.segmentIndex];
     // Seeking before -i is frame-accurate when re-encoding and keeps long sources cheap.
-    args.push('-ss', num(piece.sourceStart), '-t', num(duration), '-i', src.path);
+    args.push('-ss', num(piece.sourceStart), '-t', num(inputLength), '-i', src.path);
 
-    chains.push(`[${i}:v]fps=${output.fps},setpts=PTS-STARTPTS[s${i}]`);
+    chains.push(
+      `[${i}:v]fps=${output.fps},setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop=2,` +
+        `trim=end_frame=${frames},setpts=PTS-STARTPTS[s${i}]`
+    );
     chains.push(
       ...frameChains(
         i,
@@ -267,11 +333,12 @@ export function buildRenderGraph(input: RenderGraphInput): string[] {
     let audioIndex = i;
     if (src.audioPath && src.hasAudio) {
       audioIndex = audioBase() + audioInputs.length;
-      audioInputs.push({ piece: i, path: src.audioPath });
+      audioInputs.push({ piece: i, path: src.audioPath, length: inputLength });
     }
     chains.push(
       src.hasAudio
         ? `[${audioIndex}:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,` +
+            `apad,atrim=end=${num(duration)},` +
             `afade=t=in:d=${FADE_IN},afade=t=out:st=${num(Math.max(0, duration - FADE_OUT))}:d=${FADE_OUT}[a${i}]`
         : `anullsrc=r=48000:cl=stereo:d=${num(duration)}[a${i}]`
     );
@@ -338,14 +405,7 @@ export function buildRenderGraph(input: RenderGraphInput): string[] {
 
   for (const a of audioInputs) {
     const piece = pieces[a.piece];
-    extraArgs.push(
-      '-ss',
-      num(piece.sourceStart),
-      '-t',
-      num(piece.sourceEnd - piece.sourceStart),
-      '-i',
-      a.path
-    );
+    extraArgs.push('-ss', num(piece.sourceStart), '-t', num(a.length), '-i', a.path);
   }
 
   args.push(
