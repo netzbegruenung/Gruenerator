@@ -349,11 +349,12 @@ export function renderBlocks(
                 type: resolved.type,
                 data: resolved.data,
                 transformation: { width: resolved.width, height: resolved.height },
-                altText: {
-                  name: block.alt || 'Bild',
-                  description: block.alt || 'Bild',
-                  title: block.alt || 'Bild',
-                },
+                // No invented description: a picture without alt text is marked
+                // decorative (Word's "Mark as decorative"), so a screen reader
+                // skips it instead of announcing a generic word.
+                ...(block.alt
+                  ? { altText: { name: block.alt, description: block.alt, title: block.alt } }
+                  : { decorative: true }),
               }),
             ],
             alignment: AlignmentType.CENTER,
