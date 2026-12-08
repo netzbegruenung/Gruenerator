@@ -7,6 +7,13 @@ import { PROJECT_CHAT_ROW_CONTROL, SpaceChatsSection } from './SpaceChatsSection
 
 interface ProjectChatComposerProps {
   groupId: string;
+  /**
+   * Die Liste der bisherigen Chats darunter: eingeklappt (Standard), offen
+   * (Reiter „Chats") oder gar nicht (Übersicht, die Liste hat ihren Reiter).
+   */
+  chatList?: 'collapsed' | 'open' | 'none';
+  /** Startwert des Schalters „Im Projekt teilen" (Projekteinstellung). */
+  sharedDefault?: boolean;
 }
 
 /**
@@ -17,11 +24,35 @@ interface ProjectChatComposerProps {
  * Der Schalter „Im Projekt teilen" entscheidet nur, ob der Chat für die anderen
  * Mitglieder sichtbar ist; das Wissen des Projekts nutzt er auch privat.
  */
-export function ProjectChatComposer({ groupId }: ProjectChatComposerProps) {
-  const [shared, setShared] = useState(true);
+export function ProjectChatComposer({
+  groupId,
+  chatList = 'collapsed',
+  sharedDefault = true,
+}: ProjectChatComposerProps) {
+  const [shared, setShared] = useState(sharedDefault);
   const hintId = useId();
   const titleId = useId();
   const switchId = useId();
+
+  const shareSwitch = (
+    <div className="flex flex-col items-end">
+      <label htmlFor={switchId} className={cn(PROJECT_CHAT_ROW_CONTROL, 'cursor-pointer')}>
+        Im Projekt teilen
+        <Switch
+          id={switchId}
+          size="sm"
+          checked={shared}
+          onCheckedChange={setShared}
+          aria-describedby={shared ? undefined : hintId}
+        />
+      </label>
+      {shared ? null : (
+        <p id={hintId} className="m-0 px-sm text-[13px] text-muted-foreground">
+          Privat – nutzt trotzdem das Wissen des Projekts
+        </p>
+      )}
+    </div>
+  );
 
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-xs">
@@ -29,28 +60,15 @@ export function ProjectChatComposer({ groupId }: ProjectChatComposerProps) {
         Neuen Chat im Projekt starten
       </h2>
       <ChatInner projectId={groupId} teamShared={shared} />
-      <SpaceChatsSection
-        groupId={groupId}
-        aside={
-          <div className="flex flex-col items-end">
-            <label htmlFor={switchId} className={cn(PROJECT_CHAT_ROW_CONTROL, 'cursor-pointer')}>
-              Im Projekt teilen
-              <Switch
-                id={switchId}
-                size="sm"
-                checked={shared}
-                onCheckedChange={setShared}
-                aria-describedby={shared ? undefined : hintId}
-              />
-            </label>
-            {shared ? null : (
-              <p id={hintId} className="m-0 px-sm text-[13px] text-muted-foreground">
-                Privat – nutzt trotzdem das Wissen des Projekts
-              </p>
-            )}
-          </div>
-        }
-      />
+      {chatList === 'none' ? (
+        <div className="-mx-3 flex justify-end">{shareSwitch}</div>
+      ) : (
+        <SpaceChatsSection
+          groupId={groupId}
+          defaultOpen={chatList === 'open'}
+          aside={shareSwitch}
+        />
+      )}
     </section>
   );
 }

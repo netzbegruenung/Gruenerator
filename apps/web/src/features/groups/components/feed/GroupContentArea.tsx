@@ -4,12 +4,14 @@ import {
   type GroupFeedItem,
   type GroupMember,
 } from '@gruenerator/shared/groups';
-import { Button, cn, LoadingSection } from '@gruenerator/ui';
+import { Button, LoadingSection } from '@gruenerator/ui';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { PiMagnifyingGlass, PiPlus, PiX } from 'react-icons/pi';
 import { useSearchParams } from 'react-router-dom';
 
 import { type PickerItem } from '../AddExistingPicker';
+import { PROJECT_TABPANEL_ID } from '../ProjectTabs';
+import { type ProjectTab } from '../projectView';
 import { type ShareActions } from '../shareActions';
 
 import { GroupComposer } from './GroupComposer';
@@ -24,6 +26,14 @@ interface GroupContentAreaProps {
   isAdmin: boolean;
   /** Austausch (Beiträge, Kommentare) only once somebody else is in the Projekt, or in the system Projekt. */
   hasAustausch: boolean;
+  /** Offener Reiter; „austausch" rendert diese Komponente selbst, „infos" die Seitenleiste. */
+  view: ProjectTab;
+  /** Die Reiterleiste über dem Inhalt der linken Spalte. */
+  tabBar: ReactNode;
+  /** Inhalt der übrigen Reiter (Übersicht, Chats, Inhalte, Aufgaben, Mitglieder). */
+  pane: ReactNode;
+  /** „Im Austausch besprechen" an einem Wissen-Element: in den Reiter wechseln. */
+  onOpenAustausch: () => void;
   isSystem: boolean;
   currentUserId: string | null;
   currentUserName: string | null;
@@ -37,8 +47,6 @@ interface GroupContentAreaProps {
   actions: ShareActions | null;
   onUseTemplate: (id: string) => void;
   cloningId: string | null;
-  /** Linke Spalte der Übersicht (Chats); null: die rechte Spalte nimmt die ganze Breite. */
-  overviewMain: ReactNode | null;
   /**
    * Rechte Spalte (Anweisungen, Wissen, Mitglieder) neben Chats und Austausch.
    * `onDiscuss` holt ein Wissen-Element in den Austausch (null: es gibt keinen
@@ -59,6 +67,10 @@ export function GroupContentArea({
   isLoading,
   isAdmin,
   hasAustausch,
+  view,
+  tabBar,
+  pane,
+  onOpenAustausch,
   isSystem,
   currentUserId,
   currentUserName,
@@ -67,7 +79,6 @@ export function GroupContentArea({
   actions,
   onUseTemplate,
   cloningId,
-  overviewMain,
   sidebar,
   searchSignal = 0,
 }: GroupContentAreaProps) {
@@ -131,26 +142,9 @@ export function GroupContentArea({
         setDiscussed((prev) => new Set(prev).add(shareId));
         setFocusShareId(shareId);
         setQuery('');
+        onOpenAustausch();
       }
     : null;
-
-  const columns = (main: ReactNode | null) => (
-    <div className="flex flex-col gap-lg min-[900px]:flex-row min-[900px]:items-start min-[900px]:gap-xl">
-      {main !== null && <div className="flex min-w-0 flex-1 flex-col gap-md">{main}</div>}
-      <div
-        className={cn(
-          'flex min-w-0 flex-col gap-md',
-          main !== null ? 'min-[900px]:w-[340px] min-[900px]:shrink-0' : 'flex-1'
-        )}
-      >
-        {sidebar({ onDiscuss })}
-      </div>
-    </div>
-  );
-
-  if (!hasAustausch) {
-    return isLoading ? <LoadingSection label="Inhalte werden geladen …" /> : columns(overviewMain);
-  }
 
   const empty = hasQuery ? (
     <div className="flex flex-col items-center gap-1.5 py-2xl text-center">
@@ -171,7 +165,7 @@ export function GroupContentArea({
     <section
       ref={sectionRef}
       aria-labelledby="projekt-austausch-titel"
-      className="mt-2 flex scroll-mt-lg flex-col gap-sm"
+      className="flex scroll-mt-lg flex-col gap-sm"
     >
       <div className="flex items-center gap-sm">
         <h2 id="projekt-austausch-titel" className="m-0 min-w-0 flex-1 text-[17px] font-semibold">
@@ -255,19 +249,38 @@ export function GroupContentArea({
     </section>
   );
 
-  // Eine Seite: oben die Chats, darunter der Austausch.
+  // Links die Reiter, rechts die Seitenleiste. Schmal steht die Seitenleiste
+  // nicht daneben, sondern im Reiter „Infos“ (dort nur einmal gerendert).
+  const content =
+    view === 'infos'
+      ? sidebar({ onDiscuss })
+      : view === 'austausch' && hasAustausch
+        ? austauschSection
+        : pane;
   return (
     <GroupMentionProvider value={mentionOptions}>
-      {isLoading ? (
-        <LoadingSection label="Inhalte werden geladen …" />
-      ) : (
-        columns(
-          <>
-            {overviewMain}
-            {austauschSection}
-          </>
-        )
-      )}
+      <div className="flex flex-col gap-lg min-[900px]:flex-row min-[900px]:items-start min-[900px]:gap-xl">
+        <div className="flex min-w-0 flex-1 flex-col gap-sm">
+          {tabBar}
+          <div
+            role="tabpanel"
+            id={PROJECT_TABPANEL_ID}
+            aria-labelledby={`projekt-reiter-${view}`}
+            className="flex min-w-0 flex-col gap-md"
+          >
+            {isLoading && view !== 'infos' ? (
+              <LoadingSection label="Inhalte werden geladen …" />
+            ) : (
+              content
+            )}
+          </div>
+        </div>
+        {view !== 'infos' && (
+          <div className="flex min-w-0 flex-col gap-md max-[899px]:hidden min-[900px]:w-[340px] min-[900px]:shrink-0">
+            {sidebar({ onDiscuss })}
+          </div>
+        )}
+      </div>
     </GroupMentionProvider>
   );
 }

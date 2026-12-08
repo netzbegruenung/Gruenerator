@@ -44,13 +44,16 @@ const CHATS_SHOWN = 5;
 export function SpaceChatsSection({
   groupId,
   aside = null,
+  defaultOpen = false,
 }: {
   groupId: string;
   /** Steht rechts in der Zeile mit „Bisherige Chats“ (der Teilen-Schalter des Composers). */
   aside?: ReactNode;
+  /** Reiter „Chats": dort ist die Liste der Inhalt und steht offen da. */
+  defaultOpen?: boolean;
 }) {
-  // Bisherige Chats sind eingeklappt: oben steht der neue Chat, nicht die Liste.
-  const [open, setOpen] = useState(false);
+  // Sonst eingeklappt: oben steht der neue Chat, nicht die Liste.
+  const [open, setOpen] = useState(defaultOpen);
   const [showAll, setShowAll] = useState(false);
   const { data, isPending, refetch } = useQuery({
     queryKey: ['space-chats', groupId],
