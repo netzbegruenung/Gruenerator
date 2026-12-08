@@ -67,6 +67,7 @@ const SUBTYPED_KINDS: ReadonlySet<AdminStatsKind> = new Set([
   'chats',
   'documents',
   'designs',
+  'ai_images',
   'text_generations',
   'recipes',
   'templates',
@@ -76,13 +77,18 @@ const SUBTYPED_KINDS: ReadonlySet<AdminStatsKind> = new Set([
  * One SELECT per kind, each yielding (ts, subtype, owner). Full statements
  * rather than fragments so the trash scanner sees every table read here.
  * Subtype defaults match the triggers', so `live` and `counter` line up —
- * except designs, where `live` splits the trigger's `sharepic` into
- * `chat` and `studio`.
+ * except designs, where `live` splits the trigger's `sharepic` into `chat`,
+ * `studio` and `vorlage` (links written after the canvas row, so the trigger
+ * cannot see them).
  */
 const LIVE_SOURCES: Record<Exclude<AdminStatsKind, 'notebooks'>, string> = {
   active_users: `SELECT (day::timestamp AT TIME ZONE '${TIME_ZONE}') AS ts, '' AS subtype, user_id AS owner FROM user_usage_daily`,
   signups: `SELECT created_at AS ts, '' AS subtype, id AS owner FROM profiles`,
-  chats: `SELECT created_at AS ts, coalesce(thread_type, 'chat') AS subtype, user_id AS owner FROM chat_threads`,
+  // A doc chat (`doc_id`) is created when its side panel opens, with or
+  // without a message — it is no chat someone started.
+  chats: `SELECT created_at AS ts,
+      CASE WHEN doc_id IS NOT NULL THEN 'dokument' ELSE coalesce(thread_type, 'chat') END AS subtype,
+      user_id AS owner FROM chat_threads`,
   chat_messages: `SELECT created_at AS ts, '' AS subtype, user_id AS owner FROM chat_messages WHERE role = 'user'`,
   documents: `SELECT created_at AS ts, coalesce(document_subtype, 'docs') AS subtype, created_by AS owner
       FROM collaborative_documents WHERE coalesce(document_subtype, 'docs') <> 'canvas'`,
@@ -92,17 +98,31 @@ const LIVE_SOURCES: Record<Exclude<AdminStatsKind, 'notebooks'>, string> = {
   // after its turn (commit 6e4e2d6628), before only on „Im Studio öffnen" or a
   // chat edit. The binding is written after the canvas, so the trigger cannot
   // see it: the counter only knows `sharepic` for chat + studio together.
+  // „Als Vorlage speichern" freezes a snapshot canvas the template points at.
   designs: `SELECT d.created_at AS ts,
-      CASE WHEN c.format LIKE 'slide-%' THEN 'praesentation'
+      CASE WHEN EXISTS (SELECT 1 FROM user_templates ut WHERE ut.content_data->>'canvasId' = c.document_id::text) THEN 'vorlage'
+           WHEN c.format LIKE 'slide-%' THEN 'praesentation'
            WHEN c.format LIKE 'print-%' THEN 'print'
            WHEN c.template_type = 'profilbild' THEN 'profilbild'
            WHEN EXISTS (SELECT 1 FROM chat_thread_canvases t WHERE t.canvas_id = c.document_id) THEN 'chat'
            ELSE 'studio' END AS subtype,
       d.created_by AS owner
       FROM canvas_documents c JOIN collaborative_documents d ON d.id = c.document_id`,
-  ai_images: `SELECT created_at AS ts, '' AS subtype, user_id AS owner
+  // Who asked for the image. The sharepic pipeline files its painted
+  // backgrounds, cut-outs (rembg, no painting) and infographic illustrations
+  // as KI rows too; the fixed filenames are set in services/sharepicCreator/.
+  // Same CASE as trg_count_ai_image_creation.
+  ai_images: `SELECT created_at AS ts,
+      CASE WHEN upload_source = 'sharepic-illustration' THEN 'infografik'
+           WHEN original_filename = 'sharepic-hintergrund.jpg' THEN 'sharepic_hintergrund'
+           WHEN original_filename = 'sharepic-freigestellt.png' THEN 'freigestellt'
+           WHEN upload_source = 'ai_generated' THEN 'chat'
+           ELSE 'studio' END AS subtype,
+      user_id AS owner
       FROM shared_media WHERE media_type = 'image' AND content_origin = 'ki'`,
-  text_generations: `SELECT created_at AS ts, coalesce(generation_type, 'unbekannt') AS subtype, user_id AS owner FROM generation_logs`,
+  // A failed generation created nothing.
+  text_generations: `SELECT created_at AS ts, coalesce(generation_type, 'unbekannt') AS subtype, user_id AS owner
+      FROM generation_logs WHERE success IS NOT FALSE`,
   reels: `SELECT created_at AS ts, '' AS subtype, user_id AS owner FROM subtitler_projects`,
   podcasts: `SELECT created_at AS ts, '' AS subtype, user_id AS owner FROM podcasts`,
   explainables: `SELECT created_at AS ts, '' AS subtype, user_id AS owner FROM explainables`,
@@ -112,7 +132,8 @@ const LIVE_SOURCES: Record<Exclude<AdminStatsKind, 'notebooks'>, string> = {
       FROM deep_research_runs`,
   agents: `SELECT created_at AS ts, '' AS subtype, user_id AS owner FROM user_agents`,
   recipes: `SELECT created_at AS ts, coalesce(kind, 'custom') AS subtype, user_id AS owner FROM user_text_forms`,
-  templates: `SELECT created_at AS ts, coalesce(type, 'unbekannt') AS subtype, user_id AS owner FROM user_templates`,
+  // `type` is 'template' on every row; `template_type` says what kind.
+  templates: `SELECT created_at AS ts, coalesce(template_type, 'template') AS subtype, user_id AS owner FROM user_templates`,
   projects: `SELECT created_at AS ts, '' AS subtype, created_by AS owner FROM groups WHERE NOT coalesce(is_system, false)`,
   project_posts: `SELECT created_at AS ts, '' AS subtype, author_id AS owner FROM group_posts`,
 };
