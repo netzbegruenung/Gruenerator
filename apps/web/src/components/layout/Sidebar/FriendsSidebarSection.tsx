@@ -1,4 +1,4 @@
-import { type FriendId } from '@gruenerator/contracts';
+import { type FriendId, type FriendSummary } from '@gruenerator/contracts';
 import { FRIENDS } from '@gruenerator/shared/agents';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { buildChatThreadSlug } from '@gruenerator/shared/utils';
@@ -8,9 +8,10 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  Switch,
 } from '@gruenerator/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Activity, Megaphone } from 'lucide-react';
+import { Activity, Megaphone, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 
@@ -49,13 +50,29 @@ function useFriends(enabled: boolean) {
 function FriendActivityDialog({
   friendId,
   title,
+  summary,
   onClose,
 }: {
   friendId: FriendId;
   title: string;
+  summary: FriendSummary | null;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
+  const proactive = summary?.proactive ?? true;
+  const toggle = useMutation({
+    mutationFn: async (next: boolean) => {
+      const res = await getContractsClient().friends.settings({
+        params: { friendId },
+        body: { proactive: next },
+      });
+      if (res.status !== 200) throw new Error('Die Einstellung ließ sich nicht speichern.');
+      return res.body;
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: FRIENDS_KEY });
+    },
+  });
   const activityKey = ['friends', friendId, 'activity'];
   const activity = useQuery({
     queryKey: activityKey,
@@ -86,10 +103,29 @@ function FriendActivityDialog({
           <DialogTitle>Aktivität: {title}</DialogTitle>
           <DialogDescription>
             Einmal am Tag sieht der Friend nach, ob es einen Anlass gibt, dir zu schreiben. Meist
-            schweigt er.
+            schweigt er. Mit 👍/👎 unter seinen Nachrichten sagst du ihm, was du sehen willst.
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-2 text-sm">
+          <label className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2">
+            <span className="flex flex-col">
+              <span className="font-medium">Meldet sich von selbst</span>
+              <span className="text-foreground-muted">
+                {proactive
+                  ? 'Schreibt dir, wenn es einen Anlass gibt.'
+                  : summary?.pausedReason === 'failures'
+                    ? 'Pausiert: das Nachsehen ist mehrmals fehlgeschlagen.'
+                    : 'Aus. Antwortet nur, wenn du schreibst.'}
+              </span>
+            </span>
+            <Switch
+              checked={toggle.isPending ? toggle.variables : proactive}
+              onCheckedChange={(checked) => toggle.mutate(checked)}
+              disabled={toggle.isPending}
+              aria-label={`${title} meldet sich von selbst`}
+            />
+          </label>
+          {toggle.isError && <p className="text-foreground-muted">{toggle.error.message}</p>}
           <button
             type="button"
             onClick={() => run.mutate()}
@@ -115,6 +151,18 @@ function FriendActivityDialog({
                     })}
                     {' · '}
                     {OUTCOME_LABEL[entry.outcome]}
+                    {entry.feedback === 'negative' && (
+                      <ThumbsDown
+                        className="ml-1.5 inline h-3 w-3"
+                        aria-label="Du fandest das nicht hilfreich"
+                      />
+                    )}
+                    {entry.feedback === 'positive' && (
+                      <ThumbsUp
+                        className="ml-1.5 inline h-3 w-3"
+                        aria-label="Du fandest das hilfreich"
+                      />
+                    )}
                   </span>
                   {entry.reason && <span className="text-foreground-muted">{entry.reason}</span>}
                 </li>
@@ -172,6 +220,11 @@ export function FriendsSidebarSection({ onNavigate }: { onNavigate: (path: strin
                 aria-hidden
               />
               <span className="flex-1 truncate">{friend.title}</span>
+              {summary?.proactive === false && (
+                <span className="shrink-0 text-xs text-grey-500">
+                  {summary.pausedReason === 'failures' ? 'gestört' : 'still'}
+                </span>
+              )}
               {summary?.unread && (
                 <span className="size-2 shrink-0 rounded-full bg-primary-600 dark:bg-primary-400">
                   <span className="sr-only">Neue Nachricht</span>
@@ -193,6 +246,7 @@ export function FriendsSidebarSection({ onNavigate }: { onNavigate: (path: strin
         <FriendActivityDialog
           friendId={activityFriend.id}
           title={activityFriend.title}
+          summary={byId.get(activityFriend.id) ?? null}
           onClose={() => setActivityFor(null)}
         />
       )}
