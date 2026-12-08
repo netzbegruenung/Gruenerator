@@ -75,7 +75,9 @@ const SUBTYPED_KINDS: ReadonlySet<AdminStatsKind> = new Set([
 /**
  * One SELECT per kind, each yielding (ts, subtype, owner). Full statements
  * rather than fragments so the trash scanner sees every table read here.
- * Subtype defaults match the triggers', so `live` and `counter` line up.
+ * Subtype defaults match the triggers', so `live` and `counter` line up —
+ * except designs, where `live` splits the trigger's `sharepic` into
+ * `chat` and `studio`.
  */
 const LIVE_SOURCES: Record<Exclude<AdminStatsKind, 'notebooks'>, string> = {
   active_users: `SELECT (day::timestamp AT TIME ZONE '${TIME_ZONE}') AS ts, '' AS subtype, user_id AS owner FROM user_usage_daily`,
@@ -84,7 +86,19 @@ const LIVE_SOURCES: Record<Exclude<AdminStatsKind, 'notebooks'>, string> = {
   chat_messages: `SELECT created_at AS ts, '' AS subtype, user_id AS owner FROM chat_messages WHERE role = 'user'`,
   documents: `SELECT created_at AS ts, coalesce(document_subtype, 'docs') AS subtype, created_by AS owner
       FROM collaborative_documents WHERE coalesce(document_subtype, 'docs') <> 'canvas'`,
-  designs: `SELECT d.created_at AS ts, c.template_type AS subtype, d.created_by AS owner
+  // Origin, not template: nearly every design sits on the same blank page
+  // (`freeform*`), so template_type said nothing. A chat sharepic is a canvas
+  // bound in chat_thread_canvases — since 24.11.2026 every fresh one is saved
+  // after its turn (commit 6e4e2d6628), before only on „Im Studio öffnen" or a
+  // chat edit. The binding is written after the canvas, so the trigger cannot
+  // see it: the counter only knows `sharepic` for chat + studio together.
+  designs: `SELECT d.created_at AS ts,
+      CASE WHEN c.format LIKE 'slide-%' THEN 'praesentation'
+           WHEN c.format LIKE 'print-%' THEN 'print'
+           WHEN c.template_type = 'profilbild' THEN 'profilbild'
+           WHEN EXISTS (SELECT 1 FROM chat_thread_canvases t WHERE t.canvas_id = c.document_id) THEN 'chat'
+           ELSE 'studio' END AS subtype,
+      d.created_by AS owner
       FROM canvas_documents c JOIN collaborative_documents d ON d.id = c.document_id`,
   ai_images: `SELECT created_at AS ts, '' AS subtype, user_id AS owner
       FROM shared_media WHERE media_type = 'image' AND content_origin = 'ki'`,
