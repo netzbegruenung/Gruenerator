@@ -374,7 +374,10 @@ describe('queue SQL', () => {
     expect(CLAIM_SQL).toContain('FOR UPDATE SKIP LOCKED');
     expect(CLAIM_SQL).toContain('claim_at < now()');
     expect(CLAIM_SQL).toContain('attempts < $1');
-    expect(CLAIM_SQL).toContain('deleted_at IS NULL');
+    // The full active-row predicate, as in the partial index uq_video_ai_renders_active.
+    expect(CLAIM_SQL.replace(/\s+/g, ' ')).toContain(
+      "WHERE status IN ('queued', 'rendering') AND deleted_at IS NULL"
+    );
   });
 });
 
