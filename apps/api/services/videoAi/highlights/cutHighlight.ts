@@ -82,7 +82,15 @@ export function buildChildMaterial(
   if (!narrowed) return null;
   return {
     analysis: { clips: [narrowed], assets: parent.analysis.assets },
-    inputs: parent.inputs.filter((i) => (i.role === 'footage' ? i.id === clipId : false)),
+    // The footage input of the range plus the input of every asset the analysis keeps:
+    // the timeline resolves an asset's title and share token through the inputs.
+    inputs: parent.inputs.filter(
+      (i) =>
+        i.id === clipId ||
+        (i.role !== 'footage' &&
+          i.role !== 'broll' &&
+          parent.analysis!.assets.some((a) => a.id === i.id))
+    ),
   };
 }
 
