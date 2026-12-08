@@ -9,7 +9,7 @@ import { type VideoAiHighlight } from '@gruenerator/contracts';
 
 import { type TranscriptUnit } from '../transcriptUnits.js';
 
-import { checkHighlights, profileFor } from './checkHighlights.js';
+import { checkHighlights, isChairAnnouncement, profileFor } from './checkHighlights.js';
 import { type HighlightCandidate } from './findHighlights.js';
 
 export const FALLBACK_PAUSE_SECONDS = 1.5;
@@ -31,14 +31,26 @@ export function fallbackHighlights(units: readonly TranscriptUnit[]): VideoAiHig
   const profile = profileFor(total);
 
   const sections: { from: number; to: number; density: number }[] = [];
+  const close = (from: number, to: number, words: number) => {
+    // One recording only (highlights take a single clip), so unit times are one timeline.
+    const length = units[to].end - units[from].start;
+    if (length > 0) sections.push({ from, to, density: words / length });
+  };
   let from = 0;
   let words = 0;
   for (const [i, unit] of units.entries()) {
+    if (isChairAnnouncement(unit.text)) {
+      // Hard boundary: the call ends the section before it and belongs to none.
+      if (i > from) close(from, i - 1, words);
+      from = i + 1;
+      words = 0;
+      continue;
+    }
     words += unit.words.length;
     const length = unit.end - units[from].start;
     const last = i === units.length - 1;
     if (last || (isBreak(unit) && length >= profile.targetMinSeconds)) {
-      if (length > 0) sections.push({ from, to: i, density: words / length });
+      close(from, i, words);
       from = i + 1;
       words = 0;
     }
