@@ -34,6 +34,7 @@ import { MenuIcon } from '../icons/WebMirrorIcons';
 import { type ToolDef } from '../tools/toolsConfig';
 
 import { asThreadMenuId, buildThreadMenuActions } from './menuActions';
+import { FriendsSection, type FriendTarget } from './FriendsSection';
 import { MenuActionSheet } from './MenuActionSheet';
 import { ThreadRenameSheet } from './ThreadRenameSheet';
 import { ThreadShareSheet } from './ThreadShareSheet';
@@ -453,9 +454,27 @@ export const ThreadListDrawer = memo(function ThreadListDrawer({ theme: themePro
     [theme, closeDrawer, activeThreadId]
   );
 
+  // A Friend's thread is excluded from the thread list server-side, so it opens by id.
+  const handleOpenFriend = useCallback(
+    ({ threadId, agentId }: FriendTarget) => {
+      openConversation(router, navigationRef.getCurrentRoute(), {
+        href: routeWithParams('/(focused)/chat-conversation', { threadId, agentId }),
+        threadId,
+        withAnchor: false,
+      });
+      closeDrawer();
+    },
+    [closeDrawer, router, navigationRef]
+  );
+
   const listHeader = useMemo(
-    () => <DrawerSections theme={theme} tools={tools} onSelectTool={handleNavigate} />,
-    [theme, tools, handleNavigate]
+    () => (
+      <>
+        <DrawerSections theme={theme} tools={tools} onSelectTool={handleNavigate} />
+        <FriendsSection theme={theme} onOpen={handleOpenFriend} />
+      </>
+    ),
+    [theme, tools, handleNavigate, handleOpenFriend]
   );
 
   const listFooter = useMemo(
