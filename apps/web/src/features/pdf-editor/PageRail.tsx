@@ -223,10 +223,13 @@ export function PageRail({
   readOnly,
   open = false,
   onClose,
+  inert = false,
 }: {
   open?: boolean;
   /** Closes the full-screen rail below md; without it a phone has no way to reorder pages. */
   onClose?: () => void;
+  /** Set while another full-screen panel covers the rail on a phone. */
+  inert?: boolean;
   pages: PdfPageRef[];
   docs: Record<string, PDFDocumentProxy>;
   documentId: string;
@@ -265,6 +268,7 @@ export function PageRail({
     <nav
       ref={navRef}
       id="pdfe-rail"
+      inert={inert}
       aria-label="Seiten"
       // Below md the rail is a full-screen overlay opened by "Seiten" (like the sidebar):
       // reordering by the move buttons must stay reachable on a phone (WCAG 2.5.7).

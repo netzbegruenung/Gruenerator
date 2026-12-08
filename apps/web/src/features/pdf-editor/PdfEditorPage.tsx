@@ -16,9 +16,11 @@ import {
   DropdownMenuTrigger,
   Skeleton,
   useAnnouncement,
+  useIsMobile,
 } from '@gruenerator/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { FiCornerUpLeft, FiCornerUpRight, FiDownload, FiShare2, FiX } from 'react-icons/fi';
 import { useParams } from 'react-router-dom';
 
@@ -156,15 +158,22 @@ export default function PdfEditorPage() {
   // Below md the sidebar is a full-screen overlay (like the Dokument editor); from md up it is always there.
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [railOpen, setRailOpen] = useState(false);
+  // Below md both panels cover the whole screen; what lies behind must leave the Tab order
+  // and the accessibility tree, or focus walks into controls nobody can see (WCAG 2.4.3).
+  const isMobile = useIsMobile();
+  const railCovers = isMobile && railOpen;
+  const sidebarCovers = isMobile && sidebarOpen;
+  const panelCovers = railCovers || sidebarCovers;
   const closeRail = useCallback(() => {
-    setRailOpen(false);
+    // The opener sits in the inert main column until this render lands; focus after it.
+    flushSync(() => setRailOpen(false));
     document.getElementById('pdfe-rail-open')?.focus();
   }, []);
   useEffect(() => {
     if (!sidebarOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      setSidebarOpen(false);
+      flushSync(() => setSidebarOpen(false));
       document.getElementById('pdfe-sidebar-open')?.focus();
     };
     document.addEventListener('keydown', onKey);
@@ -271,115 +280,117 @@ export default function PdfEditorPage() {
 
   return (
     <div className="flex flex-col h-dvh bg-background">
-      <EditorTopBar
-        title={title}
-        connectionStatus={connectionStatus}
-        onBack={handleBack}
-        editable={!!meta.data?.canWrite}
-        onTitleChange={(t) => void handleTitleChange(t)}
-        rightActions={
-          <>
-            {readOnly && (
-              <div className="flex items-center py-1 px-2.5 text-[0.75rem] rounded-full bg-grey-100/60 dark:bg-grey-800/40 text-grey-600 dark:text-grey-400 border border-grey-200/50 dark:border-grey-700/50">
-                Lesezugriff
-              </div>
-            )}
-            <span className="max-sm:hidden">
-              <CollaboratorAvatars collaborators={collaborators} />
-            </span>
-            {hasFields && !readOnly && (
-              <div
-                role="group"
-                aria-label="Modus"
-                className="flex items-center overflow-hidden rounded-md border border-grey-200 dark:border-grey-700"
-              >
-                {(['edit', 'fill'] as const).map((m) => (
-                  <Button
-                    key={m}
-                    type="button"
-                    variant={effectiveMode === m ? 'default' : 'ghost'}
-                    size="sm"
-                    className="rounded-none"
-                    aria-pressed={effectiveMode === m}
-                    onClick={() => setMode(m)}
-                  >
-                    {m === 'edit' ? 'Bearbeiten' : 'Ausfüllen'}
-                  </Button>
-                ))}
-              </div>
-            )}
-            {/* Hidden on phones like in the document editor: the mode toggle and the icon
-                buttons otherwise cover the back button and the title of a 400 px bar. */}
-            {!readOnly && (
-              <span className="flex items-center gap-1 max-sm:hidden">
-                <button
-                  type="button"
-                  className="glass-btn"
-                  onClick={undo}
-                  disabled={!canUndo}
-                  aria-label="Rückgängig"
-                  title="Rückgängig (Strg+Z)"
-                >
-                  <FiCornerUpLeft />
-                </button>
-                <button
-                  type="button"
-                  className="glass-btn"
-                  onClick={redo}
-                  disabled={!canRedo}
-                  aria-label="Wiederholen"
-                  title="Wiederholen (Strg+Umschalt+Z)"
-                >
-                  <FiCornerUpRight />
-                </button>
+      <div className="contents" inert={panelCovers}>
+        <EditorTopBar
+          title={title}
+          connectionStatus={connectionStatus}
+          onBack={handleBack}
+          editable={!!meta.data?.canWrite}
+          onTitleChange={(t) => void handleTitleChange(t)}
+          rightActions={
+            <>
+              {readOnly && (
+                <div className="flex items-center py-1 px-2.5 text-[0.75rem] rounded-full bg-grey-100/60 dark:bg-grey-800/40 text-grey-600 dark:text-grey-400 border border-grey-200/50 dark:border-grey-700/50">
+                  Lesezugriff
+                </div>
+              )}
+              <span className="max-sm:hidden">
+                <CollaboratorAvatars collaborators={collaborators} />
               </span>
-            )}
-            {meta.data?.canWrite && (
-              <button
-                type="button"
-                className="glass-btn"
-                onClick={() => setShowShare(true)}
-                aria-label="Teilen"
-                title="Teilen"
-              >
-                <FiShare2 />
-              </button>
-            )}
-            {hasOpenComments ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
+              {hasFields && !readOnly && (
+                <div
+                  role="group"
+                  aria-label="Modus"
+                  className="flex items-center overflow-hidden rounded-md border border-grey-200 dark:border-grey-700"
+                >
+                  {(['edit', 'fill'] as const).map((m) => (
+                    <Button
+                      key={m}
+                      type="button"
+                      variant={effectiveMode === m ? 'default' : 'ghost'}
+                      size="sm"
+                      className="rounded-none"
+                      aria-pressed={effectiveMode === m}
+                      onClick={() => setMode(m)}
+                    >
+                      {m === 'edit' ? 'Bearbeiten' : 'Ausfüllen'}
+                    </Button>
+                  ))}
+                </div>
+              )}
+              {/* Hidden on phones like in the document editor: the mode toggle and the icon
+                buttons otherwise cover the back button and the title of a 400 px bar. */}
+              {!readOnly && (
+                <span className="flex items-center gap-1 max-sm:hidden">
                   <button
                     type="button"
-                    className={`glass-btn ${allFieldsDone ? 'pdfe-download-primary' : ''}`}
-                    aria-label="Herunterladen"
-                    title="Herunterladen"
+                    className="glass-btn"
+                    onClick={undo}
+                    disabled={!canUndo}
+                    aria-label="Rückgängig"
+                    title="Rückgängig (Strg+Z)"
                   >
-                    <FiDownload />
+                    <FiCornerUpLeft />
                   </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => void handleDownload()}>
-                    Herunterladen
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => void handleDownload(true)}>
-                    Mit Kommentaren herunterladen
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : (
-              <button
-                type="button"
-                className={`glass-btn ${allFieldsDone ? 'pdfe-download-primary' : ''}`}
-                onClick={() => void handleDownload()}
-                aria-label="Herunterladen"
-                title="Herunterladen"
-              >
-                <FiDownload />
-              </button>
-            )}
-          </>
-        }
-      />
+                  <button
+                    type="button"
+                    className="glass-btn"
+                    onClick={redo}
+                    disabled={!canRedo}
+                    aria-label="Wiederholen"
+                    title="Wiederholen (Strg+Umschalt+Z)"
+                  >
+                    <FiCornerUpRight />
+                  </button>
+                </span>
+              )}
+              {meta.data?.canWrite && (
+                <button
+                  type="button"
+                  className="glass-btn"
+                  onClick={() => setShowShare(true)}
+                  aria-label="Teilen"
+                  title="Teilen"
+                >
+                  <FiShare2 />
+                </button>
+              )}
+              {hasOpenComments ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      className={`glass-btn ${allFieldsDone ? 'pdfe-download-primary' : ''}`}
+                      aria-label="Herunterladen"
+                      title="Herunterladen"
+                    >
+                      <FiDownload />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => void handleDownload()}>
+                      Herunterladen
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => void handleDownload(true)}>
+                      Mit Kommentaren herunterladen
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (
+                <button
+                  type="button"
+                  className={`glass-btn ${allFieldsDone ? 'pdfe-download-primary' : ''}`}
+                  onClick={() => void handleDownload()}
+                  aria-label="Herunterladen"
+                  title="Herunterladen"
+                >
+                  <FiDownload />
+                </button>
+              )}
+            </>
+          }
+        />
+      </div>
 
       {syncGate === 'unavailable' ? (
         <CollabUnavailable provider={provider} />
@@ -395,9 +406,10 @@ export default function PdfEditorPage() {
             readOnly={readOnly}
             open={railOpen}
             onClose={closeRail}
+            inert={sidebarCovers}
           />
 
-          <div className="flex flex-col flex-1 min-w-0">
+          <div className="flex flex-col flex-1 min-w-0" inert={panelCovers}>
             {!readOnly && effectiveMode === 'edit' && (
               <div
                 role="toolbar"
@@ -506,6 +518,7 @@ export default function PdfEditorPage() {
           <aside
             id="pdfe-sidebar"
             aria-label="Seitenleiste"
+            inert={railCovers}
             className={`md:flex flex-col md:w-[20rem] shrink-0 border-l border-grey-200 dark:border-grey-700 bg-background ${
               sidebarOpen
                 ? 'flex max-md:fixed max-md:inset-0 max-md:z-[200] max-md:w-full max-md:border-l-0'
@@ -548,7 +561,7 @@ export default function PdfEditorPage() {
                 className="m-1 shrink-0 md:hidden"
                 aria-label="Seitenleiste schließen"
                 onClick={() => {
-                  setSidebarOpen(false);
+                  flushSync(() => setSidebarOpen(false));
                   document.getElementById('pdfe-sidebar-open')?.focus();
                 }}
               >

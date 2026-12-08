@@ -1585,6 +1585,24 @@ test.describe('Barrierefreiheit: PDF-Editor', () => {
         .click();
       await expect(polite).toHaveText('Seite 1 verschoben, jetzt Seite 2 von 2.');
 
+      // Die Leiste deckt den ganzen Bildschirm: Tab darf nicht zu Knöpfen dahinter wandern.
+      for (let i = 0; i < 12; i++) {
+        await page.keyboard.press('Tab');
+        // Nach dem letzten Halt geht der Fokus aus der Seite (wie bei einem Dialog), nie dahinter.
+        // Was über der Leiste schwebt (Support-Knopf), ist sichtbar und darf erreichbar sein.
+        const dahinter = await page.evaluate(() => {
+          const el = document.activeElement;
+          const rail = document.getElementById('pdfe-rail');
+          if (!el || el === document.body || !rail || rail.contains(el)) return null;
+          const r = el.getBoundingClientRect();
+          const oben = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+          return oben && rail.contains(oben)
+            ? `${el.tagName} ${el.getAttribute('aria-label') ?? el.textContent?.slice(0, 40) ?? ''}`
+            : null;
+        });
+        expect(dahinter, `Tab ${i + 1} landet hinter der Seitenleiste`).toBeNull();
+      }
+
       await page.keyboard.press('Escape');
       await expect(leiste).toBeHidden();
       await expect(oeffnen).toBeFocused();
