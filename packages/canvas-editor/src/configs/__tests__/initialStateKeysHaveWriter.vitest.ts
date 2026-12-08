@@ -30,6 +30,10 @@ const NOT_PERSISTED: Record<string, string> = {
   // The seed alias of currentImageSrc (CanvasEditorRouter.buildInitialProps);
   // the edited image persists under currentImageSrc.
   imageSrc: 'seed alias of currentImageSrc',
+  // The photo's alt text (photoAlt.ts, #6404): no editor UI writes it yet, so
+  // there is no edit to lose. The page writer is Movm/ggraphic#258; drop this
+  // entry once pagePersistedStateKeys() carries altKey values.
+  currentImageAlt: 'no writer yet (Movm/ggraphic#258)',
 };
 
 /**
