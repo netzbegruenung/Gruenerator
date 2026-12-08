@@ -40,6 +40,8 @@ interface ProjectKnowledgeListProps {
   footer?: ReactNode;
   /** Eine Karte nur einer Art: ohne Art in der Zeile, ohne „durchsuchbar“-Zeile. */
   singleKind?: boolean;
+  /** „x von y durchsuchbar“ unter dem Titel; in Office und Studio nicht. */
+  showSearchable?: boolean;
 }
 
 /**
@@ -58,6 +60,7 @@ export function ProjectKnowledgeList({
   headerAction = null,
   footer = null,
   singleKind = false,
+  showSearchable = true,
 }: ProjectKnowledgeListProps) {
   const theme = useTheme();
   const tone = useProjekteTone();
@@ -128,7 +131,7 @@ export function ProjectKnowledgeList({
         {headerAction}
       </View>
 
-      {!singleKind && summary.total > 0 ? (
+      {!singleKind && showSearchable && summary.total > 0 ? (
         <Text style={[styles.rowMeta, { color: theme.textSecondary }]}>
           {summary.searchable} von {summary.total} durchsuchbar
         </Text>

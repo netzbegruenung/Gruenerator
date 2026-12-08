@@ -22,31 +22,18 @@ import { NeutralBackdrop } from '../../../../components/common/NeutralBackdrop';
 import { ScreenScaffold } from '../../../../components/navigation/ScreenScaffold';
 import { buildAddActions } from '../../../../components/projekte/addMenu';
 import { GroupCommentsSheet } from '../../../../components/projekte/GroupCommentsSheet';
-import {
-  fileItems,
-  notebookItems,
-  recipeItems,
-} from '../../../../components/projekte/knowledgeMenu';
 import { canWritePost } from '../../../../components/projekte/postRules';
-import { ProjectChatComposer } from '../../../../components/projekte/ProjectChatComposer';
 import {
   projectChatRoute,
   resetForProjectChat,
 } from '../../../../components/projekte/projectChatStart';
-import { ProjectCloudSourcesCard } from '../../../../components/projekte/ProjectCloudSourcesCard';
-import { ProjectInstructionsCard } from '../../../../components/projekte/ProjectInstructionsCard';
-import { ProjectKnowledgeList } from '../../../../components/projekte/ProjectKnowledgeList';
-import { ProjectLinks } from '../../../../components/projekte/ProjectLinks';
-import { ProjectMembersPreview } from '../../../../components/projekte/ProjectMembersPreview';
-import { ProjectNewCard } from '../../../../components/projekte/ProjectNewCard';
-import { ProjectRecipesCard } from '../../../../components/projekte/ProjectRecipesCard';
 import { ProjectTabBar } from '../../../../components/projekte/ProjectTabBar';
 import { appProjectViews, type AppProjectTab } from '../../../../components/projekte/projectTabs';
-import { ProjectTasksCard } from '../../../../components/projekte/ProjectTasksCard';
 import { useProjekteTone } from '../../../../components/projekte/projekteTone';
 import { AustauschTab } from '../../../../components/projekte/tabs/AustauschTab';
 import { ChatsTab } from '../../../../components/projekte/tabs/ChatsTab';
 import { ContentsTab } from '../../../../components/projekte/tabs/ContentsTab';
+import { OverviewTab } from '../../../../components/projekte/tabs/OverviewTab';
 import { openGroupFeedItem, useBearerToken, useGroupFeed } from '../../../../hooks/useGroupContent';
 import { useGroupDetails, useGroupMembers } from '../../../../hooks/useGroups';
 import { useHiddenMemberIds } from '../../../../hooks/useHiddenMembers';
@@ -68,9 +55,8 @@ import { goBackOr } from '../../../../utils/navigation';
  * einen Beitrag (`?beitrag=`, öffnet den Austausch), der Startreiter der Person
  * und zuletzt die Übersicht (`resolveProjectTab`). Diese Hülle hält Abfragen,
  * Kopf, Reiterleiste und die Sheets; jeder Reiter scrollt für sich. Der
- * Austausch ist `AustauschTab`, die Chats `ChatsTab`. Übersicht, Office und
- * Studio zeigen vorerst noch den gemeinsamen Karten-Block (Anweisungen,
- * Wiederkehrend, Rezepte, Notebooks, Dateien, Links, Mitglieder); eigene Reiter folgen. Über
+ * Austausch ist `AustauschTab`, die Chats `ChatsTab`, Office und Studio
+ * `ContentsTab`, die Übersicht `OverviewTab` (mit den Karten der Person, wie im Web). Über
  * „+“ im Kopf legt man Inhalte hinein, über „+“ im Austausch schreibt man einen
  * Beitrag. Die Karte „Neu seit …“ (Übersicht) und die Punkte an den Reitern kommen
  * aus `useProjectNews`; der Lesestand wird erst beim Verlassen der Hülle gesetzt. Wer geteilt hat (oder Admin ist), ändert über „…“ bzw. langes Drücken
@@ -133,9 +119,6 @@ export default function ProjektDetailScreen() {
     () => austauschItems(items, discussed, focusShareId),
     [items, discussed, focusShareId]
   );
-  const files = useMemo(() => fileItems(items), [items]);
-  const notebooks = useMemo(() => notebookItems(items), [items]);
-  const recipes = useMemo(() => recipeItems(items), [items]);
   const members = membersQuery.data ?? [];
   const showChats = !!group && canStartProjectChat(group);
   const chatsQuery = useProjectChats(id, showChats);
@@ -286,70 +269,6 @@ export default function ProjektDetailScreen() {
     />
   );
 
-  // Vorerst für die Übersicht; sie bekommt ihre eigenen Inhalte (Task 6).
-  const cardBlock = (
-    <View style={styles.padded}>
-      {!isSystem && id ? <ProjectInstructionsCard groupId={id} /> : null}
-      {!isSystem && id ? <ProjectTasksCard groupId={id} archived={!!group.archived_at} /> : null}
-      {feedQuery.isPending ? (
-        <SkeletonRows count={3} leading={44} />
-      ) : feedQuery.isError ? (
-        <Pressable onPress={() => void feedQuery.refetch()} accessibilityRole="button">
-          <Text style={[styles.emptyLine, { color: colors.semantic.error }]}>
-            Inhalte konnten nicht geladen werden. Tippen zum Wiederholen.
-          </Text>
-        </Pressable>
-      ) : (
-        <>
-          {/* Im System-Projekt nur, wenn es etwas zu zeigen oder anzulegen gibt (wie im Web). */}
-          {id && (!isSystem || canAdd || recipes.length > 0) ? (
-            <ProjectRecipesCard
-              groupId={id}
-              items={recipes}
-              canAdd={canAdd}
-              landesverband={group.landesverband ?? null}
-              onOpen={open}
-              shareActions={shareActions}
-              onDiscuss={onDiscuss}
-            />
-          ) : null}
-          {notebooks.length > 0 || (canAdd && !isSystem) ? (
-            <ProjectKnowledgeList
-              title="Notebooks"
-              searchLabel="In Notebooks suchen"
-              emptyText="Noch kein Notebook. Füge über „+“ › „Vorhandenes hinzufügen“ eins hinzu, dann können Chats in diesem Projekt darin suchen."
-              items={notebooks}
-              onOpen={open}
-              shareActions={shareActions}
-              onDiscuss={onDiscuss}
-            />
-          ) : null}
-          <ProjectKnowledgeList
-            items={files}
-            onOpen={open}
-            shareActions={shareActions}
-            onDiscuss={onDiscuss}
-          />
-        </>
-      )}
-      {!isSystem && id ? (
-        <ProjectCloudSourcesCard groupId={id} isAdmin={isAdmin} archived={!!group.archived_at} />
-      ) : null}
-      <ProjectLinks links={group.links ?? []} />
-      {isTeam ? (
-        <ProjectMembersPreview
-          members={members}
-          onShowAll={() =>
-            router.push({
-              pathname: '/(focused)/projekte/[id]/info',
-              params: { id: id ?? '' },
-            })
-          }
-        />
-      ) : null}
-    </View>
-  );
-
   let tabContent: ReactNode;
   if (tab === 'austausch') {
     tabContent = (
@@ -386,33 +305,46 @@ export default function ProjektDetailScreen() {
       />
     );
   } else {
+    const membership = detailsQuery.data?.membership;
     tabContent = (
-      <>
-        {tab === 'uebersicht' && showChats && id ? (
-          <View style={styles.padded}>
-            <ProjectChatComposer
-              groupId={id}
-              groupName={group.name}
-              sharedDefault={group.chats_shared_default}
-              canShare={canAdd}
-            />
-          </View>
-        ) : null}
-        {tab === 'uebersicht' && !projectNews.allRead ? (
-          <View style={styles.padded}>
-            <ProjectNewCard
-              label={projectNews.label}
-              news={projectNews.news}
-              onOpenTab={(target) => {
-                if (views.includes(target)) setChosenTab(target);
-              }}
-              onMarkAllRead={projectNews.markAllRead}
-              onSummarize={projectNews.news.latest.length >= 2 ? summarizeNews : null}
-            />
-          </View>
-        ) : null}
-        {cardBlock}
-      </>
+      <OverviewTab
+        groupId={id ?? ''}
+        groupName={group.name}
+        landesverband={group.landesverband ?? null}
+        archived={!!group.archived_at}
+        chatsSharedDefault={group.chats_shared_default}
+        links={group.links ?? []}
+        isSystem={isSystem}
+        isTeam={isTeam}
+        isAdmin={isAdmin}
+        canAdd={canAdd}
+        showChats={showChats}
+        items={items}
+        isPending={feedQuery.isPending}
+        isError={feedQuery.isError}
+        onRetry={() => void feedQuery.refetch()}
+        members={members}
+        prefs={{
+          order: membership?.widget_order ?? null,
+          hidden: membership?.hidden_sidebar_cards ?? null,
+          main: membership?.main_widgets ?? null,
+        }}
+        views={views}
+        onOpenTab={setChosenTab}
+        onOpen={open}
+        onShowMembers={() =>
+          router.push({ pathname: '/(focused)/projekte/[id]/info', params: { id: id ?? '' } })
+        }
+        shareActions={shareActions}
+        onDiscuss={onDiscuss}
+        news={{
+          label: projectNews.label,
+          latest: projectNews.news,
+          allRead: projectNews.allRead,
+          onMarkAllRead: projectNews.markAllRead,
+          onSummarize: projectNews.news.latest.length >= 2 ? summarizeNews : null,
+        }}
+      />
     );
   }
 
@@ -476,13 +408,6 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  emptyLine: {
-    fontFamily: BODY_FONT,
-    fontSize: 15,
-    textAlign: 'center',
-    paddingHorizontal: spacing.large,
-    paddingTop: spacing.large,
   },
   centered: {
     flex: 1,

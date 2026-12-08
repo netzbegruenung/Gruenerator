@@ -110,6 +110,8 @@ export interface GroupMembership {
   last_seen_at?: string | null;
   /** Sidebar cards the caller hid (stored ids, may be unknown to this client). */
   hidden_sidebar_cards?: string[];
+  /** Reihenfolge der Widgets, die die Person gewählt hat; leer/fehlend = Standard. */
+  widget_order?: string[];
   start_view?: string | null;
   /** Der Reiter „Chats“; aus, solange nicht eingeschaltet. */
   show_chats_tab?: boolean;
