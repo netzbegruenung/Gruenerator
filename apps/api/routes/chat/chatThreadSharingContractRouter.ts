@@ -327,8 +327,8 @@ export const chatThreadSharingContractRouter = s.router(chatThreadSharingContrac
       const created = (await insertThreadWithSlugRetry((slugSuffix) =>
         db.query(
           `WITH new_thread AS (
-             INSERT INTO chat_threads (user_id, agent_id, title, thread_type, slug_suffix)
-             VALUES ($1, $2, $3, $4, $5)
+             INSERT INTO chat_threads (user_id, agent_id, title, thread_type, slug_suffix, created_via)
+             VALUES ($1, $2, $3, $4, $5, 'copy')
              RETURNING id, slug_suffix, title
            ), copied AS (
              INSERT INTO chat_messages (thread_id, role, user_id, content, tool_calls, tool_results, status, created_at)

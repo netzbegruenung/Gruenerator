@@ -1,8 +1,7 @@
 /**
- * "Fertiges Video" on the KI-Schnitt page: caption look, framing hint per
- * shot, the two ways on (server render or hand-off to the editor) and, once a
- * render of the shown version exists, its card with preview, download, post
- * texts and cover.
+ * "Fertiges Video" on the KI-Schnitt page: caption look, the two ways on
+ * (server render or hand-off to the editor) and, once a render of the shown
+ * version exists, its card with preview, download, post texts and cover.
  */
 import {
   type VideoAiCaptionTemplate,
@@ -122,27 +121,6 @@ function useTimeline(projectId: string, version: number) {
     retry: false,
     staleTime: Infinity,
   });
-}
-
-/** Framing per shot, from the compiled timeline; nothing while it is not there. */
-function FramingHints({ project }: { project: VideoAiProjectDto }) {
-  const version = project.version ?? 1;
-  const timeline = useTimeline(project.id, version);
-  const pieces = (timeline.data?.pieces ?? []).filter((p) => p.crop);
-  if (pieces.length === 0) return null;
-  return (
-    <div className="space-y-1 text-sm">
-      <p className="font-medium text-foreground-heading">Ausschnitt</p>
-      <ul className="space-y-0.5 text-grey-500">
-        {pieces.map((p, i) => (
-          <li key={`${p.unitId}-${p.outStart}`}>
-            Einstellung {i + 1} ({formatTime(p.outStart)}–{formatTime(p.outEnd)}):{' '}
-            {p.crop?.mode === 'fit' ? 'ganzes Bild' : 'folgt der Person'}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
 }
 
 function PostTexts({ texts }: { texts: VideoAiPostTexts }) {
@@ -282,7 +260,6 @@ export function FinishedVideoBlock({
       {!project.handedOff && (
         <>
           <CaptionPicker project={project} />
-          <FramingHints project={project} />
           <div className="flex flex-wrap gap-xs">
             <Button
               className="flex-1"

@@ -1,6 +1,7 @@
+import { Announcer } from '@gruenerator/ui';
 import { describe, expect, it, vi } from 'vitest';
 
-import { axe, fireEvent, renderWithProviders, screen } from '../../../test-utils';
+import { axe, fireEvent, renderWithProviders, screen, waitFor } from '../../../test-utils';
 import { TaskDoneProvider } from '../context/TaskDoneContext';
 import { FIELD_IDS } from '../types';
 
@@ -50,6 +51,7 @@ function renderBoard({
   const onDuplicate = vi.fn();
   const utils = renderWithProviders(
     <TaskDoneProvider value={{ doneStatusId: 'status-done', setDone }}>
+      <Announcer />
       <CardContextMenu
         boardId="b1"
         fields={fields}
@@ -139,6 +141,24 @@ describe('CardContextMenu', () => {
     );
     await user.click(screen.getByRole('menuitem', { name: 'Nach unten' }));
     expect(order).toEqual(['r2', 'r1', 'r3']);
+  });
+
+  it('announces the new position and keeps focus on the moved card', async () => {
+    const columnOrder: ColumnOrder = {
+      position: () => ({ index: 1, count: 5, columnName: 'In Arbeit' }),
+      move: () => {},
+    };
+    const { card, user } = renderBoard({ columnOrder });
+
+    card.focus();
+    fireEvent.contextMenu(card, { clientX: 40, clientY: 40 });
+    await user.click(await screen.findByRole('menuitem', { name: 'Nach oben' }));
+    await waitFor(() =>
+      expect(document.querySelector('[data-announcer="polite"]')).toHaveTextContent(
+        'Karte „Ideen sammeln“: Position 1 von 5 in Spalte In Arbeit.'
+      )
+    );
+    await waitFor(() => expect(card).toHaveFocus());
   });
 
   it('offers no ordering where the board has no manual order', async () => {

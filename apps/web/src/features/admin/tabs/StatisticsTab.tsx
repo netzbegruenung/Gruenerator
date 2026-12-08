@@ -53,12 +53,16 @@ const KIND_NOTES: Partial<Record<AdminStatsKind, string>> = {
   active_users: `Erst seit ${formatDate(USAGE_TRACKED_SINCE)} erfasst. Gezählt wird, wer im Raster mindestens einen KI-Aufruf hatte.`,
   signups:
     'Bei Konten aus der Zeit vor der Umstellung auf Better Auth ist das Anmeldedatum nachgetragen und nicht verlässlich.',
-  chats: 'Leere Chats löscht der Grünerator sofort; sie fehlen.',
+  chats:
+    'Leere Chats löscht der Grünerator sofort; sie fehlen. Dokument-Chats entstehen beim Öffnen des Chats neben einem Dokument, auch ohne Nachricht. Automatisch angelegte Chats und Kopien geteilter Chats werden erst seit Dezember 2026 getrennt gezählt.',
+  documents:
+    'Dokumente aus dem Chat, automatisch angelegte und Duplikate werden erst seit Dezember 2026 getrennt gezählt; ältere stehen unter ihrer Art.',
   designs:
     'Seit 24.11.2026 wird jedes im Chat erzeugte Sharepic gespeichert und zählt hier; vorher nur, wenn es im Studio geöffnet oder per Chat geändert wurde. Wochen davor sind nicht vergleichbar. Der Zähler trennt Chat und Studio nicht.',
   ai_images:
-    'Seit 24.11.2026 zählen auch die im Chat erzeugten Bilder; Wochen davor sind nicht vergleichbar.',
-  text_generations: 'Nur die älteren Text-Grüneratoren außerhalb des Chats.',
+    'Seit 24.11.2026 zählen auch die im Chat erzeugten Bilder; Wochen davor sind nicht vergleichbar. Hintergründe, Freistellungen und Infografik-Illustrationen entstehen beim Bau eines Sharepics, ohne eigenen Auftrag.',
+  text_generations:
+    'Nur die älteren Text-Grüneratoren außerhalb des Chats, nur erfolgreiche Läufe.',
   project_posts: 'Gelöschte Beiträge sind endgültig weg und fehlen.',
 };
 
@@ -68,22 +72,57 @@ const RECIPE_LABELS: Record<string, string> = {
   recipe: 'Rezept-Stil',
 };
 
-/** Where a design came from. Other values are counter rows from before 09.12.2026 (the template). */
-const DESIGN_LABELS: Record<string, string> = {
-  chat: 'Sharepic aus dem Chat',
-  studio: 'Sharepic im Studio',
-  sharepic: 'Sharepic (Chat + Studio)',
-  praesentation: 'Präsentation',
-  print: 'Print',
-  profilbild: 'Profilbild',
+/** Labels per subtype. Unknown values are counter rows from before the split. */
+const SUBTYPE_LABELS: Partial<Record<AdminStatsKind, Record<string, string>>> = {
+  designs: {
+    chat: 'Sharepic aus dem Chat',
+    studio: 'Sharepic im Studio',
+    sharepic: 'Sharepic (Chat + Studio)',
+    vorlage: 'Vorlagen-Kopie',
+    praesentation: 'Präsentation',
+    print: 'Print',
+    profilbild: 'Profilbild',
+  },
+  ai_images: {
+    chat: 'Im Chat erzeugt',
+    studio: 'Im Bild-Studio erzeugt',
+    sharepic_hintergrund: 'Sharepic-Hintergrund',
+    freigestellt: 'Freigestelltes Foto',
+    infografik: 'Infografik-Illustration',
+  },
+  chats: {
+    chat: 'Chat',
+    search: 'Suche',
+    notebook: 'Notebook',
+    dokument: 'Dokument-Chat',
+    job: 'Automatisch (Briefing, Aufgaben, Friends)',
+    copy: 'Kopie eines geteilten Chats',
+  },
+  documents: {
+    chat: 'Aus dem Chat',
+    job: 'Automatisch',
+    copy: 'Duplikat',
+  },
+  templates: {
+    gruenerator: 'Design-Vorlage',
+    canva: 'Canva-Link',
+    doc: 'Dokument',
+    board: 'Board',
+    template: 'Ohne Art (auch alte Zählung)',
+  },
 };
+
+/** Kinds whose old counter rows carried another subtype scheme. */
+const SPLIT_KINDS: ReadonlySet<AdminStatsKind> = new Set(['designs', 'ai_images', 'templates']);
 
 function subtypeLabel(kind: AdminStatsKind, subtype: string): string {
   if (kind === 'documents' && subtype in DOCUMENT_TYPE_LABELS) {
     return DOCUMENT_TYPE_LABELS[subtype as keyof typeof DOCUMENT_TYPE_LABELS];
   }
   if (kind === 'recipes') return RECIPE_LABELS[subtype] ?? subtype;
-  if (kind === 'designs') return DESIGN_LABELS[subtype] ?? `${subtype} (alte Zählung)`;
+  const label = SUBTYPE_LABELS[kind]?.[subtype];
+  if (label) return label;
+  if (SPLIT_KINDS.has(kind)) return subtype === '' ? 'alte Zählung' : `${subtype} (alte Zählung)`;
   return subtype;
 }
 

@@ -27,9 +27,12 @@ import {
   type VerifiedTurnDeps,
 } from '../backgroundRuns/verifiedTurn.js';
 import { deriveTitle, type UserLocale } from '../boards/agentFlow/generate.js';
+import { rruleStringToRecurrence } from '../boards/scheduleRecurrence.js';
 import { createDocumentWithContent } from '../docs/DocGenerationService.js';
 import { loadProjectRunContext, type ProjectRunContext } from '../groups/projectRunContext.js';
 import { createNotification } from '../notifications/NotificationService.js';
+
+import { isLastRun, lastRunNote } from './recurringEnd.js';
 
 import {
   bumpRecurringFailureCount,
@@ -47,6 +50,17 @@ export type RecurringRunnerDeps = VerifiedTurnDeps;
 function preview(text: string, max = 140): string {
   const clean = text.replace(/\s+/g, ' ').trim();
   return clean.length > max ? clean.slice(0, max - 1) + '…' : clean;
+}
+
+/**
+ * Der letzte Lauf einer Aufgabe mit Ende bekommt einen Hinweis an die
+ * Anweisung. Geprüft wird nur gegen die reine Anweisung (`verifyInstruction`).
+ */
+export function withLastRunNote(task: RecurringTask, now: Date = new Date()): string {
+  if (!task.ends_at) return task.instruction;
+  const recurrence = rruleStringToRecurrence(task.rrule);
+  if (!isLastRun(recurrence, task.timezone, now, task.ends_at)) return task.instruction;
+  return `${task.instruction}\n\n${lastRunNote(task.ends_at, task.timezone)}`;
 }
 
 /**
@@ -96,7 +110,7 @@ export async function runRecurringTask(
       verdict: v,
     } = await runVerifiedTurn(
       {
-        instruction: task.instruction,
+        instruction: withLastRunNote(task),
         userId: task.user_id,
         agentId: task.agent_identifier,
         userLocale,
@@ -239,7 +253,7 @@ async function deliver(
 ): Promise<{ actionUrl: string | null; notifyTitle: string; notifyBody: string }> {
   if (task.delivery === 'document') {
     const docTitle = deriveTitle(task.title, content);
-    const doc = await createDocumentWithContent(docTitle, content, 'blank', task.user_id);
+    const doc = await createDocumentWithContent(docTitle, content, 'blank', task.user_id, 'job');
     return {
       actionUrl: `/office/${doc.id}`,
       notifyTitle: `Dein Dokument ist fertig: ${docTitle}`,
@@ -253,8 +267,11 @@ async function deliver(
     // Im Projekt nur, wenn der Lauf Projektmaterial bekam (Mitgliedschaft geprüft).
     const thread =
       groupId != null
-        ? await createThread(task.user_id, agentId, task.title, 'chat', { groupId })
-        : await createThread(task.user_id, agentId, task.title, 'chat');
+        ? await createThread(task.user_id, agentId, task.title, 'chat', {
+            groupId,
+            createdVia: 'job',
+          })
+        : await createThread(task.user_id, agentId, task.title, 'chat', { createdVia: 'job' });
     await createMessage(thread.id, 'user', task.instruction, undefined, task.user_id);
     await createMessage(
       thread.id,

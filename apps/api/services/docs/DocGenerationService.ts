@@ -1,3 +1,5 @@
+import { type CreationOrigin } from '@gruenerator/contracts';
+
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { COLLAB_SUBTYPES } from '../../routes/docs/constants.js';
 import { createLogger } from '../../utils/logger.js';
@@ -122,7 +124,9 @@ export async function createDocumentWithContent(
   title: string,
   content: string,
   subtype: string,
-  userId: string
+  userId: string,
+  /** Who asked for it; the admin statistics count `chat`/`job` apart (#6357). */
+  createdVia: CreationOrigin
 ): Promise<CreatedDocument> {
   const db = getPostgresInstance();
   const htmlContent = ensureHtml(content);
@@ -139,8 +143,8 @@ export async function createDocumentWithContent(
   }
   const result = await db.query(
     `INSERT INTO collaborative_documents
-      (title, content, created_by, last_edited_by, document_subtype, permissions, is_public)
-     VALUES ($1, $2, $3, $3, $4, $5, false)
+      (title, content, created_by, last_edited_by, document_subtype, permissions, is_public, created_via)
+     VALUES ($1, $2, $3, $3, $4, $5, false, $6)
      RETURNING *`,
     [
       title,
@@ -148,6 +152,7 @@ export async function createDocumentWithContent(
       userId,
       subtype,
       JSON.stringify({ [userId]: { level: 'owner', granted_at: new Date().toISOString() } }),
+      createdVia,
     ]
   );
   const doc = (result as CreatedDocument[])[0];

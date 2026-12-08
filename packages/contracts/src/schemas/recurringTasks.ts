@@ -43,6 +43,12 @@ export const recurringTaskSchema = z.object({
   lastRunAt: z.string().nullable(),
   /** Gesetzt, wenn die Aufgabe sich selbst abgeschaltet hat (#3221). */
   pausedReason: z.enum(['auto_failures']).nullable(),
+  /**
+   * Optionales Ende (ISO-Zeitpunkt): ein Lauf, der danach läge, findet nicht
+   * mehr statt, die Aufgabe schaltet sich ab. Additiv — ältere Clients kennen
+   * das Feld nicht und sehen eine abgeschaltete Aufgabe.
+   */
+  endsAt: z.string().nullable().optional(),
   createdAt: z.string(),
 });
 export type RecurringTask = z.infer<typeof recurringTaskSchema>;
@@ -63,6 +69,12 @@ export const createRecurringTaskBodySchema = z.object({
   timezone: z.string().min(1).default('Europe/Berlin'),
   locale: z.string().default('de-DE'),
   enabled: z.boolean().default(true),
+  /** Letzter möglicher Lauf (ISO mit Zeitzone); null/fehlt → läuft unbegrenzt. */
+  endsAt: z
+    .string()
+    .datetime({ offset: true })
+    .refine((v) => Date.parse(v) > Date.now(), { message: 'Das Ende muss in der Zukunft liegen.' })
+    .nullish(),
 });
 export type CreateRecurringTaskBody = z.infer<typeof createRecurringTaskBodySchema>;
 

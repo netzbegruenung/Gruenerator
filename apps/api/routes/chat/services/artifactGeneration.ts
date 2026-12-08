@@ -318,7 +318,7 @@ async function generateDocArtifact(opts: {
     }
     if (abandonedBeforeCommit(opts.abandoned, 'Sheet generation')) return null;
     onCommit?.();
-    const doc = await createSheetDocument(generated.data, userId);
+    const doc = await createSheetDocument(generated.data, userId, 'chat');
     return { documentId: doc.id, title: doc.title, subtype: 'sheets', url: `/office/${doc.id}` };
   }
 
@@ -372,7 +372,7 @@ async function generateDocArtifact(opts: {
   const subtype = overrideIsValid ? subtypeOverride : parsed.subtype;
 
   const content = opts.image ? withLeadImage(parsed.content, opts.image) : parsed.content;
-  const doc = await createDocumentWithContent(parsed.title, content, subtype, userId);
+  const doc = await createDocumentWithContent(parsed.title, content, subtype, userId, 'chat');
   return {
     documentId: doc.id,
     title: parsed.title,
@@ -459,7 +459,9 @@ async function generateBoardArtifact(opts: {
   const structure = generated.data;
   if (abandonedBeforeCommit(opts.abandoned, 'Board generation')) return null;
   onCommit?.();
-  const { id, title } = await createBoardDocument(structure.title || 'Neues Board', userId);
+  const { id, title } = await createBoardDocument(structure.title || 'Neues Board', userId, {
+    createdVia: 'chat',
+  });
   return {
     boardId: id,
     title,

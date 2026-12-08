@@ -122,7 +122,13 @@ async function main(): Promise<void> {
       process.exit(1);
     }
     const { createDocumentWithContent } = await import('./services/docs/DocGenerationService.js');
-    const doc = await createDocumentWithContent(result.title, result.markdown, 'docs', userId);
+    const doc = await createDocumentWithContent(
+      result.title,
+      result.markdown,
+      'docs',
+      userId,
+      'job'
+    );
     await recordRunDocument(threadId, doc.id);
     console.log(`Dokument angelegt: /office/${doc.id}`);
   } else {
