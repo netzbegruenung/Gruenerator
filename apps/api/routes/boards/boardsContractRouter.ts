@@ -311,9 +311,9 @@ export const boardsContractRouter = s.router(boardsContract, {
         ? await createInGroup({
             userId,
             groupId,
-            insert: (query) => createBoardDocument(title, userId, boardType, query),
+            insert: (query) => createBoardDocument(title, userId, { boardType, query }),
           })
-        : await createBoardDocument(title, userId, boardType);
+        : await createBoardDocument(title, userId, { boardType });
       return { status: 201 as const, body: board as BoardDocument };
     } catch (error) {
       if (error instanceof GroupShareForbiddenError) {
@@ -377,7 +377,10 @@ export const boardsContractRouter = s.router(boardsContract, {
       )) as { description: string | null }[];
 
       const boardType = source.boardType === 'whiteboard' ? 'whiteboard' : 'kanban';
-      const created = await createBoardDocument(`${source.title} (Kopie)`, userId, boardType);
+      const created = await createBoardDocument(`${source.title} (Kopie)`, userId, {
+        boardType,
+        createdVia: 'copy',
+      });
 
       // A whiteboard is a ggraphic document: its pages/meta are copied server-side, before
       // anything else hangs on the new row; if that fails no empty copy stays behind.

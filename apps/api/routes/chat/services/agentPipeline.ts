@@ -787,7 +787,8 @@ export async function runTransferTurn(params: {
       `Prüfprotokoll: ${titel}`,
       protokoll,
       'blank',
-      userId
+      userId,
+      'chat'
     );
     createdDocument = {
       documentId: doc.id,

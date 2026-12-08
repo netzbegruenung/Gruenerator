@@ -34,9 +34,9 @@ import { createLogger } from '../../../utils/logger.js';
 
 import { sendChatWarning } from './sseHelpers.js';
 
-import type { SSEWriter } from './sseHelpers.js';
 import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
 import type { ResearchStep } from '../../../services/research/deepAgent/types.js';
+import type { SSEWriter } from './sseHelpers.js';
 import type { ResearchLogStep } from '@gruenerator/contracts';
 
 const log = createLogger('DeepAgentTurn');
@@ -161,7 +161,8 @@ export async function runDeepAgentTurn(params: {
       result.title,
       result.markdown,
       REPORT_SUBTYPE,
-      userId
+      userId,
+      'chat'
     );
   } catch (error) {
     // The research succeeded and only the filing failed — nothing to hand over,
