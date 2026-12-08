@@ -64,7 +64,7 @@ export function HookTitleField({
                   setDraft(v.text);
                   save(v.text);
                 }}
-                className="min-h-6 rounded-full border border-grey-200 px-sm py-0.5 text-left text-xs text-grey-600 hover:border-primary-600 hover:text-foreground-heading aria-pressed:border-primary-600 aria-pressed:text-foreground-heading dark:border-grey-700 dark:text-grey-300"
+                className="min-h-6 rounded-full border border-grey-200 px-sm py-0.5 text-left text-xs text-grey-600 hover:border-primary-600 hover:text-foreground-heading aria-pressed:border-primary-600 aria-pressed:text-foreground-heading aria-pressed:inset-ring-1 aria-pressed:inset-ring-primary-600 dark:border-grey-700 dark:text-grey-300"
               >
                 {v.text}
               </button>

@@ -62,7 +62,7 @@ function Chip({
       type="button"
       aria-pressed={pressed}
       onClick={onClick}
-      className={`min-h-9 cursor-pointer rounded-full border px-3 py-1 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${TEXT_CLASS} ${pressed ? 'border-primary-600 bg-primary-500/10 ring-2 ring-primary-600' : 'border-grey-300 bg-transparent hover:bg-background-alt dark:border-grey-600'}`}
+      className={`min-h-9 cursor-pointer rounded-full border px-3 py-1 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring ${TEXT_CLASS} ${pressed ? 'border-primary-600 bg-primary-500/10 ring-2 ring-primary-600' : 'border-grey-300 bg-transparent hover:bg-background-alt dark:border-grey-600'}`}
     >
       {children}
     </button>
@@ -147,7 +147,7 @@ export function ParteitagStats({ stats, speeches, filters, onFilter }: Props) {
           <button
             type="button"
             onClick={() => onFilter(CLEAR)}
-            className="min-h-9 cursor-pointer rounded-full border border-grey-300 bg-transparent px-3 py-1 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-grey-600"
+            className="min-h-9 cursor-pointer rounded-full border border-grey-300 bg-transparent px-3 py-1 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring dark:border-grey-600"
           >
             Filter zurücksetzen
           </button>
