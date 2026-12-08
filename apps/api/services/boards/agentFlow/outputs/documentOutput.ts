@@ -17,7 +17,8 @@ export const documentOutput: OutputExecutor = async (ctx) => {
     ctx.title,
     ctx.content,
     'blank',
-    ctx.task.requested_by
+    ctx.task.requested_by,
+    'job'
   );
 
   // Best-effort (both log and swallow): share with the board's members and link the

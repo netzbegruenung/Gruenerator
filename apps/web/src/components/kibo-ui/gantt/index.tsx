@@ -480,7 +480,9 @@ export const GanttSidebarItem: FC<GanttSidebarItemProps> = ({
   };
 
   const handleKeyDown: KeyboardEventHandler<HTMLDivElement> = (event) => {
-    if (event.key === 'Enter') {
+    // role="button" promises both keys; Space would otherwise scroll the page.
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
       // Scroll to the feature in the timeline
       gantt.scrollToFeature?.(feature);
       // Call the original onSelectItem callback

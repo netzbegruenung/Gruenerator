@@ -78,4 +78,17 @@ describe('buildChartData', () => {
   it('returns no rows for a header-only range', () => {
     expect(buildChartData([['A', 'B']], 'pie', '').rows).toEqual([]);
   });
+
+  it('keeps the labels when a series is named like the category column', () => {
+    const c = buildChartData(
+      [
+        ['Stimmen', 'Stimmen'],
+        ['Grüne', 120],
+      ],
+      'bar',
+      ''
+    );
+    expect(c.seriesKeys).toEqual(['Stimmen (2)']);
+    expect(c.rows).toEqual([{ Stimmen: 'Grüne', 'Stimmen (2)': 120 }]);
+  });
 });
