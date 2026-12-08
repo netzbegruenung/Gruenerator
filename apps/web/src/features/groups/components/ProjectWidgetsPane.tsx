@@ -4,7 +4,8 @@ import {
   DndContext,
   type DragEndEvent,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
@@ -18,8 +19,8 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { type ProjectSidebarCard } from '@gruenerator/contracts';
 import { cn } from '@gruenerator/ui';
-import { type ReactNode } from 'react';
-import { PiDotsSixVertical, PiEyeSlash, PiPlus } from 'react-icons/pi';
+import { type ReactNode, type SyntheticEvent } from 'react';
+import { PiDotsSixVertical, PiPlus } from 'react-icons/pi';
 
 import { AI_CONTEXT_CARDS, PROJECT_SIDEBAR_CARD_LABELS } from './ProjectCardMenu';
 
@@ -37,7 +38,6 @@ interface ProjectWidgetsPaneProps {
   editable: boolean;
   /** Neue Reihenfolge der sichtbaren Widgets. */
   onReorder: (ids: ProjectSidebarCard[]) => void;
-  onHide: (id: ProjectSidebarCard) => void;
   onShow: (id: ProjectSidebarCard) => void;
   /** null: nichts angepasst, also nichts zurückzusetzen. */
   onReset: (() => void) | null;
@@ -61,20 +61,22 @@ const screenReaderInstructions = {
 
 /**
  * Reiter „Widgets“: alle Widgets in voller Breite, als Raster, das mit dem
- * Bildschirm mitwächst. Am Griff sortieren (Maus, Touch oder Tastatur); die
- * Reihenfolge gilt auch für die Seitenleiste der Übersicht.
+ * Bildschirm mitwächst. Das Widget selbst ist ziehbar: mit der Maus ab 6 px
+ * Bewegung (ein Klick bleibt ein Klick), per Touch nach kurzem Halten (sonst
+ * würde jedes Wischen zum Ziehen). Die Reihenfolge gilt auch für die
+ * Seitenleiste der Übersicht.
  */
 export function ProjectWidgetsPane({
   widgets,
   hidden,
   editable,
   onReorder,
-  onHide,
   onShow,
   onReset,
 }: ProjectWidgetsPaneProps) {
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
   const ids = widgets.map((w) => w.id);
@@ -91,7 +93,7 @@ export function ProjectWidgetsPane({
     <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] items-start gap-md p-0">
       {widgets.map((w) =>
         editable ? (
-          <SortableWidget key={w.id} id={w.id} onHide={onHide}>
+          <SortableWidget key={w.id} id={w.id}>
             {w.node}
           </SortableWidget>
         ) : (
@@ -108,8 +110,7 @@ export function ProjectWidgetsPane({
       {editable && (
         <div className="flex flex-wrap items-center gap-x-md gap-y-xs text-[13.5px] text-muted-foreground">
           <span className="min-w-0 flex-1">
-            Am Griff <PiDotsSixVertical aria-hidden className="inline size-4 align-[-3px]" />{' '}
-            ziehen, um zu sortieren. Die Übersicht zeigt dieselbe Reihenfolge.
+            Widgets ziehen, um sie zu sortieren. Die Übersicht zeigt dieselbe Reihenfolge.
           </span>
           {onReset && (
             <button
@@ -170,15 +171,12 @@ export function ProjectWidgetsPane({
   );
 }
 
-function SortableWidget({
-  id,
-  onHide,
-  children,
-}: {
-  id: ProjectSidebarCard;
-  onHide: (id: ProjectSidebarCard) => void;
-  children: ReactNode;
-}) {
+/** Aus Eingabefeldern heraus wird nicht gezogen, sonst markiert man keinen Text mehr. */
+const fromField = (e: SyntheticEvent) =>
+  e.target instanceof Element &&
+  !!e.target.closest('input, textarea, select, [contenteditable="true"]');
+
+function SortableWidget({ id, children }: { id: ProjectSidebarCard; children: ReactNode }) {
   const {
     attributes,
     listeners,
@@ -189,36 +187,41 @@ function SortableWidget({
     isDragging,
   } = useSortable({ id });
   const name = PROJECT_SIDEBAR_CARD_LABELS[id];
-  const tool =
-    'grid size-8 cursor-pointer place-items-center rounded-full border-none bg-transparent text-muted-foreground hover:bg-background-alt focus-visible:outline-2 focus-visible:outline-primary-700';
+  // Maus und Touch greifen das ganze Widget; die Tastatur nimmt den Griff,
+  // weil ein Widget voller Knöpfe selbst kein Knopf sein darf.
+  const { onKeyDown, ...pointer } = (listeners ?? {}) as Record<
+    string,
+    ((e: SyntheticEvent) => void) | undefined
+  >;
+  const pointerHandlers = Object.fromEntries(
+    Object.entries(pointer).map(([event, handler]) => [
+      event,
+      (e: SyntheticEvent) => {
+        if (!fromField(e)) handler?.(e);
+      },
+    ])
+  );
 
   return (
     <li
       ref={setNodeRef}
+      {...pointerHandlers}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn('flex min-w-0 flex-col gap-1', isDragging && 'relative z-10 opacity-80')}
+      className={cn(
+        'group/widget relative flex min-w-0 cursor-grab flex-col select-none [&_a]:[-webkit-user-drag:none] [&_input]:select-text [&_textarea]:select-text',
+        isDragging && 'z-10 cursor-grabbing opacity-80 [&>*:last-child]:shadow-lg'
+      )}
     >
-      <div className="flex items-center justify-between px-1">
-        <button
-          type="button"
-          ref={setActivatorNodeRef}
-          {...attributes}
-          {...listeners}
-          aria-label={`${name} verschieben`}
-          className={cn(tool, 'cursor-grab touch-none active:cursor-grabbing')}
-        >
-          <PiDotsSixVertical aria-hidden className="size-5" />
-        </button>
-        <button
-          type="button"
-          onClick={() => onHide(id)}
-          aria-label={`${name} ausblenden`}
-          title="Ausblenden"
-          className={tool}
-        >
-          <PiEyeSlash aria-hidden className="size-[18px]" />
-        </button>
-      </div>
+      <button
+        type="button"
+        ref={setActivatorNodeRef}
+        {...attributes}
+        onKeyDown={onKeyDown}
+        aria-label={`${name} verschieben`}
+        className="absolute -top-2.5 left-1/2 z-[1] grid h-5 w-9 -translate-x-1/2 cursor-grab place-items-center rounded-full border border-grey-200 bg-card text-muted-foreground opacity-0 shadow-sm transition-opacity group-hover/widget:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-primary-700 dark:border-grey-700"
+      >
+        <PiDotsSixVertical aria-hidden className="size-4 rotate-90" />
+      </button>
       {children}
     </li>
   );
