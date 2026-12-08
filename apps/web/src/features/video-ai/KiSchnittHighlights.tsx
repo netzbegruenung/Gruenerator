@@ -5,8 +5,9 @@
  * "Verwerfen" hides the card for good (stored on the proposal); the hidden
  * ones can be shown again and taken back.
  *
- * No still frame per proposal exists in the DTO, so the cover is a neutral
- * 9:16 placeholder; the time range is shown once, under it.
+ * The cover is a still frame from the proposal's range, served by the API
+ * (`…/highlights/:id/still`); the Film icon on grey stays as the fallback while
+ * it loads or if it fails. The time range is shown once, under it.
  */
 import { type VideoAiHighlight, type VideoAiProjectDto } from '@gruenerator/contracts';
 import { Badge, Button } from '@gruenerator/ui';
@@ -18,6 +19,12 @@ import { toast } from 'sonner';
 
 import { cutHighlight, dismissHighlight, projectQueryKey, projectsQueryKey } from './videoAiApi';
 
+import { resolveApiAssetUrl } from '@/utils/platform';
+
+const baseURL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api';
+const stillUrl = (projectId: string, highlightId: string) =>
+  resolveApiAssetUrl(`${baseURL}/video-ai/projects/${projectId}/highlights/${highlightId}/still`);
+
 const mmss = (s: number) =>
   `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -25,6 +32,7 @@ export const highlightRange = (h: Pick<VideoAiHighlight, 'start' | 'end'>) =>
   `[${mmss(h.start)}–${mmss(h.end)}]`;
 
 function HighlightCard({
+  projectId,
   highlight,
   cutting,
   busy,
@@ -32,6 +40,7 @@ function HighlightCard({
   onCut,
   onToggleDismissed,
 }: {
+  projectId: string;
   highlight: VideoAiHighlight;
   cutting: boolean;
   busy: boolean;
@@ -40,13 +49,25 @@ function HighlightCard({
   onToggleDismissed: () => void;
 }) {
   const range = highlightRange(highlight);
+  const [stillFailed, setStillFailed] = useState(false);
   return (
     <li className="flex flex-col gap-xs">
       <div
-        className="flex aspect-[9/16] flex-col items-center justify-center gap-xs rounded-xl bg-grey-100 text-grey-500 dark:bg-grey-800 dark:text-grey-400"
+        className="relative flex aspect-[9/16] flex-col items-center justify-center gap-xs overflow-hidden rounded-xl bg-grey-100 text-grey-500 dark:bg-grey-800 dark:text-grey-400"
         aria-hidden
       >
-        <Film className="size-8" />
+        {stillFailed ? (
+          <Film className="size-8" />
+        ) : (
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- onError is a load-failure fallback, not an interaction
+          <img
+            src={stillUrl(projectId, highlight.id)}
+            alt=""
+            loading="lazy"
+            className="size-full object-cover"
+            onError={() => setStillFailed(true)}
+          />
+        )}
       </div>
       <div className="flex items-baseline gap-xs">
         <span
@@ -153,6 +174,7 @@ export default function KiSchnittHighlights({ project }: { project: VideoAiProje
   const card = (h: VideoAiHighlight) => (
     <HighlightCard
       key={h.id}
+      projectId={project.id}
       highlight={h}
       cutting={cut.isPending && cut.variables === h.id}
       busy={cut.isPending}
