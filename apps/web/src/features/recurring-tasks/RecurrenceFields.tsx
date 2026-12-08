@@ -13,7 +13,7 @@ import {
 } from '@gruenerator/shared/grueneratoren';
 
 const selectCls =
-  'h-11 w-full rounded-sm border-0 bg-input-bg px-sm text-sm text-input-text outline-none transition-all focus-visible:ring-[3px] focus-visible:ring-ring/50';
+  'h-11 w-full rounded-sm border-0 bg-input-bg px-sm text-sm text-input-text outline-none transition-all focus-visible:ring-[3px] focus-visible:ring-ring';
 const labelCls = 'flex flex-col gap-xs text-sm font-medium';
 
 interface RecurrenceFieldsProps {

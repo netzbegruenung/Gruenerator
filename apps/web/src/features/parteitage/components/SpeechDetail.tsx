@@ -263,7 +263,7 @@ function Transcript({
               placeholder="Im Transkript suchen"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="h-9 w-full min-w-0 rounded-sm border-0 bg-input-bg pr-sm pl-8 text-sm text-input-text outline-none placeholder:text-foreground-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="h-9 w-full min-w-0 rounded-sm border-0 bg-input-bg pr-sm pl-8 text-sm text-input-text outline-none placeholder:text-foreground-muted focus-visible:ring-[3px] focus-visible:ring-ring"
             />
           </div>
         ) : null}
@@ -287,7 +287,7 @@ function Transcript({
                 type="button"
                 onClick={() => onSeek(paragraph[0]!.start)}
                 aria-label={`Ab ${formatSpeechDuration(paragraph[0]!.start)} abspielen`}
-                className="h-fit cursor-pointer rounded-xs border-0 bg-transparent p-0 pt-0.5 text-left text-xs text-foreground-muted tabular-nums outline-none hover:text-primary-700 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:hover:text-primary-300"
+                className="h-fit cursor-pointer rounded-xs border-0 bg-transparent p-0 pt-0.5 text-left text-xs text-foreground-muted tabular-nums outline-none hover:text-primary-700 focus-visible:ring-[3px] focus-visible:ring-ring dark:hover:text-primary-300"
               >
                 {formatSpeechDuration(paragraph[0]!.start)}
               </button>

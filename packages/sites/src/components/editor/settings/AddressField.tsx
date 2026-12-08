@@ -79,7 +79,7 @@ export function AddressField({
       </Label>
       <div
         className={cn(
-          'flex items-center rounded-lg border border-grey-200 dark:border-grey-700 bg-card transition-all focus-within:border-primary-500 focus-within:ring-[3px] focus-within:ring-ring/50',
+          'flex items-center rounded-lg border border-grey-200 dark:border-grey-700 bg-card transition-all focus-within:border-primary-500 focus-within:ring-[3px] focus-within:ring-ring',
           locked && 'bg-grey-50 dark:bg-grey-900',
           available && 'border-primary-500 dark:border-primary-500',
           failed && 'border-red-600 dark:border-red-400'
