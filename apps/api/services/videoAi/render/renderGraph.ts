@@ -27,6 +27,21 @@ export interface RenderOverlayInput {
   to: number;
 }
 
+/** A silent B-roll cutaway: `path` from `sourceStart`, cover-scaled over the output seconds `from`..`to`, faded in and out. */
+export interface RenderBrollInput {
+  path: string;
+  sourceStart: number;
+  from: number;
+  to: number;
+}
+
+/** Music under the speech: `volume` is its level before ducking, `seconds` how long it plays (from 0). */
+export interface RenderMusicInput {
+  path: string;
+  volume: number;
+  seconds: number;
+}
+
 export interface RenderSource {
   path: string;
   width: number;
@@ -40,6 +55,10 @@ export interface RenderGraphInput {
   /** Keyed by clip id. */
   sources: ReadonlyMap<string, RenderSource>;
   overlays: readonly RenderOverlayInput[];
+  /** Cutaways under the overlays (inputs come after the overlay PNGs). */
+  broll?: readonly RenderBrollInput[];
+  /** Ducked under the speech by sidechain compression (the last input). */
+  music?: RenderMusicInput | null;
   /** Burned in last, on top of the overlays. */
   assPath: string | null;
   /** Folder with the caption fonts (`fontsdir` of the ass filter). */
@@ -55,6 +74,9 @@ type Piece = Pick<
 
 const FADE_IN = 0.008;
 const FADE_OUT = 0.012;
+const BROLL_FADE = 0.25;
+const MUSIC_FADE_IN = 1;
+const MUSIC_FADE_OUT = 2;
 /** Centre of the person for a fixed framing: as the editor places it. */
 const FRAMING_X: Record<VideoAiFraming, number> = { links: 0.25, mitte: 0.5, rechts: 0.75 };
 
@@ -187,6 +209,7 @@ export function buildRenderGraph(input: RenderGraphInput): string[] {
   const { timeline, sources, overlays, assPath, output, outputPath } = input;
   const pieces = timeline.pieces;
   const args: string[] = [];
+  const extraArgs: string[] = [];
   const chains: string[] = [];
   const concatInputs: string[] = [];
 
@@ -223,7 +246,27 @@ export function buildRenderGraph(input: RenderGraphInput): string[] {
 
   chains.push(`${concatInputs.join('')}concat=n=${pieces.length}:v=1:a=1[vcat][aout]`);
 
+  const broll = input.broll ?? [];
+  const brollBase = pieces.length + overlays.length;
   let current = 'vcat';
+
+  // Cutaways first (they sit under the titles); inputs come after the overlay PNGs.
+  broll.forEach((b, j) => {
+    const index = brollBase + j;
+    const d = Math.max(0.1, b.to - b.from);
+    const fade = Math.min(BROLL_FADE, d / 2);
+    extraArgs.push('-ss', num(b.sourceStart), '-t', num(d), '-i', b.path);
+    chains.push(
+      `[${index}:v]fps=${output.fps},setpts=PTS-STARTPTS+${num(b.from)}/TB,` +
+        `scale=${output.width}:${output.height}:force_original_aspect_ratio=increase,` +
+        `crop=${output.width}:${output.height},setsar=1,format=yuva420p,` +
+        `fade=t=in:st=${num(b.from)}:d=${num(fade)}:alpha=1,` +
+        `fade=t=out:st=${num(b.to - fade)}:d=${num(fade)}:alpha=1[b${j}]`
+    );
+    chains.push(`[${current}][b${j}]overlay=0:0:eof_action=pass[vb${j}]`);
+    current = `vb${j}`;
+  });
+
   overlays.forEach((o, k) => {
     const index = pieces.length + k;
     args.push('-loop', '1', '-framerate', String(output.fps), '-i', o.path);
@@ -242,13 +285,31 @@ export function buildRenderGraph(input: RenderGraphInput): string[] {
     chains.push(`[${current}]null[vout]`);
   }
 
+  let audioOut = 'aout';
+  const music = input.music ?? null;
+  if (music) {
+    // The speech stays as it is; the music is ducked by it (sidechain) and mixed underneath.
+    const index = brollBase + broll.length;
+    const fadeOut = Math.min(MUSIC_FADE_OUT, music.seconds / 2);
+    extraArgs.push('-t', num(music.seconds), '-i', music.path);
+    chains.push(
+      `[${index}:a]aresample=48000,aformat=channel_layouts=stereo,volume=${num(music.volume)},` +
+        `afade=t=in:d=${MUSIC_FADE_IN},afade=t=out:st=${num(Math.max(0, music.seconds - fadeOut))}:d=${num(fadeOut)}[mus]`
+    );
+    chains.push(`[aout]asplit[sp1][sp2]`);
+    chains.push(`[mus][sp1]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400[duck]`);
+    chains.push(`[sp2][duck]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[amix]`);
+    audioOut = 'amix';
+  }
+
   args.push(
+    ...extraArgs,
     '-filter_complex',
     chains.join(';'),
     '-map',
     '[vout]',
     '-map',
-    '[aout]',
+    `[${audioOut}]`,
     '-c:v',
     'libx264',
     '-preset',
