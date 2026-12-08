@@ -25,8 +25,8 @@ import {
   setGroupArchived,
   updateGroupInfo,
 } from '../../../../services/groups/groupMutations.js';
-import { markGroupSeen, setGroupViewPrefs } from '../../../../services/groups/projectMemberView.js';
 import { trashGroup } from '../../../../services/groups/groupTrash.js';
+import { markGroupSeen, setGroupViewPrefs } from '../../../../services/groups/projectMemberView.js';
 import { teamChatShareExistsSql } from '../../../../services/groups/projectThreadScope.js';
 import { SYSTEM_GROUP_FORBIDDEN } from '../../../../services/groups/systemGroup.js';
 import { forgetProjectMemories } from '../../../../services/memory/index.js';

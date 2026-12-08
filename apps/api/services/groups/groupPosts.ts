@@ -25,8 +25,7 @@ import { createLogger } from '../../utils/logger.js';
 
 import { notifyGroupActivity } from './groupActivityNotifications.js';
 import { getViewer, type FeedOutcome } from './groupFeed.js';
-import { SHARE_ADMINS_ONLY_MESSAGE } from './groupMembership.js';
-import { ARCHIVED_PROJECT_READ_ONLY } from './groupMembership.js';
+import { SHARE_ADMINS_ONLY_MESSAGE, ARCHIVED_PROJECT_READ_ONLY } from './groupMembership.js';
 
 import type { PostgresService } from '../../database/services/PostgresService.js';
 
