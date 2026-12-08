@@ -186,3 +186,24 @@ test('says nothing extra for a plain General cell', () => {
 
   expect(announce).toHaveBeenCalledWith('A1, 42');
 });
+
+test.each([
+  ['hh:mm:ss', 'Format Uhrzeit'],
+  ['[h]:mm', 'Format Uhrzeit'],
+  ['mm:ss', 'Format Uhrzeit'],
+  ['dd.mm.yyyy', 'Format Datum'],
+  ['dd.mm.yyyy hh:mm', 'Format Datum'],
+  ['mmmm', 'Format Datum'],
+  ['[Red]0.00', 'Zahlenformat [Red]0.00'],
+])('names the number format %s as „%s“', (numfmt, label) => {
+  const { root, editor } = univerDom();
+  const { workbook, select } = fakeWorkbook({ a1: 'A1', value: 'x', numfmt });
+  const announce = vi.fn();
+  detach = attachGridKeyboard(root, workbook, announce);
+  editor.focus();
+  announce.mockClear();
+
+  select();
+
+  expect(announce).toHaveBeenCalledWith(`A1, x, ${label}`);
+});
