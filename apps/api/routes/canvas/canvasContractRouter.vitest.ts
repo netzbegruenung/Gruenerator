@@ -15,6 +15,9 @@ const listCanvases = vi.fn();
 const getThreadAccessLevel = vi.fn();
 const applySharepicOpsToCanvas = vi.fn();
 const getCurrentCanvasState = vi.fn();
+const applyCanvasStatePatch = vi.fn();
+const getCanvasVersion = vi.fn();
+const insertCanvasVersion = vi.fn();
 
 vi.mock('./services/canvasAiCheck.js', () => ({ checkCanvasEdit }));
 vi.mock('../chat/services/sharepicEditService.js', () => ({
@@ -35,8 +38,12 @@ vi.mock('../../services/canvas/canvasStateService.js', () => ({
   applyDeckChanges,
   seedCanvasPages,
   getCurrentCanvasState,
+  applyCanvasStatePatch,
 }));
-vi.mock('../../services/canvas/canvasVersionRepository.js', () => ({}));
+vi.mock('../../services/canvas/canvasVersionRepository.js', () => ({
+  getCanvasVersion,
+  insertCanvasVersion,
+}));
 vi.mock('../exports/pageConstants.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getServerFormat,
@@ -514,5 +521,51 @@ describe('canvas.sharepicOps', () => {
     getCanvas.mockResolvedValue({ kind: 'ok', canvas: { id: 'c1', template_type: 'zitat-pure' } });
     expect((await sharepicOps()).status).toBe(400);
     expect(applySharepicOpsToCanvas).not.toHaveBeenCalled();
+  });
+});
+
+describe('canvas.restoreVersion: alt text of the background photo', () => {
+  async function restore() {
+    return (
+      canvasContractRouter.restoreVersion as unknown as (a: unknown) => Promise<{
+        status: number;
+        body: Record<string, unknown>;
+      }>
+    )({ req, params: { id: 'c1', version: 1 } });
+  }
+
+  beforeEach(() => {
+    checkCanvasWriteAccess.mockReset().mockResolvedValue({ kind: 'ok' });
+    applyCanvasStatePatch.mockReset().mockResolvedValue(undefined);
+    insertCanvasVersion.mockReset().mockResolvedValue(3);
+  });
+
+  // The patch only names the snapshot's keys, and the editor takes a remote state as it is:
+  // without the blank, the live description would stay on the restored photo.
+  it('blanks the alt text when the restored version has none', async () => {
+    getCanvasVersion.mockResolvedValue({
+      version: 1,
+      state: { currentImageSrc: '/alt.jpg' },
+      summary: null,
+    });
+    const res = await restore();
+    expect(res.status).toBe(200);
+    expect(applyCanvasStatePatch.mock.calls[0]![1]).toEqual({
+      currentImageSrc: '/alt.jpg',
+      currentImageAlt: '',
+    });
+    expect(insertCanvasVersion.mock.calls[0]![0].state.currentImageAlt).toBe('');
+  });
+
+  it('restores the alt text the version carries', async () => {
+    getCanvasVersion.mockResolvedValue({
+      version: 1,
+      state: { currentImageSrc: '/alt.jpg', currentImageAlt: 'Ein Windrad' },
+      summary: null,
+    });
+    await restore();
+    expect(applyCanvasStatePatch.mock.calls[0]![1]).toMatchObject({
+      currentImageAlt: 'Ein Windrad',
+    });
   });
 });
