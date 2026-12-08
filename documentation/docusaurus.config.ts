@@ -60,6 +60,10 @@ const config: Config = {
   i18n: {
     defaultLocale: 'en',
     locales: ['en'],
+    // The pages are German. The locale stays 'en' because the German search
+    // labels live in i18n/en/code.json; only the announced language changes,
+    // which is what screen readers and search engines read.
+    localeConfigs: { en: { htmlLang: 'de' } },
   },
 
   presets: [
