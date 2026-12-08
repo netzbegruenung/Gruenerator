@@ -86,11 +86,14 @@ const LIVE_SOURCES: Record<Exclude<AdminStatsKind, 'notebooks'>, string> = {
   signups: `SELECT created_at AS ts, '' AS subtype, id AS owner FROM profiles`,
   // A doc chat (`doc_id`) is created when its side panel opens, with or
   // without a message — it is no chat someone started.
+  // Same SQL functions as the counter triggers (zz_20261209e_created_via.sql),
+  // so live and counter split alike: origin chat/job/copy first, then the kind.
   chats: `SELECT created_at AS ts,
-      CASE WHEN doc_id IS NOT NULL THEN 'dokument' ELSE coalesce(thread_type, 'chat') END AS subtype,
+      chat_thread_creation_subtype(created_via, doc_id, thread_type) AS subtype,
       user_id AS owner FROM chat_threads`,
   chat_messages: `SELECT created_at AS ts, '' AS subtype, user_id AS owner FROM chat_messages WHERE role = 'user'`,
-  documents: `SELECT created_at AS ts, coalesce(document_subtype, 'docs') AS subtype, created_by AS owner
+  documents: `SELECT created_at AS ts,
+      document_creation_subtype(created_via, document_subtype) AS subtype, created_by AS owner
       FROM collaborative_documents WHERE coalesce(document_subtype, 'docs') <> 'canvas'`,
   // Origin, not template: nearly every design sits on the same blank page
   // (`freeform*`), so template_type said nothing. A chat sharepic is a canvas
