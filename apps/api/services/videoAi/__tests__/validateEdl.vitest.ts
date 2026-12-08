@@ -194,24 +194,43 @@ describe('validateEdl overlay density and clickbait', () => {
     expect(r.ok ? [] : r.errors).toContain('Overlay 1 (titel): Der Titel klingt reißerisch.');
   });
 
-  it('allows two overlays in a short video, rejects a third image half a second after the second', () => {
+  it('allows hook title, statement title and an image in a short video, rejects a gap under 1.2 s', () => {
     const base = validateEdl(edl(short), open);
     expect(base.ok && base.timeline.duration).toBeLessThan(30);
-    const two = validateEdl(
-      edl(short, { overlays: [title('c1.s5', 'Eins'), title('c1.s7', 'Zwei', 1)] }),
-      open
-    );
-    expect(two.ok).toBe(true);
-    const third = validateEdl(
+    const startOf = (i: number) => (base.ok ? base.timeline.pieces[i].outStart : 0);
+    expect(startOf(3) - startOf(2)).toBeGreaterThan(2);
+    const three = [
+      title('c1.s5', 'Eins'),
+      title('c1.s6', 'Zwei', 1),
+      image('c1.s7', Math.min(1, startOf(3) - startOf(2) - 1.5)),
+    ];
+    expect(validateEdl(edl(short, { overlays: three }), open).ok).toBe(true);
+    // A further image starts 0.5 s after the previous one ends.
+    const tight = validateEdl(
       edl(short, {
-        overlays: [title('c1.s5', 'Eins'), title('c1.s7', 'Zwei', 1), image('c1.s11')],
+        overlays: [
+          ...three.slice(0, 2),
+          image('c1.s7', startOf(3) - startOf(2) - 0.5),
+          image('c1.s11'),
+        ],
       }),
       open
     );
-    expect(third.ok).toBe(false);
-    expect(third.ok ? [] : third.errors).toEqual(
+    expect(tight.ok ? [] : tight.errors).toContain(
+      'Overlay 4 (asset): zu dicht an der vorigen Einblendung (mindestens 1,2 s Abstand).'
+    );
+  });
+
+  it('rejects a fourth overlay in a video under a minute with the count message', () => {
+    const r = validateEdl(
+      edl(short, {
+        overlays: short.map((u) => title(u, `T ${u}`, 1)),
+      }),
+      open
+    );
+    expect(r.ok ? [] : r.errors).toEqual(
       expect.arrayContaining([
-        expect.stringMatching(/^Höchstens 2 Einblendungen bei \d+ s Video, nicht 3\.$/),
+        expect.stringMatching(/^Höchstens 3 Einblendungen bei \d+ s Video, nicht 4\.$/),
       ])
     );
   });
