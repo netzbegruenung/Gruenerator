@@ -5,6 +5,7 @@
 import {
   VIDEO_AI_ACTIVE_STATUSES,
   videoAiBriefSchema,
+  videoAiHighlightSchema,
   type VideoAiBrief,
   type VideoAiInputRole,
   type VideoAiProjectDto,
@@ -14,6 +15,7 @@ import { generateSlugSuffix } from '@gruenerator/shared/utils';
 
 import { type VideoAiProjectRow } from '../../database/schema/index.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
+import { createLogger } from '../../utils/logger.js';
 import { getSharedMediaService } from '../sharedMediaService.js';
 import {
   deleteTrashedRow,
@@ -203,11 +205,25 @@ export async function selectVersion(
   return rows[0] ?? null;
 }
 
+const log = createLogger('videoAiProjects');
+
+export const HIGHLIGHTS_NO_CUT_MESSAGE =
+  'Ein Highlights-Projekt hat keinen eigenen Schnitt – wähle einen Vorschlag.';
+
+/** A finished highlights parent: suggestions only, no version of its own. */
+export function isHighlightsParent(row: Pick<ProjectRow, 'brief' | 'versions'>): boolean {
+  return (
+    row.versions.length === 0 && (row.brief as { mode?: string } | null)?.mode === 'highlights'
+  );
+}
+
 export async function markHandedOff(id: string, userId: string): Promise<ProjectRow | null> {
   const rows = await getPostgresInstance().query<ProjectRow>(
     `UPDATE video_ai_projects
         SET handed_off_at = COALESCE(handed_off_at, now()), updated_at = now()
       WHERE id = $1 AND user_id = $2 AND status = 'ready' AND deleted_at IS NULL
+        AND jsonb_array_length(versions) > 0
+        AND COALESCE(brief ->> 'mode', '') <> 'highlights'
       RETURNING ${PROJECT_COLUMNS}`,
     [id, userId]
   );
@@ -234,7 +250,13 @@ function unitTexts(analysis: StoredVideoAiAnalysis | null): Map<string, string> 
 
 export function toProjectDto(row: ProjectRow): VideoAiProjectDto {
   const version = row.versions.find((v) => v.version === row.current_version) ?? null;
-  const texts = unitTexts(row.analysis);
+  // A highlights parent has no cut, so nothing is omitted: skip the (large) text index.
+  const texts = row.versions.length > 0 ? unitTexts(row.analysis) : new Map<string, string>();
+  const parsed =
+    row.highlights === null ? null : videoAiHighlightSchema.array().safeParse(row.highlights);
+  if (parsed && !parsed.success) {
+    log.error(`Project ${row.id}: stored highlights do not parse, sending none`);
+  }
   return {
     id: row.id,
     slugSuffix: row.slug_suffix,
@@ -260,7 +282,7 @@ export function toProjectDto(row: ProjectRow): VideoAiProjectDto {
     })),
     rationale: version?.rationale ?? null,
     handedOff: row.handed_off_at !== null,
-    highlights: row.highlights ?? null,
+    highlights: parsed?.success ? parsed.data : null,
     parentProjectId: row.parent_project_id ?? null,
     createdAt: new Date(row.created_at).toISOString(),
   };

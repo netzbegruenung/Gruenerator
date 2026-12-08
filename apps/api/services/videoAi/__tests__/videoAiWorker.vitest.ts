@@ -318,9 +318,46 @@ describe('highlights mode', () => {
     expect(h.deps.decideDesign).not.toHaveBeenCalled();
     expect(h.deps.findHighlights).toHaveBeenCalledTimes(1);
     expect(h.stored()?.highlights.length).toBeGreaterThan(0);
-    expect(h.stored()?.highlights.every((x) => x.source === 'ki')).toBe(true);
+    expect(h.stored()?.highlights[0].source).toBe('ki');
     expect(h.stored()?.sql).not.toContain('versions');
     expect(h.deps.notify).toHaveBeenCalledWith(HL_ROW, 'ready');
+  });
+
+  it('tops a short KI list up to the profile minimum, without repeating a KI clip', async () => {
+    const h = highlightsHarness({
+      findHighlights: vi.fn(async () => [
+        { fromUnit: 'c1.s1', toUnit: 'c1.s6', titel: 'Radweg', grund: 'Klar.', score: 0.9 },
+      ]),
+    });
+    await processClaimed(HL_ROW, h.deps);
+
+    const list = (h.stored()?.highlights ?? []) as {
+      source: string;
+      start: number;
+      end: number;
+    }[];
+    const ki = list.filter((x) => x.source === 'ki');
+    const extra = list.filter((x) => x.source === 'ohne-ki');
+    expect(ki).toHaveLength(1);
+    expect(list.length).toBeLessThanOrEqual(2);
+    for (const e of extra) {
+      const shared = Math.min(e.end, ki[0].end) - Math.max(e.start, ki[0].start);
+      const shorter = Math.min(e.end - e.start, ki[0].end - ki[0].start);
+      expect(shared / shorter).toBeLessThanOrEqual(0.5);
+    }
+  });
+
+  it('says the suggestions are ready for a highlights parent, not "Vorschau"', async () => {
+    const { defaultDeps } = await import('../videoAiWorker.js');
+    const notification = await import('../../notifications/NotificationService.js');
+    const create = vi.spyOn(notification, 'createNotification').mockResolvedValue(null as never);
+    await defaultDeps().notify(HL_ROW, 'ready');
+    await defaultDeps().notify(ROW, 'ready');
+    const bodies = create.mock.calls.map((c) => (c[0] as { body: string }).body);
+    expect(bodies[0]).toContain('Clip-Vorschläge');
+    expect(bodies[0]).not.toContain('Vorschau');
+    expect(bodies[1]).toContain('Vorschau');
+    create.mockRestore();
   });
 
   it('falls back to "ohne-ki" proposals when the model returns nothing usable', async () => {

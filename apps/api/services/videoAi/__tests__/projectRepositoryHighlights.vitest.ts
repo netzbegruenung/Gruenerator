@@ -55,6 +55,30 @@ describe('toProjectDto highlights', () => {
   });
 });
 
+describe('toProjectDto malformed highlights', () => {
+  it('sends null instead of an unparsed list', () => {
+    expect(toProjectDto(row({ highlights: [{ id: 'h1', titel: 5 }] })).highlights).toBeNull();
+    expect(toProjectDto(row({ highlights: 'kaputt' })).highlights).toBeNull();
+  });
+});
+
+describe('markHandedOff', () => {
+  it('refuses a highlights parent in SQL, and says why on the other 409 paths', async () => {
+    const { getPostgresInstance } = await import('../../../database/services/PostgresService.js');
+    const query = vi.fn(async () => []);
+    vi.mocked(getPostgresInstance).mockReturnValue({ query } as never);
+    const { markHandedOff, isHighlightsParent } = await import('../projectRepository.js');
+    expect(await markHandedOff('id', 'user')).toBeNull();
+    const sql = (query.mock.calls[0] as unknown as [string])[0];
+    expect(sql).toContain('jsonb_array_length(versions) > 0');
+    expect(sql).toContain("brief ->> 'mode'");
+
+    const parent = row({ brief: { mode: 'highlights' }, versions: [] });
+    expect(isHighlightsParent(parent)).toBe(true);
+    expect(isHighlightsParent(row({ versions: [] }))).toBe(false);
+  });
+});
+
 describe('highlights migration', () => {
   const sql = readFileSync(
     new URL(

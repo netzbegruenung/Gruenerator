@@ -13,6 +13,8 @@ import { type CutBrief } from '../decideCut.js';
 import { videoAiPrompt } from '../prompts.js';
 import { type TranscriptUnit } from '../transcriptUnits.js';
 
+import { type DurationProfile, profileFor } from './checkHighlights.js';
+
 const log = createLogger('VideoAiHighlights');
 
 export interface HighlightCandidate {
@@ -125,11 +127,12 @@ const TOOL_SCHEMA = {
   required: ['clips'],
 };
 
-function buildPrompt(brief: CutBrief, window: TranscriptWindow): string {
+function buildPrompt(brief: CutBrief, window: TranscriptWindow, profile: DurationProfile): string {
   return [
     '# Briefing',
     `Thema: ${brief.topic ?? 'nicht angegeben – erschließe es aus dem Transkript'}`,
     brief.hints ? `Hinweise: ${brief.hints}` : null,
+    `Clip-Länge: mindestens ${profile.minClipSeconds} Sekunden, Ziel ${profile.targetMinSeconds} bis ${profile.targetMaxSeconds} Sekunden, höchstens ${profile.maxClipSeconds} Sekunden. Clips unter ${profile.minClipSeconds} Sekunden werden verworfen; erweitere sie lieber um den Kontext davor und danach.`,
     '',
     '# Transkript-Ausschnitt',
     window.text,
@@ -196,13 +199,14 @@ function checkAnswer(
 
 async function askWindow(
   input: { brief: CutBrief; locale: CutBrief['locale'] },
+  profile: DurationProfile,
   window: TranscriptWindow,
   order: ReadonlyMap<string, number>
 ): Promise<HighlightCandidate[]> {
   const result = await aiObject<HighlightCandidate[]>({
     lane: 'video_ai',
     system: systemPrompt(input.locale),
-    prompt: buildPrompt(input.brief, window),
+    prompt: buildPrompt(input.brief, window, profile),
     toolName: 'clips_vorschlagen',
     toolDescription: 'Schlägt eigenständige Clips aus dem Transkript-Ausschnitt vor.',
     schema: TOOL_SCHEMA,
@@ -243,13 +247,16 @@ export async function findHighlights(input: {
 }): Promise<HighlightCandidate[]> {
   const order = new Map(input.units.map((u, i) => [u.id, i]));
   const windows = buildWindows(input.units);
+  let total = 0;
+  for (const u of input.units) if (u.end > total) total = u.end;
+  const profile = profileFor(total);
   const found: HighlightCandidate[] = [];
   let failures = 0;
   let lastError: unknown = null;
 
   for (const [i, window] of windows.entries()) {
     try {
-      found.push(...(await askWindow(input, window, order)));
+      found.push(...(await askWindow(input, profile, window, order)));
     } catch (error) {
       failures += 1;
       lastError = error;

@@ -27,6 +27,8 @@ import {
   listOwnVideoAiProjects,
   loadOwnMedia,
   loadOwnProjectRow,
+  HIGHLIGHTS_NO_CUT_MESSAGE,
+  isHighlightsParent,
   markHandedOff,
   selectVersion,
   toProjectDto,
@@ -183,18 +185,33 @@ export const videoAiContractRouter = s.router(videoAiContract, {
     const userId = getUser(req).id;
     const row = await selectVersion(params.id, userId, params.version);
     if (row) return { status: 200 as const, body: toProjectDto(row) };
-    return (await loadOwnProjectRow(params.id, userId))
-      ? { status: 409 as const, body: { error: 'Diese Version lässt sich nicht wählen.' } }
-      : NOT_FOUND;
+    const existing = await loadOwnProjectRow(params.id, userId);
+    if (!existing) return NOT_FOUND;
+    return {
+      status: 409 as const,
+      body: {
+        error: isHighlightsParent(existing)
+          ? HIGHLIGHTS_NO_CUT_MESSAGE
+          : 'Diese Version lässt sich nicht wählen.',
+      },
+    };
   },
 
   handOff: async ({ req, params }) => {
     const userId = getUser(req).id;
     const row = await markHandedOff(params.id, userId);
     if (row) return { status: 200 as const, body: toProjectDto(row) };
-    return (await loadOwnProjectRow(params.id, userId))
-      ? { status: 409 as const, body: { error: 'Der KI-Schnitt ist noch nicht fertig.' } }
-      : NOT_FOUND;
+    const existing = await loadOwnProjectRow(params.id, userId);
+    if (!existing) return NOT_FOUND;
+    return {
+      status: 409 as const,
+      body: {
+        error:
+          existing.status === 'ready' && isHighlightsParent(existing)
+            ? HIGHLIGHTS_NO_CUT_MESSAGE
+            : 'Der KI-Schnitt ist noch nicht fertig.',
+      },
+    };
   },
 
   timeline: async ({ req, params, query }) => {
@@ -204,6 +221,9 @@ export const videoAiContractRouter = s.router(videoAiContract, {
     const wanted = query.version ?? row.current_version;
     const version = row.versions.find((v) => v.version === wanted);
     if (!row.analysis || !version) {
+      if (isHighlightsParent(row)) {
+        return { status: 409 as const, body: { error: HIGHLIGHTS_NO_CUT_MESSAGE } };
+      }
       return { status: 409 as const, body: { error: 'Diese Version gibt es (noch) nicht.' } };
     }
     const media = await loadOwnMedia(
