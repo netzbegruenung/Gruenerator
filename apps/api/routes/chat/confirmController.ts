@@ -112,7 +112,8 @@ export async function executeAction(
         title,
         htmlContent,
         subtype || 'docs',
-        action.userId
+        action.userId,
+        'chat'
       );
       return {
         message: `Dokument **"${title}"** wurde erstellt.`,

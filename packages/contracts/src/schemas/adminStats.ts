@@ -50,6 +50,15 @@ export type AdminStatsBucket = z.infer<typeof adminStatsBucketSchema>;
 export const adminStatsLocaleSchema = z.enum(['all', 'de', 'at', 'unknown']);
 export type AdminStatsLocale = z.infer<typeof adminStatsLocaleSchema>;
 
+/**
+ * Who created a document or chat thread (`created_via` on both tables): a
+ * person in the UI, the chat on a person's order, an automatic run (recurring
+ * task, daily briefing, Friends, board agents, per-turn protocols), or a copy.
+ * The admin statistics count the last three as their own subtypes.
+ */
+export const creationOriginSchema = z.enum(['ui', 'chat', 'job', 'copy']);
+export type CreationOrigin = z.infer<typeof creationOriginSchema>;
+
 export const adminStatsSourceSchema = z.enum(['live', 'counter']);
 export type AdminStatsSource = z.infer<typeof adminStatsSourceSchema>;
 
