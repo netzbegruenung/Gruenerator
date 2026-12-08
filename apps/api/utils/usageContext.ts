@@ -59,6 +59,7 @@ export const USAGE_FEATURES = [
   'notebook',
   'voice',
   'briefing',
+  'friends',
   'video_ai',
   'other',
 ] as const;

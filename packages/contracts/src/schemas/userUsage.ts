@@ -28,6 +28,8 @@ export const usageFeatureSchema = z.enum([
   'voice',
   // The daily briefing (Tagesbriefing), one model call per person and day.
   'briefing',
+  // Grünerator Friends: the proactive run, one model call per person, friend and day.
+  'friends',
   // The KI-Schnitt: transcription, frame reading and the cut decisions of one job.
   'video_ai',
   'other',

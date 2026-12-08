@@ -63,6 +63,7 @@ import { startDocsIndexRefresh } from './services/docs/docsIndexRefresh.js';
 import { startDocumentIngestWorker } from './services/document-services/DocumentProcessingService/documentIngestWorker.js';
 import { startDocumentMetaWorker } from './services/documentMeta/documentMetaWorker.js';
 import { startExplainableImageWorker } from './services/explainables/explainableImageWorker.js';
+import { startFriendWorker } from './services/friends/friendWorker.js';
 import { startNotificationCleanup } from './services/notifications/notificationCleanupService.js';
 import { startPodcastWorker } from './services/podcasts/podcastWorker.js';
 import { startRecurringTaskWorker } from './services/recurringTasks/recurringTaskWorker.js';
@@ -358,6 +359,10 @@ async function startWorker(): Promise<void> {
   // EXPERIMENTAL: fires due standalone recurring tasks (recurring_tasks) → runs the
   // agent + delivers inline. Same cluster-safe claim pattern.
   startRecurringTaskWorker();
+
+  // EXPERIMENTAL (Grünerator Friends): at most one proactive run per person,
+  // friend and day, claimed in the friend_runs ledger → cluster-safe.
+  startFriendWorker();
 
   // Turns uploaded documents into vectors. Same cluster-safe claim; also
   // reclaims rows whose processing died with a previous process, which used to
