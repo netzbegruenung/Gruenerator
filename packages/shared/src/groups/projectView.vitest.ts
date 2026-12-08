@@ -2,6 +2,7 @@ import { type GroupFeedItem } from './feed.js';
 import { describe, expect, it } from 'vitest';
 
 import {
+  newCountsByTab,
   newSinceLabel,
   newSinceVisit,
   resolveProjectTab,
@@ -146,5 +147,22 @@ describe('summaryPrompt', () => {
     expect(text).toContain('Neu seit Montag im Projekt „OV Musterstadt“');
     expect(text).toContain('Lea Müller schreibt: Hallo @Jonas, bitte lesen.');
     expect(text).toContain('Lea Müller hat „Titel b“ geteilt');
+  });
+});
+
+describe('newCountsByTab', () => {
+  const at = '2026-12-08T10:00:00Z';
+  const news = newSinceVisit(
+    [item('a', 'post', at), item('b', 'post', at), item('c', 'doc', at), item('d', 'sharepic', at)],
+    '2026-12-07T00:00:00Z',
+    'me'
+  );
+
+  it('counts posts for austausch and contents by their tab', () => {
+    expect(newCountsByTab(news, new Set())).toEqual({ austausch: 2, office: 1, studio: 1 });
+  });
+
+  it('a visited tab counts 0', () => {
+    expect(newCountsByTab(news, new Set(['office'])).office).toBe(0);
   });
 });

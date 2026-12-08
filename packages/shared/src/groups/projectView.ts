@@ -100,6 +100,19 @@ export function newSinceVisit(
   };
 }
 
+/** Punkte an den Reitern: Beiträge im Austausch, Inhalte in Office und Studio; besuchte Reiter 0. */
+export function newCountsByTab(
+  news: NewSinceVisit,
+  visited: ReadonlySet<ProjectTab>
+): Partial<Record<ProjectTab, number>> {
+  const inTab = (tab: ProjectTab) => news.contents.filter((i) => tabOfItem(i) === tab).length;
+  return {
+    austausch: visited.has('austausch') ? 0 : news.posts.length,
+    office: visited.has('office') ? 0 : inTab('office'),
+    studio: visited.has('studio') ? 0 : inTab('studio'),
+  };
+}
+
 /** „Neu seit Montag", „Neu seit gestern", „Neu seit 7. Dez." */
 export function newSinceLabel(lastSeenAt: string, now: Date = new Date()): string {
   const seen = new Date(lastSeenAt);
