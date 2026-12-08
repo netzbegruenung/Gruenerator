@@ -46,8 +46,10 @@ const item = (id: string, title: string, note: string | null): GroupFeedItem => 
 
 const items = [item('d1', 'Ohne Notiz', null), item('d2', 'Mit Notiz', 'Bitte lesen.')];
 
-function render(props: Partial<React.ComponentProps<typeof GroupContentArea>> = {}, route = '/') {
-  return renderWithProviders(
+type Props = Partial<React.ComponentProps<typeof GroupContentArea>>;
+
+function element(props: Props = {}) {
+  return (
     <GroupContentArea
       groupId="g1"
       groupName="Team"
@@ -78,17 +80,21 @@ function render(props: Partial<React.ComponentProps<typeof GroupContentArea>> = 
         </div>
       )}
       {...props}
-    />,
-    { route }
+    />
   );
 }
 
+function render(props: Props = {}, route = '/') {
+  return renderWithProviders(element(props), { route });
+}
+
 describe('GroupContentArea', () => {
-  it('Austausch tab: posts in the panel, sidebar beside it, new post behind the plus', async () => {
+  it('Austausch tab: posts at full width, new post behind the plus', async () => {
     const { user, container } = render();
     expect(screen.getByText('REITER')).toBeInTheDocument();
     expect(screen.queryByText('ÜBERSICHT')).not.toBeInTheDocument();
-    expect(screen.getByText('SEITENSPALTE')).toBeInTheDocument();
+    // Die Seitenleiste steht nur in der Übersicht.
+    expect(screen.queryByText('SEITENSPALTE')).not.toBeInTheDocument();
     expect(screen.getByRole('tabpanel')).toContainElement(
       screen.getByRole('heading', { name: 'Austausch' })
     );
@@ -140,10 +146,12 @@ describe('GroupContentArea', () => {
 
   it('“Im Austausch besprechen” brings the shared item into Austausch and opens the tab', async () => {
     const onOpenAustausch = vi.fn();
-    const { user } = render({ onOpenAustausch });
+    // Die Seitenleiste steht nur in der Übersicht; der Wechsel kommt vom Elternteil.
+    const { user, rerender } = render({ onOpenAustausch, view: 'uebersicht' });
     await user.click(screen.getByRole('button', { name: 'besprechen' }));
-    expect(await screen.findByText('Ohne Notiz')).toBeInTheDocument();
     expect(onOpenAustausch).toHaveBeenCalledOnce();
+    rerender(element({ onOpenAustausch, view: 'austausch' }));
+    expect(await screen.findByText('Ohne Notiz')).toBeInTheDocument();
   });
 
   it('other tabs show their pane instead of the Austausch', () => {

@@ -85,6 +85,7 @@ export function ProjectMemoryCard({ groupId, headerMenu }: ProjectMemoryCardProp
         icon={PiBrain}
         title="Gedächtnis"
         titleId="projekt-gedaechtnis-titel"
+        badge="Nur für dich"
         menu={headerMenu}
         actions={
           <Button
@@ -101,9 +102,6 @@ export function ProjectMemoryCard({ groupId, headerMenu }: ProjectMemoryCardProp
           </Button>
         }
       />
-      <p className="m-0 text-sm text-muted-foreground">
-        Nur für dich und nur in Chats dieses Projekts.
-      </p>
 
       {showAddForm && (
         <div className="flex flex-col gap-sm py-2">
@@ -149,7 +147,7 @@ export function ProjectMemoryCard({ groupId, headerMenu }: ProjectMemoryCardProp
         <MemoryList
           memories={projectMemories}
           queryKey={queryKey}
-          empty='Noch nichts. Sag im Projekt-Chat „merk dir …" — oder trag hier etwas ein.'
+          empty="Sag im Chat „merk dir …“."
         />
       )}
     </section>

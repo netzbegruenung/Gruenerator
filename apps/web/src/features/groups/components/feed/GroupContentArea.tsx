@@ -249,8 +249,9 @@ export function GroupContentArea({
     </section>
   );
 
-  // Links die Reiter, rechts die Seitenleiste. Schmal steht die Seitenleiste
-  // nicht daneben, sondern im Reiter „Infos“ (dort nur einmal gerendert).
+  // Links die Reiter, rechts die Seitenleiste — nur in der Übersicht, damit die
+  // übrigen Reiter die volle Breite haben. Schmal steht die Seitenleiste nicht
+  // daneben, sondern im Reiter „Infos“ (dort nur einmal gerendert).
   const content =
     view === 'infos'
       ? sidebar({ onDiscuss })
@@ -275,7 +276,7 @@ export function GroupContentArea({
             )}
           </div>
         </div>
-        {view !== 'infos' && (
+        {view === 'uebersicht' && (
           <div className="flex min-w-0 flex-col gap-md max-[899px]:hidden min-[900px]:w-[340px] min-[900px]:shrink-0">
             {sidebar({ onDiscuss })}
           </div>

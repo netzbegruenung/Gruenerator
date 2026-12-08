@@ -7,6 +7,8 @@ interface ProjectCardHeaderProps {
   titleId: string;
   /** Zahl oder Kurztext hinter dem Titel, z. B. die Anzahl der Mitglieder. */
   count?: string | number | null;
+  /** Kurzer Hinweis als Abzeichen hinter dem Titel, z. B. „Nur für dich“. */
+  badge?: string | null;
   /** Aktionen rechts vom Titel (Hinzufügen, Lupe …). */
   actions?: ReactNode;
   /** Platz für das „⋮“-Menü der Karte, ganz rechts. */
@@ -19,6 +21,7 @@ export function ProjectCardHeader({
   title,
   titleId,
   count,
+  badge,
   actions,
   menu,
 }: ProjectCardHeaderProps) {
@@ -30,6 +33,11 @@ export function ProjectCardHeader({
       </h2>
       {count != null && count !== '' && (
         <span className="shrink-0 text-[13px] text-muted-foreground">{count}</span>
+      )}
+      {badge && (
+        <span className="shrink-0 rounded-full bg-primary-100 px-[9px] py-px text-xs font-bold text-primary-800 dark:bg-primary-900 dark:text-primary-100">
+          {badge}
+        </span>
       )}
       {actions}
       {menu}

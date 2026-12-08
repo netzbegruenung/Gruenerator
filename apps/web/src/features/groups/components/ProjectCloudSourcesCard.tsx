@@ -214,8 +214,7 @@ export function ProjectCloudSourcesCard({
         )}
         {sources.length === 0 ? (
           <p className="m-0 text-sm text-muted-foreground">
-            Verbinde einen Nextcloud-Ordner oder Dateien aus Google Drive: sie landen bei den
-            Dateien und bleiben aktuell.
+            Nextcloud oder Google Drive, bleibt aktuell.
           </p>
         ) : (
           <ul className="m-0 flex list-none flex-col gap-xs p-0">

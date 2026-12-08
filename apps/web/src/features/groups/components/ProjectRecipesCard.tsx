@@ -96,8 +96,7 @@ export function ProjectRecipesCard({
       {items.length === 0 ? (
         lvRecipes.length === 0 && (
           <p className="m-0 text-sm text-muted-foreground">
-            Halte fest, wie Texte in diesem Projekt gelingen. Chats hier nutzen die Rezepte von
-            selbst.
+            Textregeln, die jeder Chat hier nutzt.
           </p>
         )
       ) : (

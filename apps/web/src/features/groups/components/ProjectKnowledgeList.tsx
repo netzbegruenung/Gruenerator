@@ -70,7 +70,7 @@ export function ProjectKnowledgeList({
   title = 'Inhalte',
   icon,
   headerMenu,
-  emptyText = 'Noch keine Inhalte. Über „+“ lädst du Dateien hoch oder legst Texte und Docs an, die Chats in diesem Projekt nutzen.',
+  emptyText = 'Dateien und Docs, die Chats hier nutzen.',
 }: ProjectKnowledgeListProps) {
   const headingId = useId();
   const searchLabel = `${title} durchsuchen`;
@@ -117,7 +117,7 @@ export function ProjectKnowledgeList({
         }
       />
 
-      {total > 0 && (
+      {searchable < total && (
         <p className="m-0 text-[13px] text-muted-foreground">
           {searchable} von {total} durchsuchbar
         </p>
@@ -198,14 +198,18 @@ export function KnowledgeRow({
       <Icon aria-hidden className="size-[18px] shrink-0 text-primary-600 dark:text-primary-400" />
       <span className="min-w-0 flex-1 truncate text-[15px]">{item.title}</span>
       {item.searchState && item.searchState !== 'ready' && (
-        <span className="flex shrink-0 items-center gap-1 text-[13px] text-muted-foreground">
+        // Nur der Punkt: die Zahl steht über der Liste, der Titel braucht die Breite.
+        <span
+          className="flex shrink-0 items-center"
+          title={PROJECT_SEARCH_STATE_LABELS[item.searchState]}
+        >
           <span
             aria-hidden
             className={`size-2 shrink-0 rounded-full ${
               item.searchState === 'failed' ? 'bg-red-600' : 'bg-amber-500'
             }`}
           />
-          {PROJECT_SEARCH_STATE_LABELS[item.searchState]}
+          <span className="sr-only">{PROJECT_SEARCH_STATE_LABELS[item.searchState]}</span>
         </span>
       )}
       <span className="shrink-0 text-[13px] text-muted-foreground">

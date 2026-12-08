@@ -1,5 +1,4 @@
 import { personInitials } from '@gruenerator/shared/groups';
-import { Button } from '@gruenerator/ui';
 import { useId } from 'react';
 
 import { type NewSinceVisit, type ProjectTab } from './projectView';
@@ -14,7 +13,7 @@ interface ProjectNewCardProps {
   news: NewSinceVisit;
   /** Gelesen: die Karte bleibt als ruhige Zeile stehen, bis die Seite verlassen wird. */
   read: boolean;
-  /** Reiter, die es gibt; ein Chip springt nur in einen vorhandenen. */
+  /** Reiter, die es gibt; eine Zeile springt nur in einen vorhandenen. */
   canGo: (tab: ProjectTab) => boolean;
   onGo: (tab: ProjectTab) => void;
   onReadAll: () => void;
@@ -24,7 +23,7 @@ interface ProjectNewCardProps {
 
 /**
  * „Neu seit …" oben in der Übersicht: was andere seit dem letzten Besuch
- * geschrieben oder geteilt haben, als Chips in die Reiter und als kurze Liste.
+ * geschrieben oder geteilt haben, als kurze Liste; jede Zeile führt in ihren Reiter.
  */
 export function ProjectNewCard({
   label,
@@ -45,96 +44,101 @@ export function ProjectNewCard({
     minute: '2-digit',
   });
 
-  const chips: { tab: ProjectTab; count: number; text: string }[] = [
-    {
-      tab: 'austausch' as const,
-      count: news.posts.length,
-      text: news.posts.length === 1 ? 'Beitrag' : 'Beiträge',
-    },
-    {
-      tab: 'inhalte' as const,
-      count: news.contents.length,
-      text: news.contents.length === 1 ? 'Inhalt' : 'Inhalte',
-    },
-  ].filter((c) => c.count > 0 && canGo(c.tab));
+  const count = (n: number, one: string, many: string) =>
+    n > 0 ? `${n} ${n === 1 ? one : many}` : null;
+  const summary = [
+    count(news.posts.length, 'Beitrag', 'Beiträge'),
+    count(news.contents.length, 'Inhalt', 'Inhalte'),
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const tabOf = (kind: string): ProjectTab => (kind === 'post' ? 'austausch' : 'inhalte');
+  const total = news.posts.length + news.contents.length;
+
+  if (read) {
+    return (
+      <section aria-labelledby={titleId} className="px-1">
+        <h2 id={titleId} className="m-0 text-sm font-normal text-muted-foreground">
+          Alles gelesen. Neues erscheint hier beim nächsten Besuch.
+        </h2>
+      </section>
+    );
+  }
+
+  const textButton =
+    'cursor-pointer rounded-md border-none bg-transparent px-1.5 py-1 font-[inherit] text-[13px] font-medium hover:bg-background-alt';
 
   return (
     <section
       aria-labelledby={titleId}
-      className="flex flex-col gap-[11px] rounded-[20px] bg-card px-4 py-3.5 shadow-[0_2px_8px_rgba(0,0,0,0.05)]"
+      className="flex flex-col gap-1 rounded-[20px] bg-card px-4 py-3 shadow-[0_2px_8px_rgba(0,0,0,0.05)]"
     >
-      <div className="flex items-start gap-2.5">
-        <span
-          aria-hidden
-          className={
-            read
-              ? 'mt-[5px] size-2.5 shrink-0 rounded-full bg-grey-300 dark:bg-grey-600'
-              : 'mt-[5px] size-2.5 shrink-0 rounded-full bg-secondary-600 shadow-[0_0_0_4px_var(--color-primary-100)]'
-          }
-        />
-        <div className="min-w-0 flex-1">
-          <h2 id={titleId} className="m-0 text-base font-semibold">
-            {read ? 'Alles gelesen' : label}
-          </h2>
-          <span className="text-[13px] text-muted-foreground">
-            {read ? 'Neues erscheint hier beim nächsten Besuch.' : `Dein letzter Besuch: ${visit}`}
-          </span>
-        </div>
-        {!read && (
-          <Button variant="outline" size="sm" className="rounded-full" onClick={onReadAll}>
-            Alles gelesen
-          </Button>
+      <div className="flex items-baseline gap-2">
+        <h2
+          id={titleId}
+          title={`Dein letzter Besuch: ${visit}`}
+          className="m-0 text-[15px] font-semibold"
+        >
+          {label}
+        </h2>
+        <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">{summary}</span>
+        {onSummarize && total > 1 && (
+          <button
+            type="button"
+            onClick={onSummarize}
+            className={`${textButton} text-primary-700 dark:text-primary-300`}
+          >
+            Zusammenfassen
+          </button>
         )}
+        <button type="button" onClick={onReadAll} className={`${textButton} text-muted-foreground`}>
+          Alles gelesen
+        </button>
       </div>
-      {!read && (
-        <>
-          {chips.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {chips.map((c) => (
-                <button
-                  key={c.tab}
-                  type="button"
-                  onClick={() => onGo(c.tab)}
-                  className="min-h-[34px] cursor-pointer rounded-full border-none bg-primary-100 px-3 text-sm text-primary-800 hover:brightness-95 dark:bg-primary-900 dark:text-primary-100"
-                >
-                  <b>{c.count}</b> {c.text}
-                </button>
-              ))}
-            </div>
-          )}
-          <ul className="m-0 flex list-none flex-col p-0">
-            {news.latest.slice(0, LIST_SHOWN).map((item) => (
-              <li
-                key={item.key}
-                className="flex items-center gap-2.5 border-t border-grey-200 py-[7px] dark:border-grey-700"
+      <ul className="m-0 flex list-none flex-col p-0">
+        {news.latest.slice(0, LIST_SHOWN).map((item) => {
+          const tab = tabOf(item.kind);
+          const go = canGo(tab);
+          const row = (
+            <>
+              <span
+                aria-hidden
+                className="grid size-6 shrink-0 place-items-center rounded-full bg-primary-100 text-[10.5px] font-bold text-primary-800 dark:bg-primary-900 dark:text-primary-100"
               >
-                <span
-                  aria-hidden
-                  className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-100 text-xs font-bold text-primary-800 dark:bg-primary-900 dark:text-primary-100"
+                {personInitials(item.sharedByName)}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-sm">
+                <b className="font-semibold">{item.sharedByName ?? 'Jemand'}</b>{' '}
+                <span className="text-muted-foreground">
+                  {item.kind === 'post' ? 'schreibt' : 'teilt'}
+                </span>{' '}
+                {item.title}
+              </span>
+              {item.sharedAt ? (
+                <span className="shrink-0 text-[12.5px] text-muted-foreground">
+                  {formatRelativeDate(item.sharedAt)}
+                </span>
+              ) : null}
+            </>
+          );
+          const box = 'flex w-full items-center gap-2 rounded-md px-1 py-1.5 text-left';
+          return (
+            <li key={item.key}>
+              {go ? (
+                <button
+                  type="button"
+                  onClick={() => onGo(tab)}
+                  className={`${box} cursor-pointer border-none bg-transparent font-[inherit] text-foreground hover:bg-background-alt`}
                 >
-                  {personInitials(item.sharedByName)}
-                </span>
-                <span className="min-w-0 flex-1 text-sm">
-                  <b>{item.sharedByName ?? 'Jemand'}</b>{' '}
-                  {item.kind === 'post' ? 'schreibt' : 'teilt'} „{item.title}“
-                </span>
-                {item.sharedAt ? (
-                  <span className="shrink-0 text-[13px] text-muted-foreground">
-                    {formatRelativeDate(item.sharedAt)}
-                  </span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-          {onSummarize && (
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="brand" size="sm" className="rounded-full" onClick={onSummarize}>
-                Zusammenfassen
-              </Button>
-            </div>
-          )}
-        </>
-      )}
+                  {row}
+                </button>
+              ) : (
+                <div className={box}>{row}</div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }
