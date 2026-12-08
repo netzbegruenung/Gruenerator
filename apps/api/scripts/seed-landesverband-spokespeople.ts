@@ -36,11 +36,7 @@ interface SeedEntry {
 const SEED: Record<string, SeedEntry> = {
   hessen: {
     people: [
-      {
-        name: 'Anna Lührmann',
-        roleTitle: 'Landesvorsitzende der hessischen GRÜNEN',
-        note: 'Die aktuelle Hauptstimme.',
-      },
+      { name: 'Anna Lührmann', roleTitle: 'Landesvorsitzende der hessischen GRÜNEN' },
       { name: 'Julia Frank', roleTitle: 'Landesvorsitzende der hessischen GRÜNEN' },
     ],
     situation: {
