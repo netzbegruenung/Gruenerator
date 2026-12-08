@@ -150,15 +150,15 @@ export const OFFICE_SUITE_TOOLS: OfficeSuiteTool[] = [
   },
 ] satisfies RegisteredSuiteTool[];
 
-// The action cards of the /studio page (Studio design 11/2026). Sharepics are
-// made in the chat, so the first card opens it with an order already typed in.
+// The action cards of the /studio page (Studio design 11/2026). The first card
+// opens a blank canvas with the Vorlagen tab open (F1 id of the former chat card).
 export const CANVAS_TOOLS: WorkplaceToolItem[] = [
   {
     id: 'canvas-ki',
-    title: 'Sharepic im Chat erstellen',
-    description: 'Thema nennen, Entwürfe bekommen',
-    path: '/chat',
-    icon: getIcon('navigation', 'messenger')!,
+    title: 'Neues Sharepic',
+    description: 'Mit Vorlage oder leerer Seite starten',
+    path: '/studio/sharepic/neu',
+    icon: getIcon('navigation', 'sharepic')!,
   },
   {
     id: 'studio-videoeditor',

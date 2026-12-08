@@ -1,0 +1,105 @@
+import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { useAuthStore } from '../../stores/authStore';
+import { server } from '../../test/msw-server';
+import { openTabFromState } from '../image-studio/openTabState';
+
+import NewSharepicPage from './NewSharepicPage';
+
+vi.mock('@gruenerator/canvas-editor/skeleton', () => ({
+  CanvasEditorSkeleton: () => <div>lädt</div>,
+}));
+vi.mock('../image-studio/canvasQuery', () => ({ seedCanvasQuery: vi.fn() }));
+
+const API = 'http://localhost/api';
+
+const canvasDocument = {
+  id: 'canvas-7',
+  title: 'Neues Sharepic',
+  created_by: 'u1',
+  created_at: '2026-12-08T00:00:00Z',
+  updated_at: '2026-12-08T00:00:00Z',
+  permissions: null,
+  is_public: false,
+  template_type: 'freeform',
+  base_template_id: null,
+  thumbnail_url: null,
+  page_count: 1,
+  initial_state: {},
+  format: 'post-portrait',
+};
+
+function Editor() {
+  const location = useLocation();
+  return (
+    <p>
+      {location.pathname} · Tab {openTabFromState(location.state) ?? 'keiner'}
+    </p>
+  );
+}
+
+function renderPage() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={['/studio/sharepic/neu']}>
+        <Routes>
+          <Route path="/studio/sharepic/neu" element={<NewSharepicPage />} />
+          <Route path="/studio/canvas/:id" element={<Editor />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+}
+
+beforeAll(() => {
+  setGlobalApiClient(createApiClient({ baseURL: API, authMode: 'cookie' }));
+});
+
+let bodies: Record<string, unknown>[];
+beforeEach(() => {
+  bodies = [];
+  server.use(
+    http.post(`${API}/canvas`, async ({ request }) => {
+      bodies.push((await request.json()) as Record<string, unknown>);
+      return HttpResponse.json(canvasDocument, { status: 201 });
+    })
+  );
+});
+
+describe('NewSharepicPage', () => {
+  it('creates one blank page and opens the editor on the Vorlagen tab', async () => {
+    useAuthStore.setState({ locale: 'de-DE' });
+    renderPage();
+    expect(await screen.findByText('/studio/canvas/canvas-7 · Tab vorlagen')).toBeInTheDocument();
+    expect(bodies).toEqual([
+      {
+        title: 'Neues Sharepic',
+        template_type: 'freeform',
+        format: 'post-portrait',
+        page_count: 1,
+      },
+    ]);
+  });
+
+  it('starts Austrian users on the Austrian blank page', async () => {
+    useAuthStore.setState({ locale: 'de-AT' });
+    renderPage();
+    await screen.findByText(/Tab vorlagen/);
+    expect(bodies[0]).toMatchObject({ template_type: 'freeform-at' });
+  });
+
+  it('says so when the canvas cannot be created', async () => {
+    server.use(
+      http.post(`${API}/canvas`, () => HttpResponse.json({ error: 'kaputt' }, { status: 500 }))
+    );
+    renderPage();
+    expect(await screen.findByText('Sharepic nicht angelegt')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Zurück zum Studio' })).toBeInTheDocument();
+  });
+});
