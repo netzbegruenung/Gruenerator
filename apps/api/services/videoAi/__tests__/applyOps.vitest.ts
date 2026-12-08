@@ -376,3 +376,71 @@ describe('set_hook', () => {
     expect(r.ok && r.edl.segments.map((s) => s.unitId)).toEqual(['c1.s6', 'c1.s5', 'c1.s7']);
   });
 });
+
+describe('framingManual', () => {
+  it('is set by set_framing and left alone by set_zoom', () => {
+    const framed = applyOps(
+      plain(['c1.s5', 'c1.s6']),
+      [{ kind: 'set_framing', unitId: 'c1.s5', framing: 'links' }],
+      ctx
+    );
+    expect(framed.ok && framed.edl.segments[0].framingManual).toBe(true);
+    expect(framed.ok && framed.edl.segments[1].framingManual).toBeUndefined();
+    const zoomed = applyOps(
+      plain(['c1.s5', 'c1.s6']),
+      [{ kind: 'set_zoom', unitId: 'c1.s5', zoom: 'nah' }],
+      ctx
+    );
+    expect(zoomed.ok && zoomed.edl.segments[0].framingManual).toBeUndefined();
+  });
+});
+
+describe('set_hook_title', () => {
+  it('replaces only the text of the hook title', () => {
+    const r = applyOps(BASE, [{ kind: 'set_hook_title', text: 'Der Weg ist frei' }], ctx);
+    expect(r.ok && r.edl.overlays[0]).toEqual({
+      kind: 'titel',
+      preset: 'hook',
+      text: 'Der Weg ist frei',
+      atUnit: 'c1.s8',
+      durationSeconds: 3,
+    });
+    expect(r.ok && r.edl.overlays[2]).toEqual(BASE.overlays[2]);
+  });
+
+  it('fails with a German message when the cut has no hook title', () => {
+    const r = applyOps(plain(['c1.s5', 'c1.s6']), [{ kind: 'set_hook_title', text: 'X' }], ctx);
+    expect(r).toEqual({ ok: false, error: 'Im Schnitt gibt es keinen Hook-Titel.' });
+  });
+
+  it('keeps the hook title on the new first sentence after set_hook', () => {
+    const r = applyOps(
+      BASE,
+      [
+        { kind: 'set_hook', unitId: 'c1.s6' },
+        { kind: 'set_hook_title', text: 'Der Weg ist frei' },
+      ],
+      ctx
+    );
+    expect(r.ok && r.edl.segments[0].unitId).toBe('c1.s6');
+    expect(r.ok && r.edl.overlays[0]).toMatchObject({
+      preset: 'hook',
+      text: 'Der Weg ist frei',
+      atUnit: 'c1.s6',
+    });
+  });
+});
+
+describe('overlays of a removed sentence', () => {
+  it('drops a text overlay instead of stacking it on a sentence that has one', () => {
+    const edl = {
+      ...plain(['c1.s5', 'c1.s6', 'c1.s7']),
+      overlays: [
+        { kind: 'titel', preset: 'statement', text: 'Eins', atUnit: 'c1.s5', durationSeconds: 2 },
+        { kind: 'titel', preset: 'statement', text: 'Zwei', atUnit: 'c1.s6', durationSeconds: 2 },
+      ],
+    } as VideoAiEdl;
+    const r = applyOps(edl, [{ kind: 'remove_segment', unitId: 'c1.s5' }], ctx);
+    expect(r.ok && r.edl.overlays).toEqual([edl.overlays[1]]);
+  });
+});

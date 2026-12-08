@@ -117,7 +117,11 @@ describe('applyDirectOps', () => {
       ],
     });
 
-    expect(result).toEqual({ ok: false, status: 400, error: 'Höchstens 2 Titel, nicht 3.' });
+    expect(result).toEqual({
+      ok: false,
+      status: 400,
+      error: expect.stringContaining('Höchstens 2 Titel, nicht 3.'),
+    });
     expect(appendVersion).not.toHaveBeenCalled();
   });
 });

@@ -7,6 +7,7 @@ const sendUserMessage = vi.fn();
 const setOwnThreadStatus = vi.fn();
 const countUnreadReplies = vi.fn();
 const ownAttachment = vi.fn();
+class InvalidScreenshotError extends Error {}
 
 vi.mock('../../services/support/supportService.js', () => ({
   listOwnThreads,
@@ -16,6 +17,7 @@ vi.mock('../../services/support/supportService.js', () => ({
   setOwnThreadStatus,
   countUnreadReplies,
   ownAttachment,
+  InvalidScreenshotError,
   toDataUrl: (att: { mime: string; data: Buffer }) =>
     `data:${att.mime};base64,${att.data.toString('base64')}`,
 }));
@@ -57,6 +59,18 @@ describe('supportContractRouter', () => {
     const body = { message: 'Hallo', pageContext: null, screenshot: null };
     expect(await router.create({ req, body } as never)).toEqual({ status: 200, body: created });
     expect(createThread).toHaveBeenCalledWith({ id: 'user-1', name: 'Eva' }, body);
+  });
+
+  it('answers 400 with a sentence for the person when the screenshot is rejected', async () => {
+    createThread.mockRejectedValue(new InvalidScreenshotError());
+    sendUserMessage.mockRejectedValue(new InvalidScreenshotError());
+    const router = await loadRouter();
+    const body = { message: 'Hallo', screenshot: 'data:text/html;base64,AA==' };
+    const created = await router.create({ req, body } as never);
+    const sent = await router.send({ req, params, body } as never);
+    expect(created.status).toBe(400);
+    expect(sent.status).toBe(400);
+    expect(created.body).toMatchObject({ message: expect.stringContaining('Screenshot') });
   });
 
   // Every lookup is scoped to the person in the service; a foreign id is a miss.

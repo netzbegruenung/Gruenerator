@@ -21,6 +21,23 @@ export const VIDEO_AI_LIMITS = {
 } as const;
 
 /**
+ * Mode `highlights`: one long recording yields scored clip proposals; each
+ * chosen proposal becomes a normal KI-Schnitt child project (own limits).
+ */
+export const VIDEO_AI_HIGHLIGHT_LIMITS = {
+  maxClips: 1,
+  /** 3 hours of material. */
+  maxFootageSeconds: 3 * 60 * 60,
+} as const;
+
+/**
+ * Search price of the highlights mode, per second of material: one Baum per
+ * 15 minutes. Provisional (not measured against provider prices); every
+ * chosen clip then books like a normal KI-Schnitt by its own length.
+ */
+export const VIDEO_AI_HIGHLIGHT_SECONDS_PER_TREE = 900;
+
+/**
  * Price of a KI-Schnitt in tree units (hundredths of a Baum), per second of
  * clips: one Baum per two minutes, at least one. Here, not in the API's
  * treeCosts.ts, so the page's estimate and the booking are the same number.
@@ -30,6 +47,17 @@ export const VIDEO_AI_SECONDS_PER_TREE = 120;
 
 export function videoAiTreeUnits(clipSeconds: number): number {
   return Math.max(100, Math.ceil((Math.max(0, clipSeconds) * 100) / VIDEO_AI_SECONDS_PER_TREE));
+}
+
+/** Missing `brief.mode` means `statement`. */
+export const videoAiModeSchema = z.enum(['statement', 'highlights']);
+export type VideoAiMode = z.infer<typeof videoAiModeSchema>;
+
+export function videoAiHighlightTreeUnits(footageSeconds: number): number {
+  return Math.max(
+    100,
+    Math.ceil((Math.max(0, footageSeconds) * 100) / VIDEO_AI_HIGHLIGHT_SECONDS_PER_TREE)
+  );
 }
 
 export const videoAiFormatSchema = z.enum(['9:16', '4:5', '1:1', '16:9']);
@@ -59,6 +87,117 @@ export const videoAiCaptionTemplateSchema = z.enum([
 ]);
 export type VideoAiCaptionTemplate = z.infer<typeof videoAiCaptionTemplateSchema>;
 
+/**
+ * What each caption look is made of, shared by the web preview tiles and the
+ * API's burned-in render (which adds its ASS-only fields). Values mirror the
+ * editor's caption templates.
+ */
+export interface VideoAiCaptionLook {
+  /** German name for the picker. */
+  label: string;
+  /** Text colour, `#RRGGBB`. */
+  primary: string;
+  /** Colour of the spoken word. */
+  highlight: string;
+  /** Fill behind the spoken word; null = none. */
+  highlightBackground: string | null;
+  /** The spoken word grows by this factor; 1 = not. */
+  highlightScale: number;
+  /** One opaque bar behind each line; null = none. */
+  bar: string | null;
+  /** Drop shadow depth as a fraction of the font size; 0 = none. */
+  shadow: number;
+  /** Shadow opacity, 0..1. */
+  shadowOpacity: number;
+}
+
+const CAPTION_TANNE = '#005538';
+const CAPTION_GRASHALM = '#8ABD24';
+const CAPTION_WHITE = '#FFFFFF';
+
+export const VIDEO_AI_CAPTION_LOOKS: Record<VideoAiCaptionTemplate, VideoAiCaptionLook> = {
+  tanne: {
+    label: 'Tanne',
+    primary: CAPTION_WHITE,
+    highlight: CAPTION_WHITE,
+    highlightBackground: CAPTION_TANNE,
+    highlightScale: 1.05,
+    bar: null,
+    shadow: 0.035,
+    shadowOpacity: 0.5,
+  },
+  grashalm: {
+    label: 'Grashalm',
+    primary: CAPTION_WHITE,
+    highlight: CAPTION_TANNE,
+    highlightBackground: CAPTION_GRASHALM,
+    highlightScale: 1.05,
+    bar: null,
+    shadow: 0.035,
+    shadowOpacity: 0.5,
+  },
+  schatten: {
+    label: 'Schatten',
+    primary: CAPTION_WHITE,
+    highlight: CAPTION_GRASHALM,
+    highlightBackground: null,
+    highlightScale: 1.05,
+    bar: null,
+    shadow: 0.05,
+    shadowOpacity: 0.8,
+  },
+  klar: {
+    label: 'Klar',
+    primary: CAPTION_WHITE,
+    highlight: CAPTION_GRASHALM,
+    highlightBackground: null,
+    highlightScale: 1,
+    bar: null,
+    shadow: 0,
+    shadowOpacity: 0,
+  },
+  weiss: {
+    label: 'Weiß',
+    primary: CAPTION_WHITE,
+    highlight: CAPTION_WHITE,
+    highlightBackground: null,
+    highlightScale: 1,
+    bar: null,
+    shadow: 0.035,
+    shadowOpacity: 0.5,
+  },
+  'balken-schwarz': {
+    label: 'Balken schwarz',
+    primary: CAPTION_WHITE,
+    highlight: CAPTION_WHITE,
+    highlightBackground: null,
+    highlightScale: 1,
+    bar: '#000000',
+    shadow: 0,
+    shadowOpacity: 0,
+  },
+  'balken-tanne': {
+    label: 'Balken Tanne',
+    primary: CAPTION_WHITE,
+    highlight: CAPTION_WHITE,
+    highlightBackground: null,
+    highlightScale: 1,
+    bar: CAPTION_TANNE,
+    shadow: 0,
+    shadowOpacity: 0,
+  },
+  'weiss-pur': {
+    label: 'Weiß pur',
+    primary: CAPTION_WHITE,
+    highlight: CAPTION_WHITE,
+    highlightBackground: null,
+    highlightScale: 1,
+    bar: null,
+    shadow: 0,
+    shadowOpacity: 0,
+  },
+};
+
 /** Look of the cut; each id is a style block in apps/api/prompts/video-ai/stile/. */
 export const videoAiStyleSchema = z.enum([
   'talking-head-ruhig',
@@ -78,6 +217,8 @@ export const videoAiSegmentSchema = z.object({
   unitId: videoAiUnitIdSchema,
   framing: videoAiFramingSchema.nullish(),
   zoom: videoAiZoomSchema.nullish(),
+  /** True when the person set `framing` by hand; automatic framing must not overwrite it. */
+  framingManual: z.boolean().nullish(),
 });
 export type VideoAiSegment = z.infer<typeof videoAiSegmentSchema>;
 
@@ -134,6 +275,15 @@ export const videoAiCaptionFixSchema = z.object({
 });
 export type VideoAiCaptionFix = z.infer<typeof videoAiCaptionFixSchema>;
 
+export const videoAiHookArtSchema = z.enum(['widerspruch', 'ergebnis', 'frage']);
+export type VideoAiHookArt = z.infer<typeof videoAiHookArtSchema>;
+
+export const videoAiHookTitleVariantSchema = z.object({
+  art: videoAiHookArtSchema,
+  text: z.string().min(1).max(VIDEO_AI_LIMITS.maxOverlayTextChars),
+});
+export type VideoAiHookTitleVariant = z.infer<typeof videoAiHookTitleVariantSchema>;
+
 export const videoAiEdlSchema = z.object({
   version: z.literal(1),
   format: videoAiFormatSchema,
@@ -160,6 +310,8 @@ export const videoAiEdlSchema = z.object({
    * by the word's source start time inside its unit; the timing stays.
    */
   captionFixes: z.array(videoAiCaptionFixSchema).max(200).nullish(),
+  /** Alternative hook titles (one per kind) the person can pick from. */
+  hookTitleVariants: z.array(videoAiHookTitleVariantSchema).max(3).nullish(),
 });
 export type VideoAiEdl = z.infer<typeof videoAiEdlSchema>;
 
@@ -196,6 +348,8 @@ const briefTarget = z
  * without a name there is no lower third.
  */
 export const videoAiBriefSchema = z.object({
+  /** Absent = `statement` (projects stored before the highlights mode). */
+  mode: videoAiModeSchema.nullish(),
   title: z.string().trim().min(1).max(120),
   /** What the video is about, in the person's words; null = read it from the transcript. */
   topic: z.string().trim().max(500).nullish(),
@@ -240,6 +394,8 @@ export const VIDEO_AI_ACTIVE_STATUSES = [
  * length and keyterms come back as body fields once a page asks for them.
  */
 export const createVideoAiProjectBodySchema = z.object({
+  /** Absent = `statement`; `highlights` takes exactly one long recording. */
+  mode: videoAiModeSchema.nullish(),
   inputs: z
     .array(videoAiInputSchema)
     .min(1)
@@ -270,6 +426,75 @@ export const videoAiVersionSummarySchema = z.object({
   createdAt: z.string(),
 });
 
+/** `ki` = chosen by the model, `ohne-ki` = fallback by speech density ("ohne KI gewählt"). */
+export const videoAiHighlightSourceSchema = z.enum(['ki', 'ohne-ki']);
+export type VideoAiHighlightSource = z.infer<typeof videoAiHighlightSourceSchema>;
+
+/** One proposed clip of a long video. `start`/`end` are source seconds. */
+export const videoAiHighlightSchema = z
+  .object({
+    id: z.string().min(1).max(40),
+    fromUnit: z.string().min(1),
+    toUnit: z.string().min(1),
+    start: z.number().min(0),
+    end: z.number().min(0),
+    titel: z.string().trim().min(1).max(80),
+    grund: z.string().trim().max(200),
+    score: z.number().min(0).max(1),
+    source: videoAiHighlightSourceSchema,
+    /** Set once the person cut this proposal; choosing it again opens that project. */
+    childProjectId: z.string().guid().nullable(),
+    /** "Verwerfen": hidden on the grid, can be shown again. Missing in rows before 12/2026. */
+    dismissed: z.boolean().default(false),
+  })
+  .refine((h) => h.start < h.end, { message: 'Der Anfang liegt nicht vor dem Ende.' });
+export type VideoAiHighlight = z.infer<typeof videoAiHighlightSchema>;
+
+export const dismissVideoAiHighlightBodySchema = z.object({ dismissed: z.boolean() });
+
+export const cutVideoAiHighlightResponseSchema = z.object({
+  projectId: z.string().guid(),
+  slugSuffix: z.string(),
+});
+
+export const videoAiPostPlatformSchema = z.enum([
+  'instagram',
+  'tiktok',
+  'youtube_shorts',
+  'linkedin',
+  'bluesky',
+  'mastodon',
+]);
+export type VideoAiPostPlatform = z.infer<typeof videoAiPostPlatformSchema>;
+
+export const videoAiRenderStatusSchema = z.enum([
+  'queued',
+  'rendering',
+  'ready',
+  'failed',
+  'cancelled',
+]);
+export type VideoAiRenderStatus = z.infer<typeof videoAiRenderStatusSchema>;
+
+/** Partial: a platform without a text (generation failed for it) is simply absent. */
+export const videoAiPostTextsSchema = z.partialRecord(videoAiPostPlatformSchema, z.string());
+export type VideoAiPostTexts = z.infer<typeof videoAiPostTextsSchema>;
+
+export const videoAiRenderDtoSchema = z.object({
+  id: z.string().guid(),
+  version: z.number().int().min(1),
+  status: videoAiRenderStatusSchema,
+  /** Set when `failed` — a sentence for the person. */
+  error: z.string().nullable(),
+  videoShareToken: z.string().nullable(),
+  coverShareToken: z.string().nullable(),
+  postTexts: videoAiPostTextsSchema.nullable(),
+  createdAt: z.string(),
+});
+export type VideoAiRenderDto = z.infer<typeof videoAiRenderDtoSchema>;
+
+export const createVideoAiRenderBodySchema = z.object({ version: z.number().int().min(1) });
+
 export const videoAiProjectDtoSchema = z.object({
   id: z.string().guid(),
   slugSuffix: z.string(),
@@ -289,7 +514,13 @@ export const videoAiProjectDtoSchema = z.object({
   rationale: z.string().nullable(),
   /** Opened in the editor: from then on the editor's autosave is the truth, no more rounds. */
   handedOff: z.boolean(),
+  /** Highlights mode: the proposals; null/absent otherwise. Old clients ignore it. */
+  highlights: z.array(videoAiHighlightSchema).nullish(),
+  /** Child project of a highlights project; null once the parent is gone. */
+  parentProjectId: z.string().guid().nullish(),
   createdAt: z.string(),
+  /** Finished-video renders, newest first. The server always fills it; optional for old clients. */
+  renders: z.array(videoAiRenderDtoSchema).optional(),
 });
 export type VideoAiProjectDto = z.infer<typeof videoAiProjectDtoSchema>;
 
@@ -363,6 +594,10 @@ export const videoAiOpSchema = z.discriminatedUnion('kind', [
     start: z.number().min(0),
     text: z.string().trim().min(1).max(40),
   }),
+  z.object({
+    kind: z.literal('set_hook_title'),
+    text: z.string().min(1).max(VIDEO_AI_LIMITS.maxOverlayTextChars),
+  }),
 ]);
 export type VideoAiOp = z.infer<typeof videoAiOpSchema>;
 
@@ -390,6 +625,39 @@ export const reviseVideoAiResponseSchema = z.object({
   reply: z.string(),
 });
 
+/**
+ * Crop track of a timeline piece (window in the EDL format over the source frame).
+ * `t` is output time in seconds (same clock as `outStart`). Keys are sorted by `t` and linearly
+ * interpolated; two keys with the same `t` are a hard cut (the second applies
+ * from there on); before the first / after the last key that key holds.
+ * `x`/`y` are the window centre in 0..1 of the source (`y` missing = 0.5),
+ * `scale` is the crop window height / source height (1 = full source height, missing = 1).
+ * `mode: 'fit'` has exactly one key and means "whole frame over a blurred
+ * background".
+ */
+export const videoAiCropKeySchema = z.object({
+  t: z.number(),
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1).optional(),
+  scale: z.number().gt(0).max(1).optional(),
+});
+export type VideoAiCropKey = z.infer<typeof videoAiCropKeySchema>;
+
+export const videoAiCropSchema = z.object({
+  mode: z.enum(['crop', 'fit']),
+  keys: z.array(videoAiCropKeySchema),
+});
+export type VideoAiCrop = z.infer<typeof videoAiCropSchema>;
+
+/** Face box of a piece in 0..1 of the OUTPUT frame (after the crop); x/y = top-left corner. */
+export const videoAiFaceBoxSchema = z.object({
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  w: z.number().min(0).max(1),
+  h: z.number().min(0).max(1),
+});
+export type VideoAiFaceBox = z.infer<typeof videoAiFaceBoxSchema>;
+
 // ---------------------------------------------------------------------------
 // The compiled plan for the editor: everything it needs to build its own
 // timeline, in seconds.
@@ -410,6 +678,8 @@ export const videoAiTimelineSchema = z.object({
       sourceEnd: z.number(),
       outStart: z.number(),
       outEnd: z.number(),
+      crop: videoAiCropSchema.optional(),
+      faceBox: videoAiFaceBoxSchema.optional(),
     })
   ),
   /** Caption words in output time, corrections applied. */

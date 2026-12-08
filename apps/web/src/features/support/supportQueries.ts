@@ -81,6 +81,8 @@ export function useCreateSupportThread() {
   return useMutation({
     mutationFn: async (body: SupportSendBody) => {
       const res = await getContractsClient().support.create({ body });
+      // 400 carries a sentence meant for the person (e.g. a rejected screenshot).
+      if (res.status === 400) throw new ApiError(400, res.body.message);
       if (res.status !== 200) fail(res.status, 'Nachricht konnte nicht gesendet werden');
       return res.body;
     },
@@ -99,6 +101,8 @@ export function useSendSupportMessage(threadId: string) {
   return useMutation({
     mutationFn: async (body: SupportSendBody) => {
       const res = await getContractsClient().support.send({ params: { id: threadId }, body });
+      // 400 carries a sentence meant for the person (e.g. a rejected screenshot).
+      if (res.status === 400) throw new ApiError(400, res.body.message);
       if (res.status !== 200) fail(res.status, 'Nachricht konnte nicht gesendet werden');
       return res.body.message;
     },

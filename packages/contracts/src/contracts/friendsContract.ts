@@ -1,0 +1,86 @@
+/**
+ * ts-rest contract for Grünerator Friends (`/api/friends`).
+ *
+ * Mirrors apps/api/routes/friends/friendsContractRouter.ts. Auth (and, while
+ * `FRIENDS_ADMIN_ONLY` holds, the instance-admin gate) sits on the prefix in
+ * routes.ts; the user is always the authenticated one.
+ */
+import { initContract } from '@ts-rest/core';
+
+import {
+  friendActivityResponseSchema,
+  friendErrorResponseSchema,
+  friendFeedbackBodySchema,
+  friendFeedbackResponseSchema,
+  friendParamsSchema,
+  friendRunBodySchema,
+  friendRunResponseSchema,
+  friendSettingsBodySchema,
+  friendSettingsResponseSchema,
+  friendsListResponseSchema,
+  friendThreadResponseSchema,
+} from '../schemas/friends.js';
+
+const c = initContract();
+
+const errors = {
+  401: friendErrorResponseSchema,
+  403: friendErrorResponseSchema,
+  500: friendErrorResponseSchema,
+} as const;
+
+export const friendsContract = c.router(
+  {
+    /** Every friend with the person's thread, if one exists yet. */
+    list: {
+      method: 'GET',
+      path: '/api/friends',
+      responses: { 200: friendsListResponseSchema, ...errors },
+      summary: 'List friends',
+    },
+    /** The person's thread with this friend; created with a greeting on first open. */
+    thread: {
+      method: 'POST',
+      path: '/api/friends/:friendId/thread',
+      pathParams: friendParamsSchema,
+      body: c.noBody(),
+      responses: { 200: friendThreadResponseSchema, ...errors },
+      summary: 'Ensure the friend thread',
+    },
+    /** The last proactive runs: what the friend looked at and why it wrote or stayed silent. */
+    activity: {
+      method: 'GET',
+      path: '/api/friends/:friendId/activity',
+      pathParams: friendParamsSchema,
+      responses: { 200: friendActivityResponseSchema, ...errors },
+      summary: 'Proactive run log',
+    },
+    /** Run the proactive check now ("Jetzt nachsehen"). */
+    run: {
+      method: 'POST',
+      path: '/api/friends/:friendId/run',
+      pathParams: friendParamsSchema,
+      body: friendRunBodySchema,
+      responses: { 200: friendRunResponseSchema, 409: friendErrorResponseSchema, ...errors },
+      summary: 'Run the proactive check now',
+    },
+    /** "Meldet sich von selbst": switch the proactive runs on or off. */
+    settings: {
+      method: 'PUT',
+      path: '/api/friends/:friendId/settings',
+      pathParams: friendParamsSchema,
+      body: friendSettingsBodySchema,
+      responses: { 200: friendSettingsResponseSchema, ...errors },
+      summary: 'Switch proactive messages on or off',
+    },
+    /** 👍/👎 on a message the friend wrote on its own; the next run reads it. */
+    feedback: {
+      method: 'POST',
+      path: '/api/friends/feedback',
+      body: friendFeedbackBodySchema,
+      responses: { 200: friendFeedbackResponseSchema, 404: friendErrorResponseSchema, ...errors },
+      summary: 'Rate a proactive message',
+    },
+  },
+  { pathPrefix: '' }
+);
