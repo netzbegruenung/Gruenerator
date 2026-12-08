@@ -1,10 +1,13 @@
+import { projectSidebarCardSchema } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import {
   availableWidgets,
   isWidgetLayoutCustomized,
   orderWidgets,
   splitWidgetLayout,
+  toggleHiddenCard,
   widgetLayoutPrefs,
 } from './widgetLayout.js';
 
@@ -88,5 +91,24 @@ describe('widgetLayoutPrefs', () => {
       mainWidgets: ['aktivitaet'],
       hiddenSidebarCards: ['cloud', 'links'],
     });
+  });
+});
+
+describe('toggleHiddenCard', () => {
+  it('hides a card, dropping stored ids this client does not know', () => {
+    expect(toggleHiddenCard(['mitglieder', 'zukunftskarte'], 'cloud', true)).toEqual([
+      'mitglieder',
+      'cloud',
+    ]);
+  });
+  it('shows a card again', () => {
+    expect(toggleHiddenCard(['mitglieder', 'cloud'], 'cloud', false)).toEqual(['mitglieder']);
+  });
+  it('never duplicates a card hidden twice', () => {
+    expect(toggleHiddenCard(['cloud'], 'cloud', true)).toEqual(['cloud']);
+  });
+  it('always yields something the server schema accepts', () => {
+    const result = toggleHiddenCard(['mitglieder', 'zukunftskarte', 'cloud'], 'links', true);
+    expect(() => z.array(projectSidebarCardSchema).parse(result)).not.toThrow();
   });
 });

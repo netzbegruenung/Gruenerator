@@ -1,6 +1,7 @@
 import {
   DEFAULT_HIDDEN_SIDEBAR_CARDS,
   DEFAULT_MAIN_WIDGETS,
+  projectSidebarCardSchema,
   type ProjectSidebarCard,
 } from '@gruenerator/contracts';
 
@@ -136,4 +137,21 @@ export function widgetLayoutPrefs(
     mainWidgets: [...layout.main],
     hiddenSidebarCards: [...layout.hidden, ...elsewhere],
   };
+}
+
+/**
+ * Eine Karte ein- oder ausblenden. Gespeicherte Kennungen, die dieser Client
+ * nicht kennt, fallen weg (ein älterer Server würde sie mit 400 ablehnen).
+ */
+export function toggleHiddenCard(
+  savedHidden: readonly string[],
+  card: ProjectSidebarCard,
+  hidden: boolean
+): ProjectSidebarCard[] {
+  const known = savedHidden.flatMap((id) => {
+    const parsed = projectSidebarCardSchema.safeParse(id);
+    return parsed.success ? [parsed.data] : [];
+  });
+  const rest = known.filter((id) => id !== card);
+  return hidden ? [...rest, card] : rest;
 }

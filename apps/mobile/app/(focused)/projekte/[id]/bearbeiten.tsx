@@ -1,4 +1,4 @@
-import { type LandesverbandId } from '@gruenerator/contracts';
+import { type GroupSharePolicy, type LandesverbandId } from '@gruenerator/contracts';
 import {
   landesverbandOptions,
   GROUP_COLOR_KEYS,
@@ -24,6 +24,8 @@ import {
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 
+import { SegmentedControl } from '../../../../components/common/SegmentedControl';
+import { canEditCollaboration } from '../../../../components/projekte/settingsRules';
 import { SheetHeader } from '../../../../components/projekte/SheetHeader';
 import { useGroupDetails, useUpdateGroupInfo } from '../../../../hooks/useGroups';
 import { useTheme } from '../../../../hooks/useTheme';
@@ -38,7 +40,10 @@ const COUNTER_FROM = 450;
 /**
  * „Name und Beschreibung bearbeiten" als formSheet mit eigener Kopfleiste (`SheetHeader`) (nur Admins, der Server
  * prüft es noch einmal). Wie im Web geht beides über `updateInfo`; bei einem
- * Fehler bleibt der Entwurf stehen, geschlossen wird erst nach Erfolg.
+ * Fehler bleibt der Entwurf stehen, geschlossen wird erst nach Erfolg. Dazu der
+ * Abschnitt „Zusammenarbeit“ (Chat-Standard, Teilen und Beiträge, Bearbeiten,
+ * Austausch) — nur für Admins, nicht im System-Projekt; gesendet werden nur die
+ * geänderten Werte.
  */
 export default function ProjektBearbeitenScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -51,6 +56,10 @@ export default function ProjektBearbeitenScreen() {
   const [description, setDescription] = useState('');
   const [landesverband, setLandesverband] = useState<LandesverbandId | null>(null);
   const [recipesExclusive, setRecipesExclusive] = useState(false);
+  const [chatsSharedDefault, setChatsSharedDefault] = useState(true);
+  const [sharePolicy, setSharePolicy] = useState<GroupSharePolicy>('members');
+  const [shareWriteDefault, setShareWriteDefault] = useState(true);
+  const [austauschEnabled, setAustauschEnabled] = useState(true);
   const [seeded, setSeeded] = useState(false);
   const { locale } = useAuth();
   const [color, setColor] = useState<GroupColor | null>(null);
@@ -63,6 +72,10 @@ export default function ProjektBearbeitenScreen() {
       setLandesverband(group.landesverband ?? null);
       setRecipesExclusive(group.recipes_exclusive === true);
       setColor(resolveGroupColor(group.color));
+      setChatsSharedDefault(group.chats_shared_default !== false);
+      setSharePolicy(group.share_policy === 'admins' ? 'admins' : 'members');
+      setShareWriteDefault(group.share_write_default !== false);
+      setAustauschEnabled(group.austausch_enabled !== false);
       setSeeded(true);
     }
   }, [group, seeded]);
@@ -72,7 +85,13 @@ export default function ProjektBearbeitenScreen() {
     description.trim() === (group?.description ?? '') &&
     landesverband === (group?.landesverband ?? null) &&
     recipesExclusive === (group?.recipes_exclusive === true) &&
-    color === resolveGroupColor(group?.color);
+    color === resolveGroupColor(group?.color) &&
+    chatsSharedDefault === (group?.chats_shared_default !== false) &&
+    sharePolicy === (group?.share_policy === 'admins' ? 'admins' : 'members') &&
+    shareWriteDefault === (group?.share_write_default !== false) &&
+    austauschEnabled === (group?.austausch_enabled !== false);
+  const showCollaboration =
+    !!group && canEditCollaboration(group, detailsQuery.data?.membership.isAdmin === true);
   const canSave = seeded && name.trim().length > 0 && !unchanged && !isPending && !!id;
 
   const save = () => {
@@ -84,6 +103,18 @@ export default function ProjektBearbeitenScreen() {
         landesverband,
         ...(!group?.is_system && { recipesExclusive }),
         color,
+        ...(showCollaboration && {
+          ...(chatsSharedDefault !== (group?.chats_shared_default !== false) && {
+            chatsSharedDefault,
+          }),
+          ...(sharePolicy !== (group?.share_policy === 'admins' ? 'admins' : 'members') && {
+            sharePolicy,
+          }),
+          ...(shareWriteDefault !== (group?.share_write_default !== false) && {
+            shareWriteDefault,
+          }),
+          ...(austauschEnabled !== (group?.austausch_enabled !== false) && { austauschEnabled }),
+        }),
       },
       {
         onSuccess: () => {
@@ -207,6 +238,71 @@ export default function ProjektBearbeitenScreen() {
                   accessibilityLabel="Nur Projekt-Rezepte verwenden"
                 />
               </View>
+            )}
+            {showCollaboration && (
+              <>
+                <Text style={[styles.label, { color: theme.textSecondary }]}>Zusammenarbeit</Text>
+                <View style={styles.switchRow}>
+                  <View style={styles.flex}>
+                    <Text style={[styles.switchTitle, { color: theme.text }]}>
+                      Chats standardmäßig im Projekt teilen
+                    </Text>
+                  </View>
+                  <Switch
+                    value={chatsSharedDefault}
+                    onValueChange={setChatsSharedDefault}
+                    disabled={isPending}
+                    accessibilityLabel="Chats standardmäßig im Projekt teilen"
+                  />
+                </View>
+                <Text style={[styles.switchTitle, { color: theme.text }]}>Teilen und Beiträge</Text>
+                <SegmentedControl
+                  options={[
+                    {
+                      value: 'members',
+                      label: 'Alle Mitglieder',
+                      short: 'Alle Mitglieder',
+                      disabled: isPending,
+                    },
+                    {
+                      value: 'admins',
+                      label: 'Nur Admins',
+                      short: 'Nur Admins',
+                      disabled: isPending,
+                    },
+                  ]}
+                  value={sharePolicy}
+                  onChange={(value) => setSharePolicy(value === 'admins' ? 'admins' : 'members')}
+                  accessibilityLabel="Teilen und Beiträge"
+                />
+                <View style={styles.switchRow}>
+                  <View style={styles.flex}>
+                    <Text style={[styles.switchTitle, { color: theme.text }]}>
+                      Neue Docs, Tabellen, Präsentationen und Boards sind für alle bearbeitbar
+                    </Text>
+                  </View>
+                  <Switch
+                    value={shareWriteDefault}
+                    onValueChange={setShareWriteDefault}
+                    disabled={isPending}
+                    accessibilityLabel="Neue Docs, Tabellen, Präsentationen und Boards sind für alle bearbeitbar"
+                  />
+                </View>
+                <View style={styles.switchRow}>
+                  <View style={styles.flex}>
+                    <Text style={[styles.switchTitle, { color: theme.text }]}>Austausch</Text>
+                    <Text style={[styles.switchHint, { color: theme.textSecondary }]}>
+                      Aus: keine neuen Beiträge, vorhandene bleiben lesbar.
+                    </Text>
+                  </View>
+                  <Switch
+                    value={austauschEnabled}
+                    onValueChange={setAustauschEnabled}
+                    disabled={isPending}
+                    accessibilityLabel="Austausch"
+                  />
+                </View>
+              </>
             )}
             <Text style={[styles.label, { color: theme.textSecondary }]}>Farbe der Kachel</Text>
             <View accessibilityRole="radiogroup" style={styles.swatches}>

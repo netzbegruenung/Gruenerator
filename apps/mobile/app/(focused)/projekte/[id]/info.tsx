@@ -1,21 +1,35 @@
-import { type GroupEmailNotifications } from '@gruenerator/contracts';
 import {
+  DEFAULT_HIDDEN_SIDEBAR_CARDS,
+  type GroupEmailNotifications,
+  type ProjectSidebarCard,
+  type ProjectView,
+} from '@gruenerator/contracts';
+import {
+  AI_CONTEXT_CARDS,
   DEFAULT_GROUP_EMAIL_NOTIFICATIONS,
   GROUP_EMAIL_NOTIFICATION_OPTIONS,
+  PROJECT_SIDEBAR_CARD_LABELS,
+  PROJECT_TAB_LABELS,
+  availableWidgets,
+  canStartProjectChat,
   groupFeedByKind,
+  resolveProjectTab,
+  toggleHiddenCard,
 } from '@gruenerator/shared/groups';
 import { useAuthStore } from '@gruenerator/shared/stores';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState, type ReactNode } from 'react';
-import { Alert, View, Text, StyleSheet, ScrollView } from 'react-native';
+import { useMemo, useState, type ReactNode } from 'react';
+import { Alert, View, Text, StyleSheet, ScrollView, Switch } from 'react-native';
 
 import { MenuActionSheet } from '../../../../components/chat/MenuActionSheet';
 import { ListGroup, ListRow, SkeletonRows } from '../../../../components/common';
 import { NeutralBackdrop } from '../../../../components/common/NeutralBackdrop';
 import { ScreenScaffold } from '../../../../components/navigation/ScreenScaffold';
 import { FEED_KIND_ICONS } from '../../../../components/projekte/feedIcons';
+import { MOBILE_CARDS } from '../../../../components/projekte/overviewCards';
+import { appProjectViews } from '../../../../components/projekte/projectTabs';
 import { useProjekteTone } from '../../../../components/projekte/projekteTone';
 import {
   MAKE_ADMIN_ID,
@@ -34,16 +48,19 @@ import {
   useLeaveGroup,
   useRegenerateJoinToken,
   useSetGroupEmailNotifications,
+  useSetGroupViewPrefs,
   useRemoveGroupMember,
   useSetGroupArchived,
   useUpdateMemberRole,
   type GroupMember,
 } from '../../../../hooks/useGroups';
+import { useHiddenMemberIds } from '../../../../hooks/useHiddenMembers';
 import { useTheme } from '../../../../hooks/useTheme';
 import { useNoticeStore } from '../../../../stores/noticeStore';
 import { spacing, typography, borderRadius, BODY_FONT } from '../../../../theme';
 import { CONTENT_MAX_WIDTH } from '../../../../theme/layout';
 import { roleLabel } from '../../../../utils/groups';
+import { filterHiddenFeed } from '../../../../utils/hiddenMembers';
 import { goBackOr } from '../../../../utils/navigation';
 
 /**
@@ -51,7 +68,8 @@ import { goBackOr } from '../../../../utils/navigation';
  * Mitglieder und Inhalte nach Art — dazu die Verwaltung, die auf dem Handy
  * Sinn ergibt: Stummschalten (alle), Name und Beschreibung (Admin), Einladungs-
  * link teilen (Admin, Team-Projekt), Mitglieder-Rollen (Admin) und Verlassen
- * (Team-Projekt, nicht für die Ersteller*in). Im Web bleiben: Projekt anlegen,
+ * (Team-Projekt, nicht für die Ersteller*in). Dazu die eigene Sicht: Startreiter
+ * und welche Karten die Übersicht zeigt (`useSetGroupViewPrefs`, pro Person). Im Web bleiben: Projekt anlegen,
  * Einladung per E-Mail, Profilbild, Links und Anweisungen bearbeiten, Löschen,
  * öffentliche Projekte, Beitrittsanfragen und Sichtbarkeit.
  */
@@ -75,6 +93,7 @@ export default function ProjektInfoScreen() {
 
   const isAdmin = !!membership?.isAdmin;
   const emailMutation = useSetGroupEmailNotifications(id ?? '');
+  const viewPrefs = useSetGroupViewPrefs(id ?? '');
   const roleMutation = useUpdateMemberRole(id ?? '');
   const removeMutation = useRemoveGroupMember(id ?? '');
   const archiveMutation = useSetGroupArchived(id ?? '');
@@ -164,6 +183,48 @@ export default function ProjektInfoScreen() {
   };
   const sections = groupFeedByKind(feedQuery.data ?? []);
 
+  // Dieselben Eingaben wie die Projekt-Hülle, damit Startreiter und Karten zu dem passen, was dort steht.
+  const hiddenIds = useHiddenMemberIds();
+  const items = useMemo(
+    () => filterHiddenFeed(feedQuery.data ?? [], hiddenIds),
+    [feedQuery.data, hiddenIds]
+  );
+  const hasOthers = group?.is_system === true || members.length > 1;
+  const views = useMemo(
+    () =>
+      group
+        ? appProjectViews({
+            group,
+            hasOthers,
+            showChatsTab: membership?.show_chats_tab === true,
+            items,
+          })
+        : [],
+    [group, hasOthers, membership?.show_chats_tab, items]
+  );
+  const startTab = resolveProjectTab(null, false, membership?.start_view, views);
+  const hiddenCards = membership?.hidden_sidebar_cards ?? DEFAULT_HIDDEN_SIDEBAR_CARDS;
+  const cardChoices = group
+    ? availableWidgets({
+        isSystem: group.is_system === true,
+        isTeam: !group.is_system,
+        hasChats: canStartProjectChat(group),
+        hasLinks: (group.links?.length ?? 0) > 0,
+      }).filter((card) => MOBILE_CARDS.has(card))
+    : [];
+  const hasAiCard = cardChoices.some((card) => AI_CONTEXT_CARDS.has(card));
+
+  // „Übersicht“ ist der Standard: dafür wird nichts gespeichert (`null`).
+  const chooseStartTab = (tab: ProjectView) => {
+    if (tab === startTab) return;
+    viewPrefs.mutate({ startView: tab === 'uebersicht' ? null : tab }, { onError: fail });
+  };
+  const toggleCard = (card: ProjectSidebarCard, on: boolean) =>
+    viewPrefs.mutate(
+      { hiddenSidebarCards: toggleHiddenCard(hiddenCards, card, !on) },
+      { onError: fail }
+    );
+
   const section = (title: string, body: ReactNode): ReactNode => (
     <View style={styles.section}>
       <Text
@@ -229,6 +290,51 @@ export default function ProjektInfoScreen() {
                 </ListGroup>
                 <Text style={[styles.footer, { color: theme.textSecondary }]}>
                   Im Grünerator selbst erscheint weiterhin alles in der Glocke.
+                </Text>
+              </>
+            )
+          : null}
+
+        {group && membership
+          ? section(
+              'Startreiter',
+              <ListGroup>
+                {views.map((tab, index) => (
+                  <ListRow
+                    key={tab}
+                    title={PROJECT_TAB_LABELS[tab]}
+                    selected={startTab === tab}
+                    onPress={() => chooseStartTab(tab)}
+                    last={index === views.length - 1}
+                  />
+                ))}
+              </ListGroup>
+            )
+          : null}
+
+        {group && membership && cardChoices.length > 0
+          ? section(
+              'Karten in der Übersicht',
+              <>
+                <ListGroup>
+                  {cardChoices.map((card, index) => (
+                    <ListRow
+                      key={card}
+                      title={PROJECT_SIDEBAR_CARD_LABELS[card]}
+                      last={index === cardChoices.length - 1}
+                      accessory={
+                        <Switch
+                          value={!hiddenCards.includes(card)}
+                          onValueChange={(on) => toggleCard(card, on)}
+                          accessibilityLabel={PROJECT_SIDEBAR_CARD_LABELS[card]}
+                        />
+                      }
+                    />
+                  ))}
+                </ListGroup>
+                <Text style={[styles.footer, { color: theme.textSecondary }]}>
+                  {hasAiCard ? 'Ausgeblendet nutzt die KI sie weiter. ' : ''}Reihenfolge änderst du
+                  im Web.
                 </Text>
               </>
             )
