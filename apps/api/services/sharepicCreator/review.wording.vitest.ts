@@ -76,7 +76,7 @@ describe('validateReview — accepted wording', () => {
   });
 
   it('drops an added and a removed ++ passage', () => {
-    expect(patchAfter([{ op: 'set_text', item: 9, text: 'Nichts ++markiert++' }])).toEqual([]);
+    expect(patchAfter([{ op: 'set_text', item: 8, text: 'Nichts ++markiert++' }])).toEqual([]);
     expect(patchAfter([{ op: 'set_text', item: 7, text: 'Das Wichtige zuerst' }])).toEqual([]);
   });
 
@@ -89,9 +89,9 @@ describe('validateReview — accepted wording', () => {
 
   it('handles umlauts and sharp s', () => {
     const base = 'Größere Grünflächen für Ökostrom, süß';
-    expect(patchAfter([{ op: 'set_text', item: 8, text: `${base}.-` }])).toEqual([]);
+    expect(patchAfter([{ op: 'set_text', item: 9, text: `${base}.-` }])).toEqual([]);
     expect(
-      patchAfter([{ op: 'set_text', item: 8, text: 'Größere Grünflächen für Ökostrom, süße' }])
+      patchAfter([{ op: 'set_text', item: 9, text: 'Größere Grünflächen für Ökostrom, süße' }])
     ).toHaveLength(1);
   });
 
