@@ -235,11 +235,13 @@ export async function decideHighlights(
       brief: ctx.cutInput.brief,
       locale: row.locale,
     });
-    return checkHighlights(candidates, ctx.ordered, { source: 'ki' });
+    const checked = checkHighlights(candidates, ctx.ordered, { source: 'ki' });
+    if (checked.length > 0) return checked;
+    log.warn(`KI-Schnitt ${row.id}: model found no usable highlights, using the fallback`);
   } catch (error) {
     log.warn(`KI-Schnitt ${row.id}: highlights fell back (${(error as Error).message})`);
-    return fallbackHighlights(ctx.ordered);
   }
+  return fallbackHighlights(ctx.ordered);
 }
 
 /** Gemma first, the fallback plan when a stage gives up. */

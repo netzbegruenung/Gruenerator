@@ -323,6 +323,18 @@ describe('highlights mode', () => {
     expect(h.deps.notify).toHaveBeenCalledWith(HL_ROW, 'ready');
   });
 
+  it('falls back to "ohne-ki" proposals when the model returns nothing usable', async () => {
+    for (const found of [
+      [],
+      [{ fromUnit: 'zz', toUnit: 'zz', titel: 'x', grund: 'y', score: 1 }],
+    ]) {
+      const h = highlightsHarness({ findHighlights: vi.fn(async () => found) });
+      await processClaimed(HL_ROW, h.deps);
+      expect(h.stored()?.highlights.length).toBeGreaterThan(0);
+      expect(h.stored()?.highlights.every((x) => x.source === 'ohne-ki')).toBe(true);
+    }
+  });
+
   it('falls back to "ohne-ki" proposals when the model fails, and still ends ready', async () => {
     const h = highlightsHarness({
       findHighlights: vi.fn(async () => {
