@@ -176,6 +176,7 @@ function SwitchRow({
  * `?einstellungen=`, damit „Seitenleiste anpassen" direkt dorthin führt.
  */
 export function ProjectSettingsDialog(p: ProjectSettingsDialogProps) {
+  const startId = useId();
   const setEmail = useSetGroupEmailNotifications(p.groupId);
   const setPrefs = useSetGroupViewPrefs(p.groupId);
   const updateInfo = useUpdateGroupInfo(p.groupId);
@@ -234,18 +235,29 @@ export function ProjectSettingsDialog(p: ProjectSettingsDialogProps) {
     body = (
       <>
         {p.views.length > 1 && (
-          <Row title="Startreiter" description="Welcher Reiter beim Öffnen kommt.">
-            <Segmented
-              label="Startreiter"
+          <Row
+            title="Startreiter"
+            description="Welcher Reiter beim Öffnen kommt."
+            htmlFor={startId}
+          >
+            <select
+              id={startId}
               value={startView}
-              options={p.views.map((v) => ({ value: v, label: PROJECT_TAB_LABELS[v] }))}
-              onChange={(v) =>
+              onChange={(e) => {
+                const v = e.target.value as ProjectView;
                 setPrefs.mutate(
                   { startView: v === 'uebersicht' ? null : v },
                   { onError: fail('Der Startreiter konnte nicht gespeichert werden.') }
-                )
-              }
-            />
+                );
+              }}
+              className="h-9 rounded-[10px] border border-grey-200 bg-card px-2.5 text-sm text-foreground dark:border-grey-700"
+            >
+              {p.views.map((v) => (
+                <option key={v} value={v}>
+                  {PROJECT_TAB_LABELS[v]}
+                </option>
+              ))}
+            </select>
           </Row>
         )}
         <div className="border-t border-grey-200 pt-[11px] dark:border-grey-700">
@@ -410,8 +422,8 @@ export function ProjectSettingsDialog(p: ProjectSettingsDialogProps) {
 
   return (
     <Dialog open={p.open} onOpenChange={p.onOpenChange}>
-      <DialogContent className="max-w-3xl overflow-hidden p-0 sm:rounded-[20px]">
-        <div className="grid min-h-[480px] grid-cols-[220px_minmax(0,1fr)] max-sm:grid-cols-1">
+      <DialogContent className="max-h-[85dvh] overflow-hidden p-0 sm:max-w-3xl sm:rounded-[20px]">
+        <div className="grid max-h-[85dvh] min-h-[480px] grid-cols-[220px_minmax(0,1fr)] max-sm:grid-cols-1">
           <nav
             aria-label="Bereiche"
             className="flex flex-col gap-0.5 bg-background-alt px-2.5 py-3.5 max-sm:flex-row max-sm:overflow-x-auto max-sm:p-2"
@@ -427,7 +439,7 @@ export function ProjectSettingsDialog(p: ProjectSettingsDialogProps) {
             )}
             {all.map(navButton)}
           </nav>
-          <div className="flex flex-col gap-1 px-[22px] py-[18px]">
+          <div className="flex min-h-0 flex-col gap-1 overflow-y-auto px-[22px] py-[18px]">
             <DialogTitle className="m-0 text-xl font-semibold">{current?.label}</DialogTitle>
             <DialogDescription asChild>
               <span

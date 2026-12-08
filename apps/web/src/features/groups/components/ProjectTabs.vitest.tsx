@@ -46,7 +46,7 @@ const post: GroupFeedItem = {
   sharedAt: '2026-12-08T09:00:00Z',
   share: null,
   projectWrite: null,
-  post: { body: 'Bitte lesen', files: [] },
+  post: { body: 'Bitte lesen', files: [], authorId: 'u2', editedAt: null },
 } as GroupFeedItem;
 
 describe('ProjectNewCard', () => {

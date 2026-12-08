@@ -533,9 +533,20 @@ const GroupInfoSection = memo(
       );
       void navigate('/chat');
     }, [groupId, data?.groupInfo?.name, newLabel, news.latest, navigate]);
+    // Ein besuchter Reiter verliert seinen Punkt; der Lesestand selbst bleibt bis zum Verlassen.
+    // Schlüssel mit groupId: ein Projektwechsel ohne Neumontage startet frisch.
+    const [visitedTabs, setVisitedTabs] = useState<ReadonlySet<string>>(new Set());
+    const visited = (tab: ProjectTab) => visitedTabs.has(`${groupId}:${tab}`);
+    useEffect(() => {
+      const key = `${groupId}:${view}`;
+      if (!visitedTabs.has(key)) setVisitedTabs((prev) => new Set(prev).add(key));
+    }, [groupId, view, visitedTabs]);
     const newCounts = allRead
       ? {}
-      : { austausch: news.posts.length, inhalte: news.contents.length };
+      : {
+          austausch: visited('austausch') ? 0 : news.posts.length,
+          inhalte: visited('inhalte') ? 0 : news.contents.length,
+        };
 
     // ── Einstellungen und ausgeblendete Karten ──────────────────────────
     const settingsParam = searchParams.get('einstellungen');
@@ -564,7 +575,9 @@ const GroupInfoSection = memo(
           },
           {
             onSuccess: () =>
-              onSuccessMessage?.('Karte ausgeblendet. Über „Anpassen“ holst du sie zurück.'),
+              onSuccessMessage?.(
+                'Karte ausgeblendet. Über „Seitenleiste anpassen“ holst du sie zurück.'
+              ),
             onError: (err: Error) =>
               onErrorMessage?.(err.message || 'Die Seitenleiste konnte nicht gespeichert werden.'),
           }
