@@ -51,7 +51,7 @@ import { ensureFontsReady } from '@ggraphic/editor/text';
 import {
   canvasVorlageThumbPath,
   printVorlageThumbPath,
-  sharepicFormatSchema,
+  seitenFormatOf,
   sharepicSeiteThumbPath,
   type CanvasVorlage,
   type PrintVorlage,
@@ -404,8 +404,7 @@ export function VorlagenSection({
   const format = getCanvasFormat(formatId);
   const printFormat = format && isPrintFormat(format) ? format : null;
   const slideDeck = !!format && isSlideFormat(format);
-  const sharepicFormat = sharepicFormatSchema.safeParse(formatId);
-  const seitenFormat = sharepicFormat.success ? sharepicFormat.data : null;
+  const seitenFormat = seitenFormatOf(formatId);
   const listSeiten = service?.listSeiten;
   const composeSeite = service?.composeSeite;
   const listCanvas = service?.listCanvas;
