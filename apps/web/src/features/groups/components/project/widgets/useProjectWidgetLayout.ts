@@ -3,16 +3,15 @@ import {
   DEFAULT_MAIN_WIDGETS,
   type ProjectSidebarCard,
 } from '@gruenerator/contracts';
-import { useCallback } from 'react';
-
-import { useSetGroupViewPrefs } from '../../../hooks/useGroups';
-
 import {
   isWidgetLayoutCustomized,
   type ProjectWidgetLayout,
   splitWidgetLayout,
   widgetLayoutPrefs,
-} from './widgetLayout';
+} from '@gruenerator/shared/groups';
+import { useCallback } from 'react';
+
+import { useSetGroupViewPrefs } from '../../../hooks/useGroups';
 
 interface WidgetLayoutInput {
   groupId: string;

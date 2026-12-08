@@ -6,7 +6,7 @@ import {
   orderWidgets,
   splitWidgetLayout,
   widgetLayoutPrefs,
-} from './widgetLayout';
+} from './widgetLayout.js';
 
 const team = {
   isSystem: false,

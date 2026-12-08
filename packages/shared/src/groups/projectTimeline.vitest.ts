@@ -1,7 +1,7 @@
-import { type GroupFeedItem } from '@gruenerator/shared/groups';
+import { type GroupFeedItem } from './feed.js';
 import { describe, expect, it } from 'vitest';
 
-import { timelineEntries, timelineSentence } from './timeline';
+import { timelineEntries, timelineSentence } from './projectTimeline.js';
 
 const item = (key: string, sharedAt: string | null, over: Partial<GroupFeedItem> = {}) =>
   ({

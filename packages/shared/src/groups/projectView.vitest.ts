@@ -1,4 +1,4 @@
-import { type GroupFeedItem } from '@gruenerator/shared/groups';
+import { type GroupFeedItem } from './feed.js';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -8,7 +8,7 @@ import {
   summaryPrompt,
   tabOfItem,
   visibleProjectViews,
-} from './projectView';
+} from './projectView.js';
 
 const item = (
   id: string,
