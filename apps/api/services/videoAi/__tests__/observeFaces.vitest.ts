@@ -1,6 +1,15 @@
+import { EventEmitter } from 'node:events';
+import { PassThrough, Readable } from 'node:stream';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { run, loadYunet } = vi.hoisted(() => ({ run: vi.fn(), loadYunet: vi.fn() }));
+const { run, loadYunet, spawn } = vi.hoisted(() => ({
+  run: vi.fn(),
+  loadYunet: vi.fn(),
+  spawn: vi.fn(),
+}));
+
+vi.mock('child_process', () => ({ spawn }));
 
 vi.mock('../../subtitler/ffmpegPool.js', () => ({ ffmpegPool: { run } }));
 vi.mock('../faces/yunet.js', () => ({ loadYunet }));
@@ -59,6 +68,48 @@ describe('observeFaces', () => {
   it('returns null when the ffmpeg run fails', async () => {
     loadYunet.mockResolvedValue({ detect: vi.fn() });
     run.mockRejectedValue(new Error('ffmpeg died'));
+    expect(await observeFaces('x.mp4', opts)).toBeNull();
+  });
+});
+
+describe('observeFaces stream', () => {
+  const size = scaledSize(1280, 720);
+  const frameBytes = size.width * size.height * 3;
+
+  function fakeFfmpeg(frames: number, strayBytes = 0) {
+    const bytes = Buffer.alloc(frames * frameBytes + strayBytes);
+    const proc = Object.assign(new EventEmitter(), {
+      stdout: Readable.from([bytes]),
+      stderr: new PassThrough(),
+      kill: vi.fn(),
+    });
+    proc.stdout.on('end', () => setImmediate(() => proc.emit('close', 0)));
+    spawn.mockReturnValue(proc);
+  }
+
+  beforeEach(() => {
+    spawn.mockReset();
+    run.mockImplementation((fn: () => Promise<unknown>) => fn());
+  });
+
+  it('skips a pair whose interval touches a scene cut', async () => {
+    const detect = vi.fn().mockResolvedValue([]);
+    loadYunet.mockResolvedValue({ detect });
+    fakeFfmpeg(8); // pairs at t = 0 and t = 1
+    const track = await observeFaces('x.mp4', { ...opts, sceneCuts: [1.1] });
+    expect(track?.samples.map((s) => s.t)).toEqual([0]);
+    expect(detect).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns null without usable dimensions', async () => {
+    loadYunet.mockResolvedValue({ detect: vi.fn() });
+    expect(await observeFaces('x.mp4', { ...opts, width: 0, height: 0 })).toBeNull();
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  it('returns null when the stream does not divide into whole frames', async () => {
+    loadYunet.mockResolvedValue({ detect: vi.fn().mockResolvedValue([]) });
+    fakeFfmpeg(4, 7);
     expect(await observeFaces('x.mp4', opts)).toBeNull();
   });
 });

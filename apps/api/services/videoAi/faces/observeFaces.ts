@@ -51,6 +51,11 @@ export class FrameSplitter {
   private pending: Buffer[] = [];
   private held = 0;
 
+  /** Bytes of an incomplete frame still waiting for the rest. */
+  get leftover(): number {
+    return this.held;
+  }
+
   constructor(private readonly frameBytes: number) {}
 
   push(chunk: Buffer): Buffer[] {
@@ -100,6 +105,9 @@ export async function observeFaces(
   }
 ): Promise<FaceTrack | null> {
   try {
+    if (!(opts.width > 0) || !(opts.height > 0)) {
+      throw new Error(`no usable frame size (${opts.width}x${opts.height})`);
+    }
     const detector = await loadYunet();
     if (!detector) return null;
     const size = scaledSize(opts.width, opts.height);
@@ -185,8 +193,15 @@ export async function observeFaces(
           proc.on('close', (code) => {
             work.then(
               () => {
-                if (code === 0) resolve();
-                else reject(new Error(`ffmpeg faces exited with ${code}: ${stderr.slice(-300)}`));
+                if (code !== 0) {
+                  reject(new Error(`ffmpeg faces exited with ${code}: ${stderr.slice(-300)}`));
+                } else if (splitter.leftover !== 0) {
+                  reject(
+                    new Error(
+                      `frame size mismatch: ${splitter.leftover} stray bytes after ${index} frames of ${frameBytes}`
+                    )
+                  );
+                } else resolve();
               },
               (error: unknown) => {
                 proc.kill('SIGKILL');
