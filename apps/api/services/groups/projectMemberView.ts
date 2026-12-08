@@ -50,6 +50,7 @@ export async function markGroupSeen(
 
 export interface GroupViewPrefs {
   hidden_sidebar_cards: string[];
+  widget_order: string[];
   start_view: string | null;
 }
 
@@ -60,7 +61,11 @@ export interface GroupViewPrefs {
 export async function setGroupViewPrefs(
   groupId: string,
   userId: string,
-  input: { hiddenSidebarCards?: string[] | undefined; startView?: ProjectView | null | undefined },
+  input: {
+    hiddenSidebarCards?: string[] | undefined;
+    widgetOrder?: string[] | undefined;
+    startView?: ProjectView | null | undefined;
+  },
   postgres: Postgres = getPostgresInstance()
 ): Promise<GroupViewPrefs | null> {
   const sets: string[] = [];
@@ -68,6 +73,10 @@ export async function setGroupViewPrefs(
   if (input.hiddenSidebarCards !== undefined) {
     params.push([...new Set(input.hiddenSidebarCards)]);
     sets.push(`hidden_sidebar_cards = $${params.length}::text[]`);
+  }
+  if (input.widgetOrder !== undefined) {
+    params.push([...new Set(input.widgetOrder)]);
+    sets.push(`widget_order = $${params.length}::text[]`);
   }
   if (input.startView !== undefined) {
     params.push(input.startView);
@@ -79,11 +88,15 @@ export async function setGroupViewPrefs(
   const row = (await postgres.queryOne(
     `UPDATE group_memberships SET ${assignment}
       WHERE group_id = $1 AND user_id = $2 AND is_active IS NOT FALSE
-      RETURNING hidden_sidebar_cards, start_view`,
+      RETURNING hidden_sidebar_cards, widget_order, start_view`,
     params,
     { table: 'group_memberships' }
   )) as GroupViewPrefs | null;
   return row
-    ? { hidden_sidebar_cards: row.hidden_sidebar_cards ?? [], start_view: row.start_view ?? null }
+    ? {
+        hidden_sidebar_cards: row.hidden_sidebar_cards ?? [],
+        widget_order: row.widget_order ?? [],
+        start_view: row.start_view ?? null,
+      }
     : null;
 }

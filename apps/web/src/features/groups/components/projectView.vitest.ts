@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   newSinceLabel,
   newSinceVisit,
+  orderWidgets,
   resolveProjectTab,
   summaryPrompt,
   visibleProjectViews,
@@ -46,21 +47,19 @@ describe('visibleProjectViews', () => {
         showAustausch: false,
         hasContents: true,
         hasBoard: false,
-        showMembers: false,
       })
-    ).toEqual(['uebersicht', 'chats', 'inhalte']);
+    ).toEqual(['uebersicht', 'chats', 'inhalte', 'widgets']);
   });
 
-  it('team with board: all six in the fixed order', () => {
+  it('team with board: all tabs in the fixed order', () => {
     expect(
       visibleProjectViews({
         showChats: true,
         showAustausch: true,
         hasContents: true,
         hasBoard: true,
-        showMembers: true,
       })
-    ).toEqual(['uebersicht', 'chats', 'austausch', 'inhalte', 'aufgaben', 'mitglieder']);
+    ).toEqual(['uebersicht', 'chats', 'austausch', 'inhalte', 'aufgaben', 'widgets']);
   });
 });
 
@@ -68,22 +67,24 @@ describe('resolveProjectTab', () => {
   const visible = ['uebersicht', 'chats', 'austausch'] as const;
 
   it('?ansicht= wins over start view and post link', () => {
-    expect(resolveProjectTab('chats', true, 'austausch', visible, false)).toBe('chats');
+    expect(resolveProjectTab('chats', true, 'austausch', visible)).toBe('chats');
   });
 
   it('a post link opens the Austausch', () => {
-    expect(resolveProjectTab(null, true, 'chats', visible, false)).toBe('austausch');
+    expect(resolveProjectTab(null, true, 'chats', visible)).toBe('austausch');
   });
 
   it('falls back to the start view, then the overview', () => {
-    expect(resolveProjectTab(null, false, 'chats', visible, false)).toBe('chats');
-    expect(resolveProjectTab(null, false, 'aufgaben', visible, false)).toBe('uebersicht');
-    expect(resolveProjectTab('mitglieder', false, null, visible, false)).toBe('uebersicht');
+    expect(resolveProjectTab(null, false, 'chats', visible)).toBe('chats');
+    expect(resolveProjectTab(null, false, 'aufgaben', visible)).toBe('uebersicht');
+    expect(resolveProjectTab('mitglieder', false, null, visible)).toBe('uebersicht');
   });
+});
 
-  it('Infos exists only narrow', () => {
-    expect(resolveProjectTab('infos', false, null, visible, true)).toBe('infos');
-    expect(resolveProjectTab('infos', false, null, visible, false)).toBe('uebersicht');
+describe('orderWidgets', () => {
+  it('keeps the saved order, appends new widgets, drops unknown ids', () => {
+    expect(orderWidgets(['a', 'b', 'c', 'd'], ['c', 'x', 'a', 'c'])).toEqual(['c', 'a', 'b', 'd']);
+    expect(orderWidgets(['a', 'b'], [])).toEqual(['a', 'b']);
   });
 });
 

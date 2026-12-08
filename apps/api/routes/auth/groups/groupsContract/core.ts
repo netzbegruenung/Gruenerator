@@ -321,7 +321,7 @@ export const coreRoutes = {
 
       const row = (await postgres.queryOne(
         `SELECT gm.role, gm.joined_at, gm.email_notifications,
-                gm.last_seen_at, gm.hidden_sidebar_cards, gm.start_view,
+                gm.last_seen_at, gm.hidden_sidebar_cards, gm.widget_order, gm.start_view,
                 g.id, g.name, g.description, g.created_at, g.created_by, g.join_token,
                 g.settings, g.avatar_url, g.links, g.is_public, g.audience, g.slug_suffix,
                 g.group_type, g.is_system, g.landesverband, g.recipes_exclusive, g.archived_at, g.color,
@@ -337,6 +337,7 @@ export const coreRoutes = {
         email_notifications: GroupEmailNotifications;
         last_seen_at: string | Date | null;
         hidden_sidebar_cards: string[] | null;
+        widget_order: string[] | null;
         start_view: string | null;
         id: string;
         name: string;
@@ -410,6 +411,7 @@ export const coreRoutes = {
             email_notifications: row.email_notifications,
             last_seen_at: toIsoOrNull(row.last_seen_at),
             hidden_sidebar_cards: row.hidden_sidebar_cards ?? [],
+            widget_order: row.widget_order ?? [],
             start_view: row.start_view ?? null,
           },
         },

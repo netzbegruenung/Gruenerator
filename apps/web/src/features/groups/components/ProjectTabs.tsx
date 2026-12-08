@@ -15,8 +15,7 @@ interface ProjectTabsProps {
 
 /**
  * Reiter der Projektseite. Pfeiltasten wechseln (roving tabindex), wie es
- * `role="tablist"` verspricht. „Infos" gibt es nur schmal: dort steht die
- * Seitenleiste nicht neben, sondern in einem eigenen Reiter.
+ * `role="tablist"` verspricht.
  */
 export function ProjectTabs({ tabs, active, onSelect, newCounts = {} }: ProjectTabsProps) {
   const listRef = useRef<HTMLDivElement>(null);
@@ -24,10 +23,9 @@ export function ProjectTabs({ tabs, active, onSelect, newCounts = {} }: ProjectT
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
     const keys = ['ArrowRight', 'ArrowLeft', 'Home', 'End'];
     if (!keys.includes(e.key)) return;
-    // Nur sichtbare Reiter: „Infos" ist breit ausgeblendet.
     const buttons = Array.from(
       listRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? []
-    ).filter((b) => getComputedStyle(b).display !== 'none');
+    );
     const index = buttons.findIndex((b) => b.dataset.tab === active);
     const last = buttons.length - 1;
     const next =
@@ -68,7 +66,6 @@ export function ProjectTabs({ tabs, active, onSelect, newCounts = {} }: ProjectT
             className={cn(
               'inline-flex h-[38px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-colors',
               'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-700',
-              tab === 'infos' && 'min-[900px]:hidden',
               selected
                 ? 'border-secondary-600 bg-secondary-600 text-white'
                 : 'border-grey-200 bg-card text-foreground hover:bg-background-alt dark:border-grey-700'

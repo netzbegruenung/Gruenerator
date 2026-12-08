@@ -361,6 +361,7 @@ export const useSetGroupViewPrefs = (groupId: string) => {
   return useMutation({
     mutationFn: async (prefs: {
       hiddenSidebarCards?: ProjectSidebarCard[];
+      widgetOrder?: ProjectSidebarCard[];
       startView?: ProjectView | null;
     }) => {
       const res = await getContractsClient().groups.setGroupViewPrefs({
@@ -382,6 +383,7 @@ export const useSetGroupViewPrefs = (groupId: string) => {
                 ...(prefs.hiddenSidebarCards !== undefined
                   ? { hidden_sidebar_cards: prefs.hiddenSidebarCards }
                   : {}),
+                ...(prefs.widgetOrder !== undefined ? { widget_order: prefs.widgetOrder } : {}),
                 ...(prefs.startView !== undefined ? { start_view: prefs.startView } : {}),
               },
             }
