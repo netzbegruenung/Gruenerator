@@ -330,13 +330,11 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
           </fieldset>
         )}
 
-        {!project.handedOff && (
-          <FinishedVideoBlock
-            project={project}
-            onEditor={() => toEditor.mutate()}
-            editorPending={toEditor.isPending}
-          />
-        )}
+        <FinishedVideoBlock
+          project={project}
+          onEditor={() => toEditor.mutate()}
+          editorPending={toEditor.isPending}
+        />
 
         {!project.handedOff && (
           <section aria-labelledby={`${id}-fix`} className="space-y-xs">

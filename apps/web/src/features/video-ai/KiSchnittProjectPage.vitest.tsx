@@ -337,6 +337,41 @@ describe('KiSchnittProjectPage', () => {
       expect(await axe(container, { iframes: false })).toHaveNoViolations();
     });
 
+    it('keeps the finished video after the hand-off, without the start controls', async () => {
+      serve({
+        ...withRender({ status: 'ready', videoShareToken: 'v'.repeat(8) }),
+        handedOff: true,
+      });
+      render('/studio/ki-schnitt/ready1');
+      expect(await screen.findByRole('link', { name: /Herunterladen/ })).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Fertiges Video erstellen' })
+      ).not.toBeInTheDocument();
+      expect(screen.queryByRole('radio', { name: 'Tanne' })).not.toBeInTheDocument();
+    });
+
+    it('shows a running render of another version and keeps an older finished one', async () => {
+      serve(
+        videoAiProjectDtoSchema.parse({
+          ...ready,
+          renders: [
+            renderDto({ id: ID(8), version: 1, status: 'rendering' }),
+            renderDto({
+              id: ID(7),
+              version: 3,
+              status: 'ready',
+              videoShareToken: 'o'.repeat(8),
+            }),
+          ],
+        })
+      );
+      render('/studio/ki-schnitt/ready1');
+      expect(await screen.findByText('Version 1 wird gerendert …')).toBeInTheDocument();
+      expect(
+        await screen.findByRole('heading', { name: 'Fertiges Video von Version 3' })
+      ).toBeInTheDocument();
+    });
+
     it('shows the failure sentence from the server', async () => {
       serve(withRender({ status: 'failed', error: 'Der Server hat das Video nicht geschafft.' }));
       render('/studio/ki-schnitt/ready1');

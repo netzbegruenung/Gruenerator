@@ -59,6 +59,117 @@ export const videoAiCaptionTemplateSchema = z.enum([
 ]);
 export type VideoAiCaptionTemplate = z.infer<typeof videoAiCaptionTemplateSchema>;
 
+/**
+ * What each caption look is made of, shared by the web preview tiles and the
+ * API's burned-in render (which adds its ASS-only fields). Values mirror the
+ * editor's caption templates.
+ */
+export interface VideoAiCaptionLook {
+  /** German name for the picker. */
+  label: string;
+  /** Text colour, `#RRGGBB`. */
+  primary: string;
+  /** Colour of the spoken word. */
+  highlight: string;
+  /** Fill behind the spoken word; null = none. */
+  highlightBackground: string | null;
+  /** The spoken word grows by this factor; 1 = not. */
+  highlightScale: number;
+  /** One opaque bar behind each line; null = none. */
+  bar: string | null;
+  /** Drop shadow depth as a fraction of the font size; 0 = none. */
+  shadow: number;
+  /** Shadow opacity, 0..1. */
+  shadowOpacity: number;
+}
+
+const CAPTION_TANNE = '#005538';
+const CAPTION_GRASHALM = '#8ABD24';
+const CAPTION_WHITE = '#FFFFFF';
+
+export const VIDEO_AI_CAPTION_LOOKS: Record<VideoAiCaptionTemplate, VideoAiCaptionLook> = {
+  tanne: {
+    label: 'Tanne',
+    primary: CAPTION_WHITE,
+    highlight: CAPTION_WHITE,
+    highlightBackground: CAPTION_TANNE,
+    highlightScale: 1.05,
+    bar: null,
+    shadow: 0.035,
+    shadowOpacity: 0.5,
+  },
+  grashalm: {
+    label: 'Grashalm',
+    primary: CAPTION_WHITE,
+    highlight: CAPTION_TANNE,
+    highlightBackground: CAPTION_GRASHALM,
+    highlightScale: 1.05,
+    bar: null,
+    shadow: 0.035,
+    shadowOpacity: 0.5,
+  },
+  schatten: {
+    label: 'Schatten',
+    primary: CAPTION_WHITE,
+    highlight: CAPTION_GRASHALM,
+    highlightBackground: null,
+    highlightScale: 1.05,
+    bar: null,
+    shadow: 0.05,
+    shadowOpacity: 0.8,
+  },
+  klar: {
+    label: 'Klar',
+    primary: CAPTION_WHITE,
+    highlight: CAPTION_GRASHALM,
+    highlightBackground: null,
+    highlightScale: 1,
+    bar: null,
+    shadow: 0,
+    shadowOpacity: 0,
+  },
+  weiss: {
+    label: 'Weiß',
+    primary: CAPTION_WHITE,
+    highlight: CAPTION_WHITE,
+    highlightBackground: null,
+    highlightScale: 1,
+    bar: null,
+    shadow: 0.035,
+    shadowOpacity: 0.5,
+  },
+  'balken-schwarz': {
+    label: 'Balken schwarz',
+    primary: CAPTION_WHITE,
+    highlight: CAPTION_WHITE,
+    highlightBackground: null,
+    highlightScale: 1,
+    bar: '#000000',
+    shadow: 0,
+    shadowOpacity: 0,
+  },
+  'balken-tanne': {
+    label: 'Balken Tanne',
+    primary: CAPTION_WHITE,
+    highlight: CAPTION_WHITE,
+    highlightBackground: null,
+    highlightScale: 1,
+    bar: CAPTION_TANNE,
+    shadow: 0,
+    shadowOpacity: 0,
+  },
+  'weiss-pur': {
+    label: 'Weiß pur',
+    primary: CAPTION_WHITE,
+    highlight: CAPTION_WHITE,
+    highlightBackground: null,
+    highlightScale: 1,
+    bar: null,
+    shadow: 0,
+    shadowOpacity: 0,
+  },
+};
+
 /** Look of the cut; each id is a style block in apps/api/prompts/video-ai/stile/. */
 export const videoAiStyleSchema = z.enum([
   'talking-head-ruhig',
