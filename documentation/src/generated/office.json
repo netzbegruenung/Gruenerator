@@ -408,9 +408,7 @@
             "name": "sheet",
             "optional": true
           }
-        ],
-        "disabled": true,
-        "disabledReason": "Diagramme sind vorübergehend deaktiviert."
+        ]
       },
       {
         "id": "insert_rows",

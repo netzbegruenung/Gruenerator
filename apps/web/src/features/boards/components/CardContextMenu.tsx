@@ -7,6 +7,7 @@ import {
   ContextMenuSubContent,
   ContextMenuSubTrigger,
   ContextMenuTrigger,
+  announce,
 } from '@gruenerator/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -28,7 +29,7 @@ import type { CellValue, Field, Row } from '../types';
 
 /** Order of cards within their column, where that order is the stored one. */
 export interface ColumnOrder {
-  position: (row: Row) => { index: number; count: number } | null;
+  position: (row: Row) => { index: number; count: number; columnName?: string } | null;
   move: (row: Row, direction: 'up' | 'down') => void;
 }
 
@@ -145,6 +146,17 @@ export function CardContextMenu({
   const position = row && columnOrder ? columnOrder.position(row) : null;
   const title = (row?.cells[FIELD_IDS.TITLE] as string) || 'Karte';
 
+  const moveInColumn = (direction: 'up' | 'down') => {
+    if (!row || !position || !columnOrder) return;
+    columnOrder.move(row, direction);
+    const next = position.index + (direction === 'up' ? -1 : 1) + 1;
+    announce(
+      `Karte „${title}“: Position ${next} von ${position.count}${
+        position.columnName ? ` in Spalte ${position.columnName}` : ''
+      }.`
+    );
+  };
+
   return (
     <CardMenuProvider value={enabled ? openCardMenu : null}>
       {children}
@@ -200,14 +212,14 @@ export function CardContextMenu({
               <>
                 <ContextMenuItem
                   disabled={position.index === 0}
-                  onSelect={() => columnOrder.move(row, 'up')}
+                  onSelect={() => moveInColumn('up')}
                 >
                   <FiArrowUp aria-hidden />
                   Nach oben
                 </ContextMenuItem>
                 <ContextMenuItem
                   disabled={position.index >= position.count - 1}
-                  onSelect={() => columnOrder.move(row, 'down')}
+                  onSelect={() => moveInColumn('down')}
                 >
                   <FiArrowDown aria-hidden />
                   Nach unten
