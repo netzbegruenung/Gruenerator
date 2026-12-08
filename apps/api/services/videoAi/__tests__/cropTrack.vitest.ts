@@ -64,7 +64,7 @@ describe('deriveCrop', () => {
     for (const k of crop!.keys) expect(k.x).toBeCloseTo(Math.min(0.7, 1 - f / 2), 2);
   });
 
-  it('pans once when the speaker changes, ignoring single glances', () => {
+  it('cuts hard once when the speaker changes, ignoring single glances', () => {
     const t = track(10, (s) => {
       const leftSpeaks = s < 5;
       const glance = s === 2 || s === 7;
@@ -78,8 +78,10 @@ describe('deriveCrop', () => {
     expect(crop.keys[0].x).toBeCloseTo(0.25, 1);
     const end = crop.keys[crop.keys.length - 1];
     expect(end.x).toBeCloseTo(0.75, 1);
+    // No sideways pan: the old and the new framing share one key time.
     const before = crop.keys[crop.keys.length - 2];
-    expect(end.t - before.t).toBeCloseTo(0.45, 2);
+    expect(before.x).toBeCloseTo(0.25, 1);
+    expect(end.t).toBe(before.t);
   });
 
   it('jumps hard at a scene cut', () => {
