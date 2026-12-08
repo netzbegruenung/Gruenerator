@@ -177,3 +177,66 @@ describe('numbersIn', () => {
     expect(numbersIn('1.000 Euro, 70,5 Prozent, 400')).toEqual(['1000', '70.5', '400']);
   });
 });
+
+describe('validateEdl overlay density and clickbait', () => {
+  const title = (atUnit: string, text: string, durationSeconds = 2) =>
+    ({ kind: 'titel', preset: 'statement', text, atUnit, durationSeconds }) as const;
+  const image = (atUnit: string, durationSeconds = 2) =>
+    ({ kind: 'asset', assetId: 'a1', layout: 'sticker', atUnit, durationSeconds }) as const;
+  const short = ['c1.s5', 'c1.s6', 'c1.s7', 'c1.s11'];
+  const open = { ...ctx, target: null };
+
+  it('rejects a clickbait title', () => {
+    const r = validateEdl(
+      edl(GOOD, { overlays: [title('c1.s5', 'Unglaublich, dieser Radweg')] }),
+      ctx
+    );
+    expect(r.ok ? [] : r.errors).toContain('Overlay 1 (titel): Der Titel klingt reißerisch.');
+  });
+
+  it('allows two overlays in a short video, rejects a third image half a second after the second', () => {
+    const base = validateEdl(edl(short), open);
+    expect(base.ok && base.timeline.duration).toBeLessThan(30);
+    const two = validateEdl(
+      edl(short, { overlays: [title('c1.s5', 'Eins'), title('c1.s7', 'Zwei', 1)] }),
+      open
+    );
+    expect(two.ok).toBe(true);
+    const third = validateEdl(
+      edl(short, {
+        overlays: [title('c1.s5', 'Eins'), title('c1.s7', 'Zwei', 1), image('c1.s11')],
+      }),
+      open
+    );
+    expect(third.ok).toBe(false);
+    expect(third.ok ? [] : third.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^Höchstens 2 Einblendungen bei \d+ s Video, nicht 3\.$/),
+      ])
+    );
+  });
+
+  it('rejects overlays closer than 1.2 s', () => {
+    const r = validateEdl(
+      edl(short, { overlays: [title('c1.s5', 'Eins', 60), title('c1.s7', 'Zwei')] }),
+      open
+    );
+    expect(r.ok ? [] : r.errors).toContain(
+      'Overlay 2 (titel): zu dicht an der vorigen Einblendung (mindestens 1,2 s Abstand).'
+    );
+  });
+
+  it('does not count lower thirds', () => {
+    const r = validateEdl(
+      edl(short, {
+        overlays: [
+          title('c1.s5', 'Eins'),
+          title('c1.s7', 'Zwei', 1),
+          { kind: 'bauchbinde', atUnit: 'c1.s6', durationSeconds: 2 },
+        ],
+      }),
+      open
+    );
+    expect(r.ok).toBe(true);
+  });
+});

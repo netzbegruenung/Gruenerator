@@ -16,6 +16,7 @@
  */
 import { type VideoAiEdl, type VideoAiOverlay } from '@gruenerator/contracts';
 
+import { isClickbait } from './hookTitles.js';
 import { buildTimeline, type Timeline } from './timeline.js';
 import { normalizeToken, spokenBefore, type TranscriptUnit } from './transcriptUnits.js';
 
@@ -62,6 +63,7 @@ export function validateEdl(edl: VideoAiEdl, ctx: ValidationContext): Validation
       clipDurations: new Map(ctx.clips.map((c) => [c.id, c.duration])),
     });
     if (ctx.target) errors.push(...checkLength(timeline.duration, ctx.target));
+    errors.push(...checkDensity(edl, timeline));
   }
 
   errors.push(...checkOverlays(edl, ctx, clipById));
@@ -148,6 +150,7 @@ function checkOverlays(
       errors.push(`${label}: ${o.atUnit} ist nicht im Schnitt.`);
     }
     if (o.kind === 'titel') {
+      if (isClickbait(o.text)) errors.push(`${label}: Der Titel klingt reißerisch.`);
       for (const n of numbersIn(o.text)) {
         if (!spokenNumbers.has(n)) {
           errors.push(`${label}: Die Zahl ${n} wurde weder gesagt noch im Briefing genannt.`);
@@ -179,6 +182,52 @@ function checkOverlays(
   });
 
   if (lowerThirds > 1) errors.push('Höchstens eine Bauchbinde.');
+  return errors;
+}
+
+/** Text and image overlays per 60 s of output, and the air between two of them. */
+export const OVERLAY_MIN_ALLOWED = 2;
+export const OVERLAYS_PER_MINUTE = 3;
+export const OVERLAY_MIN_GAP_SECONDS = 1.2;
+
+function checkDensity(edl: VideoAiEdl, timeline: Timeline): string[] {
+  const errors: string[] = [];
+  const unitStart = new Map<number, number>();
+  for (const p of timeline.pieces) {
+    if (!unitStart.has(p.segmentIndex)) unitStart.set(p.segmentIndex, p.outStart);
+  }
+  const startOfUnit = (unitId: string): number | null => {
+    const index = edl.segments.findIndex((s) => s.unitId === unitId);
+    return unitStart.get(index) ?? null;
+  };
+  const shown: { label: string; start: number; end: number }[] = [];
+  edl.overlays.forEach((o, i) => {
+    if (o.kind !== 'titel' && o.kind !== 'asset') return;
+    const start = startOfUnit(o.atUnit);
+    if (start === null) return;
+    shown.push({
+      label: `Overlay ${i + 1} (${o.kind})`,
+      start,
+      end: start + o.durationSeconds,
+    });
+  });
+  const allowed = Math.max(
+    OVERLAY_MIN_ALLOWED,
+    Math.ceil((OVERLAYS_PER_MINUTE * timeline.duration) / 60)
+  );
+  if (shown.length > allowed) {
+    errors.push(
+      `Höchstens ${allowed} Einblendungen bei ${Math.round(timeline.duration)} s Video, nicht ${shown.length}.`
+    );
+  }
+  shown.sort((a, b) => a.start - b.start);
+  for (let i = 1; i < shown.length; i++) {
+    if (shown[i].start - shown[i - 1].end < OVERLAY_MIN_GAP_SECONDS - 1e-6) {
+      errors.push(
+        `${shown[i].label}: zu dicht an der vorigen Einblendung (mindestens 1,2 s Abstand).`
+      );
+    }
+  }
   return errors;
 }
 

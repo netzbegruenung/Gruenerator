@@ -431,7 +431,7 @@ export const videoAiCropSchema = z.object({
 });
 export type VideoAiCrop = z.infer<typeof videoAiCropSchema>;
 
-/** Face box of a piece in 0..1 of the source frame. */
+/** Face box of a piece in 0..1 of the OUTPUT frame (after the crop); x/y = top-left corner. */
 export const videoAiFaceBoxSchema = z.object({
   x: z.number().min(0).max(1),
   y: z.number().min(0).max(1),
