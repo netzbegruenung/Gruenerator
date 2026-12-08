@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('../../database/services/PostgresService.js', () => ({ getPostgresInstance: vi.fn() }));
 vi.mock('../../database/services/QdrantService/index.js', () => ({ getQdrantInstance: vi.fn() }));
 
+import { getQdrantInstance } from '../../database/services/QdrantService/index.js';
 import { zeitraum } from '../../routes/chat/agents/socialPostsTool.js';
 
 import {
@@ -18,6 +19,8 @@ import {
 import {
   anniversaryWindow,
   buildSocialPostFilter,
+  isMissingRangeIndex,
+  readSocialPosts,
   toSocialPost,
   type SocialPost,
 } from './socialPosts.js';
@@ -263,5 +266,64 @@ describe('model only for posts the friend has not judged yet', () => {
       since: '2024-12-31',
       until: '2025-01-02',
     });
+  });
+});
+
+describe('readSocialPosts ordering', () => {
+  const payload = (url: string, at: string) => ({
+    example_id: url,
+    url,
+    platform: 'instagram',
+    content: 'x',
+    published_at: at,
+  });
+  const withClient = (scroll: ReturnType<typeof vi.fn>) =>
+    vi.mocked(getQdrantInstance).mockReturnValue({
+      init: () => Promise.resolve(),
+      readClient: () => ({ scroll }),
+    } as unknown as ReturnType<typeof getQdrantInstance>);
+
+  it('lets Qdrant order by date so the newest posts come even past the scan cap', async () => {
+    const scroll = vi.fn().mockResolvedValue({
+      points: [{ payload: payload('https://x/new', '2026-12-08T10:00:00Z') }],
+    });
+    withClient(scroll);
+    const got = await readSocialPosts({ since: '2026-12-01', limit: 5 });
+    expect(got.map((p) => p.url)).toEqual(['https://x/new']);
+    expect(scroll.mock.calls[0]?.[1]).toMatchObject({
+      limit: 5,
+      order_by: { key: 'published_at', direction: 'desc' },
+    });
+  });
+
+  it('falls back to scanning and sorting when the datetime index is missing', async () => {
+    const scroll = vi
+      .fn()
+      .mockRejectedValueOnce(
+        Object.assign(new Error('Bad Request'), {
+          data: {
+            status: { error: 'Wrong input: No range index for `order_by` key: `published_at`.' },
+          },
+        })
+      )
+      .mockResolvedValueOnce({
+        points: [
+          { payload: payload('https://x/old', '2026-12-02T10:00:00Z') },
+          { payload: payload('https://x/new', '2026-12-08T10:00:00Z') },
+        ],
+        next_page_offset: null,
+      });
+    withClient(scroll);
+    const got = await readSocialPosts({ since: '2026-12-01', limit: 5 });
+    expect(got.map((p) => p.url)).toEqual(['https://x/new', 'https://x/old']);
+    expect(scroll.mock.calls[1]?.[1]).not.toHaveProperty('order_by');
+  });
+
+  it('does not swallow other Qdrant errors', async () => {
+    withClient(vi.fn().mockRejectedValue(new Error('connect ECONNREFUSED')));
+    await expect(readSocialPosts({ since: '2026-12-01', limit: 5 })).rejects.toThrow(
+      'ECONNREFUSED'
+    );
+    expect(isMissingRangeIndex(new Error('connect ECONNREFUSED'))).toBe(false);
   });
 });
