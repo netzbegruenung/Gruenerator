@@ -1,8 +1,11 @@
 name: Social Media Sync
 
 on:
-  schedule:
-    - cron: '0 3 * * *' # Daily 04:00 CET (03:00 UTC); default window = last 3 days, <=10 posts/account
+  # Schedule paused 2026-12-08: the widened roster (59 accounts) waits for an
+  # explicit OK before it runs unattended. Re-enable with
+  #   schedule:
+  #     - cron: '0 3 * * *' # Daily 03:00 UTC; default window = last 3 days, <=10 posts/account
+  # Apify account cap is 30 USD/month; worst case daily is ~1.40 USD.
   workflow_dispatch:
     inputs:
       dry_run:
