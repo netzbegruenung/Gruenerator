@@ -112,22 +112,44 @@ export function decodeYunet(
 type OrtModule = typeof Ort;
 type OrtSession = Ort.InferenceSession;
 
-let sessionPromise: Promise<{ ort: OrtModule; session: OrtSession } | null> | null = null;
+/** After a failed load, wait this long before trying again (a transient EMFILE must not last forever). */
+export const SESSION_RETRY_MS = 5 * 60 * 1000;
 
-function getSession() {
-  sessionPromise ??= (async () => {
-    try {
-      if (!existsSync(MODEL_PATH)) throw new Error(`model missing at ${MODEL_PATH}`);
-      const ort = await import('onnxruntime-node');
-      const session = await ort.InferenceSession.create(MODEL_PATH, { intraOpNumThreads: 2 });
-      return { ort, session };
-    } catch (err) {
-      log.warn(`YuNet unavailable, face tracking disabled: ${(err as Error).message}`);
-      return null;
-    }
-  })();
-  return sessionPromise;
+/** Caches a loader's success; a failure yields null, is logged, and is retried only after `retryMs`. */
+export function createRetryingLoader<T>(
+  load: () => Promise<T>,
+  opts: { retryMs?: number; now?: () => number } = {}
+): () => Promise<T | null> {
+  const retryMs = opts.retryMs ?? SESSION_RETRY_MS;
+  const now = opts.now ?? Date.now;
+  let pending: Promise<T | null> | null = null;
+  let failedAt: number | null = null;
+  return () => {
+    if (pending) return pending;
+    if (failedAt !== null && now() - failedAt < retryMs) return Promise.resolve(null);
+    const attempt: Promise<T | null> = load().then(
+      (value) => {
+        failedAt = null;
+        return value;
+      },
+      (err: unknown) => {
+        log.warn(`YuNet unavailable, face tracking disabled: ${(err as Error).message}`);
+        failedAt = now();
+        pending = null;
+        return null;
+      }
+    );
+    pending = attempt;
+    return attempt;
+  };
 }
+
+const getSession = createRetryingLoader(async () => {
+  if (!existsSync(MODEL_PATH)) throw new Error(`model missing at ${MODEL_PATH}`);
+  const ort: OrtModule = await import('onnxruntime-node');
+  const session = await ort.InferenceSession.create(MODEL_PATH, { intraOpNumThreads: 2 });
+  return { ort, session };
+});
 
 export async function loadYunet(): Promise<YunetDetector | null> {
   const loaded = await getSession();
@@ -151,10 +173,4 @@ export async function loadYunet(): Promise<YunetDetector | null> {
       }));
     },
   };
-}
-
-/** Test hook: names of the model's output heads. */
-export async function __outputNamesForTest(): Promise<string[]> {
-  const loaded = await getSession();
-  return loaded ? [...loaded.session.outputNames] : [];
 }

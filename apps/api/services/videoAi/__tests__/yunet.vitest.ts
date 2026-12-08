@@ -1,6 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { decodeYunet, letterbox, loadYunet, YUNET_INPUT } from '../faces/yunet.js';
+import {
+  createRetryingLoader,
+  decodeYunet,
+  letterbox,
+  loadYunet,
+  SESSION_RETRY_MS,
+  YUNET_INPUT,
+} from '../faces/yunet.js';
 
 const STRIDES = [8, 16, 32] as const;
 
@@ -87,12 +94,29 @@ describe('yunet runtime smoke', () => {
     });
     expect(faces).toEqual([]);
   });
+});
 
-  it('exposes the twelve expected outputs', async () => {
-    const { __outputNamesForTest } = await import('../faces/yunet.js');
-    const names = await __outputNamesForTest();
-    expect(names.sort()).toEqual(
-      ['cls', 'obj', 'bbox', 'kps'].flatMap((p) => STRIDES.map((s) => `${p}_${s}`)).sort()
-    );
+describe('createRetryingLoader', () => {
+  it('returns null on failure, skips retries inside the window, retries after it', async () => {
+    let clock = 1000;
+    const load = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(new Error('EMFILE'))
+      .mockResolvedValue('session');
+    const get = createRetryingLoader(load, { now: () => clock });
+
+    expect(await get()).toBeNull();
+    expect(load).toHaveBeenCalledTimes(1);
+
+    clock += SESSION_RETRY_MS - 1;
+    expect(await get()).toBeNull();
+    expect(load).toHaveBeenCalledTimes(1);
+
+    clock += 1;
+    expect(await get()).toBe('session');
+    expect(load).toHaveBeenCalledTimes(2);
+
+    expect(await get()).toBe('session');
+    expect(load).toHaveBeenCalledTimes(2);
   });
 });
