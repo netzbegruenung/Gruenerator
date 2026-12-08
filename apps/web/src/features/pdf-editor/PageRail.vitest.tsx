@@ -67,6 +67,26 @@ const polite = () => document.querySelector('[data-announcer="polite"]')?.textCo
 beforeEach(() => toast.error.mockReset());
 
 describe('PageRail', () => {
+  it('closes the phone overlay with its button and with Escape', async () => {
+    const onClose = vi.fn();
+    const ydoc = seededDoc();
+    const pages = ydoc.getArray(PDF_YDOC_KEYS.pages).toJSON() as never[];
+    render(
+      <PageRail
+        pages={pages}
+        docs={{}}
+        documentId="d"
+        ydoc={ydoc}
+        readOnly={false}
+        open
+        onClose={onClose}
+      />
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Seiten schließen' }));
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
   it('disables delete on the only page with an explanation', () => {
     setup(false, false);
     const btn = screen.getByRole('button', { name: 'Seite löschen' });
