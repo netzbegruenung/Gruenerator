@@ -99,7 +99,7 @@ export interface SourceProbe {
 export interface RenderWorkerDeps {
   db: { query: <T>(sql: string, params?: unknown[]) => Promise<T[]> };
   /** The live (not trashed) project row, or null. */
-  loadProject: (projectId: string) => Promise<ProjectRow | null>;
+  loadProject: (projectId: string, userId: string) => Promise<ProjectRow | null>;
   loadMedia: (userId: string, ids: readonly string[]) => Promise<MediaForInput[]>;
   /** Local file of a Mediathek item of this person, or null. */
   mediaFile: (userId: string, mediaId: string) => Promise<string | null>;
@@ -125,6 +125,8 @@ export interface RenderWorkerDeps {
     userId: string,
     params: { imageBase64: string; title: string }
   ) => Promise<{ shareToken: string }>;
+  /** Removes a share created by this render (hard delete, it was never visible to anyone). */
+  deleteShare: (userId: string, shareToken: string) => Promise<unknown>;
   notify: (
     render: ClaimedRender,
     project: Pick<ProjectRow, 'id' | 'user_id' | 'slug_suffix' | 'title'>,
@@ -166,7 +168,7 @@ export const HEARTBEAT_SQL = `UPDATE video_ai_renders SET claim_at = now()
 const PROJECT_SQL = `SELECT id, user_id, slug_suffix, title, locale, status, error, brief, inputs,
     warnings, analysis, versions, current_version, handed_off_at, created_at
   FROM video_ai_projects
-  WHERE id = $1 AND deleted_at IS NULL`;
+  WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`;
 
 const READY_SQL = `UPDATE video_ai_renders
     SET status = 'ready', video_share_token = $2, cover_share_token = $3, post_texts = $4,
@@ -250,7 +252,7 @@ function hookTitle(timeline: Pick<VideoAiTimeline, 'edl'>, fallback: string): st
 // ---------------------------------------------------------------------------
 
 async function assertWanted(deps: RenderWorkerDeps, render: ClaimedRender): Promise<ProjectRow> {
-  const row = await deps.loadProject(render.project_id);
+  const row = await deps.loadProject(render.project_id, render.user_id);
   if (!row) throw new RenderCancelledError();
   return row;
 }
@@ -268,7 +270,15 @@ export async function processRender(render: ClaimedRender, deps: RenderWorkerDep
     project.inputs.map((i) => i.mediaId)
   );
   const tokens = new Map(media.map((m) => [m.id, m.share_token]));
-  const timeline = compileTimeline(project, analysis, version, tokens);
+  let timeline: VideoAiTimeline;
+  try {
+    timeline = compileTimeline(project, analysis, version, tokens);
+  } catch (error) {
+    log.warn(`render ${render.id}: timeline does not compile: ${(error as Error).message}`);
+    throw new RenderUserError(
+      'Dieser Schnitt lässt sich nicht mehr rendern. Bitte erstelle eine neue Version.'
+    );
+  }
   if (timeline.duration > MAX_RENDER_SECONDS) {
     throw new RenderUserError(
       `Das Video ist länger als ${MAX_RENDER_SECONDS} Sekunden. Kürze den Schnitt und versuch es noch einmal.`
@@ -289,6 +299,7 @@ export async function processRender(render: ClaimedRender, deps: RenderWorkerDep
         throw new RenderUserError('Eine Arbeitskopie fehlt. Leg den KI-Schnitt neu an.');
       }
       let file = proxy;
+      let audioPath: string | null = null;
       let probed = await deps.probe(proxy);
       const window = smallestWindowWidth(
         timeline.pieces.filter((p) => p.clipId === clipId),
@@ -300,13 +311,15 @@ export async function processRender(render: ClaimedRender, deps: RenderWorkerDep
         const input = inputById.get(clipId);
         const original = input ? await deps.mediaFile(render.user_id, input.mediaId) : null;
         if (original) {
+          // Picture from the original, sound from the levelled working copy (same timeline).
           file = original;
-          probed = await deps.probe(original);
+          audioPath = proxy;
+          probed = { ...(await deps.probe(original)), hasAudio: probed.hasAudio };
         } else {
           log.warn(`render ${render.id}: original of ${clipId} not found, using the working copy`);
         }
       }
-      sources.set(clipId, { path: file, ...probed });
+      sources.set(clipId, { path: file, ...probed, audioPath });
     }
 
     // --- overlays, music, b-roll, captions ---------------------------------
@@ -415,7 +428,15 @@ export async function processRender(render: ClaimedRender, deps: RenderWorkerDep
       image.shareToken,
       JSON.stringify(postTexts satisfies Record<VideoAiPostPlatform, string>),
     ]);
-    if (rows.length === 0) throw new RenderCancelledError();
+    if (rows.length === 0) {
+      // Cancelled or trashed after all: take the two new Mediathek items back.
+      for (const token of [video.shareToken, image.shareToken]) {
+        await deps.deleteShare(render.user_id, token).catch((error: unknown) => {
+          log.warn(`render ${render.id}: share ${token} not removed: ${(error as Error).message}`);
+        });
+      }
+      throw new RenderCancelledError();
+    }
     await deps.notify(render, project, 'ready');
   } finally {
     await fs.rm(dir, { recursive: true, force: true }).catch(() => undefined);
@@ -442,7 +463,7 @@ export async function handleRenderFailure(
     await deps.db.query(CANCEL_SQL, [render.id]);
     return;
   }
-  const project = await deps.loadProject(render.project_id).catch(() => null);
+  const project = await deps.loadProject(render.project_id, render.user_id).catch(() => null);
   if (error instanceof RenderUserError) {
     await fail(render, error.message, deps, project);
     return;
@@ -465,7 +486,7 @@ export async function drainVideoAiRenders(
     RENDER_FAILURE,
   ]);
   for (const render of givenUp) {
-    const project = await deps.loadProject(render.project_id).catch(() => null);
+    const project = await deps.loadProject(render.project_id, render.user_id).catch(() => null);
     if (project) await deps.notify(render, project, 'failed');
   }
 
@@ -537,8 +558,8 @@ export function defaultDeps(): RenderWorkerDeps {
   const db = getPostgresInstance();
   return {
     db: { query: <T>(sql: string, params?: unknown[]) => db.query<T>(sql, params) },
-    loadProject: async (projectId) =>
-      (await db.query<ProjectRow>(PROJECT_SQL, [projectId]))[0] ?? null,
+    loadProject: async (projectId, userId) =>
+      (await db.query<ProjectRow>(PROJECT_SQL, [projectId, userId]))[0] ?? null,
     loadMedia: loadOwnMedia,
     mediaFile: async (userId, mediaId) => {
       const service = getSharedMediaService();
@@ -556,6 +577,13 @@ export function defaultDeps(): RenderWorkerDeps {
     createVideoShare: (userId, params) => getSharedMediaService().createVideoShare(userId, params),
     createImageShare: (userId, params) =>
       getSharedMediaService().createImageShare(userId, { ...params, contentOrigin: 'ki' }),
+    deleteShare: async (userId, shareToken) => {
+      const service = getSharedMediaService();
+      // Library items go through the trash, then are purged at once.
+      if ((await service.trashShare(userId, shareToken)) === 'ok') {
+        await service.purgeShare(shareToken, null);
+      }
+    },
     notify: async (render, project, outcome) => {
       await createNotification({
         userId: project.user_id,

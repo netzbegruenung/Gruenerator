@@ -50,6 +50,31 @@ function input(
 
 const graphOf = (args: string[]) => args[args.indexOf('-filter_complex') + 1];
 
+describe('separate sound file', () => {
+  it('takes the sound of each piece from audioPath, as its own trimmed last input', () => {
+    const pieces = [
+      piece({ segmentIndex: 0, outStart: 0 }),
+      piece({ segmentIndex: 0, outStart: 2, sourceStart: 20, sourceEnd: 23 }),
+    ];
+    const args = buildRenderGraph(
+      input(pieces, [], {
+        sources: new Map([['c1', { ...SRC, audioPath: '/in/proxy.mp4' }]]),
+        overlays: [{ path: '/o.png', x: 0, y: 0, from: 0, to: 1 }],
+      })
+    );
+    const g = graphOf(args);
+    // inputs: 0,1 pieces; 2 overlay; 3,4 proxy sound
+    expect(args.filter((a) => a === '/in/proxy.mp4')).toHaveLength(2);
+    const at = args.indexOf('/in/proxy.mp4');
+    expect(args[at - 5]).toBe('-ss');
+    expect(args[at - 4]).toBe('10');
+    expect(g).toContain('[3:a]');
+    expect(g).toContain('[4:a]');
+    expect(g).not.toContain('[0:a]');
+    expect(g).toContain('[0:v]');
+  });
+});
+
 /** Evaluates the escaped ffmpeg expressions: numbers, t, overlay_w/h, + - * /, if lt min max ceil. */
 function evaluate(expr: string, vars: Record<string, number>): number {
   const src = expr.replace(/\\,/g, ',');

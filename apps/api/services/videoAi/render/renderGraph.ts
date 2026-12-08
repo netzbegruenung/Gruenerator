@@ -48,6 +48,12 @@ export interface RenderSource {
   height: number;
   /** False: the file has no audio stream; silence of the piece length is used. */
   hasAudio: boolean;
+  /**
+   * Take the sound from this file (the levelled working copy) instead of `path`,
+   * for clips whose picture comes from the original. Same timeline as `path`.
+   * `hasAudio` then describes this file.
+   */
+  audioPath?: string | null;
 }
 
 export interface RenderGraphInput {
@@ -212,6 +218,10 @@ export function buildRenderGraph(input: RenderGraphInput): string[] {
   const extraArgs: string[] = [];
   const chains: string[] = [];
   const concatInputs: string[] = [];
+  // Separate sound inputs come last (after music), so no other input index shifts.
+  const audioInputs: { piece: number; path: string }[] = [];
+  const audioBase = () =>
+    pieces.length + overlays.length + (input.broll ?? []).length + (input.music ? 1 : 0);
 
   pieces.forEach((piece, i) => {
     const src = sources.get(piece.clipId);
@@ -235,9 +245,14 @@ export function buildRenderGraph(input: RenderGraphInput): string[] {
       )
     );
     chains.push(`[c${i}]setsar=1,format=yuv420p[v${i}]`);
+    let audioIndex = i;
+    if (src.audioPath && src.hasAudio) {
+      audioIndex = audioBase() + audioInputs.length;
+      audioInputs.push({ piece: i, path: src.audioPath });
+    }
     chains.push(
       src.hasAudio
-        ? `[${i}:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,` +
+        ? `[${audioIndex}:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,` +
             `afade=t=in:d=${FADE_IN},afade=t=out:st=${num(Math.max(0, duration - FADE_OUT))}:d=${FADE_OUT}[a${i}]`
         : `anullsrc=r=48000:cl=stereo:d=${num(duration)}[a${i}]`
     );
@@ -300,6 +315,18 @@ export function buildRenderGraph(input: RenderGraphInput): string[] {
     chains.push(`[mus][sp1]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400[duck]`);
     chains.push(`[sp2][duck]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[amix]`);
     audioOut = 'amix';
+  }
+
+  for (const a of audioInputs) {
+    const piece = pieces[a.piece];
+    extraArgs.push(
+      '-ss',
+      num(piece.sourceStart),
+      '-t',
+      num(piece.sourceEnd - piece.sourceStart),
+      '-i',
+      a.path
+    );
   }
 
   args.push(
