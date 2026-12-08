@@ -26,12 +26,14 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
+import { FinishedVideoBlock } from './FinishedVideoBlock';
 import {
   applyOps,
   cancelProject,
   getProject,
   handOff,
   isActive,
+  projectHasRunningRender,
   projectQueryKey,
   projectsQueryKey,
   removeProject,
@@ -263,9 +265,15 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
     <div className="mt-lg grid gap-lg lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className={`space-y-sm ${isPortrait(project) ? 'mx-auto w-full max-w-sm' : ''}`}>
         <Preview project={project} onTime={setTime} />
-        <Button className="w-full" onClick={() => toEditor.mutate()} disabled={toEditor.isPending}>
-          Im Editor weiterbearbeiten
-        </Button>
+        {project.handedOff && (
+          <Button
+            className="w-full"
+            onClick={() => toEditor.mutate()}
+            disabled={toEditor.isPending}
+          >
+            Im Editor weiterbearbeiten
+          </Button>
+        )}
         <p className="text-xs text-grey-500">
           {project.handedOff
             ? 'Der KI-Schnitt liegt im Editor. Änderungen machst du jetzt dort.'
@@ -320,6 +328,14 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
               </label>
             ))}
           </fieldset>
+        )}
+
+        {!project.handedOff && (
+          <FinishedVideoBlock
+            project={project}
+            onEditor={() => toEditor.mutate()}
+            editorPending={toEditor.isPending}
+          />
         )}
 
         {!project.handedOff && (
@@ -440,7 +456,10 @@ export default function KiSchnittProjectPage() {
     queryKey: projectQueryKey(ref),
     enabled: ref.length > 0,
     queryFn: () => getProject(ref),
-    refetchInterval: (query) => (isActive(query.state.data?.status) ? 3000 : false),
+    refetchInterval: (query) =>
+      isActive(query.state.data?.status) || projectHasRunningRender(query.state.data)
+        ? 3000
+        : false,
   });
   useDocumentTitle(data ? `${data.title} – KI-Schnitt – Grünerator` : 'KI-Schnitt – Grünerator');
 
