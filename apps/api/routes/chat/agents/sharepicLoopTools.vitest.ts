@@ -201,7 +201,9 @@ describe('edit_sharepic', () => {
         photos: props.photos,
         revisionOf: 'v1',
       });
-      expect(events.some((e) => e.type === 'sharepic_complete')).toBe(true);
+      // No text was written: the vision review must not get a turn at the words.
+      const complete = events.find((e) => e.type === 'sharepic_complete')!;
+      expect(complete.payload).not.toHaveProperty('review');
     });
 
     it('says so when the sharepic already has that size', async () => {

@@ -151,7 +151,9 @@ Fotos des Turns gehen automatisch mit. Was sich wirklich geändert hat, steht im
         sse.send('sharepic_complete', {
           message: 'Sharepic überarbeitet',
           variants: [variant],
-          ...reviewHint({ brief: anweisung || `Größe ${groesse}`, mode: 'edit' }),
+          // A size change alone wrote no text: the review has nothing to judge, and
+          // its patch would rewrite words the person already accepted.
+          ...(anweisung ? reviewHint({ brief: anweisung, mode: 'edit' }) : {}),
         });
         // Facts read off the two specs, never the wording of the request: a size the creator
         // could not build came back as „Format auf 1:1" with a green tick.
