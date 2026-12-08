@@ -328,6 +328,22 @@ export function trashVideoAiProject(userId: string, id: string): Promise<OwnedTr
   return trashOwnedRow(VIDEO_AI_PROJECT_TRASH, userId, id);
 }
 
+/** Trashed rows count too: they can still be restored, and the purge that removes them decides. */
+async function proxyShareStillReferenced(shareToken: string): Promise<boolean> {
+  try {
+    const rows = await getPostgresInstance().query<{ id: string }>(
+      `SELECT id FROM video_ai_projects -- share-reference check, trashed rows included
+        WHERE analysis @> $1::jsonb
+        LIMIT 1`,
+      [JSON.stringify({ clips: [{ proxyShareToken: shareToken }] })]
+    );
+    return rows.length > 0;
+  } catch {
+    // Unreadable: keep the file. A proxy left behind is disk, not data.
+    return true;
+  }
+}
+
 export async function purgeVideoAiProject(id: string, cutoff: Date | null): Promise<boolean> {
   const row = await deleteTrashedRow<{
     id: string;
@@ -337,6 +353,9 @@ export async function purgeVideoAiProject(id: string, cutoff: Date | null): Prom
   if (row === null) return false;
   // Best-effort, like every purge's files: a proxy left behind is disk, not data.
   for (const clip of row.analysis?.clips ?? []) {
+    // A highlight child shares its parent's working copies (and the other way
+    // round): the share goes with the last project that still references it.
+    if (await proxyShareStillReferenced(clip.proxyShareToken)) continue;
     await getSharedMediaService()
       .purgeInternalShare(clip.proxyShareToken, row.user_id, ['video-ai-proxy'])
       .catch(() => false);
