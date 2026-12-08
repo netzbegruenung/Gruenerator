@@ -16,20 +16,23 @@
  *                          österreichischen Rezepts — Österreich hat keine
  *                          Landesverbands-Gliederung im Sinne dieses Rosters.
  *   --max-posts <N>        Max posts per account (default 10).
- *   --since <YYYY-MM-DD>   Only posts newer than this date (default: 3 days ago).
+ *   --since <YYYY-MM-DD>   Only posts newer than this date (default: 2 days ago).
  *   --max-results <N>      Hard cap on fetched posts across all accounts per
- *                          run (default MAX_RESULTS_PER_RUN = 1500).
+ *                          run (default MAX_RESULTS_PER_RUN = 190).
  *   --platform <name>      Restrict to one platform: instagram | facebook.
  *                          Omit to scrape both. Use when a registered FB
  *                          handle is non-public (Apify returns
  *                          "not_available") and you don't want to keep
  *                          paying for empty fetches.
  *
- * One-time backfill (for the "exactly one year ago" feature; ~$2.30 per 1000
- * results, so check the cap first). Point id = hash of the post URL, so this
- * OVERWRITES existing points and gives them their real `published_at`:
+ * One-time backfill (for the "exactly one year ago" feature). Cost: Instagram
+ * 2.30 USD, Facebook 4.03 USD per 1000 results (measured 2026-12). The Apify
+ * account is capped at 30 USD/month and the daily sync takes up to ~23 USD of
+ * it, so a backfill only fits in slices, after checking the month's usage.
+ * Point id = hash of the post URL, so this OVERWRITES existing points and gives
+ * them their real `published_at`:
  *   ... apps/api/scrape-social-media.ts --all-lvs --since <today minus 13 months> \
- *       --max-posts 300 --max-results 25000
+ *       --max-posts 300 --max-results <what the month still allows>
  *   (same with --federal for the roster accounts; `--federal` covers
  *   everything outside the LV roster, i.e. Fraktion, Jugend, persons, AT.)
  *

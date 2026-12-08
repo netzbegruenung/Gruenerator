@@ -17,9 +17,17 @@ const FACEBOOK_ACTOR = 'apify/facebook-posts-scraper';
 const DEFAULT_WAIT_SECS = 180;
 // Daily run: only the last few days, a handful of posts per account (cost control).
 const DEFAULT_MAX_POSTS_PER_ACCOUNT = 10;
-const DEFAULT_SINCE_DAYS = 3;
-/** Hard cap on fetched posts per run, across all accounts (Apify bills per result). */
-export const MAX_RESULTS_PER_RUN = 1500;
+// Two days: a daily run then overlaps by one day, and posts are deduplicated by
+// URL anyway — every extra day of window is paid again.
+const DEFAULT_SINCE_DAYS = 2;
+/**
+ * Hard cap on fetched posts per run, across all accounts (Apify bills per result).
+ * The Apify account is capped at 30 USD/month and shared with the monitor, the
+ * LV thumbnails and board sources. Measured 2026-12: Instagram 2.30 USD, Facebook
+ * 4.03 USD per 1000 results → 190 results cost at most ~0.77 USD, ~23 USD/month
+ * for a daily run even if every result were a Facebook post.
+ */
+export const MAX_RESULTS_PER_RUN = 190;
 
 type Platform = 'instagram' | 'facebook';
 type CountryCode = 'DE' | 'AT';
