@@ -37,6 +37,7 @@ const CardActionsMenu: React.FC<CardActionsMenuProps> = React.memo(
     if (!onShare && !onDelete && !children) return null;
 
     return (
+      // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- wrapper only swallows click/keys so they do not reach the surrounding card or link; the controls inside are the interactive elements
       <div
         className={cn('shrink-0', className)}
         // stopPropagation keeps the click off the card's own onClick, but when the

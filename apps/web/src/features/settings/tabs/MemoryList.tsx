@@ -48,7 +48,7 @@ const ORIGIN_LABEL: Record<MemoryOrigin, string | null> = {
 };
 
 export const memoryTextareaClass =
-  'w-full resize-none rounded-md border border-grey-300 bg-input-bg p-sm text-sm text-foreground placeholder:text-grey-400 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:border-grey-600';
+  'w-full resize-none rounded-md border border-grey-500 bg-input-bg p-sm text-sm text-foreground placeholder:text-grey-400 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:border-grey-500';
 
 interface MemoryListProps {
   memories: UserMemory[];

@@ -17,6 +17,10 @@ const COVER_BACKGROUND =
   'radial-gradient(115% 80% at 30% 106%, rgba(255,255,255,0.5) 0%, rgba(255,255,255,0) 60%),' +
   'linear-gradient(177deg, #c1447a 0%, #c85684 30%, #c4728f 55%, #c095a8 78%, #cdb3bf 100%)';
 
+// The subtitle sits on the pale bottom of the gradient; white (even at full
+// strength) is 1.8:1 to 2.6:1 there, this dark plum is 6.4:1 or better.
+const COVER_SUBTITLE_COLOR = '#3a0f24';
+
 // Type scale in container-query units, so a tile keeps its proportions whether
 // it sits in the narrow scroll row or the wide "Eigene" grid.
 const TITLE_SIZES = { xl: '17cqw', lg: '14cqw', md: '11cqw', sm: '8.6cqw' } as const;
@@ -72,8 +76,8 @@ const NotebookCoverArt = memo(
       </p>
       {subtitle && (
         <p
-          className="absolute bottom-[7%] right-[7%] m-0 truncate font-bold text-white/90"
-          style={{ fontSize: '5.4cqw', left: '10%' }}
+          className="absolute bottom-[7%] right-[7%] m-0 truncate font-bold"
+          style={{ fontSize: '5.4cqw', left: '10%', color: COVER_SUBTITLE_COLOR }}
         >
           {subtitle}
         </p>

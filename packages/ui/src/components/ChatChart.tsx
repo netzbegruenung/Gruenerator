@@ -20,6 +20,7 @@ import {
   ChartLegendContent,
   ChartTooltip,
   ChartTooltipContent,
+  seriesDash,
   type ChartConfig,
 } from './chart';
 
@@ -167,13 +168,14 @@ function renderChart(
           <YAxis tickLine={false} axisLine={false} tickMargin={8} width={40} />
           <ChartTooltip content={<ChartTooltipContent />} />
           {showLegend ? <ChartLegend content={<ChartLegendContent />} /> : null}
-          {data.yKeys.map((key) => (
+          {data.yKeys.map((key, i) => (
             <Line
               key={key}
               dataKey={key}
               type="monotone"
               stroke={`var(--color-${key})`}
               strokeWidth={2}
+              strokeDasharray={seriesDash(i)}
               dot={false}
             />
           ))}
