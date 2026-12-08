@@ -52,6 +52,8 @@ export interface GroupFeedCardProps {
   groupId: string;
   isAdmin: boolean;
   canComment: boolean;
+  /** Kommentare bleiben lesbar, neue (und Antworten) gehen nicht: Austausch aus, Projekt archiviert. */
+  commentsLocked?: boolean;
   currentUserId: string | null;
   currentUserName: string | null;
   defaultOpen?: boolean;
@@ -184,6 +186,7 @@ export function GroupFeedCard({
   groupId,
   isAdmin,
   canComment,
+  commentsLocked = false,
   currentUserId,
   currentUserName,
   defaultOpen = false,
@@ -400,6 +403,7 @@ export function GroupFeedCard({
           currentUserId={currentUserId}
           currentUserName={currentUserName}
           isAdmin={isAdmin}
+          readOnly={commentsLocked}
         />
       )}
 

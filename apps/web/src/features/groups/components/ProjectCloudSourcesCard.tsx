@@ -31,7 +31,9 @@ import {
   useConfirm,
 } from '@gruenerator/ui';
 import { useState } from 'react';
-import { PiCloud, PiDotsThreeVertical, PiGoogleDriveLogo, PiPlus } from 'react-icons/pi';
+import { PiCloud, PiDotsThreeVertical, PiGoogleDriveLogo } from 'react-icons/pi';
+
+import { PROJECT_CARD_ACTION, ProjectCardHeader } from './ProjectCardHeader';
 
 interface ProjectCloudSourcesCardProps {
   groupId: string;
@@ -165,52 +167,46 @@ export function ProjectCloudSourcesCard({
         aria-labelledby="projekt-ablagen-titel"
         className="flex flex-col gap-xs rounded-[20px] bg-card px-md py-sm shadow-sm"
       >
-        <div className="flex items-center gap-sm">
-          <PiCloud aria-hidden className="size-5 shrink-0 text-primary-600 dark:text-primary-400" />
-          <h2
-            id="projekt-ablagen-titel"
-            className="m-0 shrink-0 whitespace-nowrap text-[15px] font-semibold"
-          >
-            Cloud
-          </h2>
-          <Badge variant="outline">Experimentell</Badge>
-          <span className="flex-1" />
-          {canEdit && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  disabled={busy}
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border-none bg-transparent px-2 py-1 font-[inherit] text-sm font-medium text-primary-600 hover:bg-muted disabled:cursor-default disabled:opacity-60 dark:text-primary-400"
-                >
-                  <PiPlus aria-hidden className="size-4" />
-                  {busy ? 'Wird eingelesen …' : 'Quelle'}
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => setOpen(true)}>
-                  <PiCloud aria-hidden className="mr-xs size-4" />
-                  Wolke-Ordner …
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void addDriveFiles()}>
-                  <PiGoogleDriveLogo aria-hidden className="mr-xs size-4" />
-                  Dateien aus Google Drive …
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-        </div>
+        <ProjectCardHeader
+          icon={PiCloud}
+          title="Cloud"
+          titleId="projekt-ablagen-titel"
+          actions={
+            <>
+              <Badge variant="outline">Experimentell</Badge>
+              {canEdit && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-label={busy ? 'Wird eingelesen …' : 'Quelle hinzufügen'}
+                      className={PROJECT_CARD_ACTION}
+                    >
+                      {busy ? 'Wird eingelesen …' : 'Hinzufügen'}
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => setOpen(true)}>
+                      <PiCloud aria-hidden className="mr-xs size-4" />
+                      Wolke-Ordner …
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => void addDriveFiles()}>
+                      <PiGoogleDriveLogo aria-hidden className="mr-xs size-4" />
+                      Dateien aus Google Drive …
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+            </>
+          }
+        />
         {archived && sources.length > 0 && (
           <p className="m-0 text-xs text-muted-foreground">
             Pausiert, solange das Projekt archiviert ist.
           </p>
         )}
-        {sources.length === 0 ? (
-          <p className="m-0 text-sm text-muted-foreground">
-            Verbinde einen Nextcloud-Ordner oder Dateien aus Google Drive: sie landen bei den
-            Dateien und bleiben aktuell.
-          </p>
-        ) : (
+        {sources.length === 0 ? null : (
           <ul className="m-0 flex list-none flex-col gap-xs p-0">
             {sources.map((source) => {
               const syncing = sync.isPending && sync.variables === source.id;

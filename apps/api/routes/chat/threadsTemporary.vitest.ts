@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Request } from 'express';
 
-const assertCanShare = vi.fn();
+const assertCanUse = vi.fn();
 const insertThread = vi.fn();
 const query = vi.fn();
 
@@ -15,7 +15,7 @@ vi.mock('../../database/services/PostgresService.js', () => ({
   getPostgresInstance: () => ({ query, queryOne: vi.fn() }),
 }));
 vi.mock('../../services/groups/groupMembership.js', () => ({
-  assertCanShareToGroup: (groupId: string, userId: string) => assertCanShare(groupId, userId),
+  assertCanUseProjectChats: (groupId: string, userId: string) => assertCanUse(groupId, userId),
 }));
 vi.mock('../../services/chat/threadRecallEmbeddingService.js', () => ({}));
 const threadNeedsTitle = vi.fn(async () => true);
@@ -57,7 +57,7 @@ function row(temporary: boolean) {
 }
 
 beforeEach(() => {
-  assertCanShare.mockReset().mockResolvedValue({});
+  assertCanUse.mockReset().mockResolvedValue({});
   query.mockReset();
   insertThread.mockReset();
   generateThreadTitle.mockClear();

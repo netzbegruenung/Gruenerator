@@ -2,7 +2,7 @@ import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { type GroupFeedItem } from '@gruenerator/shared/groups';
 import { screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../../../test/msw-server';
 import { axe, renderWithProviders } from '../../../../test-utils';
@@ -46,8 +46,10 @@ const item = (id: string, title: string, note: string | null): GroupFeedItem => 
 
 const items = [item('d1', 'Ohne Notiz', null), item('d2', 'Mit Notiz', 'Bitte lesen.')];
 
-function render(props: Partial<React.ComponentProps<typeof GroupContentArea>> = {}, route = '/') {
-  return renderWithProviders(
+type Props = Partial<React.ComponentProps<typeof GroupContentArea>>;
+
+function element(props: Props = {}) {
+  return (
     <GroupContentArea
       groupId="g1"
       groupName="Team"
@@ -55,6 +57,22 @@ function render(props: Partial<React.ComponentProps<typeof GroupContentArea>> = 
       isLoading={false}
       isAdmin
       hasAustausch
+      austauschEnabled
+      isArchived={false}
+      writeDocuments
+      view="austausch"
+      tabBar={<p>REITER</p>}
+      pane={({ onDiscuss }) => (
+        <div>
+          <p>ÜBERSICHT</p>
+          {onDiscuss && (
+            <button type="button" onClick={() => onDiscuss(items[0]!)}>
+              besprechen
+            </button>
+          )}
+        </div>
+      )}
+      onOpenAustausch={() => {}}
       isSystem={false}
       currentUserId="me"
       currentUserName="Moritz"
@@ -63,30 +81,23 @@ function render(props: Partial<React.ComponentProps<typeof GroupContentArea>> = 
       actions={null}
       onUseTemplate={() => {}}
       cloningId={null}
-      overviewMain={<p>ÜBERSICHT</p>}
-      sidebar={({ onDiscuss }) => (
-        <div>
-          <p>SEITENSPALTE</p>
-          {onDiscuss && (
-            <button type="button" onClick={() => onDiscuss(items[0]!)}>
-              besprechen
-            </button>
-          )}
-        </div>
-      )}
       {...props}
-    />,
-    { route }
+    />
   );
 }
 
+function render(props: Props = {}, route = '/') {
+  return renderWithProviders(element(props), { route });
+}
+
 describe('GroupContentArea', () => {
-  it('team: one page — chats on top, Austausch below, new post behind the plus', async () => {
+  it('Austausch tab: posts at full width, new post behind the plus', async () => {
     const { user, container } = render();
-    expect(screen.getByText('ÜBERSICHT')).toBeInTheDocument();
-    expect(screen.getByText('SEITENSPALTE')).toBeInTheDocument();
-    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Austausch' })).toBeInTheDocument();
+    expect(screen.getByText('REITER')).toBeInTheDocument();
+    expect(screen.queryByText('ÜBERSICHT')).not.toBeInTheDocument();
+    expect(screen.getByRole('tabpanel')).toContainElement(
+      screen.getByRole('heading', { name: 'Austausch' })
+    );
     // Posts stand expanded; a share without a note stays in the lists (Dateien, Notebooks).
     expect(screen.getByText('Bitte lesen.')).toBeInTheDocument();
     expect(screen.queryByText('Ohne Notiz')).not.toBeInTheDocument();
@@ -111,6 +122,13 @@ describe('GroupContentArea', () => {
         isLoading={false}
         isAdmin
         hasAustausch
+        austauschEnabled
+        isArchived={false}
+        writeDocuments
+        view="austausch"
+        tabBar={<p>REITER</p>}
+        pane={() => <p>ÜBERSICHT</p>}
+        onOpenAustausch={() => {}}
         isSystem={false}
         currentUserId="me"
         currentUserName="Moritz"
@@ -119,8 +137,6 @@ describe('GroupContentArea', () => {
         actions={null}
         onUseTemplate={() => {}}
         cloningId={null}
-        overviewMain={<p>ÜBERSICHT</p>}
-        sidebar={() => <p>SEITENSPALTE</p>}
         searchSignal={1}
       />
     );
@@ -130,10 +146,20 @@ describe('GroupContentArea', () => {
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
   });
 
-  it('“Im Austausch besprechen” brings the shared item into Austausch', async () => {
-    const { user } = render();
+  it('“Im Austausch besprechen” brings the shared item into Austausch and opens the tab', async () => {
+    const onOpenAustausch = vi.fn();
+    // Besprochen wird aus der Übersicht heraus; der Wechsel kommt vom Elternteil.
+    const { user, rerender } = render({ onOpenAustausch, view: 'uebersicht' });
     await user.click(screen.getByRole('button', { name: 'besprechen' }));
+    expect(onOpenAustausch).toHaveBeenCalledOnce();
+    rerender(element({ onOpenAustausch, view: 'austausch' }));
     expect(await screen.findByText('Ohne Notiz')).toBeInTheDocument();
+  });
+
+  it('other tabs show their pane instead of the Austausch', () => {
+    render({ view: 'uebersicht' });
+    expect(screen.getByText('ÜBERSICHT')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Austausch' })).not.toBeInTheDocument();
   });
 
   it('deep link ?beitrag=<shareId> shows that item, even without a note', () => {
@@ -141,7 +167,7 @@ describe('GroupContentArea', () => {
     expect(screen.getByText('Ohne Notiz')).toBeInTheDocument();
   });
 
-  it('only you in the project: no Austausch', () => {
+  it('only you in the project: no Austausch, even when asked for', () => {
     render({ hasAustausch: false });
     expect(screen.getByText('ÜBERSICHT')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Austausch' })).not.toBeInTheDocument();

@@ -112,7 +112,7 @@ describe('ProjectCloudSourcesCard', () => {
     const { user } = renderWithProviders(
       <ProjectCloudSourcesCard groupId="g1" isAdmin archived={false} />
     );
-    await user.click(await screen.findByRole('button', { name: 'Quelle' }));
+    await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
     await user.click(await screen.findByRole('menuitem', { name: /Wolke-Ordner/ }));
     const input = await screen.findByLabelText('Freigabelink des Ordners');
     await user.type(input, 'keinlink');
@@ -164,7 +164,7 @@ describe('ProjectCloudSourcesCard', () => {
     const { user } = renderWithProviders(
       <ProjectCloudSourcesCard groupId="g1" isAdmin archived={false} />
     );
-    await user.click(await screen.findByRole('button', { name: 'Quelle' }));
+    await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
     await user.click(await screen.findByRole('menuitem', { name: /Google Drive/ }));
 
     await waitFor(() =>
@@ -194,7 +194,7 @@ describe('ProjectCloudSourcesCard', () => {
     const { user } = renderWithProviders(
       <ProjectCloudSourcesCard groupId="g1" isAdmin archived={false} />
     );
-    await user.click(await screen.findByRole('button', { name: 'Quelle' }));
+    await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
     await user.click(await screen.findByRole('menuitem', { name: /Google Drive/ }));
     await waitFor(() => expect(onError).toHaveBeenCalled());
     expect(pickGoogleFiles).not.toHaveBeenCalled();
@@ -206,6 +206,6 @@ describe('ProjectCloudSourcesCard', () => {
     expect(
       await screen.findByText(/Pausiert, solange das Projekt archiviert ist/)
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Quelle' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Quelle hinzufügen' })).not.toBeInTheDocument();
   });
 });
