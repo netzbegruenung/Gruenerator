@@ -46,11 +46,30 @@ describe('setGroupViewPrefs', () => {
       { hiddenSidebarCards: ['links', 'links'] },
       postgres as never
     );
-    expect(result).toEqual({ hidden_sidebar_cards: ['links'], start_view: null });
+    expect(result).toEqual({ hidden_sidebar_cards: ['links'], widget_order: [], start_view: null });
     const [sql, params] = postgres.queryOne.mock.calls[0] as [string, unknown[]];
     expect(sql).toContain('hidden_sidebar_cards = $3::text[]');
     expect(sql).not.toContain('start_view = $');
     expect(params).toEqual(['g1', 'u1', ['links']]);
+  });
+
+  it('writes the widget order without touching the hidden cards', async () => {
+    const postgres = pg({
+      hidden_sidebar_cards: [],
+      widget_order: ['cloud', 'anweisungen'],
+      start_view: null,
+    });
+    const result = await setGroupViewPrefs(
+      'g1',
+      'u1',
+      { widgetOrder: ['cloud', 'anweisungen', 'cloud'] },
+      postgres as never
+    );
+    expect(result?.widget_order).toEqual(['cloud', 'anweisungen']);
+    const [sql, params] = postgres.queryOne.mock.calls[0] as [string, unknown[]];
+    expect(sql).toContain('widget_order = $3::text[]');
+    expect(sql).not.toContain('hidden_sidebar_cards = $');
+    expect(params).toEqual(['g1', 'u1', ['cloud', 'anweisungen']]);
   });
 
   it('resets the start view with null', async () => {

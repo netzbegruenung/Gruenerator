@@ -95,6 +95,7 @@ export const group_memberships = pgTable('group_memberships', {
   // for the "new since" markers, hidden sidebar cards, preferred start view.
   last_seen_at: timestamp('last_seen_at', { withTimezone: true }),
   hidden_sidebar_cards: text('hidden_sidebar_cards').array().notNull().default(['mitglieder']),
+  widget_order: text('widget_order').array().notNull().default([]),
   start_view: text('start_view'),
 });
 

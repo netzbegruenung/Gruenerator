@@ -257,8 +257,8 @@ export const projectSidebarCardSchema = z.enum([
 ]);
 export type ProjectSidebarCard = z.infer<typeof projectSidebarCardSchema>;
 /**
- * Hidden until a member shows them: the member list also has its own tab.
- * Mirrors the column default of `group_memberships.hidden_sidebar_cards`.
+ * Hidden until a member shows them: the member list is one click away in the
+ * project menu. Mirrors the column default of `group_memberships.hidden_sidebar_cards`.
  */
 export const DEFAULT_HIDDEN_SIDEBAR_CARDS: readonly ProjectSidebarCard[] = ['mitglieder'];
 
@@ -268,7 +268,7 @@ export const projectViewSchema = z.enum([
   'austausch',
   'inhalte',
   'aufgaben',
-  'mitglieder',
+  'widgets',
 ]);
 export type ProjectView = z.infer<typeof projectViewSchema>;
 
@@ -283,6 +283,8 @@ export const groupMembershipSchema = z.object({
   last_seen_at: z.string().nullish(),
   // Stored ids may outlive the enum (older/newer clients): read tolerantly as strings.
   hidden_sidebar_cards: z.array(z.string()).default([]),
+  // Widget order chosen by the member; empty = default order.
+  widget_order: z.array(z.string()).default([]),
   start_view: z.string().nullish(),
 });
 export type GroupMembershipDto = z.infer<typeof groupMembershipSchema>;
@@ -388,6 +390,12 @@ export const setGroupViewPrefsBodySchema = z.object({
     .max(20)
     .transform((cards) => [...new Set(cards)])
     .optional(),
+  // Full order of the widgets; [] resets to the default order.
+  widgetOrder: z
+    .array(projectSidebarCardSchema)
+    .max(20)
+    .transform((cards) => [...new Set(cards)])
+    .optional(),
   // null resets to the default view; absent leaves it alone.
   startView: projectViewSchema.nullish(),
 });
@@ -475,6 +483,7 @@ export const groupSeenResponseSchema = z.object({
 export const groupViewPrefsResponseSchema = z.object({
   success: z.literal(true),
   hidden_sidebar_cards: z.array(z.string()),
+  widget_order: z.array(z.string()),
   start_view: z.string().nullable(),
 });
 

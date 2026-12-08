@@ -18,7 +18,6 @@ import {
   useSetGroupArchived,
   useUpdateGroupInfo,
 } from '@gruenerator/shared/groups';
-import { useMediaQuery } from '@gruenerator/shared/hooks';
 import {
   Button,
   cn,
@@ -44,7 +43,16 @@ import {
   useIsMobile,
 } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Fragment,
+  memo,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   HiDotsVertical,
   HiOutlineLink,
@@ -105,9 +113,11 @@ import {
 } from './ProjectSettingsDialog';
 import { ProjectTabs } from './ProjectTabs';
 import { ProjectTasksCard } from './ProjectTasksCard';
+import { ProjectWidgetsPane } from './ProjectWidgetsPane';
 import {
   newSinceLabel,
   newSinceVisit,
+  orderWidgets,
   resolveProjectTab,
   summaryPrompt,
   visibleProjectViews,
@@ -145,6 +155,7 @@ export interface GroupData {
     last_seen_at?: string | null;
     start_view?: string | null;
     hidden_sidebar_cards?: string[];
+    widget_order?: string[];
   };
   groupInfo?: GroupInfo;
   joinToken?: string;
@@ -411,10 +422,8 @@ const GroupInfoSection = memo(
     const sharedKeys = useMemo(() => sharedContentKeys(feedItems), [feedItems]);
 
     // ── Reiter ──────────────────────────────────────────────────────────
-    // Nur Reiter mit Inhalt; der offene steht in `?ansicht=`. Schmal wandert
-    // die Seitenleiste in einen eigenen Reiter „Infos“.
+    // Nur Reiter mit Inhalt; der offene steht in `?ansicht=`.
     const [searchParams, setSearchParams] = useSearchParams();
-    const narrow = useMediaQuery('(max-width: 899px)');
     const visibleViews = useMemo(
       () =>
         visibleProjectViews({
@@ -422,30 +431,16 @@ const GroupInfoSection = memo(
           showAustausch: hasAustauschTab,
           hasContents: fileItems.length > 0 || (canShare && !isSystem),
           hasBoard,
-          showMembers: isTeam && hasOthers,
         }),
-      [
-        showChats,
-        hasAustauschTab,
-        fileItems.length,
-        canShare,
-        isSystem,
-        hasBoard,
-        isTeam,
-        hasOthers,
-      ]
+      [showChats, hasAustauschTab, fileItems.length, canShare, isSystem, hasBoard]
     );
     const view = resolveProjectTab(
       searchParams.get('ansicht'),
       !!searchParams.get('beitrag'),
       data?.membership?.start_view,
-      visibleViews,
-      narrow
+      visibleViews
     );
-    const tabs = useMemo<ProjectTab[]>(
-      () => (narrow ? [...visibleViews, 'infos'] : visibleViews),
-      [narrow, visibleViews]
-    );
+    const tabs: ProjectTab[] = visibleViews;
     const canGo = useCallback((tab: ProjectTab) => tabs.includes(tab), [tabs]);
     const updateParams = useCallback(
       (change: (next: URLSearchParams) => void) =>
@@ -577,22 +572,16 @@ const GroupInfoSection = memo(
           },
           {
             onSuccess: () =>
-              onSuccessMessage?.(
-                'Karte ausgeblendet. Über „Seitenleiste anpassen“ holst du sie zurück.'
-              ),
+              onSuccessMessage?.('Widget ausgeblendet. Im Reiter „Widgets“ holst du es zurück.'),
             onError: (err: Error) =>
-              onErrorMessage?.(err.message || 'Die Seitenleiste konnte nicht gespeichert werden.'),
+              onErrorMessage?.(err.message || 'Die Widgets konnten nicht gespeichert werden.'),
           }
         ),
       [setViewPrefs, hiddenCards, onSuccessMessage, onErrorMessage]
     );
     const cardMenu = (card: ProjectSidebarCard) =>
       isMember ? (
-        <ProjectCardMenu
-          card={card}
-          onHide={hideCard}
-          onCustomize={() => openSettings('ansicht')}
-        />
+        <ProjectCardMenu card={card} onHide={hideCard} onCustomize={() => selectTab('widgets')} />
       ) : null;
     const show = (card: ProjectSidebarCard) => !hiddenCards.includes(card);
     // Wer verwalten darf, entscheidet dieselbe Regel wie auf dem Server
@@ -738,10 +727,39 @@ const GroupInfoSection = memo(
     const availableCards = (Object.keys(cardAvailable) as ProjectSidebarCard[]).filter(
       (c) => cardAvailable[c]
     );
-    // Im Reiter „Aufgaben“ steht das Board links; rechts nicht noch einmal.
-    const showCard = (c: ProjectSidebarCard) =>
-      cardAvailable[c] && show(c) && !(c === 'aufgaben' && view === 'aufgaben');
-    const hiddenCount = availableCards.filter((c) => !show(c)).length;
+    // Reihenfolge der Person (Reiter „Widgets“), dann neue in Standardreihenfolge.
+    const orderedCards = orderWidgets(availableCards, data?.membership?.widget_order ?? []);
+    const visibleCards = orderedCards.filter(show);
+    const hiddenAvailable = orderedCards.filter((c) => !show(c));
+    const reorderWidgets = (ids: ProjectSidebarCard[]) =>
+      setViewPrefs.mutate(
+        // Ausgeblendete behalten ihren Platz hinten, damit Einblenden sie dort findet.
+        { widgetOrder: [...ids, ...hiddenAvailable] },
+        {
+          onError: (err: Error) =>
+            onErrorMessage?.(err.message || 'Die Reihenfolge konnte nicht gespeichert werden.'),
+        }
+      );
+    const showWidget = (card: ProjectSidebarCard) =>
+      setViewPrefs.mutate(
+        { hiddenSidebarCards: hiddenCards.filter((c) => c !== card) as ProjectSidebarCard[] },
+        {
+          onError: (err: Error) =>
+            onErrorMessage?.(err.message || 'Die Widgets konnten nicht gespeichert werden.'),
+        }
+      );
+    const widgetsCustomized =
+      (data?.membership?.widget_order?.length ?? 0) > 0 ||
+      hiddenCards.length !== DEFAULT_HIDDEN_SIDEBAR_CARDS.length ||
+      hiddenCards.some((c) => !DEFAULT_HIDDEN_SIDEBAR_CARDS.includes(c as ProjectSidebarCard));
+    const resetWidgets = () =>
+      setViewPrefs.mutate(
+        { widgetOrder: [], hiddenSidebarCards: [...DEFAULT_HIDDEN_SIDEBAR_CARDS] },
+        {
+          onError: (err: Error) =>
+            onErrorMessage?.(err.message || 'Die Widgets konnten nicht gespeichert werden.'),
+        }
+      );
 
     return (
       <>
@@ -852,17 +870,10 @@ const GroupInfoSection = memo(
                     {data?.groupInfo?.name}
                   </h1>
                 </div>
-                <p className="text-[15px] text-muted-foreground mt-xs m-0">
-                  {isSystem
-                    ? 'Für alle im Grünerator'
-                    : // Ohne geladene Liste keine Zahl — „0 Mitglieder" wäre falsch.
-                      isLoadingMembers || isErrorMembers
-                      ? 'Projekt'
-                      : `Projekt · ${memberCount} ${memberCount === 1 ? 'Mitglied' : 'Mitglieder'}`}
-                </p>
-                {isTeam && data?.groupInfo?.description && (
-                  <p className="m-0 mt-xs line-clamp-2 whitespace-pre-wrap text-sm text-muted-foreground">
-                    {data.groupInfo.description}
+                {/* Unter dem Namen steht, worum es geht; die Mitglieder stehen im Menü. */}
+                {(isSystem || data?.groupInfo?.description) && (
+                  <p className="m-0 mt-xs line-clamp-2 whitespace-pre-wrap text-[15px] text-muted-foreground">
+                    {isSystem ? 'Für alle im Grünerator' : data?.groupInfo?.description}
                   </p>
                 )}
               </div>
@@ -953,11 +964,7 @@ const GroupInfoSection = memo(
                     </DropdownMenuItem>
                   )}
                   {isTeam && (
-                    <DropdownMenuItem
-                      onClick={() =>
-                        canGo('mitglieder') ? goToTab('mitglieder') : setMembersDialogOpen(true)
-                      }
-                    >
+                    <DropdownMenuItem onClick={() => setMembersDialogOpen(true)}>
                       <HiOutlineUserGroup className="size-4 mr-xs" />
                       Mitglieder ({memberCount})
                     </DropdownMenuItem>
@@ -1058,33 +1065,6 @@ const GroupInfoSection = memo(
                 canLink={!!data?.isAdmin && !isArchived}
                 onErrorMessage={onErrorMessage}
               />
-            ) : view === 'mitglieder' ? (
-              <div className="flex flex-col gap-sm">
-                {data?.isAdmin && !isArchived && (
-                  <div className="flex justify-end">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="rounded-full"
-                      onClick={openInviteDialog}
-                    >
-                      <HiOutlineMail aria-hidden />
-                      Einladen
-                    </Button>
-                  </div>
-                )}
-                <div className="rounded-[20px] bg-card px-md py-sm shadow-[0_2px_8px_rgba(0,0,0,0.05)]">
-                  <GroupMembersList
-                    groupId={groupId}
-                    isActive
-                    hideHeader
-                    isCurrentUserAdmin={data?.isAdmin}
-                    currentUserId={currentUserId}
-                    createdBy={data?.groupInfo?.created_by}
-                    onlineUserIds={onlineUserIds}
-                  />
-                </div>
-              </div>
             ) : (
               <ProjectOverviewPane
                 composer={
@@ -1131,136 +1111,165 @@ const GroupInfoSection = memo(
           actions={shareActions}
           onUseTemplate={handleCloneTemplate}
           cloningId={cloneTemplate.isPending ? (cloneTemplate.variables ?? null) : null}
-          sidebar={({ onDiscuss }) => (
-            <>
-              {showCard('anweisungen') && (
-                <ProjectInstructionsCard
-                  groupId={groupId}
-                  isAdmin={!!data?.isAdmin}
-                  onSuccessMessage={onSuccessMessage}
-                  onErrorMessage={onErrorMessage}
-                  headerMenu={cardMenu('anweisungen')}
-                />
-              )}
-              {/* Projekt-Gedächtnis: die eigenen Einträge für Chats hier. Nicht im
-                  System-Projekt — dort gibt es keine Chats. */}
-              {showCard('gedaechtnis') && (
-                <ProjectMemoryCard groupId={groupId} headerMenu={cardMenu('gedaechtnis')} />
-              )}
-              {showCard('wiederkehrend') && (
-                <ProjectTasksCard
-                  groupId={groupId}
-                  archived={!!data?.groupInfo?.archived_at}
-                  headerMenu={cardMenu('wiederkehrend')}
-                />
-              )}
-              {/* Im System-Projekt nur, wenn es etwas zu zeigen oder anzulegen gibt. */}
-              {showCard('rezepte') && (
-                <ProjectRecipesCard
-                  groupId={groupId}
-                  items={recipeItems}
-                  landesverband={data?.groupInfo?.landesverband}
-                  canAdd={canShare}
-                  actions={shareActions}
-                  onDiscuss={onDiscuss}
-                  headerMenu={cardMenu('rezepte')}
-                />
-              )}
-              {showCard('notebooks') && (
-                <ProjectKnowledgeList
-                  title="Notebooks"
-                  emptyText="Noch kein Notebook. Füge mit „+“ eins hinzu, dann können Chats in diesem Projekt darin suchen."
-                  items={notebookItems}
-                  onUseTemplate={handleCloneTemplate}
-                  actions={shareActions}
-                  onDiscuss={onDiscuss}
-                  headerMenu={cardMenu('notebooks')}
-                  addMenu={
-                    canShare && !isSystem ? (
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        className="rounded-full"
-                        aria-label="Notebook hinzufügen"
-                        title="Notebook hinzufügen"
-                        onClick={() => setPicker('dialog')}
-                      >
-                        <PiPlus aria-hidden />
-                      </Button>
-                    ) : null
-                  }
-                />
-              )}
-              {showCard('aufgaben') && (
-                <ProjectBoardTasksCard
-                  groupId={groupId}
-                  canLink={!!data?.isAdmin && !isArchived}
-                  onErrorMessage={onErrorMessage}
-                  headerMenu={cardMenu('aufgaben')}
-                />
-              )}
-              {showCard('inhalte') && (
-                <ProjectKnowledgeList
-                  items={fileItems}
-                  onUseTemplate={handleCloneTemplate}
-                  actions={shareActions}
-                  onDiscuss={onDiscuss}
-                  headerMenu={cardMenu('inhalte')}
-                  addMenu={
-                    canShare && !isSystem ? (
-                      <ProjectAddMenu
-                        {...addMenuProps}
-                        compact
-                        // Kein Anker am Kopf-Knopf hier: der Picker kommt als Dialog.
-                        onPickExisting={() => setPicker('dialog')}
+          sidebar={({ onDiscuss, layout }) => {
+            // Im Reiter „Widgets“ blendet die Leiste über jedem Widget aus; das ⋮ entfällt dort.
+            const menu = (card: ProjectSidebarCard) => (layout === 'grid' ? null : cardMenu(card));
+            const renderWidget = (card: ProjectSidebarCard): ReactNode => {
+              switch (card) {
+                case 'anweisungen':
+                  return (
+                    <ProjectInstructionsCard
+                      groupId={groupId}
+                      isAdmin={!!data?.isAdmin}
+                      onSuccessMessage={onSuccessMessage}
+                      onErrorMessage={onErrorMessage}
+                      headerMenu={menu('anweisungen')}
+                    />
+                  );
+                case 'gedaechtnis':
+                  return <ProjectMemoryCard groupId={groupId} headerMenu={menu('gedaechtnis')} />;
+                case 'wiederkehrend':
+                  return (
+                    <ProjectTasksCard
+                      groupId={groupId}
+                      archived={!!data?.groupInfo?.archived_at}
+                      headerMenu={menu('wiederkehrend')}
+                    />
+                  );
+                case 'rezepte':
+                  return (
+                    <ProjectRecipesCard
+                      groupId={groupId}
+                      items={recipeItems}
+                      landesverband={data?.groupInfo?.landesverband}
+                      canAdd={canShare}
+                      actions={shareActions}
+                      onDiscuss={onDiscuss}
+                      headerMenu={menu('rezepte')}
+                    />
+                  );
+                case 'notebooks':
+                  return (
+                    <ProjectKnowledgeList
+                      title="Notebooks"
+                      emptyText="Noch kein Notebook. Füge mit „+“ eins hinzu, dann können Chats in diesem Projekt darin suchen."
+                      items={notebookItems}
+                      onUseTemplate={handleCloneTemplate}
+                      actions={shareActions}
+                      onDiscuss={onDiscuss}
+                      headerMenu={menu('notebooks')}
+                      addMenu={
+                        canShare && !isSystem ? (
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            className="rounded-full"
+                            aria-label="Notebook hinzufügen"
+                            title="Notebook hinzufügen"
+                            onClick={() => setPicker('dialog')}
+                          >
+                            <PiPlus aria-hidden />
+                          </Button>
+                        ) : null
+                      }
+                    />
+                  );
+                case 'aufgaben':
+                  return (
+                    <ProjectBoardTasksCard
+                      groupId={groupId}
+                      canLink={!!data?.isAdmin && !isArchived}
+                      onErrorMessage={onErrorMessage}
+                      headerMenu={menu('aufgaben')}
+                    />
+                  );
+                case 'inhalte':
+                  return (
+                    <ProjectKnowledgeList
+                      items={fileItems}
+                      onUseTemplate={handleCloneTemplate}
+                      actions={shareActions}
+                      onDiscuss={onDiscuss}
+                      headerMenu={menu('inhalte')}
+                      addMenu={
+                        canShare && !isSystem ? (
+                          <ProjectAddMenu
+                            {...addMenuProps}
+                            compact
+                            // Kein Anker am Kopf-Knopf hier: der Picker kommt als Dialog.
+                            onPickExisting={() => setPicker('dialog')}
+                          />
+                        ) : null
+                      }
+                    />
+                  );
+                case 'cloud':
+                  return (
+                    <ProjectCloudSourcesCard
+                      groupId={groupId}
+                      isAdmin={!!data?.isAdmin}
+                      archived={isArchived}
+                      headerMenu={menu('cloud')}
+                    />
+                  );
+                case 'links':
+                  return onUpdateLink && onDeleteLink ? (
+                    <div id="abschnitt-links" className="scroll-mt-lg">
+                      <GroupLinksSection
+                        links={groupLinks}
+                        isAdmin={!!data?.isAdmin}
+                        onUpdateLink={onUpdateLink}
+                        onDeleteLink={onDeleteLink}
+                        isUpdatingLink={!!isUpdatingLink}
+                        headerMenu={menu('links')}
                       />
-                    ) : null
-                  }
+                    </div>
+                  ) : null;
+                case 'mitglieder':
+                  return (
+                    <ProjectMembersCard
+                      members={members ?? []}
+                      onShowMembers={() => setMembersDialogOpen(true)}
+                      headerMenu={menu('mitglieder')}
+                    />
+                  );
+              }
+            };
+            if (layout === 'grid') {
+              return (
+                <ProjectWidgetsPane
+                  widgets={visibleCards.map((id) => ({ id, node: renderWidget(id) }))}
+                  hidden={hiddenAvailable}
+                  editable={isMember}
+                  onReorder={reorderWidgets}
+                  onHide={hideCard}
+                  onShow={showWidget}
+                  onReset={widgetsCustomized ? resetWidgets : null}
                 />
-              )}
-              {showCard('cloud') && (
-                <ProjectCloudSourcesCard
-                  groupId={groupId}
-                  isAdmin={!!data?.isAdmin}
-                  archived={isArchived}
-                  headerMenu={cardMenu('cloud')}
-                />
-              )}
-              {showCard('links') && onUpdateLink && onDeleteLink && (
-                <div id="abschnitt-links" className="scroll-mt-lg">
-                  <GroupLinksSection
-                    links={groupLinks}
-                    isAdmin={!!data?.isAdmin}
-                    onUpdateLink={onUpdateLink}
-                    onDeleteLink={onDeleteLink}
-                    isUpdatingLink={!!isUpdatingLink}
-                    headerMenu={cardMenu('links')}
-                  />
-                </div>
-              )}
-              {showCard('mitglieder') && (
-                <ProjectMembersCard
-                  members={members ?? []}
-                  onShowMembers={() =>
-                    canGo('mitglieder') ? goToTab('mitglieder') : setMembersDialogOpen(true)
-                  }
-                  headerMenu={cardMenu('mitglieder')}
-                />
-              )}
-              {isMember && (
-                <div className="flex items-center justify-between gap-xs px-1 text-[13.5px] text-muted-foreground">
-                  <span>{hiddenCount > 0 ? `${hiddenCount} ausgeblendet` : ''}</span>
-                  <button
-                    type="button"
-                    onClick={() => openSettings('ansicht')}
-                    className="min-h-[34px] cursor-pointer border-none bg-transparent px-0.5 font-[inherit] text-[13.5px] font-semibold text-primary-700 hover:underline dark:text-primary-300"
-                  >
-                    Seitenleiste anpassen
-                  </button>
-                </div>
-              )}
-            </>
-          )}
+              );
+            }
+            return (
+              <>
+                {visibleCards.map((id) => (
+                  <Fragment key={id}>{renderWidget(id)}</Fragment>
+                ))}
+                {isMember && (
+                  <div className="flex items-center justify-between gap-xs px-1 text-[13.5px] text-muted-foreground">
+                    <span>
+                      {hiddenAvailable.length > 0 ? `${hiddenAvailable.length} ausgeblendet` : ''}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => selectTab('widgets')}
+                      className="min-h-[34px] cursor-pointer border-none bg-transparent px-0.5 font-[inherit] text-[13.5px] font-semibold text-primary-700 hover:underline dark:text-primary-300"
+                    >
+                      Widgets anpassen
+                    </button>
+                  </div>
+                )}
+              </>
+            );
+          }}
         />
 
         <Dialog
@@ -1484,8 +1493,10 @@ const GroupInfoSection = memo(
             showEmail={isTeam && hasOthers}
             startView={data?.membership?.start_view}
             views={visibleViews}
-            hiddenCards={hiddenCards}
-            cards={availableCards}
+            onOpenWidgets={() => {
+              openSettings(null);
+              selectTab('widgets');
+            }}
             collab={{
               chats_shared_default: data?.groupInfo?.chats_shared_default !== false,
               share_policy: data?.groupInfo?.share_policy ?? 'members',

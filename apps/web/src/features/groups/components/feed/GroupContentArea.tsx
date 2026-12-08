@@ -26,7 +26,7 @@ interface GroupContentAreaProps {
   isAdmin: boolean;
   /** Austausch (Beiträge, Kommentare) only once somebody else is in the Projekt, or in the system Projekt. */
   hasAustausch: boolean;
-  /** Offener Reiter; „austausch" rendert diese Komponente selbst, „infos" die Seitenleiste. */
+  /** Offener Reiter; „austausch" rendert diese Komponente selbst, „widgets" die Widgets als Raster. */
   view: ProjectTab;
   /** Die Reiterleiste über dem Inhalt der linken Spalte. */
   tabBar: ReactNode;
@@ -52,7 +52,11 @@ interface GroupContentAreaProps {
    * `onDiscuss` holt ein Wissen-Element in den Austausch (null: es gibt keinen
    * Austausch).
    */
-  sidebar: (ctx: { onDiscuss: ((item: GroupFeedItem) => void) | null }) => ReactNode;
+  /** Die Widgets: als Spalte neben der Übersicht oder als Raster im Reiter „Widgets“. */
+  sidebar: (ctx: {
+    onDiscuss: ((item: GroupFeedItem) => void) | null;
+    layout: 'column' | 'grid';
+  }) => ReactNode;
   /**
    * Zählt hoch, wenn jemand „Im Austausch suchen" im Projektmenü wählt: dann
    * scrollt der Austausch ins Bild, und das Suchfeld erscheint mit Fokus. 0 = nie gewählt.
@@ -249,12 +253,12 @@ export function GroupContentArea({
     </section>
   );
 
-  // Links die Reiter, rechts die Seitenleiste — nur in der Übersicht, damit die
-  // übrigen Reiter die volle Breite haben. Schmal steht die Seitenleiste nicht
-  // daneben, sondern im Reiter „Infos“ (dort nur einmal gerendert).
+  // Links die Reiter, rechts die Widgets — nur in der Übersicht, damit die
+  // übrigen Reiter die volle Breite haben. Schmal fällt die Spalte weg; dann
+  // führt der Reiter „Widgets“ zu ihnen.
   const content =
-    view === 'infos'
-      ? sidebar({ onDiscuss })
+    view === 'widgets'
+      ? sidebar({ onDiscuss, layout: 'grid' })
       : view === 'austausch' && hasAustausch
         ? austauschSection
         : pane;
@@ -269,7 +273,7 @@ export function GroupContentArea({
             aria-labelledby={`projekt-reiter-${view}`}
             className="flex min-w-0 flex-col gap-md"
           >
-            {isLoading && view !== 'infos' ? (
+            {isLoading && view !== 'widgets' ? (
               <LoadingSection label="Inhalte werden geladen …" />
             ) : (
               content
@@ -278,7 +282,7 @@ export function GroupContentArea({
         </div>
         {view === 'uebersicht' && (
           <div className="flex min-w-0 flex-col gap-md max-[899px]:hidden min-[900px]:w-[340px] min-[900px]:shrink-0">
-            {sidebar({ onDiscuss })}
+            {sidebar({ onDiscuss, layout: 'column' })}
           </div>
         )}
       </div>

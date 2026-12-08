@@ -8,7 +8,7 @@ import {
 } from '@gruenerator/ui';
 import { PiDotsThreeVertical, PiEyeSlash, PiSlidersHorizontal } from 'react-icons/pi';
 
-/** Namen der Karten, wie sie im Kopf und in „Seitenleiste anpassen" stehen. */
+/** Namen der Widgets, wie sie im Kopf und im Reiter „Widgets“ stehen. */
 export const PROJECT_SIDEBAR_CARD_LABELS: Record<ProjectSidebarCard, string> = {
   anweisungen: 'Anweisungen',
   gedaechtnis: 'Gedächtnis',
@@ -22,7 +22,7 @@ export const PROJECT_SIDEBAR_CARD_LABELS: Record<ProjectSidebarCard, string> = {
   mitglieder: 'Mitglieder',
 };
 
-/** Karten, die die KI im Projekt steuern: ausgeblendet wirken sie weiter. */
+/** Widgets, die die KI im Projekt steuern: ausgeblendet wirken sie weiter. */
 export const AI_CONTEXT_CARDS: ReadonlySet<ProjectSidebarCard> = new Set([
   'anweisungen',
   'gedaechtnis',
@@ -37,7 +37,7 @@ interface ProjectCardMenuProps {
   onCustomize: () => void;
 }
 
-/** „⋮" am Kopf jeder Karte: nur für mich ausblenden, oder alles anpassen. */
+/** „⋮" am Kopf jedes Widgets: nur für mich ausblenden, oder alle anpassen. */
 export function ProjectCardMenu({ card, onHide, onCustomize }: ProjectCardMenuProps) {
   const label = PROJECT_SIDEBAR_CARD_LABELS[card];
   return (
@@ -59,7 +59,7 @@ export function ProjectCardMenu({ card, onHide, onCustomize }: ProjectCardMenuPr
         </DropdownMenuItem>
         <DropdownMenuItem onClick={onCustomize}>
           <PiSlidersHorizontal aria-hidden className="mr-xs size-4" />
-          Seitenleiste anpassen
+          Widgets anpassen
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

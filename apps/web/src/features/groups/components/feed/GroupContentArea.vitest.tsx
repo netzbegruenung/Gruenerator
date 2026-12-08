@@ -160,8 +160,8 @@ describe('GroupContentArea', () => {
     expect(screen.queryByRole('heading', { name: 'Austausch' })).not.toBeInTheDocument();
   });
 
-  it('Infos tab (narrow): the sidebar moves into the panel and renders once', () => {
-    render({ view: 'infos' });
+  it('Widgets tab: the widgets fill the panel and render once', () => {
+    render({ view: 'widgets' });
     expect(screen.getByRole('tabpanel')).toContainElement(screen.getByText('SEITENSPALTE'));
     expect(screen.getAllByText('SEITENSPALTE')).toHaveLength(1);
   });

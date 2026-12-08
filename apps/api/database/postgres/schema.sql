@@ -264,6 +264,7 @@ CREATE TABLE IF NOT EXISTS group_memberships (
     email_notifications TEXT NOT NULL DEFAULT 'mentions' CHECK (email_notifications IN ('all', 'mentions', 'none')),
     last_seen_at TIMESTAMPTZ,
     hidden_sidebar_cards TEXT[] NOT NULL DEFAULT '{mitglieder}',
+    widget_order TEXT[] NOT NULL DEFAULT '{}',
     start_view TEXT,
     UNIQUE(group_id, user_id)
 );

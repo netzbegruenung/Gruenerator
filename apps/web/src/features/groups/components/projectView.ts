@@ -2,8 +2,8 @@ import { type ProjectView } from '@gruenerator/contracts';
 import { type GroupFeedItem } from '@gruenerator/shared/groups';
 import { groupMentionsToPlain } from '@gruenerator/shared/utils';
 
-/** Reiter der Projektseite; „infos" gibt es nur schmal, dort wandert die Seitenleiste hinein. */
-export type ProjectTab = ProjectView | 'infos';
+/** Reiter der Projektseite. */
+export type ProjectTab = ProjectView;
 
 export const PROJECT_TAB_LABELS: Record<ProjectTab, string> = {
   uebersicht: 'Übersicht',
@@ -11,8 +11,7 @@ export const PROJECT_TAB_LABELS: Record<ProjectTab, string> = {
   austausch: 'Austausch',
   inhalte: 'Inhalte',
   aufgaben: 'Aufgaben',
-  mitglieder: 'Mitglieder',
-  infos: 'Infos',
+  widgets: 'Widgets',
 };
 
 export interface ProjectTabFlags {
@@ -21,17 +20,20 @@ export interface ProjectTabFlags {
   showAustausch: boolean;
   hasContents: boolean;
   hasBoard: boolean;
-  showMembers: boolean;
 }
 
-/** Nur Reiter mit Inhalt; die Übersicht steht immer da. Reihenfolge wie im Entwurf. */
+/**
+ * Nur Reiter mit Inhalt; Übersicht und Widgets stehen immer da. Die Widgets
+ * sind auch der Weg zu ihnen auf schmalen Bildschirmen, wo die Übersicht ohne
+ * Seitenleiste auskommt.
+ */
 export function visibleProjectViews(f: ProjectTabFlags): ProjectView[] {
   const views: ProjectView[] = ['uebersicht'];
   if (f.showChats) views.push('chats');
   if (f.showAustausch) views.push('austausch');
   if (f.hasContents) views.push('inhalte');
   if (f.hasBoard) views.push('aufgaben');
-  if (f.showMembers) views.push('mitglieder');
+  views.push('widgets');
   return views;
 }
 
@@ -45,16 +47,28 @@ export function resolveProjectTab(
   param: string | null,
   hasBeitragLink: boolean,
   startView: string | null | undefined,
-  visible: readonly ProjectView[],
-  narrow: boolean
+  visible: readonly ProjectView[]
 ): ProjectTab {
-  if (param === 'infos') return narrow ? 'infos' : 'uebersicht';
   const isVisible = (v: string | null | undefined): v is ProjectView =>
     !!v && (visible as readonly string[]).includes(v);
   if (isVisible(param)) return param;
   if (hasBeitragLink && visible.includes('austausch')) return 'austausch';
   if (isVisible(startView)) return startView;
   return 'uebersicht';
+}
+
+/**
+ * Reihenfolge der Widgets: zuerst die gespeicherte, dann alle übrigen in der
+ * Standardreihenfolge — so taucht ein neues Widget auf, ohne dass jemand die
+ * eigene Reihenfolge verliert. Unbekannte Kennungen fallen heraus.
+ */
+export function orderWidgets<T extends string>(
+  available: readonly T[],
+  saved: readonly string[]
+): T[] {
+  const known = saved.filter((id): id is T => (available as readonly string[]).includes(id));
+  const unique = [...new Set(known)];
+  return [...unique, ...available.filter((id) => !unique.includes(id))];
 }
 
 export interface NewSinceVisit {

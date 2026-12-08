@@ -1,8 +1,4 @@
-import {
-  type GroupEmailNotifications,
-  type ProjectSidebarCard,
-  type ProjectView,
-} from '@gruenerator/contracts';
+import { type GroupEmailNotifications, type ProjectView } from '@gruenerator/contracts';
 import {
   DEFAULT_GROUP_EMAIL_NOTIFICATIONS,
   GROUP_EMAIL_NOTIFICATION_OPTIONS,
@@ -21,7 +17,6 @@ import { type ReactNode, useId } from 'react';
 
 import { useSetGroupEmailNotifications, useSetGroupViewPrefs } from '../hooks/useGroups';
 
-import { AI_CONTEXT_CARDS, PROJECT_SIDEBAR_CARD_LABELS } from './ProjectCardMenu';
 import { PROJECT_TAB_LABELS } from './projectView';
 
 export const PROJECT_SETTINGS_SECTIONS = [
@@ -59,9 +54,8 @@ interface ProjectSettingsDialogProps {
   showEmail: boolean;
   startView: string | null | undefined;
   views: readonly ProjectView[];
-  hiddenCards: readonly string[];
-  /** Karten, die es in diesem Projekt gibt. */
-  cards: readonly ProjectSidebarCard[];
+  /** Öffnet den Reiter „Widgets“ (und schließt den Dialog). */
+  onOpenWidgets: () => void;
   collab: ProjectCollabSettings;
   /** Admin-Bereich „Allgemein": Landesverband, Rezepte, Farbe (fertige Bausteine). */
   general: ReactNode;
@@ -173,7 +167,7 @@ function SwitchRow({
 /**
  * Projekteinstellungen nach Geltung geordnet: oben, was nur mich betrifft,
  * darunter (für Admins), was für alle im Projekt gilt. Der Bereich steht in
- * `?einstellungen=`, damit „Seitenleiste anpassen" direkt dorthin führt.
+ * `?einstellungen=`, damit ein Link direkt dorthin führt.
  */
 export function ProjectSettingsDialog(p: ProjectSettingsDialogProps) {
   const startId = useId();
@@ -191,25 +185,11 @@ export function ProjectSettingsDialog(p: ProjectSettingsDialogProps) {
   });
   const active = sections.some((s) => s.id === p.section) ? p.section : 'ansicht';
   const current = sections.find((s) => s.id === active);
-  const hidden = new Set(p.hiddenCards);
   const email = p.emailLevel ?? DEFAULT_GROUP_EMAIL_NOTIFICATIONS;
   const startView = (p.views as readonly string[]).includes(p.startView ?? '')
     ? (p.startView as ProjectView)
     : 'uebersicht';
 
-  const toggleCard = (card: ProjectSidebarCard, visible: boolean) => {
-    const next = visible
-      ? p.hiddenCards.filter((c) => c !== card)
-      : [...p.hiddenCards.filter((c) => c !== card), card];
-    setPrefs.mutate(
-      {
-        hiddenSidebarCards: next.filter(
-          (c): c is ProjectSidebarCard => c in PROJECT_SIDEBAR_CARD_LABELS
-        ),
-      },
-      { onError: fail('Die Seitenleiste konnte nicht gespeichert werden.') }
-    );
-  };
   const collab = (body: Parameters<typeof updateInfo.mutate>[0]) =>
     updateInfo.mutate(body, { onError: fail('Die Einstellung konnte nicht gespeichert werden.') });
 
@@ -260,26 +240,14 @@ export function ProjectSettingsDialog(p: ProjectSettingsDialogProps) {
             </select>
           </Row>
         )}
-        <div className="border-t border-grey-200 pt-[11px] dark:border-grey-700">
-          <span className="text-[15px] font-bold">Seitenleiste</span>
-          <p className="m-0 mt-0.5 text-[13.5px] text-muted-foreground">
-            Karten für dich ausblenden. Anweisungen, Gedächtnis, Rezepte und Notebooks nutzt die KI
-            weiter, auch wenn du sie nicht siehst.
-          </p>
-        </div>
-        {p.cards.map((card) => (
-          <SwitchRow
-            key={card}
-            title={PROJECT_SIDEBAR_CARD_LABELS[card]}
-            description={
-              hidden.has(card) && AI_CONTEXT_CARDS.has(card)
-                ? 'Ausgeblendet, wirkt weiter.'
-                : undefined
-            }
-            checked={!hidden.has(card)}
-            onChange={(v) => toggleCard(card, v)}
-          />
-        ))}
+        <Row
+          title="Widgets"
+          description="Reihenfolge und Auswahl legst du im Reiter „Widgets“ fest."
+        >
+          <Button variant="outline" size="sm" className="rounded-full" onClick={p.onOpenWidgets}>
+            Öffnen
+          </Button>
+        </Row>
       </>
     );
   } else if (active === 'allgemein') {
