@@ -60,6 +60,7 @@ describe('read_sharepic', () => {
     expect(out).toMatchObject({ variantId: 'v1', slideCount: 1 });
     expect(out.beschreibung).toContain('Busse statt Stau');
     expect(out.beschreibung).toContain('color: tanne');
+    expect(out.beschreibung).toContain('Größe 4:5');
   });
 
   it('returns the creation report as lines', async () => {
@@ -131,6 +132,54 @@ describe('edit_sharepic', () => {
     expect(out.error).toBe(ARTIFACT_CONFIRMATION_TEXTS.sharepicUnchanged);
     expect(out.variants).toBeUndefined();
     expect(events.some((e) => e.type === 'sharepic_complete')).toBe(false);
+  });
+
+  // Live: „Format auf 1:1 ändern" on a 4:5 creator. The draft wrote the default format
+  // down, the step came back green and its text was the request itself.
+  it('calls a draft that only spells out the default size unchanged', async () => {
+    resolveTarget.mockResolvedValue(target);
+    reviseCreatorSharepic.mockResolvedValue({
+      id: 'v2',
+      canvasType: 'freeform',
+      initialProps: { creatorSpec: { ...structuredClone(SPEC), format: 'post-portrait' } },
+    });
+    const { ctx, events, run } = setup();
+    const out = await run(makeEditSharepicTool(ctx), {
+      anweisung: 'Format auf 1:1 (quadratisch) ändern',
+    });
+    expect(out).toMatchObject({ unchanged: true });
+    expect(events.some((e) => e.type === 'sharepic_complete')).toBe(false);
+    expect((ctx as { state: ChatGraphState }).state.chatSharepicEdits).toBeUndefined();
+  });
+
+  it('reports what changed and the real size, never the wording of the request', async () => {
+    resolveTarget.mockResolvedValue(target);
+    reviseCreatorSharepic.mockResolvedValue({
+      id: 'v2',
+      canvasType: 'freeform',
+      initialProps: { creatorSpec: { ...SPEC, slides: [slide('Neu')] } },
+    });
+    const { ctx, run } = setup();
+    const out = await run(makeEditSharepicTool(ctx), {
+      anweisung: 'Format auf 1:1 (quadratisch) ändern',
+    });
+    expect(out.summary).toBe(
+      'Sharepic überarbeitet (1 Folie(n), Größe 4:5): Überschrift jetzt „Neu“.'
+    );
+    expect(String(out.summary)).not.toContain('1:1');
+    expect((ctx as { state: ChatGraphState }).state.chatSharepicEdits).toEqual([out.summary]);
+  });
+
+  it('names a size the draft really set', async () => {
+    resolveTarget.mockResolvedValue(target);
+    reviseCreatorSharepic.mockResolvedValue({
+      id: 'v2',
+      canvasType: 'freeform',
+      initialProps: { creatorSpec: { ...SPEC, format: 'post-portrait-tall' } },
+    });
+    const { ctx, run } = setup();
+    const out = await run(makeEditSharepicTool(ctx), { anweisung: 'bitte in 3:4' });
+    expect(out.summary).toBe('Sharepic überarbeitet (1 Folie(n), Größe 3:4): Größe jetzt 3:4.');
   });
 
   it('refuses without a creator target (legacy template sharepic)', async () => {
