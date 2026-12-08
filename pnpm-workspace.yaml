@@ -161,6 +161,11 @@ allowBuilds:
   # Its postinstall downloads the sentry-cli binary. Mobile never runs it: the
   # upload hooks come from the Expo config plugin, which is deliberately not
   # installed (see apps/mobile/services/errorReporting.ts).
+  # Its postinstall (script/install) only fetches the optional CUDA/TensorRT
+  # provider for GPU hosts. The CPU binaries for darwin/linux/win32 ship inside
+  # the tarball (bin/napi-v*/<os>/<arch>), which is all the KI-Schnitt face
+  # detector (services/videoAi/faces/yunet.ts) uses.
+  onnxruntime-node: false
   '@sentry/cli': false
   # postinstall (install-libs) copies the prebuilt Skia binaries into the package;
   # without it the iOS/Android native build has no libs to link.
