@@ -57,6 +57,7 @@ import {
   CanvasDocumentNewerReadError,
   CanvasStateUnwritableError,
 } from '../../services/canvas/canvasWriteErrors.js';
+import { withRestoredPhotoAlt } from '../../services/canvas/photoAlt.js';
 import { CREATE_IN_GROUP_FORBIDDEN, createInGroup } from '../../services/groups/createInGroup.js';
 import { GroupShareForbiddenError } from '../../services/groups/groupShareWriter.js';
 import { extractLocaleFromRequest } from '../../services/localization/index.js';
@@ -503,6 +504,7 @@ export const canvasContractRouter = s.router(canvasContract, {
       // Re-apply the snapshot as a forward patch — never rewinds Yjs history.
       // Deck versions ({ pages: [...] }) replace the page set instead.
       const versionPages = (snapshot.state as { pages?: unknown }).pages;
+      let restored = snapshot.state;
       if (isCanvasPageDefArray(versionPages) && versionPages.length > 0) {
         await applyDeckChanges(args.params.id, {
           seedPages: versionPages,
@@ -510,18 +512,20 @@ export const canvasContractRouter = s.router(canvasContract, {
           newPages: versionPages,
         });
       } else {
-        await applyCanvasStatePatch(args.params.id, snapshot.state, {
-          seedState: snapshot.state,
-        });
+        // A version saved before its photo had a description had none. Without the blank the
+        // patch would leave the live text on the restored photo, and the editor takes a remote
+        // state as it is (`photoAlt.ts`).
+        restored = withRestoredPhotoAlt(snapshot.state);
+        await applyCanvasStatePatch(args.params.id, restored, { seedState: restored });
       }
       const newVersion = await insertCanvasVersion({
         canvasId: args.params.id,
-        state: snapshot.state,
+        state: restored,
         summary: `Version ${snapshot.version} wiederhergestellt`,
         origin: 'restore',
         userId,
       });
-      return { status: 200 as const, body: { version: newVersion, state: snapshot.state } };
+      return { status: 200 as const, body: { version: newVersion, state: restored } };
     } catch (error) {
       const refused = writeRefusalResponse(error);
       if (refused) return refused;

@@ -49,6 +49,7 @@ import {
   CanvasLiveStateUnavailableError,
   CanvasWriteRefusedError,
 } from '../../../services/canvas/canvasWriteErrors.js';
+import { blankAltOnPhotoSwap } from '../../../services/canvas/photoAlt.js';
 import imagePickerService from '../../../services/image/ImageSelectionService.js';
 import { getSharedMediaService } from '../../../services/sharedMediaService.js';
 import {
@@ -895,12 +896,15 @@ export async function applySharepicOpsToCanvas(args: {
     };
   }
 
-  const newState = { ...state, ...opsResult.patch };
-  await applyCanvasStatePatch(canvasId, opsResult.patch, {
+  // The editor takes this write as remote state and keeps its alt text, so a new photo
+  // must not inherit the description of the old one (`photoAlt.ts`).
+  const patch = blankAltOnPhotoSwap(state, opsResult.patch);
+  const newState = { ...state, ...patch };
+  await applyCanvasStatePatch(canvasId, patch, {
     seedState: newState,
     // The patch was computed from `state`, read seconds ago: let the server keep what a studio
     // tab changed since.
-    base: baseForPatch(state, opsResult.patch),
+    base: baseForPatch(state, patch),
   });
   const version = await insertCanvasVersion({
     canvasId,
