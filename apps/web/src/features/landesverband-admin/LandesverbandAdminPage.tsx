@@ -28,7 +28,7 @@ function UsersTab({ landesverbandId }: { landesverbandId: string }) {
       <AdminPanel flush>
         <AdminUserTable
           isLoading={isLoading}
-          emptyLabel="Noch keine Mitglieder in diesem Landesverband."
+          emptyLabel="Noch niemand mit einer Rolle auf Landesebene in diesem Landesverband."
           users={(users ?? []).map((u) => ({
             id: u.id,
             name: u.displayName ?? u.email ?? u.id,
@@ -78,7 +78,10 @@ function LandesverbandAdminPage() {
           }
           nav={nav}
         >
-          <AdminPageHeader title="Nutzer:innen" description="Mitglieder dieses Landesverbands." />
+          <AdminPageHeader
+            title="Nutzer:innen"
+            description="Alle mit einer Rolle auf Landesebene: Geschäftsstelle, Landtagsfraktion, Abgeordnetenbüros."
+          />
           <UsersTab landesverbandId={lvId} />
         </AdminShell>
       </ErrorBoundary>
