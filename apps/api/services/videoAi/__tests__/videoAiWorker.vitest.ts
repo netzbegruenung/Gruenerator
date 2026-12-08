@@ -387,3 +387,9 @@ describe('highlights mode', () => {
     expect(h.deps.releaseTrees).not.toHaveBeenCalled();
   });
 });
+
+describe('give up', () => {
+  it('returns the brief, so the failure notification can tell highlights from statement projects', () => {
+    expect(GIVE_UP_SQL.replace(/\s+/g, ' ')).toMatch(/RETURNING [^;]*\bp\.brief\b/);
+  });
+});

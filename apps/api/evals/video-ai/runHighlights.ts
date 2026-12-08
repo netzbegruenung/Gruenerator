@@ -114,7 +114,7 @@ async function main(): Promise<void> {
   const work = process.env.VIDEO_AI_HL_WORK ?? '/private/tmp/video-ai-highlights-work';
   mkdirSync(work, { recursive: true });
   const seams = (process.env.VIDEO_AI_HL_SEAMS ?? '').split(',').filter(Boolean).map(Number);
-  const locale = process.env.VIDEO_AI_HL_LOCALE === 'de-AT' ? 'de-AT' : 'de-DE';
+  const locale: 'de-DE' | 'de-AT' = process.env.VIDEO_AI_HL_LOCALE === 'de-AT' ? 'de-AT' : 'de-DE';
 
   installFetchProbe();
   const { ffmpegPath } = await import('../../services/subtitler/ffmpegWrapper.js');
