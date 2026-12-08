@@ -285,17 +285,17 @@ export async function queueVideoAiRender(
     return { ok: false, status: 409, error: 'Diese Version lässt sich (noch) nicht rendern.' };
   }
   const db = getPostgresInstance();
-  const inserted = await db.query<RenderRow>(
-    `INSERT INTO video_ai_renders (project_id, user_id, version)
-     VALUES ($1, $2, $3)
-     ON CONFLICT (project_id, version) WHERE deleted_at IS NULL AND status IN ('queued', 'rendering')
-     DO NOTHING
-     RETURNING ${RENDER_COLUMNS}`,
-    [project.id, userId, version]
-  );
-  const row =
-    inserted[0] ??
-    (
+  const tryQueue = async (): Promise<RenderRow | undefined> => {
+    const inserted = await db.query<RenderRow>(
+      `INSERT INTO video_ai_renders (project_id, user_id, version)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (project_id, version) WHERE deleted_at IS NULL AND status IN ('queued', 'rendering')
+       DO NOTHING
+       RETURNING ${RENDER_COLUMNS}`,
+      [project.id, userId, version]
+    );
+    if (inserted[0]) return inserted[0];
+    return (
       await db.query<RenderRow>(
         `SELECT ${RENDER_COLUMNS}
            FROM video_ai_renders
@@ -305,7 +305,16 @@ export async function queueVideoAiRender(
         [project.id, version]
       )
     )[0];
-  if (!row) throw new Error('KI-Schnitt render row was not created');
+  };
+  // The conflicting render can finish between INSERT and SELECT; one retry covers that.
+  const row = (await tryQueue()) ?? (await tryQueue());
+  if (!row) {
+    return {
+      ok: false,
+      status: 409,
+      error: 'Der Render lässt sich gerade nicht anlegen. Bitte erneut versuchen.',
+    };
+  }
   return { ok: true, render: toRenderDto(row) };
 }
 

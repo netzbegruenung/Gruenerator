@@ -64,7 +64,9 @@ describe('queueVideoAiRender', () => {
       },
     });
     const insert = String(query.mock.calls[1][0]);
-    expect(insert).toContain('ON CONFLICT (project_id, version)');
+    expect(insert).toContain(
+      "ON CONFLICT (project_id, version) WHERE deleted_at IS NULL AND status IN ('queued', 'rendering')"
+    );
     expect(query.mock.calls[1][1]).toEqual([PROJECT_ID, USER_ID, 1]);
   });
 
@@ -79,6 +81,26 @@ describe('queueVideoAiRender', () => {
     expect(result.ok && result.render.id).toBe(RENDER.id);
     expect(result.ok && result.render.status).toBe('rendering');
     expect(String(query.mock.calls[2][0])).toContain('deleted_at IS NULL');
+  });
+
+  it('retries the insert once when the conflicting render vanished before the select', async () => {
+    query
+      .mockResolvedValueOnce([PROJECT])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([RENDER]);
+    const result = await queueVideoAiRender(PROJECT_ID, USER_ID, 1);
+    expect(result.ok && result.render.id).toBe(RENDER.id);
+    expect(query).toHaveBeenCalledTimes(4);
+  });
+
+  it('answers 409 instead of throwing when the retry finds nothing either', async () => {
+    query.mockResolvedValueOnce([PROJECT]).mockResolvedValue([]);
+    expect(await queueVideoAiRender(PROJECT_ID, USER_ID, 1)).toMatchObject({
+      ok: false,
+      status: 409,
+    });
+    expect(query).toHaveBeenCalledTimes(5);
   });
 
   it('answers 404 for a project that is not the own one', async () => {

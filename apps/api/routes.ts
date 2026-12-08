@@ -689,6 +689,14 @@ export async function setupRoutes(app: Application): Promise<void> {
     requireAiConsent,
     (_req, _res, next) => next()
   );
+  // A render only runs ffmpeg and a few text calls, but it queues a worker job and
+  // writes post texts, so it carries the same gate.
+  app.post(
+    '/api/video-ai/projects/:id/renders',
+    aiGenerationLimiter,
+    requireAiConsent,
+    (_req, _res, next) => next()
+  );
   mountVideoAiContractRouter(app);
   // ts-rest contract router for /api/item-usage (usage-based "favourites first"
   // ordering). requireAuth at the prefix — returns user-specific data.
