@@ -106,6 +106,36 @@ interface CollaborationUser {
   color: string;
 }
 
+/**
+ * Same DOM as BlockNote's default cursor (its CSS and activity logic hang on
+ * these classes), but hidden from assistive technology: the caret sits inside
+ * the text, so a screen reader read "Hallo Welt Anna Beispiel" in the middle of
+ * a paragraph (WCAG 4.1.2). Who is editing is in the avatars of the top bar.
+ */
+export function renderCollaborationCursor(user: { name: string; color: string }): HTMLElement {
+  const hex = user.color.replace('#', '').slice(0, 6);
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const channel = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  const textColor = 0.2126 * r + 0.7152 * g + 0.0722 * b <= 0.179 ? 'white' : 'black';
+  const style = `background-color: ${user.color}; color: ${textColor}`;
+
+  const base = document.createElement('span');
+  base.classList.add('bn-collaboration-cursor__base');
+  base.setAttribute('aria-hidden', 'true');
+  const caret = document.createElement('span');
+  caret.classList.add('bn-collaboration-cursor__caret');
+  caret.setAttribute('style', style);
+  const label = document.createElement('span');
+  label.classList.add('bn-collaboration-cursor__label');
+  label.setAttribute('style', style);
+  label.textContent = user.name;
+  caret.append(label);
+  base.append('\u2060', caret, '\u2060');
+  return base;
+}
+
 function isCollaborationUser(value: unknown): value is CollaborationUser {
   if (typeof value !== 'object' || value === null) return false;
   const u = value as Record<string, unknown>;
@@ -203,6 +233,7 @@ const BlockNoteEditorInner = ({
         color: collaborationUser.color,
       },
       showCursorLabels: 'activity' as const,
+      renderCursor: renderCollaborationCursor,
     };
   }, [provider, fragment, collaborationUser]);
 
