@@ -464,7 +464,7 @@ const ProjectPage = memo(
         onReadAll={newKeys.size > 0 ? read.markAllRead : null}
         onSummarize={showChats && newKeys.size > 0 ? read.summarizeNews : null}
         renderPost={feedCard}
-        shown={placement === 'main' ? 8 : 4}
+        shown={placement === 'main' ? 4 : 3}
       />
     );
     const fullWidgetData: ProjectWidgetData = { ...widgetData, activity };
