@@ -117,6 +117,13 @@ export const AI_LANES = {
     model: GEMMA_31B_ON_MELIOUS_SPEED.model,
     structuredMode: 'tool',
   },
+  // Post-Texte zum fertig gerenderten KI-Schnitt-Video (render/postTexts.ts):
+  // eine Antwort mit sechs Plattformtexten, gleiche Modellwahl wie `video_ai`.
+  video_ai_posts: {
+    provider: GEMMA_31B_ON_MELIOUS_SPEED.provider,
+    model: GEMMA_31B_ON_MELIOUS_SPEED.model,
+    structuredMode: 'tool',
+  },
 
   // — Fertige Texte. Gemma 4 schreibt das beste Deutsch; es sitzt aus demselben
   //   Grund im Synth-Slot des Chat-Loops.

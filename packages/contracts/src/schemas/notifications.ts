@@ -56,6 +56,9 @@ export const notificationTypeSchema = z.enum([
   'template_approved',
   'template_rejected',
   'daily_briefing',
+  'friend_message',
+  // A friend needs the person: it paused itself after repeated failed runs.
+  'friend_attention',
   'video_ai_ready',
   'video_ai_failed',
   'support_message',

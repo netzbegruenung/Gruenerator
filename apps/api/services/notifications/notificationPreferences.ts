@@ -73,6 +73,11 @@ const TYPE_IMPORTANCE: Record<NotificationType, 1 | 2 | 3> = {
   template_rejected: 1,
   // Tagesbriefing: in-app only (IN_APP_ONLY), its own switch lives in the profile.
   daily_briefing: 2,
+  // Grünerator Friends: in-app only (IN_APP_ONLY), at most one per friend and day.
+  friend_message: 2,
+  // „Braucht dich“: ein Friend hat sich nach Fehlschlägen abgeschaltet und
+  // läuft erst wieder, wenn die Person ihn einschaltet. Höchstens einmal je Pause.
+  friend_attention: 1,
   // Started on purpose and often left running — the person waits for it.
   video_ai_ready: 1,
   video_ai_failed: 1,

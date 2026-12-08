@@ -21,6 +21,7 @@ import sharp from 'sharp';
 import { uploadsPath } from '../config/uploadsRoot.js';
 import { type SharedMedia } from '../database/schema/media.js';
 import { type PostgresService, getPostgresInstance } from '../database/services/PostgresService.js';
+import { linkOrCopyFile } from '../utils/linkOrCopyFile.js';
 import { reportBackgroundError } from '../utils/reportBackgroundError.js';
 import { likeContainsPattern } from '../utils/sqlLike.js';
 
@@ -588,7 +589,7 @@ class SharedMediaService {
       await fs.mkdir(shareDir, { recursive: true });
 
       const targetVideoPath = path.join(shareDir, 'media.mp4');
-      await fs.copyFile(videoPath, targetVideoPath);
+      await linkOrCopyFile(videoPath, targetVideoPath);
 
       const stats = await fs.stat(targetVideoPath);
       const videoFilename = path.basename(videoPath);
