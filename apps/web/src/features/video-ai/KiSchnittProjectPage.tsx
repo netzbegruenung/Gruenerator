@@ -27,6 +27,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { FinishedVideoBlock } from './FinishedVideoBlock';
+import KiSchnittHighlights from './KiSchnittHighlights';
 import {
   applyOps,
   cancelProject,
@@ -261,6 +262,16 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
     );
   }
 
+  // A ready highlights project has proposals, no versions and nothing to preview.
+  if (project.brief.mode === 'highlights') {
+    return (
+      <>
+        <KiSchnittHighlights project={project} />
+        <div className="mt-lg">{trash}</div>
+      </>
+    );
+  }
+
   return (
     <div className="mt-lg grid gap-lg lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className={`space-y-sm ${isPortrait(project) ? 'mx-auto w-full max-w-sm' : ''}`}>
@@ -476,6 +487,14 @@ export default function KiSchnittProjectPage() {
         </p>
       ) : (
         <>
+          {data.parentProjectId && (
+            <Link
+              to={`/studio/ki-schnitt/${data.parentProjectId}`}
+              className="ml-md text-sm text-grey-500 hover:underline"
+            >
+              Zu den Vorschlägen
+            </Link>
+          )}
           <h1 className="mt-xs text-2xl font-semibold text-foreground-heading">{data.title}</h1>
           <ProjectBody project={data} />
         </>
