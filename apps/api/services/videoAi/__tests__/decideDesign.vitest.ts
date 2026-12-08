@@ -87,17 +87,18 @@ beforeEach(() => {
 });
 
 describe('segmentsFor', () => {
-  it('punches in on every second jump cut in the dynamic style only', () => {
+  it('flips the zoom at jump cuts only, in the dynamic style only', () => {
     const framing = new Map(unitIds.map((id) => [id, 'links' as const]));
     const dynamic = segmentsFor(unitIds, units, framing, 'talking-head-dynamisch');
+    // s8 | s5 s6 s7 | s11 | s16 s17 s18: three jumps, the continuing sentences keep the zoom.
     expect(dynamic.map((s) => s.zoom)).toEqual([
       'normal',
       'nah',
-      'normal',
+      'nah',
       'nah',
       'normal',
       'nah',
-      'normal',
+      'nah',
       'nah',
     ]);
     expect(dynamic[0].framing).toBe('links');
