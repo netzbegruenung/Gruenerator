@@ -507,8 +507,9 @@ const config: Config = {
     },
     navbar: {
       logo: {
-        alt: 'Grünerator Doku Logo',
-        src: 'img/GRÜNERATOR_Doku_Logo_Grün.svg',
+        alt: 'Grünerator',
+        src: 'img/gruenerator_logo_gruen.svg',
+        srcDark: 'img/gruenerator_logo_weiss.svg',
       },
       items: [
         // The main areas mirror the app; docSidebar items highlight the
