@@ -112,7 +112,8 @@ const answerSchema = z.object({
     .nullish(),
   logo: z.enum(['ecke', 'abspann', 'keins']).nullish(),
   musik: z.object({ id: z.string(), lautstaerke: z.enum(['leise', 'mittel']) }).nullish(),
-  hook_varianten: z.array(z.object({ art: videoAiHookArtSchema, text: z.string() })).nullish(),
+  /** Parsed leniently: a bad entry is dropped in the screen, it never fails the answer. */
+  hook_varianten: z.array(z.unknown()).nullish().catch(null),
 });
 type Answer = z.infer<typeof answerSchema>;
 
@@ -307,6 +308,8 @@ export function checkDesign(
   return errors;
 }
 
+const hookVariantEntry = z.object({ art: videoAiHookArtSchema, text: z.string() });
+
 const HOOK_ART_ORDER = ['widerspruch', 'ergebnis', 'frage'] as const;
 
 /** Variants that survive the title rules; dropped ones cost no repair turn. */
@@ -314,9 +317,13 @@ function screenedVariants(answer: Answer, input: DesignInput) {
   const spoken = [
     input.brief.topic ?? '',
     input.brief.hints ?? '',
-    ...[...input.units.values()].map((u) => u.text),
+    ...input.cut.unitIds.map((id) => input.units.get(id)?.text ?? ''),
   ];
-  return screenHookVariants(answer.hook_varianten ?? [], {
+  const entries = (answer.hook_varianten ?? []).flatMap((e) => {
+    const parsed = hookVariantEntry.safeParse(e);
+    return parsed.success ? [parsed.data] : [];
+  });
+  return screenHookVariants(entries, {
     spokenNumbers: new Set(spoken.flatMap(numbersIn)),
     spokenText: spoken.map(normalizeText).join(' '),
   });

@@ -191,6 +191,43 @@ describe('decideDesign', () => {
     expect(aiObject).toHaveBeenCalledTimes(1);
   });
 
+  it('drops variants with a number that only a cut-away unit says', async () => {
+    const base = units.get(unitIds[0])!;
+    const withCutAway = new Map(units);
+    withCutAway.set('c1.s99', { ...base, id: 'c1.s99', text: 'Es sind 77 Kinder.' });
+    aiObject.mockImplementation(async (call: Call) => {
+      const checked = call.validate(
+        { ...ANSWER, hook_varianten: [{ art: 'frage', text: `Warum 77 Kinder?` }] },
+        1,
+        2
+      );
+      return checked.ok ? { ok: true, data: checked.value } : { ok: false, error: checked.error };
+    });
+    const { edl } = await decideDesign({ ...input, units: withCutAway });
+    expect(edl.hookTitleVariants).toBeNull();
+  });
+
+  it('drops an unknown art without failing the answer', async () => {
+    aiObject.mockImplementation(async (call: Call) => {
+      const checked = call.validate(
+        {
+          ...ANSWER,
+          hook_varianten: [
+            { art: 'skandal', text: 'Radweg fehlt' },
+            { art: 'frage', text: 'Warum fehlt der Radweg?' },
+            'kaputt',
+          ],
+        },
+        1,
+        2
+      );
+      return checked.ok ? { ok: true, data: checked.value } : { ok: false, error: checked.error };
+    });
+    const { edl } = await decideDesign(input);
+    expect(edl.hookTitleVariants).toEqual([{ art: 'frage', text: 'Warum fehlt der Radweg?' }]);
+    expect(aiObject).toHaveBeenCalledTimes(1);
+  });
+
   it('sends invented numbers and a covered hook back as the repair turn', async () => {
     let first: StructuredValidation<unknown> | null = null;
     aiObject.mockImplementation(async (call: Call) => {

@@ -9,6 +9,10 @@ describe('isClickbait', () => {
     'Schock: Radweg gestrichen',
     'Du wirst nicht glauben, was passiert',
     'Das ist krass',
+    'Eine krasse Wahrheit',
+    'Krasser Radweg',
+    'Bis zum Ende schauen',
+    'Bis zum Ende dranbleiben',
     'Musst du sehen',
     'Bis zum Ende schauen',
     'Eilmeldung aus dem Rathaus',
@@ -19,6 +23,9 @@ describe('isClickbait', () => {
 
   it('lets sober titles through', () => {
     expect(isClickbait('Radweg kommt')).toBe(false);
+    expect(isClickbait('Radweg bis zum Ende der Legislatur')).toBe(false);
+    expect(isClickbait('Krassüberlegt, aber ökologisch')).toBe(false);
+    expect(isClickbait('Käskrass')).toBe(false);
     expect(isClickbait('NEIN zum Stopp')).toBe(false);
   });
 });
@@ -58,5 +65,16 @@ describe('screenHookVariants', () => {
       ctx
     );
     expect(out).toEqual([{ art: 'frage', text: 'Warum 3 Jahre?' }]);
+  });
+
+  it('does not let a later variant replace a dropped first one of the same art', () => {
+    const out = screenHookVariants(
+      [
+        { art: 'frage', text: 'Krass, oder?' },
+        { art: 'frage', text: 'Warum fehlt der Radweg?' },
+      ],
+      ctx
+    );
+    expect(out).toEqual([]);
   });
 });
