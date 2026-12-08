@@ -338,6 +338,8 @@ export interface ResolvedEndpoints {
   exportToDocs: string;
   chatConfirm: string;
   feedback: string;
+  /** 👍/👎 on a message a Friend wrote on its own (no Langfuse trace). */
+  friendFeedback: string;
   /** MCP-Apps widget bridge base (read-resource / tools/call / resources/*). */
   mcpApps: string;
   /** Connected MCP servers; the grant card posts to `<base>/<id>/tool-grant`. */
@@ -510,6 +512,7 @@ const DEFAULT_ENDPOINTS: ResolvedEndpoints = {
   exportToDocs: '/api/docs/from-export',
   chatConfirm: '/api/chat-service/confirm',
   feedback: '/api/chat-service/feedback',
+  friendFeedback: '/api/friends/feedback',
   mcpApps: '/api/mcp-apps',
   mcpServers: '/api/mcp/servers',
   streams: '/api/chat-service/streams',

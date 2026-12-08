@@ -67,6 +67,11 @@ export const threadSchema = z.object({
   // hard-deleted 24 h after the last message. Only a lookup by `threadId` /
   // `slugSuffix` returns such a thread. Optional (F0): older servers omit it.
   temporary: z.boolean().optional(),
+  // Grünerator Friends: the friend this thread belongs to. Like a temporary
+  // chat, only a lookup by id or slug returns it. Optional (F0).
+  // A plain string, not `friendIdSchema`: a client must not reject a list that
+  // carries a friend it predates.
+  friendId: z.string().nullable().optional(),
 });
 
 /** Fixed title of a „Temporärer Chat" — it never gets a generated one. */

@@ -57,6 +57,7 @@ const {
   countUnansweredThreads,
   countUnreadReplies,
   createThread,
+  InvalidScreenshotError,
   listOwnThreads,
   listThreads,
   ownAttachment,
@@ -229,12 +230,16 @@ describe.skipIf(!url)('Support (supportService)', () => {
     expect(opened?.messages[0]?.pageContext?.pathname).toBe('/chat');
   });
 
-  it('drops a screenshot that is not an image', async () => {
-    const { message } = await createThread(eva, {
-      message: 'Kein Bild',
-      screenshot: 'data:text/html;base64,PGgxPkhpPC9oMT4=',
-    });
-    expect(message.attachmentId).toBeNull();
+  // Rejected, not dropped: a silently missing screenshot looked like none was sent.
+  it('rejects a screenshot that is not an image and stores nothing', async () => {
+    const before = await listOwnThreads(eva.id);
+    await expect(
+      createThread(eva, {
+        message: 'Kein Bild',
+        screenshot: 'data:text/html;base64,PGgxPkhpPC9oMT4=',
+      })
+    ).rejects.toBeInstanceOf(InvalidScreenshotError);
+    expect(await listOwnThreads(eva.id)).toHaveLength(before.length);
   });
 
   it('removes threads, messages and screenshots with the profile', async () => {

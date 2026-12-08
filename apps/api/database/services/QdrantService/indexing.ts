@@ -75,6 +75,12 @@ export interface SocialMediaIndexMetadata {
   // from a per-LV account; absent for federal/AT accounts. Used by the
   // per-LV PR agents' lvScope filter on search.
   landesverband?: string;
+  // Real post date (ISO-8601); `created_at` is only the indexing time.
+  published_at?: string;
+  // Post URL (also `example_id`, kept separately for easy payload reads).
+  url?: string;
+  // 'bundesverband' | 'fraktion' | 'landesverband' | 'person' | 'jugend'
+  account_kind?: string;
 }
 
 /**
@@ -419,6 +425,15 @@ export async function indexSocialMediaExample(
     }
     if (metadata.landesverband) {
       payload.landesverband = metadata.landesverband;
+    }
+    if (metadata.published_at) {
+      payload.published_at = metadata.published_at;
+    }
+    if (metadata.url) {
+      payload.url = metadata.url;
+    }
+    if (metadata.account_kind) {
+      payload.account_kind = metadata.account_kind;
     }
 
     const point = {

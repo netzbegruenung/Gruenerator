@@ -74,7 +74,7 @@ const ANSWER = {
   untertitel: 'balken-tanne',
   titel: [
     { art: 'hook', text: 'Sicherer Schulweg für 400 Kinder', stueck: 0, sekunden: 3 },
-    { art: 'statement', text: 'Radweg jetzt planen und bauen', stueck: 4, sekunden: 3 },
+    { art: 'statement', text: 'Radweg jetzt planen und bauen', stueck: 5, sekunden: 3 },
   ],
   bilder: [{ id: 'a1', darstellung: 'vollbild', stueck: 3, sekunden: 2.8 }],
   broll: [{ clip: 'c2', ab_sekunde: 0, stueck: 2, sekunden: null }],
@@ -87,17 +87,18 @@ beforeEach(() => {
 });
 
 describe('segmentsFor', () => {
-  it('punches in on every second jump cut in the dynamic style only', () => {
+  it('flips the zoom at jump cuts only, in the dynamic style only', () => {
     const framing = new Map(unitIds.map((id) => [id, 'links' as const]));
     const dynamic = segmentsFor(unitIds, units, framing, 'talking-head-dynamisch');
+    // s8 | s5 s6 s7 | s11 | s16 s17 s18: three jumps, the continuing sentences keep the zoom.
     expect(dynamic.map((s) => s.zoom)).toEqual([
       'normal',
       'nah',
-      'normal',
+      'nah',
       'nah',
       'normal',
       'nah',
-      'normal',
+      'nah',
       'nah',
     ]);
     expect(dynamic[0].framing).toBe('links');
@@ -142,6 +143,112 @@ describe('decideDesign', () => {
     const call = aiObject.mock.calls[0][0] as Call;
     expect(call.lane).toBe('video_ai');
     expect(call.system).toContain('Stil: Talking Head dynamisch');
+  });
+
+  it('ignores a music answer when no music was uploaded', async () => {
+    // Live 08.12.2026: the model answered `musik: {id: 'keine'}` without any
+    // music in the material, the EDL check rejected it twice and the whole
+    // design fell back to the template.
+    aiObject.mockImplementation(async (call: Call) => {
+      const checked = call.validate(
+        { ...ANSWER, musik: { id: 'keine', lautstaerke: 'leise' } },
+        1,
+        2
+      );
+      return checked.ok ? { ok: true, data: checked.value } : { ok: false, error: checked.error };
+    });
+
+    const { edl } = await decideDesign({
+      ...input,
+      assets: assets.filter((a) => a.kind !== 'audio'),
+    });
+
+    expect(edl.music ?? null).toBeNull();
+    expect(edl.captions).toEqual({ enabled: true, template: 'balken-tanne' });
+  });
+
+  it('offers screened hook variants and swaps the hook title for the first one', async () => {
+    aiObject.mockImplementation(async (call: Call) => {
+      const checked = call.validate(
+        {
+          ...ANSWER,
+          hook_varianten: [
+            { art: 'frage', text: 'Warum fehlt der Radweg?' },
+            { art: 'ergebnis', text: 'Schock: Radweg gestrichen' },
+            { art: 'widerspruch', text: 'Radweg fehlt, Kinder fahren trotzdem' },
+          ],
+        },
+        1,
+        2
+      );
+      return checked.ok ? { ok: true, data: checked.value } : { ok: false, error: checked.error };
+    });
+
+    const { edl } = await decideDesign(input);
+
+    expect(edl.hookTitleVariants).toEqual([
+      { art: 'frage', text: 'Warum fehlt der Radweg?' },
+      { art: 'widerspruch', text: 'Radweg fehlt, Kinder fahren trotzdem' },
+    ]);
+    const hook = edl.overlays.find((o) => o.kind === 'titel' && o.preset === 'hook');
+    expect(hook).toMatchObject({ text: 'Radweg fehlt, Kinder fahren trotzdem' });
+    expect(aiObject).toHaveBeenCalledTimes(1);
+  });
+
+  it('sets hookTitleVariants to null when every variant is dropped, no repair turn', async () => {
+    aiObject.mockImplementation(async (call: Call) => {
+      const checked = call.validate(
+        { ...ANSWER, hook_varianten: [{ art: 'frage', text: 'Krass was hier läuft' }] },
+        1,
+        2
+      );
+      return checked.ok ? { ok: true, data: checked.value } : { ok: false, error: checked.error };
+    });
+
+    const { edl } = await decideDesign(input);
+
+    expect(edl.hookTitleVariants).toBeNull();
+    expect(edl.overlays).toContainEqual(
+      expect.objectContaining({ preset: 'hook', text: 'Sicherer Schulweg für 400 Kinder' })
+    );
+    expect(aiObject).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops variants with a number that only a cut-away unit says', async () => {
+    const base = units.get(unitIds[0])!;
+    const withCutAway = new Map(units);
+    withCutAway.set('c1.s99', { ...base, id: 'c1.s99', text: 'Es sind 77 Kinder.' });
+    aiObject.mockImplementation(async (call: Call) => {
+      const checked = call.validate(
+        { ...ANSWER, hook_varianten: [{ art: 'frage', text: `Warum 77 Kinder?` }] },
+        1,
+        2
+      );
+      return checked.ok ? { ok: true, data: checked.value } : { ok: false, error: checked.error };
+    });
+    const { edl } = await decideDesign({ ...input, units: withCutAway });
+    expect(edl.hookTitleVariants).toBeNull();
+  });
+
+  it('drops an unknown art without failing the answer', async () => {
+    aiObject.mockImplementation(async (call: Call) => {
+      const checked = call.validate(
+        {
+          ...ANSWER,
+          hook_varianten: [
+            { art: 'skandal', text: 'Radweg fehlt' },
+            { art: 'frage', text: 'Warum fehlt der Radweg?' },
+            'kaputt',
+          ],
+        },
+        1,
+        2
+      );
+      return checked.ok ? { ok: true, data: checked.value } : { ok: false, error: checked.error };
+    });
+    const { edl } = await decideDesign(input);
+    expect(edl.hookTitleVariants).toEqual([{ art: 'frage', text: 'Warum fehlt der Radweg?' }]);
+    expect(aiObject).toHaveBeenCalledTimes(1);
   });
 
   it('sends invented numbers and a covered hook back as the repair turn', async () => {

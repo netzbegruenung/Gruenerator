@@ -1,4 +1,5 @@
 import { type FeedbackPageContext, type SupportThreadSummary } from '@gruenerator/contracts';
+import { ApiError } from '@gruenerator/shared/api';
 import { useMediaQuery } from '@gruenerator/shared/hooks';
 import {
   Dialog,
@@ -67,6 +68,12 @@ function collectPageContext(): FeedbackPageContext {
     locale: navigator.language || null,
     appVersion: null,
   };
+}
+
+function sendErrorMessage(err: unknown): string {
+  return err instanceof ApiError && err.status === 400
+    ? err.message
+    : 'Deine Nachricht konnte nicht gesendet werden. Bitte versuch es noch einmal.';
 }
 
 async function capturePageScreenshot(): Promise<string | null> {
@@ -378,8 +385,8 @@ function OpenThread({
           screenshot: extras.screenshot,
         });
         onSent();
-      } catch {
-        toast.error('Deine Nachricht konnte nicht gesendet werden. Bitte versuch es noch einmal.');
+      } catch (err) {
+        toast.error(sendErrorMessage(err));
       }
     },
     [send, extras.screenshot, onSent]
@@ -444,8 +451,8 @@ function NewThread({
           screenshot: extras.screenshot,
         });
         onCreated(thread.id);
-      } catch {
-        toast.error('Deine Nachricht konnte nicht gesendet werden. Bitte versuch es noch einmal.');
+      } catch (err) {
+        toast.error(sendErrorMessage(err));
       }
     },
     [create, extras.screenshot, onCreated]
