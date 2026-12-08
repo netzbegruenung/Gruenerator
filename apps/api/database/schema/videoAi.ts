@@ -1,6 +1,11 @@
-import { type VideoAiBrief, type VideoAiStatus } from '@gruenerator/contracts';
+import {
+  type VideoAiBrief,
+  type VideoAiHighlight,
+  type VideoAiStatus,
+} from '@gruenerator/contracts';
 import { type InferSelectModel, sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   index,
   integer,
   jsonb,
@@ -39,6 +44,12 @@ export const videoAiProjects = pgTable(
     current_version: integer('current_version'),
     tree_units: integer('tree_units').notNull().default(0),
     tree_day: varchar('tree_day', { length: 10 }),
+    /** Highlights mode: proposals of the long video. See zz_20261209b_video_ai_highlights.sql. */
+    highlights: jsonb('highlights').$type<VideoAiHighlight[]>(),
+    /** Child of a highlights project; SET NULL so it outlives the parent. */
+    parent_project_id: uuid('parent_project_id').references((): AnyPgColumn => videoAiProjects.id, {
+      onDelete: 'set null',
+    }),
     handed_off_at: timestamp('handed_off_at', { withTimezone: true }),
     claim_at: timestamp('claim_at', { withTimezone: true }),
     attempts: integer('attempts').notNull().default(0),
@@ -50,6 +61,9 @@ export const videoAiProjects = pgTable(
     index('idx_video_ai_projects_user_created').on(t.user_id, t.created_at.desc()),
     uniqueIndex('uq_video_ai_projects_slug_suffix')
       .on(t.slug_suffix)
+      .where(sql`deleted_at IS NULL`),
+    index('idx_video_ai_projects_parent')
+      .on(t.parent_project_id)
       .where(sql`deleted_at IS NULL`),
     index('idx_video_ai_projects_pending')
       .on(t.created_at)
