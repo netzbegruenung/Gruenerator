@@ -1,7 +1,7 @@
 import { GROUP_PIN_LIMIT } from '@gruenerator/contracts';
 import { isPinned, type GroupFeedItem } from '@gruenerator/shared/groups';
 import { cn } from '@gruenerator/ui';
-import { type ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { PiCaretRight } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
@@ -21,8 +21,8 @@ interface ProjectOverviewPaneProps {
   items: GroupFeedItem[];
   canGo: (tab: ProjectTab) => boolean;
   onGo: (tab: ProjectTab) => void;
-  /** Öffnet einen Beitrag aufgeklappt im Austausch. */
-  onOpenPost: (shareId: string) => void;
+  /** Die volle Beitragskarte (wie im Austausch), aufgeklappt an Ort und Stelle. */
+  renderPost: (item: GroupFeedItem, onCollapse: () => void) => ReactNode;
 }
 
 const time = (iso: string | null) => (iso ? Date.parse(iso) || 0 : 0);
@@ -37,8 +37,16 @@ export function ProjectOverviewPane({
   items,
   canGo,
   onGo,
-  onOpenPost,
+  renderPost,
 }: ProjectOverviewPaneProps) {
+  const [openPosts, setOpenPosts] = useState<ReadonlySet<string>>(new Set());
+  const togglePost = (key: string, open: boolean) =>
+    setOpenPosts((prev) => {
+      const next = new Set(prev);
+      if (open) next.add(key);
+      else next.delete(key);
+      return next;
+    });
   const pinned = items.filter(isPinned).slice(0, GROUP_PIN_LIMIT);
   const recent = [...items]
     .sort((a, b) => time(b.sharedAt) - time(a.sharedAt))
@@ -73,15 +81,21 @@ export function ProjectOverviewPane({
             {recent.map((item) => {
               const tab = tabOf(item);
               const href = feedItemHref(item);
-              const shareId = item.kind === 'post' ? (item.share?.shareId ?? null) : null;
+              const isPost = item.kind === 'post';
+              // Ein Beitrag klappt hier auf, statt in den Austausch zu springen.
+              if (isPost && openPosts.has(item.key)) {
+                return (
+                  <li key={item.key}>{renderPost(item, () => togglePost(item.key, false))}</li>
+                );
+              }
               const title = (
                 <span className="block truncate text-[15px] font-semibold text-foreground">
                   {item.sharedByName ? `${item.sharedByName}: ` : ''}
                   {item.title}
                 </span>
               );
-              // Die ganze Zeile öffnet das Element (Beitrag: aufgeklappt im
-              // Austausch); der Reitername darunter führt in den Reiter.
+              // Die ganze Zeile öffnet das Element (Beitrag: aufgeklappt hier);
+              // der Reitername darunter führt in den Reiter.
               const open =
                 'text-inherit no-underline after:absolute after:inset-0 after:content-[""]';
               return (
@@ -89,7 +103,7 @@ export function ProjectOverviewPane({
                   key={item.key}
                   className={cn(
                     'relative flex items-center gap-3 rounded-[20px] bg-card px-4 py-3 shadow-sm',
-                    (href || shareId) && 'hover:bg-background-alt'
+                    (href || isPost) && 'hover:bg-background-alt'
                   )}
                 >
                   <span className="min-w-0 flex-1">
@@ -97,10 +111,11 @@ export function ProjectOverviewPane({
                       <Link to={href} className={open}>
                         {title}
                       </Link>
-                    ) : shareId ? (
+                    ) : isPost ? (
                       <button
                         type="button"
-                        onClick={() => onOpenPost(shareId)}
+                        aria-expanded={false}
+                        onClick={() => togglePost(item.key, true)}
                         className={cn(
                           open,
                           'block w-full cursor-pointer border-none bg-transparent p-0 text-left font-[inherit]'
@@ -126,7 +141,7 @@ export function ProjectOverviewPane({
                       {formatRelativeDate(item.sharedAt)}
                     </span>
                   ) : null}
-                  {(href || shareId) && (
+                  {(href || isPost) && (
                     <PiCaretRight aria-hidden className="size-4 shrink-0 text-grey-500" />
                   )}
                 </li>

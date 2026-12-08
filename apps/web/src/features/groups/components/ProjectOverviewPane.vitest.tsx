@@ -47,9 +47,8 @@ const doc = {
 } as GroupFeedItem;
 
 describe('ProjectOverviewPane', () => {
-  it('opens a recent item itself; the tab name leads to its tab', async () => {
+  it('opens a recent item in place or on its page; the tab name leads to its tab', async () => {
     const onGo = vi.fn();
-    const onOpenPost = vi.fn();
     const { user, container } = renderWithProviders(
       <ProjectOverviewPane
         composer={null}
@@ -57,7 +56,14 @@ describe('ProjectOverviewPane', () => {
         items={[post, doc]}
         canGo={() => true}
         onGo={onGo}
-        onOpenPost={onOpenPost}
+        renderPost={(item, onCollapse) => (
+          <div>
+            VOLLER BEITRAG {item.title}
+            <button type="button" onClick={onCollapse}>
+              Einklappen
+            </button>
+          </div>
+        )}
       />
     );
 
@@ -65,8 +71,11 @@ describe('ProjectOverviewPane', () => {
       'href',
       '/office/d1'
     );
+    // A post opens right here instead of jumping to the Austausch tab.
     await user.click(screen.getByRole('button', { name: /Entwurf Haushaltsrede/ }));
-    expect(onOpenPost).toHaveBeenCalledWith('s1');
+    expect(screen.getByText(/VOLLER BEITRAG Entwurf Haushaltsrede/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Einklappen' }));
+    expect(screen.queryByText(/VOLLER BEITRAG/)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Inhalte' }));
     expect(onGo).toHaveBeenCalledWith('inhalte');

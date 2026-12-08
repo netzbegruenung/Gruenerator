@@ -85,6 +85,7 @@ import {
 import { AddExistingPicker, type PickerItem } from './AddExistingPicker';
 import { AddLinkDialog } from './AddLinkDialog';
 import { GroupContentArea } from './feed/GroupContentArea';
+import { GroupFeedCard } from './feed/GroupFeedCard';
 import { GroupColorPicker } from './GroupColorPicker';
 import GroupJoinRequestsSection from './GroupJoinRequestsSection';
 import GroupLinksSection from './GroupLinksSection';
@@ -471,15 +472,6 @@ const GroupInfoSection = memo(
         window.scrollTo({ top: 0 });
       },
       [selectTab]
-    );
-    // Ein Beitrag öffnet sich aufgeklappt im Austausch; dorthin scrollt der Reiter selbst.
-    const openPost = useCallback(
-      (shareId: string) =>
-        updateParams((next) => {
-          next.set('ansicht', 'austausch');
-          next.set('beitrag', shareId);
-        }),
-      [updateParams]
     );
 
     // ── Lesestand ───────────────────────────────────────────────────────
@@ -1111,7 +1103,20 @@ const GroupInfoSection = memo(
                 items={feedItems}
                 canGo={canGo}
                 onGo={goToTab}
-                onOpenPost={openPost}
+                renderPost={(item, onCollapse) => (
+                  <GroupFeedCard
+                    item={item}
+                    groupId={groupId}
+                    isAdmin={!!data?.isAdmin}
+                    canComment
+                    currentUserId={currentUserId ?? null}
+                    currentUserName={currentUserName ?? null}
+                    onUseTemplate={handleCloneTemplate}
+                    isCloning={false}
+                    actions={shareActions}
+                    onCollapse={onCollapse}
+                  />
+                )}
               />
             )
           }
