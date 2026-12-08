@@ -193,6 +193,7 @@ describe('createCreatorSharepic / reviseCreatorSharepic', () => {
       null,
       false,
       'Mach ein Karussell zu den Öffis',
+      false,
       ['4:5', '3:4', '1:1', '9:16']
     );
     expect(v.canvasType).toBe('freeform-at');
@@ -279,7 +280,14 @@ describe('createCreatorSharepic / reviseCreatorSharepic', () => {
 
   it('passes the draft’s report on only when asked to, and only as `offen`', async () => {
     const prior = { variantId: 'old', canvasType: 'freeform', props: {}, canvasId: null };
-    const args = { photos: [], instruction: 'Headline kürzer', prior, spec: SPEC_DE, userId: null };
+    const args = {
+      photos: [],
+      instruction: 'Headline kürzer',
+      prior,
+      spec: SPEC_DE,
+      userId: null,
+      sizes: ['4:5', '3:4'] as const,
+    };
     draftSharepic.mockResolvedValue({
       spec: SPEC_DE,
       chapters: [],
