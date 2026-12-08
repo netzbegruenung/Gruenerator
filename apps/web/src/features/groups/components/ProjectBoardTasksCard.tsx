@@ -119,8 +119,8 @@ export function ProjectBoardTasksCard({
                   value={mineOnly ? 'mine' : 'all'}
                   onValueChange={(value) => setMineOnly(value === 'mine')}
                 >
-                  <DropdownMenuRadioItem value="all">Alle Aufgaben</DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem value="mine">Nur mir zugewiesen</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="all">Alle</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="mine">Meine</DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>

@@ -32,7 +32,7 @@ export const GROUP_FEED_KINDS = [
   { id: 'notebook', label: 'Notebook', plural: 'Notebooks' },
   { id: 'text', label: 'Text', plural: 'Texte' },
   { id: 'template', label: 'Vorlage', plural: 'Vorlagen' },
-  { id: 'document', label: 'Dokument', plural: 'Dokumente' },
+  { id: 'document', label: 'Datei', plural: 'Dateien' },
 ] as const;
 
 export type GroupFeedKind = (typeof GROUP_FEED_KINDS)[number]['id'];
