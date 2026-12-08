@@ -244,7 +244,8 @@ export async function reviseCreatorSharepic(args: {
   /** Photos the revised sharepic already holds plus this turn's. */
   photos: readonly SharepicOwnPhotoWithUrl[];
   photoBericht?: readonly SharepicBerichtEintrag[];
-}): Promise<SharepicVariant> {
+  /** `offen` is the draft's own report of the part of the wish it did not carry out — not part of the variant: callers take it off. */
+}): Promise<SharepicVariant & { offen?: string }> {
   const instruction = args.instruction.slice(0, SHAREPIC_PROMPT_MAX);
   const draft = await draftSharepic(
     instruction,
@@ -263,10 +264,11 @@ export async function reviseCreatorSharepic(args: {
       (e) => e.art === 'fehlt' && e.fakt === 'termin'
     )
   );
-  return toCreatorVariant(draft, {
+  const variant = toCreatorVariant(draft, {
     revisionOf: args.prior.variantId,
     editorChangesDropped: args.prior.canvasId !== null,
     photos: args.photos,
     ...(args.photoBericht && { photoBericht: args.photoBericht }),
   });
+  return draft.offen ? { ...variant, offen: draft.offen } : variant;
 }
