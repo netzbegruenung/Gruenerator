@@ -31,7 +31,14 @@ function makeUnits(texts: string[], seconds = 5): TranscriptUnit[] {
 const sentences = (n: number) => Array.from({ length: n }, (_, i) => `Satz ${i + 1}.`);
 
 function cand(from: number, to: number, score = 0.8): HighlightCandidate {
-  return { fromUnit: `c1.s${from}`, toUnit: `c1.s${to}`, titel: 'T', grund: 'G', score };
+  return {
+    fromUnit: `c1.s${from}`,
+    toUnit: `c1.s${to}`,
+    titel: 'T',
+    grund: 'G',
+    score,
+    bewertung: null,
+  };
 }
 
 function ranged(from: number, to: number, score: number, secPerUnit = 5): RangedCandidate {
