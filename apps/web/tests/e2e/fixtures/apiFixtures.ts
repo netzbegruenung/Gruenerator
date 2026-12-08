@@ -37,6 +37,39 @@ import {
 } from '@gruenerator/contracts';
 import { type Page, type Route } from '@playwright/test';
 
+/** Das PDF-Dokument der Lane: zwei leere Seiten, ein Textfeld. */
+export const PDF_FIXTURE_ID = '55555555-5555-4555-8555-555555555555';
+export const PDF_SEITE_1 = '66666666-6666-4666-8666-666666666661';
+export const PDF_SEITE_2 = '66666666-6666-4666-8666-666666666662';
+
+/** Dieselbe Gestalt wie `PdfEdits` (`@gruenerator/contracts`): gesät per `seedPdfYdoc`. */
+export const pdfEdits = {
+  v: 1,
+  pages: [PDF_SEITE_1, PDF_SEITE_2].map((id, index) => ({
+    id,
+    source: 'blank',
+    index,
+    rotation: 0,
+    width: 595,
+    height: 842,
+  })),
+  items: [],
+  fields: [
+    {
+      id: 'feld-name',
+      origin: 'acroform',
+      name: 'name',
+      label: 'Name',
+      kind: 'text',
+      options: [],
+      pageId: PDF_SEITE_1,
+      box: { x: 60, y: 80, w: 200, h: 24 },
+    },
+  ],
+  fieldStates: {},
+  signatures: {},
+};
+
 /** Feste ID, damit die Route in `ROUTES` und der Mock dieselbe Karte meinen. */
 export const FIXTURE_BOARD_ID = '11111111-1111-4111-8111-111111111111';
 
@@ -118,7 +151,18 @@ const officeResponse = {
  * die Lane die Bearbeitungsleisten misst und nicht die Lesezugriff-Ansicht.
  * Den Inhalt liefert der Hocuspocus-Ersatz in `a11y.spec.ts`.
  */
-export const OFFICE_EDITOREN = officeResponse.items
+export const OFFICE_EDITOREN = [
+  ...officeResponse.items,
+  // Der PDF-Editor steht nicht in der Bibliothek (`officeResponse`), wird aber
+  // über dieselbe Auflösung geöffnet. Seiten und Formularfeld liefert
+  // `pdfEdits` im Hocuspocus-Ersatz, der Dateiinhalt entfällt (leere Seiten).
+  {
+    id: PDF_FIXTURE_ID,
+    title: 'Prüf-PDF',
+    document_subtype: 'pdf',
+    content: '',
+  },
+]
   .filter((item) => item.document_subtype !== 'boards')
   .map((item) => ({
     id: item.id,
@@ -797,6 +841,10 @@ export async function installApiFixtures(page: Page): Promise<void> {
     );
   }
 
+  await page.route(
+    (url) => url.pathname === `/api/pdf-documents/${PDF_FIXTURE_ID}`,
+    (route) => json(route, { title: 'Prüf-PDF', sources: [], canWrite: true })
+  );
   await page.route(
     (url) => url.pathname === `/api/boards/${FIXTURE_BOARD_ID}`,
     (route) => json(route, boardDocument)

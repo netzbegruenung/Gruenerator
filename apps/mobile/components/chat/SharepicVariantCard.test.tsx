@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { type ReactNode } from 'react';
 
 import { type SharepicPreviewStatus, useSharepicPreview } from '../../hooks/useSharepicPreview';
 import { saveImageToGallery } from '../../services/imageStudio';
@@ -17,9 +16,6 @@ import type { SharepicData } from '@gruenerator/chat';
 // drag gesture — both reach into Reanimated as soon as they render.
 jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
 jest.mock('react-native-reanimated', () => jest.requireActual('react-native-reanimated/mock'));
-jest.mock('react-native-keyboard-controller', () => ({
-  KeyboardAvoidingView: ({ children }: { children: ReactNode }) => children,
-}));
 jest.mock('@gruenerator/chat', () => {
   const state = { entries: {}, upsertEntry: jest.fn() };
   const useSharepicLiveStore = (selector: (s: typeof state) => unknown) => selector(state);

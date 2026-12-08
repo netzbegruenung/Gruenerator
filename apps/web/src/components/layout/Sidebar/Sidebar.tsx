@@ -599,7 +599,7 @@ const Sidebar = ({ isDesktop = false, onNavigate, railHidden = false }: SidebarP
 
       {/* Legal links - only shown when sidebar is expanded */}
       {sidebarExpanded && (
-        <div className="shrink-0 px-4 pb-3 pt-1 flex items-center gap-2 text-xs text-foreground opacity-60">
+        <div className="shrink-0 px-4 pb-3 pt-1 flex items-center gap-2 text-xs text-muted-foreground">
           {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Link ist auf 'a' gemappt, jsx-a11y prüft dabei nur href statt to; echte, tastaturzugängliche Navigation ist bereits vorhanden */}
           <Link
             to="/impressum"

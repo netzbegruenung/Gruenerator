@@ -97,7 +97,7 @@ function SharedChatContent() {
             </div>
           </div>
           <h1 className="text-lg font-medium text-foreground-heading">Chat nicht verfügbar</h1>
-          <p className="mx-auto mt-2 text-sm leading-relaxed text-foreground opacity-70">
+          <p className="mx-auto mt-2 text-sm leading-relaxed text-muted-foreground">
             Dieser geteilte Chat ist nicht (mehr) verfügbar — der Link wurde zurückgezogen oder der
             Chat gelöscht.
           </p>

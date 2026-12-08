@@ -51,6 +51,7 @@ import { useCardActions } from '../hooks/useCardActions';
 import { useCardSubscription } from '../hooks/useCardSubscription';
 import { FIELD_IDS, parseAssignees, parseChecklists, serializeAssignees } from '../types';
 import { LABEL_COLORS } from '../utils/boardDefaults';
+import { readableTextOn } from '../utils/labelColor';
 import { parseLocalDate, RECURRENCE_OPTIONS } from '../utils/recurrence';
 
 import { CardActivity } from './CardActivity';
@@ -988,13 +989,13 @@ export const CardDetailPanel = memo(function CardDetailPanel({
                         {selectedLabels.map((lbl) => (
                           <span
                             key={lbl.id}
-                            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-white"
-                            style={{ backgroundColor: lbl.color }}
+                            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium"
+                            style={{ backgroundColor: lbl.color, color: readableTextOn(lbl.color) }}
                           >
                             {lbl.name}
                             <button
                               onClick={() => removeLabel(lbl.id)}
-                              className="flex items-center justify-center bg-transparent border-none cursor-pointer p-1.5 sm:p-0.5 -mr-1 text-white/80 hover:text-white"
+                              className="flex items-center justify-center bg-transparent border-none cursor-pointer p-1.5 sm:p-0.5 -mr-1 text-inherit hover:opacity-80"
                               title="Label entfernen"
                               aria-label={`Label ${lbl.name} entfernen`}
                             >

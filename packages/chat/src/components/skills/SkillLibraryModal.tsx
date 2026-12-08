@@ -150,7 +150,7 @@ export function SkillLibraryModal({ open, onClose, onSelect }: SkillLibraryModal
         <div className="flex-1 overflow-y-auto px-2 py-2">
           {grouped.map(({ category, label, items }) => (
             <div key={category} className="mb-1">
-              <div className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-foreground-muted/60">
+              <div className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-foreground-muted">
                 {label}
               </div>
               {items.map((skill) => {
@@ -194,7 +194,7 @@ export function SkillLibraryModal({ open, onClose, onSelect }: SkillLibraryModal
 
           {myRecipes.length > 0 && (
             <div className="mb-1">
-              <div className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-foreground-muted/60">
+              <div className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-foreground-muted">
                 Meine Rezepte
               </div>
               {/* Eigene Rezepte stehen im Plus-Menü ohnehin; ein Bibliotheks-Stern gibt es nur für Katalog-Rezepte. */}

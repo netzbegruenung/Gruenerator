@@ -395,7 +395,7 @@
     --color-accent-foreground-val: #ffffff;
     --color-muted-val: #f3f4f6;
     --color-destructive-foreground-val: #ffffff;
-    --color-input-val: #e5e5e5;
+    --color-input-val: #7c7c7c; /* = --grey-500: input borders need 3:1 (1.4.11) */
     --color-ring-val: var(--primary-500);
 }
 
@@ -583,7 +583,7 @@
     --color-accent-foreground-val: #1a1a1a;
     --color-muted-val: #2a2a2a;
     --color-destructive-val: #f87171;
-    --color-input-val: #374151;
+    --color-input-val: #7c7c7c;
     --color-ring-val: #56a17e;
 }
 
@@ -737,7 +737,7 @@
         --color-accent-foreground-val: #1a1a1a;
         --color-muted-val: #2a2a2a;
         --color-destructive-val: #f87171;
-        --color-input-val: #374151;
+        --color-input-val: #7c7c7c;
         --color-ring-val: #56a17e;
     }
 }

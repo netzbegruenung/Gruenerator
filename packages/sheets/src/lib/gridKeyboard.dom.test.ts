@@ -16,11 +16,25 @@ function univerDom() {
   return { root, editor, cellRef };
 }
 
-function fakeWorkbook(cell: { a1: string; value: string }, editing = false) {
+function fakeWorkbook(
+  cell: { a1: string; value: string; formula?: string },
+  editing = false,
+  range: { a1: string; h: number; w: number } | null = null
+) {
   let listener: (() => void) | null = null;
   const workbook: GridWorkbook = {
     isCellEditing: () => editing,
-    getActiveCell: () => ({ getA1Notation: () => cell.a1, getDisplayValue: () => cell.value }),
+    getActiveCell: () => ({
+      getA1Notation: () => cell.a1,
+      getDisplayValue: () => cell.value,
+      getFormula: () => cell.formula ?? '',
+    }),
+    getActiveRange: () =>
+      range && {
+        getA1Notation: () => range.a1,
+        getHeight: () => range.h,
+        getWidth: () => range.w,
+      },
     onSelectionChange: (cb) => {
       listener = cb;
       return { dispose: () => (listener = null) };
@@ -95,4 +109,35 @@ test('a selection change is announced only while the grid has focus', () => {
   select();
   expect(announce).toHaveBeenCalledWith('A2, leer');
   expect(editor.getAttribute('aria-label')).toBe('Zelle A2');
+});
+
+test('a formula is announced with its text', () => {
+  const { root, editor } = univerDom();
+  const { workbook, select } = fakeWorkbook({ a1: 'B3', value: '42', formula: '=SUM(A1:A2)' });
+  const announce = vi.fn();
+  detach = attachGridKeyboard(root, workbook, announce);
+  editor.focus();
+  announce.mockClear();
+
+  select();
+
+  expect(announce).toHaveBeenCalledWith('B3, 42, Formel =SUM(A1:A2)');
+});
+
+test('a range of several cells is announced, a single cell range is not', () => {
+  const { root, editor } = univerDom();
+  const multi = fakeWorkbook({ a1: 'A1', value: '1' }, false, { a1: 'A1:C4', h: 4, w: 3 });
+  const announce = vi.fn();
+  detach = attachGridKeyboard(root, multi.workbook, announce);
+  editor.focus();
+  announce.mockClear();
+  multi.select();
+  expect(announce).toHaveBeenCalledWith('A1 bis C4 markiert, A1, 1');
+  detach();
+
+  const single = fakeWorkbook({ a1: 'A1', value: '1' }, false, { a1: 'A1', h: 1, w: 1 });
+  detach = attachGridKeyboard(root, single.workbook, announce);
+  announce.mockClear();
+  single.select();
+  expect(announce).toHaveBeenCalledWith('A1, 1');
 });

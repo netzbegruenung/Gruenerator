@@ -104,7 +104,7 @@ const VorlagenListSection = memo(
             ))}
           </div>
         ) : items.length === 0 ? (
-          <p className="text-foreground opacity-70">{emptyMessage}</p>
+          <p className="text-muted-foreground">{emptyMessage}</p>
         ) : (
           <div className={GRID_CLASS}>
             {items.map((t) => (
