@@ -329,9 +329,11 @@ auditConfig:
     # 2026-11-02; drop once node-forge ships a fix.
     - GHSA-86w9-cpqp-85rv
     # http-cache-semantics <=4.2.0 max-stale cross-user disclosure (no patched
-    # release). Only via apps/api → @crawlee/* → got-scraping → got →
-    # cacheable-request; that code runs only when got gets a `cache` option,
-    # and neither crawlee nor our UrlCrawler passes one. Re-check 2026-11-02.
+    # release). Only via dev tooling: apps/mobile → @expo/ngrok → got@11 and
+    # documentation (Docusaurus) → update-notifier → latest-version →
+    # package-json → got@12, each → cacheable-request; that code runs only when
+    # got gets a `cache` option, and neither passes one. Crawlee 4 no longer
+    # uses got, so apps/api has no path to it. Re-check 2026-11-02.
     - GHSA-ch52-4w7c-c8xp
     # unzipper <=0.12.3 Zip Slip in Extract() (GHSA-2756-j7rr-9464). Only via
     # apps/web -> @mertdeveci55/univer-import-export -> @zwight/exceljs 4.4.2
