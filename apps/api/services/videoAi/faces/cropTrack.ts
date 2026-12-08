@@ -256,7 +256,21 @@ export function deriveCrop(input: {
   ];
   const shots: Shot[] = [];
   for (let i = 0; i + 1 < bounds.length; i++) {
-    const samples = track.samples.filter((s) => s.t >= bounds[i] && s.t < bounds[i + 1]);
+    let samples = track.samples.filter((s) => s.t >= bounds[i] && s.t < bounds[i + 1]);
+    if (samples.length === 0) {
+      // A shot shorter than the sample spacing holds no sample. Borrow the nearest one within one
+      // interval of the shot's midpoint, unless a scene cut (any, also outside the piece) lies
+      // between them: a sample belongs to the shot that starts at or before its time.
+      const mid = (bounds[i] + bounds[i + 1]) / 2;
+      const separated = (t: number): boolean =>
+        input.sceneCuts.some((c) => c > Math.min(t, mid) && c <= Math.max(t, mid));
+      let nearest: FaceSample | null = null;
+      for (const s of track.samples) {
+        if (Math.abs(s.t - mid) > SAMPLE_INTERVAL || separated(s.t)) continue;
+        if (!nearest || Math.abs(s.t - mid) < Math.abs(nearest.t - mid)) nearest = s;
+      }
+      if (nearest) samples = [{ ...nearest, t: bounds[i] }];
+    }
     shots.push(buildShot(samples, bounds[i], bounds[i + 1], fraction));
   }
 
