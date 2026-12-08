@@ -157,6 +157,21 @@ describe('findHighlights', () => {
     expect(await findHighlights({ units, brief, locale: 'de-DE' })).toEqual([]);
   });
 
+  it('puts the duration profile of the whole recording into the prompt', async () => {
+    const at = (end: number): TranscriptUnit[] => [{ ...makeUnits(1)[0], start: 0, end }];
+    const cases: [number, string][] = [
+      [300, 'mindestens 10 Sekunden, Ziel 30 bis 90 Sekunden, höchstens 150 Sekunden'],
+      [750, 'mindestens 45 Sekunden, Ziel 60 bis 180 Sekunden, höchstens 240 Sekunden'],
+      [3 * 3600, 'mindestens 90 Sekunden, Ziel 120 bis 240 Sekunden, höchstens 240 Sekunden'],
+    ];
+    for (const [end, expected] of cases) {
+      aiObject.mockReset();
+      scripted({ clips: [] });
+      await findHighlights({ units: at(end), brief, locale: 'de-DE' });
+      expect((aiObject.mock.calls[0][0] as Call).prompt).toContain(`Clip-Länge: ${expected}`);
+    }
+  });
+
   it('puts the Austria block into the system prompt only for de-AT', async () => {
     scripted({ clips: [] });
     await findHighlights({ units, brief, locale: 'de-AT' });

@@ -37,7 +37,7 @@ import {
 import { decideCut, type CutDecision, type CutInput } from './decideCut.js';
 import { decideDesign, type DesignDecision, type DesignInput } from './decideDesign.js';
 import { fallbackCut, fallbackDesign } from './fallbackPlan.js';
-import { checkHighlights } from './highlights/checkHighlights.js';
+import { checkHighlights, profileFor } from './highlights/checkHighlights.js';
 import { fallbackHighlights } from './highlights/fallbackHighlights.js';
 import { findHighlights, type HighlightCandidate } from './highlights/findHighlights.js';
 import { planContext, withAutoRoles } from './projectContext.js';
@@ -85,7 +85,7 @@ export type ClaimedProject = Pick<
   | 'tree_day'
 >;
 
-type NotifiedProject = Pick<ClaimedProject, 'id' | 'user_id' | 'slug_suffix' | 'title'>;
+type NotifiedProject = Pick<ClaimedProject, 'id' | 'user_id' | 'slug_suffix' | 'title' | 'brief'>;
 
 export interface VideoAiWorkerDeps {
   db: { query: <T>(sql: string, params?: unknown[]) => Promise<T[]> };
@@ -229,19 +229,44 @@ export async function decideHighlights(
   deps: VideoAiWorkerDeps
 ): Promise<VideoAiHighlight[]> {
   const ctx = planContext(row, analysis);
+  let checked: VideoAiHighlight[] = [];
   try {
     const candidates = await deps.findHighlights({
       units: ctx.ordered,
       brief: ctx.cutInput.brief,
       locale: row.locale,
     });
-    const checked = checkHighlights(candidates, ctx.ordered, { source: 'ki' });
-    if (checked.length > 0) return checked;
-    log.warn(`KI-Schnitt ${row.id}: model found no usable highlights, using the fallback`);
+    checked = checkHighlights(candidates, ctx.ordered, { source: 'ki' });
+    if (checked.length === 0) {
+      log.warn(`KI-Schnitt ${row.id}: model found no usable highlights, using the fallback`);
+    }
   } catch (error) {
     log.warn(`KI-Schnitt ${row.id}: highlights fell back (${(error as Error).message})`);
   }
-  return fallbackHighlights(ctx.ordered);
+  let total = 0;
+  for (const u of ctx.ordered) if (u.end > total) total = u.end;
+  const { minCount } = profileFor(total);
+  if (checked.length >= minCount) return checked;
+
+  // Too few suggestions: fill up with speech-dense sections that do not repeat a KI clip.
+  const picked = [...checked];
+  for (const f of fallbackHighlights(ctx.ordered)) {
+    if (picked.length >= minCount) break;
+    if (!picked.some((k) => overlapsMostOfShorter(f, k))) picked.push(f);
+  }
+  if (checked.length > 0 && picked.length > checked.length) {
+    log.info(
+      `KI-Schnitt ${row.id}: ${checked.length} KI highlights below the minimum of ${minCount}, topped up with ${picked.length - checked.length} from the fallback`
+    );
+  }
+  return picked;
+}
+
+/** More than half of the shorter range is shared. */
+function overlapsMostOfShorter(a: VideoAiHighlight, b: VideoAiHighlight): boolean {
+  const shared = Math.min(a.end, b.end) - Math.max(a.start, b.start);
+  const shorter = Math.min(a.end - a.start, b.end - b.start);
+  return shorter > 0 && shared / shorter > 0.5;
 }
 
 /** Gemma first, the fallback plan when a stage gives up. */
@@ -415,7 +440,9 @@ export function defaultDeps(): VideoAiWorkerDeps {
         title: outcome === 'ready' ? 'Dein KI-Schnitt ist fertig' : 'KI-Schnitt fehlgeschlagen',
         body:
           outcome === 'ready'
-            ? `„${row.title}“ wartet in der Vorschau auf dich.`
+            ? row.brief.mode === 'highlights'
+              ? `Die Clip-Vorschläge für „${row.title}“ sind fertig.`
+              : `„${row.title}“ wartet in der Vorschau auf dich.`
             : `„${row.title}“ konnte nicht erstellt werden.`,
         metadata: { videoAiProjectId: row.id },
         actionUrl: projectUrl(row),

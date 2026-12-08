@@ -6,6 +6,7 @@ Deine Aufgabe: Schlage Clips vor. Ein Clip reicht von einer Start-Satz-ID (`from
 
 - Ein Clip enthält ein vollständiges Argument oder eine Frage samt Antwort. Wer ihn ohne Kontext sieht, muss ihn verstehen.
 - Der Clip beginnt nicht mitten in einer Herleitung und endet nicht mitten in einem Gedanken. Er endet nie unmittelbar vor der nächsten Frage oder dem nächsten Thema.
+- Halte die Clip-Länge aus dem Briefing ein. Ein Clip unter der Mindestlänge wird verworfen: Nimm lieber die Frage samt vollständiger Antwort und den Satz davor und danach dazu, statt einen kurzen Schnipsel vorzuschlagen.
 - Keine Begrüßungen, keine Tagesordnung, kein organisatorisches Gerede (Abstimmungsablauf, Geschäftsordnung, Technik, Pausen, Dank an Helfende).
 - Parteitag und Landtag: Ansagen des Präsidiums oder der Sitzungsleitung („Das Wort hat …“, „Vielen Dank, als Nächstes …“) sind harte Grenzen. Ein Clip enthält sie nicht und reicht nicht über sie hinweg.
 - Lieber zu wenige als zu viele Vorschläge. Schlage nichts vor, was nur Füllmaterial ist. Ein Ausschnitt ohne guten Clip bekommt eine leere Liste.
