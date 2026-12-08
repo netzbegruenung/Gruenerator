@@ -123,18 +123,22 @@ export function useSubtitleEditor({ player, timelineRef }: UseSubtitleEditorOpti
     }
   }, [player, player?.duration, duration, setDuration]);
 
+  // Folgt nur dem Wechsel des laufenden Segments, nicht jeder Textänderung:
+  // mit `segments` in den Abhängigkeiten scrollte die Liste bei jedem
+  // Tastendruck, oft weg von der Zeile, die gerade bearbeitet wird.
+  // Während der Bearbeitung bleibt die Liste ganz stehen.
   useEffect(() => {
-    if (timelineRef?.current && activeSegmentId !== null) {
-      const index = segments.findIndex((s) => s.id === activeSegmentId);
-      if (index !== -1) {
-        timelineRef.current.scrollToIndex({
-          index,
-          animated: true,
-          viewPosition: 0.5,
-        });
-      }
+    const { segments: current, editingSegmentId: editing } = useSubtitleEditorStore.getState();
+    if (!timelineRef?.current || activeSegmentId === null || editing !== null) return;
+    const index = current.findIndex((s) => s.id === activeSegmentId);
+    if (index !== -1) {
+      timelineRef.current.scrollToIndex({
+        index,
+        animated: true,
+        viewPosition: 0.5,
+      });
     }
-  }, [activeSegmentId, segments, timelineRef]);
+  }, [activeSegmentId, timelineRef]);
 
   // Debounced auto-save effect
   useEffect(() => {
