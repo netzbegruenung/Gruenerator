@@ -7,19 +7,26 @@ import {
   type CheerioCrawler as CheerioCrawlerClass,
   type CheerioCrawlingContext,
 } from '@crawlee/cheerio';
-import { type Configuration as CrawleeConfiguration, type Log } from '@crawlee/core';
+import {
+  type Configuration as CrawleeConfiguration,
+  type Log,
+  type MemoryStorageBackend as MemoryStorageBackendClass,
+} from '@crawlee/core';
 import {
   type PlaywrightCrawler as PlaywrightCrawlerClass,
   type PlaywrightCrawlingContext,
 } from '@crawlee/playwright';
 
-import { guardedLookup } from '../../../../../utils/validation/urlSecurity.js';
 import { type CrawlerConfig, type RawCrawlResult, type CrawlOptions } from '../types.js';
+
+import { type GuardedHttpClient as GuardedHttpClientClass } from './guardedHttpClient.js';
 
 interface CrawleeModule {
   CheerioCrawler: typeof CheerioCrawlerClass;
   PlaywrightCrawler: typeof PlaywrightCrawlerClass;
   Configuration: typeof CrawleeConfiguration;
+  MemoryStorageBackend: typeof MemoryStorageBackendClass;
+  GuardedHttpClient: typeof GuardedHttpClientClass;
   log: Log;
 }
 
@@ -50,15 +57,18 @@ async function loadCrawlee(): Promise<CrawleeModule> {
   if (importFailure) throw importFailure;
 
   try {
-    const [cheerio, core, playwright] = await Promise.all([
+    const [cheerio, core, playwright, guarded] = await Promise.all([
       import('@crawlee/cheerio'),
       import('@crawlee/core'),
       import('@crawlee/playwright'),
+      import('./guardedHttpClient.js'),
     ]);
     cachedModule = {
       CheerioCrawler: cheerio.CheerioCrawler,
       PlaywrightCrawler: playwright.PlaywrightCrawler,
       Configuration: core.Configuration,
+      MemoryStorageBackend: core.MemoryStorageBackend,
+      GuardedHttpClient: guarded.GuardedHttpClient,
       log: core.log,
     };
     return cachedModule;
@@ -75,6 +85,11 @@ async function loadCrawlee(): Promise<CrawleeModule> {
     );
     throw importFailure;
   }
+}
+
+interface CrawlerServices {
+  configuration: CrawleeConfiguration;
+  storageBackend: MemoryStorageBackendClass;
 }
 
 interface CrawlerRunOptions {
@@ -97,16 +112,18 @@ export class CrawleeCrawler {
    * Crawls URL using Crawlee with memory-only storage
    */
   async crawlWithCrawlee(url: string, options: CrawlOptions = {}): Promise<RawCrawlResult> {
-    const { CheerioCrawler, PlaywrightCrawler, Configuration, log } = await loadCrawlee();
+    const crawlee = await loadCrawlee();
+    const { log } = crawlee;
 
     // Reduce Crawlee log verbosity - only show warnings and errors
     log.setLevel(log.LEVELS.WARNING);
 
-    // Per-crawl in-memory configuration to avoid shared disk storage races
-    const crawlerConfig = new Configuration({
-      storageClientOptions: {
-        persistStorage: false,
-      },
+    // Per-crawler in-memory storage to avoid shared disk storage races. Each
+    // crawler gets its own backend: a shared one would remember the URL as
+    // handled and the Playwright fallback would skip it.
+    const crawlerServices = (): CrawlerServices => ({
+      configuration: new crawlee.Configuration({ persistStorage: false }),
+      storageBackend: new crawlee.MemoryStorageBackend(),
     });
 
     const crawlOptions: CrawlerRunOptions = {
@@ -117,7 +134,13 @@ export class CrawleeCrawler {
 
     // Try CheerioCrawler first
     try {
-      return await this.runCheerioCrawler(url, crawlOptions, CheerioCrawler, crawlerConfig);
+      return await this.runCheerioCrawler(
+        url,
+        crawlOptions,
+        crawlee.CheerioCrawler,
+        crawlerServices(),
+        new crawlee.GuardedHttpClient()
+      );
     } catch (cheerioError) {
       console.log(
         `[CrawleeCrawler] CheerioCrawler failed, trying PlaywrightCrawler:`,
@@ -130,8 +153,8 @@ export class CrawleeCrawler {
           return await this.runPlaywrightCrawler(
             url,
             crawlOptions,
-            PlaywrightCrawler,
-            crawlerConfig
+            crawlee.PlaywrightCrawler,
+            crawlerServices()
           );
         } catch (playwrightError) {
           console.error(
@@ -154,100 +177,91 @@ export class CrawleeCrawler {
     url: string,
     options: CrawlerRunOptions,
     CheerioCrawler: typeof CheerioCrawlerClass,
-    crawlerConfig: CrawleeConfiguration
+    services: CrawlerServices,
+    httpClient: GuardedHttpClientClass
   ): Promise<RawCrawlResult> {
     const results: RawCrawlResult[] = [];
 
-    const crawler = new CheerioCrawler(
-      {
-        ...(options.maxRetries != null && { maxRequestRetries: options.maxRetries }),
-        requestHandlerTimeoutSecs: options.requestTimeoutSecs,
-        maxConcurrency: 1, // Single URL crawl
-        maxRequestsPerCrawl: 1,
-        persistCookiesPerSession: false,
-        useSessionPool: false,
+    const crawler = new CheerioCrawler({
+      ...services,
+      httpClient,
+      ...(options.maxRetries != null && { maxRequestRetries: options.maxRetries }),
+      requestHandlerTimeoutSecs: options.requestTimeoutSecs,
+      maxConcurrency: 1, // Single URL crawl
+      maxRequestsPerCrawl: 1,
+      saveResponseCookies: false,
 
-        requestHandler: async ({ request, response, $ }: CheerioCrawlingContext) => {
-          try {
-            // Redirects are not followed here (see preNavigationHooks). Failing
-            // hands the URL to the fetch fallback, which validates every hop.
-            if (response.statusCode && response.statusCode >= 300 && response.statusCode < 400) {
-              request.noRetry = true;
-              throw new Error(`HTTP ${response.statusCode}: redirect not followed`);
-            }
-
-            // Validate response
-            if (response.statusCode && response.statusCode >= 400) {
-              throw new Error(
-                `HTTP ${response.statusCode}: ${response.statusMessage || 'Request failed'}`
-              );
-            }
-
-            // Check content type
-            const contentType = response.headers['content-type'] || '';
-            if (!contentType.includes('text/html')) {
-              throw new Error(`Unsupported content type: ${contentType}`);
-            }
-
-            // Check content length
-            const contentLength = response.headers['content-length'];
-            if (contentLength && parseInt(contentLength) > options.maxContentLength) {
-              throw new Error(`Content too large: ${contentLength} bytes`);
-            }
-
-            const html = $.html();
-
-            // Basic check for JavaScript requirement
-            if (this.detectJavaScriptRequired($, html)) {
-              throw new Error('JavaScript required for this page');
-            }
-
-            results.push({
-              html,
-              finalUrl: request.loadedUrl || request.url,
-              statusCode: response.statusCode || 200,
-            });
-          } catch (error) {
-            console.error(
-              `[CrawleeCrawler] CheerioCrawler request handler error for ${request.url}:`,
-              error instanceof Error ? error.message : 'Unknown error'
-            );
-            throw error;
+      requestHandler: async ({ request, response, $ }: CheerioCrawlingContext) => {
+        try {
+          // Redirects are not followed here (see GuardedHttpClient). Failing
+          // hands the URL to the fetch fallback, which validates every hop.
+          if (response.status >= 300 && response.status < 400) {
+            request.noRetry = true;
+            throw new Error(`HTTP ${response.status}: redirect not followed`);
           }
-        },
 
-        errorHandler: (ctx: CheerioCrawlingContext, error: Error) => {
+          // Validate response
+          if (response.status >= 400) {
+            throw new Error(`HTTP ${response.status}: ${response.statusText || 'Request failed'}`);
+          }
+
+          // Check content type
+          const contentType = response.headers.get('content-type') || '';
+          if (!contentType.includes('text/html')) {
+            throw new Error(`Unsupported content type: ${contentType}`);
+          }
+
+          // Check content length
+          const contentLength = response.headers.get('content-length');
+          if (contentLength && parseInt(contentLength) > options.maxContentLength) {
+            throw new Error(`Content too large: ${contentLength} bytes`);
+          }
+
+          const html = $.html();
+
+          // Basic check for JavaScript requirement
+          if (this.detectJavaScriptRequired($, html)) {
+            throw new Error('JavaScript required for this page');
+          }
+
+          results.push({
+            html,
+            finalUrl: request.loadedUrl || request.url,
+            statusCode: response.status,
+          });
+        } catch (error) {
           console.error(
-            `[CrawleeCrawler] CheerioCrawler error for ${ctx.request.url}:`,
-            error.message
+            `[CrawleeCrawler] CheerioCrawler request handler error for ${request.url}:`,
+            error instanceof Error ? error.message : 'Unknown error'
           );
-        },
-
-        // Custom headers
-        preNavigationHooks: [
-          async ({ request }: CheerioCrawlingContext, gotOptions) => {
-            // got follows up to 10 redirects by default and resolves names on
-            // its own — the URL validated before the crawl would be the only
-            // one checked. No redirects, and every connect goes through the
-            // same address check as safeFetch.
-            gotOptions.followRedirect = false;
-            gotOptions.dnsLookup = guardedLookup;
-
-            request.headers = {
-              ...request.headers,
-              ...(options.userAgent != null && { 'User-Agent': options.userAgent }),
-              Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
-              'Accept-Language': 'en-US,en;q=0.5',
-              'Accept-Encoding': 'gzip, deflate, br',
-              DNT: '1',
-              Connection: 'keep-alive',
-              'Upgrade-Insecure-Requests': '1',
-            };
-          },
-        ],
+          throw error;
+        }
       },
-      crawlerConfig
-    );
+
+      errorHandler: (ctx, error) => {
+        console.error(
+          `[CrawleeCrawler] CheerioCrawler error for ${ctx.request.url}:`,
+          error.message
+        );
+      },
+
+      // Custom headers
+      preNavigationHooks: [
+        // Redirects and address checks live in GuardedHttpClient.
+        async ({ request }: CheerioCrawlingContext) => {
+          request.headers = {
+            ...request.headers,
+            ...(options.userAgent != null && { 'User-Agent': options.userAgent }),
+            Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+            'Accept-Language': 'en-US,en;q=0.5',
+            'Accept-Encoding': 'gzip, deflate, br',
+            DNT: '1',
+            Connection: 'keep-alive',
+            'Upgrade-Insecure-Requests': '1',
+          };
+        },
+      ],
+    });
 
     try {
       await crawler.run([url]);
@@ -276,65 +290,62 @@ export class CrawleeCrawler {
     url: string,
     options: CrawlerRunOptions,
     PlaywrightCrawler: typeof PlaywrightCrawlerClass,
-    crawlerConfig: CrawleeConfiguration
+    services: CrawlerServices
   ): Promise<RawCrawlResult> {
     const results: RawCrawlResult[] = [];
 
-    const crawler = new PlaywrightCrawler(
-      {
-        ...(options.maxRetries != null && { maxRequestRetries: options.maxRetries }),
-        requestHandlerTimeoutSecs: options.requestTimeoutSecs * 2, // More time for browser
-        maxConcurrency: 1,
-        maxRequestsPerCrawl: 1,
-        headless: options.headless !== false, // Default to headless
-        persistCookiesPerSession: false,
-        useSessionPool: false,
+    const crawler = new PlaywrightCrawler({
+      ...services,
+      ...(options.maxRetries != null && { maxRequestRetries: options.maxRetries }),
+      requestHandlerTimeoutSecs: options.requestTimeoutSecs * 2, // More time for browser
+      maxConcurrency: 1,
+      maxRequestsPerCrawl: 1,
+      headless: options.headless !== false, // Default to headless
+      saveResponseCookies: false,
 
-        ...(options.userAgent != null && {
-          launchContext: {
-            userAgent: options.userAgent,
-          },
-        }),
+      ...(options.userAgent != null && {
+        launchContext: {
+          userAgent: options.userAgent,
+        },
+      }),
 
-        requestHandler: async ({ request, page }: PlaywrightCrawlingContext) => {
-          try {
-            // Wait for page to load
-            await page.waitForLoadState('domcontentloaded');
+      requestHandler: async ({ request, page }: PlaywrightCrawlingContext) => {
+        try {
+          // Wait for page to load
+          await page.waitForLoadState('domcontentloaded');
 
-            // Get final URL after redirects
-            const finalUrl = page.url();
+          // Get final URL after redirects
+          const finalUrl = page.url();
 
-            // Get HTML content
-            const html = await page.content();
+          // Get HTML content
+          const html = await page.content();
 
-            // Check content length
-            if (html.length > options.maxContentLength) {
-              throw new Error(`Content too large: ${html.length} characters`);
-            }
-
-            results.push({
-              html,
-              finalUrl,
-              statusCode: 200, // Playwright doesn't provide direct access to status code
-            });
-          } catch (error) {
-            console.error(
-              `[CrawleeCrawler] PlaywrightCrawler request handler error for ${request.url}:`,
-              error instanceof Error ? error.message : 'Unknown error'
-            );
-            throw error;
+          // Check content length
+          if (html.length > options.maxContentLength) {
+            throw new Error(`Content too large: ${html.length} characters`);
           }
-        },
 
-        errorHandler: (ctx: PlaywrightCrawlingContext, error: Error) => {
+          results.push({
+            html,
+            finalUrl,
+            statusCode: 200, // Playwright doesn't provide direct access to status code
+          });
+        } catch (error) {
           console.error(
-            `[CrawleeCrawler] PlaywrightCrawler error for ${ctx.request.url}:`,
-            error.message
+            `[CrawleeCrawler] PlaywrightCrawler request handler error for ${request.url}:`,
+            error instanceof Error ? error.message : 'Unknown error'
           );
-        },
+          throw error;
+        }
       },
-      crawlerConfig
-    );
+
+      errorHandler: (ctx, error) => {
+        console.error(
+          `[CrawleeCrawler] PlaywrightCrawler error for ${ctx.request.url}:`,
+          error.message
+        );
+      },
+    });
 
     try {
       await crawler.run([url]);
