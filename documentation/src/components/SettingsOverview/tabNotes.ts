@@ -97,6 +97,15 @@ export const TAB_NOTES: TabNote[] = [
       'Deine Ämter und Ebenen: Ebene (Bund, Land, Kommune), Bundesland und Funktion. Daraus weiß der Grünerator, aus welcher Perspektive du schreibst, und schlägt passende Quellen und Formulierungen vor.',
   },
   {
+    tab: 'landesverband',
+    intro:
+      'Der Bereich für deinen Landesverband. Er erscheint nur, wenn dir einer zugeteilt ist — über eine Rolle in der Landesgeschäftsstelle oder als Admin eines Landesverbands — und trägt dann dessen Namen.',
+    extras: [
+      'Oben führen drei Kacheln zu Notebook, Projekt und Rezepten deines Landesverbands. Der Schalter **In der Seitenleiste** blendet den Eintrag mit diesen drei Zielen in der linken Leiste ein oder aus.',
+      'Darunter folgt, nur für Admins des Landesverbands, die Verwaltung: wer im **Landesvorsitz** in Pressemitteilungen zitiert werden darf, die **Lage im Land** (Regierungschef*in, Koalition, ob die Grünen im Landtag vertreten sind), die **Rezepte** des Landesverbands mit Vorgaben für alle, was **für den ganzen Landesverband geteilt** ist, und die Liste der **Nutzer*innen**.',
+    ],
+  },
+  {
     tab: 'briefe',
     intro:
       'Absenderangaben für den PDF-Export von Briefen. Du kannst mehrere Briefköpfe anlegen — etwa einen für den Kreisverband und einen für die Fraktion — und beim Export auswählen, welcher oben links erscheint.',

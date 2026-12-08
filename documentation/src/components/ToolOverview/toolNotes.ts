@@ -126,6 +126,10 @@ export const TOOL_NOTES: Record<string, ToolNote> = {
     note: 'Der Grünerator-Newsletter mit neuen Funktionen und Beispielen. Führt auf ein externes Anmeldeformular.',
     platform: ['web', 'desktop', 'mobile'],
   },
+  wrapped: {
+    note: 'Dein Grünerator-Jahr als Folge kurzer Story-Seiten — was du erstellt hast, dazu der Jahresrückblick der Landesverbände. Noch in der Testphase und vorerst nur für Instanz-Admins sichtbar.',
+    platform: ['web', 'desktop'],
+  },
   mcp: {
     note: 'Verbindet den Grünerator mit ChatGPT, Claude oder Le Chat, sodass du dort auf grüne Programme und Beschlüsse zugreifen kannst.',
     platform: ['web', 'desktop'],
