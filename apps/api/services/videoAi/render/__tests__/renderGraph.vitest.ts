@@ -12,6 +12,7 @@ import {
   buildRenderGraph,
   cropExpression,
   fixedFramingKey,
+  mergeContiguousPieces,
   type RenderGraphInput,
 } from '../renderGraph.js';
 
@@ -321,7 +322,8 @@ describe('buildRenderGraph', () => {
       ])
     );
     expect(graphOf(args)).toContain('[v0][a0][v1][a1]concat=n=2:v=1:a=1[vcat][aout]');
-    expect(args.slice(0, 6)).toEqual(['-ss', '30', '-t', '2', '-i', '/in/a.mp4']);
+    // One frame of slack on the input; the graph trims to the exact length.
+    expect(args.slice(0, 6)).toEqual(['-ss', '30', '-t', '2.03333', '-i', '/in/a.mp4']);
     expect(args[args.length - 1]).toBe('/out/x.mp4');
   });
 
@@ -337,6 +339,101 @@ describe('buildRenderGraph', () => {
     expect(args).toContain('/o/t.png');
     expect(g).toContain('overlay=40:100:enable=between(t\\,1\\,3.5):shortest=1[vo0]');
     expect(g).toMatch(/\[vo0\]ass=\/tmp\/c\.ass:fontsdir=\/fonts\[vout\]$/);
+  });
+});
+
+describe('mergeContiguousPieces', () => {
+  const segs = [{ unitId: 'c1.s1' }, { unitId: 'c1.s2' }, { unitId: 'c1.s3' }];
+
+  it('joins sentences that continue each other in the source', () => {
+    const merged = mergeContiguousPieces(
+      [
+        piece({ segmentIndex: 0, outStart: 0, sourceStart: 10, sourceEnd: 12 }),
+        piece({ segmentIndex: 1, outStart: 2, sourceStart: 12, sourceEnd: 15 }),
+        piece({ segmentIndex: 2, outStart: 5, sourceStart: 30, sourceEnd: 31 }),
+      ],
+      segs
+    );
+    expect(merged.map((p) => [p.outStart, p.sourceStart, p.sourceEnd])).toEqual([
+      [0, 10, 15],
+      [5, 30, 31],
+    ]);
+  });
+
+  it('keeps a seam where the framing changes', () => {
+    const merged = mergeContiguousPieces(
+      [
+        piece({ segmentIndex: 0, outStart: 0, sourceStart: 10, sourceEnd: 12 }),
+        piece({ segmentIndex: 1, outStart: 2, sourceStart: 12, sourceEnd: 14 }),
+      ],
+      [{ unitId: 'c1.s1' }, { unitId: 'c1.s2', framing: 'links' }]
+    );
+    expect(merged).toHaveLength(2);
+  });
+
+  it('keeps both crop tracks, with a hard jump where the second piece began', () => {
+    const [m] = mergeContiguousPieces(
+      [
+        piece({
+          segmentIndex: 0,
+          outStart: 0,
+          sourceStart: 10,
+          sourceEnd: 12,
+          crop: {
+            mode: 'crop',
+            keys: [
+              { t: 0, x: 0.3 },
+              { t: 1, x: 0.4 },
+            ],
+          },
+        }),
+        piece({
+          segmentIndex: 1,
+          outStart: 2,
+          sourceStart: 12,
+          sourceEnd: 14,
+          crop: { mode: 'crop', keys: [{ t: 2.5, x: 0.7 }] },
+        }),
+      ],
+      segs
+    );
+    expect(m.crop?.mode === 'crop' && m.crop.keys).toEqual([
+      { t: 0, x: 0.3 },
+      { t: 1, x: 0.4 },
+      { t: 2, x: 0.4 },
+      { t: 2, x: 0.7 },
+      { t: 2.5, x: 0.7 },
+    ]);
+  });
+
+  it('does not join a crop track with fit', () => {
+    const merged = mergeContiguousPieces(
+      [
+        piece({ segmentIndex: 0, outStart: 0, crop: { mode: 'fit', keys: [] } }),
+        piece({
+          segmentIndex: 1,
+          outStart: 2,
+          sourceStart: 12,
+          sourceEnd: 14,
+          crop: { mode: 'crop', keys: [{ t: 2, x: 0.5 }] },
+        }),
+      ],
+      segs
+    );
+    expect(merged).toHaveLength(2);
+  });
+});
+
+describe('frame-exact pieces', () => {
+  it('cuts picture and sound of a piece to the same whole number of frames', () => {
+    // 1.25 s at 30 fps from output 0.4: frames 12..50 → 38 frames = 1.26667 s.
+    const g = graphOf(
+      buildRenderGraph(
+        input([piece({ segmentIndex: 0, outStart: 0.4, sourceStart: 10, sourceEnd: 11.25 })])
+      )
+    );
+    expect(g).toContain('trim=end_frame=38');
+    expect(g).toContain('apad,atrim=end=1.26667,');
   });
 });
 
@@ -398,6 +495,52 @@ describe.skipIf(!TESTSET)('buildRenderGraph with ffmpeg', () => {
       await rm(outputPath, { force: true });
     }
   }, 60_000);
+
+  it('keeps the video on the timeline clock over many seams', async () => {
+    const source = path.join(TESTSET ?? '', 'src', 'lanz-a.mp4');
+    const outputPath = path.join(tmpdir(), `render-graph-sync-${process.pid}.mp4`);
+    // Twelve pieces of 0.71 s each from separate places: every seam used to add sound.
+    const pieces = Array.from({ length: 12 }, (_, i) =>
+      piece({
+        segmentIndex: 0,
+        outStart: i * 0.71,
+        sourceStart: 5 + i * 3,
+        sourceEnd: 5.71 + i * 3,
+      })
+    );
+    const args = buildRenderGraph({
+      ...input(pieces),
+      sources: new Map([['c1', { path: source, width: 640, height: 360, hasAudio: true }]]),
+      output: { width: 540, height: 960, fps: 30 },
+      outputPath,
+    });
+    try {
+      await run(ffmpegPath, ['-hide_banner', '-loglevel', 'error', ...args]);
+      const probe = await run(ffprobePath, [
+        '-v',
+        'error',
+        '-show_entries',
+        'stream=codec_type,duration',
+        '-of',
+        'csv=p=0',
+        outputPath,
+      ]);
+      const durations = Object.fromEntries(
+        probe.stdout
+          .trim()
+          .split('\n')
+          .map((l) => l.split(','))
+          .map(([type, d]) => [type, Number(d)])
+      ) as Record<string, number>;
+      // Captions and overlays are timed on the timeline (12 × 0.71 s). Every piece used to
+      // end on whichever stream was longer, so each seam pushed the speech later.
+      // AAC frames are 21 ms, so the audio stream end may differ by that much.
+      expect(Math.abs(durations.video - 8.52)).toBeLessThan(0.035);
+      expect(Math.abs(durations.audio - 8.52)).toBeLessThan(0.035);
+    } finally {
+      await rm(outputPath, { force: true });
+    }
+  }, 120_000);
 });
 
 describe('fixedFramingKey', () => {

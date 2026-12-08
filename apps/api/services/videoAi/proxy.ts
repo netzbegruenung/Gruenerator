@@ -1,9 +1,12 @@
 /**
  * The working copy every later step reads: H.264 at 30 fps constant frame
- * rate, longest side at most 1920 px, rotation applied, sound cleaned up and
- * levelled. One pass solves HEVC from phones, variable frame rate (which
- * drifts out of sync once cut), 4K load in the browser editor, and the noisy
- * phone microphone. Measured on the M5: about ten times realtime.
+ * rate, longest side at most 1920 px, rotation applied, sound levelled. One pass solves HEVC from phones, variable frame rate (which
+ * drifts out of sync once cut) and 4K load in the browser editor. Measured on
+ * the M5: about ten times realtime.
+ *
+ * No denoiser: `afftdn=nf=-25` treated everything below -25 dB as noise and ate
+ * the quieter half of the voice (19 % of 20-ms speech frames lost more than 6 dB
+ * on a talk-show clip, 08.12.2026). It is the render's sound too.
  *
  * Loudness is normalised in one pass (dynamic `loudnorm`), not two: the second
  * pass would decode the clip once more for a difference nobody hears in speech.
@@ -39,7 +42,7 @@ export function proxyArgs(input: string, output: string): string[] {
     '-g',
     String(PROXY_FPS),
     '-af',
-    `highpass=f=80,afftdn=nf=-25,loudnorm=I=${PROXY_LUFS}:TP=-1.5:LRA=11`,
+    `highpass=f=80,loudnorm=I=${PROXY_LUFS}:TP=-1.5:LRA=11`,
     '-c:a',
     'aac',
     '-b:a',
