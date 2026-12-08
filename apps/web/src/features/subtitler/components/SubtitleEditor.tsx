@@ -622,7 +622,7 @@ const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
                 </div>
               )}
             </div>
-            <p className="py-xxs text-center text-xs opacity-70">
+            <p className="py-xxs text-center text-xs text-muted-foreground">
               Nur eine Vorschau. Das finale Styling sieht besser aus!
             </p>
             <div className="flex justify-center gap-xs">

@@ -87,7 +87,7 @@ function GeteilteVorlageContent() {
         <h1 className="text-lg font-medium text-foreground-heading">
           {needsLogin ? 'Anmeldung nötig' : 'Vorlage nicht verfügbar'}
         </h1>
-        <p className="mx-auto mt-2 text-sm leading-relaxed text-foreground opacity-70">
+        <p className="mx-auto mt-2 text-sm leading-relaxed text-muted-foreground">
           {needsLogin
             ? 'Diese Vorlage wurde nur für angemeldete Menschen geteilt.'
             : 'Dieser Link führt ins Leere — die Vorlage wurde gelöscht oder nicht mehr geteilt.'}
@@ -113,7 +113,7 @@ function GeteilteVorlageContent() {
       <h1 className="mb-xs text-3xl font-semibold text-foreground-heading max-md:text-2xl">
         {template.title}
       </h1>
-      <p className="mb-lg text-sm text-foreground opacity-70">
+      <p className="mb-lg text-sm text-muted-foreground">
         {template.shared_by ? `Geteilt von ${template.shared_by}` : 'Geteilte Vorlage'}
       </p>
 

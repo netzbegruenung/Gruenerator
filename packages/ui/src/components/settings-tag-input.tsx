@@ -82,6 +82,7 @@ const SettingsTagInput: React.FC<SettingsTagInputProps> = React.memo(
               onKeyDown={handleKeyDown}
               placeholder={placeholder}
               className="flex-1 min-w-0 px-2 py-1.5 text-sm rounded-md border border-grey-200 dark:border-grey-700 bg-transparent outline-none focus:border-primary-500 placeholder:text-grey-400"
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- the field is inside a popover the user opened; focus moves with the action
               autoFocus
             />
             <button

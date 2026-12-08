@@ -73,6 +73,7 @@ export function ImageComparisonSlider({
   }, [isDragging, handleMove]);
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- pointer-drag handle; a keyboard-operable slider is tracked separately, see side findings of #6268
     <div
       ref={containerRef}
       className={cn('relative w-full h-full overflow-hidden select-none group', className)}
