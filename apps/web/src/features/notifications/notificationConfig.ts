@@ -1,4 +1,5 @@
-import { Bell, ExternalLink, SmilePlus } from 'lucide-react';
+import { friendIdSchema } from '@gruenerator/contracts';
+import { Bell, ExternalLink, Power, SmilePlus } from 'lucide-react';
 
 import { NOTIFICATION_TYPES } from './types';
 
@@ -66,6 +67,25 @@ export function setAvatarAction(avatarId: number, label = 'Avatar aktivieren') {
       c.refreshProfile();
     },
   });
+}
+
+/** „Wieder einschalten“ für einen Friend, der sich nach Fehlschlägen pausiert hat. */
+export function resumeFriendAction(ctx: NotificationActionContext): NotificationAction | null {
+  const parsed = friendIdSchema.safeParse(ctx.notification.metadata.friendId);
+  if (!parsed.success) return null;
+  const friendId = parsed.data;
+  return {
+    label: 'Wieder einschalten',
+    icon: Power,
+    run: async (c) => {
+      c.markAsRead(c.notification.id);
+      const { getContractsClient } = await import('@gruenerator/shared/api');
+      await getContractsClient().friends.settings({
+        params: { friendId },
+        body: { proactive: true },
+      });
+    },
+  };
 }
 
 export function navigateAction(
