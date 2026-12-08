@@ -125,6 +125,29 @@ describe('buildArtifactNotes', () => {
 
   // Live 11.10.2026: edit_sharepic lief, der Schreiber (Split-Modus, ohne
   // Werkzeug-Ergebnisse) schrieb trotzdem „nicht umgesetzt".
+  it('nennt, was die Überarbeitung selbst als nicht umgesetzt meldete', () => {
+    const { notes } = buildArtifactNotes(
+      makeState({
+        chatSharepicEdits: ['Sharepic überarbeitet (1 Folie(n), Größe 4:5): Text geändert.'],
+        chatSharepicUnmet: ['Die Überschrift blieb, nur die Unterzeile ist kürzer.'],
+      }),
+      { artifactToolMounted: true }
+    );
+    expect(notes).toContain('Nicht umgesetzt');
+    expect(notes).toContain('nur die Unterzeile ist kürzer');
+    expect(notes).toContain('EINEM Satz');
+  });
+
+  it('schweigt über Nicht-Umgesetztes, wenn nichts gemeldet wurde', () => {
+    const { notes } = buildArtifactNotes(
+      makeState({
+        chatSharepicEdits: ['Sharepic überarbeitet (1 Folie(n), Größe 4:5): Text geändert.'],
+      }),
+      { artifactToolMounted: true }
+    );
+    expect(notes).not.toContain('Nicht umgesetzt');
+  });
+
   it('meldet eine Chat-Sharepic-Überarbeitung als geschehen', () => {
     const { notes, producedArtifact } = buildArtifactNotes(
       makeState({

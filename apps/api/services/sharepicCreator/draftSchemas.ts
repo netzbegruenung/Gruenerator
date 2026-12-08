@@ -245,3 +245,36 @@ export const SPEC_SCHEMA_DE = {
     },
   },
 };
+
+/**
+ * A revision's report on its own work, next to the spec: the part of the wish
+ * it could not carry out. It is not design data — `takeOffen` strips it before
+ * the spec is validated. Not for a first draft: it has no instruction to fall short of.
+ */
+export const OFFEN_MAX = 200;
+
+export function withOffen<T extends { properties: object }>(
+  schema: T
+): T & { properties: { offen: { type: 'string'; description: string } } } {
+  return {
+    ...schema,
+    properties: {
+      ...schema.properties,
+      offen: {
+        type: 'string',
+        description:
+          'Welcher Teil des Änderungswunschs NICHT umgesetzt wurde und warum, in einem kurzen Satz (z. B. weil es mit den vorhandenen Bausteinen nicht geht, oder weil du etwas anderes geändert hast). Leer lassen, wenn alles umgesetzt ist. Das ist ein Bericht, kein Teil des Entwurfs.',
+      },
+    },
+  };
+}
+
+/** Splits the revision's report off the answer, so it never reaches the spec; empty or absent: null. */
+export function takeOffen(input: unknown): { input: unknown; offen: string | null } {
+  if (typeof input !== 'object' || input === null || !('offen' in input)) {
+    return { input, offen: null };
+  }
+  const { offen, ...rest } = input as Record<string, unknown>;
+  const text = typeof offen === 'string' ? offen.replace(/\s+/g, ' ').trim() : '';
+  return { input: rest, offen: text ? text.slice(0, OFFEN_MAX) : null };
+}

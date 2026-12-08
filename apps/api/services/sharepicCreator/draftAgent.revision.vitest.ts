@@ -94,6 +94,84 @@ describe('draftSharepic — a revision', () => {
     expect(validate(withoutFunction, 3, 3).ok).toBe(true);
   });
 
+  describe('the report of what it could not do (offen)', () => {
+    const edited = {
+      slides: [
+        {
+          ...current.slides[0],
+          items: [
+            {
+              type: 'zitat',
+              text: 'Klimaschutz ist Gerechtigkeit',
+              name: 'Anna Beispiel',
+              funktion: 'Landtagsabgeordnete',
+            },
+          ],
+        },
+      ],
+    };
+
+    it('offers the field on a revision only', async () => {
+      let schema: { properties: Record<string, unknown> } | null = null;
+      aiObject.mockReset();
+      aiObject
+        .mockResolvedValueOnce({ ok: true, data: needs })
+        .mockImplementationOnce((call: { schema: typeof schema }) => {
+          schema = call.schema;
+          return Promise.resolve({ ok: true, data: { spec: { ...current }, scene: null } });
+        });
+      await draftSharepic('Mach die Headline kürzer', 'de-DE', current);
+      expect(schema!.properties).toHaveProperty('offen');
+
+      aiObject.mockReset();
+      aiObject
+        .mockResolvedValueOnce({
+          ok: true,
+          data: { ...needs, form_bestellt: false, folien: 'offen' },
+        })
+        .mockImplementationOnce((call: { schema: typeof schema }) => {
+          schema = call.schema;
+          return Promise.resolve({ ok: true, data: { spec: { ...current }, scene: null } });
+        });
+      await draftSharepic('Ein Zitat von Anna', 'de-DE');
+      expect(schema!.properties).not.toHaveProperty('offen');
+    });
+
+    it('takes the report off the answer: clipped, and never in the spec', async () => {
+      await draftSharepic('Mach die Headline kürzer', 'de-DE', current);
+      const long = 'x'.repeat(300);
+      const out = validate({ ...edited, offen: `  Die Zeile  bleibt.${long}` }, 1, 3) as {
+        ok: true;
+        value: { spec: SharepicSpec; offen: string | null };
+      };
+      expect(out.ok).toBe(true);
+      expect(out.value.offen).toMatch(/^Die Zeile bleibt\./);
+      expect(out.value.offen!.length).toBe(200);
+      expect(out.value.spec).not.toHaveProperty('offen');
+    });
+
+    it('treats an empty report as none', async () => {
+      await draftSharepic('Mach die Headline kürzer', 'de-DE', current);
+      const out = validate({ ...edited, offen: '  ' }, 1, 3) as {
+        ok: true;
+        value: { offen: string | null };
+      };
+      expect(out.ok).toBe(true);
+      expect(out.value.offen).toBeNull();
+    });
+
+    it('returns the report next to the spec', async () => {
+      aiObject.mockReset();
+      aiObject.mockResolvedValueOnce({ ok: true, data: needs }).mockResolvedValueOnce({
+        ok: true,
+        data: { spec: { ...current }, scene: null, offen: 'Eine Schriftart gibt es nicht.' },
+      });
+      const result = await draftSharepic('Andere Schrift', 'de-DE', current);
+      expect(result.offen).toBe('Eine Schriftart gibt es nicht.');
+      expect(result.spec).not.toHaveProperty('offen');
+    });
+  });
+
   it('lets a field go when the request names it', async () => {
     await draftSharepic('Entferne die Funktion unter dem Namen', 'de-DE', current);
     expect(validate(withoutFunction, 1, 3).ok).toBe(true);

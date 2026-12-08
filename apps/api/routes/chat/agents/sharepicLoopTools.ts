@@ -147,7 +147,11 @@ Fotos des Turns gehen automatisch mit. Was sich wirklich geändert hat, steht im
         groesse && groesse !== sharepicSizeLabel(original.format)
           ? { ...original, format: sharepicFormatForSize(groesse) }
           : original;
-      const done = (variant: SharepicVariant, revised: SharepicSpec) => {
+      const done = (
+        variant: SharepicVariant,
+        revised: SharepicSpec,
+        unmet: string | null = null
+      ) => {
         sse.send('sharepic_complete', {
           message: 'Sharepic überarbeitet',
           variants: [variant],
@@ -160,8 +164,17 @@ Fotos des Turns gehen automatisch mit. Was sich wirklich geändert hat, steht im
         const changes = sharepicRevisionChanges(original, revised).slice(0, 400);
         const summary = `Sharepic überarbeitet (${revised.slides.length} Folie(n), Größe ${sharepicSizeLabel(revised.format)}): ${changes}`;
         state.chatSharepicEdits = [...(state.chatSharepicEdits ?? []), summary];
+        // The draft's own report of what it could not do: the planner and the writer both get it.
+        if (unmet) state.chatSharepicUnmet = [...(state.chatSharepicUnmet ?? []), unmet];
         const bericht = berichtFuerKi(parseSharepicChatProps(variant.initialProps)?.bericht ?? []);
-        return { variantId: variant.id, unchanged: false, summary, bericht, variants: [variant] };
+        return {
+          variantId: variant.id,
+          unchanged: false,
+          summary,
+          ...(unmet && { nichtUmgesetzt: unmet }),
+          bericht,
+          variants: [variant],
+        };
       };
       if (!anweisung) {
         if (spec === original) {
@@ -199,7 +212,8 @@ Fotos des Turns gehen automatisch mit. Was sich wirklich geändert hat, steht im
         });
         // Creator specs carry no element boxes, so the hint is slide + position only.
         const region = state.currentSharepic?.region;
-        const variant = await reviseCreatorSharepic({
+        // `offen` is the draft's report, not variant data: it must not reach the card.
+        const { offen, ...variant } = await reviseCreatorSharepic({
           instruction: region
             ? withRegionHint(
                 anweisung,
@@ -222,10 +236,14 @@ Fotos des Turns gehen automatisch mit. Was sich wirklich geändert hat, steht im
         if (revised && sameSharepicSpec(revised, original)) {
           // `error` marks the step as failed, so the no-phantom-edit guard still applies.
           // The tool card shows `error` verbatim: it carries the person's text, no model instruction (#5512).
-          state.editorEditUnchanged = ARTIFACT_CONFIRMATION_TEXTS.sharepicUnchanged;
-          return { error: ARTIFACT_CONFIRMATION_TEXTS.sharepicUnchanged, unchanged: true };
+          // The draft's own reason, when it gave one, instead of the generic text.
+          const unchanged = offen
+            ? `${ARTIFACT_CONFIRMATION_TEXTS.sharepicUnchanged} Grund: ${offen}`
+            : ARTIFACT_CONFIRMATION_TEXTS.sharepicUnchanged;
+          state.editorEditUnchanged = unchanged;
+          return { error: unchanged, unchanged: true };
         }
-        return done(variant, revised ?? spec);
+        return done(variant, revised ?? spec, offen ?? null);
       } catch (error) {
         if (error instanceof DraftFailedError) {
           log.warn(`Sharepic-Überarbeitung gescheitert: ${error.message}`);

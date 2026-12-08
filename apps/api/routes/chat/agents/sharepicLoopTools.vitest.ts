@@ -102,6 +102,63 @@ describe('edit_sharepic', () => {
     });
   });
 
+  it('passes the draft’s own report of an unmet wish to the planner, the state and the writer', async () => {
+    resolveTarget.mockResolvedValue(target);
+    const variant = {
+      id: 'v2',
+      canvasType: 'freeform',
+      initialProps: { creatorSpec: { ...SPEC, slides: [slide('Neu')] } },
+    };
+    reviseCreatorSharepic.mockResolvedValue({
+      ...variant,
+      offen: 'Die Überschrift blieb, nur die Unterzeile ist kürzer.',
+    });
+    const { ctx, events, run } = setup();
+    const out = await run(makeEditSharepicTool(ctx), { anweisung: 'Mach die Überschrift kürzer' });
+    expect(out).toMatchObject({
+      unchanged: false,
+      nichtUmgesetzt: 'Die Überschrift blieb, nur die Unterzeile ist kürzer.',
+    });
+    expect((ctx as { state: ChatGraphState }).state.chatSharepicUnmet).toEqual([
+      'Die Überschrift blieb, nur die Unterzeile ist kürzer.',
+    ]);
+    // The report is not variant data: the card never carries it.
+    const sent = (
+      events.find((e) => e.type === 'sharepic_complete')?.payload as { variants: object[] }
+    ).variants[0];
+    expect(sent).not.toHaveProperty('offen');
+    expect(out.variants).toEqual([variant]);
+  });
+
+  it('changes nothing without a report', async () => {
+    resolveTarget.mockResolvedValue(target);
+    reviseCreatorSharepic.mockResolvedValue({
+      id: 'v2',
+      canvasType: 'freeform',
+      initialProps: { creatorSpec: { ...SPEC, slides: [slide('Neu')] } },
+    });
+    const { ctx, run } = setup();
+    const out = await run(makeEditSharepicTool(ctx), { anweisung: 'Headline: Neu' });
+    expect(out).not.toHaveProperty('nichtUmgesetzt');
+    expect((ctx as { state: ChatGraphState }).state.chatSharepicUnmet).toBeUndefined();
+  });
+
+  it('puts the draft’s reason into the unchanged error', async () => {
+    resolveTarget.mockResolvedValue(target);
+    reviseCreatorSharepic.mockResolvedValue({
+      id: 'v2',
+      canvasType: 'freeform',
+      initialProps: { creatorSpec: structuredClone(SPEC), revisionOf: 'v1' },
+      offen: 'Eine Schriftart gibt es nicht.',
+    });
+    const { ctx, run } = setup();
+    const out = await run(makeEditSharepicTool(ctx), { anweisung: 'andere Schrift' });
+    expect(out).toMatchObject({ unchanged: true });
+    expect(out.error).toBe(
+      `${ARTIFACT_CONFIRMATION_TEXTS.sharepicUnchanged} Grund: Eine Schriftart gibt es nicht.`
+    );
+  });
+
   it('carries the report of the new variant', async () => {
     resolveTarget.mockResolvedValue(target);
     reviseCreatorSharepic.mockResolvedValue({
