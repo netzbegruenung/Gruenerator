@@ -10,7 +10,7 @@ import { BLOOM_STROKES, BLOOM_TINT, BLOOM_VIEWBOX, type BloomStroke } from './sh
 const WILT_S = 1.7;
 const TINT_DELAY_S = 4.8;
 
-export type BloomFlower = {
+type BloomFlower = {
   /** Group transform of its strokes; null is the sunflower. */
   key: string;
   strokes: ReadonlyArray<BloomStroke>;
@@ -73,21 +73,41 @@ function bloomElapsedMs(anchor: string | null): number {
  * on its own period while the others carry on. The first generation keeps the
  * stroke delays of the whole picture; later ones start drawing at once.
  */
-function Flower({ flower, elapsedMs }: { flower: BloomFlower; elapsedMs: number }) {
+function Flower({
+  flower,
+  elapsedMs,
+  hidden,
+}: {
+  flower: BloomFlower;
+  elapsedMs: number;
+  hidden: boolean;
+}) {
   const periodMs = flower.periodS * 1000;
   const [mountedAt] = useState(() => Date.now());
-  const [life, setLife] = useState(() => ({
-    gen: Math.floor(elapsedMs / periodMs),
-    // Seconds already lived in this generation when it was mounted.
-    locS: (elapsedMs % periodMs) / 1000,
-  }));
+  // Generation and in-generation seconds, always read off the shared clock.
+  const lifeNow = () => {
+    const ms = elapsedMs + (Date.now() - mountedAt);
+    return { gen: Math.floor(ms / periodMs), locS: (ms % periodMs) / 1000 };
+  };
+  const [life, setLife] = useState(lifeNow);
 
   useEffect(() => {
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    const left = (life.gen + 1) * periodMs - (elapsedMs + (Date.now() - mountedAt));
-    const timer = setTimeout(() => setLife({ gen: life.gen + 1, locS: 0 }), Math.max(0, left));
+    if (hidden || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const ms = elapsedMs + (Date.now() - mountedAt);
+    // Behind the clock (a throttled or hidden tab): catch up at once.
+    const left = Math.floor(ms / periodMs) === life.gen ? (life.gen + 1) * periodMs - ms : 0;
+    const timer = setTimeout(
+      () => {
+        const next = lifeNow();
+        // Same generation (an early timer): keep the phase the elements were mounted with.
+        setLife((prev) => (next.gen === prev.gen ? { ...prev } : next));
+      },
+      Math.max(0, left)
+    );
     return () => clearTimeout(timer);
-  }, [life.gen, periodMs, elapsedMs, mountedAt]);
+    // lifeNow only reads the dependencies listed here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [life, hidden, periodMs, elapsedMs, mountedAt]);
 
   const lead = life.gen === 0 ? 0 : flower.firstDelayS;
   const sunflower = flower.key === '';
@@ -149,6 +169,13 @@ export function SharepicBloom({
   className?: string;
 }) {
   const [elapsedMs] = useState(() => bloomElapsedMs(anchor));
+  // A hidden tab throttles timers: pause them and resume from the clock.
+  const [hidden, setHidden] = useState(() => document.hidden);
+  useEffect(() => {
+    const onChange = () => setHidden(document.hidden);
+    document.addEventListener('visibilitychange', onChange);
+    return () => document.removeEventListener('visibilitychange', onChange);
+  }, []);
 
   return (
     <div
@@ -163,7 +190,7 @@ export function SharepicBloom({
         className="absolute inset-0 h-full w-full"
       >
         {BLOOM_FLOWERS.map((flower) => (
-          <Flower key={flower.key} flower={flower} elapsedMs={elapsedMs} />
+          <Flower key={flower.key} flower={flower} elapsedMs={elapsedMs} hidden={hidden} />
         ))}
       </svg>
     </div>
