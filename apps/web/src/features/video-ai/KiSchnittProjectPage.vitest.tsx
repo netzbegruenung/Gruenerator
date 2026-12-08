@@ -4,6 +4,7 @@ import {
   videoAiProjectDtoSchema,
 } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
+import { Announcer } from '@gruenerator/ui';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -89,9 +90,12 @@ function serve(project: VideoAiProjectDto) {
 
 function render(route: string) {
   return renderWithProviders(
-    <Routes>
-      <Route path="/studio/ki-schnitt/:slug" element={<KiSchnittProjectPage />} />
-    </Routes>,
+    <>
+      <Announcer />
+      <Routes>
+        <Route path="/studio/ki-schnitt/:slug" element={<KiSchnittProjectPage />} />
+      </Routes>
+    </>,
     { route }
   );
 }
