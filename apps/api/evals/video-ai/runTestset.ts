@@ -53,7 +53,7 @@ function probe(path: string): { duration: number; width: number; height: number 
 }
 
 /** Crop centre at time t: equal key times are a jump (later key wins), linear in between, hold outside. */
-export function centreAt(keys: VideoAiCrop['keys'], t: number): number {
+function centreAt(keys: VideoAiCrop['keys'], t: number): number {
   let x = keys[0].x;
   for (let i = 0; i < keys.length; i++) {
     const k = keys[i];
@@ -259,4 +259,7 @@ async function main(): Promise<void> {
   if (out > 0) writeFileSync(process.argv[out + 1], text);
 }
 
-void main();
+main().catch((err: unknown) => {
+  console.error(err);
+  process.exit(1);
+});
