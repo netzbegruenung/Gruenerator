@@ -1,8 +1,6 @@
 ---
-sidebar_custom_props:
-  group: Wissen
 laender: [de, at]
-sidebar_position: 9
+sidebar_position: 2
 description: 'Regional getunte Rezepte, die im Stil ihres Landesverbands schreiben und in dessen Pressemitteilungen, Beschlüssen und Programmen recherchieren.'
 ---
 
@@ -126,7 +124,7 @@ Mit der Abkürzung schreibt der Chat den Antrag bzw. sucht für diese Anfrage nu
 
 Arbeitet ihr als Team für einen Landesverband, öffnet als Projekt-Admin **Projektoptionen → Bearbeiten** und wählt den **Landesverband**. Dann gilt in allen Chats des Projekts: Die Rezepte des Landesverbands stehen als Projekt-Rezepte bereit, die Pressemitteilung kommt im Stil dieses Verbands, und die Wissensdatenbank des Landesverbands wird ohne `@` durchsucht — für alle Mitglieder, auch ohne die Rolle der Landesgeschäftsstelle.
 
-Einzelne Rezepte — auch allgemeine wie `@wahlpruefstein` — legst du im Projekt über **Hinzufügen → Vorhandenes hinzufügen** dazu. Die Rezepte des Landesverbands stehen auf der Projektseite unter **Rezepte**. So nutzt du sie [im Projektchat](../chat/im-projekt-chatten.mdx).
+Einzelne Rezepte — auch allgemeine wie `@wahlpruefstein` — legst du im Projekt über **Hinzufügen → Vorhandenes hinzufügen** dazu. Die Rezepte des Landesverbands stehen auf der Projektseite unter **Rezepte**. So nutzt du sie [im Projektchat](../wissen-projekte/projekte.mdx#im-projekt-chatten).
 
 ## Die Wissensdatenbank dahinter
 

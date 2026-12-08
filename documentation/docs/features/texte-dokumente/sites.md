@@ -1,8 +1,6 @@
 ---
-sidebar_custom_props:
-  group: 'Bilder & Medien'
 laender: [de, at]
-sidebar_position: 15
+sidebar_position: 9
 title: Sites
 description: 'Eine eigene Website für deine Kandidatur oder dein Amt: mit KI erstellen, im Editor anpassen und unter grsites.de veröffentlichen.'
 ---
@@ -53,7 +51,7 @@ Sites gilt für beide Länder. Das Impressum richtet sich nach dem Land deines K
 
 - **Veröffentlichen:** Beim ersten Mal geht die Website damit online; später übernimmst du mit **Änderungen veröffentlichen** neue Änderungen.
 - **Veröffentlichung zurückziehen:** Die Website ist nicht mehr öffentlich erreichbar, dein Entwurf bleibt erhalten.
-- **Löschen:** Die Website ist sofort offline und liegt **30 Tage im [Papierkorb](./papierkorb.md)**. Stellst du sie wieder her, kommt sie als unveröffentlichter Entwurf zurück.
+- **Löschen:** Die Website ist sofort offline und liegt **30 Tage im [Papierkorb](../wissen-projekte/papierkorb.md)**. Stellst du sie wieder her, kommt sie als unveröffentlichter Entwurf zurück.
 
 ## Melden
 
