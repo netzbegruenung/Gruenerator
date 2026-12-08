@@ -45,6 +45,7 @@ import { PiFrameCornersFill, PiSquaresFourFill, PiTextAa } from 'react-icons/pi'
 
 import { AssetsSection, CombinedTextSection, FrameSettingsSection } from '../../sidebar/sections';
 import { chatTab, createCommonSectionEntries, toolsTab, uploadsTab } from '../commonSections';
+import { carryPhotoAlt, PHOTO_ALT_CLEARED, PHOTO_ALT_KEY } from '../photoAlt';
 
 import { createBaseActions } from './baseActions';
 import { type BoardListState } from './boardListState';
@@ -73,6 +74,8 @@ export interface ColorTwoTextStateBase extends BoardListState {
   // Photo background. Optional throughout: these templates start on colour and
   // most stay there. A set `currentImageSrc` covers the colour plane whole.
   currentImageSrc?: string;
+  /** Alt text of the photo (`photoAlt.ts`); blank = decoration. */
+  currentImageAlt?: string;
   backgroundImageFile?: File | Blob | null;
   imageOffset?: { x: number; y: number };
   imageScale?: number;
@@ -330,6 +333,7 @@ export function createColorTwoTextCanvas<
       width: canvas.width,
       height: canvas.height,
       srcKey: 'currentImageSrc',
+      altKey: PHOTO_ALT_KEY,
       offsetKey: 'imageOffset',
       scaleKey: 'imageScale',
       draggable: true,
@@ -522,6 +526,7 @@ export function createColorTwoTextCanvas<
         // remote-sync re-seeds run through here, and this whitelist drops
         // whatever it does not name.
         currentImageSrc: (props.currentImageSrc as string) || '',
+        ...carryPhotoAlt(props),
         imageOffset: (props.imageOffset as { x: number; y: number } | undefined) ?? { x: 0, y: 0 },
         imageScale: (props.imageScale as number | undefined) ?? 1,
         backgroundImageOpacity: (props.backgroundImageOpacity as number | undefined) ?? 1,
@@ -618,6 +623,7 @@ export function createColorTwoTextCanvas<
         setCurrentImageSrc: (file: File | null, objectUrl?: string) => {
           setState({
             currentImageSrc: objectUrl || '',
+            ...PHOTO_ALT_CLEARED,
             backgroundImageFile: file,
             ...straightenResetFor(getState()),
           } as Partial<State>);
