@@ -58,7 +58,7 @@ export function startWorkplaceTour(navigate: NavigateFn, layout: StartLayout = '
     popover: {
       title: 'Dein Chat-Einstieg',
       description:
-        'Stell Fragen oder lass Texte schreiben — mit @ holst du Agents, Notebooks und Dateien ins Feld, im Plus-Menü findest du fertige Vorlagen. Beim Absenden geht es nahtlos im Chat weiter.',
+        'Stell Fragen oder lass Texte schreiben — mit @ holst du Agents, Notebooks und Dateien ins Feld, im Plus-Menü findest du fertige Rezepte. Beim Absenden geht es nahtlos im Chat weiter.',
       side: 'bottom',
     },
   };
@@ -107,7 +107,7 @@ export function startWorkplaceTour(navigate: NavigateFn, layout: StartLayout = '
         popover: {
           title: 'Deine Werkzeuge',
           description:
-            'Unter „Mehr Produktivität mit dem Grünerator“ liegen Videos, Notebooks, Vorlagen, Profilbild, Vertonen & Transkribieren und der Übersetzer.',
+            'Unter „Mehr Produktivität mit dem Grünerator“ liegen Videos & Sharepics, Projekte, Vorlagen, Profilbild, Vertonen & Transkribieren und der Übersetzer.',
           side: 'top',
           onNextClick: (_el, _step, opts) => {
             expandSidebar(() => opts.driver.moveNext());
@@ -119,8 +119,8 @@ export function startWorkplaceTour(navigate: NavigateFn, layout: StartLayout = '
         popover: {
           title: 'Die Seitenleiste',
           description: onePage
-            ? 'Workplace bringt dich zurück zur Startseite, Projekte zu deinen Teams. Die Suche (⌘K) sitzt ganz unten.'
-            : 'Chat und Workplace bringen dich zurück zur Startseite, Projekte zu deinen Teams. Die Suche (⌘K) sitzt ganz unten.',
+            ? 'Workplace bringt dich zurück zur Startseite, Projekte zu deinen Teams. Die Suche öffnest du jederzeit mit ⌘K.'
+            : 'Chat und Workplace bringen dich zurück zur Startseite, Projekte zu deinen Teams. Die Suche öffnest du jederzeit mit ⌘K.',
           side: 'right',
           onPrevClick: (_el, _step, opts) => {
             collapseSidebar(() => opts.driver.movePrevious());
