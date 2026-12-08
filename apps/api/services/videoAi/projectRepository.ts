@@ -9,10 +9,11 @@ import {
   type VideoAiInputRole,
   type VideoAiProjectDto,
   type VideoAiProjectListItem,
+  type VideoAiRenderDto,
 } from '@gruenerator/contracts';
 import { generateSlugSuffix } from '@gruenerator/shared/utils';
 
-import { type VideoAiProjectRow } from '../../database/schema/index.js';
+import { type VideoAiProjectRow, type VideoAiRenderRow } from '../../database/schema/index.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { getSharedMediaService } from '../sharedMediaService.js';
 import {
@@ -217,7 +218,104 @@ export async function getOwnVideoAiProject(
   userId: string
 ): Promise<VideoAiProjectDto | null> {
   const row = await loadOwnProjectRow(ref, userId);
-  return row ? toProjectDto(row) : null;
+  return row ? toProjectDtoWithRenders(row) : null;
+}
+
+export type RenderRow = Pick<
+  VideoAiRenderRow,
+  | 'id'
+  | 'version'
+  | 'status'
+  | 'error'
+  | 'video_share_token'
+  | 'cover_share_token'
+  | 'post_texts'
+  | 'created_at'
+>;
+
+const RENDER_COLUMNS = `id, version, status, error, video_share_token, cover_share_token,
+  post_texts, created_at`;
+
+export function toRenderDto(row: RenderRow): VideoAiRenderDto {
+  return {
+    id: row.id,
+    version: row.version,
+    status: row.status,
+    error: row.error,
+    videoShareToken: row.video_share_token,
+    coverShareToken: row.cover_share_token,
+    postTexts: row.post_texts,
+    createdAt: new Date(row.created_at).toISOString(),
+  };
+}
+
+/** The project's renders, newest first. */
+export async function listProjectRenders(projectId: string): Promise<VideoAiRenderDto[]> {
+  const rows = await getPostgresInstance().query<RenderRow>(
+    `SELECT ${RENDER_COLUMNS}
+       FROM video_ai_renders
+      WHERE project_id = $1 AND deleted_at IS NULL
+      ORDER BY created_at DESC`,
+    [projectId]
+  );
+  return rows.map(toRenderDto);
+}
+
+/** `toProjectDto` plus the renders: every answer that carries a project should have them. */
+export async function toProjectDtoWithRenders(row: ProjectRow): Promise<VideoAiProjectDto> {
+  return { ...toProjectDto(row), renders: await listProjectRenders(row.id) };
+}
+
+export type QueueRenderResult =
+  { ok: true; render: VideoAiRenderDto } | { ok: false; status: 404 | 409; error: string };
+
+/**
+ * Queues a render of `version`. The partial unique index `uq_video_ai_renders_active`
+ * is the lock: `ON CONFLICT DO NOTHING` makes a double click race-free without a
+ * transaction, and the loser reads the running render instead.
+ */
+export async function queueVideoAiRender(
+  projectId: string,
+  userId: string,
+  version: number
+): Promise<QueueRenderResult> {
+  const project = await loadOwnProjectRow(projectId, userId);
+  if (!project) return { ok: false, status: 404, error: 'KI-Schnitt nicht gefunden.' };
+  if (project.status !== 'ready' || !project.versions.some((v) => v.version === version)) {
+    return { ok: false, status: 409, error: 'Diese Version lässt sich (noch) nicht rendern.' };
+  }
+  const db = getPostgresInstance();
+  const tryQueue = async (): Promise<RenderRow | undefined> => {
+    const inserted = await db.query<RenderRow>(
+      `INSERT INTO video_ai_renders (project_id, user_id, version)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (project_id, version) WHERE deleted_at IS NULL AND status IN ('queued', 'rendering')
+       DO NOTHING
+       RETURNING ${RENDER_COLUMNS}`,
+      [project.id, userId, version]
+    );
+    if (inserted[0]) return inserted[0];
+    return (
+      await db.query<RenderRow>(
+        `SELECT ${RENDER_COLUMNS}
+           FROM video_ai_renders
+          WHERE project_id = $1 AND version = $2 AND status IN ('queued', 'rendering')
+            AND deleted_at IS NULL
+          LIMIT 1`,
+        [project.id, version]
+      )
+    )[0];
+  };
+  // The conflicting render can finish between INSERT and SELECT; one retry covers that.
+  const row = (await tryQueue()) ?? (await tryQueue());
+  if (!row) {
+    return {
+      ok: false,
+      status: 409,
+      error: 'Der Render lässt sich gerade nicht anlegen. Bitte erneut versuchen.',
+    };
+  }
+  return { ok: true, render: toRenderDto(row) };
 }
 
 function unitTexts(analysis: StoredVideoAiAnalysis | null): Map<string, string> {
