@@ -94,7 +94,7 @@ function render() {
 }
 
 describe('KiSchnittHighlights', () => {
-  it('shows the proposals best first, with range, score and the fallback badge', async () => {
+  it('shows the proposals best first, with score, length and the fallback note', async () => {
     const { container } = render();
     await screen.findByRole('heading', { level: 3, name: 'Warum wir das jetzt anpacken' });
     const titles = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
@@ -103,13 +103,15 @@ describe('KiSchnittHighlights', () => {
       'Schon geschnitten',
       'Der Radweg kommt',
     ]);
-    expect(screen.getByLabelText('Bewertung 91 von 100')).toBeInTheDocument();
-    expect(screen.getAllByText('[05:00–06:02]')).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 2, name: '3 Vorschläge' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Bewertung 91 von 100, Länge 1:02')).toBeInTheDocument();
     const title = screen.getByRole('heading', { level: 3, name: 'Warum wir das jetzt anpacken' });
-    expect(title).toHaveClass('text-base', 'font-semibold');
-    expect(screen.getAllByText('ohne KI gewählt')).toHaveLength(1);
+    expect(title).toHaveClass('line-clamp-2', 'font-semibold');
+    expect(screen.getAllByText('ohne KI')).toHaveLength(1);
     expect(screen.queryByText('Im Editor weiterbearbeiten')).toBeNull();
-    expect(screen.getByRole('link', { name: 'Zum Clip' })).toHaveAttribute(
+    expect(screen.getByText('Geschnitten')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '„Schon geschnitten“ verwerfen' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Zum Clip →' })).toHaveAttribute(
       'href',
       `/studio/ki-schnitt/${ID(2)}`
     );
@@ -124,6 +126,40 @@ describe('KiSchnittHighlights', () => {
       true
     );
     expect(srcs).toHaveLength(3);
+    expect(container.querySelector('video')).toBeNull();
+  });
+
+  it('plays the range from the preview route only while a card is pointed at', async () => {
+    const { container, user } = render();
+    const title = await screen.findByRole('heading', { level: 3, name: 'Der Radweg kommt' });
+    const cover = title.parentElement!.querySelector('.aspect-\\[9\\/16\\]')!;
+    await user.hover(cover);
+    const video = container.querySelector('video')!;
+    expect(video.getAttribute('src')).toMatch(`/video-ai/projects/${ID(1)}/highlights/h1/preview`);
+    expect(video.muted).toBe(true);
+    await user.unhover(cover);
+    expect(container.querySelector('video')).toBeNull();
+  });
+
+  it('offers Verwerfen behind the ⋯ menu for touch screens', async () => {
+    vi.mocked(toast.success).mockClear();
+    const sent: unknown[] = [];
+    server.use(
+      http.post(
+        'http://localhost/api/video-ai/projects/:id/highlights/:highlightId/dismiss',
+        async ({ params, request }) => {
+          sent.push([
+            params.highlightId,
+            ((await request.json()) as { dismissed: boolean }).dismissed,
+          ]);
+          return HttpResponse.json({ success: true });
+        }
+      )
+    );
+    const { user } = render();
+    await user.click(await screen.findByRole('button', { name: 'Mehr zu „Der Radweg kommt“' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Verwerfen' }));
+    await waitFor(() => expect(sent).toEqual([['h1', true]]));
   });
 
   it('cuts a proposal through the endpoint and opens the child project', async () => {
@@ -155,7 +191,7 @@ describe('KiSchnittHighlights', () => {
     await user.click(await screen.findByRole('button', { name: '„Der Radweg kommt“ schneiden' }));
     await waitFor(() => expect(cut).toEqual([`${ID(1)}/h1`]));
     expect(invalidate).toHaveBeenCalledWith({ queryKey: projectQueryKey('hl1234') });
-    expect(await screen.findByRole('link', { name: 'Zu den Vorschlägen' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: '← Zu den Vorschlägen' })).toBeInTheDocument();
   });
 
   it('shows a clear message when another KI-Schnitt is running', async () => {
