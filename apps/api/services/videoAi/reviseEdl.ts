@@ -218,7 +218,7 @@ export function checkRevision(answer: Answer, input: ReviseInput): Checked {
   const problems = [
     ...checkDesign(applied.edl, input.ctx.designBase),
     ...(() => {
-      const v = validateEdl(applied.edl, input.validation);
+      const v = validateEdl(applied.edl, input.validation, { baseline: input.current.edl });
       return v.ok ? [] : v.errors;
     })(),
   ];

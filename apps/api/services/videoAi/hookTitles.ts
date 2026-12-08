@@ -8,7 +8,7 @@
  */
 import { type VideoAiHookArt } from '@gruenerator/contracts';
 
-import { normalizeText, numbersIn, quotesIn } from './validateEdl.js';
+import { normalizeText, numbersIn, quotesIn } from './textChecks.js';
 
 export const MAX_HOOK_WORDS = 6;
 export const MAX_HOOK_CHARS = 80;

@@ -430,3 +430,17 @@ describe('set_hook_title', () => {
     });
   });
 });
+
+describe('overlays of a removed sentence', () => {
+  it('drops a text overlay instead of stacking it on a sentence that has one', () => {
+    const edl = {
+      ...plain(['c1.s5', 'c1.s6', 'c1.s7']),
+      overlays: [
+        { kind: 'titel', preset: 'statement', text: 'Eins', atUnit: 'c1.s5', durationSeconds: 2 },
+        { kind: 'titel', preset: 'statement', text: 'Zwei', atUnit: 'c1.s6', durationSeconds: 2 },
+      ],
+    } as VideoAiEdl;
+    const r = applyOps(edl, [{ kind: 'remove_segment', unitId: 'c1.s5' }], ctx);
+    expect(r.ok && r.edl.overlays).toEqual([edl.overlays[1]]);
+  });
+});
