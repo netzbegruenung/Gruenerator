@@ -164,7 +164,10 @@ describe('KiSchnittProjectPage', () => {
       { art: 'ergebnis', text: '300 Meter neuer Radweg' },
       { art: 'frage', text: 'Wer sperrt hier eigentlich?' },
     ];
-    const withHook = (hookTitleVariants: VideoAiHookTitleVariant[] | null) => ({
+    const withHook = (
+      hookTitleVariants: VideoAiHookTitleVariant[] | null,
+      text = '300 Meter neuer Radweg'
+    ) => ({
       ...ready,
       edl: {
         ...ready.edl!,
@@ -172,7 +175,7 @@ describe('KiSchnittProjectPage', () => {
           {
             kind: 'titel' as const,
             preset: 'hook' as const,
-            text: '300 Meter neuer Radweg',
+            text,
             atUnit: 'c1.s5',
             durationSeconds: 3,
           },
@@ -194,7 +197,9 @@ describe('KiSchnittProjectPage', () => {
       server.use(
         http.post('http://localhost/api/video-ai/projects/:id/ops', async ({ request }) => {
           bodies.push(await request.json());
-          return HttpResponse.json(videoAiProjectDtoSchema.parse(withHook(variants)));
+          return HttpResponse.json(
+            videoAiProjectDtoSchema.parse(withHook(variants, 'Wer sperrt hier eigentlich?'))
+          );
         })
       );
       const { container, user } = render('/studio/ki-schnitt/ready1');
@@ -212,6 +217,34 @@ describe('KiSchnittProjectPage', () => {
           },
         ])
       );
+      await waitFor(() =>
+        expect(screen.getByRole('radio', { name: /Wer sperrt hier eigentlich/ })).toBeChecked()
+      );
+    });
+
+    it('keeps focus and ignores a second change while the op is pending', async () => {
+      serve(withHook(variants));
+      let calls = 0;
+      let release: () => void = () => {};
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      server.use(
+        http.post('http://localhost/api/video-ai/projects/:id/ops', async () => {
+          calls += 1;
+          await gate;
+          return HttpResponse.json(videoAiProjectDtoSchema.parse(withHook(variants)));
+        })
+      );
+      const { user } = render('/studio/ki-schnitt/ready1');
+      const first = await screen.findByRole('radio', { name: /Wer sperrt hier eigentlich/ });
+      await user.click(first);
+      await waitFor(() => expect(calls).toBe(1));
+      expect(first).toBeChecked();
+      expect(first).toHaveFocus();
+      await user.click(screen.getByRole('radio', { name: /Der Radweg ist kein Luxus/ }));
+      expect(calls).toBe(1);
+      release();
     });
   });
 });
