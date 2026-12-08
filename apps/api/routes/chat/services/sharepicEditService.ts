@@ -168,6 +168,44 @@ async function attachCanvasIdToMessage(
   }
 }
 
+/**
+ * Keeps the alt text the person confirmed for one image of a variant on the
+ * persisted variant (`confirmedAlts`, key `<version>:<slide>`), next to the
+ * spec it describes, so reloads and shared threads render it (#6269).
+ */
+export async function saveConfirmedAltText(
+  threadId: string,
+  variantId: string,
+  at: { version: number; slide: number; text: string }
+): Promise<'saved' | 'not_found'> {
+  const hit = (await findVariants(threadId, variantId)).hits[0];
+  if (!hit) return 'not_found';
+  const pg = getPostgresInstance();
+  const rows = (await pg.query(`SELECT tool_results FROM chat_messages WHERE id = $1`, [
+    hit.messageId,
+  ])) as Array<{ tool_results: unknown }>;
+  const raw = rows[0]?.tool_results;
+  if (!raw) return 'not_found';
+  const meta = (typeof raw === 'string' ? JSON.parse(raw) : raw) as {
+    toolCalls?: Array<{ toolName?: string; result?: { variants?: SharepicVariant[] } }>;
+  };
+  let changed = false;
+  for (const tc of meta.toolCalls ?? []) {
+    if (!isSharepicVariantTool(tc?.toolName)) continue;
+    for (const v of tc.result?.variants ?? []) {
+      if (v?.id !== variantId) continue;
+      v.confirmedAlts = { ...v.confirmedAlts, [`${at.version}:${at.slide}`]: at.text };
+      changed = true;
+    }
+  }
+  if (!changed) return 'not_found';
+  await pg.query(`UPDATE chat_messages SET tool_results = $2 WHERE id = $1`, [
+    hit.messageId,
+    toJsonbParam(meta),
+  ]);
+  return 'saved';
+}
+
 export type ReviewedSpecOutcome = 'saved' | 'not_found' | 'minted' | 'design_changed';
 
 /**
@@ -223,6 +261,8 @@ export async function saveReviewedCreatorSpec(
         }
       }
       v.initialProps = next;
+      // A replaced spec is another image: the alt texts confirmed for the old one no longer describe it.
+      delete v.confirmedAlts;
       // Same page split as `toCreatorVariant`.
       if (spec.slides.length > 1) v.pages = spec.slides.map((_, slide) => ({ ...next, slide }));
       else delete v.pages;

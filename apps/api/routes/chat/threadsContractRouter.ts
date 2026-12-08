@@ -27,7 +27,11 @@ import { toIsoString } from '../../utils/toIsoString.js';
 import { ThreadId, UserId } from '../../utils/types/branded.js';
 
 import { getThreadTabularFiles } from './services/attachmentPersistenceService.js';
-import { applyCreatorQuickEdit, saveReviewedCreatorSpec } from './services/sharepicEditService.js';
+import {
+  applyCreatorQuickEdit,
+  saveConfirmedAltText,
+  saveReviewedCreatorSpec,
+} from './services/sharepicEditService.js';
 import { TEMPORARY_THREAD_TITLE } from './services/temporaryThread.js';
 import {
   canWriteThread,
@@ -731,6 +735,25 @@ export const threadsContractRouter = s.router(threadsContract, {
     } catch (error) {
       log.error('Error saving reviewed sharepic:', error);
       return { status: 500 as const, body: { error: 'Failed to save reviewed sharepic' } };
+    }
+  },
+
+  saveSharepicAltText: async (args) => {
+    try {
+      const userId = getUserId(args.req);
+      const { threadId, variantId } = args.params;
+      const access = await getThreadAccessLevel(ThreadId(threadId), UserId(userId));
+      if (access !== 'owner' && access !== 'write') {
+        return { status: 404 as const, body: { error: 'Thread not found' } };
+      }
+      const outcome = await saveConfirmedAltText(threadId, variantId, args.body);
+      if (outcome === 'not_found') {
+        return { status: 404 as const, body: { error: 'Sharepic not found' } };
+      }
+      return { status: 200 as const, body: { success: true as const } };
+    } catch (error) {
+      log.error('Error saving sharepic alt text:', error);
+      return { status: 500 as const, body: { error: 'Failed to save alt text' } };
     }
   },
 
