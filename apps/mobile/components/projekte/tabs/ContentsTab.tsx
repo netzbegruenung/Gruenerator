@@ -48,6 +48,7 @@ export function ContentsTab({ area, items, onOpen, shareActions, onDiscuss }: Co
         searchLabel={area === 'office' ? 'In Office suchen' : 'Im Studio suchen'}
         emptyText={area === 'office' ? 'Noch nichts in Office.' : 'Noch nichts im Studio.'}
         items={shown}
+        showSearchable={false}
         onOpen={onOpen}
         shareActions={shareActions}
         onDiscuss={onDiscuss}
