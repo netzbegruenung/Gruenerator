@@ -5,15 +5,22 @@
  * "Verwerfen" hides the card for good (stored on the proposal); the hidden
  * ones can be shown again and taken back.
  *
- * The cover is a still frame from the proposal's range, served by the API
- * (`…/highlights/:id/still`); the Film icon on grey stays as the fallback while
- * it loads or if it fails. The time range is shown once, under it.
+ * The cover is a still frame from the proposal's range (`…/still`); pointing
+ * at or focusing a card plays the range muted on top of it (`…/preview`, a
+ * redirect to the proxy stream, loaded only then). Verwerfen sits on the cover:
+ * a ✕ on hover where there is a pointer, a "⋯" menu on touch screens.
  */
 import { type VideoAiHighlight, type VideoAiProjectDto } from '@gruenerator/contracts';
-import { Badge, Button } from '@gruenerator/ui';
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@gruenerator/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Film, Loader2 } from 'lucide-react';
-import { useState } from 'react';
+import { Film, Loader2, MoreHorizontal, X } from 'lucide-react';
+import { type CSSProperties, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
@@ -22,14 +29,58 @@ import { cutHighlight, dismissHighlight, projectQueryKey, projectsQueryKey } fro
 import { resolveApiAssetUrl } from '@/utils/platform';
 
 const baseURL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api';
-const stillUrl = (projectId: string, highlightId: string) =>
-  resolveApiAssetUrl(`${baseURL}/video-ai/projects/${projectId}/highlights/${highlightId}/still`);
+const highlightUrl = (projectId: string, highlightId: string, kind: 'still' | 'preview') =>
+  resolveApiAssetUrl(`${baseURL}/video-ai/projects/${projectId}/highlights/${highlightId}/${kind}`);
 
-const mmss = (s: number) =>
-  `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+/** Rounded to whole seconds first, so 119.6 s reads 2:00, not 1:60. */
+const mss = (seconds: number) => {
+  const s = Math.round(seconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
 
-export const highlightRange = (h: Pick<VideoAiHighlight, 'start' | 'end'>) =>
-  `[${mmss(h.start)}–${mmss(h.end)}]`;
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * The 9:16 window of a wider proxy, as `object-position`, so the hover video
+ * frames the same person as the still (cropped around `focusX` on the server).
+ */
+function objectPositionFor(video: HTMLVideoElement, focusX: number | null | undefined) {
+  const { videoWidth: w, videoHeight: h } = video;
+  const windowWidth = (h * 9) / 16;
+  if (focusX === null || focusX === undefined || w <= windowWidth) return undefined;
+  const left = Math.min(Math.max(focusX * w - windowWidth / 2, 0), w - windowWidth);
+  return `${((left / (w - windowWidth)) * 100).toFixed(1)}% 50%`;
+}
+
+function HoverPreview({ src, highlight }: { src: string; highlight: VideoAiHighlight }) {
+  const [playing, setPlaying] = useState(false);
+  const [position, setPosition] = useState<string | undefined>(undefined);
+  const style: CSSProperties | undefined = position ? { objectPosition: position } : undefined;
+  return (
+    <video
+      src={src}
+      muted
+      autoPlay
+      playsInline
+      preload="auto"
+      tabIndex={-1}
+      style={style}
+      className={`absolute inset-0 size-full object-cover transition-opacity duration-150 ${playing ? 'opacity-100' : 'opacity-0'}`}
+      onLoadedMetadata={(e) => {
+        setPosition(objectPositionFor(e.currentTarget, highlight.focusX));
+        e.currentTarget.currentTime = highlight.start;
+      }}
+      onPlaying={() => setPlaying(true)}
+      onTimeUpdate={(e) => {
+        const v = e.currentTarget;
+        if (v.currentTime >= highlight.end) v.currentTime = highlight.start;
+      }}
+    />
+  );
+}
 
 function HighlightCard({
   projectId,
@@ -48,78 +99,141 @@ function HighlightCard({
   onCut: () => void;
   onToggleDismissed: () => void;
 }) {
-  const range = highlightRange(highlight);
   const [stillFailed, setStillFailed] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
+  const score = Math.round(highlight.score * 100);
+  const length = mss(highlight.end - highlight.start);
+  const cut = highlight.childProjectId !== null;
+  const startPreview = () => {
+    if (!prefersReducedMotion()) setPreviewing(true);
+  };
+  const dismissLabel = `„${highlight.titel}“ verwerfen`;
   return (
-    <li className="flex flex-col gap-xs">
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- focus bubbling up from the card's own links and buttons starts the preview; the li itself takes no input
+    <li
+      className="group flex flex-col gap-xs"
+      onFocus={startPreview}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setPreviewing(false);
+      }}
+    >
       <div
-        className="relative flex aspect-[9/16] flex-col items-center justify-center gap-xs overflow-hidden rounded-xl bg-grey-100 text-grey-500 dark:bg-grey-800 dark:text-grey-400"
-        aria-hidden
+        className="relative aspect-[9/16] overflow-hidden rounded-xl bg-grey-100 text-grey-500 dark:bg-grey-800 dark:text-grey-400"
+        onPointerEnter={(e) => {
+          if (e.pointerType === 'mouse') startPreview();
+        }}
+        onPointerLeave={() => setPreviewing(false)}
       >
-        {stillFailed ? (
-          <Film className="size-8" />
-        ) : (
-          // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- onError is a load-failure fallback, not an interaction
-          <img
-            src={stillUrl(projectId, highlight.id)}
-            alt=""
-            loading="lazy"
-            className="size-full object-cover"
-            onError={() => setStillFailed(true)}
-          />
-        )}
-      </div>
-      <div className="flex items-baseline gap-xs">
-        <span
-          className="text-3xl font-bold tabular-nums text-foreground-heading"
-          aria-label={`Bewertung ${Math.round(highlight.score * 100)} von 100`}
-        >
-          {Math.round(highlight.score * 100)}
-        </span>
-        <span className="text-sm text-grey-500" aria-hidden>
-          /100
-        </span>
-        <span className="ml-auto text-xs tabular-nums text-grey-500">
-          <span className="sr-only">Zeitbereich im Video: </span>
-          {range}
-        </span>
-      </div>
-      <h3 className="text-base font-semibold leading-snug text-foreground-heading">
-        {highlight.titel}
-      </h3>
-      {highlight.grund && <p className="text-sm text-grey-500">{highlight.grund}</p>}
-      {highlight.source === 'ohne-ki' && <Badge variant="secondary">ohne KI gewählt</Badge>}
-      <div className="mt-auto flex flex-wrap gap-xs pt-xs">
-        {highlight.childProjectId ? (
-          <Button asChild size="sm">
-            <Link to={`/studio/ki-schnitt/${highlight.childProjectId}`}>Zum Clip</Link>
-          </Button>
-        ) : (
+        <div aria-hidden className="absolute inset-0 flex items-center justify-center">
+          {stillFailed ? (
+            <Film className="size-8" />
+          ) : (
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- onError is a load-failure fallback, not an interaction
+            <img
+              src={highlightUrl(projectId, highlight.id, 'still')}
+              alt=""
+              loading="lazy"
+              className="size-full object-cover"
+              onError={() => setStillFailed(true)}
+            />
+          )}
+          {previewing && (
+            <HoverPreview
+              src={highlightUrl(projectId, highlight.id, 'preview')}
+              highlight={highlight}
+            />
+          )}
+          {cut && (
+            <span className="absolute left-xs top-xs rounded-full bg-white/90 px-xs py-0.5 text-xs font-medium text-grey-800">
+              Geschnitten
+            </span>
+          )}
+          <span className="absolute bottom-xs right-xs rounded bg-black/60 px-1 py-0.5 text-xs tabular-nums text-white">
+            {length}
+          </span>
+        </div>
+        {!cut && !dismissed && (
           <>
-            <Button
-              size="sm"
-              onClick={onCut}
-              disabled={busy}
-              aria-label={`„${highlight.titel}“ schneiden`}
-            >
-              {cutting && <Loader2 className="mr-xs size-4 animate-spin" aria-hidden />}
-              Schneiden
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
+            <button
+              type="button"
               onClick={onToggleDismissed}
               disabled={busy}
-              aria-label={`„${highlight.titel}“ ${dismissed ? 'zurückholen' : 'verwerfen'}`}
+              aria-label={dismissLabel}
+              className="absolute right-xs top-xs hidden size-8 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:hover)]:inline-flex"
             >
-              {dismissed ? 'Zurückholen' : 'Verwerfen'}
-            </Button>
+              <X className="size-4" aria-hidden />
+            </button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={`Mehr zu „${highlight.titel}“`}
+                  className="absolute right-xs top-xs inline-flex size-8 items-center justify-center rounded-full bg-black/60 text-white [@media(hover:hover)]:hidden"
+                >
+                  <MoreHorizontal className="size-4" aria-hidden />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem disabled={busy} onSelect={onToggleDismissed}>
+                  Verwerfen
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </>
         )}
+      </div>
+      <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-foreground-heading">
+        {highlight.titel}
+      </h3>
+      <div className="mt-auto flex items-center gap-xs text-sm">
+        <span
+          className="tabular-nums text-grey-500"
+          aria-label={`Bewertung ${score} von 100, Länge ${length}`}
+        >
+          {score}
+        </span>
+        {highlight.source === 'ohne-ki' && <span className="text-xs text-grey-500">ohne KI</span>}
+        <span className="ml-auto flex items-center gap-xs">
+          {cut ? (
+            <Link
+              to={`/studio/ki-schnitt/${highlight.childProjectId}`}
+              className="font-medium text-primary-600 underline-offset-2 hover:underline dark:text-primary-400"
+            >
+              Zum Clip →
+            </Link>
+          ) : (
+            <>
+              {dismissed && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={onToggleDismissed}
+                  disabled={busy}
+                  aria-label={`„${highlight.titel}“ zurückholen`}
+                >
+                  Zurückholen
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="ghost"
+                className="text-primary-600 dark:text-primary-400"
+                onClick={onCut}
+                disabled={busy}
+                aria-label={`„${highlight.titel}“ schneiden`}
+              >
+                {cutting && <Loader2 className="mr-xs size-4 animate-spin" aria-hidden />}
+                Schneiden
+              </Button>
+            </>
+          )}
+        </span>
       </div>
     </li>
   );
 }
+
+const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-x-md gap-y-lg';
 
 export default function KiSchnittHighlights({ project }: { project: VideoAiProjectDto }) {
   const navigate = useNavigate();
@@ -186,20 +300,15 @@ export default function KiSchnittHighlights({ project }: { project: VideoAiProje
 
   return (
     <section aria-labelledby="ki-schnitt-highlights" className="mt-lg space-y-md">
-      <div>
-        <h2 id="ki-schnitt-highlights" className="text-lg font-semibold text-foreground-heading">
-          Vorschläge für Clips ({shown.length})
-        </h2>
-        <p className="text-sm text-grey-500">
-          Nach Bewertung sortiert. „Schneiden“ macht aus einem Vorschlag einen eigenen KI-Schnitt.
-        </p>
-      </div>
+      <h2 id="ki-schnitt-highlights" className="text-lg font-semibold text-foreground-heading">
+        {shown.length === 1 ? '1 Vorschlag' : `${shown.length} Vorschläge`}
+      </h2>
       {shown.length === 0 ? (
         <p role="status" className="text-grey-500">
           Keine Vorschläge übrig.
         </p>
       ) : (
-        <ul className="grid grid-cols-2 gap-md sm:grid-cols-3 lg:grid-cols-5">{shown.map(card)}</ul>
+        <ul className={GRID}>{shown.map(card)}</ul>
       )}
       {hidden.length > 0 && (
         <div className="space-y-md">
@@ -211,11 +320,7 @@ export default function KiSchnittHighlights({ project }: { project: VideoAiProje
           >
             {showDismissed ? 'Verworfene ausblenden' : `Verworfene zeigen (${hidden.length})`}
           </Button>
-          {showDismissed && (
-            <ul className="grid grid-cols-2 gap-md sm:grid-cols-3 lg:grid-cols-5">
-              {hidden.map(card)}
-            </ul>
-          )}
+          {showDismissed && <ul className={GRID}>{hidden.map(card)}</ul>}
         </div>
       )}
     </section>

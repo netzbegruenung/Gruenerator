@@ -33,6 +33,8 @@ export const collaborative_documents = pgTable('collaborative_documents', {
   is_deleted: boolean('is_deleted').default(false),
   deleted_at: timestamp('deleted_at', { withTimezone: true }),
   document_subtype: text('document_subtype').default('docs'),
+  /** `creationOriginSchema`; NULL on rows from before 12/2026. */
+  created_via: text('created_via').default('ui'),
   share_permission: text('share_permission').default('editor'),
   share_mode: text('share_mode').default('private'),
   last_edited_at: timestamp('last_edited_at', { withTimezone: true }).defaultNow(),
