@@ -160,10 +160,10 @@ describe('GroupContentArea', () => {
     expect(screen.queryByRole('heading', { name: 'Austausch' })).not.toBeInTheDocument();
   });
 
-  it('Widgets tab: the widgets fill the panel and render once', () => {
-    render({ view: 'widgets' });
-    expect(screen.getByRole('tabpanel')).toContainElement(screen.getByText('SEITENSPALTE'));
-    expect(screen.getAllByText('SEITENSPALTE')).toHaveLength(1);
+  it('overview: the widgets stand beside the panel, not in it', () => {
+    render({ view: 'uebersicht' });
+    expect(screen.getByText('SEITENSPALTE')).toBeInTheDocument();
+    expect(screen.getByRole('tabpanel')).not.toContainElement(screen.getByText('SEITENSPALTE'));
   });
 
   it('deep link ?beitrag=<shareId> shows that item, even without a note', () => {

@@ -20,20 +20,18 @@ export interface ProjectTabFlags {
   showAustausch: boolean;
   hasContents: boolean;
   hasBoard: boolean;
+  /** Einrichten können nur Mitglieder. */
+  showWidgets: boolean;
 }
 
-/**
- * Nur Reiter mit Inhalt; Übersicht und Widgets stehen immer da. Die Widgets
- * sind auch der Weg zu ihnen auf schmalen Bildschirmen, wo die Übersicht ohne
- * Seitenleiste auskommt.
- */
+/** Nur Reiter mit Inhalt; die Übersicht steht immer da. Reihenfolge wie im Entwurf. */
 export function visibleProjectViews(f: ProjectTabFlags): ProjectView[] {
   const views: ProjectView[] = ['uebersicht'];
   if (f.showChats) views.push('chats');
   if (f.showAustausch) views.push('austausch');
   if (f.hasContents) views.push('inhalte');
   if (f.hasBoard) views.push('aufgaben');
-  views.push('widgets');
+  if (f.showWidgets) views.push('widgets');
   return views;
 }
 

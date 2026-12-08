@@ -1,77 +1,141 @@
 import {
   type Announcements,
-  closestCenter,
+  closestCorners,
+  type CollisionDetection,
   DndContext,
   type DragEndEvent,
+  type DragOverEvent,
   KeyboardSensor,
   MouseSensor,
+  pointerWithin,
   TouchSensor,
+  type UniqueIdentifier,
+  useDroppable,
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
 import {
   arrayMove,
-  rectSortingStrategy,
   SortableContext,
   sortableKeyboardCoordinates,
   useSortable,
+  verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { type ProjectSidebarCard } from '@gruenerator/contracts';
 import { cn } from '@gruenerator/ui';
-import { type ReactNode, type SyntheticEvent } from 'react';
-import { PiDotsSixVertical, PiPlus } from 'react-icons/pi';
+import { memo, type SyntheticEvent, useCallback, useState } from 'react';
+import { type IconType } from 'react-icons';
+import {
+  PiBookOpen,
+  PiBrain,
+  PiClockCounterClockwise,
+  PiCloud,
+  PiDotsSixVertical,
+  PiFiles,
+  PiKanban,
+  PiLink,
+  PiMinusCircle,
+  PiNotebook,
+  PiPlus,
+  PiSlidersHorizontal,
+  PiUsers,
+} from 'react-icons/pi';
 
 import { AI_CONTEXT_CARDS, PROJECT_SIDEBAR_CARD_LABELS } from './ProjectCardMenu';
 
-export interface ProjectWidget {
-  id: ProjectSidebarCard;
-  node: ReactNode;
+/** Dieselben Symbole wie im Kopf der Widgets. */
+const WIDGET_ICONS: Record<ProjectSidebarCard, IconType> = {
+  anweisungen: PiSlidersHorizontal,
+  gedaechtnis: PiBrain,
+  wiederkehrend: PiClockCounterClockwise,
+  rezepte: PiNotebook,
+  notebooks: PiBookOpen,
+  aufgaben: PiKanban,
+  inhalte: PiFiles,
+  cloud: PiCloud,
+  links: PiLink,
+  mitglieder: PiUsers,
+};
+
+/** Eine Zeile, wozu das Widget da ist. */
+const WIDGET_DESCRIPTIONS: Record<ProjectSidebarCard, string> = {
+  anweisungen: 'Ton, Zielgruppe oder Schwerpunkt für alle Chats',
+  gedaechtnis: 'Was sich Chats hier für dich merken',
+  wiederkehrend: 'Aufträge, die der Grünerator regelmäßig erledigt',
+  rezepte: 'Textregeln, die jeder Chat hier nutzt',
+  notebooks: 'Wissen, in dem Chats hier suchen',
+  aufgaben: 'Was im verknüpften Board fällig ist',
+  inhalte: 'Dateien und Docs, die Chats hier nutzen',
+  cloud: 'Nextcloud oder Google Drive, bleibt aktuell',
+  links: 'Wichtige Links für alle im Projekt',
+  mitglieder: 'Wer im Projekt ist',
+};
+
+type Column = 'seitenleiste' | 'weitere';
+type Columns = Record<Column, ProjectSidebarCard[]>;
+
+const COLUMN_TITLES: Record<Column, string> = {
+  seitenleiste: 'In der Seitenleiste',
+  weitere: 'Weitere Widgets',
+};
+
+export interface ProjectWidgetLayout {
+  /** In der Seitenleiste, in dieser Reihenfolge. */
+  visible: ProjectSidebarCard[];
+  /** Verfügbar, aber nicht in der Seitenleiste. */
+  hidden: ProjectSidebarCard[];
 }
 
-interface ProjectWidgetsPaneProps {
-  /** Sichtbare Widgets in der Reihenfolge der Person. */
-  widgets: ProjectWidget[];
-  /** Verfügbare, aber ausgeblendete Widgets. */
-  hidden: ProjectSidebarCard[];
-  /** Nur Mitglieder ordnen und blenden aus; alle anderen sehen nur die Widgets. */
-  editable: boolean;
-  /** Neue Reihenfolge der sichtbaren Widgets. */
-  onReorder: (ids: ProjectSidebarCard[]) => void;
-  onShow: (id: ProjectSidebarCard) => void;
+interface ProjectWidgetsPaneProps extends ProjectWidgetLayout {
+  onChange: (layout: ProjectWidgetLayout) => void;
   /** null: nichts angepasst, also nichts zurückzusetzen. */
   onReset: (() => void) | null;
 }
 
-const label = (id: unknown) => PROJECT_SIDEBAR_CARD_LABELS[id as ProjectSidebarCard] ?? '';
+const isColumn = (id: UniqueIdentifier): id is Column => id === 'seitenleiste' || id === 'weitere';
+const label = (id: UniqueIdentifier) =>
+  isColumn(id) ? COLUMN_TITLES[id] : (PROJECT_SIDEBAR_CARD_LABELS[id as ProjectSidebarCard] ?? '');
+
+/**
+ * Was unter dem Zeiger liegt, gewinnt — eine Kachel vor ihrer Liste. Nur ohne
+ * Zeiger (Tastatur) oder neben den Listen zählt die nächste Ecke. Mit
+ * `closestCorners` allein lag beim Ziehen innerhalb der linken Liste oft die
+ * rechte Liste näher, und das Widget sprang hinüber.
+ */
+const collisionDetection: CollisionDetection = (args) => {
+  const under = pointerWithin(args);
+  if (under.length > 0) {
+    const tiles = under.filter((c) => !isColumn(c.id));
+    return tiles.length > 0 ? tiles : under;
+  }
+  return closestCorners(args);
+};
 
 // dnd-kit spricht von Haus aus Englisch.
 const announcements: Announcements = {
   onDragStart: ({ active }) => `${label(active.id)} aufgenommen.`,
   onDragOver: ({ active, over }) =>
-    over ? `${label(active.id)} jetzt an der Stelle von ${label(over.id)}.` : undefined,
+    over ? `${label(active.id)} über ${label(over.id)}.` : undefined,
   onDragEnd: ({ active, over }) =>
     over ? `${label(active.id)} abgelegt.` : `${label(active.id)} zurückgelegt.`,
   onDragCancel: ({ active }) => `Verschieben abgebrochen, ${label(active.id)} bleibt, wo es war.`,
 };
 const screenReaderInstructions = {
   draggable:
-    'Leertaste nimmt das Widget auf. Pfeiltasten verschieben es, Leertaste legt es ab, Escape bricht ab.',
+    'Leertaste nimmt das Widget auf. Pfeiltasten verschieben es, auch in die andere Liste. Leertaste legt es ab, Escape bricht ab.',
 };
 
 /**
- * Reiter „Widgets“: alle Widgets in voller Breite, als Raster, das mit dem
- * Bildschirm mitwächst. Das Widget selbst ist ziehbar: mit der Maus ab 6 px
- * Bewegung (ein Klick bleibt ein Klick), per Touch nach kurzem Halten (sonst
- * würde jedes Wischen zum Ziehen). Die Reihenfolge gilt auch für die
- * Seitenleiste der Übersicht.
+ * Reiter „Widgets“: links, was in der Seitenleiste steht, rechts, was dazukommen
+ * kann. Ziehen sortiert und verschiebt zwischen beiden Listen; „Hinzufügen“ und
+ * „Entfernen“ tun dasselbe ohne Ziehen (WCAG 2.5.7). Gespeichert wird beim
+ * Ablegen, nicht bei jedem Zwischenstand.
  */
 export function ProjectWidgetsPane({
-  widgets,
+  visible,
   hidden,
-  editable,
-  onReorder,
-  onShow,
+  onChange,
   onReset,
 }: ProjectWidgetsPaneProps) {
   const sensors = useSensors(
@@ -79,104 +143,175 @@ export function ProjectWidgetsPane({
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
-  const ids = widgets.map((w) => w.id);
+  // Während des Ziehens die lokale Fassung, sonst die gespeicherte.
+  const [dragging, setDragging] = useState<Columns | null>(null);
+  const saved: Columns = { seitenleiste: visible, weitere: hidden };
+  const columns = dragging ?? saved;
 
-  const onDragEnd = ({ active, over }: DragEndEvent) => {
-    if (!over || active.id === over.id) return;
-    const from = ids.indexOf(active.id as ProjectSidebarCard);
-    const to = ids.indexOf(over.id as ProjectSidebarCard);
-    if (from < 0 || to < 0) return;
-    onReorder(arrayMove(ids, from, to));
+  const columnOf = (cols: Columns, id: UniqueIdentifier): Column | null => {
+    if (isColumn(id)) return id;
+    if (cols.seitenleiste.includes(id as ProjectSidebarCard)) return 'seitenleiste';
+    if (cols.weitere.includes(id as ProjectSidebarCard)) return 'weitere';
+    return null;
   };
 
-  const grid = (
-    <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] items-start gap-md p-0">
-      {widgets.map((w) =>
-        editable ? (
-          <SortableWidget key={w.id} id={w.id}>
-            {w.node}
-          </SortableWidget>
-        ) : (
-          <li key={w.id} className="flex min-w-0 flex-col">
-            {w.node}
-          </li>
-        )
-      )}
-    </ul>
+  const commit = (cols: Columns) => onChange({ visible: cols.seitenleiste, hidden: cols.weitere });
+
+  // Hängt nur am gespeicherten Stand, nicht am Ziehen: so bleibt die Funktion
+  // während eines Zugs dieselbe und die Kacheln müssen ihren Inhalt nicht neu bauen.
+  const move = useCallback(
+    (card: ProjectSidebarCard, to: Column) => {
+      const from: Column = to === 'seitenleiste' ? 'weitere' : 'seitenleiste';
+      const cols: Columns = { seitenleiste: visible, weitere: hidden };
+      onChange({
+        visible:
+          to === 'seitenleiste'
+            ? [...cols.seitenleiste, card]
+            : cols.seitenleiste.filter((c) => c !== card),
+        hidden:
+          from === 'weitere' ? cols.weitere.filter((c) => c !== card) : [...cols.weitere, card],
+      });
+    },
+    [visible, hidden, onChange]
   );
+
+  const onDragOver = ({ active, over }: DragOverEvent) => {
+    if (!over) return;
+    setDragging((prev) => {
+      const cols = prev ?? saved;
+      const from = columnOf(cols, active.id);
+      const to = columnOf(cols, over.id);
+      if (!from || !to || from === to) return prev;
+      const card = active.id as ProjectSidebarCard;
+      const target = cols[to];
+      const at = isColumn(over.id) ? target.length : target.indexOf(over.id as ProjectSidebarCard);
+      const next = { ...cols };
+      next[from] = cols[from].filter((c) => c !== card);
+      next[to] = [...target.slice(0, at), card, ...target.slice(at)];
+      return next;
+    });
+  };
+
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    const cols = dragging ?? saved;
+    setDragging(null);
+    if (!over) return;
+    const column = columnOf(cols, active.id);
+    let next = cols;
+    if (column && !isColumn(over.id) && column === columnOf(cols, over.id)) {
+      const list = cols[column];
+      const from = list.indexOf(active.id as ProjectSidebarCard);
+      const to = list.indexOf(over.id as ProjectSidebarCard);
+      if (from !== to) next = { ...cols, [column]: arrayMove(list, from, to) };
+    }
+    const changed =
+      next.seitenleiste.join() !== visible.join() || next.weitere.join() !== hidden.join();
+    if (changed) commit(next);
+  };
 
   return (
     <div className="flex flex-col gap-md">
-      {editable && (
-        <div className="flex flex-wrap items-center gap-x-md gap-y-xs text-[13.5px] text-muted-foreground">
-          <span className="min-w-0 flex-1">
-            Widgets ziehen, um sie zu sortieren. Die Übersicht zeigt dieselbe Reihenfolge.
-          </span>
-          {onReset && (
-            <button
-              type="button"
-              onClick={onReset}
-              className="min-h-[34px] cursor-pointer border-none bg-transparent px-0.5 font-[inherit] text-[13.5px] font-semibold text-primary-700 hover:underline dark:text-primary-300"
-            >
-              Standard wiederherstellen
-            </button>
-          )}
+      <div className="flex flex-wrap items-center gap-x-md gap-y-xs text-[13.5px] text-muted-foreground">
+        <span className="min-w-0 flex-1">
+          Ziehen sortiert die Seitenleiste der Übersicht. Zwischen den Listen ziehen nimmt ein
+          Widget auf oder heraus.
+        </span>
+        {onReset && (
+          <button
+            type="button"
+            onClick={onReset}
+            className="min-h-[34px] cursor-pointer border-none bg-transparent px-0.5 font-[inherit] text-[13.5px] font-semibold text-primary-700 hover:underline dark:text-primary-300"
+          >
+            Standard wiederherstellen
+          </button>
+        )}
+      </div>
+
+      <DndContext
+        sensors={sensors}
+        collisionDetection={collisionDetection}
+        onDragStart={() => setDragging(saved)}
+        onDragOver={onDragOver}
+        onDragEnd={onDragEnd}
+        onDragCancel={() => setDragging(null)}
+        accessibility={{ announcements, screenReaderInstructions }}
+      >
+        <div className="grid items-start gap-lg md:grid-cols-2">
+          {(['seitenleiste', 'weitere'] as const).map((column) => (
+            <WidgetColumn key={column} column={column} cards={columns[column]} onMove={move} />
+          ))}
         </div>
-      )}
-
-      {editable ? (
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragEnd={onDragEnd}
-          accessibility={{ announcements, screenReaderInstructions }}
-        >
-          <SortableContext items={ids} strategy={rectSortingStrategy}>
-            {grid}
-          </SortableContext>
-        </DndContext>
-      ) : (
-        grid
-      )}
-
-      {editable && hidden.length > 0 && (
-        <section aria-labelledby="widgets-ausgeblendet" className="flex flex-col gap-sm">
-          <h2 id="widgets-ausgeblendet" className="m-0 text-[15px] font-semibold">
-            Ausgeblendet
-          </h2>
-          <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-            {hidden.map((id) => (
-              <li key={id}>
-                <button
-                  type="button"
-                  onClick={() => onShow(id)}
-                  aria-label={`${PROJECT_SIDEBAR_CARD_LABELS[id]} einblenden`}
-                  className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border border-dashed border-grey-300 bg-transparent px-3 font-[inherit] text-sm text-foreground hover:bg-background-alt dark:border-grey-600"
-                >
-                  <PiPlus aria-hidden className="size-3.5" />
-                  {PROJECT_SIDEBAR_CARD_LABELS[id]}
-                </button>
-              </li>
-            ))}
-          </ul>
-          {hidden.some((id) => AI_CONTEXT_CARDS.has(id)) && (
-            <p className="m-0 text-[13.5px] text-muted-foreground">
-              Anweisungen, Gedächtnis, Rezepte und Notebooks wirken in Chats weiter, auch
-              ausgeblendet.
-            </p>
-          )}
-        </section>
-      )}
+      </DndContext>
     </div>
   );
 }
 
-/** Aus Eingabefeldern heraus wird nicht gezogen, sonst markiert man keinen Text mehr. */
-const fromField = (e: SyntheticEvent) =>
-  e.target instanceof Element &&
-  !!e.target.closest('input, textarea, select, [contenteditable="true"]');
+function WidgetColumn({
+  column,
+  cards,
+  onMove,
+}: {
+  column: Column;
+  cards: ProjectSidebarCard[];
+  onMove: (card: ProjectSidebarCard, to: Column) => void;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: column });
+  const titleId = `widgets-${column}`;
+  const showAiNote = column === 'weitere' && cards.some((c) => AI_CONTEXT_CARDS.has(c));
 
-function SortableWidget({ id, children }: { id: ProjectSidebarCard; children: ReactNode }) {
+  return (
+    <section
+      aria-labelledby={titleId}
+      className={cn(
+        'flex flex-col gap-sm rounded-[20px] p-sm transition-colors',
+        column === 'seitenleiste'
+          ? 'bg-background-alt'
+          : 'border border-dashed border-grey-300 dark:border-grey-600',
+        isOver && 'ring-2 ring-primary-300 dark:ring-primary-700'
+      )}
+    >
+      <h2 id={titleId} className="m-0 px-1 text-[15px] font-semibold">
+        {COLUMN_TITLES[column]}
+        <span className="ml-1.5 text-[13px] font-normal text-muted-foreground">{cards.length}</span>
+      </h2>
+      <SortableContext items={cards} strategy={verticalListSortingStrategy}>
+        <ul ref={setNodeRef} className="m-0 flex min-h-[64px] list-none flex-col gap-1.5 p-0">
+          {cards.map((card) => (
+            <WidgetTile key={card} card={card} column={column} onMove={onMove} />
+          ))}
+          {cards.length === 0 && (
+            <li className="grid min-h-[64px] place-items-center rounded-[14px] text-sm text-muted-foreground">
+              {column === 'seitenleiste'
+                ? 'Hierher ziehen, was in die Seitenleiste soll.'
+                : 'Alle Widgets stehen in der Seitenleiste.'}
+            </li>
+          )}
+        </ul>
+      </SortableContext>
+      {showAiNote && (
+        <p className="m-0 px-1 text-[13px] text-muted-foreground">
+          Anweisungen, Gedächtnis, Rezepte und Notebooks wirken in Chats weiter, auch wenn sie hier
+          stehen.
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** Aus Knöpfen und Feldern heraus wird nicht gezogen (außer am Griff). */
+const fromControl = (e: SyntheticEvent) =>
+  e.target instanceof Element &&
+  !!e.target.closest('input, textarea, select, button:not([data-grip])');
+
+function WidgetTile({
+  card,
+  column,
+  onMove,
+}: {
+  card: ProjectSidebarCard;
+  column: Column;
+  onMove: (card: ProjectSidebarCard, to: Column) => void;
+}) {
   const {
     attributes,
     listeners,
@@ -185,10 +320,9 @@ function SortableWidget({ id, children }: { id: ProjectSidebarCard; children: Re
     transform,
     transition,
     isDragging,
-  } = useSortable({ id });
-  const name = PROJECT_SIDEBAR_CARD_LABELS[id];
-  // Maus und Touch greifen das ganze Widget; die Tastatur nimmt den Griff,
-  // weil ein Widget voller Knöpfe selbst kein Knopf sein darf.
+  } = useSortable({ id: card });
+  const name = PROJECT_SIDEBAR_CARD_LABELS[card];
+  // Maus und Touch greifen die ganze Kachel; die Tastatur nimmt den Griff.
   const { onKeyDown, ...pointer } = (listeners ?? {}) as Record<
     string,
     ((e: SyntheticEvent) => void) | undefined
@@ -197,32 +331,82 @@ function SortableWidget({ id, children }: { id: ProjectSidebarCard; children: Re
     Object.entries(pointer).map(([event, handler]) => [
       event,
       (e: SyntheticEvent) => {
-        if (!fromField(e)) handler?.(e);
+        if (!fromControl(e)) handler?.(e);
       },
     ])
   );
-
   return (
     <li
       ref={setNodeRef}
       {...pointerHandlers}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
-        'group/widget relative flex min-w-0 cursor-grab flex-col select-none [&_a]:[-webkit-user-drag:none] [&_input]:select-text [&_textarea]:select-text',
-        isDragging && 'z-10 cursor-grabbing opacity-80 [&>*:last-child]:shadow-lg'
+        'flex cursor-grab select-none items-center gap-2 rounded-[14px] bg-card px-2 py-2 shadow-[0_2px_8px_rgba(0,0,0,0.05)]',
+        isDragging && 'relative z-10 cursor-grabbing opacity-80 shadow-lg'
       )}
     >
       <button
         type="button"
+        data-grip
         ref={setActivatorNodeRef}
         {...attributes}
         onKeyDown={onKeyDown}
         aria-label={`${name} verschieben`}
-        className="absolute -top-2.5 left-1/2 z-[1] grid h-5 w-9 -translate-x-1/2 cursor-grab place-items-center rounded-full border border-grey-200 bg-card text-muted-foreground opacity-0 shadow-sm transition-opacity group-hover/widget:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-primary-700 dark:border-grey-700"
+        className="grid size-8 shrink-0 cursor-grab place-items-center rounded-full border-none bg-transparent text-muted-foreground hover:bg-background-alt focus-visible:outline-2 focus-visible:outline-primary-700"
       >
-        <PiDotsSixVertical aria-hidden className="size-4 rotate-90" />
+        <PiDotsSixVertical aria-hidden className="size-5" />
       </button>
-      {children}
+      <TileBody card={card} inSidebar={column === 'seitenleiste'} onMove={onMove} />
     </li>
   );
 }
+
+/**
+ * Der feste Teil einer Kachel. dnd-kit rendert jede ziehbare Kachel bei jeder
+ * Mausbewegung neu (sie hört auf die Position des gezogenen Elements); gemerkt
+ * baut nur die Hülle mit der Verschiebung neu, nicht Symbol, Text und Knopf.
+ */
+const TileBody = memo(function TileBody({
+  card,
+  inSidebar,
+  onMove,
+}: {
+  card: ProjectSidebarCard;
+  inSidebar: boolean;
+  onMove: (card: ProjectSidebarCard, to: Column) => void;
+}) {
+  const Icon = WIDGET_ICONS[card];
+  const name = PROJECT_SIDEBAR_CARD_LABELS[card];
+  return (
+    <>
+      <Icon aria-hidden className="size-5 shrink-0 text-primary-600 dark:text-primary-400" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[15px] font-semibold">{name}</span>
+        <span className="block truncate text-[13px] text-muted-foreground">
+          {WIDGET_DESCRIPTIONS[card]}
+        </span>
+      </span>
+      {inSidebar ? (
+        <button
+          type="button"
+          onClick={() => onMove(card, 'weitere')}
+          aria-label={`${name} aus der Seitenleiste nehmen`}
+          title="Aus der Seitenleiste nehmen"
+          className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full border-none bg-transparent text-muted-foreground hover:bg-background-alt"
+        >
+          <PiMinusCircle aria-hidden className="size-[18px]" />
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => onMove(card, 'seitenleiste')}
+          aria-label={`${name} zur Seitenleiste hinzufügen`}
+          className="inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1 rounded-full border border-grey-200 bg-transparent px-2.5 font-[inherit] text-[13px] font-semibold text-foreground hover:bg-background-alt dark:border-grey-700"
+        >
+          <PiPlus aria-hidden className="size-3.5" />
+          Hinzufügen
+        </button>
+      )}
+    </>
+  );
+});
