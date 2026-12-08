@@ -640,10 +640,12 @@ test.describe('Barrierefreiheit: Wrapped, jede Folie', () => {
     test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
   });
 
-  // Nur hell und Desktop: dunkel und 375 px sind nicht belegt — der Lauf blieb dort
-  // nach 10 Minuten ohne Ergebnis stehen (#6271).
-  for (const theme of ['light'] as const) {
-    for (const [name, viewport] of [['Desktop', { width: 1280, height: 720 }]] as const) {
+  // Hell und dunkel, Desktop und Handy: jede Folie in jeder Kombination (#6271).
+  for (const theme of THEMES) {
+    for (const [name, viewport] of [
+      ['Desktop', { width: 1280, height: 720 }],
+      ['Handy', { width: 375, height: 812 }],
+    ] as const) {
       for (const route of ['/wrapped', '/wrapped/berlin']) {
         test(`${route} (${modusName(theme)}, ${name}): jede Folie ohne Verstöße`, async ({
           browser,
