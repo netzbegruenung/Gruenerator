@@ -78,6 +78,8 @@ export const videoAiSegmentSchema = z.object({
   unitId: videoAiUnitIdSchema,
   framing: videoAiFramingSchema.nullish(),
   zoom: videoAiZoomSchema.nullish(),
+  /** True when the person set `framing` by hand; automatic framing must not overwrite it. */
+  framingManual: z.boolean().nullish(),
 });
 export type VideoAiSegment = z.infer<typeof videoAiSegmentSchema>;
 
@@ -390,6 +392,30 @@ export const reviseVideoAiResponseSchema = z.object({
   reply: z.string(),
 });
 
+/**
+ * Crop track of a timeline piece (window in the EDL format over the source frame).
+ * `t` is output time in seconds (same clock as `outStart`). Keys are sorted by `t` and linearly
+ * interpolated; two keys with the same `t` are a hard cut (the second applies
+ * from there on); before the first / after the last key that key holds.
+ * `x`/`y` are the window centre in 0..1 of the source (`y` missing = 0.5),
+ * `scale` is the crop window height / source height (1 = full source height, missing = 1).
+ * `mode: 'fit'` has exactly one key and means "whole frame over a blurred
+ * background".
+ */
+export const videoAiCropKeySchema = z.object({
+  t: z.number(),
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1).optional(),
+  scale: z.number().gt(0).max(1).optional(),
+});
+export type VideoAiCropKey = z.infer<typeof videoAiCropKeySchema>;
+
+export const videoAiCropSchema = z.object({
+  mode: z.enum(['crop', 'fit']),
+  keys: z.array(videoAiCropKeySchema),
+});
+export type VideoAiCrop = z.infer<typeof videoAiCropSchema>;
+
 // ---------------------------------------------------------------------------
 // The compiled plan for the editor: everything it needs to build its own
 // timeline, in seconds.
@@ -410,6 +436,7 @@ export const videoAiTimelineSchema = z.object({
       sourceEnd: z.number(),
       outStart: z.number(),
       outEnd: z.number(),
+      crop: videoAiCropSchema.optional(),
     })
   ),
   /** Caption words in output time, corrections applied. */
