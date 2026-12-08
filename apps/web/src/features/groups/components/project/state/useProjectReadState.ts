@@ -1,10 +1,12 @@
 import { useAgentStore } from '@gruenerator/chat/stores';
-import { getContractsClient } from '@gruenerator/shared/api';
+import { getContractsClient, getGlobalApiClient } from '@gruenerator/shared/api';
 import { type GroupFeedItem, groupDetailsKey } from '@gruenerator/shared/groups';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { getDevBypassUserId } from '../../../../../utils/devBypassUser';
+import { isDesktopApp } from '../../../../../utils/platform';
 import { useMarkGroupSeen } from '../../../hooks/useGroups';
 import {
   newSinceLabel,
@@ -71,8 +73,8 @@ export function useProjectReadState({
   const queryClient = useQueryClient();
   useEffect(() => {
     if (!isMember) return;
-    return () => {
-      // Der Cache zieht sofort nach: der nächste Besuch rechnet sonst mit dem alten Stand.
+    // Der Cache zieht sofort nach: der nächste Besuch rechnet sonst mit dem alten Stand.
+    const touchCache = () =>
       queryClient.setQueryData<{ membership?: Record<string, unknown> }>(
         groupDetailsKey(groupId),
         (old) =>
@@ -83,6 +85,41 @@ export function useProjectReadState({
               }
             : old
       );
+    // Neuladen oder Tab schließen räumt nichts mehr auf: dort läuft nur eine
+    // Anfrage mit `keepalive` zu Ende. Desktop (Token statt Cookie) nimmt den Client.
+    let sentWhileHidden = false;
+    const sendOnLeave = () => {
+      if (sentWhileHidden) return;
+      sentWhileHidden = true;
+      if (isDesktopApp()) {
+        void getContractsClient()
+          .groups.markGroupSeen({ params: { groupId }, body: {} })
+          .catch(() => {});
+        return;
+      }
+      const devUser = getDevBypassUserId();
+      const base = getGlobalApiClient().defaults.baseURL ?? '/api';
+      void fetch(`${base}/auth/groups/${encodeURIComponent(groupId)}/seen`, {
+        method: 'PUT',
+        keepalive: true,
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(devUser && { 'x-dev-auth-user': devUser }),
+        },
+        body: '{}',
+      }).catch(() => {});
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') sendOnLeave();
+      else sentWhileHidden = false;
+    };
+    window.addEventListener('pagehide', sendOnLeave);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', sendOnLeave);
+      document.removeEventListener('visibilitychange', onVisibility);
+      touchCache();
       void getContractsClient()
         .groups.markGroupSeen({ params: { groupId }, body: {} })
         .catch(() => {});

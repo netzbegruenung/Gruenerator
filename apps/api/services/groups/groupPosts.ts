@@ -25,7 +25,11 @@ import { createLogger } from '../../utils/logger.js';
 
 import { notifyGroupActivity } from './groupActivityNotifications.js';
 import { getViewer, type FeedOutcome } from './groupFeed.js';
-import { SHARE_ADMINS_ONLY_MESSAGE, ARCHIVED_PROJECT_READ_ONLY } from './groupMembership.js';
+import {
+  SHARE_ADMINS_ONLY_MESSAGE,
+  ARCHIVED_PROJECT_READ_ONLY,
+  AUSTAUSCH_OFF_MESSAGE,
+} from './groupMembership.js';
 
 import type { PostgresService } from '../../database/services/PostgresService.js';
 
@@ -70,8 +74,6 @@ export interface UploadedPostFile {
   originalName: string;
   size: number;
 }
-
-const AUSTAUSCH_OFF_MESSAGE = 'Der Austausch ist in diesem Projekt ausgeschaltet.';
 
 const POST_NOT_FOUND = { status: 404 as const, message: 'Beitrag nicht gefunden.' };
 

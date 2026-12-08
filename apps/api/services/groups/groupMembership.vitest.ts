@@ -15,8 +15,12 @@ vi.mock('../../utils/adminAuthz.js', () => ({
   isInstanceAdmin: (userId: string) => isInstanceAdmin(userId),
 }));
 
-const { assertCanShareToGroup, getPostgresAndCheckMembership, listShareTargetGroups } =
-  await import('./groupMembership.js');
+const {
+  assertCanShareToGroup,
+  assertCanUseProjectChats,
+  getPostgresAndCheckMembership,
+  listShareTargetGroups,
+} = await import('./groupMembership.js');
 
 function membership(
   row: {
@@ -132,5 +136,23 @@ describe('listShareTargetGroups', () => {
     isInstanceAdmin.mockResolvedValue(true);
     const team = Object.fromEntries((await listShareTargetGroups('u')).map((g) => [g.id, g.team]));
     expect(team).toEqual({ sys: false, g1: true, me: true });
+  });
+});
+
+describe('assertCanUseProjectChats', () => {
+  it('lets members in despite share_policy admins', async () => {
+    membership({ role: 'member', share_policy: 'admins' });
+    await expect(assertCanUseProjectChats('g', 'u')).resolves.toBeDefined();
+    membership({ role: 'member', share_policy: 'admins' });
+    await expect(assertCanShareToGroup('g', 'u')).rejects.toThrow('nur Admins');
+  });
+
+  it('still rejects non-members, archived projects and non-admins in the system group', async () => {
+    membership(null);
+    await expect(assertCanUseProjectChats('g', 'u')).rejects.toThrow('nicht Mitglied');
+    membership({ role: 'member', archived_at: '2026-01-01' });
+    await expect(assertCanUseProjectChats('g', 'u')).rejects.toThrow('archiviert');
+    membership({ role: 'admin', is_system: true });
+    await expect(assertCanUseProjectChats('g', 'u')).rejects.toThrow('Berechtigung');
   });
 });

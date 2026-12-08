@@ -1,4 +1,9 @@
-import { groupFeedKindMeta, type GroupFeedItem } from '@gruenerator/shared/groups';
+import {
+  groupFeedKindMeta,
+  type GroupFeedItem,
+  PROJECT_SEARCH_STATE_LABELS,
+  searchSummary,
+} from '@gruenerator/shared/groups';
 import {
   cn,
   Dialog,
@@ -41,6 +46,7 @@ export function ProjectContextDialog({
 }: ProjectContextDialogProps) {
   const [query, setQuery] = useState<string | null>(null);
   const q = query?.trim().toLowerCase() ?? '';
+  const { searchable, total: searchTotal } = searchSummary(items);
   const shown = q ? items.filter((i) => i.title.toLowerCase().includes(q)) : items;
 
   return (
@@ -133,6 +139,7 @@ export function ProjectContextDialog({
 
         <p className="m-0 px-lg pt-sm pb-lg text-sm text-muted-foreground">
           {items.length === 1 ? '1 Eintrag' : `${items.length} Einträge`}
+          {searchTotal > 0 && ` · ${searchable} von ${searchTotal} durchsuchbar`}
         </p>
       </DialogContent>
     </Dialog>
@@ -146,6 +153,21 @@ function ContextRow({ item, actions }: { item: GroupFeedItem; actions: ShareActi
     <>
       <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
       <span className="truncate">{item.title}</span>
+      {item.searchState && item.searchState !== 'ready' && (
+        // Nur der Punkt, der Titel braucht die Breite; die Zahl steht unter der Liste.
+        <span
+          className="flex shrink-0 items-center"
+          title={PROJECT_SEARCH_STATE_LABELS[item.searchState]}
+        >
+          <span
+            aria-hidden
+            className={`size-2 shrink-0 rounded-full ${
+              item.searchState === 'failed' ? 'bg-red-600' : 'bg-amber-500'
+            }`}
+          />
+          <span className="sr-only">{PROJECT_SEARCH_STATE_LABELS[item.searchState]}</span>
+        </span>
+      )}
     </>
   );
   const nameCls = 'flex min-w-0 items-center gap-2.5 text-foreground no-underline';

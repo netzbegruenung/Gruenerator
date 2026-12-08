@@ -19,6 +19,9 @@ export const SHARE_ADMINS_ONLY_MESSAGE = 'In diesem Projekt teilen nur Admins.';
 export const ARCHIVED_PROJECT_READ_ONLY =
   'Dieses Projekt ist archiviert und nur noch lesbar. Stelle es wieder her, um etwas hinzuzufügen.';
 
+/** Shown when posts, comments or share notes hit a project with the Austausch switched off. */
+export const AUSTAUSCH_OFF_MESSAGE = 'Der Austausch ist in diesem Projekt ausgeschaltet.';
+
 export interface MembershipCheckResult {
   postgres: ReturnType<typeof getPostgresInstance>;
   membership: { role: string };
@@ -99,6 +102,24 @@ export async function assertCanShareToGroup(
   }
   if (result.isArchived) throw new Error(ARCHIVED_PROJECT_READ_ONLY);
   if (result.sharePolicyAdmins && !result.isAdmin) throw new Error(SHARE_ADMINS_ONLY_MESSAGE);
+  return result;
+}
+
+/**
+ * Gate für Chats im Projekt (anlegen, einsortieren): Mitglied, nicht im
+ * System-Projekt ohne Admin-Recht, nicht archiviert — aber OHNE Teilen-Richtlinie.
+ * `share_policy = 'admins'` betrifft Freigaben und Beiträge, nicht die eigenen
+ * Chats; ein Team-Chat (`teamShared`) geht zusätzlich über `assertCanShareToGroup`.
+ */
+export async function assertCanUseProjectChats(
+  groupId: string,
+  userId: string
+): Promise<MembershipCheckResult> {
+  const result = await getPostgresAndCheckMembership(groupId, userId);
+  if (result.isSystem && !result.isAdmin) {
+    throw new Error('Keine Berechtigung für diese Aktion.');
+  }
+  if (result.isArchived) throw new Error(ARCHIVED_PROJECT_READ_ONLY);
   return result;
 }
 

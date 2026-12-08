@@ -26,7 +26,7 @@ import { isInstanceAdmin } from '../../utils/adminAuthz.js';
 import { getReactionSummaries } from '../entityReactions/EntityReactionsService.js';
 
 import { notifyGroupActivity } from './groupActivityNotifications.js';
-import { ARCHIVED_PROJECT_READ_ONLY } from './groupMembership.js';
+import { ARCHIVED_PROJECT_READ_ONLY, AUSTAUSCH_OFF_MESSAGE } from './groupMembership.js';
 
 import type { PostgresService } from '../../database/services/PostgresService.js';
 
@@ -150,6 +150,10 @@ export async function updateGroupShare(
   if (pinned != null && !viewer.isAdmin) {
     return { status: 403, message: 'Nur Admins können Beiträge anheften.' };
   }
+  // Austausch aus: nichts Neues schreiben — eine Notiz entfernen geht weiter.
+  if (note != null && note.trim() !== '' && !viewer.austauschEnabled) {
+    return { status: 403, message: AUSTAUSCH_OFF_MESSAGE };
+  }
   if (note != null && !viewer.isAdmin && share.shared_by_user_id !== userId) {
     return { status: 403, message: 'Nur wer geteilt hat, kann die Notiz ändern.' };
   }
@@ -254,6 +258,7 @@ export async function createShareComment(
   const { postgres } = deps;
   const viewer = await getViewer(postgres, groupId, userId, deps.isInstanceAdmin);
   if (viewer.isArchived) return { status: 403, message: ARCHIVED_PROJECT_READ_ONLY };
+  if (!viewer.austauschEnabled) return { status: 403, message: AUSTAUSCH_OFF_MESSAGE };
   const share = await getShare(postgres, groupId, shareId);
   if (!share) return SHARE_NOT_FOUND;
   if (!body) return { status: 400, message: 'Kommentar ist leer.' };
@@ -298,7 +303,8 @@ export async function createShareComment(
     body,
     isSystem: viewer.isSystem,
     // In der System-Gruppe erreicht @alle alle Nutzer*innen — nur für Instanz-Admins.
-    mayMentionAll: viewer.canShare,
+    // Unabhängig von der Teilen-Richtlinie: die betrifft Freigaben, nicht Kommentare.
+    mayMentionAll: !viewer.isSystem || viewer.isAdmin,
     actionUrl: `/projekte/${groupId}?beitrag=${shareId}`,
     metadata: { shareId },
     base: {

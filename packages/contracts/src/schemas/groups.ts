@@ -299,8 +299,9 @@ export const groupMembershipSchema = z.object({
   hidden_sidebar_cards: z.array(z.string()).default([]),
   // Widget order chosen by the member; empty = default order.
   widget_order: z.array(z.string()).default([]),
+  // Read tolerantly as a string; null = default view.
   start_view: z.string().nullish(),
-  // Read tolerantly as a string, like start_view; null = 'karten'.
+  // The Chats tab is opt-in per member.
   show_chats_tab: z.boolean().default(false),
   main_widgets: z.array(z.string()).optional(),
 });
@@ -401,22 +402,28 @@ export const setGroupEmailNotificationsBodySchema = z.object({
 });
 export type SetGroupEmailNotificationsBody = z.infer<typeof setGroupEmailNotificationsBodySchema>;
 
+/**
+ * A widget list as a client writes it back. Read tolerantly (`string[]` in the
+ * membership), so an id this server doesn't know — written by a newer client,
+ * or retired since — is dropped instead of failing the whole update with 400.
+ */
+const projectCardListSchema = z
+  .array(z.string())
+  .max(20)
+  .transform((cards) => [
+    ...new Set(
+      cards.filter((c): c is ProjectSidebarCard => projectSidebarCardSchema.safeParse(c).success)
+    ),
+  ]);
+
 export const setGroupViewPrefsBodySchema = z.object({
-  hiddenSidebarCards: z
-    .array(projectSidebarCardSchema)
-    .max(20)
-    .transform((cards) => [...new Set(cards)])
-    .optional(),
+  hiddenSidebarCards: projectCardListSchema.optional(),
   // Full order of the widgets; [] resets to the default order.
-  widgetOrder: z
-    .array(projectSidebarCardSchema)
-    .max(20)
-    .transform((cards) => [...new Set(cards)])
-    .optional(),
+  widgetOrder: projectCardListSchema.optional(),
   // null resets to the default view; absent leaves it alone.
   startView: projectViewSchema.nullish(),
   showChatsTab: z.boolean().optional(),
-  mainWidgets: z.array(projectSidebarCardSchema).max(20).optional(),
+  mainWidgets: projectCardListSchema.optional(),
 });
 export type SetGroupViewPrefsBody = z.infer<typeof setGroupViewPrefsBodySchema>;
 

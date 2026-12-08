@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   markGroupSeen,
-  MENTION_NOTIFICATION_TYPES,
+  PROJECT_ACTIVITY_NOTIFICATION_TYPES,
   setGroupViewPrefs,
 } from './projectMemberView.js';
 
@@ -27,9 +27,17 @@ describe('markGroupSeen', () => {
     const [sql, params] = postgres.exec.mock.calls[0] as [string, unknown[]];
     expect(sql).toContain('is_read = TRUE');
     expect(sql).toContain("group_key = $2 OR metadata->>'groupId' = $3");
-    expect(sql).toContain('type <> ALL($4::text[])');
-    expect(params).toEqual(['u1', 'group:g1', 'g1', [...MENTION_NOTIFICATION_TYPES]]);
-    expect(MENTION_NOTIFICATION_TYPES).toEqual(['group_user_mentioned', 'group_mention_all']);
+    expect(sql).toContain('type = ANY($4::text[])');
+    expect(params).toEqual(['u1', 'group:g1', 'g1', [...PROJECT_ACTIVITY_NOTIFICATION_TYPES]]);
+    // Admin work and personal mentions stay unread when the project is opened.
+    for (const kept of [
+      'group_join_requested',
+      'group_content_reported',
+      'group_user_mentioned',
+      'group_mention_all',
+    ]) {
+      expect(PROJECT_ACTIVITY_NOTIFICATION_TYPES).not.toContain(kept);
+    }
   });
 });
 
