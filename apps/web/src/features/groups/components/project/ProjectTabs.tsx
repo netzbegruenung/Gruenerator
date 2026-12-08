@@ -1,7 +1,6 @@
+import { PROJECT_TAB_LABELS, type ProjectTab } from '@gruenerator/shared/groups';
 import { cn } from '@gruenerator/ui';
 import { type KeyboardEvent, useRef } from 'react';
-
-import { PROJECT_TAB_LABELS, type ProjectTab } from './projectView';
 
 export const PROJECT_TABPANEL_ID = 'projekt-reiter-inhalt';
 

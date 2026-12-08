@@ -1,6 +1,8 @@
 import { type ProjectView } from '@gruenerator/contracts';
-import { type GroupFeedItem, projectAreaOf } from '@gruenerator/shared/groups';
-import { groupMentionsToPlain } from '@gruenerator/shared/utils';
+
+import { groupMentionsToPlain } from '../utils/groupMentions.js';
+
+import { type GroupFeedItem, projectAreaOf } from './feed.js';
 
 /** Reiter der Projektseite. */
 export type ProjectTab = ProjectView;
@@ -95,6 +97,19 @@ export function newSinceVisit(
     posts: fresh.filter((i) => i.kind === 'post'),
     contents: fresh.filter((i) => i.kind !== 'post'),
     latest: fresh,
+  };
+}
+
+/** Punkte an den Reitern: Beiträge im Austausch, Inhalte in Office und Studio; besuchte Reiter 0. */
+export function newCountsByTab(
+  news: NewSinceVisit,
+  visited: ReadonlySet<ProjectTab>
+): Partial<Record<ProjectTab, number>> {
+  const inTab = (tab: ProjectTab) => news.contents.filter((i) => tabOfItem(i) === tab).length;
+  return {
+    austausch: visited.has('austausch') ? 0 : news.posts.length,
+    office: visited.has('office') ? 0 : inTab('office'),
+    studio: visited.has('studio') ? 0 : inTab('studio'),
   };
 }
 

@@ -1,8 +1,8 @@
 import { type ProjectView } from '@gruenerator/contracts';
+import { resolveProjectTab, type ProjectTab } from '@gruenerator/shared/groups';
 import { useCallback, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
-import { resolveProjectTab, type ProjectTab } from '../projectView';
 import {
   isProjectSettingsSection,
   type ProjectSettingsSection,

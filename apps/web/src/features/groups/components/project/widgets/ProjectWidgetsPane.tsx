@@ -21,6 +21,11 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { type ProjectSidebarCard } from '@gruenerator/contracts';
+import {
+  AI_CONTEXT_CARDS,
+  PROJECT_SIDEBAR_CARD_LABELS,
+  type ProjectWidgetLayout,
+} from '@gruenerator/shared/groups';
 import { cn, Switch } from '@gruenerator/ui';
 import { type ReactNode, type SyntheticEvent, useId, useState } from 'react';
 import { type IconType } from 'react-icons';
@@ -43,12 +48,6 @@ import {
   PiSlidersHorizontal,
   PiUsers,
 } from 'react-icons/pi';
-
-import {
-  AI_CONTEXT_CARDS,
-  PROJECT_SIDEBAR_CARD_LABELS,
-  type ProjectWidgetLayout,
-} from './widgetLayout';
 
 /** Dieselben Symbole wie im Kopf der Widgets. */
 const WIDGET_ICONS: Record<ProjectSidebarCard, IconType> = {

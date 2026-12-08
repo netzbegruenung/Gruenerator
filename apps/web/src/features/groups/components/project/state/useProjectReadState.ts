@@ -1,6 +1,14 @@
 import { useAgentStore } from '@gruenerator/chat/stores';
 import { getContractsClient, getGlobalApiClient } from '@gruenerator/shared/api';
-import { type GroupFeedItem, groupDetailsKey } from '@gruenerator/shared/groups';
+import {
+  groupDetailsKey,
+  type GroupFeedItem,
+  newSinceLabel,
+  newSinceVisit,
+  type ProjectTab,
+  summaryPrompt,
+  tabOfItem,
+} from '@gruenerator/shared/groups';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -8,13 +16,6 @@ import { useNavigate } from 'react-router-dom';
 import { getDevBypassUserId } from '../../../../../utils/devBypassUser';
 import { isDesktopApp } from '../../../../../utils/platform';
 import { useMarkGroupSeen } from '../../../hooks/useGroups';
-import {
-  newSinceLabel,
-  newSinceVisit,
-  summaryPrompt,
-  tabOfItem,
-  type ProjectTab,
-} from '../projectView';
 
 interface ReadStateInput {
   groupId: string;
