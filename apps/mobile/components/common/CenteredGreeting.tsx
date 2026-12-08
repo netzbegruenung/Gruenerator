@@ -3,6 +3,13 @@ import { StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { useLayout } from '../../hooks/useLayout';
 import { darkTheme, lightTheme, spacing, HEADING_FONT_BOLD } from '../../theme';
 
+/**
+ * Largest text scale the greeting follows. 28 pt x 1.5 = 42 pt is still 2.5 times the
+ * 17 pt body; uncapped, a name of one long word broke mid-word at 200 %
+ * ("Developme nt!", iOS AX2, #6271).
+ */
+export const GREETING_MAX_FONT_SCALE = 1.5;
+
 /** The large centred greeting above a docked composer — the start page's
  *  „Hallo …“ and a notebook's „Berlin / Was möchtest du wissen?“. */
 export function CenteredGreeting({ title, subtitle }: { title: string; subtitle?: string }) {
@@ -10,11 +17,15 @@ export function CenteredGreeting({ title, subtitle }: { title: string; subtitle?
   const { isTablet } = useLayout();
   return (
     <View style={styles.hero}>
-      <Text style={[styles.greeting, isTablet && styles.greetingWide, { color: theme.text }]}>
+      <Text
+        maxFontSizeMultiplier={GREETING_MAX_FONT_SCALE}
+        style={[styles.greeting, isTablet && styles.greetingWide, { color: theme.text }]}
+      >
         {title}
       </Text>
       {subtitle ? (
         <Text
+          maxFontSizeMultiplier={GREETING_MAX_FONT_SCALE}
           style={[styles.greeting, isTablet && styles.greetingWide, { color: theme.textSecondary }]}
         >
           {subtitle}

@@ -121,4 +121,9 @@ describe('ComposerActionSheet attach tiles', () => {
     await fireEvent.press(screen.getByLabelText('Dateien'));
     expect(onPickFile).toHaveBeenCalledTimes(1);
   });
+
+  it('announces its close button as a button (#6271)', async () => {
+    await render(<Harness onPickFile={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Schließen' })).toBeTruthy();
+  });
 });
