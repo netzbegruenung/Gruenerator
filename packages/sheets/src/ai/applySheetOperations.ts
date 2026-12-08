@@ -16,13 +16,13 @@ import '@univerjs/preset-sheets-note';
 import '@univerjs/preset-sheets-sort';
 import '@univerjs/preset-sheets-table';
 
-// TEMPORARILY DISABLED — chart rendering (add_chart) is a bespoke Univer float-DOM
-// that renders as a full-table overlay, isn't removable, and doesn't undo. Re-enable
-// with a proper fix (positioning/remove-UI/undo) in a dedicated PR.
-// import { type Serializable } from '@univerjs/core';
-// import { buildChartData } from './buildChartData.js';
+import { insertChart } from '../charts/sheetCharts.js';
 
-/** Key under which SheetChartFloat is registered via univerAPI.registerComponent. */
+/**
+ * Key under which SheetChartFloat is registered. New charts are images (see
+ * charts/sheetCharts.ts); the float-DOM component stays registered only so
+ * workbooks with charts from before 07/2026 still render them.
+ */
 export const SHEET_CHART_COMPONENT_KEY = 'GrueneratorSheetChart';
 
 import { ISO_DATE_RE, isoToExcelSerial } from './dateSerial.js';
@@ -316,35 +316,14 @@ export async function applySheetOperations(
           break;
         }
         case 'add_chart': {
-          // TEMPORARILY DISABLED — see the commented import block above. The
-          // bespoke float-DOM chart renders as a full-table overlay, can't be
-          // removed, and doesn't respond to undo. Skip cleanly (the model is
-          // also told not to emit add_chart, see sheetAiService prompt) until a
-          // proper Univer chart integration lands.
-          skipped.push('Diagramme sind vorübergehend deaktiviert.');
+          const error = await insertChart(resolveSheet(workbook, op.sheet), {
+            range: op.range,
+            chartType: op.chartType,
+            title: op.title?.trim() || '',
+          });
+          if (error) skipped.push(error);
+          else applied++;
           break;
-          /* Original implementation — restore with the proper fix:
-          const sheet = resolveSheet(workbook, op.sheet);
-          const range = sheet.getRange(op.range);
-          const values = range.getCellDatas().map((row) => (row ?? []).map((c) => c?.v ?? null));
-          const data = buildChartData(values, op.chartType, op.title?.trim() || '');
-          if (data.rows.length === 0 || data.seriesKeys.length === 0) {
-            skipped.push('Diagramm übersprungen: kein auswertbarer Datenbereich.');
-            break;
-          }
-          sheet.addFloatDomToRange(
-            range,
-            {
-              componentKey: SHEET_CHART_COMPONENT_KEY,
-              data: data as unknown as Serializable,
-              allowTransform: true,
-            },
-            { width: 480, height: 320 },
-            `chart-${crypto.randomUUID()}`
-          );
-          applied++;
-          break;
-          */
         }
         case 'add_conditional_format': {
           const sheet = resolveSheet(workbook, op.sheet);
