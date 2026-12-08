@@ -7,11 +7,13 @@
 import {
   VIDEO_AI_HIGHLIGHT_LIMITS,
   VIDEO_AI_LIMITS,
+  type VideoAiProjectListItem,
+  type VideoAiStatus,
   videoAiHighlightTreeUnits,
   videoAiTreeUnits,
 } from '@gruenerator/contracts';
+import { formatRelativeTime } from '@gruenerator/shared/utils';
 import {
-  Badge,
   Button,
   Tabs,
   TabsContent,
@@ -29,6 +31,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   createProject,
   defaultRole,
+  isActive,
   listProjects,
   projectsQueryKey,
   STATUS_SHORT,
@@ -70,8 +73,84 @@ interface Pending {
   progress: number;
 }
 
+/** The running steps as a bar: the server knows the step, not a percentage. */
+const RUNNING_STEP: Partial<Record<VideoAiStatus, { step: number; label: string }>> = {
+  queued: { step: 0, label: 'Wartet' },
+  analyzing: { step: 1, label: 'Wird gesichtet' },
+  cutting: { step: 2, label: 'Wird geschnitten' },
+  designing: { step: 3, label: 'Wird gestaltet' },
+};
+
+function ProjectRow({ project, nested }: { project: VideoAiProjectListItem; nested: boolean }) {
+  const running = RUNNING_STEP[project.status] ?? null;
+  const ended = project.status === 'failed' || project.status === 'cancelled';
+  return (
+    <li className={`flex items-center gap-md py-xs ${nested ? 'pl-md' : ''}`}>
+      <div className="min-w-0 flex-1">
+        <Link
+          to={`/studio/ki-schnitt/${project.slugSuffix}`}
+          className={`block truncate underline-offset-2 hover:underline ${nested ? 'text-sm' : 'font-medium'}`}
+        >
+          {nested && <span aria-hidden>↳ </span>}
+          {project.title}
+        </Link>
+        {running && (
+          <div className="mt-1 flex items-center gap-xs text-xs text-grey-500">
+            <div
+              role="progressbar"
+              aria-label={`Fortschritt von „${project.title}“`}
+              aria-valuemin={0}
+              aria-valuemax={4}
+              aria-valuenow={running.step + 1}
+              aria-valuetext={running.label}
+              className="h-1 w-24 overflow-hidden rounded-full bg-grey-200 dark:bg-grey-700"
+            >
+              <div
+                className="h-full rounded-full bg-primary-600 transition-[width] duration-500"
+                style={{ width: `${((running.step + 1) / 4) * 100}%` }}
+              />
+            </div>
+            {running.label}
+          </div>
+        )}
+        {ended && (
+          <p
+            className={`text-xs ${project.status === 'failed' ? 'text-red-600 dark:text-red-400' : 'text-grey-500'}`}
+          >
+            {STATUS_SHORT[project.status]}
+          </p>
+        )}
+      </div>
+      <time dateTime={project.createdAt} className="shrink-0 text-xs text-grey-500">
+        {formatRelativeTime(project.createdAt, {
+          maxDays: 7,
+          dateFallback: { day: 'numeric', month: 'short' },
+        })}
+      </time>
+    </li>
+  );
+}
+
+/** Newest first; a clip cut from a long video sits under that video when it is in the list. */
+function groupByParent(projects: readonly VideoAiProjectListItem[]) {
+  const listed = new Set(projects.map((p) => p.id));
+  const children = new Map<string, VideoAiProjectListItem[]>();
+  for (const p of projects) {
+    if (p.parentProjectId && listed.has(p.parentProjectId)) {
+      children.set(p.parentProjectId, [...(children.get(p.parentProjectId) ?? []), p]);
+    }
+  }
+  return projects
+    .filter((p) => !p.parentProjectId || !listed.has(p.parentProjectId))
+    .map((p) => ({ project: p, children: children.get(p.id) ?? [] }));
+}
+
 function EarlierProjects() {
-  const { data } = useQuery({ queryKey: projectsQueryKey, queryFn: listProjects });
+  const { data } = useQuery({
+    queryKey: projectsQueryKey,
+    queryFn: listProjects,
+    refetchInterval: (query) => (query.state.data?.some((p) => isActive(p.status)) ? 5000 : false),
+  });
   if (!data || data.length === 0) return null;
   return (
     <section aria-labelledby="ki-schnitt-earlier" className="w-full max-w-[600px]">
@@ -79,25 +158,14 @@ function EarlierProjects() {
         Deine KI-Schnitte
       </h2>
       <ul className="divide-y divide-grey-200 rounded-xl bg-white/70 px-md dark:divide-grey-700 dark:bg-grey-900/70">
-        {data.map((p) => (
-          <li key={p.id} className="flex items-center justify-between gap-md py-xs">
-            <div className="min-w-0 flex-1">
-              <Link
-                to={`/studio/ki-schnitt/${p.slugSuffix}`}
-                className="block truncate font-medium underline-offset-2 hover:underline"
-              >
-                {p.title}
-              </Link>
-              <p className="text-xs text-grey-500">
-                {new Date(p.createdAt).toLocaleDateString('de-DE', {
-                  day: 'numeric',
-                  month: 'short',
-                })}
-              </p>
-            </div>
-            <Badge variant={p.status === 'failed' ? 'destructive' : 'secondary'}>
-              {STATUS_SHORT[p.status]}
-            </Badge>
+        {groupByParent(data).map(({ project, children }) => (
+          <li key={project.id}>
+            <ul>
+              <ProjectRow project={project} nested={false} />
+              {children.map((child) => (
+                <ProjectRow key={child.id} project={child} nested />
+              ))}
+            </ul>
           </li>
         ))}
       </ul>
