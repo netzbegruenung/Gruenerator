@@ -15,7 +15,7 @@
   "dependencies": {
     "@assistant-ui/core": "^0.3.38",
     "@gruenerator/shared": "workspace:*",
-    "@mistralai/mistralai": "^3.5.0",
+    "@mistralai/mistralai": "^4.1.0",
     "livekit-client": "^2.26.2",
     "zustand": "5.1.0"
   },
