@@ -398,7 +398,7 @@ export const reviseVideoAiResponseSchema = z.object({
  * interpolated; two keys with the same `t` are a hard cut (the second applies
  * from there on); before the first / after the last key that key holds.
  * `x`/`y` are the window centre in 0..1 of the source (`y` missing = 0.5),
- * `scale` is the window size relative to the full crop height (missing = 1).
+ * `scale` is the crop window height / source height (1 = full source height, missing = 1).
  * `mode: 'fit'` has exactly one key and means "whole frame over a blurred
  * background".
  */
