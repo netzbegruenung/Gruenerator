@@ -9,6 +9,12 @@ import { cn } from '@gruenerator/ui';
 import { type ReactNode, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import {
+  BoardPreviewBody,
+  SlidesPreviewBody,
+  TablePreviewBody,
+} from '../../../components/common/SchematicPreviews';
+import { parseDocPreview } from '../../../utils/parseDocPreview';
 import { resolveApiAssetUrl } from '../../../utils/platform';
 import { feedItemHref, feedItemIcon } from '../config/groupFeedPresentation';
 
@@ -20,12 +26,12 @@ interface ProjectContentsPaneProps {
   emptyText: string;
   /** „Neu“ — oben rechts, im leeren Reiter unter dem Hinweis; null, wo die Person nichts anlegen darf. */
   action?: ReactNode;
-  /** Beschriftung der Liste für Screenreader, z. B. „Projektoffice“. */
+  /** Beschriftung der Liste für Screenreader, z. B. „Office“. */
   label: string;
 }
 
 /**
- * Reiter „Projektoffice“ und „Projektstudio“: das gemeinsam Erstellte als Kacheln,
+ * Reiter „Office“ und „Studio“: das gemeinsam Erstellte als Kacheln,
  * mit Filter nach Art und „Neu“. Verwalten (Rolle, Entfernen) bleibt an der Karte rechts.
  */
 export function ProjectContentsPane({ items, emptyText, action, label }: ProjectContentsPaneProps) {
@@ -115,18 +121,7 @@ export function ContentTile({ item }: { item: GroupFeedItem }) {
     .join(' · ');
   const body = (
     <>
-      <div className="grid h-[104px] place-items-center overflow-hidden bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-100">
-        {item.thumbnailUrl ? (
-          <img
-            src={resolveApiAssetUrl(item.thumbnailUrl)}
-            alt=""
-            loading="lazy"
-            className="size-full object-cover"
-          />
-        ) : (
-          <Icon aria-hidden className="size-7" />
-        )}
-      </div>
+      <TilePreview item={item} icon={<Icon aria-hidden className="size-7" />} />
       <div className="px-3 py-2.5 text-[13px]">
         <span className="line-clamp-2 font-semibold text-foreground">{item.title}</span>
         <small className="mt-0.5 block truncate text-xs text-muted-foreground">{meta}</small>
@@ -140,5 +135,85 @@ export function ContentTile({ item }: { item: GroupFeedItem }) {
     </Link>
   ) : (
     <div className={tile}>{body}</div>
+  );
+}
+
+const PLATE = 'h-[120px] overflow-hidden';
+
+/**
+ * Vorschau wie in „Zuletzt bearbeitet": Bild bzw. Poster, sonst der Abriss aus
+ * dem Inhalt (Doc-Auszug, Tabellenzeilen, Folien, Board-Spalten), sonst das Icon.
+ * Ein Bild, das nicht lädt, fällt aufs Icon zurück statt kaputt zu bleiben (#4732).
+ */
+function TilePreview({ item, icon }: { item: GroupFeedItem; icon: ReactNode }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const kind = feedItemDisplayKind(item);
+  const iconPlate = (
+    <div
+      className={cn(
+        PLATE,
+        'grid place-items-center bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-100'
+      )}
+    >
+      {icon}
+    </div>
+  );
+
+  if (item.thumbnailUrl) {
+    const src = resolveApiAssetUrl(item.thumbnailUrl);
+    if (failedSrc === src) return iconPlate;
+    return (
+      <div className={cn(PLATE, 'bg-grey-100 dark:bg-grey-800')}>
+        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- onError ist der Ladefehler-Rückfall, keine Interaktion */}
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className="size-full object-cover"
+          onError={() => setFailedSrc(src)}
+        />
+      </div>
+    );
+  }
+
+  let body: ReactNode = null;
+  if (kind === 'board' && item.boardPreview) {
+    body = (
+      <BoardPreviewBody
+        boardType={item.boardPreview.boardType}
+        preview={item.boardPreview.preview}
+      />
+    );
+  } else if (item.previewContent) {
+    if (kind === 'sheet') {
+      body = <TablePreviewBody content={item.previewContent} />;
+    } else if (kind === 'pres') {
+      body = <SlidesPreviewBody content={item.previewContent} />;
+    } else if (kind === 'doc') {
+      const { heading, body: excerpt } = parseDocPreview(item.previewContent);
+      if (heading || excerpt) {
+        body = (
+          <div className="flex h-full flex-col justify-center">
+            {heading && (
+              <p className="m-0 mb-1 line-clamp-2 text-[13px] leading-snug font-bold text-foreground-heading">
+                {heading}
+              </p>
+            )}
+            {excerpt && (
+              <p className="m-0 line-clamp-3 text-[12px] leading-relaxed text-grey-500 dark:text-grey-400">
+                {excerpt}
+              </p>
+            )}
+          </div>
+        );
+      }
+    }
+  }
+  if (!body) return iconPlate;
+  return (
+    <div className={cn(PLATE, 'bg-grey-50 p-3 text-left dark:bg-grey-800/40')} aria-hidden>
+      {body}
+    </div>
   );
 }

@@ -74,7 +74,7 @@ export function useProjectTab(views: readonly ProjectView[], startView: string |
     });
   }, [legacyWidgetsTab, updateParams]);
 
-  // Der frühere Reiter „Kontext“ ist im Projektoffice aufgegangen; alte Links führen dorthin.
+  // Der frühere Reiter „Kontext“ ist im Office aufgegangen; alte Links führen dorthin.
   const legacyInhalteTab = searchParams.get('ansicht') === 'inhalte';
   useEffect(() => {
     if (!legacyInhalteTab) return;

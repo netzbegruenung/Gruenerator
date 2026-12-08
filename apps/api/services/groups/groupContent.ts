@@ -31,7 +31,11 @@ import { getPostgresInstance } from '../../database/services/PostgresService.js'
 import { TRASHABLE_TABLES } from '../../database/trash.js';
 import { NextcloudShareManager } from '../../utils/integrations/nextcloud/index.js';
 import { getReactionSummaries } from '../entityReactions/EntityReactionsService.js';
-import { buildCanvasThumbnailUrl } from '../media/thumbnailUrl.js';
+import {
+  buildCanvasThumbnailUrl,
+  buildThumbnailTileUrl,
+  versionFromShareRow,
+} from '../media/thumbnailUrl.js';
 import { notifyGroupMembers } from '../notifications/index.js';
 import { isShareableTextForm } from '../user/textFormVisibility.js';
 import { listUserAgentsByIds } from '../userAgents/userAgentsRepository.js';
@@ -47,6 +51,8 @@ import {
 
 import type { PostgresService } from '../../database/services/PostgresService.js';
 import type {
+  BoardContent,
+  BoardPreview,
   GroupContentType,
   GroupShareMeta,
   ReactionSummary,
@@ -638,11 +644,29 @@ export async function hydrateGroupContent(
           `SELECT cd.id, cd.title, cd.document_subtype, cd.created_by, cd.created_at, cd.updated_at,
                   cdoc.thumbnail_url, cdoc.format,
                   vp.slug_suffix AS video_slug_suffix,
-                  csi.checked_at AS index_checked_at, csi.chunk_count AS index_chunk_count
+                  csi.checked_at AS index_checked_at, csi.chunk_count AS index_chunk_count,
+                  -- Vorschau-Quelle wie in „Zuletzt bearbeitet": Boards ihr JSON,
+                  -- Docs/Sheets/Präsentationen ein HTML-Auszug, Canvas und PDF nichts.
+                  CASE
+                    WHEN cd.document_subtype = 'boards' THEN cd.content
+                    WHEN cd.document_subtype IN ('canvas', 'pdf', 'video') THEN NULL
+                    ELSE LEFT(cd.content, 4000)
+                  END AS preview_source,
+                  poster.share_token AS poster_share_token,
+                  poster.created_at AS poster_created_at,
+                  poster.image_metadata AS poster_image_metadata
              FROM collaborative_documents cd
              LEFT JOIN canvas_documents cdoc ON cdoc.document_id = cd.id
              LEFT JOIN video_projects vp ON vp.document_id = cd.id
              LEFT JOIN collab_search_index csi ON csi.document_id = cd.id
+             -- Video-Projekte: das Poster des Clips, mit dem das Projekt öffnet
+             -- (posterShareToken im content-JSON, geschrieben von Hocuspocus).
+             LEFT JOIN shared_media poster
+               ON poster.share_token = CASE
+                    WHEN cd.document_subtype = 'video' AND cd.content LIKE '{%'
+                    THEN cd.content::jsonb->>'posterShareToken'
+                  END
+              AND poster.deleted_at IS NULL
             WHERE cd.id = ANY($1::uuid[]) AND cd.is_deleted = false`,
           [ids],
           { table: 'collaborative_documents' }
@@ -795,7 +819,15 @@ export async function hydrateGroupContent(
             : (item.metadata as Record<string, unknown>)
           : {};
       // Die Index-Spalten sind nur Eingabe für `search_state`, nicht Teil der Antwort.
-      const { index_checked_at: _checked, index_chunk_count: _chunks, ...rest } = item;
+      const {
+        index_checked_at: _checked,
+        index_chunk_count: _chunks,
+        preview_source: _previewSource,
+        poster_share_token: _posterToken,
+        poster_created_at: _posterCreatedAt,
+        poster_image_metadata: _posterMetadata,
+        ...rest
+      } = item;
       return {
         ...rest,
         contentType: type,
@@ -817,6 +849,7 @@ export async function hydrateGroupContent(
             (item.thumbnail_url as string | null) ?? null
           ),
         }),
+        ...(type === 'collaborative_documents' && collabPreview(item)),
       };
     });
     const key = keyMap[type];
@@ -824,4 +857,45 @@ export async function hydrateGroupContent(
   });
 
   return groupContent;
+}
+
+/**
+ * Vorschau einer Office-/Studio-Kachel, dieselben Quellen wie „Zuletzt bearbeitet"
+ * (`recentActivityController`): Boards ihr Spalten-Abriss, Docs/Sheets/
+ * Präsentationen ein HTML-Auszug, Video-Projekte das Poster als signierte Kachel.
+ * Die Mitgliedschaft ist vor `hydrateGroupContent` geprüft — der signierte Link
+ * braucht keinen weiteren Header.
+ */
+function collabPreview(item: Record<string, unknown>): Record<string, unknown> {
+  const source = typeof item.preview_source === 'string' ? item.preview_source : null;
+  if (item.document_subtype === 'boards') {
+    let boardType: 'kanban' | 'whiteboard' = 'kanban';
+    let preview: BoardPreview | null = null;
+    try {
+      const content = source ? (JSON.parse(source) as BoardContent | null) : null;
+      if (content && typeof content === 'object') {
+        if (content.board_type === 'whiteboard') boardType = 'whiteboard';
+        preview = content.preview ?? null;
+      }
+    } catch {
+      // kein gültiges JSON: Kanban ohne Abriss
+    }
+    return { board_type: boardType, board_preview: preview };
+  }
+  if (item.document_subtype === 'video') {
+    const token = typeof item.poster_share_token === 'string' ? item.poster_share_token : null;
+    return token
+      ? {
+          thumbnail_url: buildThumbnailTileUrl(
+            'media',
+            token,
+            versionFromShareRow({
+              created_at: item.poster_created_at as Date | string | null,
+              image_metadata: item.poster_image_metadata,
+            })
+          ),
+        }
+      : {};
+  }
+  return source ? { preview_content: source } : {};
 }

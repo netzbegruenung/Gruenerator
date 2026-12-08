@@ -11,8 +11,8 @@ export const PROJECT_TAB_LABELS: Record<ProjectTab, string> = {
   austausch: 'Austausch',
   // Kein Reiter mehr: der Kontext steht im Dialog am festen Widget; der Wert bleibt (F0).
   inhalte: 'Kontext',
-  office: 'Projektoffice',
-  studio: 'Projektstudio',
+  office: 'Office',
+  studio: 'Studio',
   aufgaben: 'Aufgaben',
   // Kein Reiter mehr, Widgets stehen in den Einstellungen; der Wert bleibt (F0).
   widgets: 'Widgets',
@@ -52,7 +52,7 @@ export function resolveProjectTab(
 ): ProjectTab {
   const isVisible = (v: string | null | undefined): v is ProjectView =>
     !!v && (visible as readonly string[]).includes(v);
-  // Der frühere Reiter „Kontext“ ist im Projektoffice aufgegangen (Wert bleibt F0).
+  // Der frühere Reiter „Kontext“ ist im Office aufgegangen (Wert bleibt F0).
   const current = (v: string | null | undefined) => (v === 'inhalte' ? 'office' : v);
   if (isVisible(current(param))) return current(param) as ProjectView;
   if (hasBeitragLink && visible.includes('austausch')) return 'austausch';

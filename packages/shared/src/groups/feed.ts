@@ -5,9 +5,11 @@
  * Plattform (`kind` + `id` + `slug`).
  */
 import {
+  boardPreviewSchema,
   groupPostItemSchema,
   groupShareMetaSchema,
   projectSearchStateSchema,
+  type BoardPreview,
   type GroupContentResponse,
   type GroupContentType,
   type GroupShareMeta,
@@ -95,6 +97,10 @@ export interface GroupFeedItem {
    * oder Druckformat). Fehlt bei allem anderen und bei älteren Antworten.
    */
   format?: string | null;
+  /** Docs, Sheets, Präsentationen: HTML-Auszug für die Kachel-Vorschau. Fehlt sonst. */
+  previewContent?: string | null;
+  /** Boards: Art und Spalten-Abriss für die Kachel-Vorschau. Fehlt sonst. */
+  boardPreview?: { boardType: 'kanban' | 'whiteboard'; preview: BoardPreview | null } | null;
   /** Dateien und Dokumente: liegt der Eintrag im Suchbereich des Projekts? `null`/fehlt: nicht zutreffend. */
   searchState?: ProjectSearchState | null;
 }
@@ -149,6 +155,14 @@ function searchStateOf(row: Row): ProjectSearchState | null {
   return parsed.success ? parsed.data : null;
 }
 
+function boardPreviewOf(row: Row): NonNullable<GroupFeedItem['boardPreview']> {
+  const parsed = boardPreviewSchema.safeParse(row.board_preview);
+  return {
+    boardType: row.board_type === 'whiteboard' ? 'whiteboard' : 'kanban',
+    preview: parsed.success ? parsed.data : null,
+  };
+}
+
 function collabKind(subtype: unknown): GroupFeedKind {
   if (subtype === 'pdf') return 'pdf';
   if (subtype === 'video') return 'video';
@@ -196,6 +210,10 @@ export function toGroupFeedItems(
       ...base(r, 'collaborative_documents', kind, title),
       slug: videoSuffix ? buildVideoProjectSlug(title, videoSuffix) : null,
       ...(kind === 'sharepic' ? { format: str(r.format) } : {}),
+      ...(typeof r.preview_content === 'string' && r.preview_content.trim()
+        ? { previewContent: r.preview_content }
+        : {}),
+      ...(kind === 'board' ? { boardPreview: boardPreviewOf(r) } : {}),
       searchState: searchStateOf(r),
     });
   }
@@ -297,8 +315,8 @@ export function feedItemDisplayKind(item: Pick<GroupFeedItem, 'kind' | 'format'>
 }
 
 /**
- * Wohin ein Eintrag auf der Projektseite gehört: „Projektoffice“ (Docs, Sheets,
- * Präsentationen, Boards, PDFs), „Projektstudio“ (Sharepics, Videos) oder in den
+ * Wohin ein Eintrag auf der Projektseite gehört: „Office“ (Docs, Sheets,
+ * Präsentationen, Boards, PDFs), „Studio“ (Sharepics, Videos) oder in den
  * Kontext für Chats (Dateien, Texte, Vorlagen, Notebooks …). `null`: Beiträge und
  * Rezepte, die in keinem der drei stehen.
  */

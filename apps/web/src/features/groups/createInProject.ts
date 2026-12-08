@@ -14,9 +14,9 @@ export const NEW_IN_PROJECT: { kind: NewInProjectKind; label: string }[] = [
   { kind: 'video', label: 'Neues Video' },
 ];
 
-/** Projektoffice: was Mitglieder gemeinsam schreiben, rechnen und planen. */
+/** Office: was Mitglieder gemeinsam schreiben, rechnen und planen. */
 export const NEW_IN_OFFICE: readonly NewInProjectKind[] = ['doc', 'sheet', 'pres', 'board'];
-/** Projektstudio: was Mitglieder gemeinsam gestalten. */
+/** Studio: was Mitglieder gemeinsam gestalten. */
 export const NEW_IN_STUDIO: readonly NewInProjectKind[] = ['sharepic', 'video'];
 
 const FALLBACK = 'Konnte nicht angelegt werden.';

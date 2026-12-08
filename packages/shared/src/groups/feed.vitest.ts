@@ -410,7 +410,7 @@ describe('postTitle', () => {
   });
 });
 
-describe('Projektoffice / Projektstudio', () => {
+describe('Office / Studio', () => {
   const doc = (id: string, subtype: string, extra: Record<string, unknown> = {}) => ({
     id,
     title: id,
@@ -454,5 +454,30 @@ describe('Projektoffice / Projektstudio', () => {
     expect(projectAreaOf(byId('pic'))).toBe('studio');
     expect(projectAreaOf(byId('vid1'))).toBe('studio');
     expect(projectAreaOf(byId('f1'))).toBe('context');
+  });
+});
+
+describe('tile previews', () => {
+  it('passes a doc excerpt and a board abstract through, and nothing else', () => {
+    const preview = { columns: [{ name: 'Offen', count: 2 }], notes: [] };
+    const out = toGroupFeedItems({
+      collaborative_documents: [
+        { id: 'd', title: 'Doc', document_subtype: 'docs', preview_content: '<h1>Kopf</h1>' },
+        {
+          id: 'b',
+          title: 'Board',
+          document_subtype: 'boards',
+          board_type: 'whiteboard',
+          board_preview: preview,
+        },
+        { id: 'k', title: 'Kaputt', document_subtype: 'boards', board_preview: { columns: 'x' } },
+      ],
+    } as never);
+    const byId = Object.fromEntries(out.map((i) => [i.id, i]));
+    expect(byId.d?.previewContent).toBe('<h1>Kopf</h1>');
+    expect(byId.d?.boardPreview).toBeUndefined();
+    expect(byId.b?.boardPreview).toEqual({ boardType: 'whiteboard', preview });
+    // A malformed abstract degrades to an empty kanban plate, not a crash.
+    expect(byId.k?.boardPreview).toEqual({ boardType: 'kanban', preview: null });
   });
 });
