@@ -144,6 +144,53 @@ describe('decideDesign', () => {
     expect(call.system).toContain('Stil: Talking Head dynamisch');
   });
 
+  it('offers screened hook variants and swaps the hook title for the first one', async () => {
+    aiObject.mockImplementation(async (call: Call) => {
+      const checked = call.validate(
+        {
+          ...ANSWER,
+          hook_varianten: [
+            { art: 'frage', text: 'Warum fehlt der Radweg?' },
+            { art: 'ergebnis', text: 'Schock: Radweg gestrichen' },
+            { art: 'widerspruch', text: 'Radweg fehlt, Kinder fahren trotzdem' },
+          ],
+        },
+        1,
+        2
+      );
+      return checked.ok ? { ok: true, data: checked.value } : { ok: false, error: checked.error };
+    });
+
+    const { edl } = await decideDesign(input);
+
+    expect(edl.hookTitleVariants).toEqual([
+      { art: 'frage', text: 'Warum fehlt der Radweg?' },
+      { art: 'widerspruch', text: 'Radweg fehlt, Kinder fahren trotzdem' },
+    ]);
+    const hook = edl.overlays.find((o) => o.kind === 'titel' && o.preset === 'hook');
+    expect(hook).toMatchObject({ text: 'Radweg fehlt, Kinder fahren trotzdem' });
+    expect(aiObject).toHaveBeenCalledTimes(1);
+  });
+
+  it('sets hookTitleVariants to null when every variant is dropped, no repair turn', async () => {
+    aiObject.mockImplementation(async (call: Call) => {
+      const checked = call.validate(
+        { ...ANSWER, hook_varianten: [{ art: 'frage', text: 'Krass was hier läuft' }] },
+        1,
+        2
+      );
+      return checked.ok ? { ok: true, data: checked.value } : { ok: false, error: checked.error };
+    });
+
+    const { edl } = await decideDesign(input);
+
+    expect(edl.hookTitleVariants).toBeNull();
+    expect(edl.overlays).toContainEqual(
+      expect.objectContaining({ preset: 'hook', text: 'Sicherer Schulweg für 400 Kinder' })
+    );
+    expect(aiObject).toHaveBeenCalledTimes(1);
+  });
+
   it('sends invented numbers and a covered hook back as the repair turn', async () => {
     let first: StructuredValidation<unknown> | null = null;
     aiObject.mockImplementation(async (call: Call) => {
