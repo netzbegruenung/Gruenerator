@@ -37,6 +37,8 @@ export {
   sharepicFormatForSize,
   sharepicSizeLabel,
   sharepicSizeSchema,
+  resolveSharepicSizes,
+  SHAREPIC_SIZES_BEFORE_SQUARE_AND_STORY,
   sharepicHeadlineSizeSchema,
   sharepicIconSchema,
   sharepicInfografikFormSchema,

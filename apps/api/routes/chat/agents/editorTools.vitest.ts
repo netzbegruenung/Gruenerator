@@ -588,7 +588,14 @@ describe('edit_current_sharepic (creator sharepic, spec path)', () => {
       null,
       'Mach die zweite Folie knapper',
       { slide: 1, elements: ['sc-0-headline'] },
-      null
+      null,
+      false,
+      null,
+      false,
+      'Mach die zweite Folie knapper',
+      false,
+      // The state of this test declares no sizes: the legacy pair.
+      ['4:5', '3:4']
     );
 
     const emitted = events.filter((e) => e.type === 'editor_operations');

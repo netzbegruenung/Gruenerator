@@ -32,6 +32,11 @@ import {
 } from '../services/sharepicCreatorVariant.js';
 import { resolveLoopSharepicTarget } from '../services/sharepicLoopTarget.js';
 import { regionPosition, withRegionHint } from '../services/sharepicRegionHit.js';
+import {
+  allowedSharepicSizes,
+  priorSizeRefusal,
+  sizeUnavailableText,
+} from '../services/sharepicSizes.js';
 import { photosForTurn } from '../services/sharepicTurnPhotos.js';
 
 import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
@@ -138,6 +143,13 @@ Fotos des Turns gehen automatisch mit. Was sich wirklich geändert hat, steht im
     execute: async ({ anweisung: rawOrder, groesse, variantId }, options) => {
       const anweisung = rawOrder?.trim() ?? '';
       if (!anweisung && !groesse) return { error: 'Sag, was am Sharepic geändert werden soll.' };
+      // A shipped app drops a spec in a size its bundled enum lacks: refuse it, send no card.
+      const allowed = allowedSharepicSizes(state);
+      if (groesse && !allowed.includes(groesse)) {
+        const unavailable = sizeUnavailableText(groesse, allowed);
+        state.editorEditUnchanged = unavailable;
+        return { error: unavailable, unchanged: true };
+      }
       const target = await resolveLoopSharepicTarget(threadId, state.currentSharepic, variantId);
       const original = target?.props.creatorSpec;
       if (!target || !original) return { error: NO_TARGET };
@@ -147,6 +159,13 @@ Fotos des Turns gehen automatisch mit. Was sich wirklich geändert hat, steht im
         groesse && groesse !== sharepicSizeLabel(original.format)
           ? { ...original, format: sharepicFormatForSize(groesse) }
           : original;
+      // A redraft keeps the sharepic's own size; one this client cannot show is refused,
+      // not resized. A size-only change to a known size (below) stays possible.
+      const priorRefusal = anweisung ? priorSizeRefusal(spec.format, allowed) : null;
+      if (priorRefusal) {
+        state.editorEditUnchanged = priorRefusal;
+        return { error: priorRefusal, unchanged: true };
+      }
       const done = (
         variant: SharepicVariant,
         revised: SharepicSpec,
@@ -228,6 +247,7 @@ Fotos des Turns gehen automatisch mit. Was sich wirklich geändert hat, steht im
           userId: state.agentConfig?.userId ?? null,
           photos,
           photoBericht,
+          sizes: allowed,
         });
         // The loop wrote this call off (timeout) and told the model it failed —
         // a late card would change the sharepic behind that answer.

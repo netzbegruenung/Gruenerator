@@ -80,6 +80,7 @@ describe('toCreatorVariant', () => {
       attributions: [null],
     });
     const v = await createCreatorSharepic({
+      sizes: ['4:5', '3:4'],
       photos: [],
       brand: 'gruene-jugend',
       brief: 'Mieten',
@@ -174,6 +175,7 @@ describe('createCreatorSharepic / reviseCreatorSharepic', () => {
       request: 'Mach ein Karussell zu den Öffis',
       form: null,
       oneSlide: false,
+      sizes: ['4:5', '3:4', '1:1', '9:16'],
     });
     // The brief alone is the order: dates in the conversation material are not required.
     // The person's own words go last: only they order a form, and only the UI fixes one.
@@ -190,7 +192,9 @@ describe('createCreatorSharepic / reviseCreatorSharepic', () => {
       false,
       null,
       false,
-      'Mach ein Karussell zu den Öffis'
+      'Mach ein Karussell zu den Öffis',
+      false,
+      ['4:5', '3:4', '1:1', '9:16']
     );
     expect(v.canvasType).toBe('freeform-at');
   });
@@ -204,6 +208,7 @@ describe('createCreatorSharepic / reviseCreatorSharepic', () => {
       alternativen: ['karussell', 'infografik'],
     });
     const v = await createCreatorSharepic({
+      sizes: ['4:5', '3:4'],
       photos: [],
       brand: null,
       brief: 'Öffis',
@@ -227,6 +232,7 @@ describe('createCreatorSharepic / reviseCreatorSharepic', () => {
       prior,
       spec: SPEC_DE,
       userId: null,
+      sizes: ['4:5', '3:4'],
     });
     expect(draftSharepic).toHaveBeenCalledWith(
       'Headline kürzer',
@@ -242,7 +248,8 @@ describe('createCreatorSharepic / reviseCreatorSharepic', () => {
       null,
       false,
       'Headline kürzer',
-      false
+      false,
+      ['4:5', '3:4']
     );
     expect(v.initialProps).toMatchObject({ revisionOf: 'old' });
     expect(v.initialProps.editorChangesDropped).toBeUndefined();
@@ -261,6 +268,7 @@ describe('createCreatorSharepic / reviseCreatorSharepic', () => {
       canvasId: null,
     };
     await reviseCreatorSharepic({
+      sizes: ['4:5', '3:4'],
       photos: [],
       instruction: 'Headline kürzer',
       prior,
@@ -272,7 +280,14 @@ describe('createCreatorSharepic / reviseCreatorSharepic', () => {
 
   it('passes the draft’s report on only when asked to, and only as `offen`', async () => {
     const prior = { variantId: 'old', canvasType: 'freeform', props: {}, canvasId: null };
-    const args = { photos: [], instruction: 'Headline kürzer', prior, spec: SPEC_DE, userId: null };
+    const args = {
+      photos: [],
+      instruction: 'Headline kürzer',
+      prior,
+      spec: SPEC_DE,
+      userId: null,
+      sizes: ['4:5', '3:4'] as const,
+    };
     draftSharepic.mockResolvedValue({
       spec: SPEC_DE,
       chapters: [],
@@ -297,6 +312,7 @@ describe('createCreatorSharepic / reviseCreatorSharepic', () => {
     draftSharepic.mockResolvedValue({ spec: SPEC_DE, chapters: [], attributions: [null] });
     const prior = { variantId: 'old', canvasType: 'freeform', props: {}, canvasId: 'c1' };
     const v = await reviseCreatorSharepic({
+      sizes: ['4:5', '3:4'],
       photos: [],
       instruction: 'Headline kürzer',
       prior,
@@ -311,6 +327,7 @@ describe('createCreatorSharepic with a Vorlage', () => {
   it("fills the Vorlage's spec in its form instead of drafting freely", async () => {
     draftSharepic.mockResolvedValue({ spec: SPEC_CAROUSEL, chapters: [], attributions: [] });
     await createCreatorSharepic({
+      sizes: ['4:5', '3:4'],
       photos: [],
       brand: null,
       brief: 'Busse auf dem Land',
@@ -333,12 +350,13 @@ describe('createCreatorSharepic with a Vorlage', () => {
       'karussell',
       'Busse auf dem Land',
     ]);
-    expect([focus, brief, oneSlide]).toEqual([undefined, undefined, undefined]);
+    expect([focus, brief, oneSlide]).toEqual([null, null, false]);
   });
 
   const fill = async (vorlage: SharepicSpec, drafted: SharepicSpec) => {
     draftSharepic.mockResolvedValue({ spec: drafted, chapters: [], attributions: [] });
     const v = await createCreatorSharepic({
+      sizes: ['4:5', '3:4'],
       photos: [],
       brand: null,
       brief: 'Gedenken',
@@ -386,6 +404,7 @@ describe('photos', () => {
   it('hands the photos to the draft and writes id and url into the props', async () => {
     draftSharepic.mockResolvedValue({ spec: SPEC_DE, chapters: [], attributions: [null] });
     const v = await createCreatorSharepic({
+      sizes: ['4:5', '3:4'],
       photos: [PHOTO],
       photoBericht: [{ art: 'gestaltung', text: 'Ein Foto war zu groß.' }],
       brief: 'Mieten',
@@ -415,6 +434,7 @@ describe('photos', () => {
   it('revises with the photos', async () => {
     draftSharepic.mockResolvedValue({ spec: SPEC_DE, chapters: [], attributions: [null] });
     await reviseCreatorSharepic({
+      sizes: ['4:5', '3:4'],
       photos: [PHOTO],
       instruction: 'kürzer',
       prior: { variantId: 'v1', canvasType: 'freeform', props: {}, canvasId: null },
