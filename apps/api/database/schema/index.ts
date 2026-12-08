@@ -36,6 +36,7 @@ export * from './textForms.js';
 export * from './userItemUsage.js';
 export * from './collectionSubscriptions.js';
 export * from './dailyBriefings.js';
+export * from './friends.js';
 export * from './antragsgruenHostedSites.js';
 export * from './nuudelPolls.js';
 export * from './userLibraryItems.js';

@@ -24,6 +24,7 @@ const SEARCH_TOOL_NAMES = new Set([
   'scrape_url',
   'umfragen',
   'briefing_lesen',
+  'social_posts_lesen',
 ]);
 
 /** Tools that produce an artifact the closing rules have to account for. */
