@@ -17,7 +17,7 @@
  * The editor's text layer is reproduced: font size fitted into the box by the
  * editor's formula, one rounded block hugging the wrapped text, centred in the
  * box vertically, centred or left by block. Without the brand font the text is
- * set in PT Sans Bold (in the repo).
+ * set in the bundled Raleway Bold.
  */
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,8 +25,10 @@ import { fileURLToPath } from 'node:url';
 import { type VideoAiTimeline } from '@gruenerator/contracts';
 import sharp from 'sharp';
 
+import { createLogger } from '../../../utils/logger.js';
 import { brandFontPath } from '../../fonts/brandFonts.js';
 
+import { RALEWAY_BOLD_FILE } from './captionsAss.js';
 import {
   type RenderBrollInput,
   type RenderMusicInput,
@@ -37,6 +39,8 @@ type Locale = VideoAiTimeline['locale'];
 type Overlay = VideoAiTimeline['edl']['overlays'][number];
 type FaceBox = NonNullable<VideoAiTimeline['pieces'][number]['faceBox']>;
 type Box = { left: number; top: number; width: number; height: number };
+
+const log = createLogger('videoAiOverlays');
 
 const TANNE = '#005538';
 const WHITE = '#FFFFFF';
@@ -86,11 +90,6 @@ export function defaultLogoPaths(): Record<Locale, string> {
   };
 }
 
-const PT_SANS_BOLD = join(
-  dirname(fileURLToPath(import.meta.url)),
-  '../../../public/fonts/PTSans-Bold.ttf'
-);
-
 interface Font {
   file: string;
   /** Pango family (+ style) without the size. */
@@ -100,7 +99,7 @@ interface Font {
 function fontFor(fontsAvailable: boolean): Font {
   return fontsAvailable
     ? { file: brandFontPath('GrueneTypeNeue-Regular.ttf'), family: 'GrueneType Neue' }
-    : { file: PT_SANS_BOLD, family: 'PT Sans Bold' };
+    : { file: RALEWAY_BOLD_FILE, family: 'Raleway Bold' };
 }
 
 export interface BuildOverlayImagesOptions {
@@ -110,7 +109,7 @@ export interface BuildOverlayImagesOptions {
   logoPaths?: Record<Locale, string>;
   /** Local file of each B-roll clip by clip id. */
   brollPaths?: ReadonlyMap<string, string>;
-  /** False: set the text in PT Sans Bold instead of the brand font. */
+  /** False: set the text in Raleway Bold instead of the brand font. */
   fontsAvailable: boolean;
   /** Folder for the PNGs; the caller deletes it. */
   tmpDir: string;
@@ -339,6 +338,7 @@ export async function buildOverlayImages(
   const overlays: RenderOverlayInput[] = [];
   const broll: RenderBrollInput[] = [];
   let seq = 0;
+  // Names restart at 0 per call: the caller passes a fresh mkdtemp dir per render.
   const target = () => join(options.tmpDir, `overlay-${seq++}.png`);
 
   const unitStart = (unitId: string) =>
@@ -405,7 +405,11 @@ export async function buildOverlayImages(
     } else {
       const box = logoBox(o.placement, output);
       const from = o.placement === 'ecke' ? 0 : Math.max(0, total - ABSPANN_SECONDS);
-      await place(await renderImageBox(logos[timeline.locale], box, 'contain'), box, from, total);
+      try {
+        await place(await renderImageBox(logos[timeline.locale], box, 'contain'), box, from, total);
+      } catch (error) {
+        log.warn(`logo ${logos[timeline.locale]} skipped: ${(error as Error).message}`);
+      }
     }
   }
 
