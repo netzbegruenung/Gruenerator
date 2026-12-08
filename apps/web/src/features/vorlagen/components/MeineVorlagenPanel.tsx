@@ -70,7 +70,7 @@ export function MeineVorlagenPanel({ onAdd, onBrowse }: MeineVorlagenPanelProps)
             </div>
           </div>
           <h2 className="text-lg font-medium text-foreground-heading">Noch keine Vorlagen</h2>
-          <p className="mx-auto mt-2 text-sm leading-relaxed text-foreground opacity-70">
+          <p className="mx-auto mt-2 text-sm leading-relaxed text-muted-foreground">
             {SHOW_CANVAS_EDITOR
               ? 'Speichere Canva-Links oder erstelle Vorlagen im Canvas-Editor, um sie hier an einem Ort zu verwalten.'
               : 'Speichere Canva-Links, um sie hier an einem Ort zu verwalten.'}

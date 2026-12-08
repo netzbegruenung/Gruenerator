@@ -77,6 +77,7 @@ export const EditorTopBar = ({
         {title != null && (
           <>
             <span className="glass-divider editor-topbar__divider" />
+            {/* eslint-disable-next-line jsx-a11y/heading-has-content -- false positive from `as="h1"`: the heading text is the `title` prop, EditableTitle renders it */}
             <EditableTitle
               title={title}
               editable={editable}
@@ -132,6 +133,7 @@ export const EditorTopBar = ({
             onClick={() => setOverflowOpen(false)}
             aria-hidden="true"
           />
+          {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- the click only closes the sheet after one of its buttons ran; keyboard activation of those buttons fires the same click, and Escape is handled by the sheet */}
           <div
             ref={sheetRef}
             role="dialog"

@@ -49,6 +49,25 @@ const LIGHT_FAIL = new RegExp(`${B}text-grey-(100|200|300)${E}`);
 // zählen mit; `hover:`/`focus:` usw. sind Zustände und bleiben außen vor.
 const OPACITY_VARIANT = '(?:(?:sm|md|lg|xl|2xl|max-(?:sm|md|lg|xl|2xl)|placeholder):)*';
 const OPACITY_FAIL = new RegExp(`${B}${OPACITY_VARIANT}text-foreground/([0-6]?\\d|70)${E}`);
+// Text colours that are already a themed token or a fixed white: a further alpha
+// (`text-white/70`, `text-muted-foreground/60`) mixes with whatever lies behind
+// and lands under 4,5:1 on photos, gradients and sand. Breakpoint and `dark:`
+// prefixes show the colour at rest and count; `hover:`/`focus:`/... do not match.
+const DISABLED_LINE = /disabled|not-allowed/;
+const ALPHA_TEXT_FAIL = new RegExp(
+  `${B}(?:(?:sm|md|lg|xl|2xl|max-(?:sm|md|lg|xl|2xl)|dark|placeholder):)*text-(white|primary(-\\d+)?|foreground-muted|muted-foreground|grey-\\d+)/\\d+${E}`
+);
+// `opacity-NN` (NN < 75) at rest on a line that also sets a text colour dims
+// readable text: #3a3a3a at 70 % is 4,33:1 on sand, at 60 % 3,35:1. A state
+// (disabled, dragging, loading, rendering, hover reveal) is not a resting
+// colour and is exempt; so is a line without a text colour (decorative icon,
+// image fade), which a class scan cannot judge.
+const DIM_TEXT_FAIL = new RegExp(`${B}${OPACITY_VARIANT}opacity-([1-6]\\d|7[0-4])${E}`);
+const HAS_TEXT_COLOR = new RegExp(
+  `${B}text-(foreground|foreground-muted|muted-foreground|grey-\\d+|primary(-\\d+)?|secondary(-\\d+)?)${E}`
+);
+const DIM_STATE =
+  /disabled|isDragging|isDisabled|loading|Loading|isRendering|isExporting|generating|isLocked|animate-|(group-)?hover:opacity|focus(-within|-visible)?:opacity|aria-|data-\[/;
 const DARK_FAIL = new RegExp(
   `${B}text-(grey-(600|700|800)|primary-(600|700|800)|secondary-(600|700))${E}`
 );
@@ -80,7 +99,13 @@ function hitsOf(path) {
   const hits = [];
   lines.forEach((line, i) => {
     if (/contrast-ok:/.test(line) || /contrast-ok:/.test(lines[i - 1] ?? '')) return;
-    if (LIGHT_FAIL.test(line) || OPACITY_FAIL.test(line)) hits.push({ line: i + 1, mode: 'hell' });
+    if (LIGHT_FAIL.test(line) ||
+      OPACITY_FAIL.test(line) ||
+      (ALPHA_TEXT_FAIL.test(line) && !DISABLED_LINE.test(line))) {
+      hits.push({ line: i + 1, mode: 'hell' });
+    } else if (DIM_TEXT_FAIL.test(line) && HAS_TEXT_COLOR.test(line) && !DIM_STATE.test(line)) {
+      hits.push({ line: i + 1, mode: 'hell' });
+    }
     const fixedLight = FIXED_LIGHT_BG.test(line) && !/dark:bg-/.test(line);
     if (DARK_FAIL.test(line) && !HAS_DARK_TEXT.test(line) && !fixedLight) {
       hits.push({ line: i + 1, mode: 'dunkel' });

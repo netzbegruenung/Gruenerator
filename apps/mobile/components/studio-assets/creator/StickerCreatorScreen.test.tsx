@@ -6,7 +6,6 @@ import { type StudioAssetItem } from '@gruenerator/contracts';
 import { profilbildAssetParams } from '@gruenerator/shared/stickers';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { type ReactNode } from 'react';
 
 import { uploadStudioAssetImage } from './uploadSticker';
 import { renderBadge, writeStickerPng } from './stickerRender';
@@ -57,9 +56,6 @@ jest.mock('../../../services/imageEditMobile', () => ({
 jest.mock('../../../services/backgroundRemoval', () => ({
   CutoutError: class extends Error {},
   cutoutFromRef: jest.fn(),
-}));
-jest.mock('react-native-keyboard-controller', () => ({
-  KeyboardAvoidingView: ({ children }: { children: ReactNode }) => children,
 }));
 
 const mockUpload = uploadStudioAssetImage as jest.MockedFunction<typeof uploadStudioAssetImage>;
