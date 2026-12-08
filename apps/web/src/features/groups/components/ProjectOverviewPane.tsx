@@ -1,7 +1,11 @@
 import { GROUP_PIN_LIMIT } from '@gruenerator/contracts';
 import { isPinned, type GroupFeedItem } from '@gruenerator/shared/groups';
+import { cn } from '@gruenerator/ui';
 import { type ReactNode } from 'react';
 import { PiCaretRight } from 'react-icons/pi';
+import { Link } from 'react-router-dom';
+
+import { feedItemHref } from '../config/groupFeedPresentation';
 
 import { ContentTile } from './ProjectContentsPane';
 import { PROJECT_TAB_LABELS, type ProjectTab } from './projectView';
@@ -17,6 +21,8 @@ interface ProjectOverviewPaneProps {
   items: GroupFeedItem[];
   canGo: (tab: ProjectTab) => boolean;
   onGo: (tab: ProjectTab) => void;
+  /** Öffnet einen Beitrag aufgeklappt im Austausch. */
+  onOpenPost: (shareId: string) => void;
 }
 
 const time = (iso: string | null) => (iso ? Date.parse(iso) || 0 : 0);
@@ -31,6 +37,7 @@ export function ProjectOverviewPane({
   items,
   canGo,
   onGo,
+  onOpenPost,
 }: ProjectOverviewPaneProps) {
   const pinned = items.filter(isPinned).slice(0, GROUP_PIN_LIMIT);
   const recent = [...items]
@@ -48,7 +55,7 @@ export function ProjectOverviewPane({
           <h2 id="projekt-angeheftet" className="m-0 text-[15px] font-semibold">
             Angeheftet
           </h2>
-          <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5 p-0">
+          <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-md p-0">
             {pinned.map((item) => (
               <li key={item.key}>
                 <ContentTile item={item} />
@@ -62,21 +69,56 @@ export function ProjectOverviewPane({
           <h2 id="projekt-zuletzt" className="m-0 text-[15px] font-semibold">
             Zuletzt im Projekt
           </h2>
-          <ul className="m-0 flex list-none flex-col gap-[9px] p-0">
+          <ul className="m-0 flex list-none flex-col gap-md p-0">
             {recent.map((item) => {
               const tab = tabOf(item);
-              const go = canGo(tab);
-              const row = (
-                <>
+              const href = feedItemHref(item);
+              const shareId = item.kind === 'post' ? (item.share?.shareId ?? null) : null;
+              const title = (
+                <span className="block truncate text-[15px] font-semibold text-foreground">
+                  {item.sharedByName ? `${item.sharedByName}: ` : ''}
+                  {item.title}
+                </span>
+              );
+              // Die ganze Zeile öffnet das Element (Beitrag: aufgeklappt im
+              // Austausch); der Reitername darunter führt in den Reiter.
+              const open =
+                'text-inherit no-underline after:absolute after:inset-0 after:content-[""]';
+              return (
+                <li
+                  key={item.key}
+                  className={cn(
+                    'relative flex items-center gap-3 rounded-[20px] bg-card px-4 py-3 shadow-sm',
+                    (href || shareId) && 'hover:bg-background-alt'
+                  )}
+                >
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-semibold text-foreground">
-                      {item.sharedByName ? `${item.sharedByName}: ` : ''}
-                      {item.title}
-                    </span>
-                    {go && (
-                      <span className="text-[13.5px] text-muted-foreground">
+                    {href ? (
+                      <Link to={href} className={open}>
+                        {title}
+                      </Link>
+                    ) : shareId ? (
+                      <button
+                        type="button"
+                        onClick={() => onOpenPost(shareId)}
+                        className={cn(
+                          open,
+                          'block w-full cursor-pointer border-none bg-transparent p-0 text-left font-[inherit]'
+                        )}
+                      >
+                        {title}
+                      </button>
+                    ) : (
+                      title
+                    )}
+                    {canGo(tab) && (
+                      <button
+                        type="button"
+                        onClick={() => onGo(tab)}
+                        className="relative z-[1] cursor-pointer border-none bg-transparent p-0 font-[inherit] text-[13.5px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                      >
                         {PROJECT_TAB_LABELS[tab]}
-                      </span>
+                      </button>
                     )}
                   </span>
                   {item.sharedAt ? (
@@ -84,23 +126,8 @@ export function ProjectOverviewPane({
                       {formatRelativeDate(item.sharedAt)}
                     </span>
                   ) : null}
-                  {go && <PiCaretRight aria-hidden className="size-4 shrink-0 text-grey-500" />}
-                </>
-              );
-              const box =
-                'flex w-full items-center gap-2.5 rounded-[14px] bg-card px-3.5 py-2.5 text-left shadow-[0_2px_8px_rgba(0,0,0,0.05)]';
-              return (
-                <li key={item.key}>
-                  {go ? (
-                    <button
-                      type="button"
-                      onClick={() => onGo(tab)}
-                      className={`${box} cursor-pointer border-none font-[inherit] hover:bg-background-alt`}
-                    >
-                      {row}
-                    </button>
-                  ) : (
-                    <div className={box}>{row}</div>
+                  {(href || shareId) && (
+                    <PiCaretRight aria-hidden className="size-4 shrink-0 text-grey-500" />
                   )}
                 </li>
               );

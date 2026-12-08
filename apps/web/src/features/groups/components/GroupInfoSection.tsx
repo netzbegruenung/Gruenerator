@@ -472,6 +472,15 @@ const GroupInfoSection = memo(
       },
       [selectTab]
     );
+    // Ein Beitrag öffnet sich aufgeklappt im Austausch; dorthin scrollt der Reiter selbst.
+    const openPost = useCallback(
+      (shareId: string) =>
+        updateParams((next) => {
+          next.set('ansicht', 'austausch');
+          next.set('beitrag', shareId);
+        }),
+      [updateParams]
+    );
 
     // ── Lesestand ───────────────────────────────────────────────────────
     // „Neu seit …“ rechnet mit dem Stand beim Öffnen; gesetzt wird der neue
@@ -1102,6 +1111,7 @@ const GroupInfoSection = memo(
                 items={feedItems}
                 canGo={canGo}
                 onGo={goToTab}
+                onOpenPost={openPost}
               />
             )
           }
