@@ -18,7 +18,7 @@ import path from 'node:path';
 
 import express from 'express';
 import sharp from 'sharp';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const cacheDir = path.join(os.tmpdir(), `share-preview-cache-${process.pid}`);
 const envMock = {
@@ -59,7 +59,7 @@ vi.mock('./shareServices.js', () => ({
 
 // The `studio_assets` rows moderation removed, by `media_id`.
 const removedMedia = new Set<string>();
-const dbQuery = vi.fn((_sql: string, params: unknown[]) =>
+const dbQuery = vi.fn((_sql: string, params: unknown[]): Promise<unknown[]> =>
   Promise.resolve(removedMedia.has(params[0] as string) ? [{ removed: true }] : [])
 );
 vi.mock('../../database/services/PostgresService.js', () => ({
@@ -145,6 +145,39 @@ beforeEach(() => {
 function get(p: string, init?: RequestInit): Promise<Response> {
   return fetch(`${baseUrl}${p}`, init);
 }
+
+describe('GET /:shareToken (info) captions', () => {
+  afterEach(() => {
+    dbQuery.mockImplementation((_sql: string, params: unknown[]) =>
+      Promise.resolve(removedMedia.has(params[0] as string) ? [{ removed: true }] : [])
+    );
+  });
+  const videoShare = (overrides: Record<string, unknown> = {}) =>
+    imageShare({ media_type: 'video', file_path: 'video', project_id: 'p1', ...overrides });
+
+  it('carries the transcript of the project a video was made from', async () => {
+    getShareByToken.mockResolvedValue(videoShare());
+    dbQuery.mockImplementation((sql: string) =>
+      Promise.resolve(
+        sql.includes('subtitler_projects')
+          ? [{ subtitles: '[{"startTime":0,"endTime":1.5,"text":"Hallo"}]' }]
+          : []
+      )
+    );
+    const body = (await (await get('/api/share/abc123')).json()) as {
+      share: { captions: unknown };
+    };
+    expect(body.share.captions).toEqual([{ startTime: 0, endTime: 1.5, text: 'Hallo' }]);
+  });
+
+  it('sends null, not an empty list, for a video without a transcript', async () => {
+    getShareByToken.mockResolvedValue(videoShare({ project_id: null }));
+    const body = (await (await get('/api/share/abc123')).json()) as {
+      share: { captions: unknown };
+    };
+    expect(body.share.captions).toBeNull();
+  });
+});
 
 describe('GET /:shareToken/stream', () => {
   beforeEach(() => {
