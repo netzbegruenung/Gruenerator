@@ -288,7 +288,7 @@ export const guardedLookup: LookupFunction = (hostname, options, callback) => {
   });
 };
 
-const guardedDispatcher = new Agent({ connect: { lookup: guardedLookup } });
+export const guardedDispatcher = new Agent({ connect: { lookup: guardedLookup } });
 
 /**
  * True when `error` is a refusal of this module — a URL or redirect hop that
