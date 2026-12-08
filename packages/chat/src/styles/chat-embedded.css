@@ -577,11 +577,10 @@
   --bloom-t: #cfe8c4;
   --bloom-k: #8abd24;
 }
-.sharepic-bloom svg {
-  transition: opacity 0.5s ease;
-}
-.sharepic-bloom svg.sharepic-bloom-out {
-  opacity: 0;
+.sharepic-bloom .bloom-flower {
+  animation-name: bloom-wilt;
+  animation-timing-function: ease-in;
+  animation-fill-mode: forwards;
 }
 .sharepic-bloom .bloom-stroke {
   fill: none;
@@ -609,12 +608,20 @@
     stroke-dashoffset: 0;
   }
 }
+@keyframes bloom-wilt {
+  to {
+    opacity: 0;
+  }
+}
 @keyframes bloom-tint {
   to {
     opacity: 0.14;
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .sharepic-bloom .bloom-flower {
+    animation: none;
+  }
   .sharepic-bloom .bloom-stroke {
     animation: none;
     stroke-dashoffset: 0;
