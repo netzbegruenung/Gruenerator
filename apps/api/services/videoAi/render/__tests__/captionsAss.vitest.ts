@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -139,7 +140,8 @@ describe('events', () => {
 });
 
 describe('libass', () => {
-  it('accepts the file (render a frame with ffmpeg)', async () => {
+  // CI installs with --ignore-scripts, so ffmpeg-static may be missing there.
+  it.skipIf(!existsSync(ffmpegPath))('accepts the file (render a frame with ffmpeg)', async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), 'captions-ass-'));
     try {
       const fontsDir = captionFontsDir();
