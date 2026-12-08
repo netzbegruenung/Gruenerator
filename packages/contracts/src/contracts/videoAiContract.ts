@@ -15,6 +15,7 @@ import {
   createVideoAiProjectBodySchema,
   createVideoAiProjectResponseSchema,
   cutVideoAiHighlightResponseSchema,
+  dismissVideoAiHighlightBodySchema,
   videoAiErrorSchema,
   createVideoAiRenderBodySchema,
   videoAiRenderDtoSchema,
@@ -99,6 +100,18 @@ export const videoAiContract = c.router(
         503: videoAiErrorSchema,
       },
       summary: 'Cut a highlight proposal into a KI-Schnitt project',
+    },
+    /** "Verwerfen" on a highlight card, and its undo. Free, no model. */
+    dismissHighlight: {
+      method: 'POST',
+      path: '/api/video-ai/projects/:id/highlights/:highlightId/dismiss',
+      pathParams: z.object({ id: z.string().guid(), highlightId: z.string().min(1).max(40) }),
+      body: dismissVideoAiHighlightBodySchema,
+      responses: {
+        200: z.object({ success: z.literal(true) }),
+        404: videoAiErrorSchema,
+      },
+      summary: 'Hide or show a highlight proposal',
     },
     /** Direct changes from the preview; free, no model. Creates a new version. */
     applyOps: {

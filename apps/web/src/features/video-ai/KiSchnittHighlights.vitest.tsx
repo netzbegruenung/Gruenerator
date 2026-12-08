@@ -116,6 +116,16 @@ describe('KiSchnittHighlights', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('shows a still frame from the API on each card', async () => {
+    const { container } = render();
+    await screen.findByRole('heading', { level: 3, name: 'Der Radweg kommt' });
+    const srcs = Array.from(container.querySelectorAll('img')).map((i) => i.getAttribute('src'));
+    expect(srcs.some((s) => s?.endsWith(`/video-ai/projects/${ID(1)}/highlights/h1/still`))).toBe(
+      true
+    );
+    expect(srcs).toHaveLength(3);
+  });
+
   it('cuts a proposal through the endpoint and opens the child project', async () => {
     const cut: string[] = [];
     server.use(
@@ -159,9 +169,63 @@ describe('KiSchnittHighlights', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Es läuft schon ein KI-Schnitt.'));
   });
 
-  it('hides a discarded card locally', async () => {
-    const { user } = render();
+  it('shows no cut and design steps while the search runs', async () => {
+    server.use(
+      http.get('http://localhost/api/video-ai/projects/:ref', () =>
+        HttpResponse.json({ ...project, status: 'analyzing', highlights: null })
+      )
+    );
+    renderWithProviders(
+      <Routes>
+        <Route path="/studio/ki-schnitt/:slug" element={<KiSchnittProjectPage />} />
+      </Routes>,
+      { route: '/studio/ki-schnitt/hl1234' }
+    );
+    await screen.findByRole('button', { name: 'Abbrechen' });
+    expect(screen.queryByText('Gestalten')).toBeNull();
+  });
+
+  it('stores a dismiss, keeps it after the refetch and takes it back', async () => {
+    vi.mocked(toast.success).mockClear();
+    let stored = project;
+    const sent: unknown[] = [];
+    server.use(
+      http.post(
+        'http://localhost/api/video-ai/projects/:id/highlights/:highlightId/dismiss',
+        async ({ params, request }) => {
+          const body = (await request.json()) as { dismissed: boolean };
+          sent.push([params.highlightId, body.dismissed]);
+          stored = {
+            ...stored,
+            highlights: stored.highlights!.map((h) =>
+              h.id === params.highlightId ? { ...h, dismissed: body.dismissed } : h
+            ),
+          };
+          return HttpResponse.json({ success: true });
+        }
+      ),
+      http.get('http://localhost/api/video-ai/projects/:ref', () => HttpResponse.json(stored))
+    );
+    const { user } = renderWithProviders(
+      <Routes>
+        <Route path="/studio/ki-schnitt/:slug" element={<KiSchnittProjectPage />} />
+      </Routes>,
+      { route: '/studio/ki-schnitt/hl1234' }
+    );
     await user.click(await screen.findByRole('button', { name: '„Der Radweg kommt“ verwerfen' }));
     expect(screen.queryByRole('heading', { name: 'Der Radweg kommt' })).toBeNull();
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(screen.queryByRole('heading', { name: 'Der Radweg kommt' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Verworfene zeigen (1)' }));
+    await user.click(screen.getByRole('button', { name: '„Der Radweg kommt“ zurückholen' }));
+    await waitFor(() =>
+      expect(sent).toEqual([
+        ['h1', true],
+        ['h1', false],
+      ])
+    );
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Verworfene/ })).toBeNull());
+    expect(screen.getByRole('heading', { name: 'Der Radweg kommt' })).toBeInTheDocument();
   });
 });

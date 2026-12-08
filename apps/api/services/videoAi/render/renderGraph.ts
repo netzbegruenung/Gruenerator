@@ -255,7 +255,7 @@ function joinCrop(a: VideoAiCrop | undefined, b: VideoAiCrop | undefined, at: nu
  * no fade and no second seek where the cut keeps two neighbouring sentences
  * together. Every piece used to be its own input, so a sentence boundary
  * sounded and looked like a cut (a talk-show draft had 12 seams for 4 real cuts).
- * Merged only with the same framing and zoom and compatible crop tracks.
+ * Merged with compatible crop tracks; without a track, only with the same framing and zoom.
  */
 export function mergeContiguousPieces(pieces: readonly Piece[], segments: Segments): Piece[] {
   const out: Piece[] = [];
@@ -266,11 +266,17 @@ export function mergeContiguousPieces(pieces: readonly Piece[], segments: Segmen
       const sa = segments[prev.segmentIndex];
       const sb = segments[piece.segmentIndex];
       const joined = joinCrop(prev.crop, piece.crop, piece.outStart);
+      // With a track (or fit) the picture comes from the track and the labels are
+      // not drawn (frameChains); comparing them kept invisible seams.
+      const labelsMatch =
+        joined.ok && joined.crop !== undefined
+          ? true
+          : (sa?.framing ?? null) === (sb?.framing ?? null) &&
+            (sa?.zoom ?? null) === (sb?.zoom ?? null);
       if (
         Math.abs(piece.sourceStart - prev.sourceEnd) <= CONTIGUOUS_EPS &&
         Math.abs(piece.outStart - prevOutEnd) <= CONTIGUOUS_EPS &&
-        (sa?.framing ?? null) === (sb?.framing ?? null) &&
-        (sa?.zoom ?? null) === (sb?.zoom ?? null) &&
+        labelsMatch &&
         joined.ok
       ) {
         out[out.length - 1] = { ...prev, sourceEnd: piece.sourceEnd, crop: joined.crop };

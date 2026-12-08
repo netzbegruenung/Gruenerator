@@ -13,7 +13,7 @@ import { z } from 'zod';
 
 import { aiObject } from '../ai/generate.js';
 
-import { type ContactSheet } from './contactSheet.js';
+import { CELLS_PER_SHEET, type ContactSheet } from './contactSheet.js';
 
 export const frameCellSchema = z.object({
   position: z.enum(['links', 'mitte', 'rechts', 'keine']),
@@ -26,32 +26,41 @@ const answerSchema = z.object({ zellen: z.array(frameCellSchema) });
 
 const CONCURRENCY = 3;
 
-export const FRAME_TOOL_SCHEMA = {
-  type: 'object',
-  properties: {
-    zellen: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          position: { type: 'string', enum: ['links', 'mitte', 'rechts', 'keine'] },
-          text_im_bild: { type: 'string', description: 'Wörtlich, leer wenn keiner' },
-          beschreibung: { type: 'string', description: 'Höchstens 15 Wörter' },
+/** `count` pins the array length, so a model that honours the schema cannot miscount. */
+export function frameToolSchema(count: number) {
+  return {
+    type: 'object',
+    properties: {
+      zellen: {
+        type: 'array',
+        minItems: count,
+        maxItems: count,
+        items: {
+          type: 'object',
+          properties: {
+            position: { type: 'string', enum: ['links', 'mitte', 'rechts', 'keine'] },
+            text_im_bild: { type: 'string', description: 'Wörtlich, leer wenn keiner' },
+            beschreibung: { type: 'string', description: 'Höchstens 15 Wörter' },
+          },
+          // Without this the Cortecs fallback drops position and text_im_bild.
+          required: ['position', 'text_im_bild', 'beschreibung'],
         },
-        // Without this the Cortecs fallback drops position and text_im_bild.
-        required: ['position', 'text_im_bild', 'beschreibung'],
       },
     },
-  },
-  required: ['zellen'],
-};
+    required: ['zellen'],
+  };
+}
 
 function prompt(times: readonly number[]): string {
   return (
     `Das Bild ist ein Kontaktbogen: ${times.length} Standbilder aus EINEM Video im 3×3-Raster, ` +
     'zeilenweise von links oben nach rechts unten gelesen.\n' +
     `Zeitpunkte der Zellen in Sekunden, in derselben Reihenfolge: ${times.join(', ')}.\n` +
-    'Beschreibe JEDE Zelle, genau eine Zelle pro Eintrag. "position" ist die horizontale Lage ' +
+    `Beschreibe genau ${times.length} Zellen, eine pro Eintrag, in dieser Reihenfolge` +
+    (times.length < CELLS_PER_SHEET
+      ? '; die Rasterplätze danach sind leer und werden nicht beschrieben'
+      : '') +
+    '. "position" ist die horizontale Lage ' +
     'der Hauptperson im Bild (wichtig für einen schmaleren Bildausschnitt); "keine", wenn ' +
     'niemand zu sehen ist.'
   );
@@ -74,7 +83,7 @@ async function describeSheet(sheet: ContactSheet): Promise<FrameCell[]> {
     ],
     toolName: 'zellen_beschreiben',
     toolDescription: 'Beschreibt jede Zelle des Kontaktbogens.',
-    schema: FRAME_TOOL_SCHEMA,
+    schema: frameToolSchema(sheet.times.length),
     temperature: 0.2,
     timeoutMs: 60_000,
     label: 'video_ai_frames',

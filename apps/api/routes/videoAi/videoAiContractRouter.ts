@@ -17,6 +17,11 @@ import { probeVideoMetadata } from '../../services/subtitler/videoMetadata.js';
 import { getTreeBudget } from '../../services/trees/index.js';
 import { completeBrief, reserveVideoAiTrees } from '../../services/videoAi/defaults.js';
 import { cutHighlight } from '../../services/videoAi/highlights/cutHighlight.js';
+import { dismissHighlight } from '../../services/videoAi/highlights/dismissHighlight.js';
+import {
+  extractStill,
+  resolveStillSource,
+} from '../../services/videoAi/highlights/highlightStill.js';
 import { checkMaterial } from '../../services/videoAi/material.js';
 import { applyDirectOps, reviseProject } from '../../services/videoAi/projectEditing.js';
 import {
@@ -41,7 +46,7 @@ import { logContractValidationError } from '../../utils/contractValidationLogger
 import { createLogger } from '../../utils/logger.js';
 
 import type { UserProfile } from '../../services/user/types.js';
-import type { Application, Request } from 'express';
+import type { Application, Request, Response } from 'express';
 
 const log = createLogger('videoAiContract');
 const s = initServer();
@@ -168,6 +173,11 @@ export const videoAiContractRouter = s.router(videoAiContract, {
       : { status: result.status, body: { error: result.error } };
   },
 
+  dismissHighlight: async ({ req, params, body }) =>
+    (await dismissHighlight(getUser(req).id, params.id, params.highlightId, body.dismissed))
+      ? { status: 200 as const, body: { success: true as const } }
+      : { status: 404 as const, body: { error: 'Vorschlag nicht gefunden.' } },
+
   applyOps: async ({ req, params, body }) => {
     const result = await applyDirectOps(params.id, getUser(req).id, body);
     return result.ok
@@ -252,7 +262,34 @@ export const videoAiContractRouter = s.router(videoAiContract, {
   },
 });
 
+/**
+ * A still frame of one highlight proposal. Plain route, not in the contract:
+ * the answer is an image for an <img>, not JSON. requireAuth sits at the prefix.
+ */
+async function sendHighlightStill(req: Request, res: Response): Promise<void> {
+  const { id, highlightId } = req.params as { id: string; highlightId: string };
+  try {
+    const row = await loadOwnProjectRow(id, getUser(req).id);
+    const source = row ? resolveStillSource(row, highlightId) : null;
+    if (!source) {
+      res.status(404).json({ error: 'Vorschlag nicht gefunden.' });
+      return;
+    }
+    const jpeg = await extractStill(source.path, source.seconds, source.centerX);
+    // A proposal's range never changes, so the frame does not either.
+    res.setHeader('Content-Type', 'image/jpeg');
+    res.setHeader('Cache-Control', 'private, max-age=86400');
+    res.send(jpeg);
+  } catch (error) {
+    log.error('highlight still failed', error);
+    if (!res.headersSent) res.status(500).json({ error: 'Vorschaubild nicht verfügbar.' });
+  }
+}
+
 export function mountVideoAiContractRouter(app: Application): void {
+  app.get('/api/video-ai/projects/:id/highlights/:highlightId/still', (req, res) => {
+    void sendHighlightStill(req, res);
+  });
   createExpressEndpoints(videoAiContract, videoAiContractRouter, app, {
     requestValidationErrorHandler: logContractValidationError(log, 'videoAiContract'),
   });

@@ -444,9 +444,13 @@ export const videoAiHighlightSchema = z
     source: videoAiHighlightSourceSchema,
     /** Set once the person cut this proposal; choosing it again opens that project. */
     childProjectId: z.string().guid().nullable(),
+    /** "Verwerfen": hidden on the grid, can be shown again. Missing in rows before 12/2026. */
+    dismissed: z.boolean().default(false),
   })
   .refine((h) => h.start < h.end, { message: 'Der Anfang liegt nicht vor dem Ende.' });
 export type VideoAiHighlight = z.infer<typeof videoAiHighlightSchema>;
+
+export const dismissVideoAiHighlightBodySchema = z.object({ dismissed: z.boolean() });
 
 export const cutVideoAiHighlightResponseSchema = z.object({
   projectId: z.string().guid(),

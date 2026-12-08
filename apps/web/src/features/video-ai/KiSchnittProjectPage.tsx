@@ -205,7 +205,8 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
       <div className="mt-lg rounded-xl border border-grey-200 p-lg text-center dark:border-grey-700">
         <Loader2 className="mx-auto h-8 w-8 animate-spin text-grey-500" aria-hidden />
         <p className="mt-sm font-medium">{STATUS_LABEL[project.status]} …</p>
-        <Steps status={project.status} />
+        {/* A highlights search stays at `analyzing` until its proposals are ready. */}
+        {project.brief.mode !== 'highlights' && <Steps status={project.status} />}
         <p className="mt-xs text-sm text-grey-500">
           Das dauert ein paar Minuten. Du kannst die Seite schließen; du bekommst eine
           Benachrichtigung.

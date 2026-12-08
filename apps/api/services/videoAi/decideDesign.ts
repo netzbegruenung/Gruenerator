@@ -68,20 +68,42 @@ export interface DesignInput {
 
 export const MAX_TITLES = 2;
 
-/** Punch-in on every second jump cut (same clip back to back), dynamic style only. */
+/**
+ * Dynamic style: the zoom flips at every jump cut, a cut inside one clip that
+ * skips material. A sentence that continues the previous one keeps its zoom;
+ * flipping there (as before 12/2026) zoomed on every sentence and made a
+ * 39 s cut look like 8 cuts. A change of clip starts at normal again.
+ */
 export function segmentsFor(
   unitIds: readonly string[],
   units: ReadonlyMap<string, TranscriptUnit>,
   framing: ReadonlyMap<string, VideoAiFraming | null>,
   style: VideoAiStyle
 ): VideoAiSegment[] {
+  const order = sourceOrder(units);
   let punched = false;
   return unitIds.map((unitId, i) => {
-    const clip = units.get(unitId)?.clipId;
-    const jumpCut = i > 0 && clip !== undefined && clip === units.get(unitIds[i - 1])?.clipId;
-    punched = style === 'talking-head-dynamisch' && jumpCut ? !punched : false;
+    const unit = units.get(unitId);
+    const prevId = i > 0 ? unitIds[i - 1] : null;
+    const prev = prevId === null ? undefined : units.get(prevId);
+    const sameClip = unit !== undefined && prev !== undefined && unit.clipId === prev.clipId;
+    const continues =
+      sameClip && prevId !== null && order.get(unitId) === (order.get(prevId) ?? -2) + 1;
+    if (style !== 'talking-head-dynamisch' || !sameClip) punched = false;
+    else if (!continues) punched = !punched;
     return { unitId, framing: framing.get(unitId) ?? null, zoom: punched ? 'nah' : 'normal' };
   });
+}
+
+/** Position of each unit in its clip's spoken order. */
+function sourceOrder(units: ReadonlyMap<string, TranscriptUnit>): Map<string, number> {
+  const byClip = new Map<string, TranscriptUnit[]>();
+  for (const u of units.values()) byClip.set(u.clipId, [...(byClip.get(u.clipId) ?? []), u]);
+  const order = new Map<string, number>();
+  for (const list of byClip.values()) {
+    [...list].sort((a, b) => a.start - b.start).forEach((u, i) => order.set(u.id, i));
+  }
+  return order;
 }
 
 /**
