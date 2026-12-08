@@ -53,6 +53,8 @@ export {
   useRegenerateJoinToken,
   useLeaveGroup,
   useSetGroupEmailNotifications,
+  useMarkGroupSeen,
+  useSetGroupViewPrefs,
   useSetGroupInstructions,
   useUpdateGroupInfo,
   useUpdateGroupLink,
@@ -82,7 +84,12 @@ export { landesverbandOptions, type LandesverbandOption } from './landesverbandO
 
 export {
   GROUP_FEED_KINDS,
+  SLIDE_DECK_FORMAT,
   austauschItems,
+  feedItemDisplayKind,
+  isSlideDeck,
+  projectAreaOf,
+  type ProjectArea,
   hasAustauschContent,
   fileExtensionLabel,
   filterGroupFeed,

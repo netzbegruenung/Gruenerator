@@ -73,7 +73,7 @@ describe('ProjectMemoryCard', () => {
     );
     renderWithProviders(<ProjectMemoryCard groupId={G1} />);
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Hinzufügen' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Erinnerung hinzufügen' }));
     await userEvent.type(
       screen.getByLabelText('Neue Erinnerung für dieses Projekt'),
       'Immer mit #KVKöln.'

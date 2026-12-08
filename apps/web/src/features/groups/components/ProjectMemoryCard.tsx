@@ -11,6 +11,8 @@ import { Plus, RefreshCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { PiBrain } from 'react-icons/pi';
 
+import { PROJECT_CARD_ACTION, ProjectCardHeader } from './ProjectCardHeader';
+
 import SegmentedControl from '@/features/settings/components/SegmentedControl';
 import {
   fetchMemories,
@@ -77,24 +79,24 @@ export function ProjectMemoryCard({ groupId }: ProjectMemoryCardProps) {
       aria-labelledby="projekt-gedaechtnis-titel"
       className="flex flex-col gap-xs rounded-[20px] bg-card px-md py-sm shadow-sm"
     >
-      <div className="flex items-center gap-sm">
-        <PiBrain aria-hidden className="size-5 shrink-0 text-primary-600 dark:text-primary-400" />
-        <h2 id="projekt-gedaechtnis-titel" className="m-0 min-w-0 flex-1 text-[15px] font-semibold">
-          Gedächtnis
-        </h2>
-        <button
-          type="button"
-          aria-expanded={showAddForm}
-          onClick={() => setShowAddForm(!showAddForm)}
-          disabled={full}
-          className="inline-flex shrink-0 cursor-pointer items-center rounded-md border-none bg-transparent px-2 py-1 font-[inherit] text-sm font-medium text-primary-600 hover:bg-muted disabled:cursor-default disabled:opacity-60 dark:text-primary-400"
-        >
-          Hinzufügen
-        </button>
-      </div>
-      <p className="m-0 text-sm text-muted-foreground">
-        Nur für dich und nur in Chats dieses Projekts.
-      </p>
+      <ProjectCardHeader
+        icon={PiBrain}
+        title="Gedächtnis"
+        titleId="projekt-gedaechtnis-titel"
+        badge="Nur für dich"
+        actions={
+          <button
+            type="button"
+            aria-label="Erinnerung hinzufügen"
+            aria-expanded={showAddForm}
+            onClick={() => setShowAddForm(!showAddForm)}
+            disabled={full}
+            className={PROJECT_CARD_ACTION}
+          >
+            Hinzufügen
+          </button>
+        }
+      />
 
       {showAddForm && (
         <div className="flex flex-col gap-sm py-2">
@@ -136,11 +138,11 @@ export function ProjectMemoryCard({ groupId }: ProjectMemoryCardProps) {
         </div>
       )}
 
-      {!isLoading && (
+      {!isLoading && projectMemories.length > 0 && (
         <MemoryList
           memories={projectMemories}
           queryKey={queryKey}
-          empty='Noch nichts. Sag im Projekt-Chat „merk dir …" — oder trag hier etwas ein.'
+          empty="Sag im Chat „merk dir …“."
         />
       )}
     </section>

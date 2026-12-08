@@ -26,7 +26,7 @@ import { isInstanceAdmin } from '../../utils/adminAuthz.js';
 import { getReactionSummaries } from '../entityReactions/EntityReactionsService.js';
 
 import { notifyGroupActivity } from './groupActivityNotifications.js';
-import { ARCHIVED_PROJECT_READ_ONLY } from './groupMembership.js';
+import { ARCHIVED_PROJECT_READ_ONLY, AUSTAUSCH_OFF_MESSAGE } from './groupMembership.js';
 
 import type { PostgresService } from '../../database/services/PostgresService.js';
 
@@ -56,6 +56,10 @@ export interface Viewer {
   canShare: boolean;
   /** Archived: readable, but no posts, comments or shares. */
   isArchived: boolean;
+  /** The project limits sharing and posting to admins (`share_policy = 'admins'`). */
+  sharingAdminsOnly: boolean;
+  /** `false`: the project switched the Austausch (posts) off. */
+  austauschEnabled: boolean;
 }
 
 export async function getViewer(
@@ -77,7 +81,7 @@ export async function findViewer(
   checkInstanceAdmin: (userId: string) => Promise<boolean> = isInstanceAdmin
 ): Promise<Viewer | null> {
   const row = (await postgres.queryOne(
-    `SELECT gm.role, g.created_by, g.is_system, g.archived_at
+    `SELECT gm.role, g.created_by, g.is_system, g.archived_at, g.share_policy, g.austausch_enabled
        FROM group_memberships gm
        JOIN groups g ON g.id = gm.group_id
       WHERE gm.group_id = $1 AND gm.user_id = $2 AND g.deleted_at IS NULL`,
@@ -88,17 +92,23 @@ export async function findViewer(
     created_by: string | null;
     is_system: boolean | null;
     archived_at?: string | Date | null;
+    share_policy?: 'members' | 'admins' | null;
+    austausch_enabled?: boolean | null;
   } | null;
   if (!row) return null;
   const isAdmin = row.is_system
     ? await checkInstanceAdmin(userId)
     : row.role === 'admin' || row.created_by === userId;
+  const sharingAdminsOnly = row.share_policy === 'admins' && !isAdmin;
   return {
     isAdmin,
-    // Same rule as `assertCanShareToGroup`: in the system group only admins post.
-    canShare: (!row.is_system || isAdmin) && row.archived_at == null,
+    // Same rule as `assertCanShareToGroup`: in the system group, and in projects
+    // with `share_policy = 'admins'`, only admins post.
+    canShare: (!row.is_system || isAdmin) && !sharingAdminsOnly && row.archived_at == null,
     isSystem: !!row.is_system,
     isArchived: row.archived_at != null,
+    sharingAdminsOnly,
+    austauschEnabled: row.austausch_enabled !== false,
   };
 }
 
@@ -139,6 +149,10 @@ export async function updateGroupShare(
 
   if (pinned != null && !viewer.isAdmin) {
     return { status: 403, message: 'Nur Admins können Beiträge anheften.' };
+  }
+  // Austausch aus: nichts Neues schreiben — eine Notiz entfernen geht weiter.
+  if (note != null && note.trim() !== '' && !viewer.austauschEnabled) {
+    return { status: 403, message: AUSTAUSCH_OFF_MESSAGE };
   }
   if (note != null && !viewer.isAdmin && share.shared_by_user_id !== userId) {
     return { status: 403, message: 'Nur wer geteilt hat, kann die Notiz ändern.' };
@@ -244,6 +258,7 @@ export async function createShareComment(
   const { postgres } = deps;
   const viewer = await getViewer(postgres, groupId, userId, deps.isInstanceAdmin);
   if (viewer.isArchived) return { status: 403, message: ARCHIVED_PROJECT_READ_ONLY };
+  if (!viewer.austauschEnabled) return { status: 403, message: AUSTAUSCH_OFF_MESSAGE };
   const share = await getShare(postgres, groupId, shareId);
   if (!share) return SHARE_NOT_FOUND;
   if (!body) return { status: 400, message: 'Kommentar ist leer.' };
@@ -288,7 +303,8 @@ export async function createShareComment(
     body,
     isSystem: viewer.isSystem,
     // In der System-Gruppe erreicht @alle alle Nutzer*innen — nur für Instanz-Admins.
-    mayMentionAll: viewer.canShare,
+    // Unabhängig von der Teilen-Richtlinie: die betrifft Freigaben, nicht Kommentare.
+    mayMentionAll: !viewer.isSystem || viewer.isAdmin,
     actionUrl: `/projekte/${groupId}?beitrag=${shareId}`,
     metadata: { shareId },
     base: {

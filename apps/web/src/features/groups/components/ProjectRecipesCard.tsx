@@ -6,10 +6,11 @@ import {
 } from '@gruenerator/shared/agents';
 import { type GroupFeedItem } from '@gruenerator/shared/groups';
 import { lazy, Suspense, useState } from 'react';
-import { PiNotebook, PiPlus } from 'react-icons/pi';
+import { PiNotebook } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
-import { KnowledgeRow } from './ProjectKnowledgeList';
+import { KnowledgeRow } from './KnowledgeRow';
+import { PROJECT_CARD_ACTION, ProjectCardHeader } from './ProjectCardHeader';
 import { type ShareActions } from './shareActions';
 
 import { useAuthStore } from '@/stores/authStore';
@@ -64,37 +65,25 @@ export function ProjectRecipesCard({
     });
   const lvTitle = landesverband ? landesverbandTitle(landesverband) : null;
   return (
-    <section
-      aria-labelledby="projekt-rezepte-titel"
-      className="flex flex-col gap-xs rounded-[20px] bg-card px-md py-sm shadow-sm"
-    >
-      <div className="flex items-center gap-sm">
-        <PiNotebook
-          aria-hidden
-          className="size-5 shrink-0 text-primary-600 dark:text-primary-400"
-        />
-        <h2 id="projekt-rezepte-titel" className="m-0 min-w-0 flex-1 text-[15px] font-semibold">
-          Rezepte
-        </h2>
-        {canAdd && (
-          <button
-            type="button"
-            onClick={() => setDialog({ kind: 'create' })}
-            className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-primary-600 dark:text-primary-400 hover:bg-muted"
-          >
-            <PiPlus aria-hidden className="size-4" />
-            Rezept
-          </button>
-        )}
-      </div>
-      {items.length === 0 ? (
-        lvRecipes.length === 0 && (
-          <p className="m-0 text-sm text-muted-foreground">
-            Halte fest, wie Texte in diesem Projekt gelingen. Chats hier nutzen die Rezepte von
-            selbst.
-          </p>
-        )
-      ) : (
+    <section aria-labelledby="projekt-rezepte-titel" className="flex flex-col gap-xs px-md py-sm">
+      <ProjectCardHeader
+        icon={PiNotebook}
+        title="Rezepte"
+        titleId="projekt-rezepte-titel"
+        actions={
+          canAdd && (
+            <button
+              type="button"
+              aria-label="Rezept hinzufügen"
+              onClick={() => setDialog({ kind: 'create' })}
+              className={PROJECT_CARD_ACTION}
+            >
+              Hinzufügen
+            </button>
+          )
+        }
+      />
+      {items.length > 0 && (
         <ul className="m-0 flex list-none flex-col p-0">
           {items.map((item) => {
             // Ein geteiltes eigenes Rezept ist ein Verweis auf die Zeile der

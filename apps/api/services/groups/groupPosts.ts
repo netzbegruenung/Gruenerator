@@ -25,7 +25,11 @@ import { createLogger } from '../../utils/logger.js';
 
 import { notifyGroupActivity } from './groupActivityNotifications.js';
 import { getViewer, type FeedOutcome } from './groupFeed.js';
-import { ARCHIVED_PROJECT_READ_ONLY } from './groupMembership.js';
+import {
+  SHARE_ADMINS_ONLY_MESSAGE,
+  ARCHIVED_PROJECT_READ_ONLY,
+  AUSTAUSCH_OFF_MESSAGE,
+} from './groupMembership.js';
 
 import type { PostgresService } from '../../database/services/PostgresService.js';
 
@@ -92,6 +96,8 @@ export async function createGroupPost(
     const viewer = await getViewer(postgres, groupId, userId, deps.isInstanceAdmin);
     isSystem = viewer.isSystem;
     if (viewer.isArchived) return { status: 403, message: ARCHIVED_PROJECT_READ_ONLY };
+    if (!viewer.austauschEnabled) return { status: 403, message: AUSTAUSCH_OFF_MESSAGE };
+    if (viewer.sharingAdminsOnly) return { status: 403, message: SHARE_ADMINS_ONLY_MESSAGE };
     if (!viewer.canShare) {
       return { status: 403, message: 'In diesem Projekt können nur Admins Beiträge schreiben.' };
     }
