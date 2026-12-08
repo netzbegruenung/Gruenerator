@@ -46,6 +46,7 @@ import { ProjectTasksCard } from '../../../../components/projekte/ProjectTasksCa
 import { useProjekteTone } from '../../../../components/projekte/projekteTone';
 import { AustauschTab } from '../../../../components/projekte/tabs/AustauschTab';
 import { ChatsTab } from '../../../../components/projekte/tabs/ChatsTab';
+import { ContentsTab } from '../../../../components/projekte/tabs/ContentsTab';
 import { openGroupFeedItem, useBearerToken, useGroupFeed } from '../../../../hooks/useGroupContent';
 import { useGroupDetails, useGroupMembers } from '../../../../hooks/useGroups';
 import { useHiddenMemberIds } from '../../../../hooks/useHiddenMembers';
@@ -285,7 +286,7 @@ export default function ProjektDetailScreen() {
     />
   );
 
-  // Vorerst für Übersicht, Office und Studio gemeinsam; die Reiter bekommen eigene Inhalte.
+  // Vorerst für die Übersicht; sie bekommt ihre eigenen Inhalte (Task 6).
   const cardBlock = (
     <View style={styles.padded}>
       {!isSystem && id ? <ProjectInstructionsCard groupId={id} /> : null}
@@ -370,6 +371,20 @@ export default function ProjektDetailScreen() {
     );
   } else if (tab === 'chats') {
     tabContent = id ? <ChatsTab groupId={id} /> : null;
+  } else if (tab === 'office' || tab === 'studio') {
+    tabContent = feedQuery.isPending ? (
+      <View style={styles.padded}>
+        <SkeletonRows count={3} leading={44} />
+      </View>
+    ) : (
+      <ContentsTab
+        area={tab}
+        items={items}
+        onOpen={open}
+        shareActions={shareActions}
+        onDiscuss={onDiscuss}
+      />
+    );
   } else {
     tabContent = (
       <>
