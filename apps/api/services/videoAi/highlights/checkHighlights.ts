@@ -2,7 +2,7 @@
  * Pure checks between the model's highlight candidates and the stored highlights:
  * sentence boundaries, trailing questions, durations, duplicates, final selection.
  *
- * Rules ported from AutoClip (MIT licence, zhouxiaoka/autoclip):
+ * Rules ported from AutoClip (MIT licence, Copyright (c) 2024 AutoClip Team, zhouxiaoka/autoclip):
  * `backend/services/studio/boundaries.py` (end at a sentence end, a question in the last 20 s
  * without 12 s of answer is cut, start may move back 20 s, end forward 25 s) and
  * `backend/pipeline/quality.py` `profile_for` (duration profile by source length).
@@ -85,17 +85,22 @@ export function profileFor(totalSeconds: number): DurationProfile {
 
 // Speaker calls and presidium announcements. Kept deliberately small; they read what the
 // transcript says, so umlauts may appear as ae/oe/ue.
+// Anchored to the start of the unit (after an optional "Vielen Dank." prefix), so a speech
+// sentence that merely mentions "ich rufe Punkt 3 ... in Erinnerung" mid-unit is no boundary.
+const CHAIR_PREFIX = /^\s*(?:vielen dank[.,!]?\s+)?/i;
 const CHAIR_PATTERNS: readonly RegExp[] = [
-  /\bdas wort hat\b/i,
-  /\bich erteile\b[^.!?]{0,40}\bwort\b/i,
-  /\bzu wort gemeldet (?:ist|hat sich)\b/i,
-  /\bn(?:ä|ae)chste[rn]? (?:redner|rednerin)\b/i,
-  /\bvielen dank\b[^.!?]{0,40}\bals n(?:ä|ae)chste[rsn]?\b/i,
-  /\bich rufe (?:den )?(?:tagesordnungspunkt|punkt)\b/i,
+  /^das wort hat\b/i,
+  /^ich erteile\b[^.!?]{0,40}\bwort\b/i,
+  /^zu wort gemeldet (?:ist|hat sich)\b/i,
+  /^n(?:ä|ae)chste[rn]? (?:redner|rednerin)\b/i,
+  /^ich rufe (?:den )?(?:tagesordnungspunkt|punkt)\b/i,
 ];
+const CHAIR_THANKS_NEXT = /^\s*vielen dank\b[^.!?]{0,40}\bals n(?:ä|ae)chste[rsn]?\b/i;
 
 export function isChairAnnouncement(text: string): boolean {
-  return CHAIR_PATTERNS.some((re) => re.test(text));
+  if (CHAIR_THANKS_NEXT.test(text)) return true;
+  const body = text.replace(CHAIR_PREFIX, '');
+  return CHAIR_PATTERNS.some((re) => re.test(body));
 }
 
 const SENTENCE_END = /[.?!…]["“”»«']?\s*$/;
@@ -132,7 +137,8 @@ function ranged(
  */
 export function snapToSentences(
   candidate: HighlightCandidate,
-  units: readonly TranscriptUnit[]
+  units: readonly TranscriptUnit[],
+  minClipSeconds = 0
 ): RangedCandidate | null {
   let from = indexOfUnit(units, candidate.fromUnit);
   let to = indexOfUnit(units, candidate.toUnit);
@@ -147,28 +153,53 @@ export function snapToSentences(
     }
   }
 
+  // End: forward to a sentence end; when none is in reach, back to the last one at or before
+  // `to` (if the range stays long enough), else the end stays.
+  const anchorEnd = units[to].end;
+  let end = to;
+  let endFound = true;
+  while (end < units.length - 1 && !endsSentence(units[end])) {
+    const next = units[end + 1];
+    if (isChairAnnouncement(next.text) || next.end - anchorEnd > SNAP_FORWARD_SECONDS) {
+      endFound = false;
+      break;
+    }
+    end++;
+  }
+  if (!endFound || !endsSentence(units[end])) {
+    end = to;
+    if (!endsSentence(units[to])) {
+      for (let i = to - 1; i >= from; i--) {
+        if (endsSentence(units[i]) && units[i].end - units[from].start >= minClipSeconds) {
+          end = i;
+          break;
+        }
+      }
+    }
+  }
+
+  // Start: back to a sentence start; when none is in reach, forward to the first one at or
+  // after `from` (if the range stays long enough), else the start stays.
   const anchorStart = units[from].start;
   let start = from;
+  let startFound = true;
   while (start > 0) {
     const prev = units[start - 1];
     if (endsSentence(prev) || isChairAnnouncement(prev.text)) break;
     if (anchorStart - prev.start > SNAP_BACK_SECONDS) {
-      start = from;
+      startFound = false;
       break;
     }
     start--;
   }
-
-  const anchorEnd = units[to].end;
-  let end = to;
-  while (end < units.length - 1 && !endsSentence(units[end])) {
-    const next = units[end + 1];
-    if (isChairAnnouncement(next.text)) break;
-    if (next.end - anchorEnd > SNAP_FORWARD_SECONDS) {
-      end = to;
-      break;
+  if (!startFound) {
+    start = from;
+    for (let i = from + 1; i <= end; i++) {
+      if (endsSentence(units[i - 1])) {
+        if (units[end].end - units[i].start >= minClipSeconds) start = i;
+        break;
+      }
     }
-    end++;
   }
 
   return ranged(candidate, units, start, end);
@@ -202,6 +233,36 @@ export function dropTrailingQuestion(
     to = question - 1;
     if (to < from) return null;
   }
+}
+
+/**
+ * Brings a range into the profile's durations. A range over the maximum is cut back to the last
+ * sentence end at or before start + maximum (a question left hanging there is dropped again);
+ * null when what remains is shorter than the minimum or nothing ends a sentence in reach.
+ */
+export function fitDuration(
+  candidate: RangedCandidate,
+  units: readonly TranscriptUnit[],
+  profile: DurationProfile
+): RangedCandidate | null {
+  let current: RangedCandidate | null = candidate;
+  if (candidate.end - candidate.start > profile.maxClipSeconds) {
+    const from = indexOfUnit(units, candidate.fromUnit);
+    const to = indexOfUnit(units, candidate.toUnit);
+    if (from < 0 || to < 0 || from > to) return null;
+    let cut = -1;
+    for (let i = to; i >= from; i--) {
+      if (units[i].end - candidate.start <= profile.maxClipSeconds && endsSentence(units[i])) {
+        cut = i;
+        break;
+      }
+    }
+    if (cut < 0) return null;
+    current = dropTrailingQuestion(ranged(candidate, units, from, cut), units);
+  }
+  if (!current) return null;
+  const length = current.end - current.start;
+  return length >= profile.minClipSeconds && length <= profile.maxClipSeconds ? current : null;
 }
 
 function overlapSeconds(a: RangedCandidate, b: RangedCandidate): number {
@@ -264,14 +325,16 @@ export function checkHighlights(
   options: { source: VideoAiHighlight['source'] }
 ): VideoAiHighlight[] {
   if (units.length === 0) return [];
-  const total = Math.max(...units.map((u) => u.end));
+  let total = 0;
+  for (const u of units) if (u.end > total) total = u.end;
   const profile = profileFor(total);
 
   const checked: RangedCandidate[] = [];
   for (const c of candidates) {
-    const snapped = snapToSentences(c, units);
+    const snapped = snapToSentences(c, units, profile.minClipSeconds);
     const trimmed = snapped ? dropTrailingQuestion(snapped, units) : null;
-    if (trimmed) checked.push(trimmed);
+    const fitted = trimmed ? fitDuration(trimmed, units, profile) : null;
+    if (fitted) checked.push(fitted);
   }
 
   return selectFinal(dedupe(checked), profile).map((c) => ({
