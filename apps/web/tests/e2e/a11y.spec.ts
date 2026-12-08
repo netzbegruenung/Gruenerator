@@ -160,6 +160,18 @@ const ROUTES = [
   // Pfade den Admin-Schalter des Bypass-Nutzers.
   '/wrapped',
   '/wrapped/berlin',
+  // Seiten, die in routes.ts stehen und bisher nicht gemessen wurden (#6268).
+  // Alle rendern ohne eigene Fixture: die Rechtstexte sind statisch, die drei
+  // anderen lesen nur Endpunkte, die `apiFixtures.ts` schon beantwortet
+  // (`/api/recurring-tasks`, `/api/user-agents`, `/api/marketplace`).
+  '/datenschutz',
+  '/impressum',
+  '/nutzungsbedingungen',
+  '/ki-transparenz',
+  '/support',
+  '/zeichenzaehler',
+  '/wiederkehrend',
+  '/grueneratoren',
 ];
 
 /**

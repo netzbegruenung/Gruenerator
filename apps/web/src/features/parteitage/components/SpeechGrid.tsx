@@ -42,7 +42,7 @@ export function filterSpeeches(
 }
 
 const selectClass =
-  'h-11 w-full min-w-0 cursor-pointer appearance-none rounded-sm border-0 bg-input-bg py-sm pr-9 pl-sm text-sm text-input-text outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50';
+  'h-11 w-full min-w-0 cursor-pointer appearance-none rounded-sm border-0 bg-input-bg py-sm pr-9 pl-sm text-sm text-input-text outline-none focus-visible:ring-[3px] focus-visible:ring-ring';
 
 function SelectField({
   label,
@@ -138,7 +138,7 @@ export function SpeechFilterBar({
             placeholder="Name oder Kreisverband"
             value={value.search}
             onChange={(e) => set({ search: e.target.value })}
-            className="h-11 w-full min-w-0 rounded-sm border-0 bg-input-bg pr-sm pl-9 text-sm text-input-text outline-none placeholder:text-foreground-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="h-11 w-full min-w-0 rounded-sm border-0 bg-input-bg pr-sm pl-9 text-sm text-input-text outline-none placeholder:text-foreground-muted focus-visible:ring-[3px] focus-visible:ring-ring"
           />
         </div>
         <div className="flex min-w-0 items-center gap-sm max-[480px]:w-full">
@@ -151,7 +151,7 @@ export function SpeechFilterBar({
                 key={day}
                 type="button"
                 onClick={() => scrollToDay(day)}
-                className="h-full flex-1 cursor-pointer rounded-xs border-0 bg-transparent px-3 text-sm font-medium whitespace-nowrap text-foreground-muted outline-none hover:bg-background hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 max-[480px]:px-1.5"
+                className="h-full flex-1 cursor-pointer rounded-xs border-0 bg-transparent px-3 text-sm font-medium whitespace-nowrap text-foreground-muted outline-none hover:bg-background hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring max-[480px]:px-1.5"
               >
                 {label}
               </button>
@@ -239,7 +239,7 @@ function SpeechTile({
     <button
       type="button"
       onClick={() => onSelect(speech)}
-      className="group flex w-full cursor-pointer flex-col gap-1.5 rounded-md border-0 bg-transparent p-0 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="group flex w-full cursor-pointer flex-col gap-1.5 rounded-md border-0 bg-transparent p-0 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
     >
       <span className="relative block aspect-[4/5] w-full overflow-hidden rounded-md bg-background-alt">
         <img

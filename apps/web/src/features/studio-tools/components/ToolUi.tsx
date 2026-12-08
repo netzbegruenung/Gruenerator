@@ -11,7 +11,7 @@ export const TOOL_PILL =
   'inline-flex h-9 cursor-pointer items-center justify-center rounded-full border border-grey-200 px-md text-sm font-semibold text-foreground transition-colors max-md:h-11 dark:border-grey-700 ' +
   'hover:bg-grey-100 dark:hover:bg-grey-800 disabled:cursor-not-allowed disabled:opacity-50 ' +
   'outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2 ' +
-  'aria-pressed:border-transparent aria-pressed:bg-secondary-600 aria-pressed:text-white aria-checked:border-transparent aria-checked:bg-secondary-600 aria-checked:text-white';
+  'aria-pressed:border-transparent aria-pressed:bg-secondary-600 aria-pressed:text-white aria-pressed:inset-ring-2 aria-pressed:inset-ring-white aria-checked:border-transparent aria-checked:bg-secondary-600 aria-checked:text-white aria-checked:inset-ring-2 aria-checked:inset-ring-white';
 
 export const TOOL_LABEL = 'm-0 text-sm font-semibold text-foreground-heading';
 
