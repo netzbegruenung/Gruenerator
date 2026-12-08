@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import useSidebarFavouritesStore from '../../../stores/sidebarFavouritesStore';
 import { useSidebarStore } from '../../../stores/sidebarStore';
 import { renderWithProviders } from '../../../test-utils';
 
@@ -29,5 +30,26 @@ describe('Sidebar railHidden (collapsed rail off-screen)', () => {
     renderWithProviders(<Sidebar railHidden />);
     const aside = document.querySelector('aside[aria-label="Hauptnavigation"]');
     expect(aside).not.toHaveAttribute('inert');
+  });
+});
+
+describe('Sidebar favourites in the collapsed rail', () => {
+  beforeEach(() => {
+    useSidebarStore.setState({ isOpen: false, forceExpanded: false });
+    useSidebarFavouritesStore.setState({ favouriteIds: ['projekte', 'office'] });
+  });
+
+  it('shows starred items as named rail entries, followed by „Mehr“', () => {
+    renderWithProviders(<Sidebar />);
+    // Collapsed, the label is sr-only, so the entry still has its name.
+    expect(screen.getByRole('link', { name: 'Projekte' })).toHaveAttribute('href', '/projekte');
+    expect(screen.getByRole('link', { name: 'Office' })).toHaveAttribute('href', '/office');
+    expect(screen.getByRole('button', { name: 'Mehr' })).toBeInTheDocument();
+  });
+
+  it('drops an unstarred item from the rail', () => {
+    useSidebarFavouritesStore.setState({ favouriteIds: ['office'] });
+    renderWithProviders(<Sidebar />);
+    expect(screen.queryByRole('link', { name: 'Projekte' })).not.toBeInTheDocument();
   });
 });

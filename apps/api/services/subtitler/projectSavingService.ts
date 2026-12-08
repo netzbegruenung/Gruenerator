@@ -11,6 +11,7 @@ import { type ProjectDataBody, type SubtitleSegment } from '@gruenerator/contrac
 
 import { uploadsPath } from '../../config/uploadsRoot.js';
 import { type VideoMetadata } from '../../routes/subtitler/types.js';
+import { linkOrCopyFile } from '../../utils/linkOrCopyFile.js';
 import { createLogger } from '../../utils/logger.js';
 
 import type { SubtitlerProjectService } from './ProjectService.js';
@@ -98,7 +99,7 @@ async function saveSubtitledVideo(
     }
   }
 
-  await fsPromises.copyFile(outputPath, persistentPath);
+  await linkOrCopyFile(outputPath, persistentPath);
 
   const service = await getProjectService();
   await service.updateSubtitledVideoPath(userId, projectId, relativeSubtitledPath);

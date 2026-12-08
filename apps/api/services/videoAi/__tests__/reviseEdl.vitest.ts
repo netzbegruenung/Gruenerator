@@ -212,6 +212,8 @@ describe('compileTimeline', () => {
         versions: [fixed],
         current_version: 1,
         handed_off_at: null,
+        highlights: null,
+        parent_project_id: null,
         created_at: new Date(),
         inputs: [...basics.inputs],
       },
