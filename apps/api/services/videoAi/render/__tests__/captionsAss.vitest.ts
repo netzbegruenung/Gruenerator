@@ -54,7 +54,8 @@ describe('KI_CAPTION_STYLES', () => {
       expect(style[3]).toBe(bgr(spec.primary));
       expect(style[4]).toBe(bgr(spec.highlight));
       expect(style[1]).toBe(spec.fontName);
-      expect(style[2]).toBe('77'); // 1080 / 14
+      // CSS size 1080 / 14 = 77 px; libass sizes by the line height (hhea 1.199 x em).
+      expect(style[2]).toBe('92');
       if (spec.bar) {
         expect(style[5]).toBe(bgr(spec.bar));
         expect(style[15]).toBe('3');
@@ -100,7 +101,9 @@ describe('grouping', () => {
       ['drei', 'vier'],
     ]);
     const lines = dialogues(buildCaptionsAss({ words: w }, OUT, KI_CAPTION_STYLES.tanne, opts));
-    expect(lines).toHaveLength(4); // one event per spoken word
+    // tanne draws a fill: per spoken word a box event (layer 0) under the text event (layer 1)
+    expect(lines).toHaveLength(8);
+    expect(lines.filter((l) => l.startsWith('Dialogue: 1,'))).toHaveLength(4);
     expect(lines.some((l) => l.includes('zwei') && l.includes('drei'))).toBe(false);
   });
 });
@@ -110,10 +113,43 @@ describe('events', () => {
     const lines = dialogues(
       buildCaptionsAss({ words: words(['Ein', 'Satz']) }, OUT, KI_CAPTION_STYLES.klar, opts)
     );
-    expect(lines[0]).toContain('{\\1c&H0024BD8A&\\1a&H00&}Ein{\\r}');
-    expect(lines[0]).toContain('{\\1a&H26&}Satz');
-    expect(lines[1]).toContain('{\\1a&H26&}Ein');
+    expect(lines[0]).toContain('{\\1c&H0024BD8A&\\1a&H00&\\fscx100\\fscy100}Ein');
+    expect(lines[0]).toContain('\\1a&H26&\\fscx100\\fscy100}Satz');
+    expect(lines[1]).toContain('\\1a&H26&\\fscx100\\fscy100}Ein');
     expect(lines[0]).toContain('\\pos(540,1536)');
+  });
+
+  it('draws the spoken word on a filled box, one event under the text', () => {
+    const ass = buildCaptionsAss(
+      { words: words(['Ein', 'Satz']) },
+      OUT,
+      KI_CAPTION_STYLES.tanne,
+      opts
+    );
+    const all = dialogues(ass);
+    const [box, text] = all; // first spoken word: box under, text over
+    expect(ass).toContain('Style: Box,');
+    expect(box).toMatch(/^Dialogue: 0,.*,Box,/);
+    expect(text).toMatch(/^Dialogue: 1,.*,Default,/);
+    expect(box).toContain('\\3c&H00385500&'); // #005538, the fill
+    expect(box).toMatch(/\\xbord[\d.]+\\ybord[\d.]+/);
+    // every word but the spoken one is invisible in the box event
+    expect(box).toContain('{\\alpha&HFF&\\fscx100\\fscy100}Satz');
+    // fill-less looks have no box events
+    const klar = dialogues(
+      buildCaptionsAss({ words: words(['Ein']) }, OUT, KI_CAPTION_STYLES.klar, opts)
+    );
+    expect(klar.every((l) => l.startsWith('Dialogue: 1,'))).toBe(true);
+  });
+
+  it('adds the editor word gap and tracking', () => {
+    const ass = buildCaptionsAss(
+      { words: words(['Ein', 'Satz']) },
+      OUT,
+      KI_CAPTION_STYLES.klar,
+      opts
+    );
+    expect(dialogues(ass)[0]).toMatch(/Ein\{\\fsp-?[\d.]+\} \{\\fsp1\.9\}/);
   });
 
   it('escapes braces, backslashes and newlines in words', () => {

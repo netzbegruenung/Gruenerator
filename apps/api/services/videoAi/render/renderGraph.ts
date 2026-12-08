@@ -16,8 +16,6 @@ import {
   type VideoAiTimeline,
 } from '@gruenerator/contracts';
 
-import { ZOOM_NAH_SCALE } from '../faces/cropTrack.js';
-
 /** A PNG placed at pixel x/y of the output, visible between output seconds `from` and `to`. */
 export interface RenderOverlayInput {
   path: string;
@@ -83,8 +81,35 @@ const FADE_OUT = 0.012;
 const BROLL_FADE = 0.25;
 const MUSIC_FADE_IN = 1;
 const MUSIC_FADE_OUT = 2;
-/** Centre of the person for a fixed framing: as the editor places it. */
-const FRAMING_X: Record<VideoAiFraming, number> = { links: 0.25, mitte: 0.5, rechts: 0.75 };
+/**
+ * CSS `object-position` share of a fixed framing (the editor's OBJECT_POSITION): the
+ * left edge of the cover window sits at (srcW - cropW) * p, not the centre at p.
+ */
+const FRAMING_POSITION: Record<VideoAiFraming, number> = { links: 0.25, mitte: 0.5, rechts: 0.75 };
+/** The editor magnifies a plain zoom `nah` by this factor (its ZOOM_FACTOR). */
+export const FIXED_ZOOM_NAH = 1.15;
+
+/**
+ * The crop key of a piece without a crop track, the way the editor shows it: `cover`
+ * with object-position, then (zoom `nah`) the layer magnified about the canvas centre,
+ * so the window shrinks by `FIXED_ZOOM_NAH` around the cover window's centre.
+ * `x` is the window centre / source width, `scale` is window height / source height.
+ */
+export function fixedFramingKey(
+  framing: VideoAiFraming | null,
+  zoom: 'normal' | 'nah' | null,
+  src: { width: number; height: number },
+  out: { width: number; height: number }
+): { x: number; scale: number } {
+  const outAspect = out.width / out.height;
+  const coverW = Math.min(src.width, src.height * outAspect);
+  const coverH = coverW / outAspect;
+  const left = (src.width - coverW) * FRAMING_POSITION[framing ?? 'mitte'];
+  return {
+    x: (left + coverW / 2) / src.width,
+    scale: coverH / src.height / (zoom === 'nah' ? FIXED_ZOOM_NAH : 1),
+  };
+}
 
 const num = (v: number): string => String(Number(v.toFixed(5)));
 /** Commas separate filters in a graph; inside an expression they must be escaped. */
@@ -178,13 +203,7 @@ function frameChains(
   else if (track && track.keys.length > 0) keys = track.keys;
   else if (!(srcAspect < 1 && outAspect > 1)) {
     // No track: the fixed framing; only a portrait source on a landscape frame has no crop to offer.
-    keys = [
-      {
-        t: piece.outStart,
-        x: FRAMING_X[framing.framing ?? 'mitte'],
-        scale: framing.zoom === 'nah' ? ZOOM_NAH_SCALE : 1,
-      },
-    ];
+    keys = [{ t: piece.outStart, ...fixedFramingKey(framing.framing, framing.zoom, src, out) }];
   }
 
   if (keys === null) return fitChains(`f${i}`, inLabel, out, outLabel);

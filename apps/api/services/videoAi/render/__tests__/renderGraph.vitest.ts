@@ -8,7 +8,12 @@ import { type VideoAiTimeline } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
 import { ffmpegPath, ffprobePath } from '../../../subtitler/ffmpegWrapper.js';
-import { buildRenderGraph, cropExpression, type RenderGraphInput } from '../renderGraph.js';
+import {
+  buildRenderGraph,
+  cropExpression,
+  fixedFramingKey,
+  type RenderGraphInput,
+} from '../renderGraph.js';
 
 const run = promisify(execFile);
 const OUT = { width: 540, height: 960, fps: 30 as const };
@@ -241,9 +246,12 @@ describe('buildRenderGraph', () => {
       )
     );
     const g = graphOf(args);
-    // 1080 high window, 606 wide (even); centre 25 % / 75 % of 1920 px; even offsets.
-    expect(g).toContain('crop=606:1080:176:0');
-    expect(g).toContain('crop=486:864:1196:108');
+    // links: CSS object-position 25 % = the window's left edge at a quarter of the overflow
+    // (1920 - 607.5) * 0.25 = 328, not its centre at a quarter of the width.
+    expect(g).toContain('crop=606:1080:328:0');
+    // rechts + nah: the editor's 1.15 magnification shrinks the window about the cover window's
+    // centre (984 + 304 = 1288): 527 x 939 around it.
+    expect(g).toContain('crop=526:938:1024:70');
   });
 
   it('puts fit on a portrait source for a landscape output', () => {
@@ -390,4 +398,29 @@ describe.skipIf(!TESTSET)('buildRenderGraph with ffmpeg', () => {
       await rm(outputPath, { force: true });
     }
   }, 60_000);
+});
+
+describe('fixedFramingKey', () => {
+  const src = { width: 1920, height: 1080 };
+  const out = { width: 1080, height: 1920 };
+
+  it('places the cover window like CSS object-position', () => {
+    const overflow = 1920 - 607.5;
+    const centre = (p: number) => (overflow * p + 607.5 / 2) / 1920;
+    expect(fixedFramingKey('links', 'normal', src, out).x).toBeCloseTo(centre(0.25), 5);
+    expect(fixedFramingKey('mitte', null, src, out).x).toBeCloseTo(0.5, 5);
+    expect(fixedFramingKey('rechts', null, src, out).x).toBeCloseTo(centre(0.75), 5);
+  });
+
+  it('magnifies zoom nah by 1.15 about the window centre', () => {
+    expect(fixedFramingKey('mitte', 'normal', src, out).scale).toBe(1);
+    expect(fixedFramingKey('mitte', 'nah', src, out).scale).toBeCloseTo(1 / 1.15, 5);
+  });
+
+  it('scales against the cover height for a source narrower than the output', () => {
+    // 1:2 source on 9:16: the cover window is the full width, 0.8889 of the height.
+    const key = fixedFramingKey('rechts', 'nah', { width: 500, height: 1000 }, out);
+    expect(key.x).toBeCloseTo(0.5, 5); // no horizontal overflow, object-position has no effect
+    expect(key.scale).toBeCloseTo(500 / 0.5625 / 1000 / 1.15, 5);
+  });
 });
