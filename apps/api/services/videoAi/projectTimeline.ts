@@ -6,7 +6,7 @@
  */
 import { type VideoAiTimeline } from '@gruenerator/contracts';
 
-import { deriveCrop } from './faces/cropTrack.js';
+import { deriveCrop, faceBoxFor } from './faces/cropTrack.js';
 import { planContext } from './projectContext.js';
 import { type ProjectRow } from './projectRepository.js';
 import { type StoredVideoAiAnalysis, type StoredVideoAiVersion } from './projectTypes.js';
@@ -31,18 +31,30 @@ export function compileTimeline(
     const segment = edl.segments[piece.segmentIndex];
     const clip = clipsById.get(piece.clipId);
     if (!clip || segment.framingManual === true) return piece;
+    const source =
+      clip.width !== null && clip.height !== null
+        ? { width: clip.width, height: clip.height }
+        : null;
     const crop = deriveCrop({
       track: clip.faces,
-      source:
-        clip.width !== null && clip.height !== null
-          ? { width: clip.width, height: clip.height }
-          : null,
+      source,
       format: edl.format,
       piece,
       sceneCuts: clip.detectors.sceneCuts,
       zoom: segment.zoom,
     });
-    return crop ? { ...piece, crop } : piece;
+    const faceBox = faceBoxFor({
+      track: clip.faces,
+      source,
+      format: edl.format,
+      piece,
+      crop,
+    });
+    return {
+      ...piece,
+      ...(crop ? { crop } : {}),
+      ...(faceBox ? { faceBox } : {}),
+    };
   });
   const fixes = edl.captionFixes ?? [];
   const fixed = (unitId: string, start: number, text: string) =>

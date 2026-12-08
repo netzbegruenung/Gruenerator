@@ -90,3 +90,19 @@ describe('compileTimeline crop tracks', () => {
     for (const p of t.pieces) expect('crop' in p).toBe(false);
   });
 });
+
+describe('compileTimeline face boxes', () => {
+  it('puts the speaker at the middle of the output frame when the crop is centred on them', () => {
+    const t = compileTimeline(ROW, analysis(true), version(false), new Map());
+    for (const p of t.pieces) {
+      expect(p.faceBox).toBeDefined();
+      expect(p.faceBox!.x + p.faceBox!.w / 2).toBeCloseTo(0.5, 1);
+    }
+    expect(videoAiTimelineSchema.safeParse(t).success).toBe(true);
+  });
+
+  it('gives no faceBox without a face track', () => {
+    const t = compileTimeline(ROW, analysis(false), version(false), new Map());
+    for (const p of t.pieces) expect('faceBox' in p).toBe(false);
+  });
+});
