@@ -42,15 +42,19 @@ export async function createInGroup<T extends { id: string }>({
     const query: TxQuery = async (text, params) =>
       (await client.query<Record<string, unknown>>(text, params)).rows;
     const created = await insert(query);
-    const group = await query('SELECT is_system FROM groups WHERE id = $1 AND deleted_at IS NULL', [
-      groupId,
-    ]);
+    const group = await query(
+      'SELECT is_system, share_write_default FROM groups WHERE id = $1 AND deleted_at IS NULL',
+      [groupId]
+    );
     await addGroupShare({
       userId,
       groupId,
       contentType: 'collaborative_documents',
       contentId: created.id,
-      permissions: { read: true, write: group[0]?.is_system !== true },
+      permissions: {
+        read: true,
+        write: group[0]?.is_system !== true && group[0]?.share_write_default !== false,
+      },
       // Ein leeres, gerade angelegtes Dokument ist keine Neuigkeit; im Feed steht es trotzdem.
       notify: false,
       tx: client,
@@ -149,19 +153,23 @@ export async function shareCreatedIntoTeamChatProject(input: {
   const { threadId, userId, documentId } = input;
   try {
     const row = (await getPostgresInstance().queryOne(
-      `SELECT g.id, g.is_system
+      `SELECT g.id, g.is_system, g.share_write_default
          FROM ${projectThreadScopeSql('$1', '$2')}
         WHERE ${teamChatShareExistsSql('t', 'g.id')}
           AND g.archived_at IS NULL`,
       [threadId, userId]
-    )) as { id: string; is_system: boolean | null } | null;
+    )) as {
+      id: string;
+      is_system: boolean | null;
+      share_write_default: boolean | null;
+    } | null;
     if (!row) return null;
     await addGroupShare({
       userId,
       groupId: row.id,
       contentType: 'collaborative_documents',
       contentId: documentId,
-      permissions: { read: true, write: row.is_system !== true },
+      permissions: { read: true, write: row.is_system !== true && row.share_write_default !== false },
       // Die Mitglieder sehen es im Team-Chat entstehen; im Feed steht es trotzdem.
       notify: false,
     });

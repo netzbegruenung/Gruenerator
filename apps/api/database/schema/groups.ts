@@ -5,6 +5,7 @@ import {
   type GroupEmailNotifications,
   type GroupLink,
   type GroupRole,
+  type GroupSharePolicy,
   type JoinRequestStatus,
   type LandesverbandId,
 } from '@gruenerator/contracts';
@@ -67,6 +68,11 @@ export const groups = pgTable('groups', {
   // ON DELETE SET NULL). Gelesen nur, solange es lebt und geteilt ist
   // (services/groups/projectTaskBoard.ts).
   task_board_id: uuid('task_board_id'),
+  // Project-wide collaboration settings (zz_20261209d_project_settings.sql).
+  chats_shared_default: boolean('chats_shared_default').notNull().default(true),
+  share_policy: text('share_policy').$type<GroupSharePolicy>().notNull().default('members'),
+  share_write_default: boolean('share_write_default').notNull().default(true),
+  austausch_enabled: boolean('austausch_enabled').notNull().default(true),
 });
 
 export const group_memberships = pgTable('group_memberships', {

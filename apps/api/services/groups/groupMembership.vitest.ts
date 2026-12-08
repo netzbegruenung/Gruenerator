@@ -24,6 +24,7 @@ function membership(
     created_by?: string | null;
     is_system?: boolean;
     archived_at?: string | null;
+    share_policy?: 'members' | 'admins';
   } | null
 ) {
   queryOne.mockResolvedValue(
@@ -65,6 +66,15 @@ describe('assertCanShareToGroup', () => {
   it('lets any member share into a normal group', async () => {
     membership({ role: 'member' });
     await expect(assertCanShareToGroup('g', 'u')).resolves.toMatchObject({ isSystem: false });
+  });
+
+  it('lets only admins share when the project limits sharing to admins', async () => {
+    membership({ role: 'member', share_policy: 'admins' });
+    await expect(assertCanShareToGroup('g', 'u')).rejects.toThrow(
+      'In diesem Projekt teilen nur Admins.'
+    );
+    membership({ role: 'admin', share_policy: 'admins' });
+    await expect(assertCanShareToGroup('g', 'u')).resolves.toMatchObject({ isAdmin: true });
   });
 
   it('lets only instance admins share into the system group', async () => {

@@ -56,6 +56,10 @@ export interface Viewer {
   canShare: boolean;
   /** Archived: readable, but no posts, comments or shares. */
   isArchived: boolean;
+  /** The project limits sharing and posting to admins (`share_policy = 'admins'`). */
+  sharingAdminsOnly: boolean;
+  /** `false`: the project switched the Austausch (posts) off. */
+  austauschEnabled: boolean;
 }
 
 export async function getViewer(
@@ -77,7 +81,7 @@ export async function findViewer(
   checkInstanceAdmin: (userId: string) => Promise<boolean> = isInstanceAdmin
 ): Promise<Viewer | null> {
   const row = (await postgres.queryOne(
-    `SELECT gm.role, g.created_by, g.is_system, g.archived_at
+    `SELECT gm.role, g.created_by, g.is_system, g.archived_at, g.share_policy, g.austausch_enabled
        FROM group_memberships gm
        JOIN groups g ON g.id = gm.group_id
       WHERE gm.group_id = $1 AND gm.user_id = $2 AND g.deleted_at IS NULL`,
@@ -88,17 +92,23 @@ export async function findViewer(
     created_by: string | null;
     is_system: boolean | null;
     archived_at?: string | Date | null;
+    share_policy?: 'members' | 'admins' | null;
+    austausch_enabled?: boolean | null;
   } | null;
   if (!row) return null;
   const isAdmin = row.is_system
     ? await checkInstanceAdmin(userId)
     : row.role === 'admin' || row.created_by === userId;
+  const sharingAdminsOnly = row.share_policy === 'admins' && !isAdmin;
   return {
     isAdmin,
-    // Same rule as `assertCanShareToGroup`: in the system group only admins post.
-    canShare: (!row.is_system || isAdmin) && row.archived_at == null,
+    // Same rule as `assertCanShareToGroup`: in the system group, and in projects
+    // with `share_policy = 'admins'`, only admins post.
+    canShare: (!row.is_system || isAdmin) && !sharingAdminsOnly && row.archived_at == null,
     isSystem: !!row.is_system,
     isArchived: row.archived_at != null,
+    sharingAdminsOnly,
+    austauschEnabled: row.austausch_enabled !== false,
   };
 }
 

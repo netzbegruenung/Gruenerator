@@ -19,6 +19,8 @@ interface Fake {
   groupType?: 'standard' | 'personal';
   isSystem?: boolean;
   archived?: boolean;
+  sharePolicy?: 'members' | 'admins';
+  austauschEnabled?: boolean;
   instanceAdmin?: boolean;
   post?: { id: string; author_id: string | null; body: string; share_id: string | null } | null;
   fileCount?: number;
@@ -36,6 +38,8 @@ function fakeDeps(f: Fake = {}) {
         created_by: 'creator',
         is_system: f.isSystem ?? false,
         archived_at: f.archived ? '2026-11-22T10:00:00Z' : null,
+        share_policy: f.sharePolicy ?? 'members',
+        austausch_enabled: f.austauschEnabled ?? true,
       };
     }
     if (sql.includes('FROM group_posts')) {
@@ -166,6 +170,24 @@ describe('createGroupPost', () => {
     const out = await createGroupPost({ ...base, body: 'Hallo', files: [file('a.png')] }, deps);
     expect(out).toMatchObject({ status: 403 });
     expect(deleteFile).toHaveBeenCalledWith('stored-a.png');
+  });
+
+  it('lets only admins post when the project limits sharing to admins', async () => {
+    const member = fakeDeps({ role: 'member', sharePolicy: 'admins' });
+    const out = await createGroupPost({ ...base, body: 'Hallo', files: [] }, member.deps);
+    expect(out).toEqual({ status: 403, message: 'In diesem Projekt teilen nur Admins.' });
+    const admin = fakeDeps({ role: 'admin', sharePolicy: 'admins' });
+    const ok = await createGroupPost({ ...base, body: 'Hallo', files: [] }, admin.deps);
+    expect(ok).toMatchObject({ status: 201 });
+  });
+
+  it('refuses posts, even for admins, when the Austausch is switched off', async () => {
+    const { deps } = fakeDeps({ role: 'admin', austauschEnabled: false });
+    const out = await createGroupPost({ ...base, body: 'Hallo', files: [] }, deps);
+    expect(out).toEqual({
+      status: 403,
+      message: 'Der Austausch ist in diesem Projekt ausgeschaltet.',
+    });
   });
 
   it('removes the files when the user is not a member', async () => {
