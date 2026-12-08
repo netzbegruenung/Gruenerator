@@ -11,6 +11,8 @@ import {
   composeMessage,
   failedRunDue,
   MAX_ATTEMPTS,
+  proactiveAnniversaryWindow,
+  selectMaterial,
   validateDecision,
   type Decision,
 } from './proactiveRun.js';
@@ -224,6 +226,46 @@ describe('failure backoff', () => {
     expect(sql).toContain(`r.attempts < ${MAX_ATTEMPTS}`);
     expect(sql).toContain('LEAST(15 * POWER(2, r.attempts - 1), 240)');
     expect(sql).toContain("r.outcome = 'failed'");
+  });
+});
+
+describe('model only for posts the friend has not judged yet', () => {
+  const a = post({ url: 'https://x/a' });
+  const b = post({ url: 'https://x/b' });
+  const j = post({ url: 'https://x/j', publishedAt: '2025-12-08T10:00:00.000Z' });
+
+  it('drops seen posts from both lists, anniversary included', () => {
+    const got = selectMaterial(
+      { regional: [a], national: [a, b], yearAgo: [j] },
+      new Set(['https://x/b', 'https://x/j'])
+    );
+    expect(got.recent.map((p) => p.url)).toEqual(['https://x/a']);
+    expect(got.anniversary).toEqual([]);
+  });
+
+  it('leaves nothing when every post was judged before, so the run skips the model', () => {
+    const got = selectMaterial(
+      { regional: [], national: [a, b], yearAgo: [j] },
+      new Set(['https://x/a', 'https://x/b', 'https://x/j'])
+    );
+    expect(got).toEqual({ recent: [], anniversary: [] });
+  });
+
+  it('never shows the same post twice in one prompt', () => {
+    const got = selectMaterial({ regional: [j], national: [], yearAgo: [j] }, new Set());
+    expect(got.recent.map((p) => p.url)).toEqual(['https://x/j']);
+    expect(got.anniversary).toEqual([]);
+  });
+
+  it('first shows an anniversary post on its day, not the day before', () => {
+    expect(proactiveAnniversaryWindow('2026-12-08')).toEqual({
+      since: '2025-12-07',
+      until: '2025-12-09',
+    });
+    expect(proactiveAnniversaryWindow('2026-01-01')).toEqual({
+      since: '2024-12-31',
+      until: '2025-01-02',
+    });
   });
 });
 
