@@ -21,7 +21,8 @@
   background-color: var(--input-background);
   border: 0px solid var(--font-color-h);
   border-radius: var(--card-border-radius-small);
-  padding: var(--form-element-padding-y, var(--spacing-small)) var(--form-element-padding-x, var(--spacing-small));
+  padding: var(--form-element-padding-y, var(--spacing-small))
+    var(--form-element-padding-x, var(--spacing-small));
   min-height: var(--form-element-min-height, 44px);
   transition: var(--input-transition, all 0.25s ease-out);
   box-sizing: border-box;
@@ -36,15 +37,14 @@
 }
 
 /* Keyboard-only ring, same soft one as the shared Input/Textarea
-   (ring-[3px] ring-ring/50), so both generations of field look alike. Gated on
+   (ring-[3px] ring-ring), so both generations of field look alike. Gated on
    the modality attribute because :focus-visible alone also fires when someone
    clicks into a text field — see focusModality.ts. */
 :root[data-focus-modality='keyboard'] .form-input:focus-visible,
 :root[data-focus-modality='keyboard'] .form-textarea:focus-visible,
 :root[data-focus-modality='keyboard'] .form-select:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px
-    color-mix(in oklab, var(--color-ring-val, var(--primary-500)) 50%, transparent);
+  box-shadow: 0 0 0 3px var(--color-ring-val, var(--primary-500));
 }
 
 /* ===== Error States ===== */
@@ -199,7 +199,8 @@
   left: 0;
   right: 0;
   bottom: 0;
-  padding: var(--form-element-padding-y, var(--spacing-small)) var(--form-element-padding-x, var(--spacing-small));
+  padding: var(--form-element-padding-y, var(--spacing-small))
+    var(--form-element-padding-x, var(--spacing-small));
   font-family: 'PT Sans', Arial, sans-serif;
   font-size: var(--form-element-font-size, 14px);
   line-height: var(--form-element-line-height, 1.5);
@@ -246,8 +247,6 @@
 .form-select:focus {
   cursor: pointer;
 }
-
-
 
 /* ===== Checkbox Styles ===== */
 .checkbox-wrapper {
@@ -307,7 +306,6 @@
   color: var(--error-red);
   font-weight: bold;
 }
-
 
 /* ===== Accessibility Preference Classes ===== */
 .reduce-motion .form-input,
@@ -420,7 +418,6 @@
     border: 1px solid ButtonText;
     background: ButtonFace;
   }
-
 }
 
 /* ===== Prefers High Contrast Support ===== */
@@ -463,7 +460,7 @@
 }
 
 /* ===== Form Navigation Landmarks ===== */
-form[role="form"] {
+form[role='form'] {
   position: relative;
 }
 
@@ -478,7 +475,7 @@ form[role="form"] {
   .form-field-error {
     animation: error-slide-in 0.3s ease-out;
   }
-  
+
   .form-input.error-input,
   .form-textarea.error-input {
     animation: error-shake 0.4s ease-out;
@@ -486,9 +483,16 @@ form[role="form"] {
 }
 
 @keyframes error-shake {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-2px); }
-  75% { transform: translateX(2px); }
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-2px);
+  }
+  75% {
+    transform: translateX(2px);
+  }
 }
 
 /* ===== Color Scheme Declaration ===== */
@@ -508,9 +512,9 @@ form[role="form"] {
   .form-textarea {
     min-height: auto;
   }
-  
+
   .checkbox-input-wrapper {
     min-height: 44px;
     align-items: center;
   }
-} 
+}
