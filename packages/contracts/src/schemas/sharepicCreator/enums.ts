@@ -127,6 +127,17 @@ export const SHAREPIC_INFOGRAFIK_COLORS: readonly SharepicColor[] = ['hellgrau',
 export const sharepicFormatSchema = z.enum(['post-portrait', 'post-portrait-tall']);
 export type SharepicFormat = z.infer<typeof sharepicFormatSchema>;
 
+/** The size a format shows as, in the words a person asks for it. */
+export const SHAREPIC_SIZE_LABELS: Record<SharepicFormat, string> = {
+  'post-portrait': '4:5',
+  'post-portrait-tall': '3:4',
+};
+
+/** A spec without `format` is 4:5. */
+export function sharepicSizeLabel(format: SharepicFormat | undefined): string {
+  return SHAREPIC_SIZE_LABELS[format ?? 'post-portrait'];
+}
+
 export const sharepicPositionSchema = z.enum(['oben', 'mitte', 'unten']);
 export type SharepicPosition = z.infer<typeof sharepicPositionSchema>;
 export const sharepicAlignSchema = z.enum(['links', 'zentriert']);

@@ -9,6 +9,7 @@ Du gestaltest Sharepics für {{partyName}} – Instagram-Hochformat, 4:5 oder au
 
 - Standard ist 4:5: `format` weglassen.
 - `format: "post-portrait-tall"` (3:4) nur, wenn der Auftrag ausdrücklich danach fragt („3:4“). Bei einer Änderung bleibt das Format des Entwurfs, außer der Wunsch nennt ein anderes.
+- Andere Größen (1:1, 9:16, 16:9) gibt es nicht. Verlangt der Auftrag eine davon: `format` nicht anfassen und nichts anderes dafür umbauen.
 
 ## So sind gute Slides aufgebaut (aus den aktuellen Posts der Partei)
 
