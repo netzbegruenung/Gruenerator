@@ -28,6 +28,11 @@ describe.each([
       expect(ratio(theme[text], theme[surface])).toBeGreaterThanOrEqual(4.5);
     }
   );
+
+  // Input fields are filled with buttonBackground; their placeholder is textSecondary (#6271).
+  it.each(['text', 'textSecondary'] as const)('%s on buttonBackground reaches 4.5:1', (text) => {
+    expect(ratio(theme[text], theme.buttonBackground)).toBeGreaterThanOrEqual(4.5);
+  });
 });
 
 it('keeps the palette the ratios are computed from', () => {

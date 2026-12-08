@@ -29,6 +29,11 @@ import {
 import { fillFormFields } from '../pdfForm/pdfFormService.js';
 
 import { addCommentAnnotations, type ExportComment } from './commentAnnotations.js';
+import {
+  pagesAreUnchanged,
+  pruneDanglingStructRefs,
+  stripToCopyPathEquivalent,
+} from './keepTags.js';
 import { type RedactRect, redactPage } from './redactPages.js';
 
 import type {
@@ -437,17 +442,31 @@ export async function renderEditedPdf(
     sourceDocs.set(id, await PDFDocument.load(bytes));
   }
 
-  // 2. Build pages in order.
-  const out = await PDFDocument.create();
+  // 2. Build pages in order. When only the original form was filled (pages untouched:
+  // nothing reordered, deleted or added; nothing drawn, signed, redacted or placed as a
+  // field of its own) the source itself is edited and saved, so its tag structure survives. Drawn
+  // content would sit untagged in a tagged document, so any other export copies pages
+  // into a new, untagged document.
+  const onlySource = sourceIds.length === 1 ? sourceDocs.get(sourceIds[0]) : null;
+  const onlyFormFilled =
+    items.length === 0 &&
+    signatures.length === 0 &&
+    fields.every((field) => field.origin === 'acroform');
+  const inPlace =
+    onlySource && onlyFormFilled && pagesAreUnchanged(edits.pages, onlySource) ? onlySource : null;
+  if (inPlace) pruneDanglingStructRefs(inPlace);
+  const out = inPlace ?? (await PDFDocument.create());
   const fonts = new Fonts(out);
   const pages = new Map<string, PageCtx>();
   const frameOf = (page: PDFPage) => {
     const m = page.getMediaBox();
     return { width: m.width, height: m.height, x: m.x, y: m.y };
   };
-  for (const ref of edits.pages) {
+  for (const [i, ref] of edits.pages.entries()) {
     let page: PDFPage;
-    if (ref.source === 'blank') {
+    if (inPlace) {
+      page = inPlace.getPage(i);
+    } else if (ref.source === 'blank') {
       page = out.addPage([ref.width, ref.height]);
     } else {
       const src = sourceDocs.get(ref.source);
@@ -607,12 +626,14 @@ export async function renderEditedPdf(
   // Assemble the result from scratch: removePage leaves the replaced page's objects (and the
   // text streams under a redaction) in the context, and save() would serialize them.
   // copyPages carries only what is reachable from the copied page; Info/XMP are not carried.
-  const finalDoc = await PDFDocument.create();
-  const finished = await finalDoc.copyPages(
-    out,
-    edits.pages.map((_, i) => i)
-  );
-  for (const page of finished) finalDoc.addPage(page);
+  const finalDoc = inPlace ?? (await PDFDocument.create());
+  const finished = inPlace
+    ? inPlace.getPages()
+    : await finalDoc.copyPages(
+        out,
+        edits.pages.map((_, i) => i)
+      );
+  if (!inPlace) for (const page of finished) finalDoc.addPage(page);
 
   // Comments go on the FINAL pages (a rasterized page carries them too). One whose point lies
   // inside a redact rect of its page would point at removed content: dropped and counted.
@@ -631,6 +652,8 @@ export async function renderEditedPdf(
     });
     addCommentAnnotations(finished[i], kept, ref);
   }
+
+  if (inPlace) stripToCopyPathEquivalent(inPlace);
 
   return {
     bytes: Buffer.from(await finalDoc.save()),

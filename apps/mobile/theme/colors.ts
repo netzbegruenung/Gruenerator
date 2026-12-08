@@ -127,7 +127,9 @@ export const lightTheme = {
   textGreen: colors.primary[600],
   link: colors.primary[600],
   border: 'rgba(0, 0, 0, 0.1)',
-  buttonBackground: colors.grey[200],
+  // Eingabefelder füllen sich damit, ihr Platzhalter ist textSecondary: auf grey[200]
+  // (#dcdcdc) erreichte er 4,25:1, auf grey[100] (#efefef) 5,07:1 (#6271).
+  buttonBackground: colors.grey[100],
   buttonText: colors.black,
   card: colors.white,
   cardBorder: colors.grey[200],

@@ -326,6 +326,9 @@ function FocusSlot({
         <Text
           style={[styles.focusTitle, { color: c.title, fontFamily: DISPLAY_FONT }]}
           accessibilityRole="header"
+          // 36 pt is large text already; past 200 % (WCAG 1.4.4) „Leichte Sprache“
+          // no longer fit the card and broke mid-word (#6271).
+          maxFontSizeMultiplier={FOCUS_TITLE_MAX_FONT_SCALE}
         >
           {item.title}
         </Text>
@@ -436,6 +439,8 @@ function PopularRow({
 }
 
 const radius = Platform.select({ ios: 16, default: 12 });
+
+export const FOCUS_TITLE_MAX_FONT_SCALE = 2;
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
