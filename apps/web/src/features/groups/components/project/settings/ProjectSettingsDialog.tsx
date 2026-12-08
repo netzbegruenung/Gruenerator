@@ -1,8 +1,4 @@
-import {
-  type GroupEmailNotifications,
-  type ProjectOverviewLayout,
-  type ProjectView,
-} from '@gruenerator/contracts';
+import { type GroupEmailNotifications, type ProjectView } from '@gruenerator/contracts';
 import {
   DEFAULT_GROUP_EMAIL_NOTIFICATIONS,
   GROUP_EMAIL_NOTIFICATION_OPTIONS,
@@ -21,8 +17,6 @@ import { type ReactNode, useId } from 'react';
 
 import { useSetGroupEmailNotifications, useSetGroupViewPrefs } from '../../../hooks/useGroups';
 import { PROJECT_TAB_LABELS } from '../projectView';
-
-import { OverviewLayoutPreview } from './OverviewLayoutPreview';
 
 export const PROJECT_SETTINGS_SECTIONS = [
   { id: 'benachrichtigungen', label: 'Benachrichtigungen', scope: 'me' },
@@ -60,7 +54,6 @@ interface ProjectSettingsDialogProps {
   showEmail: boolean;
   startView: string | null | undefined;
   views: readonly ProjectView[];
-  overviewLayout: ProjectOverviewLayout;
   /** Der Reiter „Chats“ ist an; null, wo es im Projekt keine Chats gibt. */
   showChatsTab: boolean | null;
   /** Auswahl und Reihenfolge der Widgets (`ProjectWidgetsPane`); null ohne Widgets. */
@@ -224,25 +217,6 @@ export function ProjectSettingsDialog(p: ProjectSettingsDialogProps) {
   } else if (active === 'ansicht') {
     body = (
       <>
-        <Row title="Übersicht" description="Wie die Startseite des Projekts aufgebaut ist.">
-          <div className="flex items-center gap-3">
-            <OverviewLayoutPreview layout={p.overviewLayout} />
-            <Segmented
-              label="Aufbau der Übersicht"
-              value={p.overviewLayout}
-              options={[
-                { value: 'karten', label: 'Karten' },
-                { value: 'zeitleiste', label: 'Zeitleiste' },
-              ]}
-              onChange={(overviewLayout) =>
-                setPrefs.mutate(
-                  { overviewLayout },
-                  { onError: fail('Die Übersicht konnte nicht gespeichert werden.') }
-                )
-              }
-            />
-          </div>
-        </Row>
         {p.showChatsTab !== null && (
           <SwitchRow
             title="Reiter „Chats“"

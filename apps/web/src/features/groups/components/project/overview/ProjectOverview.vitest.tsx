@@ -58,42 +58,26 @@ const full = (item: GroupFeedItem, onCollapse?: () => void) => (
   </div>
 );
 
-function overview(layout: 'karten' | 'zeitleiste', onGo = vi.fn()) {
-  return renderWithProviders(
-    <ProjectOverview
-      layout={layout}
-      composer={<p>COMPOSER</p>}
-      items={[post, doc]}
-      canGo={() => true}
-      onGo={onGo}
-      widgets={(l) => <p>WIDGETS {l}</p>}
-      newCard={<p>NEU SEIT</p>}
-      renderCard={(item) => full(item)}
-      timeline={<p>ZEITLEISTE</p>}
-    />
-  );
-}
-
 describe('ProjectOverview', () => {
-  it('Karten: recent items as full cards, widgets as a column, “Alle ansehen” leads to Austausch', async () => {
-    const onGo = vi.fn();
-    const { user } = overview('karten', onGo);
-    expect(screen.getByText('NEU SEIT')).toBeInTheDocument();
-    expect(screen.getByText('VOLLE KARTE Entwurf Haushaltsrede')).toBeInTheDocument();
-    expect(screen.getByText('VOLLE KARTE Pressemitteilung')).toBeInTheDocument();
-    expect(screen.getByText('WIDGETS column')).toBeInTheDocument();
-    expect(screen.queryByText('ZEITLEISTE')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Alle ansehen' }));
-    expect(onGo).toHaveBeenCalledWith('austausch');
-  });
-
-  it('Zeitleiste: composer, timeline, then the widget grid — in that reading order', () => {
-    const { container } = overview('zeitleiste');
+  it('puts composer, pinned items and the main widgets left, the sidebar right', () => {
+    const pinnedDoc = {
+      ...doc,
+      share: { ...post.share!, shareId: 's2', pinnedAt: '2026-12-08T10:00:00Z' },
+    } as GroupFeedItem;
+    const { container } = renderWithProviders(
+      <ProjectOverview
+        composer={<p>COMPOSER</p>}
+        newCard={null}
+        items={[post, pinnedDoc]}
+        main={<p>HAUPT</p>}
+        side={<p>SEITE</p>}
+      />
+    );
     const text = container.textContent ?? '';
-    expect(text.indexOf('COMPOSER')).toBeLessThan(text.indexOf('ZEITLEISTE'));
-    expect(text.indexOf('ZEITLEISTE')).toBeLessThan(text.indexOf('WIDGETS grid'));
-    expect(screen.queryByText('NEU SEIT')).not.toBeInTheDocument();
-    expect(screen.queryByText(/VOLLE KARTE/)).not.toBeInTheDocument();
+    expect(text.indexOf('COMPOSER')).toBeLessThan(text.indexOf('Angeheftet'));
+    expect(text.indexOf('Angeheftet')).toBeLessThan(text.indexOf('HAUPT'));
+    expect(text.indexOf('HAUPT')).toBeLessThan(text.indexOf('SEITE'));
+    expect(screen.getByText('Pressemitteilung')).toBeInTheDocument();
   });
 });
 

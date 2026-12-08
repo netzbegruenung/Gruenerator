@@ -1,10 +1,16 @@
-import { DEFAULT_HIDDEN_SIDEBAR_CARDS, type ProjectSidebarCard } from '@gruenerator/contracts';
+import {
+  DEFAULT_HIDDEN_SIDEBAR_CARDS,
+  DEFAULT_MAIN_WIDGETS,
+  type ProjectSidebarCard,
+} from '@gruenerator/contracts';
 
 /** Was ein Projekt anbietet; welche Widgets es darin gibt, folgt daraus. */
 export interface WidgetAvailability {
   isSystem: boolean;
   /** Projekt mit Mitgliedern (alles außer dem System-Projekt). */
   isTeam: boolean;
+  /** Chats-Widget: wer hier Chats starten darf. */
+  hasChats: boolean;
   /** Links-Widget: Links vorhanden und die Seite kann sie bearbeiten. */
   hasLinks: boolean;
 }
@@ -21,6 +27,8 @@ export const PROJECT_SIDEBAR_CARD_LABELS: Record<ProjectSidebarCard, string> = {
   cloud: 'Cloud',
   links: 'Links',
   mitglieder: 'Mitglieder',
+  aktivitaet: 'Aktivität',
+  chats: 'Chats',
 };
 
 /** Widgets, die die KI im Projekt steuern: ausgeblendet wirken sie weiter. */
@@ -38,6 +46,7 @@ export const AI_CONTEXT_CARDS: ReadonlySet<ProjectSidebarCard> = new Set([
  */
 export function availableWidgets(a: WidgetAvailability): ProjectSidebarCard[] {
   const available: Record<ProjectSidebarCard, boolean> = {
+    aktivitaet: true,
     anweisungen: false,
     gedaechtnis: !a.isSystem,
     wiederkehrend: !a.isSystem,
@@ -49,6 +58,7 @@ export function availableWidgets(a: WidgetAvailability): ProjectSidebarCard[] {
     cloud: !a.isSystem,
     links: a.hasLinks,
     mitglieder: a.isTeam,
+    chats: a.hasChats,
   };
   return (Object.keys(available) as ProjectSidebarCard[]).filter((c) => available[c]);
 }
@@ -70,36 +80,60 @@ export function orderWidgets<T extends string>(
 /** Weicht die gespeicherte Auswahl vom Standard ab? Dann lohnt „Standard wiederherstellen". */
 export function isWidgetLayoutCustomized(
   savedOrder: readonly string[],
-  savedHidden: readonly string[]
+  savedHidden: readonly string[],
+  savedMain: readonly string[]
 ): boolean {
-  const defaults: readonly string[] = DEFAULT_HIDDEN_SIDEBAR_CARDS;
+  const same = (a: readonly string[], b: readonly string[]) =>
+    a.length === b.length && a.every((c) => b.includes(c));
   return (
     savedOrder.length > 0 ||
-    savedHidden.length !== defaults.length ||
-    savedHidden.some((c) => !defaults.includes(c))
+    !same(savedHidden, DEFAULT_HIDDEN_SIDEBAR_CARDS) ||
+    !same(savedMain, DEFAULT_MAIN_WIDGETS)
   );
 }
 
-/** Reihenfolge aller Widgets und welche davon aus sind — so, wie die Einstellungen sie zeigen. */
+/**
+ * Wo die Widgets stehen: im breiten Hauptbereich oder in der Seitenleiste,
+ * je in Reihenfolge; `hidden` sind die ausgeschalteten (aus beiden Spalten).
+ */
 export interface ProjectWidgetLayout {
-  order: ProjectSidebarCard[];
+  main: ProjectSidebarCard[];
+  side: ProjectSidebarCard[];
   hidden: ProjectSidebarCard[];
 }
 
+/** Die gespeicherte Sicht einer Person, aufgeteilt auf die beiden Spalten. */
+export function splitWidgetLayout(
+  available: readonly ProjectSidebarCard[],
+  saved: { order: readonly string[]; hidden: readonly string[]; main: readonly string[] }
+): ProjectWidgetLayout {
+  const ordered = orderWidgets(available, saved.order);
+  return {
+    main: ordered.filter((c) => saved.main.includes(c)),
+    side: ordered.filter((c) => !saved.main.includes(c)),
+    hidden: ordered.filter((c) => saved.hidden.includes(c)),
+  };
+}
+
 /**
- * Ein Zug in den Einstellungen ändert Reihenfolge und Auswahl in einem Rutsch.
- * Ausgeblendete, die es hier gerade nicht gibt, bleiben ausgeblendet.
+ * Ein Zug in den Einstellungen ändert Spalten, Reihenfolge und Auswahl in einem
+ * Rutsch. Ausgeblendete, die es hier gerade nicht gibt, bleiben ausgeblendet.
  */
 export function widgetLayoutPrefs(
   layout: ProjectWidgetLayout,
   savedHidden: readonly string[],
   available: readonly ProjectSidebarCard[]
-): { widgetOrder: ProjectSidebarCard[]; hiddenSidebarCards: ProjectSidebarCard[] } {
+): {
+  widgetOrder: ProjectSidebarCard[];
+  mainWidgets: ProjectSidebarCard[];
+  hiddenSidebarCards: ProjectSidebarCard[];
+} {
   const elsewhere = savedHidden.filter(
     (c): c is ProjectSidebarCard => !(available as readonly string[]).includes(c)
   );
   return {
-    widgetOrder: [...layout.order],
+    widgetOrder: [...layout.main, ...layout.side],
+    mainWidgets: [...layout.main],
     hiddenSidebarCards: [...layout.hidden, ...elsewhere],
   };
 }

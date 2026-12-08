@@ -50,7 +50,6 @@ describe('setGroupViewPrefs', () => {
       hidden_sidebar_cards: ['links'],
       widget_order: [],
       start_view: null,
-      overview_layout: null,
       show_chats_tab: false,
     });
     const [sql, params] = postgres.queryOne.mock.calls[0] as [string, unknown[]];
@@ -86,34 +85,26 @@ describe('setGroupViewPrefs', () => {
     expect(params).toEqual(['g1', 'u1', null]);
   });
 
-  it('stores the default overview layout as null and writes the chats tab switch', async () => {
-    const postgres = pg({ hidden_sidebar_cards: [], overview_layout: null, show_chats_tab: true });
-    const result = await setGroupViewPrefs(
-      'g1',
-      'u1',
-      { overviewLayout: 'karten', showChatsTab: true },
-      postgres as never
-    );
+  it('writes the chats tab switch', async () => {
+    const postgres = pg({ hidden_sidebar_cards: [], show_chats_tab: true });
+    const result = await setGroupViewPrefs('g1', 'u1', { showChatsTab: true }, postgres as never);
     const [sql, params] = postgres.queryOne.mock.calls[0] as [string, unknown[]];
-    expect(sql).toContain('overview_layout = $3');
-    expect(sql).toContain('show_chats_tab = $4');
-    expect(params).toEqual(['g1', 'u1', null, true]);
+    expect(sql).toContain('show_chats_tab = $3');
+    expect(params).toEqual(['g1', 'u1', true]);
     expect(result?.show_chats_tab).toBe(true);
   });
 
-  it('keeps a non-default overview layout', async () => {
-    const postgres = pg({ hidden_sidebar_cards: [], overview_layout: 'zeitleiste' });
+  it('writes the main column widgets without duplicates', async () => {
+    const postgres = pg({ hidden_sidebar_cards: [], main_widgets: ['aktivitaet', 'chats'] });
     const result = await setGroupViewPrefs(
       'g1',
       'u1',
-      { overviewLayout: 'zeitleiste' },
+      { mainWidgets: ['aktivitaet', 'chats', 'aktivitaet'] },
       postgres as never
     );
-    expect((postgres.queryOne.mock.calls[0] as [string, unknown[]])[1]).toEqual([
-      'g1',
-      'u1',
-      'zeitleiste',
-    ]);
-    expect(result?.overview_layout).toBe('zeitleiste');
+    const [sql, params] = postgres.queryOne.mock.calls[0] as [string, unknown[]];
+    expect(sql).toContain('main_widgets = $3::text[]');
+    expect(params).toEqual(['g1', 'u1', ['aktivitaet', 'chats']]);
+    expect(result?.main_widgets).toEqual(['aktivitaet', 'chats']);
   });
 });

@@ -19,6 +19,7 @@ import { GroupFeedCard } from '../feed/GroupFeedCard';
 import { GroupColorPicker } from '../GroupColorPicker';
 import GroupJoinRequestsSection from '../GroupJoinRequestsSection';
 import GroupVisibilityDialog from '../GroupVisibilityDialog';
+import { ProjectAddMenu } from '../ProjectAddMenu';
 import { ProjectBoardTasksCard } from '../ProjectBoardTasksCard';
 import { ProjectChatComposer } from '../ProjectChatComposer';
 import { ProjectContentsPane } from '../ProjectContentsPane';
@@ -40,8 +41,13 @@ import { visibleProjectViews } from './projectView';
 import { ProjectSettingsDialog } from './settings/ProjectSettingsDialog';
 import { useProjectReadState } from './state/useProjectReadState';
 import { useProjectTab } from './state/useProjectTab';
+import { ProjectContextDialog } from './widgets/ProjectContextDialog';
 import { ProjectFixedWidget } from './widgets/ProjectFixedWidget';
-import { ProjectWidget, type ProjectWidgetData } from './widgets/ProjectWidget';
+import {
+  ProjectWidget,
+  type ProjectWidgetData,
+  type WidgetPlacement,
+} from './widgets/ProjectWidget';
 import { ProjectWidgetList } from './widgets/ProjectWidgetList';
 import { ProjectWidgetsPane } from './widgets/ProjectWidgetsPane';
 import { useProjectWidgetLayout } from './widgets/useProjectWidgetLayout';
@@ -77,8 +83,8 @@ export interface GroupData {
     start_view?: string | null;
     hidden_sidebar_cards?: string[];
     widget_order?: string[];
-    overview_layout?: string | null;
     show_chats_tab?: boolean;
+    main_widgets?: string[];
   };
   groupInfo?: GroupInfo;
   joinToken?: string;
@@ -195,7 +201,6 @@ const ProjectPage = memo(
     // Der Reiter „Chats" ist ein Opt-in je Person; sonst führt „Zuletzt" unter
     // dem Composer zu den Chats.
     const showChatsTab = showChats && membership?.show_chats_tab === true;
-    const overviewLayout = membership?.overview_layout === 'zeitleiste' ? 'zeitleiste' : 'karten';
     // Austausch ausgeschaltet: der Reiter bleibt, solange es Bisheriges zu lesen gibt.
     const austauschEnabled = info?.austausch_enabled !== false;
     const hasAustauschTab =
@@ -301,15 +306,18 @@ const ProjectPage = memo(
       available: availableWidgets({
         isSystem,
         isTeam,
+        hasChats: showChats,
         hasLinks: !!onUpdateLink && !!onDeleteLink && groupLinks.length > 0,
       }),
       savedHidden: membership?.hidden_sidebar_cards,
       savedOrder: membership?.widget_order,
+      savedMain: membership?.main_widgets,
       onErrorMessage,
     });
 
     // ── Dialoge ─────────────────────────────────────────────────────────
     const [membersOpen, setMembersOpen] = useState(false);
+    const [contextOpen, setContextOpen] = useState(false);
     const [deleteOpen, setDeleteOpen] = useState(false);
     const [leaveOpen, setLeaveOpen] = useState(false);
     const [visibilityOpen, setVisibilityOpen] = useState(false);
@@ -370,7 +378,7 @@ const ProjectPage = memo(
       onError: (message: string) => onErrorMessage?.(message),
     };
 
-    const widgetData: ProjectWidgetData = {
+    const widgetData: Omit<ProjectWidgetData, 'activity'> = {
       recipeItems,
       fileItems,
       landesverband: info?.landesverband,
@@ -387,7 +395,7 @@ const ProjectPage = memo(
           : null,
       members: members ?? [],
       onShowMembers: () => setMembersOpen(true),
-      onOpenContents: () => selectTab('inhalte'),
+      onOpenContents: () => setContextOpen(true),
     };
     const onlineMembers =
       isTeam && !isLoadingMembers
@@ -408,7 +416,7 @@ const ProjectPage = memo(
     const newKeys = read.allRead ? new Set<string>() : new Set(read.news.latest.map((i) => i.key));
     // Ein Element als volle Karte wie im Austausch; `onCollapse` klappt es in der
     // Zeitleiste wieder zu.
-    const feedCard = (item: GroupFeedItem, onCollapse: (() => void) | null, compact = false) => (
+    const feedCard = (item: GroupFeedItem, onCollapse: (() => void) | null) => (
       <GroupFeedCard
         item={item}
         groupId={groupId}
@@ -420,9 +428,19 @@ const ProjectPage = memo(
         isCloning={cloneTemplate.isPending && cloneTemplate.variables === item.id}
         actions={shareActions}
         onCollapse={onCollapse}
-        compact={compact}
       />
     );
+    const activity = (placement: WidgetPlacement) => (
+      <ProjectTimeline
+        items={feedItems}
+        newKeys={newKeys}
+        onReadAll={newKeys.size > 0 ? read.markAllRead : null}
+        onSummarize={showChats && newKeys.size > 0 ? read.summarizeNews : null}
+        renderPost={feedCard}
+        shown={placement === 'main' ? 8 : 4}
+      />
+    );
+    const fullWidgetData: ProjectWidgetData = { ...widgetData, activity };
 
     return (
       <ProjectProvider value={project}>
@@ -534,22 +552,31 @@ const ProjectPage = memo(
               />
             ) : (
               <ProjectOverview
-                layout={overviewLayout}
                 composer={showChats ? composer('none') : null}
                 items={feedItems}
-                canGo={canGo}
-                onGo={goToTab}
-                widgets={(layout) => (
+                main={
                   <ProjectWidgetList
-                    layout={layout}
-                    fixed={<ProjectFixedWidget data={widgetData} onDiscuss={onDiscuss} />}
-                    cards={widgets.visibleCards}
-                    onCustomize={isMember ? () => openSettings('widgets') : null}
-                    render={(card) => <ProjectWidget card={card} data={widgetData} />}
+                    cards={widgets.mainCards}
+                    render={(card) => (
+                      <ProjectWidget card={card} data={fullWidgetData} placement="main" />
+                    )}
                   />
-                )}
+                }
+                side={
+                  <ProjectWidgetList
+                    fixed={<ProjectFixedWidget data={fullWidgetData} onDiscuss={onDiscuss} />}
+                    cards={widgets.sideCards}
+                    render={(card) => (
+                      <ProjectWidget card={card} data={fullWidgetData} placement="side" />
+                    )}
+                  />
+                }
                 newCard={
-                  read.visitSince && read.news.latest.length > 0 ? (
+                  // Die Aktivität markiert Neues selbst.
+                  !widgets.mainCards.includes('aktivitaet') &&
+                  !widgets.sideCards.includes('aktivitaet') &&
+                  read.visitSince &&
+                  read.news.latest.length > 0 ? (
                     <ProjectNewCard
                       label={read.newLabel}
                       lastSeenAt={read.visitSince}
@@ -561,16 +588,6 @@ const ProjectPage = memo(
                       onSummarize={showChats ? read.summarizeNews : null}
                     />
                   ) : null
-                }
-                renderCard={(item) => feedCard(item, null, item.kind !== 'post')}
-                timeline={
-                  <ProjectTimeline
-                    items={feedItems}
-                    newKeys={newKeys}
-                    onReadAll={newKeys.size > 0 ? read.markAllRead : null}
-                    onSummarize={showChats && newKeys.size > 0 ? read.summarizeNews : null}
-                    renderPost={feedCard}
-                  />
                 }
               />
             )
@@ -623,6 +640,17 @@ const ProjectPage = memo(
           onConfirm={confirmDeleteGroup}
         />
         <LeaveProjectDialog open={leaveOpen} onOpenChange={setLeaveOpen} />
+        <ProjectContextDialog
+          open={contextOpen}
+          onOpenChange={setContextOpen}
+          items={fileItems}
+          actions={shareActions}
+          addMenu={
+            canShare && !isSystem ? (
+              <ProjectAddMenu {...addMenuProps} compact onPickExisting={addExisting.openDialog} />
+            ) : null
+          }
+        />
         <MembersDialog
           open={membersOpen}
           onOpenChange={setMembersOpen}
@@ -644,14 +672,14 @@ const ProjectPage = memo(
             emailLevel={membership?.email_notifications}
             showEmail={isTeam && hasOthers}
             startView={membership?.start_view}
-            overviewLayout={overviewLayout}
             showChatsTab={showChats ? showChatsTab : null}
             views={visibleViews}
             widgets={
-              widgets.orderedCards.length > 0 ? (
+              widgets.layout.main.length + widgets.layout.side.length > 0 ? (
                 <ProjectWidgetsPane
-                  order={widgets.orderedCards}
-                  hidden={widgets.hiddenCards}
+                  main={widgets.layout.main}
+                  side={widgets.layout.side}
+                  hidden={widgets.layout.hidden}
                   onChange={widgets.save}
                   onReset={widgets.reset}
                 />

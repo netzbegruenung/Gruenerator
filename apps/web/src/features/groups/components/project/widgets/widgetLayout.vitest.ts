@@ -4,12 +4,14 @@ import {
   availableWidgets,
   isWidgetLayoutCustomized,
   orderWidgets,
+  splitWidgetLayout,
   widgetLayoutPrefs,
 } from './widgetLayout';
 
 const team = {
   isSystem: false,
   isTeam: true,
+  hasChats: true,
   hasLinks: false,
 };
 
@@ -17,11 +19,13 @@ describe('availableWidgets', () => {
   it('offers every widget but links in a project', () => {
     // Anweisungen, Kontext und Rezepte stehen fest im Widget „Projekt".
     expect(availableWidgets(team)).toEqual([
+      'aktivitaet',
       'gedaechtnis',
       'wiederkehrend',
       'aufgaben',
       'cloud',
       'mitglieder',
+      'chats',
     ]);
   });
 
@@ -31,8 +35,9 @@ describe('availableWidgets', () => {
         ...team,
         isSystem: true,
         isTeam: false,
+        hasChats: false,
       })
-    ).toEqual([]);
+    ).toEqual(['aktivitaet']);
   });
 });
 
@@ -44,23 +49,44 @@ describe('orderWidgets', () => {
 });
 
 describe('isWidgetLayoutCustomized', () => {
-  it('is false for the default and true once order or selection differ', () => {
-    expect(isWidgetLayoutCustomized([], ['mitglieder', 'cloud', 'aufgaben'])).toBe(false);
-    expect(isWidgetLayoutCustomized([], ['aufgaben', 'mitglieder', 'cloud'])).toBe(false);
-    expect(isWidgetLayoutCustomized(['inhalte'], ['mitglieder', 'cloud', 'aufgaben'])).toBe(true);
-    expect(isWidgetLayoutCustomized([], ['mitglieder'])).toBe(true);
-    expect(isWidgetLayoutCustomized([], [])).toBe(true);
+  const hidden = ['mitglieder', 'cloud', 'aufgaben', 'chats'];
+  it('is false for the default and true once order, selection or columns differ', () => {
+    expect(isWidgetLayoutCustomized([], hidden, ['aktivitaet'])).toBe(false);
+    expect(isWidgetLayoutCustomized([], [...hidden].reverse(), ['aktivitaet'])).toBe(false);
+    expect(isWidgetLayoutCustomized(['cloud'], hidden, ['aktivitaet'])).toBe(true);
+    expect(isWidgetLayoutCustomized([], ['mitglieder'], ['aktivitaet'])).toBe(true);
+    expect(isWidgetLayoutCustomized([], hidden, ['aktivitaet', 'chats'])).toBe(true);
+  });
+});
+
+describe('splitWidgetLayout', () => {
+  it('puts the main widgets left in their saved order and the rest in the sidebar', () => {
+    expect(
+      splitWidgetLayout(['aktivitaet', 'gedaechtnis', 'cloud', 'chats'], {
+        order: ['chats', 'aktivitaet'],
+        hidden: ['cloud'],
+        main: ['aktivitaet', 'chats'],
+      })
+    ).toEqual({
+      main: ['chats', 'aktivitaet'],
+      side: ['gedaechtnis', 'cloud'],
+      hidden: ['cloud'],
+    });
   });
 });
 
 describe('widgetLayoutPrefs', () => {
-  it('saves order and selection and keeps hidden widgets the project lacks', () => {
+  it('saves columns, order and selection and keeps hidden widgets the project lacks', () => {
     expect(
       widgetLayoutPrefs(
-        { order: ['cloud', 'gedaechtnis'], hidden: ['cloud'] },
+        { main: ['aktivitaet'], side: ['cloud', 'gedaechtnis'], hidden: ['cloud'] },
         ['links', 'cloud'],
-        ['gedaechtnis', 'cloud']
+        ['aktivitaet', 'gedaechtnis', 'cloud']
       )
-    ).toEqual({ widgetOrder: ['cloud', 'gedaechtnis'], hiddenSidebarCards: ['cloud', 'links'] });
+    ).toEqual({
+      widgetOrder: ['aktivitaet', 'cloud', 'gedaechtnis'],
+      mainWidgets: ['aktivitaet'],
+      hiddenSidebarCards: ['cloud', 'links'],
+    });
   });
 });

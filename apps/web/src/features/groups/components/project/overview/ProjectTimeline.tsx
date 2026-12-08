@@ -1,6 +1,7 @@
 import { type GroupFeedItem, personInitials } from '@gruenerator/shared/groups';
 import { cn } from '@gruenerator/ui';
 import { type ReactNode, useId, useMemo, useState } from 'react';
+import { PiPulse } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
 import { feedItemHref } from '../../../config/groupFeedPresentation';
@@ -8,8 +9,7 @@ import { formatRelativeDate } from '../../SpaceChatsSection';
 
 import { timelineDays, timelineSentence } from './timeline';
 
-const SHOWN = 8;
-const MORE = 10;
+const SHOWN = 4;
 
 interface ProjectTimelineProps {
   items: readonly GroupFeedItem[];
@@ -21,6 +21,8 @@ interface ProjectTimelineProps {
   onSummarize: (() => void) | null;
   /** Die volle Beitragskarte, aufgeklappt an Ort und Stelle. */
   renderPost: (item: GroupFeedItem, onCollapse: () => void) => ReactNode;
+  /** Wie viele Einträge zuerst stehen (Hauptbereich mehr als Seitenleiste). */
+  shown?: number;
 }
 
 /**
@@ -33,9 +35,10 @@ export function ProjectTimeline({
   onReadAll,
   onSummarize,
   renderPost,
+  shown = SHOWN,
 }: ProjectTimelineProps) {
   const titleId = useId();
-  const [limit, setLimit] = useState(SHOWN);
+  const [limit, setLimit] = useState(shown);
   const [openPost, setOpenPost] = useState<string | null>(null);
   const days = useMemo(() => timelineDays(items, newKeys, limit), [items, newKeys, limit]);
   const newCount = newKeys.size;
@@ -46,8 +49,9 @@ export function ProjectTimeline({
       className="flex flex-col gap-sm rounded-[20px] bg-card px-4 py-3.5 shadow-sm"
     >
       <div className="flex items-center justify-between gap-xs">
-        <h2 id={titleId} className="m-0 text-[15px] font-semibold">
-          Neu im Projekt
+        <h2 id={titleId} className="m-0 flex items-center gap-sm text-[15px] font-semibold">
+          <PiPulse aria-hidden className="size-5 shrink-0 text-primary-600 dark:text-primary-400" />
+          Aktivität
         </h2>
         {newCount > 0 && (
           <span className="rounded-full bg-primary-100 px-2 py-0.5 text-xs font-semibold text-primary-800 dark:bg-primary-900 dark:text-primary-100">
@@ -159,7 +163,7 @@ export function ProjectTimeline({
           {items.length > limit && (
             <button
               type="button"
-              onClick={() => setLimit((n) => n + MORE)}
+              onClick={() => setLimit((n) => n + shown)}
               className={cn(FOOT, 'ml-auto')}
             >
               Ältere anzeigen
