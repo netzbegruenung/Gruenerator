@@ -26,9 +26,10 @@ export type DocSection = {
    */
   navbarOrder?: number;
   /**
-   * Shortcuts into the section. Only two places read them: the Features
-   * navbar dropdown and the footer's "Verstehen" column (Basics) — the other
-   * sections leave them out. Labels match the pages' sidebar_label.
+   * Shortcuts into the section, listed under its name in the startpage
+   * directory. Two more readers take only one section's list: the Features
+   * navbar dropdown (Features) and the footer's "Verstehen" column (Basics).
+   * Labels match the pages' sidebar_label where one exists.
    */
   topPages?: { label: string; to: string }[];
 };
@@ -62,6 +63,17 @@ export const SECTIONS: DocSection[] = [
     sidebarId: 'guidesSidebar',
     navbar: 'direct',
     navbarOrder: 2,
+    topPages: [
+      { label: 'Sharepic erstellen', to: '/docs/guides/bilder-videos/sharepic-erstellen' },
+      {
+        label: 'Social-Media-Beitrag schreiben',
+        to: '/docs/guides/texte-dokumente/social-media-beitrag',
+      },
+      { label: 'Antrag für den Gemeinderat', to: '/docs/guides/texte-dokumente/antrag-stadtrat' },
+      { label: 'Video untertiteln', to: '/docs/guides/bilder-videos/video-untertiteln' },
+      { label: 'Projekt erstellen', to: '/docs/guides/wissen-projekte/projekt-erstellen' },
+      { label: 'Grüne Wolke einbinden', to: '/docs/guides/verbinden/gruene-wolke-einbinden' },
+    ],
   },
   {
     id: 'chat',
@@ -71,6 +83,13 @@ export const SECTIONS: DocSection[] = [
     intro: '/docs/chat/ki-chat',
     sidebarId: 'chatSidebar',
     navbar: 'features',
+    topPages: [
+      { label: 'Der KI-Chat', to: '/docs/chat/ki-chat' },
+      { label: 'Was kann ich fragen?', to: '/docs/chat/was-kann-ich-fragen' },
+      { label: 'Dateien hinzufügen', to: '/docs/chat/dateien-hinzufuegen' },
+      { label: 'KI-Modelle', to: '/docs/chat/ki-modelle' },
+      { label: 'Im Projekt chatten', to: '/docs/chat/im-projekt-chatten' },
+    ],
   },
   {
     id: 'features',
@@ -95,6 +114,11 @@ export const SECTIONS: DocSection[] = [
     intro: '/docs/sonstiges/inhaltsdatenbank',
     sidebarId: 'sonstigesSidebar',
     navbar: 'direct',
+    topPages: [
+      { label: 'Einstellungen', to: '/docs/sonstiges/einstellungen' },
+      { label: 'Inhaltsdatenbank', to: '/docs/sonstiges/inhaltsdatenbank' },
+      { label: 'Wie diese Doku entsteht', to: '/docs/sonstiges/wie-diese-doku-entsteht' },
+    ],
   },
 ];
 
@@ -131,6 +155,16 @@ export const QUICK_TASKS: QuickTask[] = [
     description: 'Konnektoren einrichten — vom Kalender bis zur Grünen Wolke.',
     to: '/docs/guides/verbinden/konnektoren-einrichten',
   },
+];
+
+// The chips under the startpage search: what people look for most.
+export const SEARCH_SHORTCUTS: { label: string; to: string }[] = [
+  { label: 'Sharepic erstellen', to: '/docs/guides/bilder-videos/sharepic-erstellen' },
+  { label: 'Notebook anlegen', to: '/docs/guides/wissen-projekte/eigenes-notebook-erstellen' },
+  { label: 'Antrag schreiben', to: '/docs/guides/texte-dokumente/antrag-stadtrat' },
+  { label: 'Landesverband', to: '/docs/guides/einrichten/landesverband-einrichten' },
+  { label: 'KI-Modelle', to: '/docs/chat/ki-modelle' },
+  { label: 'Deine Daten', to: '/docs/basics/notebook' },
 ];
 
 // Small utilities that don't fit the section grid.
