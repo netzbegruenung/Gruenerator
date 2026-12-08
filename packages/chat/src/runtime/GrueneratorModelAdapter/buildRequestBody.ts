@@ -1,6 +1,7 @@
 import {
   confirmActionTypeSchema,
   EDITOR_EDIT_TOOL_KEYS,
+  sharepicSizeSchema,
   VISUAL_BLOCK_KINDS,
 } from '@gruenerator/contracts';
 
@@ -313,6 +314,8 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
     // was built with. A type missing here would be dropped at the parser, so
     // the server must not promise a card for it (see `confirmActions`).
     confirmActions: [...confirmActionTypeSchema.options],
+    // The sizes this bundle's creator spec parser accepts (the enum it was built with).
+    sharepicSizes: [...sharepicSizeSchema.options],
     defaultNotebookId: config.selectedNotebookId || undefined,
     initialAssistantMessage: seededInitialAssistantMessage,
     temporary: temporary || undefined,

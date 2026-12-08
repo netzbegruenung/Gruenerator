@@ -1,6 +1,8 @@
 import {
   SHAREPIC_EMOJI,
   SHAREPIC_FORMS,
+  SHAREPIC_SIZE_LABELS,
+  type SharepicSize,
   sharepicCreatorLocaleSchema,
   sharepicFormSchema,
   sharepicFormatSchema,
@@ -160,7 +162,7 @@ export const SPEC_SCHEMA = {
       type: 'string',
       enum: sharepicFormatSchema.options,
       description:
-        '"post-portrait-tall" (3:4) nur, wenn der Auftrag ausdrücklich 3:4 verlangt; sonst weglassen (4:5).',
+        'Nur, wenn der Auftrag ausdrücklich eine Größe verlangt: "post-portrait-tall" = 3:4, "profile-square" = 1:1 (quadratisch), "story-portrait" = 9:16 (Story). Sonst weglassen (4:5).',
     },
     seitenzahl: {
       type: 'string',
@@ -194,6 +196,37 @@ export const SPEC_SCHEMA = {
  */
 const DE_ITEMS_NOTE =
   ' Nur Deutschland: {"type":"vergleich",…,"stil":"spalten"} teilt die Slide randlos (links Mint, rechts Grasgrün, VS dazwischen; dann allein auf der Slide, titel bis 48 Zeichen mit einer ++…++-Box, 2–5 punkte bis 70 Zeichen; ein Punkt der anderen Seite, der stimmt, beginnt mit „✓ “); in termine darf der titel eines Eintrags mit dem Ort in ++…++ beginnen („++Altstadt++ Radtour“); {"type":"liste","stil":"kasten"} ohne Aufzählungszeichen, jeder Punkt beginnt mit seiner Kennzahl in ++…++ („++fast 7 Jahre++ die Finanzierung …“); {"type":"absatz",…,"klein":true} hält einen Absatz in Grundschrift (Schlusszeile „Das ganze Interview auf ++medium.de++“, lange Textseiten); ein zitat darf bis 600, ein absatz bis 500 Zeichen lang sein – lange Textseiten wie Interview-Auszüge.';
+
+/**
+ * The draft schema restricted to the sizes the client can show. A shipped app drops
+ * a creator spec in a size its bundled enum lacks, so the model may only name those.
+ * All four sizes: the schema unchanged.
+ */
+export function withSizes<S extends typeof SPEC_SCHEMA>(
+  schema: S,
+  sizes: readonly SharepicSize[]
+): S {
+  const formats = sharepicFormatSchema.options.filter((format) =>
+    sizes.includes(SHAREPIC_SIZE_LABELS[format])
+  );
+  if (formats.length === sharepicFormatSchema.options.length) return schema;
+  const named = formats
+    .filter((f) => f !== 'post-portrait')
+    .map((f) => `"${f}" = ${SHAREPIC_SIZE_LABELS[f]}`)
+    .join(', ');
+  const format = {
+    type: 'string',
+    enum: formats,
+    description: `Nur, wenn der Auftrag ausdrücklich eine Größe verlangt: ${named}. Andere Größen (quadratisch, Story) gibt es in dieser App-Version nicht. Sonst weglassen (4:5).`,
+  };
+  // The enum narrows to a subset of the format literals: a boundary cast, the keys stay the same.
+  return { ...schema, properties: { ...schema.properties, format } } as unknown as S;
+}
+
+/** Said to the model when the client cannot show every size (same limit as `withSizes`). */
+export function sizesNote(sizes: readonly SharepicSize[]): string {
+  return `Größen in dieser App-Version: ${sizes.join(', ')}. Eine andere Größe (quadratisch 1:1, Story 9:16) gibt es hier nicht: "format" dann weglassen und nichts dafür umbauen.`;
+}
 
 /** GRÜNE JUGEND Deutschland: the DE options without the party's sunflower and band. */
 export function specSchemaGjDe(): typeof SPEC_SCHEMA_DE {
@@ -245,3 +278,36 @@ export const SPEC_SCHEMA_DE = {
     },
   },
 };
+
+/**
+ * A revision's report on its own work, next to the spec: the part of the wish
+ * it could not carry out. It is not design data — `takeOffen` strips it before
+ * the spec is validated. Not for a first draft: it has no instruction to fall short of.
+ */
+export const OFFEN_MAX = 200;
+
+export function withOffen<T extends { properties: object }>(
+  schema: T
+): T & { properties: { offen: { type: 'string'; description: string } } } {
+  return {
+    ...schema,
+    properties: {
+      ...schema.properties,
+      offen: {
+        type: 'string',
+        description:
+          'Welcher Teil des Änderungswunschs NICHT umgesetzt wurde und warum, in einem kurzen Satz (z. B. weil es mit den vorhandenen Bausteinen nicht geht, oder weil du etwas anderes geändert hast). Leer lassen, wenn alles umgesetzt ist. Das ist ein Bericht, kein Teil des Entwurfs.',
+      },
+    },
+  };
+}
+
+/** Splits the revision's report off the answer, so it never reaches the spec; empty or absent: null. */
+export function takeOffen(input: unknown): { input: unknown; offen: string | null } {
+  if (typeof input !== 'object' || input === null || !('offen' in input)) {
+    return { input, offen: null };
+  }
+  const { offen, ...rest } = input as Record<string, unknown>;
+  const text = typeof offen === 'string' ? offen.replace(/\s+/g, ' ').trim() : '';
+  return { input: rest, offen: text ? text.slice(0, OFFEN_MAX) : null };
+}

@@ -168,6 +168,18 @@ function inCapitals(slide: SharepicSlide): SharepicSlide {
   };
 }
 
+/**
+ * How much of a photo-strip slide the text panel takes: the event template's
+ * 60 % of the height. A format shorter than 4:5 (the square) keeps the panel
+ * as high as it is on 4:5, down to a quarter left for the photo — at 60 % of
+ * 1080 px a body text fell to 25 px and still ran into the logo.
+ */
+function textPanelHeight(canvas: CanvasFormat): number {
+  const { photo, canvas: reference } = VERANSTALTUNG_CONFIG;
+  const share = 1 - photo.height / reference.height;
+  return Math.min(canvas.height * 0.75, Math.max(canvas.height * share, reference.height * share));
+}
+
 export function composeSharepic(spec: SharepicSpec, options: ComposeOptions): ComposedSharepic {
   const count = spec.slides.length;
   const format = spec.format ?? DEFAULT_FORMAT_ID;
@@ -360,9 +372,7 @@ function composeSlide(
     }
   } else if (bg.kind === 'foto-oben') {
     surface = bg.panelColor;
-    // The event template's strip share (40 %), on whatever height the format has.
-    areaTop =
-      (VERANSTALTUNG_CONFIG.photo.height * canvas.height) / VERANSTALTUNG_CONFIG.canvas.height;
+    areaTop = canvas.height - textPanelHeight(canvas);
     // The photo is cover-fitted to the whole canvas; move its middle into the strip.
     out.imageOffset = { x: 0, y: areaTop / 2 - canvas.height / 2 };
     out.imageScale = 1;
@@ -371,7 +381,7 @@ function composeSlide(
     // The colour carries the text at the top; the photo starts at a hard edge
     // (a soft fade reads as a smear on AT, and the posts cut it clean).
     surface = bg.panelColor;
-    areaBottom = canvas.height * 0.6;
+    areaBottom = textPanelHeight(canvas);
     // The lower strip, from where the text area ends: the photo's middle goes there.
     out.imageOffset = { x: 0, y: (areaBottom + canvas.height) / 2 - canvas.height / 2 };
     out.imageScale = 1;

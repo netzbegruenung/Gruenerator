@@ -155,4 +155,22 @@ describe('retweakDeck', () => {
     const result = await retweakDeck(() => [], 'x', { navigation: 'keine' }, compose);
     expect(result).toBeNull();
   });
+
+  it('composes the deck in another size, hand texts kept, the choice untouched', async () => {
+    const pages = await minted();
+    items(pages[1]!.state, 'additionalTexts').find((t) => t.id === 'sc-1-text')!.text =
+      'Von Hand getippt';
+    const result = await retweakDeck(() => pages, deckOf(pages), {}, compose, 'profile-square');
+    const next = applied(pages, result!.ops);
+
+    expect(next.map((p) => readSharepicSource(p)!.slide.format)).toEqual(
+      pages.map(() => 'profile-square')
+    );
+    expect(JSON.stringify(next[1]!.state)).toContain('Von Hand getippt');
+    // Laid out for 1080 px height: nothing sits below the square.
+    for (const p of next) {
+      for (const t of p.state.additionalTexts as { y: number }[]) expect(t.y).toBeLessThan(1080);
+    }
+    expect(JSON.stringify(next[0]!.state)).not.toEqual(JSON.stringify(pages[0]!.state));
+  });
 });

@@ -139,6 +139,8 @@ describe('runSharepicGeneration', () => {
       userId: null,
       photos: [],
       photoBericht: [],
+      // The state of this test declares no sizes: the legacy pair.
+      sizes: ['4:5', '3:4'],
     });
     expect(mocks.create).not.toHaveBeenCalled();
     expect(send).toHaveBeenCalledWith('sharepic_complete', {
@@ -146,6 +148,26 @@ describe('runSharepicGeneration', () => {
       variants: [REVISED],
       review: { brief: 'Headline kürzer', mode: 'edit' },
     });
+  });
+
+  it('refuses to redraft a sharepic in a size the client cannot show', async () => {
+    const square: PriorSharepic = {
+      ...CREATOR_PRIOR,
+      props: { creatorSpec: { ...SPEC, format: 'profile-square' }, attributions: [null] },
+    };
+    const { send, done } = run('Headline kürzer', {
+      instruction: 'Headline kürzer',
+      prior: square,
+    });
+    expect(await done).toEqual({ variants: [], failure: 'unchanged' });
+    expect(mocks.revise).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledWith(
+      'sharepic_complete',
+      expect.objectContaining({
+        variants: [],
+        message: expect.stringContaining('Größe 1:1') as string,
+      })
+    );
   });
 
   // Live 11.10.2026: „Mach die Schrift weiß" kam als Kopie mit „Überarbeitet" zurück.

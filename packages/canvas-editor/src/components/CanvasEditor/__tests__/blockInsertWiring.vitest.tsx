@@ -10,7 +10,7 @@ import { loadCanvasConfig, type AdditionalText } from '@ggraphic/editor/config';
 import { type CanvasEditorServices } from '@ggraphic/editor/host';
 import { CanvasEditorProvider } from '@ggraphic/editor/shell';
 import { AutoSaveStoreProvider } from '@ggraphic/editor/store';
-import { sharepicBlockSpec, type SharepicBlock } from '@gruenerator/contracts';
+import { sharepicBlockSpec, type SharepicBlock, type SharepicFormat } from '@gruenerator/contracts';
 import { act, cleanup, render } from '@testing-library/react';
 import Konva from 'konva';
 import React, { createRef } from 'react';
@@ -40,10 +40,7 @@ const GJ_BLOCK: SharepicBlock = {
 const measure = (text: string, fontSize: number) => text.length * fontSize * 0.5;
 
 const composeBlock = vi.fn(
-  async (
-    block: SharepicBlock,
-    { format, color }: { format: 'post-portrait' | 'post-portrait-tall'; color: string }
-  ) => {
+  async (block: SharepicBlock, { format, color }: { format: SharepicFormat; color: string }) => {
     const spec = sharepicBlockSpec(block.locale, { ...block, color } as SharepicBlock, format);
     return composeSharepic(spec, { photoSrc: (f) => `/media/${f}`, measure, kiLabel: false })
       .slides[0]!;

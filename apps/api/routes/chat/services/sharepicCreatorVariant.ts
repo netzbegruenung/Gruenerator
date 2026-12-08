@@ -15,7 +15,9 @@ import {
   type SharepicChatProps,
   type SharepicChatReview,
   type SharepicDraftResponse,
+  type SharepicFormat,
   type SharepicFormId,
+  type SharepicSize,
   type SharepicSpec,
   type SharepicVariant,
   type SharepicVorlage,
@@ -107,7 +109,7 @@ export function toCreatorVariant(
     revisionOf: string | null;
     editorChangesDropped: boolean;
     /** The chat's own photos; their ids resolve to these urls when the sharepic is composed. */
-    photos?: readonly SharepicOwnPhotoWithUrl[];
+    photos?: readonly Pick<SharepicOwnPhotoWithUrl, 'id' | 'url'>[];
     /** Photos of this turn that were left out — the answer mentions them. */
     photoBericht?: readonly SharepicBerichtEintrag[];
   }
@@ -134,6 +136,30 @@ export function toCreatorVariant(
       pages: draft.spec.slides.map((_, slide) => ({ ...props, slide })),
     }),
   };
+}
+
+/**
+ * The same sharepic on another sheet. No draft runs: the composer lays every
+ * element out from the format, so the words and the design stay as they are.
+ */
+export function resizeCreatorSharepic(args: {
+  prior: PriorSharepic;
+  props: SharepicChatProps;
+  format: SharepicFormat;
+}): SharepicVariant {
+  const { props } = args;
+  return toCreatorVariant(
+    {
+      spec: { ...props.creatorSpec, format: args.format },
+      chapters: [],
+      attributions: props.attributions,
+    },
+    {
+      revisionOf: args.prior.variantId,
+      editorChangesDropped: args.prior.canvasId !== null,
+      ...(props.photos && { photos: props.photos }),
+    }
+  );
 }
 
 export function paintersFor(userId: string | null): SharepicPainters {
@@ -165,6 +191,8 @@ export async function createCreatorSharepic(args: {
   /** The person's own photos of this chat, analysed and stored. */
   photos: readonly SharepicOwnPhotoWithUrl[];
   photoBericht?: readonly SharepicBerichtEintrag[];
+  /** The sizes the client can show (`allowedSharepicSizes(state)`) — the draft default is all of them. */
+  sizes: readonly SharepicSize[];
 }): Promise<SharepicVariant> {
   const { vorlage } = args;
   // Only the request's own dates must reach the sharepic, not the material's.
@@ -179,7 +207,15 @@ export async function createCreatorSharepic(args: {
         args.photos,
         paintersFor(args.userId),
         vorlage.form,
-        args.brief
+        args.brief,
+        null,
+        null,
+        false,
+        null,
+        false,
+        args.brief,
+        false,
+        args.sizes
       )
     : await draftSharepic(
         buildCreatorPrompt(args),
@@ -194,7 +230,9 @@ export async function createCreatorSharepic(args: {
         args.oneSlide,
         args.brand,
         false,
-        args.request
+        args.request,
+        false,
+        args.sizes
       );
   // A themed Vorlage's theme is part of the look the person picked: the model
   // drops it now and then (a remembrance on plain green), so it is kept here.
@@ -219,7 +257,14 @@ export async function reviseCreatorSharepic(args: {
   /** Photos the revised sharepic already holds plus this turn's. */
   photos: readonly SharepicOwnPhotoWithUrl[];
   photoBericht?: readonly SharepicBerichtEintrag[];
-}): Promise<SharepicVariant> {
+  /** The sizes the client can show (`allowedSharepicSizes(state)`) — the draft default is all of them. */
+  sizes: readonly SharepicSize[];
+  /**
+   * Ask the draft to report the part of the wish it did not carry out. Only then the result
+   * carries `offen` — not part of the variant: the caller takes it off.
+   */
+  reportUnmet?: boolean;
+}): Promise<SharepicVariant & { offen?: string }> {
   const instruction = args.instruction.slice(0, SHAREPIC_PROMPT_MAX);
   const draft = await draftSharepic(
     instruction,
@@ -236,12 +281,17 @@ export async function reviseCreatorSharepic(args: {
     // The report of the draft being revised said the Termin was missing: it still is, unless this edit added one.
     (parseSharepicChatProps(args.prior.props)?.bericht ?? []).some(
       (e) => e.art === 'fehlt' && e.fakt === 'termin'
-    )
+    ),
+    // The default of `request`: the order itself.
+    instruction,
+    args.reportUnmet ?? false,
+    args.sizes
   );
-  return toCreatorVariant(draft, {
+  const variant = toCreatorVariant(draft, {
     revisionOf: args.prior.variantId,
     editorChangesDropped: args.prior.canvasId !== null,
     photos: args.photos,
     ...(args.photoBericht && { photoBericht: args.photoBericht }),
   });
+  return draft.offen ? { ...variant, offen: draft.offen } : variant;
 }
