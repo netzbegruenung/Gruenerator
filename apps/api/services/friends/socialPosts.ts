@@ -3,9 +3,12 @@
  *
  * Die semantische Suche bleibt `gruenerator_examples_search`; hier geht es um
  * „was kam diese Woche" und „was kam heute vor einem Jahr". Gefiltert wird mit
- * einem Datumsbereich auf `published_at`, sortiert im Code — `order_by` setzt
- * einen datetime-Index voraus, und auf einer Sammlung, deren Index der
- * Schema-Abgleich noch nicht angelegt hat, antwortet Qdrant mit 400 (#3190).
+ * einem Datumsbereich auf `published_at`, sortiert von Qdrant (`order_by`), damit
+ * die neuesten Posts auch dann kommen, wenn der Bereich tausende Punkte trifft.
+ * `order_by` setzt den datetime-Index voraus; auf einer Sammlung, deren Index
+ * der Schema-Abgleich noch nicht angelegt hat, antwortet Qdrant mit 400 (#3190).
+ * Dann liest der Aufruf bis `SCROLL_CAP` Punkte und sortiert selbst — bei mehr
+ * Treffern können dort die neuesten fehlen, deshalb die Warnung im Log.
  *
  * Punkte ohne `published_at` (geschrieben vor dem Datumsfeld) fallen durch den
  * Bereichsfilter. Das ist gewollt: ein Post ohne Datum kann weder „neu" noch
@@ -14,12 +17,21 @@
 import { z } from 'zod';
 
 import { getQdrantInstance } from '../../database/services/QdrantService/index.js';
+import { createLogger } from '../../utils/logger.js';
 
 export const SOCIAL_COLLECTION = 'social_media_examples';
 
-/** Größte Zahl Punkte, die ein Aufruf liest, bevor er sortiert. */
+const log = createLogger('friends:social-posts');
+
+/** Ausweichweg ohne Index: größte Zahl Punkte, die ein Aufruf liest, bevor er sortiert. */
 const SCROLL_CAP = 1000;
 const PAGE = 250;
+
+/** Qdrant 400 „No range index for `order_by` key" — der Schema-Abgleich lief hier noch nicht. */
+export function isMissingRangeIndex(error: unknown): boolean {
+  const text = JSON.stringify((error as { data?: unknown })?.data ?? null) + String(error);
+  return /no range index/i.test(text);
+}
 
 const payloadSchema = z.object({
   example_id: z.string(),
@@ -93,6 +105,20 @@ export async function readSocialPosts(q: SocialPostQuery): Promise<SocialPost[]>
   await qdrant.init();
   const client = qdrant.readClient(SOCIAL_COLLECTION);
   const filter = buildSocialPostFilter(q);
+
+  try {
+    const page = await client.scroll(SOCIAL_COLLECTION, {
+      filter,
+      limit: q.limit,
+      with_payload: true,
+      with_vector: false,
+      order_by: { key: 'published_at', direction: 'desc' },
+    });
+    return page.points.map((p) => toSocialPost(p.payload)).filter((p) => p !== null);
+  } catch (error) {
+    if (!isMissingRangeIndex(error)) throw error;
+    log.warn(`${SOCIAL_COLLECTION} has no datetime index on published_at — scanning instead`);
+  }
 
   const posts: SocialPost[] = [];
   let offset: string | number | null | undefined = undefined;
