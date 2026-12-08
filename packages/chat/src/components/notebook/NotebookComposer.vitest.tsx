@@ -42,6 +42,7 @@ const composerProps: {
   showModelPicker?: boolean;
   onSearchSubmit?: (text: string) => void;
   onChatSubmit?: (text: string) => void;
+  submitHint?: string;
   disclaimer?: string;
   disclaimerCompact?: string;
   mentionSource?: {
@@ -55,6 +56,7 @@ vi.mock('../thread/GrueneratorComposer', () => ({
     showModelPicker?: boolean;
     onSearchSubmit?: (text: string) => void;
     onChatSubmit?: (text: string) => void;
+    submitHint?: string;
     disclaimer?: string;
     disclaimerCompact?: string;
     mentionSource?: {
@@ -66,6 +68,7 @@ vi.mock('../thread/GrueneratorComposer', () => ({
       showModelPicker: props.showModelPicker,
       onSearchSubmit: props.onSearchSubmit,
       onChatSubmit: props.onChatSubmit,
+      submitHint: props.submitHint,
       disclaimer: props.disclaimer,
       disclaimerCompact: props.disclaimerCompact,
       mentionSource: props.mentionSource,
@@ -515,6 +518,7 @@ describe('NotebookComposer — Magic Search', () => {
       />
     );
     expect(composerProps.at(-1)?.onChatSubmit).toBe(onChatSubmit);
+    expect(composerProps.at(-1)?.submitHint).toMatch(/neuen Tab/);
 
     composerProps.length = 0;
     render(
@@ -527,6 +531,7 @@ describe('NotebookComposer — Magic Search', () => {
       />
     );
     expect(composerProps.at(-1)?.onChatSubmit).toBeUndefined();
+    expect(composerProps.at(-1)?.submitHint).toBeUndefined();
   });
 
   it('sends when it recognised a chat', () => {
