@@ -5,15 +5,18 @@
 import {
   VIDEO_AI_ACTIVE_STATUSES,
   videoAiBriefSchema,
+  videoAiHighlightSchema,
   type VideoAiBrief,
   type VideoAiInputRole,
   type VideoAiProjectDto,
   type VideoAiProjectListItem,
+  type VideoAiRenderDto,
 } from '@gruenerator/contracts';
 import { generateSlugSuffix } from '@gruenerator/shared/utils';
 
-import { type VideoAiProjectRow } from '../../database/schema/index.js';
+import { type VideoAiProjectRow, type VideoAiRenderRow } from '../../database/schema/index.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
+import { createLogger } from '../../utils/logger.js';
 import { getSharedMediaService } from '../sharedMediaService.js';
 import {
   deleteTrashedRow,
@@ -23,6 +26,7 @@ import {
   type OwnedTrashTable,
 } from '../trash/ownedRowTrash.js';
 
+import { highlightFocusX } from './highlights/highlightStill.js';
 import {
   clipUnits,
   type StoredVideoAiAnalysis,
@@ -142,11 +146,14 @@ export type ProjectRow = Pick<
   | 'versions'
   | 'current_version'
   | 'handed_off_at'
+  | 'highlights'
+  | 'parent_project_id'
   | 'created_at'
 >;
 
 const PROJECT_COLUMNS = `id, user_id, slug_suffix, title, locale, status, error, brief, inputs,
-  warnings, analysis, versions, current_version, handed_off_at, created_at`;
+  warnings, analysis, versions, current_version, handed_off_at, highlights, parent_project_id,
+  created_at`;
 
 /** The full own row, for the steps that change it. */
 export async function loadOwnProjectRow(ref: string, userId: string): Promise<ProjectRow | null> {
@@ -200,11 +207,25 @@ export async function selectVersion(
   return rows[0] ?? null;
 }
 
+const log = createLogger('videoAiProjects');
+
+export const HIGHLIGHTS_NO_CUT_MESSAGE =
+  'Ein Highlights-Projekt hat keinen eigenen Schnitt – wähle einen Vorschlag.';
+
+/** A finished highlights parent: suggestions only, no version of its own. */
+export function isHighlightsParent(row: Pick<ProjectRow, 'brief' | 'versions'>): boolean {
+  return (
+    row.versions.length === 0 && (row.brief as { mode?: string } | null)?.mode === 'highlights'
+  );
+}
+
 export async function markHandedOff(id: string, userId: string): Promise<ProjectRow | null> {
   const rows = await getPostgresInstance().query<ProjectRow>(
     `UPDATE video_ai_projects
         SET handed_off_at = COALESCE(handed_off_at, now()), updated_at = now()
       WHERE id = $1 AND user_id = $2 AND status = 'ready' AND deleted_at IS NULL
+        AND jsonb_array_length(versions) > 0
+        AND COALESCE(brief ->> 'mode', '') <> 'highlights'
       RETURNING ${PROJECT_COLUMNS}`,
     [id, userId]
   );
@@ -217,7 +238,104 @@ export async function getOwnVideoAiProject(
   userId: string
 ): Promise<VideoAiProjectDto | null> {
   const row = await loadOwnProjectRow(ref, userId);
-  return row ? toProjectDto(row) : null;
+  return row ? toProjectDtoWithRenders(row) : null;
+}
+
+export type RenderRow = Pick<
+  VideoAiRenderRow,
+  | 'id'
+  | 'version'
+  | 'status'
+  | 'error'
+  | 'video_share_token'
+  | 'cover_share_token'
+  | 'post_texts'
+  | 'created_at'
+>;
+
+const RENDER_COLUMNS = `id, version, status, error, video_share_token, cover_share_token,
+  post_texts, created_at`;
+
+export function toRenderDto(row: RenderRow): VideoAiRenderDto {
+  return {
+    id: row.id,
+    version: row.version,
+    status: row.status,
+    error: row.error,
+    videoShareToken: row.video_share_token,
+    coverShareToken: row.cover_share_token,
+    postTexts: row.post_texts,
+    createdAt: new Date(row.created_at).toISOString(),
+  };
+}
+
+/** The project's renders, newest first. */
+export async function listProjectRenders(projectId: string): Promise<VideoAiRenderDto[]> {
+  const rows = await getPostgresInstance().query<RenderRow>(
+    `SELECT ${RENDER_COLUMNS}
+       FROM video_ai_renders
+      WHERE project_id = $1 AND deleted_at IS NULL
+      ORDER BY created_at DESC`,
+    [projectId]
+  );
+  return rows.map(toRenderDto);
+}
+
+/** `toProjectDto` plus the renders: every answer that carries a project should have them. */
+export async function toProjectDtoWithRenders(row: ProjectRow): Promise<VideoAiProjectDto> {
+  return { ...toProjectDto(row), renders: await listProjectRenders(row.id) };
+}
+
+export type QueueRenderResult =
+  { ok: true; render: VideoAiRenderDto } | { ok: false; status: 404 | 409; error: string };
+
+/**
+ * Queues a render of `version`. The partial unique index `uq_video_ai_renders_active`
+ * is the lock: `ON CONFLICT DO NOTHING` makes a double click race-free without a
+ * transaction, and the loser reads the running render instead.
+ */
+export async function queueVideoAiRender(
+  projectId: string,
+  userId: string,
+  version: number
+): Promise<QueueRenderResult> {
+  const project = await loadOwnProjectRow(projectId, userId);
+  if (!project) return { ok: false, status: 404, error: 'KI-Schnitt nicht gefunden.' };
+  if (project.status !== 'ready' || !project.versions.some((v) => v.version === version)) {
+    return { ok: false, status: 409, error: 'Diese Version lässt sich (noch) nicht rendern.' };
+  }
+  const db = getPostgresInstance();
+  const tryQueue = async (): Promise<RenderRow | undefined> => {
+    const inserted = await db.query<RenderRow>(
+      `INSERT INTO video_ai_renders (project_id, user_id, version)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (project_id, version) WHERE deleted_at IS NULL AND status IN ('queued', 'rendering')
+       DO NOTHING
+       RETURNING ${RENDER_COLUMNS}`,
+      [project.id, userId, version]
+    );
+    if (inserted[0]) return inserted[0];
+    return (
+      await db.query<RenderRow>(
+        `SELECT ${RENDER_COLUMNS}
+           FROM video_ai_renders
+          WHERE project_id = $1 AND version = $2 AND status IN ('queued', 'rendering')
+            AND deleted_at IS NULL
+          LIMIT 1`,
+        [project.id, version]
+      )
+    )[0];
+  };
+  // The conflicting render can finish between INSERT and SELECT; one retry covers that.
+  const row = (await tryQueue()) ?? (await tryQueue());
+  if (!row) {
+    return {
+      ok: false,
+      status: 409,
+      error: 'Der Render lässt sich gerade nicht anlegen. Bitte erneut versuchen.',
+    };
+  }
+  return { ok: true, render: toRenderDto(row) };
 }
 
 function unitTexts(analysis: StoredVideoAiAnalysis | null): Map<string, string> {
@@ -229,9 +347,19 @@ function unitTexts(analysis: StoredVideoAiAnalysis | null): Map<string, string> 
   return texts;
 }
 
+const reportedBadHighlights = new Set<string>();
+
 export function toProjectDto(row: ProjectRow): VideoAiProjectDto {
   const version = row.versions.find((v) => v.version === row.current_version) ?? null;
-  const texts = unitTexts(row.analysis);
+  // A highlights parent has no cut, so nothing is omitted: skip the (large) text index.
+  const texts = row.versions.length > 0 ? unitTexts(row.analysis) : new Map<string, string>();
+  const parsed =
+    row.highlights === null ? null : videoAiHighlightSchema.array().safeParse(row.highlights);
+  if (parsed && !parsed.success && !reportedBadHighlights.has(row.id)) {
+    // The page polls this DTO; one line per project and process is enough.
+    reportedBadHighlights.add(row.id);
+    log.error(`Project ${row.id}: stored highlights do not parse, sending none`);
+  }
   return {
     id: row.id,
     slugSuffix: row.slug_suffix,
@@ -257,15 +385,22 @@ export function toProjectDto(row: ProjectRow): VideoAiProjectDto {
     })),
     rationale: version?.rationale ?? null,
     handedOff: row.handed_off_at !== null,
+    highlights: parsed?.success
+      ? parsed.data.map((h) => ({ ...h, focusX: highlightFocusX(row.analysis, h) }))
+      : null,
+    parentProjectId: row.parent_project_id ?? null,
     createdAt: new Date(row.created_at).toISOString(),
   };
 }
 
 export async function listOwnVideoAiProjects(userId: string): Promise<VideoAiProjectListItem[]> {
   const rows = await getPostgresInstance().query<
-    Pick<VideoAiProjectRow, 'id' | 'slug_suffix' | 'title' | 'status' | 'created_at'>
+    Pick<
+      VideoAiProjectRow,
+      'id' | 'slug_suffix' | 'title' | 'status' | 'created_at' | 'parent_project_id'
+    >
   >(
-    `SELECT id, slug_suffix, title, status, created_at
+    `SELECT id, slug_suffix, title, status, created_at, parent_project_id
        FROM video_ai_projects
       WHERE user_id = $1 AND deleted_at IS NULL
       ORDER BY created_at DESC
@@ -278,6 +413,7 @@ export async function listOwnVideoAiProjects(userId: string): Promise<VideoAiPro
     title: row.title,
     status: row.status,
     createdAt: new Date(row.created_at).toISOString(),
+    parentProjectId: row.parent_project_id,
   }));
 }
 
@@ -323,6 +459,22 @@ export function trashVideoAiProject(userId: string, id: string): Promise<OwnedTr
   return trashOwnedRow(VIDEO_AI_PROJECT_TRASH, userId, id);
 }
 
+/** Trashed rows count too: they can still be restored, and the purge that removes them decides. */
+async function proxyShareStillReferenced(shareToken: string): Promise<boolean> {
+  try {
+    const rows = await getPostgresInstance().query<{ id: string }>(
+      `SELECT id FROM video_ai_projects -- share-reference check, trashed rows included
+        WHERE analysis @> $1::jsonb
+        LIMIT 1`,
+      [JSON.stringify({ clips: [{ proxyShareToken: shareToken }] })]
+    );
+    return rows.length > 0;
+  } catch {
+    // Unreadable: keep the file. A proxy left behind is disk, not data.
+    return true;
+  }
+}
+
 export async function purgeVideoAiProject(id: string, cutoff: Date | null): Promise<boolean> {
   const row = await deleteTrashedRow<{
     id: string;
@@ -332,6 +484,9 @@ export async function purgeVideoAiProject(id: string, cutoff: Date | null): Prom
   if (row === null) return false;
   // Best-effort, like every purge's files: a proxy left behind is disk, not data.
   for (const clip of row.analysis?.clips ?? []) {
+    // A highlight child shares its parent's working copies (and the other way
+    // round): the share goes with the last project that still references it.
+    if (await proxyShareStillReferenced(clip.proxyShareToken)) continue;
     await getSharedMediaService()
       .purgeInternalShare(clip.proxyShareToken, row.user_id, ['video-ai-proxy'])
       .catch(() => false);

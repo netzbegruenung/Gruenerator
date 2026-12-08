@@ -124,6 +124,17 @@ function clip(text: string, max: number): string {
 
 const excerpt = (text: string): string => clip(text, PREVIEW_CHARS);
 
+/**
+ * The attached screenshot is not a JPEG/PNG/WebP data URL within the size cap.
+ * Rejected rather than dropped: the person must learn their image did not arrive.
+ */
+export class InvalidScreenshotError extends Error {
+  constructor() {
+    super('invalid support screenshot');
+    this.name = 'InvalidScreenshotError';
+  }
+}
+
 function decodeScreenshot(
   screenshot: string | null | undefined,
   userId: string
@@ -136,8 +147,8 @@ function decodeScreenshot(
   if (decoded && SCREENSHOT_TYPES.has(decoded.mediaType)) {
     return { mime: decoded.mediaType, data: decoded.buffer };
   }
-  log.warn('[support] ignoring malformed screenshot', { userId });
-  return null;
+  log.warn('[support] rejecting malformed screenshot', { userId });
+  throw new InvalidScreenshotError();
 }
 
 // ── Summaries ───────────────────────────────────────────────────────────────

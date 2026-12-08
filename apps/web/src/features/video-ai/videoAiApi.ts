@@ -10,6 +10,7 @@ import {
   type ReviseVideoAiBody,
   type VideoAiInputRole,
   type VideoAiProjectDto,
+  type VideoAiRenderDto,
   type VideoAiStatus,
 } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
@@ -23,6 +24,13 @@ export const projectQueryKey = (ref: string) => ['video-ai-projects', ref] as co
 const ACTIVE: readonly VideoAiStatus[] = VIDEO_AI_ACTIVE_STATUSES;
 export const isActive = (status: VideoAiStatus | null | undefined): boolean =>
   status !== null && status !== undefined && ACTIVE.includes(status);
+
+/** A server render that is still waiting or running (the page polls while one is). */
+export const isRenderRunning = (render: Pick<VideoAiRenderDto, 'status'> | null | undefined) =>
+  render?.status === 'queued' || render?.status === 'rendering';
+
+export const projectHasRunningRender = (project: VideoAiProjectDto | null | undefined) =>
+  project?.renders?.some(isRenderRunning) ?? false;
 
 export const STATUS_LABEL: Record<VideoAiStatus, string> = {
   queued: 'Wartet auf den Start',
@@ -74,6 +82,25 @@ export async function createProject(body: CreateVideoAiProjectBody) {
   fail(res.body, 'Der KI-Schnitt konnte nicht gestartet werden.');
 }
 
+export async function cutHighlight(id: string, highlightId: string) {
+  const res = await client().cutHighlight({ params: { id, highlightId } });
+  if (res.status === 200) return res.body;
+  if (res.status === 409) {
+    fail(
+      res.body,
+      'Gerade läuft schon ein anderer KI-Schnitt. Warte, bis er fertig ist, und versuch es dann noch einmal.'
+    );
+  }
+  if (res.status === 404) fail(res.body, 'Diesen Vorschlag gibt es nicht mehr.');
+  fail(res.body, 'Der Clip konnte nicht geschnitten werden.');
+}
+
+export async function dismissHighlight(id: string, highlightId: string, dismissed: boolean) {
+  const res = await client().dismissHighlight({ params: { id, highlightId }, body: { dismissed } });
+  if (res.status === 200) return res.body;
+  fail(res.body, 'Diesen Vorschlag gibt es nicht mehr.');
+}
+
 export async function applyOps(id: string, body: ApplyVideoAiOpsBody) {
   const res = await client().applyOps({ params: { id }, body });
   if (res.status === 200) return res.body;
@@ -96,6 +123,18 @@ export async function handOff(id: string) {
   const res = await client().handOff({ params: { id } });
   if (res.status === 200) return res.body;
   fail(res.body, 'Die Übergabe an den Editor hat nicht geklappt.');
+}
+
+export async function createRender(id: string, version: number) {
+  const res = await client().createRender({ params: { id }, body: { version } });
+  if (res.status === 202) return res.body;
+  fail(res.body, 'Das fertige Video konnte nicht gestartet werden.');
+}
+
+export async function getTimeline(id: string, version: number) {
+  const res = await client().timeline({ params: { id }, query: { version } });
+  if (res.status === 200) return res.body;
+  fail(res.body, 'Der Zeitplan konnte nicht geladen werden.');
 }
 
 export async function cancelProject(id: string) {

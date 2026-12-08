@@ -13,7 +13,11 @@
  * cannot be analysed. A failed job gives its trees back; a cancelled one
  * stops at the next step.
  */
-import { VIDEO_AI_ACTIVE_STATUSES, type VideoAiEdl } from '@gruenerator/contracts';
+import {
+  VIDEO_AI_ACTIVE_STATUSES,
+  type VideoAiEdl,
+  type VideoAiHighlight,
+} from '@gruenerator/contracts';
 
 import { type VideoAiProjectRow } from '../../database/schema/index.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
@@ -33,6 +37,9 @@ import {
 import { decideCut, type CutDecision, type CutInput } from './decideCut.js';
 import { decideDesign, type DesignDecision, type DesignInput } from './decideDesign.js';
 import { fallbackCut, fallbackDesign } from './fallbackPlan.js';
+import { checkHighlights, profileFor } from './highlights/checkHighlights.js';
+import { fallbackHighlights } from './highlights/fallbackHighlights.js';
+import { findHighlights, type HighlightCandidate } from './highlights/findHighlights.js';
 import { planContext, withAutoRoles } from './projectContext.js';
 import {
   type StoredAssetAnalysis,
@@ -78,7 +85,7 @@ export type ClaimedProject = Pick<
   | 'tree_day'
 >;
 
-type NotifiedProject = Pick<ClaimedProject, 'id' | 'user_id' | 'slug_suffix' | 'title'>;
+type NotifiedProject = Pick<ClaimedProject, 'id' | 'user_id' | 'slug_suffix' | 'title' | 'brief'>;
 
 export interface VideoAiWorkerDeps {
   db: { query: <T>(sql: string, params?: unknown[]) => Promise<T[]> };
@@ -93,6 +100,7 @@ export interface VideoAiWorkerDeps {
   ) => Promise<StoredAssetAnalysis[]>;
   decideCut: (input: CutInput) => Promise<CutDecision>;
   decideDesign: (input: DesignInput) => Promise<DesignDecision>;
+  findHighlights: (input: Parameters<typeof findHighlights>[0]) => Promise<HighlightCandidate[]>;
   notify: (row: NotifiedProject, outcome: 'ready' | 'failed') => Promise<void>;
   releaseTrees: (userId: string, units: number, day: string) => Promise<void>;
 }
@@ -131,7 +139,7 @@ export const GIVE_UP_SQL = `WITH before AS (
     SET status = 'failed', error = $3, tree_units = 0, claim_at = NULL, updated_at = now()
    FROM before
   WHERE p.id = before.id
-  RETURNING p.id, p.user_id, p.slug_suffix, p.title, before.tree_units, p.tree_day`;
+  RETURNING p.id, p.user_id, p.slug_suffix, p.title, p.brief, before.tree_units, p.tree_day`;
 
 /** Keeps a running job's claim fresh; a cancel or trash in between is not revived. */
 export const HEARTBEAT_SQL = `UPDATE video_ai_projects SET claim_at = now()
@@ -150,6 +158,13 @@ const SAVE_ANALYSIS_SQL = `UPDATE video_ai_projects
 
 const FINISH_SQL = `UPDATE video_ai_projects
     SET status = 'ready', versions = $2, current_version = 1, warnings = $3, error = NULL,
+        claim_at = NULL, updated_at = now()
+  WHERE id = $1 AND status IN (${ACTIVE_LIST}) AND deleted_at IS NULL
+  RETURNING id`;
+
+/** Highlights end `ready` with proposals and no edit version; Task 5 creates one per chosen clip. */
+const FINISH_HIGHLIGHTS_SQL = `UPDATE video_ai_projects
+    SET status = 'ready', highlights = $2, warnings = $3, error = NULL,
         claim_at = NULL, updated_at = now()
   WHERE id = $1 AND status IN (${ACTIVE_LIST}) AND deleted_at IS NULL
   RETURNING id`;
@@ -205,6 +220,53 @@ export async function completeAnalysis(
     await guarded(deps, SAVE_ANALYSIS_SQL, [row.id, JSON.stringify(analysis)]);
   }
   return analysis;
+}
+
+/** The model's proposals, checked; the speech-density fallback when the model fails. */
+export async function decideHighlights(
+  row: ClaimedProject,
+  analysis: StoredVideoAiAnalysis,
+  deps: VideoAiWorkerDeps
+): Promise<VideoAiHighlight[]> {
+  const ctx = planContext(row, analysis);
+  let checked: VideoAiHighlight[] = [];
+  try {
+    const candidates = await deps.findHighlights({
+      units: ctx.ordered,
+      brief: ctx.cutInput.brief,
+      locale: row.locale,
+    });
+    checked = checkHighlights(candidates, ctx.ordered, { source: 'ki' });
+    if (checked.length === 0) {
+      log.warn(`KI-Schnitt ${row.id}: model found no usable highlights, using the fallback`);
+    }
+  } catch (error) {
+    log.warn(`KI-Schnitt ${row.id}: highlights fell back (${(error as Error).message})`);
+  }
+  let total = 0;
+  for (const u of ctx.ordered) if (u.end > total) total = u.end;
+  const { minCount } = profileFor(total);
+  if (checked.length >= minCount) return checked;
+
+  // Too few suggestions: fill up with speech-dense sections that do not repeat a KI clip.
+  const picked = [...checked];
+  for (const f of fallbackHighlights(ctx.ordered)) {
+    if (picked.length >= minCount) break;
+    if (!picked.some((k) => overlapsMostOfShorter(f, k))) picked.push(f);
+  }
+  if (checked.length > 0 && picked.length > checked.length) {
+    log.info(
+      `KI-Schnitt ${row.id}: ${checked.length} KI highlights below the minimum of ${minCount}, topped up with ${picked.length - checked.length} from the fallback`
+    );
+  }
+  return picked;
+}
+
+/** More than half of the shorter range is shared. */
+function overlapsMostOfShorter(a: VideoAiHighlight, b: VideoAiHighlight): boolean {
+  const shared = Math.min(a.end, b.end) - Math.max(a.start, b.start);
+  const shorter = Math.min(a.end - a.start, b.end - b.start);
+  return shorter > 0 && shared / shorter > 0.5;
 }
 
 /** Gemma first, the fallback plan when a stage gives up. */
@@ -270,6 +332,16 @@ export async function processClaimed(row: ClaimedProject, deps: VideoAiWorkerDep
       'In den Videos wird nichts gesprochen. Der KI-Schnitt braucht mindestens ein Video mit Sprache.'
     );
   }
+  if (row.brief.mode === 'highlights') {
+    const highlights = await decideHighlights(row, analysis, deps);
+    await guarded(deps, FINISH_HIGHLIGHTS_SQL, [
+      row.id,
+      JSON.stringify(highlights),
+      JSON.stringify(warnings),
+    ]);
+    await deps.notify(row, 'ready');
+    return;
+  }
   const version = await decidePlan(row, analysis, deps);
   await guarded(deps, FINISH_SQL, [row.id, JSON.stringify([version]), JSON.stringify(warnings)]);
   await deps.notify(row, 'ready');
@@ -307,7 +379,10 @@ export async function drainVideoAiProjects(
   deps: VideoAiWorkerDeps = defaultDeps()
 ): Promise<boolean> {
   const givenUp = await deps.db.query<
-    Pick<ClaimedProject, 'id' | 'user_id' | 'slug_suffix' | 'title' | 'tree_units' | 'tree_day'>
+    Pick<
+      ClaimedProject,
+      'id' | 'user_id' | 'slug_suffix' | 'title' | 'brief' | 'tree_units' | 'tree_day'
+    >
   >(GIVE_UP_SQL, [MAX_ATTEMPTS, String(STALE_CLAIM_MS), GENERIC_FAILURE]);
   for (const row of givenUp) {
     if (row.tree_units > 0 && row.tree_day) {
@@ -360,6 +435,7 @@ export function defaultDeps(): VideoAiWorkerDeps {
     analyzeAssets,
     decideCut: (input) => decideCut(input),
     decideDesign: (input) => decideDesign(input),
+    findHighlights: (input) => findHighlights(input),
     notify: async (row, outcome) => {
       await createNotification({
         userId: row.user_id,
@@ -367,7 +443,9 @@ export function defaultDeps(): VideoAiWorkerDeps {
         title: outcome === 'ready' ? 'Dein KI-Schnitt ist fertig' : 'KI-Schnitt fehlgeschlagen',
         body:
           outcome === 'ready'
-            ? `„${row.title}“ wartet in der Vorschau auf dich.`
+            ? row.brief.mode === 'highlights'
+              ? `Die Clip-Vorschläge für „${row.title}“ sind fertig.`
+              : `„${row.title}“ wartet in der Vorschau auf dich.`
             : `„${row.title}“ konnte nicht erstellt werden.`,
         metadata: { videoAiProjectId: row.id },
         actionUrl: projectUrl(row),

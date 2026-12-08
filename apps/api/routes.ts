@@ -77,6 +77,7 @@ import { mountFeedbackContractRouter } from './routes/feedback/feedbackContractR
 import imaginePureRoute from './routes/flux/imaginePure.js';
 import outpaintRoute from './routes/flux/outpaint.js';
 import { mountBrandFontsRouter } from './routes/fonts/brandFontsRouter.js';
+import { mountFriendsContractRouter } from './routes/friends/friendsContractRouter.js';
 import { mountImagePickerContractRouter } from './routes/image/imagePickerContractRouter.js';
 import { pickerController as imagePickerRoute } from './routes/image/index.js';
 import { mountContentSyncContractRouter } from './routes/internal/contentSyncContractRouter.js';
@@ -192,6 +193,7 @@ import { mountRecentActivityContractRouter } from './routes/workplace/recentActi
 import recentActivityRouter from './routes/workplace/recentActivityController.js';
 import { mountWrappedContractRouter } from './routes/wrapped/wrappedContractRouter.js';
 import { parseAppBundle, recordAppBundleUse } from './services/appBundles/appBundleUsage.js';
+import { FRIENDS_ADMIN_ONLY } from './services/friends/adminOnlyGate.js';
 import * as tusServiceModule from './services/subtitler/tusService.js';
 import { requireSitesAccess } from './services/user/sitesEntitlement.js';
 import { WRAPPED_ADMIN_ONLY } from './services/wrapped/adminOnlyGate.js';
@@ -689,6 +691,14 @@ export async function setupRoutes(app: Application): Promise<void> {
     requireAiConsent,
     (_req, _res, next) => next()
   );
+  // A render only runs ffmpeg and a few text calls, but it queues a worker job and
+  // writes post texts, so it carries the same gate.
+  app.post(
+    '/api/video-ai/projects/:id/renders',
+    aiGenerationLimiter,
+    requireAiConsent,
+    (_req, _res, next) => next()
+  );
   mountVideoAiContractRouter(app);
   // ts-rest contract router for /api/item-usage (usage-based "favourites first"
   // ordering). requireAuth at the prefix — returns user-specific data.
@@ -1053,6 +1063,16 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.use('/api/briefing', requireAuth, standardMutationLimiter);
   app.use('/api/dev/briefing', requireAuth);
   mountBriefingContractRouter(app);
+  // Grünerator Friends (experimental): instance admins only while
+  // FRIENDS_ADMIN_ONLY holds. `run` is one model call, the mutation limiter
+  // plus the per-day ledger bound it.
+  app.use(
+    '/api/friends',
+    requireAuth,
+    ...(FRIENDS_ADMIN_ONLY ? [requireInstanceAdminMiddleware] : []),
+    standardMutationLimiter
+  );
+  mountFriendsContractRouter(app);
   mountModelPreferencesContractRouter(app);
   mountImageModelPreferenceContractRouter(app);
   // Skill prompt bodies. requireAuth at the prefix: the recipe catalogue is
