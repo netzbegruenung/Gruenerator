@@ -61,10 +61,11 @@ import {
 
 import { chatTab, createCommonSectionEntries, toolsTab, uploadsTab } from './commonSections';
 import { createBaseActions } from './factory/baseActions';
+import { carryPhotoAlt, PHOTO_ALT_CLEARED, PHOTO_ALT_KEY } from './photoAlt';
 
-import type { SharepicAiCapabilities } from './aiCapabilities';
 import type { BalkenInstance, BalkenMode } from '../utils/balkenUtils';
 import type { SliderColorScheme, SliderStyle } from '../utils/sliderLayout';
+import type { SharepicAiCapabilities } from './aiCapabilities';
 import type { BrandPack } from '@ggraphic/core';
 import type { BackgroundColorOption } from '@ggraphic/editor/internal/sidebar/types';
 import type { CanvasAiSnapshot, StickerRef } from '@gruenerator/contracts';
@@ -98,6 +99,8 @@ export interface SliderState extends BaseCanvasState {
   // sibling `createColorTwoTextCanvas` factory's state keys so the picker, the
   // update-element chat ops and the descriptor all speak the same keys.
   currentImageSrc?: string;
+  /** Alt text of the photo (`photoAlt.ts`); blank = decoration. */
+  currentImageAlt?: string;
   backgroundImageFile?: File | Blob | null;
   imageOffset?: { x: number; y: number };
   imageScale?: number;
@@ -354,6 +357,7 @@ const backgroundImageElement: ImageElementConfig<SliderState> = {
   width: SLIDER_CONFIG.canvas.width,
   height: SLIDER_CONFIG.canvas.height,
   srcKey: 'currentImageSrc',
+  altKey: PHOTO_ALT_KEY,
   offsetKey: 'imageOffset',
   scaleKey: 'imageScale',
   draggable: true,
@@ -822,6 +826,7 @@ function createSliderConfig(brand: SliderBrand): FullCanvasConfig<SliderState, S
         // remote-sync re-seeds run through this whitelist, so a key not named
         // here is dropped and the next re-render forgets the picture.
         currentImageSrc: (props.currentImageSrc as string) || '',
+        ...carryPhotoAlt(props),
         imageOffset: (props.imageOffset as { x: number; y: number } | undefined) ?? { x: 0, y: 0 },
         imageScale: (props.imageScale as number | undefined) ?? 1,
         backgroundImageOpacity: (props.backgroundImageOpacity as number | undefined) ?? 1,
@@ -1028,6 +1033,7 @@ function createSliderConfig(brand: SliderBrand): FullCanvasConfig<SliderState, S
             : getSliderColors(state.colorScheme, style).arrowFill;
           const patch: Partial<SliderState> = {
             currentImageSrc: nextSrc,
+            ...PHOTO_ALT_CLEARED,
             backgroundImageFile: file,
             imageAttribution: nextSrc ? (attribution ?? null) : null,
             iconStates: recolorIconInstances(state.iconStates, ARROW_ICON_ID, nextColor),
