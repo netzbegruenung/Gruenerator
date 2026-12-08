@@ -7,6 +7,7 @@ import { friendIdSchema, friendsContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
+import { setFriendProactive } from '../../services/friends/friendPrefs.js';
 import { ensureFriendThread, listFriendSummaries } from '../../services/friends/friendThread.js';
 import { runFriendProactive } from '../../services/friends/proactiveRun.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
@@ -46,7 +47,7 @@ export const friendsContractRouter = s.router(friendsContract, {
   activity: async (args) => {
     try {
       const rows = (await getPostgresInstance().query(
-        `SELECT day::text AS day, outcome, reason, refs, updated_at
+        `SELECT day::text AS day, outcome, reason, refs, feedback, updated_at
          FROM friend_runs
          WHERE user_id = $1 AND friend_id = $2 AND outcome <> 'pending'
          ORDER BY day DESC LIMIT ${ACTIVITY_LIMIT}`,
@@ -56,6 +57,7 @@ export const friendsContractRouter = s.router(friendsContract, {
         outcome: 'posted' | 'silent' | 'failed';
         reason: string | null;
         refs: unknown;
+        feedback: 'positive' | 'negative' | null;
         updated_at: Date | string;
       }>;
       return {
@@ -69,6 +71,7 @@ export const friendsContractRouter = s.router(friendsContract, {
               ? r.refs.filter((x): x is string => typeof x === 'string')
               : [],
             at: new Date(r.updated_at).toISOString(),
+            feedback: r.feedback,
           })),
         },
       };
@@ -95,6 +98,39 @@ export const friendsContractRouter = s.router(friendsContract, {
       return { status: 200 as const, body: result };
     } catch (error) {
       log.error('[friends.run] Error:', error);
+      return { status: 500 as const, body: INTERNAL };
+    }
+  },
+
+  settings: async (args) => {
+    try {
+      const body = await setFriendProactive(
+        getAuthedUser(args.req).id,
+        args.params.friendId,
+        args.body.proactive
+      );
+      return { status: 200 as const, body };
+    } catch (error) {
+      log.error('[friends.settings] Error:', error);
+      return { status: 500 as const, body: INTERNAL };
+    }
+  },
+
+  feedback: async (args) => {
+    try {
+      // Nur eine Nachricht, die ein Friend dieser Person von selbst geschrieben hat.
+      const rows = await getPostgresInstance().query(
+        `UPDATE friend_runs SET feedback = $3
+         WHERE user_id = $1 AND message_id = $2
+         RETURNING day`,
+        [getAuthedUser(args.req).id, args.body.messageId, args.body.value]
+      );
+      if (rows.length === 0) {
+        return { status: 404 as const, body: { message: 'Nachricht nicht gefunden.' } };
+      }
+      return { status: 200 as const, body: { ok: true as const } };
+    } catch (error) {
+      log.error('[friends.feedback] Error:', error);
       return { status: 500 as const, body: INTERNAL };
     }
   },

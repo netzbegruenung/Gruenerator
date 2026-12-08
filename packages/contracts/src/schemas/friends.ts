@@ -16,6 +16,20 @@ export type FriendRunOutcome = z.infer<typeof friendRunOutcomeSchema>;
 
 export const friendParamsSchema = z.object({ friendId: friendIdSchema });
 
+/**
+ * `tool_results.intent` of a message a friend wrote on its own. Read by the chat
+ * client to offer 👍/👎 on exactly these messages.
+ */
+export const FRIEND_PROACTIVE_INTENT = 'friend_proactive';
+
+/** F0: stored in `friend_runs.feedback`. */
+export const friendFeedbackSchema = z.enum(['positive', 'negative']);
+export type FriendFeedback = z.infer<typeof friendFeedbackSchema>;
+
+/** F0: stored in `friend_prefs.paused_reason`. `failures` = paused after repeated failed runs. */
+export const friendPausedReasonSchema = z.enum(['user', 'failures']);
+export type FriendPausedReason = z.infer<typeof friendPausedReasonSchema>;
+
 export const friendSummarySchema = z.object({
   id: friendIdSchema,
   threadId: z.string().nullable(),
@@ -24,6 +38,9 @@ export const friendSummarySchema = z.object({
   /** The last message in the thread came from the friend and was written after the person's last one. */
   unread: z.boolean(),
   lastMessageAt: z.string().nullable(),
+  /** Whether the friend writes on its own. Optional for older servers. */
+  proactive: z.boolean().optional(),
+  pausedReason: friendPausedReasonSchema.nullable().optional(),
 });
 export type FriendSummary = z.infer<typeof friendSummarySchema>;
 
@@ -43,6 +60,7 @@ export const friendActivityEntrySchema = z.object({
   reason: z.string().nullable(),
   refs: z.array(z.string()),
   at: z.string(),
+  feedback: friendFeedbackSchema.nullable().optional(),
 });
 export type FriendActivityEntry = z.infer<typeof friendActivityEntrySchema>;
 
@@ -59,5 +77,19 @@ export const friendRunResponseSchema = z.object({
   reason: z.string().nullable(),
 });
 export type FriendRunResponse = z.infer<typeof friendRunResponseSchema>;
+
+export const friendSettingsBodySchema = z.object({ proactive: z.boolean() });
+export const friendSettingsResponseSchema = z.object({
+  proactive: z.boolean(),
+  pausedReason: friendPausedReasonSchema.nullable(),
+});
+export type FriendSettingsResponse = z.infer<typeof friendSettingsResponseSchema>;
+
+/** 👍/👎 on a message the friend wrote on its own; `null` takes the rating back. */
+export const friendFeedbackBodySchema = z.object({
+  messageId: z.string().uuid(),
+  value: friendFeedbackSchema.nullable(),
+});
+export const friendFeedbackResponseSchema = z.object({ ok: z.literal(true) });
 
 export const friendErrorResponseSchema = z.object({ message: z.string() });
