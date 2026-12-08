@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { ffmpegPath } from '../../../subtitler/ffmpegWrapper.js';
 import {
   buildCaptionsAss,
+  brandFontsPresent,
   captionFontsDir,
   groupCaptionWords,
   KI_CAPTION_STYLES,
@@ -131,6 +132,17 @@ describe('events', () => {
     expect(text).not.toContain('\n');
   });
 
+  it('bundles Raleway Bold as the fallback font', () => {
+    expect(
+      existsSync(
+        path.join(
+          captionFontsDir(),
+          brandFontsPresent() ? 'GrueneTypeNeue-Regular.ttf' : 'Raleway-Bold.ttf'
+        )
+      )
+    ).toBe(true);
+  });
+
   it('falls back to Raleway without the brand fonts', () => {
     const ass = buildCaptionsAss({ words: words(['a']) }, OUT, KI_CAPTION_STYLES.tanne, {
       fontsAvailable: false,
@@ -145,6 +157,7 @@ describe('libass', () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), 'captions-ass-'));
     try {
       const fontsDir = captionFontsDir();
+      const brand = brandFontsPresent();
       const out540 = { width: 540, height: 960 };
       const file = path.join(dir, 'c.ass');
       const ass = buildCaptionsAss(
@@ -152,11 +165,11 @@ describe('libass', () => {
         out540,
         KI_CAPTION_STYLES.tanne,
         {
-          fontsAvailable: fontsDir !== null,
+          fontsAvailable: brand,
         }
       );
       await writeFile(file, ass);
-      const filter = fontsDir ? `ass=${file}:fontsdir=${fontsDir}` : `ass=${file}`;
+      const filter = `ass=${file}:fontsdir=${fontsDir}`;
       const { stderr } = await run(ffmpegPath, [
         '-v',
         'warning',
@@ -173,10 +186,8 @@ describe('libass', () => {
         '0.6',
         path.join(dir, 'f.png'),
       ]);
-      if (fontsDir) {
-        expect(ass).toContain('Style: Default,GrueneType Neue,');
-        expect(stderr).not.toMatch(/fontselect: failed to find|Using default font/i);
-      }
+      expect(ass).toContain(brand ? 'Style: Default,GrueneType Neue,' : 'Style: Default,Raleway,');
+      expect(stderr).not.toMatch(/fontselect: failed to find|Using default font|fallback/i);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

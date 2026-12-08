@@ -16,6 +16,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { type VideoAiCaptionTemplate, type VideoAiTimeline } from '@gruenerator/contracts';
 
@@ -137,18 +138,32 @@ export const KI_CAPTION_STYLES: Record<VideoAiCaptionTemplate, AssStyleSpec> = {
   },
 };
 
+/** Family name of the bundled Raleway Bold (as fc-scan reports it). */
 const FALLBACK_FACE = 'Raleway';
 const FONT_PROBE = 'GrueneTypeNeue-Regular.ttf';
+/** apps/api/public/fonts: bundled OFL Raleway Bold (copied from apps/mobile/assets/fonts), same from src and dist. */
+export const FALLBACK_FONTS_DIR = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../../public/fonts'
+);
+export const RALEWAY_BOLD_FILE = path.join(FALLBACK_FONTS_DIR, 'Raleway-Bold.ttf');
+
+/** True when the private checkout has the brand fonts. */
+export function brandFontsPresent(): boolean {
+  return fs.existsSync(brandFontPath(FONT_PROBE));
+}
 
 /**
  * Directory to pass as `fontsDir` to the render graph: the brand fonts of the
- * private content checkout, or null when it is missing (libass then uses the
- * system's Raleway; a warning is logged).
+ * private content checkout, or else the bundled Raleway Bold (a warning is
+ * logged). Pair it with `fontsAvailable: brandFontsPresent()`.
  */
-export function captionFontsDir(): string | null {
-  if (fs.existsSync(brandFontPath(FONT_PROBE))) return path.dirname(brandFontPath(FONT_PROBE));
-  log.warn('brand fonts missing (INTERN_CONTENT_DIR/fonts), captions fall back to Raleway');
-  return null;
+export function captionFontsDir(): string {
+  if (brandFontsPresent()) return path.dirname(brandFontPath(FONT_PROBE));
+  log.warn(
+    'brand fonts missing (INTERN_CONTENT_DIR/fonts), captions use the bundled Raleway Bold from apps/api/public/fonts'
+  );
+  return FALLBACK_FONTS_DIR;
 }
 
 /** Editor `captionFontSize`: shorter side / 14, in pixels. */

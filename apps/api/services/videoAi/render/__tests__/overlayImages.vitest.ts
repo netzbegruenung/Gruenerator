@@ -10,7 +10,7 @@ import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ffmpegPath } from '../../../subtitler/ffmpegWrapper.js';
-import { captionFontsDir } from '../captionsAss.js';
+import { brandFontsPresent } from '../captionsAss.js';
 import {
   assetBox,
   boxFor,
@@ -90,7 +90,7 @@ afterAll(async () => {
 
 const opts = () => ({
   assetPaths: new Map([['img1', imgFile]]),
-  fontsAvailable: captionFontsDir() !== null,
+  fontsAvailable: brandFontsPresent(),
   tmpDir: dir,
 });
 
@@ -281,6 +281,29 @@ describe('buildOverlayImages', () => {
     expect(paths['de-DE']).toContain('gruene-de-logo-weiss');
     expect(paths['de-AT']).toContain('gruene-at-logo-weiss');
     expect(existsSync(paths['de-DE']) && existsSync(paths['de-AT'])).toBe(true);
+  });
+
+  it('draws with the bundled Raleway when the brand fonts are missing; a missing logo is skipped', async () => {
+    const r = await buildOverlayImages(
+      timeline([
+        {
+          kind: 'titel',
+          preset: 'hook',
+          text: 'Klimaschutz jetzt',
+          atUnit: 'c1.s1',
+          durationSeconds: 3,
+        },
+        { kind: 'logo', placement: 'ecke' },
+      ]),
+      OUT,
+      {
+        ...opts(),
+        fontsAvailable: false,
+        logoPaths: { 'de-DE': '/nope/logo.png', 'de-AT': '/nope/logo.png' },
+      }
+    );
+    expect(r.overlays).toHaveLength(1);
+    expect((await meta(r.overlays[0].path)).width).toBe(boxFor('hook', OUT).width);
   });
 
   it('assets: vollbild fills the frame, picture-in-picture and sticker keep their box', async () => {
