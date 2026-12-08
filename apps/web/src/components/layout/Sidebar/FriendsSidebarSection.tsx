@@ -235,7 +235,7 @@ export function FriendsSidebarSection({ onNavigate }: { onNavigate: (path: strin
               type="button"
               onClick={() => setActivityFor(friend.id)}
               aria-label={`Aktivität von ${friend.title}`}
-              className="absolute right-1 flex size-7 items-center justify-center rounded-md text-grey-500 opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/friend:opacity-100"
+              className="absolute right-1 flex size-7 items-center justify-center rounded-md text-grey-500 opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/friend:opacity-100 [@media(hover:none)]:opacity-100"
             >
               <Activity className="h-3.5 w-3.5" aria-hidden />
             </button>
