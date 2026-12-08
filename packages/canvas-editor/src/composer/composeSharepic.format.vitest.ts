@@ -1,6 +1,7 @@
 /**
- * The creator's 3:4 format (1080 × 1440): every height-relative placement
- * follows the taller canvas, the footer stays on the bottom edge.
+ * The creator's formats beside 4:5 — 3:4, 1:1 and the 9:16 story: every
+ * height-relative placement follows the canvas, the footer stays on the
+ * bottom edge.
  */
 import { ASSET_TARGET_SIZE } from '@ggraphic/editor/elements';
 import { getCanvasFormat } from '@ggraphic/editor/templates';
@@ -157,7 +158,10 @@ const byId = (s: ComposedSlide, id: string) => boxes(s).find((b) => b.id === id)
 describe('sharepic formats', () => {
   it('maps every spec format onto the canvas format registry', () => {
     for (const id of sharepicFormatSchema.options) expect(getCanvasFormat(id)).not.toBeNull();
-    expect(getCanvasFormat('post-portrait-tall')).toMatchObject({ width: 1080, height: TALL });
+    for (const id of sharepicFormatSchema.options) expect(getCanvasFormat(id)!.width).toBe(1080);
+    expect(getCanvasFormat('post-portrait-tall')).toMatchObject({ height: TALL });
+    expect(getCanvasFormat('profile-square')).toMatchObject({ height: 1080 });
+    expect(getCanvasFormat('story-portrait')).toMatchObject({ height: 1920 });
   });
 
   it('accepts a spec without a format and composes it 4:5', () => {
@@ -167,15 +171,21 @@ describe('sharepic formats', () => {
   });
 });
 
-describe.each(['de-DE', 'de-AT'] as const)('composeSharepic at 3:4 (%s)', (locale) => {
-  const tall = compose(locale, 'post-portrait-tall');
+const OTHER_FORMATS = sharepicFormatSchema.options.filter((id) => id !== 'post-portrait');
+const CASES = (['de-DE', 'de-AT'] as const).flatMap((locale) =>
+  OTHER_FORMATS.map((format) => [locale, format] as const)
+);
+
+describe.each(CASES)('composeSharepic (%s) at %s', (locale, format) => {
+  const TALL = getCanvasFormat(format)!.height;
+  const tall = compose(locale, format);
   const portrait = compose(locale);
 
   it('carries the format for mint and render', () => {
-    expect(tall.format).toBe('post-portrait-tall');
+    expect(tall.format).toBe(format);
   });
 
-  it('keeps every element inside 1080 × 1440', () => {
+  it('keeps every element inside the canvas', () => {
     for (const s of tall.slides) {
       for (const b of boxes(s)) {
         expect(b.x, b.id).toBeGreaterThanOrEqual(-0.5);
@@ -211,12 +221,14 @@ describe.each(['de-DE', 'de-AT'] as const)('composeSharepic at 3:4 (%s)', (local
     // DE colours are flat: no plane at all, the canvas background is the colour.
     expect(planes.length > 0).toBe(locale === 'de-AT');
     for (const plane of planes) expect([plane.y, plane.y + plane.h]).toEqual([0, TALL]);
-    // foto-oben: photo above 40 %, panel below; foto-unten: panel above 60 %.
-    expect(byId(tall.slides[1]!, 'sc-panel')).toMatchObject({ y: TALL * 0.4, h: TALL * 0.6 });
-    expect(byId(tall.slides[2]!, 'sc-panel')).toMatchObject({ y: 0, h: TALL * 0.6 });
+    // The text panel takes 60 %, and on the square the 810 px it has on 4:5:
+    // foto-oben has the photo above it, foto-unten below.
+    const panel = Math.max(TALL * 0.6, 1350 * 0.6);
+    expect(byId(tall.slides[1]!, 'sc-panel')).toMatchObject({ y: TALL - panel, h: panel });
+    expect(byId(tall.slides[2]!, 'sc-panel')).toMatchObject({ y: 0, h: panel });
     // Cover-fitted photo, centred on the canvas; its middle moves into the strip.
-    expect(tall.slides[1]!.imageOffset).toEqual({ x: 0, y: (TALL * 0.4) / 2 - TALL / 2 });
-    expect(tall.slides[2]!.imageOffset).toEqual({ x: 0, y: (TALL * 0.6 + TALL) / 2 - TALL / 2 });
+    expect(tall.slides[1]!.imageOffset).toEqual({ x: 0, y: (TALL - panel) / 2 - TALL / 2 });
+    expect(tall.slides[2]!.imageOffset).toEqual({ x: 0, y: (panel + TALL) / 2 - TALL / 2 });
   });
 
   it('keeps the text block above the footer', () => {

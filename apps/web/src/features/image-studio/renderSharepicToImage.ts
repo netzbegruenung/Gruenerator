@@ -19,7 +19,9 @@
 
 import {
   parseSharepicChatProps,
+  SHAREPIC_SOURCE_KEY,
   shareCanvasPreviewUrl,
+  sharepicFormatSchema,
   type SharepicChatProps,
 } from '@gruenerator/contracts';
 import * as Sentry from '@sentry/react';
@@ -345,6 +347,17 @@ export function preloadSharepicRenderer(): Promise<void> {
   return preloading;
 }
 
+/**
+ * The size of a creator page as its stored state carries it. A minted sharepic
+ * is rendered from that state, which has no `creatorSpec` to read the format
+ * from: without this a 1:1 or 9:16 design came back as 4:5.
+ */
+function storedSize(state: Record<string, unknown>): string | null {
+  const source = state[SHAREPIC_SOURCE_KEY] as { slide?: { format?: unknown } } | undefined;
+  const format = sharepicFormatSchema.safeParse(source?.slide?.format);
+  return format.success ? format.data : null;
+}
+
 export function renderSharepicToImage(
   canvasType: string,
   initialProps: Record<string, unknown>,
@@ -355,7 +368,7 @@ export function renderSharepicToImage(
     const creator = parseSharepicChatProps(initialProps);
     return creator ? renderCreatorSlide(creator, quality) : Promise.resolve(null);
   }
-  const formatId = options?.formatId ?? null;
+  const formatId = options?.formatId ?? storedSize(initialProps);
   return queue.run(keyFor(canvasType, initialProps, quality, formatId), () =>
     runRender(canvasType, initialProps, quality, formatId)
   );
