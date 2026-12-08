@@ -23,6 +23,20 @@ const adapter = {
   ensureInitialized: async () => {},
   query: async (text: string, params?: unknown[]): Promise<unknown[]> =>
     (await pool.query<Record<string, unknown>>(text, params)).rows,
+  transaction: async <T>(callback: (client: pg.PoolClient) => Promise<T>): Promise<T> => {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await callback(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  },
 };
 
 vi.mock('../../database/services/PostgresService/PostgresService.js', async (importOriginal) => ({
@@ -30,11 +44,20 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', async (imp
   getPostgresInstance: () => adapter,
 }));
 
-const { claim, MAX_ATTEMPTS } = await import('./proactiveRun.js');
+// The thread lease lives in Redis and is not under test here.
+vi.mock('../chat/threadRunLock.js', () => ({
+  acquireThreadRun: vi.fn(async () => ({ release: async () => {} })),
+}));
+
+const { appendMessage, claim, MAX_ATTEMPTS } = await import('./proactiveRun.js');
 const { dueCandidates } = await import('./friendWorker.js');
 
 const USER = randomUUID();
 const DAY = '2026-12-08';
+let threadId: string;
+
+const messageCount = async (): Promise<number> =>
+  (await pool.query(`SELECT 1 FROM chat_messages WHERE thread_id = $1`, [threadId])).rows.length;
 
 /** Today's row as it would look `minutesAgo` minutes after its last change. */
 async function age(
@@ -61,10 +84,11 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
       `INSERT INTO profiles (id, email, ai_consent_at, is_admin) VALUES ($1, $2, NOW(), true)`,
       [USER, `${USER}@example.invalid`]
     );
-    await pool.query(`INSERT INTO chat_threads (user_id, title, friend_id) VALUES ($1, 'S', $2)`, [
-      USER,
-      'social',
-    ]);
+    const created = await pool.query<{ id: string }>(
+      `INSERT INTO chat_threads (user_id, title, friend_id) VALUES ($1, 'S', $2) RETURNING id`,
+      [USER, 'social']
+    );
+    threadId = created.rows[0]!.id;
   });
   afterAll(async () => {
     await pool?.end();
@@ -72,6 +96,7 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
   beforeEach(async () => {
     await pool.query(`DELETE FROM friend_runs WHERE user_id = $1`, [USER]);
     await pool.query(`DELETE FROM friend_prefs WHERE user_id = $1`, [USER]);
+    await pool.query(`DELETE FROM chat_messages WHERE thread_id = $1`, [threadId]);
   });
 
   it('claims the day once', async () => {
@@ -130,6 +155,62 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
       [USER]
     );
     expect(await isDue()).toBe(false);
+  });
+
+  it('marks the run posted together with the message', async () => {
+    await claim(USER, 'social', DAY, false);
+    const messageId = await appendMessage(
+      threadId,
+      USER,
+      'social',
+      null,
+      'Hallo',
+      ['https://x/a'],
+      {
+        day: DAY,
+        reason: 'Anlass',
+        seen: ['https://x/a', 'https://x/b'],
+      }
+    );
+    const run = await pool.query(
+      `SELECT outcome, message_id::text AS message_id, seen FROM friend_runs
+       WHERE user_id = $1 AND day = $2`,
+      [USER, DAY]
+    );
+    expect(run.rows[0]).toEqual({
+      outcome: 'posted',
+      message_id: messageId,
+      seen: ['https://x/a', 'https://x/b'],
+    });
+    expect(await messageCount()).toBe(1);
+  });
+
+  it('leaves no message behind when the ledger cannot be written', async () => {
+    await claim(USER, 'social', DAY, false);
+    await expect(
+      appendMessage(threadId, USER, 'social', null, 'Hallo', [], {
+        day: 'kein-datum',
+        reason: 'Anlass',
+        seen: [],
+      })
+    ).rejects.toThrow();
+    expect(await messageCount()).toBe(0);
+  });
+
+  it('does not write when someone else wrote since the run read the thread', async () => {
+    await pool.query(
+      `INSERT INTO chat_messages (thread_id, role, user_id, content) VALUES ($1, 'user', $2, 'x')`,
+      [threadId, USER]
+    );
+    await claim(USER, 'social', DAY, false);
+    expect(
+      await appendMessage(threadId, USER, 'social', null, 'Hallo', [], {
+        day: DAY,
+        reason: 'Anlass',
+        seen: [],
+      })
+    ).toBeNull();
+    expect(await messageCount()).toBe(1);
   });
 
   it('starts over with force', async () => {

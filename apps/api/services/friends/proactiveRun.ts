@@ -155,6 +155,31 @@ interface Finish {
   messageId?: string | null;
 }
 
+const FINISH_SQL = `UPDATE friend_runs SET outcome = $4, reason = $5, refs = $6, seen = $7,
+       thread_id = COALESCE($8, thread_id), message_id = COALESCE($9, message_id), updated_at = NOW()
+     WHERE user_id = $1 AND friend_id = $2 AND day = $3`;
+
+function finishParams(
+  userId: string,
+  friendId: FriendId,
+  day: string,
+  outcome: 'posted' | 'silent' | 'failed',
+  reason: string,
+  extra: Finish
+): unknown[] {
+  return [
+    userId,
+    friendId,
+    day,
+    outcome,
+    reason.slice(0, REASON_MAX),
+    JSON.stringify(extra.refs ?? []),
+    JSON.stringify(extra.seen ?? []),
+    extra.threadId ?? null,
+    extra.messageId ?? null,
+  ];
+}
+
 async function finish(
   userId: string,
   friendId: FriendId,
@@ -164,20 +189,8 @@ async function finish(
   extra: Finish = {}
 ): Promise<FriendRunResult> {
   await getPostgresInstance().query(
-    `UPDATE friend_runs SET outcome = $4, reason = $5, refs = $6, seen = $7,
-       thread_id = COALESCE($8, thread_id), message_id = COALESCE($9, message_id), updated_at = NOW()
-     WHERE user_id = $1 AND friend_id = $2 AND day = $3`,
-    [
-      userId,
-      friendId,
-      day,
-      outcome,
-      reason.slice(0, REASON_MAX),
-      JSON.stringify(extra.refs ?? []),
-      JSON.stringify(extra.seen ?? []),
-      extra.threadId ?? null,
-      extra.messageId ?? null,
-    ]
+    FINISH_SQL,
+    finishParams(userId, friendId, day, outcome, reason, extra)
   );
   return { outcome, reason, shared: false };
 }
@@ -315,12 +328,22 @@ function dedupe(posts: SocialPost[]): SocialPost[] {
 // ── Prompt ──────────────────────────────────────────────────────────────────
 
 /** Ein Post als Zeile mit Kennung `[Nn]` bzw. `[Jn]`, über die das Modell verweist. */
-function postLine(tag: string, p: SocialPost): string {
+function postLine(tag: string, p: SocialPost, note = ''): string {
   const who = [p.account ? `@${p.account}` : null, p.accountKind, p.landesverband]
     .filter(Boolean)
     .join(', ');
   const text = p.text.replace(/\s+/g, ' ').slice(0, POST_TEXT_MAX);
-  return `[${tag}] ${p.publishedAt.slice(0, 10)} · ${p.platform} · ${who}\n${text}`;
+  return `[${tag}] ${p.publishedAt.slice(0, 10)}${note} · ${p.platform} · ${who}\n${text}`;
+}
+
+/**
+ * Das Jahrestags-Fenster reicht einen Tag zurück, die Überschrift sagt „heute".
+ * Ein Post vom Vortag trägt deshalb den Vermerk an seiner Zeile; sonst schriebe
+ * das Modell „vor genau einem Jahr" über einen Post, der einen Tag älter ist.
+ */
+function anniversaryLine(tag: string, p: SocialPost, day: string): string {
+  const onTheDay = p.publishedAt.slice(0, 10) === shiftDay(anniversaryWindow(day).since, 1);
+  return postLine(tag, p, onTheDay ? '' : ' (gestern vor einem Jahr, nicht heute)');
 }
 
 export function buildPrompt(inputs: Inputs, day: string): string {
@@ -335,7 +358,7 @@ export function buildPrompt(inputs: Inputs, day: string): string {
   );
   parts.push(
     inputs.anniversary.length > 0
-      ? `## Heute vor einem Jahr gepostet\n${inputs.anniversary.map((p, i) => postLine(`J${i + 1}`, p)).join('\n\n')}`
+      ? `## Heute vor einem Jahr gepostet\n${inputs.anniversary.map((p, i) => anniversaryLine(`J${i + 1}`, p, day)).join('\n\n')}`
       : '## Heute vor einem Jahr gepostet\n(keine)'
   );
   if (inputs.memoryLines) parts.push(`## Gedächtnis der Person\n${inputs.memoryLines}`);
@@ -469,14 +492,20 @@ export async function decideWith(
   return null;
 }
 
-/** Nachricht anhängen — nur wenn seit dem Lesen niemand im Thread geschrieben hat. */
-async function appendMessage(
+/**
+ * Nachricht anhängen — nur wenn seit dem Lesen niemand im Thread geschrieben
+ * hat. Der Ledger wird in derselben Transaktion `posted`: stünde die Nachricht
+ * ohne ihn im Thread, gälte der Lauf als gescheitert, und der nächste Versuch
+ * schriebe dieselben Posts ein zweites Mal (#6379).
+ */
+export async function appendMessage(
   threadId: string,
   userId: string,
   friendId: FriendId,
   expectedLast: string | null,
   content: string,
-  refs: string[]
+  refs: string[],
+  ledger: { day: string; reason: string; seen: string[] }
 ): Promise<string | null> {
   // Eigener Halter: ein laufender Turn der Person (anderer Halter) gewinnt, der
   // Lauf schreibt dann nicht dazwischen.
@@ -501,7 +530,17 @@ async function appendMessage(
         `UPDATE chat_threads SET updated_at = NOW() WHERE id = $1 AND user_id = $2`,
         [threadId, userId]
       );
-      return (inserted.rows[0] as { id: string }).id;
+      const messageId = (inserted.rows[0] as { id: string }).id;
+      await client.query(
+        FINISH_SQL,
+        finishParams(userId, friendId, ledger.day, 'posted', ledger.reason, {
+          refs,
+          seen: ledger.seen,
+          threadId,
+          messageId,
+        })
+      );
+      return messageId;
     });
   } finally {
     await lease.release();
@@ -611,7 +650,8 @@ export async function runFriendProactive(
       friendId,
       tail.lastMessageId,
       content,
-      refUrls
+      refUrls,
+      { day, reason: decision.reason, seen: shown }
     );
     if (!messageId) {
       // `seen` bleibt leer: die Posts hat die Person nie zu sehen bekommen.
@@ -640,12 +680,7 @@ export async function runFriendProactive(
     log.info(
       `friend message posted user=${userId} friend=${friendId} refs=${decision.refs.join(',')}`
     );
-    return await finish(userId, friendId, day, 'posted', decision.reason, {
-      refs: refUrls,
-      seen: shown,
-      threadId: thread.threadId,
-      messageId,
-    });
+    return { outcome: 'posted', reason: decision.reason, shared: false };
   } catch (error) {
     log.error(`friend run failed user=${userId} friend=${friendId}: ${(error as Error).message}`);
     return await fail((error as Error).message, error instanceof SharedOutage).catch(() => null);
