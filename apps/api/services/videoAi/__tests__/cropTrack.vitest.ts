@@ -125,4 +125,35 @@ describe('deriveCrop', () => {
     })!;
     expect(crop.keys[0].t).toBe(10);
   });
+  it('treats a cut exactly at a sample time as the start of the next shot', () => {
+    const t = track(10, (s) => [face(s < 4 ? 0.3 : 0.7, { speaking: true })]);
+    const crop = deriveCrop({ ...base, track: t, piece, sceneCuts: [4] })!;
+    const at4 = crop.keys.filter((k) => k.t === 4);
+    expect(at4[1].x).toBeCloseTo(0.7, 1);
+  });
+
+  it('ignores scene cuts outside the piece', () => {
+    const t = track(10, () => [face(0.5, { speaking: true })]);
+    const crop = deriveCrop({ ...base, track: t, piece, sceneCuts: [-2, 0, 10, 15] })!;
+    expect(crop.mode).toBe('crop');
+    expect(crop.keys).toHaveLength(1);
+  });
+
+  it('crops a 0.6 s piece between samples of a clear speaker', () => {
+    const t = track(10, () => [face(0.7, { speaking: true })]);
+    const crop = deriveCrop({
+      ...base,
+      track: t,
+      piece: { sourceStart: 2.2, sourceEnd: 2.8, outStart: 5 },
+    })!;
+    expect(crop.mode).toBe('crop');
+    expect(crop.keys[0].t).toBe(5);
+  });
+
+  it('crops a mixed piece and holds the last crop value in the faceless shot', () => {
+    const t = track(10, (s) => (s < 5 ? [face(0.7, { speaking: true })] : []));
+    const crop = deriveCrop({ ...base, track: t, piece, sceneCuts: [5] })!;
+    expect(crop.mode).toBe('crop');
+    expect(new Set(crop.keys.map((k) => k.x)).size).toBe(1);
+  });
 });
