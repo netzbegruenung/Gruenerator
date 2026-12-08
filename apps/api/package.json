@@ -129,6 +129,7 @@
     "morgan": "^1.12.1",
     "multer": "^2.5.0",
     "nodemailer": "^10.6.1",
+    "onnxruntime-node": "~1.31.1",
     "pdfjs-dist": "^6.5.438",
     "pg": "^8.23.1",
     "pptxgenjs": "^4.0.1",

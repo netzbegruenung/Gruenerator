@@ -44,6 +44,7 @@ import { buildRoleShortcuts } from './roleShortcuts';
 import { RoleShortcutsSidebarSection } from './RoleShortcutsSidebarSection';
 import SidebarAccount from './SidebarAccount';
 import { getAgentIcon } from './sidebarAgentConfig';
+import { SidebarMoreMenu } from './SidebarMoreMenu';
 import { headerIconButtonClass, iconClass, menuLinkClass } from './sidebarStyles';
 
 import { CURRENT_INSTANCE } from '@/config/instance';
@@ -70,16 +71,6 @@ interface SidebarProps {
   /** The rail is slid off-screen (`.sidebar-hidden`) while closed: take it out of tab order and AT. */
   railHidden?: boolean;
 }
-
-/** Projekte in der Seitenleiste: ein gewöhnlicher Eintrag, der auf die Übersicht führt. */
-const PROJEKTE_NAV_ITEM: MenuItemType = {
-  id: 'projekte',
-  path: '/projekte',
-  title: 'Projekte',
-  description: 'Deine Projekte, Rezepte und Notebooks',
-  icon: LuFolderCog,
-  activePaths: ['/projekte', '/gruppen'],
-};
 
 const Sidebar = ({ isDesktop = false, onNavigate, railHidden = false }: SidebarProps) => {
   const location = useLocation();
@@ -109,6 +100,7 @@ const Sidebar = ({ isDesktop = false, onNavigate, railHidden = false }: SidebarP
 
   const accountMenuOpenRef = useRef(false);
   const roleMenuOpenRef = useRef(false);
+  const moreMenuOpenRef = useRef(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
   // Schnellauswahl je Rolle: Landesverbände (Landesgeschäftsstelle /
@@ -249,7 +241,7 @@ const Sidebar = ({ isDesktop = false, onNavigate, railHidden = false }: SidebarP
       // outside the sidebar (main content, or the window).
       const rt = e.relatedTarget;
       if (rt instanceof Node && e.currentTarget.contains(rt)) return;
-      if (!accountMenuOpenRef.current && !roleMenuOpenRef.current) {
+      if (!accountMenuOpenRef.current && !roleMenuOpenRef.current && !moreMenuOpenRef.current) {
         close();
       }
     },
@@ -276,16 +268,12 @@ const Sidebar = ({ isDesktop = false, onNavigate, railHidden = false }: SidebarP
   // On the one-page layout Chat is part of Workplace and has no entry of its own.
   const START_IDS = combined ? ['workplace'] : ['startseite', 'workplace'];
   const startItems = additionalItems.filter((item) => START_IDS.includes(item.id));
+  // Grüneratoren (and Projekte) are in the „Mehr“ menu now; what someone
+  // stars there or on a tile sits in the rail as a favourite.
   const restItems = additionalItems.filter(
-    (item) => !START_IDS.includes(item.id) && item.id !== 'startseite'
+    (item) =>
+      !START_IDS.includes(item.id) && item.id !== 'startseite' && item.id !== 'grueneratoren'
   );
-  // Projekte steht oben an der Stelle der Grüneratoren; die Grüneratoren
-  // (laufen aus, alles zieht zu den Projekten) rücken nach unten.
-  const grueneratorenIndex = restItems.findIndex((item) => item.id === 'grueneratoren');
-  const grueneratorenItem = grueneratorenIndex >= 0 ? restItems[grueneratorenIndex] : null;
-  const itemsBeforeProjekte =
-    grueneratorenIndex >= 0 ? restItems.slice(0, grueneratorenIndex) : restItems;
-  const itemsAfterProjekte = grueneratorenIndex >= 0 ? restItems.slice(grueneratorenIndex + 1) : [];
   // The Chat logo is a filled mark with air around it: a touch larger (and
   // square, its own size is 1.1em × 1.1em) so it weighs like the outline icons.
   const navIconClass = (item: MenuItemType) =>
@@ -518,18 +506,18 @@ const Sidebar = ({ isDesktop = false, onNavigate, railHidden = false }: SidebarP
           </div>
         )}
 
-        {/* Direct menu items - main navigation, with Projekte in the old Grüneratoren slot */}
-        {itemsBeforeProjekte.length > 0 && (
-          <div className="flex flex-col gap-0 p-0">{itemsBeforeProjekte.map(renderNavItem)}</div>
+        {restItems.length > 0 && (
+          <div className="flex flex-col gap-0 p-0">{restItems.map(renderNavItem)}</div>
         )}
 
-        {/* Projekte: immer da, auch in der eingeklappten Leiste; ein direkter
-            Link auf die Übersicht, kein Popup */}
-        <div className="flex flex-col gap-0 p-0">{renderNavItem(PROJEKTE_NAV_ITEM)}</div>
-
-        {itemsAfterProjekte.length > 0 && (
-          <div className="flex flex-col gap-0 p-0">{itemsAfterProjekte.map(renderNavItem)}</div>
-        )}
+        {/* Favourites: what was starred here or on a tile, also in the collapsed rail */}
+        <SidebarFavourites
+          isOpen={isOpen}
+          isDesktop={isDesktop}
+          onLinkClick={handleLinkClick}
+          isActive={isActive}
+          forceExpanded={forceExpanded}
+        />
 
         {/* Role quick-select (Landesverband, Grüne Jugend) — also in the collapsed rail */}
         {roleShortcuts.length > 0 && (
@@ -543,18 +531,12 @@ const Sidebar = ({ isDesktop = false, onNavigate, railHidden = false }: SidebarP
           />
         )}
 
-        {/* Grüneratoren laufen aus: nur in der ausgeklappten Seitenleiste */}
-        {sidebarExpanded && grueneratorenItem && (
-          <div className="flex flex-col gap-0 p-0">{renderNavItem(grueneratorenItem)}</div>
-        )}
-
-        {/* Favourites */}
-        <SidebarFavourites
-          isOpen={isOpen}
-          isDesktop={isDesktop}
-          onLinkClick={handleLinkClick}
-          isActive={isActive}
-          forceExpanded={forceExpanded}
+        {/* Everything else, each row with its star */}
+        <SidebarMoreMenu
+          openRef={moreMenuOpenRef}
+          titleClass={titleClass}
+          collapsed={!sidebarExpanded}
+          onNavigate={handleLinkClick}
         />
       </nav>
 
@@ -788,8 +770,6 @@ const SidebarFavourites = memo(function SidebarFavourites({
 
   const expanded = isOpen || forceExpanded;
 
-  // Favourites only show in the expanded sidebar (no icon-only rail entries).
-  if (!expanded) return null;
   if (
     configItems.length === 0 &&
     projektItems.length === 0 &&
@@ -798,9 +778,10 @@ const SidebarFavourites = memo(function SidebarFavourites({
   )
     return null;
 
+  // Collapsed: `sr-only`, not `hidden`, so the icon-only row keeps its name.
   const titleClass = cn(
     'min-w-0 flex-1 truncate text-left text-[15px] font-medium leading-tight transition-all duration-150',
-    expanded ? 'opacity-100 translate-x-0' : 'hidden'
+    expanded ? 'opacity-100 translate-x-0' : 'sr-only'
   );
 
   const removeStar = (onRemove: () => void, title: string) => (
@@ -836,32 +817,36 @@ const SidebarFavourites = memo(function SidebarFavourites({
         {star}
       </>
     );
+    // Prefix match, so a project page still marks „Projekte“ as current.
+    const active = isActive(path, [path]);
     return isDesktop ? (
       <NavTooltip key={key} label={title} collapsed={!expanded}>
         <button
           onClick={() => onLinkClick(path, title)}
-          className={cn(menuLinkClass(isActive(path), false, !expanded), 'group')}
-          aria-current={isActive(path) ? 'page' : undefined}
+          className={cn(menuLinkClass(active, false, !expanded), 'group')}
+          aria-current={active ? 'page' : undefined}
           type="button"
         >
           {content}
         </button>
       </NavTooltip>
     ) : (
-      // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Link ist auf 'a' gemappt, jsx-a11y prüft dabei nur href statt to; echte, tastaturzugängliche Navigation ist bereits vorhanden
-      <Link
-        key={key}
-        to={path}
-        className={cn(menuLinkClass(false, false, !expanded), 'group')}
-        onClick={() => onLinkClick(path, title)}
-      >
-        {content}
-      </Link>
+      <NavTooltip key={key} label={title} collapsed={!expanded}>
+        {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Link ist auf 'a' gemappt, jsx-a11y prüft dabei nur href statt to; echte, tastaturzugängliche Navigation ist bereits vorhanden */}
+        <Link
+          to={path}
+          className={cn(menuLinkClass(active, false, !expanded), 'group')}
+          aria-current={active ? 'page' : undefined}
+          onClick={() => onLinkClick(path, title)}
+        >
+          {content}
+        </Link>
+      </NavTooltip>
     );
   };
 
   return (
-    <div className="flex flex-col gap-0 p-0 mt-2">
+    <div className="flex flex-col gap-0 p-0">
       {configItems.map((item) =>
         renderRow(
           item.id,

@@ -28,6 +28,10 @@ const canonicalizeIds = (ids: string[]): string[] => {
   return result;
 };
 
+// Projekte was a fixed rail entry until the „Mehr“ menu; now it is a favourite
+// that starts pinned, so the rail looks the same until someone unpins it.
+const DEFAULT_FAVOURITES = ['projekte'];
+
 interface SidebarFavouritesState {
   favouriteIds: string[];
 }
@@ -45,7 +49,7 @@ type SidebarFavouritesStore = SidebarFavouritesState & SidebarFavouritesActions;
 const useSidebarFavouritesStore = create<SidebarFavouritesStore>()(
   persist(
     (set, get) => ({
-      favouriteIds: [],
+      favouriteIds: DEFAULT_FAVOURITES,
 
       addFavourite: (id: string) => {
         const { favouriteIds } = get();
@@ -73,10 +77,16 @@ const useSidebarFavouritesStore = create<SidebarFavouritesStore>()(
     {
       name: 'sidebar-favourites',
       storage: createJSONStorage(() => localStorage),
-      version: 1,
-      migrate: (persisted) => {
+      version: 2,
+      migrate: (persisted, version) => {
         const state = persisted as SidebarFavouritesState;
-        return { ...state, favouriteIds: canonicalizeIds(state.favouriteIds ?? []) };
+        const ids = canonicalizeIds(state.favouriteIds ?? []);
+        // v2: the fixed Projekte entry became a favourite. Keep it in everyone's
+        // rail, even past the limit: dropping one of their own pins would be worse.
+        return {
+          ...state,
+          favouriteIds: version < 2 ? canonicalizeIds([...DEFAULT_FAVOURITES, ...ids]) : ids,
+        };
       },
     }
   )
