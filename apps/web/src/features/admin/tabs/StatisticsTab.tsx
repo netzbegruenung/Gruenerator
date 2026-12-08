@@ -54,6 +54,10 @@ const KIND_NOTES: Partial<Record<AdminStatsKind, string>> = {
   signups:
     'Bei Konten aus der Zeit vor der Umstellung auf Better Auth ist das Anmeldedatum nachgetragen und nicht verlässlich.',
   chats: 'Leere Chats löscht der Grünerator sofort; sie fehlen.',
+  designs:
+    'Seit 24.11.2026 wird jedes im Chat erzeugte Sharepic gespeichert und zählt hier; vorher nur, wenn es im Studio geöffnet oder per Chat geändert wurde. Wochen davor sind nicht vergleichbar. Der Zähler trennt Chat und Studio nicht.',
+  ai_images:
+    'Seit 24.11.2026 zählen auch die im Chat erzeugten Bilder; Wochen davor sind nicht vergleichbar.',
   text_generations: 'Nur die älteren Text-Grüneratoren außerhalb des Chats.',
   project_posts: 'Gelöschte Beiträge sind endgültig weg und fehlen.',
 };
@@ -64,11 +68,22 @@ const RECIPE_LABELS: Record<string, string> = {
   recipe: 'Rezept-Stil',
 };
 
+/** Where a design came from. Other values are counter rows from before 09.12.2026 (the template). */
+const DESIGN_LABELS: Record<string, string> = {
+  chat: 'Sharepic aus dem Chat',
+  studio: 'Sharepic im Studio',
+  sharepic: 'Sharepic (Chat + Studio)',
+  praesentation: 'Präsentation',
+  print: 'Print',
+  profilbild: 'Profilbild',
+};
+
 function subtypeLabel(kind: AdminStatsKind, subtype: string): string {
   if (kind === 'documents' && subtype in DOCUMENT_TYPE_LABELS) {
     return DOCUMENT_TYPE_LABELS[subtype as keyof typeof DOCUMENT_TYPE_LABELS];
   }
   if (kind === 'recipes') return RECIPE_LABELS[subtype] ?? subtype;
+  if (kind === 'designs') return DESIGN_LABELS[subtype] ?? `${subtype} (alte Zählung)`;
   return subtype;
 }
 
