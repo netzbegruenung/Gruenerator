@@ -90,7 +90,7 @@
     "@langfuse/otel": "^6.2.0",
     "@langfuse/tracing": "^6.2.0",
     "@langfuse/vercel-ai-sdk": "^6.2.0",
-    "@mistralai/mistralai": "^3.5.0",
+    "@mistralai/mistralai": "^4.1.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@nangohq/node": "^0.72.6",
     "@napi-rs/canvas": "^1.2.1",
