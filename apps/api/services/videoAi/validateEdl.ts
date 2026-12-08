@@ -186,7 +186,8 @@ function checkOverlays(
 }
 
 /** Text and image overlays per 60 s of output, and the air between two of them. */
-export const OVERLAY_MIN_ALLOWED = 2;
+/** Cap of 3 per 60 s window; a video under a minute is one window. */
+export const OVERLAY_MIN_ALLOWED = 3;
 export const OVERLAYS_PER_MINUTE = 3;
 export const OVERLAY_MIN_GAP_SECONDS = 1.2;
 
