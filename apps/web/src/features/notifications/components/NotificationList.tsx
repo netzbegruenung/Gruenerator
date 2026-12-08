@@ -42,6 +42,10 @@ const NotificationList = () => {
     () => void queryClient.invalidateQueries({ queryKey: ['profileData'] }),
     [queryClient]
   );
+  const refreshFriends = useCallback(
+    () => void queryClient.invalidateQueries({ queryKey: ['friends'] }),
+    [queryClient]
+  );
 
   // Rendered as the body of the notifications Popover (its own surface, not the
   // account menu): a sticky header with "Alle erledigt", then a natively
@@ -91,6 +95,7 @@ const NotificationList = () => {
                           onDismiss={handleDismiss}
                           navigate={navigate}
                           refreshProfile={refreshProfile}
+                          refreshFriends={refreshFriends}
                         />
                       ) : (
                         <NotificationItem
@@ -100,6 +105,7 @@ const NotificationList = () => {
                           onDismiss={handleDismiss}
                           navigate={navigate}
                           refreshProfile={refreshProfile}
+                          refreshFriends={refreshFriends}
                         />
                       )}
                     </div>

@@ -123,6 +123,7 @@ export {
   landesverbandAdminContract,
   recurringTasksContract,
   briefingContract,
+  friendsContract,
   canvasContract,
   videoProjectsContract,
   videoRenderContract,
@@ -247,6 +248,7 @@ export * from './schemas/userAgents.js';
 export * from './schemas/userAgentsSharing.js';
 export * from './schemas/recurringTasks.js';
 export * from './schemas/briefing.js';
+export * from './schemas/friends.js';
 export * from './schemas/canvasAi.js';
 export * from './schemas/canvas.js';
 export * from './schemas/videoProjects.js';

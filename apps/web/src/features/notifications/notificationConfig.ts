@@ -1,4 +1,6 @@
-import { Bell, ExternalLink, SmilePlus } from 'lucide-react';
+import { friendIdSchema } from '@gruenerator/contracts';
+import { Bell, ExternalLink, Power, SmilePlus } from 'lucide-react';
+import { toast } from 'sonner';
 
 import { NOTIFICATION_TYPES } from './types';
 
@@ -22,6 +24,7 @@ export interface NotificationActionContext {
   navigate: (path: string) => void;
   markAsRead: (id: string) => void;
   refreshProfile: () => void;
+  refreshFriends: () => void;
 }
 
 export interface NotificationTypeConfig {
@@ -66,6 +69,30 @@ export function setAvatarAction(avatarId: number, label = 'Avatar aktivieren') {
       c.refreshProfile();
     },
   });
+}
+
+/** „Wieder einschalten“ für einen Friend, der sich nach Fehlschlägen pausiert hat. */
+export function resumeFriendAction(ctx: NotificationActionContext): NotificationAction | null {
+  const parsed = friendIdSchema.safeParse(ctx.notification.metadata.friendId);
+  if (!parsed.success) return null;
+  const friendId = parsed.data;
+  return {
+    label: 'Wieder einschalten',
+    icon: Power,
+    run: async (c) => {
+      const { getContractsClient } = await import('@gruenerator/shared/api');
+      const result = await getContractsClient()
+        .friends.settings({ params: { friendId }, body: { proactive: true } })
+        .catch(() => null);
+      if (result?.status !== 200) {
+        // Ungelesen lassen: die Meldung bleibt, bis der Friend wirklich läuft.
+        toast.error('Konnte ihn nicht wieder einschalten. Versuch es in seiner Aktivität.');
+        return;
+      }
+      c.markAsRead(c.notification.id);
+      c.refreshFriends();
+    },
+  };
 }
 
 export function navigateAction(

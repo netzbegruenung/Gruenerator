@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   deriveCrop,
+  faceBoxFor,
   MOTION_THRESHOLD,
   SAMPLE_INTERVAL,
   windowFraction,
@@ -185,5 +186,33 @@ describe('deriveCrop', () => {
       const crop = deriveCrop({ ...base, track: t, piece: shortPiece, sceneCuts: [5] })!;
       expect(crop.mode).toBe('fit');
     });
+  });
+});
+
+describe('faceBoxFor', () => {
+  const t = track(10, () => [face(0.7, { speaking: true })]);
+  const input = { track: t, source: SOURCE, format: '9:16' as const, piece };
+
+  it('centres a person at x 0.7 when the crop window is centred on them', () => {
+    const crop = deriveCrop({ ...base, track: t, piece });
+    const box = faceBoxFor({ ...input, crop });
+    expect(box).not.toBeNull();
+    expect(box!.x + box!.w / 2).toBeCloseTo(0.5, 2);
+    expect(box!.w).toBeCloseTo(0.1 / windowFraction(SOURCE, '9:16'), 2);
+  });
+
+  it('maps through the letterboxed whole frame for fit', () => {
+    const box = faceBoxFor({ ...input, crop: { mode: 'fit', keys: [{ t: 0, x: 0.5 }] } });
+    expect(box!.x + box!.w / 2).toBeCloseTo(0.7, 2);
+    // 16:9 in 9:16: the picture is a band around the middle of the frame.
+    expect(box!.y).toBeGreaterThan(0.35);
+    expect(box!.y).toBeLessThan(0.5);
+  });
+
+  it('is null without a track, a source or a frontal face', () => {
+    expect(faceBoxFor({ ...input, track: null, crop: null })).toBeNull();
+    expect(faceBoxFor({ ...input, source: null, crop: null })).toBeNull();
+    const noFace = track(10, () => [face(0.7, { frontal: false })]);
+    expect(faceBoxFor({ ...input, track: noFace, crop: null })).toBeNull();
   });
 });

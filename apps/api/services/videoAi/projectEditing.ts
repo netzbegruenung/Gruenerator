@@ -127,7 +127,9 @@ export async function applyDirectOps(
   if (!applied.ok) return fail(400, applied.error);
   // The same rules as the first cut and a correction round, except length:
   // here the person decides.
-  const valid = validateEdl(applied.edl, validationContext(value.row, value.ctx, null));
+  const valid = validateEdl(applied.edl, validationContext(value.row, value.ctx, null), {
+    baseline: value.current.edl,
+  });
   const problems = [
     ...checkDesign(applied.edl, value.ctx.designBase),
     ...(valid.ok ? [] : valid.errors),
