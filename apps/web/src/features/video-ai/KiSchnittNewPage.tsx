@@ -4,8 +4,22 @@
  * turns into b-roll on its own), pictures can be shown, audio becomes music.
  * Below, the person's earlier KI-Schnitte.
  */
-import { VIDEO_AI_LIMITS, videoAiTreeUnits } from '@gruenerator/contracts';
-import { Badge, Button, UploadZone, useAnnouncement } from '@gruenerator/ui';
+import {
+  VIDEO_AI_HIGHLIGHT_LIMITS,
+  VIDEO_AI_LIMITS,
+  videoAiHighlightTreeUnits,
+  videoAiTreeUnits,
+} from '@gruenerator/contracts';
+import {
+  Badge,
+  Button,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  UploadZone,
+  useAnnouncement,
+} from '@gruenerator/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Film, Image, Loader2, Music, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -22,12 +36,11 @@ import {
   type UploadedMaterial,
 } from './videoAiApi';
 
-import { videoStartFiles } from '@/features/video/videoStartState';
-
 import PageContainer from '@/components/common/PageContainer';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { useDocumentTitle } from '@/components/hooks/useDocumentTitle';
 import { getToolGradient } from '@/config/toolTheme';
+import { videoStartFiles } from '@/features/video/videoStartState';
 
 const ACCEPT = {
   'video/mp4': ['.mp4', '.m4v'],
@@ -41,6 +54,12 @@ const ACCEPT = {
   'audio/wav': ['.wav'],
   'audio/ogg': ['.ogg', '.opus'],
   'audio/flac': ['.flac'],
+};
+
+const HIGHLIGHT_ACCEPT = {
+  'video/mp4': ['.mp4', '.m4v'],
+  'video/quicktime': ['.mov'],
+  'video/webm': ['.webm'],
 };
 
 const ICON = { video: Film, image: Image, audio: Music } as const;
@@ -83,6 +102,98 @@ function EarlierProjects() {
         ))}
       </ul>
     </section>
+  );
+}
+
+/** Second way in: one long recording, the KI proposes clips. */
+function HighlightsStart({ onError }: { onError: (message: string) => void }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [video, setVideo] = useState<UploadedMaterial | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
+
+  const upload = async (picked: File[]) => {
+    const file = picked[0];
+    if (!file) return;
+    setProgress(0);
+    try {
+      const material = await uploadMaterial(file, setProgress);
+      if ((material.durationSeconds ?? 0) > VIDEO_AI_HIGHLIGHT_LIMITS.maxFootageSeconds) {
+        onError(
+          `„${file.name}“ ist länger als ${VIDEO_AI_HIGHLIGHT_LIMITS.maxFootageSeconds / 3600} Stunden.`
+        );
+        return;
+      }
+      setVideo(material);
+    } catch (e) {
+      onError(e instanceof Error ? e.message : `„${file.name}“ konnte nicht hochgeladen werden.`);
+    } finally {
+      setProgress(null);
+    }
+  };
+
+  const start = useMutation({
+    mutationFn: () =>
+      createProject({
+        mode: 'highlights',
+        inputs: video ? [{ mediaId: video.mediaId, role: 'footage' }] : [],
+      }),
+    onSuccess: (created) => {
+      void queryClient.invalidateQueries({ queryKey: projectsQueryKey });
+      void navigate(`/studio/ki-schnitt/${created.slugSuffix}`);
+    },
+    onError: (e) => onError(e.message),
+  });
+
+  const trees = videoAiHighlightTreeUnits(video?.durationSeconds ?? 0) / 100;
+
+  return (
+    <div className="flex flex-col items-center gap-lg">
+      <div className="w-full max-w-[600px]">
+        <UploadZone
+          onFilesSelected={(picked) => void upload(picked)}
+          accept={HIGHLIGHT_ACCEPT}
+          maxSizeMB={3 * 1024}
+          icon={<PiFilmSlate className="size-8" />}
+          title="Langes Video auswählen oder hierher ziehen"
+          subtitle={`Bis ${VIDEO_AI_HIGHLIGHT_LIMITS.maxFootageSeconds / 3600} Stunden, ein Video`}
+          onError={onError}
+        />
+      </div>
+      {progress !== null && (
+        <p role="status" className="flex items-center gap-xs text-sm text-grey-500">
+          <Loader2 className="size-4 animate-spin" aria-hidden /> Wird hochgeladen … {progress} %
+        </p>
+      )}
+      {video && (
+        <ul className="w-full max-w-[600px]" aria-label="Hochgeladenes Video">
+          <li className="flex items-center gap-sm rounded-lg bg-white/70 px-md py-xs dark:bg-grey-900/70">
+            <Film className="size-4 shrink-0 text-grey-500" aria-hidden />
+            <span className="min-w-0 flex-1 truncate">{video.title}</span>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={`${video.title} entfernen`}
+              onClick={() => setVideo(null)}
+            >
+              <Trash2 className="size-4" />
+            </Button>
+          </li>
+        </ul>
+      )}
+      {video && (
+        <div className="flex flex-col items-center gap-xs">
+          <Button size="lg" onClick={() => start.mutate()} disabled={start.isPending}>
+            {start.isPending && <Loader2 className="mr-xs size-4 animate-spin" aria-hidden />}
+            Clips finden
+          </Button>
+          <p className="text-center text-sm text-grey-500">
+            Die Suche kostet {trees.toLocaleString('de-DE')} {trees === 1 ? 'Baum' : 'Bäume'}. Jeden
+            Clip, den du schneidest, bezahlst du wie einen KI-Schnitt nach seiner Länge.
+          </p>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -165,82 +276,95 @@ function KiSchnittNew() {
         </div>
       )}
 
-      <div className="w-full max-w-[600px]">
-        <UploadZone
-          onFilesSelected={(picked) => void upload(picked)}
-          accept={ACCEPT}
-          multiple
-          maxSizeMB={3 * 1024}
-          icon={<PiFilmSlate className="size-8" />}
-          title="Videos auswählen oder hierher ziehen"
-          subtitle={`Auch mehrere Takes, Bilder und Musik — bis ${VIDEO_AI_LIMITS.maxFootageSeconds / 60} Minuten Video`}
-          onError={setError}
-        />
-      </div>
+      <Tabs defaultValue="rohaufnahmen" className="w-full items-center gap-lg">
+        <TabsList>
+          <TabsTrigger value="rohaufnahmen">Rohaufnahmen schneiden</TabsTrigger>
+          <TabsTrigger value="highlights">Aus langem Video Clips finden</TabsTrigger>
+        </TabsList>
+        <TabsContent value="rohaufnahmen" className="flex w-full flex-col items-center gap-lg">
+          <div className="w-full max-w-[600px]">
+            <UploadZone
+              onFilesSelected={(picked) => void upload(picked)}
+              accept={ACCEPT}
+              multiple
+              maxSizeMB={3 * 1024}
+              icon={<PiFilmSlate className="size-8" />}
+              title="Videos auswählen oder hierher ziehen"
+              subtitle={`Auch mehrere Takes, Bilder und Musik — bis ${VIDEO_AI_LIMITS.maxFootageSeconds / 60} Minuten Video`}
+              onError={setError}
+            />
+          </div>
 
-      {(files.length > 0 || pending.length > 0) && (
-        <ul className="w-full max-w-[600px] space-y-xs" aria-label="Hochgeladene Dateien">
-          {files.map((f) => {
-            const Icon = ICON[f.mediaType];
-            return (
-              <li
-                key={f.mediaId}
-                className="flex items-center gap-sm rounded-lg bg-white/70 px-md py-xs dark:bg-grey-900/70"
-              >
-                <Icon className="size-4 shrink-0 text-grey-500" aria-hidden />
-                <span className="min-w-0 flex-1 truncate">{f.title}</span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`${f.title} entfernen`}
-                  onClick={() => setFiles((list) => list.filter((x) => x.mediaId !== f.mediaId))}
+          {(files.length > 0 || pending.length > 0) && (
+            <ul className="w-full max-w-[600px] space-y-xs" aria-label="Hochgeladene Dateien">
+              {files.map((f) => {
+                const Icon = ICON[f.mediaType];
+                return (
+                  <li
+                    key={f.mediaId}
+                    className="flex items-center gap-sm rounded-lg bg-white/70 px-md py-xs dark:bg-grey-900/70"
+                  >
+                    <Icon className="size-4 shrink-0 text-grey-500" aria-hidden />
+                    <span className="min-w-0 flex-1 truncate">{f.title}</span>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`${f.title} entfernen`}
+                      onClick={() =>
+                        setFiles((list) => list.filter((x) => x.mediaId !== f.mediaId))
+                      }
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </li>
+                );
+              })}
+              {pending.map((p) => (
+                <li
+                  key={p.key}
+                  className="flex items-center gap-sm rounded-lg bg-white/70 px-md py-xs dark:bg-grey-900/70"
                 >
-                  <Trash2 className="size-4" />
-                </Button>
-              </li>
-            );
-          })}
-          {pending.map((p) => (
-            <li
-              key={p.key}
-              className="flex items-center gap-sm rounded-lg bg-white/70 px-md py-xs dark:bg-grey-900/70"
-            >
-              <Loader2 className="size-4 shrink-0 animate-spin text-grey-500" aria-hidden />
-              <div className="flex min-h-9 min-w-0 flex-1 flex-col justify-center">
-                <div className="flex justify-between gap-sm">
-                  <span className="truncate">{p.name}</span>
-                  <span className="shrink-0 text-sm tabular-nums text-grey-500">
-                    {p.progress} %
-                  </span>
-                </div>
-                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-grey-200 dark:bg-grey-700">
-                  <div
-                    className="h-full rounded-full bg-primary-500 transition-all duration-300"
-                    style={{ width: `${p.progress}%` }}
-                  />
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+                  <Loader2 className="size-4 shrink-0 animate-spin text-grey-500" aria-hidden />
+                  <div className="flex min-h-9 min-w-0 flex-1 flex-col justify-center">
+                    <div className="flex justify-between gap-sm">
+                      <span className="truncate">{p.name}</span>
+                      <span className="shrink-0 text-sm tabular-nums text-grey-500">
+                        {p.progress} %
+                      </span>
+                    </div>
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-grey-200 dark:bg-grey-700">
+                      <div
+                        className="h-full rounded-full bg-primary-500 transition-all duration-300"
+                        style={{ width: `${p.progress}%` }}
+                      />
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
 
-      {videos.length > 0 && (
-        <div className="flex flex-col items-center gap-xs">
-          <Button
-            size="lg"
-            onClick={() => start.mutate()}
-            disabled={pending.length > 0 || start.isPending}
-          >
-            {start.isPending && <Loader2 className="mr-xs size-4 animate-spin" aria-hidden />}
-            Schnitt starten
-          </Button>
-          <p className="text-center text-sm text-grey-500">
-            Kostet {trees.toLocaleString('de-DE')} {trees === 1 ? 'Baum' : 'Bäume'} · Du bekommst
-            eine Benachrichtigung, wenn er fertig ist.
-          </p>
-        </div>
-      )}
+          {videos.length > 0 && (
+            <div className="flex flex-col items-center gap-xs">
+              <Button
+                size="lg"
+                onClick={() => start.mutate()}
+                disabled={pending.length > 0 || start.isPending}
+              >
+                {start.isPending && <Loader2 className="mr-xs size-4 animate-spin" aria-hidden />}
+                Schnitt starten
+              </Button>
+              <p className="text-center text-sm text-grey-500">
+                Kostet {trees.toLocaleString('de-DE')} {trees === 1 ? 'Baum' : 'Bäume'} · Du
+                bekommst eine Benachrichtigung, wenn er fertig ist.
+              </p>
+            </div>
+          )}
+        </TabsContent>
+        <TabsContent value="highlights" className="w-full">
+          <HighlightsStart onError={setError} />
+        </TabsContent>
+      </Tabs>
 
       <EarlierProjects />
     </div>

@@ -144,6 +144,28 @@ describe('decideDesign', () => {
     expect(call.system).toContain('Stil: Talking Head dynamisch');
   });
 
+  it('ignores a music answer when no music was uploaded', async () => {
+    // Live 08.12.2026: the model answered `musik: {id: 'keine'}` without any
+    // music in the material, the EDL check rejected it twice and the whole
+    // design fell back to the template.
+    aiObject.mockImplementation(async (call: Call) => {
+      const checked = call.validate(
+        { ...ANSWER, musik: { id: 'keine', lautstaerke: 'leise' } },
+        1,
+        2
+      );
+      return checked.ok ? { ok: true, data: checked.value } : { ok: false, error: checked.error };
+    });
+
+    const { edl } = await decideDesign({
+      ...input,
+      assets: assets.filter((a) => a.kind !== 'audio'),
+    });
+
+    expect(edl.music ?? null).toBeNull();
+    expect(edl.captions).toEqual({ enabled: true, template: 'balken-tanne' });
+  });
+
   it('offers screened hook variants and swaps the hook title for the first one', async () => {
     aiObject.mockImplementation(async (call: Call) => {
       const checked = call.validate(

@@ -41,4 +41,17 @@ describe('KiSchnittNewPage', () => {
     expect(within(row).queryByText(/gesichtet/)).toBeNull();
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it('switches to the clips-from-a-long-video way with its own drop zone and hint', async () => {
+    serveList([]);
+    const { container, user } = renderWithProviders(<KiSchnittNewPage />, {
+      route: '/studio/ki-schnitt',
+    });
+    expect(screen.getByText(/Videos auswählen oder hierher ziehen/)).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Aus langem Video Clips finden' }));
+    expect(await screen.findByText('Bis 3 Stunden, ein Video')).toBeInTheDocument();
+    expect(screen.getByText(/Langes Video auswählen/)).toBeInTheDocument();
+    expect(screen.queryByText(/Videos auswählen oder hierher ziehen/)).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
+  });
 });
