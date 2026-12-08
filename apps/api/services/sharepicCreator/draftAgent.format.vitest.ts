@@ -54,8 +54,8 @@ describe('draftSharepic — sizes the client can show', () => {
   const call = (
     current: SharepicSpec | null,
     sizes?: readonly ('4:5' | '3:4' | '1:1' | '9:16')[]
-  ) =>
-    draftSharepic(
+  ) => {
+    const args = [
       'Ein Sharepic',
       'de-DE',
       current,
@@ -69,8 +69,10 @@ describe('draftSharepic — sizes the client can show', () => {
       null,
       false,
       'Ein Sharepic',
-      ...(sizes ? [sizes] : [])
-    );
+    ] as const;
+    // Without sizes the call ends before them: the default is under test.
+    return sizes ? draftSharepic(...args, false, sizes) : draftSharepic(...args);
+  };
   const schemaFormats = (callIndex: number): string[] =>
     (
       aiObject.mock.calls[callIndex]![0] as {

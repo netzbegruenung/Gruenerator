@@ -593,6 +593,7 @@ describe('edit_current_sharepic (creator sharepic, spec path)', () => {
       null,
       false,
       'Mach die zweite Folie knapper',
+      false,
       // The state of this test declares no sizes: the legacy pair.
       ['4:5', '3:4']
     );
