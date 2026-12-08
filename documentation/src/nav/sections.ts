@@ -14,10 +14,8 @@ export type DocSection = {
   intro: string;
   /** Matches a key in sidebars.ts. */
   sidebarId: string;
-  /** Main navbar entry, or nested below the Features entry. */
-  navbar: 'direct' | 'features';
   /**
-   * Position among the 'direct' navbar entries, lowest first. Entries without
+   * Position among the navbar entries, lowest first. Entries without
    * one keep their array order behind those that have one.
    *
    * Separate from the array order on purpose: this list also drives the
@@ -27,8 +25,7 @@ export type DocSection = {
   navbarOrder?: number;
   /**
    * Shortcuts into the section, listed under its name in the startpage
-   * directory. Two more readers take only one section's list: the Features
-   * navbar dropdown (Features) and the footer's "Verstehen" column (Basics).
+   * directory. The footer's "Verstehen" column also takes Basics' list.
    * Labels match the pages' sidebar_label where one exists.
    */
   topPages?: { label: string; to: string }[];
@@ -42,7 +39,6 @@ export const SECTIONS: DocSection[] = [
       'Was der Grünerator ist, welche Werkzeuge es gibt, worauf er aufbaut — und wie Sprachmodelle funktionieren und wo ihre Grenzen liegen.',
     intro: '/docs/basics/intro',
     sidebarId: 'basicsSidebar',
-    navbar: 'direct',
     navbarOrder: 1,
     topPages: [
       { label: 'Einführung', to: '/docs/basics/intro' },
@@ -61,7 +57,6 @@ export const SECTIONS: DocSection[] = [
       'Kurze Schritt-für-Schritt-Anleitungen für einzelne Aufgaben — sortiert nach dem, was du erledigen willst.',
     intro: '/docs/guides/intro',
     sidebarId: 'guidesSidebar',
-    navbar: 'direct',
     navbarOrder: 2,
     topPages: [
       { label: 'Sharepic erstellen', to: '/docs/guides/bilder-videos/sharepic-erstellen' },
@@ -76,35 +71,20 @@ export const SECTIONS: DocSection[] = [
     ],
   },
   {
-    id: 'chat',
-    label: 'Chat',
-    description:
-      'Im Gespräch arbeiten: fragen, recherchieren, Dateien mitgeben, Inhalte erstellen.',
-    intro: '/docs/chat/ki-chat',
-    sidebarId: 'chatSidebar',
-    navbar: 'features',
-    topPages: [
-      { label: 'Der KI-Chat', to: '/docs/chat/ki-chat' },
-      { label: 'Was kann ich fragen?', to: '/docs/chat/was-kann-ich-fragen' },
-      { label: 'Dateien hinzufügen', to: '/docs/chat/dateien-hinzufuegen' },
-      { label: 'KI-Modelle', to: '/docs/chat/ki-modelle' },
-      { label: 'Im Projekt chatten', to: '/docs/chat/im-projekt-chatten' },
-    ],
-  },
-  {
     id: 'features',
     label: 'Features',
     description:
-      'Office, der Marktplatz und die Inhalte der Landesverbände — was der Grünerator neben dem Chat kann.',
+      'Was der Grünerator kann — sortiert wie die Guides: Chat, Texte und Dokumente, Bilder und Videos, Wissen und Projekte, Einrichten.',
     intro: '/docs/features/intro',
     sidebarId: 'featuresSidebar',
-    navbar: 'direct',
+    navbarOrder: 3,
     topPages: [
-      { label: 'Office', to: '/docs/features/office' },
-      { label: 'Sharepics', to: '/docs/features/sharepics' },
-      { label: 'Marktplatz', to: '/docs/features/marktplatz' },
-      { label: 'Notebooks', to: '/docs/features/notebooks' },
-      { label: 'Landesverband-Rezepte', to: '/docs/features/landesverbaende' },
+      { label: 'Der KI-Chat', to: '/docs/features/chat/ki-chat' },
+      { label: 'Was kann ich fragen?', to: '/docs/features/chat/was-kann-ich-fragen' },
+      { label: 'Office', to: '/docs/features/texte-dokumente/office' },
+      { label: 'Sharepics', to: '/docs/features/bilder-videos/sharepics' },
+      { label: 'Projekte', to: '/docs/features/wissen-projekte/projekte' },
+      { label: 'Marktplatz', to: '/docs/features/einrichten/marktplatz' },
     ],
   },
   {
@@ -113,7 +93,6 @@ export const SECTIONS: DocSection[] = [
     description: 'Was in keinen der anderen Bereiche gehört.',
     intro: '/docs/sonstiges/inhaltsdatenbank',
     sidebarId: 'sonstigesSidebar',
-    navbar: 'direct',
     topPages: [
       { label: 'Einstellungen', to: '/docs/sonstiges/einstellungen' },
       { label: 'Inhaltsdatenbank', to: '/docs/sonstiges/inhaltsdatenbank' },
@@ -128,17 +107,17 @@ export const QUICK_TASKS: QuickTask[] = [
   {
     label: 'Fragen stellen & Texte schreiben',
     description: 'Anträge, Reden und Pressemitteilungen direkt im Chat entwerfen.',
-    to: '/docs/chat/was-kann-ich-fragen',
+    to: '/docs/features/chat/was-kann-ich-fragen',
   },
   {
     label: 'Gemeinsam an einem Dokument arbeiten',
     description: 'Texte in Echtzeit zu mehreren schreiben, teilen und versionieren.',
-    to: '/docs/features/dokumente',
+    to: '/docs/features/texte-dokumente/dokumente',
   },
   {
     label: 'Eine Präsentation bauen',
     description: 'Folien anlegen, gestalten und als PDF oder PPTX exportieren.',
-    to: '/docs/features/praesentationen',
+    to: '/docs/features/texte-dokumente/praesentationen',
   },
   {
     label: 'Für deinen Landesverband einrichten',
@@ -163,7 +142,7 @@ export const SEARCH_SHORTCUTS: { label: string; to: string }[] = [
   { label: 'Notebook anlegen', to: '/docs/guides/wissen-projekte/eigenes-notebook-erstellen' },
   { label: 'Antrag schreiben', to: '/docs/guides/texte-dokumente/antrag-stadtrat' },
   { label: 'Landesverband', to: '/docs/guides/einrichten/landesverband-einrichten' },
-  { label: 'KI-Modelle', to: '/docs/chat/ki-modelle' },
+  { label: 'KI-Modelle', to: '/docs/features/chat/ki-modelle' },
   { label: 'Deine Daten', to: '/docs/basics/notebook' },
 ];
 

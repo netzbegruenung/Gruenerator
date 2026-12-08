@@ -1,8 +1,6 @@
 ---
-sidebar_custom_props:
-  group: Organisieren
 laender: [de, at]
-sidebar_position: 11
+sidebar_position: 3
 title: Papierkorb
 description: 'Gelöschte Inhalte liegen 30 Tage im Papierkorb und lassen sich bis dahin wiederherstellen.'
 ---

@@ -1,8 +1,6 @@
 ---
-sidebar_custom_props:
-  group: Wissen
 laender: [de, at]
-sidebar_position: 14
+sidebar_position: 2
 title: Parteitage
 description: 'Reden eines Parteitags als 9:16-Reels, mit Untertiteln und Statistik.'
 ---
@@ -21,8 +19,8 @@ Zunächst sind Parteitage **passwortgeschützt**. Das Passwort bekommst du von d
 
 Bei jeder Rede stehen zwei Wege offen:
 
-- **In Editor laden** öffnet die Rede im Video Editor. Dort kannst du [die Rede schneiden und gestalten](../guides/bilder-videos/video-schneiden.mdx).
-- **Nur untertiteln** untertitelt die **ganze Rede** auf dem Server. Du bekommst ein fertiges Video, das du mit **Herunterladen** speicherst. Wie du Text oder Darstellung änderst, zeigt der [Guide zu Auto-Untertitel](../guides/bilder-videos/video-untertiteln.mdx).
+- **In Editor laden** öffnet die Rede im Video Editor. Dort kannst du [die Rede schneiden und gestalten](../../guides/bilder-videos/video-schneiden.mdx).
+- **Nur untertiteln** untertitelt die **ganze Rede** auf dem Server. Du bekommst ein fertiges Video, das du mit **Herunterladen** speicherst. Wie du Text oder Darstellung änderst, zeigt der [Guide zu Auto-Untertitel](../../guides/bilder-videos/video-untertiteln.mdx).
 
 Ist die Originaldatei nicht mehr vorhanden, steht „Quelle nicht mehr verfügbar“ am Projekt im Simple Reel, das du aus der Rede erstellt hast.
 

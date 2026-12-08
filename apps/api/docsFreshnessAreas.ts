@@ -22,7 +22,7 @@ export const README_FOLDER = 'readme';
 // verify against code.
 export const SCOPE_FOLDERS = [
   'basics',
-  'chat',
+  'features/chat',
   'office',
   'wissen',
   'grueneratoren',
@@ -52,7 +52,8 @@ export const AREA_HINTS: Record<string, string> = {
   // `services/ai` is here for ki-modelle.md, which names the hosts behind the
   // three size tiers: that claim lives in neither routes/chat nor the
   // ChatGraph, it is decided in `providers.ts` / `providerInstances.ts`.
-  chat: 'packages/chat, apps/web/src/features/chat, apps/web/src/features/models, apps/api/routes/chat, apps/api/agents/langgraph/ChatGraph, apps/api/services/ai, packages/contracts/src/schemas',
+  'features/chat':
+    'packages/chat, apps/web/src/features/chat, apps/web/src/features/models, apps/api/routes/chat, apps/api/agents/langgraph/ChatGraph, apps/api/services/ai, packages/contracts/src/schemas',
   // The self-description articles (Nachhaltigkeit, Datenschutz) make provider
   // and energy claims: which model runs at which host, measured Wh/CO₂ per
   // request. In SCOPE_FOLDERS from the start, so the weekly scan covered it —
