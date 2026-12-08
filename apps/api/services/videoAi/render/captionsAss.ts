@@ -21,7 +21,6 @@ import { type VideoAiCaptionTemplate, type VideoAiTimeline } from '@gruenerator/
 
 import { createLogger } from '../../../utils/logger.js';
 import { brandFontPath } from '../../fonts/brandFonts.js';
-import { internContentRoot } from '../../skills/internalPrompts.js';
 import AssSubtitleService, { type AssStyle } from '../../subtitler/assSubtitleService.js';
 
 const log = createLogger('videoAiCaptions');
@@ -147,7 +146,7 @@ const FONT_PROBE = 'GrueneTypeNeue-Regular.ttf';
  * system's Raleway; a warning is logged).
  */
 export function captionFontsDir(): string | null {
-  if (fs.existsSync(brandFontPath(FONT_PROBE))) return path.join(internContentRoot(), 'fonts');
+  if (fs.existsSync(brandFontPath(FONT_PROBE))) return path.dirname(brandFontPath(FONT_PROBE));
   log.warn('brand fonts missing (INTERN_CONTENT_DIR/fonts), captions fall back to Raleway');
   return null;
 }
@@ -195,10 +194,9 @@ export function buildCaptionsAss(
   timeline: Pick<VideoAiTimeline, 'words'>,
   output: { width: number; height: number },
   style: AssStyleSpec,
-  options: { fontsAvailable?: boolean } = {}
+  options: { fontsAvailable: boolean }
 ): string {
-  const fontsAvailable = options.fontsAvailable ?? captionFontsDir() !== null;
-  const fontName = fontsAvailable ? style.fontName : FALLBACK_FACE;
+  const fontName = options.fontsAvailable ? style.fontName : FALLBACK_FACE;
   const fontSize = captionFontPx(output);
   const bar = style.bar !== null;
   const padding = Math.round(fontSize * 0.2);

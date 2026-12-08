@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
@@ -9,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { ffmpegPath } from '../../../subtitler/ffmpegWrapper.js';
 import {
   buildCaptionsAss,
+  captionFontsDir,
   groupCaptionWords,
   KI_CAPTION_STYLES,
   wordsPerCaption,
@@ -138,37 +140,41 @@ describe('events', () => {
 
 describe('libass', () => {
   it('accepts the file (render a frame with ffmpeg)', async () => {
-    const dir = path.join('/private/tmp/claude-501', 'captions-ass-test');
-    await mkdir(dir, { recursive: true });
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'captions-ass-'));
     try {
+      const fontsDir = captionFontsDir();
       const out540 = { width: 540, height: 960 };
       const file = path.join(dir, 'c.ass');
-      await writeFile(
-        file,
-        buildCaptionsAss(
-          { words: words(['Hallo', 'liebe', 'Leute'], 0, 0) },
-          out540,
-          KI_CAPTION_STYLES.tanne,
-          opts
-        )
+      const ass = buildCaptionsAss(
+        { words: words(['Hallo', 'liebe', 'Leute'], 0, 0) },
+        out540,
+        KI_CAPTION_STYLES.tanne,
+        {
+          fontsAvailable: fontsDir !== null,
+        }
       );
-      const png = path.join(dir, 'f.png');
-      await run(ffmpegPath, [
+      await writeFile(file, ass);
+      const filter = fontsDir ? `ass=${file}:fontsdir=${fontsDir}` : `ass=${file}`;
+      const { stderr } = await run(ffmpegPath, [
         '-v',
-        'error',
+        'warning',
         '-y',
         '-f',
         'lavfi',
         '-i',
         'testsrc=size=540x960:rate=30:duration=2',
         '-vf',
-        `ass=${file}`,
+        filter,
         '-frames:v',
         '1',
         '-ss',
         '0.6',
-        png,
+        path.join(dir, 'f.png'),
       ]);
+      if (fontsDir) {
+        expect(ass).toContain('Style: Default,GrueneType Neue,');
+        expect(stderr).not.toMatch(/fontselect: failed to find|Using default font/i);
+      }
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
