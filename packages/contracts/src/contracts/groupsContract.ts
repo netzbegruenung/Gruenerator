@@ -31,6 +31,8 @@ import {
   groupMembersResponseSchema,
   groupMuteResponseSchema,
   groupEmailNotificationsResponseSchema,
+  groupSeenResponseSchema,
+  groupViewPrefsResponseSchema,
   groupOkResponseSchema,
   groupResolveResponseSchema,
   groupShareCommentResponseSchema,
@@ -54,6 +56,7 @@ import {
   setGroupArchivedBodySchema,
   setGroupMuteBodySchema,
   setGroupEmailNotificationsBodySchema,
+  setGroupViewPrefsBodySchema,
   setGroupVisibilityBodySchema,
   shareContentBodySchema,
   unshareContentBodySchema,
@@ -388,6 +391,43 @@ export const groupsContract = c.router({
       500: groupErrorResponseSchema,
     },
     summary: 'Set which project notifications the caller receives by email',
+  },
+
+  /**
+   * PUT /api/auth/groups/:groupId/seen
+   * Marks the project as seen now (`last_seen_at`) and reads this project's
+   * notifications except personal @-mentions. Own membership only.
+   */
+  markGroupSeen: {
+    method: 'PUT',
+    path: '/api/auth/groups/:groupId/seen',
+    pathParams: z.object({ groupId: z.string() }),
+    body: z.object({}),
+    responses: {
+      200: groupSeenResponseSchema,
+      401: groupErrorResponseSchema,
+      404: groupErrorResponseSchema,
+      500: groupErrorResponseSchema,
+    },
+    summary: 'Mark a project as seen by the caller',
+  },
+
+  /**
+   * PUT /api/auth/groups/:groupId/view-prefs
+   * The caller's own project view: hidden sidebar cards and start view.
+   */
+  setGroupViewPrefs: {
+    method: 'PUT',
+    path: '/api/auth/groups/:groupId/view-prefs',
+    pathParams: z.object({ groupId: z.string() }),
+    body: setGroupViewPrefsBodySchema,
+    responses: {
+      200: groupViewPrefsResponseSchema,
+      401: groupErrorResponseSchema,
+      404: groupErrorResponseSchema,
+      500: groupErrorResponseSchema,
+    },
+    summary: 'Set the caller project view preferences',
   },
 
   listMembers: {

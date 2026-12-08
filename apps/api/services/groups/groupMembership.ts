@@ -12,9 +12,15 @@
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { isInstanceAdmin } from '../../utils/adminAuthz.js';
 
+/** Shown when a non-admin shares or posts in a project with `share_policy = 'admins'`. */
+export const SHARE_ADMINS_ONLY_MESSAGE = 'In diesem Projekt teilen nur Admins.';
+
 /** Shown whenever a write hits an archived project. */
 export const ARCHIVED_PROJECT_READ_ONLY =
   'Dieses Projekt ist archiviert und nur noch lesbar. Stelle es wieder her, um etwas hinzuzufügen.';
+
+/** Shown when posts, comments or share notes hit a project with the Austausch switched off. */
+export const AUSTAUSCH_OFF_MESSAGE = 'Der Austausch ist in diesem Projekt ausgeschaltet.';
 
 export interface MembershipCheckResult {
   postgres: ReturnType<typeof getPostgresInstance>;
@@ -24,6 +30,8 @@ export interface MembershipCheckResult {
   isSystem: boolean;
   /** Archived by an admin: readable, but no new content goes in. */
   isArchived: boolean;
+  /** `share_policy = 'admins'`: only admins put content into the project. */
+  sharePolicyAdmins: boolean;
 }
 
 /**
@@ -42,7 +50,7 @@ export async function getPostgresAndCheckMembership(
   await postgres.ensureInitialized();
 
   const row = (await postgres.queryOne(
-    `SELECT gm.role, g.created_by, g.is_system, g.archived_at
+    `SELECT gm.role, g.created_by, g.is_system, g.archived_at, g.share_policy
      FROM group_memberships gm JOIN groups g ON g.id = gm.group_id
      WHERE gm.group_id = $1 AND gm.user_id = $2 AND g.deleted_at IS NULL`,
     [groupId, userId],
@@ -52,6 +60,7 @@ export async function getPostgresAndCheckMembership(
     created_by: string | null;
     is_system: boolean | null;
     archived_at: string | Date | null;
+    share_policy?: 'members' | 'admins' | null;
   } | null;
 
   if (!row) {
@@ -73,6 +82,7 @@ export async function getPostgresAndCheckMembership(
     isAdmin,
     isSystem,
     isArchived: row.archived_at != null,
+    sharePolicyAdmins: row.share_policy === 'admins',
   };
 }
 
@@ -83,6 +93,25 @@ export async function getPostgresAndCheckMembership(
  * checks that every share INSERT goes through here.
  */
 export async function assertCanShareToGroup(
+  groupId: string,
+  userId: string
+): Promise<MembershipCheckResult> {
+  const result = await getPostgresAndCheckMembership(groupId, userId);
+  if (result.isSystem && !result.isAdmin) {
+    throw new Error('Keine Berechtigung für diese Aktion.');
+  }
+  if (result.isArchived) throw new Error(ARCHIVED_PROJECT_READ_ONLY);
+  if (result.sharePolicyAdmins && !result.isAdmin) throw new Error(SHARE_ADMINS_ONLY_MESSAGE);
+  return result;
+}
+
+/**
+ * Gate für Chats im Projekt (anlegen, einsortieren): Mitglied, nicht im
+ * System-Projekt ohne Admin-Recht, nicht archiviert — aber OHNE Teilen-Richtlinie.
+ * `share_policy = 'admins'` betrifft Freigaben und Beiträge, nicht die eigenen
+ * Chats; ein Team-Chat (`teamShared`) geht zusätzlich über `assertCanShareToGroup`.
+ */
+export async function assertCanUseProjectChats(
   groupId: string,
   userId: string
 ): Promise<MembershipCheckResult> {

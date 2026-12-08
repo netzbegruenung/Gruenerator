@@ -46,6 +46,8 @@ describe('ProjectAddMenu', () => {
       'Neues Sheet',
       'Neue Präsentation',
       'Neues Board',
+      'Neues Sharepic',
+      'Neues Video',
       'Datei hochladen',
       'Text',
       'Link',

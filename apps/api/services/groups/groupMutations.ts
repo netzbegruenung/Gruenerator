@@ -11,6 +11,7 @@ import {
   type CreateGroupBody,
   type GroupAudience,
   type GroupColor,
+  type GroupSharePolicy,
   type LandesverbandId,
 } from '@gruenerator/contracts';
 import { generateSlugSuffix } from '@gruenerator/shared/utils';
@@ -170,6 +171,10 @@ export interface UpdateGroupInfoInput {
   recipesExclusive?: boolean;
   /** `null` clears the colour, `undefined` leaves it alone. */
   color?: GroupColor | null;
+  chatsSharedDefault?: boolean;
+  sharePolicy?: GroupSharePolicy;
+  shareWriteDefault?: boolean;
+  austauschEnabled?: boolean;
 }
 
 export interface UpdateGroupInfoOutcome {
@@ -189,6 +194,7 @@ export async function updateGroupInfo(
   input: UpdateGroupInfoInput
 ): Promise<UpdateGroupInfoOutcome> {
   const { name, description, settings, landesverband, recipesExclusive, color } = input;
+  const { chatsSharedDefault, sharePolicy, shareWriteDefault, austauschEnabled } = input;
   let postgres: ReturnType<typeof getPostgresInstance>;
   let isAdmin: boolean;
   try {
@@ -235,6 +241,22 @@ export async function updateGroupInfo(
   if (color !== undefined) {
     updateFields.push(`color = $${paramIndex++}`);
     updateValues.push(color);
+  }
+  if (chatsSharedDefault !== undefined) {
+    updateFields.push(`chats_shared_default = $${paramIndex++}`);
+    updateValues.push(chatsSharedDefault);
+  }
+  if (sharePolicy !== undefined) {
+    updateFields.push(`share_policy = $${paramIndex++}`);
+    updateValues.push(sharePolicy);
+  }
+  if (shareWriteDefault !== undefined) {
+    updateFields.push(`share_write_default = $${paramIndex++}`);
+    updateValues.push(shareWriteDefault);
+  }
+  if (austauschEnabled !== undefined) {
+    updateFields.push(`austausch_enabled = $${paramIndex++}`);
+    updateValues.push(austauschEnabled);
   }
 
   if (updateFields.length === 0) {

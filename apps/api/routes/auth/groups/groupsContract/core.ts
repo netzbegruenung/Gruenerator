@@ -26,6 +26,7 @@ import {
   updateGroupInfo,
 } from '../../../../services/groups/groupMutations.js';
 import { trashGroup } from '../../../../services/groups/groupTrash.js';
+import { markGroupSeen, setGroupViewPrefs } from '../../../../services/groups/projectMemberView.js';
 import { teamChatShareExistsSql } from '../../../../services/groups/projectThreadScope.js';
 import { SYSTEM_GROUP_FORBIDDEN } from '../../../../services/groups/systemGroup.js';
 import { forgetProjectMemories } from '../../../../services/memory/index.js';
@@ -50,6 +51,7 @@ import type {
   GroupColor,
   GroupEmailNotifications,
   GroupLinkBody,
+  GroupSharePolicy,
   LandesverbandId,
 } from '@gruenerator/contracts';
 import type { Request } from 'express';
@@ -319,9 +321,12 @@ export const coreRoutes = {
 
       const row = (await postgres.queryOne(
         `SELECT gm.role, gm.joined_at, gm.email_notifications,
+                gm.last_seen_at, gm.hidden_sidebar_cards, gm.widget_order, gm.start_view,
+                gm.show_chats_tab, gm.main_widgets,
                 g.id, g.name, g.description, g.created_at, g.created_by, g.join_token,
                 g.settings, g.avatar_url, g.links, g.is_public, g.audience, g.slug_suffix,
-                g.group_type, g.is_system, g.landesverband, g.recipes_exclusive, g.archived_at, g.color
+                g.group_type, g.is_system, g.landesverband, g.recipes_exclusive, g.archived_at, g.color,
+                g.chats_shared_default, g.share_policy, g.share_write_default, g.austausch_enabled
            FROM group_memberships gm
            JOIN groups g ON g.id = gm.group_id
           WHERE gm.group_id = $1 AND gm.user_id = $2 AND g.deleted_at IS NULL`,
@@ -331,6 +336,12 @@ export const coreRoutes = {
         role: string;
         joined_at: string | Date | null;
         email_notifications: GroupEmailNotifications;
+        last_seen_at: string | Date | null;
+        hidden_sidebar_cards: string[] | null;
+        widget_order: string[] | null;
+        start_view: string | null;
+        show_chats_tab: boolean | null;
+        main_widgets: string[] | null;
         id: string;
         name: string;
         description: string | null;
@@ -349,6 +360,10 @@ export const coreRoutes = {
         recipes_exclusive: boolean | null;
         archived_at: string | Date | null;
         color: GroupColor | null;
+        chats_shared_default: boolean | null;
+        share_policy: GroupSharePolicy | null;
+        share_write_default: boolean | null;
+        austausch_enabled: boolean | null;
       } | null;
 
       if (!row) {
@@ -386,6 +401,10 @@ export const coreRoutes = {
             recipes_exclusive: row.recipes_exclusive ?? false,
             archived_at: toIsoOrNull(row.archived_at),
             color: row.color ?? null,
+            chats_shared_default: row.chats_shared_default ?? true,
+            share_policy: row.share_policy ?? 'members',
+            share_write_default: row.share_write_default ?? true,
+            austausch_enabled: row.austausch_enabled ?? true,
           },
           membership: {
             role: row.role,
@@ -393,6 +412,12 @@ export const coreRoutes = {
             isAdmin,
             notifications_muted: row.email_notifications === 'none',
             email_notifications: row.email_notifications,
+            last_seen_at: toIsoOrNull(row.last_seen_at),
+            hidden_sidebar_cards: row.hidden_sidebar_cards ?? [],
+            widget_order: row.widget_order ?? [],
+            start_view: row.start_view ?? null,
+            show_chats_tab: row.show_chats_tab === true,
+            main_widgets: row.main_widgets ?? ['aktivitaet'],
           },
         },
       };
@@ -408,6 +433,7 @@ export const coreRoutes = {
   updateInfo: s.route(groupsContract.updateInfo, async (args) => {
     const { groupId } = args.params;
     const { name, description, settings, landesverband, recipesExclusive, color } = args.body;
+    const { chatsSharedDefault, sharePolicy, shareWriteDefault, austauschEnabled } = args.body;
     try {
       const userId = getUserId(args.req);
       const outcome = await updateGroupInfo(groupId, userId, {
@@ -417,6 +443,10 @@ export const coreRoutes = {
         ...(landesverband !== undefined ? { landesverband } : {}),
         ...(recipesExclusive !== undefined ? { recipesExclusive } : {}),
         ...(color !== undefined ? { color } : {}),
+        ...(chatsSharedDefault !== undefined ? { chatsSharedDefault } : {}),
+        ...(sharePolicy !== undefined ? { sharePolicy } : {}),
+        ...(shareWriteDefault !== undefined ? { shareWriteDefault } : {}),
+        ...(austauschEnabled !== undefined ? { austauschEnabled } : {}),
       });
       switch (outcome.status) {
         case 200:
@@ -784,6 +814,44 @@ export const coreRoutes = {
     const result = await writeGroupEmailSetting(args, level);
     if (result.status !== 200) return result;
     return { status: 200 as const, body: { success: true as const, level } };
+  }),
+
+  markGroupSeen: s.route(groupsContract.markGroupSeen, async (args) => {
+    try {
+      const result = await markGroupSeen(args.params.groupId, getUserId(args.req));
+      if (!result) {
+        return {
+          status: 404 as const,
+          body: { success: false as const, message: 'Du bist nicht Mitglied dieses Projekts.' },
+        };
+      }
+      return { status: 200 as const, body: { success: true as const, ...result } };
+    } catch (error) {
+      log.error('[groupsContract.markGroupSeen] Error:', error);
+      return {
+        status: 500 as const,
+        body: { success: false as const, message: 'Fehler beim Speichern.' },
+      };
+    }
+  }),
+
+  setGroupViewPrefs: s.route(groupsContract.setGroupViewPrefs, async (args) => {
+    try {
+      const result = await setGroupViewPrefs(args.params.groupId, getUserId(args.req), args.body);
+      if (!result) {
+        return {
+          status: 404 as const,
+          body: { success: false as const, message: 'Du bist nicht Mitglied dieses Projekts.' },
+        };
+      }
+      return { status: 200 as const, body: { success: true as const, ...result } };
+    } catch (error) {
+      log.error('[groupsContract.setGroupViewPrefs] Error:', error);
+      return {
+        status: 500 as const,
+        body: { success: false as const, message: 'Fehler beim Speichern.' },
+      };
+    }
   }),
 
   listMembers: s.route(groupsContract.listMembers, async (args) => {

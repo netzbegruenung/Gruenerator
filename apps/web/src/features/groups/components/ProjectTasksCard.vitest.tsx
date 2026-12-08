@@ -35,7 +35,7 @@ describe('ProjectTasksCard', () => {
     tasks.value = [task('a', 'g1')];
     const { container } = renderWithProviders(<ProjectTasksCard groupId="g1" archived={false} />);
     expect(container).toBeEmptyDOMElement();
-    expect(screen.queryByText('Geplant')).not.toBeInTheDocument();
+    expect(screen.queryByText('Wiederkehrend')).not.toBeInTheDocument();
   });
 
   it('lists only the tasks of this project and links „+ Aufgabe“ with the project preselected', async () => {
@@ -44,23 +44,25 @@ describe('ProjectTasksCard', () => {
     expect(screen.getByText('Aufgabe a')).toBeInTheDocument();
     expect(screen.queryByText('Aufgabe b')).not.toBeInTheDocument();
     expect(screen.queryByText('Aufgabe c')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Aufgabe$/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Aufgabe hinzufügen$/ })).toHaveAttribute(
       'href',
       '/wiederkehrend/neu?projekt=g1'
     );
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it('shows an invitation when the project has no task yet', () => {
+  it('stays a bare header with its add link when the project has no task yet', () => {
     tasks.value = [task('b', 'g2')];
     renderWithProviders(<ProjectTasksCard groupId="g1" archived={false} />);
-    expect(screen.getByText(/regelmäßig etwas für dieses Projekt/)).toBeInTheDocument();
+    expect(screen.queryByText(/regelmäßig erledigt/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Aufgabe hinzufügen$/ })).toBeInTheDocument();
   });
 
   it('offers no new task in an archived project', () => {
     tasks.value = [];
     renderWithProviders(<ProjectTasksCard groupId="g1" archived />);
-    expect(screen.queryByRole('link', { name: /Aufgabe$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Aufgabe hinzufügen$/ })).not.toBeInTheDocument();
   });
 
   it('shows the tasks of an archived project as paused (#5951)', () => {

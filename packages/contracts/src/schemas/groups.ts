@@ -206,6 +206,10 @@ export const groupSummarySchema = z.object({
 });
 export type GroupSummaryDto = z.infer<typeof groupSummarySchema>;
 
+// Who may share content and write posts in a project (admins always may).
+export const groupSharePolicySchema = z.enum(['members', 'admins']);
+export type GroupSharePolicy = z.infer<typeof groupSharePolicySchema>;
+
 export const groupDetailSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -229,8 +233,58 @@ export const groupDetailSchema = z.object({
   recipes_exclusive: z.boolean().nullish(),
   archived_at: z.string().nullish(),
   color: groupColorSchema.nullish(),
+  // Project-wide collaboration settings; defaults keep payloads of older servers parseable.
+  chats_shared_default: z.boolean().default(true),
+  share_policy: groupSharePolicySchema.default('members'),
+  share_write_default: z.boolean().default(true),
+  austausch_enabled: z.boolean().default(true),
 });
 export type GroupDetailDto = z.infer<typeof groupDetailSchema>;
+
+// Sidebar cards a member can hide, and the views a project can open with.
+// The ids are stored per member (F0): additive changes only.
+export const projectSidebarCardSchema = z.enum([
+  'anweisungen',
+  'gedaechtnis',
+  'wiederkehrend',
+  'rezepte',
+  'notebooks',
+  'aufgaben',
+  'inhalte',
+  'cloud',
+  'links',
+  'mitglieder',
+  // Added 2026-12 (additive, F0): activity feed and recent chats as widgets.
+  'aktivitaet',
+  'chats',
+]);
+export type ProjectSidebarCard = z.infer<typeof projectSidebarCardSchema>;
+/** Widgets in the overview's wide main column by default; the rest sit in the sidebar. */
+export const DEFAULT_MAIN_WIDGETS: readonly ProjectSidebarCard[] = ['aktivitaet'];
+/**
+ * Hidden until a member shows them: the member list is one click away in the
+ * project menu; cloud sources and the board are niche. Mirrors the column
+ * default of `group_memberships.hidden_sidebar_cards`.
+ */
+export const DEFAULT_HIDDEN_SIDEBAR_CARDS: readonly ProjectSidebarCard[] = [
+  'mitglieder',
+  'cloud',
+  'aufgaben',
+  'chats',
+];
+
+export const projectViewSchema = z.enum([
+  'uebersicht',
+  'chats',
+  'austausch',
+  'inhalte',
+  'aufgaben',
+  'widgets',
+  // Appended: replace `inhalte` as tabs (`inhalte` stays readable, F0).
+  'office',
+  'studio',
+]);
+export type ProjectView = z.infer<typeof projectViewSchema>;
 
 export const groupMembershipSchema = z.object({
   role: z.string(),
@@ -239,6 +293,17 @@ export const groupMembershipSchema = z.object({
   // F0 mirror of `email_notifications === 'none'` for shipped mobile binaries.
   notifications_muted: z.boolean().nullish(),
   email_notifications: groupEmailNotificationsSchema.nullish(),
+  // Last time the member opened the project (ISO); null = never.
+  last_seen_at: z.string().nullish(),
+  // Stored ids may outlive the enum (older/newer clients): read tolerantly as strings.
+  hidden_sidebar_cards: z.array(z.string()).default([]),
+  // Widget order chosen by the member; empty = default order.
+  widget_order: z.array(z.string()).default([]),
+  // Read tolerantly as a string; null = default view.
+  start_view: z.string().nullish(),
+  // The Chats tab is opt-in per member.
+  show_chats_tab: z.boolean().default(false),
+  main_widgets: z.array(z.string()).optional(),
 });
 export type GroupMembershipDto = z.infer<typeof groupMembershipSchema>;
 
@@ -277,6 +342,11 @@ export const updateGroupInfoBodySchema = z.object({
   recipesExclusive: z.boolean().optional(),
   // null clears the colour (back to the default); absent leaves it alone.
   color: groupColorSchema.nullish(),
+  // Project-wide collaboration settings; absent leaves each alone.
+  chatsSharedDefault: z.boolean().optional(),
+  sharePolicy: groupSharePolicySchema.optional(),
+  shareWriteDefault: z.boolean().optional(),
+  austauschEnabled: z.boolean().optional(),
 });
 export type UpdateGroupInfoBody = z.infer<typeof updateGroupInfoBodySchema>;
 
@@ -331,6 +401,31 @@ export const setGroupEmailNotificationsBodySchema = z.object({
   level: groupEmailNotificationsSchema,
 });
 export type SetGroupEmailNotificationsBody = z.infer<typeof setGroupEmailNotificationsBodySchema>;
+
+/**
+ * A widget list as a client writes it back. Read tolerantly (`string[]` in the
+ * membership), so an id this server doesn't know — written by a newer client,
+ * or retired since — is dropped instead of failing the whole update with 400.
+ */
+const projectCardListSchema = z
+  .array(z.string())
+  .max(20)
+  .transform((cards) => [
+    ...new Set(
+      cards.filter((c): c is ProjectSidebarCard => projectSidebarCardSchema.safeParse(c).success)
+    ),
+  ]);
+
+export const setGroupViewPrefsBodySchema = z.object({
+  hiddenSidebarCards: projectCardListSchema.optional(),
+  // Full order of the widgets; [] resets to the default order.
+  widgetOrder: projectCardListSchema.optional(),
+  // null resets to the default view; absent leaves it alone.
+  startView: projectViewSchema.nullish(),
+  showChatsTab: z.boolean().optional(),
+  mainWidgets: projectCardListSchema.optional(),
+});
+export type SetGroupViewPrefsBody = z.infer<typeof setGroupViewPrefsBodySchema>;
 
 export const groupLinkBodySchema = z.object({
   title: z
@@ -404,6 +499,20 @@ export const groupMuteResponseSchema = z.object({
 export const groupEmailNotificationsResponseSchema = z.object({
   success: z.literal(true),
   level: groupEmailNotificationsSchema,
+});
+
+export const groupSeenResponseSchema = z.object({
+  success: z.literal(true),
+  last_seen_at: z.string(),
+});
+
+export const groupViewPrefsResponseSchema = z.object({
+  success: z.literal(true),
+  hidden_sidebar_cards: z.array(z.string()),
+  widget_order: z.array(z.string()),
+  start_view: z.string().nullable(),
+  show_chats_tab: z.boolean(),
+  main_widgets: z.array(z.string()),
 });
 
 // ── Content sharing (migrated from the legacy groupContent.ts routes) ──────────

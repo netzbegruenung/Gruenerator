@@ -24,6 +24,8 @@ import { Link, useNavigate } from 'react-router-dom';
 
 import { dueLabel, localDay } from '../utils/boardTaskDue';
 
+import { PROJECT_CARD_ACTION, ProjectCardHeader } from './ProjectCardHeader';
+
 /** So viele Aufgaben zeigt die Karte; der Rest steht im Board. */
 const SHOWN = 5;
 
@@ -85,119 +87,111 @@ export function ProjectBoardTasksCard({
   return (
     <section
       aria-labelledby="projekt-aufgaben-titel"
-      className="flex flex-col gap-xs rounded-[20px] bg-card p-md shadow-sm"
+      className="flex flex-col gap-xs rounded-[20px] bg-card px-md py-sm shadow-sm"
     >
-      <div className="flex items-center justify-between">
-        <h2 id="projekt-aufgaben-titel" className="m-0 text-[17px] font-semibold">
-          Aufgaben
-        </h2>
-        {board && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="-mr-1 rounded-full"
-                aria-label="Optionen für Aufgaben"
-                title="Optionen"
-              >
-                <PiDotsThree aria-hidden />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-60">
-              <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                Anzeigen
-              </DropdownMenuLabel>
-              <DropdownMenuRadioGroup
-                value={mineOnly ? 'mine' : 'all'}
-                onValueChange={(value) => setMineOnly(value === 'mine')}
-              >
-                <DropdownMenuRadioItem value="all">Alle Aufgaben</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="mine">Nur mir zugewiesen</DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem asChild>
-                <Link to={`/boards/${board.id}`}>
-                  <PiArrowSquareOut aria-hidden />
-                  Im Board öffnen
-                </Link>
-              </DropdownMenuItem>
-              {canLink && (
-                <>
-                  <DropdownMenuSub>
-                    <DropdownMenuSubTrigger disabled={busy}>
-                      <PiKanban aria-hidden />
-                      Board wechseln
-                    </DropdownMenuSubTrigger>
-                    <DropdownMenuSubContent className="w-56">
-                      <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                        Boards im Projekt
-                      </DropdownMenuLabel>
-                      <DropdownMenuRadioGroup
-                        value={board.id}
-                        onValueChange={(id) => {
-                          if (id !== board.id) link(id);
-                        }}
-                      >
-                        {boards.map((b) => (
-                          <DropdownMenuRadioItem key={b.id} value={b.id} disabled={busy}>
-                            <span className="truncate">{b.title}</span>
-                          </DropdownMenuRadioItem>
-                        ))}
-                      </DropdownMenuRadioGroup>
-                      <DropdownMenuSeparator />
-                      {newBoardItem}
-                    </DropdownMenuSubContent>
-                  </DropdownMenuSub>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    disabled={busy}
-                    className="pl-8 text-muted-foreground"
-                    onSelect={() => link(null)}
-                  >
-                    Verknüpfung lösen
+      <ProjectCardHeader
+        icon={PiKanban}
+        title="Aufgaben"
+        titleId="projekt-aufgaben-titel"
+        actions={
+          board ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="rounded-full"
+                  aria-label="Optionen für Aufgaben"
+                  title="Optionen"
+                >
+                  <PiDotsThree aria-hidden />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60">
+                <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                  Anzeigen
+                </DropdownMenuLabel>
+                <DropdownMenuRadioGroup
+                  value={mineOnly ? 'mine' : 'all'}
+                  onValueChange={(value) => setMineOnly(value === 'mine')}
+                >
+                  <DropdownMenuRadioItem value="all">Alle</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="mine">Meine</DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link to={`/boards/${board.id}`}>
+                    <PiArrowSquareOut aria-hidden />
+                    Im Board öffnen
+                  </Link>
+                </DropdownMenuItem>
+                {canLink && (
+                  <>
+                    <DropdownMenuSub>
+                      <DropdownMenuSubTrigger disabled={busy}>
+                        <PiKanban aria-hidden />
+                        Board wechseln
+                      </DropdownMenuSubTrigger>
+                      <DropdownMenuSubContent className="w-56">
+                        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                          Boards im Projekt
+                        </DropdownMenuLabel>
+                        <DropdownMenuRadioGroup
+                          value={board.id}
+                          onValueChange={(id) => {
+                            if (id !== board.id) link(id);
+                          }}
+                        >
+                          {boards.map((b) => (
+                            <DropdownMenuRadioItem key={b.id} value={b.id} disabled={busy}>
+                              <span className="truncate">{b.title}</span>
+                            </DropdownMenuRadioItem>
+                          ))}
+                        </DropdownMenuRadioGroup>
+                        <DropdownMenuSeparator />
+                        {newBoardItem}
+                      </DropdownMenuSubContent>
+                    </DropdownMenuSub>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      disabled={busy}
+                      className="pl-8 text-muted-foreground"
+                      onSelect={() => link(null)}
+                    >
+                      Verknüpfung lösen
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" className={PROJECT_CARD_ACTION} disabled={busy}>
+                  {busy ? 'Wird verknüpft …' : 'Board wählen'}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                {boards.map((b) => (
+                  <DropdownMenuItem key={b.id} disabled={busy} onSelect={() => link(b.id)}>
+                    <span className="truncate">{b.title}</span>
                   </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-      </div>
+                ))}
+                {boards.length > 0 && <DropdownMenuSeparator />}
+                {newBoardItem}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )
+        }
+      />
 
-      {board ? (
+      {board && (
         <TaskList
           boardId={board.id}
           tasks={mineOnly ? data.tasks.filter((t) => t.mine) : data.tasks}
           openCount={mineOnly ? null : data.openCount}
           mineOnly={mineOnly}
         />
-      ) : (
-        <>
-          <p className="m-0 text-[15px] text-muted-foreground">
-            Verknüpfe ein Board, dann steht hier, was als Nächstes fällig ist.
-          </p>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                className="self-start rounded-full"
-                disabled={busy}
-              >
-                {busy ? 'Wird verknüpft …' : 'Board wählen'}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-56">
-              {boards.map((b) => (
-                <DropdownMenuItem key={b.id} disabled={busy} onSelect={() => link(b.id)}>
-                  <span className="truncate">{b.title}</span>
-                </DropdownMenuItem>
-              ))}
-              {boards.length > 0 && <DropdownMenuSeparator />}
-              {newBoardItem}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </>
       )}
     </section>
   );

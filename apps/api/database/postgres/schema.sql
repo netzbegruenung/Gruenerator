@@ -239,7 +239,11 @@ CREATE TABLE IF NOT EXISTS groups (
     slug_suffix TEXT,
     is_system BOOLEAN NOT NULL DEFAULT FALSE,
     archived_at TIMESTAMPTZ,
-    color TEXT
+    color TEXT,
+    chats_shared_default BOOLEAN NOT NULL DEFAULT TRUE,
+    share_policy TEXT NOT NULL DEFAULT 'members' CHECK (share_policy IN ('members', 'admins')),
+    share_write_default BOOLEAN NOT NULL DEFAULT TRUE,
+    austausch_enabled BOOLEAN NOT NULL DEFAULT TRUE
 );
 
 -- Stable 6-char tail for Notion-style group URLs (`/gruppen/<name>-<suffix>`).
@@ -258,6 +262,12 @@ CREATE TABLE IF NOT EXISTS group_memberships (
     is_active BOOLEAN DEFAULT TRUE,
     notifications_muted BOOLEAN NOT NULL DEFAULT FALSE,
     email_notifications TEXT NOT NULL DEFAULT 'mentions' CHECK (email_notifications IN ('all', 'mentions', 'none')),
+    last_seen_at TIMESTAMPTZ,
+    hidden_sidebar_cards TEXT[] NOT NULL DEFAULT '{mitglieder,cloud,aufgaben,chats}',
+    widget_order TEXT[] NOT NULL DEFAULT '{}',
+    start_view TEXT,
+    show_chats_tab BOOLEAN NOT NULL DEFAULT FALSE,
+    main_widgets TEXT[] NOT NULL DEFAULT '{aktivitaet}',
     UNIQUE(group_id, user_id)
 );
 
