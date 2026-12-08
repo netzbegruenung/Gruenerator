@@ -110,7 +110,6 @@ export function decodeYunet(
 }
 
 type OrtModule = typeof Ort;
-type OrtSession = Ort.InferenceSession;
 
 /** After a failed load, wait this long before trying again (a transient EMFILE must not last forever). */
 export const SESSION_RETRY_MS = 5 * 60 * 1000;
@@ -146,6 +145,8 @@ export function createRetryingLoader<T>(
 
 const getSession = createRetryingLoader(async () => {
   if (!existsSync(MODEL_PATH)) throw new Error(`model missing at ${MODEL_PATH}`);
+  // EU-hosted: the Linux onnxruntime build ships Microsoft 1DS telemetry; keep it off before first load.
+  process.env.ORT_DISABLE_TELEMETRY ??= '1';
   const ort: OrtModule = await import('onnxruntime-node');
   const session = await ort.InferenceSession.create(MODEL_PATH, { intraOpNumThreads: 2 });
   return { ort, session };
