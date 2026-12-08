@@ -240,6 +240,8 @@ describe('createCreatorSharepic / reviseCreatorSharepic', () => {
       null,
       false,
       null,
+      false,
+      'Headline kürzer',
       false
     );
     expect(v.initialProps).toMatchObject({ revisionOf: 'old' });
@@ -266,6 +268,29 @@ describe('createCreatorSharepic / reviseCreatorSharepic', () => {
       userId: null,
     });
     expect(draftSharepic.mock.calls.at(-1)?.[11]).toBe(true);
+  });
+
+  it('passes the draft’s report on only when asked to, and only as `offen`', async () => {
+    const prior = { variantId: 'old', canvasType: 'freeform', props: {}, canvasId: null };
+    const args = { photos: [], instruction: 'Headline kürzer', prior, spec: SPEC_DE, userId: null };
+    draftSharepic.mockResolvedValue({
+      spec: SPEC_DE,
+      chapters: [],
+      attributions: [null],
+      offen: 'Die Schrift bleibt.',
+    });
+    const asked = await reviseCreatorSharepic({ ...args, reportUnmet: true });
+    expect(draftSharepic.mock.calls.at(-1)?.[13]).toBe(true);
+    expect(asked.offen).toBe('Die Schrift bleibt.');
+    expect(asked.initialProps).not.toHaveProperty('offen');
+
+    draftSharepic.mockResolvedValue({ spec: SPEC_DE, chapters: [], attributions: [null] });
+    const quiet = await reviseCreatorSharepic({ ...args, reportUnmet: true });
+    expect(quiet).not.toHaveProperty('offen');
+
+    const unasked = await reviseCreatorSharepic(args);
+    expect(draftSharepic.mock.calls.at(-1)?.[13]).toBe(false);
+    expect(unasked).not.toHaveProperty('offen');
   });
 
   it('flags editor changes when the prior was opened in the editor', async () => {

@@ -1420,6 +1420,10 @@ export interface ChatGraphState {
   // writer has no tool returns — without the note it fed, the writer denied
   // an edit that had landed (live 11.10.2026).
   chatSharepicEdits?: string[] | null;
+  // What the last `edit_sharepic` call's redraft itself reported it did NOT carry out of
+  // the wish (the draft's `offen`; model text): the writer names it in one sentence instead
+  // of confirming the whole wish. Each call sets or clears it.
+  chatSharepicUnmet?: string | null;
   /** Erfolgreiche Änderungen der Loop-Werkzeuge an Tabelle, Präsentation,
    *  Explainable oder Dokument in diesem Turn — die Sätze, die der Schreiber
    *  bestätigen muss (artifactNotes). Der werkzeuglose Schreiber sieht keine

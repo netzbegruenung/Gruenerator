@@ -17,6 +17,10 @@ export function withoutLocale(spec: SharepicSpec): Omit<SharepicSpec, 'locale' |
 export const KEEP_THE_REST =
   'Ändere nur, was verlangt ist. Alles andere – Texte, Farben, Hintergrund, Layout, Folienzahl – bleibt exakt wie in der aktuellen Fassung. Verlangt der Wunsch selbst eine andere Folienzahl („als Karussell“, „noch eine Folie“), ändere sie und gestalte neue Folien wie die vorhandenen. „Schrift/Headline größer“ heißt: an der headline "groesse":"gross" setzen, ihre Zeilen bleiben, wie sie sind.';
 
+/** The revision reports what it could not do; a missed wish was silently reported as done. */
+export const REPORT_UNMET =
+  'Setz das Feld "offen" nur, wenn ein Teil des Wunschs NICHT umgesetzt ist (geht mit den vorhandenen Bausteinen nicht, oder du hast etwas anderes geändert): ein kurzer Satz, welcher Teil und warum. Ist alles umgesetzt, lass "offen" weg.';
+
 /** Keeps a carousel revision on the slide the person is looking at. */
 export function focusHint(current: SharepicSpec, focus: SharepicDraftFocus | null): string {
   if (!focus) return '';
