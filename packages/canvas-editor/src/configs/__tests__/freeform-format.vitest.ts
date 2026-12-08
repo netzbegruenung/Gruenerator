@@ -23,6 +23,7 @@ describe('Freeform im Leinwandformat', () => {
       ['slide-16-9', 1920, 1080],
       // Ours, registered after the editor's built-ins (registerGrueneFormats).
       ['post-portrait-tall', 1080, 1440],
+      ['story-portrait', 1080, 1920],
     ]);
   });
 

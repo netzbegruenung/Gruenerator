@@ -122,20 +122,55 @@ export const SHAREPIC_INFOGRAFIK_COLORS: readonly SharepicColor[] = ['hellgrau',
 /**
  * Canvas format ids, mirrored from the canvas editor's format registry (this
  * package cannot import it; a test there holds both lists together). Absent
- * on a spec: `post-portrait`, 4:5. `post-portrait-tall` is 3:4.
+ * on a spec: `post-portrait`, 4:5. All four are 1080 wide, so the composer's
+ * width-bound type sizes hold; a landscape format would need its own layout.
  */
-export const sharepicFormatSchema = z.enum(['post-portrait', 'post-portrait-tall']);
+export const sharepicFormatSchema = z.enum([
+  'post-portrait',
+  'post-portrait-tall',
+  'profile-square',
+  'story-portrait',
+]);
 export type SharepicFormat = z.infer<typeof sharepicFormatSchema>;
 
-/** The size a format shows as, in the words a person asks for it. */
-export const SHAREPIC_SIZE_LABELS: Record<SharepicFormat, string> = {
+/** The sizes a sharepic comes in, in the words a person asks for one. */
+export const sharepicSizeSchema = z.enum(['4:5', '3:4', '1:1', '9:16']);
+export type SharepicSize = z.infer<typeof sharepicSizeSchema>;
+
+export const SHAREPIC_SIZE_LABELS: Record<SharepicFormat, SharepicSize> = {
   'post-portrait': '4:5',
   'post-portrait-tall': '3:4',
+  'profile-square': '1:1',
+  'story-portrait': '9:16',
 };
 
 /** A spec without `format` is 4:5. */
-export function sharepicSizeLabel(format: SharepicFormat | undefined): string {
+export function sharepicSizeLabel(format: SharepicFormat | undefined): SharepicSize {
   return SHAREPIC_SIZE_LABELS[format ?? 'post-portrait'];
+}
+
+export function sharepicFormatForSize(size: SharepicSize): SharepicFormat {
+  return sharepicFormatSchema.options.find((format) => SHAREPIC_SIZE_LABELS[format] === size)!;
+}
+
+/**
+ * The sizes every client before 1:1 and 9:16 knew — frozen. A shipped app binary
+ * validates a creator spec with the `sharepicFormatSchema` it was built with and
+ * drops one in a size it lacks, so a request that does not declare its sizes
+ * (`sharepicSizes` on the chat body) is served these two. A new size is NOT added
+ * here; new clients list it themselves.
+ */
+export const SHAREPIC_SIZES_BEFORE_SQUARE_AND_STORY: readonly SharepicSize[] = ['4:5', '3:4'];
+
+/**
+ * The sizes a request declared it can show. Absent, empty or unreadable is the
+ * frozen pair; unknown entries (a newer client) are dropped, not rejected.
+ */
+export function resolveSharepicSizes(
+  declared: readonly string[] | null | undefined
+): SharepicSize[] {
+  const known = sharepicSizeSchema.options.filter((size) => declared?.includes(size));
+  return known.length > 0 ? known : [...SHAREPIC_SIZES_BEFORE_SQUARE_AND_STORY];
 }
 
 export const sharepicPositionSchema = z.enum(['oben', 'mitte', 'unten']);

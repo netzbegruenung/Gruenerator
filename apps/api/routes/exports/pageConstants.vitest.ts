@@ -22,7 +22,24 @@ describe('SERVER_FORMATS', () => {
   it('mirrors the canvas-editor format registry', () => {
     // What registerGrueneFormats adds to the editor's built-ins.
     registerCanvasFormatGroups(LEGACY_CANVAS_FORMAT_GROUPS);
-    registerCanvasFormats(LEGACY_CANVAS_FORMATS);
+    // `story-portrait` is the Grünerator's own (grueneFormats.ts), not in the catalogue.
+    registerCanvasFormats([
+      ...LEGACY_CANVAS_FORMATS,
+      {
+        id: 'story-portrait',
+        label: 'Story 9:16',
+        description: '1080 × 1920 · 9:16',
+        group: 'post',
+        category: 'digital',
+        width: 1080,
+        height: 1920,
+        dpi: 72,
+        iconKey: 'portrait',
+        defaultExport: 'png',
+        exportable: ['png', 'jpeg'],
+        print: null,
+      },
+    ]);
     expect(SERVER_FORMATS).toEqual(
       Object.fromEntries(
         canvasFormats().map(({ id, category, width, height, dpi, print }) => [
