@@ -58,17 +58,13 @@ export function JobErrorNotice({
         <MdErrorOutline className="mt-0.5 size-5 shrink-0" aria-hidden />
         <div className="min-w-0 flex-1">
           <p className="text-sm">{message}</p>
-          {hint && <p className="mt-xs text-xs opacity-80">{hint}</p>}
+          {hint && <p className="mt-xs text-xs">{hint}</p>}
         </div>
       </div>
 
       {(showRetry || onDismiss || errorId) && (
         <div className="flex flex-wrap items-center justify-between gap-sm">
-          {errorId ? (
-            <span className="font-mono text-xs opacity-70">Fehler-ID: {errorId}</span>
-          ) : (
-            <span />
-          )}
+          {errorId ? <span className="font-mono text-xs">Fehler-ID: {errorId}</span> : <span />}
           <div className="flex shrink-0 gap-xs">
             {showRetry && onRetry && (
               <Button size="sm" onClick={onRetry}>

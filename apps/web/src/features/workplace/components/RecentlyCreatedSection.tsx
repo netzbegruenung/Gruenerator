@@ -303,6 +303,7 @@ const ImageOwnerCard = memo(
     }, [item.id, item.title]);
 
     const actionBtn =
+      // contrast-ok: lightbox action bar, bg-grey-900/80 over bg-black/90, white/90 is above 12:1
       'inline-flex items-center gap-1.5 text-sm text-white/90 hover:text-white px-sm py-xs rounded-full hover:bg-white/10 transition-colors';
 
     return (

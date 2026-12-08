@@ -321,7 +321,7 @@ export function CloudFileBrowser({
         </span>
         <span className="flex-1 truncate">{row.name}</span>
         {!row.isFolder && row.size && (
-          <span className="text-xs text-foreground-muted/70">{row.size}</span>
+          <span className="text-xs text-foreground-muted">{row.size}</span>
         )}
       </button>
     );
@@ -351,7 +351,7 @@ export function CloudFileBrowser({
         }}
       >
         <div className="border-b border-border px-3 py-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-foreground-muted/70">
+          <span className="text-xs font-semibold uppercase tracking-wider text-foreground-muted">
             Aus der Cloud
           </span>
           {sources.length > 1 && (

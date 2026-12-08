@@ -247,7 +247,7 @@ const ImageLink = memo(function ImageLink({ image }: { image: SearchImage }) {
     >
       <SourceGlyph domain={image.domain} size={14} />
       <span className="line-clamp-1 flex-1">{image.title}</span>
-      <span className="flex-shrink-0 text-[10px] opacity-70">{image.domain}</span>
+      <span className="flex-shrink-0 text-[10px]">{image.domain}</span>
       <ExternalLink
         className="h-3 w-3 flex-shrink-0 opacity-0 transition-opacity group-hover:opacity-70"
         aria-hidden="true"
