@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The pages a visitor without an account can read. Everything else is
+     behind the login or is a share link that stays out of search indexes. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://gruenerator.eu/</loc></url>
+  <url><loc>https://gruenerator.eu/support</loc></url>
+  <url><loc>https://gruenerator.eu/ki-transparenz</loc></url>
+  <url><loc>https://gruenerator.eu/nutzungsbedingungen</loc></url>
+  <url><loc>https://gruenerator.eu/datenschutz</loc></url>
+  <url><loc>https://gruenerator.eu/impressum</loc></url>
+</urlset>

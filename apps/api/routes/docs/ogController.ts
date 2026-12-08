@@ -1,22 +1,10 @@
-import { gunzipSync } from 'zlib';
-
-import { blockNoteXmlToHtml } from '@gruenerator/hocuspocus';
 import { Router, type Request, type Response } from 'express';
-import * as Y from 'yjs';
 
 import { env } from '../../config/env.js';
-import { type CollaborativeDocument } from '../../database/schema/collaborative.js';
-import { type YjsDocumentSnapshotRow } from '../../database/schema/yjs.js';
-import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
-
-import { DOCS_SUBTYPES } from './constants.js';
+import { loadDocPreview } from '../../services/linkPreview/docPreview.js';
+import { previewDescription } from '../../services/linkPreview/previewTags.js';
 
 const router = Router();
-const db = getPostgresInstance();
-
-const ogCache = new Map<string, { html: string; expires: number }>();
-const OG_CACHE_TTL = 5 * 60 * 1000;
-
 const WEB_BASE_URL = env.WEB_BASE_URL || 'https://www.gruenerator.de';
 
 function escapeHtml(str: string): string {
@@ -54,31 +42,18 @@ function buildOgHtml(title: string, description: string, url: string, imageUrl: 
 
 /**
  * @route   GET /api/og/docs/:id
- * @desc    Return minimal HTML with OG meta tags for social crawler link previews
+ * @desc    Return minimal HTML with OG meta tags for social crawler link previews.
+ *          Superseded by /api/preview/page (routes/preview/previewPageRouter.ts);
+ *          stays until no deployed nginx rewrites crawlers here any more.
  * @access  Public (only hit by crawlers routed via nginx)
  */
 router.get('/:id', async (req: Request<{ id: string }>, res: Response) => {
   try {
     const { id } = req.params;
 
-    const cached = ogCache.get(id);
-    if (cached && cached.expires > Date.now()) {
-      res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.setHeader('Cache-Control', 'public, max-age=300');
-      return res.send(cached.html);
-    }
+    const doc = await loadDocPreview(id);
 
-    const result = await db.query<
-      Pick<CollaborativeDocument, 'id' | 'title' | 'share_mode' | 'document_subtype'>
-    >(
-      `SELECT d.id, d.title, d.share_mode, d.document_subtype
-       FROM collaborative_documents d
-       WHERE d.id = $1 AND d.is_deleted = false AND d.document_subtype = ANY($2::text[])
-         AND (d.share_mode != 'private' OR d.is_public = true)`,
-      [id, DOCS_SUBTYPES]
-    );
-
-    if (result.length === 0) {
+    if (!doc) {
       const fallbackHtml = buildOgHtml(
         'Grünerator',
         'KI-Assistent für grüne Politik',
@@ -90,48 +65,12 @@ router.get('/:id', async (req: Request<{ id: string }>, res: Response) => {
       return res.send(fallbackHtml);
     }
 
-    const doc = result[0];
-    let previewText = 'Kollaboratives Dokument auf Grünerator';
-
-    if (doc.share_mode === 'public') {
-      const snapshotResult = await db.query<Pick<YjsDocumentSnapshotRow, 'snapshot_data'>>(
-        `SELECT snapshot_data
-         FROM yjs_document_snapshots
-         WHERE document_id = $1
-         ORDER BY version DESC
-         LIMIT 1`,
-        [id]
-      );
-
-      if (snapshotResult.length > 0) {
-        try {
-          const decompressed = gunzipSync(snapshotResult[0].snapshot_data);
-          const ydoc = new Y.Doc();
-          Y.applyUpdate(ydoc, decompressed);
-          const xmlFragment = ydoc.getXmlFragment('document-store');
-          const htmlContent = blockNoteXmlToHtml(xmlFragment.toString());
-
-          let text = htmlContent;
-          let prev = '';
-          while (prev !== text) {
-            prev = text;
-            text = text.replace(/<[^>]+>/g, '');
-          }
-          text = text.replace(/\s+/g, ' ').trim();
-          if (text.length > 0) {
-            previewText = text.length > 200 ? text.slice(0, 197) + '...' : text;
-          }
-        } catch {
-          // Y.js extraction failed — use default description
-        }
-      }
-    }
-
-    const url = `${WEB_BASE_URL}/office/${encodeURIComponent(id)}`;
-    const imageUrl = `${WEB_BASE_URL}/og-image.png`;
-    const html = buildOgHtml(doc.title || 'Grünerator Docs', previewText, url, imageUrl);
-
-    ogCache.set(id, { html, expires: Date.now() + OG_CACHE_TTL });
+    const html = buildOgHtml(
+      doc.title,
+      previewDescription(doc.description),
+      `${WEB_BASE_URL}/office/${encodeURIComponent(id)}`,
+      `${WEB_BASE_URL}/og-image.png`
+    );
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=300');

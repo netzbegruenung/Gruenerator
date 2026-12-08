@@ -60,6 +60,10 @@ const config: Config = {
   i18n: {
     defaultLocale: 'en',
     locales: ['en'],
+    // The pages are German. The locale stays 'en' because the German search
+    // labels live in i18n/en/code.json; only the announced language changes,
+    // which is what screen readers and search engines read.
+    localeConfigs: { en: { htmlLang: 'de' } },
   },
 
   presets: [
@@ -511,7 +515,7 @@ const config: Config = {
       respectPrefersColorScheme: true,
     },
     // Replace with your project's social card
-    image: 'img/docusaurus-social-card.jpg',
+    image: 'img/social-card.png',
     // algolia: {
     //   // The application ID provided by Algolia
     //   appId: '5ZTA63GYWV',
@@ -550,8 +554,9 @@ const config: Config = {
     },
     navbar: {
       logo: {
-        alt: 'Grünerator Doku Logo',
-        src: 'img/GRÜNERATOR_Doku_Logo_Grün.svg',
+        alt: 'Grünerator',
+        src: 'img/gruenerator_logo_gruen.svg',
+        srcDark: 'img/gruenerator_logo_weiss.svg',
       },
       items: [
         // One docSidebar entry per area: it highlights the active area and
