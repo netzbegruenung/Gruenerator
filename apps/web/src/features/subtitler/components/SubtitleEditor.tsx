@@ -7,9 +7,9 @@ import { HiCog } from 'react-icons/hi';
 import JobErrorNotice from '../../../components/common/JobErrorNotice';
 import Spinner from '../../../components/common/Spinner';
 import FloatingActionButton from '../../../components/common/UI/FloatingActionButton';
+import { useCaptionsUrl } from '../../../hooks/useCaptionsUrl';
 import { useAuthStore } from '../../../stores/authStore';
 import { useSubtitlerExportStore } from '../../../stores/subtitlerExportStore';
-import { segmentsToVtt } from '../../../utils/webVtt';
 import { formatSubtitleBlocks } from '../utils/subtitleSegmentUtils';
 
 import LiveSubtitlePreview from './LiveSubtitlePreview';
@@ -342,8 +342,6 @@ const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
     }
   };
 
-  const scrubTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   const handleTimelineSeek = useCallback((timeInSeconds: number): void => {
     if (!videoRef.current) return;
 
@@ -353,20 +351,11 @@ const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
     // currentTimeInSeconds in sync with the real playback position.
     const maxTime = Number.isFinite(video.duration) ? video.duration : timeInSeconds;
     const clampedTime = Math.min(Math.max(0, timeInSeconds), maxTime);
+    // Kein play()/pause() mehr, um das Bild nach dem Sprung zu erzwingen:
+    // auf dem iPhone öffnete das ohne playsInline das Vollbild und lief mit
+    // playsInline trotz pause() bis zum Ende weiter (mit Ton, während getippt wird).
     video.currentTime = clampedTime;
     setCurrentTimeInSeconds(clampedTime);
-
-    if (scrubTimeoutRef.current) {
-      clearTimeout(scrubTimeoutRef.current);
-    }
-    scrubTimeoutRef.current = setTimeout(() => {
-      if (video.paused) {
-        video
-          .play()
-          .then(() => video.pause())
-          .catch(() => {});
-      }
-    }, 50);
   }, []);
 
   const scrollToSegment = useCallback((segmentId: number): void => {
@@ -381,6 +370,10 @@ const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
       setSelectedSegmentId(segmentId);
       const segment = segments.find((s) => s.id === segmentId);
       if (segment && videoRef.current) {
+        // Wer ein Segment wählt, will es lesen oder ändern: ein weiterlaufendes
+        // Video wechselt sonst ständig das aktive Segment und zeichnet die
+        // Liste neu, während auf dem Handy die Tastatur offen ist.
+        videoRef.current.pause();
         videoRef.current.currentTime = segment.startTime;
       }
     },
@@ -399,18 +392,7 @@ const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
   );
 
   // Captions track for the preview: only while segments carry text; revoked on change/unmount.
-  const [captionsUrl, setCaptionsUrl] = useState<string | null>(null);
-  useEffect(() => {
-    const vtt = segmentsToVtt(segments);
-    if (!vtt) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- Blob-URL ist externer Zustand, der mit segments synchron gehalten wird
-      setCaptionsUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }));
-    setCaptionsUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [segments]);
+  const captionsUrl = useCaptionsUrl(segments);
 
   if ((!videoFile && !videoUrlProp) || segments.length === 0) {
     console.log('[SubtitleEditor] Missing required props');
@@ -610,6 +592,8 @@ const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
                     ref={videoRef}
                     className="block h-full w-full rounded-lg object-contain shadow-md"
                     controls
+                    // Ohne playsInline startet iOS jedes play() im Vollbild.
+                    playsInline
                     crossOrigin="use-credentials"
                     src={videoUrl}
                     onLoadedMetadata={handleVideoLoadedMetadata}

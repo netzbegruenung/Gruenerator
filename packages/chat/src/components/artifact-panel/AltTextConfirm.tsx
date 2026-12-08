@@ -24,14 +24,19 @@ type Step =
 export function AltTextConfirm({
   imageBase64,
   texts,
+  initial = null,
   onConfirm,
 }: {
   imageBase64: string;
   /** The slide's texts, so the model copies spelling, numbers and names. */
   texts: string[];
+  /** An alt text confirmed earlier (saved on the variant): starts in the confirmed state. */
+  initial?: string | null;
   onConfirm: (altText: string) => void;
 }) {
-  const [step, setStep] = useState<Step>({ kind: 'idle' });
+  const [step, setStep] = useState<Step>(
+    initial ? { kind: 'confirmed', text: initial } : { kind: 'idle' }
+  );
   const fieldId = useId();
   const hintId = useId();
 

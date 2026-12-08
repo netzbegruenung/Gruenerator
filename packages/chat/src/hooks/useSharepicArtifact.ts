@@ -249,8 +249,17 @@ export function useSharepicArtifact(variant: SharepicVariant) {
       initialProps,
       ...(variant.label ? { label: variant.label } : {}),
       ...(variant.altText ? { altText: variant.altText } : {}),
+      ...(variant.confirmedAlts ? { confirmedAlts: variant.confirmedAlts } : {}),
     });
-  }, [variant.id, variant.canvasType, initialProps, variant.label, variant.altText, canvasId]);
+  }, [
+    variant.id,
+    variant.canvasType,
+    initialProps,
+    variant.label,
+    variant.altText,
+    variant.confirmedAlts,
+    canvasId,
+  ]);
 
   const toggleActive = useCallback(() => {
     if (useSharepicLiveStore.getState().activeVariant?.variantId === variant.id) {

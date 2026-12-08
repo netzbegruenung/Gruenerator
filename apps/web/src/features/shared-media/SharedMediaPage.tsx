@@ -10,11 +10,13 @@ import LoginRequired from '../../components/common/LoginRequired/LoginRequired';
 import Spinner from '../../components/common/Spinner';
 import apiClient from '../../components/utils/apiClient';
 import { buildUrl } from '../../config/domains';
+import { useCaptionsUrl } from '../../hooks/useCaptionsUrl';
 import { useAuthStore } from '../../stores/authStore';
 import { cn } from '../../utils/cn';
 import { downloadBlob } from '../../utils/downloadFile';
 import { getPublicAppOrigin } from '../../utils/platform';
 import { canShare, shareContent, copyToClipboard } from '../../utils/shareUtils';
+import { type VttSegment } from '../../utils/webVtt';
 
 const TransferDownloadPage = lazy(() => import('../transfer/components/TransferDownloadPage'));
 
@@ -82,6 +84,8 @@ interface ShareData extends Partial<TransferFields> {
   sharerName: string;
   status: 'processing' | 'ready' | 'failed';
   downloadCount?: number;
+  /** Transcript of a video made in the subtitler, for the caption track. */
+  captions?: VttSegment[] | null;
 }
 
 interface ShareApiResponse {
@@ -136,6 +140,7 @@ const SharedMediaPage = () => {
   });
 
   const shareData = shareQuery.data ?? null;
+  const captionsUrl = useCaptionsUrl(shareData?.captions);
   const loading = shareQuery.isLoading;
   const isProcessing = shareData?.status === 'processing';
 
@@ -358,16 +363,26 @@ const SharedMediaPage = () => {
         </button>
         <div className="shrink-0 flex items-center justify-center bg-background-alt">
           {isVideo ? (
-            // eslint-disable-next-line jsx-a11y/media-has-caption -- kein Transkript im Share-Payload, siehe #6269
-            <video
-              className="block max-h-[80vh] max-md:max-h-[50vh] max-md:w-full"
-              controls
-              preload="metadata"
-              playsInline
-            >
-              <source src={`${baseURL}/share/${shareToken}/stream`} type="video/mp4" />
-              Dein Browser unterstützt keine Video-Wiedergabe.
-            </video>
+            <div className="flex flex-col items-center">
+              {/* eslint-disable-next-line jsx-a11y/media-has-caption -- Spur nur, wenn ein Transkript vorliegt (kein leerer Platzhalter), sonst Hinweis, siehe #6269 */}
+              <video
+                className="block max-h-[80vh] max-md:max-h-[50vh] max-md:w-full"
+                controls
+                preload="metadata"
+                playsInline
+              >
+                <source src={`${baseURL}/share/${shareToken}/stream`} type="video/mp4" />
+                {captionsUrl && (
+                  <track kind="captions" srcLang="de" label="Deutsch" src={captionsUrl} />
+                )}
+                Dein Browser unterstützt keine Video-Wiedergabe.
+              </video>
+              {!captionsUrl && (
+                <p className="px-md py-xs text-xs text-foreground-muted">
+                  Zu diesem Video liegt kein Transkript vor, daher gibt es keine Untertitelspur.
+                </p>
+              )}
+            </div>
           ) : isAudio ? (
             <div className="w-[min(90vw,32rem)] p-lg">
               <AudioPlayer

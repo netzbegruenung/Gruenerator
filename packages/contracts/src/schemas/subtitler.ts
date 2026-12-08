@@ -607,6 +607,8 @@ export const sharePublicSchema = z.object({
   downloadCount: z.number(),
   sharerName: z.string().nullish(),
   status: z.string(),
+  /** The transcript the video was subtitled with; absent when the share has none (#6269). */
+  captions: z.array(subtitleSegmentSchema).nullish(),
 });
 
 export const sharePublicResponseSchema = z.object({

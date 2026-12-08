@@ -6,7 +6,6 @@ import {
   DropdownMenuTrigger,
 } from '@gruenerator/ui';
 import { motion } from 'motion/react';
-import type React from 'react';
 import { useState, useEffect, useCallback } from 'react';
 import {
   FaChevronDown,
@@ -26,7 +25,11 @@ import { Markdown } from '../../../components/common/Markdown';
 import { ShareMediaModal } from '../../../components/common/ShareMediaModal';
 import Spinner from '../../../components/common/Spinner';
 import apiClient from '../../../components/utils/apiClient';
+import { useCaptionsUrl } from '../../../hooks/useCaptionsUrl';
 import { useSubtitlerExportStore } from '../../../stores/subtitlerExportStore';
+import { type VttSegment } from '../../../utils/webVtt';
+
+import type React from 'react';
 
 interface VideoSuccessScreenProps {
   onReset: () => void;
@@ -41,6 +44,8 @@ interface VideoSuccessScreenProps {
   onGenerateSocialText: () => void;
   isGeneratingSocialText: boolean;
   videoUrl?: string;
+  /** The transcript the video was subtitled with, for the preview's caption track. */
+  captions?: VttSegment[];
 }
 
 const AnimatedCheckmark = () => {
@@ -103,7 +108,9 @@ const VideoSuccessScreen: React.FC<VideoSuccessScreenProps> = ({
   onGenerateSocialText,
   isGeneratingSocialText,
   videoUrl,
+  captions,
 }) => {
+  const captionsUrl = useCaptionsUrl(captions);
   const [showSpinner, setShowSpinner] = useState(isLoading);
   const [showShareModal, setShowShareModal] = useState(false);
   const [canNativeShare, setCanNativeShare] = useState(false);
@@ -249,12 +256,16 @@ const VideoSuccessScreen: React.FC<VideoSuccessScreenProps> = ({
             >
               {videoUrl && (
                 <div className="flex shrink-0 justify-center overflow-hidden rounded-lg">
-                  {/* eslint-disable-next-line jsx-a11y/media-has-caption -- Ergebnis-Vorschau ohne Transkript im Bildschirm-Zustand, siehe #6269 */}
+                  {/* eslint-disable-next-line jsx-a11y/media-has-caption -- Spur nur, wenn ein Transkript vorliegt (kein leerer Platzhalter), sonst Hinweis, siehe #6269 */}
                   <video
                     className="block aspect-[9/16] max-h-[60vh] rounded-lg object-contain max-md:max-h-[40vh]"
                     controls
                     src={videoUrl}
-                  />
+                  >
+                    {captionsUrl && (
+                      <track kind="captions" srcLang="de" label="Deutsch" src={captionsUrl} />
+                    )}
+                  </video>
                 </div>
               )}
               <div
