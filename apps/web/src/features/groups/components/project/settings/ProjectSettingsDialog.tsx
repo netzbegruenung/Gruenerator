@@ -2,6 +2,7 @@ import { type GroupEmailNotifications, type ProjectView } from '@gruenerator/con
 import {
   DEFAULT_GROUP_EMAIL_NOTIFICATIONS,
   GROUP_EMAIL_NOTIFICATION_OPTIONS,
+  PROJECT_TAB_LABELS,
   useUpdateGroupInfo,
 } from '@gruenerator/shared/groups';
 import {
@@ -16,7 +17,6 @@ import {
 import { type ReactNode, useId } from 'react';
 
 import { useSetGroupEmailNotifications, useSetGroupViewPrefs } from '../../../hooks/useGroups';
-import { PROJECT_TAB_LABELS } from '../projectView';
 
 export const PROJECT_SETTINGS_SECTIONS = [
   { id: 'benachrichtigungen', label: 'Benachrichtigungen', scope: 'me' },

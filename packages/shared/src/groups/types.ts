@@ -1,4 +1,8 @@
-import { type GroupDetailDto, type GroupEmailNotifications } from '@gruenerator/contracts';
+import {
+  type GroupDetailDto,
+  type GroupEmailNotifications,
+  type GroupSharePolicy,
+} from '@gruenerator/contracts';
 
 import { PRODUCTION_WEB_ORIGIN } from '../instances/index.js';
 import { buildGroupSlug } from '../utils/slug.js';
@@ -106,6 +110,8 @@ export interface GroupMembership {
   last_seen_at?: string | null;
   /** Sidebar cards the caller hid (stored ids, may be unknown to this client). */
   hidden_sidebar_cards?: string[];
+  /** Reihenfolge der Widgets, die die Person gewählt hat; leer/fehlend = Standard. */
+  widget_order?: string[];
   start_view?: string | null;
   /** Der Reiter „Chats“; aus, solange nicht eingeschaltet. */
   show_chats_tab?: boolean;
@@ -134,12 +140,34 @@ export const getGroupInitials = (name: string | null | undefined): string => {
   return (words[0][0] + (words[1]?.[0] ?? '')).toUpperCase();
 };
 
-/** Whether the user may share into (or file chats into) this group — mirrors the server gate. */
+/**
+ * Whether the user may share content (and team chats) into this group — mirrors the
+ * server gate. `share_policy: 'admins'` leaves it to admins; a missing policy (list
+ * endpoints, older servers) counts as `members`.
+ */
 export const canShareIntoGroup = (group: {
   is_system?: boolean | null;
   isAdmin?: boolean | null;
   archived_at?: string | null;
-}): boolean => (!group.is_system || !!group.isAdmin) && !group.archived_at;
+  share_policy?: GroupSharePolicy | null;
+}): boolean =>
+  (!group.is_system || !!group.isAdmin) &&
+  !group.archived_at &&
+  (group.share_policy !== 'admins' || !!group.isAdmin);
+
+/** Whether the user may write a post: sharing rights plus the Austausch switched on. */
+export const canPostInGroup = (
+  group: Parameters<typeof canShareIntoGroup>[0] & { austausch_enabled?: boolean | null }
+): boolean => canShareIntoGroup(group) && group.austausch_enabled !== false;
+
+/**
+ * Whether the user may start a chat filed in this group. Needs only membership, not
+ * the share policy: there are no project chats in the system project or archived ones.
+ */
+export const canStartProjectChat = (group: {
+  is_system?: boolean | null;
+  archived_at?: string | null;
+}): boolean => !group.is_system && !group.archived_at;
 
 /** Archived projects leave the main lists, stay readable and take no new content. */
 export const isGroupArchived = (group: { archived_at?: string | null }): boolean =>

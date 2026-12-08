@@ -15,6 +15,7 @@ export {
   useJoinGroup,
   useLeaveGroup,
   useRegenerateJoinToken,
+  useSetGroupViewPrefs,
   useUpdateGroupInfo,
   useUpdateGroupLink,
   useUpdateGroupName,

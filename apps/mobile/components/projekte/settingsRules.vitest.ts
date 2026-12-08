@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildMemberActions,
   canChangeMemberRole,
+  canEditCollaboration,
   canLeaveProject,
   canShareInviteLink,
   isTeamProject,
@@ -61,5 +62,13 @@ describe('isTeamProject / buildMemberActions', () => {
   it('always offers removal as the second action', () => {
     expect(buildMemberActions('member')[1].id).toBe('remove-member');
     expect(buildMemberActions('admin')[1].id).toBe('remove-member');
+  });
+});
+
+describe('canEditCollaboration', () => {
+  it('is for admins of non-system projects only', () => {
+    expect(canEditCollaboration({ is_system: false }, true)).toBe(true);
+    expect(canEditCollaboration({ is_system: false }, false)).toBe(false);
+    expect(canEditCollaboration({ is_system: true }, true)).toBe(false);
   });
 });

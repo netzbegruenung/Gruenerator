@@ -44,6 +44,11 @@ export function canShareInviteLink(
   return isAdmin && !group.is_system && !!group.join_token && !group.archived_at;
 }
 
+/** Zusammenarbeit (Teilen, Austausch, Chat-Standard) stellen Admins ein — nicht im System-Projekt. */
+export function canEditCollaboration(group: GroupKind, isAdmin: boolean): boolean {
+  return isAdmin && !group.is_system;
+}
+
 export function buildMemberActions(memberRole: string): MenuAction[] {
   const roleAction: MenuAction =
     memberRole === 'admin'

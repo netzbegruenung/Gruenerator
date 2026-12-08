@@ -1,12 +1,16 @@
 import { type GroupEmailNotifications, type LandesverbandId } from '@gruenerator/contracts';
 import {
-  type GroupFeedItem,
+  availableWidgets,
   canManageShare,
+  canShareIntoGroup,
+  canStartProjectChat,
+  type GroupFeedItem,
   hasAustauschContent,
   projectAreaOf,
   useGroupTaskBoard,
   useSetGroupArchived,
   useUpdateGroupInfo,
+  visibleProjectViews,
 } from '@gruenerator/shared/groups';
 import { StatusBanner } from '@gruenerator/ui';
 import { memo, useCallback, useMemo, useState } from 'react';
@@ -40,7 +44,6 @@ import { type ProjectContextValue, ProjectProvider } from './ProjectContext';
 import { ProjectHeader } from './ProjectHeader';
 import { ProjectNewButton } from './ProjectNewButton';
 import { ProjectTabs } from './ProjectTabs';
-import { visibleProjectViews } from './projectView';
 import { ProjectSettingsDialog } from './settings/ProjectSettingsDialog';
 import { useProjectReadState } from './state/useProjectReadState';
 import { useProjectTab } from './state/useProjectTab';
@@ -54,7 +57,6 @@ import {
 import { ProjectWidgetList } from './widgets/ProjectWidgetList';
 import { ProjectWidgetsPane } from './widgets/ProjectWidgetsPane';
 import { useProjectWidgetLayout } from './widgets/useProjectWidgetLayout';
-import { availableWidgets } from './widgets/widgetLayout';
 
 export interface GroupInfo {
   id?: string;
@@ -200,10 +202,17 @@ const ProjectPage = memo(
     const isArchived = !!info?.archived_at;
     // Chats brauchen nur die Mitgliedschaft; Teilen (Inhalte, Beiträge, Chat fürs Team)
     // zusätzlich die Freigabe der Projekteinstellung „Wer darf teilen“.
-    const canUseProject = (!isSystem || isAdmin) && !isArchived;
-    const canShare = canUseProject && (info?.share_policy !== 'admins' || isAdmin);
+    const canShare = canShareIntoGroup({
+      is_system: isSystem,
+      isAdmin,
+      archived_at: info?.archived_at ?? null,
+      share_policy: info?.share_policy ?? null,
+    });
     // Chats gibt es in Projekten, nicht im System-Projekt „Grünerator".
-    const showChats = canUseProject && !isSystem;
+    const showChats = canStartProjectChat({
+      is_system: isSystem,
+      archived_at: info?.archived_at ?? null,
+    });
     // Der Reiter „Chats" ist ein Opt-in je Person; sonst führt „Zuletzt" unter
     // dem Composer zu den Chats.
     const showChatsTab = showChats && membership?.show_chats_tab === true;
