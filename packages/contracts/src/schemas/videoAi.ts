@@ -446,6 +446,11 @@ export const videoAiHighlightSchema = z
     childProjectId: z.string().guid().nullable(),
     /** "Verwerfen": hidden on the grid, can be shown again. Missing in rows before 12/2026. */
     dismissed: z.boolean().default(false),
+    /**
+     * Face centre (0–1) the card's still is cropped around, so the hover video
+     * frames the same person. Computed when the DTO is built, never stored.
+     */
+    focusX: z.number().min(0).max(1).nullish(),
   })
   .refine((h) => h.start < h.end, { message: 'Der Anfang liegt nicht vor dem Ende.' });
 export type VideoAiHighlight = z.infer<typeof videoAiHighlightSchema>;
@@ -530,6 +535,8 @@ export const videoAiProjectListItemSchema = videoAiProjectDtoSchema.pick({
   title: true,
   status: true,
   createdAt: true,
+  /** Lets the list nest a cut highlight under its long video. Old clients ignore it. */
+  parentProjectId: true,
 });
 export type VideoAiProjectListItem = z.infer<typeof videoAiProjectListItemSchema>;
 

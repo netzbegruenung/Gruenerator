@@ -20,6 +20,7 @@ import { cutHighlight } from '../../services/videoAi/highlights/cutHighlight.js'
 import { dismissHighlight } from '../../services/videoAi/highlights/dismissHighlight.js';
 import {
   extractStill,
+  resolvePreviewToken,
   resolveStillSource,
 } from '../../services/videoAi/highlights/highlightStill.js';
 import { checkMaterial } from '../../services/videoAi/material.js';
@@ -286,9 +287,34 @@ async function sendHighlightStill(req: Request, res: Response): Promise<void> {
   }
 }
 
+/**
+ * The hover preview of a highlight card: a redirect to the clip's proxy stream,
+ * which answers range requests, so the card loads only the part it plays.
+ * Owner-checked here, so the proxy's share token never reaches the DTO.
+ */
+async function redirectHighlightPreview(req: Request, res: Response): Promise<void> {
+  const { id, highlightId } = req.params as { id: string; highlightId: string };
+  try {
+    const row = await loadOwnProjectRow(id, getUser(req).id);
+    const token = row ? resolvePreviewToken(row, highlightId) : null;
+    if (!token) {
+      res.status(404).json({ error: 'Vorschlag nicht gefunden.' });
+      return;
+    }
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.redirect(302, `/api/share/${encodeURIComponent(token)}/stream`);
+  } catch (error) {
+    log.error('highlight preview failed', error);
+    if (!res.headersSent) res.status(500).json({ error: 'Vorschau nicht verfügbar.' });
+  }
+}
+
 export function mountVideoAiContractRouter(app: Application): void {
   app.get('/api/video-ai/projects/:id/highlights/:highlightId/still', (req, res) => {
     void sendHighlightStill(req, res);
+  });
+  app.get('/api/video-ai/projects/:id/highlights/:highlightId/preview', (req, res) => {
+    void redirectHighlightPreview(req, res);
   });
   createExpressEndpoints(videoAiContract, videoAiContractRouter, app, {
     requestValidationErrorHandler: logContractValidationError(log, 'videoAiContract'),
