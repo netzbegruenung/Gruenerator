@@ -174,6 +174,7 @@ describe('createCreatorSharepic / reviseCreatorSharepic', () => {
       request: 'Mach ein Karussell zu den Öffis',
       form: null,
       oneSlide: false,
+      sizes: ['4:5', '3:4', '1:1', '9:16'],
     });
     // The brief alone is the order: dates in the conversation material are not required.
     // The person's own words go last: only they order a form, and only the UI fixes one.
@@ -190,7 +191,8 @@ describe('createCreatorSharepic / reviseCreatorSharepic', () => {
       false,
       null,
       false,
-      'Mach ein Karussell zu den Öffis'
+      'Mach ein Karussell zu den Öffis',
+      ['4:5', '3:4', '1:1', '9:16']
     );
     expect(v.canvasType).toBe('freeform-at');
   });
@@ -227,6 +229,7 @@ describe('createCreatorSharepic / reviseCreatorSharepic', () => {
       prior,
       spec: SPEC_DE,
       userId: null,
+      sizes: ['4:5', '3:4'],
     });
     expect(draftSharepic).toHaveBeenCalledWith(
       'Headline kürzer',
@@ -240,7 +243,9 @@ describe('createCreatorSharepic / reviseCreatorSharepic', () => {
       null,
       false,
       null,
-      false
+      false,
+      'Headline kürzer',
+      ['4:5', '3:4']
     );
     expect(v.initialProps).toMatchObject({ revisionOf: 'old' });
     expect(v.initialProps.editorChangesDropped).toBeUndefined();
@@ -308,7 +313,7 @@ describe('createCreatorSharepic with a Vorlage', () => {
       'karussell',
       'Busse auf dem Land',
     ]);
-    expect([focus, brief, oneSlide]).toEqual([undefined, undefined, undefined]);
+    expect([focus, brief, oneSlide]).toEqual([null, null, false]);
   });
 
   const fill = async (vorlage: SharepicSpec, drafted: SharepicSpec) => {

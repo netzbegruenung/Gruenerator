@@ -19,6 +19,7 @@ import {
   type chatGraphContract,
   isVisualBlockKind,
   type NotebookSourceRef,
+  resolveSharepicSizes,
 } from '@gruenerator/contracts';
 import { landesverbandRecipeMentions } from '@gruenerator/shared/agents';
 import { type UserRole, stripRoleBlock } from '@gruenerator/shared/roles';
@@ -364,6 +365,7 @@ async function buildStreamContextInner({
     platform: rawPlatform,
     visualBlocks: rawVisualBlocks,
     confirmActions: rawConfirmActions,
+    sharepicSizes: rawSharepicSizes,
     temporary: rawTemporary,
   } = body;
   // Which confirm cards this client draws: a card it would drop is refused at
@@ -1495,6 +1497,7 @@ async function buildStreamContextInner({
     userLocale,
     clientPlatform: rawPlatform ?? 'web',
     visualBlocks: (rawVisualBlocks ?? []).filter(isVisualBlockKind),
+    sharepicSizes: resolveSharepicSizes(rawSharepicSizes),
     customSystemPrompt,
     roleBausteinActive,
     userRoles,

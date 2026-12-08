@@ -26,6 +26,10 @@ import {
   type SharepicDraftFocus,
   type SharepicDraftResponse,
   type SharepicOwnPhoto,
+  sharepicSizeLabel,
+  sharepicSizeSchema,
+  type SharepicSize,
+  SHAREPIC_SIZES_BEFORE_SQUARE_AND_STORY,
   sharepicSpecSchema,
   type SharepicSlide,
   type SharepicSpec,
@@ -52,7 +56,9 @@ import {
   NEEDS_SCHEMA,
   SPEC_SCHEMA,
   SPEC_SCHEMA_DE,
+  sizesNote,
   specSchemaGjDe,
+  withSizes,
 } from './draftSchemas.js';
 import { fromZod, validateDraft } from './draftValidation.js';
 import { falsifiedFigureClaims, hasFigureClaims } from './figureClaims.js';
@@ -252,7 +258,12 @@ export async function draftSharepic(
   /** A revision of a draft whose report said the Termin was missing: it still is, until a datum appears. */
   priorMissingTermin = false,
   /** The person's own words when `prompt` is a rewrite or carries material: they alone order a form. */
-  request: string = order
+  request: string = order,
+  /**
+   * The sizes the client can show. A shipped app drops a spec in a size its bundled
+   * enum lacks, so the draft may only name these; default: the two every client knows.
+   */
+  sizes: readonly SharepicSize[] = SHAREPIC_SIZES_BEFORE_SQUARE_AND_STORY
 ): Promise<SharepicDraftResponse> {
   // The brief as validation reads it: a revision's draft counts as given.
   const given = current ? `${prompt}\n${JSON.stringify(current)}` : prompt;
@@ -422,19 +433,22 @@ export async function draftSharepic(
   let failure: DraftFailure = { kind: 'structure' };
   // The last two validation errors: the same one twice means the model will not fix it.
   const lastErrors: string[] = [];
+  const limited = sharepicSizeSchema.options.some((size) => !sizes.includes(size));
   const draftCall: AiObjectCall<Drafted> = {
     lane: 'sharepic_creator',
     pinned: PINNED,
-    system: `${systemPrompt(locale, design)}\n\n${context.join('\n\n')}`,
+    system: `${systemPrompt(locale, design)}\n\n${context.join('\n\n')}${limited ? `\n\n${sizesNote(sizes)}` : ''}`,
     prompt: `${task}${colourHint}\n\n${form ? `Form: ${sharepicFormLabel(form)}${carouselToo ? ' im Karussell (2–8 Slides)' : ''} – ${FORM_RECIPES[form].wann}.\n\n` : ''}${build}`,
     toolName: 'entwurf_abgeben',
     toolDescription: 'Gib den fertigen Sharepic-Entwurf ab.',
-    schema:
+    schema: withSizes(
       locale !== 'de-DE'
         ? SPEC_SCHEMA
         : design === 'gruene-jugend'
           ? specSchemaGjDe()
           : SPEC_SCHEMA_DE,
+      sizes
+    ),
     validate: (input, attempt, attempts) => {
       if (!lacksStructure(input)) failure = { kind: 'content' };
       const taken = takeScene(withPaletteColors(input, locale, design), personable);
@@ -590,7 +604,11 @@ export async function draftSharepic(
 
   // A revision keeps the draft's format unless the model names one.
   // A new carousel whose last attempt still changed colours gets the one surface the rule asks for.
-  const drafted = current ? accepted.spec : holdCarouselSurface(accepted.spec);
+  const held = current ? accepted.spec : holdCarouselSurface(accepted.spec);
+  // The schema limits the model to `sizes`, but a provider may not enforce the enum.
+  const { format: modelFormat, ...unsized }: SharepicSpec = held;
+  const drafted: SharepicSpec =
+    modelFormat && !sizes.includes(sharepicSizeLabel(modelFormat)) ? unsized : held;
   let spec = current?.format && !drafted.format ? { ...drafted, format: current.format } : drafted;
   let hinweis: string | null = null;
   const bericht: SharepicBerichtEintrag[] = [];

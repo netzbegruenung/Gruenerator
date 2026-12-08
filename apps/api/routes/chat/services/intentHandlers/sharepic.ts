@@ -222,6 +222,7 @@ export async function runSharepicGeneration(opts: {
         userId: state.agentConfig?.userId ?? null,
         photos,
         photoBericht: bericht,
+        ...(state.sharepicSizes && { sizes: state.sharepicSizes }),
       });
       const revised = parseSharepicChatProps(variant.initialProps)?.creatorSpec;
       if (revised && sameSharepicSpec(revised, priorCreatorSpec)) {
@@ -277,6 +278,7 @@ export async function runSharepicGeneration(opts: {
         vorlage,
         photos,
         photoBericht: bericht,
+        ...(state.sharepicSizes && { sizes: state.sharepicSizes }),
       });
     }
     sse.send('sharepic_complete', {

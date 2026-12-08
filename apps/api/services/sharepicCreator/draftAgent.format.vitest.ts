@@ -49,6 +49,64 @@ describe('draftSharepic — format on a revision', () => {
   });
 });
 
+describe('draftSharepic — sizes the client can show', () => {
+  const schemaFormats = (call: number): string[] =>
+    (
+      aiObject.mock.calls[call]![0] as {
+        schema: { properties: { format: { enum: string[] } } };
+      }
+    ).schema.properties.format.enum;
+
+  function answer(format?: string): void {
+    aiObject.mockReset();
+    aiObject.mockResolvedValueOnce({ ok: true, data: needs }).mockResolvedValueOnce({
+      ok: true,
+      data: { spec: { locale: 'de-DE', ...(format && { format }), slides: [slide] }, scene: null },
+    });
+  }
+
+  it('limits the draft schema and prompt to the two legacy sizes by default', async () => {
+    answer();
+    await draftSharepic('Ein Sharepic', 'de-DE');
+    expect(schemaFormats(1)).toEqual(['post-portrait', 'post-portrait-tall']);
+    expect((aiObject.mock.calls[1]![0] as { system: string }).system).toContain(
+      'Größen in dieser App-Version: 4:5, 3:4'
+    );
+  });
+
+  it('drops a size the model names although the client cannot show it', async () => {
+    answer('profile-square');
+    const { spec } = await draftSharepic('Ein quadratisches Sharepic', 'de-DE');
+    expect(spec.format).toBeUndefined();
+  });
+
+  it('offers all four sizes and keeps a named one when the client declared them', async () => {
+    answer('story-portrait');
+    const all = ['4:5', '3:4', '1:1', '9:16'] as const;
+    const { spec } = await draftSharepic(
+      'Eine Story',
+      'de-DE',
+      null,
+      [],
+      {},
+      null,
+      'Eine Story',
+      null,
+      null,
+      false,
+      null,
+      false,
+      'Eine Story',
+      all
+    );
+    expect(schemaFormats(1)).toHaveLength(4);
+    expect((aiObject.mock.calls[1]![0] as { system: string }).system).not.toContain(
+      'Größen in dieser App-Version'
+    );
+    expect(spec.format).toBe('story-portrait');
+  });
+});
+
 describe('draftSharepic — focus on a revision', () => {
   const current: SharepicSpec = { locale: 'de-DE', slides: [slide, slide, slide] };
   const promptsOf = (): string[] =>
