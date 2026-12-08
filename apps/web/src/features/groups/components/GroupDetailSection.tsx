@@ -18,7 +18,7 @@ import {
   useGroupSharing,
 } from '../hooks/useGroups';
 
-import GroupInfoSection, { type GroupData } from './GroupInfoSection';
+import ProjectPage, { type GroupData } from './project/ProjectPage';
 
 interface GroupDetailSectionProps {
   groupId: string;
@@ -289,7 +289,7 @@ const GroupDetailSection = memo(
         animate={{ opacity: 1 }}
         transition={{ duration: 0.3 }}
       >
-        <GroupInfoSection
+        <ProjectPage
           data={data}
           groupId={groupId}
           currentUserId={user?.id}

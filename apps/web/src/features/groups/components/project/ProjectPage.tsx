@@ -1,0 +1,729 @@
+import {
+  type GroupEmailNotifications,
+  type LandesverbandId,
+  type ProjectSidebarCard,
+} from '@gruenerator/contracts';
+import {
+  type GroupFeedItem,
+  canManageShare,
+  hasAustauschContent,
+  useGroupTaskBoard,
+  useSetGroupArchived,
+  useUpdateGroupInfo,
+} from '@gruenerator/shared/groups';
+import { StatusBanner } from '@gruenerator/ui';
+import { memo, useCallback, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+
+import { type GroupAudience } from '../../hooks/useGroupRequests';
+import { useCloneCanvasTemplate, useGroupMembers, type GroupLink } from '../../hooks/useGroups';
+import { AddLinkDialog } from '../AddLinkDialog';
+import { GroupContentArea } from '../feed/GroupContentArea';
+import { GroupFeedCard } from '../feed/GroupFeedCard';
+import { GroupColorPicker } from '../GroupColorPicker';
+import GroupJoinRequestsSection from '../GroupJoinRequestsSection';
+import GroupVisibilityDialog from '../GroupVisibilityDialog';
+import { ProjectBoardTasksCard } from '../ProjectBoardTasksCard';
+import { ProjectChatComposer } from '../ProjectChatComposer';
+import { ProjectContentsPane } from '../ProjectContentsPane';
+import { ProjectLandesverbandSelect } from '../ProjectLandesverbandSelect';
+import { ProjectRecipesExclusiveSwitch } from '../ProjectRecipesExclusiveSwitch';
+import { type ShareActions } from '../shareActions';
+
+import { useAddExisting } from './AddExisting';
+import { DeleteProjectDialog, LeaveProjectDialog } from './dialogs/ConfirmDialogs';
+import { InviteDialog } from './dialogs/InviteDialog';
+import { MembersDialog } from './dialogs/MembersDialog';
+import { ProjectNewCard } from './overview/ProjectNewCard';
+import { ProjectOverviewPane } from './overview/ProjectOverviewPane';
+import { type ProjectContextValue, ProjectProvider } from './ProjectContext';
+import { ProjectHeader } from './ProjectHeader';
+import { ProjectTabs } from './ProjectTabs';
+import { visibleProjectViews } from './projectView';
+import { ProjectSettingsDialog } from './settings/ProjectSettingsDialog';
+import { useProjectReadState } from './state/useProjectReadState';
+import { useProjectTab } from './state/useProjectTab';
+import { ProjectCardMenu } from './widgets/ProjectCardMenu';
+import { ProjectWidget, type ProjectWidgetData } from './widgets/ProjectWidget';
+import { ProjectWidgetList } from './widgets/ProjectWidgetList';
+import { ProjectWidgetsPane } from './widgets/ProjectWidgetsPane';
+import { useProjectWidgetLayout } from './widgets/useProjectWidgetLayout';
+import { availableWidgets } from './widgets/widgetLayout';
+
+export interface GroupInfo {
+  id?: string;
+  name?: string;
+  description?: string;
+  created_by?: string;
+  avatar_url?: string | null;
+  links?: GroupLink[];
+  is_public?: boolean;
+  audience?: GroupAudience;
+  group_type?: 'standard' | 'personal';
+  is_system?: boolean;
+  landesverband?: LandesverbandId | null | undefined;
+  recipes_exclusive?: boolean | null | undefined;
+  archived_at?: string | null;
+  color?: string | null;
+  chats_shared_default?: boolean;
+  share_policy?: 'members' | 'admins';
+  share_write_default?: boolean;
+  austausch_enabled?: boolean;
+}
+
+export interface GroupData {
+  isAdmin?: boolean;
+  membership?: {
+    role?: string;
+    email_notifications?: GroupEmailNotifications | null;
+    last_seen_at?: string | null;
+    start_view?: string | null;
+    hidden_sidebar_cards?: string[];
+    widget_order?: string[];
+  };
+  groupInfo?: GroupInfo;
+  joinToken?: string;
+  [key: string]: unknown;
+}
+
+interface ProjectPageProps {
+  data: GroupData | undefined;
+  groupId: string;
+  isEditingName: boolean;
+  editedGroupName: string;
+  setEditedGroupName: (name: string) => void;
+  isEditingDescription: boolean;
+  editedGroupDescription: string;
+  setEditedGroupDescription: (description: string) => void;
+  isUpdatingGroupName: boolean;
+  isDeletingGroup: boolean;
+  joinLinkCopied: boolean;
+  getJoinUrl: () => string;
+  copyJoinLink: () => void;
+  startEditingName: () => void;
+  cancelEditingName: () => void;
+  saveGroupName: () => void;
+  startEditingDescription: () => void;
+  cancelEditingDescription: () => void;
+  saveGroupDescription: () => void;
+  confirmDeleteGroup: () => void;
+  onlineUserIds?: Set<string>;
+  feedItems: GroupFeedItem[];
+  isLoadingSharedContent: boolean;
+  onUnshareContent?: (contentId: string, contentType: string) => void;
+  /** Docs, Sheets, Präsentationen, Boards: Mitglieder bearbeiten (`true`) oder lesen nur. */
+  onSetShareWrite?: (contentId: string, write: boolean) => void;
+  refetchSharedContent?: () => void;
+  currentUserId?: string;
+  currentUserName?: string | null;
+  onUploadAvatar?: (file: File) => void;
+  onDeleteAvatar?: () => void;
+  isUploadingAvatar?: boolean;
+  onAddLink?: (link: Omit<GroupLink, 'id'>) => void;
+  onUpdateLink?: (data: Omit<GroupLink, 'id'> & { linkId: string }) => void;
+  onDeleteLink?: (linkId: string) => void;
+  isAddingLink?: boolean;
+  isUpdatingLink?: boolean;
+  onSuccessMessage?: (msg: string) => void;
+  onErrorMessage?: (msg: string) => void;
+}
+
+/**
+ * Die Projektseite. Sie setzt nur zusammen: was ein Projekt anbietet und wer
+ * man darin ist, steht hier; wie etwas aussieht und sich verhält, in den
+ * Bausteinen daneben (Kopf, Reiter, Übersicht, Widgets, Dialoge, Einstellungen).
+ */
+const ProjectPage = memo(
+  ({
+    data,
+    groupId,
+    isEditingName,
+    editedGroupName,
+    setEditedGroupName,
+    editedGroupDescription,
+    setEditedGroupDescription,
+    isUpdatingGroupName,
+    isDeletingGroup,
+    joinLinkCopied,
+    copyJoinLink,
+    startEditingName,
+    cancelEditingName,
+    saveGroupName,
+    startEditingDescription,
+    cancelEditingDescription,
+    saveGroupDescription,
+    confirmDeleteGroup,
+    onlineUserIds,
+    feedItems,
+    isLoadingSharedContent,
+    onUnshareContent,
+    onSetShareWrite,
+    refetchSharedContent,
+    currentUserId,
+    currentUserName,
+    onUploadAvatar,
+    onDeleteAvatar,
+    isUploadingAvatar,
+    onAddLink,
+    onUpdateLink,
+    onDeleteLink,
+    isAddingLink,
+    isUpdatingLink,
+    onSuccessMessage,
+    onErrorMessage,
+  }: ProjectPageProps) => {
+    const navigate = useNavigate();
+    const info = data?.groupInfo;
+    const membership = data?.membership;
+    const isAdmin = !!data?.isAdmin;
+    const { members, isLoadingMembers } = useGroupMembers(groupId, { isActive: true });
+
+    // ── Wer man hier ist, was das Projekt anbietet ──────────────────────
+    const memberCount = members?.length ?? 0;
+    const isMember = !!membership;
+    // System-Projekt: alle sind Mitglied, keine Mitgliederinfos, teilen dürfen nur
+    // Instanz-Admins (dort `isAdmin`). Jedes andere Projekt ist ein Team-Projekt —
+    // allein oder mit anderen genutzt, egal welcher `group_type` gespeichert ist.
+    const isSystem = info?.is_system === true;
+    const isTeam = !isSystem;
+    // „Für das Team" lohnt erst, wenn noch jemand drin ist.
+    const hasOthers = memberCount > 1;
+    // Archivierte Projekte bleiben lesbar, nehmen aber nichts Neues an (der Server prüft das auch).
+    const isArchived = !!info?.archived_at;
+    const canShare = (!isSystem || isAdmin) && !isArchived;
+    // Chats gibt es in Projekten, nicht im System-Projekt „Grünerator".
+    const showChats = canShare && !isSystem;
+    // Austausch ausgeschaltet: der Reiter bleibt, solange es Bisheriges zu lesen gibt.
+    const austauschEnabled = info?.austausch_enabled !== false;
+    const hasAustauschTab =
+      isSystem || (austauschEnabled && hasOthers) || hasAustauschContent(feedItems);
+    const taskBoard = useGroupTaskBoard(isSystem ? null : groupId);
+    const hasBoard = !!taskBoard.data?.board;
+    const groupLinks = info?.links ?? [];
+
+    // Beiträge gehören in den Austausch; Rezepte und Notebooks haben je ein
+    // eigenes Widget, „Inhalte" ist der Rest.
+    const recipeItems = useMemo(() => feedItems.filter((i) => i.kind === 'recipe'), [feedItems]);
+    const notebookItems = useMemo(
+      () => feedItems.filter((i) => i.kind === 'notebook'),
+      [feedItems]
+    );
+    const fileItems = useMemo(
+      () =>
+        feedItems.filter((i) => i.kind !== 'post' && i.kind !== 'recipe' && i.kind !== 'notebook'),
+      [feedItems]
+    );
+
+    // ── Projekt-Kontext ─────────────────────────────────────────────────
+    const cloneTemplate = useCloneCanvasTemplate();
+    const handleCloneTemplate = useCallback(
+      (templateId: string) => {
+        if (cloneTemplate.isPending) return;
+        cloneTemplate.mutate(templateId, {
+          onSuccess: ({ newCanvasId }) => {
+            if (newCanvasId) void navigate(`/studio/canvas/${newCanvasId}`);
+          },
+          onError: (err) => {
+            console.error('[ProjectPage] Failed to clone Vorlage:', err);
+          },
+        });
+      },
+      [cloneTemplate, navigate]
+    );
+    // Wer verwalten darf, entscheidet dieselbe Regel wie auf dem Server
+    // (`updateContentPermissions`, `removeGroupContent`): Admin oder wer geteilt hat.
+    const shareActions = useMemo<ShareActions | null>(() => {
+      if (!onUnshareContent || !onSetShareWrite) return null;
+      const canManage = (item: GroupFeedItem) => canManageShare(item, isAdmin, currentUserId);
+      return {
+        canManage,
+        canRemove: canManage,
+        onSetWrite: (item, write) => onSetShareWrite(item.id, write),
+        onRemove: (item) => onUnshareContent(item.id, item.contentType),
+      };
+    }, [isAdmin, currentUserId, onUnshareContent, onSetShareWrite]);
+    const project = useMemo<ProjectContextValue>(
+      () => ({
+        groupId,
+        isAdmin,
+        isMember,
+        isSystem,
+        isArchived,
+        canShare,
+        currentUserId: currentUserId ?? null,
+        currentUserName: currentUserName ?? null,
+        shareActions,
+        onUseTemplate: handleCloneTemplate,
+        onSuccessMessage,
+        onErrorMessage,
+      }),
+      [
+        groupId,
+        isAdmin,
+        isMember,
+        isSystem,
+        isArchived,
+        canShare,
+        currentUserId,
+        currentUserName,
+        shareActions,
+        handleCloneTemplate,
+        onSuccessMessage,
+        onErrorMessage,
+      ]
+    );
+
+    // ── Reiter, Lesestand, Widgets ──────────────────────────────────────
+    const visibleViews = useMemo(
+      () =>
+        visibleProjectViews({
+          showChats,
+          showAustausch: hasAustauschTab,
+          hasContents: fileItems.length > 0 || (canShare && !isSystem),
+          hasBoard,
+          showWidgets: isMember,
+        }),
+      [showChats, hasAustauschTab, fileItems.length, canShare, isSystem, hasBoard, isMember]
+    );
+    const { view, canGo, selectTab, goToTab, settingsSection, openSettings } = useProjectTab(
+      visibleViews,
+      membership?.start_view
+    );
+    const read = useProjectReadState({
+      groupId,
+      isMember,
+      lastSeenAt: membership?.last_seen_at,
+      items: feedItems,
+      currentUserId: currentUserId ?? null,
+      projectName: info?.name ?? 'Projekt',
+      view,
+      onErrorMessage,
+    });
+    const widgets = useProjectWidgetLayout({
+      groupId,
+      available: availableWidgets({
+        isSystem,
+        isTeam,
+        canShare,
+        hasRecipes: recipeItems.length > 0,
+        hasNotebooks: notebookItems.length > 0,
+        hasLinks: !!onUpdateLink && !!onDeleteLink && groupLinks.length > 0,
+      }),
+      savedHidden: membership?.hidden_sidebar_cards,
+      savedOrder: membership?.widget_order,
+      onSuccessMessage,
+      onErrorMessage,
+    });
+
+    // ── Dialoge ─────────────────────────────────────────────────────────
+    const [membersOpen, setMembersOpen] = useState(false);
+    const [deleteOpen, setDeleteOpen] = useState(false);
+    const [leaveOpen, setLeaveOpen] = useState(false);
+    const [visibilityOpen, setVisibilityOpen] = useState(false);
+    const [linkOpen, setLinkOpen] = useState(false);
+    // Neuer Schlüssel je Öffnen: der Einladen-Dialog startet leer.
+    const [invite, setInvite] = useState({ open: false, key: 0 });
+    const openInvite = () => setInvite((prev) => ({ open: true, key: prev.key + 1 }));
+    const [austauschSearchSignal, setAustauschSearchSignal] = useState(0);
+    const addExisting = useAddExisting({
+      groupId,
+      currentUserId: currentUserId ?? null,
+      items: feedItems,
+      writeDocuments: isTeam,
+      refetch: refetchSharedContent,
+    });
+
+    const startEditing = () => {
+      startEditingName();
+      startEditingDescription();
+    };
+    // Aus den Einstellungen heraus: erst der Dialog zu, dann die Aktion.
+    const fromSettings = (action: () => void) => () => {
+      openSettings(null);
+      action();
+    };
+    const canManageTeam = isTeam && isAdmin && !isArchived;
+    // Verlassen ist eine Mitglieder-Aktion: alle außer der Person, die das Projekt
+    // angelegt hat (der Server lehnt das ab — sie muss löschen).
+    const canLeave =
+      isTeam &&
+      !!currentUserId &&
+      !!info?.created_by &&
+      String(info.created_by) !== String(currentUserId);
+    const setArchived = useSetGroupArchived(groupId);
+    const toggleArchived = () => {
+      const next = !isArchived;
+      setArchived.mutate(next, {
+        onSuccess: () =>
+          onSuccessMessage?.(next ? 'Projekt archiviert.' : 'Projekt wiederhergestellt.'),
+        onError: (err: Error) =>
+          onErrorMessage?.(err.message || 'Projekt konnte nicht geändert werden.'),
+      });
+    };
+    const updateInfo = useUpdateGroupInfo(groupId);
+
+    // Dieselben Einträge stehen am Kopf-Knopf und als „+" bei den Inhalten.
+    const addMenuProps = {
+      groupId,
+      ...(isAdmin && onAddLink && { onAddLink: () => setLinkOpen(true) }),
+      onFileAdded: (count: number) => {
+        refetchSharedContent?.();
+        onSuccessMessage?.(count === 1 ? 'Datei hinzugefügt.' : `${count} Dateien hinzugefügt.`);
+      },
+      onTextAdded: () => {
+        refetchSharedContent?.();
+        onSuccessMessage?.('Text hinzugefügt.');
+      },
+      onError: (message: string) => onErrorMessage?.(message),
+    };
+
+    const widgetData: ProjectWidgetData = {
+      recipeItems,
+      notebookItems,
+      fileItems,
+      landesverband: info?.landesverband,
+      addMenuProps,
+      onPickExisting: addExisting.openDialog,
+      links:
+        onUpdateLink && onDeleteLink
+          ? {
+              items: groupLinks,
+              onUpdate: onUpdateLink,
+              onDelete: onDeleteLink,
+              isUpdating: !!isUpdatingLink,
+            }
+          : null,
+      members: members ?? [],
+      onShowMembers: () => setMembersOpen(true),
+    };
+    const widgetMenu = (card: ProjectSidebarCard) =>
+      isMember ? (
+        <ProjectCardMenu
+          card={card}
+          onHide={widgets.hide}
+          onCustomize={() => selectTab('widgets')}
+        />
+      ) : null;
+
+    const onlineMembers =
+      isTeam && !isLoadingMembers
+        ? (members ?? []).filter(
+            (m) => onlineUserIds?.has(m.user_id) || String(m.user_id) === String(currentUserId)
+          )
+        : [];
+    const composer = (chatList: 'none' | 'open') => (
+      <ProjectChatComposer
+        groupId={groupId}
+        chatList={chatList}
+        sharedDefault={info?.chats_shared_default !== false}
+      />
+    );
+
+    return (
+      <ProjectProvider value={project}>
+        {isArchived && (
+          <StatusBanner variant="info" className="mb-md">
+            Dieses Projekt ist archiviert. Chats und Inhalte bleiben lesbar, neue Beiträge, Chats
+            und Freigaben sind nicht möglich.
+            {isAdmin ? ' Über das Menü kannst du es wiederherstellen.' : ''}
+          </StatusBanner>
+        )}
+        <ProjectHeader
+          name={info?.name}
+          description={info?.description}
+          hasAvatar={!!info?.avatar_url}
+          editing={{
+            active: isEditingName,
+            name: editedGroupName,
+            setName: setEditedGroupName,
+            description: editedGroupDescription,
+            setDescription: setEditedGroupDescription,
+            isSaving: isUpdatingGroupName,
+            onSave: () => {
+              saveGroupName();
+              saveGroupDescription();
+            },
+            onCancel: () => {
+              cancelEditingName();
+              cancelEditingDescription();
+            },
+          }}
+          avatar={{
+            onUpload: onUploadAvatar,
+            onDelete: onDeleteAvatar,
+            isUploading: !!isUploadingAvatar,
+          }}
+          onlineMembers={onlineMembers}
+          add={
+            canShare
+              ? {
+                  menuProps: addMenuProps,
+                  open: addExisting.menuOpen,
+                  onOpen: addExisting.openMenu,
+                  onClose: addExisting.close,
+                  content: addExisting.content,
+                }
+              : null
+          }
+          emailLevel={membership?.email_notifications}
+          showEmailMenu={isTeam && hasOthers}
+          menu={{
+            onSearchAustausch: hasAustauschTab
+              ? () => {
+                  selectTab('austausch');
+                  setAustauschSearchSignal((n) => n + 1);
+                }
+              : null,
+            onMembers: isTeam ? () => setMembersOpen(true) : null,
+            memberCount,
+            onInvite: canManageTeam ? openInvite : null,
+            onCopyLink: canManageTeam && data?.joinToken ? copyJoinLink : null,
+            joinLinkCopied,
+            onEdit: isAdmin ? startEditing : null,
+            onSettings: isMember ? () => openSettings('ansicht') : null,
+          }}
+        />
+
+        {isTeam && isAdmin && (
+          <GroupJoinRequestsSection
+            groupId={groupId}
+            isAdmin={isAdmin}
+            onSuccessMessage={onSuccessMessage ?? (() => {})}
+            onErrorMessage={onErrorMessage ?? (() => {})}
+          />
+        )}
+
+        <GroupContentArea
+          groupId={groupId}
+          groupName={info?.name ?? ''}
+          items={feedItems}
+          isLoading={isLoadingSharedContent}
+          isAdmin={isAdmin}
+          hasAustausch={hasAustauschTab}
+          searchSignal={austauschSearchSignal}
+          view={view}
+          onOpenAustausch={() => selectTab('austausch')}
+          tabBar={
+            visibleViews.length > 1 ? (
+              <ProjectTabs
+                tabs={visibleViews}
+                active={view}
+                onSelect={selectTab}
+                newCounts={read.newCounts}
+              />
+            ) : null
+          }
+          pane={
+            view === 'chats' ? (
+              composer('open')
+            ) : view === 'inhalte' ? (
+              <ProjectContentsPane
+                items={fileItems}
+                emptyText="Dateien und Docs, die Chats hier nutzen."
+              />
+            ) : view === 'widgets' ? (
+              <ProjectWidgetsPane
+                visible={widgets.visibleCards}
+                hidden={widgets.hiddenCards}
+                onChange={widgets.save}
+                onReset={widgets.reset}
+              />
+            ) : view === 'aufgaben' ? (
+              <ProjectBoardTasksCard
+                groupId={groupId}
+                canLink={isAdmin && !isArchived}
+                onErrorMessage={onErrorMessage}
+              />
+            ) : (
+              <ProjectOverviewPane
+                composer={showChats ? composer('none') : null}
+                newCard={
+                  read.visitSince && read.news.latest.length > 0 ? (
+                    <ProjectNewCard
+                      label={read.newLabel}
+                      lastSeenAt={read.visitSince}
+                      news={read.news}
+                      read={read.allRead}
+                      canGo={canGo}
+                      onGo={goToTab}
+                      onReadAll={read.markAllRead}
+                      onSummarize={showChats ? read.summarizeNews : null}
+                    />
+                  ) : null
+                }
+                items={feedItems}
+                canGo={canGo}
+                onGo={goToTab}
+                renderPost={(item, onCollapse) => (
+                  <GroupFeedCard
+                    item={item}
+                    groupId={groupId}
+                    isAdmin={isAdmin}
+                    canComment
+                    currentUserId={currentUserId ?? null}
+                    currentUserName={currentUserName ?? null}
+                    onUseTemplate={handleCloneTemplate}
+                    isCloning={false}
+                    actions={shareActions}
+                    onCollapse={onCollapse}
+                  />
+                )}
+              />
+            )
+          }
+          isSystem={isSystem}
+          currentUserId={currentUserId ?? null}
+          currentUserName={currentUserName ?? null}
+          members={members ?? []}
+          onPickExisting={canShare ? addExisting.openForComposer : null}
+          actions={shareActions}
+          onUseTemplate={handleCloneTemplate}
+          cloningId={cloneTemplate.isPending ? (cloneTemplate.variables ?? null) : null}
+          sidebar={({ onDiscuss }) => (
+            <ProjectWidgetList
+              cards={widgets.visibleCards}
+              hiddenCount={widgets.hiddenCards.length}
+              onCustomize={isMember ? () => selectTab('widgets') : null}
+              render={(card) => (
+                <ProjectWidget
+                  card={card}
+                  data={widgetData}
+                  menu={widgetMenu(card)}
+                  onDiscuss={onDiscuss}
+                />
+              )}
+            />
+          )}
+        />
+
+        {addExisting.overlays}
+        {linkOpen && onAddLink && (
+          <AddLinkDialog
+            onClose={() => setLinkOpen(false)}
+            onAddLink={onAddLink}
+            isAddingLink={isAddingLink}
+          />
+        )}
+        {isTeam && isAdmin && (
+          <GroupVisibilityDialog
+            groupId={groupId}
+            isOpen={visibilityOpen}
+            onClose={() => setVisibilityOpen(false)}
+            currentIsPublic={info?.is_public ?? false}
+            currentAudience={(info?.audience as GroupAudience) ?? 'all'}
+            onSuccessMessage={onSuccessMessage ?? (() => {})}
+            onErrorMessage={onErrorMessage ?? (() => {})}
+          />
+        )}
+        {isTeam && (
+          <InviteDialog
+            key={invite.key}
+            open={invite.open}
+            onOpenChange={(open) => setInvite((prev) => ({ ...prev, open }))}
+            joinToken={data?.joinToken}
+            joinLinkCopied={joinLinkCopied}
+            onCopyJoinLink={copyJoinLink}
+          />
+        )}
+        <DeleteProjectDialog
+          open={deleteOpen}
+          onOpenChange={setDeleteOpen}
+          projectName={info?.name}
+          hasOthers={hasOthers}
+          isDeleting={isDeletingGroup}
+          onConfirm={confirmDeleteGroup}
+        />
+        <LeaveProjectDialog open={leaveOpen} onOpenChange={setLeaveOpen} />
+        <MembersDialog
+          open={membersOpen}
+          onOpenChange={setMembersOpen}
+          memberCount={memberCount}
+          createdBy={info?.created_by}
+          onlineUserIds={onlineUserIds}
+        />
+
+        {isMember && (
+          <ProjectSettingsDialog
+            open={settingsSection !== null}
+            section={settingsSection ?? 'ansicht'}
+            onSection={(section) => openSettings(section)}
+            onOpenChange={(open) => !open && openSettings(null)}
+            groupId={groupId}
+            isAdmin={isAdmin}
+            isSystem={isSystem}
+            isArchived={isArchived}
+            emailLevel={membership?.email_notifications}
+            showEmail={isTeam && hasOthers}
+            startView={membership?.start_view}
+            views={visibleViews}
+            onOpenWidgets={fromSettings(() => selectTab('widgets'))}
+            collab={{
+              chats_shared_default: info?.chats_shared_default !== false,
+              share_policy: info?.share_policy ?? 'members',
+              share_write_default: info?.share_write_default !== false,
+              austausch_enabled: austauschEnabled,
+            }}
+            general={
+              <>
+                <div className="border-t border-grey-200 py-[11px] dark:border-grey-700">
+                  <ProjectLandesverbandSelect
+                    groupId={groupId}
+                    audience={info?.audience}
+                    current={info?.landesverband}
+                    {...(onSuccessMessage && { onSuccessMessage })}
+                    {...(onErrorMessage && { onErrorMessage })}
+                  />
+                </div>
+                {!isSystem && (
+                  <div className="border-t border-grey-200 py-[11px] dark:border-grey-700">
+                    <ProjectRecipesExclusiveSwitch
+                      groupId={groupId}
+                      checked={info?.recipes_exclusive === true}
+                      {...(onSuccessMessage && { onSuccessMessage })}
+                      {...(onErrorMessage && { onErrorMessage })}
+                    />
+                  </div>
+                )}
+                {!isSystem && (
+                  <div className="flex flex-col gap-xs border-t border-grey-200 py-[11px] dark:border-grey-700">
+                    <span className="text-[15px] font-bold">Farbe der Kachel</span>
+                    <GroupColorPicker
+                      value={info?.color}
+                      disabled={updateInfo.isPending}
+                      onChange={(color) =>
+                        updateInfo.mutate(
+                          { color },
+                          {
+                            onError: (err: Error) =>
+                              onErrorMessage?.(
+                                err.message || 'Farbe konnte nicht gespeichert werden.'
+                              ),
+                          }
+                        )
+                      }
+                    />
+                  </div>
+                )}
+              </>
+            }
+            onEdit={fromSettings(startEditing)}
+            onInvite={canManageTeam ? fromSettings(openInvite) : null}
+            onCopyLink={canManageTeam && data?.joinToken ? copyJoinLink : null}
+            joinLinkCopied={joinLinkCopied}
+            onVisibility={isTeam && isAdmin ? fromSettings(() => setVisibilityOpen(true)) : null}
+            isPublic={!!info?.is_public}
+            onArchive={isAdmin && !isSystem ? toggleArchived : null}
+            onDelete={isAdmin && !isSystem ? fromSettings(() => setDeleteOpen(true)) : null}
+            onLeave={canLeave ? fromSettings(() => setLeaveOpen(true)) : null}
+            onSuccessMessage={onSuccessMessage}
+            onErrorMessage={onErrorMessage}
+          />
+        )}
+      </ProjectProvider>
+    );
+  }
+);
+
+ProjectPage.displayName = 'ProjectPage';
+
+export default ProjectPage;
