@@ -1,4 +1,8 @@
-import { type VideoAiProjectDto, videoAiProjectDtoSchema } from '@gruenerator/contracts';
+import {
+  type VideoAiHookTitleVariant,
+  type VideoAiProjectDto,
+  videoAiProjectDtoSchema,
+} from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
@@ -152,5 +156,62 @@ describe('KiSchnittProjectPage', () => {
     // The preview iframe points at the separate editor app, which jsdom does not load;
     // axe would try to message into it ("Respondable target must be a frame").
     expect(await axe(container, { iframes: false })).toHaveNoViolations();
+  });
+
+  describe('hook title picker', () => {
+    const variants: VideoAiHookTitleVariant[] = [
+      { art: 'widerspruch', text: 'Der Radweg ist kein Luxus' },
+      { art: 'ergebnis', text: '300 Meter neuer Radweg' },
+      { art: 'frage', text: 'Wer sperrt hier eigentlich?' },
+    ];
+    const withHook = (hookTitleVariants: VideoAiHookTitleVariant[] | null) => ({
+      ...ready,
+      edl: {
+        ...ready.edl!,
+        overlays: [
+          {
+            kind: 'titel' as const,
+            preset: 'hook' as const,
+            text: '300 Meter neuer Radweg',
+            atUnit: 'c1.s5',
+            durationSeconds: 3,
+          },
+        ],
+        hookTitleVariants,
+      },
+    });
+
+    it('shows no section without variants', async () => {
+      serve(withHook(null));
+      render('/studio/ki-schnitt/ready1');
+      await screen.findByRole('heading', { level: 2, name: 'Rausgeschnitten' });
+      expect(screen.queryByText('Hook-Titel')).not.toBeInTheDocument();
+    });
+
+    it('checks the variant matching the overlay and sends set_hook_title on click', async () => {
+      serve(withHook(variants));
+      const bodies: unknown[] = [];
+      server.use(
+        http.post('http://localhost/api/video-ai/projects/:id/ops', async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json(videoAiProjectDtoSchema.parse(withHook(variants)));
+        })
+      );
+      const { container, user } = render('/studio/ki-schnitt/ready1');
+      const radios = await screen.findAllByRole('radio');
+      expect(radios).toHaveLength(3);
+      expect(screen.getByRole('radio', { name: /300 Meter neuer Radweg/ })).toBeChecked();
+      expect(screen.getByText('Widerspruch')).toBeInTheDocument();
+      expect(await axe(container, { iframes: false })).toHaveNoViolations();
+      await user.click(screen.getByRole('radio', { name: /Wer sperrt hier eigentlich/ }));
+      await waitFor(() =>
+        expect(bodies).toEqual([
+          {
+            baseVersion: 2,
+            ops: [{ kind: 'set_hook_title', text: 'Wer sperrt hier eigentlich?' }],
+          },
+        ])
+      );
+    });
   });
 });
