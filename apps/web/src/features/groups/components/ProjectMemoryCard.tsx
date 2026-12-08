@@ -8,8 +8,10 @@ import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { Button, toast } from '@gruenerator/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, RefreshCw } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { PiBrain } from 'react-icons/pi';
+import { type ReactNode, useMemo, useState } from 'react';
+import { PiBrain, PiPlus } from 'react-icons/pi';
+
+import { ProjectCardHeader } from './ProjectCardHeader';
 
 import SegmentedControl from '@/features/settings/components/SegmentedControl';
 import {
@@ -25,6 +27,8 @@ import { useAuthStore } from '@/stores/authStore';
 
 interface ProjectMemoryCardProps {
   groupId: string;
+  /** Platz für das „⋮“-Menü im Kartenkopf. */
+  headerMenu?: ReactNode;
 }
 
 /**
@@ -34,7 +38,7 @@ interface ProjectMemoryCardProps {
  * (in einem Team-Chat in den Turns, die die Person selbst abschickt).
  * Dieselbe Liste wie in den Einstellungen, hier auf das Projekt gefiltert.
  */
-export function ProjectMemoryCard({ groupId }: ProjectMemoryCardProps) {
+export function ProjectMemoryCard({ groupId, headerMenu }: ProjectMemoryCardProps) {
   const userId = useAuthStore((s) => s.user?.id);
   const queryClient = useQueryClient();
   const queryKey = memoriesQueryKey(userId);
@@ -77,21 +81,26 @@ export function ProjectMemoryCard({ groupId }: ProjectMemoryCardProps) {
       aria-labelledby="projekt-gedaechtnis-titel"
       className="flex flex-col gap-xs rounded-[20px] bg-card px-md py-sm shadow-sm"
     >
-      <div className="flex items-center gap-sm">
-        <PiBrain aria-hidden className="size-5 shrink-0 text-primary-600 dark:text-primary-400" />
-        <h2 id="projekt-gedaechtnis-titel" className="m-0 min-w-0 flex-1 text-[15px] font-semibold">
-          Gedächtnis
-        </h2>
-        <button
-          type="button"
-          aria-expanded={showAddForm}
-          onClick={() => setShowAddForm(!showAddForm)}
-          disabled={full}
-          className="inline-flex shrink-0 cursor-pointer items-center rounded-md border-none bg-transparent px-2 py-1 font-[inherit] text-sm font-medium text-primary-600 hover:bg-muted disabled:cursor-default disabled:opacity-60 dark:text-primary-400"
-        >
-          Hinzufügen
-        </button>
-      </div>
+      <ProjectCardHeader
+        icon={PiBrain}
+        title="Gedächtnis"
+        titleId="projekt-gedaechtnis-titel"
+        menu={headerMenu}
+        actions={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="rounded-full"
+            aria-label="Erinnerung hinzufügen"
+            title="Erinnerung hinzufügen"
+            aria-expanded={showAddForm}
+            onClick={() => setShowAddForm(!showAddForm)}
+            disabled={full}
+          >
+            <PiPlus aria-hidden />
+          </Button>
+        }
+      />
       <p className="m-0 text-sm text-muted-foreground">
         Nur für dich und nur in Chats dieses Projekts.
       </p>

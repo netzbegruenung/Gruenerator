@@ -10,8 +10,10 @@ import {
   DialogTitle,
   Textarea,
 } from '@gruenerator/ui';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { PiSlidersHorizontal } from 'react-icons/pi';
+
+import { ProjectCardHeader } from './ProjectCardHeader';
 
 /** Bis zu dieser Länge stehen die Anweisungen ganz da, darüber gekürzt (ganz im Dialog). */
 const PREVIEW_MAX_CHARS = 300;
@@ -25,6 +27,8 @@ interface ProjectInstructionsCardProps {
   isAdmin: boolean;
   onSuccessMessage?: (msg: string) => void;
   onErrorMessage?: (msg: string) => void;
+  /** Platz für das „⋮“-Menü im Kartenkopf. */
+  headerMenu?: ReactNode;
 }
 
 /**
@@ -37,6 +41,7 @@ export function ProjectInstructionsCard({
   isAdmin,
   onSuccessMessage,
   onErrorMessage,
+  headerMenu,
 }: ProjectInstructionsCardProps) {
   const { data: instructions = '' } = useGroupInstructions(groupId);
   const save = useSetGroupInstructions(groupId);
@@ -67,27 +72,21 @@ export function ProjectInstructionsCard({
         aria-labelledby="projekt-anweisungen-titel"
         className="flex flex-col gap-xs rounded-[20px] bg-card px-md py-sm shadow-sm"
       >
-        {/* Kopfzeile wie bei „Geplant“: die Aktion steht neben der Überschrift,
-            der Text darunter hat die ganze Breite. */}
-        <div className="flex items-center gap-sm">
-          <PiSlidersHorizontal
-            aria-hidden
-            className="size-5 shrink-0 text-primary-600 dark:text-primary-400"
-          />
-          <h2
-            id="projekt-anweisungen-titel"
-            className="m-0 min-w-0 flex-1 text-[15px] font-semibold"
-          >
-            Anweisungen
-          </h2>
-          <button
-            type="button"
-            onClick={openDialog}
-            className="inline-flex shrink-0 cursor-pointer items-center rounded-md border-none bg-transparent px-2 py-1 font-[inherit] text-sm font-medium text-primary-600 hover:bg-muted dark:text-primary-400"
-          >
-            {isAdmin ? 'Anpassen' : 'Ansehen'}
-          </button>
-        </div>
+        <ProjectCardHeader
+          icon={PiSlidersHorizontal}
+          title="Anweisungen"
+          titleId="projekt-anweisungen-titel"
+          menu={headerMenu}
+          actions={
+            <button
+              type="button"
+              onClick={openDialog}
+              className="inline-flex shrink-0 cursor-pointer items-center rounded-md border-none bg-transparent px-2 py-1 font-[inherit] text-sm font-medium text-primary-600 hover:bg-muted dark:text-primary-400"
+            >
+              {isAdmin ? 'Anpassen' : 'Ansehen'}
+            </button>
+          }
+        />
         {/* Kurze Anweisungen ganz, lange gekürzt: man soll lesen können, was gilt. */}
         <p className="m-0 whitespace-pre-line break-words text-sm text-muted-foreground">
           {instructions ? preview(instructions) : 'Ton, Zielgruppe oder Schwerpunkt festlegen'}

@@ -5,10 +5,12 @@ import {
   landesverbandTitle,
 } from '@gruenerator/shared/agents';
 import { type GroupFeedItem } from '@gruenerator/shared/groups';
-import { lazy, Suspense, useState } from 'react';
+import { Button } from '@gruenerator/ui';
+import { lazy, Suspense, type ReactNode, useState } from 'react';
 import { PiNotebook, PiPlus } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
+import { ProjectCardHeader } from './ProjectCardHeader';
 import { KnowledgeRow } from './ProjectKnowledgeList';
 import { type ShareActions } from './shareActions';
 
@@ -35,6 +37,8 @@ interface ProjectRecipesCardProps {
   onDiscuss: ((item: GroupFeedItem) => void) | null;
   /** Der Landesverband des Projekts: seine Rezepte gelten hier von selbst. */
   landesverband?: LandesverbandId | null | undefined;
+  /** Platz für das „⋮“-Menü im Kartenkopf. */
+  headerMenu?: ReactNode;
 }
 
 /**
@@ -50,6 +54,7 @@ export function ProjectRecipesCard({
   actions,
   onDiscuss,
   landesverband,
+  headerMenu,
 }: ProjectRecipesCardProps) {
   const [dialog, setDialog] = useState<RecipeDialogState | null>(null);
   const userId = useAuthStore((st) => st.user?.id ?? null);
@@ -68,25 +73,26 @@ export function ProjectRecipesCard({
       aria-labelledby="projekt-rezepte-titel"
       className="flex flex-col gap-xs rounded-[20px] bg-card px-md py-sm shadow-sm"
     >
-      <div className="flex items-center gap-sm">
-        <PiNotebook
-          aria-hidden
-          className="size-5 shrink-0 text-primary-600 dark:text-primary-400"
-        />
-        <h2 id="projekt-rezepte-titel" className="m-0 min-w-0 flex-1 text-[15px] font-semibold">
-          Rezepte
-        </h2>
-        {canAdd && (
-          <button
-            type="button"
-            onClick={() => setDialog({ kind: 'create' })}
-            className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-primary-600 dark:text-primary-400 hover:bg-muted"
-          >
-            <PiPlus aria-hidden className="size-4" />
-            Rezept
-          </button>
-        )}
-      </div>
+      <ProjectCardHeader
+        icon={PiNotebook}
+        title="Rezepte"
+        titleId="projekt-rezepte-titel"
+        menu={headerMenu}
+        actions={
+          canAdd && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="rounded-full"
+              aria-label="Rezept hinzufügen"
+              title="Rezept hinzufügen"
+              onClick={() => setDialog({ kind: 'create' })}
+            >
+              <PiPlus aria-hidden />
+            </Button>
+          )
+        }
+      />
       {items.length === 0 ? (
         lvRecipes.length === 0 && (
           <p className="m-0 text-sm text-muted-foreground">

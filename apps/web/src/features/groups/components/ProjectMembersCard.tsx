@@ -1,26 +1,37 @@
 import { personInitials, type GroupMember } from '@gruenerator/shared/groups';
+import { type ReactNode } from 'react';
+import { PiUsers } from 'react-icons/pi';
+
+import { ProjectCardHeader } from './ProjectCardHeader';
 
 const MEMBER_PREVIEW = 4;
 
 interface ProjectMembersCardProps {
   members: GroupMember[];
   onShowMembers: () => void;
+  /** Platz für das „⋮“-Menü im Kartenkopf. */
+  headerMenu?: ReactNode;
 }
 
 /** Nur für Gruppen mit mehr als einer Person — allein wäre die Karte Rauschen. */
-export function ProjectMembersCard({ members, onShowMembers }: ProjectMembersCardProps) {
+export function ProjectMembersCard({
+  members,
+  onShowMembers,
+  headerMenu,
+}: ProjectMembersCardProps) {
   if (members.length < 2) return null;
   return (
     <section
       aria-labelledby="projekt-mitglieder-titel"
-      className="flex flex-col gap-sm rounded-[20px] bg-card p-md shadow-sm"
+      className="flex flex-col gap-sm rounded-[20px] bg-card px-md py-sm shadow-sm"
     >
-      <div className="flex items-baseline justify-between">
-        <h2 id="projekt-mitglieder-titel" className="m-0 text-[17px] font-semibold">
-          Mitglieder
-        </h2>
-        <span className="text-sm text-muted-foreground">{members.length}</span>
-      </div>
+      <ProjectCardHeader
+        icon={PiUsers}
+        title="Mitglieder"
+        titleId="projekt-mitglieder-titel"
+        count={members.length}
+        menu={headerMenu}
+      />
       <ul className="m-0 flex list-none flex-col gap-sm p-0">
         {members.slice(0, MEMBER_PREVIEW).map((m) => {
           const name = m.display_name || m.first_name || 'Mitglied';
