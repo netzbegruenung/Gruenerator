@@ -121,6 +121,7 @@ async function harness(overrides: Partial<RenderWorkerDeps> = {}): Promise<Harne
     createVideoShare: vi.fn(async () => ({ shareToken: 'video-token' })),
     createImageShare: vi.fn(async () => ({ shareToken: 'cover-token' })),
     notify: vi.fn(async () => undefined),
+    deleteShare: vi.fn(async () => undefined),
     postTexts: vi.fn(async () => ({
       instagram: 'i',
       tiktok: 't',
@@ -139,7 +140,8 @@ async function harness(overrides: Partial<RenderWorkerDeps> = {}): Promise<Harne
         return [{ id: RENDER.id }] as T[];
       },
     },
-    loadProject: async () => (trashed ? null : PROJECT),
+    loadProject: async (_id: string, userId: string) =>
+      trashed || userId !== PROJECT.user_id ? null : PROJECT,
     loadMedia: async () => [],
     mediaFile: async () => '/original/m-1.mp4',
     proxyFile: () => '/proxy/c1.mp4',
@@ -151,6 +153,7 @@ async function harness(overrides: Partial<RenderWorkerDeps> = {}): Promise<Harne
     createVideoShare: calls.createVideoShare,
     createImageShare: calls.createImageShare,
     notify: calls.notify,
+    deleteShare: calls.deleteShare,
     tmpRoot,
     ...overrides,
   } as unknown as RenderWorkerDeps;
@@ -232,6 +235,71 @@ describe('drainVideoAiRenders', () => {
     expect(h.calls.createVideoShare).not.toHaveBeenCalled();
     expect(h.calls.notify).toHaveBeenCalledWith(RENDER, PROJECT, 'failed');
     expect(await fs.readdir(h.tmpRoot)).toEqual([]);
+  });
+
+  it('removes both new shares when the render was cancelled at the very end', async () => {
+    const base = await make();
+    const h = await make({
+      db: {
+        query: async <T>(text: string, params?: unknown[]) => {
+          if (text.includes("SET status = 'ready'")) return [] as T[];
+          return base.deps.db.query<T>(text, params);
+        },
+      },
+    });
+    await drainVideoAiRenders(h.deps);
+    expect(h.calls.deleteShare).toHaveBeenCalledTimes(2);
+    expect(h.calls.deleteShare.mock.calls.map((c) => c[1]).sort()).toEqual([
+      'cover-token',
+      'video-token',
+    ]);
+    expect(h.calls.notify).not.toHaveBeenCalled();
+  });
+
+  it('turns a timeline that does not compile into a German user error', async () => {
+    const broken = {
+      ...PROJECT,
+      versions: [
+        {
+          ...version,
+          edl: { ...edl, segments: [{ unitId: 'c9.s99', framing: null, zoom: 'normal' as const }] },
+        },
+      ],
+    } as unknown as ProjectRow;
+    const h = await make({ loadProject: async () => broken });
+    await drainVideoAiRenders(h.deps);
+    const fail = h.sql.find(
+      (q) => q.sql !== GIVE_UP_SQL && q.sql.includes("SET status = 'failed'")
+    );
+    expect(String(fail?.params?.[1])).toContain('lässt sich nicht mehr rendern');
+    expect(h.calls.runFfmpeg).not.toHaveBeenCalled();
+  });
+
+  it('takes the sound of a clip rendered from the original from the working copy', async () => {
+    const zoomed = {
+      ...PROJECT,
+      versions: [
+        {
+          ...version,
+          edl: { ...edl, segments: edl.segments.map((s) => ({ ...s, zoom: 'nah' as const })) },
+        },
+      ],
+    } as unknown as ProjectRow;
+    const h = await make({ loadProject: async () => zoomed });
+    await drainVideoAiRenders(h.deps);
+    const args = h.calls.runFfmpeg.mock.calls[0][0] as string[];
+    expect(args).toContain('/original/m-1.mp4');
+    const inputs = args.flatMap((a, i) => (args[i - 1] === '-i' ? [a] : []));
+    const pieces = inputs.filter((f) => f === '/original/m-1.mp4').length;
+    expect(inputs.filter((f) => f === '/proxy/c1.mp4')).toHaveLength(pieces);
+    expect(args[args.indexOf('-filter_complex') + 1]).toContain(`[${inputs.length - 1}:a]`);
+  });
+
+  it('keeps the working copy for both picture and sound when its window is big enough', async () => {
+    const h = await make();
+    await drainVideoAiRenders(h.deps);
+    const args = h.calls.runFfmpeg.mock.calls[0][0] as string[];
+    expect(args).not.toContain('/original/m-1.mp4');
   });
 
   it('reports a timeout in its own words', async () => {
