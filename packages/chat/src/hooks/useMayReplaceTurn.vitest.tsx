@@ -51,6 +51,15 @@ describe('mayReplaceTurn', () => {
     expect(mayReplaceTurn([user('u', undefined), assistant('a')], 'u', 'anna')).toBe(true);
     expect(mayReplaceTurn([user('u', undefined), assistant('a')], 'a', 'anna')).toBe(true);
   });
+
+  it('never regenerates an assistant message that answers no turn (greeting, proactive Friend message)', () => {
+    const t = [assistant('greet'), user('u1'), assistant('a1'), assistant('proactive')];
+    expect(mayReplaceTurn(t, 'greet', 'anna')).toBe(false);
+    expect(mayReplaceTurn(t, 'proactive', 'anna')).toBe(false);
+    expect(mayReplaceTurn(t, 'proactive', 'anna', true)).toBe(false);
+    expect(mayReplaceTurn(t, 'proactive', null)).toBe(false);
+    expect(mayReplaceTurn(t, 'a1', 'anna')).toBe(true);
+  });
 });
 
 describe('useMayReplaceTurn', () => {
