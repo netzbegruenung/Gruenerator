@@ -51,6 +51,7 @@ import type {
   GroupColor,
   GroupEmailNotifications,
   GroupLinkBody,
+  GroupSharePolicy,
   LandesverbandId,
 } from '@gruenerator/contracts';
 import type { Request } from 'express';
@@ -323,7 +324,8 @@ export const coreRoutes = {
                 gm.last_seen_at, gm.hidden_sidebar_cards, gm.start_view,
                 g.id, g.name, g.description, g.created_at, g.created_by, g.join_token,
                 g.settings, g.avatar_url, g.links, g.is_public, g.audience, g.slug_suffix,
-                g.group_type, g.is_system, g.landesverband, g.recipes_exclusive, g.archived_at, g.color
+                g.group_type, g.is_system, g.landesverband, g.recipes_exclusive, g.archived_at, g.color,
+                g.chats_shared_default, g.share_policy, g.share_write_default, g.austausch_enabled
            FROM group_memberships gm
            JOIN groups g ON g.id = gm.group_id
           WHERE gm.group_id = $1 AND gm.user_id = $2 AND g.deleted_at IS NULL`,
@@ -354,6 +356,10 @@ export const coreRoutes = {
         recipes_exclusive: boolean | null;
         archived_at: string | Date | null;
         color: GroupColor | null;
+        chats_shared_default: boolean | null;
+        share_policy: GroupSharePolicy | null;
+        share_write_default: boolean | null;
+        austausch_enabled: boolean | null;
       } | null;
 
       if (!row) {
@@ -391,6 +397,10 @@ export const coreRoutes = {
             recipes_exclusive: row.recipes_exclusive ?? false,
             archived_at: toIsoOrNull(row.archived_at),
             color: row.color ?? null,
+            chats_shared_default: row.chats_shared_default ?? true,
+            share_policy: row.share_policy ?? 'members',
+            share_write_default: row.share_write_default ?? true,
+            austausch_enabled: row.austausch_enabled ?? true,
           },
           membership: {
             role: row.role,
@@ -416,6 +426,7 @@ export const coreRoutes = {
   updateInfo: s.route(groupsContract.updateInfo, async (args) => {
     const { groupId } = args.params;
     const { name, description, settings, landesverband, recipesExclusive, color } = args.body;
+    const { chatsSharedDefault, sharePolicy, shareWriteDefault, austauschEnabled } = args.body;
     try {
       const userId = getUserId(args.req);
       const outcome = await updateGroupInfo(groupId, userId, {
@@ -425,6 +436,10 @@ export const coreRoutes = {
         ...(landesverband !== undefined ? { landesverband } : {}),
         ...(recipesExclusive !== undefined ? { recipesExclusive } : {}),
         ...(color !== undefined ? { color } : {}),
+        ...(chatsSharedDefault !== undefined ? { chatsSharedDefault } : {}),
+        ...(sharePolicy !== undefined ? { sharePolicy } : {}),
+        ...(shareWriteDefault !== undefined ? { shareWriteDefault } : {}),
+        ...(austauschEnabled !== undefined ? { austauschEnabled } : {}),
       });
       switch (outcome.status) {
         case 200:

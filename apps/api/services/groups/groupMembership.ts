@@ -12,6 +12,9 @@
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { isInstanceAdmin } from '../../utils/adminAuthz.js';
 
+/** Shown when a non-admin shares or posts in a project with `share_policy = 'admins'`. */
+export const SHARE_ADMINS_ONLY_MESSAGE = 'In diesem Projekt teilen nur Admins.';
+
 /** Shown whenever a write hits an archived project. */
 export const ARCHIVED_PROJECT_READ_ONLY =
   'Dieses Projekt ist archiviert und nur noch lesbar. Stelle es wieder her, um etwas hinzuzufügen.';
@@ -24,6 +27,8 @@ export interface MembershipCheckResult {
   isSystem: boolean;
   /** Archived by an admin: readable, but no new content goes in. */
   isArchived: boolean;
+  /** `share_policy = 'admins'`: only admins put content into the project. */
+  sharePolicyAdmins: boolean;
 }
 
 /**
@@ -42,7 +47,7 @@ export async function getPostgresAndCheckMembership(
   await postgres.ensureInitialized();
 
   const row = (await postgres.queryOne(
-    `SELECT gm.role, g.created_by, g.is_system, g.archived_at
+    `SELECT gm.role, g.created_by, g.is_system, g.archived_at, g.share_policy
      FROM group_memberships gm JOIN groups g ON g.id = gm.group_id
      WHERE gm.group_id = $1 AND gm.user_id = $2 AND g.deleted_at IS NULL`,
     [groupId, userId],
@@ -52,6 +57,7 @@ export async function getPostgresAndCheckMembership(
     created_by: string | null;
     is_system: boolean | null;
     archived_at: string | Date | null;
+    share_policy?: 'members' | 'admins' | null;
   } | null;
 
   if (!row) {
@@ -73,6 +79,7 @@ export async function getPostgresAndCheckMembership(
     isAdmin,
     isSystem,
     isArchived: row.archived_at != null,
+    sharePolicyAdmins: row.share_policy === 'admins',
   };
 }
 
@@ -91,6 +98,7 @@ export async function assertCanShareToGroup(
     throw new Error('Keine Berechtigung für diese Aktion.');
   }
   if (result.isArchived) throw new Error(ARCHIVED_PROJECT_READ_ONLY);
+  if (result.sharePolicyAdmins && !result.isAdmin) throw new Error(SHARE_ADMINS_ONLY_MESSAGE);
   return result;
 }
 

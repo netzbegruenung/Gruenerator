@@ -206,6 +206,10 @@ export const groupSummarySchema = z.object({
 });
 export type GroupSummaryDto = z.infer<typeof groupSummarySchema>;
 
+// Who may share content and write posts in a project (admins always may).
+export const groupSharePolicySchema = z.enum(['members', 'admins']);
+export type GroupSharePolicy = z.infer<typeof groupSharePolicySchema>;
+
 export const groupDetailSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -229,6 +233,11 @@ export const groupDetailSchema = z.object({
   recipes_exclusive: z.boolean().nullish(),
   archived_at: z.string().nullish(),
   color: groupColorSchema.nullish(),
+  // Project-wide collaboration settings; defaults keep payloads of older servers parseable.
+  chats_shared_default: z.boolean().default(true),
+  share_policy: groupSharePolicySchema.default('members'),
+  share_write_default: z.boolean().default(true),
+  austausch_enabled: z.boolean().default(true),
 });
 export type GroupDetailDto = z.infer<typeof groupDetailSchema>;
 
@@ -308,6 +317,11 @@ export const updateGroupInfoBodySchema = z.object({
   recipesExclusive: z.boolean().optional(),
   // null clears the colour (back to the default); absent leaves it alone.
   color: groupColorSchema.nullish(),
+  // Project-wide collaboration settings; absent leaves each alone.
+  chatsSharedDefault: z.boolean().optional(),
+  sharePolicy: groupSharePolicySchema.optional(),
+  shareWriteDefault: z.boolean().optional(),
+  austauschEnabled: z.boolean().optional(),
 });
 export type UpdateGroupInfoBody = z.infer<typeof updateGroupInfoBodySchema>;
 

@@ -239,7 +239,11 @@ CREATE TABLE IF NOT EXISTS groups (
     slug_suffix TEXT,
     is_system BOOLEAN NOT NULL DEFAULT FALSE,
     archived_at TIMESTAMPTZ,
-    color TEXT
+    color TEXT,
+    chats_shared_default BOOLEAN NOT NULL DEFAULT TRUE,
+    share_policy TEXT NOT NULL DEFAULT 'members' CHECK (share_policy IN ('members', 'admins')),
+    share_write_default BOOLEAN NOT NULL DEFAULT TRUE,
+    austausch_enabled BOOLEAN NOT NULL DEFAULT TRUE
 );
 
 -- Stable 6-char tail for Notion-style group URLs (`/gruppen/<name>-<suffix>`).
