@@ -94,7 +94,6 @@ export const videoAiContract = c.router(
         404: videoAiErrorSchema,
         409: videoAiErrorSchema,
         429: videoAiErrorSchema,
-        501: videoAiErrorSchema,
         503: videoAiErrorSchema,
       },
       summary: 'Cut a highlight proposal into a KI-Schnitt project',

@@ -16,6 +16,7 @@ import { getSharedMediaService } from '../../services/sharedMediaService.js';
 import { probeVideoMetadata } from '../../services/subtitler/videoMetadata.js';
 import { getTreeBudget } from '../../services/trees/index.js';
 import { completeBrief, reserveVideoAiTrees } from '../../services/videoAi/defaults.js';
+import { cutHighlight } from '../../services/videoAi/highlights/cutHighlight.js';
 import { checkMaterial } from '../../services/videoAi/material.js';
 import { applyDirectOps, reviseProject } from '../../services/videoAi/projectEditing.js';
 import {
@@ -154,11 +155,15 @@ export const videoAiContractRouter = s.router(videoAiContract, {
       : NOT_FOUND;
   },
 
-  // Real implementation: Plan 5, task 5.
-  cutHighlight: async () => ({
-    status: 501 as const,
-    body: { error: 'Highlights schneiden ist noch nicht verfügbar.' },
-  }),
+  cutHighlight: async ({ req, params }) => {
+    const result = await cutHighlight(getUser(req).id, params.id, params.highlightId);
+    return result.ok
+      ? {
+          status: 200 as const,
+          body: { projectId: result.projectId, slugSuffix: result.slugSuffix },
+        }
+      : { status: result.status, body: { error: result.error } };
+  },
 
   applyOps: async ({ req, params, body }) => {
     const result = await applyDirectOps(params.id, getUser(req).id, body);
