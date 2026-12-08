@@ -12,6 +12,8 @@ vi.mock('../../../database/services/PostgresService.js', () => ({
   }),
 }));
 vi.mock('sharp', () => ({ default: () => ({}) }));
+const bridgeConfirmedAltToCanvas = vi.hoisted(() => vi.fn());
+vi.mock('./sharepicAltBridge.js', () => ({ bridgeConfirmedAltToCanvas }));
 
 import {
   applyCreatorQuickEdit,
@@ -102,9 +104,9 @@ describe('saveReviewedCreatorSpec', () => {
 describe('saveConfirmedAltText (#6269)', () => {
   it('keeps the confirmed text on the persisted variant, per version and slide', async () => {
     rows({ ...VARIANT, confirmedAlts: { '0:0': 'Alt' } });
-    expect(await saveConfirmedAltText('t1', 'v1', { version: 2, slide: 1, text: 'Neu' })).toBe(
-      'saved'
-    );
+    expect(
+      await saveConfirmedAltText('t1', 'v1', { version: 2, slide: 1, text: 'Neu' }, 'u1')
+    ).toBe('saved');
     expect(written().toolCalls[0]!.result.variants[0]!.confirmedAlts).toEqual({
       '0:0': 'Alt',
       '2:1': 'Neu',
@@ -113,9 +115,31 @@ describe('saveConfirmedAltText (#6269)', () => {
 
   it('says not_found for a variant that is not persisted', async () => {
     query.mockResolvedValue([]);
-    expect(await saveConfirmedAltText('t1', 'v1', { version: 0, slide: 0, text: 'x' })).toBe(
+    expect(await saveConfirmedAltText('t1', 'v1', { version: 0, slide: 0, text: 'x' }, 'u1')).toBe(
       'not_found'
     );
+  });
+
+  it('hands the text to the canvas of a minted variant (#6405)', async () => {
+    bridgeConfirmedAltToCanvas.mockReset().mockResolvedValue('written');
+    rows({ ...VARIANT, canvasType: 'dreizeilen', canvasId: 'c1' });
+    await saveConfirmedAltText('t1', 'v1', { version: 0, slide: 0, text: 'Ein Radweg' }, 'u1');
+    expect(bridgeConfirmedAltToCanvas).toHaveBeenCalledWith({
+      canvasId: 'c1',
+      canvasType: 'dreizeilen',
+      userId: 'u1',
+      version: 0,
+      slide: 0,
+      text: 'Ein Radweg',
+    });
+  });
+
+  it('still saves the text on the variant when the canvas write fails', async () => {
+    bridgeConfirmedAltToCanvas.mockReset().mockRejectedValue(new Error('hocuspocus down'));
+    rows({ ...VARIANT, canvasId: 'c1' });
+    expect(
+      await saveConfirmedAltText('t1', 'v1', { version: 0, slide: 0, text: 'Alt' }, 'u1')
+    ).toBe('saved');
   });
 
   it('drops the confirmed texts when the spec is replaced', async () => {

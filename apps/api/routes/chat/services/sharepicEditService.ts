@@ -63,6 +63,7 @@ import { runCanvasEditDecision } from '../../canvas/services/runCanvasSuggest.js
 
 import { finishEditTurn } from './editTurnCompletion.js';
 import { toJsonbParam } from './jsonbParam.js';
+import { bridgeConfirmedAltToCanvas } from './sharepicAltBridge.js';
 import { firstSlideText } from './sharepicCreatorVariant.js';
 import { elementsInRegion, stateForRegion, withRegionHint } from './sharepicRegionHit.js';
 import { isSharepicVariantTool, sharepicVariantCall } from './sharepicToolCalls.js';
@@ -172,12 +173,14 @@ async function attachCanvasIdToMessage(
 /**
  * Keeps the alt text the person confirmed for one image of a variant on the
  * persisted variant (`confirmedAlts`, key `<version>:<slide>`), next to the
- * spec it describes, so reloads and shared threads render it (#6269).
+ * spec it describes, so reloads and shared threads render it (#6269), and
+ * hands it to the variant's canvas as the photo's description (#6405).
  */
 export async function saveConfirmedAltText(
   threadId: string,
   variantId: string,
-  at: { version: number; slide: number; text: string }
+  at: { version: number; slide: number; text: string },
+  userId: string
 ): Promise<'saved' | 'not_found'> {
   const hit = (await findVariants(threadId, variantId)).hits[0];
   if (!hit) return 'not_found';
@@ -204,6 +207,22 @@ export async function saveConfirmedAltText(
     hit.messageId,
     toJsonbParam(meta),
   ]);
+  const canvasId = hit.variant.canvasId ?? (await findBoundCanvas(threadId, variantId));
+  if (canvasId) {
+    // The text is saved on the variant either way; the canvas only gets it while it still
+    // shows the image it was confirmed for.
+    try {
+      const outcome = await bridgeConfirmedAltToCanvas({
+        canvasId,
+        canvasType: hit.variant.canvasType,
+        userId,
+        ...at,
+      });
+      log.info(`[SharepicAlt] ${variantId} v${at.version}:${at.slide} → ${canvasId}: ${outcome}`);
+    } catch (err) {
+      log.warn(`[SharepicAlt] Writing the alt text to ${canvasId} failed: ${err}`);
+    }
+  }
   return 'saved';
 }
 
