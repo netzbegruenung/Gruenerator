@@ -6,7 +6,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { useMarkGroupSeen } from '../../../hooks/useGroups';
-import { newSinceLabel, newSinceVisit, summaryPrompt, type ProjectTab } from '../projectView';
+import {
+  newSinceLabel,
+  newSinceVisit,
+  summaryPrompt,
+  tabOfItem,
+  type ProjectTab,
+} from '../projectView';
 
 interface ReadStateInput {
   groupId: string;
@@ -104,7 +110,12 @@ export function useProjectReadState({
     ? {}
     : {
         austausch: visited('austausch') ? 0 : news.posts.length,
-        inhalte: visited('inhalte') ? 0 : news.contents.length,
+        office: visited('office')
+          ? 0
+          : news.contents.filter((i) => tabOfItem(i) === 'office').length,
+        studio: visited('studio')
+          ? 0
+          : news.contents.filter((i) => tabOfItem(i) === 'studio').length,
       };
 
   return { visitSince, news, newLabel, allRead, markAllRead, summarizeNews, newCounts };

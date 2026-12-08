@@ -2,7 +2,7 @@ import { personInitials } from '@gruenerator/shared/groups';
 import { useId } from 'react';
 
 import { formatRelativeDate } from '../../SpaceChatsSection';
-import { type NewSinceVisit, type ProjectTab } from '../projectView';
+import { type NewSinceVisit, type ProjectTab, tabOfItem } from '../projectView';
 
 const LIST_SHOWN = 3;
 
@@ -52,7 +52,6 @@ export function ProjectNewCard({
   ]
     .filter(Boolean)
     .join(', ');
-  const tabOf = (kind: string): ProjectTab => (kind === 'post' ? 'austausch' : 'inhalte');
   const total = news.posts.length + news.contents.length;
 
   if (read) {
@@ -97,8 +96,8 @@ export function ProjectNewCard({
       </div>
       <ul className="m-0 flex list-none flex-col p-0">
         {news.latest.slice(0, LIST_SHOWN).map((item) => {
-          const tab = tabOf(item.kind);
-          const go = canGo(tab);
+          const tab = tabOfItem(item);
+          const go = tab !== null && canGo(tab);
           const row = (
             <>
               <span
@@ -124,7 +123,7 @@ export function ProjectNewCard({
           const box = 'flex w-full items-center gap-2 rounded-md px-1 py-1.5 text-left';
           return (
             <li key={item.key}>
-              {go ? (
+              {go && tab ? (
                 <button
                   type="button"
                   onClick={() => onGo(tab)}

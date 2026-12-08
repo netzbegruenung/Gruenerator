@@ -77,7 +77,11 @@ type Router = ReturnType<typeof useRouter>;
  * Handoff-Allowlist. Beiträge stehen ganz auf der Karte.
  */
 export const canOpenInApp = (item: GroupFeedItem): boolean =>
-  item.kind !== 'sharepic-template' && item.kind !== 'post';
+  item.kind !== 'sharepic-template' &&
+  item.kind !== 'post' &&
+  // PDF- und Video-Projekte öffnen nur im Web.
+  item.kind !== 'pdf' &&
+  item.kind !== 'video';
 
 export function openGroupFeedItem(router: Router, item: GroupFeedItem): void {
   switch (item.kind) {
@@ -112,6 +116,8 @@ export function openGroupFeedItem(router: Router, item: GroupFeedItem): void {
       return;
     case 'sharepic-template':
     case 'post':
+    case 'pdf':
+    case 'video':
       return;
     case 'generator':
       router.push({

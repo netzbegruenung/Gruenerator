@@ -280,6 +280,9 @@ export const projectViewSchema = z.enum([
   'inhalte',
   'aufgaben',
   'widgets',
+  // Appended: replace `inhalte` as tabs (`inhalte` stays readable, F0).
+  'office',
+  'studio',
 ]);
 export type ProjectView = z.infer<typeof projectViewSchema>;
 

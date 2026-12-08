@@ -11,12 +11,14 @@ import { type IconType } from 'react-icons';
 import { FiGrid, FiMonitor } from 'react-icons/fi';
 import { HiDocumentText } from 'react-icons/hi';
 import {
+  PiImage,
   PiLink,
   PiPlus,
   PiPlusSquare,
   PiSquaresFour,
   PiTextT,
   PiUploadSimple,
+  PiVideoCamera,
 } from 'react-icons/pi';
 import { useNavigate } from 'react-router-dom';
 
@@ -38,6 +40,8 @@ interface ProjectAddMenuProps {
   onError: (message: string) => void;
   /** Runder Icon-Knopf statt „Hinzufügen“ — für Kartenköpfe wie „Wissen“. */
   compact?: boolean;
+  /** Welche „Neu“-Einträge das Menü führt; Vorgabe: alle. Leer: nur Vorhandenes, Datei, Text, Link. */
+  newKinds?: readonly NewInProjectKind[];
 }
 
 const NEW_ICON: Record<NewInProjectKind, IconType> = {
@@ -45,6 +49,8 @@ const NEW_ICON: Record<NewInProjectKind, IconType> = {
   sheet: FiGrid as IconType,
   pres: FiMonitor as IconType,
   board: PiSquaresFour as IconType,
+  sharepic: PiImage as IconType,
+  video: PiVideoCamera as IconType,
 };
 
 /**
@@ -60,6 +66,7 @@ export function ProjectAddMenu({
   onTextAdded,
   onError,
   compact = false,
+  newKinds,
 }: ProjectAddMenuProps) {
   const fileRef = useRef<ProjectFileUploadHandle>(null);
   const [textOpen, setTextOpen] = useState(false);
@@ -83,6 +90,9 @@ export function ProjectAddMenu({
   // „Fokus außerhalb“, und das Suchfeld bekam keinen Fokus. Deshalb öffnet er erst, wenn
   // das Menü ganz zu ist (`onCloseAutoFocus`), und der Fokus geht nicht an den Knopf zurück.
   const pickAfterClose = useRef(false);
+  const newItems = newKinds
+    ? NEW_IN_PROJECT.filter((n) => newKinds.includes(n.kind))
+    : NEW_IN_PROJECT;
   const busyLabel = uploading ? 'Wird hochgeladen …' : creating ? 'Wird angelegt …' : null;
 
   return (
@@ -122,7 +132,7 @@ export function ProjectAddMenu({
             Vorhandenes hinzufügen …
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          {NEW_IN_PROJECT.map(({ kind, label }) => {
+          {newItems.map(({ kind, label }) => {
             const Icon = NEW_ICON[kind];
             return (
               <DropdownMenuItem key={kind} onSelect={() => void createNew(kind)}>
@@ -131,7 +141,7 @@ export function ProjectAddMenu({
               </DropdownMenuItem>
             );
           })}
-          <DropdownMenuSeparator />
+          {newItems.length > 0 && <DropdownMenuSeparator />}
           <DropdownMenuItem onSelect={() => fileRef.current?.open()}>
             <PiUploadSimple aria-hidden className="mr-xs size-4" />
             Datei hochladen

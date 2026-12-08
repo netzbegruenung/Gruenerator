@@ -1,44 +1,54 @@
 import {
+  feedItemDisplayKind,
   GROUP_FEED_KINDS,
   groupFeedKindMeta,
   type GroupFeedItem,
   type GroupFeedKind,
 } from '@gruenerator/shared/groups';
 import { cn } from '@gruenerator/ui';
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { resolveApiAssetUrl } from '../../../utils/platform';
-import { FEED_KIND_ICONS, feedItemHref } from '../config/groupFeedPresentation';
+import { feedItemHref, feedItemIcon } from '../config/groupFeedPresentation';
 
 import { formatRelativeDate } from './SpaceChatsSection';
 
 interface ProjectContentsPaneProps {
   items: GroupFeedItem[];
-  /** Füllt den leeren Reiter: „+“ oder Hinweis, wer hier etwas ablegen darf. */
+  /** Füllt den leeren Reiter: Hinweis, wozu er da ist. */
   emptyText: string;
+  /** „Neu“ — oben rechts, im leeren Reiter unter dem Hinweis; null, wo die Person nichts anlegen darf. */
+  action?: ReactNode;
+  /** Beschriftung der Liste für Screenreader, z. B. „Projektoffice“. */
+  label: string;
 }
 
 /**
- * Reiter „Inhalte": alles Erstellte und Hochgeladene als Kacheln, mit Filter
- * nach Art. Verwalten (Rolle, Entfernen) bleibt an der Karte rechts.
+ * Reiter „Projektoffice“ und „Projektstudio“: das gemeinsam Erstellte als Kacheln,
+ * mit Filter nach Art und „Neu“. Verwalten (Rolle, Entfernen) bleibt an der Karte rechts.
  */
-export function ProjectContentsPane({ items, emptyText }: ProjectContentsPaneProps) {
+export function ProjectContentsPane({ items, emptyText, action, label }: ProjectContentsPaneProps) {
   const [kind, setKind] = useState<GroupFeedKind | null>(null);
   const kinds = useMemo(
     () =>
       GROUP_FEED_KINDS.map((k) => ({
         id: k.id,
         plural: k.plural,
-        count: items.filter((i) => i.kind === k.id).length,
+        count: items.filter((i) => feedItemDisplayKind(i) === k.id).length,
       })).filter((k) => k.count > 0),
     [items]
   );
   const active = kind && kinds.some((k) => k.id === kind) ? kind : null;
-  const shown = active ? items.filter((i) => i.kind === active) : items;
+  const shown = active ? items.filter((i) => feedItemDisplayKind(i) === active) : items;
 
   if (items.length === 0) {
-    return <p className="m-0 py-xl text-center text-[15px] text-muted-foreground">{emptyText}</p>;
+    return (
+      <div className="flex flex-col items-center gap-md py-xl">
+        <p className="m-0 text-center text-[15px] text-muted-foreground">{emptyText}</p>
+        {action}
+      </div>
+    );
   }
 
   const chip = (selected: boolean) =>
@@ -51,30 +61,38 @@ export function ProjectContentsPane({ items, emptyText }: ProjectContentsPanePro
 
   return (
     <div className="flex flex-col gap-md">
-      {kinds.length > 1 && (
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Nach Art filtern">
-          <button
-            type="button"
-            aria-pressed={!active}
-            className={chip(!active)}
-            onClick={() => setKind(null)}
-          >
-            Alle {items.length}
-          </button>
-          {kinds.map((k) => (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {kinds.length > 1 ? (
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Nach Art filtern">
             <button
-              key={k.id}
               type="button"
-              aria-pressed={active === k.id}
-              className={chip(active === k.id)}
-              onClick={() => setKind(k.id)}
+              aria-pressed={!active}
+              className={chip(!active)}
+              onClick={() => setKind(null)}
             >
-              {k.plural} {k.count}
+              Alle {items.length}
             </button>
-          ))}
-        </div>
-      )}
-      <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-md p-0">
+            {kinds.map((k) => (
+              <button
+                key={k.id}
+                type="button"
+                aria-pressed={active === k.id}
+                className={chip(active === k.id)}
+                onClick={() => setKind(k.id)}
+              >
+                {k.plural} {k.count}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <span />
+        )}
+        {action}
+      </div>
+      <ul
+        aria-label={label}
+        className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-md p-0"
+      >
         {shown.map((item) => (
           <li key={item.key}>
             <ContentTile item={item} />
@@ -86,10 +104,10 @@ export function ProjectContentsPane({ items, emptyText }: ProjectContentsPanePro
 }
 
 export function ContentTile({ item }: { item: GroupFeedItem }) {
-  const Icon = FEED_KIND_ICONS[item.kind];
+  const Icon = feedItemIcon(item);
   const href = feedItemHref(item);
   const meta = [
-    groupFeedKindMeta(item.kind).label,
+    groupFeedKindMeta(feedItemDisplayKind(item)).label,
     item.sharedByName,
     item.sharedAt ? formatRelativeDate(item.sharedAt) : null,
   ]

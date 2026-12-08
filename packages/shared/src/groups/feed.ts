@@ -16,6 +16,7 @@ import {
 
 import { SYSTEM_AGENTS } from '../agents/index.js';
 import { groupMentionsToPlain } from '../utils/groupMentions.js';
+import { buildVideoProjectSlug } from '../utils/slug.js';
 
 /** Reihenfolge = Reihenfolge der Abschnitte in „Alle". */
 export const GROUP_FEED_KINDS = [
@@ -33,6 +34,9 @@ export const GROUP_FEED_KINDS = [
   { id: 'text', label: 'Text', plural: 'Texte' },
   { id: 'template', label: 'Vorlage', plural: 'Vorlagen' },
   { id: 'document', label: 'Datei', plural: 'Dateien' },
+  // Appended (F0): PDF- und Video-Projekte waren bis dahin `doc`.
+  { id: 'pdf', label: 'PDF', plural: 'PDFs' },
+  { id: 'video', label: 'Video', plural: 'Videos' },
 ] as const;
 
 export type GroupFeedKind = (typeof GROUP_FEED_KINDS)[number]['id'];
@@ -86,6 +90,11 @@ export interface GroupFeedItem {
    */
   projectWrite: boolean | null;
   post: GroupPostContent | null;
+  /**
+   * Nur Canvas-Dokumente: das Seitenformat (`slide-16-9` = Präsentation, sonst Sharepic
+   * oder Druckformat). Fehlt bei allem anderen und bei älteren Antworten.
+   */
+  format?: string | null;
   /** Dateien und Dokumente: liegt der Eintrag im Suchbereich des Projekts? `null`/fehlt: nicht zutreffend. */
   searchState?: ProjectSearchState | null;
 }
@@ -141,6 +150,8 @@ function searchStateOf(row: Row): ProjectSearchState | null {
 }
 
 function collabKind(subtype: unknown): GroupFeedKind {
+  if (subtype === 'pdf') return 'pdf';
+  if (subtype === 'video') return 'video';
   if (subtype === 'boards') return 'board';
   if (subtype === 'canvas') return 'sharepic';
   if (subtype === 'sheets') return 'sheet';
@@ -179,8 +190,12 @@ export function toGroupFeedItems(
   }
   for (const r of rows('collaborative_documents')) {
     const kind = collabKind(r.document_subtype);
+    const title = str(r.title) ?? 'Ohne Titel';
+    const videoSuffix = kind === 'video' ? str(r.video_slug_suffix) : null;
     items.push({
-      ...base(r, 'collaborative_documents', kind, str(r.title) ?? 'Ohne Titel'),
+      ...base(r, 'collaborative_documents', kind, title),
+      slug: videoSuffix ? buildVideoProjectSlug(title, videoSuffix) : null,
+      ...(kind === 'sharepic' ? { format: str(r.format) } : {}),
       searchState: searchStateOf(r),
     });
   }
@@ -267,6 +282,46 @@ export function sortGroupFeed(items: GroupFeedItem[]): GroupFeedItem[] {
     if (pa || pb) return pb - pa;
     return time(b.sharedAt) - time(a.sharedAt);
   });
+}
+
+/** Folien sind Canvas-Dokumente im Format `slide-16-9`; sie tragen die Art `sharepic`. */
+export const SLIDE_DECK_FORMAT = 'slide-16-9';
+
+export function isSlideDeck(item: Pick<GroupFeedItem, 'kind' | 'format'>): boolean {
+  return item.kind === 'sharepic' && item.format === SLIDE_DECK_FORMAT;
+}
+
+/** Die Art für Anzeige und Filter: eine Folien-Präsentation heißt nicht „Sharepic“. */
+export function feedItemDisplayKind(item: Pick<GroupFeedItem, 'kind' | 'format'>): GroupFeedKind {
+  return isSlideDeck(item) ? 'pres' : item.kind;
+}
+
+/**
+ * Wohin ein Eintrag auf der Projektseite gehört: „Projektoffice“ (Docs, Sheets,
+ * Präsentationen, Boards, PDFs), „Projektstudio“ (Sharepics, Videos) oder in den
+ * Kontext für Chats (Dateien, Texte, Vorlagen, Notebooks …). `null`: Beiträge und
+ * Rezepte, die in keinem der drei stehen.
+ */
+export type ProjectArea = 'office' | 'studio' | 'context';
+
+export function projectAreaOf(item: Pick<GroupFeedItem, 'kind' | 'format'>): ProjectArea | null {
+  switch (item.kind) {
+    case 'post':
+    case 'recipe':
+      return null;
+    case 'doc':
+    case 'sheet':
+    case 'pres':
+    case 'board':
+    case 'pdf':
+      return 'office';
+    case 'sharepic':
+      return isSlideDeck(item) ? 'office' : 'studio';
+    case 'video':
+      return 'studio';
+    default:
+      return 'context';
+  }
 }
 
 export function isPinned(item: GroupFeedItem): boolean {

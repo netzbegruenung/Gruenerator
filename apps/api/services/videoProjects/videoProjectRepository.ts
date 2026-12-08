@@ -29,6 +29,7 @@ import {
   updateCollaborativeDocument,
   type QueryRunner,
 } from '../docs/CollaborativeDocumentService.js';
+import { type TxQuery } from '../groups/createInGroup.js';
 
 export const VIDEO_SUBTYPE = 'video';
 
@@ -181,13 +182,19 @@ export interface CreateVideoProjectInput {
   source_ref?: string | null | undefined;
 }
 
+/**
+ * `query` lets a caller run the insert on an open transaction (create in a
+ * project: document and share are written together, see `createInGroup`).
+ */
 export async function createVideoProject(
   userId: string,
-  input: CreateVideoProjectInput
+  input: CreateVideoProjectInput,
+  query?: TxQuery
 ): Promise<{ project: VideoProject; created: boolean }> {
   const sourceRef = input.source_ref ?? null;
 
-  if (sourceRef) {
+  // A project created for a group is always new: the dedupe is for hand-offs.
+  if (sourceRef && !query) {
     const existing = (await db.query(
       `SELECT ${SELECT_COLUMNS}
        FROM collaborative_documents cd
@@ -209,8 +216,7 @@ export async function createVideoProject(
 
   const suffix = generateSlugSuffix();
   // One statement: a failing sidecar insert rolls back the document row too.
-  const docRows = (await db.query(
-    `WITH doc AS (
+  const insertSql = `WITH doc AS (
        INSERT INTO collaborative_documents
          (title, content, created_by, last_edited_by, document_subtype, is_public)
        VALUES ($1, '', $2, $2, $3, false)
@@ -220,9 +226,11 @@ export async function createVideoProject(
        INSERT INTO video_projects (document_id, slug_suffix, aspect_ratio, source_ref)
        SELECT id, $4, $5, $6 FROM doc
      )
-     SELECT * FROM doc`,
-    [title, userId, VIDEO_SUBTYPE, suffix, aspectRatio, sourceRef]
-  )) as Array<Omit<JoinedRow, 'slug_suffix' | 'aspect_ratio'>>;
+     SELECT * FROM doc`;
+  const insertParams = [title, userId, VIDEO_SUBTYPE, suffix, aspectRatio, sourceRef];
+  const docRows = (
+    query ? await query(insertSql, insertParams) : await db.query(insertSql, insertParams)
+  ) as Array<Omit<JoinedRow, 'slug_suffix' | 'aspect_ratio'>>;
   const doc = docRows[0];
 
   return {

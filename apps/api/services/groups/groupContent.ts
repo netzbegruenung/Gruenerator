@@ -636,10 +636,12 @@ export async function hydrateGroupContent(
       postgres
         .query(
           `SELECT cd.id, cd.title, cd.document_subtype, cd.created_by, cd.created_at, cd.updated_at,
-                  cdoc.thumbnail_url,
+                  cdoc.thumbnail_url, cdoc.format,
+                  vp.slug_suffix AS video_slug_suffix,
                   csi.checked_at AS index_checked_at, csi.chunk_count AS index_chunk_count
              FROM collaborative_documents cd
              LEFT JOIN canvas_documents cdoc ON cdoc.document_id = cd.id
+             LEFT JOIN video_projects vp ON vp.document_id = cd.id
              LEFT JOIN collab_search_index csi ON csi.document_id = cd.id
             WHERE cd.id = ANY($1::uuid[]) AND cd.is_deleted = false`,
           [ids],
