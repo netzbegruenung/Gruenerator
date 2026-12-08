@@ -188,6 +188,8 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
   const hookVariants = project.edl?.hookTitleVariants ?? [];
   const currentHook = project.edl?.overlays.find((o) => o.kind === 'titel' && o.preset === 'hook');
   const currentHookText = currentHook?.kind === 'titel' ? currentHook.text : null;
+  // Show the chosen radio at once; the project catches up when the op returns.
+  const shownHookText = hookTitle.isPending ? hookTitle.variables : currentHookText;
 
   const trash = (
     <Button variant="outline" size="sm" onClick={() => remove.mutate()} disabled={remove.isPending}>
@@ -295,19 +297,21 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
         )}
 
         {!project.handedOff && hookVariants.length > 0 && (
-          <fieldset className="space-y-xs" disabled={hookTitle.isPending}>
+          <fieldset className="space-y-xs" aria-busy={hookTitle.isPending}>
             <legend className="text-lg font-semibold text-foreground-heading">Hook-Titel</legend>
             {hookVariants.map((variant) => (
               <label
-                key={variant.art}
+                key={`${variant.art}:${variant.text}`}
                 className="flex cursor-pointer items-start gap-xs rounded-lg border border-grey-200 p-sm text-sm has-[:checked]:border-primary-600 dark:border-grey-700"
               >
                 <input
                   type="radio"
                   name={`${id}-hook`}
                   className="mt-0.5"
-                  checked={variant.text === currentHookText}
-                  onChange={() => hookTitle.mutate(variant.text)}
+                  checked={variant.text === shownHookText}
+                  onChange={() => {
+                    if (!hookTitle.isPending) hookTitle.mutate(variant.text);
+                  }}
                 />
                 <span className="flex-1">{variant.text}</span>
                 <span className="rounded-full bg-grey-100 px-xs py-0.5 text-xs text-grey-600 dark:bg-grey-800 dark:text-grey-300">
