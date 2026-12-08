@@ -508,6 +508,12 @@
         "group": "system"
       },
       {
+        "key": "friend_message",
+        "label": "Friends",
+        "description": "Wenn dir ein Friend von sich aus schreibt",
+        "group": "system"
+      },
+      {
         "key": "video_ai_ready",
         "label": "KI-Schnitt fertig",
         "description": "Wenn dein KI-Schnitt zur Vorschau bereitsteht",
