@@ -54,7 +54,7 @@ describe('ProjectTasksCard', () => {
   it('shows an invitation when the project has no task yet', () => {
     tasks.value = [task('b', 'g2')];
     renderWithProviders(<ProjectTasksCard groupId="g1" archived={false} />);
-    expect(screen.getByText(/regelmäßig etwas für dieses Projekt/)).toBeInTheDocument();
+    expect(screen.getByText(/regelmäßig erledigt/)).toBeInTheDocument();
   });
 
   it('offers no new task in an archived project', () => {

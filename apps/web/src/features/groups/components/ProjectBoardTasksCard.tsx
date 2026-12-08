@@ -181,9 +181,7 @@ export function ProjectBoardTasksCard({
         />
       ) : (
         <>
-          <p className="m-0 text-[15px] text-muted-foreground">
-            Verknüpfe ein Board, dann steht hier, was als Nächstes fällig ist.
-          </p>
+          <p className="m-0 text-[15px] text-muted-foreground">Zeigt, was im Board fällig ist.</p>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button

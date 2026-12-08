@@ -50,10 +50,9 @@ const post: GroupFeedItem = {
 } as GroupFeedItem;
 
 describe('ProjectNewCard', () => {
-  it('chips jump into the tab, “Alles gelesen” and “Zusammenfassen” call back', async () => {
+  it('rows jump into their tab and “Alles gelesen” calls back', async () => {
     const onGo = vi.fn();
     const onReadAll = vi.fn();
-    const onSummarize = vi.fn();
     const { user, container } = renderWithProviders(
       <ProjectNewCard
         label="Neu seit Montag"
@@ -63,14 +62,17 @@ describe('ProjectNewCard', () => {
         canGo={() => true}
         onGo={onGo}
         onReadAll={onReadAll}
-        onSummarize={onSummarize}
+        onSummarize={vi.fn()}
       />
     );
     expect(screen.getByRole('heading', { name: 'Neu seit Montag' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '1 Beitrag' }));
+    expect(screen.getByText('1 Beitrag')).toBeInTheDocument();
+    // Ein einzelner Eintrag braucht keine Zusammenfassung.
+    expect(screen.queryByRole('button', { name: 'Zusammenfassen' })).not.toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', { name: /Lea Müller schreibt Entwurf Haushaltsrede/ })
+    );
     expect(onGo).toHaveBeenCalledWith('austausch');
-    await user.click(screen.getByRole('button', { name: 'Zusammenfassen' }));
-    expect(onSummarize).toHaveBeenCalledOnce();
     await user.click(screen.getByRole('button', { name: 'Alles gelesen' }));
     expect(onReadAll).toHaveBeenCalledOnce();
     expect(await axe(container)).toHaveNoViolations();

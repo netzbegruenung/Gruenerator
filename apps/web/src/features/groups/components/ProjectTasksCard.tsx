@@ -63,7 +63,7 @@ export function ProjectTasksCard({
       )}
       {own.length === 0 ? (
         <p className="m-0 text-sm text-muted-foreground">
-          Lass den Grünerator regelmäßig etwas für dieses Projekt tun.
+          Aufträge, die der Grünerator regelmäßig erledigt.
         </p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-xs p-0">

@@ -1050,7 +1050,7 @@ const GroupInfoSection = memo(
             ) : view === 'inhalte' ? (
               <ProjectContentsPane
                 items={fileItems}
-                emptyText="Noch keine Inhalte. Über „+“ lädst du Dateien hoch oder legst Texte und Docs an, die Chats in diesem Projekt nutzen."
+                emptyText="Dateien und Docs, die Chats hier nutzen."
               />
             ) : view === 'aufgaben' ? (
               <ProjectBoardTasksCard
