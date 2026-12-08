@@ -127,13 +127,20 @@ describe('buildArtifactNotes', () => {
   // Werkzeug-Ergebnisse) schrieb trotzdem „nicht umgesetzt".
   it('meldet eine Chat-Sharepic-Überarbeitung als geschehen', () => {
     const { notes, producedArtifact } = buildArtifactNotes(
-      makeState({ chatSharepicEdits: ['Füge den Aufruf „Jetzt unterschreiben" hinzu'] }),
+      makeState({
+        chatSharepicEdits: [
+          'Sharepic überarbeitet (1 Folie(n), Größe 4:5): Aufruf jetzt „Jetzt unterschreiben“.',
+        ],
+      }),
       { artifactToolMounted: true }
     );
     expect(producedArtifact).toBe(true);
     expect(notes).toContain('wurde das Sharepic überarbeitet');
     expect(notes).toContain('Jetzt unterschreiben');
-    expect(notes).toContain('NIEMALS, die Änderung sei nicht umgesetzt');
+    expect(notes).toContain('NIEMALS, es sei gar nichts geändert worden');
+    // Live: „ist jetzt im 1:1-Format" über einer Karte, die 4:5 blieb.
+    expect(notes).toContain('Größe 4:5');
+    expect(notes).toContain('keine Größe, die dort nicht steht');
     // Live: „Das Design ist weiterhin gut lesbar" — ohne dass geprüft wurde.
     expect(notes).toContain('Geprüft wurde die neue Fassung NICHT');
   });

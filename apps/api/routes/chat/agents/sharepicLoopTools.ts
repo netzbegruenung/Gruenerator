@@ -5,13 +5,15 @@
  * `earlyHandlerStage` stays in front of the loop; these catch the follow-ups
  * it misses.
  */
-import { isDeepStrictEqual } from 'node:util';
-
 import {
   parseSharepicChatProps,
+  sameSharepicSpec,
+  SHAREPIC_SIZE_LABELS,
+  sharepicSizeLabel,
   stripInlineMarks,
   type SharepicSpec,
 } from '@gruenerator/contracts';
+import { sharepicRevisionChanges } from '@gruenerator/shared/image-studio';
 import { tool, type Tool } from 'ai';
 import { z } from 'zod';
 
@@ -55,7 +57,7 @@ function describeBackground(background: SharepicSpec['slides'][number]['backgrou
  * Antwort sagte „Ich kann nicht sehen, welche Farbe das Sharepic hat".
  */
 function describeSpec(spec: SharepicSpec): string {
-  return spec.slides
+  const slides = spec.slides
     .map((slide, index) => {
       const texts = textsOf(slide)
         .map((text) => `„${stripInlineMarks(text).trim()}"`)
@@ -67,6 +69,7 @@ function describeSpec(spec: SharepicSpec): string {
       );
     })
     .join('\n');
+  return `Größe ${sharepicSizeLabel(spec.format)}\n${slides}`;
 }
 
 export function makeReadSharepicTool(ctx: LoopToolCtx): Tool {
@@ -106,7 +109,9 @@ export function makeEditSharepicTool(ctx: LoopToolCtx): Tool {
 
 NUTZE bei JEDER Änderung an einem vorhandenen Sharepic. Ohne variantId ist die geöffnete (sonst die neueste) Karte das Ziel. "anweisung" ist der Wortlaut der Person, ergänzt um konkrete Texte. Fasse Änderungen in einen Aufruf. NICHT für ein neues Sharepic.
 
-Fotos des Turns gehen automatisch mit; was fehlt oder geändert wurde, steht im Ergebnis unter "bericht" – sag es der Person.`,
+Größen: nur ${Object.values(SHAREPIC_SIZE_LABELS).join(' und ')}. Eine andere Größe gibt es nicht – sag das, statt sie zu versprechen.
+
+Fotos des Turns gehen automatisch mit. Was sich wirklich geändert hat, steht im Ergebnis unter "summary", was fehlt unter "bericht" – nenne der Person nur das.`,
     inputSchema: z.object({
       anweisung: z
         .string()
@@ -166,7 +171,7 @@ Fotos des Turns gehen automatisch mit; was fehlt oder geändert wurde, steht im 
           return { error: 'Die Änderung am Sharepic hat zu lange gedauert.' };
         }
         const revised = (variant.initialProps as { creatorSpec?: SharepicSpec }).creatorSpec;
-        if (revised && isDeepStrictEqual(revised, spec)) {
+        if (revised && sameSharepicSpec(revised, spec)) {
           // `error` marks the step as failed, so the no-phantom-edit guard still applies.
           // The tool card shows `error` verbatim: it carries the person's text, no model instruction (#5512).
           state.editorEditUnchanged = ARTIFACT_CONFIRMATION_TEXTS.sharepicUnchanged;
@@ -177,8 +182,12 @@ Fotos des Turns gehen automatisch mit; was fehlt oder geändert wurde, steht im 
           variants: [variant],
           ...reviewHint({ brief: anweisung, mode: 'edit' }),
         });
-        const summary = `Sharepic überarbeitet (${revised?.slides.length ?? 1} Folie(n)): ${anweisung.slice(0, 120)}`;
-        state.chatSharepicEdits = [...(state.chatSharepicEdits ?? []), anweisung.slice(0, 120)];
+        // Facts read off the two specs, never the wording of the request: a size the creator
+        // cannot build (1:1) came back as „Format auf 1:1" with a green tick.
+        const after = revised ?? spec;
+        const changes = sharepicRevisionChanges(spec, after).slice(0, 400);
+        const summary = `Sharepic überarbeitet (${after.slides.length} Folie(n), Größe ${sharepicSizeLabel(after.format)}): ${changes}`;
+        state.chatSharepicEdits = [...(state.chatSharepicEdits ?? []), summary];
         const bericht = berichtFuerKi(parseSharepicChatProps(variant.initialProps)?.bericht ?? []);
         return { variantId: variant.id, unchanged: false, summary, bericht, variants: [variant] };
       } catch (error) {

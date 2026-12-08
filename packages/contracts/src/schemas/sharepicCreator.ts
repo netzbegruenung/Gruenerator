@@ -33,6 +33,8 @@ export {
   SHAREPIC_BRAND_IDS,
   sharepicBrandSchema,
   sharepicFormatSchema,
+  SHAREPIC_SIZE_LABELS,
+  sharepicSizeLabel,
   sharepicHeadlineSizeSchema,
   sharepicIconSchema,
   sharepicInfografikFormSchema,
@@ -99,7 +101,11 @@ export type {
   SharepicItem,
   SharepicItemType,
 } from './sharepicCreator/items.js';
-export { namedSharepicSlides, sameSharepicContent } from './sharepicCreator/slideRefs.js';
+export {
+  namedSharepicSlides,
+  sameSharepicContent,
+  sameSharepicSpec,
+} from './sharepicCreator/slideRefs.js';
 export {
   sharepicBackgroundSchema,
   sharepicSlideSchema,
