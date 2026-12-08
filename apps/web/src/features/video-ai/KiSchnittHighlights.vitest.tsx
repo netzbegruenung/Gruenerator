@@ -118,6 +118,24 @@ describe('KiSchnittHighlights', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('rounds the length to whole seconds before splitting minutes', async () => {
+    server.use(
+      http.get('http://localhost/api/video-ai/projects/:ref', () =>
+        HttpResponse.json({
+          ...project,
+          highlights: [{ ...project.highlights![0]!, start: 0, end: 119.6 }],
+        })
+      )
+    );
+    renderWithProviders(
+      <Routes>
+        <Route path="/studio/ki-schnitt/:slug" element={<KiSchnittProjectPage />} />
+      </Routes>,
+      { route: '/studio/ki-schnitt/hl1234' }
+    );
+    expect(await screen.findByLabelText('Bewertung 62 von 100, Länge 2:00')).toBeInTheDocument();
+  });
+
   it('shows a still frame from the API on each card', async () => {
     const { container } = render();
     await screen.findByRole('heading', { level: 3, name: 'Der Radweg kommt' });
