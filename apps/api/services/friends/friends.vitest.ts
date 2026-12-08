@@ -9,12 +9,17 @@ import { zeitraum } from '../../routes/chat/agents/socialPostsTool.js';
 import {
   buildPrompt,
   composeMessage,
+  decideWith,
   failedRunDue,
   MAX_ATTEMPTS,
   proactiveAnniversaryWindow,
+  runRetryDue,
   selectMaterial,
+  SharedOutage,
   validateDecision,
   type Decision,
+  type DecisionGenerate,
+  type Inputs,
 } from './proactiveRun.js';
 import {
   anniversaryWindow,
@@ -164,6 +169,27 @@ describe('proactive decision', () => {
     expect(prompt).not.toContain('Österreich');
   });
 
+  it('marks an anniversary post from the day before, and only that one', () => {
+    const prompt = buildPrompt(
+      {
+        locale: 'de-DE',
+        firstName: null,
+        lvName: null,
+        recent: [],
+        anniversary: [
+          post({ url: 'https://x/heute', publishedAt: '2025-12-08T09:00:00.000Z' }),
+          post({ url: 'https://x/gestern', publishedAt: '2025-12-07T09:00:00.000Z' }),
+        ],
+        threadTail: [],
+        memoryLines: '',
+        feedback: [],
+      },
+      '2026-12-08'
+    );
+    expect(prompt).toContain('[J1] 2025-12-08 · instagram');
+    expect(prompt).toContain('[J2] 2025-12-07 (gestern vor einem Jahr, nicht heute) · instagram');
+  });
+
   it('tells the model when the person works in Austria', () => {
     const prompt = buildPrompt(
       {
@@ -226,6 +252,39 @@ describe('failure backoff', () => {
     expect(sql).toContain(`r.attempts < ${MAX_ATTEMPTS}`);
     expect(sql).toContain('LEAST(15 * POWER(2, r.attempts - 1), 240)');
     expect(sql).toContain("r.outcome = 'failed'");
+  });
+
+  it('also retries a claim that was left pending, under the same cap', () => {
+    const sql = runRetryDue('r');
+    expect(sql).toContain(failedRunDue('r'));
+    expect(sql).toContain("r.outcome = 'pending'");
+    expect(sql.match(new RegExp(`r\\.attempts < ${MAX_ATTEMPTS}`, 'g'))).toHaveLength(2);
+  });
+});
+
+describe('who a failed decision belongs to', () => {
+  const inputs: Inputs = {
+    locale: 'de-DE',
+    firstName: null,
+    lvName: null,
+    recent: [post()],
+    anniversary: [],
+    threadTail: [],
+    memoryLines: '',
+    feedback: [],
+  };
+  const answering = (result: unknown) => (async () => result) as unknown as DecisionGenerate;
+
+  it('is a shared outage when no provider answered', async () => {
+    const generate = answering({ ok: false, error: 'melious 503', cause: new Error('503') });
+    await expect(decideWith(inputs, '2026-12-08', 'sys', generate)).rejects.toBeInstanceOf(
+      SharedOutage
+    );
+  });
+
+  it("is the run's own failure when the model answered nothing valid", async () => {
+    const generate = answering({ ok: false, error: '`reason` fehlt.' });
+    expect(await decideWith(inputs, '2026-12-08', 'sys', generate)).toBeNull();
   });
 });
 
