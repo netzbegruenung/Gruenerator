@@ -4,10 +4,9 @@
  * template sharepic (no `creatorSpec`) becomes a fresh draft on its old text.
  */
 
-import { isDeepStrictEqual } from 'node:util';
-
 import {
   parseSharepicChatProps,
+  sameSharepicSpec,
   sharepicAlternativeForm,
   type SharepicChatReview,
   type SharepicVorlage,
@@ -225,7 +224,7 @@ export async function runSharepicGeneration(opts: {
         photoBericht: bericht,
       });
       const revised = parseSharepicChatProps(variant.initialProps)?.creatorSpec;
-      if (revised && isDeepStrictEqual(revised, priorCreatorSpec)) {
+      if (revised && sameSharepicSpec(revised, priorCreatorSpec)) {
         sse.send('sharepic_complete', {
           message: ARTIFACT_CONFIRMATION_TEXTS.sharepicUnchanged,
           variants: [],

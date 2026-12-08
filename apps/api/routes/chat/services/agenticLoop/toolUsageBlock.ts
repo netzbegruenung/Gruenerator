@@ -51,7 +51,7 @@ function sharepicRecipe(toolNames: readonly string[] | undefined): string[] {
       (toolNames.includes('check_sharepic')
         ? ' Prüfe nach einem Edit EINMAL mit check_sharepic und bessere bei konkreten Befunden höchstens EINMAL mit edit_sharepic nach.'
         : '') +
-      ' Meldet edit_sharepic unchanged: true oder einen Fehler, sag ehrlich, dass sich nichts geändert hat. Behaupte NIEMALS eine Änderung ohne erfolgreichen edit_sharepic-Aufruf.',
+      ' Meldet edit_sharepic unchanged: true oder einen Fehler, sag ehrlich, dass sich nichts geändert hat. Behaupte NIEMALS eine Änderung ohne erfolgreichen edit_sharepic-Aufruf, und nenne nur, was dessen "summary" als geändert ausweist — auch bei der Größe.',
   ];
 }
 
