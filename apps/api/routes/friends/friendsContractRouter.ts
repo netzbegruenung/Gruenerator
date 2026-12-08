@@ -10,6 +10,7 @@ import { getPostgresInstance } from '../../database/services/PostgresService.js'
 import { setFriendProactive } from '../../services/friends/friendPrefs.js';
 import { ensureFriendThread, listFriendSummaries } from '../../services/friends/friendThread.js';
 import { runFriendProactive } from '../../services/friends/proactiveRun.js';
+import { isInstanceAdmin } from '../../utils/adminAuthz.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
 import { createLogger } from '../../utils/logger.js';
@@ -83,9 +84,11 @@ export const friendsContractRouter = s.router(friendsContract, {
 
   run: async (args) => {
     try {
-      const result = await runFriendProactive(getAuthedUser(args.req).id, args.params.friendId, {
-        force: args.body.force === true,
-      });
+      const user = getAuthedUser(args.req);
+      // `force` wirft den Lauf von heute weg und hebt damit das Tageslimit auf:
+      // ein Prüfmittel für Instanz-Admins, auch wenn Friends für alle offen ist.
+      const force = args.body.force === true && (await isInstanceAdmin(user.id, user.email));
+      const result = await runFriendProactive(user.id, args.params.friendId, { force });
       if (!result) {
         return {
           status: 409 as const,
@@ -95,7 +98,7 @@ export const friendsContractRouter = s.router(friendsContract, {
           },
         };
       }
-      return { status: 200 as const, body: result };
+      return { status: 200 as const, body: { outcome: result.outcome, reason: result.reason } };
     } catch (error) {
       log.error('[friends.run] Error:', error);
       return { status: 500 as const, body: INTERNAL };
