@@ -1,3 +1,4 @@
+import { useDismissibleHover } from '@gruenerator/ui';
 import { geoMercator, geoPath } from 'd3-geo';
 import { useEffect, useMemo, useState } from 'react';
 import { HiOutlineTableCells } from 'react-icons/hi2';
@@ -59,7 +60,8 @@ function label(name: string, n: number): string {
 
 export function KreisMap({ counts, selected, onSelect }: Props) {
   const geo = useGeo();
-  const [hover, setHover] = useState<string | null>(null);
+  // Tooltip nach WCAG 1.4.13: Zeiger darf auf ihn wandern, Escape blendet ihn aus.
+  const { active: hover, show, keep, hide, scheduleHide } = useDismissibleHover<string>();
   const [focus, setFocus] = useState<string | null>(null);
   const [asTable, setAsTable] = useState(false);
 
@@ -193,10 +195,10 @@ export function KreisMap({ counts, selected, onSelect }: Props) {
                         onSelect(isSel ? null : s.ags);
                       }
                     }}
-                    onMouseEnter={() => setHover(s.ags)}
-                    onMouseLeave={() => setHover(null)}
+                    onMouseEnter={() => show(s.ags)}
+                    onMouseLeave={scheduleHide}
                     onFocus={(e) => {
-                      setHover(s.ags);
+                      show(s.ags);
                       let visible = true;
                       try {
                         visible = e.currentTarget.matches(':focus-visible');
@@ -206,7 +208,7 @@ export function KreisMap({ counts, selected, onSelect }: Props) {
                       setFocus(visible ? s.ags : null);
                     }}
                     onBlur={() => {
-                      setHover(null);
+                      hide();
                       setFocus(null);
                     }}
                   />
@@ -234,7 +236,10 @@ export function KreisMap({ counts, selected, onSelect }: Props) {
             {active ? (
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute z-10 -translate-x-1/2 rounded-md border border-grey-200 bg-background px-2 py-1 text-xs whitespace-nowrap text-foreground shadow-md dark:border-grey-700"
+                data-testid="kreis-tooltip"
+                onMouseEnter={keep}
+                onMouseLeave={scheduleHide}
+                className="absolute z-10 -translate-x-1/2 rounded-md border border-grey-200 bg-background px-2 py-1 text-xs whitespace-nowrap text-foreground shadow-md dark:border-grey-700"
                 style={{
                   left: `${Math.min(Math.max((active.cx / WIDTH) * 100, 15), 85)}%`,
                   top: `${Math.max((active.cy / HEIGHT) * 100 - 10, 0)}%`,

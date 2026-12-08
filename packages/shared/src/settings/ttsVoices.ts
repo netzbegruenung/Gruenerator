@@ -58,6 +58,14 @@ export function ttsVoiceLabel(id: TtsVoiceId): string {
   return `${READING_LABEL[voice.reading]} ${index + 1}`;
 }
 
+/**
+ * What every sample under apps/web/public/voices/ says — shown next to the
+ * "Hörprobe" button as its text alternative (WCAG 1.2.1). Transcribed from the
+ * files on 08.12.2026; re-rendered samples must keep it or change it here.
+ */
+export const TTS_VOICE_SAMPLE_TEXT =
+  'Hallo, ich bin eine Musterstimme vom Grünerator. So klinge ich, wenn ich dir Texte vorlese.';
+
 export function ttsVoiceSampleUrl(id: TtsVoiceId): string {
   return `/voices/${id}.mp3`;
 }

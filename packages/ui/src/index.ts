@@ -22,6 +22,7 @@ export {
   ResponsiveMenuToggle,
 } from './components/responsive-menu';
 export { useAutoAdvance } from './hooks/use-auto-advance';
+export { useDismissibleHover } from './hooks/use-dismissible-hover';
 export {
   registerFeedbackRequestHandler,
   canRequestFeedback,
