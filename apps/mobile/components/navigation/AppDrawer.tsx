@@ -77,6 +77,8 @@ export function AppDrawer({ children }: { children: ReactNode }) {
         drawerType="slide"
         drawerStyle={drawerStyle}
         renderDrawerContent={renderDrawerContent}
+        // The library's default is the English "Close drawer" (#6271).
+        overlayAccessibilityLabel="Chatliste schließen"
       >
         {children}
       </Drawer>
