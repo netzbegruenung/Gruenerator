@@ -139,7 +139,9 @@ export function NotebookComposer({
       // ohnehin immer auf Ultra auf — die Suchtiefe ist hier die Qualitätswahl.
       showModelPicker={false}
       {...(searches && onManualSubmit ? { onSearchSubmit: onManualSubmit } : {})}
-      {...(!searches && onChatSubmit ? { onChatSubmit } : {})}
+      {...(!searches && onChatSubmit
+        ? { onChatSubmit, submitHint: 'Die Antwort öffnet sich in einem neuen Tab.' }
+        : {})}
       {...(mentionSource ? { mentionSource } : {})}
       slots={{
         leading: (
