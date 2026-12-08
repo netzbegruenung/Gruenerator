@@ -296,7 +296,7 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
           </div>
         )}
 
-        {!project.handedOff && hookVariants.length > 0 && (
+        {!project.handedOff && currentHook && hookVariants.length > 0 && (
           <fieldset className="space-y-xs" aria-busy={hookTitle.isPending}>
             <legend className="text-lg font-semibold text-foreground-heading">Hook-Titel</legend>
             {hookVariants.map((variant) => (
