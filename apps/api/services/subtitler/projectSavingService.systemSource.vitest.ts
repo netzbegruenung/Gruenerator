@@ -8,7 +8,7 @@ const unlink = vi.fn();
 const copyFile = vi.fn();
 
 vi.mock('fs/promises', () => ({
-  default: { mkdir: vi.fn(), copyFile, unlink },
+  default: { mkdir: vi.fn(), copyFile, link: vi.fn(), unlink },
 }));
 vi.mock('./index.js', () => ({
   getSubtitlerProjectService: () => ({
