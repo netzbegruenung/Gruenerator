@@ -346,6 +346,7 @@ export function checkHighlights(
     titel: c.titel.trim().slice(0, 80),
     grund: c.grund.trim().slice(0, 200),
     score: Math.min(1, Math.max(0, c.score)),
+    bewertung: c.bewertung,
     source: options.source,
     childProjectId: null,
     dismissed: false,

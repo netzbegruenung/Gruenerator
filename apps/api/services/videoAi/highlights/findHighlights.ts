@@ -7,6 +7,11 @@
  * A window that stays invalid after the repair turn loses its invalid items,
  * not the whole window; a model that fails everywhere throws.
  */
+import {
+  type VideoAiHighlightRatings,
+  videoAiHighlightRatingsSchema,
+} from '@gruenerator/contracts';
+
 import { createLogger } from '../../../utils/logger.js';
 import { aiObject } from '../../ai/generate.js';
 import { type CutBrief } from '../decideCut.js';
@@ -24,6 +29,8 @@ export interface HighlightCandidate {
   titel: string;
   grund: string;
   score: number;
+  /** Shown beside the score; null when the model left it out or got it wrong. */
+  bewertung: VideoAiHighlightRatings | null;
 }
 
 /** Gemma's comfortable reading window (spike), in characters of rendered lines. */
@@ -104,6 +111,8 @@ function systemPrompt(locale: CutBrief['locale']): string {
   );
 }
 
+const RATINGS = videoAiHighlightRatingsSchema.shape.einstieg.options;
+
 const TOOL_SCHEMA = {
   type: 'object',
   properties: {
@@ -120,8 +129,18 @@ const TOOL_SCHEMA = {
           titel: { type: 'string', description: 'Sachlich, höchstens 80 Zeichen' },
           grund: { type: 'string', description: 'Höchstens 200 Zeichen' },
           score: { type: 'number', description: '0 bis 1: wie gut der Clip für sich steht' },
+          bewertung: {
+            type: 'object',
+            description: 'Je stark, mittel oder schwach',
+            properties: {
+              einstieg: { type: 'string', enum: [...RATINGS] },
+              aussage: { type: 'string', enum: [...RATINGS] },
+              verstaendlich: { type: 'string', enum: [...RATINGS] },
+            },
+            required: ['einstieg', 'aussage', 'verstaendlich'],
+          },
         },
-        required: ['fromUnit', 'toUnit', 'titel', 'grund', 'score'],
+        required: ['fromUnit', 'toUnit', 'titel', 'grund', 'score', 'bewertung'],
       },
     },
   },
@@ -197,6 +216,8 @@ function checkAnswer(
       titel,
       grund: grund.slice(0, REASON_MAX),
       score: Math.min(1, Math.max(0, score)),
+      // Display only: a missing or malformed rating never costs the clip a repair turn.
+      bewertung: videoAiHighlightRatingsSchema.safeParse(o.bewertung).data ?? null,
     });
   });
   return { clips, errors };
