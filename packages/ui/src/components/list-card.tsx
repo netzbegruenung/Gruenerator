@@ -73,6 +73,7 @@ function ListCardMeta({ className, ...props }: React.ComponentProps<'div'>) {
 
 function ListCardActions({ className, onClick, onKeyDown, ...props }: React.ComponentProps<'div'>) {
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- wrapper only stops propagation so the card click does not fire; the buttons inside are the controls
     <div
       data-slot="list-card-actions"
       className={cn(

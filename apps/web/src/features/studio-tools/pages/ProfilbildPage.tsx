@@ -118,6 +118,7 @@ function PhotoStage({
             className="flex size-16 items-end justify-center overflow-hidden rounded-full bg-grey-200 bg-cover bg-center dark:bg-grey-700"
             style={backgroundPreview ? { backgroundImage: `url(${backgroundPreview})` } : undefined}
           >
+            {/* contrast-ok: decorative silhouette inside an aria-hidden placeholder */}
             <PiUserFill className="-mb-1.5 size-14 text-white/90" />
           </span>
         }

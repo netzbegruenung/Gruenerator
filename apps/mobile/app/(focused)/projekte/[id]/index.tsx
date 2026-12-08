@@ -13,12 +13,14 @@ import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
   Pressable,
   RefreshControl,
   TextInput,
-  type ScrollViewInstance,
 } from 'react-native';
+import {
+  KeyboardAwareScrollView,
+  type KeyboardAwareScrollViewRef,
+} from 'react-native-keyboard-controller';
 
 import { MenuActionSheet } from '../../../../components/chat/MenuActionSheet';
 import { SkeletonBar, SkeletonGroup, SkeletonRows } from '../../../../components/common';
@@ -113,7 +115,7 @@ export default function ProjektDetailScreen() {
   };
   const [addOpen, setAddOpen] = useState(false);
   const [commentsFor, setCommentsFor] = useState<GroupFeedItem | null>(null);
-  const scrollRef = useRef<ScrollViewInstance>(null);
+  const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
   // Karte und Liste melden ihre Lage getrennt (die Karte zuerst); gescrollt wird einmal, wenn beide da sind.
   const focus = useRef<{ listY: number | null; cardY: number | null; done: boolean }>({
     listY: null,
@@ -240,7 +242,7 @@ export default function ProjektDetailScreen() {
 
   return scaffold(
     <>
-      <ScrollView
+      <KeyboardAwareScrollView
         ref={scrollRef}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[styles.column, styles.scrollContent]}
@@ -425,7 +427,7 @@ export default function ProjektDetailScreen() {
             />
           ) : null}
         </View>
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       <MenuActionSheet
         visible={addOpen}

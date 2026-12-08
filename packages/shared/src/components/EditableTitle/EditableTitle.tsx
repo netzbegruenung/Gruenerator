@@ -94,6 +94,7 @@ export const EditableTitle = forwardRef<EditableTitleHandle, EditableTitleProps>
           // autoFocus + select-on-focus replaces a post-paint useEffect, which
           // can be dropped under concurrent rendering — EditableTitle is rendered
           // inside dnd-kit kanban cards where that bit it (see AddCardButton fix).
+          // eslint-disable-next-line jsx-a11y/no-autofocus -- the input only exists after the user started editing the title (startEdit)
           autoFocus
           onFocus={(e) => e.currentTarget.select()}
           className={inputClassName}

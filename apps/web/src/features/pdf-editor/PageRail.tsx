@@ -18,6 +18,7 @@ import {
   FiPaperclip,
   FiRotateCw,
   FiTrash2,
+  FiX,
 } from 'react-icons/fi';
 import { z } from 'zod';
 
@@ -220,7 +221,15 @@ export function PageRail({
   documentId,
   ydoc,
   readOnly,
+  open = false,
+  onClose,
+  inert = false,
 }: {
+  open?: boolean;
+  /** Closes the full-screen rail below md; without it a phone has no way to reorder pages. */
+  onClose?: () => void;
+  /** Set while another full-screen panel covers the rail on a phone. */
+  inert?: boolean;
   pages: PdfPageRef[];
   docs: Record<string, PDFDocumentProxy>;
   documentId: string;
@@ -239,6 +248,14 @@ export function PageRail({
     const targets = navRef.current?.querySelectorAll<HTMLElement>('[aria-label^="Zu Seite "]');
     if (targets?.length) targets[Math.min(index, targets.length - 1)]?.focus();
   }, [pages.length]);
+  useEffect(() => {
+    if (!open || !onClose) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
@@ -250,10 +267,26 @@ export function PageRail({
   return (
     <nav
       ref={navRef}
+      id="pdfe-rail"
+      inert={inert}
       aria-label="Seiten"
-      className="hidden md:flex flex-col gap-sm overflow-y-auto p-sm border-r border-grey-200 dark:border-grey-700 bg-background"
-      style={{ width: RAIL_WIDTH + 24 }}
+      // Below md the rail is a full-screen overlay opened by "Seiten" (like the sidebar):
+      // reordering by the move buttons must stay reachable on a phone (WCAG 2.5.7).
+      className={`md:flex md:w-[156px] flex-col gap-sm overflow-y-auto p-sm border-r border-grey-200 dark:border-grey-700 bg-background ${
+        open ? 'flex max-md:fixed max-md:inset-0 max-md:z-[200] max-md:w-full' : 'hidden'
+      }`}
     >
+      {onClose && (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="self-end shrink-0 md:hidden"
+          aria-label="Seiten schließen"
+          onClick={onClose}
+        >
+          <FiX aria-hidden="true" />
+        </Button>
+      )}
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={pages.map((p) => p.id)} strategy={verticalListSortingStrategy}>
           {pages.map((page, i) => (
