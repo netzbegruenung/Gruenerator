@@ -493,7 +493,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Barrierefreiheit",
     "anchor": "",
     "category": "Basics",
-    "text": "Diese Seite sagt dir, was im Grünerator mit Tastatur, Screenreader, Vergrößerung und auf dem Handy funktioniert, wo du auf Barrieren stößt und wie du sie umgehst. Sie nennt auch, was wir noch nicht geprüft haben. Wer auf eine Barriere stößt, die hier nicht steht, soll nicht rätseln müssen, ob es an ihm liegt. Stand: 8. Dezember 2026."
+    "text": "Diese Seite sagt dir, was im Grünerator mit Tastatur, Screenreader, Vergrößerung und auf dem Handy funktioniert, wo du auf Barrieren stößt und wie du sie umgehst. Sie nennt auch, was wir noch nicht geprüft haben. Wer auf eine Barriere stößt, die hier nicht steht, soll nicht rätseln müssen, ob es an ihm liegt. Stand: 9. Dezember 2026."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -517,7 +517,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Chat",
     "anchor": "#chat",
     "category": "Basics",
-    "text": "Ein Screenreader erfährt, wann eine Antwort beginnt, woran sie arbeitet und wann sie fertig ist, und welche Dateien angehängt wurden. Quellen in Antworten zeigen ihre Vorschau auch, wenn du sie per Tab ansteuerst; Escape schließt sie. „+2 weitere“ (oder wie viele es sind) öffnet die übrigen Quellen mit Enter, und der Fokus springt in die Liste. Tabellen in Antworten haben Spaltenköpfe, die bei jeder Zelle mitgelesen werden. Breite Tabellen lassen sich per Tastatur seitlich scrollen. Diagramme bieten ihre Werte zusätzlich als Tabelle an („Daten als Tabelle“). In Liniendiagrammen hat jede Reihe ein eigenes Strichmuster, auch in der Legende. Für Sharepics und Karussells erstellt „Alt-Text vorschlagen“ einen Alternativtext, im Karussell für jede Folie einzeln. Du prüfst und änderst ihn, „Übernehmen“ speichert ihn, und du kannst ihn zum Posten kopieren. Widgets fremder Konnektoren zeigt der Chat in einem abgeschotteten Rahmen. Ihre Barrierefreiheit können wir nicht prüfen. Auf der Startseite eines Notebooks öffnet eine Frage an die KI die Antwort in einem neuen Tab, damit die Treffer stehen bleiben. Das steht unter dem Eingabefeld und wird mit Feld und Senden-Knopf angesagt."
+    "text": "Ein Screenreader erfährt, wann eine Antwort beginnt, woran sie arbeitet und wann sie fertig ist, und welche Dateien angehängt wurden. Quellen in Antworten zeigen ihre Vorschau auch, wenn du sie per Tab ansteuerst; Escape schließt sie. „+2 weitere“ (oder wie viele es sind) öffnet die übrigen Quellen mit Enter, und der Fokus springt in die Liste. Tabellen in Antworten haben Spaltenköpfe, die bei jeder Zelle mitgelesen werden. Breite Tabellen lassen sich per Tastatur seitlich scrollen. Diagramme bieten ihre Werte zusätzlich als Tabelle an („Daten als Tabelle“). In Liniendiagrammen hat jede Reihe ein eigenes Strichmuster, auch in der Legende. Für Sharepics und Karussells erstellt „Alt-Text vorschlagen“ einen Alternativtext, im Karussell für jede Folie einzeln. Du prüfst und änderst ihn, „Übernehmen“ speichert ihn, und du kannst ihn zum Posten kopieren. Hat das Sharepic (oder die Folie) ein Hintergrundfoto, wird der Text auch dessen Bildbeschreibung im Editor und damit im PDF. Das gilt nur für das Bild, zu dem du den Text übernommen hast: Gibt es inzwischen eine neuere Version (etwa nach einer Änderung im Chat) oder ein anderes Foto, bleibt der Text nur im Chat."
+  },
+  {
+    "url": "/docs/basics/barrierefreiheit",
+    "pageTitle": "Barrierefreiheit",
+    "heading": "Chat",
+    "anchor": "#chat",
+    "category": "Basics",
+    "text": "Widgets fremder Konnektoren zeigt der Chat in einem abgeschotteten Rahmen. Ihre Barrierefreiheit können wir nicht prüfen. Auf der Startseite eines Notebooks öffnet eine Frage an die KI die Antwort in einem neuen Tab, damit die Treffer stehen bleiben. Das steht unter dem Eingabefeld und wird mit Feld und Senden-Knopf angesagt."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -557,7 +565,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Exporte",
     "anchor": "#exporte",
     "category": "Basics",
-    "text": "Export | Was ein Screenreader bekommt | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | PDF aus Chat, Dokumenten, Briefen, Explainables | Getaggt: mit Struktur, Sprache und Titel. | PDF der Reisekostenabrechnung | Einfache Struktur: jede Seite ein Absatz, jeder Beleg eine Abbildung mit seinem Namen. | PDF aus dem PDF-Editor | Hast du nur ein Formular ausgefüllt und die Seiten nicht verändert (Drehen ist erlaubt), bleiben die Tags des Originals erhalten; die eingetragenen Werte selbst sind nicht getaggt. Sonst ist das PDF nicht getaggt. | PDF aus dem Canvas-Editor (Sharepics, Folien, Druck) | Getaggt, mit Sprache und Titel; Druck-PDFs haben nur dann einen Titel, wenn das Dokument einen Namen hat. Mit Titel ist das PDF als PDF/UA-1 gekennzeichnet."
+    "text": "Export | Was ein Screenreader bekommt | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | PDF aus Chat, Dokumenten, Briefen, Explainables | Getaggt: mit Struktur, Sprache und Titel. | PDF der Reisekostenabrechnung | Einfache Struktur: jede Seite ein Absatz, jeder Beleg eine Abbildung mit seinem Namen. | PDF aus dem PDF-Editor | Hast du nur ein Formular ausgefüllt und die Seiten nicht verändert (Drehen ist erlaubt), bleiben die Tags des Originals erhalten; die eingetragenen Werte selbst sind nicht getaggt. Sonst ist das PDF nicht getaggt."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -565,7 +573,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Exporte",
     "anchor": "#exporte",
     "category": "Basics",
-    "text": "Der Text steht in der Reihenfolge, in der er gezeichnet wurde; bei mehreren Textfeldern auf einer Seite ist das nicht immer die Lesereihenfolge. Bilder haben noch keinen Alternativtext und gelten als Dekoration. | PDF aus dem Whiteboard | Ein Bild der Tafel ohne Tags: ein Screenreader bekommt keinen Text. | PowerPoint einer Präsentation | Folientitel sind echte Titel, Bilder tragen ihren Alternativtext, das Logo ist benannt. | PowerPoint aus dem Canvas-Editor | Hintergründe und Formen sind als dekorativ markiert. Bilder haben keine Beschreibung. | Word aus Dokumenten und Chat-Antworten | Bilder tragen ihren Namen oder ihre Bildunterschrift als Alternativtext; Bilder ohne beides sind als dekorativ markiert. | Gegen den Standard PDF/UA geprüft haben wir nur PDFs aus dem Canvas-Editor: ein einseitiges und ein dreiseitiges Sharepic bestehen die Prüfung mit veraPDF (PDF/UA-1) ohne Fehler. Nicht geprüft sind Folien, Druck-PDFs und PDFs mit den Hausschriften, und keiner der anderen Exporte. Brauchst du für einen Text ein zugängliches PDF, ist der Export aus dem Dokument-Editor der beste Weg."
+    "text": "| PDF aus dem Canvas-Editor (Sharepics, Folien, Druck) | Getaggt, mit Sprache und Titel; Druck-PDFs haben nur dann einen Titel, wenn das Dokument einen Namen hat. Mit Titel ist das PDF als PDF/UA-1 gekennzeichnet. Der Text steht in der Reihenfolge, in der er gezeichnet wurde; bei mehreren Textfeldern auf einer Seite ist das nicht immer die Lesereihenfolge. Ein Foto mit Bildbeschreibung ist eine Abbildung mit diesem Alternativtext, ein Foto ohne gilt als Dekoration. Kann eine Schrift nicht geladen werden, steht der Text als Bild im PDF; sein Wortlaut steht dann als Ersatztext in den Tags, Programme, die nur den reinen Text auslesen, finden ihn aber nicht. | PDF aus dem Whiteboard | Ein Bild der Tafel ohne Tags: ein Screenreader bekommt keinen Text. | PowerPoint einer Präsentation | Folientitel sind echte Titel, Bilder tragen ihren Alternativtext, das Logo ist benannt. | PowerPoint aus dem Canvas-Editor | Hintergründe und Formen sind als dekorativ markiert. Bilder haben keine Beschreibung. | Word aus Dokumenten und Chat-Antworten | Bilder tragen ihren Namen oder ihre Bildunterschrift als Alternativtext; Bilder ohne beides sind als dekorativ markiert."
+  },
+  {
+    "url": "/docs/basics/barrierefreiheit",
+    "pageTitle": "Barrierefreiheit",
+    "heading": "Exporte",
+    "anchor": "#exporte",
+    "category": "Basics",
+    "text": "| Gegen den Standard PDF/UA geprüft haben wir nur PDFs aus dem Canvas-Editor: ein einseitiges und ein dreiseitiges Sharepic bestehen die Prüfung mit veraPDF (PDF/UA-1) ohne Fehler, auch mit Bildbeschreibung und mit Text, der ohne Schrift als Bild eingebettet wurde. Nicht geprüft sind Folien, Druck-PDFs und PDFs mit den Hausschriften, und keiner der anderen Exporte. Brauchst du für einen Text ein zugängliches PDF, ist der Export aus dem Dokument-Editor der beste Weg."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -629,7 +645,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Sharepic- und Canvas-Editor",
     "anchor": "#sharepic--und-canvas-editor",
     "category": "Basics",
-    "text": "In den Beitragstext beim Teilen geht er, wenn „Bildbeschreibung im Beitragstext mitschicken“ angehakt ist. Auf schmalen Bildschirmen (unter 900 Pixel) gelten dieselben Wege. Grenzen: Ein Screenreader bekommt die Fläche nur als Kurzfassung („Seite 1: Text: …, Balken: …, Hintergrund“), nicht ihr Aussehen. Einen Alternativtext gibt es nur für das ganze Bild, nicht je Seite. Feste Elemente einer Vorlage lassen sich nicht löschen; das wird angesagt."
+    "text": "In den Beitragstext beim Teilen geht er, wenn „Bildbeschreibung im Beitragstext mitschicken“ angehakt ist. Bildbeschreibung für ein einzelnes Foto: Ist ein eigenes Bild oder das Hintergrundfoto einer Vorlage ausgewählt, öffnet „Bildbeschreibung“ in der Leiste ein Feld dafür. Leer gelassen gilt das Foto als Schmuck. Der PDF-Export nimmt die Beschreibung mit. Tauschst du das Foto aus, wird sie gelöscht, weil sie das neue Foto nicht beschreibt. Auf schmalen Bildschirmen (unter 900 Pixel) gelten dieselben Wege. Grenzen: Ein Screenreader bekommt die Fläche nur als Kurzfassung („Seite 1: Text: …, Balken: …, Hintergrund“), nicht ihr Aussehen. Einen Alternativtext gibt es nur für das ganze Bild, nicht je Seite. Feste Elemente einer Vorlage lassen sich nicht löschen; das wird angesagt."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
