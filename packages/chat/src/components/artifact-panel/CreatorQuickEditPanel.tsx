@@ -10,6 +10,7 @@ import { useState } from 'react';
 
 import { dropCachedSharepicRender } from '../../hooks/useSharepicThumbnail';
 import { useChatConfigStore } from '../../stores/chatConfigStore';
+import { useSharepicAltStore } from '../../stores/sharepicAltStore';
 import { useSharepicLiveStore } from '../../stores/sharepicLiveStore';
 import { useSharepicReviewStore } from '../../stores/sharepicReviewStore';
 
@@ -85,13 +86,20 @@ export function CreatorQuickEditPanel({
       dropCachedSharepicRender(variantId);
       useSharepicReviewStore.getState().setReviewed(variantId, next);
       const live = useSharepicLiveStore.getState();
-      if (editorChangesDropped) {
-        // The server let go of the canvas: the spec rules again.
-        live.dropEntry(variantId);
-        const active = live.activeVariant;
-        if (active?.variantId === variantId) {
-          live.setActiveVariant({ ...active, canvasId: null, initialProps: next });
+      // The server dropped the alt texts of the replaced spec; so does the session.
+      useSharepicAltStore.getState().clear(variantId);
+      const active = live.activeVariant;
+      if (active?.variantId === variantId) {
+        const { confirmedAlts: _old, ...rest } = active;
+        if (editorChangesDropped) {
+          // The server let go of the canvas: the spec rules again.
+          live.dropEntry(variantId);
+          live.setActiveVariant({ ...rest, canvasId: null, initialProps: next });
+        } else if (active.confirmedAlts) {
+          live.setActiveVariant(rest);
         }
+      } else if (editorChangesDropped) {
+        live.dropEntry(variantId);
       }
       // The mark pointed into the version that was just replaced.
       live.setMarkedRegion(null);

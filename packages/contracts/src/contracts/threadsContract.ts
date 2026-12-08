@@ -22,6 +22,7 @@ import {
   generateTitleResponseSchema,
   tabularFilesResponseSchema,
   saveReviewedSharepicBodySchema,
+  saveSharepicAltTextBodySchema,
   successResponseSchema,
   deleteThreadResponseSchema,
   errorResponseSchema,
@@ -211,6 +212,26 @@ export const threadsContract = c.router(
         500: errorResponseSchema,
       },
       summary: 'Save the reviewed spec of a chat creator sharepic',
+    },
+
+    /**
+     * PUT /api/chat-service/threads/:threadId/sharepic-variants/:variantId/alt-text
+     * The alt text the person confirmed for one image of a chat sharepic or
+     * carousel slide, kept on the persisted variant (`confirmedAlts`) so a
+     * reload and a shared thread show it.
+     */
+    saveSharepicAltText: {
+      method: 'PUT',
+      path: '/api/chat-service/threads/:threadId/sharepic-variants/:variantId/alt-text',
+      pathParams: z.object({ threadId: z.string(), variantId: z.string() }),
+      body: saveSharepicAltTextBodySchema,
+      responses: {
+        200: successResponseSchema,
+        401: errorResponseSchema,
+        404: errorResponseSchema,
+        500: errorResponseSchema,
+      },
+      summary: 'Save the confirmed alt text of a chat sharepic image',
     },
 
     /**

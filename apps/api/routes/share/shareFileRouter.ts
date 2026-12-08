@@ -31,6 +31,7 @@ import { requireAuth } from '../../middleware/authMiddleware.js';
 import { getThumbnailVariant } from '../../services/media/thumbnailCache.js';
 import { THUMBNAIL_WIDTHS, versionFromShareRow } from '../../services/media/thumbnailUrl.js';
 import { isRemovedStudioAssetShare } from '../../services/studioAssets/studioAssetShare.js';
+import { loadProjectCaptions } from '../../services/subtitler/projectCaptions.js';
 import { transferService } from '../../services/transferService.js';
 import { isInstanceAdmin } from '../../utils/adminAuthz.js';
 import { setContentDisposition } from '../../utils/http/contentDisposition.js';
@@ -109,6 +110,8 @@ interface ShareInfoResponse {
     transferMessage?: string | null;
     transferFiles?: Array<{ name: string; size: number; mimeType: string }> | null;
     duration?: number | null;
+    /** Transcript of a video made in the subtitler, for the page's caption track. */
+    captions?: Array<{ startTime: number; endTime: number; text: string }> | null;
     imageType?: string | null;
     dimensions?: {
       width?: number | undefined;
@@ -179,6 +182,9 @@ router.get(
         }
       } else if (share.media_type === 'video' || share.media_type === 'audio') {
         response.share!.duration = share.duration;
+        if (share.media_type === 'video') {
+          response.share!.captions = await loadProjectCaptions(share.project_id);
+        }
         // The public page picks the download extension from this (mp3 vs WAV).
         if (share.media_type === 'audio') response.share!.mimeType = share.mime_type;
       } else {

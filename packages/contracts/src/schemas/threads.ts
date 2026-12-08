@@ -205,4 +205,11 @@ export const tabularFilesResponseSchema = z.object({
 export const saveReviewedSharepicBodySchema = z.object({
   creatorSpec: sharepicSpecSchema,
 });
+/** One confirmed alt text of a chat sharepic image (#6269): which version, which slide. */
+export const saveSharepicAltTextBodySchema = z.object({
+  version: z.number().int().min(0),
+  slide: z.number().int().min(0),
+  text: z.string().trim().min(1).max(1000),
+});
+export type SaveSharepicAltTextBody = z.infer<typeof saveSharepicAltTextBodySchema>;
 export type SaveReviewedSharepicBody = z.infer<typeof saveReviewedSharepicBodySchema>;

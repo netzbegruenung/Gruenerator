@@ -256,6 +256,11 @@ export const sharepicVariantSchema = z
     label: z.string().optional(),
     /** Accessibility description generated alongside the sharepic text. */
     altText: z.string().optional(),
+    /**
+     * Alt texts the person confirmed (#6269), keyed `<version>:<slide>` (version
+     * 0 until the variant is a canvas, slide 0 for a single sharepic).
+     */
+    confirmedAlts: z.record(z.string(), z.string()).optional(),
     /** Set once the variant is minted into a canvas document. */
     canvasId: z.string().optional(),
     /** Per-slide states for deck variants (slider carousel). */
