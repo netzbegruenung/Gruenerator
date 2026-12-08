@@ -280,7 +280,7 @@ describe('validateEdl with a baseline (edits to plans stored before the overlay 
   });
 
   it('lets an unrelated edit through', () => {
-    const edited = { ...legacy, captions: { enabled: false, template: 'tanne' } };
+    const edited = { ...legacy, captions: { enabled: false, template: 'tanne' as const } };
     expect(validateEdl(edited, open, { baseline: legacy }).ok).toBe(true);
   });
 
@@ -299,7 +299,7 @@ describe('validateEdl with a baseline (edits to plans stored before the overlay 
   it('keeps a legacy clickbait title, rejects a new one', () => {
     const old = edl(short, { overlays: [t('c1.s5', 'Unglaublich, dieser Radweg')] });
     expect(
-      validateEdl({ ...old, captions: { enabled: false, template: 'tanne' } }, open, {
+      validateEdl({ ...old, captions: { enabled: false, template: 'tanne' as const } }, open, {
         baseline: old,
       }).ok
     ).toBe(true);
