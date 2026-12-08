@@ -187,3 +187,116 @@ describe('handgeschriebene Eingabefelder (WCAG 1.4.11)', () => {
     expect(weak).toEqual([]);
   });
 });
+
+/** All values of a colour token, in file order: light, dark (data-theme), dark (prefers-color-scheme). */
+function tokenValues(name: string): string[] {
+  return [...variables.matchAll(new RegExp(`--${name}:\\s*([^;]+);`, 'g'))].map((m) => {
+    const raw = m[1]!.trim();
+    const ref = /^var\(--([\w-]+)\)$/.exec(raw);
+    return ref ? token(ref[1]!) : raw;
+  });
+}
+
+describe('Fokusring und Symbole (WCAG 1.4.11, 2.4.11)', () => {
+  const [ringLight, ringDark] = tokenValues('color-ring-val');
+  const [mutedLight, mutedDark] = tokenValues('color-muted-foreground-val');
+
+  const cases = [
+    { name: 'Fokusring --color-ring', light: ringLight!, dark: ringDark! },
+    {
+      name: 'Symbol in Icon-Knöpfen (text-muted-foreground)',
+      light: mutedLight!,
+      dark: mutedDark!,
+    },
+    {
+      name: 'Symbol des Fab (grey-700 hell, grey-300 dunkel)',
+      light: token('grey-700'),
+      dark: token('grey-300'),
+    },
+  ];
+  for (const c of cases) {
+    it(`${c.name} hat mindestens 3:1`, () => {
+      const results = [
+        ...Object.entries(LIGHT).map(([bg, hex]) => [`hell/${bg}`, ratio(c.light, hex)] as const),
+        ...Object.entries(DARK).map(([bg, hex]) => [`dunkel/${bg}`, ratio(c.dark, hex)] as const),
+      ];
+      const failing = results.filter(([, r]) => r < 3).map(([bg, r]) => `${bg} ${r.toFixed(2)}:1`);
+      expect(failing).toEqual([]);
+    });
+  }
+
+  it('kein Fokusring wird durch Deckkraft abgeschwächt (ring-ring/NN unter 100)', () => {
+    // Auf Weiß fiel `ring-ring/50` auf 1,80:1, auf Sand 1,72:1, dunkel auf 2,0–2,4:1.
+    const out = execSync(
+      `git grep -nE "ring-ring/[0-9]+|color-ring-val[^;]*\\) [0-9]+%" -- apps/web/src packages/ui/src packages/chat/src packages/sites/src ':!*.vitest.*' || true`,
+      { cwd: root, encoding: 'utf8' }
+    ).trim();
+    expect(out).toBe('');
+  });
+});
+
+describe('Titelfeld im Bild-Studio auf dem Verlauf der Menüleiste (WCAG 1.4.3)', () => {
+  const page = read('apps/web/src/features/image-studio/CollabCanvasStudioPage.tsx');
+  const inputClass = /inputClassName="([^"]+)"/.exec(page)?.[1] ?? '';
+  const editor = read('packages/canvas-editor/src/styles/variables.css');
+  const gradient = /--editor-menubar-gradient:[^;]*;/.exec(editor)?.[0] ?? '';
+  const deep = /--editor-green-deep:\s*(#[0-9a-fA-F]{6})/.exec(editor)?.[1] ?? '';
+  const stops = [
+    ...gradient.replace('var(--editor-green-deep)', deep).matchAll(/#[0-9a-fA-F]{6}/g),
+  ].map((m) => m[0]);
+
+  function mix(a: string, b: string, t: number): string {
+    return (
+      '#' +
+      [1, 3, 5]
+        .map((i) =>
+          Math.round(
+            parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t
+          )
+            .toString(16)
+            .padStart(2, '0')
+        )
+        .join('')
+    );
+  }
+
+  /** Field colour over one gradient stop: solid token, or white at some alpha. */
+  function fieldOver(stop: string): string {
+    const solid = /(?:^|\s)bg-primary-(\d+)(?:\s|$)/.exec(inputClass)?.[1];
+    if (solid) return token(`primary-${solid}`);
+    const alpha = /(?:^|\s)bg-white\/(\d+)(?:\s|$)/.exec(inputClass)?.[1];
+    return alpha ? mix(stop, '#ffffff', Number(alpha) / 100) : stop;
+  }
+
+  it('liest den Verlauf (drei Stützstellen) und die Eingabeklassen', () => {
+    expect(stops).toHaveLength(3);
+    expect(inputClass).toContain('placeholder:text-white');
+  });
+
+  it('Platzhalter und Text erreichen 4,5:1 an jeder Stelle des Verlaufs', () => {
+    const failing = stops
+      .map((stop) => [stop, ratio('#ffffff', fieldOver(stop))] as const)
+      .filter(([, r]) => r < 4.5)
+      .map(([stop, r]) => `${stop} ${r.toFixed(2)}:1`);
+    expect(failing).toEqual([]);
+  });
+});
+
+describe('gedrückter Zustand nicht nur über Farbe (WCAG 1.4.1)', () => {
+  it('jede von Hand gesetzte aria-pressed-Klasse trägt ein Merkmal außer der Farbe', () => {
+    // Toggle, ToggleGroupItem und Button bringen den Innenrahmen selbst mit; wer
+    // `aria-pressed:` von Hand stylt, braucht Rahmen, Ring oder Schriftgewicht dazu.
+    const out = execSync(
+      `git grep -nE "aria-pressed:" -- apps/web/src packages/ui/src packages/chat/src packages/sites/src ':!*.vitest.*' || true`,
+      { cwd: root, encoding: 'utf8' }
+    ).trim();
+    const colourOnly = out
+      .split('\n')
+      .filter(Boolean)
+      .filter(
+        (line) => !/aria-pressed:(inset-ring|ring|font|underline|outline|border-[0-9])/.test(line)
+      )
+      .map((line) => line.split(':').slice(0, 2).join(':'));
+    expect(colourOnly).toEqual([]);
+  });
+});

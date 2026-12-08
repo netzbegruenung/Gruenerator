@@ -8,6 +8,7 @@ import { useBoardReadOnly } from '../context/BoardReadOnlyContext';
 import { useOpenCardMenu } from '../context/CardMenuContext';
 import { useTaskDone } from '../context/TaskDoneContext';
 import { checklistProgress, FIELD_IDS, parseAssignees, parseChecklists } from '../types';
+import { readableTextOn } from '../utils/labelColor';
 import { parseLocalDate } from '../utils/recurrence';
 
 import type { Row, Field, SelectOption } from '../types';
@@ -144,8 +145,11 @@ export const CardContent = memo(function CardContent({
 
       {isBeingEdited && activeUser && (
         <div
-          className="absolute -top-1.5 -right-1.5 flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-medium text-white shadow-sm z-10"
-          style={{ backgroundColor: activeUser.user.color }}
+          className="absolute -top-1.5 -right-1.5 flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-medium shadow-sm z-10"
+          style={{
+            backgroundColor: activeUser.user.color,
+            color: readableTextOn(activeUser.user.color),
+          }}
           title={`${activeUser.user.name} bearbeitet`}
         >
           <RobotAvatar
