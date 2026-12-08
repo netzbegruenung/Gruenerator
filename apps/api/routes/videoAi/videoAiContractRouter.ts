@@ -275,7 +275,7 @@ async function sendHighlightStill(req: Request, res: Response): Promise<void> {
       res.status(404).json({ error: 'Vorschlag nicht gefunden.' });
       return;
     }
-    const jpeg = await extractStill(source.path, source.seconds);
+    const jpeg = await extractStill(source.path, source.seconds, source.centerX);
     // A proposal's range never changes, so the frame does not either.
     res.setHeader('Content-Type', 'image/jpeg');
     res.setHeader('Cache-Control', 'private, max-age=86400');
