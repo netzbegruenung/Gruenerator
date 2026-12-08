@@ -3,6 +3,7 @@ import {
   filterGroupFeed,
   type GroupFeedItem,
   type GroupMember,
+  type ProjectTab,
 } from '@gruenerator/shared/groups';
 import { Button, LoadingSection } from '@gruenerator/ui';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -11,7 +12,6 @@ import { useSearchParams } from 'react-router-dom';
 
 import { type PickerItem } from '../AddExistingPicker';
 import { PROJECT_TABPANEL_ID } from '../project/ProjectTabs';
-import { type ProjectTab } from '../project/projectView';
 import { type ShareActions } from '../shareActions';
 
 import { GroupComposer } from './GroupComposer';

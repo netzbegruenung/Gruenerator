@@ -26,18 +26,21 @@ export function ProjectChatList({
   groupId,
   aside = null,
   hint = null,
+  defaultOpen = false,
 }: {
   groupId: string;
   aside?: ReactNode;
   /** Steht unter der Zeile, z. B. der Hinweis zum ausgeschalteten Teilen. */
   hint?: ReactNode;
+  /** Der Chats-Reiter zeigt die Liste gleich offen. */
+  defaultOpen?: boolean;
 }) {
   const router = useRouter();
   const theme = useTheme();
   const tone = useProjekteTone();
   const { data: threads = [], isPending, isError, refetch } = useProjectChats(groupId);
   // Oben steht der neue Chat, nicht die Liste.
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [showAll, setShowAll] = useState(false);
 
   let body: ReactNode = null;

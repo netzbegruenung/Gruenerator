@@ -1,4 +1,9 @@
-import { type GroupFeedItem, personInitials } from '@gruenerator/shared/groups';
+import {
+  type GroupFeedItem,
+  personInitials,
+  timelineEntries,
+  timelineSentence,
+} from '@gruenerator/shared/groups';
 import { cn, Dialog, DialogContent, DialogDescription, DialogTitle } from '@gruenerator/ui';
 import { type ReactNode, useId, useMemo, useState } from 'react';
 import { PiCaretRight, PiPulse } from 'react-icons/pi';
@@ -6,8 +11,6 @@ import { Link } from 'react-router-dom';
 
 import { feedItemHref } from '../../../config/groupFeedPresentation';
 import { formatRelativeDate } from '../../SpaceChatsSection';
-
-import { timelineEntries, timelineSentence } from './timeline';
 
 const SHOWN = 4;
 

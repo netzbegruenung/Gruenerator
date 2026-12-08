@@ -1,4 +1,4 @@
-import { type GroupFeedItem } from '@gruenerator/shared/groups';
+import { type GroupFeedItem, newSinceVisit } from '@gruenerator/shared/groups';
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -6,7 +6,6 @@ import { axe, renderWithProviders } from '../../../../test-utils';
 
 import { ProjectNewCard } from './overview/ProjectNewCard';
 import { PROJECT_TABPANEL_ID, ProjectTabs } from './ProjectTabs';
-import { newSinceVisit } from './projectView';
 
 describe('ProjectTabs', () => {
   it('moves between tabs with the arrow keys and marks new content', async () => {

@@ -10,7 +10,9 @@ export {
   GROUPS_QUERY_KEY,
   buildGroupInviteUrl,
   canManageShare,
+  canPostInGroup,
   canShareIntoGroup,
+  canStartProjectChat,
   isGroupArchived,
   splitArchivedGroups,
   sortGroups,
@@ -145,3 +147,35 @@ export {
   DEFAULT_GROUP_EMAIL_NOTIFICATIONS,
   GROUP_EMAIL_NOTIFICATION_OPTIONS,
 } from './emailNotifications.js';
+
+export {
+  PROJECT_TAB_LABELS,
+  newCountsByTab,
+  newSinceLabel,
+  newSinceVisit,
+  resolveProjectTab,
+  summaryPrompt,
+  tabOfItem,
+  visibleProjectViews,
+  type NewSinceVisit,
+  type ProjectTab,
+  type ProjectTabFlags,
+} from './projectView.js';
+export {
+  timelineEntries,
+  timelineSentence,
+  type TimelineEntry,
+  type TimelineSentence,
+} from './projectTimeline.js';
+export {
+  AI_CONTEXT_CARDS,
+  PROJECT_SIDEBAR_CARD_LABELS,
+  availableWidgets,
+  isWidgetLayoutCustomized,
+  orderWidgets,
+  splitWidgetLayout,
+  toggleHiddenCard,
+  widgetLayoutPrefs,
+  type ProjectWidgetLayout,
+  type WidgetAvailability,
+} from './widgetLayout.js';
