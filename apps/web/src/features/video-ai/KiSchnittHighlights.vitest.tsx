@@ -169,7 +169,24 @@ describe('KiSchnittHighlights', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Es läuft schon ein KI-Schnitt.'));
   });
 
+  it('shows no cut and design steps while the search runs', async () => {
+    server.use(
+      http.get('http://localhost/api/video-ai/projects/:ref', () =>
+        HttpResponse.json({ ...project, status: 'analyzing', highlights: null })
+      )
+    );
+    renderWithProviders(
+      <Routes>
+        <Route path="/studio/ki-schnitt/:slug" element={<KiSchnittProjectPage />} />
+      </Routes>,
+      { route: '/studio/ki-schnitt/hl1234' }
+    );
+    await screen.findByRole('button', { name: 'Abbrechen' });
+    expect(screen.queryByText('Gestalten')).toBeNull();
+  });
+
   it('stores a dismiss, keeps it after the refetch and takes it back', async () => {
+    vi.mocked(toast.success).mockClear();
     let stored = project;
     const sent: unknown[] = [];
     server.use(

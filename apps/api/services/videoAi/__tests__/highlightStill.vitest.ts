@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { extractStill, resolveStillSource, stillArgs } from '../highlights/highlightStill.js';
+import {
+  extractStill,
+  faceCenterAt,
+  resolveStillSource,
+  stillArgs,
+} from '../highlights/highlightStill.js';
 
 import type { ProjectRow } from '../projectRepository.js';
 
@@ -33,8 +38,37 @@ describe('stillArgs', () => {
       '-frames:v',
       '1',
     ]);
-    expect(args).toContain('scale=-2:640');
+    expect(args.find((a) => a.includes('scale=-2:640'))).toMatch(/^crop=.*ih\*9\/16.*,scale/);
     expect(args.at(-1)).toBe('pipe:1');
+  });
+
+  it('centres the 9:16 window on the face, clamped to the frame', () => {
+    const vf = (x: number | null) => stillArgs('in.mp4', 1, x).find((a) => a.startsWith('crop='));
+    expect(vf(0.8)).toContain('iw*0.8000-ow/2');
+    expect(vf(null)).toContain('iw*0.5000-ow/2');
+    expect(vf(0.8)).toContain('max(0,min(iw-ow,');
+  });
+});
+
+describe('faceCenterAt', () => {
+  const sample = (t: number, faces: { cx: number; w: number }[]) => ({
+    t,
+    faces: faces.map((f) => ({ ...f, cy: 0.4, h: f.w, score: 0.9, motion: 0, frontal: true })),
+  });
+  it('takes the largest face of the nearest sample within 2 s', () => {
+    const track = {
+      version: 1 as const,
+      samples: [
+        sample(60, [{ cx: 0.2, w: 0.3 }]),
+        sample(68, [
+          { cx: 0.3, w: 0.05 },
+          { cx: 0.72, w: 0.12 },
+        ]),
+      ],
+    };
+    expect(faceCenterAt(track, 68.5)).toBe(0.72);
+    expect(faceCenterAt(track, 64)).toBeNull();
+    expect(faceCenterAt(null, 68)).toBeNull();
   });
 });
 
@@ -44,6 +78,7 @@ describe('resolveStillSource', () => {
     expect(resolveStillSource(row, 'h1', path)).toEqual({
       path: '/media/tok/media.mp4',
       seconds: 68,
+      centerX: null,
     });
   });
 
@@ -68,7 +103,7 @@ describe('resolveStillSource', () => {
 const TESTSET = process.env.VIDEO_AI_TESTSET_DIR;
 describe.skipIf(!TESTSET)('extractStill (real ffmpeg)', () => {
   it('returns a jpeg', async () => {
-    const jpeg = await extractStill(`${TESTSET}/src/lanz-a.mp4`, 5);
+    const jpeg = await extractStill(`${TESTSET}/src/lanz-a.mp4`, 5, 0.9);
     expect(jpeg[0]).toBe(0xff);
     expect(jpeg[1]).toBe(0xd8);
   }, 60_000);
