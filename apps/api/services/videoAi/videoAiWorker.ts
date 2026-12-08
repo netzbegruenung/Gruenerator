@@ -139,7 +139,7 @@ export const GIVE_UP_SQL = `WITH before AS (
     SET status = 'failed', error = $3, tree_units = 0, claim_at = NULL, updated_at = now()
    FROM before
   WHERE p.id = before.id
-  RETURNING p.id, p.user_id, p.slug_suffix, p.title, before.tree_units, p.tree_day`;
+  RETURNING p.id, p.user_id, p.slug_suffix, p.title, p.brief, before.tree_units, p.tree_day`;
 
 /** Keeps a running job's claim fresh; a cancel or trash in between is not revived. */
 export const HEARTBEAT_SQL = `UPDATE video_ai_projects SET claim_at = now()
@@ -379,7 +379,10 @@ export async function drainVideoAiProjects(
   deps: VideoAiWorkerDeps = defaultDeps()
 ): Promise<boolean> {
   const givenUp = await deps.db.query<
-    Pick<ClaimedProject, 'id' | 'user_id' | 'slug_suffix' | 'title' | 'tree_units' | 'tree_day'>
+    Pick<
+      ClaimedProject,
+      'id' | 'user_id' | 'slug_suffix' | 'title' | 'brief' | 'tree_units' | 'tree_day'
+    >
   >(GIVE_UP_SQL, [MAX_ATTEMPTS, String(STALE_CLAIM_MS), GENERIC_FAILURE]);
   for (const row of givenUp) {
     if (row.tree_units > 0 && row.tree_day) {
