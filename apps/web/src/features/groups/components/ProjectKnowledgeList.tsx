@@ -13,9 +13,12 @@ import {
   DropdownMenuTrigger,
 } from '@gruenerator/ui';
 import { type ReactNode, useId, useState } from 'react';
+import { type IconType } from 'react-icons';
 import {
+  PiBookOpen,
   PiChatsCircle,
   PiDotsThreeVertical,
+  PiFiles,
   PiMagnifyingGlass,
   PiPencilSimple,
   PiX,
@@ -24,6 +27,7 @@ import { Link } from 'react-router-dom';
 
 import { FEED_KIND_ICONS, feedItemHref } from '../config/groupFeedPresentation';
 
+import { ProjectCardHeader } from './ProjectCardHeader';
 import { type ShareActions, ShareMenuItems, hasShareMenu, projectRoleLabel } from './shareActions';
 
 /** So viele Zeilen stehen eingeklappt da; der Rest klappt auf Wunsch auf. */
@@ -40,6 +44,10 @@ interface ProjectKnowledgeListProps {
   addMenu?: ReactNode;
   /** Kartentitel; die Liste trägt „Dateien" und „Notebooks". */
   title?: string;
+  /** Kopf-Icon; ohne Angabe: Notebooks bekommen das Buch, alles andere die Dateien. */
+  icon?: IconType;
+  /** Platz für das „⋮“-Menü im Kartenkopf. */
+  headerMenu?: ReactNode;
   emptyText?: ReactNode;
 }
 
@@ -60,6 +68,8 @@ export function ProjectKnowledgeList({
   onDiscuss,
   addMenu,
   title = 'Dateien',
+  icon,
+  headerMenu,
   emptyText = 'Noch keine Dateien. Mit „Hinzufügen“ lädst du Dateien hoch oder legst Texte und Docs an, die Chats in diesem Projekt nutzen.',
 }: ProjectKnowledgeListProps) {
   const headingId = useId();
@@ -77,32 +87,35 @@ export function ProjectKnowledgeList({
   return (
     <section
       aria-labelledby={headingId}
-      className="flex flex-col gap-xs rounded-[20px] bg-card p-md shadow-sm"
+      className="flex flex-col gap-xs rounded-[20px] bg-card px-md py-sm shadow-sm"
     >
-      <div className="flex items-center justify-between">
-        <h2 id={headingId} className="m-0 text-[17px] font-semibold">
-          {title}
-        </h2>
-        <div className="-mr-1 flex items-center gap-1">
-          {addMenu}
-          {items.length > 0 && (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="rounded-full"
-              aria-label={searchOpen ? `Suche in ${title} schließen` : searchLabel}
-              aria-expanded={searchOpen}
-              title={searchOpen ? 'Suche schließen' : searchLabel}
-              onClick={() => {
-                if (searchOpen) setQuery('');
-                setSearchOpen((v) => !v);
-              }}
-            >
-              {searchOpen ? <PiX aria-hidden /> : <PiMagnifyingGlass aria-hidden />}
-            </Button>
-          )}
-        </div>
-      </div>
+      <ProjectCardHeader
+        icon={icon ?? (title === 'Notebooks' ? PiBookOpen : PiFiles)}
+        title={title}
+        titleId={headingId}
+        menu={headerMenu}
+        actions={
+          <>
+            {addMenu}
+            {items.length > 0 && (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="rounded-full"
+                aria-label={searchOpen ? `Suche in ${title} schließen` : searchLabel}
+                aria-expanded={searchOpen}
+                title={searchOpen ? 'Suche schließen' : searchLabel}
+                onClick={() => {
+                  if (searchOpen) setQuery('');
+                  setSearchOpen((v) => !v);
+                }}
+              >
+                {searchOpen ? <PiX aria-hidden /> : <PiMagnifyingGlass aria-hidden />}
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {total > 0 && (
         <p className="m-0 text-[13px] text-muted-foreground">

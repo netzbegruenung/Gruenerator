@@ -44,7 +44,7 @@ describe('ProjectTasksCard', () => {
     expect(screen.getByText('Aufgabe a')).toBeInTheDocument();
     expect(screen.queryByText('Aufgabe b')).not.toBeInTheDocument();
     expect(screen.queryByText('Aufgabe c')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Aufgabe$/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Aufgabe anlegen$/ })).toHaveAttribute(
       'href',
       '/wiederkehrend/neu?projekt=g1'
     );
@@ -60,7 +60,7 @@ describe('ProjectTasksCard', () => {
   it('offers no new task in an archived project', () => {
     tasks.value = [];
     renderWithProviders(<ProjectTasksCard groupId="g1" archived />);
-    expect(screen.queryByRole('link', { name: /Aufgabe$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Aufgabe anlegen$/ })).not.toBeInTheDocument();
   });
 
   it('shows the tasks of an archived project as paused (#5951)', () => {

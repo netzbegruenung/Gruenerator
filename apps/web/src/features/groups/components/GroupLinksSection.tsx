@@ -1,10 +1,12 @@
-import { CardGrid, SectionHeader } from '@gruenerator/ui';
-import { memo, useState, useCallback } from 'react';
+import { CardGrid } from '@gruenerator/ui';
+import { memo, useState, useCallback, type ReactNode } from 'react';
 import { HiOutlineTrash, HiPencil } from 'react-icons/hi';
+import { PiLink } from 'react-icons/pi';
 
 import { getLinkIcon } from '../config/linkIcons';
 
 import GroupLinkDialog from './GroupLinkDialog';
+import { ProjectCardHeader } from './ProjectCardHeader';
 
 import type { GroupLink } from '../hooks/useGroups';
 
@@ -14,10 +16,19 @@ interface GroupLinksSectionProps {
   onUpdateLink: (data: Omit<GroupLink, 'id'> & { linkId: string }) => void;
   onDeleteLink: (linkId: string) => void;
   isUpdatingLink: boolean;
+  /** Platz für das „⋮“-Menü im Kartenkopf. */
+  headerMenu?: ReactNode;
 }
 
 const GroupLinksSection = memo(
-  ({ links, isAdmin, onUpdateLink, onDeleteLink, isUpdatingLink }: GroupLinksSectionProps) => {
+  ({
+    links,
+    isAdmin,
+    onUpdateLink,
+    onDeleteLink,
+    isUpdatingLink,
+    headerMenu,
+  }: GroupLinksSectionProps) => {
     const [editingLink, setEditingLink] = useState<GroupLink | null>(null);
 
     const handleSaveEdit = useCallback(
@@ -33,7 +44,12 @@ const GroupLinksSection = memo(
 
     return (
       <div>
-        <SectionHeader size="sm" title="Links" />
+        <ProjectCardHeader
+          icon={PiLink}
+          title="Links"
+          titleId="projekt-links-titel"
+          menu={headerMenu}
+        />
         <CardGrid columns="3">
           {links.map((link) => {
             const IconComponent = getLinkIcon(link.icon);

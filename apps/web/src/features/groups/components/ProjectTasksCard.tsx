@@ -1,9 +1,12 @@
 import { describeRecurrence } from '@gruenerator/shared/grueneratoren';
+import { type ReactNode } from 'react';
 import { PiClockCounterClockwise, PiPlus } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
 import { useRecurringTasks } from '../../recurring-tasks/api';
 import { useScheduledTasksEnabled } from '../../recurring-tasks/useScheduledTasksEnabled';
+
+import { ProjectCardHeader } from './ProjectCardHeader';
 
 const SHOWN = 3;
 
@@ -16,7 +19,15 @@ const SHOWN = 3;
  * `archived`: ein archiviertes Projekt nimmt nichts Neues an, also keine neue
  * Aufgabe; seine Aufgaben ruhen (der Scheduler überspringt sie, #5951).
  */
-export function ProjectTasksCard({ groupId, archived }: { groupId: string; archived: boolean }) {
+export function ProjectTasksCard({
+  groupId,
+  archived,
+  headerMenu,
+}: {
+  groupId: string;
+  archived: boolean;
+  headerMenu?: ReactNode;
+}) {
   const { data: tasks = [] } = useRecurringTasks();
   const own = tasks.filter((t) => t.groupId === groupId);
   // Experimental feature, off by default (Settings → Allgemein → Experimentell).
@@ -27,24 +38,24 @@ export function ProjectTasksCard({ groupId, archived }: { groupId: string; archi
       aria-labelledby="projekt-geplant-titel"
       className="flex flex-col gap-xs rounded-[20px] bg-card px-md py-sm shadow-sm"
     >
-      <div className="flex items-center gap-sm">
-        <PiClockCounterClockwise
-          aria-hidden
-          className="size-5 shrink-0 text-primary-600 dark:text-primary-400"
-        />
-        <h2 id="projekt-geplant-titel" className="m-0 min-w-0 flex-1 text-[15px] font-semibold">
-          Geplant
-        </h2>
-        {!archived && (
-          <Link
-            to={`/wiederkehrend/neu?projekt=${groupId}`}
-            className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-primary-600 dark:text-primary-400 hover:bg-muted"
-          >
-            <PiPlus aria-hidden className="size-4" />
-            Aufgabe
-          </Link>
-        )}
-      </div>
+      <ProjectCardHeader
+        icon={PiClockCounterClockwise}
+        title="Geplant"
+        titleId="projekt-geplant-titel"
+        menu={headerMenu}
+        actions={
+          !archived && (
+            <Link
+              to={`/wiederkehrend/neu?projekt=${groupId}`}
+              aria-label="Aufgabe anlegen"
+              title="Aufgabe anlegen"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-foreground hover:bg-muted"
+            >
+              <PiPlus aria-hidden />
+            </Link>
+          )
+        }
+      />
       {archived && own.length > 0 && (
         <p className="m-0 text-xs text-muted-foreground">
           Pausiert, solange das Projekt archiviert ist.
