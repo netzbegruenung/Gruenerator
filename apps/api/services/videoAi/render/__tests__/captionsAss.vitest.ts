@@ -1,0 +1,176 @@
+import { execFile } from 'node:child_process';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { promisify } from 'node:util';
+
+import { videoAiCaptionTemplateSchema, type VideoAiTimeline } from '@gruenerator/contracts';
+import { describe, expect, it } from 'vitest';
+
+import { ffmpegPath } from '../../../subtitler/ffmpegWrapper.js';
+import {
+  buildCaptionsAss,
+  groupCaptionWords,
+  KI_CAPTION_STYLES,
+  wordsPerCaption,
+} from '../captionsAss.js';
+
+const run = promisify(execFile);
+type Word = VideoAiTimeline['words'][number];
+const OUT = { width: 1080, height: 1920 };
+
+function words(texts: string[], segmentIndex = 0, from = 0): Word[] {
+  return texts.map((text, i) => ({
+    text,
+    outStart: from + i * 0.5,
+    outEnd: from + i * 0.5 + 0.4,
+    segmentIndex,
+  }));
+}
+
+const opts = { fontsAvailable: true };
+const dialogues = (ass: string) => ass.split('\n').filter((l) => l.startsWith('Dialogue:'));
+
+describe('KI_CAPTION_STYLES', () => {
+  it('has a style for every template of the contract', () => {
+    expect(Object.keys(KI_CAPTION_STYLES).sort()).toEqual(
+      [...videoAiCaptionTemplateSchema.options].sort()
+    );
+  });
+
+  it.each(Object.entries(KI_CAPTION_STYLES))(
+    '%s: colours land in the style block as &HAABBGGRR',
+    (_k, spec) => {
+      const ass = buildCaptionsAss({ words: words(['Hallo', 'Welt']) }, OUT, spec, opts);
+      const style = ass
+        .split('\n')
+        .find((l) => l.startsWith('Style: Default'))!
+        .split(',');
+      const bgr = (hex: string) =>
+        `&H00${hex.slice(5, 7)}${hex.slice(3, 5)}${hex.slice(1, 3)}`.toUpperCase();
+      expect(style[3]).toBe(bgr(spec.primary));
+      expect(style[4]).toBe(bgr(spec.highlight));
+      expect(style[1]).toBe(spec.fontName);
+      expect(style[2]).toBe('77'); // 1080 / 14
+      if (spec.bar) {
+        expect(style[5]).toBe(bgr(spec.bar));
+        expect(style[15]).toBe('3');
+      } else {
+        expect(style[15]).toBe('1');
+      }
+    }
+  );
+
+  it('converts the editor colours exactly (tanne bar, grashalm highlight)', () => {
+    const tanne = buildCaptionsAss(
+      { words: words(['a']) },
+      OUT,
+      KI_CAPTION_STYLES['balken-tanne'],
+      opts
+    );
+    expect(tanne).toContain(',&H00385500,'); // #005538
+    const gras = buildCaptionsAss({ words: words(['a']) }, OUT, KI_CAPTION_STYLES.klar, opts);
+    expect(gras).toContain('&H0024BD8A'); // #8ABD24
+  });
+});
+
+describe('grouping', () => {
+  it('uses 4 words per caption in portrait, 8 in landscape', () => {
+    expect(wordsPerCaption(OUT)).toBe(4);
+    expect(wordsPerCaption({ width: 1920, height: 1080 })).toBe(8);
+  });
+
+  it('groups by 4 and breaks at sentence ends like the editor', () => {
+    const g = groupCaptionWords(words(['a', 'b', 'c', 'd', 'e', 'f.', 'g', 'h']), 4);
+    expect(g.map((x) => x.map((w) => w.text))).toEqual([
+      ['a', 'b', 'c', 'd'],
+      ['e', 'f.'],
+      ['g', 'h'],
+    ]);
+  });
+
+  it('never groups across a segment boundary', () => {
+    const w = [...words(['eins', 'zwei'], 0), ...words(['drei', 'vier'], 1, 2)];
+    const g = groupCaptionWords(w, 4);
+    expect(g.map((x) => x.map((y) => y.text))).toEqual([
+      ['eins', 'zwei'],
+      ['drei', 'vier'],
+    ]);
+    const lines = dialogues(buildCaptionsAss({ words: w }, OUT, KI_CAPTION_STYLES.tanne, opts));
+    expect(lines).toHaveLength(4); // one event per spoken word
+    expect(lines.some((l) => l.includes('zwei') && l.includes('drei'))).toBe(false);
+  });
+});
+
+describe('events', () => {
+  it('marks only the spoken word per event', () => {
+    const lines = dialogues(
+      buildCaptionsAss({ words: words(['Ein', 'Satz']) }, OUT, KI_CAPTION_STYLES.klar, opts)
+    );
+    expect(lines[0]).toContain('{\\1c&H0024BD8A&\\1a&H00&}Ein{\\r}');
+    expect(lines[0]).toContain('{\\1a&H26&}Satz');
+    expect(lines[1]).toContain('{\\1a&H26&}Ein');
+    expect(lines[0]).toContain('\\pos(540,1536)');
+  });
+
+  it('escapes braces, backslashes and newlines in words', () => {
+    const lines = dialogues(
+      buildCaptionsAss(
+        { words: words(['a{b}', 'c\\d', 'e\nf']) },
+        OUT,
+        KI_CAPTION_STYLES.weiss,
+        opts
+      )
+    );
+    const text = lines[0];
+    expect(text).toContain('a\\{b\\}');
+    expect(text).toContain('c\\\\d');
+    expect(text).toContain('e f');
+    expect(text).not.toContain('\n');
+  });
+
+  it('falls back to Raleway without the brand fonts', () => {
+    const ass = buildCaptionsAss({ words: words(['a']) }, OUT, KI_CAPTION_STYLES.tanne, {
+      fontsAvailable: false,
+    });
+    expect(ass).toContain('Style: Default,Raleway,');
+  });
+});
+
+describe('libass', () => {
+  it('accepts the file (render a frame with ffmpeg)', async () => {
+    const dir = path.join('/private/tmp/claude-501', 'captions-ass-test');
+    await mkdir(dir, { recursive: true });
+    try {
+      const out540 = { width: 540, height: 960 };
+      const file = path.join(dir, 'c.ass');
+      await writeFile(
+        file,
+        buildCaptionsAss(
+          { words: words(['Hallo', 'liebe', 'Leute'], 0, 0) },
+          out540,
+          KI_CAPTION_STYLES.tanne,
+          opts
+        )
+      );
+      const png = path.join(dir, 'f.png');
+      await run(ffmpegPath, [
+        '-v',
+        'error',
+        '-y',
+        '-f',
+        'lavfi',
+        '-i',
+        'testsrc=size=540x960:rate=30:duration=2',
+        '-vf',
+        `ass=${file}`,
+        '-frames:v',
+        '1',
+        '-ss',
+        '0.6',
+        png,
+      ]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
