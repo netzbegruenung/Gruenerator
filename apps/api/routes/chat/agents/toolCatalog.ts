@@ -30,7 +30,7 @@
  * Loop-level concerns (guards, SSE cards, timeouts, truncation, step recording)
  * are layered on separately by `wrapToolsForLoop`.
  */
-import { LANDESVERBAENDE, resolveSkillMention } from '@gruenerator/shared/agents';
+import { friendForAgent, LANDESVERBAENDE, resolveSkillMention } from '@gruenerator/shared/agents';
 import { isIntentAllowedForLocale } from '@gruenerator/shared/chat-intents';
 import { tool, type Tool, type ToolSet } from 'ai';
 import { z } from 'zod';
@@ -150,6 +150,7 @@ import { agentAllowsWebSearch, createSearchTools } from './searchTools.js';
 import { makeCheckSharepicTool } from './sharepicCheckTool.js';
 import { makeEditSharepicTool, makeReadSharepicTool } from './sharepicLoopTools.js';
 import { hasThreadSheet, makeEditSheetTool, makeReadSheetTool } from './sheetLoopTools.js';
+import { makeSocialPostsTool } from './socialPostsTool.js';
 import { isTabelleAuswertenMountable, makeTabelleAuswertenTool } from './tabelleAuswertenTool.js';
 import { makeRecipesTool } from './textFormTools.js';
 import { threadHasArtifact } from './threadArtifactTarget.js';
@@ -1063,6 +1064,13 @@ NICHT für eine Zusammenfassung des ganzen Dokuments — dafür gibt es \`summar
     // Keine Gruppe in `toolScope.ts`: „Was ist heute los?" trägt kein Stichwort,
     // an dem ein Tor sicher öffnen könnte.
     tools.briefing_lesen = makeBriefingLesenTool({ sourceRegistry, state });
+    // Grünerator Friends: die Posts der Grünen nach Datum. Nur im Thread des
+    // Social-Media-Friends — dort ist es das Kernwerkzeug, überall sonst kostete
+    // es nur ein Schema. Die Routen des Friends sind admin-gegated; wer den
+    // Agent per `agentId` anderswo erzwingt, liest öffentliche Posts, mehr nicht.
+    if (friendForAgent(state.agentConfig?.identifier)?.id === 'social') {
+      tools.social_posts_lesen = makeSocialPostsTool({ sourceRegistry, state });
+    }
     // Documentation search (`hilfe`). Mounted broadly like the other domain
     // tools — the classifier routinely labels an operating question `direct` or
     // `search`, and gating on intent would hide the tool exactly then. In-process

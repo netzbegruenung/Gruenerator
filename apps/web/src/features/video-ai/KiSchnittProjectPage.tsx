@@ -3,7 +3,11 @@
  * then the preview (the editor app in player-only mode), correction rounds,
  * the versions, what was cut out, and the hand-off to the editor.
  */
-import { type VideoAiProjectDto, type VideoAiStatus } from '@gruenerator/contracts';
+import {
+  type VideoAiHookArt,
+  type VideoAiProjectDto,
+  type VideoAiStatus,
+} from '@gruenerator/contracts';
 import { extractSlugSuffix } from '@gruenerator/shared/utils';
 import { Button, Textarea, useAnnouncement } from '@gruenerator/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -22,6 +26,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
+import { FinishedVideoBlock } from './FinishedVideoBlock';
 import KiSchnittHighlights from './KiSchnittHighlights';
 import {
   applyOps,
@@ -29,6 +34,7 @@ import {
   getProject,
   handOff,
   isActive,
+  projectHasRunningRender,
   projectQueryKey,
   projectsQueryKey,
   removeProject,
@@ -42,6 +48,12 @@ import { useDocumentTitle } from '@/components/hooks/useDocumentTitle';
 
 const formatTime = (s: number) =>
   `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+const HOOK_ART_LABEL: Record<VideoAiHookArt, string> = {
+  widerspruch: 'Widerspruch',
+  ergebnis: 'Ergebnis',
+  frage: 'Frage',
+};
 
 const isPortrait = (project: VideoAiProjectDto) =>
   project.brief.format === '9:16' || project.brief.format === '4:5';
@@ -136,6 +148,15 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
     onSuccess: store,
     onError,
   });
+  const hookTitle = useMutation({
+    mutationFn: (text: string) =>
+      applyOps(project.id, {
+        baseVersion: project.version ?? 1,
+        ops: [{ kind: 'set_hook_title', text }],
+      }),
+    onSuccess: store,
+    onError,
+  });
   const choose = useMutation({
     mutationFn: (v: number) => selectVersion(project.id, v),
     onSuccess: store,
@@ -166,6 +187,12 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
   });
 
   useAnnouncement(isActive(project.status) ? `${STATUS_LABEL[project.status]} …` : '', 'polite');
+
+  const hookVariants = project.edl?.hookTitleVariants ?? [];
+  const currentHook = project.edl?.overlays.find((o) => o.kind === 'titel' && o.preset === 'hook');
+  const currentHookText = currentHook?.kind === 'titel' ? currentHook.text : null;
+  // Show the chosen radio at once; the project catches up when the op returns.
+  const shownHookText = hookTitle.isPending ? hookTitle.variables : currentHookText;
 
   const trash = (
     <Button variant="outline" size="sm" onClick={() => remove.mutate()} disabled={remove.isPending}>
@@ -249,9 +276,15 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
     <div className="mt-lg grid gap-lg lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className={`space-y-sm ${isPortrait(project) ? 'mx-auto w-full max-w-sm' : ''}`}>
         <Preview project={project} onTime={setTime} />
-        <Button className="w-full" onClick={() => toEditor.mutate()} disabled={toEditor.isPending}>
-          Im Editor weiterbearbeiten
-        </Button>
+        {project.handedOff && (
+          <Button
+            className="w-full"
+            onClick={() => toEditor.mutate()}
+            disabled={toEditor.isPending}
+          >
+            Im Editor weiterbearbeiten
+          </Button>
+        )}
         <p className="text-xs text-grey-500">
           {project.handedOff
             ? 'Der KI-Schnitt liegt im Editor. Änderungen machst du jetzt dort.'
@@ -281,6 +314,38 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
             <p className="text-grey-500">{project.rationale}</p>
           </div>
         )}
+
+        {!project.handedOff && currentHook && hookVariants.length > 0 && (
+          <fieldset className="space-y-xs" aria-busy={hookTitle.isPending}>
+            <legend className="text-lg font-semibold text-foreground-heading">Hook-Titel</legend>
+            {hookVariants.map((variant) => (
+              <label
+                key={`${variant.art}:${variant.text}`}
+                className="flex cursor-pointer items-start gap-xs rounded-lg border border-grey-200 p-sm text-sm has-[:checked]:border-primary-600 dark:border-grey-700"
+              >
+                <input
+                  type="radio"
+                  name={`${id}-hook`}
+                  className="mt-0.5"
+                  checked={variant.text === shownHookText}
+                  onChange={() => {
+                    if (!hookTitle.isPending) hookTitle.mutate(variant.text);
+                  }}
+                />
+                <span className="flex-1">{variant.text}</span>
+                <span className="rounded-full bg-grey-100 px-xs py-0.5 text-xs text-grey-600 dark:bg-grey-800 dark:text-grey-300">
+                  {HOOK_ART_LABEL[variant.art]}
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        )}
+
+        <FinishedVideoBlock
+          project={project}
+          onEditor={() => toEditor.mutate()}
+          editorPending={toEditor.isPending}
+        />
 
         {!project.handedOff && (
           <section aria-labelledby={`${id}-fix`} className="space-y-xs">
@@ -400,7 +465,10 @@ export default function KiSchnittProjectPage() {
     queryKey: projectQueryKey(ref),
     enabled: ref.length > 0,
     queryFn: () => getProject(ref),
-    refetchInterval: (query) => (isActive(query.state.data?.status) ? 3000 : false),
+    refetchInterval: (query) =>
+      isActive(query.state.data?.status) || projectHasRunningRender(query.state.data)
+        ? 3000
+        : false,
   });
   useDocumentTitle(data ? `${data.title} – KI-Schnitt – Grünerator` : 'KI-Schnitt – Grünerator');
 

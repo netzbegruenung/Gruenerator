@@ -22,6 +22,7 @@ import {
   LayoutDashboard,
   LifeBuoy,
   Megaphone,
+  TriangleAlert,
   MessageSquare,
   Newspaper,
   Share2,
@@ -271,6 +272,18 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
     icon: Sun,
     group: 'system',
   },
+  friend_message: {
+    label: 'Friends',
+    description: 'Wenn dir ein Friend von sich aus schreibt',
+    icon: Megaphone,
+    group: 'system',
+  },
+  friend_attention: {
+    label: 'Friends: braucht dich',
+    description: 'Wenn ein Friend nach Fehlern pausiert und du ihn wieder einschalten musst',
+    icon: TriangleAlert,
+    group: 'attention',
+  },
   video_ai_ready: {
     label: 'KI-Schnitt fertig',
     description: 'Wenn dein KI-Schnitt zur Vorschau bereitsteht',
@@ -311,6 +324,8 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
 const HIDDEN_FROM_PREFS: ReadonlySet<NotificationType> = new Set<NotificationType>([
   'new_avatars',
   'daily_briefing',
+  'friend_message',
+  'friend_attention',
 ]);
 
 /** Raw types grouped by category, in group order, for the expert table. */

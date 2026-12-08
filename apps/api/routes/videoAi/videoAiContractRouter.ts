@@ -31,7 +31,8 @@ import {
   isHighlightsParent,
   markHandedOff,
   selectVersion,
-  toProjectDto,
+  queueVideoAiRender,
+  toProjectDtoWithRenders,
   trashVideoAiProject,
   type MediaForInput,
 } from '../../services/videoAi/projectRepository.js';
@@ -170,21 +171,24 @@ export const videoAiContractRouter = s.router(videoAiContract, {
   applyOps: async ({ req, params, body }) => {
     const result = await applyDirectOps(params.id, getUser(req).id, body);
     return result.ok
-      ? { status: 200 as const, body: toProjectDto(result.row) }
+      ? { status: 200 as const, body: await toProjectDtoWithRenders(result.row) }
       : { status: result.status as 400 | 404 | 409, body: { error: result.error } };
   },
 
   revise: async ({ req, params, body }) => {
     const result = await reviseProject(params.id, getUser(req).id, body);
     return result.ok
-      ? { status: 200 as const, body: { project: toProjectDto(result.row), reply: result.reply } }
+      ? {
+          status: 200 as const,
+          body: { project: await toProjectDtoWithRenders(result.row), reply: result.reply },
+        }
       : { status: result.status as 404 | 409 | 429 | 503, body: { error: result.error } };
   },
 
   selectVersion: async ({ req, params }) => {
     const userId = getUser(req).id;
     const row = await selectVersion(params.id, userId, params.version);
-    if (row) return { status: 200 as const, body: toProjectDto(row) };
+    if (row) return { status: 200 as const, body: await toProjectDtoWithRenders(row) };
     const existing = await loadOwnProjectRow(params.id, userId);
     if (!existing) return NOT_FOUND;
     return {
@@ -200,7 +204,7 @@ export const videoAiContractRouter = s.router(videoAiContract, {
   handOff: async ({ req, params }) => {
     const userId = getUser(req).id;
     const row = await markHandedOff(params.id, userId);
-    if (row) return { status: 200 as const, body: toProjectDto(row) };
+    if (row) return { status: 200 as const, body: await toProjectDtoWithRenders(row) };
     const existing = await loadOwnProjectRow(params.id, userId);
     if (!existing) return NOT_FOUND;
     return {
@@ -232,6 +236,13 @@ export const videoAiContractRouter = s.router(videoAiContract, {
     );
     const tokens = new Map(media.map((m) => [m.id, m.share_token]));
     return { status: 200 as const, body: compileTimeline(row, row.analysis, version, tokens) };
+  },
+
+  createRender: async ({ req, params, body }) => {
+    const result = await queueVideoAiRender(params.id, getUser(req).id, body.version);
+    return result.ok
+      ? { status: 202 as const, body: result.render }
+      : { status: result.status, body: { error: result.error } };
   },
 
   remove: async ({ req, params }) => {

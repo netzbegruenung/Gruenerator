@@ -402,6 +402,13 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     accent: 'retrieval',
     queryKeys: ['suche', 'thema', 'land', 'landesverband'],
   },
+  social_posts_lesen: {
+    label: 'Posts gelesen',
+    activeLabel: 'Lese die Posts der Grünen',
+    iconKey: 'globe',
+    accent: 'retrieval',
+    queryKeys: ['konto', 'landesverband', 'plattform', 'von', 'bis'],
+  },
   abgeordnetenwatch: {
     label: 'Abgeordnetenwatch',
     activeLabel: 'Frage Abgeordnetenwatch ab',

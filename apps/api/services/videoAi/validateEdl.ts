@@ -16,8 +16,10 @@
  */
 import { type VideoAiEdl, type VideoAiOverlay } from '@gruenerator/contracts';
 
+import { isClickbait } from './hookTitles.js';
+import { normalizeText, numbersIn, quotesIn } from './textChecks.js';
 import { buildTimeline, type Timeline } from './timeline.js';
-import { normalizeToken, spokenBefore, type TranscriptUnit } from './transcriptUnits.js';
+import { spokenBefore, type TranscriptUnit } from './transcriptUnits.js';
 
 export interface ValidationClip {
   id: string;
@@ -44,7 +46,19 @@ export type ValidationResult = { ok: true; timeline: Timeline } | { ok: false; e
 
 export const LENGTH_TOLERANCE = 0.15;
 
-export function validateEdl(edl: VideoAiEdl, ctx: ValidationContext): ValidationResult {
+export interface ValidateOptions {
+  /**
+   * The plan before an edit. The overlay rules added later (density, gap, clickbait) then block
+   * only what the edit ADDS, so a plan stored before them can still be edited.
+   */
+  baseline?: VideoAiEdl;
+}
+
+export function validateEdl(
+  edl: VideoAiEdl,
+  ctx: ValidationContext,
+  options: ValidateOptions = {}
+): ValidationResult {
   const errors: string[] = [];
   const clipById = new Map(ctx.clips.map((c) => [c.id, c]));
 
@@ -65,6 +79,7 @@ export function validateEdl(edl: VideoAiEdl, ctx: ValidationContext): Validation
   }
 
   errors.push(...checkOverlays(edl, ctx, clipById));
+  errors.push(...newOverlayRuleErrors(edl, ctx, timeline, options.baseline));
   errors.push(...checkMusic(edl, ctx));
 
   if (errors.length > 0 || timeline === null) return { ok: false, errors };
@@ -182,26 +197,162 @@ function checkOverlays(
   return errors;
 }
 
+/** Cap of 3 per 60 s window; a video under a minute is one window. */
+export const OVERLAY_MIN_ALLOWED = 3;
+export const OVERLAYS_PER_MINUTE = 3;
+export const OVERLAY_MIN_GAP_SECONDS = 1.2;
+
+/** Text and image overlays per 60 s of output, and the air between two of them. */
+interface OverlayRuleFindings {
+  clickbait: string[];
+  /** Number of counted overlays when it exceeds the cap. */
+  count: { message: string; n: number } | null;
+  /** Number of counted overlays, over the cap or not. */
+  counted: number;
+  /** Each gap message with the indices (in `edl.overlays`) of the two overlays it is about. */
+  gaps: { message: string; pair: [number, number] }[];
+}
+
+function overlayRuleFindings(edl: VideoAiEdl, timeline: Timeline | null): OverlayRuleFindings {
+  const found: OverlayRuleFindings = { clickbait: [], count: null, counted: 0, gaps: [] };
+  edl.overlays.forEach((o, i) => {
+    if (o.kind === 'titel' && isClickbait(o.text)) {
+      found.clickbait.push(`Overlay ${i + 1} (${o.kind}): Der Titel klingt reißerisch.`);
+    }
+  });
+  if (!timeline) return found;
+  const unitStart = new Map<number, number>();
+  for (const p of timeline.pieces) {
+    if (!unitStart.has(p.segmentIndex)) unitStart.set(p.segmentIndex, p.outStart);
+  }
+  const shown: { label: string; index: number; start: number; end: number }[] = [];
+  edl.overlays.forEach((o, i) => {
+    if (o.kind !== 'titel' && o.kind !== 'asset') return;
+    const index = edl.segments.findIndex((s) => s.unitId === o.atUnit);
+    const start = unitStart.get(index);
+    // A segment without pieces has no output time; nothing to measure.
+    if (start === undefined) return;
+    shown.push({
+      label: `Overlay ${i + 1} (${o.kind})`,
+      index: i,
+      start,
+      end: start + o.durationSeconds,
+    });
+  });
+  const allowed = Math.max(
+    OVERLAY_MIN_ALLOWED,
+    Math.ceil((OVERLAYS_PER_MINUTE * timeline.duration) / 60)
+  );
+  found.counted = shown.length;
+  if (shown.length > allowed) {
+    found.count = {
+      n: shown.length,
+      message: `Höchstens ${allowed} Einblendungen bei ${Math.round(timeline.duration)} s Video, nicht ${shown.length}.`,
+    };
+  }
+  shown.sort((a, b) => a.start - b.start);
+  for (let i = 1; i < shown.length; i++) {
+    if (shown[i].start - shown[i - 1].end < OVERLAY_MIN_GAP_SECONDS - 1e-6) {
+      found.gaps.push({
+        message: `${shown[i].label}: zu dicht an der vorigen Einblendung (mindestens 1,2 s Abstand).`,
+        pair: [shown[i - 1].index, shown[i].index],
+      });
+    }
+  }
+  return found;
+}
+
+const withoutLabel = (message: string): string => message.replace(/^Overlay \d+ \([a-z]+\): /, '');
+
+function newOverlayRuleErrors(
+  edl: VideoAiEdl,
+  ctx: ValidationContext,
+  timeline: Timeline | null,
+  baselineEdl: VideoAiEdl | undefined
+): string[] {
+  const now = overlayRuleFindings(edl, timeline);
+  const flat = (f: OverlayRuleFindings): string[] => [
+    ...f.clickbait,
+    ...(f.count ? [f.count.message] : []),
+    ...f.gaps.map((g) => g.message),
+  ];
+  if (!baselineEdl) return flat(now);
+
+  let before: OverlayRuleFindings;
+  try {
+    const baselineTimeline = buildTimeline({
+      unitIds: baselineEdl.segments.map((s) => s.unitId),
+      units: ctx.units,
+      clipDurations: new Map(ctx.clips.map((c) => [c.id, c.duration])),
+    });
+    before = overlayRuleFindings(baselineEdl, baselineTimeline);
+  } catch {
+    before = overlayRuleFindings(baselineEdl, null);
+  }
+  // Clickbait: multiset difference on the message without its overlay number: what was already
+  // wrong stays.
+  const allowedLeft = new Map<string, number>();
+  for (const m of before.clickbait.map(withoutLabel)) {
+    allowedLeft.set(m, (allowedLeft.get(m) ?? 0) + 1);
+  }
+  const errors: string[] = [];
+  for (const m of now.clickbait) {
+    const key = withoutLabel(m);
+    const left = allowedLeft.get(key) ?? 0;
+    if (left > 0) allowedLeft.set(key, left - 1);
+    else errors.push(m);
+  }
+  // Gaps: only when the edit added one of the two overlays or changed its own placement. A pure
+  // time shift from removing or reordering sentences is not the edit's overlay change.
+  const touched = touchedOverlays(edl, baselineEdl);
+  for (const g of now.gaps) {
+    if (touched.has(g.pair[0]) || touched.has(g.pair[1])) errors.push(g.message);
+  }
+  // Count: only when the edit adds overlays and the result is over its cap. A shorter cut lowers
+  // the cap without the edit having added anything.
+  if (now.count && now.counted > before.counted) errors.push(now.count.message);
+  return errors;
+}
+
+/** What an overlay shows, apart from where and how long. */
+function overlayContentKey(o: VideoAiOverlay): string {
+  const {
+    atUnit: _a,
+    durationSeconds: _d,
+    ...content
+  } = o as VideoAiOverlay & {
+    atUnit?: string;
+    durationSeconds?: number;
+  };
+  return JSON.stringify(content);
+}
+
+/**
+ * Indices of text and image overlays that are new in `edl` or whose own anchor or duration
+ * differs from the baseline overlay with the same content. Overlays have no id, so identity is
+ * the content; an exact match (same anchor and duration) is taken first.
+ */
+function touchedOverlays(edl: VideoAiEdl, baselineEdl: VideoAiEdl): Set<number> {
+  const counted = (o: VideoAiOverlay): boolean => o.kind === 'titel' || o.kind === 'asset';
+  const pool = baselineEdl.overlays.filter(counted).map((o) => ({ o, used: false }));
+  const place = (o: VideoAiOverlay): string =>
+    `${(o as { atUnit?: string }).atUnit}|${(o as { durationSeconds?: number }).durationSeconds}`;
+  const touched = new Set<number>();
+  edl.overlays.forEach((o, i) => {
+    if (!counted(o)) return;
+    const exact = pool.find(
+      (b) => !b.used && overlayContentKey(b.o) === overlayContentKey(o) && place(b.o) === place(o)
+    );
+    if (exact) exact.used = true;
+    else touched.add(i);
+  });
+  return touched;
+}
+
 function checkMusic(edl: VideoAiEdl, ctx: ValidationContext): string[] {
   if (!edl.music) return [];
   const asset = ctx.assets.find((a) => a.id === edl.music?.assetId);
   return asset?.kind === 'audio' ? [] : [`Musik ${edl.music.assetId} gibt es nicht.`];
 }
 
-/** "1.000", "1000" and "70,5" compare as 1000 and 70.5. Thousands dots go. */
-export function numbersIn(text: string): string[] {
-  const matches = text.match(/\d+(?:[.,]\d+)*/g) ?? [];
-  return matches.map((m) => {
-    const decimal = /,\d{1,2}$/.test(m);
-    const digits = m.replace(/\.(?=\d{3}(?:\D|$))/g, '');
-    return decimal ? digits.replace(',', '.') : digits.replace(/,/g, '');
-  });
-}
-
-function quotesIn(text: string): string[] {
-  return [...text.matchAll(/[„"»«“]([^„"»«“”]{3,})[“”"«»]/g)].map((m) => m[1].trim());
-}
-
-function normalizeText(text: string): string {
-  return text.split(/\s+/).map(normalizeToken).filter(Boolean).join(' ');
-}
+export { normalizeText, numbersIn, quotesIn };

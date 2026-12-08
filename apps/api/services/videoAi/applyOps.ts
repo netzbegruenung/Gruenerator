@@ -136,13 +136,40 @@ export function applyOps(edl: VideoAiEdl, ops: readonly VideoAiOp[], ctx: OpsCon
     if ('atUnit' in o) updated.set(op.index, { ...o, atUnit: follow(o, o.atUnit) });
   }
   const overlays: VideoAiEdl['overlays'] = [];
+  // A text or image overlay whose sentence is gone does not stack on a sentence that already
+  // carries one: both would start together. It lost its sentence, so it goes.
+  const counted = (o: VideoAiEdl['overlays'][number]): boolean =>
+    o.kind === 'titel' || o.kind === 'asset';
+  const isDirect = (unitId: string): boolean => find(unitId) >= 0 || swapped.has(unitId);
+  const carried = new Set<string>();
+  edl.overlays.forEach((o, i) => {
+    if (removed.has(i) || !counted(o) || !('atUnit' in o) || !isDirect(o.atUnit)) return;
+    carried.add(follow(o, o.atUnit));
+  });
   edl.overlays.forEach((o, i) => {
     if (removed.has(i)) return;
     const replacement = updated.get(i);
     if (replacement) overlays.push(replacement);
-    else overlays.push('atUnit' in o ? { ...o, atUnit: follow(o, o.atUnit) } : o);
+    else if (!('atUnit' in o)) overlays.push(o);
+    else {
+      const target = follow(o, o.atUnit);
+      if (counted(o) && !isDirect(o.atUnit)) {
+        if (carried.has(target)) return;
+        carried.add(target);
+      }
+      overlays.push({ ...o, atUnit: target });
+    }
   });
   for (const op of ops) if (op.kind === 'add_overlay') overlays.push(op.overlay);
+  // The chosen hook title replaces only the text; the text then runs through
+  // validateEdl like any other title (numbers, quotes, clickbait).
+  for (const op of ops) {
+    if (op.kind !== 'set_hook_title') continue;
+    const i = overlays.findIndex((o) => o.kind === 'titel' && o.preset === 'hook');
+    if (i < 0) return { ok: false, error: 'Im Schnitt gibt es keinen Hook-Titel.' };
+    const o = overlays[i];
+    if (o.kind === 'titel') overlays[i] = { ...o, text: op.text };
+  }
 
   let captions = edl.captions;
   let music = edl.music ?? null;

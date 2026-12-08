@@ -3,11 +3,13 @@ import { isToolOfferedIn, type InstanceId } from '@gruenerator/shared/instances'
 import { SYSTEM_NOTEBOOKS } from '../features/notebook/config/notebooksConfig';
 
 import { CURRENT_INSTANCE } from './instance';
+import { PiNewspaper } from './shellIcons.generated';
 import {
   favouriteToolItems,
   gridFavouriteItems,
   legacyFavouriteItems,
   menuFavouriteItems,
+  toolLink,
 } from './toolRegistry';
 
 import type { IconType } from './icons';
@@ -42,13 +44,48 @@ const NOTEBOOK_ITEMS: FavouriteItemConfig[] = SYSTEM_NOTEBOOKS.map((nb) => ({
 const WORKPLACE_TOOL_ITEMS: FavouriteItemConfig[] = gridFavouriteItems();
 const MENU_TOOL_ITEMS: FavouriteItemConfig[] = menuFavouriteItems();
 
+// Pages in the sidebar's „Mehr“ menu that are neither a favourite tool nor a
+// tile: the Grüneratoren overview and the Briefing. Like every row of that menu
+// they can be starred, so they must resolve here as well.
+const grueneratoren = toolLink('agents');
+const MORE_ONLY_ITEMS: FavouriteItemConfig[] = [
+  {
+    id: grueneratoren.id,
+    title: grueneratoren.title,
+    path: grueneratoren.path ?? '/grueneratoren',
+    icon: grueneratoren.icon,
+  },
+  { id: 'briefing', title: 'Briefing', path: '/briefing', icon: PiNewspaper },
+];
+
 const FAVOURITE_ITEMS: FavouriteItemConfig[] = [...TOOL_ITEMS, ...NOTEBOOK_ITEMS];
 
 const FAVOURITE_ITEMS_MAP = new Map(
-  [...FAVOURITE_ITEMS, ...LEGACY_TOOL_ITEMS, ...WORKPLACE_TOOL_ITEMS, ...MENU_TOOL_ITEMS].map(
-    (item) => [item.id, item]
-  )
+  [
+    ...FAVOURITE_ITEMS,
+    ...LEGACY_TOOL_ITEMS,
+    ...WORKPLACE_TOOL_ITEMS,
+    ...MENU_TOOL_ITEMS,
+    ...MORE_ONLY_ITEMS,
+  ].map((item) => [item.id, item])
 );
+
+/**
+ * The sidebar's „Mehr“ menu: the Workplace areas (Office, Bilder & Videos,
+ * Notebooks), the organising tiles (Projekte, Marktplatz, Sites) and the two
+ * pages without a tile. Starring a row puts it into the rail, exactly like the
+ * star on a tile — it is the same favourites list.
+ */
+const MORE_MENU_IDS = [
+  'office',
+  'canvas',
+  'wissen',
+  'projekte',
+  'marktplatz',
+  'agents',
+  'briefing',
+  'sites',
+] as const;
 
 // A pin made before an instance hid its tool (e.g. bgst hiding Vorlagen/Reels
 // after a user already starred it) must stop resolving too — "hidden" means
@@ -66,6 +103,15 @@ export const getFavouriteItemsById = (
     .filter(Boolean)
     .filter((item) => isToolOfferedIn(item!.id, instance)) as FavouriteItemConfig[];
 };
+
+export const getMoreMenuItems = (
+  { canSeeSites }: { canSeeSites: boolean },
+  instance: InstanceId = CURRENT_INSTANCE
+): FavouriteItemConfig[] =>
+  getFavouriteItemsById(
+    MORE_MENU_IDS.filter((id) => id !== 'sites' || canSeeSites),
+    instance
+  );
 
 export const isFavouritableItem = (id: string): boolean => FAVOURITE_ITEMS_MAP.has(id);
 

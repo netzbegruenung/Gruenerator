@@ -16,6 +16,8 @@ import {
   createVideoAiProjectResponseSchema,
   cutVideoAiHighlightResponseSchema,
   videoAiErrorSchema,
+  createVideoAiRenderBodySchema,
+  videoAiRenderDtoSchema,
   videoAiProjectDtoSchema,
   videoAiProjectListItemSchema,
 } from '../schemas/videoAi.js';
@@ -164,6 +166,19 @@ export const videoAiContract = c.router(
         409: videoAiErrorSchema,
       },
       summary: 'Get the compiled timeline of a KI-Schnitt version',
+    },
+    /** Queues a server render of one version; a running one for it is returned instead. */
+    createRender: {
+      method: 'POST',
+      path: '/api/video-ai/projects/:id/renders',
+      pathParams: z.object({ id: z.string().guid() }),
+      body: createVideoAiRenderBodySchema,
+      responses: {
+        202: videoAiRenderDtoSchema,
+        404: videoAiErrorSchema,
+        409: videoAiErrorSchema,
+      },
+      summary: 'Render a KI-Schnitt version to a finished video',
     },
     remove: {
       method: 'DELETE',

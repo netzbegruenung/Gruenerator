@@ -2,7 +2,7 @@ name: Social Media Sync
 
 on:
   schedule:
-    - cron: '0 3 * * 1' # Weekly Monday 04:00 CET (03:00 UTC)
+    - cron: '0 3 * * *' # Daily 04:00 CET (03:00 UTC); default window = last 3 days, <=10 posts/account
   workflow_dispatch:
     inputs:
       dry_run:
