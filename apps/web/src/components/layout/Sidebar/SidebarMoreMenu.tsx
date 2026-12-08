@@ -17,7 +17,6 @@ import { NavTooltip } from './NavTooltip';
 import { iconClass, menuLinkClass } from './sidebarStyles';
 
 import { PiDotsThree, PiStar, PiStarFill } from '@/config/shellIcons.generated';
-import { cn } from '@/utils/cn';
 
 interface SidebarMoreMenuProps {
   openRef: MutableRefObject<boolean>;
@@ -120,21 +119,23 @@ export const SidebarMoreMenu = memo(function SidebarMoreMenu({
                   aria-label={
                     starred ? `${item.title} aus Favoriten entfernen` : `${item.title} zu Favoriten`
                   }
-                  className={cn(
-                    'size-8 shrink-0 justify-center p-0',
-                    starred
-                      ? 'text-primary-600 dark:text-primary-400'
-                      : 'text-grey-600 dark:text-grey-400'
-                  )}
+                  className="size-8 shrink-0 justify-center p-0"
                   onSelect={(event) => {
                     event.preventDefault();
                     star(item.id, starred);
                   }}
                 >
+                  {/* The colour sits on the icon: the menu item greys any svg without its own text- class. */}
                   {starred ? (
-                    <PiStarFill aria-hidden="true" className="size-4" />
+                    <PiStarFill
+                      aria-hidden="true"
+                      className="size-4 text-primary-600 dark:text-primary-400"
+                    />
                   ) : (
-                    <PiStar aria-hidden="true" className="size-4" />
+                    <PiStar
+                      aria-hidden="true"
+                      className="size-4 text-grey-600 dark:text-grey-400"
+                    />
                   )}
                 </DropdownMenuItem>
               </div>
