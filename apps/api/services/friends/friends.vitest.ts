@@ -1,0 +1,169 @@
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../../database/services/PostgresService.js', () => ({ getPostgresInstance: vi.fn() }));
+vi.mock('../../database/services/QdrantService/index.js', () => ({ getQdrantInstance: vi.fn() }));
+
+import { zeitraum } from '../../routes/chat/agents/socialPostsTool.js';
+
+import { buildPrompt, composeMessage, validateDecision, type Decision } from './proactiveRun.js';
+import {
+  anniversaryWindow,
+  buildSocialPostFilter,
+  toSocialPost,
+  type SocialPost,
+} from './socialPosts.js';
+
+const post = (over: Partial<SocialPost> = {}): SocialPost => ({
+  url: 'https://www.instagram.com/p/abc/',
+  platform: 'instagram',
+  account: 'die_gruenen',
+  accountKind: 'bundesverband',
+  country: 'DE',
+  landesverband: null,
+  publishedAt: '2025-12-08T10:00:00.000Z',
+  text: 'Heute vor einem Jahr: Klimageld jetzt!',
+  ...over,
+});
+
+describe('socialPosts', () => {
+  it('filters on the date range and every given facet', () => {
+    expect(
+      buildSocialPostFilter({
+        since: '2026-12-01',
+        until: '2026-12-08',
+        platform: 'facebook',
+        account: 'gruenebundestag',
+        landesverband: 'BE',
+        country: 'DE',
+        limit: 10,
+      })
+    ).toEqual({
+      must: [
+        { key: 'published_at', range: { gte: '2026-12-01', lt: '2026-12-08' } },
+        { key: 'platform', match: { value: 'facebook' } },
+        { key: 'source_account', match: { value: 'gruenebundestag' } },
+        { key: 'landesverband', match: { value: 'BE' } },
+        { key: 'country', match: { value: 'DE' } },
+      ],
+    });
+  });
+
+  it('leaves out an open upper bound and absent facets', () => {
+    expect(buildSocialPostFilter({ since: '2026-12-01', limit: 5 })).toEqual({
+      must: [{ key: 'published_at', range: { gte: '2026-12-01' } }],
+    });
+  });
+
+  it('drops points without a usable date and falls back to example_id as URL', () => {
+    expect(toSocialPost({ example_id: 'x', platform: 'instagram', content: 'a' })).toBeNull();
+    expect(
+      toSocialPost({ example_id: 'x', platform: 'instagram', content: 'a', published_at: 'nope' })
+    ).toBeNull();
+    expect(
+      toSocialPost({
+        example_id: 'https://fb.com/p/1',
+        platform: 'facebook',
+        content: 'Text',
+        published_at: '2026-01-02T03:04:05Z',
+      })?.url
+    ).toBe('https://fb.com/p/1');
+  });
+
+  it('centres the anniversary window on the same day last year, ±1 day', () => {
+    expect(anniversaryWindow('2026-12-08')).toEqual({ since: '2025-12-07', until: '2025-12-10' });
+    expect(anniversaryWindow('2026-01-01')).toEqual({ since: '2024-12-31', until: '2025-01-03' });
+  });
+});
+
+describe('social_posts_lesen zeitraum', () => {
+  it('defaults to the last seven days', () => {
+    expect(zeitraum({}, '2026-12-08')).toEqual({ since: '2026-12-01', until: null });
+  });
+  it('treats bis as inclusive', () => {
+    expect(zeitraum({ von: '2026-03-01', bis: '2026-03-31' }, '2026-12-08')).toEqual({
+      since: '2026-03-01',
+      until: '2026-04-01',
+    });
+  });
+  it('lets vor_einem_jahr win over von/bis', () => {
+    expect(zeitraum({ vor_einem_jahr: true, von: '2026-01-01' }, '2026-12-08')).toEqual({
+      since: '2025-12-07',
+      until: '2025-12-10',
+    });
+  });
+});
+
+describe('proactive decision', () => {
+  const known = new Set(['N1', 'J1']);
+
+  it('accepts silence without a message', () => {
+    expect(
+      validateDecision({ post: false, message: '', reason: 'Nichts Neues', refs: [] }, known)
+    ).toEqual({
+      ok: true,
+      value: { post: false, message: '', reason: 'Nichts Neues', refs: [] },
+    });
+  });
+
+  it('rejects unknown references, links and a post without a reference', () => {
+    expect(
+      validateDecision({ post: true, message: 'Hi', reason: 'r', refs: ['N9'] }, known).ok
+    ).toBe(false);
+    expect(
+      validateDecision(
+        { post: true, message: 'Schau https://x.y', reason: 'r', refs: ['N1'] },
+        known
+      ).ok
+    ).toBe(false);
+    expect(validateDecision({ post: true, message: 'Hi', reason: 'r', refs: [] }, known).ok).toBe(
+      false
+    );
+  });
+
+  it('appends account, date and link from the payload, never from the model', () => {
+    const decision: Decision = {
+      post: true,
+      message: 'Vor genau einem Jahr hat @die_gruenen zum Klimageld gepostet — poste doch auch!',
+      reason: 'Jahrestag',
+      refs: ['J1'],
+    };
+    const text = composeMessage(decision, new Map([['J1', post()]]));
+    expect(text).toContain('[@die_gruenen, 8. Dezember 2025](https://www.instagram.com/p/abc/)');
+    expect(text.startsWith(decision.message)).toBe(true);
+  });
+
+  it('tags new posts and anniversary posts separately in the prompt', () => {
+    const prompt = buildPrompt(
+      {
+        locale: 'de-DE',
+        firstName: 'Kim',
+        lvName: null,
+        recent: [post({ publishedAt: '2026-12-07T09:00:00Z' })],
+        anniversary: [post()],
+        threadTail: [],
+        memoryLines: '',
+      },
+      '2026-12-08'
+    );
+    expect(prompt).toContain('[N1] 2026-12-07');
+    expect(prompt).toContain('## Heute vor einem Jahr gepostet\n[J1] 2025-12-08');
+    expect(prompt).toContain('Die Person heißt Kim.');
+    expect(prompt).not.toContain('Österreich');
+  });
+
+  it('tells the model when the person works in Austria', () => {
+    const prompt = buildPrompt(
+      {
+        locale: 'de-AT',
+        firstName: null,
+        lvName: null,
+        recent: [],
+        anniversary: [],
+        threadTail: [],
+        memoryLines: '',
+      },
+      '2026-12-08'
+    );
+    expect(prompt).toContain('Die Person ist in Österreich aktiv.');
+  });
+});
