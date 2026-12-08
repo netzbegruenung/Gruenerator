@@ -1,0 +1,87 @@
+/**
+ * Der Takt der proaktiven Friend-Läufe: alle zehn Minuten nachsehen, wer heute
+ * noch keinen Lauf hatte, und den Lauf starten — erst ab 08:00 Europe/Berlin,
+ * also nach dem nächtlichen Social-Sync (03:00 UTC) und nicht mitten in der
+ * Nacht. Der Claim im Ledger (`proactiveRun.ts`) hält auch, wenn mehrere
+ * Cluster-Worker dieselbe Liste sehen.
+ *
+ * Kandidat ist, wer einen Friend-Thread hat, die KI-Einwilligung gegeben hat und
+ * den Thread in den letzten 14 Tagen angefasst hat (eigene Nachricht oder
+ * angelegt) — wer den Friend vergessen hat, bekommt keine täglichen Nachrichten
+ * in einen Thread, den niemand mehr liest. Solange `FRIENDS_ADMIN_ONLY` gilt,
+ * nur Instanz-Admins (dieselbe Regel wie `isInstanceAdmin`: Profil-Flag oder
+ * `ADMIN_EMAILS`), schon in der Abfrage — sonst verstopften Nicht-Admins den
+ * Stapel bei jedem Takt.
+ */
+import { friendIdSchema } from '@gruenerator/contracts';
+
+import { getPostgresInstance } from '../../database/services/PostgresService.js';
+import { adminEmailList } from '../../utils/adminEmails.js';
+import { createIntervalWorker } from '../../utils/intervalWorker.js';
+import { createLogger } from '../../utils/logger.js';
+import { berlinDay, berlinHour } from '../briefing/time.js';
+
+import { FRIENDS_ADMIN_ONLY } from './adminOnlyGate.js';
+import { runFriendProactive } from './proactiveRun.js';
+
+const log = createLogger('FriendWorker');
+
+const CHECK_INTERVAL_MS = 10 * 60 * 1000;
+const FIRST_HOUR = 8;
+const LAST_HOUR = 20;
+const ACTIVE_DAYS = 14;
+const BATCH = 25;
+
+async function dueCandidates(day: string): Promise<Array<{ user_id: string; friend_id: string }>> {
+  return (await getPostgresInstance().query(
+    `SELECT t.user_id::text AS user_id, t.friend_id
+     FROM chat_threads t
+     JOIN profiles p ON p.id = t.user_id AND p.ai_consent_at IS NOT NULL
+     WHERE t.friend_id IS NOT NULL AND t.deleted_at IS NULL
+       AND ($2::boolean = false OR p.is_admin = true OR lower(p.email) = ANY($3::text[]))
+       AND (
+         t.created_at > NOW() - INTERVAL '${ACTIVE_DAYS} days'
+         OR EXISTS (
+           SELECT 1 FROM chat_messages m
+           WHERE m.thread_id = t.id AND m.role = 'user'
+             AND m.created_at > NOW() - INTERVAL '${ACTIVE_DAYS} days'
+         )
+       )
+       AND NOT EXISTS (
+         SELECT 1 FROM friend_runs r
+         WHERE r.user_id = t.user_id AND r.friend_id = t.friend_id AND r.day = $1
+       )
+     LIMIT ${BATCH}`,
+    [day, FRIENDS_ADMIN_ONLY, adminEmailList()]
+  )) as Array<{ user_id: string; friend_id: string }>;
+}
+
+const worker = createIntervalWorker({
+  name: 'FriendWorker',
+  intervalMs: CHECK_INTERVAL_MS,
+  initialDelayMs: 90_000,
+  tick: async () => {
+    const now = new Date();
+    const hour = berlinHour(now);
+    if (hour < FIRST_HOUR || hour >= LAST_HOUR) return;
+    const day = berlinDay(now);
+    const due = await dueCandidates(day);
+    // Nacheinander: jeder Lauf hält einen Modell-Slot, und der Claim verhindert,
+    // dass ein langsamer Durchgang im nächsten Takt doppelt startet.
+    for (const row of due) {
+      const friendId = friendIdSchema.safeParse(row.friend_id);
+      if (!friendId.success) continue;
+      const result = await runFriendProactive(row.user_id, friendId.data, { now });
+      if (result)
+        log.info(`friend run user=${row.user_id} friend=${friendId.data} → ${result.outcome}`);
+    }
+  },
+});
+
+export function startFriendWorker(): void {
+  worker.start();
+}
+
+export function stopFriendWorker(): void {
+  worker.stop();
+}

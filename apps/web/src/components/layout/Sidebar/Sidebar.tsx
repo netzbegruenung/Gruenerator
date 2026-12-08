@@ -38,6 +38,7 @@ import {
   type MenuItemType,
 } from '../Header/menuData';
 
+import { FriendsSidebarSection } from './FriendsSidebarSection';
 import { NavTooltip } from './NavTooltip';
 import { buildRoleShortcuts } from './roleShortcuts';
 import { RoleShortcutsSidebarSection } from './RoleShortcutsSidebarSection';
@@ -568,6 +569,7 @@ const Sidebar = ({ isDesktop = false, onNavigate, railHidden = false }: SidebarP
         {/* Registers the slot node synchronously (ref callback fires during
             commit), so the global chat runtime's thread-list portal follows it
             atomically across per-route remounts — no flicker. */}
+        {user && <FriendsSidebarSection onNavigate={handleLinkClick} />}
         <div ref={setThreadListSlot} id="chat-thread-portal-slot" className="mt-2" />
       </div>
 

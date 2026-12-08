@@ -166,6 +166,13 @@ export const AGENT_SLIMS: readonly AgentSlim[] = [
   },
   { identifier: 'gruenerator-bundestag', title: 'Bundestag', iconKey: 'bank', audience: 'de-DE' },
   {
+    identifier: 'gruenerator-friend-social',
+    title: 'Social Media',
+    iconKey: 'megaphone',
+    hiddenFromInventory: true,
+    audience: 'all',
+  },
+  {
     identifier: 'mustergruen-maxi-einladung',
     title: 'Einladung zu Maxi',
     iconKey: 'megaphone',

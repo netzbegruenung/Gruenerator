@@ -271,6 +271,12 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
     icon: Sun,
     group: 'system',
   },
+  friend_message: {
+    label: 'Friends',
+    description: 'Wenn dir ein Friend von sich aus schreibt',
+    icon: Megaphone,
+    group: 'system',
+  },
   video_ai_ready: {
     label: 'KI-Schnitt fertig',
     description: 'Wenn dein KI-Schnitt zur Vorschau bereitsteht',
@@ -311,6 +317,7 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
 const HIDDEN_FROM_PREFS: ReadonlySet<NotificationType> = new Set<NotificationType>([
   'new_avatars',
   'daily_briefing',
+  'friend_message',
 ]);
 
 /** Raw types grouped by category, in group order, for the expert table. */

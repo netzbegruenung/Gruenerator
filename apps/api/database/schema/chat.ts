@@ -77,6 +77,9 @@ export const chatThreads = pgTable(
     // Temporärer Chat: not listed, no memory, never in search or recall,
     // hard-deleted 24 h after the last message (temporaryThreadSweeper).
     is_temporary: boolean('is_temporary').notNull().default(false),
+    // Grünerator Friends: the one persistent thread of a person with a friend
+    // (`friendIdSchema`). Not listed under "Chats" (threadsContractRouter).
+    friend_id: text('friend_id'),
   },
   (t) => [
     index('idx_chat_threads_tags').using('gin', t.tags),
