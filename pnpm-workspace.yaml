@@ -30,10 +30,11 @@ minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
   # Editor alpha.22 (board pan performance, Movm/ggraphic#239) published 2026-12-01 21:30 UTC.
   # Inert from 2026-12-04 21:40 UTC, remove then.
-  # Editor alpha.27 (PDF export names language and title, Movm/ggraphic#252; carries
-  # alpha.26, Movm/ggraphic#250) published 2026-12-08 14:28 UTC.
-  # Inert from 2026-12-11 14:30 UTC, remove then.
-  - '@ggraphic/editor@0.1.0-alpha.27'
+  # Core alpha.8 + editor alpha.28 (PDF pictures with alt text become /Figure, PDF/UA
+  # identification, Movm/ggraphic#256; editor carries alpha.27, Movm/ggraphic#252)
+  # published 2026-12-08 20:26/20:28 UTC. Inert from 2026-12-11 20:30 UTC, remove then.
+  - '@ggraphic/core@0.1.0-alpha.8'
+  - '@ggraphic/editor@0.1.0-alpha.28'
   # GHSA-ghv9-86vm-4v8m (cross-spawn, critical, Windows only) fails the `pnpm audit`
   # gate in Guards on every PR; the floor below needs the fix release. cross-spawn
   # 7.1.2 published 2026-11-29 03:57 UTC by the same maintainer as 7.0.6.
