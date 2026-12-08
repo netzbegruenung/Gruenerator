@@ -1,6 +1,7 @@
 import { promisify } from 'util';
 import { gzip } from 'zlib';
 
+import { type CreationOrigin } from '@gruenerator/contracts';
 import {
   copyWhiteboardDoc,
   whiteboardTexts as readWhiteboardTexts,
@@ -568,15 +569,22 @@ export function postProcessBoardStructure(
 export async function createBoardDocument(
   title: string,
   userId: string,
-  boardType?: 'kanban' | 'whiteboard',
-  /** Eine offene Transaktion (`createInGroup`); ohne sie der Pool. */
-  query: TxQuery = (text, params) => getPostgresInstance().query(text, params)
+  {
+    boardType,
+    query = (text, params) => getPostgresInstance().query(text, params),
+    createdVia = 'ui',
+  }: {
+    boardType?: 'kanban' | 'whiteboard' | undefined;
+    /** Eine offene Transaktion (`createInGroup`); ohne sie der Pool. */
+    query?: TxQuery;
+    createdVia?: CreationOrigin;
+  } = {}
 ): Promise<{ id: string; title: string }> {
   const content = boardType ? JSON.stringify({ board_type: boardType }) : null;
   const result = await query(
     `INSERT INTO collaborative_documents
-      (title, created_by, last_edited_by, document_subtype, permissions, is_public, content)
-     VALUES ($1, $2, $2, $3, $4, false, $5::jsonb)
+      (title, created_by, last_edited_by, document_subtype, permissions, is_public, content, created_via)
+     VALUES ($1, $2, $2, $3, $4, false, $5::jsonb, $6)
      RETURNING id, title`,
     [
       title,
@@ -584,6 +592,7 @@ export async function createBoardDocument(
       BOARDS_SUBTYPE,
       JSON.stringify({ [userId]: { level: 'owner', granted_at: new Date().toISOString() } }),
       content,
+      createdVia,
     ]
   );
   return { id: result[0].id as string, title: result[0].title as string };

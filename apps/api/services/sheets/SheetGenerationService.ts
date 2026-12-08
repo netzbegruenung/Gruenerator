@@ -27,6 +27,7 @@ import {
   escapeMarkdownCell,
   isSheetMutationEntry,
   uncoveredEntries,
+  type CreationOrigin,
   type PendingSheetOps,
   type SnapshotVector,
 } from '@gruenerator/contracts';
@@ -205,19 +206,21 @@ export function buildWorkbookSnapshot(documentId: string, structure: SheetStruct
  */
 export async function createSheetDocument(
   structure: SheetStructure,
-  userId: string
+  userId: string,
+  createdVia: CreationOrigin
 ): Promise<{ id: string; title: string }> {
   const db = getPostgresInstance();
   const result = await db.query(
     `INSERT INTO collaborative_documents
-      (title, created_by, last_edited_by, document_subtype, permissions, is_public)
-     VALUES ($1, $2, $2, $3, $4, false)
+      (title, created_by, last_edited_by, document_subtype, permissions, is_public, created_via)
+     VALUES ($1, $2, $2, $3, $4, false, $5)
      RETURNING id, title`,
     [
       structure.title,
       userId,
       SHEETS_SUBTYPE,
       JSON.stringify({ [userId]: { level: 'owner', granted_at: new Date().toISOString() } }),
+      createdVia,
     ]
   );
   const id = result[0].id as string;

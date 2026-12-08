@@ -69,8 +69,8 @@ export async function ensureFriendThread(
       await client.query('SAVEPOINT friend_thread');
       try {
         const result = await client.query(
-          `INSERT INTO chat_threads (user_id, agent_id, title, thread_type, slug_suffix, friend_id)
-           VALUES ($1, $2, $3, 'chat', $4, $5)
+          `INSERT INTO chat_threads (user_id, agent_id, title, thread_type, slug_suffix, friend_id, created_via)
+           VALUES ($1, $2, $3, 'chat', $4, $5, 'job')
            RETURNING id, slug_suffix, title`,
           [userId, friend.agentId, friend.title, generateSlugSuffix(), friendId]
         );
