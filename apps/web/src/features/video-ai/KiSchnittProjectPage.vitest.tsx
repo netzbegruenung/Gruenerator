@@ -191,6 +191,14 @@ describe('KiSchnittProjectPage', () => {
       expect(screen.queryByText('Hook-Titel')).not.toBeInTheDocument();
     });
 
+    it('shows no section when the cut has variants but no hook title', async () => {
+      const noHook = withHook(variants);
+      serve({ ...noHook, edl: { ...noHook.edl, overlays: [] } });
+      render('/studio/ki-schnitt/ready1');
+      await screen.findByRole('heading', { level: 2, name: 'Rausgeschnitten' });
+      expect(screen.queryByText('Hook-Titel')).not.toBeInTheDocument();
+    });
+
     it('checks the variant matching the overlay and sends set_hook_title on click', async () => {
       serve(withHook(variants));
       const bodies: unknown[] = [];
