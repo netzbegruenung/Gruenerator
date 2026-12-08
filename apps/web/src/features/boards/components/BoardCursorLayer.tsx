@@ -1,5 +1,7 @@
 import { memo } from 'react';
 
+import { readableTextOn } from '../utils/labelColor';
+
 import type { RemoteCursor } from '../hooks/useBoardAwareness';
 
 import { Cursor, CursorBody, CursorName, CursorPointer } from '@/components/kibo-ui/cursor';
@@ -40,7 +42,10 @@ export const BoardCursorLayer = memo(function BoardCursorLayer({
           >
             <CursorPointer style={{ color: cursor.user.color }} />
             <CursorBody
-              style={{ backgroundColor: cursor.user.color + '20', color: cursor.user.color }}
+              style={{
+                backgroundColor: cursor.user.color,
+                color: readableTextOn(cursor.user.color),
+              }}
             >
               <CursorName>{cursor.user.name}</CursorName>
             </CursorBody>

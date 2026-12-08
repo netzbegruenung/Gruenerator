@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { readableTextOn } from '@gruenerator/collab';
 import { Avatar, AvatarFallback } from '@gruenerator/ui';
 import { formatRelativeTime } from '@gruenerator/shared/utils';
 import type { ChatMessage as ChatMessageType } from '../../hooks/useDocumentChat';
@@ -26,8 +27,8 @@ export const ChatMessageComponent = memo(function ChatMessageComponent({
     >
       <Avatar size="sm" className="shrink-0">
         <AvatarFallback
-          className="text-[10px] font-bold leading-none text-white"
-          style={{ backgroundColor: message.userColor }}
+          className="text-[10px] font-bold leading-none"
+          style={{ backgroundColor: message.userColor, color: readableTextOn(message.userColor) }}
         >
           {getInitials(message.userName)}
         </AvatarFallback>

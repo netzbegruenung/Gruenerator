@@ -10,7 +10,7 @@ export { useAwarenessState } from './hooks/useAwarenessState';
 export { PresenceAvatars } from './components/PresenceAvatars';
 export { TypingIndicator } from './components/TypingIndicator';
 export { CollabUnavailable } from './components/CollabUnavailable';
-export { generateUserColor } from './utils';
+export { generateUserColor, readableTextOn, COLLABORATION_COLORS } from './utils';
 export { removeDocCache, clearAllDocCaches } from './lib/cacheRegistry';
 export { getAuthErrorMessage } from './lib/authErrors';
 export {

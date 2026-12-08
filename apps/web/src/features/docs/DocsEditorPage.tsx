@@ -153,6 +153,7 @@ function EditorFAB({
       icon={<FiSidebar />}
       active={sidebarOpen}
       showDot={showDisconnected}
+      dotLabel="Verbindung getrennt"
       onClick={onToggleSidebar}
       aria-label="Seitenleiste ein-/ausblenden"
     />

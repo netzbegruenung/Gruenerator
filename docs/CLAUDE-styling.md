@@ -69,7 +69,7 @@ Prefer Tailwind utilities over `var(--)`. Only use variables confirmed in `varia
 | Multi-step form | `MultiStepForm` + `MultiStepForm.Step` | Wizards (see `features/agents/AgentBuilderForm.tsx`). |
 | Avatars / icons | `Avatar`; agent icons via the Phosphor picker pattern (`features/agents/icons/`) | |
 
-Native `<select>` is acceptable when the shadcn `Select` is overkill — style it to match `Input`: `h-11 w-full rounded-sm border-0 bg-input-bg px-sm text-sm text-input-text outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50` (the `selectCls` convention in the agents feature). For a richer/searchable select, use `Select` from `@gruenerator/ui`.
+Native `<select>` is acceptable when the shadcn `Select` is overkill — style it to match `Input`: `h-11 w-full rounded-sm border-0 bg-input-bg px-sm text-sm text-input-text outline-none focus-visible:ring-[3px] focus-visible:ring-ring` (the `selectCls` convention in the agents feature). For a richer/searchable select, use `Select` from `@gruenerator/ui`.
 
 Reference implementation for a full feature using these: the agent creator/editor at `apps/web/src/features/agents/` (`AgentStartScreen`, `AgentBuilderForm`, `AgentSettingsPage`, `AgentCard`).
 
