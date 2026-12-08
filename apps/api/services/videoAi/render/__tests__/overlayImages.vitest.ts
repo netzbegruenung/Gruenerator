@@ -402,12 +402,13 @@ describe('render graph with b-roll and music', () => {
       broll: [{ path: '/in/b.mp4', sourceStart: 3, from: 5, to: 7 }],
       music: { path: '/in/m.mp3', volume: 0.25, seconds: 10 },
     });
-    // 2 pieces (0,1), 1 overlay (2), b-roll (3), music (4).
+    // The two pieces continue each other in the source, so they are one input (0);
+    // 1 overlay (1), b-roll (2), music (3).
     const inputs = args.filter((_, i) => args[i - 1] === '-i');
-    expect(inputs).toEqual(['/in/a.mp4', '/in/a.mp4', '/o/0.png', '/in/b.mp4', '/in/m.mp3']);
+    expect(inputs).toEqual(['/in/a.mp4', '/o/0.png', '/in/b.mp4', '/in/m.mp3']);
     const g = graphOf(args);
-    expect(g).toContain('[3:v]');
-    expect(g).toContain('[4:a]');
+    expect(g).toContain('[2:v]');
+    expect(g).toContain('[3:a]');
     expect(g).toContain('sidechaincompress');
     expect(g).toContain('volume=0.25');
     expect(g).toContain('afade=t=in:d=1');
