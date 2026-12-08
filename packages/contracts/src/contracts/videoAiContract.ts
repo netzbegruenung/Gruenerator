@@ -14,6 +14,7 @@ import {
   videoAiTimelineSchema,
   createVideoAiProjectBodySchema,
   createVideoAiProjectResponseSchema,
+  cutVideoAiHighlightResponseSchema,
   videoAiErrorSchema,
   createVideoAiRenderBodySchema,
   videoAiRenderDtoSchema,
@@ -83,6 +84,21 @@ export const videoAiContract = c.router(
         409: videoAiErrorSchema,
       },
       summary: 'Cancel a running KI-Schnitt',
+    },
+    /** Cuts one proposal of a highlights project into a normal KI-Schnitt child project. */
+    cutHighlight: {
+      method: 'POST',
+      path: '/api/video-ai/projects/:id/highlights/:highlightId/cut',
+      pathParams: z.object({ id: z.string().guid(), highlightId: z.string().min(1).max(40) }),
+      body: c.noBody(),
+      responses: {
+        200: cutVideoAiHighlightResponseSchema,
+        404: videoAiErrorSchema,
+        409: videoAiErrorSchema,
+        429: videoAiErrorSchema,
+        503: videoAiErrorSchema,
+      },
+      summary: 'Cut a highlight proposal into a KI-Schnitt project',
     },
     /** Direct changes from the preview; free, no model. Creates a new version. */
     applyOps: {

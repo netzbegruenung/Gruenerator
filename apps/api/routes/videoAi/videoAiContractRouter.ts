@@ -3,7 +3,11 @@
  * prefix in routes.ts; `create` additionally behind aiGenerationLimiter +
  * requireAiConsent. The work happens in services/videoAi/videoAiWorker.ts.
  */
-import { videoAiContract, videoAiTreeUnits } from '@gruenerator/contracts';
+import {
+  videoAiContract,
+  videoAiHighlightTreeUnits,
+  videoAiTreeUnits,
+} from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { extractLocaleFromRequest } from '../../services/localization/index.js';
@@ -12,6 +16,7 @@ import { getSharedMediaService } from '../../services/sharedMediaService.js';
 import { probeVideoMetadata } from '../../services/subtitler/videoMetadata.js';
 import { getTreeBudget } from '../../services/trees/index.js';
 import { completeBrief, reserveVideoAiTrees } from '../../services/videoAi/defaults.js';
+import { cutHighlight } from '../../services/videoAi/highlights/cutHighlight.js';
 import { checkMaterial } from '../../services/videoAi/material.js';
 import { applyDirectOps, reviseProject } from '../../services/videoAi/projectEditing.js';
 import {
@@ -22,6 +27,8 @@ import {
   listOwnVideoAiProjects,
   loadOwnMedia,
   loadOwnProjectRow,
+  HIGHLIGHTS_NO_CUT_MESSAGE,
+  isHighlightsParent,
   markHandedOff,
   selectVersion,
   queueVideoAiRender,
@@ -82,10 +89,14 @@ export const videoAiContractRouter = s.router(videoAiContract, {
       user.id,
       body.inputs.map((i) => i.mediaId)
     );
-    const material = checkMaterial(body.inputs, media, await probeMissingDurations(media));
+    const mode = body.mode ?? 'statement';
+    const material = checkMaterial(body.inputs, media, await probeMissingDurations(media), mode);
     if (!material.ok) return { status: 400 as const, body: { error: material.error } };
 
-    const units = videoAiTreeUnits(material.clipSeconds);
+    const units =
+      mode === 'highlights'
+        ? videoAiHighlightTreeUnits(material.clipSeconds)
+        : videoAiTreeUnits(material.clipSeconds);
     const reservation = await reserveVideoAiTrees(user.id, units);
     if (!reservation.ok) return { status: reservation.status, body: { error: reservation.error } };
 
@@ -93,7 +104,7 @@ export const videoAiContractRouter = s.router(videoAiContract, {
     try {
       created = await insertVideoAiProject({
         userId: user.id,
-        brief: completeBrief(material.inputs),
+        brief: completeBrief(material.inputs, mode),
         inputs: material.inputs,
         locale: extractLocaleFromRequest(req) === 'de-AT' ? 'de-AT' : 'de-DE',
         treeUnits: units,
@@ -147,6 +158,16 @@ export const videoAiContractRouter = s.router(videoAiContract, {
       : NOT_FOUND;
   },
 
+  cutHighlight: async ({ req, params }) => {
+    const result = await cutHighlight(getUser(req).id, params.id, params.highlightId);
+    return result.ok
+      ? {
+          status: 200 as const,
+          body: { projectId: result.projectId, slugSuffix: result.slugSuffix },
+        }
+      : { status: result.status, body: { error: result.error } };
+  },
+
   applyOps: async ({ req, params, body }) => {
     const result = await applyDirectOps(params.id, getUser(req).id, body);
     return result.ok
@@ -168,18 +189,33 @@ export const videoAiContractRouter = s.router(videoAiContract, {
     const userId = getUser(req).id;
     const row = await selectVersion(params.id, userId, params.version);
     if (row) return { status: 200 as const, body: await toProjectDtoWithRenders(row) };
-    return (await loadOwnProjectRow(params.id, userId))
-      ? { status: 409 as const, body: { error: 'Diese Version lässt sich nicht wählen.' } }
-      : NOT_FOUND;
+    const existing = await loadOwnProjectRow(params.id, userId);
+    if (!existing) return NOT_FOUND;
+    return {
+      status: 409 as const,
+      body: {
+        error: isHighlightsParent(existing)
+          ? HIGHLIGHTS_NO_CUT_MESSAGE
+          : 'Diese Version lässt sich nicht wählen.',
+      },
+    };
   },
 
   handOff: async ({ req, params }) => {
     const userId = getUser(req).id;
     const row = await markHandedOff(params.id, userId);
     if (row) return { status: 200 as const, body: await toProjectDtoWithRenders(row) };
-    return (await loadOwnProjectRow(params.id, userId))
-      ? { status: 409 as const, body: { error: 'Der KI-Schnitt ist noch nicht fertig.' } }
-      : NOT_FOUND;
+    const existing = await loadOwnProjectRow(params.id, userId);
+    if (!existing) return NOT_FOUND;
+    return {
+      status: 409 as const,
+      body: {
+        error:
+          existing.status === 'ready' && isHighlightsParent(existing)
+            ? HIGHLIGHTS_NO_CUT_MESSAGE
+            : 'Der KI-Schnitt ist noch nicht fertig.',
+      },
+    };
   },
 
   timeline: async ({ req, params, query }) => {
@@ -189,6 +225,9 @@ export const videoAiContractRouter = s.router(videoAiContract, {
     const wanted = query.version ?? row.current_version;
     const version = row.versions.find((v) => v.version === wanted);
     if (!row.analysis || !version) {
+      if (isHighlightsParent(row)) {
+        return { status: 409 as const, body: { error: HIGHLIGHTS_NO_CUT_MESSAGE } };
+      }
       return { status: 409 as const, body: { error: 'Diese Version gibt es (noch) nicht.' } };
     }
     const media = await loadOwnMedia(
