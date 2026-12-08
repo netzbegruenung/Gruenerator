@@ -57,9 +57,15 @@ function formatLabel(pattern: string): string | null {
   if (!p || p.toLowerCase() === 'general' || p === '@') return null;
   if (p.includes('%')) return 'Format Prozent';
   if (/[$€£¥]/.test(p)) return 'Format Währung';
-  // Quoted text and [..] sections are not date parts.
+  // Elapsed time ([h]:mm, [mm]:ss) lives in brackets; other [..] sections
+  // (colours, locales) and quoted text are no date or time parts.
+  const elapsed = /\[(h+|m+|s+)\]/i.test(p);
   const bare = p.replace(/"[^"]*"|\[[^\]]*\]|\\./g, '');
-  if (/[ymdhs]/i.test(bare)) return 'Format Datum';
+  // y or d means a date, with or without a time. Without them, h or s means a
+  // time; m alone is ambiguous (month or minute) and stays a date, as in Excel.
+  if (/[yd]/i.test(bare)) return 'Format Datum';
+  if (elapsed || /[hs]/i.test(bare)) return 'Format Uhrzeit';
+  if (/m/i.test(bare)) return 'Format Datum';
   return `Zahlenformat ${p}`;
 }
 

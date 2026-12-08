@@ -19,6 +19,7 @@ import {
   memo,
   startTransition,
   useEffect,
+  useId,
   useRef,
   useState,
   useCallback,
@@ -135,6 +136,13 @@ interface GrueneratorComposerProps {
    */
   onChatSubmit?: (text: string) => void;
   /**
+   * Visible line under the composer that says what sending does when it is
+   * not the usual reply in place (the notebook start page opens a new tab).
+   * Input and submit button point at it via `aria-describedby`, so the change
+   * of context is announced before it happens (WCAG 3.2.2).
+   */
+  submitHint?: string;
+  /**
    * Replaces the combined @-list with the surface's own (the notebook offers
    * only recipes). Picking strips the typed `@…` and hands the item here —
    * no pill, no text, no store write. Works with `showMentions={false}`.
@@ -228,7 +236,13 @@ function SendButton({
 
 /** A real submit button, unlike `ComposerPrimitive.Send`, whose click calls
  *  `send()` directly — the form's submit handler is where the text is caught. */
-function TextSubmitButton({ kind }: { kind: 'search' | 'send' }) {
+function TextSubmitButton({
+  kind,
+  describedBy,
+}: {
+  kind: 'search' | 'send';
+  describedBy?: string | undefined;
+}) {
   const isCompact = useChatDensity() === 'compact';
   const isEmpty = useAuiState((s) => s.composer.text.trim() === '');
   const iconClass = isCompact ? 'h-4 w-4' : 'h-5 w-5';
@@ -237,6 +251,7 @@ function TextSubmitButton({ kind }: { kind: 'search' | 'send' }) {
       type="submit"
       disabled={isEmpty}
       aria-label={kind === 'search' ? 'Suchen' : 'Nachricht senden'}
+      aria-describedby={describedBy}
       className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary-600 text-white enabled:hover:bg-primary-600/90 enabled:active:scale-95 disabled:opacity-30`}
     >
       {kind === 'search' ? (
@@ -336,6 +351,7 @@ function ComposerButtons({
   onFlushPillMentions,
   onSendWithPillMentions,
   textSubmit,
+  submitHintId,
 }: {
   isRunning?: boolean;
   requireProfileHydration?: boolean;
@@ -343,6 +359,7 @@ function ComposerButtons({
   onFlushPillMentions?: () => void;
   onSendWithPillMentions?: () => void;
   textSubmit?: 'search' | 'send' | null;
+  submitHintId?: string | undefined;
 }) {
   const isDictating = useAuiState((s) => s.composer.dictation != null);
   const hasDictation = useAuiState((s) => s.thread.capabilities.dictation);
@@ -387,7 +404,7 @@ function ComposerButtons({
     );
   }
   if (hasDictation && isEmpty && !hasPillMentions) return <DictateButton />;
-  if (textSubmit) return <TextSubmitButton kind={textSubmit} />;
+  if (textSubmit) return <TextSubmitButton kind={textSubmit} describedBy={submitHintId} />;
   return (
     <SendButton
       requireProfileHydration={requireProfileHydration}
@@ -453,8 +470,11 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
   enablePastedTextAttachments = false,
   onSearchSubmit,
   onChatSubmit,
+  submitHint,
   mentionSource,
 }: GrueneratorComposerProps) {
+  const submitHintBaseId = useId();
+  const submitHintId = submitHint ? submitHintBaseId : undefined;
   const onTextSubmit = onSearchSubmit ?? onChatSubmit;
   const textSubmit = onSearchSubmit ? 'search' : onChatSubmit ? 'send' : null;
   const composerAreaRef = useRef<HTMLDivElement>(null);
@@ -1124,6 +1144,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
       placeholder={effectivePlaceholder}
       // Stable name: the placeholder disappears on input and differs on mobile.
       aria-label="Nachricht an den Grünerator"
+      aria-describedby={submitHintId}
       disabled={threadRoutePending}
       minRows={1}
       // Capped by the visible viewport, not a row count: a fixed 8 rows hid most
@@ -1355,6 +1376,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
               onFlushPillMentions={flushPillMentions}
               onSendWithPillMentions={sendWithPillMentions}
               textSubmit={textSubmit}
+              submitHintId={submitHintId}
             />
           </div>
         ) : (
@@ -1388,6 +1410,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
                   onFlushPillMentions={flushPillMentions}
                   onSendWithPillMentions={sendWithPillMentions}
                   textSubmit={textSubmit}
+                  submitHintId={submitHintId}
                 />
               </div>
             </div>
@@ -1400,6 +1423,17 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
           jedem Eingabefeld stehen, auch auf dem Telefon. Bis `sm` steht die
           Kurzfassung, damit der Hinweis über der Tastatur nicht drei Zeilen
           frisst; darüber die volle. */}
+      {submitHint && (
+        <p
+          id={submitHintId}
+          className={cn(
+            'mt-1 text-center text-foreground-muted',
+            isCompact ? 'text-[11px]' : 'text-xs'
+          )}
+        >
+          {submitHint}
+        </p>
+      )}
       <p
         className={cn(
           'mt-1 text-center text-foreground-muted',

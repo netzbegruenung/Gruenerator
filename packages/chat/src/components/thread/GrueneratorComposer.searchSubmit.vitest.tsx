@@ -18,7 +18,11 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { GrueneratorComposer } from './GrueneratorComposer';
 
-function mount(onSearchSubmit?: (text: string) => void, onChatSubmit?: (text: string) => void) {
+function mount(
+  onSearchSubmit?: (text: string) => void,
+  onChatSubmit?: (text: string) => void,
+  submitHint?: string
+) {
   const run = vi.fn<ChatModelAdapter['run']>(async function* () {
     yield { content: [{ type: 'text' as const, text: 'Antwort' }] };
   });
@@ -38,6 +42,7 @@ function mount(onSearchSubmit?: (text: string) => void, onChatSubmit?: (text: st
           showModelPicker={false}
           {...(onSearchSubmit ? { onSearchSubmit } : {})}
           {...(onChatSubmit ? { onChatSubmit } : {})}
+          {...(submitHint ? { submitHint } : {})}
         />
       </AssistantRuntimeProvider>
     );
@@ -100,5 +105,19 @@ describe('GrueneratorComposer — search submit', () => {
     expect(onChatSubmit).toHaveBeenCalledTimes(2);
     expect(run).not.toHaveBeenCalled();
     expect(runtime.thread.getState().messages).toHaveLength(0);
+  });
+
+  // WCAG 3.2.2: a send that opens a new tab says so before it happens.
+  it('announces where the chat goes on input and send button', async () => {
+    const user = userEvent.setup();
+    mount(undefined, vi.fn(), 'Die Antwort öffnet sich in einem neuen Tab.');
+
+    const input = screen.getByRole('textbox');
+    expect(input).toHaveAccessibleDescription('Die Antwort öffnet sich in einem neuen Tab.');
+    await user.type(input, 'Frage');
+    expect(screen.getByRole('button', { name: 'Nachricht senden' })).toHaveAccessibleDescription(
+      'Die Antwort öffnet sich in einem neuen Tab.'
+    );
+    expect(screen.getByText('Die Antwort öffnet sich in einem neuen Tab.')).toBeVisible();
   });
 });
