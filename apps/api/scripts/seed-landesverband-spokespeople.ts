@@ -36,11 +36,7 @@ interface SeedEntry {
 const SEED: Record<string, SeedEntry> = {
   hessen: {
     people: [
-      {
-        name: 'Anna Lührmann',
-        roleTitle: 'Landesvorsitzende der hessischen GRÜNEN',
-        note: 'Die aktuelle Hauptstimme.',
-      },
+      { name: 'Anna Lührmann', roleTitle: 'Landesvorsitzende der hessischen GRÜNEN' },
       { name: 'Julia Frank', roleTitle: 'Landesvorsitzende der hessischen GRÜNEN' },
     ],
     situation: {
@@ -123,7 +119,7 @@ const SEED: Record<string, SeedEntry> = {
         name: 'Claudia Müller',
         roleTitle:
           'Spitzenkandidatin von Bündnis 90/Die Grünen Mecklenburg-Vorpommern zur Landtagswahl 2026 und Bundestagsabgeordnete',
-        note: 'Hauptstimme, Brücke zwischen Bund und Land. Die Doppelrolle in jeder PM ausschreiben.',
+        note: 'Die Doppelrolle in jeder PM ausschreiben.',
       },
       {
         name: 'Ole Krüger',
@@ -198,7 +194,6 @@ const SEED: Record<string, SeedEntry> = {
       {
         name: 'Volker Morbe',
         roleTitle: 'Landesvorsitzender von Bündnis 90/Die Grünen Saar',
-        note: 'Hauptstimme für alle Landesthemen.',
       },
       {
         name: 'Jeanne Dillschneider',
