@@ -50,6 +50,9 @@ const media: Resolver = async (token, req) => {
   const share = await service.getShareByToken(token);
   if (!share || shareLinkExpired(share, req)) return null;
   if ((await moderationAccess(share, req)) !== 'open') return null;
+  // A transfer behind a password shows nothing: a preview is fetched and cached
+  // by the messenger's servers, which never see the password.
+  if (share.password_hash) return null;
   const base = `/api/share/${encodeURIComponent(token)}`;
   // Shares made by the app carry their file name as title; that is no headline.
   const title = share.title && !/\.[a-z0-9]{2,5}$/i.test(share.title) ? share.title : null;
