@@ -169,7 +169,10 @@ export async function shareCreatedIntoTeamChatProject(input: {
       groupId: row.id,
       contentType: 'collaborative_documents',
       contentId: documentId,
-      permissions: { read: true, write: row.is_system !== true && row.share_write_default !== false },
+      permissions: {
+        read: true,
+        write: row.is_system !== true && row.share_write_default !== false,
+      },
       // Die Mitglieder sehen es im Team-Chat entstehen; im Feed steht es trotzdem.
       notify: false,
     });
