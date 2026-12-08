@@ -48,6 +48,16 @@ describe('buildChartSvg', () => {
     expect(area).toContain('<polygon');
   });
 
+  it('gives every line its own pattern, in the plot and in the legend', () => {
+    const svg = buildChartSvg(buildChartData(table, 'line', ''));
+    const series = [...svg.matchAll(/class="series"[^>]*?(stroke-dasharray="[^"]+")?\/>/g)];
+    expect(series).toHaveLength(2);
+    expect(series[0]![1]).toBeUndefined();
+    expect(series[1]![1]).toBe('stroke-dasharray="6 3"');
+    // Legend sample for the second series carries the same pattern.
+    expect(svg).toMatch(/<line [^>]*stroke-dasharray="6 3"/);
+  });
+
   it('draws one slice per category for pie and donut, labels in the legend', () => {
     const pie = buildChartSvg(buildChartData(table, 'pie', ''));
     expect(count(pie, 'slice')).toBe(3);

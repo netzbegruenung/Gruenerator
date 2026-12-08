@@ -17,5 +17,9 @@ describe('chart spec in the drawing name', () => {
     expect(decodeChartSpec('Foto.png')).toBeNull();
     expect(decodeChartSpec('gruenerator-chart:{kaputt')).toBeNull();
     expect(decodeChartSpec('gruenerator-chart:{"range":"A1:B2","chartType":"radar"}')).toBeNull();
+    // Inherited Object.prototype names are not chart types.
+    expect(
+      decodeChartSpec('gruenerator-chart:{"range":"A1:B2","chartType":"toString"}')
+    ).toBeNull();
   });
 });
