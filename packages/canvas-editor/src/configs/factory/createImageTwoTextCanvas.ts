@@ -43,7 +43,7 @@ import { PiFrameCornersFill, PiSquaresFourFill, PiTextAa } from 'react-icons/pi'
 
 import { AssetsSection, CombinedTextSection, FrameSettingsSection } from '../../sidebar/sections';
 import { chatTab, createCommonSectionEntries, toolsTab, uploadsTab } from '../commonSections';
-import { carryPhotoAlt, PHOTO_ALT_CLEARED, PHOTO_ALT_KEY } from '../photoAlt';
+import { carryPhotoAlt, PHOTO_ALT_KEY } from '../photoAlt';
 
 import { createBaseActions } from './baseActions';
 import { type BoardListState } from './boardListState';
@@ -631,7 +631,6 @@ export function createImageTwoTextCanvas<
         setCurrentImageSrc: (file: File | null, objectUrl?: string) => {
           setState({
             currentImageSrc: objectUrl || '',
-            ...PHOTO_ALT_CLEARED,
             backgroundImageFile: file,
             ...straightenResetFor(getState()),
           } as Partial<State>);

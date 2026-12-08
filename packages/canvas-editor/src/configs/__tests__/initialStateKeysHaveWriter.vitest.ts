@@ -1,5 +1,8 @@
 import { loadCanvasConfig } from '@ggraphic/editor/config';
-import { pagePersistedStateKeys } from '@ggraphic/editor/internal/collab/pageElementStateKeys';
+import {
+  pagePersistedStateKeys,
+  pagePersistedStateKeysOf,
+} from '@ggraphic/editor/internal/collab/pageElementStateKeys';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { HOST_CALLBACK_KEYS } from '../../hostCallbackKeys';
@@ -13,8 +16,9 @@ import type { CanvasConfigId } from '../../templates/registry';
  * — on reload, on a remote edit and in card renders. A key that function
  * reads back but that nothing writes into the page state is an edit the
  * editor shows and then forgets. A key has a writer when the router declares
- * its `on<Key>Change` for the template (HOST_CALLBACK_KEYS) or when every page
- * mints one (pagePersistedStateKeys()).
+ * its `on<Key>Change` for the template (HOST_CALLBACK_KEYS) or when the page
+ * mints one (pagePersistedStateKeysOf(config.elements): the shared keys plus the
+ * alt-text keys its pictures name).
  */
 
 type CanvasConfigType = CanvasConfigId;
@@ -30,10 +34,16 @@ const NOT_PERSISTED: Record<string, string> = {
   // The seed alias of currentImageSrc (CanvasEditorRouter.buildInitialProps);
   // the edited image persists under currentImageSrc.
   imageSrc: 'seed alias of currentImageSrc',
-  // The photo's alt text (photoAlt.ts, #6404): no editor UI writes it yet, so
-  // there is no edit to lose. The page writer is Movm/ggraphic#258; drop this
-  // entry once pagePersistedStateKeys() carries altKey values.
-  currentImageAlt: 'no writer yet (Movm/ggraphic#258)',
+};
+
+/**
+ * Keys a template reads back through a shared createInitialState although its
+ * page has no element that writes them.
+ */
+const NOT_ON_THIS_PAGE: Partial<Record<CanvasConfigType, Record<string, string>>> = {
+  // Freeform's read-back of the photo's alt text; the sticker drops the photo
+  // element, so there is no photo to describe and no altKey to mint a writer.
+  sticker: { currentImageAlt: 'no photo element' },
 };
 
 /**
@@ -76,14 +86,28 @@ function keysReadBy(type: CanvasConfigType): Set<string> {
 
 const hasWriter = (type: CanvasConfigType, key: string) =>
   HOST_CALLBACK_KEYS[type].includes(key) ||
-  (pagePersistedStateKeys() as readonly string[]).includes(key);
+  pagePersistedStateKeysOf(configs.get(type)!.elements).includes(key);
 
 describe('every key createInitialState reads back has a writer', () => {
   it.each(TEMPLATES)('%s', (type) => {
     const orphans = [...keysReadBy(type)].filter(
-      (key) => !hasWriter(type, key) && !(key in NOT_PERSISTED)
+      (key) =>
+        !hasWriter(type, key) && !(key in NOT_PERSISTED) && !(key in (NOT_ON_THIS_PAGE[type] ?? {}))
     );
     expect(orphans).toEqual([]);
+  });
+
+  it('lists no NOT_ON_THIS_PAGE key that is unread or has a writer after all', () => {
+    const dead = Object.entries(NOT_ON_THIS_PAGE).flatMap(([type, keys]) =>
+      Object.keys(keys ?? {})
+        .filter(
+          (key) =>
+            !keysReadBy(type as CanvasConfigType).has(key) ||
+            hasWriter(type as CanvasConfigType, key)
+        )
+        .map((key) => `${type}:${key}`)
+    );
+    expect(dead).toEqual([]);
   });
 
   it('lists no NOT_PERSISTED key that is unread or has a writer after all', () => {
