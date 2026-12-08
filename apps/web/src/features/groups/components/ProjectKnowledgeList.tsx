@@ -42,7 +42,7 @@ interface ProjectKnowledgeListProps {
   onDiscuss: ((item: GroupFeedItem) => void) | null;
   /** Hinzufügen-Knopf neben der Lupe; fehlt, wenn der Viewer hier nichts hinzufügt. */
   addMenu?: ReactNode;
-  /** Kartentitel; die Liste trägt „Dateien" und „Notebooks". */
+  /** Kartentitel; die Liste trägt „Inhalte" und „Notebooks". */
   title?: string;
   /** Kopf-Icon; ohne Angabe: Notebooks bekommen das Buch, alles andere die Dateien. */
   icon?: IconType;
@@ -56,7 +56,7 @@ const rowCls =
 
 /**
  * Was Chats im Projekt nutzen können, als kompakte Liste statt großer Karten:
- * „Dateien" (Dateien, Texte, Docs, Agents …) und „Notebooks" sind je eine
+ * „Inhalte" (Dateien, Texte, Docs, Agents …) und „Notebooks" sind je eine
  * Instanz davon. Rezepte stehen in ihrer eigenen Karte (`ProjectRecipesCard`). Ein Klick
  * öffnet das bestehende Ziel; Entfernen und „Im Austausch besprechen" hängen am
  * Zeilenmenü.
@@ -67,13 +67,13 @@ export function ProjectKnowledgeList({
   actions,
   onDiscuss,
   addMenu,
-  title = 'Dateien',
+  title = 'Inhalte',
   icon,
   headerMenu,
-  emptyText = 'Noch keine Dateien. Mit „Hinzufügen“ lädst du Dateien hoch oder legst Texte und Docs an, die Chats in diesem Projekt nutzen.',
+  emptyText = 'Noch keine Inhalte. Über „+“ lädst du Dateien hoch oder legst Texte und Docs an, die Chats in diesem Projekt nutzen.',
 }: ProjectKnowledgeListProps) {
   const headingId = useId();
-  const searchLabel = `In ${title} suchen`;
+  const searchLabel = `${title} durchsuchen`;
   const [query, setQuery] = useState('');
   // Suche über die Lupe im Kopf, nicht als stehendes Feld.
   const [searchOpen, setSearchOpen] = useState(false);

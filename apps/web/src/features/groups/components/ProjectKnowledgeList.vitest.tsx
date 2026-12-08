@@ -64,7 +64,7 @@ describe('ProjectKnowledgeList', () => {
       'href',
       '/notebook/n1'
     );
-    expect(screen.getByText('Dokument')).toBeInTheDocument();
+    expect(screen.getByText('Datei')).toBeInTheDocument();
     expect(screen.getByText('Notebook')).toBeInTheDocument();
     // No permissions, no Austausch: no row menus.
     expect(screen.queryByRole('button', { name: /Weitere Aktionen/ })).not.toBeInTheDocument();
@@ -98,8 +98,8 @@ describe('ProjectKnowledgeList', () => {
     const { container, rerender, user } = renderWithProviders(
       <ProjectKnowledgeList items={[]} onUseTemplate={vi.fn()} actions={null} onDiscuss={null} />
     );
-    expect(screen.getByText(/Noch keine Dateien/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'In Dateien suchen' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Noch keine Inhalte/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Inhalte durchsuchen' })).not.toBeInTheDocument();
 
     const many = Array.from({ length: 8 }, (_, i) => make({ id: `x${i}`, title: `Datei ${i}` }));
     rerender(
@@ -113,8 +113,8 @@ describe('ProjectKnowledgeList', () => {
 
     // No standing search field; the magnifier opens one, and a search sees every item.
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'In Dateien suchen' }));
-    const box = screen.getByRole('searchbox', { name: 'In Dateien suchen' });
+    await user.click(screen.getByRole('button', { name: 'Inhalte durchsuchen' }));
+    const box = screen.getByRole('searchbox', { name: 'Inhalte durchsuchen' });
     expect(box).toHaveFocus();
     await user.click(screen.getByRole('button', { name: 'Weniger anzeigen' }));
     await user.type(box, 'Datei 7');
@@ -133,8 +133,8 @@ describe('ProjectKnowledgeList', () => {
       />
     );
     expect(screen.getByRole('region', { name: 'Notebooks' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'In Notebooks suchen' }));
-    expect(screen.getByRole('searchbox', { name: 'In Notebooks suchen' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Notebooks durchsuchen' }));
+    expect(screen.getByRole('searchbox', { name: 'Notebooks durchsuchen' })).toBeInTheDocument();
   });
 
   it('puts the add button next to the search, also while the list is empty', () => {
@@ -169,7 +169,7 @@ describe('ProjectKnowledgeList', () => {
     );
     expect(screen.getByText('Doc · Nur lesen')).toBeInTheDocument();
     // A file has no role: only reading exists there.
-    expect(screen.getByText('Dokument')).toBeInTheDocument();
+    expect(screen.getByText('Datei')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Weitere Aktionen für Antrag Radweg' }));
     expect(await screen.findByRole('menuitemradio', { name: 'Nur lesen' })).toHaveAttribute(

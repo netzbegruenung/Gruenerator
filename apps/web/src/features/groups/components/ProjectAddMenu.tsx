@@ -94,7 +94,7 @@ export function ProjectAddMenu({
               size="icon-sm"
               className="rounded-full"
               disabled={uploading || creating}
-              aria-label={busyLabel ?? 'Zum Projekt hinzufügen'}
+              aria-label={busyLabel ?? 'Zu den Inhalten hinzufügen'}
               title={busyLabel ?? 'Hinzufügen'}
             >
               <PiPlus aria-hidden />

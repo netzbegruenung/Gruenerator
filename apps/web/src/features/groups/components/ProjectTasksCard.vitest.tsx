@@ -35,7 +35,7 @@ describe('ProjectTasksCard', () => {
     tasks.value = [task('a', 'g1')];
     const { container } = renderWithProviders(<ProjectTasksCard groupId="g1" archived={false} />);
     expect(container).toBeEmptyDOMElement();
-    expect(screen.queryByText('Geplant')).not.toBeInTheDocument();
+    expect(screen.queryByText('Wiederkehrend')).not.toBeInTheDocument();
   });
 
   it('lists only the tasks of this project and links „+ Aufgabe“ with the project preselected', async () => {

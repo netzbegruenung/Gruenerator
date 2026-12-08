@@ -11,9 +11,9 @@ import { ProjectCardHeader } from './ProjectCardHeader';
 const SHOWN = 3;
 
 /**
- * „Geplant": die wiederkehrenden Aufgaben der Person in diesem Projekt (die
+ * „Wiederkehrend": die wiederkehrenden Aufgaben der Person in diesem Projekt (die
  * Aufgabe gehört der Person, nicht dem Projekt — andere Mitglieder sehen ihre
- * eigenen). „+ Aufgabe" öffnet den Editor mit vorgewähltem Projekt.
+ * eigenen). „+" öffnet den Editor mit vorgewähltem Projekt.
  */
 /**
  * `archived`: ein archiviertes Projekt nimmt nichts Neues an, also keine neue
@@ -40,15 +40,15 @@ export function ProjectTasksCard({
     >
       <ProjectCardHeader
         icon={PiClockCounterClockwise}
-        title="Geplant"
+        title="Wiederkehrend"
         titleId="projekt-geplant-titel"
         menu={headerMenu}
         actions={
           !archived && (
             <Link
               to={`/wiederkehrend/neu?projekt=${groupId}`}
-              aria-label="Aufgabe anlegen"
-              title="Aufgabe anlegen"
+              aria-label="Wiederkehrende Aufgabe anlegen"
+              title="Wiederkehrende Aufgabe anlegen"
               className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-foreground hover:bg-muted"
             >
               <PiPlus aria-hidden />
@@ -84,7 +84,7 @@ export function ProjectTasksCard({
           {own.length > SHOWN && (
             <li>
               <Link to="/wiederkehrend" className="px-1 text-xs text-muted-foreground underline">
-                Alle {own.length} Aufgaben
+                Alle {own.length} wiederkehrenden
               </Link>
             </li>
           )}
