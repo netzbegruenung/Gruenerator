@@ -263,23 +263,23 @@ function WidgetColumn({
     <section
       aria-labelledby={titleId}
       className={cn(
-        // Beide Listen ruhig gleich; als Ablageziel erst während des Ziehens markiert.
-        'flex flex-col gap-4 rounded-[20px] bg-background-alt p-4 outline-2 outline-offset-2 transition-[outline-color]',
+        // Wie die Widgets in der Seitenleiste; als Ablageziel erst beim Ziehen markiert.
+        'flex flex-col gap-2 rounded-[20px] bg-card px-md py-sm shadow-sm outline-2 outline-offset-2 transition-[outline-color]',
         active ? 'outline-dashed outline-grey-300 dark:outline-grey-600' : 'outline-transparent',
         isOver && 'outline-solid outline-primary-400 dark:outline-primary-600'
       )}
     >
-      <h2 id={titleId} className="m-0 px-1 text-[15px] font-semibold">
+      <h2 id={titleId} className="m-0 py-1 text-[15px] font-semibold">
         {COLUMN_TITLES[column]}
         <span className="ml-1.5 text-[13px] font-normal text-muted-foreground">{cards.length}</span>
       </h2>
       <SortableContext items={cards} strategy={verticalListSortingStrategy}>
-        <ul ref={setNodeRef} className="m-0 flex min-h-[72px] list-none flex-col gap-2.5 p-0">
+        <ul ref={setNodeRef} className="-mx-2 m-0 flex min-h-[64px] list-none flex-col gap-0.5 p-0">
           {cards.map((card) => (
             <WidgetTile key={card} card={card} column={column} onMove={onMove} />
           ))}
           {cards.length === 0 && (
-            <li className="grid min-h-[64px] place-items-center rounded-[14px] text-sm text-muted-foreground">
+            <li className="grid min-h-[64px] place-items-center rounded-[12px] text-sm text-muted-foreground">
               {column === 'seitenleiste'
                 ? 'Hierher ziehen, was in die Seitenleiste soll.'
                 : 'Alle Widgets stehen in der Seitenleiste.'}
@@ -288,7 +288,7 @@ function WidgetColumn({
         </ul>
       </SortableContext>
       {showAiNote && (
-        <p className="m-0 px-1 text-[13px] text-muted-foreground">
+        <p className="m-0 pb-1 text-[13px] text-muted-foreground">
           Anweisungen, Gedächtnis, Rezepte und Notebooks wirken in Chats weiter, auch wenn sie hier
           stehen.
         </p>
@@ -340,9 +340,9 @@ function WidgetTile({
       {...pointerHandlers}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
-        // Flach auf der Fläche; erst die gezogene Kachel hebt sich mit Schatten ab.
-        'group/tile flex cursor-grab select-none items-center gap-3 rounded-[14px] border border-grey-200 bg-card py-3 pr-4 pl-2 dark:border-grey-700',
-        isDragging && 'relative z-10 cursor-grabbing shadow-lg'
+        // Zeilen wie in den Listen der Widgets; erst die gezogene hebt sich ab.
+        'group/tile flex cursor-grab select-none items-center gap-3 rounded-[12px] py-2.5 pr-2 pl-0.5 transition-colors hover:bg-background-alt',
+        isDragging && 'relative z-10 cursor-grabbing bg-card shadow-lg hover:bg-card'
       )}
     >
       <button
