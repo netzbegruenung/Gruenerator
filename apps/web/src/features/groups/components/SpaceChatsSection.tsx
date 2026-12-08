@@ -41,20 +41,11 @@ export const PROJECT_CHAT_ROW_CONTROL =
 /** Aufgeklappt stehen zuerst so viele Chats da; der Rest auf Wunsch. */
 const CHATS_SHOWN = 5;
 
-export function SpaceChatsSection({
-  groupId,
-  aside = null,
-  defaultOpen = false,
-}: {
-  groupId: string;
-  /** Steht rechts in der Zeile mit „Bisherige Chats“ (der Teilen-Schalter des Composers). */
-  aside?: ReactNode;
-  /** Reiter „Chats": dort ist die Liste der Inhalt und steht offen da. */
-  defaultOpen?: boolean;
-}) {
-  // Sonst eingeklappt: oben steht der neue Chat, nicht die Liste.
-  const [open, setOpen] = useState(defaultOpen);
-  const [showAll, setShowAll] = useState(false);
+/**
+ * Die Chats eines Projekts, die die Person sehen darf — für die Liste im Reiter
+ * und das Menü „Zuletzt" unter dem Composer (ein Cache für beide).
+ */
+export function useProjectChats(groupId: string) {
   const { data, isPending, refetch } = useQuery({
     queryKey: ['space-chats', groupId],
     queryFn: async () => {
@@ -71,10 +62,6 @@ export function SpaceChatsSection({
     // Der Fehler steht unten in der Liste, kein Toast dazu.
     meta: { silent: true },
   });
-  const threads = data ?? [];
-  // Ohne Daten (erster Abruf läuft oder schlug fehl) gibt es keine Zahl und kein
-  // „Noch keine Chats"; ein fehlgeschlagener Hintergrund-Abruf lässt den Cache stehen.
-  const loaded = data !== undefined;
 
   // Refresh when a chat is filed into / removed from a Space (event from the
   // chat-side MoveToSpaceDialog, which has no access to this query client).
@@ -83,6 +70,53 @@ export function SpaceChatsSection({
     window.addEventListener('gruenerator:space-threads-changed', onChanged);
     return () => window.removeEventListener('gruenerator:space-threads-changed', onChanged);
   }, [refetch]);
+
+  return {
+    threads: data ?? [],
+    // Ohne Daten (erster Abruf läuft oder schlug fehl) gibt es keine Zahl und kein
+    // „Noch keine Chats"; ein fehlgeschlagener Hintergrund-Abruf lässt den Cache stehen.
+    loaded: data !== undefined,
+    isPending,
+    refetch,
+  };
+}
+
+type ProjectChat = ReturnType<typeof useProjectChats>['threads'][number];
+
+export function chatHref(t: ProjectChat): string {
+  return `/chat/${t.slugSuffix ? buildChatThreadSlug(t.title, t.slugSuffix) : t.id}`;
+}
+
+/** Team-Chat oder privat — dieselbe Marke in Liste und Menü. */
+export function ChatAccessBadge({ thread: t }: { thread: ProjectChat }) {
+  const isTeam = t.teamShared === true || t.accessType === 'group';
+  const isOwn = !t.accessType || t.accessType === 'owner';
+  return isTeam ? (
+    <span className="shrink-0 rounded-full bg-background-alt px-2 py-0.5 text-xs font-medium text-foreground">
+      Team
+    </span>
+  ) : isOwn ? (
+    <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
+      Privat
+    </span>
+  ) : null;
+}
+
+export function SpaceChatsSection({
+  groupId,
+  aside = null,
+  defaultOpen = false,
+}: {
+  groupId: string;
+  /** Steht rechts in der Zeile mit „Bisherige Chats“ (der Teilen-Schalter des Composers). */
+  aside?: ReactNode;
+  /** Reiter „Chats": dort ist die Liste der Inhalt und steht offen da. */
+  defaultOpen?: boolean;
+}) {
+  // Sonst eingeklappt: oben steht der neue Chat, nicht die Liste.
+  const [open, setOpen] = useState(defaultOpen);
+  const [showAll, setShowAll] = useState(false);
+  const { threads, loaded, isPending, refetch } = useProjectChats(groupId);
 
   return (
     <section aria-labelledby="projekt-chats-titel" className="flex flex-col gap-xs">
@@ -125,13 +159,11 @@ export function SpaceChatsSection({
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
           {(showAll ? threads : threads.slice(0, CHATS_SHOWN)).map((t) => {
-            const slug = t.slugSuffix ? buildChatThreadSlug(t.title, t.slugSuffix) : t.id;
             const isTeam = t.teamShared === true || t.accessType === 'group';
-            const isOwn = !t.accessType || t.accessType === 'owner';
             return (
               <li key={t.id}>
                 <Link
-                  to={`/chat/${slug}`}
+                  to={chatHref(t)}
                   className="flex w-full items-center gap-sm rounded-md px-sm py-2 text-foreground no-underline transition-colors hover:bg-background-alt"
                 >
                   <PiChatCircle aria-hidden className="size-[18px] shrink-0 text-grey-500" />
@@ -149,15 +181,7 @@ export function SpaceChatsSection({
                       {t.ownerName}
                     </span>
                   ) : null}
-                  {isTeam ? (
-                    <span className="shrink-0 rounded-full bg-background-alt px-2 py-0.5 text-xs font-medium text-foreground">
-                      Team
-                    </span>
-                  ) : isOwn ? (
-                    <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
-                      Privat
-                    </span>
-                  ) : null}
+                  <ChatAccessBadge thread={t} />
                   <span className="shrink-0 text-[13px] text-muted-foreground">
                     {formatRelativeDate(t.updatedAt)}
                   </span>

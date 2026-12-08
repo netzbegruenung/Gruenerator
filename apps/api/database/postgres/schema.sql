@@ -266,6 +266,8 @@ CREATE TABLE IF NOT EXISTS group_memberships (
     hidden_sidebar_cards TEXT[] NOT NULL DEFAULT '{mitglieder}',
     widget_order TEXT[] NOT NULL DEFAULT '{}',
     start_view TEXT,
+    overview_layout TEXT,
+    show_chats_tab BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE(group_id, user_id)
 );
 

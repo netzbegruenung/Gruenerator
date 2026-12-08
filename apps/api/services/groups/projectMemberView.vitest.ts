@@ -46,7 +46,13 @@ describe('setGroupViewPrefs', () => {
       { hiddenSidebarCards: ['links', 'links'] },
       postgres as never
     );
-    expect(result).toEqual({ hidden_sidebar_cards: ['links'], widget_order: [], start_view: null });
+    expect(result).toEqual({
+      hidden_sidebar_cards: ['links'],
+      widget_order: [],
+      start_view: null,
+      overview_layout: null,
+      show_chats_tab: false,
+    });
     const [sql, params] = postgres.queryOne.mock.calls[0] as [string, unknown[]];
     expect(sql).toContain('hidden_sidebar_cards = $3::text[]');
     expect(sql).not.toContain('start_view = $');
@@ -78,5 +84,36 @@ describe('setGroupViewPrefs', () => {
     const [sql, params] = postgres.queryOne.mock.calls[0] as [string, unknown[]];
     expect(sql).toContain('start_view = $3');
     expect(params).toEqual(['g1', 'u1', null]);
+  });
+
+  it('stores the default overview layout as null and writes the chats tab switch', async () => {
+    const postgres = pg({ hidden_sidebar_cards: [], overview_layout: null, show_chats_tab: true });
+    const result = await setGroupViewPrefs(
+      'g1',
+      'u1',
+      { overviewLayout: 'karten', showChatsTab: true },
+      postgres as never
+    );
+    const [sql, params] = postgres.queryOne.mock.calls[0] as [string, unknown[]];
+    expect(sql).toContain('overview_layout = $3');
+    expect(sql).toContain('show_chats_tab = $4');
+    expect(params).toEqual(['g1', 'u1', null, true]);
+    expect(result?.show_chats_tab).toBe(true);
+  });
+
+  it('keeps a non-default overview layout', async () => {
+    const postgres = pg({ hidden_sidebar_cards: [], overview_layout: 'zeitleiste' });
+    const result = await setGroupViewPrefs(
+      'g1',
+      'u1',
+      { overviewLayout: 'zeitleiste' },
+      postgres as never
+    );
+    expect((postgres.queryOne.mock.calls[0] as [string, unknown[]])[1]).toEqual([
+      'g1',
+      'u1',
+      'zeitleiste',
+    ]);
+    expect(result?.overview_layout).toBe('zeitleiste');
   });
 });

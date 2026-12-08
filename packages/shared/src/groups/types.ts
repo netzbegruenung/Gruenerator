@@ -107,6 +107,10 @@ export interface GroupMembership {
   /** Sidebar cards the caller hid (stored ids, may be unknown to this client). */
   hidden_sidebar_cards?: string[];
   start_view?: string | null;
+  /** 'karten' | 'zeitleiste'; null/absent = 'karten'. */
+  overview_layout?: string | null;
+  /** Der Reiter „Chats“; aus, solange nicht eingeschaltet. */
+  show_chats_tab?: boolean;
 }
 
 export interface VerifyTokenResult {

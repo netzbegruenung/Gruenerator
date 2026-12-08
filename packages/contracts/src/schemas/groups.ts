@@ -262,6 +262,10 @@ export type ProjectSidebarCard = z.infer<typeof projectSidebarCardSchema>;
  */
 export const DEFAULT_HIDDEN_SIDEBAR_CARDS: readonly ProjectSidebarCard[] = ['mitglieder'];
 
+// Wie die Übersicht eines Projekts aufgebaut ist; null in der DB = 'karten'.
+export const projectOverviewLayoutSchema = z.enum(['karten', 'zeitleiste']);
+export type ProjectOverviewLayout = z.infer<typeof projectOverviewLayoutSchema>;
+
 export const projectViewSchema = z.enum([
   'uebersicht',
   'chats',
@@ -286,6 +290,9 @@ export const groupMembershipSchema = z.object({
   // Widget order chosen by the member; empty = default order.
   widget_order: z.array(z.string()).default([]),
   start_view: z.string().nullish(),
+  // Read tolerantly as a string, like start_view; null = 'karten'.
+  overview_layout: z.string().nullish(),
+  show_chats_tab: z.boolean().default(false),
 });
 export type GroupMembershipDto = z.infer<typeof groupMembershipSchema>;
 
@@ -398,6 +405,8 @@ export const setGroupViewPrefsBodySchema = z.object({
     .optional(),
   // null resets to the default view; absent leaves it alone.
   startView: projectViewSchema.nullish(),
+  overviewLayout: projectOverviewLayoutSchema.optional(),
+  showChatsTab: z.boolean().optional(),
 });
 export type SetGroupViewPrefsBody = z.infer<typeof setGroupViewPrefsBodySchema>;
 
@@ -485,6 +494,8 @@ export const groupViewPrefsResponseSchema = z.object({
   hidden_sidebar_cards: z.array(z.string()),
   widget_order: z.array(z.string()),
   start_view: z.string().nullable(),
+  overview_layout: z.string().nullable(),
+  show_chats_tab: z.boolean(),
 });
 
 // ── Content sharing (migrated from the legacy groupContent.ts routes) ──────────
