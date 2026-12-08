@@ -29,6 +29,8 @@ import { createLogger } from '../../../utils/logger.js';
 import { brandFontPath } from '../../fonts/brandFonts.js';
 import AssSubtitleService, { type AssStyle } from '../../subtitler/assSubtitleService.js';
 
+import { readFontMetrics } from './fontMetrics.js';
+
 const log = createLogger('videoAiCaptions');
 const ass = new AssSubtitleService();
 
@@ -129,6 +131,21 @@ const colour = (hex: string, alpha = 0) => ass.convertRgbToAssBgr(hex, alpha);
 const alphaTag = (a: number) => `&H${a.toString(16).padStart(2, '0').toUpperCase()}&`;
 const INACTIVE_ALPHA = Math.round(0.15 * 255); // editor: inactive words at 85 % opacity
 
+/**
+ * The editor draws a word as an inline-block: `padX` either side (bar looks 0.25 em,
+ * a highlight fill 8 px, otherwise 4 px at the editor's 77 px font), plus 2 px margin and
+ * a 2 px flex gap unless it sits edge to edge on a bar.
+ */
+function wordGapPx(style: AssStyleSpec, em: number): number {
+  const unit = em / 77;
+  if (style.bar !== null) return 0.5 * em;
+  const padX = (style.highlightBackground !== null ? 8 : 4) * unit;
+  return 2 * padX + 6 * unit;
+}
+
+/** Editor line box: `leading-relaxed` = 1.625 em; bars add 0.08 em vertical, a fill 2 px, either side. */
+const LINE_BOX_EM = 1.625;
+
 export function buildCaptionsAss(
   timeline: Pick<VideoAiTimeline, 'words'>,
   output: { width: number; height: number },
@@ -136,9 +153,15 @@ export function buildCaptionsAss(
   options: { fontsAvailable: boolean }
 ): string {
   const fontName = options.fontsAvailable ? style.fontName : FALLBACK_FACE;
-  const fontSize = captionFontPx(output);
+  // CSS font-size of the editor (px); libass wants the line height (ascent + descent) instead.
+  const em = captionFontPx(output);
+  const metrics = readFontMetrics(
+    options.fontsAvailable ? brandFontPath(FONT_PROBE) : RALEWAY_BOLD_FILE
+  );
+  const fontSize = Math.round(em * metrics.lineRatio);
+  const spacing = Math.round(em * 0.025 * 10) / 10;
   const bar = style.bar !== null;
-  const padding = Math.round(fontSize * 0.2);
+  const fill = style.highlightBackground !== null && !bar;
 
   const assStyle: AssStyle = {
     fontName,
@@ -153,12 +176,13 @@ export function buildCaptionsAss(
     strikeOut: 0,
     scaleX: 100,
     scaleY: 100,
-    spacing: 0,
+    // The editor's `tracking-wide`: 0.025 em after every character.
+    spacing,
     angle: 0,
-    // 3 = one opaque box (OutlineColour) per line: the bar.
+    // 3 = one opaque box (OutlineColour) per glyph run: the bar.
     borderStyle: bar ? 3 : 1,
-    outline: bar ? padding : 0,
-    shadow: bar ? 0 : Math.round(fontSize * style.shadow),
+    outline: 0,
+    shadow: bar ? 0 : Math.round(em * style.shadow),
     alignment: 5,
     marginL: Math.round(output.width * 0.05),
     marginR: Math.round(output.width * 0.05),
@@ -166,8 +190,21 @@ export function buildCaptionsAss(
   };
 
   const pos = `\\pos(${Math.round(output.width / 2)},${Math.round(output.height * 0.8)})`;
-  const highlightBord = Math.round(fontSize * 0.1);
+  const gapDelta = Math.round((wordGapPx(style, em) - metrics.spaceEm * em) * 10) / 10;
+  const separator = `{\\fsp${gapDelta}} {\\fsp${spacing}}`;
   const events: string[] = [];
+  // libass draws the box around the glyph cell (`cellRatio` x em, scaled with the spoken word);
+  // the border makes up the rest of the editor's box.
+  const cell = (scale: number) => metrics.cellRatio * em * scale;
+  const boxHeight = bar ? (LINE_BOX_EM + 0.16) * em : (LINE_BOX_EM + 4 / 77) * em;
+  const boxScale = fill ? 1 + (style.highlightScale - 1) / 2 : 1; // editor: mid-way up its 300 ms ramp at the sample time
+  const box = {
+    x: bar ? 0.25 * em : (8 / 77) * em,
+    y:
+      (boxHeight * boxScale - cell(fill ? style.highlightScale : 1)) /
+      (2 * (fill ? style.highlightScale : 1)),
+  };
+  const boxTags = `\\xbord${Math.round(box.x * 10) / 10}\\ybord${Math.round(box.y * 10) / 10}`;
 
   for (const group of groupCaptionWords(timeline.words, wordsPerCaption(output))) {
     group.forEach((active, i) => {
@@ -175,24 +212,32 @@ export function buildCaptionsAss(
       const start = active.outStart;
       const end = i + 1 < group.length ? group[i + 1].outStart : active.outEnd;
       if (end <= start) return;
-      const text = group
-        .map((w, j) => {
-          const t = ass.escapeAssText(w.text.replace(/\r?\n/g, ' '));
-          if (j !== i) return `{\\1a${alphaTag(INACTIVE_ALPHA)}}${t}`;
-          const tags = [`\\1c${colour(style.highlight)}&`, '\\1a&H00&'];
-          if (style.highlightScale !== 1) {
-            const s = Math.round(style.highlightScale * 100);
-            tags.push(`\\fscx${s}`, `\\fscy${s}`);
-          }
-          if (style.highlightBackground !== null && !bar) {
-            tags.push(`\\bord${highlightBord}`, `\\3c${colour(style.highlightBackground)}&`);
-          }
-          return `{${tags.join('')}}${t}{\\r}`;
-        })
-        .join(' ');
-      events.push(
-        `Dialogue: 0,${ass.formatAssTime(start)},${ass.formatAssTime(end)},Default,,0,0,0,,{${pos}}${text}`
+      const scale = style.highlightScale !== 1 ? Math.round(style.highlightScale * 100) : 100;
+      const words = (draw: (w: Word, spoken: boolean) => string) =>
+        group
+          .map((w, j) =>
+            draw({ ...w, text: ass.escapeAssText(w.text.replace(/\r?\n/g, ' ')) }, j === i)
+          )
+          .join(separator);
+      const time = `${ass.formatAssTime(start)},${ass.formatAssTime(end)}`;
+      const size = (spoken: boolean) =>
+        spoken ? `\\fscx${scale}\\fscy${scale}` : '\\fscx100\\fscy100';
+      // Fill: its own event underneath (layer 0) with every word but the spoken one invisible, so the
+      // box hugs that word only; the words themselves are drawn on top (layer 1).
+      if (fill) {
+        const text = words((w, spoken) =>
+          spoken
+            ? `{\\alpha&HFF&\\3a&H00&\\3c${colour(style.highlightBackground!)}&${size(true)}}${w.text}`
+            : `{\\alpha&HFF&${size(false)}}${w.text}`
+        );
+        events.push(`Dialogue: 0,${time},Box,,0,0,0,,{${pos}${boxTags}}${text}`);
+      }
+      const text = words((w, spoken) =>
+        spoken
+          ? `{\\1c${colour(style.highlight)}&\\1a&H00&${size(true)}}${w.text}`
+          : `{\\1c${colour(style.primary)}&\\1a${alphaTag(INACTIVE_ALPHA)}${size(false)}}${w.text}`
       );
+      events.push(`Dialogue: 1,${time},Default,,0,0,0,,{${pos}${bar ? boxTags : ''}}${text}`);
     });
   }
 
@@ -200,6 +245,12 @@ export function buildCaptionsAss(
     ass.generateAssHeader({ width: output.width, height: output.height }),
     '',
     ass.generateStylesSection(assStyle),
+    // The fill behind the spoken word: same face, an opaque box instead of text and shadow.
+    ass
+      .generateStylesSection({ ...assStyle, borderStyle: 3, shadow: 0 })
+      .split('\n')
+      .find((line) => line.startsWith('Style: Default,'))!
+      .replace('Style: Default,', 'Style: Box,'),
     '',
     '[Events]',
     'Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text',

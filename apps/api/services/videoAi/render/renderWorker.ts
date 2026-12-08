@@ -33,7 +33,6 @@ import { createNotification } from '../../notifications/NotificationService.js';
 import { getSharedMediaService } from '../../sharedMediaService.js';
 import { ffprobe } from '../../subtitler/ffmpegWrapper.js';
 import { probeVideoMetadata } from '../../subtitler/videoMetadata.js';
-import { ZOOM_NAH_SCALE } from '../faces/cropTrack.js';
 import { FFMPEG_LIMITS_MS, runCapture } from '../ffmpegAnalysis.js';
 import { loadOwnMedia, type MediaForInput, type ProjectRow } from '../projectRepository.js';
 import { compileTimeline } from '../projectTimeline.js';
@@ -50,7 +49,7 @@ import {
 import { coverFrame } from './coverFrame.js';
 import { buildOverlayImages, renderCoverTitle, type OverlayImages } from './overlayImages.js';
 import { generatePostTexts } from './postTexts.js';
-import { buildRenderGraph, type RenderSource } from './renderGraph.js';
+import { buildRenderGraph, fixedFramingKey, type RenderSource } from './renderGraph.js';
 
 const log = createLogger('VideoAiRender');
 
@@ -226,7 +225,7 @@ export function smallestWindowWidth(
       scale = Math.min(...piece.crop.keys.map((k) => k.scale ?? 1));
     } else {
       if (src.width / src.height < 1 && outAspect > 1) continue;
-      scale = edl.segments[piece.segmentIndex]?.zoom === 'nah' ? ZOOM_NAH_SCALE : 1;
+      scale = fixedFramingKey(null, edl.segments[piece.segmentIndex]?.zoom ?? null, src, out).scale;
     }
     const height = Math.min(scale * src.height, src.width / outAspect);
     const width = height * outAspect;
