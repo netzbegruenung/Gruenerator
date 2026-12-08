@@ -534,7 +534,7 @@ const withFreeformAi = (
           layerOrder: s.layerOrder.includes(text.id) ? s.layerOrder : [...s.layerOrder, text.id],
         });
         setState(change);
-        saveToHistory({ ...change(getState()), ...PHOTO_ALT_CLEARED });
+        saveToHistory(change(getState()));
       },
 
       /**
@@ -603,6 +603,8 @@ const withFreeformAi = (
         const change = (s: FreeformState): FreeformState => ({
           ...s,
           currentImageSrc: src,
+          // Also in the history entry, which the editor restores as it is.
+          ...PHOTO_ALT_CLEARED,
           backgroundImageFile: file,
           imageAttribution: attribution ?? null,
           hasBackgroundImage: !!src,
