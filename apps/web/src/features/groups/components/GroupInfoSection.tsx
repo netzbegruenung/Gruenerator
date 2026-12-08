@@ -579,9 +579,13 @@ const GroupInfoSection = memo(
         ),
       [setViewPrefs, hiddenCards, onSuccessMessage, onErrorMessage]
     );
-    const cardMenu = (card: ProjectSidebarCard) =>
+    const cardMenu = (card: ProjectSidebarCard, inWidgetsTab = false) =>
       isMember ? (
-        <ProjectCardMenu card={card} onHide={hideCard} onCustomize={() => selectTab('widgets')} />
+        <ProjectCardMenu
+          card={card}
+          onHide={hideCard}
+          onCustomize={inWidgetsTab ? null : () => selectTab('widgets')}
+        />
       ) : null;
     const show = (card: ProjectSidebarCard) => !hiddenCards.includes(card);
     // Wer verwalten darf, entscheidet dieselbe Regel wie auf dem Server
@@ -1112,8 +1116,8 @@ const GroupInfoSection = memo(
           onUseTemplate={handleCloneTemplate}
           cloningId={cloneTemplate.isPending ? (cloneTemplate.variables ?? null) : null}
           sidebar={({ onDiscuss, layout }) => {
-            // Im Reiter „Widgets“ blendet die Leiste über jedem Widget aus; das ⋮ entfällt dort.
-            const menu = (card: ProjectSidebarCard) => (layout === 'grid' ? null : cardMenu(card));
+            // Im Reiter „Widgets“ ist man schon beim Anpassen: dort nur „ausblenden“.
+            const menu = (card: ProjectSidebarCard) => cardMenu(card, layout === 'grid');
             const renderWidget = (card: ProjectSidebarCard): ReactNode => {
               switch (card) {
                 case 'anweisungen':
@@ -1242,7 +1246,6 @@ const GroupInfoSection = memo(
                   hidden={hiddenAvailable}
                   editable={isMember}
                   onReorder={reorderWidgets}
-                  onHide={hideCard}
                   onShow={showWidget}
                   onReset={widgetsCustomized ? resetWidgets : null}
                 />

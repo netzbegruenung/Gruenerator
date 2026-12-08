@@ -34,7 +34,8 @@ export const AI_CONTEXT_CARDS: ReadonlySet<ProjectSidebarCard> = new Set([
 interface ProjectCardMenuProps {
   card: ProjectSidebarCard;
   onHide: (card: ProjectSidebarCard) => void;
-  onCustomize: () => void;
+  /** null: schon im Reiter „Widgets“. */
+  onCustomize: (() => void) | null;
 }
 
 /** „⋮" am Kopf jedes Widgets: nur für mich ausblenden, oder alle anpassen. */
@@ -57,10 +58,12 @@ export function ProjectCardMenu({ card, onHide, onCustomize }: ProjectCardMenuPr
           <PiEyeSlash aria-hidden className="mr-xs size-4" />
           Für mich ausblenden
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={onCustomize}>
-          <PiSlidersHorizontal aria-hidden className="mr-xs size-4" />
-          Widgets anpassen
-        </DropdownMenuItem>
+        {onCustomize && (
+          <DropdownMenuItem onClick={onCustomize}>
+            <PiSlidersHorizontal aria-hidden className="mr-xs size-4" />
+            Widgets anpassen
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
