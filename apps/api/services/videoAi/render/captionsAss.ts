@@ -18,7 +18,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { type VideoAiCaptionTemplate, type VideoAiTimeline } from '@gruenerator/contracts';
+import {
+  VIDEO_AI_CAPTION_LOOKS,
+  type VideoAiCaptionLook,
+  type VideoAiCaptionTemplate,
+  type VideoAiTimeline,
+} from '@gruenerator/contracts';
 
 import { createLogger } from '../../../utils/logger.js';
 import { brandFontPath } from '../../fonts/brandFonts.js';
@@ -29,9 +34,6 @@ const ass = new AssSubtitleService();
 
 /** The editor's DEFAULT_CAPTION_TEMPLATE. */
 export const DEFAULT_KI_CAPTION_TEMPLATE: VideoAiCaptionTemplate = 'tanne';
-
-const TANNE = '#005538';
-const GRASHALM = '#8ABD24';
 
 export interface AssStyleSpec {
   /** Face name as libass sees it (family of the brand font file). */
@@ -53,90 +55,12 @@ export interface AssStyleSpec {
 }
 
 const BRAND_FACE = 'GrueneType Neue';
-const white = '#FFFFFF';
 
-export const KI_CAPTION_STYLES: Record<VideoAiCaptionTemplate, AssStyleSpec> = {
-  tanne: {
-    fontName: BRAND_FACE,
-    primary: white,
-    highlight: white,
-    highlightBackground: TANNE,
-    highlightScale: 1.05,
-    bar: null,
-    shadow: 0.035,
-    shadowOpacity: 0.5,
-  },
-  grashalm: {
-    fontName: BRAND_FACE,
-    primary: white,
-    highlight: TANNE,
-    highlightBackground: GRASHALM,
-    highlightScale: 1.05,
-    bar: null,
-    shadow: 0.035,
-    shadowOpacity: 0.5,
-  },
-  schatten: {
-    fontName: BRAND_FACE,
-    primary: white,
-    highlight: GRASHALM,
-    highlightBackground: null,
-    highlightScale: 1.05,
-    bar: null,
-    shadow: 0.05,
-    shadowOpacity: 0.8,
-  },
-  klar: {
-    fontName: BRAND_FACE,
-    primary: white,
-    highlight: GRASHALM,
-    highlightBackground: null,
-    highlightScale: 1,
-    bar: null,
-    shadow: 0,
-    shadowOpacity: 0,
-  },
-  weiss: {
-    fontName: BRAND_FACE,
-    primary: white,
-    highlight: white,
-    highlightBackground: null,
-    highlightScale: 1,
-    bar: null,
-    shadow: 0.035,
-    shadowOpacity: 0.5,
-  },
-  'balken-schwarz': {
-    fontName: BRAND_FACE,
-    primary: white,
-    highlight: white,
-    highlightBackground: null,
-    highlightScale: 1,
-    bar: '#000000',
-    shadow: 0,
-    shadowOpacity: 0,
-  },
-  'balken-tanne': {
-    fontName: BRAND_FACE,
-    primary: white,
-    highlight: white,
-    highlightBackground: null,
-    highlightScale: 1,
-    bar: TANNE,
-    shadow: 0,
-    shadowOpacity: 0,
-  },
-  'weiss-pur': {
-    fontName: BRAND_FACE,
-    primary: white,
-    highlight: white,
-    highlightBackground: null,
-    highlightScale: 1,
-    bar: null,
-    shadow: 0,
-    shadowOpacity: 0,
-  },
-};
+export const KI_CAPTION_STYLES: Record<VideoAiCaptionTemplate, AssStyleSpec> = Object.fromEntries(
+  (Object.entries(VIDEO_AI_CAPTION_LOOKS) as [VideoAiCaptionTemplate, VideoAiCaptionLook][]).map(
+    ([template, { label: _label, ...look }]) => [template, { fontName: BRAND_FACE, ...look }]
+  )
+) as Record<VideoAiCaptionTemplate, AssStyleSpec>;
 
 /** Family name of the bundled Raleway Bold (as fc-scan reports it). */
 const FALLBACK_FACE = 'Raleway';

@@ -9,6 +9,7 @@ import {
   type VideoAiPostTexts,
   type VideoAiProjectDto,
   type VideoAiRenderDto,
+  VIDEO_AI_CAPTION_LOOKS,
   videoAiCaptionTemplateSchema,
 } from '@gruenerator/contracts';
 import { Button } from '@gruenerator/ui';
@@ -17,7 +18,6 @@ import { Download, Loader2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import { toast } from 'sonner';
 
-import { CAPTION_PREVIEWS } from './captionPreviews';
 import {
   applyOps,
   createRender,
@@ -26,9 +26,13 @@ import {
   projectQueryKey,
 } from './videoAiApi';
 
+import { SharedMediaImage } from '@/components/common/SharedMediaImage';
+import { resolveApiAssetUrl } from '@/utils/platform';
 import { copyToClipboard } from '@/utils/shareUtils';
 
 const baseURL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api';
+const shareUrl = (token: string, kind: 'stream' | 'download') =>
+  resolveApiAssetUrl(`${baseURL}/share/${token}/${kind}`);
 
 const CAPTION_TEMPLATES = videoAiCaptionTemplateSchema.options;
 
@@ -63,7 +67,7 @@ function CaptionPicker({ project }: { project: VideoAiProjectDto }) {
       <legend className="text-sm font-medium text-foreground-heading">Untertitel-Vorlage</legend>
       <div className="grid grid-cols-4 gap-xs">
         {CAPTION_TEMPLATES.map((template) => {
-          const look = CAPTION_PREVIEWS[template];
+          const look = VIDEO_AI_CAPTION_LOOKS[template];
           return (
             <label
               key={template}
@@ -110,14 +114,20 @@ function CaptionPicker({ project }: { project: VideoAiProjectDto }) {
   );
 }
 
+/** A version's timeline never changes, so it is fetched once. */
+function useTimeline(projectId: string, version: number) {
+  return useQuery({
+    queryKey: ['video-ai-timeline', projectId, version],
+    queryFn: () => getTimeline(projectId, version),
+    retry: false,
+    staleTime: Infinity,
+  });
+}
+
 /** Framing per shot, from the compiled timeline; nothing while it is not there. */
 function FramingHints({ project }: { project: VideoAiProjectDto }) {
   const version = project.version ?? 1;
-  const timeline = useQuery({
-    queryKey: ['video-ai-timeline', project.id, version],
-    queryFn: () => getTimeline(project.id, version),
-    retry: false,
-  });
+  const timeline = useTimeline(project.id, version);
   const pieces = (timeline.data?.pieces ?? []).filter((p) => p.crop);
   if (pieces.length === 0) return null;
   return (
@@ -170,19 +180,23 @@ function PostTexts({ texts }: { texts: VideoAiPostTexts }) {
   );
 }
 
-function RenderCard({ render, project }: { render: VideoAiRenderDto; project: VideoAiProjectDto }) {
-  const version = project.version ?? 1;
-  const timeline = useQuery({
-    queryKey: ['video-ai-timeline', project.id, version],
-    queryFn: () => getTimeline(project.id, version),
-    retry: false,
-  });
+function RenderCard({
+  render,
+  project,
+  title,
+}: {
+  render: VideoAiRenderDto;
+  project: VideoAiProjectDto;
+  title: string;
+}) {
+  const version = render.version;
+  const timeline = useTimeline(project.id, version);
   const portrait = project.brief.format === '9:16' || project.brief.format === '4:5';
   const video = render.videoShareToken;
   const cover = render.coverShareToken;
   return (
     <div className="space-y-sm rounded-xl border border-grey-200 p-sm dark:border-grey-700">
-      <h3 className="text-sm font-medium text-foreground-heading">Dein fertiges Video</h3>
+      <h3 className="text-sm font-medium text-foreground-heading">{title}</h3>
       {video && (
         <div className={portrait ? 'mx-auto w-full max-w-[16rem]' : 'w-full'}>
           {/* eslint-disable-next-line jsx-a11y/media-has-caption -- die Untertitel sind ins Bild eingebrannt */}
@@ -193,7 +207,7 @@ function RenderCard({ render, project }: { render: VideoAiRenderDto; project: Vi
             aria-label="Vorschau des fertigen Videos"
             className={`w-full rounded-lg bg-black ${portrait ? 'aspect-[9/16]' : 'aspect-video'}`}
           >
-            <source src={`${baseURL}/share/${video}/stream`} type="video/mp4" />
+            <source src={shareUrl(video, 'stream')} type="video/mp4" />
           </video>
         </div>
       )}
@@ -201,7 +215,7 @@ function RenderCard({ render, project }: { render: VideoAiRenderDto; project: Vi
         {timeline.data && <span>Dauer: {formatTime(timeline.data.duration)}</span>}
         {video && (
           <Button asChild variant="outline" size="sm">
-            <a href={`${baseURL}/share/${video}/download`} download>
+            <a href={shareUrl(video, 'download')} download>
               <Download className="mr-xs size-4" aria-hidden /> Herunterladen
             </a>
           </Button>
@@ -211,13 +225,14 @@ function RenderCard({ render, project }: { render: VideoAiRenderDto; project: Vi
       {cover && (
         <div className="space-y-xs">
           <h3 className="text-sm font-medium text-foreground-heading">Cover</h3>
-          <img
-            src={`${baseURL}/share/${cover}/preview?w=600&fmt=webp`}
+          <SharedMediaImage
+            shareToken={cover}
             alt="Cover des fertigen Videos"
+            fallbackWidth={600}
             className="max-h-64 rounded-lg"
           />
           <Button asChild variant="outline" size="sm">
-            <a href={`${baseURL}/share/${cover}/download`} download>
+            <a href={shareUrl(cover, 'download')} download>
               <Download className="mr-xs size-4" aria-hidden /> Cover herunterladen
             </a>
           </Button>
@@ -239,50 +254,72 @@ export function FinishedVideoBlock({
   const id = useId();
   const queryClient = useQueryClient();
   const version = project.version ?? 1;
-  const render = project.renders?.find((r) => r.version === version) ?? null;
+  const renders = project.renders ?? [];
+  const render = renders.find((r) => r.version === version) ?? null;
   const running = isRenderRunning(render);
+  // Renders of other versions: a running one as status, the newest ready one as a card.
+  const otherRunning = renders.find((r) => r.version !== version && isRenderRunning(r)) ?? null;
+  const olderReady =
+    render?.status === 'ready'
+      ? null
+      : (renders.find((r) => r.version !== version && r.status === 'ready') ?? null);
   const start = useMutation({
     mutationFn: () => createRender(project.id, version),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: projectQueryKey(project.slugSuffix) }),
     onError: (error: Error) => toast.error(error.message),
   });
+  if (project.handedOff && renders.length === 0) return null;
+  const status = running
+    ? render?.status === 'queued'
+      ? 'Das Video wartet auf den Start …'
+      : 'Das Video wird gerendert …'
+    : otherRunning
+      ? `Version ${otherRunning.version} wird gerendert …`
+      : '';
   return (
     <section aria-labelledby={`${id}-finished`} className="space-y-sm">
       <h2 id={`${id}-finished`} className="text-lg font-semibold text-foreground-heading">
         Fertiges Video
       </h2>
-      <CaptionPicker project={project} />
-      <FramingHints project={project} />
-      <div className="flex flex-wrap gap-xs">
-        <Button
-          className="flex-1"
-          onClick={() => start.mutate()}
-          disabled={start.isPending || running}
-        >
-          {(start.isPending || running) && (
-            <Loader2 className="mr-xs size-4 animate-spin" aria-hidden />
-          )}
-          Fertiges Video erstellen
-        </Button>
-        <Button className="flex-1" onClick={onEditor} disabled={editorPending}>
-          Im Editor weiterbearbeiten
-        </Button>
-      </div>
-      {running && (
-        <p role="status">
-          {render?.status === 'queued'
-            ? 'Das Video wartet auf den Start …'
-            : 'Das Video wird gerendert …'}
-        </p>
+      {!project.handedOff && (
+        <>
+          <CaptionPicker project={project} />
+          <FramingHints project={project} />
+          <div className="flex flex-wrap gap-xs">
+            <Button
+              className="flex-1"
+              onClick={() => start.mutate()}
+              disabled={start.isPending || running}
+            >
+              {(start.isPending || running) && (
+                <Loader2 className="mr-xs size-4 animate-spin" aria-hidden />
+              )}
+              Fertiges Video erstellen
+            </Button>
+            <Button className="flex-1" onClick={onEditor} disabled={editorPending}>
+              Im Editor weiterbearbeiten
+            </Button>
+          </div>
+        </>
       )}
+      <p role="status">{status}</p>
       {render?.status === 'failed' && (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">
           {render.error ?? 'Das fertige Video hat nicht geklappt.'}
         </p>
       )}
-      {render?.status === 'cancelled' && <p role="status">Das Video wurde abgebrochen.</p>}
-      {render?.status === 'ready' && <RenderCard render={render} project={project} />}
+      {render?.status === 'cancelled' && <p>Das Video wurde abgebrochen.</p>}
+      {render?.status === 'ready' && (
+        <RenderCard render={render} project={project} title="Dein fertiges Video" />
+      )}
+      {olderReady && (
+        <RenderCard
+          render={olderReady}
+          project={project}
+          title={`Fertiges Video von Version ${olderReady.version}`}
+        />
+      )}
     </section>
   );
 }
