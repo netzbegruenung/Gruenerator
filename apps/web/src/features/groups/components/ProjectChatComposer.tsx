@@ -35,7 +35,9 @@ export function ProjectChatComposer({
   const switchId = useId();
 
   const shareSwitch = (
-    <div className="flex flex-col items-end">
+    // Allein unter dem Composer steht er links, wo der Blick nach dem Schreiben
+    // weitergeht; neben „Bisherige Chats" bleibt er rechts.
+    <div className={cn('flex flex-col', chatList === 'none' ? 'items-start' : 'items-end')}>
       <label htmlFor={switchId} className={cn(PROJECT_CHAT_ROW_CONTROL, 'cursor-pointer')}>
         Im Projekt teilen
         <Switch
@@ -61,7 +63,7 @@ export function ProjectChatComposer({
       </h2>
       <ChatInner projectId={groupId} teamShared={shared} />
       {chatList === 'none' ? (
-        <div className="-mx-3 flex justify-end">{shareSwitch}</div>
+        <div className="-mx-3 flex">{shareSwitch}</div>
       ) : (
         <SpaceChatsSection
           groupId={groupId}
