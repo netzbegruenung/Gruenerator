@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useChatConfigStore } from '../stores/chatConfigStore';
 import { useAgentStore } from '../stores/chatStore';
+import { useSharepicAltStore } from '../stores/sharepicAltStore';
 import { useSharepicLiveStore } from '../stores/sharepicLiveStore';
 import { useSocialPostLiveStore } from '../stores/socialPostLiveStore';
 
@@ -33,9 +34,13 @@ const deckState = {
 };
 
 const generateSlideAltTexts = vi.hoisted(() => vi.fn());
+const saveSharepicAltText = vi.hoisted(() => vi.fn());
 vi.mock('@gruenerator/shared/api', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  getContractsClient: () => ({ texte: { generateSlideAltTexts } }),
+  getContractsClient: () => ({
+    texte: { generateSlideAltTexts },
+    threads: { saveSharepicAltText },
+  }),
 }));
 
 vi.mock('../hooks/useSharepicArtifact', () => ({
@@ -97,6 +102,8 @@ beforeEach(() => {
   deckState.selectedIndex = 0;
 });
 afterEach(() => {
+  useSharepicAltStore.setState({ byVariant: {} });
+  useAgentStore.setState({ currentThreadId: null });
   useChatConfigStore.setState({ openArtifactShare: undefined });
   useSharepicLiveStore.getState().setActiveVariant(null);
   useSocialPostLiveStore.getState().setActivePost(null);
@@ -146,6 +153,43 @@ describe('SharepicArtifactPanel', () => {
     act(() => useSharepicLiveStore.getState().setActiveVariant({ ...base, pages: [{}, {}, {}] }));
     expect(screen.getByRole('img', { name: 'Karussell' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Alt-Text vorschlagen' })).toBeInTheDocument();
+  });
+
+  // #6269: a confirmed alt text is saved on the thread and shown again after a reload.
+  it('saves a confirmed alt text on the thread', async () => {
+    saveSharepicAltText.mockResolvedValue({ status: 200, body: { success: true } });
+    generateSlideAltTexts.mockResolvedValue({ status: 200, body: { altTexts: ['Ein Zitat'] } });
+    useAgentStore.setState({ currentThreadId: 't1' });
+    useSharepicLiveStore.getState().setActiveVariant(base);
+    render(<SharepicArtifactPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Alt-Text vorschlagen' }));
+    await screen.findByRole('textbox', { name: 'Alt-Text' });
+    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    expect(saveSharepicAltText).toHaveBeenCalledWith({
+      params: { threadId: 't1', variantId: 'v1' },
+      body: { version: 1, slide: 0, text: 'Ein Zitat' },
+    });
+  });
+
+  it('shows the alt text saved on the variant after a reload', () => {
+    useSharepicLiveStore
+      .getState()
+      .setActiveVariant({ ...base, confirmedAlts: { '1:0': 'Gespeichert' } });
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getByRole('img', { name: 'Gespeichert' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Alt-Text' })).toHaveTextContent('Gespeichert');
+    expect(screen.queryByRole('button', { name: 'Alt-Text vorschlagen' })).toBeNull();
+  });
+
+  it('shows the alt text saved for one carousel slide only on that slide', () => {
+    deckState.selectedIndex = 1;
+    useSharepicLiveStore
+      .getState()
+      .setActiveVariant({ ...base, pages: [{}, {}, {}], confirmedAlts: { '1:1': 'Folie zwei' } });
+    render(<SharepicArtifactPanel />);
+    expect(screen.getByRole('img', { name: 'Folie zwei' })).toBeInTheDocument();
   });
 
   it('keeps an alt text confirmed on an older version off the head image', async () => {

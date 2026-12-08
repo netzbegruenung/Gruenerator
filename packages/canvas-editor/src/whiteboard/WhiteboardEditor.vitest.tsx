@@ -1,9 +1,15 @@
 import { YDOC_KEYS } from '@ggraphic/core/ydoc';
-import { render, screen, waitFor } from '@testing-library/react';
+import { announce } from '@gruenerator/ui';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
 import { WhiteboardEditor } from './WhiteboardEditor';
+
+vi.mock('@gruenerator/ui', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  announce: vi.fn(),
+}));
 
 function pages(ydoc: Y.Doc): Y.Map<unknown>[] {
   if (!ydoc.share.has(YDOC_KEYS.pagesById)) return [];
@@ -76,5 +82,26 @@ describe('WhiteboardEditor', () => {
       n.getAttribute('aria-label')
     );
     expect(names).toEqual(['Auswählen', 'Hand']);
+  });
+
+  it('speaks what the board does through the app announcer', async () => {
+    const ydoc = new Y.Doc();
+    render(
+      <WhiteboardEditor
+        ydoc={ydoc}
+        provider={null}
+        isSynced
+        readOnly={false}
+        title="Test"
+        onExported={vi.fn()}
+      />
+    );
+    await waitFor(() => expect(pages(ydoc)).toHaveLength(1));
+    fireEvent.click(await screen.findByRole('button', { name: 'Haftnotiz' }));
+    const surface = screen.getByRole('application', { name: 'Whiteboard Test' });
+    surface.focus();
+    fireEvent.keyDown(surface, { key: 'Enter' });
+    // Without the prop the board stays silent; the host's one live region speaks for it.
+    await waitFor(() => expect(vi.mocked(announce)).toHaveBeenCalled());
   });
 });

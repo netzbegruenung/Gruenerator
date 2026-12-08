@@ -2,6 +2,8 @@ import { Download } from 'lucide-react';
 
 import { useSharepicArtifact } from '../../hooks/useSharepicArtifact';
 import { cn } from '../../lib/utils';
+import { useConfirmedAltText } from '../../stores/sharepicAltStore';
+import { altTextKey } from '../artifact-panel/persistAltText';
 
 import { SharepicBloom } from './SharepicBloom';
 
@@ -32,8 +34,21 @@ const OVERLAY_BUTTON =
  * picture) opens.
  */
 export function SharepicVariantCard({ variant, bloomAnchor = null }: SharepicVariantCardProps) {
-  const { imageBase64, isRendering, renderError, isActiveForChat, label, activate, download } =
-    useSharepicArtifact(variant);
+  const {
+    imageBase64,
+    isRendering,
+    renderError,
+    isActiveForChat,
+    label,
+    activate,
+    download,
+    headVersion,
+  } = useSharepicArtifact(variant);
+  const confirmedAlt = useConfirmedAltText(
+    variant.id,
+    variant.confirmedAlts,
+    altTextKey(headVersion ?? 0, 0)
+  );
 
   if (renderError) {
     return (
@@ -70,7 +85,7 @@ export function SharepicVariantCard({ variant, bloomAnchor = null }: SharepicVar
       >
         <img
           src={imageBase64}
-          alt={variant.altText ?? `${label}-Sharepic`}
+          alt={confirmedAlt ?? variant.altText ?? `${label}-Sharepic`}
           className={cn(
             'block max-h-[440px] w-auto max-w-full transition-opacity',
             isRendering ? 'opacity-60' : 'opacity-100'

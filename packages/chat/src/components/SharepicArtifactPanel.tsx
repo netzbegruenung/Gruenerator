@@ -14,6 +14,7 @@ import { useSliderDeckArtifact } from '../hooks/useSliderDeckArtifact';
 import { notifyError } from '../lib/notify';
 import { useChatConfigStore } from '../stores/chatConfigStore';
 import { useAgentStore } from '../stores/chatStore';
+import { useConfirmedAltText } from '../stores/sharepicAltStore';
 import { useSharepicLiveStore, type ActiveSharepic } from '../stores/sharepicLiveStore';
 import { useSharepicReviewStore } from '../stores/sharepicReviewStore';
 import { useSocialPostLiveStore } from '../stores/socialPostLiveStore';
@@ -32,6 +33,7 @@ import {
   STAGE_IMAGE_CLASS,
   VersionChip,
 } from './artifact-panel/PanelStage';
+import { altTextKey, persistAltText } from './artifact-panel/persistAltText';
 import { QuickEditPanel, type QuickEditMode } from './artifact-panel/QuickEditPanel';
 import { SlideshowOverlay } from './artifact-panel/SlideshowOverlay';
 import { CopyTextButton } from './message-parts/CopyTextButton';
@@ -237,6 +239,11 @@ function PostOnlyPanel({
   );
 }
 
+/** The alt text confirmed for this image: this session's, else the one saved on the variant. */
+function useConfirmedAlt(active: ActiveSharepic, key: string): string | null {
+  return useConfirmedAltText(active.variantId, active.confirmedAlts, key);
+}
+
 function PanelInner({
   active,
   className,
@@ -256,6 +263,7 @@ function PanelInner({
       initialProps: active.initialProps,
       ...(active.label ? { label: active.label } : {}),
       ...(active.altText ? { altText: active.altText } : {}),
+      ...(active.confirmedAlts ? { confirmedAlts: active.confirmedAlts } : {}),
       ...(active.canvasId ? { canvasId: active.canvasId } : {}),
     }),
     [active]
@@ -345,9 +353,10 @@ function PanelInner({
   // Gilt nur für den Stand, für den er bestätigt wurde: eine neue Version
   // bekommt einen neuen Vorschlag (der Schlüssel unten setzt das Feld zurück).
   // Keyed on the version on screen: stepping to another version shows another image.
-  const altKey = `${active.variantId}:${viewVersion ?? headVersion ?? 0}`;
-  const [confirmedAlt, setConfirmedAlt] = useState<{ key: string; text: string } | null>(null);
-  const altText = confirmedAlt?.key === altKey ? confirmedAlt.text : `${label}-Sharepic`;
+  const altVersion = viewVersion ?? headVersion ?? 0;
+  const altKey = `${active.variantId}:${altTextKey(altVersion, 0)}`;
+  const confirmedAlt = useConfirmedAlt(active, altTextKey(altVersion, 0));
+  const altText = confirmedAlt ?? `${label}-Sharepic`;
 
   return (
     <aside
@@ -437,7 +446,8 @@ function PanelInner({
                 key={altKey}
                 imageBase64={imageBase64}
                 texts={active.altText ? [active.altText] : []}
-                onConfirm={(text) => setConfirmedAlt({ key: altKey, text })}
+                initial={confirmedAlt}
+                onConfirm={(text) => void persistAltText(active.variantId, altVersion, 0, text)}
               />
             )}
           </>
@@ -467,6 +477,7 @@ function DeckPanelInner({
       ...(active.pages ? { pages: active.pages } : {}),
       ...(active.label ? { label: active.label } : {}),
       ...(active.altText ? { altText: active.altText } : {}),
+      ...(active.confirmedAlts ? { confirmedAlts: active.confirmedAlts } : {}),
       ...(active.canvasId ? { canvasId: active.canvasId } : {}),
     }),
     [active]
@@ -497,9 +508,10 @@ function DeckPanelInner({
   const deckHeading = sharepicHeading(active, 'Karussell');
   // One confirmed alt text per slide and version: another slide or version is
   // another image, so a text confirmed for one must not follow to the next.
-  const altKey = `${active.variantId}:${viewVersion ?? headVersion ?? 0}:${selectedIndex}`;
-  const [confirmedAlts, setConfirmedAlts] = useState<Record<string, string>>({});
-  const slideAlt = confirmedAlts[altKey] ?? imageAltText;
+  const altVersion = viewVersion ?? headVersion ?? 0;
+  const altKey = `${active.variantId}:${altTextKey(altVersion, selectedIndex)}`;
+  const confirmedAlt = useConfirmedAlt(active, altTextKey(altVersion, selectedIndex));
+  const slideAlt = confirmedAlt ?? imageAltText;
   const [presenting, setPresenting] = useState(false);
   const asideRef = useRef<HTMLElement>(null);
   const marking = useRegionMarking(selectedIndex);
@@ -607,7 +619,10 @@ function DeckPanelInner({
                 // The slide's texts sit in untyped page state; the model reads them
                 // from the image instead.
                 texts={[]}
-                onConfirm={(text) => setConfirmedAlts((prev) => ({ ...prev, [altKey]: text }))}
+                initial={confirmedAlt}
+                onConfirm={(text) =>
+                  void persistAltText(active.variantId, altVersion, selectedIndex, text)
+                }
               />
             )}
           </>

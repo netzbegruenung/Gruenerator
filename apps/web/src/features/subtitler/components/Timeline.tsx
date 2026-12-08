@@ -61,8 +61,10 @@ const Timeline: React.FC<TimelineProps> = ({
     }
   }, [activeSegmentId]);
 
+  // Scrubben nur mit der Maus: auf dem Handy ist ein Wisch über die Liste ein
+  // Scrollen, und als Scrub sprang dabei das Video bei jedem touchmove.
   const handleScrubStart = useCallback(
-    (e: React.MouseEvent | React.TouchEvent) => {
+    (e: React.MouseEvent) => {
       if (editingSegmentId !== null) return;
       wasScrubbingRef.current = false;
       setIsDragging(true);
@@ -71,11 +73,10 @@ const Timeline: React.FC<TimelineProps> = ({
   );
 
   const handleScrubMove = useCallback(
-    (e: MouseEvent | TouchEvent) => {
+    (e: MouseEvent) => {
       if (!isDragging) return;
 
-      const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
-      const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+      const { clientX, clientY } = e;
 
       const element = document.elementFromPoint(clientX, clientY);
       const segmentEl = element?.closest('[data-segment-id]');
@@ -105,19 +106,15 @@ const Timeline: React.FC<TimelineProps> = ({
   useEffect(() => {
     if (!isDragging) return;
 
-    const onMove = (e: MouseEvent | TouchEvent) => handleScrubMove(e);
+    const onMove = (e: MouseEvent) => handleScrubMove(e);
     const onEnd = () => handleScrubEnd();
 
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onEnd);
-    document.addEventListener('touchmove', onMove, { passive: true });
-    document.addEventListener('touchend', onEnd);
 
     return () => {
       document.removeEventListener('mousemove', onMove);
       document.removeEventListener('mouseup', onEnd);
-      document.removeEventListener('touchmove', onMove);
-      document.removeEventListener('touchend', onEnd);
     };
   }, [isDragging, handleScrubMove, handleScrubEnd]);
 
@@ -169,21 +166,37 @@ const Timeline: React.FC<TimelineProps> = ({
     [segments, onSegmentClick, onSeek]
   );
 
-  const handleInputBlur = useCallback(() => {
-    setEditingSegmentId(null);
+  // Nur das eigene Segment beenden: springt Enter weiter, kann der Blur des
+  // alten Felds nach dem Wechsel kommen und würde das neue sonst gleich schließen.
+  const handleInputBlur = useCallback((segmentId: number) => {
+    setEditingSegmentId((current) => (current === segmentId ? null : current));
   }, []);
 
-  const handleInputKeyDown = useCallback((e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      setEditingSegmentId(null);
-    }
-    if (e.key === 'Escape') {
-      setEditingSegmentId(null);
-    }
-    // Tab wird hier bewusst NICHT abgefangen: onBlur beendet die Bearbeitung,
-    // und der Fokus verlässt die Liste wie überall sonst.
-  }, []);
+  // Enter springt ins nächste Segment und lässt die Tastatur offen — auf dem
+  // Handy ist die nächste Zeile sonst nur über Zuklappen und erneutes Tippen
+  // erreichbar. Am letzten Segment endet die Bearbeitung.
+  const handleInputKeyDown = useCallback(
+    (e: React.KeyboardEvent, segmentId: number) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        const index = segments.findIndex((s: SubtitleSegment) => s.id === segmentId);
+        const next = segments[index + 1];
+        if (!next) {
+          setEditingSegmentId(null);
+          return;
+        }
+        onSegmentClick(next.id);
+        onSeek(next.startTime);
+        setEditingSegmentId(next.id);
+      }
+      if (e.key === 'Escape') {
+        setEditingSegmentId(null);
+      }
+      // Tab wird hier bewusst NICHT abgefangen: onBlur beendet die Bearbeitung,
+      // und der Fokus verlässt die Liste wie überall sonst.
+    },
+    [segments, onSegmentClick, onSeek]
+  );
 
   if (duration <= 0) {
     return (
@@ -199,7 +212,9 @@ const Timeline: React.FC<TimelineProps> = ({
         role="listbox"
         aria-label="Untertitel-Segmente"
         aria-orientation="horizontal"
-        className="grid max-h-[350px] grid-cols-3 gap-3 overflow-y-auto p-sm max-md:max-h-[250px] max-md:grid-cols-1 max-md:gap-2"
+        // Auf dem Handy scrollt nur die Seite: ein zweiter Scrollbereich unter
+        // dem Video lag bei offener Tastatur bis auf eine Zeile unter ihr.
+        className="grid max-h-[350px] grid-cols-3 gap-3 overflow-y-auto p-sm max-md:max-h-none max-md:grid-cols-1 max-md:gap-2 max-md:overflow-visible"
       >
         {segments.map((segment: SubtitleSegment) => {
           const isActive = activeSegmentId === segment.id;
@@ -230,25 +245,25 @@ const Timeline: React.FC<TimelineProps> = ({
                 !isEditing && handleSegmentKeyDown(e, segment.id)
               }
               onMouseDown={handleScrubStart}
-              onTouchStart={handleScrubStart}
             >
               {isEditing ? (
                 <input
                   // autoFocus on the per-segment input that mounts when editing
                   // begins (replaces a useEffect focus that can be dropped under
-                  // concurrent rendering); select-all keeps the prior edit UX.
+                  // concurrent rendering). No select-all on focus: on a phone the
+                  // first keystroke replaced the whole line.
 
                   // eslint-disable-next-line jsx-a11y/no-autofocus -- inline segment edit, opened by the user
                   autoFocus
-                  onFocus={(e) => e.currentTarget.select()}
                   type="text"
+                  enterKeyHint={segment.id === segments[segments.length - 1]?.id ? 'done' : 'next'}
                   className="min-w-0 flex-1 rounded-lg border-none bg-background px-5 py-4 font-inherit text-[1.05rem] font-medium leading-relaxed text-foreground outline-none"
                   value={segment.text}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                     onTextChange(segment.id, e.target.value)
                   }
-                  onBlur={handleInputBlur}
-                  onKeyDown={handleInputKeyDown}
+                  onBlur={() => handleInputBlur(segment.id)}
+                  onKeyDown={(e: React.KeyboardEvent) => handleInputKeyDown(e, segment.id)}
                   onClick={(e: React.MouseEvent) => e.stopPropagation()}
                 />
               ) : (

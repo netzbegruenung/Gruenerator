@@ -47,6 +47,8 @@ export interface ActiveSharepic {
   label?: string;
   /** First-slide text, the closest thing a sharepic has to a name (panel title). */
   altText?: string;
+  /** Alt texts the person confirmed, keyed `<version>:<slide>` (persisted on the variant). */
+  confirmedAlts?: Record<string, string>;
   /** Per-slide render seeds for deck variants (slider). */
   pages?: Array<Record<string, unknown>>;
 }
@@ -125,6 +127,7 @@ export const useSharepicLiveStore = create<SharepicLiveStore>((set, get) => ({
       initialProps: revision.initialProps,
       ...(revision.label ? { label: revision.label } : {}),
       ...(revision.altText ? { altText: revision.altText } : {}),
+      ...(revision.confirmedAlts ? { confirmedAlts: revision.confirmedAlts } : {}),
       ...(revision.pages ? { pages: revision.pages } : {}),
     };
     // Artifacts store: setter-only cross-store call (import cycle).
