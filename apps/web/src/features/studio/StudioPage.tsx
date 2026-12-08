@@ -140,10 +140,7 @@ function StudioTiles(): JSX.Element {
       <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 md:grid-cols-3 lg:gap-4">
         {filterWorkplaceTools(CANVAS_TOOLS).map((tool) => (
           <li key={tool.id} className="@container">
-            <ToolCardLink
-              tool={{ ...tool, theme: STUDIO_THEMES[tool.id] ?? tool.id }}
-              onClick={tool.id === 'canvas-ki' ? handToChat : undefined}
-            />
+            <ToolCardLink tool={{ ...tool, theme: STUDIO_THEMES[tool.id] ?? tool.id }} />
           </li>
         ))}
       </ul>

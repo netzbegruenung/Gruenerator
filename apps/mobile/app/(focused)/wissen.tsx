@@ -14,6 +14,7 @@ import {
   StyleSheet,
   View,
   useColorScheme,
+  useWindowDimensions,
 } from 'react-native';
 
 import { BottomComposerBar } from '../../components/common/BottomComposerBar';
@@ -26,7 +27,7 @@ import { NotebookShelf, type NotebookTarget } from '../../components/wissen/Note
 import { PollCard } from '../../components/wissen/PollCard';
 import { TrendsCard } from '../../components/wissen/TrendsCard';
 import { WissenHeadlines } from '../../components/wissen/WissenHeadlines';
-import { CARD_GAP, PAGE_GAP } from '../../components/wissen/WissenLayout';
+import { asideRowDirection, CARD_GAP, PAGE_GAP } from '../../components/wissen/WissenLayout';
 import {
   getResearchRegions,
   getVisibleNotebooks,
@@ -54,6 +55,7 @@ export default function NotebooksScreen() {
   const dash = useDashboardColors();
   // Without this the last shelf scrolls to a stop underneath the tab bar.
   const bottomClearance = useTabBarClearance(spacing.xxlarge);
+  const { fontScale } = useWindowDimensions();
   const fabBottom = useTabBarClearance(spacing.small);
   const fabTone = getSurfaceFab('wissen', colorScheme === 'dark');
   const [creatorVisible, setCreatorVisible] = useState(false);
@@ -223,7 +225,7 @@ export default function NotebooksScreen() {
         >
           <WissenHeadlines locale={monitorLocale} onOpenBriefing={openBriefing} />
 
-          <View style={styles.cards}>
+          <View style={[styles.cards, { flexDirection: asideRowDirection(fontScale) }]}>
             <TrendsCard locale={monitorLocale} onOpen={openKeywords} />
             <PollCard locale={monitorLocale} onOpen={openPolls} />
           </View>
@@ -314,7 +316,6 @@ const styles = StyleSheet.create({
   },
   // Trends and Umfragen side by side, equally high.
   cards: {
-    flexDirection: 'row',
     gap: CARD_GAP,
   },
   marketplace: {

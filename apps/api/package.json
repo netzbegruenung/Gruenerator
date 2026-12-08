@@ -107,7 +107,7 @@
     "@types/ws": "^8.18.2",
     "adm-zip": "^0.6.1",
     "ai": "^7.1.1",
-    "apify-client": "^2.26.1",
+    "apify-client": "^3.0.0",
     "assistant-stream": "^0.3.59",
     "axios": "^1.22.0",
     "better-auth": "^1.7.29",

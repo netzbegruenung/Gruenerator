@@ -355,18 +355,24 @@ const TOOLS = [
     icon: { navigation: 'wrapped' },
     menuItem: { description: 'Dein Jahr 2026 und das der Landesverbände' },
   },
-  // F1: id of the former KI-Bilder tile. Sharepics and KI-Bilder are made in
-  // the chat now: the Studio's first card and the KI-Bild search hit open it.
+  // F1: id of the former KI-Bilder tile, later the chat card. The Studio's
+  // first card now opens a blank canvas on its Vorlagen tab.
   {
     id: 'canvas-ki',
-    title: 'Sharepic im Chat erstellen',
+    title: 'Neues Sharepic',
+    path: '/studio/sharepic/neu',
+    icon: { navigation: 'sharepic' },
+    tile: { group: 'studio', description: 'Mit Vorlage oder leerer Seite starten' },
+    theme: true,
+  },
+  // KI-Bilder are made in the chat: the search hit opens it.
+  {
+    id: 'ki-bild-chat',
+    title: 'KI-Bild erstellen',
     path: '/chat',
     icon: { navigation: 'messenger' },
-    // The Studio card opens the chat with a Sharepic order already typed in (StudioPage).
-    tile: { group: 'studio', description: 'Thema nennen, Entwürfe bekommen' },
     search: {
       id: 'tool-imagine',
-      title: 'KI-Bild erstellen',
       subtitle: 'Bilder mit KI im Chat erstellen & bearbeiten',
       keywords: [
         'imagine',
@@ -380,7 +386,6 @@ const TOOLS = [
         'editor',
       ],
     },
-    theme: true,
   },
   {
     id: 'studio-videoeditor',
