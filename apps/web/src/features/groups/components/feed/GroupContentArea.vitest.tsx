@@ -57,6 +57,9 @@ function element(props: Props = {}) {
       isLoading={false}
       isAdmin
       hasAustausch
+      austauschEnabled
+      isArchived={false}
+      writeDocuments
       view="austausch"
       tabBar={<p>REITER</p>}
       pane={({ onDiscuss }) => (
@@ -119,6 +122,9 @@ describe('GroupContentArea', () => {
         isLoading={false}
         isAdmin
         hasAustausch
+        austauschEnabled
+        isArchived={false}
+        writeDocuments
         view="austausch"
         tabBar={<p>REITER</p>}
         pane={() => <p>ÜBERSICHT</p>}

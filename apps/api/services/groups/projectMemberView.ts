@@ -4,21 +4,31 @@
  * (`group_memberships.last_seen_at | hidden_sidebar_cards | start_view`).
  * Own membership only; no admin rights involved.
  */
-import { type ProjectView } from '@gruenerator/contracts';
+import { type NotificationType, type ProjectView } from '@gruenerator/contracts';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 
 type Postgres = Pick<ReturnType<typeof getPostgresInstance>, 'queryOne' | 'exec'>;
 
 /**
- * Personal @-mentions (and @alle) stay unread when the project is opened: they
- * are addressed to the person and are cleared by opening the item itself.
+ * What opening the project marks as read: the project's own activity, the same
+ * things the overview shows. Everything else stays unread on purpose —
+ * personal @-mentions (cleared by opening the item), admin work like join
+ * requests and reports, and personal news (role changed, request answered).
+ * An allowlist, so a new type is left alone until someone decides otherwise.
  */
-export const MENTION_NOTIFICATION_TYPES = ['group_user_mentioned', 'group_mention_all'] as const;
+export const PROJECT_ACTIVITY_NOTIFICATION_TYPES = [
+  'group_member_joined',
+  'group_member_left',
+  'group_content_shared',
+  'group_comment_added',
+  'group_post_created',
+  'group_chat_message',
+] as const satisfies readonly NotificationType[];
 
 /**
  * Sets `last_seen_at = now()` for an active member and marks this project's
- * other unread notifications as read. Producers write `group_key = 'group:<id>'`
+ * unread activity notifications as read. Producers write `group_key = 'group:<id>'`
  * for bundled types and `metadata.groupId` for all of them (mentions carry no
  * group_key), so both are matched. `null`: not a member.
  */
@@ -40,8 +50,8 @@ export async function markGroupSeen(
     `UPDATE notifications SET is_read = TRUE, read_at = now()
       WHERE user_id = $1 AND is_read = FALSE
         AND (group_key = $2 OR metadata->>'groupId' = $3)
-        AND type <> ALL($4::text[])`,
-    [userId, `group:${groupId}`, groupId, [...MENTION_NOTIFICATION_TYPES]]
+        AND type = ANY($4::text[])`,
+    [userId, `group:${groupId}`, groupId, [...PROJECT_ACTIVITY_NOTIFICATION_TYPES]]
   );
 
   const at = row.last_seen_at;

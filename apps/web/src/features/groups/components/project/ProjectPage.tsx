@@ -198,9 +198,12 @@ const ProjectPage = memo(
     const hasOthers = memberCount > 1;
     // Archivierte Projekte bleiben lesbar, nehmen aber nichts Neues an (der Server prüft das auch).
     const isArchived = !!info?.archived_at;
-    const canShare = (!isSystem || isAdmin) && !isArchived;
+    // Chats brauchen nur die Mitgliedschaft; Teilen (Inhalte, Beiträge, Chat fürs Team)
+    // zusätzlich die Freigabe der Projekteinstellung „Wer darf teilen“.
+    const canUseProject = (!isSystem || isAdmin) && !isArchived;
+    const canShare = canUseProject && (info?.share_policy !== 'admins' || isAdmin);
     // Chats gibt es in Projekten, nicht im System-Projekt „Grünerator".
-    const showChats = canShare && !isSystem;
+    const showChats = canUseProject && !isSystem;
     // Der Reiter „Chats" ist ein Opt-in je Person; sonst führt „Zuletzt" unter
     // dem Composer zu den Chats.
     const showChatsTab = showChats && membership?.show_chats_tab === true;
@@ -352,7 +355,7 @@ const ProjectPage = memo(
       groupId,
       currentUserId: currentUserId ?? null,
       items: feedItems,
-      writeDocuments: isTeam,
+      writeDocuments: isTeam && info?.share_write_default !== false,
       refetch: refetchSharedContent,
     });
 
@@ -436,6 +439,7 @@ const ProjectPage = memo(
         groupId={groupId}
         chatList={chatList}
         sharedDefault={info?.chats_shared_default !== false}
+        canShare={canShare}
       />
     );
 
@@ -449,6 +453,7 @@ const ProjectPage = memo(
         groupId={groupId}
         isAdmin={isAdmin}
         canComment
+        commentsLocked={!austauschEnabled || isArchived}
         currentUserId={currentUserId ?? null}
         currentUserName={currentUserName ?? null}
         onUseTemplate={handleCloneTemplate}
@@ -630,7 +635,10 @@ const ProjectPage = memo(
           currentUserId={currentUserId ?? null}
           currentUserName={currentUserName ?? null}
           members={members ?? []}
-          onPickExisting={canShare ? addExisting.openForComposer : null}
+          onPickExisting={canShare && austauschEnabled ? addExisting.openForComposer : null}
+          austauschEnabled={austauschEnabled}
+          isArchived={isArchived}
+          writeDocuments={isTeam && info?.share_write_default !== false}
           actions={shareActions}
           onUseTemplate={handleCloneTemplate}
           cloningId={cloneTemplate.isPending ? (cloneTemplate.variables ?? null) : null}

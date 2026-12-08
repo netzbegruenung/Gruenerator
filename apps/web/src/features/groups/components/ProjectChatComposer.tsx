@@ -32,6 +32,11 @@ interface ProjectChatComposerProps {
   chatList?: 'collapsed' | 'open' | 'none';
   /** Startwert des Schalters „Im Projekt teilen" (Projekteinstellung). */
   sharedDefault?: boolean;
+  /**
+   * Darf die Person im Projekt teilen (Einstellung „Wer darf teilen“)? Nein:
+   * der Chat bleibt privat, der Schalter ist gesperrt.
+   */
+  canShare?: boolean;
 }
 
 /**
@@ -46,8 +51,10 @@ export function ProjectChatComposer({
   groupId,
   chatList = 'collapsed',
   sharedDefault = true,
+  canShare = true,
 }: ProjectChatComposerProps) {
-  const [shared, setShared] = useState(sharedDefault);
+  const [sharedChoice, setShared] = useState(sharedDefault);
+  const shared = canShare && sharedChoice;
   const hintId = useId();
   const titleId = useId();
   const switchId = useId();
@@ -63,12 +70,15 @@ export function ProjectChatComposer({
           size="sm"
           checked={shared}
           onCheckedChange={setShared}
+          disabled={!canShare}
           aria-describedby={shared ? undefined : hintId}
         />
       </label>
       {shared ? null : (
         <p id={hintId} className="m-0 px-sm text-[13px] text-muted-foreground">
-          Privat – nutzt trotzdem das Wissen des Projekts
+          {canShare
+            ? 'Privat – nutzt trotzdem das Wissen des Projekts'
+            : 'Teilen ist hier den Admins vorbehalten – nutzt trotzdem das Wissen des Projekts'}
         </p>
       )}
     </div>

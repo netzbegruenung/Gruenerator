@@ -647,11 +647,20 @@ export async function hydrateGroupContent(
                   csi.checked_at AS index_checked_at, csi.chunk_count AS index_chunk_count,
                   -- Vorschau-Quelle wie in „Zuletzt bearbeitet": Boards ihr JSON,
                   -- Docs/Sheets/Präsentationen ein HTML-Auszug, Canvas und PDF nichts.
+                  -- Das Board-JSON ist von Hocuspocus knapp gehalten (board_type und
+                  -- ein Abriss mit wenigen Spalten bzw. Notizen); was darüber liegt,
+                  -- ist kaputt und wird nicht geladen. Abschneiden ginge bei JSON
+                  -- nicht, die Art steht deshalb separat in board_type_hint.
                   CASE
-                    WHEN cd.document_subtype = 'boards' THEN cd.content
+                    WHEN cd.document_subtype = 'boards' AND length(cd.content) <= 16000
+                    THEN cd.content
                     WHEN cd.document_subtype IN ('canvas', 'pdf', 'video') THEN NULL
                     ELSE LEFT(cd.content, 4000)
                   END AS preview_source,
+                  CASE
+                    WHEN cd.document_subtype = 'boards'
+                    THEN substring(cd.content from '"board_type"[[:space:]]*:[[:space:]]*"(kanban|whiteboard)"')
+                  END AS board_type_hint,
                   poster.share_token AS poster_share_token,
                   poster.created_at AS poster_created_at,
                   poster.image_metadata AS poster_image_metadata
@@ -661,10 +670,12 @@ export async function hydrateGroupContent(
              LEFT JOIN collab_search_index csi ON csi.document_id = cd.id
              -- Video-Projekte: das Poster des Clips, mit dem das Projekt öffnet
              -- (posterShareToken im content-JSON, geschrieben von Hocuspocus).
+             -- Per Regex statt jsonb-Cast: ein kaputtes JSON in einem Video-Dokument
+             -- würde sonst die ganze Projektabfrage abbrechen.
              LEFT JOIN shared_media poster
                ON poster.share_token = CASE
-                    WHEN cd.document_subtype = 'video' AND cd.content LIKE '{%'
-                    THEN cd.content::jsonb->>'posterShareToken'
+                    WHEN cd.document_subtype = 'video'
+                    THEN substring(cd.content from '"posterShareToken"[[:space:]]*:[[:space:]]*"([^"]+)"')
                   END
               AND poster.deleted_at IS NULL
             WHERE cd.id = ANY($1::uuid[]) AND cd.is_deleted = false`,
@@ -823,6 +834,7 @@ export async function hydrateGroupContent(
         index_checked_at: _checked,
         index_chunk_count: _chunks,
         preview_source: _previewSource,
+        board_type_hint: _boardTypeHint,
         poster_share_token: _posterToken,
         poster_created_at: _posterCreatedAt,
         poster_image_metadata: _posterMetadata,
@@ -869,7 +881,10 @@ export async function hydrateGroupContent(
 function collabPreview(item: Record<string, unknown>): Record<string, unknown> {
   const source = typeof item.preview_source === 'string' ? item.preview_source : null;
   if (item.document_subtype === 'boards') {
-    let boardType: 'kanban' | 'whiteboard' = 'kanban';
+    // Übergroßes (kaputtes) Board-JSON liefert die SQL-Schicht nicht mit;
+    // die Art kommt dann aus dem Regex-Treffer.
+    let boardType: 'kanban' | 'whiteboard' =
+      item.board_type_hint === 'whiteboard' ? 'whiteboard' : 'kanban';
     let preview: BoardPreview | null = null;
     try {
       const content = source ? (JSON.parse(source) as BoardContent | null) : null;

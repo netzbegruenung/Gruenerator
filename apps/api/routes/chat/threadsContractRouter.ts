@@ -18,7 +18,11 @@ import {
   upsertThreadRecallPoint,
 } from '../../services/chat/threadRecallEmbeddingService.js';
 import { generateThreadTitle, threadNeedsTitle } from '../../services/chat/threadTitleService.js';
-import { assertCanShareToGroup } from '../../services/groups/groupMembership.js';
+import {
+  assertCanShareToGroup,
+  assertCanUseProjectChats,
+  SHARE_ADMINS_ONLY_MESSAGE,
+} from '../../services/groups/groupMembership.js';
 import { addGroupShare } from '../../services/groups/groupShareWriter.js';
 import { ownsThreadSql, teamChatShareExistsSql } from '../../services/groups/projectThreadScope.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
@@ -293,12 +297,31 @@ export const threadsContractRouter = s.router(threadsContract, {
       }
 
       // Same gate as filing a thread afterwards (`update`): member of the
-      // Projekt and allowed to share into it — no system group for non-admins.
+      // Projekt, not archived — no system group for non-admins. Die
+      // Teilen-Richtlinie gilt hier nicht: eigene Chats sind kein Teilen.
       if (groupId != null) {
         try {
-          await assertCanShareToGroup(groupId, userId);
+          await assertCanUseProjectChats(groupId, userId);
         } catch {
           return { status: 403 as const, body: { error: 'Kein Zugriff auf dieses Projekt.' } };
+        }
+        // Ein Team-Chat legt eine Freigabe an und braucht das Teilen-Recht:
+        // vorab prüfen, damit „nur Admins" als 403 mit eigener Meldung ankommt
+        // statt als 500 aus der Transaktion.
+        if (teamShared) {
+          try {
+            await assertCanShareToGroup(groupId, userId);
+          } catch (error) {
+            // Nur die feste Richtlinien-Meldung geht raus, nie ein roher Fehlertext.
+            const adminsOnly =
+              error instanceof Error && error.message === SHARE_ADMINS_ONLY_MESSAGE;
+            return {
+              status: 403 as const,
+              body: {
+                error: adminsOnly ? SHARE_ADMINS_ONLY_MESSAGE : 'Kein Zugriff auf dieses Projekt.',
+              },
+            };
+          }
         }
       }
 
@@ -406,7 +429,7 @@ export const threadsContractRouter = s.router(threadsContract, {
       // team) and may share into — not the system group. null clears the home space.
       if (groupId != null) {
         try {
-          await assertCanShareToGroup(groupId, userId);
+          await assertCanUseProjectChats(groupId, userId);
         } catch {
           return { status: 403 as const, body: { error: 'Kein Zugriff auf dieses Projekt.' } };
         }

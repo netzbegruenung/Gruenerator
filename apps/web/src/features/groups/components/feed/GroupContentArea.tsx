@@ -47,6 +47,12 @@ interface GroupContentAreaProps {
    * angehängt werden soll. null: the viewer may not share here (system group, non-admin).
    */
   onPickExisting: ((onPicked: (items: PickerItem[]) => void) => void) | null;
+  /** Austausch eingeschaltet (Projekteinstellung)? Aus: Bisheriges bleibt lesbar, Neues geht nicht. */
+  austauschEnabled: boolean;
+  /** Archivierte Projekte nehmen keine Kommentare mehr an. */
+  isArchived: boolean;
+  /** Dürfen geteilte Dokumente aus dem Composer von allen bearbeitet werden (Startwert der Projekteinstellung)? */
+  writeDocuments: boolean;
   /** Rolle ändern und entfernen; null: der Viewer verwaltet hier nichts. */
   actions: ShareActions | null;
   onUseTemplate: (id: string) => void;
@@ -74,6 +80,9 @@ export function GroupContentArea({
   currentUserName,
   members,
   onPickExisting,
+  austauschEnabled,
+  isArchived,
+  writeDocuments,
   actions,
   onUseTemplate,
   cloningId,
@@ -186,6 +195,11 @@ export function GroupContentArea({
           </Button>
         )}
       </div>
+      {!austauschEnabled && (
+        <p className="m-0 text-[15px] text-muted-foreground">
+          Der Austausch ist in diesem Projekt ausgeschaltet. Bisheriges bleibt lesbar.
+        </p>
+      )}
       {(searchOpen || hasQuery) && (
         <div className="flex h-[38px] w-full items-center gap-xs rounded-full border border-grey-200 bg-card pl-3.5 pr-1 text-muted-foreground focus-within:border-primary-500 dark:border-grey-700">
           <PiMagnifyingGlass aria-hidden className="size-4 shrink-0" />
@@ -218,7 +232,7 @@ export function GroupContentArea({
           memberCount={isSystem ? null : members.length}
           currentUserName={currentUserName}
           onPickExisting={onPickExisting}
-          writeDocuments={!isSystem}
+          writeDocuments={writeDocuments}
         />
       )}
       {visible.length === 0 ? (
@@ -232,6 +246,7 @@ export function GroupContentArea({
               groupId={groupId}
               isAdmin={isAdmin}
               canComment
+              commentsLocked={!austauschEnabled || isArchived}
               currentUserId={currentUserId}
               currentUserName={currentUserName}
               // Ausgeklappt ist der Normalfall: man soll die Beiträge lesen, ohne zu klicken.
@@ -253,9 +268,12 @@ export function GroupContentArea({
       <div className="flex flex-col gap-lg">
         {tabBar}
         <div
-          role="tabpanel"
-          id={PROJECT_TABPANEL_ID}
-          aria-labelledby={`projekt-reiter-${view}`}
+          // Ohne Reiterleiste (nur eine Ansicht) gibt es keinen Reiter, auf den sich das Feld bezieht.
+          {...(tabBar && {
+            role: 'tabpanel',
+            id: PROJECT_TABPANEL_ID,
+            'aria-labelledby': `projekt-reiter-${view}`,
+          })}
           className="flex min-w-0 flex-col gap-md"
         >
           {isLoading ? <LoadingSection label="Inhalte werden geladen …" /> : content}
