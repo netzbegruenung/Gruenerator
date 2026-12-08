@@ -72,9 +72,9 @@ describe('der Ladepfad von Crawlee', () => {
 });
 
 /**
- * Vor dem Crawl wird genau eine URL geprüft. got folgt Redirects von sich aus
- * (bis zu zehn) und löst Namen selbst auf — ohne die Optionen aus dem
- * Pre-Navigation-Hook ginge jeder Hop ungeprüft hinaus. Ein 3xx ist hier
+ * Vor dem Crawl wird genau eine URL geprüft. Crawlees HTTP-Client folgt Redirects
+ * von sich aus und löst Namen selbst auf — ohne `GuardedHttpClient`
+ * ginge jeder Hop ungeprüft hinaus. Ein 3xx ist hier
  * deshalb ein Fehlschlag: der fetch-Fallback (safeFetch) folgt und prüft jeden
  * Hop.
  */
