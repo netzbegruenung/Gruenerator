@@ -1,0 +1,263 @@
+/**
+ * The ffmpeg arguments for one finished KI-Schnitt video: every timeline piece
+ * is cut from its source, framed to the output format (crop track, fixed
+ * framing or blurred fit), faded at the cut edges and concatenated; PNG
+ * overlays and the burned-in captions go on top. Pure: no process, no disk.
+ *
+ * Framing a moving crop window: ffmpeg's `crop` evaluates `w`/`h` once and
+ * keeps `iw`/`ih` of the first frame, so a zoom cannot live in it. A track
+ * that changes is therefore drawn as `scale` (size per frame, `eval=frame`)
+ * placed by `overlay` (x/y per frame, using the real `overlay_w`/`overlay_h`)
+ * on a black canvas of the output size. A constant window is a plain `crop`.
+ */
+import {
+  type VideoAiCropKey,
+  type VideoAiFraming,
+  type VideoAiTimeline,
+} from '@gruenerator/contracts';
+
+/** A PNG placed at pixel x/y of the output, visible between output seconds `from` and `to`. */
+export interface RenderOverlayInput {
+  path: string;
+  x: number;
+  y: number;
+  from: number;
+  to: number;
+}
+
+export interface RenderSource {
+  path: string;
+  width: number;
+  height: number;
+}
+
+export interface RenderGraphInput {
+  timeline: Pick<VideoAiTimeline, 'pieces' | 'edl'>;
+  /** Keyed by clip id. */
+  sources: ReadonlyMap<string, RenderSource>;
+  overlays: readonly RenderOverlayInput[];
+  /** Burned in last, on top of the overlays. */
+  assPath: string | null;
+  /** Folder with the caption fonts (`fontsdir` of the ass filter). */
+  fontsDir?: string | null;
+  output: { width: number; height: number; fps: 30 };
+  outputPath: string;
+}
+
+type Piece = Pick<
+  VideoAiTimeline['pieces'][number],
+  'segmentIndex' | 'clipId' | 'sourceStart' | 'sourceEnd' | 'outStart' | 'crop'
+>;
+
+const FADE_IN = 0.008;
+const FADE_OUT = 0.012;
+/** Centre of the person for a fixed framing: as the editor places it. */
+const FRAMING_X: Record<VideoAiFraming, number> = { links: 0.25, mitte: 0.5, rechts: 0.75 };
+/** Crop height / source height for zoom `nah` (ZOOM_NAH_SCALE in faces/cropTrack.ts). */
+const ZOOM_NAH_SCALE = 0.8;
+
+const num = (v: number): string => String(Number(v.toFixed(5)));
+/** Commas separate filters in a graph; inside an expression they must be escaped. */
+const esc = (expr: string): string => expr.replace(/,/g, '\\,');
+
+/** Piecewise linear value over time `t` (piece-local); equal times are a hard jump, the ends hold. */
+function interpolate(points: readonly { t: number; v: number }[]): string {
+  const last = points[points.length - 1];
+  let expr = num(last.v);
+  for (let i = points.length - 2; i >= 0; i--) {
+    const a = points[i];
+    const b = points[i + 1];
+    if (b.t <= a.t) continue;
+    const ramp =
+      a.v === b.v ? num(a.v) : `${num(a.v)}+(${num(b.v - a.v)})*(t-${num(a.t)})/${num(b.t - a.t)}`;
+    expr = `if(lt(t,${num(b.t)}),${ramp},${expr})`;
+  }
+  // Before the first key the first key holds.
+  return points[0].t > 0 ? `if(lt(t,${num(points[0].t)}),${num(points[0].v)},${expr})` : expr;
+}
+
+/**
+ * The moving crop window of a piece as per-frame ffmpeg expressions (commas escaped,
+ * `t` = piece-local seconds): `w`/`h` size the scaled whole frame so the window is
+ * exactly the output height tall, `x`/`y` place that frame on the output-sized canvas
+ * (overlay offsets, clamped so the window stays inside the source).
+ */
+export function cropExpression(
+  keys: readonly VideoAiCropKey[],
+  piece: Pick<Piece, 'outStart'>,
+  src: { width: number; height: number },
+  out: { width: number; height: number }
+): { w: string; h: string; x: string; y: string } {
+  // Widest window the source allows at the output aspect, as crop height / source height.
+  const maxScale = (src.width * out.height) / (src.height * out.width);
+  const sorted = [...keys].sort((a, b) => a.t - b.t);
+  const at = (k: VideoAiCropKey) => k.t - piece.outStart;
+  const scale = interpolate(sorted.map((k) => ({ t: at(k), v: Math.min(k.scale ?? 1, maxScale) })));
+  const cx = interpolate(sorted.map((k) => ({ t: at(k), v: k.x })));
+  const cy = interpolate(sorted.map((k) => ({ t: at(k), v: k.y ?? 0.5 })));
+  return {
+    w: esc(`ceil(${src.width}*${out.height}/(${src.height}*(${scale}))/2)*2`),
+    h: esc(`ceil(${out.height}/(${scale})/2)*2`),
+    x: esc(`max(${out.width}-overlay_w,min(0,${out.width}/2-(${cx})*overlay_w))`),
+    y: esc(`max(${out.height}-overlay_h,min(0,${out.height}/2-(${cy})*overlay_h))`),
+  };
+}
+
+/** A path as a filter option value (two escape levels: graph, then option). */
+function filterPath(p: string): string {
+  return p.replace(/[':,;[\]=]/g, (c) => `\\\\${c}`);
+}
+
+/** Whole frame over a darkened, blurred copy of itself that fills the output. */
+function fitChains(
+  p: string,
+  inLabel: string,
+  out: { width: number; height: number },
+  outLabel: string
+): string[] {
+  const { width: w, height: h } = out;
+  return [
+    `${inLabel}split[${p}a][${p}b]`,
+    `[${p}a]scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},boxblur=20,eq=brightness=-0.3[${p}bg]`,
+    `[${p}b]scale=${w}:${h}:force_original_aspect_ratio=decrease[${p}fg]`,
+    `[${p}bg][${p}fg]overlay=(W-w)/2:(H-h)/2[${outLabel}]`,
+  ];
+}
+
+/** The crop of one piece as filter chains from input label `inLabel` to a `[outLabel]`. */
+function frameChains(
+  i: number,
+  inLabel: string,
+  piece: Piece,
+  framing: { framing: VideoAiFraming | null; zoom: 'normal' | 'nah' | null },
+  src: RenderSource,
+  out: { width: number; height: number },
+  duration: number,
+  outLabel: string
+): string[] {
+  const outAspect = out.width / out.height;
+  const srcAspect = src.width / src.height;
+  const track = piece.crop;
+  let keys: VideoAiCropKey[] | null = null;
+  if (track?.mode === 'fit') keys = null;
+  else if (track && track.keys.length > 0) keys = track.keys;
+  else if (srcAspect >= outAspect * 0.98) {
+    // No track: the fixed framing; a portrait source on a landscape frame has no crop to offer.
+    keys = [
+      {
+        t: piece.outStart,
+        x: FRAMING_X[framing.framing ?? 'mitte'],
+        scale: framing.zoom === 'nah' ? ZOOM_NAH_SCALE : 1,
+      },
+    ];
+  }
+
+  if (keys === null) return fitChains(`f${i}`, inLabel, out, outLabel);
+
+  const first = keys[0];
+  const constant = keys.every(
+    (k) =>
+      k.x === first.x && (k.y ?? 0.5) === (first.y ?? 0.5) && (k.scale ?? 1) === (first.scale ?? 1)
+  );
+  if (constant) {
+    const h = Math.min((first.scale ?? 1) * src.height, src.width / outAspect);
+    const w = h * outAspect;
+    const x = Math.min(Math.max(first.x * src.width - w / 2, 0), src.width - w);
+    const y = Math.min(Math.max((first.y ?? 0.5) * src.height - h / 2, 0), src.height - h);
+    return [
+      `${inLabel}crop=${num(w)}:${num(h)}:${num(x)}:${num(y)},scale=${out.width}:${out.height}[${outLabel}]`,
+    ];
+  }
+  const e = cropExpression(keys, piece, src, out);
+  return [
+    `color=c=black:s=${out.width}x${out.height}:r=30:d=${num(duration)}[z${i}bg]`,
+    `${inLabel}scale=w='${e.w}':h='${e.h}':eval=frame[z${i}]`,
+    `[z${i}bg][z${i}]overlay=x='${e.x}':y='${e.y}':eval=frame:shortest=1[${outLabel}]`,
+  ];
+}
+
+export function buildRenderGraph(input: RenderGraphInput): string[] {
+  const { timeline, sources, overlays, assPath, output, outputPath } = input;
+  const pieces = timeline.pieces;
+  const args: string[] = [];
+  const chains: string[] = [];
+  const concatInputs: string[] = [];
+
+  pieces.forEach((piece, i) => {
+    const src = sources.get(piece.clipId);
+    if (!src) throw new Error(`no source for clip ${piece.clipId}`);
+    const duration = piece.sourceEnd - piece.sourceStart;
+    const segment = timeline.edl.segments[piece.segmentIndex];
+    // Seeking before -i is frame-accurate when re-encoding and keeps long sources cheap.
+    args.push('-ss', num(piece.sourceStart), '-t', num(duration), '-i', src.path);
+
+    chains.push(`[${i}:v]fps=${output.fps},setpts=PTS-STARTPTS[s${i}]`);
+    chains.push(
+      ...frameChains(
+        i,
+        `[s${i}]`,
+        piece,
+        { framing: segment?.framing ?? null, zoom: segment?.zoom ?? null },
+        src,
+        output,
+        duration,
+        `c${i}`
+      )
+    );
+    chains.push(`[c${i}]setsar=1,format=yuv420p[v${i}]`);
+    chains.push(
+      `[${i}:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,` +
+        `afade=t=in:d=${FADE_IN},afade=t=out:st=${num(Math.max(0, duration - FADE_OUT))}:d=${FADE_OUT}[a${i}]`
+    );
+    concatInputs.push(`[v${i}][a${i}]`);
+  });
+
+  chains.push(`${concatInputs.join('')}concat=n=${pieces.length}:v=1:a=1[vcat][aout]`);
+
+  let current = 'vcat';
+  overlays.forEach((o, k) => {
+    const index = pieces.length + k;
+    args.push('-loop', '1', '-framerate', String(output.fps), '-i', o.path);
+    chains.push(`[${index}:v]format=rgba[o${k}]`);
+    chains.push(
+      `[${current}][o${k}]overlay=${num(o.x)}:${num(o.y)}:` +
+        `enable=${esc(`between(t,${num(o.from)},${num(o.to)})`)}:shortest=1[vo${k}]`
+    );
+    current = `vo${k}`;
+  });
+
+  if (assPath !== null) {
+    const fonts = input.fontsDir ? `:fontsdir=${filterPath(input.fontsDir)}` : '';
+    chains.push(`[${current}]ass=${filterPath(assPath)}${fonts}[vout]`);
+  } else {
+    chains.push(`[${current}]null[vout]`);
+  }
+
+  args.push(
+    '-filter_complex',
+    chains.join(';'),
+    '-map',
+    '[vout]',
+    '-map',
+    '[aout]',
+    '-c:v',
+    'libx264',
+    '-preset',
+    'veryfast',
+    '-crf',
+    '20',
+    '-pix_fmt',
+    'yuv420p',
+    '-r',
+    String(output.fps),
+    '-c:a',
+    'aac',
+    '-b:a',
+    '160k',
+    '-movflags',
+    '+faststart',
+    '-y',
+    outputPath
+  );
+  return args;
+}
