@@ -182,6 +182,68 @@ describe('edit_sharepic', () => {
     expect(out.summary).toBe('Sharepic überarbeitet (1 Folie(n), Größe 3:4): Größe jetzt 3:4.');
   });
 
+  describe('groesse', () => {
+    it('resizes without a draft and keeps texts, photos and credits', async () => {
+      const props = {
+        creatorSpec: SPEC,
+        attributions: [null],
+        photos: [{ id: 'upload:1', url: 'https://example.org/a.jpg' }],
+      };
+      resolveTarget.mockResolvedValue({ ...target, props });
+      const { ctx, events, run } = setup();
+      const out = await run(makeEditSharepicTool(ctx), { groesse: '1:1' });
+      expect(reviseCreatorSharepic).not.toHaveBeenCalled();
+      expect(out.summary).toBe('Sharepic überarbeitet (1 Folie(n), Größe 1:1): Größe jetzt 1:1.');
+      const [variant] = out.variants as { initialProps: Record<string, unknown> }[];
+      expect(variant!.initialProps).toMatchObject({
+        creatorSpec: { ...SPEC, format: 'profile-square' },
+        attributions: [null],
+        photos: props.photos,
+        revisionOf: 'v1',
+      });
+      expect(events.some((e) => e.type === 'sharepic_complete')).toBe(true);
+    });
+
+    it('says so when the sharepic already has that size', async () => {
+      resolveTarget.mockResolvedValue(target);
+      const { ctx, events, run } = setup();
+      const out = await run(makeEditSharepicTool(ctx), { groesse: '4:5' });
+      expect(out).toMatchObject({
+        unchanged: true,
+        error: 'Das Sharepic hat schon die Größe 4:5.',
+      });
+      expect(events.some((e) => e.type === 'sharepic_complete')).toBe(false);
+    });
+
+    it('drafts on the resized spec when there is an instruction too', async () => {
+      resolveTarget.mockResolvedValue(target);
+      reviseCreatorSharepic.mockResolvedValue({
+        id: 'v2',
+        canvasType: 'freeform',
+        initialProps: {
+          creatorSpec: { ...SPEC, format: 'story-portrait', slides: [slide('Neu')] },
+        },
+      });
+      const { ctx, run } = setup();
+      const out = await run(makeEditSharepicTool(ctx), {
+        anweisung: 'Headline: Neu',
+        groesse: '9:16',
+      });
+      expect(reviseCreatorSharepic.mock.calls[0]?.[0]).toMatchObject({
+        spec: { ...SPEC, format: 'story-portrait' },
+      });
+      expect(out.summary).toBe(
+        'Sharepic überarbeitet (1 Folie(n), Größe 9:16): Größe jetzt 9:16. Überschrift jetzt „Neu“.'
+      );
+    });
+
+    it('needs an instruction or a size', async () => {
+      const { ctx, run } = setup();
+      expect(await run(makeEditSharepicTool(ctx), {})).toHaveProperty('error');
+      expect(resolveTarget).not.toHaveBeenCalled();
+    });
+  });
+
   it('refuses without a creator target (legacy template sharepic)', async () => {
     resolveTarget.mockResolvedValue(null);
     const { ctx, run } = setup();

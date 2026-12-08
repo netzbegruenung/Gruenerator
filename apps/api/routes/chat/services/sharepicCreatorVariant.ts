@@ -15,6 +15,7 @@ import {
   type SharepicChatProps,
   type SharepicChatReview,
   type SharepicDraftResponse,
+  type SharepicFormat,
   type SharepicFormId,
   type SharepicSpec,
   type SharepicVariant,
@@ -107,7 +108,7 @@ export function toCreatorVariant(
     revisionOf: string | null;
     editorChangesDropped: boolean;
     /** The chat's own photos; their ids resolve to these urls when the sharepic is composed. */
-    photos?: readonly SharepicOwnPhotoWithUrl[];
+    photos?: readonly Pick<SharepicOwnPhotoWithUrl, 'id' | 'url'>[];
     /** Photos of this turn that were left out — the answer mentions them. */
     photoBericht?: readonly SharepicBerichtEintrag[];
   }
@@ -134,6 +135,30 @@ export function toCreatorVariant(
       pages: draft.spec.slides.map((_, slide) => ({ ...props, slide })),
     }),
   };
+}
+
+/**
+ * The same sharepic on another sheet. No draft runs: the composer lays every
+ * element out from the format, so the words and the design stay as they are.
+ */
+export function resizeCreatorSharepic(args: {
+  prior: PriorSharepic;
+  props: SharepicChatProps;
+  format: SharepicFormat;
+}): SharepicVariant {
+  const { props } = args;
+  return toCreatorVariant(
+    {
+      spec: { ...props.creatorSpec, format: args.format },
+      chapters: [],
+      attributions: props.attributions,
+    },
+    {
+      revisionOf: args.prior.variantId,
+      editorChangesDropped: args.prior.canvasId !== null,
+      ...(props.photos && { photos: props.photos }),
+    }
+  );
 }
 
 export function paintersFor(userId: string | null): SharepicPainters {
