@@ -13,6 +13,9 @@
  * - Every selection change says the cell and its value ("B3, 42"), a formula
  *   as well ("B3, 42, Formel =SUM(A1:A2)"), and a range of more than one cell
  *   as such ("A1 bis C4 markiert"), through the host's announcer — this package has no live region of its own.
+ * - Formatting of the active cell follows when set: "fett", "kursiv", "unterstrichen",
+ *   "Format Prozent/Währung/Datum/Zahlenformat …" (not for General), and
+ *   "Kommentar: …" / "Notiz: …" when the cell carries one.
  */
 
 /** Univer's id for the cell editor (`DOCS_NORMAL_EDITOR_UNIT_ID_KEY`). */
@@ -26,6 +29,13 @@ interface GridCell {
   getDisplayValue(): string;
   /** Empty for a constant; the formula text (with leading `=`) otherwise. */
   getFormula(): string;
+  /** `bl`/`it` are Univer's BooleanNumber (1 = on), `ul.s` likewise. */
+  getCellStyleData?(): { bl?: number; it?: number; ul?: { s?: number } } | null;
+  /** Number-format pattern (`FRange.getNumberFormat`); "General" when unset. */
+  getNumberFormat?(): string;
+  /** Thread comment (`getComment`) and note (`getNote`) of the cell. */
+  getComment?(): { getRichText(): { toPlainText(): string } } | null | undefined | void;
+  getNote?(): { note: string } | null | undefined | void;
 }
 
 interface GridRange {
@@ -42,10 +52,39 @@ export interface GridWorkbook {
   onSelectionChange(callback: () => void): { dispose(): void };
 }
 
+function formatLabel(pattern: string): string | null {
+  const p = pattern.trim();
+  if (!p || p.toLowerCase() === 'general' || p === '@') return null;
+  if (p.includes('%')) return 'Format Prozent';
+  if (/[$€£¥]/.test(p)) return 'Format Währung';
+  // Quoted text and [..] sections are not date parts.
+  const bare = p.replace(/"[^"]*"|\[[^\]]*\]|\\./g, '');
+  if (/[ymdhs]/i.test(bare)) return 'Format Datum';
+  return `Zahlenformat ${p}`;
+}
+
+function describeFormatting(cell: GridCell): string[] {
+  const parts: string[] = [];
+  const style = cell.getCellStyleData?.();
+  if (style?.bl === 1) parts.push('fett');
+  if (style?.it === 1) parts.push('kursiv');
+  if (style?.ul?.s === 1) parts.push('unterstrichen');
+  const format = formatLabel(cell.getNumberFormat?.() ?? '');
+  if (format) parts.push(format);
+  const comment = cell.getComment?.()?.getRichText().toPlainText().trim();
+  if (comment) parts.push(`Kommentar: ${comment}`);
+  const note = cell.getNote?.()?.note.trim();
+  if (note) parts.push(`Notiz: ${note}`);
+  return parts;
+}
+
 function describe(cell: GridCell): string {
   const value = cell.getDisplayValue().trim();
   const formula = cell.getFormula().trim();
-  return `${cell.getA1Notation()}, ${value || 'leer'}${formula ? `, Formel ${formula}` : ''}`;
+  const extras = describeFormatting(cell);
+  return `${cell.getA1Notation()}, ${value || 'leer'}${formula ? `, Formel ${formula}` : ''}${
+    extras.length ? `, ${extras.join(', ')}` : ''
+  }`;
 }
 
 /** "A1 bis C4 markiert" for more than one cell, else null (the cell speaks for itself). */

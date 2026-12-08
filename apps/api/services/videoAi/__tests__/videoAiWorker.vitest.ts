@@ -309,7 +309,14 @@ describe('highlights mode', () => {
   it('ends ready with checked proposals and never runs stage A or B', async () => {
     const h = highlightsHarness({
       findHighlights: vi.fn(async () => [
-        { fromUnit: 'c1.s1', toUnit: 'c1.s6', titel: 'Radweg', grund: 'Klar.', score: 0.9 },
+        {
+          fromUnit: 'c1.s1',
+          toUnit: 'c1.s6',
+          titel: 'Radweg',
+          grund: 'Klar.',
+          score: 0.9,
+          bewertung: null,
+        },
       ]),
     });
     await processClaimed(HL_ROW, h.deps);
@@ -326,7 +333,14 @@ describe('highlights mode', () => {
   it('tops a short KI list up to the profile minimum, without repeating a KI clip', async () => {
     const h = highlightsHarness({
       findHighlights: vi.fn(async () => [
-        { fromUnit: 'c1.s1', toUnit: 'c1.s6', titel: 'Radweg', grund: 'Klar.', score: 0.9 },
+        {
+          fromUnit: 'c1.s1',
+          toUnit: 'c1.s6',
+          titel: 'Radweg',
+          grund: 'Klar.',
+          score: 0.9,
+          bewertung: null,
+        },
       ]),
     });
     await processClaimed(HL_ROW, h.deps);
@@ -363,7 +377,7 @@ describe('highlights mode', () => {
   it('falls back to "ohne-ki" proposals when the model returns nothing usable', async () => {
     for (const found of [
       [],
-      [{ fromUnit: 'zz', toUnit: 'zz', titel: 'x', grund: 'y', score: 1 }],
+      [{ fromUnit: 'zz', toUnit: 'zz', titel: 'x', grund: 'y', score: 1, bewertung: null }],
     ]) {
       const h = highlightsHarness({ findHighlights: vi.fn(async () => found) });
       await processClaimed(HL_ROW, h.deps);

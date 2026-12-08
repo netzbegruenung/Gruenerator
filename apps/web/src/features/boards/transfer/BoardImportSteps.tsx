@@ -7,7 +7,7 @@ import { BoardImportError, type ImportedBoard } from './buildBoard';
 import { TABLE_ROLES, tableToBoard, type ImportTable, type TableMapping } from './importTable';
 
 const selectCls =
-  'h-10 w-full rounded-sm border-0 bg-input-bg px-sm text-sm text-input-text outline-none transition-all focus-visible:ring-[3px] focus-visible:ring-ring/50';
+  'h-10 w-full rounded-sm border-0 bg-input-bg px-sm text-sm text-input-text outline-none transition-all focus-visible:ring-[3px] focus-visible:ring-ring';
 
 export interface TableStep {
   table: ImportTable;

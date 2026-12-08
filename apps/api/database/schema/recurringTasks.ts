@@ -61,6 +61,8 @@ export const recurring_tasks = pgTable(
     consecutive_failure_count: integer('consecutive_failure_count').notNull().default(0),
     /** 'auto_failures' ⇒ selbst abgeschaltet; null ⇒ von Hand pausiert. */
     paused_reason: text('paused_reason').$type<'auto_failures' | null>(),
+    // Optionales Ende: kein Lauf nach diesem Zeitpunkt. Null → unbegrenzt.
+    ends_at: timestamp('ends_at', { withTimezone: true }),
     next_run_at: timestamp('next_run_at', { withTimezone: true }).notNull(),
     last_run_at: timestamp('last_run_at', { withTimezone: true }),
     created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

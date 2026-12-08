@@ -4,7 +4,7 @@
  */
 import { spawn } from 'child_process';
 
-import { videoAiHighlightSchema } from '@gruenerator/contracts';
+import { type VideoAiHighlight, videoAiHighlightSchema } from '@gruenerator/contracts';
 
 import { getSharedMediaService } from '../../sharedMediaService.js';
 import { ffmpegPool } from '../../subtitler/ffmpegPool.js';
@@ -96,23 +96,55 @@ export function extractStill(
   }, 'video-ai-highlight-still');
 }
 
+type HighlightSourceRow = { highlights: unknown; analysis: ProjectRow['analysis'] };
+
+const clipOf = (analysis: ProjectRow['analysis'], h: Pick<VideoAiHighlight, 'fromUnit'>) =>
+  analysis?.clips.find((c) => c.clipId === h.fromUnit.split('.')[0]) ?? null;
+
+/** The proposal and the analysed clip it was cut from; null when either is gone. */
+function locateHighlight(row: HighlightSourceRow, highlightId: string) {
+  const parsed = videoAiHighlightSchema.array().safeParse(row.highlights);
+  if (!parsed.success) return null;
+  const highlight = parsed.data.find((h) => h.id === highlightId);
+  const clip = highlight ? clipOf(row.analysis, highlight) : null;
+  return highlight && clip ? { highlight, clip } : null;
+}
+
+/** The second the still shows: a little into the range, never past its middle. */
+export const stillSecondsOf = (h: Pick<VideoAiHighlight, 'start' | 'end'>) =>
+  h.start + Math.min(MAX_OFFSET_SECONDS, (h.end - h.start) / 2);
+
 /** Where to cut the still from: the proxy file and the second in it. Null = nothing to show. */
 export function resolveStillSource(
-  row: { highlights: unknown; analysis: ProjectRow['analysis'] },
+  row: HighlightSourceRow,
   highlightId: string,
   mediaFilePath: (relative: string) => string | null = (rel) =>
     getSharedMediaService().getMediaFilePath(rel)
 ): { path: string; seconds: number; centerX: number | null } | null {
-  const parsed = videoAiHighlightSchema.array().safeParse(row.highlights);
-  if (!parsed.success) return null;
-  const highlight = parsed.data.find((h) => h.id === highlightId);
-  if (!highlight) return null;
-  const clipId = highlight.fromUnit.split('.')[0];
-  const clip = row.analysis?.clips.find((c) => c.clipId === clipId);
-  if (!clip) return null;
-  const path = mediaFilePath(`${clip.proxyShareToken}/media.mp4`);
+  const found = locateHighlight(row, highlightId);
+  if (!found) return null;
+  const path = mediaFilePath(`${found.clip.proxyShareToken}/media.mp4`);
   if (!path) return null;
-  const seconds =
-    highlight.start + Math.min(MAX_OFFSET_SECONDS, (highlight.end - highlight.start) / 2);
-  return { path, seconds, centerX: faceCenterAt(clip.faces, seconds) };
+  const seconds = stillSecondsOf(found.highlight);
+  return { path, seconds, centerX: faceCenterAt(found.clip.faces, seconds) };
+}
+
+/**
+ * The face centre the still is cropped around, for the card's hover video to
+ * sit on the same person. Null = the middle.
+ */
+export function highlightFocusX(
+  analysis: ProjectRow['analysis'],
+  highlight: Pick<VideoAiHighlight, 'fromUnit' | 'start' | 'end'>
+): number | null {
+  const clip = clipOf(analysis, highlight);
+  return clip ? faceCenterAt(clip.faces, stillSecondsOf(highlight)) : null;
+}
+
+/**
+ * The share token of the proxy a highlight plays from on hover. The card asks
+ * for it through a redirect, so the token never sits in the project DTO.
+ */
+export function resolvePreviewToken(row: HighlightSourceRow, highlightId: string): string | null {
+  return locateHighlight(row, highlightId)?.clip.proxyShareToken ?? null;
 }

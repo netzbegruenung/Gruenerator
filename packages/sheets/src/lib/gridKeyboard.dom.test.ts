@@ -17,7 +17,14 @@ function univerDom() {
 }
 
 function fakeWorkbook(
-  cell: { a1: string; value: string; formula?: string },
+  cell: {
+    a1: string;
+    value: string;
+    formula?: string;
+    style?: { bl?: number; it?: number; ul?: { s?: number } };
+    numfmt?: string;
+    comment?: string;
+  },
   editing = false,
   range: { a1: string; h: number; w: number } | null = null
 ) {
@@ -28,6 +35,10 @@ function fakeWorkbook(
       getA1Notation: () => cell.a1,
       getDisplayValue: () => cell.value,
       getFormula: () => cell.formula ?? '',
+      getCellStyleData: () => cell.style ?? null,
+      getNumberFormat: () => cell.numfmt ?? 'General',
+      getComment: () =>
+        cell.comment ? { getRichText: () => ({ toPlainText: () => cell.comment! }) } : null,
     }),
     getActiveRange: () =>
       range && {
@@ -140,4 +151,38 @@ test('a range of several cells is announced, a single cell range is not', () => 
   announce.mockClear();
   single.select();
   expect(announce).toHaveBeenCalledWith('A1, 1');
+});
+
+test('announces formatting, number format and comment of the active cell', () => {
+  const { root, editor } = univerDom();
+  const { workbook, select } = fakeWorkbook({
+    a1: 'B2',
+    value: '12 %',
+    style: { bl: 1, it: 1, ul: { s: 1 } },
+    numfmt: '0.00%',
+    comment: 'Quelle prüfen',
+  });
+  const announce = vi.fn();
+  detach = attachGridKeyboard(root, workbook, announce);
+  editor.focus();
+  announce.mockClear();
+
+  select();
+
+  expect(announce).toHaveBeenCalledWith(
+    'B2, 12 %, fett, kursiv, unterstrichen, Format Prozent, Kommentar: Quelle prüfen'
+  );
+});
+
+test('says nothing extra for a plain General cell', () => {
+  const { root, editor } = univerDom();
+  const { workbook, select } = fakeWorkbook({ a1: 'A1', value: '42' });
+  const announce = vi.fn();
+  detach = attachGridKeyboard(root, workbook, announce);
+  editor.focus();
+  announce.mockClear();
+
+  select();
+
+  expect(announce).toHaveBeenCalledWith('A1, 42');
 });

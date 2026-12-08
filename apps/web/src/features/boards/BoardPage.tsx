@@ -463,7 +463,9 @@ function BoardViewContent({
     return {
       position: (row) => {
         const hit = locate(row);
-        return hit ? { index: hit.index, count: hit.group.rows.length } : null;
+        return hit
+          ? { index: hit.index, count: hit.group.rows.length, columnName: hit.group.groupName }
+          : null;
       },
       move: (row, direction) => {
         const rows = moveWithinColumn(groups, row.id, direction);

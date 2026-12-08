@@ -31,7 +31,7 @@ import {
  */
 const NEW_PAIR = '__new__';
 const selectCls =
-  'h-11 w-full rounded-sm border-0 bg-input-bg px-sm text-sm text-input-text outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50';
+  'h-11 w-full rounded-sm border-0 bg-input-bg px-sm text-sm text-input-text outline-none focus-visible:ring-[3px] focus-visible:ring-ring';
 
 function rootLang(code: string): string {
   return code.split('-')[0]!.toLowerCase();

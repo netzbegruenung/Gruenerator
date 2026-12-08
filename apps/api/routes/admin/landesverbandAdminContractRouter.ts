@@ -28,6 +28,7 @@ import {
   setLandesverbandRecipeSection,
   updateLandesverbandSituation,
 } from '../../services/landesverband/landesverbandContent.js';
+import { listLandLevelMembers } from '../../services/landesverband/landLevelMembers.js';
 import {
   parseRecipeSections,
   type RecipeSection,
@@ -95,15 +96,6 @@ interface LandesverbandDetailRow {
   id: string;
   name: string;
   country: 'DE' | 'AT';
-  member_count: string;
-}
-
-interface LandesverbandUserRow {
-  id: string;
-  display_name: string | null;
-  email: string | null;
-  created_at: string | null;
-  email_verified: boolean;
 }
 
 const s = initServer();
@@ -154,12 +146,7 @@ export const landesverbandAdminContractRouter = s.router(landesverbandAdminContr
 
       const postgres = getPostgresInstance();
       const row = await postgres.queryOne<LandesverbandDetailRow>(
-        `SELECT l.id, l.name, l.country,
-                COUNT(p.id) AS member_count
-         FROM landesverbaende l
-         LEFT JOIN profiles p ON p.landesverband_id = l.id
-         WHERE l.id = $1
-         GROUP BY l.id`,
+        `SELECT l.id, l.name, l.country FROM landesverbaende l WHERE l.id = $1`,
         [landesverbandId]
       );
       if (!row) {
@@ -177,7 +164,7 @@ export const landesverbandAdminContractRouter = s.router(landesverbandAdminContr
             id: row.id,
             name: row.name,
             country: row.country,
-            memberCount: Number(row.member_count),
+            memberCount: (await listLandLevelMembers(landesverbandId)).length,
           },
         },
       };
@@ -268,20 +255,7 @@ export const landesverbandAdminContractRouter = s.router(landesverbandAdminContr
         return FORBIDDEN;
       }
 
-      const postgres = getPostgresInstance();
-      const rows = await postgres.query<LandesverbandUserRow>(
-        `SELECT p.id, p.display_name, p.email, p.created_at,
-                COALESCE(
-                  split_part(p.email, '@', 2) = ANY(l.email_domains),
-                  false
-                ) AS email_verified
-         FROM profiles p
-         JOIN landesverbaende l ON l.id = p.landesverband_id
-         WHERE p.landesverband_id = $1
-         ORDER BY p.created_at DESC NULLS LAST
-         LIMIT $2`,
-        [landesverbandId, USER_LIST_LIMIT]
-      );
+      const rows = (await listLandLevelMembers(landesverbandId)).slice(0, USER_LIST_LIMIT);
 
       return {
         status: 200 as const,
