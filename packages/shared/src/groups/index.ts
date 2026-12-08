@@ -53,6 +53,8 @@ export {
   useRegenerateJoinToken,
   useLeaveGroup,
   useSetGroupEmailNotifications,
+  useMarkGroupSeen,
+  useSetGroupViewPrefs,
   useSetGroupInstructions,
   useUpdateGroupInfo,
   useUpdateGroupLink,

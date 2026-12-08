@@ -85,6 +85,11 @@ export const group_memberships = pgTable('group_memberships', {
     .$type<GroupEmailNotifications>()
     .notNull()
     .default('mentions'),
+  // Per-member project view (zz_20261209c_project_member_view.sql): last visit
+  // for the "new since" markers, hidden sidebar cards, preferred start view.
+  last_seen_at: timestamp('last_seen_at', { withTimezone: true }),
+  hidden_sidebar_cards: text('hidden_sidebar_cards').array().notNull().default([]),
+  start_view: text('start_view'),
 });
 
 export const group_join_requests = pgTable('group_join_requests', {

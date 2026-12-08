@@ -232,6 +232,32 @@ export const groupDetailSchema = z.object({
 });
 export type GroupDetailDto = z.infer<typeof groupDetailSchema>;
 
+// Sidebar cards a member can hide, and the views a project can open with.
+// The ids are stored per member (F0): additive changes only.
+export const projectSidebarCardSchema = z.enum([
+  'anweisungen',
+  'gedaechtnis',
+  'wiederkehrend',
+  'rezepte',
+  'notebooks',
+  'aufgaben',
+  'inhalte',
+  'cloud',
+  'links',
+  'mitglieder',
+]);
+export type ProjectSidebarCard = z.infer<typeof projectSidebarCardSchema>;
+
+export const projectViewSchema = z.enum([
+  'uebersicht',
+  'chats',
+  'austausch',
+  'inhalte',
+  'aufgaben',
+  'mitglieder',
+]);
+export type ProjectView = z.infer<typeof projectViewSchema>;
+
 export const groupMembershipSchema = z.object({
   role: z.string(),
   joined_at: z.string().nullish(),
@@ -239,6 +265,11 @@ export const groupMembershipSchema = z.object({
   // F0 mirror of `email_notifications === 'none'` for shipped mobile binaries.
   notifications_muted: z.boolean().nullish(),
   email_notifications: groupEmailNotificationsSchema.nullish(),
+  // Last time the member opened the project (ISO); null = never.
+  last_seen_at: z.string().nullish(),
+  // Stored ids may outlive the enum (older/newer clients): read tolerantly as strings.
+  hidden_sidebar_cards: z.array(z.string()).default([]),
+  start_view: z.string().nullish(),
 });
 export type GroupMembershipDto = z.infer<typeof groupMembershipSchema>;
 
@@ -332,6 +363,17 @@ export const setGroupEmailNotificationsBodySchema = z.object({
 });
 export type SetGroupEmailNotificationsBody = z.infer<typeof setGroupEmailNotificationsBodySchema>;
 
+export const setGroupViewPrefsBodySchema = z.object({
+  hiddenSidebarCards: z
+    .array(projectSidebarCardSchema)
+    .max(20)
+    .transform((cards) => [...new Set(cards)])
+    .optional(),
+  // null resets to the default view; absent leaves it alone.
+  startView: projectViewSchema.nullish(),
+});
+export type SetGroupViewPrefsBody = z.infer<typeof setGroupViewPrefsBodySchema>;
+
 export const groupLinkBodySchema = z.object({
   title: z
     .string()
@@ -404,6 +446,17 @@ export const groupMuteResponseSchema = z.object({
 export const groupEmailNotificationsResponseSchema = z.object({
   success: z.literal(true),
   level: groupEmailNotificationsSchema,
+});
+
+export const groupSeenResponseSchema = z.object({
+  success: z.literal(true),
+  last_seen_at: z.string(),
+});
+
+export const groupViewPrefsResponseSchema = z.object({
+  success: z.literal(true),
+  hidden_sidebar_cards: z.array(z.string()),
+  start_view: z.string().nullable(),
 });
 
 // ── Content sharing (migrated from the legacy groupContent.ts routes) ──────────

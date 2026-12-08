@@ -5,6 +5,8 @@ import {
   type GroupPostCreatedResponse,
   type GroupShareComment,
   type LandesverbandId,
+  type ProjectSidebarCard,
+  type ProjectView,
 } from '@gruenerator/contracts';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
@@ -330,6 +332,75 @@ export const useSetGroupEmailNotifications = (groupId: string) => {
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: groupDetailsKey(groupId) });
+    },
+  });
+};
+
+type GroupDetailsCache = { group: GroupDetail; membership: GroupMembership };
+
+/**
+ * Mark the project as seen by the caller (sets `membership.last_seen_at`, reads
+ * the project's notifications except @-mentions). Call once per project visit.
+ */
+export const useMarkGroupSeen = (groupId: string) => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const res = await getContractsClient().groups.markGroupSeen({
+        params: { groupId },
+        body: {},
+      });
+      if (res.status !== 200) throw apiErrorFromResponse(res);
+      return res.body.last_seen_at;
+    },
+    onSuccess: (lastSeenAt) => {
+      qc.setQueryData<GroupDetailsCache>(groupDetailsKey(groupId), (old) =>
+        old ? { ...old, membership: { ...old.membership, last_seen_at: lastSeenAt } } : old
+      );
+      void qc.invalidateQueries({ queryKey: ['notifications'] });
+    },
+  });
+};
+
+/**
+ * Set the caller's own project view (hidden sidebar cards, start view).
+ * Optimistic on the details cache, rolled back on error.
+ */
+export const useSetGroupViewPrefs = (groupId: string) => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (prefs: {
+      hiddenSidebarCards?: ProjectSidebarCard[];
+      startView?: ProjectView | null;
+    }) => {
+      const res = await getContractsClient().groups.setGroupViewPrefs({
+        params: { groupId },
+        body: prefs,
+      });
+      if (res.status !== 200) throw apiErrorFromResponse(res);
+      return res.body;
+    },
+    onMutate: async (prefs) => {
+      await qc.cancelQueries({ queryKey: groupDetailsKey(groupId) });
+      const previous = qc.getQueryData<GroupDetailsCache>(groupDetailsKey(groupId));
+      qc.setQueryData<GroupDetailsCache>(groupDetailsKey(groupId), (old) =>
+        old
+          ? {
+              ...old,
+              membership: {
+                ...old.membership,
+                ...(prefs.hiddenSidebarCards !== undefined
+                  ? { hidden_sidebar_cards: prefs.hiddenSidebarCards }
+                  : {}),
+                ...(prefs.startView !== undefined ? { start_view: prefs.startView } : {}),
+              },
+            }
+          : old
+      );
+      return { previous };
+    },
+    onError: (_err, _prefs, context) => {
+      if (context?.previous) qc.setQueryData(groupDetailsKey(groupId), context.previous);
     },
   });
 };

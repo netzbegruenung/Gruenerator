@@ -258,6 +258,9 @@ CREATE TABLE IF NOT EXISTS group_memberships (
     is_active BOOLEAN DEFAULT TRUE,
     notifications_muted BOOLEAN NOT NULL DEFAULT FALSE,
     email_notifications TEXT NOT NULL DEFAULT 'mentions' CHECK (email_notifications IN ('all', 'mentions', 'none')),
+    last_seen_at TIMESTAMPTZ,
+    hidden_sidebar_cards TEXT[] NOT NULL DEFAULT '{}',
+    start_view TEXT,
     UNIQUE(group_id, user_id)
 );
 
