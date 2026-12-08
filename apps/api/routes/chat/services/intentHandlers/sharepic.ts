@@ -215,8 +215,7 @@ export async function runSharepicGeneration(opts: {
     if (refinement && priorCreatorSpec && !asksForAlternative(refinement.instruction)) {
       review = { brief: refinement.instruction, mode: 'edit' };
       const { photos, bericht } = await safePhotosForTurn(state, refinement.prior.props);
-      // The draft's `offen` report has no place in this lane's reply; it must not reach the card.
-      const { offen: _offen, ...revisedVariant } = await reviseCreatorSharepic({
+      variant = await reviseCreatorSharepic({
         instruction: refinement.instruction,
         prior: refinement.prior,
         spec: priorCreatorSpec,
@@ -224,7 +223,6 @@ export async function runSharepicGeneration(opts: {
         photos,
         photoBericht: bericht,
       });
-      variant = revisedVariant;
       const revised = parseSharepicChatProps(variant.initialProps)?.creatorSpec;
       if (revised && sameSharepicSpec(revised, priorCreatorSpec)) {
         sse.send('sharepic_complete', {

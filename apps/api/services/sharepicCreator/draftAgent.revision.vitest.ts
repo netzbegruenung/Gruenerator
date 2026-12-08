@@ -110,35 +110,74 @@ describe('draftSharepic — a revision', () => {
         },
       ],
     };
-
-    it('offers the field on a revision only', async () => {
-      let schema: { properties: Record<string, unknown> } | null = null;
+    /** `reportUnmet` is the 14th argument; the ones before it keep their defaults. */
+    const report = (prompt: string) =>
+      draftSharepic(
+        prompt,
+        'de-DE',
+        current,
+        [],
+        {},
+        null,
+        prompt,
+        null,
+        null,
+        false,
+        null,
+        false,
+        prompt,
+        true
+      );
+    type Call = { schema: { properties: Record<string, unknown> }; prompt: string };
+    const capture = (out: { current: Call | null }, data: unknown) => {
       aiObject.mockReset();
       aiObject
         .mockResolvedValueOnce({ ok: true, data: needs })
-        .mockImplementationOnce((call: { schema: typeof schema }) => {
-          schema = call.schema;
-          return Promise.resolve({ ok: true, data: { spec: { ...current }, scene: null } });
+        .mockImplementationOnce((call: Call) => {
+          out.current = call;
+          return Promise.resolve({ ok: true, data });
         });
-      await draftSharepic('Mach die Headline kürzer', 'de-DE', current);
-      expect(schema!.properties).toHaveProperty('offen');
+    };
 
-      aiObject.mockReset();
-      aiObject
-        .mockResolvedValueOnce({
-          ok: true,
-          data: { ...needs, form_bestellt: false, folien: 'offen' },
-        })
-        .mockImplementationOnce((call: { schema: typeof schema }) => {
-          schema = call.schema;
-          return Promise.resolve({ ok: true, data: { spec: { ...current }, scene: null } });
-        });
-      await draftSharepic('Ein Zitat von Anna', 'de-DE');
-      expect(schema!.properties).not.toHaveProperty('offen');
+    it('offers the field only when the caller asks for the report', async () => {
+      const seen: { current: Call | null } = { current: null };
+      const data = { spec: { ...current }, scene: null };
+      capture(seen, data);
+      await report('Mach die Headline kürzer');
+      expect(seen.current!.schema.properties).toHaveProperty('offen');
+      expect(seen.current!.prompt).toContain('"offen"');
+
+      // Any other caller of a revision: schema and prompt as before.
+      capture(seen, data);
+      await draftSharepic('Mach die Headline kürzer', 'de-DE', current);
+      expect(seen.current!.schema.properties).not.toHaveProperty('offen');
+      expect(seen.current!.prompt).not.toContain('"offen"');
+    });
+
+    it('never offers it on a first draft, even when asked', async () => {
+      const seen: { current: Call | null } = { current: null };
+      capture(seen, { spec: { ...current }, scene: null });
+      await draftSharepic(
+        'Ein Zitat von Anna',
+        'de-DE',
+        null,
+        [],
+        {},
+        null,
+        'Ein Zitat von Anna',
+        null,
+        null,
+        false,
+        null,
+        false,
+        'Ein Zitat von Anna',
+        true
+      );
+      expect(seen.current!.schema.properties).not.toHaveProperty('offen');
     });
 
     it('takes the report off the answer: clipped, and never in the spec', async () => {
-      await draftSharepic('Mach die Headline kürzer', 'de-DE', current);
+      await report('Mach die Headline kürzer');
       const long = 'x'.repeat(300);
       const out = validate({ ...edited, offen: `  Die Zeile  bleibt.${long}` }, 1, 3) as {
         ok: true;
@@ -151,7 +190,7 @@ describe('draftSharepic — a revision', () => {
     });
 
     it('treats an empty report as none', async () => {
-      await draftSharepic('Mach die Headline kürzer', 'de-DE', current);
+      await report('Mach die Headline kürzer');
       const out = validate({ ...edited, offen: '  ' }, 1, 3) as {
         ok: true;
         value: { offen: string | null };
@@ -160,15 +199,47 @@ describe('draftSharepic — a revision', () => {
       expect(out.value.offen).toBeNull();
     });
 
-    it('returns the report next to the spec', async () => {
+    it('returns the report next to the spec, and nothing without the option', async () => {
+      const data = { spec: { ...current }, scene: null, offen: 'Eine Schriftart gibt es nicht.' };
       aiObject.mockReset();
-      aiObject.mockResolvedValueOnce({ ok: true, data: needs }).mockResolvedValueOnce({
-        ok: true,
-        data: { spec: { ...current }, scene: null, offen: 'Eine Schriftart gibt es nicht.' },
-      });
-      const result = await draftSharepic('Andere Schrift', 'de-DE', current);
+      aiObject
+        .mockResolvedValueOnce({ ok: true, data: needs })
+        .mockResolvedValueOnce({ ok: true, data });
+      const result = await report('Andere Schrift');
       expect(result.offen).toBe('Eine Schriftart gibt es nicht.');
       expect(result.spec).not.toHaveProperty('offen');
+
+      // Without the option the draft never reads the field: whatever the model wrote stays unread.
+      aiObject.mockReset();
+      aiObject
+        .mockResolvedValueOnce({ ok: true, data: needs })
+        .mockImplementationOnce((call: { validate: Validate }) => {
+          validate = call.validate;
+          return Promise.resolve({ ok: true, data: { spec: { ...current }, scene: null } });
+        });
+      await draftSharepic('Andere Schrift', 'de-DE', current);
+      const out = validate({ ...edited, offen: 'Etwas.' }, 1, 3) as {
+        ok: true;
+        value: { offen?: string | null };
+      };
+      expect(out.value.offen).toBeNull();
+    });
+
+    it('does not attach the report of a rejected attempt to the accepted one', async () => {
+      // The real attempt loop: attempt 1 is rejected (the zitat lost its funktion) and carries a
+      // report; attempt 2 is accepted without one.
+      aiObject.mockReset();
+      aiObject
+        .mockResolvedValueOnce({ ok: true, data: needs })
+        .mockImplementationOnce(async (call: { validate: Validate }) => {
+          const first = call.validate({ ...withoutFunction, offen: 'Falscher Bericht.' }, 1, 3);
+          expect(first.ok).toBe(false);
+          const second = call.validate(edited, 2, 3) as { ok: true; value: unknown };
+          expect(second.ok).toBe(true);
+          return { ok: true, data: second.value };
+        });
+      const result = await report('Mach die Headline kürzer und knackiger');
+      expect(result).not.toHaveProperty('offen');
     });
   });
 

@@ -254,7 +254,9 @@ export async function draftSharepic(
   /** A revision of a draft whose report said the Termin was missing: it still is, until a datum appears. */
   priorMissingTermin = false,
   /** The person's own words when `prompt` is a rewrite or carries material: they alone order a form. */
-  request: string = order
+  request: string = order,
+  /** A revision only: the draft reports the part of the wish it did not carry out (`offen`). Off: schema, prompt and result as without it. */
+  reportUnmet = false
 ): Promise<SharepicDraftResponse & { offen?: string }> {
   // The brief as validation reads it: a revision's draft counts as given.
   const given = current ? `${prompt}\n${JSON.stringify(current)}` : prompt;
@@ -270,8 +272,9 @@ export async function draftSharepic(
   const fixed = current?.locale ?? null;
   const design = current ? (current.brand ?? null) : brand;
   // A revision keeps the draft and changes only what was asked for.
+  const reports = current !== null && reportUnmet;
   const task = current
-    ? `Aktueller Entwurf:\n${JSON.stringify(withoutLocale(current))}\n\nÄnderungswunsch:\n${prompt}${focusHint(current, focus)}\n\n${KEEP_THE_REST}\n${REPORT_UNMET}${hasOwnPhoto(current) ? `\n${OWN_PHOTO_RULE}` : ''}`
+    ? `Aktueller Entwurf:\n${JSON.stringify(withoutLocale(current))}\n\nÄnderungswunsch:\n${prompt}${focusHint(current, focus)}\n\n${KEEP_THE_REST}${reports ? `\n${REPORT_UNMET}` : ''}${hasOwnPhoto(current) ? `\n${OWN_PHOTO_RULE}` : ''}`
     : `Auftrag:\n${prompt}`;
 
   const needs = await aiObject<Needs>(
@@ -432,7 +435,7 @@ export async function draftSharepic(
       : design === 'gruene-jugend'
         ? specSchemaGjDe()
         : SPEC_SCHEMA_DE;
-  const draftSchema = current ? withOffen(baseSchema) : baseSchema;
+  const draftSchema = reports ? withOffen(baseSchema) : baseSchema;
   const draftCall: AiObjectCall<Drafted> = {
     lane: 'sharepic_creator',
     pinned: PINNED,
@@ -443,7 +446,7 @@ export async function draftSharepic(
     schema: draftSchema,
     validate: (rawInput, attempt, attempts) => {
       // The revision's report is not design data: off before anything reads the spec.
-      const { input, offen } = current ? takeOffen(rawInput) : { input: rawInput, offen: null };
+      const { input, offen } = reports ? takeOffen(rawInput) : { input: rawInput, offen: null };
       if (!lacksStructure(input)) failure = { kind: 'content' };
       const taken = takeScene(withPaletteColors(input, locale, design), personable);
       if (!taken.ok) return taken;

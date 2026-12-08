@@ -165,7 +165,8 @@ Fotos des Turns gehen automatisch mit. Was sich wirklich geändert hat, steht im
         const summary = `Sharepic überarbeitet (${revised.slides.length} Folie(n), Größe ${sharepicSizeLabel(revised.format)}): ${changes}`;
         state.chatSharepicEdits = [...(state.chatSharepicEdits ?? []), summary];
         // The draft's own report of what it could not do: the planner and the writer both get it.
-        if (unmet) state.chatSharepicUnmet = [...(state.chatSharepicUnmet ?? []), unmet];
+        // The last call decides: a later call that reports nothing clears an earlier report.
+        state.chatSharepicUnmet = unmet;
         const bericht = berichtFuerKi(parseSharepicChatProps(variant.initialProps)?.bericht ?? []);
         return {
           variantId: variant.id,
@@ -214,6 +215,7 @@ Fotos des Turns gehen automatisch mit. Was sich wirklich geändert hat, steht im
         const region = state.currentSharepic?.region;
         // `offen` is the draft's report, not variant data: it must not reach the card.
         const { offen, ...variant } = await reviseCreatorSharepic({
+          reportUnmet: true,
           instruction: region
             ? withRegionHint(
                 anweisung,
@@ -236,12 +238,14 @@ Fotos des Turns gehen automatisch mit. Was sich wirklich geändert hat, steht im
         if (revised && sameSharepicSpec(revised, original)) {
           // `error` marks the step as failed, so the no-phantom-edit guard still applies.
           // The tool card shows `error` verbatim: it carries the person's text, no model instruction (#5512).
-          // The draft's own reason, when it gave one, instead of the generic text.
-          const unchanged = offen
-            ? `${ARTIFACT_CONFIRMATION_TEXTS.sharepicUnchanged} Grund: ${offen}`
-            : ARTIFACT_CONFIRMATION_TEXTS.sharepicUnchanged;
-          state.editorEditUnchanged = unchanged;
-          return { error: unchanged, unchanged: true };
+          state.editorEditUnchanged = ARTIFACT_CONFIRMATION_TEXTS.sharepicUnchanged;
+          // The draft's reason is model text: it goes to the planner and the writer note, never into `error`.
+          state.chatSharepicUnmet = offen ?? null;
+          return {
+            error: ARTIFACT_CONFIRMATION_TEXTS.sharepicUnchanged,
+            unchanged: true,
+            ...(offen && { nichtUmgesetzt: offen }),
+          };
         }
         return done(variant, revised ?? spec, offen ?? null);
       } catch (error) {
