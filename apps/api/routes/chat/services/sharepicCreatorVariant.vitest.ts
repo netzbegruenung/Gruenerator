@@ -80,6 +80,7 @@ describe('toCreatorVariant', () => {
       attributions: [null],
     });
     const v = await createCreatorSharepic({
+      sizes: ['4:5', '3:4'],
       photos: [],
       brand: 'gruene-jugend',
       brief: 'Mieten',
@@ -206,6 +207,7 @@ describe('createCreatorSharepic / reviseCreatorSharepic', () => {
       alternativen: ['karussell', 'infografik'],
     });
     const v = await createCreatorSharepic({
+      sizes: ['4:5', '3:4'],
       photos: [],
       brand: null,
       brief: 'Öffis',
@@ -264,6 +266,7 @@ describe('createCreatorSharepic / reviseCreatorSharepic', () => {
       canvasId: null,
     };
     await reviseCreatorSharepic({
+      sizes: ['4:5', '3:4'],
       photos: [],
       instruction: 'Headline kürzer',
       prior,
@@ -277,6 +280,7 @@ describe('createCreatorSharepic / reviseCreatorSharepic', () => {
     draftSharepic.mockResolvedValue({ spec: SPEC_DE, chapters: [], attributions: [null] });
     const prior = { variantId: 'old', canvasType: 'freeform', props: {}, canvasId: 'c1' };
     const v = await reviseCreatorSharepic({
+      sizes: ['4:5', '3:4'],
       photos: [],
       instruction: 'Headline kürzer',
       prior,
@@ -291,6 +295,7 @@ describe('createCreatorSharepic with a Vorlage', () => {
   it("fills the Vorlage's spec in its form instead of drafting freely", async () => {
     draftSharepic.mockResolvedValue({ spec: SPEC_CAROUSEL, chapters: [], attributions: [] });
     await createCreatorSharepic({
+      sizes: ['4:5', '3:4'],
       photos: [],
       brand: null,
       brief: 'Busse auf dem Land',
@@ -319,6 +324,7 @@ describe('createCreatorSharepic with a Vorlage', () => {
   const fill = async (vorlage: SharepicSpec, drafted: SharepicSpec) => {
     draftSharepic.mockResolvedValue({ spec: drafted, chapters: [], attributions: [] });
     const v = await createCreatorSharepic({
+      sizes: ['4:5', '3:4'],
       photos: [],
       brand: null,
       brief: 'Gedenken',
@@ -366,6 +372,7 @@ describe('photos', () => {
   it('hands the photos to the draft and writes id and url into the props', async () => {
     draftSharepic.mockResolvedValue({ spec: SPEC_DE, chapters: [], attributions: [null] });
     const v = await createCreatorSharepic({
+      sizes: ['4:5', '3:4'],
       photos: [PHOTO],
       photoBericht: [{ art: 'gestaltung', text: 'Ein Foto war zu groß.' }],
       brief: 'Mieten',
@@ -395,6 +402,7 @@ describe('photos', () => {
   it('revises with the photos', async () => {
     draftSharepic.mockResolvedValue({ spec: SPEC_DE, chapters: [], attributions: [null] });
     await reviseCreatorSharepic({
+      sizes: ['4:5', '3:4'],
       photos: [PHOTO],
       instruction: 'kürzer',
       prior: { variantId: 'v1', canvasType: 'freeform', props: {}, canvasId: null },
