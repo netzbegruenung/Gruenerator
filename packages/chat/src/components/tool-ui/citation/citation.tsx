@@ -98,9 +98,11 @@ export function Citation(props: CitationProps) {
     <TypeIcon className="size-3.5 shrink-0 opacity-60" aria-hidden="true" />
   );
 
-  const { open, handleMouseEnter, handleMouseLeave } = useHoverPopover();
+  const { open, setOpen, handleMouseEnter, handleMouseLeave, handleFocus, handleBlur } =
+    useHoverPopover();
 
-  // Inline variant: compact chip with hover popover
+  // Inline variant: compact chip with a preview on hover or keyboard focus;
+  // Escape dismisses it without moving focus (WCAG 1.4.13).
   if (variant === 'inline') {
     return (
       <Popover open={open}>
@@ -113,6 +115,8 @@ export function Citation(props: CitationProps) {
             onClick={handleClick}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
+            onFocus={handleFocus}
+            onBlur={handleBlur}
             className={cn(
               'inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1',
               'bg-muted/60 text-sm outline-none',
@@ -134,6 +138,7 @@ export function Citation(props: CitationProps) {
           onMouseLeave={handleMouseLeave}
           onOpenAutoFocus={(e) => e.preventDefault()}
           onCloseAutoFocus={(e) => e.preventDefault()}
+          onEscapeKeyDown={() => setOpen(false)}
           onClick={handleClick}
         >
           <div className="hover:bg-muted/50 transition-colors">

@@ -34,11 +34,16 @@ Der Grünerator ist **teilweise barrierefrei**. Unser Ziel ist **WCAG 2.2, Stufe
 - Der Fokusring ist in hellem und dunklem Modus deutlich sichtbar. Gedrückte Umschaltknöpfe, getrennte Verbindungen und aktive Filter erkennst du nicht nur an der Farbe.
 - In Formularen sind Fehlermeldungen mit ihrem Feld verknüpft. Eigene Angaben (zum Beispiel Organisation und Adresse im Briefkopf) kann dein Browser automatisch ausfüllen.
 - Kurze Meldungen wie „gespeichert“, „fehlgeschlagen“ oder „fertig“ werden angesagt.
+- Kurze Einblendungen, die beim Darüberfahren oder Fokussieren erscheinen (zum Beispiel Werte auf Karten oder ein Datum in der Zeitleiste), schließt **Escape**. Du kannst mit der Maus auf sie fahren, ohne dass sie verschwinden.
+- Karten im Monitor und auf der Parteitage-Seite zeigen ihre Werte auf Knopfdruck auch als Tabelle („Als Tabelle zeigen“).
+- Der kurze Film auf der Startseite (Bereich „Studio“) läuft nicht, wenn du „Animationen reduzieren“ eingeschaltet hast. Sonst hältst du ihn mit dem Knopf daneben an.
+- Die Hörprobe einer Vorlesestimme steht auch als Text neben dem Knopf.
 - **Was du sonst ziehen müsstest, geht auch ohne Ziehen:** über Knöpfe, Menüs oder Zahlenfelder. Das gilt für Karten auf Boards, Folien, PDF-Seiten und Elemente im PDF-Editor, Balken der Zeitleiste (Gantt), Person, Sticker und Text im Profilbild- und Abzeichen-Editor, die Ecke des Support-Buttons und den Vorher-nachher-Regler auf der Startseite.
 
 ### Chat
 
 - Ein Screenreader erfährt, wann eine Antwort beginnt, woran sie arbeitet und wann sie fertig ist, und welche Dateien angehängt wurden.
+- Quellen in Antworten zeigen ihre Vorschau auch, wenn du sie per **Tab** ansteuerst; **Escape** schließt sie. „+2 weitere“ (oder wie viele es sind) öffnet die übrigen Quellen mit **Enter**, und der Fokus springt in die Liste.
 - Tabellen in Antworten haben Spaltenköpfe, die bei jeder Zelle mitgelesen werden. Breite Tabellen lassen sich per Tastatur seitlich scrollen.
 - Diagramme bieten ihre Werte zusätzlich als Tabelle an („Daten als Tabelle“). In Liniendiagrammen hat jede Reihe ein eigenes Strichmuster, auch in der Legende.
 - Für Sharepics und Karussells erstellt „Alt-Text vorschlagen“ einen Alternativtext, im Karussell für jede Folie einzeln. Du prüfst und änderst ihn, „Übernehmen“ speichert ihn, und du kannst ihn zum Posten kopieren.

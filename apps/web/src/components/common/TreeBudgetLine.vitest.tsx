@@ -1,5 +1,6 @@
 import { type TreeBudgetStatus } from '@gruenerator/contracts';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { TreeBudgetChip, TreeBudgetLine } from './TreeBudgetLine';
@@ -59,5 +60,37 @@ describe('TreeBudgetChip', () => {
   it('stays away on an unlimited instance — there is nothing to run out of', () => {
     render(<TreeBudgetChip status={status({ limit: null, remaining: null })} />);
     expect(screen.queryByText(/Unbegrenzt/)).not.toBeInTheDocument();
+  });
+});
+
+describe('TreeBudgetChip tooltip (WCAG 1.4.13)', () => {
+  const lowStatus = status({ used: 9.5, limit: 10, remaining: 0.5 });
+
+  it('survives the pointer crossing the gap onto the tooltip', async () => {
+    render(<TreeBudgetChip status={lowStatus} />);
+    const wrapper = screen.getByText('0,5').closest('div') as HTMLElement;
+
+    fireEvent.mouseEnter(wrapper);
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+
+    // leave the chip, cross the gap, arrive on the tooltip (inside the wrapper)
+    fireEvent.mouseLeave(wrapper);
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+    fireEvent.mouseEnter(wrapper);
+    await new Promise((r) => setTimeout(r, 250));
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+
+    fireEvent.mouseLeave(wrapper);
+    await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
+  });
+
+  it('closes with Escape', async () => {
+    const user = userEvent.setup();
+    render(<TreeBudgetChip status={lowStatus} />);
+    await user.hover(screen.getByText('0,5'));
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 });
