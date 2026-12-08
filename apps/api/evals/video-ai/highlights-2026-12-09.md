@@ -100,3 +100,23 @@ Der Satz bucht 1 Baum je 15 min Material, der normale KI-Schnitt (`VIDEO_AI_SECO
 - **Was nicht gemessen ist:** Render und Speicher der gewählten Clips (sie buchen separat wie ein normaler KI-Schnitt), die Gesichts- und Bildanalyse im Worker, Melious-Preise, ein Lauf mit echten 3 Stunden.
 
 Einschätzung: Der Satz 900 lässt sich **nicht** aus den Modellkosten herleiten, er ist eine Produktentscheidung. Aus der Messung folgt nur, dass er nicht zu niedrig ist (die Suche ist ein kleiner Posten) und dass der Abstand von 7,5 zum normalen Satz größer ist als der gemessene Kostenabstand der Modellstufe. Vorschlag: bei 900 lassen und im Bericht weiter als vorläufig führen, bis ein Lauf mit mehreren Stunden Material und die Anbieterrechnung vorliegen.
+
+## Nach der Korrektur (Dauerprofil im Prompt, Auffüllen unter `minCount`), 09.12.2026
+
+Gleiche Eingabe wie oben (750 s, fünf Ausschnitte zu je 150 s; neu zusammengesetzt aus denselben Quellen, gleiche Nahtstellen bei 150/300/450/600 s, danach gelöscht). Der Prompt nennt jetzt je Fenster „Clip-Länge: mindestens 45 Sekunden, Ziel 60 bis 180 Sekunden, höchstens 240 Sekunden“. Der Runner ruft `findHighlights` und `checkHighlights` wie zuvor; das Auffüllen aus `decideHighlights` läuft im Runner nicht mit und ist unten am Rückfall-Ergebnis desselben Laufs nachgerechnet (dieselbe Regel: nicht mehr als 50 % der kürzeren Spanne mit einem KI-Clip gemeinsam).
+
+|                                 | vorher                           | nachher                                                                              |
+| ------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------ |
+| Rohvorschläge des Modells       | 7 (6–7 in sechs Läufen)          | 3 (3 in allen drei Läufen)                                                           |
+| Länge der Rohvorschläge         | 12–42 s bei 4 von 7, Rest länger | 89, 126 und 130 s, alle im Profil (45–240 s)                                         |
+| an `fitDuration` verworfen      | 4 von 7                          | 0 von 3                                                                              |
+| KI-Vorschläge nach Prüfung      | 2 (Profil verlangt 3)            | 2 (alle drei Läufe)                                                                  |
+| nach Auffüllen aus dem Rückfall | 2 (kein Auffüllen)               | 3 (2 KI + 1 `ohne-ki`)                                                               |
+| Modellaufrufe / Token           | 2 / 7 427 ein, ca. 560 aus       | 3 / 13 157 ein, 642 aus (ein Aufruf mehr als Fenster, vermutlich die Reparaturrunde) |
+| Zeit `findHighlights`           | 6–8 s                            | 9,2 s (Wiederholungen 8,0 und 8,9 s)                                                 |
+
+Die beiden KI-Vorschläge: 472–598 s (125,9 s, Score 1,0; Kitasozialindex, jetzt bis zum Schluss des Gedankens) und 20–150 s (130,4 s, Score 0,9; Entfremdung der Parteiführung, jetzt mit der ganzen Antwort statt dem Abbruch nach der ersten Pointe). Beide liegen in einem Quellclip, enden am Satzende, keiner auf einer Frage; der zweite endet an der Naht bei 150 s (`nearSeam`), er reicht nicht darüber. Das Modell schlug den Kitasozialindex-Bereich zweimal vor (490–579 s und 472–598 s); die Dublettenprüfung behält den mit dem höheren Score.
+
+Auffüllung: der erste Rückfallkandidat ohne nennenswerte Überschneidung mit den KI-Clips ist 247–312 s (64,5 s, Score 1,0). Er liegt über der Naht bei 300 s (zwei Sendungen), das ist ein Artefakt des zusammengesetzten Testvideos und kein Fehler der Regel; die „ohne KI gewählt“-Markierung bleibt an der Karte. Ohne die Naht wäre er ein gewöhnlicher Rückfall-Abschnitt.
+
+Einordnung: Der Prompt-Hebel wirkt wie vermutet auf die Länge (Rohvorschläge jetzt 89–130 s statt 12–42 s, keiner fällt an der Dauer), aber das Modell schlägt jetzt insgesamt weniger vor (3 statt 7); die Zahl bleibt unter `minCount`, und das Auffüllen schließt die Lücke. Was nicht gemessen ist: eine 3-Stunden-Quelle (Mindestlänge dort 90 s), mehrere Fenster mit Auffüllen, die Zahl der Vorschläge bei anderem Material.
