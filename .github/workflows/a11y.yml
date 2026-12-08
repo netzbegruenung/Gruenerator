@@ -129,15 +129,30 @@ jobs:
       - name: Build sites-design
         run: pnpm --filter @gruenerator/sites-design build
 
+      # Die Lane prueft das Produktions-Bundle, nicht den Vite-Dev-Server: dort
+      # holte jeder App-Start ~2.000 einzelne Module (je 200-900 ms auf dem
+      # Runner, ~20 s pro Test, Lauf 47702782135), und die dev-eigene CSS-in-JS-
+      # Einspeisung gibt es fuer Nutzer*innen nicht (#6289). `VITE_E2E_AUTH_BYPASS`
+      # wird beim Build eingebacken (`import.meta.env`), nicht erst zur Laufzeit;
+      # useAuth.ts liefert damit auf einem localhost-Host eine synthetische
+      # Sitzung, ohne das Backend zu fragen. Der Bypass greift nur auf localhost
+      # (`isE2EBypassAllowedHost`), dieses Bundle wird nirgends ausgeliefert.
+      - name: Web-Bundle bauen
+        working-directory: apps/web
+        env:
+          VITE_E2E_AUTH_BYPASS: 'true'
+        run: pnpm build
+
       - name: a11y-Lane
         working-directory: apps/web
         env:
-          # Der einzige Schalter, den die Lane braucht. Vite reicht VITE_-Vars
-          # aus process.env an den Client durch; dort liefert useAuth.ts auf
-          # einem localhost-Host eine synthetische Sitzung, ohne das Backend zu
-          # fragen. Deshalb kein Secret und keine Service-Container mehr — die
-          # Datenpfade beantwortet apiFixtures.ts im Browser.
+          # Gleicher Schalter noch einmal zur Laufzeit: Playwright und
+          # `vite preview` lesen ihn (Bypass-Header am /api-Proxy, Tests ueberspringen
+          # ohne ihn). `E2E_SERVE=preview` laesst playwright.config.ts statt des
+          # Dev-Servers `vite preview` auf dem Build starten. Kein Secret und keine
+          # Service-Container — die Datenpfade beantwortet apiFixtures.ts im Browser.
           VITE_E2E_AUTH_BYPASS: 'true'
+          E2E_SERVE: preview
           PLAYWRIGHT_JSON_OUTPUT_NAME: a11y-results.json
         # notebook-card-click.spec.ts faehrt hier mit, obwohl es kein axe-Lauf
         # ist: ein Bedienelement, das der Zeiger nicht trifft, ist ein
@@ -189,7 +204,7 @@ jobs:
             fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY ?? "/dev/null", `### Barrierefreiheit\n\n${zeile}\n`);
 
             if (gelaufen === 0) {
-              console.log(`::warning title=a11y-Lane hat NICHTS geprueft::${zeile} Ursache ist fast immer, dass VITE_E2E_AUTH_BYPASS den Dev-Server nicht erreicht hat — dann skippt die Suite bewusst. Dieser gruene Haken ist KEIN Barrierefreiheits-Signal.`);
+              console.log(`::warning title=a11y-Lane hat NICHTS geprueft::${zeile} Ursache ist fast immer, dass VITE_E2E_AUTH_BYPASS beim Build nicht gesetzt war — dann skippt die Suite bewusst. Dieser gruene Haken ist KEIN Barrierefreiheits-Signal.`);
             } else if (zaehler.skipped > 0) {
               console.log(`::warning title=a11y-Lane teilweise uebersprungen::${zeile}`);
             }

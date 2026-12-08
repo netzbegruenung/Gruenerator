@@ -198,32 +198,11 @@ export function installSitesApi(
 
   if (options.unlocked) {
     // The bypass session is built in the browser and has no `sites_unlocked`;
-    // there is no status request to answer. Patch the store the gate reads, on
-    // every document, as soon as a user is in it.
-    page.on('domcontentloaded', () => {
-      void page
-        .evaluate(async (loc) => {
-          type AuthUser = Record<string, unknown>;
-          interface AuthStoreModule {
-            useAuthStore: {
-              getState: () => { user: AuthUser | null };
-              setState: (state: { user: AuthUser }) => void;
-              subscribe: (listener: () => void) => void;
-            };
-          }
-          const storePath = '/src/stores/authStore.ts';
-          const { useAuthStore } = (await import(storePath)) as AuthStoreModule;
-          const patch = () => {
-            const { user } = useAuthStore.getState();
-            if (user && user.sites_unlocked !== true) {
-              useAuthStore.setState({ user: { ...user, sites_unlocked: true, locale: loc } });
-            }
-          };
-          patch();
-          useAuthStore.subscribe(patch);
-        }, locale)
-        .catch(() => undefined);
-    });
+    // there is no status request to answer. The gate also lets instance admins
+    // through (`useCanSeeSites`), and the bypass already has a switch for that
+    // (`gr.devBypassAdmin`, `getDevBypassAdmin`) — no dev module import, so this
+    // works against the production bundle as well as the dev server.
+    void page.addInitScript(() => sessionStorage.setItem('gr.devBypassAdmin', 'true'));
   }
 
   const isSitesApi = (url: URL) =>
