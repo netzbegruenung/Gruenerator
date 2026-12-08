@@ -12,6 +12,7 @@
  */
 import {
   videoAiCaptionTemplateSchema,
+  videoAiHookArtSchema,
   videoAiOverlaySchema,
   type VideoAiEdl,
   type VideoAiFraming,
@@ -24,10 +25,13 @@ import { z } from 'zod';
 import { aiObject } from '../ai/generate.js';
 
 import { type CutBrief, type CutDecision } from './decideCut.js';
+import { screenHookVariants } from './hookTitles.js';
 import { videoAiPrompt } from './prompts.js';
 import { segmentText } from './timeline.js';
 import { normalizeToken, pulledHook, type TranscriptUnit } from './transcriptUnits.js';
 import {
+  normalizeText,
+  numbersIn,
   validateEdl,
   type ValidationAsset,
   type ValidationClip,
@@ -108,6 +112,7 @@ const answerSchema = z.object({
     .nullish(),
   logo: z.enum(['ecke', 'abspann', 'keins']).nullish(),
   musik: z.object({ id: z.string(), lautstaerke: z.enum(['leise', 'mittel']) }).nullish(),
+  hook_varianten: z.array(z.object({ art: videoAiHookArtSchema, text: z.string() })).nullish(),
 });
 type Answer = z.infer<typeof answerSchema>;
 
@@ -159,6 +164,18 @@ const TOOL_SCHEMA = {
           sekunden: SEKUNDEN,
         },
         required: ['clip', 'ab_sekunde', 'stueck', 'sekunden'],
+      },
+    },
+    hook_varianten: {
+      type: 'array',
+      description: 'Bis zu drei Hook-Titel, je Art höchstens einer',
+      items: {
+        type: 'object',
+        properties: {
+          art: { type: 'string', enum: videoAiHookArtSchema.options },
+          text: { type: 'string', description: 'Höchstens sechs Wörter' },
+        },
+        required: ['art', 'text'],
       },
     },
     logo: { type: 'string', enum: ['ecke', 'abspann', 'keins'] },
@@ -290,6 +307,21 @@ export function checkDesign(
   return errors;
 }
 
+const HOOK_ART_ORDER = ['widerspruch', 'ergebnis', 'frage'] as const;
+
+/** Variants that survive the title rules; dropped ones cost no repair turn. */
+function screenedVariants(answer: Answer, input: DesignInput) {
+  const spoken = [
+    input.brief.topic ?? '',
+    input.brief.hints ?? '',
+    ...[...input.units.values()].map((u) => u.text),
+  ];
+  return screenHookVariants(answer.hook_varianten ?? [], {
+    spokenNumbers: new Set(spoken.flatMap(numbersIn)),
+    spokenText: spoken.map(normalizeText).join(' '),
+  });
+}
+
 function toEdl(
   answer: Answer,
   input: DesignInput
@@ -314,6 +346,15 @@ function toEdl(
       );
   });
   if (errors.length > 0) return { ok: false, error: errors.join('\n') };
+  const hookTitleVariants = screenedVariants(answer, input);
+  const modelHook = overlays.find((o) => o.kind === 'titel' && o.preset === 'hook');
+  if (modelHook && modelHook.kind === 'titel' && hookTitleVariants.length > 0) {
+    const own = hookTitleVariants.some((v) => v.text === modelHook.text);
+    const pick = HOOK_ART_ORDER.map((art) => hookTitleVariants.find((v) => v.art === art)).find(
+      (v) => v !== undefined
+    );
+    if (!own && pick) modelHook.text = pick.text;
+  }
   return {
     ok: true,
     edl: {
@@ -333,6 +374,7 @@ function toEdl(
           ]
         : overlays,
       music: answer.musik ? { assetId: answer.musik.id, volume: answer.musik.lautstaerke } : null,
+      hookTitleVariants: hookTitleVariants.length > 0 ? hookTitleVariants : null,
     },
   };
 }

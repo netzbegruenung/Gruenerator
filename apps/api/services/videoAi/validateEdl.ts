@@ -198,10 +198,10 @@ export function numbersIn(text: string): string[] {
   });
 }
 
-function quotesIn(text: string): string[] {
+export function quotesIn(text: string): string[] {
   return [...text.matchAll(/[„"»«“]([^„"»«“”]{3,})[“”"«»]/g)].map((m) => m[1].trim());
 }
 
-function normalizeText(text: string): string {
+export function normalizeText(text: string): string {
   return text.split(/\s+/).map(normalizeToken).filter(Boolean).join(' ');
 }
