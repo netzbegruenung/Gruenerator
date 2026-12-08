@@ -1,12 +1,14 @@
 import { type GroupEmailNotifications, type LandesverbandId } from '@gruenerator/contracts';
 import {
-  type GroupFeedItem,
+  availableWidgets,
   canManageShare,
+  type GroupFeedItem,
   hasAustauschContent,
   projectAreaOf,
   useGroupTaskBoard,
   useSetGroupArchived,
   useUpdateGroupInfo,
+  visibleProjectViews,
 } from '@gruenerator/shared/groups';
 import { StatusBanner } from '@gruenerator/ui';
 import { memo, useCallback, useMemo, useState } from 'react';
@@ -40,7 +42,6 @@ import { type ProjectContextValue, ProjectProvider } from './ProjectContext';
 import { ProjectHeader } from './ProjectHeader';
 import { ProjectNewButton } from './ProjectNewButton';
 import { ProjectTabs } from './ProjectTabs';
-import { visibleProjectViews } from './projectView';
 import { ProjectSettingsDialog } from './settings/ProjectSettingsDialog';
 import { useProjectReadState } from './state/useProjectReadState';
 import { useProjectTab } from './state/useProjectTab';
@@ -54,7 +55,6 @@ import {
 import { ProjectWidgetList } from './widgets/ProjectWidgetList';
 import { ProjectWidgetsPane } from './widgets/ProjectWidgetsPane';
 import { useProjectWidgetLayout } from './widgets/useProjectWidgetLayout';
-import { availableWidgets } from './widgets/widgetLayout';
 
 export interface GroupInfo {
   id?: string;

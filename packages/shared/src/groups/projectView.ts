@@ -1,6 +1,8 @@
 import { type ProjectView } from '@gruenerator/contracts';
-import { type GroupFeedItem, projectAreaOf } from '@gruenerator/shared/groups';
-import { groupMentionsToPlain } from '@gruenerator/shared/utils';
+
+import { groupMentionsToPlain } from '../utils/groupMentions.js';
+
+import { type GroupFeedItem, projectAreaOf } from './feed.js';
 
 /** Reiter der Projektseite. */
 export type ProjectTab = ProjectView;

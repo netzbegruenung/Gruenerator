@@ -145,3 +145,33 @@ export {
   DEFAULT_GROUP_EMAIL_NOTIFICATIONS,
   GROUP_EMAIL_NOTIFICATION_OPTIONS,
 } from './emailNotifications.js';
+
+export {
+  PROJECT_TAB_LABELS,
+  newSinceLabel,
+  newSinceVisit,
+  resolveProjectTab,
+  summaryPrompt,
+  tabOfItem,
+  visibleProjectViews,
+  type NewSinceVisit,
+  type ProjectTab,
+  type ProjectTabFlags,
+} from './projectView.js';
+export {
+  timelineEntries,
+  timelineSentence,
+  type TimelineEntry,
+  type TimelineSentence,
+} from './projectTimeline.js';
+export {
+  AI_CONTEXT_CARDS,
+  PROJECT_SIDEBAR_CARD_LABELS,
+  availableWidgets,
+  isWidgetLayoutCustomized,
+  orderWidgets,
+  splitWidgetLayout,
+  widgetLayoutPrefs,
+  type ProjectWidgetLayout,
+  type WidgetAvailability,
+} from './widgetLayout.js';

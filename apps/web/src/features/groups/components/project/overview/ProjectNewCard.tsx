@@ -1,8 +1,12 @@
-import { personInitials } from '@gruenerator/shared/groups';
+import {
+  type NewSinceVisit,
+  personInitials,
+  type ProjectTab,
+  tabOfItem,
+} from '@gruenerator/shared/groups';
 import { useId } from 'react';
 
 import { formatRelativeDate } from '../../SpaceChatsSection';
-import { type NewSinceVisit, type ProjectTab, tabOfItem } from '../projectView';
 
 const LIST_SHOWN = 3;
 

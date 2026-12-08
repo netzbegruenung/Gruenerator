@@ -1,4 +1,4 @@
-import { type GroupFeedItem } from '@gruenerator/shared/groups';
+import { type GroupFeedItem } from './feed.js';
 
 export interface TimelineEntry {
   item: GroupFeedItem;
