@@ -11,6 +11,7 @@
 import {
   type VideoAiCrop,
   type VideoAiCropKey,
+  type VideoAiFaceBox,
   type VideoAiFormat,
   type VideoAiZoom,
 } from '@gruenerator/contracts';
@@ -317,4 +318,76 @@ export function deriveCrop(input: {
     });
   }
   return { mode: 'crop', keys };
+}
+
+/** The face the piece is about at one sample: the speaker, else the biggest frontal face. */
+function subjectOf(sample: FaceSample): Face | null {
+  const frontal = sample.faces.filter((f) => f.frontal);
+  if (frontal.length === 0) return null;
+  const speakers = frontal.filter((f) => f.motion >= MOTION_THRESHOLD);
+  if (speakers.length > 0) return speakers.reduce((a, b) => (b.motion > a.motion ? b : a));
+  return frontal.reduce((a, b) => (b.w * b.h > a.w * a.h ? b : a));
+}
+
+const clamp01 = (n: number): number => Math.max(0, Math.min(1, n));
+
+/**
+ * Where the speaker's face sits in the OUTPUT frame of a piece (after the crop): median box over
+ * the piece's samples, mapped through the crop window at the piece's middle, or through the
+ * letterboxed whole frame for `fit` / no crop. x/y = top-left corner, all 0..1. Null without data.
+ */
+export function faceBoxFor(input: {
+  track: FaceTrack | null | undefined;
+  source: { width: number; height: number } | null;
+  format: VideoAiFormat;
+  piece: { sourceStart: number; sourceEnd: number; outStart: number };
+  crop: VideoAiCrop | null;
+}): VideoAiFaceBox | null {
+  const { track, source, format, piece, crop } = input;
+  if (!track || !source || track.version !== 1) return null;
+
+  let samples = track.samples.filter((s) => s.t >= piece.sourceStart && s.t < piece.sourceEnd);
+  if (samples.length === 0) {
+    const mid = (piece.sourceStart + piece.sourceEnd) / 2;
+    const near = track.samples
+      .filter((s) => Math.abs(s.t - mid) <= SAMPLE_INTERVAL)
+      .sort((a, b) => Math.abs(a.t - mid) - Math.abs(b.t - mid))[0];
+    samples = near ? [near] : [];
+  }
+  const faces = samples.map(subjectOf).filter((f): f is Face => f !== null);
+  if (faces.length === 0) return null;
+  const cx = median(faces.map((f) => f.cx));
+  const cy = median(faces.map((f) => f.cy));
+  const w = median(faces.map((f) => f.w));
+  const h = median(faces.map((f) => f.h));
+
+  // Output frame as a window onto the source: [left, top, width, height] in source units.
+  let win = { left: 0, top: 0, width: 1, height: 1 };
+  if (crop?.mode === 'crop' && crop.keys.length > 0) {
+    const fraction = windowFraction(source, format);
+    const mid = piece.outStart + (piece.sourceEnd - piece.sourceStart) / 2;
+    const key = [...crop.keys].filter((k) => k.t <= mid).pop() ?? crop.keys[0];
+    const scale = key.scale ?? 1;
+    const width = fraction * scale;
+    win = { left: key.x - width / 2, top: (key.y ?? 0.5) - scale / 2, width, height: scale };
+  } else {
+    // Whole frame inside the output, bars on the short side.
+    const sourceAspect = source.width / source.height;
+    const outAspect = FORMAT_ASPECT[format];
+    if (sourceAspect > outAspect) {
+      const height = outAspect / sourceAspect;
+      win = { left: 0, top: -(1 - height) / 2 / height, width: 1, height: 1 / height };
+    } else if (sourceAspect < outAspect) {
+      const width = sourceAspect / outAspect;
+      win = { left: -(1 - width) / 2 / width, top: 0, width: 1 / width, height: 1 };
+    }
+  }
+  const x = clamp01((cx - w / 2 - win.left) / win.width);
+  const y = clamp01((cy - h / 2 - win.top) / win.height);
+  return {
+    x: round3(x),
+    y: round3(y),
+    w: round3(Math.min(w / win.width, 1 - x)),
+    h: round3(Math.min(h / win.height, 1 - y)),
+  };
 }

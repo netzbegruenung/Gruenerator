@@ -143,6 +143,15 @@ export function applyOps(edl: VideoAiEdl, ops: readonly VideoAiOp[], ctx: OpsCon
     else overlays.push('atUnit' in o ? { ...o, atUnit: follow(o, o.atUnit) } : o);
   });
   for (const op of ops) if (op.kind === 'add_overlay') overlays.push(op.overlay);
+  // The chosen hook title replaces only the text; the text then runs through
+  // validateEdl like any other title (numbers, quotes, clickbait).
+  for (const op of ops) {
+    if (op.kind !== 'set_hook_title') continue;
+    const i = overlays.findIndex((o) => o.kind === 'titel' && o.preset === 'hook');
+    if (i < 0) return { ok: false, error: 'Im Schnitt gibt es keinen Hook-Titel.' };
+    const o = overlays[i];
+    if (o.kind === 'titel') overlays[i] = { ...o, text: op.text };
+  }
 
   let captions = edl.captions;
   let music = edl.music ?? null;

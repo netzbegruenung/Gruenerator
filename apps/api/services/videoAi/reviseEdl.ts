@@ -65,6 +65,12 @@ const TOOL_SCHEMA = {
           framing: { type: 'string', enum: ['links', 'mitte', 'rechts'] },
           zoom: { type: 'string', enum: ['normal', 'nah'] },
           index: { type: 'integer', description: 'Nummer der Einblendung' },
+          text: {
+            type: 'string',
+            description:
+              'set_hook_title: der neue Text des Hook-Titels; set_caption_text: das Wort',
+          },
+          start: { type: 'number', description: 'set_caption_text: Startzeit des Worts in s' },
           overlay: {
             type: 'object',
             description:

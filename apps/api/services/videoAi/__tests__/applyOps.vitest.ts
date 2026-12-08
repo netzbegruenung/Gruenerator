@@ -394,3 +394,39 @@ describe('framingManual', () => {
     expect(zoomed.ok && zoomed.edl.segments[0].framingManual).toBeUndefined();
   });
 });
+
+describe('set_hook_title', () => {
+  it('replaces only the text of the hook title', () => {
+    const r = applyOps(BASE, [{ kind: 'set_hook_title', text: 'Der Weg ist frei' }], ctx);
+    expect(r.ok && r.edl.overlays[0]).toEqual({
+      kind: 'titel',
+      preset: 'hook',
+      text: 'Der Weg ist frei',
+      atUnit: 'c1.s8',
+      durationSeconds: 3,
+    });
+    expect(r.ok && r.edl.overlays[2]).toEqual(BASE.overlays[2]);
+  });
+
+  it('fails with a German message when the cut has no hook title', () => {
+    const r = applyOps(plain(['c1.s5', 'c1.s6']), [{ kind: 'set_hook_title', text: 'X' }], ctx);
+    expect(r).toEqual({ ok: false, error: 'Im Schnitt gibt es keinen Hook-Titel.' });
+  });
+
+  it('keeps the hook title on the new first sentence after set_hook', () => {
+    const r = applyOps(
+      BASE,
+      [
+        { kind: 'set_hook', unitId: 'c1.s6' },
+        { kind: 'set_hook_title', text: 'Der Weg ist frei' },
+      ],
+      ctx
+    );
+    expect(r.ok && r.edl.segments[0].unitId).toBe('c1.s6');
+    expect(r.ok && r.edl.overlays[0]).toMatchObject({
+      preset: 'hook',
+      text: 'Der Weg ist frei',
+      atUnit: 'c1.s6',
+    });
+  });
+});
