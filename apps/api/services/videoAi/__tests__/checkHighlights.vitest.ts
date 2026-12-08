@@ -5,6 +5,7 @@ import {
   checkHighlights,
   dedupe,
   dropTrailingQuestion,
+  fitDuration,
   isChairAnnouncement,
   profileFor,
   selectFinal,
@@ -76,6 +77,17 @@ describe('isChairAnnouncement', () => {
     expect(isChairAnnouncement(text)).toBe(true);
   });
 
+  it('detects an announcement after a "Vielen Dank." prefix', () => {
+    expect(isChairAnnouncement('Vielen Dank. Das Wort hat Frau Huber.')).toBe(true);
+  });
+
+  it('ignores announcement phrases in the middle of a unit', () => {
+    expect(
+      isChairAnnouncement('Deshalb bitte ich Sie und rufe Punkt 3 des Antrags in Erinnerung.')
+    ).toBe(false);
+    expect(isChairAnnouncement('Wir sagen: Das Wort hat Macht.')).toBe(false);
+  });
+
   it('ignores normal speech', () => {
     expect(isChairAnnouncement('Das Wort Freiheit hat viele Bedeutungen.')).toBe(false);
     expect(isChairAnnouncement('Wir brauchen mehr Busse.')).toBe(false);
@@ -101,6 +113,28 @@ describe('snapToSentences', () => {
     const units = makeUnits(texts);
     const out = snapToSentences(cand(8, 8), units);
     expect(out).toMatchObject({ fromUnit: 'c1.s8', toUnit: 'c1.s8' });
+  });
+
+  it('falls back to the last sentence end before `to` when none is within 25 s', () => {
+    const texts = ['Eins.', 'Zwei.', 'Drei', ...Array.from({ length: 8 }, () => 'ohne Punkt')];
+    const units = makeUnits(texts);
+    // s3..s6 has no sentence end within 25 s after s6; s2 ends a sentence, range keeps >= 5 s
+    expect(snapToSentences(cand(1, 6), units, 5)).toMatchObject({ toUnit: 'c1.s2', end: 10 });
+    // too short after falling back: the end stays
+    expect(snapToSentences(cand(1, 6), units, 30)).toMatchObject({ toUnit: 'c1.s6' });
+  });
+
+  it('falls back to a sentence start at or after `from` when none is within 20 s', () => {
+    const texts = [
+      ...Array.from({ length: 8 }, () => 'ohne Punkt'),
+      'Ende des Satzes.',
+      'Neuer Satz.',
+      'Noch einer.',
+    ];
+    const units = makeUnits(texts);
+    // from = s6: back-scan hits 20 s before a sentence end; first sentence start after from is s10
+    expect(snapToSentences(cand(6, 11), units, 5)).toMatchObject({ fromUnit: 'c1.s10' });
+    expect(snapToSentences(cand(6, 11), units, 30)).toMatchObject({ fromUnit: 'c1.s6' });
   });
 
   it('rejects backwards ranges and unknown units', () => {
@@ -155,6 +189,21 @@ describe('dropTrailingQuestion', () => {
   it('returns null when only the question is left', () => {
     const units = makeUnits(['Wer ist dran?']);
     expect(dropTrailingQuestion(ranged(1, 1, 0.9), units)).toBeNull();
+  });
+});
+
+describe('fitDuration', () => {
+  const profile = profileFor(600); // 45-240 s
+
+  it('trims an over-long range to the last sentence end within the maximum', () => {
+    const units = makeUnits(sentences(100));
+    const out = fitDuration(ranged(1, 70, 0.9), units, profile);
+    expect(out).toMatchObject({ toUnit: 'c1.s48', end: 240 });
+  });
+
+  it('drops a range that is too short after trimming', () => {
+    const units = makeUnits(sentences(100));
+    expect(fitDuration(ranged(1, 70, 0.9), units, { ...profile, minClipSeconds: 300 })).toBeNull();
   });
 });
 
@@ -253,6 +302,22 @@ describe('checkHighlights', () => {
     texts[9] = 'Das Wort hat jetzt Frau Huber.';
     const out = checkHighlights([cand(1, 18, 0.9)], makeUnits(texts), { source: 'ki' });
     expect(out[0].toUnit).toBe('c1.s9');
+  });
+
+  it('trims a 6-minute candidate in a 3 h source to a sentence end', () => {
+    const units = makeUnits(sentences(2160)); // 10800 s
+    const max = profileFor(10800).maxClipSeconds;
+    const out = checkHighlights([cand(1, 72, 0.9)], units, { source: 'ki' });
+    expect(out).toHaveLength(1);
+    expect(out[0].end - out[0].start).toBeLessThanOrEqual(max);
+    expect(out[0]).toMatchObject({ fromUnit: 'c1.s1', toUnit: 'c1.s48', end: 240 });
+  });
+
+  it('keeps a fitting clip when a long range contains a shorter one', () => {
+    const units = makeUnits(sentences(400)); // 2000 s: long tier, 90-240 s
+    const out = checkHighlights([cand(1, 96, 0.9), cand(10, 33, 0.8)], units, { source: 'ki' });
+    expect(out).toHaveLength(1);
+    expect(out[0].end - out[0].start).toBeLessThanOrEqual(240);
   });
 
   it('returns nothing without units', () => {
