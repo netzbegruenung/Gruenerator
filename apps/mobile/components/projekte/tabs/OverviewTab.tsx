@@ -18,7 +18,6 @@ import { SkeletonRows } from '../../common';
 import { notebookItems, recipeItems } from '../knowledgeMenu';
 import { overviewCards } from '../overviewCards';
 import { ProjectChatComposer } from '../ProjectChatComposer';
-import { ProjectChatList } from '../ProjectChatList';
 import { ProjectCloudSourcesCard } from '../ProjectCloudSourcesCard';
 import { ProjectInstructionsCard } from '../ProjectInstructionsCard';
 import { ProjectKnowledgeList } from '../ProjectKnowledgeList';
@@ -190,8 +189,6 @@ export function OverviewTab(props: OverviewTabProps) {
             onShowAll={props.onShowMembers}
           />
         );
-      case 'chats':
-        return <ProjectChatList key={card} groupId={groupId} />;
       default:
         return null;
     }
@@ -247,7 +244,11 @@ export function OverviewTab(props: OverviewTabProps) {
             <ProjectKnowledgeList
               title="Notebooks"
               searchLabel="In Notebooks suchen"
-              emptyText="Noch kein Notebook. Füge über „+“ › „Vorhandenes hinzufügen“ eins hinzu, dann können Chats in diesem Projekt darin suchen."
+              emptyText={
+                canAdd
+                  ? 'Noch kein Notebook. Füge über „+“ › „Vorhandenes hinzufügen“ eins hinzu, dann können Chats in diesem Projekt darin suchen.'
+                  : 'Noch kein Notebook.'
+              }
               items={notebooks}
               onOpen={onOpen}
               shareActions={shareActions}
@@ -257,7 +258,11 @@ export function OverviewTab(props: OverviewTabProps) {
           <ProjectKnowledgeList
             title="Kontext"
             searchLabel="Im Kontext suchen"
-            emptyText="Noch kein Kontext. Mit „+“ lädst du Dateien hoch oder legst Texte an, die Chats in diesem Projekt nutzen."
+            emptyText={
+              canAdd
+                ? 'Noch kein Kontext. Mit „+“ lädst du Dateien hoch oder legst Texte an, die Chats in diesem Projekt nutzen.'
+                : 'Noch kein Kontext.'
+            }
             items={context}
             onOpen={onOpen}
             shareActions={shareActions}

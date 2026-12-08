@@ -215,9 +215,12 @@ export default function ProjektInfoScreen() {
   const hasAiCard = cardChoices.some((card) => AI_CONTEXT_CARDS.has(card));
 
   // „Übersicht“ ist der Standard: dafür wird nichts gespeichert (`null`).
+  // Verglichen wird mit dem gespeicherten Wert, nicht mit dem aufgelösten: ein
+  // gespeicherter Reiter, den es gerade nicht gibt, lässt sich so auf die Übersicht zurücksetzen.
   const chooseStartTab = (tab: ProjectView) => {
-    if (tab === startTab) return;
-    viewPrefs.mutate({ startView: tab === 'uebersicht' ? null : tab }, { onError: fail });
+    const next = tab === 'uebersicht' ? null : tab;
+    if (next === (membership?.start_view ?? null)) return;
+    viewPrefs.mutate({ startView: next }, { onError: fail });
   };
   const toggleCard = (card: ProjectSidebarCard, on: boolean) =>
     viewPrefs.mutate(

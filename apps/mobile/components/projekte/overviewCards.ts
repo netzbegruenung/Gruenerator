@@ -12,7 +12,7 @@ export const MOBILE_CARDS: ReadonlySet<ProjectSidebarCard> = new Set([
   'cloud',
   'links',
   'mitglieder',
-  'chats',
+  // Kein 'chats': die Chat-Liste steht schon unter dem Composer.
 ]);
 
 /**
