@@ -859,8 +859,8 @@ function MembersSection({ lvId }: { lvId: string }) {
   return (
     <SettingsSection title="Nutzer*innen">
       <SettingsRowLayout
-        title={data ? `${data.memberCount.toLocaleString('de-DE')} im Landesverband` : '…'}
-        description="Alle, deren Rolle zu diesem Landesverband gehört."
+        title={data ? `${data.memberCount.toLocaleString('de-DE')} auf Landesebene` : '…'}
+        description="Alle mit einer Rolle auf Landesebene in diesem Land. Kreis- und Ortsverbände zählen nicht mit."
       >
         <Button
           variant="outline"
