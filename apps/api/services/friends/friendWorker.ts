@@ -12,6 +12,10 @@
  * nur Instanz-Admins (dieselbe Regel wie `isInstanceAdmin`: Profil-Flag oder
  * `ADMIN_EMAILS`), schon in der Abfrage — sonst verstopften Nicht-Admins den
  * Stapel bei jedem Takt.
+ *
+ * Ein fehlgeschlagener Lauf kommt nach seiner Wartezeit wieder dran
+ * (`failedRunDue`); wer „Meldet sich von selbst" ausgeschaltet hat oder von der
+ * Fehlerbremse abgeschaltet wurde (`friend_prefs.proactive = false`), nicht.
  */
 import { friendIdSchema } from '@gruenerator/contracts';
 
@@ -22,7 +26,7 @@ import { createLogger } from '../../utils/logger.js';
 import { berlinDay, berlinHour } from '../briefing/time.js';
 
 import { FRIENDS_ADMIN_ONLY } from './adminOnlyGate.js';
-import { runFriendProactive } from './proactiveRun.js';
+import { failedRunDue, runFriendProactive } from './proactiveRun.js';
 
 const log = createLogger('FriendWorker');
 
@@ -48,8 +52,13 @@ async function dueCandidates(day: string): Promise<Array<{ user_id: string; frie
          )
        )
        AND NOT EXISTS (
+         SELECT 1 FROM friend_prefs fp
+         WHERE fp.user_id = t.user_id AND fp.friend_id = t.friend_id AND fp.proactive = false
+       )
+       AND NOT EXISTS (
          SELECT 1 FROM friend_runs r
          WHERE r.user_id = t.user_id AND r.friend_id = t.friend_id AND r.day = $1
+           AND NOT ${failedRunDue('r')}
        )
      LIMIT ${BATCH}`,
     [day, FRIENDS_ADMIN_ONLY, adminEmailList()]

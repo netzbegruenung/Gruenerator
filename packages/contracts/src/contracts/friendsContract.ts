@@ -10,9 +10,13 @@ import { initContract } from '@ts-rest/core';
 import {
   friendActivityResponseSchema,
   friendErrorResponseSchema,
+  friendFeedbackBodySchema,
+  friendFeedbackResponseSchema,
   friendParamsSchema,
   friendRunBodySchema,
   friendRunResponseSchema,
+  friendSettingsBodySchema,
+  friendSettingsResponseSchema,
   friendsListResponseSchema,
   friendThreadResponseSchema,
 } from '../schemas/friends.js';
@@ -59,6 +63,23 @@ export const friendsContract = c.router(
       body: friendRunBodySchema,
       responses: { 200: friendRunResponseSchema, 409: friendErrorResponseSchema, ...errors },
       summary: 'Run the proactive check now',
+    },
+    /** "Meldet sich von selbst": switch the proactive runs on or off. */
+    settings: {
+      method: 'PUT',
+      path: '/api/friends/:friendId/settings',
+      pathParams: friendParamsSchema,
+      body: friendSettingsBodySchema,
+      responses: { 200: friendSettingsResponseSchema, ...errors },
+      summary: 'Switch proactive messages on or off',
+    },
+    /** 👍/👎 on a message the friend wrote on its own; the next run reads it. */
+    feedback: {
+      method: 'POST',
+      path: '/api/friends/feedback',
+      body: friendFeedbackBodySchema,
+      responses: { 200: friendFeedbackResponseSchema, 404: friendErrorResponseSchema, ...errors },
+      summary: 'Rate a proactive message',
     },
   },
   { pathPrefix: '' }
