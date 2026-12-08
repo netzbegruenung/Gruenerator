@@ -266,4 +266,40 @@ export const LV_SOCIAL_ACCOUNTS: readonly LvSocialAccount[] = [
     country: 'DE',
     verifiedSource: 'https://www.gruene-bremen.de',
   },
+
+  // Nachgezogen 2026-12-08: NI und RP aus dem Footer der LV-Seite. BW fehlt
+  // bewusst: gruene-bw.de verlinkt im Footer keine Partei-Accounts, nur
+  // Personen (gruenebw taucht auf IG/FB auf, ist aber nicht über die LV-Seite belegt).
+
+  // ─── Niedersachsen (NI) ───────────────────────────────────────────────
+  {
+    lv: 'NI',
+    platform: 'instagram',
+    handle: 'gruenends',
+    country: 'DE',
+    verifiedSource: 'https://gruene-niedersachsen.de',
+  },
+  {
+    lv: 'NI',
+    platform: 'facebook',
+    handle: 'GRUENE.Niedersachsen',
+    country: 'DE',
+    verifiedSource: 'https://gruene-niedersachsen.de',
+  },
+
+  // ─── Rheinland-Pfalz (RP) ─────────────────────────────────────────────
+  {
+    lv: 'RP',
+    platform: 'instagram',
+    handle: 'gruene_rlp',
+    country: 'DE',
+    verifiedSource: 'https://www.gruene-rlp.de',
+  },
+  {
+    lv: 'RP',
+    platform: 'facebook',
+    handle: 'gruenerlp',
+    country: 'DE',
+    verifiedSource: 'https://www.gruene-rlp.de',
+  },
 ] as const;
