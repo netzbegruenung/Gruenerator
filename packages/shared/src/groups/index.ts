@@ -150,6 +150,7 @@ export {
 
 export {
   PROJECT_TAB_LABELS,
+  newCountsByTab,
   newSinceLabel,
   newSinceVisit,
   resolveProjectTab,

@@ -3,8 +3,10 @@ import {
   canShareIntoGroup,
   canStartProjectChat,
   resolveProjectTab,
+  summaryPrompt,
   type GroupFeedItem,
 } from '@gruenerator/shared/groups';
+import { useAuthStore } from '@gruenerator/shared/stores';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -27,11 +29,16 @@ import {
 } from '../../../../components/projekte/knowledgeMenu';
 import { canWritePost } from '../../../../components/projekte/postRules';
 import { ProjectChatComposer } from '../../../../components/projekte/ProjectChatComposer';
+import {
+  projectChatRoute,
+  resetForProjectChat,
+} from '../../../../components/projekte/projectChatStart';
 import { ProjectCloudSourcesCard } from '../../../../components/projekte/ProjectCloudSourcesCard';
 import { ProjectInstructionsCard } from '../../../../components/projekte/ProjectInstructionsCard';
 import { ProjectKnowledgeList } from '../../../../components/projekte/ProjectKnowledgeList';
 import { ProjectLinks } from '../../../../components/projekte/ProjectLinks';
 import { ProjectMembersPreview } from '../../../../components/projekte/ProjectMembersPreview';
+import { ProjectNewCard } from '../../../../components/projekte/ProjectNewCard';
 import { ProjectRecipesCard } from '../../../../components/projekte/ProjectRecipesCard';
 import { ProjectTabBar } from '../../../../components/projekte/ProjectTabBar';
 import { appProjectViews, type AppProjectTab } from '../../../../components/projekte/projectTabs';
@@ -45,6 +52,7 @@ import { useHiddenMemberIds } from '../../../../hooks/useHiddenMembers';
 import { useRecordItemUsage } from '../../../../hooks/useItemUsage';
 import { useProjectAddActions } from '../../../../hooks/useProjectAddActions';
 import { useProjectChats } from '../../../../hooks/useProjectChats';
+import { useProjectNews } from '../../../../hooks/useProjectNews';
 import { useShareItemActions } from '../../../../hooks/useShareItemActions';
 import { useTheme } from '../../../../hooks/useTheme';
 import { colors, spacing, typography, borderRadius, BODY_FONT } from '../../../../theme';
@@ -60,10 +68,11 @@ import { goBackOr } from '../../../../utils/navigation';
  * und zuletzt die Übersicht (`resolveProjectTab`). Diese Hülle hält Abfragen,
  * Kopf, Reiterleiste und die Sheets; jeder Reiter scrollt für sich. Der
  * Austausch ist `AustauschTab`, die Chats `ChatsTab`. Übersicht, Office und
- * Studio zeigen vorerst noch den gemeinsamen Karten-Block (Anweisungen, Geplant,
- * Rezepte, Notebooks, Dateien, Links, Mitglieder); eigene Reiter folgen. Über
+ * Studio zeigen vorerst noch den gemeinsamen Karten-Block (Anweisungen,
+ * Wiederkehrend, Rezepte, Notebooks, Dateien, Links, Mitglieder); eigene Reiter folgen. Über
  * „+“ im Kopf legt man Inhalte hinein, über „+“ im Austausch schreibt man einen
- * Beitrag. Wer geteilt hat (oder Admin ist), ändert über „…“ bzw. langes Drücken
+ * Beitrag. Die Karte „Neu seit …“ (Übersicht) und die Punkte an den Reitern kommen
+ * aus `useProjectNews`; der Lesestand wird erst beim Verlassen der Hülle gesetzt. Wer geteilt hat (oder Admin ist), ändert über „…“ bzw. langes Drücken
  * die Rolle, die Notiz oder die Freigabe; Admins heften an. Die übrige
  * Verwaltung bleibt dem Web.
  */
@@ -155,6 +164,28 @@ export default function ProjektDetailScreen() {
   if (ready && chosenTab === null) setChosenTab(startTab);
   const tab: AppProjectTab =
     chosenTab === null ? startTab : views.includes(chosenTab) ? chosenTab : 'uebersicht';
+
+  // „Neu seit …“: der Lesestand wird beim Verlassen dieser Hülle gesetzt, nicht beim Wechsel in einen Unterbildschirm.
+  const currentUserId = useAuthStore((s) => s.user?.id ?? null);
+  const projectNews = useProjectNews({
+    groupId: id ?? '',
+    isMember: !!detailsQuery.data && !!id,
+    lastSeenAt: detailsQuery.data?.membership.last_seen_at ?? null,
+    items,
+    currentUserId,
+    activeTab: tab,
+  });
+  const summarizeNews = () => {
+    if (!group || !id) return;
+    resetForProjectChat();
+    router.push(
+      projectChatRoute({
+        groupId: id,
+        text: summaryPrompt(group.name, projectNews.label, projectNews.news.latest),
+        teamShared: false,
+      })
+    );
+  };
 
   const onDiscuss = !views.includes('austausch')
     ? null
@@ -352,6 +383,19 @@ export default function ProjektDetailScreen() {
             />
           </View>
         ) : null}
+        {tab === 'uebersicht' && !projectNews.allRead ? (
+          <View style={styles.padded}>
+            <ProjectNewCard
+              label={projectNews.label}
+              news={projectNews.news}
+              onOpenTab={(target) => {
+                if (views.includes(target)) setChosenTab(target);
+              }}
+              onMarkAllRead={projectNews.markAllRead}
+              onSummarize={projectNews.news.latest.length >= 2 ? summarizeNews : null}
+            />
+          </View>
+        ) : null}
         {cardBlock}
       </>
     );
@@ -361,7 +405,12 @@ export default function ProjektDetailScreen() {
     <>
       {ready ? (
         <View style={styles.tabBar}>
-          <ProjectTabBar tabs={views} active={tab} onSelect={setChosenTab} dots={{}} />
+          <ProjectTabBar
+            tabs={views}
+            active={tab}
+            onSelect={setChosenTab}
+            dots={projectNews.dots}
+          />
         </View>
       ) : null}
       <KeyboardAwareScrollView
