@@ -72,7 +72,7 @@ const MODERATION_CACHE_CONTROL = 'private, no-store';
  * they get 'moderator' so the report card can show what they rule on.
  * `/api/thumbs` (signed, sessionless) stays blocked for all.
  */
-async function moderationAccess(
+export async function moderationAccess(
   share: SharedMediaRow,
   req: Request
 ): Promise<'open' | 'blocked' | 'moderator'> {
@@ -351,7 +351,7 @@ const GALLERY_UPLOAD_SOURCE = 'studio-asset' satisfies (typeof UPLOAD_SOURCES)[n
  * close a share. See `SHARE_LINK_MAX_AGE_DAYS` for the full rationale; do not
  * "fix" the inconsistency by adding a check to those three.
  */
-function shareLinkExpired(share: SharedMediaRow, req: Request): boolean {
+export function shareLinkExpired(share: SharedMediaRow, req: Request): boolean {
   if (!share.expires_at) return false;
   if (share.upload_source === GALLERY_UPLOAD_SOURCE) return false;
   if (new Date(share.expires_at) >= new Date()) return false;
