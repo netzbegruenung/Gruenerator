@@ -5,7 +5,7 @@
  * "Verwerfen" only hides the card on this page.
  *
  * No still frame per proposal exists in the DTO, so the cover is a neutral
- * 9:16 placeholder carrying the time range.
+ * 9:16 placeholder; the time range is shown once, under it.
  */
 import { type VideoAiHighlight, type VideoAiProjectDto } from '@gruenerator/contracts';
 import { Badge, Button } from '@gruenerator/ui';
@@ -15,7 +15,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
-import { cutHighlight, projectsQueryKey } from './videoAiApi';
+import { cutHighlight, projectQueryKey, projectsQueryKey } from './videoAiApi';
 
 const mmss = (s: number) =>
   `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -44,7 +44,6 @@ function HighlightCard({
         aria-hidden
       >
         <Film className="size-8" />
-        <span className="text-sm tabular-nums">{range}</span>
       </div>
       <div className="flex items-baseline gap-xs">
         <span
@@ -61,7 +60,9 @@ function HighlightCard({
           {range}
         </span>
       </div>
-      <h3 className="font-medium leading-snug text-foreground-heading">{highlight.titel}</h3>
+      <h3 className="text-base font-semibold leading-snug text-foreground-heading">
+        {highlight.titel}
+      </h3>
       {highlight.grund && <p className="text-sm text-grey-500">{highlight.grund}</p>}
       {highlight.source === 'ohne-ki' && <Badge variant="secondary">ohne KI gewählt</Badge>}
       <div className="mt-auto flex flex-wrap gap-xs pt-xs">
@@ -105,6 +106,8 @@ export default function KiSchnittHighlights({ project }: { project: VideoAiProje
     mutationFn: (highlightId: string) => cutHighlight(project.id, highlightId),
     onSuccess: ({ slugSuffix }) => {
       void queryClient.invalidateQueries({ queryKey: projectsQueryKey });
+      // This page's own project, so the card shows "Zum Clip" when the person comes back.
+      void queryClient.invalidateQueries({ queryKey: projectQueryKey(project.slugSuffix) });
       void navigate(`/studio/ki-schnitt/${slugSuffix}`);
     },
     onError: (e) => toast.error(e.message),

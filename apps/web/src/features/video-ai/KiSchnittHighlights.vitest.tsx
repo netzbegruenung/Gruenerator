@@ -1,5 +1,6 @@
 import { type VideoAiProjectDto, videoAiProjectDtoSchema } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
+import { QueryClient } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -9,6 +10,7 @@ import { server } from '../../test/msw-server';
 import { axe, renderWithProviders, screen, waitFor } from '../../test-utils';
 
 import KiSchnittProjectPage from './KiSchnittProjectPage';
+import { projectQueryKey } from './videoAiApi';
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
@@ -102,7 +104,9 @@ describe('KiSchnittHighlights', () => {
       'Der Radweg kommt',
     ]);
     expect(screen.getByLabelText('Bewertung 91 von 100')).toBeInTheDocument();
-    expect(screen.getAllByText('[05:00–06:02]').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('[05:00–06:02]')).toHaveLength(1);
+    const title = screen.getByRole('heading', { level: 3, name: 'Warum wir das jetzt anpacken' });
+    expect(title).toHaveClass('text-base', 'font-semibold');
     expect(screen.getAllByText('ohne KI gewählt')).toHaveLength(1);
     expect(screen.queryByText('Im Editor weiterbearbeiten')).toBeNull();
     expect(screen.getByRole('link', { name: 'Zum Clip' })).toHaveAttribute(
@@ -123,6 +127,7 @@ describe('KiSchnittHighlights', () => {
         }
       )
     );
+    const invalidate = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
     const { user } = render();
     server.use(
       http.get('http://localhost/api/video-ai/projects/child1', () =>
@@ -139,6 +144,7 @@ describe('KiSchnittHighlights', () => {
     );
     await user.click(await screen.findByRole('button', { name: '„Der Radweg kommt“ schneiden' }));
     await waitFor(() => expect(cut).toEqual([`${ID(1)}/h1`]));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: projectQueryKey('hl1234') });
     expect(await screen.findByRole('link', { name: 'Zu den Vorschlägen' })).toBeInTheDocument();
   });
 
