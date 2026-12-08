@@ -94,6 +94,7 @@ export function SocialPostCard({
         initialProps: first.initialProps,
         ...(first.label ? { label: first.label } : {}),
         ...(first.altText ? { altText: first.altText } : {}),
+        ...(first.confirmedAlts ? { confirmedAlts: first.confirmedAlts } : {}),
         ...(first.pages ? { pages: first.pages } : {}),
       });
     }

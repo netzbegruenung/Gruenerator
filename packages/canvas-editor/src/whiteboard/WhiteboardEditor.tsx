@@ -1,5 +1,6 @@
 import { BoardSurface } from '@ggraphic/editor/board';
 import { useCanvasStoreSelector } from '@ggraphic/editor/store';
+import { announce } from '@gruenerator/ui';
 import { useCallback, type ReactNode } from 'react';
 
 import './registerWhiteboard';
@@ -93,6 +94,9 @@ export function WhiteboardEditor({
         isSynced={isSynced}
         readOnly={readOnly}
         label={`Whiteboard ${title}`}
+        // The app's one live region; without it the board says nothing about deletions,
+        // new elements, moves or the selection (WCAG 4.1.3).
+        announce={announce}
         renderChrome={renderChrome}
       />
     </div>

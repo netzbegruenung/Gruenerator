@@ -108,7 +108,6 @@ export function SubtitleSegmentItem({
             blurOnSubmit
             returnKeyType="done"
             autoFocus
-            selectTextOnFocus
             accessibilityLabel="Untertiteltext bearbeiten"
           />
         ) : (

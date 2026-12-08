@@ -777,6 +777,11 @@ function firstImageUrl(markdown: string): string | null {
   return match ? match[1].trim() : null;
 }
 
+/** Alt text of the first markdown image in a body (empty when it has none). */
+function firstImageAlt(markdown: string): string {
+  return markdown.match(/!\[([^\]]*)\]\([^)]+\)/)?.[1]?.trim() ?? '';
+}
+
 // ── Slide builders ──────────────────────────────────────────────────────────
 function titleColor(dark: boolean, accentHex: string): string {
   return dark ? WHITE : accentHex;
@@ -983,6 +988,7 @@ async function addImageSlide(
   ts: TypeScale
 ): Promise<void> {
   const imgUrl = firstImageUrl(data.body);
+  const imgAlt = firstImageAlt(data.body);
   const imgData = imgUrl ? await fetchImageData(imgUrl) : null;
   const natural = imgData ? await imageSize(imgData) : null;
   const tColor = titleColor(dark, accentHex);
@@ -991,7 +997,7 @@ async function addImageSlide(
   const placeImage = (box: { x: number; y: number; w: number; h: number }): void => {
     if (!imgData) return;
     const rect = natural ? containRect(natural.w, natural.h, box) : box;
-    slide.addImage({ data: imgData, ...rect });
+    slide.addImage({ data: imgData, ...rect, ...(imgAlt ? { altText: imgAlt } : {}) });
   };
 
   if (variant === 1) {

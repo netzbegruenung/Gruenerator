@@ -10,10 +10,12 @@ import LoginRequired from '../../../components/common/LoginRequired/LoginRequire
 import Spinner from '../../../components/common/Spinner';
 import apiClient from '../../../components/utils/apiClient';
 import { buildUrl } from '../../../config/domains';
+import { useCaptionsUrl } from '../../../hooks/useCaptionsUrl';
 import { useAuthStore } from '../../../stores/authStore';
 import { downloadBlob } from '../../../utils/downloadFile';
 import { getPublicAppOrigin } from '../../../utils/platform';
 import { canShare, shareContent, copyToClipboard } from '../../../utils/shareUtils';
+import { type VttSegment } from '../../../utils/webVtt';
 
 import type React from 'react';
 
@@ -24,6 +26,8 @@ interface ShareData {
   sharerName: string;
   status: string;
   expiresAt: string;
+  /** Transcript for the caption track; absent when the share has none. */
+  captions?: VttSegment[] | null;
 }
 
 interface ApiError {
@@ -86,6 +90,7 @@ const SharedVideoPage = () => {
   });
 
   const shareData = shareQuery.data ?? null;
+  const captionsUrl = useCaptionsUrl(shareData?.captions);
   const loading = shareQuery.isLoading;
   const isRendering = shareData?.status === 'rendering';
   const queryStatus = (shareQuery.error as ApiError | null)?.response?.status;
@@ -287,7 +292,7 @@ const SharedVideoPage = () => {
 
         <div className="flex flex-col md:flex-row">
           <div className="flex-1 bg-black">
-            {/* eslint-disable-next-line jsx-a11y/media-has-caption -- kein Transkript im Share-Payload, siehe #6269 */}
+            {/* eslint-disable-next-line jsx-a11y/media-has-caption -- Spur nur, wenn ein Transkript vorliegt (kein leerer Platzhalter), sonst Hinweis, siehe #6269 */}
             <video
               className="block aspect-[9/16] w-full object-contain md:max-h-[70vh]"
               controls
@@ -295,8 +300,17 @@ const SharedVideoPage = () => {
               playsInline
             >
               <source src={`${baseURL}/subtitler/share/${shareToken}/preview`} type="video/mp4" />
+              {captionsUrl && (
+                <track kind="captions" srcLang="de" label="Deutsch" src={captionsUrl} />
+              )}
               Dein Browser unterstützt keine Video-Wiedergabe.
             </video>
+            {!captionsUrl && (
+              // contrast-ok: steht in beiden Modi auf bg-black, grey-200 (#dcdcdc) dort 15,3:1
+              <p className="px-md py-xs text-xs text-grey-200">
+                Zu diesem Video liegt kein Transkript vor, daher gibt es keine Untertitelspur.
+              </p>
+            )}
           </div>
 
           <div className="flex flex-1 flex-col justify-center gap-md p-lg">

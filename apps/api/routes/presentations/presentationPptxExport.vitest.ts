@@ -526,6 +526,26 @@ describe('images in the body', () => {
     expect(xml).toContain('Davor');
   });
 
+  // #6269: the picture of an image-layout slide carries its alt text, like a body image.
+  it('gives the picture of an image-layout slide its alt text', async () => {
+    const buf = await exportPresentationToPptx(
+      [slide({ layout: 'image', title: 'Bildfolie', body: await pngBody() })],
+      'Deck',
+      '#316049'
+    );
+    const pic = slideXml(buf).match(/<p:pic>[\s\S]*?<\/p:pic>/)?.[0] ?? '';
+    expect(pic).toContain('descr="Ein Diagramm"');
+  });
+
+  it('gives a body image its alt text', async () => {
+    const buf = await exportPresentationToPptx(
+      [slide({ title: 'Mit Bild', body: await pngBody() })],
+      'Deck',
+      '#316049'
+    );
+    expect(slideXml(buf)).toContain('descr="Ein Diagramm"');
+  });
+
   it('keeps the image aspect ratio inside the body box', async () => {
     const buf = await exportPresentationToPptx(
       [slide({ body: await pngBody() })],

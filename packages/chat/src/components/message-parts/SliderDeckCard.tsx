@@ -12,6 +12,8 @@ import { useCallback } from 'react';
 
 import { useSliderDeckArtifact } from '../../hooks/useSliderDeckArtifact';
 import { cn } from '../../lib/utils';
+import { useConfirmedAltText } from '../../stores/sharepicAltStore';
+import { altTextKey } from '../artifact-panel/persistAltText';
 
 import type { SharepicVariant } from '../../hooks/useChatGraphStream';
 
@@ -23,7 +25,7 @@ interface SliderDeckCardProps {
 export function SliderDeckCard({ variant }: SliderDeckCardProps) {
   const {
     imageBase64,
-    imageAltText,
+    imageAltText: generatedAlt,
     isRendering,
     renderError,
     isExporting,
@@ -41,6 +43,12 @@ export function SliderDeckCard({ variant }: SliderDeckCardProps) {
     downloadZip,
     openInStudio,
   } = useSliderDeckArtifact(variant);
+  const confirmedAlt = useConfirmedAltText(
+    variant.id,
+    variant.confirmedAlts,
+    altTextKey(viewVersion ?? headVersion ?? 0, selectedIndex)
+  );
+  const imageAltText = confirmedAlt ?? generatedAlt;
 
   const handleZip = useCallback(
     (e: React.MouseEvent) => {
