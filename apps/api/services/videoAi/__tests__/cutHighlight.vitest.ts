@@ -70,6 +70,12 @@ const fakePostgres = {
       const row = rows.get(params[0] as string);
       return row && row.user_id === params[1] && !row.deleted_at ? row : null;
     }
+    if (sql.includes('deleted_at IS NOT NULL')) {
+      const row = rows.get(params[0] as string);
+      if (!row?.deleted_at || row.user_id !== params[2]) return null;
+      row.deleted_at = null;
+      return row;
+    }
     if (sql.includes('parent_project_id = $2')) {
       const row = rows.get(params[0] as string);
       return row && !row.deleted_at ? row : null;
@@ -279,13 +285,24 @@ describe('cutHighlight', () => {
     expect(release).toHaveBeenCalledWith(USER, 100, '2026-12-09');
   });
 
-  it('cuts again when the child was trashed', async () => {
+  it('brings a trashed child back instead of cutting a second one', async () => {
     await seedParent();
     const first = await cutHighlight(USER, PARENT_ID, 'h1');
     if (!first.ok) throw new Error('setup');
     rows.get(first.projectId)!.deleted_at = new Date();
     const again = await cutHighlight(USER, PARENT_ID, 'h1');
-    expect(again.ok && again.projectId).not.toBe(first.projectId);
+    expect(again.ok && again.projectId).toBe(first.projectId);
+    expect(rows.get(first.projectId)!.deleted_at).toBeNull();
+    expect(reserve).toHaveBeenCalledTimes(1);
+  });
+
+  it('cuts again when the child was purged', async () => {
+    await seedParent();
+    const first = await cutHighlight(USER, PARENT_ID, 'h1');
+    if (!first.ok) throw new Error('setup');
+    rows.delete(first.projectId);
+    const again = await cutHighlight(USER, PARENT_ID, 'h1');
+    expect(again.ok && rows.has(again.projectId)).toBe(true);
     expect(reserve).toHaveBeenCalledTimes(2);
   });
 

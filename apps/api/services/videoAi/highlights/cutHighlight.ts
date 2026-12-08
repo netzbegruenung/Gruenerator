@@ -102,6 +102,12 @@ const LOCK_PARENT_SQL = `SELECT id, status, locale, brief, inputs, analysis, hig
 const LIVE_CHILD_SQL = `SELECT id, slug_suffix FROM video_ai_projects
    WHERE id = $1 AND parent_project_id = $2 AND user_id = $3 AND deleted_at IS NULL`;
 
+// The trash restore for this kind is exactly this (restoreOwnedRow).
+const RESTORE_CHILD_SQL = `UPDATE video_ai_projects
+    SET deleted_at = NULL, updated_at = now()
+  WHERE id = $1 AND parent_project_id = $2 AND user_id = $3 AND deleted_at IS NOT NULL
+  RETURNING id, slug_suffix`;
+
 const INSERT_CHILD_SQL = `INSERT INTO video_ai_projects
     (user_id, slug_suffix, title, locale, brief, inputs, analysis, status,
      parent_project_id, tree_units, tree_day)
@@ -141,7 +147,17 @@ export async function cutHighlight(
           userId,
         ])) as { id: string; slug_suffix: string } | null;
         if (child) return { ok: true, projectId: child.id, slugSuffix: child.slug_suffix };
-        // A trashed or purged child: the proposal can be cut again.
+        // A trashed child comes back instead of a second one: no second booking,
+        // and restoring the old one from the trash later cannot leave two.
+        const restored = (await postgres.transactionQueryOne(client, RESTORE_CHILD_SQL, [
+          highlight.childProjectId,
+          parent.id,
+          userId,
+        ])) as { id: string; slug_suffix: string } | null;
+        if (restored) {
+          return { ok: true, projectId: restored.id, slugSuffix: restored.slug_suffix };
+        }
+        // A purged child: the proposal can be cut again.
       }
 
       if (parent.status !== 'ready') {
