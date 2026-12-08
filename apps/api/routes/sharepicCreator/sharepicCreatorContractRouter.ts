@@ -3,11 +3,7 @@
  * draft, render with the canvas editor, review, patch — see
  * `packages/contracts/src/contracts/sharepicCreatorContract.ts`.
  */
-import {
-  sharepicCreatorContract,
-  sharepicSizeSchema,
-  type UserProfile,
-} from '@gruenerator/contracts';
+import { sharepicCreatorContract, type UserProfile } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { requestedBrand } from '../../services/sharepicCreator/brandWords.js';
@@ -57,11 +53,7 @@ export const sharepicCreatorContractRouter = s.router(sharepicCreatorContract, {
           body.focus ?? null,
           null,
           false,
-          brand,
-          false,
-          body.prompt,
-          // The web creator ships with the contracts it renders; the app has no door here.
-          sharepicSizeSchema.options
+          brand
         ),
       };
     } catch (err) {

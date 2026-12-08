@@ -145,6 +145,11 @@ describe('Anfrage → Graph-Zustand: jedes Feld, das der Zustand kennt, wird üb
     ).toEqual([]);
   });
 
+  it('löst die gemeldeten Sharepic-Größen an der Tür auf: fehlend heisst die zwei alten', () => {
+    // `resolveSharepicSizes` (contracts) ist die eine Stelle für „fehlt = 4:5, 3:4".
+    expect(handedOverProps().get('sharepicSizes')).toBe('resolveSharepicSizes(rawSharepicSizes)');
+  });
+
   it('greift überhaupt: die drei Quellen sind lesbar und nicht leer', () => {
     // Ohne diese Probe wäre ein stiller Fehlgriff (umbenannte Datei, geänderte
     // Einrückung, Vertrag ohne `shape`) ein GRÜNER Test über einer leeren Menge

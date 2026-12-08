@@ -35,6 +35,7 @@ import {
   reviewHint,
   reviseCreatorSharepic,
 } from '../sharepicCreatorVariant.js';
+import { allowedSharepicSizes, priorSizeRefusal } from '../sharepicSizes.js';
 import { photosForTurn } from '../sharepicTurnPhotos.js';
 import {
   getLastSharepicVariant,
@@ -214,6 +215,16 @@ export async function runSharepicGeneration(opts: {
     let review: SharepicChatReview;
     if (refinement && priorCreatorSpec && !asksForAlternative(refinement.instruction)) {
       review = { brief: refinement.instruction, mode: 'edit' };
+      // A redraft keeps the sharepic's size; one this client cannot show is refused, not resized.
+      const refusal = priorSizeRefusal(priorCreatorSpec.format, allowedSharepicSizes(state));
+      if (refusal) {
+        sse.send('sharepic_complete', {
+          message: refusal,
+          variants: [],
+          error: 'Sharepic unchanged',
+        });
+        return failed('unchanged');
+      }
       const { photos, bericht } = await safePhotosForTurn(state, refinement.prior.props);
       variant = await reviseCreatorSharepic({
         instruction: refinement.instruction,
@@ -222,7 +233,7 @@ export async function runSharepicGeneration(opts: {
         userId: state.agentConfig?.userId ?? null,
         photos,
         photoBericht: bericht,
-        ...(state.sharepicSizes && { sizes: state.sharepicSizes }),
+        sizes: allowedSharepicSizes(state),
       });
       const revised = parseSharepicChatProps(variant.initialProps)?.creatorSpec;
       if (revised && sameSharepicSpec(revised, priorCreatorSpec)) {
@@ -278,7 +289,7 @@ export async function runSharepicGeneration(opts: {
         vorlage,
         photos,
         photoBericht: bericht,
-        ...(state.sharepicSizes && { sizes: state.sharepicSizes }),
+        sizes: allowedSharepicSizes(state),
       });
     }
     sse.send('sharepic_complete', {

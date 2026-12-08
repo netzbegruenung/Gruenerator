@@ -593,8 +593,8 @@ describe('edit_current_sharepic (creator sharepic, spec path)', () => {
       null,
       false,
       'Mach die zweite Folie knapper',
-      // The state of this test declares no sizes: the draft falls back to the legacy pair.
-      undefined
+      // The state of this test declares no sizes: the legacy pair.
+      ['4:5', '3:4']
     );
 
     const emitted = events.filter((e) => e.type === 'editor_operations');

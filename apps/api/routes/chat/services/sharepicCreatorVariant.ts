@@ -191,8 +191,8 @@ export async function createCreatorSharepic(args: {
   /** The person's own photos of this chat, analysed and stored. */
   photos: readonly SharepicOwnPhotoWithUrl[];
   photoBericht?: readonly SharepicBerichtEintrag[];
-  /** The sizes the client can show (`state.sharepicSizes`); absent: the two every client knows. */
-  sizes?: readonly SharepicSize[];
+  /** The sizes the client can show (`allowedSharepicSizes(state)`) — the draft default is all of them. */
+  sizes: readonly SharepicSize[];
 }): Promise<SharepicVariant> {
   const { vorlage } = args;
   // Only the request's own dates must reach the sharepic, not the material's.
@@ -255,8 +255,8 @@ export async function reviseCreatorSharepic(args: {
   /** Photos the revised sharepic already holds plus this turn's. */
   photos: readonly SharepicOwnPhotoWithUrl[];
   photoBericht?: readonly SharepicBerichtEintrag[];
-  /** The sizes the client can show (`state.sharepicSizes`); absent: the two every client knows. */
-  sizes?: readonly SharepicSize[];
+  /** The sizes the client can show (`allowedSharepicSizes(state)`) — the draft default is all of them. */
+  sizes: readonly SharepicSize[];
 }): Promise<SharepicVariant> {
   const instruction = args.instruction.slice(0, SHAREPIC_PROMPT_MAX);
   const draft = await draftSharepic(

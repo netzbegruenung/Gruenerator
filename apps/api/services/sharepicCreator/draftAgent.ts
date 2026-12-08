@@ -29,7 +29,6 @@ import {
   sharepicSizeLabel,
   sharepicSizeSchema,
   type SharepicSize,
-  SHAREPIC_SIZES_BEFORE_SQUARE_AND_STORY,
   sharepicSpecSchema,
   type SharepicSlide,
   type SharepicSpec,
@@ -261,9 +260,10 @@ export async function draftSharepic(
   request: string = order,
   /**
    * The sizes the client can show. A shipped app drops a spec in a size its bundled
-   * enum lacks, so the draft may only name these; default: the two every client knows.
+   * enum lacks, so the draft may only name these. Default: all of them — the chat narrows
+   * it to what the request declared (`allowedSharepicSizes`), web-only callers keep it.
    */
-  sizes: readonly SharepicSize[] = SHAREPIC_SIZES_BEFORE_SQUARE_AND_STORY
+  sizes: readonly SharepicSize[] = sharepicSizeSchema.options
 ): Promise<SharepicDraftResponse> {
   // The brief as validation reads it: a revision's draft counts as given.
   const given = current ? `${prompt}\n${JSON.stringify(current)}` : prompt;
@@ -609,7 +609,13 @@ export async function draftSharepic(
   const { format: modelFormat, ...unsized }: SharepicSpec = held;
   const drafted: SharepicSpec =
     modelFormat && !sizes.includes(sharepicSizeLabel(modelFormat)) ? unsized : held;
-  let spec = current?.format && !drafted.format ? { ...drafted, format: current.format } : drafted;
+  const restored =
+    current?.format && !drafted.format ? { ...drafted, format: current.format } : drafted;
+  // A revision of the person's own sharepic in a size the client cannot show is refused
+  // before it gets here; what is left is a Vorlage stored in such a size: default size.
+  const { format: finalFormat, ...resized }: SharepicSpec = restored;
+  let spec: SharepicSpec =
+    finalFormat && !sizes.includes(sharepicSizeLabel(finalFormat)) ? resized : restored;
   let hinweis: string | null = null;
   const bericht: SharepicBerichtEintrag[] = [];
   if (form) {

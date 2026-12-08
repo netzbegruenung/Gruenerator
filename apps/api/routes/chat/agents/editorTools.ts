@@ -61,6 +61,7 @@ import { emitEditorOperations, planEditorOps, type EditorOp } from '../services/
 import { orderText } from '../services/orderText.js';
 import { generatePdfFieldOperations, parsePdfFieldLines } from '../services/pdfFieldFill.js';
 import { paintersFor } from '../services/sharepicCreatorVariant.js';
+import { allowedSharepicSizes, priorSizeRefusal } from '../services/sharepicSizes.js';
 import { type SSEWriter } from '../services/sseHelpers.js';
 import { buildPriorTurnReference, EDIT_REFERENCE_CHAR_CAP } from '../streamStages/editReference.js';
 
@@ -342,6 +343,13 @@ function makeSharepicSpecEditTool(ctx: EditorToolCtx): Tool {
         };
       }
 
+      // A redraft keeps the deck's size; one this client cannot show is refused, not resized.
+      const refusal = priorSizeRefusal(source.deckSpec.format, allowedSharepicSizes(ctx.state));
+      if (refusal) {
+        ctx.state.editorEditUnchanged = refusal;
+        return { error: refusal, unchanged: true };
+      }
+
       // The person's own words are the change request: the model's brief
       // paraphrased them live (an extra headline change, "die Folie soll leer
       // bleiben"). The brief rides along to make it concrete (researched facts)
@@ -381,7 +389,7 @@ function makeSharepicSpecEditTool(ctx: EditorToolCtx): Tool {
           null,
           false,
           order,
-          ctx.state.sharepicSizes
+          allowedSharepicSizes(ctx.state)
         );
       } catch (err) {
         // Finished, just unsuccessfully — a retry runs alone.
