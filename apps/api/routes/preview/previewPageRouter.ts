@@ -61,11 +61,18 @@ const fetchShellFromWeb: FetchShell = (pagePath, host) =>
       reject(new Error('WEB_INTERNAL_URL is not set'));
       return;
     }
-    const target = new URL(pagePath, env.WEB_INTERNAL_URL);
+    // The address comes from the environment alone; the request only names the
+    // path, which matchSharePage has already checked.
+    const web = new URL(env.WEB_INTERNAL_URL);
     const request = http.get(
-      target,
-      // identity: the shell is rewritten as text below.
-      { headers: { host, 'accept-encoding': 'identity' }, timeout: SHELL_TIMEOUT_MS },
+      {
+        hostname: web.hostname,
+        port: web.port || 80,
+        path: pagePath,
+        // identity: the shell is rewritten as text below.
+        headers: { host, 'accept-encoding': 'identity' },
+        timeout: SHELL_TIMEOUT_MS,
+      },
       (upstream) => {
         if (upstream.statusCode !== 200) {
           upstream.resume();
