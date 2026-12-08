@@ -22,7 +22,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
-import { ClipPager } from './ClipPager';
+import { ClipPager, ClipRatings } from './ClipPager';
 import { FinishedVideoBlock } from './FinishedVideoBlock';
 import { HookTitleField } from './HookTitleField';
 import KiSchnittHighlights from './KiSchnittHighlights';
@@ -300,6 +300,9 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
           </section>
         )}
         {project.rationale && <p className="text-sm text-grey-500">{project.rationale}</p>}
+        {project.parentProjectId && (
+          <ClipRatings parentId={project.parentProjectId} currentId={project.id} />
+        )}
 
         {!project.handedOff && currentHookText !== null && (
           <HookTitleField
