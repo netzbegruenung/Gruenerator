@@ -1,14 +1,23 @@
-import { type GroupEmailNotifications, type LandesverbandId } from '@gruenerator/contracts';
+import { useAgentStore } from '@gruenerator/chat/stores';
+import {
+  type GroupEmailNotifications,
+  type LandesverbandId,
+  type ProjectSidebarCard,
+} from '@gruenerator/contracts';
+import { getContractsClient } from '@gruenerator/shared/api';
 import {
   type GroupFeedItem,
   addableKey,
   canManageShare,
+  groupDetailsKey,
   hasAustauschContent,
   sharedContentKeys,
+  useGroupTaskBoard,
   useRegenerateJoinToken,
   useSetGroupArchived,
   useUpdateGroupInfo,
 } from '@gruenerator/shared/groups';
+import { useMediaQuery } from '@gruenerator/shared/hooks';
 import {
   Button,
   cn,
@@ -33,23 +42,21 @@ import {
   useAnnouncement,
   useIsMobile,
 } from '@gruenerator/ui';
-import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   HiDotsVertical,
-  HiOutlineArchive,
   HiOutlineLink,
-  HiOutlineLogout,
   HiOutlineMail,
   HiOutlinePhotograph,
   HiOutlineTrash,
   HiOutlineUserGroup,
-  HiOutlineGlobeAlt,
   HiPencil,
   HiCheck,
   HiX,
 } from 'react-icons/hi';
-import { PiMagnifyingGlass, PiPlus } from 'react-icons/pi';
-import { useNavigate } from 'react-router-dom';
+import { PiGear, PiMagnifyingGlass, PiPlus } from 'react-icons/pi';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { RobotAvatar } from '../../../components/common/RobotAvatar';
@@ -60,6 +67,8 @@ import {
   useGroupMembers,
   useInviteToGroup,
   useLeaveGroup,
+  useMarkGroupSeen,
+  useSetGroupViewPrefs,
   getGroupInitials,
   type GroupLink,
 } from '../hooks/useGroups';
@@ -74,17 +83,35 @@ import GroupMembersList from './GroupMembersList';
 import GroupVisibilityDialog from './GroupVisibilityDialog';
 import { ProjectAddMenu } from './ProjectAddMenu';
 import { ProjectBoardTasksCard } from './ProjectBoardTasksCard';
+import { ProjectCardMenu } from './ProjectCardMenu';
 import { ProjectChatComposer } from './ProjectChatComposer';
 import { ProjectCloudSourcesCard } from './ProjectCloudSourcesCard';
+import { ProjectContentsPane } from './ProjectContentsPane';
 import { ProjectEmailMenu } from './ProjectEmailMenu';
 import { ProjectInstructionsCard } from './ProjectInstructionsCard';
 import { ProjectKnowledgeList } from './ProjectKnowledgeList';
 import { ProjectLandesverbandSelect } from './ProjectLandesverbandSelect';
 import { ProjectMembersCard } from './ProjectMembersCard';
 import { ProjectMemoryCard } from './ProjectMemoryCard';
+import { ProjectNewCard } from './ProjectNewCard';
+import { ProjectOverviewPane } from './ProjectOverviewPane';
 import { ProjectRecipesCard } from './ProjectRecipesCard';
 import { ProjectRecipesExclusiveSwitch } from './ProjectRecipesExclusiveSwitch';
+import {
+  isProjectSettingsSection,
+  ProjectSettingsDialog,
+  type ProjectSettingsSection,
+} from './ProjectSettingsDialog';
+import { ProjectTabs } from './ProjectTabs';
 import { ProjectTasksCard } from './ProjectTasksCard';
+import {
+  newSinceLabel,
+  newSinceVisit,
+  resolveProjectTab,
+  summaryPrompt,
+  visibleProjectViews,
+  type ProjectTab,
+} from './projectView';
 import { type ShareActions } from './shareActions';
 import { ShareNoteDialog } from './ShareNoteDialog';
 
@@ -103,6 +130,10 @@ export interface GroupInfo {
   recipes_exclusive?: boolean | null | undefined;
   archived_at?: string | null;
   color?: string | null;
+  chats_shared_default?: boolean;
+  share_policy?: 'members' | 'admins';
+  share_write_default?: boolean;
+  austausch_enabled?: boolean;
 }
 
 export interface GroupData {
@@ -110,6 +141,9 @@ export interface GroupData {
   membership?: {
     role?: string;
     email_notifications?: GroupEmailNotifications | null;
+    last_seen_at?: string | null;
+    start_view?: string | null;
+    hidden_sidebar_cards?: string[];
   };
   groupInfo?: GroupInfo;
   joinToken?: string;
@@ -353,7 +387,12 @@ const GroupInfoSection = memo(
     const groupLinks = data?.groupInfo?.links ?? [];
     // Chats gibt es in Projekten und Gruppen, nicht im System-Projekt „Grünerator".
     const showChats = canShare && !isSystem;
-    const hasAustauschTab = isSystem || hasOthers || hasAustauschContent(feedItems);
+    // Austausch ausgeschaltet: der Reiter bleibt, solange es Bisheriges zu lesen gibt.
+    const austauschEnabled = data?.groupInfo?.austausch_enabled !== false;
+    const hasAustauschTab =
+      isSystem || (austauschEnabled && hasOthers) || hasAustauschContent(feedItems);
+    const taskBoard = useGroupTaskBoard(isSystem ? null : groupId);
+    const hasBoard = !!taskBoard.data?.board;
     // Die Suche im Austausch öffnet sich über das Projektmenü; jeder Klick zählt hoch.
     const [austauschSearchSignal, setAustauschSearchSignal] = useState(0);
     // Beiträge gehören in den Austausch; alles andere steht als Zeile da.
@@ -369,6 +408,178 @@ const GroupInfoSection = memo(
       [feedItems]
     );
     const sharedKeys = useMemo(() => sharedContentKeys(feedItems), [feedItems]);
+
+    // ── Reiter ──────────────────────────────────────────────────────────
+    // Nur Reiter mit Inhalt; der offene steht in `?ansicht=`. Schmal wandert
+    // die Seitenleiste in einen eigenen Reiter „Infos“.
+    const [searchParams, setSearchParams] = useSearchParams();
+    const narrow = useMediaQuery('(max-width: 899px)');
+    const visibleViews = useMemo(
+      () =>
+        visibleProjectViews({
+          showChats,
+          showAustausch: hasAustauschTab,
+          hasContents: fileItems.length > 0 || (canShare && !isSystem),
+          hasBoard,
+          showMembers: isTeam && hasOthers,
+        }),
+      [
+        showChats,
+        hasAustauschTab,
+        fileItems.length,
+        canShare,
+        isSystem,
+        hasBoard,
+        isTeam,
+        hasOthers,
+      ]
+    );
+    const view = resolveProjectTab(
+      searchParams.get('ansicht'),
+      !!searchParams.get('beitrag'),
+      data?.membership?.start_view,
+      visibleViews,
+      narrow
+    );
+    const tabs = useMemo<ProjectTab[]>(
+      () => (narrow ? [...visibleViews, 'infos'] : visibleViews),
+      [narrow, visibleViews]
+    );
+    const canGo = useCallback((tab: ProjectTab) => tabs.includes(tab), [tabs]);
+    const updateParams = useCallback(
+      (change: (next: URLSearchParams) => void) =>
+        setSearchParams(
+          (prev) => {
+            const next = new URLSearchParams(prev);
+            change(next);
+            return next;
+          },
+          { replace: true }
+        ),
+      [setSearchParams]
+    );
+    const selectTab = useCallback(
+      (tab: ProjectTab) =>
+        updateParams((next) => {
+          next.set('ansicht', tab);
+          // Der Beitrags-Link hat seinen Zweck erfüllt, sobald man weiterklickt.
+          next.delete('beitrag');
+        }),
+      [updateParams]
+    );
+    const goToTab = useCallback(
+      (tab: ProjectTab) => {
+        selectTab(tab);
+        window.scrollTo({ top: 0 });
+      },
+      [selectTab]
+    );
+
+    // ── Lesestand ───────────────────────────────────────────────────────
+    // „Neu seit …“ rechnet mit dem Stand beim Öffnen; gesetzt wird der neue
+    // Stand erst mit „Alles gelesen“ oder beim Verlassen der Seite — sonst wäre
+    // die Karte schon beim ersten Abruf wieder leer.
+    const isMember = !!data?.membership;
+    const [visit, setVisit] = useState<{ groupId: string; since: string | null } | null>(null);
+    useEffect(() => {
+      if (!isMember || visit?.groupId === groupId) return;
+      setVisit({ groupId, since: data?.membership?.last_seen_at ?? null });
+    }, [isMember, visit, groupId, data?.membership?.last_seen_at]);
+    const visitSince = visit?.groupId === groupId ? visit.since : null;
+    const news = useMemo(
+      () => newSinceVisit(feedItems, visitSince, currentUserId ?? null),
+      [feedItems, visitSince, currentUserId]
+    );
+    const [readGroupId, setReadGroupId] = useState<string | null>(null);
+    const allRead = readGroupId === groupId;
+    const markGroupSeen = useMarkGroupSeen(groupId);
+    const markAllRead = useCallback(() => {
+      setReadGroupId(groupId);
+      markGroupSeen.mutate(undefined, {
+        onError: (err: Error) =>
+          onErrorMessage?.(err.message || 'Lesestand konnte nicht gespeichert werden.'),
+      });
+    }, [groupId, markGroupSeen, onErrorMessage]);
+    // Beim Verlassen (anderes Projekt, andere Seite) gilt alles als gesehen.
+    // Direkt über den Client: der Hook ist schon an die neue groupId gebunden,
+    // wenn der Aufräumer der alten läuft.
+    const queryClient = useQueryClient();
+    useEffect(() => {
+      if (!isMember) return;
+      return () => {
+        // Der Cache zieht sofort nach: der nächste Besuch rechnet sonst mit dem alten Stand.
+        queryClient.setQueryData<{ membership?: Record<string, unknown> }>(
+          groupDetailsKey(groupId),
+          (old) =>
+            old?.membership
+              ? {
+                  ...old,
+                  membership: { ...old.membership, last_seen_at: new Date().toISOString() },
+                }
+              : old
+        );
+        void getContractsClient()
+          .groups.markGroupSeen({ params: { groupId }, body: {} })
+          .catch(() => {});
+      };
+    }, [groupId, isMember, queryClient]);
+    const newLabel = visitSince ? newSinceLabel(visitSince) : '';
+    const summarizeNews = useCallback(() => {
+      const store = useAgentStore.getState();
+      // Privat: die Zusammenfassung ist für mich, nicht für das Team.
+      store.setPendingGroup(groupId, false);
+      store.setPendingMessage(
+        summaryPrompt(data?.groupInfo?.name ?? 'Projekt', newLabel, news.latest)
+      );
+      void navigate('/chat');
+    }, [groupId, data?.groupInfo?.name, newLabel, news.latest, navigate]);
+    const newCounts = allRead
+      ? {}
+      : { austausch: news.posts.length, inhalte: news.contents.length };
+
+    // ── Einstellungen und ausgeblendete Karten ──────────────────────────
+    const settingsParam = searchParams.get('einstellungen');
+    const settingsOpen = isProjectSettingsSection(settingsParam);
+    const openSettings = useCallback(
+      (section: ProjectSettingsSection | null) =>
+        updateParams((next) => {
+          if (section) next.set('einstellungen', section);
+          else next.delete('einstellungen');
+        }),
+      [updateParams]
+    );
+    const hiddenCards = useMemo(
+      () => data?.membership?.hidden_sidebar_cards ?? [],
+      [data?.membership?.hidden_sidebar_cards]
+    );
+    const setViewPrefs = useSetGroupViewPrefs(groupId);
+    const hideCard = useCallback(
+      (card: ProjectSidebarCard) =>
+        setViewPrefs.mutate(
+          {
+            hiddenSidebarCards: [
+              ...(hiddenCards.filter((c) => c !== card) as ProjectSidebarCard[]),
+              card,
+            ],
+          },
+          {
+            onSuccess: () =>
+              onSuccessMessage?.('Karte ausgeblendet. Über „Anpassen“ holst du sie zurück.'),
+            onError: (err: Error) =>
+              onErrorMessage?.(err.message || 'Die Seitenleiste konnte nicht gespeichert werden.'),
+          }
+        ),
+      [setViewPrefs, hiddenCards, onSuccessMessage, onErrorMessage]
+    );
+    const cardMenu = (card: ProjectSidebarCard) =>
+      isMember ? (
+        <ProjectCardMenu
+          card={card}
+          onHide={hideCard}
+          onCustomize={() => openSettings('ansicht')}
+        />
+      ) : null;
+    const show = (card: ProjectSidebarCard) => !hiddenCards.includes(card);
     // Wer verwalten darf, entscheidet dieselbe Regel wie auf dem Server
     // (`updateContentPermissions`, `removeGroupContent`): Admin oder die Person,
     // die geteilt hat.
@@ -447,7 +658,7 @@ const GroupInfoSection = memo(
     const canLeave =
       isTeam && !!currentUserId && !!createdBy && String(createdBy) !== String(currentUserId);
     // System group, plain member, no Austausch yet: nothing to offer.
-    const hasOptionsMenu = hasAustauschTab || isTeam || !!data?.isAdmin;
+    const hasOptionsMenu = hasAustauschTab || isTeam || !!data?.isAdmin || isMember;
     const leaveGroup = useLeaveGroup();
     const handleLeaveGroup = useCallback(() => {
       setShowLeaveConfirm(false);
@@ -495,6 +706,27 @@ const GroupInfoSection = memo(
       target.style.height = 'auto';
       target.style.height = target.scrollHeight + 2 + 'px';
     }, []);
+
+    // Welche Karten es in diesem Projekt gibt; ausgeblendet ist eine Sicht pro Person.
+    const cardAvailable: Record<ProjectSidebarCard, boolean> = {
+      anweisungen: !isSystem,
+      gedaechtnis: !isSystem,
+      wiederkehrend: !isSystem,
+      rezepte: !isSystem || canShare || recipeItems.length > 0,
+      notebooks: notebookItems.length > 0 || (canShare && !isSystem),
+      aufgaben: !isSystem,
+      inhalte: true,
+      cloud: !isSystem,
+      links: !!onUpdateLink && !!onDeleteLink && groupLinks.length > 0,
+      mitglieder: isTeam,
+    };
+    const availableCards = (Object.keys(cardAvailable) as ProjectSidebarCard[]).filter(
+      (c) => cardAvailable[c]
+    );
+    // Im Reiter „Aufgaben“ steht das Board links; rechts nicht noch einmal.
+    const showCard = (c: ProjectSidebarCard) =>
+      cardAvailable[c] && show(c) && !(c === 'aufgaben' && view === 'aufgaben');
+    const hiddenCount = availableCards.filter((c) => !show(c)).length;
 
     return (
       <>
@@ -575,43 +807,6 @@ const GroupInfoSection = memo(
                 {editedGroupDescription.length >= 450 && (
                   <div className="text-xs text-foreground">
                     {editedGroupDescription.length}/500 Zeichen
-                  </div>
-                )}
-                <ProjectLandesverbandSelect
-                  groupId={groupId}
-                  audience={data?.groupInfo?.audience}
-                  current={data?.groupInfo?.landesverband}
-                  {...(onSuccessMessage && { onSuccessMessage })}
-                  {...(onErrorMessage && { onErrorMessage })}
-                />
-                {!isSystem && (
-                  <ProjectRecipesExclusiveSwitch
-                    groupId={groupId}
-                    checked={data?.groupInfo?.recipes_exclusive === true}
-                    {...(onSuccessMessage && { onSuccessMessage })}
-                    {...(onErrorMessage && { onErrorMessage })}
-                  />
-                )}
-                {!isSystem && (
-                  <div className="flex flex-col gap-xs">
-                    <span className="text-xs font-medium text-grey-600 dark:text-grey-300">
-                      Farbe der Kachel
-                    </span>
-                    <GroupColorPicker
-                      value={data?.groupInfo?.color}
-                      disabled={updateInfo.isPending}
-                      onChange={(color) =>
-                        updateInfo.mutate(
-                          { color },
-                          {
-                            onError: (err: Error) =>
-                              onErrorMessage?.(
-                                err.message || 'Farbe konnte nicht gespeichert werden.'
-                              ),
-                          }
-                        )
-                      }
-                    />
                   </div>
                 )}
                 <div className="flex gap-xs">
@@ -732,20 +927,38 @@ const GroupInfoSection = memo(
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   {hasAustauschTab && (
-                    <>
-                      <DropdownMenuItem onClick={() => setAustauschSearchSignal((n) => n + 1)}>
-                        <PiMagnifyingGlass className="size-4 mr-xs" />
-                        Im Austausch suchen
-                      </DropdownMenuItem>
-                      {isTeam && <DropdownMenuSeparator />}
-                    </>
+                    <DropdownMenuItem
+                      onClick={() => {
+                        selectTab('austausch');
+                        setAustauschSearchSignal((n) => n + 1);
+                      }}
+                    >
+                      <PiMagnifyingGlass className="size-4 mr-xs" />
+                      Im Austausch suchen
+                    </DropdownMenuItem>
                   )}
                   {isTeam && (
+                    <DropdownMenuItem
+                      onClick={() =>
+                        canGo('mitglieder') ? goToTab('mitglieder') : setMembersDialogOpen(true)
+                      }
+                    >
+                      <HiOutlineUserGroup className="size-4 mr-xs" />
+                      Mitglieder ({memberCount})
+                    </DropdownMenuItem>
+                  )}
+                  {isTeam && data?.isAdmin && !isArchived && (
                     <>
-                      <DropdownMenuItem onClick={() => setMembersDialogOpen(true)}>
-                        <HiOutlineUserGroup className="size-4 mr-xs" />
-                        Mitglieder verwalten ({memberCount})
+                      <DropdownMenuItem onClick={openInviteDialog}>
+                        <HiOutlineMail className="size-4 mr-xs" />
+                        Per E-Mail einladen
                       </DropdownMenuItem>
+                      {data?.joinToken && (
+                        <DropdownMenuItem onClick={copyJoinLink}>
+                          <HiOutlineLink className="size-4 mr-xs" />
+                          {joinLinkCopied ? 'Kopiert!' : 'Einladungslink kopieren'}
+                        </DropdownMenuItem>
+                      )}
                     </>
                   )}
                   {data?.isAdmin && (
@@ -771,58 +984,14 @@ const GroupInfoSection = memo(
                           Bild entfernen
                         </DropdownMenuItem>
                       )}
-                      {isTeam && !isArchived && (
-                        <DropdownMenuItem onClick={openInviteDialog}>
-                          <HiOutlineMail className="size-4 mr-xs" />
-                          Per E-Mail einladen
-                        </DropdownMenuItem>
-                      )}
-                      {isTeam && !isArchived && data?.joinToken && (
-                        <DropdownMenuItem onClick={copyJoinLink}>
-                          <HiOutlineLink className="size-4 mr-xs" />
-                          {joinLinkCopied ? 'Kopiert!' : 'Einladungslink kopieren'}
-                        </DropdownMenuItem>
-                      )}
-                      {isTeam && (
-                        <DropdownMenuItem onClick={() => setShowVisibilityDialog(true)}>
-                          <HiOutlineGlobeAlt className="size-4 mr-xs" />
-                          {data?.groupInfo?.is_public
-                            ? 'Öffentlich (verwalten)'
-                            : 'Öffentlich machen'}
-                        </DropdownMenuItem>
-                      )}
-                      {!isSystem && (
-                        <>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            onClick={toggleArchived}
-                            disabled={setArchived.isPending}
-                          >
-                            <HiOutlineArchive className="size-4 mr-xs" />
-                            {isArchived ? 'Wiederherstellen' : 'Archivieren'}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => setShowDeleteConfirm(true)}
-                            disabled={isDeletingGroup || isUpdatingGroupName}
-                            className="text-red-600 dark:text-red-400 focus:text-red-600 dark:focus:text-red-400"
-                          >
-                            <HiOutlineTrash className="size-4 mr-xs" />
-                            Projekt löschen
-                          </DropdownMenuItem>
-                        </>
-                      )}
                     </>
                   )}
-                  {canLeave && (
+                  {isMember && (
                     <>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        onClick={() => setShowLeaveConfirm(true)}
-                        disabled={leaveGroup.isPending}
-                        className="text-red-600 dark:text-red-400 focus:text-red-600 dark:focus:text-red-400"
-                      >
-                        <HiOutlineLogout className="size-4 mr-xs" />
-                        Projekt verlassen
+                      <DropdownMenuItem onClick={() => openSettings('ansicht')}>
+                        <PiGear className="size-4 mr-xs" />
+                        Einstellungen
                       </DropdownMenuItem>
                     </>
                   )}
@@ -849,6 +1018,89 @@ const GroupInfoSection = memo(
           isAdmin={!!data?.isAdmin}
           hasAustausch={hasAustauschTab}
           searchSignal={austauschSearchSignal}
+          view={view}
+          onOpenAustausch={() => selectTab('austausch')}
+          tabBar={
+            tabs.length > 1 ? (
+              <ProjectTabs tabs={tabs} active={view} onSelect={selectTab} newCounts={newCounts} />
+            ) : null
+          }
+          pane={
+            view === 'chats' ? (
+              <ProjectChatComposer
+                groupId={groupId}
+                chatList="open"
+                sharedDefault={data?.groupInfo?.chats_shared_default !== false}
+              />
+            ) : view === 'inhalte' ? (
+              <ProjectContentsPane
+                items={fileItems}
+                emptyText="Noch keine Inhalte. Über „+“ lädst du Dateien hoch oder legst Texte und Docs an, die Chats in diesem Projekt nutzen."
+              />
+            ) : view === 'aufgaben' ? (
+              <ProjectBoardTasksCard
+                groupId={groupId}
+                canLink={!!data?.isAdmin && !isArchived}
+                onErrorMessage={onErrorMessage}
+              />
+            ) : view === 'mitglieder' ? (
+              <div className="flex flex-col gap-sm">
+                {data?.isAdmin && !isArchived && (
+                  <div className="flex justify-end">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="rounded-full"
+                      onClick={openInviteDialog}
+                    >
+                      <HiOutlineMail aria-hidden />
+                      Einladen
+                    </Button>
+                  </div>
+                )}
+                <div className="rounded-[20px] bg-card px-md py-sm shadow-[0_2px_8px_rgba(0,0,0,0.05)]">
+                  <GroupMembersList
+                    groupId={groupId}
+                    isActive
+                    hideHeader
+                    isCurrentUserAdmin={data?.isAdmin}
+                    currentUserId={currentUserId}
+                    createdBy={data?.groupInfo?.created_by}
+                    onlineUserIds={onlineUserIds}
+                  />
+                </div>
+              </div>
+            ) : (
+              <ProjectOverviewPane
+                composer={
+                  showChats ? (
+                    <ProjectChatComposer
+                      groupId={groupId}
+                      chatList="none"
+                      sharedDefault={data?.groupInfo?.chats_shared_default !== false}
+                    />
+                  ) : null
+                }
+                newCard={
+                  visitSince && news.latest.length > 0 ? (
+                    <ProjectNewCard
+                      label={newLabel}
+                      lastSeenAt={visitSince}
+                      news={news}
+                      read={allRead}
+                      canGo={canGo}
+                      onGo={goToTab}
+                      onReadAll={markAllRead}
+                      onSummarize={showChats ? summarizeNews : null}
+                    />
+                  ) : null
+                }
+                items={feedItems}
+                canGo={canGo}
+                onGo={goToTab}
+              />
+            )
+          }
           isSystem={isSystem}
           currentUserId={currentUserId ?? null}
           currentUserName={currentUserName ?? null}
@@ -864,31 +1116,31 @@ const GroupInfoSection = memo(
           actions={shareActions}
           onUseTemplate={handleCloneTemplate}
           cloningId={cloneTemplate.isPending ? (cloneTemplate.variables ?? null) : null}
-          overviewMain={
-            showChats ? (
-              <>
-                <ProjectChatComposer groupId={groupId} />
-              </>
-            ) : null
-          }
           sidebar={({ onDiscuss }) => (
             <>
-              {!isSystem && (
+              {showCard('anweisungen') && (
                 <ProjectInstructionsCard
                   groupId={groupId}
                   isAdmin={!!data?.isAdmin}
                   onSuccessMessage={onSuccessMessage}
                   onErrorMessage={onErrorMessage}
+                  headerMenu={cardMenu('anweisungen')}
                 />
               )}
               {/* Projekt-Gedächtnis: die eigenen Einträge für Chats hier. Nicht im
                   System-Projekt — dort gibt es keine Chats. */}
-              {!isSystem && <ProjectMemoryCard groupId={groupId} />}
-              {!isSystem && (
-                <ProjectTasksCard groupId={groupId} archived={!!data?.groupInfo?.archived_at} />
+              {showCard('gedaechtnis') && (
+                <ProjectMemoryCard groupId={groupId} headerMenu={cardMenu('gedaechtnis')} />
+              )}
+              {showCard('wiederkehrend') && (
+                <ProjectTasksCard
+                  groupId={groupId}
+                  archived={!!data?.groupInfo?.archived_at}
+                  headerMenu={cardMenu('wiederkehrend')}
+                />
               )}
               {/* Im System-Projekt nur, wenn es etwas zu zeigen oder anzulegen gibt. */}
-              {(!isSystem || canShare || recipeItems.length > 0) && (
+              {showCard('rezepte') && (
                 <ProjectRecipesCard
                   groupId={groupId}
                   items={recipeItems}
@@ -896,9 +1148,10 @@ const GroupInfoSection = memo(
                   canAdd={canShare}
                   actions={shareActions}
                   onDiscuss={onDiscuss}
+                  headerMenu={cardMenu('rezepte')}
                 />
               )}
-              {(notebookItems.length > 0 || (canShare && !isSystem)) && (
+              {showCard('notebooks') && (
                 <ProjectKnowledgeList
                   title="Notebooks"
                   emptyText="Noch kein Notebook. Füge mit „+“ eins hinzu, dann können Chats in diesem Projekt darin suchen."
@@ -906,6 +1159,7 @@ const GroupInfoSection = memo(
                   onUseTemplate={handleCloneTemplate}
                   actions={shareActions}
                   onDiscuss={onDiscuss}
+                  headerMenu={cardMenu('notebooks')}
                   addMenu={
                     canShare && !isSystem ? (
                       <Button
@@ -922,37 +1176,42 @@ const GroupInfoSection = memo(
                   }
                 />
               )}
-              {!isSystem && (
+              {showCard('aufgaben') && (
                 <ProjectBoardTasksCard
                   groupId={groupId}
                   canLink={!!data?.isAdmin && !isArchived}
                   onErrorMessage={onErrorMessage}
+                  headerMenu={cardMenu('aufgaben')}
                 />
               )}
-              <ProjectKnowledgeList
-                items={fileItems}
-                onUseTemplate={handleCloneTemplate}
-                actions={shareActions}
-                onDiscuss={onDiscuss}
-                addMenu={
-                  canShare && !isSystem ? (
-                    <ProjectAddMenu
-                      {...addMenuProps}
-                      compact
-                      // Kein Anker am Kopf-Knopf hier: der Picker kommt als Dialog.
-                      onPickExisting={() => setPicker('dialog')}
-                    />
-                  ) : null
-                }
-              />
-              {!isSystem && (
+              {showCard('inhalte') && (
+                <ProjectKnowledgeList
+                  items={fileItems}
+                  onUseTemplate={handleCloneTemplate}
+                  actions={shareActions}
+                  onDiscuss={onDiscuss}
+                  headerMenu={cardMenu('inhalte')}
+                  addMenu={
+                    canShare && !isSystem ? (
+                      <ProjectAddMenu
+                        {...addMenuProps}
+                        compact
+                        // Kein Anker am Kopf-Knopf hier: der Picker kommt als Dialog.
+                        onPickExisting={() => setPicker('dialog')}
+                      />
+                    ) : null
+                  }
+                />
+              )}
+              {showCard('cloud') && (
                 <ProjectCloudSourcesCard
                   groupId={groupId}
                   isAdmin={!!data?.isAdmin}
                   archived={isArchived}
+                  headerMenu={cardMenu('cloud')}
                 />
               )}
-              {onUpdateLink && onDeleteLink && groupLinks.length > 0 && (
+              {showCard('links') && onUpdateLink && onDeleteLink && (
                 <div id="abschnitt-links" className="scroll-mt-lg">
                   <GroupLinksSection
                     links={groupLinks}
@@ -960,14 +1219,30 @@ const GroupInfoSection = memo(
                     onUpdateLink={onUpdateLink}
                     onDeleteLink={onDeleteLink}
                     isUpdatingLink={!!isUpdatingLink}
+                    headerMenu={cardMenu('links')}
                   />
                 </div>
               )}
-              {isTeam && (
+              {showCard('mitglieder') && (
                 <ProjectMembersCard
                   members={members ?? []}
-                  onShowMembers={() => setMembersDialogOpen(true)}
+                  onShowMembers={() =>
+                    canGo('mitglieder') ? goToTab('mitglieder') : setMembersDialogOpen(true)
+                  }
+                  headerMenu={cardMenu('mitglieder')}
                 />
+              )}
+              {isMember && (
+                <div className="flex items-center justify-between gap-xs px-1 text-[13.5px] text-muted-foreground">
+                  <span>{hiddenCount > 0 ? `${hiddenCount} ausgeblendet` : ''}</span>
+                  <button
+                    type="button"
+                    onClick={() => openSettings('ansicht')}
+                    className="min-h-[34px] cursor-pointer border-none bg-transparent px-0.5 font-[inherit] text-[13.5px] font-semibold text-primary-700 hover:underline dark:text-primary-300"
+                  >
+                    Seitenleiste anpassen
+                  </button>
+                </div>
               )}
             </>
           )}
@@ -1179,6 +1454,118 @@ const GroupInfoSection = memo(
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        {isMember && (
+          <ProjectSettingsDialog
+            open={settingsOpen}
+            section={settingsOpen ? (settingsParam as ProjectSettingsSection) : 'ansicht'}
+            onSection={(section) => openSettings(section)}
+            onOpenChange={(open) => !open && openSettings(null)}
+            groupId={groupId}
+            isAdmin={!!data?.isAdmin}
+            isSystem={isSystem}
+            isArchived={isArchived}
+            emailLevel={data?.membership?.email_notifications}
+            showEmail={isTeam && hasOthers}
+            startView={data?.membership?.start_view}
+            views={visibleViews}
+            hiddenCards={hiddenCards}
+            cards={availableCards}
+            collab={{
+              chats_shared_default: data?.groupInfo?.chats_shared_default !== false,
+              share_policy: data?.groupInfo?.share_policy ?? 'members',
+              share_write_default: data?.groupInfo?.share_write_default !== false,
+              austausch_enabled: austauschEnabled,
+            }}
+            general={
+              <>
+                <div className="border-t border-grey-200 py-[11px] dark:border-grey-700">
+                  <ProjectLandesverbandSelect
+                    groupId={groupId}
+                    audience={data?.groupInfo?.audience}
+                    current={data?.groupInfo?.landesverband}
+                    {...(onSuccessMessage && { onSuccessMessage })}
+                    {...(onErrorMessage && { onErrorMessage })}
+                  />
+                </div>
+                {!isSystem && (
+                  <div className="border-t border-grey-200 py-[11px] dark:border-grey-700">
+                    <ProjectRecipesExclusiveSwitch
+                      groupId={groupId}
+                      checked={data?.groupInfo?.recipes_exclusive === true}
+                      {...(onSuccessMessage && { onSuccessMessage })}
+                      {...(onErrorMessage && { onErrorMessage })}
+                    />
+                  </div>
+                )}
+                {!isSystem && (
+                  <div className="flex flex-col gap-xs border-t border-grey-200 py-[11px] dark:border-grey-700">
+                    <span className="text-[15px] font-bold">Farbe der Kachel</span>
+                    <GroupColorPicker
+                      value={data?.groupInfo?.color}
+                      disabled={updateInfo.isPending}
+                      onChange={(color) =>
+                        updateInfo.mutate(
+                          { color },
+                          {
+                            onError: (err: Error) =>
+                              onErrorMessage?.(
+                                err.message || 'Farbe konnte nicht gespeichert werden.'
+                              ),
+                          }
+                        )
+                      }
+                    />
+                  </div>
+                )}
+              </>
+            }
+            onEdit={() => {
+              openSettings(null);
+              handleStartEditingBoth();
+            }}
+            onInvite={
+              isTeam && data?.isAdmin && !isArchived
+                ? () => {
+                    openSettings(null);
+                    openInviteDialog();
+                  }
+                : null
+            }
+            onCopyLink={
+              isTeam && data?.isAdmin && !isArchived && data?.joinToken ? copyJoinLink : null
+            }
+            joinLinkCopied={joinLinkCopied}
+            onVisibility={
+              isTeam && data?.isAdmin
+                ? () => {
+                    openSettings(null);
+                    setShowVisibilityDialog(true);
+                  }
+                : null
+            }
+            isPublic={!!data?.groupInfo?.is_public}
+            onArchive={data?.isAdmin && !isSystem ? toggleArchived : null}
+            onDelete={
+              data?.isAdmin && !isSystem
+                ? () => {
+                    openSettings(null);
+                    setShowDeleteConfirm(true);
+                  }
+                : null
+            }
+            onLeave={
+              canLeave
+                ? () => {
+                    openSettings(null);
+                    setShowLeaveConfirm(true);
+                  }
+                : null
+            }
+            onSuccessMessage={onSuccessMessage}
+            onErrorMessage={onErrorMessage}
+          />
+        )}
 
         <Dialog open={membersDialogOpen} onOpenChange={setMembersDialogOpen}>
           <DialogContent className="max-w-md p-md">

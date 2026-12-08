@@ -1,12 +1,11 @@
 import {
-  type GroupColor,
   type GroupContentType,
   type GroupEmailNotifications,
   type GroupPostCreatedResponse,
   type GroupShareComment,
-  type LandesverbandId,
   type ProjectSidebarCard,
   type ProjectView,
+  type UpdateGroupInfoBody,
 } from '@gruenerator/contracts';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
@@ -161,16 +160,7 @@ export const useDeleteGroup = () => {
 export const useUpdateGroupInfo = (groupId: string) => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: {
-      name?: string;
-      description?: string | null;
-      settings?: Record<string, unknown>;
-      landesverband?: LandesverbandId | null;
-      /** „Nur Projekt-Rezepte verwenden". */
-      recipesExclusive?: boolean;
-      /** `null` clears the colour. */
-      color?: GroupColor | null;
-    }) => {
+    mutationFn: async (input: UpdateGroupInfoBody) => {
       const res = await getContractsClient().groups.updateInfo({
         params: { groupId },
         body: input,

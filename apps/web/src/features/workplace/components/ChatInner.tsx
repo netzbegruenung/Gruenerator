@@ -143,7 +143,9 @@ const ChatInnerReady: React.FC<ChatInnerProps> = ({
     if (!projectId) return;
     return () => {
       const store = useAgentStore.getState();
-      if (threadEmptyRef.current && store.pendingGroup?.id === projectId) {
+      // Eine vorgemerkte Nachricht („Zusammenfassen" in der Projekt-Übersicht)
+      // geht in diesem Projekt an /chat: die Wahl bleibt, die Thread-Anlage verbraucht sie.
+      if (threadEmptyRef.current && store.pendingGroup?.id === projectId && !store.pendingMessage) {
         store.setPendingGroup(null);
       }
     };

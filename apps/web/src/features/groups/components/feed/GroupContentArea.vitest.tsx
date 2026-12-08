@@ -2,7 +2,7 @@ import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { type GroupFeedItem } from '@gruenerator/shared/groups';
 import { screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../../../test/msw-server';
 import { axe, renderWithProviders } from '../../../../test-utils';
@@ -55,6 +55,10 @@ function render(props: Partial<React.ComponentProps<typeof GroupContentArea>> = 
       isLoading={false}
       isAdmin
       hasAustausch
+      view="austausch"
+      tabBar={<p>REITER</p>}
+      pane={<p>ÜBERSICHT</p>}
+      onOpenAustausch={() => {}}
       isSystem={false}
       currentUserId="me"
       currentUserName="Moritz"
@@ -63,7 +67,6 @@ function render(props: Partial<React.ComponentProps<typeof GroupContentArea>> = 
       actions={null}
       onUseTemplate={() => {}}
       cloningId={null}
-      overviewMain={<p>ÜBERSICHT</p>}
       sidebar={({ onDiscuss }) => (
         <div>
           <p>SEITENSPALTE</p>
@@ -81,12 +84,14 @@ function render(props: Partial<React.ComponentProps<typeof GroupContentArea>> = 
 }
 
 describe('GroupContentArea', () => {
-  it('team: one page — chats on top, Austausch below, new post behind the plus', async () => {
+  it('Austausch tab: posts in the panel, sidebar beside it, new post behind the plus', async () => {
     const { user, container } = render();
-    expect(screen.getByText('ÜBERSICHT')).toBeInTheDocument();
+    expect(screen.getByText('REITER')).toBeInTheDocument();
+    expect(screen.queryByText('ÜBERSICHT')).not.toBeInTheDocument();
     expect(screen.getByText('SEITENSPALTE')).toBeInTheDocument();
-    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Austausch' })).toBeInTheDocument();
+    expect(screen.getByRole('tabpanel')).toContainElement(
+      screen.getByRole('heading', { name: 'Austausch' })
+    );
     // Posts stand expanded; a share without a note stays in the lists (Dateien, Notebooks).
     expect(screen.getByText('Bitte lesen.')).toBeInTheDocument();
     expect(screen.queryByText('Ohne Notiz')).not.toBeInTheDocument();
@@ -111,6 +116,10 @@ describe('GroupContentArea', () => {
         isLoading={false}
         isAdmin
         hasAustausch
+        view="austausch"
+        tabBar={<p>REITER</p>}
+        pane={<p>ÜBERSICHT</p>}
+        onOpenAustausch={() => {}}
         isSystem={false}
         currentUserId="me"
         currentUserName="Moritz"
@@ -119,7 +128,6 @@ describe('GroupContentArea', () => {
         actions={null}
         onUseTemplate={() => {}}
         cloningId={null}
-        overviewMain={<p>ÜBERSICHT</p>}
         sidebar={() => <p>SEITENSPALTE</p>}
         searchSignal={1}
       />
@@ -130,10 +138,24 @@ describe('GroupContentArea', () => {
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
   });
 
-  it('“Im Austausch besprechen” brings the shared item into Austausch', async () => {
-    const { user } = render();
+  it('“Im Austausch besprechen” brings the shared item into Austausch and opens the tab', async () => {
+    const onOpenAustausch = vi.fn();
+    const { user } = render({ onOpenAustausch });
     await user.click(screen.getByRole('button', { name: 'besprechen' }));
     expect(await screen.findByText('Ohne Notiz')).toBeInTheDocument();
+    expect(onOpenAustausch).toHaveBeenCalledOnce();
+  });
+
+  it('other tabs show their pane instead of the Austausch', () => {
+    render({ view: 'uebersicht' });
+    expect(screen.getByText('ÜBERSICHT')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Austausch' })).not.toBeInTheDocument();
+  });
+
+  it('Infos tab (narrow): the sidebar moves into the panel and renders once', () => {
+    render({ view: 'infos' });
+    expect(screen.getByRole('tabpanel')).toContainElement(screen.getByText('SEITENSPALTE'));
+    expect(screen.getAllByText('SEITENSPALTE')).toHaveLength(1);
   });
 
   it('deep link ?beitrag=<shareId> shows that item, even without a note', () => {
@@ -141,7 +163,7 @@ describe('GroupContentArea', () => {
     expect(screen.getByText('Ohne Notiz')).toBeInTheDocument();
   });
 
-  it('only you in the project: no Austausch', () => {
+  it('only you in the project: no Austausch, even when asked for', () => {
     render({ hasAustausch: false });
     expect(screen.getByText('ÜBERSICHT')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Austausch' })).not.toBeInTheDocument();
