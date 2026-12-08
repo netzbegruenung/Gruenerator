@@ -88,6 +88,32 @@ const PLATZHALTER_IST_KEIN_NAME: Spec = {
 const AXE_SOURCE = `${readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')}
 ;axe.configure(${JSON.stringify(PLATZHALTER_IST_KEIN_NAME)});`;
 
+/**
+ * Waits until no finite animation or CSS transition is running (endless ones,
+ * such as spinners, are ignored), and stays quiet for two polls in a row.
+ * `color-contrast` otherwise samples an in-between frame: a button that was
+ * just enabled still fades up from `disabled:opacity-50` and measures #808080
+ * on white (#6369). A fixed wait does not cover a transition that starts late.
+ */
+async function animationenAbwarten(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => {
+      const w = window as Window & { __ruhigeMessungen?: number };
+      const laeuft = document
+        .getAnimations()
+        .some(
+          (a) =>
+            a.playState === 'running' &&
+            Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity)
+        );
+      w.__ruhigeMessungen = laeuft ? 0 : (w.__ruhigeMessungen ?? 0) + 1;
+      return w.__ruhigeMessungen >= 2;
+    },
+    undefined,
+    { polling: 100, timeout: 5000 }
+  );
+}
+
 function wcagAxe(page: Page): AxeBuilder {
   return new AxeBuilder({ page, axeSource: AXE_SOURCE }).withTags(WCAG_TAGS);
 }
@@ -1176,9 +1202,9 @@ test.describe('Barrierefreiheit: Zustände', () => {
             `${zustand.name}: der Zustand ist nicht erschienen — axe würde eine
 leere Auswahl prüfen und null Verstöße melden.`
           ).toBeVisible();
-          // Radix und Sonner blenden mit Opazität ein; währenddessen misst
-          // `color-contrast` Zwischenwerte.
-          await page.waitForTimeout(500);
+          // Radix und Sonner blenden mit Opazität ein, eben freigegebene Knöpfe
+          // ebenso; währenddessen misst `color-contrast` Zwischenwerte.
+          await animationenAbwarten(page);
 
           const { violations } = await wcagAxe(page).include(zustand.scope).analyze();
           expect(
