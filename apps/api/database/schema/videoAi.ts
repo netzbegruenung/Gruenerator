@@ -1,4 +1,9 @@
-import { type VideoAiBrief, type VideoAiStatus } from '@gruenerator/contracts';
+import {
+  type VideoAiBrief,
+  type VideoAiPostTexts,
+  type VideoAiRenderStatus,
+  type VideoAiStatus,
+} from '@gruenerator/contracts';
 import { type InferSelectModel, sql } from 'drizzle-orm';
 import {
   index,
@@ -58,3 +63,40 @@ export const videoAiProjects = pgTable(
 );
 
 export type VideoAiProjectRow = InferSelectModel<typeof videoAiProjects>;
+
+// See migrations/zz_20261209a_video_ai_renders.sql.
+export const videoAiRenders = pgTable(
+  'video_ai_renders',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    project_id: uuid('project_id')
+      .notNull()
+      .references(() => videoAiProjects.id, { onDelete: 'cascade' }),
+    user_id: uuid('user_id').notNull(),
+    version: integer('version').notNull(),
+    /** videoAiRenderStatusSchema — CHECK in the migration. */
+    status: text('status').$type<VideoAiRenderStatus>().notNull().default('queued'),
+    error: text('error'),
+    video_share_token: text('video_share_token'),
+    cover_share_token: text('cover_share_token'),
+    post_texts: jsonb('post_texts').$type<VideoAiPostTexts>(),
+    claim_at: timestamp('claim_at', { withTimezone: true }),
+    attempts: integer('attempts').notNull().default(0),
+    created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    deleted_at: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('idx_video_ai_renders_project_created')
+      .on(t.project_id, t.created_at.desc())
+      .where(sql`deleted_at IS NULL`),
+    uniqueIndex('uq_video_ai_renders_active')
+      .on(t.project_id, t.version)
+      .where(sql`deleted_at IS NULL AND status IN ('queued', 'rendering')`),
+    index('idx_video_ai_renders_pending')
+      .on(t.created_at)
+      .where(sql`deleted_at IS NULL AND status IN ('queued', 'rendering')`),
+  ]
+);
+
+export type VideoAiRenderRow = InferSelectModel<typeof videoAiRenders>;
