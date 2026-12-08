@@ -1,8 +1,6 @@
 ---
-sidebar_custom_props:
-  group: 'Bilder & Medien'
 laender: [de, at]
-sidebar_position: 12
+sidebar_position: 7
 title: Explainables
 description: 'Ein Explainable ist eine Erklärseite in einfacher Sprache mit gemalten Erklärbildern.'
 ---
@@ -20,4 +18,4 @@ Ein Erklärbild gehört zu einem Abschnitt; höchstens drei Abschnitte bekommen 
 
 ## Ansehen und teilen
 
-Deine Explainables öffnest du unter `/erklaert/…`. Zum Teilen gibt es einen eigenen Link (`/e/…`), den auch Menschen ohne Grünerator-Konto öffnen können. Ein gelöschtes Explainable landet im [Papierkorb](./papierkorb.md).
+Deine Explainables öffnest du unter `/erklaert/…`. Zum Teilen gibt es einen eigenen Link (`/e/…`), den auch Menschen ohne Grünerator-Konto öffnen können. Ein gelöschtes Explainable landet im [Papierkorb](../wissen-projekte/papierkorb.md).

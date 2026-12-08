@@ -110,7 +110,7 @@ describe('foldersForChangedFiles', () => {
       'apps/api/services/ai/providers.ts',
     ]);
 
-    expect(folders).toEqual(expect.arrayContaining(['chat', 'basics', 'readme']));
+    expect(folders).toEqual(expect.arrayContaining(['features/chat', 'basics', 'readme']));
   });
 
   it('routes an energy-coefficient change to the sustainability page', () => {
@@ -128,7 +128,9 @@ describe('foldersForChangedFiles', () => {
     // sibling is edited, so the boundary check outlives its example.
     expect(foldersForChangedFiles(['apps/api/services/aiSearchAgent.ts'])).toEqual([]);
     // …while the directory itself still matches.
-    expect(foldersForChangedFiles(['apps/api/services/ai/providers.ts'])).toContain('chat');
+    expect(foldersForChangedFiles(['apps/api/services/ai/providers.ts'])).toContain(
+      'features/chat'
+    );
   });
 
   it('matches the root manifest but not a workspace one', () => {
@@ -153,7 +155,7 @@ describe('unpublishedDocMatcher', () => {
     const isUnpublished = unpublishedDocMatcher(config);
     expect(isUnpublished('integrationen/chrome-erweiterung.md')).toBe(true);
     expect(isUnpublished('intern/korpus/analyse.md')).toBe(true);
-    expect(isUnpublished('chat/ki-chat.mdx')).toBe(false);
+    expect(isUnpublished('features/chat/ki-chat.mdx')).toBe(false);
     expect(isUnpublished('internals.md')).toBe(false);
   });
 

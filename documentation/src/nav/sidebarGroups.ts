@@ -17,7 +17,6 @@ type SidebarItemsGeneratorOption = NonNullable<Options['sidebarItemsGenerator']>
 
 export const SIDEBAR_GROUPS: Record<string, readonly string[]> = {
   basics: ['Erste Schritte', 'Hintergrund', 'KI verstehen'],
-  features: ['Arbeiten', 'Bilder & Medien', 'Wissen', 'Organisieren'],
 };
 
 type Items = Awaited<ReturnType<SidebarItemsGeneratorOption>>;

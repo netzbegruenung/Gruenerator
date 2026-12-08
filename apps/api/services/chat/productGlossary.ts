@@ -66,7 +66,7 @@ export const PRODUCT_GLOSSARY = [
     terms: /\b(ultra|panda|modellstufe\w*|modellw[äa]hler\w*|ki-modell\w*|sprachmodell\w*)\b/i,
     routes: /\b(ultra|panda|modellstufe\w*|modellw[äa]hler\w*)\b/i,
     definition: tierDefinition(),
-    docsPath: '/docs/chat/ki-modelle',
+    docsPath: '/docs/features/chat/ki-modelle',
   },
   {
     id: 'explainable',
@@ -75,7 +75,7 @@ export const PRODUCT_GLOSSARY = [
     routes: /\bexplainables?\b/i,
     definition:
       'Eine Erklärseite in einfacher Sprache mit zwei bis drei gemalten Erklärbildern. Entsteht im Chat (@explainable-erstellen) oder aus einer Antwort über „Als Explainable öffnen" im Dokument-Menü und lässt sich per Link auch mit Menschen ohne Konto teilen.',
-    docsPath: '/docs/features/explainables',
+    docsPath: '/docs/features/texte-dokumente/explainables',
   },
   {
     id: 'podcast',
@@ -84,7 +84,7 @@ export const PRODUCT_GLOSSARY = [
     routes: /\bpodcasts?\b/i,
     definition:
       'Eine Chat- oder Notebook-Antwort als Gespräch zweier KI-Stimmen (Moderation und Erklärung, zwei bis fünf Minuten), erstellt über „Als Podcast anhören" im Dokument-Menü. Das MP3 liegt danach in der Mediathek.',
-    docsPath: '/docs/features/podcasts',
+    docsPath: '/docs/features/texte-dokumente/podcasts',
   },
   {
     id: 'voice',
@@ -112,7 +112,7 @@ export const PRODUCT_GLOSSARY = [
     routes: /\b(marktplatz|agentura)\b/i,
     definition:
       'Das Schaufenster (/marktplatz) für Agents, Rezepte, Vorlagen, Sticker und Hintergründe, mit den Herkünften Offiziell, Landesverband und Öffentlich. Jede Person sieht die Angebote ihres Landes.',
-    docsPath: '/docs/features/marktplatz',
+    docsPath: '/docs/features/einrichten/marktplatz',
   },
   {
     id: 'rezepte',
@@ -176,7 +176,7 @@ export const PRODUCT_GLOSSARY = [
     routes: /\bpapierkorb\b/i,
     definition:
       'Gelöschte Inhalte liegen 30 Tage im Papierkorb (/papierkorb) und lassen sich bis dahin wiederherstellen; danach sind sie endgültig weg. Leere Chats werden sofort gelöscht.',
-    docsPath: '/docs/features/papierkorb',
+    docsPath: '/docs/features/wissen-projekte/papierkorb',
   },
   {
     id: 'konto',
@@ -203,7 +203,7 @@ export const PRODUCT_GLOSSARY = [
     routes: /\b(steckbrief\w*|infografik\w*|faktenbild\w*)\b/i,
     definition:
       'Formen im Sharepic-Creator: Steckbrief (eine Person mit „Hallo, ich bin …" und Stichworten mit handgezeichneten Pfeilen), Infografik (Punkte, Schritte oder Mengen mit kleinen gemalten Illustrationen), Faktenbild (gemaltes Foto-Motiv mit Zahl oder Diagramm).',
-    docsPath: '/docs/features/sharepics',
+    docsPath: '/docs/features/bilder-videos/sharepics',
   },
 ] as const satisfies readonly GlossaryEntry[];
 
