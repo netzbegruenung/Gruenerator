@@ -24,22 +24,21 @@
       name="description"
       content="Grünerator - Dein KI-Assistent für grüne Politik. Erstelle schnell und kostenlos Anträge, Reden, Pressemitteilungen und mehr für deine politische Arbeit."
     />
-    <meta
-      name="keywords"
-      content="Grünerator, grüne Politik, KI-Assistent, Anträge, Reden, Pressemitteilungen, politische Inhalte"
-    />
     <meta name="author" content="Moritz Wächter" />
     <link rel="apple-touch-icon" href="/logo192.png" />
     <link rel="manifest" href="/manifest.json" crossorigin="use-credentials" />
     <title>Grünerator - Grüne KI</title>
 
     <!-- Open Graph / Facebook. Generic fallback for every route without its own
-         crawler rewrite. One image serves every instance, so the tags stay
-         host-neutral here and the nginx in apps/web/Dockerfile makes og:url,
-         twitter:url and the images absolute for the requesting host — Open
-         Graph requires absolute URLs, and WhatsApp/Signal drop relative ones
-         (#5629). Pinned by src/services/ogFallbackTags.vitest.ts. -->
+         preview. One file serves every instance and every route, so the tags
+         stay host-neutral here and the nginx in apps/web/Dockerfile fills in
+         the requesting host and path: og:url, twitter:url, the canonical link
+         and the images become absolute — Open Graph requires absolute URLs,
+         and WhatsApp/Signal drop relative ones (#5629). Pinned by
+         src/services/ogFallbackTags.vitest.ts. -->
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Grünerator" />
+    <meta property="og:locale" content="de_DE" />
     <meta property="og:url" content="/" />
     <meta property="og:title" content="Grünerator" />
     <meta
@@ -47,16 +46,19 @@
       content="Erstelle schnell und kostenlos Anträge, Reden, Pressemitteilungen und mehr für deine politische Arbeit."
     />
     <meta property="og:image" content="/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Grünerator" />
 
     <!-- Twitter -->
-    <meta property="twitter:card" content="summary_large_image" />
-    <meta property="twitter:url" content="/" />
-    <meta property="twitter:title" content="Grünerator - KI-Assistent für grüne Politik" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="/" />
+    <meta name="twitter:title" content="Grünerator" />
     <meta
-      property="twitter:description"
+      name="twitter:description"
       content="Erstelle schnell und kostenlos Anträge, Reden, Pressemitteilungen und mehr für deine politische Arbeit."
     />
-    <meta property="twitter:image" content="/og-image.png" />
+    <meta name="twitter:image" content="/og-image.png" />
 
     <!-- Strukturierte Daten für Google -->
     <script type="application/ld+json">
@@ -64,7 +66,7 @@
         "@context": "https://schema.org",
         "@type": "WebApplication",
         "name": "Grünerator",
-        "url": "https://www.gruenerator.de",
+        "url": "/",
         "description": "KI-Assistent für die Erstellung grüner politischer Inhalte",
         "applicationCategory": "UtilitiesApplication",
         "operatingSystem": "Web",
@@ -74,7 +76,10 @@
         }
       }
     </script>
-    <link rel="canonical" href="https://www.gruenerator.de" />
+    <!-- Self-referencing: nginx turns "/" into the requested host and path.
+         vite-ignore keeps the build from reading "/" as an asset to bundle
+         (it fails with EISDIR); Vite strips the attribute from its output. -->
+    <link rel="canonical" href="/" vite-ignore />
 
     <!-- Pre-paint theme application: prevents flash of wrong theme. Must mirror
          the resolution used by src/components/hooks/useDarkMode.ts -->
