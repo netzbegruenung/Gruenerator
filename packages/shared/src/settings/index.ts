@@ -21,6 +21,7 @@ export {
   DEFAULT_TTS_VOICE_ID,
   TTS_VOICES,
   TTS_VOICE_AGE_LABEL,
+  TTS_VOICE_SAMPLE_TEXT,
   ttsVoiceLabel,
   ttsVoiceSampleUrl,
   type TtsVoice,
