@@ -1065,7 +1065,7 @@ export async function setupRoutes(app: Application): Promise<void> {
   mountBriefingContractRouter(app);
   // Grünerator Friends (experimental): instance admins only while
   // FRIENDS_ADMIN_ONLY holds. `run` is one model call, the mutation limiter
-  // plus the per-day ledger bound it.
+  // plus the per-day ledger bound it (`force` skips the ledger, admins only).
   app.use(
     '/api/friends',
     requireAuth,
