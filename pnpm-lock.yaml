@@ -397,8 +397,8 @@ importers:
         specifier: ^3.18.2
         version: 3.18.2(supports-color@11.0.0)
       '@crawlee/playwright':
-        specifier: ^3.18.2
-        version: 3.18.2(playwright@1.65.2)(supports-color@11.0.0)
+        specifier: ^4.0.0
+        version: 4.0.0(playwright@1.65.2)(supports-color@11.0.0)
       '@ffprobe-installer/ffprobe':
         specifier: ^2.1.2
         version: 2.1.2
@@ -837,10 +837,10 @@ importers:
         version: link:../../packages/voice
       '@livekit/react-native':
         specifier: ^3.2.0
-        version: 3.2.0(@livekit/react-native-webrtc@150.2.0(react-native@0.88.0(@babel/core@7.29.13(supports-color@11.0.0))(@react-native/metro-config@0.84.1(@babel/core@7.29.13(supports-color@11.0.0))(supports-color@11.0.0))(@types/react@19.3.0)(react@19.3.0)(supports-color@11.0.0))(supports-color@11.0.0))(livekit-client@2.26.2(@types/dom-mediacapture-record@1.0.22))(react-dom@19.3.0(react@19.3.0))(react-native@0.88.0(@babel/core@7.29.13(supports-color@11.0.0))(@react-native/metro-config@0.84.1(@babel/core@7.29.13(supports-color@11.0.0))(supports-color@11.0.0))(@types/react@19.3.0)(react@19.3.0)(supports-color@11.0.0))(react@19.3.0)(tslib@2.8.1)
+        version: 3.2.0(@livekit/react-native-webrtc@150.2.0(react-native@0.88.0(@babel/core@7.29.13(supports-color@11.0.0))(@react-native/metro-config@0.84.1(@babel/core@7.29.13(supports-color@11.0.0))(supports-color@11.0.0))(@types/react@19.3.0)(react@19.3.0)(supports-color@11.0.0))(supports-color@11.0.0))(livekit-client@2.26.2(@types/dom-mediacapture-record@1.0.22))(react-dom@19.3.0(react@19.3.0))(react-native@0.88.0(@babel/core@7.29.13(supports-color@11.0.0))(@react-native/metro-config@0.84.1(@babel/core@7.29.13(supports-color@11.0.0))(supports-color@11.0.0))(@types/react@19.3.0)(react@19.3.0)(supports-color@11.0.0))(react@19.3.0)(tslib@2.9.1)
       '@livekit/react-native-expo-plugin':
         specifier: ^1.2.0
-        version: 1.2.0(a42f976f6c63f8ababa8125e98dc7797)
+        version: 1.2.0(27f89a70a34675bdb4a4d3e5359a3c19)
       '@livekit/react-native-webrtc':
         specifier: ^150.2.0
         version: 150.2.0(react-native@0.88.0(@babel/core@7.29.13(supports-color@11.0.0))(@react-native/metro-config@0.84.1(@babel/core@7.29.13(supports-color@11.0.0))(supports-color@11.0.0))(@types/react@19.3.0)(react@19.3.0)(supports-color@11.0.0))(supports-color@11.0.0)
@@ -2978,11 +2978,23 @@ packages:
   '@apify/consts@2.58.1':
     resolution: {integrity: sha512-pKnoPincN2eqiSANmX2u19FihJATX3f1ucMhxss7t2epUmB/UhSjGM7G4immjC7Q/CXrNmbETBbOGmR0/EH4/Q==}
 
+  '@apify/consts@3.3.1':
+    resolution: {integrity: sha512-JZ7brwhtV7P197Z1y522oDeKe0/RBlKiYxTfSI8wiY8RvCYFj3tK63EsMQQAkQpGCq7wUZwGCx+zk0EBVJ6fXA==}
+    engines: {node: '>=22'}
+
   '@apify/datastructures@2.0.6':
     resolution: {integrity: sha512-hI/Q5cCjXXI/g4OPwX+/xuk+JsOtXRhKNXl2wnq/nKmdrji3nYCc9vGsAEc1iXVbs16xQMZy5uRhoY3XTABovA==}
 
+  '@apify/datastructures@3.0.1':
+    resolution: {integrity: sha512-ZrKNzcysQZZjvcSRrykzfnUxfw+RIH5hZ40qnI1+yK9eOX1hYedfC3WPa9e1N/LQk7bcSeADi8OlNjLMH6ElFA==}
+    engines: {node: '>=22'}
+
   '@apify/log@2.5.54':
     resolution: {integrity: sha512-EZRHrKCWnet0+6WaTx14Mpjxrn/PRudmRk6/N1dCTz+jtHN+Pbdvw5FFtIrCUngPhm4+bdI+kKVYUBmvTwrjvg==}
+
+  '@apify/log@3.1.3':
+    resolution: {integrity: sha512-erDOPYA8kZL4PfTMs9m5HAiQCyRNKFNHed5Mn/ZCAhEbZPuENEfMHqYnvN+vKY650WB6HcDxpKB77sVeEf31iw==}
+    engines: {node: '>=22'}
 
   '@apify/ps-tree@1.2.0':
     resolution: {integrity: sha512-VHIswI7rD/R4bToeIDuJ9WJXt+qr5SdhfoZ9RzdjmCs9mgy7l0P4RugQEUCcU+WB4sfImbd4CKwzXcn0uYx1yw==}
@@ -2995,8 +3007,20 @@ packages:
   '@apify/timeout@0.4.14':
     resolution: {integrity: sha512-Wn3Y49JfbwwlNSzOlQ9PIux3DeMKHhkQSEppaoPGxoZFq1YZQWx+Td9BCWNXyYmM2K+WUa1iHQtNPgqewbNYGw==}
 
+  '@apify/timeout@1.1.0':
+    resolution: {integrity: sha512-IM6gh7Q+2mH1kQnx0Jr0OmD+XajTktRcZDImPuFQtOmOobBWr52l64/RpVzHv5qdvwfA7AolbRvRs5IJ/KXSVw==}
+    engines: {node: '>=22'}
+
   '@apify/utilities@2.35.11':
     resolution: {integrity: sha512-od9Axa/+OSZB5JO8aljAnN7lS8vDb5KqUEAkUiZZh95K5xIrC0GzN45DNcK8oItnJ3QT/oqtHdaa22TipinDvQ==}
+
+  '@apify/utilities@3.2.4':
+    resolution: {integrity: sha512-yR0+2CADtLJNVKlAUnybStEjaCWjyZAicJcnrurJMPfExyZPcAF+P83qTMfJj4ultEYGA5UfC2CPKRRZk2fjsA==}
+    engines: {node: '>=22'}
+
+  '@apify/validations@1.1.4':
+    resolution: {integrity: sha512-hEoKbwaLEt0tu7P//EHUDefvFu3Mt49frziEF5NnaSb5NdvDAQmeNgdWRJv2L+kP0GL/ryN0NWFWUCKlu9a+pQ==}
+    engines: {node: '>=22'}
 
   '@assistant-ui/core@0.3.38':
     resolution: {integrity: sha512-dSeiVJVWna8A6hHSRBJdlF9Zl4f9N1OQDmDQ/CHjpjH8Q2GFsaGU7GlQGzTKBH0FvxyCJqf+G9+j1+BVq9qZhA==}
@@ -4170,9 +4194,13 @@ packages:
     resolution: {integrity: sha512-X5brWvycU8LfUPHwG/XF6egvZoQEynVG9v46TUOY8Q+qgCP0tZn7WYEefH35J7s8NQymssWa7FSsCwpZdFP4Iw==}
     engines: {node: '>=16.0.0'}
 
-  '@crawlee/browser-pool@3.18.2':
-    resolution: {integrity: sha512-697ONYg1nEih96aCxm3tnSGT4/gV9cCi6Dz6/DM+DXao/+i/jE8mAEAT5S2PGqhErMp4hVT9evUB6p8qqhf4kA==}
-    engines: {node: '>=16.0.0'}
+  '@crawlee/basic@4.0.0':
+    resolution: {integrity: sha512-15C0a8rdWxybY9Q913z+9p7jyYESGdsRPSrcYJEp18jFPBVk08eFJcL8G3p91Vq4SG/Up/Cw2Tbo2fkw2AC2TA==}
+    engines: {node: '>=22.15.0'}
+
+  '@crawlee/browser-pool@4.0.0':
+    resolution: {integrity: sha512-sKT9qck90+oQKMHAECMrKT3FnXxFdtzRsiU/nDZm5hK1r+2imuYTdlTFa/RN3iazlhJVvn5gTvStjZQwAsEp2A==}
+    engines: {node: '>=22.15.0'}
     peerDependencies:
       playwright: '*'
       puppeteer: '*'
@@ -4182,9 +4210,9 @@ packages:
       puppeteer:
         optional: true
 
-  '@crawlee/browser@3.18.2':
-    resolution: {integrity: sha512-9sJi6NhUqWGe9gNO7PBHAk8LjZEb5Mb0FE+IE/UA+hFoaFbgrEzQB4TNyzVtWon35JWnc1yOlA9ot8uHkfnzaQ==}
-    engines: {node: '>=16.0.0'}
+  '@crawlee/browser@4.0.0':
+    resolution: {integrity: sha512-THgd066oUnqLME1TksdsaxeUazFtNOdwTLD5EHKYzlVRPKoPmn9Tq1zTn9bx1ARIl+hMVGfH890BfmvoHxnIww==}
+    engines: {node: '>=22.15.0'}
     peerDependencies:
       playwright: '*'
       puppeteer: '*'
@@ -4198,27 +4226,104 @@ packages:
     resolution: {integrity: sha512-0O6mySET1l4Fk0Io2qdah0DjFM6wgq4IRt4GvWfu0G4w4mwCAn5YFXe4RvAtufCKzQewRuiHZBjnnLBbfnAPww==}
     engines: {node: '>=16.0.0'}
 
+  '@crawlee/cheerio@4.0.0':
+    resolution: {integrity: sha512-gBpBi1f8pJUgg6vndL6WgdC7LKjb6jf8T8gXQJ5//gPGxPL/j9DvqPDB+0iM8Au/PuTTrCg8SXcq+bJDKAJpeg==}
+    engines: {node: '>=22.15.0'}
+
   '@crawlee/core@3.18.2':
     resolution: {integrity: sha512-206jLh346ArZxnLrKHS8cqRF3/tbNw/qcIUppPrY1fyesb3iTQvD6+WKnP4ehHizyJxCWzPSZpgqm9k8y1e97Q==}
     engines: {node: '>=16.0.0'}
+
+  '@crawlee/core@4.0.0':
+    resolution: {integrity: sha512-HsaaOSK54zjulblNYF2QQJAI68DHVT1mR99/BLbo30pkPh0Eg9ciowYq/+vwHeqecCV7H596wielh6mnt+CRdw==}
+    engines: {node: '>=22.15.0'}
+
+  '@crawlee/fs-storage-native-darwin-arm64@0.2.2':
+    resolution: {integrity: sha512-8R9fm6iyUVSxPdRA/m7XTgDawm6bjZIaDzmLmtQPwEIDTE97z6mk2MOyrlT53rr7B5aObN/nYJeCDENIGfcH1g==}
+    engines: {node: '>= 20'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@crawlee/fs-storage-native-darwin-x64@0.2.2':
+    resolution: {integrity: sha512-ETYUt8T9cNEpq4qfaDdIGlWrdXiDgYL7BzGkNRTYb+NCc3mN3SvY6kEKLSrezn8S6Hwmgud5tfPPe4HjlcxRoQ==}
+    engines: {node: '>= 20'}
+    cpu: [x64]
+    os: [darwin]
+
+  '@crawlee/fs-storage-native-linux-arm64-gnu@0.2.2':
+    resolution: {integrity: sha512-rRyd22FOwlvuh+YVwwazlvxWRX2eUh8v2Wpp2So5oZjCEbfoY4Wp4R2Lbd8kjsMYWPBC9MIwv1RkiICpxVfqCA==}
+    engines: {node: '>= 20'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@crawlee/fs-storage-native-linux-arm64-musl@0.2.2':
+    resolution: {integrity: sha512-B0436STNN9aLMdlEeqEsfysarhcggQ0dS6p/9iffLUnqFC2OWGcXxHOVl+2pH597tPVyv0gsVfAC8BxJ5a1c4Q==}
+    engines: {node: '>= 20'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@crawlee/fs-storage-native-linux-x64-gnu@0.2.2':
+    resolution: {integrity: sha512-OXB+0qlAzcZCbdncZ1koITkHotrzYCwm8r7p4jhcv9MUbhtx7h7EUJ/90aMARRvX0T00HxWyCzvGTiJQxNUidA==}
+    engines: {node: '>= 20'}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@crawlee/fs-storage-native-linux-x64-musl@0.2.2':
+    resolution: {integrity: sha512-uF92wHy7IExtblv3Jsi55z+05qtqnigucXtnsXmol0i1JFjwLGxiDCJC9cskZVph8bHVGyLQFitIlI4w5U1sUQ==}
+    engines: {node: '>= 20'}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@crawlee/fs-storage-native-win32-arm64-msvc@0.2.2':
+    resolution: {integrity: sha512-SKx5GIZJ1jPfnOmJCsHHwMwrBM+ZQUB+c1xcw+YijcD4un06MxuKRYS79nFSM2SvLzvMROBhsN+3LoIXOZjNow==}
+    engines: {node: '>= 20'}
+    cpu: [arm64]
+    os: [win32]
+
+  '@crawlee/fs-storage-native-win32-x64-msvc@0.2.2':
+    resolution: {integrity: sha512-d7oDXVLAnmpmDhQ9mkN/iTJTg+XJ60mwLyANxzPtyGqiapxWPT0Y2Yw7N+dUloSUFyuWDVl1R4A45eORuwVCYg==}
+    engines: {node: '>= 20'}
+    cpu: [x64]
+    os: [win32]
+
+  '@crawlee/fs-storage-native@0.2.2':
+    resolution: {integrity: sha512-WGKNyPoRq1LKqndeJ9LdEWigGNm9Z+3U8jJaSlEVgPq8CkmcqHANXxpZXkgGXl9jfEiWzFlJmWm4JUMqT/TxfA==}
+    engines: {node: '>= 20'}
+
+  '@crawlee/fs-storage@4.0.0':
+    resolution: {integrity: sha512-+t2Ccs0JhFctFZWs3bmpUoACdJWuzKxSy/tAoyqtGQ77gc5hq/Q5+G7wD3lovLe6FfmM4QZS0Qk1keUVldhlIg==}
+    engines: {node: '>=22.15.0'}
+
+  '@crawlee/http-client@4.0.0':
+    resolution: {integrity: sha512-IOOgvGQXQK9tnxATP+1PYxdJFPgNUkPqWbtaIEAV432y/y5ZkkMiw7hDZacIv2hpuC1Vpsl4fuMYh8ni+StbSA==}
+    engines: {node: '>=22.15.0'}
 
   '@crawlee/http@3.18.2':
     resolution: {integrity: sha512-gWk3NzZ4oDOeMZ1fWjbCbTtgqVe2eaVPxGMUetLaJ3IISeOM7Idxc92ihdr4nNzt0OeYIz46t/tbxk6hRoThxw==}
     engines: {node: '>=16.0.0'}
 
+  '@crawlee/http@4.0.0':
+    resolution: {integrity: sha512-7OiHL8MTxD2iisFSUpct9MGO1WQ+8solkeA5mGtapxAW3fcLGuYysVEqL6LQ7bUwtH9LctraKVUcqyVqOj1H4Q==}
+    engines: {node: '>=22.15.0'}
+
+  '@crawlee/impit-client@4.0.0':
+    resolution: {integrity: sha512-zjYd8182VGGVb6Dtv2iwhdq8KaavO6bImxeDWmoMU+B8w5lkFTbw5tjIwyXuZ31zQ6bpu9NwPR1FKaxP15RfOw==}
+    engines: {node: '>=22.15.0'}
+
   '@crawlee/memory-storage@3.18.2':
     resolution: {integrity: sha512-zyMmMa+g5oMXDkbpIh3WZGm5FJ1Eu/5hu65469+OHOosWn22RxyMEudBzJV9DJOhSMmqLNalhQKqntbylW49/A==}
     engines: {node: '>= 16'}
 
-  '@crawlee/playwright@3.18.2':
-    resolution: {integrity: sha512-n7Dg+TxDN9K5xZFuRc5+DphGTynEyHDDzB05BZsrvxvol6I4kz7Z/stFATObBRK8sJ5izAJC8Hwhw0F2T5IiGg==}
-    engines: {node: '>=16.0.0'}
+  '@crawlee/playwright@4.0.0':
+    resolution: {integrity: sha512-otntGhgvdc+ypUjnY/VdbY3xTMEIR5QaGBK/eOIVSjQw7sFGRblwFLfj1rdhER4tZqxss6zhBF6Yi8+xvIfj8g==}
+    engines: {node: '>=22.15.0'}
     peerDependencies:
-      idcac-playwright: ^0.2.0
       playwright: '*'
     peerDependenciesMeta:
-      idcac-playwright:
-        optional: true
       playwright:
         optional: true
 
@@ -4226,9 +4331,17 @@ packages:
     resolution: {integrity: sha512-I1W/ozmusw6YaiGfhZicJA+er4McKN2RjhgnD8XJLc3BslUHXHJAGD1TZpzthhungpHPRTNtfYqm0zjvnC5PRg==}
     engines: {node: '>=16.0.0'}
 
+  '@crawlee/types@4.0.0':
+    resolution: {integrity: sha512-R/av8Fv9CuYmrLU2hNmVj3MSkZ+xXVVzEsgSPGBzjprytvk1Cuw6hL34AuKMlh8BnhxhaFXQRvwPI3+bQ/zu2A==}
+    engines: {node: '>=22.15.0'}
+
   '@crawlee/utils@3.18.2':
     resolution: {integrity: sha512-zG5Z6yXHji12h2EEbFTncRnqOLwBbMJLtviDGLCBt0lV6Jq8FrFS7CRGElMC2SZBonh+9xelWLILwNiBikSh+A==}
     engines: {node: '>=16.0.0'}
+
+  '@crawlee/utils@4.0.0':
+    resolution: {integrity: sha512-MxTpwtEYOj9mi2idqLwdHHCtIZRa4MD5Diuz5Uk9keQJt3qB51uhv9CNXGmmGByWQKuD8t13yu6IagkrUdEAGA==}
+    engines: {node: '>=22.15.0'}
 
   '@csstools/cascade-layer-name-parser@2.0.5':
     resolution: {integrity: sha512-p1ko5eHgV+MgXFVa4STPKpvPxr6ReS8oS2jzTukjR74i5zJNyWO1ZM1m8YKBXnzDKWfBN1ztLYlHxbVemDD88A==}
@@ -12288,6 +12401,10 @@ packages:
     resolution: {integrity: sha512-mj7UPXE0jaqaOsukNZRUEfEi2AcL7C/vwmwcHV0O97eO1E1pxBZuyjlZrx5seTaNBg1U6+o35wpa35Qfcc+7ag==}
     engines: {node: '>=18'}
 
+  content-type@3.1.1:
+    resolution: {integrity: sha512-GW4qUsfFo59d0HbUibDlWv5wPz+vAAcaTWbKIuKCf0JkC7wWkSyf8f13IpXn5JkeMlB2P8iTSSIjwXljorg2vA==}
+    engines: {node: '>=22'}
+
   conventional-changelog-angular@9.4.0:
     resolution: {integrity: sha512-HdxRxuS8bBXVIuo4V82gvSwAXT0vYQUizrjs/izmPg5JdDstr8v8I5hduGL3iQbG+o310dUDxC4+LetuS5hu9w==}
     engines: {node: '>=22'}
@@ -12550,6 +12667,9 @@ packages:
 
   csv-stringify@6.8.3:
     resolution: {integrity: sha512-gIeSCvq5F4VtXV3naV3VAewLhBkiZBz+PPhTOA8H3Y8h/ELa+R1ml0GZck/4/Nzo9ep2lvOluilJ6MJlbZsKMA==}
+
+  csv-stringify@6.9.0:
+    resolution: {integrity: sha512-6b3e29CILFfSQ2nDRuZMRROzQOpPuJ+s8zPB5H7eK5ncXBbFOyVuRLU5Sx/zAUmVri3Ly49GyC8NEme4SVSAbA==}
 
   culori@4.0.2:
     resolution: {integrity: sha512-1+BhOB8ahCn4O0cep0Sh2l9KCOfOdY+BXJnKMHFFzDEouSr/el18QwXEMRlOj9UY5nCeA8UN3a/82rUWRBeyBw==}
@@ -13926,13 +14046,13 @@ packages:
     resolution: {integrity: sha512-JGG8pvDi2C+JxidYdIwQDyS/CgcrIdh18cvgxcBge3wSHRQOrooMD3GlFBcmMJAN9M42SAZjDp5zv1dglJjwww==}
     engines: {node: '>=20'}
 
-  fingerprint-generator@2.1.88:
-    resolution: {integrity: sha512-rwYKE/UZTAnfu3DoBgFH+otrRewvkscG8TkiDY8xw7QBga0evHoL7H70HrtP/CBqjspVrfqE7ZYt7qDM3dYk+g==}
-    engines: {node: '>=16.0.0'}
+  fingerprint-generator@3.0.0:
+    resolution: {integrity: sha512-Rr+QPr6FKi+d4ibhBJG4Gz2FtbOBzcDSLXUqmPDGexKRPsqY1i4Q3KkJrmrJRHwnwWsNC/ZCwVlYnRydNneHcQ==}
+    engines: {node: '>=22.13.0'}
 
-  fingerprint-injector@2.1.88:
-    resolution: {integrity: sha512-npQr/Nc00x3XfbT9TE6RqPLIaYbun63rCL8isGqZVp0mlWw2mAr0J81WsIW3ENZB2w/dkCA9QewA0ufoYMB0Qw==}
-    engines: {node: '>=16.0.0'}
+  fingerprint-injector@3.0.0:
+    resolution: {integrity: sha512-Gu9y0DR5tO+ZrdQawKtDVEf3EPc9L5HwlYgzq4NbYi5Y2HC2BJlD2qjN9WoZGbVTuDbWzXzfhOmdb+MmSt8HMg==}
+    engines: {node: '>=22.13.0'}
     peerDependencies:
       playwright: ^1.22.2
       puppeteer: '>= 9.x'
@@ -14100,6 +14220,10 @@ packages:
 
   generative-bayesian-network@2.1.88:
     resolution: {integrity: sha512-kxbW6CCsiEAVdBYPont/6ZVOa47Pyfv5ldYFIvj8wmOx9uQOZ4c8wdR0jEf2pE6DeVuIAfmolm+91bYne6/3uA==}
+
+  generative-bayesian-network@3.0.0:
+    resolution: {integrity: sha512-oUbB0jDA1RFQs33Ya26EdNN46WKGkOXbA6RkmhdpuWJT+6HPVRwEkknpYmPhkGWJy/CRVxfLzQv2+c7KSMIkfw==}
+    engines: {node: '>=22.13.0'}
 
   generator-function@2.0.1:
     resolution: {integrity: sha512-SFdFmIJi+ybC0vjlHN0ZGVGHc3lgE0DxPAT0djjVg+kjOnSqclqmj0KQ7ykTOLP6YxoqOvuAODGdcHJn+43q3g==}
@@ -14377,6 +14501,10 @@ packages:
     resolution: {integrity: sha512-12GkTL1CDaPTQ6gkd8TPwxNtn7t3wSExnWU9qgWfEDh8IqpD1NAVcvzfHphIzULez8WP2DK9YQsDegajjDdTKQ==}
     engines: {node: '>=16.0.0'}
 
+  header-generator@3.0.0:
+    resolution: {integrity: sha512-+mON8AOY0WDsyhGEMhqAJKZJ3n9c6g80igIvKl47yBRmbt396PebZfOWGVnq1iL1/MWQROHbsDyvNSuFTXzxmQ==}
+    engines: {node: '>=22.13.0'}
+
   headers-polyfill@5.0.1:
     resolution: {integrity: sha512-1TJ6Fih/b8h5TIcv+1+Hw0PDQWJTKDKzFZzcKOiW1wJza3XoAQlkCuXLbymPYB8+ZQyw8mHvdw560e8zVFIWyA==}
 
@@ -14606,6 +14734,62 @@ packages:
 
   immutable@5.1.9:
     resolution: {integrity: sha512-m8nVez3rwrgmWxtLMt1ZYXB2Lv7OKYn/disyxAlSDYAlKSlFoPPfIAmAM/M5xqL4m4C/wAPw7S2/CNaUii1Hxg==}
+
+  impit-darwin-arm64@0.14.9:
+    resolution: {integrity: sha512-jUFN+S3X9OzQgcVMHjrhCAizJtNwP1MbYUe2+Y48HFpwVlc4mW+9jBu0xMR68vQJg7l0cpeVC4pJTAtsw3laPQ==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [darwin]
+
+  impit-darwin-x64@0.14.9:
+    resolution: {integrity: sha512-Qxj0jQl0DZWU0nkR+IDLf0kltJqvcvtCaqKiL6ZhKouGdbFHKZHjzBwL+jAQSjiIF8x7O3DKKNf3VyLraN78bQ==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [darwin]
+
+  impit-linux-arm64-gnu@0.14.9:
+    resolution: {integrity: sha512-rcjpzOuweA+3FJsHAawM/driBtCyuxgyGIbO5zJ1KH62Qqnk9Z+B5UrBBJqsLdgpTrZ6ueZ2SuBsWB8iMXw84w==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  impit-linux-arm64-musl@0.14.9:
+    resolution: {integrity: sha512-EdQDSuyM28USb6WDH16k/UMQbBQI/MkEB5QcJ6YKaC7SemwMIZZBNpAE+fnEV6uPEcZl5ZmAL4cC1sb0Dy+Rcg==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  impit-linux-x64-gnu@0.14.9:
+    resolution: {integrity: sha512-G8yPPToii/Clbl9cJ8EtSZ/iXBV9O9SDbT+Cn9L1etLle8T+47vq45iZ++M8t8AXnzmP0S+Vmojd3y8Co+IrEQ==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  impit-linux-x64-musl@0.14.9:
+    resolution: {integrity: sha512-Uk3OF+Up2WFk1E2xupkXNVyYrK1E/XwDD1RNX40kQuOTOiFKVb0yT+R5okNmRzQEYvY6q4vO3Xyoy92Tc71sAg==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  impit-win32-arm64-msvc@0.14.9:
+    resolution: {integrity: sha512-revggTn2zIGPv61XIM9Qc7NHDtU8R2I7E0YsbjUhb8J4kACTezpN+326BxoOud7in9WgKQheB2tBw3d4w6KYhg==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [win32]
+
+  impit-win32-x64-msvc@0.14.9:
+    resolution: {integrity: sha512-Ob1My2vzT64i1/1GlIp7cIXQ74ia8x3z56IYPmq6B2ltnBmSqjFh9lcOliSi7SWvhXlpaB5uKz6DphKj27nQ4Q==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [win32]
+
+  impit@0.14.9:
+    resolution: {integrity: sha512-vXnHi+8Tih1amM0GS3gu+tJS/H9U179OgKxSJEybK+pYB8T3pJGHstp1OWtFcM5qc/vGzClH4npVs1NkIsF98w==}
+    engines: {node: '>= 20'}
 
   import-fresh@3.3.1:
     resolution: {integrity: sha512-TR3KfrTZTYLPB6jUjfx6MF9WcWrHL9su5TObK4ZkYgBdWKPOFoSoQIdEuTuR82pmtxH2spWG9h6etwfr1pLBqQ==}
@@ -15227,8 +15411,8 @@ packages:
       react:
         optional: true
 
-  jquery@3.7.1:
-    resolution: {integrity: sha512-m4avr8yL8kmFN8psrbFFFmB/If14iN5o9nw/NgnnM+kybDJpRsAynV2BsfpTYrTRysYUdADVD7CkUUizgkpLfg==}
+  jquery@3.8.0:
+    resolution: {integrity: sha512-AOYt0viqPysMUTq45O8gF9DuOnBT3Il/8WtM/TT8z/2QeGsZ70ImwSJtNFxznn2R71v8yIgaEunOGo82OY/f0g==}
 
   js-base64@3.9.3:
     resolution: {integrity: sha512-uwYQp+VJ38FVvtim6qNbit6e9uT6dwWQ4Y1+H9TxhW5hcHjpHwoxlR0nMpqUmIFOmu4VqMxwdJA88gIVuZJQ/g==}
@@ -16270,6 +16454,9 @@ packages:
   ml-matrix@6.15.0:
     resolution: {integrity: sha512-wFa1v6KP8bKp+fj0nYmRs1Pb5K4zRkXGKsOvLinvILENFIADncm4XlOI+S1M7yuACMGfI6cfk0IifDgd4j5xmw==}
 
+  ml-matrix@6.15.1:
+    resolution: {integrity: sha512-DUVxsB+hsXhha9FTp6kQiy6UopxW9F7IXsbWhYVTHRfKdb0UimLYUDYqLQ1WwGPERnp8T5Usbwb47xxkAzSfOg==}
+
   modern-screenshot@4.7.0:
     resolution: {integrity: sha512-9YxN+ddPSMMlhylOv25VHzXrl9u67QRxoh7+SEewGtgUw7t6hHTrjptSDJUSne9oG4Xk/h2cwG15nIt4Hc9ujg==}
 
@@ -16677,6 +16864,10 @@ packages:
   p-limit@4.0.0:
     resolution: {integrity: sha512-5b0R4txpzjPWVw/cXXUResoD4hb6U/x9BH08L7nw+GN1sezDzPdxeRvpc9c433fZhBan/wusjbCsqwqm4EIBIQ==}
     engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
+
+  p-limit@6.2.0:
+    resolution: {integrity: sha512-kuUqqHNUqoIWp/c467RI4X6mmyuojY5jGutNU0wVTmEOOfcuwLqyMVoAi9MKi2Ak+5i9+nhmrK4ufZE8069kHA==}
+    engines: {node: '>=18'}
 
   p-locate@4.1.0:
     resolution: {integrity: sha512-R79ZZ/0wAxKGu3oYMlz8jy/kbhsNrS7SKZ7PxEHBgJ5+F2mtFW2fK2cOtBh1cHYkQsbzFV7I+EoRKe6Yt0oK7A==}
@@ -17607,6 +17798,10 @@ packages:
   quick-lru@7.3.0:
     resolution: {integrity: sha512-k9lSsjl36EJdK7I06v7APZCbyGT2vMTsYSRX1Q2nbYmnkBqgUhRkAuzH08Ciotteu/PLJmIF2+tti7o3C/ts2g==}
     engines: {node: '>=18'}
+
+  quick-lru@8.0.0:
+    resolution: {integrity: sha512-wuV1TowawrTfnwGvYbjYE1vwKAO0yO0rcEgHz0y9/Lz+v79WqQtRLLpLYYCZJY/tacCb9zVDMDJCJ04DKVZgfg==}
+    engines: {node: '>=22'}
 
   radix-ui@1.8.2:
     resolution: {integrity: sha512-LUQfT8ubFTtMfTvV5kJpu2NkBuGdL9nEU2pnUILJvuCWMCreL9b614dvQk7K22mqnMSF3EXwHX7gF/uA73ERmw==}
@@ -18887,6 +19082,9 @@ packages:
   stream-chain@4.2.6:
     resolution: {integrity: sha512-1zeJ8CrtJfmiba26ui8jXkq/xLRFvhzkdH02D5QLO9Cnovgeb28IJxg88DdraWnjnkbOol/++uIAybJbJhk7ig==}
 
+  stream-chain@4.4.2:
+    resolution: {integrity: sha512-6WQtf7XW70N8/IXV4DfpTswi0VHTahsB0nO5UlLGp5HarJN+Q7VHT5HvBMlH9x0x77e+kJFnQkhkCdvFkwv2Vw==}
+
   stream-combiner@0.0.4:
     resolution: {integrity: sha512-rT00SPnTVyRsaSz5zgSPma/aHSOic5U1prhYdRy5HS2kTZviFpmDgzilbtsJsxiroqACmayynDN/9VzIbX5DOw==}
 
@@ -18895,6 +19093,9 @@ packages:
 
   stream-json@3.7.0:
     resolution: {integrity: sha512-rCSBdcBP/bPk6T8QFcxAj1MSzAuc5i49cYW6IE7sYObNEPccBJIUiL6fU9c9BWt40aJK0siVynLX7lWaW8alXw==}
+
+  stream-json@3.9.0:
+    resolution: {integrity: sha512-kL2w6owYCdzCRApK9/9HI7Vgrd+0iWE5tTGc8P/AS2AdPoHcFTQwUek66sbMpfaX73lgHvDN+u1AoRC/dzB1Hw==}
 
   streamdown@2.8.1:
     resolution: {integrity: sha512-upkaPZx6gZpQcZWKQdDU/AJxqlMNWykDCwZqr0H8iGk2u/qGgwZoZxAIrSKz/E2wYW2+6XxiTkv+kRPDn7AoHw==}
@@ -19251,8 +19452,15 @@ packages:
   tldts-core@7.4.12:
     resolution: {integrity: sha512-nYNzS2WRf4QJmjzFFgAxLOBjyBxAGRbCy9PVBPaglcYyYajh40VBn+v5Ngr96ZMc7oM0+aCJdtQnNejvdBnXMQ==}
 
+  tldts-core@7.6.4:
+    resolution: {integrity: sha512-QywQ9lgQyZMuc3NVlqmuxHOhlwirSdvgD/vDLvX8dZYcYgy1cdri5rY/TXDHcF4J3VBSdJLcJNIJI6zGJ7jE+w==}
+
   tldts@7.4.12:
     resolution: {integrity: sha512-WylhSDKVeYnWXL3a+vKTaOxjnOeEGw938hImY8zoRWJjRRK/Jp1K+IihBzIONpUmW4e3WmXT6q5FW6vlESVZCA==}
+    hasBin: true
+
+  tldts@7.6.4:
+    resolution: {integrity: sha512-wp+ZdvQyov404xynNcjbXoJyeGM28W/aCwMmry/rJ+Y0SsObukJYkWwuxWGbNpIjeqMaEbNUtXPNtPPfI5cTFA==}
     hasBin: true
 
   tmp@0.2.7:
@@ -19345,6 +19553,9 @@ packages:
   tslib@2.8.1:
     resolution: {integrity: sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w==}
 
+  tslib@2.9.1:
+    resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
+
   tsx@4.23.15:
     resolution: {integrity: sha512-Yiex1Ovn8z2xPpOWckIiysV1SSyRMY9BkLF++q0yKiDxCqRhosKfMg3janKkiLBwZ5c/YryloKwGZcrEmtwxKw==}
     engines: {node: '>=18.0.0'}
@@ -19407,6 +19618,10 @@ packages:
   type-fest@5.9.0:
     resolution: {integrity: sha512-yANm3Jr3GiJ1qgJlxGAVxTOIcEOk1rhQHamlXtnrCK7EHP4HeM9OGxtMg/W7HFdrVzw/ZWJKGVIJusVH85sLtw==}
     engines: {node: '>=20'}
+
+  type-fest@6.0.3:
+    resolution: {integrity: sha512-MOJXegkac3h+sWdVb6VY/ACclsa71z3BprNpedGV8ljIzYCo+LRWgyIkWhidKNoiNJOb6kUds1pNCyzQ2p6hJQ==}
+    engines: {node: '>=22'}
 
   type-is@1.6.18:
     resolution: {integrity: sha512-TkRKr9sUTxEH8MdfuCSP7VizJyzRNMjj2J2do2Jr3Kym598JVdEksuzPQCnlFPW4ky9Q+iA+ma9BGm06XQBy8g==}
@@ -20561,11 +20776,20 @@ snapshots:
 
   '@apify/consts@2.58.1': {}
 
+  '@apify/consts@3.3.1': {}
+
   '@apify/datastructures@2.0.6': {}
+
+  '@apify/datastructures@3.0.1': {}
 
   '@apify/log@2.5.54':
     dependencies:
       '@apify/consts': 2.58.1
+      ansi-colors: 4.1.3
+
+  '@apify/log@3.1.3':
+    dependencies:
+      '@apify/consts': 3.3.1
       ansi-colors: 4.1.3
 
   '@apify/ps-tree@1.2.0':
@@ -20578,10 +20802,21 @@ snapshots:
 
   '@apify/timeout@0.4.14': {}
 
+  '@apify/timeout@1.1.0': {}
+
   '@apify/utilities@2.35.11':
     dependencies:
       '@apify/consts': 2.58.1
       '@apify/log': 2.5.54
+
+  '@apify/utilities@3.2.4':
+    dependencies:
+      '@apify/consts': 3.3.1
+      '@apify/log': 3.1.3
+
+  '@apify/validations@1.1.4':
+    dependencies:
+      zod: 4.6.7
 
   '@assistant-ui/core@0.3.38(@assistant-ui/store@0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.0)(react@19.3.0))(@types/react@19.3.0)(react@19.3.0))(@assistant-ui/tap@0.9.27(@types/react@19.3.0)(react@19.3.0))(@opentelemetry/api@1.9.1)(@opentelemetry/exporter-trace-otlp-http@0.221.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@types/react@19.3.0)(ai@7.0.130(zod@4.6.7))(ioredis@5.11.1(supports-color@11.0.0))(react@19.3.0)(redis@5.12.1(@opentelemetry/api@1.9.1))':
     dependencies:
@@ -22257,37 +22492,60 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@crawlee/browser-pool@3.18.2(playwright@1.65.2)(supports-color@11.0.0)':
+  '@crawlee/basic@4.0.0(supports-color@11.0.0)':
     dependencies:
-      '@apify/log': 2.5.54
-      '@apify/timeout': 0.4.14
-      '@crawlee/core': 3.18.2(supports-color@11.0.0)
-      '@crawlee/types': 3.18.2
-      fingerprint-generator: 2.1.88
-      fingerprint-injector: 2.1.88(playwright@1.65.2)
+      '@apify/consts': 3.3.1
+      '@apify/datastructures': 3.0.1
+      '@apify/timeout': 1.1.0
+      '@apify/utilities': 3.2.4
+      '@crawlee/core': 4.0.0(supports-color@11.0.0)
+      '@crawlee/http-client': 4.0.0
+      '@crawlee/types': 4.0.0
+      '@crawlee/utils': 4.0.0(supports-color@11.0.0)
+      '@sapphire/async-queue': 1.5.5
+      '@standard-schema/spec': 1.1.0
+      csv-stringify: 6.9.0
+      minimatch: 11.0.9
+      tldts: 7.6.4
+      tough-cookie: 6.1.0
+      tslib: 2.9.1
+      type-fest: 6.0.3
+      zod: 4.6.7
+    optionalDependencies:
+      '@crawlee/impit-client': 4.0.0(supports-color@11.0.0)
+    transitivePeerDependencies:
+      - supports-color
+
+  '@crawlee/browser-pool@4.0.0(playwright@1.65.2)(supports-color@11.0.0)':
+    dependencies:
+      '@apify/timeout': 1.1.0
+      '@crawlee/core': 4.0.0(supports-color@11.0.0)
+      '@crawlee/types': 4.0.0
+      '@crawlee/utils': 4.0.0(supports-color@11.0.0)
+      fingerprint-generator: 3.0.0
+      fingerprint-injector: 3.0.0(playwright@1.65.2)
       lodash.merge: 4.6.2
       nanoid: 6.0.2
-      ow: 0.28.2
-      p-limit: 3.1.0
+      p-limit: 6.2.0
       proxy-chain: 2.7.1(supports-color@11.0.0)
-      quick-lru: 5.1.1
+      quick-lru: 8.0.0
       tiny-typed-emitter: 2.1.0
-      tslib: 2.8.1
+      tslib: 2.9.1
+      zod: 4.6.7
     optionalDependencies:
       playwright: 1.65.2
     transitivePeerDependencies:
       - supports-color
 
-  '@crawlee/browser@3.18.2(playwright@1.65.2)(supports-color@11.0.0)':
+  '@crawlee/browser@4.0.0(playwright@1.65.2)(supports-color@11.0.0)':
     dependencies:
-      '@apify/timeout': 0.4.14
-      '@crawlee/basic': 3.18.2(supports-color@11.0.0)
-      '@crawlee/browser-pool': 3.18.2(playwright@1.65.2)(supports-color@11.0.0)
-      '@crawlee/types': 3.18.2
-      '@crawlee/utils': 3.18.2(supports-color@11.0.0)
-      ow: 0.28.2
-      tslib: 2.8.1
-      type-fest: 4.41.0
+      '@apify/timeout': 1.1.0
+      '@crawlee/basic': 4.0.0(supports-color@11.0.0)
+      '@crawlee/browser-pool': 4.0.0(playwright@1.65.2)(supports-color@11.0.0)
+      '@crawlee/types': 4.0.0
+      '@crawlee/utils': 4.0.0(supports-color@11.0.0)
+      tslib: 2.9.1
+      zod: 4.6.7
     optionalDependencies:
       playwright: 1.65.2
     transitivePeerDependencies:
@@ -22301,6 +22559,18 @@ snapshots:
       cheerio: 1.0.0-rc.12
       htmlparser2: 9.1.0
       tslib: 2.8.1
+    transitivePeerDependencies:
+      - supports-color
+
+  '@crawlee/cheerio@4.0.0(supports-color@11.0.0)':
+    dependencies:
+      '@crawlee/http': 4.0.0(supports-color@11.0.0)
+      '@crawlee/types': 4.0.0
+      '@crawlee/utils': 4.0.0(supports-color@11.0.0)
+      cheerio: 1.2.0
+      domhandler: 6.0.1
+      htmlparser2: 10.1.0
+      tslib: 2.9.1
     transitivePeerDependencies:
       - supports-color
 
@@ -22332,6 +22602,80 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  '@crawlee/core@4.0.0(supports-color@11.0.0)':
+    dependencies:
+      '@apify/consts': 3.3.1
+      '@apify/datastructures': 3.0.1
+      '@apify/log': 3.1.3
+      '@apify/timeout': 1.1.0
+      '@apify/utilities': 3.2.4
+      '@crawlee/fs-storage': 4.0.0(supports-color@11.0.0)
+      '@crawlee/http-client': 4.0.0
+      '@crawlee/types': 4.0.0
+      '@crawlee/utils': 4.0.0(supports-color@11.0.0)
+      '@sapphire/async-queue': 1.5.5
+      '@standard-schema/spec': 1.1.0
+      '@vladfrangu/async_event_emitter': 2.4.7
+      content-type: 3.1.1
+      csv-stringify: 6.9.0
+      json5: 2.2.3
+      mime-types: 3.0.2
+      stream-json: 3.9.0
+      tslib: 2.9.1
+      type-fest: 6.0.3
+      zod: 4.6.7
+    transitivePeerDependencies:
+      - supports-color
+
+  '@crawlee/fs-storage-native-darwin-arm64@0.2.2':
+    optional: true
+
+  '@crawlee/fs-storage-native-darwin-x64@0.2.2':
+    optional: true
+
+  '@crawlee/fs-storage-native-linux-arm64-gnu@0.2.2':
+    optional: true
+
+  '@crawlee/fs-storage-native-linux-arm64-musl@0.2.2':
+    optional: true
+
+  '@crawlee/fs-storage-native-linux-x64-gnu@0.2.2':
+    optional: true
+
+  '@crawlee/fs-storage-native-linux-x64-musl@0.2.2':
+    optional: true
+
+  '@crawlee/fs-storage-native-win32-arm64-msvc@0.2.2':
+    optional: true
+
+  '@crawlee/fs-storage-native-win32-x64-msvc@0.2.2':
+    optional: true
+
+  '@crawlee/fs-storage-native@0.2.2':
+    optionalDependencies:
+      '@crawlee/fs-storage-native-darwin-arm64': 0.2.2
+      '@crawlee/fs-storage-native-darwin-x64': 0.2.2
+      '@crawlee/fs-storage-native-linux-arm64-gnu': 0.2.2
+      '@crawlee/fs-storage-native-linux-arm64-musl': 0.2.2
+      '@crawlee/fs-storage-native-linux-x64-gnu': 0.2.2
+      '@crawlee/fs-storage-native-linux-x64-musl': 0.2.2
+      '@crawlee/fs-storage-native-win32-arm64-msvc': 0.2.2
+      '@crawlee/fs-storage-native-win32-x64-msvc': 0.2.2
+
+  '@crawlee/fs-storage@4.0.0(supports-color@11.0.0)':
+    dependencies:
+      '@crawlee/fs-storage-native': 0.2.2
+      '@crawlee/types': 4.0.0
+      '@crawlee/utils': 4.0.0(supports-color@11.0.0)
+      zod: 4.6.7
+    transitivePeerDependencies:
+      - supports-color
+
+  '@crawlee/http-client@4.0.0':
+    dependencies:
+      '@crawlee/types': 4.0.0
+      tough-cookie: 6.1.0
+
   '@crawlee/http@3.18.2(supports-color@11.0.0)':
     dependencies:
       '@apify/timeout': 0.4.14
@@ -22352,6 +22696,36 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  '@crawlee/http@4.0.0(supports-color@11.0.0)':
+    dependencies:
+      '@apify/timeout': 1.1.0
+      '@crawlee/basic': 4.0.0(supports-color@11.0.0)
+      '@crawlee/http-client': 4.0.0
+      '@crawlee/types': 4.0.0
+      '@crawlee/utils': 4.0.0(supports-color@11.0.0)
+      cheerio: 1.2.0
+      content-type: 3.1.1
+      domhandler: 6.0.1
+      iconv-lite: 0.7.3
+      mime-types: 3.0.2
+      tslib: 2.9.1
+      type-fest: 6.0.3
+      zod: 4.6.7
+    transitivePeerDependencies:
+      - supports-color
+
+  '@crawlee/impit-client@4.0.0(supports-color@11.0.0)':
+    dependencies:
+      '@apify/datastructures': 3.0.1
+      '@crawlee/core': 4.0.0(supports-color@11.0.0)
+      '@crawlee/http-client': 4.0.0
+      '@crawlee/types': 4.0.0
+      impit: 0.14.9
+      tough-cookie: 6.1.0
+    transitivePeerDependencies:
+      - supports-color
+    optional: true
+
   '@crawlee/memory-storage@3.18.2':
     dependencies:
       '@apify/log': 2.5.54
@@ -22366,25 +22740,26 @@ snapshots:
       proper-lockfile: 4.1.2
       tslib: 2.8.1
 
-  '@crawlee/playwright@3.18.2(playwright@1.65.2)(supports-color@11.0.0)':
+  '@crawlee/playwright@4.0.0(playwright@1.65.2)(supports-color@11.0.0)':
     dependencies:
-      '@apify/datastructures': 2.0.6
-      '@apify/log': 2.5.54
-      '@apify/timeout': 0.4.14
-      '@crawlee/browser': 3.18.2(playwright@1.65.2)(supports-color@11.0.0)
-      '@crawlee/browser-pool': 3.18.2(playwright@1.65.2)(supports-color@11.0.0)
-      '@crawlee/core': 3.18.2(supports-color@11.0.0)
-      '@crawlee/types': 3.18.2
-      '@crawlee/utils': 3.18.2(supports-color@11.0.0)
-      cheerio: 1.0.0-rc.12
-      jquery: 3.7.1
-      lodash.isequal: 4.5.0
+      '@apify/datastructures': 3.0.1
+      '@apify/timeout': 1.1.0
+      '@crawlee/basic': 4.0.0(supports-color@11.0.0)
+      '@crawlee/browser': 4.0.0(playwright@1.65.2)(supports-color@11.0.0)
+      '@crawlee/browser-pool': 4.0.0(playwright@1.65.2)(supports-color@11.0.0)
+      '@crawlee/cheerio': 4.0.0(supports-color@11.0.0)
+      '@crawlee/core': 4.0.0(supports-color@11.0.0)
+      '@crawlee/http-client': 4.0.0
+      '@crawlee/types': 4.0.0
+      '@crawlee/utils': 4.0.0(supports-color@11.0.0)
+      cheerio: 1.2.0
+      domhandler: 6.0.1
+      jquery: 3.8.0
       ml-logistic-regression: 2.0.0
-      ml-matrix: 6.15.0
-      ow: 0.28.2
+      ml-matrix: 6.15.1
       string-comparison: 1.3.0
-      tslib: 2.8.1
-      type-fest: 4.41.0
+      tslib: 2.9.1
+      zod: 4.6.7
     optionalDependencies:
       playwright: 1.65.2
     transitivePeerDependencies:
@@ -22394,6 +22769,10 @@ snapshots:
   '@crawlee/types@3.18.2':
     dependencies:
       tslib: 2.8.1
+
+  '@crawlee/types@4.0.0':
+    dependencies:
+      tslib: 2.9.1
 
   '@crawlee/utils@3.18.2(supports-color@11.0.0)':
     dependencies:
@@ -22410,6 +22789,24 @@ snapshots:
       tldts: 7.4.12
       tslib: 2.8.1
       whatwg-mimetype: 4.0.0
+    transitivePeerDependencies:
+      - supports-color
+
+  '@crawlee/utils@4.0.0(supports-color@11.0.0)':
+    dependencies:
+      '@apify/validations': 1.1.4
+      '@crawlee/http-client': 4.0.0
+      '@crawlee/types': 4.0.0
+      '@types/sax': 1.2.7
+      cheerio: 1.2.0
+      domhandler: 6.0.1
+      file-type: 22.0.2(supports-color@11.0.0)
+      robots-parser: 3.1.2
+      sax: 1.6.1
+      tldts: 7.6.4
+      tslib: 2.9.1
+      whatwg-mimetype: 5.0.0
+      zod: 4.6.7
     transitivePeerDependencies:
       - supports-color
 
@@ -25748,24 +26145,24 @@ snapshots:
 
   '@lifeomic/attempt@3.1.0': {}
 
-  '@livekit/components-core@0.12.15(livekit-client@2.26.2(@types/dom-mediacapture-record@1.0.22))(tslib@2.8.1)':
+  '@livekit/components-core@0.12.15(livekit-client@2.26.2(@types/dom-mediacapture-record@1.0.22))(tslib@2.9.1)':
     dependencies:
       '@floating-ui/dom': 1.7.6
       livekit-client: 2.26.2(@types/dom-mediacapture-record@1.0.22)
       loglevel: 1.9.1
       rxjs: 7.8.2
-      tslib: 2.8.1
+      tslib: 2.9.1
 
-  '@livekit/components-react@2.9.24(livekit-client@2.26.2(@types/dom-mediacapture-record@1.0.22))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(tslib@2.8.1)':
+  '@livekit/components-react@2.9.24(livekit-client@2.26.2(@types/dom-mediacapture-record@1.0.22))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(tslib@2.9.1)':
     dependencies:
-      '@livekit/components-core': 0.12.15(livekit-client@2.26.2(@types/dom-mediacapture-record@1.0.22))(tslib@2.8.1)
+      '@livekit/components-core': 0.12.15(livekit-client@2.26.2(@types/dom-mediacapture-record@1.0.22))(tslib@2.9.1)
       clsx: 2.1.1
       events: 3.3.0
       jose: 6.2.19
       livekit-client: 2.26.2(@types/dom-mediacapture-record@1.0.22)
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)
-      tslib: 2.8.1
+      tslib: 2.9.1
       usehooks-ts: 3.1.1(react@19.3.0)
 
   '@livekit/mutex@1.1.1': {}
@@ -25774,9 +26171,9 @@ snapshots:
     dependencies:
       '@bufbuild/protobuf': 1.10.1
 
-  '@livekit/react-native-expo-plugin@1.2.0(a42f976f6c63f8ababa8125e98dc7797)':
+  '@livekit/react-native-expo-plugin@1.2.0(27f89a70a34675bdb4a4d3e5359a3c19)':
     dependencies:
-      '@livekit/react-native': 3.2.0(@livekit/react-native-webrtc@150.2.0(react-native@0.88.0(@babel/core@7.29.13(supports-color@11.0.0))(@react-native/metro-config@0.84.1(@babel/core@7.29.13(supports-color@11.0.0))(supports-color@11.0.0))(@types/react@19.3.0)(react@19.3.0)(supports-color@11.0.0))(supports-color@11.0.0))(livekit-client@2.26.2(@types/dom-mediacapture-record@1.0.22))(react-dom@19.3.0(react@19.3.0))(react-native@0.88.0(@babel/core@7.29.13(supports-color@11.0.0))(@react-native/metro-config@0.84.1(@babel/core@7.29.13(supports-color@11.0.0))(supports-color@11.0.0))(@types/react@19.3.0)(react@19.3.0)(supports-color@11.0.0))(react@19.3.0)(tslib@2.8.1)
+      '@livekit/react-native': 3.2.0(@livekit/react-native-webrtc@150.2.0(react-native@0.88.0(@babel/core@7.29.13(supports-color@11.0.0))(@react-native/metro-config@0.84.1(@babel/core@7.29.13(supports-color@11.0.0))(supports-color@11.0.0))(@types/react@19.3.0)(react@19.3.0)(supports-color@11.0.0))(supports-color@11.0.0))(livekit-client@2.26.2(@types/dom-mediacapture-record@1.0.22))(react-dom@19.3.0(react@19.3.0))(react-native@0.88.0(@babel/core@7.29.13(supports-color@11.0.0))(@react-native/metro-config@0.84.1(@babel/core@7.29.13(supports-color@11.0.0))(supports-color@11.0.0))(@types/react@19.3.0)(react@19.3.0)(supports-color@11.0.0))(react@19.3.0)(tslib@2.9.1)
       '@livekit/react-native-webrtc': 150.2.0(react-native@0.88.0(@babel/core@7.29.13(supports-color@11.0.0))(@react-native/metro-config@0.84.1(@babel/core@7.29.13(supports-color@11.0.0))(supports-color@11.0.0))(@types/react@19.3.0)(react@19.3.0)(supports-color@11.0.0))(supports-color@11.0.0)
       expo: 58.0.19(patch_hash=728616083d9e711736538beeeb3e8a60369b9abb22e0eebc9c40455cbb27e649)(46969dcb22b82254082b35d35207ad28)
       react: 19.3.0
@@ -25790,9 +26187,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@livekit/react-native@3.2.0(@livekit/react-native-webrtc@150.2.0(react-native@0.88.0(@babel/core@7.29.13(supports-color@11.0.0))(@react-native/metro-config@0.84.1(@babel/core@7.29.13(supports-color@11.0.0))(supports-color@11.0.0))(@types/react@19.3.0)(react@19.3.0)(supports-color@11.0.0))(supports-color@11.0.0))(livekit-client@2.26.2(@types/dom-mediacapture-record@1.0.22))(react-dom@19.3.0(react@19.3.0))(react-native@0.88.0(@babel/core@7.29.13(supports-color@11.0.0))(@react-native/metro-config@0.84.1(@babel/core@7.29.13(supports-color@11.0.0))(supports-color@11.0.0))(@types/react@19.3.0)(react@19.3.0)(supports-color@11.0.0))(react@19.3.0)(tslib@2.8.1)':
+  '@livekit/react-native@3.2.0(@livekit/react-native-webrtc@150.2.0(react-native@0.88.0(@babel/core@7.29.13(supports-color@11.0.0))(@react-native/metro-config@0.84.1(@babel/core@7.29.13(supports-color@11.0.0))(supports-color@11.0.0))(@types/react@19.3.0)(react@19.3.0)(supports-color@11.0.0))(supports-color@11.0.0))(livekit-client@2.26.2(@types/dom-mediacapture-record@1.0.22))(react-dom@19.3.0(react@19.3.0))(react-native@0.88.0(@babel/core@7.29.13(supports-color@11.0.0))(@react-native/metro-config@0.84.1(@babel/core@7.29.13(supports-color@11.0.0))(supports-color@11.0.0))(@types/react@19.3.0)(react@19.3.0)(supports-color@11.0.0))(react@19.3.0)(tslib@2.9.1)':
     dependencies:
-      '@livekit/components-react': 2.9.24(livekit-client@2.26.2(@types/dom-mediacapture-record@1.0.22))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(tslib@2.8.1)
+      '@livekit/components-react': 2.9.24(livekit-client@2.26.2(@types/dom-mediacapture-record@1.0.22))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(tslib@2.9.1)
       '@livekit/mutex': 1.1.1
       '@livekit/react-native-webrtc': 150.2.0(react-native@0.88.0(@babel/core@7.29.13(supports-color@11.0.0))(@react-native/metro-config@0.84.1(@babel/core@7.29.13(supports-color@11.0.0))(supports-color@11.0.0))(@types/react@19.3.0)(react@19.3.0)(supports-color@11.0.0))(supports-color@11.0.0)
       array.prototype.at: 1.2.0
@@ -32250,6 +32647,8 @@ snapshots:
 
   content-type@2.1.0: {}
 
+  content-type@3.1.1: {}
+
   conventional-changelog-angular@9.4.0:
     dependencies:
       '@conventional-changelog/template': 1.4.0
@@ -32531,6 +32930,8 @@ snapshots:
   csstype@3.2.3: {}
 
   csv-stringify@6.8.3: {}
+
+  csv-stringify@6.9.0: {}
 
   culori@4.0.2: {}
 
@@ -34153,15 +34554,15 @@ snapshots:
       locate-path: 8.0.0
       unicorn-magic: 0.3.0
 
-  fingerprint-generator@2.1.88:
+  fingerprint-generator@3.0.0:
     dependencies:
-      generative-bayesian-network: 2.1.88
-      header-generator: 2.1.88
+      generative-bayesian-network: 3.0.0
+      header-generator: 3.0.0
       tslib: 2.8.1
 
-  fingerprint-injector@2.1.88(playwright@1.65.2):
+  fingerprint-injector@3.0.0(playwright@1.65.2):
     dependencies:
-      fingerprint-generator: 2.1.88
+      fingerprint-generator: 3.0.0
       tslib: 2.8.1
     optionalDependencies:
       playwright: 1.65.2
@@ -34314,6 +34715,11 @@ snapshots:
   functions-have-names@1.2.3: {}
 
   generative-bayesian-network@2.1.88:
+    dependencies:
+      adm-zip: 0.6.1
+      tslib: 2.8.1
+
+  generative-bayesian-network@3.0.0:
     dependencies:
       adm-zip: 0.6.1
       tslib: 2.8.1
@@ -34756,6 +35162,14 @@ snapshots:
       ow: 0.28.2
       tslib: 2.8.1
 
+  header-generator@3.0.0:
+    dependencies:
+      '@apify/validations': 1.1.4
+      browserslist: 4.28.9
+      generative-bayesian-network: 3.0.0
+      tslib: 2.8.1
+      zod: 4.6.7
+
   headers-polyfill@5.0.1:
     dependencies:
       '@types/set-cookie-parser': 2.4.10
@@ -35035,6 +35449,42 @@ snapshots:
   immer@11.2.9: {}
 
   immutable@5.1.9:
+    optional: true
+
+  impit-darwin-arm64@0.14.9:
+    optional: true
+
+  impit-darwin-x64@0.14.9:
+    optional: true
+
+  impit-linux-arm64-gnu@0.14.9:
+    optional: true
+
+  impit-linux-arm64-musl@0.14.9:
+    optional: true
+
+  impit-linux-x64-gnu@0.14.9:
+    optional: true
+
+  impit-linux-x64-musl@0.14.9:
+    optional: true
+
+  impit-win32-arm64-msvc@0.14.9:
+    optional: true
+
+  impit-win32-x64-msvc@0.14.9:
+    optional: true
+
+  impit@0.14.9:
+    optionalDependencies:
+      impit-darwin-arm64: 0.14.9
+      impit-darwin-x64: 0.14.9
+      impit-linux-arm64-gnu: 0.14.9
+      impit-linux-arm64-musl: 0.14.9
+      impit-linux-x64-gnu: 0.14.9
+      impit-linux-x64-musl: 0.14.9
+      impit-win32-arm64-msvc: 0.14.9
+      impit-win32-x64-msvc: 0.14.9
     optional: true
 
   import-fresh@3.3.1:
@@ -35883,7 +36333,7 @@ snapshots:
       '@types/react': 19.3.0
       react: 19.3.0
 
-  jquery@3.7.1: {}
+  jquery@3.8.0: {}
 
   js-base64@3.9.3: {}
 
@@ -37360,6 +37810,11 @@ snapshots:
       is-any-array: 3.0.0
       ml-array-rescale: 2.0.0
 
+  ml-matrix@6.15.1:
+    dependencies:
+      is-any-array: 3.0.0
+      ml-array-rescale: 2.0.0
+
   modern-screenshot@4.7.0: {}
 
   modern-tar@0.8.7: {}
@@ -37819,6 +38274,10 @@ snapshots:
       yocto-queue: 0.1.0
 
   p-limit@4.0.0:
+    dependencies:
+      yocto-queue: 1.2.2
+
+  p-limit@6.2.0:
     dependencies:
       yocto-queue: 1.2.2
 
@@ -38847,6 +39306,8 @@ snapshots:
   quick-lru@5.1.1: {}
 
   quick-lru@7.3.0: {}
+
+  quick-lru@8.0.0: {}
 
   radix-ui@1.8.2(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0):
     dependencies:
@@ -40445,6 +40906,8 @@ snapshots:
 
   stream-chain@4.2.6: {}
 
+  stream-chain@4.4.2: {}
+
   stream-combiner@0.0.4:
     dependencies:
       duplexer: 0.1.2
@@ -40456,6 +40919,10 @@ snapshots:
   stream-json@3.7.0:
     dependencies:
       stream-chain: 4.2.6
+
+  stream-json@3.9.0:
+    dependencies:
+      stream-chain: 4.4.2
 
   streamdown@2.8.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(supports-color@11.0.0):
     dependencies:
@@ -40821,9 +41288,15 @@ snapshots:
 
   tldts-core@7.4.12: {}
 
+  tldts-core@7.6.4: {}
+
   tldts@7.4.12:
     dependencies:
       tldts-core: 7.4.12
+
+  tldts@7.6.4:
+    dependencies:
+      tldts-core: 7.6.4
 
   tmp@0.2.7: {}
 
@@ -40897,6 +41370,8 @@ snapshots:
 
   tslib@2.8.1: {}
 
+  tslib@2.9.1: {}
+
   tsx@4.23.15:
     dependencies:
       esbuild: 0.28.2
@@ -40956,6 +41431,10 @@ snapshots:
   type-fest@4.41.0: {}
 
   type-fest@5.9.0:
+    dependencies:
+      tagged-tag: 1.0.0
+
+  type-fest@6.0.3:
     dependencies:
       tagged-tag: 1.0.0
 
