@@ -1,15 +1,13 @@
 ---
-sidebar_custom_props:
-  group: Wissen
 laender: [de, at]
-sidebar_position: 10
+sidebar_position: 2
 title: Notebooks
 description: 'Alles nach dem ersten Notebook: welche Quellarten dazukommen, wie du teilst und veröffentlichst, und wie die Verwaltung läuft.'
 ---
 
 # Notebooks
 
-Ein Notebook bündelt Dokumente zu einem Thema und macht ihren Inhalt im Grünerator durchsuchbar. Wie du dein erstes anlegst, steht im Guide [Eigenes Notebook erstellen](../guides/wissen-projekte/eigenes-notebook-erstellen.md). Diese Seite beschreibt alles, was danach kommt: die weiteren Quellarten, das Teilen und Veröffentlichen, die Verwaltung.
+Ein Notebook bündelt Dokumente zu einem Thema und macht ihren Inhalt im Grünerator durchsuchbar. Wie du dein erstes anlegst, steht im Guide [Eigenes Notebook erstellen](../../guides/wissen-projekte/eigenes-notebook-erstellen.md). Diese Seite beschreibt alles, was danach kommt: die weiteren Quellarten, das Teilen und Veröffentlichen, die Verwaltung.
 
 ## Welche Dateien hineinpassen
 
@@ -78,7 +76,7 @@ Wenn du dir bei den Rechten unsicher bist, lass das Notebook privat — du kanns
 
 ## Verwalten
 
-Unter **Projekte → Deine Notebooks** findest du eigene und mit dir geteilte Notebooks. Geteilte Notebooks kannst du auch über **@** im Chat auswählen. [Projektchats](../chat/im-projekt-chatten.mdx) können die im Projekt geteilten Notebooks automatisch berücksichtigen. Die Wissen-Seite bietet weiterhin **Meine Notebooks**, darunter auch im Marktplatz gemerkte Notebooks. Ein **Klick** auf die Karte öffnet die Notebook-Detailseite, von der aus du chatten und durchsuchen kannst. Über das **Drei-Punkte-Menü** der Karte erreichst du weitere Aktionen:
+Unter **Projekte → Deine Notebooks** findest du eigene und mit dir geteilte Notebooks. Geteilte Notebooks kannst du auch über **@** im Chat auswählen. [Projektchats](./projekte.mdx#im-projekt-chatten) können die im Projekt geteilten Notebooks automatisch berücksichtigen. Die Wissen-Seite bietet weiterhin **Meine Notebooks**, darunter auch im Marktplatz gemerkte Notebooks. Ein **Klick** auf die Karte öffnet die Notebook-Detailseite, von der aus du chatten und durchsuchen kannst. Über das **Drei-Punkte-Menü** der Karte erreichst du weitere Aktionen:
 
 - **Bearbeiten** — öffnet wieder den Editor (Quellen, Details, Labels, Wolke, Docs). Auf der Bearbeiten-Seite kannst du Name und Beschreibung auch direkt im Kopfbereich ändern und alle Quellen per **„Alle Quellen aktualisieren"** neu synchronisieren.
 - **Teilen** — Untermenü mit **„Link kopieren"** und — falls du in Projekten bist — Optionen, das Notebook direkt zu einem Projekt hinzuzufügen. Die volle Sichtbarkeitssteuerung liegt dagegen im **„Teilen"**-Button auf der Bearbeiten-Seite (siehe oben).

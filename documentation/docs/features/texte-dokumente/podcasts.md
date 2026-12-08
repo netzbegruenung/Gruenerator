@@ -1,8 +1,6 @@
 ---
-sidebar_custom_props:
-  group: 'Bilder & Medien'
 laender: [de, at]
-sidebar_position: 13
+sidebar_position: 8
 title: Podcasts
 description: 'Eine Chat- oder Notebook-Antwort als kurzes Gespräch zweier KI-Stimmen anhören.'
 ---
@@ -17,6 +15,6 @@ Unter einer Antwort öffnet das Dokument-Menü **Als Podcast anhören**. Der Gr�
 
 ## Anhören und behalten
 
-Der Podcast öffnet sich auf einer eigenen Player-Seite. Die MP3-Datei liegt zusätzlich als eigenes Audio in deiner **Mediathek** und bleibt dort, auch wenn du den Podcast selbst löschst. Ein gelöschter Podcast landet im [Papierkorb](./papierkorb.md).
+Der Podcast öffnet sich auf einer eigenen Player-Seite. Die MP3-Datei liegt zusätzlich als eigenes Audio in deiner **Mediathek** und bleibt dort, auch wenn du den Podcast selbst löschst. Ein gelöschter Podcast landet im [Papierkorb](../wissen-projekte/papierkorb.md).
 
-Willst du einen eigenen Text vorlesen lassen statt eines Gesprächs, nimm [Grünerator Voice](../guides/texte-dokumente/text-vertonen.mdx).
+Willst du einen eigenen Text vorlesen lassen statt eines Gesprächs, nimm [Grünerator Voice](../../guides/texte-dokumente/text-vertonen.mdx).

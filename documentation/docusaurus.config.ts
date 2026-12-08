@@ -89,7 +89,8 @@ const config: Config = {
           // The sidebar already says where a page sits; a breadcrumb row above
           // every title repeated it (quiet layout, 12/2026).
           breadcrumbs: false,
-          // Group headings inside Basics and Features — see src/nav/sidebarGroups.ts.
+          // Group headings inside Basics — see src/nav/sidebarGroups.ts. Guides and
+          // Features group by folder instead.
           sidebarItemsGenerator: groupedSidebarItems,
         },
         blog: false,
@@ -241,10 +242,16 @@ const config: Config = {
           { from: '/docs/category/experimentell', to: '/docs/guides/intro' },
           { from: '/docs/category/landesverbaende', to: '/docs/guides/intro' },
           // gruenerieren/* → chat/*
-          { from: '/docs/gruenerieren/ki-chat', to: '/docs/chat/ki-chat' },
-          { from: '/docs/gruenerieren/was-kann-ich-fragen', to: '/docs/chat/was-kann-ich-fragen' },
-          { from: '/docs/gruenerieren/dateien-hinzufuegen', to: '/docs/chat/dateien-hinzufuegen' },
-          { from: '/docs/gruenerieren/ki-modelle', to: '/docs/chat/ki-modelle' },
+          { from: '/docs/gruenerieren/ki-chat', to: '/docs/features/chat/ki-chat' },
+          {
+            from: '/docs/gruenerieren/was-kann-ich-fragen',
+            to: '/docs/features/chat/was-kann-ich-fragen',
+          },
+          {
+            from: '/docs/gruenerieren/dateien-hinzufuegen',
+            to: '/docs/features/chat/dateien-hinzufuegen',
+          },
+          { from: '/docs/gruenerieren/ki-modelle', to: '/docs/features/chat/ki-modelle' },
           // social-media-post.mdx was removed; its successor is the guide
           // "Wie schreibe ich einen Social Media Beitrag?". Both spellings keep
           // resolving: /docs/chat/social-media-post was compiled into a shipped
@@ -260,21 +267,24 @@ const config: Config = {
             to: '/docs/guides/texte-dokumente/social-media-beitrag',
           },
           // websuche.md was removed — its topic now lives in "Was kann ich fragen?".
-          { from: '/docs/gruenerieren/websuche', to: '/docs/chat/was-kann-ich-fragen' },
+          { from: '/docs/gruenerieren/websuche', to: '/docs/features/chat/was-kann-ich-fragen' },
           // Structure rebuild 08/2026: office/, wissen/ and grueneratoren/ were
           // merged into features/, the two how-to pages moved into guides/ and
           // the Inhaltsdatenbank into sonstiges/. Same rule as every move
           // before: the old address keeps resolving forever. These URLs sit in
           // the chat's own citations and in the docs index the chat searches,
           // so a dead one is a dead link inside an answer.
-          { from: '/docs/office/intro', to: '/docs/features/office' },
-          { from: '/docs/office/dokumente', to: '/docs/features/dokumente' },
-          { from: '/docs/office/tabellen', to: '/docs/features/tabellen' },
-          { from: '/docs/office/praesentationen', to: '/docs/features/praesentationen' },
-          { from: '/docs/office/boards', to: '/docs/features/boards' },
-          { from: '/docs/office/ki-im-editor', to: '/docs/features/ki-im-editor' },
-          { from: '/docs/grueneratoren/agentura', to: '/docs/features/marktplatz' },
-          { from: '/docs/wissen/landesverbaende', to: '/docs/features/landesverbaende' },
+          { from: '/docs/office/intro', to: '/docs/features/texte-dokumente/office' },
+          { from: '/docs/office/dokumente', to: '/docs/features/texte-dokumente/dokumente' },
+          { from: '/docs/office/tabellen', to: '/docs/features/texte-dokumente/tabellen' },
+          {
+            from: '/docs/office/praesentationen',
+            to: '/docs/features/texte-dokumente/praesentationen',
+          },
+          { from: '/docs/office/boards', to: '/docs/features/texte-dokumente/boards' },
+          { from: '/docs/office/ki-im-editor', to: '/docs/features/texte-dokumente/ki-im-editor' },
+          { from: '/docs/grueneratoren/agentura', to: '/docs/features/einrichten/marktplatz' },
+          { from: '/docs/wissen/landesverbaende', to: '/docs/features/einrichten/landesverbaende' },
           {
             from: '/docs/grueneratoren/eigene-agentinnen-erstellen',
             to: '/docs/guides/einrichten/agent-umwandeln',
@@ -284,11 +294,48 @@ const config: Config = {
             to: '/docs/guides/wissen-projekte/eigenes-notebook-erstellen',
           },
           { from: '/docs/wissen/inhaltsdatenbank', to: '/docs/sonstiges/inhaltsdatenbank' },
+          // Features restructure 12/2026: features/ got the same topic folders as
+          // guides/, the chat pages moved in as features/chat/, and "Im Projekt
+          // chatten" was merged into the Projekte page. The chat cites these
+          // URLs in answers, so every old address keeps resolving.
+          { from: '/docs/chat/ki-chat', to: '/docs/features/chat/ki-chat' },
+          { from: '/docs/chat/was-kann-ich-fragen', to: '/docs/features/chat/was-kann-ich-fragen' },
+          { from: '/docs/chat/ki-modelle', to: '/docs/features/chat/ki-modelle' },
+          { from: '/docs/chat/dateien-hinzufuegen', to: '/docs/features/chat/dateien-hinzufuegen' },
+          { from: '/docs/chat/im-projekt-chatten', to: '/docs/features/wissen-projekte/projekte' },
+          { from: '/docs/features/office', to: '/docs/features/texte-dokumente/office' },
+          { from: '/docs/features/dokumente', to: '/docs/features/texte-dokumente/dokumente' },
+          { from: '/docs/features/tabellen', to: '/docs/features/texte-dokumente/tabellen' },
+          {
+            from: '/docs/features/praesentationen',
+            to: '/docs/features/texte-dokumente/praesentationen',
+          },
+          { from: '/docs/features/boards', to: '/docs/features/texte-dokumente/boards' },
+          {
+            from: '/docs/features/ki-im-editor',
+            to: '/docs/features/texte-dokumente/ki-im-editor',
+          },
+          {
+            from: '/docs/features/explainables',
+            to: '/docs/features/texte-dokumente/explainables',
+          },
+          { from: '/docs/features/podcasts', to: '/docs/features/texte-dokumente/podcasts' },
+          { from: '/docs/features/sites', to: '/docs/features/texte-dokumente/sites' },
+          { from: '/docs/features/sharepics', to: '/docs/features/bilder-videos/sharepics' },
+          { from: '/docs/features/parteitage', to: '/docs/features/bilder-videos/parteitage' },
+          { from: '/docs/features/projekte', to: '/docs/features/wissen-projekte/projekte' },
+          { from: '/docs/features/notebooks', to: '/docs/features/wissen-projekte/notebooks' },
+          { from: '/docs/features/papierkorb', to: '/docs/features/wissen-projekte/papierkorb' },
+          { from: '/docs/features/marktplatz', to: '/docs/features/einrichten/marktplatz' },
+          {
+            from: '/docs/features/landesverbaende',
+            to: '/docs/features/einrichten/landesverbaende',
+          },
           // agents/* → grueneratoren/*
-          { from: '/docs/agents/agentura', to: '/docs/features/marktplatz' },
+          { from: '/docs/agents/agentura', to: '/docs/features/einrichten/marktplatz' },
           // Marktplatz 10/2026: the Agentura, the public Vorlagen and the
           // sticker „Entdecken" merged into one Marktplatz page.
-          { from: '/docs/features/agentura', to: '/docs/features/marktplatz' },
+          { from: '/docs/features/agentura', to: '/docs/features/einrichten/marktplatz' },
           {
             from: '/docs/agents/eigene-agentinnen-erstellen',
             to: '/docs/guides/einrichten/agent-umwandeln',
@@ -298,7 +345,7 @@ const config: Config = {
             from: '/docs/notebooks/eigenes-notebook-erstellen',
             to: '/docs/guides/wissen-projekte/eigenes-notebook-erstellen',
           },
-          { from: '/docs/landesverbaende', to: '/docs/features/landesverbaende' },
+          { from: '/docs/landesverbaende', to: '/docs/features/einrichten/landesverbaende' },
           {
             from: '/docs/ueber-den-gruenerator/inhaltsdatenbank',
             to: '/docs/sonstiges/inhaltsdatenbank',
@@ -409,7 +456,7 @@ const config: Config = {
             from: '/docs/category/über-den-grünerator',
             to: section('basics').intro,
           },
-          { from: '/docs/category/chat', to: section('chat').intro },
+          { from: '/docs/category/chat', to: section('features').intro },
           { from: '/docs/category/office', to: section('features').intro },
           { from: '/docs/category/wissen', to: section('features').intro },
           { from: '/docs/category/grüneratoren', to: section('features').intro },
@@ -507,36 +554,18 @@ const config: Config = {
         src: 'img/GRÜNERATOR_Doku_Logo_Grün.svg',
       },
       items: [
-        // The main areas mirror the app; docSidebar items highlight the
-        // active area and swap the sidebar to it. `navbarOrder` pulls single
-        // entries to the front; the rest keep the order they have in
-        // sections.ts, which is also the startpage's.
-        ...SECTIONS.filter((s) => s.navbar === 'direct')
-          .slice()
+        // One docSidebar entry per area: it highlights the active area and
+        // swaps the sidebar to it. `navbarOrder` pulls single entries to the
+        // front; the rest keep the order they have in sections.ts, which is
+        // also the startpage's.
+        ...SECTIONS.slice()
           .sort((a, b) => (a.navbarOrder ?? Infinity) - (b.navbarOrder ?? Infinity))
-          .map((s) =>
-            s.id === 'features'
-              ? {
-                  type: 'dropdown' as const,
-                  label: s.label,
-                  position: 'left' as const,
-                  items: [
-                    { label: 'Übersicht', to: s.intro },
-                    ...SECTIONS.filter((candidate) => candidate.navbar === 'features').map(
-                      (candidate) => ({ label: candidate.label, to: candidate.intro })
-                    ),
-                    ...(s.topPages ?? [])
-                      .filter((page) => page.to !== s.intro)
-                      .map((page) => ({ label: page.label, to: page.to })),
-                  ],
-                }
-              : {
-                  type: 'docSidebar' as const,
-                  sidebarId: s.sidebarId,
-                  label: s.label,
-                  position: 'left' as const,
-                }
-          ),
+          .map((s) => ({
+            type: 'docSidebar' as const,
+            sidebarId: s.sidebarId,
+            label: s.label,
+            position: 'left' as const,
+          })),
         {
           to: EXTRA_LINKS.webinare.to,
           label: EXTRA_LINKS.webinare.label,
