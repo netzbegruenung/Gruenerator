@@ -17,6 +17,12 @@ import { jest } from '@jest/globals';
 // (every BottomSheet carries one) calls into the native module and throws.
 import 'react-native-gesture-handler/jestSetup';
 
+// keyboard-controller's own mock: its native module is not linked under jest,
+// and every screen that avoids the keyboard imports it.
+jest.mock('react-native-keyboard-controller', () =>
+  jest.requireActual('react-native-keyboard-controller/jest')
+);
+
 jest.mock('expo-router', () => {
   // One shared router object: `useRouter()` must hand back the same instance the
   // module exports, otherwise a test asserting on the imported `router.push`
