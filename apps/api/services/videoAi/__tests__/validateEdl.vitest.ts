@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import { numbersIn, validateEdl, type ValidationContext } from '../validateEdl.js';
 
-import { RADWEG_DURATION, radwegUnits } from './fixtures.js';
+import { RADWEG_DURATION, radwegUnits, radwegWords } from './fixtures.js';
+import { buildTranscriptUnits } from '../transcriptUnits.js';
 
 const ctx: ValidationContext = {
   units: radwegUnits(),
@@ -310,5 +311,76 @@ describe('validateEdl with a baseline (edits to plans stored before the overlay 
       overlays: [{ ...t('c1.s5', 'Unglaublich, dieser Radweg'), preset: 'hook' }],
     });
     expect(validateEdl(worse, open, { baseline: clean }).ok).toBe(false);
+  });
+});
+
+describe('validateEdl overlay rules with a baseline when the edit shortens the cut', () => {
+  // Two takes of the raw clip back to back: 61.76 s, so the cap is 4; without c2.s5 it is 3.
+  const units = radwegUnits();
+  for (const u of buildTranscriptUnits('c2', radwegWords())) units.set(u.id, u);
+  const long = {
+    ...ctx,
+    units,
+    clips: [
+      { id: 'c1', role: 'footage' as const, duration: RADWEG_DURATION },
+      { id: 'c2', role: 'footage' as const, duration: RADWEG_DURATION },
+    ],
+    target: null,
+  };
+  const all = [
+    ...Array.from({ length: 20 }, (_, i) => `c1.s${i + 1}`),
+    ...['c2.s1', 'c2.s2', 'c2.s3', 'c2.s4', 'c2.s5', 'c2.s6'],
+  ];
+  const without = (...ids: string[]) => all.filter((u) => !ids.includes(u));
+  const t = (atUnit: string, text: string) =>
+    ({ kind: 'titel', preset: 'statement', text, atUnit, durationSeconds: 2 }) as const;
+  const four = [t('c1.s5', 'Eins'), t('c1.s10', 'Zwei'), t('c2.s1', 'Drei'), t('c2.s6', 'Vier')];
+
+  it('does not block removing a sentence that lowers the cap below the existing count', () => {
+    const baseline = edl(all, { overlays: four });
+    expect(validateEdl(baseline, long).ok).toBe(true);
+    const edited = edl(without('c2.s5'), { overlays: four });
+    expect(validateEdl(edited, long, { baseline }).ok).toBe(true);
+    // Generation has no baseline and keeps the cap.
+    const fresh = validateEdl(edited, long);
+    expect(fresh.ok ? [] : fresh.errors).toEqual([
+      expect.stringMatching(/^Höchstens 3 Einblendungen/),
+    ]);
+  });
+
+  it('does not block a removal that pulls two untouched overlays together', () => {
+    const three = [t('c1.s5', 'Eins'), t('c2.s3', 'Zwei'), t('c2.s6', 'Drei')];
+    const baseline = edl(all, { overlays: three });
+    expect(validateEdl(baseline, long).ok).toBe(true);
+    const edited = edl(without('c2.s4', 'c2.s5'), { overlays: three });
+    expect(validateEdl(edited, long, { baseline }).ok).toBe(true);
+    const fresh = validateEdl(edited, long);
+    expect(fresh.ok ? [] : fresh.errors).toEqual([expect.stringContaining('zu dicht')]);
+  });
+
+  it('still blocks a fifth overlay', () => {
+    const baseline = edl(all, { overlays: four });
+    const edited = edl(all, { overlays: [...four, t('c1.s15', 'Fünf')] });
+    const r = validateEdl(edited, long, { baseline });
+    expect(r.ok ? [] : r.errors).toEqual([expect.stringMatching(/^Höchstens 4 Einblendungen/)]);
+  });
+
+  it('still blocks moving an overlay next to another one', () => {
+    const three = [t('c1.s5', 'Eins'), t('c2.s3', 'Zwei'), t('c2.s6', 'Drei')];
+    const baseline = edl(all, { overlays: three });
+    const moved = edl(all, { overlays: [three[0], three[1], t('c2.s4', 'Drei')] });
+    const r = validateEdl(moved, long, { baseline });
+    expect(r.ok ? [] : r.errors).toEqual([expect.stringContaining('zu dicht')]);
+  });
+
+  it('enforces both rules without a baseline', () => {
+    const crowded = edl(all, { overlays: [...four, t('c2.s2', 'Fünf')] });
+    const r = validateEdl(crowded, long);
+    expect(r.ok ? [] : r.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^Höchstens 4 Einblendungen/),
+        expect.stringContaining('zu dicht'),
+      ])
+    );
   });
 });
