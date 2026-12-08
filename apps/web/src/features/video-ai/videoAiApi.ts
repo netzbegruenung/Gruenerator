@@ -74,6 +74,19 @@ export async function createProject(body: CreateVideoAiProjectBody) {
   fail(res.body, 'Der KI-Schnitt konnte nicht gestartet werden.');
 }
 
+export async function cutHighlight(id: string, highlightId: string) {
+  const res = await client().cutHighlight({ params: { id, highlightId } });
+  if (res.status === 200) return res.body;
+  if (res.status === 409) {
+    fail(
+      res.body,
+      'Gerade läuft schon ein anderer KI-Schnitt. Warte, bis er fertig ist, und versuch es dann noch einmal.'
+    );
+  }
+  if (res.status === 404) fail(res.body, 'Diesen Vorschlag gibt es nicht mehr.');
+  fail(res.body, 'Der Clip konnte nicht geschnitten werden.');
+}
+
 export async function applyOps(id: string, body: ApplyVideoAiOpsBody) {
   const res = await client().applyOps({ params: { id }, body });
   if (res.status === 200) return res.body;
