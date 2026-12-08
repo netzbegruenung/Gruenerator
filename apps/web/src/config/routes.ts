@@ -389,6 +389,7 @@ const OfficeSuiteLandingPage = lazy(() => import('../features/docs/OfficeSuiteLa
 // old paths as redirects so pinned favourites and search results still resolve.
 const OfficeSuiteRedirect = lazy(() => Promise.resolve({ default: createRedirect('/office') }));
 const StudioPage = lazy(() => import('../features/studio/StudioPage'));
+const NewSharepicPage = lazy(() => import('../features/studio/NewSharepicPage'));
 const PrintVorlageInstantiatePage = lazy(
   () => import('../features/vorlagen/PrintVorlageInstantiatePage')
 );
@@ -1029,6 +1030,13 @@ const standardRoutes: RouteConfig[] = [
   {
     path: '/studio/canvas/:id',
     component: CollabCanvasStudioPage,
+    layoutMode: 'immersive',
+    fallback: createElement(CanvasEditorRouteSkeleton),
+  },
+  // „Neues Sharepic" in the Studio: a blank canvas, opened on its Vorlagen tab.
+  {
+    path: '/studio/sharepic/neu',
+    component: NewSharepicPage,
     layoutMode: 'immersive',
     fallback: createElement(CanvasEditorRouteSkeleton),
   },
