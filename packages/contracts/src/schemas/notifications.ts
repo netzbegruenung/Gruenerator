@@ -56,6 +56,7 @@ export const notificationTypeSchema = z.enum([
   'template_approved',
   'template_rejected',
   'daily_briefing',
+  'friend_message',
   'video_ai_ready',
   'video_ai_failed',
   'support_message',

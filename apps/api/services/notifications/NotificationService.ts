@@ -38,6 +38,8 @@ const IN_APP_ONLY: ReadonlySet<NotificationType> = new Set<NotificationType>([
   'new_avatars',
   // Daily — a daily email would be spam; the sidebar marks it too.
   'daily_briefing',
+  // Grünerator Friends: höchstens eine je Friend und Tag, die Seitenleiste markiert sie.
+  'friend_message',
 ]);
 
 // Project notifications that address the member directly. Under the project

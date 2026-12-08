@@ -260,6 +260,13 @@ export const NOTIFICATION_TYPES: Record<string, NotificationTypeConfig> = {
     group: 'system',
     actions: (ctx) => [openLinkAction('Briefing öffnen')(ctx)],
   },
+  friend_message: {
+    label: 'Friends',
+    description: 'Wenn dir ein Friend von sich aus schreibt',
+    icon: Megaphone,
+    group: 'system',
+    actions: (ctx) => [openLinkAction('Chat öffnen')(ctx)],
+  },
   new_avatars: {
     label: 'Neue Avatare',
     description: 'Wenn neue Profil-Avatare verfügbar sind',
