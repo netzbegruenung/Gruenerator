@@ -100,3 +100,20 @@
 .page-container footer a:hover {
     color: #ddd;
 }
+
+/* WCAG 1.4.10: bei 320 px darf nichts seitlich rollen. Lange Wörter in
+   Überschriften und Fließtext brechen um, breite Tabellen rollen in ihrem
+   eigenen, per Tastatur erreichbaren Bereich (`.table-scroll`). */
+.page-container {
+    overflow-wrap: break-word;
+    hyphens: auto;
+}
+
+.page-container .table-scroll {
+    overflow-x: auto;
+    margin-bottom: 1rem;
+}
+
+.page-container .table-scroll table {
+    margin-bottom: 0;
+}

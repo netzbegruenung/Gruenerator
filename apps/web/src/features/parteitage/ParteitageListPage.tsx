@@ -45,7 +45,7 @@ function ConventionTile({ c }: { c: ConventionSummary }) {
     <li>
       <Link
         to={`/parteitage/${c.slug}`}
-        className="flex h-full flex-col overflow-hidden rounded-lg border border-grey-200 bg-background text-foreground no-underline transition-colors duration-150 hover:border-primary-500 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none dark:border-grey-700"
+        className="flex h-full flex-col overflow-hidden rounded-lg border border-grey-200 bg-background text-foreground no-underline transition-colors duration-150 hover:border-primary-500 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none dark:border-grey-700"
       >
         <span className="flex items-start justify-between gap-sm border-b border-grey-200 bg-primary-500/10 px-md py-sm dark:border-grey-700">
           <span className="flex flex-col">

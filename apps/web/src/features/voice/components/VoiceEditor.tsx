@@ -58,7 +58,7 @@ export default function VoiceEditor({
   useAnnouncement(chunkNotice, 'polite');
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-xl border border-grey-200 bg-background-pure shadow-sm focus-within:ring-[3px] focus-within:ring-ring/50 dark:border-grey-700">
+    <div className="flex flex-col overflow-hidden rounded-xl border border-grey-200 bg-background-pure shadow-sm focus-within:ring-[3px] focus-within:ring-ring dark:border-grey-700">
       <div className="flex flex-col gap-xs p-md">
         <Label htmlFor="voice-text" className="sr-only">
           Text

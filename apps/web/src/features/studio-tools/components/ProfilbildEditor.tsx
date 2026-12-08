@@ -1312,7 +1312,7 @@ export function ProfilbildEditor({
                 // Ohne Foto gibt es nur den Hintergrund zu wählen.
                 disabled={!hasPhoto && tool.id !== 'hintergrund'}
                 onClick={() => setSheet((s) => (s === tool.id ? null : tool.id))}
-                className="flex h-14 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg text-[11px] font-bold text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:cursor-not-allowed disabled:opacity-40 aria-pressed:text-primary-600"
+                className="flex h-14 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg text-[11px] font-bold text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:cursor-not-allowed disabled:opacity-40 aria-pressed:text-primary-600 aria-pressed:inset-ring-2 aria-pressed:inset-ring-current"
               >
                 <tool.icon aria-hidden="true" className="size-6" />
                 {tool.label}
