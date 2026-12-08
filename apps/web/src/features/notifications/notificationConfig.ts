@@ -1,5 +1,6 @@
 import { friendIdSchema } from '@gruenerator/contracts';
 import { Bell, ExternalLink, Power, SmilePlus } from 'lucide-react';
+import { toast } from 'sonner';
 
 import { NOTIFICATION_TYPES } from './types';
 
@@ -23,6 +24,7 @@ export interface NotificationActionContext {
   navigate: (path: string) => void;
   markAsRead: (id: string) => void;
   refreshProfile: () => void;
+  refreshFriends: () => void;
 }
 
 export interface NotificationTypeConfig {
@@ -78,12 +80,17 @@ export function resumeFriendAction(ctx: NotificationActionContext): Notification
     label: 'Wieder einschalten',
     icon: Power,
     run: async (c) => {
-      c.markAsRead(c.notification.id);
       const { getContractsClient } = await import('@gruenerator/shared/api');
-      await getContractsClient().friends.settings({
-        params: { friendId },
-        body: { proactive: true },
-      });
+      const result = await getContractsClient()
+        .friends.settings({ params: { friendId }, body: { proactive: true } })
+        .catch(() => null);
+      if (result?.status !== 200) {
+        // Ungelesen lassen: die Meldung bleibt, bis der Friend wirklich läuft.
+        toast.error('Konnte ihn nicht wieder einschalten. Versuch es in seiner Aktivität.');
+        return;
+      }
+      c.markAsRead(c.notification.id);
+      c.refreshFriends();
     },
   };
 }
