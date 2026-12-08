@@ -7,14 +7,20 @@
  * `uq_chat_threads_user_friend` macht das Anlegen idempotent — wer das Rennen
  * verliert (zweiter Tab), liest den Thread des Gewinners.
  */
-import { friendIdSchema, type FriendId, type FriendSummary } from '@gruenerator/contracts';
+import {
+  FRIEND_PROACTIVE_INTENT,
+  friendIdSchema,
+  type FriendId,
+  type FriendSummary,
+} from '@gruenerator/contracts';
 import { getFriend, getSystemAgent } from '@gruenerator/shared/agents';
 import { generateSlugSuffix } from '@gruenerator/shared/utils';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 
-/** `tool_results.intent` of a message the friend wrote without a user turn. */
-export const FRIEND_PROACTIVE_INTENT = 'friend_proactive';
+import { getFriendPrefs } from './friendPrefs.js';
+
+export { FRIEND_PROACTIVE_INTENT };
 
 export interface FriendThread {
   threadId: string;
@@ -112,6 +118,7 @@ export async function listFriendSummaries(
     ThreadRow & { friend_id: string; last_intent: string | null; last_at: Date | string | null }
   >;
   const byFriend = new Map(rows.map((r) => [r.friend_id, r]));
+  const prefs = await getFriendPrefs(userId, friendIds);
   return friendIds.map((id) => {
     const row = byFriend.get(id);
     const lastAt = row?.last_at ? new Date(row.last_at).toISOString() : null;
@@ -124,6 +131,8 @@ export async function listFriendSummaries(
       // yet. There is no separate read marker: an answer is the acknowledgement.
       unread: row?.last_intent === FRIEND_PROACTIVE_INTENT,
       lastMessageAt: lastAt,
+      proactive: prefs.get(id)?.proactive ?? true,
+      pausedReason: prefs.get(id)?.pausedReason ?? null,
     };
   });
 }

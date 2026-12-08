@@ -16,10 +16,18 @@
  * Der Ledger `friend_runs` (PK Person, Friend, Tag) ist der Claim — höchstens
  * ein Lauf und damit höchstens eine Nachricht je Tag, auch über Cluster-Worker.
  * Seine Zeilen sind zugleich die „Aktivität", die der Thread zeigt.
+ *
+ * Gelernt aus Rakazo und OpenMausBot (beide Apache-2.0, nur die Ideen):
+ * - Der Lauf merkt sich die Posts, die er vorgelegt hat (`seen`), statt nur
+ *   eines Datums; der nächste Lauf legt sie nicht noch einmal vor.
+ * - 👍/👎 der Person auf frühere Nachrichten steht im Prompt.
+ * - Ein Fehlschlag wartet 15 min · 2^(n-1), höchstens 4 h; nach
+ *   `MAX_ATTEMPTS` Fehlschlägen an einem Tag schaltet sich der Friend ab
+ *   (`friend_prefs`, Grund `failures`) und sagt das der Person einmal.
  */
 import { randomUUID } from 'node:crypto';
 
-import { type FriendId, type FriendRunResponse } from '@gruenerator/contracts';
+import { type FriendFeedback, type FriendId, type FriendRunResponse } from '@gruenerator/contracts';
 import { buildChatThreadSlug } from '@gruenerator/shared/utils';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
@@ -34,6 +42,7 @@ import { loadTurnMemories } from '../memory/memoryRetrieval.js';
 import { createNotification } from '../notifications/NotificationService.js';
 import { getInternalFriendPrompt } from '../skills/internalPrompts.js';
 
+import { setFriendProactive } from './friendPrefs.js';
 import { FRIEND_PROACTIVE_INTENT, findFriendThread } from './friendThread.js';
 import { FRIENDS_LANE, FRIENDS_MODEL } from './model.js';
 import { anniversaryWindow, readSocialPosts, type SocialPost } from './socialPosts.js';
@@ -54,6 +63,21 @@ const MESSAGE_MAX = 900;
 const REASON_MAX = 240;
 const MAX_REFS = 3;
 const TIMEOUT_MS = 30_000;
+/** Ab so vielen Fehlschlägen an einem Tag schaltet sich der Friend ab. */
+export const MAX_ATTEMPTS = 5;
+/** So weit zurück zählt, was ein Lauf schon vorgelegt hat. */
+const SEEN_DAYS = 30;
+const FEEDBACK_DAYS = 90;
+const FEEDBACK_LIMIT = 8;
+
+/**
+ * SQL-Bedingung: ein fehlgeschlagener Lauf von heute ist wieder dran. Wartezeit
+ * 15 min · 2^(Versuche − 1), höchstens 4 h. `t` ist der Tabellenname oder Alias.
+ */
+export function failedRunDue(t: string): string {
+  return `(${t}.outcome = 'failed' AND ${t}.attempts < ${MAX_ATTEMPTS}
+    AND ${t}.updated_at < NOW() - LEAST(15 * POWER(2, ${t}.attempts - 1), 240) * INTERVAL '1 minute')`;
+}
 
 export interface Decision {
   post: boolean;
@@ -62,7 +86,7 @@ export interface Decision {
   refs: string[];
 }
 
-interface Inputs {
+export interface Inputs {
   locale: 'de-DE' | 'de-AT';
   firstName: string | null;
   lvName: string | null;
@@ -70,16 +94,18 @@ interface Inputs {
   anniversary: SocialPost[];
   threadTail: Array<{ role: string; content: string }>;
   memoryLines: string;
+  feedback: Array<{ day: string; value: FriendFeedback; reason: string | null }>;
 }
 
 // ── Ledger ──────────────────────────────────────────────────────────────────
 
+/** Den Lauf von heute beanspruchen; gibt die Nummer dieses Versuchs zurück, sonst null. */
 async function claim(
   userId: string,
   friendId: FriendId,
   day: string,
   force: boolean
-): Promise<boolean> {
+): Promise<number | null> {
   const db = getPostgresInstance();
   if (force) {
     await db.query(`DELETE FROM friend_runs WHERE user_id = $1 AND friend_id = $2 AND day = $3`, [
@@ -88,15 +114,24 @@ async function claim(
       day,
     ]);
   }
-  const rows = await db.query(
+  const rows = (await db.query(
     `INSERT INTO friend_runs (user_id, friend_id, day, outcome) VALUES ($1, $2, $3, 'pending')
-     ON CONFLICT (user_id, friend_id, day) DO UPDATE SET outcome = 'pending', updated_at = NOW()
-       WHERE friend_runs.outcome IN ('pending', 'failed')
-         AND friend_runs.updated_at < NOW() - INTERVAL '${STALE_CLAIM_INTERVAL}'
-     RETURNING user_id`,
+     ON CONFLICT (user_id, friend_id, day) DO UPDATE
+       SET outcome = 'pending', attempts = friend_runs.attempts + 1, updated_at = NOW()
+       WHERE (friend_runs.outcome = 'pending'
+              AND friend_runs.updated_at < NOW() - INTERVAL '${STALE_CLAIM_INTERVAL}')
+          OR ${failedRunDue('friend_runs')}
+     RETURNING attempts`,
     [userId, friendId, day]
-  );
-  return rows.length > 0;
+  )) as Array<{ attempts: number }>;
+  return rows[0]?.attempts ?? null;
+}
+
+interface Finish {
+  refs?: string[];
+  seen?: string[];
+  threadId?: string | null;
+  messageId?: string | null;
 }
 
 async function finish(
@@ -105,15 +140,73 @@ async function finish(
   day: string,
   outcome: 'posted' | 'silent' | 'failed',
   reason: string,
-  refs: string[] = [],
-  threadId: string | null = null
+  extra: Finish = {}
 ): Promise<FriendRunResponse> {
   await getPostgresInstance().query(
-    `UPDATE friend_runs SET outcome = $4, reason = $5, refs = $6, thread_id = COALESCE($7, thread_id), updated_at = NOW()
+    `UPDATE friend_runs SET outcome = $4, reason = $5, refs = $6, seen = $7,
+       thread_id = COALESCE($8, thread_id), message_id = COALESCE($9, message_id), updated_at = NOW()
      WHERE user_id = $1 AND friend_id = $2 AND day = $3`,
-    [userId, friendId, day, outcome, reason.slice(0, REASON_MAX), JSON.stringify(refs), threadId]
+    [
+      userId,
+      friendId,
+      day,
+      outcome,
+      reason.slice(0, REASON_MAX),
+      JSON.stringify(extra.refs ?? []),
+      JSON.stringify(extra.seen ?? []),
+      extra.threadId ?? null,
+      extra.messageId ?? null,
+    ]
   );
   return { outcome, reason };
+}
+
+/** Nach dem letzten erlaubten Fehlschlag: abschalten und es der Person einmal sagen. */
+async function pauseAfterFailures(
+  userId: string,
+  friendId: FriendId,
+  thread: { threadTitle: string; slugSuffix: string },
+  reason: string
+): Promise<void> {
+  await setFriendProactive(userId, friendId, false, 'failures');
+  log.warn(`friend paused after ${MAX_ATTEMPTS} failed runs user=${userId} friend=${friendId}`);
+  await createNotification({
+    userId,
+    type: 'friend_message',
+    title: `${thread.threadTitle} meldet sich nicht mehr von selbst`,
+    body: `Das Nachsehen ist heute ${MAX_ATTEMPTS}-mal fehlgeschlagen (${reason.slice(0, 80)}). Du kannst es in der Aktivität wieder einschalten.`,
+    actionUrl: `/chat/${buildChatThreadSlug(thread.threadTitle, thread.slugSuffix)}`,
+    groupKey: `friend-${friendId}-paused`,
+    metadata: { friendId, paused: true },
+  }).catch((error: unknown) => {
+    log.warn(`friend pause notification failed user=${userId}: ${(error as Error).message}`);
+  });
+}
+
+/** URLs, die frühere Läufe schon vorgelegt haben (letzte `SEEN_DAYS` Tage). */
+async function loadSeen(userId: string, friendId: FriendId, day: string): Promise<Set<string>> {
+  const rows = (await getPostgresInstance().query(
+    `SELECT DISTINCT jsonb_array_elements_text(seen) AS url FROM friend_runs
+     WHERE user_id = $1 AND friend_id = $2 AND outcome IN ('posted', 'silent')
+       AND day < $3::date AND day >= $3::date - ${SEEN_DAYS}`,
+    [userId, friendId, day]
+  )) as Array<{ url: string }>;
+  return new Set(rows.map((r) => r.url));
+}
+
+/** 👍/👎 der Person auf frühere Nachrichten, mit dem damaligen Anlass. */
+async function loadFeedback(
+  userId: string,
+  friendId: FriendId,
+  day: string
+): Promise<Inputs['feedback']> {
+  return (await getPostgresInstance().query(
+    `SELECT day::text AS day, feedback AS value, reason FROM friend_runs
+     WHERE user_id = $1 AND friend_id = $2 AND feedback IS NOT NULL
+       AND day >= $3::date - ${FEEDBACK_DAYS}
+     ORDER BY day DESC LIMIT ${FEEDBACK_LIMIT}`,
+    [userId, friendId, day]
+  )) as Inputs['feedback'];
 }
 
 async function previousRunDay(
@@ -193,6 +286,15 @@ export function buildPrompt(inputs: Inputs, day: string): string {
       : '## Heute vor einem Jahr gepostet\n(keine)'
   );
   if (inputs.memoryLines) parts.push(`## Gedächtnis der Person\n${inputs.memoryLines}`);
+  if (inputs.feedback.length > 0) {
+    const lines = inputs.feedback.map(
+      (f) =>
+        `- ${f.day} ${f.value === 'negative' ? '👎' : '👍'} Anlass: ${f.reason ?? '(unbekannt)'}`
+    );
+    parts.push(
+      `## Rückmeldungen der Person zu deinen Nachrichten (👎 = so etwas nicht mehr, 👍 = gern wieder)\n${lines.join('\n')}`
+    );
+  }
   parts.push(
     inputs.threadTail.length > 0
       ? `## Bisheriger Chat (älteste zuerst)\n${inputs.threadTail.map((m) => `${m.role === 'user' ? 'Person' : 'Du'}: ${m.content}`).join('\n')}`
@@ -272,11 +374,17 @@ export function composeMessage(decision: Decision, byTag: ReadonlyMap<string, So
 
 // ── Lauf ────────────────────────────────────────────────────────────────────
 
-async function decide(
+export type DecisionGenerate = typeof aiObject<Decision>;
+
+/**
+ * Die Entscheidung selbst, ohne Datenbank: Eingaben rein, Entscheidung raus.
+ * Die Silence-Eval (`evals/friends/`) ruft genau diese Funktion.
+ */
+export async function decideWith(
   inputs: Inputs,
   day: string,
   system: string,
-  userId: string
+  generate: DecisionGenerate
 ): Promise<{
   decision: Decision;
   byTag: Map<string, SocialPost>;
@@ -286,25 +394,21 @@ async function decide(
   inputs.anniversary.forEach((p, i) => byTag.set(`J${i + 1}`, p));
   const known = new Set(byTag.keys());
   const prompt = buildPrompt(inputs, day);
-  const result = await runWithUsageContext(
-    { req: { user: { id: userId } }, feature: 'friends' },
-    () =>
-      aiObject<Decision>({
-        lane: FRIENDS_LANE,
-        pinned: FRIENDS_MODEL,
-        system,
-        prompt,
-        toolName: 'friend_entscheidung',
-        toolDescription: 'Entscheide, ob du der Person heute schreibst, und gib die Nachricht ab.',
-        schema: TOOL_SCHEMA,
-        validate: (input) => validateDecision(input, known),
-        temperature: 0.5,
-        maxOutputTokens: 4000,
-        timeoutMs: TIMEOUT_MS,
-        attempts: 2,
-        label: 'friends:proactive',
-      })
-  );
+  const result = await generate({
+    lane: FRIENDS_LANE,
+    pinned: FRIENDS_MODEL,
+    system,
+    prompt,
+    toolName: 'friend_entscheidung',
+    toolDescription: 'Entscheide, ob du der Person heute schreibst, und gib die Nachricht ab.',
+    schema: TOOL_SCHEMA,
+    validate: (input) => validateDecision(input, known),
+    temperature: 0.5,
+    maxOutputTokens: 4000,
+    timeoutMs: TIMEOUT_MS,
+    attempts: 2,
+    label: 'friends:proactive',
+  });
   return result.ok ? { decision: result.data, byTag } : null;
 }
 
@@ -316,11 +420,11 @@ async function appendMessage(
   expectedLast: string | null,
   content: string,
   refs: string[]
-): Promise<boolean> {
+): Promise<string | null> {
   // Eigener Halter: ein laufender Turn der Person (anderer Halter) gewinnt, der
   // Lauf schreibt dann nicht dazwischen.
   const lease = await acquireThreadRun(threadId, `friend:${friendId}`, randomUUID());
-  if (!lease) return false;
+  if (!lease) return null;
   try {
     const db = getPostgresInstance();
     return await db.transaction(async (client) => {
@@ -330,17 +434,17 @@ async function appendMessage(
         [threadId]
       );
       const lastId = (last.rows[0] as { id: string } | undefined)?.id ?? null;
-      if (lastId !== expectedLast) return false;
-      await client.query(
+      if (lastId !== expectedLast) return null;
+      const inserted = await client.query(
         `INSERT INTO chat_messages (thread_id, role, content, tool_results, user_id)
-         VALUES ($1, 'assistant', $2, $3, NULL)`,
+         VALUES ($1, 'assistant', $2, $3, NULL) RETURNING id`,
         [threadId, content, JSON.stringify({ intent: FRIEND_PROACTIVE_INTENT, friendId, refs })]
       );
       await client.query(
         `UPDATE chat_threads SET updated_at = NOW() WHERE id = $1 AND user_id = $2`,
         [threadId, userId]
       );
-      return true;
+      return (inserted.rows[0] as { id: string }).id;
     });
   } finally {
     await lease.release();
@@ -363,21 +467,28 @@ export async function runFriendProactive(
   if (!profile || !profile.hasConsent) return null;
   const thread = await findFriendThread(userId, friendId);
   if (!thread) return null;
-  if (!(await claim(userId, friendId, day, opts.force === true))) return null;
+  const attempt = await claim(userId, friendId, day, opts.force === true);
+  if (attempt === null) return null;
+
+  const fail = async (reason: string): Promise<FriendRunResponse> => {
+    const result = await finish(userId, friendId, day, 'failed', reason);
+    if (attempt >= MAX_ATTEMPTS) await pauseAfterFailures(userId, friendId, thread, reason);
+    return result;
+  };
 
   try {
     const system = getInternalFriendPrompt(`${friendId}-proaktiv`);
     if (!system) {
       log.error(`no internal brief friends/${friendId}-proaktiv.md — run skipped`);
-      return await finish(userId, friendId, day, 'failed', 'Auftrag fehlt (internes Repo)');
+      return await fail('Auftrag fehlt (internes Repo)');
     }
 
     const country = profile.locale === 'de-AT' ? 'AT' : 'DE';
     const since = (await previousRunDay(userId, friendId, day)) ?? shiftDay(day, -2);
     const lv = lvForRoles(profile.roles, profile.locale);
     const anniversary = anniversaryWindow(day);
-    const [national, regional, yearAgo, tail, memoryLines] = await Promise.all([
-      readSocialPosts({ since, country, limit: RECENT_LIMIT }),
+    const [national, regional, yearAgo, tail, memoryLines, seen, feedback] = await Promise.all([
+      readSocialPosts({ since, country, limit: RECENT_LIMIT * 2 }),
       lv
         ? Promise.all(
             lv.codes.map((code) => readSocialPosts({ since, landesverband: code, limit: LV_LIMIT }))
@@ -386,17 +497,23 @@ export async function runFriendProactive(
       readSocialPosts({ ...anniversary, country, limit: ANNIVERSARY_LIMIT }),
       loadThreadTail(thread.threadId),
       loadMemoryLines(userId),
+      loadSeen(userId, friendId, day),
+      loadFeedback(userId, friendId, day),
     ]);
 
     const inputs: Inputs = {
       locale: profile.locale,
       firstName: profile.firstName,
       lvName: lv?.name ?? null,
-      recent: dedupe([...regional, ...national]).slice(0, RECENT_LIMIT),
+      recent: dedupe([...regional, ...national])
+        .filter((p) => !seen.has(p.url))
+        .slice(0, RECENT_LIMIT),
       anniversary: yearAgo,
       threadTail: tail.tail,
       memoryLines,
+      feedback,
     };
+    const shown = [...inputs.recent, ...inputs.anniversary].map((p) => p.url);
     if (inputs.recent.length === 0 && inputs.anniversary.length === 0) {
       return await finish(
         userId,
@@ -407,17 +524,22 @@ export async function runFriendProactive(
       );
     }
 
-    const decided = await decide(inputs, day, system, userId);
-    if (!decided)
-      return await finish(userId, friendId, day, 'failed', 'Keine gültige Modellantwort');
+    const decided = await runWithUsageContext(
+      { req: { user: { id: userId } }, feature: 'friends' },
+      () => decideWith(inputs, day, system, aiObject<Decision>)
+    );
+    if (!decided) return await fail('Keine gültige Modellantwort');
     const { decision, byTag } = decided;
     const refUrls = decision.refs.map((t) => byTag.get(t)?.url).filter((u): u is string => !!u);
     if (!decision.post) {
-      return await finish(userId, friendId, day, 'silent', decision.reason, refUrls);
+      return await finish(userId, friendId, day, 'silent', decision.reason, {
+        refs: refUrls,
+        seen: shown,
+      });
     }
 
     const content = composeMessage(decision, byTag);
-    const written = await appendMessage(
+    const messageId = await appendMessage(
       thread.threadId,
       userId,
       friendId,
@@ -425,14 +547,15 @@ export async function runFriendProactive(
       content,
       refUrls
     );
-    if (!written) {
+    if (!messageId) {
+      // `seen` bleibt leer: die Posts hat die Person nie zu sehen bekommen.
       return await finish(
         userId,
         friendId,
         day,
         'silent',
         'Die Person schrieb gerade im Thread — nicht dazwischen gefunkt.',
-        refUrls
+        { refs: refUrls }
       );
     }
 
@@ -451,11 +574,14 @@ export async function runFriendProactive(
     log.info(
       `friend message posted user=${userId} friend=${friendId} refs=${decision.refs.join(',')}`
     );
-    return await finish(userId, friendId, day, 'posted', decision.reason, refUrls, thread.threadId);
+    return await finish(userId, friendId, day, 'posted', decision.reason, {
+      refs: refUrls,
+      seen: shown,
+      threadId: thread.threadId,
+      messageId,
+    });
   } catch (error) {
     log.error(`friend run failed user=${userId} friend=${friendId}: ${(error as Error).message}`);
-    return await finish(userId, friendId, day, 'failed', (error as Error).message).catch(
-      () => null
-    );
+    return await fail((error as Error).message).catch(() => null);
   }
 }

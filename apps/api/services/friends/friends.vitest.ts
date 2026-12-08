@@ -6,7 +6,14 @@ vi.mock('../../database/services/QdrantService/index.js', () => ({ getQdrantInst
 import { getQdrantInstance } from '../../database/services/QdrantService/index.js';
 import { zeitraum } from '../../routes/chat/agents/socialPostsTool.js';
 
-import { buildPrompt, composeMessage, validateDecision, type Decision } from './proactiveRun.js';
+import {
+  buildPrompt,
+  composeMessage,
+  failedRunDue,
+  MAX_ATTEMPTS,
+  validateDecision,
+  type Decision,
+} from './proactiveRun.js';
 import {
   anniversaryWindow,
   buildSocialPostFilter,
@@ -145,6 +152,7 @@ describe('proactive decision', () => {
         anniversary: [post()],
         threadTail: [],
         memoryLines: '',
+        feedback: [],
       },
       '2026-12-08'
     );
@@ -164,10 +172,58 @@ describe('proactive decision', () => {
         anniversary: [],
         threadTail: [],
         memoryLines: '',
+        feedback: [],
       },
       '2026-12-08'
     );
     expect(prompt).toContain('Die Person ist in Österreich aktiv.');
+  });
+
+  it("puts the person's ratings with their occasion into the prompt", () => {
+    const prompt = buildPrompt(
+      {
+        locale: 'de-DE',
+        firstName: null,
+        lvName: null,
+        recent: [],
+        anniversary: [post()],
+        threadTail: [],
+        memoryLines: '',
+        feedback: [
+          { day: '2026-12-05', value: 'negative', reason: 'Jahrestag Klimageld' },
+          { day: '2026-12-01', value: 'positive', reason: null },
+        ],
+      },
+      '2026-12-08'
+    );
+    expect(prompt).toContain('- 2026-12-05 👎 Anlass: Jahrestag Klimageld');
+    expect(prompt).toContain('- 2026-12-01 👍 Anlass: (unbekannt)');
+  });
+
+  it('leaves the ratings section out when there are none', () => {
+    const prompt = buildPrompt(
+      {
+        locale: 'de-DE',
+        firstName: null,
+        lvName: null,
+        recent: [],
+        anniversary: [],
+        threadTail: [],
+        memoryLines: '',
+        feedback: [],
+      },
+      '2026-12-08'
+    );
+    expect(prompt).not.toContain('Rückmeldungen');
+  });
+});
+
+describe('failure backoff', () => {
+  it('waits 15 min doubling up to 4 h and stops at the attempt cap', () => {
+    const sql = failedRunDue('r');
+    expect(sql).toContain(`r.attempts < ${MAX_ATTEMPTS}`);
+    expect(sql).toContain('LEAST(15 * POWER(2, r.attempts - 1), 240)');
+    expect(sql).toContain("r.outcome = 'failed'");
   });
 });
 
