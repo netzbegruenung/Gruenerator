@@ -79,7 +79,7 @@
     "@cantoo/fontkit": "^2.0.12",
     "@cantoo/pdf-lib": "^2.11.1",
     "@crawlee/cheerio": "^3.18.2",
-    "@crawlee/core": "^3.18.2",
+    "@crawlee/core": "^4.0.0",
     "@crawlee/playwright": "^3.18.2",
     "@ffprobe-installer/ffprobe": "^2.1.2",
     "@gruenerator/contracts": "workspace:*",
