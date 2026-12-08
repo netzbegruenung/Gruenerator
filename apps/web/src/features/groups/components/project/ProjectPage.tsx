@@ -505,7 +505,7 @@ const ProjectPage = memo(
           }}
           onlineMembers={onlineMembers}
           add={
-            canShare
+            canShare && isSystem
               ? {
                   menuProps: addMenuProps,
                   open: addExisting.menuOpen,
@@ -515,8 +515,6 @@ const ProjectPage = memo(
                 }
               : null
           }
-          emailLevel={membership?.email_notifications}
-          showEmailMenu={isTeam && hasOthers}
           menu={{
             onSearchAustausch: hasAustauschTab
               ? () => {

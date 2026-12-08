@@ -1,4 +1,3 @@
-import { type GroupEmailNotifications } from '@gruenerator/contracts';
 import {
   Button,
   DropdownMenu,
@@ -28,7 +27,6 @@ import { RobotAvatar } from '../../../../components/common/RobotAvatar';
 import { resolveApiAssetUrl } from '../../../../utils/platform';
 import { getGroupInitials, type GroupMember } from '../../hooks/useGroups';
 import { ProjectAddMenu } from '../ProjectAddMenu';
-import { ProjectEmailMenu } from '../ProjectEmailMenu';
 
 import { useProject } from './ProjectContext';
 
@@ -63,9 +61,6 @@ interface ProjectHeaderProps {
     onClose: () => void;
     content: ReactNode;
   } | null;
-  /** E-Mail-Glocke; null, solange niemand sonst im Projekt ist. */
-  emailLevel: GroupEmailNotifications | null | undefined;
-  showEmailMenu: boolean;
   /** Einträge im ⋮-Menü; null blendet den Eintrag aus. */
   menu: {
     onSearchAustausch: (() => void) | null;
@@ -88,11 +83,9 @@ export function ProjectHeader({
   avatar,
   onlineMembers,
   add,
-  emailLevel,
-  showEmailMenu,
   menu,
 }: ProjectHeaderProps) {
-  const { groupId, isAdmin, isSystem, onSuccessMessage, onErrorMessage } = useProject();
+  const { groupId, isAdmin, isSystem } = useProject();
   const avatarInputRef = useRef<HTMLInputElement>(null);
   // Neuer Zeitstempel nach dem Hochladen: sonst zeigt der Browser das alte Bild aus dem Cache.
   const [avatarTimestamp, setAvatarTimestamp] = useState(Date.now());
@@ -270,14 +263,6 @@ export function ProjectHeader({
               {add.content}
             </PopoverContent>
           </Popover>
-        )}
-        {showEmailMenu && (
-          <ProjectEmailMenu
-            groupId={groupId}
-            level={emailLevel}
-            onSuccessMessage={onSuccessMessage}
-            onErrorMessage={onErrorMessage}
-          />
         )}
         {hasMenu && (
           <DropdownMenu>
