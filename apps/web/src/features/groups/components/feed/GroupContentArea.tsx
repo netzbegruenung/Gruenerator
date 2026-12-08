@@ -255,23 +255,25 @@ export function GroupContentArea({
   const content = view === 'austausch' && hasAustausch ? austauschSection : pane;
   return (
     <GroupMentionProvider value={mentionOptions}>
-      <div className="flex flex-col gap-lg min-[900px]:flex-row min-[900px]:items-start min-[900px]:gap-xl">
-        <div className="flex min-w-0 flex-1 flex-col gap-sm">
-          {tabBar}
+      {/* Die Reiter stehen allein über beiden Spalten; darunter beginnen
+          Inhalt und Widgets auf derselben Höhe. */}
+      <div className="flex flex-col gap-lg">
+        {tabBar}
+        <div className="flex flex-col gap-lg min-[900px]:flex-row min-[900px]:items-start min-[900px]:gap-xl">
           <div
             role="tabpanel"
             id={PROJECT_TABPANEL_ID}
             aria-labelledby={`projekt-reiter-${view}`}
-            className="flex min-w-0 flex-col gap-md"
+            className="flex min-w-0 flex-1 flex-col gap-md"
           >
             {isLoading ? <LoadingSection label="Inhalte werden geladen …" /> : content}
           </div>
+          {view === 'uebersicht' && (
+            <div className="flex min-w-0 flex-col gap-md min-[900px]:w-[340px] min-[900px]:shrink-0">
+              {sidebar({ onDiscuss })}
+            </div>
+          )}
         </div>
-        {view === 'uebersicht' && (
-          <div className="flex min-w-0 flex-col gap-md min-[900px]:w-[340px] min-[900px]:shrink-0">
-            {sidebar({ onDiscuss })}
-          </div>
-        )}
       </div>
     </GroupMentionProvider>
   );
