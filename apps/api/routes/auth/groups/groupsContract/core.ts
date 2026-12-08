@@ -25,6 +25,7 @@ import {
   setGroupArchived,
   updateGroupInfo,
 } from '../../../../services/groups/groupMutations.js';
+import { markGroupSeen, setGroupViewPrefs } from '../../../../services/groups/projectMemberView.js';
 import { trashGroup } from '../../../../services/groups/groupTrash.js';
 import { teamChatShareExistsSql } from '../../../../services/groups/projectThreadScope.js';
 import { SYSTEM_GROUP_FORBIDDEN } from '../../../../services/groups/systemGroup.js';
@@ -319,6 +320,7 @@ export const coreRoutes = {
 
       const row = (await postgres.queryOne(
         `SELECT gm.role, gm.joined_at, gm.email_notifications,
+                gm.last_seen_at, gm.hidden_sidebar_cards, gm.start_view,
                 g.id, g.name, g.description, g.created_at, g.created_by, g.join_token,
                 g.settings, g.avatar_url, g.links, g.is_public, g.audience, g.slug_suffix,
                 g.group_type, g.is_system, g.landesverband, g.recipes_exclusive, g.archived_at, g.color
@@ -331,6 +333,9 @@ export const coreRoutes = {
         role: string;
         joined_at: string | Date | null;
         email_notifications: GroupEmailNotifications;
+        last_seen_at: string | Date | null;
+        hidden_sidebar_cards: string[] | null;
+        start_view: string | null;
         id: string;
         name: string;
         description: string | null;
@@ -393,6 +398,9 @@ export const coreRoutes = {
             isAdmin,
             notifications_muted: row.email_notifications === 'none',
             email_notifications: row.email_notifications,
+            last_seen_at: toIsoOrNull(row.last_seen_at),
+            hidden_sidebar_cards: row.hidden_sidebar_cards ?? [],
+            start_view: row.start_view ?? null,
           },
         },
       };
@@ -784,6 +792,44 @@ export const coreRoutes = {
     const result = await writeGroupEmailSetting(args, level);
     if (result.status !== 200) return result;
     return { status: 200 as const, body: { success: true as const, level } };
+  }),
+
+  markGroupSeen: s.route(groupsContract.markGroupSeen, async (args) => {
+    try {
+      const result = await markGroupSeen(args.params.groupId, getUserId(args.req));
+      if (!result) {
+        return {
+          status: 404 as const,
+          body: { success: false as const, message: 'Du bist nicht Mitglied dieses Projekts.' },
+        };
+      }
+      return { status: 200 as const, body: { success: true as const, ...result } };
+    } catch (error) {
+      log.error('[groupsContract.markGroupSeen] Error:', error);
+      return {
+        status: 500 as const,
+        body: { success: false as const, message: 'Fehler beim Speichern.' },
+      };
+    }
+  }),
+
+  setGroupViewPrefs: s.route(groupsContract.setGroupViewPrefs, async (args) => {
+    try {
+      const result = await setGroupViewPrefs(args.params.groupId, getUserId(args.req), args.body);
+      if (!result) {
+        return {
+          status: 404 as const,
+          body: { success: false as const, message: 'Du bist nicht Mitglied dieses Projekts.' },
+        };
+      }
+      return { status: 200 as const, body: { success: true as const, ...result } };
+    } catch (error) {
+      log.error('[groupsContract.setGroupViewPrefs] Error:', error);
+      return {
+        status: 500 as const,
+        body: { success: false as const, message: 'Fehler beim Speichern.' },
+      };
+    }
   }),
 
   listMembers: s.route(groupsContract.listMembers, async (args) => {

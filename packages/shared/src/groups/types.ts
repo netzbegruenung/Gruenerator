@@ -102,6 +102,11 @@ export interface GroupMembership {
   isAdmin: boolean;
   /** Which of this project's notifications reach the caller by email. */
   email_notifications?: GroupEmailNotifications | null;
+  /** Last visit (ISO); null/absent = never. */
+  last_seen_at?: string | null;
+  /** Sidebar cards the caller hid (stored ids, may be unknown to this client). */
+  hidden_sidebar_cards?: string[];
+  start_view?: string | null;
 }
 
 export interface VerifyTokenResult {
