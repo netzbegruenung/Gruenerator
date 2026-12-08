@@ -26,7 +26,7 @@ interface GroupContentAreaProps {
   isAdmin: boolean;
   /** Austausch (Beiträge, Kommentare) only once somebody else is in the Projekt, or in the system Projekt. */
   hasAustausch: boolean;
-  /** Offener Reiter; „austausch" rendert diese Komponente selbst, „widgets" die Widgets als Raster. */
+  /** Offener Reiter; „austausch" rendert diese Komponente selbst. */
   view: ProjectTab;
   /** Die Reiterleiste über dem Inhalt der linken Spalte. */
   tabBar: ReactNode;
@@ -52,11 +52,8 @@ interface GroupContentAreaProps {
    * `onDiscuss` holt ein Wissen-Element in den Austausch (null: es gibt keinen
    * Austausch).
    */
-  /** Die Widgets: als Spalte neben der Übersicht oder als Raster im Reiter „Widgets“. */
-  sidebar: (ctx: {
-    onDiscuss: ((item: GroupFeedItem) => void) | null;
-    layout: 'column' | 'grid';
-  }) => ReactNode;
+  /** Die Widgets der Übersicht: breit daneben, schmal darunter. */
+  sidebar: (ctx: { onDiscuss: ((item: GroupFeedItem) => void) | null }) => ReactNode;
   /**
    * Zählt hoch, wenn jemand „Im Austausch suchen" im Projektmenü wählt: dann
    * scrollt der Austausch ins Bild, und das Suchfeld erscheint mit Fokus. 0 = nie gewählt.
@@ -254,14 +251,8 @@ export function GroupContentArea({
   );
 
   // Links die Reiter, rechts die Widgets — nur in der Übersicht, damit die
-  // übrigen Reiter die volle Breite haben. Schmal fällt die Spalte weg; dann
-  // führt der Reiter „Widgets“ zu ihnen.
-  const content =
-    view === 'widgets'
-      ? sidebar({ onDiscuss, layout: 'grid' })
-      : view === 'austausch' && hasAustausch
-        ? austauschSection
-        : pane;
+  // übrigen Reiter die volle Breite haben. Schmal stehen die Widgets darunter.
+  const content = view === 'austausch' && hasAustausch ? austauschSection : pane;
   return (
     <GroupMentionProvider value={mentionOptions}>
       <div className="flex flex-col gap-lg min-[900px]:flex-row min-[900px]:items-start min-[900px]:gap-xl">
@@ -273,16 +264,12 @@ export function GroupContentArea({
             aria-labelledby={`projekt-reiter-${view}`}
             className="flex min-w-0 flex-col gap-md"
           >
-            {isLoading && view !== 'widgets' ? (
-              <LoadingSection label="Inhalte werden geladen …" />
-            ) : (
-              content
-            )}
+            {isLoading ? <LoadingSection label="Inhalte werden geladen …" /> : content}
           </div>
         </div>
         {view === 'uebersicht' && (
-          <div className="flex min-w-0 flex-col gap-md max-[899px]:hidden min-[900px]:w-[340px] min-[900px]:shrink-0">
-            {sidebar({ onDiscuss, layout: 'column' })}
+          <div className="flex min-w-0 flex-col gap-md min-[900px]:w-[340px] min-[900px]:shrink-0">
+            {sidebar({ onDiscuss })}
           </div>
         )}
       </div>

@@ -47,8 +47,9 @@ describe('visibleProjectViews', () => {
         showAustausch: false,
         hasContents: true,
         hasBoard: false,
+        showWidgets: false,
       })
-    ).toEqual(['uebersicht', 'chats', 'inhalte', 'widgets']);
+    ).toEqual(['uebersicht', 'chats', 'inhalte']);
   });
 
   it('team with board: all tabs in the fixed order', () => {
@@ -58,6 +59,7 @@ describe('visibleProjectViews', () => {
         showAustausch: true,
         hasContents: true,
         hasBoard: true,
+        showWidgets: true,
       })
     ).toEqual(['uebersicht', 'chats', 'austausch', 'inhalte', 'aufgaben', 'widgets']);
   });

@@ -113,7 +113,7 @@ import {
 } from './ProjectSettingsDialog';
 import { ProjectTabs } from './ProjectTabs';
 import { ProjectTasksCard } from './ProjectTasksCard';
-import { ProjectWidgetsPane } from './ProjectWidgetsPane';
+import { type ProjectWidgetLayout, ProjectWidgetsPane } from './ProjectWidgetsPane';
 import {
   newSinceLabel,
   newSinceVisit,
@@ -373,6 +373,7 @@ const GroupInfoSection = memo(
     );
     const onlineCount = onlineMembers.length;
     const memberCount = members?.length ?? 0;
+    const isMember = !!data?.membership;
     // System group: every user is a member, no member info, only instance
     // admins (`isAdmin` there) share. Hides all team chrome. Every other project
     // offers it — a project is used alone or with others, whatever its stored
@@ -431,8 +432,9 @@ const GroupInfoSection = memo(
           showAustausch: hasAustauschTab,
           hasContents: fileItems.length > 0 || (canShare && !isSystem),
           hasBoard,
+          showWidgets: isMember,
         }),
-      [showChats, hasAustauschTab, fileItems.length, canShare, isSystem, hasBoard]
+      [showChats, hasAustauschTab, fileItems.length, canShare, isSystem, hasBoard, isMember]
     );
     const view = resolveProjectTab(
       searchParams.get('ansicht'),
@@ -475,7 +477,6 @@ const GroupInfoSection = memo(
     // „Neu seit …“ rechnet mit dem Stand beim Öffnen; gesetzt wird der neue
     // Stand erst mit „Alles gelesen“ oder beim Verlassen der Seite — sonst wäre
     // die Karte schon beim ersten Abruf wieder leer.
-    const isMember = !!data?.membership;
     const [visit, setVisit] = useState<{ groupId: string; since: string | null } | null>(null);
     useEffect(() => {
       if (!isMember || visit?.groupId === groupId) return;
@@ -579,13 +580,9 @@ const GroupInfoSection = memo(
         ),
       [setViewPrefs, hiddenCards, onSuccessMessage, onErrorMessage]
     );
-    const cardMenu = (card: ProjectSidebarCard, inWidgetsTab = false) =>
+    const cardMenu = (card: ProjectSidebarCard) =>
       isMember ? (
-        <ProjectCardMenu
-          card={card}
-          onHide={hideCard}
-          onCustomize={inWidgetsTab ? null : () => selectTab('widgets')}
-        />
+        <ProjectCardMenu card={card} onHide={hideCard} onCustomize={() => selectTab('widgets')} />
       ) : null;
     const show = (card: ProjectSidebarCard) => !hiddenCards.includes(card);
     // Wer verwalten darf, entscheidet dieselbe Regel wie auf dem Server
@@ -735,18 +732,19 @@ const GroupInfoSection = memo(
     const orderedCards = orderWidgets(availableCards, data?.membership?.widget_order ?? []);
     const visibleCards = orderedCards.filter(show);
     const hiddenAvailable = orderedCards.filter((c) => !show(c));
-    const reorderWidgets = (ids: ProjectSidebarCard[]) =>
+    // Ein Zug im Reiter „Widgets“ ändert Reihenfolge und Auswahl in einem Rutsch.
+    // Ausgeblendete, die es hier gerade nicht gibt, bleiben ausgeblendet.
+    const saveWidgetLayout = (layout: ProjectWidgetLayout) =>
       setViewPrefs.mutate(
-        // Ausgeblendete behalten ihren Platz hinten, damit Einblenden sie dort findet.
-        { widgetOrder: [...ids, ...hiddenAvailable] },
         {
-          onError: (err: Error) =>
-            onErrorMessage?.(err.message || 'Die Reihenfolge konnte nicht gespeichert werden.'),
-        }
-      );
-    const showWidget = (card: ProjectSidebarCard) =>
-      setViewPrefs.mutate(
-        { hiddenSidebarCards: hiddenCards.filter((c) => c !== card) as ProjectSidebarCard[] },
+          widgetOrder: [...layout.visible, ...layout.hidden],
+          hiddenSidebarCards: [
+            ...layout.hidden,
+            ...(hiddenCards.filter(
+              (c) => !availableCards.includes(c as ProjectSidebarCard)
+            ) as ProjectSidebarCard[]),
+          ],
+        },
         {
           onError: (err: Error) =>
             onErrorMessage?.(err.message || 'Die Widgets konnten nicht gespeichert werden.'),
@@ -1063,6 +1061,13 @@ const GroupInfoSection = memo(
                 items={fileItems}
                 emptyText="Dateien und Docs, die Chats hier nutzen."
               />
+            ) : view === 'widgets' ? (
+              <ProjectWidgetsPane
+                visible={visibleCards}
+                hidden={hiddenAvailable}
+                onChange={saveWidgetLayout}
+                onReset={widgetsCustomized ? resetWidgets : null}
+              />
             ) : view === 'aufgaben' ? (
               <ProjectBoardTasksCard
                 groupId={groupId}
@@ -1115,9 +1120,8 @@ const GroupInfoSection = memo(
           actions={shareActions}
           onUseTemplate={handleCloneTemplate}
           cloningId={cloneTemplate.isPending ? (cloneTemplate.variables ?? null) : null}
-          sidebar={({ onDiscuss, layout }) => {
-            // Im Reiter „Widgets“ ist man schon beim Anpassen: dort nur „ausblenden“.
-            const menu = (card: ProjectSidebarCard) => cardMenu(card, layout === 'grid');
+          sidebar={({ onDiscuss }) => {
+            const menu = cardMenu;
             const renderWidget = (card: ProjectSidebarCard): ReactNode => {
               switch (card) {
                 case 'anweisungen':
@@ -1239,18 +1243,6 @@ const GroupInfoSection = memo(
                   );
               }
             };
-            if (layout === 'grid') {
-              return (
-                <ProjectWidgetsPane
-                  widgets={visibleCards.map((id) => ({ id, node: renderWidget(id) }))}
-                  hidden={hiddenAvailable}
-                  editable={isMember}
-                  onReorder={reorderWidgets}
-                  onShow={showWidget}
-                  onReset={widgetsCustomized ? resetWidgets : null}
-                />
-              );
-            }
             return (
               <>
                 {visibleCards.map((id) => (
