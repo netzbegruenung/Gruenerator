@@ -157,6 +157,29 @@ describe('findHighlights', () => {
     expect(await findHighlights({ units, brief, locale: 'de-DE' })).toEqual([]);
   });
 
+  it('keeps the ratings and leaves broken ones empty without a repair turn', async () => {
+    const bewertung = { einstieg: 'stark', aussage: 'mittel', verstaendlich: 'schwach' };
+    const seen: StructuredValidation<unknown>[] = [];
+    aiObject.mockImplementation(async (call: Call) => {
+      const first = call.validate(
+        {
+          clips: [
+            { ...clip('c1.s1', 'c1.s2'), bewertung },
+            { ...clip('c1.s3', 'c1.s4'), bewertung: { einstieg: 'super' } },
+            clip('c1.s5', 'c1.s6'),
+          ],
+        },
+        1,
+        2
+      );
+      seen.push(first);
+      return first.ok ? { ok: true, data: first.value } : { ok: false, error: first.error };
+    });
+    const result = await findHighlights({ units, brief, locale: 'de-DE' });
+    expect(seen[0]?.ok).toBe(true);
+    expect(result.map((c) => c.bewertung)).toEqual([bewertung, null, null]);
+  });
+
   it('sends a clickbait title back for repair and keeps the sober one', async () => {
     const seen: StructuredValidation<unknown>[] = [];
     aiObject.mockImplementation(async (call: Call) => {
