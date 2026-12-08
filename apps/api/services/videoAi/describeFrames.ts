@@ -26,7 +26,7 @@ const answerSchema = z.object({ zellen: z.array(frameCellSchema) });
 
 const CONCURRENCY = 3;
 
-const TOOL_SCHEMA = {
+export const FRAME_TOOL_SCHEMA = {
   type: 'object',
   properties: {
     zellen: {
@@ -38,6 +38,8 @@ const TOOL_SCHEMA = {
           text_im_bild: { type: 'string', description: 'Wörtlich, leer wenn keiner' },
           beschreibung: { type: 'string', description: 'Höchstens 15 Wörter' },
         },
+        // Without this the Cortecs fallback drops position and text_im_bild.
+        required: ['position', 'text_im_bild', 'beschreibung'],
       },
     },
   },
@@ -72,7 +74,7 @@ async function describeSheet(sheet: ContactSheet): Promise<FrameCell[]> {
     ],
     toolName: 'zellen_beschreiben',
     toolDescription: 'Beschreibt jede Zelle des Kontaktbogens.',
-    schema: TOOL_SCHEMA,
+    schema: FRAME_TOOL_SCHEMA,
     temperature: 0.2,
     timeoutMs: 60_000,
     label: 'video_ai_frames',
