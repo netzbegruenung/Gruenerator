@@ -263,18 +263,19 @@ function WidgetColumn({
     <section
       aria-labelledby={titleId}
       className={cn(
-        // Wie die Widgets in der Seitenleiste; als Ablageziel erst beim Ziehen markiert.
-        'flex flex-col gap-2 rounded-[20px] bg-card px-md py-sm shadow-sm outline-2 outline-offset-2 transition-[outline-color]',
+        // Keine eigene Fläche: die Karten trennt ihr Schatten wie in der Seitenleiste.
+        // Als Ablageziel ist die Liste erst beim Ziehen umrandet.
+        '-m-2 flex flex-col gap-sm rounded-[24px] p-2 outline-2 transition-[outline-color]',
         active ? 'outline-dashed outline-grey-300 dark:outline-grey-600' : 'outline-transparent',
         isOver && 'outline-solid outline-primary-400 dark:outline-primary-600'
       )}
     >
-      <h2 id={titleId} className="m-0 py-1 text-[15px] font-semibold">
+      <h2 id={titleId} className="m-0 px-1 text-[15px] font-semibold">
         {COLUMN_TITLES[column]}
         <span className="ml-1.5 text-[13px] font-normal text-muted-foreground">{cards.length}</span>
       </h2>
       <SortableContext items={cards} strategy={verticalListSortingStrategy}>
-        <ul ref={setNodeRef} className="-mx-2 m-0 flex min-h-[64px] list-none flex-col gap-0.5 p-0">
+        <ul ref={setNodeRef} className="m-0 flex min-h-[72px] list-none flex-col gap-md p-0">
           {cards.map((card) => (
             <WidgetTile key={card} card={card} column={column} onMove={onMove} />
           ))}
@@ -288,7 +289,7 @@ function WidgetColumn({
         </ul>
       </SortableContext>
       {showAiNote && (
-        <p className="m-0 pb-1 text-[13px] text-muted-foreground">
+        <p className="m-0 px-1 text-[13px] text-muted-foreground">
           Anweisungen, Gedächtnis, Rezepte und Notebooks wirken in Chats weiter, auch wenn sie hier
           stehen.
         </p>
@@ -340,9 +341,9 @@ function WidgetTile({
       {...pointerHandlers}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
-        // Zeilen wie in den Listen der Widgets; erst die gezogene hebt sich ab.
-        'group/tile flex cursor-grab select-none items-center gap-3 rounded-[12px] py-2.5 pr-2 pl-0.5 transition-colors hover:bg-background-alt',
-        isDragging && 'relative z-10 cursor-grabbing bg-card shadow-lg hover:bg-card'
+        // Karten wie die Widgets der Seitenleiste (Fläche, Radius, Schatten, Abstand).
+        'group/tile flex cursor-grab select-none items-center gap-3 rounded-[20px] bg-card py-3 pr-4 pl-2 shadow-sm',
+        isDragging && 'relative z-10 cursor-grabbing shadow-lg'
       )}
     >
       <button
