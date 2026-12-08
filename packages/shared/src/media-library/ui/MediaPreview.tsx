@@ -52,6 +52,7 @@ export function MediaPreview({
 
   if (item.mediaType === 'video') {
     return detail ? (
+      // eslint-disable-next-line jsx-a11y/media-has-caption -- user upload from the media library, no transcript exists (same stance as #6269)
       <video
         src={mediaStreamUrl(item, urlOptions)}
         controls
@@ -94,6 +95,7 @@ export function MediaPreview({
   if (item.mediaType === 'audio') {
     return detail ? (
       <span className="flex size-full items-center justify-center p-md">
+        {/* eslint-disable-next-line jsx-a11y/media-has-caption -- user upload from the media library, no transcript exists (same stance as #6269) */}
         <audio src={mediaStreamUrl(item, urlOptions)} controls className="w-full" />
       </span>
     ) : (

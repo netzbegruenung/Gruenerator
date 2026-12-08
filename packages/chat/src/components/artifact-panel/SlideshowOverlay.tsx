@@ -169,8 +169,10 @@ export function SlideshowOverlay({
           className="max-h-full max-w-full object-contain"
         />
       ) : failed[index] ? (
+        // contrast-ok: on the bg-black slideshow stage, white/80 is about 13:1
         <p className="text-sm text-white/80">Folie konnte nicht gerendert werden.</p>
       ) : (
+        // contrast-ok: on the bg-black slideshow stage, white/70 is above 9:1
         <Loader2 className="size-8 animate-spin text-white/70" aria-label="Rendere Folie" />
       )}
     </div>,

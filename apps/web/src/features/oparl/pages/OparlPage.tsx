@@ -92,12 +92,12 @@ const OparlPage = () => {
 
           <div className="flex flex-wrap gap-4 mb-5 pb-4 border-b border-grey-200 dark:border-grey-700">
             <div className="flex flex-col gap-0.5">
-              <span className="text-xs text-foreground opacity-60 uppercase">Stadt</span>
+              <span className="text-xs text-muted-foreground uppercase">Stadt</span>
               <span className="text-sm text-foreground font-medium">{selectedPaper.city}</span>
             </div>
             {selectedPaper.date && (
               <div className="flex flex-col gap-0.5">
-                <span className="text-xs text-foreground opacity-60 uppercase">Datum</span>
+                <span className="text-xs text-muted-foreground uppercase">Datum</span>
                 <span className="text-sm text-foreground font-medium">
                   {formatDate(selectedPaper.date)}
                 </span>
@@ -105,7 +105,7 @@ const OparlPage = () => {
             )}
             {selectedPaper.paperType && (
               <div className="flex flex-col gap-0.5">
-                <span className="text-xs text-foreground opacity-60 uppercase">Typ</span>
+                <span className="text-xs text-muted-foreground uppercase">Typ</span>
                 <span className="text-sm text-foreground font-medium">
                   {selectedPaper.paperType}
                 </span>
@@ -113,7 +113,7 @@ const OparlPage = () => {
             )}
             {selectedPaper.reference && (
               <div className="flex flex-col gap-0.5">
-                <span className="text-xs text-foreground opacity-60 uppercase">Referenz</span>
+                <span className="text-xs text-muted-foreground uppercase">Referenz</span>
                 <span className="text-sm text-foreground font-medium">
                   {selectedPaper.reference}
                 </span>
@@ -183,7 +183,7 @@ const OparlPage = () => {
 
       {indexedCities.length > 0 && (
         <div className="flex items-center gap-sm mt-md flex-wrap justify-center max-md:flex-col max-md:items-stretch max-md:px-4">
-          <span className="text-sm text-foreground opacity-70">Stadt filtern:</span>
+          <span className="text-sm text-muted-foreground">Stadt filtern:</span>
           <select
             className="px-3 py-2 border border-grey-200 dark:border-grey-700 rounded-lg bg-background-alt text-foreground text-sm cursor-pointer min-w-[150px] max-md:w-full focus:outline-none focus:border-[var(--klee)]"
             value={selectedCity || ''}
@@ -215,7 +215,7 @@ const OparlPage = () => {
       )}
 
       {!isSearching && lastQuery && results.length === 0 && (
-        <div className="text-center p-xl text-foreground opacity-70">
+        <div className="text-center p-xl text-muted-foreground">
           Keine Ergebnisse für &quot;{lastQuery}&quot; gefunden
         </div>
       )}
@@ -246,7 +246,7 @@ const OparlPage = () => {
                     {paper.city}
                   </span>
                   {paper.date && (
-                    <span className="text-[13px] text-foreground opacity-70">
+                    <span className="text-[13px] text-muted-foreground">
                       {formatDate(paper.date)}
                     </span>
                   )}
@@ -266,7 +266,7 @@ const OparlPage = () => {
                   </div>
                 )}
 
-                <div className="text-xs text-foreground opacity-60 mt-auto pt-2">
+                <div className="text-xs text-muted-foreground mt-auto pt-2">
                   Relevanz: {Math.round(paper.score * 100)}%
                 </div>
               </button>

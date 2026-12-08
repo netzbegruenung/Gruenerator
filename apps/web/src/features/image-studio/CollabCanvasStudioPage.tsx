@@ -298,7 +298,7 @@ function CollabCanvasStudioContent() {
         onTitleChange={handleTitleChange}
         className="max-w-full text-[14.5px] font-bold text-white truncate"
         editableClassName="cursor-pointer rounded px-1.5 -mx-1.5 hover:bg-white/15 transition-colors"
-        inputClassName="text-[14.5px] [@media(pointer:coarse)]:text-[16px] font-bold text-white bg-white/15 border border-white/40 rounded px-1.5 -mx-1.5 outline-none w-64 max-w-full placeholder:text-white/60"
+        inputClassName="text-[14.5px] [@media(pointer:coarse)]:text-[16px] font-bold text-white bg-white/15 border border-white/40 rounded px-1.5 -mx-1.5 outline-none w-64 max-w-full placeholder:text-white"
         ariaLabel="Canvas-Titel bearbeiten"
       />
       {!isLive && (
@@ -310,7 +310,7 @@ function CollabCanvasStudioContent() {
         />
       )}
       {/* Mobil ist Platz für eine Zeile unter dem Titel statt eines Punkts. */}
-      <span className="canvas-mobile:hidden flex items-center gap-1 text-xs text-white/80">
+      <span className="canvas-mobile:hidden flex items-center gap-1 text-xs text-white">
         {isLive ? (
           <>
             <PiCheck size={12} aria-hidden="true" />
@@ -398,6 +398,7 @@ function CollabCanvasStudioContent() {
       onClick={handleCancel}
       aria-label="Zurück zum Studio"
       title="Zurück zum Studio"
+      // contrast-ok: icon on the editor menubar gradient, white/90 on its darkest stop (#00553B) is 7.5:1
       className="flex items-center justify-center size-[34px] max-canvas-mobile:size-8 rounded-[10px] border-none bg-transparent cursor-pointer text-white/90 transition-[background-color,color] duration-200 hover:bg-white/15 hover:text-white"
     >
       <PiArrowLeft size={20} />
