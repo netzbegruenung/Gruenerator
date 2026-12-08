@@ -20,6 +20,7 @@ interface NotificationItemProps {
   onDismiss: (id: string, isUnread: boolean) => void;
   navigate: (path: string) => void;
   refreshProfile: () => void;
+  refreshFriends: () => void;
 }
 
 const NotificationItem = memo(
@@ -30,6 +31,7 @@ const NotificationItem = memo(
     onDismiss,
     navigate,
     refreshProfile,
+    refreshFriends,
   }: NotificationItemProps) => {
     const config = getNotificationConfig(notification.type);
     const ctx: NotificationActionContext = {
@@ -37,6 +39,7 @@ const NotificationItem = memo(
       navigate,
       markAsRead: onMarkAsRead,
       refreshProfile,
+      refreshFriends,
     };
     const actions = getNotificationActions(notification.type, ctx);
     const body = truncateBody(notification.body);
