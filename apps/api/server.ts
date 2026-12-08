@@ -78,6 +78,7 @@ import { startCleanupScheduler as startExportCleanup } from './services/subtitle
 import { tusServer, handleBinaryUpload } from './services/subtitler/tusService.js';
 import { shutdownLangfuseTelemetry } from './services/telemetry/langfuseTelemetry.js';
 import { startTrashPurge } from './services/trash/trashPurgeService.js';
+import { startVideoAiRenderWorker } from './services/videoAi/render/renderWorker.js';
 import { startVideoAiWorker } from './services/videoAi/videoAiWorker.js';
 import { getCorsOrigins, PRIMARY_DOMAIN } from './utils/domainUtils.js';
 import { createLogger } from './utils/logger.js';
@@ -378,6 +379,8 @@ async function startWorker(): Promise<void> {
   startPodcastWorker();
   // Analyses and cuts queued KI-Schnitt projects. Same cluster-safe claim.
   startVideoAiWorker();
+  // Renders finished KI-Schnitt videos (ffmpeg, Mediathek, post texts). Same claim.
+  startVideoAiRenderWorker();
 
   // Dispatches the Content Sync workflow on its schedule — GitHub throttles the
   // cron itself (#2972). Cluster-safe: each slot is claimed once in Redis.
