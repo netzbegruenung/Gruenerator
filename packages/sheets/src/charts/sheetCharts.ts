@@ -46,7 +46,12 @@ export function decodeChartSpec(name: string | null | undefined): ChartSpec | nu
   if (!name?.startsWith(CHART_NAME_PREFIX)) return null;
   try {
     const raw = JSON.parse(name.slice(CHART_NAME_PREFIX.length)) as Partial<ChartSpec>;
-    if (typeof raw.range !== 'string' || !raw.chartType || !(raw.chartType in CHART_TYPE_LABELS)) {
+    // hasOwn, not `in`: `in` also accepts inherited names like "toString".
+    if (
+      typeof raw.range !== 'string' ||
+      !raw.chartType ||
+      !Object.hasOwn(CHART_TYPE_LABELS, raw.chartType)
+    ) {
       return null;
     }
     return { range: raw.range, chartType: raw.chartType, title: raw.title ?? '' };

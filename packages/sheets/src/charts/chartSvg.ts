@@ -54,6 +54,18 @@ function color(i: number): string {
   return COLORS[i % COLORS.length]!;
 }
 
+/**
+ * Line patterns per series, so colour is never the only difference between
+ * two lines (WCAG 1.4.1 — same rule as the chat's line charts, see
+ * documentation/docs/basics/barrierefreiheit.md). The legend draws the pattern too.
+ */
+const DASHES = ['', '6 3', '2 3', '8 3 2 3', '1 3'];
+
+function dashAttr(i: number): string {
+  const dash = DASHES[i % DASHES.length]!;
+  return dash ? ` stroke-dasharray="${dash}"` : '';
+}
+
 /** "Nice" axis ticks covering [min, max] (always including 0). */
 export function niceTicks(min: number, max: number, target = 5): number[] {
   const lo = Math.min(0, min);
@@ -82,8 +94,9 @@ interface LegendLayout {
   height: number;
 }
 
-function legend(labels: string[], width: number, bottom: number): LegendLayout {
-  const swatch = 10;
+function legend(labels: string[], width: number, bottom: number, asLines: boolean): LegendLayout {
+  // Line charts show a short stroke with the series' pattern, the rest a swatch.
+  const swatch = asLines ? 20 : 10;
   const gap = 14;
   const lineHeight = 18;
   const items = labels.map((label, i) => {
@@ -110,7 +123,9 @@ function legend(labels: string[], width: number, bottom: number): LegendLayout {
     let x = PAD + (width - lineWidth) / 2;
     const y = bottom - height + li * lineHeight + lineHeight / 2;
     for (const it of line) {
-      svg += `<rect x="${x}" y="${y - swatch / 2}" width="${swatch}" height="${swatch}" rx="2" fill="${color(it.i)}"/>`;
+      svg += asLines
+        ? `<line x1="${x}" x2="${x + swatch}" y1="${y}" y2="${y}" stroke="${color(it.i)}" stroke-width="2"${dashAttr(it.i)}/>`
+        : `<rect x="${x}" y="${y - 5}" width="${swatch}" height="10" rx="2" fill="${color(it.i)}"/>`;
       svg += `<text x="${x + swatch + 5}" y="${y}" dominant-baseline="central" font-size="${LEGEND_FONT}" fill="${TEXT}">${esc(it.text)}</text>`;
       x += it.w + gap;
     }
@@ -169,7 +184,7 @@ function cartesian(data: SheetChartData, plot: Box): string {
         const area = [`${centre(0)},${zeroY}`, ...points, `${centre(rows.length - 1)},${zeroY}`];
         svg += `<polygon points="${area.join(' ')}" fill="${color(s)}" fill-opacity="0.3"/>`;
       }
-      svg += `<polyline class="series" points="${points.join(' ')}" fill="none" stroke="${color(s)}" stroke-width="2"/>`;
+      svg += `<polyline class="series" points="${points.join(' ')}" fill="none" stroke="${color(s)}" stroke-width="2"${dashAttr(s)}/>`;
       if (chartType === 'line') {
         rows.forEach((row, i) => {
           svg += `<circle cx="${centre(i)}" cy="${yOf(Number(row[key]) || 0)}" r="3" fill="${color(s)}"/>`;
@@ -234,7 +249,8 @@ export function buildChartSvg(data: SheetChartData, size: ChartSize = CHART_SIZE
     const labels = isPie
       ? data.rows.map((row) => String(row[data.categoryKey] ?? ''))
       : data.seriesKeys;
-    const leg = legend(labels, width - 2 * PAD, height - PAD);
+    const asLines = data.chartType === 'line' || data.chartType === 'area';
+    const leg = legend(labels, width - 2 * PAD, height - PAD, asLines);
     body += leg.svg;
     const plot: Box = {
       x: PAD,
