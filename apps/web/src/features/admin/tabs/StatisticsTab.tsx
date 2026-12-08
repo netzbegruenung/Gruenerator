@@ -54,7 +54,9 @@ const KIND_NOTES: Partial<Record<AdminStatsKind, string>> = {
   signups:
     'Bei Konten aus der Zeit vor der Umstellung auf Better Auth ist das Anmeldedatum nachgetragen und nicht verlässlich.',
   chats:
-    'Leere Chats löscht der Grünerator sofort; sie fehlen. Dokument-Chats entstehen beim Öffnen des Chats neben einem Dokument, auch ohne Nachricht.',
+    'Leere Chats löscht der Grünerator sofort; sie fehlen. Dokument-Chats entstehen beim Öffnen des Chats neben einem Dokument, auch ohne Nachricht. Automatisch angelegte Chats und Kopien geteilter Chats werden erst seit Dezember 2026 getrennt gezählt.',
+  documents:
+    'Dokumente aus dem Chat, automatisch angelegte und Duplikate werden erst seit Dezember 2026 getrennt gezählt; ältere stehen unter ihrer Art.',
   designs:
     'Seit 24.11.2026 wird jedes im Chat erzeugte Sharepic gespeichert und zählt hier; vorher nur, wenn es im Studio geöffnet oder per Chat geändert wurde. Wochen davor sind nicht vergleichbar. Der Zähler trennt Chat und Studio nicht.',
   ai_images:
@@ -93,6 +95,13 @@ const SUBTYPE_LABELS: Partial<Record<AdminStatsKind, Record<string, string>>> = 
     search: 'Suche',
     notebook: 'Notebook',
     dokument: 'Dokument-Chat',
+    job: 'Automatisch (Briefing, Aufgaben, Friends)',
+    copy: 'Kopie eines geteilten Chats',
+  },
+  documents: {
+    chat: 'Aus dem Chat',
+    job: 'Automatisch',
+    copy: 'Duplikat',
   },
   templates: {
     gruenerator: 'Design-Vorlage',

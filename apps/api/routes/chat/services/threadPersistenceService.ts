@@ -5,7 +5,7 @@
  * Wraps PostgreSQL queries for thread CRUD and message storage.
  */
 
-import { type NotebookSourceRef, type RoleRef } from '@gruenerator/contracts';
+import { type CreationOrigin, type NotebookSourceRef, type RoleRef } from '@gruenerator/contracts';
 import { generateSlugSuffix } from '@gruenerator/shared/utils';
 
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
@@ -84,6 +84,8 @@ export async function createThread(
     groupId?: string;
     /** „Temporärer Chat": not listed, no memory, hard-deleted after 24 h. */
     temporary?: boolean;
+    /** Default `ui`; an automatic run says `job` (admin statistics, #6357). */
+    createdVia?: CreationOrigin;
   }
 ): Promise<{
   id: string;
@@ -96,8 +98,8 @@ export async function createThread(
   const postgres = getPostgresInstance();
   const result = (await insertThreadWithSlugRetry((slugSuffix) =>
     postgres.query(
-      `INSERT INTO chat_threads (user_id, agent_id, title, thread_type, notebook_collection_id, notebook_collection_ids, slug_suffix, group_id, is_temporary)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      `INSERT INTO chat_threads (user_id, agent_id, title, thread_type, notebook_collection_id, notebook_collection_ids, slug_suffix, group_id, is_temporary, created_via)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        RETURNING id, user_id, agent_id, title, thread_type, slug_suffix`,
       [
         userId,
@@ -109,6 +111,7 @@ export async function createThread(
         slugSuffix,
         options?.groupId ?? null,
         options?.temporary === true,
+        options?.createdVia ?? 'ui',
       ]
     )
   )) as {

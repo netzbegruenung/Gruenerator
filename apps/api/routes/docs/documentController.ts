@@ -78,8 +78,8 @@ router.post('/:id/duplicate', async (req: Request, res: Response) => {
     const duplicatedContent = ensureHtml(original.content || '');
     const newDoc = (await db.query(
       `INSERT INTO collaborative_documents
-        (title, created_by, last_edited_by, document_subtype, permissions, is_public, content)
-       VALUES ($1, $2, $2, $3, $4, false, $5)
+        (title, created_by, last_edited_by, document_subtype, permissions, is_public, content, created_via)
+       VALUES ($1, $2, $2, $3, $4, false, $5, 'copy')
        RETURNING *`,
       [
         newTitle,
