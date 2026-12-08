@@ -150,7 +150,7 @@ function OverflowIndicator({ citations, count, variant, onNavigate }: OverflowIn
                 'focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none'
               )}
             >
-              <span className="text-muted-foreground">+{count} more</span>
+              <span className="text-muted-foreground">+{count} weitere</span>
             </button>
           </PopoverTrigger>
           <PopoverContent
@@ -189,7 +189,7 @@ function OverflowIndicator({ citations, count, variant, onNavigate }: OverflowIn
             )}
           >
             <span className="text-muted-foreground text-sm tabular-nums">
-              +{count} more sources
+              +{count} weitere Quellen
             </span>
           </button>
         </PopoverTrigger>
@@ -339,7 +339,7 @@ function StackedCitations({ id, citations, className, onNavigate }: StackedCitat
               )}
             </div>
             <span className="text-muted-foreground text-sm tabular-nums">
-              {citations.length} source{citations.length !== 1 && 's'}
+              {citations.length} {citations.length === 1 ? 'Quelle' : 'Quellen'}
             </span>
           </button>
         </PopoverTrigger>

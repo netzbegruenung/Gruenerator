@@ -19,7 +19,7 @@ describe('CitationList overflow', () => {
       const user = userEvent.setup();
       render(<CitationList id="list" citations={citations} maxVisible={1} variant={variant} />);
 
-      const more = screen.getByRole('button', { name: /\+2 more/ });
+      const more = screen.getByRole('button', { name: /\+2 weitere/ });
       more.focus();
       await user.keyboard('{Enter}');
 
