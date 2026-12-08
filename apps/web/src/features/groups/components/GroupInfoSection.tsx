@@ -1,5 +1,6 @@
 import { useAgentStore } from '@gruenerator/chat/stores';
 import {
+  DEFAULT_HIDDEN_SIDEBAR_CARDS,
   type GroupEmailNotifications,
   type LandesverbandId,
   type ProjectSidebarCard,
@@ -560,7 +561,8 @@ const GroupInfoSection = memo(
       [updateParams]
     );
     const hiddenCards = useMemo(
-      () => data?.membership?.hidden_sidebar_cards ?? [],
+      // Ohne Mitgliedschaft gilt derselbe Standard wie für neue Mitglieder.
+      () => data?.membership?.hidden_sidebar_cards ?? DEFAULT_HIDDEN_SIDEBAR_CARDS,
       [data?.membership?.hidden_sidebar_cards]
     );
     const setViewPrefs = useSetGroupViewPrefs(groupId);

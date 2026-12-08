@@ -256,6 +256,11 @@ export const projectSidebarCardSchema = z.enum([
   'mitglieder',
 ]);
 export type ProjectSidebarCard = z.infer<typeof projectSidebarCardSchema>;
+/**
+ * Hidden until a member shows them: the member list also has its own tab.
+ * Mirrors the column default of `group_memberships.hidden_sidebar_cards`.
+ */
+export const DEFAULT_HIDDEN_SIDEBAR_CARDS: readonly ProjectSidebarCard[] = ['mitglieder'];
 
 export const projectViewSchema = z.enum([
   'uebersicht',
