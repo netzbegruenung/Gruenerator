@@ -61,6 +61,14 @@ export default function ProjektBearbeitenScreen() {
   const [shareWriteDefault, setShareWriteDefault] = useState(true);
   const [austauschEnabled, setAustauschEnabled] = useState(true);
   const [seeded, setSeeded] = useState(false);
+  // Stand der Zusammenarbeits-Felder beim Öffnen: verglichen wird damit, nicht mit einem
+  // später nachgeladenen `group`, sonst ginge ein veralteter Wert als Änderung raus.
+  const [collabBase, setCollabBase] = useState<{
+    chatsSharedDefault: boolean;
+    sharePolicy: GroupSharePolicy;
+    shareWriteDefault: boolean;
+    austauschEnabled: boolean;
+  } | null>(null);
   const { locale } = useAuth();
   const [color, setColor] = useState<GroupColor | null>(null);
   const dark = useColorScheme() === 'dark';
@@ -72,10 +80,17 @@ export default function ProjektBearbeitenScreen() {
       setLandesverband(group.landesverband ?? null);
       setRecipesExclusive(group.recipes_exclusive === true);
       setColor(resolveGroupColor(group.color));
-      setChatsSharedDefault(group.chats_shared_default !== false);
-      setSharePolicy(group.share_policy === 'admins' ? 'admins' : 'members');
-      setShareWriteDefault(group.share_write_default !== false);
-      setAustauschEnabled(group.austausch_enabled !== false);
+      const base = {
+        chatsSharedDefault: group.chats_shared_default !== false,
+        sharePolicy: group.share_policy === 'admins' ? ('admins' as const) : ('members' as const),
+        shareWriteDefault: group.share_write_default !== false,
+        austauschEnabled: group.austausch_enabled !== false,
+      };
+      setCollabBase(base);
+      setChatsSharedDefault(base.chatsSharedDefault);
+      setSharePolicy(base.sharePolicy);
+      setShareWriteDefault(base.shareWriteDefault);
+      setAustauschEnabled(base.austauschEnabled);
       setSeeded(true);
     }
   }, [group, seeded]);
@@ -86,10 +101,10 @@ export default function ProjektBearbeitenScreen() {
     landesverband === (group?.landesverband ?? null) &&
     recipesExclusive === (group?.recipes_exclusive === true) &&
     color === resolveGroupColor(group?.color) &&
-    chatsSharedDefault === (group?.chats_shared_default !== false) &&
-    sharePolicy === (group?.share_policy === 'admins' ? 'admins' : 'members') &&
-    shareWriteDefault === (group?.share_write_default !== false) &&
-    austauschEnabled === (group?.austausch_enabled !== false);
+    chatsSharedDefault === collabBase?.chatsSharedDefault &&
+    sharePolicy === collabBase.sharePolicy &&
+    shareWriteDefault === collabBase.shareWriteDefault &&
+    austauschEnabled === collabBase.austauschEnabled;
   const showCollaboration =
     !!group && canEditCollaboration(group, detailsQuery.data?.membership.isAdmin === true);
   const canSave = seeded && name.trim().length > 0 && !unchanged && !isPending && !!id;
@@ -103,18 +118,13 @@ export default function ProjektBearbeitenScreen() {
         landesverband,
         ...(!group?.is_system && { recipesExclusive }),
         color,
-        ...(showCollaboration && {
-          ...(chatsSharedDefault !== (group?.chats_shared_default !== false) && {
-            chatsSharedDefault,
+        ...(showCollaboration &&
+          collabBase && {
+            ...(chatsSharedDefault !== collabBase.chatsSharedDefault && { chatsSharedDefault }),
+            ...(sharePolicy !== collabBase.sharePolicy && { sharePolicy }),
+            ...(shareWriteDefault !== collabBase.shareWriteDefault && { shareWriteDefault }),
+            ...(austauschEnabled !== collabBase.austauschEnabled && { austauschEnabled }),
           }),
-          ...(sharePolicy !== (group?.share_policy === 'admins' ? 'admins' : 'members') && {
-            sharePolicy,
-          }),
-          ...(shareWriteDefault !== (group?.share_write_default !== false) && {
-            shareWriteDefault,
-          }),
-          ...(austauschEnabled !== (group?.austausch_enabled !== false) && { austauschEnabled }),
-        }),
       },
       {
         onSuccess: () => {

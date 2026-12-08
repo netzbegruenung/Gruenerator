@@ -342,7 +342,8 @@ export default function ProjektDetailScreen() {
           latest: projectNews.news,
           allRead: projectNews.allRead,
           onMarkAllRead: projectNews.markAllRead,
-          onSummarize: projectNews.news.latest.length >= 2 ? summarizeNews : null,
+          // Wie im Web: zusammenfassen heißt einen Projekt-Chat starten.
+          onSummarize: showChats && projectNews.news.latest.length >= 2 ? summarizeNews : null,
         }}
       />
     );
