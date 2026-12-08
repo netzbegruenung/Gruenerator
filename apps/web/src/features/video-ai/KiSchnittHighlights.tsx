@@ -2,7 +2,8 @@
  * The result of a KI-Schnitt in mode `highlights`: the scored clip proposals
  * of one long video as a 9:16 card grid, best first. "Schneiden" turns a
  * proposal into a normal KI-Schnitt project (its card then links there);
- * "Verwerfen" only hides the card on this page.
+ * "Verwerfen" hides the card for good (stored on the proposal); the hidden
+ * ones can be shown again and taken back.
  *
  * No still frame per proposal exists in the DTO, so the cover is a neutral
  * 9:16 placeholder; the time range is shown once, under it.
@@ -15,7 +16,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
-import { cutHighlight, projectQueryKey, projectsQueryKey } from './videoAiApi';
+import { cutHighlight, dismissHighlight, projectQueryKey, projectsQueryKey } from './videoAiApi';
 
 const mmss = (s: number) =>
   `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -27,14 +28,16 @@ function HighlightCard({
   highlight,
   cutting,
   busy,
+  dismissed,
   onCut,
-  onDiscard,
+  onToggleDismissed,
 }: {
   highlight: VideoAiHighlight;
   cutting: boolean;
   busy: boolean;
+  dismissed: boolean;
   onCut: () => void;
-  onDiscard: () => void;
+  onToggleDismissed: () => void;
 }) {
   const range = highlightRange(highlight);
   return (
@@ -84,11 +87,11 @@ function HighlightCard({
             <Button
               size="sm"
               variant="ghost"
-              onClick={onDiscard}
+              onClick={onToggleDismissed}
               disabled={busy}
-              aria-label={`„${highlight.titel}“ verwerfen`}
+              aria-label={`„${highlight.titel}“ ${dismissed ? 'zurückholen' : 'verwerfen'}`}
             >
-              Verwerfen
+              {dismissed ? 'Zurückholen' : 'Verwerfen'}
             </Button>
           </>
         )}
@@ -100,7 +103,9 @@ function HighlightCard({
 export default function KiSchnittHighlights({ project }: { project: VideoAiProjectDto }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [discarded, setDiscarded] = useState<ReadonlySet<string>>(new Set());
+  // Optimistic until the project query refetches: id → dismissed.
+  const [pending, setPending] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const [showDismissed, setShowDismissed] = useState(false);
 
   const cut = useMutation({
     mutationFn: (highlightId: string) => cutHighlight(project.id, highlightId),
@@ -113,9 +118,49 @@ export default function KiSchnittHighlights({ project }: { project: VideoAiProje
     onError: (e) => toast.error(e.message),
   });
 
-  const shown = [...(project.highlights ?? [])]
-    .filter((h) => !discarded.has(h.id))
-    .sort((a, b) => b.score - a.score);
+  const setLocal = (id: string, value: boolean | null) =>
+    setPending((map) => {
+      const next = new Map(map);
+      if (value === null) next.delete(id);
+      else next.set(id, value);
+      return next;
+    });
+
+  const dismiss = useMutation({
+    mutationFn: ({ id, dismissed }: { id: string; dismissed: boolean }) =>
+      dismissHighlight(project.id, id, dismissed),
+    onMutate: ({ id, dismissed }) => setLocal(id, dismissed),
+    onSuccess: async (_, { id, dismissed }) => {
+      await queryClient.invalidateQueries({ queryKey: projectQueryKey(project.slugSuffix) });
+      setLocal(id, null);
+      if (dismissed) {
+        toast.success('Vorschlag verworfen', {
+          action: { label: 'Rückgängig', onClick: () => dismiss.mutate({ id, dismissed: false }) },
+        });
+      }
+    },
+    onError: (e, { id }) => {
+      setLocal(id, null);
+      toast.error(e.message);
+    },
+  });
+
+  const isDismissed = (h: VideoAiHighlight) => pending.get(h.id) ?? h.dismissed;
+  const sorted = [...(project.highlights ?? [])].sort((a, b) => b.score - a.score);
+  const shown = sorted.filter((h) => !isDismissed(h));
+  const hidden = sorted.filter(isDismissed);
+
+  const card = (h: VideoAiHighlight) => (
+    <HighlightCard
+      key={h.id}
+      highlight={h}
+      cutting={cut.isPending && cut.variables === h.id}
+      busy={cut.isPending}
+      dismissed={isDismissed(h)}
+      onCut={() => cut.mutate(h.id)}
+      onToggleDismissed={() => dismiss.mutate({ id: h.id, dismissed: !isDismissed(h) })}
+    />
+  );
 
   return (
     <section aria-labelledby="ki-schnitt-highlights" className="mt-lg space-y-md">
@@ -132,18 +177,24 @@ export default function KiSchnittHighlights({ project }: { project: VideoAiProje
           Keine Vorschläge übrig.
         </p>
       ) : (
-        <ul className="grid grid-cols-2 gap-md sm:grid-cols-3 lg:grid-cols-5">
-          {shown.map((h) => (
-            <HighlightCard
-              key={h.id}
-              highlight={h}
-              cutting={cut.isPending && cut.variables === h.id}
-              busy={cut.isPending}
-              onCut={() => cut.mutate(h.id)}
-              onDiscard={() => setDiscarded((set) => new Set(set).add(h.id))}
-            />
-          ))}
-        </ul>
+        <ul className="grid grid-cols-2 gap-md sm:grid-cols-3 lg:grid-cols-5">{shown.map(card)}</ul>
+      )}
+      {hidden.length > 0 && (
+        <div className="space-y-md">
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-expanded={showDismissed}
+            onClick={() => setShowDismissed((v) => !v)}
+          >
+            {showDismissed ? 'Verworfene ausblenden' : `Verworfene zeigen (${hidden.length})`}
+          </Button>
+          {showDismissed && (
+            <ul className="grid grid-cols-2 gap-md sm:grid-cols-3 lg:grid-cols-5">
+              {hidden.map(card)}
+            </ul>
+          )}
+        </div>
       )}
     </section>
   );
