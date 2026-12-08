@@ -114,7 +114,8 @@ function SharepicColumnContent({
             src={imageBase64}
             alt={`${label}-Sharepic`}
             className={cn(
-              'aspect-[4/5] w-full object-cover transition-opacity',
+              // The picture's own ratio: a 1:1 or 9:16 sharepic is not cropped to 4:5.
+              'block h-auto w-full transition-opacity',
               isRendering ? 'opacity-50' : 'opacity-100'
             )}
           />

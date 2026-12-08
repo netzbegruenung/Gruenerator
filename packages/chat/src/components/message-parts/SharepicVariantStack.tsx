@@ -122,7 +122,7 @@ export const SharepicVariantThumb = memo(function SharepicVariantThumb({
       )}
     >
       {imageBase64 ? (
-        <img src={imageBase64} alt={label} className="aspect-[4/5] w-full object-cover" />
+        <img src={imageBase64} alt={label} className="aspect-[4/5] w-full object-contain" />
       ) : (
         <span className="flex aspect-[4/5] w-full items-center justify-center bg-background text-foreground-muted">
           {failed ? <ImageOff className="h-4 w-4" /> : <Loader2 className="h-4 w-4 animate-spin" />}
