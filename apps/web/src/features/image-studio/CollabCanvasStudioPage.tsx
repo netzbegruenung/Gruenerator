@@ -18,7 +18,7 @@ import {
   useCollaboration,
   useCollaborators,
 } from '@gruenerator/collab';
-import { sharepicFormatSchema, type CanvasDocument } from '@gruenerator/contracts';
+import { seitenFormatOf, type CanvasDocument } from '@gruenerator/contracts';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { EditableTitle } from '@gruenerator/shared/components/EditableTitle';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -331,7 +331,7 @@ function CollabCanvasStudioContent() {
   const chromeRight = (
     <div className="flex items-center gap-2">
       {/* Sharepic formats are built from Seiten; a whole Vorlage there would never be offered. */}
-      {canvas && canEdit && !sharepicFormatSchema.safeParse(canvas.format).success ? (
+      {canvas && canEdit && !seitenFormatOf(canvas.format) ? (
         <ExportCanvasVorlageButton exportApi={exportApi} formatId={canvas.format} />
       ) : null}
       <PresenceAvatars collaborators={collaborators} compact />
