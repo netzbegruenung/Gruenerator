@@ -41,6 +41,7 @@ import {
   startSubtitledVideoExport,
   startTranscriptionJob,
 } from '../../services/subtitler/processingJobService.js';
+import { loadProjectCaptions } from '../../services/subtitler/projectCaptions.js';
 import { saveOrUpdateProject } from '../../services/subtitler/projectSavingService.js';
 import {
   parseAutoProgress,
@@ -793,6 +794,7 @@ Erstelle einen Instagram Reel Beitragstext, der:
             downloadCount: share.download_count,
             sharerName: share.sharer_name,
             status: share.status || 'ready',
+            captions: await loadProjectCaptions(share.project_id),
           },
         },
       };

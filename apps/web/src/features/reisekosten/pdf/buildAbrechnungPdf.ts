@@ -12,6 +12,7 @@ import {
 } from '@gruenerator/shared/reisekosten';
 
 import { addAnmerkungen, addTagesaufstellung, encodable, fillForm, FORM_TAGE } from './fillForm';
+import { tagPdfPages, type PageTag } from './tagPdfPages';
 
 import type { BelegMeta, ReisekostenFormMap, ReisekostenState } from '@gruenerator/contracts';
 
@@ -66,7 +67,8 @@ function kommentarOf(meta: BelegMeta): string {
   return meta.kommentar?.trim() ?? '';
 }
 
-async function appendBeleg(out: PDFDocument, anhang: AnhangDatei, nr: number): Promise<void> {
+/** Appends a Beleg and returns the label that names its pages for a reader. */
+async function appendBeleg(out: PDFDocument, anhang: AnhangDatei, nr: number): Promise<string> {
   const kommentar = kommentarOf(anhang.meta);
   const label = anhangLabel(nr, anhang.meta) + (kommentar ? ` – ${kommentar}` : '');
   if (anhang.format === 'pdf') {
@@ -76,7 +78,7 @@ async function appendBeleg(out: PDFDocument, anhang: AnhangDatei, nr: number): P
       out.addPage(page);
       await stamp(out, page, label);
     }
-    return;
+    return label;
   }
   const image =
     anhang.format === 'png' ? await out.embedPng(anhang.bytes) : await out.embedJpg(anhang.bytes);
@@ -88,12 +90,18 @@ async function appendBeleg(out: PDFDocument, anhang: AnhangDatei, nr: number): P
   const h = image.height * scale;
   page.drawImage(image, { x: (A4[0] - w) / 2, y: MARGIN + (maxH - h) / 2, width: w, height: h });
   await stamp(out, page, label);
+  return label;
 }
 
 export async function buildAbrechnungPdf(input: AbrechnungPdfInput): Promise<Uint8Array> {
   const { template, map, state, optionen, anhaenge, heute } = input;
   const out = await PDFDocument.create();
   const computed = computeReisekosten(state);
+  // What each page is, in page order, for the structure tree.
+  const tags: PageTag[] = [];
+  const tagNewPages = (tag: PageTag) => {
+    while (tags.length < out.getPageCount()) tags.push(tag);
+  };
 
   if (optionen.formular || optionen.hinweise) {
     const form = await PDFDocument.load(template);
@@ -102,9 +110,11 @@ export async function buildAbrechnungPdf(input: AbrechnungPdfInput): Promise<Uin
       .getPageIndices()
       .filter((i) => (i === map.formPage ? optionen.formular : optionen.hinweise));
     for (const page of await out.copyPages(form, indices)) out.addPage(page);
+    tagNewPages({ tag: 'P' });
   }
   if (optionen.tagesaufstellung && computed.verpflegung.tage.length > FORM_TAGE) {
     await addTagesaufstellung(out, computed.verpflegung.tage);
+    tagNewPages({ tag: 'P' });
   }
   const belegKommentare = anhaenge.flatMap((a, i) =>
     kommentarOf(a.meta) ? [{ titel: anhangLabel(i + 1, a.meta), text: kommentarOf(a.meta) }] : []
@@ -112,10 +122,15 @@ export async function buildAbrechnungPdf(input: AbrechnungPdfInput): Promise<Uin
   const anmerkungen = state.anmerkungen?.trim() ?? '';
   if (optionen.anmerkungen && (anmerkungen || belegKommentare.length > 0)) {
     await addAnmerkungen(out, anmerkungen, belegKommentare);
+    tagNewPages({ tag: 'P' });
   }
 
   let nr = 1;
-  for (const anhang of anhaenge) await appendBeleg(out, anhang, nr++);
+  for (const anhang of anhaenge) {
+    const label = await appendBeleg(out, anhang, nr++);
+    tagNewPages({ tag: 'Figure', alt: label });
+  }
+  tagPdfPages(out, tags);
 
   out.setTitle(`Reisekostenabrechnung – ${state.reise.anlass || 'Reise'}`);
   out.setLanguage('de-DE');
