@@ -243,6 +243,12 @@ export const chatStreamBodySchema = z.object({
   // only emits the types listed here and tells the model otherwise. Absent =
   // `CONFIRM_ACTION_TYPES_APP_1_7_0`. Free strings, like `visualBlocks`.
   confirmActions: z.array(z.string()).nullish(),
+  // Sharepic sizes this client can show (`sharepicSizeSchema`: '4:5', '3:4', '1:1',
+  // '9:16'). A shipped app binary validates a creator spec with the format enum it
+  // was built with and drops one in a size it lacks, so the server only drafts or
+  // sets the sizes listed here. Absent = `SHAREPIC_SIZES_BEFORE_SQUARE_AND_STORY`
+  // (see `resolveSharepicSizes`). Free strings, like `visualBlocks`.
+  sharepicSizes: z.array(z.string()).nullish(),
   defaultNotebookId: z.string().nullish(),
   boardIds: z.array(z.string()).nullish(),
   sheetIds: z.array(z.string()).nullish(),

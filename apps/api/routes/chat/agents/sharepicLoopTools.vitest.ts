@@ -37,6 +37,7 @@ function setup() {
   const state = {
     agentConfig: { userId: 'u1' },
     currentSharepic: null,
+    sharepicSizes: ['4:5', '3:4', '1:1', '9:16'],
   } as unknown as ChatGraphState;
   const ctx = { sse, state, threadId: 't1' } as never;
   const run = (t: unknown, input: unknown, options?: unknown) =>
@@ -285,6 +286,56 @@ describe('edit_sharepic', () => {
       // No text was written: the vision review must not get a turn at the words.
       const complete = events.find((e) => e.type === 'sharepic_complete')!;
       expect(complete.payload).not.toHaveProperty('review');
+    });
+
+    it('refuses a size the client did not declare, without a card or a draft', async () => {
+      resolveTarget.mockResolvedValue(target);
+      const { ctx, events, run } = setup();
+      (ctx as { state: ChatGraphState }).state.sharepicSizes = ['4:5', '3:4'];
+      const out = await run(makeEditSharepicTool(ctx), { groesse: '1:1' });
+      expect(out).toMatchObject({ unchanged: true });
+      expect(out.error).toContain('1:1 gibt es in dieser App-Version noch nicht');
+      expect(reviseCreatorSharepic).not.toHaveBeenCalled();
+      expect(events.some((e) => e.type === 'sharepic_complete')).toBe(false);
+    });
+
+    it('refuses a size when the state declares none (resumed state: legacy pair)', async () => {
+      resolveTarget.mockResolvedValue(target);
+      const { ctx, events, run } = setup();
+      delete (ctx as { state: { sharepicSizes?: unknown } }).state.sharepicSizes;
+      const out = await run(makeEditSharepicTool(ctx), { groesse: '9:16' });
+      expect(out).toMatchObject({ unchanged: true });
+      expect(out.error).toContain('9:16 gibt es in dieser App-Version noch nicht');
+      expect(events.some((e) => e.type === 'sharepic_complete')).toBe(false);
+    });
+
+    it('refuses a redraft of a sharepic whose own size the client cannot show', async () => {
+      const square = { ...SPEC, format: 'profile-square' };
+      resolveTarget.mockResolvedValue({ ...target, props: { creatorSpec: square } });
+      const { ctx, events, run } = setup();
+      (ctx as { state: ChatGraphState }).state.sharepicSizes = ['4:5', '3:4'];
+      const out = await run(makeEditSharepicTool(ctx), { anweisung: 'Headline kürzer' });
+      expect(out).toMatchObject({ unchanged: true });
+      expect(out.error).toContain('Größe 1:1');
+      expect(reviseCreatorSharepic).not.toHaveBeenCalled();
+      expect(events.some((e) => e.type === 'sharepic_complete')).toBe(false);
+    });
+
+    it('still sets a known size on a sharepic in a size the client cannot show', async () => {
+      const square = { ...SPEC, format: 'profile-square' };
+      resolveTarget.mockResolvedValue({ ...target, props: { creatorSpec: square } });
+      const { ctx, run } = setup();
+      (ctx as { state: ChatGraphState }).state.sharepicSizes = ['4:5', '3:4'];
+      const out = await run(makeEditSharepicTool(ctx), { groesse: '4:5' });
+      expect(out.unchanged).toBe(false);
+      expect(reviseCreatorSharepic).not.toHaveBeenCalled();
+    });
+
+    it('sets a declared size as before', async () => {
+      resolveTarget.mockResolvedValue(target);
+      const { ctx, run } = setup();
+      const out = await run(makeEditSharepicTool(ctx), { groesse: '9:16' });
+      expect(out.unchanged).toBe(false);
     });
 
     it('says so when the sharepic already has that size', async () => {

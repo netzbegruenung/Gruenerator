@@ -37,6 +37,7 @@ import type {
   SearchIntent,
   ClientPlatform,
   VisualBlockKind,
+  SharepicSize,
   SharepicVariant,
   SharepicRegion,
   PublicOwnership,
@@ -713,6 +714,8 @@ export interface ChatGraphInput {
   userLocale?: UserLocale | undefined;
   clientPlatform?: ClientPlatform | undefined;
   visualBlocks?: VisualBlockKind[] | undefined;
+  /** Sizes the client declared it can show, already resolved (`resolveSharepicSizes`). */
+  sharepicSizes?: SharepicSize[] | undefined;
   customSystemPrompt?: string | undefined;
   roleBausteinActive?: boolean | undefined;
   /**
@@ -814,6 +817,8 @@ export interface ChatGraphState {
    * interrupt) does not carry it.
    */
   visualBlocks?: VisualBlockKind[];
+  /** Sharepic sizes the client can show; absent on a state saved before the field existed. */
+  sharepicSizes?: SharepicSize[];
   /** Tool family the thread's last substantive turn used (see ThreadToolContext). */
   lastToolContext?: ThreadToolContext | null;
   /**

@@ -203,6 +203,10 @@ describe('buildRequestBody — notebook history', () => {
 describe('buildRequestBody — notebookSourceRefs', () => {
   const ref = { collectionId: 'hamburg-system', sourceUrl: 'https://gruene-hamburg.de/hitze' };
 
+  it('declares every sharepic size this bundle can show', () => {
+    expect(build({ effectiveMode: 'chat' }).sharepicSizes).toEqual(['4:5', '3:4', '1:1', '9:16']);
+  });
+
   it('sends the documents handed over from the reader', () => {
     expect(build({ effectiveMode: 'chat', notebookSourceRefs: [ref] }).notebookSourceRefs).toEqual([
       ref,

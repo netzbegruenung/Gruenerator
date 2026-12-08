@@ -49,6 +49,89 @@ describe('draftSharepic — format on a revision', () => {
   });
 });
 
+describe('draftSharepic — sizes the client can show', () => {
+  const LEGACY = ['4:5', '3:4'] as const;
+  const call = (
+    current: SharepicSpec | null,
+    sizes?: readonly ('4:5' | '3:4' | '1:1' | '9:16')[]
+  ) => {
+    const args = [
+      'Ein Sharepic',
+      'de-DE',
+      current,
+      [],
+      {},
+      null,
+      'Ein Sharepic',
+      null,
+      null,
+      false,
+      null,
+      false,
+      'Ein Sharepic',
+    ] as const;
+    // Without sizes the call ends before them: the default is under test.
+    return sizes ? draftSharepic(...args, false, sizes) : draftSharepic(...args);
+  };
+  const schemaFormats = (callIndex: number): string[] =>
+    (
+      aiObject.mock.calls[callIndex]![0] as {
+        schema: { properties: { format: { enum: string[] } } };
+      }
+    ).schema.properties.format.enum;
+  const systemOf = (callIndex: number): string =>
+    (aiObject.mock.calls[callIndex]![0] as { system: string }).system;
+
+  function answer(format?: string): void {
+    aiObject.mockReset();
+    aiObject.mockResolvedValueOnce({ ok: true, data: needs }).mockResolvedValueOnce({
+      ok: true,
+      data: { spec: { locale: 'de-DE', ...(format && { format }), slides: [slide] }, scene: null },
+    });
+  }
+
+  it('offers all four formats and adds no note without the argument', async () => {
+    answer();
+    await call(null);
+    expect(schemaFormats(1)).toHaveLength(4);
+    expect(systemOf(1)).not.toContain('Größen in dieser App-Version');
+  });
+
+  it('limits schema and prompt to the declared sizes', async () => {
+    answer();
+    await call(null, LEGACY);
+    expect(schemaFormats(1)).toEqual(['post-portrait', 'post-portrait-tall']);
+    expect(systemOf(1)).toContain('Größen in dieser App-Version: 4:5, 3:4');
+  });
+
+  it('drops a size the model names although the client cannot show it', async () => {
+    answer('profile-square');
+    const { spec } = await call(null, LEGACY);
+    expect(spec.format).toBeUndefined();
+  });
+
+  it('keeps a named size when the client declared all four', async () => {
+    answer('story-portrait');
+    const { spec } = await call(null, ['4:5', '3:4', '1:1', '9:16']);
+    expect(spec.format).toBe('story-portrait');
+  });
+
+  it('keeps the format of a 1:1 deck for a web-style call (no argument, no note)', async () => {
+    answer();
+    const square: SharepicSpec = { locale: 'de-DE', format: 'profile-square', slides: [slide] };
+    const { spec } = await call(square);
+    expect(spec.format).toBe('profile-square');
+    expect(systemOf(1)).not.toContain('Größen in dieser App-Version');
+  });
+
+  it('composes a stored Vorlage in a size the client cannot show in the default size', async () => {
+    answer();
+    const square: SharepicSpec = { locale: 'de-DE', format: 'profile-square', slides: [slide] };
+    const { spec } = await call(square, LEGACY);
+    expect(spec.format).toBeUndefined();
+  });
+});
+
 describe('draftSharepic — focus on a revision', () => {
   const current: SharepicSpec = { locale: 'de-DE', slides: [slide, slide, slide] };
   const promptsOf = (): string[] =>
