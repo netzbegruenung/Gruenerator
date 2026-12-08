@@ -80,6 +80,14 @@ export interface AiCall {
    */
   timeoutMs?: number;
   /**
+   * Longest any provider but the last may take. Without it the primary gets
+   * everything the chain does not reserve (20 s per provider behind it), so a
+   * slow primary leaves the reliable last fallback 20 s — too little for a long
+   * structured answer (KI-Schnitt stage A, 08.12.2026: Melious 80 s, Cortecs
+   * 20 s, Mistral 20 s, no answer). The last provider still gets the rest.
+   */
+  maxAttemptMs?: number;
+  /**
    * The caller gave up. Aborts the provider request in flight and stops the
    * chain and any repair attempt — without it, a call the caller no longer
    * waits for runs to its own deadline and is billed (#5115).
@@ -380,7 +388,11 @@ async function runChain(
       );
       break;
     }
-    const budget = attemptBudget(remaining, chain.length - index);
+    const isLast = index === chain.length - 1;
+    const budget =
+      call.maxAttemptMs !== undefined && !isLast
+        ? Math.min(attemptBudget(remaining, chain.length - index), call.maxAttemptMs)
+        : attemptBudget(remaining, chain.length - index);
 
     // The primary answers on the target's model; every fallback answers on its
     // OWN default (`getDefaultModel`, via `model: null`). Carrying the
