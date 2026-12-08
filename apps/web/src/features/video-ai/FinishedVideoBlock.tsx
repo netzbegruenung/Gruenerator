@@ -12,7 +12,7 @@ import {
   VIDEO_AI_CAPTION_LOOKS,
   videoAiCaptionTemplateSchema,
 } from '@gruenerator/contracts';
-import { Button } from '@gruenerator/ui';
+import { Button, announce, useAnnouncement } from '@gruenerator/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, Loader2 } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -146,16 +146,15 @@ function FramingHints({ project }: { project: VideoAiProjectDto }) {
 }
 
 function PostTexts({ texts }: { texts: VideoAiPostTexts }) {
-  const [status, setStatus] = useState('');
   const platforms = (Object.keys(PLATFORM_LABEL) as (keyof typeof PLATFORM_LABEL)[]).filter(
     (p) => typeof texts[p] === 'string'
   );
   const copy = async (platform: keyof typeof PLATFORM_LABEL) => {
     try {
       await copyToClipboard(texts[platform] ?? '');
-      setStatus(`Text für ${PLATFORM_LABEL[platform]} kopiert.`);
+      announce(`Text für ${PLATFORM_LABEL[platform]} kopiert.`);
     } catch {
-      setStatus(`Der Text für ${PLATFORM_LABEL[platform]} ließ sich nicht kopieren.`);
+      announce(`Der Text für ${PLATFORM_LABEL[platform]} ließ sich nicht kopieren.`);
     }
   };
   return (
@@ -173,9 +172,6 @@ function PostTexts({ texts }: { texts: VideoAiPostTexts }) {
           </div>
         </details>
       ))}
-      <p role="status" className="sr-only">
-        {status}
-      </p>
     </div>
   );
 }
@@ -269,7 +265,6 @@ export function FinishedVideoBlock({
       queryClient.invalidateQueries({ queryKey: projectQueryKey(project.slugSuffix) }),
     onError: (error: Error) => toast.error(error.message),
   });
-  if (project.handedOff && renders.length === 0) return null;
   const status = running
     ? render?.status === 'queued'
       ? 'Das Video wartet auf den Start …'
@@ -277,6 +272,8 @@ export function FinishedVideoBlock({
     : otherRunning
       ? `Version ${otherRunning.version} wird gerendert …`
       : '';
+  useAnnouncement(status);
+  if (project.handedOff && renders.length === 0) return null;
   return (
     <section aria-labelledby={`${id}-finished`} className="space-y-sm">
       <h2 id={`${id}-finished`} className="text-lg font-semibold text-foreground-heading">
@@ -303,7 +300,7 @@ export function FinishedVideoBlock({
           </div>
         </>
       )}
-      <p role="status">{status}</p>
+      <p>{status}</p>
       {render?.status === 'failed' && (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">
           {render.error ?? 'Das fertige Video hat nicht geklappt.'}
