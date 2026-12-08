@@ -464,6 +464,7 @@ describe('KiSchnittProjectPage', () => {
           score: 0.9,
           source: 'ki',
           childProjectId: ID(1),
+          bewertung: { einstieg: 'stark', aussage: 'mittel', verstaendlich: 'stark' },
         },
         {
           id: 'c',
@@ -489,9 +490,9 @@ describe('KiSchnittProjectPage', () => {
       );
     }
 
-    it('counts the cut clips best first and links the next one', async () => {
+    it('counts the cut clips best first, links the next one and shows the ratings', async () => {
       serveBoth();
-      render('/studio/ki-schnitt/ready1');
+      const { container } = render('/studio/ki-schnitt/ready1');
       const nav = await screen.findByRole('navigation', { name: 'Clips aus demselben Video' });
       expect(nav).toHaveTextContent('1 / 2');
       expect(screen.getByRole('link', { name: 'Nächster Clip' })).toHaveAttribute(
@@ -499,6 +500,10 @@ describe('KiSchnittProjectPage', () => {
         `/studio/ki-schnitt/${ID(6)}`
       );
       expect(screen.queryByRole('link', { name: 'Vorheriger Clip' })).not.toBeInTheDocument();
+      expect(await screen.findByLabelText('Einschätzung der KI')).toHaveTextContent(
+        'EinstiegstarkAussagemittelVerständlichstark'
+      );
+      expect(await axe(container, { iframes: false })).toHaveNoViolations();
       expect(screen.getByRole('link', { name: '← Zu den Vorschlägen' })).toHaveAttribute(
         'href',
         `/studio/ki-schnitt/${PARENT}`
@@ -511,6 +516,7 @@ describe('KiSchnittProjectPage', () => {
       await screen.findByRole('heading', { level: 2, name: 'Rausgeschnitten' });
       expect(screen.queryByRole('navigation', { name: /Clips/ })).not.toBeInTheDocument();
       expect(screen.getByRole('link', { name: '← Alle KI-Schnitte' })).toBeInTheDocument();
+      expect(screen.queryByLabelText('Einschätzung der KI')).not.toBeInTheDocument();
     });
   });
 });

@@ -68,6 +68,7 @@ export function fallbackHighlights(units: readonly TranscriptUnit[]): VideoAiHig
       titel: text.split(/\s+/).slice(0, TITLE_WORDS).join(' ').slice(0, 80),
       grund: `Viel gesprochen: ${s.density.toFixed(1).replace('.', ',')} Wörter pro Sekunde.`,
       score: top > 0 ? s.density / top : 0,
+      bewertung: null,
     };
   });
   return checkHighlights(candidates, units, { source: 'ohne-ki' });

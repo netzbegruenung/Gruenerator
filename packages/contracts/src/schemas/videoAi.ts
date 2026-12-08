@@ -431,6 +431,21 @@ export const videoAiHighlightSourceSchema = z.enum(['ki', 'ohne-ki']);
 export type VideoAiHighlightSource = z.infer<typeof videoAiHighlightSourceSchema>;
 
 /** One proposed clip of a long video. `start`/`end` are source seconds. */
+/** A word, not a grade: grades read as a verdict on a real person's speech. */
+export const videoAiHighlightRatingSchema = z.enum(['stark', 'mittel', 'schwach']);
+export type VideoAiHighlightRating = z.infer<typeof videoAiHighlightRatingSchema>;
+
+/** Sub-ratings behind a proposal's score. Shown only; sorting stays by `score`. */
+export const videoAiHighlightRatingsSchema = z.object({
+  /** Does the first sentence pull a viewer in? */
+  einstieg: videoAiHighlightRatingSchema,
+  /** Is there a clear point? */
+  aussage: videoAiHighlightRatingSchema,
+  /** Does it make sense without the rest of the video? */
+  verstaendlich: videoAiHighlightRatingSchema,
+});
+export type VideoAiHighlightRatings = z.infer<typeof videoAiHighlightRatingsSchema>;
+
 export const videoAiHighlightSchema = z
   .object({
     id: z.string().min(1).max(40),
@@ -446,6 +461,8 @@ export const videoAiHighlightSchema = z
     childProjectId: z.string().guid().nullable(),
     /** "Verwerfen": hidden on the grid, can be shown again. Missing in rows before 12/2026. */
     dismissed: z.boolean().default(false),
+    /** From the model with the score; absent before 12/2026 and on the fallback (`ohne-ki`). */
+    bewertung: videoAiHighlightRatingsSchema.nullish(),
     /**
      * Face centre (0–1) the card's still is cropped around, so the hover video
      * frames the same person. Computed when the DTO is built, never stored.
