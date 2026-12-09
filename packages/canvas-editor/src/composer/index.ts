@@ -55,5 +55,6 @@ export {
   type ComposedPrint,
   type ComposePrintOptions,
 } from './composePrint';
+export { BANNER_TEXTS, composeBanner, type ComposedBanner } from './composeBanner';
 export { grueneratorPrint } from './printService';
 export { grueneratorBlocks, grueneratorCarousel } from './sharepicServices';
