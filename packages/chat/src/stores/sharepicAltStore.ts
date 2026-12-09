@@ -25,6 +25,18 @@ export const useSharepicAltStore = create<SharepicAltStore>((set) => ({
     }),
 }));
 
+/**
+ * `<version>:<slide>`, the key a confirmed alt text is kept under. Version 0 (the chat has not
+ * seen a canvas version yet) is the image as minted, which the canvas stores as version 1, so
+ * both share one key: 0 is written and read as 1 (#6409).
+ */
+export const altTextKey = (version: number, slide: number) => `${Math.max(version, 1)}:${slide}`;
+
+/** Rows saved before the normalization hold the mint under `0:<slide>`. */
+function legacyKey(key: string): string | null {
+  return key.startsWith('1:') ? `0:${key.slice(2)}` : null;
+}
+
 /** The alt text confirmed for one image: this session's, else the one saved on the variant. */
 export function useConfirmedAltText(
   variantId: string,
@@ -32,5 +44,6 @@ export function useConfirmedAltText(
   key: string
 ): string | null {
   const session = useSharepicAltStore((s) => s.byVariant[variantId]?.[key]);
-  return session ?? saved?.[key] ?? null;
+  const legacy = legacyKey(key);
+  return session ?? saved?.[key] ?? (legacy ? saved?.[legacy] : undefined) ?? null;
 }

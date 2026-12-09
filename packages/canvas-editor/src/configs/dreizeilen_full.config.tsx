@@ -68,7 +68,7 @@ import { DEFAULT_PHOTO_BACKGROUND_DE, PHOTO_BACKGROUND_COLORS_DE } from './backg
 import { chatTab, createCommonSectionEntries, toolsTab, uploadsTab } from './commonSections';
 import { ADDITIONAL_TEXT_DEFAULTS } from './dreizeilen.constants';
 import { createBalkenActions } from './factory/balkenActions';
-import { carryPhotoAlt, PHOTO_ALT_CLEARED, PHOTO_ALT_KEY } from './photoAlt';
+import { carryPhotoAlt, PHOTO_ALT_KEY } from './photoAlt';
 
 import type { BalkenInstance } from '../utils/balkenUtils';
 import type { SharepicAiCapabilities } from './aiCapabilities';
@@ -1022,7 +1022,6 @@ export const dreizeilenFullConfig: FullCanvasConfig<DreizeilenFullState, Dreizei
         saveToHistory({
           ...getState(),
           currentImageSrc: src,
-          ...PHOTO_ALT_CLEARED,
           backgroundImageFile: file,
           imageAttribution: attribution ?? null,
           hasBackgroundImage: !!src,
