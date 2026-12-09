@@ -56,6 +56,17 @@ describe('StartSuggestionsMenu', () => {
     await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
   });
 
+  it('does not move focus on hover, so the items do not re-render', async () => {
+    list.mockResolvedValue(serve(READY));
+    const { user } = renderWithProviders(<StartSuggestionsMenu />);
+    await user.click(await screen.findByRole('button', { name: 'Vorschläge' }));
+    const [, second] = await screen.findAllByRole('menuitem');
+    const focusedBefore = document.activeElement;
+    await user.hover(second);
+    expect(document.activeElement).toBe(focusedBefore);
+    expect(second).not.toHaveAttribute('data-highlighted');
+  });
+
   it('renders nothing when the request fails', async () => {
     list.mockResolvedValue({ status: 500, body: { message: 'kaputt' } });
     renderWithProviders(<StartSuggestionsMenu />);

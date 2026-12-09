@@ -77,14 +77,20 @@ export function StartSuggestionsMenu() {
           return (
             <DropdownMenuItem
               key={s.text}
-              className="min-h-12 gap-3 px-3 py-2 text-[17px] leading-snug"
+              title={s.text}
+              className="min-h-11 gap-3 px-3 py-2 text-[15px] hover:bg-hover-alt"
+              // Radix moves focus to the hovered item, and every focus move re-renders
+              // all items. preventDefault skips that move (Radix checks it); the hover
+              // colour comes from CSS, arrow keys still move the focus.
+              onPointerMove={(event) => event.preventDefault()}
+              onPointerLeave={(event) => event.preventDefault()}
               onSelect={() => {
                 pickedRef.current = true;
                 composer.setText(s.text);
               }}
             >
-              <Icon className="h-5 w-5 shrink-0 text-foreground-muted" aria-hidden />
-              <span>{s.text}</span>
+              <Icon className="h-4 w-4 shrink-0 text-foreground-muted" aria-hidden />
+              <span className="truncate whitespace-nowrap">{s.text}</span>
             </DropdownMenuItem>
           );
         })}
