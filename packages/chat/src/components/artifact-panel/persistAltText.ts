@@ -2,10 +2,9 @@ import { getContractsClient } from '@gruenerator/shared/api';
 
 import { notifyError } from '../../lib/notify';
 import { useAgentStore } from '../../stores/chatStore';
-import { useSharepicAltStore } from '../../stores/sharepicAltStore';
+import { altTextKey, useSharepicAltStore } from '../../stores/sharepicAltStore';
 
-/** `<version>:<slide>`: the key a confirmed alt text is kept under, on the variant and in the store. */
-export const altTextKey = (version: number, slide: number) => `${version}:${slide}`;
+export { altTextKey };
 
 /**
  * Remembers a confirmed alt text for the session and saves it onto the thread's
@@ -24,7 +23,7 @@ export async function persistAltText(
   try {
     const res = await getContractsClient().threads.saveSharepicAltText({
       params: { threadId, variantId },
-      body: { version, slide, text },
+      body: { version: Math.max(version, 1), slide, text },
     });
     if (res.status === 200) return;
   } catch {

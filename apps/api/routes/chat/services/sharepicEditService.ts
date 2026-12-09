@@ -198,7 +198,7 @@ export async function saveConfirmedAltText(
     if (!isSharepicVariantTool(tc?.toolName)) continue;
     for (const v of tc.result?.variants ?? []) {
       if (v?.id !== variantId) continue;
-      v.confirmedAlts = { ...v.confirmedAlts, [`${at.version}:${at.slide}`]: at.text };
+      v.confirmedAlts = { ...v.confirmedAlts, [`${Math.max(at.version, 1)}:${at.slide}`]: at.text };
       changed = true;
     }
   }
