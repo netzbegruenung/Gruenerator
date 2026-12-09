@@ -613,7 +613,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Mobil-App",
     "anchor": "#mobil-app",
     "category": "Basics",
-    "text": "Alle Bedienelemente haben vorlesbare Namen. Symbole werden nicht als Sonderzeichen mitgelesen. Im Profilmenü und in den unteren Blättern (zum Beispiel Einstellungen und Anhänge) ist jeder Eintrag einzeln erreichbar. Der Profilknopf sagt die Zahl ungelesener Benachrichtigungen an. Bis etwa 200 % Systemschrift bricht keine Überschrift, Begrüßung oder Kachel mitten im Wort um. Bei der größten Systemschrift (etwa 310 %) bleiben Eingabefeld und Reiter vollständig, einzelne lange Wörter wie „Landesverbände“ brechen aber noch um. Tastflächen sind mindestens 44 × 44 Punkt groß. Texte, Links und Platzhalter erreichen in hellem und dunklem Modus die geforderten Kontraste. Noch nicht geprüft: wie VoiceOver und TalkBack auf einem echten Gerät vorlesen und in welcher Reihenfolge man durchwischt. Einige Überschriften stehen doppelt im Bedienbaum; ob VoiceOver sie doppelt vorliest, wissen wir nicht."
+    "text": "Alle Bedienelemente haben vorlesbare Namen. Symbole werden nicht als Sonderzeichen mitgelesen. Im Profilmenü und in den unteren Blättern (zum Beispiel Einstellungen und Anhänge) ist jeder Eintrag einzeln erreichbar. Der Profilknopf sagt die Zahl ungelesener Benachrichtigungen an. Bis etwa 200 % Systemschrift bricht keine Überschrift, Begrüßung oder Kachel mitten im Wort um. Bei der größten Systemschrift (etwa 310 %) bleiben Eingabefeld und Reiter vollständig, einzelne lange Wörter wie „Landesverbände“ brachen aber noch um. Überschriften im Marktplatz, auf der Startseite und in den Detailseiten verkleinern sich jetzt, wenn ein Wort nicht in die Zeile passt, statt mitten im Wort zu brechen (unter Android mit Silbentrennung); die Schrift wächst dabei weiter mit der Systemeinstellung mit. Das ist per Test abgesichert, aber noch nicht im Simulator nachgemessen. Tastflächen sind mindestens 44 × 44 Punkt groß. Texte, Links und Platzhalter erreichen in hellem und dunklem Modus die geforderten Kontraste. Noch nicht geprüft: wie VoiceOver und TalkBack auf einem echten Gerät vorlesen und in welcher Reihenfolge man durchwischt."
+  },
+  {
+    "url": "/docs/basics/barrierefreiheit",
+    "pageTitle": "Barrierefreiheit",
+    "heading": "Mobil-App",
+    "anchor": "#mobil-app",
+    "category": "Basics",
+    "text": "Einige Überschriften stehen doppelt im Bedienbaum; ob VoiceOver sie doppelt vorliest, wissen wir nicht."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
