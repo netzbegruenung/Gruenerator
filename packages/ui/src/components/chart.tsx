@@ -242,6 +242,62 @@ function seriesDash(index: number): string | undefined {
   return SERIES_DASHES[index % SERIES_DASHES.length];
 }
 
+/**
+ * Fill pattern per bar/area series (WCAG 1.4.1): the first series stays solid,
+ * the next ones are hatched, dotted or cross-hatched in the series colour, so
+ * stacked and grouped bars differ by more than hue. Declare them once inside the
+ * chart with `seriesPatternDefs`, then fill the series with `seriesFill`.
+ */
+/** Hatch, dots, cross-hatch; series beyond the fourth repeat the shapes in their own colour. */
+const PATTERN_SHAPES = 3;
+
+/** 0 = solid (first series only), 1 = hatch, 2 = dots, 3 = cross-hatch. */
+function patternShape(index: number): number {
+  return index === 0 ? 0 : ((index - 1) % PATTERN_SHAPES) + 1;
+}
+
+function seriesPatternId(chartId: string, index: number): string {
+  return `${chartId}-pattern-${index}`;
+}
+
+/** Series 0 keeps the plain colour variable; later series use their own pattern. */
+function seriesFill(chartId: string, index: number, key: string): string {
+  return index === 0 ? `var(--color-${key})` : `url(#${seriesPatternId(chartId, index)})`;
+}
+
+/** Call as a function inside a recharts chart (`{seriesPatternDefs(id, keys)}`). */
+function seriesPatternDefs(chartId: string, keys: string[]): React.ReactElement {
+  return (
+    <defs>
+      {keys.map((key, i) => {
+        const shape = patternShape(i);
+        if (shape === 0) return null;
+        const color = `var(--color-${key})`;
+        const id = seriesPatternId(chartId, i);
+        return (
+          <pattern
+            key={id}
+            id={id}
+            width="6"
+            height="6"
+            patternUnits="userSpaceOnUse"
+            patternTransform={shape === 1 ? 'rotate(45)' : undefined}
+          >
+            <rect width="6" height="6" fill={color} fillOpacity={0.25} />
+            {shape === 1 ? (
+              <line x1="0" y1="0" x2="0" y2="6" stroke={color} strokeWidth="3" />
+            ) : null}
+            {shape === 2 ? <circle cx="3" cy="3" r="1.6" fill={color} /> : null}
+            {shape === 3 ? (
+              <path d="M0 3H6M3 0V6" stroke={color} strokeWidth="1.2" fill="none" />
+            ) : null}
+          </pattern>
+        );
+      })}
+    </defs>
+  );
+}
+
 function ChartLegendContent({
   className,
   hideIcon = false,
@@ -296,6 +352,10 @@ function ChartLegendContent({
                     }
                   />
                 </svg>
+              ) : typeof item.color === 'string' && item.color.startsWith('url(') ? (
+                <svg width="12" height="12" aria-hidden="true" className="shrink-0">
+                  <rect width="12" height="12" rx="2" fill={item.color} />
+                </svg>
               ) : (
                 <div
                   className="h-2 w-2 shrink-0 rounded-[2px]"
@@ -340,6 +400,8 @@ function getPayloadConfigFromPayload(config: ChartConfig, payload: unknown, key:
 
 export {
   seriesDash,
+  seriesFill,
+  seriesPatternDefs,
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,

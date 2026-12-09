@@ -187,6 +187,8 @@ export const mcpRegistryEntrySchema = z.object({
   authOptions: z.array(mcpAuthTypeSchema).optional(),
   // Provider page where the user creates an API key for the bearer path.
   keyUrl: z.string().optional(),
+  // Provider-specific note for the key dialog, e.g. which kind of key it takes.
+  keyHint: z.string().optional(),
   recommended: z.boolean(),
   // Directory grouping for the category filter pills (e.g. "Produktivität").
   category: z.string().optional(),
