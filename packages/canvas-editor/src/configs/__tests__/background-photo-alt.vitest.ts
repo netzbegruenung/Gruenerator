@@ -70,7 +70,6 @@ describe.each(TEMPLATES)('%s: the background photo has alt text', (type) => {
       currentImageSrc: 'https://example.org/foto.jpg',
       [PHOTO_ALT_KEY]: ALT,
     };
-    const history: Array<Record<string, unknown>> = [];
     const setState = (next: unknown) => {
       const merged =
         typeof next === 'function'
@@ -78,7 +77,9 @@ describe.each(TEMPLATES)('%s: the background photo has alt text', (type) => {
           : { ...state, ...(next as typeof state) };
       state = clearReplacedPictureAlts(config.elements, state, merged) as typeof state;
     };
-    const saveToHistory = (entry: unknown) => history.push(entry as Record<string, unknown>);
+    // History is not asserted: GenericCanvas snapshots the committed state (readState), not the
+    // argument handed to saveToHistory (Movm/ggraphic#267).
+    const saveToHistory = () => {};
     const actions = config.createActions(
       () => state as never,
       setState as never,
@@ -94,13 +95,6 @@ describe.each(TEMPLATES)('%s: the background photo has alt text', (type) => {
     );
     expect(state.currentImageSrc).toBe('https://example.org/neu.jpg');
     expect(pictureAlt(photo(), state)).toBeNull();
-    // The editor restores a history entry as it is: an entry that shows the new
-    // photo must not carry the old photo's text (a redo would bring it back).
-    for (const entry of history) {
-      if (entry.currentImageSrc === 'https://example.org/neu.jpg') {
-        expect(pictureAlt(photo(), entry)).toBeNull();
-      }
-    }
   });
 });
 
