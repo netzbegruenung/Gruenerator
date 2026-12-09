@@ -290,6 +290,8 @@ const ScannerTab = () => {
                 onClick={handleUploadClick}
                 role="button"
                 tabIndex={0}
+                // Innen steht nur das animierte Symbol: ohne Namen liest ein Screenreader „Schaltfläche“ (4.1.2).
+                aria-label="Dateien zum Scannen auswählen oder hierher ziehen"
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     handleUploadClick();
