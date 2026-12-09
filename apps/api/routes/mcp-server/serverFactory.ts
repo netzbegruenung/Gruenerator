@@ -14,6 +14,7 @@ import {
 import { Sentry } from '../../lib/sentry.js';
 import { lookupUmfragen } from '../../services/monitor/UmfragenService.js';
 import { runNotebookSearch } from '../../services/notebook/notebookToolSearch.js';
+import { getDeepLService } from '../../services/translation/DeepLService.js';
 import { getProfileService } from '../../services/user/ProfileService.js';
 import { createLogger } from '../../utils/logger.js';
 import { makeBriefingLesenTool } from '../chat/agents/briefingLesenTool.js';
@@ -34,6 +35,7 @@ import {
 } from '../chat/agents/personalDataTools.js';
 import { makeRecurringTasksTool } from '../chat/agents/recurringTaskTools.js';
 import { makeRecipesTool } from '../chat/agents/textFormTools.js';
+import { makeTranslateTool } from '../chat/agents/translationTools.js';
 import { makeUserAgentsTool } from '../chat/agents/userAgentTools.js';
 import { runBoardGeneration, runDocGeneration } from '../chat/services/intentExecutionService.js';
 import { getMergedFilters } from '../research/researchController.js';
@@ -599,6 +601,15 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
         readOnly: true,
       }
     );
+
+    // Wie im Chat nur mit DeepL-Schlüssel; schreibt nichts, bucht aber das
+    // Übersetzungs-Kontingent der Person (dieselbe Fassade wie die Seite).
+    if (getDeepLService()) {
+      registerAiTool(server, 'text_uebersetzen', makeTranslateTool({ state: ctx.state }), {
+        title: 'Text übersetzen (DeepL)',
+        readOnly: true,
+      });
+    }
   }
 
   // ── content: find_content, documents, boards_tasks, notebooks ─────────────
