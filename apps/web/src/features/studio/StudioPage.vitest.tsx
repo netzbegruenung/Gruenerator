@@ -106,6 +106,9 @@ function serve(
       HttpResponse.json({ vorlagen: PRINT_VORLAGEN_FIXTURE })
     ),
     http.get(`${API}/sharepic-vorlagen`, () => HttpResponse.json({ vorlagen: [] })),
+    http.get(`${API}/auth/templates/popular`, () =>
+      HttpResponse.json({ success: true, items: [] })
+    ),
     http.get(`${API}/video-projects`, () => HttpResponse.json([])),
     http.get(`${API}/content/mediathek`, ({ request }) => {
       const params = new URL(request.url).searchParams;
@@ -244,10 +247,11 @@ describe('StudioPage', () => {
       'href',
       '/studio/sharepic/neu?format=newsletter-header'
     );
-    expect(tiles.getByRole('link', { name: /Reel/ })).toHaveAttribute(
+    expect(tiles.getByRole('link', { name: 'Video-Editor' })).toHaveAttribute(
       'href',
       '/studio/videoeditor'
     );
+    expect(tiles.queryByRole('link', { name: 'KI-Schnitt' })).toBeNull();
     expect(tiles.getByRole('link', { name: /Auto-Untertitel/ })).toBeInTheDocument();
     expect(tiles.getByRole('button', { name: /Whiteboard/ })).toBeInTheDocument();
     expect(tiles.queryByRole('link', { name: /Flyer|A4|Plakat/ })).toBeNull();

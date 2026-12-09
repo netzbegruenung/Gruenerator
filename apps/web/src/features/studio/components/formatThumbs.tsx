@@ -146,31 +146,45 @@ const DRAWINGS: Record<StudioFormatId, Drawing> = {
       </>
     ),
   },
-  // A film strip with play.
+  // The editor itself: a preview with play on top, the timeline with its playhead below.
   reel: {
     width: 56.25,
     height: 100,
     draw: (p) => (
       <>
         <rect width="56.250" height="100" fill={p.dark} />
-        <g fill={WHITE} opacity=".35">
-          <rect x="3" y="6" width="5" height="7" rx="1" />
-          <rect x="48.250" y="6" width="5" height="7" rx="1" />
-          <rect x="3" y="19" width="5" height="7" rx="1" />
-          <rect x="48.250" y="19" width="5" height="7" rx="1" />
-          <rect x="3" y="32" width="5" height="7" rx="1" />
-          <rect x="48.250" y="32" width="5" height="7" rx="1" />
-          <rect x="3" y="45" width="5" height="7" rx="1" />
-          <rect x="48.250" y="45" width="5" height="7" rx="1" />
-          <rect x="3" y="58" width="5" height="7" rx="1" />
-          <rect x="48.250" y="58" width="5" height="7" rx="1" />
-          <rect x="3" y="71" width="5" height="7" rx="1" />
-          <rect x="48.250" y="71" width="5" height="7" rx="1" />
-          <rect x="3" y="84" width="5" height="7" rx="1" />
-          <rect x="48.250" y="84" width="5" height="7" rx="1" />
-        </g>
-        <circle cx="28.100" cy="50" r="15" fill={p.soft} />
-        <path d="M23.500 41.500L37 50l-13.500 8.500z" fill={p.dark} />
+        <rect x="5" y="6" width="46.250" height="50" rx="3" fill={p.mid} />
+        <circle cx="28.100" cy="31" r="11" fill={p.soft} />
+        <path d="M24.500 24.500L35 31l-10.500 6.500z" fill={p.dark} />
+        <rect x="5" y="64" width="24" height="7" rx="2" fill={p.light} />
+        <rect x="31" y="64" width="20.250" height="7" rx="2" fill={p.soft} />
+        <rect x="5" y="75" width="14" height="7" rx="2" fill={p.accent} />
+        <rect x="21" y="75" width="30.250" height="7" rx="2" fill={p.light} />
+        <rect x="12" y="86" width="30" height="5" rx="2" fill={WHITE} opacity=".5" />
+        <rect x="33" y="60" width="1.500" height="34" fill={WHITE} />
+        <circle cx="33.750" cy="60" r="2.500" fill={WHITE} />
+      </>
+    ),
+  },
+  // Raw clips cut into one piece by the model: clips, a cut line, a spark.
+  'ki-schnitt': {
+    width: 56.25,
+    height: 100,
+    draw: (p) => (
+      <>
+        <rect width="56.250" height="100" fill={p.pale} />
+        <rect x="6" y="14" width="26" height="18" rx="3" fill={p.light} />
+        <rect x="24" y="38" width="26" height="18" rx="3" fill={p.mid} />
+        <rect x="6" y="62" width="26" height="18" rx="3" fill={p.soft} />
+        <path d="M28.100 8v84" stroke={p.dark} strokeWidth="1.500" strokeDasharray="4 3" />
+        <path
+          d="M42 12l2.200 5.800L50 20l-5.800 2.200L42 28l-2.200-5.800L34 20l5.800-2.200z"
+          fill={p.dark}
+        />
+        <path
+          d="M44 70l1.400 3.600L49 75l-3.600 1.400L44 80l-1.400-3.600L39 75l3.600-1.400z"
+          fill={p.dark}
+        />
       </>
     ),
   },

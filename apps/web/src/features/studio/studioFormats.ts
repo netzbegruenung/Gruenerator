@@ -6,6 +6,7 @@ import {
   type WideFormatId,
 } from '@gruenerator/contracts';
 
+import { isAdminOnlyPath } from '../../config/adminToolsGate';
 import { CANVAS_TOOLS, filterWorkplaceTools } from '../../config/workplaceToolsConfig';
 
 /** The canvas formats the Studio starts a design in. Print has its own way in (`/vorlagen`). */
@@ -75,7 +76,7 @@ export const STUDIO_FORMATS = [
   },
   {
     id: 'reel',
-    title: 'Reel',
+    title: 'Video-Editor',
     detail: 'Video-Editor',
     ratio: [9, 16],
     target: { kind: 'path', path: '/studio/videoeditor', toolId: 'studio-videoeditor' },
@@ -86,6 +87,13 @@ export const STUDIO_FORMATS = [
     detail: 'Video',
     ratio: [9, 16],
     target: { kind: 'path', path: '/studio/video', toolId: 'reels-untertitel' },
+  },
+  {
+    id: 'ki-schnitt',
+    title: 'KI-Schnitt',
+    detail: 'Video',
+    ratio: [9, 16],
+    target: { kind: 'path', path: '/studio/ki-schnitt' },
   },
   {
     id: 'praesentation',
@@ -117,10 +125,12 @@ export const STUDIO_FORMATS = [
 export type StudioFormat = (typeof STUDIO_FORMATS)[number];
 export type StudioFormatId = StudioFormat['id'];
 
-/** The strip without the tools this instance does not offer. */
-export function visibleStudioFormats(): StudioFormat[] {
+/** The strip without the tools this instance does not offer or this person may not see yet. */
+export function visibleStudioFormats(canSeeAdminTools: boolean): StudioFormat[] {
   const offered = new Set(filterWorkplaceTools(CANVAS_TOOLS).map((tool) => tool.id));
   return STUDIO_FORMATS.filter((format) => {
+    if (format.target.kind === 'path' && isAdminOnlyPath(format.target.path) && !canSeeAdminTools)
+      return false;
     const toolId = 'toolId' in format.target ? (format.target.toolId ?? null) : null;
     return toolId === null || offered.has(toolId);
   });
