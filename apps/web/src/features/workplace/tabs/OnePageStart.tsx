@@ -4,7 +4,6 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useAuthStore } from '../../../stores/authStore';
 import { resolveChatBackground } from '../chatBackgrounds';
 import ChatInner from '../components/ChatInner';
-import { NavigationNewsPill } from '../components/NavigationNewsPill';
 import WorkplaceGreeting from '../components/WorkplaceGreeting';
 
 import { cn } from '@/utils/cn';
@@ -123,10 +122,6 @@ export function OnePageStart({ recents }: { recents: ReactNode }) {
               >
                 {composer}
               </div>
-            </div>
-            {/* Desktop: on phones the hint line above already fills that role. */}
-            <div className="mt-3 flex justify-center max-md:hidden">
-              <NavigationNewsPill />
             </div>
           </div>
         </div>

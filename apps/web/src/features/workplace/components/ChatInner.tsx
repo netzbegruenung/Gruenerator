@@ -13,6 +13,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useFirstName } from '../../../hooks/useFirstName';
 import { ADOPT_OPEN_THREAD_STATE } from '../../chat/adoptOpenThread';
 
+import { StartSuggestionsMenu } from './StartSuggestionsMenu';
+
 import type React from 'react';
 
 import { cn } from '@/utils/cn';
@@ -178,16 +180,17 @@ const ChatInnerReady: React.FC<ChatInnerProps> = ({
         enablePastedTextAttachments
       />
       {/* Der KI-Hinweis des Composers ist hier ausgeblendet (s. o.); auf der
-          Startfläche steht er neben der Projektwahl, mobil darunter. */}
+          Startfläche steht er als eigene Zeile unter Vorschlägen und Projektwahl. */}
       {!projectId && (
-        <div className="mt-1 flex flex-col items-center gap-1 sm:flex-row sm:justify-center sm:gap-3 sm:has-[button]:justify-between">
-          <div className="flex flex-wrap items-center justify-center gap-1 empty:hidden">
-            <ComposerProjectPicker onCreateProject={handleCreateProject} />
-            {besideProjectPicker}
+        <div className="mt-1 flex flex-col gap-1">
+          <div className="flex items-center justify-between gap-2 empty:hidden">
+            <StartSuggestionsMenu />
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-1 empty:hidden">
+              <ComposerProjectPicker onCreateProject={handleCreateProject} />
+              {besideProjectPicker}
+            </div>
           </div>
-          <p className="text-xs text-foreground-muted max-sm:text-center">
-            {AI_DISCLAIMER_COMPACT}
-          </p>
+          <p className="text-center text-xs text-foreground-muted">{AI_DISCLAIMER_COMPACT}</p>
         </div>
       )}
     </ThreadPrimitive.Root>
