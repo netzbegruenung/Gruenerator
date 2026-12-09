@@ -264,7 +264,7 @@ describe('CollabCanvasStudioPage', () => {
     );
     expect(screen.queryByText('Radwege')).toBeNull();
 
-    await failAuth('session expired');
+    await failAuth('session');
     expect(handleUnauthorized).toHaveBeenCalledTimes(2);
   });
 });
