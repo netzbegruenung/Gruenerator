@@ -64,6 +64,7 @@ import { runCanvasEditDecision } from '../../canvas/services/runCanvasSuggest.js
 import { finishEditTurn } from './editTurnCompletion.js';
 import { toJsonbParam } from './jsonbParam.js';
 import { bridgeConfirmedAltToCanvas } from './sharepicAltBridge.js';
+import { dropDeadCanvasStamps } from './sharepicCanvasStamps.js';
 import { firstSlideText } from './sharepicCreatorVariant.js';
 import { elementsInRegion, stateForRegion, withRegionHint } from './sharepicRegionHit.js';
 import { isSharepicVariantTool, sharepicVariantCall } from './sharepicToolCalls.js';
@@ -90,9 +91,11 @@ interface VariantHit {
 async function listThreadCanvases(threadId: string): Promise<ThreadCanvasRow[]> {
   const pg = getPostgresInstance();
   return (await pg.query(
-    `SELECT variant_id, canvas_id, canvas_type, is_active
-     FROM chat_thread_canvases WHERE thread_id = $1
-     ORDER BY updated_at DESC`,
+    `SELECT b.variant_id, b.canvas_id, b.canvas_type, b.is_active
+     FROM chat_thread_canvases b
+     JOIN collaborative_documents d ON d.id = b.canvas_id AND d.deleted_at IS NULL
+     WHERE b.thread_id = $1
+     ORDER BY b.updated_at DESC`,
     [threadId]
   )) as ThreadCanvasRow[];
 }
@@ -113,12 +116,18 @@ async function findVariants(
     [threadId]
   )) as Array<{ id: string; tool_results: unknown }>;
 
+  const metas = rows.map(
+    (row) =>
+      (typeof row.tool_results === 'string' ? JSON.parse(row.tool_results) : row.tool_results) as {
+        toolCalls?: Array<{ toolName?: string; result?: { variants?: unknown[] } }>;
+      } | null
+  );
+  await dropDeadCanvasStamps(pg, metas);
+
   const hits: VariantHit[] = [];
   let latestMessageVariantCount = 0;
-  for (const row of rows) {
-    const meta = (
-      typeof row.tool_results === 'string' ? JSON.parse(row.tool_results) : row.tool_results
-    ) as { toolCalls?: Array<{ toolName?: string; result?: { variants?: unknown[] } }> } | null;
+  for (const [i, row] of rows.entries()) {
+    const meta = metas[i];
     const sharepicCall = sharepicVariantCall(meta?.toolCalls);
     const variants = (sharepicCall?.result?.variants ?? []) as Array<
       SharepicVariant & { canvasId?: string }
