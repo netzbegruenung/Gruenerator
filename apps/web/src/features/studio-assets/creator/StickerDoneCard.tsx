@@ -29,7 +29,7 @@ export function StickerDoneCard({
   className,
 }: StickerDoneCardProps): JSX.Element {
   return (
-    <main
+    <div
       className={cn(
         'flex min-h-0 flex-1 flex-col items-center justify-center gap-md overflow-y-auto bg-background-alt p-6 text-center',
         className
@@ -66,6 +66,6 @@ export function StickerDoneCard({
           Noch einen Sticker
         </Button>
       </div>
-    </main>
+    </div>
   );
 }
