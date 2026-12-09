@@ -20,6 +20,9 @@ import { toast } from 'sonner';
 
 import AudioPlayer from '../../../components/common/AudioPlayer';
 import { useSharedMediaUrlOptions } from '../../../components/common/SharedMediaImage';
+import { useCaptionsUrl } from '../../../hooks/useCaptionsUrl';
+import { GenerateCaptionsButton } from '../../shared-media/GenerateCaptionsButton';
+import { useShareInfo } from '../../shared-media/useShareInfo';
 import { formatFileSize, formatMediaDate, mediaKindLabel, mediaTitle } from '../mediaFormat';
 
 const ICON = 'size-[18px]';
@@ -48,6 +51,11 @@ export function MediaDetailDialog({
   onDelete,
 }: MediaDetailDialogProps): JSX.Element {
   const urlOptions = useSharedMediaUrlOptions(item.shareToken);
+  const isVideo = item.mediaType === 'video';
+  const shareInfo = useShareInfo(item.shareToken, isVideo);
+  const captionsUrl = useCaptionsUrl(shareInfo.data?.captions);
+  // Only once the share info is in: no button flashes up for a video that has captions.
+  const offerCaptions = isVideo && shareInfo.isSuccess && !captionsUrl && shareInfo.data?.isOwner;
   const [title, setTitle] = useState(item.title ?? '');
   const [altText, setAltText] = useState(item.altText ?? '');
   const [saving, setSaving] = useState(false);
@@ -129,6 +137,7 @@ export function MediaDetailDialog({
               detail
               priority
               sizes="(max-width: 640px) 100vw, 480px"
+              captionsUrl={captionsUrl}
               {...urlOptions}
             />
           )}
@@ -180,6 +189,9 @@ export function MediaDetailDialog({
               {saving ? 'Speichern …' : 'Speichern'}
             </Button>
           </form>
+          {offerCaptions && (
+            <GenerateCaptionsButton shareToken={item.shareToken} title={mediaTitle(item)} />
+          )}
         </div>
       </DialogContent>
     </Dialog>

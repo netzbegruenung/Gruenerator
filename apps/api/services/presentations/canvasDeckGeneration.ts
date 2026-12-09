@@ -30,6 +30,7 @@ import { createCanvas } from '../canvas/canvasRepository.js';
 import { seedCanvasPages } from '../canvas/canvasStateService.js';
 import { insertCanvasVersion } from '../canvas/canvasVersionRepository.js';
 import { defaultDeckStil, listFolienVorlagen } from '../sharepicVorlagen/catalog.js';
+import { recordVorlageNutzung } from '../sharepicVorlagen/vorlagenNutzung.js';
 
 import { prepareOverflowMeasuring, serverMeasureText } from './canvasDeckOverflow.js';
 
@@ -484,7 +485,11 @@ export async function generateCanvasDeck(opts: {
   if (deck.overflow.length > 0) {
     log.warn(`Deck text still overflows at minimum size: ${deck.overflow.join(', ')}`);
   }
-  return persistCanvasDeck(userId, spec.title, deck);
+  const persisted = await persistCanvasDeck(userId, spec.title, deck);
+  // Only a style the model picked by name is a Vorlage use; the default is none.
+  const named = spec.vorlage ? listFolienVorlagen(locale).find((v) => v.id === spec.vorlage) : null;
+  if (named) void recordVorlageNutzung('folie', named.stil);
+  return persisted;
 }
 
 export async function persistCanvasDeck(
