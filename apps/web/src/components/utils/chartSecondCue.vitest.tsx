@@ -79,6 +79,27 @@ describe('Diagramme tragen Bedeutung nicht nur über Farbe (1.4.1)', () => {
     );
   });
 
+  it('ChatChart bar: ab der fünften Reihe bekommt jede Reihe ein eigenes Muster', () => {
+    const keys = ['a', 'b', 'c', 'd', 'e', 'f'];
+    const row = (x: string) => ({ x, ...Object.fromEntries(keys.map((k, i) => [k, i + 1])) });
+    const { container } = render(
+      <ChatChart
+        data={{
+          type: 'bar',
+          data: [row('A'), row('B')],
+          xKey: 'x',
+          yKeys: keys,
+          colors: ['#005538', '#57ab27', '#e6007e', '#ffe000', '#0ba1dd', '#8a2be2'],
+        }}
+      />
+    );
+    const fills = probes(container, 'bar').map((n) => n.dataset.fill);
+    expect(new Set(fills).size).toBe(6);
+    const ids = [...container.querySelectorAll('pattern')].map((n) => n.id);
+    expect(new Set(ids).size).toBe(5);
+    for (const fill of fills.slice(1)) expect(ids).toContain(fill?.slice(5, -1));
+  });
+
   it('ChatChart area: jede Reihe hat ein eigenes Strichmuster', () => {
     const { container } = render(<ChatChart data={{ ...base, type: 'area' }} />);
     const dashes = probes(container, 'area').map((n) => n.dataset.dash);
