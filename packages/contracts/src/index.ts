@@ -277,6 +277,7 @@ export * from './sheetsYdoc.js';
 // reveal-free, shared by the editor package and the API.
 export * from './presentationsYdoc.js';
 export * from './canvasHostKeys.js';
+export * from './collabAuth.js';
 export * from './presentationBrand.js';
 
 export * from './schemas/scanner.js';
