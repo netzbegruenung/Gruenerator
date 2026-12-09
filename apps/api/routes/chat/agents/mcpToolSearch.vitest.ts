@@ -22,6 +22,8 @@ const BREVO = [
     'sms_campaigns_get_sms_campaigns',
     'Returns the information for all your created SMS campaigns'
   ),
+  t('email_campaign_management_send_email_campaign_now', 'Send an email campaign immediately'),
+  t('senders_get_senders', 'Get the list of all your senders'),
 ];
 
 describe('tokenize', () => {
@@ -43,7 +45,11 @@ describe('rankTools', () => {
 
   it('matches singular against plural in both directions', () => {
     expect(rankTools('contact', BREVO).map((h) => h.remoteName)).toContain('contacts_get_contacts');
-    expect(rankTools('campaign', BREVO)).toHaveLength(3);
+    expect(rankTools('campaign', BREVO)).toHaveLength(4);
+  });
+
+  it('does not treat a short stem as a plural („send" is not „senders")', () => {
+    expect(rankTools('senders', BREVO).map((h) => h.remoteName)).toEqual(['senders_get_senders']);
   });
 
   it('an exact tool name wins outright, remote or namespaced', () => {

@@ -40,11 +40,16 @@ export function tokenize(text: string): string[] {
     .filter((t) => t.length >= 2);
 }
 
-/** Gleich, oder eines ist Präfix des anderen ab vier Zeichen (campaign/campaigns). */
+/**
+ * Gleich, oder Singular/Plural (campaign/campaigns): eines ist Präfix des
+ * anderen ab vier Zeichen, und es fehlen höchstens zwei Buchstaben. Ohne die
+ * Grenze passte „senders" auf jedes `send_…`-Werkzeug und schob
+ * `senders_get_senders` hinter drei Versand-Werkzeuge (live, 09.12.2026).
+ */
 function matches(query: string, token: string): boolean {
   if (query === token) return true;
   const [short, long] = query.length <= token.length ? [query, token] : [token, query];
-  return short.length >= 4 && long.startsWith(short);
+  return short.length >= 4 && long.length - short.length <= 2 && long.startsWith(short);
 }
 
 /**
