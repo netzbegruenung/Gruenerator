@@ -942,7 +942,7 @@ async function ueberstand(
 ): Promise<{ seite: number; breite: number; stellen: string[] }> {
   return page.evaluate(() => {
     const breite = document.documentElement.clientWidth;
-    const rolltWaagrecht = (el: Element | null): boolean => {
+    const rolltWaagrecht = (el: Node | null): boolean => {
       for (let p = el?.parentElement ?? null; p; p = p.parentElement) {
         const ox = getComputedStyle(p).overflowX;
         if (
@@ -965,6 +965,21 @@ async function ueberstand(
       const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
       stellen.push(`${name} (rechts ${Math.round(r.right)} px)${text ? ` „${text}“` : ''}`);
       if (stellen.length >= 5) break;
+    }
+    // Ein langes Wort läuft aus seinem Kasten, ohne dass der Kasten breiter
+    // wird — dann steht kein Element über dem Rand, nur sein Text.
+    const texte = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = texte.nextNode(); n && stellen.length < 5; n = texte.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      const r = range.getBoundingClientRect();
+      if (r.width === 0 || r.right <= breite + 1) continue;
+      const el = n.parentElement;
+      if (!el || getComputedStyle(el).position === 'fixed' || rolltWaagrecht(n)) continue;
+      const text = (n.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
+      stellen.push(
+        `Text in ${el.tagName.toLowerCase()} (rechts ${Math.round(r.right)} px) „${text}“`
+      );
     }
     return { seite: document.documentElement.scrollWidth, breite, stellen };
   });

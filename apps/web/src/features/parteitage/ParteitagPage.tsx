@@ -85,7 +85,7 @@ function ConventionHeader({ convention }: { convention: ConventionDetail }) {
       <Breadcrumb current={convention.shortTitle} />
       <div className="flex flex-wrap items-start justify-between gap-md">
         <div className="flex min-w-0 flex-1 basis-80 flex-col gap-sm">
-          <h1 className="m-0 text-[clamp(1.375rem,3vw,1.75rem)] leading-tight font-bold text-balance text-foreground-heading">
+          <h1 className="m-0 text-[clamp(1.375rem,3vw,1.75rem)] leading-tight font-bold text-balance break-words hyphens-auto text-foreground-heading">
             {convention.title}
           </h1>
           <p className="m-0 flex flex-wrap gap-x-md gap-y-1 text-sm text-foreground-muted">
