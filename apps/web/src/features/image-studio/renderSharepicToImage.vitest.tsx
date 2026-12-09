@@ -149,6 +149,22 @@ describe('renderSharepicToImage', () => {
     expect(handle.toDataURL).toHaveBeenLastCalledWith({ pixelRatio });
   });
 
+  // A sticker Vorlage's preview: the page without its background. The same
+  // props with and without it are two renders, not one shared from the queue.
+  it('leaves out the page background when asked for a transparent capture', async () => {
+    handle.settled = true;
+    const props = { line1: `x${seq++}` };
+    const result = renderSharepicToImage('dreizeilen', props, { transparent: true });
+    await vi.advanceTimersByTimeAsync(700);
+    await expect(result).resolves.toMatch(/^data:image\/png/);
+    expect(handle.toDataURL).toHaveBeenLastCalledWith({ pixelRatio: 2, includeBackground: false });
+
+    const opaque = renderSharepicToImage('dreizeilen', props);
+    await vi.advanceTimersByTimeAsync(700);
+    await expect(opaque).resolves.toMatch(/^data:image\/png/);
+    expect(handle.toDataURL).toHaveBeenLastCalledWith({ pixelRatio: 2 });
+  });
+
   // Its root inherits no context: without these the canvas would load every
   // share and stock photo as the multi-MB original instead of the WebP tier.
   it("hands a full render the Grünerator's image URLs", async () => {

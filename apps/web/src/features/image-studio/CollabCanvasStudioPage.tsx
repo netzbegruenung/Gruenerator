@@ -18,7 +18,7 @@ import {
   useCollaboration,
   useCollaborators,
 } from '@gruenerator/collab';
-import { seitenFormatOf, type CanvasDocument } from '@gruenerator/contracts';
+import { type CanvasDocument } from '@gruenerator/contracts';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { EditableTitle } from '@gruenerator/shared/components/EditableTitle';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -37,7 +37,6 @@ import { useAuthStore } from '../../stores/authStore';
 import useCanvasUiStore from '../../stores/canvasUiStore';
 import { isEmbedded, isInlineEmbed } from '../../utils/platform';
 import { useTourAutostart } from '../tours/useTourAutostart';
-import { ExportCanvasVorlageButton } from '../vorlagen/components/ExportCanvasVorlageButton';
 
 import { CanvasChatDocContext } from './CanvasChatDocContext';
 import { CanvasPresentMode } from './CanvasPresentMode';
@@ -330,10 +329,6 @@ function CollabCanvasStudioContent() {
 
   const chromeRight = (
     <div className="flex items-center gap-2">
-      {/* Sharepic formats are built from Seiten; a whole Vorlage there would never be offered. */}
-      {canvas && canEdit && !seitenFormatOf(canvas.format) ? (
-        <ExportCanvasVorlageButton exportApi={exportApi} formatId={canvas.format} />
-      ) : null}
       <PresenceAvatars collaborators={collaborators} compact />
     </div>
   );
