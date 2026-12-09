@@ -1068,7 +1068,7 @@ export async function setupRoutes(app: Application): Promise<void> {
 
   // Persönliche Vorschläge unter dem Start-Composer — reine Lesetür, das Modell
   // läuft im Hintergrund (services/startSuggestions/service.ts).
-  app.use('/api/start-suggestions', requireAuth);
+  app.use('/api/start-suggestions', requireAuth, authenticatedReadLimiter);
   mountStartSuggestionsContractRouter(app);
   // Grünerator Friends (experimental): instance admins only while
   // FRIENDS_ADMIN_ONLY holds. `run` is one model call, the mutation limiter

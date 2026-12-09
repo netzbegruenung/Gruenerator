@@ -9,6 +9,8 @@ const RECENT_DAYS = 30;
 const RECENT_LIMIT = 8;
 const MEMORY_LIMIT = 20;
 const EXCERPT_MAX = 300;
+/** Enough HTML for a 300-character excerpt; inline images can make `content` megabytes long. */
+const CONTENT_READ_MAX = 20_000;
 const MIN_WORK_ITEMS = 2;
 
 /** Whitespace collapsed, HTML tags removed, cut to 300 characters. */
@@ -77,7 +79,7 @@ export async function loadSuggestionSources(userId: string): Promise<SuggestionS
     >,
     db.query(
       `SELECT cd.id, cd.title, cd.updated_at,
-              COALESCE(NULLIF(btrim(cd.description), ''), cd.content) AS excerpt
+              COALESCE(NULLIF(btrim(cd.description), ''), left(cd.content, $4)) AS excerpt
        FROM collaborative_documents cd
        WHERE cd.created_by = $1 AND cd.is_deleted = false AND cd.deleted_at IS NULL
          AND COALESCE(cd.document_subtype, '') NOT IN ('boards', 'video')
@@ -85,7 +87,7 @@ export async function loadSuggestionSources(userId: string): Promise<SuggestionS
          AND cd.updated_at > now() - make_interval(days => $2)
        ORDER BY cd.updated_at DESC
        LIMIT $3`,
-      [userId, RECENT_DAYS, RECENT_LIMIT]
+      [userId, RECENT_DAYS, RECENT_LIMIT, CONTENT_READ_MAX]
     ) as Promise<
       Array<{ id: string; title: string; updated_at: Date | string; excerpt: string | null }>
     >,
@@ -129,8 +131,10 @@ export function isPersonalizable(s: SuggestionSources): boolean {
   return work >= MIN_WORK_ITEMS || memories >= 1;
 }
 
-/** Changes whenever a source appears, disappears or is edited. */
+/** Changes whenever a source appears, disappears or is edited, and with the locale. */
 export function sourceFingerprint(s: SuggestionSources): string {
   const keys = s.items.map((i) => `${i.kind}:${i.id}:${i.updatedAt}`).sort();
-  return createHash('sha1').update(keys.join('\n')).digest('hex');
+  return createHash('sha1')
+    .update([s.locale, ...keys].join('\n'))
+    .digest('hex');
 }
