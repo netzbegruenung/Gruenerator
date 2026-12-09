@@ -773,7 +773,7 @@ export const threadsContractRouter = s.router(threadsContract, {
       if (access !== 'owner' && access !== 'write') {
         return { status: 404 as const, body: { error: 'Thread not found' } };
       }
-      const outcome = await saveConfirmedAltText(threadId, variantId, args.body);
+      const outcome = await saveConfirmedAltText(threadId, variantId, args.body, userId);
       if (outcome === 'not_found') {
         return { status: 404 as const, body: { error: 'Sharepic not found' } };
       }

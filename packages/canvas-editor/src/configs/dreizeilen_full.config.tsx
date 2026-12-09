@@ -1013,7 +1013,6 @@ export const dreizeilenFullConfig: FullCanvasConfig<DreizeilenFullState, Dreizei
         setState((prev) => ({
           ...prev,
           currentImageSrc: src,
-          ...PHOTO_ALT_CLEARED,
           backgroundImageFile: file,
           imageAttribution: attribution ?? null,
           hasBackgroundImage: !!src,
