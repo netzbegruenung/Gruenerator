@@ -61,7 +61,7 @@ import {
 
 import { chatTab, createCommonSectionEntries, toolsTab, uploadsTab } from './commonSections';
 import { createBaseActions } from './factory/baseActions';
-import { carryPhotoAlt, PHOTO_ALT_CLEARED, PHOTO_ALT_KEY } from './photoAlt';
+import { carryPhotoAlt, PHOTO_ALT_KEY } from './photoAlt';
 
 import type { BalkenInstance, BalkenMode } from '../utils/balkenUtils';
 import type { SliderColorScheme, SliderStyle } from '../utils/sliderLayout';
@@ -1033,8 +1033,6 @@ function createSliderConfig(brand: SliderBrand): FullCanvasConfig<SliderState, S
             : getSliderColors(state.colorScheme, style).arrowFill;
           const patch: Partial<SliderState> = {
             currentImageSrc: nextSrc,
-            // Also in the history entry, which the editor restores as it is.
-            ...PHOTO_ALT_CLEARED,
             backgroundImageFile: file,
             imageAttribution: nextSrc ? (attribution ?? null) : null,
             iconStates: recolorIconInstances(state.iconStates, ARROW_ICON_ID, nextColor),
