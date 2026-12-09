@@ -73,7 +73,8 @@ function TaskRow({ task, highlighted }: { task: RecurringTask; highlighted: bool
           defaultOpen={highlighted}
         />
       </div>
-      <div className="flex items-center gap-2">
+      {/* flex-wrap: vier Knöpfe in einer Zeile sind bei 320 px 392 px breit (1.4.10). */}
+      <div className="flex flex-wrap items-center gap-2">
         {/* Altbestand mit Agent geht in den Agent-Editor, alles andere in den Builder. */}
         <Link
           to={
@@ -115,7 +116,7 @@ function TaskRow({ task, highlighted }: { task: RecurringTask; highlighted: bool
               });
             });
           }}
-          className="rounded border border-red-300 px-3 py-1 text-sm text-red-500"
+          className="rounded border border-red-300 px-3 py-1 text-sm text-red-700 dark:text-red-300"
         >
           Löschen
         </button>

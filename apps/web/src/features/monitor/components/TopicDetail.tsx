@@ -87,6 +87,8 @@ export function TopicDetail({ topic, locale, onBack }: TopicDetailProps) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={`Artikel zu ${config.name} durchsuchen...`}
+          // Ein Platzhalter ist kein Label: er verschwindet beim Tippen (3.3.2, 4.1.2).
+          aria-label={`Artikel zu ${config.name} durchsuchen`}
           className="pl-10"
         />
       </div>
