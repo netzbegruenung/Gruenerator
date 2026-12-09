@@ -34,6 +34,7 @@ import {
 } from '../entityLikes/EntityLikesService.js';
 import { qdrantMemoryVectors } from '../memory/memoryStore.js';
 import { closeSiteRooms, reassignSitesBeforeAccountDeletion } from '../sites/userSiteTrash.js';
+import { forgetStartSuggestions } from '../startSuggestions/cache.js';
 import { type OwnedTrashTable, trashAllOwnedRowsOfDeletedUser } from '../trash/ownedRowTrash.js';
 import { purgeUserAgent, USER_AGENT_TRASH } from '../userAgents/userAgentsRepository.js';
 
@@ -96,6 +97,13 @@ export async function cleanUpBeforeProfileDelete(userId: string): Promise<void> 
     await removeUserOriginals(userId);
   } catch (error) {
     reportBackgroundError(error, { job: 'account-deletion', store: 'document_originals' });
+  }
+
+  // Redis has no cascade: the start suggestions quote the person's chats.
+  try {
+    await forgetStartSuggestions(userId);
+  } catch (error) {
+    reportBackgroundError(error, { job: 'account-deletion', store: 'start_suggestions' });
   }
 
   // The `user_memories` and `chat_threads` rows cascade; their Qdrant points do not.
