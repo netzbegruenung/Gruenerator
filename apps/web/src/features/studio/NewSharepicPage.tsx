@@ -1,6 +1,6 @@
 import '../image-studio/canvasHost';
 import { CanvasEditorSkeleton } from '@gruenerator/canvas-editor/skeleton';
-import { sharepicFormatSchema } from '@gruenerator/contracts';
+import { sharepicFormatSchema, wideFormatIdSchema } from '@gruenerator/contracts';
 import { slideLayoutConfigId } from '@gruenerator/contracts/slides';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { Button } from '@gruenerator/ui';
@@ -19,8 +19,9 @@ import { isStudioCanvasFormat, newDesignTitle, type StudioCanvasFormat } from '.
  * `/studio/sharepic/neu[?format=…]` — a new design from the Studio's format
  * strip: mints a canvas with one „Leere Seite" (the country's freeform page) in
  * the asked size, 4:5 without one. A sharepic size opens with the Vorlagen tab,
- * so the person starts from a Vorlage or blank; a presentation is the slide
- * deck `/office` creates. Print is not started here.
+ * so the person starts from a Vorlage or blank; a wide web format starts from
+ * its starter design (`composeBanner`); a presentation is the slide deck
+ * `/office` creates. Print is not started here.
  */
 export default function NewSharepicPage(): JSX.Element {
   const navigate = useNavigate();
@@ -45,12 +46,25 @@ export default function NewSharepicPage(): JSX.Element {
           void navigate(`/studio/canvas/${deck.id}`, { replace: true });
           return;
         }
+        const brandLocale = locale === 'de-AT' ? 'de-AT' : 'de-DE';
+        const templateType = slideLayoutConfigId(brandLocale);
+        const wide = wideFormatIdSchema.safeParse(format);
+        let starter: Record<string, unknown> | null = null;
+        if (wide.success) {
+          // Composing measures text in the brand fonts, so it runs here in the browser.
+          const { composeBanner, ensureFontsReady } =
+            await import('@gruenerator/canvas-editor/composer');
+          await ensureFontsReady();
+          const [state] = composeBanner(wide.data, brandLocale).slides;
+          starter = { ...state, pages: [{ id: 'seed-0', configId: templateType, state }] };
+        }
         const res = await getContractsClient().canvas.create({
           body: {
             title: newDesignTitle(format),
-            template_type: slideLayoutConfigId(locale === 'de-AT' ? 'de-AT' : 'de-DE'),
+            template_type: templateType,
             format,
             page_count: 1,
+            ...(starter && { initial_state: starter }),
           },
         });
         if (res.status !== 201) {

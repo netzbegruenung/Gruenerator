@@ -110,11 +110,17 @@ describe('NewSharepicPage', () => {
     expect(bodies[0]).toMatchObject({ title: 'Neue Story', format: 'story-portrait' });
   });
 
-  it('opens a wide format blank, without the Vorlagen tab', async () => {
+  it('opens a wide format with its starter design, without the Vorlagen tab', async () => {
     useAuthStore.setState({ locale: 'de-DE' });
     renderPage('?format=newsletter-header');
     expect(await screen.findByText('/studio/canvas/canvas-7 · Tab keiner')).toBeInTheDocument();
     expect(bodies[0]).toMatchObject({ title: 'Newsletter-Header', format: 'newsletter-header' });
+    const state = (bodies[0] as { initial_state: { pages: Array<{ state: unknown }> } })
+      .initial_state;
+    expect(state.pages).toHaveLength(1);
+    expect(state.pages[0]!.state).toMatchObject({
+      additionalTexts: [{ id: 'bn-dachzeile' }, { id: 'bn-headline' }, { id: 'bn-subline' }],
+    });
   });
 
   it.each(['print-a4-hoch', 'quatsch'])('refuses %s and creates nothing', async (format) => {
