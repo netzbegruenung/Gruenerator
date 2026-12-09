@@ -25,6 +25,7 @@ import multer from 'multer';
 import { createCorsOptions } from './config/cors.js';
 import { env } from './config/env.js';
 import { CURRENT_INSTANCE } from './config/instance.js';
+import { isMcpAppCorsPath, isMcpAppSandboxOrigin, mcpAppCors } from './config/mcpAppCors.js';
 import { getServerConfig } from './config/serverConfig.js';
 import { siteOrigin } from './config/sitesOrigin.js';
 import { uploadsPath } from './config/uploadsRoot.js';
@@ -290,6 +291,12 @@ async function startWorker(): Promise<void> {
   app.use((req: Request, res: Response, next: NextFunction) => {
     if (req.path.startsWith('/api/mcp-server')) {
       mcpCors(req, res, next);
+      return;
+    }
+    // The MCP widget's sandbox gets read-only CORS on fonts and signed
+    // thumbnails; every other origin keeps the strict allowlist.
+    if (isMcpAppCorsPath(req.path) && isMcpAppSandboxOrigin(req.headers.origin)) {
+      mcpAppCors(req, res, next);
       return;
     }
     strictCors(req, res, next);
