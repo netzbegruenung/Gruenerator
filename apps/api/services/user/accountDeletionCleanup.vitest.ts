@@ -110,7 +110,7 @@ vi.mock('../memory/memoryStore.js', () => ({
 }));
 vi.mock('../chat/threadRecallEmbeddingService.js', () => ({ deleteThreadRecallPointsForUser }));
 vi.mock('../../utils/reportBackgroundError.js', () => ({ reportBackgroundError }));
-vi.mock('../startSuggestions/service.js', () => ({ forgetStartSuggestions }));
+vi.mock('../startSuggestions/cache.js', () => ({ forgetStartSuggestions }));
 const removeUserOriginals = vi.fn(async () => undefined);
 vi.mock('../document-services/documentOriginals.js', () => ({ removeUserOriginals }));
 vi.mock('../../config/env.js', () => ({ env }));

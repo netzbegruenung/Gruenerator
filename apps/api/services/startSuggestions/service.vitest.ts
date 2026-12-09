@@ -26,8 +26,8 @@ vi.mock('../../utils/redis/client.js', () => ({
   redisClient: { set: mocks.redisSet },
 }));
 
-const { forgetStartSuggestions, getStartSuggestions, warmStartSuggestions } =
-  await import('./service.js');
+const { getStartSuggestions, warmStartSuggestions } = await import('./service.js');
+const { forgetStartSuggestions } = await import('./cache.js');
 const { sourceFingerprint } = await import('./sources.js');
 const { starterSet } = await import('./fallback.js');
 

@@ -34,7 +34,7 @@ import {
 } from '../entityLikes/EntityLikesService.js';
 import { qdrantMemoryVectors } from '../memory/memoryStore.js';
 import { closeSiteRooms, reassignSitesBeforeAccountDeletion } from '../sites/userSiteTrash.js';
-import { forgetStartSuggestions } from '../startSuggestions/service.js';
+import { forgetStartSuggestions } from '../startSuggestions/cache.js';
 import { type OwnedTrashTable, trashAllOwnedRowsOfDeletedUser } from '../trash/ownedRowTrash.js';
 import { purgeUserAgent, USER_AGENT_TRASH } from '../userAgents/userAgentsRepository.js';
 

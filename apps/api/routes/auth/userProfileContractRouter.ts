@@ -194,8 +194,7 @@ export const userProfileContractRouter = s.router(userProfileContract, {
       const data = await profileService.updateProfile(user.id, updateData);
       // Widerruf: die Startvorschläge stammen aus den eigenen Chats, sie gehen mit.
       if (ai_consent === false) {
-        const { forgetStartSuggestions } =
-          await import('../../services/startSuggestions/service.js');
+        const { forgetStartSuggestions } = await import('../../services/startSuggestions/cache.js');
         await forgetStartSuggestions(user.id);
       }
 
