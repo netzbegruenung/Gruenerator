@@ -24,8 +24,21 @@ describe('Freeform im Leinwandformat', () => {
       // Ours, registered after the editor's built-ins (registerGrueneFormats).
       ['post-portrait-tall', 1080, 1440],
       ['story-portrait', 1080, 1920],
+      ['newsletter-header', 1200, 400],
+      ['post-landscape', 1200, 630],
+      ['cover-wide', 1640, 624],
+      ['web-banner', 1600, 600],
     ]);
   });
+
+  it.each(['freeform', 'freeform-at'] as const)(
+    '%s nimmt auch die Breite eines Querformats',
+    async (id) => {
+      const config = await loadCanvasConfig(id, 'newsletter-header');
+      expect(config.canvas).toEqual({ width: 1200, height: 400 });
+    },
+    20_000
+  );
 
   it.each(['freeform', 'freeform-at'] as const)(
     '%s nimmt die Höhe des Formats',
