@@ -2,9 +2,10 @@ import { type JSX } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { useBoardsTyped } from '../../../hooks/useBoardsTyped';
+import { useAuthStore } from '../../../stores/authStore';
 import { studioFormatHref, visibleStudioFormats, type StudioFormat } from '../studioFormats';
 
-import { FORMAT_THUMBS } from './formatThumbs';
+import { FormatThumb } from './formatThumbs';
 
 import { cn } from '@/utils/cn';
 
@@ -14,7 +15,13 @@ const TILE = cn(
 );
 
 /** The example design in the format's real proportions, its name underneath. */
-function TileBody({ format }: { format: StudioFormat }): JSX.Element {
+function TileBody({
+  format,
+  locale,
+}: {
+  format: StudioFormat;
+  locale: 'de-DE' | 'de-AT';
+}): JSX.Element {
   const [width, height] = format.ratio;
   return (
     <>
@@ -27,7 +34,7 @@ function TileBody({ format }: { format: StudioFormat }): JSX.Element {
             width > height ? 'w-full' : 'h-full'
           )}
         >
-          {FORMAT_THUMBS[format.id]}
+          <FormatThumb format={format.id} locale={locale} />
         </span>
       </span>
       <span className="text-sm leading-tight text-balance text-foreground">{format.title}</span>
@@ -38,6 +45,7 @@ function TileBody({ format }: { format: StudioFormat }): JSX.Element {
 /** „Neu erstellen": every format the Studio starts a design in, one tile each. */
 export function FormatStrip(): JSX.Element {
   const navigate = useNavigate();
+  const locale = useAuthStore((state) => state.locale) === 'de-AT' ? 'de-AT' : 'de-DE';
   const { createBoard } = useBoardsTyped({ enabled: false });
 
   const createWhiteboard = () =>
@@ -49,13 +57,13 @@ export function FormatStrip(): JSX.Element {
   return (
     <nav aria-label="Neu erstellen">
       <ul className="mx-auto my-0 flex w-fit max-w-full list-none gap-3 overflow-x-auto p-1">
-        {visibleStudioFormats().map((format) => {
+        {visibleStudioFormats(locale).map((format) => {
           const href = studioFormatHref(format);
           return (
             <li key={format.id} className="flex">
               {href ? (
                 <Link to={href} className={TILE}>
-                  <TileBody format={format} />
+                  <TileBody format={format} locale={locale} />
                 </Link>
               ) : (
                 <button
@@ -64,7 +72,7 @@ export function FormatStrip(): JSX.Element {
                   onClick={createWhiteboard}
                   disabled={createBoard.isPending}
                 >
-                  <TileBody format={format} />
+                  <TileBody format={format} locale={locale} />
                 </button>
               )}
             </li>

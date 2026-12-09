@@ -35,6 +35,8 @@ interface StudioFormatDef {
   ratio: readonly [number, number];
   /** The document title a new design of this format gets. */
   newTitle?: string;
+  /** Set where only one country has the format. */
+  land?: 'de-DE' | 'de-AT';
   target: StudioFormatTarget;
 }
 
@@ -94,6 +96,13 @@ export const STUDIO_FORMATS = [
     ratio: [16, 9],
     target: { kind: 'canvas', format: 'slide-16-9' },
   },
+  {
+    id: 'whiteboard',
+    title: 'Whiteboard',
+    detail: 'freie Fläche',
+    ratio: [4, 3],
+    target: { kind: 'whiteboard' },
+  },
   wide('post-landscape'),
   wide('newsletter-header'),
   wide('cover-wide'),
@@ -105,23 +114,34 @@ export const STUDIO_FORMATS = [
     ratio: [1, 1],
     target: { kind: 'path', path: '/studio/sticker/neu' },
   },
+  // Print starts from a Vorlage (bleed, imprint), so these tiles open the catalogue.
   {
-    id: 'whiteboard',
-    title: 'Whiteboard',
-    detail: 'freie Fläche',
-    ratio: [4, 3],
-    target: { kind: 'whiteboard' },
+    id: 'visitenkarte',
+    title: 'Visitenkarte',
+    detail: '85 × 55 mm',
+    ratio: [85, 55],
+    target: { kind: 'path', path: '/vorlagen?cat=print&druck=visitenkarte' },
+  },
+  {
+    id: 'postkarte',
+    title: 'Postkarte',
+    detail: 'A6',
+    ratio: [105, 148],
+    // Only Austria's CD has an A6 layout so far.
+    land: 'de-AT',
+    target: { kind: 'path', path: '/vorlagen?cat=print&druck=a6' },
   },
 ] as const satisfies readonly StudioFormatDef[];
 
 export type StudioFormat = (typeof STUDIO_FORMATS)[number];
 export type StudioFormatId = StudioFormat['id'];
 
-/** The strip without the tools this instance does not offer. */
-export function visibleStudioFormats(): StudioFormat[] {
+/** The strip without the tools this instance does not offer and the formats of the other country. */
+export function visibleStudioFormats(land: 'de-DE' | 'de-AT'): StudioFormat[] {
   const offered = new Set(filterWorkplaceTools(CANVAS_TOOLS).map((tool) => tool.id));
   return STUDIO_FORMATS.filter((format) => {
     const toolId = 'toolId' in format.target ? (format.target.toolId ?? null) : null;
+    if ('land' in format && format.land !== land) return false;
     return toolId === null || offered.has(toolId);
   });
 }
