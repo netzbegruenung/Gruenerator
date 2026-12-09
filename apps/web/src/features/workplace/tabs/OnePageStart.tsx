@@ -103,10 +103,6 @@ export function OnePageStart({ recents }: { recents: ReactNode }) {
             />
             <div className="mx-auto max-w-[820px] pt-10 max-md:pt-4 max-md:[&>div:first-child]:mb-0">
               <WorkplaceGreeting />
-              {/* Phones only: „Zuletzt" waits below the fold. */}
-              <p className="m-0 mt-1.5 text-center text-[15px] leading-snug text-grey-500 md:hidden dark:text-grey-400">
-                Swipe oder chatte für mehr
-              </p>
             </div>
             {/* Outside the greeting's 820 px box, so the composer (820 px plus its
                 gutter) lines up with it. */}
