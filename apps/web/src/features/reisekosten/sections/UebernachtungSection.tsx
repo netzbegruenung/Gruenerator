@@ -62,7 +62,7 @@ export function UebernachtungSection({ state, update, computed, belege }: Sectio
               onChange={() => choose(o.value)}
               className="size-[18px] shrink-0 accent-primary"
             />
-            {o.label}
+            <span className="min-w-0 break-words hyphens-auto">{o.label}</span>
           </label>
         ))}
       </fieldset>
