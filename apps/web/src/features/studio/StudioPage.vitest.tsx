@@ -53,7 +53,7 @@ const reel = (id: string, title: string): VideoContentItem => ({
   duration: 12,
 });
 
-const canvas = (id: string, title: string): CanvasContentItem => ({
+const canvas = (id: string, title: string, format: string | null = null): CanvasContentItem => ({
   kind: 'canvas',
   id,
   title,
@@ -63,6 +63,8 @@ const canvas = (id: string, title: string): CanvasContentItem => ({
   creatorName: null,
   accessType: 'owner',
   thumbnailUrl: null,
+  format,
+  pageCount: 1,
 });
 
 type Entry = MediaItem | VideoContentItem | CanvasContentItem;
@@ -108,6 +110,7 @@ function serve(
       // „Weiter bearbeiten" asks on its own; the tests below follow the library's queries.
       if (typ !== 'design') listQueries.push(params);
       const search = params.get('search')?.toLowerCase();
+      const format = params.get('format');
       const data = items.filter(
         (item) =>
           (!typ ||
@@ -115,6 +118,7 @@ function serve(
             (typ === 'reel' && 'kind' in item && item.kind === 'video') ||
             (typ === 'design' && 'kind' in item && item.kind === 'canvas') ||
             mediaTypeOf(item) === typ) &&
+          (!format || ('kind' in item && item.kind === 'canvas' && item.format === format)) &&
           (!search || (item.title ?? '').toLowerCase().includes(search))
       );
       return HttpResponse.json({
@@ -124,6 +128,19 @@ function serve(
         offset: 0,
         hasMore: false,
       });
+    }),
+    http.post(`${API}/canvas/:id/clone`, ({ params }) => {
+      const source = items.find((item) => item.id === params.id);
+      if (!source || !('kind' in source) || source.kind !== 'canvas') {
+        return HttpResponse.json({ error: 'nicht gefunden' }, { status: 404 });
+      }
+      items = [{ ...source, id: `${source.id}-kopie`, title: `${source.title} (Kopie)` }, ...items];
+      return HttpResponse.json({ newCanvasId: `${source.id}-kopie` }, { status: 201 });
+    }),
+    http.patch(`${API}/canvas/:id`, async ({ params, request }) => {
+      const { title } = (await request.json()) as { title: string };
+      items = items.map((item) => (item.id === params.id ? { ...item, title } : item));
+      return HttpResponse.json({ message: 'ok' });
     }),
     http.put(`${API}/media/:id`, async ({ params, request }) => {
       const body = await request.json();
@@ -433,6 +450,69 @@ describe('StudioPage', () => {
     await user.click(await (await library()).findByRole('button', { name: 'Plakat' }));
 
     expect(await screen.findByText('Canvas-Editor')).toBeInTheDocument();
+  });
+
+  it('names a design after its format and narrows the list to one format', async () => {
+    serve([
+      mediaItem('a'),
+      canvas('c1', 'Infostand', 'story-portrait'),
+      canvas('c2', 'Rundbrief', 'newsletter-header'),
+    ]);
+    const user = userEvent.setup();
+    renderPage('/studio?typ=design');
+    const list = await library();
+
+    expect(await list.findByText(/^Story · /)).toBeInTheDocument();
+    expect(list.getByText(/^Newsletter-Header · /)).toBeInTheDocument();
+    expect(list.queryByRole('button', { name: 'Bild a' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Format' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Story · 9:16' }));
+
+    expect(screen.getByLabelText('Adresse')).toHaveTextContent('format=story-portrait');
+    await waitFor(() => expect(list.queryByRole('button', { name: 'Rundbrief' })).toBeNull());
+    expect(list.getByRole('button', { name: 'Infostand' })).toBeInTheDocument();
+  });
+
+  it('duplicates a design from its card menu', async () => {
+    serve([canvas('c1', 'Infostand', 'post-portrait')]);
+    const user = userEvent.setup();
+    renderPage();
+    const list = await library();
+
+    await user.click(await list.findByRole('button', { name: 'Aktionen für Infostand' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Duplizieren' }));
+
+    expect(await list.findByRole('button', { name: 'Infostand (Kopie)' })).toBeInTheDocument();
+    expect(list.getByRole('button', { name: 'Infostand' })).toBeInTheDocument();
+  });
+
+  it('renames a design from its card menu', async () => {
+    serve([canvas('c1', 'Infostand', 'post-portrait')]);
+    const user = userEvent.setup();
+    renderPage();
+    const list = await library();
+
+    await user.click(await list.findByRole('button', { name: 'Aktionen für Infostand' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Umbenennen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Umbenennen' });
+    const field = within(dialog).getByRole('textbox', { name: 'Titel' });
+    await user.clear(field);
+    await user.type(field, 'Infostand Mai');
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+
+    expect(await list.findByRole('button', { name: 'Infostand Mai' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('offers no design actions on a Reel', async () => {
+    serve([reel('r1', 'Wahlkampf-Reel')]);
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Aktionen für Wahlkampf-Reel' }));
+    expect(await screen.findByRole('menuitem', { name: /Papierkorb/ })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Duplizieren' })).toBeNull();
   });
 
   it('moves a Reel to the trash through its own endpoint', async () => {

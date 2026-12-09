@@ -3,6 +3,7 @@ import { Button } from '@gruenerator/ui';
 import { useCallback, useRef, useState, type DragEvent, type JSX } from 'react';
 import { HiArrowUpTray } from 'react-icons/hi2';
 import { Link, useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 
 import {
   GalleryEmptyState,
@@ -27,6 +28,7 @@ import { useMediaLibraryFilters } from '../media-library/hooks/useMediaLibraryFi
 import { useMediathek, type MediathekEntry } from '../media-library/hooks/useMediathek';
 import { useUploadQueue } from '../media-library/hooks/useUploadQueue';
 import { mediaTitle } from '../media-library/mediaFormat';
+import { RenameDialog } from '../studio-assets/StudioAssetDialogs';
 import { useTrashUndoToast } from '../trash/trashUndoToast';
 import { PopularVorlagenRow } from '../vorlagen/components/PopularVorlagenRow';
 
@@ -35,6 +37,10 @@ import { FormatStrip } from './components/FormatStrip';
 import { StudioHero } from './components/StudioHero';
 
 import { cn } from '@/utils/cn';
+
+type DesignEntry = Extract<MediathekEntry, { kind: 'canvas' }>;
+
+const DUPLICATE_FAILED = 'Duplizieren fehlgeschlagen. Bitte versuche es erneut.';
 
 const canShare = (item: MediaItem) => item.mediaType !== 'audio';
 
@@ -80,8 +86,23 @@ const StickerIcon = getIcon('navigation', 'sticker')!;
 function Studio(): JSX.Element {
   const navigate = useNavigate();
   const filters = useMediaLibraryFilters();
-  const { entries, hasMore, isLoading, isFetchingNextPage, error, loadMore, remove, update } =
-    useMediathek({ typ: filters.type, search: filters.search, sort: filters.sort });
+  const {
+    entries,
+    hasMore,
+    isLoading,
+    isFetchingNextPage,
+    error,
+    loadMore,
+    remove,
+    update,
+    duplicate,
+    rename,
+  } = useMediathek({
+    typ: filters.type,
+    search: filters.search,
+    sort: filters.sort,
+    format: filters.format,
+  });
 
   const [gridSize, toggleGridSize] = useGridSize('mediathek-grid-size');
   const { queue, progress, enqueue, dismiss } = useUploadQueue();
@@ -125,6 +146,26 @@ function Studio(): JSX.Element {
     (entry: Exclude<MediathekEntry, { kind: 'media' }>) => void handleDeleteEntry(entry),
     [handleDeleteEntry]
   );
+
+  const [renaming, setRenaming] = useState<DesignEntry | null>(null);
+  const [renameBusy, setRenameBusy] = useState(false);
+  const handleDuplicate = useCallback(
+    (entry: DesignEntry) =>
+      void duplicate(entry.id).then(
+        (ok) =>
+          ok ? toast.success(`Kopie von „${entry.title}“ angelegt`) : toast.error(DUPLICATE_FAILED),
+        () => toast.error(DUPLICATE_FAILED)
+      ),
+    [duplicate]
+  );
+  const handleRename = async (title: string) => {
+    if (!renaming) return;
+    setRenameBusy(true);
+    const ok = await rename(renaming.id, title).catch(() => false);
+    setRenameBusy(false);
+    if (ok) setRenaming(null);
+    else toast.error('Umbenennen fehlgeschlagen. Bitte versuche es erneut.');
+  };
 
   const handleOpen = useCallback((item: MediaItem) => setOpenId(item.id), []);
   const handleShare = useCallback((item: MediaItem) => {
@@ -171,7 +212,14 @@ function Studio(): JSX.Element {
 
         <FormatStrip />
 
-        {!filters.search && <ContinueRow onOpen={handleOpenLinked} onDelete={handleDeleteLinked} />}
+        {!filters.search && (
+          <ContinueRow
+            onOpen={handleOpenLinked}
+            onDelete={handleDeleteLinked}
+            onDuplicate={handleDuplicate}
+            onRename={setRenaming}
+          />
+        )}
 
         <PopularVorlagenRow />
 
@@ -222,6 +270,8 @@ function Studio(): JSX.Element {
                           entry={entry}
                           onOpen={handleOpenLinked}
                           onDelete={handleDeleteLinked}
+                          onDuplicate={handleDuplicate}
+                          onRename={setRenaming}
                         />
                       )
                     )
@@ -291,6 +341,15 @@ function Studio(): JSX.Element {
           onDownload={handleDownload}
           onShare={canShare(openItem) ? handleShare : undefined}
           onDelete={handleDeleteCard}
+        />
+      )}
+
+      {renaming && (
+        <RenameDialog
+          item={renaming}
+          busy={renameBusy}
+          onClose={() => setRenaming(null)}
+          onSave={(title) => void handleRename(title)}
         />
       )}
 
