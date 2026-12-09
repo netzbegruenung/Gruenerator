@@ -113,6 +113,12 @@ describe('saveConfirmedAltText (#6269)', () => {
     });
   });
 
+  it('keys the minted image (version 0) as version 1, like the canvas does (#6409)', async () => {
+    rows({ ...VARIANT });
+    await saveConfirmedAltText('t1', 'v1', { version: 0, slide: 0, text: 'Mint' }, 'u1');
+    expect(written().toolCalls[0]!.result.variants[0]!.confirmedAlts).toEqual({ '1:0': 'Mint' });
+  });
+
   it('says not_found for a variant that is not persisted', async () => {
     query.mockResolvedValue([]);
     expect(await saveConfirmedAltText('t1', 'v1', { version: 0, slide: 0, text: 'x' }, 'u1')).toBe(
