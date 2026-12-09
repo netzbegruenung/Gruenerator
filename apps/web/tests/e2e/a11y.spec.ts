@@ -961,7 +961,9 @@ async function ueberstand(
       if (getComputedStyle(el).position === 'fixed') continue;
       if (rolltWaagrecht(el)) continue;
       const name = `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${typeof el.className === 'string' && el.className ? `.${el.className.split(/\s+/).slice(0, 3).join('.')}` : ''}`;
-      stellen.push(`${name} (rechts ${Math.round(r.right)} px)`);
+      // Der Text macht aus einem Klassennamen eine Stelle im Code.
+      const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
+      stellen.push(`${name} (rechts ${Math.round(r.right)} px)${text ? ` „${text}“` : ''}`);
       if (stellen.length >= 5) break;
     }
     return { seite: document.documentElement.scrollWidth, breite, stellen };
