@@ -4,27 +4,34 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useBoardsTyped } from '../../../hooks/useBoardsTyped';
 import { studioFormatHref, visibleStudioFormats, type StudioFormat } from '../studioFormats';
 
+import { FORMAT_THUMBS } from './formatThumbs';
+
 import { cn } from '@/utils/cn';
 
 const TILE = cn(
-  'flex w-32 shrink-0 cursor-pointer flex-col gap-2 rounded-xl border border-border bg-background p-3 text-left',
+  'flex w-36 shrink-0 cursor-pointer flex-col gap-2 rounded-xl border border-border bg-background p-2 pb-3 text-left',
   'transition-colors hover:border-primary-500 hover:bg-background-alt',
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600'
 );
 
-/** The sheet in its real proportions, so a format is recognised before it is read. */
+/** A tinted stage with the example design in the format's real proportions. */
 function TileBody({ format }: { format: StudioFormat }): JSX.Element {
   const [width, height] = format.ratio;
   return (
     <>
-      <span aria-hidden className="flex h-20 items-center justify-center">
+      <span
+        aria-hidden
+        className="flex h-24 items-center justify-center rounded-lg bg-primary-50 p-2 dark:bg-grey-800"
+      >
         <span
           style={{ aspectRatio: `${width} / ${height}` }}
           className={cn(
-            'max-h-full max-w-full rounded-sm border border-primary-300 bg-primary-100 dark:border-primary-700 dark:bg-primary-900/40',
+            'max-h-full max-w-full overflow-hidden rounded-sm shadow-sm',
             width > height ? 'w-full' : 'h-full'
           )}
-        />
+        >
+          {FORMAT_THUMBS[format.id]}
+        </span>
       </span>
       <span className="flex flex-col">
         <span className="truncate text-sm font-semibold text-foreground-heading">
