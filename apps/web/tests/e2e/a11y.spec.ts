@@ -36,6 +36,7 @@ import * as awarenessProtocol from 'y-protocols/awareness';
 import * as syncProtocol from 'y-protocols/sync';
 import * as Y from 'yjs';
 
+import { AUSGENOMMEN, GEMESSEN, musterRegex } from './a11yRoutes.js';
 import {
   FIXTURE_BOARD_ID,
   KARTEN,
@@ -94,6 +95,8 @@ const AXE_SOURCE = `${readFileSync(createRequire(import.meta.url).resolve('axe-c
  * `color-contrast` otherwise samples an in-between frame: a button that was
  * just enabled still fades up from `disabled:opacity-50` and measures #808080
  * on white (#6369). A fixed wait does not cover a transition that starts late.
+ * 10 s, not 5: the logged-out start page (`/`) mounts its 2.4 s sunrise entrance
+ * late on a busy machine, and 5 s timed out there while it was still running.
  */
 async function animationenAbwarten(page: Page): Promise<void> {
   await page.waitForFunction(
@@ -110,7 +113,7 @@ async function animationenAbwarten(page: Page): Promise<void> {
       return w.__ruhigeMessungen >= 2;
     },
     undefined,
-    { polling: 100, timeout: 5000 }
+    { polling: 100, timeout: 10_000 }
   );
 }
 
@@ -119,86 +122,38 @@ function wcagAxe(page: Page): AxeBuilder {
 }
 
 /**
- * Die geprüften Routen. Bewusst die Einstiegsseiten der Hauptbereiche, nicht
- * jede Unterseite: eine Route, die dieselben Komponenten wie eine bereits
- * geprüfte rendert, findet keine neuen Verstöße, kostet aber dieselbe Zeit.
+ * Die Kernseiten: die Liste, die bis 12/2026 die ganze Lane war. Sie laufen
+ * zusätzlich durch Struktur, Umbruch und Zoom (je Route drei weitere
+ * Seitenaufrufe). Die WCAG-Prüfung selbst misst jede Route aus `GEMESSEN`
+ * (`a11yRoutes.ts`), und welche Route warum fehlt, steht dort in `AUSGENOMMEN`.
  *
- * **Jede Route hier muss die Seite sein, die sie behauptet.** Von den bisher
+ * **Jede Route muss die Seite sein, die sie behauptet.** Von den ersten
  * zwanzig Einträgen waren SIEBEN Weiterleitungen — die Lane maß in Wahrheit
- * dreizehn verschiedene Seiten, den Chat-Einstieg (damals `/workplace`, heute
- * `/start`) davon viermal:
- *
- * | stand hier | landete auf | weil |
- * | --- | --- | --- |
- * | `/` | `/workplace` | angemeldete Nutzer werden weitergeleitet |
- * | `/settings`, `/profile` | `/workplace` | `SettingsRedirect` — die Einstellungen sind ein Dialog, keine Seite |
- * | `/notebooks` | `/wissen` | `WissenRedirect` |
- * | `/agents` | `/agentura` | `createRedirect` |
- * | `/image-studio` | `/studio` | `createRedirect` |
- * | `/boards` | `/office` | `createRedirect` |
- * | `/documents` | 404 | die Route existiert nur mit `:documentId` (in Welle 3 entfernt) |
- *
- * Die Einträge in `KNOWN_VIOLATIONS` für diese Namen bewachten damit Seiten,
- * die nie besucht wurden. Dagegen steht jetzt der Weiterleitungs-Riegel in
- * `gotoAuthenticated()`.
+ * dreizehn verschiedene Seiten, den Chat-Einstieg davon viermal (`/`,
+ * `/settings`, `/profile` → Startfläche; `/notebooks`, `/agents`,
+ * `/image-studio`, `/boards` → andere gemessene Seiten; `/documents` → 404).
+ * Dagegen steht der Weiterleitungs-Riegel in `gotoAuthenticated()`, und
+ * Weiterleitungen prüft der Block `Barrierefreiheit: Weiterleitungen` getrennt.
  */
-const ROUTES = [
-  // `/` und `/startseite` fehlen hier: beide leiten Angemeldete auf ihre
-  // Startfläche (`/start` oder `/workplace`). Die öffentliche Startseite ist
-  // nur ohne Sitzung messbar und braucht deshalb einen eigenen, ausgeloggten
-  // Kontext — bis dahin deckt `/login` den öffentlichen Teil ab.
-  '/login',
-  // Chat-Einstieg; bis 08/2026 lag diese Seite auf `/workplace`. Die
-  // Arbeiten-Fläche (heute `/workplace`) war nie Teil der Lane und bleibt es
-  // vorerst — sie gehört in den Arbeitsvorrat, nicht in diesen Umbau.
-  '/start',
-  '/chat',
-  // Das Kanban liegt auf `/boards/:id` — `/boards` ist eine Weiterleitung.
-  // Erreichbar nur mit festem Datenstand, siehe apiFixtures.
-  `/boards/${FIXTURE_BOARD_ID}`,
-  // `/agentura` und `/wissen` leiten seit dem Marktplatz hierher weiter.
-  '/marktplatz',
-  '/office',
-  // `/studio/mediathek` leitet seit der Zusammenlegung hierher weiter.
-  '/studio',
-  '/apps',
-  // `/voice` und `/transkription` leiten seit der Zusammenlegung hierher weiter.
-  '/vertonen',
-  '/suche',
-  '/projekte',
-  // Der Übersetzer war nie in dieser Liste, und genau deshalb konnte #3507
-  // entstehen und unbemerkt bleiben: seine Ergebnisfläche stand dunkel auf
-  // 1,04:1, und die einzige Stelle im Haus, die den Dunkelmodus überhaupt
-  // misst, sah die Route nicht an.
-  '/uebersetzer',
-  // Seitentypen aus der WCAG-EM-Stichprobe (#6267). Jede Route rendert mit den
-  // Fixtures in apiFixtures.ts echten Inhalt. Nicht dabei: die Editoren unter
-  // `/office/:id` — sie zeigen ohne Hocuspocus nur „Verbinde mit Server …",
-  // und `page.route()` erreicht keinen WebSocket.
-  '/papierkorb',
-  '/briefing',
-  '/notebooks/parteitage',
-  '/erklaert/pruef-erklaerung-abc123',
-  '/e/0123456789abcdef0123456789abcdef',
-  '/podcast/die-verkehrswende-abc123',
-  '/share/pruef-token',
-  // Nur für Instanz-Admins (adminToolsGate): `gotoAuthenticated` setzt für diese
-  // Pfade den Admin-Schalter des Bypass-Nutzers.
-  '/wrapped',
-  '/wrapped/berlin',
-  // Seiten, die in routes.ts stehen und bisher nicht gemessen wurden (#6268).
-  // Alle rendern ohne eigene Fixture: die Rechtstexte sind statisch, die drei
-  // anderen lesen nur Endpunkte, die `apiFixtures.ts` schon beantwortet
-  // (`/api/recurring-tasks`, `/api/user-agents`, `/api/marketplace`).
-  '/datenschutz',
-  '/impressum',
-  '/nutzungsbedingungen',
-  '/ki-transparenz',
-  '/support',
-  '/zeichenzaehler',
-  '/wiederkehrend',
-  '/grueneratoren',
-];
+const ROUTES = GEMESSEN.filter((r) => r.kern).map((r) => r.url);
+
+/** Adressen, für die der Bypass-Nutzer Instanz-Admin ist (adminToolsGate, RequireAdmin, sitesGate). */
+const ADMIN_ADRESSEN = new Set(GEMESSEN.filter((r) => r.admin).map((r) => r.url));
+
+/**
+ * Adressen, die nur ohne Sitzung zu sehen sind. Sie werden unter
+ * `gast.localhost` geladen: Chromium löst jede `*.localhost`-Adresse auf die
+ * eigene Maschine auf, `vite preview` lässt sie zu, und der Bypass greift dort
+ * NICHT (`isE2EBypassAllowedHost` kennt nur `localhost`). Die Sitzungsabfrage
+ * beantwortet die Auffangregel in apiFixtures ohne Nutzer — das ist „abgemeldet".
+ */
+const GAST_ADRESSEN = new Set(GEMESSEN.filter((r) => r.ausgeloggt).map((r) => r.url));
+
+function gastUrl(route: string): string {
+  const basis = new URL(process.env.E2E_BASE_URL ?? 'http://localhost:3000');
+  basis.hostname = 'gast.localhost';
+  return new URL(route, basis).toString();
+}
 
 /**
  * Beide Farbmodi. Der Grund, warum das hier steht und nicht in den
@@ -251,6 +206,18 @@ const KNOWN_VIOLATIONS: Record<string, string[]> = {
   // Auch die Office-Editoren (`Barrierefreiheit: Office-Editoren`) stehen ohne
   // Eintrag: Univers Rollen und Namen repariert `univerA11y.ts`, die
   // Zielgrößen `SheetsEditor.css` (#6270).
+
+  // #6424: `text-grey-400` (#767676) trägt 4,5:1 nur auf Weiß; auf getönten
+  // Flächen (#f9f9f9, #e9f2e6, #efefef, #f0f8f4) fällt es auf 3,95–4,31.
+  // Token oder Verwendung zu ändern ist eine Gestaltungsfrage, siehe Issue.
+  '/': ['color-contrast'],
+  '/startseite': ['color-contrast'],
+  '/studio/profilbild': ['color-contrast'],
+  '/studio/sticker/neu': ['color-contrast'],
+  '/boards/public/11111111-1111-4111-8111-111111111111': ['color-contrast'],
+  '/documents/ffffffff-ffff-4fff-8fff-fffffffffff1': ['color-contrast'],
+  // #6425: Weiß auf der Kampagnenfarbe #0ba1dd (2,93:1) am Knopf „#tracks“.
+  '/testsommer': ['color-contrast'],
 };
 
 /**
@@ -260,9 +227,17 @@ const KNOWN_VIOLATIONS: Record<string, string[]> = {
  * Token, das nur eine der beiden Rollen bedient, und kein allgemeiner Mangel.
  *
  * Leer = der Dunkelmodus trägt so weit wie der helle. Der Baseline-Lauf vom
- * 13.08.2026 fand über alle Routen keinen einzigen Dunkelmodus-Verstoß.
+ * 13.08.2026 fand über die damaligen Routen keinen Dunkelmodus-Verstoß; die
+ * Einträge kamen mit der Messung jeder Route (12/2026).
  */
-const KNOWN_VIOLATIONS_DARK: Record<string, string[]> = {};
+const KNOWN_VIOLATIONS_DARK: Record<string, string[]> = {
+  // #6426: die gedämpften Textfarben (#999999, #909090) tragen 4,5:1 auf dem
+  // dunklen Seitengrund, nicht auf `dark:bg-grey-800` (#3a3a3a) bzw. #2a2a2a.
+  '/agents/pruef-agent/edit': ['color-contrast'],
+  '/reisekosten/pruef-reise-abc123': ['color-contrast'],
+  '/join-group/pruef-join': ['color-contrast'],
+  '/gruen-o-mat': ['color-contrast'],
+};
 
 function bekannteAusnahmen(theme: Theme, route: string): string[] {
   const basis = KNOWN_VIOLATIONS[route] ?? [];
@@ -277,11 +252,12 @@ async function gotoAuthenticated(page: Page, theme: Theme, route: string): Promi
       JSON.stringify({ value: gewuenscht, timestamp: Date.now() })
     );
   }, theme);
-  if (route.startsWith('/wrapped')) {
+  if (ADMIN_ADRESSEN.has(route)) {
     await page.addInitScript(() => sessionStorage.setItem('gr.devBypassAdmin', 'true'));
   }
   await installApiFixtures(page);
-  await page.goto(route, { waitUntil: 'domcontentloaded' });
+  const gast = GAST_ADRESSEN.has(route);
+  await page.goto(gast ? gastUrl(route) : route, { waitUntil: 'domcontentloaded' });
   // Auf Ruhe warten statt auf `networkidle`: die App hält SSE-Verbindungen
   // offen, `networkidle` würde in den Timeout laufen.
   //
@@ -376,9 +352,11 @@ async function gotoAuthenticated(page: Page, theme: Theme, route: string): Promi
   // Alle drei muss die Lane als Fehler melden, nicht als Befund.
   const landed = new URL(page.url()).pathname;
   expect(
-    landed.startsWith('/login') && route !== '/login',
+    landed.startsWith('/login') && route !== '/login' && !gast,
     `${route} ist auf ${landed} umgeleitet — der Dev-Auth-Bypass greift nicht.`
   ).toBe(false);
+  // Und umgekehrt: eine Gast-Seite, auf der doch eine Sitzung steht, leitet auf
+  // die Startfläche weiter und fällt dort am Riegel darunter auf.
   // Der Riegel, der `/boards` entlarvt hat: die Route war ein
   // `createRedirect('/office')`, also maß die Lane `/office` zweimal.
   expect(
@@ -608,6 +586,33 @@ Eintrag (ein Fußtext als letztes Kind reicht dafür schon).`
   });
 });
 
+/**
+ * Der Beleg, dass eine Parameter-Route ihren Inhalt zeigt und nicht „nicht
+ * gefunden", einen Leerzustand oder das Skelett: ein Text aus dem festen
+ * Datenstand. Auch der Wert eines Eingabefelds zählt — ein Bearbeiten-Formular
+ * zeigt den Titel nur dort.
+ */
+async function inhaltBelegen(page: Page, route: string, inhalt: string): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          (text) =>
+            document.body.innerText.includes(text) ||
+            [...document.querySelectorAll<HTMLInputElement>('input, textarea')].some((feld) =>
+              feld.value.includes(text)
+            ),
+          inhalt
+        ),
+      {
+        message: `${route} zeigt „${inhalt}" nicht. Ohne den Inhalt aus apiFixtures.ts
+misst axe einen Leer- oder Fehlerzustand und meldet ihn als sauber.`,
+        timeout: 15_000,
+      }
+    )
+    .toBe(true);
+}
+
 test.describe('Barrierefreiheit (WCAG 2.2 AA)', () => {
   test.beforeAll(() => {
     test.skip(
@@ -620,9 +625,11 @@ test.describe('Barrierefreiheit (WCAG 2.2 AA)', () => {
     test.describe(modusName(theme), () => {
       test.use({ colorScheme: theme });
 
-      for (const route of ROUTES) {
+      for (const { url: route, inhalt } of GEMESSEN) {
         test(`${route} hat keine WCAG-2.2-AA-Verstöße`, async ({ page }) => {
           await gotoAuthenticated(page, theme, route);
+          if (inhalt) await inhaltBelegen(page, route, inhalt);
+          await animationenAbwarten(page);
 
           const builder = wcagAxe(page);
           const known = bekannteAusnahmen(theme, route);
@@ -649,6 +656,44 @@ test.describe('Barrierefreiheit (WCAG 2.2 AA)', () => {
           ).toEqual([]);
         });
       }
+    });
+  }
+});
+
+/**
+ * Weiterleitungen (`AUSGENOMMEN`, Art `weiterleitung`). Sie werden nicht mit axe
+ * gemessen — sie zeigen keine eigene Seite —, aber jede wird besucht, und sie
+ * muss auf einer Route landen, die gemessen wird: hier in `GEMESSEN` oder in
+ * einem eigenen Block. Sonst wäre eine Weiterleitung auf eine nie geprüfte Seite
+ * eine stille Lücke, und eine kaputte Weiterleitung fiele niemandem auf.
+ *
+ * Einfarbig: geprüft wird die Adresse, nicht die Farbe.
+ */
+const ZIELE = [
+  ...GEMESSEN.map((r) => musterRegex(r.muster)),
+  ...Object.entries(AUSGENOMMEN)
+    .filter(([, a]) => a.art === 'anderer-block')
+    .map(([muster]) => musterRegex(muster)),
+].filter((re) => re.source !== '^.*$');
+
+test.describe('Barrierefreiheit: Weiterleitungen', () => {
+  test.beforeAll(() => {
+    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
+  });
+
+  for (const [muster, ausnahme] of Object.entries(AUSGENOMMEN)) {
+    if (ausnahme.art !== 'weiterleitung') continue;
+    test(`${muster} landet auf einer gemessenen Route`, async ({ page }) => {
+      await installApiFixtures(page);
+      await page.goto(ausnahme.url, { waitUntil: 'domcontentloaded' });
+      await expect(async () => {
+        const landed = new URL(page.url()).pathname;
+        expect(landed, `${ausnahme.url} ist nicht weitergeleitet worden.`).not.toBe(ausnahme.url);
+        expect(
+          ZIELE.some((re) => re.test(landed)),
+          `${ausnahme.url} landet auf ${landed}, und diese Adresse misst kein Block.`
+        ).toBe(true);
+      }).toPass({ timeout: 15_000 });
     });
   }
 });
