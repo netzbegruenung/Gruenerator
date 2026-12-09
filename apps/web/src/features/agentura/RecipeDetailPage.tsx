@@ -153,8 +153,10 @@ function SystemRecipeView({
             <Icon className="text-3xl" />
           </span>
           <div className="min-w-0">
-            <div className="flex items-center gap-sm">
-              <h1 className="m-0 text-2xl font-semibold text-foreground-heading">{skill.title}</h1>
+            <div className="flex flex-wrap items-center gap-sm">
+              <h1 className="m-0 min-w-0 text-2xl font-semibold break-words hyphens-auto text-foreground-heading">
+                {skill.title}
+              </h1>
               <Badge variant="outline">Rezept</Badge>
             </div>
             <div className="mt-sm flex flex-wrap gap-xs">

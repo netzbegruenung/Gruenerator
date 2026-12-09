@@ -101,7 +101,7 @@ function Editor({ abrechnung }: { abrechnung: Abrechnung }) {
             >
               <PiArrowLeft aria-hidden className="size-[18px]" />
             </Link>
-            <h1 className="m-0 text-[clamp(28px,3.4vw,36px)] leading-[1.15] font-extrabold tracking-[-0.02em] text-foreground-heading">
+            <h1 className="m-0 min-w-0 text-[clamp(28px,3.4vw,36px)] leading-[1.15] font-extrabold break-words hyphens-auto tracking-[-0.02em] text-foreground-heading">
               Reisekostenabrechnung
             </h1>
           </div>

@@ -105,7 +105,7 @@ export function StickerCreator({
 
   return (
     <div className={cn('flex min-h-0 flex-col bg-background text-foreground', className)}>
-      <header className="flex flex-none items-center justify-between gap-sm border-b border-border py-2.5 pr-4 pl-14 md:grid md:h-[72px] md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-md md:px-6 md:py-0 lg:px-8">
+      <header className="flex flex-none flex-wrap items-center justify-between gap-sm border-b border-border py-2.5 pr-4 pl-14 md:grid md:h-[72px] md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-md md:px-6 md:py-0 lg:px-8">
         <div className="flex min-w-0 items-center gap-2">
           {headerStart}
           <div className="flex min-w-0 items-baseline gap-3.5">
@@ -137,7 +137,7 @@ export function StickerCreator({
             ))}
           </ToggleGroup>
         )}
-        <div className="flex flex-none items-center justify-end gap-2">
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
           {created || onCreated ? null : (
             <Button asChild variant="outline" className="max-md:hidden">
               <Link to={`/studio/sticker/gestalten${returnTo ? `?return=${returnTo}` : ''}`}>
