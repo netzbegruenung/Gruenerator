@@ -629,7 +629,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Rechtlicher Status dieser Seite",
     "anchor": "#rechtlicher-status-dieser-seite",
     "category": "Basics",
-    "text": "Diese Seite ist eine freiwillige Selbstauskunft, keine Erklärung zur Barrierefreiheit im Rechtssinn. Ob der Grünerator unter das deutsche Barrierefreiheitsstärkungsgesetz (BFSG) oder das österreichische Barrierefreiheitsgesetz (BaFG) fällt, ist noch nicht abschließend geklärt. Sobald das feststeht, stellen wir diese Seite um, mit allem, was dann verbindlich dazugehört. Wir sagen das ausdrücklich, weil eine falsche Konformitätsaussage schlechter wäre als keine."
+    "text": "Diese Seite ist eine freiwillige Selbstauskunft, keine Erklärung zur Barrierefreiheit im Rechtssinn. Nach unserer Einschätzung (Stand Dezember 2026, keine Rechtsberatung) fällt der Grünerator weder unter das deutsche Barrierefreiheitsstärkungsgesetz (BFSG) noch unter das österreichische Barrierefreiheitsgesetz (BaFG). Beide erfassen bei Websites und Apps nur „Dienstleistungen im elektronischen Geschäftsverkehr“, also Angebote, die auf den Abschluss eines Verbrauchervertrags zielen. Dagegen sprechen zwei Gründe, und jeder trägt für sich: Kein Verbrauchervertrag im Sinn der Gesetze. Der Grünerator ist kostenlos und steht nur Parteimitgliedern offen. Es gibt nichts zu kaufen, keine Werbung, und Daten nutzen wir nur, um den Dienst zu erbringen. Ausnahme für Kleinstunternehmen. Betrieben wird der Grünerator von der netzbegrünung, mit weniger als zehn Beschäftigten und weniger als zwei Millionen Euro Umsatz bzw. Bilanzsumme. Für Dienstleistungen sind solche Betreiber von beiden Gesetzen ausgenommen (§ 3 Abs. 3 BFSG, § 6 Abs. 1 BaFG). Ändert sich eines davon, etwa durch bezahlte Funktionen, einen offenen Zugang für alle oder einen anderen Betreiber, prüfen wir die Frage neu."
+  },
+  {
+    "url": "/docs/basics/barrierefreiheit",
+    "pageTitle": "Barrierefreiheit",
+    "heading": "Rechtlicher Status dieser Seite",
+    "anchor": "#rechtlicher-status-dieser-seite",
+    "category": "Basics",
+    "text": "Unabhängig davon halten wir uns freiwillig an WCAG 2.2 AA. Wir sagen das ausdrücklich, weil eine falsche Konformitätsaussage schlechter wäre als keine."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
