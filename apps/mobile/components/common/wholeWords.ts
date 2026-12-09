@@ -29,11 +29,13 @@ type WholeWordProps = Pick<
  */
 export function wholeWords(text: string): WholeWordProps {
   const words = text.trim().split(/\s+/).filter(Boolean).length;
-  const budget = words > 0 && words <= MAX_BUDGETED_WORDS ? { numberOfLines: words } : {};
+  // adjustsFontSizeToFit only shrinks within a bounded line count, so it goes with the budget.
+  const budget =
+    words > 0 && words <= MAX_BUDGETED_WORDS
+      ? { numberOfLines: words, adjustsFontSizeToFit: true, minimumFontScale: MIN_FIT_SCALE }
+      : {};
   return {
     ...budget,
-    adjustsFontSizeToFit: true,
-    minimumFontScale: MIN_FIT_SCALE,
     android_hyphenationFrequency: 'full',
     textBreakStrategy: 'highQuality',
     lineBreakStrategyIOS: 'standard',

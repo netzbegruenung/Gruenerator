@@ -28,6 +28,8 @@ describe('wholeWords', () => {
   it('sets no line budget on long headings, which wrap between words', () => {
     expect(wholeWords('eins zwei drei vier fünf').numberOfLines).toBeUndefined();
     expect('numberOfLines' in wholeWords('eins zwei drei vier fünf')).toBe(false);
+    // Without a line count, adjustsFontSizeToFit would do nothing, so it is not set.
+    expect('adjustsFontSizeToFit' in wholeWords('eins zwei drei vier fünf')).toBe(false);
   });
 
   it('never turns text scaling off', () => {
