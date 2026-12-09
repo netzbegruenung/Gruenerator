@@ -24,6 +24,7 @@ import {
   boardSubscriptionsContract,
   boardsContract,
   briefingContract,
+  startSuggestionsContract,
   friendsContract,
   bundestagQaContract,
   canvasContract,
@@ -137,6 +138,7 @@ export type ContractRegistryName =
   | 'boardSubscriptionsContract'
   | 'boardsContract'
   | 'briefingContract'
+  | 'startSuggestionsContract'
   | 'friendsContract'
   | 'bundestagQaContract'
   | 'canvasContract'
@@ -246,6 +248,7 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   boardSubscriptionsContract,
   boardsContract,
   briefingContract,
+  startSuggestionsContract,
   friendsContract,
   bundestagQaContract,
   canvasContract,

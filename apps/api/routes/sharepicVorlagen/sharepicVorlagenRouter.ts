@@ -29,6 +29,7 @@ import {
   sharepicVorlageThumbFile,
 } from '../../services/sharepicVorlagen/catalog.js';
 import { resolveVorlagenLocale } from '../../services/sharepicVorlagen/vorlagenLocale.js';
+import { recordVorlageNutzung } from '../../services/sharepicVorlagen/vorlagenNutzung.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
 import { createLogger } from '../../utils/logger.js';
@@ -78,6 +79,12 @@ export const sharepicVorlagenContractRouter = s.router(sharepicVorlagenContract,
     const vorlage = getSharepicVorlage(params.id);
     if (!vorlage) return { status: 404 as const, body: { error: 'Vorlage nicht gefunden.' } };
     return { status: 200 as const, body: vorlage };
+  },
+  // Anonymous: the session only proves a person; who it was is not passed on.
+  nutzung: async ({ req, body }) => {
+    getAuthedUser(req);
+    const counted = await recordVorlageNutzung(body.art, body.id);
+    return { status: 200 as const, body: { counted } };
   },
 });
 

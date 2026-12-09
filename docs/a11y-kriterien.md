@@ -43,18 +43,18 @@ Zellwerte: **erfüllt**, **nicht erfüllt**, **nicht anwendbar**, **unbekannt**.
 
 | Kriterium | Stufe | Web | Mobil-App | Exporte | Nachweis |
 |---|---|---|---|---|---|
-| 1.1.1 Nicht-Textinhalt | A | nicht erfüllt | unbekannt | nicht erfüllt | Web: axe prüft nur, ob ein Alternativtext da ist (image-alt, svg-img-alt u. a.; `a11y.spec.ts:624`), nicht ob er taugt. Die Canvas-Fläche erreicht Screenreader nur als Kurzfassung, Alternativtext nicht je Seite (#6415, #6416). Mobil: Lint `react-native-a11y` (`a11y.yml:59`), Namen im iOS-Simulator gelesen, kein Gerätelauf (#6318 ohne Nachverfolgung geschlossen). Exporte: Whiteboard-PDF ohne Tags, PPTX-Bilder teils unbeschriftet (#6418); Fotos mit Beschreibung sind Figure/descr (ggraphic#256, #272, #6407). |
+| 1.1.1 Nicht-Textinhalt | A | nicht erfüllt | unbekannt | nicht erfüllt | Web: axe prüft nur, ob ein Alternativtext da ist (image-alt, svg-img-alt u. a.; `a11y.spec.ts:624`), nicht ob er taugt. Die Canvas-Fläche erreicht Screenreader nur als Kurzfassung (#6415). Alternativtext zum Teilen je Seite seit ggraphic#278 (RTL-Tastaturtest + axe in `ShareDropdown.vitest.tsx` und `GenericShareSection.altText.vitest.tsx`; Beitragstext trägt jede Seite mit Nummer), nur für die Sitzung, nicht in Downloads (#6416). Mobil: Lint `react-native-a11y` (`a11y.yml:59`), Namen im iOS-Simulator gelesen, kein Gerätelauf (#6318 ohne Nachverfolgung geschlossen). Exporte: Whiteboard-PDF ohne Tags, PPTX-Bilder teils unbeschriftet (#6418); Fotos mit Beschreibung sind Figure/descr (ggraphic#256, #272, #6407). |
 | 1.2.1 Nur Audio / nur Video (aufgezeichnet) | A | erfüllt | unbekannt | nicht anwendbar | Web: Hörprobe der Vorlesestimme steht auch als Text (#6400, PR #6401); Podcast-Seite zeigt ihr Transkript (#6269); Voice zeigt den Quelltext neben dem Player. Stumme Videos (nur Video) nicht gesondert geprüft. Mobil: nicht geprüft. |
-| 1.2.2 Untertitel (aufgezeichnet) | A | nicht erfüllt | unbekannt | nicht anwendbar | Web: Untertitelspur nur für Videos aus dem Untertitel-Werkzeug (#6269/PR #6319); alle anderen Videos haben keine (#6421). Mobil: gleiche Videos, App nicht geprüft. |
+| 1.2.2 Untertitel (aufgezeichnet) | A | teilweise | unbekannt | nicht anwendbar | Web: Untertitelspur nur für Videos aus dem Untertitel-Werkzeug (#6269/PR #6319); alle anderen Videos haben keine, bis die Besitzer*in in der Mediathek-Detailansicht oder auf der geteilten Seite „Untertitel erzeugen“ klickt (öffnet Simple Reel `/studio/video` mit dem Video; keine automatische Transkription beim Upload, Kosten; Fremde sehen den Button nicht, API-Feld `isOwner`; RTL + axe, kein Screenreader-/Handy-Test; #6421). Mobil: gleiche Videos, App nicht geprüft. |
 | 1.2.3 Audiodeskription oder Medienalternative (aufgezeichnet) | A | unbekannt | unbekannt | nicht anwendbar | Nirgends geprüft. Videos der Nutzer*innen (Reels) tragen Rede, Bildinhalt ist unbewertet. |
 | 1.2.4 Untertitel (live) | AA | nicht anwendbar | nicht anwendbar | nicht anwendbar | Der Grünerator überträgt nichts live. |
 | 1.2.5 Audiodeskription (aufgezeichnet) | AA | unbekannt | unbekannt | nicht anwendbar | Wie 1.2.3, nicht geprüft. |
-| 1.3.1 Info und Beziehungen | A | unbekannt | unbekannt | nicht erfüllt | Web: axe prüft viele Struktur-Regeln (aria-*, label, th/td, list; `a11y.spec.ts:616`, 80 Routen), ARIA-Snapshots für 3 Routen (`a11y-structure.spec.ts:62`); Antworttabellen mit Spaltenköpfen (#6269). axe kann Semantik nur zum Teil beurteilen, eine Screenreader-Prüfung fehlt; Canvas-Fläche siehe #6415. Mobil: einige Überschriften doppelt im Bedienbaum (Selbstauskunft). Exporte: PDF aus PDF-Editor und Whiteboard ohne Tags (#6418). |
+| 1.3.1 Info und Beziehungen | A | unbekannt | unbekannt | nicht erfüllt | Web: axe prüft viele Struktur-Regeln (aria-*, label, th/td, list; `a11y.spec.ts:616`, 80 Routen), ARIA-Snapshots für 3 Routen (`a11y-structure.spec.ts:62`); Antworttabellen mit Spaltenköpfen (#6269). axe kann Semantik nur zum Teil beurteilen, eine Screenreader-Prüfung fehlt; Canvas-Fläche siehe #6415; Liste „Seitenelemente“ in Lesereihenfolge (ggraphic#280), getaggte PDFs in Lesereihenfolge statt Zeichenreihenfolge (ggraphic#276). Mobil: einige Überschriften doppelt im Bedienbaum (Selbstauskunft). Exporte: PDF aus PDF-Editor und Whiteboard ohne Tags (#6418). |
 | 1.3.2 Sinnvolle Reihenfolge | A | unbekannt | unbekannt | nicht erfüllt | Web: Lesereihenfolge nur über die ARIA-Snapshots (3 Routen) abgesichert, kein Screenreader-Durchlauf. Mobil: „Reihenfolge beim Durchtippen“ ungeprüft (Selbstauskunft). Exporte: Canvas-PDF folgt der Zeichenreihenfolge, nicht immer der Lesereihenfolge (#6417). |
 | 1.3.3 Sensorische Eigenschaften | A | unbekannt | unbekannt | unbekannt | Nicht prüfbar mit axe, keine manuelle Prüfung. KI-erzeugte Texte sind nicht daraufhin durchgesehen. |
 | 1.3.4 Ausrichtung | AA | unbekannt | unbekannt | nicht anwendbar | Web: kein Test mit gedrehtem Gerät. Mobil: Hochformat ist gesperrt (`apps/mobile/app.json:5`); ob das „wesentlich“ ist, ist nicht bewertet. |
 | 1.3.5 Zweck der Eingabe bestimmen | AA | unbekannt | unbekannt | nicht anwendbar | axe `autocomplete-valid` prüft nur vorhandene Werte, nicht ihr Fehlen. Selbstauskunft: Briefkopf-Felder lassen sich automatisch ausfüllen; sonst nicht durchgesehen. |
-| 1.4.1 Benutzung von Farbe | A | unbekannt | unbekannt | unbekannt | Gedrückte Schalter, getrennte Verbindung (#6327, behoben) und aktive Filter tragen mehr als Farbe; Liniendiagramme haben Strichmuster (Selbstauskunft). Alle anderen Diagramme und Vergleichsansichten nicht durchgesehen (#6419). axe kann das nicht beurteilen. Exporte: Diagramme in PDF/PPTX nicht geprüft. |
+| 1.4.1 Benutzung von Farbe | A | unbekannt | unbekannt | unbekannt | Gedrückte Schalter, getrennte Verbindung (#6327, behoben) und aktive Filter tragen mehr als Farbe; Web: alle Diagramme in `apps/web`, `packages/ui` und `packages/sheets` durchgesehen, Inventar unter „1.4.1 Diagramminventar“ (Linien gestrichelt, Balken gemustert, Kuchen beschriftet, Parteitag-Herkunft mit Form und Muster). Nicht durchgesehen: Mobil-App-Diagramme (`ChatChartCard.tsx`), Diagramm-Elemente im Canvas-Editor (ggraphic) und deren Exporte (#6419 bleibt dafür offen). axe kann das nicht beurteilen. Exporte: Diagramme in PDF/PPTX nicht geprüft. |
 | 1.4.2 Audiosteuerung | A | unbekannt | unbekannt | nicht anwendbar | Nicht geprüft. Kein Ton startet nach bisherigem Wissen von selbst, aber das ist nicht belegt. |
 | 1.4.3 Kontrast (Minimum) | AA | nicht erfüllt | unbekannt | unbekannt | Web: axe `color-contrast` auf 80 Routen in hell und dunkel (`a11y.spec.ts:616`); bekannte Verstöße: #6424 (`text-grey-400` auf getöntem Grund), #6425 (`/testsommer`), #6426 (gedämpfter Text im Dunkelmodus), Überlagerungen (`a11y.spec.ts:532`), Zustände (`:1195`), Board (`:1370`), Office (`:1436`); CI `a11y.yml:92`; Sweep #6268. Umfang ist eine Stichprobe: Seiten außerhalb der Lane können Paare unter 4,5:1 haben (Selbstauskunft); Phase 1B weitet die Lane aus. E-Mails: `emailContrast.vitest.ts`. Mobil: nur Selbstauskunft (Simulator), kein Test im Repo. Exporte: nicht geprüft. |
 | 1.4.4 Textgröße ändern | AA | unbekannt | nicht erfüllt | nicht anwendbar | Web: der 200-%-Zoom-Test (`a11y.spec.ts:1010`, 80 Routen) misst nur seitliches Überlaufen und sieht abgeschnittenen Text nicht (eigener Kommentar im Test); kein Beleg für 1.4.4. Mobil: bei der größten Systemschrift (etwa 310 %) brachen einzelne lange Wörter um (#6420); Überschriften nutzen jetzt `wholeWords` (`apps/mobile/components/common/wholeWords.ts`: Zeilenbudget plus `adjustsFontSizeToFit`, Android-Silbentrennung), Jest-Test bei fontScale 3,1 prüft die Props, Simulator-Nachmessung und Android stehen aus. |
@@ -63,14 +63,14 @@ Zellwerte: **erfüllt**, **nicht erfüllt**, **nicht anwendbar**, **unbekannt**.
 | 1.4.11 Kontrast von Nicht-Text | AA | unbekannt | unbekannt | unbekannt | axe misst Nicht-Text-Kontrast nicht. Händischer Sweep in #6268 (hell/dunkel, Primärgrün), aber kein Regressionsschutz. |
 | 1.4.12 Textabstand | AA | unbekannt | nicht anwendbar | nicht anwendbar | Web: der Test (`a11y.spec.ts:973`, Variante „mit Textabständen“, 80 Routen) setzt die Abstände und misst nur seitliches Überlaufen; Abschneiden oder Überlappen von Text bleibt unbeurteilt. |
 | 1.4.13 Inhalt bei Hover oder Fokus | AA | erfüllt | nicht anwendbar | nicht anwendbar | Web: Quellenvorschau, Karten-Tooltips, Gantt-Blase schließen mit Escape und sind überfahrbar (#6397, #6398; PR #6401, Hook `useDismissibleHover`). Kein eigener Regressionstest über alle Hover-Inhalte; nach der Lückenprüfung vom 08.12.2026 gelten die vier bekannten Fälle als behoben. |
-| 2.1.1 Tastatur | A | unbekannt | unbekannt | nicht anwendbar | Web: Teilnachweise: Canvas-Ebenen/Text/Löschen (`a11y.spec.ts:818`, #4953), Sheets (`:1525`), PDF-Editor (`:1582`), Boards. Freihand-Zeichnen bewusst ausgenommen (Selbstauskunft, zulässig). Kein vollständiger Tastaturdurchlauf, kein Screenreader. Mobil: externe Tastatur nicht geprüft. |
+| 2.1.1 Tastatur | A | unbekannt | unbekannt | nicht anwendbar | Web: Teilnachweise: Canvas-Ebenen/Text/Löschen (`a11y.spec.ts:818`, #4953), Canvas „Seitenelemente“ mit Alt+Umschalt+E und Pfeiltasten (ggraphic#280, #6415), Sheets (`:1525`), PDF-Editor (`:1582`), Boards. Freihand-Zeichnen bewusst ausgenommen (Selbstauskunft, zulässig). Kein vollständiger Tastaturdurchlauf, kein Screenreader. Mobil: externe Tastatur nicht geprüft. |
 | 2.1.2 Keine Tastaturfalle | A | unbekannt | unbekannt | nicht anwendbar | Web: `a11y.spec.ts:1582` (PDF-Editor, Tab ohne Falle), Sheets-Ausstieg (`:1525`), Untertitel-Werkzeug repariert (Selbstauskunft, Altstand). Keine Gesamtprüfung. |
 | 2.1.4 Tastenkürzel (einzelne Zeichen) | A | unbekannt | nicht anwendbar | nicht anwendbar | Whiteboard und Editoren haben Einzeltasten-Kürzel; nicht daraufhin geprüft, ob sie abschaltbar sind. |
 | 2.2.1 Zeitbegrenzung anpassbar | A | unbekannt | unbekannt | nicht anwendbar | Nicht geprüft (Sitzungsablauf, selbst schließende Hinweise). |
 | 2.2.2 Pausieren, beenden, ausblenden | A | erfüllt | unbekannt | nicht anwendbar | Web: Studio-Film hat Pause-Knopf und folgt „Animationen reduzieren“ (#6399, PR #6401); Wrapped-Folien laufen nicht von selbst weiter (Selbstauskunft); `prefers-reduced-motion` in `accessibility.css`. Mobil: Reduzierschalter wirkte zeitweise nicht (#4021, behoben); nicht geprüft. |
 | 2.3.1 Grenzwert: dreimaliges Blitzen | A | unbekannt | unbekannt | nicht anwendbar | Nicht geprüft. |
 | 2.4.1 Bereiche umgehen | A | erfüllt | nicht anwendbar | nicht anwendbar | Web: Sprunglink standardmäßig an (`docs/barrierefreiheit-followup-audit.md`), axe `bypass` in der Routen-Lane (`a11y.spec.ts:616`, 80 Routen), Landmarks `landmark-one-main` (`a11y.spec.ts:767`, 80 Routen). Stichprobe. Mobil: nach WCAG2ICT nicht anwendbar. |
-| 2.4.2 Seite mit Titel | A | erfüllt | unbekannt | nicht erfüllt | Web: axe `document-title` (`a11y.spec.ts:624`) prüft nur das Vorhandensein; Selbstauskunft: jede Übersichts- und Werkzeugseite hat einen eigenen Titel. Mobil: Bildschirmtitel nicht geprüft. Exporte: Druck-PDFs ohne Dokumentnamen haben keinen Titel, Whiteboard-PDF keine Tags (#6418). |
+| 2.4.2 Seite mit Titel | A | erfüllt | unbekannt | nicht erfüllt | Web: axe `document-title` (`a11y.spec.ts:624`) prüft nur das Vorhandensein; Selbstauskunft: jede Übersichts- und Werkzeugseite hat einen eigenen Titel. Mobil: Bildschirmtitel nicht geprüft. Exporte: Druck-PDFs ohne Dokumentnamen haben keinen Titel; Whiteboard-PDF trägt seit ggraphic#279 den Board-Namen als `/Title` (Test `WhiteboardEditorExport.vitest.tsx`), ältere Boards mit Texten in `sans-serif` bleiben Bild-PDF ohne Titel (#6418). |
 | 2.4.3 Fokus-Reihenfolge | A | unbekannt | unbekannt | nicht anwendbar | Web: Teilmessungen (`a11y.spec.ts:1582`, `:1753`), kein Gesamtdurchlauf. Mobil: Reihenfolge ungeprüft (Selbstauskunft). |
 | 2.4.4 Linkzweck (im Kontext) | A | unbekannt | unbekannt | unbekannt | axe `link-name` prüft nur ein vorhandenes Linkziel-Label, nicht dessen Verständlichkeit. |
 | 2.4.5 Mehrere Wege | AA | unbekannt | nicht anwendbar | nicht anwendbar | Web: Navigation, Suche (`/suche`), Verzeichnisse vorhanden; nicht bewertet. Mobil: nach WCAG2ICT nicht anwendbar. |
@@ -83,7 +83,7 @@ Zellwerte: **erfüllt**, **nicht erfüllt**, **nicht anwendbar**, **unbekannt**.
 | 2.5.4 Bewegungsaktivierung | A | unbekannt | unbekannt | nicht anwendbar | Nicht geprüft. |
 | 2.5.7 Ziehbewegungen | AA | erfüllt | unbekannt | nicht anwendbar | Web: Alternativen für Board-Karten, Folien, PDF-Seiten, Gantt, Profilbild-Editor, Support-Button (#6270, Selbstauskunft); Test `a11y.spec.ts:1612` (PDF-Seiten ohne Ziehen), Canvas Alt+Pfeile (`:818`). Freihand-Zeichnen ist ausgenommen. Mobil: nicht geprüft. |
 | 2.5.8 Zielgröße (Minimum) | AA | erfüllt | unbekannt | nicht anwendbar | Web: axe `target-size` (Tag wcag22aa) in der Lane (`a11y.spec.ts:624`); der Support-Button verdeckt nichts (`a11y.spec.ts:1474`). Mobil: Selbstauskunft „mindestens 44 × 44 Punkt“, nur Kommentar in `Composer.tsx:903`, kein Test. |
-| 3.1.1 Sprache der Seite | A | erfüllt | unbekannt | nicht erfüllt | Web: `<html lang="de">`, axe `html-has-lang`/`html-lang-valid` in der Lane; `jsx-a11y/html-has-lang` ist `error`. Mobil: nicht geprüft. Exporte: getaggte PDFs tragen die Sprache; Whiteboard-PDF hat keine Tags (#6418). |
+| 3.1.1 Sprache der Seite | A | erfüllt | unbekannt | nicht erfüllt | Web: `<html lang="de">`, axe `html-has-lang`/`html-lang-valid` in der Lane; `jsx-a11y/html-has-lang` ist `error`. Mobil: nicht geprüft. Exporte: getaggte PDFs tragen die Sprache; Whiteboard-PDF seit ggraphic#279 mit `/Lang` aus der Locale (de-DE/de-AT), ältere Boards mit `sans-serif`-Texten bleiben Bild-PDF (#6418). |
 | 3.1.2 Sprache von Teilen | AA | unbekannt | unbekannt | unbekannt | axe `valid-lang` prüft nur vorhandene Angaben; fremdsprachige Teile in KI-Texten nicht ausgezeichnet. |
 | 3.2.1 Bei Fokus | A | unbekannt | unbekannt | nicht anwendbar | `jsx-a11y/no-autofocus` ist `error` (`packages/eslint-config/a11y.js:74`); nur der Autofokus ist abgedeckt, nicht andere Kontextwechsel. |
 | 3.2.2 Bei Eingabe | A | unbekannt | unbekannt | nicht anwendbar | Nicht geprüft. |
@@ -97,17 +97,41 @@ Zellwerte: **erfüllt**, **nicht erfüllt**, **nicht anwendbar**, **unbekannt**.
 | 3.3.7 Doppelte Eingabe | A | unbekannt | unbekannt | nicht anwendbar | Nicht geprüft. |
 | 3.3.8 Barrierefreie Authentifizierung (Minimum) | AA | unbekannt | unbekannt | nicht anwendbar | Anmeldung läuft über Keycloak (OIDC), Verhalten von Passwortmanagern und Fremdfeldern nicht geprüft; Anmelde-Mails verschickt der Anmeldedienst (#6422). |
 | 4.1.1 Parsing | A | entfallen | entfallen | entfallen | In WCAG 2.2 entfallen (obsolet); wird nicht gezählt. |
-| 4.1.2 Name, Rolle, Wert | A | erfüllt | unbekannt | unbekannt | Web: axe-Regeln für Namen/Rollen/Werte auf 80 Routen (`a11y.spec.ts:616`), Überlagerungen (`:532`), Zustände (`:1195`), Board (`:1370`), Office-Editoren (`:1436`), Canvas (`:797`); Komponenten-axe in vitest-dom; Lint `jsx-a11y` als `error` (`a11y.yml:59`). Stichprobe, ohne Drittanbieter-Teile (#6422). Mobil: ca. 300 Bedienelemente benannt (Selbstauskunft), Lint `react-native-a11y` als `error`, aber kein Gerätelauf. Exporte: Formularfelder im bearbeiteten PDF nicht getaggt. |
+| 4.1.2 Name, Rolle, Wert | A | erfüllt | unbekannt | unbekannt | Web: axe-Regeln für Namen/Rollen/Werte auf 80 Routen (`a11y.spec.ts:616`), Überlagerungen (`:532`), Zustände (`:1195`), Board (`:1370`), Office-Editoren (`:1436`), Canvas (`:797`), „Seitenelemente“ als Listbox mit Auswahlzustand (ggraphic#280, #6415); Komponenten-axe in vitest-dom; Lint `jsx-a11y` als `error` (`a11y.yml:59`). Stichprobe, ohne Drittanbieter-Teile (#6422). Mobil: ca. 300 Bedienelemente benannt (Selbstauskunft), Lint `react-native-a11y` als `error`, aber kein Gerätelauf. Exporte: Formularfelder im bearbeiteten PDF nicht getaggt. |
 | 4.1.3 Statusmeldungen | AA | erfüllt | unbekannt | nicht anwendbar | Web: zentraler Ansager (#6266); Canvas sagt „Gelöscht: …“ an (`a11y.spec.ts:864`), Sheets-Zellen (`:1525`), Chat-Zustände mit axe (`:1195`). Ob Screenreader die Ansagen tatsächlich vorlesen, ist nicht geprüft; axe prüft Live-Regionen nicht auf Wirkung. Mobil: nicht geprüft. |
+
+## 1.4.1 Diagramminventar (Web, Stand 09.12.2026)
+
+Zweiter Bedeutungsträger neben der Farbe je Diagramm. „Tabelle“ = Werte zusätzlich als Datentabelle („Daten als Tabelle“); sie ersetzt das Muster nicht, senkt aber die Wirkung. Regressionstest für die geänderten Diagramme: `apps/web/src/components/utils/chartSecondCue.vitest.tsx`.
+
+| Stelle | Diagrammart | Zweiter Bedeutungsträger |
+| --- | --- | --- |
+| `packages/ui/src/components/ChatChart.tsx` (`line`) | Linien | Strichmuster je Reihe (`seriesDash`), auch in der Legende; Tabelle |
+| `ChatChart.tsx` (`bar`, gestapelt/Prozent) | Balken | ab Reihe 2 Füllmuster (Schraffur, Punkte, Kreuzraster; `seriesFill` in `chart.tsx`), Legende zeigt dasselbe Muster, Reihenfarbe als Rand; Tabelle |
+| `ChatChart.tsx` (`area`) | Flächen | Strichmuster der Kontur je Reihe, Füllung gemustert; Tabelle |
+| `ChatChart.tsx` (`pie`/`donut`) | Kuchen | Name und Prozent direkt an jeder Scheibe, Trennlinie zwischen Scheiben, Legende; Tabelle |
+| `packages/ui/src/components/chart.tsx` | Legende/Helfer | zeichnet Muster-Swatch und Strichmuster in der Legende |
+| `packages/sheets/src/components/SheetChartFloat.tsx` | Balken/Linien/Flächen/Kuchen | wie ChatChart (eigene Kopie der Muster, keine Abhängigkeit auf `packages/ui`); keine Tabelle |
+| `apps/web/src/features/parteitage/stats/ListStrip.tsx` | gestapelte Balken (Herkunft) | Füllmuster je Herkunft, Legende mit Muster; zusätzlich `aria-label` mit allen Werten |
+| `parteitage/stats/GroupCompare.tsx` (`DotPlot`) | Punktdiagramm | Form (Kreis/Raute) je Gruppe, Legende, Zahlen in der Tabelle daneben |
+| `parteitage/stats/KreisMap.tsx` | Karte | eine Farbrampe (Reihenfolge), Rampe beschriftet, je Kreis `aria-label` mit Zahl; Legende mit Formen in `AreaLegend.tsx` |
+| `parteitage/stats/TopicBars.tsx`, `FormulaBars.tsx` | Balkenlisten | eine Farbe, Beschriftung und Zahl je Zeile |
+| `monitor/components/GreensChoropleth.tsx` | Karte | Rampe beschriftet, Schraffur für „Bündnis“, `aria-label` je Fläche |
+| `monitor/components/TrendSparkline.tsx` | Sparkline | eine Reihe, dekorativ (`aria-hidden`), Wert steht im Text daneben |
+| `admin/tabs/StatisticsTab.tsx` (`Bars`) | Balken | eine Reihe, `aria-hidden`; Werte in der Seite |
+| `settings/components/UsageWorks.tsx` | Aktivitätskalender | eine Farbe in Stufen (Helligkeit), Zahl nur im Tooltip (`title`), Gesamtzahl im `aria-label`. Stufen unterscheiden sich nur in Helligkeit; nicht weiter geprüft |
+| `settings/components/TreeBudgetSection.tsx` | Fortschrittsbalken | `role="progressbar"`, Zahl daneben |
+| `monitor/components/transparenz/NachhaltigkeitView.tsx` (`ShareBar`) | Anteilsbalken | Segmente nicht beschriftet; `aria-label` und Fließtext nennen die Anteile. Schwach: Segmente nur über Farbe unterscheidbar |
+
+Nicht in dieser Matrix (nicht durchgesehen): `apps/mobile/components/chat/ChatChartCard.tsx` (Mobil), Diagramm-Elemente im Canvas-Editor und deren PDF/PPTX-Export (ggraphic).
 
 ## Bekannte Barrieren („nicht erfüllt“) und ihre Issues
 
 | Barriere | Kriterium | Issue |
 | --- | --- | --- |
 | Canvas-Fläche erreicht Screenreader nur als Kurzfassung | 1.1.1 | #6415 (neu) |
-| Alternativtext im Editor nur für das ganze Bild und einzelne Fotos, nicht je Seite | 1.1.1 | #6416 (neu) |
 | Canvas-PDF: Text in Zeichenreihenfolge, nicht immer Lesereihenfolge | 1.3.2 (Exporte) | #6417 (neu) |
-| Whiteboard-PDF ohne Tags, PDF-Editor-PDF bei Änderungen ohne Tags, PPTX-Bilder teils unbeschriftet | 1.1.1, 1.3.1, 2.4.2, 3.1.1 (Exporte) | #6418 (neu) |
+| Whiteboard-PDF ohne Tags (ab ggraphic#279 nur noch ältere Boards mit `sans-serif`-Texten), PDF-Editor-PDF bei Änderungen ohne Tags, PPTX-Bilder teils unbeschriftet | 1.1.1, 1.3.1, 2.4.2, 3.1.1 (Exporte) | #6418 (neu) |
 | Videos außerhalb des Untertitel-Werkzeugs ohne Untertitelspur | 1.2.2 | #6421 (neu) |
 | Mobil-App bei größter Systemschrift (etwa 310 %): lange Wörter brechen um | 1.4.4 | #6420 (neu) |
 
@@ -115,18 +139,18 @@ Als **unbekannt** (nicht als Mangel) geführt, mit eigenem Issue:
 
 | Punkt | Kriterium | Issue |
 | --- | --- | --- |
-| Diagramme außer Liniendiagrammen und Vergleichsansichten nicht auf Farbe als alleinigen Bedeutungsträger durchgesehen | 1.4.1 | #6419 (neu) |
+| Diagramme in Mobil-App, Canvas-Editor und Exporten nicht auf Farbe als alleinigen Bedeutungsträger durchgesehen (Web-Diagramme behoben, siehe Inventar) | 1.4.1 | #6419 |
 | Video Editor, Konnektor-Widgets, Anmelde-Mails: Dritte | alle | #6422 (neu) |
 
-Die Selbstauskunft nennt das Diagramm-Thema als „nicht durchgesehen“; wir behandeln es entsprechend als unbekannt, nicht als Mangel.
+Die Selbstauskunft nennt das Diagramm-Thema für Mobil-App, Canvas-Editor und Exporte als „nicht durchgesehen“; wir behandeln es entsprechend als unbekannt, nicht als Mangel.
 
 ## Exporte im Einzelnen
 
-Nur die Kriterien, bei denen sich die Exportwege unterscheiden. Belegt ist jeweils nur, was die Selbstauskunft (Abschnitt „Exporte“) sagt; **kein Export wurde mit einem Screenreader geöffnet.** PDF/UA wurde nur für zwei Canvas-PDFs mit veraPDF gelaufen (ein- und dreiseitiges Sharepic, ohne Fehler). Folien, Druck-PDFs und PDFs mit den Hausschriften sind nicht geprüft.
+Nur die Kriterien, bei denen sich die Exportwege unterscheiden. Belegt ist jeweils nur, was die Selbstauskunft (Abschnitt „Exporte“) sagt; **kein Export wurde mit einem Screenreader geöffnet.** PDF/UA-1 läuft seit Dezember 2026 in der CI (Job „PDF/UA (veraPDF)“) für erzeugte Beispiel-PDFs: Dokument/Formular/Brief-Export (Server) und Canvas-Sharepic, -Folien, -Druck; alle ohne Fehler. Canvas mit PT Sans statt Hausschriften; keine echten Nutzerdokumente.
 
 | Export | Tags / Struktur | Alternativtext | Sprache, Titel | Offene Lücke |
 | --- | --- | --- | --- | --- |
-| PDF aus Chat, Dokumenten, Briefen, Explainables | getaggt | unbekannt | ja | PDF/UA nicht gelaufen |
+| PDF aus Chat, Dokumenten, Briefen, Explainables | getaggt | unbekannt | ja | PDF/UA-1 in der CI (Beispiel-PDFs), ohne Fehler |
 | PDF Reisekostenabrechnung | einfache Struktur | Belege mit Namen | unbekannt | — |
 | PDF aus dem PDF-Editor | Tags des Originals bleiben nur, wenn nur ein Formular gefüllt (und gedreht) wurde; sonst keine | — | unbekannt | #6418 |
 | PDF aus dem Canvas-Editor | getaggt, PDF/UA-1 gekennzeichnet (mit Titel) | Foto mit Beschreibung = Figure; ohne = Dekoration; Text als Bild mit Ersatztext | ja; Druck-PDF ohne Dokumentname ohne Titel | Lesereihenfolge #6417 |

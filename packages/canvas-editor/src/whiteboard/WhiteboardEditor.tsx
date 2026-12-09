@@ -51,6 +51,8 @@ export interface WhiteboardEditorProps {
   isSynced: boolean;
   readOnly: boolean;
   title: string;
+  /** Language of the board's texts (BCP 47, e.g. `de-AT`); the PDF export writes it as `/Lang`. */
+  lang: string;
   /** Hands the exported file to the host's download path. */
   onExported: (blob: Blob, format: WhiteboardExportFormat) => void;
   /** The host draws over the board (comment pins …); the layer itself lets pointer events through. */
@@ -63,6 +65,7 @@ export function WhiteboardEditor({
   isSynced,
   readOnly,
   title,
+  lang,
   onExported,
   renderOverlay,
 }: WhiteboardEditorProps) {
@@ -73,9 +76,11 @@ export function WhiteboardEditor({
           api={api}
           readOnly={readOnly}
           onExport={(format) => {
-            void (format === 'png' ? api.exportPng() : api.exportPdf()).then((blob) => {
-              if (blob) onExported(blob, format);
-            });
+            void (format === 'png' ? api.exportPng() : api.exportPdf({ lang, title })).then(
+              (blob) => {
+                if (blob) onExported(blob, format);
+              }
+            );
           }}
         />
         {renderOverlay ? (
@@ -83,7 +88,7 @@ export function WhiteboardEditor({
         ) : null}
       </>
     ),
-    [readOnly, onExported, renderOverlay]
+    [readOnly, lang, title, onExported, renderOverlay]
   );
 
   return (
@@ -98,6 +103,9 @@ export function WhiteboardEditor({
         // new elements, moves or the selection (WCAG 4.1.3).
         announce={announce}
         renderChrome={renderChrome}
+        // Raleway has page @font-face rules in apps/web, so the PDF export can embed it and
+        // write the texts as tagged text; with the default `sans-serif` the PDF is a picture.
+        fontFamily="Raleway"
       />
     </div>
   );

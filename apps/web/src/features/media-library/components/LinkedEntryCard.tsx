@@ -6,11 +6,12 @@ import {
   DropdownMenuTrigger,
   InteractiveCard,
 } from '@gruenerator/ui';
-import { ExternalLink, MoreHorizontal, Trash2 } from 'lucide-react';
+import { Copy, ExternalLink, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { memo, type JSX } from 'react';
 
 import { galleryCard, overlayAction, overlayRow } from '../../../components/common/Gallery/parts';
 import { resolveApiAssetUrl, shareThumbnailPreviewUrl } from '../../../utils/platform';
+import { designLabel } from '../designLabel';
 import { formatMediaDate } from '../mediaFormat';
 
 import type { MediathekEntry } from '../hooks/useMediathek';
@@ -18,19 +19,23 @@ import type { MediathekEntry } from '../hooks/useMediathek';
 import { cn } from '@/utils/cn';
 
 type LinkedEntry = Exclude<MediathekEntry, { kind: 'media' }>;
+type DesignEntry = Extract<LinkedEntry, { kind: 'canvas' }>;
 
 export interface LinkedEntryCardProps {
   entry: LinkedEntry;
   onOpen: (entry: LinkedEntry) => void;
   onDelete: (entry: LinkedEntry) => void;
+  /** Designs only: a copy next to the original. */
+  onDuplicate?: (entry: DesignEntry) => void;
+  /** Designs only. */
+  onRename?: (entry: DesignEntry) => void;
 }
 
-/** The line under the title. */
-const KIND_LABEL: Record<LinkedEntry['kind'], string> = {
-  video: 'Reel',
-  videoProject: 'Videoprojekt',
-  canvas: 'Sharepic',
-};
+/** The line under the title; a design is named after its format. */
+function kindLabel(entry: LinkedEntry): string {
+  if (entry.kind === 'canvas') return designLabel(entry);
+  return entry.kind === 'video' ? 'Reel' : 'Videoprojekt';
+}
 
 /**
  * A Reel, a Video-Editor project or an editable canvas Sharepic in the
@@ -41,6 +46,8 @@ export const LinkedEntryCard = memo(function LinkedEntryCard({
   entry,
   onOpen,
   onDelete,
+  onDuplicate,
+  onRename,
 }: LinkedEntryCardProps): JSX.Element {
   const thumbnail =
     entry.kind === 'canvas'
@@ -84,6 +91,16 @@ export const LinkedEntryCard = memo(function LinkedEntryCard({
               <DropdownMenuItem onSelect={() => onOpen(entry)}>
                 <ExternalLink aria-hidden /> Im Editor öffnen
               </DropdownMenuItem>
+              {entry.kind === 'canvas' && onDuplicate && (
+                <DropdownMenuItem onSelect={() => onDuplicate(entry)}>
+                  <Copy aria-hidden /> Duplizieren
+                </DropdownMenuItem>
+              )}
+              {entry.kind === 'canvas' && onRename && (
+                <DropdownMenuItem onSelect={() => onRename(entry)}>
+                  <Pencil aria-hidden /> Umbenennen
+                </DropdownMenuItem>
+              )}
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onSelect={() => onDelete(entry)}>
                 <Trash2 aria-hidden /> In den Papierkorb
@@ -101,7 +118,7 @@ export const LinkedEntryCard = memo(function LinkedEntryCard({
           {entry.title}
         </h3>
         <p className="m-0 truncate text-sm text-grey-600 dark:text-grey-400">
-          {KIND_LABEL[entry.kind]} · {formatMediaDate(entry.date)}
+          {kindLabel(entry)} · {formatMediaDate(entry.date)}
         </p>
       </div>
     </InteractiveCard>
