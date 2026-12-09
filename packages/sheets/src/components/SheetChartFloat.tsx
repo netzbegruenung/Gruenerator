@@ -28,36 +28,42 @@ const COLORS = ['#005538', '#57ab27', '#8AC9B0', '#46962b', '#e6007e', '#f5a623'
  */
 const DASHES = [undefined, '6 3', '2 3', '9 3 2 3'] as const;
 const dash = (i: number) => DASHES[i % DASHES.length];
-const PATTERN_COUNT = 4;
+/** Hatch, dots, cross-hatch; series beyond the fourth repeat the shapes in their own colour. */
+const PATTERN_SHAPES = 3;
+const patternShape = (i: number) => (i === 0 ? 0 : ((i - 1) % PATTERN_SHAPES) + 1);
 
 function patternDefs(prefix: string, count: number) {
   return (
     <defs>
-      {COLORS.slice(0, Math.min(count, PATTERN_COUNT)).map((color, i) =>
-        i === 0 ? null : (
+      {Array.from({ length: count }, (_, i) => {
+        const shape = patternShape(i);
+        if (shape === 0) return null;
+        const color = COLORS[i % COLORS.length];
+        return (
           <pattern
             key={i}
             id={`${prefix}-${i}`}
             width="6"
             height="6"
             patternUnits="userSpaceOnUse"
-            patternTransform={i === 1 ? 'rotate(45)' : undefined}
+            patternTransform={shape === 1 ? 'rotate(45)' : undefined}
           >
             <rect width="6" height="6" fill={color} fillOpacity={0.25} />
-            {i === 1 ? <line x1="0" y1="0" x2="0" y2="6" stroke={color} strokeWidth="3" /> : null}
-            {i === 2 ? <circle cx="3" cy="3" r="1.6" fill={color} /> : null}
-            {i === 3 ? (
+            {shape === 1 ? (
+              <line x1="0" y1="0" x2="0" y2="6" stroke={color} strokeWidth="3" />
+            ) : null}
+            {shape === 2 ? <circle cx="3" cy="3" r="1.6" fill={color} /> : null}
+            {shape === 3 ? (
               <path d="M0 3H6M3 0V6" stroke={color} strokeWidth="1.2" fill="none" />
             ) : null}
           </pattern>
-        )
-      )}
+        );
+      })}
     </defs>
   );
 }
 
-const patternFill = (prefix: string, i: number) =>
-  i % PATTERN_COUNT === 0 ? COLORS[i % COLORS.length] : `url(#${prefix}-${i % PATTERN_COUNT})`;
+const patternFill = (prefix: string, i: number) => (i === 0 ? COLORS[0] : `url(#${prefix}-${i})`);
 
 const pieSliceLabel = (props: { name?: string | number; percent?: number }) =>
   `${props.name ?? ''} ${Math.round((props.percent ?? 0) * 100)} %`;

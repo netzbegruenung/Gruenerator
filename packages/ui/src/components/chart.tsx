@@ -248,25 +248,30 @@ function seriesDash(index: number): string | undefined {
  * stacked and grouped bars differ by more than hue. Declare them once inside the
  * chart with `seriesPatternDefs`, then fill the series with `seriesFill`.
  */
-const PATTERN_COUNT = 4;
+/** Hatch, dots, cross-hatch; series beyond the fourth repeat the shapes in their own colour. */
+const PATTERN_SHAPES = 3;
 
-function seriesPatternId(chartId: string, index: number): string {
-  return `${chartId}-pattern-${index % PATTERN_COUNT}`;
+/** 0 = solid (first series only), 1 = hatch, 2 = dots, 3 = cross-hatch. */
+function patternShape(index: number): number {
+  return index === 0 ? 0 : ((index - 1) % PATTERN_SHAPES) + 1;
 }
 
-/** Series 0 keeps the plain colour variable; later series use their pattern. */
+function seriesPatternId(chartId: string, index: number): string {
+  return `${chartId}-pattern-${index}`;
+}
+
+/** Series 0 keeps the plain colour variable; later series use their own pattern. */
 function seriesFill(chartId: string, index: number, key: string): string {
-  return index % PATTERN_COUNT === 0
-    ? `var(--color-${key})`
-    : `url(#${seriesPatternId(chartId, index)})`;
+  return index === 0 ? `var(--color-${key})` : `url(#${seriesPatternId(chartId, index)})`;
 }
 
 /** Call as a function inside a recharts chart (`{seriesPatternDefs(id, keys)}`). */
 function seriesPatternDefs(chartId: string, keys: string[]): React.ReactElement {
   return (
     <defs>
-      {keys.slice(0, PATTERN_COUNT).map((key, i) => {
-        if (i === 0) return null;
+      {keys.map((key, i) => {
+        const shape = patternShape(i);
+        if (shape === 0) return null;
         const color = `var(--color-${key})`;
         const id = seriesPatternId(chartId, i);
         return (
@@ -276,12 +281,14 @@ function seriesPatternDefs(chartId: string, keys: string[]): React.ReactElement 
             width="6"
             height="6"
             patternUnits="userSpaceOnUse"
-            patternTransform={i === 1 ? 'rotate(45)' : undefined}
+            patternTransform={shape === 1 ? 'rotate(45)' : undefined}
           >
             <rect width="6" height="6" fill={color} fillOpacity={0.25} />
-            {i === 1 ? <line x1="0" y1="0" x2="0" y2="6" stroke={color} strokeWidth="3" /> : null}
-            {i === 2 ? <circle cx="3" cy="3" r="1.6" fill={color} /> : null}
-            {i === 3 ? (
+            {shape === 1 ? (
+              <line x1="0" y1="0" x2="0" y2="6" stroke={color} strokeWidth="3" />
+            ) : null}
+            {shape === 2 ? <circle cx="3" cy="3" r="1.6" fill={color} /> : null}
+            {shape === 3 ? (
               <path d="M0 3H6M3 0V6" stroke={color} strokeWidth="1.2" fill="none" />
             ) : null}
           </pattern>
