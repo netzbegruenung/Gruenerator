@@ -31,6 +31,7 @@ import {
   type SharepicFormat,
   type SharepicSpec,
 } from './sharepicCreator.js';
+import { wideFormatIdSchema } from './wideFormats.js';
 
 export const sharepicVorlageIdSchema = z.string().regex(/^[a-z0-9-]{3,64}$/);
 
@@ -216,12 +217,14 @@ export const seitenFormatOf = (formatId?: string | null): SharepicFormat | null 
 
 /**
  * Every canvas format a document can have — the sharepic ones, the square
- * profile picture (also the sticker sheet) and print. Mirrors `CANVAS_FORMATS`
- * in the canvas editor, which checks itself against this list.
+ * profile picture (also the sticker sheet), the slide, the wide web sizes and
+ * print. Mirrors `CANVAS_FORMATS` in the canvas editor, which checks itself
+ * against this list.
  */
 export const canvasFormatIdSchema = z.enum([
   ...sharepicFormatSchema.options,
   'slide-16-9',
+  ...wideFormatIdSchema.options,
   ...printFormatIdSchema.options,
 ]);
 export type CanvasFormatId = z.infer<typeof canvasFormatIdSchema>;

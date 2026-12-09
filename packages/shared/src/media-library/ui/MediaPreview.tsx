@@ -32,6 +32,8 @@ export interface MediaPreviewProps extends SharedMediaUrlOptions {
   priority?: boolean;
   sizes?: string;
   className?: string;
+  /** Detail view of a video: WebVTT URL of its transcript, rendered as the captions track. */
+  captionsUrl?: string | null;
 }
 
 /**
@@ -46,20 +48,23 @@ export function MediaPreview({
   priority,
   sizes,
   className,
+  captionsUrl,
   ...urlOptions
 }: MediaPreviewProps) {
   const media = cn('size-full', fit === 'cover' ? 'object-cover' : 'object-contain', className);
 
   if (item.mediaType === 'video') {
     return detail ? (
-      // eslint-disable-next-line jsx-a11y/media-has-caption -- user upload from the media library, no transcript exists (same stance as #6269)
+      // eslint-disable-next-line jsx-a11y/media-has-caption -- the track exists only with a transcript (no empty placeholder, #6269); without one the dialog offers "Untertitel erzeugen"
       <video
         src={mediaStreamUrl(item, urlOptions)}
         controls
         playsInline
         preload="metadata"
         className={media}
-      />
+      >
+        {captionsUrl && <track kind="captions" srcLang="de" label="Deutsch" src={captionsUrl} />}
+      </video>
     ) : (
       <span className="relative block size-full">
         {item.thumbnailUrl ? (

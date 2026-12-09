@@ -22,6 +22,10 @@ import {
   sharepicVorlagenListResponseSchema,
   vorlagenLandQuerySchema,
 } from '../schemas/sharepicVorlagen.js';
+import {
+  recordVorlageNutzungBodySchema,
+  recordVorlageNutzungResponseSchema,
+} from '../schemas/vorlagenNutzung.js';
 
 const c = initContract();
 
@@ -106,6 +110,20 @@ export const sharepicVorlagenContract = c.router(
         404: sharepicVorlagenErrorSchema,
       },
       summary: 'One Vorlage, to compose and copy into a new canvas',
+    },
+    /**
+     * POST /api/sharepic-vorlagen/nutzung — one use of a Vorlage the browser
+     * applied. Counted anonymously; see schemas/vorlagenNutzung.ts.
+     */
+    nutzung: {
+      method: 'POST',
+      path: '/api/sharepic-vorlagen/nutzung',
+      body: recordVorlageNutzungBodySchema,
+      responses: {
+        200: recordVorlageNutzungResponseSchema,
+        401: sharepicVorlagenErrorSchema,
+      },
+      summary: 'Count one anonymous use of a Vorlage (for the admin statistics)',
     },
   },
   { pathPrefix: '' }

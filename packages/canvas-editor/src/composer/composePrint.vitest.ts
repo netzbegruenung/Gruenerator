@@ -495,7 +495,13 @@ describe('composePrint: DE photo posters', () => {
       cases.push([`thema ${format} ${stil ?? 'foto'}`, spec('thema', format, thema, stil)]);
     }
   }
-  for (const format of ['print-a3-hoch', 'print-a3-quer', 'print-a1-hoch', 'print-a1-quer']) {
+  for (const format of [
+    'print-a3-hoch',
+    'print-a3-quer',
+    'print-a1-hoch',
+    'print-a1-quer',
+    'print-a5-hoch',
+  ]) {
     cases.push([`veranstaltung ${format}`, spec('veranstaltung', format, veranstaltung)]);
     const portraits = {
       ...veranstaltung,

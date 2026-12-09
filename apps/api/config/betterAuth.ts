@@ -581,6 +581,10 @@ export const auth = betterAuth({
           const { ensureDailyBriefing } =
             await import('../services/briefing/ensureDailyBriefing.js');
           void ensureDailyBriefing(session.userId);
+          // Startvorschläge: vorrechnen, damit /start sie gleich nach dem Login
+          // zeigt — gleiche Sperre und Frische-Regel wie der Lese-Endpoint.
+          const { warmStartSuggestions } = await import('../services/startSuggestions/service.js');
+          void warmStartSuggestions(session.userId);
         },
       },
       // Rolling refresh (updateAge: 24h) touches the session at most once per

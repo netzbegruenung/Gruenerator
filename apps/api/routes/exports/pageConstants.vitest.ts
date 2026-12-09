@@ -6,6 +6,7 @@ import {
   LEGACY_CANVAS_FORMATS,
 } from '@ggraphic/editor/internal/formats/legacyCatalog';
 import { canvasFormats } from '@ggraphic/editor/templates';
+import { WIDE_FORMATS, wideFormatIdSchema } from '@gruenerator/contracts';
 
 import { crossesFormatCategory, formatCategory, SERVER_FORMATS } from './pageConstants.js';
 
@@ -22,9 +23,30 @@ describe('SERVER_FORMATS', () => {
   it('mirrors the canvas-editor format registry', () => {
     // What registerGrueneFormats adds to the editor's built-ins.
     registerCanvasFormatGroups(LEGACY_CANVAS_FORMAT_GROUPS);
-    // `story-portrait` is the Grünerator's own (grueneFormats.ts), not in the catalogue.
+    // `story-portrait` and `print-a5-hoch` are the Grünerator's own (grueneFormats.ts), not in the catalogue.
     registerCanvasFormats([
       ...LEGACY_CANVAS_FORMATS,
+      {
+        id: 'print-a5-hoch',
+        label: 'Handzettel A5 hoch · 148 × 210 mm',
+        description: '148 × 210 mm · 3 mm Beschnitt · einseitig',
+        group: 'print',
+        category: 'print',
+        width: 1426,
+        height: 2000,
+        dpi: 300,
+        iconKey: 'portrait',
+        defaultExport: 'pdf',
+        exportable: ['pdf', 'png'],
+        print: {
+          trimMm: { w: 148, h: 210 },
+          bleedMm: 3,
+          safeMm: 4,
+          exportDpi: 300,
+          pageCount: 1,
+          imprint: 'every-page',
+        },
+      },
       {
         id: 'story-portrait',
         label: 'Story 9:16',
@@ -39,6 +61,20 @@ describe('SERVER_FORMATS', () => {
         exportable: ['png', 'jpeg'],
         print: null,
       },
+      ...wideFormatIdSchema.options.map((id) => ({
+        id,
+        label: WIDE_FORMATS[id].label,
+        description: WIDE_FORMATS[id].use,
+        group: 'post',
+        category: 'digital' as const,
+        width: WIDE_FORMATS[id].width,
+        height: WIDE_FORMATS[id].height,
+        dpi: 72,
+        iconKey: 'landscape' as const,
+        defaultExport: 'png' as const,
+        exportable: ['png', 'jpeg'] as const,
+        print: null,
+      })),
     ]);
     expect(SERVER_FORMATS).toEqual(
       Object.fromEntries(
@@ -70,6 +106,7 @@ describe('SERVER_FORMATS', () => {
       'print-a6-quer',
       'print-briefbogen-a4',
       'print-zeitung-a4',
+      'print-a5-hoch',
     ]);
   });
 });

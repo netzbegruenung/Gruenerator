@@ -593,6 +593,49 @@ describe('streamAgenticResponse — degraded-Marker (#3221)', () => {
   });
 });
 
+describe('streamAgenticResponse — zurückgestellte Konnektor-Werkzeuge (#6445)', () => {
+  it('schickt sie nicht mit, bis die Suche sie freischaltet — Schritt für Schritt gelesen', async () => {
+    const hidden = new Set(['mx__get_email_campaigns']);
+    const exec = { execute: async () => ({ content: 'ok' }) };
+    const catalog = {
+      ...EMPTY_CATALOG,
+      tools: {
+        mx__contacts_get_contacts: exec,
+        mx__get_email_campaigns: exec,
+        mcp_werkzeuge_suchen: exec,
+      } as unknown as ToolSet,
+      mcpCatalog: {
+        tools: {},
+        labels: new Map(),
+        catalogSummary: '',
+        scopedServerMissing: false,
+        scopedServerUnreachable: false,
+        hiddenTools: hidden,
+        close: async () => {},
+      },
+    };
+    let before: readonly string[] | undefined;
+    let after: readonly string[] | undefined;
+    const { sse } = fakeSse();
+    await streamAgenticResponse(
+      { ...baseParams(fakeState(), 'x'.repeat(4000), 'Zeig meine Kampagnen'), sse },
+      fakeDeps({
+        assemble: (async () => catalog) as never,
+        onLoop: (p) => {
+          before = p.activeTools?.([]);
+          hidden.delete('mx__get_email_campaigns');
+          after = p.activeTools?.([]);
+        },
+      })
+    );
+    expect(before).toContain('mx__contacts_get_contacts');
+    expect(before).toContain('mcp_werkzeuge_suchen');
+    expect(before).not.toContain('mx__get_email_campaigns');
+    // Nichts mehr zurückgestellt: kein Eingriff mehr, es geht der ganze Katalog.
+    expect(after).toBeUndefined();
+  });
+});
+
 describe('streamAgenticResponse — Rückfrage (ask_human)', () => {
   const askCatalog = {
     ...EMPTY_CATALOG,
