@@ -18,7 +18,9 @@
  * auch, aber nicht reproduzierbar.
  */
 import {
+  type Abrechnung,
   type AntragsgruenSiteListResponse,
+  type ConventionDetail,
   type EntityResult,
   type ExplainableDto,
   type GetUserActivityResponseDto,
@@ -26,10 +28,14 @@ import {
   type KeywordArticlesResult,
   type MarketplaceListResponse,
   type MonitorSnapshot,
+  type NotebookOverviewResponse,
   type NuudelPollListResponse,
   type OfficeResponse,
   type PodcastDto,
+  type PollData,
+  type ResolveSharedThreadResponse,
   type TrashListResponse,
+  type VideoAiProjectDto,
   type WrappedIndexResponse,
   type WrappedLv,
   type WrappedMe,
@@ -626,6 +632,646 @@ export const WRAPPED_LV = {
   },
 } satisfies WrappedLv;
 
+/**
+ * Datenstand für die Routen mit Parametern (`a11yRoutes.ts`). Jede dieser
+ * Seiten zeigt unter der Auffangregel „nicht gefunden", einen Leerzustand oder
+ * stürzt ab (`undefined.length`); mit diesen Antworten rendert sie den Inhalt,
+ * den `GEMESSEN[].inhalt` vor der Messung zusichert. Die Adressen in den
+ * Schlüsseln müssen zu den `url`-Einträgen dort passen.
+ */
+const PROJEKT_ID = '88888888-8888-4888-8888-888888888888';
+
+const pruefAgent = {
+  success: true,
+  agent: {
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+    identifier: 'pruef-agent',
+    title: 'Prüf-Agent',
+    description: 'Beschreibung des Prüf-Agents',
+    systemRole: 'Du hilfst bei Pressetexten.',
+    avatar: '✨',
+    backgroundColor: '#316049',
+    tags: ['Presse'],
+    model: 'mistral-large-latest',
+    provider: 'mistral',
+    params: { max_tokens: 2000, temperature: 0.5 },
+    openingMessage: 'Hallo!',
+    openingQuestions: ['Schreibe eine Pressemitteilung'],
+    locale: 'de-DE',
+    author: 'Test User',
+    slugSuffix: 'abc123',
+  },
+};
+
+const eigeneRezepte = {
+  success: true,
+  forms: [
+    {
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
+      kind: 'custom',
+      textType: null,
+      mention: 'pruef-rezept',
+      title: 'Prüf-Rezept',
+      examples: [{ content: 'Beispieltext' }],
+      styleBlock: 'Kurze Sätze.',
+      model: null,
+      analyzedAt: null,
+      updatedAt: ZEITPUNKT,
+      sharedWithGroups: [],
+      sharedFromGroup: null,
+      ownerName: null,
+      description: 'Rezept für die Prüfung',
+      iconKey: null,
+      category: null,
+      shareMode: 'private',
+      isPublic: false,
+      publicOwnership: null,
+      slugSuffix: 'abc123',
+    },
+  ],
+};
+
+/** `agentIdentifier: null`, sonst leitet der Editor auf `/agents/<id>/edit` weiter. */
+const wiederkehrendeAufgaben = {
+  tasks: [
+    {
+      id: 'task-1',
+      title: 'Wöchentlicher Pressespiegel',
+      instruction: 'Fasse die Presse der Woche zusammen.',
+      agentIdentifier: null,
+      groupId: null,
+      delivery: 'document',
+      emailNotify: false,
+      recurrence: { frequency: 'weekly', hour: 8, minute: 0, byweekday: [0] },
+      timezone: 'Europe/Berlin',
+      enabled: true,
+      locale: 'de-DE',
+      nextRunAt: '2026-12-14T07:00:00.000Z',
+      lastRunAt: null,
+      pausedReason: null,
+      endsAt: null,
+      createdAt: ZEITPUNKT,
+    },
+  ],
+};
+
+const projektDetails = {
+  success: true,
+  group: {
+    id: PROJEKT_ID,
+    name: 'Prüf-Projekt',
+    description: 'Projekt für die Prüfung',
+    created_by: NUTZER_ID,
+    join_token: 'pruef-join',
+    slug_suffix: 'abc123',
+    is_system: false,
+    chats_shared_default: true,
+    share_policy: 'members',
+    share_write_default: true,
+    austausch_enabled: true,
+  },
+  membership: {
+    role: 'admin',
+    isAdmin: true,
+    hidden_sidebar_cards: [],
+    widget_order: [],
+    show_chats_tab: false,
+  },
+};
+
+const abrechnung = {
+  id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+  slug: 'pruef-reise-abc123',
+  titel: 'Prüf-Reise',
+  status: 'entwurf',
+  createdAt: ZEITPUNKT,
+  updatedAt: ZEITPUNKT,
+  belege: [],
+  state: {
+    rateKey: 'de-DE/nrw',
+    stammdaten: { name: 'Test User', email: 'dev@gruenerator.de' },
+    reise: {
+      anlass: 'Landesparteitag',
+      ziel: 'Düsseldorf',
+      reisebeginn: '2026-03-06T08:00:00.000Z',
+      rueckkehr: '2026-03-07T18:00:00.000Z',
+    },
+    fahrt: {
+      bahn: { betrag: 58.9, belegVorhanden: true },
+      oepnv: null,
+      kfz: null,
+      miete: null,
+      taxi: null,
+      sonstiges: null,
+    },
+    verpflegungAbzuege: [],
+    uebernachtung: null,
+    spende: 0,
+  },
+} as unknown as Abrechnung;
+
+const umfragenBayern = {
+  polls: [
+    { institute: 'Forsa', date: '2026-12-01', parties: { GRÜNE: 14, CSU: 38 } },
+    { institute: 'GMS', date: '2026-11-20', parties: { GRÜNE: 15, CSU: 37 } },
+  ],
+  lastElection: null,
+  average: { CSU: 37.5, GRÜNE: 14.5, SPD: 9 },
+  scrapedAt: '2026-12-01T10:00:00.000Z',
+  parliament: 'bayern',
+  diffs: { GRÜNE: 0.5 },
+  trend: {
+    GRÜNE: [
+      { date: '2026-11-01', value: 14 },
+      { date: '2026-12-01', value: 14.5 },
+    ],
+  },
+} as unknown as PollData;
+
+const notebookUebersicht = {
+  collectionId: 'parteitage-system',
+  computedAt: '2026-12-08T10:00:00.000Z',
+  totals: {
+    documents: 120,
+    undated: 0,
+    last30Days: 12,
+    previous30Days: 10,
+    firstPublished: '2024-01-01',
+    lastPublished: '2026-12-01',
+  },
+  monthly: [
+    { month: '2026-10', count: 8, topTopic: null },
+    { month: '2026-11', count: 12, topTopic: 'klima' },
+  ],
+  topics: [{ topic: 'klima', count: 30, share: 0.25, trend: 'up', baselineShare: null }],
+  persons: [{ person: 'Max Muster', count: 9, recentCount: 2 }],
+  contentTypes: [
+    { value: 'antrag', label: 'Antrag', count: 80 },
+    { value: 'beschluss', label: 'Beschluss', count: 40 },
+  ],
+  sources: [{ value: 'ldk', label: 'LDK', count: 120 }],
+  recent: [],
+  instagram: [],
+  terms: null,
+} as unknown as NotebookOverviewResponse;
+
+/** Der Name ergibt `pruef-notebook`, das Suffix `abc123` — sonst schreibt der Hub die Adresse um. */
+const eigenesNotebook = {
+  success: true,
+  collection: {
+    id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
+    user_id: NUTZER_ID,
+    name: 'Prüf-Notebook',
+    description: 'Notebook für die Prüfung',
+    custom_prompt: null,
+    selection_mode: 'documents',
+    auto_sync: false,
+    remove_missing_on_sync: false,
+    created_at: ZEITPUNKT,
+    updated_at: ZEITPUNKT,
+    documents: [],
+    document_count: 0,
+    wolke_share_links: [],
+    has_wolke_sources: false,
+    documents_from_wolke: 0,
+    slug_suffix: 'abc123',
+    share_mode: 'private',
+    indexing_state: 'ready',
+  },
+};
+
+/** `accessLevel: 'read'` — bei `owner`/`write` leitet die Seite auf `/chat/<slug>` weiter. */
+const geteilterChat = {
+  id: '99999999-9999-4999-8999-999999999991',
+  slugSuffix: 'abc123',
+  title: 'Prüf-Chat',
+  ownerName: 'Lena Hoffmann',
+  accessLevel: 'read',
+  shareMode: 'authenticated',
+  agentId: 'gruenerator-universal',
+  createdAt: ZEITPUNKT,
+  updatedAt: ZEITPUNKT,
+} satisfies ResolveSharedThreadResponse;
+
+/** `analyzing`: bei `ready` bettet die Seite den Video Editor per iframe ein. */
+const kiSchnittProjekt = {
+  id: '11111111-2222-4333-8444-555555555551',
+  slugSuffix: 'abc123',
+  title: 'Prüf-Schnitt',
+  status: 'analyzing',
+  error: null,
+  brief: { mode: 'statement', title: 'Prüf-Schnitt', format: '9:16', style: 'talking-head-ruhig' },
+  inputs: [],
+  warnings: [],
+  version: null,
+  edl: null,
+  versions: [],
+  omitted: [],
+  rationale: null,
+  handedOff: false,
+  createdAt: ZEITPUNKT,
+} as unknown as VideoAiProjectDto;
+
+const parteitag = {
+  id: 'p1',
+  slug: 'pruef-parteitag',
+  title: 'Landesdelegiertenkonferenz Prüf-Land',
+  shortTitle: 'LDK Prüf',
+  organizer: 'Grüne Prüf-Land',
+  startsOn: '2026-03-06',
+  endsOn: '2026-03-07',
+  location: 'Düsseldorf',
+  locked: false,
+  speechCount: 1,
+  reportUrl: null,
+  sourceLinks: [],
+  stats: {},
+  speeches: [
+    {
+      id: 's1',
+      slug: 'rede-1',
+      key: 'rede-1',
+      day: '2026-03-06',
+      dayLabel: 'Freitag',
+      listPlace: 3,
+      seatType: 'frauenplatz',
+      firstName: 'Anna',
+      lastName: 'Beispiel',
+      kv: 'KV Beispiel',
+      area: 'kreis',
+      contested: false,
+      elected: true,
+      electedPlace: 3,
+      resultPercent: 88.5,
+      deliveredBy: null,
+      topic: 'Verkehrswende',
+      durationS: 180,
+      wordCount: 420,
+      analysis: {
+        anrede: 'Liebe Freund*innen',
+        schluss: [],
+        nennungen: {},
+        signatur: 'x',
+        wpm: 140,
+        woerter: 420,
+        vorgetragen: true,
+      },
+      reelUrl: '/api/parteitage/media/rede-1.mp4',
+      posterUrl: '/api/parteitage/media/rede-1.png',
+      posterSmallUrl: null,
+      previewUrl: null,
+    },
+  ],
+} as unknown as ConventionDetail;
+
+/** Die Übersicht leitet bei leerer Liste auf `/sites/erstellen` weiter. */
+const eigeneSites = {
+  sites: [
+    {
+      id: 's1',
+      subdomain: 'pruef-site',
+      site_title: 'Prüf-Site',
+      is_published: true,
+      last_published: ZEITPUNKT,
+      moderation: 'ok',
+      updated_at: ZEITPUNKT,
+      profile_image: null,
+      theme: 'hell',
+      role: 'admin',
+      group: null,
+      is_creator: true,
+    },
+  ],
+  public_origin: 'https://sites.example.org',
+  limit: 3,
+};
+
+// `/transparenz`: ohne genug Personen zeigt die Seite nur den Datenschutz-Hinweis und keine Überschrift.
+// Gleicher Stand wie in TransparenzView.vitest.tsx.
+const TRANSPARENZ_FUSSABDRUCK = {
+  energy_wh: 4200,
+  energy_wh_low: 3100,
+  energy_wh_high: 5400,
+  emissions_g: 1400,
+  emissions_g_low: 900,
+  emissions_g_high: 1900,
+  measured_share: 0.42,
+  calibrated_share: 0.4,
+  bounded_share: 0.18,
+  covered_share: 0.93,
+  image_energy_wh: 800,
+  image_emissions_g: 260,
+  reference_energy_wh: 9000,
+  reference_emissions_g: 3200,
+  unvalued_ops: { transcriptions: 12, searches: 34, speech_seconds: 480 },
+  market_emissions_g: 1000,
+  image_market_emissions_g: 260,
+  market_backed_share: 0.3,
+};
+
+const TRANSPARENZ_RECHENWEG = {
+  version: '2026-09-14',
+  direct_measurement: {
+    energy: 'provider-reported kWh × 1,000 = Wh' as const,
+    emissions: 'provider-reported g CO2e' as const,
+  },
+  estimated_text: {
+    formula:
+      '(input_tokens × input_mwh_per_token + output_tokens × output_mwh_per_token + requests × fixed_mwh_per_request) × provider_pue / calibration_pue' as const,
+    calibration_pue: 1.5,
+    profiles: [
+      {
+        basis: 'calibrated' as const,
+        input_mwh_per_token: 0.00012,
+        output_mwh_per_token: 0.00048,
+        fixed_mwh_per_request: 0.02,
+      },
+      {
+        basis: 'bounded' as const,
+        input_mwh_per_token: 0.0002,
+        output_mwh_per_token: 0.0008,
+        fixed_mwh_per_request: 0.03,
+      },
+    ],
+  },
+  emissions_formula: 'energy_kwh × grid_g_per_kwh = g CO2e' as const,
+};
+
+const transparenzNutzung = {
+  success: true as const,
+  days: 30,
+  since: '2026-07-12',
+  generated_at: '2026-08-11T09:30:00.000Z',
+  min_group_size: 5,
+  sufficient_data: true,
+  active_users: 61,
+  suppressed_days: 3,
+  totals: {
+    requests: 5120,
+    input_tokens: 8_000_000,
+    output_tokens: 1_200_000,
+    total_tokens: 9_200_000,
+    images: 140,
+    transcriptions: 12,
+    searches: 34,
+    speech_seconds: 480,
+  },
+  footprint: TRANSPARENZ_FUSSABDRUCK,
+  calculation: TRANSPARENZ_RECHENWEG,
+  providers: [
+    {
+      provider: 'mistral',
+      grid_g_per_kwh: 22,
+      pue: 1.5,
+      pue_estimated: true,
+      energy_wh: 2600,
+      emissions_g: 700,
+    },
+    {
+      provider: 'regolo',
+      grid_g_per_kwh: 270,
+      pue: 1.2,
+      pue_estimated: false,
+      energy_wh: 1600,
+      emissions_g: 900,
+    },
+  ],
+  daily: [
+    {
+      day: '2026-08-09',
+      active_users: 22,
+      requests: 900,
+      input_tokens: 500_000,
+      output_tokens: 80_000,
+    },
+    {
+      day: '2026-08-10',
+      active_users: 31,
+      requests: 1200,
+      input_tokens: 700_000,
+      output_tokens: 96_000,
+    },
+  ],
+  byFeature: [
+    {
+      feature: 'chat',
+      requests: 4000,
+      input_tokens: 6_100_000,
+      output_tokens: 900_000,
+      total_tokens: 7_000_000,
+      images: 0,
+      transcriptions: 12,
+      searches: 34,
+      speech_seconds: 480,
+      emissions_g: 1140,
+    },
+    {
+      feature: 'sharepic',
+      requests: 1120,
+      input_tokens: 2_000_000,
+      output_tokens: 200_000,
+      total_tokens: 2_200_000,
+      images: 140,
+      transcriptions: 0,
+      searches: 0,
+      speech_seconds: 0,
+      emissions_g: 260,
+    },
+  ],
+  byModel: [
+    {
+      provider: 'mistral',
+      model: 'mistral-medium-2604',
+      unit: 'tokens' as const,
+      requests: 4000,
+      input_tokens: 6_100_000,
+      output_tokens: 900_000,
+      total_tokens: 7_000_000,
+      ops: 0,
+    },
+    {
+      provider: 'bfl',
+      model: 'flux-2-pro',
+      unit: 'images' as const,
+      requests: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      total_tokens: 0,
+      ops: 140,
+    },
+    {
+      provider: 'linkup',
+      model: 'linkup-search',
+      unit: 'searches' as const,
+      requests: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      total_tokens: 0,
+      ops: 34,
+    },
+  ],
+};
+
+const PARAMETER_ROUTEN: Record<string, unknown> = {
+  // Teilen-Dialoge und der Aufgaben-Editor lesen die eigenen Projekte als nacktes Array.
+  '/api/auth/groups/me': [],
+  '/api/transparency/usage': transparenzNutzung,
+  '/api/user-agents/pruef-agent': pruefAgent,
+  '/api/text-forms': eigeneRezepte,
+  '/api/recurring-tasks': wiederkehrendeAufgaben,
+  [`/api/auth/groups/${PROJEKT_ID}/details`]: projektDetails,
+  // `groupContentResponseSchema`: jeder Eimer eine Liste, sonst stürzt die Seite an `.map`.
+  [`/api/auth/groups/${PROJEKT_ID}/content`]: {
+    success: true,
+    content: Object.fromEntries(
+      [
+        'documents',
+        'generators',
+        'notebooks',
+        'texts',
+        'templates',
+        'collaborative_documents',
+        'system_notebooks',
+        'system_agents',
+        'user_agents',
+        'canvas_templates',
+        'group_posts',
+        'recipes',
+        'system_recipes',
+      ].map((eimer) => [eimer, []])
+    ),
+  },
+  [`/api/auth/groups/${PROJEKT_ID}/members`]: { success: true, members: [] },
+  [`/api/auth/groups/${PROJEKT_ID}/join-requests`]: [],
+  '/api/auth/groups/verify-token/pruef-join': {
+    success: true,
+    group: { id: PROJEKT_ID, name: 'Prüf-Projekt' },
+    alreadyMember: false,
+  },
+  '/api/reisekosten/abrechnungen/pruef-reise-abc123': abrechnung,
+  '/api/monitor/topic/mobilitaet': { topic: 'mobilitaet', articles: [MONITOR_ARTIKEL[0]] },
+  '/api/monitor/polls': umfragenBayern,
+  '/api/monitor/polls/overview': {
+    entries: [{ parliament: 'bayern', gruene: 14.5, latestPollDate: '2026-12-01' }],
+    fetchedAt: '2026-12-01T10:00:00.000Z',
+  },
+  '/api/monitor/polls/eu-greens': { results: [], fetchedAt: '2026-12-01T10:00:00.000Z' },
+  // `/admin` (Überblick): ohne `live` stürzt die Statistik-Kachel an `.find`.
+  '/api/auth/admin/statistics': {
+    success: true,
+    bucket: 'day',
+    locale: 'all',
+    from: '2026-11-10',
+    to: '2026-12-09',
+    generated_at: '2026-12-09T08:00:00.000Z',
+    min_group_size: 5,
+    suppressed_cells: 0,
+    live: [],
+    counter: { since: null, series: [] },
+  },
+  '/api/auth/admin/reports/stats': { open: 0 },
+  '/api/auth/admin/support/stats': { unanswered: 0 },
+  '/api/auth/admin/vorlagen/stats': {
+    success: true,
+    data: { pending: 0, published: 0, rejected: 0 },
+  },
+  '/api/auth/admin/landesverbaende': { success: true, data: [] },
+  '/api/auth/admin/bgst/users': { success: true, data: [] },
+  // `/voice-agent-test` wählt sein Notebook aus dieser Liste.
+  '/api/voice/agent-session/notebooks': {
+    notebooks: [{ id: 'berlin-notebook', name: 'Grüne Berlin' }],
+  },
+  '/api/auth/admin/landesverband/mine': {
+    success: true,
+    data: [{ id: 'berlin', name: 'Berlin', country: 'DE', assigned: false }],
+  },
+  '/api/auth/admin/landesverband/berlin': {
+    success: true,
+    data: { id: 'berlin', name: 'Berlin', country: 'DE', memberCount: 2 },
+  },
+  '/api/auth/admin/landesverband/berlin/users': {
+    success: true,
+    data: [
+      {
+        id: 'u1',
+        displayName: 'Lena Hoffmann',
+        email: 'lena@example.org',
+        joinedAt: ZEITPUNKT,
+        emailVerified: true,
+      },
+    ],
+  },
+  '/api/vorlagen/geteilt/pruef-vorlage': {
+    success: true,
+    data: {
+      id: 'pruef-vorlage',
+      title: 'Prüf-Vorlage',
+      description: 'Eine geteilte Vorlage',
+      preview_image_url: null,
+      canvas_id: 'dddddddd-dddd-4ddd-8ddd-ddddddddddd1',
+      share_mode: 'public',
+      shared_by: 'Test User',
+    },
+  },
+  '/api/auth/notebook-collections/pruef-notebook-abc123': eigenesNotebook,
+  '/api/auth/notebook/collections/parteitage-system/overview': notebookUebersicht,
+  '/api/documents/ffffffff-ffff-4fff-8fff-fffffffffff1/content': {
+    success: true,
+    data: {
+      id: 'ffffffff-ffff-4fff-8fff-fffffffffff1',
+      title: 'Prüf-Beschluss',
+      filename: 'beschluss.pdf',
+      page_count: 3,
+      status: 'completed',
+      vector_count: 12,
+      source_type: 'upload',
+      ocr_text: 'Wir beschließen den Ausbau des Nahverkehrs.',
+      created_at: ZEITPUNKT,
+    },
+  },
+  '/api/subtitler/share/pruef-token': {
+    success: true,
+    share: {
+      title: 'Prüf-Reel',
+      sharerName: 'Test User',
+      status: 'ready',
+      expiresAt: '2027-01-15T10:00:00.000Z',
+      downloadCount: 0,
+    },
+  },
+  '/api/chat-service/threads/shared/resolve/pruef-chat-abc123': geteilterChat,
+  // Nacktes Array (`LoadedMessage[]`), gefragt mit `?threadId=`.
+  '/api/chat-service/messages': [
+    { id: 'm1', role: 'user', content: 'Was fordern wir zum Nahverkehr?' },
+    { id: 'm2', role: 'assistant', content: 'Wir fordern mehr Geld für Bus und Bahn.' },
+  ],
+  '/api/video-ai/projects/pruef-schnitt-abc123': kiSchnittProjekt,
+  '/api/parteitage/pruef-parteitag': parteitag,
+  [`/api/boards/public/${FIXTURE_BOARD_ID}`]: {
+    share_mode: 'public',
+    id: FIXTURE_BOARD_ID,
+    title: 'Prüf-Board',
+    content: { board_type: 'kanban' },
+    share_permission: 'viewer',
+    creator_name: 'Test User',
+  },
+  '/api/sites': eigeneSites,
+  // Die Projektseite liest diese Listen als nackte Arrays bzw. eigene Hüllen;
+  // die Auffangregel (ein Objekt) stürzte sie mit „o.map is not a function" ab.
+  '/api/boards': [],
+  '/api/docs': [],
+  [`/api/auth/groups/${PROJEKT_ID}/instructions`]: { success: true, instructions: '' },
+  [`/api/auth/groups/${PROJEKT_ID}/task-board`]: {
+    success: true,
+    board: null,
+    tasks: [],
+    openCount: 0,
+    boards: [],
+  },
+  [`/api/auth/groups/${PROJEKT_ID}/cloud-sources`]: { success: true, sources: [] },
+  '/api/memory': { memories: [] },
+};
+
 export async function installApiFixtures(page: Page): Promise<void> {
   await quietEditorChrome(page);
 
@@ -675,7 +1321,6 @@ export async function installApiFixtures(page: Page): Promise<void> {
     // ts-rest, `res.body.agents`.
     '/api/user-agents': { agents: [] },
     '/api/user-agents/public': { agents: [] },
-    '/api/recurring-tasks': { tasks: [] },
     '/api/auth/groups': { groups: [] },
     '/api/auth/notebook-collections': { success: true, collections: [] },
     '/api/auth/notebook-collections/public': { success: true, collections: [] },
@@ -812,6 +1457,7 @@ export async function installApiFixtures(page: Page): Promise<void> {
       documents_by_type: [],
       heatmap: [{ day: '2026-01-15', count: 3 }],
     } satisfies GetUserActivityResponseDto,
+    ...PARAMETER_ROUTEN,
   };
   // Bilder zuletzt registriert, damit sie vor den JSON-Regeln gewinnen.
   for (const [pfad, antwort] of Object.entries(SONDERFORMEN)) {
@@ -820,6 +1466,12 @@ export async function installApiFixtures(page: Page): Promise<void> {
       (route) => json(route, antwort)
     );
   }
+
+  // Kommentare und Reaktionen unter Agent- und Rezeptseiten (`/api/comments/<art>/<id>`).
+  await page.route(
+    (url) => url.pathname.startsWith('/api/comments/'),
+    (route) => json(route, { success: true, reactions: [], comments: [] })
+  );
 
   await page.route(
     (url) => url.pathname === '/api/wrapped',
@@ -856,7 +1508,8 @@ export async function installApiFixtures(page: Page): Promise<void> {
 
   await page.route(
     (url) =>
-      /\/(images\/\d+|preview)$/.test(url.pathname) && /explainables|share/.test(url.pathname),
+      (/\/(images\/\d+|preview)$/.test(url.pathname) && /explainables|share/.test(url.pathname)) ||
+      url.pathname.startsWith('/api/parteitage/media/'),
     (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG_1X1 })
   );
 }
