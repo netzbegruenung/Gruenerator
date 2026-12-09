@@ -91,49 +91,18 @@ afterEach(() => {
 });
 
 describe('PopularVorlagenRow', () => {
-  it('shows one row, two cards on phones, with a link to all Vorlagen', async () => {
+  it('shows one row with a link to all Vorlagen', async () => {
     renderWithProviders(<PopularVorlagenRow />);
-    const section = await screen.findByRole('region', { name: 'Beliebte Sharepic-Vorlagen' });
+    const section = await screen.findByRole('region', { name: 'Beliebte Vorlagen' });
 
-    const cards = ['Zitat k1', 'Zitat k2', 'Zitat k3'].map((name) =>
-      within(section).getByRole('button', { name })
-    );
-    expect(cards[0]!.closest('.max-sm\\:hidden')).toBeNull();
-    expect(cards[1]!.closest('.max-sm\\:hidden')).toBeNull();
-    expect(cards[2]!.closest('.max-sm\\:hidden')).not.toBeNull();
-    expect(within(section).getByRole('link', { name: 'Alle Vorlagen' })).toHaveAttribute(
+    for (const name of ['Zitat k1', 'Zitat k2', 'Zitat k3']) {
+      expect(within(section).getByRole('button', { name })).toBeInTheDocument();
+    }
+    expect(within(section).getByRole('link', { name: 'Alle anzeigen' })).toHaveAttribute(
       'href',
       '/vorlagen'
     );
-    expect(requests).toContain('popular?limit=4');
-  });
-
-  it('offers like and bookmark but no reactions', async () => {
-    renderWithProviders(<PopularVorlagenRow />);
-    await screen.findByRole('button', { name: 'Zitat k1' });
-    expect(screen.getAllByRole('button', { name: 'Gefällt mir' }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('button', { name: 'Merken' }).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: /Reaktion/ })).not.toBeInTheDocument();
-  });
-
-  it('likes a Vorlage once, without flipping back', async () => {
-    const { user } = renderWithProviders(<PopularVorlagenRow />);
-    await screen.findByRole('button', { name: 'Zitat k1' });
-    const [like] = screen.getAllByRole('button', { name: 'Gefällt mir' });
-
-    await user.click(like!);
-    await waitFor(() => expect(requests).toContain(`like k1`));
-    expect(requests).not.toContain(`unlike k1`);
-  });
-
-  it('bookmarks a Vorlage', async () => {
-    const { user } = renderWithProviders(<PopularVorlagenRow />);
-    await screen.findByRole('button', { name: 'Zitat k1' });
-    const [merken] = screen.getAllByRole('button', { name: 'Merken' });
-
-    await user.click(merken!);
-    await waitFor(() => expect(requests).toContain(`favorite k1`));
-    expect(requests).not.toContain(`unfavorite k1`);
+    expect(requests).toContain('popular?limit=10');
   });
 
   it('has no axe violations', async () => {

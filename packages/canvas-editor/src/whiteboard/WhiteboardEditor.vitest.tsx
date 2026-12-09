@@ -28,6 +28,7 @@ describe('WhiteboardEditor', () => {
         isSynced={false}
         readOnly={false}
         title="Test"
+        lang="de-DE"
         onExported={vi.fn()}
       />
     );
@@ -41,6 +42,7 @@ describe('WhiteboardEditor', () => {
         isSynced
         readOnly={false}
         title="Test"
+        lang="de-DE"
         onExported={vi.fn()}
       />
     );
@@ -61,6 +63,7 @@ describe('WhiteboardEditor', () => {
         isSynced
         readOnly={false}
         title="Test"
+        lang="de-DE"
         onExported={vi.fn()}
       />
     );
@@ -74,6 +77,7 @@ describe('WhiteboardEditor', () => {
         isSynced
         readOnly
         title="Test"
+        lang="de-DE"
         onExported={vi.fn()}
       />
     );
@@ -93,6 +97,7 @@ describe('WhiteboardEditor', () => {
         isSynced
         readOnly={false}
         title="Test"
+        lang="de-DE"
         onExported={vi.fn()}
       />
     );

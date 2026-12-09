@@ -1,12 +1,14 @@
+import { canvasFormatIdSchema } from '@gruenerator/contracts';
 import { type JSX } from 'react';
 import { HiFilter, HiOutlineFilter } from 'react-icons/hi';
-import { LuArrowDownUp } from 'react-icons/lu';
+import { LuArrowDownUp, LuRatio } from 'react-icons/lu';
 
 import {
   FilterMenuButton,
   GridSizeToggle,
   type GridSize,
 } from '../../../components/common/Gallery/parts';
+import { STUDIO_FORMATS } from '../../studio/studioFormats';
 
 import type { MediaLibraryFilters, MediaTypeFilter } from '../hooks/useMediaLibraryFilters';
 import type { SortOrder } from '@gruenerator/shared/media-library';
@@ -14,11 +16,24 @@ import type { SortOrder } from '@gruenerator/shared/media-library';
 /** The type filter of „Deine Inhalte". Videos include the Reels. */
 export const STUDIO_FILTERS: { id: MediaTypeFilter; label: string }[] = [
   { id: 'all', label: 'Alle' },
+  { id: 'design', label: 'Designs' },
   { id: 'video', label: 'Videos' },
   { id: 'sharepic', label: 'Sharepics' },
   { id: 'ki', label: 'KI-Bilder' },
   { id: 'upload', label: 'Uploads' },
   { id: 'audio', label: 'Audio' },
+];
+
+const ALL_FORMATS = 'all';
+
+/** The formats a design can be narrowed to: the canvas tiles of the format strip. */
+const FORMAT_OPTIONS: { id: string; label: string }[] = [
+  { id: ALL_FORMATS, label: 'Alle Formate' },
+  ...STUDIO_FORMATS.flatMap((format) =>
+    format.target.kind === 'canvas'
+      ? [{ id: format.target.format, label: `${format.title} · ${format.detail}` }]
+      : []
+  ),
 ];
 
 const SORT_OPTIONS: { id: SortOrder; label: string }[] = [
@@ -60,6 +75,23 @@ export function MediaToolbar({
           )
         }
       />
+      {filters.type === 'design' && (
+        <FilterMenuButton
+          label={
+            filters.format
+              ? `Format: ${FORMAT_OPTIONS.find((o) => o.id === filters.format)?.label ?? filters.format}`
+              : 'Format'
+          }
+          menuLabel="Format"
+          value={filters.format ?? ALL_FORMATS}
+          options={FORMAT_OPTIONS}
+          onChange={(value) =>
+            filters.setFormat(canvasFormatIdSchema.nullable().catch(null).parse(value))
+          }
+          active={filters.format !== null}
+          icon={<LuRatio aria-hidden className="size-[18px]" />}
+        />
+      )}
       <FilterMenuButton
         label={filters.sort === 'oldest' ? 'Sortierung: Älteste zuerst' : 'Sortierung'}
         menuLabel="Sortieren"

@@ -7,6 +7,8 @@
  * react-konva, no react. Keep in sync when the registry is changed.
  */
 
+import { WIDE_FORMATS, wideFormatIdSchema } from '@gruenerator/contracts';
+
 export type CanvasFormatCategoryLite = 'digital' | 'print';
 
 export interface CanvasPrintSpecLite {
@@ -63,6 +65,12 @@ export const SERVER_FORMATS: Readonly<Record<string, CanvasFormatLite>> = {
   'profile-square': digital('profile-square', 1080, 1080),
   'story-portrait': digital('story-portrait', 1080, 1920),
   'slide-16-9': digital('slide-16-9', 1920, 1080),
+  ...Object.fromEntries(
+    wideFormatIdSchema.options.map((id) => [
+      id,
+      digital(id, WIDE_FORMATS[id].width, WIDE_FORMATS[id].height),
+    ])
+  ),
   'print-visitenkarte-quer': print('print-visitenkarte-quer', 2000, 1341, { w: 85, h: 55 }, 3, 2),
   'print-visitenkarte-hoch': print('print-visitenkarte-hoch', 1341, 2000, { w: 55, h: 85 }, 3, 2),
   'print-a3-hoch': print('print-a3-hoch', 1423, 2000, { w: 297, h: 420 }, 4, 1),
@@ -95,6 +103,7 @@ export const SERVER_FORMATS: Readonly<Record<string, CanvasFormatLite>> = {
     300,
     'last-page'
   ),
+  'print-a5-hoch': print('print-a5-hoch', 1426, 2000, { w: 148, h: 210 }, 4, 1),
 };
 
 export function getServerFormat(id: string): CanvasFormatLite | null {

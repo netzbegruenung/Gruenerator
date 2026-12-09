@@ -24,6 +24,7 @@ import type {
   SharepicCreatorLocale,
   SharepicFormat,
   SharepicSeite,
+  VorlageNutzungArt,
 } from '@gruenerator/contracts';
 
 /** The print service with the Grünerator's members (`composePrint`) on it. */
@@ -97,6 +98,13 @@ export interface CanvasVorlagenService {
    * without this the tab only replaces the design.
    */
   openPrintAsNew?: (vorlage: PrintVorlage) => void;
+  /**
+   * One Vorlage was applied in the editor, for the host's anonymous use count.
+   * Called for what the editor composes itself (a whole Vorlage, a template
+   * slide, a deck style); Seiten and blocks go through the host's own compose
+   * calls above, so the host counts those there.
+   */
+  recordUse?: (art: VorlageNutzungArt, id: string) => void;
   /** The host's blocks for the viewer, for the Elemente panel. */
   listBloecke?: (brand: SharepicBrand) => Promise<SharepicBlock[]>;
   /** Composes a block on `color` in `format` (needs the browser: fonts); the slide holds it alone. */

@@ -10,6 +10,7 @@ const TOOL_STEP_TITLES: Record<string, string> = {
   rezept_laden: 'Lade Schreibvorgaben…',
   methode_laden: 'Lade Recherche-Methode…',
   meine_inhalte_laden: 'Öffne meine Inhalte…',
+  mcp_werkzeuge_suchen: 'Suche passende Werkzeuge…',
 };
 
 /** `tool_step_start` payload of the agentic loop. */

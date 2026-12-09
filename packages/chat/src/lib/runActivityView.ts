@@ -35,6 +35,8 @@ const PLUMBING_TOOLS: ReadonlySet<string> = new Set([
   'meine_inhalte_laden',
   'website_werkzeug_laden',
   'parlament_werkzeuge_laden',
+  // mcpToolSearch.ts: releases held-back tools of a large connector.
+  'mcp_werkzeuge_suchen',
 ]);
 
 export interface RunActivityStep {

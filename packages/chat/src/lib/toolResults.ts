@@ -359,6 +359,15 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     accent: 'retrieval',
     summarize: () => 'Antragsgrün-Werkzeuge freigeschaltet',
   },
+  // mcpToolSearch.ts: schaltet zurückgestellte Werkzeuge eines grossen
+  // Konnektors frei — nur Statuszeile, keine Karte.
+  mcp_werkzeuge_suchen: {
+    label: 'Werkzeugsuche',
+    activeLabel: 'Suche passende Werkzeuge',
+    iconKey: 'search',
+    accent: 'external',
+    summarize: () => 'Weitere Werkzeuge freigeschaltet',
+  },
   // toolScope.ts: Lader der Parlamentsgruppe — nur Statuszeile, keine Karte.
   parlament_werkzeuge_laden: {
     label: 'Parlamentswerkzeuge',

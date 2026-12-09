@@ -60,7 +60,12 @@ describe('Format-Ids', () => {
       ['print-a6-quer', 'print'],
       ['print-briefbogen-a4', 'print'],
       ['print-zeitung-a4', 'print'],
+      ['print-a5-hoch', 'print'],
       ['story-portrait', 'digital'],
+      ['newsletter-header', 'digital'],
+      ['post-landscape', 'digital'],
+      ['cover-wide', 'digital'],
+      ['web-banner', 'digital'],
     ]);
   });
 
@@ -101,13 +106,15 @@ describe('Format-Ids', () => {
 
   it('Print steht nicht in den Studio-Gruppen', () => {
     // The editor's built-in groups (ggraphic #114), ours placed by `registerGrueneFormats`:
-    // the 3:4 sharepics right after the 4:5 posts, as before, then the stories.
+    // the 3:4 sharepics right after the 4:5 posts, as before, then the stories;
+    // the wide web sizes after the slides.
     expect(canvasFormatGroupOrder()).toEqual([
       'post',
       'sharepic-tall',
       'story',
       'square',
       'slides',
+      'banner',
     ]);
   });
 });
@@ -128,6 +135,7 @@ describe('Druckformate', () => {
     ['print-a6-quer', { w: 148, h: 105 }, 3, 2, 2000, 1442, 300, 'last-page'],
     ['print-briefbogen-a4', { w: 210, h: 297 }, 5, 2, 1426, 2000, 300, null],
     ['print-zeitung-a4', { w: 210, h: 297 }, 5, 4, 1426, 2000, 300, 'last-page'],
+    ['print-a5-hoch', { w: 148, h: 210 }, 4, 1, 1426, 2000],
   ] as const)('%s', (id, trimMm, safeMm, seiten, width, height, exportDpi = 300, impressum?) => {
     const f = print(id);
     expect(f.print).toEqual({
