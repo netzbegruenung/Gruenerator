@@ -27,6 +27,8 @@ import SegmentedControl from '../../settings/components/SegmentedControl';
 import { AdminEmptyState, AdminPanel, AdminStat, AdminStatGrid } from '../components/adminUi';
 import { useAdminStats } from '../hooks/useAdminStats';
 
+import { VorlagenNutzungPanel } from './VorlagenNutzungPanel';
+
 const KIND_LABELS: Record<AdminStatsKind, string> = {
   active_users: 'Aktive Personen',
   signups: 'Neue Konten',
@@ -463,6 +465,8 @@ export default function StatisticsTab() {
           )}
         </>
       )}
+
+      <VorlagenNutzungPanel {...rangeWindow(range)} />
     </>
   );
 }

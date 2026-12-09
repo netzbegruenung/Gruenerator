@@ -42,6 +42,7 @@ export * from './nuudelPolls.js';
 export * from './userLibraryItems.js';
 export * from './userUsage.js';
 export * from './platformCreation.js';
+export * from './vorlageUsage.js';
 export * from './groups.js';
 export * from './monitor.js';
 export * from './wrapped.js';

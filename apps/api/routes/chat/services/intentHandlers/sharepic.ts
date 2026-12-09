@@ -17,6 +17,7 @@ import { requestedBrand } from '../../../../services/sharepicCreator/brandWords.
 import { DraftFailedError } from '../../../../services/sharepicCreator/draftAgent.js';
 import { draftFailedText } from '../../../../services/sharepicCreator/draftFailure.js';
 import { getSharepicVorlage } from '../../../../services/sharepicVorlagen/catalog.js';
+import { recordVorlageNutzung } from '../../../../services/sharepicVorlagen/vorlagenNutzung.js';
 import { toUserFacingMessage } from '../../../../utils/errors/index.js';
 import { createLogger } from '../../../../utils/logger.js';
 import { renderSourceLines, withResearchedSources } from '../agenticLoop/sourceRegistry.js';
@@ -173,6 +174,7 @@ export async function runSharepicGeneration(opts: {
     const rawText = lastMsg ? extractTextContent(lastMsg.content) : '';
     const locale = state.userLocale === 'de-AT' ? 'de-AT' : 'de-DE';
     const vorlage = resolveVorlage(state.sharepicVorlageId, locale);
+    if (vorlage) void recordVorlageNutzung('sharepic', vorlage.id);
     // The history carries the Vorlage's token as "@Titel" — a label, not topic.
     const messageText = (vorlage ? rawText.split(`@${vorlage.titel}`).join(' ') : rawText)
       .replace(/@sharepic\b/gi, '')

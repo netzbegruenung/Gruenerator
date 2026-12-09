@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { seedCanvasQuery } from '../../image-studio/canvasQuery';
+import { recordVorlageNutzung } from '../recordVorlageNutzung';
 
 /**
  * "Use" a print Vorlage: compose its placeholder spec into a canvas in the
@@ -51,6 +52,7 @@ export const usePrintVorlage = () => {
             `Canvas konnte nicht erstellt werden (HTTP ${res.status}).`
           );
         }
+        recordVorlageNutzung('print', vorlage.id);
         seedCanvasQuery(queryClient, res.body);
         void navigate(`/studio/canvas/${res.body.id}`);
         return true;
