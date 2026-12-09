@@ -24,8 +24,8 @@ export interface WideFormat {
 export const WIDE_FORMATS: Readonly<Record<WideFormatId, WideFormat>> = {
   'newsletter-header': { label: 'Newsletter-Header', use: 'E-Mail', width: 1200, height: 400 },
   'post-landscape': {
-    label: 'Querformat-Post',
-    use: 'Link-Vorschau, Bluesky, Mastodon, Facebook',
+    label: 'LinkedIn-Beitrag',
+    use: 'LinkedIn, X, Link-Vorschau',
     width: 1200,
     height: 630,
   },

@@ -6,12 +6,19 @@ import {
   newDesignTitle,
   STUDIO_FORMATS,
   studioFormatHref,
+  visibleStudioFormats,
 } from './studioFormats';
 
 describe('STUDIO_FORMATS', () => {
   it('has unique ids', () => {
     const ids = STUDIO_FORMATS.map((f) => f.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('shows the admin-only KI-Schnitt to instance admins alone', () => {
+    const ids = (admin: boolean) => visibleStudioFormats(admin).map((f) => f.id);
+    expect(ids(false)).not.toContain('ki-schnitt');
+    expect(ids(true)).toContain('ki-schnitt');
   });
 
   it('starts only canvas formats the contract knows, and never print', () => {

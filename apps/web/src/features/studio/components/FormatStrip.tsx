@@ -1,6 +1,7 @@
 import { type JSX } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
+import { useCanSeeAdminTools } from '../../../config/adminToolsGate';
 import { useBoardsTyped } from '../../../hooks/useBoardsTyped';
 import { useAuthStore } from '../../../stores/authStore';
 import { studioFormatHref, visibleStudioFormats, type StudioFormat } from '../studioFormats';
@@ -46,6 +47,7 @@ function TileBody({
 export function FormatStrip(): JSX.Element {
   const navigate = useNavigate();
   const locale = useAuthStore((state) => state.locale) === 'de-AT' ? 'de-AT' : 'de-DE';
+  const canSeeAdminTools = useCanSeeAdminTools();
   const { createBoard } = useBoardsTyped({ enabled: false });
 
   const createWhiteboard = () =>
@@ -56,8 +58,8 @@ export function FormatStrip(): JSX.Element {
 
   return (
     <nav aria-label="Neu erstellen">
-      <ul className="mx-auto my-0 flex w-fit max-w-full list-none gap-3 overflow-x-auto p-1">
-        {visibleStudioFormats().map((format) => {
+      <ul className="mx-auto my-0 flex w-fit max-w-full list-none gap-3 overflow-x-auto p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {visibleStudioFormats(canSeeAdminTools).map((format) => {
           const href = studioFormatHref(format);
           return (
             <li key={format.id} className="flex">
