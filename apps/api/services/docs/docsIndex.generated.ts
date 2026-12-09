@@ -501,7 +501,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Bekannte Barrieren",
     "anchor": "#bekannte-barrieren",
     "category": "Basics",
-    "text": "Seiten außerhalb unserer automatischen Prüfung können einzelne Farbpaare unter dem geforderten Kontrast haben und ihren Hauptbereich nicht so kennzeichnen, dass ein Screenreader direkt dorthin springen kann. Diagramme außer Liniendiagrammen und Vergleichsansichten sind nicht darauf durchgesehen, ob sie Bedeutung allein über Farbe tragen. Canvas-Fläche, Alternativtext je Seite, Freihand-Zeichnen, Video Editor, Mobil-App bei größter Schrift, einige Exporte: siehe die Abschnitte oben."
+    "text": "Seiten außerhalb unserer automatischen Prüfung können einzelne Farbpaare unter dem geforderten Kontrast haben und ihren Hauptbereich nicht so kennzeichnen, dass ein Screenreader direkt dorthin springen kann. Diagramme in der Mobil-App, im Canvas-Editor und in dessen Exporten sind nicht darauf durchgesehen, ob sie Bedeutung allein über Farbe tragen. Im Web gilt das für die Diagramme in Chat, Tabellen und Parteitage-Auswertung als geprüft; der Anteilsbalken in der Nachhaltigkeitsansicht unterscheidet seine Abschnitte nur über Farbe, die Anteile stehen im Text daneben. Canvas-Fläche, Alternativtext je Seite, Freihand-Zeichnen, Video Editor, Mobil-App bei größter Schrift, einige Exporte: siehe die Abschnitte oben."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -517,7 +517,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Chat",
     "anchor": "#chat",
     "category": "Basics",
-    "text": "Ein Screenreader erfährt, wann eine Antwort beginnt, woran sie arbeitet und wann sie fertig ist, und welche Dateien angehängt wurden. Quellen in Antworten zeigen ihre Vorschau auch, wenn du sie per Tab ansteuerst; Escape schließt sie. „+2 weitere“ (oder wie viele es sind) öffnet die übrigen Quellen mit Enter, und der Fokus springt in die Liste. Tabellen in Antworten haben Spaltenköpfe, die bei jeder Zelle mitgelesen werden. Breite Tabellen lassen sich per Tastatur seitlich scrollen. Diagramme bieten ihre Werte zusätzlich als Tabelle an („Daten als Tabelle“). In Liniendiagrammen hat jede Reihe ein eigenes Strichmuster, auch in der Legende. Für Sharepics und Karussells erstellt „Alt-Text vorschlagen“ einen Alternativtext, im Karussell für jede Folie einzeln. Du prüfst und änderst ihn, „Übernehmen“ speichert ihn, und du kannst ihn zum Posten kopieren. Hat das Sharepic (oder die Folie) ein Hintergrundfoto, wird der Text auch dessen Bildbeschreibung im Editor und damit im PDF. Das gilt nur für das Bild, zu dem du den Text übernommen hast: Gibt es inzwischen eine neuere Version (etwa nach einer Änderung im Chat) oder ein anderes Foto, bleibt der Text nur im Chat."
+    "text": "Ein Screenreader erfährt, wann eine Antwort beginnt, woran sie arbeitet und wann sie fertig ist, und welche Dateien angehängt wurden. Quellen in Antworten zeigen ihre Vorschau auch, wenn du sie per Tab ansteuerst; Escape schließt sie. „+2 weitere“ (oder wie viele es sind) öffnet die übrigen Quellen mit Enter, und der Fokus springt in die Liste. Tabellen in Antworten haben Spaltenköpfe, die bei jeder Zelle mitgelesen werden. Breite Tabellen lassen sich per Tastatur seitlich scrollen. Diagramme bieten ihre Werte zusätzlich als Tabelle an („Daten als Tabelle“). Reihen unterscheiden sich nicht nur durch die Farbe: Linien und Flächen haben ein eigenes Strichmuster, Balken ein eigenes Füllmuster (beides auch in der Legende), Kuchenstücke tragen ihren Namen direkt. Für Sharepics und Karussells erstellt „Alt-Text vorschlagen“ einen Alternativtext, im Karussell für jede Folie einzeln. Du prüfst und änderst ihn, „Übernehmen“ speichert ihn, und du kannst ihn zum Posten kopieren. Hat das Sharepic (oder die Folie) ein Hintergrundfoto, wird der Text auch dessen Bildbeschreibung im Editor und damit im PDF."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -525,7 +525,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Chat",
     "anchor": "#chat",
     "category": "Basics",
-    "text": "Widgets fremder Konnektoren zeigt der Chat in einem abgeschotteten Rahmen. Ihre Barrierefreiheit können wir nicht prüfen. Auf der Startseite eines Notebooks öffnet eine Frage an die KI die Antwort in einem neuen Tab, damit die Treffer stehen bleiben. Das steht unter dem Eingabefeld und wird mit Feld und Senden-Knopf angesagt."
+    "text": "Das gilt nur für das Bild, zu dem du den Text übernommen hast: Gibt es inzwischen eine neuere Version (etwa nach einer Änderung im Chat) oder ein anderes Foto, bleibt der Text nur im Chat. Widgets fremder Konnektoren zeigt der Chat in einem abgeschotteten Rahmen. Ihre Barrierefreiheit können wir nicht prüfen. Auf der Startseite eines Notebooks öffnet eine Frage an die KI die Antwort in einem neuen Tab, damit die Treffer stehen bleiben. Das steht unter dem Eingabefeld und wird mit Feld und Senden-Knopf angesagt."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -589,7 +589,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Exporte",
     "anchor": "#exporte",
     "category": "Basics",
-    "text": "| Gegen den Standard PDF/UA geprüft haben wir nur PDFs aus dem Canvas-Editor: ein einseitiges und ein dreiseitiges Sharepic bestehen die Prüfung mit veraPDF (PDF/UA-1) ohne Fehler, auch mit Bildbeschreibung und mit Text, der ohne Schrift als Bild eingebettet wurde. Nicht geprüft sind Folien, Druck-PDFs und PDFs mit den Hausschriften, und keiner der anderen Exporte. Brauchst du für einen Text ein zugängliches PDF, ist der Export aus dem Dokument-Editor der beste Weg."
+    "text": "| Gegen den Standard PDF/UA prüfen wir PDFs automatisch mit veraPDF (PDF/UA-1), bei jeder Änderung an den Exportwegen: die PDFs aus Dokumenten, Formularen und Briefen (Beispiele mit Überschriften, Listen, Tabellen, Links und Sonderzeichen, in Deutschland und Österreich) sowie Sharepics, Folien und Druck-PDFs aus dem Canvas-Editor. Alle bestehen ohne Fehler. Das sind erzeugte Beispiel-PDFs, keine echten Nutzerdokumente; der Canvas-Export ist dabei mit der Schrift PT Sans geprüft, die Hausschriften sind es nur beim Dokument-Export, und nur, wenn der Zugang zu ihnen im Prüflauf verfügbar war. Nicht geprüft sind die anderen Exporte. Brauchst du für einen Text ein zugängliches PDF, ist der Export aus dem Dokument-Editor der beste Weg."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -613,7 +613,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Mobil-App",
     "anchor": "#mobil-app",
     "category": "Basics",
-    "text": "Alle Bedienelemente haben vorlesbare Namen. Symbole werden nicht als Sonderzeichen mitgelesen. Im Profilmenü und in den unteren Blättern (zum Beispiel Einstellungen und Anhänge) ist jeder Eintrag einzeln erreichbar. Der Profilknopf sagt die Zahl ungelesener Benachrichtigungen an. Bis etwa 200 % Systemschrift bricht keine Überschrift, Begrüßung oder Kachel mitten im Wort um. Bei der größten Systemschrift (etwa 310 %) bleiben Eingabefeld und Reiter vollständig, einzelne lange Wörter wie „Landesverbände“ brechen aber noch um. Tastflächen sind mindestens 44 × 44 Punkt groß. Texte, Links und Platzhalter erreichen in hellem und dunklem Modus die geforderten Kontraste. Noch nicht geprüft: wie VoiceOver und TalkBack auf einem echten Gerät vorlesen und in welcher Reihenfolge man durchwischt. Einige Überschriften stehen doppelt im Bedienbaum; ob VoiceOver sie doppelt vorliest, wissen wir nicht."
+    "text": "Alle Bedienelemente haben vorlesbare Namen. Symbole werden nicht als Sonderzeichen mitgelesen. Im Profilmenü und in den unteren Blättern (zum Beispiel Einstellungen und Anhänge) ist jeder Eintrag einzeln erreichbar. Der Profilknopf sagt die Zahl ungelesener Benachrichtigungen an. Bis etwa 200 % Systemschrift bricht keine Überschrift, Begrüßung oder Kachel mitten im Wort um. Bei der größten Systemschrift (etwa 310 %) bleiben Eingabefeld und Reiter vollständig, einzelne lange Wörter wie „Landesverbände“ brachen aber noch um. Überschriften im Marktplatz, auf der Startseite und in den Detailseiten verkleinern sich jetzt, wenn ein Wort nicht in die Zeile passt, statt mitten im Wort zu brechen (unter Android mit Silbentrennung); die Schrift wächst dabei weiter mit der Systemeinstellung mit. Das ist per Test abgesichert, aber noch nicht im Simulator nachgemessen. Tastflächen sind mindestens 44 × 44 Punkt groß. Texte, Links und Platzhalter erreichen in hellem und dunklem Modus die geforderten Kontraste. Noch nicht geprüft: wie VoiceOver und TalkBack auf einem echten Gerät vorlesen und in welcher Reihenfolge man durchwischt."
+  },
+  {
+    "url": "/docs/basics/barrierefreiheit",
+    "pageTitle": "Barrierefreiheit",
+    "heading": "Mobil-App",
+    "anchor": "#mobil-app",
+    "category": "Basics",
+    "text": "Einige Überschriften stehen doppelt im Bedienbaum; ob VoiceOver sie doppelt vorliest, wissen wir nicht."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -709,7 +717,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie wir geprüft haben",
     "anchor": "#wie-wir-geprüft-haben",
     "category": "Basics",
-    "text": "Es ist eine Selbstbewertung; ein Test durch eine unabhängige Prüfstelle (BITV-Test) hat nicht stattgefunden. Geprüft haben wir: Automatisch bei jeder Änderung (mit axe, gegen die gebaute Fassung, wie sie ausgeliefert wird): rund 30 Seiten der Web-Oberfläche und wichtige Zustände wie offene Menüs, Dialoge, Formularfehler, Uploads, der Chat während einer Antwort, alle Bereiche der Einstellungen und die Editoren mit Inhalt. Jeweils in hellem und dunklem Modus, bei 320 Pixel Breite, 200 % Zoom und vergrößerten Text- und Zeilenabständen. Tastatur-Durchläufe im Browser für den Canvas-Editor und das Erreichen fokussierter Elemente. Automatische Tests für Ansagen, Fokusführung und Bedienelemente der Editoren. Die Mobil-App im iOS-Simulator: was VoiceOver vorlesen würde, und die Darstellung bei etwa 200 % und 310 % Systemschrift. Kandidat:innen-Seiten und diese Dokumentation vollständig mit axe. Exporte aus dem Canvas-Editor: automatische Tests prüfen die Tags der PDFs und die Bildbeschreibungen der PowerPoint-Dateien; einzelne Sharepic-PDFs haben wir mit veraPDF geprüft, eine PowerPoint-Datei in PowerPoint für Mac geöffnet. Mit einem Screenreader haben wir die Exporte nicht gelesen."
+    "text": "Es ist eine Selbstbewertung; ein Test durch eine unabhängige Prüfstelle (BITV-Test) hat nicht stattgefunden. Geprüft haben wir: Automatisch bei jeder Änderung (mit axe, gegen die gebaute Fassung, wie sie ausgeliefert wird): rund 30 Seiten der Web-Oberfläche und wichtige Zustände wie offene Menüs, Dialoge, Formularfehler, Uploads, der Chat während einer Antwort, alle Bereiche der Einstellungen und die Editoren mit Inhalt. Jeweils in hellem und dunklem Modus, bei 320 Pixel Breite, 200 % Zoom und vergrößerten Text- und Zeilenabständen. Tastatur-Durchläufe im Browser für den Canvas-Editor und das Erreichen fokussierter Elemente. Automatische Tests für Ansagen, Fokusführung und Bedienelemente der Editoren. Die Mobil-App im iOS-Simulator: was VoiceOver vorlesen würde, und die Darstellung bei etwa 200 % und 310 % Systemschrift. Kandidat:innen-Seiten und diese Dokumentation vollständig mit axe. Exporte aus dem Canvas-Editor: automatische Tests prüfen die Tags der PDFs und die Bildbeschreibungen der PowerPoint-Dateien; Beispiel-PDFs prüfen wir in der CI mit veraPDF, eine PowerPoint-Datei in PowerPoint für Mac geöffnet. Mit einem Screenreader haben wir die Exporte nicht gelesen."
   },
   {
     "url": "/docs/basics/barrierefreiheit",

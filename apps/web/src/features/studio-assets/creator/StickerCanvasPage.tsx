@@ -15,7 +15,6 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '../../../stores/authStore';
 import { WebCanvasEditorProvider } from '../../image-studio/WebCanvasEditorProvider';
 import { profilbildAssetHref } from '../../studio-tools/utils/galleryAsset';
-import { ExportCanvasVorlageButton } from '../../vorlagen/components/ExportCanvasVorlageButton';
 
 import { SwatchPicker, SwitchRow, useObjectUrl, type StickerDraft } from './creatorParts';
 import { StickerDoneCard } from './StickerDoneCard';
@@ -127,11 +126,6 @@ const StickerCanvasPage = (): JSX.Element => {
           chromeCenter={<span className="text-sm font-semibold text-white">Sticker gestalten</span>}
           chromeRight={
             <div className="flex items-center gap-2">
-              <ExportCanvasVorlageButton
-                exportApi={exportApi}
-                formatId="profile-square"
-                transparent
-              />
               <Button
                 type="button"
                 size="sm"
