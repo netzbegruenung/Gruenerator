@@ -501,7 +501,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Bekannte Barrieren",
     "anchor": "#bekannte-barrieren",
     "category": "Basics",
-    "text": "Seiten außerhalb unserer automatischen Prüfung können einzelne Farbpaare unter dem geforderten Kontrast haben und ihren Hauptbereich nicht so kennzeichnen, dass ein Screenreader direkt dorthin springen kann. Diagramme außer Liniendiagrammen und Vergleichsansichten sind nicht darauf durchgesehen, ob sie Bedeutung allein über Farbe tragen. Canvas-Fläche, Alternativtext je Seite, Freihand-Zeichnen, Video Editor, Mobil-App bei größter Schrift, einige Exporte: siehe die Abschnitte oben."
+    "text": "Seiten außerhalb unserer automatischen Prüfung können einzelne Farbpaare unter dem geforderten Kontrast haben und ihren Hauptbereich nicht so kennzeichnen, dass ein Screenreader direkt dorthin springen kann. Diagramme in der Mobil-App, im Canvas-Editor und in dessen Exporten sind nicht darauf durchgesehen, ob sie Bedeutung allein über Farbe tragen. Im Web gilt das für die Diagramme in Chat, Tabellen und Parteitage-Auswertung als geprüft; der Anteilsbalken in der Nachhaltigkeitsansicht unterscheidet seine Abschnitte nur über Farbe, die Anteile stehen im Text daneben. Canvas-Fläche, Alternativtext je Seite, Freihand-Zeichnen, Video Editor, Mobil-App bei größter Schrift, einige Exporte: siehe die Abschnitte oben."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -517,7 +517,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Chat",
     "anchor": "#chat",
     "category": "Basics",
-    "text": "Ein Screenreader erfährt, wann eine Antwort beginnt, woran sie arbeitet und wann sie fertig ist, und welche Dateien angehängt wurden. Quellen in Antworten zeigen ihre Vorschau auch, wenn du sie per Tab ansteuerst; Escape schließt sie. „+2 weitere“ (oder wie viele es sind) öffnet die übrigen Quellen mit Enter, und der Fokus springt in die Liste. Tabellen in Antworten haben Spaltenköpfe, die bei jeder Zelle mitgelesen werden. Breite Tabellen lassen sich per Tastatur seitlich scrollen. Diagramme bieten ihre Werte zusätzlich als Tabelle an („Daten als Tabelle“). In Liniendiagrammen hat jede Reihe ein eigenes Strichmuster, auch in der Legende. Für Sharepics und Karussells erstellt „Alt-Text vorschlagen“ einen Alternativtext, im Karussell für jede Folie einzeln. Du prüfst und änderst ihn, „Übernehmen“ speichert ihn, und du kannst ihn zum Posten kopieren. Hat das Sharepic (oder die Folie) ein Hintergrundfoto, wird der Text auch dessen Bildbeschreibung im Editor und damit im PDF. Das gilt nur für das Bild, zu dem du den Text übernommen hast: Gibt es inzwischen eine neuere Version (etwa nach einer Änderung im Chat) oder ein anderes Foto, bleibt der Text nur im Chat."
+    "text": "Ein Screenreader erfährt, wann eine Antwort beginnt, woran sie arbeitet und wann sie fertig ist, und welche Dateien angehängt wurden. Quellen in Antworten zeigen ihre Vorschau auch, wenn du sie per Tab ansteuerst; Escape schließt sie. „+2 weitere“ (oder wie viele es sind) öffnet die übrigen Quellen mit Enter, und der Fokus springt in die Liste. Tabellen in Antworten haben Spaltenköpfe, die bei jeder Zelle mitgelesen werden. Breite Tabellen lassen sich per Tastatur seitlich scrollen. Diagramme bieten ihre Werte zusätzlich als Tabelle an („Daten als Tabelle“). Reihen unterscheiden sich nicht nur durch die Farbe: Linien und Flächen haben ein eigenes Strichmuster, Balken ein eigenes Füllmuster (beides auch in der Legende), Kuchenstücke tragen ihren Namen direkt. Für Sharepics und Karussells erstellt „Alt-Text vorschlagen“ einen Alternativtext, im Karussell für jede Folie einzeln. Du prüfst und änderst ihn, „Übernehmen“ speichert ihn, und du kannst ihn zum Posten kopieren. Hat das Sharepic (oder die Folie) ein Hintergrundfoto, wird der Text auch dessen Bildbeschreibung im Editor und damit im PDF."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -525,7 +525,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Chat",
     "anchor": "#chat",
     "category": "Basics",
-    "text": "Widgets fremder Konnektoren zeigt der Chat in einem abgeschotteten Rahmen. Ihre Barrierefreiheit können wir nicht prüfen. Auf der Startseite eines Notebooks öffnet eine Frage an die KI die Antwort in einem neuen Tab, damit die Treffer stehen bleiben. Das steht unter dem Eingabefeld und wird mit Feld und Senden-Knopf angesagt."
+    "text": "Das gilt nur für das Bild, zu dem du den Text übernommen hast: Gibt es inzwischen eine neuere Version (etwa nach einer Änderung im Chat) oder ein anderes Foto, bleibt der Text nur im Chat. Widgets fremder Konnektoren zeigt der Chat in einem abgeschotteten Rahmen. Ihre Barrierefreiheit können wir nicht prüfen. Auf der Startseite eines Notebooks öffnet eine Frage an die KI die Antwort in einem neuen Tab, damit die Treffer stehen bleiben. Das steht unter dem Eingabefeld und wird mit Feld und Senden-Knopf angesagt."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
