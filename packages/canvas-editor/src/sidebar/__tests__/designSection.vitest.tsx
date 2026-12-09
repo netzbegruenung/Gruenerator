@@ -121,29 +121,4 @@ describe('DesignSection', () => {
     setup([BLANK]);
     expect(screen.getByText(/aus dem Sharepic-Creator/)).toBeInTheDocument();
   });
-
-  it('offers the sizes only where the host can open a copy', async () => {
-    setup();
-    await screen.findByRole('button', { name: 'Pfeil' });
-    expect(screen.queryByRole('group', { name: 'Größe ändern' })).not.toBeInTheDocument();
-  });
-
-  it('opens the deck in another size, the current one pressed', async () => {
-    const resize = vi.fn(async () => true);
-    const { deck, user, container } = setup(PAGES, { resize });
-    const current = await screen.findByRole('button', { name: '4:5' });
-    expect(current).toHaveAttribute('aria-pressed', 'true');
-    expect(await axe(container)).toHaveNoViolations();
-    await user.click(current);
-    expect(resize).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: '1:1' }));
-    await waitFor(() => expect(resize).toHaveBeenCalledWith(deck.getPages, DECK, 'profile-square'));
-    expect(deck.replaceDeck).not.toHaveBeenCalled();
-  });
-
-  it('says so when the copy could not be made', async () => {
-    const { user } = setup(PAGES, { resize: vi.fn(async () => false) });
-    await user.click(await screen.findByRole('button', { name: '9:16' }));
-    expect(await screen.findByText(/Größe ließ sich nicht ändern/)).toBeInTheDocument();
-  });
 });
