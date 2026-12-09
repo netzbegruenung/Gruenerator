@@ -2,9 +2,14 @@ import { type ConventionArea } from '@gruenerator/contracts';
 import {
   type ChartConfig,
   ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  seriesFill,
+  seriesPatternDefs,
   ChartTooltip,
   ChartTooltipContent,
 } from '@gruenerator/ui/chart';
+import { useId } from 'react';
 import { Bar, BarChart, XAxis, YAxis } from 'recharts';
 
 import { AREA_COLOR, AREA_LABEL, CARD } from './shared';
@@ -30,6 +35,7 @@ export function ListStrip({
   blocks: Block[];
   onArea: (area: ConventionArea) => void;
 }) {
+  const uid = `chart-${useId().replace(/:/g, '')}`;
   if (blocks.length === 0) return null;
   const summary = blocks
     .map(
@@ -43,6 +49,7 @@ export function ListStrip({
         Gewählte Listenplätze nach Herkunft
       </figcaption>
       <ChartContainer
+        id={uid.slice(6)}
         config={config}
         className="aspect-auto h-48 w-full"
         role="img"
@@ -52,14 +59,16 @@ export function ListStrip({
           <XAxis dataKey="block" tickLine={false} axisLine={false} />
           <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={28} />
           <ChartTooltip content={<ChartTooltipContent />} />
-          {(Object.keys(KEY_AREA) as (keyof typeof KEY_AREA)[]).map((key) => (
+          <ChartLegend content={<ChartLegendContent />} />
+          {seriesPatternDefs(uid, Object.keys(KEY_AREA))}
+          {(Object.keys(KEY_AREA) as (keyof typeof KEY_AREA)[]).map((key, i) => (
             <Bar
               key={key}
               dataKey={key}
               stackId="a"
-              stroke="var(--pt-bg)"
+              stroke={`var(--color-${key})`}
               strokeWidth={1}
-              fill={`var(--color-${key})`}
+              fill={seriesFill(uid, i, key)}
               cursor="pointer"
               onClick={() => onArea(KEY_AREA[key])}
             />

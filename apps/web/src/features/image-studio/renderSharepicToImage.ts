@@ -136,7 +136,7 @@ const CAPTURE_WAIT_MS: Record<RenderQuality, number> = {
 };
 
 interface CanvasHandle {
-  toDataURL: (options?: { pixelRatio?: number }) => string | undefined;
+  toDataURL: (options?: { pixelRatio?: number; includeBackground?: boolean }) => string | undefined;
   imagesSettled?: () => boolean;
 }
 
@@ -153,7 +153,8 @@ function runRender(
   canvasType: string,
   initialProps: Record<string, unknown>,
   quality: RenderQuality,
-  formatId: string | null
+  formatId: string | null,
+  transparent: boolean
 ): Promise<string | null> {
   const pixelRatio = PIXEL_RATIO[quality];
   const prepare = async () => {
@@ -264,7 +265,9 @@ function runRender(
         if (!deadline && canvasRef.imagesSettled?.() === false) return;
 
         try {
-          const dataUrl = canvasRef.toDataURL({ pixelRatio });
+          const dataUrl = canvasRef.toDataURL(
+            transparent ? { pixelRatio, includeBackground: false } : { pixelRatio }
+          );
           if (dataUrl && dataUrl.length > 100) finish(dataUrl);
           else if (deadline) finish(null);
         } catch {
@@ -287,10 +290,11 @@ function keyFor(
   canvasType: string,
   initialProps: Record<string, unknown>,
   quality: string,
-  formatId: string | null
+  formatId: string | null,
+  transparent: boolean
 ): string {
   try {
-    return `${quality}:${formatId}:${canvasType}:${JSON.stringify(initialProps)}`;
+    return `${quality}:${formatId}:${transparent}:${canvasType}:${JSON.stringify(initialProps)}`;
   } catch {
     // Circular or otherwise unserialisable props: use a key that can never
     // match, so the render still happens — it just does not dedupe.
@@ -361,15 +365,21 @@ function storedSize(state: Record<string, unknown>): string | null {
 export function renderSharepicToImage(
   canvasType: string,
   initialProps: Record<string, unknown>,
-  options?: { quality?: RenderQuality; formatId?: string }
+  options?: {
+    quality?: RenderQuality;
+    formatId?: string;
+    /** Without the page background, e.g. the preview of a sticker Vorlage. */
+    transparent?: boolean;
+  }
 ): Promise<string | null> {
   const quality = options?.quality ?? 'full';
+  const transparent = options?.transparent ?? false;
   if ('creatorSpec' in initialProps) {
     const creator = parseSharepicChatProps(initialProps);
     return creator ? renderCreatorSlide(creator, quality) : Promise.resolve(null);
   }
   const formatId = options?.formatId ?? storedSize(initialProps);
-  return queue.run(keyFor(canvasType, initialProps, quality, formatId), () =>
-    runRender(canvasType, initialProps, quality, formatId)
+  return queue.run(keyFor(canvasType, initialProps, quality, formatId, transparent), () =>
+    runRender(canvasType, initialProps, quality, formatId, transparent)
   );
 }

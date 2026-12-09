@@ -51,6 +51,7 @@ import {
 import { SearchField } from '../agentura/SearchField';
 import { Button } from '../common/Button';
 import { SkeletonRows } from '../common/Skeleton';
+import { wholeWords } from '../common/wholeWords';
 import { useShareToken } from '../studio-assets/useShareToken';
 
 import { marketplaceCardProps } from './kindViews';
@@ -310,7 +311,11 @@ export function MarketplaceBrowser({
     <View style={styles.root}>
       <View style={styles.header}>
         {title ? (
-          <Text style={[styles.title, { color: theme.text }]} accessibilityRole="header">
+          <Text
+            style={[styles.title, { color: theme.text }]}
+            accessibilityRole="header"
+            {...wholeWords(title)}
+          >
             {title}
           </Text>
         ) : null}

@@ -201,3 +201,29 @@ describe('safeFetch — DNS rebinding', () => {
     }
   });
 });
+
+describe('safeFetch — response type', () => {
+  // The MCP SDK parses OAuth errors with `input instanceof Response`. undici's
+  // own Response class fails that test, and the SDK then read the body as the
+  // string "[object Response]" — every provider error came out as garbage.
+  it('returns a global Response with status, body and url intact', async () => {
+    const server = createServer((_req, res) => {
+      res.statusCode = 400;
+      res.setHeader('content-type', 'application/json');
+      res.end('{"error":"invalid_redirect_uri"}');
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+
+    try {
+      const url = `http://127.0.0.1:${port}/register`;
+      const response = await safeFetch(url, {}, { allowPrivateIPs: true });
+      expect(response).toBeInstanceOf(Response);
+      expect(response.status).toBe(400);
+      expect(response.url).toBe(url);
+      await expect(response.json()).resolves.toEqual({ error: 'invalid_redirect_uri' });
+    } finally {
+      server.close();
+    }
+  });
+});
