@@ -103,6 +103,7 @@ export const SERVER_FORMATS: Readonly<Record<string, CanvasFormatLite>> = {
     300,
     'last-page'
   ),
+  'print-a5-hoch': print('print-a5-hoch', 1426, 2000, { w: 148, h: 210 }, 4, 1),
 };
 
 export function getServerFormat(id: string): CanvasFormatLite | null {
