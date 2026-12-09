@@ -1,4 +1,3 @@
-import { useAgentStore } from '@gruenerator/chat/stores';
 import {
   type CanvasContentItem,
   type MediathekItem,
@@ -107,8 +106,7 @@ function serve(
     http.get(`${API}/content/mediathek`, ({ request }) => {
       const params = new URL(request.url).searchParams;
       const typ = params.get('typ');
-      // „Weiter bearbeiten" asks on its own; the tests below follow the library's queries.
-      if (typ !== 'design') listQueries.push(params);
+      listQueries.push(params);
       const search = params.get('search')?.toLowerCase();
       const format = params.get('format');
       const data = items.filter(
@@ -183,7 +181,7 @@ function serve(
   );
 }
 
-/** The section „Deine Inhalte": a design also stands in „Weiter bearbeiten". */
+/** The section „Deine Inhalte". */
 const library = async () =>
   within(
     (await screen.findByRole('heading', { level: 2, name: 'Deine Inhalte' })).closest('section')!
@@ -230,7 +228,7 @@ describe('StudioPage', () => {
       screen.getByRole('heading', { level: 1, name: 'Was gestaltest du heute?' })
     ).toBeInTheDocument();
     const tiles = within(screen.getByRole('navigation', { name: 'Neu erstellen' }));
-    expect(tiles.getByRole('link', { name: /^Sharepic\s*4:5/ })).toHaveAttribute(
+    expect(tiles.getByRole('link', { name: 'Instagram-Beitrag' })).toHaveAttribute(
       'href',
       '/studio/sharepic/neu?format=post-portrait'
     );
@@ -257,40 +255,7 @@ describe('StudioPage', () => {
     expect(await screen.findByRole('button', { name: 'Bild a' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Rede' })).toBeInTheDocument();
     expect(screen.getByText(/^Video · /)).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Weiter bearbeiten' })).toBeNull();
     expect(await axe(container)).toHaveNoViolations();
-  });
-
-  it('hands a description to the chat composer', async () => {
-    serve();
-    const user = userEvent.setup();
-    useAgentStore.getState().setPendingDraft(null);
-    renderPage();
-
-    const send = screen.getByRole('button', { name: /Im Chat erstellen/ });
-    expect(send).toBeDisabled();
-    await user.type(
-      screen.getByRole('textbox', { name: 'Beschreibe, was du gestalten willst' }),
-      'Sharepic zum Infostand{Enter}'
-    );
-
-    expect(await screen.findByText('Chat')).toBeInTheDocument();
-    expect(useAgentStore.getState().pendingDraft).toBe('Sharepic zum Infostand');
-  });
-
-  it('offers the last designs to continue with', async () => {
-    serve([mediaItem('a'), canvas('c1', 'Infostand')]);
-    const user = userEvent.setup();
-    renderPage();
-
-    const row = within(
-      (await screen.findByRole('heading', { level: 2, name: 'Weiter bearbeiten' })).closest(
-        'section'
-      )!
-    );
-    expect(row.queryByRole('button', { name: 'Bild a' })).toBeNull();
-    await user.click(row.getByRole('button', { name: 'Infostand' }));
-    expect(await screen.findByText('Canvas-Editor')).toBeInTheDocument();
   });
 
   it('creates a whiteboard from its tile and opens it', async () => {
@@ -340,7 +305,6 @@ describe('StudioPage', () => {
     renderPage();
     await screen.findByRole('button', { name: 'Bild a' });
 
-    await user.click(screen.getByRole('radio', { name: 'Suchen' }));
     await user.type(screen.getByRole('searchbox', { name: 'Studio durchsuchen' }), 'rede');
 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Bild a' })).toBeNull());
@@ -467,7 +431,7 @@ describe('StudioPage', () => {
     expect(list.queryByRole('button', { name: 'Bild a' })).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Format' }));
-    await user.click(await screen.findByRole('menuitemradio', { name: 'Story · 9:16' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Instagram-Story · 9:16' }));
 
     expect(screen.getByLabelText('Adresse')).toHaveTextContent('format=story-portrait');
     await waitFor(() => expect(list.queryByRole('button', { name: 'Rundbrief' })).toBeNull());

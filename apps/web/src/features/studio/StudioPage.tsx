@@ -12,7 +12,8 @@ import {
   useGridSize,
 } from '../../components/common/Gallery/parts';
 import LoginRequired from '../../components/common/LoginRequired/LoginRequired';
-import { PageHero, PageShell } from '../../components/common/PageHero';
+import PageContainer from '../../components/common/PageContainer';
+import { PageShell } from '../../components/common/PageHero';
 import { ShareMediaModal } from '../../components/common/ShareMediaModal';
 import { getIcon } from '../../config/icons';
 import { useOptimizedAuth } from '../../hooks/useAuth';
@@ -30,9 +31,8 @@ import { useUploadQueue } from '../media-library/hooks/useUploadQueue';
 import { mediaTitle } from '../media-library/mediaFormat';
 import { RenameDialog } from '../studio-assets/StudioAssetDialogs';
 import { useTrashUndoToast } from '../trash/trashUndoToast';
-import { PopularVorlagenRow } from '../vorlagen/components/PopularVorlagenRow';
+import { WorkplaceHero } from '../workplace/components/WorkplaceHero';
 
-import { ContinueRow } from './components/ContinueRow';
 import { FormatStrip } from './components/FormatStrip';
 import { StudioHero } from './components/StudioHero';
 
@@ -192,36 +192,11 @@ function Studio(): JSX.Element {
   const canExpand = collapsed && (entries.length > shown.length || hasMore);
 
   return (
-    <PageShell wide>
-      <div className="relative flex flex-col gap-lg pt-lg" {...dropProps}>
-        <StudioHero
-          search={filters.searchInput}
-          onSearch={filters.setSearchInput}
-          toolbar={
-            <Button asChild variant="ghost" size="icon" className="touch-target">
-              <Link
-                to="/studio/sticker"
-                aria-label="Sticker & Hintergründe"
-                title="Sticker & Hintergründe"
-              >
-                <StickerIcon aria-hidden className="size-[18px]" />
-              </Link>
-            </Button>
-          }
-        />
+    <PageContainer noPadTop className="max-w-none">
+      <div className="relative flex flex-col gap-lg" {...dropProps}>
+        <StudioHero search={filters.searchInput} onSearch={filters.setSearchInput} />
 
         <FormatStrip />
-
-        {!filters.search && (
-          <ContinueRow
-            onOpen={handleOpenLinked}
-            onDelete={handleDeleteLinked}
-            onDuplicate={handleDuplicate}
-            onRename={setRenaming}
-          />
-        )}
-
-        <PopularVorlagenRow />
 
         <SubscribedCollectionSection show="assets" />
 
@@ -232,7 +207,22 @@ function Studio(): JSX.Element {
             <h2 id="studio-inhalte" className="text-xl font-semibold text-foreground-heading">
               Deine Inhalte
             </h2>
-            <MediaToolbar filters={filters} gridSize={gridSize} onToggleGridSize={toggleGridSize} />
+            <div className="flex items-center gap-1 text-grey-500">
+              <MediaToolbar
+                filters={filters}
+                gridSize={gridSize}
+                onToggleGridSize={toggleGridSize}
+              />
+              <Button asChild variant="ghost" size="icon" className="touch-target">
+                <Link
+                  to="/studio/sticker"
+                  aria-label="Sticker & Hintergründe"
+                  title="Sticker & Hintergründe"
+                >
+                  <StickerIcon aria-hidden className="size-[18px]" />
+                </Link>
+              </Button>
+            </div>
           </div>
 
           {error ? (
@@ -367,7 +357,7 @@ function Studio(): JSX.Element {
           }}
         />
       )}
-    </PageShell>
+    </PageContainer>
   );
 }
 
@@ -376,12 +366,12 @@ const StudioPage = (): JSX.Element => {
 
   if (loading) {
     return (
-      <PageShell wide>
-        <PageHero title="Was gestaltest du heute?" />
+      <PageContainer noPadTop className="max-w-none">
+        <WorkplaceHero title="Was gestaltest du heute?" />
         <GalleryGrid size="small">
           <GallerySkeleton className="aspect-[4/5]" />
         </GalleryGrid>
-      </PageShell>
+      </PageContainer>
     );
   }
 
