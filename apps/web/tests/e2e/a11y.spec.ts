@@ -122,10 +122,10 @@ function wcagAxe(page: Page): AxeBuilder {
 }
 
 /**
- * Die Kernseiten: die Liste, die bis 12/2026 die ganze Lane war. Sie laufen
- * zusätzlich durch Struktur, Umbruch und Zoom (je Route drei weitere
- * Seitenaufrufe). Die WCAG-Prüfung selbst misst jede Route aus `GEMESSEN`
- * (`a11yRoutes.ts`), und welche Route warum fehlt, steht dort in `AUSGENOMMEN`.
+ * Struktur, Umbruch und Zoom laufen seit 12/2026 über dieselben Routen wie die
+ * WCAG-Prüfung: jede aus `GEMESSEN` (`a11yRoutes.ts`), und welche Route warum
+ * fehlt, steht dort in `AUSGENOMMEN`. Bis dahin waren es nur die 29 Kernseiten —
+ * der Rest der Lane hatte keinen Umbruch-Beleg (WCAG 1.4.10/1.4.12/1.4.4).
  *
  * **Jede Route muss die Seite sein, die sie behauptet.** Von den ersten
  * zwanzig Einträgen waren SIEBEN Weiterleitungen — die Lane maß in Wahrheit
@@ -135,7 +135,7 @@ function wcagAxe(page: Page): AxeBuilder {
  * Dagegen steht der Weiterleitungs-Riegel in `gotoAuthenticated()`, und
  * Weiterleitungen prüft der Block `Barrierefreiheit: Weiterleitungen` getrennt.
  */
-const ROUTES = GEMESSEN.filter((r) => r.kern).map((r) => r.url);
+const ROUTES = GEMESSEN;
 
 /** Adressen, für die der Bypass-Nutzer Instanz-Admin ist (adminToolsGate, RequireAdmin, sitesGate). */
 const ADMIN_ADRESSEN = new Set(GEMESSEN.filter((r) => r.admin).map((r) => r.url));
@@ -770,9 +770,10 @@ test.describe('Barrierefreiheit: Seitenstruktur', () => {
   });
   test.use({ colorScheme: 'light' });
 
-  for (const route of ROUTES) {
+  for (const { url: route, inhalt } of ROUTES) {
     test(`${route} hat genau ein main und eindeutige Landmarks`, async ({ page }) => {
       await gotoAuthenticated(page, 'light', route);
+      if (inhalt) await inhaltBelegen(page, route, inhalt);
       const { violations } = await new AxeBuilder({ page, axeSource: AXE_SOURCE })
         .withRules(STRUKTUR_REGELN)
         .analyze();
@@ -976,12 +977,13 @@ test.describe('Barrierefreiheit: Umbruch bei 320 px und Textabstände', () => {
   // einem. Das ist die breitere Fassung, und nur sie lief in CI über den Rand.
   test.use({ colorScheme: 'light', viewport: { width: 320, height: 640 }, timezoneId: 'UTC' });
 
-  for (const route of ROUTES) {
+  for (const { url: route, inhalt } of ROUTES) {
     for (const abstand of [false, true]) {
       test(`${route} rollt bei 320 px nicht seitlich${abstand ? ' (mit Textabständen)' : ''}`, async ({
         page,
       }) => {
         await gotoAuthenticated(page, 'light', route);
+        if (inhalt) await inhaltBelegen(page, route, inhalt);
         if (abstand) {
           await page.addStyleTag({ content: TEXTABSTAND_CSS });
           await page.waitForTimeout(300);
@@ -1009,9 +1011,10 @@ test.describe('Barrierefreiheit: 200 % Zoom', () => {
   });
   test.use({ colorScheme: 'light', viewport: { width: 640, height: 360 }, timezoneId: 'UTC' });
 
-  for (const route of ROUTES) {
+  for (const { url: route, inhalt } of ROUTES) {
     test(`${route} rollt bei 200 % Zoom nicht seitlich`, async ({ page }) => {
       await gotoAuthenticated(page, 'light', route);
+      if (inhalt) await inhaltBelegen(page, route, inhalt);
       const m = await ueberstand(page);
       expect(
         { seite: m.seite, stellen: m.stellen },
