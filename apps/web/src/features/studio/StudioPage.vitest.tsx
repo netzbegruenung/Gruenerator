@@ -13,7 +13,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../test/msw-server';
 
-import StudioPage, { STUDIO_CHAT_NOTICE_SEEN_KEY } from './StudioPage';
+import StudioPage from './StudioPage';
 
 import { axe, renderWithProviders, userEvent } from '@/test-utils';
 
@@ -104,14 +104,16 @@ function serve(
     http.get(`${API}/video-projects`, () => HttpResponse.json([])),
     http.get(`${API}/content/mediathek`, ({ request }) => {
       const params = new URL(request.url).searchParams;
-      listQueries.push(params);
       const typ = params.get('typ');
+      // „Weiter bearbeiten" asks on its own; the tests below follow the library's queries.
+      if (typ !== 'design') listQueries.push(params);
       const search = params.get('search')?.toLowerCase();
       const data = items.filter(
         (item) =>
           (!typ ||
             typ === 'all' ||
             (typ === 'reel' && 'kind' in item && item.kind === 'video') ||
+            (typ === 'design' && 'kind' in item && item.kind === 'canvas') ||
             mediaTypeOf(item) === typ) &&
           (!search || (item.title ?? '').toLowerCase().includes(search))
       );
@@ -164,6 +166,12 @@ function serve(
   );
 }
 
+/** The section „Deine Inhalte": a design also stands in „Weiter bearbeiten". */
+const library = async () =>
+  within(
+    (await screen.findByRole('heading', { level: 2, name: 'Deine Inhalte' })).closest('section')!
+  );
+
 function Where() {
   return <output aria-label="Adresse">{useLocation().search}</output>;
 }
@@ -182,6 +190,7 @@ function renderPage(route = '/studio') {
       />
       <Route path="/studio/canvas/:id" element={<p>Canvas-Editor</p>} />
       <Route path="/chat" element={<p>Chat</p>} />
+      <Route path="/boards/:id" element={<p>Whiteboard-Editor</p>} />
     </Routes>,
     { route }
   );
@@ -193,62 +202,36 @@ beforeAll(() => {
 
 beforeEach(() => {
   localStorage.clear();
-  // The first-visit notice is a modal; its own tests below clear this again.
-  localStorage.setItem(STUDIO_CHAT_NOTICE_SEEN_KEY, '1');
-});
-
-describe('StudioPage first visit', () => {
-  beforeEach(() => localStorage.removeItem(STUDIO_CHAT_NOTICE_SEEN_KEY));
-
-  it('says once that Sharepics are now made in the chat', async () => {
-    serve();
-    const user = userEvent.setup();
-    const { unmount } = renderPage();
-
-    const dialog = await screen.findByRole('dialog', { name: 'Sharepics entstehen jetzt im Chat' });
-    expect(await axe(dialog)).toHaveNoViolations();
-    await user.click(within(dialog).getByRole('button', { name: 'Verstanden' }));
-
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(localStorage.getItem(STUDIO_CHAT_NOTICE_SEEN_KEY)).toBe('1');
-    unmount();
-    renderPage();
-    await screen.findByRole('heading', { level: 1, name: 'Dein Studio' });
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('opens the chat with a Sharepic order from the notice', async () => {
-    serve();
-    const user = userEvent.setup();
-    useAgentStore.getState().setPendingDraft(null);
-    renderPage();
-
-    const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: /Sharepic im Chat erstellen/ }));
-
-    expect(await screen.findByText('Chat')).toBeInTheDocument();
-    expect(useAgentStore.getState().pendingDraft).toBe('Erstelle ein Sharepic zum Thema ');
-    expect(localStorage.getItem(STUDIO_CHAT_NOTICE_SEEN_KEY)).toBe('1');
-  });
 });
 
 describe('StudioPage', () => {
-  it('shows the creation tiles and the library under one page heading', async () => {
+  it('shows the format strip and the library under one page heading', async () => {
     serve();
     const { container } = renderPage();
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Dein Studio' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Was gestaltest du heute?' })
+    ).toBeInTheDocument();
     const tiles = within(screen.getByRole('navigation', { name: 'Neu erstellen' }));
-    expect(tiles.getByRole('link', { name: /Neues Sharepic/ })).toHaveAttribute(
+    expect(tiles.getByRole('link', { name: /^Sharepic\s*4:5/ })).toHaveAttribute(
       'href',
-      '/studio/sharepic/neu'
+      '/studio/sharepic/neu?format=post-portrait'
     );
-    expect(tiles.getByRole('link', { name: /Video-Editor/ })).toHaveAttribute(
+    expect(tiles.getByRole('link', { name: /Story/ })).toHaveAttribute(
+      'href',
+      '/studio/sharepic/neu?format=story-portrait'
+    );
+    expect(tiles.getByRole('link', { name: /Newsletter-Header/ })).toHaveAttribute(
+      'href',
+      '/studio/sharepic/neu?format=newsletter-header'
+    );
+    expect(tiles.getByRole('link', { name: /Reel/ })).toHaveAttribute(
       'href',
       '/studio/videoeditor'
     );
     expect(tiles.getByRole('link', { name: /Auto-Untertitel/ })).toBeInTheDocument();
-    expect(tiles.getAllByRole('link')).toHaveLength(3);
+    expect(tiles.getByRole('button', { name: /Whiteboard/ })).toBeInTheDocument();
+    expect(tiles.queryByRole('link', { name: /Flyer|A4|Plakat/ })).toBeNull();
     expect(screen.getByRole('link', { name: 'Sticker & Hintergründe' })).toHaveAttribute(
       'href',
       '/studio/sticker'
@@ -257,7 +240,54 @@ describe('StudioPage', () => {
     expect(await screen.findByRole('button', { name: 'Bild a' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Rede' })).toBeInTheDocument();
     expect(screen.getByText(/^Video · /)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Weiter bearbeiten' })).toBeNull();
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('hands a description to the chat composer', async () => {
+    serve();
+    const user = userEvent.setup();
+    useAgentStore.getState().setPendingDraft(null);
+    renderPage();
+
+    const send = screen.getByRole('button', { name: /Im Chat erstellen/ });
+    expect(send).toBeDisabled();
+    await user.type(
+      screen.getByRole('textbox', { name: 'Beschreibe, was du gestalten willst' }),
+      'Sharepic zum Infostand{Enter}'
+    );
+
+    expect(await screen.findByText('Chat')).toBeInTheDocument();
+    expect(useAgentStore.getState().pendingDraft).toBe('Sharepic zum Infostand');
+  });
+
+  it('offers the last designs to continue with', async () => {
+    serve([mediaItem('a'), canvas('c1', 'Infostand')]);
+    const user = userEvent.setup();
+    renderPage();
+
+    const row = within(
+      (await screen.findByRole('heading', { level: 2, name: 'Weiter bearbeiten' })).closest(
+        'section'
+      )!
+    );
+    expect(row.queryByRole('button', { name: 'Bild a' })).toBeNull();
+    await user.click(row.getByRole('button', { name: 'Infostand' }));
+    expect(await screen.findByText('Canvas-Editor')).toBeInTheDocument();
+  });
+
+  it('creates a whiteboard from its tile and opens it', async () => {
+    serve();
+    server.use(
+      http.post(`${API}/boards`, () =>
+        HttpResponse.json({ id: 'wb1', title: 'Neues Whiteboard' }, { status: 201 })
+      )
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: /Whiteboard/ }));
+    expect(await screen.findByText('Whiteboard-Editor')).toBeInTheDocument();
   });
 
   it('filters by type through the filter menu and keeps it in the address', async () => {
@@ -293,8 +323,8 @@ describe('StudioPage', () => {
     renderPage();
     await screen.findByRole('button', { name: 'Bild a' });
 
-    await user.click(screen.getByRole('button', { name: 'Suchen' }));
-    await user.type(screen.getByRole('searchbox'), 'rede');
+    await user.click(screen.getByRole('radio', { name: 'Suchen' }));
+    await user.type(screen.getByRole('searchbox', { name: 'Studio durchsuchen' }), 'rede');
 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Bild a' })).toBeNull());
     expect(listQueries.at(-1)?.get('search')).toBe('rede');
@@ -382,7 +412,7 @@ describe('StudioPage', () => {
     renderPage();
 
     expect(await screen.findByRole('button', { name: 'Wahlkampf-Reel' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Plakat' })).toBeInTheDocument();
+    expect((await library()).getByRole('button', { name: 'Plakat' })).toBeInTheDocument();
     expect(screen.getByText(/^Reel · /)).toBeInTheDocument();
   });
 
@@ -400,7 +430,7 @@ describe('StudioPage', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(await screen.findByRole('button', { name: 'Plakat' }));
+    await user.click(await (await library()).findByRole('button', { name: 'Plakat' }));
 
     expect(await screen.findByText('Canvas-Editor')).toBeInTheDocument();
   });
@@ -435,7 +465,7 @@ describe('StudioPage', () => {
     const styleSpy = vi
       .spyOn(window, 'getComputedStyle')
       .mockImplementation((el, pseudo) =>
-        el.className.includes('auto-fill')
+        typeof el.className === 'string' && el.className.includes('auto-fill')
           ? ({ gridTemplateColumns: '100px 100px' } as CSSStyleDeclaration)
           : realStyle(el, pseudo)
       );
