@@ -14,7 +14,7 @@ import type { UserLocale } from '../../agents/langgraph/ChatGraph/types.js';
 import type { PersonalToolCtx } from '../chat/agents/personalDataTools.js';
 import type { SourceRegistry } from '../chat/services/agenticLoop/sourceRegistry.js';
 import type { SSEWriter } from '../chat/services/sseHelpers.js';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import type { Tool } from 'ai';
 
 const noopRegistry: SourceRegistry = {

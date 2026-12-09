@@ -4,7 +4,7 @@
  * and turns a mismatch into `-32602 Output validation error`. The empty-result
  * branch is the one that gets forgotten, so it is tested first.
  */
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { McpServer } from '@modelcontextprotocol/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
