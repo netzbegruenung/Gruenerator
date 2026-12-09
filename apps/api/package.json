@@ -93,6 +93,7 @@
     "@langfuse/vercel-ai-sdk": "^6.2.0",
     "@mistralai/mistralai": "^4.1.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/server": "^2.4.0",
     "@nangohq/node": "^0.72.6",
     "@napi-rs/canvas": "^1.2.1",
     "@opentelemetry/api": "^1.10.0",
