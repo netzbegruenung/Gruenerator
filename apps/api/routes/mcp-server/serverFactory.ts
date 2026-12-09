@@ -39,6 +39,7 @@ import { runBoardGeneration, runDocGeneration } from '../chat/services/intentExe
 import { getMergedFilters } from '../research/researchController.js';
 
 import { registerAgentPrompts } from './agentPrompts.js';
+import { registerArtifactTools } from './artifactTools.js';
 import {
   absolutizeUrl,
   formatToolResult,
@@ -600,6 +601,7 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
   // ── content: find_content, documents, boards_tasks, notebooks ─────────────
   if (contentRead) {
     registerAiTool(server, 'find_content', makeFindContentTool(ctx), { readOnly: true });
+    registerArtifactTools(server, { userId });
 
     registerAiTool(server, 'documents', makeDocumentsTool(ctx), {
       description: contentWrite

@@ -212,3 +212,10 @@ describe('briefing_lesen', () => {
     expect(out.content[0]!.text).not.toContain('Keine Treffer');
   });
 });
+
+describe('read_artifact', () => {
+  it('is offered with content:read and absent without it', () => {
+    expect(build(['content:read']).tools.has('read_artifact')).toBe(true);
+    expect(build(['search']).tools.has('read_artifact')).toBe(false);
+  });
+});
