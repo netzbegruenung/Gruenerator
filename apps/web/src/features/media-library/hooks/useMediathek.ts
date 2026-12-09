@@ -1,4 +1,5 @@
 import {
+  type CanvasFormatId,
   type MediathekFilter,
   type MediathekItem,
   type MediathekMediaItem,
@@ -58,10 +59,17 @@ export function toMediaItem({
 export type MediathekEntry =
   { kind: 'media'; id: string; item: MediaItem } | Exclude<MediathekItem, { kind: 'media' }>;
 
-export function useMediathek(filters: { typ: MediathekFilter; search: string; sort: SortOrder }) {
+export function useMediathek(filters: {
+  typ: MediathekFilter;
+  search: string;
+  sort: SortOrder;
+  /** Narrows to the designs of one format. */
+  format?: CanvasFormatId | null;
+}) {
+  const format = filters.format ?? null;
   const queryClient = useQueryClient();
   const query = useInfiniteQuery({
-    queryKey: [...MEDIATHEK_QUERY_KEY, filters.typ, filters.search, filters.sort],
+    queryKey: [...MEDIATHEK_QUERY_KEY, filters.typ, filters.search, filters.sort, format],
     queryFn: async ({ pageParam }) => {
       const res = await getContractsClient().content.listMediathek({
         query: {
@@ -70,6 +78,7 @@ export function useMediathek(filters: { typ: MediathekFilter; search: string; so
           limit: String(PAGE_SIZE),
           offset: String(pageParam),
           ...(filters.search ? { search: filters.search } : {}),
+          ...(format ? { format } : {}),
         },
       });
       if (res.status !== 200) {
@@ -134,6 +143,25 @@ export function useMediathek(filters: { typ: MediathekFilter; search: string; so
     [refresh]
   );
 
+  /** A copy of the design next to the original; true when that worked. */
+  const duplicate = useCallback(
+    async (id: string): Promise<boolean> => {
+      const res = await getContractsClient().canvas.clone({ params: { id }, body: {} });
+      if (res.status === 201) refresh();
+      return res.status === 201;
+    },
+    [refresh]
+  );
+
+  const rename = useCallback(
+    async (id: string, title: string): Promise<boolean> => {
+      const res = await getContractsClient().canvas.update({ params: { id }, body: { title } });
+      if (res.status === 200) refresh();
+      return res.status === 200;
+    },
+    [refresh]
+  );
+
   const lastPage = query.data?.pages.at(-1);
   return {
     entries,
@@ -145,5 +173,7 @@ export function useMediathek(filters: { typ: MediathekFilter; search: string; so
     loadMore: () => void query.fetchNextPage(),
     remove,
     update,
+    duplicate,
+    rename,
   };
 }

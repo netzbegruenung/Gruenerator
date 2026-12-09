@@ -25,6 +25,7 @@
 import { z } from 'zod';
 
 import { boardPreviewSchema } from './boards.js';
+import { canvasFormatIdSchema } from './sharepicVorlagen.js';
 import { storedContentOriginSchema } from './shares.js';
 
 export const contentKindSchema = z.enum(['doc', 'board', 'image', 'video', 'canvas']);
@@ -80,6 +81,12 @@ export const videoContentItemSchema = contentItemBaseSchema.extend({
 export const canvasContentItemSchema = contentItemBaseSchema.extend({
   kind: z.literal('canvas'),
   thumbnailUrl: z.string().nullable(),
+  /**
+   * The canvas format id (`post-portrait`, `story-portrait`, `slide-16-9` …). A
+   * stored string: a newer client may have written an id this server does not know.
+   */
+  format: z.string().nullable().optional(),
+  pageCount: z.number().nullable().optional(),
 });
 
 export const contentItemSchema = z.discriminatedUnion('kind', [
@@ -135,10 +142,12 @@ export const contentErrorSchema = z.object({
  * What `?typ=` narrows the Mediathek to. `image`/`video`/`audio` are the old
  * media-type filters (canvas Sharepics count as images, Reels as videos); the
  * rest follow provenance. Old rows whose origin the backfill could not decide
- * (`unknown`) sit with the Sharepics, as everywhere else.
+ * (`unknown`) sit with the Sharepics, as everywhere else. `design` is every
+ * canvas document and nothing else: sharepics, stories, slide decks, banners.
  */
 export const mediathekFilterSchema = z.enum([
   'all',
+  'design',
   'sharepic',
   'ki',
   'reel',
@@ -202,6 +211,8 @@ export type MediathekVideoProjectItem = z.infer<typeof mediathekVideoProjectItem
 
 export const mediathekQuerySchema = z.object({
   typ: mediathekFilterSchema.optional(),
+  /** Narrows to the canvas documents of one format; every other kind drops out. */
+  format: canvasFormatIdSchema.optional(),
   search: z.string().optional(),
   sort: z.enum(['newest', 'oldest']).optional(),
   limit: z.string().optional(),

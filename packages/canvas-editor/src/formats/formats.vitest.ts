@@ -61,6 +61,10 @@ describe('Format-Ids', () => {
       ['print-briefbogen-a4', 'print'],
       ['print-zeitung-a4', 'print'],
       ['story-portrait', 'digital'],
+      ['newsletter-header', 'digital'],
+      ['post-landscape', 'digital'],
+      ['cover-wide', 'digital'],
+      ['web-banner', 'digital'],
     ]);
   });
 
@@ -101,13 +105,15 @@ describe('Format-Ids', () => {
 
   it('Print steht nicht in den Studio-Gruppen', () => {
     // The editor's built-in groups (ggraphic #114), ours placed by `registerGrueneFormats`:
-    // the 3:4 sharepics right after the 4:5 posts, as before, then the stories.
+    // the 3:4 sharepics right after the 4:5 posts, as before, then the stories;
+    // the wide web sizes after the slides.
     expect(canvasFormatGroupOrder()).toEqual([
       'post',
       'sharepic-tall',
       'story',
       'square',
       'slides',
+      'banner',
     ]);
   });
 });
