@@ -13,6 +13,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  FieldError,
   Input,
   Label,
   Textarea,
@@ -72,6 +73,7 @@ export function ExportCanvasVorlageDialog({
   const transparentId = useId();
 
   const canvasId = canvasIdFrom(link);
+  const linkError = link.trim() !== '' && !canvasId ? 'Im Link steht keine Canvas-ID.' : null;
 
   const exportVorlage = async (e: FormEvent) => {
     e.preventDefault();
@@ -156,14 +158,13 @@ export function ExportCanvasVorlageDialog({
               value={link}
               required
               placeholder="https://…/studio/canvas/…"
-              aria-invalid={link.trim() !== '' && !canvasId}
+              aria-invalid={linkError !== null}
+              {...(linkError ? { 'aria-describedby': `${linkId}-error` } : {})}
               onChange={(e) => setLink(e.target.value)}
             />
-            {link.trim() !== '' && !canvasId ? (
-              <p className="m-0 text-xs text-destructive" role="alert">
-                Im Link steht keine Canvas-ID.
-              </p>
-            ) : null}
+            <FieldError id={`${linkId}-error`} className="m-0 text-xs text-destructive">
+              {linkError}
+            </FieldError>
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={titelId}>Titel</Label>
