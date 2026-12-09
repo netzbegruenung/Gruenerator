@@ -57,6 +57,9 @@ import VorlagenCard from './VorlagenCard';
 
 import { cn } from '@/utils/cn';
 
+/** The print products a link can narrow the print category to (`?druck=`). */
+const PRINT_PRODUCTS = ['visitenkarte', 'a6'] as const;
+
 const DEBOUNCE_DELAY = 500;
 
 interface CategoryItem {
@@ -312,6 +315,7 @@ const VorlagenGallery = memo((): JSX.Element => {
         const next = new URLSearchParams(prev);
         next.delete('cat');
         next.delete('form');
+        next.delete('druck');
         return next;
       },
       { replace: true }
@@ -347,9 +351,19 @@ const VorlagenGallery = memo((): JSX.Element => {
     !onlyFavorites &&
     !form;
   const printQuery = useQuery({ ...printVorlagenQuery(land), enabled: showPrint });
+  // `?druck=visitenkarte`: the Studio's print tiles open the catalogue on one product.
+  const druck = isPrint
+    ? (PRINT_PRODUCTS.find((id) => id === searchParams.get('druck')) ?? null)
+    : null;
   const printVorlagen = useMemo(
-    () => (showPrint ? (printQuery.data ?? []).filter((v) => printMatches(v, textQuery)) : []),
-    [showPrint, printQuery.data, textQuery]
+    () =>
+      showPrint
+        ? (printQuery.data ?? []).filter(
+            (v) =>
+              printMatches(v, textQuery) && (!druck || v.spec.format.startsWith(`print-${druck}-`))
+          )
+        : [],
+    [showPrint, printQuery.data, textQuery, druck]
   );
   const total = items.length + catalog.length + printVorlagen.length;
 
