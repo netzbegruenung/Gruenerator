@@ -33,12 +33,6 @@ export interface GemesseneRoute {
    * unter `gast.localhost`: dort greift der Bypass nicht (`isE2EBypassAllowedHost`).
    */
   ausgeloggt?: true;
-  /**
-   * Die Kernseiten, die zusätzlich die Struktur-, Umbruch- und Zoom-Blöcke
-   * durchlaufen (die Liste von vor 12/2026). Diese Blöcke kosten je Route drei
-   * weitere Seitenaufrufe; ihre Ausweitung ist ein eigener Schritt.
-   */
-  kern?: true;
 }
 
 export type Ausnahme =
@@ -63,17 +57,17 @@ export const GEMESSEN: GemesseneRoute[] = [
   { muster: '/', url: '/', ausgeloggt: true },
   { muster: '/startseite', url: '/startseite', ausgeloggt: true },
   { muster: '/testsommer', url: '/testsommer' },
-  { muster: '/login', url: '/login', kern: true },
+  { muster: '/login', url: '/login' },
   { muster: '/register', url: '/register', ausgeloggt: true },
-  { muster: '/datenschutz', url: '/datenschutz', kern: true },
-  { muster: '/impressum', url: '/impressum', kern: true },
-  { muster: '/nutzungsbedingungen', url: '/nutzungsbedingungen', kern: true },
-  { muster: '/ki-transparenz', url: '/ki-transparenz', kern: true },
-  { muster: '/support', url: '/support', kern: true },
+  { muster: '/datenschutz', url: '/datenschutz' },
+  { muster: '/impressum', url: '/impressum' },
+  { muster: '/nutzungsbedingungen', url: '/nutzungsbedingungen' },
+  { muster: '/ki-transparenz', url: '/ki-transparenz' },
+  { muster: '/support', url: '/support' },
 
   // Chat-Einstieg; bis 08/2026 lag diese Seite auf `/workplace`.
-  { muster: '/start/:tab?', url: '/start', kern: true },
-  { muster: '/chat/:threadSlug?', url: '/chat', kern: true },
+  { muster: '/start/:tab?', url: '/start' },
+  { muster: '/chat/:threadSlug?', url: '/chat' },
   {
     muster: '/chat/geteilt/:threadSlug',
     url: '/chat/geteilt/pruef-chat-abc123',
@@ -86,13 +80,13 @@ export const GEMESSEN: GemesseneRoute[] = [
     inhalt: 'Womit kann ich dir kommunalpolitisch helfen?',
   },
   { muster: '/agents/:identifier/edit', url: '/agents/pruef-agent/edit', inhalt: 'Prüf-Agent' },
-  { muster: '/apps', url: '/apps', kern: true },
-  { muster: '/suche', url: '/suche', kern: true },
+  { muster: '/apps', url: '/apps' },
+  { muster: '/suche', url: '/suche' },
   { muster: '/kommunal', url: '/kommunal' },
 
   // Grüneratoren, Marktplatz, Rezepte.
-  { muster: '/grueneratoren', url: '/grueneratoren', kern: true },
-  { muster: '/marktplatz', url: '/marktplatz', kern: true },
+  { muster: '/grueneratoren', url: '/grueneratoren' },
+  { muster: '/marktplatz', url: '/marktplatz' },
   {
     muster: '/marktplatz/landesverband/:slug',
     url: '/marktplatz/landesverband/gruene-berlin',
@@ -110,7 +104,7 @@ export const GEMESSEN: GemesseneRoute[] = [
     url: '/projekte/rezept/pruef-rezept/bearbeiten',
     inhalt: 'Prüf-Rezept',
   },
-  { muster: '/wiederkehrend', url: '/wiederkehrend', kern: true },
+  { muster: '/wiederkehrend', url: '/wiederkehrend' },
   { muster: '/wiederkehrend/neu', url: '/wiederkehrend/neu' },
   {
     muster: '/wiederkehrend/:id/bearbeiten',
@@ -121,7 +115,7 @@ export const GEMESSEN: GemesseneRoute[] = [
   { muster: '/vorlagen/v/:id', url: '/vorlagen/v/pruef-vorlage', inhalt: 'Prüf-Vorlage' },
 
   // Projekte.
-  { muster: '/projekte', url: '/projekte', kern: true },
+  { muster: '/projekte', url: '/projekte' },
   {
     muster: '/projekte/:idOrSlug',
     url: '/projekte/88888888-8888-4888-8888-888888888888',
@@ -146,17 +140,16 @@ export const GEMESSEN: GemesseneRoute[] = [
     muster: '/notebooks/:idOrSlug',
     url: '/notebooks/parteitage',
     inhalt: 'Parteitage',
-    kern: true,
   },
   {
     muster: '/documents/:documentId',
     url: '/documents/ffffffff-ffff-4fff-8fff-fffffffffff1',
     inhalt: 'Prüf-Beschluss',
   },
-  { muster: '/papierkorb', url: '/papierkorb', kern: true },
+  { muster: '/papierkorb', url: '/papierkorb' },
 
   // Lage, Monitor, Transparenz.
-  { muster: '/briefing', url: '/briefing', kern: true },
+  { muster: '/briefing', url: '/briefing' },
   {
     muster: '/themen/:topic',
     url: '/themen/mobilitaet',
@@ -172,15 +165,15 @@ export const GEMESSEN: GemesseneRoute[] = [
   { muster: '/reisekosten/:slug', url: '/reisekosten/pruef-reise-abc123', inhalt: 'Düsseldorf' },
 
   // Werkzeuge.
-  { muster: '/uebersetzer', url: '/uebersetzer', kern: true },
-  { muster: '/vertonen', url: '/vertonen', kern: true },
-  { muster: '/zeichenzaehler', url: '/zeichenzaehler', kern: true },
+  { muster: '/uebersetzer', url: '/uebersetzer' },
+  { muster: '/vertonen', url: '/vertonen' },
+  { muster: '/zeichenzaehler', url: '/zeichenzaehler' },
   { muster: '/scanner', url: '/scanner' },
   { muster: '/reel', url: '/reel' },
   { muster: '/voice-agent', url: '/voice-agent' },
 
   // Studio.
-  { muster: '/studio', url: '/studio', kern: true },
+  { muster: '/studio', url: '/studio' },
   { muster: '/studio/profilbild', url: '/studio/profilbild' },
   { muster: '/studio/sticker', url: '/studio/sticker' },
   { muster: '/studio/sticker/neu', url: '/studio/sticker/neu' },
@@ -205,12 +198,11 @@ export const GEMESSEN: GemesseneRoute[] = [
   // Office und Boards. Das Kanban liegt auf `/boards/:id` — `/boards` ist eine
   // Weiterleitung. Die Routen-Prüfung sieht ein leeres Board (die Karten kommen
   // per Hocuspocus); die Karten misst `Barrierefreiheit: Board mit Karten`.
-  { muster: '/office', url: '/office', kern: true },
+  { muster: '/office', url: '/office' },
   {
     muster: '/boards/:id',
     url: '/boards/11111111-1111-4111-8111-111111111111',
     inhalt: 'Prüf-Board',
-    kern: true,
   },
   {
     muster: '/boards/public/:id',
@@ -224,21 +216,18 @@ export const GEMESSEN: GemesseneRoute[] = [
     muster: '/erklaert/:slug',
     url: '/erklaert/pruef-erklaerung-abc123',
     inhalt: 'Die Verkehrswende einfach erklärt',
-    kern: true,
   },
   {
     muster: '/e/:token',
     url: '/e/0123456789abcdef0123456789abcdef',
     inhalt: 'Die Verkehrswende einfach erklärt',
-    kern: true,
   },
   {
     muster: '/podcast/:slug',
     url: '/podcast/die-verkehrswende-abc123',
     inhalt: 'Die Verkehrswende',
-    kern: true,
   },
-  { muster: '/share/:shareToken', url: '/share/pruef-token', inhalt: 'Prüf-Sharepic', kern: true },
+  { muster: '/share/:shareToken', url: '/share/pruef-token', inhalt: 'Prüf-Sharepic' },
   {
     muster: '/subtitler/share/:shareToken',
     url: '/subtitler/share/pruef-token',
@@ -246,8 +235,8 @@ export const GEMESSEN: GemesseneRoute[] = [
   },
 
   // Nur für Instanz-Admins (adminToolsGate, RequireAdmin, sitesGate).
-  { muster: '/wrapped', url: '/wrapped', admin: true, kern: true },
-  { muster: '/wrapped/:lvId', url: '/wrapped/berlin', inhalt: 'Berlin', admin: true, kern: true },
+  { muster: '/wrapped', url: '/wrapped', admin: true },
+  { muster: '/wrapped/:lvId', url: '/wrapped/berlin', inhalt: 'Berlin', admin: true },
   { muster: '/admin/:section?/:documentId?', url: '/admin', admin: true },
   {
     muster: '/admin/landesverband/:lvId/:tab',

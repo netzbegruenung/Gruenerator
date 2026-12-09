@@ -167,7 +167,7 @@ function AgentEditor({
             {form.title || 'Agent bearbeiten'}
           </h1>
         </div>
-        <div className="flex items-center gap-sm">
+        <div className="flex flex-wrap items-center gap-sm">
           {justSaved && <span className="text-sm text-foreground-muted">Gespeichert ✓</span>}
           {identifier && (
             <Button

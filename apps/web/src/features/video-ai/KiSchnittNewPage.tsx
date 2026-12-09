@@ -345,9 +345,14 @@ function KiSchnittNew() {
       )}
 
       <Tabs defaultValue="rohaufnahmen" className="w-full items-center gap-lg">
-        <TabsList>
-          <TabsTrigger value="rohaufnahmen">Rohaufnahmen schneiden</TabsTrigger>
-          <TabsTrigger value="highlights">Aus langem Video Clips finden</TabsTrigger>
+        {/* Zwei lange Beschriftungen: auf schmalen Bildschirmen umbrechen statt seitlich rollen (WCAG 1.4.10). */}
+        <TabsList className="h-auto max-w-full">
+          <TabsTrigger value="rohaufnahmen" className="whitespace-normal">
+            Rohaufnahmen schneiden
+          </TabsTrigger>
+          <TabsTrigger value="highlights" className="whitespace-normal">
+            Aus langem Video Clips finden
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="rohaufnahmen" className="flex w-full flex-col items-center gap-lg">
           <div className="w-full max-w-[600px]">

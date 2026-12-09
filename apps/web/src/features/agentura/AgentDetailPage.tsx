@@ -145,7 +145,7 @@ function AgentDetailPage() {
           )}
         </span>
         <div className="min-w-0">
-          <h1 className="m-0 text-2xl font-bold leading-tight tracking-tight text-foreground-heading">
+          <h1 className="m-0 text-2xl font-bold leading-tight tracking-tight break-words hyphens-auto text-foreground-heading">
             {agent.title}
           </h1>
           <p className="m-0 mt-1 text-sm text-foreground-muted">
