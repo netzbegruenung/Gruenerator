@@ -43,6 +43,12 @@
       "import": "./dist/brand/grueneBrand.js",
       "default": "./dist/brand/grueneBrand.js"
     },
+    "./collab-auth": {
+      "development": "./src/collabAuth.ts",
+      "types": "./src/collabAuth.ts",
+      "import": "./dist/collabAuth.js",
+      "default": "./dist/collabAuth.js"
+    },
     "./canvas-host-keys": {
       "development": "./src/canvasHostKeys.ts",
       "types": "./src/canvasHostKeys.ts",

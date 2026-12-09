@@ -67,24 +67,36 @@ export class AuthService {
       const bypassUserId = devBypassUserId(requestHeaders, requestParameters);
       if (bypassUserId) return this.checkRoomAccess(documentName, bypassUserId);
 
+      const refusals: AuthenticationResult[] = [];
       if (token) {
         log.debug(`[Auth] Trying bearer-token auth`);
         const result = await this.authenticateByBearer(token, documentName);
         if (result.authenticated) return result;
+        refusals.push(result);
       }
 
       log.debug(`[Auth] Trying cookie-based auth`);
       const cookieResult = await this.authenticateByCookie(requestHeaders, documentName);
       if (cookieResult.authenticated) return cookieResult;
+      refusals.push(cookieResult);
 
+      // The guest path still grants what it grants today (a public link opened by a
+      // logged-in non-member, too). When it refuses as well, the verdict on the known
+      // person, or a failed session lookup, is the one that tells the truth: a trashed
+      // document of its owner is "deleted", not "not publicly accessible" (#6434).
       log.debug(`[Auth] Trying guest access`);
-      return this.authenticateAsGuest(documentName, requestParameters);
+      const guestResult = await this.authenticateAsGuest(documentName, requestParameters);
+      if (guestResult.authenticated) return guestResult;
+      return (
+        refusals.find((result) => !result.authenticated && result.code !== 'session') ?? guestResult
+      );
     } catch (error) {
       const err = error instanceof Error ? error : new Error(String(error));
       log.error(`[Auth] EXCEPTION: ${err.message}`);
       log.error(`[Auth] Stack trace: ${err.stack}`);
       return {
         authenticated: false,
+        code: 'transient',
         reason: 'Internal authentication error',
       };
     }
@@ -97,7 +109,11 @@ export class AuthService {
     // Guest access exists only for shared documents. Chat and presence rooms
     // would otherwise send their room name into a uuid comparison (#5395).
     if (!isDocumentRoom(documentName) || documentName.startsWith(SITE_ROOM_PREFIX)) {
-      return { authenticated: false, reason: 'Guest access is limited to documents' };
+      return {
+        authenticated: false,
+        code: 'session',
+        reason: 'Guest access is limited to documents',
+      };
     }
 
     try {
@@ -113,13 +129,21 @@ export class AuthService {
         log.warn(
           `[Auth-Guest] Document ${documentName} not publicly accessible (is_public=${doc?.is_public}, share_mode=${doc?.share_mode})`
         );
-        return { authenticated: false, reason: 'Document not publicly accessible' };
+        return {
+          authenticated: false,
+          code: 'not_public',
+          reason: 'Document not publicly accessible',
+        };
       }
 
       // Guests of a public PDF link get the rendered export over REST, never the Yjs state.
       if (doc.document_subtype === 'pdf') {
         log.warn(`[Auth-Guest] Document ${documentName} is a PDF, guests are refused`);
-        return { authenticated: false, reason: 'PDF documents are not served over the room' };
+        return {
+          authenticated: false,
+          code: 'denied',
+          reason: 'PDF documents are not served over the room',
+        };
       }
 
       log.info(
@@ -143,7 +167,7 @@ export class AuthService {
     } catch (error) {
       const err = error instanceof Error ? error : new Error(String(error));
       log.error(`[Auth-Guest] Error checking public access: ${err.message}`);
-      return { authenticated: false, reason: 'Failed to check public access' };
+      return { authenticated: false, code: 'transient', reason: 'Failed to check public access' };
     }
   }
 
@@ -197,13 +221,13 @@ export class AuthService {
   /** Role from the shared `SITE_ROLE_SQL`: admin/editor write, viewer reads only. */
   private async checkSiteAccess(room: string, userId: string): Promise<AuthenticationResult> {
     const siteId = siteIdFromRoom(room);
-    if (!siteId) return { authenticated: false, reason: 'Site not found' };
+    if (!siteId) return { authenticated: false, code: 'denied', reason: 'Site not found' };
 
     const rows = await this.db(SITE_ROLE_SQL, [siteId, userId]);
     const role = (rows[0] as { role: string } | undefined)?.role;
     if (!role) {
       log.warn(`[Auth-Site] FAILED: User ${userId} has no role on site ${siteId} (or it is gone)`);
-      return { authenticated: false, reason: 'Access denied' };
+      return { authenticated: false, code: 'denied', reason: 'Access denied' };
     }
 
     const userResult = await this.db('SELECT display_name FROM profiles WHERE id = $1', [
@@ -238,7 +262,7 @@ export class AuthService {
 
     if ((directAccess as unknown[]).length === 0) {
       log.warn(`[Auth-Chat] Thread ${threadId} not found`);
-      return { authenticated: false, reason: 'Thread not found' };
+      return { authenticated: false, code: 'denied', reason: 'Thread not found' };
     }
 
     const thread = directAccess[0] as {
@@ -325,7 +349,7 @@ export class AuthService {
     }
 
     log.warn(`[Auth-Chat] FAILED: User ${userId} has no access to thread ${threadId}`);
-    return { authenticated: false, reason: 'No access to this chat thread' };
+    return { authenticated: false, code: 'denied', reason: 'No access to this chat thread' };
   }
 
   private async checkGroupPresenceAccess(
@@ -347,7 +371,7 @@ export class AuthService {
       log.warn(
         `[Auth-Presence] FAILED: User ${userId} is not a member of group ${groupId} (or it is the system group)`
       );
-      return { authenticated: false, reason: 'Not a member of this group' };
+      return { authenticated: false, code: 'denied', reason: 'Not a member of this group' };
     }
 
     const userResult = await this.db('SELECT display_name FROM profiles WHERE id = $1', [userId]);
@@ -369,7 +393,7 @@ export class AuthService {
     // and the client would retry forever, so deny before querying.
     if (!DOCUMENT_ID_RE.test(documentName)) {
       log.warn(`[Auth] FAILED: ${documentName} is not a document id (user ${userId})`);
-      return { authenticated: false, reason: 'Access denied' };
+      return { authenticated: false, code: 'denied', reason: 'Access denied' };
     }
     // The display name is needed on every granted path, so fetch it alongside;
     // a failed lookup must not turn a definite denial into a retryable error.
@@ -393,7 +417,7 @@ export class AuthService {
       // room without one is never legitimate; granting it let any id be opened,
       // including a site's bare uuid, which keys that site's Yjs rows (#5805).
       log.warn(`[Auth] FAILED: no document row for room ${documentName} (user ${userId})`);
-      return { authenticated: false, reason: 'Access denied' };
+      return { authenticated: false, code: 'denied', reason: 'Access denied' };
     }
 
     const document = docResult[0];
@@ -403,7 +427,7 @@ export class AuthService {
 
     if (document.is_deleted) {
       log.warn(`[Auth] FAILED: Document has been deleted`);
-      return { authenticated: false, reason: 'Document has been deleted' };
+      return { authenticated: false, code: 'deleted', reason: 'Document has been deleted' };
     }
 
     const isOwner = document.created_by === userId;
@@ -438,7 +462,11 @@ export class AuthService {
 
     if (!hasAccess) {
       log.warn(`[Auth] FAILED: Access denied - no permission to view document`);
-      return { authenticated: false, reason: 'Access denied - no permission to view document' };
+      return {
+        authenticated: false,
+        code: 'denied',
+        reason: 'Access denied - no permission to view document',
+      };
     }
 
     if (shareMode === 'authenticated' && !isOwner && !userPermission) {
@@ -512,7 +540,7 @@ export class AuthService {
 
       if (!response.ok) {
         log.warn(`[Auth-Bearer] API session check returned ${response.status}`);
-        return { authenticated: false, reason: 'Invalid or expired token' };
+        return { authenticated: false, code: 'session', reason: 'Invalid or expired token' };
       }
 
       const data = (await response.json()) as {
@@ -523,12 +551,12 @@ export class AuthService {
 
       if (!userId) {
         log.warn(`[Auth-Bearer] API returned session but no user ID`);
-        return { authenticated: false, reason: 'Invalid or expired token' };
+        return { authenticated: false, code: 'session', reason: 'Invalid or expired token' };
       }
     } catch (error) {
       const err = error instanceof Error ? error : new Error(String(error));
       log.error(`[Auth-Bearer] API session check failed: ${err.message}`);
-      return { authenticated: false, reason: 'Session verification failed' };
+      return { authenticated: false, code: 'transient', reason: 'Session verification failed' };
     }
 
     log.debug(`[Auth-Bearer] User ${userId} authenticated via Better Auth bearer token`);
@@ -543,7 +571,7 @@ export class AuthService {
     log.debug(`[Auth-Cookie] Cookie header exists: ${!!cookieHeader}`);
 
     if (!cookieHeader) {
-      return { authenticated: false, reason: 'No session cookie provided' };
+      return { authenticated: false, code: 'session', reason: 'No session cookie provided' };
     }
 
     log.debug(`[Auth-Cookie] Verifying session via API`);
@@ -559,7 +587,7 @@ export class AuthService {
 
       if (!response.ok) {
         log.warn(`[Auth-Cookie] API session check returned ${response.status}`);
-        return { authenticated: false, reason: 'Session not found or expired' };
+        return { authenticated: false, code: 'session', reason: 'Session not found or expired' };
       }
 
       const data = (await response.json()) as {
@@ -570,12 +598,12 @@ export class AuthService {
 
       if (!userId) {
         log.warn(`[Auth-Cookie] API returned session but no user ID`);
-        return { authenticated: false, reason: 'Session not found or expired' };
+        return { authenticated: false, code: 'session', reason: 'Session not found or expired' };
       }
     } catch (error) {
       const err = error instanceof Error ? error : new Error(String(error));
       log.error(`[Auth-Cookie] API session check failed: ${err.message}`);
-      return { authenticated: false, reason: 'Session verification failed' };
+      return { authenticated: false, code: 'transient', reason: 'Session verification failed' };
     }
 
     log.debug(`[Auth-Cookie] User ID from session: ${userId}`);
