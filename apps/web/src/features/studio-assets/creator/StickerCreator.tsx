@@ -80,14 +80,14 @@ export function StickerCreator({
 
   const shell = ({ stage, controls }: DesignerParts) => (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
-      <main
+      <div
         // Die Bühne bemisst sich an dieser Fläche (Container-Einheiten), wie im Profilbild.
         className="flex min-w-0 flex-none flex-col items-center justify-center bg-background-alt px-6 py-4 md:flex-1 md:p-6 md:[container-type:size] lg:p-8"
       >
         <div className="w-full max-w-[420px] md:w-[min(560px,100cqw_-_48px,100cqh_-_48px)] md:max-w-none">
           {stage}
         </div>
-      </main>
+      </div>
       <aside className="flex flex-col gap-5 p-5 md:w-[340px] md:flex-none md:overflow-y-auto md:border-l md:border-border md:p-6 lg:w-[400px] lg:p-7">
         <div className="flex flex-col gap-lg">{controls}</div>
       </aside>

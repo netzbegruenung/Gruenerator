@@ -221,7 +221,7 @@ const ProfilbildPage = () => {
             {TITLE}
           </h1>
         </header>
-        <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-md bg-background-alt p-6">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-md bg-background-alt p-6">
           {reopened.isPending ? (
             <ToolProcessing imageUrl={null} label="Profilbild wird geladen …" />
           ) : (
@@ -234,7 +234,7 @@ const ProfilbildPage = () => {
               </Button>
             </>
           )}
-        </main>
+        </div>
       </div>
     );
 
