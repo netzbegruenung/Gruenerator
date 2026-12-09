@@ -93,7 +93,7 @@ Der Editor zeichnet seine Fläche als Bild. Damit du ihn trotzdem ohne Maus und 
 
 - Alle Bedienelemente haben vorlesbare Namen. Symbole werden nicht als Sonderzeichen mitgelesen.
 - Im Profilmenü und in den unteren Blättern (zum Beispiel Einstellungen und Anhänge) ist jeder Eintrag einzeln erreichbar. Der Profilknopf sagt die Zahl ungelesener Benachrichtigungen an.
-- Bis etwa 200 % Systemschrift bricht keine Überschrift, Begrüßung oder Kachel mitten im Wort um. Bei der größten Systemschrift (etwa 310 %) bleiben Eingabefeld und Reiter vollständig, einzelne lange Wörter wie „Landesverbände“ brechen aber noch um.
+- Bis etwa 200 % Systemschrift bricht keine Überschrift, Begrüßung oder Kachel mitten im Wort um. Bei der größten Systemschrift (etwa 310 %) bleiben Eingabefeld und Reiter vollständig, einzelne lange Wörter wie „Landesverbände“ brachen aber noch um. Überschriften im Marktplatz, auf der Startseite und in den Detailseiten verkleinern sich jetzt, wenn ein Wort nicht in die Zeile passt, statt mitten im Wort zu brechen (unter Android mit Silbentrennung); die Schrift wächst dabei weiter mit der Systemeinstellung mit. Das ist per Test abgesichert, aber noch nicht im Simulator nachgemessen.
 - Tastflächen sind mindestens 44 × 44 Punkt groß.
 - Texte, Links und Platzhalter erreichen in hellem und dunklem Modus die geforderten Kontraste.
 
