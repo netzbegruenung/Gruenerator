@@ -147,11 +147,11 @@ Die Selbstauskunft nennt das Diagramm-Thema für Mobil-App, Canvas-Editor und Ex
 
 ## Exporte im Einzelnen
 
-Nur die Kriterien, bei denen sich die Exportwege unterscheiden. Belegt ist jeweils nur, was die Selbstauskunft (Abschnitt „Exporte“) sagt; **kein Export wurde mit einem Screenreader geöffnet.** PDF/UA wurde nur für zwei Canvas-PDFs mit veraPDF gelaufen (ein- und dreiseitiges Sharepic, ohne Fehler). Folien, Druck-PDFs und PDFs mit den Hausschriften sind nicht geprüft.
+Nur die Kriterien, bei denen sich die Exportwege unterscheiden. Belegt ist jeweils nur, was die Selbstauskunft (Abschnitt „Exporte“) sagt; **kein Export wurde mit einem Screenreader geöffnet.** PDF/UA-1 läuft seit Dezember 2026 in der CI (Job „PDF/UA (veraPDF)“) für erzeugte Beispiel-PDFs: Dokument/Formular/Brief-Export (Server) und Canvas-Sharepic, -Folien, -Druck; alle ohne Fehler. Canvas mit PT Sans statt Hausschriften; keine echten Nutzerdokumente.
 
 | Export | Tags / Struktur | Alternativtext | Sprache, Titel | Offene Lücke |
 | --- | --- | --- | --- | --- |
-| PDF aus Chat, Dokumenten, Briefen, Explainables | getaggt | unbekannt | ja | PDF/UA nicht gelaufen |
+| PDF aus Chat, Dokumenten, Briefen, Explainables | getaggt | unbekannt | ja | PDF/UA-1 in der CI (Beispiel-PDFs), ohne Fehler |
 | PDF Reisekostenabrechnung | einfache Struktur | Belege mit Namen | unbekannt | — |
 | PDF aus dem PDF-Editor | Tags des Originals bleiben nur, wenn nur ein Formular gefüllt (und gedreht) wurde; sonst keine | — | unbekannt | #6418 |
 | PDF aus dem Canvas-Editor | getaggt, PDF/UA-1 gekennzeichnet (mit Titel) | Foto mit Beschreibung = Figure; ohne = Dekoration; Text als Bild mit Ersatztext | ja; Druck-PDF ohne Dokumentname ohne Titel | Lesereihenfolge #6417 |
