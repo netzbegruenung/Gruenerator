@@ -342,6 +342,7 @@ const NAMESPACES = {
   videoAi: { contract: 'videoAiContract', opts: 'plain' },
   mediaImport: { contract: 'mediaImportContract', opts: 'plain' },
   briefing: { contract: 'briefingContract', opts: 'plain' },
+  startSuggestions: { contract: 'startSuggestionsContract', opts: 'plain' },
   friends: { contract: 'friendsContract', opts: 'plain' },
 } as const satisfies Record<
   string,
