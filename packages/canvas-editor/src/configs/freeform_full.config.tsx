@@ -46,7 +46,7 @@ import { AssetsSection } from '../sidebar';
 
 import { chatTab, createCommonSectionEntries, toolsTab, uploadsTab } from './commonSections';
 import { createBaseActions } from './factory/baseActions';
-import { carryPhotoAlt, PHOTO_ALT_CLEARED, PHOTO_ALT_KEY, type PhotoAltState } from './photoAlt';
+import { carryPhotoAlt, PHOTO_ALT_KEY, type PhotoAltState } from './photoAlt';
 
 import type { SharepicAiCapabilities } from './aiCapabilities';
 import type { BackgroundColorOption } from '@ggraphic/editor/internal/sidebar/types';
@@ -603,8 +603,6 @@ const withFreeformAi = (
         const change = (s: FreeformState): FreeformState => ({
           ...s,
           currentImageSrc: src,
-          // Also in the history entry, which the editor restores as it is.
-          ...PHOTO_ALT_CLEARED,
           backgroundImageFile: file,
           imageAttribution: attribution ?? null,
           hasBackgroundImage: !!src,

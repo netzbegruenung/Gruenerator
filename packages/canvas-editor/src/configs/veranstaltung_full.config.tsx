@@ -48,7 +48,7 @@ import { VERANSTALTUNG_CONFIG, calculateVeranstaltungLayout } from '../utils/ver
 
 import { chatTab, createCommonSectionEntries, toolsTab, uploadsTab } from './commonSections';
 import { createBalkenActions } from './factory/balkenActions';
-import { carryPhotoAlt, PHOTO_ALT_CLEARED, PHOTO_ALT_KEY } from './photoAlt';
+import { carryPhotoAlt, PHOTO_ALT_KEY } from './photoAlt';
 
 import type { BalkenInstance, BalkenMode } from '../utils/balkenUtils';
 import type { SharepicAiCapabilities } from './aiCapabilities';
@@ -808,7 +808,6 @@ export const veranstaltungFullConfig: FullCanvasConfig<
         saveToHistory({
           ...getState(),
           currentImageSrc: src ?? '',
-          ...PHOTO_ALT_CLEARED,
           backgroundImageFile: file,
           ...reset,
         });
