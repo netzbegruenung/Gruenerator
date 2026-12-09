@@ -3,7 +3,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createSourceRegistry } from '../services/agenticLoop/sourceRegistry.js';
 import { type SSEWriter } from '../services/sseHelpers.js';
 
-import { loadMcpCatalog } from './mcpCatalog.js';
+import { loadMcpCatalog, withoutHiddenMcpTools } from './mcpCatalog.js';
+import { MCP_TOOL_SEARCH } from './mcpToolSearch.js';
 
 const TURN = {
   sse: { send: () => {} } as unknown as SSEWriter,
@@ -295,12 +296,63 @@ describe('loadMcpCatalog', () => {
       expect(warn).not.toHaveBeenCalled();
     });
 
-    it('names the dropped tools when a server exceeds the cap', async () => {
+    it('keeps every tool of an over-cap server mounted but holds back the tail (#6445)', async () => {
       getConnectionConfigs.mockResolvedValue([SERVER]);
       listTools.mockResolvedValue(listed(82));
       const cat = await loadMcpCatalog({ ...TURN, userId: 'u1', scope: 'a' });
+      // 82 tools plus the search that releases the held-back ones.
+      expect(Object.keys(cat.tools)).toHaveLength(83);
+      expect(cat.tools[MCP_TOOL_SEARCH]).toBeDefined();
+      // 79 sent + the search = the cap of 80.
+      expect([...(cat.hiddenTools ?? [])]).toEqual(['ma__tool_79', 'ma__tool_80', 'ma__tool_81']);
+      expect(cat.catalogSummary).toContain('tool_78');
+      expect(cat.catalogSummary).not.toContain('tool_79 ');
+      expect(cat.catalogSummary).toContain(
+        `3 weitere Werkzeuge, nicht geladen: finde sie mit ${MCP_TOOL_SEARCH}`
+      );
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('3 held back'));
+    });
+
+    it('releases the hits of a search for the rest of the turn', async () => {
+      getConnectionConfigs.mockResolvedValue([SERVER]);
+      listTools.mockResolvedValue([
+        ...listed(85),
+        {
+          name: 'get_email_campaigns',
+          description: 'List campaigns',
+          inputSchema: { type: 'object' },
+        },
+      ]);
+      const cat = await loadMcpCatalog({ ...TURN, userId: 'u1', scope: 'a' });
+      expect(cat.hiddenTools?.has('ma__get_email_campaigns')).toBe(true);
+      const result = (await toolExec(cat.tools, MCP_TOOL_SEARCH)(
+        { suche: 'email campaigns' },
+        { toolCallId: 't1' }
+      )) as { freigeschaltet: Array<{ werkzeug: string }> };
+      expect(result.freigeschaltet.map((f) => f.werkzeug)).toEqual(['ma__get_email_campaigns']);
+      expect(cat.hiddenTools?.has('ma__get_email_campaigns')).toBe(false);
+      expect(cat.hiddenTools?.has('ma__tool_84')).toBe(true);
+    });
+
+    it('does not let switched-off tools take a slot', async () => {
+      getConnectionConfigs.mockResolvedValue([SERVER]);
+      listTools.mockResolvedValue(listed(85));
+      loadDeniedForServer.mockResolvedValue(
+        new Set(['tool_0', 'tool_1', 'tool_2', 'tool_3', 'tool_4'])
+      );
+      const cat = await loadMcpCatalog({ ...TURN, userId: 'u1', scope: 'a' });
       expect(Object.keys(cat.tools)).toHaveLength(80);
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('dropped: tool_80, tool_81'));
+      expect(cat.tools['ma__tool_84']).toBeDefined();
+      expect(cat.hiddenTools).toBeUndefined();
+      expect(cat.tools[MCP_TOOL_SEARCH]).toBeUndefined();
+    });
+
+    it('fingerprints the whole tool set, not just the tools that are sent', async () => {
+      getConnectionConfigs.mockResolvedValue([{ ...SERVER, approvedFingerprints: null }]);
+      listTools.mockResolvedValue(listed(82));
+      await loadMcpCatalog({ ...TURN, userId: 'u1', scope: 'a' });
+      const baseline = saveToolFingerprints.mock.calls[0]?.[2] as Record<string, string>;
+      expect(Object.keys(baseline)).toHaveLength(82);
     });
 
     it('warns instead of silently skipping a name that collides after truncation', async () => {
@@ -571,5 +623,17 @@ describe('loadMcpCatalog — OAuth server answers 401', () => {
     await loadMcpCatalog({ ...TURN, userId: 'u1', scope: 'a' });
 
     expect(getValidAccessToken).not.toHaveBeenCalled();
+  });
+});
+
+describe('withoutHiddenMcpTools', () => {
+  it('changes nothing while no tool is held back', () => {
+    expect(withoutHiddenMcpTools(undefined, ['a', 'b'], new Set())).toBeUndefined();
+    expect(withoutHiddenMcpTools(['a'], ['a', 'b'], undefined)).toEqual(['a']);
+  });
+
+  it('turns "all mounted" into an explicit list without the held-back tools', () => {
+    expect(withoutHiddenMcpTools(undefined, ['a', 'b', 'c'], new Set(['b']))).toEqual(['a', 'c']);
+    expect(withoutHiddenMcpTools(['a', 'b'], ['a', 'b', 'c'], new Set(['b']))).toEqual(['a']);
   });
 });
