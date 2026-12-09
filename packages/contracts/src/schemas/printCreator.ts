@@ -74,6 +74,7 @@ export const printFormatIdSchema = z.enum([
   'print-a6-quer',
   'print-briefbogen-a4',
   'print-zeitung-a4',
+  'print-a5-hoch',
 ]);
 export type PrintFormatId = z.infer<typeof printFormatIdSchema>;
 
@@ -322,7 +323,7 @@ export const PRINT_VARIANTEN = {
   veranstaltung: {
     produkt: 'plakat',
     laender: ['de-DE'],
-    formats: ['print-a3-hoch', 'print-a3-quer', 'print-a1-hoch', 'print-a1-quer'],
+    formats: ['print-a3-hoch', 'print-a3-quer', 'print-a1-hoch', 'print-a1-quer', 'print-a5-hoch'],
     stile: { 'de-DE': ['portraits'], 'de-AT': [] },
   },
   // AT: the photo beside the green (p. 80), under a square box (p. 81/82, `hellgruen`), or the person (p. 83).
