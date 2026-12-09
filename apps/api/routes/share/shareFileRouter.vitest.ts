@@ -180,7 +180,7 @@ describe('GET /:shareToken (info) captions', () => {
 
   it('tells only the owning session that it owns the video', async () => {
     getShareByToken.mockResolvedValue(videoShare({ user_id: 'u-owner' }));
-    const isOwner = async (headers?: Record<string, string>) =>
+    const isOwner = async (headers: Record<string, string> = {}) =>
       (
         (await (await get('/api/share/abc123', { headers })).json()) as {
           share: { isOwner: boolean };
