@@ -54,6 +54,7 @@ const removeAllMemoryVectors = vi.fn(async (userId: string) => {
 const deleteThreadRecallPointsForUser = vi.fn(async (userId: string) => {
   effects.push(`recall points of ${userId}`);
 });
+const forgetStartSuggestions = vi.fn(async (_userId: string) => {});
 const reportBackgroundError = vi.fn();
 const env: Record<string, string | undefined> = {};
 const listConnections = vi.fn(async () => ({
@@ -109,6 +110,7 @@ vi.mock('../memory/memoryStore.js', () => ({
 }));
 vi.mock('../chat/threadRecallEmbeddingService.js', () => ({ deleteThreadRecallPointsForUser }));
 vi.mock('../../utils/reportBackgroundError.js', () => ({ reportBackgroundError }));
+vi.mock('../startSuggestions/service.js', () => ({ forgetStartSuggestions }));
 const removeUserOriginals = vi.fn(async () => undefined);
 vi.mock('../document-services/documentOriginals.js', () => ({ removeUserOriginals }));
 vi.mock('../../config/env.js', () => ({ env }));
@@ -285,6 +287,12 @@ describe('cleanUpBeforeProfileDelete', () => {
       expect.any(Error),
       expect.objectContaining({ job: 'account-deletion', store: 'document_originals' })
     );
+  });
+
+  it("drops the cached start suggestions, which quote the person's chats", async () => {
+    await cleanUpBeforeProfileDelete('user-1');
+
+    expect(forgetStartSuggestions).toHaveBeenCalledWith('user-1');
   });
 
   it('clears the chat-recall points when the memory vectors fail, and reports both', async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { validateSuggestions } from './generate.js';
-import { isPersonalizable } from './sources.js';
+import { systemPromptFor, validateSuggestions } from './generate.js';
+import { isPersonalizable, sourceFingerprint } from './sources.js';
 
 import type { SourceItem, SuggestionSources } from './types.js';
 
@@ -90,5 +90,22 @@ describe('isPersonalizable', () => {
     expect(isPersonalizable(sources(true, [item('chat', 1)]))).toBe(false);
     expect(isPersonalizable(sources(true, [item('chat', 1), item('document', 1)]))).toBe(true);
     expect(isPersonalizable(sources(true, [item('memory', 1)]))).toBe(true);
+  });
+});
+
+describe('systemPromptFor', () => {
+  it('names the Austrian party for de-AT and the German one for de-DE', () => {
+    expect(systemPromptFor('de-AT')).not.toContain('Bündnis 90');
+    expect(systemPromptFor('de-AT')).toContain('Die Grünen');
+    expect(systemPromptFor('de-DE')).toContain('Bündnis 90/Die Grünen');
+  });
+});
+
+describe('sourceFingerprint', () => {
+  it('changes with the locale, so a switch to de-AT regenerates', () => {
+    const items = [item('chat', 1)];
+    expect(sourceFingerprint(sources(true, items))).not.toBe(
+      sourceFingerprint({ ...sources(true, items), locale: 'de-AT' })
+    );
   });
 });

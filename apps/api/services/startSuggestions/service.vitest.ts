@@ -26,7 +26,8 @@ vi.mock('../../utils/redis/client.js', () => ({
   redisClient: { set: mocks.redisSet },
 }));
 
-const { getStartSuggestions, warmStartSuggestions } = await import('./service.js');
+const { forgetStartSuggestions, getStartSuggestions, warmStartSuggestions } =
+  await import('./service.js');
 const { sourceFingerprint } = await import('./sources.js');
 const { starterSet } = await import('./fallback.js');
 
@@ -181,5 +182,12 @@ describe('warmStartSuggestions', () => {
   it('never throws', async () => {
     mocks.load.mockRejectedValue(new Error('db down'));
     await expect(warmStartSuggestions('u1')).resolves.toBeUndefined();
+  });
+});
+
+describe('forgetStartSuggestions', () => {
+  it('drops the cached suggestions', async () => {
+    await forgetStartSuggestions('u1');
+    expect(mocks.deleteCached).toHaveBeenCalledWith('start-suggestions:v2:u1');
   });
 });

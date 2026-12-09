@@ -122,6 +122,11 @@ export async function getStartSuggestions(userId: string): Promise<StartSuggesti
   return { status: pending ? 'generating' : 'fallback', suggestions: starterSet(locale) };
 }
 
+/** Consent withdrawn or account deleted: the texts derive from the person's chats. */
+export async function forgetStartSuggestions(userId: string): Promise<void> {
+  await deleteCachedKey(cacheKey(userId));
+}
+
 /** Login trigger: same lock and freshness rule as the read, no answer. Never throws. */
 export async function warmStartSuggestions(userId: string): Promise<void> {
   try {

@@ -20,7 +20,9 @@ type ValidatedSuggestion = StartSuggestion & { basedOn: string[] };
 const CAPABILITIES =
   'Sharepics, Social-Media-Posts, Pressemitteilungen, Reden, Anträge, Aktionsideen, Flyer-Texte, Explainables (Erklärseiten in einfacher Sprache), Podcasts, Recherche in Notebooks und im Web';
 
-const SYSTEM_BASE = `Du schlägst einer Person von Bündnis 90/Die Grünen Einstiege für den Grünerator vor, einen KI-Assistenten für politische Arbeit. Die Vorschläge stehen unter dem Eingabefeld der Startseite; ein Klick setzt den Text ins Eingabefeld.
+const systemBase = (
+  party: string
+) => `Du schlägst einer Person von ${party} Einstiege für den Grünerator vor, einen KI-Assistenten für politische Arbeit. Die Vorschläge stehen unter dem Eingabefeld der Startseite; ein Klick setzt den Text ins Eingabefeld.
 
 Regeln:
 - 3 bis 5 Vorschläge, jeder höchstens 60 Zeichen (eine Zeile im Menü).
@@ -32,8 +34,8 @@ Regeln:
 - Keine zwei Vorschläge zur selben Quelle mit derselben Art; lieber verschiedene Themen.
 - Keine Floskeln, keine Emojis.`;
 
-const SYSTEM_DE = SYSTEM_BASE;
-const SYSTEM_AT = `${SYSTEM_BASE}
+const SYSTEM_DE = systemBase('Bündnis 90/Die Grünen');
+const SYSTEM_AT = `${systemBase('Die Grünen in Österreich')}
 
 ## LÄNDERKONTEXT: ÖSTERREICH
 Die Person arbeitet bei den Grünen in Österreich. Verwende österreichische Begriffe (Gemeinderat statt Stadtrat, Bezirk, Landtag, Nationalrat) und keine deutschen Gremien.`;
@@ -70,6 +72,10 @@ const KIND_LABEL: Record<SourceItem['kind'], string> = {
 
 function cell(value: string): string {
   return value.replace(/[|\n]/g, ' ').trim() || '–';
+}
+
+export function systemPromptFor(locale: SuggestionSources['locale']): string {
+  return locale === 'de-AT' ? SYSTEM_AT : SYSTEM_DE;
 }
 
 export function suggestionsPrompt(s: SuggestionSources): string {
@@ -127,7 +133,7 @@ export async function generateSuggestions(
     const result = await aiObject<ValidatedSuggestion[]>({
       lane: 'start_suggestions',
       pinned: BRIEFING_MODEL,
-      system: s.locale === 'de-AT' ? SYSTEM_AT : SYSTEM_DE,
+      system: systemPromptFor(s.locale),
       prompt: suggestionsPrompt(s),
       toolName: 'startvorschlaege_abgeben',
       toolDescription: 'Gib 3–5 persönliche Vorschläge für die Startseite ab.',
