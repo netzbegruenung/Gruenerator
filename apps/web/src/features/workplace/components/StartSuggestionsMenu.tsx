@@ -1,5 +1,5 @@
 import { useAui } from '@assistant-ui/react';
-import { type StartSuggestionKind } from '@gruenerator/contracts';
+import { type StartSuggestionKind, startSuggestionsResponseSchema } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import {
   DropdownMenu,
@@ -23,7 +23,9 @@ const GENERATING_RETRY_MS = 6_000;
 async function fetchStartSuggestions() {
   const res = await getContractsClient().startSuggestions.list();
   if (res.status !== 200) throw new Error('start suggestions unavailable');
-  return res.body;
+  // A 200 is not proof of the shape: a stub, an SPA fallback or an older server
+  // can answer with something else, and reading it unchecked crashed /start.
+  return startSuggestionsResponseSchema.parse(res.body);
 }
 
 /** „Vorschläge ▾" under the start composer: 3–5 prompts from the person's own recent work. */

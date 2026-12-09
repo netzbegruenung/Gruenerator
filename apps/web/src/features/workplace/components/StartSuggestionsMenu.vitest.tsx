@@ -74,6 +74,20 @@ describe('StartSuggestionsMenu', () => {
     expect(screen.queryByRole('button', { name: 'Vorschläge' })).not.toBeInTheDocument();
   });
 
+  it('renders nothing, and does not crash, when a 200 carries an unexpected body', async () => {
+    list.mockResolvedValue({ status: 200, body: {} });
+    renderWithProviders(
+      <>
+        <StartSuggestionsMenu />
+        <p>Rest der Startseite</p>
+      </>
+    );
+    await waitFor(() => expect(list).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByText('Rest der Startseite')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Vorschläge' })).not.toBeInTheDocument();
+  });
+
   it('asks again while the server is still generating', async () => {
     list
       .mockResolvedValueOnce(
