@@ -1,11 +1,12 @@
 import { type GroupFeedItem } from '@gruenerator/shared/groups';
+import { PiFiles } from 'react-icons/pi';
 
 import { ProjectAddMenu } from '../../ProjectAddMenu';
 import { ProjectInstructionsCard } from '../../ProjectInstructionsCard';
 import { ProjectRecipesCard } from '../../ProjectRecipesCard';
 import { useProject } from '../ProjectContext';
 
-import { ProjectContextRow } from './ProjectContextRow';
+import { ProjectSummaryRow } from './ProjectSummaryRow';
 import { type ProjectWidgetData } from './ProjectWidget';
 
 interface ProjectFixedWidgetProps {
@@ -33,7 +34,10 @@ export function ProjectFixedWidget({ data, onDiscuss }: ProjectFixedWidgetProps)
           onErrorMessage={p.onErrorMessage}
         />
       )}
-      <ProjectContextRow
+      <ProjectSummaryRow
+        icon={PiFiles}
+        title="Kontext"
+        openLabel="Kontext ansehen"
         count={data.fileItems.length}
         onOpen={data.onOpenContents}
         addMenu={
