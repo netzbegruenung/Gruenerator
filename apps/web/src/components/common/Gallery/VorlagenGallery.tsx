@@ -1,8 +1,6 @@
 import {
   GRUENERATOR_TEMPLATE_TYPE,
   sharepicCreatorLocaleSchema,
-  sharepicFormLabel,
-  sharepicFormSchema,
   type MarketplaceItemOf,
   type PrintVorlage,
   type SharepicCreatorLocale,
@@ -38,6 +36,11 @@ import {
 } from '../../../features/vorlagen/hooks/useSharepicVorlagen';
 import { useVorlageInteractions } from '../../../features/vorlagen/hooks/useVorlageInteractions';
 import { PRINT_PRODUCTS } from '../../../features/vorlagen/printProducts';
+import {
+  findVorlagenGroup,
+  groupHasForm,
+  VORLAGEN_GROUPS,
+} from '../../../features/vorlagen/vorlagenGroups';
 import { useAuthStore } from '../../../stores/authStore';
 import ErrorBoundary from '../../ErrorBoundary';
 import AddTemplateModal from '../AddTemplateModal/AddTemplateModal';
@@ -239,9 +242,7 @@ const VorlagenGallery = memo((): JSX.Element => {
     (selectedCategory === ALL_FILTER || selectedCategory === GRUENERATOR_TEMPLATE_TYPE) &&
     tags.length === 0;
   // The build of a Grünerator-Vorlage (Zitat, Termin, Karussell …): only the catalogue has one.
-  const form = showCatalog
-    ? (sharepicFormSchema.safeParse(searchParams.get('form')).data ?? null)
-    : null;
+  const form = showCatalog ? findVorlagenGroup(searchParams.get('form')) : null;
   const selectForm = useCallback(
     (value: string) =>
       setSearchParams(
@@ -288,9 +289,9 @@ const VorlagenGallery = memo((): JSX.Element => {
     const present = new Set((catalogQuery.data ?? []).map((v) => v.form));
     return [
       { id: ALL_FORMS, label: 'Alle Formen' },
-      ...sharepicFormSchema.options
-        .filter((id) => present.has(id))
-        .map((id) => ({ id, label: sharepicFormLabel(id) })),
+      ...VORLAGEN_GROUPS.filter((group) => group.forms.some((id) => present.has(id))).map(
+        (group) => ({ id: group.id, label: group.label })
+      ),
     ];
   }, [catalogQuery.data]);
 
@@ -336,7 +337,7 @@ const VorlagenGallery = memo((): JSX.Element => {
             (v) =>
               catalogMatches(v, textQuery) &&
               (!onlyFavorites || favoritedIds.has(v.id)) &&
-              (!form || v.form === form)
+              (!form || groupHasForm(form, v.form))
           )
         : [],
     [showCatalog, catalogQuery.data, textQuery, onlyFavorites, favoritedIds, form]
@@ -459,9 +460,9 @@ const VorlagenGallery = memo((): JSX.Element => {
             />
             {showCatalog && formOptions.length > 2 && (
               <FilterMenuButton
-                label={form ? `Form: ${sharepicFormLabel(form)}` : 'Form'}
+                label={form ? `Form: ${form.label}` : 'Form'}
                 menuLabel="Form"
-                value={form ?? ALL_FORMS}
+                value={form?.id ?? ALL_FORMS}
                 options={formOptions}
                 onChange={selectForm}
                 active={form !== null}
@@ -523,12 +524,7 @@ const VorlagenGallery = memo((): JSX.Element => {
               {isFiltered && (
                 <FilterChip label={activeFilter.label} onRemove={() => selectFilter(ALL_FILTER)} />
               )}
-              {form && (
-                <FilterChip
-                  label={sharepicFormLabel(form)}
-                  onRemove={() => selectForm(ALL_FORMS)}
-                />
-              )}
+              {form && <FilterChip label={form.label} onRemove={() => selectForm(ALL_FORMS)} />}
               {activeTags.map((tag) => (
                 <FilterChip key={tag} label={`#${tag}`} onRemove={() => removeTag(tag)} />
               ))}

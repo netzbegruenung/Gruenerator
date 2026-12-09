@@ -1,9 +1,4 @@
-import {
-  printVorlageThumbPath,
-  sharepicFormLabel,
-  sharepicFormSchema,
-  sharepicVorlageThumbPath,
-} from '@gruenerator/contracts';
+import { printVorlageThumbPath, sharepicVorlageThumbPath } from '@gruenerator/contracts';
 import { SectionHeader } from '@gruenerator/ui';
 import { useQuery } from '@tanstack/react-query';
 import { type JSX } from 'react';
@@ -13,6 +8,7 @@ import { type ToolThemeId } from '../../../config/toolRegistry';
 import { getToolTheme } from '../../../config/toolTheme';
 import { printVorlagenQuery, useSharepicVorlagen } from '../../vorlagen/hooks/useSharepicVorlagen';
 import { PRINT_PRODUCTS } from '../../vorlagen/printProducts';
+import { groupHasForm, VORLAGEN_GROUPS } from '../../vorlagen/vorlagenGroups';
 
 import { cn } from '@/utils/cn';
 import { resolveApiAssetUrl } from '@/utils/platform';
@@ -45,14 +41,14 @@ export function VorlagenCategories(): JSX.Element | null {
   const prints = useQuery(printVorlagenQuery()).data ?? [];
 
   const categories: Category[] = [
-    ...sharepicFormSchema.options.flatMap((form) => {
-      const first = sharepics.find((v) => v.form === form);
+    ...VORLAGEN_GROUPS.flatMap((group) => {
+      const first = sharepics.find((v) => groupHasForm(group, v.form));
       return first
         ? [
             {
-              key: form,
-              label: sharepicFormLabel(form),
-              href: `/vorlagen?form=${form}`,
+              key: group.id,
+              label: group.label,
+              href: `/vorlagen?form=${group.id}`,
               thumb: sharepicVorlageThumbPath(first.id, 1, first.thumbVersion),
             },
           ]
