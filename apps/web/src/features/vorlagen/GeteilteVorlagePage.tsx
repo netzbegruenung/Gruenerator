@@ -7,6 +7,8 @@ import { HiOutlineTemplate } from 'react-icons/hi';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
+import { recordVorlageNutzung } from './recordVorlageNutzung';
+
 import PageContainer from '@/components/common/PageContainer';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { useAuth } from '@/hooks/useAuth';
@@ -58,6 +60,7 @@ function GeteilteVorlageContent() {
         body: {},
       });
       if (res.status !== 201) throw new ApiError(res.status, `HTTP ${res.status}`);
+      recordVorlageNutzung('nutzer', data.template.id);
       void navigate(`/studio/canvas/${res.body.newCanvasId}`);
     } catch (e) {
       toast.error(

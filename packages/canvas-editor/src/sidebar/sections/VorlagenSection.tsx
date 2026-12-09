@@ -58,6 +58,7 @@ import {
   type SharepicBrand,
   type SharepicSeite,
   type SharepicSeiteTyp,
+  type VorlageNutzungArt,
 } from '@gruenerator/contracts';
 import {
   buildFolie,
@@ -139,6 +140,8 @@ interface VorlageCard {
   openAsNew: (() => void) | null;
   /** The page a page tile stands for; null on a whole-Vorlage tile. */
   seite: { n: number; of: number } | null;
+  /** What applying the tile counts as (`CanvasVorlagenService.recordUse`). */
+  use: { art: VorlageNutzungArt; id: string };
 }
 
 type Load<T> = { status: 'loading' } | { status: 'error' } | { status: 'ready'; items: T[] };
@@ -166,6 +169,7 @@ function printCards(
     compose,
     openAsNew,
     seite: of > 1 ? { n: i + 1, of } : null,
+    use: { art: 'print' as const, id: vorlage.id },
   }));
 }
 
@@ -185,6 +189,7 @@ function canvasCard(vorlage: CanvasVorlage): VorlageCard {
       ),
     openAsNew: null,
     seite: null,
+    use: { art: 'canvas', id: vorlage.id },
   };
 }
 
@@ -205,6 +210,8 @@ function ownCard(eigene: EigeneVorlage): VorlageCard {
     compose: eigene.compose,
     openAsNew: null,
     seite: null,
+    // Someone's own design or saved Vorlage: counted, never named.
+    use: { art: 'privat', id: '' },
   };
 }
 
@@ -411,6 +418,7 @@ export function VorlagenSection({
   const listPrint = service?.listPrint;
   const openPrintAsNew = service?.openPrintAsNew;
   const listMine = service?.listMine;
+  const recordUse = service?.recordUse;
   const composePrint = printService?.composePrint;
   const impressum = printService?.imprint;
 
@@ -523,6 +531,7 @@ export function VorlagenSection({
         const shownId = seite ? deck.getPages()[seite.n - 1]?.id : null;
         if (shownId) onShowPage?.(shownId);
       }
+      recordUse?.(vorlage.use.art, vorlage.use.id);
       if (replacing) {
         setPending({ title: vorlage.titel, undo: 'pages', source: 'template' });
         announce(`Vorlage angewendet: ${vorlage.titel}. Behalten oder verwerfen.`);
@@ -575,6 +584,7 @@ export function VorlagenSection({
       const page = { configId: slideLayoutConfigId(layoutLocale), state };
       const ops = seiteDeckOps(current, afterPageId, page, uuid);
       const [inserted] = deck.replaceDeck(ops);
+      recordUse?.('folie', stil);
       const shownId = inserted ?? ops.updates[0]?.pageId;
       if (shownId) onShowPage?.(shownId);
     } catch (err) {
@@ -697,6 +707,7 @@ export function VorlagenSection({
         pages={pages}
         deck={deck}
         locale={layoutLocale}
+        onApplied={recordUse ? (stil) => recordUse('folie', stil) : undefined}
       />
       <DeckSlidePicker
         load={service?.loadDeckVorlagen ?? null}
