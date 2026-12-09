@@ -9,36 +9,28 @@ import { FORMAT_THUMBS } from './formatThumbs';
 import { cn } from '@/utils/cn';
 
 const TILE = cn(
-  'flex w-36 shrink-0 cursor-pointer flex-col gap-2 rounded-xl border border-border bg-background p-2 pb-3 text-left',
-  'transition-colors hover:border-primary-500 hover:bg-background-alt',
+  'group flex w-32 shrink-0 cursor-pointer flex-col items-center gap-2 rounded-lg border-0 bg-transparent p-1 text-center',
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600'
 );
 
-/** A tinted stage with the example design in the format's real proportions. */
+/** The example design in the format's real proportions, its name underneath. */
 function TileBody({ format }: { format: StudioFormat }): JSX.Element {
   const [width, height] = format.ratio;
   return (
     <>
-      <span
-        aria-hidden
-        className="flex h-24 items-center justify-center rounded-lg bg-primary-50 p-2 dark:bg-grey-800"
-      >
+      <span aria-hidden className="flex size-24 items-center justify-center">
         <span
           style={{ aspectRatio: `${width} / ${height}` }}
           className={cn(
-            'max-h-full max-w-full overflow-hidden rounded-sm shadow-sm',
+            'max-h-full max-w-full overflow-hidden rounded-md shadow-sm ring-1 ring-black/5',
+            'transition-transform group-hover:-translate-y-0.5 motion-reduce:transition-none',
             width > height ? 'w-full' : 'h-full'
           )}
         >
           {FORMAT_THUMBS[format.id]}
         </span>
       </span>
-      <span className="flex flex-col">
-        <span className="truncate text-sm font-semibold text-foreground-heading">
-          {format.title}
-        </span>
-        <span className="truncate text-xs text-grey-600 dark:text-grey-400">{format.detail}</span>
-      </span>
+      <span className="text-sm leading-tight text-balance text-foreground">{format.title}</span>
     </>
   );
 }
@@ -56,7 +48,7 @@ export function FormatStrip(): JSX.Element {
 
   return (
     <nav aria-label="Neu erstellen">
-      <ul className="-mx-1 m-0 flex list-none gap-3 overflow-x-auto px-1 py-1">
+      <ul className="mx-auto my-0 flex w-fit max-w-full list-none gap-3 overflow-x-auto p-1">
         {visibleStudioFormats().map((format) => {
           const href = studioFormatHref(format);
           return (
