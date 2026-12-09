@@ -37,6 +37,7 @@ import {
   useSharepicVorlagen,
 } from '../../../features/vorlagen/hooks/useSharepicVorlagen';
 import { useVorlageInteractions } from '../../../features/vorlagen/hooks/useVorlageInteractions';
+import { PRINT_PRODUCTS } from '../../../features/vorlagen/printProducts';
 import { useAuthStore } from '../../../stores/authStore';
 import ErrorBoundary from '../../ErrorBoundary';
 import AddTemplateModal from '../AddTemplateModal/AddTemplateModal';
@@ -56,9 +57,6 @@ import {
 import VorlagenCard from './VorlagenCard';
 
 import { cn } from '@/utils/cn';
-
-/** The print products a link can narrow the print category to (`?druck=`). */
-const PRINT_PRODUCTS = ['visitenkarte', 'a6'] as const;
 
 const DEBOUNCE_DELAY = 500;
 
@@ -353,14 +351,13 @@ const VorlagenGallery = memo((): JSX.Element => {
   const printQuery = useQuery({ ...printVorlagenQuery(land), enabled: showPrint });
   // `?druck=visitenkarte`: the Studio's print tiles open the catalogue on one product.
   const druck = isPrint
-    ? (PRINT_PRODUCTS.find((id) => id === searchParams.get('druck')) ?? null)
+    ? (PRINT_PRODUCTS.find((product) => product.id === searchParams.get('druck')) ?? null)
     : null;
   const printVorlagen = useMemo(
     () =>
       showPrint
         ? (printQuery.data ?? []).filter(
-            (v) =>
-              printMatches(v, textQuery) && (!druck || v.spec.format.startsWith(`print-${druck}-`))
+            (v) => printMatches(v, textQuery) && (!druck || druck.formats.test(v.spec.format))
           )
         : [],
     [showPrint, printQuery.data, textQuery, druck]

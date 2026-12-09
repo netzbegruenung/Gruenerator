@@ -11,6 +11,7 @@ import { Route, Routes, useLocation } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../test/msw-server';
+import { PRINT_VORLAGEN_FIXTURE } from '../../test/printVorlagenFixture';
 
 import StudioPage from './StudioPage';
 
@@ -101,7 +102,10 @@ function serve(
   deletes = [];
   uploads = 0;
   server.use(
-    http.get(`${API}/auth/templates/popular`, () => HttpResponse.json({ items: [] })),
+    http.get(`${API}/sharepic-vorlagen/print`, () =>
+      HttpResponse.json({ vorlagen: PRINT_VORLAGEN_FIXTURE })
+    ),
+    http.get(`${API}/sharepic-vorlagen`, () => HttpResponse.json({ vorlagen: [] })),
     http.get(`${API}/video-projects`, () => HttpResponse.json([])),
     http.get(`${API}/content/mediathek`, ({ request }) => {
       const params = new URL(request.url).searchParams;
@@ -256,6 +260,18 @@ describe('StudioPage', () => {
     expect(screen.getByRole('button', { name: 'Rede' })).toBeInTheDocument();
     expect(screen.getByText(/^Video · /)).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('offers the kinds of Vorlagen the catalogue holds', async () => {
+    serve();
+    renderPage();
+
+    const section = within(await screen.findByRole('region', { name: 'Vorlagen durchsuchen' }));
+    expect(section.getByRole('link', { name: 'Visitenkarte' })).toHaveAttribute(
+      'href',
+      '/vorlagen?cat=print&druck=visitenkarte'
+    );
+    expect(section.queryByRole('link', { name: 'Zitat' })).toBeNull();
   });
 
   it('creates a whiteboard from its tile and opens it', async () => {

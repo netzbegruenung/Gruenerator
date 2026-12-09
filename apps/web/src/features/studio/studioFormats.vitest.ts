@@ -6,7 +6,6 @@ import {
   newDesignTitle,
   STUDIO_FORMATS,
   studioFormatHref,
-  visibleStudioFormats,
 } from './studioFormats';
 
 describe('STUDIO_FORMATS', () => {
@@ -29,14 +28,6 @@ describe('STUDIO_FORMATS', () => {
     expect(studioFormatHref(byId('story'))).toBe('/studio/sharepic/neu?format=story-portrait');
     expect(studioFormatHref(byId('reel'))).toBe('/studio/videoeditor');
     expect(studioFormatHref(byId('whiteboard'))).toBeNull();
-    expect(studioFormatHref(byId('visitenkarte'))).toBe('/vorlagen?cat=print&druck=visitenkarte');
-  });
-
-  it('shows the postcard only in Austria', () => {
-    const ids = (land: 'de-DE' | 'de-AT') => visibleStudioFormats(land).map((f) => f.id);
-    expect(ids('de-DE')).not.toContain('postkarte');
-    expect(ids('de-AT')).toContain('postkarte');
-    expect(ids('de-DE')).toContain('visitenkarte');
   });
 
   it('refuses print and unknown ids', () => {

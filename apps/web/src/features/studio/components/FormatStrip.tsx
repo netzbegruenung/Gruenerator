@@ -57,7 +57,7 @@ export function FormatStrip(): JSX.Element {
   return (
     <nav aria-label="Neu erstellen">
       <ul className="mx-auto my-0 flex w-fit max-w-full list-none gap-3 overflow-x-auto p-1">
-        {visibleStudioFormats(locale).map((format) => {
+        {visibleStudioFormats().map((format) => {
           const href = studioFormatHref(format);
           return (
             <li key={format.id} className="flex">
