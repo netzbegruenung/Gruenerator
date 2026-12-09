@@ -53,12 +53,12 @@ describe('composeBanner', () => {
     }
   }
 
-  it('draws the flower only in Germany, the logo in both', () => {
+  it('draws the flower in Germany and the logo in Austria', () => {
     const assets = (locale: 'de-DE' | 'de-AT') =>
       composeBanner('newsletter-header', locale, { measure }).slides[0].assetInstances.map(
         (a) => a.id
       );
-    expect(assets('de-DE')).toEqual(['bn-blume', 'bn-logo']);
+    expect(assets('de-DE')).toEqual(['bn-blume']);
     expect(assets('de-AT')).toEqual(['bn-logo']);
   });
 });
