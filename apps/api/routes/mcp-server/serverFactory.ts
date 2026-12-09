@@ -55,6 +55,8 @@ import {
   createRecurringTaskMcp,
   createUserAgentMcp,
   joinGroupDirect,
+  addGroupTextMcp,
+  searchGroupMcp,
   setGroupVisibilityMcp,
   setNotebookVisibilityMcp,
   shareDocToGroupMcp,
@@ -795,30 +797,46 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
   // ── groups ────────────────────────────────────────────────────────────────
   if (has('groups:read')) {
     const groupsWrite = has('groups:write');
+    const addText = contentWrite;
+    const actions: [string, ...string[]] = ['list', 'find', 'get', 'content', 'search'];
+    if (groupsWrite) actions.push('create', 'join', 'update', 'set_visibility');
+    if (addText) actions.push('add_text');
+    const overrides: Record<string, (args: Record<string, unknown>) => Promise<unknown>> = {
+      search: (args) => searchGroupMcp(userId, args),
+    };
+    if (groupsWrite) {
+      overrides.create = (args) => createGroupDirect(userId, args);
+      overrides.join = (args) => joinGroupDirect(userId, args);
+      overrides.set_visibility = (args) => setGroupVisibilityMcp(userId, args);
+    }
+    if (addText) overrides.add_text = (args) => addGroupTextMcp(userId, args);
+    const searchNote =
+      ' In den Dateien und Docs eines Projekts gezielt suchen (search mit query und groupId oder groupName).';
+    const addTextNote =
+      ' Einen Text als Datei ins Projekt legen (add_text mit title, text und groupId oder groupName).';
+    const confirmActions = [
+      ...(groupsWrite ? ['join', 'set_visibility'] : []),
+      ...(addText ? ['add_text'] : []),
+    ];
     registerAiTool(server, 'groups', makeGroupsTool(ctx), {
       description: groupsWrite
-        ? `Zugriff auf die Projekte der Person: auflisten (list — die id steht im ref), per Name finden (find), Details ansehen (get), die geteilten Inhalte mit Links auflisten (content), neues Projekt anlegen (create), per Einladungstoken beitreten (join), Name/Beschreibung ändern (update, nur Admins), öffentlich listen oder privat stellen (set_visibility mit isPublic, nur Admins). join und set_visibility verlangen das zweistufige confirm-Protokoll. Mitglieder verwalten ist hier nicht möglich.`
-        : `Die Projekte der Person auflisten (list — die id steht im ref), per Name finden (find), Details ansehen (get) oder die geteilten Inhalte mit Links auflisten (content).`,
-      actions: groupsWrite
-        ? ['list', 'find', 'get', 'content', 'create', 'join', 'update', 'set_visibility']
-        : ['list', 'find', 'get', 'content'],
-      ...(groupsWrite
+        ? `Zugriff auf die Projekte der Person: auflisten (list — die id steht im ref), per Name finden (find), Details ansehen (get), die geteilten Inhalte mit Links auflisten (content), neues Projekt anlegen (create), per Einladungstoken beitreten (join), Name/Beschreibung ändern (update, nur Admins), öffentlich listen oder privat stellen (set_visibility mit isPublic, nur Admins).${searchNote}${addText ? addTextNote : ''} ${confirmActions.join(', ')} verlangen das zweistufige confirm-Protokoll. Mitglieder verwalten ist hier nicht möglich.`
+        : `Die Projekte der Person auflisten (list — die id steht im ref), per Name finden (find), Details ansehen (get) oder die geteilten Inhalte mit Links auflisten (content).${searchNote}${addText ? `${addTextNote} add_text verlangt das zweistufige confirm-Protokoll.` : ''}`,
+      actions,
+      ...(confirmActions.length > 0
         ? {
             extraShape: {
               confirm: z
                 .boolean()
                 .default(false)
                 .describe(
-                  'Nur bei join und set_visibility: erst true setzen, nachdem die Person zugestimmt hat.'
+                  `Nur bei ${confirmActions.join(', ')}: erst true setzen, nachdem die Person zugestimmt hat.`
                 ),
             },
-            overrides: {
-              create: (args) => createGroupDirect(userId, args),
-              join: (args) => joinGroupDirect(userId, args),
-              set_visibility: (args) => setGroupVisibilityMcp(userId, args),
-            },
           }
-        : { readOnly: true }),
+        : {}),
+      overrides,
+      ...(groupsWrite || addText ? {} : { readOnly: true }),
     });
   }
 
