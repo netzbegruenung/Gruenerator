@@ -19,7 +19,7 @@ const LOCK_TTL_SECONDS = 60;
 const REFRESH_MIN_AGE_MS = 30 * 60 * 1000;
 const MIN_SHOWN = 3;
 
-const cacheKey = (userId: string) => `start-suggestions:v1:${userId}`;
+const cacheKey = (userId: string) => `start-suggestions:v2:${userId}`;
 const lockKey = (userId: string) => `start-suggestions:lock:${userId}`;
 
 const cacheSchema = z.object({

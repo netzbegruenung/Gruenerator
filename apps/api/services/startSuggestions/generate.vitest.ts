@@ -54,7 +54,7 @@ describe('validateSuggestions', () => {
 
   it('rejects overlong text and unknown kinds', () => {
     const base = [entry('Auftrag eins'), entry('Auftrag zwei')];
-    expect(validateSuggestions({ suggestions: [...base, entry('x'.repeat(141))] }, REFS).ok).toBe(
+    expect(validateSuggestions({ suggestions: [...base, entry('x'.repeat(71))] }, REFS).ok).toBe(
       false
     );
     expect(

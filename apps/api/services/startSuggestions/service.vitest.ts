@@ -96,7 +96,7 @@ describe('getStartSuggestions', () => {
     mocks.load.mockResolvedValue(sources({ hasConsent: false, items: [] }));
     const res = await getStartSuggestions('u1');
     expect(res).toEqual({ status: 'fallback', suggestions: starterSet('de-DE') });
-    expect(mocks.deleteCached).toHaveBeenCalledWith('start-suggestions:v1:u1');
+    expect(mocks.deleteCached).toHaveBeenCalledWith('start-suggestions:v2:u1');
     expect(mocks.generate).not.toHaveBeenCalled();
   });
 
@@ -107,7 +107,7 @@ describe('getStartSuggestions', () => {
     expect(mocks.generate).toHaveBeenCalledTimes(1);
     await flush();
     expect(mocks.setCached).toHaveBeenCalledWith(
-      'start-suggestions:v1:u1',
+      'start-suggestions:v2:u1',
       expect.objectContaining({ fingerprint: sourceFingerprint(sources()) }),
       7 * 24 * 3600
     );

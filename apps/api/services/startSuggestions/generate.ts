@@ -11,8 +11,8 @@ const log = createLogger('startSuggestions');
 
 const MIN_SUGGESTIONS = 3;
 const MAX_SUGGESTIONS = 5;
-/** The prompt asks for 120; the contract allows 140, the slack absorbs a near miss. */
-const TEXT_MAX = 140;
+/** One line in the 520 px menu at 15 px holds ~62 characters. The prompt asks for 60; the slack absorbs a near miss. */
+const TEXT_MAX = 70;
 const TIMEOUT_MS = 20_000;
 
 type ValidatedSuggestion = StartSuggestion & { basedOn: string[] };
@@ -23,7 +23,7 @@ const CAPABILITIES =
 const SYSTEM_BASE = `Du schlägst einer Person von Bündnis 90/Die Grünen Einstiege für den Grünerator vor, einen KI-Assistenten für politische Arbeit. Die Vorschläge stehen unter dem Eingabefeld der Startseite; ein Klick setzt den Text ins Eingabefeld.
 
 Regeln:
-- 3 bis 5 Vorschläge, jeder höchstens 120 Zeichen.
+- 3 bis 5 Vorschläge, jeder höchstens 60 Zeichen (eine Zeile im Menü).
 - Jeder Vorschlag ist ein fertiger Auftrag an den Grünerator in der Du-Form, im Imperativ oder als Frage („Schreib …", „Erstelle ein Sharepic …", „Was sagt …?").
 - Jeder Vorschlag knüpft erkennbar an die Quellen an und nennt in basedOn die Kurz-Ids (c1, d1, m1 …), auf denen er beruht.
 - kind: "image" für Sharepics und Bilder, "research" für Recherche und Fragen, sonst "text".
@@ -47,7 +47,7 @@ const TOOL_SCHEMA = {
       items: {
         type: 'object',
         properties: {
-          text: { type: 'string', description: 'Der Auftrag, höchstens 120 Zeichen' },
+          text: { type: 'string', description: 'Der Auftrag, höchstens 60 Zeichen' },
           kind: { type: 'string', enum: ['image', 'text', 'research'] },
           basedOn: {
             type: 'array',
@@ -98,8 +98,7 @@ export function validateSuggestions(
     const n = index + 1;
     const text = typeof entry?.text === 'string' ? entry.text.trim() : '';
     if (!text) return { ok: false, error: `Vorschlag ${n}: text fehlt` };
-    if (text.length > TEXT_MAX)
-      return { ok: false, error: `Vorschlag ${n}: höchstens 120 Zeichen` };
+    if (text.length > TEXT_MAX) return { ok: false, error: `Vorschlag ${n}: höchstens 60 Zeichen` };
     const kind = startSuggestionKindSchema.safeParse(entry?.kind);
     if (!kind.success)
       return { ok: false, error: `Vorschlag ${n}: kind muss image, text oder research sein` };

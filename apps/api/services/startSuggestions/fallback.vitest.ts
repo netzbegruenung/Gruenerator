@@ -10,6 +10,9 @@ describe('starterSet', () => {
     expect(de).toHaveLength(4);
     expect(at).toHaveLength(4);
     expect(at).not.toEqual(de);
-    for (const s of [...de, ...at]) expect(startSuggestionSchema.safeParse(s).success).toBe(true);
+    for (const s of [...de, ...at]) {
+      expect(startSuggestionSchema.safeParse(s).success).toBe(true);
+      expect(s.text.length).toBeLessThanOrEqual(60);
+    }
   });
 });
