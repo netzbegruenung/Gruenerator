@@ -128,12 +128,10 @@ export type StudioFormatId = StudioFormat['id'];
 /** The strip without the tools this instance does not offer. */
 export function visibleStudioFormats(): StudioFormat[] {
   const offered = new Set(filterWorkplaceTools(CANVAS_TOOLS).map((tool) => tool.id));
-  return STUDIO_FORMATS.filter(
-    (format) =>
-      format.target.kind !== 'path' ||
-      !('toolId' in format.target) ||
-      offered.has(format.target.toolId)
-  );
+  return STUDIO_FORMATS.filter((format) => {
+    const toolId = 'toolId' in format.target ? (format.target.toolId ?? null) : null;
+    return toolId === null || offered.has(toolId);
+  });
 }
 
 /** The title a new canvas of this format starts with. */
@@ -141,7 +139,7 @@ export function newDesignTitle(format: StudioCanvasFormat): string {
   const entry = STUDIO_FORMATS.find(
     (f) => f.target.kind === 'canvas' && f.target.format === format
   );
-  return entry && 'newTitle' in entry ? entry.newTitle : 'Neues Design';
+  return (entry && 'newTitle' in entry ? entry.newTitle : null) ?? 'Neues Design';
 }
 
 /** Where a format tile links to; the whiteboard is created on the click instead. */
