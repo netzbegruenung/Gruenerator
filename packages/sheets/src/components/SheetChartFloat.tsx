@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import {
   Area,
   AreaChart,
@@ -20,6 +21,46 @@ import { type SheetChartData } from '../ai/buildChartData.js';
 
 /** Grünerator brand palette (matches packages/ui chart.tsx). */
 const COLORS = ['#005538', '#57ab27', '#8AC9B0', '#46962b', '#e6007e', '#f5a623', '#2b6cb0'];
+
+/**
+ * WCAG 1.4.1: series differ by more than colour. Lines/areas get a dash pattern,
+ * bars a fill pattern (solid, hatched, dotted, cross-hatched), pie slices a label.
+ */
+const DASHES = [undefined, '6 3', '2 3', '9 3 2 3'] as const;
+const dash = (i: number) => DASHES[i % DASHES.length];
+const PATTERN_COUNT = 4;
+
+function patternDefs(prefix: string, count: number) {
+  return (
+    <defs>
+      {COLORS.slice(0, Math.min(count, PATTERN_COUNT)).map((color, i) =>
+        i === 0 ? null : (
+          <pattern
+            key={i}
+            id={`${prefix}-${i}`}
+            width="6"
+            height="6"
+            patternUnits="userSpaceOnUse"
+            patternTransform={i === 1 ? 'rotate(45)' : undefined}
+          >
+            <rect width="6" height="6" fill={color} fillOpacity={0.25} />
+            {i === 1 ? <line x1="0" y1="0" x2="0" y2="6" stroke={color} strokeWidth="3" /> : null}
+            {i === 2 ? <circle cx="3" cy="3" r="1.6" fill={color} /> : null}
+            {i === 3 ? (
+              <path d="M0 3H6M3 0V6" stroke={color} strokeWidth="1.2" fill="none" />
+            ) : null}
+          </pattern>
+        )
+      )}
+    </defs>
+  );
+}
+
+const patternFill = (prefix: string, i: number) =>
+  i % PATTERN_COUNT === 0 ? COLORS[i % COLORS.length] : `url(#${prefix}-${i % PATTERN_COUNT})`;
+
+const pieSliceLabel = (props: { name?: string | number; percent?: number }) =>
+  `${props.name ?? ''} ${Math.round((props.percent ?? 0) * 100)} %`;
 
 /**
  * Props a Univer Float DOM passes to a registered component: `data` is the
@@ -52,6 +93,7 @@ const wrapperStyle: React.CSSProperties = {
  * workbook snapshot and synced through the mutation-log bridge).
  */
 export function SheetChartFloat({ data }: SheetChartFloatProps) {
+  const prefix = `sheet-chart-${useId().replace(/:/g, '')}`;
   if (!data || data.rows.length === 0 || data.seriesKeys.length === 0) {
     return <div style={wrapperStyle}>Keine Diagrammdaten</div>;
   }
@@ -84,8 +126,14 @@ export function SheetChartFloat({ data }: SheetChartFloatProps) {
               <YAxis fontSize={11} />
               <Tooltip />
               <Legend />
+              {patternDefs(prefix, seriesKeys.length)}
               {seriesKeys.map((key, i) => (
-                <Bar key={key} dataKey={key} fill={COLORS[i % COLORS.length]} />
+                <Bar
+                  key={key}
+                  dataKey={key}
+                  fill={patternFill(prefix, i)}
+                  stroke={COLORS[i % COLORS.length]}
+                />
               ))}
             </BarChart>
           ) : chartType === 'line' ? (
@@ -96,7 +144,14 @@ export function SheetChartFloat({ data }: SheetChartFloatProps) {
               <Tooltip />
               <Legend />
               {seriesKeys.map((key, i) => (
-                <Line key={key} type="monotone" dataKey={key} stroke={COLORS[i % COLORS.length]} />
+                <Line
+                  key={key}
+                  type="monotone"
+                  dataKey={key}
+                  stroke={COLORS[i % COLORS.length]}
+                  strokeWidth={2}
+                  strokeDasharray={dash(i)}
+                />
               ))}
             </LineChart>
           ) : chartType === 'area' ? (
@@ -112,6 +167,8 @@ export function SheetChartFloat({ data }: SheetChartFloatProps) {
                   type="monotone"
                   dataKey={key}
                   stroke={COLORS[i % COLORS.length]}
+                  strokeWidth={2}
+                  strokeDasharray={dash(i)}
                   fill={COLORS[i % COLORS.length]}
                   fillOpacity={0.3}
                 />
@@ -130,6 +187,7 @@ export function SheetChartFloat({ data }: SheetChartFloatProps) {
                 cy="50%"
                 outerRadius="80%"
                 innerRadius={chartType === 'donut' ? '55%' : 0}
+                label={pieSliceLabel}
               >
                 {rows.map((_, i) => (
                   <Cell key={i} fill={COLORS[i % COLORS.length]} />
