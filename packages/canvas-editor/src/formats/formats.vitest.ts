@@ -60,6 +60,7 @@ describe('Format-Ids', () => {
       ['print-a6-quer', 'print'],
       ['print-briefbogen-a4', 'print'],
       ['print-zeitung-a4', 'print'],
+      ['print-a5-hoch', 'print'],
       ['story-portrait', 'digital'],
     ]);
   });
@@ -128,6 +129,7 @@ describe('Druckformate', () => {
     ['print-a6-quer', { w: 148, h: 105 }, 3, 2, 2000, 1442, 300, 'last-page'],
     ['print-briefbogen-a4', { w: 210, h: 297 }, 5, 2, 1426, 2000, 300, null],
     ['print-zeitung-a4', { w: 210, h: 297 }, 5, 4, 1426, 2000, 300, 'last-page'],
+    ['print-a5-hoch', { w: 148, h: 210 }, 4, 1, 1426, 2000],
   ] as const)('%s', (id, trimMm, safeMm, seiten, width, height, exportDpi = 300, impressum?) => {
     const f = print(id);
     expect(f.print).toEqual({
