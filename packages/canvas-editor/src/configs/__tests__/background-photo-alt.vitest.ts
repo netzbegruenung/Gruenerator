@@ -1,5 +1,6 @@
 import { loadCanvasConfig } from '@ggraphic/editor/config';
 import { pictureAlt } from '@ggraphic/editor/internal/utils/layerLabels';
+import { clearReplacedPictureAlts } from '@ggraphic/editor/internal/utils/pictureAltState';
 import { BACKGROUND_IMAGE_NODE_ID } from '@ggraphic/editor/internal/utils/printImageInfo';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -59,27 +60,47 @@ describe.each(TEMPLATES)('%s: the background photo has alt text', (type) => {
     expect(pictureAlt(photo(), state)).toBe(ALT);
   });
 
+  // The editor blanks the text on any local edit that swaps the photo
+  // (`clearReplacedPictureAlts`, the wrapper GenericCanvas puts around the
+  // actions' setter), keyed on the element's srcKey/altKey. This runs the
+  // template's own photo action through that wrapper.
   it('drops the alt text when the photo is replaced', () => {
     let state: Record<string, unknown> = {
       ...config.createInitialState({}),
       currentImageSrc: 'https://example.org/foto.jpg',
       [PHOTO_ALT_KEY]: ALT,
     };
+    const history: Array<Record<string, unknown>> = [];
     const setState = (next: unknown) => {
-      state =
+      const merged =
         typeof next === 'function'
           ? (next as (s: typeof state) => typeof state)(state)
           : { ...state, ...(next as typeof state) };
+      state = clearReplacedPictureAlts(config.elements, state, merged) as typeof state;
     };
-    const noop = () => {};
-    const actions = config.createActions(() => state as never, setState as never, noop, noop, {});
+    const saveToHistory = (entry: unknown) => history.push(entry as Record<string, unknown>);
+    const actions = config.createActions(
+      () => state as never,
+      setState as never,
+      saveToHistory as never,
+      () => {},
+      {}
+    );
     const onImageChange = config.background?.(state as never, actions)?.onImageChange;
     if (!onImageChange) throw new Error(`${type}: no photo door`);
     onImageChange(
       new File(['x'], 'neu.jpg', { type: 'image/jpeg' }),
       'https://example.org/neu.jpg'
     );
+    expect(state.currentImageSrc).toBe('https://example.org/neu.jpg');
     expect(pictureAlt(photo(), state)).toBeNull();
+    // The editor restores a history entry as it is: an entry that shows the new
+    // photo must not carry the old photo's text (a redo would bring it back).
+    for (const entry of history) {
+      if (entry.currentImageSrc === 'https://example.org/neu.jpg') {
+        expect(pictureAlt(photo(), entry)).toBeNull();
+      }
+    }
   });
 });
 
