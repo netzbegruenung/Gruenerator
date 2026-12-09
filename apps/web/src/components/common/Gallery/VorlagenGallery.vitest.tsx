@@ -285,13 +285,15 @@ describe('VorlagenGallery', () => {
 
     await user.click(screen.getByRole('button', { name: 'Form' }));
     // Only the forms the catalogue holds are offered.
-    expect(screen.queryByRole('menuitemradio', { name: 'Bingo' })).toBeNull();
-    await user.click(await screen.findByRole('menuitemradio', { name: 'Termine' }));
+    expect(screen.queryByRole('menuitemradio', { name: 'Einzelbild & Schlagzeile' })).toBeNull();
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Termine & Veranstaltung' }));
 
     expect(await screen.findByText('1 Vorlage')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sommerfest' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Zitat auf Grün' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Form: Termine' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Form: Termine & Veranstaltung' })
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Termine.*entfernen|entfernen.*Termine/ }));
     expect(await screen.findByRole('button', { name: 'Zitat auf Grün' })).toBeInTheDocument();
