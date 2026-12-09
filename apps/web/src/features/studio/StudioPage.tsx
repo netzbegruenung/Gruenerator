@@ -35,6 +35,7 @@ import { WorkplaceHero } from '../workplace/components/WorkplaceHero';
 
 import { FormatStrip } from './components/FormatStrip';
 import { StudioHero } from './components/StudioHero';
+import { VorlagenCategories } from './components/VorlagenCategories';
 
 import { cn } from '@/utils/cn';
 
@@ -197,6 +198,8 @@ function Studio(): JSX.Element {
         <StudioHero search={filters.searchInput} onSearch={filters.setSearchInput} />
 
         <FormatStrip />
+
+        {!filters.search && <VorlagenCategories />}
 
         <SubscribedCollectionSection show="assets" />
 

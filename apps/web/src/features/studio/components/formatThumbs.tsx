@@ -345,40 +345,6 @@ const DRAWINGS: Record<StudioFormatId, Drawing> = {
       </>
     ),
   },
-  // A business card: mark on the left, name and contact lines.
-  visitenkarte: {
-    width: 85,
-    height: 55,
-    draw: (p) => (
-      <>
-        <rect width="85" height="55" fill={WHITE} />
-        <rect width="27" height="55" fill={p.dark} />
-        <circle cx="13.5" cy="27.5" r="7" fill={p.soft} />
-        <rect x="34" y="14" width="34" height="6" rx="3" fill={p.dark} />
-        <rect x="34" y="25" width="24" height="4" rx="2" fill={p.light} />
-        <rect x="34" y="36" width="40" height="3.5" rx="1.75" fill={p.pale} />
-        <rect x="34" y="43" width="30" height="3.5" rx="1.75" fill={p.pale} />
-      </>
-    ),
-  },
-  // A postcard: picture above, stamp and address lines below.
-  postkarte: {
-    width: 71,
-    height: 100,
-    draw: (p) => (
-      <>
-        <rect width="71" height="100" fill={WHITE} />
-        <rect width="71" height="56" fill={p.soft} />
-        <circle cx="52" cy="16" r="7" fill={WHITE} />
-        <path d="M0 56L24 24L42 44L52 35L71 56Z" fill={p.dark} />
-        <rect x="50" y="63" width="14" height="17" rx="1.5" fill={p.light} />
-        <rect x="8" y="66" width="32" height="4" rx="2" fill={p.dark} />
-        <rect x="8" y="76" width="36" height="3.5" rx="1.75" fill={p.pale} />
-        <rect x="8" y="84" width="36" height="3.5" rx="1.75" fill={p.pale} />
-        <rect x="8" y="92" width="24" height="3.5" rx="1.75" fill={p.pale} />
-      </>
-    ),
-  },
 };
 
 export function FormatThumb({
