@@ -1,4 +1,4 @@
-import { Button } from '@gruenerator/ui';
+import { announce, Button } from '@gruenerator/ui';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -35,7 +35,10 @@ export function GenerateCaptionsButton({ shareToken, title }: GenerateCaptionsBu
       const state: VideoStartState = { videoStartFiles: [file] };
       void navigate('/studio/video', { state });
     } catch {
-      setError('Das Video konnte nicht geladen werden. Bitte versuche es erneut.');
+      const message = 'Das Video konnte nicht geladen werden. Bitte versuche es erneut.';
+      setError(message);
+      // The paragraph below mounts with its text; the app's announcer is what gets it read (#6266).
+      announce(message, 'assertive');
       setLoading(false);
     }
   };
@@ -54,11 +57,7 @@ export function GenerateCaptionsButton({ shareToken, title }: GenerateCaptionsBu
       <p className="m-0 text-xs text-foreground-muted">
         Erstellt aus der Tonspur automatisch Untertitel im Simple Reel.
       </p>
-      {error && (
-        <p role="alert" className="m-0 text-sm text-[var(--error-red)]">
-          {error}
-        </p>
-      )}
+      {error && <p className="m-0 text-sm text-[var(--error-red)]">{error}</p>}
     </div>
   );
 }
