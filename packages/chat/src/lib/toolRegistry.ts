@@ -124,6 +124,8 @@ export const UI_TOOL_NAMES = z.enum([
   'website_werkzeug_laden',
   // Lader der Parlamentsgruppe (parlament_lesen, bundestag_reden, …).
   'parlament_werkzeuge_laden',
+  // Sucht zurückgestellte Werkzeuge eines grossen Konnektors (mcpToolSearch.ts).
+  'mcp_werkzeuge_suchen',
   // `@antragsgruennrw` und der Lader seiner Gruppe.
   'antragsgruen',
   'antragsgruen_lesen',
@@ -1420,6 +1422,10 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
   website_werkzeug_laden: entry('website_werkzeug_laden', 'text-note', () => ({
     kind: 'text-note',
     text: 'Website-Werkzeug freigeschaltet',
+  })),
+  mcp_werkzeuge_suchen: entry('mcp_werkzeuge_suchen', 'text-note', () => ({
+    kind: 'text-note',
+    text: 'Weitere Werkzeuge freigeschaltet',
   })),
   parlament_werkzeuge_laden: entry('parlament_werkzeuge_laden', 'text-note', () => ({
     kind: 'text-note',
