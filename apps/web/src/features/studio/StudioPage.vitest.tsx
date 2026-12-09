@@ -1,4 +1,3 @@
-import { useAgentStore } from '@gruenerator/chat/stores';
 import {
   type CanvasContentItem,
   type MediathekItem,
@@ -12,8 +11,9 @@ import { Route, Routes, useLocation } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../test/msw-server';
+import { PRINT_VORLAGEN_FIXTURE } from '../../test/printVorlagenFixture';
 
-import StudioPage, { STUDIO_CHAT_NOTICE_SEEN_KEY } from './StudioPage';
+import StudioPage from './StudioPage';
 
 import { axe, renderWithProviders, userEvent } from '@/test-utils';
 
@@ -53,7 +53,7 @@ const reel = (id: string, title: string): VideoContentItem => ({
   duration: 12,
 });
 
-const canvas = (id: string, title: string): CanvasContentItem => ({
+const canvas = (id: string, title: string, format: string | null = null): CanvasContentItem => ({
   kind: 'canvas',
   id,
   title,
@@ -63,6 +63,8 @@ const canvas = (id: string, title: string): CanvasContentItem => ({
   creatorName: null,
   accessType: 'owner',
   thumbnailUrl: null,
+  format,
+  pageCount: 1,
 });
 
 type Entry = MediaItem | VideoContentItem | CanvasContentItem;
@@ -100,19 +102,28 @@ function serve(
   deletes = [];
   uploads = 0;
   server.use(
-    http.get(`${API}/auth/templates/popular`, () => HttpResponse.json({ items: [] })),
+    http.get(`${API}/sharepic-vorlagen/print`, () =>
+      HttpResponse.json({ vorlagen: PRINT_VORLAGEN_FIXTURE })
+    ),
+    http.get(`${API}/sharepic-vorlagen`, () => HttpResponse.json({ vorlagen: [] })),
+    http.get(`${API}/auth/templates/popular`, () =>
+      HttpResponse.json({ success: true, items: [] })
+    ),
     http.get(`${API}/video-projects`, () => HttpResponse.json([])),
     http.get(`${API}/content/mediathek`, ({ request }) => {
       const params = new URL(request.url).searchParams;
-      listQueries.push(params);
       const typ = params.get('typ');
+      listQueries.push(params);
       const search = params.get('search')?.toLowerCase();
+      const format = params.get('format');
       const data = items.filter(
         (item) =>
           (!typ ||
             typ === 'all' ||
             (typ === 'reel' && 'kind' in item && item.kind === 'video') ||
+            (typ === 'design' && 'kind' in item && item.kind === 'canvas') ||
             mediaTypeOf(item) === typ) &&
+          (!format || ('kind' in item && item.kind === 'canvas' && item.format === format)) &&
           (!search || (item.title ?? '').toLowerCase().includes(search))
       );
       return HttpResponse.json({
@@ -122,6 +133,19 @@ function serve(
         offset: 0,
         hasMore: false,
       });
+    }),
+    http.post(`${API}/canvas/:id/clone`, ({ params }) => {
+      const source = items.find((item) => item.id === params.id);
+      if (!source || !('kind' in source) || source.kind !== 'canvas') {
+        return HttpResponse.json({ error: 'nicht gefunden' }, { status: 404 });
+      }
+      items = [{ ...source, id: `${source.id}-kopie`, title: `${source.title} (Kopie)` }, ...items];
+      return HttpResponse.json({ newCanvasId: `${source.id}-kopie` }, { status: 201 });
+    }),
+    http.patch(`${API}/canvas/:id`, async ({ params, request }) => {
+      const { title } = (await request.json()) as { title: string };
+      items = items.map((item) => (item.id === params.id ? { ...item, title } : item));
+      return HttpResponse.json({ message: 'ok' });
     }),
     http.put(`${API}/media/:id`, async ({ params, request }) => {
       const body = await request.json();
@@ -164,6 +188,12 @@ function serve(
   );
 }
 
+/** The section „Deine Inhalte". */
+const library = async () =>
+  within(
+    (await screen.findByRole('heading', { level: 2, name: 'Deine Inhalte' })).closest('section')!
+  );
+
 function Where() {
   return <output aria-label="Adresse">{useLocation().search}</output>;
 }
@@ -182,6 +212,7 @@ function renderPage(route = '/studio') {
       />
       <Route path="/studio/canvas/:id" element={<p>Canvas-Editor</p>} />
       <Route path="/chat" element={<p>Chat</p>} />
+      <Route path="/boards/:id" element={<p>Whiteboard-Editor</p>} />
     </Routes>,
     { route }
   );
@@ -193,62 +224,37 @@ beforeAll(() => {
 
 beforeEach(() => {
   localStorage.clear();
-  // The first-visit notice is a modal; its own tests below clear this again.
-  localStorage.setItem(STUDIO_CHAT_NOTICE_SEEN_KEY, '1');
-});
-
-describe('StudioPage first visit', () => {
-  beforeEach(() => localStorage.removeItem(STUDIO_CHAT_NOTICE_SEEN_KEY));
-
-  it('says once that Sharepics are now made in the chat', async () => {
-    serve();
-    const user = userEvent.setup();
-    const { unmount } = renderPage();
-
-    const dialog = await screen.findByRole('dialog', { name: 'Sharepics entstehen jetzt im Chat' });
-    expect(await axe(dialog)).toHaveNoViolations();
-    await user.click(within(dialog).getByRole('button', { name: 'Verstanden' }));
-
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(localStorage.getItem(STUDIO_CHAT_NOTICE_SEEN_KEY)).toBe('1');
-    unmount();
-    renderPage();
-    await screen.findByRole('heading', { level: 1, name: 'Dein Studio' });
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('opens the chat with a Sharepic order from the notice', async () => {
-    serve();
-    const user = userEvent.setup();
-    useAgentStore.getState().setPendingDraft(null);
-    renderPage();
-
-    const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: /Sharepic im Chat erstellen/ }));
-
-    expect(await screen.findByText('Chat')).toBeInTheDocument();
-    expect(useAgentStore.getState().pendingDraft).toBe('Erstelle ein Sharepic zum Thema ');
-    expect(localStorage.getItem(STUDIO_CHAT_NOTICE_SEEN_KEY)).toBe('1');
-  });
 });
 
 describe('StudioPage', () => {
-  it('shows the creation tiles and the library under one page heading', async () => {
+  it('shows the format strip and the library under one page heading', async () => {
     serve();
     const { container } = renderPage();
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Dein Studio' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Was gestaltest du heute?' })
+    ).toBeInTheDocument();
     const tiles = within(screen.getByRole('navigation', { name: 'Neu erstellen' }));
-    expect(tiles.getByRole('link', { name: /Neues Sharepic/ })).toHaveAttribute(
+    expect(tiles.getByRole('link', { name: 'Instagram-Beitrag' })).toHaveAttribute(
       'href',
-      '/studio/sharepic/neu'
+      '/studio/sharepic/neu?format=post-portrait'
     );
-    expect(tiles.getByRole('link', { name: /Video-Editor/ })).toHaveAttribute(
+    expect(tiles.getByRole('link', { name: /Story/ })).toHaveAttribute(
+      'href',
+      '/studio/sharepic/neu?format=story-portrait'
+    );
+    expect(tiles.getByRole('link', { name: /Newsletter-Header/ })).toHaveAttribute(
+      'href',
+      '/studio/sharepic/neu?format=newsletter-header'
+    );
+    expect(tiles.getByRole('link', { name: 'Video-Editor' })).toHaveAttribute(
       'href',
       '/studio/videoeditor'
     );
+    expect(tiles.queryByRole('link', { name: 'KI-Schnitt' })).toBeNull();
     expect(tiles.getByRole('link', { name: /Auto-Untertitel/ })).toBeInTheDocument();
-    expect(tiles.getAllByRole('link')).toHaveLength(3);
+    expect(tiles.getByRole('button', { name: /Whiteboard/ })).toBeInTheDocument();
+    expect(tiles.queryByRole('link', { name: /Flyer|A4|Plakat/ })).toBeNull();
     expect(screen.getByRole('link', { name: 'Sticker & Hintergründe' })).toHaveAttribute(
       'href',
       '/studio/sticker'
@@ -258,6 +264,32 @@ describe('StudioPage', () => {
     expect(screen.getByRole('button', { name: 'Rede' })).toBeInTheDocument();
     expect(screen.getByText(/^Video · /)).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('offers the kinds of Vorlagen the catalogue holds', async () => {
+    serve();
+    renderPage();
+
+    const section = within(await screen.findByRole('region', { name: 'Vorlagen durchsuchen' }));
+    expect(section.getByRole('link', { name: 'Visitenkarte' })).toHaveAttribute(
+      'href',
+      '/vorlagen?cat=print&druck=visitenkarte'
+    );
+    expect(section.queryByRole('link', { name: 'Zitat' })).toBeNull();
+  });
+
+  it('creates a whiteboard from its tile and opens it', async () => {
+    serve();
+    server.use(
+      http.post(`${API}/boards`, () =>
+        HttpResponse.json({ id: 'wb1', title: 'Neues Whiteboard' }, { status: 201 })
+      )
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: /Whiteboard/ }));
+    expect(await screen.findByText('Whiteboard-Editor')).toBeInTheDocument();
   });
 
   it('filters by type through the filter menu and keeps it in the address', async () => {
@@ -293,8 +325,7 @@ describe('StudioPage', () => {
     renderPage();
     await screen.findByRole('button', { name: 'Bild a' });
 
-    await user.click(screen.getByRole('button', { name: 'Suchen' }));
-    await user.type(screen.getByRole('searchbox'), 'rede');
+    await user.type(screen.getByRole('searchbox', { name: 'Studio durchsuchen' }), 'rede');
 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Bild a' })).toBeNull());
     expect(listQueries.at(-1)?.get('search')).toBe('rede');
@@ -382,7 +413,7 @@ describe('StudioPage', () => {
     renderPage();
 
     expect(await screen.findByRole('button', { name: 'Wahlkampf-Reel' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Plakat' })).toBeInTheDocument();
+    expect((await library()).getByRole('button', { name: 'Plakat' })).toBeInTheDocument();
     expect(screen.getByText(/^Reel · /)).toBeInTheDocument();
   });
 
@@ -400,9 +431,72 @@ describe('StudioPage', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(await screen.findByRole('button', { name: 'Plakat' }));
+    await user.click(await (await library()).findByRole('button', { name: 'Plakat' }));
 
     expect(await screen.findByText('Canvas-Editor')).toBeInTheDocument();
+  });
+
+  it('names a design after its format and narrows the list to one format', async () => {
+    serve([
+      mediaItem('a'),
+      canvas('c1', 'Infostand', 'story-portrait'),
+      canvas('c2', 'Rundbrief', 'newsletter-header'),
+    ]);
+    const user = userEvent.setup();
+    renderPage('/studio?typ=design');
+    const list = await library();
+
+    expect(await list.findByText(/^Story · /)).toBeInTheDocument();
+    expect(list.getByText(/^Newsletter-Header · /)).toBeInTheDocument();
+    expect(list.queryByRole('button', { name: 'Bild a' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Format' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Instagram-Story · 9:16' }));
+
+    expect(screen.getByLabelText('Adresse')).toHaveTextContent('format=story-portrait');
+    await waitFor(() => expect(list.queryByRole('button', { name: 'Rundbrief' })).toBeNull());
+    expect(list.getByRole('button', { name: 'Infostand' })).toBeInTheDocument();
+  });
+
+  it('duplicates a design from its card menu', async () => {
+    serve([canvas('c1', 'Infostand', 'post-portrait')]);
+    const user = userEvent.setup();
+    renderPage();
+    const list = await library();
+
+    await user.click(await list.findByRole('button', { name: 'Aktionen für Infostand' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Duplizieren' }));
+
+    expect(await list.findByRole('button', { name: 'Infostand (Kopie)' })).toBeInTheDocument();
+    expect(list.getByRole('button', { name: 'Infostand' })).toBeInTheDocument();
+  });
+
+  it('renames a design from its card menu', async () => {
+    serve([canvas('c1', 'Infostand', 'post-portrait')]);
+    const user = userEvent.setup();
+    renderPage();
+    const list = await library();
+
+    await user.click(await list.findByRole('button', { name: 'Aktionen für Infostand' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Umbenennen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Umbenennen' });
+    const field = within(dialog).getByRole('textbox', { name: 'Titel' });
+    await user.clear(field);
+    await user.type(field, 'Infostand Mai');
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+
+    expect(await list.findByRole('button', { name: 'Infostand Mai' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('offers no design actions on a Reel', async () => {
+    serve([reel('r1', 'Wahlkampf-Reel')]);
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Aktionen für Wahlkampf-Reel' }));
+    expect(await screen.findByRole('menuitem', { name: /Papierkorb/ })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Duplizieren' })).toBeNull();
   });
 
   it('moves a Reel to the trash through its own endpoint', async () => {
@@ -435,7 +529,7 @@ describe('StudioPage', () => {
     const styleSpy = vi
       .spyOn(window, 'getComputedStyle')
       .mockImplementation((el, pseudo) =>
-        el.className.includes('auto-fill')
+        typeof el.className === 'string' && el.className.includes('auto-fill')
           ? ({ gridTemplateColumns: '100px 100px' } as CSSStyleDeclaration)
           : realStyle(el, pseudo)
       );

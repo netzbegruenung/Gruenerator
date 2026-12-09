@@ -33,6 +33,7 @@ const MAX_LIMIT = 100;
  */
 const FILTER_WHERE: Record<MediathekFilter, string> = {
   all: 'TRUE',
+  design: `kind = 'canvas'`,
   sharepic: `(kind = 'canvas' OR (kind = 'media' AND media_type = 'image' AND origin IN ('sharepic', 'unknown')))`,
   ki: `(kind = 'media' AND origin = 'ki')`,
   reel: `kind = 'video'`,
@@ -44,6 +45,7 @@ const FILTER_WHERE: Record<MediathekFilter, string> = {
 
 export interface MediathekQuery {
   typ?: MediathekFilter | undefined;
+  format?: string | undefined;
   search?: string | undefined;
   sort?: 'newest' | 'oldest' | undefined;
   limit?: string | undefined;
@@ -79,12 +81,18 @@ export async function listMediathek(
     params.push(likeContainsPattern(search));
     searchWhere = `(title ILIKE $${params.length} OR alt_text ILIKE $${params.length})`;
   }
+  // Only canvas rows carry a format, so asking for one leaves just those.
+  let formatWhere = 'TRUE';
+  if (query.format) {
+    params.push(query.format);
+    formatWhere = `format = $${params.length}`;
+  }
   params.push(limit, offset);
 
   const rows = (await db.query(
     `WITH entries AS (
        SELECT 'media' AS kind, id::text AS id, created_at AS date, title, alt_text,
-              media_type, COALESCE(content_origin, 'unknown') AS origin
+              media_type, COALESCE(content_origin, 'unknown') AS origin, NULL::text AS format
        FROM shared_media
        WHERE user_id = $1
          AND deleted_at IS NULL
@@ -94,17 +102,18 @@ export async function listMediathek(
          AND ${LIBRARY_ITEM_CLAUSE}
        UNION ALL
        SELECT 'video', id::text, COALESCE(last_edited_at, updated_at, created_at), title, NULL,
-              'video', NULL
+              'video', NULL, NULL
        FROM subtitler_projects
        WHERE user_id = $1 AND deleted_at IS NULL AND subtitled_video_path IS NOT NULL
        UNION ALL
-       SELECT 'canvas', cd.id::text, cd.updated_at, cd.title, NULL, 'image', 'sharepic'
+       SELECT 'canvas', cd.id::text, cd.updated_at, cd.title, NULL, 'image', 'sharepic',
+              cdoc.format
        FROM collaborative_documents cd
        INNER JOIN canvas_documents cdoc ON cdoc.document_id = cd.id
        WHERE cd.created_by = $1 AND cd.document_subtype = $2 AND cd.is_deleted = false
        UNION ALL
        -- Every editor visit creates a project; only edited ones (with Yjs state) count.
-       SELECT 'videoProject', cd.id::text, cd.updated_at, cd.title, NULL, 'video', NULL
+       SELECT 'videoProject', cd.id::text, cd.updated_at, cd.title, NULL, 'video', NULL, NULL
        FROM collaborative_documents cd
        WHERE cd.created_by = $1 AND cd.document_subtype = $3
          AND cd.is_deleted = false AND cd.deleted_at IS NULL
@@ -114,7 +123,8 @@ export async function listMediathek(
          )
      ),
      filtered AS (
-       SELECT kind, id, date FROM entries WHERE ${FILTER_WHERE[filter]} AND ${searchWhere}
+       SELECT kind, id, date FROM entries
+       WHERE ${FILTER_WHERE[filter]} AND ${searchWhere} AND ${formatWhere}
      )
      -- One row even for an empty page, so the count survives an offset past the end.
      SELECT (SELECT COUNT(*) FROM filtered) AS total, page.kind, page.id

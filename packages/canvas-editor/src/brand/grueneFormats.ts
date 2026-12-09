@@ -8,11 +8,12 @@ import {
   LEGACY_CANVAS_FORMAT_GROUPS,
   LEGACY_CANVAS_FORMATS,
 } from '@ggraphic/editor/internal/formats/legacyCatalog';
+import { WIDE_FORMATS, wideFormatIdSchema } from '@gruenerator/contracts';
 
 /**
  * The Grünerator's formats beyond the editor's three built-ins (`post-portrait`,
- * `profile-square`, `slide-16-9`): `post-portrait-tall`, `story-portrait` and
- * the 15 `print-*` formats. Their ids are stored with documents and written by the sharepic
+ * `profile-square`, `slide-16-9`): `post-portrait-tall`, `story-portrait`, the
+ * wide web sizes and the 15 `print-*` formats. Their ids are stored with documents and written by the sharepic
  * creator (F0), so every process that opens, composes or renders a design
  * registers them before the first lookup. Unregistered, a print id is refused
  * and `post-portrait-tall` quietly renders as 4:5.
@@ -67,6 +68,25 @@ const A5_HOCH_FORMAT: CanvasFormat = {
   },
 };
 
+/** The wide web sizes (`WIDE_FORMATS`): only „Leere Seite" lays out on them. */
+const WIDE_CANVAS_FORMATS: CanvasFormat[] = wideFormatIdSchema.options.map((id) => {
+  const { label, use, width, height } = WIDE_FORMATS[id];
+  return {
+    id,
+    label,
+    description: `${width} × ${height} · ${use}`,
+    group: 'banner',
+    category: 'digital',
+    width,
+    height,
+    dpi: 72,
+    iconKey: 'landscape',
+    defaultExport: 'png',
+    exportable: ['png', 'jpeg'],
+    print: null,
+  };
+});
+
 export function registerGrueneFormats(): void {
   // „Sharepics 3:4“ stays where it was in the picker: right after the 4:5 posts.
   registerCanvasFormatGroups([
@@ -76,6 +96,12 @@ export function registerGrueneFormats(): void {
         : group
     ),
     { id: 'story', label: 'Storys 9:16', order: CANVAS_FORMAT_GROUP_ORDER.post + 60 },
+    { id: 'banner', label: 'Banner & Header', order: CANVAS_FORMAT_GROUP_ORDER.slides + 50 },
   ]);
-  registerCanvasFormats([...LEGACY_CANVAS_FORMATS, A5_HOCH_FORMAT, STORY_FORMAT]);
+  registerCanvasFormats([
+    ...LEGACY_CANVAS_FORMATS,
+    A5_HOCH_FORMAT,
+    STORY_FORMAT,
+    ...WIDE_CANVAS_FORMATS,
+  ]);
 }

@@ -2,6 +2,7 @@ import { hasWhiteboardPage, isLegacyExcalidrawDoc } from '@gruenerator/shared/bo
 import { slugifyName } from '@gruenerator/shared/utils';
 import { lazy, Suspense, useCallback, useSyncExternalStore } from 'react';
 
+import { useAuthStore } from '../../../stores/authStore';
 import { downloadBlob } from '../../../utils/downloadFile';
 import '../../image-studio/canvasHost';
 
@@ -71,6 +72,7 @@ export function WhiteboardView({
   );
 
   const hasPage = useHasWhiteboardPage(ydoc);
+  const userLocale = useAuthStore((s) => s.locale) ?? 'de-DE';
 
   const commentsBoardId = comments?.boardId ?? null;
   const commentsUser = comments?.user ?? null;
@@ -109,6 +111,7 @@ export function WhiteboardView({
         isSynced={isSynced}
         readOnly={readOnly}
         title={title}
+        lang={userLocale}
         onExported={onExported}
         renderOverlay={commentsBoardId ? renderOverlay : undefined}
       />

@@ -123,6 +123,7 @@ export {
   landesverbandAdminContract,
   recurringTasksContract,
   briefingContract,
+  startSuggestionsContract,
   friendsContract,
   canvasContract,
   videoProjectsContract,
@@ -238,6 +239,7 @@ export * from './schemas/imageEdit.js';
 export * from './schemas/sharepicCreator.js';
 export * from './schemas/sharepicHandMarks.js';
 export * from './schemas/sharepicVorlagen.js';
+export * from './schemas/wideFormats.js';
 export * from './schemas/brandFonts.js';
 export * from './schemas/printCreator.js';
 export * from './schemas/adminVorlagen.js';
@@ -248,6 +250,7 @@ export * from './schemas/userAgents.js';
 export * from './schemas/userAgentsSharing.js';
 export * from './schemas/recurringTasks.js';
 export * from './schemas/briefing.js';
+export * from './schemas/startSuggestions.js';
 export * from './schemas/friends.js';
 export * from './schemas/canvasAi.js';
 export * from './schemas/canvas.js';
@@ -286,6 +289,7 @@ export * from './schemas/landesverbaende.js';
 export * from './schemas/lvAdminAssignment.js';
 export * from './schemas/instanceAdminOverview.js';
 export * from './schemas/adminStats.js';
+export * from './schemas/vorlagenNutzung.js';
 export * from './schemas/landesverbandAdmin.js';
 
 // Canvas-Textlayout: Umbruch, Aufzählungsmarker, hängender Einzug und

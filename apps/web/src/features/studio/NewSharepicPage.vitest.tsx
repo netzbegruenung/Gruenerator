@@ -43,11 +43,11 @@ function Editor() {
   );
 }
 
-function renderPage() {
+function renderPage(search = '') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/studio/sharepic/neu']}>
+      <MemoryRouter initialEntries={[`/studio/sharepic/neu${search}`]}>
         <Routes>
           <Route path="/studio/sharepic/neu" element={<NewSharepicPage />} />
           <Route path="/studio/canvas/:id" element={<Editor />} />
@@ -99,7 +99,33 @@ describe('NewSharepicPage', () => {
       http.post(`${API}/canvas`, () => HttpResponse.json({ error: 'kaputt' }, { status: 500 }))
     );
     renderPage();
-    expect(await screen.findByText('Sharepic nicht angelegt')).toBeInTheDocument();
+    expect(await screen.findByText('Design nicht angelegt')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Zurück zum Studio' })).toBeInTheDocument();
+  });
+
+  it('opens a story in 9:16 on the Vorlagen tab', async () => {
+    useAuthStore.setState({ locale: 'de-DE' });
+    renderPage('?format=story-portrait');
+    await screen.findByText(/Tab vorlagen/);
+    expect(bodies[0]).toMatchObject({ title: 'Neue Story', format: 'story-portrait' });
+  });
+
+  it('opens a wide format with its starter design, without the Vorlagen tab', async () => {
+    useAuthStore.setState({ locale: 'de-DE' });
+    renderPage('?format=newsletter-header');
+    expect(await screen.findByText('/studio/canvas/canvas-7 · Tab keiner')).toBeInTheDocument();
+    expect(bodies[0]).toMatchObject({ title: 'Newsletter-Header', format: 'newsletter-header' });
+    const state = (bodies[0] as { initial_state: { pages: Array<{ state: unknown }> } })
+      .initial_state;
+    expect(state.pages).toHaveLength(1);
+    expect(state.pages[0]!.state).toMatchObject({
+      additionalTexts: [{ id: 'bn-dachzeile' }, { id: 'bn-headline' }, { id: 'bn-subline' }],
+    });
+  });
+
+  it.each(['print-a4-hoch', 'quatsch'])('refuses %s and creates nothing', async (format) => {
+    renderPage(`?format=${format}`);
+    expect(await screen.findByText('Dieses Format gibt es im Studio nicht.')).toBeInTheDocument();
+    expect(bodies).toEqual([]);
   });
 });

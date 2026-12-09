@@ -6,6 +6,7 @@ import {
   LEGACY_CANVAS_FORMATS,
 } from '@ggraphic/editor/internal/formats/legacyCatalog';
 import { canvasFormats } from '@ggraphic/editor/templates';
+import { WIDE_FORMATS, wideFormatIdSchema } from '@gruenerator/contracts';
 
 import { crossesFormatCategory, formatCategory, SERVER_FORMATS } from './pageConstants.js';
 
@@ -60,6 +61,20 @@ describe('SERVER_FORMATS', () => {
         exportable: ['png', 'jpeg'],
         print: null,
       },
+      ...wideFormatIdSchema.options.map((id) => ({
+        id,
+        label: WIDE_FORMATS[id].label,
+        description: WIDE_FORMATS[id].use,
+        group: 'post',
+        category: 'digital' as const,
+        width: WIDE_FORMATS[id].width,
+        height: WIDE_FORMATS[id].height,
+        dpi: 72,
+        iconKey: 'landscape' as const,
+        defaultExport: 'png' as const,
+        exportable: ['png', 'jpeg'] as const,
+        print: null,
+      })),
     ]);
     expect(SERVER_FORMATS).toEqual(
       Object.fromEntries(

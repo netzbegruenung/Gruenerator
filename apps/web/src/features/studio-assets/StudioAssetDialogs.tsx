@@ -72,7 +72,11 @@ export function RenameDialog({
   busy,
   onClose,
   onSave,
-}: AssetDialogProps & { onSave: (title: string) => void }): JSX.Element {
+}: Omit<AssetDialogProps, 'item'> & {
+  /** Anything with a title: assets here, designs in the Studio. */
+  item: { title: string };
+  onSave: (title: string) => void;
+}): JSX.Element {
   const inputId = useId();
   const [title, setTitle] = useState(item.title);
   const trimmed = title.trim();
