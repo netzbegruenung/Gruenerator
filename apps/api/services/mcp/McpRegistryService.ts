@@ -39,6 +39,8 @@ interface SeedOpts {
   alt?: McpAuthType[];
   // Where the user creates the API key for the bearer path.
   keyUrl?: string;
+  // Shown in the key dialog when the provider wants a special kind of key.
+  keyHint?: string;
   // Server-side only. The provider wants the key raw in this header instead of
   // `Authorization: Bearer` (Google answers that with "Expected OAuth 2 access
   // token").
@@ -62,9 +64,14 @@ const SEEDS: Seed[] = [
   // OAuth-or-key providers below: discovery + DCR checked live 2026-10-01.
   ['Sally', 'https://app.sally.io/api/v1/McpExternal', 'oauth', 'Termine, Aufzeichnungen, Zusammenfassungen und Transkripte abfragen.', 'https://sally.io', 'Produktivität', { alt: ['bearer'] }],
   ['HubSpot', 'https://app.hubspot.com/mcp/v1/http', 'bearer', 'Kontakte, Deals, Unternehmen und Marketing-Daten.', 'https://hubspot.com', 'CRM & Marketing'],
-  // Key path: Account > SMTP & API > API Keys, "MCP" option checked. The AS
-  // accepts public clients only (`token_endpoint_auth_methods_supported: none`).
-  ['Brevo', 'https://mcp.brevo.com/v1/brevo/mcp', 'oauth', 'Kontakte, E-Mail-Kampagnen, Newsletter-Listen und CRM verwalten.', 'https://brevo.com', 'CRM & Marketing', { alt: ['bearer'], keyUrl: 'https://app.brevo.com/settings/keys/api' }],
+  // Key only. Brevo's AS allowlists https redirect URIs (checked live
+  // 2026-12-09: DCR answers 400 "redirect_uri not allowed … an exact match
+  // against an allowlisted https redirect_uri"), so OAuth cannot work for us.
+  // A plain REST key (`xkeysib-…`) gets 401 from the MCP endpoint; the MCP
+  // key (a base64 JSON blob) is offered right after a key is generated, behind
+  // the switch "Erstelle einen MCP-Server-API-Schlüssel" (both checked live
+  // 2026-12-09: REST key 401, MCP key 200 with 324 tools).
+  ['Brevo', 'https://mcp.brevo.com/v1/brevo/mcp', 'bearer', 'Kontakte, E-Mail-Kampagnen, Newsletter-Listen und CRM verwalten.', 'https://brevo.com', 'CRM & Marketing', { keyUrl: 'https://app.brevo.com/settings/keys/api', keyHint: 'Ein normaler API-Schlüssel (beginnt mit „xkeysib-“) wird abgelehnt. Erzeuge unter „SMTP & API“ einen Schlüssel, schalte danach „Erstelle einen MCP-Server-API-Schlüssel“ ein und füge diesen MCP-Schlüssel hier ein.' }],
   ['Attio', 'https://mcp.attio.com/mcp', 'oauth', 'CRM für Beziehungen, Kontakte und Deals.', 'https://attio.com', 'CRM & Marketing'],
   ['Statista', 'https://api.statista.ai/v1/mcp', 'oauth', 'Statistiken, Konsumenten- und Marktdaten.', 'https://statista.com', 'Analyse & SEO', { alt: ['bearer'] }],
   ['SISTRIX', 'https://api.sistrix.com/mcp/', 'oauth', 'SEO-Metriken, Sichtbarkeit und Keyword-Rankings.', 'https://sistrix.com', 'Analyse & SEO', { alt: ['bearer'] }],
@@ -112,6 +119,7 @@ const RECOMMENDED: McpRegistryEntry[] = SEEDS.map(
     category,
     recommended: true,
     ...(opts?.keyUrl ? { keyUrl: opts.keyUrl } : {}),
+    ...(opts?.keyHint ? { keyHint: opts.keyHint } : {}),
     ...(opts?.setupUrl ? { requiresManualRegistration: true, setupUrl: opts.setupUrl } : {}),
   })
 );

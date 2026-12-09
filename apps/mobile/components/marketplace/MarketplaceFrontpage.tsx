@@ -26,6 +26,7 @@ import { useTheme } from '../../hooks/useTheme';
 import { BODY_FONT, colors, spacing } from '../../theme';
 import { AgentGlyph } from '../agentura/AgentGlyph';
 import { SkeletonRows } from '../common/Skeleton';
+import { wholeWords } from '../common/wholeWords';
 
 import { kindView, marketplaceCardProps } from './kindViews';
 import { MarketCard } from './MarketCard';
@@ -329,6 +330,7 @@ function FocusSlot({
           // 36 pt is large text already; past 200 % (WCAG 1.4.4) „Leichte Sprache“
           // no longer fit the card and broke mid-word (#6271).
           maxFontSizeMultiplier={FOCUS_TITLE_MAX_FONT_SCALE}
+          {...wholeWords(item.title)}
         >
           {item.title}
         </Text>

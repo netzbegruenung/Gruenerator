@@ -157,15 +157,9 @@ describe('StickerCanvasPage', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('offers the Vorlage export to instance admins only', () => {
-    const { unmount } = renderWithProviders(<StickerCanvasPage />);
-    expect(screen.queryByRole('button', { name: 'Als Grünerator-Vorlage exportieren' })).toBeNull();
-    unmount();
-
+  it('has no Vorlage export, not even for instance admins (it lives in the admin center)', () => {
     useAuthStore.setState({ user: { id: 'u1', is_admin: true } as never });
     renderWithProviders(<StickerCanvasPage />);
-    expect(
-      screen.getByRole('button', { name: 'Als Grünerator-Vorlage exportieren' })
-    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Als Grünerator-Vorlage exportieren' })).toBeNull();
   });
 });

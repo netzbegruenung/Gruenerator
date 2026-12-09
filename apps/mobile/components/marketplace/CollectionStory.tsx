@@ -15,6 +15,7 @@ import { useTheme } from '../../hooks/useTheme';
 import { useSettingsSheetStore } from '../../stores/settingsSheetStore';
 import { BODY_FONT, colors, spacing } from '../../theme';
 import { AgentGlyph } from '../agentura/AgentGlyph';
+import { wholeWords } from '../common/wholeWords';
 import { vorlageAspectRatio, vorlageThumbSource } from '../vorlagen/vorlageThumb';
 
 import { kindView, marketplaceCardProps } from './kindViews';
@@ -347,7 +348,11 @@ function Block({ block, ...props }: { block: ResolvedStoryBlock } & ItemProps) {
     );
   }
   const heading = block.heading ? (
-    <Text style={[styles.heading, { color: theme.text }]} accessibilityRole="header">
+    <Text
+      style={[styles.heading, { color: theme.text }]}
+      accessibilityRole="header"
+      {...wholeWords(block.heading)}
+    >
       {block.heading}
     </Text>
   ) : null;
