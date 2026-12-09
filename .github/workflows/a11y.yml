@@ -91,12 +91,13 @@ jobs:
 
   axe-shard:
     # Seit die Lane jede Route aus routes.ts misst (a11yRoutes.ts), sind es
-    # ~500 Pruefungen statt ~280; am Stueck laege der Job deutlich ueber 20
-    # Minuten. Drei Teile laufen nebeneinander, jeder baut sein eigenes Bundle
-    # (ein Artefakt dafuer waere kaum schneller als der Build selbst).
+    # ~700 Pruefungen (seit 12/2026 auch Struktur, Umbruch und Zoom je Route);
+    # am Stueck laege der Job weit ueber 20 Minuten. Fuenf Teile laufen
+    # nebeneinander, jeder baut sein eigenes Bundle (ein Artefakt dafuer
+    # waere kaum schneller als der Build selbst).
     # `fullyParallel` in playwright.config.ts verteilt einzelne Tests, nicht
     # ganze Dateien — sonst landete a11y.spec.ts komplett in einem Teil.
-    name: axe-core Teil ${{ matrix.shard }}/3
+    name: axe-core Teil ${{ matrix.shard }}/5
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.frontend == 'true') }}
     runs-on: ubuntu-latest
@@ -107,7 +108,7 @@ jobs:
       # Ein roter Teil soll die anderen nicht abbrechen: der Bericht braucht alle.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -168,9 +169,9 @@ jobs:
         # Bedienbarkeitsfehler, und geprueft werden kann er nur dort, wo es
         # schon einen Browser mit echtem Layout gibt. Eigene Lane waere ein
         # zweiter Chromium-Download fuer 1,4 Sekunden Test.
-        # `blob` statt html/json: erst der Job `axe` fuegt die drei Teile zu
+        # `blob` statt html/json: erst der Job `axe` fuegt die fünf Teile zu
         # einem Bericht zusammen, den der Zaehlschritt dann ganz sieht.
-        run: pnpm exec playwright test a11y.spec.ts a11y-structure.spec.ts notebook-card-click.spec.ts sites.spec.ts --shard=${{ matrix.shard }}/3 --reporter=github,blob
+        run: pnpm exec playwright test a11y.spec.ts a11y-structure.spec.ts notebook-card-click.spec.ts sites.spec.ts --shard=${{ matrix.shard }}/5 --reporter=github,blob
 
       - name: Teilbericht hochladen
         if: always()
@@ -184,7 +185,7 @@ jobs:
     # Der Required Check auf master heisst `axe-core (WCAG 2.2 AA)` — deshalb
     # traegt diesen Namen genau ein Job, der die Teile einsammelt. Uebersprungen
     # (kein Frontend betroffen) zaehlt er wie bisher als bestanden; sonst ist er
-    # nur gruen, wenn alle drei Teile gruen sind.
+    # nur gruen, wenn alle fünf Teile gruen sind.
     name: axe-core (WCAG 2.2 AA)
     needs: [changes, axe-shard]
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.frontend == 'true') }}
