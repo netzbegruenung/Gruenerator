@@ -1109,6 +1109,11 @@ const BearerConnectDialog = ({
                 </>
               )}
             </p>
+            {entry.keyHint && (
+              <p className="text-sm text-grey-700 dark:text-grey-300 leading-relaxed m-0">
+                {entry.keyHint}
+              </p>
+            )}
             <input
               className={inputClass}
               type="password"
