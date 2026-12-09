@@ -55,10 +55,17 @@ describe('McpRegistryService — auth options', () => {
   it('offers OAuth with an API-key alternative where providers take both', async () => {
     const { recommended } = await McpRegistryService.list({});
     const byTitle = new Map(recommended.map((e) => [e.title, e]));
-    for (const title of ['Tally', 'Brevo', 'Sally', 'Statista', 'SISTRIX', 'Zapier', 'Todoist']) {
+    for (const title of ['Tally', 'Sally', 'Statista', 'SISTRIX', 'Zapier', 'Todoist']) {
       expect(byTitle.get(title)?.authOptions, title).toEqual(['oauth', 'bearer']);
     }
-    expect(byTitle.get('Brevo')?.keyUrl).toBe('https://app.brevo.com/settings/keys/api');
+  });
+
+  it('offers Brevo by MCP key only — its AS refuses our redirect URI', async () => {
+    const { recommended } = await McpRegistryService.list({});
+    const brevo = recommended.find((e) => e.title === 'Brevo');
+    expect(brevo?.authOptions).toEqual(['bearer']);
+    expect(brevo?.keyUrl).toBe('https://app.brevo.com/settings/keys/api');
+    expect(brevo?.keyHint).toContain('Erstelle einen MCP-Server-API-Schlüssel');
   });
 
   it('keeps server-only hints off the wire', async () => {

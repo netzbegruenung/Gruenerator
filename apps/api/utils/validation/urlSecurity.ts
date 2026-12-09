@@ -302,6 +302,29 @@ export function isUrlValidationError(error: unknown): boolean {
   return refused(error) || (error instanceof Error && refused(error.cause));
 }
 
+const NULL_BODY_STATUSES = new Set([101, 103, 204, 205, 304]);
+
+/**
+ * The `undici` package ships its own Response class, separate from the one
+ * behind Node's global fetch, so its responses fail `instanceof Response`.
+ * Libraries test exactly that: the MCP SDK's `parseErrorResponse` read every
+ * OAuth error as the string "[object Response]". Re-wrap the body (a stream,
+ * not buffered) in the global class and keep `url`, which the constructor
+ * cannot set.
+ */
+function toGlobalResponse(res: Awaited<ReturnType<typeof undiciFetch>>): Response {
+  // Boundary cast: the same web ReadableStream at runtime, typed by undici's
+  // package instead of the DOM lib.
+  const body = NULL_BODY_STATUSES.has(res.status) ? null : (res.body as BodyInit | null);
+  const wrapped = new Response(body, {
+    status: res.status,
+    statusText: res.statusText,
+    headers: res.headers as unknown as HeadersInit,
+  });
+  Object.defineProperty(wrapped, 'url', { value: res.url });
+  return wrapped;
+}
+
 /**
  * Fetch a user-influenced URL with SSRF protection that also covers redirects.
  *
@@ -349,15 +372,17 @@ export async function safeFetch(
 
     // Force manual redirect handling so we can re-validate each Location; a
     // caller-supplied `redirect` must never re-open the follow-blindly hole.
-    // Boundary casts: undici's fetch is the runtime's fetch, but its own
-    // package types are not the DOM lib's. `dispatcher` is what global fetch
-    // cannot take from this undici version.
-    const response = (await undiciFetch(validation.url.toString(), {
-      ...(fetchOptions as UndiciRequestInit),
-      headers: Object.fromEntries(headers),
-      redirect: 'manual',
-      ...(validationOptions.allowPrivateIPs ? {} : { dispatcher: guardedDispatcher }),
-    })) as unknown as Response;
+    // Boundary cast on the init only: undici's package types are not the DOM
+    // lib's. `dispatcher` is what global fetch cannot take from this undici
+    // version.
+    const response = toGlobalResponse(
+      await undiciFetch(validation.url.toString(), {
+        ...(fetchOptions as UndiciRequestInit),
+        headers: Object.fromEntries(headers),
+        redirect: 'manual',
+        ...(validationOptions.allowPrivateIPs ? {} : { dispatcher: guardedDispatcher }),
+      })
+    );
 
     const isRedirect = response.status >= 300 && response.status < 400;
     if (!isRedirect) {
