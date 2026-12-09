@@ -573,7 +573,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Exporte",
     "anchor": "#exporte",
     "category": "Basics",
-    "text": "| PDF aus dem Canvas-Editor (Sharepics, Folien, Druck) | Getaggt, mit Sprache und Titel; Druck-PDFs haben nur dann einen Titel, wenn das Dokument einen Namen hat. Mit Titel ist das PDF als PDF/UA-1 gekennzeichnet. Der Text steht in der Reihenfolge, in der er gezeichnet wurde; bei mehreren Textfeldern auf einer Seite ist das nicht immer die Lesereihenfolge. Ein Foto mit Bildbeschreibung ist eine Abbildung mit diesem Alternativtext, ein Foto ohne gilt als Dekoration. Kann eine Schrift nicht geladen werden, steht der Text als Bild im PDF; sein Wortlaut steht dann als Ersatztext in den Tags, Programme, die nur den reinen Text auslesen, finden ihn aber nicht. | PDF aus dem Whiteboard | Ein Bild der Tafel ohne Tags: ein Screenreader bekommt keinen Text. | PowerPoint einer Präsentation | Folientitel sind echte Titel, Bilder tragen ihren Alternativtext, das Logo ist benannt. | PowerPoint aus dem Canvas-Editor | Hintergründe und Formen sind als dekorativ markiert. Bilder haben keine Beschreibung. | Word aus Dokumenten und Chat-Antworten | Bilder tragen ihren Namen oder ihre Bildunterschrift als Alternativtext; Bilder ohne beides sind als dekorativ markiert."
+    "text": "| PDF aus dem Canvas-Editor (Sharepics, Folien, Druck) | Getaggt, mit Sprache und Titel; Druck-PDFs haben nur dann einen Titel, wenn das Dokument einen Namen hat. Mit Titel ist das PDF als PDF/UA-1 gekennzeichnet. Der Text steht in der Reihenfolge, in der er gezeichnet wurde; bei mehreren Textfeldern auf einer Seite ist das nicht immer die Lesereihenfolge. Ein Foto mit Bildbeschreibung ist eine Abbildung mit diesem Alternativtext, ein Foto ohne gilt als Dekoration. Kann eine Schrift nicht geladen werden, steht der Text als Bild im PDF; sein Wortlaut steht dann als Ersatztext in den Tags, Programme, die nur den reinen Text auslesen, finden ihn aber nicht. Das gilt auch für Text in eingebetteten Grafiken (etwa Diagrammbeschriftungen) und für Elemente, die als ein Bild ins PDF kommen: Ihr Wortlaut steht als Ersatztext in den Tags. Text, der im PDF als Umriss gezeichnet wird, wird nur einmal vorgelesen. | PDF aus dem Whiteboard | Ein Bild der Tafel ohne Tags: ein Screenreader bekommt keinen Text. | PowerPoint einer Präsentation | Folientitel sind echte Titel, Bilder tragen ihren Alternativtext, das Logo ist benannt."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -581,7 +581,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Exporte",
     "anchor": "#exporte",
     "category": "Basics",
-    "text": "| Gegen den Standard PDF/UA geprüft haben wir nur PDFs aus dem Canvas-Editor: ein einseitiges und ein dreiseitiges Sharepic bestehen die Prüfung mit veraPDF (PDF/UA-1) ohne Fehler, auch mit Bildbeschreibung und mit Text, der ohne Schrift als Bild eingebettet wurde. Nicht geprüft sind Folien, Druck-PDFs und PDFs mit den Hausschriften, und keiner der anderen Exporte. Brauchst du für einen Text ein zugängliches PDF, ist der Export aus dem Dokument-Editor der beste Weg."
+    "text": "| PowerPoint aus dem Canvas-Editor | Hintergründe und Formen sind als dekorativ markiert. Ein Text, der als Bild eingebettet ist (etwa mit Farbverlauf), trägt seinen Wortlaut als Bildbeschreibung. Ein Foto mit Bildbeschreibung im Editor (eigenes Bild oder Hintergrundfoto der Vorlage) trägt diese als Beschreibung, ein Foto ohne gilt als Dekoration. Andere Bilder (etwa Diagramme) bekommen den Text, den sie zeigen, sonst ihre Bildbeschreibung, und ohne beides bleiben sie unbeschriftet. Die Beschreibungen haben wir in PowerPoint für Mac geprüft, nicht mit einem Screenreader. | Word aus Dokumenten und Chat-Antworten | Bilder tragen ihren Namen oder ihre Bildunterschrift als Alternativtext; Bilder ohne beides sind als dekorativ markiert. | Gegen den Standard PDF/UA geprüft haben wir nur PDFs aus dem Canvas-Editor: ein einseitiges und ein dreiseitiges Sharepic bestehen die Prüfung mit veraPDF (PDF/UA-1) ohne Fehler, auch mit Bildbeschreibung und mit Text, der ohne Schrift als Bild eingebettet wurde. Nicht geprüft sind Folien, Druck-PDFs und PDFs mit den Hausschriften, und keiner der anderen Exporte."
+  },
+  {
+    "url": "/docs/basics/barrierefreiheit",
+    "pageTitle": "Barrierefreiheit",
+    "heading": "Exporte",
+    "anchor": "#exporte",
+    "category": "Basics",
+    "text": "Brauchst du für einen Text ein zugängliches PDF, ist der Export aus dem Dokument-Editor der beste Weg."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
