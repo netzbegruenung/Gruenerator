@@ -23,11 +23,13 @@ describe('ExportCanvasVorlageDialog', () => {
 
     await user.type(screen.getByLabelText('Titel'), 'Plakat Klima');
     await user.type(screen.getByLabelText('Link zum Canvas'), 'https://gruenerator.eu/studio');
-    expect(screen.getByRole('alert')).toHaveTextContent('Im Link steht keine Canvas-ID.');
+    expect(screen.getByLabelText('Link zum Canvas')).toHaveAccessibleDescription(
+      'Im Link steht keine Canvas-ID.'
+    );
     expect(submit).toBeDisabled();
 
     await user.type(screen.getByLabelText('Link zum Canvas'), `/canvas/${ID}`);
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('Im Link steht keine Canvas-ID.')).toBeNull();
     expect(submit).toBeEnabled();
   });
 });
