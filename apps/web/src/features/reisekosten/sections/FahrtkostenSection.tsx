@@ -92,6 +92,7 @@ export function FahrtkostenSection({ state, update, computed, belege }: SectionW
             }
           />
           <Select
+            ariaLabel="Fahrzeug"
             value={f.kfz?.fahrzeug ?? 'pkw'}
             onChange={(v) =>
               f.kfz && set({ kfz: { ...f.kfz, fahrzeug: v === 'motorrad' ? 'motorrad' : 'pkw' } })
