@@ -17,7 +17,8 @@
  * tool calls.
  */
 import { type McpToolGrant } from '@gruenerator/contracts';
-import { dynamicTool, jsonSchema, type ToolSet } from 'ai';
+import { dynamicTool, jsonSchema, tool, type ToolSet } from 'ai';
+import { z } from 'zod';
 
 import { connectRefreshingOnce } from '../../../services/mcp/connectRefreshingOnce.js';
 import { McpServerRegistry } from '../../../services/mcp/McpServerRegistry.js';
@@ -38,6 +39,7 @@ import {
   requiredParamsAnnotation,
   sanitizeToolName,
 } from './mcpToolHelpers.js';
+import { MCP_TOOL_SEARCH, rankTools, type SearchableTool } from './mcpToolSearch.js';
 
 const log = createLogger('mcpCatalog');
 
@@ -49,6 +51,10 @@ const log = createLogger('mcpCatalog');
  * room for ~45. It used to be 60 and shared with every managed connector that
  * rode along, so a mentioned server got whatever was left after the fastest
  * connections — Typeform (64 tools) lost all of its form tools.
+ *
+ * A server with MORE tools keeps all of them mounted, but only the first
+ * `MAX_TOOLS - 1` (server order) are sent; the rest wait behind
+ * `MCP_TOOL_SEARCH`, which takes the last slot (#6445, mcpToolSearch.ts).
  */
 const MAX_TOOLS = 80;
 
@@ -92,8 +98,27 @@ export interface McpCatalog {
    *  stores, so a legacy `system-<key>` alias is written back as the row id.
    *  Absent when nothing resolved. */
   resolvedServerId?: string | null;
+  /** Mounted tools that are NOT sent yet, because the server listed more than
+   *  `MAX_TOOLS`. Shrinks when the model finds them via `MCP_TOOL_SEARCH`;
+   *  absent or empty means nothing is held back. Read it per step (see
+   *  `withoutHiddenMcpTools`), never copy it. */
+  hiddenTools?: ReadonlySet<string>;
   /** Close all opened connections. MUST be awaited in the caller's finally. */
   close: () => Promise<void>;
+}
+
+/**
+ * The `activeTools` of a loop step minus the tools still held back. `active`
+ * undefined means "all mounted" — with hidden tools that must become an
+ * explicit list, or the full 300-tool catalog goes out.
+ */
+export function withoutHiddenMcpTools(
+  active: readonly string[] | undefined,
+  allToolNames: readonly string[],
+  hidden: ReadonlySet<string> | undefined
+): readonly string[] | undefined {
+  if (!hidden || hidden.size === 0) return active;
+  return (active ?? allToolNames).filter((name) => !hidden.has(name));
 }
 
 const EMPTY: McpCatalog = {
@@ -154,9 +179,14 @@ export async function loadMcpCatalog(params: {
   const tools: ToolSet = {};
   const labels = new Map<string, ToolLabel>();
   const seen = new Set<string>();
-  // Keyed by config.id so the summary is emitted in stable configs order below
-  // (Promise.all resolves the servers in a nondeterministic order).
-  const catalogByServer = new Map<string, string>();
+  // Keyed by config.id so the summary and the held-back selection follow the
+  // stable configs order below (Promise.all resolves the servers in a
+  // nondeterministic order). Entries are in server order.
+  const mountedByServer = new Map<
+    string,
+    { name: string; entries: Array<{ providerName: string; summary: string }> }
+  >();
+  const searchable = new Map<string, SearchableTool>();
   // A scoped load has exactly one config; track whether it failed to mount so
   // the caller can report "gerade nicht erreichbar" instead of a silent miss.
   let anyUnreachable = false;
@@ -199,16 +229,11 @@ export async function loadMcpCatalog(params: {
         // in the catalog by the time we notice.
         const serverTools: ToolSet = {};
         const serverLabels = new Map<string, ToolLabel>();
-        if (listed.length > MAX_TOOLS) {
-          // Never silent: the person connected this server for these tools.
-          log.warn(
-            `[mcpCatalog] "${config.name}" exposes ${listed.length} tools, mounting ${MAX_TOOLS} — dropped: ${listed
-              .slice(MAX_TOOLS)
-              .map((t) => t.name)
-              .join(', ')}`
-          );
-        }
-        for (const t of listed.slice(0, MAX_TOOLS)) {
+        // ALL tools are built, not just the first MAX_TOOLS: the drift check
+        // below must fingerprint the whole set, and a switched-off tool must
+        // not take a slot. Which of them are SENT is decided after both.
+        const serverSearchable = new Map<string, SearchableTool>();
+        for (const t of listed) {
           const providerName = `m${serverKey}__${sanitizeToolName(t.name)}`.slice(0, 64);
           if (seen.has(providerName) || serverTools[providerName]) {
             log.warn(
@@ -235,6 +260,14 @@ export async function loadMcpCatalog(params: {
           const sanitized = sanitizeMcpSchema(t.inputSchema);
           const required = requiredParams(sanitized);
           toolEntries.set(providerName, `${t.name} ${requiredParamsAnnotation(required)}`);
+          serverSearchable.set(providerName, {
+            providerName,
+            remoteName: t.name,
+            description: t.description ?? '',
+            paramNames: Object.keys(
+              (sanitized as { properties?: Record<string, unknown> }).properties ?? {}
+            ),
+          });
           const requiredSuffix =
             required.length > 0 ? ` — Pflichtfelder: ${required.join(', ')}` : '';
 
@@ -332,13 +365,13 @@ export async function loadMcpCatalog(params: {
           tools[providerName] = def;
           const label = serverLabels.get(providerName);
           if (label) labels.set(providerName, label);
+          const entry = serverSearchable.get(providerName);
+          if (entry) searchable.set(providerName, entry);
         }
-        const mounted = [...toolEntries]
+        const entries = [...toolEntries]
           .filter(([providerName]) => serverTools[providerName])
-          .map(([, entry]) => entry);
-        if (mounted.length > 0) {
-          catalogByServer.set(config.id, `${config.name} · ${mounted.join(' · ')}`);
-        }
+          .map(([providerName, summary]) => ({ providerName, summary }));
+        if (entries.length > 0) mountedByServer.set(config.id, { name: config.name, entries });
       } catch (err) {
         log.warn(
           `[mcpCatalog] server "${config.name}" unreachable after ${Date.now() - mountStart}ms: ${err instanceof Error ? err.message : err}`
@@ -349,8 +382,36 @@ export async function loadMcpCatalog(params: {
     })
   );
 
+  // Over the cap: the first MAX_TOOLS - 1 in server order are sent, the rest
+  // wait for MCP_TOOL_SEARCH (which takes the last slot).
+  const ordered = configs.flatMap((c) => mountedByServer.get(c.id)?.entries ?? []);
+  const hidden = new Set<string>();
+  if (ordered.length > MAX_TOOLS) {
+    for (const { providerName } of ordered.slice(MAX_TOOLS - 1)) hidden.add(providerName);
+    const serverNames = [...new Set(configs.map((c) => mountedByServer.get(c.id)?.name))]
+      .filter((n): n is string => n != null)
+      .join('/');
+    // Never silent: the person connected this server for these tools.
+    log.warn(
+      `[mcpCatalog] "${serverNames}" exposes ${ordered.length} tools, sending ${MAX_TOOLS - 1} — ${hidden.size} held back for ${MCP_TOOL_SEARCH}`
+    );
+    tools[MCP_TOOL_SEARCH] = buildToolSearch(serverNames, hidden, searchable);
+  }
+
   const catalogSummary = configs
-    .map((c) => catalogByServer.get(c.id))
+    .map((c) => {
+      const server = mountedByServer.get(c.id);
+      if (!server) return null;
+      const sent = server.entries.filter((e) => !hidden.has(e.providerName));
+      const held = server.entries.length - sent.length;
+      const more =
+        held > 0
+          ? ` · … und ${held} weitere Werkzeuge, nicht geladen: finde sie mit ${MCP_TOOL_SEARCH}`
+          : '';
+      return sent.length > 0 || held > 0
+        ? `${server.name} · ${sent.map((e) => e.summary).join(' · ')}${more}`
+        : null;
+    })
     .filter((line): line is string => line != null)
     .join('\n');
 
@@ -365,8 +426,49 @@ export async function loadMcpCatalog(params: {
     driftedServers,
     toolGrants,
     resolvedServerId: configs[0]?.id ?? null,
+    ...(hidden.size > 0 ? { hiddenTools: hidden } : {}),
     close: async () => {
       await Promise.all(clients.map((c) => c.close()));
     },
   };
+}
+
+/**
+ * The loader for held-back tools: ranks the model's query (mcpToolSearch.ts)
+ * and releases the hits for the rest of the turn by deleting them from
+ * `hidden`, which every later step reads through `withoutHiddenMcpTools`.
+ */
+function buildToolSearch(
+  serverNames: string,
+  hidden: Set<string>,
+  searchable: ReadonlyMap<string, SearchableTool>
+) {
+  return tool({
+    description: `[${serverNames}] Sucht unter den weiteren Werkzeugen dieses Dienstes, die noch nicht geladen sind, und schaltet die Treffer frei. Nutze es, bevor du sagst, dass der Dienst etwas nicht kann. Suchbegriffe in der Sprache der Werkzeugnamen (meist Englisch, z. B. "email campaigns"); ein exakter Werkzeugname schaltet genau dieses frei.`,
+    inputSchema: z.object({
+      suche: z.string().min(1).describe('Stichworte oder ein exakter Werkzeugname'),
+    }),
+    execute: async ({ suche }) => {
+      const candidates = [...hidden]
+        .map((name) => searchable.get(name))
+        .filter((t): t is SearchableTool => t != null);
+      const hits = rankTools(suche, candidates);
+      for (const hit of hits) hidden.delete(hit.providerName);
+      log.info(
+        `[mcpCatalog] ${MCP_TOOL_SEARCH} "${suche}" → ${hits.map((h) => h.remoteName).join(', ') || 'kein Treffer'}`
+      );
+      return hits.length > 0
+        ? {
+            freigeschaltet: hits.map((h) => ({
+              werkzeug: h.providerName,
+              beschreibung: h.description.slice(0, 200),
+            })),
+            hinweis: 'Diese Werkzeuge kannst du ab jetzt direkt unter ihrem Namen aufrufen.',
+          }
+        : {
+            freigeschaltet: [],
+            hinweis: 'Kein passendes Werkzeug gefunden — versuch andere, englische Stichworte.',
+          };
+    },
+  });
 }
