@@ -14,6 +14,7 @@ import { useState } from 'react';
 
 import SegmentedControl from '../../settings/components/SegmentedControl';
 import { AdminEmptyState } from '../components/adminUi';
+import { ExportCanvasVorlageDialog } from '../components/ExportCanvasVorlageDialog';
 import VorlagenReviewCard from '../components/VorlagenReviewCard';
 import {
   useAdminVorlagen,
@@ -47,6 +48,7 @@ export default function VorlagenTab() {
   const [approveMessage, setApproveMessage] = useState('');
   const [rejectTarget, setRejectTarget] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [exportOpen, setExportOpen] = useState(false);
 
   const { data: stats } = useVorlagenStats(true);
   const { data: vorlagen, isLoading } = useAdminVorlagen(status, true);
@@ -97,12 +99,18 @@ export default function VorlagenTab() {
           }))}
           aria-label="Status der Vorlagen"
         />
-        {!isLoading && vorlagen ? (
-          <span className="text-sm text-grey-600 dark:text-grey-400">
-            {vorlagen.length} {vorlagen.length === 1 ? 'Vorlage' : 'Vorlagen'}
-          </span>
-        ) : null}
+        <div className="flex items-center gap-sm">
+          {!isLoading && vorlagen ? (
+            <span className="text-sm text-grey-600 dark:text-grey-400">
+              {vorlagen.length} {vorlagen.length === 1 ? 'Vorlage' : 'Vorlagen'}
+            </span>
+          ) : null}
+          <Button type="button" variant="outline" size="sm" onClick={() => setExportOpen(true)}>
+            Als Grünerator-Vorlage exportieren
+          </Button>
+        </div>
       </div>
+      <ExportCanvasVorlageDialog open={exportOpen} onOpenChange={setExportOpen} />
 
       {isLoading ? (
         <CardGrid columns="3">
