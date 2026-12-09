@@ -48,7 +48,7 @@ export function PageHero({
           {title}
         </h1>
         {toolbar ? (
-          <div className="relative flex shrink-0 items-center gap-1 text-grey-500 pointer-coarse:gap-2">
+          <div className="relative flex min-w-0 flex-wrap items-center justify-end gap-1 text-grey-500 pointer-coarse:gap-2">
             {toolbar}
           </div>
         ) : null}

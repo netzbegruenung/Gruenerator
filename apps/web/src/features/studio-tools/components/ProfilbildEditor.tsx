@@ -1174,7 +1174,7 @@ export function ProfilbildEditor({
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <main
+        <div
           // Die Bühne bemisst sich an dieser Fläche (Container-Einheiten): so groß wie
           // möglich, ohne dass sie mit Umschalter und Hinweis über den Rand ragt.
           className={cn(
@@ -1185,7 +1185,7 @@ export function ProfilbildEditor({
           {beforeStage}
           {stage}
           {errorAlert}
-        </main>
+        </div>
 
         {!isMobile ? (
           <aside className="flex w-[340px] flex-none flex-col gap-8 overflow-y-auto border-l border-border p-6 lg:w-[400px] lg:p-7">
