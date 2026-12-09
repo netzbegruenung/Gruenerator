@@ -149,6 +149,7 @@ import { mountSheetsContractRouter } from './routes/sheets/sheetsContractRouter.
 import { mountSitesContractRouter } from './routes/sites/sitesContractRouter.js';
 import { mountSkillPromptContractRouter } from './routes/skills/skillPromptContractRouter.js';
 import { mountSkillVisibilityContractRouter } from './routes/skills/skillVisibilityContractRouter.js';
+import { mountStartSuggestionsContractRouter } from './routes/startSuggestions/startSuggestionsContractRouter.js';
 import { mountStudioAssetsContractRouter } from './routes/studioAssets/studioAssetsContractRouter.js';
 import subtitlerRouter from './routes/subtitler/processingController.js';
 import subtitlerProjectRouter from './routes/subtitler/projectController.js';
@@ -1064,6 +1065,11 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.use('/api/briefing', requireAuth, standardMutationLimiter);
   app.use('/api/dev/briefing', requireAuth);
   mountBriefingContractRouter(app);
+
+  // Persönliche Vorschläge unter dem Start-Composer — reine Lesetür, das Modell
+  // läuft im Hintergrund (services/startSuggestions/service.ts).
+  app.use('/api/start-suggestions', requireAuth);
+  mountStartSuggestionsContractRouter(app);
   // Grünerator Friends (experimental): instance admins only while
   // FRIENDS_ADMIN_ONLY holds. `run` is one model call, the mutation limiter
   // plus the per-day ledger bound it (`force` skips the ledger, admins only).
