@@ -286,6 +286,7 @@ export * from './schemas/landesverbaende.js';
 export * from './schemas/lvAdminAssignment.js';
 export * from './schemas/instanceAdminOverview.js';
 export * from './schemas/adminStats.js';
+export * from './schemas/vorlagenNutzung.js';
 export * from './schemas/landesverbandAdmin.js';
 
 // Canvas-Textlayout: Umbruch, Aufzählungsmarker, hängender Einzug und

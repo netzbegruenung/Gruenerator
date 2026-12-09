@@ -7,6 +7,10 @@
 import { adminStatsContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
+import {
+  firstVorlagenNutzungDay,
+  getVorlagenNutzung,
+} from '../../services/sharepicVorlagen/vorlagenNutzung.js';
 import { firstDay, getAdminStats, todayInBerlin } from '../../services/usage/adminContentStats.js';
 import { requireInstanceAdmin } from '../../utils/adminAuthz.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
@@ -62,6 +66,39 @@ export const adminStatsContractRouter = s.router(adminStatsContract, {
       return {
         status: 500 as const,
         body: { success: false as const, message: 'Fehler beim Laden der Statistik.' },
+      };
+    }
+  },
+  getVorlagenNutzung: async ({ req, query }) => {
+    try {
+      const authedUser = getAuthedUser(req);
+      if (!(await requireInstanceAdmin(authedUser.id, authedUser.email))) {
+        return {
+          status: 403 as const,
+          body: { success: false as const, message: 'Keine Admin-Berechtigung.' },
+        };
+      }
+      const since = await firstVorlagenNutzungDay();
+      const to = query.to ?? todayInBerlin();
+      const from = query.from ?? since ?? to;
+      if (from > to) return badRequest('Der Beginn liegt nach dem Ende.');
+      const items = await getVorlagenNutzung(from, to);
+      return {
+        status: 200 as const,
+        body: {
+          success: true as const,
+          from,
+          to,
+          since,
+          generated_at: new Date().toISOString(),
+          items,
+        },
+      };
+    } catch (error) {
+      log.error('[adminStatsContract.getVorlagenNutzung] Error:', error);
+      return {
+        status: 500 as const,
+        body: { success: false as const, message: 'Fehler beim Laden der Vorlagen-Statistik.' },
       };
     }
   },
