@@ -42,6 +42,7 @@ jobs:
       pull-requests: read
     outputs:
       frontend: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.frontend == 'true' }}
+      pdf: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.pdf == 'true' }}
     steps:
       - uses: dorny/paths-filter@v4
         id: filter
@@ -54,6 +55,16 @@ jobs:
               - 'packages/chat/**'
               - 'packages/sites/**'
               - 'packages/sites-design/**'
+              - '.github/workflows/a11y.yml'
+            pdf:
+              - 'apps/api/services/pdf/**'
+              - 'apps/api/services/fonts/**'
+              - 'apps/api/scripts/renderPdfFixtures.ts'
+              - 'packages/canvas-editor/**'
+              - 'scripts/a11y/**'
+              # the pinned @ggraphic/* versions live in a package manifest and the lockfile
+              - 'pnpm-lock.yaml'
+              - 'package.json'
               - '.github/workflows/a11y.yml'
 
   lint:
@@ -291,3 +302,87 @@ jobs:
             echo "::error title=a11y-Lane::Mindestens ein Teil ist nicht gruen (${{ needs.axe-shard.result }}). Details im Bericht a11y-report."
             exit 1
           fi
+
+  pdf-ua:
+    # PDF/UA-1 check of the PDFs the app writes, with veraPDF. Two sources: the server renderer
+    # (apps/api/scripts/renderPdfFixtures.ts: documents, forms, letters, export corpus) and the
+    # canvas writer of @ggraphic/editor (scripts/a11y/export-canvas-pdf-fixtures.ts: sharepic,
+    # slides, print). No browser, no backend. Same path filter and skip rule as the other lanes.
+    name: PDF/UA (veraPDF)
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.pdf == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Pinned: a newer veraPDF may add rules and turn this job red without a code change.
+      VERAPDF_VERSION: '1.30.2'
+      VERAPDF_SHA256: '6cc6341cb1af644044054b81f00a6590a7918abb18f762243de115258bcad838'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Brand fonts for the server renderer, same mechanism as canvas.yml. Without the secret
+      # (e.g. a fork PR) the renderer falls back to PT Sans and the job still runs, but the brand
+      # font programs are then not covered. The canvas fixtures always use the public PT Sans cuts.
+      - name: Hausschriften
+        id: fonts
+        continue-on-error: true
+        uses: actions/checkout@v7
+        with:
+          repository: netzbegruenung/gruenerator-intern
+          ssh-key: ${{ secrets.INTERN_CONTENT_DEPLOY_KEY }}
+          path: .external/gruenerator-intern
+          sparse-checkout: fonts
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: veraPDF cache
+        id: verapdf-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/verapdf
+          key: verapdf-${{ env.VERAPDF_VERSION }}
+
+      - name: veraPDF installieren
+        if: steps.verapdf-cache.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/verapdf.zip" "https://software.verapdf.org/rel/1.30/verapdf-greenfield-${VERAPDF_VERSION}-installer.zip"
+          echo "${VERAPDF_SHA256}  $RUNNER_TEMP/verapdf.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/verapdf.zip" -d "$RUNNER_TEMP/verapdf-installer"
+          sed "s#INSTALL_PATH#$HOME/verapdf#" scripts/a11y/verapdf-auto-install.xml > "$RUNNER_TEMP/verapdf-auto.xml"
+          java -jar "$RUNNER_TEMP/verapdf-installer/verapdf-greenfield-${VERAPDF_VERSION}/verapdf-izpack-installer-${VERAPDF_VERSION}.jar" "$RUNNER_TEMP/verapdf-auto.xml"
+
+      - name: Fixture-PDFs erzeugen
+        env:
+          INTERN_CONTENT_DIR: ${{ steps.fonts.outcome == 'success' && format('{0}/.external/gruenerator-intern', github.workspace) || '' }}
+        run: |
+          if [ "${{ steps.fonts.outcome }}" != "success" ]; then
+            echo "::warning title=PDF/UA::Hausschriften nicht verfuegbar (INTERN_CONTENT_DEPLOY_KEY fehlt?). Server-PDFs nutzen PT Sans."
+            unset INTERN_CONTENT_DIR
+          fi
+          pnpm --filter @gruenerator/api exec tsx --conditions=development scripts/renderPdfFixtures.ts "$RUNNER_TEMP/pdf-fixtures/server"
+          pnpm --filter @gruenerator/api exec tsx --conditions=development "$GITHUB_WORKSPACE/scripts/a11y/export-canvas-pdf-fixtures.ts" "$RUNNER_TEMP/pdf-fixtures/canvas"
+
+      - name: veraPDF (PDF/UA-1)
+        run: |
+          export VERAPDF="$HOME/verapdf/verapdf"
+          "$VERAPDF" --version | head -1
+          node scripts/a11y/verify-pdf-ua.mjs "$RUNNER_TEMP/pdf-fixtures/server" "$RUNNER_TEMP/pdf-fixtures/canvas"
+
+      - name: Fixture-PDFs hochladen
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pdf-ua-fixtures
+          path: ${{ runner.temp }}/pdf-fixtures/
+          retention-days: 7
