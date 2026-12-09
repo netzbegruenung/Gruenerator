@@ -13,6 +13,7 @@ import { useTheme } from '../../hooks/useTheme';
 import { BODY_FONT, spacing } from '../../theme';
 import { Button } from '../common/Button';
 import { SkeletonRows } from '../common/Skeleton';
+import { wholeWords } from '../common/wholeWords';
 
 import { marketplaceCardProps } from './kindViews';
 import { MarketCard } from './MarketCard';
@@ -47,7 +48,11 @@ export function MarketplaceCategoryView({
         <Text style={[styles.kicker, { color: theme.textGreen }]}>
           {category.kicker.toUpperCase()}
         </Text>
-        <Text style={[styles.title, { color: theme.text }]} accessibilityRole="header">
+        <Text
+          style={[styles.title, { color: theme.text }]}
+          accessibilityRole="header"
+          {...wholeWords(category.title)}
+        >
           {category.title}
         </Text>
         <Text style={[styles.description, { color: theme.textSecondary }]}>
