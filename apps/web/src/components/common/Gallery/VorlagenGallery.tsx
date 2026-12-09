@@ -6,6 +6,12 @@ import {
   type SharepicCreatorLocale,
 } from '@gruenerator/contracts';
 import { useMarketplaceKind } from '@gruenerator/shared/marketplace';
+import {
+  findVorlagenGroup,
+  groupHasForm,
+  PRINT_PRODUCTS,
+  VORLAGEN_GROUPS,
+} from '@gruenerator/shared/studio';
 import { Button } from '@gruenerator/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bookmark, Globe, LayoutTemplate } from 'lucide-react';
@@ -35,12 +41,6 @@ import {
   useSharepicVorlagen,
 } from '../../../features/vorlagen/hooks/useSharepicVorlagen';
 import { useVorlageInteractions } from '../../../features/vorlagen/hooks/useVorlageInteractions';
-import { PRINT_PRODUCTS } from '../../../features/vorlagen/printProducts';
-import {
-  findVorlagenGroup,
-  groupHasForm,
-  VORLAGEN_GROUPS,
-} from '../../../features/vorlagen/vorlagenGroups';
 import { useAuthStore } from '../../../stores/authStore';
 import ErrorBoundary from '../../ErrorBoundary';
 import AddTemplateModal from '../AddTemplateModal/AddTemplateModal';

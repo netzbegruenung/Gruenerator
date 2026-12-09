@@ -1,4 +1,5 @@
 import { canvasFormatIdSchema } from '@gruenerator/contracts';
+import { STUDIO_FORMATS } from '@gruenerator/shared/studio';
 import { type JSX } from 'react';
 import { HiFilter, HiOutlineFilter } from 'react-icons/hi';
 import { LuArrowDownUp, LuRatio } from 'react-icons/lu';
@@ -8,7 +9,6 @@ import {
   GridSizeToggle,
   type GridSize,
 } from '../../../components/common/Gallery/parts';
-import { STUDIO_FORMATS } from '../../studio/studioFormats';
 
 import type { MediaLibraryFilters, MediaTypeFilter } from '../hooks/useMediaLibraryFilters';
 import type { SortOrder } from '@gruenerator/shared/media-library';

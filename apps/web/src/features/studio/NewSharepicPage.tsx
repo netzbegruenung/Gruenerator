@@ -3,6 +3,11 @@ import { CanvasEditorSkeleton } from '@gruenerator/canvas-editor/skeleton';
 import { sharepicFormatSchema, wideFormatIdSchema } from '@gruenerator/contracts';
 import { slideLayoutConfigId } from '@gruenerator/contracts/slides';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
+import {
+  isStudioCanvasFormat,
+  newDesignTitle,
+  type StudioCanvasFormat,
+} from '@gruenerator/shared/studio';
 import { Button } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type JSX } from 'react';
@@ -12,8 +17,6 @@ import { useAuthStore } from '../../stores/authStore';
 import { createSlideDeck } from '../docs/createSlideDeck';
 import { seedCanvasQuery } from '../image-studio/canvasQuery';
 import { OPEN_VORLAGEN_STATE } from '../image-studio/openTabState';
-
-import { isStudioCanvasFormat, newDesignTitle, type StudioCanvasFormat } from './studioFormats';
 
 /**
  * `/studio/sharepic/neu[?format=…]` — a new design from the Studio's format
