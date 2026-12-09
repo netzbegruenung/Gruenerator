@@ -31,6 +31,7 @@ import { useUploadQueue } from '../media-library/hooks/useUploadQueue';
 import { mediaTitle } from '../media-library/mediaFormat';
 import { RenameDialog } from '../studio-assets/StudioAssetDialogs';
 import { useTrashUndoToast } from '../trash/trashUndoToast';
+import { PopularVorlagenRow } from '../vorlagen/components/PopularVorlagenRow';
 import { WorkplaceHero } from '../workplace/components/WorkplaceHero';
 
 import { FormatStrip } from './components/FormatStrip';
@@ -199,8 +200,6 @@ function Studio(): JSX.Element {
 
         <FormatStrip />
 
-        {!filters.search && <VorlagenCategories />}
-
         <SubscribedCollectionSection show="assets" />
 
         <UploadQueueList queue={queue} progress={progress} onDismiss={dismiss} />
@@ -311,6 +310,9 @@ function Studio(): JSX.Element {
             </>
           )}
         </section>
+
+        {!filters.search && <VorlagenCategories />}
+        {!filters.search && <PopularVorlagenRow />}
 
         {isDragging && (
           <div
