@@ -1,4 +1,5 @@
 import { printVorlageThumbPath, sharepicVorlageThumbPath } from '@gruenerator/contracts';
+import { groupHasForm, PRINT_PRODUCTS, VORLAGEN_GROUPS } from '@gruenerator/shared/studio';
 import { SectionHeader } from '@gruenerator/ui';
 import { useQuery } from '@tanstack/react-query';
 import { type JSX } from 'react';
@@ -7,8 +8,6 @@ import { Link } from 'react-router-dom';
 import { type ToolThemeId } from '../../../config/toolRegistry';
 import { getToolTheme } from '../../../config/toolTheme';
 import { printVorlagenQuery, useSharepicVorlagen } from '../../vorlagen/hooks/useSharepicVorlagen';
-import { PRINT_PRODUCTS } from '../../vorlagen/printProducts';
-import { groupHasForm, VORLAGEN_GROUPS } from '../../vorlagen/vorlagenGroups';
 
 import { cn } from '@/utils/cn';
 import { resolveApiAssetUrl } from '@/utils/platform';
