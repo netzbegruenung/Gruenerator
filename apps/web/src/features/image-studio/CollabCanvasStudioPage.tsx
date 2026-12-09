@@ -1,4 +1,5 @@
 import './canvasHost';
+import { useDocumentFormat } from '@ggraphic/editor/collab';
 import { type ShareAction, type ShareNav } from '@ggraphic/editor/shell';
 import {
   commitOpenTextEdit,
@@ -186,6 +187,39 @@ function CollabCanvasStudioContent() {
     config,
   });
 
+  // The Y.Doc's format (Größe ändern) outranks the stored row: it also moves on undo, redo and a
+  // peer's resize, none of which pass the editor's persistFormat. A writer brings the row along, so
+  // gallery, thumbnails and template saving keep the size the document actually has.
+  // Only the synced room of THIS canvas counts: right after „Kopieren & Größe ändern" navigates, `id`
+  // is the copy's while `collab.ydoc` is still the original, whose format must not land on the copy.
+  const rawDocFormat = useDocumentFormat(collab.ydoc);
+  const docIsThisCanvas =
+    collab.isSynced &&
+    collab.provider?.configuration.name === id &&
+    collab.provider?.document === collab.ydoc;
+  const docFormat = docIsThisCanvas ? rawDocFormat : null;
+  const format = docFormat ?? canvas?.format;
+  const storedFormat = canvas?.format;
+  const canWriteFormat = canEdit && !collab.isReadOnly;
+  const formatSyncRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!id || !docFormat || !storedFormat || !canWriteFormat) return;
+    if (docFormat === storedFormat || formatSyncRef.current === docFormat) return;
+    formatSyncRef.current = docFormat;
+    getContractsClient()
+      .canvas.update({ params: { id }, body: { format: docFormat } })
+      .then((result) => {
+        if (result.status !== 200) throw new ApiError(result.status, `HTTP ${result.status}`);
+        queryClient.setQueryData<CanvasDocument>(['canvas', id], (old) =>
+          old ? { ...old, format: docFormat } : old
+        );
+      })
+      .catch((err) => console.error('[canvas-format] sync to the stored row failed', err))
+      .finally(() => {
+        formatSyncRef.current = null;
+      });
+  }, [id, docFormat, storedFormat, canWriteFormat, queryClient]);
+
   const collabProvider = collab.provider;
   const flushBeforeClose = useCallback(async () => {
     commitOpenTextEdit();
@@ -333,7 +367,7 @@ function CollabCanvasStudioContent() {
     </div>
   );
 
-  const isSlides = !!canvas && isSlideFormat(getCanvasFormatOrDefault(canvas.format));
+  const isSlides = !!canvas && isSlideFormat(getCanvasFormatOrDefault(format));
   const shareActions = useMemo<ShareAction[]>(
     () => [
       {
@@ -450,7 +484,7 @@ function CollabCanvasStudioContent() {
             <MasterCanvasEditor
               key={canvas.id}
               type={canvas.template_type}
-              formatId={canvas.format}
+              formatId={format}
               documentTitle={canvas.title}
               initialState={canvas.initial_state}
               {...(initialPages ? { initialPages } : {})}
@@ -494,7 +528,7 @@ function CollabCanvasStudioContent() {
                 canvasId={canvas.id}
                 canvasType={canvas.template_type}
                 initialState={canvas.initial_state}
-                formatId={canvas.format}
+                formatId={format}
                 defaultTitle={canvas.title}
                 open={saveTemplateOpen}
                 onOpenChange={setSaveTemplateOpen}
