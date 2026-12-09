@@ -17,6 +17,7 @@ import {
   sharepicBloeckeQuery,
   sharepicSeitenQuery,
 } from '../vorlagen/hooks/useSharepicVorlagen';
+import { recordVorlageNutzung } from '../vorlagen/recordVorlageNutzung';
 
 import { CanvasChatDraftIdContext } from './CanvasChatDocContext';
 import { canvasQueryOptions, seedCanvasQuery } from './canvasQuery';
@@ -59,9 +60,15 @@ async function composeSpec(
   return pages.map(({ configId, state }) => ({ configId, state }));
 }
 
-/** A single Seite, composed in the design's format. */
-const composeSeite = (seite: SharepicSeite, format: SharepicFormat) =>
-  composeSpec(sharepicSeiteSpec(seite, format), [seite.attribution]);
+/**
+ * A single Seite, composed in the design's format. The editor composes a Seite
+ * only to place it, so each compose below — Seite, filled Seite, AI-drafted
+ * Seite, block — is one use and counted here.
+ */
+const composeSeite = (seite: SharepicSeite, format: SharepicFormat) => {
+  recordVorlageNutzung('seite', seite.id);
+  return composeSpec(sharepicSeiteSpec(seite, format), [seite.attribution]);
+};
 
 /** The „Design" tab: the creator looks of a deck (loaded on the first open, like the composer). */
 async function recomposeDeck(
@@ -149,6 +156,7 @@ async function draftNextSeite({
   }
   const seite = candidates.find((s) => s.id === res.body.seiteId);
   if (!seite) throw new Error(`the server picked an unknown Seite: ${res.body.seiteId}`);
+  recordVorlageNutzung('seite', seite.id);
   return { seite, pages: await composeSpec(res.body.spec, res.body.attributions, true) };
 }
 
@@ -157,6 +165,7 @@ async function fillSeite(seite: SharepicSeite, format: SharepicFormat, text: str
   const filled = await fillSpecWithText(sharepicSeiteSpec(seite, format), text);
   // No silent fallback to the sample copy: the person asked to keep their text.
   if (!filled) throw new Error('the draft did not fill the Seite');
+  recordVorlageNutzung('seite', seite.id);
   return composeSpec(filled.spec, filled.attributions, true);
 }
 
@@ -165,6 +174,7 @@ async function composeBlock(
   block: SharepicBlock,
   { format, color }: { format: SharepicFormat; color: SharepicColor }
 ) {
+  recordVorlageNutzung('block', block.id);
   const { composeCreatorSharepic, creatorPhotoSrc } = await import('./freitext/composeForRender');
   const spec = sharepicBlockSpec(block.locale, { ...block, color }, format);
   const composed = await composeCreatorSharepic(spec, [null], creatorPhotoSrc, false);
@@ -211,6 +221,7 @@ export function WebCanvasEditorProvider({
               openPrintAsNew: (vorlage) => void openPrintVorlage(vorlage),
               listBloecke: (brand) => queryClient.fetchQuery(sharepicBloeckeQuery(brand)),
               composeBlock,
+              recordUse: recordVorlageNutzung,
             },
             design: canvasId
               ? {

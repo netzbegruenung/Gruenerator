@@ -421,12 +421,15 @@ describe('VorlagenSection canvas Vorlagen', () => {
   });
 
   it('applies a copy of the stored pages', async () => {
+    const recordUse = vi.fn();
     const { deck, user } = setup(EMPTY, {
       formatId: 'profile-square',
-      service: { listCanvas: listCanvas() },
+      service: { listCanvas: listCanvas(), recordUse },
     });
     await user.click(await card('Danke-Sticker'));
     await waitFor(() => expect(deck.replaceDeck).toHaveBeenCalledTimes(1));
+    // One anonymous use, under the Vorlage's catalogue id.
+    expect(recordUse).toHaveBeenCalledExactlyOnceWith('canvas', CANVAS_CATALOGUE[0]!.id);
     const [ops] = deck.replaceDeck.mock.calls[0] as unknown as [
       { inserts: { configId: string; state: unknown }[]; removes: string[] },
     ];
@@ -501,9 +504,15 @@ describe('VorlagenSection on a print design', () => {
     });
 
     it('brings the whole Vorlage to an empty design and shows the picked side', async () => {
-      const { deck, onShowPage, user } = setup(EMPTY, { formatId: 'print-visitenkarte-quer' });
+      const recordUse = vi.fn();
+      const { deck, onShowPage, user } = setup(EMPTY, {
+        formatId: 'print-visitenkarte-quer',
+        service: { recordUse },
+      });
       await user.click(await side(2));
       await waitFor(() => expect(deck.replaceDeck).toHaveBeenCalledTimes(1));
+      // A side counts as its Vorlage, without the `#2` of the tile.
+      expect(recordUse).toHaveBeenCalledExactlyOnceWith('print', 'de-visitenkarte-quer');
       const ops = opsOf(deck);
       expect(ops.updates).toHaveLength(1);
       expect(ops.inserts).toHaveLength(1);
