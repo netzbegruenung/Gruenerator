@@ -693,7 +693,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Video und Untertitel",
     "anchor": "#video-und-untertitel",
     "category": "Basics",
-    "text": "Im Untertitel-Werkzeug wechseln die Pfeiltasten das Segment, Tab führt aus der Liste hinaus. Das Video bekommt eine deutsche Untertitelspur aus dem Transkript, die du im Player einschalten kannst: im Werkzeug, nach dem Export eines Reels und auf geteilten Seiten. Videos, die nicht im Untertitel-Werkzeug entstanden sind, haben keine Untertitelspur. Du kannst sie dort nachträglich erzeugen. Der Gruenerator Video Editor (/studio/videoeditor) ist eine eingebettete Anwendung eines externen Anbieters. Wir haben ihn nicht geprüft und können ihn nicht selbst verbessern. Barrierefrei bedienbar ist Simple Reel (/studio/video), das auch die Untertitelspur erzeugt."
+    "text": "Im Untertitel-Werkzeug wechseln die Pfeiltasten das Segment, Tab führt aus der Liste hinaus. Das Video bekommt eine deutsche Untertitelspur aus dem Transkript, die du im Player einschalten kannst: im Werkzeug, nach dem Export eines Reels und auf geteilten Seiten. Videos, die nicht im Untertitel-Werkzeug entstanden sind, haben keine Untertitelspur, und wir erzeugen sie nicht automatisch beim Hochladen (die Transkription kostet pro Video). Stattdessen bietet die Detailansicht in der Mediathek und die geteilte Seite deines eigenen Videos die Schaltfläche „Untertitel erzeugen“ an: Sie öffnet das Untertitel-Werkzeug (Simple Reel) mit diesem Video. Auf einer geteilten Seite sehen nur die Besitzerinnen des Videos die Schaltfläche; wer ein fremdes Video ansieht, bekommt einen Hinweis, dass keine Untertitelspur vorliegt. Die Schaltfläche haben wir in Komponententests (Sichtbarkeit mit und ohne Untertitelspur, Besitzerin oder nicht, zugänglicher Name, axe) geprüft, nicht mit einem Screenreader und nicht auf dem Handy. Der Gruenerator Video Editor (/studio/videoeditor) ist eine eingebettete Anwendung eines externen Anbieters."
+  },
+  {
+    "url": "/docs/basics/barrierefreiheit",
+    "pageTitle": "Barrierefreiheit",
+    "heading": "Video und Untertitel",
+    "anchor": "#video-und-untertitel",
+    "category": "Basics",
+    "text": "Wir haben ihn nicht geprüft und können ihn nicht selbst verbessern. Barrierefrei bedienbar ist Simple Reel (/studio/video), das auch die Untertitelspur erzeugt."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
