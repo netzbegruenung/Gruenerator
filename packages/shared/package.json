@@ -355,7 +355,7 @@
     "test": "cross-env NODE_OPTIONS=--conditions=development npx vitest run"
   },
   "dependencies": {
-    "@ggraphic/core": "0.1.0-alpha.8",
+    "@ggraphic/core": "0.1.0-alpha.9",
     "@gruenerator/contracts": "workspace:*",
     "@gruenerator/core": "workspace:*",
     "@gruenerator/query": "workspace:*",
