@@ -47,11 +47,23 @@ const VARIANT = {
   label: 'Sharepic',
 };
 
-/** First query lists the thread's messages, the second reads the one to update. */
-function rows(variant: Record<string, unknown>, reads = 2) {
+/** A stamped canvas; the liveness lookup reports it as not in the trash. */
+const CANVAS = '0c1c0c1c-0000-4000-8000-00000000c001';
+
+/**
+ * First query lists the thread's messages, the second reads the one to update.
+ * Canvas liveness lookups answer on the side: the stamped canvas is live unless
+ * `canvasLive` says it is in the trash.
+ */
+function rows(variant: Record<string, unknown>, reads = 2, { canvasLive = true } = {}) {
   const row = messageWith(variant);
-  for (let i = 0; i < reads; i++) query.mockResolvedValueOnce([row]);
-  query.mockResolvedValue([]);
+  let left = reads;
+  query.mockImplementation(async (sql: string, params?: unknown[]) => {
+    if (String(sql).includes('FROM collaborative_documents')) {
+      return canvasLive ? (params![0] as string[]).map((id) => ({ id })) : [];
+    }
+    return left-- > 0 ? [row] : [];
+  });
 }
 
 function written(): { toolCalls: Array<{ result: { variants: Array<Record<string, unknown>> } }> } {
@@ -83,9 +95,14 @@ describe('saveReviewedCreatorSpec', () => {
   });
 
   it('leaves a variant that is already a canvas alone', async () => {
-    rows({ ...VARIANT, canvasId: 'c1' });
+    rows({ ...VARIANT, canvasId: CANVAS });
     expect(await saveReviewedCreatorSpec('t1', 'v1', REVIEWED)).toBe('minted');
     expect(query.mock.calls.some(([sql]) => String(sql).startsWith('UPDATE'))).toBe(false);
+  });
+
+  it('treats a variant whose canvas is in the trash as a variant again', async () => {
+    rows({ ...VARIANT, canvasId: CANVAS }, 2, { canvasLive: false });
+    expect(await saveReviewedCreatorSpec('t1', 'v1', REVIEWED)).toBe('saved');
   });
 
   it('refuses a correction that changes the design', async () => {
@@ -128,10 +145,10 @@ describe('saveConfirmedAltText (#6269)', () => {
 
   it('hands the text to the canvas of a minted variant (#6405)', async () => {
     bridgeConfirmedAltToCanvas.mockReset().mockResolvedValue('written');
-    rows({ ...VARIANT, canvasType: 'dreizeilen', canvasId: 'c1' });
+    rows({ ...VARIANT, canvasType: 'dreizeilen', canvasId: CANVAS });
     await saveConfirmedAltText('t1', 'v1', { version: 0, slide: 0, text: 'Ein Radweg' }, 'u1');
     expect(bridgeConfirmedAltToCanvas).toHaveBeenCalledWith({
-      canvasId: 'c1',
+      canvasId: CANVAS,
       canvasType: 'dreizeilen',
       userId: 'u1',
       version: 0,
@@ -142,7 +159,7 @@ describe('saveConfirmedAltText (#6269)', () => {
 
   it('still saves the text on the variant when the canvas write fails', async () => {
     bridgeConfirmedAltToCanvas.mockReset().mockRejectedValue(new Error('hocuspocus down'));
-    rows({ ...VARIANT, canvasId: 'c1' });
+    rows({ ...VARIANT, canvasId: CANVAS });
     expect(
       await saveConfirmedAltText('t1', 'v1', { version: 0, slide: 0, text: 'Alt' }, 'u1')
     ).toBe('saved');
@@ -261,7 +278,7 @@ describe('applyCreatorQuickEdit', () => {
   });
 
   it('lets go of a canvas the variant had been opened as, and says so', async () => {
-    rows({ ...VARIANT, canvasId: 'c1' }, 3);
+    rows({ ...VARIANT, canvasId: CANVAS }, 3);
     const out = await applyCreatorQuickEdit('t1', 'v1', { texts: [{ item: 0, text: 'Neu' }] });
     expect(out).toMatchObject({ ok: true, editorChangesDropped: true });
     const variant = written().toolCalls[0]!.result.variants[0]!;
