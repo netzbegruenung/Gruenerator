@@ -834,7 +834,9 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
   if (has('media:read')) {
     const mediaWrite = has('media:write');
     registerAiTool(server, 'media', makeMediaTool(ctx), {
-      actions: mediaWrite ? ['list', 'delete'] : ['list'],
+      actions: mediaWrite
+        ? ['list', 'search', 'transcript', 'delete']
+        : ['list', 'search', 'transcript'],
       ...(mediaWrite ? {} : { readOnly: true }),
     });
   }
