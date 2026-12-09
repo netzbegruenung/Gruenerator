@@ -112,6 +112,8 @@ interface ShareInfoResponse {
     duration?: number | null;
     /** Transcript of a video made in the subtitler, for the page's caption track. */
     captions?: Array<{ startTime: number; endTime: number; text: string }> | null;
+    /** The asking session owns this video: only then does the page offer to transcribe it. */
+    isOwner?: boolean;
     imageType?: string | null;
     dimensions?: {
       width?: number | undefined;
@@ -184,6 +186,9 @@ router.get(
         response.share!.duration = share.duration;
         if (share.media_type === 'video') {
           response.share!.captions = await loadProjectCaptions(share.project_id);
+          // Transcription costs money per video, so the page offers it to the owner only.
+          const viewer = (req as AuthenticatedRequest).user;
+          response.share!.isOwner = viewer != null && viewer.id === share.user_id;
         }
         // The public page picks the download extension from this (mp3 vs WAV).
         if (share.media_type === 'audio') response.share!.mimeType = share.mime_type;
