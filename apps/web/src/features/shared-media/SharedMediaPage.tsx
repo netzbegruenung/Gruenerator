@@ -1,5 +1,4 @@
 import { Button } from '@gruenerator/ui';
-import { useQuery } from '@tanstack/react-query';
 import { QRCodeSVG } from 'qrcode.react';
 import { lazy, Suspense, useState, useEffect, useCallback } from 'react';
 import { FaInstagram } from 'react-icons/fa';
@@ -16,7 +15,9 @@ import { cn } from '../../utils/cn';
 import { downloadBlob } from '../../utils/downloadFile';
 import { getPublicAppOrigin } from '../../utils/platform';
 import { canShare, shareContent, copyToClipboard } from '../../utils/shareUtils';
-import { type VttSegment } from '../../utils/webVtt';
+
+import { GenerateCaptionsButton } from './GenerateCaptionsButton';
+import { type ShareData, useShareInfo } from './useShareInfo';
 
 const TransferDownloadPage = lazy(() => import('../transfer/components/TransferDownloadPage'));
 
@@ -68,31 +69,6 @@ function fileMeta(shareData: ShareData | null): { mimeType: string; extension: s
   return { mimeType: 'image/png', extension: 'png' };
 }
 
-interface TransferFields {
-  fileName: string | null;
-  fileSize: number | null;
-  mimeType: string | null;
-  isPasswordProtected: boolean;
-  expiresAt: string | null;
-  transferMessage: string | null;
-  transferFiles: Array<{ name: string; size: number; mimeType: string }> | null;
-}
-
-interface ShareData extends Partial<TransferFields> {
-  title: string;
-  mediaType: 'video' | 'image' | 'transfer' | 'audio';
-  sharerName: string;
-  status: 'processing' | 'ready' | 'failed';
-  downloadCount?: number;
-  /** Transcript of a video made in the subtitler, for the caption track. */
-  captions?: VttSegment[] | null;
-}
-
-interface ShareApiResponse {
-  success: boolean;
-  share?: ShareData;
-}
-
 const SharedMediaPage = () => {
   const { shareToken } = useParams();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -126,18 +102,7 @@ const SharedMediaPage = () => {
     void checkShareCapability();
   }, []);
 
-  const shareQuery = useQuery<ShareData | null, Error>({
-    queryKey: ['share', shareToken],
-    queryFn: async () => {
-      const response = await apiClient.get<ShareApiResponse>(`/share/${shareToken}`, {
-        skipAuthRedirect: true,
-      });
-      return response.data.success ? (response.data.share ?? null) : null;
-    },
-    enabled: Boolean(shareToken),
-    retry: false,
-    refetchInterval: (query) => (query.state.data?.status === 'processing' ? 5000 : false),
-  });
+  const shareQuery = useShareInfo(shareToken);
 
   const shareData = shareQuery.data ?? null;
   const captionsUrl = useCaptionsUrl(shareData?.captions);
@@ -378,9 +343,14 @@ const SharedMediaPage = () => {
                 Dein Browser unterstützt keine Video-Wiedergabe.
               </video>
               {!captionsUrl && (
-                <p className="px-md py-xs text-xs text-foreground-muted">
-                  Zu diesem Video liegt kein Transkript vor, daher gibt es keine Untertitelspur.
-                </p>
+                <div className="flex flex-col gap-sm px-md py-xs">
+                  <p className="m-0 text-xs text-foreground-muted">
+                    Zu diesem Video liegt kein Transkript vor, daher gibt es keine Untertitelspur.
+                  </p>
+                  {shareData?.isOwner && shareToken && (
+                    <GenerateCaptionsButton shareToken={shareToken} title={shareData.title} />
+                  )}
+                </div>
               )}
             </div>
           ) : isAudio ? (
