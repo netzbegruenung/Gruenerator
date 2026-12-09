@@ -273,6 +273,30 @@ describe('VorlagenGallery', () => {
     expect(screen.queryByText(/Keine Vorlagen|Noch keine/)).not.toBeInTheDocument();
   });
 
+  it('narrows the catalogue to one form and keeps it in the address', async () => {
+    serve({
+      catalog: [
+        catalogVorlage('k1', 'Zitat auf Grün'),
+        { ...catalogVorlage('k2', 'Sommerfest'), form: 'termine' },
+      ],
+    });
+    const { user } = renderGallery();
+    await screen.findByRole('button', { name: 'Zitat auf Grün' });
+
+    await user.click(screen.getByRole('button', { name: 'Form' }));
+    // Only the forms the catalogue holds are offered.
+    expect(screen.queryByRole('menuitemradio', { name: 'Bingo' })).toBeNull();
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Termine' }));
+
+    expect(await screen.findByText('1 Vorlage')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sommerfest' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Zitat auf Grün' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Form: Termine' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Termine.*entfernen|entfernen.*Termine/ }));
+    expect(await screen.findByRole('button', { name: 'Zitat auf Grün' })).toBeInTheDocument();
+  });
+
   it('says to try another term when a search finds nothing', async () => {
     serve();
     const { user } = renderGallery();
