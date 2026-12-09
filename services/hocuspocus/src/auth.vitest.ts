@@ -13,7 +13,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from './auth.js';
 
-import type { DbQueryFn, RedisLike } from './types.js';
+import type { AuthenticationResult, DbQueryFn, RedisLike } from './types.js';
+
+/** Narrows a result the test expects to grant; a refusal fails with its code. */
+function granted(res: AuthenticationResult) {
+  if (!res.authenticated) throw new Error(`refused: ${res.code} (${res.reason})`);
+  return res;
+}
 
 type Share = { read?: boolean; write?: boolean };
 
@@ -109,14 +115,14 @@ describe('AuthService — guest access', () => {
     const { db } = makeDb({ doc: publicDoc({ share_permission: 'editor' }) });
     const res = await new AuthService({ db, redis }).authenticateConnection(guest(DOC));
     expect(res.authenticated).toBe(true);
-    expect(res.readOnly).toBe(false);
+    expect(granted(res).readOnly).toBe(false);
   });
 
   it('grants anonymous read-only on a public + viewer document', async () => {
     const { db } = makeDb({ doc: publicDoc({ share_permission: 'viewer' }) });
     const res = await new AuthService({ db, redis }).authenticateConnection(guest(DOC));
     expect(res.authenticated).toBe(true);
-    expect(res.readOnly).toBe(true);
+    expect(granted(res).readOnly).toBe(true);
   });
 
   it.each(['viewer', 'editor', null])(
@@ -173,8 +179,8 @@ describe('AuthService — guest access', () => {
     const res = await new AuthService({ db, redis }).authenticateConnection(
       guest(DOC, { guestId: 'guest-abc', guestName: 'Anon' })
     );
-    expect(res.userId).toBe('guest-abc');
-    expect(res.userName).toBe('Anon');
+    expect(granted(res).userId).toBe('guest-abc');
+    expect(granted(res).userName).toBe('Anon');
   });
 });
 
@@ -220,8 +226,8 @@ describe('AuthService — authenticated session (bearer)', () => {
     });
     const res = await new AuthService({ db, redis }).authenticateConnection(withToken(DOC));
     expect(res.authenticated).toBe(true);
-    expect(res.userId).toBe('user-9');
-    expect(res.readOnly).toBe(false);
+    expect(granted(res).userId).toBe('user-9');
+    expect(granted(res).readOnly).toBe(false);
   });
 
   it('grants a direct viewer read-only access', async () => {
@@ -235,7 +241,7 @@ describe('AuthService — authenticated session (bearer)', () => {
     });
     const res = await new AuthService({ db, redis }).authenticateConnection(withToken(DOC));
     expect(res.authenticated).toBe(true);
-    expect(res.readOnly).toBe(true);
+    expect(granted(res).readOnly).toBe(true);
   });
 
   it('auto-grants a persisted permission entry in authenticated mode', async () => {
@@ -250,7 +256,7 @@ describe('AuthService — authenticated session (bearer)', () => {
     });
     const res = await new AuthService({ db, redis }).authenticateConnection(withToken(DOC));
     expect(res.authenticated).toBe(true);
-    expect(res.readOnly).toBe(false);
+    expect(granted(res).readOnly).toBe(false);
     const update = captured.find((c) => /UPDATE collaborative_documents/i.test(c.sql));
     expect(update, 'an auto-grant UPDATE should be issued').toBeDefined();
     expect(update?.params).toContain(DOC);
@@ -332,7 +338,7 @@ describe('AuthService — write rule shared with the REST layer', () => {
     const { db } = makeDb(rows);
     const res = await new AuthService({ db, redis }).authenticateConnection(withToken(DOC));
     expect(res.authenticated).toBe(true);
-    expect(res.readOnly).toBe(readOnly);
+    expect(granted(res).readOnly).toBe(readOnly);
   });
 });
 
@@ -359,7 +365,7 @@ describe('AuthService — group membership requires is_active (finding #5)', () 
     });
     const res = await new AuthService({ db, redis }).authenticateConnection(withToken(DOC));
     expect(res.authenticated).toBe(true);
-    expect(res.readOnly).toBe(false); // group write === true
+    expect(granted(res).readOnly).toBe(false); // group write === true
     const groupQuery = captured.find((c) => /FROM group_content_shares/i.test(c.sql));
     expect(groupQuery?.sql).toMatch(/is_active = TRUE/i);
   });
@@ -464,8 +470,8 @@ describe('AuthService — local dev bypass', () => {
       viaProxy(DOC, 'dev-token')
     );
     expect(res.authenticated).toBe(true);
-    expect(res.userId).toBe('00000000-0000-4000-a000-000000000001');
-    expect(res.readOnly).toBe(false);
+    expect(granted(res).userId).toBe('00000000-0000-4000-a000-000000000001');
+    expect(granted(res).readOnly).toBe(false);
   });
 
   it('still checks room access — a foreign private document stays closed', async () => {
@@ -488,7 +494,7 @@ describe('AuthService — local dev bypass', () => {
       requestParameters: new URLSearchParams({ dev_auth_user: LENA }),
     });
     expect(res.authenticated).toBe(true);
-    expect(res.userId).toBe(LENA);
+    expect(granted(res).userId).toBe(LENA);
   });
 
   it('ignores dev_auth_user outside the allowlist', async () => {
@@ -499,7 +505,7 @@ describe('AuthService — local dev bypass', () => {
         dev_auth_user: '00000000-0000-4000-a000-0000000000ee',
       }),
     });
-    expect(res.userId).toBe('00000000-0000-4000-a000-000000000001');
+    expect(granted(res).userId).toBe('00000000-0000-4000-a000-000000000001');
   });
 
   it('ignores a wrong token', async () => {
@@ -532,15 +538,14 @@ describe('AuthService — profiles lookup failure does not mask a denial', () =>
   const privateDoc = publicDoc({ is_public: false, share_mode: 'private', permissions: {} });
 
   it.each([
-    ['no access', privateDoc],
-    ['deleted', publicDoc({ is_deleted: true })],
-  ])('keeps a %s denial durable', async (_name, doc) => {
+    ['no access', privateDoc, 'denied'],
+    ['deleted', publicDoc({ is_deleted: true }), 'deleted'],
+  ])('keeps a %s denial durable', async (_name, doc, code) => {
     const res = await new AuthService({
       db: makeDb({ doc, profilesFail: true }).db,
       redis,
     }).authenticateConnection(withToken(DOC));
-    expect(res.authenticated).toBe(false);
-    expect(res.reason).not.toBe('Internal authentication error');
+    expect(res).toMatchObject({ authenticated: false, code });
   });
 
   it('still grants with a fallback name', async () => {
@@ -589,10 +594,10 @@ describe('AuthService — team chat rooms (final review)', () => {
   it('write:true share gives a writable member, write:false a read-only one', async () => {
     const w = await run({ ...chat, group: { read: true, write: true } });
     expect(w.authenticated).toBe(true);
-    expect(w.readOnly).toBe(false);
+    expect(granted(w).readOnly).toBe(false);
     const r = await run({ ...chat, group: { read: true, write: false } });
     expect(r.authenticated).toBe(true);
-    expect(r.readOnly).toBe(true);
+    expect(granted(r).readOnly).toBe(true);
   });
 
   it('a share without read grants nothing', async () => {
@@ -621,10 +626,7 @@ describe('AuthService — site rooms', () => {
     global.fetch = realFetch;
   });
 
-  /**
-   * A denial on the session path falls through to cookie and guest, whose reason
-   * wins; the room check's own reason is read straight from `checkRoomAccess`.
-   */
+  /** The room check's own log reason, read straight from `checkRoomAccess`. */
   const roomReason = async (db: DbQueryFn, room: string, userId = 'user-9') => {
     const service = new AuthService({ db, redis }) as unknown as {
       checkRoomAccess(room: string, userId: string): Promise<{ reason?: string }>;
@@ -763,4 +765,75 @@ describe('AuthService — rooms without a collaborative_documents row (#5805)', 
     };
     return (await service.checkRoomAccess(room, 'user-9')).reason;
   }
+});
+
+describe('AuthService — the refusal code the client gets (#6434)', () => {
+  const realFetch = global.fetch;
+  const session = (userId: string) =>
+    vi.fn(
+      async () => new Response(JSON.stringify({ user: { id: userId } }), { status: 200 })
+    ) as unknown as typeof fetch;
+  afterEach(() => {
+    global.fetch = realFetch;
+  });
+
+  const trashed = publicDoc({ is_public: false, share_mode: 'private', is_deleted: true });
+  const privateDoc = publicDoc({ is_public: false, share_mode: 'private' });
+
+  it("the owner of a trashed document hears 'deleted', not the guest refusal", async () => {
+    global.fetch = session('owner-1');
+    const res = await new AuthService({
+      db: makeDb({ doc: trashed }).db,
+      redis,
+    }).authenticateConnection(withToken(DOC));
+    expect(res).toMatchObject({ authenticated: false, code: 'deleted' });
+  });
+
+  it("a logged-in stranger on a private document hears 'denied'", async () => {
+    global.fetch = session('stranger-1');
+    const res = await new AuthService({
+      db: makeDb({ doc: privateDoc }).db,
+      redis,
+    }).authenticateConnection(withToken(DOC));
+    expect(res).toMatchObject({ authenticated: false, code: 'denied' });
+  });
+
+  it('a logged-in stranger still enters through a public link', async () => {
+    global.fetch = session('stranger-1');
+    const res = await new AuthService({
+      db: makeDb({ doc: publicDoc({ is_public: false, share_mode: 'public' }) }).db,
+      redis,
+    }).authenticateConnection(withToken(DOC));
+    expect(res.authenticated).toBe(true);
+  });
+
+  it("a failed session lookup stays 'transient' instead of a durable guest refusal", async () => {
+    global.fetch = vi.fn(async () => {
+      throw new Error('ECONNRESET');
+    }) as unknown as typeof fetch;
+    const res = await new AuthService({
+      db: makeDb({ doc: privateDoc }).db,
+      redis,
+    }).authenticateConnection(withToken(DOC));
+    expect(res).toMatchObject({ authenticated: false, code: 'transient' });
+  });
+
+  it("without a session, a private document is 'not_public'", async () => {
+    global.fetch = vi.fn(
+      async () => new Response('{}', { status: 401 })
+    ) as unknown as typeof fetch;
+    const res = await new AuthService({
+      db: makeDb({ doc: privateDoc }).db,
+      redis,
+    }).authenticateConnection(withToken(DOC));
+    expect(res).toMatchObject({ authenticated: false, code: 'not_public' });
+  });
+
+  it("without a session, a chat room is 'session'", async () => {
+    const res = await new AuthService({
+      db: makeDb({}).db,
+      redis,
+    }).authenticateConnection(guest('chat-thread-1'));
+    expect(res).toMatchObject({ authenticated: false, code: 'session' });
+  });
 });
