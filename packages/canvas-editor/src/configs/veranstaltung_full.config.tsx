@@ -802,7 +802,6 @@ export const veranstaltungFullConfig: FullCanvasConfig<
         setState((prev) => ({
           ...prev,
           currentImageSrc: src ?? '',
-          ...PHOTO_ALT_CLEARED,
           backgroundImageFile: file,
           ...reset,
         }));

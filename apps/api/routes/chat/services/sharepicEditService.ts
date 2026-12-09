@@ -49,6 +49,7 @@ import {
   CanvasLiveStateUnavailableError,
   CanvasWriteRefusedError,
 } from '../../../services/canvas/canvasWriteErrors.js';
+import { blankAltOnPhotoSwap } from '../../../services/canvas/photoAlt.js';
 import imagePickerService from '../../../services/image/ImageSelectionService.js';
 import { getSharedMediaService } from '../../../services/sharedMediaService.js';
 import {
@@ -62,6 +63,7 @@ import { runCanvasEditDecision } from '../../canvas/services/runCanvasSuggest.js
 
 import { finishEditTurn } from './editTurnCompletion.js';
 import { toJsonbParam } from './jsonbParam.js';
+import { bridgeConfirmedAltToCanvas } from './sharepicAltBridge.js';
 import { firstSlideText } from './sharepicCreatorVariant.js';
 import { elementsInRegion, stateForRegion, withRegionHint } from './sharepicRegionHit.js';
 import { isSharepicVariantTool, sharepicVariantCall } from './sharepicToolCalls.js';
@@ -171,12 +173,14 @@ async function attachCanvasIdToMessage(
 /**
  * Keeps the alt text the person confirmed for one image of a variant on the
  * persisted variant (`confirmedAlts`, key `<version>:<slide>`), next to the
- * spec it describes, so reloads and shared threads render it (#6269).
+ * spec it describes, so reloads and shared threads render it (#6269), and
+ * hands it to the variant's canvas as the photo's description (#6405).
  */
 export async function saveConfirmedAltText(
   threadId: string,
   variantId: string,
-  at: { version: number; slide: number; text: string }
+  at: { version: number; slide: number; text: string },
+  userId: string
 ): Promise<'saved' | 'not_found'> {
   const hit = (await findVariants(threadId, variantId)).hits[0];
   if (!hit) return 'not_found';
@@ -203,6 +207,22 @@ export async function saveConfirmedAltText(
     hit.messageId,
     toJsonbParam(meta),
   ]);
+  const canvasId = hit.variant.canvasId ?? (await findBoundCanvas(threadId, variantId));
+  if (canvasId) {
+    // The text is saved on the variant either way; the canvas only gets it while it still
+    // shows the image it was confirmed for.
+    try {
+      const outcome = await bridgeConfirmedAltToCanvas({
+        canvasId,
+        canvasType: hit.variant.canvasType,
+        userId,
+        ...at,
+      });
+      log.info(`[SharepicAlt] ${variantId} v${at.version}:${at.slide} → ${canvasId}: ${outcome}`);
+    } catch (err) {
+      log.warn(`[SharepicAlt] Writing the alt text to ${canvasId} failed: ${err}`);
+    }
+  }
   return 'saved';
 }
 
@@ -895,12 +915,15 @@ export async function applySharepicOpsToCanvas(args: {
     };
   }
 
-  const newState = { ...state, ...opsResult.patch };
-  await applyCanvasStatePatch(canvasId, opsResult.patch, {
+  // The editor takes this write as remote state and keeps its alt text, so a new photo
+  // must not inherit the description of the old one (`photoAlt.ts`).
+  const patch = blankAltOnPhotoSwap(state, opsResult.patch);
+  const newState = { ...state, ...patch };
+  await applyCanvasStatePatch(canvasId, patch, {
     seedState: newState,
     // The patch was computed from `state`, read seconds ago: let the server keep what a studio
     // tab changed since.
-    base: baseForPatch(state, opsResult.patch),
+    base: baseForPatch(state, patch),
   });
   const version = await insertCanvasVersion({
     canvasId,

@@ -1033,6 +1033,7 @@ function createSliderConfig(brand: SliderBrand): FullCanvasConfig<SliderState, S
             : getSliderColors(state.colorScheme, style).arrowFill;
           const patch: Partial<SliderState> = {
             currentImageSrc: nextSrc,
+            // Also in the history entry, which the editor restores as it is.
             ...PHOTO_ALT_CLEARED,
             backgroundImageFile: file,
             imageAttribution: nextSrc ? (attribution ?? null) : null,
