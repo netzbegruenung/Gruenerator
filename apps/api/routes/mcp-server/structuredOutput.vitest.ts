@@ -63,8 +63,9 @@ type Handler = (args: Record<string, unknown>) => Promise<{
   isError?: boolean;
 }>;
 
+/** Only the raw-shape form is registered here; `z.object(shape)` below relies on it. */
 interface Registered {
-  outputSchema?: z.ZodRawShape;
+  outputSchema?: unknown;
 }
 
 function buildTools() {
@@ -94,7 +95,7 @@ async function callAndValidate(name: string, args: Record<string, unknown>) {
   if (!entry) throw new Error(`${name} nicht registriert`);
   const result = await entry.handler(args);
   if (result.isError) return result;
-  const shape = entry.config.outputSchema;
+  const shape = entry.config.outputSchema as z.ZodRawShape | undefined;
   if (!shape) throw new Error(`${name} hat kein outputSchema`);
   expect(result.structuredContent, `${name} liefert kein structuredContent`).toBeDefined();
   const parsed = z.object(shape).safeParse(result.structuredContent);
