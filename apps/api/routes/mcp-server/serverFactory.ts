@@ -69,6 +69,7 @@ import {
   buildNotebookPrompt,
   buildRecherchePrompt,
 } from './methodPrompts.js';
+import { registerNuudelTools } from './nuudelTools.js';
 
 import type { UserLocale } from '../../agents/langgraph/ChatGraph/types.js';
 import type { QAResponse } from '../../services/notebook/types.js';
@@ -839,6 +840,8 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
       ...(groupsWrite || addText ? {} : { readOnly: true }),
     });
   }
+
+  if (contentRead) registerNuudelTools(server, { userId, userLocale });
 
   // ── Landesverbände (eigene Achse, kein OAuth-Scope) ───────────────────────
   if (apiKey && hasLandesverbandAccess(apiKey.landesverbaende)) {
