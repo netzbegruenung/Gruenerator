@@ -4,18 +4,11 @@
  * Navigation (arrow, dots, „2/5"), numbering, colour and the item styles
  * apply to the whole deck in one undo step; the host composes every page
  * afresh and keeps the hand edits that still fit (`CanvasDesignService`).
- * „Größe" opens the deck as a copy in another size; the open design stays.
  */
 import { useCanvasEditorServices } from '@ggraphic/editor/host-react';
 import { Skeleton } from '@ggraphic/editor/internal/ui/skeleton';
 import { cn } from '@ggraphic/editor/internal/utils/cn';
 import { useAnnounce, type EditorTabSectionProps } from '@ggraphic/editor/shell';
-import { getCanvasFormat } from '@ggraphic/editor/templates';
-import {
-  sharepicFormatSchema,
-  sharepicSizeLabel,
-  type SharepicFormat,
-} from '@gruenerator/contracts';
 import { announce as announceError } from '@gruenerator/ui';
 import { useEffect, useState } from 'react';
 
@@ -74,24 +67,6 @@ export function DesignSection({ pages, deck }: EditorTabSectionProps) {
   // The last list stays up while a new one loads: no flicker after a pick.
   const tweaks = loaded?.tweaks ?? null;
 
-  const size = members[0]?.source.slide.format ?? 'post-portrait';
-  const resize = async (format: SharepicFormat) => {
-    if (!design.resize) return;
-    setBusy(`groesse:${format}`);
-    setStatus(null);
-    try {
-      if (!(await design.resize(deck.getPages, deckId, format)))
-        throw new Error('the deck is gone');
-      announce(`Kopie in ${sharepicSizeLabel(format)} geöffnet.`);
-    } catch {
-      const text = 'Die Größe ließ sich nicht ändern. Bitte versuche es noch einmal.';
-      setStatus({ text, error: true });
-      announceError(text, 'assertive');
-    } finally {
-      setBusy(null);
-    }
-  };
-
   const pick = async (id: SharepicTweakId, value: string) => {
     setBusy(`${id}:${value}`);
     setStatus(null);
@@ -115,42 +90,6 @@ export function DesignSection({ pages, deck }: EditorTabSectionProps) {
 
   return (
     <div className="flex flex-col gap-5 p-3" aria-busy={busy !== null}>
-      {design.resize && (
-        <section className="flex flex-col gap-2">
-          <h3 id="design-groesse" className={HEADING}>
-            Größe ändern
-          </h3>
-          <div role="group" aria-labelledby="design-groesse" className="flex flex-wrap gap-2">
-            {sharepicFormatSchema.options.map((format) => {
-              const active = format === size;
-              const px = getCanvasFormat(format);
-              return (
-                <button
-                  key={format}
-                  type="button"
-                  aria-pressed={active}
-                  disabled={busy !== null}
-                  title={px ? `${px.width} × ${px.height} px` : sharepicSizeLabel(format)}
-                  onClick={() => {
-                    if (!active) void resize(format);
-                  }}
-                  className={cn(
-                    OPTION,
-                    active && ACTIVE,
-                    busy === `groesse:${format}` && 'animate-pulse'
-                  )}
-                >
-                  {sharepicSizeLabel(format)}
-                </button>
-              );
-            })}
-          </div>
-          <p className="m-0 text-[12px] text-foreground-muted">
-            Öffnet eine Kopie in der neuen Größe. Von Hand verschobene Elemente stehen dort wieder
-            an ihrem Platz im Layout.
-          </p>
-        </section>
-      )}
       {tweaks === null ? (
         <div className="flex flex-col gap-3">
           <Skeleton className="h-4 w-24" />
