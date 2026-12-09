@@ -5,14 +5,19 @@
 import { act, useSyncExternalStore } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as Y from 'yjs';
 
 import { useAuthStore } from '../../stores/authStore';
 import { renderWithProviders, screen } from '../../test-utils';
 
 const collab = vi.hoisted(() => ({
   state: {
-    ydoc: {} as object | null,
-    provider: { connect: vi.fn(() => Promise.resolve()) },
+    ydoc: null as Y.Doc | null,
+    provider: {
+      connect: vi.fn(() => Promise.resolve()),
+      configuration: { name: 'c1' },
+      document: null as Y.Doc | null,
+    },
     isSynced: false,
     isConnected: false,
     authError: null as string | null,
@@ -20,6 +25,7 @@ const collab = vi.hoisted(() => ({
   },
   tourEnabled: [] as boolean[],
   editorProps: [] as Array<{
+    formatId?: string;
     collaborative?: { previewBeforeSync?: boolean };
     onInvitePeople?: () => void;
     accessSection?: (nav: unknown) => React.ReactNode;
@@ -67,10 +73,16 @@ vi.mock('@gruenerator/collab', () => ({
     ),
   useCollaborators: () => [],
 }));
+const canvasUpdate = vi.hoisted(() =>
+  vi.fn((_req: { params: { id: string }; body: { format?: string } }) =>
+    Promise.resolve({ status: 200, body: {} })
+  )
+);
 vi.mock('@gruenerator/shared/api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getContractsClient: () => ({
     canvas: {
+      update: canvasUpdate,
       get: () =>
         Promise.resolve({
           status: 200,
@@ -79,6 +91,7 @@ vi.mock('@gruenerator/shared/api', async (importOriginal) => ({
             title: 'Radwege',
             template_type: 'freeform',
             initial_state: {},
+            format: 'post-portrait',
             created_by: 'u1',
             can_edit: true,
           },
@@ -143,6 +156,13 @@ beforeEach(() => {
   handleUnauthorized.mockClear();
   handleUnauthorized.mockResolvedValue('logout');
   collab.state.provider.connect.mockClear();
+  const ydoc = new Y.Doc();
+  collab.state = {
+    ...collab.state,
+    ydoc,
+    provider: { ...collab.state.provider, configuration: { name: 'c1' }, document: ydoc },
+  };
+  canvasUpdate.mockClear();
   collab.editorProps = [];
   initialRead.refusal = null;
 });
@@ -266,5 +286,32 @@ describe('CollabCanvasStudioPage', () => {
 
     await failAuth('session');
     expect(handleUnauthorized).toHaveBeenCalledTimes(2);
+  });
+
+  // Größe ändern: undo, redo and a peer's resize move only the Y.Doc's format.
+  it('follows the document format and brings the stored row along', async () => {
+    useAuthStore.setState({ user: { id: 'u1' } as never });
+    collab.state.ydoc!.getMap('meta').set('format', 'story-portrait');
+    renderPage('/studio/canvas/c1');
+    await screen.findByText('Radwege');
+    expect(collab.editorProps.at(-1)?.formatId).toBe('post-portrait');
+
+    await act(async () => setSynced(true));
+    expect(collab.editorProps.at(-1)?.formatId).toBe('story-portrait');
+    expect(canvasUpdate).toHaveBeenCalledWith({
+      params: { id: 'c1' },
+      body: { format: 'story-portrait' },
+    });
+  });
+
+  it("never writes another room's format onto this canvas", async () => {
+    useAuthStore.setState({ user: { id: 'u1' } as never });
+    collab.state.ydoc!.getMap('meta').set('format', 'story-portrait');
+    collab.state.provider = { ...collab.state.provider, configuration: { name: 'other' } };
+    renderPage('/studio/canvas/c1');
+    await screen.findByText('Radwege');
+    await act(async () => setSynced(true));
+    expect(collab.editorProps.at(-1)?.formatId).toBe('post-portrait');
+    expect(canvasUpdate).not.toHaveBeenCalled();
   });
 });
