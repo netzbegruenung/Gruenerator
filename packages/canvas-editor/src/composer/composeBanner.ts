@@ -1,7 +1,7 @@
 /**
  * The starter design of a wide web format (newsletter header, landscape post,
  * cover image, website banner): kicker, headline with one accented part and a
- * subline on the brand green, the logo bottom right. Same output shape as
+ * subline on the brand green, with the flower (Germany) or the logo (Austria). Same output shape as
  * `composePrint`, so the editor treats it like any other freeform canvas.
  *
  * One layout for all four: they differ in proportion, not in what they say.
@@ -18,7 +18,6 @@ import { getBrandTheme } from '../brand/theme';
 
 import {
   AT_EMPHASIS_STYLE,
-  DE_WORDMARK,
   defaultMeasure,
   layoutTextLines,
   LIME,
@@ -162,16 +161,18 @@ export function composeBanner(
     y += heightOf(block);
   });
 
-  const art = isAt ? ART.atLogo : ART.deLogo;
-  const logoW = 2.6 * u * (art.w / art.h);
-  const logoH = 2.6 * u;
-  p.asset(
-    'bn-logo',
-    isAt ? 'gruene-at-logo-weiss' : DE_WORDMARK.white,
-    width - margin - logoW / 2,
-    height - margin - logoH / 2,
-    Math.max(logoW, logoH)
-  );
+  // Germany carries the flower as its mark; Austria has none, so the logo stands in.
+  if (isAt) {
+    const logoH = 2.6 * u;
+    const logoW = logoH * (ART.atLogo.w / ART.atLogo.h);
+    p.asset(
+      'bn-logo',
+      'gruene-at-logo-weiss',
+      width - margin - logoW / 2,
+      height - margin - logoH / 2,
+      Math.max(logoW, logoH)
+    );
+  }
 
   return { templateType: isAt ? 'freeform-at' : 'freeform', format, slides: [p.out] };
 }
