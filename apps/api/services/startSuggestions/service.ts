@@ -6,6 +6,7 @@ import redisClient from '../../utils/redis/client.js';
 import { deleteCachedKey, getCachedJson, setCachedJson } from '../../utils/redis/jsonCache.js';
 import { runWithUsageContext } from '../../utils/usageContext.js';
 
+import { cacheKey, lockKey } from './cache.js';
 import { starterSet } from './fallback.js';
 import { generateSuggestions } from './generate.js';
 import { isPersonalizable, loadSuggestionSources, sourceFingerprint } from './sources.js';
@@ -18,9 +19,6 @@ const CACHE_TTL_SECONDS = 7 * 24 * 3600;
 const LOCK_TTL_SECONDS = 60;
 const REFRESH_MIN_AGE_MS = 30 * 60 * 1000;
 const MIN_SHOWN = 3;
-
-const cacheKey = (userId: string) => `start-suggestions:v2:${userId}`;
-const lockKey = (userId: string) => `start-suggestions:lock:${userId}`;
 
 const cacheSchema = z.object({
   generatedAt: z.string(),
@@ -120,11 +118,6 @@ export async function getStartSuggestions(userId: string): Promise<StartSuggesti
     };
   }
   return { status: pending ? 'generating' : 'fallback', suggestions: starterSet(locale) };
-}
-
-/** Consent withdrawn or account deleted: the texts derive from the person's chats. */
-export async function forgetStartSuggestions(userId: string): Promise<void> {
-  await deleteCachedKey(cacheKey(userId));
 }
 
 /** Login trigger: same lock and freshness rule as the read, no answer. Never throws. */

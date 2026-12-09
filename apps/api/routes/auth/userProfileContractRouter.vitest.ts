@@ -33,7 +33,7 @@ vi.mock('../../utils/keycloak/index.js', () => ({
     deleteUser = keycloakDeleteUser;
   },
 }));
-vi.mock('../../services/startSuggestions/service.js', () => ({ forgetStartSuggestions }));
+vi.mock('../../services/startSuggestions/cache.js', () => ({ forgetStartSuggestions }));
 vi.mock('../../utils/logger.js', () => ({
   createLogger: () => ({ error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }),
 }));
