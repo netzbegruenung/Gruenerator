@@ -71,11 +71,11 @@ Der Editor zeichnet seine Fläche als Bild. Damit du ihn trotzdem ohne Maus und 
 - **Verschieben, Drehen, Größe:** **Alt+Pfeiltaste** schiebt um 1, mit **Umschalt** um 10. Zahlenfelder und Knöpfe zum Drehen und Spiegeln ersetzen das Ziehen mit der Maus.
 - **Foto zuschneiden:** Pfeiltasten verschieben und zoomen den Ausschnitt, **Enter** beendet.
 - **Löschen, Rückgängig, Kopieren, Duplizieren, Alles auswählen** gehen über die üblichen Tastenkürzel und die Leiste; das Ergebnis wird angesagt („Gelöscht: …“).
-- **Alternativtext** für das fertige Bild trägst du unter „Herunterladen und Teilen“ ein. In den Beitragstext beim Teilen geht er, wenn „Bildbeschreibung im Beitragstext mitschicken“ angehakt ist.
+- **Alternativtext** für das fertige Bild trägst du unter „Herunterladen und Teilen“ ein, in der Teilen-Leiste oben unter „Beschreibung“. Hat das Design mehrere Seiten, hat jede Seite ihr eigenes Feld („Bildbeschreibung (Alt-Text), Seite 2“), vorausgefüllt mit einem Vorschlag aus dem Text dieser Seite. In den Beitragstext beim Teilen gehen die Texte, wenn „Bildbeschreibung im Beitragstext mitschicken“ angehakt ist: beim Teilen aller Seiten und beim kopierten Beitragstext jeder mit seiner Seitennummer, beim Teilen einer Seite nur deren Text.
 - **Bildbeschreibung für ein einzelnes Foto:** Ist ein eigenes Bild oder das Hintergrundfoto einer Vorlage ausgewählt, öffnet „Bildbeschreibung“ in der Leiste ein Feld dafür. Leer gelassen gilt das Foto als Schmuck. Der PDF- und der PowerPoint-Export nehmen die Beschreibung mit. Tauschst du das Foto aus, wird sie gelöscht, weil sie das neue Foto nicht beschreibt.
 - Auf **schmalen Bildschirmen** (unter 900 Pixel) gelten dieselben Wege.
 
-**Grenzen:** Ein Screenreader bekommt die Fläche nur als Kurzfassung („Seite 1: Text: …, Balken: …, Hintergrund“), nicht ihr Aussehen. Den Alternativtext zum Teilen gibt es nur für das ganze Bild, nicht je Seite; eine Bildbeschreibung bekommt jedes Foto einzeln. Feste Elemente einer Vorlage lassen sich nicht löschen; das wird angesagt.
+**Grenzen:** Ein Screenreader bekommt die Fläche nur als Kurzfassung („Seite 1: Text: …, Balken: …, Hintergrund“), nicht ihr Aussehen. Die Alternativtexte zum Teilen gelten nur, solange der Editor offen ist; nach dem Neuladen stehen wieder die Vorschläge da. In heruntergeladene Dateien (PNG, ZIP, PDF, PowerPoint) kommen sie nicht, dort steht nur die Bildbeschreibung der einzelnen Fotos. Feste Elemente einer Vorlage lassen sich nicht löschen; das wird angesagt.
 
 ### PDF-Editor
 
@@ -131,7 +131,7 @@ Gegen den Standard **PDF/UA** geprüft haben wir nur PDFs aus dem Canvas-Editor:
 
 - **Seiten außerhalb unserer automatischen Prüfung** können einzelne Farbpaare unter dem geforderten Kontrast haben und ihren Hauptbereich nicht so kennzeichnen, dass ein Screenreader direkt dorthin springen kann.
 - **Diagramme** außer Liniendiagrammen und **Vergleichsansichten** sind nicht darauf durchgesehen, ob sie Bedeutung allein über Farbe tragen.
-- **Canvas-Fläche, Alternativtext je Seite, Freihand-Zeichnen, Video Editor, Mobil-App bei größter Schrift, einige Exporte:** siehe die Abschnitte oben.
+- **Canvas-Fläche, Freihand-Zeichnen, Video Editor, Mobil-App bei größter Schrift, einige Exporte:** siehe die Abschnitte oben.
 
 ## Einstellungen, die du selbst setzen kannst
 

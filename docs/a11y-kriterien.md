@@ -43,7 +43,7 @@ Zellwerte: **erfüllt**, **nicht erfüllt**, **nicht anwendbar**, **unbekannt**.
 
 | Kriterium | Stufe | Web | Mobil-App | Exporte | Nachweis |
 |---|---|---|---|---|---|
-| 1.1.1 Nicht-Textinhalt | A | nicht erfüllt | unbekannt | nicht erfüllt | Web: axe prüft nur, ob ein Alternativtext da ist (image-alt, svg-img-alt u. a.; `a11y.spec.ts:624`), nicht ob er taugt. Die Canvas-Fläche erreicht Screenreader nur als Kurzfassung, Alternativtext nicht je Seite (#6415, #6416). Mobil: Lint `react-native-a11y` (`a11y.yml:59`), Namen im iOS-Simulator gelesen, kein Gerätelauf (#6318 ohne Nachverfolgung geschlossen). Exporte: Whiteboard-PDF ohne Tags, PPTX-Bilder teils unbeschriftet (#6418); Fotos mit Beschreibung sind Figure/descr (ggraphic#256, #272, #6407). |
+| 1.1.1 Nicht-Textinhalt | A | nicht erfüllt | unbekannt | nicht erfüllt | Web: axe prüft nur, ob ein Alternativtext da ist (image-alt, svg-img-alt u. a.; `a11y.spec.ts:624`), nicht ob er taugt. Die Canvas-Fläche erreicht Screenreader nur als Kurzfassung (#6415). Alternativtext zum Teilen je Seite seit ggraphic#278 (RTL-Tastaturtest + axe in `ShareDropdown.vitest.tsx` und `GenericShareSection.altText.vitest.tsx`; Beitragstext trägt jede Seite mit Nummer), nur für die Sitzung, nicht in Downloads (#6416). Mobil: Lint `react-native-a11y` (`a11y.yml:59`), Namen im iOS-Simulator gelesen, kein Gerätelauf (#6318 ohne Nachverfolgung geschlossen). Exporte: Whiteboard-PDF ohne Tags, PPTX-Bilder teils unbeschriftet (#6418); Fotos mit Beschreibung sind Figure/descr (ggraphic#256, #272, #6407). |
 | 1.2.1 Nur Audio / nur Video (aufgezeichnet) | A | erfüllt | unbekannt | nicht anwendbar | Web: Hörprobe der Vorlesestimme steht auch als Text (#6400, PR #6401); Podcast-Seite zeigt ihr Transkript (#6269); Voice zeigt den Quelltext neben dem Player. Stumme Videos (nur Video) nicht gesondert geprüft. Mobil: nicht geprüft. |
 | 1.2.2 Untertitel (aufgezeichnet) | A | nicht erfüllt | unbekannt | nicht anwendbar | Web: Untertitelspur nur für Videos aus dem Untertitel-Werkzeug (#6269/PR #6319); alle anderen Videos haben keine (#6421). Mobil: gleiche Videos, App nicht geprüft. |
 | 1.2.3 Audiodeskription oder Medienalternative (aufgezeichnet) | A | unbekannt | unbekannt | nicht anwendbar | Nirgends geprüft. Videos der Nutzer*innen (Reels) tragen Rede, Bildinhalt ist unbewertet. |
@@ -105,7 +105,6 @@ Zellwerte: **erfüllt**, **nicht erfüllt**, **nicht anwendbar**, **unbekannt**.
 | Barriere | Kriterium | Issue |
 | --- | --- | --- |
 | Canvas-Fläche erreicht Screenreader nur als Kurzfassung | 1.1.1 | #6415 (neu) |
-| Alternativtext im Editor nur für das ganze Bild und einzelne Fotos, nicht je Seite | 1.1.1 | #6416 (neu) |
 | Canvas-PDF: Text in Zeichenreihenfolge, nicht immer Lesereihenfolge | 1.3.2 (Exporte) | #6417 (neu) |
 | Whiteboard-PDF ohne Tags, PDF-Editor-PDF bei Änderungen ohne Tags, PPTX-Bilder teils unbeschriftet | 1.1.1, 1.3.1, 2.4.2, 3.1.1 (Exporte) | #6418 (neu) |
 | Videos außerhalb des Untertitel-Werkzeugs ohne Untertitelspur | 1.2.2 | #6421 (neu) |
