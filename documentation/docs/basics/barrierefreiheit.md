@@ -72,10 +72,10 @@ Der Editor zeichnet seine Fläche als Bild. Damit du ihn trotzdem ohne Maus und 
 - **Foto zuschneiden:** Pfeiltasten verschieben und zoomen den Ausschnitt, **Enter** beendet.
 - **Löschen, Rückgängig, Kopieren, Duplizieren, Alles auswählen** gehen über die üblichen Tastenkürzel und die Leiste; das Ergebnis wird angesagt („Gelöscht: …“).
 - **Alternativtext** für das fertige Bild trägst du unter „Herunterladen und Teilen“ ein. In den Beitragstext beim Teilen geht er, wenn „Bildbeschreibung im Beitragstext mitschicken“ angehakt ist.
-- **Bildbeschreibung für ein einzelnes Foto:** Ist ein eigenes Bild oder das Hintergrundfoto einer Vorlage ausgewählt, öffnet „Bildbeschreibung“ in der Leiste ein Feld dafür. Leer gelassen gilt das Foto als Schmuck. Der PDF-Export nimmt die Beschreibung mit. Tauschst du das Foto aus, wird sie gelöscht, weil sie das neue Foto nicht beschreibt.
+- **Bildbeschreibung für ein einzelnes Foto:** Ist ein eigenes Bild oder das Hintergrundfoto einer Vorlage ausgewählt, öffnet „Bildbeschreibung“ in der Leiste ein Feld dafür. Leer gelassen gilt das Foto als Schmuck. Der PDF- und der PowerPoint-Export nehmen die Beschreibung mit. Tauschst du das Foto aus, wird sie gelöscht, weil sie das neue Foto nicht beschreibt.
 - Auf **schmalen Bildschirmen** (unter 900 Pixel) gelten dieselben Wege.
 
-**Grenzen:** Ein Screenreader bekommt die Fläche nur als Kurzfassung („Seite 1: Text: …, Balken: …, Hintergrund“), nicht ihr Aussehen. Einen Alternativtext gibt es nur für das ganze Bild, nicht je Seite. Feste Elemente einer Vorlage lassen sich nicht löschen; das wird angesagt.
+**Grenzen:** Ein Screenreader bekommt die Fläche nur als Kurzfassung („Seite 1: Text: …, Balken: …, Hintergrund“), nicht ihr Aussehen. Den Alternativtext zum Teilen gibt es nur für das ganze Bild, nicht je Seite; eine Bildbeschreibung bekommt jedes Foto einzeln. Feste Elemente einer Vorlage lassen sich nicht löschen; das wird angesagt.
 
 ### PDF-Editor
 
@@ -164,11 +164,12 @@ Hilfreich ist: welche Seite, was du tun wolltest und womit du arbeitest (Browser
 
 Es ist eine **Selbstbewertung**; ein Test durch eine unabhängige Prüfstelle (BITV-Test) hat nicht stattgefunden. Geprüft haben wir:
 
-- **Automatisch bei jeder Änderung** (mit axe): rund 30 Seiten der Web-Oberfläche und wichtige Zustände wie offene Menüs, Dialoge, Formularfehler, Uploads, der Chat während einer Antwort, alle Bereiche der Einstellungen und die Editoren mit Inhalt. Jeweils in hellem und dunklem Modus, bei 320 Pixel Breite, 200 % Zoom und vergrößerten Text- und Zeilenabständen.
+- **Automatisch bei jeder Änderung** (mit axe, gegen die gebaute Fassung, wie sie ausgeliefert wird): rund 30 Seiten der Web-Oberfläche und wichtige Zustände wie offene Menüs, Dialoge, Formularfehler, Uploads, der Chat während einer Antwort, alle Bereiche der Einstellungen und die Editoren mit Inhalt. Jeweils in hellem und dunklem Modus, bei 320 Pixel Breite, 200 % Zoom und vergrößerten Text- und Zeilenabständen.
 - **Tastatur-Durchläufe im Browser** für den Canvas-Editor und das Erreichen fokussierter Elemente.
 - **Automatische Tests** für Ansagen, Fokusführung und Bedienelemente der Editoren.
 - **Die Mobil-App** im iOS-Simulator: was VoiceOver vorlesen würde, und die Darstellung bei etwa 200 % und 310 % Systemschrift.
 - **Kandidat:innen-Seiten und diese Dokumentation** vollständig mit axe.
+- **Exporte aus dem Canvas-Editor:** automatische Tests prüfen die Tags der PDFs und die Bildbeschreibungen der PowerPoint-Dateien; einzelne Sharepic-PDFs haben wir mit veraPDF geprüft, eine PowerPoint-Datei in PowerPoint für Mac geöffnet. Mit einem Screenreader haben wir die Exporte nicht gelesen.
 
 Was eine automatische Prüfung nicht entscheiden kann, etwa Text auf Fotos, haben wir für den ungünstigsten Fall nachgerechnet.
 
