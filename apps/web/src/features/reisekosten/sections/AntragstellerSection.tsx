@@ -62,7 +62,12 @@ export function AntragstellerSection({ state, update }: SectionProps) {
             onChange={(v) => set({ strasse: v })}
             autoComplete="address-line1"
           />
-          <TextInput value={s.hausnr} onChange={(v) => set({ hausnr: v })} placeholder="Nr." />
+          <TextInput
+            value={s.hausnr}
+            onChange={(v) => set({ hausnr: v })}
+            placeholder="Nr."
+            ariaLabel="Hausnummer"
+          />
         </div>
       </FormRow>
       <FormRow label="PLZ und Ort" htmlFor={`${id}-plz`}>
@@ -79,6 +84,7 @@ export function AntragstellerSection({ state, update }: SectionProps) {
             onChange={(v) => set({ ort: v })}
             autoComplete="address-level2"
             placeholder="Ort"
+            ariaLabel="Ort"
           />
         </div>
       </FormRow>

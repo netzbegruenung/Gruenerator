@@ -282,6 +282,8 @@ const SharedVideoPage = () => {
             value={`${getPublicAppOrigin()}${window.location.pathname}${window.location.search}`}
             size={64}
             level="M"
+            // qrcode.react setzt `role="img"`; ohne `<title>` fehlt der Textersatz (1.1.1).
+            title="QR-Code zu diesem Reel"
           />
           {copied && (
             <span className="absolute inset-0 flex items-center justify-center rounded-lg bg-primary-500/90 text-xs font-medium text-white">

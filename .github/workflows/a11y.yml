@@ -89,15 +89,25 @@ jobs:
       - name: ESLint (Mobile)
         run: pnpm --filter @gruenerator/mobile exec eslint .
 
-  axe:
-    name: axe-core (WCAG 2.2 AA)
+  axe-shard:
+    # Seit die Lane jede Route aus routes.ts misst (a11yRoutes.ts), sind es
+    # ~500 Pruefungen statt ~280; am Stueck laege der Job deutlich ueber 20
+    # Minuten. Drei Teile laufen nebeneinander, jeder baut sein eigenes Bundle
+    # (ein Artefakt dafuer waere kaum schneller als der Build selbst).
+    # `fullyParallel` in playwright.config.ts verteilt einzelne Tests, nicht
+    # ganze Dateien — sonst landete a11y.spec.ts komplett in einem Teil.
+    name: axe-core Teil ${{ matrix.shard }}/3
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.frontend == 'true') }}
     runs-on: ubuntu-latest
-    # Mit Zustaenden, Einstellungen und Umbruch sind es ~175 Pruefungen. Ein
-    # Abbruch am Zeitlimit ueberspringt den Bericht-Upload, dann fehlen genau
-    # die Traces, mit denen sich ein Haenger erklaeren liesse.
+    # Ein Abbruch am Zeitlimit ueberspringt den Bericht-Upload, dann fehlen
+    # genau die Traces, mit denen sich ein Haenger erklaeren liesse.
     timeout-minutes: 40
+    strategy:
+      # Ein roter Teil soll die anderen nicht abbrechen: der Bericht braucht alle.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -153,13 +163,63 @@ jobs:
           # Service-Container — die Datenpfade beantwortet apiFixtures.ts im Browser.
           VITE_E2E_AUTH_BYPASS: 'true'
           E2E_SERVE: preview
-          PLAYWRIGHT_JSON_OUTPUT_NAME: a11y-results.json
         # notebook-card-click.spec.ts faehrt hier mit, obwohl es kein axe-Lauf
         # ist: ein Bedienelement, das der Zeiger nicht trifft, ist ein
         # Bedienbarkeitsfehler, und geprueft werden kann er nur dort, wo es
         # schon einen Browser mit echtem Layout gibt. Eigene Lane waere ein
         # zweiter Chromium-Download fuer 1,4 Sekunden Test.
-        run: pnpm exec playwright test a11y.spec.ts a11y-structure.spec.ts notebook-card-click.spec.ts sites.spec.ts --reporter=github,html,json
+        # `blob` statt html/json: erst der Job `axe` fuegt die drei Teile zu
+        # einem Bericht zusammen, den der Zaehlschritt dann ganz sieht.
+        run: pnpm exec playwright test a11y.spec.ts a11y-structure.spec.ts notebook-card-click.spec.ts sites.spec.ts --shard=${{ matrix.shard }}/3 --reporter=github,blob
+
+      - name: Teilbericht hochladen
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: a11y-blob-${{ matrix.shard }}
+          path: apps/web/blob-report/
+          retention-days: 1
+
+  axe:
+    # Der Required Check auf master heisst `axe-core (WCAG 2.2 AA)` — deshalb
+    # traegt diesen Namen genau ein Job, der die Teile einsammelt. Uebersprungen
+    # (kein Frontend betroffen) zaehlt er wie bisher als bestanden; sonst ist er
+    # nur gruen, wenn alle drei Teile gruen sind.
+    name: axe-core (WCAG 2.2 AA)
+    needs: [changes, axe-shard]
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.frontend == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      # Fuer `playwright merge-reports` in der Version aus dem Lockfile.
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Teilberichte holen
+        uses: actions/download-artifact@v7
+        with:
+          pattern: a11y-blob-*
+          path: apps/web/all-blob-reports
+          merge-multiple: true
+
+      - name: Berichte zusammenfuegen
+        if: always()
+        working-directory: apps/web
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: a11y-results.json
+        run: pnpm exec playwright merge-reports --reporter=html,json all-blob-reports
 
       # Der Grund fuer diesen Schritt: am 02.08.2026 meldete dieser Job vier
       # Minuten lang "pass" und hatte 22 von 22 Pruefungen uebersprungen. Das
@@ -220,3 +280,13 @@ jobs:
             apps/web/playwright-report/
             apps/web/a11y-results.json
           retention-days: 14
+
+      # Erst nach Zaehlen und Upload: ein roter Teil soll den Bericht nicht
+      # verhindern, aber den Check rot faerben.
+      - name: Alle Teile bestanden?
+        if: always()
+        run: |
+          if [ "${{ needs.axe-shard.result }}" != "success" ]; then
+            echo "::error title=a11y-Lane::Mindestens ein Teil ist nicht gruen (${{ needs.axe-shard.result }}). Details im Bericht a11y-report."
+            exit 1
+          fi
