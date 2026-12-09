@@ -1,6 +1,7 @@
 import './canvasHost';
+import { formatLabel, getCanvasFormat } from '@ggraphic/editor/templates';
 import { CanvasEditorProvider } from '@gruenerator/canvas-editor';
-import { sharepicBlockSpec, sharepicSeiteSpec, sharepicSizeLabel } from '@gruenerator/contracts';
+import { sharepicBlockSpec, sharepicFormatSchema, sharepicSeiteSpec } from '@gruenerator/contracts';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { canRequestFeedback, requestFeedback } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
@@ -102,32 +103,51 @@ const design: CanvasDesignService = {
 };
 
 /**
- * „Größe ändern": the deck composed in `format`, stored as a new canvas. The
- * pages come from the live design, in the look it has now; null when the deck
- * is gone.
+ * „Größe ändern" for the creator's decks: every deck on the pages composed
+ * afresh in `formatId` (a sharepic size only), in the look it has now. Pages
+ * of no deck keep the editor's generic scaling; null when nothing was
+ * composed.
  */
-async function copyDeckInSize(
-  getPages: () => readonly DesignPage[],
-  deck: string,
-  format: SharepicFormat,
+async function recomposeInSize(
+  pages: readonly DesignPage[],
+  formatId: string
+): Promise<DesignPage[] | null> {
+  const size = sharepicFormatSchema.safeParse(formatId);
+  if (!size.success) return null;
+  const { deckPages, readSharepicSource } = await import('@gruenerator/canvas-editor/composer');
+  const decks = new Set(pages.flatMap((p) => readSharepicSource(p)?.deck ?? []));
+  const out = new Map<string, DesignPage>();
+  for (const deck of decks) {
+    const members = deckPages(pages, deck);
+    const result = await recomposeDeck(
+      () => pages,
+      deck,
+      members[0]?.source.tweaks ?? {},
+      size.data
+    );
+    for (const update of result?.ops.updates ?? []) {
+      const page = pages.find((p) => p.id === update.pageId);
+      if (page) out.set(page.id, { ...page, state: update.state });
+    }
+  }
+  return out.size === 0 ? null : pages.map((p) => out.get(p.id) ?? p);
+}
+
+/** „Kopieren & Größe ändern": the pages (already laid out for `formatId`) stored as a new canvas. */
+async function createCopyInSize(
+  pages: readonly DesignPage[],
+  formatId: string,
   title: string
-): Promise<CanvasDocument | null> {
-  const { deckPages } = await import('@gruenerator/canvas-editor/composer');
-  const members = deckPages(getPages(), deck);
-  const result = await recomposeDeck(getPages, deck, members[0]?.source.tweaks ?? {}, format);
-  if (!result || members.length === 0) return null;
-  const pages = members.map((m, i) => ({
-    id: `seed-${i}`,
-    configId: m.page.configId,
-    state: result.ops.updates.find((u) => u.pageId === m.page.id)!.state,
-  }));
+): Promise<CanvasDocument> {
+  const seeded = pages.map((p, i) => ({ id: `seed-${i}`, configId: p.configId, state: p.state }));
+  const format = getCanvasFormat(formatId);
   const res = await getContractsClient().canvas.create({
     body: {
-      title: `${title} (${sharepicSizeLabel(format)})`,
-      template_type: pages[0]!.configId,
-      initial_state: { ...pages[0]!.state, pages },
-      format,
-      page_count: pages.length,
+      title: `${title} (${format ? formatLabel(format) : formatId})`,
+      template_type: seeded[0]!.configId,
+      initial_state: { ...seeded[0]!.state, pages: seeded },
+      format: formatId,
+      page_count: seeded.length,
     },
   });
   if (res.status !== 201) {
@@ -223,21 +243,34 @@ export function WebCanvasEditorProvider({
               composeBlock,
               recordUse: recordVorlageNutzung,
             },
-            design: canvasId
-              ? {
-                  ...design,
-                  resize: async (getPages, deck, format) => {
-                    const title =
-                      queryClient.getQueryData(canvasQueryOptions(canvasId).queryKey)?.title ??
-                      'Sharepic';
-                    const copy = await copyDeckInSize(getPages, deck, format, title);
-                    if (!copy) return false;
-                    seedCanvasQuery(queryClient, copy);
-                    void navigate(`/studio/canvas/${copy.id}`);
-                    return true;
-                  },
-                }
-              : design,
+            design,
+            ...(canvasId && {
+              resize: {
+                recompose: recomposeInSize,
+                copy: async (formatId, pages) => {
+                  if (pages.length === 0) return false;
+                  const title =
+                    queryClient.getQueryData(canvasQueryOptions(canvasId).queryKey)?.title ??
+                    'Design';
+                  const copy = await createCopyInSize(pages, formatId, title);
+                  seedCanvasQuery(queryClient, copy);
+                  void navigate(`/studio/canvas/${copy.id}`);
+                  return true;
+                },
+                persistFormat: async (format) => {
+                  const res = await getContractsClient().canvas.update({
+                    params: { id: canvasId },
+                    body: { format },
+                  });
+                  if (res.status !== 200) {
+                    throw new ApiError(res.status, `Größe nicht gespeichert (HTTP ${res.status}).`);
+                  }
+                  queryClient.setQueryData(canvasQueryOptions(canvasId).queryKey, (old) =>
+                    old ? { ...old, format } : old
+                  );
+                },
+              },
+            }),
           }
         : {}),
       feedback: { canRequest: canRequestFeedback, request: requestFeedback },
