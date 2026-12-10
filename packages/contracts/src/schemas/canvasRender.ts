@@ -1,0 +1,54 @@
+/**
+ * Server-side sharepic rendering: the job the API hands to the render service
+ * (`services/canvas-render`), and the service passes on to the render page of
+ * the web app (`/render-host`, `window.__renderHost`).
+ *
+ * The pixels come from the same code that draws every chat card and editor
+ * export: the service drives a headless Chromium on that page. There is no
+ * second renderer, so nothing here describes how to draw, only what.
+ */
+import { z } from 'zod';
+
+import { canvasPageDefSchema } from './canvas.js';
+import { sharepicChatPropsSchema } from './sharepicCreator.js';
+
+/** A creator draft (chat variant or friend draft): composed on the page, every slide rendered. */
+const creatorRenderJobSchema = z.object({
+  kind: z.literal('creator'),
+  props: sharepicChatPropsSchema,
+});
+
+/** A stored canvas document: each page drawn from its state, in page order. */
+const pagesRenderJobSchema = z.object({
+  kind: z.literal('pages'),
+  pages: z.array(canvasPageDefSchema).min(1).max(30),
+  /** `canvas_documents.format`; a creator page carries its own size in its state. */
+  formatId: z.string().max(64).nullable(),
+});
+
+export const canvasRenderJobSchema = z.discriminatedUnion('kind', [
+  creatorRenderJobSchema,
+  pagesRenderJobSchema,
+]);
+export type CanvasRenderJob = z.infer<typeof canvasRenderJobSchema>;
+
+/** What the render page answers: PNG data URLs in page order, or why there are none. */
+export const canvasRenderPageResultSchema = z.union([
+  z.object({ images: z.array(z.string().startsWith('data:image/png;base64,')).min(1) }),
+  z.object({ error: z.string() }),
+]);
+export type CanvasRenderPageResult = z.infer<typeof canvasRenderPageResultSchema>;
+
+/**
+ * POST /render on the service. `assetToken` is a short-lived token the API
+ * signs for the person the job renders for; the service attaches it to the
+ * page's image requests so they load with that person's rights, and only those.
+ */
+export const canvasRenderRequestSchema = z.object({
+  job: canvasRenderJobSchema,
+  assetToken: z.string().min(1).max(2048),
+});
+export type CanvasRenderRequest = z.infer<typeof canvasRenderRequestSchema>;
+
+/** Header the service sets on the page's API requests; read by the API's auth middleware. */
+export const CANVAS_RENDER_ASSET_HEADER = 'x-canvas-render-asset-token';
