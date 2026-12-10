@@ -219,7 +219,7 @@
   --color-background: #1a1a1a;
   --color-background-secondary: #242424;
   --color-foreground: #e5e5e5;
-  --color-foreground-muted: #999999;
+  --color-foreground-muted: #a8a8a8;
   --color-search-hit: #78500a;
   --color-search-hit-active: #b45309;
   --color-search-hit-foreground: #f5f5f5;
@@ -305,7 +305,7 @@
   --color-secondary-foreground: #ffffff;
   --color-accent-foreground: #e5e5e5;
   --color-muted: #2a2a2a;
-  --color-muted-foreground: #999999;
+  --color-muted-foreground: #a8a8a8;
   --color-destructive: #f87171;
   --color-destructive-foreground: #ffffff;
   --color-input: #374151;
