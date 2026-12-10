@@ -68,6 +68,10 @@ interface ResultRowLike {
   snippet?: string;
   type?: string;
   ref?: string;
+  /** `read_artifact`/`edit_artifact` arguments; the chat model reads them off
+   *  the JSON, here they would otherwise be dropped from the markdown. */
+  id?: string;
+  kind?: string;
 }
 
 function formatRows(rows: ResultRowLike[]): string {
@@ -78,6 +82,7 @@ function formatRows(rows: ResultRowLike[]): string {
       if (r.snippet) parts.push(`— ${r.snippet}`);
       if (r.url) parts.push(`— ${absolutizeUrl(r.url)}`);
       if (r.ref) parts.push(`[ref: ${r.ref}]`);
+      if (r.id && r.kind) parts.push(`[kind: ${r.kind}, id: ${r.id}]`);
       return `- ${parts.join(' ')}`;
     })
     .join('\n');
