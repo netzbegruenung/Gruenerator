@@ -86,6 +86,7 @@ const ITEM_NOUN: Record<SiteCardType, string> = {
   themes: 'Thema',
   actions: 'Kachel',
   highlights: 'Kernpunkt',
+  faq: 'Frage',
 };
 
 /** Where a leaf means something else in one card type than on the rest of the page. */

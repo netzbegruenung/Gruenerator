@@ -4,6 +4,7 @@ import {
   FiAlignLeft,
   FiAtSign,
   FiCheckSquare,
+  FiHelpCircle,
   FiFlag,
   FiGrid,
   FiImage,
@@ -37,6 +38,11 @@ export const SITE_BLOCK_UI: Record<
     label: 'Kernpunkte',
     description: 'Drei bis fünf Aussagen auf einen Blick',
     icon: FiCheckSquare,
+  },
+  faq: {
+    label: 'Fragen und Antworten',
+    description: 'Ausklappbare Fragen',
+    icon: FiHelpCircle,
   },
   actions: {
     label: 'Aktionen',

@@ -68,6 +68,18 @@ const CASES: { block: SiteBlock; broken: Record<string, unknown> }[] = [
     },
     broken: { title: long(120) },
   },
+  {
+    block: {
+      id: 'fq',
+      type: 'faq',
+      title: 'Fragen und Antworten',
+      items: [
+        { id: 'f1', title: 'Wann ist die Wahl?', content: rich('Am 8. März.') },
+        { id: 'f2', title: 'Wie kann ich helfen?', content: rich('Komm zum Infostand.') },
+      ],
+    },
+    broken: { title: long(120) },
+  },
 ];
 
 const source = (block: SiteBlock): SiteSnapshotSource => ({
