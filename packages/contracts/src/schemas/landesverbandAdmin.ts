@@ -9,6 +9,7 @@
 import { z } from 'zod';
 
 import { landesverbandCountrySchema } from './landesverbaende.js';
+import { notebookSourcePrioritySchema } from './notebookCollections.js';
 
 export const landesverbandAdminErrorResponseSchema = z.object({
   success: z.boolean(),
@@ -217,3 +218,20 @@ export type LandesverbandSpokespersonInput = z.infer<typeof landesverbandSpokesp
 export type LandesverbandContent = z.infer<typeof landesverbandContentSchema>;
 export type LandesverbandRecipeShare = z.infer<typeof landesverbandRecipeShareSchema>;
 export type LandesverbandShareCandidate = z.infer<typeof landesverbandShareCandidateSchema>;
+
+// ── Notebook: Kategorie-Prioritäten ─────────────────────────────────────────
+
+export const landesverbandCategoryPrioritySchema = z.object({
+  contentType: z.string(),
+  documentCount: z.number(),
+  priority: notebookSourcePrioritySchema,
+});
+
+export const landesverbandCategoryPrioritiesResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({ categories: z.array(landesverbandCategoryPrioritySchema) }),
+});
+
+export const setLandesverbandCategoryPriorityBodySchema = z.object({
+  priority: notebookSourcePrioritySchema,
+});
