@@ -1,7 +1,9 @@
+import { convertToModelMessages, type UIMessage } from 'ai';
 import { describe, it, expect } from 'vitest';
 
 import {
   CONTEXT_CONFIG,
+  contentToUIParts,
   getPruningBudget,
   sanitizeContentPartsForModel,
   fairShare,
@@ -129,5 +131,33 @@ describe('sanitizeUIFileParts', () => {
 
     expect(droppedFileParts).toBe(0);
     expect(messages[0]).toBe(input[0]);
+  });
+});
+
+describe('contentToUIParts', () => {
+  it('turns a content-only message into one convertToModelMessages accepts (#6487)', async () => {
+    const wire = [
+      { role: 'user', content: 'Hallo' },
+      {
+        role: 'assistant',
+        content: [
+          { type: 'text', text: 'Hi' },
+          { type: 'image', image: 'x' },
+        ],
+      },
+    ];
+    const normalized = contentToUIParts(wire);
+    expect(normalized).toEqual([
+      { role: 'user', parts: [{ type: 'text', text: 'Hallo' }] },
+      { role: 'assistant', parts: [{ type: 'text', text: 'Hi' }] },
+    ]);
+    await expect(convertToModelMessages(wire as unknown as UIMessage[])).rejects.toThrow();
+    const model = await convertToModelMessages(normalized as unknown as UIMessage[]);
+    expect(model.map((m) => m.role)).toEqual(['user', 'assistant']);
+  });
+
+  it('leaves UIMessages with parts untouched', () => {
+    const msg = { id: 'a', role: 'user', parts: [{ type: 'text', text: 'x' }], content: 'y' };
+    expect(contentToUIParts([msg])[0]).toBe(msg);
   });
 });
