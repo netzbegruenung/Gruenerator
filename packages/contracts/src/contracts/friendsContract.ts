@@ -13,6 +13,7 @@ import {
   friendFeedbackBodySchema,
   friendFeedbackResponseSchema,
   friendParamsSchema,
+  friendProjectDefaultsBodySchema,
   friendRunBodySchema,
   friendRunResponseSchema,
   friendSettingsBodySchema,
@@ -77,8 +78,17 @@ export const friendsContract = c.router(
       path: '/api/friends/:friendId/settings',
       pathParams: friendParamsSchema,
       body: friendSettingsBodySchema,
-      responses: { 200: friendSettingsResponseSchema, ...errors },
+      responses: { 200: friendSettingsResponseSchema, 400: friendErrorResponseSchema, ...errors },
       summary: 'Change the settings of a friend',
+    },
+    /** A project admin sets what the linked project defines for this friend. */
+    projectDefaults: {
+      method: 'PUT',
+      path: '/api/friends/:friendId/project-defaults',
+      pathParams: friendParamsSchema,
+      body: friendProjectDefaultsBodySchema,
+      responses: { 200: friendSettingsResponseSchema, ...errors },
+      summary: 'Change the project defaults of a friend',
     },
     /** 👍/👎 on a message the friend wrote on its own; the next run reads it. */
     feedback: {

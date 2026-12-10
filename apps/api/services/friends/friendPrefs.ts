@@ -13,15 +13,14 @@ import {
   type FriendLandesverband,
   type FriendPausedReason,
   type FriendPlatform,
+  type FriendPrefs,
   type FriendSettingsBody,
-  type FriendSettingsResponse,
   type FriendTone,
 } from '@gruenerator/contracts';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 
-/** Was gespeichert ist — die Antwort der API ohne die Vorschläge aus den Rollen. */
-export type FriendPrefs = Omit<FriendSettingsResponse, 'suggestions'>;
+export { type FriendPrefs };
 
 export const FRIEND_PREF_DEFAULTS: FriendPrefs = {
   proactive: true,
@@ -88,11 +87,11 @@ function blankToNull(value: string | null | undefined): string | null | undefine
   return value === undefined ? undefined : value?.trim() || null;
 }
 
-/** Ändert nur, was `patch` nennt. */
+/** Ändert nur, was `patch` nennt. Das Projekt steht am Thread, nicht hier (`friendProject.ts`). */
 export async function updateFriendPrefs(
   userId: string,
   friendId: FriendId,
-  patch: FriendSettingsBody,
+  patch: Omit<FriendSettingsBody, 'projectId'>,
   reason: FriendPausedReason = 'user'
 ): Promise<FriendPrefs> {
   const current = (await getFriendPrefs(userId, [friendId])).get(friendId)!;
