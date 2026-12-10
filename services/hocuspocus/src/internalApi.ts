@@ -338,6 +338,12 @@ export interface DeckChanges {
   pageOps?: Array<{ op: 'add'; index: number; page: PageDef } | { op: 'remove'; pageId: string }>;
   /** Restore: replace the whole page set. Applied last, wins over the rest. */
   replacePages?: PageDef[];
+  /**
+   * The document's format (`meta.format`, a canvas format id). Written beside the pages so an
+   * editor that follows `meta.format` lays them out in the size the host now stores; without it
+   * a document that carries the key would keep its old size.
+   */
+  format?: string;
 }
 
 // Mirrors buildPage in @ggraphic/editor's collab/pagesDoc: the config map is otherwise created
@@ -540,6 +546,8 @@ export function applyDeckChangesToDoc(doc: Y.Doc, changes: DeckChanges): void {
       }
       meta.set(KEY_PAGES_SEEDED, true);
     }
+
+    if (changes.format !== undefined) meta.set(YDOC_KEYS.format, changes.format);
   }, TRANSACT_ORIGIN);
 }
 
@@ -561,6 +569,9 @@ const isPageDef = (v: unknown): v is PageDef => {
 };
 
 function validateDeckChanges(body: Record<string, unknown>): string | null {
+  if (body.format !== undefined && (typeof body.format !== 'string' || body.format === '')) {
+    return 'format must be a non-empty string';
+  }
   if (body.seedPages !== undefined) {
     if (!Array.isArray(body.seedPages) || !body.seedPages.every(isPageDef))
       return 'seedPages must be an array of {id, configId, state}';

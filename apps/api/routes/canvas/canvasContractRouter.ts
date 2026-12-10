@@ -608,6 +608,7 @@ export const canvasContractRouter = s.router(canvasContract, {
         seedPages: pages,
         replacePages: pages,
         newPages: pages,
+        ...(format !== undefined && { format }),
       });
       if (format !== undefined) await updateCanvas(args.params.id, userId, { format });
       return { status: 200 as const, body: { message: 'Canvas pages replaced successfully' } };

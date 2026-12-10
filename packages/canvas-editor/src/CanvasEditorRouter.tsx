@@ -1,18 +1,19 @@
 import type React from 'react';
+
 import { useState, useEffect, useCallback, useRef } from 'react';
 
 import './canvas-editor.css';
-import { CanvasEditor } from './components/CanvasEditor';
 
+import { loadCanvasConfig, type FullCanvasConfig } from '@ggraphic/editor/config';
 import {
   CanvasEditorSkeleton,
   type CanvasEditorHostChrome,
   type CanvasEditorProps,
   type InitialPageDef,
 } from '@ggraphic/editor/shell';
-import { loadCanvasConfig, type FullCanvasConfig } from '@ggraphic/editor/config';
 import { getCanvasFormatOrDefault, isUnsupportedFormatId } from '@ggraphic/editor/templates';
 
+import { CanvasEditor } from './components/CanvasEditor';
 import { getBuiltinTemplate, isValidCanvasType } from './templates/registry';
 
 import type { CanvasEditorExportApi } from '@ggraphic/editor/embed';
@@ -271,7 +272,9 @@ function ControllableCanvasEditor({
   const skeletonAspectRatio = skeletonFormat.width / skeletonFormat.height;
 
   const renderCanvas = () => {
-    if (configLoading) {
+    // Only before the first config: a reload for a new format (Größe ändern) must keep the
+    // editor mounted, or its page undo history — the resize step itself — is destroyed.
+    if (configLoading && !config) {
       return (
         <CanvasEditorSkeleton
           chromeLeft={chromeLeft}

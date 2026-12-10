@@ -46,7 +46,8 @@ describe('id validation', () => {
     ['a traversal attempt', '../../etc/passwd', false],
     ['a slash', 'a/b', false],
     ['an empty string', '', false],
-    ['an over-long id', 'a'.repeat(65), false],
+    ['a base64url photo ref at the limit', 'a'.repeat(128), true],
+    ['an over-long id', 'a'.repeat(129), false],
   ])('%s', (_label, id, expected) => {
     expect(isSafeThumbnailId(id)).toBe(expected);
   });

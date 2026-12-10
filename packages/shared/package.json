@@ -250,6 +250,12 @@
       "import": "./dist/studio-assets/index.js",
       "default": "./dist/studio-assets/index.js"
     },
+    "./studio": {
+      "development": "./src/studio/index.ts",
+      "types": "./src/studio/index.ts",
+      "import": "./dist/studio/index.js",
+      "default": "./dist/studio/index.js"
+    },
     "./marketplace": {
       "development": "./src/marketplace/index.ts",
       "types": "./src/marketplace/index.ts",
@@ -355,7 +361,7 @@
     "test": "cross-env NODE_OPTIONS=--conditions=development npx vitest run"
   },
   "dependencies": {
-    "@ggraphic/core": "0.1.0-alpha.8",
+    "@ggraphic/core": "0.1.0-alpha.9",
     "@gruenerator/contracts": "workspace:*",
     "@gruenerator/core": "workspace:*",
     "@gruenerator/query": "workspace:*",

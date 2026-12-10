@@ -26,7 +26,7 @@
   "author": "Moritz Wächter",
   "license": "MIT",
   "dependencies": {
-    "@ggraphic/core": "0.1.0-alpha.8",
+    "@ggraphic/core": "0.1.0-alpha.9",
     "@ggraphic/schema": "0.1.0-alpha.7",
     "@gruenerator/contracts": "workspace:*",
     "@gruenerator/shared": "workspace:*",
