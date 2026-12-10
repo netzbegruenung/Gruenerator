@@ -115,3 +115,81 @@ describe('PillTabs', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 });
+
+describe('SourceTable — Priorität', () => {
+  const prioRows = [
+    {
+      id: 'h',
+      title: 'Wahlprogramm.pdf',
+      created_at: '2026-09-01T10:00:00Z',
+      status: 'completed',
+      priority: 'high' as const,
+    },
+    { id: 'n', title: 'Notiz.pdf', created_at: '2026-09-01T10:00:00Z', status: 'completed' },
+  ];
+  function setupPrio() {
+    const onSetPriority = vi.fn();
+    const utils = render(
+      <SourceTable
+        rows={prioRows}
+        onPreview={vi.fn()}
+        actions={[]}
+        onRemove={vi.fn(async () => {})}
+        onSetPriority={onSetPriority}
+      />
+    );
+    return { ...utils, onSetPriority, user: userEvent.setup() };
+  }
+
+  it('shows Maßgeblich badge for high', () => {
+    setupPrio();
+    const row = screen
+      .getByRole('checkbox', { name: 'Wahlprogramm.pdf auswählen' })
+      .closest('[role="row"]')!;
+    expect(within(row as HTMLElement).getByText('Maßgeblich')).toBeInTheDocument();
+  });
+
+  it('shows no badge for normal', () => {
+    setupPrio();
+    const row = screen
+      .getByRole('checkbox', { name: 'Notiz.pdf auswählen' })
+      .closest('[role="row"]')!;
+    expect(within(row as HTMLElement).queryByText('Maßgeblich')).not.toBeInTheDocument();
+    expect(within(row as HTMLElement).queryByText('Nachrangig')).not.toBeInTheDocument();
+  });
+
+  it('priority submenu checks the current level and calls onSetPriority', async () => {
+    const { user, onSetPriority } = setupPrio();
+    await user.click(screen.getByRole('button', { name: 'Aktionen für Wahlprogramm.pdf' }));
+    await user.click(screen.getByRole('menuitem', { name: /Priorität/ }));
+    expect(await screen.findByRole('menuitemradio', { name: 'Hoch' })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    );
+    expect(screen.getByRole('menuitemradio', { name: 'Normal' })).toHaveAttribute(
+      'aria-checked',
+      'false'
+    );
+    // Radix schließt das Untermenü in jsdom bei der Zeigerbewegung — Tastatur ist der stabile Weg.
+    screen.getByRole('menuitemradio', { name: 'Niedrig' }).focus();
+    await user.keyboard('{Enter}');
+    expect(onSetPriority).toHaveBeenCalledWith(expect.objectContaining({ id: 'h' }), 'low');
+  });
+
+  it('hides the priority entry without onSetPriority', async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole('button', { name: 'Aktionen für Antrag.pdf' }));
+    expect(screen.queryByRole('menuitem', { name: /Priorität/ })).not.toBeInTheDocument();
+  });
+
+  it('axe: no violations with badge and open submenu', async () => {
+    const { user } = setupPrio();
+    await user.click(screen.getByRole('button', { name: 'Aktionen für Wahlprogramm.pdf' }));
+    await user.click(screen.getByRole('menuitem', { name: /Priorität/ }));
+    await screen.findByRole('menuitemradio', { name: 'Hoch' });
+    // `region` meldet nur, dass das Radix-Portal im Test außerhalb jeder Landmarke hängt.
+    expect(
+      await axe(document.body, { rules: { region: { enabled: false } } })
+    ).toHaveNoViolations();
+  });
+});

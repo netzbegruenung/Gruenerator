@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 
+import { useSettingsSheetStore } from '../../stores/settingsSheetStore';
 import { lightTheme } from '../../theme/colors';
 
 import { FriendsSection } from './FriendsSection';
@@ -16,8 +17,7 @@ jest.mock('@gruenerator/shared/api', () => ({ getContractsClient: jest.fn() }));
 
 const list = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const thread = jest.fn<(...args: unknown[]) => Promise<unknown>>();
-const settings = jest.fn<(...args: unknown[]) => Promise<unknown>>();
-(getContractsClient as jest.Mock).mockReturnValue({ friends: { list, thread, settings } });
+(getContractsClient as jest.Mock).mockReturnValue({ friends: { list, thread } });
 
 const summary = (unread: boolean) => ({
   id: 'social',
@@ -44,7 +44,6 @@ describe('FriendsSection', () => {
     });
     list.mockReset();
     thread.mockReset();
-    settings.mockReset();
     onOpen.mockReset();
   });
 
@@ -113,49 +112,20 @@ describe('FriendsSection', () => {
     alert.mockRestore();
   });
 
-  it('names a friend that paused itself and switches it back on', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  it('names a friend that paused itself and opens its settings', async () => {
     list.mockResolvedValue({
       status: 200,
       body: { friends: [{ ...summary(false), proactive: false, pausedReason: 'failures' }] },
     });
-    settings.mockResolvedValue({ status: 200, body: { proactive: true, pausedReason: null } });
     await render(<FriendsSection theme={lightTheme} onOpen={onOpen} />, { wrapper });
 
     expect(await screen.findByLabelText('Social Media, gestört')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Einstellungen von Social Media'));
 
-    expect(alert).toHaveBeenCalledWith(
-      'Social Media meldet sich von selbst',
-      'Pausiert: das Nachsehen ist mehrmals fehlgeschlagen.',
-      expect.any(Array)
-    );
-    const buttons = alert.mock.calls[0]?.[2] ?? [];
-    const action = buttons.find((b) => b.text === 'Wieder einschalten');
-    await act(async () => {
-      action?.onPress?.();
-    });
-
-    await waitFor(() =>
-      expect(settings).toHaveBeenCalledWith({
-        params: { friendId: 'social' },
-        body: { proactive: true },
-      })
-    );
-    // The switch refetches the list; let it land before the test ends.
-    await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
-    alert.mockRestore();
-  });
-
-  it('offers to switch a running friend off', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-    list.mockResolvedValue({ status: 200, body: { friends: [summary(false)] } });
-    await render(<FriendsSection theme={lightTheme} onOpen={onOpen} />, { wrapper });
-
-    await fireEvent.press(await screen.findByLabelText('Einstellungen von Social Media'));
-
-    const buttons = alert.mock.calls[0]?.[2] ?? [];
-    expect(buttons.map((b) => b.text)).toEqual(['Abbrechen', 'Ausschalten']);
-    alert.mockRestore();
+    const sheet = useSettingsSheetStore.getState();
+    expect(sheet.isOpen).toBe(true);
+    expect(sheet.detail).toBe('friendSettings');
+    expect(sheet.friendId).toBe('social');
+    await act(() => useSettingsSheetStore.getState().close());
   });
 });

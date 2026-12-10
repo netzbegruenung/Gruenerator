@@ -2,6 +2,7 @@ import {
   DOCUMENT_UPLOAD_FORMAT_HINT,
   NOTEBOOK_MAX_DOCUMENTS,
   type NotebookDocumentRecord,
+  type NotebookSourcePriority,
 } from '@gruenerator/contracts';
 import { toast, useAnnouncement, useConfirm } from '@gruenerator/ui';
 import { useRef, useState, type DragEvent } from 'react';
@@ -158,6 +159,7 @@ interface UploadPanelProps {
   onPreview: (doc: NotebookDocumentRecord) => void;
   onRemove: (ids: string[]) => Promise<void>;
   onReindex: (ids: string[]) => Promise<void>;
+  onSetPriority?: (doc: NotebookDocumentRecord, priority: NotebookSourcePriority) => void;
 }
 
 export function UploadPanel({
@@ -167,6 +169,7 @@ export function UploadPanel({
   onPreview,
   onRemove,
   onReindex,
+  onSetPriority,
 }: UploadPanelProps) {
   const [dragOver, setDragOver] = useState(false);
   useAnnouncement(
@@ -241,6 +244,7 @@ export function UploadPanel({
           ]}
           onRemove={onRemove}
           onReindex={onReindex}
+          onSetPriority={onSetPriority}
           footer={
             <button
               type="button"

@@ -9,7 +9,7 @@
  * kept naming the old host through the PR that moved it).
  */
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,10 +19,12 @@ import {
   AREA_HINTS,
   foldersForChangedFiles,
   SCOPE_FOLDERS,
+  sourceHintForDoc,
   unpublishedDocMatcher,
 } from './docsFreshnessAreas.js';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const DOCS_ROOT = path.join(REPO_ROOT, 'documentation', 'docs');
 const WORKFLOW_PATH = path.join(REPO_ROOT, '.github/workflows/docs-freshness-pr.yml');
 
 /**
@@ -54,6 +56,20 @@ function workflowPathFilters(): string[] {
 }
 
 describe('AREA_HINTS coverage', () => {
+  it('only scopes the weekly audit to existing documentation folders', () => {
+    const missing = SCOPE_FOLDERS.filter((folder) => !existsSync(path.join(DOCS_ROOT, folder)));
+    expect(missing).toEqual([]);
+  });
+
+  it('covers every feature and guide topic in the weekly scope', () => {
+    const topics = ['features', 'guides'].flatMap((area) =>
+      readdirSync(path.join(DOCS_ROOT, area), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => `${area}/${entry.name}`)
+    );
+    expect(SCOPE_FOLDERS).toEqual(expect.arrayContaining(topics));
+  });
+
   it('gives every audited doc folder a hint', () => {
     // A folder in SCOPE_FOLDERS but not here is audited weekly and NEVER on a
     // PR — half the coverage it looks like it has, with nothing to show for the
@@ -101,6 +117,30 @@ describe('AREA_HINTS coverage', () => {
 });
 
 describe('foldersForChangedFiles', () => {
+  it('routes sidebar and Workplace changes to the docs that explain those entry points', () => {
+    const expected = expect.arrayContaining([
+      'features/chat',
+      'features/texte-dokumente',
+      'features/wissen-projekte',
+      'guides/texte-dokumente',
+      'guides/wissen-projekte',
+      'touren',
+    ]);
+
+    expect(foldersForChangedFiles(['apps/web/src/components/layout/Sidebar/Sidebar.tsx'])).toEqual(
+      expected
+    );
+    expect(foldersForChangedFiles(['apps/web/src/features/workplace/WorkplacePage.tsx'])).toEqual(
+      expected
+    );
+  });
+
+  it('audits current Office features and guides when an editor changes', () => {
+    expect(foldersForChangedFiles(['apps/web/src/features/docs/DocsEditorPage.tsx'])).toEqual(
+      expect.arrayContaining(['features/texte-dokumente', 'guides/texte-dokumente'])
+    );
+  });
+
   it('routes a provider-routing change to the pages that name providers', () => {
     // The 08/2026 case: Mistral Medium moved off Scaleway. Three pages carry
     // that claim — the model page (chat/ki-modelle.md), the sustainability page
@@ -145,6 +185,16 @@ describe('foldersForChangedFiles', () => {
     expect(foldersForChangedFiles(['apps/api/database/postgres/migrations/0042_foo.sql'])).toEqual(
       []
     );
+  });
+});
+
+describe('sourceHintForDoc', () => {
+  it('uses the full topic path for nested docs and preserves virtual folders', () => {
+    expect(sourceHintForDoc('guides/texte-dokumente/texte-im-chat-schreiben.mdx')).toBe(
+      AREA_HINTS['guides/texte-dokumente']
+    );
+    expect(sourceHintForDoc('touren/workplaceTour.ts')).toBe(AREA_HINTS.touren);
+    expect(sourceHintForDoc('features/intro.mdx')).toBeNull();
   });
 });
 

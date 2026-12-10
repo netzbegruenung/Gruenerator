@@ -123,8 +123,10 @@ export const coreRoutes = {
                   (SELECT MAX(gp.created_at) FROM group_posts gp WHERE gp.group_id = g.id),
                   (SELECT MAX(gcs.shared_at) FROM group_content_shares gcs WHERE gcs.group_id = g.id),
                   (SELECT MAX(gsc.created_at) FROM group_share_comments gsc WHERE gsc.group_id = g.id),
+                  -- Friend threads are listed under „Friends“, not in the project,
+                  -- and their daily message would lift the project every day.
                   (SELECT MAX(ct.updated_at) FROM chat_threads ct
-                    WHERE ct.group_id = g.id AND ct.deleted_at IS NULL
+                    WHERE ct.group_id = g.id AND ct.deleted_at IS NULL AND ct.friend_id IS NULL
                       AND (ct.user_id::text = $2::text OR ${teamChatShareExistsSql('ct', 'g.id')}))
                 ) AS last_activity_at
            FROM groups g WHERE g.id = ANY($1) AND g.deleted_at IS NULL

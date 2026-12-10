@@ -41,6 +41,7 @@ import {
 } from '../../../services/groups/groupQueries.js';
 import { officeKindLabel, officeUrl } from '../../docs/docsSearch.js';
 import { subtypeToReadKind } from '../services/artifactReader.js';
+import { awaitingConfirmation } from '../services/awaitingConfirmation.js';
 import { emitToolConfirmAction, newActionId } from '../services/confirmActionService.js';
 
 import {
@@ -358,7 +359,7 @@ Ein Projekt wird über groupId (aus list/find, Feld ref) oder groupName benannt.
         await emitToolConfirmAction(sse, pending, [{ key: 'Projekt', value: groupName }]);
         const note = `Bestätigung zum Erstellen des Projekts „${groupName}" angefordert.`;
         groundNote(sourceRegistry, 'Projekt erstellen', note);
-        return { ok: true, note };
+        return awaitingConfirmation(note);
       }
 
       if (action === 'join') {
@@ -380,7 +381,7 @@ Ein Projekt wird über groupId (aus list/find, Feld ref) oder groupName benannt.
         await emitToolConfirmAction(sse, pending, [{ key: 'Projekt', value: group.name }]);
         const note = `Bestätigung zum Beitritt zum Projekt „${group.name}" angefordert.`;
         groundNote(sourceRegistry, 'Projekt beitreten', note);
-        return { ok: true, note };
+        return awaitingConfirmation(note);
       }
 
       if (action === 'find') {
@@ -642,7 +643,7 @@ Ein Projekt wird über groupId (aus list/find, Feld ref) oder groupName benannt.
     ]);
     const note = `Bestätigung angefordert: „${title}" als Datei ins Projekt „${group.name}" legen.`;
     groundNote(sourceRegistry, 'Im Projekt speichern', note);
-    return { ok: true, needsConfirmation: true, note };
+    return awaitingConfirmation(note);
   }
 
   // -------------------------------------------------------------------------
@@ -684,6 +685,6 @@ Ein Projekt wird über groupId (aus list/find, Feld ref) oder groupName benannt.
     ]);
     const note = `Bestätigung angefordert: Projekt „${group.name}" ${isPublic ? 'öffentlich listen' : 'privat stellen'}.`;
     groundNote(sourceRegistry, 'Sichtbarkeit', note);
-    return { ok: true, needsConfirmation: true, note };
+    return awaitingConfirmation(note);
   }
 }

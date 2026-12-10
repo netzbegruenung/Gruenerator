@@ -55,6 +55,7 @@ import {
   listRecurringTasks,
   updateRecurringTask,
 } from '../../../services/recurringTasks/recurringTasksRepository.js';
+import { awaitingConfirmation } from '../services/awaitingConfirmation.js';
 import { emitToolConfirmAction, newActionId } from '../services/confirmActionService.js';
 
 import { getAgentForUser } from './agentLoader.js';
@@ -383,7 +384,7 @@ Für create formulierst du instruction als vollständige Arbeitsanweisung an den
     ]);
     const note = `Bestätigung angefordert: wiederkehrende Aufgabe „${body.title}" (${takt}, ${zustellung}) einrichten.`;
     groundNote(sourceRegistry, 'Wiederkehrende Aufgabe einrichten', note);
-    return { ok: true, needsConfirmation: true, note };
+    return awaitingConfirmation(note);
   }
 
   // -------------------------------------------------------------------------

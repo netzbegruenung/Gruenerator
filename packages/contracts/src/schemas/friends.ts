@@ -156,12 +156,38 @@ const friendSettingsFields = {
   account: z.string().trim().max(60).nullable(),
 };
 
+/**
+ * What a project sets for everyone whose friend thread lies in it. A person's
+ * own value wins; `null` = the project sets nothing here.
+ */
+export const friendProjectDefaultsSchema = z.object({
+  postsFor: friendSettingsFields.postsFor,
+  account: friendSettingsFields.account,
+  landesverband: friendSettingsFields.landesverband,
+});
+export type FriendProjectDefaults = z.infer<typeof friendProjectDefaultsSchema>;
+
 /** Any subset; older clients send only `{ proactive }`. */
-export const friendSettingsBodySchema = z.object(friendSettingsFields).partial();
+export const friendSettingsBodySchema = z
+  .object({
+    ...friendSettingsFields,
+    /** The one project the friend works in (its thread's project); `null` unlinks. */
+    projectId: z.string().uuid().nullable(),
+  })
+  .partial();
 export type FriendSettingsBody = z.infer<typeof friendSettingsBodySchema>;
-export const friendSettingsResponseSchema = z.object({
+
+/** What is stored per person and friend (`friend_prefs`). */
+export const friendPrefsSchema = z.object({
   ...friendSettingsFields,
   pausedReason: friendPausedReasonSchema.nullable(),
+});
+export type FriendPrefs = z.infer<typeof friendPrefsSchema>;
+
+export const friendProjectOptionSchema = z.object({ id: z.string(), name: z.string() });
+export type FriendProjectOption = z.infer<typeof friendProjectOptionSchema>;
+
+export const friendSettingsResponseSchema = friendPrefsSchema.extend({
   /**
    * Derived from the person's roles: what a run uses while `landesverband` or
    * `postsFor` is null, and what the settings offer. Optional for older servers.
@@ -172,6 +198,22 @@ export const friendSettingsResponseSchema = z.object({
       postsFor: z.array(z.string()),
     })
     .optional(),
+  /**
+   * The linked project, if the person is still an active member. A run and the
+   * chat use its instructions, files, notebooks and memories. Optional for older servers.
+   */
+  project: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+      /** The person is an admin of the project and may change `defaults`. */
+      canEditDefaults: z.boolean(),
+      defaults: friendProjectDefaultsSchema,
+    })
+    .nullable()
+    .optional(),
+  /** Projects the friend can be linked to. Optional for older servers. */
+  projectOptions: z.array(friendProjectOptionSchema).optional(),
 });
 export type FriendSettingsResponse = z.infer<typeof friendSettingsResponseSchema>;
 
@@ -181,5 +223,11 @@ export const friendFeedbackBodySchema = z.object({
   value: friendFeedbackSchema.nullable(),
 });
 export const friendFeedbackResponseSchema = z.object({ ok: z.literal(true) });
+
+/** A project admin sets what the project defines for this friend. */
+export const friendProjectDefaultsBodySchema = friendProjectDefaultsSchema.extend({
+  projectId: z.string().uuid(),
+});
+export type FriendProjectDefaultsBody = z.infer<typeof friendProjectDefaultsBodySchema>;
 
 export const friendErrorResponseSchema = z.object({ message: z.string() });

@@ -141,6 +141,12 @@ export const UI_TOOL_NAMES = z.enum([
   'nuudel_umfrage_lesen',
   'nuudel_umfrage_bearbeiten',
   'nuudel_umfrage_loeschen',
+  // Sites (eigene Websites) und der Lader ihrer Gruppe.
+  'sites_werkzeuge_laden',
+  'sites_lesen',
+  'site_anlegen',
+  'site_bearbeiten',
+  'site_veroeffentlichen',
 ]);
 export type UiToolName = z.infer<typeof UI_TOOL_NAMES>;
 
@@ -1500,6 +1506,34 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
     text:
       getString(r, 'error') ??
       (getString(r, 'titel') ? `Umfrage „${getString(r, 'titel')}" gelöscht` : 'Umfrage gelöscht'),
+  })),
+  sites_werkzeuge_laden: entry('sites_werkzeuge_laden', 'text-note', () => ({
+    kind: 'text-note',
+    text: 'Sites-Werkzeuge freigeschaltet',
+  })),
+  sites_lesen: entry('sites_lesen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text:
+      getString(r, 'error') ??
+      (getString(r, 'subdomain')
+        ? `Website „${getString(r, 'subdomain')}" gelesen`
+        : 'Websites gelesen'),
+  })),
+  site_anlegen: entry('site_anlegen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text:
+      getString(r, 'error') ??
+      (getString(r, 'editor_link')
+        ? `Website „${getString(r, 'titel') ?? ''}" angelegt: ${getString(r, 'editor_link')}`
+        : 'Website angelegt'),
+  })),
+  site_bearbeiten: entry('site_bearbeiten', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'note') ?? getString(r, 'error') ?? 'Website geändert',
+  })),
+  site_veroeffentlichen: entry('site_veroeffentlichen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Website veröffentlicht',
   })),
 };
 

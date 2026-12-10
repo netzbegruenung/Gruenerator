@@ -166,7 +166,7 @@ describe('edit_document_text — confirm card', () => {
       { key: 'Nachher', value: 'Er wächst stark.' },
     ]);
     expect(cancel).toBe('Verwerfen');
-    expect(out.note).toMatch(/Noch nichts geändert/);
+    expect(out.note).toMatch(/Noch NICHT ausgeführt/);
     expect(mocks.writeDocumentMarkdown).not.toHaveBeenCalled();
   });
 

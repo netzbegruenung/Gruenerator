@@ -7,6 +7,7 @@ import {
   type LandesverbandAudience,
   type LandesverbandSituation,
   type LandesverbandSpokespersonInput,
+  type NotebookSourcePriority,
 } from '@gruenerator/contracts';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 
@@ -175,4 +176,29 @@ export async function setLandesverbandRecipeSection(
     body: { text },
   });
   assertOk(result.status, 'Failed to update recipe section');
+}
+
+export async function fetchLandesverbandCategoryPriorities(landesverbandId: string) {
+  const result = await getContractsClient().landesverbandAdmin.listCategoryPriorities({
+    params: { landesverbandId },
+  });
+  if (result.status !== 200) {
+    throw new ApiError(
+      result.status,
+      `Failed to fetch category priorities (HTTP ${result.status})`
+    );
+  }
+  return result.body.data.categories;
+}
+
+export async function setLandesverbandCategoryPriority(
+  landesverbandId: string,
+  contentType: string,
+  priority: NotebookSourcePriority
+): Promise<void> {
+  const result = await getContractsClient().landesverbandAdmin.setCategoryPriority({
+    params: { landesverbandId, contentType },
+    body: { priority },
+  });
+  assertOk(result.status, 'Failed to update category priority');
 }

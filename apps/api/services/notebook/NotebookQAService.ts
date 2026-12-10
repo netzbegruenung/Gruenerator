@@ -45,7 +45,12 @@ import { DocumentSearchService } from '../document-services/index.js';
 import { withoutTrashedDocuments } from '../document-services/trashedDocuments.js';
 import { queryIntentService } from '../QueryIntentService/QueryIntentService.js';
 import { type QdrantFilter } from '../QueryIntentService/types.js';
-import { buildContextSummary, sourceDatePart } from '../search/contextSummary.js';
+import {
+  buildContextSummary,
+  sourceDatePart,
+  sourcePriorityPart,
+  withPriorityRule,
+} from '../search/contextSummary.js';
 import {
   expandResultsToChunks,
   deduplicateResults,
@@ -65,7 +70,21 @@ import { applySourceTier } from '../search/sourceTier.js';
 
 import { inspectCorpusState } from './corpusState.js';
 import { isSourceUnavailable } from './remoteSources/errors.js';
+import { loadPriorityLookup, withPriorities } from './resolvePriorities.js';
 
+import type {
+  EnrichedPersonSearchResult,
+  ContentMention,
+  FormattedDrucksache,
+  FormattedAktivitaet,
+} from '../bundestag/types.js';
+import type {
+  SearchResultInput,
+  CollectionConfig,
+  ReferencesMap,
+  ExpandedChunkResult,
+  FilterOptions,
+} from '../search/types.js';
 import type { CorpusStateInspection } from './corpusState.js';
 import type {
   QAMultiCollectionParams,
@@ -81,19 +100,6 @@ import type {
   SearchContext,
   GetSearchContextParams,
 } from './types.js';
-import type {
-  EnrichedPersonSearchResult,
-  ContentMention,
-  FormattedDrucksache,
-  FormattedAktivitaet,
-} from '../bundestag/types.js';
-import type {
-  SearchResultInput,
-  CollectionConfig,
-  ReferencesMap,
-  ExpandedChunkResult,
-  FilterOptions,
-} from '../search/types.js';
 
 const log = createLogger('NotebookQAService');
 
@@ -243,7 +249,13 @@ export class NotebookQAService {
 
     // Deduplicate and filter
     const dedupedResults = deduplicateResults(allResults, true);
-    const sortedResults = filterAndSortResults(dedupedResults, { threshold: 0.35, limit: 40 });
+    const priorities = await loadPriorityLookup(
+      effectiveCollectionIds.map((id) => ({ id, isSystem: true }))
+    );
+    const sortedResults = filterAndSortResults(withPriorities(dedupedResults, priorities), {
+      threshold: 0.35,
+      limit: 40,
+    });
 
     if (sortedResults.length === 0) {
       if (unavailable.size > 0) throw new Error([...unavailable].join(' · '));
@@ -459,7 +471,8 @@ export class NotebookQAService {
     // User collections (!isSystem) may use upload `created_at` as a real date;
     // system collections rank on `published_at` only (their created_at is index
     // time). Recency is a mild secondary factor — quality stays decisive.
-    const sorted = filterAndSortResults(deduped, {
+    const priorities = await loadPriorityLookup([{ id: collectionId, isSystem }]);
+    const sorted = filterAndSortResults(withPriorities(deduped, priorities), {
       threshold: 0.35,
       limit: 30,
       allowCreatedAt: !isSystem,
@@ -701,8 +714,11 @@ export class NotebookQAService {
       })
     );
 
+    const priorities = await loadPriorityLookup(
+      effectiveCollectionIds.map((id) => ({ id, isSystem: true }))
+    );
     const sortedResults = selectPassages(
-      resultsByGroup,
+      resultsByGroup.map((group) => withPriorities(group, priorities)),
       { threshold: profile.threshold },
       profile.sortLimit.multi,
       profile
@@ -869,8 +885,9 @@ export class NotebookQAService {
       throw failures[0];
     }
 
+    const priorities = await loadPriorityLookup([{ id: collectionId, isSystem }]);
     const sortedResults = selectPassages(
-      resultsByGroup,
+      resultsByGroup.map((group) => withPriorities(group, priorities)),
       { threshold: profile.threshold, allowCreatedAt: !isSystem },
       profile.sortLimit.single,
       profile
@@ -907,9 +924,10 @@ export class NotebookQAService {
   ): { systemPrompt: string; contextSummary: string } {
     const contextSummary = buildContextSummary(referencesMap);
 
-    const { system: systemPrompt } = isSystemCollection
+    const { system: basePrompt } = isSystemCollection
       ? buildDraftPromptGrundsatz('Grüne Dokumente')
       : buildDraftPromptGeneral('Ihre Dokumente');
+    const systemPrompt = withPriorityRule(basePrompt, Object.values(referencesMap));
 
     return { systemPrompt, contextSummary };
   }
@@ -1121,13 +1139,14 @@ export class NotebookQAService {
         const ref = referencesMap[id];
         const text = sourceTextForPrompt(ref);
         const collectionTag = ref.collection_name ? `[${ref.collection_name}] ` : '';
-        return `${id}. ${collectionTag}${sourceDatePart(ref)}${ref.title} — "${text}"`;
+        return `${id}. ${collectionTag}${sourceDatePart(ref)}${sourcePriorityPart(ref)}${ref.title} — "${text}"`;
       })
       .join('\n');
 
-    const { system: systemPrompt } = isSystemCollection
+    const { system: basePrompt } = isSystemCollection
       ? buildDraftPromptGrundsatz('Grüne Dokumente')
       : buildDraftPromptGeneral('Ihre Dokumente');
+    const systemPrompt = withPriorityRule(basePrompt, Object.values(referencesMap));
 
     const validIds = refKeys.join(', ');
     const today = new Date().toLocaleDateString('de-DE', {
@@ -1170,7 +1189,7 @@ export class NotebookQAService {
           ? formatDe(r.published_at, r.date_precision ?? null)
           : formatDe(r.date ?? null);
         const datePart = dateLabel ? `(Datum: ${dateLabel}) ` : '';
-        return `${collectionTag}${datePart}${r.title}: "${text}"`;
+        return `${collectionTag}${datePart}${sourcePriorityPart(r)}${r.title}: "${text}"`;
       })
       .join('\n\n');
 
@@ -1179,7 +1198,7 @@ export class NotebookQAService {
       month: 'long',
       year: 'numeric',
     });
-    const { system: systemPrompt } = buildFastModePrompt();
+    const systemPrompt = withPriorityRule(buildFastModePrompt().system, results.slice(0, 15));
     const userPrompt = `Heutiges Datum: ${today}\n\nFrage: ${question}\n\nKontext:\n${context}`;
 
     return aiText({
