@@ -79,6 +79,12 @@ export interface SettingsCatalogEntry {
    * code answers instead of a judgement call.
    */
   platforms?: readonly SettingsPlatform[];
+  /**
+   * Nur Instanz-Admins sehen die Zeile (experimentelle Funktionen hinter einem
+   * Admin-Gatter). Die Suche blendet sie für alle anderen aus, die Doku führt
+   * sie nicht.
+   */
+  adminOnly?: boolean;
 }
 
 const BOTH: readonly SettingsPlatform[] = ['web', 'mobile'];
@@ -269,9 +275,82 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
   {
     id: 'friends.avatar',
     tab: 'friends',
-    title: 'Dein Friend',
-    description: 'Das Profilbild, das dich in Chats, Projekten und Kommentaren vertritt',
+    title: 'Dein Profilbild',
+    description: 'Wer dich in Chats, Projekten und Kommentaren vertritt',
     platforms: BOTH,
+  },
+  // Grünerator Friends (experimentell, nur Instanz-Admins): die Einstellungen
+  // des Social-Media-Friends. Web-only — die App schaltet nur „Meldet sich von
+  // selbst" in ihrem Friends-Abschnitt.
+  {
+    id: 'friends.social.proaktiv',
+    tab: 'friends',
+    adminOnly: true,
+    title: 'Meldet sich von selbst',
+    description: 'Einmal am Tag nachsehen, ob es einen Anlass zum Posten gibt — sonst schweigt er',
+  },
+  {
+    id: 'friends.social.uhrzeit',
+    tab: 'friends',
+    adminOnly: true,
+    title: 'Uhrzeit',
+    description: 'Frühestens ab dieser Stunde',
+  },
+  {
+    id: 'friends.social.sharepic',
+    tab: 'friends',
+    adminOnly: true,
+    title: 'Sharepic-Entwurf mitschicken',
+    description: 'Der Nachricht liegt gleich ein Sharepic bei, das du im Chat weiterbearbeitest',
+  },
+  {
+    id: 'friends.social.mail',
+    tab: 'friends',
+    adminOnly: true,
+    title: 'Auch per Mail',
+    description: 'Die Nachricht kommt zusätzlich an deine E-Mail-Adresse',
+  },
+  {
+    id: 'friends.social.postet_fuer',
+    tab: 'friends',
+    adminOnly: true,
+    title: 'Wofür postest du?',
+    description: 'Zum Beispiel „Ratsfraktion Hennef“ — landet in Nachricht und Sharepic',
+  },
+  {
+    id: 'friends.social.account',
+    tab: 'friends',
+    adminOnly: true,
+    title: 'Dein Account',
+    description: 'Dein eigener Account-Name, als Hintergrund',
+  },
+  {
+    id: 'friends.social.landesverband',
+    tab: 'friends',
+    adminOnly: true,
+    title: 'Landesverband',
+    description: 'Dessen Posts der Friend neben Bund und Fraktion liest',
+  },
+  {
+    id: 'friends.social.plattformen',
+    tab: 'friends',
+    adminOnly: true,
+    title: 'Plattformen',
+    description: 'Welche Posts der Friend liest',
+  },
+  {
+    id: 'friends.social.jahrestage',
+    tab: 'friends',
+    adminOnly: true,
+    title: 'Jahrestage',
+    description: 'Auch an Posts von heute vor einem Jahr erinnern',
+  },
+  {
+    id: 'friends.social.ton',
+    tab: 'friends',
+    adminOnly: true,
+    title: 'Ton',
+    description: 'Wie der Friend dir schreibt',
   },
   {
     id: 'erinnerungen.gedaechtnis',

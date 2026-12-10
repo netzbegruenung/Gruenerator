@@ -157,6 +157,11 @@ function extractRows() {
     const id = stringProp(el, 'id');
     const title = stringProp(el, 'title');
     if (!id || !title) continue;
+    // Admin-only rows (experimental features) stay out of the public docs.
+    const adminOnly = el.properties.some(
+      (p) => p.name?.text === 'adminOnly' && p.initializer?.kind === ts.SyntaxKind.TrueKeyword
+    );
+    if (adminOnly) continue;
     const entry = { tab: stringProp(el, 'tab') ?? '', title };
     const description = stringProp(el, 'description');
     if (description) entry.description = description;
