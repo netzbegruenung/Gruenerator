@@ -54,11 +54,16 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/** Words of the placeholder itself; replacing them would turn „the user“ into „the the user“. */
+const PLACEHOLDER_WORDS = /^(the|user)$/i;
+
+/** Full name first, then its parts, longest first. */
 function nameParts(person: IssuePerson): string[] {
-  const parts = [...(person.name ?? '').split(/\s+/), person.username ?? ''];
-  return [...new Set(parts.filter((p) => p.length >= MIN_NAME_PART))].sort(
-    (a, b) => b.length - a.length
-  );
+  const full = (person.name ?? '').trim();
+  const parts = [full, ...full.split(/\s+/), person.username ?? ''];
+  return [
+    ...new Set(parts.filter((p) => p.length >= MIN_NAME_PART && !PLACEHOLDER_WORDS.test(p))),
+  ].sort((a, b) => b.length - a.length);
 }
 
 export function scrubIssueText(text: string, person: IssuePerson): string {

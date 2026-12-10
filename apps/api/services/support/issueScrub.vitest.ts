@@ -33,6 +33,13 @@ describe('scrubIssueText', () => {
     expect(scrubIssueText('Die Annahme stimmt', anna)).toBe('Die Annahme stimmt');
   });
 
+  it('does not double the placeholder when a name part is a common word', () => {
+    const dev = { name: 'Development User', username: null, email: null };
+    expect(scrubIssueText('The user reports that Development User sees it.', dev)).toBe(
+      'The user reports that the user sees it.'
+    );
+  });
+
   it('neutralizes github mentions', () => {
     expect(scrubIssueText('cc @octocat', anna)).toBe('cc @<!---->octocat');
   });
