@@ -300,7 +300,10 @@ const config: Config = {
           { from: '/docs/chat/was-kann-ich-fragen', to: '/docs/features/chat/was-kann-ich-fragen' },
           { from: '/docs/chat/ki-modelle', to: '/docs/features/chat/ki-modelle' },
           { from: '/docs/chat/dateien-hinzufuegen', to: '/docs/features/chat/dateien-hinzufuegen' },
-          { from: '/docs/chat/im-projekt-chatten', to: '/docs/features/wissen-projekte/projekte' },
+          {
+            from: '/docs/chat/im-projekt-chatten',
+            to: '/docs/features/wissen-projekte/projekte#im-projekt-chatten',
+          },
           { from: '/docs/features/office', to: '/docs/features/texte-dokumente/office' },
           { from: '/docs/features/dokumente', to: '/docs/features/texte-dokumente/dokumente' },
           { from: '/docs/features/tabellen', to: '/docs/features/texte-dokumente/tabellen' },

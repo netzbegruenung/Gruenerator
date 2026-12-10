@@ -17,76 +17,62 @@ export const TOURS_FOLDER = 'touren';
 // claims drift against the code exactly like doc prose does.
 export const README_FOLDER = 'readme';
 
-// Feature/tutorial docs only — folders that describe the app UI. Content
-// archives (archiv, intern) are intentionally excluded: they have nothing to
-// verify against code.
+// Topic folders in Docusaurus. Overview pages, archives and internal notes
+// have no app workflows to audit.
 export const SCOPE_FOLDERS = [
   'basics',
   'features/chat',
-  'office',
-  'wissen',
-  'grueneratoren',
-  'konto',
-  'integrationen',
-  'experimente',
+  'features/texte-dokumente',
+  'features/bilder-videos',
+  'features/wissen-projekte',
+  'features/einrichten',
+  'guides/texte-dokumente',
+  'guides/bilder-videos',
+  'guides/wissen-projekte',
+  'guides/einrichten',
+  'guides/verbinden',
+  'sonstiges',
 ] as const;
 
+const WEB_NAVIGATION =
+  'apps/web/src/components/layout/Sidebar, apps/web/src/features/workplace, apps/web/src/config/sidebarFavouritesConfig.ts, apps/web/src/config/toolRegistry.ts, apps/web/src/utils/startpage.ts';
+const KNOWLEDGE_AND_PROJECTS = 'apps/web/src/features/notebook, apps/web/src/features/groups';
+const SETTINGS =
+  'apps/web/src/features/wolke, apps/web/src/features/user-defaults, apps/web/src/features/settings';
+
 /**
- * Doc folder → the source dirs its claims are made of.
- *
- * Two jobs, and the second is the load-bearing one:
- *  1. a hint to the audit agent, cutting the search it would otherwise grep for;
- *  2. THE REVERSE MAP for `docs-freshness-pr.yml` — a folder with no entry here
- *     is never reached by the shift-left PR audit, only by the weekly full
- *     scan. Adding a folder to SCOPE_FOLDERS without adding it here therefore
- *     buys half the coverage it looks like it buys; `docsFreshnessAreas.vitest`
- *     asserts the two stay in step.
- *
- * A path listed here must also appear in the `paths:` filter of
- * `docs-freshness-pr.yml`, or the job never starts for a PR that only touches
- * it. GitHub Actions has no YAML anchors, so that list is a second copy.
+ * Doc folder → source paths for audit hints and PR document selection.
+ * Keep these paths covered by the workflow's `paths:` filter.
  */
 export const AREA_HINTS: Record<string, string> = {
-  // "Was kann ich fragen?" is verified against the chat's own registries, so the
-  // backend classifier/router dirs count as source for this folder too.
-  // `services/ai` is here for ki-modelle.md, which names the hosts behind the
-  // three size tiers: that claim lives in neither routes/chat nor the
-  // ChatGraph, it is decided in `providers.ts` / `providerInstances.ts`.
-  'features/chat':
-    'packages/chat, apps/web/src/features/chat, apps/web/src/features/models, apps/api/routes/chat, apps/api/agents/langgraph/ChatGraph, apps/api/services/ai, packages/contracts/src/schemas',
-  // The self-description articles (Nachhaltigkeit, Datenschutz) make provider
-  // and energy claims: which model runs at which host, measured Wh/CO₂ per
-  // request. In SCOPE_FOLDERS from the start, so the weekly scan covered it —
-  // but with no hint the PR audit never did, which is the half that matters:
-  // the claim drifts in the same PR that moves the routing.
+  // The self-description articles also make provider and energy claims.
   basics:
     'apps/api/services/ai, apps/api/services/usage/energyFootprint.ts, apps/api/services/transcription, apps/api/services/voice, packages/core/src/models',
-  grueneratoren: 'apps/web/src/features/agents, apps/web/src/features/agentura, packages/chat',
-  wissen: 'apps/web/src/features/notebook',
-  experimente: 'apps/web/src/features/monitor',
-  // Renamed twice (Gruppen → Spaces → Projekte); the code still says "groups"
-  // throughout, so the hint points at the old names on purpose.
-  konto:
-    'apps/web/src/features/wolke, apps/web/src/features/user-defaults, apps/web/src/features/groups, apps/web/src/features/settings',
-  integrationen: 'apps/web/src/features/connections, apps/api/routes/mcp-server',
-  // The Office articles describe four editors that share one document model, so
-  // the hint spans the feature dirs, their packages and the contracts the
-  // generated manifest reads. Without this entry no Office code change would
-  // ever trigger a docs check.
-  office:
-    'apps/web/src/features/docs, apps/web/src/features/sheets, apps/web/src/features/presentations, apps/web/src/features/boards, packages/sheets, packages/presentations, packages/docs, packages/chat/src/editor-surface, packages/contracts/src/schemas',
-  // Every surface a tour steps through, plus the tour modules themselves — so a
-  // PR touching a toured surface re-audits the tour texts (the anchor EXISTENCE
-  // check is deterministic: scripts/check-tour-anchors.mjs).
+  'features/chat': `${WEB_NAVIGATION}, packages/chat, apps/web/src/features/chat, apps/web/src/features/models, apps/api/routes/chat, apps/api/agents/langgraph/ChatGraph, apps/api/services/ai, packages/contracts/src/schemas`,
+  'features/texte-dokumente': `${WEB_NAVIGATION}, apps/web/src/features/docs, apps/web/src/features/sheets, apps/web/src/features/presentations, apps/web/src/features/boards, apps/web/src/features/explainables, apps/web/src/features/podcasts, apps/web/src/features/sites, packages/sheets, packages/presentations, packages/docs, packages/chat/src/editor-surface, packages/contracts/src/schemas`,
+  'features/bilder-videos':
+    'apps/web/src/features/image-studio, apps/web/src/features/studio, apps/web/src/features/parteitage, packages/canvas-editor',
+  'features/wissen-projekte': `${WEB_NAVIGATION}, ${KNOWLEDGE_AND_PROJECTS}, apps/web/src/features/trash`,
+  'features/einrichten': `${WEB_NAVIGATION}, apps/web/src/features/agents, apps/web/src/features/agentura, apps/web/src/features/marketplace, packages/chat`,
+  'guides/texte-dokumente': `${WEB_NAVIGATION}, packages/chat, apps/web/src/features/chat, apps/web/src/features/docs, apps/web/src/features/vertonen, apps/web/src/features/uebersetzer, packages/docs`,
+  'guides/bilder-videos':
+    'apps/web/src/features/image-studio, apps/web/src/features/studio, apps/web/src/features/videoeditor, apps/web/src/features/subtitler, packages/canvas-editor, packages/chat/src/components/message-parts',
+  'guides/wissen-projekte': `${WEB_NAVIGATION}, ${KNOWLEDGE_AND_PROJECTS}`,
+  'guides/einrichten': `${WEB_NAVIGATION}, ${SETTINGS}, apps/web/src/features/groups, apps/web/src/features/agents, apps/web/src/features/recurring-tasks`,
+  'guides/verbinden': `${SETTINGS}, apps/web/src/features/mcp, apps/api/routes/connections, apps/api/routes/mcp-server`,
+  sonstiges: SETTINGS,
+  // Every surface a tour steps through, plus the tour modules themselves.
   [TOURS_FOLDER]:
     'apps/web/src/features/tours, apps/web/src/features/workplace, apps/web/src/components/layout/Sidebar, apps/web/src/features/docs, apps/web/src/features/sheets, apps/web/src/features/presentations, apps/web/src/features/image-studio, packages/canvas-editor, packages/presentations',
-  // README claims are structural (workspace layout, commands, AI providers, env
-  // vars), so the reverse map triggers on structural files — a bare
-  // "package.json" prefix only matches the root manifest since changed paths are
-  // repo-relative.
+  // README claims are structural (workspace layout, commands, AI providers).
   [README_FOLDER]:
     'pnpm-workspace.yaml, package.json, turbo.json, .env.example, apps/api/services/ai',
 };
+
+export function sourceHintForDoc(docPath: string): string | null {
+  const folder = Object.keys(AREA_HINTS).find((candidate) => docPath.startsWith(`${candidate}/`));
+  return folder ? AREA_HINTS[folder] : null;
+}
 
 /**
  * Reverse of {@link AREA_HINTS}: given the source files a PR changed, which doc
