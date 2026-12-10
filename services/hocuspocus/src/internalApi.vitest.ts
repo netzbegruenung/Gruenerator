@@ -265,6 +265,22 @@ describe('appendBoardCards', () => {
     expect(rows[1]?.cells['field-status']).toBe('status-2');
   });
 
+  it('is idempotent for a caller-chosen id: a retried confirm writes the card once', () => {
+    const doc = boardDoc();
+    appendBoardCards(doc, [{ id: 'row-a', title: 'A' }], 'u');
+    const ids = appendBoardCards(
+      doc,
+      [
+        { id: 'row-a', title: 'A' },
+        { id: 'row-b', title: 'B' },
+      ],
+      'u'
+    );
+    expect(ids).toEqual(['row-a', 'row-b']);
+    const rows = doc.getArray('rows').toJSON() as Array<{ id: string }>;
+    expect(rows.map((r) => r.id)).toEqual(['row-a', 'row-b']);
+  });
+
   it('answers null and writes nothing on a board without fields', () => {
     const doc = new Y.Doc();
     expect(appendBoardCards(doc, [{ title: 'A' }], 'u')).toBeNull();

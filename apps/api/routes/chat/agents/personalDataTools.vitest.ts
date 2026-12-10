@@ -733,6 +733,8 @@ describe('boards_tasks', () => {
     ];
     expect(action.type).toBe('modify_board');
     expect(action.payload.rows).toHaveLength(1);
+    // Die Id steht schon im Vorschlag: ein wiederholtes Bestätigen schreibt die Karte nicht doppelt.
+    expect((action.payload.rows[0] as { id?: string }).id).toMatch(/^row-/);
     expect(updateCard).not.toHaveBeenCalled();
   });
 
