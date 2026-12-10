@@ -87,8 +87,9 @@ export const NOTEBOOK_SOURCE_REFS_MAX = 5;
 /**
  * A single chat message on the wire. Two client formats reach the stream
  * endpoint: the chat UI sends AI-SDK UIMessages (`parts` array), the voice
- * surfaces send plain `{ role, content }` ModelMessages. Both pass through
- * `convertToModelMessages` server-side, so the schema only pins down the
+ * surfaces send plain `{ role, content }` ModelMessages. The server gives
+ * content-only messages a text `parts` array (`contentToUIParts`) before
+ * `convertToModelMessages`, so the schema only pins down the
  * envelope (role + at least one payload field) and lets the part/content
  * internals through untouched (`passthrough`, so Zod doesn't strip the
  * AI-SDK part fields it doesn't know about).
