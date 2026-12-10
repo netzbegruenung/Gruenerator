@@ -1,5 +1,5 @@
 import { canvasFormatIdSchema } from '@gruenerator/contracts';
-import { STUDIO_FORMATS } from '@gruenerator/shared/studio';
+import { DESIGN_FORMAT_OPTIONS, STUDIO_LIBRARY_FILTERS } from '@gruenerator/shared/studio';
 import { type JSX } from 'react';
 import { HiFilter, HiOutlineFilter } from 'react-icons/hi';
 import { LuArrowDownUp, LuRatio } from 'react-icons/lu';
@@ -14,26 +14,13 @@ import type { MediaLibraryFilters, MediaTypeFilter } from '../hooks/useMediaLibr
 import type { SortOrder } from '@gruenerator/shared/media-library';
 
 /** The type filter of „Deine Inhalte". Videos include the Reels. */
-export const STUDIO_FILTERS: { id: MediaTypeFilter; label: string }[] = [
-  { id: 'all', label: 'Alle' },
-  { id: 'design', label: 'Designs' },
-  { id: 'video', label: 'Videos' },
-  { id: 'sharepic', label: 'Sharepics' },
-  { id: 'ki', label: 'KI-Bilder' },
-  { id: 'upload', label: 'Uploads' },
-  { id: 'audio', label: 'Audio' },
-];
+export const STUDIO_FILTERS: { id: MediaTypeFilter; label: string }[] = [...STUDIO_LIBRARY_FILTERS];
 
 const ALL_FORMATS = 'all';
 
-/** The formats a design can be narrowed to: the canvas tiles of the format strip. */
 const FORMAT_OPTIONS: { id: string; label: string }[] = [
   { id: ALL_FORMATS, label: 'Alle Formate' },
-  ...STUDIO_FORMATS.flatMap((format) =>
-    format.target.kind === 'canvas'
-      ? [{ id: format.target.format, label: `${format.title} · ${format.detail}` }]
-      : []
-  ),
+  ...DESIGN_FORMAT_OPTIONS.map((option) => ({ id: option.format, label: option.label })),
 ];
 
 const SORT_OPTIONS: { id: SortOrder; label: string }[] = [
