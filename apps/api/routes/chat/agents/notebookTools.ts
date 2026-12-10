@@ -498,7 +498,10 @@ Wolke-Import, Sichtbarkeit und Teilen werden der Person als Karte zur Bestätigu
         const citations = outcome.result.citations ?? [];
         // Die Stufe je Datei steht am Verknüpfungspunkt; die Antwort ist schon da,
         // ein Lesefehler kostet nur den Vermerk [maßgeblich]/[nachrangig].
-        const links = await deps.helper.getCollectionDocuments(notebookId).catch(() => []);
+        const links = await deps.helper.getCollectionDocuments(notebookId).catch((err: unknown) => {
+          log.warn(`[notebooks] Stufen für ${notebookId} nicht lesbar: ${String(err)}`);
+          return [];
+        });
         const priorityOf = new Map(links.map((d) => [d.document_id, d.priority]));
         const sources = sourceRegistry.register(
           citations.map((c): SearchResult => {
