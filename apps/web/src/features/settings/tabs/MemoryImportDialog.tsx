@@ -254,6 +254,8 @@ export default function MemoryImportDialog({
               aria-label="Quelle"
               value={source}
               onChange={(next) => {
+                // A preview still running would land under the other source.
+                if (busy) return;
                 setSource(next);
                 setError(null);
               }}
@@ -352,7 +354,7 @@ export default function MemoryImportDialog({
               {preview.threadsRead === null
                 ? 'Darin wurde nichts gefunden, was sich als Erinnerung importieren lässt.'
                 : preview.threadsRead === 0
-                  ? 'Es gibt noch keine Chats, aus denen sich etwas lernen lässt.'
+                  ? 'In Deinen letzten Chats gibt es keine selbst getippten Nachrichten, aus denen sich etwas lernen lässt.'
                   : 'In Deinen letzten Chats steht nichts, was sich dauerhaft zu merken lohnt.'}
             </p>
           ) : (

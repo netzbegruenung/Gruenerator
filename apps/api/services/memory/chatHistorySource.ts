@@ -8,7 +8,9 @@
  *    temporary, trashed, friend, doc or shared chats (link, project share,
  *    permissions, public) — project knowledge must not leave its project,
  *    and a shared chat may carry what others typed into it;
- *  - only the messages the person typed, through the same gate as
+ *  - only the messages the person typed (`m.user_id` is the person: a chat
+ *    that was shared and is private again still holds what others wrote),
+ *    through the same gate as
  *    „Von selbst merken" (`reviewableText`): pasted material, attachments
  *    and answers never reach the model.
  *
@@ -70,7 +72,7 @@ export async function fetchRecentTypedMessages(userId: string): Promise<TypedMes
      SELECT m.thread_id, m.content, m.created_at
        FROM chat_messages m
        JOIN recent r ON r.id = m.thread_id
-      WHERE m.role = 'user' AND m.status = 'complete'
+      WHERE m.role = 'user' AND m.user_id = $1 AND m.status = 'complete'
       ORDER BY m.created_at DESC
       LIMIT 3000`,
     [userId]
@@ -100,6 +102,17 @@ export function buildChatHistoryMaterial(rows: readonly TypedMessageRow[]): Chat
   }
   if (blocks.length === 0) return { text: null, threadsRead: 0 };
   return { text: blocks.join(SEPARATOR), threadsRead: perThread.size };
+}
+
+/** The Gedächtnis switch, read from the profile: the session copy may lag by
+ *  minutes, and this path sends chat text to a model. Missing row = off. */
+export async function isMemoryEnabled(userId: string): Promise<boolean> {
+  const rows = (await getPostgresInstance().query(
+    `SELECT memory_enabled FROM profiles WHERE id = $1`,
+    [userId]
+  )) as Array<{ memory_enabled: boolean | null }>;
+  const row = rows[0];
+  return row != null && row.memory_enabled !== false;
 }
 
 export async function collectChatHistory(userId: string): Promise<ChatHistoryMaterial> {

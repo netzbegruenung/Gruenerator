@@ -39,6 +39,8 @@ vi.mock('../../services/memory/index.js', () => ({
   MemoryRejectedError: class extends Error {},
 }));
 vi.mock('../../services/groups/groupQueries.js', () => ({ getGroupForMember }));
+const isMemoryEnabled = vi.hoisted(() => vi.fn());
+vi.mock('../../services/memory/chatHistorySource.js', () => ({ isMemoryEnabled }));
 
 const { memoryContractRouter } = await import('./memoryContractRouter.js');
 
@@ -47,6 +49,7 @@ const req = { user: { id: 'user-1' } } as unknown as Request;
 beforeEach(() => {
   imports.preview.mockReset();
   imports.previewFromChats.mockReset();
+  isMemoryEnabled.mockReset().mockResolvedValue(true);
   imports.importEntries.mockReset();
   memory.list.mockReset();
   memory.create.mockReset();
@@ -189,9 +192,10 @@ describe('memoryContractRouter.importPreviewFromChats', () => {
     expect(memoryChatImportPreviewResponseSchema.parse(res.body)).toEqual(body);
   });
 
-  it('refuses with 403 when the memory is switched off, without reading chats', async () => {
-    const off = { user: { id: 'user-1', memory_enabled: false } } as unknown as Request;
-    const res = await memoryContractRouter.importPreviewFromChats({ req: off, body: {} } as never);
+  it('refuses with 403 when the profile has the memory switched off, without reading chats', async () => {
+    isMemoryEnabled.mockResolvedValue(false);
+    const res = await memoryContractRouter.importPreviewFromChats({ req, body: {} } as never);
+    expect(isMemoryEnabled).toHaveBeenCalledWith('user-1');
     expect(res.status).toBe(403);
     expect((res.body as { message: string }).message).toContain('Gedächtnis ist ausgeschaltet');
     expect(imports.previewFromChats).not.toHaveBeenCalled();
