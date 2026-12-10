@@ -13,6 +13,7 @@
  * „fasse das pdf zusammen", und der Planer beantwortete sie aus `media` und
  * `find_content` — mit einem fremden Konto-Dokument.
  */
+import { searchScopedDocuments } from '../../../../agents/langgraph/ChatGraph/nodes/agentNotebookScope.js';
 import {
   executeMultiDocFanout,
   type MultiDocFanoutResult,
@@ -231,6 +232,22 @@ export async function retrieveAttachedDocuments(
     }
   );
   const flat = Object.values(fanout.perSourceResults).flat();
+  // Ein eigenes Notebook hat keine Sammlung, der Fan-out findet darin nichts.
+  // Gesucht wird es über seine aufgelösten Dateien, wie im Einzelpfad.
+  const notebookDocIds = state.notebookDocumentIds ?? [];
+  if (
+    notebookDocIds.length > 0 &&
+    sources.some((s) => s.kind === 'notebook' && !s.collectionIds?.length)
+  ) {
+    flat.push(
+      ...(await searchScopedDocuments({
+        query,
+        userId: state.agentConfig.userId ?? undefined,
+        documentIds: notebookDocIds,
+        documentNotebookIds: state.documentNotebookIds,
+      }))
+    );
+  }
   flat.sort((a, b) => (b.relevance || 0) - (a.relevance || 0));
   return withDocumentLengths(
     await withSourcePriorities(flat, state),
