@@ -32,3 +32,5 @@ export function isRenderPageResult(value: unknown): value is RenderPageResult {
 
 /** Header the API's auth middleware reads (`CANVAS_RENDER_ASSET_HEADER`). */
 export const ASSET_TOKEN_HEADER = 'x-canvas-render-asset-token';
+/** Header with the service token; lets the API skip the origin check (`CANVAS_RENDER_SERVICE_HEADER`). */
+export const SERVICE_TOKEN_HEADER = 'x-canvas-render-service-token';

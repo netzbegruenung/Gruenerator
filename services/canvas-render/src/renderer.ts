@@ -7,14 +7,21 @@
  * diagnosing in place) and every `recycleEvery` jobs, so memory a long run
  * leaks inside the page does not pile up.
  */
-import { chromium, type Browser, type Page } from 'playwright-core';
+import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core';
 
-import { type RenderPageResult, ASSET_TOKEN_HEADER, isRenderPageResult } from './request.js';
+import {
+  type RenderPageResult,
+  ASSET_TOKEN_HEADER,
+  SERVICE_TOKEN_HEADER,
+  isRenderPageResult,
+} from './request.js';
 import { decideRequest, type RequestPolicy } from './requestPolicy.js';
 
 export interface RendererOptions {
   /** The web app, e.g. `https://gruenerator.eu`; the page is `<webUrl>/render-host`. */
   webUrl: string;
+  /** `CANVAS_RENDER_TOKEN`; goes on the page's own API requests (origin check, see the API's `server.ts`). */
+  serviceToken: string;
   imageHosts: readonly string[];
   executablePath: string | null;
   jobTimeoutMs: number;
@@ -56,12 +63,22 @@ export class Renderer {
       ...(this.options.executablePath ? { executablePath: this.options.executablePath } : {}),
       args: ['--disable-dev-shm-usage'],
     });
+    // A crashed browser does not come back by reopening a page; the container's
+    // restart policy brings up a fresh one. `stop()` clears `#browser` first.
+    const browser = this.#browser;
+    browser.on('disconnected', () => {
+      if (this.#browser !== browser) return;
+      console.error('[canvas-render] browser disconnected, exiting');
+      process.exit(1);
+    });
     await this.#ensurePage();
   }
 
   async stop(): Promise<void> {
     this.#ready = false;
-    await this.#browser?.close().catch(() => undefined);
+    const browser = this.#browser;
+    this.#browser = null;
+    await browser?.close().catch(() => undefined);
   }
 
   render(job: Record<string, unknown>, assetToken: string): Promise<RenderPageResult> {
@@ -84,8 +101,26 @@ export class Renderer {
     this.#ready = false;
     await this.#page?.close().catch(() => undefined);
     if (!this.#browser) throw new Error('browser not started');
-    // A fresh context per page: no cookies, cache or storage carry over.
-    const context = await this.#browser.newContext({ viewport: { width: 1400, height: 1700 } });
+    // A fresh context per page: no cookies, cache or storage carry over; no
+    // service worker can answer requests past the route filter below.
+    const context = await this.#browser.newContext({
+      viewport: { width: 1400, height: 1700 },
+      serviceWorkers: 'block',
+    });
+    let page: Page;
+    try {
+      page = await this.#preparePage(context);
+    } catch (err) {
+      // Otherwise every failed start leaves a context behind in the browser.
+      await context.close().catch(() => undefined);
+      throw err;
+    }
+    this.#page = page;
+    this.#jobsOnPage = 0;
+    this.#ready = true;
+  }
+
+  async #preparePage(context: BrowserContext): Promise<Page> {
     const page = await context.newPage();
     page.on('close', () => void context.close().catch(() => undefined));
     page.on('pageerror', (err) => console.error('[canvas-render] page error:', err.message));
@@ -110,10 +145,13 @@ export class Renderer {
         await route.abort('blockedbyclient');
         return;
       }
-      if (decision.withAssetToken && this.#assetToken) {
-        await route.continue({
-          headers: { ...request.headers(), [ASSET_TOKEN_HEADER]: this.#assetToken },
-        });
+      if (decision.ownApi) {
+        const headers: Record<string, string> = {
+          ...request.headers(),
+          [SERVICE_TOKEN_HEADER]: this.options.serviceToken,
+        };
+        if (this.#assetToken) headers[ASSET_TOKEN_HEADER] = this.#assetToken;
+        await route.continue({ headers });
         return;
       }
       await route.continue();
@@ -128,9 +166,7 @@ export class Renderer {
     });
     // Rejects with the faces that failed: better no renderer than wrong fonts.
     await page.evaluate(() => (window as RenderHostWindow).__renderHost?.ready);
-    this.#page = page;
-    this.#jobsOnPage = 0;
-    this.#ready = true;
+    return page;
   }
 
   async #run(job: Record<string, unknown>, assetToken: string): Promise<RenderPageResult> {

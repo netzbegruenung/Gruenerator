@@ -26,6 +26,7 @@ const MAX_BODY_BYTES = 5 * 1024 * 1024;
 
 const renderer = new Renderer({
   webUrl,
+  serviceToken: token,
   imageHosts: (process.env.CANVAS_RENDER_IMAGE_HOSTS ?? 'images.unsplash.com')
     .split(',')
     .map((h) => h.trim())

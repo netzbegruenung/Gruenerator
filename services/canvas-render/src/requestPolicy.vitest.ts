@@ -11,15 +11,15 @@ describe('decideRequest', () => {
   it('gives the asset token only to the instance API', () => {
     expect(decideRequest('https://gruenerator.eu/api/share/abc/preview', policy)).toEqual({
       action: 'continue',
-      withAssetToken: true,
+      ownApi: true,
     });
     expect(decideRequest('https://gruenerator.eu/assets/index.js', policy)).toEqual({
       action: 'continue',
-      withAssetToken: false,
+      ownApi: false,
     });
     expect(decideRequest('https://images.unsplash.com/photo-1', policy)).toEqual({
       action: 'continue',
-      withAssetToken: false,
+      ownApi: false,
     });
   });
 

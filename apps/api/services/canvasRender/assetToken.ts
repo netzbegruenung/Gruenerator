@@ -90,3 +90,23 @@ export function verifyRenderAssetToken(token: string, now = Date.now()): string 
   if (expiresAt - now > RENDER_ASSET_TOKEN_TTL_MS + SKEW_MS) return null;
   return userId;
 }
+
+/**
+ * Kommt eine Asset-Leseanfrage vom Render-Dienst? Dann überspringt sie die
+ * CORS-Prüfung (`server.ts`): die Render-Seite läuft im Compose-Netz unter
+ * `http://nginx`, und schon ihre Schriften laden beim Start, bevor es einen
+ * Auftrag und damit ein Asset-Token gibt. Das Dienst-Token trägt keine Person —
+ * wer welches Bild sehen darf, entscheidet weiter allein das Asset-Token.
+ */
+export function isRenderServiceAssetRequest(
+  method: string,
+  originalUrl: string,
+  header: string | string[] | undefined
+): boolean {
+  const expected = env.CANVAS_RENDER_TOKEN;
+  if (!expected || typeof header !== 'string') return false;
+  const a = Buffer.from(header);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return false;
+  return isRenderAssetRequest(method, originalUrl.split('?')[0] ?? originalUrl);
+}

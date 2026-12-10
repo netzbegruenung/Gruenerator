@@ -52,3 +52,11 @@ export type CanvasRenderRequest = z.infer<typeof canvasRenderRequestSchema>;
 
 /** Header the service sets on the page's API requests; read by the API's auth middleware. */
 export const CANVAS_RENDER_ASSET_HEADER = 'x-canvas-render-asset-token';
+
+/**
+ * Header with the service token (`CANVAS_RENDER_TOKEN`) on every API request of
+ * the render page, from its first font load on. It carries no person; the API
+ * only lets it skip the origin check on asset reads, because the page's origin
+ * inside the compose network (`http://nginx`) is on no CORS allowlist.
+ */
+export const CANVAS_RENDER_SERVICE_HEADER = 'x-canvas-render-service-token';
