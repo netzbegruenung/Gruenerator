@@ -62,6 +62,7 @@ import {
   matchAssignee,
 } from '../../../services/boards/cardAssignees.js';
 import { recordAssignment } from '../../../services/boards/cardAssignmentNotifications.js';
+import { CANVAS_SUBTYPE } from '../../../services/canvas/canvasRepository.js';
 import {
   trashCollaborativeDocument,
   type QueryRunner,
@@ -74,6 +75,7 @@ import { getSubtitlerProjectService } from '../../../services/subtitler/ProjectS
 import { getReelTranscript, reelUrl, searchReels } from '../../../services/subtitler/reelSearch.js';
 import { toUserFacingMessage } from '../../../utils/errors/index.js';
 import { formatShortGermanDate } from '../../../utils/stringUtils.js';
+import { OFFICE_SUBTYPES } from '../../docs/constants.js';
 import {
   listUserDocuments,
   officeKindLabel,
@@ -377,7 +379,14 @@ DATUM: "geaendert" ist das Datum der letzten Änderung. Tragen mehrere Treffer d
         // nicht in ein Projekt teilen; sie kommen nur mit `scope: 'all'`.
         const groupId = scope === 'all' ? null : (state.project?.id ?? null);
         const [hits, reelHits] = await Promise.all([
-          searchOfficeContent(userId, q, { limit, groupId }),
+          // Canvas dazu: Präsentationen aus dem Chat sind Canvas-Zeilen ohne
+          // `content`, sie treffen also nur über den Titel — ohne den Subtyp
+          // fand die Suche sie gar nicht, während "recent" sie zeigte.
+          searchOfficeContent(userId, q, {
+            limit,
+            groupId,
+            subtypes: [...OFFICE_SUBTYPES, CANVAS_SUBTYPE],
+          }),
           groupId ? Promise.resolve([]) : searchReels(userId, q, Math.min(limit, 5)),
         ]);
         const scopeNote = groupId

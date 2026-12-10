@@ -24,12 +24,17 @@ export function officeKindLabel(subtype: string | null): string {
   if (subtype === 'boards') return 'Board';
   if (subtype === 'presentations') return 'Präsentation';
   if (subtype === 'sheets' || subtype === 'tabelle') return 'Tabelle';
+  // Ein Canvas ist ein Foliensatz aus dem Chat oder ein Sharepic; die Zeile
+  // allein sagt nicht, welches (das steht in `canvas_documents.format`).
+  if (subtype === 'canvas') return 'Präsentation oder Design';
   return 'Dokument';
 }
 
-/** Boards live at /boards/<id>; docs/sheets/presentations at /office/<id>. */
+/** Boards live at /boards/<id>, canvases at /studio/canvas/<id>; docs/sheets/presentations at /office/<id>. */
 export function officeUrl(subtype: string | null, id: string): string {
-  return subtype === 'boards' ? `/boards/${id}` : `/office/${id}`;
+  if (subtype === 'boards') return `/boards/${id}`;
+  if (subtype === 'canvas') return `/studio/canvas/${id}`;
+  return `/office/${id}`;
 }
 
 const OFFICE_SNIPPET_CHARS = 200;

@@ -21,6 +21,7 @@ describe('officeUrl', () => {
     expect(officeUrl('boards', 'abc')).toBe('/boards/abc');
     expect(officeUrl('sheets', 'abc')).toBe('/office/abc');
     expect(officeUrl(null, 'abc')).toBe('/office/abc');
+    expect(officeUrl('canvas', 'abc')).toBe('/studio/canvas/abc');
   });
 });
 
