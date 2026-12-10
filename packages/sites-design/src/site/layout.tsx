@@ -78,7 +78,7 @@ export function AccentBar({ center = false }: { center?: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className={`site:mb-5 site:block site:h-1.5 site:w-16 site:bg-accent ${center ? 'site:mx-auto' : ''}`}
+      className={`site:mt-4 site:block site:h-1.5 site:w-16 site:bg-accent ${center ? 'site:mx-auto' : ''}`}
     />
   );
 }
@@ -98,7 +98,6 @@ export function SectionHeading({
 }) {
   return (
     <>
-      <AccentBar center={center} />
       <h2
         id={id}
         data-field={field}
@@ -106,6 +105,7 @@ export function SectionHeading({
       >
         {children}
       </h2>
+      <AccentBar center={center} />
     </>
   );
 }
