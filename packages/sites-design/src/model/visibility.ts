@@ -16,6 +16,7 @@ export const SECTION_ANCHORS: Record<SiteBlockType, string> = {
   text: 'text',
   quote: 'zitat',
   callout: 'aufruf',
+  highlights: 'kernpunkte',
   heroImage: 'botschaft',
   themes: 'themen',
   actions: 'mitmachen',
@@ -43,6 +44,7 @@ export function isBlockEmpty(block: SiteBlock, snapshot: PublishedSiteSnapshot):
       return block.imageUrl === '' && block.title.trim() === '';
     case 'themes':
     case 'actions':
+    case 'highlights':
       return block.items.length === 0;
     case 'socialFeed':
       return !block.instagramUsername;

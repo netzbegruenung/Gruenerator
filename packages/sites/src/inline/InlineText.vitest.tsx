@@ -1,6 +1,7 @@
 import {
   SITE_ABOUT_MAX_LENGTH,
   SITE_ACTION_TEXT_MAX,
+  SITE_CARD_TEXT_MAX,
   SITE_LEAD_MAX,
   SITE_PERSON_NAME_MAX,
   SITE_QUOTE_MAX,
@@ -155,6 +156,18 @@ describe('field bindings', () => {
       maxLength: SITE_ACTION_TEXT_MAX,
     });
     expect(textBinding('blocks.b1.buttonUrl', 'callout')).toBeNull();
+  });
+
+  it('binds the highlights: block title and both texts of a card', () => {
+    expect(textBinding('blocks.b1.title', 'highlights')).toMatchObject({
+      maxLength: SITE_SECTION_TITLE_MAX,
+    });
+    expect(textBinding('blocks.b1.items.i1.title', 'highlights')).toMatchObject({
+      maxLength: SITE_SECTION_TITLE_MAX,
+    });
+    expect(textBinding('blocks.b1.items.i1.text', 'highlights')).toMatchObject({
+      maxLength: SITE_CARD_TEXT_MAX,
+    });
   });
 
   it('takes the rich-text limit from the block type', () => {

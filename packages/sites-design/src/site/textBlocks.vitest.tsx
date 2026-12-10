@@ -39,6 +39,11 @@ const TYPES: [type: SiteBlock['type'], anchor: string, fields: string[]][] = [
   ['text', 'text', ['blocks.tx.title', 'blocks.tx.lead', 'blocks.tx.content']],
   ['quote', 'zitat', ['blocks.qu.text', 'blocks.qu.author', 'blocks.qu.role']],
   ['callout', 'aufruf', ['blocks.ca.title', 'blocks.ca.text', 'blocks.ca.buttonLabel']],
+  [
+    'highlights',
+    'kernpunkte',
+    ['blocks.hl.title', 'blocks.hl.items.h1.title', 'blocks.hl.items.h1.text'],
+  ],
 ];
 
 describe.each(TYPES)('%s block', (type, anchor, fields) => {

@@ -71,6 +71,24 @@ const SAMPLES: { [K in SampleBlockType]: SiteBlockOf<K> } = {
     buttonLabel: 'Zum Newsletter',
     buttonUrl: '#kontakt',
   },
+  highlights: {
+    id: 'beispiel',
+    type: 'highlights',
+    title: 'Wofür ich stehe',
+    items: [
+      {
+        id: 'beispiel-1',
+        title: 'Sicher mit dem Rad',
+        text: 'Durchgehende Radwege zu jeder Schule.',
+      },
+      {
+        id: 'beispiel-2',
+        title: 'Bezahlbar wohnen',
+        text: 'Mehr Genossenschaften, weniger Leerstand.',
+      },
+      { id: 'beispiel-3', title: 'Kühle Plätze', text: 'Bäume und Trinkbrunnen in jedem Viertel.' },
+    ],
+  },
   heroImage: {
     id: 'beispiel',
     type: 'heroImage',

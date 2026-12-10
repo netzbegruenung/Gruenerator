@@ -213,6 +213,24 @@ export function textBlocksSnapshot(
           buttonLabel: 'Zum Newsletter',
           buttonUrl: '#kontakt',
         },
+        {
+          id: 'hl',
+          type: 'highlights',
+          title: 'Wofür ich stehe',
+          items: [
+            {
+              id: 'h1',
+              title: 'Sicher mit dem Rad',
+              text: 'Durchgehende Radwege zu jeder Schule.',
+            },
+            {
+              id: 'h2',
+              title: 'Bezahlbar wohnen',
+              text: 'Mehr Genossenschaften, weniger Leerstand.',
+            },
+            { id: 'h3', title: 'Kühle Plätze', text: 'Bäume und Trinkbrunnen in jedem Viertel.' },
+          ],
+        },
         { id: 'contact', type: 'contact', title: 'Kontakt', backgroundImageUrl: '' },
       ],
     },
@@ -226,5 +244,6 @@ export function emptyTextBlocks(): SiteBlock[] {
     { id: 'tx', type: 'text', title: '', lead: '', content: doc() },
     { id: 'qu', type: 'quote', text: '', author: '', role: '' },
     { id: 'ca', type: 'callout', title: '', text: '', buttonLabel: '', buttonUrl: '' },
+    { id: 'hl', type: 'highlights', title: 'Wofür ich stehe', items: [] },
   ] as SiteBlock[];
 }

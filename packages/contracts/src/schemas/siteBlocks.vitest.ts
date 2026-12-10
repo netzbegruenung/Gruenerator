@@ -29,6 +29,7 @@ describe('site block registry', () => {
       'quote',
       'heroImage',
       'themes',
+      'highlights',
       'actions',
       'callout',
       'socialFeed',

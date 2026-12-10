@@ -55,6 +55,19 @@ const CASES: { block: SiteBlock; broken: Record<string, unknown> }[] = [
     },
     broken: { buttonUrl: 'javascript:alert(1)' },
   },
+  {
+    block: {
+      id: 'hl',
+      type: 'highlights',
+      title: 'Wofür ich stehe',
+      items: [
+        { id: 'h1', title: 'Sicher mit dem Rad', text: 'Durchgehende Radwege zu jeder Schule.' },
+        { id: 'h2', title: 'Bezahlbar wohnen', text: 'Mehr Genossenschaften, weniger Leerstand.' },
+        { id: 'h3', title: 'Kühle Plätze', text: 'Bäume und Trinkbrunnen in jedem Viertel.' },
+      ],
+    },
+    broken: { title: long(120) },
+  },
 ];
 
 const source = (block: SiteBlock): SiteSnapshotSource => ({
