@@ -290,6 +290,22 @@ function slicePath(
   );
 }
 
+/** Smallest pie that still leaves room for the outside slice labels. */
+const MIN_LABELLED_RADIUS = 30;
+const LABEL_ROOM = 70;
+
+/**
+ * Radius of the pie and whether the outside labels fit. On a narrow card the labels
+ * are dropped instead of shrinking the pie to nothing; the legend still names every slice.
+ */
+export function pieGeometry(width: number): { outerR: number; withLabels: boolean } {
+  const maxR = CHART_HEIGHT / 2 - 24;
+  const labelledR = width / 2 - LABEL_ROOM;
+  if (labelledR >= MIN_LABELLED_RADIUS)
+    return { outerR: Math.min(labelledR, maxR), withLabels: true };
+  return { outerR: Math.max(1, Math.min(width / 2 - 4, maxR)), withLabels: false };
+}
+
 function PiePlot({ chart, width, theme }: Omit<PlotProps, 'chartId'>) {
   const valueKey = chart.yKeys[0];
   const values = chart.data.map((row) => Math.max(0, toNumber(row[valueKey])));
@@ -298,8 +314,7 @@ function PiePlot({ chart, width, theme }: Omit<PlotProps, 'chartId'>) {
 
   const cx = width / 2;
   const cy = CHART_HEIGHT / 2;
-  // Room around the pie for the slice labels.
-  const outerR = Math.min(width / 2 - 70, CHART_HEIGHT / 2 - 24);
+  const { outerR, withLabels } = pieGeometry(width);
   const innerR = chart.type === 'donut' ? outerR * 0.55 : 0;
 
   // Cumulative slice angles, precomputed (no render-time mutation). The sweep
@@ -325,7 +340,7 @@ function PiePlot({ chart, width, theme }: Omit<PlotProps, 'chartId'>) {
         )
       )}
       {slices.map((slice, index) => {
-        if (slice.end - slice.start <= 0) return null;
+        if (!withLabels || slice.end - slice.start <= 0) return null;
         const mid = (slice.start + slice.end) / 2;
         const edge = { x: cx + outerR * Math.sin(mid), y: cy - outerR * Math.cos(mid) };
         const out = {
