@@ -15,13 +15,7 @@ import { Field, SectionHeading } from '../common/Field';
 import { FocalPointPicker } from '../common/FocalPointPicker';
 import { ImageUpload } from '../common/ImageUpload';
 import { ItemControls } from '../common/ItemControls';
-
-const LINK_SUGGESTIONS = [
-  { label: 'Spenden', link: '#spenden' },
-  { label: 'Newsletter', link: '#newsletter' },
-  { label: 'Mitglied werden', link: 'https://gruene.de/mitglied-werden' },
-  { label: 'Kontakt', link: '#kontakt' },
-];
+import { LINK_SUGGESTIONS } from '../common/linkSuggestions';
 
 interface ActionTileEditorProps {
   blockId: string;
@@ -165,6 +159,7 @@ export function ActionsSectionEditor({ blockId }: { blockId: string }) {
       </div>
 
       <AddItemButton
+        max={SITE_ACTIONS_MAX}
         label="Aktion"
         disabled={ids.length >= SITE_ACTIONS_MAX}
         onAdd={() => addItem(blockId)}

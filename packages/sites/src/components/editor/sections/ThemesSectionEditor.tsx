@@ -146,6 +146,7 @@ export function ThemesSectionEditor({ blockId }: { blockId: string }) {
       </div>
 
       <AddItemButton
+        max={SITE_THEMES_MAX}
         label="Thema"
         disabled={ids.length >= SITE_THEMES_MAX}
         onAdd={() => addItem(blockId)}

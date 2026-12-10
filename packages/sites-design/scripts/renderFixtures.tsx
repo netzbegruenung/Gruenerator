@@ -5,7 +5,12 @@ import { type PublishedSiteSnapshot, type SupportedLocale } from '@gruenerator/c
 import { SITE_BUNDLED_FONT_FILES, type SiteFontFile } from '../src/model/fonts.js';
 import { type SiteDocumentKind } from '../src/model/meta.js';
 import { renderSitePage } from '../src/server.js';
-import { fullSnapshot, maxSnapshot, minimalSnapshot } from '../src/testing/fixtures.js';
+import {
+  fullSnapshot,
+  maxSnapshot,
+  minimalSnapshot,
+  textBlocksSnapshot,
+} from '../src/testing/fixtures.js';
 
 const OUT = new URL('../dist/fixtures/', import.meta.url);
 const IMAGE = process.env['SITE_FIXTURE_IMAGE'] ?? '';
@@ -67,6 +72,12 @@ for (const variant of ['dunkel', 'hell', 'leuchtend'] as const)
       page({ ...minimalSnapshot(locale), variant }, 'home'),
     ]);
   }
+for (const variant of ['dunkel', 'hell', 'leuchtend'] as const)
+  for (const locale of ['de-DE', 'de-AT'] as const)
+    files.push([
+      `textbloecke-${variant}-${locale}.html`,
+      page(textBlocksSnapshot({ variant, locale }), 'home'),
+    ]);
 files.push(['impressum-de-DE.html', page(fullSnapshot(), 'impressum')]);
 files.push(['datenschutz-de-AT.html', page(fullSnapshot({ locale: 'de-AT' }), 'datenschutz')]);
 
