@@ -755,20 +755,20 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
     const recurringTool = makeRecurringTasksTool(ctx);
     registerAiTool(server, 'recurring_tasks', recurringTool, {
       title: 'Wiederkehrende Aufgaben lesen',
-      description: `Die wiederkehrenden Aufgaben der Person (ein Grünerator-Agent läuft von selbst im Takt) auflisten (list — die id steht im ref) oder Details samt letzten Läufen ansehen (get).`,
+      description: `Die wiederkehrenden Aufgaben der Person (ein Grünerator-Agent läuft von selbst im Takt) auflisten (list — die taskId steht im ref) oder Details samt letzten Läufen ansehen (get mit taskId).`,
       actions: ['list', 'get'],
       readOnly: true,
     });
     if (contentWrite) {
       registerAiTool(server, 'recurring_tasks_write', recurringTool, {
         title: 'Wiederkehrende Aufgabe einrichten oder ändern',
-        description: `Wiederkehrende Aufgaben der Person einrichten und steuern: einrichten (create mit title, instruction, recurrence {frequency, hour, minute, byweekday?, bymonthday?}; optional delivery, agentIdentifier, emailNotify, timezone), ändern (update), pausieren (pause), fortsetzen (resume), einmal sofort laufen lassen (run_now). create arbeitet zweistufig: ohne confirm=true kommt nur eine Rückfrage zurück. Die id stammt aus recurring_tasks action="list".`,
+        description: `Wiederkehrende Aufgaben der Person einrichten und steuern: einrichten (create mit title, instruction, recurrence {frequency, hour, minute, byweekday?, bymonthday?}; optional delivery, agentIdentifier, emailNotify, timezone), ändern (update), pausieren (pause), fortsetzen (resume), einmal sofort laufen lassen (run_now). create arbeitet zweistufig: ohne confirm=true kommt nur eine Rückfrage zurück. Die taskId stammt aus recurring_tasks action="list" (Feld ref).`,
         actions: ['create', 'update', 'pause', 'resume', 'run_now'],
         overrides: { create: (args) => createRecurringTaskMcp(userId, args) },
       });
       registerAiTool(server, 'recurring_tasks_delete', recurringTool, {
         title: 'Wiederkehrende Aufgabe löschen',
-        description: `Eine wiederkehrende Aufgabe der Person löschen (delete). Zweistufig: ohne confirm=true kommt nur eine Rückfrage zurück. Die id stammt aus recurring_tasks action="list".`,
+        description: `Eine wiederkehrende Aufgabe der Person löschen (delete). Zweistufig: ohne confirm=true kommt nur eine Rückfrage zurück. Die taskId stammt aus recurring_tasks action="list" (Feld ref).`,
         actions: ['delete'],
       });
     }
