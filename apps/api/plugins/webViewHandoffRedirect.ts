@@ -48,6 +48,9 @@ export const EMBEDDABLE_PATH_PREFIXES: readonly string[] = [
   // Simple Reel ("Nur untertiteln" on a Parteitag speech, `?parteitagRede=`).
   // Whole path: the page takes no id.
   '/studio/video',
+  // Copies a print Vorlage into a new canvas, then moves on to
+  // `/studio/canvas/:id` client-side.
+  '/studio/druck/',
   '/texte/',
   // A Grünerator-Vorlage opened from the Marktplatz (`marketplaceOpenTarget`).
   '/vorlagen/v/',
