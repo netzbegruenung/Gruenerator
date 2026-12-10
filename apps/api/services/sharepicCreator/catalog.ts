@@ -125,6 +125,13 @@ export function hasStockPhoto(filename: string): boolean {
   return loadPhotos().some((photo) => photo.filename === filename);
 }
 
+/** The file behind one of our stock photos; null for anything not in the catalogue. */
+export function stockPhotoFile(filename: string): string | null {
+  return hasStockPhoto(filename)
+    ? path.join(__dirname, '../../public/sharepic_example_bg', filename)
+    : null;
+}
+
 /** A photo a draft may show: one of ours, or a live Unsplash hit (`live`). */
 export interface FoundPhoto {
   filename: string;

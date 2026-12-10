@@ -175,7 +175,7 @@
 .status-label {
   font-size: 0.6875rem;
   /* Gilt in beiden Modi — die Rampenstufe erreichte hell nur 2,89:1. */
-  color: var(--grey-text-weak-val, #767676);
+  color: var(--grey-text-weak-val, #6b6b6b);
   white-space: nowrap;
   user-select: none;
 }

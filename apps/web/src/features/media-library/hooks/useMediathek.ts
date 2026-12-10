@@ -153,13 +153,24 @@ export function useMediathek(filters: {
     [refresh]
   );
 
+  /** A new title for any entry; true when that worked. */
   const rename = useCallback(
-    async (id: string, title: string): Promise<boolean> => {
-      const res = await getContractsClient().canvas.update({ params: { id }, body: { title } });
+    async (entry: MediathekEntry, title: string): Promise<boolean> => {
+      if (entry.kind === 'media') return update(entry.id, { title });
+      const client = getContractsClient();
+      const res =
+        entry.kind === 'canvas'
+          ? await client.canvas.update({ params: { id: entry.id }, body: { title } })
+          : entry.kind === 'videoProject'
+            ? await client.videoProjects.update({ params: { id: entry.id }, body: { title } })
+            : await client.subtitler.updateProject({
+                params: { projectId: entry.id },
+                body: { title },
+              });
       if (res.status === 200) refresh();
       return res.status === 200;
     },
-    [refresh]
+    [refresh, update]
   );
 
   const lastPage = query.data?.pages.at(-1);

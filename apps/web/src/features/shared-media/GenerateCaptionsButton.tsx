@@ -5,6 +5,15 @@ import { useNavigate } from 'react-router-dom';
 import apiClient from '../../components/utils/apiClient';
 import { type VideoStartState } from '../video/videoStartState';
 
+/** A shared video as the `File` the subtitle flow starts from. */
+export async function videoFileFromShare(shareToken: string, title?: string | null): Promise<File> {
+  const response = await apiClient.get<Blob>(`/share/${shareToken}/download`, {
+    responseType: 'blob',
+  });
+  const name = `${(title || 'video').replace(/[^a-zA-Z0-9_.-]/g, '_')}.mp4`;
+  return new File([response.data as BlobPart], name, { type: 'video/mp4' });
+}
+
 interface GenerateCaptionsButtonProps {
   shareToken: string;
   /** Used for the file name handed to the subtitle tool. */
@@ -27,12 +36,9 @@ export function GenerateCaptionsButton({ shareToken, title }: GenerateCaptionsBu
     setError(null);
     setLoading(true);
     try {
-      const response = await apiClient.get<Blob>(`/share/${shareToken}/download`, {
-        responseType: 'blob',
-      });
-      const name = `${(title || 'video').replace(/[^a-zA-Z0-9_.-]/g, '_')}.mp4`;
-      const file = new File([response.data as BlobPart], name, { type: 'video/mp4' });
-      const state: VideoStartState = { videoStartFiles: [file] };
+      const state: VideoStartState = {
+        videoStartFiles: [await videoFileFromShare(shareToken, title)],
+      };
       void navigate('/studio/video', { state });
     } catch {
       const message = 'Das Video konnte nicht geladen werden. Bitte versuche es erneut.';

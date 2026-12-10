@@ -108,7 +108,7 @@ const design: CanvasDesignService = {
  * of no deck keep the editor's generic scaling; null when nothing was
  * composed.
  */
-async function recomposeInSize(
+export async function recomposeInSize(
   pages: readonly DesignPage[],
   formatId: string
 ): Promise<DesignPage[] | null> {
@@ -134,7 +134,7 @@ async function recomposeInSize(
 }
 
 /** „Kopieren & Größe ändern": the pages (already laid out for `formatId`) stored as a new canvas. */
-async function createCopyInSize(
+export async function createCopyInSize(
   pages: readonly DesignPage[],
   formatId: string,
   title: string
