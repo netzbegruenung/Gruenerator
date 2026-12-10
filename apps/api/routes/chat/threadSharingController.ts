@@ -66,7 +66,7 @@ router.post(
       if (!userId) return res.status(401).json({ error: 'Unauthorized' });
 
       const thread = await db.query(
-        'SELECT user_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+        'SELECT user_id, is_temporary, friend_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
         [id]
       );
       if ((thread as unknown[]).length === 0)
@@ -79,6 +79,12 @@ router.post(
         return res
           .status(403)
           .json({ error: 'Ein temporärer Chat kann nicht geteilt oder kopiert werden.' });
+      }
+      // A friend thread (one per person, the friend posts into it) neither.
+      if ((thread as Array<{ friend_id?: string | null }>)[0]?.friend_id != null) {
+        return res
+          .status(403)
+          .json({ error: 'Ein Friend-Chat kann nicht geteilt oder kopiert werden.' });
       }
 
       // Old app path: shares with write access, as it always did.
