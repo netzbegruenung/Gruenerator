@@ -145,7 +145,7 @@ function sendThumbFile(
     'Cache-Control',
     versioned ? 'private, max-age=31536000, immutable' : 'private, no-cache'
   );
-  res.type('image/webp').sendFile(file);
+  res.type('image/webp').sendFile(path.basename(file), { root: path.dirname(file) });
 }
 
 const ASSET_TYPES: Record<string, string> = {
@@ -168,7 +168,8 @@ function sendAsset(req: Request, res: Response): void {
   res.setHeader('Cache-Control', 'private, max-age=604800');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.type(ASSET_TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream');
-  res.sendFile(file);
+  // `root`, like the brand fonts: the intern checkout sits under a dot directory in development.
+  res.sendFile(path.basename(file), { root: path.dirname(file) });
 }
 
 /** Mount after `requireAuth` on `/api/sharepic-vorlagen`. */
