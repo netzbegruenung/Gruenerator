@@ -14,6 +14,7 @@ import {
 import { Sentry } from '../../lib/sentry.js';
 import { lookupUmfragen } from '../../services/monitor/UmfragenService.js';
 import { runNotebookSearch } from '../../services/notebook/notebookToolSearch.js';
+import { getDeepLService } from '../../services/translation/DeepLService.js';
 import { getProfileService } from '../../services/user/ProfileService.js';
 import { createLogger } from '../../utils/logger.js';
 import { makeBriefingLesenTool } from '../chat/agents/briefingLesenTool.js';
@@ -34,11 +35,13 @@ import {
 } from '../chat/agents/personalDataTools.js';
 import { makeRecurringTasksTool } from '../chat/agents/recurringTaskTools.js';
 import { makeRecipesTool } from '../chat/agents/textFormTools.js';
+import { makeTranslateTool } from '../chat/agents/translationTools.js';
 import { makeUserAgentsTool } from '../chat/agents/userAgentTools.js';
 import { runBoardGeneration, runDocGeneration } from '../chat/services/intentExecutionService.js';
 import { getMergedFilters } from '../research/researchController.js';
 
 import { registerAgentPrompts } from './agentPrompts.js';
+import { registerArtifactTools } from './artifactTools.js';
 import {
   absolutizeUrl,
   formatToolResult,
@@ -54,6 +57,8 @@ import {
   createRecurringTaskMcp,
   createUserAgentMcp,
   joinGroupDirect,
+  addGroupTextMcp,
+  searchGroupMcp,
   setGroupVisibilityMcp,
   setNotebookVisibilityMcp,
   shareDocToGroupMcp,
@@ -66,6 +71,7 @@ import {
   buildNotebookPrompt,
   buildRecherchePrompt,
 } from './methodPrompts.js';
+import { registerNuudelTools } from './nuudelTools.js';
 import { registerSharepicApp } from './sharepicApp.js';
 
 import type { UserLocale } from '../../agents/langgraph/ChatGraph/types.js';
@@ -597,11 +603,21 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
         readOnly: true,
       }
     );
+
+    // Wie im Chat nur mit DeepL-Schlüssel; schreibt nichts, bucht aber das
+    // Übersetzungs-Kontingent der Person (dieselbe Fassade wie die Seite).
+    if (getDeepLService()) {
+      registerAiTool(server, 'text_uebersetzen', makeTranslateTool({ state: ctx.state }), {
+        title: 'Text übersetzen (DeepL)',
+        readOnly: true,
+      });
+    }
   }
 
   // ── content: find_content, documents, boards_tasks, notebooks ─────────────
   if (contentRead) {
     registerAiTool(server, 'find_content', makeFindContentTool(ctx), { readOnly: true });
+    registerArtifactTools(server, { userId });
 
     registerAiTool(server, 'documents', makeDocumentsTool(ctx), {
       description: contentWrite
@@ -796,32 +812,50 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
   // ── groups ────────────────────────────────────────────────────────────────
   if (has('groups:read')) {
     const groupsWrite = has('groups:write');
+    const addText = contentWrite;
+    const actions: [string, ...string[]] = ['list', 'find', 'get', 'content', 'search'];
+    if (groupsWrite) actions.push('create', 'join', 'update', 'set_visibility');
+    if (addText) actions.push('add_text');
+    const overrides: Record<string, (args: Record<string, unknown>) => Promise<unknown>> = {
+      search: (args) => searchGroupMcp(userId, args),
+    };
+    if (groupsWrite) {
+      overrides.create = (args) => createGroupDirect(userId, args);
+      overrides.join = (args) => joinGroupDirect(userId, args);
+      overrides.set_visibility = (args) => setGroupVisibilityMcp(userId, args);
+    }
+    if (addText) overrides.add_text = (args) => addGroupTextMcp(userId, args);
+    const searchNote =
+      ' In den Dateien und Docs eines Projekts gezielt suchen (search mit query und groupId oder groupName).';
+    const addTextNote =
+      ' Einen Text als Datei ins Projekt legen (add_text mit title, text und groupId oder groupName).';
+    const confirmActions = [
+      ...(groupsWrite ? ['join', 'set_visibility'] : []),
+      ...(addText ? ['add_text'] : []),
+    ];
     registerAiTool(server, 'groups', makeGroupsTool(ctx), {
       description: groupsWrite
-        ? `Zugriff auf die Projekte der Person: auflisten (list — die id steht im ref), per Name finden (find), Details ansehen (get), die geteilten Inhalte mit Links auflisten (content), neues Projekt anlegen (create), per Einladungstoken beitreten (join), Name/Beschreibung ändern (update, nur Admins), öffentlich listen oder privat stellen (set_visibility mit isPublic, nur Admins). join und set_visibility verlangen das zweistufige confirm-Protokoll. Mitglieder verwalten ist hier nicht möglich.`
-        : `Die Projekte der Person auflisten (list — die id steht im ref), per Name finden (find), Details ansehen (get) oder die geteilten Inhalte mit Links auflisten (content).`,
-      actions: groupsWrite
-        ? ['list', 'find', 'get', 'content', 'create', 'join', 'update', 'set_visibility']
-        : ['list', 'find', 'get', 'content'],
-      ...(groupsWrite
+        ? `Zugriff auf die Projekte der Person: auflisten (list — die id steht im ref), per Name finden (find), Details ansehen (get), die geteilten Inhalte mit Links auflisten (content), neues Projekt anlegen (create), per Einladungstoken beitreten (join), Name/Beschreibung ändern (update, nur Admins), öffentlich listen oder privat stellen (set_visibility mit isPublic, nur Admins).${searchNote}${addText ? addTextNote : ''} ${confirmActions.join(', ')} verlangen das zweistufige confirm-Protokoll. Mitglieder verwalten ist hier nicht möglich.`
+        : `Die Projekte der Person auflisten (list — die id steht im ref), per Name finden (find), Details ansehen (get) oder die geteilten Inhalte mit Links auflisten (content).${searchNote}${addText ? `${addTextNote} add_text verlangt das zweistufige confirm-Protokoll.` : ''}`,
+      actions,
+      ...(confirmActions.length > 0
         ? {
             extraShape: {
               confirm: z
                 .boolean()
                 .default(false)
                 .describe(
-                  'Nur bei join und set_visibility: erst true setzen, nachdem die Person zugestimmt hat.'
+                  `Nur bei ${confirmActions.join(', ')}: erst true setzen, nachdem die Person zugestimmt hat.`
                 ),
             },
-            overrides: {
-              create: (args) => createGroupDirect(userId, args),
-              join: (args) => joinGroupDirect(userId, args),
-              set_visibility: (args) => setGroupVisibilityMcp(userId, args),
-            },
           }
-        : { readOnly: true }),
+        : {}),
+      overrides,
+      ...(groupsWrite || addText ? {} : { readOnly: true }),
     });
   }
+
+  if (contentRead) registerNuudelTools(server, { userId, userLocale });
 
   // ── Landesverbände (eigene Achse, kein OAuth-Scope) ───────────────────────
   if (apiKey && hasLandesverbandAccess(apiKey.landesverbaende)) {
@@ -835,7 +869,9 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
   if (has('media:read')) {
     const mediaWrite = has('media:write');
     registerAiTool(server, 'media', makeMediaTool(ctx), {
-      actions: mediaWrite ? ['list', 'delete'] : ['list'],
+      actions: mediaWrite
+        ? ['list', 'search', 'transcript', 'delete']
+        : ['list', 'search', 'transcript'],
       ...(mediaWrite ? {} : { readOnly: true }),
     });
   }
