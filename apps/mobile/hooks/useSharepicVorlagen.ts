@@ -1,4 +1,4 @@
-import { type SharepicVorlage } from '@gruenerator/contracts';
+import { type PrintVorlage, type SharepicVorlage } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { useQuery } from '@tanstack/react-query';
 
@@ -12,6 +12,19 @@ export function useSharepicVorlagen() {
     staleTime: 10 * 60_000,
     queryFn: async (): Promise<SharepicVorlage[]> => {
       const res = await getContractsClient().sharepicVorlagen.list();
+      if (res.status === 200) return res.body.vorlagen;
+      throw new Error('Vorlagen konnten nicht geladen werden.');
+    },
+  });
+}
+
+/** The print Vorlagen (business cards, posters, flyers) of the viewer's country, like web's `printVorlagenQuery`. */
+export function usePrintVorlagen() {
+  return useQuery({
+    queryKey: ['print-vorlagen'] as const,
+    staleTime: 10 * 60_000,
+    queryFn: async (): Promise<PrintVorlage[]> => {
+      const res = await getContractsClient().sharepicVorlagen.print({ query: {} });
       if (res.status === 200) return res.body.vorlagen;
       throw new Error('Vorlagen konnten nicht geladen werden.');
     },
