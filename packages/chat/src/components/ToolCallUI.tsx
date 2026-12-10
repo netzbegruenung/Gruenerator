@@ -22,6 +22,7 @@ import remarkGfm from 'remark-gfm';
 
 import { makeCitationComponents } from '../lib/citationMarkdownComponents';
 import { escapeCitationMarkers } from '../lib/citationProcessing';
+import { MarkdownImage } from '../lib/markdownImage';
 import { resolveToolEntry } from '../lib/toolRegistry';
 import {
   getToolMeta,
@@ -324,7 +325,9 @@ const KeyValueResult = memo(function KeyValueResult({ vm }: { vm: KeyValueVM }) 
       )}
       {vm.markdown && (
         <div className="text-foreground leading-relaxed">
-          <ReactMarkdown remarkPlugins={remarkPlugins}>{vm.markdown}</ReactMarkdown>
+          <ReactMarkdown remarkPlugins={remarkPlugins} components={{ img: MarkdownImage }}>
+            {vm.markdown}
+          </ReactMarkdown>
         </div>
       )}
       {vm.entries.length > 0 && (
