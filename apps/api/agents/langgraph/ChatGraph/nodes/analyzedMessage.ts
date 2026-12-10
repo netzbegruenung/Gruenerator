@@ -50,6 +50,11 @@ export interface AnalyzedMessage {
   /** Eine Tabelle hängt am Turn (Voraussetzung der beiden compute-Regeln). */
   hasTabularAttachment: boolean;
   /**
+   * Die Person hat Sites freigeschaltet: eine Website-Bestellung ist dann kein
+   * HTML-Artefakt per Wortregel, der Loop wählt zwischen HTML und `site_anlegen`.
+   */
+  sitesEntitled: boolean;
+  /**
    * Dieselbe Sicht, nur über den AUFTRAG (`orderText`) — ohne mitgebrachten
    * Stoff ist das die Nachricht selbst. Die 500-Zeichen-Grenze fängt kurzen
    * Stoff nicht: ein 386-Zeichen-Newsletter mit „Sharepics" darin machte aus
@@ -58,9 +63,14 @@ export interface AnalyzedMessage {
   order: Pick<AnalyzedMessage, 'raw' | 'lower' | 'stripped'>;
 }
 
+export interface MessageAnalysisOptions {
+  hasTabularAttachment?: boolean;
+  sitesEntitled?: boolean;
+}
+
 export function analyzeMessage(
   userContent: string,
-  opts?: { hasTabularAttachment?: boolean }
+  opts?: MessageAnalysisOptions
 ): AnalyzedMessage {
   const lower = userContent.toLowerCase();
   const stripped = stripQuotedSpans(lower);
@@ -72,6 +82,7 @@ export function analyzeMessage(
     stripped,
     isLongPaste: userContent.length > NOUN_TRIGGER_MAX_LENGTH,
     hasTabularAttachment: opts?.hasTabularAttachment === true,
+    sitesEntitled: opts?.sitesEntitled === true,
     order:
       orderRaw === userContent.trim()
         ? { raw: userContent, lower, stripped }

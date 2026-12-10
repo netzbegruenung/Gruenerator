@@ -7,7 +7,7 @@ description: 'Eine eigene Website für deine Kandidatur oder dein Amt: mit KI er
 
 # Sites
 
-Mit Sites baust du dir eine eigene **Website** für deine Kandidatur, dein Mandat oder dein Amt. Pro Konto gibt es **eine** Website. Du beschreibst kurz, worum es geht, die KI schlägt eine fertige Seite vor, und du passt sie im Editor an.
+Mit Sites baust du dir eine eigene **Website** für deine Kandidatur, dein Mandat oder dein Amt. Du kannst mehrere Websites anlegen, auch für ein Projekt. Du beschreibst kurz, worum es geht, die KI schlägt eine fertige Seite vor, und du passt sie im Editor an.
 
 ## Wer Sites nutzen kann
 
@@ -34,6 +34,12 @@ Du kannst unter anderem:
 - die **Angaben für das Impressum** eintragen.
 
 Deine Änderungen sind zunächst nur ein **Entwurf**. Die veröffentlichte Website ändert sich erst, wenn du **Änderungen veröffentlichen** wählst. Der Editor zeigt dir, ob die Website „Nicht veröffentlicht“, „Website veröffentlicht“ oder „Änderungen nicht veröffentlicht“ ist.
+
+## Im Chat
+
+Du kannst deine Websites auch im **Chat** bauen und ändern, etwa „Bau mir eine Website als Kandidatin für den Stadtrat in Musterstadt“ oder „Schreib den Über-mich-Text meiner Website kürzer“. Der Chat legt die Website als Entwurf an und ändert den Entwurf direkt; hast du den Editor offen, siehst du die Änderung dort sofort. **Veröffentlichen** fragt immer vorher bei dir nach. Das Impressum trägst du weiterhin selbst im Editor ein.
+
+Über den Grünerator-MCP-Server stehen dieselben Werkzeuge auch anderen KI-Assistenten zur Verfügung. Bilder übernimmt der Chat nur aus deiner Mediathek oder aus den Stockbildern, keine Bilder aus dem Netz.
 
 ## Adresse
 

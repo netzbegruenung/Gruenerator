@@ -321,6 +321,37 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
       return n == null ? null : `über ${n} ${n === 1 ? 'Dokument' : 'Dokumente'}`;
     },
   },
+  sites_werkzeuge_laden: {
+    label: 'Sites-Werkzeuge',
+    activeLabel: 'Öffne die Sites-Werkzeuge',
+    iconKey: 'book',
+    accent: 'retrieval',
+    summarize: () => 'Sites-Werkzeuge freigeschaltet',
+  },
+  sites_lesen: {
+    label: 'Website lesen',
+    activeLabel: 'Lese die Website …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  site_anlegen: {
+    label: 'Website anlegen',
+    activeLabel: 'Baue die Website …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  site_bearbeiten: {
+    label: 'Website ändern',
+    activeLabel: 'Ändere die Website …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  site_veroeffentlichen: {
+    label: 'Website veröffentlichen',
+    activeLabel: 'Veröffentliche die Website …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
   nuudel_werkzeuge_laden: {
     label: 'nuudel-Werkzeuge',
     activeLabel: 'Öffne die nuudel-Werkzeuge',

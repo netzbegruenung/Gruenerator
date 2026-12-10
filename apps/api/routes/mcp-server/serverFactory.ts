@@ -89,6 +89,7 @@ import {
   projectFeedShape,
 } from './projectFeedMcp.js';
 import { registerSharepicApp } from './sharepicApp.js';
+import { registerSiteTools } from './siteTools.js';
 
 import type { UserLocale } from '../../agents/langgraph/ChatGraph/types.js';
 import type { QAResponse } from '../../services/notebook/types.js';
@@ -361,12 +362,18 @@ export interface McpServerBuildOptions {
   apiKey?: McpAuthContext['apiKey'];
   /** Aus dem Profil — steuert, welche System-Notebooks die Tools freigeben. */
   userLocale: UserLocale;
+  /**
+   * Aus dem Profil (`profileHasSites`): ohne Sites-Freischaltung stehen die
+   * Sites-Werkzeuge nicht in der Liste. Der Server lebt eine Anfrage lang, das
+   * Profil ist also so frisch wie bei einer Prüfung je Aufruf.
+   */
+  sitesEntitled?: boolean;
   /** The live Express request — carries req.user. */
   req: Request;
 }
 
 export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpServer {
-  const { userId, scopes, apiKey, userLocale, req } = opts;
+  const { userId, scopes, apiKey, userLocale, sitesEntitled, req } = opts;
   const has = (s: string) => scopes.has(s);
   const contentRead = has('content:read');
   const contentWrite = has('content:write');
@@ -1004,6 +1011,9 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
 
   if (contentRead || contentWrite) {
     registerNuudelTools(server, { userId, userLocale, read: contentRead, write: contentWrite });
+    if (sitesEntitled === true) {
+      registerSiteTools(server, { userId, userLocale, read: contentRead, write: contentWrite });
+    }
   }
   if (has('groups:read')) registerProjectContextTool(server, userId);
   registerAntragsgruenTools(server, { userId, userLocale, scopes });
