@@ -3,6 +3,7 @@ packages:
   - 'packages/*'
   - 'services/hocuspocus'
   - 'services/reel-render'
+  - 'services/canvas-render'
   - 'documentation'
 
 # Supply-chain settings (docs/CLAUDE-deps.md › B6). Both need pnpm >= 10.21;
