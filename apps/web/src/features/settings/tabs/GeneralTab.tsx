@@ -76,6 +76,7 @@ const GeneralTab = () => {
   const updateFeedbackButton = useAuthStore((s) => s.updateFeedbackButton);
   const reduceMotion = useAuthStore((s) => s.user?.reduce_motion ?? false);
   const reduceTransparency = useAuthStore((s) => s.user?.reduce_transparency ?? false);
+  const showPageElements = useAuthStore((s) => s.user?.show_page_elements ?? false);
   const updateA11yPreference = useAuthStore((s) => s.updateA11yPreference);
   const setTab = useSettingsDialogStore((s) => s.setTab);
   const { isActive: isOnboarding, restart: restartOnboarding } = useOnboarding();
@@ -191,6 +192,14 @@ const GeneralTab = () => {
             checked={reduceTransparency}
             onCheckedChange={(checked) => void updateA11yPreference('reduce_transparency', checked)}
             aria-label="Transparenz und Unschärfe reduzieren"
+          />
+        </SettingsRow>
+
+        <SettingsRow id="barrierefreiheit.seitenelemente">
+          <Switch
+            checked={showPageElements}
+            onCheckedChange={(checked) => void updateA11yPreference('show_page_elements', checked)}
+            aria-label="Seitenelemente im Editor zeigen"
           />
         </SettingsRow>
       </SettingsSection>

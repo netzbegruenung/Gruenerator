@@ -88,6 +88,7 @@ export const profiles = pgTable(
     reduce_motion: boolean('reduce_motion').notNull().default(false),
     reduce_transparency: boolean('reduce_transparency').notNull().default(false),
     show_skip_link: boolean('show_skip_link').notNull().default(true),
+    show_page_elements: boolean('show_page_elements').notNull().default(false),
     // Derived server-side from `user_defaults.profile.roles[].bundesland`
     // (see LandesverbandDerivationService) — not written directly by the
     // client. No `.references()` here to avoid a circular import with
