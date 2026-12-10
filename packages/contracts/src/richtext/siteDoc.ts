@@ -165,6 +165,7 @@ const OWN_SCALARS: { [T in SiteBlockType]: readonly string[] } = {
   hero: ['layout'],
   about: ['title'],
   text: ['title', 'lead'],
+  quote: ['text', 'author', 'role'],
   heroImage: ['imageUrl', 'imageFocus', 'title', 'subtitle'],
   themes: [],
   actions: [],

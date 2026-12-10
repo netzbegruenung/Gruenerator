@@ -33,6 +33,16 @@ const CASES: { block: SiteBlock; broken: Record<string, unknown> }[] = [
     },
     broken: { lead: long(400) },
   },
+  {
+    block: {
+      id: 'qu',
+      type: 'quote',
+      text: 'Wer etwas verändern will, muss mitmachen.',
+      author: 'Mira Sommer',
+      role: 'Kandidatin für den Gemeinderat',
+    },
+    broken: { text: long(300) },
+  },
 ];
 
 const source = (block: SiteBlock): SiteSnapshotSource => ({

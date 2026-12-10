@@ -19,6 +19,7 @@ const GROUNDS: Record<SitePart, Record<SiteVariant, SiteGround>> = {
   hero: { dunkel: 'deep', hell: 'surface', leuchtend: 'vivid' },
   about: { dunkel: 'paper', hell: 'paper', leuchtend: 'paper' },
   text: { dunkel: 'paper', hell: 'paper', leuchtend: 'paper' },
+  quote: { dunkel: 'paper', hell: 'paper', leuchtend: 'paper' },
   heroImage: { dunkel: 'photo', hell: 'photo', leuchtend: 'photo' },
   themes: { dunkel: 'surface', hell: 'paper', leuchtend: 'deep' },
   actions: { dunkel: 'paper', hell: 'surface', leuchtend: 'paper' },
@@ -34,6 +35,8 @@ export function sectionGround(
 ): SiteGround {
   // Austrian light variant: the about section sits on a Hellgrün tint instead of plain white.
   if (locale === 'de-AT' && variant === 'hell' && part === 'about') return 'tint';
+  // Austrian quotes stand on the dark green band, as on gruene.at.
+  if (locale === 'de-AT' && part === 'quote') return 'deep';
   return GROUNDS[part][variant];
 }
 

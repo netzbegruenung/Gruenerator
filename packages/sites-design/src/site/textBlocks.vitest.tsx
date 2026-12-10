@@ -2,6 +2,7 @@ import { type PublishedSiteSnapshot, type SiteBlock } from '@gruenerator/contrac
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
+import { blockGrounds } from '../model/grounds.js';
 import { sitePaths } from '../model/paths.js';
 import { type SiteRenderMode } from '../model/visibility.js';
 import { emptyTextBlocks, textBlocksSnapshot, withBlocks } from '../testing/fixtures.js';
@@ -36,6 +37,7 @@ const slots = () => {
 /** Per type: its anchor and the `data-field` leaves the editor must reach. */
 const TYPES: [type: SiteBlock['type'], anchor: string, fields: string[]][] = [
   ['text', 'text', ['blocks.tx.title', 'blocks.tx.lead', 'blocks.tx.content']],
+  ['quote', 'zitat', ['blocks.qu.text', 'blocks.qu.author', 'blocks.qu.role']],
 ];
 
 describe.each(TYPES)('%s block', (type, anchor, fields) => {
@@ -68,6 +70,24 @@ describe.each(TYPES)('%s block', (type, anchor, fields) => {
       );
       expect(new Set(ids).size).toBe(ids.length);
     }
+  });
+});
+
+describe('quote block', () => {
+  it('sits on the deep ground in Austria in every variant, on paper in Germany', () => {
+    for (const variant of ['dunkel', 'hell', 'leuchtend'] as const) {
+      const blocks = textBlocksSnapshot().sections.blocks;
+      expect(blockGrounds(blocks, variant, 'de-AT', false).get('qu')).toBe('deep');
+      expect(['paper', 'surface']).toContain(
+        blockGrounds(blocks, variant, 'de-DE', false).get('qu')
+      );
+    }
+  });
+
+  it('marks up the quote as a figure with its author', () => {
+    const out = section(html(textBlocksSnapshot()), 'quote');
+    expect(out).toMatch(/<figure[\s\S]*<blockquote[\s\S]*<figcaption/);
+    expect(out).toContain('Mira Sommer');
   });
 });
 

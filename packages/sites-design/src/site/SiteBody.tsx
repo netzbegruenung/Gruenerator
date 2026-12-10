@@ -14,6 +14,7 @@ import { ActionsSection } from './sections/ActionsSection.js';
 import { ContactSection } from './sections/ContactSection.js';
 import { HeroImageSection } from './sections/HeroImageSection.js';
 import { HeroSection } from './sections/HeroSection.js';
+import { QuoteSection } from './sections/QuoteSection.js';
 import { SocialFeedSection } from './sections/SocialFeedSection.js';
 import { TextSection } from './sections/TextSection.js';
 import { ThemesSection } from './sections/ThemesSection.js';
@@ -143,6 +144,8 @@ function renderBlock(
       return <AboutSection ctx={ctx} place={place as Placement<'about'>} />;
     case 'text':
       return <TextSection ctx={ctx} place={place as Placement<'text'>} />;
+    case 'quote':
+      return <QuoteSection ctx={ctx} place={place as Placement<'quote'>} />;
     case 'heroImage':
       return <HeroImageSection ctx={ctx} place={place as Placement<'heroImage'>} />;
     case 'themes':
