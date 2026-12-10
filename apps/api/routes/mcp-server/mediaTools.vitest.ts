@@ -35,7 +35,7 @@ function register(): Handler {
       handler = h;
     },
   } as unknown as McpServer;
-  registerAiTool(server, 'media', makeMediaTool(makeMcpPersonalCtx('u1')), {
+  registerAiTool(server, 'media', makeMediaTool(makeMcpPersonalCtx('u1', 'de-DE')), {
     actions: ['list', 'search', 'transcript'],
     readOnly: true,
   });
