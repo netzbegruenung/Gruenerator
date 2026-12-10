@@ -299,6 +299,13 @@ export interface ChatConfig {
    */
   notify?: (kind: NotifyKind, message: string, description?: string) => void;
   /**
+   * Löst auf, sobald die App im Vordergrund ist. Das Wiederanhängen an einen
+   * abgebrochenen Strom wartet darauf, damit seine Versuche nicht verpuffen,
+   * solange das Betriebssystem die App im Hintergrund hält. Weggelassen (Web)
+   * wird nicht gewartet.
+   */
+  waitUntilForeground?: (signal?: AbortSignal) => Promise<void>;
+  /**
    * Sprachgespräch im Composer. Die Host-App entscheidet, ob es eines gibt und
    * wer antwortet; weggelassen zeigt der Composer keinen Sprach-Knopf.
    */
@@ -454,6 +461,7 @@ interface ChatConfigStore extends ResolvedChatConfig {
   downloadSharepicZip?: ChatConfig['downloadSharepicZip'];
   persistActiveRole?: ChatConfig['persistActiveRole'];
   notify?: ChatConfig['notify'];
+  waitUntilForeground?: ChatConfig['waitUntilForeground'];
   platform?: ChatConfig['platform'];
   /** URL the @wolke empty-state CTA opens (new tab). Hidden when unset. */
   wolkeConnectUrl?: string;
@@ -608,6 +616,7 @@ export const useChatConfigStore = create<ChatConfigStore>((set, get) => ({
       downloadSharepicZip: config?.downloadSharepicZip,
       persistActiveRole: config?.persistActiveRole,
       notify: config?.notify,
+      waitUntilForeground: config?.waitUntilForeground,
       platform: config?.platform,
       wolkeConnectUrl: config?.wolkeConnectUrl,
       chunkInspectorHref: config?.chunkInspectorHref,
