@@ -1,0 +1,32 @@
+{
+  "name": "@gruenerator/canvas-render",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Gruenerator sharepic renderer - draws canvas documents to PNG with the web app's own renderer in headless Chromium",
+  "type": "module",
+  "scripts": {
+    "start": "node dist/main.js",
+    "dev": "node --experimental-strip-types src/main.ts",
+    "build": "tsc --project tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix"
+  },
+  "author": "Moritz Wächter",
+  "license": "MIT",
+  "dependencies": {
+    "playwright-core": "1.65.2"
+  },
+  "devDependencies": {
+    "@gruenerator/contracts": "workspace:*",
+    "@gruenerator/eslint-config": "workspace:*",
+    "@types/node": "26.6.11",
+    "eslint": "^9.39.5",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
