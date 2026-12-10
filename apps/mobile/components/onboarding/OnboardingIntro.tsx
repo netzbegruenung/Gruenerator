@@ -1,5 +1,5 @@
-import { useEffect, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -43,6 +43,11 @@ export function OnboardingIntro({ onStart }: { onStart: () => void }) {
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? darkTheme : lightTheme;
   const reduceMotion = useReduceMotion();
+  // Height of the notices, mirrored as top padding of the hero: the notices sit
+  // in the flow (so nothing overlaps at large text sizes, #6451), and the claim
+  // still lands in the middle of the screen. Capped, so at AX5 the extra room
+  // does not push the claim a screen down.
+  const [noticeHeight, setNoticeHeight] = useState(0);
 
   // One clock for the cascade; each piece reads it with its own delay.
   const enter = useSharedValue(0);
@@ -51,8 +56,12 @@ export function OnboardingIntro({ onStart }: { onStart: () => void }) {
   }, [enter, reduceMotion]);
 
   return (
-    <View style={styles.root}>
-      <View style={styles.hero}>
+    <ScrollView
+      testID="onboarding-scroll"
+      style={styles.root}
+      contentContainerStyle={styles.content}
+    >
+      <View style={[styles.hero, { paddingTop: Math.min(noticeHeight, MAX_CENTRING_PAD) }]}>
         <Staged progress={enter} at={0} lift={22}>
           <Text style={[styles.headline, { color: theme.text }]}>{HEADLINE}</Text>
         </Staged>
@@ -69,12 +78,15 @@ export function OnboardingIntro({ onStart }: { onStart: () => void }) {
         </Staged>
       </View>
 
-      <View style={styles.notice}>
+      <View
+        style={styles.notice}
+        onLayout={(e) => setNoticeHeight(Math.round(e.nativeEvent.layout.height))}
+      >
         <Staged progress={enter} at={0.42} lift={10}>
           <LegalNotice color={theme.textSecondary} />
         </Staged>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
@@ -108,29 +120,27 @@ function Staged({
   return <Animated.View style={[styles.staged, style]}>{children}</Animated.View>;
 }
 
+const MAX_CENTRING_PAD = 120;
+
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  content: {
+    flexGrow: 1,
     paddingHorizontal: spacing.large,
   },
   hero: {
-    flex: 1,
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.medium,
   },
-  // Taken out of the flow on purpose. In the flow it is a sibling of `hero`,
-  // so `hero` ends where the notices begin and centring inside it puts the
-  // claim about 50pt above the middle of the screen — visibly high, and the
-  // taller the notices the higher it goes.
+  // In the flow, below `hero`. It used to be absolutely placed so the claim
+  // stayed centred, but then a tall notice (large text sizes) ran under the
+  // button; the hero's top padding above now does the centring.
   notice: {
-    position: 'absolute',
-    // Not 0: an absolutely placed child is laid out against the border box
-    // here, so it would otherwise lose the root's own horizontal padding and
-    // sit wider than everything above it.
-    left: spacing.large,
-    right: spacing.large,
-    bottom: spacing.medium,
+    paddingBottom: spacing.medium,
   },
   staged: {
     alignSelf: 'stretch',
