@@ -66,3 +66,12 @@ export async function fetchInstanceAdminAppBundles() {
   }
   return result.body.data;
 }
+
+export async function fetchInstanceAdminSherpaIdCoverage() {
+  const client = getContractsClient();
+  const result = await client.instanceAdminOverview.getSherpaIdCoverage();
+  if (result.status !== 200) {
+    throw new ApiError(result.status, `Failed to fetch Sherpa ID coverage (HTTP ${result.status})`);
+  }
+  return result.body.data;
+}
