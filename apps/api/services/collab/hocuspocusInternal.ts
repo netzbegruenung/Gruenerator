@@ -10,6 +10,18 @@ const INTERNAL_URL = process.env.HOCUSPOCUS_INTERNAL_URL || 'http://localhost:12
 const INTERNAL_TOKEN = process.env.HOCUSPOCUS_INTERNAL_TOKEN || '';
 const FETCH_TIMEOUT_MS = 5000;
 
+/** A non-2xx answer of the internal API, with its status and parsed JSON body (or null). */
+export class HocuspocusInternalError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly body: unknown
+  ) {
+    super(message);
+    this.name = 'HocuspocusInternalError';
+  }
+}
+
 async function send(
   method: 'GET' | 'POST',
   path: string,
@@ -32,7 +44,17 @@ async function send(
   }
   if (!res.ok) {
     const text = await res.text().catch(() => '');
-    throw new Error(`internal ${method} ${path} returned ${res.status}: ${text.slice(0, 200)}`);
+    let parsed: unknown = null;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      // not JSON, e.g. an HTML error page
+    }
+    throw new HocuspocusInternalError(
+      `internal ${method} ${path} returned ${res.status}: ${text.slice(0, 200)}`,
+      res.status,
+      parsed
+    );
   }
   return res.json();
 }
