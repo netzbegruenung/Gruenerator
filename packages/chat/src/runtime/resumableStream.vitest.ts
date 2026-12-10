@@ -161,4 +161,103 @@ describe('parseWithReattach', () => {
     expect(onThreadCreated).toHaveBeenCalledTimes(1);
     expect(notifyWarning).toHaveBeenCalledTimes(1);
   });
+
+  /** Drain the generator under fake timers; returns the last yielded result. */
+  async function drain(gen: AsyncGenerator<unknown, StreamOutcome>) {
+    let last: unknown;
+    let result: StreamOutcome | undefined;
+    const drained = (async () => {
+      for (let r = await gen.next(); ; r = await gen.next()) {
+        if (r.done) {
+          result = r.value;
+          return;
+        }
+        last = r.value;
+      }
+    })();
+    await vi.runAllTimersAsync();
+    await drained;
+    return { last, result: result! };
+  }
+
+  const textOf = (r: unknown) =>
+    (r as { content: Array<{ type: string; text?: string }> }).content
+      .filter((p) => p.type === 'text')
+      .map((p) => p.text)
+      .join('');
+
+  it('re-attaches when the body ends cleanly before the terminal event', async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(async () => sseResponse(TURN));
+    const { useChatConfigStore } = await import('../stores/chatConfigStore');
+    useChatConfigStore.setState({ fetch, waitUntilForeground: undefined } as never);
+    const { parseWithReattach } = await import('./GrueneratorModelAdapter/reattach');
+
+    const { last, result } = await drain(
+      parseWithReattach(
+        sseResponse(TURN.slice(0, 3)),
+        { onThreadCreated: vi.fn() },
+        { interrupted: false, indexedDocumentIds: [] },
+        undefined,
+        undefined
+      )
+    );
+    vi.useRealTimers();
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(textOf(last)).toBe('Hallo Welt');
+    expect(result.completed).toBe(true);
+  });
+
+  it('keeps the early ending when the stream is gone (204)', async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(async () => new Response(null, { status: 204 }));
+    const { useChatConfigStore } = await import('../stores/chatConfigStore');
+    useChatConfigStore.setState({ fetch, waitUntilForeground: undefined } as never);
+    const { parseWithReattach } = await import('./GrueneratorModelAdapter/reattach');
+
+    const { result } = await drain(
+      parseWithReattach(
+        sseResponse(TURN.slice(0, 3)),
+        { onThreadCreated: vi.fn() },
+        { interrupted: false, indexedDocumentIds: [] },
+        undefined,
+        undefined
+      )
+    );
+    vi.useRealTimers();
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(result.completed).toBe(false);
+    expect(result.lastResult && textOf(result.lastResult)).toBe('Hallo ');
+  });
+
+  it('waits for the foreground before each attempt without spending the budget', async () => {
+    const { reattachWithBackoff } = await import('./resumableStream');
+    const { useChatConfigStore } = await import('../stores/chatConfigStore');
+    let foreground!: () => void;
+    const waitUntilForeground = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          foreground = resolve;
+        })
+    );
+    const fetch = vi.fn(async () => sseResponse(TURN));
+    useChatConfigStore.setState({ fetch, waitUntilForeground } as never);
+
+    vi.useFakeTimers();
+    const budget = { used: 0 };
+    const pending = reattachWithBackoff('s-1', undefined, budget);
+    await vi.advanceTimersByTimeAsync(60_000);
+    // Still in the background: no attempt made, nothing spent.
+    expect(fetch).not.toHaveBeenCalled();
+    expect(budget.used).toBe(0);
+
+    foreground();
+    await vi.runAllTimersAsync();
+    expect(await pending).not.toBeNull();
+    expect(budget.used).toBe(1);
+    vi.useRealTimers();
+    useChatConfigStore.setState({ waitUntilForeground: undefined } as never);
+  });
 });
