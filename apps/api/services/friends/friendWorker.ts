@@ -15,9 +15,10 @@
  *
  * Ein fehlgeschlagener oder liegen gebliebener Lauf kommt nach seiner Wartezeit
  * wieder dran (`runRetryDue`); wer „Meldet sich von selbst" ausgeschaltet hat oder von der
- * Fehlerbremse abgeschaltet wurde (`friend_prefs.proactive = false`), nicht.
+ * Fehlerbremse abgeschaltet wurde (`friend_prefs.proactive = false`), nicht;
+ * wer eine Uhrzeit gewählt hat (`friend_prefs.run_hour`), erst ab dieser Stunde.
  */
-import { friendIdSchema } from '@gruenerator/contracts';
+import { FRIEND_RUN_HOURS, friendIdSchema } from '@gruenerator/contracts';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { adminEmailList } from '../../utils/adminEmails.js';
@@ -31,13 +32,14 @@ import { runFriendProactive, runRetryDue } from './proactiveRun.js';
 const log = createLogger('FriendWorker');
 
 const CHECK_INTERVAL_MS = 10 * 60 * 1000;
-const FIRST_HOUR = 8;
-const LAST_HOUR = 20;
+const FIRST_HOUR = FRIEND_RUN_HOURS.first;
+const LAST_HOUR = FRIEND_RUN_HOURS.last + 1;
 const ACTIVE_DAYS = 14;
 const BATCH = 25;
 
 export async function dueCandidates(
-  day: string
+  day: string,
+  hour: number
 ): Promise<Array<{ user_id: string; friend_id: string }>> {
   return (await getPostgresInstance().query(
     `SELECT t.user_id::text AS user_id, t.friend_id
@@ -55,7 +57,8 @@ export async function dueCandidates(
        )
        AND NOT EXISTS (
          SELECT 1 FROM friend_prefs fp
-         WHERE fp.user_id = t.user_id AND fp.friend_id = t.friend_id AND fp.proactive = false
+         WHERE fp.user_id = t.user_id AND fp.friend_id = t.friend_id
+           AND (fp.proactive = false OR fp.run_hour > $4)
        )
        AND NOT EXISTS (
          SELECT 1 FROM friend_runs r
@@ -63,7 +66,7 @@ export async function dueCandidates(
            AND NOT ${runRetryDue('r')}
        )
      LIMIT ${BATCH}`,
-    [day, FRIENDS_ADMIN_ONLY, adminEmailList()]
+    [day, FRIENDS_ADMIN_ONLY, adminEmailList(), hour]
   )) as Array<{ user_id: string; friend_id: string }>;
 }
 
@@ -76,7 +79,7 @@ const worker = createIntervalWorker({
     const hour = berlinHour(now);
     if (hour < FIRST_HOUR || hour >= LAST_HOUR) return;
     const day = berlinDay(now);
-    const due = await dueCandidates(day);
+    const due = await dueCandidates(day, hour);
     // Nacheinander: jeder Lauf hält einen Modell-Slot, und der Claim verhindert,
     // dass ein langsamer Durchgang im nächsten Takt doppelt startet.
     for (const row of due) {
