@@ -13,6 +13,8 @@ import {
   type SiteSnapshotSource,
 } from './sites.js';
 
+const homeOnly = (blocks: SiteBlock[]) => [{ id: 'start', slug: '', title: '', blocks }];
+
 const rich = (text: string): RichTextDoc => ({
   type: 'doc',
   content: [
@@ -109,7 +111,7 @@ const source = (block: SiteBlock): SiteSnapshotSource => ({
     city: 'Berlin',
     email: 'anna@example.org',
   },
-  sections: { blocks: [{ id: 'hero', type: 'hero' }, block] },
+  sections: { pages: homeOnly([{ id: 'hero', type: 'hero' }, block]) },
 });
 
 const seeded = (block: SiteBlock) => {
@@ -122,7 +124,7 @@ describe('callout link', () => {
   it('points a party member link at the member page of the site country', () => {
     const block = { ...CASES[2]!.block, buttonUrl: SITE_MEMBER_LINKS['de-DE'] } as SiteBlock;
     const built = buildSiteSnapshot(source(block), 'de-AT');
-    expect(built.ok && built.snapshot.sections.blocks[1]).toMatchObject({
+    expect(built.ok && built.snapshot.sections.pages[0]!.blocks[1]).toMatchObject({
       buttonUrl: SITE_MEMBER_LINKS['de-AT'],
     });
   });
@@ -134,21 +136,21 @@ describe.each(CASES.map((c) => [c.block.type, c] as const))(
     it('passes the publish snapshot when filled', () => {
       const built = buildSiteSnapshot(source(block), 'de-DE');
       expect(built.ok).toBe(true);
-      if (built.ok) expect(built.snapshot.sections.blocks[1]).toEqual(block);
+      if (built.ok) expect(built.snapshot.sections.pages[0]!.blocks[1]).toEqual(block);
     });
 
     it('fails publishing, and the preview keeps the block with that field reset', () => {
       const bad = { ...block, ...broken } as SiteBlock;
       expect(buildSiteSnapshot(source(bad), 'de-DE').ok).toBe(false);
       const preview = buildSitePreviewSnapshot(source(bad), 'de-DE');
-      expect(preview.sections.blocks.map((b) => b.type)).toEqual(['hero', block.type]);
+      expect(preview.sections.pages[0]!.blocks.map((b) => b.type)).toEqual(['hero', block.type]);
     });
 
     it('seeds, decodes and duplicates unchanged', () => {
       const ydoc = seeded(block);
-      expect(decodeSiteDraft(ydoc).blocks[1]).toEqual(block);
+      expect(decodeSiteDraft(ydoc).pages[0]!.blocks[1]).toEqual(block);
       const copyId = duplicateSiteBlock(ydoc, block.id);
-      const copy = decodeSiteDraft(ydoc).blocks.find((b) => b.id === copyId);
+      const copy = decodeSiteDraft(ydoc).pages[0]!.blocks.find((b) => b.id === copyId);
       const strip = (b: SiteBlock | undefined) =>
         b && 'items' in b
           ? { ...b, id: '', items: b.items.map((item) => ({ ...item, id: '' })) }

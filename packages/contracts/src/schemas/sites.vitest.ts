@@ -11,6 +11,8 @@ import {
   type SiteSnapshotSource,
 } from './sites.js';
 
+const homeOnly = (blocks: SiteBlock[]) => [{ id: 'start', slug: '', title: '', blocks }];
+
 let cardCount = 0;
 const card = () => ({
   id: `card-${(cardCount += 1)}`,
@@ -19,7 +21,7 @@ const card = () => ({
   content: emptyRichTextDoc(),
 });
 const hero: SiteBlock = { id: 'hero', type: 'hero' };
-const page = (...blocks: SiteBlock[]) => ({ blocks: [hero, ...blocks] });
+const page = (...blocks: SiteBlock[]) => ({ pages: homeOnly([hero, ...blocks]) });
 const about = (content: unknown): SiteBlock => ({
   id: 'about',
   type: 'about',
@@ -69,8 +71,10 @@ const withActionLink = (link: string): SiteSnapshotSource => ({
   sections: page(actions(action(link))),
 });
 
-const actionLink = (snapshot: { sections: { blocks: readonly SiteBlock[] } }) => {
-  const block = snapshot.sections.blocks.find((b) => b.type === 'actions');
+const actionLink = (snapshot: {
+  sections: { pages: readonly { blocks: readonly SiteBlock[] }[] };
+}) => {
+  const block = snapshot.sections.pages[0]!.blocks.find((b) => b.type === 'actions');
   return block?.type === 'actions' ? block.items[0]?.link : undefined;
 };
 
@@ -112,9 +116,9 @@ describe('draft bounds', () => {
 });
 
 describe('buildSiteSnapshot', () => {
-  it('builds version 2 with the locale', () => {
+  it('builds version 3 with the locale', () => {
     const result = buildSiteSnapshot(validSource(), 'de-AT');
-    expect(result.ok && result.snapshot).toMatchObject({ version: 2, locale: 'de-AT' });
+    expect(result.ok && result.snapshot).toMatchObject({ version: 3, locale: 'de-AT' });
   });
   it.each(['javascript:alert(1)', 'data:text/html,x', 'www.example.org', '//evil.example'])(
     'reports the action link %s',
@@ -372,7 +376,7 @@ describe('page rules and hidden blocks', () => {
   it('a draft needs the hero on top', () =>
     expect(
       updateUserSiteBodySchema.safeParse({
-        sections: { blocks: [about(emptyRichTextDoc()), hero] },
+        sections: { pages: homeOnly([about(emptyRichTextDoc()), hero]) },
       }).success
     ).toBe(false));
   it('leaves a hidden block out of the published snapshot', () => {
@@ -381,18 +385,21 @@ describe('page rules and hidden blocks', () => {
       { ...src, sections: page({ ...about(emptyRichTextDoc()), hidden: true }, themes(card())) },
       'de-DE'
     );
-    expect(r.ok && r.snapshot.sections.blocks.map((b) => b.type)).toEqual(['hero', 'themes']);
+    expect(r.ok && r.snapshot.sections.pages[0]!.blocks.map((b) => b.type)).toEqual([
+      'hero',
+      'themes',
+    ]);
   });
   it('keeps a hidden block in the editor preview when asked', () => {
     const src = {
       ...validSource(),
       sections: page({ ...about(emptyRichTextDoc()), hidden: true }),
     };
-    expect(buildSitePreviewSnapshot(src, 'de-DE').sections.blocks.map((b) => b.type)).toEqual([
-      'hero',
-    ]);
+    expect(
+      buildSitePreviewSnapshot(src, 'de-DE').sections.pages[0]!.blocks.map((b) => b.type)
+    ).toEqual(['hero']);
     const kept = buildSitePreviewSnapshot(src, 'de-DE', { includeHidden: true });
-    expect(kept.sections.blocks[1]).toMatchObject({ type: 'about', hidden: true });
+    expect(kept.sections.pages[0]!.blocks[1]).toMatchObject({ type: 'about', hidden: true });
   });
   it('reports a broken item link by block and item id, not by index', () => {
     const second: SiteBlock = {
@@ -413,8 +420,8 @@ describe('preview of a broken page', () => {
       { ...validSource(), sections: page(broken, about(emptyRichTextDoc())) },
       'de-DE'
     );
-    expect(s.sections.blocks.map((b) => b.type)).toEqual(['hero', 'heroImage', 'about']);
-    expect(s.sections.blocks[1]).toMatchObject({ imageUrl: '', title: '' });
+    expect(s.sections.pages[0]!.blocks.map((b) => b.type)).toEqual(['hero', 'heroImage', 'about']);
+    expect(s.sections.pages[0]!.blocks[1]).toMatchObject({ imageUrl: '', title: '' });
   });
   it('drops a block with an unknown type or a bad id and keeps the others', () => {
     const unknown = { id: 'u', type: 'karussell' } as unknown as SiteBlock;
@@ -423,18 +430,18 @@ describe('preview of a broken page', () => {
       { ...validSource(), sections: page(unknown, badId, about(emptyRichTextDoc())) },
       'de-DE'
     );
-    expect(s.sections.blocks.map((b) => b.id)).toEqual(['hero', 'about']);
+    expect(s.sections.pages[0]!.blocks.map((b) => b.id)).toEqual(['hero', 'about']);
   });
   it('puts the hero on top or adds one', () => {
-    const misplaced = { blocks: [about(emptyRichTextDoc()), hero] };
+    const misplaced = { pages: homeOnly([about(emptyRichTextDoc()), hero]) };
     expect(
       buildSitePreviewSnapshot({ ...validSource(), sections: misplaced }, 'de-DE').sections
-        .blocks[0]
+        .pages[0]!.blocks[0]
     ).toMatchObject({ id: 'hero', type: 'hero' });
-    const none = { blocks: [about(emptyRichTextDoc())] };
+    const none = { pages: homeOnly([about(emptyRichTextDoc())]) };
     expect(
-      buildSitePreviewSnapshot({ ...validSource(), sections: none }, 'de-DE').sections.blocks[0]
-        ?.type
+      buildSitePreviewSnapshot({ ...validSource(), sections: none }, 'de-DE').sections.pages[0]!
+        .blocks[0]?.type
     ).toBe('hero');
   });
 });
@@ -490,7 +497,7 @@ describe('buildSitePreviewSnapshot', () => {
       buildSitePreviewSnapshot(
         aboutDoc({ type: 'doc', content: [{ type: 'image' }] }),
         'de-DE'
-      ).sections.blocks.find((b) => b.type === 'about')
+      ).sections.pages[0]!.blocks.find((b) => b.type === 'about')
     ).toHaveProperty('content', emptyRichTextDoc()));
   it('falls back to the default variant for an unknown theme', () =>
     expect(buildSitePreviewSnapshot({ ...validSource(), theme: 'pink' }, 'de-DE').variant).toBe(
