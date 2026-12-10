@@ -78,6 +78,14 @@ import {
   registerProjectContextTool,
   shareCreatedIntoProject,
 } from './projectContextTools.js';
+import {
+  aufgabeSetzenMcp,
+  aufgabenMcp,
+  commentMcp,
+  feedMcp,
+  postMcp,
+  projectFeedShape,
+} from './projectFeedMcp.js';
 
 import type { UserLocale } from '../../agents/langgraph/ChatGraph/types.js';
 import type { QAResponse } from '../../services/notebook/types.js';
@@ -767,8 +775,7 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
       'create_document',
       {
         title: 'Dokument/Tabelle/Präsentation erstellen',
-        description:
-          'Erstellt ein neues Textdokument (kind="document"), eine Tabelle (kind="sheet") oder eine Präsentation (kind="presentation") im Grünerator-Konto der Person. Übergib in "prompt" einen konkreten Auftrag mit allen Inhalten/Fakten, die vorkommen sollen.',
+        description: `Erstellt ein neues Textdokument (kind="document"), eine Tabelle (kind="sheet") oder eine Präsentation (kind="presentation") im Grünerator-Konto der Person. Übergib in "prompt" einen konkreten Auftrag mit allen Inhalten/Fakten, die vorkommen sollen.${has('groups:read') ? ' Mit groupId oder groupName entsteht es direkt im Projekt und ist dort für alle Mitglieder bearbeitbar.' : ''}`,
         inputSchema: {
           kind: z.enum(['document', 'sheet', 'presentation']),
           prompt: z.string().min(1).describe('Konkreter Auftrag: Thema plus gewünschte Inhalte'),
@@ -786,8 +793,9 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
         }: {
           kind: 'document' | 'sheet' | 'presentation';
           prompt: string;
-          groupId?: string;
-          groupName?: string;
+          // The SDK hands absent optional args as undefined (exactOptionalPropertyTypes).
+          groupId?: string | undefined;
+          groupName?: string | undefined;
         }) => {
           const target = has('groups:read')
             ? await prepareProjectCreate(userId, groupId, groupName)
@@ -816,8 +824,7 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
       'create_board',
       {
         title: 'Kanban-Board erstellen',
-        description:
-          'Erstellt ein neues Kanban-Board (Aufgabenboard) im Grünerator-Konto der Person. Übergib in "prompt" einen konkreten Auftrag (Thema, Aufgaben, Spalten).',
+        description: `Erstellt ein neues Kanban-Board (Aufgabenboard) im Grünerator-Konto der Person. Übergib in "prompt" einen konkreten Auftrag (Thema, Aufgaben, Spalten).${has('groups:read') ? ' Mit groupId oder groupName entsteht es direkt im Projekt und ist dort für alle Mitglieder bearbeitbar.' : ''}`,
         inputSchema: {
           prompt: z.string().min(1).describe('Konkreter Auftrag: Thema plus Aufgaben/Spalten'),
           ...(has('groups:read') ? projectContextInputShape : {}),
@@ -832,8 +839,9 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
           groupName,
         }: {
           prompt: string;
-          groupId?: string;
-          groupName?: string;
+          // The SDK hands absent optional args as undefined (exactOptionalPropertyTypes).
+          groupId?: string | undefined;
+          groupName?: string | undefined;
         }) => {
           const target = has('groups:read')
             ? await prepareProjectCreate(userId, groupId, groupName)
@@ -862,43 +870,73 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
   if (has('groups:read')) {
     const groupsWrite = has('groups:write');
     const addText = contentWrite;
-    const actions: [string, ...string[]] = ['list', 'find', 'get', 'content', 'search'];
-    if (groupsWrite) actions.push('create', 'join', 'update', 'set_visibility');
+    const actions: [string, ...string[]] = [
+      'list',
+      'find',
+      'get',
+      'content',
+      'search',
+      'feed',
+      'aufgaben',
+    ];
+    if (groupsWrite) {
+      actions.push(
+        'create',
+        'join',
+        'update',
+        'set_visibility',
+        'post',
+        'comment',
+        'aufgabe_setzen'
+      );
+    }
     if (addText) actions.push('add_text');
     const overrides: Record<string, (args: Record<string, unknown>) => Promise<unknown>> = {
       search: (args) => searchGroupMcp(userId, args),
+      feed: (args) => feedMcp(userId, args),
+      aufgaben: (args) => aufgabenMcp(userId, args),
     };
     if (groupsWrite) {
       overrides.create = (args) => createGroupDirect(userId, args);
       overrides.join = (args) => joinGroupDirect(userId, args);
       overrides.set_visibility = (args) => setGroupVisibilityMcp(userId, args);
+      overrides.post = (args) => postMcp(userId, args);
+      overrides.comment = (args) => commentMcp(userId, args);
+      overrides.aufgabe_setzen = (args) => aufgabeSetzenMcp(userId, args);
     }
     if (addText) overrides.add_text = (args) => addGroupTextMcp(userId, args);
-    const searchNote =
-      ' In den Dateien und Docs eines Projekts gezielt suchen (search mit query und groupId oder groupName).';
+    const readNote =
+      ' In den Dateien und Docs eines Projekts gezielt suchen (search mit query und groupId oder groupName). Den Feed lesen (feed — jüngste Beiträge und Freigaben mit Kommentarzahl und shareId; mit shareId die Kommentare dazu) und die offenen Karten des Aufgaben-Boards ansehen (aufgaben). Was ein Projekt an Anweisungen, Notebooks, Rezepten und Dateien mitbringt, liefert projekt_kontext.';
+    const writeNote =
+      ' Austausch im Projekt: post (Textbeitrag, body), comment (Beitrag oder Freigabe kommentieren, shareId + body, optional parentId), aufgabe_setzen (neue Karte, title, optional description/dueDate; Erledigen ist hier nicht möglich). Die Rechte des Projekts gelten wie im Web (im Projekt „Grünerator" schreiben nur Instanz-Admins Beiträge).';
     const addTextNote =
       ' Einen Text als Datei ins Projekt legen (add_text mit title, text und groupId oder groupName).';
     const confirmActions = [
-      ...(groupsWrite ? ['join', 'set_visibility'] : []),
+      ...(groupsWrite ? ['join', 'set_visibility', 'post', 'comment', 'aufgabe_setzen'] : []),
       ...(addText ? ['add_text'] : []),
     ];
+    const confirmNote =
+      confirmActions.length > 0
+        ? ` ${confirmActions.join(', ')} verlangen das zweistufige confirm-Protokoll.`
+        : '';
     registerAiTool(server, 'groups', makeGroupsTool(ctx), {
       description: groupsWrite
-        ? `Zugriff auf die Projekte der Person: auflisten (list — die id steht im ref), per Name finden (find), Details ansehen (get), die geteilten Inhalte mit Links auflisten (content), neues Projekt anlegen (create), per Einladungstoken beitreten (join), Name/Beschreibung ändern (update, nur Admins), öffentlich listen oder privat stellen (set_visibility mit isPublic, nur Admins).${searchNote}${addText ? addTextNote : ''} ${confirmActions.join(', ')} verlangen das zweistufige confirm-Protokoll. Mitglieder verwalten ist hier nicht möglich.`
-        : `Die Projekte der Person auflisten (list — die id steht im ref), per Name finden (find), Details ansehen (get) oder die geteilten Inhalte mit Links auflisten (content).${searchNote}${addText ? `${addTextNote} add_text verlangt das zweistufige confirm-Protokoll.` : ''}`,
+        ? `Zugriff auf die Projekte der Person: auflisten (list — die id steht im ref), per Name finden (find), Details ansehen (get), die geteilten Inhalte mit Links auflisten (content), neues Projekt anlegen (create), per Einladungstoken beitreten (join), Name/Beschreibung ändern (update, nur Admins), öffentlich listen oder privat stellen (set_visibility mit isPublic, nur Admins).${readNote}${writeNote}${addText ? addTextNote : ''}${confirmNote} Mitglieder verwalten ist hier nicht möglich.`
+        : `Die Projekte der Person auflisten (list — die id steht im ref), per Name finden (find), Details ansehen (get) oder die geteilten Inhalte mit Links auflisten (content).${readNote}${addText ? addTextNote : ''}${confirmNote}`,
       actions,
-      ...(confirmActions.length > 0
-        ? {
-            extraShape: {
+      extraShape: {
+        ...(groupsWrite ? projectFeedShape : { shareId: projectFeedShape.shareId }),
+        ...(confirmActions.length > 0
+          ? {
               confirm: z
                 .boolean()
                 .default(false)
                 .describe(
                   `Nur bei ${confirmActions.join(', ')}: erst true setzen, nachdem die Person zugestimmt hat.`
                 ),
-            },
-          }
-        : {}),
+            }
+          : {}),
+      },
       overrides,
       ...(groupsWrite || addText ? {} : { readOnly: true }),
     });
