@@ -12,7 +12,6 @@
 import {
   FRIEND_LANDESVERBAND_LABELS,
   FRIEND_RUN_HOURS,
-  type FriendId,
   type FriendLandesverband,
   type FriendPlatform,
   type FriendProjectDefaults,
@@ -22,9 +21,8 @@ import {
   type FriendTone,
 } from '@gruenerator/contracts';
 import { FRIENDS } from '@gruenerator/shared/agents';
-import { ApiError, getContractsClient } from '@gruenerator/shared/api';
+import { friendFallbacks, useFriendSettings } from '@gruenerator/shared/hooks';
 import { Button, Checkbox, Input, Switch, useAnnouncement } from '@gruenerator/ui';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Megaphone } from 'lucide-react';
 import { useState } from 'react';
 
@@ -32,8 +30,6 @@ import SegmentedControl from '../components/SegmentedControl';
 import { ROW_TEXT_INDENT, SettingsList, SettingsListRow } from '../components/SettingsListRow';
 import SettingsRow from '../components/SettingsRow';
 import SettingsSection from '../components/SettingsSection';
-
-const settingsKey = (friendId: FriendId) => ['friends', 'settings', friendId] as const;
 
 const TONES: { value: FriendTone; label: string }[] = [
   { value: 'locker', label: 'Locker' },
@@ -99,62 +95,13 @@ function FriendSettingsBlock({ friend }: { friend: (typeof FRIENDS)[number] }) {
   // Offen, solange es nur einen Friend gibt: die Suche springt sonst auf
   // Zeilen, die zugeklappt gar nicht im Dokument stehen.
   const [open, setOpen] = useState(FRIENDS.length === 1);
-  const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   useAnnouncement(error ?? '', 'assertive');
-
-  const { data: settings, isError } = useQuery({
-    queryKey: settingsKey(friendId),
-    queryFn: async () => {
-      const res = await getContractsClient().friends.getSettings({ params: { friendId } });
-      if (res.status !== 200) throw new ApiError(res.status, 'Friend-Einstellungen nicht geladen');
-      return res.body;
-    },
-  });
-
-  const save = useMutation({
-    mutationFn: async (patch: FriendSettingsBody) => {
-      const res = await getContractsClient().friends.settings({
-        params: { friendId },
-        body: patch,
-      });
-      if (res.status !== 200)
-        throw new ApiError(res.status, 'Friend-Einstellung nicht gespeichert');
-      return res.body;
-    },
-    onMutate: async (patch) => {
-      await queryClient.cancelQueries({ queryKey: settingsKey(friendId) });
-      const previous = queryClient.getQueryData<FriendSettingsResponse>(settingsKey(friendId));
-      if (previous) queryClient.setQueryData(settingsKey(friendId), { ...previous, ...patch });
-      return { previous };
-    },
-    onSuccess: (body) => {
-      queryClient.setQueryData(settingsKey(friendId), body);
-      setError(null);
-      // Die Seitenleiste zeigt „Meldet sich von selbst" aus der Friends-Liste.
-      void queryClient.invalidateQueries({ queryKey: ['friends'], exact: true });
-    },
-    onError: (_error, _patch, context) => {
-      if (context?.previous) queryClient.setQueryData(settingsKey(friendId), context.previous);
-      setError('Die Einstellung konnte nicht gespeichert werden.');
-    },
-  });
-
-  const saveDefaults = useMutation({
-    mutationFn: async (body: FriendProjectDefaultsBody) => {
-      const res = await getContractsClient().friends.projectDefaults({
-        params: { friendId },
-        body,
-      });
-      if (res.status !== 200) throw new ApiError(res.status, 'Projekt-Vorgaben nicht gespeichert');
-      return res.body;
-    },
-    onSuccess: (body) => {
-      queryClient.setQueryData(settingsKey(friendId), body);
-      setError(null);
-    },
-    onError: () => setError('Die Vorgaben des Projekts konnten nicht gespeichert werden.'),
-  });
+  const {
+    settings: { data: settings, isError },
+    save,
+    saveDefaults,
+  } = useFriendSettings(friendId, { onSaved: () => setError(null), onError: setError });
 
   const status = !settings
     ? null
@@ -215,11 +162,11 @@ function FriendSettingsRows({
   const suggestions = settings.suggestions;
   const project = settings.project ?? null;
   const projectOptions = settings.projectOptions ?? [];
-  const fromProject = project?.defaults ?? null;
-  // Was gilt, wenn das eigene Feld leer bleibt: erst das Projekt, dann die Rollen.
-  const fallbackLv = fromProject?.landesverband ?? suggestions?.landesverband ?? null;
-  const fallbackLvSource = fromProject?.landesverband ? 'Aus dem Projekt' : 'Aus deinen Rollen';
-  const fallbackPostsFor = fromProject?.postsFor ?? suggestions?.postsFor[0] ?? null;
+  const fallback = friendFallbacks(settings);
+  const fallbackLv = fallback.landesverband;
+  const fallbackLvSource =
+    fallback.landesverbandFrom === 'project' ? 'Aus dem Projekt' : 'Aus deinen Rollen';
+  const fallbackPostsFor = fallback.postsFor;
   const lvValue = settings.landesverband ?? '';
   const off = !settings.proactive;
 
@@ -333,7 +280,7 @@ function FriendSettingsRows({
           {!settings.postsFor && fallbackPostsFor && (
             <p className="m-0 text-xs text-grey-500 dark:text-grey-400">
               Leer: „{fallbackPostsFor}“{' '}
-              {fromProject?.postsFor ? 'aus dem Projekt' : 'aus deinen Rollen'}
+              {fallback.postsForFrom === 'project' ? 'aus dem Projekt' : 'aus deinen Rollen'}
             </p>
           )}
         </div>
@@ -345,14 +292,14 @@ function FriendSettingsRows({
             key={settings.account ?? ''}
             label="Dein Account"
             value={settings.account}
-            placeholder={fromProject?.account ?? '@gruene_hennef'}
+            placeholder={fallback.account ?? '@gruene_hennef'}
             maxLength={60}
             disabled={saving}
             onSave={(next) => set({ account: next })}
           />
-          {!settings.account && fromProject?.account && (
+          {!settings.account && fallback.account && (
             <p className="m-0 text-xs text-grey-500 dark:text-grey-400">
-              Leer: „{fromProject.account}“ aus dem Projekt
+              Leer: „{fallback.account}“ aus dem Projekt
             </p>
           )}
         </div>
