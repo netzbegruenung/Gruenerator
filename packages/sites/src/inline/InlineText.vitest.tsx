@@ -6,6 +6,7 @@ import {
   SITE_QUOTE_MAX,
   SITE_ROLE_MAX,
   SITE_SECTION_TITLE_MAX,
+  SITE_TAGLINE_MAX,
   SITE_TEXT_MAX_LENGTH,
   SITE_THEME_CONTENT_MAX_LENGTH,
   SITE_TITLE_MAX,
@@ -143,6 +144,17 @@ describe('field bindings', () => {
       maxLength: SITE_PERSON_NAME_MAX,
     });
     expect(textBinding('blocks.b1.role', 'quote')).toMatchObject({ maxLength: SITE_ROLE_MAX });
+  });
+
+  it('binds the callout: title, text and button label, not the link', () => {
+    expect(textBinding('blocks.b1.title', 'callout')).toMatchObject({
+      maxLength: SITE_SECTION_TITLE_MAX,
+    });
+    expect(textBinding('blocks.b1.text', 'callout')).toMatchObject({ maxLength: SITE_TAGLINE_MAX });
+    expect(textBinding('blocks.b1.buttonLabel', 'callout')).toMatchObject({
+      maxLength: SITE_ACTION_TEXT_MAX,
+    });
+    expect(textBinding('blocks.b1.buttonUrl', 'callout')).toBeNull();
   });
 
   it('takes the rich-text limit from the block type', () => {

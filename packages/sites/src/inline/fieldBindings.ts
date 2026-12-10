@@ -54,6 +54,11 @@ const BLOCK_TEXT: Partial<Record<SiteBlockType, Record<string, number>>> = {
   about: { title: SITE_SECTION_TITLE_MAX },
   text: { title: SITE_SECTION_TITLE_MAX, lead: SITE_LEAD_MAX },
   quote: { text: SITE_QUOTE_MAX, author: SITE_PERSON_NAME_MAX, role: SITE_ROLE_MAX },
+  callout: {
+    title: SITE_SECTION_TITLE_MAX,
+    text: SITE_TAGLINE_MAX,
+    buttonLabel: SITE_ACTION_TEXT_MAX,
+  },
   heroImage: { title: BANNER_TITLE_MAX, subtitle: BANNER_SUBTITLE_MAX },
   contact: { title: SITE_SECTION_TITLE_MAX },
   socialFeed: { title: SITE_SECTION_TITLE_MAX },

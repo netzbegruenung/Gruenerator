@@ -205,6 +205,14 @@ export function textBlocksSnapshot(
           author: 'Mira Sommer',
           role: 'Kandidatin für den Gemeinderat',
         },
+        {
+          id: 'ca',
+          type: 'callout',
+          title: 'Immer auf dem Laufenden',
+          text: 'Einmal im Monat, was im Gemeinderat passiert.',
+          buttonLabel: 'Zum Newsletter',
+          buttonUrl: '#kontakt',
+        },
         { id: 'contact', type: 'contact', title: 'Kontakt', backgroundImageUrl: '' },
       ],
     },
@@ -217,5 +225,6 @@ export function emptyTextBlocks(): SiteBlock[] {
   return [
     { id: 'tx', type: 'text', title: '', lead: '', content: doc() },
     { id: 'qu', type: 'quote', text: '', author: '', role: '' },
+    { id: 'ca', type: 'callout', title: '', text: '', buttonLabel: '', buttonUrl: '' },
   ] as SiteBlock[];
 }

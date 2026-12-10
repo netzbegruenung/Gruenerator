@@ -38,6 +38,7 @@ const slots = () => {
 const TYPES: [type: SiteBlock['type'], anchor: string, fields: string[]][] = [
   ['text', 'text', ['blocks.tx.title', 'blocks.tx.lead', 'blocks.tx.content']],
   ['quote', 'zitat', ['blocks.qu.text', 'blocks.qu.author', 'blocks.qu.role']],
+  ['callout', 'aufruf', ['blocks.ca.title', 'blocks.ca.text', 'blocks.ca.buttonLabel']],
 ];
 
 describe.each(TYPES)('%s block', (type, anchor, fields) => {
@@ -88,6 +89,26 @@ describe('quote block', () => {
     const out = section(html(textBlocksSnapshot()), 'quote');
     expect(out).toMatch(/<figure[\s\S]*<blockquote[\s\S]*<figcaption/);
     expect(out).toContain('Mira Sommer');
+  });
+});
+
+describe('callout block', () => {
+  const withLink = (buttonUrl: string) =>
+    withBlocks(
+      textBlocksSnapshot(),
+      textBlocksSnapshot().sections.blocks.map((b) =>
+        b.type === 'callout' ? ({ ...b, buttonUrl } as SiteBlock) : b
+      )
+    );
+
+  it('links its button', () => {
+    expect(section(html(withLink('#kontakt')), 'callout')).toContain('href="#kontakt"');
+  });
+
+  it('renders no button for an empty or unsafe link', () => {
+    for (const url of ['', 'javascript:alert(1)']) {
+      expect(section(html(withLink(url)), 'callout')).not.toContain('<a');
+    }
   });
 });
 

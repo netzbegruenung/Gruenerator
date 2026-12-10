@@ -63,6 +63,14 @@ const SAMPLES: { [K in SampleBlockType]: SiteBlockOf<K> } = {
     author: 'Mira Sommer',
     role: 'Kandidatin für den Gemeinderat',
   },
+  callout: {
+    id: 'beispiel',
+    type: 'callout',
+    title: 'Immer auf dem Laufenden',
+    text: 'Einmal im Monat, was im Gemeinderat passiert.',
+    buttonLabel: 'Zum Newsletter',
+    buttonUrl: '#kontakt',
+  },
   heroImage: {
     id: 'beispiel',
     type: 'heroImage',

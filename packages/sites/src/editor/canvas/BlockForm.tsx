@@ -3,6 +3,7 @@ import { type ReactNode } from 'react';
 
 import { AboutSectionEditor } from '../../components/editor/sections/AboutSectionEditor';
 import { ActionsSectionEditor } from '../../components/editor/sections/ActionsSectionEditor';
+import { CalloutSectionEditor } from '../../components/editor/sections/CalloutSectionEditor';
 import { ContactSectionEditor } from '../../components/editor/sections/ContactSectionEditor';
 import { HeroImageSectionEditor } from '../../components/editor/sections/HeroImageSectionEditor';
 import { HeroSectionEditor } from '../../components/editor/sections/HeroSectionEditor';
@@ -20,6 +21,7 @@ const FORMS: Record<SiteBlockType, (props: { blockId: string }) => ReactNode> = 
   about: AboutSectionEditor,
   text: NoFields,
   quote: NoFields,
+  callout: CalloutSectionEditor,
   heroImage: HeroImageSectionEditor,
   themes: ThemesSectionEditor,
   actions: ActionsSectionEditor,
