@@ -38,6 +38,10 @@ const base: Omit<Inputs, 'recent' | 'anniversary'> = {
   lvName: null,
   threadTail: [],
   memoryLines: '',
+  sharepic: false,
+  tone: 'locker',
+  postsFor: null,
+  account: null,
   feedback: [],
 };
 

@@ -60,15 +60,25 @@ describe('FriendsTab', () => {
     }
   });
 
-  it('offers the whole cast in the settings section', () => {
-    renderWithProviders(<FriendsTab />);
+  it('shows the chosen picture as one row until „Ändern" opens the cast', async () => {
+    const { user } = renderWithProviders(<FriendsTab />);
 
-    expect(screen.getAllByRole('button')).toHaveLength(GRUENERATOR_FRIENDS.length);
+    expect(screen.getByRole('img', { name: 'Aktuell: Feuri' }).tagName).toBe('IMG');
+    const toggle = screen.getByRole('button', { name: 'Ändern' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: /auswählen/ })).not.toBeInTheDocument();
+
+    await user.click(toggle);
+    expect(screen.getByRole('button', { name: 'Fertig' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getAllByRole('button', { name: /auswählen|Freischalten/ })).toHaveLength(
+      GRUENERATOR_FRIENDS.length
+    );
   });
 
-  it('marks the stored friend as the chosen one', () => {
+  it('marks the stored friend as the chosen one', async () => {
     avatarRobotId = 3;
-    renderWithProviders(<FriendsTab />);
+    const { user } = renderWithProviders(<FriendsTab />);
+    await user.click(screen.getByRole('button', { name: 'Ändern' }));
 
     const pressed = screen.getAllByRole('button', { pressed: true });
     expect(pressed).toHaveLength(1);
@@ -77,21 +87,29 @@ describe('FriendsTab', () => {
 
   it('saves the clicked friend', async () => {
     const { user } = renderWithProviders(<FriendsTab />);
+    await user.click(screen.getByRole('button', { name: 'Ändern' }));
 
     await user.click(screen.getByRole('button', { name: 'Robosam auswählen' }));
     expect(updateAvatar).toHaveBeenCalledWith(2);
   });
 
-  it('keeps Wolki locked until the Wolke is connected', () => {
-    renderWithProviders(<FriendsTab />);
+  it('keeps Wolki locked until the Wolke is connected', async () => {
+    const { user } = renderWithProviders(<FriendsTab />);
+    await user.click(screen.getByRole('button', { name: 'Ändern' }));
 
     expect(
       screen.getByRole('button', { name: /Wolki — verbinde deine Wolke zum Freischalten/ })
     ).toBeDisabled();
   });
 
-  it('has no axe violations', async () => {
-    const { container } = renderWithProviders(<FriendsTab />);
+  it('shows the Grünerator Friends only to instance admins', () => {
+    renderWithProviders(<FriendsTab />);
+    expect(screen.queryByRole('heading', { name: /Grünerator Friend/ })).not.toBeInTheDocument();
+  });
+
+  it('has no axe violations with the cast open', async () => {
+    const { container, user } = renderWithProviders(<FriendsTab />);
+    await user.click(screen.getByRole('button', { name: 'Ändern' }));
     expect(await axe(container)).toHaveNoViolations();
   });
 });
