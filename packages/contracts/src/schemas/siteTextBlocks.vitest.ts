@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import * as Y from 'yjs';
+
+import { decodeSiteDraft, duplicateSiteBlock, seedSiteDoc } from '../richtext/siteDoc.js';
+
+import { type RichTextDoc } from './richtext.js';
+import { siteDraftFromSite } from './siteDraft.js';
+import {
+  buildSitePreviewSnapshot,
+  buildSiteSnapshot,
+  type SiteBlock,
+  type SiteSnapshotSource,
+} from './sites.js';
+
+const rich = (text: string): RichTextDoc => ({
+  type: 'doc',
+  content: [
+    { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Abschnitt' }] },
+    { type: 'paragraph', content: [{ type: 'text', text }] },
+  ],
+});
+const long = (n: number) => 'x'.repeat(n + 1);
+
+/** One filled block per new type, and a patch that breaks one of its limits. */
+const CASES: { block: SiteBlock; broken: Record<string, unknown> }[] = [
+  {
+    block: {
+      id: 'tx',
+      type: 'text',
+      title: 'Warum ich kandidiere',
+      lead: 'Unsere Stadt kann mehr.',
+      content: rich('Zwei Absätze über mich.'),
+    },
+    broken: { lead: long(400) },
+  },
+];
+
+const source = (block: SiteBlock): SiteSnapshotSource => ({
+  site_title: 'Anna Beispiel',
+  tagline: '',
+  profile_image: '',
+  theme: 'dunkel',
+  contact_email: '',
+  contact_phone: '',
+  social_links: {},
+  legal: {
+    name: 'Anna Beispiel',
+    street: 'Hauptstraße 1',
+    postal_code: '10115',
+    city: 'Berlin',
+    email: 'anna@example.org',
+  },
+  sections: { blocks: [{ id: 'hero', type: 'hero' }, block] },
+});
+
+const seeded = (block: SiteBlock) => {
+  const ydoc = new Y.Doc();
+  seedSiteDoc(ydoc, siteDraftFromSite(source(block)), '2026-12-10T10:00:00.000Z');
+  return ydoc;
+};
+
+describe.each(CASES.map((c) => [c.block.type, c] as const))(
+  '%s block',
+  (_type, { block, broken }) => {
+    it('passes the publish snapshot when filled', () => {
+      const built = buildSiteSnapshot(source(block), 'de-DE');
+      expect(built.ok).toBe(true);
+      if (built.ok) expect(built.snapshot.sections.blocks[1]).toEqual(block);
+    });
+
+    it('fails publishing, and the preview keeps the block with that field reset', () => {
+      const bad = { ...block, ...broken } as SiteBlock;
+      expect(buildSiteSnapshot(source(bad), 'de-DE').ok).toBe(false);
+      const preview = buildSitePreviewSnapshot(source(bad), 'de-DE');
+      expect(preview.sections.blocks.map((b) => b.type)).toEqual(['hero', block.type]);
+    });
+
+    it('seeds, decodes and duplicates unchanged', () => {
+      const ydoc = seeded(block);
+      expect(decodeSiteDraft(ydoc).blocks[1]).toEqual(block);
+      const copyId = duplicateSiteBlock(ydoc, block.id);
+      const copy = decodeSiteDraft(ydoc).blocks.find((b) => b.id === copyId);
+      const strip = (b: SiteBlock | undefined) =>
+        b && 'items' in b
+          ? { ...b, id: '', items: b.items.map((item) => ({ ...item, id: '' })) }
+          : { ...b, id: '' };
+      expect(strip(copy)).toEqual(strip(block));
+    });
+  }
+);

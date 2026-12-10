@@ -16,6 +16,7 @@ export function siteCopy(locale: SupportedLocale) {
     socialFeedDefault: 'Instagram',
     contactDefault: 'Kontakt',
     aboutDefault: 'Über mich',
+    textDefault: 'Textabschnitt',
     socialList: 'Social Media',
     email: 'E-Mail',
     phone: 'Telefon',
@@ -30,6 +31,7 @@ export function siteCopy(locale: SupportedLocale) {
     heroGreeting: 'Hallo, ich bin ',
     emptyName: 'Dein Name',
     emptyAbout: 'Erzähl hier, wer du bist.',
+    emptyText: 'Schreib hier deinen Text.',
     emptyThemes: 'Noch keine Themen',
     emptyActions: 'Noch keine Mitmach-Aktionen',
     emptyInstagram: 'Füge deinen Instagram-Namen hinzu',
@@ -37,6 +39,7 @@ export function siteCopy(locale: SupportedLocale) {
     emptyHeroImage: 'Noch kein Bild',
     // Placeholders of empty fields while the editor edits the page in place.
     editTagline: 'Ein Satz über dich',
+    editLead: 'Einleitung',
     editBannerTitle: 'Überschrift',
     editBannerSubtitle: 'Untertitel',
     editThemeText: 'Worum geht es dir bei diesem Thema?',

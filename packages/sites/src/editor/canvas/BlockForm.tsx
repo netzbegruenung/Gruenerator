@@ -12,9 +12,13 @@ import { useDraft } from '../../draft/SiteDraftContext';
 
 import { BlockBackgroundField } from './BlockBackgroundField';
 
+/** Blocks whose every field is text on the page: nothing to set in the form but the background. */
+const NoFields = () => null;
+
 const FORMS: Record<SiteBlockType, (props: { blockId: string }) => ReactNode> = {
   hero: HeroSectionEditor,
   about: AboutSectionEditor,
+  text: NoFields,
   heroImage: HeroImageSectionEditor,
   themes: ThemesSectionEditor,
   actions: ActionsSectionEditor,

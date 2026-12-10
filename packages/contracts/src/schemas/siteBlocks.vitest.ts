@@ -21,10 +21,11 @@ const messages = (result: ReturnType<typeof page>) =>
   result.success ? [] : result.error.issues.map((issue) => issue.message);
 
 describe('site block registry', () => {
-  it('lists the seven types with their limits', () => {
+  it('lists the types with their limits', () => {
     expect(SITE_BLOCK_TYPES.map((spec) => spec.type)).toEqual([
       'hero',
       'about',
+      'text',
       'heroImage',
       'themes',
       'actions',

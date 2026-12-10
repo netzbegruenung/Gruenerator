@@ -3,13 +3,15 @@ import axe from 'axe-core';
 import { describe, expect, it } from 'vitest';
 
 import { renderSitePage } from '../server.js';
-import { fullSnapshot, maxSnapshot } from '../testing/fixtures.js';
+import { fullSnapshot, maxSnapshot, textBlocksSnapshot } from '../testing/fixtures.js';
 
 const cases = [
   ['home dunkel de-DE', 'home', fullSnapshot({ variant: 'dunkel', locale: 'de-DE' })],
   ['home hell de-DE', 'home', fullSnapshot({ variant: 'hell', locale: 'de-DE' })],
   ['home leuchtend de-AT', 'home', fullSnapshot({ variant: 'leuchtend', locale: 'de-AT' })],
   ['home max', 'home', maxSnapshot()],
+  ['text blocks dunkel de-DE', 'home', textBlocksSnapshot({ variant: 'dunkel', locale: 'de-DE' })],
+  ['text blocks hell de-AT', 'home', textBlocksSnapshot({ variant: 'hell', locale: 'de-AT' })],
   ['impressum de-DE', 'impressum', fullSnapshot({ locale: 'de-DE' })],
   ['datenschutz de-AT', 'datenschutz', fullSnapshot({ locale: 'de-AT' })],
 ] as const;

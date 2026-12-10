@@ -2,9 +2,11 @@ import {
   LEGAL_EMAIL_MAX,
   SITE_ABOUT_MAX_LENGTH,
   SITE_ACTION_TEXT_MAX,
+  SITE_LEAD_MAX,
   SITE_PHONE_MAX,
   SITE_SECTION_TITLE_MAX,
   SITE_TAGLINE_MAX,
+  SITE_TEXT_MAX_LENGTH,
   SITE_THEME_CONTENT_MAX_LENGTH,
   SITE_TITLE_MAX,
   type SiteBlock,
@@ -47,6 +49,7 @@ const isSiteText = (key: string): key is SiteTextKey => key in SITE_TEXT;
 /** Text leaves each block type renders in place, with their limits. */
 const BLOCK_TEXT: Partial<Record<SiteBlockType, Record<string, number>>> = {
   about: { title: SITE_SECTION_TITLE_MAX },
+  text: { title: SITE_SECTION_TITLE_MAX, lead: SITE_LEAD_MAX },
   heroImage: { title: BANNER_TITLE_MAX, subtitle: BANNER_SUBTITLE_MAX },
   contact: { title: SITE_SECTION_TITLE_MAX },
   socialFeed: { title: SITE_SECTION_TITLE_MAX },
@@ -62,7 +65,7 @@ const RICH_TEXT: {
   block: Partial<Record<SiteBlockType, number>>;
   item: Partial<Record<SiteCardType, number>>;
 } = {
-  block: { about: SITE_ABOUT_MAX_LENGTH },
+  block: { about: SITE_ABOUT_MAX_LENGTH, text: SITE_TEXT_MAX_LENGTH },
   item: { themes: SITE_THEME_CONTENT_MAX_LENGTH },
 };
 

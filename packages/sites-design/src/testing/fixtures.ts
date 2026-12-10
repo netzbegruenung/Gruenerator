@@ -180,3 +180,32 @@ export function maxSnapshot(): PublishedSiteSnapshot {
     },
   });
 }
+
+/** The text blocks (Plan 1), each filled: hero, then one block of every new type, then contact. */
+export function textBlocksSnapshot(
+  overrides: Partial<PublishedSiteSnapshot> = {}
+): PublishedSiteSnapshot {
+  const base = fullSnapshot();
+  return parse({
+    ...base,
+    sections: {
+      blocks: [
+        { id: 'hero', type: 'hero' },
+        {
+          id: 'tx',
+          type: 'text',
+          title: 'Warum ich kandidiere',
+          lead: 'Unsere Stadt kann mehr, wenn wir sie gemeinsam gestalten.',
+          content: doc(heading('Abschnitt'), paragraph('Seit zwölf Jahren wohne ich hier.')),
+        },
+        { id: 'contact', type: 'contact', title: 'Kontakt', backgroundImageUrl: '' },
+      ],
+    },
+    ...overrides,
+  });
+}
+
+/** One empty block of every new type, as `defaultSiteBlock` creates it. */
+export function emptyTextBlocks(): SiteBlock[] {
+  return [{ id: 'tx', type: 'text', title: '', lead: '', content: doc() } as SiteBlock];
+}

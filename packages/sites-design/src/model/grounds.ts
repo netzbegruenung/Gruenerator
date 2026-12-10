@@ -18,6 +18,7 @@ export const HEADER_GROUND: SiteGround = 'paper';
 const GROUNDS: Record<SitePart, Record<SiteVariant, SiteGround>> = {
   hero: { dunkel: 'deep', hell: 'surface', leuchtend: 'vivid' },
   about: { dunkel: 'paper', hell: 'paper', leuchtend: 'paper' },
+  text: { dunkel: 'paper', hell: 'paper', leuchtend: 'paper' },
   heroImage: { dunkel: 'photo', hell: 'photo', leuchtend: 'photo' },
   themes: { dunkel: 'surface', hell: 'paper', leuchtend: 'deep' },
   actions: { dunkel: 'paper', hell: 'surface', leuchtend: 'paper' },
