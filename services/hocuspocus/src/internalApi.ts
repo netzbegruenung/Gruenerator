@@ -116,9 +116,16 @@ export function appendBoardCards(
   const ids = cards.map(
     (card, i) => card.id ?? `row-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 8)}`
   );
+  // A card whose id is already on the board is not written again: a confirm that
+  // failed after the write (mirror, notification, timeout) is retried with the same
+  // ids, and a second row with the same id would shadow every later edit.
+  const existing = new Set(yRows.toArray().map((row) => (row as { id?: unknown } | null)?.id));
   doc.transact(() => {
     cards.forEach((card, i) => {
-      yRows.push([buildBoardCardRow(card, fields, { userId, now, id: ids[i] as string })]);
+      const id = ids[i] as string;
+      if (existing.has(id)) return;
+      existing.add(id);
+      yRows.push([buildBoardCardRow(card, fields, { userId, now, id })]);
     });
   }, TRANSACT_ORIGIN);
   return ids;

@@ -1059,7 +1059,13 @@ async function prepareCardRow(
 ): Promise<{ row: NewBoardCard; hinweis: string | null } | { error: Record<string, unknown> }> {
   const title = draft.title.trim();
   if (!title) return { error: { error: 'Jede Karte braucht einen Titel.' } };
-  const row: NewBoardCard = { title };
+  // Die Karten-Id steht schon im Vorschlag: die Bestätigung ordnet Verlauf und
+  // Benachrichtigung der richtigen Karte zu, und ein wiederholtes Bestätigen nach
+  // einem späten Fehler schreibt dieselbe Karte nicht ein zweites Mal.
+  const row: NewBoardCard = {
+    id: `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    title,
+  };
   if (draft.status) {
     const statusId = resolveStatusId(board.fields, draft.status);
     if (!statusId) {
@@ -1088,9 +1094,6 @@ async function prepareCardRow(
     const resolved = await resolveCardAssignee(board.id, draft.assignee, projectId, selfId);
     if (resolved.ok) {
       row.assignee = resolved.assignee;
-      // Die Karten-Id steht schon im Vorschlag, damit die Bestätigung Verlauf
-      // und Benachrichtigung der richtigen Karte zuordnen kann.
-      row.id = `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     } else if (resolved.kind === 'ambiguous') {
       return { error: { ...resolved.result, karte: title } };
     } else {
