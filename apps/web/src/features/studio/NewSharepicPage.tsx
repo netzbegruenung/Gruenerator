@@ -3,17 +3,22 @@ import { CanvasEditorSkeleton } from '@gruenerator/canvas-editor/skeleton';
 import { sharepicFormatSchema, wideFormatIdSchema } from '@gruenerator/contracts';
 import { slideLayoutConfigId } from '@gruenerator/contracts/slides';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
+import {
+  isStudioCanvasFormat,
+  newDesignTitle,
+  type StudioCanvasFormat,
+} from '@gruenerator/shared/studio';
 import { Button } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type JSX } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
+import { useHostAwareBack } from '../../hooks/useHostAwareBack';
+import { hasNativeEditorBar } from '../../hooks/useNativeEditorBar';
 import { useAuthStore } from '../../stores/authStore';
 import { createSlideDeck } from '../docs/createSlideDeck';
 import { seedCanvasQuery } from '../image-studio/canvasQuery';
 import { OPEN_VORLAGEN_STATE } from '../image-studio/openTabState';
-
-import { isStudioCanvasFormat, newDesignTitle, type StudioCanvasFormat } from './studioFormats';
 
 /**
  * `/studio/sharepic/neu[?format=…]` — a new design from the Studio's format
@@ -30,6 +35,8 @@ export default function NewSharepicPage(): JSX.Element {
   const requested = useSearchParams()[0].get('format');
   const format: StudioCanvasFormat | null =
     requested === null ? 'post-portrait' : isStudioCanvasFormat(requested) ? requested : null;
+  // In the app's web viewer there is no Studio page to go back to: close instead.
+  const back = useHostAwareBack('/studio');
   const [failure, setFailure] = useState<string | null>(null);
   const error = format === null ? 'Dieses Format gibt es im Studio nicht.' : failure;
   // StrictMode runs effects twice; one click, one canvas.
@@ -85,13 +92,13 @@ export default function NewSharepicPage(): JSX.Element {
     })();
   }, [format, locale, navigate, queryClient]);
 
-  if (!error) return <CanvasEditorSkeleton />;
+  if (!error) return <CanvasEditorSkeleton topBar={!hasNativeEditorBar()} />;
 
   return (
     <div className="mx-auto flex max-w-[28rem] flex-col items-center gap-4 px-md py-16 text-center">
       <p className="text-lg font-semibold text-foreground-heading">Design nicht angelegt</p>
       <p className="text-sm text-foreground">{error}</p>
-      <Button variant="brand-outline" size="brand" onClick={() => void navigate('/studio')}>
+      <Button variant="brand-outline" size="brand" onClick={back}>
         Zurück zum Studio
       </Button>
     </div>

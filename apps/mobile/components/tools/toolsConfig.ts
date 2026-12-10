@@ -70,6 +70,15 @@ const VORLAGEN: ToolDef = {
   route: '/(focused)/vorlagen',
 };
 
+/** Web's `/studio`: new designs by format, „Deine Inhalte" and the Vorlagen. */
+const STUDIO: ToolDef = {
+  id: 'studio',
+  title: 'Studio',
+  description: 'Designs, Videos & Vorlagen',
+  icon: toolIconKey('studio'),
+  route: '/(focused)/studio',
+};
+
 /**
  * The Studio tools, mirroring web's Studio overview: the create menu on
  * Arbeiten, and the drawer once starred. Sharepics and KI-Bilder are made in
@@ -137,7 +146,7 @@ export const STUDIO_TOOL_GLYPHS: Record<string, IoniconsIconName> = {
 
 /**
  * The tools on top of Arbeiten, two rows of four: Grüneratoren, Wissen,
- * Projekte (web's order) and the Marktplatz, then Vorlagen, Übersetzer, Scanner
+ * Projekte (web's order) and the Marktplatz, then Studio, Vorlagen, Übersetzer
  * and „Weitere" — favourites first, the dock sorts. „Weitere" holds the rest,
  * the Doku and the newsletter as links, like web's Weitere menu. Scanner has no
  * web tile; it is the one mobile-only tool.
@@ -156,6 +165,7 @@ export const WORKPLACE_TILES: WorkplaceTool[] = [
   },
   PROJEKTE,
   MARKTPLATZ,
+  STUDIO,
   VORLAGEN,
   {
     id: 'uebersetzer',
