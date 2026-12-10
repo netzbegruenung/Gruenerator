@@ -62,8 +62,6 @@ export interface DirectSearchResult {
     priority?: NotebookSourcePriority;
   }>;
   cached?: boolean;
-  /** Ein Hinweis an das Modell zu genau dieser Suche (der Katalog reicht ihn durch). */
-  hinweis?: string;
   /**
    * Der Cross-Encoder war für diesen Aufruf bestellt und ist ausgefallen. Kein
    * Fehler: die Reihenfolge ist die ohne Reranker. Gelesen wird das Feld vom

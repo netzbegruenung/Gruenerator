@@ -18,6 +18,15 @@ vi.mock('../../../../agents/langgraph/ChatGraph/nodes/searchNode.js', () => ({
   executeMultiDocFanout: (...a: unknown[]) => fanout(...a),
 }));
 
+const priorityCollections = vi.hoisted(() => vi.fn());
+vi.mock('../../../../services/notebook/resolvePriorities.js', () => ({
+  loadPriorityLookup: async (collections: unknown) => {
+    priorityCollections(collections);
+    return (r: { collection_id?: string; document_id: string; content_type?: string | null }) =>
+      r.document_id === 'doc-wp' || r.content_type === 'beschluss' ? 'high' : null;
+  },
+}));
+
 const src = (kind: DocumentSource['kind'], id: string, label = id): DocumentSource => ({
   kind,
   id,
@@ -211,6 +220,59 @@ describe('retrieveAttachedDocuments', () => {
     await retrieveAttachedDocuments(state, 'Löschfristen');
 
     expect(fanout.mock.calls[0]?.[3]).toEqual({ rerankChunks: true });
+  });
+
+  it('stempelt die Priorität aus dem eigenen Notebook und der LV-Kategorie', async () => {
+    fanout.mockResolvedValue({
+      perSourceResults: {
+        'doc-wp': [
+          {
+            source: 'document:doc-wp',
+            title: 'WP',
+            content: 'a',
+            relevance: 0.5,
+            documentId: 'doc-wp',
+          },
+        ],
+        'doc-pm': [
+          {
+            source: 'document:doc-pm',
+            title: 'PM',
+            content: 'b',
+            relevance: 0.6,
+            documentId: 'doc-pm',
+          },
+        ],
+        nrw: [
+          {
+            source: 'gruenerator:nrw',
+            title: 'Beschluss',
+            content: 'c',
+            relevance: 0.4,
+            documentId: 'lv-1',
+            collectionId: 'nrw',
+            contentType: 'beschluss',
+          },
+        ],
+      },
+      searchedCollections: [],
+      errors: [],
+    });
+    const state = stateWith({
+      documentSources: [src('document', 'doc-wp'), src('document', 'doc-pm')],
+      documentNotebookIds: { 'doc-wp': 'nb-1', 'doc-pm': 'nb-1' },
+    });
+
+    const results = await retrieveAttachedDocuments(state, 'Tempo');
+
+    expect(results.map((r) => [r.title, r.priority ?? null])).toEqual([
+      ['PM', null],
+      ['WP', 'high'],
+      ['Beschluss', 'high'],
+    ]);
+    expect(priorityCollections).toHaveBeenCalledWith(
+      expect.arrayContaining([{ id: 'nb-1', isSystem: false }])
+    );
   });
 
   it('ruft ohne Dokumente und ohne Abfrage gar nichts ab', async () => {
