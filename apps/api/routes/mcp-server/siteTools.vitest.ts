@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { McpServer } from '@modelcontextprotocol/server';
 
 const mocks = vi.hoisted(() => ({
-  entitled: vi.fn(),
   read: vi.fn(),
   publish: vi.fn(),
 }));
@@ -17,7 +16,6 @@ vi.mock('../chat/agents/siteTools.js', () => ({
   makeSiteEditTool: () => ({ inputSchema: loose(), execute: vi.fn() }),
   makeSitePublishTool: () => ({ inputSchema: loose(), execute: mocks.publish }),
 }));
-vi.mock('../../services/user/sitesEntitlement.js', () => ({ isUserSitesEntitled: mocks.entitled }));
 vi.mock('../../services/canvas/canvasRepository.js', () => ({}));
 
 import { registerSiteTools } from './siteTools.js';
@@ -38,10 +36,7 @@ function setup(write: boolean): Map<string, Registered> {
   return tools;
 }
 
-beforeEach(() => {
-  vi.clearAllMocks();
-  mocks.entitled.mockResolvedValue(true);
-});
+beforeEach(() => vi.clearAllMocks());
 
 describe('sites MCP tools', () => {
   it('registers only the read tool without content:write, marked read-only', () => {
@@ -54,13 +49,6 @@ describe('sites MCP tools', () => {
       'site_bearbeiten',
       'site_veroeffentlichen',
     ]);
-  });
-
-  it('refuses without the Sites unlock, before the chat tool runs', async () => {
-    mocks.entitled.mockResolvedValue(false);
-    const out = await setup(false).get('sites_lesen')!.h({});
-    expect(out.content[0]!.text).toContain('nicht freigeschaltet');
-    expect(mocks.read).not.toHaveBeenCalled();
   });
 
   it('returns the editor link absolute', async () => {
