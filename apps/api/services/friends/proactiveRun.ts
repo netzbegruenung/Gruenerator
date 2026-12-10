@@ -47,6 +47,7 @@ import { aiObject } from '../ai/generate.js';
 import { loadBriefingProfile } from '../briefing/collectInputs.js';
 import { berlinDay, shiftDay } from '../briefing/time.js';
 import { acquireThreadRun } from '../chat/threadRunLock.js';
+import { loadProjectRunContext } from '../groups/projectRunContext.js';
 import { numberMemories, renderMemoryLines } from '../memory/memoryPrompt.js';
 import { loadTurnMemories } from '../memory/memoryRetrieval.js';
 import { createNotification } from '../notifications/NotificationService.js';
@@ -54,6 +55,7 @@ import { getInternalFriendPrompt } from '../skills/internalPrompts.js';
 
 import { mailFriendMessage } from './friendMail.js';
 import { getFriendPrefs, setFriendProactive } from './friendPrefs.js';
+import { friendThreadProjectId, getFriendProjectDefaults } from './friendProject.js';
 import { effectiveLandesverband, postsForFromRoles } from './friendRoles.js';
 import { draftFriendSharepic, SHAREPIC_FAILED_NOTE, sharepicToolCall } from './friendSharepic.js';
 import { FRIEND_PROACTIVE_INTENT, findFriendThread } from './friendThread.js';
@@ -136,7 +138,12 @@ export interface Inputs {
   tone: FriendTone;
   postsFor: string | null;
   account: string | null;
+  /** Das Projekt, in dem der Friend arbeitet (Projekt des Threads), mit seinen Anweisungen. */
+  project: { name: string; instructions: string | null } | null;
 }
+
+/** Projekt-Anweisungen im Lauf-Prompt: genug für Haltung und Ton, nicht für ein ganzes Handbuch. */
+const PROJECT_INSTRUCTIONS_MAX = 2000;
 
 // ── Ledger ──────────────────────────────────────────────────────────────────
 
@@ -295,13 +302,13 @@ async function loadThreadTail(threadId: string): Promise<{
   };
 }
 
-async function loadMemoryLines(userId: string): Promise<string> {
+async function loadMemoryLines(userId: string, groupId: string | null): Promise<string> {
   const rows = (await getPostgresInstance().query(
     `SELECT memory_enabled FROM profiles WHERE id = $1`,
     [userId]
   )) as Array<{ memory_enabled: boolean | null }>;
   if (rows[0]?.memory_enabled === false) return '';
-  const turn = await loadTurnMemories(userId, 'Social Media Posts', { groupId: null });
+  const turn = await loadTurnMemories(userId, 'Social Media Posts', { groupId });
   return renderMemoryLines(numberMemories(turn));
 }
 
@@ -369,6 +376,7 @@ export function buildPrompt(inputs: Inputs, day: string): string {
   if (inputs.firstName) parts.push(`Die Person heißt ${inputs.firstName}.`);
   if (inputs.locale === 'de-AT') parts.push('Die Person ist in Österreich aktiv.');
   if (inputs.lvName) parts.push(`Ihr Landesverband: ${inputs.lvName}.`);
+  if (inputs.project) parts.push(`Du arbeitest im Projekt „${inputs.project.name}".`);
   if (inputs.postsFor) parts.push(`Sie postet für: ${inputs.postsFor}.`);
   if (inputs.account) parts.push(`Ihr Account: @${inputs.account.replace(/^@/, '')}.`);
   parts.push(`Gewünschter Ton: ${inputs.tone}.`);
@@ -387,6 +395,11 @@ export function buildPrompt(inputs: Inputs, day: string): string {
       ? `## Heute vor einem Jahr gepostet\n${inputs.anniversary.map((p, i) => anniversaryLine(`J${i + 1}`, p, day)).join('\n\n')}`
       : '## Heute vor einem Jahr gepostet\n(keine)'
   );
+  if (inputs.project?.instructions) {
+    parts.push(
+      `## Anweisungen des Projekts „${inputs.project.name}"\n${inputs.project.instructions.slice(0, PROJECT_INSTRUCTIONS_MAX)}`
+    );
+  }
   if (inputs.memoryLines) parts.push(`## Gedächtnis der Person\n${inputs.memoryLines}`);
   if (inputs.feedback.length > 0) {
     const lines = inputs.feedback.map(
@@ -664,7 +677,17 @@ export async function runFriendProactive(
     const country = profile.locale === 'de-AT' ? 'AT' : 'DE';
     const since = (await previousRunDay(userId, friendId, day)) ?? shiftDay(day, -2);
     const prefs = (await getFriendPrefs(userId, [friendId])).get(friendId)!;
-    const lv = effectiveLandesverband(prefs.landesverband, profile.roles);
+    // Das Projekt des Threads, solange die Person dort aktives Mitglied ist; seine
+    // Vorgaben gelten nach den eigenen Werten und vor den Rollen.
+    const projectId = await friendThreadProjectId(userId, friendId);
+    const project = projectId ? await loadProjectRunContext(projectId, userId) : null;
+    const projectDefaults = project
+      ? await getFriendProjectDefaults(project.groupId, friendId)
+      : null;
+    const lv = effectiveLandesverband(
+      prefs.landesverband ?? projectDefaults?.landesverband ?? null,
+      profile.roles
+    );
     // Beide Plattformen = kein Filter; Qdrant kennt je Abfrage nur eine.
     const platform = prefs.platforms.length === 1 ? prefs.platforms[0]! : null;
     // Erst das Material: ohne einen noch nicht beurteilten Post endet der Lauf
@@ -705,7 +728,7 @@ export async function runFriendProactive(
 
     const [tail, memoryLines, feedback] = await Promise.all([
       loadThreadTail(thread.threadId),
-      loadMemoryLines(userId),
+      loadMemoryLines(userId, project?.groupId ?? null),
       loadFeedback(userId, friendId, day),
     ]);
     const inputs: Inputs = {
@@ -718,8 +741,15 @@ export async function runFriendProactive(
       feedback,
       sharepic: prefs.sharepic,
       tone: prefs.tone,
-      postsFor: prefs.postsFor ?? postsForFromRoles(profile.roles)[0] ?? null,
-      account: prefs.account,
+      postsFor:
+        prefs.postsFor ?? projectDefaults?.postsFor ?? postsForFromRoles(profile.roles)[0] ?? null,
+      account: prefs.account ?? projectDefaults?.account ?? null,
+      project: project
+        ? {
+            name: project.projectName,
+            instructions: project.projectInstructions?.text ?? null,
+          }
+        : null,
     };
     const shown = [...inputs.recent, ...inputs.anniversary].map((p) => p.url);
 
