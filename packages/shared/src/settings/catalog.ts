@@ -311,6 +311,22 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     description: 'Die Nachricht kommt zusätzlich an deine E-Mail-Adresse',
   },
   {
+    id: 'friends.social.projekt',
+    tab: 'friends',
+    adminOnly: true,
+    title: 'Projekt',
+    description:
+      'Seine Anweisungen, Dateien und das Projekt-Gedächtnis gelten im Chat und in der Nachricht',
+  },
+  {
+    id: 'friends.social.projekt_vorgaben',
+    tab: 'friends',
+    adminOnly: true,
+    title: 'Für alle im Projekt',
+    description:
+      'Als Admin des Projekts legst du fest, was für alle gilt, die nichts Eigenes eintragen',
+  },
+  {
     id: 'friends.social.postet_fuer',
     tab: 'friends',
     adminOnly: true,
