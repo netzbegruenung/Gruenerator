@@ -1,5 +1,6 @@
 import { useChatConfigStore, createChatApiClient, type ChatApiClient } from '@gruenerator/chat';
 import { router } from 'expo-router';
+import { AppState } from 'react-native';
 
 import { useNoticeStore } from '../stores/noticeStore';
 import { getErrorMessage } from '../utils/errors';
@@ -22,6 +23,21 @@ async function mobileFetch(url: string, options?: RequestInit): Promise<Response
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...devBypassHeaders(),
     },
+  });
+}
+
+/** Resolves once the app is active (or the signal aborts). */
+function waitUntilForeground(signal?: AbortSignal): Promise<void> {
+  if (AppState.currentState === 'active' || signal?.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      sub.remove();
+      resolve();
+    };
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') done();
+    });
+    signal?.addEventListener('abort', done, { once: true });
   });
 }
 
@@ -87,6 +103,7 @@ export function configureMobileChat(): void {
     docsBaseUrl: WEB_ORIGIN,
     onEditInDocs: mobileEditInDocs,
     platform: 'app',
+    waitUntilForeground,
     notify: (kind, message, description) =>
       useNoticeStore.getState().show(kind, message, description),
   });
