@@ -56,6 +56,9 @@ const EXPECTED_PUBLIC_PATHS = [
   '/login',
   '/register',
   '/sites/login',
+  // Server-side sharepic renderer (services/canvas-render). Renders only the
+  // job it is handed; every image it loads needs the per-job asset token.
+  '/render-host',
   // 404 — anonymous visitors get "not found" instead of a login bounce.
   '*',
 ];

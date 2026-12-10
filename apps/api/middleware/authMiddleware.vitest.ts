@@ -51,6 +51,8 @@ const envMock = {
   NODE_ENV: 'development' as 'development' | 'production' | 'test',
   ALLOW_DEV_AUTH_BYPASS: false,
   DEV_AUTH_BYPASS_TOKEN: null as string | null,
+  CANVAS_RENDER_ASSET_SECRET: 'asset-secret',
+  CANVAS_RENDER_TOKEN: 'service-token',
 };
 
 vi.mock('../config/env.js', () => ({
@@ -86,6 +88,7 @@ vi.mock('../utils/observability/captureAuthIssue.js', () => ({
 
 // Import AFTER mocks so the middleware picks up the mocked modules.
 const { requireAuth, optionalAuth, requireAdmin, getUserId } = await import('./authMiddleware.js');
+const { signRenderAssetToken } = await import('../services/canvasRender/assetToken.js');
 
 // ── Test helpers ──────────────────────────────────────────────────────────
 
@@ -463,6 +466,69 @@ describe('session_not_found row classification', () => {
     await fireResolveNull('debouncd');
 
     expect(sessionRowsMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ── render asset token (services/canvas-render) ─────────────────────────
+
+describe('render asset token', () => {
+  const profileRow = {
+    id: 'user-1',
+    email: 'alice@example.com',
+    display_name: 'Alice',
+    created_at: new Date('2026-01-01'),
+    updated_at: new Date('2026-01-01'),
+  };
+
+  function assetReq(originalUrl: string, method = 'GET', token = signRenderAssetToken('user-1')) {
+    return mockReq({
+      originalUrl,
+      method,
+      headers: { 'x-canvas-render-asset-token': token ?? '' },
+    });
+  }
+
+  it('signs the image request in as the person, never as admin', async () => {
+    sessionRowsMock.mockResolvedValueOnce([profileRow] as never);
+    const req = assetReq('/api/image-picker/stock-image/a.jpg?w=2160');
+    const next = vi.fn() as NextFunction;
+
+    await requireAuth(req, mockRes().res, next);
+
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(req.user?.id).toBe('user-1');
+    expect(req.user?.is_admin).toBe(false);
+    expect(getSessionMock).not.toHaveBeenCalled();
+  });
+
+  it('is ignored outside image reads', async () => {
+    getSessionMock.mockResolvedValue(null);
+    for (const [url, method] of [
+      ['/api/auth/profile', 'GET'],
+      ['/api/media/upload', 'POST'],
+    ] as const) {
+      const { res, state } = mockRes();
+      await requireAuth(assetReq(url, method), res, vi.fn() as NextFunction);
+      expect(state.statusCode, url).toBe(401);
+    }
+  });
+
+  it('is ignored when forged', async () => {
+    getSessionMock.mockResolvedValue(null);
+    const { res, state } = mockRes();
+    await requireAuth(
+      assetReq('/api/media/x.jpg', 'GET', 'eyJ1c2VySWQiOiJ1In0.forged'),
+      res,
+      vi.fn() as NextFunction
+    );
+    expect(state.statusCode).toBe(401);
+  });
+
+  it('lets optionalAuth routes see the person too', async () => {
+    sessionRowsMock.mockResolvedValueOnce([profileRow] as never);
+    const req = assetReq('/api/share/abc/preview');
+    await optionalAuth(req, mockRes().res, vi.fn() as NextFunction);
+    expect(req.user?.id).toBe('user-1');
   });
 });
 

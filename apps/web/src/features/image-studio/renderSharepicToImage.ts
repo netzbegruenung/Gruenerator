@@ -154,7 +154,8 @@ function runRender(
   initialProps: Record<string, unknown>,
   quality: RenderQuality,
   formatId: string | null,
-  transparent: boolean
+  transparent: boolean,
+  strict: boolean
 ): Promise<string | null> {
   const pixelRatio = PIXEL_RATIO[quality];
   const prepare = async () => {
@@ -262,7 +263,14 @@ function runRender(
         // Past the deadline, capture whatever has loaded: a preview without
         // its photo still beats no preview.
         const deadline = Date.now() - startTime > maxWaitMs;
-        if (!deadline && canvasRef.imagesSettled?.() === false) return;
+        const settled = canvasRef.imagesSettled?.() !== false;
+        if (!deadline && !settled) return;
+        // A strict caller mails or stores the picture without anyone looking at
+        // it first; a sharepic without its photo is a failure there, not a fallback.
+        if (strict && !settled) {
+          finish(null);
+          return;
+        }
 
         try {
           const dataUrl = canvasRef.toDataURL(
@@ -291,10 +299,11 @@ function keyFor(
   initialProps: Record<string, unknown>,
   quality: string,
   formatId: string | null,
-  transparent: boolean
+  transparent: boolean,
+  strict: boolean
 ): string {
   try {
-    return `${quality}:${formatId}:${transparent}:${canvasType}:${JSON.stringify(initialProps)}`;
+    return `${quality}:${formatId}:${transparent}:${strict}:${canvasType}:${JSON.stringify(initialProps)}`;
   } catch {
     // Circular or otherwise unserialisable props: use a key that can never
     // match, so the render still happens — it just does not dedupe.
@@ -370,16 +379,19 @@ export function renderSharepicToImage(
     formatId?: string;
     /** Without the page background, e.g. the preview of a sticker Vorlage. */
     transparent?: boolean;
+    /** Resolve null instead of capturing a page whose images did not all load. */
+    strict?: boolean;
   }
 ): Promise<string | null> {
   const quality = options?.quality ?? 'full';
   const transparent = options?.transparent ?? false;
+  const strict = options?.strict ?? false;
   if ('creatorSpec' in initialProps) {
     const creator = parseSharepicChatProps(initialProps);
     return creator ? renderCreatorSlide(creator, quality) : Promise.resolve(null);
   }
   const formatId = options?.formatId ?? storedSize(initialProps);
-  return queue.run(keyFor(canvasType, initialProps, quality, formatId, transparent), () =>
-    runRender(canvasType, initialProps, quality, formatId, transparent)
+  return queue.run(keyFor(canvasType, initialProps, quality, formatId, transparent, strict), () =>
+    runRender(canvasType, initialProps, quality, formatId, transparent, strict)
   );
 }
