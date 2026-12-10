@@ -108,8 +108,11 @@ try {
   const res = await fetch(APP + ${JSON.stringify(SHAREPIC_WIDGET_MANIFEST_PATH)}, { cache: 'no-store' });
   if (!res.ok) throw new Error('manifest ' + res.status);
   const { entry } = await res.json();
-  const widget = await import(APP + entry);
-  await widget.mount(root, { appBase: APP });
+  // The entry registers itself: an app build may drop entry exports.
+  await import(APP + entry);
+  const widget = globalThis.GrueneratorSharepicWidget;
+  if (!widget) throw new Error('widget entry did not register');
+  await widget.mount(root);
 } catch (err) {
   console.error('[gruenerator] sharepic widget failed to load', err);
   root.innerHTML = '<p class="error" role="alert">Das Sharepic-Widget konnte nicht geladen werden. Erstelle das Sharepic im Grünerator-Chat unter ' + APP.replace(/^https?:\\/\\//, '') + '/chat.</p>';
