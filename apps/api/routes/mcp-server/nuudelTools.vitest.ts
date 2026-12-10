@@ -14,13 +14,17 @@ const mocks = vi.hoisted(() => ({
 // Write tools: the chat tools are faked at their execute; the wrapper is under test.
 const loose = () => z.object({}).passthrough();
 
-vi.mock('../chat/agents/nuudelTools.js', async (orig) => ({
-  ...(await orig<typeof import('../chat/agents/nuudelTools.js')>()),
-  nuudelConfigured: () => true,
-  makeNuudelCreateTool: () => ({ inputSchema: loose(), execute: mocks.create }),
-  makeNuudelEditTool: () => ({ inputSchema: loose(), execute: mocks.edit }),
-  makeNuudelDeleteTool: () => ({ inputSchema: loose(), execute: mocks.del }),
-}));
+vi.mock('../chat/agents/nuudelTools.js', async (orig) => {
+  const real = await orig<typeof import('../chat/agents/nuudelTools.js')>();
+  return {
+    ...real,
+    nuudelConfigured: () => true,
+    // The real schema, so its refinements (past dates) are exercised.
+    makeNuudelCreateTool: () => ({ inputSchema: real.createInputSchema(), execute: mocks.create }),
+    makeNuudelEditTool: () => ({ inputSchema: loose(), execute: mocks.edit }),
+    makeNuudelDeleteTool: () => ({ inputSchema: loose(), execute: mocks.del }),
+  };
+});
 
 vi.mock('../../services/nuudel/polls.js', async (orig) => ({
   ...(await orig<typeof import('../../services/nuudel/polls.js')>()),
@@ -161,6 +165,15 @@ describe('nuudel MCP write tools', () => {
     const err = await tool.h({ umfrage: 'x', titel: 'Neu', confirm: true });
     expect(err.isError).toBe(true);
     expect(err.content[0].text).toContain('nicht erreichbar');
+  });
+
+  it('rejects a date in the past before asking for confirmation', async () => {
+    const res = await setupAll(true)
+      .get('nuudel_umfrage_anlegen')!
+      .h({ ...createArgs, termine: [{ tag: '2020-01-01' }], confirm: true });
+    expect(res.content[0].text).toContain('Vergangenheit');
+    expect(res.content[0].text).not.toContain('Bestätigung erforderlich');
+    expect(mocks.create).not.toHaveBeenCalled();
   });
 
   it('delete with confirm calls the service', async () => {
