@@ -140,6 +140,8 @@ export interface RegisterAiToolOptions {
   /** MCP-native handlers keyed by action — intercepted before the chat tool runs. */
   overrides?: Record<string, (args: Record<string, unknown>) => Promise<unknown>>;
   readOnly?: boolean;
+  /** Tool talks to an external service (annotation `openWorldHint`). */
+  openWorld?: boolean;
 }
 
 export function registerAiTool(
@@ -179,7 +181,7 @@ export function registerAiTool(
       annotations: {
         readOnlyHint: opts.readOnly ?? false,
         destructiveHint: !(opts.readOnly ?? false),
-        openWorldHint: false,
+        openWorldHint: opts.openWorld ?? false,
       },
     },
     async (args: Record<string, unknown>) => {
