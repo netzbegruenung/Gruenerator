@@ -69,6 +69,19 @@ describe('sites MCP tools', () => {
     expect(out.content.map((c) => c.text).join('\n')).toMatch(/https?:\/\/[^"\s]+\/sites\/anna/);
   });
 
+  it('keeps the hint and the failing paths in the error text', async () => {
+    mocks.read.mockResolvedValue({
+      error: 'invalid',
+      note: 'Nichts ist gespeichert.',
+      issues: [{ path: 'ops.0.image', message: 'Bild nicht erlaubt' }],
+    });
+    const out = await setup(false).get('sites_lesen')!.h({});
+    expect(out.isError).toBe(true);
+    expect(out.content[0]!.text).toBe(
+      'invalid\nNichts ist gespeichert.\n- ops.0.image: Bild nicht erlaubt'
+    );
+  });
+
   it('publishes only with confirm=true', async () => {
     const tool = setup(true).get('site_veroeffentlichen')!;
     const asked = await tool.h({ site: 'anna', veroeffentlichen: true });

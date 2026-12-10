@@ -46,6 +46,28 @@ export function absolutizeEditorLinks(value: unknown): unknown {
 
 type ToolArgs = Record<string, unknown>;
 
+/**
+ * Die Brücke zeigt von `{error}` nur den String (`chatToolBridge.ts`). Die Chat-Werkzeuge
+ * tragen daneben `note`, `issues` und `stale` — ohne sie wüsste ein MCP-Client nicht,
+ * welche Operation scheiterte oder welche Blöcke er neu lesen muss.
+ */
+function foldErrorDetails(result: unknown): unknown {
+  if (!result || typeof result !== 'object') return result;
+  const r = result as Record<string, unknown>;
+  if (typeof r.error !== 'string') return result;
+  const lines = [r.error];
+  if (typeof r.note === 'string') lines.push(r.note);
+  if (Array.isArray(r.issues)) {
+    for (const issue of r.issues as Array<{ path?: unknown; message?: unknown }>) {
+      lines.push(`- ${String(issue.path ?? '')}: ${String(issue.message ?? '')}`);
+    }
+  }
+  if (Array.isArray(r.stale) && r.stale.length > 0) {
+    lines.push(`Geändert seit dem Lesen: ${r.stale.map(String).join(', ')}`);
+  }
+  return { error: lines.join('\n') };
+}
+
 /** Entitlement per call, absolute links, and (for publishing) the `confirm=true` step. */
 function wrapped(
   userId: string,
@@ -61,7 +83,7 @@ function wrapped(
         return { needsConfirmation: true, note: confirmNote(rest) };
       }
       const result: unknown = await base.execute!(rest as never, options);
-      return absolutizeEditorLinks(result) as Record<string, unknown>;
+      return absolutizeEditorLinks(foldErrorDetails(result)) as Record<string, unknown>;
     },
   } as Tool;
 }
