@@ -232,6 +232,28 @@ export function textBlocksSnapshot(
           ],
         },
         {
+          id: 'ms',
+          type: 'milestones',
+          title: 'Was ich erreicht habe',
+          items: [
+            {
+              id: 'm1',
+              title: '2021: Tempo 30 vor allen Schulen',
+              text: 'Jedes Kind kommt sicherer zur Schule.',
+            },
+            {
+              id: 'm2',
+              title: '2022: Solardach auf dem Rathaus',
+              text: 'Strom für 40 Haushalte, jedes Jahr.',
+            },
+            {
+              id: 'm3',
+              title: '2024: Neuer Bus am Abend',
+              text: 'Bis Mitternacht im Halbstundentakt.',
+            },
+          ],
+        },
+        {
           id: 'fq',
           type: 'faq',
           title: 'Fragen und Antworten',
@@ -263,6 +285,7 @@ export function emptyTextBlocks(): SiteBlock[] {
     { id: 'qu', type: 'quote', text: '', author: '', role: '' },
     { id: 'ca', type: 'callout', title: '', text: '', buttonLabel: '', buttonUrl: '' },
     { id: 'hl', type: 'highlights', title: 'Wofür ich stehe', items: [] },
+    { id: 'ms', type: 'milestones', title: 'Was ich erreicht habe', items: [] },
     { id: 'fq', type: 'faq', title: 'Fragen und Antworten', items: [] },
   ] as SiteBlock[];
 }

@@ -83,6 +83,7 @@ export const SITE_PERSON_NAME_MAX = 80;
 export const SITE_ROLE_MAX = 120;
 export const SITE_CARD_TEXT_MAX = 300;
 export const SITE_HIGHLIGHTS_MAX = 5;
+export const SITE_MILESTONES_MAX = 10;
 export const SITE_FAQ_MAX = 12;
 export const SITE_FAQ_ANSWER_MAX_LENGTH = 1500;
 export const SITE_ACTIONS_MAX = 6;
@@ -194,6 +195,7 @@ export const siteBlockTypeSchema = z.enum([
   'callout',
   'highlights',
   'faq',
+  'milestones',
 ]);
 export type SiteBlockType = z.infer<typeof siteBlockTypeSchema>;
 
@@ -210,6 +212,7 @@ export const SITE_BLOCK_TYPES = [
   { type: 'heroImage', max: null, itemMax: null, pinned: false },
   { type: 'themes', max: null, itemMax: SITE_THEMES_MAX, pinned: false },
   { type: 'highlights', max: null, itemMax: SITE_HIGHLIGHTS_MAX, pinned: false },
+  { type: 'milestones', max: null, itemMax: SITE_MILESTONES_MAX, pinned: false },
   { type: 'faq', max: null, itemMax: SITE_FAQ_MAX, pinned: false },
   { type: 'actions', max: null, itemMax: SITE_ACTIONS_MAX, pinned: false },
   { type: 'callout', max: null, itemMax: null, pinned: false },
@@ -298,6 +301,15 @@ export function siteBlockObjects(f: SiteBlockFields) {
       items: f.items(
         z.object({ id: siteIdSchema, title: f.sectionTitle, text: f.plain(SITE_CARD_TEXT_MAX) }),
         SITE_HIGHLIGHTS_MAX
+      ),
+    }),
+    milestones: z.object({
+      ...base,
+      type: z.literal('milestones'),
+      title: f.sectionTitle,
+      items: f.items(
+        z.object({ id: siteIdSchema, title: f.sectionTitle, text: f.plain(SITE_CARD_TEXT_MAX) }),
+        SITE_MILESTONES_MAX
       ),
     }),
     faq: z.object({
@@ -395,6 +407,7 @@ export const siteBlockSchema = z.discriminatedUnion('type', [
   ROW_BLOCKS.callout,
   ROW_BLOCKS.highlights,
   ROW_BLOCKS.faq,
+  ROW_BLOCKS.milestones,
 ]);
 export type SiteBlock = z.infer<typeof siteBlockSchema>;
 export type SiteBlockOf<T extends SiteBlockType> = Extract<SiteBlock, { type: T }>;
@@ -465,6 +478,7 @@ export function defaultSiteBlock<T extends SiteBlockType>(
       buttonUrl: '#kontakt',
     }),
     highlights: () => ({ id, type: 'highlights', title: 'Wofür ich stehe', items: [] }),
+    milestones: () => ({ id, type: 'milestones', title: 'Was ich erreicht habe', items: [] }),
     faq: () => ({ id, type: 'faq', title: 'Fragen und Antworten', items: [] }),
     heroImage: () => ({
       id,
@@ -698,6 +712,7 @@ function snapshotSchemaFor(mode: 'publish' | 'preview') {
     blockObjects.callout,
     blockObjects.highlights,
     blockObjects.faq,
+    blockObjects.milestones,
   ]);
   // Publishing checks the page as a whole; the preview drops a block that does not parse and
   // puts a hero on top, so one broken block never blanks the editor.

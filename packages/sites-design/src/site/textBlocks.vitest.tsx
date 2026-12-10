@@ -44,6 +44,11 @@ const TYPES: [type: SiteBlock['type'], anchor: string, fields: string[]][] = [
     'kernpunkte',
     ['blocks.hl.title', 'blocks.hl.items.h1.title', 'blocks.hl.items.h1.text'],
   ],
+  [
+    'milestones',
+    'erfolge',
+    ['blocks.ms.title', 'blocks.ms.items.m1.title', 'blocks.ms.items.m1.text'],
+  ],
   ['faq', 'fragen', ['blocks.fq.title', 'blocks.fq.items.f1.title', 'blocks.fq.items.f1.content']],
 ];
 
@@ -143,5 +148,16 @@ describe('faq block', () => {
       expect(fields).toContain(`blocks.fq.items.${id}.content`);
       expect(out).toContain(`data-slot="blocks.fq.items.${id}.content"`);
     }
+  });
+});
+
+describe('milestones block', () => {
+  it('milestones: numbers the list in order', () => {
+    const out = section(html(textBlocksSnapshot()), 'milestones');
+    const list = out.slice(out.indexOf('<ol'), out.indexOf('</ol>'));
+    expect(list).not.toBe('');
+    expect(list.match(/<li/g)).toHaveLength(3);
+    expect(list.indexOf('Tempo 30')).toBeLessThan(list.indexOf('Solardach'));
+    expect(list.indexOf('Solardach')).toBeLessThan(list.indexOf('Neuer Bus'));
   });
 });
