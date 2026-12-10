@@ -71,6 +71,7 @@ const WAY_OUT: Record<string, readonly string[]> = {
   ],
   '/studio/canvas/': ['apps/web/src/features/image-studio/CollabCanvasStudioPage.tsx'],
   '/studio/vorlage/': ['apps/web/src/features/vorlagen/SharepicVorlageInstantiatePage.tsx'],
+  '/studio/druck/': ['apps/web/src/features/vorlagen/PrintVorlageInstantiatePage.tsx'],
 };
 
 describe('every self-chromed surface has a way out', () => {
