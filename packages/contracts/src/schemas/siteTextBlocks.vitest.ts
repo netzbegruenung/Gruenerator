@@ -9,6 +9,7 @@ import {
   buildSitePreviewSnapshot,
   buildSiteSnapshot,
   type SiteBlock,
+  SITE_MEMBER_LINKS,
   type SiteSnapshotSource,
 } from './sites.js';
 
@@ -43,6 +44,17 @@ const CASES: { block: SiteBlock; broken: Record<string, unknown> }[] = [
     },
     broken: { text: long(300) },
   },
+  {
+    block: {
+      id: 'ca',
+      type: 'callout',
+      title: 'Immer auf dem Laufenden',
+      text: 'Einmal im Monat, was im Gemeinderat passiert.',
+      buttonLabel: 'Zum Newsletter',
+      buttonUrl: '#kontakt',
+    },
+    broken: { buttonUrl: 'javascript:alert(1)' },
+  },
 ];
 
 const source = (block: SiteBlock): SiteSnapshotSource => ({
@@ -68,6 +80,16 @@ const seeded = (block: SiteBlock) => {
   seedSiteDoc(ydoc, siteDraftFromSite(source(block)), '2026-12-10T10:00:00.000Z');
   return ydoc;
 };
+
+describe('callout link', () => {
+  it('points a party member link at the member page of the site country', () => {
+    const block = { ...CASES[2]!.block, buttonUrl: SITE_MEMBER_LINKS['de-DE'] } as SiteBlock;
+    const built = buildSiteSnapshot(source(block), 'de-AT');
+    expect(built.ok && built.snapshot.sections.blocks[1]).toMatchObject({
+      buttonUrl: SITE_MEMBER_LINKS['de-AT'],
+    });
+  });
+});
 
 describe.each(CASES.map((c) => [c.block.type, c] as const))(
   '%s block',

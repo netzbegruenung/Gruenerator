@@ -187,6 +187,7 @@ export const siteBlockTypeSchema = z.enum([
   'contact',
   'text',
   'quote',
+  'callout',
 ]);
 export type SiteBlockType = z.infer<typeof siteBlockTypeSchema>;
 
@@ -203,6 +204,7 @@ export const SITE_BLOCK_TYPES = [
   { type: 'heroImage', max: null, itemMax: null, pinned: false },
   { type: 'themes', max: null, itemMax: SITE_THEMES_MAX, pinned: false },
   { type: 'actions', max: null, itemMax: SITE_ACTIONS_MAX, pinned: false },
+  { type: 'callout', max: null, itemMax: null, pinned: false },
   { type: 'socialFeed', max: 1, itemMax: null, pinned: false },
   { type: 'contact', max: 1, itemMax: null, pinned: false },
 ] as const satisfies readonly {
@@ -272,6 +274,14 @@ export function siteBlockObjects(f: SiteBlockFields) {
       text: f.plain(SITE_QUOTE_MAX),
       author: f.plain(SITE_PERSON_NAME_MAX),
       role: f.plain(SITE_ROLE_MAX),
+    }),
+    callout: z.object({
+      ...base,
+      type: z.literal('callout'),
+      title: f.sectionTitle,
+      text: f.bannerSubtitle,
+      buttonLabel: f.actionText,
+      buttonUrl: f.link,
     }),
     heroImage: z.object({
       ...base,
@@ -352,6 +362,7 @@ export const siteBlockSchema = z.discriminatedUnion('type', [
   ROW_BLOCKS.contact,
   ROW_BLOCKS.text,
   ROW_BLOCKS.quote,
+  ROW_BLOCKS.callout,
 ]);
 export type SiteBlock = z.infer<typeof siteBlockSchema>;
 export type SiteBlockOf<T extends SiteBlockType> = Extract<SiteBlock, { type: T }>;
@@ -413,6 +424,14 @@ export function defaultSiteBlock<T extends SiteBlockType>(
     about: () => ({ id, type: 'about', title: 'Wer ich bin', content: emptyRichTextDoc() }),
     text: () => ({ id, type: 'text', title: '', lead: '', content: emptyRichTextDoc() }),
     quote: () => ({ id, type: 'quote', text: '', author: '', role: '' }),
+    callout: () => ({
+      id,
+      type: 'callout',
+      title: 'Mach mit!',
+      text: '',
+      buttonLabel: 'Mitmachen',
+      buttonUrl: '#kontakt',
+    }),
     heroImage: () => ({
       id,
       type: 'heroImage',
@@ -642,6 +661,7 @@ function snapshotSchemaFor(mode: 'publish' | 'preview') {
     blockObjects.contact,
     blockObjects.text,
     blockObjects.quote,
+    blockObjects.callout,
   ]);
   // Publishing checks the page as a whole; the preview drops a block that does not parse and
   // puts a hero on top, so one broken block never blanks the editor.
@@ -839,6 +859,8 @@ function normaliseBlock(block: SiteBlock, locale: SupportedLocale): SiteBlock {
           imageUrl: toPreviewUrl(item.imageUrl),
         })),
       };
+    case 'callout':
+      return { ...block, buttonUrl: localizeActionLink(block.buttonUrl, locale) };
     case 'contact':
       return { ...block, backgroundImageUrl: toPreviewUrl(block.backgroundImageUrl) };
     default:

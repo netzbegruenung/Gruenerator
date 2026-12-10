@@ -10,6 +10,7 @@ import {
   FiMail,
   FiMessageSquare,
   FiUser,
+  FiZap,
 } from 'react-icons/fi';
 
 /** How the editor names and shows each block type; the one list the sidebar and toolbar read. */
@@ -35,6 +36,11 @@ export const SITE_BLOCK_UI: Record<
     label: 'Aktionen',
     description: 'Kacheln, die zum Mitmachen einladen',
     icon: FiFlag,
+  },
+  callout: {
+    label: 'Aufruf-Band',
+    description: 'Eine Zeile, ein Satz, ein Knopf',
+    icon: FiZap,
   },
   socialFeed: {
     label: 'Instagram',
