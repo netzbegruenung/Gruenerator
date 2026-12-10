@@ -311,6 +311,8 @@ export interface SearchResult {
   chunkIndex?: number | undefined;
   similarityScore?: number | undefined;
   collectionId?: string | undefined;
+  /** Priorität der Notebook-Quelle; `normal` bzw. fehlend heißt ohne Markierung. */
+  priority?: 'high' | 'normal' | 'low' | null;
   /** Fundstelle im Dokument (`notebook_quellen`): Seite und Zeichenbereich im Originaltext. */
   pageNumber?: number | null;
   /** Letzte Seite, wenn die Fundstelle über einen Seitenwechsel reicht. */

@@ -200,3 +200,19 @@ describe('searchCollectionAsNotebook — Reranker', () => {
     expect(rerankNotebookResults).not.toHaveBeenCalled();
   });
 });
+
+describe('searchCollectionAsNotebook — Priorität', () => {
+  it('searchCollectionAsNotebook carries priority into results', async () => {
+    getSearchContext.mockResolvedValue(
+      context([passage('https://a', 1, 0.8, { priority: 'high' }), passage('https://b', 1, 0.7)])
+    );
+    const out = await run();
+    expect(out.results[0]?.priority).toBe('high');
+    expect(out.hinweis).toContain('[maßgeblich]');
+  });
+
+  it('adds no priority hint without marked sources', async () => {
+    getSearchContext.mockResolvedValue(context([passage('https://a', 1, 0.8)]));
+    expect((await run()).hinweis ?? '').not.toContain('[maßgeblich]');
+  });
+});

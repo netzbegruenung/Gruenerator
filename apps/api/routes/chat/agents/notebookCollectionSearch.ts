@@ -19,12 +19,13 @@ import { COLLECTION_MAP } from '../../../config/collectionMap.js';
 import { getLoopToolProfile } from '../../../config/notebookDepthProfiles.js';
 import { notebookQAService } from '../../../services/notebook/index.js';
 import { rerankNotebookResults } from '../../../services/notebook/rerankNotebookResults.js';
+import { PRIORITY_RULE } from '../../../services/search/contextSummary.js';
 import { createLogger } from '../../../utils/logger.js';
 
 import { formatRelevance, truncateText } from './searchFormatting.js';
 
-import type { DirectSearchResult } from './directSearch.js';
 import type { ExpandedChunkResult } from '../../../services/search/types.js';
+import type { DirectSearchResult } from './directSearch.js';
 
 const log = createLogger('notebookCollectionSearch');
 
@@ -140,8 +141,10 @@ export async function searchCollectionAsNotebook(
         // Katalog (`toolCatalog`), und nur so sieht das Modell, wie alt eine Quelle ist.
         ...(date ? { publishedDate: date } : {}),
         collectionId: collection,
+        ...(best.priority === 'high' || best.priority === 'low' ? { priority: best.priority } : {}),
       };
     });
+    const marked = results.some((r) => r.priority);
 
     log.info(
       `[Notebook Search] "${query}" in ${collection}${contentTypeApplies ? ` contentType=${lvContentType.join(',')}` : ''}: ${results.length} Quellen aus ${passages.length} Passagen`
@@ -150,6 +153,7 @@ export async function searchCollectionAsNotebook(
       ...base,
       resultsCount: results.length,
       results,
+      ...(marked ? { hinweis: PRIORITY_RULE } : {}),
       ...(rerankDegraded ? { rerankDegraded: true } : {}),
     };
   } catch (error: unknown) {

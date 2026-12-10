@@ -18,6 +18,7 @@
 import { isPartialCoverage } from '@gruenerator/contracts';
 
 import { buildCitations } from '../../../../agents/langgraph/ChatGraph/nodes/citationUtils.js';
+import { sourcePriorityPart } from '../../../../services/search/contextSummary.js';
 import { citedReferenceIds } from '../../../../services/search/SearchResultProcessor.js';
 import { applyContextCap } from '../../../../utils/contextCap.js';
 import { INSTRUCTION_HIERARCHY_RULE, embedUntrusted } from '../untrustedContent.js';
@@ -381,7 +382,7 @@ function snippetLine(
   const meta = [day, page].filter(Boolean).join(', ');
   const date = meta ? ` (${meta})` : '';
   const mark = prior ? ` ${PRIOR_MARK}` : '';
-  return `[${index}]${mark} ${title}${url}${date}${coverageMark(shown, readableAttachment(r))}${body ? ` — ${body}` : ''}`;
+  return `[${index}]${mark} ${sourcePriorityPart(r)}${title}${url}${date}${coverageMark(shown, readableAttachment(r))}${body ? ` — ${body}` : ''}`;
 }
 
 const PRIOR_MARK = '(frühere Recherche)';

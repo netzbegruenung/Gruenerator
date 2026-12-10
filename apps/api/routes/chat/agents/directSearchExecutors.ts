@@ -27,6 +27,7 @@ import { extractDomainLabel, formatRelevance, truncateText } from './searchForma
 
 import type { QdrantFilter } from '../../../database/services/QdrantService/types.js';
 import type { DocumentResult } from '../../../services/BaseSearchService/types.js';
+import type { NotebookSourcePriority } from '@gruenerator/contracts';
 
 const log = createLogger('DirectSearch');
 
@@ -57,8 +58,12 @@ export interface DirectSearchResult {
     /** Datum der Quelle (Veröffentlichung), wo die Sammlung eines führt. */
     publishedDate?: string;
     collectionId?: string;
+    /** Priorität der Notebook-Quelle (nur `high`/`low`, `normal` fehlt). */
+    priority?: NotebookSourcePriority;
   }>;
   cached?: boolean;
+  /** Ein Hinweis an das Modell zu genau dieser Suche (der Katalog reicht ihn durch). */
+  hinweis?: string;
   /**
    * Der Cross-Encoder war für diesen Aufruf bestellt und ist ausgefallen. Kein
    * Fehler: die Reihenfolge ist die ohne Reranker. Gelesen wird das Feld vom
