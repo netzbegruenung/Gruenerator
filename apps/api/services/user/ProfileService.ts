@@ -158,6 +158,7 @@ class ProfileService {
         'reduce_motion',
         'reduce_transparency',
         'show_skip_link',
+        'show_page_elements',
         'deutschlandmodus',
         // SECURITY: `is_admin` intentionally excluded — the admin flag must never be
         // writable through the general profile-update path. Keeping it out of the
