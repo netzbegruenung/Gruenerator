@@ -9,9 +9,12 @@
  * Stateless streamable HTTP JSON, fresh McpServer per POST — claude.ai/ChatGPT
  * don't carry an mcp-session-id, and per-user/per-scope registration needs it.
  */
-import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import { type Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
-import { ErrorCode } from '@modelcontextprotocol/sdk/types.js';
+import {
+  createMcpHandler,
+  ProtocolErrorCode,
+  type McpHttpHandler,
+  type McpRequestContext,
+} from '@modelcontextprotocol/server';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 
@@ -34,7 +37,7 @@ const log = createLogger('McpServer');
 // Spec 2026-07-28 partitions the JSON-RPC server-error range: -32000..-32019
 // stays implementation-defined, -32020..-32099 is reserved for the spec. Both
 // codes below sit in the implementation-defined window. (Was -32029.)
-// Rationale in CLAUDE-mcp.md; standard codes come from the SDK's ErrorCode.
+// Rationale in CLAUDE-mcp.md; standard codes come from the SDK's ProtocolErrorCode.
 const JSONRPC_UNAUTHORIZED = -32000;
 const JSONRPC_METHOD_NOT_ALLOWED = -32000;
 const JSONRPC_RATE_LIMITED = -32003;
@@ -72,6 +75,28 @@ function unauthorized(res: Response): void {
       error: { code: JSONRPC_UNAUTHORIZED, message: 'Unauthorized: Authentication required' },
       id: null,
     });
+}
+
+/** Express hat den Body schon gelesen; die Web-Anfrage trägt ihn als JSON neu. */
+function toWebRequest(req: Request): globalThis.Request {
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(req.headers)) {
+    if (value === undefined || name === 'content-length' || name === 'transfer-encoding') continue;
+    if (Array.isArray(value)) value.forEach((v) => headers.append(name, v));
+    else headers.set(name, value);
+  }
+  const url = `${req.protocol}://${req.get('host') ?? 'localhost'}${req.originalUrl}`;
+  return new globalThis.Request(url, {
+    method: req.method,
+    headers,
+    body: req.body === undefined ? null : JSON.stringify(req.body),
+  });
+}
+
+async function sendWebResponse(webResponse: globalThis.Response, res: Response): Promise<void> {
+  res.status(webResponse.status);
+  webResponse.headers.forEach((value, name) => res.setHeader(name, value));
+  res.send(Buffer.from(await webResponse.arrayBuffer()));
 }
 
 // Body parsing happens in the global JSON middleware (server.ts) before this
@@ -140,31 +165,38 @@ router.post('/', async (req, res) => {
     // MCP-Pfad muss es selbst tun, sonst gibt collectionsForLocale jedem
     // Konnektor die de-DE-Sammlungen.
     const profile = await getProfileService().getProfileById(authCtx.userId);
-    const server = buildAuthenticatedMcpServer({
-      userId: authCtx.userId,
-      scopes: authCtx.scopes,
-      ...(authCtx.apiKey ? { apiKey: authCtx.apiKey } : {}),
-      userLocale: profile?.locale === 'de-AT' ? 'de-AT' : 'de-DE',
-      req,
-    });
-    // No sessionIdGenerator → stateless mode (exactOptionalPropertyTypes
-    // forbids the explicit `sessionIdGenerator: undefined` the SDK docs show).
-    const transport = new StreamableHTTPServerTransport({
-      enableJsonResponse: true,
-    });
-    res.on('close', () => {
-      void transport.close();
-      void server.close();
-    });
-    await server.connect(transport as unknown as Transport);
-    await transport.handleRequest(req, res, req.body);
+    const userLocale = profile?.locale === 'de-AT' ? 'de-AT' : 'de-DE';
+    // Der Handler baut je Anfrage einen frischen Server (zustandslos, ohne
+    // Session-ID), für 2026-07-28 wie für 2025er-Clients (`legacy: 'stateless'`).
+    const handler: McpHttpHandler = createMcpHandler(
+      (_ctx: McpRequestContext) =>
+        buildAuthenticatedMcpServer({
+          userId: authCtx.userId,
+          scopes: authCtx.scopes,
+          ...(authCtx.apiKey ? { apiKey: authCtx.apiKey } : {}),
+          userLocale,
+          req,
+        }),
+      {
+        legacy: 'stateless',
+        // Unsere Tools senden keine Zwischenmeldungen; reines JSON wie bisher.
+        responseMode: 'json',
+        onerror: (error) => log.warn('MCP handler error:', error),
+      }
+    );
+    try {
+      const webResponse = await handler.fetch(toWebRequest(req), { parsedBody: req.body });
+      await sendWebResponse(webResponse, res);
+    } finally {
+      void handler.close();
+    }
   } catch (err) {
     log.error('handleRequest failed:', err);
     Sentry.captureException(err, { tags: { mcp_endpoint: 'POST /api/mcp-server' } });
     if (!res.headersSent) {
       res.status(500).json({
         jsonrpc: '2.0',
-        error: { code: ErrorCode.InternalError, message: 'Interner Serverfehler' },
+        error: { code: ProtocolErrorCode.InternalError, message: 'Interner Serverfehler' },
         id: null,
       });
     }

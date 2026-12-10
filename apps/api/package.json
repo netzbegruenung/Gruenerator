@@ -93,6 +93,7 @@
     "@langfuse/vercel-ai-sdk": "^6.2.0",
     "@mistralai/mistralai": "^4.1.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/server": "^2.4.0",
     "@nangohq/node": "^0.72.6",
     "@napi-rs/canvas": "^1.2.1",
     "@opentelemetry/api": "^1.10.0",
@@ -153,7 +154,7 @@
   "devDependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.3.337",
     "@anthropic-ai/sdk": "^1.17.0",
-    "@ggraphic/editor": "0.1.0-alpha.32",
+    "@ggraphic/editor": "0.1.0-alpha.34",
     "@gruenerator/eslint-config": "workspace:*",
     "@types/compression": "^1.8.1",
     "@types/cors": "^2.8.19",

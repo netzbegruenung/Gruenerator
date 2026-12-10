@@ -8,7 +8,9 @@
 // vom 11.08.2026) — im Chat wählbar mit Voreinstellung „Automatisch", sonst je
 // Funktionstyp fest vorgegeben. Die Anbieterangaben weichen davon ab, weil die
 // Kanzlei noch IONOS führt (hier nicht mehr angebunden) und GreenPT/Scaleway
-// nicht kennt; die Transkription läuft laut `TRANSCRIPTION_CHAIN` über Voxtral
+// nicht kennt. Stand 10.12.2026 (#3978): Mistral Medium läuft direkt bei Mistral,
+// Scaleway nur noch als Unterauftragnehmer von Cortecs; Cortecs und Melious
+// ergänzt, Status „[zu prüfen]", bis die Kanzlei sie kennt; die Transkription läuft laut `TRANSCRIPTION_CHAIN` über Voxtral
 // und GreenPT, nicht mehr über Regolo. Quelle der Wahrheit sind `ProviderName`
 // (`services/ai/providers.ts`) und `TRANSCRIPTION_CHAIN`
 // (`services/transcription/providerPolicy.ts`), nicht dieses Dokument.
@@ -158,10 +160,10 @@ const content = [
   { h: 3, text: '§ 2 Leistungsbeschreibung' },
   { p: '(1) Die Plattform bietet insbesondere folgende Funktionen:' },
   {
-    li: '**KI-Textgenerierung:** Erstellung von Pressemitteilungen, Social-Media-Beiträgen, Reden und weiteren Texten. Im Chat ist das Modell wählbar (Voreinstellung „Automatisch"); bei den übrigen Generatorfunktionen ist der Dienstleister je Funktionstyp fest vorgegeben. Eingesetzt werden ausschließlich Dienstleister mit Verarbeitung in der EU (Mistral AI/FR, GreenPT BV/NL mit Verarbeitung in FR; Mistral Medium 3.5 läuft auf Rechenleistung von Scaleway/FR)',
+    li: '**KI-Textgenerierung:** Erstellung von Pressemitteilungen, Social-Media-Beiträgen, Reden und weiteren Texten. Im Chat ist das Modell wählbar (Voreinstellung „Automatisch"); bei den übrigen Generatorfunktionen ist der Dienstleister je Funktionstyp fest vorgegeben. Eingesetzt werden ausschließlich Dienstleister mit Verarbeitung in der EU (Mistral AI/FR, GreenPT BV/NL mit Verarbeitung in FR, Melious AI GmbH/DE, Cortecs GmbH/AT mit Vermittlung ausschließlich an Rechenzentren in der EU bzw. im EWR)',
   },
   {
-    li: '**Bildbearbeitung und -generierung:** Sharepics und Grafiken (Grünerator Imagine, FLUX-Modell von Black Forest Labs; Verarbeitung in der EU)',
+    li: '**Bildbearbeitung und -generierung:** Sharepics und Grafiken (Grünerator Imagine, FLUX-Modelle von Black Forest Labs und über Melious AI; Verarbeitung in der EU)',
   },
   {
     li: '**Audio- und Videotranskription:** Umwandlung von Sprach- und Videoaufnahmen in Text (Reel-Grünerator) über Mistral AI Voxtral (FR) und GreenPT (Verarbeitung in FR) — Untertitel vorrangig über GreenPT, Sprachaufnahmen vorrangig über Voxtral, jeweils mit dem anderen als Ersatz (keine dauerhafte Speicherung der Audio-Eingaben)',
@@ -307,7 +309,7 @@ const content = [
     p: '(7) Auskünfte an Dritte oder die betroffene Person darf der Auftragsverarbeiter nur nach vorheriger ausdrücklicher schriftlicher (oder dokumentierter elektronischer) Zustimmung durch den Verantwortlichen erteilen, es sei denn er ist gesetzlich zur Herausgabe verpflichtet.',
   },
   {
-    p: '(8) **Zweckbindung und KI-Training:** Der Auftragsverarbeiter verwendet die Daten für keine anderen Zwecke und ist insbesondere nicht berechtigt, sie an Dritte weiterzugeben, es sei denn er ist hierzu gesetzlich verpflichtet. Insbesondere ist eine Nutzung personenbezogener Daten zu Trainings- oder Modellentwicklungszwecken durch den Auftragsverarbeiter oder dessen Subunternehmer (z. B. Mistral AI, Scaleway, GreenPT, KugelAudio, Black Forest Labs) vertraglich ausgeschlossen bzw. per Opt-out deaktiviert, sofern dies nicht ausdrücklich vom Verantwortlichen angewiesen wurde.',
+    p: '(8) **Zweckbindung und KI-Training:** Der Auftragsverarbeiter verwendet die Daten für keine anderen Zwecke und ist insbesondere nicht berechtigt, sie an Dritte weiterzugeben, es sei denn er ist hierzu gesetzlich verpflichtet. Insbesondere ist eine Nutzung personenbezogener Daten zu Trainings- oder Modellentwicklungszwecken durch den Auftragsverarbeiter oder dessen Subunternehmer (z. B. Mistral AI, GreenPT, Cortecs, Melious, KugelAudio, Black Forest Labs) vertraglich ausgeschlossen bzw. per Opt-out deaktiviert, sofern dies nicht ausdrücklich vom Verantwortlichen angewiesen wurde.',
   },
   {
     p: '(9) Der Verantwortliche führt das Verzeichnis von Verarbeitungstätigkeiten i. S. d. Art. 30 Abs. 1 DSGVO. Der Auftragsverarbeiter führt entsprechend den Vorgaben des Art. 30 Abs. 2 DSGVO ein Verzeichnis zu allen Kategorien von im Auftrag des Verantwortlichen durchgeführten Tätigkeiten.',
@@ -519,8 +521,8 @@ const content = [
           'Scaleway SAS',
           "8 rue de la Ville-l'Évêque, 75008 Paris, FR",
           '[zu prüfen]',
-          'Rechenleistung für das KI-Textmodell Mistral Medium 3.5',
-          'Verarbeitung in FR (EU). Kein Training.',
+          'Rechenleistung für KI-Textmodelle (Gemma 4), nur wenn Cortecs eine Anfrage an Scaleway vermittelt',
+          'Unterauftragnehmer von Cortecs. Verarbeitung in FR (EU). Kein Training.',
         ],
         [
           'GreenPT BV',
@@ -528,6 +530,20 @@ const content = [
           '[zu prüfen]',
           'KI-Textmodelle sowie Audio-/Videotranskription',
           'Sitz NL, Verarbeitung in FR (EU). Keine dauerhafte Speicherung. Kein Training.',
+        ],
+        [
+          'Cortecs GmbH',
+          'Althanstraße 4, 1090 Wien, AT (FN 560802i)',
+          '[zu prüfen]',
+          'Vermittlung von KI-Textmodellen (u. a. Gemma 4, Mistral Small)',
+          'Sitz AT. Vermittlung ausschließlich an Rechenzentrumsbetreiber mit Sitz in der EU bzw. im EWR, ohne Speicherung der Eingaben (Zero Data Retention). Kein Training.',
+        ],
+        [
+          'Melious AI GmbH',
+          'Universität des Saarlandes, Campus Starterzentrum, Geb. A1.2, 66123 Saarbrücken, DE',
+          '[zu prüfen]',
+          'KI-Textmodelle sowie Bildgenerierung (FLUX.2 [klein])',
+          'Verarbeitung in der EU. AVV: https://melious.ai/de/legal/dpa. Kein Training.',
         ],
         [
           'Linkup Technologies SAS',

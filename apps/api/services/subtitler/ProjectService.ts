@@ -355,7 +355,6 @@ export class SubtitlerProjectService {
       modePreference,
       videoMetadata,
       videoFilename,
-      videoSize,
       videoSourcePath,
       sourceSystemMediaId,
       words,
@@ -415,8 +414,10 @@ export class SubtitlerProjectService {
       const relativeVideoPath = `${userId}/${projectId}/video.mp4`;
       const relativeThumbnailPath = `${userId}/${projectId}/thumbnail.jpg`;
 
+      // The size comes from the file itself: callers passed none or a stale one (#6347).
+      let videoSize: number;
       try {
-        await fs.access(sourceVideoPath);
+        videoSize = (await fs.stat(sourceVideoPath)).size;
       } catch {
         throw new Error(`Video file not found at ${sourceVideoPath}`);
       }
@@ -470,7 +471,7 @@ export class SubtitlerProjectService {
             systemMediaKey !== null ? systemMediaMarker(systemMediaKey) : relativeVideoPath,
           source_system_media_id: fromSystemMedia ? sourceSystemMediaId : null,
           video_filename: videoFilename || 'video.mp4',
-          video_size: videoSize || 0,
+          video_size: videoSize,
           video_metadata: videoMetadata || {},
           thumbnail_path: thumbnailExists ? relativeThumbnailPath : null,
           subtitles: subtitles || '',
