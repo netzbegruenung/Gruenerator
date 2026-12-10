@@ -41,6 +41,7 @@ const StickerCanvasPage = (): JSX.Element => {
   const [params] = useSearchParams();
   const returnTo = params.get('return');
   const locale = useAuthStore((s) => s.locale);
+  const showPageElements = useAuthStore((s) => s.user?.show_page_elements ?? false);
   const outlineSwatches = stickerSwatches(locale);
   const exportApi = useRef<CanvasEditorExportApi>(null);
 
@@ -103,6 +104,7 @@ const StickerCanvasPage = (): JSX.Element => {
       <div className="relative flex h-[var(--editor-height)] flex-col bg-[var(--editor-bg)]">
         <MasterCanvasEditor
           type="sticker"
+          showPageElements={showPageElements}
           formatId="profile-square"
           documentTitle="Sticker"
           initialState={{}}

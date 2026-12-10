@@ -84,6 +84,8 @@ export const profileUpdateBodySchema = z.object({
   reduce_motion: z.boolean().optional(),
   reduce_transparency: z.boolean().optional(),
   show_skip_link: z.boolean().optional(),
+  /** „Seitenelemente“ in the canvas editor (profiles.show_page_elements). */
+  show_page_elements: z.boolean().optional(),
   /** Voice for speech output; `null` returns to the default voice. */
   tts_voice_id: ttsVoiceIdSchema.nullable().optional(),
   /** The Gedächtnis switch in the Erinnerungen tab (profiles.memory_enabled). */
@@ -220,6 +222,7 @@ export const userProfileSchema = z.object({
   reduce_motion: z.boolean().default(false),
   reduce_transparency: z.boolean().default(false),
   show_skip_link: z.boolean().default(true),
+  show_page_elements: z.boolean().default(false),
   /** Absent means the default voice — see DEFAULT_TTS_VOICE_ID. */
   tts_voice_id: ttsVoiceIdSchema.optional(),
   /**
