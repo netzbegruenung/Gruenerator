@@ -26,12 +26,6 @@ vi.mock('../../services/sharepicCreator/widgetPhotoUrls.js', () => ({
     'wald.jpg': 'https://app.test/api/thumbs/sharepic-photo/x/1?sig=s',
   }),
 }));
-vi.mock('../../services/sharepicCreator/sceneBackground.js', () => ({
-  createScenePainter: () => null,
-}));
-vi.mock('../../services/sharepicCreator/illustrations.js', () => ({
-  createIllustrationPainter: () => null,
-}));
 vi.mock('../../services/sharepicCreator/cutOut.js', () => ({ createCutOutPainter: () => null }));
 vi.mock('../../services/sharepicCreator/brandWords.js', () => ({ requestedBrand: () => null }));
 vi.mock('../../config/mcpServer.js', () => ({ APP_BASE_URL: 'https://app.test' }));
@@ -108,6 +102,8 @@ describe('registerSharepicApp', () => {
     expect(args[1]).toBe('de-AT');
     expect(args[9]).toBe(true);
     expect(args[14]).toEqual(['1:1']);
+    // No AI painting over MCP (connector directory): only the cut-out painter.
+    expect(Object.keys(args[4] as object)).toEqual(['cutOut']);
     expect(res.content[0]!.text).toContain('„Klima schützen“');
     expect(res.structuredContent).toEqual({
       spec,
