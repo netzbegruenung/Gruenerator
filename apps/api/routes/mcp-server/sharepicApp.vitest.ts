@@ -187,7 +187,8 @@ describe('sharepicWidgetHtml', () => {
   it('points root-relative URLs at the web origin and loads the manifest', () => {
     expect(html).toContain('<base href="https://app.test/">');
     expect(html).toContain('"/mcp/sharepic-widget.json"');
-    expect(html).toContain('widget.mount(root');
+    expect(html).toContain('globalThis.GrueneratorSharepicWidget');
+    expect(html).toContain('widget.mount(root)');
   });
 
   it('says so when the module cannot load', () => {
