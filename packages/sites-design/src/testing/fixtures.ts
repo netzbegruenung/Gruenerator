@@ -231,6 +231,24 @@ export function textBlocksSnapshot(
             { id: 'h3', title: 'Kühle Plätze', text: 'Bäume und Trinkbrunnen in jedem Viertel.' },
           ],
         },
+        {
+          id: 'fq',
+          type: 'faq',
+          title: 'Fragen und Antworten',
+          items: [
+            { id: 'f1', title: 'Wann ist die Wahl?', content: doc(paragraph('Am 8. März.')) },
+            {
+              id: 'f2',
+              title: 'Wo finde ich das Wahlprogramm?',
+              content: doc(paragraph('Unter „Themen“ auf dieser Seite.')),
+            },
+            {
+              id: 'f3',
+              title: 'Wie kann ich helfen?',
+              content: doc(paragraph('Komm zum Infostand am Samstag.')),
+            },
+          ],
+        },
         { id: 'contact', type: 'contact', title: 'Kontakt', backgroundImageUrl: '' },
       ],
     },
@@ -245,5 +263,6 @@ export function emptyTextBlocks(): SiteBlock[] {
     { id: 'qu', type: 'quote', text: '', author: '', role: '' },
     { id: 'ca', type: 'callout', title: '', text: '', buttonLabel: '', buttonUrl: '' },
     { id: 'hl', type: 'highlights', title: 'Wofür ich stehe', items: [] },
+    { id: 'fq', type: 'faq', title: 'Fragen und Antworten', items: [] },
   ] as SiteBlock[];
 }

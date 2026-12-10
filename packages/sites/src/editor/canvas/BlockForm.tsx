@@ -5,6 +5,7 @@ import { AboutSectionEditor } from '../../components/editor/sections/AboutSectio
 import { ActionsSectionEditor } from '../../components/editor/sections/ActionsSectionEditor';
 import { CalloutSectionEditor } from '../../components/editor/sections/CalloutSectionEditor';
 import { ContactSectionEditor } from '../../components/editor/sections/ContactSectionEditor';
+import { FaqSectionEditor } from '../../components/editor/sections/FaqSectionEditor';
 import { HeroImageSectionEditor } from '../../components/editor/sections/HeroImageSectionEditor';
 import { HeroSectionEditor } from '../../components/editor/sections/HeroSectionEditor';
 import { HighlightsSectionEditor } from '../../components/editor/sections/HighlightsSectionEditor';
@@ -24,6 +25,7 @@ const FORMS: Record<SiteBlockType, (props: { blockId: string }) => ReactNode> = 
   quote: NoFields,
   callout: CalloutSectionEditor,
   highlights: HighlightsSectionEditor,
+  faq: FaqSectionEditor,
   heroImage: HeroImageSectionEditor,
   themes: ThemesSectionEditor,
   actions: ActionsSectionEditor,

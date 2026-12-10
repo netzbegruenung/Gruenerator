@@ -3,6 +3,7 @@ import {
   SITE_ABOUT_MAX_LENGTH,
   SITE_ACTION_TEXT_MAX,
   SITE_CARD_TEXT_MAX,
+  SITE_FAQ_ANSWER_MAX_LENGTH,
   SITE_LEAD_MAX,
   SITE_PERSON_NAME_MAX,
   SITE_QUOTE_MAX,
@@ -61,6 +62,7 @@ const BLOCK_TEXT: Partial<Record<SiteBlockType, Record<string, number>>> = {
     buttonLabel: SITE_ACTION_TEXT_MAX,
   },
   highlights: { title: SITE_SECTION_TITLE_MAX },
+  faq: { title: SITE_SECTION_TITLE_MAX },
   heroImage: { title: BANNER_TITLE_MAX, subtitle: BANNER_SUBTITLE_MAX },
   contact: { title: SITE_SECTION_TITLE_MAX },
   socialFeed: { title: SITE_SECTION_TITLE_MAX },
@@ -70,6 +72,7 @@ const ITEM_TEXT: Partial<Record<SiteCardType, Record<string, number>>> = {
   themes: { title: SITE_SECTION_TITLE_MAX },
   actions: { text: SITE_ACTION_TEXT_MAX },
   highlights: { title: SITE_SECTION_TITLE_MAX, text: SITE_CARD_TEXT_MAX },
+  faq: { title: SITE_SECTION_TITLE_MAX },
 };
 
 /** Rich-text `content` of a block or of its cards, with its limit. */
@@ -78,7 +81,7 @@ const RICH_TEXT: {
   item: Partial<Record<SiteCardType, number>>;
 } = {
   block: { about: SITE_ABOUT_MAX_LENGTH, text: SITE_TEXT_MAX_LENGTH },
-  item: { themes: SITE_THEME_CONTENT_MAX_LENGTH },
+  item: { themes: SITE_THEME_CONTENT_MAX_LENGTH, faq: SITE_FAQ_ANSWER_MAX_LENGTH },
 };
 
 const isCardType = (type: SiteBlockType): type is SiteCardType => type in ITEM_TEXT;

@@ -89,6 +89,30 @@ const SAMPLES: { [K in SampleBlockType]: SiteBlockOf<K> } = {
       { id: 'beispiel-3', title: 'Kühle Plätze', text: 'Bäume und Trinkbrunnen in jedem Viertel.' },
     ],
   },
+  faq: {
+    id: 'beispiel',
+    type: 'faq',
+    title: 'Fragen und Antworten',
+    items: [
+      {
+        id: 'beispiel-1',
+        title: 'Wann ist die Wahl?',
+        content: richTextDocFromPlainText(
+          'Am 8. März, die Wahllokale haben von 8 bis 18 Uhr offen.'
+        ),
+      },
+      {
+        id: 'beispiel-2',
+        title: 'Wo finde ich das Wahlprogramm?',
+        content: richTextDocFromPlainText('Unter „Themen“ auf dieser Seite, mit allen Punkten.'),
+      },
+      {
+        id: 'beispiel-3',
+        title: 'Wie kann ich helfen?',
+        content: richTextDocFromPlainText('Komm zum Infostand oder schreib mir eine Nachricht.'),
+      },
+    ],
+  },
   heroImage: {
     id: 'beispiel',
     type: 'heroImage',

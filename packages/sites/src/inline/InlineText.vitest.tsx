@@ -2,6 +2,7 @@ import {
   SITE_ABOUT_MAX_LENGTH,
   SITE_ACTION_TEXT_MAX,
   SITE_CARD_TEXT_MAX,
+  SITE_FAQ_ANSWER_MAX_LENGTH,
   SITE_LEAD_MAX,
   SITE_PERSON_NAME_MAX,
   SITE_QUOTE_MAX,
@@ -168,6 +169,19 @@ describe('field bindings', () => {
     expect(textBinding('blocks.b1.items.i1.text', 'highlights')).toMatchObject({
       maxLength: SITE_CARD_TEXT_MAX,
     });
+  });
+
+  it('binds the faq: block title, the question inline and the answer as rich text', () => {
+    expect(textBinding('blocks.b1.title', 'faq')).toMatchObject({
+      maxLength: SITE_SECTION_TITLE_MAX,
+    });
+    expect(textBinding('blocks.b1.items.i1.title', 'faq')).toMatchObject({
+      maxLength: SITE_SECTION_TITLE_MAX,
+    });
+    expect(richTextBinding('blocks.b1.items.i1.content', 'faq')?.maxLength).toBe(
+      SITE_FAQ_ANSWER_MAX_LENGTH
+    );
+    expect(richTextBinding('blocks.b1.content', 'faq')).toBeNull();
   });
 
   it('takes the rich-text limit from the block type', () => {

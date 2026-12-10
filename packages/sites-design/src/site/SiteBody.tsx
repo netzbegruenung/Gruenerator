@@ -15,6 +15,7 @@ import { CalloutSection } from './sections/CalloutSection.js';
 import { ContactSection } from './sections/ContactSection.js';
 import { HeroImageSection } from './sections/HeroImageSection.js';
 import { HeroSection } from './sections/HeroSection.js';
+import { FaqSection } from './sections/FaqSection.js';
 import { HighlightsSection } from './sections/HighlightsSection.js';
 import { QuoteSection } from './sections/QuoteSection.js';
 import { SocialFeedSection } from './sections/SocialFeedSection.js';
@@ -152,6 +153,8 @@ function renderBlock(
       return <CalloutSection ctx={ctx} place={place as Placement<'callout'>} />;
     case 'highlights':
       return <HighlightsSection ctx={ctx} place={place as Placement<'highlights'>} />;
+    case 'faq':
+      return <FaqSection ctx={ctx} place={place as Placement<'faq'>} />;
     case 'heroImage':
       return <HeroImageSection ctx={ctx} place={place as Placement<'heroImage'>} />;
     case 'themes':

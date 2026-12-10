@@ -168,6 +168,7 @@ const OWN_SCALARS: { [T in SiteBlockType]: readonly string[] } = {
   quote: ['text', 'author', 'role'],
   callout: ['title', 'text', 'buttonLabel', 'buttonUrl'],
   highlights: ['title'],
+  faq: ['title'],
   heroImage: ['imageUrl', 'imageFocus', 'title', 'subtitle'],
   themes: [],
   actions: [],
@@ -186,17 +187,19 @@ const ITEM_SCALARS: { [T in SiteCardType]: readonly string[] } = {
   themes: ['title', 'imageUrl', 'imageFocus'],
   actions: ['text', 'link', 'imageUrl', 'imageFocus'],
   highlights: ['title', 'text'],
+  faq: ['title'],
 };
 const EMPTY_ITEM: { [T in SiteCardType]: Record<string, string> } = {
   themes: { title: '', imageUrl: '' },
   actions: { text: '', link: '', imageUrl: '' },
   highlights: { title: '', text: '' },
+  faq: { title: '' },
 };
 
 /** Block types whose `content` is a rich-text fragment of the block. */
 const BLOCK_RICH_TEXT: ReadonlySet<SiteBlockType> = new Set<SiteBlockType>(['about', 'text']);
 /** Card types whose `content` is a rich-text fragment of the card. */
-const ITEM_RICH_TEXT: ReadonlySet<SiteCardType> = new Set<SiteCardType>(['themes']);
+const ITEM_RICH_TEXT: ReadonlySet<SiteCardType> = new Set<SiteCardType>(['themes', 'faq']);
 
 const isListType = (type: SiteBlockType): type is SiteCardType => type in ITEM_SCALARS;
 

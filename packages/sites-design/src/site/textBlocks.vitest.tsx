@@ -44,6 +44,7 @@ const TYPES: [type: SiteBlock['type'], anchor: string, fields: string[]][] = [
     'kernpunkte',
     ['blocks.hl.title', 'blocks.hl.items.h1.title', 'blocks.hl.items.h1.text'],
   ],
+  ['faq', 'fragen', ['blocks.fq.title', 'blocks.fq.items.f1.title', 'blocks.fq.items.f1.content']],
 ];
 
 describe.each(TYPES)('%s block', (type, anchor, fields) => {
@@ -122,5 +123,25 @@ describe('text block', () => {
     const out = section(html(textBlocksSnapshot()), 'text');
     expect(out).toContain('<h3');
     expect(out).not.toMatch(/<h2(?![^>]*site:sr-only)[^>]*>Abschnitt/);
+  });
+});
+
+describe('faq block', () => {
+  it('faq: uses details and summary on the public page', () => {
+    const out = section(html(textBlocksSnapshot()), 'faq');
+    expect(out.match(/<details/g)).toHaveLength(3);
+    expect(out.match(/<summary/g)).toHaveLength(3);
+    expect(out).not.toContain('<script');
+  });
+
+  it('faq: renders open plain elements while editing', () => {
+    const { edit, fields } = slots();
+    const out = section(html(textBlocksSnapshot(), 'preview', edit), 'faq');
+    expect(out).not.toContain('<details');
+    expect(out).not.toContain('<summary');
+    for (const id of ['f1', 'f2', 'f3']) {
+      expect(fields).toContain(`blocks.fq.items.${id}.content`);
+      expect(out).toContain(`data-slot="blocks.fq.items.${id}.content"`);
+    }
   });
 });
