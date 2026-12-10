@@ -2,6 +2,8 @@
  * Shared TypeScript Types for Search Services
  */
 
+import { type NotebookSourcePriority } from '@gruenerator/contracts';
+
 import type { SourceDatePrecision } from './recency.js';
 
 // ============================================================================
@@ -158,6 +160,10 @@ export interface ExpandedChunkResult {
   chunk_type?: string | null | undefined;
   collection_id?: string | undefined;
   collection_name?: string | undefined;
+  /** Dokumentart aus `top_chunks[0]` — Schlüssel der LV-Kategorie-Priorität. */
+  content_type?: string | null | undefined;
+  /** Priorität der Quelle in ihrem Notebook (resolvePriorities.ts); fehlend = normal. */
+  priority?: NotebookSourcePriority | null | undefined;
   // Resolved real date of the source (published_at, else upload created_at),
   // or null when none. Used for recency ranking and source-date citation.
   date?: string | null | undefined;
@@ -191,6 +197,7 @@ export interface ReferenceData {
   chunk_type?: string | null | undefined;
   collection_id?: string | undefined;
   collection_name?: string | undefined;
+  priority?: NotebookSourcePriority | null | undefined;
 }
 
 export interface ReferencesMap {
