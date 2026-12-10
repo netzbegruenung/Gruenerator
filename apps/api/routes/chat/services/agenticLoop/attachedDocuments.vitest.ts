@@ -314,6 +314,28 @@ describe('retrieveAttachedDocuments', () => {
     expect(results).toEqual([expect.objectContaining({ title: 'WP', priority: 'high' })]);
   });
 
+  it('behält die übrigen Treffer, wenn die Suche im eigenen Notebook ausfällt', async () => {
+    fanout.mockResolvedValue({
+      perSourceResults: {
+        nrw: [{ source: 'gruenerator:nrw', title: 'Beschluss', content: 'c', relevance: 0.4 }],
+      },
+      searchedCollections: [],
+      errors: [],
+    });
+    scoped.mockRejectedValue(new Error('qdrant down'));
+    const state = stateWith({
+      documentSources: [
+        src('notebook', 'nb-1'),
+        { ...src('notebook', 'nrw-notebook'), collectionIds: ['nrw'] },
+      ],
+      notebookDocumentIds: ['doc-wp'],
+    });
+    const results = await retrieveAttachedDocuments(state, 'Tempo', {
+      sources: state.documentSources,
+    });
+    expect(results.map((r) => r.title)).toEqual(['Beschluss']);
+  });
+
   it('sucht ohne eigenes Notebook nicht zusätzlich nach Dokumenten', async () => {
     fanout.mockResolvedValue({ perSourceResults: {}, searchedCollections: [], errors: [] });
     const state = stateWith({
