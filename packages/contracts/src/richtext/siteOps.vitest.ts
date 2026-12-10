@@ -3,7 +3,7 @@ import * as Y from 'yjs';
 
 import { siteDraftFromSite, type SiteDraft } from '../schemas/siteDraft.js';
 import { siteOpsSchema, type SiteOp } from '../schemas/siteOps.js';
-import { defaultSiteBlocks, type SiteBlock } from '../schemas/sites.js';
+import { defaultSiteBlock, defaultSiteBlocks, type SiteBlock } from '../schemas/sites.js';
 
 import {
   applySiteOps,
@@ -194,6 +194,59 @@ describe('applySiteOps', () => {
     expect(
       ops([{ op: 'set_page', rev: '00000000', profile_image: '/api/share/abcdef12/preview' }])
     ).toHaveLength(1);
+  });
+
+  it('writes the text blocks: a quote by its fields, an faq card answer as rich text', () => {
+    counter = 0;
+    const draft = siteDraftFromSite(
+      {
+        site_title: 'Anna Beispiel',
+        tagline: '',
+        profile_image: null,
+        theme: null,
+        contact_email: null,
+        contact_phone: null,
+        social_links: {},
+        sections: {
+          blocks: [
+            ...defaultSiteBlocks(seqId),
+            defaultSiteBlock('quote', seqId),
+            defaultSiteBlock('faq', seqId),
+          ],
+        },
+        legal: null,
+      },
+      seqId
+    );
+    const ydoc = new Y.Doc();
+    seedSiteDoc(ydoc, draft, '2026-12-10T00:00:00.000Z');
+    const read = decodeSiteDraft(ydoc);
+    const quote = blockOf(read, 'quote');
+    const faq = blockOf(read, 'faq');
+    const result = applySiteOps(
+      ydoc,
+      ops([
+        {
+          op: 'set_block',
+          block: quote.id,
+          rev: siteDraftRevs(read)[quote.id],
+          text: 'Mehr Bus.',
+          title: 'Anna',
+          subtitle: 'Kandidatin',
+        },
+        { op: 'add_item', block: faq.id, title: 'Wann?', text: 'Am **Sonntag**.' },
+      ])
+    );
+    expect(result.ok).toBe(true);
+    const after = decodeSiteDraft(ydoc);
+    expect(blockOf(after, 'quote')).toMatchObject({
+      text: 'Mehr Bus.',
+      author: 'Anna',
+      role: 'Kandidatin',
+    });
+    const [card] = blockOf(after, 'faq').items;
+    expect(card.title).toBe('Wann?');
+    expect(siteRichTextToMarkdown(card.content)).toBe('Am **Sonntag**.');
   });
 
   it('does nothing on an unseeded doc', () => {
