@@ -63,8 +63,15 @@ const ARCHIVED = randomUUID();
 const SYSTEM = randomUUID();
 
 describe.skipIf(!url)('friend ↔ project against Postgres', () => {
+  // A database of its own: migrations.db.vitest.ts needs the shared one empty.
+  const dbName = `friendproject_${randomUUID().replace(/-/g, '')}`;
+  const admin = new pg.Pool({ connectionString: url });
+
   beforeAll(async () => {
-    pool = new pg.Pool({ connectionString: url });
+    await admin.query(`CREATE DATABASE ${dbName}`);
+    const target = new URL(url!);
+    target.pathname = `/${dbName}`;
+    pool = new pg.Pool({ connectionString: target.toString() });
     expect(await runMigrations(pool)).toBe(true);
     for (const id of [ADMIN, MEMBER, OUTSIDER]) {
       await pool.query(`INSERT INTO profiles (id, email) VALUES ($1, $2)`, [
@@ -89,6 +96,8 @@ describe.skipIf(!url)('friend ↔ project against Postgres', () => {
   });
   afterAll(async () => {
     await pool?.end();
+    await admin.query(`DROP DATABASE IF EXISTS ${dbName}`);
+    await admin.end();
   });
 
   it('offers only live, non-archived projects, never the system project', async () => {
