@@ -15,8 +15,9 @@
  * `apps/web/Dockerfile` for module, emoji and illustrations,
  * `config/mcpAppCors.ts` for fonts and signed photos.
  *
- * The SDK here is v1, and `@modelcontextprotocol/ext-apps` 2.x peers on v2 —
- * so the `_meta.ui` keys are written by hand instead of `registerAppTool`.
+ * The `_meta.ui` keys are written by hand instead of with ext-apps'
+ * `registerAppTool`; that was needed while this server ran SDK v1 and still
+ * keeps the keys in one visible place.
  */
 
 import {
@@ -26,8 +27,7 @@ import {
   stripInlineMarks,
   type SharepicSpec,
 } from '@gruenerator/contracts';
-import { type McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { type CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { type CallToolResult, type McpServer } from '@modelcontextprotocol/server';
 import * as Sentry from '@sentry/node';
 import { z } from 'zod';
 
