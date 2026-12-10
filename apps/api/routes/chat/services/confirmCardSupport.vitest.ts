@@ -29,7 +29,14 @@ const action = {
 
 function writer(renders: (type: string) => boolean) {
   const send = vi.fn();
-  return { sse: { send, rendersConfirmAction: renders } as unknown as SSEWriter, send };
+  return {
+    sse: {
+      send,
+      rendersConfirmAction: renders,
+      acceptsAnotherConfirmCard: () => true,
+    } as unknown as SSEWriter,
+    send,
+  };
 }
 
 describe('emitToolConfirmAction and the client’s card list', () => {

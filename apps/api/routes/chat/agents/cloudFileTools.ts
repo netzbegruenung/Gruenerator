@@ -34,6 +34,7 @@ import {
   nextcloudShareProvider,
 } from '../../../services/files/index.js';
 import { createLogger } from '../../../utils/logger.js';
+import { awaitingConfirmation } from '../services/awaitingConfirmation.js';
 import { attachedCloudShareLinks, findCloudShareUrls } from '../services/cloudConnectionContext.js';
 import { emitToolConfirmAction, newActionId } from '../services/confirmActionService.js';
 
@@ -709,5 +710,5 @@ async function addConnection(args: {
   ]);
   const note = `Der Link zu ${host} funktioniert. Bestätigung zum Hinzufügen angefordert.`;
   groundNote(sourceRegistry, 'Wolke verbinden', note);
-  return { ok: true, needsConfirmation: true, note };
+  return awaitingConfirmation(note);
 }
