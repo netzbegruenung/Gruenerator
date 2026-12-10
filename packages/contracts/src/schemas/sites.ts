@@ -205,14 +205,16 @@ export type SiteBlockType = z.infer<typeof siteBlockTypeSchema>;
  * contact data), so they come once. The order here is the order of the block picker.
  *
  * Type ids are F0 once merged (Y.Doc, `user_sites.sections`, published snapshots). A new type
- * touches these tables, and the compiler reports each one it misses:
+ * touches these tables; the compiler reports a missing entry in every one except the
+ * `Partial` tables of `fieldBindings.ts` (a missing leaf there stays silently inert):
  * - here: `siteBlockTypeSchema`, this list, `siteBlockObjects`, both union lists, `defaultSiteBlock`
  *   (and `normaliseBlock` for links and images);
  * - `richtext/siteDoc.ts`: `OWN_SCALARS`, for card lists `ITEM_SCALARS` + `EMPTY_ITEM`, for rich
  *   text `BLOCK_RICH_TEXT` / `ITEM_RICH_TEXT`;
  * - sites-design: `SECTION_ANCHORS` + `isBlockEmpty`, `GROUNDS`, `SAMPLES`, `siteCopy`, a section
  *   in `renderBlock`;
- * - sites: `SITE_BLOCK_UI`, `fieldBindings.ts`, `FORMS`, `ITEM_NOUN` for card lists;
+ * - sites: `SITE_BLOCK_UI`, `fieldBindings.ts`, `FORMS`, and for card lists `ITEM_NOUN`
+ *   (`fieldPaths.ts`) and `CARDS` (`CanvasToolbar.tsx`);
  * - the test fixtures (`textBlocksSnapshot`, `emptyTextBlocks`, the contract `CASES`).
  */
 export const SITE_BLOCK_TYPES = [

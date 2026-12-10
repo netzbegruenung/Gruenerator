@@ -10,6 +10,7 @@ import {
   type SectionContext,
   SectionHeading,
 } from '../layout.js';
+import { hasCardText } from '../../model/visibility.js';
 import { Placeholder } from '../Placeholder.js';
 
 /**
@@ -30,6 +31,7 @@ export function HighlightsSection({
   const titleField = blockField(block, 'title');
   const title = block.title.trim() || copy.highlightsDefault;
   const listField = `blocks.${block.id}`;
+  const items = ctx.edit ? block.items : block.items.filter(hasCardText);
 
   return (
     <Section ctx={ctx} place={place} className="site:py-section">
@@ -47,23 +49,30 @@ export function HighlightsSection({
             data-ground={cardGround}
             className={`site:grid site:gap-8 site:rounded-card site:p-6 site:md:grid-cols-2 site:lg:grid-cols-3 site:lg:p-10 ${at ? '' : 'site:shadow-lg'}`}
           >
-            {block.items.map((item, i) => {
+            {items.map((item, i) => {
               const headingId = innerId(place, `kernpunkt-${i + 1}-titel`);
-              const itemTitle = item.title.trim() || `${copy.editCardTitle} ${i + 1}`;
+              const itemTitle = item.title.trim();
+              const showTitle = ctx.edit !== null || itemTitle !== '';
               return (
-                <li key={item.id} data-item-id={item.id} aria-labelledby={headingId}>
-                  <h3
-                    id={headingId}
-                    data-field={itemField(block, item.id, 'title')}
-                    className="site:mb-2 site:text-h3 site:leading-[1.2] site:text-heading site:hyphens-manual site:break-words"
-                  >
-                    {editableText(
-                      ctx,
-                      itemField(block, item.id, 'title'),
-                      copy.editCardTitle,
-                      itemTitle
-                    )}
-                  </h3>
+                <li
+                  key={item.id}
+                  data-item-id={item.id}
+                  aria-labelledby={showTitle ? headingId : undefined}
+                >
+                  {showTitle && (
+                    <h3
+                      id={headingId}
+                      data-field={itemField(block, item.id, 'title')}
+                      className="site:mb-2 site:text-h3 site:leading-[1.2] site:text-heading site:hyphens-manual site:break-words"
+                    >
+                      {editableText(
+                        ctx,
+                        itemField(block, item.id, 'title'),
+                        copy.editCardTitle,
+                        itemTitle
+                      )}
+                    </h3>
+                  )}
                   {(item.text.trim() || ctx.edit) && (
                     <p data-field={itemField(block, item.id, 'text')}>
                       {editableText(

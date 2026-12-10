@@ -1,4 +1,9 @@
-import { SITE_BLOCKS_MAX, siteBlockSpec, type SiteBlockType } from '@gruenerator/contracts';
+import {
+  SITE_BLOCKS_MAX,
+  siteBlockSpec,
+  type SiteBlockType,
+  type SiteCardType,
+} from '@gruenerator/contracts';
 import { cn } from '@gruenerator/shared/utils';
 import { Button } from '@gruenerator/ui';
 import { type ReactNode } from 'react';
@@ -31,10 +36,15 @@ const TOOLBAR_WIDTH = 520;
 const PANEL_SPACE = 432;
 const GAP = 8;
 
-type ListType = 'themes' | 'actions';
-const CARD_NOUN = { themes: 'Thema', actions: 'Aktion' } as const;
-const isListType = (type: SiteBlockType): type is ListType =>
-  type === 'themes' || type === 'actions';
+/** Each card list: what one card is called, and whether the list runs down instead of across. */
+const CARDS: Record<SiteCardType, { noun: string; vertical: boolean }> = {
+  themes: { noun: 'Thema', vertical: false },
+  actions: { noun: 'Aktion', vertical: false },
+  highlights: { noun: 'Kernpunkt', vertical: false },
+  milestones: { noun: 'Erfolg', vertical: true },
+  faq: { noun: 'Frage', vertical: true },
+};
+const isListType = (type: SiteBlockType): type is SiteCardType => type in CARDS;
 
 function ToolButton({
   label,
@@ -66,7 +76,7 @@ function ToolButton({
   );
 }
 
-function CardTools({ selection, type }: { selection: EditorSelection; type: ListType }) {
+function CardTools({ selection, type }: { selection: EditorSelection; type: SiteCardType }) {
   const { blockId, itemId } = selection;
   const ids = useDraft((d) => {
     const block = d.blocks.find((entry) => entry.id === blockId);
@@ -74,7 +84,7 @@ function CardTools({ selection, type }: { selection: EditorSelection; type: List
   });
   const actions = useDraftActions();
   const select = useEditorStore((s) => s.select);
-  const noun = CARD_NOUN[type];
+  const { noun, vertical } = CARDS[type];
   const index = itemId === null ? -1 : ids.indexOf(itemId);
 
   const move = (to: number) => {
@@ -97,18 +107,18 @@ function CardTools({ selection, type }: { selection: EditorSelection; type: List
       {index !== -1 && (
         <>
           <ToolButton
-            label={`${noun} nach links`}
+            label={`${noun} ${vertical ? 'nach oben' : 'nach links'}`}
             onClick={() => move(index - 1)}
             disabled={index === 0}
           >
-            <FiArrowLeft aria-hidden="true" />
+            {vertical ? <FiArrowUp aria-hidden="true" /> : <FiArrowLeft aria-hidden="true" />}
           </ToolButton>
           <ToolButton
-            label={`${noun} nach rechts`}
+            label={`${noun} ${vertical ? 'nach unten' : 'nach rechts'}`}
             onClick={() => move(index + 1)}
             disabled={index >= ids.length - 1}
           >
-            <FiArrowRight aria-hidden="true" />
+            {vertical ? <FiArrowDown aria-hidden="true" /> : <FiArrowRight aria-hidden="true" />}
           </ToolButton>
           <ToolButton label={`${noun} entfernen`} onClick={remove}>
             <FiTrash2 aria-hidden="true" />
@@ -223,7 +233,7 @@ export function CanvasToolbar({
   const image = imageTarget(selection, readDraft());
   const blockLabel = SITE_BLOCK_UI[type].label;
   const label =
-    isListType(type) && itemIndex !== -1 ? `${CARD_NOUN[type]} ${itemIndex + 1}` : blockLabel;
+    isListType(type) && itemIndex !== -1 ? `${CARDS[type].noun} ${itemIndex + 1}` : blockLabel;
 
   // Above the anchor where there is room, else just inside its top edge; never off the canvas.
   const top = Math.min(

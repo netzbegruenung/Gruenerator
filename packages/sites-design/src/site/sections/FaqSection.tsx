@@ -12,6 +12,7 @@ import {
   type SectionContext,
   SectionHeading,
 } from '../layout.js';
+import { hasQuestion } from '../../model/visibility.js';
 import { Placeholder } from '../Placeholder.js';
 import { SiteRichText } from '../SiteRichText.js';
 
@@ -50,6 +51,7 @@ export function FaqSection({ ctx, place }: { ctx: SectionContext; place: Placeme
   const titleField = blockField(block, 'title');
   const title = block.title.trim() || copy.faqDefault;
   const listField = `blocks.${block.id}`;
+  const items = ctx.edit ? block.items : block.items.filter(hasQuestion);
   const row = at
     ? 'site:rounded-card site:border-2 site:border-ink/15 site:px-5'
     : 'site:border-b-2 site:border-ink/15';
@@ -69,8 +71,8 @@ export function FaqSection({ ctx, place }: { ctx: SectionContext; place: Placeme
             data-field={listField}
             className={`${PROSE} site:flex site:flex-col ${at ? 'site:gap-3' : 'site:border-t-2 site:border-ink/15'}`}
           >
-            {block.items.map((item) => {
-              const question = item.title.trim() || copy.editQuestion;
+            {items.map((item) => {
+              const question = item.title.trim();
               const questionField = itemField(block, item.id, 'title');
               const answerField = itemField(block, item.id, 'content');
               if (ctx.edit) {

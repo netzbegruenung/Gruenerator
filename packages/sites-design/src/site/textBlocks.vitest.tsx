@@ -161,3 +161,69 @@ describe('milestones block', () => {
     expect(list.indexOf('Solardach')).toBeLessThan(list.indexOf('Neuer Bus'));
   });
 });
+
+describe('half-filled blocks on the public page', () => {
+  const EMPTY_DOC = { type: 'doc' as const, content: [] };
+  const page = (block: SiteBlock) =>
+    html(withBlocks(textBlocksSnapshot(), [{ id: 'hero', type: 'hero' }, block]));
+
+  it('shows no editor placeholder for a card without a title and leaves out empty cards', () => {
+    for (const type of ['highlights', 'milestones'] as const) {
+      const out = section(
+        page({
+          id: 'b',
+          type,
+          title: 'Liste',
+          items: [
+            { id: 'c1', title: '', text: 'Nur ein Satz.' },
+            { id: 'c2', title: '', text: '' },
+          ],
+        } as SiteBlock),
+        type
+      );
+      expect(out).toContain('Nur ein Satz.');
+      expect(out).not.toContain('Titel 1');
+      expect(out).not.toContain('aria-labelledby="b-');
+      expect(out.match(/<li/g)).toHaveLength(1);
+    }
+  });
+
+  it('leaves out a question without wording', () => {
+    const out = section(
+      page({
+        id: 'b',
+        type: 'faq',
+        title: 'Fragen',
+        items: [
+          { id: 'q1', title: 'Wann?', content: EMPTY_DOC },
+          { id: 'q2', title: '', content: EMPTY_DOC },
+        ],
+      } as SiteBlock),
+      'faq'
+    );
+    expect(out.match(/<details/g)).toHaveLength(1);
+    expect(out).not.toContain('>Frage<');
+  });
+
+  it('hides a list whose cards are all empty', () => {
+    const block = {
+      id: 'b',
+      type: 'faq',
+      title: 'Fragen',
+      items: [{ id: 'q1', title: ' ', content: EMPTY_DOC }],
+    } as SiteBlock;
+    expect(section(page(block), 'faq')).toBe('');
+  });
+
+  it('hides a callout that has nothing left but a button without a usable link', () => {
+    const block = {
+      id: 'b',
+      type: 'callout',
+      title: '',
+      text: '',
+      buttonLabel: 'Mitmachen',
+      buttonUrl: '',
+    } as SiteBlock;
+    expect(section(page(block), 'callout')).toBe('');
+  });
+});
