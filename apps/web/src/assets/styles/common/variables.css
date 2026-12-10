@@ -57,13 +57,15 @@
     /* Lesegrau für Text — themeabhängig. Ein fester Grauwert kann WCAG 1.4.3
        (4,5:1) nicht in beiden Modi erfüllen: hell braucht dunkler, dunkel
        heller. Dark-Wert im [data-theme="dark"]-Block. */
-    --grey-text-val: #6d6d6d;
+    --grey-text-val: #616161;
 
     /* Die schwächere Textstufe, an der `text-grey-400` hängt (war --grey-400,
        #989898 = 2,89:1). Die Rampenstufe bleibt, wo sie ist — sie trägt auch
        Deaktiviert-Zustände und Ränder, und die sind von 1.4.3 ausgenommen.
-       Hell 4,54:1, dunkel 5,99:1. */
-    --grey-text-weak-val: #767676;
+       Hell ≥ 4,63:1 auch auf getönten Flächen (#efefef, #e9f2e6; das alte
+       #767676 fiel dort auf 3,95:1, #6424), dunkel 5,99:1. Die reguläre
+       Stufe darüber (#616161) bleibt dunkler, damit beide getrennt bleiben. */
+    --grey-text-weak-val: #6b6b6b;
 
     /* Dark-mode elevation scale — near-black chrome, progressively lighter
        floating surfaces (mirrors ChatGPT's sidebar #171717 → card convention).
@@ -428,7 +430,7 @@
     --border-subtle: 1px solid rgba(255, 255, 255, 0.1);
 
     --interactive-accent-color: var(--white);
-    --grey-text-val: #909090;
+    --grey-text-val: #a4a4a4;
     --grey-text-weak-val: #a3a3a3;
     --font-color-disabled: var(--grey-500);
     /* Hing bis 08/2026 an --grey-400 und erreichte auf --grey-950 nur 3,31:1. */
@@ -498,8 +500,8 @@
     --color-background-secondary-val: var(--dark-elevation-1);
 
     /* Text */
-    --color-foreground-muted-val: #999999;
-    --color-muted-foreground-val: #999999;
+    --color-foreground-muted-val: #a8a8a8;
+    --color-muted-foreground-val: #a8a8a8;
     --color-muted-brand-val: #9aa8a1;
 
     /* Borders */
@@ -617,7 +619,7 @@
         --border-subtle: 1px solid rgba(255, 255, 255, 0.1);
 
         --interactive-accent-color: var(--white);
-        --grey-text-val: #909090;
+        --grey-text-val: #a4a4a4;
         --grey-text-weak-val: #a3a3a3;
         --font-color-disabled: var(--grey-500);
         /* Hing bis 08/2026 an --grey-400 und erreichte auf --grey-950 nur 3,31:1. */
@@ -678,8 +680,8 @@
         --color-hover-overlay-val: rgba(255,255,255,0.05);
         --color-user-bubble-val: rgba(255,255,255,0.1);
         --color-background-secondary-val: var(--dark-elevation-1);
-        --color-foreground-muted-val: #999999;
-        --color-muted-foreground-val: #999999;
+        --color-foreground-muted-val: #a8a8a8;
+        --color-muted-foreground-val: #a8a8a8;
         --color-muted-brand-val: #9aa8a1;
         --color-border-val: var(--dark-border-subtle);
         --color-card-val: var(--dark-elevation-3);

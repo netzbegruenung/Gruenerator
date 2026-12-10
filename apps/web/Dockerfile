@@ -157,6 +157,17 @@ add_header X-Frame-Options $xfo always;
 add_header Content-Security-Policy "frame-ancestors $frame_ancestors" always;
 EOF
 
+# CORS for the MCP sharepic widget. It runs in the sandbox iframe of an MCP
+# host (claude.ai, ChatGPT) and loads the renderer module, its fonts and the
+# canvas images from here; module scripts, @font-face and crossOrigin images
+# all need Access-Control-Allow-Origin. Only the two sandbox domains get it
+# ($mcp_app_origin is empty otherwise, and nginx omits the header). Mirrors
+# MCP_APP_SANDBOX_ORIGIN in apps/api/config/mcpAppCors.ts.
+COPY <<'EOF' /etc/nginx/snippets/mcp-app-cors.conf
+add_header Access-Control-Allow-Origin $mcp_app_origin always;
+add_header Vary Origin always;
+EOF
+
 # Copy custom nginx config for SPA
 COPY <<'EOF' /etc/nginx/conf.d/default.conf
 # Stock mime.types has no .mjs entry, so /pyodide/pyodide.asm.mjs went out as
@@ -182,6 +193,12 @@ map $request_uri $xfo {
 map $request_uri $frame_ancestors {
     default "'self'";
     ~^/(e|share|podcast|boards/public)/ "*";
+}
+
+# See snippets/mcp-app-cors.conf.
+map $http_origin $mcp_app_origin {
+    default "";
+    "~^https://[a-z0-9-]+\.(claudemcpcontent\.com|web-sandbox\.oaiusercontent\.com)$" $http_origin;
 }
 
 # Path of the request without its query string, for the canonical link and
@@ -269,6 +286,7 @@ server {
         add_header Cache-Control "public, immutable";
         include /etc/nginx/snippets/security-headers.conf;
         include /etc/nginx/snippets/frame-headers.conf;
+        include /etc/nginx/snippets/mcp-app-cors.conf;
     }
 
     # Robot avatars — stable filenames (1.webp..13.webp) served from /public,
@@ -292,6 +310,7 @@ server {
         add_header Cache-Control "public, immutable";
         include /etc/nginx/snippets/security-headers.conf;
         include /etc/nginx/snippets/frame-headers.conf;
+        include /etc/nginx/snippets/mcp-app-cors.conf;
     }
 
     # Vendored Noto emoji (packages/canvas-editor/scripts/vendorNotoEmoji.ts):
@@ -304,6 +323,16 @@ server {
         add_header Cache-Control "public, immutable";
         include /etc/nginx/snippets/security-headers.conf;
         include /etc/nginx/snippets/frame-headers.conf;
+        include /etc/nginx/snippets/mcp-app-cors.conf;
+    }
+
+    # Where the MCP sharepic widget finds the current build's renderer module
+    # (written by the mcp-widget-manifest plugin in vite.config.ts). Not
+    # immutable: its content changes with every deploy.
+    location = /mcp/sharepic-widget.json {
+        add_header Cache-Control "no-cache";
+        include /etc/nginx/snippets/security-headers.conf;
+        include /etc/nginx/snippets/mcp-app-cors.conf;
     }
 
     # The link-preview image. Messengers fetch it for every shared link; the
