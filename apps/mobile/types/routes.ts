@@ -17,6 +17,7 @@ export type AppRoute =
   | '/(focused)/parteitage'
   | '/(fullscreen)/video-editor'
   | '/(focused)/scanner'
+  | '/(focused)/studio'
   | '/(focused)/vorlagen'
   | '/(focused)/profilbild'
   | '/(focused)/sticker'
