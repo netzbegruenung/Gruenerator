@@ -12,10 +12,12 @@ import * as Y from 'yjs';
 
 import { emptyRichTextDoc, type RichTextDoc } from '../schemas/richtext.js';
 import { siteDraftFromSite, type SiteDraft } from '../schemas/siteDraft.js';
+import { SITE_PAGE_REV_KEY, type SiteOp, type SiteOpIssue } from '../schemas/siteOps.js';
 import {
   defaultSiteBlock,
   readSiteVariant,
   SITE_BLOCKS_MAX,
+  siteBlockListSchema,
   siteBlockBackgroundSchema,
   siteBlockSpec,
   siteBlockTypeSchema,
@@ -41,6 +43,8 @@ import {
   type SiteFieldKey,
   type SiteFieldValues,
 } from '../siteYdoc.js';
+
+import { siteMarkdownToRichText } from './siteMarkdown.js';
 
 import { siteRichTextExtensions } from './index.js';
 
@@ -610,4 +614,360 @@ export function moveSiteItem(
   if (!list) return false;
   const ids = liveItemIds(ydoc, blockId);
   return moveInOrder(ydoc, list.order, ids, itemId, Math.max(0, Math.min(toIndex, ids.length - 1)));
+}
+
+// ── Operations from writers outside the editor (chat, MCP) ──────────────────
+
+/** Origin of a server-side operation list, apart from the editor's own undo history. */
+export const SITE_SERVER_ORIGIN = 'site-server-ops';
+
+// Re-exported so Hocuspocus needs only this subpath for the ops route.
+export {
+  SITE_DRAFT_CHANGED_CODE,
+  SITE_NOT_SEEDED_CODE,
+  SITE_OPS_INVALID_CODE,
+  siteOpsBodySchema,
+} from '../schemas/siteOps.js';
+
+/** FNV-1a over the JSON form: 8 hex characters, enough to tell a read from a later state. */
+function revOf(value: unknown): string {
+  const input = JSON.stringify(value);
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+/** The revision of each block by id, plus the page fields under `page`, as a read reports them. */
+export function siteDraftRevs(draft: SiteDraft): Record<string, string> {
+  const { blocks, ...page } = draft;
+  const revs: Record<string, string> = { [SITE_PAGE_REV_KEY]: revOf(page) };
+  for (const block of blocks) revs[block.id] = revOf(block);
+  return revs;
+}
+
+const FRAGMENT = Symbol('fragment');
+type OpTarget = string | typeof FRAGMENT;
+
+/** Operation field → Y key of each block type; `background` fits every block. */
+const BLOCK_OP_KEYS: { [T in SiteBlockType]: Partial<Record<string, OpTarget>> } = {
+  hero: { layout: 'layout' },
+  about: { title: 'title', text: FRAGMENT },
+  heroImage: { title: 'title', subtitle: 'subtitle', image: 'imageUrl' },
+  themes: {},
+  actions: {},
+  socialFeed: { title: 'title', instagramUsername: 'instagramUsername' },
+  contact: { title: 'title', image: 'backgroundImageUrl' },
+};
+
+/** Card field → Y key; an action card's `title` is its button text. */
+const ITEM_OP_KEYS: { [T in ListType]: Partial<Record<string, OpTarget>> } = {
+  themes: { title: 'title', text: FRAGMENT, image: 'imageUrl' },
+  actions: { title: 'text', link: 'link', image: 'imageUrl' },
+};
+
+const BLOCK_FIELD_NAMES = [
+  'title',
+  'subtitle',
+  'text',
+  'image',
+  'layout',
+  'background',
+  'instagramUsername',
+] as const;
+const ITEM_FIELD_NAMES = ['title', 'text', 'link', 'image'] as const;
+
+const PAGE_FIELD_NAMES = [
+  'site_title',
+  'tagline',
+  'profile_image',
+  'variant',
+  'header',
+  'contact_email',
+  'contact_phone',
+] as const;
+
+type Issues = SiteOpIssue[];
+
+function writeFields(
+  map: Y.Map<unknown>,
+  fragment: () => Y.XmlFragment,
+  keys: Partial<Record<string, OpTarget>>,
+  values: Record<string, unknown>,
+  names: readonly string[],
+  where: string,
+  issues: Issues,
+  path: string
+): void {
+  for (const name of names) {
+    const value = values[name];
+    if (value === undefined) continue;
+    if (name === 'background') {
+      if (value === null) map.delete('background');
+      else map.set('background', value);
+      continue;
+    }
+    const target = keys[name];
+    if (target === undefined) {
+      issues.push({ path, message: `Das Feld „${name}“ gibt es bei ${where} nicht` });
+      continue;
+    }
+    if (target === FRAGMENT) seedFragment(fragment(), siteMarkdownToRichText(String(value)));
+    else map.set(target, value);
+  }
+}
+
+function insertItem(
+  ydoc: Y.Doc,
+  list: { items: Y.Map<Y.Map<unknown>>; order: Y.Array<string>; type: ListType },
+  id: string,
+  index: number,
+  values: Record<string, unknown>,
+  issues: Issues,
+  path: string
+): void {
+  const item = new Y.Map<unknown>();
+  for (const [key, value] of Object.entries(EMPTY_ITEM[list.type])) item.set(key, value);
+  list.items.set(id, item);
+  list.order.insert(Math.max(0, Math.min(index, list.order.length)), [id]);
+  writeFields(
+    item,
+    () => getItemFragment(ydoc, id),
+    ITEM_OP_KEYS[list.type],
+    values,
+    ITEM_FIELD_NAMES,
+    list.type === 'themes' ? 'einem Thema' : 'einer Aktion',
+    issues,
+    path
+  );
+}
+
+function runOps(
+  ydoc: Y.Doc,
+  ops: readonly SiteOp[],
+  nextId: () => string
+): {
+  issues: Issues;
+  added: { op: number; id: string }[];
+} {
+  const issues: Issues = [];
+  const added: { op: number; id: string }[] = [];
+  const missing = (path: string) => issues.push({ path, message: 'Baustein nicht gefunden' });
+
+  ops.forEach((op, index) => {
+    const path = `ops.${index}`;
+    switch (op.op) {
+      case 'set_page': {
+        const fields = fieldsMap(ydoc);
+        for (const name of PAGE_FIELD_NAMES) {
+          const value = op[name];
+          if (value !== undefined) fields.set(name, value);
+        }
+        return;
+      }
+      case 'set_block': {
+        const live = liveBlock(ydoc, op.block);
+        if (!live) return void missing(path);
+        writeFields(
+          live.map,
+          () => getBlockFragment(ydoc, op.block),
+          BLOCK_OP_KEYS[live.type],
+          op,
+          BLOCK_FIELD_NAMES,
+          `einem Baustein „${live.type}“`,
+          issues,
+          path
+        );
+        return;
+      }
+      case 'add_block': {
+        if (!roomFor(decodeSiteDraft(ydoc), op.type)) {
+          issues.push({ path, message: `Für einen weiteren Baustein „${op.type}“ ist kein Platz` });
+          return;
+        }
+        const order = uniqueIds(blockOrder(ydoc));
+        const afterIndex = op.after ? order.indexOf(op.after) : order.length - 1;
+        if (op.after && afterIndex < 0) return void missing(path);
+        const block = defaultSiteBlock(op.type, nextId);
+        insertBlock(ydoc, block, afterIndex + 1);
+        const map = blocksMap(ydoc).get(block.id) as YBlock;
+        writeFields(
+          map,
+          () => getBlockFragment(ydoc, block.id),
+          BLOCK_OP_KEYS[op.type],
+          op,
+          BLOCK_FIELD_NAMES,
+          `einem Baustein „${op.type}“`,
+          issues,
+          path
+        );
+        if (op.type === 'socialFeed' && op.instagramUsername) map.delete('hidden');
+        if (op.items?.length) {
+          const list = liveList(ydoc, block.id);
+          if (!list) {
+            issues.push({ path, message: `Ein Baustein „${op.type}“ hat keine Karten` });
+          } else {
+            const max = siteBlockSpec(list.type).itemMax;
+            if (op.items.length > max) issues.push({ path, message: `Höchstens ${max} Karten` });
+            op.items.slice(0, max).forEach((item, i) => {
+              insertItem(ydoc, list, nextId(), i, item, issues, `${path}.items.${i}`);
+            });
+          }
+        }
+        added.push({ op: index, id: block.id });
+        return;
+      }
+      case 'move_block':
+        if (!moveSiteBlock(ydoc, op.block, op.to)) {
+          issues.push({ path, message: 'Baustein nicht gefunden oder nicht verschiebbar' });
+        }
+        return;
+      case 'hide_block':
+        if (!setSiteBlockHidden(ydoc, op.block, op.hidden)) {
+          issues.push({ path, message: 'Baustein nicht gefunden oder nicht ausblendbar' });
+        }
+        return;
+      case 'remove_block':
+        if (!removeSiteBlock(ydoc, op.block)) {
+          issues.push({ path, message: 'Baustein nicht gefunden oder nicht entfernbar' });
+        }
+        return;
+      case 'add_item': {
+        const list = liveList(ydoc, op.block);
+        if (!list) {
+          issues.push({ path, message: 'Kein Baustein mit Karten unter dieser Kennung' });
+          return;
+        }
+        const ids = liveItemIds(ydoc, op.block);
+        if (ids.length >= siteBlockSpec(list.type).itemMax) {
+          issues.push({ path, message: `Höchstens ${siteBlockSpec(list.type).itemMax} Karten` });
+          return;
+        }
+        const after = op.after ? ids.indexOf(op.after) : ids.length - 1;
+        if (op.after && after < 0) {
+          issues.push({ path, message: 'Karte nicht gefunden' });
+          return;
+        }
+        const id = nextId();
+        // The order array may hold stale entries; insert relative to the live one.
+        const anchor = ids[after];
+        const raw = list.order.toArray();
+        const at = anchor === undefined ? 0 : raw.lastIndexOf(anchor) + 1;
+        insertItem(ydoc, list, id, at, op, issues, path);
+        added.push({ op: index, id });
+        return;
+      }
+      case 'set_item': {
+        const list = liveList(ydoc, op.block);
+        const item = list?.items.get(op.item);
+        if (!list || !(item instanceof Y.Map)) {
+          issues.push({ path, message: 'Karte nicht gefunden' });
+          return;
+        }
+        writeFields(
+          item,
+          () => getItemFragment(ydoc, op.item),
+          ITEM_OP_KEYS[list.type],
+          op,
+          ITEM_FIELD_NAMES,
+          list.type === 'themes' ? 'einem Thema' : 'einer Aktion',
+          issues,
+          path
+        );
+        return;
+      }
+      case 'move_item':
+        if (
+          !liveItemIds(ydoc, op.block).includes(op.item) ||
+          !moveSiteItem(ydoc, op.block, op.item, op.to)
+        ) {
+          issues.push({ path, message: 'Karte nicht gefunden' });
+        }
+        return;
+      case 'remove_item':
+        if (!removeSiteItem(ydoc, op.block, op.item)) {
+          issues.push({ path, message: 'Karte nicht gefunden' });
+        }
+        return;
+    }
+  });
+  return { issues, added };
+}
+
+/** Row-schema issues of the blocks, addressed by block id (`blocks.<id>.title`). */
+function blockIssues(draft: SiteDraft): Issues {
+  const parsed = siteBlockListSchema.safeParse(draft.blocks);
+  if (parsed.success) return [];
+  return parsed.error.issues.map((issue) => {
+    const [index, ...rest] = issue.path;
+    const block = typeof index === 'number' ? draft.blocks[index] : undefined;
+    if (block && rest[0] === 'items' && 'items' in block && typeof rest[1] === 'number') {
+      rest[1] = block.items[rest[1]]?.id ?? rest[1];
+    }
+    const path = block ? ['blocks', block.id, ...rest.map(String)].join('.') : 'blocks';
+    return { path, message: issue.message };
+  });
+}
+
+export type ApplySiteOpsResult =
+  | { ok: true; added: { op: number; id: string }[] }
+  | { ok: false; code: 'not_seeded' }
+  | { ok: false; code: 'changed'; stale: string[] }
+  | { ok: false; code: 'invalid'; issues: SiteOpIssue[] };
+
+/**
+ * Applies `ops` to the draft as one step, or not at all. Yjs has no rollback, so the list runs on
+ * a copy first: a stale `rev`, an operation that does not fit, a limit or a block that the result
+ * would leave invalid refuses the whole list before the live doc is touched. Only issues the list
+ * adds count, so an old flaw elsewhere on the page never blocks an unrelated change.
+ */
+export function applySiteOps(
+  ydoc: Y.Doc,
+  ops: readonly SiteOp[],
+  options: { maxBytes?: number; newId?: () => string } = {}
+): ApplySiteOpsResult {
+  if (!isSiteDocSeeded(ydoc)) return { ok: false, code: 'not_seeded' };
+  const before = decodeSiteDraft(ydoc);
+  const revs = siteDraftRevs(before);
+  const stale = new Set<string>();
+  for (const op of ops) {
+    if (!('rev' in op)) continue;
+    const key = op.op === 'set_page' ? SITE_PAGE_REV_KEY : op.block;
+    const current = revs[key];
+    if (current !== undefined && current !== op.rev) stale.add(key);
+  }
+  if (stale.size > 0) return { ok: false, code: 'changed', stale: [...stale] };
+
+  // The same ids for the trial and the real run, so both write the same doc.
+  const pool: string[] = [];
+  const make = options.newId ?? newId;
+  const replay = () => {
+    let at = 0;
+    return () => ((pool[at] ??= make()), pool[at++] as string);
+  };
+
+  const copy = new Y.Doc();
+  try {
+    Y.applyUpdate(copy, Y.encodeStateAsUpdate(ydoc));
+    const trial = runOps(copy, ops, replay());
+    const known = new Set(blockIssues(before).map((issue) => `${issue.path}|${issue.message}`));
+    const fresh = blockIssues(decodeSiteDraft(copy)).filter(
+      (issue) => !known.has(`${issue.path}|${issue.message}`)
+    );
+    const issues = [...trial.issues, ...fresh];
+    if (options.maxBytes !== undefined && Y.encodeStateAsUpdate(copy).length > options.maxBytes) {
+      issues.push({ path: 'ops', message: 'Die Website würde zu groß' });
+    }
+    if (issues.length > 0) return { ok: false, code: 'invalid', issues };
+  } finally {
+    copy.destroy();
+  }
+
+  let added: { op: number; id: string }[] = [];
+  ydoc.transact(() => {
+    added = runOps(ydoc, ops, replay()).added;
+  }, SITE_SERVER_ORIGIN);
+  return { ok: true, added };
 }
