@@ -18,7 +18,7 @@
 import { isPartialCoverage } from '@gruenerator/contracts';
 
 import { buildCitations } from '../../../../agents/langgraph/ChatGraph/nodes/citationUtils.js';
-import { sourcePriorityPart } from '../../../../services/search/contextSummary.js';
+import { PRIORITY_RULE, sourcePriorityPart } from '../../../../services/search/contextSummary.js';
 import { citedReferenceIds } from '../../../../services/search/SearchResultProcessor.js';
 import { applyContextCap } from '../../../../utils/contextCap.js';
 import { INSTRUCTION_HIERARCHY_RULE, embedUntrusted } from '../untrustedContent.js';
@@ -388,9 +388,13 @@ function snippetLine(
 const PRIOR_MARK = '(frühere Recherche)';
 
 /** Ein Block neu gezeigter Zeilen, mit der Regel darunter, sobald eine gekürzt ist. */
-function withPartialRule(lines: string[]): string {
-  const block = lines.join('\n');
-  return lines.some((l) => l.includes('nicht das Ganze')) ? `${block}\n\n${PARTIAL_RULE}` : block;
+/** Hängt die Regeln an, deren Vermerk im Block steht: Teilauszug, Priorität. */
+function withPartialRule(lines: string[], marked: boolean): string {
+  const rules = [
+    ...(lines.some((l) => l.includes('nicht das Ganze')) ? [PARTIAL_RULE] : []),
+    ...(marked ? [PRIORITY_RULE] : []),
+  ];
+  return [lines.join('\n'), ...rules].join('\n\n');
 }
 /** A register line as {@link snippetLine} renders it — an answer never contains one. */
 const REGISTER_ECHO_RE = /\[\d+\]\s*\(frühere Recherche\)/;
@@ -612,13 +616,15 @@ export function createSourceRegistry(): SourceRegistry {
       const cap = opts?.snippetChars ?? SNIPPET_CHARS;
       const lines: string[] = [];
       const emitted = new Set<number>();
+      let marked = false;
       for (const r of results) {
         const index = add(r, cap, false, opts?.inventory === true);
         if (index === null || emitted.has(index)) continue;
         emitted.add(index);
         lines.push(lineFor(index, r, cap));
+        if (sourcePriorityPart(r)) marked = true;
       }
-      return withPartialRule(lines);
+      return withPartialRule(lines, marked);
     },
     seedCarried(results) {
       for (const r of results) add(r, SNIPPET_CHARS, true);
@@ -627,13 +633,15 @@ export function createSourceRegistry(): SourceRegistry {
       const cap = snippetChars ?? SNIPPET_CHARS;
       const lines: string[] = [];
       const emitted = new Set<number>();
+      let marked = false;
       for (const r of results) {
         const index = add(r, cap, false, true);
         if (index === null || emitted.has(index)) continue;
         emitted.add(index);
         lines.push(lineFor(index, r, cap));
+        if (sourcePriorityPart(r)) marked = true;
       }
-      return withPartialRule(lines);
+      return withPartialRule(lines, marked);
     },
     note(title, content) {
       const line = `${(title || 'Vorgang').trim()} — ${(content ?? '').replace(/\s+/g, ' ').trim()}`;

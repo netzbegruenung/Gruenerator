@@ -24,7 +24,9 @@ import type { ExpandedChunkResult } from '../search/types.js';
 
 const log = createLogger('resolvePriorities');
 
-export type PriorityLookup = (result: ExpandedChunkResult) => NotebookSourcePriority | null;
+export type PriorityLookup = (
+  result: Pick<ExpandedChunkResult, 'collection_id' | 'document_id' | 'content_type'>
+) => NotebookSourcePriority | null;
 
 export interface PriorityDeps {
   userLinks: (
