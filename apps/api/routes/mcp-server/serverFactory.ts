@@ -41,6 +41,7 @@ import { runBoardGeneration, runDocGeneration } from '../chat/services/intentExe
 import { getMergedFilters } from '../research/researchController.js';
 
 import { registerAgentPrompts } from './agentPrompts.js';
+import { registerAntragsgruenTools } from './antragsgruenTools.js';
 import { registerArtifactTools } from './artifactTools.js';
 import {
   absolutizeUrl,
@@ -48,6 +49,7 @@ import {
   makeMcpPersonalCtx,
   registerAiTool,
 } from './chatToolBridge.js';
+import { registerEditArtifactTool } from './editArtifactTool.js';
 import { hasLandesverbandAccess, registerLandesverbandTools } from './landesverbandTools.js';
 import {
   addCardDirect,
@@ -780,6 +782,8 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
       ? projectContextInputShape
       : ({} as typeof projectContextInputShape);
     registerSharepicApp(server, { userId, userLocale });
+    registerEditArtifactTool(server, { userId });
+
     server.registerTool(
       'create_document',
       {
@@ -951,8 +955,11 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
     });
   }
 
-  if (contentRead) registerNuudelTools(server, { userId, userLocale });
+  if (contentRead || contentWrite) {
+    registerNuudelTools(server, { userId, userLocale, read: contentRead, write: contentWrite });
+  }
   if (has('groups:read')) registerProjectContextTool(server, userId);
+  registerAntragsgruenTools(server, { userId, userLocale, scopes });
 
   // ── Landesverbände (eigene Achse, kein OAuth-Scope) ───────────────────────
   if (apiKey && hasLandesverbandAccess(apiKey.landesverbaende)) {
