@@ -25,6 +25,7 @@ import { readFile } from 'node:fs/promises';
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
 import { formatBoardAsContext, loadBoardState } from '../../../services/boards/BoardService.js';
 import { loadCanvasAsContext } from '../../../services/canvas/canvasContext.js';
+import { readDocumentMarkdown } from '../../../services/docs/docTextEditService.js';
 import { getQdrantDocumentService } from '../../../services/document-services/DocumentSearchService/DocumentSearchService.js';
 import { readSourceText } from '../../../services/notebook/notebookSources.js';
 import { extractPdfText } from '../../../services/pdf/pdfText.js';
@@ -128,7 +129,20 @@ export async function readArtifactContent(opts: {
     return loadCanvasAsContext(id, userId);
   }
   if (kind === 'canvas') return loadCanvasAsContext(id, userId);
-  return loadDocumentProse(id, userId);
+  return readDocument(id, userId);
+}
+
+/**
+ * Ein Dokument als Markdown, wie `read_document` es im Chat liest: Überschriften
+ * und Absätze bleiben getrennt, und es ist genau der Text, gegen den die
+ * Bearbeitungswerkzeuge ihre wörtlichen Stellen suchen. `loadDocumentProse`
+ * prüft nur noch den Zugriff — sein Text ist zu einer Zeile plattgedrückt.
+ */
+async function readDocument(id: string, userId: string): Promise<string | null> {
+  const prose = await loadDocumentProse(id, userId);
+  if (prose === null) return null;
+  const markdown = await readDocumentMarkdown(id);
+  return markdown.trim() ? markdown : prose;
 }
 
 /**
