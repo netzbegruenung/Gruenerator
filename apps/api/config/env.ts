@@ -114,7 +114,8 @@ const envSchema = z.object({
   /** Das Token, mit dem sich die API beim Dienst ausweist (Header `x-internal-token`). Liegt auch im Dienst. */
   CANVAS_RENDER_TOKEN: z.string().optional(),
   /**
-   * Signiert die Asset-Tokens der Render-Seite (`assetToken.ts`). NUR in der API,
+   * Optional: signiert die Asset-Tokens der Render-Seite (`assetToken.ts`).
+   * Ohne ihn wird der Schlüssel aus `SESSION_SECRET` abgeleitet. NUR in der API,
    * nie im Dienst, und nie gleich `CANVAS_RENDER_TOKEN` (dann bleibt der Renderer aus).
    */
   CANVAS_RENDER_ASSET_SECRET: z.string().optional(),
