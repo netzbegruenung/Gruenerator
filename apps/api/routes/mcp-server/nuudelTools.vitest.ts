@@ -167,6 +167,18 @@ describe('nuudel MCP write tools', () => {
     expect(err.content[0].text).toContain('nicht erreichbar');
   });
 
+  it('hides the admin link inside an error text that carries no admin_link key', async () => {
+    // formStepText names poll.adminUrl in the error itself (review on #6464).
+    mocks.edit.mockResolvedValueOnce({
+      error:
+        'nuudel hat beim Bearbeiten anders geantwortet als erwartet (title). Die Person soll über den Admin-Link prüfen, was angekommen ist: https://nuudel.digitalcourage.de/abcdefghijklmnopqrstuvwx/admin',
+    });
+    const tool = setupAll(true).get('nuudel_umfrage_bearbeiten')!;
+    const err = await tool.h({ umfrage: 'x', titel: 'Neu', confirm: true });
+    expect(err.content[0].text).not.toContain('abcdefghijklmnopqrstuvwx');
+    expect(err.content[0].text).toContain('anders geantwortet');
+  });
+
   it('rejects a date in the past before asking for confirmation', async () => {
     const res = await setupAll(true)
       .get('nuudel_umfrage_anlegen')!
