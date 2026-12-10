@@ -177,9 +177,13 @@ const OWN_SCALARS: { [T in SiteBlockType]: readonly string[] } = {
   contact: ['title', 'backgroundImageUrl', 'backgroundFocus'],
 };
 
-/** Every block type also keeps its own background; absent means the variant decides. */
+/**
+ * Every block type also keeps its own background (absent: the variant decides) and whether its
+ * heading carries the accent bar (absent: no bar).
+ */
 const blockScalars = (type: SiteBlockType): readonly string[] => [
   'background',
+  'headingBar',
   ...OWN_SCALARS[type],
 ];
 
@@ -228,6 +232,7 @@ function readScalar(key: string, value: unknown, fallback: unknown): unknown {
     const parsed = siteBlockBackgroundSchema.safeParse(value);
     return parsed.success ? parsed.data : undefined;
   }
+  if (key === 'headingBar') return typeof value === 'boolean' ? value : undefined;
   if (typeof fallback === 'boolean') return typeof value === 'boolean' ? value : fallback;
   return str(value, typeof fallback === 'string' ? fallback : '');
 }

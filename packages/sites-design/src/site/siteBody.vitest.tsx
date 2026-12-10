@@ -2,12 +2,14 @@ import { type PublishedSiteSnapshot, type SiteBlock } from '@gruenerator/contrac
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
+import { HEADED_BLOCK_TYPES } from '../model/headingBar.js';
 import { type SiteLinks, sitePaths } from '../model/paths.js';
 import { type SiteRenderMode } from '../model/visibility.js';
 import {
   fullSnapshot,
   maxSnapshot,
   minimalSnapshot,
+  textBlocksSnapshot,
   withBlock,
   withBlocks,
 } from '../testing/fixtures.js';
@@ -277,5 +279,32 @@ describe('block list', () => {
     const [hero, ...rest] = s.sections.blocks;
     const out = html(withBlocks(s, [hero!, ...rest.reverse()]));
     expect(sections(out)).toEqual(['hero', ...STANDARD.slice(1).reverse()]);
+  });
+});
+
+describe('bar under a heading', () => {
+  const BAR = 'site:h-1.5 site:w-16 site:bg-accent';
+  /** Each rendered block with whether its markup carries the bar. */
+  const bars = (markup: string) =>
+    markup
+      .split('<section')
+      .slice(1)
+      .map((part) => [/data-block-type="([a-zA-Z]+)"/.exec(part)?.[1], part.includes(BAR)]);
+  const pages = () => [fullSnapshot(), textBlocksSnapshot(), fullSnapshot({ locale: 'de-AT' })];
+
+  it('draws no bar unless a block asks for one', () => {
+    for (const page of pages()) expect(html(page)).not.toContain(BAR);
+  });
+
+  it('draws the bar under every heading that asks for it, and only there', () => {
+    for (const page of pages()) {
+      const on = withBlocks(
+        page,
+        page.sections.blocks.map((block) => ({ ...block, headingBar: true }))
+      );
+      for (const [type, hasBar] of bars(html(on))) {
+        expect([type, hasBar]).toEqual([type, HEADED_BLOCK_TYPES.has(type as never)]);
+      }
+    }
   });
 });

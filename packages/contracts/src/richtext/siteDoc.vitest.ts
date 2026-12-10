@@ -329,6 +329,23 @@ describe('block operations', () => {
     expect(block(decodeSiteDraft(ydoc), 'about')).not.toHaveProperty('background');
   });
 
+  it('sets, keeps on a copy and clears the bar under a heading', () => {
+    const ydoc = seeded();
+    expect(setSiteBlockField(ydoc, 'about', 'about', { headingBar: true })).toBe(true);
+    expect(block(decodeSiteDraft(ydoc), 'about')).toMatchObject({ headingBar: true });
+    const copyId = duplicateSiteBlock(ydoc, 'about');
+    expect(block(decodeSiteDraft(ydoc), copyId!)).toMatchObject({ headingBar: true });
+    expect(setSiteBlockField(ydoc, 'about', 'about', { headingBar: null })).toBe(true);
+    expect(block(decodeSiteDraft(ydoc), 'about')).not.toHaveProperty('headingBar');
+  });
+
+  it('reads a bar that is not a boolean as absent', () => {
+    const ydoc = seeded();
+    const map = ydoc.getMap(SITE_YDOC_KEYS.blocks).get('about') as Y.Map<unknown>;
+    map.set('headingBar', 'ja');
+    expect(block(decodeSiteDraft(ydoc), 'about')).not.toHaveProperty('headingBar');
+  });
+
   it('duplicates the about text', () => {
     const ydoc = seeded();
     const copyId = duplicateSiteBlock(ydoc, 'about');

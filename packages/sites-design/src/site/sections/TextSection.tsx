@@ -34,7 +34,12 @@ export function TextSection({ ctx, place }: { ctx: SectionContext; place: Placem
       <div className={`${CONTAINER} site:flex site:flex-col site:gap-8`}>
         {title || ctx.edit ? (
           <div className={`site:max-w-[52rem] ${align}`}>
-            <SectionHeading id={`${anchor}-titel`} field={titleField} center={at}>
+            <SectionHeading
+              id={`${anchor}-titel`}
+              field={titleField}
+              bar={block.headingBar}
+              center={at}
+            >
               {editableText(ctx, titleField, copy.textDefault, title)}
             </SectionHeading>
           </div>
