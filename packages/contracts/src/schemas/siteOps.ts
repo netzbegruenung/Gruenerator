@@ -47,25 +47,6 @@ const link = z
   .max(SITE_URL_MAX)
   .refine(isActionLink, 'Link muss mit https:// oder mailto: beginnen oder ein #anker sein');
 
-/** Fields of a theme or action card. For an action card, `title` is its button text. */
-const itemFields = {
-  title: z.string().max(SITE_SECTION_TITLE_MAX).optional(),
-  text: markdown.optional(),
-  link: link.optional(),
-  image: image.optional(),
-};
-
-const blockFields = {
-  title: z.string().max(SITE_TITLE_MAX).optional(),
-  subtitle: z.string().max(SITE_TAGLINE_MAX).optional(),
-  text: markdown.optional(),
-  image: image.optional(),
-  layout: siteHeroLayoutSchema.optional(),
-  /** null: the variant decides again. */
-  background: siteBlockBackgroundSchema.nullable().optional(),
-  instagramUsername: z.string().max(60).optional(),
-};
-
 export const siteAddableBlockTypeSchema = z.enum([
   'about',
   'heroImage',
@@ -75,60 +56,93 @@ export const siteAddableBlockTypeSchema = z.enum([
   'contact',
 ]);
 
-export const siteOpSchema = z.discriminatedUnion('op', [
-  z.object({
-    op: z.literal('set_page'),
-    rev,
-    site_title: z.string().trim().min(1).max(SITE_TITLE_MAX).optional(),
-    tagline: z.string().max(SITE_TAGLINE_MAX).optional(),
-    profile_image: image.optional(),
-    variant: siteVariantSchema.optional(),
-    header: siteHeaderStyleSchema.optional(),
-    contact_email: z.union([z.literal(''), z.string().email().max(254)]).optional(),
-    contact_phone: z
-      .string()
-      .max(SITE_PHONE_MAX)
-      .regex(/^[0-9 +()/.-]*$/, 'Telefonnummer enthält nicht erlaubte Zeichen')
-      .optional(),
-  }),
-  z.object({ op: z.literal('set_block'), block: siteIdSchema, rev, ...blockFields }),
-  z.object({
-    op: z.literal('add_block'),
-    type: siteAddableBlockTypeSchema,
-    /** Inserted after this block; without it at the end. */
-    after: siteIdSchema.optional(),
-    ...blockFields,
-    items: z.array(z.object(itemFields)).max(6).optional(),
-  }),
-  z.object({
-    op: z.literal('move_block'),
-    block: siteIdSchema,
-    /** Page position, 1 is right below the profile at the top. */
-    to: z.number().int().min(1).max(SITE_BLOCKS_MAX),
-  }),
-  z.object({ op: z.literal('hide_block'), block: siteIdSchema, hidden: z.boolean() }),
-  z.object({ op: z.literal('remove_block'), block: siteIdSchema, rev }),
-  z.object({
-    op: z.literal('add_item'),
-    block: siteIdSchema,
-    after: siteIdSchema.optional(),
-    ...itemFields,
-  }),
-  z.object({
-    op: z.literal('set_item'),
-    block: siteIdSchema,
-    item: siteIdSchema,
-    rev,
-    ...itemFields,
-  }),
-  z.object({
-    op: z.literal('move_item'),
-    block: siteIdSchema,
-    item: siteIdSchema,
-    to: z.number().int().min(0).max(5),
-  }),
-  z.object({ op: z.literal('remove_item'), block: siteIdSchema, item: siteIdSchema, rev }),
-]);
+/**
+ * The operation union over an image field. The wire and Hocuspocus take only URLs a site
+ * accepts (`siteOpSchema`); a tool's input takes references the API resolves first
+ * (`siteOpInputSchema`, see apps/api `services/sites/siteImages.ts`).
+ */
+function siteOpUnion<I extends z.ZodType<string>>(image: I) {
+  /** Fields of a theme or action card. For an action card, `title` is its button text. */
+  const itemFields = {
+    title: z.string().max(SITE_SECTION_TITLE_MAX).optional(),
+    text: markdown.optional(),
+    link: link.optional(),
+    image: image.optional(),
+  };
+
+  const blockFields = {
+    title: z.string().max(SITE_TITLE_MAX).optional(),
+    subtitle: z.string().max(SITE_TAGLINE_MAX).optional(),
+    text: markdown.optional(),
+    image: image.optional(),
+    layout: siteHeroLayoutSchema.optional(),
+    /** null: the variant decides again. */
+    background: siteBlockBackgroundSchema.nullable().optional(),
+    instagramUsername: z.string().max(60).optional(),
+  };
+
+  return z.discriminatedUnion('op', [
+    z.object({
+      op: z.literal('set_page'),
+      rev,
+      site_title: z.string().trim().min(1).max(SITE_TITLE_MAX).optional(),
+      tagline: z.string().max(SITE_TAGLINE_MAX).optional(),
+      profile_image: image.optional(),
+      variant: siteVariantSchema.optional(),
+      header: siteHeaderStyleSchema.optional(),
+      contact_email: z.union([z.literal(''), z.string().email().max(254)]).optional(),
+      contact_phone: z
+        .string()
+        .max(SITE_PHONE_MAX)
+        .regex(/^[0-9 +()/.-]*$/, 'Telefonnummer enthält nicht erlaubte Zeichen')
+        .optional(),
+    }),
+    z.object({ op: z.literal('set_block'), block: siteIdSchema, rev, ...blockFields }),
+    z.object({
+      op: z.literal('add_block'),
+      type: siteAddableBlockTypeSchema,
+      /** Inserted after this block; without it at the end. */
+      after: siteIdSchema.optional(),
+      ...blockFields,
+      items: z.array(z.object(itemFields)).max(6).optional(),
+    }),
+    z.object({
+      op: z.literal('move_block'),
+      block: siteIdSchema,
+      /** Page position, 1 is right below the profile at the top. */
+      to: z.number().int().min(1).max(SITE_BLOCKS_MAX),
+    }),
+    z.object({ op: z.literal('hide_block'), block: siteIdSchema, hidden: z.boolean() }),
+    z.object({ op: z.literal('remove_block'), block: siteIdSchema, rev }),
+    z.object({
+      op: z.literal('add_item'),
+      block: siteIdSchema,
+      after: siteIdSchema.optional(),
+      ...itemFields,
+    }),
+    z.object({
+      op: z.literal('set_item'),
+      block: siteIdSchema,
+      item: siteIdSchema,
+      rev,
+      ...itemFields,
+    }),
+    z.object({
+      op: z.literal('move_item'),
+      block: siteIdSchema,
+      item: siteIdSchema,
+      to: z.number().int().min(0).max(5),
+    }),
+    z.object({ op: z.literal('remove_item'), block: siteIdSchema, item: siteIdSchema, rev }),
+  ]);
+}
+
+export const siteOpSchema = siteOpUnion(image);
+
+/** A tool's input: images as `mediathek:<id>`, `stock:<Stichwort>` or a URL from the read. */
+export const siteOpInputSchema = siteOpUnion(z.string().max(SITE_URL_MAX));
+export type SiteOpInput = z.infer<typeof siteOpInputSchema>;
+
 export type SiteOp = z.infer<typeof siteOpSchema>;
 export type SiteOpKind = SiteOp['op'];
 

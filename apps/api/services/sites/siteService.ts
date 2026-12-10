@@ -22,6 +22,9 @@ import {
 } from '@gruenerator/contracts';
 import { sql } from 'drizzle-orm';
 
+import { env } from '../../config/env.js';
+import { getServerConfig } from '../../config/serverConfig.js';
+import { siteOrigin } from '../../config/sitesOrigin.js';
 import { type UserSiteRawRow, type UserSiteRow } from '../../database/schema/sites.js';
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
@@ -37,6 +40,17 @@ import { siteAccountLockKey, siteGroupLockKey } from './userSiteTrash.js';
 
 const log = createLogger('siteService');
 const db = getPostgresInstance();
+
+/** Origin of the published sites (`grsites.de`), or null where none is configured. */
+export function publicSiteOrigin(): string | null {
+  return env.SITES_HOST ? siteOrigin(env.SITES_HOST, getServerConfig().port) : null;
+}
+
+/** Public address of a published site, or null without an origin. */
+export function publicSiteUrl(subdomain: string): string | null {
+  const origin = publicSiteOrigin();
+  return origin ? `${origin}/${subdomain}` : null;
+}
 
 export const HANDLE_MESSAGES = {
   invalid:
