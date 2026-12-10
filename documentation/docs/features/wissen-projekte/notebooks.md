@@ -63,7 +63,7 @@ Im Dialog **„Notebook teilen"** stellst du die **Sichtbarkeit** ein:
 
 ### Auf „Öffentlich" listen
 
-Im Modus **„Mit Anmeldung"** kannst du zusätzlich den Schalter **„Auf ‚Öffentlich' listen"** aktivieren. Dann erscheint dein Notebook für andere im **Marktplatz** unter **Notebooks**: Dort können sie es finden, liken, kommentieren und **merken**. Was du dort gemerkt hast, steht auf der Wissen-Seite hinter der Kachel **„Meine Notebooks"**. Du kannst ein eigenes Notebook auch im Marktplatz über das **Plus** (**Element hinzufügen**) öffentlich machen. Sobald du den Schalter aktivierst, musst du eine der beiden Aussagen bestätigen:
+Im Modus **„Mit Anmeldung"** kannst du zusätzlich den Schalter **„Auf ‚Öffentlich' listen"** aktivieren. Dann erscheint dein Notebook für andere im **Marktplatz** unter **Notebooks**: Dort können sie es finden, liken, kommentieren und **merken**. Was du dort gemerkt hast, steht im Browser unter **Projekte → Deine Notebooks**. Du kannst ein eigenes Notebook auch im Marktplatz über das **Plus** (**Element hinzufügen**) öffentlich machen. Sobald du den Schalter aktivierst, musst du eine der beiden Aussagen bestätigen:
 
 - **„Ich besitze die Daten"** — … oder habe die Rechte zur Veröffentlichung; z.&nbsp;B. eigene Texte, Beschlüsse deines Verbands, Material, das du selbst veröffentlichen darfst.
 - **„Daten sind öffentlich verfügbar"** — z.&nbsp;B. offizielle Dokumente, Pressemitteilungen, frei zugängliche Veröffentlichungen.
@@ -76,7 +76,7 @@ Wenn du dir bei den Rechten unsicher bist, lass das Notebook privat — du kanns
 
 ## Verwalten
 
-Unter **Projekte → Deine Notebooks** findest du eigene und mit dir geteilte Notebooks. Geteilte Notebooks kannst du auch über **@** im Chat auswählen. [Projektchats](./projekte.mdx#im-projekt-chatten) können die im Projekt geteilten Notebooks automatisch berücksichtigen. Die Wissen-Seite bietet weiterhin **Meine Notebooks**, darunter auch im Marktplatz gemerkte Notebooks. Ein **Klick** auf die Karte öffnet die Notebook-Detailseite, von der aus du chatten und durchsuchen kannst. Über das **Drei-Punkte-Menü** der Karte erreichst du weitere Aktionen:
+Unter **Projekte → Deine Notebooks** findest du im Browser eigene, mit dir geteilte und im Marktplatz gemerkte Notebooks. Geteilte Notebooks kannst du auch über **@** im Chat auswählen. [Projektchats](./projekte.mdx#im-projekt-chatten) können die im Projekt geteilten Notebooks automatisch berücksichtigen. Ein **Klick** auf die Karte öffnet die Notebook-Detailseite, von der aus du chatten und durchsuchen kannst. Über das **Drei-Punkte-Menü** der Karte erreichst du weitere Aktionen:
 
 - **Bearbeiten** — öffnet wieder den Editor (Quellen, Details, Labels, Wolke, Docs). Auf der Bearbeiten-Seite kannst du Name und Beschreibung auch direkt im Kopfbereich ändern und alle Quellen per **„Alle Quellen aktualisieren"** neu synchronisieren.
 - **Teilen** — Untermenü mit **„Link kopieren"** und — falls du in Projekten bist — Optionen, das Notebook direkt zu einem Projekt hinzuzufügen. Die volle Sichtbarkeitssteuerung liegt dagegen im **„Teilen"**-Button auf der Bearbeiten-Seite (siehe oben).
