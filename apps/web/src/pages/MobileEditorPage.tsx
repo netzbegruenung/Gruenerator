@@ -23,6 +23,7 @@ interface MobileEditorData {
 
 export default function MobileEditorPage() {
   const [data, setData] = useState<MobileEditorData | null>(null);
+  const showPageElements = useAuthStore((s) => s.user?.show_page_elements ?? false);
   const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
@@ -98,6 +99,7 @@ export default function MobileEditorPage() {
   return (
     <WebCanvasEditorProvider allowStickerCreator={false} allowVorlagen={false}>
       <MasterCanvasEditor
+        showPageElements={showPageElements}
         type={data.type}
         initialState={initialState}
         imageSrc={data.sourceImageBase64} // Pass the raw source image for editing
