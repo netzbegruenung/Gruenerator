@@ -4,7 +4,7 @@
  * the model never sees an action it cannot take.
  */
 import { buildSourceRef } from '@gruenerator/shared/utils';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 
 import {
@@ -14,6 +14,7 @@ import {
 import { Sentry } from '../../lib/sentry.js';
 import { lookupUmfragen } from '../../services/monitor/UmfragenService.js';
 import { runNotebookSearch } from '../../services/notebook/notebookToolSearch.js';
+import { getDeepLService } from '../../services/translation/DeepLService.js';
 import { getProfileService } from '../../services/user/ProfileService.js';
 import { createLogger } from '../../utils/logger.js';
 import { makeBriefingLesenTool } from '../chat/agents/briefingLesenTool.js';
@@ -34,11 +35,13 @@ import {
 } from '../chat/agents/personalDataTools.js';
 import { makeRecurringTasksTool } from '../chat/agents/recurringTaskTools.js';
 import { makeRecipesTool } from '../chat/agents/textFormTools.js';
+import { makeTranslateTool } from '../chat/agents/translationTools.js';
 import { makeUserAgentsTool } from '../chat/agents/userAgentTools.js';
 import { runBoardGeneration, runDocGeneration } from '../chat/services/intentExecutionService.js';
 import { getMergedFilters } from '../research/researchController.js';
 
 import { registerAgentPrompts } from './agentPrompts.js';
+import { registerArtifactTools } from './artifactTools.js';
 import {
   absolutizeUrl,
   formatToolResult,
@@ -54,6 +57,8 @@ import {
   createRecurringTaskMcp,
   createUserAgentMcp,
   joinGroupDirect,
+  addGroupTextMcp,
+  searchGroupMcp,
   setGroupVisibilityMcp,
   setNotebookVisibilityMcp,
   shareDocToGroupMcp,
@@ -66,11 +71,27 @@ import {
   buildNotebookPrompt,
   buildRecherchePrompt,
 } from './methodPrompts.js';
+import { registerNuudelTools } from './nuudelTools.js';
+import {
+  prepareProjectCreate,
+  projectContextInputShape,
+  registerProjectContextTool,
+  shareCreatedIntoProject,
+} from './projectContextTools.js';
+import {
+  aufgabeSetzenMcp,
+  aufgabenMcp,
+  commentMcp,
+  feedMcp,
+  postMcp,
+  projectFeedShape,
+} from './projectFeedMcp.js';
+import { registerSharepicApp } from './sharepicApp.js';
 
 import type { UserLocale } from '../../agents/langgraph/ChatGraph/types.js';
 import type { QAResponse } from '../../services/notebook/types.js';
 import type { McpAuthContext } from './mcpAuth.js';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { Request } from 'express';
 
 const log = createLogger('McpServerFactory');
@@ -132,6 +153,7 @@ Regeln:
 - Ein ref benennt eine Sache über Aufrufe hinweg: zitiere darüber (nicht über rank, der nur innerhalb einer Antwort gilt), führe zwei Treffer mit gleichem ref als eine Quelle, nummeriere deine Quellenliste selbst — und gib ihn dort zurück, wo ein Tool ihn erwartet. IDs und refs stammen immer aus einem vorherigen list-/search-Aufruf, niemals raten.
 - Destruktive oder nach außen sichtbare Aktionen (löschen, teilen) verlangen das zweistufige Protokoll: erster Aufruf ohne confirm liefert eine Rückfrage; erst nach Zustimmung der Person mit confirm=true erneut aufrufen.
 - create_document/create_board erzeugen echte Inhalte im Konto — Ergebnis-Link nennen.
+- create_sharepic entwirft ein Sharepic; gezeichnet, geprüft und gespeichert wird es im Widget, das der Client anzeigt.
 - Antworten auf Deutsch, Quellen-URLs nennen.`;
 
 /** The SDK's own result type — it carries an index signature that a hand-rolled
@@ -595,11 +617,21 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
         readOnly: true,
       }
     );
+
+    // Wie im Chat nur mit DeepL-Schlüssel; schreibt nichts, bucht aber das
+    // Übersetzungs-Kontingent der Person (dieselbe Fassade wie die Seite).
+    if (getDeepLService()) {
+      registerAiTool(server, 'text_uebersetzen', makeTranslateTool({ state: ctx.state }), {
+        title: 'Text übersetzen (DeepL)',
+        readOnly: true,
+      });
+    }
   }
 
   // ── content: find_content, documents, boards_tasks, notebooks ─────────────
   if (contentRead) {
     registerAiTool(server, 'find_content', makeFindContentTool(ctx), { readOnly: true });
+    registerArtifactTools(server, { userId });
 
     registerAiTool(server, 'documents', makeDocumentsTool(ctx), {
       description: contentWrite
@@ -741,84 +773,186 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
 
   // ── content:write: generation fat tools ───────────────────────────────────
   if (contentWrite) {
+    // Project fields only with groups:read. Typed as the full shape: with `{}` as the
+    // other branch, SDK v2 infers the optional fields as `unknown` and rejects the
+    // typed handlers. Absent keys arrive as undefined, which the handlers expect.
+    const projectShape: typeof projectContextInputShape = has('groups:read')
+      ? projectContextInputShape
+      : ({} as typeof projectContextInputShape);
+    registerSharepicApp(server, { userId, userLocale });
     server.registerTool(
       'create_document',
       {
         title: 'Dokument/Tabelle/Präsentation erstellen',
-        description:
-          'Erstellt ein neues Textdokument (kind="document"), eine Tabelle (kind="sheet") oder eine Präsentation (kind="presentation") im Grünerator-Konto der Person. Übergib in "prompt" einen konkreten Auftrag mit allen Inhalten/Fakten, die vorkommen sollen.',
+        description: `Erstellt ein neues Textdokument (kind="document"), eine Tabelle (kind="sheet") oder eine Präsentation (kind="presentation") im Grünerator-Konto der Person. Übergib in "prompt" einen konkreten Auftrag mit allen Inhalten/Fakten, die vorkommen sollen.${has('groups:read') ? ' Mit groupId oder groupName entsteht es direkt im Projekt und ist dort für alle Mitglieder bearbeitbar.' : ''}`,
         inputSchema: {
           kind: z.enum(['document', 'sheet', 'presentation']),
           prompt: z.string().min(1).describe('Konkreter Auftrag: Thema plus gewünschte Inhalte'),
+          ...projectShape,
         },
         annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
       },
-      guarded('create_document', async ({ kind, prompt }) => {
-        const created = await runDocGeneration({
+      guarded(
+        'create_document',
+        async ({
           kind,
-          userContent: prompt,
-          req,
-          userId,
-        });
-        if (!created) return text('Erstellung fehlgeschlagen.', true);
-        return text(`${created.title} wurde erstellt: ${absolutizeUrl(created.url)}`);
-      })
+          prompt,
+          groupId,
+          groupName,
+        }: {
+          kind: 'document' | 'sheet' | 'presentation';
+          prompt: string;
+          // The SDK hands absent optional args as undefined (exactOptionalPropertyTypes).
+          groupId?: string | undefined;
+          groupName?: string | undefined;
+        }) => {
+          const target = has('groups:read')
+            ? await prepareProjectCreate(userId, groupId, groupName)
+            : null;
+          if (target && 'error' in target) return text(target.error, true);
+          const created = await runDocGeneration({
+            kind,
+            userContent: prompt,
+            req,
+            userId,
+          });
+          if (!created) return text('Erstellung fehlgeschlagen.', true);
+          const link = absolutizeUrl(created.url);
+          if (!target) return text(`${created.title} wurde erstellt: ${link}`);
+          const shared = await shareCreatedIntoProject(userId, target.group.id, created.documentId);
+          return text(
+            shared
+              ? `${created.title} wurde im Projekt „${target.group.name}" erstellt: ${link}`
+              : `${created.title} wurde erstellt, konnte aber nicht ins Projekt gelegt werden und bleibt privat: ${link}`
+          );
+        }
+      )
     );
 
     server.registerTool(
       'create_board',
       {
         title: 'Kanban-Board erstellen',
-        description:
-          'Erstellt ein neues Kanban-Board (Aufgabenboard) im Grünerator-Konto der Person. Übergib in "prompt" einen konkreten Auftrag (Thema, Aufgaben, Spalten).',
+        description: `Erstellt ein neues Kanban-Board (Aufgabenboard) im Grünerator-Konto der Person. Übergib in "prompt" einen konkreten Auftrag (Thema, Aufgaben, Spalten).${has('groups:read') ? ' Mit groupId oder groupName entsteht es direkt im Projekt und ist dort für alle Mitglieder bearbeitbar.' : ''}`,
         inputSchema: {
           prompt: z.string().min(1).describe('Konkreter Auftrag: Thema plus Aufgaben/Spalten'),
+          ...projectShape,
         },
         annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
       },
-      guarded('create_board', async ({ prompt }) => {
-        const created = await runBoardGeneration({
-          userContent: prompt,
-          req,
-          userId,
-        });
-        if (!created) return text('Board-Erstellung fehlgeschlagen.', true);
-        return text(
-          `Board „${created.title}" wurde erstellt: ${absolutizeUrl(`/boards/${created.boardId}`)}`
-        );
-      })
+      guarded(
+        'create_board',
+        async ({
+          prompt,
+          groupId,
+          groupName,
+        }: {
+          prompt: string;
+          // The SDK hands absent optional args as undefined (exactOptionalPropertyTypes).
+          groupId?: string | undefined;
+          groupName?: string | undefined;
+        }) => {
+          const target = has('groups:read')
+            ? await prepareProjectCreate(userId, groupId, groupName)
+            : null;
+          if (target && 'error' in target) return text(target.error, true);
+          const created = await runBoardGeneration({
+            userContent: prompt,
+            req,
+            userId,
+          });
+          if (!created) return text('Board-Erstellung fehlgeschlagen.', true);
+          const link = absolutizeUrl(`/boards/${created.boardId}`);
+          if (!target) return text(`Board „${created.title}" wurde erstellt: ${link}`);
+          const shared = await shareCreatedIntoProject(userId, target.group.id, created.boardId);
+          return text(
+            shared
+              ? `Board „${created.title}" wurde im Projekt „${target.group.name}" erstellt: ${link}`
+              : `Board „${created.title}" wurde erstellt, konnte aber nicht ins Projekt gelegt werden und bleibt privat: ${link}`
+          );
+        }
+      )
     );
   }
 
   // ── groups ────────────────────────────────────────────────────────────────
   if (has('groups:read')) {
     const groupsWrite = has('groups:write');
+    const addText = contentWrite;
+    const actions: [string, ...string[]] = [
+      'list',
+      'find',
+      'get',
+      'content',
+      'search',
+      'feed',
+      'aufgaben',
+    ];
+    if (groupsWrite) {
+      actions.push(
+        'create',
+        'join',
+        'update',
+        'set_visibility',
+        'post',
+        'comment',
+        'aufgabe_setzen'
+      );
+    }
+    if (addText) actions.push('add_text');
+    const overrides: Record<string, (args: Record<string, unknown>) => Promise<unknown>> = {
+      search: (args) => searchGroupMcp(userId, args),
+      feed: (args) => feedMcp(userId, args),
+      aufgaben: (args) => aufgabenMcp(userId, args),
+    };
+    if (groupsWrite) {
+      overrides.create = (args) => createGroupDirect(userId, args);
+      overrides.join = (args) => joinGroupDirect(userId, args);
+      overrides.set_visibility = (args) => setGroupVisibilityMcp(userId, args);
+      overrides.post = (args) => postMcp(userId, args);
+      overrides.comment = (args) => commentMcp(userId, args);
+      overrides.aufgabe_setzen = (args) => aufgabeSetzenMcp(userId, args);
+    }
+    if (addText) overrides.add_text = (args) => addGroupTextMcp(userId, args);
+    const readNote =
+      ' In den Dateien und Docs eines Projekts gezielt suchen (search mit query und groupId oder groupName). Den Feed lesen (feed — jüngste Beiträge und Freigaben mit Kommentarzahl und shareId; mit shareId die Kommentare dazu) und die offenen Karten des Aufgaben-Boards ansehen (aufgaben). Was ein Projekt an Anweisungen, Notebooks, Rezepten und Dateien mitbringt, liefert projekt_kontext.';
+    const writeNote =
+      ' Austausch im Projekt: post (Textbeitrag, body), comment (Beitrag oder Freigabe kommentieren, shareId + body, optional parentId), aufgabe_setzen (neue Karte, title, optional description/dueDate; Erledigen ist hier nicht möglich). Die Rechte des Projekts gelten wie im Web (im Projekt „Grünerator" schreiben nur Instanz-Admins Beiträge).';
+    const addTextNote =
+      ' Einen Text als Datei ins Projekt legen (add_text mit title, text und groupId oder groupName).';
+    const confirmActions = [
+      ...(groupsWrite ? ['join', 'set_visibility', 'post', 'comment', 'aufgabe_setzen'] : []),
+      ...(addText ? ['add_text'] : []),
+    ];
+    const confirmNote =
+      confirmActions.length > 0
+        ? ` ${confirmActions.join(', ')} verlangen das zweistufige confirm-Protokoll.`
+        : '';
     registerAiTool(server, 'groups', makeGroupsTool(ctx), {
       description: groupsWrite
-        ? `Zugriff auf die Projekte der Person: auflisten (list — die id steht im ref), per Name finden (find), Details ansehen (get), die geteilten Inhalte mit Links auflisten (content), neues Projekt anlegen (create), per Einladungstoken beitreten (join), Name/Beschreibung ändern (update, nur Admins), öffentlich listen oder privat stellen (set_visibility mit isPublic, nur Admins). join und set_visibility verlangen das zweistufige confirm-Protokoll. Mitglieder verwalten ist hier nicht möglich.`
-        : `Die Projekte der Person auflisten (list — die id steht im ref), per Name finden (find), Details ansehen (get) oder die geteilten Inhalte mit Links auflisten (content).`,
-      actions: groupsWrite
-        ? ['list', 'find', 'get', 'content', 'create', 'join', 'update', 'set_visibility']
-        : ['list', 'find', 'get', 'content'],
-      ...(groupsWrite
-        ? {
-            extraShape: {
+        ? `Zugriff auf die Projekte der Person: auflisten (list — die id steht im ref), per Name finden (find), Details ansehen (get), die geteilten Inhalte mit Links auflisten (content), neues Projekt anlegen (create), per Einladungstoken beitreten (join), Name/Beschreibung ändern (update, nur Admins), öffentlich listen oder privat stellen (set_visibility mit isPublic, nur Admins).${readNote}${writeNote}${addText ? addTextNote : ''}${confirmNote} Mitglieder verwalten ist hier nicht möglich.`
+        : `Die Projekte der Person auflisten (list — die id steht im ref), per Name finden (find), Details ansehen (get) oder die geteilten Inhalte mit Links auflisten (content).${readNote}${addText ? addTextNote : ''}${confirmNote}`,
+      actions,
+      extraShape: {
+        ...(groupsWrite ? projectFeedShape : { shareId: projectFeedShape.shareId }),
+        ...(confirmActions.length > 0
+          ? {
               confirm: z
                 .boolean()
                 .default(false)
                 .describe(
-                  'Nur bei join und set_visibility: erst true setzen, nachdem die Person zugestimmt hat.'
+                  `Nur bei ${confirmActions.join(', ')}: erst true setzen, nachdem die Person zugestimmt hat.`
                 ),
-            },
-            overrides: {
-              create: (args) => createGroupDirect(userId, args),
-              join: (args) => joinGroupDirect(userId, args),
-              set_visibility: (args) => setGroupVisibilityMcp(userId, args),
-            },
-          }
-        : { readOnly: true }),
+            }
+          : {}),
+      },
+      overrides,
+      ...(groupsWrite || addText ? {} : { readOnly: true }),
     });
   }
+
+  if (contentRead) registerNuudelTools(server, { userId, userLocale });
+  if (has('groups:read')) registerProjectContextTool(server, userId);
 
   // ── Landesverbände (eigene Achse, kein OAuth-Scope) ───────────────────────
   if (apiKey && hasLandesverbandAccess(apiKey.landesverbaende)) {
@@ -832,7 +966,9 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
   if (has('media:read')) {
     const mediaWrite = has('media:write');
     registerAiTool(server, 'media', makeMediaTool(ctx), {
-      actions: mediaWrite ? ['list', 'delete'] : ['list'],
+      actions: mediaWrite
+        ? ['list', 'search', 'transcript', 'delete']
+        : ['list', 'search', 'transcript'],
       ...(mediaWrite ? {} : { readOnly: true }),
     });
   }

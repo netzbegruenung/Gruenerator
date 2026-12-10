@@ -21,9 +21,9 @@ interface Chip {
  * Subtle "what can this agent do" chips — the Agentura analogue of a product's spec line.
  *
  * Zur Farbpaarung, die hier und an den übrigen neutralen Chips des Ordners
- * steht: `text-foreground-muted` ist dunkel `#999999` und trägt auf dem
- * Seitengrund (6,11:1), aber auf einer `grey-800`-Fläche (`#3a3a3a`) nur
- * 3,99:1 — unter AA. Deshalb hebt `dark:text-grey-300` (`#bdbdbd`, 6,05:1) den
+ * steht: `text-foreground-muted` ist dunkel `#a8a8a8` (bis 12/2026 `#999999`,
+ * auf `grey-800` nur 3,99:1, #6426) und trägt auf einer `grey-800`-Fläche
+ * (`#3a3a3a`) knapp 4,78:1. `dark:text-grey-300` (`#bdbdbd`, 6,05:1) hebt den
  * Text nur dort an, wo er auf der Chip-Fläche sitzt. Nicht am Token drehen: das
  * ist auf dem Seitengrund richtig, allein die Kombination kippt.
  */

@@ -7,11 +7,13 @@
 import { createRecurringTaskBodySchema } from '@gruenerator/contracts';
 import { buildGroupSlug } from '@gruenerator/shared/utils';
 
+import { searchScopedDocuments } from '../../agents/langgraph/ChatGraph/nodes/agentNotebookScope.js';
 import { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelper.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { addRowsToBoard } from '../../services/boards/BoardService.js';
 import { shareDocumentToGroup } from '../../services/docs/shareDocumentToGroup.js';
-import { shareContentToGroup } from '../../services/groups/groupContent.js';
+import { addTextToGroup, mayShareIntoGroup } from '../../services/groups/createInGroup.js';
+import { hydrateGroupContent, shareContentToGroup } from '../../services/groups/groupContent.js';
 import {
   createGroupForUser,
   getGroupByToken,
@@ -35,12 +37,14 @@ import { getAgentSharing, getUserAgent } from '../../services/userAgents/userAge
 import { toUserFacingMessage } from '../../utils/errors/index.js';
 import { getAgentForUser } from '../chat/agents/agentLoader.js';
 import { createNotebookDirect, notebookUrl } from '../chat/agents/notebookTools.js';
+import { makeRow } from '../chat/agents/personalDataTools.js';
 import { RECURRING_TASKS_URL } from '../chat/agents/recurringTaskTools.js';
 import { AGENT_CREATION_CLOSED } from '../chat/agents/userAgentTools.js';
 import { hasWriteAccess } from '../chat/confirmController.js';
 import { checkNotebookAccess } from '../notebook/notebookAccess.js';
 
 import { absolutizeUrl } from './chatToolBridge.js';
+import { resolveMemberProject } from './projectContextTools.js';
 
 import type { AttachWolkeFolderResult } from '../../services/notebook/notebookWolkeAttach.js';
 
@@ -173,6 +177,83 @@ export async function setGroupVisibilityMcp(
       ? `Projekt „${group.name}" ist jetzt öffentlich gelistet.`
       : `Projekt „${group.name}" ist jetzt privat.`,
   };
+}
+
+const GROUP_NOT_FOUND = 'Projekt nicht gefunden, oder du bist kein Mitglied.';
+const ADD_TEXT_MAX_CHARS = 100_000;
+
+/** Projekt über groupId oder groupName — nur aktive Mitgliedschaften, nie trashed. */
+/** Projekt per id oder Name unter den eigenen Mitgliedschaften — eine Regel für alle MCP-Projektaktionen. */
+export async function resolveMemberGroup(userId: string, args: Record<string, unknown>) {
+  const str = (v: unknown) => (typeof v === 'string' ? v : null);
+  const resolved = await resolveMemberProject(userId, str(args.groupId), str(args.groupName));
+  return 'group' in resolved ? resolved.group : null;
+}
+
+/**
+ * `groups` search — Dateien und Docs EINES Projekts, in dem die Person aktives
+ * Mitglied ist. Die Dokument-ID-Suche läuft ohne user_id-Filter; deshalb stammt
+ * der Suchbereich ausschließlich aus `hydrateGroupContent` nach der
+ * Mitgliedschaftsprüfung (dieselben Buckets wie `content`).
+ */
+export async function searchGroupMcp(
+  userId: string,
+  args: Record<string, unknown>
+): Promise<ToolResult | { resultCount: number; results: unknown[]; note?: string }> {
+  const query = typeof args.query === 'string' ? args.query.trim() : '';
+  if (!query) return { error: 'search braucht query (Begriff oder Frage).' };
+  const group = await resolveMemberGroup(userId, args);
+  if (!group) return { error: GROUP_NOT_FOUND };
+
+  const buckets = await hydrateGroupContent(group.id, userId);
+  const ids = [
+    ...buckets.documents.map((d) => d.id),
+    ...buckets.collaborative_documents.map((d) => d.id),
+  ].filter((id): id is string => typeof id === 'string' && id.length > 0);
+  if (ids.length === 0) {
+    return {
+      resultCount: 0,
+      results: [],
+      note: `Im Projekt „${group.name}" liegen noch keine durchsuchbaren Dateien oder Docs.`,
+    };
+  }
+  const hits = await searchScopedDocuments({ query, userId, documentIds: ids });
+  return {
+    resultCount: hits.length,
+    results: hits.map((h) => makeRow(h.title, '', 'Fundstelle', h.content, h.documentId)),
+  };
+}
+
+/** `groups` add_text — legt einen Text als Datei im Projekt an (zweistufig). */
+export async function addGroupTextMcp(
+  userId: string,
+  args: Record<string, unknown>
+): Promise<ToolResult> {
+  const title = typeof args.title === 'string' ? args.title.trim() : '';
+  const text = typeof args.text === 'string' ? args.text.trim() : '';
+  if (!title || !text) return { error: 'add_text braucht title und text.' };
+  if (text.length > ADD_TEXT_MAX_CHARS) {
+    return {
+      error: `Der Text ist zu lang (höchstens ${ADD_TEXT_MAX_CHARS.toLocaleString('de-DE')} Zeichen).`,
+    };
+  }
+  const group = await resolveMemberGroup(userId, args);
+  if (!group) return { error: GROUP_NOT_FOUND };
+  if (!(await mayShareIntoGroup(group.id, userId))) {
+    return { error: `Im Projekt „${group.name}" kannst du nichts anlegen.` };
+  }
+  if (args.confirm !== true) {
+    return {
+      needsConfirmation: true,
+      note: `„${title}" als Datei ins Projekt „${group.name}" legen? Alle Mitglieder sehen sie. Frage die Person und rufe add_text erst mit confirm=true erneut auf.`,
+    };
+  }
+  try {
+    await addTextToGroup({ userId, groupId: group.id, title, content: text });
+  } catch (err) {
+    return { error: toUserFacingMessage(err) };
+  }
+  return { ok: true, note: `„${title}" liegt jetzt im Projekt „${group.name}".` };
 }
 
 export async function shareDocToGroupMcp(

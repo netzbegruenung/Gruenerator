@@ -636,12 +636,14 @@ async function rebindThreadCanvas(
 }
 
 /** Create a canvas for `userId`, Yjs-seeded from `{...defaultState, ...initialProps}`. */
-async function createSeededCanvas(args: {
+export async function createSeededCanvas(args: {
   userId: string;
   canvasType: string;
   initialProps: Record<string, unknown>;
   format: string | null;
   title: string | null;
+  /** The first version's note in the history. */
+  summary?: string;
 }): Promise<string> {
   const { userId, canvasType, initialProps } = args;
   const descriptor = getSharepicTemplateDescriptor(canvasType);
@@ -662,7 +664,7 @@ async function createSeededCanvas(args: {
   await insertCanvasVersion({
     canvasId: canvas.id,
     state: initialState,
-    summary: 'Aus dem Chat erstellt',
+    summary: args.summary ?? 'Aus dem Chat erstellt',
     origin: 'mint',
     userId,
   });

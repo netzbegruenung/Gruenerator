@@ -32,6 +32,14 @@ vi.mock('../../services/monitor/MonitorService.js', () => ({
   })),
   searchArticlesByKeywords: vi.fn(async () => []),
 }));
+vi.mock('../../services/translation/DeepLService.js', () => ({
+  getDeepLService: vi.fn(() => null),
+}));
+vi.mock('../../services/translation/translate.js', () => ({
+  TEXT_MAX_CHARS: 100000,
+  translateWithGlossary: vi.fn(),
+  translationErrorMessage: () => 'Fehler',
+}));
 vi.mock('../chat/agents/directSearchExecutors.js', () => ({
   executeDirectSearch: vi.fn(),
   executeDirectExamplesSearch: vi.fn(),
@@ -42,7 +50,7 @@ vi.mock('../chat/services/intentExecutionService.js', () => ({
   runDocGeneration: vi.fn(),
 }));
 
-const { McpServer } = await import('@modelcontextprotocol/sdk/server/mcp.js');
+const { McpServer } = await import('@modelcontextprotocol/server');
 const { buildAuthenticatedMcpServer } = await import('./serverFactory.js');
 const { READ_ACTIONS } = await import('../chat/agents/notebookSourceTools.js');
 const { WRITE_ACTIONS } = await import('../chat/agents/notebookSourceWriteActions.js');
@@ -161,6 +169,28 @@ describe('method discovery', () => {
   });
 });
 
+describe('groups feed actions', () => {
+  const actionsOf = (built: Built): string[] => {
+    const shape = built.tools.get('groups')?.config.inputSchema as
+      Record<string, { options?: string[] }> | undefined;
+    return shape?.action?.options ?? [];
+  };
+
+  it('offers feed and aufgaben read-only with groups:read', () => {
+    const actions = actionsOf(build(['groups:read']));
+    expect(actions).toEqual(expect.arrayContaining(['feed', 'aufgaben']));
+    expect(actions).not.toContain('post');
+    expect(actions).not.toContain('comment');
+    expect(actions).not.toContain('aufgabe_setzen');
+  });
+
+  it('offers post, comment and aufgabe_setzen only with groups:write', () => {
+    expect(actionsOf(build(['groups:read', 'groups:write']))).toEqual(
+      expect.arrayContaining(['feed', 'post', 'comment', 'aufgaben', 'aufgabe_setzen'])
+    );
+  });
+});
+
 describe('notebook source management', () => {
   it('offers the notebook_quellen write actions and notebooks.update only with content:write', () => {
     const writer = build(['content:read', 'content:write']);
@@ -210,5 +240,71 @@ describe('briefing_lesen', () => {
     expect(out.isError).toBeFalsy();
     expect(out.content[0]!.text).toContain('Klima & Umwelt');
     expect(out.content[0]!.text).not.toContain('Keine Treffer');
+  });
+});
+
+describe('read_artifact', () => {
+  it('is offered with content:read and absent without it', () => {
+    expect(build(['content:read']).tools.has('read_artifact')).toBe(true);
+    expect(build(['search']).tools.has('read_artifact')).toBe(false);
+  });
+});
+
+describe('text_uebersetzen', () => {
+  it('is offered with the search scope and a DeepL key, read-only', async () => {
+    const { getDeepLService } = await import('../../services/translation/DeepLService.js');
+    vi.mocked(getDeepLService).mockReturnValue({} as never);
+    const built = build(['search']);
+    expect(built.tools.get('text_uebersetzen')?.config.annotations).toMatchObject({
+      readOnlyHint: true,
+    });
+    expect(build(['content:read']).tools.has('text_uebersetzen')).toBe(false);
+  });
+
+  it('is not offered without a DeepL key', async () => {
+    const { getDeepLService } = await import('../../services/translation/DeepLService.js');
+    vi.mocked(getDeepLService).mockReturnValue(null);
+    expect(build(['search']).tools.has('text_uebersetzen')).toBe(false);
+  });
+
+  it('passes the input to the translation facade for the calling user', async () => {
+    const { getDeepLService } = await import('../../services/translation/DeepLService.js');
+    vi.mocked(getDeepLService).mockReturnValue({} as never);
+    const { translateWithGlossary } = await import('../../services/translation/translate.js');
+    vi.mocked(translateWithGlossary).mockResolvedValue({
+      text: 'Hello',
+      detectedSourceLang: 'DE',
+      targetLang: 'EN-GB',
+      billedCharacters: 5,
+      glossaryApplied: false,
+    } as never);
+    let handler: ((args: Record<string, unknown>) => Promise<unknown>) | null = null;
+    const spy = vi
+      .spyOn(McpServer.prototype, 'registerTool')
+      .mockImplementation((name, _config, cb) => {
+        if (name === 'text_uebersetzen') handler = cb as typeof handler;
+        return {} as never;
+      });
+    try {
+      buildAuthenticatedMcpServer({
+        userId: 'user-1',
+        scopes: new Set(['search']),
+        userLocale: 'de-DE',
+        req: { app: { locals: {} } } as never,
+      });
+      const res = (await handler!({ text: 'Hallo', zielsprache: 'EN-GB' })) as {
+        content: Array<{ text: string }>;
+      };
+      expect(translateWithGlossary).toHaveBeenCalledWith({
+        userId: 'user-1',
+        text: 'Hallo',
+        targetLang: 'EN-GB',
+        sourceLang: null,
+        formality: null,
+      });
+      expect(res.content[0]!.text).toContain('Hello');
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

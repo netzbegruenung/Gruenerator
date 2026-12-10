@@ -36,8 +36,8 @@
 /* Dark mode overrides */
 [data-theme='dark'] {
   --color-background-secondary: #242424;
-  --color-foreground-muted: #999999;
-  --color-muted-foreground: #999999;
+  --color-foreground-muted: #a8a8a8;
+  --color-muted-foreground: #a8a8a8;
   --color-border: #374151;
   --color-card: #242424;
   --color-card-foreground: #e5e5e5;
@@ -99,7 +99,7 @@
   --color-secondary-foreground: #ffffff;
   --color-accent-foreground: #e5e5e5;
   --color-muted: #2a2a2a;
-  --color-muted-foreground: #999999;
+  --color-muted-foreground: #a8a8a8;
   --color-destructive: #f87171;
   --color-destructive-foreground: #ffffff;
   --color-input: #374151;

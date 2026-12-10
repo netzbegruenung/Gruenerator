@@ -11,6 +11,7 @@ import { SiteDocument } from './document/SiteDocument.js';
 
 export { siteFontFaceCss, siteFontFiles, siteFontPreloads } from './model/fonts.js';
 export { sitePaths } from './model/paths.js';
+export { SITE_FAVICON_PATH, SITE_FAVICON_SVG } from './model/favicon.js';
 
 export interface RenderSitePageInput {
   snapshot: PublishedSiteSnapshot;

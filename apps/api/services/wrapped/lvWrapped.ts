@@ -14,11 +14,10 @@ import {
   type WrappedLv,
   type WrappedOmitSection,
 } from '@gruenerator/contracts';
-import { LANDESVERBAENDE } from '@gruenerator/shared/agents';
 
 import {
   aggregateOverview,
-  regionTerms,
+  lvRegionTerms,
   topicTermFilter,
   type HeadDoc,
 } from '../notebook/notebookOverviewService.js';
@@ -69,15 +68,6 @@ export interface LvWrappedResult {
   topicShares?: Map<TopicCategory, number>;
   /** Documents per content word (names, region, roles filtered), for the match (not stored). */
   wordCounts?: Map<string, number>;
-}
-
-/**
- * The region's own words: from the notebook name and from the registry title,
- * because some names are short ("Grüne NRW" knows "nrw", not "nordrhein-westfalen").
- */
-export function lvRegionTerms(lvId: LandesverbandId, name: string): Set<string> {
-  const title = LANDESVERBAENDE.find((lv) => lv.id === lvId)?.title;
-  return new Set([...regionTerms(name), ...(title ? regionTerms(title) : [])]);
 }
 
 /** In how many documents each content word occurs. */
