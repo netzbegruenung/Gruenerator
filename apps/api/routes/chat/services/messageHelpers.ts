@@ -190,6 +190,32 @@ export function filterEmptyAssistantMessages(messages: ModelMessage[]): ModelMes
 }
 
 /**
+ * Give content-only wire messages (`{ role, content }`, what voice surfaces send)
+ * the `parts` array every reader of the chat stream expects. `chatWireMessageSchema`
+ * accepts both shapes, but `convertToModelMessages` reads `message.parts` and throws
+ * on a message without it (#6487). Only text survives: a ModelMessage image/file
+ * part has no UIMessage counterpart without a `url`, and no client sends one here.
+ */
+export function contentToUIParts<T extends { parts?: unknown; content?: unknown }>(
+  messages: readonly T[]
+): T[] {
+  return messages.map((message) => {
+    if (message.parts != null || message.content == null) return message;
+    const texts =
+      typeof message.content === 'string'
+        ? [message.content]
+        : Array.isArray(message.content)
+          ? (message.content as unknown[]).flatMap((part) => {
+              const p = part as { type?: unknown; text?: unknown } | null;
+              return p && p.type === 'text' && typeof p.text === 'string' ? [p.text] : [];
+            })
+          : [];
+    const { content: _content, ...rest } = message;
+    return { ...rest, parts: texts.map((text) => ({ type: 'text', text })) } as unknown as T;
+  });
+}
+
+/**
  * Drop UI file parts that carry no resolvable `url` BEFORE convertToModelMessages().
  *
  * The SDK maps every `type:'file'`/`'reasoning-file'` part through `new URL(part.url)`,
