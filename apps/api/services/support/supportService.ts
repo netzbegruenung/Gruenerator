@@ -43,6 +43,8 @@ import {
   markGroupAsRead,
 } from '../notifications/NotificationService.js';
 
+import { githubIssuesConfigured } from './githubIssues.js';
+
 const log = createLogger('supportService');
 
 /** What the person sees as sender of every admin reply. */
@@ -164,12 +166,15 @@ interface SummaryRow {
   last_sender_role: SupportSenderRole | null;
   user_last_read_at: Date | null;
   admin_last_read_at: Date | null;
+  github_issue_number: number | null;
+  github_issue_url: string | null;
   preview: string | null;
 }
 
 const SUMMARY_SELECT = `
   SELECT t.id, t.user_id, t.title, t.status, p.display_name AS user_name, p.email AS user_email,
          t.last_message_at, t.last_sender_role, t.user_last_read_at, t.admin_last_read_at,
+         t.github_issue_number, t.github_issue_url,
          (SELECT m.body FROM support_messages m WHERE m.thread_id = t.id
            ORDER BY m.created_at DESC LIMIT 1) AS preview
   FROM support_threads t
@@ -204,6 +209,10 @@ function toAdminSummary(row: SummaryRow): AdminSupportThreadSummary {
     userName: row.user_name,
     userEmail: row.user_email,
     unanswered: row.status === 'open' && row.last_sender_role === 'user',
+    githubIssue:
+      row.github_issue_number !== null && row.github_issue_url !== null
+        ? { number: row.github_issue_number, url: row.github_issue_url }
+        : null,
   };
 }
 
@@ -496,7 +505,11 @@ export async function readThreadAsAdmin(
   await markGroupAsRead(supportGroupKey(threadId), adminId);
   const row = await summaryRow(threadId);
   if (!row) return null;
-  return { thread: toAdminSummary(row), messages: await loadMessages(threadId, 'admin') };
+  return {
+    thread: toAdminSummary(row),
+    messages: await loadMessages(threadId, 'admin'),
+    issueToolEnabled: githubIssuesConfigured(),
+  };
 }
 
 export async function replyAsAdmin(

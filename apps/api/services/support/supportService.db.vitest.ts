@@ -131,6 +131,13 @@ describe.skipIf(!url)('Support (supportService)', () => {
     expect(await countUnansweredThreads()).toBe(2);
   });
 
+  it('shows no github issue on a fresh thread', async () => {
+    const { thread } = await createThread(eva, { message: 'Ohne Issue' });
+    const opened = await readThreadAsAdmin(admin, thread.id);
+    expect(opened?.thread.githubIssue).toBeNull();
+    expect(typeof opened?.issueToolEnabled).toBe('boolean');
+  });
+
   it('keeps foreign threads closed to the person', async () => {
     const { thread } = await createThread(eva, { message: 'Meins' });
     expect(await readOwnThread(other, thread.id)).toBeNull();

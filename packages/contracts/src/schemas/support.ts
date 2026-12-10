@@ -88,12 +88,62 @@ export const supportAttachmentResponseSchema = z.object({
 
 export const supportIdParamsSchema = z.object({ id: z.string().uuid() });
 
+/** `area: <x>` labels in the GitHub repo an issue drafted from a support thread may carry. */
+export const SUPPORT_ISSUE_AREAS = [
+  'chat',
+  'notebooks',
+  'canvas',
+  'mobile',
+  'video',
+  'projects',
+  'web',
+  'ai-providers',
+  'content-sync',
+  'connectors',
+  'marketplace',
+  'notifications',
+  'sites',
+  'infra',
+  'legal',
+] as const;
+export const supportIssueAreaSchema = z.enum(SUPPORT_ISSUE_AREAS);
+export type SupportIssueArea = z.infer<typeof supportIssueAreaSchema>;
+
+export const supportIssueKindSchema = z.enum(['bug', 'feature', 'question', 'no_issue']);
+export type SupportIssueKind = z.infer<typeof supportIssueKindSchema>;
+
+export const supportIssueDraftSchema = z.object({
+  kind: supportIssueKindSchema,
+  title: z.string().min(1).max(200),
+  body: z.string().min(1).max(20000),
+  area: supportIssueAreaSchema,
+  /** Why no issue is needed; set when `kind` is `no_issue`. */
+  reason: z.string().nullable(),
+});
+export type SupportIssueDraft = z.infer<typeof supportIssueDraftSchema>;
+
+export const supportIssueCreateBodySchema = z.object({
+  kind: supportIssueKindSchema,
+  title: z.string().trim().min(1).max(200),
+  body: z.string().trim().min(1).max(20000),
+  area: supportIssueAreaSchema,
+});
+export type SupportIssueCreateBody = z.infer<typeof supportIssueCreateBodySchema>;
+
+export const supportGithubIssueSchema = z.object({
+  number: z.number().int(),
+  url: z.string().url(),
+});
+export type SupportGithubIssue = z.infer<typeof supportGithubIssueSchema>;
+
 export const adminSupportThreadSummarySchema = supportThreadSummarySchema.extend({
   userId: z.string(),
   userName: z.string().nullable(),
   userEmail: z.string().nullable(),
   /** Open, and the newest message is the person's: nobody has answered yet. */
   unanswered: z.boolean(),
+  /** GitHub issue created from this thread, if any. */
+  githubIssue: supportGithubIssueSchema.nullable(),
 });
 export type AdminSupportThreadSummary = z.infer<typeof adminSupportThreadSummarySchema>;
 
@@ -108,6 +158,8 @@ export const adminSupportThreadListResponseSchema = z.object({
 export const adminSupportThreadResponseSchema = z.object({
   thread: adminSupportThreadSummarySchema,
   messages: z.array(supportMessageSchema),
+  /** A GitHub token is configured, so drafts can become issues. */
+  issueToolEnabled: z.boolean(),
 });
 export type AdminSupportThreadResponse = z.infer<typeof adminSupportThreadResponseSchema>;
 
