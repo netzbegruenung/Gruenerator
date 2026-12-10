@@ -12,6 +12,10 @@ import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import {
+  listCategoryPriorities,
+  setCategoryPriority,
+} from '../../services/landesverband/categoryPriorities.js';
+import {
   addLandesverbandRecipeShare,
   countLandesverbandRecipeSections,
   getLandesverbandSituation,
@@ -322,6 +326,47 @@ export const landesverbandAdminContractRouter = s.router(landesverbandAdminContr
     } catch (error) {
       log.error('[landesverbandAdminContract.updateSituation] Error:', error);
       return serverError('Fehler beim Speichern der Lage im Land.');
+    }
+  },
+
+  listCategoryPriorities: async (args) => {
+    try {
+      const authedUser = getAuthedUser(args.req);
+      const { landesverbandId } = args.params;
+      if (!(await requireLandesverbandAdmin(authedUser.id, landesverbandId, authedUser.email))) {
+        return FORBIDDEN;
+      }
+      const categories = await listCategoryPriorities(landesverbandId);
+      return { status: 200 as const, body: { success: true, data: { categories } } };
+    } catch (error) {
+      log.error('[landesverbandAdminContract.listCategoryPriorities] Error:', error);
+      return serverError('Fehler beim Laden der Kategorien.');
+    }
+  },
+
+  setCategoryPriority: async (args) => {
+    try {
+      const authedUser = getAuthedUser(args.req);
+      const { landesverbandId, contentType } = args.params;
+      if (!(await requireLandesverbandAdmin(authedUser.id, landesverbandId, authedUser.email))) {
+        return FORBIDDEN;
+      }
+      // Nur Kategorien, die im Notebook dieses LV wirklich vorkommen.
+      const known = await listCategoryPriorities(landesverbandId);
+      if (!known.some((c) => c.contentType === contentType)) {
+        return {
+          status: 400 as const,
+          body: { success: false, message: 'Diese Kategorie gibt es im Notebook nicht.' },
+        };
+      }
+      await setCategoryPriority(landesverbandId, contentType, args.body.priority, authedUser.id);
+      log.info(
+        `[landesverbandAdminContract] category ${contentType} → ${args.body.priority} for ${landesverbandId} by ${authedUser.id}`
+      );
+      return { status: 200 as const, body: { success: true } };
+    } catch (error) {
+      log.error('[landesverbandAdminContract.setCategoryPriority] Error:', error);
+      return serverError('Fehler beim Speichern der Priorität.');
     }
   },
 
