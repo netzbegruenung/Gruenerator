@@ -382,6 +382,19 @@ describe('item operations', () => {
 });
 
 describe('concurrency and broken state', () => {
+  it('keeps a block of a type this code does not know when a block is moved', () => {
+    const ydoc = seeded();
+    const future = new Y.Map<unknown>();
+    ydoc.transact(() => {
+      ydoc.getMap<Y.Map<unknown>>(SITE_YDOC_KEYS.blocks).set('zukunft', future);
+      future.set('type', 'zukunft');
+      ydoc.getArray<string>(SITE_YDOC_KEYS.blockOrder).push(['zukunft']);
+    });
+    expect(moveSiteBlock(ydoc, 'themes', 1)).toBe(true);
+    expect(ydoc.getMap(SITE_YDOC_KEYS.blocks).has('zukunft')).toBe(true);
+    expect(types(decodeSiteDraft(ydoc))).not.toContain('zukunft');
+  });
+
   it('two people moving the same block leave it on the page once', () => {
     const a = seeded();
     const b = new Y.Doc();
