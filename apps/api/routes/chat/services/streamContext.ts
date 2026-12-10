@@ -95,6 +95,7 @@ import { backfillEmptyUserMessages } from './historyBackfill.js';
 import { turnContextWindow } from './laneContextFloor.js';
 import { renderTurnMaterial } from './materialItems.js';
 import {
+  contentToUIParts,
   extractTextContent,
   filterEmptyAssistantMessages,
   sanitizeUIFileParts,
@@ -327,7 +328,7 @@ async function buildStreamContextInner({
   leaseBox: { lease: ThreadRunLease | null };
 }): Promise<BuildStreamContextResult> {
   const {
-    messages: clientMessages,
+    messages: rawClientMessages,
     agentId,
     notebookIds: rawNotebookIds,
     documentChatMode,
@@ -368,6 +369,8 @@ async function buildStreamContextInner({
     sharepicSizes: rawSharepicSizes,
     temporary: rawTemporary,
   } = body;
+  // Voice surfaces send `{ role, content }`; every reader below expects `parts` (#6487).
+  const clientMessages = contentToUIParts(rawClientMessages);
   // Which confirm cards this client draws: a card it would drop is refused at
   // `emitToolConfirmAction` instead of being promised to the model.
   sse.setConfirmActionTypes(rawConfirmActions ?? CONFIRM_ACTION_TYPES_APP_1_7_0);
