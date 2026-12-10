@@ -522,10 +522,10 @@ const isMailtoLink = (value: string): boolean => {
   return !/[?\s]/.test(address) && z.string().email().safeParse(address).success;
 };
 
-const isActionLink = (value: string): boolean =>
+export const isActionLink = (value: string): boolean =>
   isHttpUrl(value) || isMailtoLink(value) || /^#[a-z][a-z0-9-]*$/.test(value);
 
-const isSiteImage = (value: string): boolean =>
+export const isSiteImage = (value: string): boolean =>
   value === '' ||
   /^\/api\/share\/[A-Za-z0-9_-]{6,128}\/preview$/.test(value) ||
   /^\/api\/image-picker\/stock-image\/[A-Za-z0-9_-]+\.[A-Za-z0-9]+$/.test(value);
