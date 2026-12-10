@@ -244,6 +244,10 @@ export const AssistantThread = memo(function AssistantThread({
               <Composer
                 binding="runtime"
                 variant="bar"
+                // Return inserts a line break; the send button sends. A chat
+                // message often spans paragraphs, and the soft keyboard has
+                // no Shift+Return.
+                submitOnEnter={false}
                 showActionSheet={!bareComposer}
                 showMentions={!bareComposer}
                 theme={theme}

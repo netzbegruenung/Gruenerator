@@ -1146,6 +1146,9 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
       aria-label="Nachricht an den Grünerator"
       aria-describedby={submitHintId}
       disabled={threadRoutePending}
+      // Phones have no Shift+Enter: there Enter breaks the line and the send
+      // button sends. Desktop keeps Enter = send, Shift+Enter = new line.
+      unstable_insertNewlineOnTouchEnter
       minRows={1}
       // Capped by the visible viewport, not a row count: a fixed 8 rows hid most
       // of a pasted long prompt behind a scrollbar even on a tall screen. The
