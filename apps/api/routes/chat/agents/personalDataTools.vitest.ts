@@ -211,7 +211,13 @@ describe('find_content', () => {
       query: 'klima',
       limit: 5,
     })) as { results: Array<{ title: string; url: string }>; resultCount: number };
-    expect(searchOfficeContent).toHaveBeenCalledWith('u1', 'klima', { limit: 5, groupId: null });
+    expect(searchOfficeContent).toHaveBeenCalledWith('u1', 'klima', {
+      limit: 5,
+      groupId: null,
+      // Präsentationen aus dem Chat sind Canvas-Zeilen; ohne den Subtyp fand
+      // die Suche sie nicht, während "recent" sie zeigte.
+      subtypes: expect.arrayContaining(['docs', 'sheets', 'presentations', 'boards', 'canvas']),
+    });
     expect(out.resultCount).toBe(1);
     expect(out.results[0]).toMatchObject({ title: 'Klimaplan', url: '/office/d1' });
   });
@@ -228,6 +234,7 @@ describe('find_content', () => {
     expect(searchOfficeContent).toHaveBeenLastCalledWith('u1', 'klima', {
       limit: 5,
       groupId: 'g1',
+      subtypes: expect.arrayContaining(['canvas']),
     });
     expect(searchReels).not.toHaveBeenCalled();
     expect(out.hinweis).toMatch(/scope="all"/);
@@ -241,6 +248,7 @@ describe('find_content', () => {
     expect(searchOfficeContent).toHaveBeenLastCalledWith('u1', 'klima', {
       limit: 5,
       groupId: null,
+      subtypes: expect.arrayContaining(['canvas']),
     });
     expect(searchReels).toHaveBeenCalled();
   });
