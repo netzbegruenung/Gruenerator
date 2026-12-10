@@ -59,4 +59,12 @@ describe('postGithubIssue', () => {
     );
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it('wraps network failures as GithubIssueError without status', async () => {
+    fetchMock.mockRejectedValue(new TypeError('fetch failed'));
+    await expect(postGithubIssue({ title: 'T', body: 'B', labels: [] })).rejects.toMatchObject({
+      name: 'GithubIssueError',
+      status: null,
+    });
+  });
 });

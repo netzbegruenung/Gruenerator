@@ -35,17 +35,22 @@ export async function postGithubIssue(input: {
   const token = process.env.GITHUB_SUPPORT_TOKEN;
   if (!token) throw new GithubIssueError('GITHUB_SUPPORT_TOKEN is not set', null);
 
-  const res = await fetch(ISSUES_URL, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/vnd.github+json',
-      'Content-Type': 'application/json',
-      'X-GitHub-Api-Version': '2022-11-28',
-    },
-    body: JSON.stringify(input),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
+  let res: Response;
+  try {
+    res = await fetch(ISSUES_URL, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json',
+        'Content-Type': 'application/json',
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+      body: JSON.stringify(input),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch (error) {
+    throw new GithubIssueError(`GitHub is unreachable: ${String(error)}`, null);
+  }
   if (!res.ok) {
     const detail = (await res.text()).slice(0, 300);
     throw new GithubIssueError(`GitHub rejected the issue: ${res.status} ${detail}`, res.status);
