@@ -49,6 +49,7 @@ import {
   makeMcpPersonalCtx,
   registerAiTool,
 } from './chatToolBridge.js';
+import { registerEditArtifactTool } from './editArtifactTool.js';
 import { hasLandesverbandAccess, registerLandesverbandTools } from './landesverbandTools.js';
 import {
   addCardDirect,
@@ -781,6 +782,8 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
       ? projectContextInputShape
       : ({} as typeof projectContextInputShape);
     registerSharepicApp(server, { userId, userLocale });
+    registerEditArtifactTool(server, { userId });
+
     server.registerTool(
       'create_document',
       {
