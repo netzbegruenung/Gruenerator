@@ -20,6 +20,7 @@ import {
   loadPresentationState,
 } from '../../../services/presentations/PresentationGenerationService.js';
 import { toUserFacingMessage } from '../../../utils/errors/index.js';
+import { awaitingConfirmation } from '../services/awaitingConfirmation.js';
 import { emitToolConfirmAction, newActionId } from '../services/confirmActionService.js';
 import { planAndApplyPresentationEdit } from '../services/presentationEditCore.js';
 
@@ -163,11 +164,9 @@ NUTZE bei JEDER Änderung an einer vorhandenen Präsentation. "anweisung" ist de
           { key: 'Präsentation', value: canvasOutcome.title },
           { key: 'Änderung', value: canvasOutcome.summary },
         ]);
-        return {
-          ok: true,
-          needsConfirmation: true,
-          note: 'Eine Bestätigungskarte zum Löschen der Folien wurde angezeigt; die Person entscheidet dort. Noch nichts geändert.',
-        };
+        return awaitingConfirmation(
+          'Eine Bestätigungskarte zum Löschen der Folien wurde angezeigt.'
+        );
       }
       if (outcome.status === 'needs_confirmation') {
         return confirmGate({

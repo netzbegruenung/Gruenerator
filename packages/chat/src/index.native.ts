@@ -13,6 +13,13 @@ export {
 
 // Confirm/reject flow for chat-proposed actions (shared POST; platform cards render around it)
 export { confirmChatAction, type ConfirmActionOutcome } from './lib/confirmAction';
+export {
+  countOpenConfirmCards,
+  useConfirmActionStore,
+  useConfirmCard,
+  type ConfirmCardStatus,
+  type ConfirmOutcomeHandler,
+} from './stores/confirmActionStore';
 
 // Sharepic variants. The app cannot draw one — it borrows the web renderer
 // through a hidden WebView (`services/sharepicRender.ts`) — but the data and

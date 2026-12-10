@@ -28,6 +28,7 @@ import {
 import { deliverableContactOf } from '../../../services/user/accountContact.js';
 import { FormStepError, FormClient } from '../../../services/webForms/formClient.js';
 import { createLogger } from '../../../utils/logger.js';
+import { awaitingConfirmation } from '../services/awaitingConfirmation.js';
 import { emitToolConfirmAction, newActionId } from '../services/confirmActionService.js';
 
 import {
@@ -205,12 +206,10 @@ Fehlerfälle und weitere Werkzeuge (Tagesordnung, Anträge): Rezept „antragsgr
       ]);
       const note = `Bestätigung zum Anlegen der Antragsgrün-Seite „${payload.title}" (${subdomain}.${deps.host}) angefordert. Erst nach dem Klick auf „Anlegen" entsteht die Seite. Antragsgrün (nicht der Grünerator) schickt dann Login und Passwort an ${inviteeEmail}, die Adresse des Grünerator-Kontos. Nach dem Klick antwortest du nicht mehr: schreib jetzt, zur Karte, die Adresse und die nächsten Schritte.`;
       groundNote(sourceRegistry, 'Antragsgrün-Seite anlegen', note);
-      return {
-        ok: true,
-        note,
+      return awaitingConfirmation(note, {
         zugangsdaten_an: inviteeEmail,
         naechste_schritte: SITE_NEXT_STEPS,
-      };
+      });
     },
   });
 }
@@ -329,7 +328,7 @@ Das Werkzeug zeigt eine Karte zur Bestätigung; kündige nichts als eingereicht 
       ]);
       const note = `Bestätigung zum Einreichen des Antrags „${payload.title}" auf „${site.title}" angefordert. Erst nach dem Klick auf „Einreichen" steht er bei Antragsgrün.`;
       groundNote(sourceRegistry, 'Antrag einreichen', note);
-      return { ok: true, note };
+      return awaitingConfirmation(note);
     },
   });
 }
@@ -408,7 +407,7 @@ Ohne „punkte": liefert die aktuelle Tagesordnung. Mit „punkte": ersetzt die 
       ]);
       const note = `Bestätigung zum Setzen der Tagesordnung (${entries.length} Punkte) auf „${site.title}" angefordert.`;
       groundNote(sourceRegistry, 'Tagesordnung setzen', note);
-      return { ok: true, note };
+      return awaitingConfirmation(note);
     },
   });
 }
