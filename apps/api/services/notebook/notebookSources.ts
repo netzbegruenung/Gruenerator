@@ -15,6 +15,7 @@
 import { applyContextCap } from '../../utils/contextCap.js';
 import { SENTENCE_OVERLAP_CHARS } from '../document-services/TextChunker/chunkPostProcessing.js';
 import { buildPageRangesFromRaw } from '../document-services/TextChunker/pageMarkerProcessing.js';
+import { projectSharedContentIdsSql } from '../groups/projectSharedContent.js';
 import { resolveWolkeDisplayUrl } from '../scrapers/utils/wolkeShareSecrets.js';
 import { uploadCopyKey } from '../search/SearchResultProcessor.js';
 
@@ -424,8 +425,9 @@ export interface ReaderSource {
 
 /**
  * Der Zugriff des Dokument-Readers auf eine eigene Quelle: die Eigentümer*in
- * liest immer, alle anderen nur über `resolveSourceInNotebook` — dieselbe Regel
- * wie `notebook_quellen`. `null` ohne Zugriff, egal warum: ein fremdes Dokument
+ * liest immer, Mitglieder eines Projekts, in das die Datei geteilt ist, ebenso;
+ * alle anderen nur über `resolveSourceInNotebook` — dieselbe Regel wie
+ * `notebook_quellen`. `null` ohne Zugriff, egal warum: ein fremdes Dokument
  * sieht aus wie ein fehlendes.
  */
 export async function resolveReaderSource(
@@ -439,12 +441,17 @@ export async function resolveReaderSource(
     file_path: string | null;
     filename: string | null;
     metadata: Record<string, unknown> | null;
+    project_shared: boolean | null;
   }>(
-    'SELECT user_id, title, source_url, file_path, filename, metadata FROM documents WHERE id = $1 AND deleted_at IS NULL',
-    [input.documentId]
+    `SELECT user_id, title, source_url, file_path, filename, metadata,
+            id::text IN ${projectSharedContentIdsSql('documents', '$2')} AS project_shared
+       FROM documents WHERE id = $1 AND deleted_at IS NULL`,
+    [input.documentId, input.userId]
   );
   if (!row?.user_id) return null;
-  if (row.user_id !== input.userId) {
+  // Shared into a Projekt the reader actively belongs to: the same rule as the
+  // chat's document scope (`documentScopeAccess.ts`).
+  if (row.user_id !== input.userId && !row.project_shared) {
     if (!input.notebookId) return null;
     const shared = await resolveSourceInNotebook(
       { collectionId: input.notebookId, sourceId: input.documentId, userId: input.userId },
