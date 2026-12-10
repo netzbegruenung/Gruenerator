@@ -15,6 +15,8 @@ import { loadYjsDoc } from '../docs/yjsDocLoader.js';
 import { type TxQuery } from '../groups/createInGroup.js';
 import { markdownToPlainText } from '../markdown/MarkdownService.js';
 
+import { syncCardDueDateMirror } from './cardDueDateMirror.js';
+
 const gzipAsync = promisify(gzip);
 const _log = createLogger('BoardService');
 
@@ -665,6 +667,7 @@ export async function addRowsToBoard(
   const yRows = doc.getArray('rows');
   const fields = doc.getArray('fields').toJSON() as FieldDef[];
   const now = new Date().toISOString();
+  const dueDates: Array<[string, string]> = [];
 
   // Plain JSON rows, the shape the web board writes and replaces (`useBoardState`);
   // a `Y.Map` row could not be edited by the web or by `updateCard` (#6274).
@@ -690,6 +693,7 @@ export async function addRowsToBoard(
         },
       };
       yRows.push([newRow]);
+      if (row.dueDate) dueDates.push([rowId, String(row.dueDate)]);
     }
   });
 
@@ -698,6 +702,12 @@ export async function addRowsToBoard(
     _log.info(`Added ${rows.length} rows to board ${boardId}`);
   } finally {
     doc.destroy();
+  }
+  // Ohne Spiegel bekam eine mit Termin angelegte Karte (Chat, MCP) nie eine
+  // Erinnerung: der Worker liest nur `board_card_due_dates`.
+  const db = getPostgresInstance();
+  for (const [cardId, dueDate] of dueDates) {
+    await syncCardDueDateMirror(db, boardId, cardId, dueDate);
   }
 }
 

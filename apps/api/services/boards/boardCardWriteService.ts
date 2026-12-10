@@ -37,6 +37,7 @@ import {
   type FieldDef,
   type RowDef,
 } from './BoardService.js';
+import { syncCardDueDateMirror } from './cardDueDateMirror.js';
 
 const gzipAsync = promisify(gzip);
 const log = createLogger('boardCardWriteService');
@@ -191,23 +192,9 @@ export async function updateCard(
     doc.destroy();
   }
 
-  const db = getPostgresInstance();
   // Keep the relational due-date mirror in lockstep (reminder worker scans it).
   if (dueDateForMirror !== undefined) {
-    if (dueDateForMirror) {
-      await db.query(
-        `INSERT INTO board_card_due_dates (board_id, card_id, due_date, reminded_at, updated_at)
-         VALUES ($1, $2, $3, NULL, CURRENT_TIMESTAMP)
-         ON CONFLICT (board_id, card_id)
-         DO UPDATE SET due_date = EXCLUDED.due_date, reminded_at = NULL, updated_at = CURRENT_TIMESTAMP`,
-        [boardId, cardId, dueDateForMirror]
-      );
-    } else {
-      await db.query(`DELETE FROM board_card_due_dates WHERE board_id = $1 AND card_id = $2`, [
-        boardId,
-        cardId,
-      ]);
-    }
+    await syncCardDueDateMirror(getPostgresInstance(), boardId, cardId, dueDateForMirror);
   }
 
   log.info(`Updated card ${cardId} on board ${boardId}: ${applied.join(', ')}`);

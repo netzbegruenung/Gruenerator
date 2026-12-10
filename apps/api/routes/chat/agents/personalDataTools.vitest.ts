@@ -919,6 +919,80 @@ describe('boards_tasks', () => {
       expect(updateCard).not.toHaveBeenCalled();
     });
 
+    it('add_card schlägt die Karte ohne Zuständige vor, wenn die Person das Board nicht sieht', async () => {
+      // Live 10.12.2026: der Abbruch ließ das Modell „Zuständig: Maria." in die
+      // Beschreibung schreiben, wo kein Briefing und keine Benachrichtigung es findet.
+      loadBoardState.mockResolvedValue(board);
+      listAssignableMembers.mockResolvedValue([anna]);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'add_card',
+        boardId: 'b1',
+        title: 'Kostenkalkulation',
+        assignee: 'Maria',
+        limit: 15,
+      })) as { needsConfirmation?: boolean; hinweise?: string[] };
+      expect(out.needsConfirmation).toBe(true);
+      expect(out.hinweise?.[0]).toMatch(/Maria/);
+      expect(out.hinweise?.[0]).toMatch(/NICHT in die Beschreibung/);
+      const [, action] = emitToolConfirmAction.mock.calls[0] as [
+        unknown,
+        { payload: { rows: Array<{ assignee?: unknown; description?: unknown }> } },
+      ];
+      expect(action.payload.rows[0].assignee).toBeUndefined();
+      expect(action.payload.rows[0].description).toBeUndefined();
+    });
+
+    it('add_card mit cards: eine Bestätigung für alle Karten, mit Personen und Terminen', async () => {
+      loadBoardState.mockResolvedValue(board);
+      listAssignableMembers.mockResolvedValue([anna]);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'add_card',
+        boardId: 'b1',
+        cards: [
+          { title: 'Haushaltsentwurf', dueDate: '2027-01-05' },
+          { title: 'Flyer', assignee: 'Anna', status: 'offen' },
+          { title: 'Foyer anfragen' },
+        ],
+        limit: 15,
+      })) as { needsConfirmation?: boolean };
+      expect(out.needsConfirmation).toBe(true);
+      expect(emitToolConfirmAction).toHaveBeenCalledTimes(1);
+      const [, action, facts] = emitToolConfirmAction.mock.calls[0] as [
+        unknown,
+        {
+          title: string;
+          payload: { rows: Array<{ title: string; dueDate?: string; status?: string }> };
+        },
+        Array<{ key: string; value: string }>,
+      ];
+      expect(action.title).toBe('3 Karten hinzufügen');
+      expect(action.payload.rows.map((r) => r.title)).toEqual([
+        'Haushaltsentwurf',
+        'Flyer',
+        'Foyer anfragen',
+      ]);
+      expect(action.payload.rows[0].dueDate).toBe('2027-01-05');
+      expect(action.payload.rows[1].status).toBe('s-open');
+      expect(facts).toEqual(
+        expect.arrayContaining([
+          { key: 'Zuständig', value: 'Anna Berg' },
+          { key: 'Termin', value: '05.01.2027' },
+        ])
+      );
+    });
+
+    it('add_card lehnt einen Termin ab, der kein YYYY-MM-DD ist', async () => {
+      loadBoardState.mockResolvedValue(board);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'add_card',
+        boardId: 'b1',
+        cards: [{ title: 'Haushalt', dueDate: '5. Januar' }],
+        limit: 15,
+      })) as { error?: string };
+      expect(out.error).toMatch(/YYYY-MM-DD/);
+      expect(emitToolConfirmAction).not.toHaveBeenCalled();
+    });
+
     it('add_card legt die aufgelöste Person samt Karten-Id in den Vorschlag', async () => {
       loadBoardState.mockResolvedValue(board);
       listAssignableMembers.mockResolvedValue([anna]);
