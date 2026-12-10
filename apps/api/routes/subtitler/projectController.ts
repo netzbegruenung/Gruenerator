@@ -91,6 +91,43 @@ router.get(
   }
 );
 
+// GET /:projectId/subtitled-video - The finished Reel (subtitles burnt in) as a download
+router.get(
+  '/:projectId/subtitled-video',
+  requireAuth,
+  async (req: AuthenticatedRequest<{ projectId: string }>, res: Response): Promise<void> => {
+    try {
+      const service = await getProjectService();
+      // getProject throws for a missing, foreign or trashed project.
+      const project = await service
+        .getProject(req.user!.id, req.params.projectId)
+        .catch(() => null);
+      if (!project?.subtitled_video_path) {
+        res.status(404).json({ success: false, error: 'Video nicht gefunden' });
+        return;
+      }
+      const videoPath = service.getSubtitledVideoPath(project.subtitled_video_path);
+      const stat = await fsPromises.stat(videoPath).catch(() => null);
+      if (!stat) {
+        res.status(404).json({ success: false, error: 'Videodatei nicht gefunden' });
+        return;
+      }
+      streamFile(req, res, {
+        size: stat.size,
+        contentType: 'video/mp4',
+        open: (range) =>
+          range ? fs.createReadStream(videoPath, range) : fs.createReadStream(videoPath),
+        downloadName: `${project.title || 'reel'}.mp4`,
+      });
+    } catch (error: unknown) {
+      log.error('Failed to stream subtitled video:', error);
+      if (!res.headersSent) {
+        res.status(500).json({ success: false, error: 'Video konnte nicht gestreamt werden' });
+      }
+    }
+  }
+);
+
 // GET /:projectId/thumbnail - Get project thumbnail
 router.get(
   '/:projectId/thumbnail',

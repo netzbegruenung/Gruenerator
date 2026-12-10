@@ -29,7 +29,6 @@ import { useMediaLibraryFilters } from '../media-library/hooks/useMediaLibraryFi
 import { useMediathek, type MediathekEntry } from '../media-library/hooks/useMediathek';
 import { useUploadQueue } from '../media-library/hooks/useUploadQueue';
 import { mediaTitle } from '../media-library/mediaFormat';
-import { RenameDialog } from '../studio-assets/StudioAssetDialogs';
 import { useTrashUndoToast } from '../trash/trashUndoToast';
 import { PopularVorlagenRow } from '../vorlagen/components/PopularVorlagenRow';
 import { WorkplaceHero } from '../workplace/components/WorkplaceHero';
@@ -37,6 +36,7 @@ import { WorkplaceHero } from '../workplace/components/WorkplaceHero';
 import { FormatStrip } from './components/FormatStrip';
 import { StudioHero } from './components/StudioHero';
 import { VorlagenCategories } from './components/VorlagenCategories';
+import { useEntryActions } from './useEntryActions';
 
 import { cn } from '@/utils/cn';
 
@@ -149,8 +149,7 @@ function Studio(): JSX.Element {
     [handleDeleteEntry]
   );
 
-  const [renaming, setRenaming] = useState<DesignEntry | null>(null);
-  const [renameBusy, setRenameBusy] = useState(false);
+  const actions = useEntryActions({ rename });
   const handleDuplicate = useCallback(
     (entry: DesignEntry) =>
       void duplicate(entry.id).then(
@@ -160,15 +159,6 @@ function Studio(): JSX.Element {
       ),
     [duplicate]
   );
-  const handleRename = async (title: string) => {
-    if (!renaming) return;
-    setRenameBusy(true);
-    const ok = await rename(renaming.id, title).catch(() => false);
-    setRenameBusy(false);
-    if (ok) setRenaming(null);
-    else toast.error('Umbenennen fehlgeschlagen. Bitte versuche es erneut.');
-  };
-
   const handleOpen = useCallback((item: MediaItem) => setOpenId(item.id), []);
   const handleShare = useCallback((item: MediaItem) => {
     setOpenId(null);
@@ -255,6 +245,9 @@ function Studio(): JSX.Element {
                           onDownload={handleDownload}
                           onShare={canShare(entry.item) ? handleShare : undefined}
                           onDelete={handleDeleteCard}
+                          onRename={actions.renameMedia}
+                          onOpenAsDesign={actions.openAsDesign}
+                          onSubtitle={actions.subtitle}
                         />
                       ) : (
                         <LinkedEntryCard
@@ -262,8 +255,14 @@ function Studio(): JSX.Element {
                           entry={entry}
                           onOpen={handleOpenLinked}
                           onDelete={handleDeleteLinked}
+                          onRename={actions.startRename}
+                          onDownload={actions.download}
+                          onShare={actions.share}
                           onDuplicate={handleDuplicate}
-                          onRename={setRenaming}
+                          onResize={actions.resize}
+                          onSaveAsTemplate={actions.saveAsTemplate}
+                          onEditInChat={actions.editInChat}
+                          onOpenInVideoEditor={actions.openInVideoEditor}
                         />
                       )
                     )
@@ -339,14 +338,7 @@ function Studio(): JSX.Element {
         />
       )}
 
-      {renaming && (
-        <RenameDialog
-          item={renaming}
-          busy={renameBusy}
-          onClose={() => setRenaming(null)}
-          onSave={(title) => void handleRename(title)}
-        />
-      )}
+      {actions.dialogs}
 
       {sharing && (
         <ShareMediaModal
