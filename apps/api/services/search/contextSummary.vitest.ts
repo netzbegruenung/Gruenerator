@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 
-import { buildContextSummary } from './contextSummary.js';
+import {
+  buildContextSummary,
+  hasMarkedSources,
+  PRIORITY_RULE,
+  sourcePriorityPart,
+} from './contextSummary.js';
 
 import type { ReferencesMap } from './types.js';
 
@@ -49,5 +54,30 @@ describe('buildContextSummary', () => {
     const out = buildContextSummary(map, new Date('2026-09-02T12:00:00Z'));
     expect(out).toContain('1. (Datum: Januar 2024) Beschluss');
     expect(out).not.toContain('hochgeladen');
+  });
+});
+
+describe('source priority in the prompt', () => {
+  it('buildContextSummary prefixes [maßgeblich] and [nachrangig]', () => {
+    const map: ReferencesMap = {
+      '1': ref({ priority: 'high' }),
+      '2': ref({ title: 'PM', priority: 'low' }),
+      '3': ref({ title: 'Notiz' }),
+    };
+    const out = buildContextSummary(map, new Date('2026-12-10T12:00:00Z'));
+    expect(out).toContain('1. [maßgeblich] Wahlprogramm — ');
+    expect(out).toContain('2. [nachrangig] PM — ');
+    expect(out).toContain('3. Notiz — ');
+  });
+
+  it('sourcePriorityPart is empty for normal and missing', () => {
+    expect(sourcePriorityPart({ priority: 'normal' })).toBe('');
+    expect(sourcePriorityPart({})).toBe('');
+  });
+
+  it('no marked source → no rule, marked source → rule', () => {
+    expect(hasMarkedSources([ref({}), ref({ priority: 'normal' })])).toBe(false);
+    expect(hasMarkedSources([ref({}), ref({ priority: 'low' })])).toBe(true);
+    expect(PRIORITY_RULE).toContain('[maßgeblich]');
   });
 });

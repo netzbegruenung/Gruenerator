@@ -76,6 +76,7 @@ function fakes(opts: FakeOptions = {}) {
           document_id,
           added_at: '',
           added_by: null,
+          priority: null,
         }))
       ),
     },

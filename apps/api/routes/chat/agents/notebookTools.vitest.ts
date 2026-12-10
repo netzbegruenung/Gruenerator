@@ -54,6 +54,7 @@ interface CtxOptions {
   collection?: NotebookCollection | null;
   collections?: NotebookCollection[];
   docs?: string[];
+  priorities?: Record<string, 'high' | 'low'>;
   /** Antwort auf SQL nach Muster. */
   query?: (sql: string, params: unknown[]) => unknown[];
   preview?: NotebookToolDeps['preview'];
@@ -113,6 +114,7 @@ function makeCtx(opts: CtxOptions = {}) {
         document_id,
         added_at: '',
         added_by: null,
+        priority: opts.priorities?.[document_id] ?? null,
       }))
     ),
   };
@@ -403,6 +405,16 @@ describe('search', () => {
       documentId: 'd1',
       collectionId: 'n1',
     });
+  });
+
+  it('carries the source priority of the notebook link into the register', async () => {
+    const { run, registered } = makeCtx({
+      search: vi.fn(async () => answer),
+      priorities: { d1: 'high' },
+    });
+    await run({ action: 'search', id: 'n1', query: 'Wann kommt der Radweg?' });
+    const sources = registered[0] as Array<Record<string, unknown>>;
+    expect(sources[0]).toMatchObject({ documentId: 'd1', priority: 'high' });
   });
 
   it('turns an empty notebook into a note, not a source', async () => {

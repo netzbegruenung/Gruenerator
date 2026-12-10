@@ -590,6 +590,8 @@ export function buildChatToolCatalog(params: {
         // document reader's target from it, so a title the model links as
         // `[Titel](quelle:N)` opens the document instead of leaving the app.
         ...(typeof r.collectionId === 'string' ? { collectionId: r.collectionId } : {}),
+        // Notebook source priority — the register line shows it as [maßgeblich]/[nachrangig].
+        ...(r.priority === 'high' || r.priority === 'low' ? { priority: r.priority } : {}),
       }));
       const enriched = await crawlDeepHits(mapped, result);
       const sources = sourceRegistry.register(

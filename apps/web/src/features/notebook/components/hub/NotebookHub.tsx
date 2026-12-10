@@ -1,6 +1,7 @@
 import {
   DOCUMENT_UPLOAD_FORMAT_HINT,
   type NotebookDocumentRecord,
+  type NotebookSourcePriority,
   type TransformedCollection,
 } from '@gruenerator/contracts';
 import { DocsProvider } from '@gruenerator/docs';
@@ -195,6 +196,11 @@ export function NotebookHub({ slugOrId, isNew }: { slugOrId: string; isNew: bool
   const openPreview = (doc: NotebookDocumentRecord) => setPreview({ id: doc.id, title: doc.title });
 
   const removeDocs = (ids: string[]) => hub.removeDocuments(ids).catch(report);
+  // Nur mit Bearbeitungsrechten — ohne Handler blendet die Tabelle das Untermenü aus.
+  const setPriority = canEdit
+    ? (doc: NotebookDocumentRecord, priority: NotebookSourcePriority) =>
+        void hub.setPriority(doc.id, priority).catch(report)
+    : undefined;
   const reindexDocs = (ids: string[]) =>
     hub
       .reindex(ids)
@@ -350,6 +356,7 @@ export function NotebookHub({ slugOrId, isNew }: { slugOrId: string; isNew: bool
             onPreview={openPreview}
             onRemove={removeDocs}
             onReindex={reindexDocs}
+            onSetPriority={setPriority}
           />
         ) : tab === 'wolke' ? (
           <WolkePanel
@@ -372,6 +379,7 @@ export function NotebookHub({ slugOrId, isNew }: { slugOrId: string; isNew: bool
             picking={pickingDocs}
             onPickingChange={setPickingDocs}
             onPreview={openPreview}
+            onSetPriority={setPriority}
           />
         ) : (
           <WordpressPanel hub={hub} groups={sources.wordpress} total={sources.total} />

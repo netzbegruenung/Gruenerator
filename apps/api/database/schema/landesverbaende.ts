@@ -200,3 +200,25 @@ export const landesverbandRecipeShares = pgTable(
 );
 
 export type LandesverbandRecipeShare = InferSelectModel<typeof landesverbandRecipeShares>;
+
+// Priorität je Kategorie (`content_type`) im LV-Notebook. Nur high/low stehen
+// hier; Normal ist die fehlende Zeile (services/landesverband/categoryPriorities.ts).
+export const landesverbandCategoryPriorities = pgTable(
+  'landesverband_category_priorities',
+  {
+    landesverband_id: text('landesverband_id')
+      .notNull()
+      .references(() => landesverbaende.id, { onDelete: 'cascade' }),
+    content_type: text('content_type').notNull(),
+    priority: text('priority').$type<'high' | 'low'>().notNull(),
+    updated_by: uuid('updated_by').references(() => profiles.id, { onDelete: 'set null' }),
+    updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.landesverband_id, table.content_type] }),
+  })
+);
+
+export type LandesverbandCategoryPriority = InferSelectModel<
+  typeof landesverbandCategoryPriorities
+>;
