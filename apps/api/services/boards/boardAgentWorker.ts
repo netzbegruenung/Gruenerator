@@ -54,7 +54,7 @@ import {
   sweepDeadAgentTasks,
   taskGraphContext,
 } from './agentTaskService.js';
-import { addRowsToBoardLive } from './boardLiveRowService.js';
+import { addBoardCards } from './boardLiveWrites.js';
 import { resolveNewCardColumn } from './BoardService.js';
 import { inheritBoardSharingToDocument } from './boardSharingService.js';
 import { linkAgentDocumentToCard } from './cardDocumentService.js';
@@ -387,7 +387,7 @@ async function processTask(task: AgentTask): Promise<void> {
         ...(t.description != null && { description: t.description }),
         ...(t.dueDate != null && { dueDate: t.dueDate }),
       }));
-      await addRowsToBoardLive(task.board_id, rows, task.requested_by);
+      await addBoardCards(task.board_id, rows, task.requested_by);
 
       // tasks_run (#3549): the cards the Grünerator can do itself get their own
       // run; dependencies between them order the runs and carry results forward.
