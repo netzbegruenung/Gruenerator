@@ -42,6 +42,8 @@ const post = (over: Partial<SocialPost> = {}): SocialPost => ({
   ...over,
 });
 
+const SETTINGS = { sharepic: false, tone: 'locker', postsFor: null, account: null } as const;
+
 describe('socialPosts', () => {
   it('filters on the date range and every given facet', () => {
     expect(
@@ -115,26 +117,55 @@ describe('proactive decision', () => {
 
   it('accepts silence without a message', () => {
     expect(
-      validateDecision({ post: false, message: '', reason: 'Nichts Neues', refs: [] }, known)
+      validateDecision({ post: false, message: '', reason: 'Nichts Neues', refs: [] }, known, true)
     ).toEqual({
       ok: true,
-      value: { post: false, message: '', reason: 'Nichts Neues', refs: [] },
+      value: { post: false, message: '', reason: 'Nichts Neues', refs: [], sharepic: '' },
     });
+  });
+
+  it('wants a sharepic brief with every message', () => {
+    const base = { post: true, message: 'Hi', reason: 'r', refs: ['N1'] };
+    expect(validateDecision(base, known, true).ok).toBe(false);
+    expect(validateDecision({ ...base, sharepic: '  ' }, known, true).ok).toBe(false);
+    expect(validateDecision({ ...base, sharepic: 'Klimageld jetzt' }, known, true)).toMatchObject({
+      ok: true,
+      value: { sharepic: 'Klimageld jetzt' },
+    });
+  });
+
+  it('needs no brief and keeps none when no sharepic is wanted', () => {
+    expect(
+      validateDecision(
+        { post: true, message: 'Hi', reason: 'r', refs: ['N1'], sharepic: 'egal' },
+        known,
+        false
+      )
+    ).toMatchObject({ ok: true, value: { sharepic: '' } });
   });
 
   it('rejects unknown references, links and a post without a reference', () => {
     expect(
-      validateDecision({ post: true, message: 'Hi', reason: 'r', refs: ['N9'] }, known).ok
+      validateDecision(
+        { post: true, message: 'Hi', reason: 'r', refs: ['N9'], sharepic: 's' },
+        known,
+        true
+      ).ok
     ).toBe(false);
     expect(
       validateDecision(
-        { post: true, message: 'Schau https://x.y', reason: 'r', refs: ['N1'] },
-        known
+        { post: true, message: 'Schau https://x.y', reason: 'r', refs: ['N1'], sharepic: 's' },
+        known,
+        true
       ).ok
     ).toBe(false);
-    expect(validateDecision({ post: true, message: 'Hi', reason: 'r', refs: [] }, known).ok).toBe(
-      false
-    );
+    expect(
+      validateDecision(
+        { post: true, message: 'Hi', reason: 'r', refs: [], sharepic: 's' },
+        known,
+        true
+      ).ok
+    ).toBe(false);
   });
 
   it('appends account, date and link from the payload, never from the model', () => {
@@ -143,10 +174,78 @@ describe('proactive decision', () => {
       message: 'Vor genau einem Jahr hat @die_gruenen zum Klimageld gepostet — poste doch auch!',
       reason: 'Jahrestag',
       refs: ['J1'],
+      sharepic: 'Klimageld jetzt',
     };
     const text = composeMessage(decision, new Map([['J1', post()]]));
-    expect(text).toContain('[@die_gruenen, 8. Dezember 2025](https://www.instagram.com/p/abc/)');
+    expect(text).toContain(
+      '[@die_gruenen auf Instagram, 8. Dezember 2025](https://www.instagram.com/p/abc/): „Heute vor einem Jahr: Klimageld jetzt!“'
+    );
     expect(text.startsWith(decision.message)).toBe(true);
+  });
+
+  it('tells two posts of one account apart by their opening words', () => {
+    const decision: Decision = {
+      post: true,
+      message: 'Dein LV ist heute laut.',
+      reason: 'Welle',
+      refs: ['N1', 'N2'],
+      sharepic: 's',
+    };
+    const long = 'Wir bringen heute den Antrag auf Prüfung eines AfD-Verbots ein. '.repeat(3);
+    const text = composeMessage(
+      decision,
+      new Map([
+        ['N1', post({ text: long })],
+        ['N2', post({ platform: 'facebook', text: 'Live aus dem Landtag' })],
+      ])
+    );
+    const [first, second] = text.split('\n').filter((l) => l.startsWith('- '));
+    expect(first).toMatch(/auf Instagram.*: „Wir bringen heute .*…“$/);
+    expect(first!.length).toBeLessThan(220);
+    expect(second).toContain('auf Facebook');
+    expect(second).toContain('„Live aus dem Landtag“');
+  });
+
+  it('puts the failure note between message and sources when the sharepic failed', () => {
+    const decision: Decision = {
+      post: true,
+      message: 'Hi',
+      reason: 'r',
+      refs: ['J1'],
+      sharepic: 's',
+    };
+    const parts = composeMessage(decision, new Map([['J1', post()]]), 'Kein Bild.').split('\n\n');
+    expect(parts.slice(0, 2)).toEqual(['Hi', 'Kein Bild.']);
+  });
+
+  it('tells the model what the person posts for, as whom, in which tone, and whether a sharepic is attached', () => {
+    const base = {
+      locale: 'de-DE' as const,
+      firstName: null,
+      lvName: null,
+      recent: [],
+      anniversary: [],
+      threadTail: [],
+      memoryLines: '',
+      feedback: [],
+    };
+    const prompt = buildPrompt(
+      {
+        ...base,
+        sharepic: true,
+        tone: 'sachlich',
+        postsFor: 'Ratsfraktion Hennef',
+        account: '@gruene_hennef',
+      },
+      '2026-12-09'
+    );
+    expect(prompt).toContain('Sie postet für: Ratsfraktion Hennef.');
+    expect(prompt).toContain('Ihr Account: @gruene_hennef.');
+    expect(prompt).toContain('Gewünschter Ton: sachlich.');
+    expect(prompt).toContain('Fülle `sharepic`');
+    const plain = buildPrompt({ ...base, ...SETTINGS }, '2026-12-09');
+    expect(plain).not.toContain('postet für');
+    expect(plain).toContain('Lass `sharepic` leer');
   });
 
   it('tags new posts and anniversary posts separately in the prompt', () => {
@@ -159,6 +258,7 @@ describe('proactive decision', () => {
         anniversary: [post()],
         threadTail: [],
         memoryLines: '',
+        ...SETTINGS,
         feedback: [],
       },
       '2026-12-08'
@@ -182,6 +282,7 @@ describe('proactive decision', () => {
         ],
         threadTail: [],
         memoryLines: '',
+        ...SETTINGS,
         feedback: [],
       },
       '2026-12-08'
@@ -200,6 +301,7 @@ describe('proactive decision', () => {
         anniversary: [],
         threadTail: [],
         memoryLines: '',
+        ...SETTINGS,
         feedback: [],
       },
       '2026-12-08'
@@ -217,6 +319,7 @@ describe('proactive decision', () => {
         anniversary: [post()],
         threadTail: [],
         memoryLines: '',
+        ...SETTINGS,
         feedback: [
           { day: '2026-12-05', value: 'negative', reason: 'Jahrestag Klimageld' },
           { day: '2026-12-01', value: 'positive', reason: null },
@@ -238,6 +341,7 @@ describe('proactive decision', () => {
         anniversary: [],
         threadTail: [],
         memoryLines: '',
+        ...SETTINGS,
         feedback: [],
       },
       '2026-12-08'
@@ -271,6 +375,7 @@ describe('who a failed decision belongs to', () => {
     anniversary: [],
     threadTail: [],
     memoryLines: '',
+    ...SETTINGS,
     feedback: [],
   };
   const answering = (result: unknown) => (async () => result) as unknown as DecisionGenerate;

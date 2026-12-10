@@ -74,4 +74,13 @@ describe('searchSettings', () => {
   it('deckelt auf 20 Treffer', () => {
     expect(searchSettings('e', NAV).length).toBeLessThanOrEqual(20);
   });
+
+  it('zeigt Zeilen mit adminOnly nur Instanz-Admins', () => {
+    const nav = [...NAV, { value: 'friends', label: 'Friends' }] as const;
+    const rowIds = (isAdmin: boolean) =>
+      searchSettings('sharepic', nav, { isAdmin }).map((hit) => hit.rowId);
+
+    expect(rowIds(false)).not.toContain('friends.social.sharepic');
+    expect(rowIds(true)).toContain('friends.social.sharepic');
+  });
 });

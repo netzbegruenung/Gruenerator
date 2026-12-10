@@ -78,10 +78,100 @@ export const friendRunResponseSchema = z.object({
 });
 export type FriendRunResponse = z.infer<typeof friendRunResponseSchema>;
 
-export const friendSettingsBodySchema = z.object({ proactive: z.boolean() });
-export const friendSettingsResponseSchema = z.object({
+/**
+ * Landesverbände whose posts a friend can watch, as the code the social sync
+ * tags each post with (`landesverband` payload, LV roster in the API). `none` =
+ * no Landesverband. F0: stored in `friend_prefs.landesverband`.
+ */
+export const friendLandesverbandSchema = z.enum([
+  'BW',
+  'BY',
+  'BE',
+  'BB',
+  'HB',
+  'HH',
+  'HE',
+  'MV',
+  'NI',
+  'NRW',
+  'RP',
+  'SL',
+  'SN',
+  'LSA',
+  'SH',
+  'TH',
+  'none',
+]);
+export type FriendLandesverband = z.infer<typeof friendLandesverbandSchema>;
+
+export const FRIEND_LANDESVERBAND_LABELS: Record<FriendLandesverband, string> = {
+  BW: 'Baden-Württemberg',
+  BY: 'Bayern',
+  BE: 'Berlin',
+  BB: 'Brandenburg',
+  HB: 'Bremen',
+  HH: 'Hamburg',
+  HE: 'Hessen',
+  MV: 'Mecklenburg-Vorpommern',
+  NI: 'Niedersachsen',
+  NRW: 'Nordrhein-Westfalen',
+  RP: 'Rheinland-Pfalz',
+  SL: 'Saarland',
+  SN: 'Sachsen',
+  LSA: 'Sachsen-Anhalt',
+  SH: 'Schleswig-Holstein',
+  TH: 'Thüringen',
+  none: 'Keiner',
+};
+
+/** F0: stored in `friend_prefs.platforms`. */
+export const friendPlatformSchema = z.enum(['instagram', 'facebook']);
+export type FriendPlatform = z.infer<typeof friendPlatformSchema>;
+
+/** How the friend writes. F0: stored in `friend_prefs.tone`. */
+export const friendToneSchema = z.enum(['locker', 'sachlich', 'knapp']);
+export type FriendTone = z.infer<typeof friendToneSchema>;
+
+/** Hours (Europe/Berlin) the proactive worker runs in; `runHour` picks the earliest. */
+export const FRIEND_RUN_HOURS = { first: 8, last: 19 } as const;
+
+const friendSettingsFields = {
+  /** „Meldet sich von selbst". */
   proactive: z.boolean(),
+  /** Also send each proactive message by email. */
+  email: z.boolean(),
+  /** Attach a sharepic draft to each proactive message. */
+  sharepic: z.boolean(),
+  /** Earliest hour of the day for the run; `null` = from 8 o'clock. */
+  runHour: z.number().int().min(FRIEND_RUN_HOURS.first).max(FRIEND_RUN_HOURS.last).nullable(),
+  /** Look at what was posted a year ago today. */
+  anniversaries: z.boolean(),
+  /** `null` = derived from the person's roles. */
+  landesverband: friendLandesverbandSchema.nullable(),
+  platforms: z.array(friendPlatformSchema).min(1),
+  tone: friendToneSchema,
+  /** What the person posts for, e.g. „Ortsverband Alfter" — goes into message and sharepic. */
+  postsFor: z.string().trim().max(120).nullable(),
+  /** The person's own account name, as background. */
+  account: z.string().trim().max(60).nullable(),
+};
+
+/** Any subset; older clients send only `{ proactive }`. */
+export const friendSettingsBodySchema = z.object(friendSettingsFields).partial();
+export type FriendSettingsBody = z.infer<typeof friendSettingsBodySchema>;
+export const friendSettingsResponseSchema = z.object({
+  ...friendSettingsFields,
   pausedReason: friendPausedReasonSchema.nullable(),
+  /**
+   * Derived from the person's roles: what a run uses while `landesverband` or
+   * `postsFor` is null, and what the settings offer. Optional for older servers.
+   */
+  suggestions: z
+    .object({
+      landesverband: friendLandesverbandSchema.nullable(),
+      postsFor: z.array(z.string()),
+    })
+    .optional(),
 });
 export type FriendSettingsResponse = z.infer<typeof friendSettingsResponseSchema>;
 
