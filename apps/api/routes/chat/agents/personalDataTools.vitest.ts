@@ -16,6 +16,8 @@ import {
 
 import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
 
+const BOARD_ID = 'b1b1b1b1-0000-4000-8000-000000000001';
+
 // --- mocked services (lazy refs so vi.mock hoisting is safe) -----------------
 const searchOfficeContent = vi.fn<(...a: unknown[]) => unknown>();
 const listUserDocuments = vi.fn<(...a: unknown[]) => unknown>();
@@ -64,13 +66,13 @@ vi.mock('../../../services/boards/BoardService.js', () => ({
   loadBoardState: (...a: unknown[]) => loadBoardState(...a),
   resolveCardDisplay: (...a: unknown[]) => resolveCardDisplay(...a),
 }));
-vi.mock('../../../services/boards/boardCardWriteService.js', () => ({
+vi.mock('../../../services/boards/boardLiveWrites.js', () => ({
   BoardCardError: class extends Error {
     constructor(readonly refusal: string) {
       super(refusal);
     }
   },
-  updateCard: (...a: unknown[]) => updateCard(...a),
+  updateBoardCard: (...a: unknown[]) => updateCard(...a),
 }));
 vi.mock('../../../services/boards/cardAssignees.js', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../services/boards/cardAssignees.js')>();
@@ -300,7 +302,7 @@ describe('find_content', () => {
   it('recent rows carry the activity date', async () => {
     aggregateRecentActivity.mockResolvedValue([
       {
-        id: 'b1',
+        id: BOARD_ID,
         title: 'Board X',
         href: '/boards/b1',
         type: 'board',
@@ -565,7 +567,7 @@ describe('documents', () => {
 // --- boards_tasks ------------------------------------------------------------
 describe('boards_tasks', () => {
   const board = {
-    id: 'b1',
+    id: BOARD_ID,
     title: 'Kampagne',
     boardType: 'kanban',
     fields: [
@@ -634,7 +636,7 @@ describe('boards_tasks', () => {
     loadBoardState.mockResolvedValue(board);
     const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
       action: 'get_cards',
-      boardId: 'b1',
+      boardId: BOARD_ID,
       limit: 15,
     })) as { cards: Array<{ title: string }> };
     expect(out.cards).toHaveLength(4);
@@ -651,7 +653,7 @@ describe('boards_tasks', () => {
     loadBoardState.mockResolvedValue({ ...board, rows });
     const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
       action: 'get_cards',
-      boardId: 'b1',
+      boardId: BOARD_ID,
       limit: 15,
     })) as { cardCount: number; shownCount: number; cards: unknown[]; hinweis?: string };
     expect(out.cardCount).toBe(120);
@@ -662,7 +664,7 @@ describe('boards_tasks', () => {
 
   it('list_boards rows carry the date of the last change (#5140)', async () => {
     listUserBoards.mockResolvedValue([
-      { id: 'b1', title: 'Kampagne', content: null, updated_at: '2026-10-29T12:00:00Z' },
+      { id: BOARD_ID, title: 'Kampagne', content: null, updated_at: '2026-10-29T12:00:00Z' },
     ]);
     const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
       action: 'list_boards',
@@ -672,7 +674,7 @@ describe('boards_tasks', () => {
   });
 
   it('my_tasks zeigt standardmäßig nur offene Karten, die der Person zugewiesen sind', async () => {
-    listUserBoards.mockResolvedValue([{ id: 'b1', title: 'Kampagne', content: null }]);
+    listUserBoards.mockResolvedValue([{ id: BOARD_ID, title: 'Kampagne', content: null }]);
     loadBoardState.mockResolvedValue(board);
     const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
       action: 'my_tasks',
@@ -684,7 +686,7 @@ describe('boards_tasks', () => {
   });
 
   it('my_tasks mine=false liest breit (Datum oder Zuständige), includeDone zeigt Erledigtes', async () => {
-    listUserBoards.mockResolvedValue([{ id: 'b1', title: 'Kampagne', content: null }]);
+    listUserBoards.mockResolvedValue([{ id: BOARD_ID, title: 'Kampagne', content: null }]);
     loadBoardState.mockResolvedValue(board);
     const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
       action: 'my_tasks',
@@ -720,7 +722,7 @@ describe('boards_tasks', () => {
     loadBoardState.mockResolvedValue(board);
     const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
       action: 'add_card',
-      boardId: 'b1',
+      boardId: BOARD_ID,
       title: 'Flyer verteilen',
       limit: 15,
     })) as { ok?: boolean };
@@ -731,6 +733,8 @@ describe('boards_tasks', () => {
     ];
     expect(action.type).toBe('modify_board');
     expect(action.payload.rows).toHaveLength(1);
+    // Die Id steht schon im Vorschlag: ein wiederholtes Bestätigen schreibt die Karte nicht doppelt.
+    expect((action.payload.rows[0] as { id?: string }).id).toMatch(/^row-/);
     expect(updateCard).not.toHaveBeenCalled();
   });
 
@@ -738,7 +742,7 @@ describe('boards_tasks', () => {
     loadBoardState.mockResolvedValue(board);
     await exec(makeBoardsTasksTool(ctx('u1')), {
       action: 'add_card',
-      boardId: 'b1',
+      boardId: BOARD_ID,
       title: 'Flyer',
       status: 'offen',
       limit: 15,
@@ -751,7 +755,7 @@ describe('boards_tasks', () => {
 
     const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
       action: 'add_card',
-      boardId: 'b1',
+      boardId: BOARD_ID,
       title: 'Flyer',
       status: 'Später',
       limit: 15,
@@ -765,7 +769,7 @@ describe('boards_tasks', () => {
     hasWriteAccess.mockResolvedValue(false);
     const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
       action: 'move_card',
-      boardId: 'b1',
+      boardId: BOARD_ID,
       cardId: 'r1',
       status: 'Erledigt',
       limit: 15,
@@ -779,24 +783,24 @@ describe('boards_tasks', () => {
     updateCard.mockResolvedValue({ ok: true, cardId: 'r1', applied: ['Status'] });
     const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
       action: 'move_card',
-      boardId: 'b1',
+      boardId: BOARD_ID,
       cardId: 'r1',
       status: 'Erledigt',
       limit: 15,
     })) as { ok?: boolean };
     expect(out.ok).toBe(true);
-    expect(updateCard).toHaveBeenCalledWith('b1', 'r1', { status: 'Erledigt' });
+    expect(updateCard).toHaveBeenCalledWith(BOARD_ID, 'r1', { status: 'Erledigt' });
   });
 
   it('a wrong card id comes back as the board refusal, not as a missing file', async () => {
-    const { BoardCardError } = await import('../../../services/boards/boardCardWriteService.js');
+    const { BoardCardError } = await import('../../../services/boards/boardLiveWrites.js');
     hasWriteAccess.mockResolvedValue(true);
     updateCard.mockRejectedValue(
       new BoardCardError('Karte Plakate bestellen nicht auf Board b1 gefunden.')
     );
     const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
       action: 'move_card',
-      boardId: 'b1',
+      boardId: BOARD_ID,
       cardId: 'Plakate bestellen',
       status: 'Erledigt',
       limit: 15,
@@ -838,21 +842,21 @@ describe('boards_tasks', () => {
       });
       const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
         action: 'assign',
-        boardId: 'b1',
+        boardId: BOARD_ID,
         cardId: 'r1',
         assignee: 'anna berg',
         assigneeMode: 'add',
         limit: 15,
       })) as { ok?: boolean };
       expect(out.ok).toBe(true);
-      expect(updateCard).toHaveBeenCalledWith('b1', 'r1', {
+      expect(updateCard).toHaveBeenCalledWith(BOARD_ID, 'r1', {
         assignees: {
           mode: 'add',
           person: { id: anna.user_id, name: 'Anna Berg', avatarRobotId: 3 },
         },
       });
       expect(recordAssignment).toHaveBeenCalledWith({
-        boardId: 'b1',
+        boardId: BOARD_ID,
         cardId: 'r1',
         userId: 'u1',
         names: ['Anna Berg'],
@@ -866,7 +870,7 @@ describe('boards_tasks', () => {
       listAssignableMembers.mockResolvedValue([anna, anna2]);
       const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
         action: 'assign',
-        boardId: 'b1',
+        boardId: BOARD_ID,
         cardId: 'r1',
         assignee: 'Anna',
         assigneeMode: 'add',
@@ -891,14 +895,14 @@ describe('boards_tasks', () => {
       });
       await exec(makeBoardsTasksTool(projectCtx()), {
         action: 'assign',
-        boardId: 'b1',
+        boardId: BOARD_ID,
         cardId: 'r1',
         assignee: 'Anna',
         assigneeMode: 'add',
         limit: 15,
       });
       expect(listActiveProjectMemberIds).toHaveBeenCalledWith('g1');
-      expect(updateCard).toHaveBeenCalledWith('b1', 'r1', {
+      expect(updateCard).toHaveBeenCalledWith(BOARD_ID, 'r1', {
         assignees: { mode: 'add', person: expect.objectContaining({ id: anna2.user_id }) },
       });
     });
@@ -908,7 +912,7 @@ describe('boards_tasks', () => {
       listAssignableMembers.mockResolvedValue([anna]);
       const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
         action: 'assign',
-        boardId: 'b1',
+        boardId: BOARD_ID,
         cardId: 'r1',
         assignee: 'Bernd',
         assigneeMode: 'add',
@@ -919,12 +923,113 @@ describe('boards_tasks', () => {
       expect(updateCard).not.toHaveBeenCalled();
     });
 
+    it('add_card schlägt die Karte ohne Zuständige vor, wenn die Person das Board nicht sieht', async () => {
+      // Live 10.12.2026: der Abbruch ließ das Modell „Zuständig: Maria." in die
+      // Beschreibung schreiben, wo kein Briefing und keine Benachrichtigung es findet.
+      loadBoardState.mockResolvedValue(board);
+      listAssignableMembers.mockResolvedValue([anna]);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'add_card',
+        boardId: BOARD_ID,
+        title: 'Kostenkalkulation',
+        assignee: 'Maria',
+        limit: 15,
+      })) as { needsConfirmation?: boolean; hinweise?: string[] };
+      expect(out.needsConfirmation).toBe(true);
+      expect(out.hinweise?.[0]).toMatch(/Maria/);
+      expect(out.hinweise?.[0]).toMatch(/NICHT in die Beschreibung/);
+      const [, action] = emitToolConfirmAction.mock.calls[0] as [
+        unknown,
+        { payload: { rows: Array<{ assignee?: unknown; description?: unknown }> } },
+      ];
+      expect(action.payload.rows[0].assignee).toBeUndefined();
+      expect(action.payload.rows[0].description).toBeUndefined();
+    });
+
+    it('add_card mit cards: eine Bestätigung für alle Karten, mit Personen und Terminen', async () => {
+      loadBoardState.mockResolvedValue(board);
+      listAssignableMembers.mockResolvedValue([anna]);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'add_card',
+        boardId: BOARD_ID,
+        cards: [
+          { title: 'Haushaltsentwurf', dueDate: '2027-01-05' },
+          { title: 'Flyer', assignee: 'Anna', status: 'offen' },
+          { title: 'Foyer anfragen' },
+        ],
+        limit: 15,
+      })) as { needsConfirmation?: boolean };
+      expect(out.needsConfirmation).toBe(true);
+      expect(emitToolConfirmAction).toHaveBeenCalledTimes(1);
+      const [, action, facts] = emitToolConfirmAction.mock.calls[0] as [
+        unknown,
+        {
+          title: string;
+          payload: { rows: Array<{ title: string; dueDate?: string; status?: string }> };
+        },
+        Array<{ key: string; value: string }>,
+      ];
+      expect(action.title).toBe('3 Karten hinzufügen');
+      expect(action.payload.rows.map((r) => r.title)).toEqual([
+        'Haushaltsentwurf',
+        'Flyer',
+        'Foyer anfragen',
+      ]);
+      expect(action.payload.rows[0].dueDate).toBe('2027-01-05');
+      expect(action.payload.rows[1].status).toBe('s-open');
+      expect(facts).toEqual(
+        expect.arrayContaining([
+          { key: 'Zuständig', value: 'Anna Berg' },
+          { key: 'Termin', value: '05.01.2027' },
+        ])
+      );
+    });
+
+    it('add_card: „ich" ist die Person selbst', async () => {
+      // Live 10.12.2026: „mache ich selbst" — das Modell kennt den eigenen Namen nicht.
+      loadBoardState.mockResolvedValue(board);
+      listAssignableMembers.mockResolvedValue([anna]);
+      await exec(makeBoardsTasksTool(ctx(anna.user_id)), {
+        action: 'add_card',
+        boardId: BOARD_ID,
+        cards: [{ title: 'Raum buchen', assignee: 'ich' }],
+        limit: 15,
+      });
+      const [, action] = emitToolConfirmAction.mock.calls[0] as [
+        unknown,
+        { payload: { rows: Array<{ assignee?: { id: string } }> } },
+      ];
+      expect(action.payload.rows[0].assignee?.id).toBe(anna.user_id);
+    });
+
+    it('ein Board-Titel als boardId bekommt einen Hinweis statt eines DB-Fehlers', async () => {
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'get_cards',
+        boardId: 'Test KVV Board',
+        limit: 15,
+      })) as { error?: string };
+      expect(out.error).toMatch(/list_boards/);
+      expect(loadBoardState).not.toHaveBeenCalled();
+    });
+
+    it('add_card lehnt einen Termin ab, der kein YYYY-MM-DD ist', async () => {
+      loadBoardState.mockResolvedValue(board);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'add_card',
+        boardId: BOARD_ID,
+        cards: [{ title: 'Haushalt', dueDate: '5. Januar' }],
+        limit: 15,
+      })) as { error?: string };
+      expect(out.error).toMatch(/YYYY-MM-DD/);
+      expect(emitToolConfirmAction).not.toHaveBeenCalled();
+    });
+
     it('add_card legt die aufgelöste Person samt Karten-Id in den Vorschlag', async () => {
       loadBoardState.mockResolvedValue(board);
       listAssignableMembers.mockResolvedValue([anna]);
       await exec(makeBoardsTasksTool(ctx('u1')), {
         action: 'add_card',
-        boardId: 'b1',
+        boardId: BOARD_ID,
         title: 'Flyer',
         assignee: 'Anna',
         limit: 15,
@@ -1280,7 +1385,7 @@ describe('read_artifact', () => {
 
   it('says so when neither the conversation nor recent activity has that kind', async () => {
     aggregateRecentActivity.mockResolvedValueOnce([
-      { id: 'b1', title: 'Board', type: 'board', date: '2026-10-29' },
+      { id: BOARD_ID, title: 'Board', type: 'board', date: '2026-10-29' },
     ]);
     const c = artifactState('u1', [{ kind: 'sheet', ref: 'sheet-1', label: 'Budget' }]);
     const out = (await exec(makeReadArtifactTool(c), { kind: 'presentation' })) as {

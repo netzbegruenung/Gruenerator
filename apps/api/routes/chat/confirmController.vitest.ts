@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { type NewBoardCard } from '@gruenerator/shared/utils';
+
 import { type PendingAction } from '../../agents/langgraph/ChatGraph/types.js';
 
 const repo = vi.hoisted(() => ({
@@ -166,8 +168,8 @@ describe('apply_canvas_deck_edit', () => {
   });
 });
 
-const boards = vi.hoisted(() => ({ addRowsToBoard: vi.fn() }));
-vi.mock('../../services/boards/BoardService.js', () => boards);
+const boards = vi.hoisted(() => ({ addBoardCards: vi.fn() }));
+vi.mock('../../services/boards/boardLiveWrites.js', () => boards);
 const assignments = vi.hoisted(() => ({ recordAssignment: vi.fn() }));
 vi.mock('../../services/boards/cardAssignmentNotifications.js', () => assignments);
 
@@ -178,7 +180,7 @@ describe('modify_board', () => {
     pg.query.mockResolvedValue([{ created_by: 'u1', permissions: null }]);
   });
 
-  const boardAction = (rows: Array<Record<string, unknown>>): PendingAction => ({
+  const boardAction = (rows: NewBoardCard[]): PendingAction => ({
     ...action,
     title: 'Karte hinzufügen',
     type: 'modify_board',
@@ -189,7 +191,7 @@ describe('modify_board', () => {
     const anna = { id: '11111111-1111-4111-8111-111111111111', name: 'Anna', avatarRobotId: 2 };
     await executeAction(boardAction([{ id: 'row-1', title: 'Flyer', assignee: anna }]));
 
-    expect(boards.addRowsToBoard).toHaveBeenCalledWith(
+    expect(boards.addBoardCards).toHaveBeenCalledWith(
       'b1',
       [{ id: 'row-1', title: 'Flyer', assignee: anna }],
       'u1'
@@ -207,6 +209,20 @@ describe('modify_board', () => {
   it('ein Name als Text (Board-Generierung) löst keine Benachrichtigung aus', async () => {
     await executeAction(boardAction([{ title: 'Flyer', assignee: 'Mia' }]));
     expect(assignments.recordAssignment).not.toHaveBeenCalled();
+  });
+
+  it('a failed live write rejects, so the route releases the claim and the card stays confirmable', async () => {
+    boards.addBoardCards.mockRejectedValue(
+      new Error('internal POST /internal/board/b1/rows failed')
+    );
+    await expect(executeAction(boardAction([{ title: 'Flyer' }]))).rejects.toThrow();
+    expect(assignments.recordAssignment).not.toHaveBeenCalled();
+  });
+
+  it('refuses a malformed stored card and writes nothing', async () => {
+    const bad = [{ title: 42 }] as unknown as NewBoardCard[];
+    await expect(executeAction(boardAction(bad))).rejects.toThrow('ungültig');
+    expect(boards.addBoardCards).not.toHaveBeenCalled();
   });
 });
 

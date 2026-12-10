@@ -778,3 +778,40 @@ describe('parseSSEStream browser_session handling', () => {
     }
   });
 });
+
+describe('parseSSEStream confirm cards', () => {
+  const card = (actionId: string) => ({
+    actionId,
+    type: 'modify_board',
+    title: 'Board bearbeiten',
+    description: '',
+    icon: 'kanban',
+    metadata: [],
+    confirmLabel: 'Hinzufügen',
+    cancelLabel: 'Abbrechen',
+    threadId: 't1',
+  });
+
+  it('keeps every card of the answer instead of only the last (live 10.12.2026: 1 of 13)', async () => {
+    const outcome = { interrupted: false, indexedDocumentIds: [] as string[] };
+    let last: { metadata?: { custom?: { confirmActions?: Array<{ actionId: string }> } } } = {};
+    for await (const result of parseSSEStream(
+      sseResponse([
+        { event: 'confirm_action', data: card('a1') },
+        { event: 'confirm_action', data: card('a2') },
+        // A resent card (same id) must not appear twice.
+        { event: 'confirm_action', data: card('a2') },
+        { event: 'confirm_action', data: card('a3') },
+      ]),
+      callbacks,
+      outcome
+    )) {
+      last = result as typeof last;
+    }
+    expect(last.metadata?.custom?.confirmActions?.map((c) => c.actionId)).toEqual([
+      'a1',
+      'a2',
+      'a3',
+    ]);
+  });
+});

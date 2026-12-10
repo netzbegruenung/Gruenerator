@@ -18,14 +18,17 @@ import {
   ArrowRight,
   Loader2,
 } from 'lucide-react';
-import { useState, memo } from 'react';
+import { memo, useCallback } from 'react';
 
-import { confirmChatAction } from '../../lib/confirmAction';
 import { useArtifactLiveStore } from '../../stores/artifactLiveStore';
+import {
+  countOpenConfirmCards,
+  useConfirmActionStore,
+  useConfirmCard,
+  type ConfirmOutcomeHandler,
+} from '../../stores/confirmActionStore';
 
 import type { ConfirmActionData, ConfirmActionType } from '../../types/messageMetadata';
-
-type CardStatus = 'idle' | 'loading' | 'confirmed' | 'rejected' | 'error' | 'expired';
 
 const ICON_MAP: Record<ConfirmActionType, typeof FileText> = {
   save_as_doc: FileText,
@@ -78,45 +81,91 @@ const GROUP_LIST_CHANGING_TYPES: ReadonlySet<ConfirmActionType> = new Set([
   'join_group',
 ]);
 
+/** Was nach einer Entscheidung im Web zusätzlich passiert — für Einzelklick und „Alle bestätigen". */
+function useOutcomeHandler(): ConfirmOutcomeHandler {
+  const queryClient = useQueryClient();
+  return useCallback(
+    (action, outcome) => {
+      if (outcome.status !== 'confirmed') return;
+      // `confirmChatAction` POSTet an React Query vorbei, und `useUserGroups`
+      // hält seine Antwort zwei Minuten für frisch. Ohne das hier zeigten
+      // /projekte und die Sidebar das eben angelegte Projekt so lange nicht.
+      if (GROUP_LIST_CHANGING_TYPES.has(action.type)) {
+        void queryClient.invalidateQueries({ queryKey: GROUPS_QUERY_KEY });
+      }
+      if (outcome.appliedPassages?.length) {
+        const docId = outcome.url?.match(/^\/document\/([^/?#]+)/)?.[1];
+        if (docId) useArtifactLiveStore.getState().requestHighlight(docId, outcome.appliedPassages);
+      }
+    },
+    [queryClient]
+  );
+}
+
+/** /document/<id> is the API's canonical path; the web office route is /office/<id>. */
+function webResultUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  return url.startsWith('/document/') ? `/office/${url.replace('/document/', '')}` : url;
+}
+
+/**
+ * Alle Bestätigungskarten einer Antwort. Ab zwei offenen gibt es „Alle
+ * bestätigen": das Modell schlägt oft mehrere gleichartige Aktionen auf einmal
+ * vor (13 Board-Karten aus einem Protokoll).
+ */
+export const ConfirmActionList = memo(function ConfirmActionList({
+  actions,
+}: {
+  actions: ConfirmActionData[];
+}) {
+  const onOutcome = useOutcomeHandler();
+  const cards = useConfirmActionStore((s) => s.cards);
+  const confirmAll = useConfirmActionStore((s) => s.confirmAll);
+  const open = countOpenConfirmCards(cards, actions);
+  const busy = actions.some((a) => cards[a.actionId]?.status === 'loading');
+
+  return (
+    <div>
+      {open >= 2 && (
+        <div className="mt-3 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void confirmAll(actions, onOutcome)}
+            disabled={busy}
+            className="px-3 py-1.5 text-sm rounded-full bg-primary-600 text-white hover:bg-primary-600/90 disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer inline-flex items-center gap-1.5"
+          >
+            {busy ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Check className="h-3.5 w-3.5" />
+            )}
+            Alle bestätigen ({open})
+          </button>
+        </div>
+      )}
+      {actions.map((action) => (
+        <ConfirmActionCard key={action.actionId} action={action} onOutcome={onOutcome} />
+      ))}
+    </div>
+  );
+});
+
 export const ConfirmActionCard = memo(function ConfirmActionCard({
   action,
+  onOutcome,
 }: {
   action: ConfirmActionData;
+  onOutcome: ConfirmOutcomeHandler;
 }) {
-  const [status, setStatus] = useState<CardStatus>('idle');
-  const [resultUrl, setResultUrl] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const queryClient = useQueryClient();
+  const { status, url, error: errorMessage } = useConfirmCard(action.actionId);
+  const decide = useConfirmActionStore((s) => s.decide);
+  const reset = useConfirmActionStore((s) => s.reset);
+  const resultUrl = status === 'confirmed' ? webResultUrl(url) : null;
 
   const Icon = ICON_MAP[action.type] || FileText;
 
-  async function handleConfirm(confirmed: boolean) {
-    setStatus('loading');
-    const outcome = await confirmChatAction(action, confirmed);
-    if (outcome.status === 'error') {
-      setErrorMessage(outcome.message);
-      setStatus('error');
-      return;
-    }
-    // `confirmChatAction` POSTet an React Query vorbei, und `useUserGroups`
-    // hält seine Antwort zwei Minuten für frisch. Ohne das hier zeigten
-    // /projekte und die Sidebar das eben angelegte Projekt so lange nicht.
-    if (outcome.status === 'confirmed' && GROUP_LIST_CHANGING_TYPES.has(action.type)) {
-      void queryClient.invalidateQueries({ queryKey: GROUPS_QUERY_KEY });
-    }
-    if (outcome.status === 'confirmed' && outcome.appliedPassages?.length) {
-      const docId = outcome.url?.match(/^\/document\/([^/?#]+)/)?.[1];
-      if (docId) useArtifactLiveStore.getState().requestHighlight(docId, outcome.appliedPassages);
-    }
-    if (outcome.status === 'confirmed' && outcome.url) {
-      // /document/<id> is the API's canonical path; the web office route is /office/<id>.
-      setResultUrl(
-        outcome.url.startsWith('/document/')
-          ? `/office/${outcome.url.replace('/document/', '')}`
-          : outcome.url
-      );
-    }
-    setStatus(outcome.status);
+  function handleConfirm(confirmed: boolean) {
+    void decide(action, confirmed, onOutcome);
   }
 
   if (status === 'confirmed') {
@@ -178,10 +227,7 @@ export const ConfirmActionCard = memo(function ConfirmActionCard({
       <div className="my-5 rounded-xl border border-red-300 dark:border-red-700 bg-red-50 dark:bg-red-950/30 px-4 py-3">
         <p className="text-sm text-red-700 dark:text-red-400 mb-2">{errorMessage}</p>
         <button
-          onClick={() => {
-            setStatus('idle');
-            setErrorMessage(null);
-          }}
+          onClick={() => reset(action.actionId)}
           className="px-3 py-1.5 text-sm rounded-full border border-primary/30 bg-background text-foreground hover:bg-primary/10 hover:border-primary/50 transition-colors cursor-pointer"
         >
           Erneut versuchen

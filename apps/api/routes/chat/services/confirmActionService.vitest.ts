@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 
+import { type PendingAction } from '../../../agents/langgraph/ChatGraph/types.js';
+
 const query = vi.hoisted(() => vi.fn(async (..._a: unknown[]) => [{ title: 'Antrag Radverkehr' }]));
 vi.mock('../../../database/services/PostgresService.js', () => ({
   getPostgresInstance: () => ({ query }),
@@ -97,5 +99,56 @@ describe('emitConfirmAction — card metadata', () => {
   it('falls back to the id when the title lookup fails', async () => {
     query.mockRejectedValueOnce(new Error('db down'));
     expect(await emit()).toEqual([{ key: 'Dokument', value: 'doc-1' }]);
+  });
+});
+
+describe('emitToolConfirmAction — several cards in one answer', () => {
+  const pending = (n: number): PendingAction => ({
+    actionId: `action-${n}`,
+    threadId: 'thread-1',
+    userId: 'user-1',
+    title: 'Karte hinzufügen',
+    preview: `Karte ${n}`,
+    createdAt: 0,
+    type: 'modify_board',
+    payload: { boardId: 'board-1', rows: [{ title: `Karte ${n}` }], responseText: '' },
+  });
+
+  const writer = async (list: boolean) => {
+    const { createNullSSE } = await import('./sseHelpers.js');
+    const sse = createNullSSE();
+    sse.setConfirmActionList(list);
+    const sent: string[] = [];
+    const send = sse.send.bind(sse);
+    sse.send = ((event: string, data: unknown) => {
+      if (event === 'confirm_action') sent.push((data as { actionId: string }).actionId);
+      send(event as never, data as never);
+    }) as typeof sse.send;
+    return { sse, sent };
+  };
+
+  it('emits every card to a client that renders a list (live 10.12.2026: 13 cards, 1 arrived)', async () => {
+    const { emitToolConfirmAction } = await import('./confirmActionService.js');
+    const { sse, sent } = await writer(true);
+    for (let n = 1; n <= 3; n++) await emitToolConfirmAction(sse, pending(n), []);
+    expect(sent).toEqual(['action-1', 'action-2', 'action-3']);
+  });
+
+  it('refuses the second card to a shipped client that keeps only the last one', async () => {
+    const { emitToolConfirmAction } = await import('./confirmActionService.js');
+    const { EndgueltigerWerkzeugFehler } = await import('../agents/toolFailure.js');
+    const { sse, sent } = await writer(false);
+    await emitToolConfirmAction(sse, pending(1), []);
+    await expect(emitToolConfirmAction(sse, pending(2), [])).rejects.toBeInstanceOf(
+      EndgueltigerWerkzeugFehler
+    );
+    expect(sent).toEqual(['action-1']);
+  });
+
+  it('tells the model the action has not run yet', async () => {
+    const { awaitingConfirmation } = await import('./awaitingConfirmation.js');
+    const result = awaitingConfirmation('Bestätigung angefordert.', { fileCount: 2 });
+    expect(result).toMatchObject({ ok: true, needsConfirmation: true, fileCount: 2 });
+    expect(String(result.note)).toContain('Noch NICHT ausgeführt');
   });
 });
