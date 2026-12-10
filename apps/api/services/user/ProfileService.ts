@@ -54,25 +54,6 @@ class ProfileService {
   }
 
   /**
-   * Get user profile by Keycloak ID
-   */
-  async getProfileByKeycloakId(keycloakId: string): Promise<UserProfile | null> {
-    try {
-      const db = getDrizzleInstance();
-      const rows = await db
-        .select()
-        .from(profiles)
-        .where(eq(profiles.keycloak_id, keycloakId))
-        .limit(1);
-      const row = rows[0];
-      return row ? toUserProfile(row) : null;
-    } catch (error: unknown) {
-      console.error('[ProfileService] Error getting profile by Keycloak ID:', error);
-      throw error;
-    }
-  }
-
-  /**
    * Get user profile by email
    */
   async getProfileByEmail(email: string): Promise<UserProfile | null> {
