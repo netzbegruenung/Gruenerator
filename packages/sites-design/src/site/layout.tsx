@@ -78,7 +78,7 @@ export function AccentBar({ center = false }: { center?: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className={`site:mb-5 site:block site:h-1.5 site:w-16 site:bg-accent ${center ? 'site:mx-auto' : ''}`}
+      className={`site:mt-4 site:block site:h-1.5 site:w-16 site:bg-accent ${center ? 'site:mx-auto' : ''}`}
     />
   );
 }
@@ -88,17 +88,19 @@ export function SectionHeading({
   children,
   field,
   center = false,
+  accent = true,
   className = '',
 }: {
   id: string;
   children: ReactNode;
   field?: string;
   center?: boolean;
+  /** The bar under the heading; a banner title over a photo goes without. */
+  accent?: boolean;
   className?: string;
 }) {
   return (
     <>
-      <AccentBar center={center} />
       <h2
         id={id}
         data-field={field}
@@ -106,6 +108,7 @@ export function SectionHeading({
       >
         {children}
       </h2>
+      {accent && <AccentBar center={center} />}
     </>
   );
 }
