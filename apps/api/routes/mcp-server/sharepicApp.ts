@@ -36,13 +36,11 @@ import { requestedBrand } from '../../services/sharepicCreator/brandWords.js';
 import { createCutOutPainter } from '../../services/sharepicCreator/cutOut.js';
 import { DraftFailedError, draftSharepic } from '../../services/sharepicCreator/draftAgent.js';
 import { draftFailedBody } from '../../services/sharepicCreator/draftFailure.js';
-import { createIllustrationPainter } from '../../services/sharepicCreator/illustrations.js';
 import { reviewSharepic } from '../../services/sharepicCreator/review.js';
 import {
   SharepicSaveRejected,
   saveWidgetSharepic,
 } from '../../services/sharepicCreator/saveWidgetSharepic.js';
-import { createScenePainter } from '../../services/sharepicCreator/sceneBackground.js';
 import { widgetPhotoUrls } from '../../services/sharepicCreator/widgetPhotoUrls.js';
 import { createLogger } from '../../utils/logger.js';
 
@@ -122,10 +120,15 @@ try {
 </html>`;
 }
 
-/** The painters a draft may call, on the user's own quota — as the creator route. */
+/**
+ * The painters a draft may call over MCP: only the cut-out (rembg removes a
+ * photo's background, it paints nothing). The FLUX painters for a Faktenbild's
+ * scene and an infographic's illustrations stay off — Anthropic's connector
+ * directory does not accept tools that generate images with AI models. The
+ * draft is built for that: a Faktenbild without a scene falls back to a colour,
+ * infographic points keep no picture (draftAgent `checkForm`, `paintIllustrations`).
+ */
 const paintersFor = (userId: string) => ({
-  scene: createScenePainter(userId),
-  illustrations: createIllustrationPainter(userId),
   cutOut: createCutOutPainter(userId),
 });
 
