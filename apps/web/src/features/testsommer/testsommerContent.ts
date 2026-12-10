@@ -9,6 +9,8 @@ export const TESTSOMMER_STYLES = `.ts-scope{
   --grey-50:#f9f9f9;--grey-100:#efefef;--grey-200:#dcdcdc;--grey-300:#bdbdbd;--grey-400:#989898;--grey-500:#7c7c7c;--grey-600:#656565;--grey-700:#525252;--grey-800:#3a3a3a;--grey-900:#2e2e2e;
   --shadow-sm:0 2px 8px rgba(0,0,0,0.05);--shadow-md:0 4px 12px rgba(0,0,0,0.08);--shadow-lg:0 6px 16px rgba(0,0,0,0.12);--shadow-xl:0 8px 24px rgba(0,0,0,0.15);
   --accent:#0BA1DD;--accent-dark:#0987ba;--accent-50:#E8F6FD;--accent-100:#CBEBF9;--accent-200:#A6DDF4;
+  /* Weiß auf --accent erreicht nur 2,93:1 (#6425); Flächen mit weißer Schrift nehmen diesen Ton (4,95:1). */
+  --accent-solid:#0778a6;
   font-family:'PT Sans', system-ui, -apple-system, sans-serif;
   color:var(--grey-800); background:#ffffff; min-height:100dvh; overflow-x:hidden; position:relative;
 }
@@ -16,7 +18,7 @@ export const TESTSOMMER_STYLES = `.ts-scope{
 .ts-scope a{color:var(--accent);text-decoration:none;}
 .ts-scope a:hover{color:var(--accent-dark);}
 .ts-scope a[href="#tracks"]:hover{transform:translateY(-2px);box-shadow:0 14px 34px rgba(11,161,221,0.46);}
-.ts-scope #fb-form button[type="submit"]:hover{background:var(--accent-dark);}
+.ts-scope #fb-form button[type="submit"]:hover{background:#06628a;}
 .ts-scope #fb-form input:focus,.ts-scope #fb-form textarea:focus,.ts-scope #fb-form select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-50);}
 @media (max-width:880px){.ts-scope [style*="0.86fr 1.14fr"]{grid-template-columns:1fr !important;gap:34px !important;padding:36px !important;}}
 @media (max-width:600px){.ts-scope [style*="grid-template-columns: 1fr 1fr"]{grid-template-columns:1fr !important;}}
@@ -79,7 +81,7 @@ export const TESTSOMMER_MARKUP = `<div id="dc-root" style="font-family: 'PT Sans
           Vier große Neuerungen, ein Sommer zum Mitmachen. Wir veröffentlichen sie nicht still, sondern testen gemeinsam: <strong style="color: var(--primary-800);">Die Basis probiert, wir hören zu</strong> — bis zum Herbst läuft alles rund.
         </p>
         <div style="opacity:0;transform:translateY(24px);transition:opacity .8s ease .26s, transform .8s ease .26s; display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-top: 42px;" data-reveal>
-          <a href="#tracks" style="display: inline-flex; align-items: center; gap: 10px; background: var(--accent); color: #fff; font-family: 'Raleway', sans-serif; font-weight: 700; font-size: 17px; border-radius: 30px; padding: 16px 32px; box-shadow: 0 10px 28px rgba(11,161,221,0.34); transition: transform .2s ease, box-shadow .2s ease;">
+          <a href="#tracks" style="display: inline-flex; align-items: center; gap: 10px; background: var(--accent-solid); color: #fff; font-family: 'Raleway', sans-serif; font-weight: 700; font-size: 17px; border-radius: 30px; padding: 16px 32px; box-shadow: 0 10px 28px rgba(11,161,221,0.34); transition: transform .2s ease, box-shadow .2s ease;">
             Zu den Teststrecken
             <span style="display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(255,255,255,0.2);"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg></span>
           </a>
@@ -149,7 +151,7 @@ export const TESTSOMMER_MARKUP = `<div id="dc-root" style="font-family: 'PT Sans
               <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--grey-500);">Teststrecke</span>
             </div>
             <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 20px;">
-              <span style="width: 54px; height: 54px; border-radius: 15px; background: var(--accent); color: #fff; display: inline-flex; align-items: center; justify-content: center; flex: none; box-shadow: var(--shadow-md);"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.8"/><path d="M21 15l-5-5L5 21"/></svg></span>
+              <span style="width: 54px; height: 54px; border-radius: 15px; background: var(--accent-solid); color: #fff; display: inline-flex; align-items: center; justify-content: center; flex: none; box-shadow: var(--shadow-md);"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.8"/><path d="M21 15l-5-5L5 21"/></svg></span>
               <h3 style="font-family: 'Raleway', sans-serif; font-weight: 800; font-size: clamp(28px, 3.2vw, 42px); line-height: 1.02; letter-spacing: -0.02em; color: var(--primary-900); margin: 0;">Sharepics — grünes Canva</h3>
             </div>
             <p style="font-size: clamp(17px, 1.5vw, 20px); line-height: 1.55; color: var(--grey-700); margin: 0 0 28px; max-width: 420px;">Sharepics aus einem Satz erstellen und im Studio verfeinern — noch eine frühe Vorschau.</p>
@@ -224,7 +226,7 @@ export const TESTSOMMER_MARKUP = `<div id="dc-root" style="font-family: 'PT Sans
               <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--grey-500);">Teststrecke</span>
             </div>
             <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 20px;">
-              <span style="width: 54px; height: 54px; border-radius: 15px; background: var(--accent); color: #fff; display: inline-flex; align-items: center; justify-content: center; flex: none; box-shadow: var(--shadow-md);"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="12" height="16" rx="2"/><path d="M9 4V3a1 1 0 0 1 1-1h9a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-1"/><line x1="6" y1="9" x2="12" y2="9"/><line x1="6" y1="13" x2="12" y2="13"/></svg></span>
+              <span style="width: 54px; height: 54px; border-radius: 15px; background: var(--accent-solid); color: #fff; display: inline-flex; align-items: center; justify-content: center; flex: none; box-shadow: var(--shadow-md);"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="12" height="16" rx="2"/><path d="M9 4V3a1 1 0 0 1 1-1h9a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-1"/><line x1="6" y1="9" x2="12" y2="9"/><line x1="6" y1="13" x2="12" y2="13"/></svg></span>
               <h3 style="font-family: 'Raleway', sans-serif; font-weight: 800; font-size: clamp(28px, 3.2vw, 42px); line-height: 1.02; letter-spacing: -0.02em; color: var(--primary-900); margin: 0;">Grüne Dokumente</h3>
             </div>
             <p style="font-size: clamp(17px, 1.5vw, 20px); line-height: 1.55; color: var(--grey-700); margin: 0 0 28px; max-width: 440px;">Kollaborative Tabellen und Foliendecks — mit Diagrammen, Präsentationsmodus und Live-Zusammenarbeit.</p>
@@ -315,7 +317,7 @@ export const TESTSOMMER_MARKUP = `<div id="dc-root" style="font-family: 'PT Sans
               <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--grey-500);">Teststrecke</span>
             </div>
             <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 20px;">
-              <span style="width: 54px; height: 54px; border-radius: 15px; background: var(--accent); color: #fff; display: inline-flex; align-items: center; justify-content: center; flex: none; box-shadow: var(--shadow-md);"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8V5"/><circle cx="12" cy="4" r="1"/><line x1="2" y1="14" x2="4" y2="14"/><line x1="20" y1="14" x2="22" y2="14"/><circle cx="9" cy="13" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="13" r="1" fill="currentColor" stroke="none"/></svg></span>
+              <span style="width: 54px; height: 54px; border-radius: 15px; background: var(--accent-solid); color: #fff; display: inline-flex; align-items: center; justify-content: center; flex: none; box-shadow: var(--shadow-md);"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8V5"/><circle cx="12" cy="4" r="1"/><line x1="2" y1="14" x2="4" y2="14"/><line x1="20" y1="14" x2="22" y2="14"/><circle cx="9" cy="13" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="13" r="1" fill="currentColor" stroke="none"/></svg></span>
               <h3 style="font-family: 'Raleway', sans-serif; font-weight: 800; font-size: clamp(28px, 3.2vw, 42px); line-height: 1.02; letter-spacing: -0.02em; color: var(--primary-900); margin: 0;">Grüne Agent*innen</h3>
             </div>
             <p style="font-size: clamp(17px, 1.5vw, 20px); line-height: 1.55; color: var(--grey-700); margin: 0 0 28px; max-width: 420px;">Bau dir eigene Spezialist*innen — auch für die Boards (im Expert*innenmodus).</p>
@@ -373,7 +375,7 @@ export const TESTSOMMER_MARKUP = `<div id="dc-root" style="font-family: 'PT Sans
               <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--grey-500);">Teststrecke</span>
             </div>
             <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 20px;">
-              <span style="width: 54px; height: 54px; border-radius: 15px; background: var(--accent); color: #fff; display: inline-flex; align-items: center; justify-content: center; flex: none; box-shadow: var(--shadow-md);"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="5" width="13" height="10" rx="1.5"/><rect x="16" y="9" width="6" height="11" rx="1.5"/><line x1="6" y1="19" x2="11" y2="19"/><line x1="8.5" y1="15" x2="8.5" y2="19"/></svg></span>
+              <span style="width: 54px; height: 54px; border-radius: 15px; background: var(--accent-solid); color: #fff; display: inline-flex; align-items: center; justify-content: center; flex: none; box-shadow: var(--shadow-md);"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="5" width="13" height="10" rx="1.5"/><rect x="16" y="9" width="6" height="11" rx="1.5"/><line x1="6" y1="19" x2="11" y2="19"/><line x1="8.5" y1="15" x2="8.5" y2="19"/></svg></span>
               <h3 style="font-family: 'Raleway', sans-serif; font-weight: 800; font-size: clamp(28px, 3.2vw, 42px); line-height: 1.02; letter-spacing: -0.02em; color: var(--primary-900); margin: 0;">Die Apps: neu auf dem Mac</h3>
             </div>
             <p style="font-size: clamp(17px, 1.5vw, 20px); line-height: 1.55; color: var(--grey-700); margin: 0 0 28px; max-width: 420px;">Der Grünerator zieht aus dem Browser aufs Gerät — die Mac-App als Beta.</p>
@@ -477,7 +479,7 @@ export const TESTSOMMER_MARKUP = `<div id="dc-root" style="font-family: 'PT Sans
               <textarea rows="5" required placeholder="Was hakt, was fehlt, was überrascht?" style="font-family: inherit; font-size: 15px; line-height: 1.5; padding: 12px 14px; border: 1px solid var(--grey-200); border-radius: 10px; background: #fff; color: var(--grey-800); outline: none; resize: vertical; transition: border-color .2s, box-shadow .2s;"></textarea>
             </label>
             <div style="display: flex; align-items: center; gap: 18px; margin-top: 28px; flex-wrap: wrap;">
-              <button type="submit" style="font-family: inherit; background: var(--accent); color: #fff; border: none; border-radius: 24px; padding: 13px 26px; font-size: 15px; font-weight: 700; cursor: pointer; transition: background .2s;">Feedback senden →</button>
+              <button type="submit" style="font-family: inherit; background: var(--accent-solid); color: #fff; border: none; border-radius: 24px; padding: 13px 26px; font-size: 15px; font-weight: 700; cursor: pointer; transition: background .2s;">Feedback senden →</button>
               <span style="font-size: 13px; color: var(--grey-400);">Oder per Support-Chat (DE) / Helpdesk (AT).</span>
             </div>
           </form>

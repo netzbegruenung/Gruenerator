@@ -1,0 +1,209 @@
+/**
+ * Entry of the MCP sharepic widget (Vite input `mcp-sharepic`).
+ *
+ * Loaded by the `ui://gruenerator/sharepic.html` shell that
+ * `apps/api/routes/mcp-server/sharepicApp.ts` serves, inside the sandbox iframe
+ * of an MCP host (claude.ai, ChatGPT). The shell sets `<base href>` to the web
+ * origin, so every root-relative URL in this bundle (chunks, fonts, emoji,
+ * illustrations) resolves there; that origin answers the sandbox with CORS.
+ *
+ * Vite builds apps with `preserveEntrySignatures: false`, so an entry's exports
+ * may be dropped — the widget hands itself over on `globalThis` instead.
+ */
+import '../features/image-studio/canvasHost';
+import { applySharepicPatch } from '@gruenerator/canvas-editor/composer';
+import { sharepicReviewResponseSchema, type SharepicReviewResponse } from '@gruenerator/contracts';
+import { App } from '@modelcontextprotocol/ext-apps/app-with-deps';
+import { z } from 'zod';
+
+import { installBrandFonts } from '../assets/styles/common/brandFonts';
+import typographyCss from '../assets/styles/common/typography.css?inline';
+import { chatMintBody } from '../features/image-studio/freitext/chatMintBody';
+import { composeCreatorSharepic } from '../features/image-studio/freitext/composeForRender';
+import { contactSheet, renderPreviews } from '../features/image-studio/freitext/creatorRender';
+
+import { runWidgetDraft, widgetDraftSchema, type WidgetResult } from './widgetFlow';
+
+/** Review and save carry an image; the vision review alone can take half a minute. */
+const TOOL_TIMEOUT_MS = 120_000;
+const savedSchema = z.object({ canvasId: z.string(), studioUrl: z.string() });
+/** Enough for the review to read text and for a gallery card. */
+const IMAGE_MAX_WIDTH = 1080;
+
+function installFonts(): void {
+  installBrandFonts();
+  const style = document.createElement('style');
+  // Only the faces: the app's global typography must not restyle the host's card.
+  style.textContent = (typographyCss.match(/@font-face\s*\{[^}]*\}/g) ?? []).join('\n');
+  document.head.appendChild(style);
+}
+
+async function toJpeg(dataUrl: string, maxWidth = IMAGE_MAX_WIDTH): Promise<string> {
+  const image = new Image();
+  image.src = dataUrl;
+  await image.decode();
+  const scale = Math.min(1, maxWidth / image.naturalWidth);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(image.naturalWidth * scale);
+  canvas.height = Math.round(image.naturalHeight * scale);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return dataUrl;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.85);
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  props: Partial<HTMLElementTagNameMap[K]> = {},
+  children: (Node | string)[] = []
+): HTMLElementTagNameMap[K] {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+const STYLE = `
+  .gw { display: grid; gap: 12px; }
+  .gw-slides { display: flex; gap: 8px; overflow-x: auto; }
+  .gw-slides img { width: min(100%, 360px); flex: 0 0 auto; border-radius: 8px; box-shadow: 0 1px 4px rgb(0 0 0 / .15); }
+  .gw-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .gw button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 0; cursor: pointer; background: #005538; color: #fff; }
+  .gw button:disabled { opacity: .6; cursor: default; }
+  .gw button:focus-visible { outline: 2px solid #008939; outline-offset: 2px; }
+  .gw-note { margin: 0; color: var(--color-text-secondary, #555); }
+  .gw-error { margin: 0; color: var(--color-text-danger, #b00020); }
+`;
+
+async function mount(root: HTMLElement): Promise<void> {
+  installFonts();
+  document.head.appendChild(el('style', { textContent: STYLE }));
+  const status = el('p', { className: 'gw-note' }, ['Sharepic wird gezeichnet …']);
+  status.setAttribute('role', 'status');
+  const view = el('div', { className: 'gw' }, [status]);
+  root.replaceChildren(view);
+
+  const app = new App({ name: 'Grünerator Sharepic', version: '1.0.0' }, {}, { autoResize: true });
+
+  const fail = (message: string) => {
+    const error = el('p', { className: 'gw-error' }, [message]);
+    error.setAttribute('role', 'alert');
+    view.replaceChildren(error);
+  };
+
+  const callTool = async (name: string, args: Record<string, unknown>) => {
+    const res = await app.callServerTool({ name, arguments: args }, { timeout: TOOL_TIMEOUT_MS });
+    if (res.isError) {
+      const first = res.content?.[0];
+      throw new Error(first && first.type === 'text' ? first.text : name);
+    }
+    return res.structuredContent ?? null;
+  };
+
+  const review = async (
+    spec: unknown,
+    brief: string,
+    previews: string[]
+  ): Promise<SharepicReviewResponse | null> => {
+    status.textContent = 'Wird geprüft …';
+    const sheet = await contactSheet(previews).catch(() => null);
+    if (!sheet) return null;
+    const image = await toJpeg(sheet, 1600);
+    const result = await callTool('sharepic_review', { spec, brief, image }).catch(() => null);
+    const parsed = sharepicReviewResponseSchema.safeParse(result);
+    return parsed.success ? parsed.data : null;
+  };
+
+  const show = (result: WidgetResult) => {
+    const slides = el(
+      'div',
+      { className: 'gw-slides' },
+      result.previews.map((src, i) =>
+        el('img', {
+          src,
+          alt:
+            result.previews.length === 1
+              ? 'Das entworfene Sharepic'
+              : `Sharepic, Bild ${i + 1} von ${result.previews.length}`,
+        })
+      )
+    );
+    const save = el('button', { type: 'button', textContent: 'Speichern und im Studio öffnen' });
+    const note = el('p', { className: 'gw-note' }, [
+      'Gespeichert wird es als Design in deinem Grünerator-Konto.',
+    ]);
+    note.setAttribute('role', 'status');
+    let studioUrl: string | null = null;
+    save.addEventListener('click', () => {
+      if (studioUrl) {
+        void app.openLink({ url: studioUrl });
+        return;
+      }
+      save.disabled = true;
+      note.textContent = 'Wird gespeichert …';
+      void (async () => {
+        try {
+          const thumbnail = await toJpeg(result.previews[0]!);
+          const saved = await callTool('sharepic_save', { ...result.mintBody, thumbnail });
+          const parsed = savedSchema.safeParse(saved);
+          if (!parsed.success) throw new Error('Keine Antwort');
+          studioUrl = parsed.data.studioUrl;
+          save.textContent = 'Im Studio öffnen';
+          note.textContent = 'Gespeichert.';
+          void app.openLink({ url: studioUrl });
+        } catch (err) {
+          note.textContent = `Speichern fehlgeschlagen: ${(err as Error).message}`;
+        } finally {
+          save.disabled = false;
+        }
+      })();
+    });
+    view.replaceChildren(slides, el('div', { className: 'gw-actions' }, [save]), note);
+  };
+
+  app.ontoolresult = (params) => {
+    const draft = widgetDraftSchema.safeParse(params.structuredContent);
+    if (!draft.success) {
+      fail(
+        params.isError
+          ? 'Das Sharepic konnte nicht entworfen werden.'
+          : 'Unerwartete Antwort vom Grünerator.'
+      );
+      return;
+    }
+    void runWidgetDraft(draft.data, {
+      compose: composeCreatorSharepic,
+      render: renderPreviews,
+      review,
+      applyPatch: (spec, patch) => applySharepicPatch(spec, patch).spec,
+      mint: async (spec, attributions) => {
+        const body = await chatMintBody({
+          canvasType: 'freeform',
+          initialProps: { creatorSpec: spec, attributions },
+        });
+        return {
+          canvasType: body.canvasType,
+          initialProps: body.initialProps,
+          format: body.format ?? null,
+          title: body.title ?? null,
+        };
+      },
+    })
+      .then((result) => {
+        if (result) show(result);
+        else fail('Das Sharepic konnte nicht gezeichnet werden.');
+      })
+      .catch((err: unknown) => {
+        console.error('[gruenerator] sharepic widget', err);
+        fail('Das Sharepic konnte nicht gezeichnet werden.');
+      });
+  };
+
+  await app.connect();
+}
+
+declare global {
+  var GrueneratorSharepicWidget: { mount: typeof mount } | undefined;
+}
+globalThis.GrueneratorSharepicWidget = { mount };
