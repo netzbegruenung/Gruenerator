@@ -61,7 +61,7 @@ interface Built {
   resources: Map<string, string>;
 }
 
-function build(scopes: string[]): Built {
+function build(scopes: string[], extra: { sitesEntitled?: boolean } = {}): Built {
   const out: Built = { tools: new Map(), prompts: new Map(), resources: new Map() };
   const spies = [
     vi.spyOn(McpServer.prototype, 'registerTool').mockImplementation((name, config) => {
@@ -82,6 +82,7 @@ function build(scopes: string[]): Built {
       userId: 'user-1',
       scopes: new Set(scopes),
       userLocale: 'de-DE',
+      ...extra,
       req: { app: { locals: {} } } as never,
     });
   } finally {
@@ -103,6 +104,21 @@ function enumOptions(built: Built, tool: string, field: string): string[] {
 }
 
 beforeEach(() => vi.clearAllMocks());
+
+describe('sites tools', () => {
+  it('lists them only for accounts with the Sites unlock', () => {
+    const scopes = ['content:read', 'content:write'];
+    expect([...build(scopes).tools.keys()].filter((n) => /^sites?_/.test(n))).toEqual([]);
+    expect([...build(scopes, { sitesEntitled: true }).tools.keys()]).toEqual(
+      expect.arrayContaining([
+        'sites_lesen',
+        'site_anlegen',
+        'site_bearbeiten',
+        'site_veroeffentlichen',
+      ])
+    );
+  });
+});
 
 describe('search collections', () => {
   it('offers every mcp-exposed collection, not the chat agent’s narrower list', () => {
