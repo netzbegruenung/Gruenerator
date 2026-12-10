@@ -942,7 +942,9 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
     });
   }
 
-  if (contentRead) registerNuudelTools(server, { userId, userLocale });
+  if (contentRead || contentWrite) {
+    registerNuudelTools(server, { userId, userLocale, read: contentRead, write: contentWrite });
+  }
   if (has('groups:read')) registerProjectContextTool(server, userId);
 
   // ── Landesverbände (eigene Achse, kein OAuth-Scope) ───────────────────────
