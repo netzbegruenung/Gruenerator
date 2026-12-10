@@ -946,3 +946,19 @@ describe('partial sources tell the model how to get the rest', () => {
     expect(r.register([result({ content: 'ganz' })])).not.toContain('Zähle, summiere');
   });
 });
+
+describe('source priority in snippets', () => {
+  it('snippetLine prefixes [maßgeblich] for a high source', () => {
+    const snip = createSourceRegistry().register([
+      result({ title: 'Wahlprogramm', content: 'x', priority: 'high' }),
+    ]);
+    expect(snip).toMatch(/^\[1\] \[maßgeblich\] Wahlprogramm/);
+  });
+
+  it('leaves a normal source line unchanged', () => {
+    const snip = createSourceRegistry().register([
+      result({ title: 'Notiz', content: 'x', priority: 'normal' }),
+    ]);
+    expect(snip).toMatch(/^\[1\] Notiz/);
+  });
+});
