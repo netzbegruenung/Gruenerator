@@ -126,3 +126,26 @@ describe('legacy routes for a former project member', () => {
     );
   });
 });
+
+describe('legacy share route and a friend thread (#6484)', () => {
+  it('refuses to share it into a project and writes no share', async () => {
+    query.mockImplementation(async (sql: string) => {
+      if (/FROM chat_threads/i.test(sql)) {
+        return [{ user_id: OWNER, is_temporary: false, friend_id: 'social' }];
+      }
+      return [];
+    });
+
+    const res = await fetch(`${baseUrl}/${THREAD_ID}/groups`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ group_id: GROUP_ID }),
+    });
+
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({
+      error: 'Ein Friend-Chat kann nicht geteilt oder kopiert werden.',
+    });
+    expect(query.mock.calls.some(([sql]) => /INSERT INTO/i.test(sql as string))).toBe(false);
+  });
+});
