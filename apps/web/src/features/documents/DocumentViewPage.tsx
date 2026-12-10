@@ -3,13 +3,25 @@ import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { Button } from '@gruenerator/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { PiFilePdf } from 'react-icons/pi';
+import { PiDownloadSimple, PiFilePdf } from 'react-icons/pi';
 import { useParams, useNavigate } from 'react-router-dom';
+import remarkGfm from 'remark-gfm';
 import { toast } from 'sonner';
 
+import { Markdown } from '../../components/common/Markdown';
 import ErrorBoundary from '../../components/ErrorBoundary';
 import { useDocumentTitle } from '../../components/hooks/useDocumentTitle';
+import { resolveApiAssetUrl } from '../../utils/platform';
 import { createPdfDocumentFromUpload, openPdfErrorMessage } from '../docs/openPdfInEditor';
+
+const REMARK_PLUGINS = [remarkGfm];
+
+/** Extracted text is Markdown (headings, page markers, tables from spreadsheets). */
+const TEXT_CLASSES =
+  'bg-background p-lg rounded-lg border border-grey-200 dark:border-grey-700 text-[0.95rem] leading-relaxed text-foreground break-words max-h-[600px] overflow-y-auto max-md:p-md max-md:max-h-[400px] max-[480px]:max-h-[300px] ' +
+  '[&_h1]:text-xl [&_h1]:font-semibold [&_h1]:mt-lg [&_h1]:mb-sm [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:mt-lg [&_h2]:mb-sm [&_h3]:font-semibold [&_h3]:mt-md [&_h3]:mb-xs ' +
+  '[&_p]:my-sm [&_ul]:list-disc [&_ul]:pl-lg [&_ol]:list-decimal [&_ol]:pl-lg ' +
+  '[&_table]:my-md [&_table]:block [&_table]:overflow-x-auto [&_table]:border-collapse [&_th]:border [&_th]:border-grey-200 [&_th]:bg-background-alt [&_th]:px-sm [&_th]:py-xs [&_th]:text-left [&_td]:border [&_td]:border-grey-200 [&_td]:px-sm [&_td]:py-xs dark:[&_th]:border-grey-700 dark:[&_td]:border-grey-700';
 
 const DocumentViewPage = () => {
   const { documentId } = useParams();
@@ -126,15 +138,30 @@ const DocumentViewPage = () => {
                 Erstellt: {new Date(document.created_at).toLocaleDateString('de-DE')}
               </span>
             </div>
-            {document.has_pdf_original && (
-              <Button
-                className="mt-md"
-                disabled={openingPdf}
-                onClick={() => void handleOpenInPdfEditor()}
-              >
-                <PiFilePdf aria-hidden />
-                {openingPdf ? 'Wird geöffnet …' : 'Im PDF-Editor öffnen'}
-              </Button>
+            {(document.has_pdf_original || document.has_original) && (
+              <div className="mt-md flex flex-wrap gap-sm">
+                {document.has_pdf_original && (
+                  <Button disabled={openingPdf} onClick={() => void handleOpenInPdfEditor()}>
+                    <PiFilePdf aria-hidden />
+                    {openingPdf ? 'Wird geöffnet …' : 'Im PDF-Editor öffnen'}
+                  </Button>
+                )}
+                {document.has_original && (
+                  <Button asChild variant="outline">
+                    {/* The browser opens it itself (cookie auth); PDFs and images inline, the rest downloads. */}
+                    <a
+                      href={resolveApiAssetUrl(
+                        `/api/documents/${encodeURIComponent(document.id)}/original`
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <PiDownloadSimple aria-hidden />
+                      Original öffnen
+                    </a>
+                  </Button>
+                )}
+              </div>
             )}
           </div>
 
@@ -143,9 +170,15 @@ const DocumentViewPage = () => {
               Dokumentinhalt
             </h3>
             {document.ocr_text ? (
-              <div className="bg-background p-lg rounded-lg border border-grey-200 dark:border-grey-700 font-mono text-[0.9rem] leading-relaxed text-foreground whitespace-pre-wrap break-words max-h-[600px] overflow-y-auto max-md:p-md max-md:text-[0.85rem] max-md:max-h-[400px] max-[480px]:text-[0.8rem] max-[480px]:max-h-[300px]">
+              <Markdown
+                className={TEXT_CLASSES}
+                remarkPlugins={REMARK_PLUGINS}
+                fallback={
+                  <div className={`${TEXT_CLASSES} whitespace-pre-wrap`}>{document.ocr_text}</div>
+                }
+              >
                 {document.ocr_text}
-              </div>
+              </Markdown>
             ) : (
               <div className="text-center p-xl text-grey-400 italic [&_p]:m-0 [&_p]:mb-sm">
                 <p>Für dieses Dokument ist noch kein Textinhalt verfügbar.</p>
