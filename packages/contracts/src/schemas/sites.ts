@@ -204,6 +204,17 @@ export const SITE_BLOCK_TYPES = [
 }[];
 export type SiteBlockSpec = (typeof SITE_BLOCK_TYPES)[number];
 
+/** The blocks a new site starts with, in this order; new block types are added by hand. */
+export const DEFAULT_PAGE_TYPES = [
+  'hero',
+  'about',
+  'heroImage',
+  'themes',
+  'actions',
+  'socialFeed',
+  'contact',
+] as const satisfies readonly SiteBlockType[];
+
 export function siteBlockSpec<T extends SiteBlockType>(
   type: T
 ): Extract<SiteBlockSpec, { type: T }> {
@@ -219,6 +230,8 @@ export interface SiteBlockFields {
   bannerSubtitle: z.ZodType<string>;
   actionText: z.ZodType<string>;
   link: z.ZodType<string>;
+  /** A plain text field up to `max` characters. */
+  plain: (max: number) => z.ZodType<string>;
   instagram: z.ZodOptional<z.ZodType<string>>;
   richText: (max: number) => z.ZodType<RichTextDoc>;
   items: <T extends z.ZodType>(item: T, max: number) => z.ZodType<z.output<T>[]>;
@@ -297,6 +310,7 @@ const ROW_BLOCKS = siteBlockObjects({
   bannerSubtitle: z.string().max(SITE_TAGLINE_MAX),
   actionText: z.string().max(SITE_ACTION_TEXT_MAX),
   link: urlField,
+  plain: (max) => z.string().max(max),
   instagram: z.string().max(INSTAGRAM_USERNAME_MAX).optional(),
   richText: (max) => boundedRichTextDoc(max),
   items: (item, max) => z.array(item).max(max),
@@ -318,6 +332,10 @@ export type SiteBlock = z.infer<typeof siteBlockSchema>;
 export type SiteBlockOf<T extends SiteBlockType> = Extract<SiteBlock, { type: T }>;
 export type SiteThemeItem = SiteBlockOf<'themes'>['items'][number];
 export type SiteActionItem = SiteBlockOf<'actions'>['items'][number];
+/** Blocks that hold a card list, and their cards. */
+export type SiteCardBlock = Extract<SiteBlock, { items: readonly unknown[] }>;
+export type SiteCardType = SiteCardBlock['type'];
+export type SiteCard = SiteCardBlock['items'][number];
 
 export const HERO_ON_TOP_MESSAGE = 'Profil muss oben stehen';
 const DUPLICATE_ID_MESSAGE = 'Kennung doppelt vergeben';
@@ -392,7 +410,7 @@ export function defaultSiteBlock<T extends SiteBlockType>(
 
 /** The page a new site starts with: one block of each type, in the standard order. */
 export function defaultSiteBlocks(newId: () => string): SiteBlock[] {
-  return SITE_BLOCK_TYPES.map((spec) => defaultSiteBlock(spec.type, newId));
+  return DEFAULT_PAGE_TYPES.map((type) => defaultSiteBlock(type, newId));
 }
 
 const LINK_MESSAGE = 'Link muss mit https:// beginnen';
@@ -574,6 +592,7 @@ function snapshotSchemaFor(mode: 'publish' | 'preview') {
     bannerSubtitle: lenient(z.string().max(SITE_TAGLINE_MAX), ''),
     actionText: lenient(z.string().max(SITE_ACTION_TEXT_MAX), ''),
     link: lenient(snapshotLink, ''),
+    plain: (max) => lenient(z.string().max(max), ''),
     instagram: lenient(
       z
         .union([z.literal(''), z.string().regex(/^[A-Za-z0-9._]{1,30}$/, INSTAGRAM_MESSAGE)])
