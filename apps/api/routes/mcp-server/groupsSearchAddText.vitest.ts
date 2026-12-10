@@ -50,7 +50,7 @@ vi.mock('../chat/services/intentExecutionService.js', () => ({
 
 vi.mock('../exports/pageConstants.js', () => ({}));
 
-const { McpServer } = await import('@modelcontextprotocol/sdk/server/mcp.js');
+const { McpServer } = await import('@modelcontextprotocol/server');
 const { buildAuthenticatedMcpServer } = await import('./serverFactory.js');
 
 type Handler = (args: Record<string, unknown>) => Promise<{
