@@ -43,6 +43,13 @@ describe('readDocumentContent', () => {
     expect(result).toMatchObject({ id: DOC, title: 'Präsentation.pdf', ocr_text: 'Inhalt' });
   });
 
+  it('flags a kept PDF original for the PDF-Editor', async () => {
+    const deps = makeDeps([OWNER]);
+    expect((await readDocumentContent(OWNER, DOC, deps))?.has_pdf_original).toBe(false);
+    deps.getDocument = vi.fn(async () => ({ ...record, file_path: `${OWNER}/${DOC}.pdf` }));
+    expect((await readDocumentContent(OWNER, DOC, deps))?.has_pdf_original).toBe(true);
+  });
+
   it('gives a project member the text stored under the owner', async () => {
     const deps = makeDeps([OWNER, MEMBER]);
     const result = await readDocumentContent(MEMBER, DOC, deps);
