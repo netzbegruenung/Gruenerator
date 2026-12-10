@@ -1,10 +1,15 @@
-import { type InstanceAdminAppBundle, type InstanceAdminUserSummary } from '@gruenerator/contracts';
+import {
+  type InstanceAdminAppBundle,
+  type InstanceAdminSherpaIdCoverage,
+  type InstanceAdminUserSummary,
+} from '@gruenerator/contracts';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
   fetchInstanceAdminAppBundles,
   fetchInstanceAdminUsers,
   fetchInstanceAdminRoles,
+  fetchInstanceAdminSherpaIdCoverage,
   setInstanceAdminUserAdmin,
   setInstanceAdminUserPanda,
   setInstanceAdminUserSites,
@@ -82,6 +87,15 @@ export function useInstanceAdminAppBundles(enabled = true) {
   return useQuery<InstanceAdminAppBundle[]>({
     queryKey: ['bgst-admin-app-bundles'],
     queryFn: fetchInstanceAdminAppBundles,
+    staleTime: 60_000,
+    enabled,
+  });
+}
+
+export function useInstanceAdminSherpaIdCoverage(enabled = true) {
+  return useQuery<InstanceAdminSherpaIdCoverage>({
+    queryKey: ['bgst-admin-sherpa-id-coverage'],
+    queryFn: fetchInstanceAdminSherpaIdCoverage,
     staleTime: 60_000,
     enabled,
   });
