@@ -106,6 +106,19 @@ const envSchema = z.object({
    */
   BROWSER_AGENT_URL: z.string().optional(),
   /**
+   * Sharepic-Renderer (`services/canvas-render`, `services/canvasRender/`):
+   * Basis-URL des internen Dienstes. Ohne sie gibt es keine Server-PNGs, und
+   * jeder Aufruf endet in `CanvasRenderUnavailableError`.
+   */
+  CANVAS_RENDER_URL: z.string().optional(),
+  /** Das Token, mit dem sich die API beim Dienst ausweist (Header `x-internal-token`). Liegt auch im Dienst. */
+  CANVAS_RENDER_TOKEN: z.string().optional(),
+  /**
+   * Signiert die Asset-Tokens der Render-Seite (`assetToken.ts`). NUR in der API,
+   * nie im Dienst, und nie gleich `CANVAS_RENDER_TOKEN` (dann bleibt der Renderer aus).
+   */
+  CANVAS_RENDER_ASSET_SECRET: z.string().optional(),
+  /**
    * Antragsgrün-Seiten für Personen anlegen (`services/antragsgruen/hosting/`):
    * das Grünerator-Konto bei antragsgruen.de. Ohne beide Werte wird das Werkzeug
    * `antragsgruen_seite_anlegen` nicht montiert. `ANTRAGSGRUEN_HOSTING_URL` nur
