@@ -74,6 +74,7 @@ import { STUDIO_ASSET_SHARE_DELETE_MESSAGE } from '../../../services/studioAsset
 import { getSubtitlerProjectService } from '../../../services/subtitler/ProjectService.js';
 import { getReelTranscript, reelUrl, searchReels } from '../../../services/subtitler/reelSearch.js';
 import { toUserFacingMessage } from '../../../utils/errors/index.js';
+import { isUuid } from '../../../utils/params.js';
 import { formatShortGermanDate } from '../../../utils/stringUtils.js';
 import { OFFICE_SUBTYPES } from '../../docs/constants.js';
 import {
@@ -1192,6 +1193,10 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
       const userId = requireUserId(state);
       if (!userId) return { error: NO_SESSION };
       const { action, boardId, cardId } = args;
+      if (boardId && !isUuid(boardId)) {
+        // Live 10.12.2026: das Modell gab den Board-Titel als Id und lief in einen DB-Fehler.
+        return { error: `„${boardId}" ist keine boardId. Hol die Id zuerst mit list_boards.` };
+      }
       // Im Projekt-Chat meint „meine Boards" die des Projekts; `scope: 'all'` öffnet alle.
       const scopeGroupId = args.scope === 'all' ? null : (state.project?.id ?? null);
       const scopeNote = scopeGroupId
