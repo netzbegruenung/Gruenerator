@@ -8,6 +8,13 @@ export {
 
 // Confirm/reject flow for chat-proposed actions (shared POST; platform cards render around it)
 export { confirmChatAction, type ConfirmActionOutcome } from './lib/confirmAction';
+export {
+  countOpenConfirmCards,
+  useConfirmActionStore,
+  useConfirmCard,
+  type ConfirmCardStatus,
+  type ConfirmOutcomeHandler,
+} from './stores/confirmActionStore';
 
 // Chat Surface Context (per-surface agent/mode/model state)
 export {

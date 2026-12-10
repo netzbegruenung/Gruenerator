@@ -28,7 +28,7 @@ import { ChatStatusLine } from '../ChatStatusLine';
 import { CitationDetailSheet } from '../CitationDetailSheet';
 import { CitationsFooter } from '../CitationsFooter';
 import { ComputeCard } from '../ComputeCard';
-import { ConfirmActionCard } from '../ConfirmActionCard';
+import { ConfirmActionList } from '../ConfirmActionCard';
 import { DocumentCreatedCard } from '../DocumentCreatedCard';
 import { GeneratedImageDisplay } from '../GeneratedImageDisplay';
 import { ImageGenerationFrame } from '../ImageGenerationFrame';
@@ -74,7 +74,7 @@ export const AssistantMessage = memo(function AssistantMessage() {
     {}) as ChatMessageMetadata;
   const citations = metadata.citations;
   const generatedImage = metadata.generatedImage;
-  const confirmAction = metadata.confirmAction;
+  const confirmActions = metadata.confirmActions;
   const createdDocument = metadata.createdDocument;
   const computeData = metadata.computeData;
   const socialPostData = metadata.socialPostData;
@@ -251,7 +251,9 @@ export const AssistantMessage = memo(function AssistantMessage() {
             />
           )}
           {generatedImage && <GeneratedImageDisplay image={generatedImage} theme={theme} />}
-          {confirmAction && <ConfirmActionCard action={confirmAction} theme={theme} />}
+          {confirmActions && confirmActions.length > 0 && (
+            <ConfirmActionList actions={confirmActions} theme={theme} />
+          )}
           {createdDocument && <DocumentCreatedCard document={createdDocument} theme={theme} />}
           {citations && citations.length > 0 && (
             <CitationsFooter citations={citations} theme={theme} onSelect={setSelectedCitation} />
