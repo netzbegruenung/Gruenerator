@@ -37,6 +37,8 @@ import {
   PiRocketLaunch,
 } from 'react-icons/pi';
 
+import { useCanSeeAdminTools } from '../../config/adminToolsGate';
+
 import { SettingsTabSkeleton } from './components/SettingsSkeleton';
 import { useLandesverbandTabAvailability } from './hooks/useLandesverbandTabAvailability';
 import { useSettingsDialogStore, type SettingsTab } from './settingsDialogStore';
@@ -296,8 +298,9 @@ const SettingsDialog = () => {
       navRef.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
   }, [narrowPlace, narrowView]);
 
+  const isAdmin = useCanSeeAdminTools();
   const searching = query.trim() !== '';
-  const hits = searching ? searchSettings(query, nav) : [];
+  const hits = searching ? searchSettings(query, nav, { isAdmin }) : [];
   useAnnouncement(searching ? `${hits.length} Treffer` : '');
 
   const cancelFind = () => {
