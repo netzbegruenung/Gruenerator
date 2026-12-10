@@ -49,6 +49,7 @@ import type {
 import type { SlideDeckOperation } from '@gruenerator/contracts/slides';
 import type { RoleLandesverbandInput } from '@gruenerator/shared/agents';
 import type { ArtifactCreateKind } from '@gruenerator/shared/chat-intents';
+import type { NewBoardCard } from '@gruenerator/shared/utils';
 import type { ModelMessage } from 'ai';
 
 export type { WolkeFileRef, ConnectFileRef, CurrentBoard, CurrentCanvas, SocialPostPayload };
@@ -1647,7 +1648,8 @@ export interface EditDocTextPayload {
 
 export interface ModifyBoardPayload {
   boardId: string;
-  rows: Array<Record<string, unknown>>;
+  /** Read back from the stored action — `confirmController` re-checks each with `isNewBoardCard`. */
+  rows: NewBoardCard[];
   responseText: string;
 }
 

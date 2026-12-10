@@ -11,7 +11,7 @@
  * only structures).
  *
  * Task lists have no document target, so `generateTaskList` is a small local
- * generator returning parsed tasks for `addRowsToBoardLive`.
+ * generator returning parsed tasks for `addBoardCards`.
  */
 import { runDocGeneration } from '../../../routes/chat/services/intentExecutionService.js';
 import { createLogger } from '../../../utils/logger.js';
