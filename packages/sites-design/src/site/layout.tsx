@@ -74,7 +74,7 @@ export const PROSE = 'site:max-w-prose';
 export const PILL_LINK =
   'site:inline-flex site:min-h-11 site:items-center site:rounded-pill site:px-4 site:underline-offset-4 site:hover:underline';
 
-export function AccentBar({ center = false }: { center?: boolean }) {
+function AccentBar({ center }: { center: boolean }) {
   return (
     <span
       aria-hidden="true"
@@ -87,16 +87,17 @@ export function SectionHeading({
   id,
   children,
   field,
+  bar = false,
   center = false,
-  accent = true,
   className = '',
 }: {
   id: string;
   children: ReactNode;
   field?: string;
+  /** The block's `headingBar`: a short accent bar under the heading. */
+  bar?: boolean | undefined;
+  /** Centres the bar under a centred heading. */
   center?: boolean;
-  /** The bar under the heading; a banner title over a photo goes without. */
-  accent?: boolean;
   className?: string;
 }) {
   return (
@@ -108,7 +109,7 @@ export function SectionHeading({
       >
         {children}
       </h2>
-      {accent && <AccentBar center={center} />}
+      {bar && <AccentBar center={center} />}
     </>
   );
 }

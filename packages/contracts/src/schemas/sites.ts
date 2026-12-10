@@ -272,11 +272,18 @@ export interface SiteBlockFields {
   items: <T extends z.ZodType>(item: T, max: number) => z.ZodType<z.output<T>[]>;
   hidden: z.ZodOptional<z.ZodBoolean>;
   background: z.ZodOptional<typeof siteBlockBackgroundSchema>;
+  /** A short accent bar under the block's heading. Absent means no bar. */
+  headingBar: z.ZodOptional<z.ZodBoolean>;
   layout: z.ZodOptional<typeof siteHeroLayoutSchema>;
 }
 
 export function siteBlockObjects(f: SiteBlockFields) {
-  const base = { id: siteIdSchema, hidden: f.hidden, background: f.background };
+  const base = {
+    id: siteIdSchema,
+    hidden: f.hidden,
+    background: f.background,
+    headingBar: f.headingBar,
+  };
   return {
     hero: z.object({ ...base, type: z.literal('hero'), layout: f.layout }),
     about: z.object({
@@ -404,6 +411,7 @@ const ROW_BLOCKS = siteBlockObjects({
   items: (item, max) => z.array(item).max(max),
   hidden: z.boolean().optional(),
   background: siteBlockBackgroundSchema.optional(),
+  headingBar: z.boolean().optional(),
   layout: siteHeroLayoutSchema.optional(),
 });
 
@@ -710,6 +718,7 @@ function snapshotSchemaFor(mode: 'publish' | 'preview') {
     items: (item, max) => lenient(z.array(item).max(max), []),
     hidden: lenient(z.boolean().optional(), undefined),
     background: lenient(siteBlockBackgroundSchema.optional(), undefined),
+    headingBar: lenient(z.boolean().optional(), undefined),
     layout: lenient(siteHeroLayoutSchema.optional(), undefined),
   });
   const block = z.discriminatedUnion('type', [
