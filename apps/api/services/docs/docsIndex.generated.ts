@@ -2660,6 +2660,14 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/features/wissen-projekte/projekte",
     "pageTitle": "Projekte",
+    "heading": "Im Video",
+    "anchor": "#im-video",
+    "category": "Features",
+    "text": "In gut einer Minute siehst du, wie du ein Projekt anlegst, Material und Anweisungen hinzufügst und danach im Projekt chattest. Die Untertitel sind im Video eingeblendet, die Stimme ist mit Grünerator Voice erzeugt. Die Schritte zum Nachlesen stehen in Wie erstelle ich ein Projekt und lade andere ein?."
+  },
+  {
+    "url": "/docs/features/wissen-projekte/projekte",
+    "pageTitle": "Projekte",
     "heading": "Mit Projektwissen arbeiten",
     "anchor": "#mit-projektwissen-arbeiten",
     "category": "Features",
