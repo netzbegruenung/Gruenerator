@@ -14,6 +14,7 @@
 
 import path from 'path';
 
+import { SHAREPIC_VORLAGE_REF } from '@gruenerator/contracts';
 import {
   shareTokenFromDownloadUrl,
   shareTokenFromShareUrl,
@@ -21,6 +22,8 @@ import {
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { getSharedMediaService } from '../../routes/share/shareServices.js';
+import { stockPhotoFile } from '../sharepicCreator/catalog.js';
+import { sharepicVorlageAssetFile } from '../sharepicVorlagen/catalog.js';
 import { isRemovedStudioAssetShare } from '../studioAssets/studioAssetShare.js';
 import { getSubtitlerProjectService } from '../subtitler/index.js';
 
@@ -36,7 +39,7 @@ const db = getPostgresInstance();
  * reaches a `path.join`. (The individual services guard against traversal too;
  * this is the outer fence, not the only one.)
  */
-const SAFE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const SAFE_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 
 /**
  * Reels and canvases key on `uuid` columns. Postgres raises `invalid input
@@ -187,6 +190,28 @@ async function resolveTemplatePage(id: string): Promise<ResolvedThumbnail> {
   return url ? resolveStoredImage(url) : { ok: false, reason: 'not_found' };
 }
 
+const PHOTO_TYPES: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+};
+
+/**
+ * A photo the sharepic creator draws from its own catalogues — a stock file or a
+ * `vorlage:` asset — named by the base64url of its ref. Both are served to signed
+ * in users only; the signature stands in for the session the MCP widget lacks.
+ */
+function resolveSharepicPhoto(id: string): ResolvedThumbnail {
+  const ref = Buffer.from(id, 'base64url').toString('utf8');
+  const vorlage = SHAREPIC_VORLAGE_REF.exec(ref)?.[1];
+  const file = vorlage ? sharepicVorlageAssetFile(vorlage) : stockPhotoFile(ref);
+  const contentType = file ? PHOTO_TYPES[path.extname(file).toLowerCase()] : undefined;
+  return file && contentType
+    ? { ok: true, sourcePath: file, contentType }
+    : { ok: false, reason: 'not_found' };
+}
+
 export async function resolveThumbnailSource(
   kind: ThumbnailKind,
   id: string
@@ -203,5 +228,7 @@ export async function resolveThumbnailSource(
       return resolveTemplate(id);
     case 'template-page':
       return resolveTemplatePage(id);
+    case 'sharepic-photo':
+      return resolveSharepicPhoto(id);
   }
 }

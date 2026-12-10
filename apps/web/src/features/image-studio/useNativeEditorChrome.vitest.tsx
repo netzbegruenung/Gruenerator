@@ -56,7 +56,7 @@ describe('useNativeEditorChrome', () => {
       canRedo: false,
       history: true,
       canShare: true,
-      actions: [],
+      actions: [{ id: 'resize', label: 'Größe ändern' }],
     });
     act(() => hook.result.current?.onHistoryChange({ canUndo: true, canRedo: false }));
     expect(posted.at(-1)).toMatchObject({ canUndo: true, canRedo: false });
@@ -80,5 +80,19 @@ describe('useNativeEditorChrome', () => {
     expect(posted.at(-1)).toMatchObject({ canEdit: false, canUndo: false, canRedo: false });
     fromHost({ type: 'EDITOR_RENAME', title: 'Neuer Titel' });
     expect(onRename).not.toHaveBeenCalled();
+  });
+
+  it('opens „Größe ändern" from the host menu', () => {
+    const { hook } = setup();
+    expect(hook.result.current?.resizeOpen).toBe(false);
+    fromHost({ type: 'EDITOR_ACTION', id: 'resize' });
+    expect(hook.result.current?.resizeOpen).toBe(true);
+    act(() => hook.result.current?.onResizeOpenChange?.(false));
+    expect(hook.result.current?.resizeOpen).toBe(false);
+  });
+
+  it('offers a viewer no resize', () => {
+    setup({ canEdit: false });
+    expect(posted.at(-1)).toMatchObject({ actions: [] });
   });
 });

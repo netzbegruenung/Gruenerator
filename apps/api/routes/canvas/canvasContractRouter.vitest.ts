@@ -222,6 +222,7 @@ describe('canvas.replacePages', () => {
       seedPages: pages,
       replacePages: pages,
       newPages: pages,
+      format: 'post-portrait-tall',
     });
     expect(updateCanvas).toHaveBeenCalledWith('c1', 'user-1', { format: 'post-portrait-tall' });
   });
@@ -229,6 +230,11 @@ describe('canvas.replacePages', () => {
   it('leaves the format alone when none is sent', async () => {
     await replace({ pages });
     expect(updateCanvas).not.toHaveBeenCalled();
+    expect(applyDeckChanges).toHaveBeenCalledWith('c1', {
+      seedPages: pages,
+      replacePages: pages,
+      newPages: pages,
+    });
   });
 
   it('refuses a format of the other category before replacing any page', async () => {
