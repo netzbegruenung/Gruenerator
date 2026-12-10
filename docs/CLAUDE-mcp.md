@@ -54,11 +54,11 @@ End-to-end OAuth: `npx @modelcontextprotocol/inspector` against the endpoint, or
 
 ### `structuredContent` + `ref` — Zitieren über Aufrufe hinweg
 
-Suchtools liefern ihr Ergebnis **zweimal**: als Text in `content` und als Objekt in `structuredContent`. Drei Fallen, alle gegen SDK 1.30 gemessen:
+Suchtools liefern ihr Ergebnis **zweimal**: als Text in `content` und als Objekt in `structuredContent`. Drei Fallen, die ersten drei gegen SDK 1.30 gemessen, die Form des Fehlers (zweiter Punkt) am 10.12.2026 neu gegen `@modelcontextprotocol/server` 2.4.0:
 
 - **`content` wird NICHT abgeleitet.** Wer nur `structuredContent` zurückgibt, liefert `content: []`. Beide bauen, immer.
-- **Sobald ein Tool `outputSchema` deklariert, ist `structuredContent` auf jedem ERFOLGREICHEN Pfad Pflicht** — sonst `-32602 Output validation error`. Fehlerpfade sind ausgenommen: `validateToolOutput` steigt bei `isError` vorher aus. Deshalb nur Felder als required deklarieren, die **jeder** Erfolgszweig setzt (der „keine Treffer"-Zweig hat kein `documentGroups`).
-- **Objekt an der Wurzel**, `normalizeObjectSchema` erzwingt es — Trefferlisten wrappen.
+- **Sobald ein Tool `outputSchema` deklariert, ist `structuredContent` auf jedem ERFOLGREICHEN Pfad Pflicht** — sonst Fehler `Output validation error` — unter SDK v1 ein JSON-RPC-Fehler `-32602`, unter v2 ein Ergebnis mit `isError: true` und diesem Text (`transport.vitest.ts` hält es fest). Fehlerpfade sind ausgenommen: `validateToolOutput` steigt bei `isError` vorher aus. Deshalb nur Felder als required deklarieren, die **jeder** Erfolgszweig setzt (der „keine Treffer"-Zweig hat kein `documentGroups`).
+- **Objekt an der Wurzel** — v1 erzwang es (`normalizeObjectSchema`), v2 erlaubt auch Array/String-Wurzeln (2025er-Clients bekommen sie in `{result: …}` gewickelt), wir halten es bei Objekten: Trefferlisten wrappen. Neu in v2: ein Ergebnis mit `structuredContent`, aber ohne `content`, bekommt vom SDK einen JSON-Textblock; wir bauen weiter beides selbst.
 
 `ref` (`buildSourceRef` aus `@gruenerator/query/refs`) ist der stabile Zitatschlüssel, aus der **URL** abgeleitet — nicht aus `document_id`: die fehlt in 4 von 7 befüllten Sammlungen, und wo sie existiert, ist sie inhaltsabgeleitet (`lv_${md5(text)}`) und wechselt bei jeder Textänderung. `rank` gilt nur innerhalb einer Antwort. Zwei Treffer mit gleichem `ref` sind zwei Belegstellen derselben Quelle — kein Fehler. Die Nummerierung macht der Client, nicht der Server: über MCP schreibt er die Antwort, wir haben keinen Vorgangszustand (Gegenstück im Chat: `agenticLoop/sourceRegistry.ts`).
 
@@ -85,30 +85,47 @@ Der Server liest sie in-process (`getMcpExposedCollections()` → `routes/chat/a
 
 ## Spec revision 2026-07-28 — readiness
 
-**The big changes are blocked on the SDK, not skipped.** `@modelcontextprotocol/sdk`
-is at **1.30.0** (latest) and still declares `LATEST_PROTOCOL_VERSION = '2025-11-25'`.
-Everything in the revision's *Major changes* list lives in the transport/protocol
-layer that the SDK owns, so none of it is adoptable without forking the transport.
-Don't write speculative shims — they'd be untestable dead code whose shape won't
-match what the SDK eventually ships.
+**Seit dem 10.12.2026 läuft der eingehende Server auf dem v2-SDK** (`@modelcontextprotocol/server`
+2.4.0, Spec 2026-07-28, Issue #6457). `routes/mcp-server/index.ts` baut je POST einen
+`createMcpHandler(factory, { legacy: 'stateless', responseMode: 'json' })`; `legacy: 'stateless'`
+bedient 2025er-Clients (claude.ai, ChatGPT) weiter wie bisher: frischer `McpServer` je Anfrage,
+keine Session-ID, GET/DELETE → 405. 2026-07-28-Clients (Umschlag in `_meta`, `server/discover`)
+bedient derselbe Handler. **`legacy: 'reject'` nicht setzen**, solange Konnektoren 2025 sprechen.
+Express hat den Body schon geparst; `index.ts` baut daraus die Web-`Request` (`toWebRequest`) und
+reicht `parsedBody` mit — den Node-Adapter `@modelcontextprotocol/node` brauchen wir nicht (er zöge hono nach).
+
+Der **ausgehende** Client (`services/mcp/UserMCPClient.ts`, `routes/chat/agents/managedMcpCatalog.ts`,
+`services/bundestag/BundestagMCPClient.ts`) bleibt vorerst auf `@modelcontextprotocol/sdk` v1 (`@modelcontextprotocol/client`
+wäre das Gegenstück); das v1-Paket bleibt dafür installiert.
+
+Gemessen gegen 2.4.0, nicht angenommen:
+
+- Der 2025er-Pfad antwortet als SSE-Ereignis (`text/event-stream`, ein `message`), auch mit `responseMode: 'json'`
+  — die Option gilt nur für den modernen Pfad. Vorher: `enableJsonResponse` (JSON). Beides ist gültiges Streamable HTTP.
+- Der moderne Pfad verlangt im `_meta` `protocolVersion`, `clientCapabilities` und `clientInfo` sowie die Header
+  `MCP-Protocol-Version`, `Mcp-Method` (und `Mcp-Name` bei `tools/call`); sonst 400/-32602 bzw. -32020.
+- `McpServer`-Roh-Shapes (`inputSchema: { q: z.string() }`) gehen weiter durch eine als veraltet markierte
+  Überladung; Umstellen auf `z.object({…})` ist ein eigener, mechanischer Schritt.
+- `LATEST_PROTOCOL_VERSION` aus `@modelcontextprotocol/server` steht weiter auf `2025-11-25` (die Liste der 2025er-Versionen);
+  2026-07-28 nennt erst `server/discover` (`supportedVersions`). Wer einen Kanarienvogel braucht, prüft das dort.
 
 | Change | Owner | Our posture |
 | --- | --- | --- |
-| Remove `initialize` + `notifications/initialized` | SDK | Blocked. Both servers already tolerate a bare `tools/list` (stateless), so the migration is a no-op for us. |
-| `server/discover` | SDK | Blocked. |
-| `subscriptions/listen` (replaces GET stream + `resources/subscribe`) | SDK | Blocked, and irrelevant: neither server subscribes or streams. |
-| MRTR / `InputRequiredResult`, `resultType` on every result | SDK | Blocked. |
+| Remove `initialize` + `notifications/initialized` | SDK | **Done** — der Handler bedient 2026-07-28 ohne Handshake, 2025er-Clients weiter mit. |
+| `server/discover` | SDK | **Done** (v2-Handler). |
+| `subscriptions/listen` | SDK | Vom Handler bedient, aber ohne Nutzen: wir deklarieren keine Abos; je Anfrage ein eigener Handler (Auth-Kontext), also keine geteilte Event-Bus-Instanz. |
+| MRTR / `InputRequiredResult`, `resultType` | SDK | **Done** im SDK; unsere Werkzeuge nutzen es nicht. |
 | Remove `Mcp-Session-Id` | SDK | **Already aligned** — see below. |
 | Remove SSE resumability / `Last-Event-ID` | SDK | **Already aligned** — no event store anywhere. |
-| `CacheableResult` (`ttlMs`, `cacheScope`) | SDK | Blocked; the fields don't exist in 1.30's types. |
-| `Mcp-Method` / `Mcp-Name` request headers | SDK | Blocked. |
+| `CacheableResult` (`ttlMs`, `cacheScope`) | SDK | Im SDK (`ttlMs: 0`, `cacheScope: private` im modernen Pfad); `cacheHints` je Werkzeug bewusst ungenutzt. |
+| `Mcp-Method` / `Mcp-Name` request headers | SDK | **Done** im SDK. |
 | Error-code allocation policy | us | **Done** — see below. |
-| Resource-not-found `-32002` → `-32602` | us | **Done** — die Resource-Handler werfen `ErrorCode.InvalidParams`, was bereits `-32602` *ist*. |
+| Resource-not-found `-32002` → `-32602` | us | **Done** — die Resource-Handler werfen `-32602` (`ProtocolErrorCode.InvalidParams`). |
 | Deprecate Roots / Sampling / Logging | us | No-op: neither server uses any of them. |
 | Deprecate HTTP+SSE transport | us | Der Server ist Streamable-HTTP only. The outbound `UserMCPClient` keeps an SSE path for third-party servers whose URL ends in `/sse` — **deliberate back-compat**, not to be removed. |
-| `iss` in authorization responses (RFC 9207) | mixed | Outbound client: **done** (validated in `McpOAuthService`). Als AS: **blocked on Better Auth** — its `mcp` plugin builds the redirect without `iss` and advertises no `authorization_response_iss_parameter_supported`. |
-| `application_type` on DCR (SEP-837) | mixed | Outbound client: **done** (sends `web`). Als AS: **blocked on Better Auth** — `registerMcpClientBodySchema` has no such field and strips it. |
-| DCR deprecated in favour of Client ID Metadata Documents | Better Auth / SDK | Blocked upstream; DCR remains the only registration path. Note only. |
+| `iss` in authorization responses (RFC 9207) | mixed | Outbound client: **done** (validated in `McpOAuthService`). Als AS: **live** — Better Auth 1.7 meldet `authorization_response_iss_parameter_supported: true` (Prod, 10.12.2026 geprüft). |
+| `application_type` on DCR (SEP-837) | mixed | Outbound client: **done** (sends `web`). Als AS: ungeprüft seit Better Auth 1.7 — `registerMcpClientBodySchema` kannte das Feld nicht. |
+| DCR deprecated in favour of Client ID Metadata Documents | Better Auth | **Live** — `@better-auth/cimd` (`config/betterAuth.ts`), Prod meldet `client_id_metadata_document_supported: true`; DCR bleibt daneben. |
 
 **Two places we are already conformant — do not "fix" them backwards:**
 
@@ -128,9 +145,8 @@ die Konstanten stehen oben in `apps/api/routes/mcp-server/index.ts`.
 `registerTool`, even though a stateless transport can never deliver the
 notification. Not worth working around.
 
-**Trigger to revisit:** `apps/api/routes/mcp-server/protocol-version.vitest.ts`
-asserts the SDK's `LATEST_PROTOCOL_VERSION` is still `2025-11-25`. It runs in CI,
-so the dependabot PR that bumps `@modelcontextprotocol/sdk` past it goes red at
-exactly the point the question becomes answerable — don't just update the string,
-work back through this table. (Der Test lag bis zur Zusammenlegung in
-`services/mcp`; mit dem Paket wäre der Auslöser ersatzlos gestorben.)
+**Wächter:** `apps/api/routes/mcp-server/transport.vitest.ts` fährt Anfragen eines 2025er- und eines
+2026-07-28-Clients durch den echten Router und den v2-Handler (Werkzeugliste, `server/discover`, 401, 405,
+Fehlerform bei fehlendem `structuredContent`). Er ersetzt den früheren Kanarienvogel `protocol-version.vitest.ts`,
+der an `LATEST_PROTOCOL_VERSION` des v1-Pakets hing. Nicht geprüft: das Verhalten echter claude.ai-/ChatGPT-Konnektoren
+nach dem Wechsel — nach dem Deploy einmal die Werkzeugliste in beiden öffnen.

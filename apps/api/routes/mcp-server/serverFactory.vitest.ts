@@ -42,7 +42,7 @@ vi.mock('../chat/services/intentExecutionService.js', () => ({
   runDocGeneration: vi.fn(),
 }));
 
-const { McpServer } = await import('@modelcontextprotocol/sdk/server/mcp.js');
+const { McpServer } = await import('@modelcontextprotocol/server');
 const { buildAuthenticatedMcpServer } = await import('./serverFactory.js');
 const { READ_ACTIONS } = await import('../chat/agents/notebookSourceTools.js');
 const { WRITE_ACTIONS } = await import('../chat/agents/notebookSourceWriteActions.js');

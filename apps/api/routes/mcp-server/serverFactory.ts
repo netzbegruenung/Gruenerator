@@ -4,7 +4,7 @@
  * the model never sees an action it cannot take.
  */
 import { buildSourceRef } from '@gruenerator/shared/utils';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 
 import {
@@ -71,7 +71,7 @@ import { registerSharepicApp } from './sharepicApp.js';
 import type { UserLocale } from '../../agents/langgraph/ChatGraph/types.js';
 import type { QAResponse } from '../../services/notebook/types.js';
 import type { McpAuthContext } from './mcpAuth.js';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { Request } from 'express';
 
 const log = createLogger('McpServerFactory');
