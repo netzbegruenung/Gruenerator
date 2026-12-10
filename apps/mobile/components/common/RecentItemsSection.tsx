@@ -229,6 +229,7 @@ export function RecentItemsSection({
                 {item.accessType && item.accessType !== 'owner' && item.creatorName
                   ? `Von ${item.creatorName} · `
                   : ''}
+                {item.kindLabel ? `${item.kindLabel} · ` : ''}
                 {new Date(item.date).toLocaleDateString('de-DE', dateFormat)}
               </Text>
             </>

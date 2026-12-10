@@ -1,6 +1,5 @@
+import { type StudioFormatId } from '@gruenerator/shared/studio';
 import { type JSX, type ReactNode } from 'react';
-
-import { type StudioFormatId } from '../studioFormats';
 
 /**
  * The miniature of each format tile: one familiar symbol per format, drawn in
