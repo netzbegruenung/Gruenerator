@@ -89,6 +89,7 @@ import {
   projectFeedShape,
 } from './projectFeedMcp.js';
 import { registerSharepicApp } from './sharepicApp.js';
+import { registerSiteTools } from './siteTools.js';
 
 import type { UserLocale } from '../../agents/langgraph/ChatGraph/types.js';
 import type { QAResponse } from '../../services/notebook/types.js';
@@ -957,6 +958,7 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
 
   if (contentRead || contentWrite) {
     registerNuudelTools(server, { userId, userLocale, read: contentRead, write: contentWrite });
+    registerSiteTools(server, { userId, userLocale, read: contentRead, write: contentWrite });
   }
   if (has('groups:read')) registerProjectContextTool(server, userId);
   registerAntragsgruenTools(server, { userId, userLocale, scopes });
