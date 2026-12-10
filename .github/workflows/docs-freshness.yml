@@ -16,7 +16,7 @@ on:
         type: boolean
         default: false
       doc:
-        description: 'Single doc to check, relative to documentation/docs/ (e.g. gruenerieren/ki-chat.md)'
+        description: 'Single doc to check, relative to documentation/docs/ (e.g. features/chat/ki-chat.mdx)'
         required: false
         type: string
 
@@ -32,8 +32,7 @@ jobs:
   check:
     name: Check documentation freshness
     runs-on: ubuntu-latest
-    # A thorough single-doc audit can take ~15 min; ~20 docs at concurrency 2
-    # comfortably fits here. The runner mostly idles waiting on the agent.
+    # Audit the current feature and guide corpus with the same concurrency as PRs.
     timeout-minutes: 240
     steps:
       - uses: actions/checkout@v7
@@ -52,7 +51,7 @@ jobs:
       - name: Run docs freshness check
         id: check
         run: |
-          ARGS=""
+          ARGS="--concurrency 5"
           # Scheduled runs apply issue changes; manual runs apply unless dry_run=true.
           if [ "${{ inputs.dry_run }}" != "true" ]; then ARGS="$ARGS --apply"; fi
           if [ -n "${{ inputs.doc }}" ]; then ARGS="$ARGS --doc ${{ inputs.doc }}"; fi
