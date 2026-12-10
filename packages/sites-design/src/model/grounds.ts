@@ -21,6 +21,7 @@ const GROUNDS: Record<SitePart, Record<SiteVariant, SiteGround>> = {
   text: { dunkel: 'paper', hell: 'paper', leuchtend: 'paper' },
   quote: { dunkel: 'paper', hell: 'paper', leuchtend: 'paper' },
   callout: { dunkel: 'deep', hell: 'deep', leuchtend: 'vivid' },
+  highlights: { dunkel: 'paper', hell: 'surface', leuchtend: 'paper' },
   heroImage: { dunkel: 'photo', hell: 'photo', leuchtend: 'photo' },
   themes: { dunkel: 'surface', hell: 'paper', leuchtend: 'deep' },
   actions: { dunkel: 'paper', hell: 'surface', leuchtend: 'paper' },

@@ -2,6 +2,7 @@ import {
   LEGAL_EMAIL_MAX,
   SITE_ABOUT_MAX_LENGTH,
   SITE_ACTION_TEXT_MAX,
+  SITE_CARD_TEXT_MAX,
   SITE_LEAD_MAX,
   SITE_PERSON_NAME_MAX,
   SITE_QUOTE_MAX,
@@ -59,6 +60,7 @@ const BLOCK_TEXT: Partial<Record<SiteBlockType, Record<string, number>>> = {
     text: SITE_TAGLINE_MAX,
     buttonLabel: SITE_ACTION_TEXT_MAX,
   },
+  highlights: { title: SITE_SECTION_TITLE_MAX },
   heroImage: { title: BANNER_TITLE_MAX, subtitle: BANNER_SUBTITLE_MAX },
   contact: { title: SITE_SECTION_TITLE_MAX },
   socialFeed: { title: SITE_SECTION_TITLE_MAX },
@@ -67,6 +69,7 @@ const BLOCK_TEXT: Partial<Record<SiteBlockType, Record<string, number>>> = {
 const ITEM_TEXT: Partial<Record<SiteCardType, Record<string, number>>> = {
   themes: { title: SITE_SECTION_TITLE_MAX },
   actions: { text: SITE_ACTION_TEXT_MAX },
+  highlights: { title: SITE_SECTION_TITLE_MAX, text: SITE_CARD_TEXT_MAX },
 };
 
 /** Rich-text `content` of a block or of its cards, with its limit. */

@@ -3,6 +3,7 @@ import { type IconType } from 'react-icons';
 import {
   FiAlignLeft,
   FiAtSign,
+  FiCheckSquare,
   FiFlag,
   FiGrid,
   FiImage,
@@ -32,6 +33,11 @@ export const SITE_BLOCK_UI: Record<
     icon: FiImage,
   },
   themes: { label: 'Themen', description: 'Bis zu sechs Themen mit Bild und Text', icon: FiGrid },
+  highlights: {
+    label: 'Kernpunkte',
+    description: 'Drei bis fünf Aussagen auf einen Blick',
+    icon: FiCheckSquare,
+  },
   actions: {
     label: 'Aktionen',
     description: 'Kacheln, die zum Mitmachen einladen',

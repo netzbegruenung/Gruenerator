@@ -167,6 +167,7 @@ const OWN_SCALARS: { [T in SiteBlockType]: readonly string[] } = {
   text: ['title', 'lead'],
   quote: ['text', 'author', 'role'],
   callout: ['title', 'text', 'buttonLabel', 'buttonUrl'],
+  highlights: ['title'],
   heroImage: ['imageUrl', 'imageFocus', 'title', 'subtitle'],
   themes: [],
   actions: [],
@@ -184,10 +185,12 @@ const blockScalars = (type: SiteBlockType): readonly string[] => [
 const ITEM_SCALARS: { [T in SiteCardType]: readonly string[] } = {
   themes: ['title', 'imageUrl', 'imageFocus'],
   actions: ['text', 'link', 'imageUrl', 'imageFocus'],
+  highlights: ['title', 'text'],
 };
 const EMPTY_ITEM: { [T in SiteCardType]: Record<string, string> } = {
   themes: { title: '', imageUrl: '' },
   actions: { text: '', link: '', imageUrl: '' },
+  highlights: { title: '', text: '' },
 };
 
 /** Block types whose `content` is a rich-text fragment of the block. */
