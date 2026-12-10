@@ -7,9 +7,11 @@ import { friendIdSchema, friendsContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
-import { setFriendProactive } from '../../services/friends/friendPrefs.js';
+import { getFriendPrefs, updateFriendPrefs } from '../../services/friends/friendPrefs.js';
+import { suggestionsFromRoles } from '../../services/friends/friendRoles.js';
 import { ensureFriendThread, listFriendSummaries } from '../../services/friends/friendThread.js';
 import { runFriendProactive } from '../../services/friends/proactiveRun.js';
+import { loadUserRoles } from '../../services/roles/userRoles.js';
 import { isInstanceAdmin } from '../../utils/adminAuthz.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
@@ -105,13 +107,32 @@ export const friendsContractRouter = s.router(friendsContract, {
     }
   },
 
+  getSettings: async (args) => {
+    try {
+      const userId = getAuthedUser(args.req).id;
+      const [prefs, roles] = await Promise.all([
+        getFriendPrefs(userId, [args.params.friendId]),
+        loadUserRoles(userId),
+      ]);
+      const body = {
+        ...prefs.get(args.params.friendId)!,
+        suggestions: suggestionsFromRoles(roles),
+      };
+      return { status: 200 as const, body };
+    } catch (error) {
+      log.error('[friends.getSettings] Error:', error);
+      return { status: 500 as const, body: INTERNAL };
+    }
+  },
+
   settings: async (args) => {
     try {
-      const body = await setFriendProactive(
-        getAuthedUser(args.req).id,
-        args.params.friendId,
-        args.body.proactive
-      );
+      const userId = getAuthedUser(args.req).id;
+      const [prefs, roles] = await Promise.all([
+        updateFriendPrefs(userId, args.params.friendId, args.body),
+        loadUserRoles(userId),
+      ]);
+      const body = { ...prefs, suggestions: suggestionsFromRoles(roles) };
       return { status: 200 as const, body };
     } catch (error) {
       log.error('[friends.settings] Error:', error);
