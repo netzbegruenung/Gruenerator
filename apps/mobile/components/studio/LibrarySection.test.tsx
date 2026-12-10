@@ -151,6 +151,20 @@ describe('LibrarySection', () => {
     expect(mockUseMediathek).toHaveBeenLastCalledWith({ typ: 'design', search: '', format: null });
   });
 
+  it('opens on two rows and shows the rest on „Mehr anzeigen"', async () => {
+    const designs = Array.from(
+      { length: 12 },
+      (_, i) => ({ ...design, id: `c${i}`, title: `Design ${i}` }) as MediathekItem
+    );
+    mockUseMediathek.mockReturnValue(library(designs));
+    await render(<LibrarySection search="" />);
+
+    expect(screen.getAllByText(/^Design \d+$/).length).toBeLessThan(12);
+    await fireEvent.press(screen.getByText('Mehr anzeigen'));
+    expect(screen.getAllByText(/^Design \d+$/)).toHaveLength(12);
+    expect(screen.queryByText('Mehr anzeigen')).toBeNull();
+  });
+
   it('says so when a search finds nothing', async () => {
     mockUseMediathek.mockReturnValue(library([]));
     await render(<LibrarySection search="xyz" />);

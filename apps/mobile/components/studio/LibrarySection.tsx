@@ -17,10 +17,12 @@ import { BottomSheet } from '../common/BottomSheet';
 import { Button } from '../common/Button';
 import { ChipGroup, type ChipOption } from '../common/ChipGroup';
 import { ListRow } from '../common/ListRow';
-import { RecentItemsSection } from '../common/RecentItemsSection';
+import { RecentItemsSection, useRecentCardColumns } from '../common/RecentItemsSection';
 import { RenameSheet } from '../common/RenameSheet';
 
 const ALL_FORMATS = 'all';
+/** „Deine Inhalte" opens on two rows, as on web; „Mehr anzeigen" shows the rest. */
+const COLLAPSED_ROWS = 2;
 const FORMAT_CHIPS: ChipOption[] = [
   { id: ALL_FORMATS, label: 'Alle Formate' },
   ...DESIGN_FORMAT_OPTIONS.map((option) => ({ id: option.format, label: option.label })),
@@ -51,6 +53,10 @@ export function LibrarySection({ search }: { search: string }) {
     [library.items]
   );
   const cards = useMemo(() => library.items.map(toLibraryCard), [library.items]);
+  const columns = useRecentCardColumns();
+  const [expanded, setExpanded] = useState(false);
+  const shown = expanded ? cards : cards.slice(0, columns * COLLAPSED_ROWS);
+  const canExpand = !expanded && (cards.length > shown.length || library.hasMore);
 
   const open = (item: MediathekItem) => {
     switch (item.kind) {
@@ -173,7 +179,7 @@ export function LibrarySection({ search }: { search: string }) {
       <View style={styles.grid}>
         <RecentItemsSection
           title="Deine Inhalte"
-          items={cards}
+          items={shown}
           isLoading={library.isLoading}
           accent={colors.primary[600]}
           onOpen={openCard}
@@ -198,7 +204,11 @@ export function LibrarySection({ search }: { search: string }) {
           </View>
         ) : null}
 
-        {library.hasMore ? (
+        {canExpand ? (
+          <Button variant="outline" onPress={() => setExpanded(true)} style={styles.more}>
+            Mehr anzeigen
+          </Button>
+        ) : library.hasMore ? (
           <Button
             variant="outline"
             onPress={library.loadMore}
