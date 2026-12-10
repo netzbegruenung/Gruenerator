@@ -83,6 +83,7 @@ function makeCtx(opts: CtxOptions = {}) {
   const sse = {
     send: (event: string, payload: unknown) => sseEvents.push([event, payload]),
     rendersConfirmAction: () => true,
+    acceptsAnotherConfirmCard: () => true,
   } as unknown as SSEWriter;
   const state = {
     agentConfig: { userId: opts.userId === undefined ? 'user-1' : opts.userId },

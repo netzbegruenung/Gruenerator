@@ -497,6 +497,11 @@ export class SSEWriter {
   // keine Einschränkung: Leitungen ohne Client (`createNullSSE`) und Wege, die
   // die Meldung nicht tragen.
   private confirmActionTypes: ReadonlySet<string> | null = null;
+  // Ob der Client mehrere Karten einer Antwort darstellt (`confirmActionList`).
+  // Ein ausgelieferter Client ohne das Feld behält nur die letzte Karte und
+  // verliert die übrigen still (live 10.12.2026: 13 Karten, eine kam an).
+  private confirmActionList = true;
+  private confirmCardsSent = 0;
 
   constructor(res: Response, opts: { recordable?: boolean } = {}) {
     this.res = res;
@@ -530,6 +535,16 @@ export class SSEWriter {
   /** Which confirm cards the client on this stream renders (see `confirmActions`). */
   setConfirmActionTypes(types: Iterable<string>): void {
     this.confirmActionTypes = new Set(types);
+  }
+
+  /** Whether the client renders several confirm cards per answer (see `confirmActionList`). */
+  setConfirmActionList(renders: boolean): void {
+    this.confirmActionList = renders;
+  }
+
+  /** False when the client would replace an earlier card of this answer with this one. */
+  acceptsAnotherConfirmCard(): boolean {
+    return this.confirmActionList || this.confirmCardsSent === 0;
   }
 
   /** False when the client would drop this card type unseen. */
@@ -572,6 +587,7 @@ export class SSEWriter {
         if (typeof t === 'string') this.textListener('completion', t);
       }
     }
+    if (event === 'confirm_action') this.confirmCardsSent += 1;
     if (this.ended) return;
     const frame = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
     // Recorded before the writable guard, like the text tap: a client that
