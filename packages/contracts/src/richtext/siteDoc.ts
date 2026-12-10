@@ -628,6 +628,7 @@ export {
   SITE_OPS_INVALID_CODE,
   siteOpsBodySchema,
 } from '../schemas/siteOps.js';
+export { siteMarkdownToRichText, siteRichTextToMarkdown } from './siteMarkdown.js';
 
 /** FNV-1a over the JSON form: 8 hex characters, enough to tell a read from a later state. */
 function revOf(value: unknown): string {
