@@ -89,6 +89,28 @@ const SAMPLES: { [K in SampleBlockType]: SiteBlockOf<K> } = {
       { id: 'beispiel-3', title: 'Kühle Plätze', text: 'Bäume und Trinkbrunnen in jedem Viertel.' },
     ],
   },
+  milestones: {
+    id: 'beispiel',
+    type: 'milestones',
+    title: 'Was ich erreicht habe',
+    items: [
+      {
+        id: 'beispiel-1',
+        title: '2021: Tempo 30 vor allen Schulen',
+        text: 'Jedes Kind kommt sicherer zur Schule.',
+      },
+      {
+        id: 'beispiel-2',
+        title: '2022: Solardach auf dem Rathaus',
+        text: 'Strom für 40 Haushalte, jedes Jahr.',
+      },
+      {
+        id: 'beispiel-3',
+        title: '2024: Neuer Bus am Abend',
+        text: 'Bis Mitternacht im Halbstundentakt.',
+      },
+    ],
+  },
   faq: {
     id: 'beispiel',
     type: 'faq',

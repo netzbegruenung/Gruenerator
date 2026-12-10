@@ -171,6 +171,18 @@ describe('field bindings', () => {
     });
   });
 
+  it('binds the milestones: block title and both texts of a card', () => {
+    expect(textBinding('blocks.b1.title', 'milestones')).toMatchObject({
+      maxLength: SITE_SECTION_TITLE_MAX,
+    });
+    expect(textBinding('blocks.b1.items.i1.title', 'milestones')).toMatchObject({
+      maxLength: SITE_SECTION_TITLE_MAX,
+    });
+    expect(textBinding('blocks.b1.items.i1.text', 'milestones')).toMatchObject({
+      maxLength: SITE_CARD_TEXT_MAX,
+    });
+  });
+
   it('binds the faq: block title, the question inline and the answer as rich text', () => {
     expect(textBinding('blocks.b1.title', 'faq')).toMatchObject({
       maxLength: SITE_SECTION_TITLE_MAX,

@@ -70,6 +70,18 @@ const CASES: { block: SiteBlock; broken: Record<string, unknown> }[] = [
   },
   {
     block: {
+      id: 'ms',
+      type: 'milestones',
+      title: 'Was ich erreicht habe',
+      items: [
+        { id: 'm1', title: '2021: Tempo 30 vor allen Schulen', text: 'Sicherer Schulweg.' },
+        { id: 'm2', title: '2022: Solardach auf dem Rathaus', text: 'Strom für 40 Haushalte.' },
+      ],
+    },
+    broken: { title: long(120) },
+  },
+  {
+    block: {
       id: 'fq',
       type: 'faq',
       title: 'Fragen und Antworten',

@@ -3,10 +3,11 @@ import { type IconType } from 'react-icons';
 import {
   FiAlignLeft,
   FiAtSign,
+  FiAward,
   FiCheckSquare,
-  FiHelpCircle,
   FiFlag,
   FiGrid,
+  FiHelpCircle,
   FiImage,
   FiInstagram,
   FiMail,
@@ -38,6 +39,11 @@ export const SITE_BLOCK_UI: Record<
     label: 'Kernpunkte',
     description: 'Drei bis fünf Aussagen auf einen Blick',
     icon: FiCheckSquare,
+  },
+  milestones: {
+    label: 'Erfolge',
+    description: 'Eine nummerierte Liste mit Erklärung',
+    icon: FiAward,
   },
   faq: {
     label: 'Fragen und Antworten',
