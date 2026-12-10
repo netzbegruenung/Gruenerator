@@ -55,6 +55,7 @@ import {
   HANDLE_MESSAGES,
   listSitesFor,
   publishSiteFor,
+  publicSiteOrigin,
 } from '../../services/sites/siteService.js';
 import { trashUserSite } from '../../services/sites/userSiteTrash.js';
 import { isRowId, isUniqueViolation } from '../../services/trash/ownedRowTrash.js';
@@ -89,9 +90,7 @@ const NOT_PERSONAL = {
   },
 };
 
-function publicOrigin(): string | null {
-  return env.SITES_HOST ? siteOrigin(env.SITES_HOST, getServerConfig().port) : null;
-}
+const publicOrigin = publicSiteOrigin;
 
 const ALLOWED_UPDATE_FIELDS = [
   'site_title',
