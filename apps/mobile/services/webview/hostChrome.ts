@@ -28,6 +28,11 @@ export const SELF_CHROMED_PATH_PREFIXES: readonly string[] = [
   // `SharepicVorlageInstantiatePage` — shows the canvas editor's skeleton while
   // it copies the Vorlage, then replaces itself with `/studio/canvas/:id`.
   '/studio/vorlage/',
+  // `NewSharepicPage` — the Studio's format strip: the canvas editor's skeleton
+  // while it mints a design, then `/studio/canvas/:id`.
+  '/studio/sharepic/neu',
+  // `PrintVorlageInstantiatePage` — the same for a print Vorlage.
+  '/studio/druck/',
 ];
 
 function selfChromedPrefix(path: string): string | null {
@@ -77,6 +82,8 @@ const SURFACES: Record<string, { shape: EmbeddedSurfaceShape; title: string }> =
   '/office/': { shape: 'office', title: 'Dokument' },
   '/studio/canvas/': { shape: 'canvas', title: 'Sharepic' },
   '/studio/vorlage/': { shape: 'canvas', title: 'Sharepic' },
+  '/studio/sharepic/neu': { shape: 'canvas', title: 'Design' },
+  '/studio/druck/': { shape: 'canvas', title: 'Vorlage' },
 };
 
 /**

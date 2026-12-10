@@ -28,7 +28,14 @@ export const NUUDEL_MCP_DELETE_TOOL = 'nuudel_umfrage_loeschen';
 
 const ADMIN_LINK_HIDDEN = '[nicht über MCP, nuudel schickt ihn der Person per Mail]';
 
-/** Entfernt `admin_link` auf jeder Ebene und den Linkwert aus jedem Text (`note`). */
+/**
+ * Ein Admin-Link in jedem Text, auch ohne `admin_link`-Schlüssel daneben: der
+ * Fehlertext von Bearbeiten/Löschen nennt `poll.adminUrl` direkt (`formStepText`).
+ * Form wie in `services/nuudel/client.ts`: `/<24 Zeichen>/admin`, CSV per `admin=`.
+ */
+const ADMIN_LINK_PATTERN = /\S*\/[A-Za-z0-9]{24}\/admin\S*|\S*[?&]admin=[A-Za-z0-9]{24}\S*/g;
+
+/** Entfernt `admin_link` auf jeder Ebene und jeden Admin-Link aus jedem Text (`note`, `error`). */
 export function stripAdminLinks(value: unknown): unknown {
   const secrets = new Set<string>();
   const collect = (v: unknown): void => {
@@ -44,7 +51,7 @@ export function stripAdminLinks(value: unknown): unknown {
     if (typeof v === 'string') {
       let out = v;
       for (const secret of secrets) out = out.split(secret).join(ADMIN_LINK_HIDDEN);
-      return out;
+      return out.replace(ADMIN_LINK_PATTERN, ADMIN_LINK_HIDDEN);
     }
     if (Array.isArray(v)) return v.map(clean);
     if (!v || typeof v !== 'object') return v;

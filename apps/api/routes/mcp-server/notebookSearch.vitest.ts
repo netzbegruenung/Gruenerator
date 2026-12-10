@@ -38,7 +38,7 @@ vi.mock('../chat/services/intentExecutionService.js', () => ({
   runDocGeneration: vi.fn(),
 }));
 
-const { McpServer } = await import('@modelcontextprotocol/sdk/server/mcp.js');
+const { McpServer } = await import('@modelcontextprotocol/server');
 const { buildAuthenticatedMcpServer } = await import('./serverFactory.js');
 
 type Handler = (args: Record<string, unknown>) => Promise<{

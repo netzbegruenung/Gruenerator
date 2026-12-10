@@ -20,7 +20,7 @@ import { localizePlaceholders } from '../../services/localization/index.js';
 import { resolveSystemRole } from '../chat/agents/agentLoader.js';
 
 import type { PromptMessage } from './methodPrompts.js';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 
 /**
  * Die Systemprompts nennen interne Werkzeugnamen. Ein MCP-Client sieht andere —
