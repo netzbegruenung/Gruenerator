@@ -55,7 +55,15 @@ import { env } from '../../config/env.js';
 const SCHEME = 't1';
 
 /** F0: a kind is a URL path segment in cached list responses and client caches. */
-export const THUMBNAIL_KINDS = ['media', 'reel', 'canvas', 'template', 'template-page'] as const;
+export const THUMBNAIL_KINDS = [
+  'media',
+  'reel',
+  'canvas',
+  'template',
+  'template-page',
+  // A stock or Vorlage photo for the MCP sharepic widget, which loads it without a session.
+  'sharepic-photo',
+] as const;
 export type ThumbnailKind = (typeof THUMBNAIL_KINDS)[number];
 
 export function isThumbnailKind(value: string): value is ThumbnailKind {

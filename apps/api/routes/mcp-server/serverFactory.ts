@@ -4,7 +4,7 @@
  * the model never sees an action it cannot take.
  */
 import { buildSourceRef } from '@gruenerator/shared/utils';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 
 import {
@@ -87,11 +87,12 @@ import {
   postMcp,
   projectFeedShape,
 } from './projectFeedMcp.js';
+import { registerSharepicApp } from './sharepicApp.js';
 
 import type { UserLocale } from '../../agents/langgraph/ChatGraph/types.js';
 import type { QAResponse } from '../../services/notebook/types.js';
 import type { McpAuthContext } from './mcpAuth.js';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { Request } from 'express';
 
 const log = createLogger('McpServerFactory');
@@ -153,6 +154,7 @@ Regeln:
 - Ein ref benennt eine Sache über Aufrufe hinweg: zitiere darüber (nicht über rank, der nur innerhalb einer Antwort gilt), führe zwei Treffer mit gleichem ref als eine Quelle, nummeriere deine Quellenliste selbst — und gib ihn dort zurück, wo ein Tool ihn erwartet. IDs und refs stammen immer aus einem vorherigen list-/search-Aufruf, niemals raten.
 - Destruktive oder nach außen sichtbare Aktionen (löschen, teilen) verlangen das zweistufige Protokoll: erster Aufruf ohne confirm liefert eine Rückfrage; erst nach Zustimmung der Person mit confirm=true erneut aufrufen.
 - create_document/create_board erzeugen echte Inhalte im Konto — Ergebnis-Link nennen.
+- create_sharepic entwirft ein Sharepic; gezeichnet, geprüft und gespeichert wird es im Widget, das der Client anzeigt.
 - Antworten auf Deutsch, Quellen-URLs nennen.`;
 
 /** The SDK's own result type — it carries an index signature that a hand-rolled
@@ -772,6 +774,7 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
 
   // ── content:write: generation fat tools ───────────────────────────────────
   if (contentWrite) {
+    registerSharepicApp(server, { userId, userLocale });
     server.registerTool(
       'create_document',
       {
