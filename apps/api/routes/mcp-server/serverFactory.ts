@@ -72,6 +72,12 @@ import {
   buildRecherchePrompt,
 } from './methodPrompts.js';
 import { registerNuudelTools } from './nuudelTools.js';
+import {
+  prepareProjectCreate,
+  projectContextInputShape,
+  registerProjectContextTool,
+  shareCreatedIntoProject,
+} from './projectContextTools.js';
 
 import type { UserLocale } from '../../agents/langgraph/ChatGraph/types.js';
 import type { QAResponse } from '../../services/notebook/types.js';
@@ -766,19 +772,44 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
         inputSchema: {
           kind: z.enum(['document', 'sheet', 'presentation']),
           prompt: z.string().min(1).describe('Konkreter Auftrag: Thema plus gewünschte Inhalte'),
+          ...(has('groups:read') ? projectContextInputShape : {}),
         },
         annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
       },
-      guarded('create_document', async ({ kind, prompt }) => {
-        const created = await runDocGeneration({
+      guarded(
+        'create_document',
+        async ({
           kind,
-          userContent: prompt,
-          req,
-          userId,
-        });
-        if (!created) return text('Erstellung fehlgeschlagen.', true);
-        return text(`${created.title} wurde erstellt: ${absolutizeUrl(created.url)}`);
-      })
+          prompt,
+          groupId,
+          groupName,
+        }: {
+          kind: 'document' | 'sheet' | 'presentation';
+          prompt: string;
+          groupId?: string;
+          groupName?: string;
+        }) => {
+          const target = has('groups:read')
+            ? await prepareProjectCreate(userId, groupId, groupName)
+            : null;
+          if (target && 'error' in target) return text(target.error, true);
+          const created = await runDocGeneration({
+            kind,
+            userContent: prompt,
+            req,
+            userId,
+          });
+          if (!created) return text('Erstellung fehlgeschlagen.', true);
+          const link = absolutizeUrl(created.url);
+          if (!target) return text(`${created.title} wurde erstellt: ${link}`);
+          const shared = await shareCreatedIntoProject(userId, target.group.id, created.documentId);
+          return text(
+            shared
+              ? `${created.title} wurde im Projekt „${target.group.name}" erstellt: ${link}`
+              : `${created.title} wurde erstellt, konnte aber nicht ins Projekt gelegt werden und bleibt privat: ${link}`
+          );
+        }
+      )
     );
 
     server.registerTool(
@@ -789,20 +820,41 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
           'Erstellt ein neues Kanban-Board (Aufgabenboard) im Grünerator-Konto der Person. Übergib in "prompt" einen konkreten Auftrag (Thema, Aufgaben, Spalten).',
         inputSchema: {
           prompt: z.string().min(1).describe('Konkreter Auftrag: Thema plus Aufgaben/Spalten'),
+          ...(has('groups:read') ? projectContextInputShape : {}),
         },
         annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
       },
-      guarded('create_board', async ({ prompt }) => {
-        const created = await runBoardGeneration({
-          userContent: prompt,
-          req,
-          userId,
-        });
-        if (!created) return text('Board-Erstellung fehlgeschlagen.', true);
-        return text(
-          `Board „${created.title}" wurde erstellt: ${absolutizeUrl(`/boards/${created.boardId}`)}`
-        );
-      })
+      guarded(
+        'create_board',
+        async ({
+          prompt,
+          groupId,
+          groupName,
+        }: {
+          prompt: string;
+          groupId?: string;
+          groupName?: string;
+        }) => {
+          const target = has('groups:read')
+            ? await prepareProjectCreate(userId, groupId, groupName)
+            : null;
+          if (target && 'error' in target) return text(target.error, true);
+          const created = await runBoardGeneration({
+            userContent: prompt,
+            req,
+            userId,
+          });
+          if (!created) return text('Board-Erstellung fehlgeschlagen.', true);
+          const link = absolutizeUrl(`/boards/${created.boardId}`);
+          if (!target) return text(`Board „${created.title}" wurde erstellt: ${link}`);
+          const shared = await shareCreatedIntoProject(userId, target.group.id, created.boardId);
+          return text(
+            shared
+              ? `Board „${created.title}" wurde im Projekt „${target.group.name}" erstellt: ${link}`
+              : `Board „${created.title}" wurde erstellt, konnte aber nicht ins Projekt gelegt werden und bleibt privat: ${link}`
+          );
+        }
+      )
     );
   }
 
@@ -853,6 +905,7 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
   }
 
   if (contentRead) registerNuudelTools(server, { userId, userLocale });
+  if (has('groups:read')) registerProjectContextTool(server, userId);
 
   // ── Landesverbände (eigene Achse, kein OAuth-Scope) ───────────────────────
   if (apiKey && hasLandesverbandAccess(apiKey.landesverbaende)) {
