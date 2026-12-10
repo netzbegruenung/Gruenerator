@@ -11,6 +11,7 @@ import {
   FiGlobe,
   FiGrid,
   FiInbox,
+  FiKey,
   FiLayers,
   FiLink,
   FiLifeBuoy,
@@ -199,6 +200,16 @@ export const ADMIN_SECTIONS = [
     description:
       'Welche Stände der Handy-App in den letzten 30 Tagen liefen: der Store-Build oder ein Update aus der Luft, mit der Zahl der angemeldeten Personen (geschätzt).',
     ...lazySection(() => import('./tabs/AppUpdatesTab')),
+  },
+  {
+    id: 'sherpa-id',
+    group: 'daten',
+    label: 'Sherpa-ID',
+    icon: FiKey,
+    title: 'Sherpa-ID',
+    description:
+      'Wie viele Personen aus dem Grünen Netz schon ihre Sherpa-ID mitgebracht haben. Sie wird bei jedem Login gesammelt und ist die Grundlage für die Umstellung des Logins.',
+    ...lazySection(() => import('./tabs/SherpaIdTab')),
   },
   {
     id: 'content-sync',

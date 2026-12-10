@@ -24,6 +24,8 @@ export const profiles = pgTable(
     profile_image: integer('profile_image').notNull().default(1),
     avatar_robot_id: integer('avatar_robot_id').notNull().default(1),
     keycloak_id: text('keycloak_id'),
+    // Sherpa-ID aus dem Grünen Netz (Claim `uidnumber`), siehe config/sherpaIdSync.ts.
+    sherpa_id: text('sherpa_id'),
     username: text('username'),
     last_login: timestamp('last_login', { withTimezone: true }),
     email: text('email'),
