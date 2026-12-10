@@ -20,6 +20,7 @@ import {
 } from '../../../../agents/langgraph/ChatGraph/nodes/searchNode.js';
 import { COLLECTION_MAP } from '../../../../config/collectionMap.js';
 import { loadPriorityLookup } from '../../../../services/notebook/resolvePriorities.js';
+import { createLogger } from '../../../../utils/logger.js';
 import { attachedPageUrls } from '../../agents/namedPages.js';
 import { wholeDocumentSkipsRetrieval } from '../wholeDocument.js';
 
@@ -31,6 +32,8 @@ import type {
   DocumentSourceKind,
   SearchResult,
 } from '../../../../agents/langgraph/ChatGraph/types.js';
+
+const log = createLogger('attachedDocuments');
 
 export const ATTACHED_DOCS_TOOL = 'dokumente_lesen';
 
@@ -245,6 +248,10 @@ export async function retrieveAttachedDocuments(
         userId: state.agentConfig.userId ?? undefined,
         documentIds: notebookDocIds,
         documentNotebookIds: state.documentNotebookIds,
+      }).catch((err: unknown) => {
+        // Ein Ausfall hier kostet die Notebook-Passagen, nicht die übrigen Quellen.
+        log.warn(`[Agentic] Suche im eigenen Notebook fehlgeschlagen: ${String(err)}`);
+        return [];
       }))
     );
   }
