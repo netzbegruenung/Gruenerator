@@ -51,6 +51,7 @@ const pgQuery = vi.hoisted(() => vi.fn());
 const loadYjsDoc = vi.hoisted(() => vi.fn());
 const detectFields = vi.hoisted(() => vi.fn());
 const renderEditedPdf = vi.hoisted(() => vi.fn());
+const authorizeDocumentScope = vi.hoisted(() => vi.fn());
 
 vi.mock('../../database/services/PostgresService/PostgresService.js', () => ({
   getPostgresInstance: () => ({ query: pgQuery }),
@@ -59,6 +60,7 @@ vi.mock('../../services/pdfEditor/pdfDocumentRepository.js', () => repo);
 vi.mock('../../services/pdfEditor/pdfStorage.js', () => storage);
 vi.mock('../../services/docs/liveYjsDoc.js', () => ({ loadLiveYjsDoc: loadYjsDoc }));
 vi.mock('../../services/pdfEditor/fieldDetection.js', () => ({ detectFields }));
+vi.mock('../chat/services/documentScopeAccess.js', () => ({ authorizeDocumentScope }));
 vi.mock('../../services/pdfEditor/renderEditedPdf.js', () => ({
   renderEditedPdf,
   MAX_REDACTED_PAGES: 200,
@@ -174,6 +176,69 @@ describe('from-chat-attachment', () => {
     pgQuery.mockResolvedValue([{ file_data: Buffer.from('hallo').toString('base64') }]);
     const res = await send({ threadId: THREAD, name: 'x.pdf' });
     expect(res.status).toBe(422);
+  });
+});
+
+describe('from-document', () => {
+  const UPLOAD = '55555555-5555-4555-8555-555555555555';
+  const originals = mkdtempSync(join(tmpdir(), 'pdf-editor-originals-'));
+  const send = (body: unknown, user: string | null = 'member') =>
+    call('/from-document', user, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  beforeAll(() => {
+    process.env.DOCUMENT_ORIGINALS_DIR = originals;
+  });
+  afterAll(() => {
+    delete process.env.DOCUMENT_ORIGINALS_DIR;
+  });
+  beforeEach(() => {
+    authorizeDocumentScope.mockImplementation(async (userId: string, ids: string[]) => ({
+      documentIds: userId === 'member' ? ids : [],
+      documentNotebookIds: {},
+    }));
+  });
+
+  it('copies a readable upload into a new PDF owned by the reader', async () => {
+    writeFileSync(join(originals, 'upload.pdf'), await makePdf());
+    pgQuery.mockResolvedValue([{ filename: 'Antrag Kita.pdf', file_path: 'upload.pdf' }]);
+    repo.createPdfDocument.mockResolvedValue({ id: DOC_ID });
+
+    const res = await send({ documentId: UPLOAD });
+
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ id: DOC_ID });
+    expect(authorizeDocumentScope).toHaveBeenCalledWith('member', [UPLOAD]);
+    const input = repo.createPdfDocument.mock.calls[0][0];
+    expect(input.userId).toBe('member');
+    expect(input.title).toBe('Antrag Kita');
+    expect(pgQuery.mock.calls[0][0]).toContain('deleted_at IS NULL');
+  });
+
+  it('answers 404 without reading anything when the user may not read the upload', async () => {
+    const res = await send({ documentId: UPLOAD }, 'stranger');
+    expect(res.status).toBe(404);
+    expect(pgQuery).not.toHaveBeenCalled();
+    expect(repo.createPdfDocument).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 when no PDF original is kept (old upload, non-pdf, missing file)', async () => {
+    for (const row of [
+      { filename: 'Antrag.pdf', file_path: null },
+      { filename: 'Tabelle.xlsx', file_path: 'upload.pdf' },
+      { filename: 'Antrag.pdf', file_path: 'missing.pdf' },
+    ]) {
+      pgQuery.mockResolvedValueOnce([row]);
+      expect((await send({ documentId: UPLOAD })).status).toBe(404);
+    }
+    expect(repo.createPdfDocument).not.toHaveBeenCalled();
+  });
+
+  it('answers 422 for a malformed body', async () => {
+    expect((await send({ documentId: 'nope' })).status).toBe(422);
   });
 });
 
