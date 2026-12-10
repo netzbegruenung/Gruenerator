@@ -118,23 +118,37 @@ describe('proactive decision', () => {
       validateDecision({ post: false, message: '', reason: 'Nichts Neues', refs: [] }, known)
     ).toEqual({
       ok: true,
-      value: { post: false, message: '', reason: 'Nichts Neues', refs: [] },
+      value: { post: false, message: '', reason: 'Nichts Neues', refs: [], sharepic: '' },
+    });
+  });
+
+  it('wants a sharepic brief with every message', () => {
+    const base = { post: true, message: 'Hi', reason: 'r', refs: ['N1'] };
+    expect(validateDecision(base, known).ok).toBe(false);
+    expect(validateDecision({ ...base, sharepic: '  ' }, known).ok).toBe(false);
+    expect(validateDecision({ ...base, sharepic: 'Klimageld jetzt' }, known)).toMatchObject({
+      ok: true,
+      value: { sharepic: 'Klimageld jetzt' },
     });
   });
 
   it('rejects unknown references, links and a post without a reference', () => {
     expect(
-      validateDecision({ post: true, message: 'Hi', reason: 'r', refs: ['N9'] }, known).ok
-    ).toBe(false);
-    expect(
       validateDecision(
-        { post: true, message: 'Schau https://x.y', reason: 'r', refs: ['N1'] },
+        { post: true, message: 'Hi', reason: 'r', refs: ['N9'], sharepic: 's' },
         known
       ).ok
     ).toBe(false);
-    expect(validateDecision({ post: true, message: 'Hi', reason: 'r', refs: [] }, known).ok).toBe(
-      false
-    );
+    expect(
+      validateDecision(
+        { post: true, message: 'Schau https://x.y', reason: 'r', refs: ['N1'], sharepic: 's' },
+        known
+      ).ok
+    ).toBe(false);
+    expect(
+      validateDecision({ post: true, message: 'Hi', reason: 'r', refs: [], sharepic: 's' }, known)
+        .ok
+    ).toBe(false);
   });
 
   it('appends account, date and link from the payload, never from the model', () => {
@@ -143,10 +157,48 @@ describe('proactive decision', () => {
       message: 'Vor genau einem Jahr hat @die_gruenen zum Klimageld gepostet — poste doch auch!',
       reason: 'Jahrestag',
       refs: ['J1'],
+      sharepic: 'Klimageld jetzt',
     };
     const text = composeMessage(decision, new Map([['J1', post()]]));
-    expect(text).toContain('[@die_gruenen, 8. Dezember 2025](https://www.instagram.com/p/abc/)');
+    expect(text).toContain(
+      '[@die_gruenen auf Instagram, 8. Dezember 2025](https://www.instagram.com/p/abc/): „Heute vor einem Jahr: Klimageld jetzt!“'
+    );
     expect(text.startsWith(decision.message)).toBe(true);
+  });
+
+  it('tells two posts of one account apart by their opening words', () => {
+    const decision: Decision = {
+      post: true,
+      message: 'Dein LV ist heute laut.',
+      reason: 'Welle',
+      refs: ['N1', 'N2'],
+      sharepic: 's',
+    };
+    const long = 'Wir bringen heute den Antrag auf Prüfung eines AfD-Verbots ein. '.repeat(3);
+    const text = composeMessage(
+      decision,
+      new Map([
+        ['N1', post({ text: long })],
+        ['N2', post({ platform: 'facebook', text: 'Live aus dem Landtag' })],
+      ])
+    );
+    const [first, second] = text.split('\n').filter((l) => l.startsWith('- '));
+    expect(first).toMatch(/auf Instagram.*: „Wir bringen heute .*…“$/);
+    expect(first!.length).toBeLessThan(220);
+    expect(second).toContain('auf Facebook');
+    expect(second).toContain('„Live aus dem Landtag“');
+  });
+
+  it('puts the failure note between message and sources when the sharepic failed', () => {
+    const decision: Decision = {
+      post: true,
+      message: 'Hi',
+      reason: 'r',
+      refs: ['J1'],
+      sharepic: 's',
+    };
+    const parts = composeMessage(decision, new Map([['J1', post()]]), 'Kein Bild.').split('\n\n');
+    expect(parts.slice(0, 2)).toEqual(['Hi', 'Kein Bild.']);
   });
 
   it('tags new posts and anniversary posts separately in the prompt', () => {

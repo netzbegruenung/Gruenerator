@@ -48,6 +48,7 @@ import { createNotification } from '../notifications/NotificationService.js';
 import { getInternalFriendPrompt } from '../skills/internalPrompts.js';
 
 import { setFriendProactive } from './friendPrefs.js';
+import { draftFriendSharepic, SHAREPIC_FAILED_NOTE, sharepicToolCall } from './friendSharepic.js';
 import { FRIEND_PROACTIVE_INTENT, findFriendThread } from './friendThread.js';
 import { FRIENDS_LANE, FRIENDS_MODEL } from './model.js';
 import { anniversaryWindow, readSocialPosts, type SocialPost } from './socialPosts.js';
@@ -67,6 +68,9 @@ const THREAD_MESSAGE_MAX = 600;
 const MESSAGE_MAX = 900;
 const REASON_MAX = 240;
 const MAX_REFS = 3;
+const SHAREPIC_BRIEF_MAX = 600;
+/** So viel vom Post steht in der Belegzeile unter der Nachricht. */
+const REF_EXCERPT_MAX = 90;
 const TIMEOUT_MS = 30_000;
 /** Ab so vielen Fehlschlägen an einem Tag schaltet sich der Friend ab. */
 export const MAX_ATTEMPTS = 5;
@@ -107,6 +111,8 @@ export interface Decision {
   message: string;
   reason: string;
   refs: string[];
+  /** Auftrag für das Sharepic, das der Nachricht beiliegt; leer bei `post: false`. */
+  sharepic: string;
 }
 
 export interface Inputs {
@@ -390,8 +396,13 @@ const TOOL_SCHEMA = {
       items: { type: 'string' },
       description: 'Kennungen der Posts, auf die sich die Nachricht stützt, z. B. "J2", "N5"',
     },
+    sharepic: {
+      type: 'string',
+      description:
+        'Auftrag für das Sharepic, das der Nachricht beiliegt: Anlass und Kernaussage in ein, zwei Sätzen, nur mit Fakten aus den Posts (leer bei post=false)',
+    },
   },
-  required: ['post', 'message', 'reason', 'refs'],
+  required: ['post', 'message', 'reason', 'refs', 'sharepic'],
 };
 
 export function validateDecision(
@@ -412,7 +423,9 @@ export function validateDecision(
       error: `Unbekannte Kennung(en): ${unknown.join(', ')}. Nimm nur vorgelegte.`,
     };
   }
-  if (!o.post) return { ok: true, value: { post: false, message: '', reason, refs: [] } };
+  if (!o.post) {
+    return { ok: true, value: { post: false, message: '', reason, refs: [], sharepic: '' } };
+  }
   const message = typeof o.message === 'string' ? o.message.trim() : '';
   if (!message) return { ok: false, error: 'Bei post=true braucht es eine Nachricht.' };
   if (message.length > MESSAGE_MAX) {
@@ -427,11 +440,42 @@ export function validateDecision(
       error: 'Keine Links in die Nachricht schreiben — die Links hängt das System an.',
     };
   }
-  return { ok: true, value: { post: true, message, reason, refs: refs.slice(0, MAX_REFS) } };
+  const sharepic = typeof o.sharepic === 'string' ? o.sharepic.trim() : '';
+  if (!sharepic) return { ok: false, error: 'Bei post=true braucht es einen Sharepic-Auftrag.' };
+  return {
+    ok: true,
+    value: {
+      post: true,
+      message,
+      reason,
+      refs: refs.slice(0, MAX_REFS),
+      sharepic: sharepic.slice(0, SHAREPIC_BRIEF_MAX),
+    },
+  };
 }
 
-/** Die Nachricht plus die Belege als Liste — Konto, Datum und Link aus der Nutzlast. */
-export function composeMessage(decision: Decision, byTag: ReadonlyMap<string, SocialPost>): string {
+const PLATFORM_LABEL: Record<SocialPost['platform'], string> = {
+  instagram: 'Instagram',
+  facebook: 'Facebook',
+};
+
+/** Der Anfang des Posts für die Belegzeile — zwei Posts desselben Kontos sehen sonst gleich aus. */
+function excerpt(text: string): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  return clean.length > REF_EXCERPT_MAX
+    ? `${clean.slice(0, REF_EXCERPT_MAX - 1).trimEnd()}…`
+    : clean;
+}
+
+/**
+ * Die Nachricht plus die Belege als Liste — Konto, Plattform, Datum, Link und
+ * Anfang des Posts aus der Nutzlast. `note` steht zwischen Nachricht und Belegen.
+ */
+export function composeMessage(
+  decision: Decision,
+  byTag: ReadonlyMap<string, SocialPost>,
+  note: string | null = null
+): string {
   const lines = decision.refs
     .map((tag) => byTag.get(tag))
     .filter((p): p is SocialPost => p != null)
@@ -442,10 +486,12 @@ export function composeMessage(decision: Decision, byTag: ReadonlyMap<string, So
         year: 'numeric',
         timeZone: 'Europe/Berlin',
       });
-      const who = p.account ? `@${p.account}` : p.platform;
-      return `- [${who}, ${date}](${p.url})`;
+      const who = p.account ? `@${p.account}` : PLATFORM_LABEL[p.platform];
+      const where = p.account ? ` auf ${PLATFORM_LABEL[p.platform]}` : '';
+      const start = excerpt(p.text);
+      return `- [${who}${where}, ${date}](${p.url})${start ? `: „${start}“` : ''}`;
     });
-  return lines.length > 0 ? `${decision.message}\n\n${lines.join('\n')}` : decision.message;
+  return [decision.message, note, lines.join('\n')].filter(Boolean).join('\n\n');
 }
 
 // ── Lauf ────────────────────────────────────────────────────────────────────
@@ -505,7 +551,9 @@ export async function appendMessage(
   expectedLast: string | null,
   content: string,
   refs: string[],
-  ledger: { day: string; reason: string; seen: string[] }
+  ledger: { day: string; reason: string; seen: string[] },
+  /** Das beiliegende Sharepic als persistierter Werkzeugaufruf (`sharepicToolCall`). */
+  sharepicCall: ReturnType<typeof sharepicToolCall> | null = null
 ): Promise<string | null> {
   // Eigener Halter: ein laufender Turn der Person (anderer Halter) gewinnt, der
   // Lauf schreibt dann nicht dazwischen.
@@ -524,7 +572,16 @@ export async function appendMessage(
       const inserted = await client.query(
         `INSERT INTO chat_messages (thread_id, role, content, tool_results, user_id)
          VALUES ($1, 'assistant', $2, $3, NULL) RETURNING id`,
-        [threadId, content, JSON.stringify({ intent: FRIEND_PROACTIVE_INTENT, friendId, refs })]
+        [
+          threadId,
+          content,
+          JSON.stringify({
+            intent: FRIEND_PROACTIVE_INTENT,
+            friendId,
+            refs,
+            ...(sharepicCall && { toolCalls: [sharepicCall] }),
+          }),
+        ]
       );
       await client.query(
         `UPDATE chat_threads SET updated_at = NOW() WHERE id = $1 AND user_id = $2`,
@@ -643,7 +700,11 @@ export async function runFriendProactive(
       });
     }
 
-    const content = composeMessage(decision, byTag);
+    const variant = await runWithUsageContext(
+      { req: { user: { id: userId } }, feature: 'friends' },
+      () => draftFriendSharepic({ brief: decision.sharepic, locale: profile.locale, userId })
+    );
+    const content = composeMessage(decision, byTag, variant ? null : SHAREPIC_FAILED_NOTE);
     const messageId = await appendMessage(
       thread.threadId,
       userId,
@@ -651,7 +712,8 @@ export async function runFriendProactive(
       tail.lastMessageId,
       content,
       refUrls,
-      { day, reason: decision.reason, seen: shown }
+      { day, reason: decision.reason, seen: shown },
+      variant ? sharepicToolCall(variant, decision.sharepic) : null
     );
     if (!messageId) {
       // `seen` bleibt leer: die Posts hat die Person nie zu sehen bekommen.
