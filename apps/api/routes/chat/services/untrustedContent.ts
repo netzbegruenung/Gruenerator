@@ -40,6 +40,8 @@ export type UntrustedKind =
   | 'gedaechtnis_import'
   /** Kurzer Anriss früherer Antworten für die Gedächtnis-Durchsicht. */
   | 'antwort_anriss'
+  /** Was die Person selbst in frühere Chats getippt hat („Aus meinen Chats"). */
+  | 'eigene_chatnachrichten'
   | 'agenten_prompt';
 
 /**
