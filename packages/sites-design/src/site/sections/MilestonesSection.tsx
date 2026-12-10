@@ -10,6 +10,7 @@ import {
   type SectionContext,
   SectionHeading,
 } from '../layout.js';
+import { hasCardText } from '../../model/visibility.js';
 import { Placeholder } from '../Placeholder.js';
 
 /**
@@ -29,6 +30,7 @@ export function MilestonesSection({
   const titleField = blockField(block, 'title');
   const title = block.title.trim() || copy.milestonesDefault;
   const listField = `blocks.${block.id}`;
+  const items = ctx.edit ? block.items : block.items.filter(hasCardText);
 
   return (
     <Section ctx={ctx} place={place} className="site:py-section">
@@ -49,16 +51,17 @@ export function MilestonesSection({
                 : 'site:grid site:gap-x-12 site:gap-y-8 site:md:grid-cols-2'
             }
           >
-            {block.items.map((item, i) => {
+            {items.map((item, i) => {
               const headingId = innerId(place, `erfolg-${i + 1}-titel`);
               const itemTitleField = itemField(block, item.id, 'title');
               const itemTextField = itemField(block, item.id, 'text');
-              const itemTitle = item.title.trim() || `${copy.editCardTitle} ${i + 1}`;
+              const itemTitle = item.title.trim();
+              const showTitle = ctx.edit !== null || itemTitle !== '';
               return (
                 <li
                   key={item.id}
                   data-item-id={item.id}
-                  aria-labelledby={headingId}
+                  aria-labelledby={showTitle ? headingId : undefined}
                   className={at ? '' : 'site:flex site:items-start site:gap-5'}
                 >
                   {!at && (
@@ -70,14 +73,16 @@ export function MilestonesSection({
                     </span>
                   )}
                   <div className="site:min-w-0">
-                    <h3
-                      id={headingId}
-                      data-field={itemTitleField}
-                      className="site:mb-2 site:text-h3 site:leading-[1.2] site:text-heading site:hyphens-manual site:break-words"
-                    >
-                      {at && <span aria-hidden="true">{`${i + 1}. `}</span>}
-                      {editableText(ctx, itemTitleField, copy.editCardTitle, itemTitle)}
-                    </h3>
+                    {showTitle && (
+                      <h3
+                        id={headingId}
+                        data-field={itemTitleField}
+                        className="site:mb-2 site:text-h3 site:leading-[1.2] site:text-heading site:hyphens-manual site:break-words"
+                      >
+                        {at && <span aria-hidden="true">{`${i + 1}. `}</span>}
+                        {editableText(ctx, itemTitleField, copy.editCardTitle, itemTitle)}
+                      </h3>
+                    )}
                     {(item.text.trim() || ctx.edit) && (
                       <p data-field={itemTextField}>
                         {editableText(ctx, itemTextField, copy.editCardText, item.text.trim())}
