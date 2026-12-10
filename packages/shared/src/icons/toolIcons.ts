@@ -43,6 +43,8 @@ export const TOOL_ICON_KEYS = {
   projekte: 'userGroup',
   scanner: 'scan',
   vorlagen: 'paintBrush',
+  // Web's Studio tile wears the Sharepic glyph (`workplaceToolsConfig`, id `canvas`).
+  studio: 'imageSquare',
   'ki-bildgenerierung': 'magic',
   sharepic: 'imageSquare',
   reel: 'videoCamera',

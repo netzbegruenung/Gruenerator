@@ -1,3 +1,4 @@
+import { designLabel } from '@gruenerator/shared/studio';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,7 +12,6 @@ import { memo, type JSX } from 'react';
 
 import { galleryCard, overlayAction, overlayRow } from '../../../components/common/Gallery/parts';
 import { resolveApiAssetUrl, shareThumbnailPreviewUrl } from '../../../utils/platform';
-import { designLabel } from '../designLabel';
 import { formatMediaDate } from '../mediaFormat';
 
 import type { MediathekEntry } from '../hooks/useMediathek';

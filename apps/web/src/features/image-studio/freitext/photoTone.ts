@@ -68,6 +68,9 @@ export const loadImage = (src: string) =>
     const image = new Image();
     image.onload = () => resolve(image);
     image.onerror = reject;
+    // The tone is read back with getImageData: without CORS a photo from another
+    // origin (the MCP widget's signed URLs) taints the canvas and measures nothing.
+    image.crossOrigin = 'anonymous';
     image.src = src;
   });
 
