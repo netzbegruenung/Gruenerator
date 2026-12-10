@@ -10,6 +10,7 @@
         "src/index.tsx",
         "src/config/routes.ts",
         "src/services/*.worker.ts",
+        "src/mcp-widget/sharepicWidget.ts",
         "vite.config.ts",
         "vitest.config.ts",
         "vitest.setup.ts",

@@ -206,18 +206,6 @@ const KNOWN_VIOLATIONS: Record<string, string[]> = {
   // Auch die Office-Editoren (`Barrierefreiheit: Office-Editoren`) stehen ohne
   // Eintrag: Univers Rollen und Namen repariert `univerA11y.ts`, die
   // Zielgrößen `SheetsEditor.css` (#6270).
-
-  // #6424: `text-grey-400` (#767676) trägt 4,5:1 nur auf Weiß; auf getönten
-  // Flächen (#f9f9f9, #e9f2e6, #efefef, #f0f8f4) fällt es auf 3,95–4,31.
-  // Token oder Verwendung zu ändern ist eine Gestaltungsfrage, siehe Issue.
-  '/': ['color-contrast'],
-  '/startseite': ['color-contrast'],
-  '/studio/profilbild': ['color-contrast'],
-  '/studio/sticker/neu': ['color-contrast'],
-  '/boards/public/11111111-1111-4111-8111-111111111111': ['color-contrast'],
-  '/documents/ffffffff-ffff-4fff-8fff-fffffffffff1': ['color-contrast'],
-  // #6425: Weiß auf der Kampagnenfarbe #0ba1dd (2,93:1) am Knopf „#tracks“.
-  '/testsommer': ['color-contrast'],
 };
 
 /**
@@ -228,16 +216,9 @@ const KNOWN_VIOLATIONS: Record<string, string[]> = {
  *
  * Leer = der Dunkelmodus trägt so weit wie der helle. Der Baseline-Lauf vom
  * 13.08.2026 fand über die damaligen Routen keinen Dunkelmodus-Verstoß; die
- * Einträge kamen mit der Messung jeder Route (12/2026).
+ * vier Einträge aus der Messung jeder Route (12/2026) behob #6426 am Token.
  */
-const KNOWN_VIOLATIONS_DARK: Record<string, string[]> = {
-  // #6426: die gedämpften Textfarben (#999999, #909090) tragen 4,5:1 auf dem
-  // dunklen Seitengrund, nicht auf `dark:bg-grey-800` (#3a3a3a) bzw. #2a2a2a.
-  '/agents/pruef-agent/edit': ['color-contrast'],
-  '/reisekosten/pruef-reise-abc123': ['color-contrast'],
-  '/join-group/pruef-join': ['color-contrast'],
-  '/gruen-o-mat': ['color-contrast'],
-};
+const KNOWN_VIOLATIONS_DARK: Record<string, string[]> = {};
 
 function bekannteAusnahmen(theme: Theme, route: string): string[] {
   const basis = KNOWN_VIOLATIONS[route] ?? [];
