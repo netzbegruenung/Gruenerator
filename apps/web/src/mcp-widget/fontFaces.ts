@@ -17,6 +17,9 @@ export interface FontFaceSource {
   style: string;
 }
 
+/** A face that takes longer is left out, like one that fails: the draw waits for the fonts. */
+const FONT_FETCH_TIMEOUT_MS = 10_000;
+
 const FACE_BLOCK = /@font-face\s*\{([^}]*)\}/g;
 
 function descriptor(block: string, name: string): string | null {
@@ -43,14 +46,17 @@ export function parseFontFaces(css: string): FontFaceSource[] {
 
 /**
  * Fetches every face (URLs resolve against the document base, the web origin)
- * and adds it to `document.fonts`. A face that fails is left out: the canvas
+ * and adds it to `document.fonts`. A face that fails or exceeds
+ * `FONT_FETCH_TIMEOUT_MS` is left out: the canvas
  * then falls back for that family, as it would on a slow line.
  */
 export async function loadFontFaces(css: string): Promise<void> {
   await Promise.all(
     parseFontFaces(css).map(async (face) => {
       try {
-        const res = await fetch(new URL(face.url, document.baseURI));
+        const res = await fetch(new URL(face.url, document.baseURI), {
+          signal: AbortSignal.timeout(FONT_FETCH_TIMEOUT_MS),
+        });
         if (!res.ok) throw new Error(`${res.status}`);
         const loaded = await new FontFace(face.family, await res.arrayBuffer(), {
           weight: face.weight,
