@@ -48,4 +48,15 @@ describe('support issue schemas', () => {
     );
     expect(adminSupportThreadSummarySchema.safeParse(summary).success).toBe(false);
   });
+
+  it('supportIssueDraftSchema accepts an empty title and body for no_issue', () => {
+    const result = supportIssueDraftSchema.safeParse({
+      kind: 'no_issue',
+      title: '',
+      body: '',
+      area: 'web',
+      reason: 'Usage question.',
+    });
+    expect(result.success).toBe(true);
+  });
 });

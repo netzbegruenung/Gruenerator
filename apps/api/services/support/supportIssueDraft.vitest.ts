@@ -92,4 +92,11 @@ describe('draftIssueFromThread', () => {
     aiObject.mockResolvedValue({ ok: false, error: 'no tool call' });
     await expect(draftIssueFromThread(thread)).rejects.toBeInstanceOf(SupportIssueDraftError);
   });
+
+  it('keeps the body within the create limit after the footer', async () => {
+    aiObject.mockResolvedValue({ ok: true, data: { ...draft, body: 'x'.repeat(20000) } });
+    const result = await draftIssueFromThread(thread);
+    expect(result.body.length).toBeLessThanOrEqual(20000);
+    expect(result.body).toContain('Reported via in-app support');
+  });
 });

@@ -25,7 +25,7 @@ import {
   type SupportThreadStatus,
   type SupportThreadSummary,
 } from '@gruenerator/contracts';
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, lt, or, sql } from 'drizzle-orm';
 
 import { profiles } from '../../database/schema/core.js';
 import {
@@ -575,10 +575,13 @@ export const toDataUrl = (att: { mime: string; data: Buffer }): string =>
 export type CreateIssueResult =
   { kind: 'created'; issue: SupportGithubIssue } | { kind: 'exists' } | { kind: 'not_found' };
 
+/** A reservation older than this was left behind by a crash and is free again. */
+const ISSUE_RESERVATION_STALE = sql`now() - interval '60 seconds'`;
+
 /**
  * Sends what the admin approved to GitHub. The thread is reserved first
- * (`github_issue_pending`), so a double click or two admins create one issue;
- * a GitHub failure releases it and rethrows.
+ * (`github_issue_pending_at`), so a double click or two admins create one
+ * issue; a GitHub failure releases it and rethrows.
  */
 export async function createIssueForThread(
   threadId: string,
@@ -590,12 +593,15 @@ export async function createIssueForThread(
   const db = getDrizzleInstance();
   const reserved = await db
     .update(supportThreads)
-    .set({ github_issue_pending: true })
+    .set({ github_issue_pending_at: sql`now()` })
     .where(
       and(
         eq(supportThreads.id, threadId),
         isNull(supportThreads.github_issue_number),
-        eq(supportThreads.github_issue_pending, false)
+        or(
+          isNull(supportThreads.github_issue_pending_at),
+          lt(supportThreads.github_issue_pending_at, ISSUE_RESERVATION_STALE)
+        )
       )
     )
     .returning({ id: supportThreads.id });
@@ -611,17 +617,25 @@ export async function createIssueForThread(
   } catch (error) {
     await db
       .update(supportThreads)
-      .set({ github_issue_pending: false })
-      .where(eq(supportThreads.id, threadId));
+      .set({ github_issue_pending_at: null })
+      .where(eq(supportThreads.id, threadId))
+      .catch((releaseError: unknown) =>
+        log.error('[support] releasing the issue reservation failed', { threadId, releaseError })
+      );
     throw error;
   }
-  await db
-    .update(supportThreads)
-    .set({
-      github_issue_pending: false,
-      github_issue_number: issue.number,
-      github_issue_url: issue.url,
-    })
-    .where(eq(supportThreads.id, threadId));
+  try {
+    await db
+      .update(supportThreads)
+      .set({
+        github_issue_pending_at: null,
+        github_issue_number: issue.number,
+        github_issue_url: issue.url,
+      })
+      .where(eq(supportThreads.id, threadId));
+  } catch (error) {
+    // The issue exists on GitHub; report it rather than inviting a second one.
+    log.error('[support] storing the created issue failed', { threadId, issue, error });
+  }
   return { kind: 'created', issue };
 }

@@ -112,14 +112,24 @@ export type SupportIssueArea = z.infer<typeof supportIssueAreaSchema>;
 export const supportIssueKindSchema = z.enum(['bug', 'feature', 'question', 'no_issue']);
 export type SupportIssueKind = z.infer<typeof supportIssueKindSchema>;
 
-export const supportIssueDraftSchema = z.object({
-  kind: supportIssueKindSchema,
-  title: z.string().min(1).max(200),
-  body: z.string().min(1).max(20000),
-  area: supportIssueAreaSchema,
-  /** Why no issue is needed; set when `kind` is `no_issue`. */
-  reason: z.string().nullable(),
-});
+export const supportIssueDraftSchema = z
+  .object({
+    kind: supportIssueKindSchema,
+    /** May be empty for `no_issue`; the admin fills it in before creating. */
+    title: z.string().max(200),
+    body: z.string().max(20000),
+    area: supportIssueAreaSchema,
+    /** Why no issue is needed; set when `kind` is `no_issue`. */
+    reason: z.string().nullable(),
+  })
+  .superRefine((draft, ctx) => {
+    if (draft.kind === 'no_issue') return;
+    for (const key of ['title', 'body'] as const) {
+      if (draft[key].trim() === '') {
+        ctx.addIssue({ code: 'custom', path: [key], message: `${key} is required` });
+      }
+    }
+  });
 export type SupportIssueDraft = z.infer<typeof supportIssueDraftSchema>;
 
 export const supportIssueCreateBodySchema = z.object({

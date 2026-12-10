@@ -5,7 +5,6 @@ import {
 } from '@gruenerator/contracts';
 import { type InferSelectModel } from 'drizzle-orm';
 import {
-  boolean,
   customType,
   index,
   integer,
@@ -37,7 +36,7 @@ export const supportThreads = pgTable(
     admin_last_read_at: timestamp('admin_last_read_at', { withTimezone: true }),
     github_issue_number: integer('github_issue_number'),
     github_issue_url: text('github_issue_url'),
-    github_issue_pending: boolean('github_issue_pending').notNull().default(false),
+    github_issue_pending_at: timestamp('github_issue_pending_at', { withTimezone: true }),
     created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

@@ -181,10 +181,25 @@ describe.skipIf(!url)('Support (supportService)', () => {
     const input = { kind: 'bug' as const, title: 'T', body: 'B', area: 'web' as const };
     await expect(createIssueForThread(thread.id, input)).rejects.toThrow('422');
     const { rows } = await pool.query(
-      'SELECT github_issue_pending, github_issue_number FROM support_threads WHERE id = $1',
+      'SELECT github_issue_pending_at, github_issue_number FROM support_threads WHERE id = $1',
       [thread.id]
     );
-    expect(rows[0]).toEqual({ github_issue_pending: false, github_issue_number: null });
+    expect(rows[0]).toEqual({ github_issue_pending_at: null, github_issue_number: null });
+    expect((await createIssueForThread(thread.id, input)).kind).toBe('created');
+  });
+
+  it('frees a reservation left behind by a crash after a minute', async () => {
+    const { thread } = await createThread(eva, { message: 'Hängt fest' });
+    const input = { kind: 'bug' as const, title: 'T', body: 'B', area: 'web' as const };
+    await pool.query(
+      "UPDATE support_threads SET github_issue_pending_at = now() - interval '5 seconds' WHERE id = $1",
+      [thread.id]
+    );
+    expect((await createIssueForThread(thread.id, input)).kind).toBe('exists');
+    await pool.query(
+      "UPDATE support_threads SET github_issue_pending_at = now() - interval '2 minutes' WHERE id = $1",
+      [thread.id]
+    );
     expect((await createIssueForThread(thread.id, input)).kind).toBe('created');
   });
 

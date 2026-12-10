@@ -40,6 +40,17 @@ describe('scrubIssueText', () => {
     );
   });
 
+  it('replaces each part of a hyphenated name', () => {
+    const p = { name: 'Anna Müller-Lang', username: null, email: null };
+    expect(scrubIssueText('Frau Müller und Herr Lang', p)).toBe('Frau the user und Herr the user');
+  });
+
+  it('redacts share paths written without a host', () => {
+    expect(scrubIssueText('siehe /e/abc123 und /join-group/SECRET', anna)).toBe(
+      'siehe /e/[redacted] und /join-group/[redacted]'
+    );
+  });
+
   it('neutralizes github mentions', () => {
     expect(scrubIssueText('cc @octocat', anna)).toBe('cc @<!---->octocat');
   });
@@ -71,6 +82,25 @@ describe('scrubPageUrl', () => {
     const prefix = path.slice(0, path.lastIndexOf('/'));
     expect(scrubPageUrl(`https://gruenerator.eu${path}`)).toBe(
       `https://gruenerator.eu${prefix}/[redacted]`
+    );
+  });
+
+  it('redacts invite tokens', () => {
+    expect(scrubPageUrl('https://gruenerator.eu/join-group/SECRET123')).toBe(
+      'https://gruenerator.eu/join-group/[redacted]'
+    );
+  });
+
+  it.each(['//share/tok', '/Share/tok', '/e%2Ftok'])('normalizes %s before matching', (path) => {
+    expect(scrubPageUrl(`https://gruenerator.eu${path}`)).toMatch(/\[redacted\]$/);
+  });
+
+  it('redacts token-like segments on unknown routes', () => {
+    expect(scrubPageUrl('https://gruenerator.eu/neu/aB3dE5gH7jK9mN1pQ')).toBe(
+      'https://gruenerator.eu/neu/[redacted]'
+    );
+    expect(scrubPageUrl('https://gruenerator.eu/studio/ki-schnitt')).toBe(
+      'https://gruenerator.eu/studio/ki-schnitt'
     );
   });
 

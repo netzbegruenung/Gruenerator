@@ -21,6 +21,10 @@ import { aiObject } from '../ai/generate.js';
 
 import { type IssuePerson, scrubIssueText, scrubPageUrl } from './issueScrub.js';
 
+/** Limits of `supportIssueCreateBodySchema`: the draft must be submittable as is. */
+const ISSUE_TITLE_MAX = 200;
+const ISSUE_BODY_MAX = 20000;
+
 export class SupportIssueDraftError extends Error {
   constructor(message: string) {
     super(message);
@@ -42,6 +46,7 @@ Rules:
 - Never include names, e-mail addresses, phone numbers, or anything the person wrote about themselves or third parties. Refer to them as "the user". Do not quote personal content of their documents; describe it ("a PDF with a form").
 - Keep placeholders like [redacted], [email] and [id] as they are.
 - Body sections, in this order: "## Summary", "## Steps to reproduce", "## Expected", "## Actual", "## Environment". Write "Unknown" in a section the conversation does not answer; never invent steps.
+- Always fill title and body, also for "no_issue" (a one-line summary is enough there).
 - kind: "bug" for something broken, "feature" for a wish, "question" for a usage question that might reveal a docs gap, "no_issue" when nothing actionable is in the conversation. With "no_issue", give the reason in one sentence; otherwise reason is null.
 - area: the part of the product it concerns.`;
 
@@ -106,10 +111,11 @@ export async function draftIssueFromThread(input: IssueThreadInput): Promise<Sup
 
   const draft = res.data;
   const footer = `\n\n---\n_Reported via in-app support (admin thread \`${input.threadId}\`)._`;
+  const body = scrubIssueText(draft.body, input.person).slice(0, ISSUE_BODY_MAX - footer.length);
   return {
     ...draft,
-    title: scrubIssueText(draft.title, input.person),
-    body: scrubIssueText(draft.body, input.person) + footer,
+    title: scrubIssueText(draft.title, input.person).slice(0, ISSUE_TITLE_MAX),
+    body: body + footer,
     reason: draft.reason === null ? null : scrubIssueText(draft.reason, input.person),
   };
 }

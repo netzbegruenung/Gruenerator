@@ -1855,7 +1855,7 @@ CREATE TABLE IF NOT EXISTS support_threads (
     admin_last_read_at TIMESTAMPTZ NULL,
     github_issue_number  INTEGER NULL,
     github_issue_url     TEXT NULL,
-    github_issue_pending BOOLEAN NOT NULL DEFAULT false,
+    github_issue_pending_at TIMESTAMPTZ NULL,
     created_at         TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
