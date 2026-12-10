@@ -496,15 +496,23 @@ Wolke-Import, Sichtbarkeit und Teilen werden der Person als Karte zur Bestätigu
           return { error: outcome.error };
         }
         const citations = outcome.result.citations ?? [];
+        // Die Stufe je Datei steht am Verknüpfungspunkt; die Antwort ist schon da,
+        // ein Lesefehler kostet nur den Vermerk [maßgeblich]/[nachrangig].
+        const links = await deps.helper.getCollectionDocuments(notebookId).catch(() => []);
+        const priorityOf = new Map(links.map((d) => [d.document_id, d.priority]));
         const sources = sourceRegistry.register(
-          citations.map((c): SearchResult => ({
-            source: 'notebook',
-            title: c.document_title ?? c.title ?? 'Ohne Titel',
-            content: c.cited_text ?? c.snippet ?? '',
-            ...(c.source_url || c.url ? { url: (c.source_url ?? c.url) as string } : {}),
-            ...(c.document_id ? { documentId: c.document_id } : {}),
-            collectionId: notebookId,
-          }))
+          citations.map((c): SearchResult => {
+            const priority = c.document_id ? priorityOf.get(c.document_id) : null;
+            return {
+              source: 'notebook',
+              title: c.document_title ?? c.title ?? 'Ohne Titel',
+              content: c.cited_text ?? c.snippet ?? '',
+              ...(c.source_url || c.url ? { url: (c.source_url ?? c.url) as string } : {}),
+              ...(c.document_id ? { documentId: c.document_id } : {}),
+              collectionId: notebookId,
+              ...(priority ? { priority } : {}),
+            };
+          })
         );
         return {
           notebook: collection.name,
