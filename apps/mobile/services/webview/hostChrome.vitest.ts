@@ -71,6 +71,7 @@ const WAY_OUT: Record<string, readonly string[]> = {
   ],
   '/studio/canvas/': ['apps/web/src/features/image-studio/CollabCanvasStudioPage.tsx'],
   '/studio/vorlage/': ['apps/web/src/features/vorlagen/SharepicVorlageInstantiatePage.tsx'],
+  '/studio/sharepic/neu': ['apps/web/src/features/studio/NewSharepicPage.tsx'],
   '/studio/druck/': ['apps/web/src/features/vorlagen/PrintVorlageInstantiatePage.tsx'],
 };
 
