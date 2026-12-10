@@ -2,6 +2,7 @@ import {
   type AttachWolkeBody,
   type AttachWolkeResponse,
   type LinkedDocRef,
+  type NotebookSourcePriority,
   type TransformedCollection,
   type UpdateCollectionBody,
 } from '@gruenerator/contracts';
@@ -127,6 +128,23 @@ export function useNotebookHub(slugOrId: string | undefined) {
     [id, refresh]
   );
 
+  /** Stufe einer Quelle in genau diesem Notebook; `normal` löscht die Markierung. */
+  const setPriority = useCallback(
+    async (documentId: string, priority: NotebookSourcePriority) => {
+      if (!id) return;
+      try {
+        const result = await getContractsClient().notebookCollections.setDocumentPriority({
+          params: { id, documentId },
+          body: { priority },
+        });
+        if (result.status !== 200) throw errorOf(result, 'Priorität ließ sich nicht speichern.');
+      } finally {
+        await refresh();
+      }
+    },
+    [id, refresh]
+  );
+
   const attachWolke = useCallback(
     async (body: AttachWolkeBody): Promise<AttachWolkeResponse> => {
       if (!id) throw new Error('Notebook ist noch nicht geladen.');
@@ -153,9 +171,20 @@ export function useNotebookHub(slugOrId: string | undefined) {
       addDocuments,
       removeDocuments,
       reindex,
+      setPriority,
       attachWolke,
     }),
-    [query, collection, refresh, saveMeta, addDocuments, removeDocuments, reindex, attachWolke]
+    [
+      query,
+      collection,
+      refresh,
+      saveMeta,
+      addDocuments,
+      removeDocuments,
+      reindex,
+      setPriority,
+      attachWolke,
+    ]
   );
 }
 
