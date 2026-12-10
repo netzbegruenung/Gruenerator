@@ -17,6 +17,7 @@ import { memoryContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { getGroupForMember } from '../../services/groups/groupQueries.js';
+import { isMemoryEnabled } from '../../services/memory/chatHistorySource.js';
 import { memoryService, MemoryRejectedError } from '../../services/memory/index.js';
 import { memoryImport, MemoryImportFailedError } from '../../services/memory/memoryImport.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
@@ -143,18 +144,18 @@ export const memoryContractRouter = s.router(memoryContract, {
   },
 
   importPreviewFromChats: async (args) => {
-    const user = getAuthedUser(args.req);
-    if (user.memory_enabled === false) {
-      return {
-        status: 403 as const,
-        body: {
-          message:
-            'Das Gedächtnis ist ausgeschaltet. Schalte es in den Einstellungen ein, um aus deinen Chats zu lernen.',
-        },
-      };
-    }
+    const userId = getAuthedUser(args.req).id;
     try {
-      const body = await memoryImport.previewFromChats(user.id);
+      if (!(await isMemoryEnabled(userId))) {
+        return {
+          status: 403 as const,
+          body: {
+            message:
+              'Das Gedächtnis ist ausgeschaltet. Schalte es in den Einstellungen ein, um aus deinen Chats zu lernen.',
+          },
+        };
+      }
+      const body = await memoryImport.previewFromChats(userId);
       return { status: 200 as const, body };
     } catch (error) {
       if (error instanceof MemoryImportFailedError) {

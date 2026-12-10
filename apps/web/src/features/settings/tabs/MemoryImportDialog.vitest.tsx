@@ -249,7 +249,7 @@ describe('MemoryImportDialog — Aus meinen Chats', () => {
     });
   });
 
-  it('says so when there is no chat to learn from', async () => {
+  it('says so when no chat holds typed text to learn from', async () => {
     server.use(
       http.post(FROM_CHATS, () =>
         HttpResponse.json({
@@ -262,7 +262,9 @@ describe('MemoryImportDialog — Aus meinen Chats', () => {
     const { user } = renderDialog();
     await openChats(user);
     expect(
-      await screen.findByText('Es gibt noch keine Chats, aus denen sich etwas lernen lässt.')
+      await screen.findByText(
+        'In Deinen letzten Chats gibt es keine selbst getippten Nachrichten, aus denen sich etwas lernen lässt.'
+      )
     ).toBeInTheDocument();
   });
 

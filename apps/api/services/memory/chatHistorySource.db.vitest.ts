@@ -155,6 +155,19 @@ describe.skipIf(!url)('chatHistorySource.fetchRecentTypedMessages', () => {
     expect(await texts()).toEqual(['frage']);
   });
 
+  it("leaves out someone else's messages in a chat that was shared before", async () => {
+    const id = await thread('meins');
+    await pool.query(
+      `INSERT INTO chat_messages (thread_id, role, user_id, content) VALUES ($1, 'user', $2, 'fremd')`,
+      [id, other]
+    );
+    await pool.query(
+      `INSERT INTO chat_messages (thread_id, role, user_id, content) VALUES ($1, 'user', NULL, 'ohne autor')`,
+      [id]
+    );
+    expect(await texts()).toEqual(['meins']);
+  });
+
   it('reads at most the 50 most recent chats', async () => {
     const start = Date.now() - 1_000_000;
     for (let i = 0; i < 51; i++) {
