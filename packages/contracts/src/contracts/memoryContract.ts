@@ -15,6 +15,7 @@ import {
   memoryImportBodySchema,
   memoryImportPreviewBodySchema,
   memoryImportPreviewResponseSchema,
+  memoryChatImportPreviewResponseSchema,
   memoryImportResponseSchema,
   memoryItemResponseSchema,
   memoryListResponseSchema,
@@ -81,6 +82,25 @@ export const memoryContract = c.router(
         502: memoryErrorResponseSchema,
       },
       summary: 'Preview memories from pasted text',
+    },
+    /**
+     * POST /api/memory/import/from-chats — what the person typed in their recent
+     * private chats, split into candidates by a model. Writes nothing; saving
+     * goes through `import`. AI consent and the preview limiter sit on this
+     * path in routes.ts.
+     */
+    importPreviewFromChats: {
+      method: 'POST',
+      path: '/api/memory/import/from-chats',
+      body: z.object({}),
+      responses: {
+        200: memoryChatImportPreviewResponseSchema,
+        401: memoryErrorResponseSchema,
+        403: memoryErrorResponseSchema,
+        500: memoryErrorResponseSchema,
+        502: memoryErrorResponseSchema,
+      },
+      summary: 'Preview memories from own chats',
     },
     /** POST /api/memory/import — save the entries the person picked in the preview. */
     import: {

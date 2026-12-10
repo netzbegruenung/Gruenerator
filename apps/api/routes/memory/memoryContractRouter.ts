@@ -1,7 +1,7 @@
 /**
  * ts-rest contract router for the person's explicit memory (`/api/memory`).
  *
- * Eight routes: list, export, create, importPreview, import, update, remove,
+ * Nine routes: list, export, create, importPreview, importPreviewFromChats, import, update, remove,
  * removeAll. The user is
  * always the authenticated one; auth and the mutation limiter sit on the
  * prefix in routes.ts because createExpressEndpoints registers the handlers
@@ -17,6 +17,7 @@ import { memoryContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { getGroupForMember } from '../../services/groups/groupQueries.js';
+import { isMemoryEnabled } from '../../services/memory/chatHistorySource.js';
 import { memoryService, MemoryRejectedError } from '../../services/memory/index.js';
 import { memoryImport, MemoryImportFailedError } from '../../services/memory/memoryImport.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
@@ -138,6 +139,36 @@ export const memoryContractRouter = s.router(memoryContract, {
         };
       }
       log.error('[memoryContract.importPreview] Error:', error);
+      return { status: 500 as const, body: INTERNAL };
+    }
+  },
+
+  importPreviewFromChats: async (args) => {
+    const userId = getAuthedUser(args.req).id;
+    try {
+      if (!(await isMemoryEnabled(userId))) {
+        return {
+          status: 403 as const,
+          body: {
+            message:
+              'Das Gedächtnis ist ausgeschaltet. Schalte es in den Einstellungen ein, um aus deinen Chats zu lernen.',
+          },
+        };
+      }
+      const body = await memoryImport.previewFromChats(userId);
+      return { status: 200 as const, body };
+    } catch (error) {
+      if (error instanceof MemoryImportFailedError) {
+        log.warn(`[memoryContract.importPreviewFromChats] model failed: ${error.message}`);
+        return {
+          status: 502 as const,
+          body: {
+            message:
+              'Deine Chats konnten gerade nicht ausgewertet werden. Versuch es gleich noch einmal.',
+          },
+        };
+      }
+      log.error('[memoryContract.importPreviewFromChats] Error:', error);
       return { status: 500 as const, body: INTERNAL };
     }
   },

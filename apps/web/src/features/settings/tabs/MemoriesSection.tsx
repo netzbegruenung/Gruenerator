@@ -358,7 +358,7 @@ export default memo(function MemoriesSection() {
       <SettingsSection title="Verwalten">
         <ManageRow
           title="Erinnerungen importieren"
-          description="Aus einem anderen Assistenten oder aus einem eigenen Export"
+          description="Aus einem anderen Assistenten, aus einem eigenen Export oder aus deinen Chats"
         >
           <Button variant="outline" size="sm" onClick={() => setShowImportDialog(true)}>
             <Upload className="size-3.5" />

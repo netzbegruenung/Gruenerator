@@ -1,6 +1,7 @@
 /** @jsxRuntime automatic @jsxImportSource react */
 import { type PublishedSiteSnapshot } from '@gruenerator/contracts';
 
+import { SITE_FAVICON_PATH } from '../model/favicon.js';
 import { siteFontFaceCss, siteFontPreloads, type SiteFontFile } from '../model/fonts.js';
 import { siteImageAttrs, sizedSrc } from '../model/images.js';
 import { type SiteDocumentKind, siteMeta } from '../model/meta.js';
@@ -51,6 +52,9 @@ export function SiteDocument({
           content={robots === 'noindex' ? 'noindex, nofollow' : 'index, follow'}
         />
         <link rel="canonical" href={canonical} />
+        {snapshot.locale === 'de-DE' && (
+          <link rel="icon" type="image/svg+xml" href={SITE_FAVICON_PATH} />
+        )}
         <meta property="og:type" content="website" />
         <meta property="og:title" content={meta.title} />
         <meta property="og:description" content={meta.description} />
