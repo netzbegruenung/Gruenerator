@@ -208,6 +208,13 @@ describe('notebook source management', () => {
   });
 });
 
+describe('edit_artifact', () => {
+  it('is offered only with content:write', () => {
+    expect(build(['content:read', 'content:write']).tools.has('edit_artifact')).toBe(true);
+    expect(build(['content:read']).tools.has('edit_artifact')).toBe(false);
+  });
+});
+
 describe('briefing_lesen', () => {
   it('is offered with the search scope only', () => {
     expect(build(['search']).tools.has('briefing_lesen')).toBe(true);
