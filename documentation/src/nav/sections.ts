@@ -61,10 +61,9 @@ export const SECTIONS: DocSection[] = [
     topPages: [
       { label: 'Sharepic erstellen', to: '/docs/guides/bilder-videos/sharepic-erstellen' },
       {
-        label: 'Social-Media-Beitrag schreiben',
-        to: '/docs/guides/texte-dokumente/social-media-beitrag',
+        label: 'Texte im Chat schreiben',
+        to: '/docs/guides/texte-dokumente/texte-im-chat-schreiben',
       },
-      { label: 'Antrag für den Gemeinderat', to: '/docs/guides/texte-dokumente/antrag-stadtrat' },
       { label: 'Video untertiteln', to: '/docs/guides/bilder-videos/video-untertiteln' },
       { label: 'Projekt erstellen', to: '/docs/guides/wissen-projekte/projekt-erstellen' },
       { label: 'Grüne Wolke einbinden', to: '/docs/guides/verbinden/gruene-wolke-einbinden' },
@@ -140,7 +139,10 @@ export const QUICK_TASKS: QuickTask[] = [
 export const SEARCH_SHORTCUTS: { label: string; to: string }[] = [
   { label: 'Sharepic erstellen', to: '/docs/guides/bilder-videos/sharepic-erstellen' },
   { label: 'Notebook anlegen', to: '/docs/guides/wissen-projekte/eigenes-notebook-erstellen' },
-  { label: 'Antrag schreiben', to: '/docs/guides/texte-dokumente/antrag-stadtrat' },
+  {
+    label: 'Antrag schreiben',
+    to: '/docs/guides/texte-dokumente/texte-im-chat-schreiben#antrag-für-den-gemeinderat-schreiben',
+  },
   { label: 'Landesverband', to: '/docs/guides/einrichten/landesverband-einrichten' },
   { label: 'KI-Modelle', to: '/docs/features/chat/ki-modelle' },
   { label: 'Deine Daten', to: '/docs/basics/notebook' },
