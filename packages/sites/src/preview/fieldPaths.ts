@@ -1,4 +1,4 @@
-import { type SiteDraft } from '@gruenerator/contracts';
+import { type SiteCardType, type SiteDraft } from '@gruenerator/contracts';
 
 import { SITE_BLOCK_UI } from '../editor/blockUi';
 
@@ -63,7 +63,12 @@ const LEAF_LABELS: Record<string, string> = {
   subtitle: 'Untertitel',
   imageUrl: 'Bild',
   backgroundImageUrl: 'Hintergrundbild',
-  text: 'Button-Text',
+  text: 'Text',
+  lead: 'Einleitung',
+  author: 'Name',
+  role: 'Funktion',
+  buttonLabel: 'Knopf',
+  buttonUrl: 'Link des Knopfs',
   link: 'Link',
   instagramUsername: 'Instagram-Benutzername',
 };
@@ -77,7 +82,16 @@ const LEGAL_LABELS: Record<string, string> = {
   phone: 'Telefon',
 };
 
-const ITEM_NOUN = { themes: 'Thema', actions: 'Kachel' } as const;
+const ITEM_NOUN: Record<SiteCardType, string> = {
+  themes: 'Thema',
+  actions: 'Kachel',
+  highlights: 'Kernpunkt',
+};
+
+/** Where a leaf means something else in one card type than on the rest of the page. */
+const ITEM_LEAF_LABELS: Partial<Record<SiteCardType, Record<string, string>>> = {
+  actions: { text: 'Button-Text' },
+};
 
 /** A readable name for a publish issue: „Aktionen 2, Kachel 2: Link“. */
 export function fieldLabel(path: string, draft: SiteDraft): string {
@@ -102,7 +116,14 @@ export function fieldLabel(path: string, draft: SiteDraft): string {
         const index = block.items.findIndex((item) => item.id === address.itemId);
         if (index !== -1) head = `${head}, ${ITEM_NOUN[block.type]} ${index + 1}`;
       }
-      const leaf = address.leaf === null ? null : (LEAF_LABELS[address.leaf] ?? null);
+      const leaf =
+        address.leaf === null
+          ? null
+          : ((address.kind === 'item' && 'items' in block
+              ? ITEM_LEAF_LABELS[block.type]?.[address.leaf]
+              : undefined) ??
+            LEAF_LABELS[address.leaf] ??
+            null);
       return leaf ? `${head}: ${leaf}` : head;
     }
   }
