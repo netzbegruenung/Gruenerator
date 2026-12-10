@@ -62,6 +62,9 @@
   "canvas-command.flipVertical": {
     "title": "Vertikal spiegeln"
   },
+  "canvas-command.group": {
+    "title": "Gruppieren"
+  },
   "canvas-command.insertFrameImage": {
     "title": "Bild einsetzen"
   },

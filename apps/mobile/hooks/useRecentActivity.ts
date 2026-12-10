@@ -26,6 +26,8 @@ export interface RecentItem {
   preview?: BoardPreview;
   creatorName?: string;
   accessType?: string;
+  /** What the item is, ahead of the date on its card („Story“, „Karussell · 3 Seiten“). */
+  kindLabel?: string;
   /** Images that reopen in a native editor instead of the viewer. */
   editor?: 'profilbild';
 }
