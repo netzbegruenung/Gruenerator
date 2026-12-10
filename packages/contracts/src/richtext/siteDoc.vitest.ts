@@ -382,6 +382,19 @@ describe('item operations', () => {
 });
 
 describe('concurrency and broken state', () => {
+  it('keeps a block of a type this code does not know when a block is moved', () => {
+    const ydoc = seeded();
+    const future = new Y.Map<unknown>();
+    ydoc.transact(() => {
+      ydoc.getMap<Y.Map<unknown>>(SITE_YDOC_KEYS.blocks).set('zukunft', future);
+      future.set('type', 'zukunft');
+      ydoc.getArray<string>(SITE_YDOC_KEYS.blockOrder).push(['zukunft']);
+    });
+    expect(moveSiteBlock(ydoc, 'themes', 1)).toBe(true);
+    expect(ydoc.getMap(SITE_YDOC_KEYS.blocks).has('zukunft')).toBe(true);
+    expect(types(decodeSiteDraft(ydoc))).not.toContain('zukunft');
+  });
+
   it('two people moving the same block leave it on the page once', () => {
     const a = seeded();
     const b = new Y.Doc();
@@ -472,5 +485,36 @@ describe('concurrency and broken state', () => {
     const draft = decodeSiteDraft(ydoc);
     expect(draft.blocks.map((b) => b.id)).not.toContain('junk');
     expect(draft.blocks).toHaveLength(7);
+  });
+});
+
+describe('faq answers', () => {
+  const answer = (text: string): RichTextDoc => ({
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+  });
+  const faq: SiteBlock = {
+    id: 'faq',
+    type: 'faq',
+    title: 'Fragen und Antworten',
+    items: [
+      { id: 'q1', title: 'Wann ist die Wahl?', content: answer('Am 8. März.') },
+      { id: 'q2', title: 'Wie kann ich helfen?', content: answer('Komm zum Infostand.') },
+    ],
+  };
+
+  it('faq: duplicating copies every answer and removing clears them', () => {
+    const ydoc = seeded([...blocks(), faq]);
+    const copyId = duplicateSiteBlock(ydoc, 'faq');
+    const copy = block(decodeSiteDraft(ydoc), copyId!);
+    expect(copy?.type === 'faq' && copy.items.map((item) => item.content)).toEqual([
+      answer('Am 8. März.'),
+      answer('Komm zum Infostand.'),
+    ]);
+    expect(removeSiteBlock(ydoc, 'faq')).toBe(true);
+    expect(getItemFragment(ydoc, 'q1').length).toBe(0);
+    expect(getItemFragment(ydoc, 'q2').length).toBe(0);
+    const kept = block(decodeSiteDraft(ydoc), copyId!);
+    expect(kept?.type === 'faq' && kept.items[0]?.content).toEqual(answer('Am 8. März.'));
   });
 });

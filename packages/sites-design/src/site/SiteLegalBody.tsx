@@ -6,7 +6,7 @@ import { LEGAL_DRAFT_NOTICE, type LegalBlock, type LegalDocumentKind } from '../
 import { safeHref, telHref } from '../model/links.js';
 import { type SiteLinks } from '../model/paths.js';
 
-import { CONTAINER } from './layout.js';
+import { AccentBar, CONTAINER } from './layout.js';
 import { SiteShell } from './SiteBody.js';
 
 const TEXT_LINK = 'site:text-link site:underline site:underline-offset-4 site:wrap-anywhere';
@@ -85,11 +85,8 @@ export function SiteLegalBody({
       <div data-ground="paper" className="site:py-section">
         <div className={CONTAINER}>
           <div className="site:max-w-prose">
-            <span
-              aria-hidden="true"
-              className="site:mb-5 site:block site:h-1.5 site:w-16 site:bg-accent"
-            />
             <h1 className="site:text-h2 site:text-heading site:hyphens-manual">{template.title}</h1>
+            <AccentBar />
             {template.status === 'draft' && (
               <p
                 role="note"

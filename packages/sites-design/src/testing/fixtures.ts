@@ -180,3 +180,112 @@ export function maxSnapshot(): PublishedSiteSnapshot {
     },
   });
 }
+
+/** The text blocks (Plan 1), each filled: hero, then one block of every new type, then contact. */
+export function textBlocksSnapshot(
+  overrides: Partial<PublishedSiteSnapshot> = {}
+): PublishedSiteSnapshot {
+  const base = fullSnapshot();
+  return parse({
+    ...base,
+    sections: {
+      blocks: [
+        { id: 'hero', type: 'hero' },
+        {
+          id: 'tx',
+          type: 'text',
+          title: 'Warum ich kandidiere',
+          lead: 'Unsere Stadt kann mehr, wenn wir sie gemeinsam gestalten.',
+          content: doc(heading('Abschnitt'), paragraph('Seit zwölf Jahren wohne ich hier.')),
+        },
+        {
+          id: 'qu',
+          type: 'quote',
+          text: 'Wer etwas verändern will, muss mitmachen.',
+          author: 'Mira Sommer',
+          role: 'Kandidatin für den Gemeinderat',
+        },
+        {
+          id: 'ca',
+          type: 'callout',
+          title: 'Immer auf dem Laufenden',
+          text: 'Einmal im Monat, was im Gemeinderat passiert.',
+          buttonLabel: 'Zum Newsletter',
+          buttonUrl: '#kontakt',
+        },
+        {
+          id: 'hl',
+          type: 'highlights',
+          title: 'Wofür ich stehe',
+          items: [
+            {
+              id: 'h1',
+              title: 'Sicher mit dem Rad',
+              text: 'Durchgehende Radwege zu jeder Schule.',
+            },
+            {
+              id: 'h2',
+              title: 'Bezahlbar wohnen',
+              text: 'Mehr Genossenschaften, weniger Leerstand.',
+            },
+            { id: 'h3', title: 'Kühle Plätze', text: 'Bäume und Trinkbrunnen in jedem Viertel.' },
+          ],
+        },
+        {
+          id: 'ms',
+          type: 'milestones',
+          title: 'Was ich erreicht habe',
+          items: [
+            {
+              id: 'm1',
+              title: '2021: Tempo 30 vor allen Schulen',
+              text: 'Jedes Kind kommt sicherer zur Schule.',
+            },
+            {
+              id: 'm2',
+              title: '2022: Solardach auf dem Rathaus',
+              text: 'Strom für 40 Haushalte, jedes Jahr.',
+            },
+            {
+              id: 'm3',
+              title: '2024: Neuer Bus am Abend',
+              text: 'Bis Mitternacht im Halbstundentakt.',
+            },
+          ],
+        },
+        {
+          id: 'fq',
+          type: 'faq',
+          title: 'Fragen und Antworten',
+          items: [
+            { id: 'f1', title: 'Wann ist die Wahl?', content: doc(paragraph('Am 8. März.')) },
+            {
+              id: 'f2',
+              title: 'Wo finde ich das Wahlprogramm?',
+              content: doc(paragraph('Unter „Themen“ auf dieser Seite.')),
+            },
+            {
+              id: 'f3',
+              title: 'Wie kann ich helfen?',
+              content: doc(paragraph('Komm zum Infostand am Samstag.')),
+            },
+          ],
+        },
+        { id: 'contact', type: 'contact', title: 'Kontakt', backgroundImageUrl: '' },
+      ],
+    },
+    ...overrides,
+  });
+}
+
+/** One empty block of every new type, as `defaultSiteBlock` creates it. */
+export function emptyTextBlocks(): SiteBlock[] {
+  return [
+    { id: 'tx', type: 'text', title: '', lead: '', content: doc() },
+    { id: 'qu', type: 'quote', text: '', author: '', role: '' },
+    { id: 'ca', type: 'callout', title: '', text: '', buttonLabel: '', buttonUrl: '' },
+    { id: 'hl', type: 'highlights', title: 'Wofür ich stehe', items: [] },
+    { id: 'ms', type: 'milestones', title: 'Was ich erreicht habe', items: [] },
+    { id: 'fq', type: 'faq', title: 'Fragen und Antworten', items: [] },
+  ] as SiteBlock[];
+}
