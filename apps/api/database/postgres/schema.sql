@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS profiles (
     profile_image INTEGER DEFAULT 1,
     avatar_robot_id INTEGER DEFAULT 1,
     keycloak_id TEXT,
+    sherpa_id TEXT,
     username TEXT,
     last_login TIMESTAMPTZ,
     email TEXT,
@@ -918,6 +919,7 @@ CREATE TABLE IF NOT EXISTS generation_logs (
 -- Profiles indexes
 CREATE INDEX IF NOT EXISTS idx_profiles_email ON profiles(email);
 CREATE INDEX IF NOT EXISTS idx_profiles_keycloak_id ON profiles(keycloak_id);
+CREATE INDEX IF NOT EXISTS idx_profiles_sherpa_id ON profiles(sherpa_id) WHERE sherpa_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_profiles_username ON profiles(username);
 CREATE INDEX IF NOT EXISTS idx_profiles_locale ON profiles(locale);
 CREATE INDEX IF NOT EXISTS idx_profiles_beta_features ON profiles USING GIN (beta_features);
