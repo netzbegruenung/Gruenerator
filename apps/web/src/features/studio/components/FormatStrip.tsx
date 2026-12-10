@@ -1,10 +1,11 @@
+import { studioFormatHref, type StudioFormat } from '@gruenerator/shared/studio';
 import { type JSX } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { useCanSeeAdminTools } from '../../../config/adminToolsGate';
 import { useBoardsTyped } from '../../../hooks/useBoardsTyped';
 import { useAuthStore } from '../../../stores/authStore';
-import { studioFormatHref, visibleStudioFormats, type StudioFormat } from '../studioFormats';
+import { visibleStudioFormats } from '../studioFormats';
 
 import { FormatThumb } from './formatThumbs';
 
