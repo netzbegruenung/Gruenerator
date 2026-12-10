@@ -152,7 +152,7 @@ export function PopularVorlagenRow({ token }: { token: string | null }) {
   return (
     <View style={styles.section}>
       <View style={styles.headingRow}>
-        <Text style={[styles.heading, { color: theme.text }]}>Beliebte Vorlagen</Text>
+        <Text style={[styles.title, { color: theme.text }]}>Beliebte Vorlagen</Text>
         <Pressable
           onPress={() => router.push('/(focused)/vorlagen')}
           hitSlop={8}
@@ -205,6 +205,9 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.medium,
+  },
+  title: {
+    ...typography.h4,
   },
   heading: {
     ...typography.h4,
