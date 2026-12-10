@@ -53,30 +53,34 @@ function getUserId(req: Request): string {
 }
 
 /** Owner check shared by every share-management handler.
- *  Returns 'missing' | 'forbidden' | 'temporary' | 'ok' — 'temporary' only
- *  with `refuseTemporary`: a „Temporärer Chat" is never shared or linked. */
+ *  Returns 'missing' | 'forbidden' | 'temporary' | 'friend' | 'ok' — the last
+ *  two only with `refuseTemporary`: a „Temporärer Chat" and a friend thread
+ *  (one per person, the friend posts into it) are never shared or linked. */
 async function checkOwnership(
   threadId: string,
   userId: string,
   opts: { refuseTemporary?: boolean } = {}
-): Promise<'missing' | 'forbidden' | 'temporary' | 'ok'> {
+): Promise<'missing' | 'forbidden' | 'temporary' | 'friend' | 'ok'> {
   // chat_threads.id is uuid — a malformed path param would make the query
   // throw 22P02 and turn into a bare 500. There is no such thread, so answer
   // like the rest of this file (and threadAccessService) does: not found.
   if (!UUID_RE.test(threadId)) return 'missing';
   const db = getPostgresInstance();
   const rows = await db.query(
-    `SELECT user_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL`,
+    `SELECT user_id, is_temporary, friend_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL`,
     [threadId]
   );
   if (rows.length === 0) return 'missing';
   if (String(rows[0]?.user_id) !== userId) return 'forbidden';
   // A team chat of a project the owner has left belongs to the project (#5678).
   if (!(await isThreadOwner(ThreadId(threadId), UserId(userId)))) return 'forbidden';
-  return opts.refuseTemporary && rows[0]?.is_temporary === true ? 'temporary' : 'ok';
+  if (!opts.refuseTemporary) return 'ok';
+  if (rows[0]?.is_temporary === true) return 'temporary';
+  return rows[0]?.friend_id != null ? 'friend' : 'ok';
 }
 
 const TEMPORARY_NOT_SHAREABLE = 'Ein temporärer Chat kann nicht geteilt oder kopiert werden.';
+const FRIEND_NOT_SHAREABLE = 'Ein Friend-Chat kann nicht geteilt oder kopiert werden.';
 
 const s = initServer();
 
@@ -206,6 +210,8 @@ export const chatThreadSharingContractRouter = s.router(chatThreadSharingContrac
         return { status: 403 as const, body: { error: 'Only thread owner can share' } };
       if (ownership === 'temporary')
         return { status: 403 as const, body: { error: TEMPORARY_NOT_SHAREABLE } };
+      if (ownership === 'friend')
+        return { status: 403 as const, body: { error: FRIEND_NOT_SHAREABLE } };
 
       // The dialog picks read/write again for an existing share: upsert.
       try {
@@ -264,6 +270,8 @@ export const chatThreadSharingContractRouter = s.router(chatThreadSharingContrac
         return { status: 403 as const, body: { error: 'Only thread owner can manage sharing' } };
       if (ownership === 'temporary')
         return { status: 403 as const, body: { error: TEMPORARY_NOT_SHAREABLE } };
+      if (ownership === 'friend')
+        return { status: 403 as const, body: { error: FRIEND_NOT_SHAREABLE } };
 
       const db = getPostgresInstance();
       const rows = await db.query(
@@ -302,7 +310,7 @@ export const chatThreadSharingContractRouter = s.router(chatThreadSharingContrac
 
       const db = getPostgresInstance();
       const sourceRows = await db.query(
-        `SELECT title, agent_id, COALESCE(thread_type, 'chat') AS thread_type, is_temporary
+        `SELECT title, agent_id, COALESCE(thread_type, 'chat') AS thread_type, is_temporary, friend_id
          FROM chat_threads WHERE id = $1 AND deleted_at IS NULL`,
         [threadId]
       );
@@ -311,6 +319,10 @@ export const chatThreadSharingContractRouter = s.router(chatThreadSharingContrac
       // A copy would outlive the 24-hour deletion and land in the list.
       if (source.is_temporary === true) {
         return { status: 403 as const, body: { error: TEMPORARY_NOT_SHAREABLE } };
+      }
+      // A friend thread is one per person; a copy would be a second one.
+      if (source.friend_id != null) {
+        return { status: 403 as const, body: { error: FRIEND_NOT_SHAREABLE } };
       }
 
       const title = `Kopie von ${(source.title as string) || 'Chat'}`.slice(0, 255);

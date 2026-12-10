@@ -178,6 +178,7 @@ export async function collectExportData(userId: string): Promise<ExportData> {
       ai_consent_at: profiles.ai_consent_at,
       reduce_motion: profiles.reduce_motion,
       reduce_transparency: profiles.reduce_transparency,
+      show_page_elements: profiles.show_page_elements,
     })
     .from(profiles)
     .where(eq(profiles.id, userId));

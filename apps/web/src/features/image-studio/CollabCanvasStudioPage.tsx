@@ -483,6 +483,7 @@ function CollabCanvasStudioContent() {
           <div className="flex-1 min-h-0">
             <MasterCanvasEditor
               key={canvas.id}
+              showPageElements={user?.show_page_elements ?? false}
               type={canvas.template_type}
               formatId={format}
               documentTitle={canvas.title}
