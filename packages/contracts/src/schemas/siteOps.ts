@@ -16,8 +16,12 @@ import { z } from 'zod';
 import {
   isActionLink,
   isSiteImage,
+  SITE_ACTION_TEXT_MAX,
   SITE_BLOCKS_MAX,
+  SITE_FAQ_MAX,
+  SITE_PERSON_NAME_MAX,
   SITE_PHONE_MAX,
+  SITE_ROLE_MAX,
   SITE_SECTION_TITLE_MAX,
   SITE_TAGLINE_MAX,
   SITE_TITLE_MAX,
@@ -49,12 +53,21 @@ const link = z
 
 export const siteAddableBlockTypeSchema = z.enum([
   'about',
+  'text',
+  'quote',
   'heroImage',
   'themes',
+  'highlights',
+  'milestones',
+  'faq',
   'actions',
+  'callout',
   'socialFeed',
   'contact',
 ]);
+
+/** The most cards any block holds (FAQ); each type's own limit applies when written. */
+const ITEMS_MAX = SITE_FAQ_MAX;
 
 /**
  * The operation union over an image field. The wire and Hocuspocus take only URLs a site
@@ -62,7 +75,7 @@ export const siteAddableBlockTypeSchema = z.enum([
  * (`siteOpInputSchema`, see apps/api `services/sites/siteImages.ts`).
  */
 function siteOpUnion<I extends z.ZodType<string>>(image: I) {
-  /** Fields of a theme or action card. For an action card, `title` is its button text. */
+  /** Fields of a card. For an action card, `title` is its button text. */
   const itemFields = {
     title: z.string().max(SITE_SECTION_TITLE_MAX).optional(),
     text: markdown.optional(),
@@ -79,6 +92,12 @@ function siteOpUnion<I extends z.ZodType<string>>(image: I) {
     /** null: the variant decides again. */
     background: siteBlockBackgroundSchema.nullable().optional(),
     instagramUsername: z.string().max(60).optional(),
+    /** Quote: who said it, and their role. */
+    author: z.string().max(SITE_PERSON_NAME_MAX).optional(),
+    role: z.string().max(SITE_ROLE_MAX).optional(),
+    /** Callout: the button text and where it leads. */
+    button: z.string().max(SITE_ACTION_TEXT_MAX).optional(),
+    link: link.optional(),
   };
 
   return z.discriminatedUnion('op', [
@@ -104,7 +123,7 @@ function siteOpUnion<I extends z.ZodType<string>>(image: I) {
       /** Inserted after this block; without it at the end. */
       after: siteIdSchema.optional(),
       ...blockFields,
-      items: z.array(z.object(itemFields)).max(6).optional(),
+      items: z.array(z.object(itemFields)).max(ITEMS_MAX).optional(),
     }),
     z.object({
       op: z.literal('move_block'),
@@ -131,7 +150,11 @@ function siteOpUnion<I extends z.ZodType<string>>(image: I) {
       op: z.literal('move_item'),
       block: siteIdSchema,
       item: siteIdSchema,
-      to: z.number().int().min(0).max(5),
+      to: z
+        .number()
+        .int()
+        .min(0)
+        .max(ITEMS_MAX - 1),
     }),
     z.object({ op: z.literal('remove_item'), block: siteIdSchema, item: siteIdSchema, rev }),
   ]);

@@ -682,6 +682,12 @@ type OpTarget = string | typeof FRAGMENT;
 const BLOCK_OP_KEYS: { [T in SiteBlockType]: Partial<Record<string, OpTarget>> } = {
   hero: { layout: 'layout' },
   about: { title: 'title', text: FRAGMENT },
+  text: { title: 'title', subtitle: 'lead', text: FRAGMENT },
+  quote: { text: 'text', author: 'author', role: 'role' },
+  callout: { title: 'title', subtitle: 'text', button: 'buttonLabel', link: 'buttonUrl' },
+  highlights: { title: 'title' },
+  milestones: { title: 'title' },
+  faq: { title: 'title' },
   heroImage: { title: 'title', subtitle: 'subtitle', image: 'imageUrl' },
   themes: {},
   actions: {},
@@ -689,10 +695,22 @@ const BLOCK_OP_KEYS: { [T in SiteBlockType]: Partial<Record<string, OpTarget>> }
   contact: { title: 'title', image: 'backgroundImageUrl' },
 };
 
-/** Card field → Y key; an action card's `title` is its button text. */
-const ITEM_OP_KEYS: { [T in ListType]: Partial<Record<string, OpTarget>> } = {
+/** Card field → Y key; an action card's `title` is its button text, an FAQ card's `text` its answer. */
+const ITEM_OP_KEYS: { [T in SiteCardType]: Partial<Record<string, OpTarget>> } = {
   themes: { title: 'title', text: FRAGMENT, image: 'imageUrl' },
   actions: { title: 'text', link: 'link', image: 'imageUrl' },
+  highlights: { title: 'title', text: 'text' },
+  milestones: { title: 'title', text: 'text' },
+  faq: { title: 'title', text: FRAGMENT },
+};
+
+/** How an issue names a card of each type. */
+const ITEM_WHERE: { [T in SiteCardType]: string } = {
+  themes: 'einem Thema',
+  actions: 'einer Aktion',
+  highlights: 'einem Kernpunkt',
+  milestones: 'einem Erfolg',
+  faq: 'einer Frage',
 };
 
 const BLOCK_FIELD_NAMES = [
@@ -703,6 +721,10 @@ const BLOCK_FIELD_NAMES = [
   'layout',
   'background',
   'instagramUsername',
+  'author',
+  'role',
+  'button',
+  'link',
 ] as const;
 const ITEM_FIELD_NAMES = ['title', 'text', 'link', 'image'] as const;
 
@@ -748,7 +770,7 @@ function writeFields(
 
 function insertItem(
   ydoc: Y.Doc,
-  list: { items: Y.Map<Y.Map<unknown>>; order: Y.Array<string>; type: ListType },
+  list: { items: Y.Map<Y.Map<unknown>>; order: Y.Array<string>; type: SiteCardType },
   id: string,
   index: number,
   values: Record<string, unknown>,
@@ -765,7 +787,7 @@ function insertItem(
     ITEM_OP_KEYS[list.type],
     values,
     ITEM_FIELD_NAMES,
-    list.type === 'themes' ? 'einem Thema' : 'einer Aktion',
+    ITEM_WHERE[list.type],
     issues,
     path
   );
@@ -899,7 +921,7 @@ function runOps(
           ITEM_OP_KEYS[list.type],
           op,
           ITEM_FIELD_NAMES,
-          list.type === 'themes' ? 'einem Thema' : 'einer Aktion',
+          ITEM_WHERE[list.type],
           issues,
           path
         );
