@@ -14,6 +14,15 @@ const draft = {
     { id: 'ac2', type: 'actions', items: [tile('y'), tile('z')] },
     { id: 'th', type: 'themes', items: [] },
     { id: 'co', type: 'contact', title: 'Kontakt', backgroundImageUrl: '' },
+    {
+      id: 'hl',
+      type: 'highlights',
+      title: 'Wofür ich stehe',
+      items: [
+        { id: 'h1', title: 'A', text: 'a' },
+        { id: 'h2', title: 'B', text: 'b' },
+      ],
+    },
   ] satisfies SiteBlock[],
 };
 
@@ -52,6 +61,7 @@ describe('fieldLabel', () => {
     expect(fieldLabel('blocks.ac2.items.z.link', draft)).toBe('Aktionen 2, Kachel 2: Link');
     expect(fieldLabel('blocks.ac1.items.x.text', draft)).toBe('Aktionen 1, Kachel 1: Button-Text');
     expect(fieldLabel('blocks.co.title', draft)).toBe('Kontakt: Titel');
+    expect(fieldLabel('blocks.hl.items.h2.text', draft)).toBe('Kernpunkte, Kernpunkt 2: Text');
   });
 
   it('labels page and legal fields', () => {

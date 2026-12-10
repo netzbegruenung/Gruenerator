@@ -76,6 +76,16 @@ export const SITE_SECTION_TITLE_MAX = 120;
 export const SITE_ACTION_TEXT_MAX = 80;
 export const SITE_URL_MAX = 500;
 export const SITE_THEMES_MAX = 6;
+export const SITE_TEXT_MAX_LENGTH = 6000;
+export const SITE_LEAD_MAX = 400;
+export const SITE_QUOTE_MAX = 300;
+export const SITE_PERSON_NAME_MAX = 80;
+export const SITE_ROLE_MAX = 120;
+export const SITE_CARD_TEXT_MAX = 300;
+export const SITE_HIGHLIGHTS_MAX = 5;
+export const SITE_MILESTONES_MAX = 10;
+export const SITE_FAQ_MAX = 12;
+export const SITE_FAQ_ANSWER_MAX_LENGTH = 1500;
 export const SITE_ACTIONS_MAX = 6;
 export const SITE_SOCIAL_LINKS_MAX = 10;
 export const SITE_PHONE_MAX = 40;
@@ -180,20 +190,45 @@ export const siteBlockTypeSchema = z.enum([
   'actions',
   'socialFeed',
   'contact',
+  'text',
+  'quote',
+  'callout',
+  'highlights',
+  'faq',
+  'milestones',
 ]);
 export type SiteBlockType = z.infer<typeof siteBlockTypeSchema>;
 
 /**
  * What the page allows per block type. `max` counts blocks of the type on one page; the hero is
  * pinned to the top. Social feed and contact are page-wide (consent script, `#kontakt`, the
- * contact data), so they come once.
+ * contact data), so they come once. The order here is the order of the block picker.
+ *
+ * Type ids are F0 once merged (Y.Doc, `user_sites.sections`, published snapshots). A new type
+ * touches these tables; the compiler reports a missing entry in every one except the
+ * `Partial` tables of `fieldBindings.ts` (a missing leaf there stays silently inert):
+ * - here: `siteBlockTypeSchema`, this list, `siteBlockObjects`, both union lists, `defaultSiteBlock`
+ *   (and `normaliseBlock` for links and images);
+ * - `richtext/siteDoc.ts`: `OWN_SCALARS`, for card lists `ITEM_SCALARS` + `EMPTY_ITEM`, for rich
+ *   text `BLOCK_RICH_TEXT` / `ITEM_RICH_TEXT`;
+ * - sites-design: `SECTION_ANCHORS` + `isBlockEmpty`, `GROUNDS`, `SAMPLES`, `siteCopy`, a section
+ *   in `renderBlock`;
+ * - sites: `SITE_BLOCK_UI`, `fieldBindings.ts`, `FORMS`, and for card lists `ITEM_NOUN`
+ *   (`fieldPaths.ts`) and `CARDS` (`CanvasToolbar.tsx`);
+ * - the test fixtures (`textBlocksSnapshot`, `emptyTextBlocks`, the contract `CASES`).
  */
 export const SITE_BLOCK_TYPES = [
   { type: 'hero', max: 1, itemMax: null, pinned: true },
   { type: 'about', max: null, itemMax: null, pinned: false },
+  { type: 'text', max: null, itemMax: null, pinned: false },
+  { type: 'quote', max: null, itemMax: null, pinned: false },
   { type: 'heroImage', max: null, itemMax: null, pinned: false },
   { type: 'themes', max: null, itemMax: SITE_THEMES_MAX, pinned: false },
+  { type: 'highlights', max: null, itemMax: SITE_HIGHLIGHTS_MAX, pinned: false },
+  { type: 'milestones', max: null, itemMax: SITE_MILESTONES_MAX, pinned: false },
+  { type: 'faq', max: null, itemMax: SITE_FAQ_MAX, pinned: false },
   { type: 'actions', max: null, itemMax: SITE_ACTIONS_MAX, pinned: false },
+  { type: 'callout', max: null, itemMax: null, pinned: false },
   { type: 'socialFeed', max: 1, itemMax: null, pinned: false },
   { type: 'contact', max: 1, itemMax: null, pinned: false },
 ] as const satisfies readonly {
@@ -203,6 +238,17 @@ export const SITE_BLOCK_TYPES = [
   pinned: boolean;
 }[];
 export type SiteBlockSpec = (typeof SITE_BLOCK_TYPES)[number];
+
+/** The blocks a new site starts with, in this order; new block types are added by hand. */
+export const DEFAULT_PAGE_TYPES = [
+  'hero',
+  'about',
+  'heroImage',
+  'themes',
+  'actions',
+  'socialFeed',
+  'contact',
+] as const satisfies readonly SiteBlockType[];
 
 export function siteBlockSpec<T extends SiteBlockType>(
   type: T
@@ -219,6 +265,8 @@ export interface SiteBlockFields {
   bannerSubtitle: z.ZodType<string>;
   actionText: z.ZodType<string>;
   link: z.ZodType<string>;
+  /** A plain text field up to `max` characters. */
+  plain: (max: number) => z.ZodType<string>;
   instagram: z.ZodOptional<z.ZodType<string>>;
   richText: (max: number) => z.ZodType<RichTextDoc>;
   items: <T extends z.ZodType>(item: T, max: number) => z.ZodType<z.output<T>[]>;
@@ -236,6 +284,59 @@ export function siteBlockObjects(f: SiteBlockFields) {
       type: z.literal('about'),
       title: f.sectionTitle,
       content: f.richText(SITE_ABOUT_MAX_LENGTH),
+    }),
+    text: z.object({
+      ...base,
+      type: z.literal('text'),
+      title: f.sectionTitle,
+      lead: f.plain(SITE_LEAD_MAX),
+      content: f.richText(SITE_TEXT_MAX_LENGTH),
+    }),
+    quote: z.object({
+      ...base,
+      type: z.literal('quote'),
+      text: f.plain(SITE_QUOTE_MAX),
+      author: f.plain(SITE_PERSON_NAME_MAX),
+      role: f.plain(SITE_ROLE_MAX),
+    }),
+    callout: z.object({
+      ...base,
+      type: z.literal('callout'),
+      title: f.sectionTitle,
+      text: f.bannerSubtitle,
+      buttonLabel: f.actionText,
+      buttonUrl: f.link,
+    }),
+    highlights: z.object({
+      ...base,
+      type: z.literal('highlights'),
+      title: f.sectionTitle,
+      items: f.items(
+        z.object({ id: siteIdSchema, title: f.sectionTitle, text: f.plain(SITE_CARD_TEXT_MAX) }),
+        SITE_HIGHLIGHTS_MAX
+      ),
+    }),
+    milestones: z.object({
+      ...base,
+      type: z.literal('milestones'),
+      title: f.sectionTitle,
+      items: f.items(
+        z.object({ id: siteIdSchema, title: f.sectionTitle, text: f.plain(SITE_CARD_TEXT_MAX) }),
+        SITE_MILESTONES_MAX
+      ),
+    }),
+    faq: z.object({
+      ...base,
+      type: z.literal('faq'),
+      title: f.sectionTitle,
+      items: f.items(
+        z.object({
+          id: siteIdSchema,
+          title: f.sectionTitle,
+          content: f.richText(SITE_FAQ_ANSWER_MAX_LENGTH),
+        }),
+        SITE_FAQ_MAX
+      ),
     }),
     heroImage: z.object({
       ...base,
@@ -297,6 +398,7 @@ const ROW_BLOCKS = siteBlockObjects({
   bannerSubtitle: z.string().max(SITE_TAGLINE_MAX),
   actionText: z.string().max(SITE_ACTION_TEXT_MAX),
   link: urlField,
+  plain: (max) => z.string().max(max),
   instagram: z.string().max(INSTAGRAM_USERNAME_MAX).optional(),
   richText: (max) => boundedRichTextDoc(max),
   items: (item, max) => z.array(item).max(max),
@@ -313,11 +415,21 @@ export const siteBlockSchema = z.discriminatedUnion('type', [
   ROW_BLOCKS.actions,
   ROW_BLOCKS.socialFeed,
   ROW_BLOCKS.contact,
+  ROW_BLOCKS.text,
+  ROW_BLOCKS.quote,
+  ROW_BLOCKS.callout,
+  ROW_BLOCKS.highlights,
+  ROW_BLOCKS.faq,
+  ROW_BLOCKS.milestones,
 ]);
 export type SiteBlock = z.infer<typeof siteBlockSchema>;
 export type SiteBlockOf<T extends SiteBlockType> = Extract<SiteBlock, { type: T }>;
 export type SiteThemeItem = SiteBlockOf<'themes'>['items'][number];
 export type SiteActionItem = SiteBlockOf<'actions'>['items'][number];
+/** Blocks that hold a card list, and their cards. */
+export type SiteCardBlock = Extract<SiteBlock, { items: readonly unknown[] }>;
+export type SiteCardType = SiteCardBlock['type'];
+export type SiteCard = SiteCardBlock['items'][number];
 
 export const HERO_ON_TOP_MESSAGE = 'Profil muss oben stehen';
 const DUPLICATE_ID_MESSAGE = 'Kennung doppelt vergeben';
@@ -368,6 +480,19 @@ export function defaultSiteBlock<T extends SiteBlockType>(
   const blocks: { [K in SiteBlockType]: () => SiteBlockOf<K> } = {
     hero: () => ({ id, type: 'hero' }),
     about: () => ({ id, type: 'about', title: 'Wer ich bin', content: emptyRichTextDoc() }),
+    text: () => ({ id, type: 'text', title: '', lead: '', content: emptyRichTextDoc() }),
+    quote: () => ({ id, type: 'quote', text: '', author: '', role: '' }),
+    callout: () => ({
+      id,
+      type: 'callout',
+      title: 'Mach mit!',
+      text: '',
+      buttonLabel: 'Mitmachen',
+      buttonUrl: '#kontakt',
+    }),
+    highlights: () => ({ id, type: 'highlights', title: 'Wofür ich stehe', items: [] }),
+    milestones: () => ({ id, type: 'milestones', title: 'Was ich erreicht habe', items: [] }),
+    faq: () => ({ id, type: 'faq', title: 'Fragen und Antworten', items: [] }),
     heroImage: () => ({
       id,
       type: 'heroImage',
@@ -396,7 +521,7 @@ export function defaultSiteBlock<T extends SiteBlockType>(
 
 /** The page a new site starts with: one block of each type, in the standard order. */
 export function defaultSiteBlocks(newId: () => string): SiteBlock[] {
-  return SITE_BLOCK_TYPES.map((spec) => defaultSiteBlock(spec.type, newId));
+  return DEFAULT_PAGE_TYPES.map((type) => defaultSiteBlock(type, newId));
 }
 
 const LINK_MESSAGE = 'Link muss mit https:// beginnen';
@@ -578,6 +703,7 @@ function snapshotSchemaFor(mode: 'publish' | 'preview') {
     bannerSubtitle: lenient(z.string().max(SITE_TAGLINE_MAX), ''),
     actionText: lenient(z.string().max(SITE_ACTION_TEXT_MAX), ''),
     link: lenient(snapshotLink, ''),
+    plain: (max) => lenient(z.string().max(max), ''),
     instagram: lenient(
       z
         .union([z.literal(''), z.string().regex(/^[A-Za-z0-9._]{1,30}$/, INSTAGRAM_MESSAGE)])
@@ -598,6 +724,12 @@ function snapshotSchemaFor(mode: 'publish' | 'preview') {
     blockObjects.actions,
     blockObjects.socialFeed,
     blockObjects.contact,
+    blockObjects.text,
+    blockObjects.quote,
+    blockObjects.callout,
+    blockObjects.highlights,
+    blockObjects.faq,
+    blockObjects.milestones,
   ]);
   // Publishing checks the page as a whole; the preview drops a block that does not parse and
   // puts a hero on top, so one broken block never blanks the editor.
@@ -795,6 +927,8 @@ function normaliseBlock(block: SiteBlock, locale: SupportedLocale): SiteBlock {
           imageUrl: toPreviewUrl(item.imageUrl),
         })),
       };
+    case 'callout':
+      return { ...block, buttonUrl: localizeActionLink(block.buttonUrl, locale) };
     case 'contact':
       return { ...block, backgroundImageUrl: toPreviewUrl(block.backgroundImageUrl) };
     default:

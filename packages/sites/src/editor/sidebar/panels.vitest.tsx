@@ -125,6 +125,29 @@ describe('PagePanel', () => {
 });
 
 describe('BlocksPanel', () => {
+  it('offers the new blocks in the registry order', () => {
+    renderWithDraft(<BlocksPanel selectedBlockId={null} onAdded={() => {}} />);
+    const names = within(screen.getByRole('list', { name: 'Baustein hinzufügen' }))
+      .getAllByRole('button')
+      .map((button) => button.textContent ?? '');
+    const labels = [
+      'Über mich',
+      'Textabschnitt',
+      'Zitat',
+      'Hero-Bild',
+      'Themen',
+      'Kernpunkte',
+      'Erfolge',
+      'Fragen und Antworten',
+      'Aktionen',
+      'Aufruf-Band',
+      'Instagram',
+      'Kontakt',
+    ];
+    expect(names).toHaveLength(labels.length);
+    labels.forEach((label, i) => expect(names[i]).toContain(label));
+  });
+
   it('adds after the selected block and reports the new id', async () => {
     const onAdded = vi.fn();
     const about = BASE_DRAFT.blocks.find((b) => b.type === 'about');
