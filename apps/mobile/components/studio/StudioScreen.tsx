@@ -1,10 +1,11 @@
 import { useDebouncedSearch } from '@gruenerator/shared/studio-assets';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useQueryClient } from '@tanstack/react-query';
-import { Stack, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { MEDIATHEK_QUERY_KEY } from '../../hooks/useMediathek';
 import { useTheme } from '../../hooks/useTheme';
 import { colors, spacing, typography } from '../../theme';
 import { GRID_MAX_WIDTH } from '../../theme/layout';
@@ -28,6 +29,19 @@ export function StudioScreen() {
   const [searchInput, setSearchInput] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const search = useDebouncedSearch(searchInput);
+
+  // A design made in the web viewer (format strip, a Vorlage) or edited there is
+  // new or changed when the person comes back; web's list refreshes on its own
+  // because it never leaves the page. The first focus is the mount, which loads anyway.
+  const focusedBefore = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (focusedBefore.current) {
+        void queryClient.invalidateQueries({ queryKey: MEDIATHEK_QUERY_KEY });
+      }
+      focusedBefore.current = true;
+    }, [queryClient])
+  );
 
   const refresh = () => {
     setRefreshing(true);
