@@ -512,7 +512,11 @@ export function defaultSiteBlock<T extends SiteBlockType>(
     }),
     contact: () => ({ id, type: 'contact', title: 'Kontakt', backgroundImageUrl: '' }),
   };
-  return blocks[type]() as SiteBlockOf<T>;
+  // `type` reaches here from server-side site ops, too: only own keys, so a name
+  // like `constructor` cannot dispatch to an Object.prototype method.
+  const make = Object.hasOwn(blocks, type) ? blocks[type] : null;
+  if (!make) throw new Error(`unknown site block type: ${String(type)}`);
+  return make() as SiteBlockOf<T>;
 }
 
 /** The page a new site starts with: one block of each type, in the standard order. */
@@ -647,10 +651,10 @@ const isMailtoLink = (value: string): boolean => {
   return !/[?\s]/.test(address) && z.string().email().safeParse(address).success;
 };
 
-const isActionLink = (value: string): boolean =>
+export const isActionLink = (value: string): boolean =>
   isHttpUrl(value) || isMailtoLink(value) || /^#[a-z][a-z0-9-]*$/.test(value);
 
-const isSiteImage = (value: string): boolean =>
+export const isSiteImage = (value: string): boolean =>
   value === '' ||
   /^\/api\/share\/[A-Za-z0-9_-]{6,128}\/preview$/.test(value) ||
   /^\/api\/image-picker\/stock-image\/[A-Za-z0-9_-]+\.[A-Za-z0-9]+$/.test(value);

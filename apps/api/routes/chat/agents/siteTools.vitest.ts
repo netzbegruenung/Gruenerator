@@ -1,0 +1,110 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { listMock, findMock, applyMock, publishMock } = vi.hoisted(() => ({
+  listMock: vi.fn(),
+  findMock: vi.fn(),
+  applyMock: vi.fn(),
+  publishMock: vi.fn(),
+}));
+
+vi.mock('../../../services/sites/siteService.js', () => ({
+  listSitesFor: listMock,
+  publishSiteFor: publishMock,
+  publicSiteUrl: (subdomain: string) => `https://grsites.test/${subdomain}`,
+}));
+vi.mock('../../../services/sites/siteDraftOps.js', () => ({
+  findSite: findMock,
+  applySiteDraftOps: applyMock,
+  readSiteOutline: vi.fn(),
+}));
+vi.mock('../../../services/sites/generation/createGeneratedSite.js', () => ({
+  createGeneratedSite: vi.fn(),
+}));
+
+import {
+  makeSiteEditTool,
+  makeSitePublishTool,
+  makeSitesReadTool,
+  publishHint,
+} from './siteTools.js';
+
+import type { PersonalToolCtx } from './personalDataTools.js';
+
+const ctx = {
+  state: { agentConfig: { userId: 'u1' }, messages: [] },
+  sourceRegistry: { note: vi.fn() },
+} as unknown as PersonalToolCtx;
+
+const run = (tool: ReturnType<typeof makeSitesReadTool>, args: unknown) =>
+  (tool.execute as (a: unknown, o: unknown) => Promise<Record<string, unknown>>)(args, {
+    toolCallId: 't',
+    messages: [],
+  });
+
+const site = {
+  id: 's1',
+  subdomain: 'anna',
+  site_title: 'Anna',
+  is_published: false,
+  role: 'admin',
+  group: null,
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  findMock.mockResolvedValue({ site });
+});
+
+describe('sites_lesen', () => {
+  it('lists the sites with the editor link', async () => {
+    listMock.mockResolvedValue([site]);
+    const result = await run(makeSitesReadTool(ctx), {});
+    expect(result['sites']).toEqual([
+      {
+        titel: 'Anna',
+        adresse: 'anna',
+        rolle: 'admin',
+        status: 'Entwurf',
+        editor_link: '/sites/anna',
+      },
+    ]);
+  });
+});
+
+describe('site_bearbeiten', () => {
+  it('tells the model to read again on a stale rev, nothing saved', async () => {
+    applyMock.mockResolvedValue({ ok: false, code: 'changed', stale: ['b1'] });
+    const result = await run(makeSiteEditTool(ctx), {
+      site: 'anna',
+      aenderungen: [{ op: 'remove_block', block: 'b1', rev: 'abcdef12' }],
+    });
+    expect(result).toMatchObject({ error: 'changed', stale: ['b1'] });
+    expect(String(result['note'])).toContain('neu');
+  });
+
+  it('passes the ops to the one write path of the found site', async () => {
+    applyMock.mockResolvedValue({ ok: true, added: [], outline: null });
+    const aenderungen = [{ op: 'hide_block', block: 'b1', hidden: true }];
+    await run(makeSiteEditTool(ctx), { site: 'anna', aenderungen });
+    expect(applyMock).toHaveBeenCalledWith('u1', 's1', aenderungen);
+  });
+});
+
+describe('site_veroeffentlichen', () => {
+  it('names the missing imprint as a job for the editor', async () => {
+    publishMock.mockResolvedValue({
+      ok: false,
+      code: 'not_ready',
+      issues: [{ path: 'legal', message: 'Impressumsangaben fehlen' }],
+    });
+    const result = await run(makeSitePublishTool(ctx), { site: 'anna', veroeffentlichen: true });
+    expect(result['note']).toBe(publishHint([{ path: 'legal', message: '' }]));
+    expect(String(result['note'])).toContain('Impressum');
+  });
+
+  it('returns the public address after publishing', async () => {
+    publishMock.mockResolvedValue({ ok: true, site: { ...site, is_published: true } });
+    const result = await run(makeSitePublishTool(ctx), { site: 'anna', veroeffentlichen: true });
+    expect(result).toMatchObject({ ok: true, oeffentlich: 'https://grsites.test/anna' });
+  });
+});
