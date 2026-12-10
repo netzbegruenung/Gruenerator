@@ -53,8 +53,20 @@ vi.mock('../../utils/adminAuthz.js', () => ({
   listInstanceAdminIds: async () => [admin, envAdmin],
 }));
 
+const postGithubIssue = vi.hoisted(() =>
+  vi.fn(async (_input: { title: string; body: string; labels: string[] }) => ({
+    number: 42,
+    url: 'https://github.com/netzbegruenung/Gruenerator/issues/42',
+  }))
+);
+vi.mock('./githubIssues.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  postGithubIssue,
+}));
+
 const {
   countUnansweredThreads,
+  createIssueForThread,
   countUnreadReplies,
   createThread,
   InvalidScreenshotError,
@@ -136,6 +148,49 @@ describe.skipIf(!url)('Support (supportService)', () => {
     const opened = await readThreadAsAdmin(admin, thread.id);
     expect(opened?.thread.githubIssue).toBeNull();
     expect(typeof opened?.issueToolEnabled).toBe('boolean');
+  });
+
+  it('creates exactly one issue when two admins click at once', async () => {
+    const { thread } = await createThread(eva, { message: 'Export hängt, Eva' });
+    postGithubIssue.mockClear();
+    const input = {
+      kind: 'bug' as const,
+      title: 'Export hangs',
+      body: 'Eva says hi',
+      area: 'web' as const,
+    };
+    const results = await Promise.all([
+      createIssueForThread(thread.id, input),
+      createIssueForThread(thread.id, input),
+    ]);
+    expect(results.map((r) => r.kind).sort()).toEqual(['created', 'exists']);
+    expect(postGithubIssue).toHaveBeenCalledTimes(1);
+    const sent = postGithubIssue.mock.calls[0]![0];
+    expect(sent.body).not.toContain('Eva');
+    expect(sent.labels).toEqual(['support', 'bug', 'area: web']);
+    const opened = await readThreadAsAdmin(admin, thread.id);
+    expect(opened?.thread.githubIssue).toEqual({
+      number: 42,
+      url: 'https://github.com/netzbegruenung/Gruenerator/issues/42',
+    });
+  });
+
+  it('releases the reservation when GitHub rejects the issue', async () => {
+    const { thread } = await createThread(eva, { message: 'Noch ein Fehler' });
+    postGithubIssue.mockRejectedValueOnce(new Error('422'));
+    const input = { kind: 'bug' as const, title: 'T', body: 'B', area: 'web' as const };
+    await expect(createIssueForThread(thread.id, input)).rejects.toThrow('422');
+    const { rows } = await pool.query(
+      'SELECT github_issue_pending, github_issue_number FROM support_threads WHERE id = $1',
+      [thread.id]
+    );
+    expect(rows[0]).toEqual({ github_issue_pending: false, github_issue_number: null });
+    expect((await createIssueForThread(thread.id, input)).kind).toBe('created');
+  });
+
+  it('reports not_found for an unknown thread', async () => {
+    const input = { kind: 'bug' as const, title: 'T', body: 'B', area: 'web' as const };
+    expect((await createIssueForThread(randomUUID(), input)).kind).toBe('not_found');
   });
 
   it('keeps foreign threads closed to the person', async () => {

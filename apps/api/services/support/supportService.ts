@@ -16,6 +16,8 @@ import {
   type AdminSupportThreadResponse,
   type AdminSupportThreadSummary,
   type FeedbackPageContext,
+  type SupportGithubIssue,
+  type SupportIssueCreateBody,
   type SupportMessage,
   type SupportSendBody,
   type SupportSenderRole,
@@ -23,7 +25,7 @@ import {
   type SupportThreadStatus,
   type SupportThreadSummary,
 } from '@gruenerator/contracts';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 
 import { profiles } from '../../database/schema/core.js';
 import {
@@ -43,7 +45,9 @@ import {
   markGroupAsRead,
 } from '../notifications/NotificationService.js';
 
-import { githubIssuesConfigured } from './githubIssues.js';
+import { githubIssuesConfigured, labelsFor, postGithubIssue } from './githubIssues.js';
+import { scrubIssueText } from './issueScrub.js';
+import { loadIssueThread } from './supportIssueDraft.js';
 
 const log = createLogger('supportService');
 
@@ -565,3 +569,59 @@ export async function anyAttachment(
 
 export const toDataUrl = (att: { mime: string; data: Buffer }): string =>
   `data:${att.mime};base64,${att.data.toString('base64')}`;
+
+// ── GitHub issues ───────────────────────────────────────────────────────────
+
+export type CreateIssueResult =
+  { kind: 'created'; issue: SupportGithubIssue } | { kind: 'exists' } | { kind: 'not_found' };
+
+/**
+ * Sends what the admin approved to GitHub. The thread is reserved first
+ * (`github_issue_pending`), so a double click or two admins create one issue;
+ * a GitHub failure releases it and rethrows.
+ */
+export async function createIssueForThread(
+  threadId: string,
+  input: SupportIssueCreateBody
+): Promise<CreateIssueResult> {
+  const thread = await loadIssueThread(threadId);
+  if (!thread) return { kind: 'not_found' };
+
+  const db = getDrizzleInstance();
+  const reserved = await db
+    .update(supportThreads)
+    .set({ github_issue_pending: true })
+    .where(
+      and(
+        eq(supportThreads.id, threadId),
+        isNull(supportThreads.github_issue_number),
+        eq(supportThreads.github_issue_pending, false)
+      )
+    )
+    .returning({ id: supportThreads.id });
+  if (reserved.length === 0) return { kind: 'exists' };
+
+  let issue: SupportGithubIssue;
+  try {
+    issue = await postGithubIssue({
+      title: scrubIssueText(input.title, thread.person),
+      body: scrubIssueText(input.body, thread.person),
+      labels: labelsFor(input.kind, input.area),
+    });
+  } catch (error) {
+    await db
+      .update(supportThreads)
+      .set({ github_issue_pending: false })
+      .where(eq(supportThreads.id, threadId));
+    throw error;
+  }
+  await db
+    .update(supportThreads)
+    .set({
+      github_issue_pending: false,
+      github_issue_number: issue.number,
+      github_issue_url: issue.url,
+    })
+    .where(eq(supportThreads.id, threadId));
+  return { kind: 'created', issue };
+}
