@@ -90,7 +90,7 @@ export const SECTIONS: DocSection[] = [
     id: 'sonstiges',
     label: 'Sonstiges',
     description: 'Was in keinen der anderen Bereiche gehört.',
-    intro: '/docs/sonstiges/inhaltsdatenbank',
+    intro: '/docs/sonstiges/einstellungen',
     sidebarId: 'sonstigesSidebar',
     topPages: [
       { label: 'Einstellungen', to: '/docs/sonstiges/einstellungen' },
