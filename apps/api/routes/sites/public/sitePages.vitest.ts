@@ -331,6 +331,20 @@ describe('site pages', () => {
     expect((await get('/api/image-picker/stock-image/nope-unsplash.jpg')).status).toBe(404);
   }, 30_000);
 
+  it('German sites link the sunflower icon, Austrian ones none, and /favicon.ico never 404s (#6187)', async () => {
+    expect(await (await get('/anna')).text()).toContain(
+      '<link rel="icon" type="image/svg+xml" href="/_site/favicon.svg"/>'
+    );
+    loadSnapshot.mockResolvedValue(AUSTRIAN);
+    expect(await (await get('/anna')).text()).not.toContain('rel="icon"');
+
+    const icon = await get('/_site/favicon.svg');
+    expect(icon.status).toBe(200);
+    expect(icon.headers.get('content-type')).toBe('image/svg+xml; charset=utf-8');
+    expect(await icon.text()).toMatch(/^<svg [^>]*>.*<\/svg>$/);
+    expect((await get('/favicon.ico')).status).toBe(204);
+  });
+
   it('robots.txt allows crawling', async () => {
     const res = await get('/robots.txt');
     expect(res.headers.get('content-type')).toBe('text/plain; charset=utf-8');
