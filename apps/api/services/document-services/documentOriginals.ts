@@ -38,12 +38,13 @@ export function resolveOriginalPath(relative: string): string | null {
 
 /** A kept original that the PDF-Editor can open (uploads before 11/2026 and Wolke files have none). */
 export function isPdfOriginal(row: {
-  filename?: string | null;
+  filename?: unknown;
   file_path?: unknown;
-}): row is { filename?: string | null; file_path: string } {
+}): row is { filename?: unknown; file_path: string } {
   return (
     typeof row.file_path === 'string' &&
     row.file_path.length > 0 &&
+    typeof row.filename === 'string' &&
     resolveDocumentUploadFormat(row.filename)?.extension === '.pdf'
   );
 }
