@@ -14,6 +14,8 @@
  * 6. On reject: action is deleted, no side effects
  */
 
+import { isNewBoardCard } from '@gruenerator/shared/utils';
+
 import { jsonBody } from '../../middleware/jsonBody.js';
 import { ensureHtml } from '../../services/docs/contentNormalization.js';
 import { createAuthenticatedRouter } from '../../utils/keycloak/index.js';
@@ -199,28 +201,32 @@ export async function executeAction(
         throw new Error('Keine Berechtigung, dieses Board zu bearbeiten.');
       }
 
-      const { addRowsToBoard } = await import('../../services/boards/BoardService.js');
-      await addRowsToBoard(boardId, rows, action.userId);
+      // The payload comes back from storage: a malformed card refuses the whole action.
+      if (!Array.isArray(rows) || !rows.every(isNewBoardCard)) {
+        throw new Error('Die vorgeschlagenen Karten sind ungültig.');
+      }
+      const { addBoardCards } = await import('../../services/boards/boardLiveWrites.js');
+      // Throws when Hocuspocus is unreachable — the caller releases the claim, the card stays confirmable.
+      await addBoardCards(boardId, rows, action.userId);
       // Eine im Chat aufgelöste Person (`boards_tasks` add_card) bekommt, was eine
       // Zuweisung im Web auslöst: Verlaufseintrag und Benachrichtigung.
       const assigned = rows.flatMap((row) => {
-        const a = row.assignee as { id?: unknown; name?: unknown } | null | undefined;
-        return typeof row.id === 'string' && a && typeof a.id === 'string' && a.id
-          ? [{ cardId: row.id, id: a.id, name: typeof a.name === 'string' ? a.name : '' }]
+        const a = row.assignee;
+        return row.id && a && typeof a === 'object' && a.id
+          ? [{ cardId: row.id, id: a.id, name: a.name ?? '' }]
           : [];
       });
       if (assigned.length) {
         const { recordAssignment } =
           await import('../../services/boards/cardAssignmentNotifications.js');
         for (const a of assigned) {
-          const title = rows.find((r) => r.id === a.cardId)?.title;
           await recordAssignment({
             boardId,
             cardId: a.cardId,
             userId: action.userId,
             names: [a.name],
             addedAssigneeIds: [a.id],
-            cardTitle: typeof title === 'string' ? title : null,
+            cardTitle: rows.find((r) => r.id === a.cardId)?.title ?? null,
           });
         }
       }
