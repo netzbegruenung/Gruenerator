@@ -13,10 +13,14 @@
  * „fasse das pdf zusammen", und der Planer beantwortete sie aus `media` und
  * `find_content` — mit einem fremden Konto-Dokument.
  */
+import { searchScopedDocuments } from '../../../../agents/langgraph/ChatGraph/nodes/agentNotebookScope.js';
 import {
   executeMultiDocFanout,
   type MultiDocFanoutResult,
 } from '../../../../agents/langgraph/ChatGraph/nodes/searchNode.js';
+import { COLLECTION_MAP } from '../../../../config/collectionMap.js';
+import { loadPriorityLookup } from '../../../../services/notebook/resolvePriorities.js';
+import { createLogger } from '../../../../utils/logger.js';
 import { attachedPageUrls } from '../../agents/namedPages.js';
 import { wholeDocumentSkipsRetrieval } from '../wholeDocument.js';
 
@@ -28,6 +32,8 @@ import type {
   DocumentSourceKind,
   SearchResult,
 } from '../../../../agents/langgraph/ChatGraph/types.js';
+
+const log = createLogger('attachedDocuments');
 
 export const ATTACHED_DOCS_TOOL = 'dokumente_lesen';
 
@@ -229,8 +235,66 @@ export async function retrieveAttachedDocuments(
     }
   );
   const flat = Object.values(fanout.perSourceResults).flat();
+  // Ein eigenes Notebook hat keine Sammlung, der Fan-out findet darin nichts.
+  // Gesucht wird es über seine aufgelösten Dateien, wie im Einzelpfad.
+  const notebookDocIds = state.notebookDocumentIds ?? [];
+  if (
+    notebookDocIds.length > 0 &&
+    sources.some((s) => s.kind === 'notebook' && !s.collectionIds?.length)
+  ) {
+    flat.push(
+      ...(await searchScopedDocuments({
+        query,
+        userId: state.agentConfig.userId ?? undefined,
+        documentIds: notebookDocIds,
+        documentNotebookIds: state.documentNotebookIds,
+      }).catch((err: unknown) => {
+        // Ein Ausfall hier kostet die Notebook-Passagen, nicht die übrigen Quellen.
+        log.warn(`[Agentic] Suche im eigenen Notebook fehlgeschlagen: ${String(err)}`);
+        return [];
+      }))
+    );
+  }
   flat.sort((a, b) => (b.relevance || 0) - (a.relevance || 0));
-  return withDocumentLengths(flat, state.agentConfig.userId ?? null);
+  return withDocumentLengths(
+    await withSourcePriorities(flat, state),
+    state.agentConfig.userId ?? null
+  );
+}
+
+/**
+ * Stempelt die Stufe an, die eine Passage in ihrem Notebook hat — Datei im
+ * eigenen Notebook (`documentNotebookIds`), Kategorie im LV-Notebook (über die
+ * System-Sammlung des Treffers). Die Quellenzeile zeigt sie als
+ * `[maßgeblich]`/`[nachrangig]`; ein Lesefehler kostet nur die Stufe.
+ */
+async function withSourcePriorities(
+  results: SearchResult[],
+  state: ChatGraphState
+): Promise<SearchResult[]> {
+  const notebookOf = (r: SearchResult) =>
+    r.documentId ? state.documentNotebookIds?.[r.documentId] : undefined;
+  const systemOf = (r: SearchResult) =>
+    r.collectionId ? COLLECTION_MAP[r.collectionId]?.systemId : undefined;
+  const collections = new Map<string, boolean>();
+  for (const r of results) {
+    const notebook = notebookOf(r);
+    const system = systemOf(r);
+    if (notebook) collections.set(notebook, false);
+    else if (system) collections.set(system, true);
+  }
+  if (collections.size === 0) return results;
+  const lookup = await loadPriorityLookup(
+    [...collections].map(([id, isSystem]) => ({ id, isSystem }))
+  );
+  return results.map((r) => {
+    const priority = lookup({
+      collection_id: notebookOf(r) ?? systemOf(r),
+      document_id: r.documentId ?? '',
+      content_type: r.contentType ?? null,
+    });
+    return priority === 'high' || priority === 'low' ? { ...r, priority } : r;
+  });
 }
 
 /**

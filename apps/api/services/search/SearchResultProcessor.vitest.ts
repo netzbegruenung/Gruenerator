@@ -480,3 +480,43 @@ describe('deduplicateResults', () => {
     expect(deduplicateResults([r('a', 1, ''), r('b', 1, '')])).toHaveLength(2);
   });
 });
+
+describe('filterAndSortResults priority', () => {
+  it('high sorts above a slightly stronger normal hit', () => {
+    const results = filterAndSortResults(
+      [{ ...cut('wahlprogramm', 0.8), priority: 'high' }, cut('pm', 0.81)],
+      { threshold: 0.35 }
+    );
+    expect(results.map((r) => r.document_id)).toEqual(['wahlprogramm', 'pm']);
+  });
+
+  it('priority never rescues a hit below the threshold', () => {
+    const results = filterAndSortResults([{ ...cut('schwach', 0.34), priority: 'high' }], {
+      threshold: 0.35,
+    });
+    expect(results).toHaveLength(0);
+  });
+
+  it('no priority keeps the old order', () => {
+    const results = filterAndSortResults([cut('a', 0.7), cut('b', 0.75)], { threshold: 0.35 });
+    expect(results.map((r) => r.document_id)).toEqual(['b', 'a']);
+  });
+});
+
+describe('priority and content_type travel with the result', () => {
+  it('expandResultsToChunks carries content_type from top_chunks[0]', () => {
+    const [expanded] = expandResultsToChunks([
+      {
+        document_id: 'doc-1',
+        title: 'Beschluss',
+        top_chunks: [{ chunk_index: 0, preview: 'x', content_type: 'beschluss' }],
+      },
+    ]);
+    expect(expanded.content_type).toBe('beschluss');
+  });
+
+  it('buildReferencesMap carries priority', () => {
+    const refs = buildReferencesMap([{ ...cut('a', 0.9), priority: 'high' }]);
+    expect(refs['1'].priority).toBe('high');
+  });
+});
