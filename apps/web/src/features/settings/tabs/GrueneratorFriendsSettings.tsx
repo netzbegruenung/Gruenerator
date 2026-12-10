@@ -5,22 +5,24 @@
  *
  * Gespeichert wird jede Änderung sofort über `PUT /api/friends/:id/settings`
  * (nur die geänderten Felder); Texte beim Verlassen des Felds. Was leer bleibt,
- * nimmt der Server aus den Rollen — die Vorschläge stehen unter dem Feld.
+ * nimmt der Server aus dem verknüpften Projekt, sonst aus den Rollen — woher
+ * der Wert dann kommt, steht unter dem Feld. Admins des Projekts setzen dessen
+ * Vorgaben über `PUT /api/friends/:id/project-defaults`.
  */
 import {
   FRIEND_LANDESVERBAND_LABELS,
   FRIEND_RUN_HOURS,
-  type FriendId,
   type FriendLandesverband,
   type FriendPlatform,
+  type FriendProjectDefaults,
+  type FriendProjectDefaultsBody,
   type FriendSettingsBody,
   type FriendSettingsResponse,
   type FriendTone,
 } from '@gruenerator/contracts';
 import { FRIENDS } from '@gruenerator/shared/agents';
-import { ApiError, getContractsClient } from '@gruenerator/shared/api';
+import { friendFallbacks, useFriendSettings } from '@gruenerator/shared/hooks';
 import { Button, Checkbox, Input, Switch, useAnnouncement } from '@gruenerator/ui';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Megaphone } from 'lucide-react';
 import { useState } from 'react';
 
@@ -28,8 +30,6 @@ import SegmentedControl from '../components/SegmentedControl';
 import { ROW_TEXT_INDENT, SettingsList, SettingsListRow } from '../components/SettingsListRow';
 import SettingsRow from '../components/SettingsRow';
 import SettingsSection from '../components/SettingsSection';
-
-const settingsKey = (friendId: FriendId) => ['friends', 'settings', friendId] as const;
 
 const TONES: { value: FriendTone; label: string }[] = [
   { value: 'locker', label: 'Locker' },
@@ -95,46 +95,13 @@ function FriendSettingsBlock({ friend }: { friend: (typeof FRIENDS)[number] }) {
   // Offen, solange es nur einen Friend gibt: die Suche springt sonst auf
   // Zeilen, die zugeklappt gar nicht im Dokument stehen.
   const [open, setOpen] = useState(FRIENDS.length === 1);
-  const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   useAnnouncement(error ?? '', 'assertive');
-
-  const { data: settings, isError } = useQuery({
-    queryKey: settingsKey(friendId),
-    queryFn: async () => {
-      const res = await getContractsClient().friends.getSettings({ params: { friendId } });
-      if (res.status !== 200) throw new ApiError(res.status, 'Friend-Einstellungen nicht geladen');
-      return res.body;
-    },
-  });
-
-  const save = useMutation({
-    mutationFn: async (patch: FriendSettingsBody) => {
-      const res = await getContractsClient().friends.settings({
-        params: { friendId },
-        body: patch,
-      });
-      if (res.status !== 200)
-        throw new ApiError(res.status, 'Friend-Einstellung nicht gespeichert');
-      return res.body;
-    },
-    onMutate: async (patch) => {
-      await queryClient.cancelQueries({ queryKey: settingsKey(friendId) });
-      const previous = queryClient.getQueryData<FriendSettingsResponse>(settingsKey(friendId));
-      if (previous) queryClient.setQueryData(settingsKey(friendId), { ...previous, ...patch });
-      return { previous };
-    },
-    onSuccess: (body) => {
-      queryClient.setQueryData(settingsKey(friendId), body);
-      setError(null);
-      // Die Seitenleiste zeigt „Meldet sich von selbst" aus der Friends-Liste.
-      void queryClient.invalidateQueries({ queryKey: ['friends'], exact: true });
-    },
-    onError: (_error, _patch, context) => {
-      if (context?.previous) queryClient.setQueryData(settingsKey(friendId), context.previous);
-      setError('Die Einstellung konnte nicht gespeichert werden.');
-    },
-  });
+  const {
+    settings: { data: settings, isError },
+    save,
+    saveDefaults,
+  } = useFriendSettings(friendId, { onSaved: () => setError(null), onError: setError });
 
   const status = !settings
     ? null
@@ -167,7 +134,8 @@ function FriendSettingsBlock({ friend }: { friend: (typeof FRIENDS)[number] }) {
             title={title}
             settings={settings}
             set={(patch) => save.mutate(patch)}
-            saving={save.isPending}
+            setDefaults={(body) => saveDefaults.mutate(body)}
+            saving={save.isPending || saveDefaults.isPending}
             error={error}
           />
         </div>
@@ -180,17 +148,25 @@ function FriendSettingsRows({
   title,
   settings,
   set,
+  setDefaults,
   saving,
   error,
 }: {
   title: string;
   settings: FriendSettingsResponse;
   set: (patch: FriendSettingsBody) => void;
+  setDefaults: (body: FriendProjectDefaultsBody) => void;
   saving: boolean;
   error: string | null;
 }) {
   const suggestions = settings.suggestions;
-  const roleLv = suggestions?.landesverband ?? null;
+  const project = settings.project ?? null;
+  const projectOptions = settings.projectOptions ?? [];
+  const fallback = friendFallbacks(settings);
+  const fallbackLv = fallback.landesverband;
+  const fallbackLvSource =
+    fallback.landesverbandFrom === 'project' ? 'Aus dem Projekt' : 'Aus deinen Rollen';
+  const fallbackPostsFor = fallback.postsFor;
   const lvValue = settings.landesverband ?? '';
   const off = !settings.proactive;
 
@@ -244,13 +220,44 @@ function FriendSettingsRows({
         />
       </SettingsRow>
 
+      <SettingsRow id="friends.social.projekt">
+        <select
+          aria-label="Projekt"
+          className={SELECT_CLASS}
+          value={project?.id ?? ''}
+          disabled={saving || (projectOptions.length === 0 && !project)}
+          onChange={(e) => set({ projectId: e.target.value || null })}
+        >
+          <option value="">
+            {projectOptions.length === 0 ? 'Du bist in keinem Projekt' : 'Kein Projekt'}
+          </option>
+          {projectOptions.map((option) => (
+            <option key={option.id} value={option.id}>
+              {option.name}
+            </option>
+          ))}
+        </select>
+      </SettingsRow>
+
+      {project?.canEditDefaults && (
+        <SettingsRow id="friends.social.projekt_vorgaben">
+          <ProjectDefaultsForm
+            key={JSON.stringify(project.defaults)}
+            projectName={project.name}
+            defaults={project.defaults}
+            disabled={saving}
+            onSave={(defaults) => setDefaults({ projectId: project.id, ...defaults })}
+          />
+        </SettingsRow>
+      )}
+
       <SettingsRow id="friends.social.postet_fuer">
         <div className="flex flex-col items-end gap-1.5">
           <TextSetting
             key={settings.postsFor ?? ''}
             label="Wofür postest du?"
             value={settings.postsFor}
-            placeholder={suggestions?.postsFor[0] ?? 'z. B. Ortsverband Alfter'}
+            placeholder={fallbackPostsFor ?? 'z. B. Ortsverband Alfter'}
             maxLength={120}
             disabled={saving}
             onSave={(next) => set({ postsFor: next })}
@@ -270,24 +277,32 @@ function FriendSettingsRows({
               ))}
             </div>
           )}
-          {!settings.postsFor && suggestions?.postsFor[0] && (
+          {!settings.postsFor && fallbackPostsFor && (
             <p className="m-0 text-xs text-grey-500 dark:text-grey-400">
-              Leer: „{suggestions.postsFor[0]}“ aus deinen Rollen
+              Leer: „{fallbackPostsFor}“{' '}
+              {fallback.postsForFrom === 'project' ? 'aus dem Projekt' : 'aus deinen Rollen'}
             </p>
           )}
         </div>
       </SettingsRow>
 
       <SettingsRow id="friends.social.account">
-        <TextSetting
-          key={settings.account ?? ''}
-          label="Dein Account"
-          value={settings.account}
-          placeholder="@gruene_hennef"
-          maxLength={60}
-          disabled={saving}
-          onSave={(next) => set({ account: next })}
-        />
+        <div className="flex flex-col items-end gap-1.5">
+          <TextSetting
+            key={settings.account ?? ''}
+            label="Dein Account"
+            value={settings.account}
+            placeholder={fallback.account ?? '@gruene_hennef'}
+            maxLength={60}
+            disabled={saving}
+            onSave={(next) => set({ account: next })}
+          />
+          {!settings.account && fallback.account && (
+            <p className="m-0 text-xs text-grey-500 dark:text-grey-400">
+              Leer: „{fallback.account}“ aus dem Projekt
+            </p>
+          )}
+        </div>
       </SettingsRow>
 
       <SettingsRow id="friends.social.landesverband">
@@ -302,9 +317,7 @@ function FriendSettingsRows({
           }
         >
           <option value="">
-            {roleLv
-              ? `Aus deinen Rollen: ${FRIEND_LANDESVERBAND_LABELS[roleLv]}`
-              : 'Aus deinen Rollen: keiner'}
+            {`${fallbackLvSource}: ${fallbackLv ? FRIEND_LANDESVERBAND_LABELS[fallbackLv] : 'keiner'}`}
           </option>
           {(Object.keys(FRIEND_LANDESVERBAND_LABELS) as FriendLandesverband[]).map((code) => (
             <option key={code} value={code}>
@@ -359,6 +372,79 @@ function FriendSettingsRows({
 
       {error && <p className="m-0 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
     </div>
+  );
+}
+
+/**
+ * Was das Projekt für alle vorgibt, die nichts Eigenes eintragen. Nur für
+ * Admins des Projekts; gespeichert wird alles zusammen mit „Speichern".
+ */
+function ProjectDefaultsForm({
+  projectName,
+  defaults,
+  disabled,
+  onSave,
+}: {
+  projectName: string;
+  defaults: FriendProjectDefaults;
+  disabled: boolean;
+  onSave: (next: FriendProjectDefaults) => void;
+}) {
+  const [draft, setDraft] = useState(defaults);
+  const changed =
+    (draft.postsFor ?? '').trim() !== (defaults.postsFor ?? '') ||
+    (draft.account ?? '').trim() !== (defaults.account ?? '') ||
+    draft.landesverband !== defaults.landesverband;
+  return (
+    <form
+      className="flex flex-col items-end gap-1.5"
+      aria-label={`Vorgaben für alle in ${projectName}`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(draft);
+      }}
+    >
+      <Input
+        aria-label={`Wofür in ${projectName} gepostet wird`}
+        className="h-8 w-64 max-w-full text-sm"
+        value={draft.postsFor ?? ''}
+        maxLength={120}
+        placeholder="Wofür wird gepostet?"
+        disabled={disabled}
+        onChange={(e) => setDraft({ ...draft, postsFor: e.target.value })}
+      />
+      <Input
+        aria-label={`Account von ${projectName}`}
+        className="h-8 w-64 max-w-full text-sm"
+        value={draft.account ?? ''}
+        maxLength={60}
+        placeholder="Account des Projekts"
+        disabled={disabled}
+        onChange={(e) => setDraft({ ...draft, account: e.target.value })}
+      />
+      <select
+        aria-label={`Landesverband von ${projectName}`}
+        className={`${SELECT_CLASS} w-64 max-w-full`}
+        value={draft.landesverband ?? ''}
+        disabled={disabled}
+        onChange={(e) =>
+          setDraft({
+            ...draft,
+            landesverband: e.target.value ? (e.target.value as FriendLandesverband) : null,
+          })
+        }
+      >
+        <option value="">Kein Landesverband vorgegeben</option>
+        {(Object.keys(FRIEND_LANDESVERBAND_LABELS) as FriendLandesverband[]).map((code) => (
+          <option key={code} value={code}>
+            {FRIEND_LANDESVERBAND_LABELS[code]}
+          </option>
+        ))}
+      </select>
+      <Button type="submit" size="sm" variant="secondary" disabled={disabled || !changed}>
+        Für alle speichern
+      </Button>
+    </form>
   );
 }
 
