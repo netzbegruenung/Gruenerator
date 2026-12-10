@@ -16,7 +16,7 @@ import { Placeholder } from '../Placeholder.js';
 import { SiteRichText } from '../SiteRichText.js';
 
 const QUESTION =
-  'site:flex site:w-full site:items-center site:justify-between site:gap-4 site:py-4 site:text-h3 site:leading-[1.2] site:text-heading site:hyphens-manual site:break-words';
+  'site:flex site:w-full site:items-center site:justify-between site:gap-4 site:py-4 site:text-h3 site:font-[700] site:leading-[1.2] site:text-heading site:hyphens-manual site:break-words';
 
 function Chevron({ at }: { at: boolean }) {
   return (
