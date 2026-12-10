@@ -8,7 +8,7 @@ import { makeNuudelReadTool, nuudelConfigured } from '../chat/agents/nuudelTools
 
 import { makeMcpPersonalCtx, registerAiTool } from './chatToolBridge.js';
 
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 
 export const NUUDEL_MCP_TOOL = 'nuudel_umfrage_lesen';
 

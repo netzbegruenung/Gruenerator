@@ -4,7 +4,7 @@ import { makeMediaTool } from '../chat/agents/personalDataTools.js';
 
 import { makeMcpPersonalCtx, registerAiTool } from './chatToolBridge.js';
 
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 
 const searchReels = vi.fn<(...a: unknown[]) => unknown>();
 const getReelTranscript = vi.fn<(...a: unknown[]) => unknown>();

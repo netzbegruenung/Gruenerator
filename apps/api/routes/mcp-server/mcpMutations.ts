@@ -44,6 +44,7 @@ import { hasWriteAccess } from '../chat/confirmController.js';
 import { checkNotebookAccess } from '../notebook/notebookAccess.js';
 
 import { absolutizeUrl } from './chatToolBridge.js';
+import { resolveMemberProject } from './projectContextTools.js';
 
 import type { AttachWolkeFolderResult } from '../../services/notebook/notebookWolkeAttach.js';
 
@@ -182,14 +183,11 @@ const GROUP_NOT_FOUND = 'Projekt nicht gefunden, oder du bist kein Mitglied.';
 const ADD_TEXT_MAX_CHARS = 100_000;
 
 /** Projekt über groupId oder groupName — nur aktive Mitgliedschaften, nie trashed. */
-async function resolveMemberGroup(userId: string, args: Record<string, unknown>) {
-  const groupId = typeof args.groupId === 'string' ? args.groupId.trim() : '';
-  const groupName = typeof args.groupName === 'string' ? args.groupName.trim() : '';
-  if (groupId) return getGroupForMember(groupId, userId);
-  if (!groupName) return null;
-  // findGroups liefert auch öffentliche Fremdgruppen (role leer) — die zählen nicht.
-  const match = (await findGroups(userId, groupName, 5)).find((g) => g.role);
-  return match ? getGroupForMember(match.id, userId) : null;
+/** Projekt per id oder Name unter den eigenen Mitgliedschaften — eine Regel für alle MCP-Projektaktionen. */
+export async function resolveMemberGroup(userId: string, args: Record<string, unknown>) {
+  const str = (v: unknown) => (typeof v === 'string' ? v : null);
+  const resolved = await resolveMemberProject(userId, str(args.groupId), str(args.groupName));
+  return 'group' in resolved ? resolved.group : null;
 }
 
 /**
