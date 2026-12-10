@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { lightTheme } from '../../theme';
 
-import { ChatChartCard, patternShape, seriesDash, sliceLabel } from './ChatChartCard';
+import { ChatChartCard, patternShape, pieGeometry, seriesDash, sliceLabel } from './ChatChartCard';
 
 import type { ChartData } from '@gruenerator/chat';
 
@@ -73,5 +73,14 @@ describe('ChatChartCard: zweites Merkmal neben der Farbe', () => {
 
   it('kürzt lange Namen an den Kuchenstücken', () => {
     expect(sliceLabel('Erneuerbare Energien', 0.5)).toBe('Erneuerbare E… 50 %');
+  });
+
+  it('hält den Kuchen auf schmalen Karten sichtbar und lässt dort nur die Außenbeschriftung weg', () => {
+    for (const width of [0, 60, 140, 180]) {
+      const { outerR, withLabels } = pieGeometry(width);
+      expect(outerR).toBeGreaterThan(0);
+      expect(withLabels).toBe(false);
+    }
+    expect(pieGeometry(340).withLabels).toBe(true);
   });
 });
