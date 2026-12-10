@@ -49,6 +49,7 @@ import type {
 import type { SlideDeckOperation } from '@gruenerator/contracts/slides';
 import type { RoleLandesverbandInput } from '@gruenerator/shared/agents';
 import type { ArtifactCreateKind } from '@gruenerator/shared/chat-intents';
+import type { NewBoardCard } from '@gruenerator/shared/utils';
 import type { ModelMessage } from 'ai';
 
 export type { WolkeFileRef, ConnectFileRef, CurrentBoard, CurrentCanvas, SocialPostPayload };
@@ -311,6 +312,8 @@ export interface SearchResult {
   chunkIndex?: number | undefined;
   similarityScore?: number | undefined;
   collectionId?: string | undefined;
+  /** Priorität der Notebook-Quelle; `normal` bzw. fehlend heißt ohne Markierung. */
+  priority?: 'high' | 'normal' | 'low' | null;
   /** Fundstelle im Dokument (`notebook_quellen`): Seite und Zeichenbereich im Originaltext. */
   pageNumber?: number | null;
   /** Letzte Seite, wenn die Fundstelle über einen Seitenwechsel reicht. */
@@ -1133,6 +1136,8 @@ export interface ChatGraphState {
   temporaryChat?: boolean;
   /** profiles.scheduled_tasks_enabled — without it no `recurring_tasks` tool and no pin. */
   scheduledTasksEnabled: boolean;
+  /** Sites unlocked for the person (`isUserSitesEntitled`), read fresh per turn, web only. */
+  sitesEntitled?: boolean;
   memoryRetrieveTimeMs: number;
 
   // Chat history context (from past conversation search, injected by controller)
@@ -1647,7 +1652,8 @@ export interface EditDocTextPayload {
 
 export interface ModifyBoardPayload {
   boardId: string;
-  rows: Array<Record<string, unknown>>;
+  /** Read back from the stored action — `confirmController` re-checks each with `isNewBoardCard`. */
+  rows: NewBoardCard[];
   responseText: string;
 }
 

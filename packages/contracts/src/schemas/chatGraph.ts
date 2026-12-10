@@ -244,6 +244,11 @@ export const chatStreamBodySchema = z.object({
   // only emits the types listed here and tells the model otherwise. Absent =
   // `CONFIRM_ACTION_TYPES_APP_1_7_0`. Free strings, like `visualBlocks`.
   confirmActions: z.array(z.string()).nullish(),
+  // True = this client renders EVERY `confirm_action` of an answer (one card
+  // per actionId). Absent = a shipped client that keeps only the last card of
+  // an answer and drops the earlier ones unseen, so the server allows one card
+  // per answer and tells the model about the rest.
+  confirmActionList: z.boolean().nullish(),
   // Sharepic sizes this client can show (`sharepicSizeSchema`: '4:5', '3:4', '1:1',
   // '9:16'). A shipped app binary validates a creator spec with the format enum it
   // was built with and drops one in a size it lacks, so the server only drafts or

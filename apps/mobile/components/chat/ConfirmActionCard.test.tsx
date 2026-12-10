@@ -4,19 +4,28 @@
    that move. Sorted alphabetically (after `@gruenerator/*`) the factory blows up
    with "Cannot read properties of undefined (reading 'jest')". */
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { confirmChatAction } from '@gruenerator/chat';
+import { useConfirmActionStore } from '@gruenerator/chat';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
 import { lightTheme } from '../../theme/colors';
 
-import { ConfirmActionCard } from './ConfirmActionCard';
+import { ConfirmActionList } from './ConfirmActionCard';
 
 import type { ConfirmActionData, ConfirmActionOutcome } from '@gruenerator/chat';
 import { hostsOfType } from '../../test/hostElements';
+import { confirmChatAction } from '../../../../packages/chat/src/lib/confirmAction';
 
-jest.mock('@gruenerator/chat', () => ({ confirmChatAction: jest.fn() }));
+// The card state lives in the shared store (one entry per actionId). The test
+// runs the real store and replaces only the POST it calls; the whole package
+// would pull the chat runtime into jest.
+jest.mock('../../../../packages/chat/src/lib/confirmAction', () => ({
+  confirmChatAction: jest.fn(),
+}));
+jest.mock('@gruenerator/chat', () =>
+  jest.requireActual('../../../../packages/chat/src/stores/confirmActionStore')
+);
 
 const mockConfirm = confirmChatAction as jest.MockedFunction<typeof confirmChatAction>;
 
@@ -42,14 +51,15 @@ const ACTION: ConfirmActionData = {
 // Die Karte invalidiert nach einem bestätigten `create_group`/`join_group` die
 // Projektliste und braucht dafür denselben QueryClient, den `app/_layout.tsx`
 // um die App legt.
-const renderCard = async (action: ConfirmActionData = ACTION) =>
+const renderCards = async (actions: ConfirmActionData[]) =>
   await render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <ConfirmActionCard action={action} theme={lightTheme} />
+      <ConfirmActionList actions={actions} theme={lightTheme} />
     </QueryClientProvider>
   );
+const renderCard = async (action: ConfirmActionData = ACTION) => await renderCards([action]);
 
 /**
  * Settle the confirmChatAction promise and let React commit the state it sets.
@@ -79,6 +89,7 @@ beforeEach(() => {
   // queues an outcome without consuming it would then hand that outcome to the
   // next test, and the failure would surface several tests later.
   jest.resetAllMocks();
+  useConfirmActionStore.setState({ cards: {} });
 });
 
 describe('idle state', () => {
@@ -297,5 +308,37 @@ describe('double submission', () => {
     await settle();
 
     expect(screen.queryByText('Speichern')).toBeNull();
+  });
+});
+
+describe('several cards in one answer', () => {
+  // Live 10.12.2026: 13 board cards proposed, only the last one was visible.
+  const board = (n: number): ConfirmActionData => ({
+    ...ACTION,
+    actionId: `card-${n}`,
+    type: 'modify_board',
+    title: `Karte ${n}`,
+  });
+
+  it('renders every card and confirms all open ones in order', async () => {
+    mockConfirm.mockResolvedValue({ status: 'confirmed', url: '/boards/b1' });
+    await renderCards([board(1), board(2), board(3)]);
+
+    expect(screen.getAllByText('Speichern')).toHaveLength(3);
+    await fireEvent.press(screen.getByText('Alle bestätigen (3)'));
+    await settle();
+
+    expect(mockConfirm.mock.calls.map(([a, confirmed]) => [a.actionId, confirmed])).toEqual([
+      ['card-1', true],
+      ['card-2', true],
+      ['card-3', true],
+    ]);
+    expect(screen.getAllByText('Board öffnen')).toHaveLength(3);
+    expect(screen.queryByText(/Alle bestätigen/)).toBeNull();
+  });
+
+  it('shows no confirm-all button for a single card', async () => {
+    await renderCards([board(1)]);
+    expect(screen.queryByText(/Alle bestätigen/)).toBeNull();
   });
 });

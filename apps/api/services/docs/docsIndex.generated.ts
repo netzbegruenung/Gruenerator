@@ -140,7 +140,7 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/features/einrichten/marktplatz",
     "title": "Grüneratoren und Marktplatz",
     "category": "Features",
-    "lead": "Deine Rezepte findest du unter Projekte → Deine Rezepte. Für bestehende Agents und wiederkehrende Aufgaben ist die bisherige Übersicht unter /grueneratoren weiterhin erreichbar. Offizielle und öffent…"
+    "lead": "Im Browser findest du deine Rezepte über Mehr → Projekte → Deine Rezepte. Bestehende Agents und wiederkehrende Aufgaben erreichst du über Mehr → Grüneratoren. Offizielle und öffentlich geteilte Inhal…"
   },
   {
     "url": "/docs/features/intro",
@@ -176,7 +176,7 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/features/texte-dokumente/office",
     "title": "Office: Dokumente, Tabellen, Folien und Boards",
     "category": "Features",
-    "lead": "Office ist der Ort für alles, was aus Text, Zahlen und Plänen besteht. Vier Arten von Dokumenten liegen dort nebeneinander: . Du findest sie über den Tab Arbeiten unter der Kachel Office."
+    "lead": "Office ist der Ort für alles, was aus Text, Zahlen und Plänen besteht. Vier Arten von Dokumenten liegen dort nebeneinander: . Im Browser öffnest du es über Mehr → Office in der Seitenleiste. Im Workp…"
   },
   {
     "url": "/docs/features/texte-dokumente/podcasts",
@@ -194,7 +194,7 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/features/texte-dokumente/sites",
     "title": "Sites",
     "category": "Features",
-    "lead": "Mit Sites baust du dir eine eigene Website für deine Kandidatur, dein Mandat oder dein Amt. Pro Konto gibt es eine Website. Du beschreibst kurz, worum es geht, die KI schlägt eine fertige Seite vor,…"
+    "lead": "Mit Sites baust du dir eine eigene Website für deine Kandidatur, dein Mandat oder dein Amt. Du kannst mehrere Websites anlegen, auch für ein Projekt. Du beschreibst kurz, worum es geht, die KI schläg…"
   },
   {
     "url": "/docs/features/texte-dokumente/tabellen",
@@ -320,7 +320,7 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/guides/texte-dokumente/texte-im-chat-schreiben",
     "title": "Texte im Chat schreiben",
     "category": "Guides",
-    "lead": "Ob Social-Media-Beitrag oder Antrag für den Gemeinderat, du beginnst im Eingabefeld auf der Startseite unter /start. Beschreibe, was du schreiben willst, und gib die wichtigsten Fakten mit. Anschließ…"
+    "lead": "Öffne den Chat und beschreibe im Eingabefeld, was du schreiben willst. Gib die wichtigsten Fakten mit. Anschließend kannst du den Entwurf im selben Chat überarbeiten."
   },
   {
     "url": "/docs/guides/verbinden/formulare-mit-tally-und-typeform",
@@ -1591,7 +1591,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Gespräch starten",
     "anchor": "#gespräch-starten",
     "category": "Features",
-    "text": "Den Chat erreichst du über den Menüpunkt Chat in der Seitenleiste oder direkt unter /chat. Dort siehst du: Eingabefeld unten zum Schreiben deiner Nachricht Seitenleiste links mit deinem Gesprächsverlauf — Projektchats startest du auf der Projektseite und findest sie dort unter Bisherige Chats. Mehr dazu unter Im Projekt chatten. „+\"-Menü links im Eingabefeld — Dateien anhängen, Websuche und Dokumentensuche ein- und ausschalten, Rezepte, Rollen, Konnektoren und die Erstellen-Werkzeuge Modell-Auswahl rechts unten im Eingabefeld Jedes Gespräch wird als eigener Thread mit eigener Adresse (/chat/…) gespeichert. Du kannst jederzeit ein neues Gespräch beginnen oder in der Seitenleiste zu einem früheren Gespräch zurückkehren."
+    "text": "Im Browser kannst du den Chat direkt öffnen. Wenn du das Startseitenlayout Tabs nutzt, gibt es in der Seitenleiste einen eigenen Eintrag Chat. Bei Alles auf einer Seite steht das Eingabefeld oben im Workplace. In einem geöffneten Gespräch siehst du: Eingabefeld unten zum Schreiben deiner Nachricht Seitenleiste links mit deinem Gesprächsverlauf — Projektchats startest du auf der Projektseite und findest sie dort unter Bisherige Chats. Mehr dazu unter Im Projekt chatten. „+\"-Menü links im Eingabefeld — Dateien anhängen, Websuche und Dokumentensuche ein- und ausschalten, Rezepte, Rollen, Konnektoren und die Erstellen-Werkzeuge Modell-Auswahl rechts unten im Eingabefeld Jedes Gespräch wird als eigener Thread mit eigener Adresse (/chat/…) gespeichert. Du kannst jederzeit ein neues Gespräch beginnen oder in der Seitenleiste zu einem früheren Gespräch zurückkehren."
   },
   {
     "url": "/docs/features/chat/ki-chat",
@@ -1703,7 +1703,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was kann ich fragen?",
     "anchor": "",
     "category": "Features",
-    "text": "Der Grünerator ist kein Suchfeld mit festen Befehlen — du schreibst in normalem Deutsch, was du brauchst. Diese Seite zeigt, was dabei alles möglich ist, mit Musterfragen zum Abschauen und Weiterschreiben. Du findest den Chat unter dem Menüpunkt Chat. Wie du dort Rezepte, Quellen und Dateien auswählst, steht unter KI-Chat."
+    "text": "Der Grünerator ist kein Suchfeld mit festen Befehlen — du schreibst in normalem Deutsch, was du brauchst. Diese Seite zeigt, was dabei alles möglich ist, mit Musterfragen zum Abschauen und Weiterschreiben. Öffne den Chat im Browser. Wie du dort Rezepte, Quellen und Dateien auswählst, steht unter KI-Chat. Für Social-Media-Beiträge und Anträge gibt es den Guide Texte im Chat schreiben."
   },
   {
     "url": "/docs/features/chat/was-kann-ich-fragen",
@@ -1895,7 +1895,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Grüneratoren und Marktplatz",
     "anchor": "",
     "category": "Features",
-    "text": "Deine Rezepte findest du unter Projekte → Deine Rezepte. Für bestehende Agents und wiederkehrende Aufgaben ist die bisherige Übersicht unter /grueneratoren weiterhin erreichbar. Offizielle und öffentlich geteilte Inhalte findest du im Marktplatz unter /marktplatz. Früher gab es drei getrennte Schaufenster: die Agentura für Agents und Rezepte, die öffentlichen Vorlagen auf der Vorlagen-Seite und Entdecken bei Sticker & Hintergründe. Heute liegt das alles zusammen im Marktplatz. Aus Skills sind Rezepte geworden, aus Von der Basis wurde Öffentlich. Alte Links und Lesezeichen (/agentura, /studio/sticker/entdecken, /agents) führen automatisch an die richtige Stelle."
+    "text": "Im Browser findest du deine Rezepte über Mehr → Projekte → Deine Rezepte. Bestehende Agents und wiederkehrende Aufgaben erreichst du über Mehr → Grüneratoren. Offizielle und öffentlich geteilte Inhalte findest du unter Mehr → Marktplatz. Früher gab es drei getrennte Schaufenster: die Agentura für Agents und Rezepte, die öffentlichen Vorlagen auf der Vorlagen-Seite und Entdecken bei Sticker & Hintergründe. Heute liegt das alles zusammen im Marktplatz. Aus Skills sind Rezepte geworden, aus Von der Basis wurde Öffentlich. Alte Links und Lesezeichen (/agentura, /studio/sticker/entdecken, /agents) führen automatisch an die richtige Stelle."
   },
   {
     "url": "/docs/features/einrichten/marktplatz",
@@ -1927,7 +1927,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Der Marktplatz",
     "anchor": "#der-marktplatz",
     "category": "Features",
-    "text": "Den ganzen Marktplatz erreichst du unter /marktplatz. Oben wählst du die Art: Start: die Startseite des Marktplatzes. Oben steht ein Eintrag Im Fokus, darunter, was es aus deinem Landesverband, neu im Marktplatz und beliebt gibt, Vorlagen, Sticker und Hintergründe zum Gestalten und der Einstieg Nach Art stöbern. Ein Abschnitt erscheint erst, wenn genug darin liegt. Sobald du suchst oder nach Herkunft oder Sortierung filterst, siehst du stattdessen die Treffer, nach Art geordnet. Mit Alle anzeigen geht es zur ganzen Liste. Agents und Rezepte. Vorlagen: Vorlagen, die andere öffentlich geteilt haben. Die offiziellen Grünerator- und Druckvorlagen stehen weiter auf der Seite Vorlagen. Sticker und Hintergründe für dein Profilbild. Notebooks, die andere öffentlich gelistet haben. Du kannst sie öffnen und ihnen Fragen stellen, sie liken, kommentieren und merken. Gemerkte Notebooks findest du auf der Wissen-Seite hinter der Kachel Meine Notebooks."
+    "text": "Den ganzen Marktplatz erreichst du unter /marktplatz. Oben wählst du die Art: Start: die Startseite des Marktplatzes. Oben steht ein Eintrag Im Fokus, darunter, was es aus deinem Landesverband, neu im Marktplatz und beliebt gibt, Vorlagen, Sticker und Hintergründe zum Gestalten und der Einstieg Nach Art stöbern. Ein Abschnitt erscheint erst, wenn genug darin liegt. Sobald du suchst oder nach Herkunft oder Sortierung filterst, siehst du stattdessen die Treffer, nach Art geordnet. Mit Alle anzeigen geht es zur ganzen Liste. Agents und Rezepte. Vorlagen: Vorlagen, die andere öffentlich geteilt haben. Die offiziellen Grünerator- und Druckvorlagen stehen weiter auf der Seite Vorlagen. Sticker und Hintergründe für dein Profilbild. Notebooks, die andere öffentlich gelistet haben. Du kannst sie öffnen und ihnen Fragen stellen, sie liken, kommentieren und merken. Im Browser findest du gemerkte Notebooks unter Projekte → Deine Notebooks."
   },
   {
     "url": "/docs/features/einrichten/marktplatz",
@@ -2031,7 +2031,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Merken oder „Zu meinen Grüneratoren“?",
     "anchor": "#merken-oder-zu-meinen-grüneratoren",
     "category": "Features",
-    "text": "Beides speichert etwas an deinem Konto, gilt also am Rechner und in der App. Der Unterschied ist, wo es danach auftaucht: Zu meinen Grüneratoren fügt den Eintrag deiner Bibliothek hinzu. Rezepte findest du anschließend auch unter Projekte → Deine Rezepte. Ein zweiter Klick (In meinen Grüneratoren) nimmt es wieder heraus. Merken setzt ein Lesezeichen auf eine Vorlage, einen Sticker, einen Hintergrund oder ein Notebook. Gemerkte Vorlagen findest du auf der Seite Vorlagen über Nur gemerkte Vorlagen, gemerkte Sticker und Hintergründe in deiner Sammlung bei Sticker & Hintergründe, gemerkte Notebooks auf der Wissen-Seite hinter Meine Notebooks. Gemerkt zeigt, dass es schon gespeichert ist. Ein weiterer Klick nimmt es wieder heraus."
+    "text": "Beides speichert etwas an deinem Konto, gilt also am Rechner und in der App. Der Unterschied ist, wo es danach auftaucht: Zu meinen Grüneratoren fügt den Eintrag deiner Bibliothek hinzu. Rezepte findest du anschließend auch unter Projekte → Deine Rezepte. Ein zweiter Klick (In meinen Grüneratoren) nimmt es wieder heraus. Merken setzt ein Lesezeichen auf eine Vorlage, einen Sticker, einen Hintergrund oder ein Notebook. Gemerkte Vorlagen findest du auf der Seite Vorlagen über Nur gemerkte Vorlagen, gemerkte Sticker und Hintergründe in deiner Sammlung bei Sticker & Hintergründe, gemerkte Notebooks im Browser unter Projekte → Deine Notebooks. Gemerkt zeigt, dass es schon gespeichert ist. Ein weiterer Klick nimmt es wieder heraus."
   },
   {
     "url": "/docs/features/einrichten/marktplatz",
@@ -2239,7 +2239,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Office: Dokumente, Tabellen, Folien und Boards",
     "anchor": "",
     "category": "Features",
-    "text": "Office ist der Ort für alles, was aus Text, Zahlen und Plänen besteht. Vier Arten von Dokumenten liegen dort nebeneinander: . Du findest sie über den Tab Arbeiten unter der Kachel Office."
+    "text": "Office ist der Ort für alles, was aus Text, Zahlen und Plänen besteht. Vier Arten von Dokumenten liegen dort nebeneinander: . Im Browser öffnest du es über Mehr → Office in der Seitenleiste. Im Workplace führt unter Dein Office auch der Link Zum Office dorthin."
   },
   {
     "url": "/docs/features/texte-dokumente/office",
@@ -2367,7 +2367,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Sites",
     "anchor": "",
     "category": "Features",
-    "text": "Mit Sites baust du dir eine eigene Website für deine Kandidatur, dein Mandat oder dein Amt. Pro Konto gibt es eine Website. Du beschreibst kurz, worum es geht, die KI schlägt eine fertige Seite vor, und du passt sie im Editor an."
+    "text": "Mit Sites baust du dir eine eigene Website für deine Kandidatur, dein Mandat oder dein Amt. Du kannst mehrere Websites anlegen, auch für ein Projekt. Du beschreibst kurz, worum es geht, die KI schlägt eine fertige Seite vor, und du passt sie im Editor an."
   },
   {
     "url": "/docs/features/texte-dokumente/sites",
@@ -2392,6 +2392,14 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#deutschland-und-österreich",
     "category": "Features",
     "text": "Sites gilt für beide Länder. Das Impressum richtet sich nach dem Land deines Kontos, und die Texte sind entsprechend formuliert: Wer sich mit einem österreichischen Konto anmeldet, bekommt das österreichische Impressum, sonst das deutsche. Auch der Fuß der Website nennt die Partei passend zum Land, und der Link zur Mitgliedschaft führt zur jeweiligen Seite von Die Grünen in Deutschland bzw. Österreich. Prüfe in beiden Fällen, ob alles zu deiner Situation passt."
+  },
+  {
+    "url": "/docs/features/texte-dokumente/sites",
+    "pageTitle": "Sites",
+    "heading": "Im Chat",
+    "anchor": "#im-chat",
+    "category": "Features",
+    "text": "Du kannst deine Websites auch im Chat bauen und ändern, etwa „Bau mir eine Website als Kandidatin für den Stadtrat in Musterstadt“ oder „Schreib den Über-mich-Text meiner Website kürzer“. Der Chat legt die Website als Entwurf an und ändert den Entwurf direkt; hast du den Editor offen, siehst du die Änderung dort sofort. Veröffentlichen fragt immer vorher bei dir nach. Das Impressum trägst du weiterhin selbst im Editor ein. Über den Grünerator-MCP-Server stehen dieselben Werkzeuge auch anderen KI-Assistenten zur Verfügung. Bilder übernimmt der Chat nur aus deiner Mediathek oder aus den Stockbildern, keine Bilder aus dem Netz."
   },
   {
     "url": "/docs/features/texte-dokumente/sites",
@@ -2511,7 +2519,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Auf „Öffentlich\" listen",
     "anchor": "#auf-öffentlich-listen",
     "category": "Features",
-    "text": "Im Modus „Mit Anmeldung\" kannst du zusätzlich den Schalter „Auf ‚Öffentlich' listen\" aktivieren. Dann erscheint dein Notebook für andere im Marktplatz unter Notebooks: Dort können sie es finden, liken, kommentieren und merken. Was du dort gemerkt hast, steht auf der Wissen-Seite hinter der Kachel „Meine Notebooks\". Du kannst ein eigenes Notebook auch im Marktplatz über das Plus (Element hinzufügen) öffentlich machen. Sobald du den Schalter aktivierst, musst du eine der beiden Aussagen bestätigen: „Ich besitze die Daten\" — … oder habe die Rechte zur Veröffentlichung; z.&nbsp;B. eigene Texte, Beschlüsse deines Verbands, Material, das du selbst veröffentlichen darfst. „Daten sind öffentlich verfügbar\" — z.&nbsp;B. offizielle Dokumente, Pressemitteilungen, frei zugängliche Veröffentlichungen. Ohne diese Bestätigung lässt sich das Notebook nicht listen. Hintergrund: Damit stellen wir sicher, dass nur Inhalte mit klarer Rechtelage veröffentlicht werden. Wenn du dir bei den Rechten unsicher bist, lass das Notebook privat — du kannst die Sichtbarkeit jederzeit später ändern."
+    "text": "Im Modus „Mit Anmeldung\" kannst du zusätzlich den Schalter „Auf ‚Öffentlich' listen\" aktivieren. Dann erscheint dein Notebook für andere im Marktplatz unter Notebooks: Dort können sie es finden, liken, kommentieren und merken. Was du dort gemerkt hast, steht im Browser unter Projekte → Deine Notebooks. Du kannst ein eigenes Notebook auch im Marktplatz über das Plus (Element hinzufügen) öffentlich machen. Sobald du den Schalter aktivierst, musst du eine der beiden Aussagen bestätigen: „Ich besitze die Daten\" — … oder habe die Rechte zur Veröffentlichung; z.&nbsp;B. eigene Texte, Beschlüsse deines Verbands, Material, das du selbst veröffentlichen darfst. „Daten sind öffentlich verfügbar\" — z.&nbsp;B. offizielle Dokumente, Pressemitteilungen, frei zugängliche Veröffentlichungen. Ohne diese Bestätigung lässt sich das Notebook nicht listen. Hintergrund: Damit stellen wir sicher, dass nur Inhalte mit klarer Rechtelage veröffentlicht werden. Wenn du dir bei den Rechten unsicher bist, lass das Notebook privat — du kannst die Sichtbarkeit jederzeit später ändern."
   },
   {
     "url": "/docs/features/wissen-projekte/notebooks",
@@ -2567,7 +2575,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Verwalten",
     "anchor": "#verwalten",
     "category": "Features",
-    "text": "Unter Projekte → Deine Notebooks findest du eigene und mit dir geteilte Notebooks. Geteilte Notebooks kannst du auch über @ im Chat auswählen. Projektchats können die im Projekt geteilten Notebooks automatisch berücksichtigen. Die Wissen-Seite bietet weiterhin Meine Notebooks, darunter auch im Marktplatz gemerkte Notebooks. Ein Klick auf die Karte öffnet die Notebook-Detailseite, von der aus du chatten und durchsuchen kannst. Über das Drei-Punkte-Menü der Karte erreichst du weitere Aktionen: Bearbeiten — öffnet wieder den Editor (Quellen, Details, Labels, Wolke, Docs). Auf der Bearbeiten-Seite kannst du Name und Beschreibung auch direkt im Kopfbereich ändern und alle Quellen per „Alle Quellen aktualisieren\" neu synchronisieren. Teilen — Untermenü mit „Link kopieren\" und — falls du in Projekten bist — Optionen, das Notebook direkt zu einem Projekt hinzuzufügen. Die volle Sichtbarkeitssteuerung liegt dagegen im „Teilen\"-Button auf der Bearbeiten-Seite (siehe oben). Löschen — entfernt das Notebook unwiderruflich. Wichtig: Die enthaltenen Dokumente bleiben in deiner persönlichen Bibliothek erhalten und können in andere Notebooks aufgenommen werden."
+    "text": "Unter Projekte → Deine Notebooks findest du im Browser eigene, mit dir geteilte und im Marktplatz gemerkte Notebooks. Geteilte Notebooks kannst du auch über @ im Chat auswählen. Projektchats können die im Projekt geteilten Notebooks automatisch berücksichtigen. Ein Klick auf die Karte öffnet die Notebook-Detailseite, von der aus du chatten und durchsuchen kannst. Über das Drei-Punkte-Menü der Karte erreichst du weitere Aktionen: Bearbeiten — öffnet wieder den Editor (Quellen, Details, Labels, Wolke, Docs). Auf der Bearbeiten-Seite kannst du Name und Beschreibung auch direkt im Kopfbereich ändern und alle Quellen per „Alle Quellen aktualisieren\" neu synchronisieren. Teilen — Untermenü mit „Link kopieren\" und — falls du in Projekten bist — Optionen, das Notebook direkt zu einem Projekt hinzuzufügen. Die volle Sichtbarkeitssteuerung liegt dagegen im „Teilen\"-Button auf der Bearbeiten-Seite (siehe oben). Löschen — entfernt das Notebook unwiderruflich. Wichtig: Die enthaltenen Dokumente bleiben in deiner persönlichen Bibliothek erhalten und können in andere Notebooks aufgenommen werden."
   },
   {
     "url": "/docs/features/wissen-projekte/notebooks",
@@ -2660,6 +2668,14 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/features/wissen-projekte/projekte",
     "pageTitle": "Projekte",
+    "heading": "Im Video",
+    "anchor": "#im-video",
+    "category": "Features",
+    "text": "In gut einer Minute siehst du, wie du ein Projekt anlegst, Material und Anweisungen hinzufügst und danach im Projekt chattest. Die Untertitel sind im Video eingeblendet, die Stimme ist mit Grünerator Voice erzeugt. Die Schritte zum Nachlesen stehen in Wie erstelle ich ein Projekt und lade andere ein?."
+  },
+  {
+    "url": "/docs/features/wissen-projekte/projekte",
+    "pageTitle": "Projekte",
     "heading": "Mit Projektwissen arbeiten",
     "anchor": "#mit-projektwissen-arbeiten",
     "category": "Features",
@@ -2671,7 +2687,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was du unter Projekte findest",
     "anchor": "#was-du-unter-projekte-findest",
     "category": "Features",
-    "text": "Öffne Projekte in der Seitenleiste oder gehe zu gruenerator.eu/projekte. Unter Zuletzt findest du bereits genutzte Projekte und Notebooks. Darunter stehen Deine Projekte, Deine Notebooks und Deine Rezepte. Über das Feld oben kannst du ein Projekt suchen oder anlegen."
+    "text": "Öffne im Browser Mehr → Projekte in der Seitenleiste oder gehe zu gruenerator.eu/projekte. Projekte ist standardmäßig als Favorit in der Seitenleiste angeheftet. Mit dem Stern im Menü Mehr kannst du den Eintrag lösen oder wieder anheften. Unter Zuletzt findest du bereits genutzte Projekte und Notebooks. Darunter stehen Deine Projekte, Deine Notebooks und Deine Rezepte. Über das Feld oben kannst du ein Projekt suchen oder anlegen."
   },
   {
     "url": "/docs/features/wissen-projekte/projekte",
@@ -3127,7 +3143,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Schritt 1: Deine Rezepte öffnen",
     "anchor": "#schritt-1-deine-rezepte-öffnen",
     "category": "Guides",
-    "text": "Öffne Projekte in der Seitenleiste und klicke neben Deine Rezepte auf Neues Rezept. Soll das Rezept sofort im Projekt liegen, öffne das Projekt und klicke unter Rezepte auf + Rezept. Nach dem Speichern wird es mit dem Projekt geteilt."
+    "text": "Öffne im Browser Mehr → Projekte in der Seitenleiste und klicke neben Deine Rezepte auf Neues Rezept. Soll das Rezept sofort im Projekt liegen, öffne das Projekt und klicke unter Rezepte auf + Rezept. Nach dem Speichern wird es mit dem Projekt geteilt."
   },
   {
     "url": "/docs/guides/einrichten/eigene-rezepte-erstellen",
@@ -3583,7 +3599,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Texte im Chat schreiben",
     "anchor": "",
     "category": "Guides",
-    "text": "Ob Social-Media-Beitrag oder Antrag für den Gemeinderat, du beginnst im Eingabefeld auf der Startseite unter /start. Beschreibe, was du schreiben willst, und gib die wichtigsten Fakten mit. Anschließend kannst du den Entwurf im selben Chat überarbeiten."
+    "text": "Öffne den Chat und beschreibe im Eingabefeld, was du schreiben willst. Gib die wichtigsten Fakten mit. Anschließend kannst du den Entwurf im selben Chat überarbeiten."
   },
   {
     "url": "/docs/guides/texte-dokumente/texte-im-chat-schreiben",
@@ -4391,7 +4407,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Projekt anlegen",
     "anchor": "#projekt-anlegen",
     "category": "Guides",
-    "text": "Öffne Projekte in der Seitenleiste. Direkt erreichbar ist sie auch unter /projekte. Klicke neben Deine Projekte auf das Plus (Neues Projekt). Du kannst auch im Feld oben einen Namen eingeben und „… als Projekt erstellen“ wählen. Es öffnet sich der Dialog „Neues Projekt“. Gib unter Name den Namen des Projekts ein. Er darf höchstens 100 Zeichen lang sein. Optional beschreibst du unter „Worum geht es in diesem Projekt?“ das Thema in ein bis zwei Sätzen. Optional hängst du über „Dateien auswählen“ gleich Dateien an. Optional gibst du E-Mail-Adressen ein, um Menschen einzuladen. Bestätige jede Adresse mit Enter oder einem Komma. Klicke auf „Projekt erstellen“. Hast du Adressen eingetragen, heißt der Knopf „Erstellen & einladen“. Das neue Projekt öffnet sich automatisch. Du bist Admin und kannst Mitglieder und Inhalte verwalten."
+    "text": "Öffne im Browser Mehr → Projekte in der Seitenleiste oder gehe direkt zu gruenerator.eu/projekte. Klicke neben Deine Projekte auf das Plus (Neues Projekt). Du kannst auch im Feld oben einen Namen eingeben und „… als Projekt erstellen“ wählen. Es öffnet sich der Dialog „Neues Projekt“. Gib unter Name den Namen des Projekts ein. Er darf höchstens 100 Zeichen lang sein. Optional beschreibst du unter „Worum geht es in diesem Projekt?“ das Thema in ein bis zwei Sätzen. Optional hängst du über „Dateien auswählen“ gleich Dateien an. Optional gibst du E-Mail-Adressen ein, um Menschen einzuladen. Bestätige jede Adresse mit Enter oder einem Komma. Klicke auf „Projekt erstellen“. Hast du Adressen eingetragen, heißt der Knopf „Erstellen & einladen“. Das neue Projekt öffnet sich automatisch. Du bist Admin und kannst Mitglieder und Inhalte verwalten."
   },
   {
     "url": "/docs/guides/wissen-projekte/projekt-erstellen",

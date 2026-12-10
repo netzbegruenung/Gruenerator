@@ -42,7 +42,13 @@ const post = (over: Partial<SocialPost> = {}): SocialPost => ({
   ...over,
 });
 
-const SETTINGS = { sharepic: false, tone: 'locker', postsFor: null, account: null } as const;
+const SETTINGS = {
+  sharepic: false,
+  tone: 'locker',
+  postsFor: null,
+  account: null,
+  project: null,
+} as const;
 
 describe('socialPosts', () => {
   it('filters on the date range and every given facet', () => {
@@ -236,6 +242,7 @@ describe('proactive decision', () => {
         tone: 'sachlich',
         postsFor: 'Ratsfraktion Hennef',
         account: '@gruene_hennef',
+        project: null,
       },
       '2026-12-09'
     );
@@ -246,6 +253,29 @@ describe('proactive decision', () => {
     const plain = buildPrompt({ ...base, ...SETTINGS }, '2026-12-09');
     expect(plain).not.toContain('postet für');
     expect(plain).toContain('Lass `sharepic` leer');
+  });
+
+  it('names the project and carries its instructions into the prompt', () => {
+    const base: Inputs = {
+      locale: 'de-DE',
+      firstName: null,
+      lvName: null,
+      recent: [],
+      anniversary: [],
+      threadTail: [],
+      memoryLines: '',
+      feedback: [],
+      ...SETTINGS,
+    };
+    const prompt = buildPrompt(
+      { ...base, project: { name: 'OV Alfter', instructions: 'Immer duzen. '.repeat(400) } },
+      '2026-12-09'
+    );
+    expect(prompt).toContain('Du arbeitest im Projekt „OV Alfter".');
+    const block = prompt.split('## Anweisungen des Projekts „OV Alfter"\n')[1]!.split('\n\n')[0]!;
+    expect(block.startsWith('Immer duzen.')).toBe(true);
+    expect(block.length).toBeLessThanOrEqual(2000);
+    expect(buildPrompt(base, '2026-12-09')).not.toContain('Projekt');
   });
 
   it('tags new posts and anniversary posts separately in the prompt', () => {

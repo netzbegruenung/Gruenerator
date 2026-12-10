@@ -6,8 +6,7 @@ import * as Y from 'yjs';
 import { detectPreviewKind } from './contentPreviews.js';
 import { SITE_DOC_MAX_BYTES } from './siteRooms.js';
 import {
-  BOARD_FIELD_IDS,
-  appendRowsToBoardDoc,
+  appendBoardCards,
   closeRoomConnections,
   parseRoomCloseInput,
   parseChatTurnSignalInput,
@@ -17,7 +16,6 @@ import {
   applyDeckChangesToDoc,
   applyPatchToDoc,
   docBlockCount,
-  isNewBoardRow,
   isSheetOpsBatchInput,
   parsesToBlocks,
   readDocHtml,
@@ -239,77 +237,54 @@ describe('pagesById container', () => {
   });
 });
 
-describe('isNewBoardRow', () => {
-  it('accepts a minimal row and a full row', () => {
-    expect(isNewBoardRow({ title: 'A' })).toBe(true);
-    expect(
-      isNewBoardRow({ title: 'A', status: 's1', description: 'd', dueDate: '2026-01-01' })
-    ).toBe(true);
-    expect(isNewBoardRow({ title: 'A', dueDate: null })).toBe(true);
-    expect(isNewBoardRow({ id: 'row-1', title: 'A' })).toBe(true);
-  });
+describe('appendBoardCards', () => {
+  function boardDoc(): Y.Doc {
+    const doc = new Y.Doc();
+    doc
+      .getArray('fields')
+      .push([{ id: 'field-status', typeOptions: { options: [{ id: 'status-2', name: 'Zwei' }] } }]);
+    return doc;
+  }
 
-  it('rejects a missing/invalid title or wrong field types', () => {
-    expect(isNewBoardRow({})).toBe(false);
-    expect(isNewBoardRow({ title: 42 })).toBe(false);
-    expect(isNewBoardRow({ title: 'A', status: 5 })).toBe(false);
-    expect(isNewBoardRow({ title: 'A', dueDate: 5 })).toBe(false);
-    expect(isNewBoardRow({ id: 7, title: 'A' })).toBe(false);
-    expect(isNewBoardRow({ id: '', title: 'A' })).toBe(false);
-    expect(isNewBoardRow(null)).toBe(false);
-  });
-});
-
-describe('appendRowsToBoardDoc', () => {
   it('keeps a caller-chosen id and generates the rest', () => {
-    const doc = new Y.Doc();
-    appendRowsToBoardDoc(doc, [{ id: 'row-fixed', title: 'A' }, { title: 'B' }], 'user-1');
-    const ids = (doc.getArray('rows').toJSON() as Array<{ id: string }>).map((r) => r.id);
-    expect(ids[0]).toBe('row-fixed');
-    expect(ids[1]).toMatch(/^row-\d+-1-/);
+    const doc = boardDoc();
+    const ids = appendBoardCards(doc, [{ id: 'row-fixed', title: 'A' }, { title: 'B' }], 'user-1');
+    expect(ids?.[0]).toBe('row-fixed');
+    expect(ids?.[1]).toMatch(/^row-\d+-1-/);
+    expect((doc.getArray('rows').toJSON() as Array<{ id: string }>).map((r) => r.id)).toEqual(ids);
   });
 
-  it('appends rows with the well-known cell layout', () => {
-    const doc = new Y.Doc();
-    appendRowsToBoardDoc(
-      doc,
-      [
-        { title: 'Erste Aufgabe', status: 'status-2', description: 'Kontext' },
-        { title: 'Zweite', dueDate: '2026-08-01' },
-      ],
-      'user-1'
-    );
-
-    const rows = doc.getArray('rows').toJSON() as Array<{
-      id: string;
-      createdBy: string;
-      cells: Record<string, unknown>;
-    }>;
-    expect(rows).toHaveLength(2);
+  it('appends plain rows after the existing ones', () => {
+    const doc = boardDoc();
+    appendBoardCards(doc, [{ title: 'A' }], 'u');
+    appendBoardCards(doc, [{ title: 'B', status: 'Zwei' }], 'u');
     // Die Form des Webs (`useBoardState`), keine Y.Map — sonst scheitert jede spätere Änderung (#6274).
     expect(doc.getArray('rows').get(0)).not.toBeInstanceOf(Y.Map);
-
-    const first = rows[0];
-    expect(first.createdBy).toBe('user-1');
-    expect(typeof first.id).toBe('string');
-    expect(first.cells[BOARD_FIELD_IDS.TITLE]).toBe('Erste Aufgabe');
-    expect(first.cells[BOARD_FIELD_IDS.STATUS]).toBe('status-2');
-    expect(first.cells[BOARD_FIELD_IDS.DESCRIPTION]).toBe('Kontext');
-    expect(first.cells[BOARD_FIELD_IDS.DUE_DATE]).toBe(null);
-    expect(first.cells[BOARD_FIELD_IDS.LABELS]).toEqual([]);
-    expect(first.cells[BOARD_FIELD_IDS.LINKED_DOCS]).toBe('[]');
-
-    const second = rows[1];
-    expect(second.cells[BOARD_FIELD_IDS.STATUS]).toBe(''); // no status → uncategorised
-    expect(second.cells[BOARD_FIELD_IDS.DUE_DATE]).toBe('2026-08-01');
+    const rows = doc.getArray('rows').toJSON() as Array<{ cells: Record<string, unknown> }>;
+    expect(rows.map((r) => r.cells['field-title'])).toEqual(['A', 'B']);
+    expect(rows[1]?.cells['field-status']).toBe('status-2');
   });
 
-  it('appends to an existing rows array without dropping prior rows', () => {
+  it('is idempotent for a caller-chosen id: a retried confirm writes the card once', () => {
+    const doc = boardDoc();
+    appendBoardCards(doc, [{ id: 'row-a', title: 'A' }], 'u');
+    const ids = appendBoardCards(
+      doc,
+      [
+        { id: 'row-a', title: 'A' },
+        { id: 'row-b', title: 'B' },
+      ],
+      'u'
+    );
+    expect(ids).toEqual(['row-a', 'row-b']);
+    const rows = doc.getArray('rows').toJSON() as Array<{ id: string }>;
+    expect(rows.map((r) => r.id)).toEqual(['row-a', 'row-b']);
+  });
+
+  it('answers null and writes nothing on a board without fields', () => {
     const doc = new Y.Doc();
-    appendRowsToBoardDoc(doc, [{ title: 'A' }], 'u');
-    appendRowsToBoardDoc(doc, [{ title: 'B' }], 'u');
-    const rows = doc.getArray('rows').toJSON() as Array<{ cells: Record<string, unknown> }>;
-    expect(rows.map((r) => r.cells[BOARD_FIELD_IDS.TITLE])).toEqual(['A', 'B']);
+    expect(appendBoardCards(doc, [{ title: 'A' }], 'u')).toBeNull();
+    expect(doc.getArray('rows').length).toBe(0);
   });
 });
 

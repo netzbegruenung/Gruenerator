@@ -49,6 +49,7 @@ import { listPublicNotebooksForViewer } from '../../../services/notebook/publicN
 import { resolveSystemCollection } from '../../../services/notebook/systemNotebookSources.js';
 import { createLogger } from '../../../utils/logger.js';
 import { checkNotebookAccess } from '../../notebook/notebookAccess.js';
+import { awaitingConfirmation } from '../services/awaitingConfirmation.js';
 import { emitToolConfirmAction, newActionId } from '../services/confirmActionService.js';
 
 import {
@@ -496,15 +497,26 @@ Wolke-Import, Sichtbarkeit und Teilen werden der Person als Karte zur Bestätigu
           return { error: outcome.error };
         }
         const citations = outcome.result.citations ?? [];
+        // Die Stufe je Datei steht am Verknüpfungspunkt; die Antwort ist schon da,
+        // ein Lesefehler kostet nur den Vermerk [maßgeblich]/[nachrangig].
+        const links = await deps.helper.getCollectionDocuments(notebookId).catch((err: unknown) => {
+          log.warn(`[notebooks] Stufen für ${notebookId} nicht lesbar: ${String(err)}`);
+          return [];
+        });
+        const priorityOf = new Map(links.map((d) => [d.document_id, d.priority]));
         const sources = sourceRegistry.register(
-          citations.map((c): SearchResult => ({
-            source: 'notebook',
-            title: c.document_title ?? c.title ?? 'Ohne Titel',
-            content: c.cited_text ?? c.snippet ?? '',
-            ...(c.source_url || c.url ? { url: (c.source_url ?? c.url) as string } : {}),
-            ...(c.document_id ? { documentId: c.document_id } : {}),
-            collectionId: notebookId,
-          }))
+          citations.map((c): SearchResult => {
+            const priority = c.document_id ? priorityOf.get(c.document_id) : null;
+            return {
+              source: 'notebook',
+              title: c.document_title ?? c.title ?? 'Ohne Titel',
+              content: c.cited_text ?? c.snippet ?? '',
+              ...(c.source_url || c.url ? { url: (c.source_url ?? c.url) as string } : {}),
+              ...(c.document_id ? { documentId: c.document_id } : {}),
+              collectionId: notebookId,
+              ...(priority ? { priority } : {}),
+            };
+          })
         );
         return {
           notebook: collection.name,
@@ -920,15 +932,12 @@ Wolke-Import, Sichtbarkeit und Teilen werden der Person als Karte zur Bestätigu
     ]);
     const note = `Bestätigung angefordert: Ordner „${preview.folderName}" (${preview.fileCount} Dateien) ${collection ? `ans Notebook „${notebookName}" hängen` : `als neues Notebook „${notebookName}" anlegen`}.`;
     groundNote(sourceRegistry, 'Wolke-Ordner', note);
-    return {
-      ok: true,
-      needsConfirmation: true,
+    return awaitingConfirmation(note, {
       fileCount: preview.fileCount,
       alreadyImported: preview.alreadyImported,
       willImportNow,
       willQueue,
-      note,
-    };
+    });
   }
 
   async function setVisibilityCard(
@@ -988,7 +997,7 @@ Wolke-Import, Sichtbarkeit und Teilen werden der Person als Karte zur Bestätigu
     ]);
     const note = `Bestätigung angefordert: Notebook „${collection.name}" auf „${SHARE_MODE_LABEL[nextMode]}" stellen.`;
     groundNote(sourceRegistry, 'Sichtbarkeit', note);
-    return { ok: true, needsConfirmation: true, note };
+    return awaitingConfirmation(note);
   }
 
   async function shareCard(
@@ -1028,6 +1037,6 @@ Wolke-Import, Sichtbarkeit und Teilen werden der Person als Karte zur Bestätigu
     ]);
     const note = `Bestätigung zum Teilen von „${collection.name}" mit „${group.name}" angefordert.`;
     groundNote(sourceRegistry, 'Teilen', note);
-    return { ok: true, needsConfirmation: true, note };
+    return awaitingConfirmation(note);
   }
 }

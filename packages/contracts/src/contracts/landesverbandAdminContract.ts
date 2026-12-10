@@ -25,6 +25,8 @@ import {
   addLandesverbandRecipeShareBodySchema,
   landesverbandRecipeSectionsResponseSchema,
   setLandesverbandRecipeSectionBodySchema,
+  landesverbandCategoryPrioritiesResponseSchema,
+  setLandesverbandCategoryPriorityBodySchema,
 } from '../schemas/landesverbandAdmin.js';
 
 const c = initContract();
@@ -122,6 +124,34 @@ export const landesverbandAdminContract = c.router(
         500: landesverbandAdminErrorResponseSchema,
       },
       summary: 'Lage im Land setzen ({{lv:lage}}) (LV-admin)',
+    },
+
+    /** GET /api/auth/admin/landesverband/:landesverbandId/category-priorities */
+    listCategoryPriorities: {
+      method: 'GET',
+      path: '/api/auth/admin/landesverband/:landesverbandId/category-priorities',
+      responses: {
+        200: landesverbandCategoryPrioritiesResponseSchema,
+        401: landesverbandAdminErrorResponseSchema,
+        403: landesverbandAdminErrorResponseSchema,
+        500: landesverbandAdminErrorResponseSchema,
+      },
+      summary: 'Kategorien des LV-Notebooks mit Priorität (LV-admin)',
+    },
+
+    /** PUT /api/auth/admin/landesverband/:landesverbandId/category-priorities/:contentType */
+    setCategoryPriority: {
+      method: 'PUT',
+      path: '/api/auth/admin/landesverband/:landesverbandId/category-priorities/:contentType',
+      body: setLandesverbandCategoryPriorityBodySchema,
+      responses: {
+        200: landesverbandAdminSuccessResponseSchema,
+        400: landesverbandAdminErrorResponseSchema,
+        401: landesverbandAdminErrorResponseSchema,
+        403: landesverbandAdminErrorResponseSchema,
+        500: landesverbandAdminErrorResponseSchema,
+      },
+      summary: 'Priorität einer Kategorie im LV-Notebook setzen (LV-admin)',
     },
 
     /** PUT /api/auth/admin/landesverband/:landesverbandId/spokespeople */

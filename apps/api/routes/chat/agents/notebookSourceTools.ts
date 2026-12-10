@@ -973,10 +973,16 @@ System-Notebooks: notebookId ist der Sammlungsschlüssel aus notebooks action="l
       documentIds = [args.sourceId];
     } else {
       if (!(await canRead(collection.id, userId))) return { error: NOT_FOUND };
-      documentIds = (await deps.helper.getCollectionDocuments(collection.id)).map(
-        (d) => d.document_id
-      );
+      documentIds = [];
     }
+    // Die Verknüpfungen tragen auch die Priorität je Quelle.
+    const links = await deps.helper.getCollectionDocuments(collection.id);
+    if (!args.sourceId) documentIds = links.map((d) => d.document_id);
+    const priorityOf = new Map(
+      links.flatMap((d) =>
+        d.priority === 'high' || d.priority === 'low' ? [[d.document_id, d.priority] as const] : []
+      )
+    );
 
     const found = await findPassages(
       {
@@ -1017,6 +1023,7 @@ System-Notebooks: notebookId ist der Sammlungsschlüssel aus notebooks action="l
           charEnd: p.charEnd,
           relevance: p.score,
           citedText: p.text,
+          ...(priorityOf.has(p.sourceId) ? { priority: priorityOf.get(p.sourceId)! } : {}),
         })),
         deps.db
       )
