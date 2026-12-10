@@ -1,14 +1,20 @@
 import { type DocumentContent } from '@gruenerator/contracts';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
+import { Button } from '@gruenerator/ui';
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { PiFilePdf } from 'react-icons/pi';
 import { useParams, useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 
 import ErrorBoundary from '../../components/ErrorBoundary';
 import { useDocumentTitle } from '../../components/hooks/useDocumentTitle';
+import { createPdfDocumentFromUpload, openPdfErrorMessage } from '../docs/openPdfInEditor';
 
 const DocumentViewPage = () => {
   const { documentId } = useParams();
   const navigate = useNavigate();
+  const [openingPdf, setOpeningPdf] = useState(false);
 
   const {
     data: document,
@@ -32,6 +38,17 @@ const DocumentViewPage = () => {
 
   const handleGoBack = () => {
     void navigate(-1);
+  };
+
+  const handleOpenInPdfEditor = async () => {
+    if (!documentId) return;
+    setOpeningPdf(true);
+    try {
+      void navigate(`/office/${await createPdfDocumentFromUpload(documentId)}`);
+    } catch (err: unknown) {
+      toast.error(openPdfErrorMessage(err));
+      setOpeningPdf(false);
+    }
   };
 
   const errorMessage = !documentId ? 'Keine Dokument-ID angegeben' : error ? error.message : null;
@@ -109,6 +126,16 @@ const DocumentViewPage = () => {
                 Erstellt: {new Date(document.created_at).toLocaleDateString('de-DE')}
               </span>
             </div>
+            {document.has_pdf_original && (
+              <Button
+                className="mt-md"
+                disabled={openingPdf}
+                onClick={() => void handleOpenInPdfEditor()}
+              >
+                <PiFilePdf aria-hidden />
+                {openingPdf ? 'Wird geöffnet …' : 'Im PDF-Editor öffnen'}
+              </Button>
+            )}
           </div>
 
           <div className="bg-background-alt p-lg rounded-lg shadow-sm border border-grey-200 dark:border-grey-700 max-md:p-md">
