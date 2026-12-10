@@ -61,5 +61,6 @@ export async function readDocumentContent(
     ocr_text: ocrText,
     created_at: document.created_at,
     has_pdf_original: isPdfOriginal(document),
+    has_original: typeof document.file_path === 'string' && document.file_path.length > 0,
   };
 }
