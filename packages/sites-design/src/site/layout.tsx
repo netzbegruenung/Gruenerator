@@ -88,12 +88,15 @@ export function SectionHeading({
   children,
   field,
   center = false,
+  accent = true,
   className = '',
 }: {
   id: string;
   children: ReactNode;
   field?: string;
   center?: boolean;
+  /** The bar under the heading; a banner title over a photo goes without. */
+  accent?: boolean;
   className?: string;
 }) {
   return (
@@ -105,7 +108,7 @@ export function SectionHeading({
       >
         {children}
       </h2>
-      <AccentBar center={center} />
+      {accent && <AccentBar center={center} />}
     </>
   );
 }
