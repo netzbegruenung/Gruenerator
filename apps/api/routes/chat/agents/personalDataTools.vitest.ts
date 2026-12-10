@@ -981,6 +981,23 @@ describe('boards_tasks', () => {
       );
     });
 
+    it('add_card: „ich" ist die Person selbst', async () => {
+      // Live 10.12.2026: „mache ich selbst" — das Modell kennt den eigenen Namen nicht.
+      loadBoardState.mockResolvedValue(board);
+      listAssignableMembers.mockResolvedValue([anna]);
+      await exec(makeBoardsTasksTool(ctx(anna.user_id)), {
+        action: 'add_card',
+        boardId: 'b1',
+        cards: [{ title: 'Raum buchen', assignee: 'ich' }],
+        limit: 15,
+      });
+      const [, action] = emitToolConfirmAction.mock.calls[0] as [
+        unknown,
+        { payload: { rows: Array<{ assignee?: { id: string } }> } },
+      ];
+      expect(action.payload.rows[0].assignee?.id).toBe(anna.user_id);
+    });
+
     it('add_card lehnt einen Termin ab, der kein YYYY-MM-DD ist', async () => {
       loadBoardState.mockResolvedValue(board);
       const out = (await exec(makeBoardsTasksTool(ctx('u1')), {

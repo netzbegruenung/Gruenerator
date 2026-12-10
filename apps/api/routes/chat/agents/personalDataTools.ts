@@ -983,16 +983,21 @@ type AssigneeResolution =
  * vor; bleiben mehrere, entscheidet die Person — nie ein still gespeicherter Name,
  * den Tagesbriefing und Benachrichtigung nicht zuordnen können.
  */
+/** „mache ich selbst": das Modell kennt den eigenen Namen der Person nicht. */
+const SELF_ASSIGNEE = /^(ich|mich|mir|ich selbst|selbst|selber|me|myself)$/i;
+
 async function resolveCardAssignee(
   boardId: string,
   query: string,
-  projectId: string | null
+  projectId: string | null,
+  selfId: string | null
 ): Promise<AssigneeResolution> {
   const [members, projectMembers] = await Promise.all([
     listAssignableMembers(boardId),
     projectId ? listActiveProjectMemberIds(projectId) : Promise.resolve(null),
   ]);
-  const match = matchAssignee(query, members, projectMembers);
+  const wanted = selfId && SELF_ASSIGNEE.test(query.trim()) ? selfId : query;
+  const match = matchAssignee(wanted, members, projectMembers);
   if (match.kind === 'one') return { ok: true, assignee: match.assignee };
   if (match.kind === 'ambiguous') {
     return {
@@ -1029,7 +1034,9 @@ const cardDraftSchema = z.object({
   assignee: z
     .string()
     .optional()
-    .describe('Name oder Profil-Id der zuständigen Person — nie zusätzlich in die Beschreibung'),
+    .describe(
+      'Name oder Profil-Id der zuständigen Person, „ich" für die Person selbst — nie zusätzlich in die Beschreibung'
+    ),
   dueDate: z.string().optional().describe('Fälligkeit als YYYY-MM-DD'),
 });
 type CardDraft = z.infer<typeof cardDraftSchema>;
@@ -1045,7 +1052,8 @@ type CardDraft = z.infer<typeof cardDraftSchema>;
 async function prepareCardRow(
   board: BoardState,
   draft: CardDraft,
-  projectId: string | null
+  projectId: string | null,
+  selfId: string | null
 ): Promise<
   { row: Record<string, unknown>; hinweis: string | null } | { error: Record<string, unknown> }
 > {
@@ -1077,7 +1085,7 @@ async function prepareCardRow(
   }
   let hinweis: string | null = null;
   if (draft.assignee?.trim()) {
-    const resolved = await resolveCardAssignee(board.id, draft.assignee, projectId);
+    const resolved = await resolveCardAssignee(board.id, draft.assignee, projectId, selfId);
     if (resolved.ok) {
       row.assignee = resolved.assignee;
       // Die Karten-Id steht schon im Vorschlag, damit die Bestätigung Verlauf
@@ -1144,7 +1152,9 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
       assignee: z
         .string()
         .optional()
-        .describe('Name oder Profil-Id der zuständigen Person (assign/add_card)'),
+        .describe(
+          'Name oder Profil-Id der zuständigen Person, „ich" für die Person selbst (assign/add_card)'
+        ),
       assigneeMode: z
         .enum(['add', 'replace', 'remove'])
         .default('add')
@@ -1310,7 +1320,12 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
         const rows: Array<Record<string, unknown>> = [];
         const hinweise: string[] = [];
         for (const draft of drafts) {
-          const prepared = await prepareCardRow(board, draft, state.project?.id ?? null);
+          const prepared = await prepareCardRow(
+            board,
+            draft,
+            state.project?.id ?? null,
+            requireUserId(state)
+          );
           if ('error' in prepared) return prepared.error;
           rows.push(prepared.row);
           if (prepared.hinweis) hinweise.push(prepared.hinweis);
@@ -1366,7 +1381,12 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
           }
           assigneeChange = { mode: 'replace', person: null };
         } else {
-          const resolved = await resolveCardAssignee(boardId, who, state.project?.id ?? null);
+          const resolved = await resolveCardAssignee(
+            boardId,
+            who,
+            state.project?.id ?? null,
+            requireUserId(state)
+          );
           if (resolved.ok) {
             assigneeChange = { mode, person: resolved.assignee };
           } else if (mode === 'remove' && resolved.kind === 'none') {
