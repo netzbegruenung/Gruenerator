@@ -127,12 +127,28 @@ const config: Config = {
       '@docusaurus/plugin-client-redirects',
       {
         redirects: [
+          // The combined writing guide keeps links from chat citations and
+          // shipped app binaries working, including the original post-card URL.
+          {
+            from: [
+              '/docs/guides/texte-dokumente/social-media-beitrag',
+              '/docs/guides/einsteigerinnen/social-media-beitrag',
+              '/docs/gruenerieren/social-media-post',
+              '/docs/chat/social-media-post',
+            ],
+            to: '/docs/guides/texte-dokumente/texte-im-chat-schreiben#social-media-beitrag-schreiben',
+          },
+          {
+            from: [
+              '/docs/guides/texte-dokumente/antrag-stadtrat',
+              '/docs/guides/einsteigerinnen/antrag-stadtrat',
+            ],
+            to: '/docs/guides/texte-dokumente/texte-im-chat-schreiben#antrag-für-den-gemeinderat-schreiben',
+          },
           // Guides restructure 11/2026: the folders by experience level
           // (einsteigerinnen/, fortgeschrittene/, experimentell/, landesverbaende/)
           // became folders by task, and /docs/guides/intro is a real overview page
-          // again. Every old address keeps resolving: the mobile app ships
-          // /docs/guides/einsteigerinnen/social-media-beitrag in its binary, and
-          // the chat has cited all of these to users.
+          // again. Every old address keeps resolving for existing citations.
           {
             from: '/docs/guides/einsteigerinnen/ki-bilder-erstellen',
             to: '/docs/guides/bilder-videos/ki-bilder-erstellen',
@@ -182,16 +198,8 @@ const config: Config = {
             to: '/docs/guides/einrichten/landesverband-einrichten',
           },
           {
-            from: '/docs/guides/einsteigerinnen/antrag-stadtrat',
-            to: '/docs/guides/texte-dokumente/antrag-stadtrat',
-          },
-          {
             from: '/docs/guides/einsteigerinnen/dokument-bearbeiten',
             to: '/docs/guides/texte-dokumente/dokument-bearbeiten',
-          },
-          {
-            from: '/docs/guides/einsteigerinnen/social-media-beitrag',
-            to: '/docs/guides/texte-dokumente/social-media-beitrag',
           },
           {
             from: '/docs/guides/einsteigerinnen/text-vertonen',
@@ -256,20 +264,6 @@ const config: Config = {
             to: '/docs/features/chat/dateien-hinzufuegen',
           },
           { from: '/docs/gruenerieren/ki-modelle', to: '/docs/features/chat/ki-modelle' },
-          // social-media-post.mdx was removed; its successor is the guide
-          // "Wie schreibe ich einen Social Media Beitrag?". Both spellings keep
-          // resolving: /docs/chat/social-media-post was compiled into a shipped
-          // mobile binary as SOCIAL_POST_DOC_URL (commit daa4fff59, 07/2026),
-          // which no deploy can update, and the .de spelling was cited to users
-          // in chat. Retargeting them is safe — only the destination moves.
-          {
-            from: '/docs/gruenerieren/social-media-post',
-            to: '/docs/guides/texte-dokumente/social-media-beitrag',
-          },
-          {
-            from: '/docs/chat/social-media-post',
-            to: '/docs/guides/texte-dokumente/social-media-beitrag',
-          },
           // websuche.md was removed — its topic now lives in "Was kann ich fragen?".
           { from: '/docs/gruenerieren/websuche', to: '/docs/features/chat/was-kann-ich-fragen' },
           // Structure rebuild 08/2026: office/, wissen/ and grueneratoren/ were
