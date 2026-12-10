@@ -13,6 +13,7 @@ vi.mock('../../utils/redis/jsonCache.js', () => ({
 const {
   aggregateOverview,
   headFilter,
+  lvRegionTerms,
   pickInstagramPosts,
   regionTerms,
   signatureTerms,
@@ -426,6 +427,11 @@ describe('regionTerms', () => {
     expect(regionTerms('Grüne Mecklenburg-Vorpommern')).toEqual(
       new Set(['mecklenburg-vorpommern', 'mecklenburg', 'vorpommern'])
     );
+  });
+  it('adds the registry title for short notebook names (#6240)', () => {
+    const region = lvRegionTerms('nordrhein-westfalen', 'Grüne NRW');
+    expect(region.has('nrw')).toBe(true);
+    expect(region.has('nordrhein-westfalen')).toBe(true);
   });
 });
 
