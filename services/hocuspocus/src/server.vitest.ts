@@ -88,7 +88,10 @@ describe('site rooms: a client never edits an unseeded draft', () => {
   it('an owner connecting to an unseeded room cannot write; after the seed, the owner can', async () => {
     const { rows, authenticate, seed } = setup();
 
-    await expect(authenticate().result).rejects.toThrow(SITE_NOT_SEEDED);
+    await expect(authenticate().result).rejects.toMatchObject({
+      message: SITE_NOT_SEEDED,
+      reason: 'site_refused',
+    });
 
     expect((await seed('Erste')).seeded).toBe(true);
     expect(rows.has(ROOM)).toBe(true);
@@ -170,5 +173,37 @@ describe('site rooms: a store never resurrects a trashed or purged site', () => 
     await store();
     expect(rows.has(ROOM)).toBe(true);
     expect(closes).toHaveLength(0);
+  });
+});
+
+describe('onAuthenticate: the refusal carries its code (#6434)', () => {
+  it('throws with the code as reason, which Hocuspocus sends to the client', async () => {
+    const { persistence } = memoryPersistence();
+    const auth = {
+      authenticateConnection: async () => ({
+        authenticated: false,
+        code: 'deleted',
+        reason: 'Document has been deleted',
+      }),
+    } as unknown as AuthService;
+    const server = createHocuspocusServer({
+      port: 0,
+      host: '127.0.0.1',
+      persistence,
+      auth,
+      db: liveSiteDb,
+    });
+    const payload = {
+      documentName: '11111111-1111-4111-8111-111111111111',
+      requestHeaders: new Headers(),
+      requestParameters: new URLSearchParams(),
+      token: 'token',
+      connectionConfig: { readOnly: true, isAuthenticated: false },
+      context: {},
+      instance: server.hocuspocus,
+    };
+    await expect(server.hocuspocus.hooks('onAuthenticate', payload as never)).rejects.toMatchObject(
+      { reason: 'deleted', message: 'Document has been deleted' }
+    );
   });
 });

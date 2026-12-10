@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import { checkSiteHandle, type PublishedSiteSnapshot } from '@gruenerator/contracts';
 import {
   renderSitePage,
+  SITE_FAVICON_PATH,
+  SITE_FAVICON_SVG,
   sitePaths,
   type RenderSitePageInput,
 } from '@gruenerator/sites-design/server';
@@ -54,6 +56,18 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
 
   router.get('/robots.txt', (_req, res) => {
     res.set('Content-Type', 'text/plain; charset=utf-8').send('User-agent: *\nAllow: /\n');
+  });
+
+  // German sites link the sunflower; Austrian ones have no icon, so the browser's
+  // automatic /favicon.ico request gets an empty answer instead of a 404 (#6187).
+  router.get(SITE_FAVICON_PATH, (_req, res) => {
+    res
+      .set({ 'Cache-Control': 'public, max-age=604800', 'Content-Type': 'image/svg+xml' })
+      .send(SITE_FAVICON_SVG);
+  });
+
+  router.get('/favicon.ico', (_req, res) => {
+    res.set('Cache-Control', 'public, max-age=604800').status(204).end();
   });
 
   router.get('/_site/fonts/:file', fileLimiter, (req, res) => {

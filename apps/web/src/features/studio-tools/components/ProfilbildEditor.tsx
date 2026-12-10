@@ -41,6 +41,7 @@ import {
   ToggleGroup,
   toast,
   ToggleGroupItem,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
@@ -55,6 +56,7 @@ import {
   PiSticker,
 } from 'react-icons/pi';
 
+import { MoveButtons, type MoveDirection } from '../../../components/common/MoveButtons';
 import { useAuthStore } from '../../../stores/authStore';
 import { downloadDataUrl } from '../../../utils/downloadFile';
 import { BACKGROUND_ACCEPT } from '../../studio-assets/backgroundImage';
@@ -146,6 +148,13 @@ const SAVE_STATUS = {
 };
 const PERSON = 'Person';
 
+const MOVE_VECTORS: Record<MoveDirection, [number, number]> = {
+  links: [-1, 0],
+  rechts: [1, 0],
+  oben: [0, -1],
+  unten: [0, 1],
+};
+
 /**
  * A plain colour stays an editable profilbild canvas, its stickers as movable
  * elements; gradients, presets and own photos are handed over flattened as one
@@ -203,6 +212,7 @@ export function ProfilbildEditor({
   const backgroundHeadingId = useId();
   const stickerHeadingId = useId();
   const sizeHeadingId = useId();
+  const moveHeadingId = useId();
   const isMobile = useMediaQuery('(max-width: 767px)');
   const [sheet, setSheet] = useState<MobileSheet | null>(null);
   const [peek, setPeek] = useState(false);
@@ -300,7 +310,9 @@ export function ProfilbildEditor({
   const lastSaved = useRef<string | undefined>(reopen ? undefined : '');
   const pendingSave = useRef<(() => void) | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error ?? '', 'assertive');
   const [announcement, setAnnouncement] = useState('');
+  useAnnouncement(announcement);
   const pendingAnnouncement = useRef<string | null>(null);
   const announceTimer = useRef<number | null>(null);
 
@@ -616,6 +628,14 @@ export function ProfilbildEditor({
     announce(`${name} ${verb}: ${Math.round(scale * 100)} %`);
   };
 
+  const rotate = (clockwise: boolean, name: string) => {
+    const active = stickers.find((st) => st.uid === selectedSticker);
+    if (!active) return;
+    const rotation = active.rotation + (clockwise ? ROTATE_STEP : -ROTATE_STEP);
+    changeSticker(active.uid, { ...active, rotation });
+    announce(`${name} gedreht: ${(((rotation % 360) + 360) % 360).toString()}°`);
+  };
+
   const onEditorKey = (e: React.KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const active = stickers.find((st) => st.uid === selectedSticker);
@@ -630,9 +650,7 @@ export function ProfilbildEditor({
       resize(e.key !== '-', name);
     } else if (active && (e.key === '[' || e.key === ']')) {
       e.preventDefault();
-      const rotation = active.rotation + (e.key === ']' ? ROTATE_STEP : -ROTATE_STEP);
-      changeSticker(active.uid, { ...active, rotation });
-      announce(`${name} gedreht: ${(((rotation % 360) + 360) % 360).toString()}°`);
+      rotate(e.key === ']', name);
     } else if (active && (e.key === 'Delete' || e.key === 'Backspace')) {
       e.preventDefault();
       removeSticker(active.uid);
@@ -855,6 +873,8 @@ export function ProfilbildEditor({
       ? 'Eigenes Bild'
       : (flat?.label ?? knownPresets.find((p) => p.id === activeId)?.label ?? '');
   const hasPhoto = !!cutoutUrl;
+  // Gespeichert wird still; die Ansage bleibt für Screenreader.
+  useAnnouncement(hasPhoto ? SAVE_STATUS[saveState] : '');
 
   const downloadButton = (
     <Button
@@ -866,6 +886,22 @@ export function ProfilbildEditor({
     >
       Herunterladen
     </Button>
+  );
+
+  const activeSticker = stickers.find((st) => st.uid === selectedSticker) ?? null;
+  const activeName = activeSticker
+    ? (stickerNames.get(activeSticker.uid) ?? activeSticker.label)
+    : PERSON;
+  const movePad = (
+    <MoveButtons
+      name={activeSticker ? `Sticker ${activeName}` : activeName}
+      onMove={(direction) => {
+        const [dx, dy] = MOVE_VECTORS[direction];
+        nudge(dx * NUDGE, dy * NUDGE, direction, activeName);
+      }}
+      onResize={activeSticker ? (grow) => resize(grow, activeName) : undefined}
+      onRotate={activeSticker ? (clockwise) => rotate(clockwise, activeName) : undefined}
+    />
   );
 
   const sizeSlider = (
@@ -1032,7 +1068,7 @@ export function ProfilbildEditor({
     );
 
   const errorAlert = error ? (
-    <Alert variant="destructive" role="alert" className="w-full max-w-[500px]">
+    <Alert variant="destructive" role="none" className="w-full max-w-[500px]">
       <AlertDescription>{error}</AlertDescription>
     </Alert>
   ) : null;
@@ -1074,10 +1110,6 @@ export function ProfilbildEditor({
             )}
           </div>
         </div>
-        {/* Gespeichert wird still; die Ansage bleibt für Screenreader. */}
-        <p role="status" className="sr-only">
-          {hasPhoto ? SAVE_STATUS[saveState] : ''}
-        </p>
         {!isMobile && hasPhoto ? (
           <div className="flex items-center gap-2">
             <ToggleGroup
@@ -1142,7 +1174,7 @@ export function ProfilbildEditor({
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <main
+        <div
           // Die Bühne bemisst sich an dieser Fläche (Container-Einheiten): so groß wie
           // möglich, ohne dass sie mit Umschalter und Hinweis über den Rand ragt.
           className={cn(
@@ -1153,7 +1185,7 @@ export function ProfilbildEditor({
           {beforeStage}
           {stage}
           {errorAlert}
-        </main>
+        </div>
 
         {!isMobile ? (
           <aside className="flex w-[340px] flex-none flex-col gap-8 overflow-y-auto border-l border-border p-6 lg:w-[400px] lg:p-7">
@@ -1178,6 +1210,14 @@ export function ProfilbildEditor({
                     <span className="text-sm tabular-nums text-muted-foreground">{scalePct} %</span>
                   </div>
                   {sizeSlider}
+                </section>
+                <section aria-labelledby={moveHeadingId} className="flex flex-col gap-3.5">
+                  {sectionHead(
+                    'Verschieben',
+                    activeSticker ? `Sticker ${activeName}` : activeName,
+                    moveHeadingId
+                  )}
+                  {movePad}
                 </section>
                 {flattenForCanvas ? (
                   <p className="mt-auto mb-0 text-[13px] leading-normal text-muted-foreground">
@@ -1226,6 +1266,7 @@ export function ProfilbildEditor({
                     <span className="tabular-nums text-muted-foreground">{scalePct} %</span>
                   </div>
                   <div className="px-1 py-2">{sizeSlider}</div>
+                  {movePad}
                 </div>
               ) : null}
               {sheet === 'mehr' ? (
@@ -1271,7 +1312,7 @@ export function ProfilbildEditor({
                 // Ohne Foto gibt es nur den Hintergrund zu wählen.
                 disabled={!hasPhoto && tool.id !== 'hintergrund'}
                 onClick={() => setSheet((s) => (s === tool.id ? null : tool.id))}
-                className="flex h-14 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg text-[11px] font-bold text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:cursor-not-allowed disabled:opacity-40 aria-pressed:text-primary-600"
+                className="flex h-14 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg text-[11px] font-bold text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:cursor-not-allowed disabled:opacity-40 aria-pressed:text-primary-600 aria-pressed:inset-ring-2 aria-pressed:inset-ring-current"
               >
                 <tool.icon aria-hidden="true" className="size-6" />
                 {tool.label}
@@ -1280,10 +1321,6 @@ export function ProfilbildEditor({
           </nav>
         </>
       ) : null}
-
-      <div aria-live="polite" className="sr-only">
-        {announcement}
-      </div>
 
       <input
         ref={fileRef}

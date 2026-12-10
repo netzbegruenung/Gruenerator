@@ -19,6 +19,8 @@ import type { SharepicData, SharepicVariant } from '../../hooks/useChatGraphStre
 
 interface SharepicVariantStackProps {
   data: SharepicData;
+  /** Message id, handed to the cards' drawing placeholder. */
+  bloomAnchor?: string | null;
 }
 
 /**
@@ -27,7 +29,7 @@ interface SharepicVariantStackProps {
  * strip to switch it — instead of stacking three full cards (~1300px). Deck
  * variants and single results keep their full cards.
  */
-export function SharepicVariantStack({ data }: SharepicVariantStackProps) {
+export function SharepicVariantStack({ data, bloomAnchor = null }: SharepicVariantStackProps) {
   const variants = data.variants ?? [];
   const isHeroLayout =
     variants.length > 1 && variants.every((v) => !v.pages || v.pages.length === 0);
@@ -59,7 +61,7 @@ export function SharepicVariantStack({ data }: SharepicVariantStackProps) {
           variant.pages && variant.pages.length > 0 ? (
             <SliderDeckCard key={variant.id} variant={variant} />
           ) : (
-            <SharepicVariantCard key={variant.id} variant={variant} />
+            <SharepicVariantCard key={variant.id} variant={variant} bloomAnchor={bloomAnchor} />
           )
         )}
         <SharepicAlternatives forms={variants.at(-1)?.alternativen ?? []} />
@@ -72,7 +74,7 @@ export function SharepicVariantStack({ data }: SharepicVariantStackProps) {
 
   return (
     <div className="mb-3 space-y-2">
-      <SharepicVariantCard key={selected.id} variant={selected} />
+      <SharepicVariantCard key={selected.id} variant={selected} bloomAnchor={bloomAnchor} />
       <div
         className="flex flex-wrap gap-2"
         role="group"
@@ -120,7 +122,7 @@ export const SharepicVariantThumb = memo(function SharepicVariantThumb({
       )}
     >
       {imageBase64 ? (
-        <img src={imageBase64} alt={label} className="aspect-[4/5] w-full object-cover" />
+        <img src={imageBase64} alt={label} className="aspect-[4/5] w-full object-contain" />
       ) : (
         <span className="flex aspect-[4/5] w-full items-center justify-center bg-background text-foreground-muted">
           {failed ? <ImageOff className="h-4 w-4" /> : <Loader2 className="h-4 w-4 animate-spin" />}

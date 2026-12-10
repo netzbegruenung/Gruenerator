@@ -2,15 +2,19 @@
  * Erinnerungen — what the person asked the Grünerator to keep, and the switch
  * that turns the whole thing off.
  *
- * Everything shown here is explicit: a row exists because the person said
- * "merk dir …" in a chat (source `chat`) or typed it in below (`manual`).
+ * A row exists because the person said "merk dir …" in a chat (origin
+ * `chat`), typed it in below (`manual`), imported it from another assistant
+ * or an own export (`import`), or — with „Von selbst merken" switched on —
+ * because the automatic review kept it (`auto`, filter „Automatisch").
  * Two kinds: an Anweisung is followed on every answer, a Fakt is used when it
  * fits the question. Search and the kind filter are client-side — the list is
  * capped at 60 rows server-side, a round trip would be slower than a filter.
+ * Project entries (Projekt-Gedächtnis) are listed too, with the project's
+ * name on their badge; they are added on the project page.
  */
 import { MEMORY_TEXT_MAX_CHARS, type MemoryKind, type UserMemory } from '@gruenerator/contracts';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
-import { formatRelativeTime } from '@gruenerator/shared/utils';
+import { useUserGroups } from '@gruenerator/shared/groups';
 import {
   Button,
   Dialog,
@@ -23,27 +27,31 @@ import {
   toast,
 } from '@gruenerator/ui';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { Trash2, Plus, RefreshCw, Search, Pencil, Check, X, Download } from 'lucide-react';
-import React, { memo, useState, useMemo } from 'react';
+import { Trash2, Plus, RefreshCw, Search, Download, Copy, Upload } from 'lucide-react';
+import { memo, useState, useMemo } from 'react';
 
 import { downloadBlob } from '../../../utils/downloadFile';
 import SegmentedControl from '../components/SegmentedControl';
-import { SettingsList, SettingsListRow } from '../components/SettingsListRow';
 import SettingsRow from '../components/SettingsRow';
 import SettingsSection from '../components/SettingsSection';
 import { SettingsCardsSkeleton } from '../components/SettingsSkeleton';
 
+import MemoryImportDialog from './MemoryImportDialog';
+import {
+  fetchMemories,
+  KIND_HINT,
+  KIND_LABEL,
+  KINDS,
+  memoriesQueryKey,
+  MemoryList,
+  memoryTextareaClass,
+} from './MemoryList';
+
+import type React from 'react';
+
 import { QUERY_KEYS, useProfile } from '@/features/auth/hooks/useProfileData';
 import { profileApiService, type Profile } from '@/features/auth/services/profileApiService';
 import { useAuthStore } from '@/stores/authStore';
-
-const memoriesQueryKey = (userId: string | undefined) => ['memories', userId];
-
-async function fetchMemories(): Promise<UserMemory[]> {
-  const res = await getContractsClient().memory.list();
-  if (res.status !== 200) throw new ApiError(res.status, res.body.message);
-  return res.body.memories;
-}
 
 export const prefetch = (queryClient: QueryClient) => {
   const userId = useAuthStore.getState().user?.id;
@@ -55,21 +63,25 @@ export const prefetch = (queryClient: QueryClient) => {
   });
 };
 
-const KIND_LABEL: Record<MemoryKind, string> = {
-  anweisung: 'Anweisung',
-  fakt: 'Fakt',
+const KIND_HEADING: Record<MemoryKind, string> = {
+  anweisung: 'Anweisungen',
+  fakt: 'Fakten',
 };
 
-const KIND_HINT: Record<MemoryKind, string> = {
-  anweisung: 'Gilt bei jeder Antwort',
-  fakt: 'Wird genutzt, wenn es zur Frage passt',
-};
+/** Markdown list grouped by kind — to paste into another assistant or a note. */
+function memoriesAsText(memories: readonly UserMemory[]): string {
+  return KINDS.flatMap((kind) => {
+    const lines = memories.filter((m) => m.kind === kind).map((m) => `- ${m.text}`);
+    return lines.length ? [`## ${KIND_HEADING[kind]}\n\n${lines.join('\n')}`] : [];
+  }).join('\n\n');
+}
 
-const KINDS: MemoryKind[] = ['anweisung', 'fakt'];
+type MemoryFilter = MemoryKind | 'alle' | 'auto';
 
-const FILTER_OPTIONS: Array<{ value: MemoryKind | 'alle'; label: string }> = [
+const FILTER_OPTIONS: Array<{ value: MemoryFilter; label: string }> = [
   { value: 'alle', label: 'Alle' },
   ...KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] })),
+  { value: 'auto', label: 'Automatisch' },
 ];
 
 function ManageRow({
@@ -101,6 +113,7 @@ export default memo(function MemoriesSection() {
   const { data: profileData } = useProfile(userId);
   const profile = profileData as Profile | undefined;
   const memoryEnabled = profile?.memory_enabled ?? true;
+  const memoryAutoEnabled = profile?.memory_auto_enabled ?? false;
 
   const {
     data: memories = [],
@@ -116,16 +129,22 @@ export default memo(function MemoriesSection() {
   const [showAddForm, setShowAddForm] = useState(false);
   const [newText, setNewText] = useState('');
   const [newKind, setNewKind] = useState<MemoryKind>('fakt');
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [showDeleteAllDialog, setShowDeleteAllDialog] = useState(false);
+  const [showImportDialog, setShowImportDialog] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterKind, setFilterKind] = useState<MemoryKind | 'alle'>('alle');
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editText, setEditText] = useState('');
+  const [filterKind, setFilterKind] = useState<MemoryFilter>('alle');
+
+  // Project names only when there is a project entry to label.
+  const hasProjectEntries = memories.some((m) => m.groupId);
+  const { data: groups } = useUserGroups({ enabled: hasProjectEntries });
+  const projectNames = useMemo(() => new Map((groups ?? []).map((g) => [g.id, g.name])), [groups]);
+  // The import writes to the general scope and counts against its caps.
+  const generalMemories = useMemo(() => memories.filter((m) => !m.groupId), [memories]);
 
   const filteredMemories = useMemo(() => {
     let result = memories;
-    if (filterKind !== 'alle') result = result.filter((m) => m.kind === filterKind);
+    if (filterKind === 'auto') result = result.filter((m) => m.origin === 'auto');
+    else if (filterKind !== 'alle') result = result.filter((m) => m.kind === filterKind);
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       result = result.filter((m) => m.text.toLowerCase().includes(q));
@@ -135,6 +154,18 @@ export default memo(function MemoriesSection() {
 
   const toggleMutation = useMutation({
     mutationFn: (enabled: boolean) => profileApiService.updateProfile({ memory_enabled: enabled }),
+    onSuccess: (updated: Profile) => {
+      queryClient.setQueryData(QUERY_KEYS.profile(userId), (old: Profile | undefined) => ({
+        ...old,
+        ...updated,
+      }));
+    },
+    onError: () => toast.error('Der Schalter konnte nicht gespeichert werden.'),
+  });
+
+  const autoToggleMutation = useMutation({
+    mutationFn: (enabled: boolean) =>
+      profileApiService.updateProfile({ memory_auto_enabled: enabled }),
     onSuccess: (updated: Profile) => {
       queryClient.setQueryData(QUERY_KEYS.profile(userId), (old: Profile | undefined) => ({
         ...old,
@@ -157,41 +188,6 @@ export default memo(function MemoriesSection() {
       void queryClient.invalidateQueries({ queryKey });
     },
     onError: (err: Error) => toast.error(err.message || 'Fehler beim Speichern.'),
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: async ({ id, text }: { id: string; text: string }) => {
-      const res = await getContractsClient().memory.update({ params: { id }, body: { text } });
-      if (res.status !== 200) throw new ApiError(res.status, res.body.message);
-      return res.body;
-    },
-    onSuccess: () => {
-      setEditingId(null);
-      setEditText('');
-      void queryClient.invalidateQueries({ queryKey });
-    },
-    onError: (err: Error) => toast.error(err.message || 'Fehler beim Aktualisieren.'),
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const res = await getContractsClient().memory.remove({ params: { id }, body: {} });
-      if (res.status !== 200) throw new ApiError(res.status, res.body.message);
-    },
-    onMutate: async (id) => {
-      await queryClient.cancelQueries({ queryKey });
-      const previous = queryClient.getQueryData<UserMemory[]>(queryKey);
-      queryClient.setQueryData<UserMemory[]>(queryKey, (old) =>
-        old ? old.filter((m) => m.id !== id) : []
-      );
-      setConfirmDeleteId(null);
-      return { previous };
-    },
-    onError: (err: Error, _id, context) => {
-      if (context?.previous) queryClient.setQueryData(queryKey, context.previous);
-      toast.error(err.message || 'Fehler beim Löschen.');
-    },
-    onSettled: () => void queryClient.invalidateQueries({ queryKey }),
   });
 
   const deleteAllMutation = useMutation({
@@ -218,20 +214,16 @@ export default memo(function MemoriesSection() {
     }
   }
 
-  function startEdit(memory: UserMemory) {
-    setEditingId(memory.id);
-    setEditText(memory.text);
-  }
-
-  function saveEdit(id: string) {
-    if (!editText.trim()) return;
-    updateMutation.mutate({ id, text: editText.trim() });
+  async function handleCopyText() {
+    try {
+      await navigator.clipboard.writeText(memoriesAsText(memories));
+      toast.success('Erinnerungen kopiert.');
+    } catch {
+      toast.error('Kopieren fehlgeschlagen.');
+    }
   }
 
   if (!userId) return null;
-
-  const textareaClass =
-    'w-full resize-none rounded-md border border-grey-300 bg-input-bg p-sm text-sm text-foreground placeholder:text-grey-400 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:border-grey-600';
 
   return (
     <div className="flex flex-col gap-8">
@@ -242,6 +234,14 @@ export default memo(function MemoriesSection() {
             onCheckedChange={(checked) => toggleMutation.mutate(checked)}
             disabled={toggleMutation.isPending || !profile}
             aria-label="Gedächtnis einschalten"
+          />
+        </SettingsRow>
+        <SettingsRow id="erinnerungen.von_selbst_merken">
+          <Switch
+            checked={memoryEnabled && memoryAutoEnabled}
+            onCheckedChange={(checked) => autoToggleMutation.mutate(checked)}
+            disabled={autoToggleMutation.isPending || !profile || !memoryEnabled}
+            aria-label="Von selbst merken einschalten"
           />
         </SettingsRow>
       </SettingsSection>
@@ -276,7 +276,7 @@ export default memo(function MemoriesSection() {
                   : 'z.B. „Ich bin Kreisverbandsvorstand in Berlin-Mitte."'
               }
               aria-label="Neue Erinnerung"
-              className={textareaClass}
+              className={memoryTextareaClass}
               rows={2}
               maxLength={MEMORY_TEXT_MAX_CHARS}
               disabled={addMutation.isPending}
@@ -323,7 +323,7 @@ export default memo(function MemoriesSection() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Erinnerungen durchsuchen..."
                 aria-label="Erinnerungen durchsuchen"
-                className="w-full rounded-md border border-grey-300 bg-input-bg py-1.5 pl-8 pr-sm text-sm text-foreground placeholder:text-grey-400 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:border-grey-600"
+                className="w-full rounded-md border border-grey-500 bg-input-bg py-1.5 pl-8 pr-sm text-sm text-foreground placeholder:text-grey-400 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:border-grey-500"
               />
             </div>
             <SegmentedControl
@@ -342,137 +342,70 @@ export default memo(function MemoriesSection() {
             {queryError.message}
           </p>
         ) : (
-          <SettingsList
-            isEmpty={filteredMemories.length === 0}
+          <MemoryList
+            memories={filteredMemories}
+            queryKey={queryKey}
+            projectNames={projectNames}
             empty={
               memories.length === 0
                 ? 'Noch keine Erinnerungen. Sag dem Grünerator im Chat „merk dir …" — oder trag hier etwas ein.'
                 : 'Keine Erinnerungen gefunden.'
             }
-          >
-            {filteredMemories.map((memory) =>
-              editingId === memory.id ? (
-                <li key={memory.id} className="flex flex-col gap-sm py-3">
-                  <textarea
-                    value={editText}
-                    onChange={(e) => setEditText(e.target.value)}
-                    aria-label="Erinnerung bearbeiten"
-                    className={textareaClass}
-                    rows={2}
-                    maxLength={MEMORY_TEXT_MAX_CHARS}
-                  />
-                  <div className="flex gap-1">
-                    <Button
-                      size="xs"
-                      onClick={() => saveEdit(memory.id)}
-                      disabled={updateMutation.isPending || !editText.trim()}
-                    >
-                      {updateMutation.isPending ? (
-                        <RefreshCw className="size-3 animate-spin" />
-                      ) : (
-                        <Check className="size-3" />
-                      )}
-                      Speichern
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      onClick={() => {
-                        setEditingId(null);
-                        setEditText('');
-                      }}
-                    >
-                      <X className="size-3" />
-                      Abbrechen
-                    </Button>
-                  </div>
-                </li>
-              ) : (
-                <SettingsListRow
-                  key={memory.id}
-                  mark={KIND_LABEL[memory.kind].charAt(0)}
-                  name={memory.text}
-                  wrapName
-                  badge={{
-                    label: KIND_LABEL[memory.kind],
-                    tone: memory.kind === 'anweisung' ? 'primary' : 'neutral',
-                  }}
-                  meta={`${memory.source === 'manual' ? 'Manuell · ' : ''}${formatRelativeTime(memory.updated_at)}`}
-                  actions={
-                    confirmDeleteId === memory.id ? (
-                      <>
-                        <Button
-                          variant="destructive"
-                          size="xs"
-                          onClick={() => deleteMutation.mutate(memory.id)}
-                          disabled={
-                            deleteMutation.isPending && deleteMutation.variables === memory.id
-                          }
-                        >
-                          {deleteMutation.isPending && deleteMutation.variables === memory.id ? (
-                            <RefreshCw className="size-3 animate-spin" />
-                          ) : (
-                            'Ja'
-                          )}
-                        </Button>
-                        <Button variant="ghost" size="xs" onClick={() => setConfirmDeleteId(null)}>
-                          Nein
-                        </Button>
-                      </>
-                    ) : (
-                      <>
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          className="shrink-0 text-grey-500 hover:text-foreground"
-                          onClick={() => startEdit(memory)}
-                          aria-label="Erinnerung bearbeiten"
-                        >
-                          <Pencil className="size-3.5" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          className="shrink-0 text-grey-500 hover:text-red-500"
-                          onClick={() => setConfirmDeleteId(memory.id)}
-                          aria-label="Erinnerung löschen"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </Button>
-                      </>
-                    )
-                  }
-                />
-              )
-            )}
-          </SettingsList>
+          />
         )}
       </SettingsSection>
 
-      {memories.length > 0 && (
-        <SettingsSection title="Verwalten">
-          <ManageRow title="Erinnerungen exportieren" description="Alle Einträge als JSON-Datei">
-            <Button variant="outline" size="sm" onClick={() => void handleExport()}>
-              <Download className="size-3.5" />
-              Exportieren
-            </Button>
-          </ManageRow>
-          <ManageRow
-            title="Alle Erinnerungen löschen"
-            description="Entfernt jeden Eintrag. Das lässt sich nicht rückgängig machen."
-          >
-            <Button
-              variant="outline"
-              size="sm"
-              className="text-red-700 hover:text-red-700 dark:text-red-300"
-              onClick={() => setShowDeleteAllDialog(true)}
+      <SettingsSection title="Verwalten">
+        <ManageRow
+          title="Erinnerungen importieren"
+          description="Aus einem anderen Assistenten, aus einem eigenen Export oder aus deinen Chats"
+        >
+          <Button variant="outline" size="sm" onClick={() => setShowImportDialog(true)}>
+            <Upload className="size-3.5" />
+            Importieren
+          </Button>
+        </ManageRow>
+        {memories.length > 0 && (
+          <>
+            <ManageRow title="Erinnerungen exportieren" description="Alle Einträge als JSON-Datei">
+              <Button variant="outline" size="sm" onClick={() => void handleExport()}>
+                <Download className="size-3.5" />
+                Exportieren
+              </Button>
+            </ManageRow>
+            <ManageRow
+              title="Als Text kopieren"
+              description="Alle Einträge als Liste, nach Anweisungen und Fakten getrennt"
             >
-              <Trash2 className="size-3.5" />
-              Alle löschen
-            </Button>
-          </ManageRow>
-        </SettingsSection>
-      )}
+              <Button variant="outline" size="sm" onClick={() => void handleCopyText()}>
+                <Copy className="size-3.5" />
+                Kopieren
+              </Button>
+            </ManageRow>
+            <ManageRow
+              title="Alle Erinnerungen löschen"
+              description="Entfernt jeden Eintrag. Das lässt sich nicht rückgängig machen."
+            >
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-red-700 hover:text-red-700 dark:text-red-300"
+                onClick={() => setShowDeleteAllDialog(true)}
+              >
+                <Trash2 className="size-3.5" />
+                Alle löschen
+              </Button>
+            </ManageRow>
+          </>
+        )}
+      </SettingsSection>
+
+      <MemoryImportDialog
+        open={showImportDialog}
+        onOpenChange={setShowImportDialog}
+        existing={generalMemories}
+        onImported={() => void queryClient.invalidateQueries({ queryKey })}
+      />
 
       <Dialog open={showDeleteAllDialog} onOpenChange={setShowDeleteAllDialog}>
         <DialogContent>

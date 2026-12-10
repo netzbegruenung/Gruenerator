@@ -151,7 +151,8 @@ describe('DocGenerationService', () => {
         'Generated Doc',
         '<h1>Hello</h1>',
         'antrag',
-        'user-1'
+        'user-1',
+        'chat'
       );
 
       expect(mockQuery).toHaveBeenCalledOnce();
@@ -168,6 +169,7 @@ describe('DocGenerationService', () => {
 
       const permissions = JSON.parse(params[4]);
       expect(permissions['user-1'].level).toBe('owner');
+      expect(params[5]).toBe('chat');
 
       expect(result).toEqual(mockDoc);
     });

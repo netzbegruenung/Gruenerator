@@ -1,4 +1,4 @@
-import { Button } from '@gruenerator/ui';
+import { Button, FieldError } from '@gruenerator/ui';
 import { useAddShareLink, validateShareLink } from '@gruenerator/wolke';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
@@ -81,11 +81,13 @@ const WolkeAddForm = ({ onSuccess, onError }: WolkeAddFormProps) => {
           placeholder="Wolke-Link einfügen..."
           required
           disabled={addMutation.isPending}
+          aria-invalid={validationError ? true : undefined}
+          aria-describedby={validationError ? 'wolke-url-error' : undefined}
           className={cn(INPUT_CLASS, isValidLink && 'border-primary-500')}
         />
-        {validationError && (
-          <span className="text-xs text-red-600 dark:text-red-400">{validationError}</span>
-        )}
+        <FieldError id="wolke-url-error" className="mt-0 text-xs text-red-600 dark:text-red-400">
+          {validationError}
+        </FieldError>
         {!isValidLink && !validationError && url.length > 0 && (
           <span className="text-xs text-grey-400">Das sieht nicht nach einem Wolke-Link aus</span>
         )}

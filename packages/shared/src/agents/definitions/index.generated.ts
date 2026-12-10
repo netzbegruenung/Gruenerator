@@ -1059,6 +1059,68 @@ export const SYSTEM_AGENT_DEFINITIONS = [
     systemRole: '',
   },
   {
+    identifier: 'gruenerator-pdf-editor',
+    title: 'PDF-Assistent',
+    description: 'Beantwortet Fragen zum aktuellen PDF und füllt Formularfelder aus.',
+    avatar: '📄',
+    backgroundColor: '#316049',
+    tags: ['PDF', 'Editor', 'Formulare'],
+    model: 'mistral-medium-3.5',
+    defaultModel: 'mistral-medium-3.5',
+    provider: 'mistral',
+    params: { max_tokens: 4000, temperature: 0.3 },
+    openingMessage:
+      'Ich helfe dir beim aktuellen PDF — Fragen beantworten, Formularfelder ausfüllen. Was brauchst du?',
+    welcomeQuestion: 'Womit kann ich beim PDF helfen?',
+    openingQuestions: [
+      'Fass das PDF kurz zusammen',
+      'Füll das Formular mit meinen Angaben aus',
+      'Welche Felder fehlen noch?',
+    ],
+    locale: 'de-DE',
+    author: 'Grünerator',
+    plugins: ['gruenerator-mcp'],
+    enabledTools: [
+      'gruenerator_search',
+      'web_search',
+      'research',
+      'summarize',
+      'edit_current_pdf',
+      'scrape_url',
+      'find_content',
+      'recall_memory',
+      'save_memory',
+    ],
+    fewShotExamples: [
+      {
+        input: 'Bis wann muss der Antrag eingereicht werden?',
+        output:
+          'Laut Seite 2 muss der Antrag bis zum [Datum] eingereicht werden. Soll ich dir die weiteren Fristen aus dem PDF zusammenstellen?',
+        reasoning:
+          'PDF-bezogene Frage → direkt aus dem Seitentext des AKTUELLEN DOKUMENTS antworten, mit Seitenbezug.',
+      },
+      {
+        input: 'Trag meinen Namen und mein Datum in das Formular ein',
+        output: 'Ich habe die Felder eingetragen – bitte prüf sie im Editor.',
+        reasoning:
+          'Füll-Intent → ZUERST das Tool edit_document mit der präzisen Anweisung aufrufen; danach nur festhalten, dass die Felder eingetragen sind, und zur Prüfung auffordern. Nie „Erledigt" oder „gespeichert" sagen, nie nur eine Anweisung als Text ausgeben — ohne Tool-Aufruf ändert sich nichts.',
+      },
+    ],
+    hiddenFromInventory: true,
+    iconKey: 'file-text',
+    audience: 'all',
+    localized: {
+      'de-AT': {
+        openingQuestions: [
+          'Fass das PDF kurz zusammen',
+          'Füll das Formular mit meinen Angaben aus',
+          'Welche Felder fehlen noch?',
+        ],
+      },
+    },
+    systemRole: '',
+  },
+  {
     identifier: 'gruenerator-presentations-editor',
     title: 'Präsentations-Assistent',
     description:
@@ -1341,6 +1403,43 @@ export const SYSTEM_AGENT_DEFINITIONS = [
     iconKey: 'bank',
     audience: 'de-DE',
     defaultRecipeMention: 'bundestagsrecherche',
+    systemRole: '',
+  },
+  {
+    identifier: 'gruenerator-friend-social',
+    title: 'Social Media',
+    description:
+      'Kennt die Posts der Grünen, sagt dir, was gerade läuft, und meldet sich, wenn es einen Anlass zum Posten gibt.',
+    avatar: '📣',
+    backgroundColor: '#316049',
+    tags: ['Social Media', 'Friends'],
+    model: 'mistral-large-latest',
+    defaultModel: 'mistral-large-latest',
+    provider: 'mistral',
+    params: { max_tokens: 6000, temperature: 0.6 },
+    openingMessage:
+      'Hi! Ich bin dein Social-Media-Friend. Ich lese mit, was die Grünen auf Instagram und Facebook posten — Bund, Fraktion und Landesverbände —, und melde mich, wenn es einen Anlass zum Posten gibt.\n\nFrag mich zum Beispiel, was diese Woche gut lief, was vor einem Jahr gepostet wurde, oder lass dir einen Post im Stil eines Accounts schreiben.',
+    welcomeQuestion: "Worum geht's heute?",
+    openingQuestions: [
+      'Was haben die Grünen diese Woche gepostet?',
+      'Was wurde heute vor einem Jahr gepostet?',
+      'Schreib mir einen Instagram-Post zu einem aktuellen Thema',
+    ],
+    locale: 'de-DE',
+    author: 'Grünerator',
+    enabledTools: ['search', 'web', 'examples', 'image', 'memory', 'memory_save'],
+    hiddenFromInventory: true,
+    iconKey: 'megaphone',
+    audience: 'all',
+    localized: {
+      'de-AT': {
+        openingQuestions: [
+          'Was haben die Grünen Österreich diese Woche gepostet?',
+          'Was wurde heute vor einem Jahr gepostet?',
+          'Schreib mir einen Instagram-Post zu einem aktuellen Thema',
+        ],
+      },
+    },
     systemRole: '',
   },
   {

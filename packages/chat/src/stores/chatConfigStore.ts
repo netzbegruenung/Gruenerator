@@ -3,12 +3,17 @@ import { create } from 'zustand';
 
 import type { SharepicVariant } from '../hooks/useChatGraphStream';
 import type {
+  CanvasAiOperation,
+  CanvasTemplateType,
   ClientPlatform,
   CurrentBoard,
   CurrentCanvas,
   EditorOperationsEvent,
   RoleRef,
   SharepicChatReview,
+  SharepicOpsResponse,
+  SharepicQuickEditBody,
+  SharepicQuickEditResponse,
 } from '@gruenerator/contracts';
 import type { ResearchDocumentParams, UnauthorizedInfo } from '@gruenerator/shared/api';
 
@@ -121,6 +126,16 @@ export interface ChatConfig {
    */
   onEditImage?: (image: { src: string; title: string }) => void;
   /**
+   * Opens a sent PDF attachment in the PDF-Editor. `bytes` is the live file
+   * (this session) or null after a reload — the host then asks the server for
+   * the kept copy of the thread's attachment `name`. Web only.
+   */
+  onOpenPdfInEditor?: (args: {
+    name: string;
+    bytes: Blob | null;
+    threadId: string | null;
+  }) => Promise<void>;
+  /**
    * Renders a sharepic to a base64 PNG using the canvas editor.
    *
    * `quality: 'preview'` (the default) renders at display size — what the
@@ -133,12 +148,29 @@ export interface ChatConfig {
     options?: { quality?: 'preview' | 'full' }
   ) => Promise<string | null>;
   /**
+   * Loads the sharepic renderer (canvas editor, fonts) ahead of the first
+   * render. Called as soon as a turn turns out to make a sharepic, so the
+   * cold start overlaps the draft instead of following it. Idempotent. Web only.
+   */
+  preloadSharepicRenderer?: () => void;
+  /**
    * Renders a whole creator sharepic for the model's `check_sharepic` review:
    * one image, a carousel as a numbered contact sheet. Web only.
    */
   renderSharepicSheet?: (initialProps: Record<string, unknown>) => Promise<string | null>;
   /** Opens the host's share dialog for the artifact in the panel. Web only. */
   openArtifactShare?: (target: ArtifactShareTarget) => void;
+  /**
+   * Copies the share link of the artifact in the panel to the clipboard, no
+   * dialog. Resolves true when it did (the host shows the „Link kopiert“ toast).
+   * Web only; without it the menu has no „Link kopieren“.
+   */
+  copyArtifactLink?: (target: ArtifactShareTarget) => Promise<boolean>;
+  /**
+   * The panel's „Duplizieren“ made a copy of a canvas (it lives in the studio, the
+   * panel stays on the original): the host says so and offers the studio link. Web only.
+   */
+  onCanvasDuplicated?: (newCanvasId: string) => void;
   /**
    * The studio's vision review for a creator sharepic the chat just made:
    * render, review, patch, save onto the thread's variant. Returns the
@@ -187,6 +219,32 @@ export interface ChatConfig {
     canvasId: string,
     version: number
   ) => Promise<{ version: number; state: Record<string, unknown> } | null>;
+  /**
+   * Panel quick edit: applies chat-edit operations to a sharepic canvas
+   * (POST /api/canvas/:id/sharepic-ops) and returns the `sharepic_updated`
+   * payload, or the server's German reason when the edit was refused.
+   */
+  applySharepicOps?: (
+    canvasId: string,
+    body: { canvasType: CanvasTemplateType; operations: CanvasAiOperation[] }
+  ) => Promise<{ ok: true; event: SharepicOpsResponse } | { ok: false; error: string }>;
+  /**
+   * Panel quick edit of a chat CREATOR sharepic (freeform*): there is no
+   * canvas to write versions to, the thread's persisted spec is edited
+   * (POST /api/chat-service/threads/:threadId/sharepic-variants/:variantId/
+   * quick-edit). Returns the saved spec, or the server's German reason.
+   */
+  quickEditCreatorSharepic?: (
+    threadId: string,
+    variantId: string,
+    body: SharepicQuickEditBody
+  ) => Promise<{ ok: true; result: SharepicQuickEditResponse } | { ok: false; error: string }>;
+  /**
+   * Mints a chat sharepic variant as a canvas document (POST
+   * /api/canvas/from-variant, the call „Im Studio öffnen" uses) and returns
+   * its id — the quick edit needs a canvas to write versions to.
+   */
+  mintSharepicCanvas?: (variant: SharepicVariant, threadId: string) => Promise<string>;
   /**
    * Persists a freshly rendered PNG (data URL) as the canvas document's
    * thumbnail after a chat edit, so galleries don't keep showing the mint
@@ -280,6 +338,8 @@ export interface ResolvedEndpoints {
   exportToDocs: string;
   chatConfirm: string;
   feedback: string;
+  /** 👍/👎 on a message a Friend wrote on its own (no Langfuse trace). */
+  friendFeedback: string;
   /** MCP-Apps widget bridge base (read-resource / tools/call / resources/*). */
   mcpApps: string;
   /** Connected MCP servers; the grant card posts to `<base>/<id>/tool-grant`. */
@@ -372,9 +432,13 @@ interface ChatConfigStore extends ResolvedChatConfig {
   getPodcastUrl?: ChatConfig['getPodcastUrl'];
   onEditSharepic?: (variant: SharepicVariant, opts?: { threadId: string | null }) => void;
   onEditImage?: ChatConfig['onEditImage'];
+  onOpenPdfInEditor?: ChatConfig['onOpenPdfInEditor'];
   renderSharepic?: ChatConfig['renderSharepic'];
+  preloadSharepicRenderer?: ChatConfig['preloadSharepicRenderer'];
   renderSharepicSheet?: ChatConfig['renderSharepicSheet'];
   openArtifactShare?: ChatConfig['openArtifactShare'];
+  copyArtifactLink?: ChatConfig['copyArtifactLink'];
+  onCanvasDuplicated?: ChatConfig['onCanvasDuplicated'];
   reviewSharepic?: ChatConfig['reviewSharepic'];
   saveSharepic?: ChatConfig['saveSharepic'];
   runPython?: RunPython;
@@ -383,6 +447,9 @@ interface ChatConfigStore extends ResolvedChatConfig {
   fetchSharepicVersions?: ChatConfig['fetchSharepicVersions'];
   fetchSharepicVersionState?: ChatConfig['fetchSharepicVersionState'];
   restoreSharepicVersion?: ChatConfig['restoreSharepicVersion'];
+  applySharepicOps?: ChatConfig['applySharepicOps'];
+  quickEditCreatorSharepic?: ChatConfig['quickEditCreatorSharepic'];
+  mintSharepicCanvas?: ChatConfig['mintSharepicCanvas'];
   updateSharepicThumbnail?: ChatConfig['updateSharepicThumbnail'];
   downloadSharepicZip?: ChatConfig['downloadSharepicZip'];
   persistActiveRole?: ChatConfig['persistActiveRole'];
@@ -445,6 +512,7 @@ const DEFAULT_ENDPOINTS: ResolvedEndpoints = {
   exportToDocs: '/api/docs/from-export',
   chatConfirm: '/api/chat-service/confirm',
   feedback: '/api/chat-service/feedback',
+  friendFeedback: '/api/friends/feedback',
   mcpApps: '/api/mcp-apps',
   mcpServers: '/api/mcp/servers',
   streams: '/api/chat-service/streams',
@@ -518,9 +586,13 @@ export const useChatConfigStore = create<ChatConfigStore>((set, get) => ({
       getPodcastUrl: config?.getPodcastUrl,
       onEditSharepic: config?.onEditSharepic,
       onEditImage: config?.onEditImage,
+      onOpenPdfInEditor: config?.onOpenPdfInEditor,
       renderSharepic: config?.renderSharepic,
+      preloadSharepicRenderer: config?.preloadSharepicRenderer,
       renderSharepicSheet: config?.renderSharepicSheet,
       openArtifactShare: config?.openArtifactShare,
+      copyArtifactLink: config?.copyArtifactLink,
+      onCanvasDuplicated: config?.onCanvasDuplicated,
       reviewSharepic: config?.reviewSharepic,
       saveSharepic: config?.saveSharepic,
       runPython: config?.runPython,
@@ -529,6 +601,9 @@ export const useChatConfigStore = create<ChatConfigStore>((set, get) => ({
       fetchSharepicVersions: config?.fetchSharepicVersions,
       fetchSharepicVersionState: config?.fetchSharepicVersionState,
       restoreSharepicVersion: config?.restoreSharepicVersion,
+      applySharepicOps: config?.applySharepicOps,
+      quickEditCreatorSharepic: config?.quickEditCreatorSharepic,
+      mintSharepicCanvas: config?.mintSharepicCanvas,
       updateSharepicThumbnail: config?.updateSharepicThumbnail,
       downloadSharepicZip: config?.downloadSharepicZip,
       persistActiveRole: config?.persistActiveRole,

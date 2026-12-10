@@ -240,21 +240,34 @@ export function useSharepicArtifact(variant: SharepicVariant) {
     }
   }, [canvasId, viewVersion, variant.id, variant.canvasType]);
 
+  /** Makes this variant the chat's active one, which opens the side panel. */
+  const activate = useCallback(() => {
+    useSharepicLiveStore.getState().setActiveVariant({
+      variantId: variant.id,
+      canvasId,
+      canvasType: variant.canvasType,
+      initialProps,
+      ...(variant.label ? { label: variant.label } : {}),
+      ...(variant.altText ? { altText: variant.altText } : {}),
+      ...(variant.confirmedAlts ? { confirmedAlts: variant.confirmedAlts } : {}),
+    });
+  }, [
+    variant.id,
+    variant.canvasType,
+    initialProps,
+    variant.label,
+    variant.altText,
+    variant.confirmedAlts,
+    canvasId,
+  ]);
+
   const toggleActive = useCallback(() => {
-    const store = useSharepicLiveStore.getState();
-    if (store.activeVariant?.variantId === variant.id) {
-      store.setActiveVariant(null);
+    if (useSharepicLiveStore.getState().activeVariant?.variantId === variant.id) {
+      useSharepicLiveStore.getState().setActiveVariant(null);
     } else {
-      store.setActiveVariant({
-        variantId: variant.id,
-        canvasId,
-        canvasType: variant.canvasType,
-        initialProps,
-        ...(variant.label ? { label: variant.label } : {}),
-        ...(variant.altText ? { altText: variant.altText } : {}),
-      });
+      activate();
     }
-  }, [variant.id, variant.canvasType, initialProps, variant.label, variant.altText, canvasId]);
+  }, [variant.id, activate]);
 
   /**
    * Re-renders at export resolution before saving. What the card shows is a
@@ -303,6 +316,7 @@ export function useSharepicArtifact(variant: SharepicVariant) {
     label: sharepicLabel(variant),
     stepToVersion,
     restoreViewVersion,
+    activate,
     toggleActive,
     download,
     openInStudio,

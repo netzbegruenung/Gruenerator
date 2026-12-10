@@ -98,7 +98,7 @@ class ConfirmActionRefusal extends Error {
  */
 export async function executeAction(
   action: PendingAction
-): Promise<{ message: string; url?: string }> {
+): Promise<{ message: string; url?: string; appliedPassages?: string[] }> {
   switch (action.type) {
     case 'save_as_doc': {
       const { createDocumentWithContent } =
@@ -112,7 +112,8 @@ export async function executeAction(
         title,
         htmlContent,
         subtype || 'docs',
-        action.userId
+        action.userId,
+        'chat'
       );
       return {
         message: `Dokument **"${title}"** wurde erstellt.`,
@@ -156,6 +157,38 @@ export async function executeAction(
       return {
         message: `Dokument wurde aktualisiert.`,
         url: `/document/${docId}`,
+      };
+    }
+
+    case 'edit_doc_text': {
+      const { documentId, ersetzungen } = action.payload;
+      if (!(await hasWriteAccess(documentId, action.userId))) {
+        throw new ConfirmActionRefusal('Keine Berechtigung, dieses Dokument zu bearbeiten.');
+      }
+      if (await isNonTextDocument(documentId)) {
+        throw new ConfirmActionRefusal(
+          'Präsentationen, Tabellen und Boards lassen sich nicht als Text ändern — bitte im Editor ändern.'
+        );
+      }
+      // The replacements the person saw, not a new plan — same function as the
+      // confirmed tool call.
+      const { applyDocumentReplacements } =
+        await import('../../services/docs/applyDocumentReplacements.js');
+      const written = await applyDocumentReplacements(documentId, action.userId, ersetzungen);
+      if (!written.ok) {
+        if (written.stale) {
+          // Every further click would fail the same way: drop the card's action.
+          await pendingActionStore.delete(action.threadId, action.actionId);
+          throw new ConfirmActionRefusal(
+            'Das Dokument hat sich seitdem geändert – bitte die Änderung neu anfordern.'
+          );
+        }
+        throw new ConfirmActionRefusal(written.error);
+      }
+      return {
+        message: `Dokument wurde geändert (${ersetzungen.length} Stelle${ersetzungen.length === 1 ? '' : 'n'}).`,
+        url: `/document/${documentId}`,
+        appliedPassages: written.appliedPassages,
       };
     }
 
@@ -494,100 +527,38 @@ export async function executeAction(
     }
 
     case 'create_antragsgruen_site': {
-      const { orderAntragsgruenSite } =
-        await import('../../services/antragsgruen/hosting/sites.js');
-      const { FormStepError, OrderRefused } = await import('../../services/webForms/formClient.js');
-      const { loginRefusalText } = await import('../../services/antragsgruen/hosting/session.js');
+      const { runSiteOrder, OrderFailed } =
+        await import('../../services/antragsgruen/hosting/orderRunner.js');
       try {
-        const site = await orderAntragsgruenSite(action.userId, action.payload);
-        const agendaNote =
-          site.agendaSet === false
-            ? ' Die Tagesordnung konnte nicht gesetzt werden; sag mir Bescheid, dann versuche ich es noch einmal.'
-            : '';
-        const adminEmailNote = site.adminEmailHandedOver
-          ? ''
-          : ' Die Admin-E-Mail-Adresse der Veranstaltung steht noch auf dem Grünerator; trag unter „Einstellungen" deine eigene ein, sonst gehen Antworten auf Mails der Seite an uns.';
-        return {
-          message: `Die Antragsgrün-Seite **„${action.payload.title}"** steht unter ${site.url}. Antragsgrün schickt dir gleich eine Mail mit deinen Zugangsdaten an ${site.inviteeEmail}.${agendaNote}${adminEmailNote}`,
-          url: site.url,
-        };
+        return await runSiteOrder(action.userId, action.payload);
       } catch (err) {
-        if (err instanceof OrderRefused) throw new ConfirmActionRefusal(err.message);
-        const loginText = loginRefusalText(err);
-        if (loginText) throw new ConfirmActionRefusal(loginText);
-        if (err instanceof FormStepError) {
-          log.warn(
-            `[antragsgruen-site] step=${err.step} site=${err.createdUrl ?? '-'}: ${err.message}`
-          );
-          throw new ConfirmActionRefusal(
-            err.step === 'check-subdomain'
-              ? `Die Adresse „${action.payload.subdomain}" ist bei Antragsgrün schon vergeben. Nimm eine andere.`
-              : err.createdUrl
-                ? `Die Seite steht unter ${err.createdUrl}, aber dich dort als Admin einzutragen hat nicht geklappt. Das holen wir von Hand nach.`
-                : 'Antragsgrün hat das Anlegen nicht angenommen. Es wurde nichts angelegt.'
-          );
-        }
+        if (err instanceof OrderFailed) throw new ConfirmActionRefusal(err.userText);
         throw err;
       }
     }
 
     case 'set_antragsgruen_agenda': {
-      const { orderAntragsgruenAgenda } =
-        await import('../../services/antragsgruen/hosting/sites.js');
-      const { FormStepError, OrderRefused } = await import('../../services/webForms/formClient.js');
-      const { loginRefusalText } = await import('../../services/antragsgruen/hosting/session.js');
+      const { runAgendaOrder, OrderFailed } =
+        await import('../../services/antragsgruen/hosting/orderRunner.js');
       try {
-        const items = await orderAntragsgruenAgenda(
+        return await runAgendaOrder(
           action.userId,
           action.payload.subdomain,
           action.payload.entries
         );
-        return { message: `Die Tagesordnung steht: ${items.length} Punkte.` };
       } catch (err) {
-        if (err instanceof OrderRefused) throw new ConfirmActionRefusal(err.message);
-        const loginText = loginRefusalText(err);
-        if (loginText) throw new ConfirmActionRefusal(loginText);
-        if (err instanceof FormStepError) {
-          log.warn(`[antragsgruen-agenda] step=${err.step}: ${err.message}`);
-          throw new ConfirmActionRefusal(
-            err.step === 'revoked'
-              ? 'Der Grünerator ist auf dieser Seite nicht mehr Admin — jemand hat ihn ausgetragen.'
-              : err.step === 'not-admin'
-                ? 'Du bist auf dieser Seite nicht mehr Admin (mit der E-Mail-Adresse deines Grünerator-Kontos). Darum handelt der Grünerator dort nicht mehr für dich.'
-                : 'Antragsgrün hat die Tagesordnung nicht übernommen. Es wurde nichts geändert.'
-          );
-        }
+        if (err instanceof OrderFailed) throw new ConfirmActionRefusal(err.userText);
         throw err;
       }
     }
 
     case 'create_antragsgruen_motion': {
-      const { orderAntragsgruenMotion } =
-        await import('../../services/antragsgruen/hosting/sites.js');
-      const { FormStepError, OrderRefused } = await import('../../services/webForms/formClient.js');
-      const { loginRefusalText } = await import('../../services/antragsgruen/hosting/session.js');
+      const { runMotionOrder, OrderFailed } =
+        await import('../../services/antragsgruen/hosting/orderRunner.js');
       try {
-        const motion = await orderAntragsgruenMotion(action.userId, action.payload);
-        return {
-          message: `Der Antrag **„${action.payload.title}"** ist eingereicht (${motion.status || 'ungeprüft'}).`,
-          ...(motion.url && { url: motion.url }),
-        };
+        return await runMotionOrder(action.userId, action.payload);
       } catch (err) {
-        if (err instanceof OrderRefused) throw new ConfirmActionRefusal(err.message);
-        const loginText = loginRefusalText(err);
-        if (loginText) throw new ConfirmActionRefusal(loginText);
-        if (err instanceof FormStepError) {
-          log.warn(`[antragsgruen-motion] step=${err.step}: ${err.message}`);
-          throw new ConfirmActionRefusal(
-            err.step === 'revoked'
-              ? 'Der Grünerator ist auf dieser Seite nicht mehr Admin — jemand hat ihn ausgetragen. Darum reicht er dort nichts mehr ein.'
-              : err.step === 'not-admin'
-                ? 'Du bist auf dieser Seite nicht mehr Admin (mit der E-Mail-Adresse deines Grünerator-Kontos). Darum handelt der Grünerator dort nicht mehr für dich.'
-                : err.step === 'create' || err.step === 'motion-type' || err.step === 'agenda-item'
-                  ? `Antragsgrün hat den Antrag nicht angenommen: ${err.message}`
-                  : 'Antragsgrün war nicht erreichbar oder hat unerwartet geantwortet. Es wurde nichts eingereicht.'
-          );
-        }
+        if (err instanceof OrderFailed) throw new ConfirmActionRefusal(err.userText);
         throw err;
       }
     }
@@ -660,7 +631,7 @@ router.post('/', async (req, res) => {
     }
 
     log.info(`Executing confirmed action ${actionId} (${action.type})`);
-    let result: { message: string; url?: string };
+    let result: Awaited<ReturnType<typeof executeAction>>;
     try {
       result = await executeAction(action);
     } catch (err) {
@@ -681,6 +652,7 @@ router.post('/', async (req, res) => {
       success: true,
       message: result.message,
       url: result.url,
+      ...(result.appliedPassages ? { appliedPassages: result.appliedPassages } : {}),
     });
   } catch (err) {
     if (err instanceof ConfirmActionRefusal) {

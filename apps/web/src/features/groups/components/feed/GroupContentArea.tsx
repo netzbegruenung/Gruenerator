@@ -3,13 +3,15 @@ import {
   filterGroupFeed,
   type GroupFeedItem,
   type GroupMember,
+  type ProjectTab,
 } from '@gruenerator/shared/groups';
-import { Button, cn, LoadingSection } from '@gruenerator/ui';
+import { Button, LoadingSection } from '@gruenerator/ui';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { PiMagnifyingGlass, PiPlus, PiX } from 'react-icons/pi';
 import { useSearchParams } from 'react-router-dom';
 
 import { type PickerItem } from '../AddExistingPicker';
+import { PROJECT_TABPANEL_ID } from '../project/ProjectTabs';
 import { type ShareActions } from '../shareActions';
 
 import { GroupComposer } from './GroupComposer';
@@ -24,6 +26,18 @@ interface GroupContentAreaProps {
   isAdmin: boolean;
   /** Austausch (Beiträge, Kommentare) only once somebody else is in the Projekt, or in the system Projekt. */
   hasAustausch: boolean;
+  /** Offener Reiter; „austausch" rendert diese Komponente selbst. */
+  view: ProjectTab;
+  /** Die Reiterleiste über dem Inhalt der linken Spalte. */
+  tabBar: ReactNode;
+  /**
+   * Inhalt der übrigen Reiter (Übersicht, Chats, Inhalte, Aufgaben, Widgets), in
+   * voller Breite — Spalten legt der Reiter selbst an. `onDiscuss` holt ein
+   * Wissen-Element in den Austausch (null: es gibt keinen Austausch).
+   */
+  pane: (ctx: { onDiscuss: ((item: GroupFeedItem) => void) | null }) => ReactNode;
+  /** „Im Austausch besprechen" an einem Wissen-Element: in den Reiter wechseln. */
+  onOpenAustausch: () => void;
   isSystem: boolean;
   currentUserId: string | null;
   currentUserName: string | null;
@@ -33,18 +47,16 @@ interface GroupContentAreaProps {
    * angehängt werden soll. null: the viewer may not share here (system group, non-admin).
    */
   onPickExisting: ((onPicked: (items: PickerItem[]) => void) => void) | null;
+  /** Austausch eingeschaltet (Projekteinstellung)? Aus: Bisheriges bleibt lesbar, Neues geht nicht. */
+  austauschEnabled: boolean;
+  /** Archivierte Projekte nehmen keine Kommentare mehr an. */
+  isArchived: boolean;
+  /** Dürfen geteilte Dokumente aus dem Composer von allen bearbeitet werden (Startwert der Projekteinstellung)? */
+  writeDocuments: boolean;
   /** Rolle ändern und entfernen; null: der Viewer verwaltet hier nichts. */
   actions: ShareActions | null;
   onUseTemplate: (id: string) => void;
   cloningId: string | null;
-  /** Linke Spalte der Übersicht (Chats); null: die rechte Spalte nimmt die ganze Breite. */
-  overviewMain: ReactNode | null;
-  /**
-   * Rechte Spalte (Anweisungen, Wissen, Mitglieder) neben Chats und Austausch.
-   * `onDiscuss` holt ein Wissen-Element in den Austausch (null: es gibt keinen
-   * Austausch).
-   */
-  sidebar: (ctx: { onDiscuss: ((item: GroupFeedItem) => void) | null }) => ReactNode;
   /**
    * Zählt hoch, wenn jemand „Im Austausch suchen" im Projektmenü wählt: dann
    * scrollt der Austausch ins Bild, und das Suchfeld erscheint mit Fokus. 0 = nie gewählt.
@@ -59,16 +71,21 @@ export function GroupContentArea({
   isLoading,
   isAdmin,
   hasAustausch,
+  view,
+  tabBar,
+  pane,
+  onOpenAustausch,
   isSystem,
   currentUserId,
   currentUserName,
   members,
   onPickExisting,
+  austauschEnabled,
+  isArchived,
+  writeDocuments,
   actions,
   onUseTemplate,
   cloningId,
-  overviewMain,
-  sidebar,
   searchSignal = 0,
 }: GroupContentAreaProps) {
   const [searchParams] = useSearchParams();
@@ -131,26 +148,9 @@ export function GroupContentArea({
         setDiscussed((prev) => new Set(prev).add(shareId));
         setFocusShareId(shareId);
         setQuery('');
+        onOpenAustausch();
       }
     : null;
-
-  const columns = (main: ReactNode | null) => (
-    <div className="flex flex-col gap-lg min-[900px]:flex-row min-[900px]:items-start min-[900px]:gap-xl">
-      {main !== null && <div className="flex min-w-0 flex-1 flex-col gap-md">{main}</div>}
-      <div
-        className={cn(
-          'flex min-w-0 flex-col gap-md',
-          main !== null ? 'min-[900px]:w-[340px] min-[900px]:shrink-0' : 'flex-1'
-        )}
-      >
-        {sidebar({ onDiscuss })}
-      </div>
-    </div>
-  );
-
-  if (!hasAustausch) {
-    return isLoading ? <LoadingSection label="Inhalte werden geladen …" /> : columns(overviewMain);
-  }
 
   const empty = hasQuery ? (
     <div className="flex flex-col items-center gap-1.5 py-2xl text-center">
@@ -171,7 +171,7 @@ export function GroupContentArea({
     <section
       ref={sectionRef}
       aria-labelledby="projekt-austausch-titel"
-      className="mt-2 flex scroll-mt-lg flex-col gap-sm"
+      className="flex scroll-mt-lg flex-col gap-sm"
     >
       <div className="flex items-center gap-sm">
         <h2 id="projekt-austausch-titel" className="m-0 min-w-0 flex-1 text-[17px] font-semibold">
@@ -195,6 +195,11 @@ export function GroupContentArea({
           </Button>
         )}
       </div>
+      {!austauschEnabled && (
+        <p className="m-0 text-[15px] text-muted-foreground">
+          Der Austausch ist in diesem Projekt ausgeschaltet. Bisheriges bleibt lesbar.
+        </p>
+      )}
       {(searchOpen || hasQuery) && (
         <div className="flex h-[38px] w-full items-center gap-xs rounded-full border border-grey-200 bg-card pl-3.5 pr-1 text-muted-foreground focus-within:border-primary-500 dark:border-grey-700">
           <PiMagnifyingGlass aria-hidden className="size-4 shrink-0" />
@@ -227,7 +232,7 @@ export function GroupContentArea({
           memberCount={isSystem ? null : members.length}
           currentUserName={currentUserName}
           onPickExisting={onPickExisting}
-          writeDocuments={!isSystem}
+          writeDocuments={writeDocuments}
         />
       )}
       {visible.length === 0 ? (
@@ -241,6 +246,7 @@ export function GroupContentArea({
               groupId={groupId}
               isAdmin={isAdmin}
               canComment
+              commentsLocked={!austauschEnabled || isArchived}
               currentUserId={currentUserId}
               currentUserName={currentUserName}
               // Ausgeklappt ist der Normalfall: man soll die Beiträge lesen, ohne zu klicken.
@@ -255,19 +261,24 @@ export function GroupContentArea({
     </section>
   );
 
-  // Eine Seite: oben die Chats, darunter der Austausch.
+  const content = view === 'austausch' && hasAustausch ? austauschSection : pane({ onDiscuss });
   return (
     <GroupMentionProvider value={mentionOptions}>
-      {isLoading ? (
-        <LoadingSection label="Inhalte werden geladen …" />
-      ) : (
-        columns(
-          <>
-            {overviewMain}
-            {austauschSection}
-          </>
-        )
-      )}
+      {/* Die Reiter stehen allein über dem Inhalt, mit Luft darunter. */}
+      <div className="flex flex-col gap-lg">
+        {tabBar}
+        <div
+          // Ohne Reiterleiste (nur eine Ansicht) gibt es keinen Reiter, auf den sich das Feld bezieht.
+          {...(tabBar && {
+            role: 'tabpanel',
+            id: PROJECT_TABPANEL_ID,
+            'aria-labelledby': `projekt-reiter-${view}`,
+          })}
+          className="flex min-w-0 flex-col gap-md"
+        >
+          {isLoading ? <LoadingSection label="Inhalte werden geladen …" /> : content}
+        </div>
+      </div>
     </GroupMentionProvider>
   );
 }

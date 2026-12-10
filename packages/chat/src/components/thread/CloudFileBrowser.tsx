@@ -1,6 +1,7 @@
 'use client';
 
 import { ApiError } from '@gruenerator/shared/api';
+import { useAnnouncement } from '@gruenerator/ui';
 import { useEffect, useMemo, useState } from 'react';
 
 import {
@@ -127,6 +128,7 @@ export function CloudFileBrowser({
   const [googlePicked, setGooglePicked] = useState<PickedGoogleFile[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerError, setPickerError] = useState<string | null>(null);
+  useAnnouncement(pickerError ?? '', 'assertive');
 
   useEffect(() => {
     if (!visible) {
@@ -319,7 +321,7 @@ export function CloudFileBrowser({
         </span>
         <span className="flex-1 truncate">{row.name}</span>
         {!row.isFolder && row.size && (
-          <span className="text-xs text-foreground-muted/70">{row.size}</span>
+          <span className="text-xs text-foreground-muted">{row.size}</span>
         )}
       </button>
     );
@@ -349,7 +351,7 @@ export function CloudFileBrowser({
         }}
       >
         <div className="border-b border-border px-3 py-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-foreground-muted/70">
+          <span className="text-xs font-semibold uppercase tracking-wider text-foreground-muted">
             Aus der Cloud
           </span>
           {sources.length > 1 && (
@@ -381,6 +383,7 @@ export function CloudFileBrowser({
           {active && !isGoogle && (
             <input
               type="text"
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- inside the browser dialog, opened by the user
               autoFocus
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
@@ -415,7 +418,7 @@ export function CloudFileBrowser({
                   href={wolkeConnectUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-1 inline-flex items-center rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-white hover:bg-primary/90"
+                  className="mt-1 inline-flex items-center rounded-md bg-primary-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-600/90"
                   onMouseDown={(e) => e.stopPropagation()}
                 >
                   Wolke verbinden
@@ -439,9 +442,7 @@ export function CloudFileBrowser({
                     : 'In Google Drive auswählen…'}
                 </button>
                 {pickerError ? (
-                  <p role="alert" className="text-xs text-foreground-muted">
-                    {pickerError}
-                  </p>
+                  <p className="text-xs text-foreground-muted">{pickerError}</p>
                 ) : (
                   googlePicked.length === 0 && (
                     <p className="text-xs text-foreground-muted">
@@ -492,7 +493,7 @@ export function CloudFileBrowser({
                 e.preventDefault();
                 handleConfirm();
               }}
-              className="rounded-md bg-primary px-3 py-1 text-xs font-medium text-white hover:bg-primary/90 disabled:opacity-50"
+              className="rounded-md bg-primary-600 px-3 py-1 text-xs font-medium text-white hover:bg-primary-600/90 disabled:opacity-50"
             >
               Hinzufügen
             </button>

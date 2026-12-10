@@ -275,6 +275,7 @@ export function useSliderDeckArtifact(variant: SharepicVariant) {
         pages: headPages,
         ...(variant.label ? { label: variant.label } : {}),
         ...(variant.altText ? { altText: variant.altText } : {}),
+        ...(variant.confirmedAlts ? { confirmedAlts: variant.confirmedAlts } : {}),
       });
     }
   }, [
@@ -283,6 +284,7 @@ export function useSliderDeckArtifact(variant: SharepicVariant) {
     variant.initialProps,
     variant.label,
     variant.altText,
+    variant.confirmedAlts,
     canvasId,
     headPages,
   ]);
@@ -328,6 +330,7 @@ export function useSliderDeckArtifact(variant: SharepicVariant) {
     isExporting,
     canvasId,
     slideCount,
+    renderSlide,
     selectedIndex: safeIndex,
     selectSlide,
     slideThumbnail,

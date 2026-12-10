@@ -446,7 +446,13 @@ async function processTask(task: AgentTask): Promise<void> {
     // Deliver a created text artifact: spin up a document and reply with a link.
     const deliverAsDocument = async (): Promise<void> => {
       const title = deriveTitle(task.task_text, content);
-      const doc = await createDocumentWithContent(title, content, 'blank', task.requested_by);
+      const doc = await createDocumentWithContent(
+        title,
+        content,
+        'blank',
+        task.requested_by,
+        'job'
+      );
       const relativeUrl = `/office/${doc.id}`;
 
       // Share the document with everyone who can access the board, and record it

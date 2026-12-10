@@ -14,7 +14,7 @@ import {
   sourceOptions,
   targetOptions,
 } from '@gruenerator/shared/translation';
-import { Alert, AlertDescription, Button } from '@gruenerator/ui';
+import { Alert, AlertDescription, Button, useAnnouncement } from '@gruenerator/ui';
 import { useId, useState, type DragEvent } from 'react';
 import { PiDownloadSimple, PiFileText, PiUploadSimple } from 'react-icons/pi';
 
@@ -129,6 +129,17 @@ export function DocumentTranslator({ data }: DocumentTranslatorProps) {
   const error =
     fileError ?? upload.error?.message ?? status.error?.message ?? downloadError ?? null;
   const jobState = status.data;
+  // The remaining seconds tick; announce the stable state only.
+  useAnnouncement(
+    jobState?.status === 'done'
+      ? `Fertig: ${jobState.filename}`
+      : jobState?.status === 'error' || !jobState
+        ? ''
+        : `DeepL übersetzt „${jobState.filename}“ …`,
+    'polite'
+  );
+  useAnnouncement(jobState?.status === 'error' ? (jobState.message ?? '') : '', 'assertive');
+  useAnnouncement(error ?? '', 'assertive');
 
   return (
     <div className="flex flex-col gap-md">
@@ -159,7 +170,7 @@ export function DocumentTranslator({ data }: DocumentTranslatorProps) {
           htmlFor={fileId}
           className={cn(
             'flex cursor-pointer flex-col items-center justify-center gap-sm rounded-[14px] border-2 border-dashed px-md py-xl text-center transition-colors',
-            'has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50',
+            'has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring',
             dragging
               ? 'border-primary-500 bg-primary-50 dark:bg-primary-950'
               : 'border-grey-300 hover:border-grey-400 dark:border-grey-600 dark:hover:border-grey-500'
@@ -240,16 +251,13 @@ export function DocumentTranslator({ data }: DocumentTranslatorProps) {
       ) : null}
 
       {error ? (
-        <Alert variant="destructive" role="alert">
+        <Alert variant="destructive" role="none">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
 
       {jobState ? (
-        <div
-          className="flex flex-col gap-xs rounded-[14px] bg-primary-50 p-md dark:bg-primary-950"
-          aria-live="polite"
-        >
+        <div className="flex flex-col gap-xs rounded-[14px] bg-primary-50 p-md dark:bg-primary-950">
           {jobState.status === 'done' ? (
             <>
               <p className="m-0 text-sm text-foreground">

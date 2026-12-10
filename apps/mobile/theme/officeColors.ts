@@ -19,6 +19,7 @@ export const OFFICE_TYPE_COLORS: Record<OfficeKind, OfficeTypeColor> = {
   doc: { tile: '#F6EFD4', tileDark: '#2B2612', icon: '#6B5A12', iconDark: '#CBB86A' },
   sheet: { tile: '#DDEEEC', tileDark: '#142B28', icon: '#1E4F49', iconDark: '#7CC5BC' },
   presentation: { tile: '#F6E5D4', tileDark: '#2B1D12', icon: '#7A4A1F', iconDark: '#CB9A6A' },
+  pdf: { tile: '#F4DEDC', tileDark: '#2B1614', icon: '#7A2A22', iconDark: '#D18A82' },
   board: { tile: '#E6F0D6', tileDark: '#202B14', icon: '#3E5A1E', iconDark: '#A6C57C' },
   canvas: { tile: '#E9E7F2', tileDark: '#1F1B2E', icon: '#3E3663', iconDark: '#A99ED1' },
 };

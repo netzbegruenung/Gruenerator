@@ -112,7 +112,7 @@ export function ConnectorTargetDialog({
             </div>
           )}
 
-          <div className="min-h-[8rem] flex-1 overflow-y-auto py-1" aria-live="polite">
+          <div className="min-h-[8rem] flex-1 overflow-y-auto py-1">
             {targets.isLoading ? (
               <p className="px-5 py-4 text-sm text-foreground-muted">Lade Ziele …</p>
             ) : targets.isError ? (

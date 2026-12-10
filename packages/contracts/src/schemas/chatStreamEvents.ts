@@ -256,6 +256,11 @@ export const sharepicVariantSchema = z
     label: z.string().optional(),
     /** Accessibility description generated alongside the sharepic text. */
     altText: z.string().optional(),
+    /**
+     * Alt texts the person confirmed (#6269), keyed `<version>:<slide>` (version
+     * 0 until the variant is a canvas, slide 0 for a single sharepic).
+     */
+    confirmedAlts: z.record(z.string(), z.string()).optional(),
     /** Set once the variant is minted into a canvas document. */
     canvasId: z.string().optional(),
     /** Per-slide states for deck variants (slider carousel). */
@@ -389,6 +394,9 @@ export const confirmActionTypeSchema = z.enum([
   'create_antragsgruen_site',
   'create_antragsgruen_motion',
   'set_antragsgruen_agenda',
+  // Karte des `edit_document_text`-Werkzeugs (12/2026), additiv: Vorher/Nachher mit
+  // „Übernehmen"/„Verwerfen". Nur an Clients, die ihn in `confirmActions` melden.
+  'edit_doc_text',
 ]);
 export type ConfirmActionType = z.infer<typeof confirmActionTypeSchema>;
 
@@ -456,7 +464,7 @@ export type DocumentCreatedEvent = z.infer<typeof documentCreatedEventSchema>;
  */
 export const editorOperationsEventSchema = z
   .object({
-    surface: z.enum(['doc', 'sheet', 'presentation', 'board', 'canvas']),
+    surface: z.enum(['doc', 'sheet', 'presentation', 'board', 'canvas', 'pdf']),
     targetId: z.string(),
     operations: z.array(z.unknown()),
     summary: z.string().optional(),
@@ -675,6 +683,11 @@ export const sharepicUpdatedEventSchema = z
   })
   .passthrough();
 export type SharepicUpdatedEvent = z.infer<typeof sharepicUpdatedEventSchema>;
+
+/** 200 body of POST /api/canvas/:id/sharepic-ops: the event minus `variantId` —
+ *  the route knows the canvas, not the chat variant the caller holds. */
+export const sharepicOpsResponseSchema = sharepicUpdatedEventSchema.omit({ variantId: true });
+export type SharepicOpsResponse = z.infer<typeof sharepicOpsResponseSchema>;
 
 /**
  * Per-event runtime validation gate for the chat SSE stream. Policy: pin the

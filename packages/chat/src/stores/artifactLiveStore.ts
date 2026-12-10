@@ -137,6 +137,18 @@ interface ArtifactLiveStore {
    */
   panelMounted: boolean;
   /**
+   * A confirmed chat edit asks the panel to mark the changed passages in the
+   * document docked there. The panel consumes it (null again); `nonce` makes
+   * two identical requests distinct.
+   */
+  highlightRequest: { documentId: string; passages: string[]; nonce: number } | null;
+  /** The document docked in the mounted panel (null: none). Written by ArtifactPanel. */
+  panelDocumentId: string | null;
+  setPanelDocumentId: (documentId: string | null) => void;
+  /** No-op unless a panel is mounted with that document active: nobody else would consume it. */
+  requestHighlight: (documentId: string, passages: string[]) => void;
+  clearHighlightRequest: () => void;
+  /**
    * True while die Chat-Spalte breit genug ist, dass die Schiene neben dem Faden
    * andockt statt sich über ihn zu legen. Geschrieben von der Chat-Seite, die
    * als Einzige die Shell-Box misst — das Fenster ist kein Ersatz dafür, es ist
@@ -210,9 +222,22 @@ export function mergeBrowserSession(
   };
 }
 
+/** A highlight request nobody picked up within this time is stale. */
+export const HIGHLIGHT_REQUEST_TTL_MS = 30_000;
+
 export const useArtifactLiveStore = create<ArtifactLiveStore>((set) => ({
   activeArtifact: null,
   panelMounted: false,
+  highlightRequest: null,
+  panelDocumentId: null,
+  setPanelDocumentId: (documentId) => set({ panelDocumentId: documentId }),
+  requestHighlight: (documentId, passages) =>
+    set((state) =>
+      state.panelMounted && state.panelDocumentId === documentId
+        ? { highlightRequest: { documentId, passages, nonce: Date.now() } }
+        : {}
+    ),
+  clearHighlightRequest: () => set({ highlightRequest: null }),
   setPanelMounted: (mounted) => set({ panelMounted: mounted }),
   panelDockable: false,
   setPanelDockable: (dockable) => set({ panelDockable: dockable }),

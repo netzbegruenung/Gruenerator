@@ -1,12 +1,13 @@
 import { useProjectsStore, validateSubtitleSegments } from '@gruenerator/shared';
 import { Button } from '@gruenerator/ui';
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { FaSave, FaCheck, FaDownload, FaPlay, FaPause } from 'react-icons/fa';
 import { HiCog } from 'react-icons/hi';
 
 import JobErrorNotice from '../../../components/common/JobErrorNotice';
 import Spinner from '../../../components/common/Spinner';
 import FloatingActionButton from '../../../components/common/UI/FloatingActionButton';
+import { useCaptionsUrl } from '../../../hooks/useCaptionsUrl';
 import { useAuthStore } from '../../../stores/authStore';
 import { useSubtitlerExportStore } from '../../../stores/subtitlerExportStore';
 import { formatSubtitleBlocks } from '../utils/subtitleSegmentUtils';
@@ -21,6 +22,7 @@ import type {
   HeightPreference,
   SubtitlePreference,
 } from '../types';
+import type React from 'react';
 
 /**
  * Minimal project reference the editor needs to attribute saves /
@@ -340,8 +342,6 @@ const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
     }
   };
 
-  const scrubTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   const handleTimelineSeek = useCallback((timeInSeconds: number): void => {
     if (!videoRef.current) return;
 
@@ -351,20 +351,11 @@ const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
     // currentTimeInSeconds in sync with the real playback position.
     const maxTime = Number.isFinite(video.duration) ? video.duration : timeInSeconds;
     const clampedTime = Math.min(Math.max(0, timeInSeconds), maxTime);
+    // Kein play()/pause() mehr, um das Bild nach dem Sprung zu erzwingen:
+    // auf dem iPhone öffnete das ohne playsInline das Vollbild und lief mit
+    // playsInline trotz pause() bis zum Ende weiter (mit Ton, während getippt wird).
     video.currentTime = clampedTime;
     setCurrentTimeInSeconds(clampedTime);
-
-    if (scrubTimeoutRef.current) {
-      clearTimeout(scrubTimeoutRef.current);
-    }
-    scrubTimeoutRef.current = setTimeout(() => {
-      if (video.paused) {
-        video
-          .play()
-          .then(() => video.pause())
-          .catch(() => {});
-      }
-    }, 50);
   }, []);
 
   const scrollToSegment = useCallback((segmentId: number): void => {
@@ -379,6 +370,10 @@ const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
       setSelectedSegmentId(segmentId);
       const segment = segments.find((s) => s.id === segmentId);
       if (segment && videoRef.current) {
+        // Wer ein Segment wählt, will es lesen oder ändern: ein weiterlaufendes
+        // Video wechselt sonst ständig das aktive Segment und zeichnet die
+        // Liste neu, während auf dem Handy die Tastatur offen ist.
+        videoRef.current.pause();
         videoRef.current.currentTime = segment.startTime;
       }
     },
@@ -395,6 +390,9 @@ const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
     },
     [segments, onSegmentsChange]
   );
+
+  // Captions track for the preview: only while segments carry text; revoked on change/unmount.
+  const captionsUrl = useCaptionsUrl(segments);
 
   if ((!videoFile && !videoUrlProp) || segments.length === 0) {
     console.log('[SubtitleEditor] Missing required props');
@@ -589,10 +587,13 @@ const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
             <div className="flex items-center justify-center overflow-hidden rounded-lg">
               {videoUrl ? (
                 <div className="relative aspect-[9/16] max-h-[50vh] lg:max-h-[60vh]">
+                  {/* eslint-disable-next-line jsx-a11y/media-has-caption -- Spur nur, wenn Segmente mit Text vorliegen (kein leerer Platzhalter) */}
                   <video
                     ref={videoRef}
                     className="block h-full w-full rounded-lg object-contain shadow-md"
                     controls
+                    // Ohne playsInline startet iOS jedes play() im Vollbild.
+                    playsInline
                     crossOrigin="use-credentials"
                     src={videoUrl}
                     onLoadedMetadata={handleVideoLoadedMetadata}
@@ -600,6 +601,9 @@ const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
                     onPlay={() => setIsPlaying(true)}
                     onPause={() => setIsPlaying(false)}
                   >
+                    {captionsUrl && (
+                      <track kind="captions" srcLang="de" label="Deutsch" src={captionsUrl} />
+                    )}
                     Dein Browser unterstützt keine Video-Wiedergabe.
                   </video>
 
@@ -618,7 +622,7 @@ const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
                 </div>
               )}
             </div>
-            <p className="py-xxs text-center text-xs opacity-70">
+            <p className="py-xxs text-center text-xs text-muted-foreground">
               Nur eine Vorschau. Das finale Styling sieht besser aus!
             </p>
             <div className="flex justify-center gap-xs">

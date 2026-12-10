@@ -69,9 +69,9 @@ describe('NewsletterCard', () => {
       screen.getByText('Die 5 Bäume mehr gibt es nur für die Adresse deines Kontos.')
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Bestätigungs-Mail senden' }));
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Fast geschafft: Bitte bestätige die Mail an privat@example.org.'
-    );
+    expect(
+      await screen.findByText('Fast geschafft: Bitte bestätige die Mail an privat@example.org.')
+    ).toBeInTheDocument();
     expect(body).toEqual({ email: 'privat@example.org' });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.queryByRole('button', { name: 'Newsletter abonnieren' })).not.toBeInTheDocument();
@@ -81,9 +81,7 @@ describe('NewsletterCard', () => {
     server.use(http.post(SUBSCRIBE, () => HttpResponse.json({ status: 'already_subscribed' })));
     const { user } = await openDialog();
     await user.click(screen.getByRole('button', { name: 'Bestätigungs-Mail senden' }));
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Du bekommst den Newsletter schon.'
-    );
+    expect(await screen.findByText('Du bekommst den Newsletter schon.')).toBeInTheDocument();
   });
 
   it('keeps the dialog open on an error and offers the Brevo form', async () => {
@@ -94,9 +92,7 @@ describe('NewsletterCard', () => {
     );
     const { user } = await openDialog();
     await user.click(screen.getByRole('button', { name: 'Bestätigungs-Mail senden' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Brevo ist gerade nicht erreichbar.'
-    );
+    expect(await screen.findByText(/Brevo ist gerade nicht erreichbar\./)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Formular öffnen' })).toHaveAttribute(
       'href',
       NEWSLETTER_SIGNUP_URL

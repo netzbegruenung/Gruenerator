@@ -34,6 +34,8 @@ export const createVideoProjectBodySchema = z.object({
   title: z.string().min(1).max(200).nullish(),
   aspect_ratio: videoAspectRatioSchema.nullish(),
   source_ref: videoProjectSourceRefSchema.nullish(),
+  /** Legt das Projekt direkt in diesem Projekt (Gruppe) an und teilt es dorthin. */
+  group_id: z.string().uuid().nullish(),
 });
 
 export type CreateVideoProjectBody = z.infer<typeof createVideoProjectBodySchema>;

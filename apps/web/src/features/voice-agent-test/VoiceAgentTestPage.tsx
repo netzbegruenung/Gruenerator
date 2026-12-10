@@ -405,7 +405,7 @@ function FluidPanel() {
 // KugelAudio per second. The backends gate too; this keeps the page itself shut.
 const VoiceAgentTestPage = () => (
   <RequireAdmin type="instanceAdmin">
-    <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8">
+    <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8">
       <header className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold">Sprachagent im Vergleich</h1>
         <p className="text-sm text-muted-foreground">
@@ -420,7 +420,7 @@ const VoiceAgentTestPage = () => (
         <HostedPanel variant="notebook" />
         <FluidPanel />
       </div>
-    </main>
+    </div>
   </RequireAdmin>
 );
 

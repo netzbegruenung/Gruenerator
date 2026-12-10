@@ -19,12 +19,14 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 import {
+  effectiveSlideTextAlign,
   fitScaleForRatio,
   getPresentationBrandTheme,
   PRESENTATION_FONT_SIZE_SCALE,
   type PresentationBrandTheme,
   type Slide,
 } from '@gruenerator/contracts';
+import AdmZip from 'adm-zip';
 import { marked, type Token, type Tokens } from 'marked';
 
 import { safeFetch } from '../../utils/validation/urlSecurity.js';
@@ -126,7 +128,7 @@ interface BrandCtx {
   /** Headline line spacing (AT CI: 0.9). */
   headingLine: number;
   /** Preloaded title-slide logo (per background darkness), or null. */
-  logo: { light: string; dark: string; w: number; h: number } | null;
+  logo: { light: string; dark: string; w: number; h: number; alt: string } | null;
   /** Local font aliases the measurement pass wraps text in. */
   faces: DeckFaces;
 }
@@ -146,7 +148,7 @@ async function loadLogo(
       })
     );
     const h = inch(theme.logo.heightPx);
-    return { light, dark, w: h * theme.logo.aspect, h };
+    return { light, dark, w: h * theme.logo.aspect, h, alt: theme.logo.label };
   } catch {
     // Missing asset must never break the export — just omit the logo.
     return null;
@@ -375,9 +377,60 @@ async function slideTypeScale(slide: Slide, blocks: Block[], ctx: BrandCtx): Pro
 /** Inline size available to a slide's body, in slide px. */
 function bodyWidthPx(slide: Slide, variant: number): number {
   if (slide.layout === 'split') return (CONTENT_W_PX - SPLIT_GAP) / 2;
-  if (slide.layout === 'quote') return variant === 0 ? CONTENT_W_PX - 34 : CONTENT_W_PX;
+  if (slide.layout === 'quote') {
+    const ruled = variant === 0 && effectiveSlideTextAlign(slide) === 'left';
+    return ruled ? CONTENT_W_PX - 34 : CONTENT_W_PX;
+  }
   if (slide.layout === 'title' && variant === 1) return 960 - 403 - PAD_X;
   return CONTENT_W_PX;
+}
+
+/** Where a slide's title box sits, in inches. */
+interface TitleRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * The one definition of the title box. Two places read it: the slide master
+ * that carries the title placeholder (pptxgenjs forces a placeholder's
+ * geometry from the layout), and the builders that draw the title into it.
+ */
+function titleRect(data: Slide, variant: number, ts: TypeScale): TitleRect {
+  switch (data.layout) {
+    case 'title':
+      return {
+        x: MARGIN,
+        y: variant === 2 ? inch(252) : 0,
+        w: variant === 1 ? inch(960 - 403 - PAD_X) : CONTENT_W,
+        h: variant === 2 ? PAGE_H - inch(252) - inch(PAD_Y) : PAGE_H,
+      };
+    case 'image':
+      if (variant === 1) return { x: MARGIN, y: 0, w: inch(326), h: PAGE_H };
+      break;
+    default:
+  }
+  return {
+    x: MARGIN,
+    y: inch(PAD_Y),
+    w: inch(titleWidthPx(data, variant)),
+    h: inch(ts.bodyTop - PAD_Y),
+  };
+}
+
+/** Draw the title into the slide's title placeholder (see `titleRect`). */
+function addTitleText(
+  slide: PptxSlide,
+  data: Slide,
+  variant: number,
+  ts: TypeScale,
+  text: string | PptxTextProps[],
+  options: PptxTextOptions
+): void {
+  if (!data.title.trim()) return;
+  slide.addText(text, { ...titleRect(data, variant, ts), ...options, placeholder: 'title' });
 }
 
 // ── Colour helpers ──────────────────────────────────────────────────────────
@@ -773,6 +826,11 @@ function firstImageUrl(markdown: string): string | null {
   return match ? match[1].trim() : null;
 }
 
+/** Alt text of the first markdown image in a body (empty when it has none). */
+function firstImageAlt(markdown: string): string {
+  return markdown.match(/!\[([^\]]*)\]\([^)]+\)/)?.[1]?.trim() ?? '';
+}
+
 // ── Slide builders ──────────────────────────────────────────────────────────
 function titleColor(dark: boolean, accentHex: string): string {
   return dark ? WHITE : accentHex;
@@ -781,7 +839,8 @@ function bodyColor(dark: boolean): string {
   return dark ? WHITE : INK;
 }
 
-/** Title layout: v0 centered, v1 left + accent side panel, v2 left + accent top bar. */
+/** Title layout: v0 centered, v1 left + accent side panel, v2 left + accent top bar.
+ * An explicit `textAlign` overrides the variant's alignment. */
 function addTitleSlide(
   slide: PptxSlide,
   data: Slide,
@@ -804,8 +863,7 @@ function addTitleSlide(
     });
   }
 
-  const textW = variant === 1 ? inch(960 - 403 - PAD_X) : CONTENT_W;
-  const align: PptxHAlign = variant === 0 ? 'center' : 'left';
+  const align: PptxHAlign = effectiveSlideTextAlign(data);
 
   if (variant === 2) {
     slide.addShape('roundRect', {
@@ -841,19 +899,24 @@ function addTitleSlide(
     }
   }
 
-  slide.addText(runs.length ? runs : [{ text: '' }], {
-    x: MARGIN,
-    y: variant === 2 ? inch(252) : 0,
-    w: textW,
-    h: variant === 2 ? PAGE_H - inch(252) - inch(PAD_Y) : PAGE_H,
+  // Title and subtitle share one box (they are centred as a group), so the
+  // title placeholder holds both; without a title it is a plain text box.
+  const titleBox = {
+    ...titleRect(data, variant, ts),
     align,
     valign: variant === 0 ? 'middle' : variant === 1 ? 'middle' : 'top',
     lineSpacingMultiple: 1.15,
     ...(ts.shrink ? { fit: 'shrink' as const } : {}),
-  });
+  } satisfies PptxTextOptions;
+  if (data.title.trim()) {
+    addTitleText(slide, data, variant, ts, runs, titleBox);
+  } else {
+    slide.addText(runs.length ? runs : [{ text: '' }], titleBox);
+  }
 }
 
-/** Quote layout: italic, larger body, v0 with an accent left rule; v1 centered. */
+/** Quote layout: italic, larger body, v0 with an accent left rule; v1 centered.
+ * An explicit `textAlign` overrides the variant's alignment. */
 function addQuoteSlide(
   slide: PptxSlide,
   data: Slide,
@@ -865,22 +928,20 @@ function addQuoteSlide(
   ts: TypeScale
 ): void {
   const ruleColor = dark ? ctx.onDarkSoftHex : accentHex;
+  const align: PptxHAlign = effectiveSlideTextAlign(data);
+  // The accent rule marks a left-set quote's edge (v0 only); centred or
+  // right-set text drops it, as the deck CSS does.
+  const ruled = variant === 0 && align === 'left';
 
-  if (data.title.trim()) {
-    slide.addText(data.title, {
-      x: MARGIN,
-      y: inch(PAD_Y),
-      w: CONTENT_W,
-      h: inch(ts.bodyTop - PAD_Y),
-      fontFace: ctx.fontHead,
-      fontSize: pt(TITLE_FS * ts.fs),
-      bold: true,
-      lineSpacingMultiple: ctx.headingLine,
-      color: titleColor(dark, accentHex),
-      align: variant === 1 ? 'center' : 'left',
-      valign: 'top',
-    });
-  }
+  addTitleText(slide, data, variant, ts, data.title, {
+    fontFace: ctx.fontHead,
+    fontSize: pt(TITLE_FS * ts.fs),
+    bold: true,
+    lineSpacingMultiple: ctx.headingLine,
+    color: titleColor(dark, accentHex),
+    align,
+    valign: 'top',
+  });
 
   // The quote block is vertically centred (`justify-content: center`), so 180px
   // is the right resting place for a one-line title — but the title box now
@@ -889,7 +950,7 @@ function addQuoteSlide(
   const bodyY = Math.max(180, ts.bodyTop);
   const bodyH = SURFACE_H - bodyY - PAD_Y;
 
-  if (variant === 0) {
+  if (ruled) {
     slide.addShape('rect', {
       x: MARGIN,
       y: inch(bodyY),
@@ -899,15 +960,15 @@ function addQuoteSlide(
     });
   }
 
-  const bodyX = variant === 0 ? inch(PAD_X + 34) : MARGIN;
+  const bodyX = ruled ? inch(PAD_X + 34) : MARGIN;
   const quoteRuns = blocksToParagraphs(blocks).flat();
   slide.addText(quoteRuns.length ? quoteRuns : [{ text: '' }], {
     x: bodyX,
     y: inch(bodyY),
-    w: variant === 0 ? CONTENT_W - inch(34) : CONTENT_W,
+    w: ruled ? CONTENT_W - inch(34) : CONTENT_W,
     h: inch(bodyH),
     valign: 'middle',
-    align: variant === 1 ? 'center' : 'left',
+    align,
     fontSize: pt(QUOTE_FS * ts.fs),
     italic: true,
     lineSpacingMultiple: 1.2,
@@ -924,20 +985,14 @@ function addCodeSlide(
   ctx: BrandCtx,
   ts: TypeScale
 ): void {
-  if (data.title.trim()) {
-    slide.addText(data.title, {
-      x: MARGIN,
-      y: inch(PAD_Y),
-      w: CONTENT_W,
-      h: inch(ts.bodyTop - PAD_Y),
-      fontFace: ctx.fontHead,
-      fontSize: pt(TITLE_FS * ts.fs),
-      bold: true,
-      lineSpacingMultiple: ctx.headingLine,
-      color: titleColor(dark, accentHex),
-      valign: 'top',
-    });
-  }
+  addTitleText(slide, data, data.variant ?? 0, ts, data.title, {
+    fontFace: ctx.fontHead,
+    fontSize: pt(TITLE_FS * ts.fs),
+    bold: true,
+    lineSpacingMultiple: ctx.headingLine,
+    color: titleColor(dark, accentHex),
+    valign: 'top',
+  });
   const panelY = inch(ts.bodyTop);
   const panelH = inch(ts.bodyH);
   slide.addShape('roundRect', {
@@ -973,6 +1028,7 @@ async function addImageSlide(
   ts: TypeScale
 ): Promise<void> {
   const imgUrl = firstImageUrl(data.body);
+  const imgAlt = firstImageAlt(data.body);
   const imgData = imgUrl ? await fetchImageData(imgUrl) : null;
   const natural = imgData ? await imageSize(imgData) : null;
   const tColor = titleColor(dark, accentHex);
@@ -981,24 +1037,18 @@ async function addImageSlide(
   const placeImage = (box: { x: number; y: number; w: number; h: number }): void => {
     if (!imgData) return;
     const rect = natural ? containRect(natural.w, natural.h, box) : box;
-    slide.addImage({ data: imgData, ...rect });
+    slide.addImage({ data: imgData, ...rect, ...(imgAlt ? { altText: imgAlt } : {}) });
   };
 
   if (variant === 1) {
-    if (data.title.trim()) {
-      slide.addText(data.title, {
-        x: MARGIN,
-        y: 0,
-        w: inch(326),
-        h: PAGE_H,
-        fontFace: ctx.fontHead,
-        fontSize: pt(44 * ts.fs),
-        bold: true,
-        color: tColor,
-        valign: 'middle',
-        lineSpacingMultiple: ctx.headingLine,
-      });
-    }
+    addTitleText(slide, data, variant, ts, data.title, {
+      fontFace: ctx.fontHead,
+      fontSize: pt(44 * ts.fs),
+      bold: true,
+      color: tColor,
+      valign: 'middle',
+      lineSpacingMultiple: ctx.headingLine,
+    });
     const sideH = Math.min(SURFACE_H - PAD_Y * 2, IMAGE_MAX_H);
     placeImage({
       x: inch(400),
@@ -1009,20 +1059,14 @@ async function addImageSlide(
     return;
   }
 
-  if (data.title.trim()) {
-    slide.addText(data.title, {
-      x: MARGIN,
-      y: inch(PAD_Y),
-      w: CONTENT_W,
-      h: inch(ts.bodyTop - PAD_Y),
-      fontFace: ctx.fontHead,
-      fontSize: pt(TITLE_FS * ts.fs),
-      bold: true,
-      lineSpacingMultiple: ctx.headingLine,
-      color: tColor,
-      valign: 'top',
-    });
-  }
+  addTitleText(slide, data, variant, ts, data.title, {
+    fontFace: ctx.fontHead,
+    fontSize: pt(TITLE_FS * ts.fs),
+    bold: true,
+    lineSpacingMultiple: ctx.headingLine,
+    color: tColor,
+    valign: 'top',
+  });
   // The body box centres the picture, which `max-height: 380px` caps.
   const boxH = Math.min(ts.bodyH, IMAGE_MAX_H);
   placeImage({
@@ -1331,20 +1375,14 @@ async function addContentSlide(
   ctx: BrandCtx,
   ts: TypeScale
 ): Promise<void> {
-  if (data.title.trim()) {
-    slide.addText(data.title, {
-      x: MARGIN,
-      y: inch(PAD_Y),
-      w: inch(titleWidthPx(data, variant)),
-      h: inch(ts.bodyTop - PAD_Y),
-      fontFace: ctx.fontHead,
-      fontSize: pt(TITLE_FS * ts.fs),
-      bold: true,
-      lineSpacingMultiple: ctx.headingLine,
-      color: titleColor(dark, accentHex),
-      valign: 'top',
-    });
-  }
+  addTitleText(slide, data, variant, ts, data.title, {
+    fontFace: ctx.fontHead,
+    fontSize: pt(TITLE_FS * ts.fs),
+    bold: true,
+    lineSpacingMultiple: ctx.headingLine,
+    color: titleColor(dark, accentHex),
+    valign: 'top',
+  });
 
   const bodyY = inch(ts.bodyTop);
   const bodyH = inch(ts.bodyH);
@@ -1405,17 +1443,39 @@ async function addSlide(
   data: Slide,
   accent: string,
   showNotes: boolean,
-  ctx: BrandCtx
+  ctx: BrandCtx,
+  index: number
 ): Promise<void> {
-  const slide = pptx.addSlide();
   const accentHex = toHex(accent) ?? '316049';
   const variant = data.variant ?? 0;
 
   const bg = await resolveBackground(data, accent);
-  slide.background = bg.image ? { data: bg.image } : { color: bg.color ?? WHITE_HEX };
-
   const blocks = bodyToBlocks(data.body, bodyColor(bg.dark), ctx, bodyOpts(data, variant, ctx));
   const ts = await slideTypeScale(data, blocks, ctx);
+
+  // A titled slide gets its own layout with a title placeholder at the title's
+  // exact box: pptxgenjs takes a placeholder's geometry from the layout, and
+  // the title then shows up as the slide title in outline view and to
+  // screen readers (a plain text box is just a shape).
+  let slide: PptxSlide;
+  if (data.title.trim()) {
+    const masterName = `TITLE_${index}`;
+    pptx.defineSlideMaster({
+      title: masterName,
+      objects: [
+        {
+          placeholder: {
+            options: { name: 'title', type: 'title', ...titleRect(data, variant, ts) },
+            text: '',
+          },
+        },
+      ],
+    });
+    slide = pptx.addSlide(masterName);
+  } else {
+    slide = pptx.addSlide();
+  }
+  slide.background = bg.image ? { data: bg.image } : { color: bg.color ?? WHITE_HEX };
 
   switch (data.layout) {
     case 'title':
@@ -1448,6 +1508,7 @@ async function addSlide(
       y: PAGE_H - inch(36) - ctx.logo.h,
       w: ctx.logo.w,
       h: ctx.logo.h,
+      altText: ctx.logo.alt,
     });
   }
 
@@ -1485,13 +1546,37 @@ export async function exportPresentationToPptx(
   const theme = getPresentationBrandTheme(opts?.brand);
   const ctx = buildBrandCtx(theme, await loadLogo(theme, opts?.showLogo !== false));
   const deckAccent = accent?.trim() || theme.defaultAccent;
+  let index = 0;
   for (const slide of slides) {
     if (slide.hidden) continue;
-    await addSlide(pptx, slide, deckAccent, true, ctx);
+    await addSlide(pptx, slide, deckAccent, true, ctx, index++);
   }
 
   const out = (await pptx.write({ outputType: 'nodebuffer' })) as Buffer;
-  return out;
+  return withoutFileNameAltText(out);
+}
+
+/**
+ * pptxgenjs writes the image file name as `descr` when a picture has no alt text
+ * (for data URIs always "preencoded.png"), and a screen reader announces it. An
+ * image without alt gets no `descr` instead (#6326).
+ */
+function withoutFileNameAltText(pptx: Buffer): Buffer {
+  const zip = new AdmZip(pptx);
+  let changed = false;
+  for (const entry of zip.getEntries()) {
+    if (!/^ppt\/slides\/slide\d+\.xml$/.test(entry.entryName)) continue;
+    const xml = entry.getData().toString('utf8');
+    const cleaned = xml.replace(
+      /(<p:pic>\s*<p:nvPicPr>\s*<p:cNvPr\b[^>]*?) descr="[^"]*\.(?:png|jpe?g|gif|svg|webp)"/g,
+      '$1'
+    );
+    if (cleaned !== xml) {
+      zip.updateFile(entry, Buffer.from(cleaned, 'utf8'));
+      changed = true;
+    }
+  }
+  return changed ? zip.toBuffer() : pptx;
 }
 
 // ── Download filename helpers (Content-Disposition) ─────────────────────────

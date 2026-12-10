@@ -18,6 +18,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   Skeleton,
+  useAnnouncement,
   useMeasuredCornerReservation,
 } from '@gruenerator/ui';
 import { useMemo, useRef, useState } from 'react';
@@ -61,6 +62,10 @@ function Editor({ abrechnung }: { abrechnung: Abrechnung }) {
   const { state, update, belege } = editor;
   const formular = useFormular(state.rateKey);
   const [exportOpen, setExportOpen] = useState(false);
+  useAnnouncement(
+    `${editor.status === 'eingereicht' ? 'Eingereicht · ' : ''}${SAVE_LABEL[editor.saveStatus]}`,
+    'polite'
+  );
   const [mailOpen, setMailOpen] = useState(false);
   // Die Leiste klebt unten über die ganze Breite; der Support-Knopf rückt
   // darüber, statt „Exportieren" zu verdecken (#6068).
@@ -96,14 +101,11 @@ function Editor({ abrechnung }: { abrechnung: Abrechnung }) {
             >
               <PiArrowLeft aria-hidden className="size-[18px]" />
             </Link>
-            <h1 className="m-0 text-[clamp(28px,3.4vw,36px)] leading-[1.15] font-extrabold tracking-[-0.02em] text-foreground-heading">
+            <h1 className="m-0 min-w-0 text-[clamp(28px,3.4vw,36px)] leading-[1.15] font-extrabold break-words hyphens-auto tracking-[-0.02em] text-foreground-heading">
               Reisekostenabrechnung
             </h1>
           </div>
-          <span
-            role="status"
-            className="flex items-center gap-1.5 text-[13px] text-muted-foreground"
-          >
+          <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
             <span
               aria-hidden
               className={

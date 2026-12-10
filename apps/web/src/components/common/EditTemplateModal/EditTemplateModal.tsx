@@ -1,7 +1,7 @@
 import { type TemplateImage } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@gruenerator/ui';
-import React, { useState, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { HiOutlineSparkles } from 'react-icons/hi';
 
 import TemplateImagesEditor, {
@@ -11,6 +11,8 @@ import TemplateImagesEditor, {
   resolveTemplateImages,
 } from '../AddTemplateModal/TemplateImagesEditor';
 import { useTagAutocomplete } from '../TemplateModal';
+
+import type React from 'react';
 
 interface TemplateData {
   id?: string;
@@ -197,7 +199,7 @@ const EditTemplateModal = ({
                 type="button"
                 onClick={() => void generateDescription()}
                 disabled={images.length === 0 || isDescribing || isSubmitting}
-                className="absolute top-2 right-2 z-[2] flex items-center justify-center w-7 h-7 rounded-md text-primary-600 hover:bg-primary-600/10 disabled:opacity-40 disabled:hover:bg-transparent transition-colors cursor-pointer border-none bg-transparent"
+                className="absolute top-2 right-2 z-[2] flex items-center justify-center w-7 h-7 rounded-md text-primary-600 dark:text-primary-400 hover:bg-primary-600/10 disabled:opacity-40 disabled:hover:bg-transparent transition-colors cursor-pointer border-none bg-transparent"
                 aria-label="Beschreibung mit KI generieren"
                 title="Beschreibung aus Vorschaubild generieren"
               >

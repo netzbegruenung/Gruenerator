@@ -32,6 +32,7 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
+  useAnnouncement,
   useConfirm,
 } from '@gruenerator/ui';
 import { useMemo, useState } from 'react';
@@ -148,12 +149,14 @@ function SystemRecipeView({
 
       <header className="mb-lg flex flex-col gap-md sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 items-start gap-md">
-          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-hover-alt text-3xl text-secondary-600 dark:bg-grey-800">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-hover-alt text-3xl text-secondary-600 dark:text-secondary-400 dark:bg-grey-800">
             <Icon className="text-3xl" />
           </span>
           <div className="min-w-0">
-            <div className="flex items-center gap-sm">
-              <h1 className="m-0 text-2xl font-semibold text-foreground-heading">{skill.title}</h1>
+            <div className="flex flex-wrap items-center gap-sm">
+              <h1 className="m-0 min-w-0 text-2xl font-semibold break-words hyphens-auto text-foreground-heading">
+                {skill.title}
+              </h1>
               <Badge variant="outline">Rezept</Badge>
             </div>
             <div className="mt-sm flex flex-wrap gap-xs">
@@ -259,6 +262,7 @@ function UserRecipeView({
   const [shareOpen, setShareOpen] = useState(false);
   const [tab, setTab] = useState<'anleitung' | 'beispiele'>('anleitung');
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  useAnnouncement(deleteError ?? '', 'assertive');
 
   const isOwn = source === 'own';
   const isFavorite = library.has('recipe', form.id);
@@ -336,7 +340,7 @@ function UserRecipeView({
           onClick={() => library.toggle('recipe', form.id)}
         >
           {isFavorite ? (
-            <PiStarFill className="h-[18px] w-[18px] text-secondary-600" />
+            <PiStarFill className="h-[18px] w-[18px] text-secondary-600 dark:text-secondary-400" />
           ) : (
             <PiStar className="h-[18px] w-[18px]" />
           )}
@@ -362,11 +366,7 @@ function UserRecipeView({
         )}
       </div>
 
-      {deleteError && (
-        <p role="alert" className="mb-md text-sm text-destructive">
-          {deleteError}
-        </p>
-      )}
+      {deleteError && <p className="mb-md text-sm text-destructive">{deleteError}</p>}
 
       {isOwn && (
         <ShareRecipeModal mention={form.mention} open={shareOpen} onOpenChange={setShareOpen} />

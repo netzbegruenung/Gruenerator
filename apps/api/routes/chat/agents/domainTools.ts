@@ -1184,7 +1184,7 @@ export function makeUmfragenTool(ctx: {
   return tool({
     description: `Ruft aktuelle Wahlumfragen ab: Sonntagsfrage (Parteiwerte, ${nationalWord} oder pro Bundesland) und themenbezogene Meinungsbilder.
 
-NUTZE WENN nach Umfragewerten, der Sonntagsfrage oder der Zustimmung zu einem Thema gefragt wird ("wie stehen die Grünen in Umfragen", "Sonntagsfrage ${isAT ? 'Wien' : 'Bayern'}"). NICHT für Parteipositionen oder Wahlergebnisse.`,
+NUTZE WENN nach Umfragewerten, der Sonntagsfrage oder der Zustimmung zu einem Thema gefragt wird ("wie stehen die Grünen in Umfragen", "Sonntagsfrage ${isAT ? 'Wien' : 'Bayern'}"). NICHT für Parteipositionen oder Wahlergebnisse, nicht für Nachrichten und Themen des Tages (dafür briefing_lesen).`,
     inputSchema: z.object({
       topic: z
         .string()
@@ -1485,6 +1485,8 @@ export function makeCreateSharepicTool(ctx: {
     description: `Erstellt ein Sharepic (gebrandete Social-Media-Grafik) aus einer Kernaussage.
 
 NUTZE NUR WENN der*die Nutzer*in ausdrücklich ein Sharepic/Spruchbild/Zitatbild/Karussell/eine Infografik/einen Dreizeiler verlangt hat — NICHT bei "Grafik", "Kachel" oder "Bild". ${briefInstruction(ctx.researchBanned === true, 'die konkrete, belegte Kernaussage')}
+
+Schreibe VOR dem Aufruf genau EINEN kurzen Satz, der sagt, welche Botschaft du wie ins Bild setzt (z. B. „Ich setze „Sichere Radwege für alle" klar und zuversichtlich in Szene."). Er steht da, während das Bild entsteht. Nenne darin kein Format, keine Farben und kein Foto – die wählt der Gestalter – und keine Frage.
 
 Fotos des Turns gehen automatisch mit; was fehlt oder geändert wurde, steht im Ergebnis unter "bericht" – sag es der Person.`,
     inputSchema: z.object({

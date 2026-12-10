@@ -153,6 +153,24 @@ describe('applyDeckChangesToDoc', () => {
     expect(pages[0].state.headline).toBe('Restored');
   });
 
+  it('writes the format into meta beside the pages, and leaves it alone without one', () => {
+    const doc = new Y.Doc();
+    applyDeckChangesToDoc(doc, { seedPages: deckPages() });
+    expect(doc.getMap('meta').get('format')).toBeUndefined();
+
+    let updates = 0;
+    doc.on('update', () => updates++);
+    applyDeckChangesToDoc(doc, {
+      replacePages: [{ id: 'r1', configId: 'freeform', state: { headline: 'Neu' } }],
+      format: 'story-portrait',
+    });
+    expect(updates).toBe(1);
+    expect(doc.getMap('meta').get('format')).toBe('story-portrait');
+
+    applyDeckChangesToDoc(doc, { pagePatches: [{ pageId: 'r1', patch: { headline: 'Mehr' } }] });
+    expect(doc.getMap('meta').get('format')).toBe('story-portrait');
+  });
+
   it('flat-patch regression: applyPatchToDoc still mirrors into every page', () => {
     const doc = new Y.Doc();
     applyDeckChangesToDoc(doc, { seedPages: deckPages() });
@@ -268,6 +286,8 @@ describe('appendRowsToBoardDoc', () => {
       cells: Record<string, unknown>;
     }>;
     expect(rows).toHaveLength(2);
+    // Die Form des Webs (`useBoardState`), keine Y.Map — sonst scheitert jede spätere Änderung (#6274).
+    expect(doc.getArray('rows').get(0)).not.toBeInstanceOf(Y.Map);
 
     const first = rows[0];
     expect(first.createdBy).toBe('user-1');

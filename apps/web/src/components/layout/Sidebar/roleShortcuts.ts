@@ -56,7 +56,7 @@ export interface RoleShortcut {
  * stützt sich auf die Quellen des Landesverbands, das Rezept gibt die Form.
  * Ohne Notebook-Seite bleibt es beim Chat mit `@<rezept>`. Die LV-Familien
  * sind alle Textsorten; `skillRole` prüft das hier bewusst nicht, es zöge den
- * vollen Rezept-Index auf den Startpfad (Budget in `entry-budget.json`).
+ * vollen Rezept-Index auf den Startpfad.
  */
 export function landesverbandShortcut(
   hub: LvHub,

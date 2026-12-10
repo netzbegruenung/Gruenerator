@@ -18,6 +18,7 @@ import type { AgentConfig } from '../../../routes/chat/agents/types.js';
 import type { ArtifactKindId } from '../../../routes/chat/services/artifactKindRegistry.js';
 import type { EditableArtifact } from '../../../routes/chat/services/editAddressee.js';
 import type { ProjectCollabDoc } from '../../../services/groups/projectCollabDocs.js';
+import type { ProjectTaskBoard } from '../../../services/groups/projectTaskBoard.js';
 import type { RenderedMemory } from '../../../services/memory/memoryPrompt.js';
 import type { SystemCollection } from '../../../services/notebook/systemNotebookSources.js';
 import type { UserAgentInput } from '../../../services/userAgents/userAgentsRepository.js';
@@ -36,7 +37,9 @@ import type {
   SearchIntent,
   ClientPlatform,
   VisualBlockKind,
+  SharepicSize,
   SharepicVariant,
+  SharepicRegion,
   PublicOwnership,
   GroupAudience,
   CreateRecurringTaskBody,
@@ -55,6 +58,8 @@ export interface CurrentSharepic {
   variantId: string;
   canvasId?: string | null | undefined;
   canvasType: string;
+  /** „Bereich markieren“: the rectangle drawn for this turn. */
+  region?: SharepicRegion | null | undefined;
 }
 
 /**
@@ -535,11 +540,11 @@ export interface ThreadAttachment {
    *  retrieve it via RAG instead of re-injecting truncated full text. */
   documentId: string | null;
   summary: string | null;
-  /** Ob die Originalbytes des Anhangs gespeichert sind (`file_data`). Für PDFs
-   *  ist das gleichbedeutend mit „beim Upload als ausfüllbares Formular
-   *  erkannt", für Fotos mit „nicht über 8 MB" — siehe die DB-seitige
-   *  ThreadAttachment. */
+  /** Ob die Originalbytes des Anhangs gespeichert sind (`file_data`): jedes PDF
+   *  und Foto bis 8 MB — siehe die DB-seitige ThreadAttachment. */
   hasFileData: boolean;
+  /** PDFs: beim Upload als ausfüllbares Formular erkannt (`isFillablePdf`). */
+  pdfFillable: boolean;
   createdAt: Date;
 }
 
@@ -709,6 +714,8 @@ export interface ChatGraphInput {
   userLocale?: UserLocale | undefined;
   clientPlatform?: ClientPlatform | undefined;
   visualBlocks?: VisualBlockKind[] | undefined;
+  /** Sizes the client declared it can show, already resolved (`resolveSharepicSizes`). */
+  sharepicSizes?: SharepicSize[] | undefined;
   customSystemPrompt?: string | undefined;
   roleBausteinActive?: boolean | undefined;
   /**
@@ -730,6 +737,8 @@ export interface ChatGraphInput {
   /** Anweisungen des Projekts, in dem der Chat liegt (`group_instructions`). */
   projectInstructions?: { projectName: string; text: string } | null | undefined;
   projectDocs?: ProjectCollabDoc[] | null | undefined;
+  /** Aufgaben-Board des Projekts samt offenen Karten. Siehe `ChatGraphState.projectTaskBoard`. */
+  projectTaskBoard?: ProjectTaskBoard | null | undefined;
   /** Projekt des Threads samt durchsuchbarer Dokument-IDs. Siehe `ChatGraphState.project`. */
   project?: ChatProject | null | undefined;
   /** Ins Projekt des Threads geteilte Rezepte (`user_text_forms`-Ids). Siehe `ChatGraphState.projectRecipeIds`. */
@@ -808,6 +817,8 @@ export interface ChatGraphState {
    * interrupt) does not carry it.
    */
   visualBlocks?: VisualBlockKind[];
+  /** Sharepic sizes the client can show; absent on a state saved before the field existed. */
+  sharepicSizes?: SharepicSize[];
   /** Tool family the thread's last substantive turn used (see ThreadToolContext). */
   lastToolContext?: ThreadToolContext | null;
   /**
@@ -1091,6 +1102,12 @@ export interface ChatGraphState {
   /** Shared docs of the thread's project, titles only (`projectCollabDocs.ts`). */
   projectDocs: ProjectCollabDoc[] | null;
   /**
+   * Das Aufgaben-Board des Projekts (`groups.task_board_id`) mit den fälligsten
+   * offenen Karten (`projectTaskBoard.ts`). Der Prompt nennt sie, der Loop hält
+   * `boards_tasks` sichtbar. `null` ohne Projekt oder ohne Board.
+   */
+  projectTaskBoard?: ProjectTaskBoard | null;
+  /**
    * Das Projekt, in dem der Chat liegt (Zugriff wie `projectThreadScopeSql`),
    * mit den Dokument-IDs seines Suchbereichs (Dateien + indexierte Docs). Der
    * Loop hält damit die Projekt-Werkzeuge sichtbar (`catalogAssembly`) und
@@ -1111,6 +1128,9 @@ export interface ChatGraphState {
   memoryContext: string | null;
   memories: RenderedMemory[] | null;
   memoryEnabled: boolean;
+  /** „Temporärer Chat": the reason `memoryEnabled` is false, named in the
+   *  honesty note when the person asks to be remembered. */
+  temporaryChat?: boolean;
   /** profiles.scheduled_tasks_enabled — without it no `recurring_tasks` tool and no pin. */
   scheduledTasksEnabled: boolean;
   memoryRetrieveTimeMs: number;
@@ -1389,11 +1409,13 @@ export interface ChatGraphState {
   /** Rückfragen der Bearbeitungswerkzeuge in DIESEM Turn (confirmGate) — der
    *  Schreiber zeigt sie knapp, statt das Artefakt neu auszuschreiben. */
   chatArtifactQuestions?: string[] | null;
-  editToolSurface?: 'doc' | 'sheet' | 'presentation' | 'board' | 'canvas' | null;
+  editToolSurface?: 'doc' | 'sheet' | 'presentation' | 'board' | 'canvas' | 'pdf' | null;
   // Human summary of edits the edit_document tool made THIS turn (set by
   // editorTools). Feeds the synth prompt so the model confirms the change in
   // past tense instead of writing empty text (→ fallback) or a false "I can't".
   editorEditsSummary?: string | null;
+  /** pdf surface: number of `set_field` ops emitted this turn (silent-model fallback wording). */
+  editorFieldFillCount?: number | null;
   // Set when the sharepic spec edit ran and came back unchanged: the sentence
   // the writer must relay instead of claiming a change it never saw.
   editorEditUnchanged?: string | null;
@@ -1403,6 +1425,10 @@ export interface ChatGraphState {
   // writer has no tool returns — without the note it fed, the writer denied
   // an edit that had landed (live 11.10.2026).
   chatSharepicEdits?: string[] | null;
+  // What the last `edit_sharepic` call's redraft itself reported it did NOT carry out of
+  // the wish (the draft's `offen`; model text): the writer names it in one sentence instead
+  // of confirming the whole wish. Each call sets or clears it.
+  chatSharepicUnmet?: string | null;
   /** Erfolgreiche Änderungen der Loop-Werkzeuge an Tabelle, Präsentation,
    *  Explainable oder Dokument in diesem Turn — die Sätze, die der Schreiber
    *  bestätigen muss (artifactNotes). Der werkzeuglose Schreiber sieht keine
@@ -1613,6 +1639,12 @@ export interface ModifyDocPayload {
   newContent: string;
 }
 
+/** `edit_document_text` behind a confirm card: exactly the replacements the person saw. */
+export interface EditDocTextPayload {
+  documentId: string;
+  ersetzungen: Array<{ alt: string; neu: string }>;
+}
+
 export interface ModifyBoardPayload {
   boardId: string;
   rows: Array<Record<string, unknown>>;
@@ -1635,6 +1667,8 @@ export interface CreateGroupPayload {
 /** Projekt des Chats (`ChatGraphState.project`). */
 export interface ChatProject {
   id: string;
+  /** Name des Projekts — das Werkzeug `memory` nennt ihn dem Modell für die Bestätigung. */
+  name?: string;
   /** Suchbereich: fertige Dateien + indexierte Docs, nach Zugriff geprüft. */
   documentIds: string[];
 }
@@ -1832,6 +1866,7 @@ export type PendingAction = {
   | { type: 'create_antragsgruen_site'; payload: CreateAntragsgruenSitePayload }
   | { type: 'create_antragsgruen_motion'; payload: CreateAntragsgruenMotionPayload }
   | { type: 'set_antragsgruen_agenda'; payload: SetAntragsgruenAgendaPayload }
+  | { type: 'edit_doc_text'; payload: EditDocTextPayload }
 );
 
 /**

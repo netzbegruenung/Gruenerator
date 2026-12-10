@@ -28,6 +28,7 @@ import { createLogger } from '../../../../utils/logger.js';
 import { makeAskHumanTool } from '../../agents/askHumanTool.js';
 import { preferredLvRecipeMention } from '../../agents/lvRecipePreference.js';
 import { loadMcpCatalog as loadMcpCatalogReal, type McpCatalog } from '../../agents/mcpCatalog.js';
+import { MCP_TOOL_SEARCH } from '../../agents/mcpToolSearch.js';
 import { CRAWL_SNIPPET_CHARS, pageLabel, readNamedPages } from '../../agents/namedPages.js';
 import { boundSystemNotebook, boundUserNotebook } from '../../agents/notebookSourceTools.js';
 import { ARTIFACT_READ_CHARS } from '../../agents/personalDataTools.js';
@@ -601,6 +602,10 @@ export async function assembleToolCatalog(
       // Beide dürfen nicht hinter „meine Inhalte" warten — „Fasse das Protokoll
       // zusammen" trifft dessen Hinweis nicht.
       ...(state.project ? ['read_artifact', 'groups'] : []),
+      // Führt das Projekt ein Aufgaben-Board, nennt der Prompt dessen Karten und
+      // verweist für Änderungen auf `boards_tasks` — „Setz die Plakate auf
+      // erledigt" trifft den Hinweis von „meine Inhalte" nicht.
+      ...(state.projectTaskBoard?.board ? ['boards_tasks'] : []),
     ],
     enforce: isToolScopeEnforced(),
   });
@@ -719,6 +724,7 @@ const NOT_A_LOOKUP: ReadonlySet<string> = new Set([
   METHOD_RECIPE_TOOL,
   'ask_human',
   ...DEFERRABLE_GROUPS.map((g) => g.loaderTool),
+  MCP_TOOL_SEARCH,
 ]);
 
 /**

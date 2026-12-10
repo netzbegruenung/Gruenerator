@@ -1,4 +1,7 @@
 ---
+sidebar_custom_props:
+  group: Erste Schritte
+sidebar_label: Pro-EU
 laender: [de, at]
 sidebar_position: 3
 description: 'Warum politische Kommunikation nicht über US-Server laufen sollte und welche europäische Infrastruktur den Grünerator trägt.'
@@ -21,11 +24,11 @@ apps/api/services/voice/ttsService.ts,
 apps/api/services/ai/lanes.ts,
 apps/api/services/ai/intermediateLanes.ts, apps/api/services/search/ */}
 
-- **Mistral AI** (Frankreich) — Mistral Large 4 (`mistral-large-4`) für die Stufe Ultra, Sharepic-Texte, Rechenschritte und als Ausweichweg (seit Oktober 2026 anstelle von Mistral Medium 3.5), Suche und Notebooks mit `mistral-embed`, Transkription mit Voxtral (wenn Sprecher*innen erkannt werden sollen, sonst als Ausweichweg)
+- **Mistral AI** (Frankreich) — Mistral Large 4 (`mistral-large-4`) für die Stufe Ultra, Sharepic-Texte, Rechenschritte und als Ausweichweg (seit Oktober 2026 anstelle von Mistral Medium 3.5), Suche und Notebooks mit `mistral-embed`, Transkription mit Voxtral (Standard, außer im Öko-Modus und bei Untertiteln; dort als Ausweichweg)
 - **KugelAudio** (Berlin, Deutschland) — Sprachausgabe mit `kugel-3.5` (seit November 2026, davor `kugel-3`): das Vorlesen von Antworten und die Stimme im Sprachdialog, ausschließlich über den EU-Endpunkt `api.eu.kugelaudio.com`. Seit September 2026 anstelle von Mistral Speech. Keine dauerhafte Speicherung der Inhalte, kein Training; jede erzeugte Audiodatei trägt ein Wasserzeichen nach Art. 50 KI-VO
 - **Black Forest Labs** (Freiburg, Deutschland) — Bilderzeugung und -bearbeitung mit FLUX 3 (`flux-3-image`, seit Oktober 2026 anstelle von FLUX 2 Pro/Max) und FLUX 2 Klein, über den EU-Endpunkt `api.eu.bfl.ai` — nur wenn dieser gar nicht erreichbar ist, über den globalen Endpunkt `api.bfl.ai`, der auch in den USA rechnet; die Websuche des Modells (`grounding`) ist abgeschaltet
 - **Cortecs** (Vermittler, EU) — vermittelt Gemma 4 (`gemma-4-31b-it`) an **Infercom SCS** (Luxemburg, Verarbeitung in Deutschland). Von August bis Oktober 2026 der Hauptweg für Gemma 4, seit dem 28.10.2026 der Ausweichweg, wenn Melious nicht antwortet; außerdem Ausweichweg für Mistral Small. Cortecs bekommt bei jeder Anfrage die Weisung, nur in der EU ansässige Anbieter mit Zero Data Retention einzusetzen; welcher Anbieter tatsächlich gerechnet hat, steht in jeder Antwort und wird protokolliert
-- **GreenPT** (Utrecht, Niederlande; Verarbeitung in Paris, Frankreich) — erzeugte Dateien (PDFs, Präsentationen, Tabellen, Dokumente) mit Gemma 4, das Sortieren von Suchergebnissen (Reranking) sowie die Transkription im Öko-Modus (Standard, solange keine Sprecher*innen erkannt werden sollen), 100 % erneuerbare Energie
+- **GreenPT** (Utrecht, Niederlande; Verarbeitung in Paris, Frankreich) — erzeugte Dateien (PDFs, Präsentationen, Tabellen, Dokumente) mit Gemma 4, das Sortieren von Suchergebnissen (Reranking) sowie die Transkription im Öko-Modus (im Werkzeug „Transkription“ voreingestellt, solange keine Sprecher*innen erkannt werden sollen) und für Untertitel, weil nur GreenPT die Zeit jedes Worts liefert, 100 % erneuerbare Energie
 - **Melious** (Saarbrücken, Deutschland; Gemma 4 läuft teils auf Melious-Knoten in Finnland, teils bei Infercom in Deutschland, für die Modellstufe Klein bei Berget in Schweden) — seit dem 28.10.2026 der Hauptweg für Gemma 4 (`gemma-4-31b:balanced`), das Modell, das die meisten Chat-Antworten und fertigen Texte schreibt, lange Dokumente zusammenfasst, Notebook-Antworten gibt, Dokumente im Chat bearbeitet und Bilder liest, seit dem 07.11.2026 auch in der Modellstufe Klein; außerdem Bilderzeugung mit FLUX 2 Klein, unter anderem für „KI-Bild erstellen“ im Sharepic-Editor, sowie Gemma 4 für die experimentellen Boxen im Bild-Editor (Bildelemente erkennen, Layout planen); seit dem 19.11.2026 außerdem Anfragen einordnen und Werkzeug-Planung mit Gemma 4 (Ausweichwege: Mistral Small über Cortecs, dann direkt bei Mistral)
 - **DeepL** (Köln) — maschinelle Übersetzung von Texten und Dokumenten im Übersetzer und im Chat-Werkzeug `text_uebersetzen`; Dokumente werden nach dem Abruf bei DeepL gelöscht
 - **verdigado eG** (Deutschland / Finnland) — Infrastruktur und Datenbank. Die selbst gehostete Modell-Instanz bediente bis zum 29.08.2026 auch Sprachmodell-Anfragen; sie tut es nicht mehr (siehe [Nachhaltigkeit](./nachhaltigkeit.md))

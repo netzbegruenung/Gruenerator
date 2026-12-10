@@ -43,10 +43,14 @@ export const TOOL_ICON_KEYS = {
   projekte: 'userGroup',
   scanner: 'scan',
   vorlagen: 'paintBrush',
+  // Web's Studio tile wears the Sharepic glyph (`workplaceToolsConfig`, id `canvas`).
+  studio: 'imageSquare',
   'ki-bildgenerierung': 'magic',
   sharepic: 'imageSquare',
   reel: 'videoCamera',
   videoeditor: 'filmSlate',
+  // Reden eines Parteitags; web zeigt dasselbe Reel-Symbol.
+  parteitage: 'videoCamera',
   wissen: 'book',
   profilbild: 'userCircle',
   sticker: 'sticker',

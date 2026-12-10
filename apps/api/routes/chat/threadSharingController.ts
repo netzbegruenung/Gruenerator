@@ -66,13 +66,19 @@ router.post(
       if (!userId) return res.status(401).json({ error: 'Unauthorized' });
 
       const thread = await db.query(
-        'SELECT user_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+        'SELECT user_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
         [id]
       );
       if ((thread as unknown[]).length === 0)
         return res.status(404).json({ error: 'Thread not found' });
       if (!(await isThreadOwner(id, UserId(userId)))) {
         return res.status(403).json({ error: 'Only thread owner can share' });
+      }
+      // A „Temporärer Chat" is never shared (shipped app path included).
+      if ((thread as Array<{ is_temporary?: boolean }>)[0]?.is_temporary === true) {
+        return res
+          .status(403)
+          .json({ error: 'Ein temporärer Chat kann nicht geteilt oder kopiert werden.' });
       }
 
       // Old app path: shares with write access, as it always did.

@@ -46,6 +46,7 @@ import { AssetsSection } from '../sidebar';
 
 import { chatTab, createCommonSectionEntries, toolsTab, uploadsTab } from './commonSections';
 import { createBaseActions } from './factory/baseActions';
+import { carryPhotoAlt, PHOTO_ALT_KEY, type PhotoAltState } from './photoAlt';
 
 import type { SharepicAiCapabilities } from './aiCapabilities';
 import type { BackgroundColorOption } from '@ggraphic/editor/internal/sidebar/types';
@@ -55,7 +56,7 @@ import type { CanvasAiSnapshot } from '@gruenerator/contracts';
 // STATE TYPE
 // ============================================================================
 
-export interface FreeformState extends BaseCanvasState, ColorBackgroundState {
+export interface FreeformState extends BaseCanvasState, ColorBackgroundState, PhotoAltState {
   backgroundMode: 'color' | 'image';
   // Image background fields (only used when backgroundMode === 'image')
   currentImageSrc?: string;
@@ -432,6 +433,7 @@ const withFreeformAi = (
       width,
       height,
       srcKey: 'currentImageSrc',
+      altKey: PHOTO_ALT_KEY,
       offsetKey: 'imageOffset',
       scaleKey: 'imageScale',
       draggable: true,
@@ -452,6 +454,7 @@ const withFreeformAi = (
     backgroundMode: (props.backgroundMode as 'color' | 'image' | undefined) ?? 'color',
     backgroundColor: (props.backgroundColor as string | undefined) ?? '#005538',
     currentImageSrc: props.currentImageSrc as string | undefined,
+    ...carryPhotoAlt(props),
     backgroundImageFile: null,
     imageOffset: (props.imageOffset as { x: number; y: number } | undefined) ?? { x: 0, y: 0 },
     imageScale: (props.imageScale as number | undefined) ?? 1,

@@ -45,6 +45,20 @@ export const EMBEDDABLE_PATH_PREFIXES: readonly string[] = [
   // (`/videoeditor/app/`, same origin, loaded as a subframe). Whole path: the
   // page takes no id.
   '/studio/videoeditor',
+  // A Video-Editor project from the Studio's „Deine Inhalte" (`/studio/videoeditor/:slug`).
+  '/studio/videoeditor/',
+  // Simple Reel ("Nur untertiteln" on a Parteitag speech, `?parteitagRede=`).
+  // Whole path: the page takes no id.
+  '/studio/video',
+  // The Studio's format strip: mints a new canvas in the format named by
+  // `?format=`, then moves on to `/studio/canvas/:id` client-side. Whole path.
+  '/studio/sharepic/neu',
+  // Copies a print Vorlage into a new canvas, then moves on to
+  // `/studio/canvas/:id` client-side.
+  '/studio/druck/',
+  // KI-Schnitt (admin-only, like on web): the start page; projects open from
+  // there client-side. Whole path.
+  '/studio/ki-schnitt',
   '/texte/',
   // A Grünerator-Vorlage opened from the Marktplatz (`marketplaceOpenTarget`).
   '/vorlagen/v/',

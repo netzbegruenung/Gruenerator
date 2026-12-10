@@ -15,7 +15,6 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '../../../stores/authStore';
 import { WebCanvasEditorProvider } from '../../image-studio/WebCanvasEditorProvider';
 import { profilbildAssetHref } from '../../studio-tools/utils/galleryAsset';
-import { ExportCanvasVorlageButton } from '../../vorlagen/components/ExportCanvasVorlageButton';
 
 import { SwatchPicker, SwitchRow, useObjectUrl, type StickerDraft } from './creatorParts';
 import { StickerDoneCard } from './StickerDoneCard';
@@ -118,6 +117,7 @@ const StickerCanvasPage = (): JSX.Element => {
               onClick={leave}
               aria-label="Zurück"
               title="Zurück"
+              // contrast-ok: icon on the editor menubar gradient, white/90 on its darkest stop (#00553B) is 7.5:1
               className="flex size-[34px] cursor-pointer items-center justify-center rounded-[10px] border-none bg-transparent text-white/90 transition-[background-color,color] duration-200 hover:bg-white/15 hover:text-white max-canvas-mobile:size-8"
             >
               <PiArrowLeft size={20} />
@@ -126,11 +126,6 @@ const StickerCanvasPage = (): JSX.Element => {
           chromeCenter={<span className="text-sm font-semibold text-white">Sticker gestalten</span>}
           chromeRight={
             <div className="flex items-center gap-2">
-              <ExportCanvasVorlageButton
-                exportApi={exportApi}
-                formatId="profile-square"
-                transparent
-              />
               <Button
                 type="button"
                 size="sm"

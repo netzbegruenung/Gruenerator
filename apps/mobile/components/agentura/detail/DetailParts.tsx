@@ -18,6 +18,7 @@ import { getMarkdownStyles } from '../../chat/markdownStyles';
 import { Button } from '../../common/Button';
 import { useSurfaceStyles } from '../../common/ListRow';
 import { SkeletonRows } from '../../common/Skeleton';
+import { wholeWords } from '../../common/wholeWords';
 import { AgentGlyph } from '../AgentGlyph';
 
 /**
@@ -75,7 +76,7 @@ export function DetailHero({
         />
       </View>
       <View style={styles.heroText}>
-        <Text style={[styles.heroTitle, { color: theme.text }]} selectable>
+        <Text style={[styles.heroTitle, { color: theme.text }]} selectable {...wholeWords(title)}>
           {title}
         </Text>
         {lines.filter(Boolean).map((line) => (

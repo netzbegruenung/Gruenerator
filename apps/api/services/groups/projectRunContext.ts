@@ -143,9 +143,17 @@ export async function loadProjectRunContext(
  * Aufgabe. Sonst `null`.
  */
 export async function getThreadProjectId(threadId: string, userId: string): Promise<string | null> {
+  return (await getThreadProject(threadId, userId))?.id ?? null;
+}
+
+/** Wie `getThreadProjectId`, mit dem Namen des Projekts (Gedächtnis-Abschnitt, Werkzeugkarte). */
+export async function getThreadProject(
+  threadId: string,
+  userId: string
+): Promise<{ id: string; name: string } | null> {
   const row = (await getPostgresInstance().queryOne(
-    `SELECT g.id FROM ${projectThreadScopeSql('$1', '$2')}`,
+    `SELECT g.id, g.name FROM ${projectThreadScopeSql('$1', '$2')}`,
     [threadId, userId]
-  )) as { id: string } | null;
-  return row?.id ?? null;
+  )) as { id: string; name: string } | null;
+  return row ? { id: row.id, name: row.name } : null;
 }

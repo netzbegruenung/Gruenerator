@@ -99,6 +99,8 @@ export const UI_TOOL_NAMES = z.enum([
   'create_explainable',
   'create_board',
   'umfragen',
+  'briefing_lesen',
+  'social_posts_lesen',
   'abgeordnetenwatch',
   'summarize',
   'product_knowledge',
@@ -122,6 +124,8 @@ export const UI_TOOL_NAMES = z.enum([
   'website_werkzeug_laden',
   // Lader der Parlamentsgruppe (parlament_lesen, bundestag_reden, …).
   'parlament_werkzeuge_laden',
+  // Sucht zurückgestellte Werkzeuge eines grossen Konnektors (mcpToolSearch.ts).
+  'mcp_werkzeuge_suchen',
   // `@antragsgruennrw` und der Lader seiner Gruppe.
   'antragsgruen',
   'antragsgruen_lesen',
@@ -354,20 +358,15 @@ function parseTextNoteVM(args: unknown, result: unknown): ToolResultVM {
   return { kind: 'text-note', text };
 }
 
-// memory: the card is the only place the person sees what was kept, changed
-// or dropped — so it shows the text, never the model-facing `hinweis`.
+// memory draws no card in the chat (SEARCH_PROGRESS_TOOLS in toolStatusLine.ts);
+// the entry exists so a label resolves and the drift guard stays total. The
+// note names the action only, never the saved text or the model-facing `hinweis`.
 function parseMemoryVM(args: unknown, result: unknown): ToolResultVM {
   const error = getString(result, 'error');
   if (error) return { kind: 'text-note', text: error };
-  const text = getString(result, 'text');
-  if (!text) return parseGenericFallback(args, result);
-  if (getBoolean(result, 'gespeichert')) {
-    const already = getString(result, 'hinweis') != null;
-    return { kind: 'text-note', text: `${already ? 'Bereits gemerkt' : 'Gemerkt'}: ${text}` };
-  }
-  if (getBoolean(result, 'aktualisiert'))
-    return { kind: 'text-note', text: `Aktualisiert: ${text}` };
-  if (getBoolean(result, 'vergessen')) return { kind: 'text-note', text: `Vergessen: ${text}` };
+  if (getBoolean(result, 'gespeichert')) return { kind: 'text-note', text: 'Gemerkt' };
+  if (getBoolean(result, 'aktualisiert')) return { kind: 'text-note', text: 'Aktualisiert' };
+  if (getBoolean(result, 'vergessen')) return { kind: 'text-note', text: 'Vergessen' };
   return parseGenericFallback(args, result);
 }
 
@@ -1391,6 +1390,8 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
   read_artifact: entry('read_artifact', 'text-note', parseReadArtifactVM),
   search_threads: entry('search_threads', 'citations', parsePersonalDataVM),
   umfragen: entry('umfragen', 'text-note', parseTextNoteVM),
+  briefing_lesen: entry('briefing_lesen', 'citations', parsePersonalDataVM),
+  social_posts_lesen: entry('social_posts_lesen', 'citations', parsePersonalDataVM),
   product_knowledge: entry('product_knowledge', 'text-note', parseTextNoteVM),
   summarize: entry('summarize', 'text-note', parseTextNoteVM),
   // The four below report through the status line and draw no card at all
@@ -1421,6 +1422,10 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
   website_werkzeug_laden: entry('website_werkzeug_laden', 'text-note', () => ({
     kind: 'text-note',
     text: 'Website-Werkzeug freigeschaltet',
+  })),
+  mcp_werkzeuge_suchen: entry('mcp_werkzeuge_suchen', 'text-note', () => ({
+    kind: 'text-note',
+    text: 'Weitere Werkzeuge freigeschaltet',
   })),
   parlament_werkzeuge_laden: entry('parlament_werkzeuge_laden', 'text-note', () => ({
     kind: 'text-note',

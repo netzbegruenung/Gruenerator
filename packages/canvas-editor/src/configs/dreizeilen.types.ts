@@ -66,6 +66,8 @@ export interface DreizeilenFullState extends BoardListState {
 
   // === Background Image ===
   currentImageSrc?: string;
+  /** Alt text of the photo (`photoAlt.ts`); blank = decoration. */
+  currentImageAlt?: string;
   backgroundImageFile?: File | Blob | null; // Original file for base64 conversion when saving
   imageOffset: { x: number; y: number };
   imageScale: number;

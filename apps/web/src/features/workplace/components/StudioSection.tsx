@@ -1,20 +1,17 @@
 import { sharepicVorlageThumbPath } from '@gruenerator/contracts';
 import { cn } from '@gruenerator/ui';
-import { type ReactNode, useEffect, useRef } from 'react';
-import { HiPlay } from 'react-icons/hi2';
+import { useEffect, useRef, useState } from 'react';
+import { HiPause, HiPlay } from 'react-icons/hi2';
 import { PiFilmSlate, PiMusicNotes, PiTextT } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
-import { DASH_CARD } from '../../../components/dashboard/dashboardStyles';
 import { usePopularVorlagen } from '../../vorlagen/hooks/usePopularVorlagen';
 
 import { SECTION_LINK } from './arbeitenGrid';
 import { ArbeitenSection } from './ArbeitenSections';
+import { PromoCard } from './PromoCard';
 
-import { getToolTheme } from '@/config/toolTheme';
-
-const HEADING = 'm-0 text-xl font-bold leading-tight text-foreground-heading md:text-2xl';
-const SUB = 'm-0 mt-1.5 text-base text-(--dash-mg-sub)';
+import { useAuthStore } from '@/stores/authStore';
 
 /** The Network Information API (Chromium only; Safari and Firefox leave it out). */
 type NetworkInfo = { saveData?: boolean; effectiveType?: string };
@@ -31,23 +28,54 @@ function filmWanted(): boolean {
   return !['slow-2g', '2g'].includes(connection?.effectiveType ?? '');
 }
 
-/** Plays a muted loop while at least half of it is on screen, if `filmWanted`. */
+/**
+ * Plays a muted loop while at least half of it is on screen, if `filmWanted` and
+ * the app's own „Animationen reduzieren" is off. Once the person pauses it, it
+ * stays paused (WCAG 2.2.2).
+ */
 function useAutoplayInView() {
   const ref = useRef<HTMLVideoElement>(null);
+  const reduceMotion = useAuthStore((st) => st.user?.reduce_motion ?? false);
+  const [playing, setPlaying] = useState(false);
+  const [pausedByUser, setPausedByUser] = useState(false);
+  const pausedByUserRef = useRef(false);
+
   useEffect(() => {
     const video = ref.current;
-    if (!video || !filmWanted()) return;
+    if (!video || reduceMotion || !filmWanted()) return;
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry?.isIntersecting) void video.play().catch(() => {});
+        if (entry?.isIntersecting && !pausedByUserRef.current) void video.play().catch(() => {});
         else video.pause();
       },
       { threshold: 0.5 }
     );
     observer.observe(video);
-    return () => observer.disconnect();
-  }, []);
-  return ref;
+    return () => {
+      observer.disconnect();
+      video.pause();
+    };
+  }, [reduceMotion]);
+
+  const toggle = () => {
+    const video = ref.current;
+    if (!video) return;
+    const pause = !video.paused;
+    pausedByUserRef.current = pause;
+    setPausedByUser(pause);
+    if (pause) video.pause();
+    else void video.play().catch(() => {});
+  };
+
+  return {
+    ref,
+    // Only offer the control once there is motion to stop.
+    showControl: playing || pausedByUser,
+    playing,
+    toggle,
+    onPlay: () => setPlaying(true),
+    onPause: () => setPlaying(false),
+  };
 }
 
 /**
@@ -55,23 +83,37 @@ function useAutoplayInView() {
  * original is 1.5 MB): the phone is 118 px wide. `preload="none"`: nothing loads
  * until the film starts; until then, and when it never does, the poster shows.
  */
-function SharepicPhone() {
-  const ref = useAutoplayInView();
+export function SharepicPhone() {
+  const { ref, showControl, playing, toggle, onPlay, onPause } = useAutoplayInView();
   return (
-    <div
-      aria-hidden
-      className="aspect-[9/16] w-[118px] shrink-0 rotate-2 rounded-[22px] bg-[#111] p-1 shadow-[0_18px_34px_-14px_rgba(0,0,0,0.35)] transition-transform duration-300 ease-out hover:-translate-y-2 hover:rotate-0 motion-reduce:transition-none"
-    >
-      <video
-        ref={ref}
-        src="/videos/sharepic-launch-hochkant-klein.mp4"
-        poster="/videos/sharepic-launch-hochkant-klein-poster.webp"
-        muted
-        loop
-        playsInline
-        preload="none"
-        className="size-full rounded-[18px] object-cover"
-      />
+    <div className="relative shrink-0">
+      <div
+        aria-hidden
+        className="aspect-[9/16] w-[118px] shrink-0 rotate-2 rounded-[22px] bg-[#111] p-1 shadow-[0_18px_34px_-14px_rgba(0,0,0,0.35)] transition-transform duration-300 ease-out hover:-translate-y-2 hover:rotate-0 motion-reduce:transition-none"
+      >
+        <video
+          ref={ref}
+          src="/videos/sharepic-launch-hochkant-klein.mp4"
+          poster="/videos/sharepic-launch-hochkant-klein-poster.webp"
+          muted
+          loop
+          playsInline
+          preload="none"
+          onPlay={onPlay}
+          onPause={onPause}
+          className="size-full rounded-[18px] object-cover"
+        />
+      </div>
+      {showControl && (
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={playing ? 'Film anhalten' : 'Film abspielen'}
+          className="absolute -right-2 -bottom-2 inline-flex size-8 cursor-pointer items-center justify-center rounded-full border-0 bg-white text-grey-800 shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:bg-grey-800 dark:text-grey-100"
+        >
+          {playing ? <HiPause aria-hidden="true" /> : <HiPlay aria-hidden="true" />}
+        </button>
+      )}
     </div>
   );
 }
@@ -193,51 +235,6 @@ function VorlagenFan() {
           )}
         </span>
       ))}
-    </div>
-  );
-}
-
-/** One promotion card: the picture on a tinted stage on top, then heading and line. */
-function PromoCard({
-  title,
-  badge,
-  text,
-  picture,
-  theme,
-}: {
-  title: string;
-  badge?: string;
-  text: string;
-  picture: ReactNode;
-  /** `toolTheme` key for the stage's tint. */
-  theme: string;
-}) {
-  return (
-    <div
-      className={cn(
-        'flex h-full flex-col overflow-hidden rounded-2xl md:rounded-[20px]',
-        DASH_CARD
-      )}
-    >
-      <div
-        className={cn(
-          'flex h-56 items-center justify-center overflow-hidden px-6',
-          getToolTheme(theme)?.tile
-        )}
-      >
-        {picture}
-      </div>
-      <div className="flex flex-1 flex-col p-6">
-        <h3 className={cn(HEADING, 'flex flex-wrap items-center gap-2')}>
-          {title}
-          {badge && (
-            <span className="rounded-full bg-primary-600 px-2 py-0.5 text-xs leading-tight font-bold text-white">
-              {badge}
-            </span>
-          )}
-        </h3>
-        <p className={SUB}>{text}</p>
-      </div>
     </div>
   );
 }

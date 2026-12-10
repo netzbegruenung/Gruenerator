@@ -62,7 +62,10 @@ describe('duplicateBoard', () => {
     });
     const res = await call();
     expect(res.status).toBe(201);
-    expect(m.createBoardDocument).toHaveBeenCalledWith('T (Kopie)', 'u1', 'whiteboard');
+    expect(m.createBoardDocument).toHaveBeenCalledWith('T (Kopie)', 'u1', {
+      boardType: 'whiteboard',
+      createdVia: 'copy',
+    });
     expect(m.duplicateWhiteboardDoc).toHaveBeenCalledWith('src', 'new');
     expect(
       m.duplicateWhiteboardDoc.mock.invocationCallOrder[0] <
@@ -95,7 +98,10 @@ describe('duplicateBoard', () => {
     });
     const res = await call();
     expect(res.status).toBe(201);
-    expect(m.createBoardDocument).toHaveBeenCalledWith('T (Kopie)', 'u1', 'kanban');
+    expect(m.createBoardDocument).toHaveBeenCalledWith('T (Kopie)', 'u1', {
+      boardType: 'kanban',
+      createdVia: 'copy',
+    });
     expect(m.duplicateWhiteboardDoc).not.toHaveBeenCalled();
   });
 });

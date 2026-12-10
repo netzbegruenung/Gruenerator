@@ -39,6 +39,7 @@ export const videoProjectsContract = c.router({
       201: createVideoProjectResponseSchema,
       400: videoProjectErrorResponseSchema,
       401: videoProjectErrorResponseSchema,
+      403: videoProjectErrorResponseSchema,
       500: videoProjectErrorResponseSchema,
     },
     summary: 'Create a video project',

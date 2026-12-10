@@ -113,6 +113,14 @@ describe('buildCompactProductIdentity', () => {
     expect(identity).toContain('nur ein Textmodell');
   });
 
+  it('names files from an attached table, so "calendar datei aus tabelle" is not refused', () => {
+    // Live 02.12.2026: „Ich kann keine Dateien zum direkten Download (wie z. B.
+    // eine .ics-Kalenderdatei) schreiben" — on a turn without the CSV attached.
+    const identity = buildCompactProductIdentity('de-DE');
+    expect(identity).toContain('aus einer angehängten Tabelle auch Dateien wie Kalender (.ics)');
+    expect(identity).toContain('fehlt der Anhang, bitte darum');
+  });
+
   it('compact identity stays under 600 chars', () => {
     for (const locale of ['de-DE', 'de-AT'] as const) {
       expect(buildCompactProductIdentity(locale).trim().length).toBeLessThanOrEqual(600);

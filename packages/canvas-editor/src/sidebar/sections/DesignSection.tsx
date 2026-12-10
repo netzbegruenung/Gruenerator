@@ -9,6 +9,7 @@ import { useCanvasEditorServices } from '@ggraphic/editor/host-react';
 import { Skeleton } from '@ggraphic/editor/internal/ui/skeleton';
 import { cn } from '@ggraphic/editor/internal/utils/cn';
 import { useAnnounce, type EditorTabSectionProps } from '@ggraphic/editor/shell';
+import { announce as announceError } from '@gruenerator/ui';
 import { useEffect, useState } from 'react';
 
 import { deckPages } from '../../collab/sharepicSource';
@@ -18,6 +19,12 @@ import '../../grueneratorHostServices';
 import type { SharepicTweak, SharepicTweakId } from '../../composer/sharepicTweaks';
 
 const HEADING = 'text-[11px] font-semibold text-foreground-muted uppercase tracking-[0.8px] m-0';
+
+const OPTION =
+  'inline-flex items-center gap-1.5 min-h-9 px-3 rounded-lg border text-[13px] cursor-pointer transition-colors duration-150 ' +
+  'bg-editor-tile border-editor-border-strong text-editor-text-secondary hover:bg-editor-active-soft hover:border-editor-accent ' +
+  'disabled:cursor-not-allowed disabled:opacity-60';
+const ACTIVE = 'bg-editor-active-bg border-editor-accent text-editor-active-fg';
 
 const dropNote = (dropped: number) =>
   dropped === 1
@@ -75,7 +82,7 @@ export function DesignSection({ pages, deck }: EditorTabSectionProps) {
     } catch {
       const text = 'Das Design ließ sich nicht ändern. Bitte versuche es noch einmal.';
       setStatus({ text, error: true });
-      announce(text);
+      announceError(text, 'assertive');
     } finally {
       setBusy(null);
     }
@@ -118,13 +125,7 @@ export function DesignSection({ pages, deck }: EditorTabSectionProps) {
                     onClick={() => {
                       if (!active) void pick(tweak.id, option.value);
                     }}
-                    className={cn(
-                      'inline-flex items-center gap-1.5 min-h-9 px-3 rounded-lg border text-[13px] cursor-pointer transition-colors duration-150',
-                      'bg-editor-tile border-editor-border-strong text-editor-text-secondary hover:bg-editor-active-soft hover:border-editor-accent',
-                      'disabled:cursor-not-allowed disabled:opacity-60',
-                      active && 'bg-editor-active-bg border-editor-accent text-editor-active-fg',
-                      pending && 'animate-pulse'
-                    )}
+                    className={cn(OPTION, active && ACTIVE, pending && 'animate-pulse')}
                   >
                     {option.swatch && (
                       <span aria-hidden className="flex -space-x-1">
@@ -147,7 +148,6 @@ export function DesignSection({ pages, deck }: EditorTabSectionProps) {
       )}
       {status && (
         <p
-          role={status.error ? 'alert' : 'status'}
           className={cn(
             'm-0 text-[13px]',
             status.error ? 'text-[var(--editor-danger-fg)]' : 'text-foreground-muted'

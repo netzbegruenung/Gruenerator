@@ -46,7 +46,6 @@ jest.mock('react-native-gesture-handler', () => {
     GestureHandlerRootView: MockView,
   };
 });
-jest.mock('react-native-keyboard-controller', () => ({ KeyboardAvoidingView: MockView }));
 jest.mock('expo-haptics', () => ({ impactAsync: () => {}, ImpactFeedbackStyle: {} }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -121,5 +120,10 @@ describe('ComposerActionSheet attach tiles', () => {
 
     await fireEvent.press(screen.getByLabelText('Dateien'));
     expect(onPickFile).toHaveBeenCalledTimes(1);
+  });
+
+  it('announces its close button as a button (#6271)', async () => {
+    await render(<Harness onPickFile={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Schließen' })).toBeTruthy();
   });
 });

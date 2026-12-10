@@ -7,15 +7,31 @@ import {
   ContextMenuSubContent,
   ContextMenuSubTrigger,
   ContextMenuTrigger,
+  announce,
 } from '@gruenerator/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FiArchive, FiCheck, FiCopy, FiMove, FiRotateCcw, FiTrash2 } from 'react-icons/fi';
+import {
+  FiArchive,
+  FiArrowDown,
+  FiArrowUp,
+  FiCheck,
+  FiCopy,
+  FiMove,
+  FiRotateCcw,
+  FiTrash2,
+} from 'react-icons/fi';
 
 import { CardMenuProvider, type OpenCardMenu } from '../context/CardMenuContext';
 import { useCardActions } from '../hooks/useCardActions';
 import { FIELD_IDS } from '../types';
 
 import type { CellValue, Field, Row } from '../types';
+
+/** Order of cards within their column, where that order is the stored one. */
+export interface ColumnOrder {
+  position: (row: Row) => { index: number; count: number; columnName?: string } | null;
+  move: (row: Row, direction: 'up' | 'down') => void;
+}
 
 interface CardContextMenuProps {
   boardId: string;
@@ -26,6 +42,8 @@ interface CardContextMenuProps {
   onUpdateRow: (rowId: string, updates: Partial<Row>) => void;
   onDelete: (rowId: string) => void;
   onDuplicate: (rowId: string) => void;
+  /** Null where cards cannot be ordered by hand (sorted view, swimlanes, table). */
+  columnOrder?: ColumnOrder | null;
   children: React.ReactNode;
 }
 
@@ -49,6 +67,7 @@ export function CardContextMenu({
   onUpdateRow,
   onDelete,
   onDuplicate,
+  columnOrder = null,
   children,
 }: CardContextMenuProps) {
   const actions = useCardActions({
@@ -124,7 +143,19 @@ export function CardContextMenu({
   const { taskDone } = actions;
   const isDone = !!row && !!taskDone && row.cells[FIELD_IDS.STATUS] === taskDone.doneStatusId;
   const currentStatusId = row?.cells[FIELD_IDS.STATUS];
+  const position = row && columnOrder ? columnOrder.position(row) : null;
   const title = (row?.cells[FIELD_IDS.TITLE] as string) || 'Karte';
+
+  const moveInColumn = (direction: 'up' | 'down') => {
+    if (!row || !position || !columnOrder) return;
+    columnOrder.move(row, direction);
+    const next = position.index + (direction === 'up' ? -1 : 1) + 1;
+    announce(
+      `Karte „${title}“: Position ${next} von ${position.count}${
+        position.columnName ? ` in Spalte ${position.columnName}` : ''
+      }.`
+    );
+  };
 
   return (
     <CardMenuProvider value={enabled ? openCardMenu : null}>
@@ -176,6 +207,24 @@ export function CardContextMenu({
                   ))}
                 </ContextMenuSubContent>
               </ContextMenuSub>
+            )}
+            {position && columnOrder && (
+              <>
+                <ContextMenuItem
+                  disabled={position.index === 0}
+                  onSelect={() => moveInColumn('up')}
+                >
+                  <FiArrowUp aria-hidden />
+                  Nach oben
+                </ContextMenuItem>
+                <ContextMenuItem
+                  disabled={position.index >= position.count - 1}
+                  onSelect={() => moveInColumn('down')}
+                >
+                  <FiArrowDown aria-hidden />
+                  Nach unten
+                </ContextMenuItem>
+              </>
             )}
             {actions.duplicate && (
               <ContextMenuItem onSelect={() => actions.duplicate?.(row)}>

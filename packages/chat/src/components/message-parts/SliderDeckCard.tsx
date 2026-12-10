@@ -12,6 +12,8 @@ import { useCallback } from 'react';
 
 import { useSliderDeckArtifact } from '../../hooks/useSliderDeckArtifact';
 import { cn } from '../../lib/utils';
+import { useConfirmedAltText } from '../../stores/sharepicAltStore';
+import { altTextKey } from '../artifact-panel/persistAltText';
 
 import type { SharepicVariant } from '../../hooks/useChatGraphStream';
 
@@ -23,7 +25,7 @@ interface SliderDeckCardProps {
 export function SliderDeckCard({ variant }: SliderDeckCardProps) {
   const {
     imageBase64,
-    imageAltText,
+    imageAltText: generatedAlt,
     isRendering,
     renderError,
     isExporting,
@@ -41,6 +43,12 @@ export function SliderDeckCard({ variant }: SliderDeckCardProps) {
     downloadZip,
     openInStudio,
   } = useSliderDeckArtifact(variant);
+  const confirmedAlt = useConfirmedAltText(
+    variant.id,
+    variant.confirmedAlts,
+    altTextKey(viewVersion ?? headVersion ?? 0, selectedIndex)
+  );
+  const imageAltText = confirmedAlt ?? generatedAlt;
 
   const handleZip = useCallback(
     (e: React.MouseEvent) => {
@@ -97,7 +105,7 @@ export function SliderDeckCard({ variant }: SliderDeckCardProps) {
           )}
           {imageBase64 && !isRendering && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-opacity group-hover/sliderdeck:bg-black/30 group-hover/sliderdeck:opacity-100">
-              <div className="flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-white shadow-lg">
+              <div className="flex items-center gap-2 rounded-full bg-primary-600 px-4 py-2 text-sm font-medium text-white shadow-lg">
                 <ExternalLink className="h-4 w-4" />
                 <span>Im Studio öffnen</span>
               </div>
@@ -139,7 +147,7 @@ export function SliderDeckCard({ variant }: SliderDeckCardProps) {
               className={cn(
                 'h-6 min-w-6 rounded px-1 text-xs font-medium transition-colors',
                 i === selectedIndex
-                  ? 'bg-primary text-white'
+                  ? 'bg-primary-600 text-white'
                   : 'text-foreground-muted hover:bg-primary/10 hover:text-foreground'
               )}
               aria-label={`Folie ${i + 1} anzeigen`}
@@ -158,7 +166,7 @@ export function SliderDeckCard({ variant }: SliderDeckCardProps) {
               Slider · {slideCount} Folien
             </span>
             {isActiveForChat && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-white">
+              <span className="inline-flex items-center gap-1 rounded-full bg-primary-600 px-2 py-0.5 text-xs font-medium text-white">
                 <SquarePen className="h-3 w-3" />
                 Aktiv im Chat
               </span>

@@ -13,9 +13,17 @@ const seedCanvasPages = vi.fn();
 const getCanvas = vi.fn();
 const listCanvases = vi.fn();
 const getThreadAccessLevel = vi.fn();
+const applySharepicOpsToCanvas = vi.fn();
+const getCurrentCanvasState = vi.fn();
+const applyCanvasStatePatch = vi.fn();
+const getCanvasVersion = vi.fn();
+const insertCanvasVersion = vi.fn();
 
 vi.mock('./services/canvasAiCheck.js', () => ({ checkCanvasEdit }));
-vi.mock('../chat/services/sharepicEditService.js', () => ({ mintCanvasForVariant }));
+vi.mock('../chat/services/sharepicEditService.js', () => ({
+  mintCanvasForVariant,
+  applySharepicOpsToCanvas,
+}));
 vi.mock('../chat/services/threadAccessService.js', () => ({ getThreadAccessLevel }));
 vi.mock('../../services/canvas/canvasRepository.js', () => ({
   createCanvas,
@@ -29,8 +37,13 @@ vi.mock('../../services/canvas/canvasRepository.js', () => ({
 vi.mock('../../services/canvas/canvasStateService.js', () => ({
   applyDeckChanges,
   seedCanvasPages,
+  getCurrentCanvasState,
+  applyCanvasStatePatch,
 }));
-vi.mock('../../services/canvas/canvasVersionRepository.js', () => ({}));
+vi.mock('../../services/canvas/canvasVersionRepository.js', () => ({
+  getCanvasVersion,
+  insertCanvasVersion,
+}));
 vi.mock('../exports/pageConstants.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getServerFormat,
@@ -209,6 +222,7 @@ describe('canvas.replacePages', () => {
       seedPages: pages,
       replacePages: pages,
       newPages: pages,
+      format: 'post-portrait-tall',
     });
     expect(updateCanvas).toHaveBeenCalledWith('c1', 'user-1', { format: 'post-portrait-tall' });
   });
@@ -216,6 +230,11 @@ describe('canvas.replacePages', () => {
   it('leaves the format alone when none is sent', async () => {
     await replace({ pages });
     expect(updateCanvas).not.toHaveBeenCalled();
+    expect(applyDeckChanges).toHaveBeenCalledWith('c1', {
+      seedPages: pages,
+      replacePages: pages,
+      newPages: pages,
+    });
   });
 
   it('refuses a format of the other category before replacing any page', async () => {
@@ -410,6 +429,149 @@ describe('canvas reads redact the collaborator list', () => {
     const res = await ((await router()).list as unknown as Handler)({ req });
     expect((res.body as (typeof canvas)[])[0]?.permissions).toEqual({
       'user-1': canvas.permissions['user-1'],
+    });
+  });
+});
+
+describe('canvas.sharepicOps', () => {
+  const textOp = { kind: 'set-text', field: 'line1', label: 'Zeile 1', value: 'Neu' };
+  const body = { canvasType: 'dreizeilen', operations: [textOp] };
+  const event = {
+    variantId: 'v1',
+    canvasId: 'c1',
+    version: 3,
+    canvasType: 'dreizeilen',
+    state: { line1: 'Neu' },
+    summary: 'Schnellbearbeitung',
+  };
+
+  async function sharepicOps(b: Record<string, unknown> = body) {
+    return (
+      canvasContractRouter.sharepicOps as unknown as (a: unknown) => Promise<{
+        status: number;
+        body: Record<string, unknown>;
+      }>
+    )({ req, params: { id: 'c1' }, body: b });
+  }
+
+  beforeEach(() => {
+    checkCanvasWriteAccess.mockReset().mockResolvedValue({ kind: 'ok' });
+    getCanvas
+      .mockReset()
+      .mockResolvedValue({ kind: 'ok', canvas: { id: 'c1', template_type: 'dreizeilen' } });
+    getCurrentCanvasState.mockReset().mockResolvedValue({ state: { line1: 'Alt' }, source: 'yjs' });
+    applySharepicOpsToCanvas.mockReset().mockImplementation(async (a: { sse: never }) => {
+      (a.sse as { send: (e: string, d: unknown) => void }).send('sharepic_updated', event);
+      return {
+        ok: true,
+        version: 3,
+        newState: event.state,
+        appliedKinds: ['set-text'],
+        rejected: [],
+      };
+    });
+  });
+
+  it('applies the ops through the chat door and answers with the sharepic_updated payload', async () => {
+    const res = await sharepicOps();
+    expect(res.status).toBe(200);
+    const { variantId: _variantId, ...withoutVariant } = event;
+    expect(res.body).toEqual(withoutVariant);
+    expect(res.body).not.toHaveProperty('variantId');
+    expect(applySharepicOpsToCanvas).toHaveBeenCalledWith(
+      expect.objectContaining({
+        canvasId: 'c1',
+        canvasType: 'dreizeilen',
+        operations: [textOp],
+        userId: 'user-1',
+        state: expect.objectContaining({ line1: 'Alt' }),
+      })
+    );
+  });
+
+  it('answers 422 with the German reason and writes no version when the descriptor rejects', async () => {
+    applySharepicOpsToCanvas.mockResolvedValue({
+      ok: false,
+      reason: 'Feld unbekannt.',
+      rejected: [{ kind: 'set-text', reason: 'Feld unbekannt.' }],
+    });
+    const res = await sharepicOps();
+    expect(res.status).toBe(422);
+    expect(res.body.error).toBe('Feld unbekannt.');
+  });
+
+  it('answers 500 when the core emitted no sharepic_updated payload', async () => {
+    applySharepicOpsToCanvas.mockResolvedValue({
+      ok: true,
+      version: 3,
+      newState: {},
+      appliedKinds: [],
+      rejected: [],
+    });
+    expect((await sharepicOps()).status).toBe(500);
+  });
+
+  it('answers 403 without write access and applies nothing', async () => {
+    checkCanvasWriteAccess.mockResolvedValue({ kind: 'forbidden' });
+    const res = await sharepicOps();
+    expect(res.status).toBe(403);
+    expect(applySharepicOpsToCanvas).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 for an unknown canvas', async () => {
+    checkCanvasWriteAccess.mockResolvedValue({ kind: 'not_found' });
+    expect((await sharepicOps()).status).toBe(404);
+  });
+
+  it('answers 400 when the canvas is another template than the body claims', async () => {
+    getCanvas.mockResolvedValue({ kind: 'ok', canvas: { id: 'c1', template_type: 'zitat-pure' } });
+    expect((await sharepicOps()).status).toBe(400);
+    expect(applySharepicOpsToCanvas).not.toHaveBeenCalled();
+  });
+});
+
+describe('canvas.restoreVersion: alt text of the background photo', () => {
+  async function restore() {
+    return (
+      canvasContractRouter.restoreVersion as unknown as (a: unknown) => Promise<{
+        status: number;
+        body: Record<string, unknown>;
+      }>
+    )({ req, params: { id: 'c1', version: 1 } });
+  }
+
+  beforeEach(() => {
+    checkCanvasWriteAccess.mockReset().mockResolvedValue({ kind: 'ok' });
+    applyCanvasStatePatch.mockReset().mockResolvedValue(undefined);
+    insertCanvasVersion.mockReset().mockResolvedValue(3);
+  });
+
+  // The patch only names the snapshot's keys, and the editor takes a remote state as it is:
+  // without the blank, the live description would stay on the restored photo.
+  it('blanks the alt text when the restored version has none', async () => {
+    getCanvasVersion.mockResolvedValue({
+      version: 1,
+      state: { currentImageSrc: '/alt.jpg' },
+      summary: null,
+    });
+    const res = await restore();
+    expect(res.status).toBe(200);
+    expect(applyCanvasStatePatch.mock.calls[0]![1]).toEqual({
+      currentImageSrc: '/alt.jpg',
+      currentImageAlt: '',
+    });
+    expect(insertCanvasVersion.mock.calls[0]![0].state.currentImageAlt).toBe('');
+  });
+
+  it('restores the alt text the version carries', async () => {
+    getCanvasVersion.mockResolvedValue({
+      version: 1,
+      state: { currentImageSrc: '/alt.jpg', currentImageAlt: 'Ein Windrad' },
+      summary: null,
+    });
+    await restore();
+    expect(applyCanvasStatePatch.mock.calls[0]![1]).toMatchObject({
+      currentImageAlt: 'Ein Windrad',
     });
   });
 });

@@ -38,7 +38,7 @@ import {
 } from '../../stores/artifactLiveStore';
 import { useChatConfigStore } from '../../stores/chatConfigStore';
 import { useAgentStore } from '../../stores/chatStore';
-import { useSharepicLiveStore } from '../../stores/sharepicLiveStore';
+import { applySharepicUpdate, useSharepicLiveStore } from '../../stores/sharepicLiveStore';
 import { useSocialPostLiveStore } from '../../stores/socialPostLiveStore';
 import { reviewFreshSharepics, saveFreshSharepic } from '../sharepicReview';
 import { ChatStreamError } from '../streamErrorMessage';
@@ -564,7 +564,9 @@ async function* parseStream(
             else if (ARTIFACT_STAGE_INTENTS.has(intent)) stage = 'generating_artifact';
             else if (intent === 'image' || intent === 'sharepic' || intent === 'social_post')
               stage = 'generating_image';
-            else if (intent === 'summary') stage = 'summarizing';
+            if (intent === 'sharepic' || intent === 'social_post') {
+              useChatConfigStore.getState().preloadSharepicRenderer?.();
+            } else if (intent === 'summary') stage = 'summarizing';
             transitionStep(stage);
             currentProgress = { stage, message, intent, reasoning };
 
@@ -1007,15 +1009,7 @@ async function* parseStream(
             // Validated by the contract gate above — canvasType is guaranteed
             // canonical, so junk template types can never enter the live store.
             const payload = data as SharepicUpdatedEvent;
-            useSharepicLiveStore.getState().upsertEntry(payload.variantId, {
-              canvasId: payload.canvasId,
-              canvasType: payload.canvasType,
-              version: payload.version,
-              state: payload.state ?? null,
-              ...(payload.pages ? { pages: payload.pages } : {}),
-              summary: payload.summary,
-              thumbnailDirty: true,
-            });
+            applySharepicUpdate(payload);
             break;
           }
 
@@ -1033,6 +1027,7 @@ async function* parseStream(
             breakReasoningBlock();
             const stepData = data as ToolStepStartData;
             const { stepId, toolName } = stepData;
+            if (toolName === 'sharepic') useChatConfigStore.getState().preloadSharepicRenderer?.();
             // Associate narration with this card: prefer the server-stamped value
             // (also survives reload); else drain the client buffer (old server).
             const cardNarration =

@@ -617,6 +617,7 @@ describe('resolveOriginalText', () => {
     documentId: null,
     summary: null,
     hasFileData: false,
+    pdfFillable: false,
     createdAt: new Date('2026-08-13T21:38:00Z'),
     ...over,
   });

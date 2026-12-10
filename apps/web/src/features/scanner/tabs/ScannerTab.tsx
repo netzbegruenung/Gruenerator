@@ -8,7 +8,7 @@ import {
   type OcrProvider,
   type ScannerExtractResponse,
 } from '@gruenerator/contracts';
-import { FeatureToggle, useIsMobile } from '@gruenerator/ui';
+import { FeatureToggle, useAnnouncement, useIsMobile } from '@gruenerator/ui';
 import { motion, AnimatePresence } from 'motion/react';
 import { lazy, Suspense, useState, useCallback, useRef, useEffect } from 'react';
 import { HiX } from 'react-icons/hi';
@@ -46,6 +46,7 @@ const ScannerTab = () => {
   const [scannerState, setScannerState] = useState<ScannerState>('upload');
   const [processingLabel, setProcessingLabel] = useState('Text wird extrahiert …');
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error ?? '', 'assertive');
   const [isDragOver, setIsDragOver] = useState(false);
   const [showCamera, setShowCamera] = useState(false);
   const [useHandwriting, setUseHandwriting] = useState(false);
@@ -289,6 +290,8 @@ const ScannerTab = () => {
                 onClick={handleUploadClick}
                 role="button"
                 tabIndex={0}
+                // Innen steht nur das animierte Symbol: ohne Namen liest ein Screenreader „Schaltfläche“ (4.1.2).
+                aria-label="Dateien zum Scannen auswählen oder hierher ziehen"
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     handleUploadClick();
@@ -342,7 +345,7 @@ const ScannerTab = () => {
             <div className="flex justify-center">
               {isMobileView && (
                 <button
-                  className="cursor-pointer rounded-md border-none bg-none px-sm py-xs text-sm font-medium text-primary transition-colors duration-200 hover:bg-primary-50 dark:hover:bg-primary-900"
+                  className="cursor-pointer rounded-md border-none bg-none px-sm py-xs text-sm font-medium text-primary transition-colors duration-200 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900"
                   onClick={() => setShowCamera(true)}
                   type="button"
                 >
@@ -404,8 +407,6 @@ const ScannerTab = () => {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            role="alert"
-            aria-live="assertive"
             className="m-0 flex items-center justify-between gap-sm rounded-lg border border-error bg-error/10 px-md py-sm font-medium text-error dark:border-[rgba(211,47,47,0.6)] dark:bg-[rgba(211,47,47,0.15)]"
           >
             <span className="flex-1 leading-[1.4]">{error}</span>

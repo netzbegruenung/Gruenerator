@@ -108,7 +108,7 @@ export const EditTagsDialog = memo(function EditTagsDialog({
         >
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
-              <Tag className="h-5 w-5 text-primary-600" />
+              <Tag className="h-5 w-5 text-primary-600 dark:text-primary-400" />
               <DialogPrimitive.Title className="text-lg font-semibold text-foreground">
                 Tags bearbeiten
               </DialogPrimitive.Title>

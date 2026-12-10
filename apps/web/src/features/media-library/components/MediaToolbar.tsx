@@ -1,6 +1,8 @@
+import { canvasFormatIdSchema } from '@gruenerator/contracts';
+import { DESIGN_FORMAT_OPTIONS, STUDIO_LIBRARY_FILTERS } from '@gruenerator/shared/studio';
 import { type JSX } from 'react';
 import { HiFilter, HiOutlineFilter } from 'react-icons/hi';
-import { LuArrowDownUp } from 'react-icons/lu';
+import { LuArrowDownUp, LuRatio } from 'react-icons/lu';
 
 import {
   FilterMenuButton,
@@ -12,13 +14,13 @@ import type { MediaLibraryFilters, MediaTypeFilter } from '../hooks/useMediaLibr
 import type { SortOrder } from '@gruenerator/shared/media-library';
 
 /** The type filter of „Deine Inhalte". Videos include the Reels. */
-export const STUDIO_FILTERS: { id: MediaTypeFilter; label: string }[] = [
-  { id: 'all', label: 'Alle' },
-  { id: 'video', label: 'Videos' },
-  { id: 'sharepic', label: 'Sharepics' },
-  { id: 'ki', label: 'KI-Bilder' },
-  { id: 'upload', label: 'Uploads' },
-  { id: 'audio', label: 'Audio' },
+export const STUDIO_FILTERS: { id: MediaTypeFilter; label: string }[] = [...STUDIO_LIBRARY_FILTERS];
+
+const ALL_FORMATS = 'all';
+
+const FORMAT_OPTIONS: { id: string; label: string }[] = [
+  { id: ALL_FORMATS, label: 'Alle Formate' },
+  ...DESIGN_FORMAT_OPTIONS.map((option) => ({ id: option.format, label: option.label })),
 ];
 
 const SORT_OPTIONS: { id: SortOrder; label: string }[] = [
@@ -60,6 +62,23 @@ export function MediaToolbar({
           )
         }
       />
+      {filters.type === 'design' && (
+        <FilterMenuButton
+          label={
+            filters.format
+              ? `Format: ${FORMAT_OPTIONS.find((o) => o.id === filters.format)?.label ?? filters.format}`
+              : 'Format'
+          }
+          menuLabel="Format"
+          value={filters.format ?? ALL_FORMATS}
+          options={FORMAT_OPTIONS}
+          onChange={(value) =>
+            filters.setFormat(canvasFormatIdSchema.nullable().catch(null).parse(value))
+          }
+          active={filters.format !== null}
+          icon={<LuRatio aria-hidden className="size-[18px]" />}
+        />
+      )}
       <FilterMenuButton
         label={filters.sort === 'oldest' ? 'Sortierung: Älteste zuerst' : 'Sortierung'}
         menuLabel="Sortieren"

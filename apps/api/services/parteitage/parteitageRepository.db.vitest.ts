@@ -112,6 +112,19 @@ describe.skipIf(!url)('parteitageRepository (db)', () => {
     );
   });
 
+  it('finds the owner of poster and preview variants', async () => {
+    const id = await insertConvention({ suffix: 'var234' });
+    const speech = await insertSpeech(id, 'var456');
+    const small = await insertMedia();
+    const preview = await insertMedia();
+    await pool.query(
+      'UPDATE convention_speeches SET poster_small_media_id = $1, preview_media_id = $2 WHERE id = $3',
+      [small, preview, speech.id]
+    );
+    expect((await repo.findOwnerOfMedia(small))?.speech?.id).toBe(speech.id);
+    expect((await repo.findOwnerOfMedia(preview))?.speech?.id).toBe(speech.id);
+  });
+
   it('resolves slug and uuid', async () => {
     const id = await insertConvention({ suffix: 'abc234' });
     const speech = await insertSpeech(id, 'def456');

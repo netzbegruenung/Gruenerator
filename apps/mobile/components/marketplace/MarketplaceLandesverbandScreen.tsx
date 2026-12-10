@@ -20,6 +20,7 @@ import { CONTENT_MAX_WIDTH } from '../../theme/layout';
 import { routeWithParams } from '../../types/routes';
 import { Button } from '../common/Button';
 import { SkeletonRows } from '../common/Skeleton';
+import { wholeWords } from '../common/wholeWords';
 import { useShareToken } from '../studio-assets/useShareToken';
 
 import { marketplaceRoute } from './marketplaceTarget';
@@ -118,7 +119,11 @@ function HubView({ hub }: { hub: LvHub }) {
       </View>
       <View style={styles.header}>
         <Text style={[styles.kicker, { color: theme.textGreen }]}>LANDESVERBAND</Text>
-        <Text style={[styles.title, { color: theme.text }]} accessibilityRole="header">
+        <Text
+          style={[styles.title, { color: theme.text }]}
+          accessibilityRole="header"
+          {...wholeWords(hub.name)}
+        >
           {hub.name}
         </Text>
         <Text style={[styles.description, { color: theme.textSecondary }]}>

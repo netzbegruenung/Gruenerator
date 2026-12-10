@@ -6,6 +6,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   SectionHeader,
+  Skeleton,
 } from '@gruenerator/ui';
 import { memo } from 'react';
 import { HiDotsVertical } from 'react-icons/hi';
@@ -99,11 +100,11 @@ const VorlagenListSection = memo(
         {loading ? (
           <div className={GRID_CLASS}>
             {['s1', 's2', 's3'].map((k) => (
-              <div key={k} className="aspect-[3/4] animate-pulse rounded-lg bg-background-alt" />
+              <Skeleton key={k} className="aspect-[3/4] rounded-lg bg-background-alt" />
             ))}
           </div>
         ) : items.length === 0 ? (
-          <p className="text-foreground opacity-70">{emptyMessage}</p>
+          <p className="text-muted-foreground">{emptyMessage}</p>
         ) : (
           <div className={GRID_CLASS}>
             {items.map((t) => (

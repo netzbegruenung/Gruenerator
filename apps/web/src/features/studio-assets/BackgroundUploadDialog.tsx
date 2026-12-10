@@ -11,6 +11,7 @@ import {
   Input,
   Label,
   toast,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useId, useState, type FormEvent, type JSX } from 'react';
 
@@ -48,6 +49,7 @@ export function BackgroundUploadDialog({
   }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error ?? '', 'assertive');
 
   const canSubmit = !!file && isAssetFormComplete(form) && !busy;
 
@@ -98,11 +100,7 @@ export function BackgroundUploadDialog({
           </div>
           <StudioAssetFormFields values={form} onChange={setForm} locale={locale} disabled={busy} />
 
-          {error && (
-            <p role="alert" className="m-0 text-sm text-red-600 dark:text-red-400">
-              {error}
-            </p>
-          )}
+          {error && <p className="m-0 text-sm text-red-600 dark:text-red-400">{error}</p>}
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={busy}>

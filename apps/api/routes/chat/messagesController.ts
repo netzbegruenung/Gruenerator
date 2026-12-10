@@ -25,6 +25,7 @@ import { createLogger } from '../../utils/logger.js';
 import { ThreadId, UserId } from '../../utils/types/branded.js';
 
 import { withImageProxy } from './services/searchImagePayload.js';
+import { dropDeadCanvasStamps } from './services/sharepicCanvasStamps.js';
 import { canAccessThread, isThreadOwner } from './services/threadAccessService.js';
 import { type MentionChip, persistedMentionChipsSchema } from './services/threadMentionRefs.js';
 import { getUser } from './services/threadPersistenceService.js';
@@ -212,6 +213,16 @@ router.get('/', async (req, res) => {
       const status = await resumableStreams.status(String(lastRow.id)).catch(() => 'missing');
       if (status === 'streaming') liveStreamIds.add(String(lastRow.id));
     }
+
+    // A sharepic stamped with a canvas that is now in the trash must not send
+    // „Im Studio öffnen" there: parsed once here, the stamp is dropped in place.
+    for (const msg of messages) {
+      msg.tool_results = parseJsonField(msg.tool_results, 'tool_results', msg.id);
+    }
+    await dropDeadCanvasStamps(
+      postgres,
+      messages.map((msg) => msg.tool_results)
+    );
 
     const formattedMessages = messages.map((msg) => {
       const parsedToolResults = parseJsonField(msg.tool_results, 'tool_results', msg.id);

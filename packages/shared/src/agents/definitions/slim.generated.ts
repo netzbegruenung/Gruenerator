@@ -126,6 +126,13 @@ export const AGENT_SLIMS: readonly AgentSlim[] = [
     hiddenFromInventory: true,
   },
   {
+    identifier: 'gruenerator-pdf-editor',
+    title: 'PDF-Assistent',
+    iconKey: 'file-text',
+    hiddenFromInventory: true,
+    audience: 'all',
+  },
+  {
     identifier: 'gruenerator-presentations-editor',
     title: 'Präsentations-Assistent',
     iconKey: 'projector-screen-chart',
@@ -158,6 +165,13 @@ export const AGENT_SLIMS: readonly AgentSlim[] = [
     audience: 'de-DE',
   },
   { identifier: 'gruenerator-bundestag', title: 'Bundestag', iconKey: 'bank', audience: 'de-DE' },
+  {
+    identifier: 'gruenerator-friend-social',
+    title: 'Social Media',
+    iconKey: 'megaphone',
+    hiddenFromInventory: true,
+    audience: 'all',
+  },
   {
     identifier: 'mustergruen-maxi-einladung',
     title: 'Einladung zu Maxi',

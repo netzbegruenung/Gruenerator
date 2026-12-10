@@ -5,7 +5,7 @@
  */
 import { type VideoAiProjectDto, type VideoAiStatus } from '@gruenerator/contracts';
 import { extractSlugSuffix } from '@gruenerator/shared/utils';
-import { Button, Textarea } from '@gruenerator/ui';
+import { Button, Textarea, useAnnouncement } from '@gruenerator/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
@@ -22,12 +22,17 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
+import { ClipPager, ClipRatings } from './ClipPager';
+import { FinishedVideoBlock } from './FinishedVideoBlock';
+import { HookTitleField } from './HookTitleField';
+import KiSchnittHighlights from './KiSchnittHighlights';
 import {
   applyOps,
   cancelProject,
   getProject,
   handOff,
   isActive,
+  projectHasRunningRender,
   projectQueryKey,
   projectsQueryKey,
   removeProject,
@@ -135,6 +140,15 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
     onSuccess: store,
     onError,
   });
+  const hookTitle = useMutation({
+    mutationFn: (text: string) =>
+      applyOps(project.id, {
+        baseVersion: project.version ?? 1,
+        ops: [{ kind: 'set_hook_title', text }],
+      }),
+    onSuccess: store,
+    onError,
+  });
   const choose = useMutation({
     mutationFn: (v: number) => selectVersion(project.id, v),
     onSuccess: store,
@@ -164,6 +178,12 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
     onError,
   });
 
+  useAnnouncement(isActive(project.status) ? `${STATUS_LABEL[project.status]} …` : '', 'polite');
+
+  const hookVariants = project.edl?.hookTitleVariants ?? [];
+  const currentHook = project.edl?.overlays.find((o) => o.kind === 'titel' && o.preset === 'hook');
+  const currentHookText = currentHook?.kind === 'titel' ? currentHook.text : null;
+
   const trash = (
     <Button variant="outline" size="sm" onClick={() => remove.mutate()} disabled={remove.isPending}>
       In den Papierkorb
@@ -172,13 +192,11 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
 
   if (isActive(project.status)) {
     return (
-      <div
-        role="status"
-        className="mt-lg rounded-xl border border-grey-200 p-lg text-center dark:border-grey-700"
-      >
+      <div className="mt-lg rounded-xl border border-grey-200 p-lg text-center dark:border-grey-700">
         <Loader2 className="mx-auto h-8 w-8 animate-spin text-grey-500" aria-hidden />
         <p className="mt-sm font-medium">{STATUS_LABEL[project.status]} …</p>
-        <Steps status={project.status} />
+        {/* A highlights search stays at `analyzing` until its proposals are ready. */}
+        {project.brief.mode !== 'highlights' && <Steps status={project.status} />}
         <p className="mt-xs text-sm text-grey-500">
           Das dauert ein paar Minuten. Du kannst die Seite schließen; du bekommst eine
           Benachrichtigung.
@@ -235,13 +253,29 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
     );
   }
 
+  // A ready highlights project has proposals, no versions and nothing to preview.
+  if (project.brief.mode === 'highlights') {
+    return (
+      <>
+        <KiSchnittHighlights project={project} />
+        <div className="mt-lg">{trash}</div>
+      </>
+    );
+  }
+
   return (
     <div className="mt-lg grid gap-lg lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className={`space-y-sm ${isPortrait(project) ? 'mx-auto w-full max-w-sm' : ''}`}>
         <Preview project={project} onTime={setTime} />
-        <Button className="w-full" onClick={() => toEditor.mutate()} disabled={toEditor.isPending}>
-          Im Editor weiterbearbeiten
-        </Button>
+        {project.handedOff && (
+          <Button
+            className="w-full"
+            onClick={() => toEditor.mutate()}
+            disabled={toEditor.isPending}
+          >
+            Im Editor weiterbearbeiten
+          </Button>
+        )}
         <p className="text-xs text-grey-500">
           {project.handedOff
             ? 'Der KI-Schnitt liegt im Editor. Änderungen machst du jetzt dort.'
@@ -265,12 +299,25 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
             </div>
           </section>
         )}
-        {project.rationale && (
-          <div className="space-y-1 text-sm">
-            <p className="font-medium text-foreground-heading">So hat die KI geschnitten</p>
-            <p className="text-grey-500">{project.rationale}</p>
-          </div>
+        {project.rationale && <p className="text-sm text-grey-500">{project.rationale}</p>}
+        {project.parentProjectId && (
+          <ClipRatings parentId={project.parentProjectId} currentId={project.id} />
         )}
+
+        {!project.handedOff && currentHookText !== null && (
+          <HookTitleField
+            current={currentHookText}
+            variants={hookVariants}
+            pending={hookTitle.isPending}
+            onSave={(text) => hookTitle.mutate(text)}
+          />
+        )}
+
+        <FinishedVideoBlock
+          project={project}
+          onEditor={() => toEditor.mutate()}
+          editorPending={toEditor.isPending}
+        />
 
         {!project.handedOff && (
           <section aria-labelledby={`${id}-fix`} className="space-y-xs">
@@ -390,15 +437,28 @@ export default function KiSchnittProjectPage() {
     queryKey: projectQueryKey(ref),
     enabled: ref.length > 0,
     queryFn: () => getProject(ref),
-    refetchInterval: (query) => (isActive(query.state.data?.status) ? 3000 : false),
+    refetchInterval: (query) =>
+      isActive(query.state.data?.status) || projectHasRunningRender(query.state.data)
+        ? 3000
+        : false,
   });
   useDocumentTitle(data ? `${data.title} – KI-Schnitt – Grünerator` : 'KI-Schnitt – Grünerator');
 
   return (
     <PageContainer maxWidth="lg" gradient={false}>
-      <Link to="/studio/ki-schnitt" className="text-sm text-grey-500 hover:underline">
-        ← Alle KI-Schnitte
-      </Link>
+      <div className="flex min-h-8 items-center justify-between gap-md">
+        <Link
+          to={
+            data?.parentProjectId
+              ? `/studio/ki-schnitt/${data.parentProjectId}`
+              : '/studio/ki-schnitt'
+          }
+          className="text-sm text-grey-500 hover:underline"
+        >
+          {data?.parentProjectId ? '← Zu den Vorschlägen' : '← Alle KI-Schnitte'}
+        </Link>
+        {data?.parentProjectId && <ClipPager parentId={data.parentProjectId} currentId={data.id} />}
+      </div>
       {isLoading ? (
         <p role="status" className="mt-lg">
           Wird geladen …

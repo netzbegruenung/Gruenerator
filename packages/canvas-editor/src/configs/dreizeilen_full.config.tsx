@@ -68,6 +68,7 @@ import { DEFAULT_PHOTO_BACKGROUND_DE, PHOTO_BACKGROUND_COLORS_DE } from './backg
 import { chatTab, createCommonSectionEntries, toolsTab, uploadsTab } from './commonSections';
 import { ADDITIONAL_TEXT_DEFAULTS } from './dreizeilen.constants';
 import { createBalkenActions } from './factory/balkenActions';
+import { carryPhotoAlt, PHOTO_ALT_KEY } from './photoAlt';
 
 import type { BalkenInstance } from '../utils/balkenUtils';
 import type { SharepicAiCapabilities } from './aiCapabilities';
@@ -539,6 +540,7 @@ export const dreizeilenFullConfig: FullCanvasConfig<DreizeilenFullState, Dreizei
       width: CANVAS_WIDTH,
       height: CANVAS_HEIGHT,
       srcKey: 'currentImageSrc',
+      altKey: PHOTO_ALT_KEY,
       offsetKey: 'imageOffset',
       scaleKey: 'imageScale',
       draggable: true,
@@ -637,6 +639,7 @@ export const dreizeilenFullConfig: FullCanvasConfig<DreizeilenFullState, Dreizei
 
       // Background Image
       currentImageSrc: props.currentImageSrc as string | undefined,
+      ...carryPhotoAlt(props),
       backgroundImageFile: (props.backgroundImageFile as File | Blob | null | undefined) ?? null,
       imageOffset: (props.imageOffset as { x: number; y: number } | undefined) ?? { x: 0, y: 0 },
       imageScale: (props.imageScale as number | undefined) ?? 1,

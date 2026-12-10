@@ -5,7 +5,7 @@
  */
 import { type RecurringTask } from '@gruenerator/contracts';
 import { DELIVERY_LABEL, describeRecurrence } from '@gruenerator/shared/grueneratoren';
-import { ConfirmDialogProvider, useConfirm } from '@gruenerator/ui';
+import { ConfirmDialogProvider, useAnnouncement, useConfirm } from '@gruenerator/ui';
 import { useEffect, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
@@ -32,6 +32,8 @@ function TaskRow({ task, highlighted }: { task: RecurringTask; highlighted: bool
     rowRef.current.focus();
   }, [highlighted]);
   const { start: startRun, isBusy } = useRecurringRunNow(task, (url) => void navigate(url));
+  // Toasts erreichen Screenreader nicht verlässlich.
+  useAnnouncement(isBusy ? `Lauf „${task.title}" läuft.` : '');
 
   return (
     <div
@@ -71,7 +73,8 @@ function TaskRow({ task, highlighted }: { task: RecurringTask; highlighted: bool
           defaultOpen={highlighted}
         />
       </div>
-      <div className="flex items-center gap-2">
+      {/* flex-wrap: vier Knöpfe in einer Zeile sind bei 320 px 392 px breit (1.4.10). */}
+      <div className="flex flex-wrap items-center gap-2">
         {/* Altbestand mit Agent geht in den Agent-Editor, alles andere in den Builder. */}
         <Link
           to={
@@ -98,10 +101,6 @@ function TaskRow({ task, highlighted }: { task: RecurringTask; highlighted: bool
         >
           {isBusy ? 'Läuft …' : 'Jetzt ausführen'}
         </button>
-        {/* Toasts erreichen Screenreader nicht verlässlich. */}
-        <span role="status" aria-live="polite" className="sr-only">
-          {isBusy ? `Lauf „${task.title}" läuft.` : ''}
-        </span>
         <button
           onClick={() => {
             void confirm({
@@ -117,7 +116,7 @@ function TaskRow({ task, highlighted }: { task: RecurringTask; highlighted: bool
               });
             });
           }}
-          className="rounded border border-red-300 px-3 py-1 text-sm text-red-500"
+          className="rounded border border-red-300 px-3 py-1 text-sm text-red-700 dark:text-red-300"
         >
           Löschen
         </button>

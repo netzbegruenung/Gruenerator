@@ -1,5 +1,5 @@
 import { ExternalLink } from 'lucide-react';
-import * as React from 'react';
+import type * as React from 'react';
 
 import { cn } from '../lib/cn';
 
@@ -42,7 +42,7 @@ function ArticleCard({ url, title, excerpt, source, publishedAt, className }: Ar
           {source}
         </span>
         <div className="flex items-center gap-xs shrink-0">
-          <ExternalLink className="h-3 w-3 text-grey-300 opacity-0 group-hover:opacity-100 transition-opacity" />
+          <ExternalLink className="h-3 w-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
         </div>
       </div>
 
@@ -51,7 +51,7 @@ function ArticleCard({ url, title, excerpt, source, publishedAt, className }: Ar
       </p>
 
       {excerpt && (
-        <p className="text-xs text-foreground/70 leading-relaxed m-0 line-clamp-2">{excerpt}</p>
+        <p className="text-xs text-muted-foreground leading-relaxed m-0 line-clamp-2">{excerpt}</p>
       )}
 
       {publishedAt && (

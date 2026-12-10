@@ -1,27 +1,45 @@
 'use client';
 
-import { SOCIAL_PLATFORM_INFO } from '@gruenerator/contracts';
+import {
+  getSharepicTemplateDescriptor,
+  parseSharepicChatProps,
+  SOCIAL_PLATFORM_INFO,
+} from '@gruenerator/contracts';
 import { Button } from '@gruenerator/ui';
-import { ExternalLink, Loader2, Share } from 'lucide-react';
-import { useEffect, useMemo } from 'react';
+import { ExternalLink, ImageIcon, Loader2, Pencil, Play, Scan, Share } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useSharepicArtifact } from '../hooks/useSharepicArtifact';
 import { useSliderDeckArtifact } from '../hooks/useSliderDeckArtifact';
+import { notifyError } from '../lib/notify';
 import { useChatConfigStore } from '../stores/chatConfigStore';
+import { useAgentStore } from '../stores/chatStore';
+import { useConfirmedAltText } from '../stores/sharepicAltStore';
 import { useSharepicLiveStore, type ActiveSharepic } from '../stores/sharepicLiveStore';
+import { useSharepicReviewStore } from '../stores/sharepicReviewStore';
 import { useSocialPostLiveStore } from '../stores/socialPostLiveStore';
 
+import { AltTextConfirm } from './artifact-panel/AltTextConfirm';
 import {
   ArtifactPanelHeader,
   type ArtifactPanelAction,
 } from './artifact-panel/ArtifactPanelHeader';
 import { useArtifactSwitcherMenu } from './artifact-panel/ArtifactSwitcherMenu';
+import { CreatorQuickEditPanel } from './artifact-panel/CreatorQuickEditPanel';
 import { sharepicHeading } from './artifact-panel/panelKind';
-import { PanelStage, STAGE_IMAGE_CLASS, VersionChip } from './artifact-panel/PanelStage';
+import {
+  MarkableImage,
+  PanelStage,
+  STAGE_IMAGE_CLASS,
+  VersionChip,
+} from './artifact-panel/PanelStage';
+import { altTextKey, persistAltText } from './artifact-panel/persistAltText';
+import { QuickEditPanel, type QuickEditMode } from './artifact-panel/QuickEditPanel';
+import { SlideshowOverlay } from './artifact-panel/SlideshowOverlay';
 import { CopyTextButton } from './message-parts/CopyTextButton';
 
 import type { SharepicVariant } from '../hooks/useChatGraphStream';
-import type { SocialPostPayload } from '@gruenerator/contracts';
+import type { SharepicRegion, SocialPostPayload } from '@gruenerator/contracts';
 import type { ReactNode } from 'react';
 
 /**
@@ -100,6 +118,24 @@ function useCanvasActions(
   ];
 }
 
+/** „Bereich markieren“: draw mode + the header action that starts it. */
+function useRegionMarking(page: number) {
+  const [drawing, setDrawing] = useState(false);
+  const region = useSharepicLiveStore((s) => s.markedRegion);
+  const stop = useCallback(() => setDrawing(false), []);
+  const onRegion = useCallback((r: SharepicRegion) => {
+    useSharepicLiveStore.getState().setMarkedRegion(r);
+    setDrawing(false);
+  }, []);
+  const action: ArtifactPanelAction = {
+    id: 'mark-region',
+    label: 'Bereich markieren',
+    icon: Scan,
+    onSelect: () => setDrawing(true),
+  };
+  return { action, markable: { drawing, page, region, onRegion, onCancel: stop } };
+}
+
 /** Clear BOTH artifact modes — the combined panel closes as one unit. */
 function closePanel() {
   useSharepicLiveStore.getState().setActiveVariant(null);
@@ -167,7 +203,7 @@ function PostOnlyHeader({ seed, compact }: { seed: SocialPostPayload; compact: b
           text={live.text}
           ariaLabel="Post-Text kopieren"
           showLabel
-          className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-white hover:opacity-90"
+          className="inline-flex items-center gap-1 rounded-md bg-primary-600 px-2.5 py-1 text-xs font-medium text-white hover:opacity-90"
         />
       }
       compact={compact}
@@ -203,6 +239,11 @@ function PostOnlyPanel({
   );
 }
 
+/** The alt text confirmed for this image: this session's, else the one saved on the variant. */
+function useConfirmedAlt(active: ActiveSharepic, key: string): string | null {
+  return useConfirmedAltText(active.variantId, active.confirmedAlts, key);
+}
+
 function PanelInner({
   active,
   className,
@@ -222,6 +263,7 @@ function PanelInner({
       initialProps: active.initialProps,
       ...(active.label ? { label: active.label } : {}),
       ...(active.altText ? { altText: active.altText } : {}),
+      ...(active.confirmedAlts ? { confirmedAlts: active.confirmedAlts } : {}),
       ...(active.canvasId ? { canvasId: active.canvasId } : {}),
     }),
     [active]
@@ -241,8 +283,80 @@ function PanelInner({
     openInStudio,
     canvasId,
   } = useSharepicArtifact(variant);
-  const canvasActions = useCanvasActions(canvasId, label, openInStudio);
+  const marking = useRegionMarking(0);
+  const baseActions = useCanvasActions(canvasId, label, openInStudio);
+  const [quickEdit, setQuickEdit] = useState<QuickEditMode | null>(null);
+  const liveEntry = useSharepicLiveStore((s) => s.entries[active.variantId]);
+  const liveState = liveEntry?.state;
+  const editCanvasId = canvasId ?? liveEntry?.canvasId ?? null;
+  const hasQuickEditHook = useChatConfigStore((s) => !!s.applySharepicOps);
+  const descriptor = getSharepicTemplateDescriptor(active.canvasType);
+  // A chat creator sharepic (freeform*) has no template descriptor: its texts come
+  // from the creator spec and the thread's persisted spec is what gets edited.
+  const reviewedProps = useSharepicReviewStore((s) => s.reviewed[active.variantId]);
+  const creatorProps = reviewedProps ?? active.initialProps;
+  const isCreator = !descriptor && parseSharepicChatProps(creatorProps) !== null;
+  const hasCreatorHook = useChatConfigStore((s) => !!s.quickEditCreatorSharepic);
+  const threadId = useAgentStore((s) => s.currentThreadId);
+  const canQuickEdit =
+    (hasQuickEditHook && !!descriptor && !descriptor.deck) ||
+    (hasCreatorHook && isCreator && !!threadId);
+  // A quick edit writes onto the head: not while an older version is on screen.
+  const viewingOlder = viewVersion != null;
+  // A variant that is not a canvas yet is minted the first time quick edit opens,
+  // through the same call „Im Studio öffnen" makes.
+  const openQuickEdit = async (mode: QuickEditMode) => {
+    if (!editCanvasId && !isCreator) {
+      const { mintSharepicCanvas } = useChatConfigStore.getState();
+      const threadId = useAgentStore.getState().currentThreadId;
+      if (!mintSharepicCanvas || !threadId) {
+        notifyError('Sharepic konnte nicht geöffnet werden — bitte Chat neu laden.');
+        return;
+      }
+      try {
+        const minted = await mintSharepicCanvas(variant, threadId);
+        useSharepicLiveStore
+          .getState()
+          .upsertEntry(active.variantId, { canvasId: minted, canvasType: active.canvasType });
+      } catch {
+        notifyError('Sharepic konnte nicht geöffnet werden — bitte erneut versuchen.');
+        return;
+      }
+    }
+    setQuickEdit(mode);
+  };
+  const canvasActions: ArtifactPanelAction[] = canQuickEdit
+    ? [
+        marking.action,
+        {
+          id: 'edit-text',
+          label: 'Text bearbeiten',
+          icon: Pencil,
+          disabled: viewingOlder,
+          onSelect: () => void openQuickEdit('text'),
+        },
+        ...(descriptor?.backgroundImage || isCreator
+          ? [
+              {
+                id: 'edit-background',
+                label: 'Hintergrund tauschen',
+                icon: ImageIcon,
+                disabled: viewingOlder,
+                onSelect: () => void openQuickEdit('background'),
+              },
+            ]
+          : []),
+        ...baseActions,
+      ]
+    : [marking.action, ...baseActions];
   const heading = sharepicHeading(active, 'Sharepic');
+  // Gilt nur für den Stand, für den er bestätigt wurde: eine neue Version
+  // bekommt einen neuen Vorschlag (der Schlüssel unten setzt das Feld zurück).
+  // Keyed on the version on screen: stepping to another version shows another image.
+  const altVersion = viewVersion ?? headVersion ?? 0;
+  const altKey = `${active.variantId}:${altTextKey(altVersion, 0)}`;
+  const confirmedAlt = useConfirmedAlt(active, altTextKey(altVersion, 0));
+  const altText = confirmedAlt ?? `${label}-Sharepic`;
 
   return (
     <aside
@@ -279,6 +393,27 @@ function PanelInner({
           ) : null
         }
       >
+        {quickEdit && isCreator && threadId ? (
+          <CreatorQuickEditPanel
+            key={`${active.variantId}:${quickEdit}`}
+            threadId={threadId}
+            variantId={active.variantId}
+            props={creatorProps}
+            mode={quickEdit}
+            canvasBound={!!editCanvasId}
+            onClose={() => setQuickEdit(null)}
+          />
+        ) : quickEdit && editCanvasId ? (
+          <QuickEditPanel
+            key={`${active.variantId}:${quickEdit}`}
+            variantId={active.variantId}
+            canvasId={editCanvasId}
+            canvasType={active.canvasType}
+            mode={quickEdit}
+            values={liveState ?? active.initialProps}
+            onClose={() => setQuickEdit(null)}
+          />
+        ) : null}
         {postSection}
         {renderError ? (
           <div className="rounded-lg border border-border bg-background p-4 text-sm text-foreground-muted">
@@ -298,10 +433,21 @@ function PanelInner({
               </div>
             )}
             {imageBase64 && (
-              <img
-                src={imageBase64}
-                alt={`${label}-Sharepic`}
-                className={`${STAGE_IMAGE_CLASS} ${isRendering ? 'opacity-50' : 'opacity-100'}`}
+              <MarkableImage {...marking.markable}>
+                <img
+                  src={imageBase64}
+                  alt={altText}
+                  className={`${STAGE_IMAGE_CLASS} ${isRendering ? 'opacity-50' : 'opacity-100'}`}
+                />
+              </MarkableImage>
+            )}
+            {imageBase64 && !isRendering && (
+              <AltTextConfirm
+                key={altKey}
+                imageBase64={imageBase64}
+                texts={active.altText ? [active.altText] : []}
+                initial={confirmedAlt}
+                onConfirm={(text) => void persistAltText(active.variantId, altVersion, 0, text)}
               />
             )}
           </>
@@ -331,6 +477,7 @@ function DeckPanelInner({
       ...(active.pages ? { pages: active.pages } : {}),
       ...(active.label ? { label: active.label } : {}),
       ...(active.altText ? { altText: active.altText } : {}),
+      ...(active.confirmedAlts ? { confirmedAlts: active.confirmedAlts } : {}),
       ...(active.canvasId ? { canvasId: active.canvasId } : {}),
     }),
     [active]
@@ -343,6 +490,7 @@ function DeckPanelInner({
     renderError,
     isExporting,
     slideCount,
+    renderSlide,
     selectedIndex,
     selectSlide,
     slideThumbnail,
@@ -358,7 +506,24 @@ function DeckPanelInner({
     canvasId,
   } = useSliderDeckArtifact(variant);
   const deckHeading = sharepicHeading(active, 'Karussell');
-  const canvasActions = useCanvasActions(canvasId, deckHeading.title, openInStudio);
+  // One confirmed alt text per slide and version: another slide or version is
+  // another image, so a text confirmed for one must not follow to the next.
+  const altVersion = viewVersion ?? headVersion ?? 0;
+  const altKey = `${active.variantId}:${altTextKey(altVersion, selectedIndex)}`;
+  const confirmedAlt = useConfirmedAlt(active, altTextKey(altVersion, selectedIndex));
+  const slideAlt = confirmedAlt ?? imageAltText;
+  const [presenting, setPresenting] = useState(false);
+  const asideRef = useRef<HTMLElement>(null);
+  const marking = useRegionMarking(selectedIndex);
+  const studioActions = useCanvasActions(canvasId, deckHeading.title, openInStudio);
+  const baseActions = [marking.action, ...studioActions];
+  const canvasActions: ArtifactPanelAction[] =
+    slideCount >= 2
+      ? [
+          { id: 'present', label: 'Abspielen', icon: Play, onSelect: () => setPresenting(true) },
+          ...baseActions,
+        ]
+      : baseActions;
 
   useEffect(() => {
     requestThumbnails();
@@ -366,6 +531,7 @@ function DeckPanelInner({
 
   return (
     <aside
+      ref={asideRef}
       className={
         className ??
         'flex w-[24rem] shrink-0 flex-col overflow-hidden border-l border-border bg-background-alt'
@@ -438,15 +604,43 @@ function DeckPanelInner({
               </div>
             )}
             {imageBase64 && (
-              <img
-                src={imageBase64}
-                alt={imageAltText}
-                className={`${STAGE_IMAGE_CLASS} ${isRendering ? 'opacity-50' : 'opacity-100'}`}
+              <MarkableImage {...marking.markable}>
+                <img
+                  src={imageBase64}
+                  alt={slideAlt}
+                  className={`${STAGE_IMAGE_CLASS} ${isRendering ? 'opacity-50' : 'opacity-100'}`}
+                />
+              </MarkableImage>
+            )}
+            {imageBase64 && !isRendering && (
+              <AltTextConfirm
+                key={altKey}
+                imageBase64={imageBase64}
+                // The slide's texts sit in untyped page state; the model reads them
+                // from the image instead.
+                texts={[]}
+                initial={confirmedAlt}
+                onConfirm={(text) =>
+                  void persistAltText(active.variantId, altVersion, selectedIndex, text)
+                }
               />
             )}
           </>
         )}
       </PanelStage>
+      {presenting && (
+        <SlideshowOverlay
+          slideCount={slideCount}
+          renderSlide={renderSlide}
+          startIndex={selectedIndex}
+          returnFocusTo={() =>
+            asideRef.current?.querySelector<HTMLElement>(
+              '[aria-label="Abspielen"], [aria-label="Mehr"]'
+            ) ?? null
+          }
+          onClose={() => setPresenting(false)}
+        />
+      )}
     </aside>
   );
 }

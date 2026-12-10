@@ -30,9 +30,17 @@ const effects: string[] = [];
 
 // The departed-owner rule (#5678) is pinned against Postgres in
 // services/threadOwnerLeftProject.db.vitest.ts.
-vi.mock('./services/threadAccessService.js', async (importOriginal) => ({
+const accessLevel = vi.hoisted(() => vi.fn());
+vi.mock('./services/threadAccessService.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./services/threadAccessService.js')>();
+  accessLevel.mockImplementation(actual.getThreadAccessLevel);
+  return { ...actual, getThreadAccessLevel: accessLevel, isThreadOwner: async () => true };
+});
+
+const quickEdit = vi.hoisted(() => vi.fn());
+vi.mock('./services/sharepicEditService.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  isThreadOwner: async () => true,
+  applyCreatorQuickEdit: quickEdit,
 }));
 
 vi.mock('../../database/services/PostgresService.js', () => ({
@@ -169,6 +177,7 @@ describe('delete — the Papierkorb for chat threads', () => {
   function givenDb(opts: {
     owner?: string | null;
     docId?: string | null;
+    temporary?: boolean;
     hasMessages?: boolean;
     deleted?: unknown[];
     trashed?: Record<string, unknown> | null;
@@ -178,9 +187,17 @@ describe('delete — the Papierkorb for chat threads', () => {
     queryMock.mockImplementation((sql: string) => {
       const s = sql.replace(/\s+/g, ' ').trim();
       effects.push(s);
-      if (s.startsWith('SELECT user_id, doc_id FROM chat_threads')) {
+      if (s.startsWith('SELECT user_id, doc_id, is_temporary FROM chat_threads')) {
         return Promise.resolve(
-          opts.owner ? [{ user_id: opts.owner, doc_id: opts.docId ?? null }] : []
+          opts.owner
+            ? [
+                {
+                  user_id: opts.owner,
+                  doc_id: opts.docId ?? null,
+                  is_temporary: opts.temporary === true,
+                },
+              ]
+            : []
         );
       }
       if (
@@ -237,7 +254,7 @@ describe('delete — the Papierkorb for chat threads', () => {
 
     expect(res).toMatchObject({ status: 200, body: { trashed: true } });
     expect(effects).toEqual([
-      'SELECT user_id, doc_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+      'SELECT user_id, doc_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
       'SELECT 1 FROM chat_messages WHERE thread_id = $1 LIMIT 1',
       'UPDATE chat_threads SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL RETURNING deleted_at',
       'delete recall point',
@@ -255,7 +272,7 @@ describe('delete — the Papierkorb for chat threads', () => {
 
     expect(res).toMatchObject({ status: 200, body: { trashed: false } });
     expect(effects).toEqual([
-      'SELECT user_id, doc_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+      'SELECT user_id, doc_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
       'SELECT 1 FROM chat_messages WHERE thread_id = $1 LIMIT 1',
       'read attachment handles',
       'DELETE FROM chat_threads WHERE id = $1 AND deleted_at IS NULL RETURNING id',
@@ -274,7 +291,7 @@ describe('delete — the Papierkorb for chat threads', () => {
 
     expect(res).toMatchObject({ status: 409 });
     expect(effects).toEqual([
-      'SELECT user_id, doc_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+      'SELECT user_id, doc_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
       'read attachment handles',
       'BEGIN',
       'SELECT id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL FOR UPDATE',
@@ -291,7 +308,7 @@ describe('delete — the Papierkorb for chat threads', () => {
 
     expect(res).toMatchObject({ status: 200, body: { trashed: false } });
     expect(effects).toEqual([
-      'SELECT user_id, doc_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+      'SELECT user_id, doc_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
       'read attachment handles',
       'BEGIN',
       'SELECT id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL FOR UPDATE',
@@ -322,7 +339,23 @@ describe('delete — the Papierkorb for chat threads', () => {
 
     expect(res).toMatchObject({ status: 200, body: { trashed: false } });
     expect(effects).toEqual([
-      'SELECT user_id, doc_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+      'SELECT user_id, doc_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+      'read attachment handles',
+      'DELETE FROM chat_threads WHERE id = $1 AND deleted_at IS NULL RETURNING id',
+      'delete attachment vectors',
+      'delete recall point',
+    ]);
+    expect(effects.some((e) => e.startsWith('UPDATE'))).toBe(false);
+  });
+
+  it('hard-deletes a temporary chat even with messages — no Papierkorb', async () => {
+    givenDb({ owner: OWNER, temporary: true, hasMessages: true, deleted: [{ id: THREAD_ID }] });
+
+    const res = await remove();
+
+    expect(res).toMatchObject({ status: 200, body: { trashed: false } });
+    expect(effects).toEqual([
+      'SELECT user_id, doc_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
       'read attachment handles',
       'DELETE FROM chat_threads WHERE id = $1 AND deleted_at IS NULL RETURNING id',
       'delete attachment vectors',
@@ -469,5 +502,62 @@ describe('delete — the Papierkorb for chat threads', () => {
       'delete attachment vectors',
       'delete recall point',
     ]);
+  });
+});
+
+describe('quickEditSharepic', () => {
+  const call = () =>
+    threadsContractRouter.quickEditSharepic({
+      req,
+      params: { threadId: THREAD_ID, variantId: 'v1' },
+      body: { texts: [{ item: 0, text: 'Neu' }] },
+    } as never);
+
+  beforeEach(() => {
+    accessLevel.mockReset();
+    quickEdit.mockReset();
+  });
+
+  it('saves for someone who may write the thread', async () => {
+    accessLevel.mockResolvedValue('owner');
+    quickEdit.mockResolvedValue({
+      ok: true,
+      creatorSpec: { locale: 'de-DE', slides: [] },
+      attributions: [],
+      editorChangesDropped: false,
+    });
+    const res = await call();
+    expect(res.status).toBe(200);
+    expect(quickEdit).toHaveBeenCalledWith(THREAD_ID, 'v1', { texts: [{ item: 0, text: 'Neu' }] });
+  });
+
+  it('refuses a reader with 403 and writes nothing', async () => {
+    accessLevel.mockResolvedValue('read');
+    expect((await call()).status).toBe(403);
+    expect(quickEdit).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 for a thread the person cannot see', async () => {
+    accessLevel.mockResolvedValue('none');
+    expect((await call()).status).toBe(404);
+    expect(quickEdit).not.toHaveBeenCalled();
+  });
+
+  it('answers 422 with the reason when the edit does not fit the spec', async () => {
+    accessLevel.mockResolvedValue('write');
+    quickEdit.mockResolvedValue({
+      ok: false,
+      reason: 'unprocessable',
+      message: 'Diese Änderung passt nicht zu diesem Sharepic.',
+    });
+    const res = await call();
+    expect(res.status).toBe(422);
+    expect(res.body).toEqual({ error: 'Diese Änderung passt nicht zu diesem Sharepic.' });
+  });
+
+  it('answers 404 when the sharepic is not on the thread', async () => {
+    accessLevel.mockResolvedValue('owner');
+    quickEdit.mockResolvedValue({ ok: false, reason: 'not_found' });
+    expect((await call()).status).toBe(404);
   });
 });

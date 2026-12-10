@@ -4,6 +4,7 @@ import { deckStilBoxes, type DeckStilId } from './deckStile/index.js';
 import { composeSlideDeck } from './slideDeck.js';
 import {
   applySlideDeckOperations,
+  elementName,
   type DeckPage,
   type SlideDeckOperation,
   slideDeckOperationsSchema,
@@ -105,6 +106,35 @@ describe('applySlideDeckOperations', () => {
     expect(result.refused).toHaveLength(3);
     expect(textOf(result.pages[1]!, 'folie-headline')).toBe('Darum');
     expect(result.pages[1]!.state['notes']).toBe('Langsam sprechen');
+  });
+
+  it('summarises applied changes in words a person uses, not element ids', () => {
+    // The summary is shown verbatim in chat and over MCP.
+    const result = applySlideDeckOperations(
+      deck(),
+      [
+        {
+          kind: 'edit-slide',
+          slide: 2,
+          operations: [
+            { kind: 'set-text', field: 'folie-headline', label: 'Text', value: 'Darum' },
+            { kind: 'remove-element', elementId: 'folie-spalte-1' },
+          ],
+        },
+      ],
+      ctx()
+    );
+    expect(result.applied).toEqual([
+      'Folie 2: Überschrift geändert',
+      'Folie 2: Textspalte 1 entfernt',
+    ]);
+  });
+
+  it('names elements by role, numbered ones with their number, unknown ones generically', () => {
+    expect(elementName('folie-headline')).toBe('Überschrift');
+    expect(elementName('folie-zitat-name')).toBe('Name zum Zitat');
+    expect(elementName('folie-punkt-3')).toBe('Punkt 3');
+    expect(elementName('folie-blume')).toBe('Element');
   });
 
   it('removes an element with its layer entry, but not the footer', () => {
@@ -392,7 +422,7 @@ describe('applySlideDeckOperations', () => {
 
     it('reports a text that still does not fit as a refusal', () => {
       const result = edit(deck(), LONG);
-      expect(result.refused).toContain('Folie 2: Text passt nicht in folie-headline, bitte kürzen');
+      expect(result.refused).toContain('Folie 2: Überschrift ist zu lang, bitte kürzen');
       expect(edit(deck(), 'Kurz').refused).toEqual([]);
     });
   });

@@ -1,5 +1,5 @@
 /**
- * Settings tab „Antragsgrün" (experimental) — the person's sites on
+ * Section „Antragsgrün" (experimental) in the settings area „Wolke & Grüne Tools" — the person's sites on
  * antragsgruen.de (created by the Grünerator or connected by the person), the
  * way to connect an existing one, and the way to take its access away again.
  *
@@ -10,7 +10,7 @@
  * stores nothing about the site and never acts on it again.
  */
 import { type AntragsgruenSite, type AntragsgruenSiteAccess } from '@gruenerator/contracts';
-import { Button, Input } from '@gruenerator/ui';
+import { Button, FieldError, Input } from '@gruenerator/ui';
 import { type QueryClient } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
 import { HiClipboardList, HiExternalLink } from 'react-icons/hi';
@@ -81,10 +81,11 @@ function SiteRow({ site, access, botAccount, onCheck, checking }: SiteCardProps)
   const stillAdmin = access !== 'removed';
 
   return (
-    <li className="flex flex-col gap-sm py-3">
-      {/* Icon and text always side by side; on narrow screens the actions
+    <li className="@container flex flex-col gap-sm py-3">
+      {/* Icon and text always side by side; in a narrow row (measured on the row, not the window: the settings pane
+          is only ~480px wide on a 768px tablet) the actions
           wrap below, indented under the text instead of under the icon. */}
-      <div className="grid grid-cols-[30px_minmax(0,1fr)] items-center gap-x-md gap-y-sm sm:grid-cols-[30px_minmax(0,1fr)_auto]">
+      <div className="grid grid-cols-[30px_minmax(0,1fr)] items-center gap-x-md gap-y-sm @xl:grid-cols-[30px_minmax(0,1fr)_auto]">
         <span
           aria-hidden
           className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg bg-primary-100 text-primary-700 dark:bg-primary-950 dark:text-primary-200"
@@ -102,7 +103,7 @@ function SiteRow({ site, access, botAccount, onCheck, checking }: SiteCardProps)
             <AccessLine access={access} />
           </div>
         </div>
-        <div className="col-start-2 flex flex-wrap items-center gap-xs sm:col-start-3">
+        <div className="col-start-2 flex flex-wrap items-center gap-xs @xl:col-start-3">
           <Button asChild variant="outline" size="sm">
             <a href={site.url} target="_blank" rel="noopener noreferrer">
               <HiExternalLink size={12} aria-hidden />
@@ -277,6 +278,7 @@ function ConnectSite({ botAccount }: { botAccount: string | null }) {
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           aria-invalid={connect.isError}
+          aria-describedby={connect.isError ? `${inputId}-error` : undefined}
           className="min-w-0 flex-1 basis-64"
         />
         <Button type="submit" size="sm" disabled={connect.isPending || !url.trim()}>
@@ -286,11 +288,9 @@ function ConnectSite({ botAccount }: { botAccount: string | null }) {
           Abbrechen
         </Button>
       </div>
-      {connect.isError && (
-        <p role="alert" className="m-0 text-xs text-red-700 dark:text-red-300">
-          {connect.error.message}
-        </p>
-      )}
+      <FieldError id={`${inputId}-error`} className="m-0 text-xs text-red-700 dark:text-red-300">
+        {connect.isError ? connect.error.message : null}
+      </FieldError>
     </form>
   );
 }

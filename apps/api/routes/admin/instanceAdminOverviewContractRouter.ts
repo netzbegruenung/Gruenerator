@@ -14,6 +14,7 @@ import { getPostgresInstance } from '../../database/services/PostgresService.js'
 import { getAppBundleUsage } from '../../services/appBundles/appBundleUsage.js';
 import { closeSiteRooms } from '../../services/sites/userSiteTrash.js';
 import { isPandaEntitled } from '../../services/user/pandaEntitlement.js';
+import { getSherpaIdCoverage } from '../../services/user/sherpaIdCoverage.js';
 import { isSitesEntitled } from '../../services/user/sitesEntitlement.js';
 import { requireInstanceAdmin } from '../../utils/adminAuthz.js';
 import { refreshSessionUserSnapshot } from '../../utils/betterAuthSessionUser.js';
@@ -277,6 +278,21 @@ export const instanceAdminOverviewContractRouter = s.router(instanceAdminOvervie
       return {
         status: 500 as const,
         body: { success: false, message: 'Fehler beim Laden der App-Updates.' },
+      };
+    }
+  },
+
+  getSherpaIdCoverage: async (args) => {
+    try {
+      const authedUser = getAuthedUser(args.req);
+      if (!(await requireInstanceAdmin(authedUser.id, authedUser.email))) return FORBIDDEN;
+
+      return { status: 200 as const, body: { success: true, data: await getSherpaIdCoverage() } };
+    } catch (error) {
+      log.error('[instanceAdminOverviewContract.getSherpaIdCoverage] Error:', error);
+      return {
+        status: 500 as const,
+        body: { success: false, message: 'Fehler beim Laden der Sherpa-ID-Abdeckung.' },
       };
     }
   },

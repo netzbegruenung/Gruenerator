@@ -250,6 +250,12 @@
       "import": "./dist/studio-assets/index.js",
       "default": "./dist/studio-assets/index.js"
     },
+    "./studio": {
+      "development": "./src/studio/index.ts",
+      "types": "./src/studio/index.ts",
+      "import": "./dist/studio/index.js",
+      "default": "./dist/studio/index.js"
+    },
     "./marketplace": {
       "development": "./src/marketplace/index.ts",
       "types": "./src/marketplace/index.ts",
@@ -285,6 +291,12 @@
       "types": "./src/grueneratoren/index.ts",
       "import": "./dist/grueneratoren/index.js",
       "default": "./dist/grueneratoren/index.js"
+    },
+    "./parteitage": {
+      "development": "./src/parteitage/index.ts",
+      "types": "./src/parteitage/index.ts",
+      "import": "./dist/parteitage/index.js",
+      "default": "./dist/parteitage/index.js"
     },
     "./agents": {
       "development": "./src/agents/index.ts",
@@ -349,18 +361,18 @@
     "test": "cross-env NODE_OPTIONS=--conditions=development npx vitest run"
   },
   "dependencies": {
-    "@ggraphic/core": "0.1.0-alpha.7",
+    "@ggraphic/core": "0.1.0-alpha.9",
     "@gruenerator/contracts": "workspace:*",
     "@gruenerator/core": "workspace:*",
     "@gruenerator/query": "workspace:*",
     "@ts-rest/core": "^3.52.1",
-    "axios": "^1.21.1",
+    "axios": "^1.22.0",
     "clsx": "^2.1.1",
     "d3-geo": "^3.1.2",
     "d3-scale": "^4.0.3",
     "nanoid": "^6.0.2",
     "react-icons": "^5.7.0",
-    "tailwind-merge": "^3.7.1",
+    "tailwind-merge": "^3.7.3",
     "yjs": "^13.6.33",
     "zod": "^4.6.6",
     "zustand": "5.1.0"
@@ -368,7 +380,7 @@
   "devDependencies": {
     "@gruenerator/eslint-config": "workspace:*",
     "@gruenerator/ui": "workspace:*",
-    "@tanstack/react-query": "^5.108.1",
+    "@tanstack/react-query": "^5.108.4",
     "@types/d3-geo": "^3.1.1",
     "@types/d3-scale": "^4.0.9",
     "@types/geojson": "^7946.0.16",
@@ -379,7 +391,7 @@
     "gray-matter": "^4.0.3",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "peerDependencies": {
     "@gruenerator/ui": "workspace:*",

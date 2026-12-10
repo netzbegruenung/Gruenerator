@@ -31,6 +31,12 @@ vi.mock('../../presentations/presentationAiService.js', () => ({
     generatePresentationOperations(o),
 }));
 
+const generatePdfFieldOperations = vi.fn<(o: unknown) => Promise<unknown>>();
+vi.mock('../services/pdfFieldFill.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/pdfFieldFill.js')>()),
+  generatePdfFieldOperations: (o: unknown): Promise<unknown> => generatePdfFieldOperations(o),
+}));
+
 const generateBoardOperations = vi.fn<(o: unknown) => Promise<unknown>>();
 vi.mock('../../boards/boardAiService.js', () => ({
   generateBoardOperations: (o: unknown): Promise<unknown> => generateBoardOperations(o),
@@ -276,6 +282,70 @@ describe('makeEditArtifactTool (sheet)', () => {
     expect((emitted!.payload as { surface: string }).surface).toBe('presentation');
   });
 
+  it('emits editor_operations with surface=pdf on a planned field fill', async () => {
+    generatePdfFieldOperations.mockResolvedValue([
+      { op: 'set_field', fieldId: 'f1', value: 'Anna' },
+    ]);
+    const events: SseEvent[] = [];
+    const state = sheetState({
+      editToolSurface: 'pdf',
+      currentDocument: {
+        id: 'pdf-1',
+        title: 'Antrag',
+        markdown: '## Formularfelder\n- f1 | Vorname | text | ',
+        selectionText: null,
+      },
+    });
+    const out = (await exec(makeEditArtifactTool(ctx(events, state))!, {
+      instruction: 'Vorname ist Anna',
+    })) as { ok: boolean; operationCount: number };
+
+    expect(out).toMatchObject({ ok: true, operationCount: 1 });
+    expect(generatePdfFieldOperations).toHaveBeenCalledWith(
+      expect.objectContaining({ userPrompt: 'Vorname ist Anna' })
+    );
+    const emitted = events.find((e) => e.type === 'editor_operations');
+    const payload = emitted!.payload as { surface: string; targetId: string };
+    expect(payload.surface).toBe('pdf');
+    expect(payload.targetId).toBe('pdf-1');
+    expect(editorOperationsEventSchema.safeParse(emitted!.payload).success).toBe(true);
+  });
+
+  it('pdf: logs the filled field ids and says so when the PDF has no fields', async () => {
+    generatePdfFieldOperations.mockResolvedValue([
+      { op: 'set_field', fieldId: 'f1', value: 'Anna' },
+    ]);
+    const withFields = sheetState({
+      editToolSurface: 'pdf',
+      currentDocument: {
+        id: 'pdf-1',
+        title: 'Antrag',
+        markdown: '## Seite 1\nx\n\n## Formularfelder\n- f1 | Vorname | text | ',
+        selectionText: null,
+      },
+    });
+    const c = ctx([], withFields);
+    await exec(makeEditArtifactTool(c)!, { instruction: 'Vorname Anna' });
+    expect(c.appliedOpsLog.join(' ')).toContain('f1');
+    expect(c.state.editorFieldFillCount).toBe(1);
+
+    generatePdfFieldOperations.mockClear();
+    const noFields = sheetState({
+      editToolSurface: 'pdf',
+      currentDocument: {
+        id: 'pdf-2',
+        title: 'Brief',
+        markdown: '## Seite 1\nText',
+        selectionText: null,
+      },
+    });
+    const out = (await exec(makeEditArtifactTool(ctx([], noFields))!, {
+      instruction: 'x',
+    })) as { note: string };
+    expect(out.note).toBe('Dieses PDF hat keine Formularfelder.');
+    expect(generatePdfFieldOperations).not.toHaveBeenCalled();
+  });
+
   it('emits editor_operations and returns a lean summary on a planned edit', async () => {
     generateSheetOperations.mockResolvedValue([
       { type: 'set_range_values', range: 'B1', values: [[2500]] },
@@ -518,7 +588,14 @@ describe('edit_current_sharepic (creator sharepic, spec path)', () => {
       null,
       'Mach die zweite Folie knapper',
       { slide: 1, elements: ['sc-0-headline'] },
-      null
+      null,
+      false,
+      null,
+      false,
+      'Mach die zweite Folie knapper',
+      false,
+      // The state of this test declares no sizes: the legacy pair.
+      ['4:5', '3:4']
     );
 
     const emitted = events.filter((e) => e.type === 'editor_operations');

@@ -1,4 +1,5 @@
 ---
+sidebar_label: 'Für den Landesverband einrichten'
 laender: [de, at]
 sidebar_position: 1
 sidebar_custom_props:
@@ -34,9 +35,9 @@ Du kannst mehrere Rollen anlegen (etwa Landesgeschäftsstelle **und** Kreisverba
 
 ## Schritt 2: Was du jetzt hast
 
-**Eine eigene Herkunft im [Marktplatz](/docs/features/marktplatz).** Sie trägt den Namen deines Landesverbands (bei Hessen also „Grüne Hessen“). Darunter stehen die Rezepte deines Verbands, etwa für **Öffentlichkeitsarbeit**, **Bürger\*innenanfragen** und **Wahlprüfsteine**. Im Chat erreichst du die Rezepte außerdem über `@` (siehe unten). Mit **Zu meinen Grüneratoren** fügst du Rezepte deiner Bibliothek hinzu. Du findest sie danach unter **Projekte → Deine Rezepte**. Den Herkunftsfilter gibt es auch in der App.
+**Eine eigene Herkunft im [Marktplatz](/docs/features/einrichten/marktplatz).** Sie trägt den Namen deines Landesverbands (bei Hessen also „Grüne Hessen“). Darunter stehen die Rezepte deines Verbands, etwa für **Öffentlichkeitsarbeit**, **Bürger\*innenanfragen** und **Wahlprüfsteine**. Im Chat erreichst du die Rezepte außerdem über `@` (siehe unten). Mit **Zu meinen Grüneratoren** fügst du Rezepte deiner Bibliothek hinzu. Du findest sie danach unter **Projekte → Deine Rezepte**. Den Herkunftsfilter gibt es auch in der App.
 
-**Eure Rezepte im Chat.** Die Presse- und Instagram-Rezepte deines Landesverbands tauchen jetzt in der Rezept-Liste des Chats auf und lassen sich mit `@` erwähnen, etwa `@presse-hessen-partei` oder `@insta-hessen`. Welche es je Landesverband gibt, steht unter [Landesverband-Rezepte](/docs/features/landesverbaende).
+**Eure Rezepte im Chat.** Die Presse- und Instagram-Rezepte deines Landesverbands tauchen jetzt in der Rezept-Liste des Chats auf und lassen sich mit `@` erwähnen, etwa `@presse-hessen-partei` oder `@insta-hessen`. Welche es je Landesverband gibt, steht unter [Landesverband-Rezepte](/docs/features/einrichten/landesverbaende).
 
 **Euer Notebook.** Die Wissensdatenbank deines Landesverbands (Pressemitteilungen, Beschlüsse, Wahlprogramme) erscheint in der Auswahl und lässt sich im Chat als Quelle erwähnen.
 
@@ -68,7 +69,7 @@ Für Österreich heißt der Eintrag im selben Menü **Österreich**.
 
 ![Feld Landesverband in der Projektbearbeitung mit Österreich als Auswahl](/img/guides/projekte/projekt-landesverband-at.webp)
 
-Mehr dazu unter [Landesverband-Rezepte im Projekt](../../features/landesverbaende.md#im-projekt).
+Mehr dazu unter [Landesverband-Rezepte im Projekt](../../features/einrichten/landesverbaende.md#im-projekt).
 
 ## Noch persönlicher
 
@@ -82,10 +83,10 @@ Alles gilt für dein Konto, also auf allen Geräten, an denen du angemeldet bist
 
 ## Wenn etwas nicht klappt
 
-**Dein Bundesland ist nicht dabei.** Die verfügbaren Rezepte und Notebooks unterscheiden sich je nach Landesverband. Welche Landesverbände abgedeckt sind, steht aktuell auf der Seite [Landesverband-Rezepte](/docs/features/landesverbaende). Die allgemeinen Rezepte (`@presse`, `@instagram`, `@facebook`, …) stehen dir wie allen anderen offen.
+**Dein Bundesland ist nicht dabei.** Die verfügbaren Rezepte und Notebooks unterscheiden sich je nach Landesverband. Welche Landesverbände abgedeckt sind, steht aktuell auf der Seite [Landesverband-Rezepte](/docs/features/einrichten/landesverbaende). Die allgemeinen Rezepte (`@presse`, `@instagram`, `@facebook`, …) stehen dir wie allen anderen offen.
 
 **Du hast die Rolle gerade erst angelegt.** Der Einstieg zu deinem Landesverband erscheint, sobald die Einstellungen gespeichert sind; ein Neuladen der Seite hilft, wenn ein Tab schon länger offen stand. In der App genügt es, sie einmal neu zu starten.
 
 ---
 
-Beispiele für Pressemitteilungen, Bürger\*innenanfragen und Wahlprüfsteine findest du unter [Landesverband-Rezepte](/docs/features/landesverbaende).
+Beispiele für Pressemitteilungen, Bürger\*innenanfragen und Wahlprüfsteine findest du unter [Landesverband-Rezepte](/docs/features/einrichten/landesverbaende).

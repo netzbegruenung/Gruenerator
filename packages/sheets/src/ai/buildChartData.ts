@@ -44,8 +44,9 @@ export function buildChartData(
   const header = values[0] ?? [];
   const categoryKey = toLabel(header[0] ?? null, 'Kategorie');
   const rawSeries = header.slice(1).map((h, i) => toLabel(h, `Reihe ${i + 1}`));
-  // De-duplicate series names so Recharts keys stay unique.
-  const seen = new Map<string, number>();
+  // De-duplicate series names so the row keys stay unique — also against the
+  // category column: a series named like it would overwrite every row's label.
+  const seen = new Map<string, number>([[categoryKey, 1]]);
   const seriesKeys = rawSeries.map((name) => {
     const n = seen.get(name) ?? 0;
     seen.set(name, n + 1);

@@ -24,6 +24,10 @@ describe('isSearchProgressTool', () => {
     }
   });
 
+  it('draws no card for the memory tool — memory never shows in the chat', () => {
+    expect(isSearchProgressTool('memory')).toBe(true);
+  });
+
   it('gives bundestag and parlament_lesen a card of their own', () => {
     expect(isSearchProgressTool('bundestag')).toBe(false);
     expect(isSearchProgressTool('parlament_lesen')).toBe(false);

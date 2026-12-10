@@ -65,6 +65,16 @@ vi.mock('../../database/services/NotebookQdrantHelper.js', () => ({
 vi.mock('../connections/ConnectionService.js', () => ({
   ConnectionService: { deleteAllConnections: async () => 0 },
 }));
+vi.mock('../memory/memoryStore.js', () => ({
+  qdrantMemoryVectors: { removeAll: async () => {} },
+}));
+vi.mock('../chat/threadRecallEmbeddingService.js', () => ({
+  deleteThreadRecallPointsForUser: async () => {},
+}));
+// No Redis in this lane: the client would queue the delete and never answer.
+vi.mock('../startSuggestions/cache.js', () => ({
+  forgetStartSuggestions: async () => {},
+}));
 
 const { buildMarketplaceContext } = await import('./context.js');
 const { listMarketplace, setLike, setSaved } = await import('./marketplaceService.js');

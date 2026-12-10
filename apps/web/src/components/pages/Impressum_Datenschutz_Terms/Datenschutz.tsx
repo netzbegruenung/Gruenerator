@@ -58,7 +58,7 @@ const Datenschutz = () => {
   return (
     <div className="page-container">
       <h1>Datenschutzerklärung</h1>
-      <p>Stand: 16. November 2026</p>
+      <p>Stand: 4. Dezember 2026</p>
 
       <h2>Einleitung</h2>
       <p>
@@ -209,125 +209,128 @@ const Datenschutz = () => {
       <p>
         <strong>Übersicht der eingesetzten Auftragsverarbeiter:</strong>
       </p>
-      <table>
-        <thead>
-          <tr>
-            <th>Dienstleister</th>
-            <th>Sitz / Verarbeitungsort</th>
-            <th>Leistung</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>Hetzner Online GmbH</td>
-            <td>Deutschland (EU)</td>
-            <td>Hosting der Webanwendung und Server (ISO 27001)</td>
-          </tr>
-          <tr>
-            <td>verdigado eG</td>
-            <td>Deutschland / Finnland (EU)</td>
-            <td>
-              Kerninfrastruktur, Datenbank (PostgreSQL), Keycloak-Authentifizierung, Redis,
-              Vektorsuche (Qdrant, pseudonymisiert), kollaboratives Schreiben (Etherpad, Pad-IDs
-              ohne Personenbezug)
-            </td>
-          </tr>
-          <tr>
-            <td>Mistral AI</td>
-            <td>Frankreich (EU)</td>
-            <td>KI-Text- und Sprachverarbeitung (Textmodelle, Voxtral-Spracherkennung)</td>
-          </tr>
-          <tr>
-            <td>KugelAudio GmbH</td>
-            <td>Deutschland (Sitz), EU (Verarbeitung)</td>
-            <td>
-              Sprachausgabe (Vorlesen von Antworten, Echtzeit-Sprachdialog); keine dauerhafte
-              Speicherung der Inhalte, kein KI-Training
-            </td>
-          </tr>
-          <tr>
-            <td>Scaleway SAS</td>
-            <td>Frankreich (EU)</td>
-            <td>
-              Rechenleistung für KI-Textmodelle (Gemma 4) – derzeit nur ausnahmsweise, etwa wenn
-              Cortecs eine Anfrage an Scaleway vermittelt
-            </td>
-          </tr>
-          <tr>
-            <td>GreenPT BV</td>
-            <td>Niederlande (Sitz), Frankreich (Verarbeitung, EU)</td>
-            <td>
-              KI-Textmodelle, Reranking von Suchergebnissen sowie Audio-/Videotranskription (keine
-              dauerhafte Speicherung)
-            </td>
-          </tr>
-          <tr>
-            <td>Cortecs GmbH</td>
-            <td>Österreich (Sitz), EU/EWR (Verarbeitung)</td>
-            <td>
-              Vermittlung von KI-Textmodellen (u. a. Gemma 4, Mistral Small) ausschließlich an
-              Rechenzentrumsbetreiber, die in der EU bzw. im EWR ansässig sind und Eingaben nicht
-              speichern (Zero Data Retention)
-            </td>
-          </tr>
-          <tr>
-            <td>DeepL SE</td>
-            <td>Deutschland (EU)</td>
-            <td>
-              Maschinelle Übersetzung von Texten und Dokumenten – nur, wenn Du den Übersetzer oder
-              das Übersetzungs-Werkzeug im Chat nutzt; Dokumente werden nach dem Abruf bei DeepL
-              gelöscht
-            </td>
-          </tr>
-          <tr>
-            <td>
-              <a href="https://melious.ai/de/legal/dpa" target="_blank" rel="noopener noreferrer">
-                Melious AI GmbH
-              </a>
-            </td>
-            <td>Deutschland (EU)</td>
-            <td>
-              KI-Textmodelle sowie Bildgenerierung (FLUX.2 [klein]);{' '}
-              <a href="https://melious.ai/de/legal/dpa" target="_blank" rel="noopener noreferrer">
-                Auftragsverarbeitungsvertrag
-              </a>
-            </td>
-          </tr>
-          <tr>
-            <td>Black Forest Labs</td>
-            <td>
-              EU (EU-API api.eu.bfl.ai); ist diese nicht erreichbar, globale API api.bfl.ai
-              (Verarbeitung auch in den USA möglich)
-            </td>
-            <td>Bildgenerierung (FLUX)</td>
-          </tr>
-          <tr>
-            <td>Linkup Technologies SAS</td>
-            <td>Frankreich (EU)</td>
-            <td>agentische Web-Recherche mit Quellenangaben</td>
-          </tr>
-          <tr>
-            <td>SearXNG (selbst gehostet)</td>
-            <td>Deutschland (EU)</td>
-            <td>Metasuche für die Suchfunktion</td>
-          </tr>
-          <tr>
-            <td>GlitchTip (selbst gehostet)</td>
-            <td>EU</td>
-            <td>Fehler- und Anwendungsmonitoring</td>
-          </tr>
-          <tr>
-            <td>xprem (selbst gehostet)</td>
-            <td>EU</td>
-            <td>Updates der GRÜNERATOR-App</td>
-          </tr>
-          <tr>
-            <td>Langfuse (selbst gehostet)</td>
-            <td>Deutschland (EU)</td>
-            <td>Qualitätssicherung und Fehleranalyse der KI-Chat-Funktion</td>
-          </tr>
-        </tbody>
-      </table>
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- ein rollender Bereich muss per Tastatur erreichbar sein (axe scrollable-region-focusable) */}
+      <div className="table-scroll" role="region" aria-label="Auftragsverarbeiter" tabIndex={0}>
+        <table>
+          <thead>
+            <tr>
+              <th>Dienstleister</th>
+              <th>Sitz / Verarbeitungsort</th>
+              <th>Leistung</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Hetzner Online GmbH</td>
+              <td>Deutschland (EU)</td>
+              <td>Hosting der Webanwendung und Server (ISO 27001)</td>
+            </tr>
+            <tr>
+              <td>verdigado eG</td>
+              <td>Deutschland / Finnland (EU)</td>
+              <td>
+                Kerninfrastruktur, Datenbank (PostgreSQL), Keycloak-Authentifizierung, Redis,
+                Vektorsuche (Qdrant, pseudonymisiert), kollaboratives Schreiben (Etherpad, Pad-IDs
+                ohne Personenbezug)
+              </td>
+            </tr>
+            <tr>
+              <td>Mistral AI</td>
+              <td>Frankreich (EU)</td>
+              <td>KI-Text- und Sprachverarbeitung (Textmodelle, Voxtral-Spracherkennung)</td>
+            </tr>
+            <tr>
+              <td>KugelAudio GmbH</td>
+              <td>Deutschland (Sitz), EU (Verarbeitung)</td>
+              <td>
+                Sprachausgabe (Vorlesen von Antworten, Echtzeit-Sprachdialog); keine dauerhafte
+                Speicherung der Inhalte, kein KI-Training
+              </td>
+            </tr>
+            <tr>
+              <td>Scaleway SAS</td>
+              <td>Frankreich (EU)</td>
+              <td>
+                Rechenleistung für KI-Textmodelle (Gemma 4) – derzeit nur ausnahmsweise, etwa wenn
+                Cortecs eine Anfrage an Scaleway vermittelt
+              </td>
+            </tr>
+            <tr>
+              <td>GreenPT BV</td>
+              <td>Niederlande (Sitz), Frankreich (Verarbeitung, EU)</td>
+              <td>
+                KI-Textmodelle, Reranking von Suchergebnissen sowie Audio-/Videotranskription (keine
+                dauerhafte Speicherung)
+              </td>
+            </tr>
+            <tr>
+              <td>Cortecs GmbH</td>
+              <td>Österreich (Sitz), EU/EWR (Verarbeitung)</td>
+              <td>
+                Vermittlung von KI-Textmodellen (u. a. Gemma 4, Mistral Small) ausschließlich an
+                Rechenzentrumsbetreiber, die in der EU bzw. im EWR ansässig sind und Eingaben nicht
+                speichern (Zero Data Retention)
+              </td>
+            </tr>
+            <tr>
+              <td>DeepL SE</td>
+              <td>Deutschland (EU)</td>
+              <td>
+                Maschinelle Übersetzung von Texten und Dokumenten – nur, wenn Du den Übersetzer oder
+                das Übersetzungs-Werkzeug im Chat nutzt; Dokumente werden nach dem Abruf bei DeepL
+                gelöscht
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <a href="https://melious.ai/de/legal/dpa" target="_blank" rel="noopener noreferrer">
+                  Melious AI GmbH
+                </a>
+              </td>
+              <td>Deutschland (EU)</td>
+              <td>
+                KI-Textmodelle sowie Bildgenerierung (FLUX.2 [klein]);{' '}
+                <a href="https://melious.ai/de/legal/dpa" target="_blank" rel="noopener noreferrer">
+                  Auftragsverarbeitungsvertrag
+                </a>
+              </td>
+            </tr>
+            <tr>
+              <td>Black Forest Labs</td>
+              <td>
+                EU (EU-API api.eu.bfl.ai); ist diese nicht erreichbar, globale API api.bfl.ai
+                (Verarbeitung auch in den USA möglich)
+              </td>
+              <td>Bildgenerierung (FLUX)</td>
+            </tr>
+            <tr>
+              <td>Linkup Technologies SAS</td>
+              <td>Frankreich (EU)</td>
+              <td>agentische Web-Recherche mit Quellenangaben</td>
+            </tr>
+            <tr>
+              <td>SearXNG (selbst gehostet)</td>
+              <td>Deutschland (EU)</td>
+              <td>Metasuche für die Suchfunktion</td>
+            </tr>
+            <tr>
+              <td>GlitchTip (selbst gehostet)</td>
+              <td>EU</td>
+              <td>Fehler- und Anwendungsmonitoring</td>
+            </tr>
+            <tr>
+              <td>xprem (selbst gehostet)</td>
+              <td>EU</td>
+              <td>Updates der GRÜNERATOR-App</td>
+            </tr>
+            <tr>
+              <td>Langfuse (selbst gehostet)</td>
+              <td>Deutschland (EU)</td>
+              <td>Qualitätssicherung und Fehleranalyse der KI-Chat-Funktion</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
       <p>
         <strong>Ladungsfähige Anschriften:</strong> Hetzner Online GmbH, Industriestr. 25, 91710
@@ -382,52 +385,63 @@ const Datenschutz = () => {
       <p>
         <strong>Übersicht der wichtigsten Speicherfristen:</strong>
       </p>
-      <table>
-        <thead>
-          <tr>
-            <th>Datenart</th>
-            <th>Speicherdauer</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>Sitzungsdaten (Redis)</td>
-            <td>bis Sitzungsende, max. 24 Stunden</td>
-          </tr>
-          <tr>
-            <td>Benutzerprofile</td>
-            <td>bis zur Löschung durch die Nutzer*in</td>
-          </tr>
-          <tr>
-            <td>KI-Anfragen bei KI-Dienstleistern</td>
-            <td>max. 30 Tage (Missbrauchserkennung)</td>
-          </tr>
-          <tr>
-            <td>Audio-/Videotranskription (Voxtral, GreenPT)</td>
-            <td>keine dauerhafte Speicherung – Verarbeitung nur im Arbeitsspeicher</td>
-          </tr>
-          <tr>
-            <td>KI-Chat-Protokolle (Langfuse, Qualitätssicherung)</td>
-            <td>30 Tage</td>
-          </tr>
-          <tr>
-            <td>Echtzeit-Sprachdialog (Mikrofon-/TTS-Stream)</td>
-            <td>Live-Stream ohne Persistierung</td>
-          </tr>
-          <tr>
-            <td>Fehlerberichte, Leistungsdaten und Server-Warnungen (GlitchTip)</td>
-            <td>90 Tage</td>
-          </tr>
-          <tr>
-            <td>Reichweitenmessung (Umami)</td>
-            <td>13 Monate</td>
-          </tr>
-          <tr>
-            <td>Server-Logs</td>
-            <td>7 Tage</td>
-          </tr>
-        </tbody>
-      </table>
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- ein rollender Bereich muss per Tastatur erreichbar sein (axe scrollable-region-focusable) */}
+      <div className="table-scroll" role="region" aria-label="Speicherfristen" tabIndex={0}>
+        <table>
+          <thead>
+            <tr>
+              <th>Datenart</th>
+              <th>Speicherdauer</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Sitzungsdaten (Redis)</td>
+              <td>bis Sitzungsende, max. 24 Stunden</td>
+            </tr>
+            <tr>
+              <td>Benutzerprofile</td>
+              <td>bis zur Löschung durch die Nutzer*in</td>
+            </tr>
+            <tr>
+              <td>Erinnerungen (Gedächtnis)</td>
+              <td>bis zur Löschung durch die Nutzer*in, spätestens mit dem Konto</td>
+            </tr>
+            <tr>
+              <td>Temporärer Chat</td>
+              <td>24 Stunden nach der letzten Nachricht</td>
+            </tr>
+            <tr>
+              <td>KI-Anfragen bei KI-Dienstleistern</td>
+              <td>max. 30 Tage (Missbrauchserkennung)</td>
+            </tr>
+            <tr>
+              <td>Audio-/Videotranskription (Voxtral, GreenPT)</td>
+              <td>keine dauerhafte Speicherung – Verarbeitung nur im Arbeitsspeicher</td>
+            </tr>
+            <tr>
+              <td>KI-Chat-Protokolle (Langfuse, Qualitätssicherung)</td>
+              <td>30 Tage</td>
+            </tr>
+            <tr>
+              <td>Echtzeit-Sprachdialog (Mikrofon-/TTS-Stream)</td>
+              <td>Live-Stream ohne Persistierung</td>
+            </tr>
+            <tr>
+              <td>Fehlerberichte, Leistungsdaten und Server-Warnungen (GlitchTip)</td>
+              <td>90 Tage</td>
+            </tr>
+            <tr>
+              <td>Reichweitenmessung (Umami)</td>
+              <td>13 Monate</td>
+            </tr>
+            <tr>
+              <td>Server-Logs</td>
+              <td>7 Tage</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
       <h2>Verarbeitungen im Einzelnen</h2>
 
@@ -467,6 +481,59 @@ const Datenschutz = () => {
         Kategorien (z. B. politische Meinungen), stützt sich deren Verarbeitung auf Art. 9 Abs. 2
         lit. a DSGVO (Deine ausdrückliche Einwilligung, die wir vor der ersten Nutzung der
         KI-Funktionen gesondert einholen).
+      </p>
+
+      <h3 id="gedaechtnis">Gedächtnis (Erinnerungen)</h3>
+      <p>
+        Der GRÜNERATOR kann sich Angaben über Dich und Deine Arbeitsweise merken, damit Du sie nicht
+        in jedem Chat wiederholen musst. Eine Erinnerung ist ein kurzer Satz, etwa Deine Funktion
+        oder die gewünschte Anrede. Sie entsteht, wenn Du es im Chat ausdrücklich verlangst („Merk
+        dir …“), wenn Du sie in den Einstellungen selbst einträgst oder wenn Du Erinnerungen
+        importierst. Beim Import aus eingefügtem Text zerlegt ein KI-Modell eines der unter{' '}
+        <a href="#ki-textgenerierung">KI-Textgenerierung und Chat</a> genannten Dienstleister den
+        Text in einzelne Einträge; gespeichert wird erst, was Du in der Vorschau bestätigst.
+      </p>
+      <p>
+        Die Erinnerungen liegen in unserer Datenbank und, für die Suche nach passenden Einträgen, in
+        unserem Suchindex bei unseren oben genannten Hosting-Dienstleistern in der EU. Für den
+        Suchindex wird der Text einer Erinnerung an Mistral AI übermittelt und dort in einen
+        Zahlenvektor umgerechnet. Passende Erinnerungen werden Deinen Anfragen im Chat und in
+        Notebooks beigefügt und dabei an den jeweils eingesetzten KI-Dienstleister übermittelt.
+        Erinnerungen, die Du in einem Projekt anlegst, gelten nur in Deinen Chats dieses Projekts;
+        andere Mitglieder sehen sie nicht, und wenn Du das Projekt verlässt, werden sie gelöscht.
+      </p>
+      <p>
+        Mit dem Schalter „Von selbst merken“ kannst Du zusätzlich erlauben, dass ein KI-Modell in
+        regelmäßigen Abständen liest, was Du selbst in den Chat geschrieben hast, und Dauerhaftes
+        über Dich als Erinnerung anlegt. Der Schalter ist ausgeschaltet, bis Du ihn einschaltest.
+        Anhänge, eingefügte längere Texte und Suchergebnisse liest das Modell dafür nicht; in
+        temporären Chats, in geteilten Chats und in der App findet keine solche Durchsicht statt.
+        Das Modell ist angewiesen, keine Angaben über andere Personen, keine Angaben zu Gesundheit,
+        Religion oder Weltanschauung, sexueller Orientierung, Herkunft, Gewerkschaftszugehörigkeit
+        und Finanzen sowie keine Zugangsdaten zu speichern. Technisch ausschließen lässt sich ein
+        solcher Eintrag nicht; Du erkennst automatisch angelegte Erinnerungen in den Einstellungen
+        an der Kennzeichnung „Automatisch“.
+      </p>
+      <p>
+        Unter Einstellungen → Erinnerungen siehst Du alle Einträge, kannst sie ändern, einzeln
+        löschen und exportieren; gelöschte Erinnerungen werden sofort und endgültig entfernt. Dort
+        schaltest Du auch das Gedächtnis insgesamt oder nur „Von selbst merken“ ab. Mit der Löschung
+        Deines Kontos werden alle Erinnerungen gelöscht. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b
+        DSGVO; enthält eine Erinnerung besondere Kategorien personenbezogener Daten, stützt sich
+        deren Verarbeitung auf Art. 9 Abs. 2 lit. a DSGVO (Deine ausdrückliche Einwilligung).
+      </p>
+
+      <h3 id="temporaerer-chat">Temporärer Chat</h3>
+      <p>
+        Einen Chat kannst Du als temporären Chat beginnen. Er erscheint nicht in Deinem Verlauf und
+        nicht in der Suche, nutzt das Gedächtnis nicht, legt keine Erinnerungen an und lässt sich
+        nicht teilen. 24 Stunden nach der letzten Nachricht löschen wir ihn samt seinen Nachrichten
+        endgültig, ohne Umweg über den Papierkorb. Inhalte, die Du in einem temporären Chat
+        erstellst (z. B. Dokumente oder Sharepics), bleiben erhalten, bis Du sie selbst löschst.
+        Auch im temporären Chat werden Deine Eingaben zur Bearbeitung an die KI-Dienstleister
+        übermittelt; die dort und bei der{' '}
+        <a href="#qualitaetssicherung">Qualitätssicherung der Chat-Funktion</a> genannten Fristen
+        gelten unverändert.
       </p>
 
       <h3>Bildbearbeitung und -generierung (Grünerator Imagine)</h3>
@@ -605,7 +672,7 @@ const Datenschutz = () => {
         Behebung von Fehlern und Sicherheitslücken).
       </p>
 
-      <h3>Qualitätssicherung der KI-Chat-Funktion (Langfuse)</h3>
+      <h3 id="qualitaetssicherung">Qualitätssicherung der KI-Chat-Funktion (Langfuse)</h3>
       <p>
         Zur Fehleranalyse und Qualitätssicherung der Chat-Funktion nutzen wir die selbst gehostete
         Open-Source-Software Langfuse auf eigenen Servern in Deutschland. Verarbeitet werden

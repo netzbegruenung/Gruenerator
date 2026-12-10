@@ -343,6 +343,31 @@ describe('layout fidelity against the deck CSS', () => {
     expect(run).toContain(`sz="${Math.round(28 * 1.35 * 0.75 * 100)}"`);
   });
 
+  it('keeps the variant alignment when a slide sets none', async () => {
+    const algnOf = async (partial: Partial<Slide>) =>
+      textBodies(slideXml(await exportPresentationToPptx([slide(partial)], 'Deck', '#316049')))
+        .find((b) => bodyText(b).includes('Text'))
+        ?.match(/algn="(\w+)"/)?.[1];
+    // Title Klassisch and quote Sand centre; title Geteilt and quote Grün are left.
+    expect(await algnOf({ layout: 'title', title: 'Text', variant: 0 })).toBe('ctr');
+    expect(await algnOf({ layout: 'title', title: 'Text', variant: 1 })).toBe('l');
+    expect(await algnOf({ layout: 'quote', body: 'Text', variant: 1 })).toBe('ctr');
+    expect(await algnOf({ layout: 'quote', body: 'Text', variant: 0 })).toBe('l');
+  });
+
+  it('honours an explicit text alignment on title and quote slides', async () => {
+    const xmlOf = async (partial: Partial<Slide>) =>
+      slideXml(await exportPresentationToPptx([slide(partial)], 'Deck', '#316049'));
+    const title = await xmlOf({ layout: 'title', title: 'Text', variant: 0, textAlign: 'right' });
+    expect(textBodies(title).find((b) => bodyText(b).includes('Text'))).toContain('algn="r"');
+
+    // A right-set Grün quote drops the accent rule, as the deck CSS does.
+    const ruled = await xmlOf({ layout: 'quote', body: 'Text', variant: 0 });
+    const right = await xmlOf({ layout: 'quote', body: 'Text', variant: 0, textAlign: 'right' });
+    expect(textBodies(right).find((b) => bodyText(b).includes('Text'))).toContain('algn="r"');
+    expect(shapes(right).length).toBe(shapes(ruled).length - 1);
+  });
+
   it('does not auto-shrink code slides — the screen excludes them too', async () => {
     const buf = await exportPresentationToPptx(
       [slide({ layout: 'code', title: 'Beispiel', body: 'const x = 1;', codeLanguage: 'ts' })],
@@ -500,6 +525,43 @@ describe('images in the body', () => {
     expect(xml).toContain('<p:pic>');
     expect(xml).toContain('Davor');
   });
+
+  // #6269: the picture of an image-layout slide carries its alt text, like a body image.
+  it('gives the picture of an image-layout slide its alt text', async () => {
+    const buf = await exportPresentationToPptx(
+      [slide({ layout: 'image', title: 'Bildfolie', body: await pngBody() })],
+      'Deck',
+      '#316049'
+    );
+    const pic = slideXml(buf).match(/<p:pic>[\s\S]*?<\/p:pic>/)?.[0] ?? '';
+    expect(pic).toContain('descr="Ein Diagramm"');
+  });
+
+  it('gives a body image its alt text', async () => {
+    const buf = await exportPresentationToPptx(
+      [slide({ title: 'Mit Bild', body: await pngBody() })],
+      'Deck',
+      '#316049'
+    );
+    expect(slideXml(buf)).toContain('descr="Ein Diagramm"');
+  });
+
+  // #6326: pptxgenjs falls back to the data-URI file name, so an image without alt
+  // text was announced as "preencoded.png".
+  it.each(['image', 'content'] as const)(
+    'writes no file name as alt text for a %s image without alt',
+    async (layout) => {
+      const body = (await pngBody()).replace('![Ein Diagramm]', '![]');
+      const buf = await exportPresentationToPptx(
+        [slide({ layout, title: 'Ohne Alt', body })],
+        'Deck',
+        '#316049'
+      );
+      const pic = slideXml(buf).match(/<p:pic>[\s\S]*?<\/p:pic>/)?.[0] ?? '';
+      expect(pic).toContain('<p:pic>');
+      expect(pic).not.toMatch(/descr="[^"]*\.png"/);
+    }
+  );
 
   it('keeps the image aspect ratio inside the body box', async () => {
     const buf = await exportPresentationToPptx(

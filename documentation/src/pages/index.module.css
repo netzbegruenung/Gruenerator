@@ -1,147 +1,79 @@
-/* ============================================
-   HERO SECTION — "Sunrise" wash like the app's
-   workplace page: warm base, one radial glow
-   that rises once and settles (see
-   apps/web/src/features/workplace/workplace-sunrise.css)
-   ============================================ */
-
-@property --doku-sunrise-y {
-  syntax: '<percentage>';
-  inherits: false;
-  initial-value: 58%;
+/* ---------- Bühne ---------- */
+.band {
+  background: #005538;
+  color: #fff;
+  overflow: hidden;
 }
-
-@property --doku-sunrise-glow {
-  syntax: '<number>';
-  inherits: false;
-  initial-value: 1;
+:global([data-theme='dark']) .band {
+  background: #00321d;
 }
-
-.hero {
-  /* The workplace `tanne` preset — green on purpose, so the docs hero is
-     distinguishable from the app's yellow sunrise default. */
-  --doku-bg-tint: 122 176 143;
-  background-color: #f5faf7;
-  background-image: radial-gradient(
-    88% 58% at 50% var(--doku-sunrise-y),
-    rgb(var(--doku-bg-tint) / calc(0.5 * var(--doku-sunrise-glow))) 0%,
-    rgb(var(--doku-bg-tint) / calc(0.18 * var(--doku-sunrise-glow))) 40%,
-    rgb(255 255 255 / 0) 74%
-  );
-  animation: doku-sunrise 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  padding: 6rem 2rem 5rem;
-  text-align: center;
-  position: relative;
-}
-
-/* Soft hand-over into the white content area below. */
-.hero::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 6rem;
-  background: linear-gradient(180deg, rgb(255 255 255 / 0) 0%, #ffffff 100%);
-  pointer-events: none;
-}
-
-@keyframes doku-sunrise {
-  from {
-    --doku-sunrise-y: 88%;
-    --doku-sunrise-glow: 0;
-  }
-  to {
-    --doku-sunrise-y: 58%;
-    --doku-sunrise-glow: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero {
-    animation: none;
-    --doku-sunrise-y: 58%;
-    --doku-sunrise-glow: 1;
-  }
-}
-
-.heroContent {
-  position: relative;
-  z-index: 2;
-  max-width: 680px;
+.wrap {
+  max-width: 72rem;
   margin: 0 auto;
+  padding: 0 1.5rem;
 }
-
-.heroTitle {
-  font-size: 3.75rem;
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 3rem;
+  align-items: center;
+  padding-top: 4.5rem;
+  padding-bottom: 5rem;
+}
+.title {
+  font-size: clamp(3rem, 7vw, 5.5rem);
   font-weight: 700;
-  margin-bottom: 1.25rem;
-  color: #111827;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
+  color: #fff;
+  letter-spacing: -0.035em;
+  line-height: 0.95;
+  margin: 0 0 1.25rem;
+}
+.lead {
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 1.125rem;
+  line-height: 1.55;
+  margin: 0 0 2rem;
+  max-width: 32rem;
+}
+.searchArea {
+  display: grid;
+  gap: 1rem;
+  max-width: 36rem;
 }
 
-.titleGreen {
-  color: var(--primary-600);
-}
-
-.heroSubtitle {
-  font-size: 1.25rem;
-  color: #6b7280;
-  margin-bottom: 2.5rem;
-  font-weight: 400;
-  max-width: 480px;
-  margin-left: auto;
-  margin-right: auto;
-  line-height: 1.6;
-}
-
-/* The embedded local-search bar: same component as in the navbar, resized
-   into a proper hero search field. */
-.heroSearch {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 1.25rem;
-}
-
-/* The search plugin sizes its input for the navbar (collapsed width, expand
-   on focus) and positions its suggestion panel against the nearest positioned
-   ancestor — both need overriding to behave as a centered hero search. */
-.heroSearch :global(.navbar__search) {
+/* ---------- Suche (Plugin-Eingabe auf Bühnengröße gebracht) ---------- */
+.search :global(.navbar__search) {
   width: 100%;
-  max-width: 520px;
   position: relative;
+  margin: 0;
 }
-
-/* autocomplete.js wraps the input in an inline-block span (inline style),
-   which shrink-wraps to the input's natural width — !important is the only
-   way to beat an inline style. */
-.heroSearch :global(.navbar__search) > span {
+/* autocomplete.js setzt ein inline display:inline-block – nur !important schlägt das */
+.search :global(.navbar__search) > span {
   display: block !important;
   width: 100%;
 }
-
-.heroSearch :global(.navbar__search-input) {
+.search :global(.navbar__search-input) {
   width: 100% !important;
-  height: 3.25rem;
-  border-radius: 12px;
-  font-size: 1rem;
-  padding-left: 2.75rem;
-  padding-right: 1.25rem;
-  background-color: #ffffff;
-  background-position: 1rem center;
-  border: 1px solid rgba(0, 85, 56, 0.2);
-  box-shadow: 0 2px 10px rgba(0, 85, 56, 0.08);
-  color: #111827;
+  height: 3.75rem;
+  border-radius: 14px;
+  font-size: 1.0625rem;
+  padding: 0 1.25rem 0 3.1rem;
+  background-color: #fff;
+  background-position: 1.15rem center;
+  background-size: 1.15rem;
+  border: 0;
+  box-shadow: 0 10px 30px rgba(0, 30, 15, 0.25);
+  color: #111;
 }
-
-.heroSearch :global(.navbar__search-input):focus {
-  border-color: var(--primary-500);
-  box-shadow: 0 2px 12px rgba(0, 85, 56, 0.15);
+.search :global(.navbar__search-input)::placeholder {
+  color: #5b6560;
 }
-
-.heroSearch :global([class*='dropdownMenu']),
-.heroSearch :global(.aa-dropdown-menu) {
+.search :global(.navbar__search-input):focus {
+  outline: 3px solid #fff17a;
+  outline-offset: 2px;
+}
+.search :global([class*='dropdownMenu']),
+.search :global(.aa-dropdown-menu) {
   left: 0 !important;
   right: 0 !important;
   top: calc(100% + 8px) !important;
@@ -151,469 +83,201 @@
   text-align: left;
 }
 
-.heroLink {
-  display: inline-block;
-  color: var(--primary-600);
+/* ---------- Chips und „Grünerator fragen" ---------- */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.chip {
+  font-size: 0.875rem;
   font-weight: 600;
-  font-size: 0.9375rem;
-  text-decoration: none;
-}
-
-.heroLink:hover {
-  color: var(--primary-700);
-  text-decoration: none;
-}
-
-/* ============================================
-   MAIN SECTIONS
-   ============================================ */
-
-.main {
-  background: #ffffff;
-}
-
-.tasksSection {
-  padding: 4.5rem 2rem 1rem;
-}
-
-.categoriesSection {
-  padding: 4.5rem 2rem 5rem;
-}
-
-.categoriesIntro {
-  text-align: center;
-  margin-bottom: 3rem;
-}
-
-.sectionTitle {
-  font-size: 2.25rem;
-  font-weight: 700;
-  color: #111827;
-  margin-bottom: 0.75rem;
-  letter-spacing: -0.02em;
-}
-
-.sectionSubtitle {
-  font-size: 1.125rem;
-  color: #9ca3af;
-  font-weight: 400;
-}
-
-/* ============================================
-   QUICK TASKS — "Direkt loslegen"
-   ============================================ */
-
-.tasksGrid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1.25rem;
-  max-width: 1200px;
-  margin: 0 auto;
-}
-
-.taskCard {
-  display: flex;
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  min-height: 2.25rem;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1.25rem 1.5rem;
-  background: var(--surface-card);
-  border: 1px solid var(--surface-border);
-  border-radius: 14px;
-  box-shadow: var(--shadow-card);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+.chip:hover {
   text-decoration: none;
-  transition: all 0.15s ease;
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
 }
-
-.taskCard:hover {
-  transform: translateY(-1px);
-  border-color: rgba(0, 85, 56, 0.2);
-  box-shadow: var(--shadow-card-hover);
-  text-decoration: none;
+.chip:focus-visible,
+.ask:focus-visible {
+  outline: 3px solid #fff17a;
+  outline-offset: 2px;
 }
-
-.taskText {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.taskLabel {
-  font-size: 1rem;
-  font-weight: 600;
-  color: #111827;
-  line-height: 1.35;
-}
-
-.taskCard:hover .taskLabel {
-  color: var(--primary-700);
-}
-
-.taskDescription {
-  font-size: 0.8438rem;
-  color: #6b7280;
-  line-height: 1.5;
-}
-
-.taskArrow {
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
-  color: var(--primary-600);
-  opacity: 0.45;
-  transition: all 0.15s ease;
-}
-
-.taskCard:hover .taskArrow {
-  opacity: 1;
-  transform: translateX(2px);
-}
-
-/* ============================================
-   CATEGORY CARDS GRID
-   ============================================ */
-
-.categoriesGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 2rem;
-  max-width: 1200px;
-  margin: 0 auto;
-}
-
-.categoryCard {
-  background: var(--surface-card);
-  border-radius: 16px;
-  padding: 2.25rem;
-  box-shadow: var(--shadow-card);
-  transition: all 0.2s ease;
-  border: 1px solid var(--surface-border);
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-}
-
-.categoryCard:hover {
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-card-hover);
-  border-color: rgba(0, 85, 56, 0.15);
-}
-
-.categoryCardLink {
-  text-decoration: none;
-  color: inherit;
-  display: block;
-}
-
-.categoryCardLink:hover {
-  text-decoration: none;
-}
-
-.categoryHeader {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  margin-bottom: 0.75rem;
-}
-
-.categoryIcon {
-  font-size: 1.5rem;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  background: var(--primary-50);
-  border-radius: 12px;
-  flex-shrink: 0;
-}
-
-.categoryTitle {
-  font-size: 1.375rem;
-  font-weight: 700;
-  color: #111827;
-  margin: 0;
-  line-height: 1.3;
-}
-
-.categoryDescription {
-  color: #6b7280;
-  font-size: 0.9375rem;
-  line-height: 1.65;
-  margin: 0;
-}
-
-/* ============================================
-   TOP PAGES LINKS
-   ============================================ */
-
-.topPages {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--surface-border);
-}
-
-.topPageLink {
-  display: flex;
+.ask {
+  display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.4rem 0.75rem;
-  color: #4b5563;
+  font-family: var(--ifm-heading-font-family);
+  font-weight: 700;
+  font-size: 0.9375rem;
+  color: #fff17a;
+  padding: 0.55rem 0.2rem;
+  border-radius: 6px;
+}
+.ask:hover {
+  color: #fff;
   text-decoration: none;
-  font-size: 0.875rem;
-  font-weight: 500;
-  border-radius: 8px;
-  transition: all 0.15s ease;
 }
 
-.topPageLink:hover {
+/* ---------- Sharepic-Stapel ---------- */
+.stack {
+  --w: 15rem;
+  position: relative;
+  height: calc(var(--w) * 1.75);
+  width: calc(var(--w) * 1.85);
+}
+.stack img {
+  position: absolute;
+  width: var(--w);
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: 6px;
+  box-shadow: 0 18px 40px rgba(0, 20, 10, 0.45);
+  transition: transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.pic0 {
+  left: 0;
+  top: 16%;
+  transform: rotate(-8deg);
+}
+.pic1 {
+  left: 40%;
+  top: 3%;
+  transform: rotate(3deg);
+}
+.pic2 {
+  left: 80%;
+  top: 22%;
+  transform: rotate(10deg);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .stack:hover .pic0 {
+    transform: rotate(-12deg) translateX(-1.5rem);
+  }
+  .stack:hover .pic2 {
+    transform: rotate(14deg) translateX(1.5rem);
+  }
+}
+
+/* ---------- Inhalt ---------- */
+.main {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 4.5rem 1.5rem 6rem;
+}
+.block + .block {
+  margin-top: 4.5rem;
+}
+.h2 {
+  font-size: clamp(1.625rem, 3vw, 2.125rem);
+  letter-spacing: -0.02em;
+  margin: 0 0 1.5rem;
+}
+
+/* Aufgaben */
+.tasks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+.task {
+  display: block;
+  height: 100%;
+  padding: 1.25rem 1.25rem 1.4rem;
+  border-top: 4px solid #008939;
   background: var(--primary-50);
+  color: var(--text-muted);
+}
+.task:hover {
+  text-decoration: none;
+  background: var(--primary-100);
+  color: var(--ifm-font-color-base);
+}
+.task:focus-visible {
+  outline: 3px solid var(--ifm-color-primary);
+  outline-offset: 3px;
+}
+.taskLabel {
+  display: block;
+  font-family: var(--ifm-heading-font-family);
+  font-weight: 700;
+  font-size: 1.125rem;
+  line-height: 1.3;
   color: var(--primary-700);
-  text-decoration: none;
+  margin-bottom: 0.4rem;
 }
-
-.linkIcon {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  opacity: 0.5;
+.taskDesc {
+  display: block;
+  font-size: 0.9375rem;
+  line-height: 1.5;
 }
-
-/* ============================================
-   EXTRA ROW — Webinare · Archiv · Bildnachweise
-   ============================================ */
-
-.extraRow {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.75rem;
-  margin-top: 3rem;
-  padding-top: 2rem;
-  border-top: 1px solid var(--surface-border);
-  max-width: 1200px;
-  margin-left: auto;
-  margin-right: auto;
-}
-
-.extraLabel {
-  font-size: 0.875rem;
-  color: #9ca3af;
-}
-
-.extraLink {
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: #4b5563;
-  text-decoration: none;
-}
-
-.extraLink:hover {
-  color: var(--primary-700);
-  text-decoration: none;
-}
-
-/* ============================================
-   RESPONSIVE DESIGN
-   ============================================ */
-
-@media screen and (max-width: 996px) {
-  .heroTitle {
-    font-size: 2.75rem;
-  }
-
-  .heroSubtitle {
-    font-size: 1.125rem;
-  }
-
-  .hero {
-    padding: 4rem 1.5rem 3.5rem;
-  }
-
-  .tasksSection {
-    padding: 3rem 1.5rem 0.5rem;
-  }
-
-  .categoriesSection {
-    padding: 3rem 1.5rem 4rem;
-  }
-
-  .sectionTitle {
-    font-size: 1.875rem;
-  }
-
-  .tasksGrid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .categoriesGrid {
-    grid-template-columns: 1fr;
-    gap: 1.5rem;
-  }
-}
-
-@media screen and (max-width: 768px) {
-  .heroTitle {
-    font-size: 2.25rem;
-  }
-
-  .heroSubtitle {
-    font-size: 1rem;
-  }
-
-  .tasksGrid {
-    grid-template-columns: 1fr;
-  }
-
-  .categoryCard {
-    padding: 2rem;
-  }
-
-  .categoryIcon {
-    width: 40px;
-    height: 40px;
-    font-size: 1.25rem;
-  }
-
-  .categoryTitle {
-    font-size: 1.25rem;
-  }
-}
-
-/* ============================================
-   DARK MODE
-   ============================================ */
-
-[data-theme='dark'] .hero {
-  background-color: var(--surface-background);
-  background-image: radial-gradient(
-    88% 58% at 50% 58%,
-    rgb(var(--doku-bg-tint) / 0.1) 0%,
-    rgb(var(--doku-bg-tint) / 0.035) 42%,
-    rgb(0 0 0 / 0) 74%
-  );
-  animation: none;
-}
-
-[data-theme='dark'] .hero::before {
-  background: linear-gradient(180deg, rgb(0 0 0 / 0) 0%, var(--surface-background) 100%);
-}
-
-[data-theme='dark'] .heroTitle {
-  color: #f9fafb;
-}
-
-[data-theme='dark'] .titleGreen {
-  color: var(--primary-400);
-}
-
-[data-theme='dark'] .heroSubtitle {
-  color: #9ca3af;
-}
-
-[data-theme='dark'] .heroSearch :global(.navbar__search-input) {
-  background-color: var(--surface-card);
-  border-color: rgba(96, 161, 131, 0.25);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
-  color: #f9fafb;
-}
-
-[data-theme='dark'] .heroSearch :global(.navbar__search-input):focus {
-  border-color: var(--primary-400);
-}
-
-[data-theme='dark'] .heroLink {
-  color: var(--primary-400);
-}
-
-[data-theme='dark'] .heroLink:hover {
-  color: var(--primary-300);
-}
-
-[data-theme='dark'] .main {
-  background: var(--surface-background);
-}
-
-[data-theme='dark'] .sectionTitle {
-  color: #f9fafb;
-}
-
-[data-theme='dark'] .sectionSubtitle {
-  color: #6b7280;
-}
-
-[data-theme='dark'] .taskCard {
-  background: var(--surface-card);
-  border-color: var(--surface-border);
-}
-
-[data-theme='dark'] .taskCard:hover {
-  border-color: rgba(96, 161, 131, 0.25);
-}
-
-[data-theme='dark'] .taskLabel {
-  color: #f9fafb;
-}
-
-[data-theme='dark'] .taskCard:hover .taskLabel {
-  color: var(--primary-300);
-}
-
-[data-theme='dark'] .taskDescription {
-  color: #9ca3af;
-}
-
-[data-theme='dark'] .taskArrow {
-  color: var(--primary-400);
-}
-
-[data-theme='dark'] .categoryCard {
-  background: var(--surface-card);
-  border-color: var(--surface-border);
-}
-
-[data-theme='dark'] .categoryCard:hover {
-  border-color: rgba(96, 161, 131, 0.2);
-  box-shadow: var(--shadow-card-hover);
-}
-
-[data-theme='dark'] .categoryIcon {
-  background: rgba(96, 161, 131, 0.12);
-}
-
-[data-theme='dark'] .categoryTitle {
-  color: #f9fafb;
-}
-
-[data-theme='dark'] .categoryDescription {
-  color: #9ca3af;
-}
-
-[data-theme='dark'] .topPages {
-  border-top-color: var(--surface-border);
-}
-
-[data-theme='dark'] .topPageLink {
-  color: #9ca3af;
-}
-
-[data-theme='dark'] .topPageLink:hover {
+:global([data-theme='dark']) .task {
   background: rgba(96, 161, 131, 0.1);
-  color: var(--primary-300);
+}
+:global([data-theme='dark']) .task:hover {
+  background: rgba(96, 161, 131, 0.18);
+}
+:global([data-theme='dark']) .taskLabel {
+  color: var(--primary-200);
 }
 
-[data-theme='dark'] .extraRow {
-  border-top-color: var(--surface-border);
+/* Verzeichnis */
+.directory {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2rem;
+  border-top: 2px solid var(--ifm-font-color-base);
+  padding-top: 1.5rem;
+}
+.dirTitle {
+  font-size: 1.25rem;
+  margin: 0 0 0.75rem;
+}
+.dirTitle a {
+  color: var(--ifm-font-color-base);
+}
+.dirLinks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.dirLinks li {
+  padding: 0.2rem 0;
+  font-size: 0.9375rem;
+}
+.extra {
+  margin: 1.75rem 0 0;
+  color: var(--text-faint);
 }
 
-[data-theme='dark'] .extraLink {
-  color: #9ca3af;
+@media (max-width: 996px) {
+  .directory {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
-
-[data-theme='dark'] .extraLink:hover {
-  color: var(--primary-300);
+@media (max-width: 900px) {
+  .stage {
+    grid-template-columns: 1fr;
+    padding-top: 3rem;
+  }
+}
+@media (max-width: 720px) {
+  .tasks,
+  .directory {
+    grid-template-columns: 1fr;
+  }
+  .stack {
+    --w: 10rem;
+  }
 }

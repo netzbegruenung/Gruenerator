@@ -22,6 +22,7 @@ export interface ArtifactPanelAction {
   icon: ComponentType<{ className?: string }>;
   onSelect?: () => void;
   href?: string;
+  disabled?: boolean;
 }
 
 export interface ArtifactPanelHeaderProps {
@@ -62,6 +63,7 @@ function ActionButton({ action }: { action: ArtifactPanelAction }) {
       aria-label={action.label}
       title={action.label}
       onClick={action.onSelect}
+      disabled={action.disabled}
     >
       <Icon className="size-4" />
     </Button>
@@ -92,7 +94,11 @@ function MoreMenu({ actions }: { actions: ArtifactPanelAction[] }) {
               </a>
             </DropdownMenuItem>
           ) : (
-            <DropdownMenuItem key={action.id} onSelect={() => action.onSelect?.()}>
+            <DropdownMenuItem
+              key={action.id}
+              disabled={action.disabled}
+              onSelect={() => action.onSelect?.()}
+            >
               {body}
             </DropdownMenuItem>
           );

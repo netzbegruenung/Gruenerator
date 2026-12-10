@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS profiles (
     profile_image INTEGER DEFAULT 1,
     avatar_robot_id INTEGER DEFAULT 1,
     keycloak_id TEXT,
+    sherpa_id TEXT,
     username TEXT,
     last_login TIMESTAMPTZ,
     email TEXT,
@@ -103,6 +104,7 @@ CREATE TABLE IF NOT EXISTS profiles (
     memory_enabled BOOLEAN DEFAULT TRUE,
     proactive_briefing_enabled BOOLEAN NOT NULL DEFAULT FALSE,
     scheduled_tasks_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    memory_auto_enabled BOOLEAN NOT NULL DEFAULT FALSE,
     panda_enabled BOOLEAN,
     feedback_button TEXT NOT NULL DEFAULT 'text' CHECK (feedback_button IN ('text', 'icon', 'off')),
     reduce_motion BOOLEAN NOT NULL DEFAULT FALSE,
@@ -119,6 +121,7 @@ ALTER TABLE profiles ADD COLUMN IF NOT EXISTS bundestag_api_enabled BOOLEAN DEFA
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS memory_enabled BOOLEAN DEFAULT TRUE;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS proactive_briefing_enabled BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS scheduled_tasks_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS memory_auto_enabled BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS panda_enabled BOOLEAN;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS feedback_button TEXT NOT NULL DEFAULT 'text' CHECK (feedback_button IN ('text', 'icon', 'off'));
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS reduce_motion BOOLEAN NOT NULL DEFAULT FALSE;
@@ -179,6 +182,7 @@ CREATE TABLE IF NOT EXISTS convention_speeches (
     area            TEXT NOT NULL CHECK (area IN ('kreisfreie_stadt', 'kreis', 'ohne')),
     contested       BOOLEAN NOT NULL,
     elected         BOOLEAN NULL,
+    elected_place   INTEGER NULL,
     result_percent  NUMERIC NULL,
     delivered_by    TEXT NULL,
     topic           TEXT NOT NULL,
@@ -189,6 +193,8 @@ CREATE TABLE IF NOT EXISTS convention_speeches (
     analysis        JSONB NOT NULL DEFAULT '{}'::jsonb,
     reel_media_id   UUID NOT NULL REFERENCES system_media(id) ON DELETE RESTRICT,
     poster_media_id UUID NOT NULL REFERENCES system_media(id) ON DELETE RESTRICT,
+    poster_small_media_id UUID NULL REFERENCES system_media(id) ON DELETE RESTRICT,
+    preview_media_id UUID NULL REFERENCES system_media(id) ON DELETE RESTRICT,
     moderation      TEXT NOT NULL DEFAULT 'ok' CHECK (moderation IN ('ok', 'hidden')),
     hidden_reason   TEXT NULL,
     UNIQUE (convention_id, speech_key)
@@ -234,7 +240,11 @@ CREATE TABLE IF NOT EXISTS groups (
     slug_suffix TEXT,
     is_system BOOLEAN NOT NULL DEFAULT FALSE,
     archived_at TIMESTAMPTZ,
-    color TEXT
+    color TEXT,
+    chats_shared_default BOOLEAN NOT NULL DEFAULT TRUE,
+    share_policy TEXT NOT NULL DEFAULT 'members' CHECK (share_policy IN ('members', 'admins')),
+    share_write_default BOOLEAN NOT NULL DEFAULT TRUE,
+    austausch_enabled BOOLEAN NOT NULL DEFAULT TRUE
 );
 
 -- Stable 6-char tail for Notion-style group URLs (`/gruppen/<name>-<suffix>`).
@@ -253,6 +263,12 @@ CREATE TABLE IF NOT EXISTS group_memberships (
     is_active BOOLEAN DEFAULT TRUE,
     notifications_muted BOOLEAN NOT NULL DEFAULT FALSE,
     email_notifications TEXT NOT NULL DEFAULT 'mentions' CHECK (email_notifications IN ('all', 'mentions', 'none')),
+    last_seen_at TIMESTAMPTZ,
+    hidden_sidebar_cards TEXT[] NOT NULL DEFAULT '{mitglieder,cloud,aufgaben,chats}',
+    widget_order TEXT[] NOT NULL DEFAULT '{}',
+    start_view TEXT,
+    show_chats_tab BOOLEAN NOT NULL DEFAULT FALSE,
+    main_widgets TEXT[] NOT NULL DEFAULT '{aktivitaet}',
     UNIQUE(group_id, user_id)
 );
 
@@ -903,6 +919,7 @@ CREATE TABLE IF NOT EXISTS generation_logs (
 -- Profiles indexes
 CREATE INDEX IF NOT EXISTS idx_profiles_email ON profiles(email);
 CREATE INDEX IF NOT EXISTS idx_profiles_keycloak_id ON profiles(keycloak_id);
+CREATE INDEX IF NOT EXISTS idx_profiles_sherpa_id ON profiles(sherpa_id) WHERE sherpa_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_profiles_username ON profiles(username);
 CREATE INDEX IF NOT EXISTS idx_profiles_locale ON profiles(locale);
 CREATE INDEX IF NOT EXISTS idx_profiles_beta_features ON profiles USING GIN (beta_features);
@@ -1294,7 +1311,8 @@ CREATE TABLE IF NOT EXISTS chat_thread_attachments (
     -- Extracted content
     extracted_text TEXT,          -- Full OCR text (for re-processing)
     summary TEXT,                 -- LLM summary (~200-400 tokens)
-    file_data TEXT,               -- Raw bytes (base64): tabular files (pandas reload), fillable PDFs (fill_pdf_form), photos ≤ 8 MB (bild_ansehen/edit_image on later turns)
+    file_data TEXT,               -- Raw bytes (base64): tabular files (pandas reload), PDFs ≤ 8 MB (PDF-Editor, fill_pdf_form), photos ≤ 8 MB (bild_ansehen/edit_image on later turns)
+    pdf_fillable BOOLEAN NOT NULL DEFAULT FALSE, -- PDFs: AcroForm found at upload (isFillablePdf); bytes alone no longer imply a form
     document_id UUID,             -- Qdrant doc id when a large prose doc was embedded — follow-up turns retrieve via RAG
     content_hash TEXT,            -- md5 of the trimmed extracted text (name+size for binaries) — one row per file per thread
 
@@ -1330,13 +1348,16 @@ CREATE TABLE IF NOT EXISTS user_memories (
     user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
     kind TEXT NOT NULL CHECK (kind IN ('anweisung', 'fakt')),
     text TEXT NOT NULL CHECK (char_length(text) BETWEEN 1 AND 400),
-    source TEXT NOT NULL CHECK (source IN ('chat', 'manual')),
+    source TEXT NOT NULL CHECK (source IN ('chat', 'manual', 'auto', 'import')),
     thread_id UUID REFERENCES chat_threads(id) ON DELETE SET NULL,
+    -- Projekt-Gedächtnis: NULL = gilt überall, sonst nur in Chats dieses Projekts.
+    group_id UUID REFERENCES groups(id) ON DELETE CASCADE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE INDEX IF NOT EXISTS idx_user_memories_user ON user_memories(user_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_user_memories_user_group ON user_memories(user_id, group_id);
 
 
 -- ============================================================================
@@ -1511,6 +1532,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_entity_reactions_item
 -- nur unter lebenden Zeilen gilt (zz_20260929b_trash_partial_unique.sql).
 ALTER TABLE collaborative_documents ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ NULL;
 ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ NULL;
+-- Temporärer Chat (zz_20261203c_chat_threads_is_temporary.sql).
+ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS is_temporary BOOLEAN NOT NULL DEFAULT false;
+CREATE INDEX IF NOT EXISTS idx_chat_threads_temporary ON chat_threads (created_at) WHERE is_temporary = true;
 ALTER TABLE documents ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ NULL;
 ALTER TABLE shared_media ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ NULL;
 ALTER TABLE subtitler_projects ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ NULL;
@@ -1723,6 +1747,16 @@ CREATE TABLE IF NOT EXISTS monitor_lagebilder (
 
 CREATE INDEX IF NOT EXISTS idx_monitor_lagebilder_locale_generated ON monitor_lagebilder(locale, generated_at DESC);
 
+-- Grünerator Wrapped: frozen stories per edition (services/wrapped/).
+CREATE TABLE IF NOT EXISTS wrapped_snapshots (
+    edition TEXT NOT NULL,
+    ref TEXT NOT NULL,
+    payload JSONB NOT NULL,
+    computed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    published_at TIMESTAMPTZ,
+    PRIMARY KEY (edition, ref)
+);
+
 CREATE TABLE IF NOT EXISTS antragsgruen_hosted_sites (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id UUID REFERENCES profiles(id) ON DELETE SET NULL,
@@ -1776,3 +1810,82 @@ CREATE INDEX IF NOT EXISTS user_sites_group ON user_sites (group_id) WHERE group
 INSERT INTO site_members (site_id, user_id, role)
 SELECT id, user_id, 'admin' FROM user_sites WHERE user_id IS NOT NULL
 ON CONFLICT DO NOTHING;
+
+-- PDF-Editor: sources per document (bytes live on disk under uploads/pdf-editor/<documentId>/)
+-- and anchored comment threads. Both hang off collaborative_documents (document_subtype = 'pdf'),
+-- so the Papierkorb trash state lives on the parent row; readers must join it.
+CREATE TABLE IF NOT EXISTS pdf_document_files (
+    document_id UUID PRIMARY KEY REFERENCES collaborative_documents(id) ON DELETE CASCADE,
+    sources JSONB NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS pdf_document_comments (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    document_id UUID NOT NULL REFERENCES collaborative_documents(id) ON DELETE CASCADE,
+    parent_id UUID NULL REFERENCES pdf_document_comments(id) ON DELETE CASCADE,
+    page_id UUID NOT NULL,
+    x REAL NOT NULL,
+    y REAL NOT NULL,
+    author_id UUID NULL REFERENCES profiles(id) ON DELETE SET NULL,
+    body TEXT NOT NULL CHECK (length(body) BETWEEN 1 AND 5000),
+    resolved BOOLEAN NOT NULL DEFAULT false,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_pdf_document_comments_doc
+    ON pdf_document_comments(document_id, created_at);
+
+-- zz_20261206_support_threads.sql
+-- Support: threads between a person and the instance admins, one per problem.
+-- Hard deleted with the profile (CASCADE), no Papierkorb. "Unbeantwortet" is an
+-- open thread whose last_sender_role = 'user'; read state per side, one shared
+-- state for all admins. A new message reopens a resolved thread.
+CREATE TABLE IF NOT EXISTS support_threads (
+    id                 UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id            UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    title              TEXT NOT NULL,
+    status             TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved')),
+    resolved_at        TIMESTAMPTZ NULL,
+    last_message_at    TIMESTAMPTZ NULL,
+    last_sender_role   TEXT NULL CHECK (last_sender_role IN ('user', 'admin')),
+    user_last_read_at  TIMESTAMPTZ NULL,
+    admin_last_read_at TIMESTAMPTZ NULL,
+    created_at         TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_support_threads_user
+    ON support_threads (user_id, last_message_at DESC);
+CREATE INDEX IF NOT EXISTS idx_support_threads_status
+    ON support_threads (status, last_message_at DESC);
+
+CREATE TABLE IF NOT EXISTS support_messages (
+    id           UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    thread_id    UUID NOT NULL REFERENCES support_threads(id) ON DELETE CASCADE,
+    sender_id    UUID NULL REFERENCES profiles(id) ON DELETE SET NULL,
+    sender_role  TEXT NOT NULL CHECK (sender_role IN ('user', 'admin')),
+    body         TEXT NOT NULL,
+    page_context JSONB NULL,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_support_messages_thread_created
+    ON support_messages (thread_id, created_at);
+
+-- The optional page screenshot of a user message (JPEG, client-capped at 2000px).
+CREATE TABLE IF NOT EXISTS support_attachments (
+    id          UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    message_id  UUID NOT NULL REFERENCES support_messages(id) ON DELETE CASCADE,
+    mime        TEXT NOT NULL,
+    data        BYTEA NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_support_attachments_message
+    ON support_attachments (message_id);
+
+-- zz_20261209e_created_via.sql (counter triggers stay in the migration)
+ALTER TABLE collaborative_documents ADD COLUMN IF NOT EXISTS created_via TEXT DEFAULT 'ui'
+    CHECK (created_via IN ('ui', 'chat', 'job', 'copy'));
+ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS created_via TEXT DEFAULT 'ui'
+    CHECK (created_via IN ('ui', 'chat', 'job', 'copy'));

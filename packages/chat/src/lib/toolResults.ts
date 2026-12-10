@@ -359,6 +359,15 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     accent: 'retrieval',
     summarize: () => 'Antragsgrün-Werkzeuge freigeschaltet',
   },
+  // mcpToolSearch.ts: schaltet zurückgestellte Werkzeuge eines grossen
+  // Konnektors frei — nur Statuszeile, keine Karte.
+  mcp_werkzeuge_suchen: {
+    label: 'Werkzeugsuche',
+    activeLabel: 'Suche passende Werkzeuge',
+    iconKey: 'search',
+    accent: 'external',
+    summarize: () => 'Weitere Werkzeuge freigeschaltet',
+  },
   // toolScope.ts: Lader der Parlamentsgruppe — nur Statuszeile, keine Karte.
   parlament_werkzeuge_laden: {
     label: 'Parlamentswerkzeuge',
@@ -394,6 +403,20 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     iconKey: 'chart',
     accent: 'retrieval',
     queryKeys: ['topic', 'bundesland'],
+  },
+  briefing_lesen: {
+    label: 'Briefing gelesen',
+    activeLabel: 'Lese das Briefing',
+    iconKey: 'globe',
+    accent: 'retrieval',
+    queryKeys: ['suche', 'thema', 'land', 'landesverband'],
+  },
+  social_posts_lesen: {
+    label: 'Posts gelesen',
+    activeLabel: 'Lese die Posts der Grünen',
+    iconKey: 'globe',
+    accent: 'retrieval',
+    queryKeys: ['konto', 'landesverband', 'plattform', 'von', 'bis'],
   },
   abgeordnetenwatch: {
     label: 'Abgeordnetenwatch',
@@ -475,17 +498,13 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     activeLabel: 'Merke mir',
     iconKey: 'message-circle',
     accent: 'personal',
-    queryKeys: ['text'],
-    // Reload path: the live turn already got this line from wrapTools.ts.
+    // No saved text in the step row: memory is never shown in the chat, the
+    // entries live in Einstellungen → Erinnerungen. Same wording as wrapTools.ts.
     summarize: (_args, result) => {
-      const text = getString(result, 'text');
-      if (!text) return getString(result, 'error');
-      if (getBoolean(result, 'gespeichert')) {
-        return `${getString(result, 'hinweis') != null ? 'Bereits gemerkt' : 'Gemerkt'}: ${text}`;
-      }
-      if (getBoolean(result, 'aktualisiert')) return `Aktualisiert: ${text}`;
-      if (getBoolean(result, 'vergessen')) return `Vergessen: ${text}`;
-      return null;
+      if (getBoolean(result, 'gespeichert')) return 'Gemerkt';
+      if (getBoolean(result, 'aktualisiert')) return 'Aktualisiert';
+      if (getBoolean(result, 'vergessen')) return 'Vergessen';
+      return getString(result, 'error');
     },
   },
   recall_memory: {

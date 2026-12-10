@@ -107,7 +107,16 @@ export function useNotificationSSE(onNotification?: OnNotificationCallback): voi
 
       try {
         const data = JSON.parse((event as MessageEvent<string>).data) as SSENotificationData;
-        if (data.type === 'daily_briefing') requestThreadListReload();
+        if (data.type === 'daily_briefing') {
+          requestThreadListReload();
+        }
+        // Friend threads stay out of the thread list; the sidebar section reads its own query.
+        if (data.type === 'friend_message' || data.type === 'friend_attention') {
+          void queryClient.invalidateQueries({ queryKey: ['friends'] });
+        }
+        if (data.type === 'support_reply' || data.type === 'support_message') {
+          void queryClient.invalidateQueries({ queryKey: ['support'] });
+        }
         onNotificationRef.current?.(data);
       } catch {
         // ignore parse errors

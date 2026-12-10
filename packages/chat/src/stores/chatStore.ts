@@ -133,6 +133,16 @@ interface AgentState {
    * cannot file an unrelated chat into the Projekt later.
    */
   pendingGroup: { id: string; teamShared: boolean; expiresAt: number } | null;
+  /**
+   * The draft becomes a „Temporärer Chat" when its first send creates the
+   * thread: not listed, no memory, deleted by the server 24 h after the last
+   * message. Read by the thread-list adapter's `initialize` (and, for a thread
+   * the server creates itself, by `buildRequestBody`). Session-only, never
+   * persisted; cleared by `resetChatContext` and by opening any real thread.
+   * Once the thread exists the server's `temporary` flag is the truth
+   * (`isThreadTemporary`), not this.
+   */
+  temporaryDraft: boolean;
   chatViewMode: 'overview' | 'thread';
   /**
    * The thread URL names a thread the runtime has not opened yet
@@ -207,6 +217,7 @@ interface AgentState {
   setPendingMessage: (message: string | null) => void;
   setPendingDraft: (draft: string | null) => void;
   setPendingGroup: (groupId: string | null, teamShared?: boolean, ttlMs?: number) => void;
+  setTemporaryDraft: (temporary: boolean) => void;
   setPendingAttachments: (attachments: MentionAttachment[]) => void;
   setPendingInitialAssistantMessage: (message: string | null) => void;
   setChatViewMode: (mode: 'overview' | 'thread') => void;
@@ -294,6 +305,7 @@ export const useAgentStore = create<AgentState>()(
       pendingMessage: null,
       pendingDraft: null,
       pendingGroup: null,
+      temporaryDraft: false,
       pendingAttachments: [],
       pendingInitialAssistantMessage: null,
       chatViewMode: 'overview' as const,
@@ -341,6 +353,7 @@ export const useAgentStore = create<AgentState>()(
       resetChatContext: () =>
         set({
           selectedAgentId: null,
+          temporaryDraft: false,
           activeSkillMention: null,
           activeRecipeId: null,
           pinnedConnector: null,
@@ -415,6 +428,8 @@ export const useAgentStore = create<AgentState>()(
         set({
           pendingGroup: groupId ? { id: groupId, teamShared, expiresAt: Date.now() + ttlMs } : null,
         }),
+
+      setTemporaryDraft: (temporary) => set({ temporaryDraft: temporary }),
 
       setPendingAttachments: (attachments) => set({ pendingAttachments: attachments }),
 
@@ -788,6 +803,9 @@ function switchThread(threadId: string | null, opts: { keepMentions: boolean }):
     currentThreadTitle: null,
     compactionState: { ...DEFAULT_COMPACTION_STATE },
     messageCount: 0,
+    // A temporary draft ends where a real thread opens (including its own
+    // mint — `initialize` has read the flag by then).
+    ...(threadId !== null ? { temporaryDraft: false } : {}),
     ...(opts.keepMentions
       ? {}
       : { activeSkillMention: null, activeRecipeId: null, pinnedConnector: null }),

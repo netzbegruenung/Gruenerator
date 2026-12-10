@@ -133,6 +133,38 @@ export const writeFile = () => Promise.resolve();
   };
 }
 
+/**
+ * The MCP sharepic widget (`src/mcp-widget/sharepicWidget.ts`) is built in a
+ * second pass (`MCP_WIDGET_BUILD=1`, see the `build` script) into the same
+ * `build/`, not as a second input of the app build: the `$initial` chunk groups
+ * below take every entry's static closure, so a second entry would land in
+ * `boot-app` — next to `src/index.tsx` — and loading it would boot the whole
+ * app inside the MCP host's sandbox.
+ *
+ * Its hashed file name is unknown to the API's `ui://` shell, so the pass writes
+ * `mcp/sharepic-widget.json` (`{ "entry": "/assets/js/…" }`), which nginx serves
+ * uncached with CORS for the MCP sandboxes (apps/web/Dockerfile).
+ */
+const isMcpWidgetBuild = process.env.MCP_WIDGET_BUILD === '1';
+const MCP_WIDGET_ENTRY = 'mcp-sharepic';
+function mcpWidgetManifestPlugin(): Plugin {
+  return {
+    name: 'mcp-widget-manifest',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      const entry = Object.values(bundle).find(
+        (file) => file.type === 'chunk' && file.isEntry && file.name === MCP_WIDGET_ENTRY
+      );
+      if (!entry) this.error(`entry "${MCP_WIDGET_ENTRY}" missing from the bundle`);
+      this.emitFile({
+        type: 'asset',
+        fileName: 'mcp/sharepic-widget.json',
+        source: JSON.stringify({ entry: `/${entry.fileName}` }),
+      });
+    },
+  };
+}
+
 export default defineConfig(({ command }) => ({
   // Always use an absolute base. The Tauri webview serves the bundle from the
   // `tauri://localhost/` origin, so absolute `/assets/...` URLs resolve
@@ -147,6 +179,7 @@ export default defineConfig(({ command }) => ({
     ...(!isTauri ? [tauriStubPlugin()] : []),
     preloadFontsPlugin(),
     nonBlockingEntryCssPlugin(),
+    ...(isMcpWidgetBuild ? [mcpWidgetManifestPlugin()] : []),
     precompressPlugin({ disabled: isNativeBuild || process.env.VITE_PRECOMPRESS === '0' }),
     react({ jsxRuntime: 'automatic' }),
     ...(command === 'build' ? [babel({ presets: [reactCompilerPreset()] })] : []),
@@ -206,6 +239,10 @@ export default defineConfig(({ command }) => ({
       '@gruenerator/contracts/slides': path.resolve(
         __dirname,
         '../../packages/contracts/src/slides/index.ts'
+      ),
+      '@gruenerator/contracts/pdf-editor-ydoc': path.resolve(
+        __dirname,
+        '../../packages/contracts/src/pdfEditorYdoc.ts'
       ),
       '@gruenerator/contracts': path.resolve(__dirname, '../../packages/contracts/src'),
       // @gruenerator/core is imported transitively from the @gruenerator/shared
@@ -342,9 +379,16 @@ export default defineConfig(({ command }) => ({
     // `pkg-canvas-editor` used to sit here; those chunk names no longer exist.)
     modulePreload: { polyfill: true },
     cssMinify: true,
-    emptyOutDir: true,
+    // The widget pass adds to the app build; it must neither wipe nor re-copy it.
+    emptyOutDir: !isMcpWidgetBuild,
+    copyPublicDir: !isMcpWidgetBuild,
     rolldownOptions: {
       treeshake: true,
+      ...(isMcpWidgetBuild && {
+        input: {
+          [MCP_WIDGET_ENTRY]: path.resolve(__dirname, 'src/mcp-widget/sharepicWidget.ts'),
+        },
+      }),
       output: {
         // Filenames are `<sanitized-name>-[hash]` — a HYPHEN before the hash and
         // NO dots in the name part. Reason: the system nginx security filter
@@ -403,8 +447,7 @@ export default defineConfig(({ command }) => ({
         // imports only) into a few files instead of ~270 tiny ones — every file
         // before first paint costs a request, a compression context and parse
         // overhead. Lazy-only modules are never tagged `$initial`, so nothing
-        // heavy moves into the boot path; `scripts/check-entry-closure.mjs`
-        // guards that. `boot-app` takes the entry module too: Rolldown then
+        // heavy moves into the boot path. `boot-app` takes the entry module too: Rolldown then
         // emits one chunk named after the entry (`index-*.js`) that keeps
         // `isEntry` in the manifest. Excluding src/index.tsx would add a fifth
         // boot file for the same bytes (measured, #5891).
@@ -420,33 +463,36 @@ export default defineConfig(({ command }) => ({
         // Validate any change with a browser smoke test (load the app + each
         // heavy route, force-import the lazy chunks, assert no console init
         // error). Rollback: `VITE_SINGLE_BUNDLE=1` ships one bundle.
-        ...(process.env.VITE_SINGLE_BUNDLE === '1'
-          ? { codeSplitting: false }
-          : {
-              advancedChunks: {
-                groups: [
-                  {
-                    name: 'vendor-react',
-                    // react-dom/server is excluded: it's a leaf only reached via a
-                    // dynamic import (canvas IllustrationPrimitive), so pinning it
-                    // here would ship it eagerly on every page.
-                    test: /[\\/]node_modules[\\/](react|react-dom(?![\\/](server|cjs[\\/]react-dom-server))|scheduler|use-sync-external-store|@tanstack[\\/](react-query|query-core))[\\/]/,
-                    priority: 100,
-                  },
-                  {
-                    name: 'boot-vendor',
-                    tags: ['$initial'],
-                    test: /[\\/]node_modules[\\/]/,
-                    priority: 50,
-                  },
-                  {
-                    name: 'boot-app',
-                    tags: ['$initial'],
-                    priority: 40,
-                  },
-                ],
-              },
-            }),
+        // The widget pass has no boot path to collapse: natural splitting only.
+        ...(isMcpWidgetBuild
+          ? {}
+          : process.env.VITE_SINGLE_BUNDLE === '1'
+            ? { codeSplitting: false }
+            : {
+                advancedChunks: {
+                  groups: [
+                    {
+                      name: 'vendor-react',
+                      // react-dom/server is excluded: it's a leaf only reached via a
+                      // dynamic import (canvas IllustrationPrimitive), so pinning it
+                      // here would ship it eagerly on every page.
+                      test: /[\\/]node_modules[\\/](react|react-dom(?![\\/](server|cjs[\\/]react-dom-server))|scheduler|use-sync-external-store|@tanstack[\\/](react-query|query-core))[\\/]/,
+                      priority: 100,
+                    },
+                    {
+                      name: 'boot-vendor',
+                      tags: ['$initial'],
+                      test: /[\\/]node_modules[\\/]/,
+                      priority: 50,
+                    },
+                    {
+                      name: 'boot-app',
+                      tags: ['$initial'],
+                      priority: 40,
+                    },
+                  ],
+                },
+              }),
       },
     },
   },

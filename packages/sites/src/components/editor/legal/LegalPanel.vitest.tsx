@@ -114,7 +114,9 @@ describe('LegalPanel', () => {
   it('shows the German hint for de-DE and the Austrian one for de-AT', () => {
     setup();
     expect(
-      screen.getByText('Pflichtangaben nach § 5 DDG. Sie stehen im Impressum deiner Website.')
+      screen.getByText(
+        'Pflichtangaben nach § 5 DDG. Sie stehen im Impressum deiner Website. Ob sie für deine Lage vollständig sind, können wir nicht prüfen.'
+      )
     ).toBeInTheDocument();
   });
 
@@ -123,7 +125,7 @@ describe('LegalPanel', () => {
     setup();
     expect(
       screen.getByText(
-        'Pflichtangaben nach § 5 ECG und § 25 MedienG. Sie stehen im Impressum deiner Website.'
+        'Pflichtangaben nach § 5 ECG und § 25 MedienG. Sie stehen im Impressum deiner Website. Ob sie für deine Lage vollständig sind, können wir nicht prüfen.'
       )
     ).toBeInTheDocument();
     expect(screen.queryByText(/DDG/)).toBeNull();
@@ -146,11 +148,11 @@ describe('LegalPanel', () => {
     setup();
     type('Name', 'Anna');
     await act(() => vi.advanceTimersByTimeAsync(800));
-    expect(screen.getByRole('alert')).toHaveTextContent('Speichern fehlgeschlagen');
+    expect(screen.getByText('Speichern fehlgeschlagen')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(hoisted.updateSite).toHaveBeenCalledTimes(2);
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('Speichern fehlgeschlagen')).toBeNull();
     expect(screen.queryByText('Gespeichert')).toBeNull();
   });
 
@@ -193,20 +195,20 @@ describe('LegalPanel', () => {
 
     setup();
     expect(screen.getByLabelText('Name')).toHaveValue('Anna');
-    expect(screen.getByRole('alert')).toHaveTextContent('Speichern fehlgeschlagen');
+    expect(screen.getByText('Speichern fehlgeschlagen')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(hoisted.updateSite).toHaveBeenLastCalledWith({
       id: 's-fail',
       data: { legal: { name: 'Anna' } },
     });
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('Speichern fehlgeschlagen')).toBeNull();
   });
 
   it('does not carry a failed save over to another site', async () => {
     hoisted.site.current = { id: 's-other', legal: null };
     setup();
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('Speichern fehlgeschlagen')).toBeNull();
     expect(screen.getByLabelText('Name')).toHaveValue('');
   });
 });

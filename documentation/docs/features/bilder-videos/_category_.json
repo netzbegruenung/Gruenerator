@@ -1,0 +1,11 @@
+{
+  "label": "Bilder & Videos",
+  "position": 3,
+  "collapsible": false,
+  "description": "Alle Sharepic-Formen und die Reden der Parteitage als fertige Reels.",
+  "link": {
+    "type": "generated-index",
+    "slug": "/features/bilder-videos",
+    "description": "Alle Sharepic-Formen und die Reden der Parteitage als fertige Reels."
+  }
+}

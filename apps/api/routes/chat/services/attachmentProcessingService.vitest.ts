@@ -27,6 +27,7 @@ vi.mock('../../../services/pdfForm/pdfFormService.js', () => ({
 
 const { processAttachments, materialSectionHeading, pasteOpening, PASTED_TEXT_HEADING } =
   await import('./attachmentProcessingService.js');
+const { hasReachableForm } = await import('./pdfFormAvailability.js');
 
 const pdf = (over: { name?: string; data?: string; isImage?: boolean } = {}) => ({
   name: over.name ?? 'Antrag.pdf',
@@ -82,15 +83,17 @@ describe('processAttachments — pdfFormCandidates', () => {
 
     expect(pdfFormCandidates).toEqual([{ name: 'Antrag.pdf', data: 'cGRm' }]);
     expect(processedMeta[0].fileData).toBe('cGRm');
+    expect(processedMeta[0].pdfFillable).toBe(true);
   });
 
-  it('lässt ein Nicht-Formular-PDF draussen — kein Kandidat, keine Bytes', async () => {
+  it('behält die Bytes eines Nicht-Formular-PDFs, ohne es zum Formular zu machen', async () => {
     mockReadFormFields.mockResolvedValue([]);
 
     const { pdfFormCandidates, processedMeta } = await processAttachments([pdf()], 'req-1');
 
     expect(pdfFormCandidates).toEqual([]);
-    expect(processedMeta[0].fileData).toBeUndefined();
+    expect(processedMeta[0].fileData).toBe('cGRm');
+    expect(processedMeta[0].pdfFillable).toBeUndefined();
   });
 
   it('behält ein übergrosses Formular als Kandidaten, ohne es zu persistieren', async () => {
@@ -102,6 +105,26 @@ describe('processAttachments — pdfFormCandidates', () => {
 
     expect(pdfFormCandidates).toHaveLength(1);
     expect(processedMeta[0].fileData).toBeUndefined();
+    // No bytes -> not "fillable" on later turns (the form tools could not read it).
+    expect(processedMeta[0].pdfFillable).toBeUndefined();
+    expect(
+      hasReachableForm({
+        threadAttachments: [
+          {
+            id: 'a1',
+            name: 'Antrag.pdf',
+            mimeType: 'application/pdf',
+            isImage: false,
+            extractedText: null,
+            documentId: null,
+            summary: null,
+            hasFileData: false,
+            pdfFillable: processedMeta[0].pdfFillable === true,
+            createdAt: new Date(0),
+          },
+        ],
+      })
+    ).toBe(false);
   });
 
   it('paart das Urteil pro Objekt, nicht pro Name — Kollision erbt nichts', async () => {

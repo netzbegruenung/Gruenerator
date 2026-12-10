@@ -189,7 +189,7 @@ export function DocumentChatPicker({ visible, onConfirm, onDismiss }: DocumentCh
         <div className="border-t border-border p-2">
           <button
             onClick={handleConfirm}
-            className="w-full rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90"
+            className="w-full rounded-lg bg-primary-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-600/90"
           >
             Chat starten ({selectedIds.size} Dokument{selectedIds.size !== 1 ? 'e' : ''})
           </button>

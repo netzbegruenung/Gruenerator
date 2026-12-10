@@ -48,9 +48,10 @@ import { VERANSTALTUNG_CONFIG, calculateVeranstaltungLayout } from '../utils/ver
 
 import { chatTab, createCommonSectionEntries, toolsTab, uploadsTab } from './commonSections';
 import { createBalkenActions } from './factory/balkenActions';
+import { carryPhotoAlt, PHOTO_ALT_KEY } from './photoAlt';
 
-import type { SharepicAiCapabilities } from './aiCapabilities';
 import type { BalkenInstance, BalkenMode } from '../utils/balkenUtils';
+import type { SharepicAiCapabilities } from './aiCapabilities';
 import type { CanvasAiSnapshot, StickerRef } from '@gruenerator/contracts';
 
 // ============================================================================
@@ -66,6 +67,8 @@ export interface VeranstaltungFullState {
   locationName: string;
   address: string;
   currentImageSrc: string;
+  /** Alt text of the photo (`photoAlt.ts`); blank = decoration. */
+  currentImageAlt?: string;
   backgroundImageFile?: File | Blob | null;
   imageOffset: { x: number; y: number };
   imageScale: number;
@@ -521,6 +524,7 @@ export const veranstaltungFullConfig: FullCanvasConfig<
       width: VERANSTALTUNG_CONFIG.canvas.width,
       height: VERANSTALTUNG_CONFIG.photo.height,
       srcKey: 'currentImageSrc',
+      altKey: PHOTO_ALT_KEY,
       offsetKey: 'imageOffset',
       scaleKey: 'imageScale',
       draggable: false,
@@ -632,6 +636,7 @@ export const veranstaltungFullConfig: FullCanvasConfig<
       locationName: (props.locationName as string | undefined) ?? '',
       address: (props.address as string | undefined) ?? '',
       currentImageSrc: (props.currentImageSrc as string) || (props.imageSrc as string) || '',
+      ...carryPhotoAlt(props),
       backgroundImageFile: (props.backgroundImageFile as File | Blob | null | undefined) ?? null,
       imageOffset: (props.imageOffset as { x: number; y: number } | undefined) ?? { x: 0, y: 0 },
       imageScale: (props.imageScale as number | undefined) ?? 1,

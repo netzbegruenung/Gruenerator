@@ -74,9 +74,9 @@ const AGENDA_ITEM = z.object({
       'true, wenn unter diesem Punkt Anträge eingereicht werden (z. B. „Anträge", „Satzung")'
     ),
 });
-const AGENDA = z.array(AGENDA_ITEM).min(1).max(40);
+export const AGENDA = z.array(AGENDA_ITEM).min(1).max(40);
 
-function toAgenda(items: z.infer<typeof AGENDA>) {
+export function toAgenda(items: z.infer<typeof AGENDA>) {
   // Ohne jeden Code nummeriert der Grünerator selbst: so steht auf der Seite, was
   // die Person sagt („TOP 3"), und ein Antrag findet seinen Punkt über den Code.
   const numbered = items.every((i) => !i.code?.trim());
@@ -88,7 +88,7 @@ function toAgenda(items: z.infer<typeof AGENDA>) {
   }));
 }
 
-const agendaLine = (items: ReturnType<typeof toAgenda>) =>
+export const agendaLine = (items: ReturnType<typeof toAgenda>) =>
   items
     .map((i) => `${i.code ? `${i.code} ` : ''}${i.title}${i.motions ? ' (Anträge)' : ''}`)
     .join(' · ');
@@ -247,7 +247,7 @@ export function pickSite(
 export const ANTRAGSGRUEN_MOTION_TOOL = 'antragsgruen_antrag_stellen';
 
 /** Antrags- und Begründungstext zusammen; darüber wird es kein Antrag mehr, sondern ein Programm. */
-const MAX_MOTION_CHARS = 30_000;
+export const MAX_MOTION_CHARS = 30_000;
 
 export interface MotionToolDeps {
   sitesOf: (userId: string) => Promise<HostedSite[]>;

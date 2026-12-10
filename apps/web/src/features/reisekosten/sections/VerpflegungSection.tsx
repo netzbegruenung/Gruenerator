@@ -67,58 +67,61 @@ export function VerpflegungSection({
             Gestellte Mahlzeiten antippen, um sie abzuziehen
             <HelpTip thema="abzuege" />
           </div>
-          <table className="w-full text-sm">
-            <caption className="sr-only">Verpflegungsmehraufwand pro Tag</caption>
-            <thead>
-              <tr className="text-left text-xs text-grey-600 dark:text-grey-400">
-                <th scope="col" className="py-xs pr-sm font-medium">
-                  Tag
-                </th>
-                <th scope="col" className="px-sm py-xs font-medium">
-                  Gestellte Mahlzeiten
-                </th>
-                <th scope="col" className="py-xs pl-sm text-right font-medium">
-                  Betrag
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {tage.map((t) => {
-                const abz = state.verpflegungAbzuege.find((a) => a.datum === t.datum);
-                return (
-                  <tr key={t.datum} className="border-t border-grey-100 dark:border-grey-800">
-                    <th scope="row" className="py-sm pr-sm text-left font-normal">
-                      <span className="block font-medium">{formatTag(t.datum)}</span>
-                      <span className="text-xs text-grey-600 dark:text-grey-400">
-                        {TYP_LABEL[t.typ]} · {eur(t.basis)}
-                      </span>
-                    </th>
-                    <td className="px-sm py-sm">
-                      <div className="flex flex-wrap gap-xs">
-                        {MAHLZEITEN.map((m) => (
-                          <MealChip
-                            key={m.key}
-                            emoji={m.emoji}
-                            label={m.label}
-                            active={abz?.[m.key] ?? false}
-                            onClick={() => toggle(t.datum, m.key)}
-                          />
-                        ))}
-                      </div>
-                    </td>
-                    <td className="py-sm pl-sm text-right tabular-nums">
-                      {eur(t.summe)}
-                      {t.abzug > 0 && (
-                        <span className="block text-xs text-grey-600 dark:text-grey-400">
-                          −{eur(t.abzug)}
+          {/* Datentabelle: darf bei 320 px in sich rollen (WCAG 1.4.10 nimmt Tabellen aus). */}
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <caption className="sr-only">Verpflegungsmehraufwand pro Tag</caption>
+              <thead>
+                <tr className="text-left text-xs text-grey-600 dark:text-grey-400">
+                  <th scope="col" className="py-xs pr-sm font-medium">
+                    Tag
+                  </th>
+                  <th scope="col" className="px-sm py-xs font-medium">
+                    Gestellte Mahlzeiten
+                  </th>
+                  <th scope="col" className="py-xs pl-sm text-right font-medium">
+                    Betrag
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {tage.map((t) => {
+                  const abz = state.verpflegungAbzuege.find((a) => a.datum === t.datum);
+                  return (
+                    <tr key={t.datum} className="border-t border-grey-100 dark:border-grey-800">
+                      <th scope="row" className="py-sm pr-sm text-left font-normal">
+                        <span className="block font-medium">{formatTag(t.datum)}</span>
+                        <span className="text-xs text-grey-600 dark:text-grey-400">
+                          {TYP_LABEL[t.typ]} · {eur(t.basis)}
                         </span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                      </th>
+                      <td className="px-sm py-sm">
+                        <div className="flex flex-wrap gap-xs">
+                          {MAHLZEITEN.map((m) => (
+                            <MealChip
+                              key={m.key}
+                              emoji={m.emoji}
+                              label={m.label}
+                              active={abz?.[m.key] ?? false}
+                              onClick={() => toggle(t.datum, m.key)}
+                            />
+                          ))}
+                        </div>
+                      </td>
+                      <td className="py-sm pl-sm text-right tabular-nums">
+                        {eur(t.summe)}
+                        {t.abzug > 0 && (
+                          <span className="block text-xs text-grey-600 dark:text-grey-400">
+                            −{eur(t.abzug)}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </>
       )}
     </FormSection>

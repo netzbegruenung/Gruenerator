@@ -12,7 +12,10 @@ import {
 } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { Download, Share2, Trash2 } from 'lucide-react';
-import React, { memo, useCallback, useId, useState, lazy, Suspense } from 'react';
+
+import type React from 'react';
+
+import { memo, useCallback, useId, useState, lazy, Suspense } from 'react';
 import { PiStar, PiStarFill } from 'react-icons/pi';
 import { useNavigate } from 'react-router-dom';
 
@@ -262,7 +265,7 @@ const FavouriteMenuItem = memo(({ id }: { id: string }) => {
   const toggleFavourite = useSidebarFavouritesStore((s) => s.toggleFavourite);
   return (
     <DropdownMenuItem onClick={() => toggleFavourite(id)}>
-      {starred ? <PiStarFill className="text-primary-600" /> : <PiStar />}
+      {starred ? <PiStarFill className="text-primary-600 dark:text-primary-400" /> : <PiStar />}
       {starred ? 'Aus Favoriten entfernen' : 'Zu Favoriten'}
     </DropdownMenuItem>
   );
@@ -300,6 +303,7 @@ const ImageOwnerCard = memo(
     }, [item.id, item.title]);
 
     const actionBtn =
+      // contrast-ok: lightbox action bar, bg-grey-900/80 over bg-black/90, white/90 is above 12:1
       'inline-flex items-center gap-1.5 text-sm text-white/90 hover:text-white px-sm py-xs rounded-full hover:bg-white/10 transition-colors';
 
     return (

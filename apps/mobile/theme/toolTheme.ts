@@ -60,6 +60,11 @@ const TOOL_THEME: Record<string, ToolThemePair> = {
     light: { tile: '#E6F0D6', icon: '#3E5A1E', title: '#31471A', desc: '#5B703E' },
     dark: { tile: '#202B14', icon: '#A6C57C', title: '#C4DAA2', desc: '#8DA66E' },
   },
+  // The Studio's brand green, as on web (`canvas`, Studio design 11/2026).
+  studio: {
+    light: { tile: '#E1EFE5', icon: '#24412B', title: '#24412B', desc: '#335A3C' },
+    dark: { tile: '#14271D', icon: '#8FC9A9', title: '#B5DEC6', desc: '#7CA890' },
+  },
   vorlagen: {
     light: { tile: '#DDEEEC', icon: '#1E4F49', title: '#193F3A', desc: '#456B66' },
     dark: { tile: '#142B28', icon: '#7CC5BC', title: '#A2DAD2', desc: '#6EA69E' },
@@ -79,6 +84,11 @@ const TOOL_THEME: Record<string, ToolThemePair> = {
     dark: { tile: '#2C121A', icon: '#EE6090', title: '#F2A6C0', desc: '#BA7892' },
   },
   reel: {
+    light: { tile: '#F5DEE6', icon: '#8A3E5C', title: '#6E2E48', desc: '#85576A' },
+    dark: { tile: '#2B1620', icon: '#CB8AA6', title: '#E4B0C6', desc: '#AB7E94' },
+  },
+  // Speeches are reels too: the same hue.
+  parteitage: {
     light: { tile: '#F5DEE6', icon: '#8A3E5C', title: '#6E2E48', desc: '#85576A' },
     dark: { tile: '#2B1620', icon: '#CB8AA6', title: '#E4B0C6', desc: '#AB7E94' },
   },

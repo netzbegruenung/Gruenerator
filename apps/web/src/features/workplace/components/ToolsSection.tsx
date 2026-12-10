@@ -53,7 +53,7 @@ const CARD_BASE =
 
 // Rounded-square brand chip holding the tool icon (used by dropdown rows + favorites).
 const CHIP_BASE =
-  'flex flex-none items-center justify-center rounded-xl text-secondary-600 transition-colors duration-150 ' +
+  'flex flex-none items-center justify-center rounded-xl text-secondary-600 dark:text-secondary-400 transition-colors duration-150 ' +
   'group-hover:bg-secondary-50 dark:text-secondary-400 dark:group-hover:bg-secondary-900/30';
 
 // Tile colours (and each tool's matching page gradient) live in the shared
@@ -91,7 +91,7 @@ function OfficeTileInner({
   return (
     <>
       <span
-        className={`flex text-[24px] sm:text-[28px] lg:text-[30px] ${theme?.icon ?? 'text-secondary-600'}`}
+        className={`flex text-[24px] sm:text-[28px] lg:text-[30px] ${theme?.icon ?? 'text-secondary-600 dark:text-secondary-400'}`}
       >
         <Icon />
       </span>
@@ -170,7 +170,9 @@ function OfficePillInner({
   const theme = getToolTheme(styleKey);
   return (
     <>
-      <span className={`flex text-[17px] ${theme?.icon ?? 'text-secondary-600'}`}>
+      <span
+        className={`flex text-[17px] ${theme?.icon ?? 'text-secondary-600 dark:text-secondary-400'}`}
+      >
         <Icon />
       </span>
       <span className={theme?.title ?? 'text-foreground-heading'}>{title}</span>
@@ -190,20 +192,23 @@ export function OfficeActionPill({
   icon: Icon,
   title,
   active,
+  disabled,
   onClick,
 }: {
   styleKey: string;
   icon: IconType;
   title: string;
   active?: boolean;
+  disabled?: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       aria-pressed={active}
+      disabled={disabled}
       onClick={onClick}
-      className={`${OFFICE_PILL_BASE} ${getToolTheme(styleKey)?.tile ?? 'bg-grey-50 dark:bg-grey-800/40'} ${active ? 'ring-2 ring-inset ring-foreground dark:ring-white' : ''}`}
+      className={`${OFFICE_PILL_BASE} ${getToolTheme(styleKey)?.tile ?? 'bg-grey-50 dark:bg-grey-800/40'} ${active ? 'ring-2 ring-inset ring-foreground dark:ring-white' : ''} disabled:cursor-default disabled:opacity-60`}
     >
       <OfficePillInner styleKey={styleKey} Icon={Icon} title={title} />
     </button>

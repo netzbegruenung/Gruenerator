@@ -37,7 +37,11 @@ import type * as ContractsModule from '@gruenerator/contracts';
  * set manually and pass responseType:'blob' to axios for matches. Without
  * this, axios would try to JSON-parse the binary body and corrupt it.
  */
-const BINARY_RESPONSE_PATHS = new Set<string>(['/api/exports/docx', '/api/exports/pdf']);
+const BINARY_RESPONSE_PATHS = new Set<string>([
+  '/api/exports/docx',
+  '/api/exports/pdf',
+  '/api/privacy/export',
+]);
 
 /**
  * Strip the leading `/api` from a contract path so it's relative to the
@@ -271,11 +275,15 @@ const NAMESPACES = {
   chatThreadSharing: { contract: 'chatThreadSharingContract', opts: 'plain' },
   notifications: { contract: 'notificationsContract', opts: 'plain' },
   memory: { contract: 'memoryContract', opts: 'plain' },
+  privacy: { contract: 'privacyContract', opts: 'plain' },
   email: { contract: 'emailContract', opts: 'plain' },
   feedback: { contract: 'feedbackContract', opts: 'plain' },
   newsletter: { contract: 'newsletterContract', opts: 'plain' },
   contentReports: { contract: 'contentReportContract', opts: 'plain' },
   adminReports: { contract: 'adminReportsContract', opts: 'plain' },
+  adminRenderBenchmark: { contract: 'adminRenderBenchmarkContract', opts: 'plain' },
+  support: { contract: 'supportContract', opts: 'plain' },
+  adminSupport: { contract: 'adminSupportContract', opts: 'plain' },
   adminContentSync: { contract: 'adminContentSyncContract', opts: 'plain' },
   translation: { contract: 'translationContract', opts: 'plain' },
   modelPreferences: { contract: 'modelPreferencesContract', opts: 'plain' },
@@ -319,6 +327,7 @@ const NAMESPACES = {
   canvas: { contract: 'canvasContract', opts: 'validated' },
   videoProjects: { contract: 'videoProjectsContract', opts: 'validated' },
   monitor: { contract: 'monitorContract', opts: 'plain' },
+  wrapped: { contract: 'wrappedContract', opts: 'plain' },
   sites: { contract: 'sitesContract', opts: 'plain' },
   texte: { contract: 'texteContract', opts: 'plain' },
   subtitler: { contract: 'subtitlerContract', opts: 'validated' },
@@ -328,10 +337,13 @@ const NAMESPACES = {
   prompts: { contract: 'promptsContract', opts: 'plain' },
   explainables: { contract: 'explainablesContract', opts: 'plain' },
   publicExplainables: { contract: 'publicExplainablesContract', opts: 'plain' },
+  pdfEditor: { contract: 'pdfEditorContract', opts: 'plain' },
   podcasts: { contract: 'podcastsContract', opts: 'plain' },
   videoAi: { contract: 'videoAiContract', opts: 'plain' },
   mediaImport: { contract: 'mediaImportContract', opts: 'plain' },
   briefing: { contract: 'briefingContract', opts: 'plain' },
+  startSuggestions: { contract: 'startSuggestionsContract', opts: 'plain' },
+  friends: { contract: 'friendsContract', opts: 'plain' },
 } as const satisfies Record<
   string,
   { contract: keyof ContractModule; opts: 'plain' | 'validated' }

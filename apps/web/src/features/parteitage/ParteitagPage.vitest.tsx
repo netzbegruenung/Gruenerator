@@ -1,8 +1,8 @@
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { Route, Routes } from 'react-router-dom';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { Route, Routes, useLocation } from 'react-router-dom';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../test/msw-server';
 import { axe, renderWithProviders } from '../../test-utils';
@@ -35,6 +35,9 @@ function speech(id: string, firstName: string, listPlace: number, extra = {}) {
     area: 'kreisfreie_stadt',
     contested: false,
     elected: true,
+    electedPlace: null,
+    posterSmallUrl: null,
+    previewUrl: null,
     resultPercent: 91.2,
     deliveredBy: null,
     topic: 'Klima',
@@ -72,13 +75,21 @@ const detail = {
   speeches: [speech('s1', 'Anna', 1), speech('s2', 'Ben', 2, { resultPercent: null })],
 };
 
-function renderPage() {
+function LocationProbe() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="location">{pathname + search}</output>;
+}
+
+function renderPage(route = '/parteitage/essen-2026') {
   return renderWithProviders(
-    <Routes>
-      <Route path="/parteitage/:slug" element={<ParteitagPage />} />
-      <Route path="/parteitage" element={<p>Parteitage-Liste</p>} />
-    </Routes>,
-    { route: '/parteitage/essen-2026' }
+    <>
+      <Routes>
+        <Route path="/parteitage/:slug" element={<ParteitagPage />} />
+        <Route path="/parteitage" element={<p>Parteitage-Liste</p>} />
+      </Routes>
+      <LocationProbe />
+    </>,
+    { route }
   );
 }
 
@@ -123,8 +134,9 @@ describe('ParteitagPage', () => {
     const { user } = renderPage();
     await user.type(await screen.findByLabelText('Passwort'), 'falsch');
     await user.click(screen.getByRole('button', { name: 'Entsperren' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Das Passwort stimmt nicht.');
-    expect(screen.getByLabelText('Passwort')).toBeInTheDocument();
+    const field = screen.getByLabelText('Passwort');
+    await waitFor(() => expect(field).toHaveAttribute('aria-invalid', 'true'));
+    expect(field).toHaveAccessibleDescription('Das Passwort stimmt nicht.');
   });
 
   it('cancel on the unlock dialog goes to the list', async () => {
@@ -141,7 +153,7 @@ describe('ParteitagPage', () => {
     await user.click(screen.getByRole('button', { name: 'Entsperren' }));
     expect(await screen.findByText(/Anna Muster/)).toBeInTheDocument();
     expect(screen.getByText(/Ben Muster/)).toBeInTheDocument();
-    expect(screen.getByText(/91,2 %/)).toBeInTheDocument();
+    expect(screen.queryByText(/91,2 %/)).not.toBeInTheDocument();
   });
 
   describe('unlocked', () => {
@@ -155,25 +167,92 @@ describe('ParteitagPage', () => {
       return renderPage();
     }
 
-    it('detail links', async () => {
+    it('detail offers both edit paths in one menu and a download', async () => {
       const { user } = open();
       await user.click(await screen.findByRole('button', { name: /Anna Muster/ }));
       const dialog = await screen.findByRole('dialog');
-      expect(within(dialog).getByRole('link', { name: 'In Editor laden' })).toHaveAttribute(
-        'href',
-        '/studio/videoeditor?parteitagRede=s1'
-      );
-      expect(within(dialog).getByRole('link', { name: 'Nur untertiteln' })).toHaveAttribute(
-        'href',
-        '/studio/video?parteitagRede=s1'
-      );
       expect(within(dialog).getByRole('link', { name: 'Herunterladen' })).toHaveAttribute(
         'href',
         '/api/parteitage/media/s1.mp4?download=1'
       );
+      expect(within(dialog).queryByRole('button', { name: /Nächste|Vorherige/ })).toBeNull();
+      await user.click(within(dialog).getByRole('button', { name: 'Bearbeiten' }));
+      expect(await screen.findByRole('menuitem', { name: 'Im Editor schneiden' })).toHaveAttribute(
+        'href',
+        '/studio/videoeditor?parteitagRede=s1'
+      );
+      expect(screen.getByRole('menuitem', { name: 'Nur untertiteln' })).toHaveAttribute(
+        'href',
+        '/studio/video?parteitagRede=s1'
+      );
+    });
+
+    it('falls back to the plain transcript without word timestamps', async () => {
+      const { user } = open();
+      await user.click(await screen.findByRole('button', { name: /Anna Muster/ }));
+      const dialog = await screen.findByRole('dialog');
       await waitFor(() =>
         expect(within(dialog).getByText('Liebe Freund*innen')).toBeInTheDocument()
       );
+    });
+
+    it('transcript follows the words: paragraphs, seeking and search', async () => {
+      const play = vi
+        .spyOn(HTMLMediaElement.prototype, 'play')
+        .mockImplementation(() => Promise.resolve());
+      const w = (word: string, start: number) => ({ word, start, end: start + 0.4 });
+      server.use(
+        http.get(`${BASE}/essen-2026`, () => HttpResponse.json(detail)),
+        http.get(`${BASE}/reden/s1`, () =>
+          HttpResponse.json({
+            ...detail.speeches[0],
+            transcript: 'egal',
+            words: [w('Liebe', 0), w('Freunde.', 0.5), w('Wir', 5), w('kämpfen.', 5.5)],
+          })
+        )
+      );
+      const { user } = renderPage();
+      await user.click(await screen.findByRole('button', { name: /Anna Muster/ }));
+      const dialog = await screen.findByRole('dialog');
+      const jump = await within(dialog).findByRole('button', { name: 'Ab 0:05 abspielen' });
+      await user.click(jump);
+      expect(dialog.querySelector('video')!.currentTime).toBe(5);
+      expect(play).toHaveBeenCalled();
+      await user.type(within(dialog).getByLabelText('Im Transkript suchen'), 'kämpf');
+      expect(within(dialog).getByText('1 Satz gefunden')).toBeInTheDocument();
+      expect(dialog.querySelector('mark')).toHaveTextContent('kämpf');
+      play.mockRestore();
+    });
+
+    it('opens the editor where the video stands', async () => {
+      const play = vi
+        .spyOn(HTMLMediaElement.prototype, 'play')
+        .mockImplementation(() => Promise.resolve());
+      const w = (word: string, start: number) => ({ word, start, end: start + 0.4 });
+      server.use(
+        http.get(`${BASE}/essen-2026`, () => HttpResponse.json(detail)),
+        http.get(`${BASE}/reden/s1`, () =>
+          HttpResponse.json({
+            ...detail.speeches[0],
+            transcript: 'egal',
+            words: [w('Liebe', 0), w('Freunde.', 0.5), w('Wir', 5), w('kämpfen.', 5.5)],
+          })
+        )
+      );
+      const { user } = renderPage();
+      await user.click(await screen.findByRole('button', { name: /Anna Muster/ }));
+      const dialog = await screen.findByRole('dialog');
+      await user.click(await within(dialog).findByRole('button', { name: 'Ab 0:05 abspielen' }));
+      await user.click(within(dialog).getByRole('button', { name: 'Bearbeiten' }));
+      expect(await screen.findByRole('menuitem', { name: 'Im Editor schneiden' })).toHaveAttribute(
+        'href',
+        '/studio/videoeditor?parteitagRede=s1&ab=5'
+      );
+      expect(screen.getByRole('menuitem', { name: 'Nur untertiteln' })).toHaveAttribute(
+        'href',
+        '/studio/video?parteitagRede=s1'
+      );
+      play.mockRestore();
     });
 
     it('hero shows the date range, the report and source links', async () => {
@@ -219,31 +298,120 @@ describe('ParteitagPage', () => {
       expect(screen.getByText('1 Rede')).toBeInTheDocument();
     });
 
-    it('cards carry both actions and show a result only for the elected', async () => {
+    it('tiles show the place someone was elected to, never results or contests', async () => {
       server.use(
         http.get(`${BASE}/essen-2026`, () =>
           HttpResponse.json({
             ...detail,
             speeches: [
               speech('s1', 'Anna', 1),
-              speech('s2', 'Ben', 2, { elected: false, contested: true, resultPercent: 40 }),
+              speech('s2', 'Ben', 2, {
+                elected: false,
+                electedPlace: 6,
+                contested: true,
+                resultPercent: 40,
+              }),
+              speech('s3', 'Cem', 2, { elected: false, contested: true, resultPercent: 30 }),
             ],
           })
         )
       );
       renderPage();
+      expect(await screen.findByRole('button', { name: /Platz\s*6.*Ben Muster/ })).toBeVisible();
+      expect(screen.getByRole('button', { name: /^Cem Muster/ })).toBeVisible();
+      expect(screen.getByText('Plätze 1 bis 6, 3 Reden')).toBeInTheDocument();
+      expect(screen.queryByText('Kampfkandidatur')).not.toBeInTheDocument();
+      expect(screen.queryByText(/%/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /In Editor laden/ })).not.toBeInTheDocument();
+    });
+
+    it('opening a speech puts its slug in the url and closing removes it', async () => {
+      const { user } = open();
+      await user.click(await screen.findByRole('button', { name: /Anna Muster/ }));
+      await screen.findByRole('dialog');
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/parteitage/essen-2026?rede=rede-s1'
+      );
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/parteitage\/essen-2026$/);
+    });
+
+    it('a shared link opens the speech and closing stays on the page', async () => {
+      server.use(http.get(`${BASE}/essen-2026`, () => HttpResponse.json(detail)));
+      const { user } = renderPage('/parteitage/essen-2026?rede=rede-s2');
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByRole('heading', { name: 'Ben Muster' })).toBeInTheDocument();
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/parteitage\/essen-2026$/);
+    });
+
+    it('an unknown rede param is dropped', async () => {
+      server.use(http.get(`${BASE}/essen-2026`, () => HttpResponse.json(detail)));
+      renderPage('/parteitage/essen-2026?rede=gibt-es-nicht');
       await screen.findByText(/Anna Muster/);
-      expect(screen.getByRole('link', { name: 'In Editor laden: Anna Muster' })).toHaveAttribute(
-        'href',
-        '/studio/videoeditor?parteitagRede=s1'
+      await waitFor(() =>
+        expect(screen.getByTestId('location')).toHaveTextContent(/^\/parteitage\/essen-2026$/)
       );
-      expect(screen.getByRole('link', { name: 'Nur untertiteln: Ben Muster' })).toHaveAttribute(
-        'href',
-        '/studio/video?parteitagRede=s2'
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('day buttons jump instead of filtering', async () => {
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      server.use(
+        http.get(`${BASE}/essen-2026`, () =>
+          HttpResponse.json({
+            ...detail,
+            speeches: [
+              speech('s1', 'Anna', 1),
+              speech('s2', 'Ben', 2, { day: '2026-11-15', dayLabel: 'Sonntag' }),
+            ],
+          })
+        )
       );
-      expect(screen.getAllByText(/Gewählt mit/)).toHaveLength(1);
-      expect(screen.getByText('Kampfkandidatur')).toBeInTheDocument();
-      expect(screen.queryByText(/40 %/)).not.toBeInTheDocument();
+      const { user } = renderPage();
+      await screen.findByText(/Anna Muster/);
+      const sonntag = screen.getByRole('button', { name: 'Sonntag' });
+      expect(sonntag).not.toHaveAttribute('aria-pressed');
+      await user.click(sonntag);
+      expect(scroll).toHaveBeenCalledTimes(1);
+      expect(scroll.mock.contexts[0]).toHaveAttribute('id', 'parteitag-tag-2026-11-15');
+      expect(screen.getByText(/Anna Muster/)).toBeInTheDocument();
+      expect(screen.getByText(/Ben Muster/)).toBeInTheDocument();
+      await user.type(screen.getByLabelText('Reden durchsuchen'), 'Ben');
+      const nav = screen.getByRole('navigation', { name: 'Zu einem Tag springen' });
+      expect(within(nav).queryByRole('button', { name: 'Samstag' })).toBeNull();
+      expect(within(nav).getByRole('button', { name: 'Sonntag' })).toBeInTheDocument();
+    });
+
+    it('uses the small poster and the preview reel when present', async () => {
+      const withVariants = speech('s1', 'Anna', 1, {
+        posterSmallUrl: '/api/parteitage/media/ps1',
+        previewUrl: '/api/parteitage/media/pv1',
+      });
+      server.use(
+        http.get(`${BASE}/essen-2026`, () =>
+          HttpResponse.json({ ...detail, speeches: [withVariants, speech('s2', 'Ben', 2)] })
+        ),
+        http.get(`${BASE}/reden/s1`, () =>
+          HttpResponse.json({ ...withVariants, transcript: 'x', words: [] })
+        )
+      );
+      const { user } = renderPage();
+      const anna = await screen.findByRole('button', { name: /Anna Muster/ });
+      expect(anna.querySelector('img')).toHaveAttribute('src', '/api/parteitage/media/ps1');
+      expect(
+        screen.getByRole('button', { name: /Ben Muster/ }).querySelector('img')
+      ).toHaveAttribute('src', '/api/parteitage/media/s2.jpg');
+      await user.click(anna);
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog.querySelector('video')).toHaveAttribute('src', '/api/parteitage/media/pv1');
+      expect(within(dialog).getByRole('link', { name: 'Herunterladen' })).toHaveAttribute(
+        'href',
+        '/api/parteitage/media/s1.mp4?download=1'
+      );
     });
 
     it('video carries a German captions track', async () => {

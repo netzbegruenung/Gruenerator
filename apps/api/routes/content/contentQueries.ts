@@ -422,7 +422,7 @@ export async function fetchCanvasesByIds(
 }
 
 function canvasColumns(user: number): string {
-  return `cd.id, cd.title, cd.updated_at, cdoc.thumbnail_url,
+  return `cd.id, cd.title, cd.updated_at, cdoc.thumbnail_url, cdoc.format, cdoc.page_count,
           p.display_name AS creator_name,
           ${collabAccessType(user)} AS access_type`;
 }
@@ -432,6 +432,8 @@ interface CanvasRow {
   title: string | null;
   updated_at: Date | string;
   thumbnail_url: string | null;
+  format: string | null;
+  page_count: number | null;
   creator_name: string | null;
   access_type: string | null;
 }
@@ -447,6 +449,8 @@ function toCanvasItem(row: CanvasRow): CanvasContentItem {
     creatorName: row.creator_name,
     accessType: toAccessType(row.access_type),
     thumbnailUrl: row.thumbnail_url,
+    format: row.format,
+    pageCount: row.page_count,
   };
 }
 

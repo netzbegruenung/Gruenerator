@@ -29,13 +29,16 @@ export function StickerDoneCard({
   className,
 }: StickerDoneCardProps): JSX.Element {
   return (
-    <main
+    <div
       className={cn(
         'flex min-h-0 flex-1 flex-col items-center justify-center gap-md overflow-y-auto bg-background-alt p-6 text-center',
         className
       )}
     >
-      <PiCheckCircle aria-hidden="true" className="size-12 text-primary-600" />
+      <PiCheckCircle
+        aria-hidden="true"
+        className="size-12 text-primary-600 dark:text-primary-400"
+      />
       {previewUrl ? (
         <img src={previewUrl} alt="" className="max-h-[240px] max-w-full object-contain" />
       ) : null}
@@ -63,6 +66,6 @@ export function StickerDoneCard({
           Noch einen Sticker
         </Button>
       </div>
-    </main>
+    </div>
   );
 }

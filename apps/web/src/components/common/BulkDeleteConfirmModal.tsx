@@ -1,7 +1,9 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { HiX, HiExclamationCircle, HiTrash } from 'react-icons/hi';
 
 import Spinner from './Spinner';
+
+import type React from 'react';
 
 /**
  * BulkDeleteConfirmModal component - provides safe confirmation for bulk delete operations
@@ -144,6 +146,8 @@ const BulkDeleteConfirmModal = ({
             </label>
             <input
               id="bulk-delete-confirm-input"
+
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- inside the confirm dialog, opened by the user
               autoFocus
               type="text"
               className={`form-input bulk-delete-confirmation-input ${isConfirmValid ? 'valid' : ''}`}

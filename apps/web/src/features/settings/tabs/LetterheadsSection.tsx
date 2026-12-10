@@ -28,7 +28,7 @@ export const prefetch = (queryClient: QueryClient) => {
 };
 
 const FIELD =
-  'w-full rounded-md border border-grey-300 bg-input-bg p-sm text-sm text-foreground placeholder:text-grey-400 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:border-grey-600';
+  'w-full rounded-md border border-grey-500 bg-input-bg p-sm text-sm text-foreground placeholder:text-grey-400 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:border-grey-500';
 const LABEL = 'text-xs font-medium text-grey-600 dark:text-grey-300';
 
 const EMPTY: LetterheadInput = {
@@ -134,6 +134,7 @@ function LetterheadForm({
         <input
           id="lh-org"
           className={FIELD}
+          autoComplete="organization"
           value={organization}
           maxLength={120}
           onChange={(e) => setOrganization(e.target.value)}
@@ -145,6 +146,7 @@ function LetterheadForm({
         </label>
         <textarea
           id="lh-address"
+          autoComplete="street-address"
           className={`${FIELD} resize-y`}
           rows={3}
           maxLength={300}

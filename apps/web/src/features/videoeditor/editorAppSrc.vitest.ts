@@ -3,6 +3,20 @@ import { describe, expect, it } from 'vitest';
 import { editorAppSrc } from './editorAppSrc';
 
 describe('editorAppSrc', () => {
+  it('forwards the start second of a parteitag speech', () => {
+    expect(editorAppSrc('?parteitagRede=a&ab=12.3', null)).toBe(
+      '/videoeditor/app/?parteitagRede=a&ab=12.3'
+    );
+  });
+
+  it('drops an ab that is not a usable second', () => {
+    for (const ab of ['-5', 'abc', 'Infinity', '']) {
+      expect(editorAppSrc(`?parteitagRede=a&ab=${ab}`, null)).toBe(
+        '/videoeditor/app/?parteitagRede=a'
+      );
+    }
+  });
+
   it('forwards parteitagRede', () => {
     expect(editorAppSrc('?parteitagRede=abc&x=1', null)).toBe(
       '/videoeditor/app/?parteitagRede=abc'

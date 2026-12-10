@@ -66,7 +66,7 @@ export const PRODUCT_GLOSSARY = [
     terms: /\b(ultra|panda|modellstufe\w*|modellw[äa]hler\w*|ki-modell\w*|sprachmodell\w*)\b/i,
     routes: /\b(ultra|panda|modellstufe\w*|modellw[äa]hler\w*)\b/i,
     definition: tierDefinition(),
-    docsPath: '/docs/chat/ki-modelle',
+    docsPath: '/docs/features/chat/ki-modelle',
   },
   {
     id: 'explainable',
@@ -75,7 +75,7 @@ export const PRODUCT_GLOSSARY = [
     routes: /\bexplainables?\b/i,
     definition:
       'Eine Erklärseite in einfacher Sprache mit zwei bis drei gemalten Erklärbildern. Entsteht im Chat (@explainable-erstellen) oder aus einer Antwort über „Als Explainable öffnen" im Dokument-Menü und lässt sich per Link auch mit Menschen ohne Konto teilen.',
-    docsPath: '/docs/features/explainables',
+    docsPath: '/docs/features/texte-dokumente/explainables',
   },
   {
     id: 'podcast',
@@ -84,7 +84,7 @@ export const PRODUCT_GLOSSARY = [
     routes: /\bpodcasts?\b/i,
     definition:
       'Eine Chat- oder Notebook-Antwort als Gespräch zweier KI-Stimmen (Moderation und Erklärung, zwei bis fünf Minuten), erstellt über „Als Podcast anhören" im Dokument-Menü. Das MP3 liegt danach in der Mediathek.',
-    docsPath: '/docs/features/podcasts',
+    docsPath: '/docs/features/texte-dokumente/podcasts',
   },
   {
     id: 'voice',
@@ -112,7 +112,7 @@ export const PRODUCT_GLOSSARY = [
     routes: /\b(marktplatz|agentura)\b/i,
     definition:
       'Das Schaufenster (/marktplatz) für Agents, Rezepte, Vorlagen, Sticker und Hintergründe, mit den Herkünften Offiziell, Landesverband und Öffentlich. Jede Person sieht die Angebote ihres Landes.',
-    docsPath: '/docs/features/marktplatz',
+    docsPath: '/docs/features/einrichten/marktplatz',
   },
   {
     id: 'rezepte',
@@ -143,13 +143,40 @@ export const PRODUCT_GLOSSARY = [
     docsPath: '/docs/guides/wissen-projekte/projekt-erstellen',
   },
   {
+    id: 'von-selbst-merken',
+    label: 'Von selbst merken',
+    terms: /\bvon selbst merk\w*/i,
+    routes: /\bvon selbst merk\w*/i,
+    definition:
+      'Schalter in Einstellungen → Erinnerungen, zu Beginn ausgeschaltet: ist er an, liest der Grünerator ab und zu mit, was die Person selbst in den Chat schreibt (keine Anhänge, keine langen eingefügten Texte), und merkt sich Dauerhaftes über sie. Im Chat erscheint davon nichts: Die Einträge stehen in Einstellungen → Erinnerungen (Filter „Automatisch"), wo die Person sie ändern oder löschen kann.',
+    docsPath: '/docs/guides/einrichten/erinnerungen-erstellen',
+  },
+  {
+    id: 'temporaerer-chat',
+    label: 'Temporärer Chat',
+    terms: /\btempor(?:ä|ae)r\w*[- ]chats?\b/iu,
+    routes: /\btempor(?:ä|ae)r\w*[- ]chats?\b/iu,
+    definition:
+      'Ein Chat ohne Spuren: nicht im Verlauf und nicht in der Suche, ohne Gedächtnis, nicht teilbar; 24 Stunden nach der letzten Nachricht endgültig gelöscht. Was darin erstellt wird (Dokumente, Sharepics, Dateien), bleibt erhalten. Start im neuen Chat über „Temporärer Chat" unter dem Eingabefeld.',
+    docsPath: '/docs/guides/einrichten/erinnerungen-erstellen',
+  },
+  {
+    id: 'projekt-gedaechtnis',
+    label: 'Projekt-Gedächtnis',
+    terms: /\bprojekt[- ]?ged(?:ä|ae)chtnis\w*/iu,
+    routes: /\bprojekt[- ]?ged(?:ä|ae)chtnis\w*/iu,
+    definition:
+      'Erinnerungen, die nur in den Chats eines Projekts gelten und nur für die Person selbst: „merk dir …" im Projekt-Chat speichert standardmäßig dorthin, die Karte „Gedächtnis" auf der Projektseite zeigt und pflegt sie. Wer das Projekt verlässt, verliert sie.',
+    docsPath: '/docs/guides/einrichten/erinnerungen-erstellen',
+  },
+  {
     id: 'papierkorb',
     label: 'Papierkorb',
     terms: /\b(papierkorb|wiederherstell\w*)\b/i,
     routes: /\bpapierkorb\b/i,
     definition:
       'Gelöschte Inhalte liegen 30 Tage im Papierkorb (/papierkorb) und lassen sich bis dahin wiederherstellen; danach sind sie endgültig weg. Leere Chats werden sofort gelöscht.',
-    docsPath: '/docs/features/papierkorb',
+    docsPath: '/docs/features/wissen-projekte/papierkorb',
   },
   {
     id: 'konto',
@@ -176,7 +203,7 @@ export const PRODUCT_GLOSSARY = [
     routes: /\b(steckbrief\w*|infografik\w*|faktenbild\w*)\b/i,
     definition:
       'Formen im Sharepic-Creator: Steckbrief (eine Person mit „Hallo, ich bin …" und Stichworten mit handgezeichneten Pfeilen), Infografik (Punkte, Schritte oder Mengen mit kleinen gemalten Illustrationen), Faktenbild (gemaltes Foto-Motiv mit Zahl oder Diagramm).',
-    docsPath: '/docs/features/sharepics',
+    docsPath: '/docs/features/bilder-videos/sharepics',
   },
 ] as const satisfies readonly GlossaryEntry[];
 

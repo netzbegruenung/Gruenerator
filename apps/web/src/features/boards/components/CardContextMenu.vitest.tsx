@@ -1,11 +1,12 @@
+import { Announcer } from '@gruenerator/ui';
 import { describe, expect, it, vi } from 'vitest';
 
-import { axe, fireEvent, renderWithProviders, screen } from '../../../test-utils';
+import { axe, fireEvent, renderWithProviders, screen, waitFor } from '../../../test-utils';
 import { TaskDoneProvider } from '../context/TaskDoneContext';
 import { FIELD_IDS } from '../types';
 
 import { CardContent } from './CardContent';
-import { CardContextMenu } from './CardContextMenu';
+import { CardContextMenu, type ColumnOrder } from './CardContextMenu';
 
 import type { Field, Row } from '../types';
 
@@ -40,12 +41,17 @@ function makeRow(status: string): Row {
   };
 }
 
-function renderBoard({ status = 'status-todo', enabled = true } = {}) {
+function renderBoard({
+  status = 'status-todo',
+  enabled = true,
+  columnOrder = null,
+}: { status?: string; enabled?: boolean; columnOrder?: ColumnOrder | null } = {}) {
   const setDone = vi.fn();
   const onUpdateCell = vi.fn();
   const onDuplicate = vi.fn();
   const utils = renderWithProviders(
     <TaskDoneProvider value={{ doneStatusId: 'status-done', setDone }}>
+      <Announcer />
       <CardContextMenu
         boardId="b1"
         fields={fields}
@@ -54,6 +60,7 @@ function renderBoard({ status = 'status-todo', enabled = true } = {}) {
         onUpdateRow={() => {}}
         onDelete={() => {}}
         onDuplicate={onDuplicate}
+        columnOrder={columnOrder}
       >
         <CardContent
           row={makeRow(status)}
@@ -110,5 +117,55 @@ describe('CardContextMenu', () => {
     const notCancelled = fireEvent.contextMenu(card, { clientX: 40, clientY: 40 });
     expect(notCancelled).toBe(true);
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('moves a card one position down within its column without dragging', async () => {
+    // Stand-in for the board's persisted order: column [r1, r2, r3].
+    let order = ['r1', 'r2', 'r3'];
+    const columnOrder: ColumnOrder = {
+      position: (row) => ({ index: order.indexOf(row.id), count: order.length }),
+      move: (row, direction) => {
+        const i = order.indexOf(row.id);
+        const j = direction === 'up' ? i - 1 : i + 1;
+        const next = order.slice();
+        [next[i], next[j]] = [next[j], next[i]];
+        order = next;
+      },
+    };
+    const { card, user } = renderBoard({ columnOrder });
+
+    fireEvent.contextMenu(card, { clientX: 40, clientY: 40 });
+    expect(await screen.findByRole('menuitem', { name: 'Nach oben' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+    await user.click(screen.getByRole('menuitem', { name: 'Nach unten' }));
+    expect(order).toEqual(['r2', 'r1', 'r3']);
+  });
+
+  it('announces the new position and keeps focus on the moved card', async () => {
+    const columnOrder: ColumnOrder = {
+      position: () => ({ index: 1, count: 5, columnName: 'In Arbeit' }),
+      move: () => {},
+    };
+    const { card, user } = renderBoard({ columnOrder });
+
+    card.focus();
+    fireEvent.contextMenu(card, { clientX: 40, clientY: 40 });
+    await user.click(await screen.findByRole('menuitem', { name: 'Nach oben' }));
+    await waitFor(() =>
+      expect(document.querySelector('[data-announcer="polite"]')).toHaveTextContent(
+        'Karte „Ideen sammeln“: Position 1 von 5 in Spalte In Arbeit.'
+      )
+    );
+    await waitFor(() => expect(card).toHaveFocus());
+  });
+
+  it('offers no ordering where the board has no manual order', async () => {
+    const { card } = renderBoard();
+
+    fireEvent.contextMenu(card, { clientX: 40, clientY: 40 });
+    await screen.findByRole('menu');
+    expect(screen.queryByRole('menuitem', { name: 'Nach unten' })).not.toBeInTheDocument();
   });
 });

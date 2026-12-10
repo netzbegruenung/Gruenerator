@@ -56,6 +56,7 @@ import { createLogger } from '../../utils/logger.js';
 import { ensureDocChatThread } from '../chat/services/threadPersistenceService.js';
 
 import {
+  DOCS_LIST_WITH_PDF_SUBTYPES,
   DOCS_ONLY_SUBTYPES,
   DOCS_SUBTYPES,
   GRANTED_BY_SHARE_LINK,
@@ -730,7 +731,8 @@ export const docsContractRouter = s.router(docsContract, {
         generated.title,
         generated.content,
         generated.subtype,
-        userId
+        userId,
+        'ui'
       );
 
       return { status: 201 as const, body: document as unknown as CollaborativeDocument };
@@ -751,7 +753,9 @@ export const docsContractRouter = s.router(docsContract, {
       const limit =
         Number.isFinite(limitParam) && limitParam > 0 ? Math.min(limitParam, 200) : null;
 
-      const params: unknown[] = [userId, userId, DOCS_ONLY_SUBTYPES];
+      const subtypes =
+        args.query.include === 'pdf' ? DOCS_LIST_WITH_PDF_SUBTYPES : DOCS_ONLY_SUBTYPES;
+      const params: unknown[] = [userId, userId, subtypes];
       const limitClause = limit ? `LIMIT $${params.push(limit)}` : '';
 
       const docColumns = docListColumns(args.query.preview === 'true');
@@ -835,10 +839,13 @@ export const docsContractRouter = s.router(docsContract, {
       // view-only, otherwise 'public' + 'editor' (the column default) grants any
       // anonymous visitor write access over the WebSocket guest path.
       const currentPermission = doc.row.share_permission ?? 'editor';
-      const nextPermission =
+      const nextPermission = linkPermissionFor(
+        doc.row,
+        true,
         doc.row.share_mode !== 'public' && currentPermission === 'editor'
           ? 'viewer'
-          : currentPermission;
+          : currentPermission
+      );
 
       await db.query(
         `UPDATE collaborative_documents
@@ -876,7 +883,11 @@ export const docsContractRouter = s.router(docsContract, {
       const doc = await getOwnedShareRow(args.params.id, userId);
       if (doc.kind !== 'ok') return doc.response;
 
-      const { permission } = args.body;
+      const permission = linkPermissionFor(
+        doc.row,
+        doc.row.share_mode === 'public' || doc.row.is_public,
+        args.body.permission
+      );
       // Strip auto-granted link permissions so the new link level takes effect
       // for everyone. Without this, users who opened the link while it was
       // 'editor' keep their persisted editor entry after a downgrade to
@@ -926,10 +937,13 @@ export const docsContractRouter = s.router(docsContract, {
       // A freshly-public link defaults to view-only: 'public' + 'editor' lets any
       // anonymous visitor write over the WebSocket (guest auth). Enabling public
       // editing must be a deliberate second action via setSharePermission.
-      const nextPermission =
+      const nextPermission = linkPermissionFor(
+        doc.row,
+        mode === 'public',
         mode === 'public' && doc.row.share_mode !== 'public' && currentPermission === 'editor'
           ? 'viewer'
-          : currentPermission;
+          : currentPermission
+      );
 
       if (mode === 'authenticated') {
         await db.query(
@@ -1025,12 +1039,27 @@ async function getOwnedShareRow(id: string, userId: string): Promise<ShareLookup
   return { kind: 'ok', row };
 }
 
+const PDF_SUBTYPE = 'pdf';
+
 const LOGIN_ONLY_ERROR =
   'Sharepics lassen sich nur mit Anmeldung teilen, nicht öffentlich.' as const;
 
-/** A plain sharepic never gets a public link — see {@link isVorlageSnapshotCanvas}. */
+/**
+ * A plain sharepic never gets a public link — see {@link isVorlageSnapshotCanvas}. A PDF may,
+ * but only read-only: guests get the bytes through /api/pdf-documents/public and a view-only
+ * Hocuspocus session, and {@link linkPermissionFor} pins the stored permission to 'viewer'.
+ */
 async function publicLinkForbidden(row: OwnedShareRow): Promise<boolean> {
   return row.document_subtype === CANVAS_SUBTYPE && !(await isVorlageSnapshotCanvas(row.id));
+}
+
+/** A public PDF link is never writable, whatever was asked for. */
+function linkPermissionFor<T extends string>(
+  row: OwnedShareRow,
+  publicLink: boolean,
+  asked: T
+): T | 'viewer' {
+  return publicLink && row.document_subtype === PDF_SUBTYPE ? 'viewer' : asked;
 }
 
 /**

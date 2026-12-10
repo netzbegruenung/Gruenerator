@@ -3,7 +3,8 @@
  * reaches any of it: `collaborative_documents.created_by` is SET NULL,
  * notebooks live in Qdrant, `entity_likes` and `entity_comments` have no FK to
  * the item at all, `user_agents` and `user_text_forms` have no FK to the
- * profile (#4723), the Yjs draft of a Website is keyed by the bare site id, and the OAuth
+ * profile (#4723), the memory and chat-recall vectors live in Qdrant (their
+ * Postgres rows cascade, the points do not), the Yjs draft of a Website is keyed by the bare site id, and the OAuth
  * tokens of connected accounts (Microsoft, Google, …) live in Nango. Account
  * deletion stays hard — nothing here goes through the Papierkorb.
  *
@@ -15,6 +16,7 @@ import { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelp
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { createLogger } from '../../utils/logger.js';
 import { reportBackgroundError } from '../../utils/reportBackgroundError.js';
+import { deleteThreadRecallPointsForUser } from '../chat/threadRecallEmbeddingService.js';
 import { ConnectionService } from '../connections/ConnectionService.js';
 import { purgeSoleOwnedCollaborativeDocuments } from '../docs/CollaborativeDocumentService.js';
 import { removeUserOriginals } from '../document-services/documentOriginals.js';
@@ -30,7 +32,9 @@ import {
   deleteLikesForEntity,
   deleteLikesOfDeletedUser,
 } from '../entityLikes/EntityLikesService.js';
+import { qdrantMemoryVectors } from '../memory/memoryStore.js';
 import { closeSiteRooms, reassignSitesBeforeAccountDeletion } from '../sites/userSiteTrash.js';
+import { forgetStartSuggestions } from '../startSuggestions/cache.js';
 import { type OwnedTrashTable, trashAllOwnedRowsOfDeletedUser } from '../trash/ownedRowTrash.js';
 import { purgeUserAgent, USER_AGENT_TRASH } from '../userAgents/userAgentsRepository.js';
 
@@ -93,6 +97,26 @@ export async function cleanUpBeforeProfileDelete(userId: string): Promise<void> 
     await removeUserOriginals(userId);
   } catch (error) {
     reportBackgroundError(error, { job: 'account-deletion', store: 'document_originals' });
+  }
+
+  // Redis has no cascade: the start suggestions quote the person's chats.
+  try {
+    await forgetStartSuggestions(userId);
+  } catch (error) {
+    reportBackgroundError(error, { job: 'account-deletion', store: 'start_suggestions' });
+  }
+
+  // The `user_memories` and `chat_threads` rows cascade; their Qdrant points do not.
+  try {
+    await qdrantMemoryVectors.removeAll(userId);
+  } catch (error) {
+    reportBackgroundError(error, { job: 'account-deletion', store: 'user_memories' });
+  }
+
+  try {
+    await deleteThreadRecallPointsForUser(userId);
+  } catch (error) {
+    reportBackgroundError(error, { job: 'account-deletion', store: 'chat_thread_recall' });
   }
 
   const agents = await purgeAllOwnedRows(USER_AGENT_TRASH, userId, purgeUserAgent);

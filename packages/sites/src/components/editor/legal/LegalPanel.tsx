@@ -8,11 +8,11 @@ import {
   siteLegalSchema,
   type SiteLegalDraft,
 } from '@gruenerator/contracts';
-import { Button, Input } from '@gruenerator/ui';
+import { Button, FieldError, Input, useAnnouncement } from '@gruenerator/ui';
 import { useState } from 'react';
 
-import { useFieldRegistry } from '../../../hooks/useFieldRegistry';
 import { rememberedLegal } from '../../../hooks/legalSaveGate';
+import { useFieldRegistry } from '../../../hooks/useFieldRegistry';
 import { useLegalAutosave } from '../../../hooks/useLegalAutosave';
 import { useSite } from '../../../hooks/useSite';
 import { useAuth } from '../../../SitesContext';
@@ -52,9 +52,10 @@ const FIELDS: ReadonlyArray<{
   },
 ];
 
-const HINT_DE = 'Pflichtangaben nach § 5 DDG. Sie stehen im Impressum deiner Website.';
+const HINT_DE =
+  'Pflichtangaben nach § 5 DDG. Sie stehen im Impressum deiner Website. Ob sie für deine Lage vollständig sind, können wir nicht prüfen.';
 const HINT_AT =
-  'Pflichtangaben nach § 5 ECG und § 25 MedienG. Sie stehen im Impressum deiner Website.';
+  'Pflichtangaben nach § 5 ECG und § 25 MedienG. Sie stehen im Impressum deiner Website. Ob sie für deine Lage vollständig sind, können wir nicht prüfen.';
 
 function fieldMessage(key: LegalKey, value: string): string | null {
   if (key === 'phone') return null;
@@ -68,6 +69,7 @@ function LegalForm({ siteId, initial }: { siteId: string; initial: SiteLegalDraf
   const [legal, setLegal] = useState<SiteLegalDraft>(initial);
   const [messages, setMessages] = useState<Partial<Record<LegalKey, string>>>({});
   const { status, retry } = useLegalAutosave(siteId, legal);
+  useAnnouncement(status === 'error' ? 'Speichern fehlgeschlagen' : '', 'assertive');
 
   const onBlur = (key: LegalKey) => {
     handleFieldBlur();
@@ -105,11 +107,9 @@ function LegalForm({ siteId, initial }: { siteId: string; initial: SiteLegalDraf
               onFocus={() => handleFieldFocus('legal', `legal.${key}`)}
               onBlur={() => onBlur(key)}
             />
-            {message ? (
-              <p id={`${id}-error`} className="mt-1 text-xs text-red-700 dark:text-red-400">
-                {message}
-              </p>
-            ) : null}
+            <FieldError id={`${id}-error`} className="text-xs text-red-700 dark:text-red-400">
+              {message}
+            </FieldError>
           </Field>
         );
       })}
@@ -117,9 +117,7 @@ function LegalForm({ siteId, initial }: { siteId: string; initial: SiteLegalDraf
       <div className="flex items-center gap-sm">
         {status === 'error' ? (
           <>
-            <span role="alert" className="text-xs text-red-700 dark:text-red-400">
-              Speichern fehlgeschlagen
-            </span>
+            <span className="text-xs text-red-700 dark:text-red-400">Speichern fehlgeschlagen</span>
             <Button type="button" variant="outline" size="sm" onClick={retry}>
               Erneut versuchen
             </Button>

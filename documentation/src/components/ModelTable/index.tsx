@@ -1,5 +1,6 @@
 import React from 'react';
 
+import TableScroll from '@site/src/components/TableScroll';
 import { manifest, type ModelEntry, type Role } from '@site/src/components/modelsManifest';
 
 /** German wording for the two non-primary roles. */
@@ -26,7 +27,7 @@ function uniqueLabels(entries: ModelEntry[]): ModelEntry[] {
  */
 export function ModelTable(): React.JSX.Element {
   return (
-    <table>
+    <TableScroll>
       <thead>
         <tr>
           <th>Aufgabe</th>
@@ -62,7 +63,7 @@ export function ModelTable(): React.JSX.Element {
           );
         })}
       </tbody>
-    </table>
+    </TableScroll>
   );
 }
 

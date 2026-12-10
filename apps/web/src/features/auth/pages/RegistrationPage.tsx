@@ -50,10 +50,13 @@ const RegistrationPage = () => {
         </button>
       </div>
 
-      {/* Login Link */}
+      {/* Login Link — Links im Fließtext brauchen ein Merkmal außer der Farbe (1.4.1). */}
       <div className="auth-footer">
         <p className="auth-help-text">
-          Schon ein Konto? <Link to="/login">Hier anmelden</Link>
+          Schon ein Konto?{' '}
+          <Link to="/login" className="underline">
+            Hier anmelden
+          </Link>
         </p>
       </div>
 
@@ -61,8 +64,14 @@ const RegistrationPage = () => {
       <div className="auth-legal">
         <p>
           Mit der Registrierung stimmst du unseren{' '}
-          <Link to="/legal/terms">Nutzungsbedingungen</Link> und der{' '}
-          <Link to="/legal/privacy">Datenschutzerklärung</Link> zu.
+          <Link to="/legal/terms" className="underline">
+            Nutzungsbedingungen
+          </Link>{' '}
+          und der{' '}
+          <Link to="/legal/privacy" className="underline">
+            Datenschutzerklärung
+          </Link>{' '}
+          zu.
         </p>
       </div>
     </div>

@@ -21,6 +21,26 @@ import {
 // ── Shared sub-schemas ──────────────────────────────────────────────────────
 
 /**
+ * „Bereich markieren“: a rectangle the person drew on a sharepic slide for the
+ * next turn. Normalised to the slide (origin top left), so it survives any
+ * render size. `page` is the 0-based slide of a deck (0 for a single sharepic).
+ */
+const unit = z.number().min(0).max(1);
+export const sharepicRegionSchema = z
+  .object({
+    page: z.number().int().min(0),
+    x: unit,
+    y: unit,
+    w: unit,
+    h: unit,
+  })
+  // The rectangle must lie on the slide (float tolerance).
+  .refine((r) => r.x + r.w <= 1 + 1e-6 && r.y + r.h <= 1 + 1e-6, {
+    message: 'region must lie within the slide',
+  });
+export type SharepicRegion = z.infer<typeof sharepicRegionSchema>;
+
+/**
  * Reference to a single file inside a user's connected Wolke (Nextcloud)
  * share link. Selected via the @wolke mentionable in chat; resolved
  * server-side at send-time by downloading the file via WebDAV.
@@ -180,6 +200,7 @@ export const editorEditToolKeySchema = z.enum([
   'edit_current_presentation',
   'edit_current_board',
   'edit_current_canvas',
+  'edit_current_pdf',
   'edit_current_doc',
 ]);
 export type EditorEditToolKey = z.infer<typeof editorEditToolKeySchema>;
@@ -222,6 +243,12 @@ export const chatStreamBodySchema = z.object({
   // only emits the types listed here and tells the model otherwise. Absent =
   // `CONFIRM_ACTION_TYPES_APP_1_7_0`. Free strings, like `visualBlocks`.
   confirmActions: z.array(z.string()).nullish(),
+  // Sharepic sizes this client can show (`sharepicSizeSchema`: '4:5', '3:4', '1:1',
+  // '9:16'). A shipped app binary validates a creator spec with the format enum it
+  // was built with and drops one in a size it lacks, so the server only drafts or
+  // sets the sizes listed here. Absent = `SHAREPIC_SIZES_BEFORE_SQUARE_AND_STORY`
+  // (see `resolveSharepicSizes`). Free strings, like `visualBlocks`.
+  sharepicSizes: z.array(z.string()).nullish(),
   defaultNotebookId: z.string().nullish(),
   boardIds: z.array(z.string()).nullish(),
   sheetIds: z.array(z.string()).nullish(),
@@ -249,6 +276,9 @@ export const chatStreamBodySchema = z.object({
       variantId: z.string(),
       canvasId: z.string().nullish(),
       canvasType: z.string(),
+      // „Bereich markieren“: the area the person drew on the slide for THIS
+      // turn. Additive (12/2026); older servers ignore it.
+      region: sharepicRegionSchema.nullish(),
     })
     .nullish(),
   // The combined social post the user marked as "active for chat editing"
@@ -275,6 +305,11 @@ export const chatStreamBodySchema = z.object({
   // message of the newly created thread so it survives reloads. Ignored when
   // threadId is set (i.e. not a new-thread request).
   initialAssistantMessage: z.string().max(50_000).nullish(),
+  // Start a „Temporärer Chat" when the server creates the thread itself (no or
+  // a reaped `threadId`). Ignored for an existing thread: its
+  // `chat_threads.is_temporary` column is the truth. The web client creates
+  // threads over REST and sends `temporary` there.
+  temporary: z.boolean().nullish(),
   // Mention key of the currently-active skill (e.g. 'instagram', 'presse',
   // 'twitter'). When set, the backend looks up the skill in SKILLS and
   // appends its `skillSystemPrompt` to the agent's systemRole for this turn,

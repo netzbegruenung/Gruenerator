@@ -22,6 +22,7 @@ import type {
   KeywordEntry,
   SocialTrend,
   MonitorArticle,
+  MonitorLand,
   MonitorLocale,
   MonitorSnapshot,
   TopicCategory,
@@ -557,6 +558,77 @@ export async function getHistory(days = 7): Promise<Array<{ date: string; topics
   }
 }
 
+// ─── Read: articles by combinable filters ────────────────────────────
+
+/** `monitor_articles` keeps a week; a wider window would promise rows that are gone. */
+export const MAX_ARTICLE_WINDOW_HOURS = ARTICLE_RETENTION_DAYS * 24;
+/** The window every reader used before it became a parameter. */
+const DEFAULT_ARTICLE_WINDOW_HOURS = 25;
+
+function articleWindowSql(ref: string): string {
+  return `(published_at > now() - make_interval(hours => ${ref}) OR (published_at IS NULL AND last_seen_at > now() - make_interval(hours => ${ref})))`;
+}
+
+function articleWindowHours(sinceHours: number | undefined): number {
+  const hours = Math.round(sinceHours ?? DEFAULT_ARTICLE_WINDOW_HOURS);
+  return Math.min(Math.max(hours, 1), MAX_ARTICLE_WINDOW_HOURS);
+}
+
+/** LIKE matches `%`, `_` and the escape character literally: the text may come from a model. */
+function escapeLike(text: string): string {
+  return text.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
+export interface ArticleFilter {
+  locale?: MonitorLocale;
+  topic?: TopicCategory;
+  /** Substring of title or excerpt, matched literally. */
+  query?: string;
+  /** Bundesland tagged at ingest (`monitor_articles.lands`, `laender.ts`). */
+  land?: MonitorLand;
+  /** Hours back from now; default 25, capped at the retention (`MAX_ARTICLE_WINDOW_HOURS`). */
+  sinceHours?: number;
+  limit?: number;
+}
+
+/**
+ * The one query behind the topic and search readers and the chat tool
+ * `briefing_lesen`: every filter optional, all of them combinable. With a topic
+ * the strongest articles of that topic come first, otherwise the newest.
+ *
+ * Throws, unlike the HTTP wrappers below: a caller that must not show a failed
+ * read as „no articles" has to see the failure.
+ */
+export async function findArticles(filter: ArticleFilter): Promise<MonitorArticle[]> {
+  const params: unknown[] = [articleWindowHours(filter.sinceHours)];
+  const conditions = [articleWindowSql('$1')];
+  const bind = (value: unknown): string => {
+    params.push(value);
+    return `$${params.length}`;
+  };
+
+  const topicRef = filter.topic ? bind(filter.topic) : null;
+  if (topicRef) conditions.push(`primary_topic = ${topicRef}`);
+  if (filter.query) {
+    const ref = bind(`%${escapeLike(filter.query)}%`);
+    conditions.push(`(title ILIKE ${ref} ESCAPE '\\' OR excerpt ILIKE ${ref} ESCAPE '\\')`);
+  }
+  if (filter.locale) conditions.push(`locale = ${bind(filter.locale)}`);
+  if (filter.land) conditions.push(`${bind(filter.land)} = ANY(lands)`);
+  const limitRef = bind(filter.limit ?? 50);
+  const topicOrder = topicRef ? `(topic_scores->>${topicRef})::float DESC NULLS LAST, ` : '';
+
+  const rows = await db().query(
+    `SELECT url, title, excerpt, source, locale, published_at, primary_topic, topic_scores
+     FROM monitor_articles
+     WHERE ${conditions.join(' AND ')}
+     ORDER BY ${topicOrder}published_at DESC NULLS LAST
+     LIMIT ${limitRef}`,
+    params
+  );
+  return rows.map(rowToArticle);
+}
+
 // ─── Read: topic articles ────────────────────────────────────────────
 
 export async function getTopicArticles(
@@ -565,28 +637,7 @@ export async function getTopicArticles(
   locale?: MonitorLocale
 ): Promise<MonitorArticle[]> {
   try {
-    const conditions = [
-      'primary_topic = $1',
-      "(published_at > now() - interval '25 hours' OR (published_at IS NULL AND last_seen_at > now() - interval '25 hours'))",
-    ];
-    const params: unknown[] = [topic];
-
-    if (locale) {
-      params.push(locale);
-      conditions.push(`locale = $${params.length}`);
-    }
-
-    params.push(limit);
-    const rows = await db().query(
-      `SELECT url, title, excerpt, source, locale, published_at, primary_topic, topic_scores
-       FROM monitor_articles
-       WHERE ${conditions.join(' AND ')}
-       ORDER BY (topic_scores->>$1)::float DESC NULLS LAST
-       LIMIT $${params.length}`,
-      params
-    );
-
-    return rows.map(rowToArticle);
+    return await findArticles({ topic, limit, ...(locale && { locale }) });
   } catch (error) {
     log.error(`Failed to fetch topic articles: ${error}`);
     return [];
@@ -601,29 +652,7 @@ export async function searchArticles(
   limit = 50
 ): Promise<MonitorArticle[]> {
   try {
-    const pattern = `%${query}%`;
-    const conditions = [
-      '(title ILIKE $1 OR excerpt ILIKE $1)',
-      "(published_at > now() - interval '25 hours' OR (published_at IS NULL AND last_seen_at > now() - interval '25 hours'))",
-    ];
-    const params: unknown[] = [pattern];
-
-    if (locale) {
-      params.push(locale);
-      conditions.push(`locale = $${params.length}`);
-    }
-
-    params.push(limit);
-    const rows = await db().query(
-      `SELECT url, title, excerpt, source, locale, published_at, primary_topic, topic_scores
-       FROM monitor_articles
-       WHERE ${conditions.join(' AND ')}
-       ORDER BY published_at DESC NULLS LAST
-       LIMIT $${params.length}`,
-      params
-    );
-
-    return rows.map(rowToArticle);
+    return await findArticles({ query, limit, ...(locale && { locale }) });
   } catch (error) {
     log.error(`Failed to search articles: ${error}`);
     return [];
@@ -636,17 +665,15 @@ export async function searchArticlesByKeywords(
   keywords: string[],
   locale?: MonitorLocale,
   limit = 50,
-  excludePatterns: string[] = []
+  excludePatterns: string[] = [],
+  sinceHours = DEFAULT_ARTICLE_WINDOW_HOURS
 ): Promise<MonitorArticle[]> {
   if (keywords.length === 0) return [];
 
   try {
     const patterns = keywords.map((k) => `%${k}%`);
-    const conditions = [
-      `(title ILIKE ANY($1) OR excerpt ILIKE ANY($1))`,
-      "(published_at > now() - interval '25 hours' OR (published_at IS NULL AND last_seen_at > now() - interval '25 hours'))",
-    ];
-    const params: unknown[] = [patterns];
+    const conditions = [`(title ILIKE ANY($1) OR excerpt ILIKE ANY($1))`, articleWindowSql('$2')];
+    const params: unknown[] = [patterns, articleWindowHours(sinceHours)];
 
     // Exclude false-positive patterns (e.g. "grünes Licht", "grünen Tisch")
     if (excludePatterns.length > 0) {

@@ -1,10 +1,11 @@
 import {
-  type GroupColor,
   type GroupContentType,
   type GroupEmailNotifications,
   type GroupPostCreatedResponse,
   type GroupShareComment,
-  type LandesverbandId,
+  type ProjectSidebarCard,
+  type ProjectView,
+  type UpdateGroupInfoBody,
 } from '@gruenerator/contracts';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
@@ -159,16 +160,7 @@ export const useDeleteGroup = () => {
 export const useUpdateGroupInfo = (groupId: string) => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: {
-      name?: string;
-      description?: string | null;
-      settings?: Record<string, unknown>;
-      landesverband?: LandesverbandId | null;
-      /** „Nur Projekt-Rezepte verwenden". */
-      recipesExclusive?: boolean;
-      /** `null` clears the colour. */
-      color?: GroupColor | null;
-    }) => {
+    mutationFn: async (input: UpdateGroupInfoBody) => {
       const res = await getContractsClient().groups.updateInfo({
         params: { groupId },
         body: input,
@@ -330,6 +322,81 @@ export const useSetGroupEmailNotifications = (groupId: string) => {
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: groupDetailsKey(groupId) });
+    },
+  });
+};
+
+type GroupDetailsCache = { group: GroupDetail; membership: GroupMembership };
+
+/**
+ * Mark the project as seen by the caller (sets `membership.last_seen_at`, reads
+ * the project's notifications except @-mentions). Call once per project visit.
+ */
+export const useMarkGroupSeen = (groupId: string) => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const res = await getContractsClient().groups.markGroupSeen({
+        params: { groupId },
+        body: {},
+      });
+      if (res.status !== 200) throw apiErrorFromResponse(res);
+      return res.body.last_seen_at;
+    },
+    onSuccess: (lastSeenAt) => {
+      qc.setQueryData<GroupDetailsCache>(groupDetailsKey(groupId), (old) =>
+        old ? { ...old, membership: { ...old.membership, last_seen_at: lastSeenAt } } : old
+      );
+      void qc.invalidateQueries({ queryKey: ['notifications'] });
+    },
+  });
+};
+
+/**
+ * Set the caller's own project view (hidden sidebar cards, start view).
+ * Optimistic on the details cache, rolled back on error.
+ */
+export const useSetGroupViewPrefs = (groupId: string) => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (prefs: {
+      hiddenSidebarCards?: ProjectSidebarCard[];
+      widgetOrder?: ProjectSidebarCard[];
+      startView?: ProjectView | null;
+      showChatsTab?: boolean;
+      mainWidgets?: ProjectSidebarCard[];
+    }) => {
+      const res = await getContractsClient().groups.setGroupViewPrefs({
+        params: { groupId },
+        body: prefs,
+      });
+      if (res.status !== 200) throw apiErrorFromResponse(res);
+      return res.body;
+    },
+    onMutate: async (prefs) => {
+      await qc.cancelQueries({ queryKey: groupDetailsKey(groupId) });
+      const previous = qc.getQueryData<GroupDetailsCache>(groupDetailsKey(groupId));
+      qc.setQueryData<GroupDetailsCache>(groupDetailsKey(groupId), (old) =>
+        old
+          ? {
+              ...old,
+              membership: {
+                ...old.membership,
+                ...(prefs.hiddenSidebarCards !== undefined
+                  ? { hidden_sidebar_cards: prefs.hiddenSidebarCards }
+                  : {}),
+                ...(prefs.widgetOrder !== undefined ? { widget_order: prefs.widgetOrder } : {}),
+                ...(prefs.startView !== undefined ? { start_view: prefs.startView } : {}),
+                ...(prefs.showChatsTab !== undefined ? { show_chats_tab: prefs.showChatsTab } : {}),
+                ...(prefs.mainWidgets !== undefined ? { main_widgets: prefs.mainWidgets } : {}),
+              },
+            }
+          : old
+      );
+      return { previous };
+    },
+    onError: (_err, _prefs, context) => {
+      if (context?.previous) qc.setQueryData(groupDetailsKey(groupId), context.previous);
     },
   });
 };

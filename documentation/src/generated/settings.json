@@ -30,15 +30,19 @@
     },
     {
       "value": "personalisierung",
-      "label": "Personalisierung"
+      "label": "Anweisungen"
+    },
+    {
+      "value": "rollen",
+      "label": "Rollen"
+    },
+    {
+      "value": "landesverband",
+      "label": "Landesverband"
     },
     {
       "value": "erinnerungen",
       "label": "Erinnerungen"
-    },
-    {
-      "value": "tagesbriefing",
-      "label": "Tagesbriefing"
     },
     {
       "value": "briefe",
@@ -50,19 +54,11 @@
     },
     {
       "value": "wolke",
-      "label": "Wolke"
+      "label": "Wolke & Grüne Tools"
     },
     {
       "value": "websites",
       "label": "Meine Websites"
-    },
-    {
-      "value": "antragsgruen",
-      "label": "Antragsgrün"
-    },
-    {
-      "value": "nuudel",
-      "label": "Umfragen"
     },
     {
       "value": "nutzung",
@@ -124,6 +120,31 @@
       "title": "Einwilligung in die KI-Verarbeitung",
       "description": "Ausdrückliche Einwilligung nach Art. 9 DSGVO, weil sich aus deinen Eingaben politische Meinungen ergeben können"
     },
+    "datenschutz.export": {
+      "tab": "datenschutz",
+      "title": "Daten exportieren",
+      "description": "Deine Chats, Erinnerungen, Dokumente, Agents, Rezepte und Vorlagen als ZIP. Medien lädst du in der Mediathek herunter"
+    },
+    "datenschutz.geteilt": {
+      "tab": "datenschutz",
+      "title": "Geteilte Inhalte",
+      "description": "Alles, was du per Link oder öffentlich teilst. Hier kannst du jede Freigabe beenden"
+    },
+    "datenschutz.dateien": {
+      "tab": "datenschutz",
+      "title": "Hochgeladene Dateien",
+      "description": "Dateien, die du in Chats angehängt hast"
+    },
+    "datenschutz.gedaechtnis": {
+      "tab": "datenschutz",
+      "title": "Gedächtnis",
+      "description": "Was sich der Grünerator über dich merkt"
+    },
+    "datenschutz.konto": {
+      "tab": "datenschutz",
+      "title": "Konto",
+      "description": "Gelöschtes aus dem Papierkorb zurückholen oder dein Konto mit allen Daten löschen"
+    },
     "barrierefreiheit.animationen": {
       "tab": "allgemein",
       "title": "Animationen reduzieren",
@@ -162,15 +183,20 @@
     "erinnerungen.gedaechtnis": {
       "tab": "erinnerungen",
       "title": "Gedächtnis",
-      "description": "Der Grünerator merkt sich nur, was du ihm ausdrücklich sagst („merk dir …\") — und berücksichtigt es in jedem Chat. Aus: nichts wird gespeichert oder verwendet."
+      "description": "Der Grünerator merkt sich, was du ihm ausdrücklich sagst („merk dir …\") — und berücksichtigt es in jedem Chat. Aus: nichts wird gespeichert oder verwendet."
+    },
+    "erinnerungen.von_selbst_merken": {
+      "tab": "erinnerungen",
+      "title": "Von selbst merken",
+      "description": "Der Grünerator liest ab und zu mit, was du selbst in den Chat schreibst, und merkt sich Dauerhaftes über dich. Anhänge und lange eingefügte Texte liest er dafür nicht. Was er behalten hat, findest du unten mit dem Filter „Automatisch“; dort kannst du es ändern oder löschen."
     },
     "tagesbriefing.schalter": {
-      "tab": "tagesbriefing",
+      "tab": "allgemein",
       "title": "Tagesbriefing im Chat",
-      "description": "Wenn du es einschaltest, schreibt dir der Grünerator beim ersten Besuch des Tages eine kurze Übersicht: deine offenen Aufgaben, was los ist, und eine Idee für heute."
+      "description": "Wenn du es einschaltest, schreibt dir der Grünerator beim ersten Besuch des Tages als neuer Chat eine kurze Übersicht: deine offenen Aufgaben, Schlagzeilen aus Partei und Welt mit Quelle, woran du zuletzt gearbeitet hast, und Ideen für heute."
     },
     "personalisierung.rollen": {
-      "tab": "personalisierung",
+      "tab": "rollen",
       "title": "Rollen",
       "description": "Deine Ämter und Ebenen — der Grünerator richtet Ansprache und Inhalte danach aus. Anlegen und Ändern am Rechner."
     },
@@ -243,6 +269,10 @@
   },
   "notifications": {
     "groups": [
+      {
+        "key": "attention",
+        "label": "Braucht dich"
+      },
       {
         "key": "documents",
         "label": "Dokumente"
@@ -482,6 +512,18 @@
         "group": "system"
       },
       {
+        "key": "friend_message",
+        "label": "Friends",
+        "description": "Wenn dir ein Friend von sich aus schreibt",
+        "group": "system"
+      },
+      {
+        "key": "friend_attention",
+        "label": "Friends: braucht dich",
+        "description": "Wenn ein Friend nach Fehlern pausiert und du ihn wieder einschalten musst",
+        "group": "attention"
+      },
+      {
         "key": "video_ai_ready",
         "label": "KI-Schnitt fertig",
         "description": "Wenn dein KI-Schnitt zur Vorschau bereitsteht",
@@ -491,6 +533,18 @@
         "key": "video_ai_failed",
         "label": "KI-Schnitt fehlgeschlagen",
         "description": "Wenn ein KI-Schnitt nicht erstellt werden konnte",
+        "group": "system"
+      },
+      {
+        "key": "support_message",
+        "label": "Support (Admin)",
+        "description": "Wenn jemand dem Support schreibt",
+        "group": "system"
+      },
+      {
+        "key": "support_reply",
+        "label": "Antworten vom Support",
+        "description": "Wenn der Support auf dein Anliegen antwortet",
         "group": "system"
       },
       {

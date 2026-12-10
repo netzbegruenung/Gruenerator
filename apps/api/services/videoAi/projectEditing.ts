@@ -19,7 +19,13 @@ import { applyOps } from './applyOps.js';
 import { checkDesign } from './decideDesign.js';
 import { reserveVideoAiTrees } from './defaults.js';
 import { planContext, validationContext, type PlanContext } from './projectContext.js';
-import { appendVersion, loadOwnProjectRow, type ProjectRow } from './projectRepository.js';
+import {
+  appendVersion,
+  HIGHLIGHTS_NO_CUT_MESSAGE,
+  isHighlightsParent,
+  loadOwnProjectRow,
+  type ProjectRow,
+} from './projectRepository.js';
 import { type StoredVideoAiAnalysis, type StoredVideoAiVersion } from './projectTypes.js';
 import { reviseEdl, type ReviseInput, type Revision } from './reviseEdl.js';
 import { buildTimeline } from './timeline.js';
@@ -55,6 +61,9 @@ export async function loadEditable(
   const row = await loadOwnProjectRow(id, userId);
   if (!row) return NOT_FOUND;
   const current = row.versions.find((v) => v.version === row.current_version);
+  if (row.status === 'ready' && isHighlightsParent(row)) {
+    return fail(409, HIGHLIGHTS_NO_CUT_MESSAGE);
+  }
   if (row.status !== 'ready' || !row.analysis || !current) {
     return fail(409, 'Der KI-Schnitt ist noch nicht fertig.');
   }
@@ -118,7 +127,9 @@ export async function applyDirectOps(
   if (!applied.ok) return fail(400, applied.error);
   // The same rules as the first cut and a correction round, except length:
   // here the person decides.
-  const valid = validateEdl(applied.edl, validationContext(value.row, value.ctx, null));
+  const valid = validateEdl(applied.edl, validationContext(value.row, value.ctx, null), {
+    baseline: value.current.edl,
+  });
   const problems = [
     ...checkDesign(applied.edl, value.ctx.designBase),
     ...(valid.ok ? [] : valid.errors),

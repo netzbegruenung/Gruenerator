@@ -11,6 +11,7 @@ import { useDocumentChatStore } from '../../stores/documentChatStore';
 import { useSharepicLiveStore } from '../../stores/sharepicLiveStore';
 import { useSocialPostLiveStore } from '../../stores/socialPostLiveStore';
 import { getClientToolExecutor } from '../clientTools';
+import { isThreadTemporary } from '../GrueneratorThreadListAdapter';
 import {
   cancelStream,
   isNetworkDrop,
@@ -896,11 +897,17 @@ export function createGrueneratorModelAdapter(
         injectedCurrentCanvas,
         injectedAttachmentContext,
         seededInitialAssistantMessage,
+        // Every turn of a temporary thread says so: the server only reads it
+        // when it mints the thread — first send, or re-creating a reaped one.
+        temporary: config.threadId
+          ? isThreadTemporary(config.threadId)
+          : useAgentStore.getState().temporaryDraft,
         currentSharepic: (() => {
           const active = useSharepicLiveStore.getState().activeVariant;
           if (!active) return null;
           const { variantId, canvasId, canvasType } = active;
-          return { variantId, canvasId, canvasType };
+          const region = useSharepicLiveStore.getState().markedRegion;
+          return { variantId, canvasId, canvasType, ...(region ? { region } : {}) };
         })(),
         currentSocialPost: (() => {
           const active = useSocialPostLiveStore.getState().activePost;
@@ -934,6 +941,9 @@ export function createGrueneratorModelAdapter(
         };
         return;
       }
+
+      // The mark rode this request; the next turn starts without it.
+      useSharepicLiveStore.getState().setMarkedRegion(null);
 
       let streamOutcome: StreamOutcome = { interrupted: false, indexedDocumentIds: [] };
       // Stop stops the turn on the server too; leaving the thread (detach)

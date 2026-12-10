@@ -242,7 +242,6 @@ const inputStyles = StyleSheet.create({
     flex: 1,
     ...chatType.chatBody,
     minHeight: 40,
-    maxHeight: LINE_HEIGHT * CARD_MAX_LINES,
     paddingVertical: 0,
     textAlignVertical: 'top',
   },
@@ -252,16 +251,25 @@ const inputStyles = StyleSheet.create({
   bar: {
     flex: 1,
     ...chatType.chatBody,
-    maxHeight: LINE_HEIGHT * BAR_MAX_LINES + BAR_INPUT_PADDING_V * 2,
     paddingTop: BAR_INPUT_PADDING_V - IOS_TEXT_BOX_DROP,
     paddingBottom: BAR_INPUT_PADDING_V + IOS_TEXT_BOX_DROP,
     paddingLeft: spacing.xxsmall,
   },
 });
 
-/** Typography + growth bounds for the input, so both controllers size it alike. */
-export function composerInputStyle(variant: ComposerVariant): TextStyle {
-  return variant === 'bar' ? inputStyles.bar : inputStyles.card;
+/**
+ * Typography + growth bounds for the input, so both controllers size it alike.
+ *
+ * The cap counts lines at the system text size (`fontScale`, from
+ * `useWindowDimensions`): iOS scales the line height with the text, and a cap in
+ * unscaled points held two lines at 200 % — the placeholder's second line was not
+ * drawn at all, because UILabel drops a line that does not fit whole (#6271).
+ */
+export function composerInputStyle(variant: ComposerVariant, fontScale: number): TextStyle {
+  const line = LINE_HEIGHT * fontScale;
+  return variant === 'bar'
+    ? { ...inputStyles.bar, maxHeight: line * BAR_MAX_LINES + BAR_INPUT_PADDING_V * 2 }
+    : { ...inputStyles.card, maxHeight: line * CARD_MAX_LINES };
 }
 
 const styles = StyleSheet.create({

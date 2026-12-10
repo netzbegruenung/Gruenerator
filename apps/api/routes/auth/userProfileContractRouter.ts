@@ -154,6 +154,7 @@ export const userProfileContractRouter = s.router(userProfileContract, {
         memory_enabled,
         proactive_briefing_enabled,
         scheduled_tasks_enabled,
+        memory_auto_enabled,
         ai_consent,
       } = args.body;
 
@@ -179,6 +180,7 @@ export const userProfileContractRouter = s.router(userProfileContract, {
         updateData.proactive_briefing_enabled = proactive_briefing_enabled;
       if (scheduled_tasks_enabled !== undefined)
         updateData.scheduled_tasks_enabled = scheduled_tasks_enabled;
+      if (memory_auto_enabled !== undefined) updateData.memory_auto_enabled = memory_auto_enabled;
       // Der Zeitstempel kommt vom Server, nicht vom Client: er ist der Nachweis
       // der Einwilligung (Art. 7 Abs. 1 DSGVO). Widerruf löscht ihn, damit der
       // Dialog beim nächsten Aufruf wieder erscheint.
@@ -190,6 +192,11 @@ export const userProfileContractRouter = s.router(userProfileContract, {
         updateData
       );
       const data = await profileService.updateProfile(user.id, updateData);
+      // Widerruf: die Startvorschläge stammen aus den eigenen Chats, sie gehen mit.
+      if (ai_consent === false) {
+        const { forgetStartSuggestions } = await import('../../services/startSuggestions/cache.js');
+        await forgetStartSuggestions(user.id);
+      }
 
       const sessionUser = args.req.user as UserProfile | undefined;
       if (sessionUser) {

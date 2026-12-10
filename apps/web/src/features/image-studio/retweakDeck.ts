@@ -13,6 +13,7 @@ import {
 } from '@gruenerator/canvas-editor/composer';
 import {
   SHAREPIC_SOURCE_KEY,
+  type SharepicFormat,
   type SharepicPhotoAttribution,
   type SharepicSource,
   type SharepicSpec,
@@ -28,6 +29,8 @@ import type { DesignPage, ReplaceDeckOps } from '@gruenerator/canvas-editor';
  * the model. Like a spec edit (`applySpecEdit`), each page is lifted, composed
  * afresh and gets its hand edits back where they still fit, and the deck is
  * replaced in one undo step. Only the choice changes; the slides stay.
+ * With `format` the deck is composed in another size instead (a layout move:
+ * hand texts and styles stay, hand positions are dropped and counted).
  */
 
 /** The composer, with `ownPhoto` resolving the person's own photos (`upload:N`). */
@@ -59,7 +62,8 @@ export async function retweakDeck(
   getPages: () => readonly DesignPage[],
   deck: string,
   choice: SharepicTweakChoice,
-  compose: RetweakCompose
+  compose: RetweakCompose,
+  format?: SharepicFormat
 ): Promise<{ ops: ReplaceDeckOps; dropped: number } | null> {
   for (let pass = 1; ; pass++) {
     const members = deckPages(getPages(), deck);
@@ -74,7 +78,8 @@ export async function retweakDeck(
       slides: lifted.flatMap((l) => l.slide.slides),
     };
     const previous = applySharepicTweaks(base, before);
-    const fresh = applySharepicTweaks(base, choice);
+    const sized: SharepicSpec = format ? { ...base, format } : base;
+    const fresh = applySharepicTweaks(sized, choice);
     const credits = members.map((m) => m.source.attribution ?? null);
     const uploads = uploadSources(members);
     const options = {
@@ -123,7 +128,7 @@ export async function retweakDeck(
       const source: SharepicSource = {
         v: 1,
         deck,
-        slide: oneSlide(base, i),
+        slide: oneSlide(sized, i),
         attribution: m.source.attribution ?? null,
         ...(Object.keys(choice).length > 0 && { tweaks: choice }),
         baseline: page.baseline,

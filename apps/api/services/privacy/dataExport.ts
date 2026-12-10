@@ -1,0 +1,365 @@
+/**
+ * "Daten exportieren" in the Datenschutz settings (Art. 15/20 DSGVO): the
+ * person's own text data as JSON and Markdown in one ZIP.
+ *
+ * Two halves: `collectExportData` reads (only own, not trashed rows, columns
+ * named explicitly — never secrets such as tokens or API keys),
+ * `buildExportZip` packs and is pure so the layout is testable without a
+ * database. Media files are listed, not included: they can run to gigabytes
+ * and are downloadable from the Mediathek one by one.
+ */
+import { slugifyName } from '@gruenerator/shared/utils';
+import AdmZip from 'adm-zip';
+import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm';
+
+import {
+  chatMessages,
+  chatThreads,
+  documents,
+  profiles,
+  sharedMedia,
+  supportMessages,
+  supportThreads,
+  userAgents,
+  userTemplates,
+  userTextForms,
+} from '../../database/schema/index.js';
+import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
+import { notTrashed } from '../../database/trash.js';
+import { toIsoOrNull } from '../../utils/toIsoString.js';
+import { memoryService } from '../memory/index.js';
+import { computeUserUsage } from '../usage/userUsageStats.js';
+
+import { listSharedContent } from './shareInventory.js';
+
+/**
+ * Uncompressed text ceiling. The response is built in memory and synchronous;
+ * above this the request says so instead of running into the proxy timeout.
+ */
+export const MAX_EXPORT_BYTES = 150 * 1024 * 1024;
+
+export class DataExportTooLargeError extends Error {
+  constructor() {
+    super('data export exceeds MAX_EXPORT_BYTES');
+    this.name = 'DataExportTooLargeError';
+  }
+}
+
+export interface ExportChat {
+  id: string;
+  title: string | null;
+  createdAt: string | null;
+  messages: { role: string; content: string | null; createdAt: string | null }[];
+}
+
+export interface ExportDocument {
+  id: string;
+  title: string;
+  filename: string | null;
+  sourceUrl: string | null;
+  createdAt: string | null;
+  text: string | null;
+}
+
+export interface ExportData {
+  exportedAt: string;
+  profile: Record<string, unknown>;
+  chats: ExportChat[];
+  memories: unknown[];
+  documents: ExportDocument[];
+  agents: unknown[];
+  recipes: unknown[];
+  templates: unknown[];
+  shares: unknown;
+  usage: unknown;
+  media: unknown[];
+  /** Support threads; replies carry the team label, never an admin's identity. */
+  support: {
+    title: string;
+    status: 'offen' | 'erledigt';
+    messages: { from: 'du' | 'support'; text: string; createdAt: string | null }[];
+  }[];
+}
+
+function json(value: unknown): string {
+  return `${JSON.stringify(value, null, 2)}\n`;
+}
+
+function readme(data: ExportData): string {
+  return [
+    'Deine Daten aus dem Grünerator',
+    `Exportiert am ${data.exportedAt}`,
+    '',
+    'Inhalt:',
+    '  profil.json             Dein Profil und deine Einstellungen',
+    `  chats/                  Deine Chats mit allen Nachrichten (${data.chats.length})`,
+    `  erinnerungen.json       Was sich der Grünerator über dich merkt (${data.memories.length})`,
+    `  dokumente/              Deine hochgeladenen Dokumente als Text (${data.documents.length})`,
+    `  agents.json             Deine Agents (${data.agents.length})`,
+    `  rezepte.json            Deine Rezepte (${data.recipes.length})`,
+    `  vorlagen.json           Deine Vorlagen (${data.templates.length})`,
+    '  geteilte-inhalte.json   Was du gerade per Link oder öffentlich teilst',
+    '  nutzung.json            Deine Nutzung der KI-Modelle',
+    `  medien-liste.json       Deine Mediathek als Liste (${data.media.length})`,
+    `  support.json            Deine Anliegen beim Grünerator-Support (${data.support.length})`,
+    '',
+    'Nicht enthalten:',
+    '  Bilder, Videos, Audios und Dateien selbst. Du kannst sie einzeln in der',
+    '  Mediathek herunterladen. medien-liste.json zeigt, was dort liegt.',
+    '  Inhalte im Papierkorb und Inhalte anderer Personen, auch aus Projekten.',
+    '',
+  ].join('\n');
+}
+
+/** Pure: lays the collected data out as files and zips them. */
+export function buildExportZip(data: ExportData): Buffer {
+  const files: [string, string][] = [
+    ['README.txt', readme(data)],
+    ['profil.json', json(data.profile)],
+    ['erinnerungen.json', json(data.memories)],
+    ['agents.json', json(data.agents)],
+    ['rezepte.json', json(data.recipes)],
+    ['vorlagen.json', json(data.templates)],
+    ['geteilte-inhalte.json', json(data.shares)],
+    ['nutzung.json', json(data.usage)],
+    ['medien-liste.json', json(data.media)],
+    ['support.json', json(data.support)],
+  ];
+  for (const chat of data.chats) {
+    files.push([
+      `chats/${slugifyName(chat.title ?? '', 'chat')}-${chat.id.slice(0, 8)}.json`,
+      json(chat),
+    ]);
+  }
+  files.push([
+    'dokumente/index.json',
+    json(data.documents.map(({ text: _text, ...meta }) => meta)),
+  ]);
+  for (const doc of data.documents) {
+    if (doc.text) {
+      files.push([
+        `dokumente/${slugifyName(doc.title, 'dokument')}-${doc.id.slice(0, 8)}.md`,
+        `# ${doc.title}\n\n${doc.text}\n`,
+      ]);
+    }
+  }
+
+  let total = 0;
+  const zip = new AdmZip();
+  for (const [name, content] of files) {
+    const bytes = Buffer.from(content, 'utf8');
+    total += bytes.length;
+    if (total > MAX_EXPORT_BYTES) throw new DataExportTooLargeError();
+    zip.addFile(name, bytes);
+  }
+  return zip.toBuffer();
+}
+
+export async function collectExportData(userId: string): Promise<ExportData> {
+  const db = getDrizzleInstance();
+
+  const [profileRow] = await db
+    .select({
+      display_name: profiles.display_name,
+      first_name: profiles.first_name,
+      last_name: profiles.last_name,
+      username: profiles.username,
+      email: profiles.email,
+      locale: profiles.locale,
+      landesverband_id: profiles.landesverband_id,
+      created_at: profiles.created_at,
+      last_login: profiles.last_login,
+      custom_prompt: profiles.custom_prompt,
+      presseabbinder: profiles.presseabbinder,
+      custom_antrag_gliederung: profiles.custom_antrag_gliederung,
+      default_startpage: profiles.default_startpage,
+      memory_enabled: profiles.memory_enabled,
+      proactive_briefing_enabled: profiles.proactive_briefing_enabled,
+      ai_consent_at: profiles.ai_consent_at,
+      reduce_motion: profiles.reduce_motion,
+      reduce_transparency: profiles.reduce_transparency,
+    })
+    .from(profiles)
+    .where(eq(profiles.id, userId));
+
+  const threads = await db
+    .select({ id: chatThreads.id, title: chatThreads.title, created_at: chatThreads.created_at })
+    .from(chatThreads)
+    .where(and(eq(chatThreads.user_id, userId), notTrashed(chatThreads)))
+    .orderBy(desc(chatThreads.created_at));
+
+  const threadIds = threads.map((t) => t.id);
+  // In a team chat other members write into the owner's thread; their
+  // messages are their data, not the owner's. Assistant replies carry the
+  // user_id of whoever asked, so the same rule applies to both roles.
+  const messages = threadIds.length
+    ? await db
+        .select({
+          thread_id: chatMessages.thread_id,
+          role: chatMessages.role,
+          content: chatMessages.content,
+          created_at: chatMessages.created_at,
+        })
+        .from(chatMessages)
+        .where(
+          and(
+            inArray(chatMessages.thread_id, threadIds),
+            inArray(chatMessages.role, ['user', 'assistant']),
+            or(eq(chatMessages.user_id, userId), isNull(chatMessages.user_id))
+          )
+        )
+        .orderBy(asc(chatMessages.created_at))
+    : [];
+
+  const byThread = new Map<string, ExportChat['messages']>();
+  for (const m of messages) {
+    if (!m.thread_id) continue;
+    const list = byThread.get(m.thread_id) ?? [];
+    list.push({ role: m.role, content: m.content, createdAt: toIsoOrNull(m.created_at) });
+    byThread.set(m.thread_id, list);
+  }
+
+  const docs = await db
+    .select({
+      id: documents.id,
+      title: documents.title,
+      filename: documents.filename,
+      source_url: documents.source_url,
+      created_at: documents.created_at,
+      markdown_content: documents.markdown_content,
+      ocr_text: documents.ocr_text,
+    })
+    .from(documents)
+    .where(and(eq(documents.user_id, userId), notTrashed(documents)))
+    .orderBy(desc(documents.created_at));
+
+  const agents = await db
+    .select({
+      identifier: userAgents.identifier,
+      title: userAgents.title,
+      description: userAgents.description,
+      system_role: userAgents.system_role,
+      opening_message: userAgents.opening_message,
+      share_mode: userAgents.share_mode,
+      created_at: userAgents.created_at,
+      updated_at: userAgents.updated_at,
+    })
+    .from(userAgents)
+    .where(and(eq(userAgents.user_id, userId), notTrashed(userAgents)));
+
+  const recipes = await db
+    .select({
+      mention: userTextForms.mention,
+      title: userTextForms.title,
+      description: userTextForms.description,
+      text_type: userTextForms.text_type,
+      style_block: userTextForms.style_block,
+      examples: userTextForms.examples,
+      share_mode: userTextForms.share_mode,
+      created_at: userTextForms.created_at,
+      updated_at: userTextForms.updated_at,
+    })
+    .from(userTextForms)
+    .where(and(eq(userTextForms.user_id, userId), notTrashed(userTextForms)));
+
+  const templates = await db
+    .select({
+      title: userTemplates.title,
+      description: userTemplates.description,
+      template_type: userTemplates.template_type,
+      external_url: userTemplates.external_url,
+      is_private: userTemplates.is_private,
+      created_at: userTemplates.created_at,
+      updated_at: userTemplates.updated_at,
+    })
+    .from(userTemplates)
+    .where(
+      and(
+        eq(userTemplates.user_id, userId),
+        eq(userTemplates.is_example, false),
+        notTrashed(userTemplates)
+      )
+    );
+
+  const media = await db
+    .select({
+      title: sharedMedia.title,
+      original_filename: sharedMedia.original_filename,
+      media_type: sharedMedia.media_type,
+      mime_type: sharedMedia.mime_type,
+      file_size: sharedMedia.file_size,
+      created_at: sharedMedia.created_at,
+    })
+    .from(sharedMedia)
+    .where(and(eq(sharedMedia.user_id, userId), notTrashed(sharedMedia)))
+    .orderBy(desc(sharedMedia.created_at));
+
+  const supportRows = await db
+    .select({
+      threadId: supportThreads.id,
+      title: supportThreads.title,
+      status: supportThreads.status,
+      role: supportMessages.sender_role,
+      body: supportMessages.body,
+      created_at: supportMessages.created_at,
+    })
+    .from(supportMessages)
+    .innerJoin(supportThreads, eq(supportThreads.id, supportMessages.thread_id))
+    .where(eq(supportThreads.user_id, userId))
+    .orderBy(asc(supportThreads.created_at), asc(supportMessages.created_at));
+  const support = new Map<string, ExportData['support'][number]>();
+  for (const row of supportRows) {
+    let thread = support.get(row.threadId);
+    if (!thread) {
+      thread = {
+        title: row.title,
+        status: row.status === 'resolved' ? 'erledigt' : 'offen',
+        messages: [],
+      };
+      support.set(row.threadId, thread);
+    }
+    thread.messages.push({
+      from: row.role === 'admin' ? 'support' : 'du',
+      text: row.body,
+      createdAt: toIsoOrNull(row.created_at),
+    });
+  }
+
+  const [memories, shares, usage] = await Promise.all([
+    memoryService.list(userId),
+    listSharedContent(userId),
+    computeUserUsage(userId, { from: '2000-01-01' }),
+  ]);
+
+  return {
+    exportedAt: new Date().toISOString(),
+    profile: profileRow ?? {},
+    chats: threads.map((t) => ({
+      id: t.id,
+      title: t.title,
+      createdAt: toIsoOrNull(t.created_at),
+      messages: byThread.get(t.id) ?? [],
+    })),
+    memories: memories.map((m) => ({
+      kind: m.kind,
+      text: m.text,
+      source: m.source,
+      createdAt: toIsoOrNull(m.created_at),
+    })),
+    documents: docs.map((d) => ({
+      id: d.id,
+      title: d.title,
+      filename: d.filename,
+      sourceUrl: d.source_url,
+      createdAt: toIsoOrNull(d.created_at),
+      text: d.markdown_content || d.ocr_text || null,
+    })),
+    agents,
+    recipes,
+    templates,
+    shares,
+    usage,
+    media,
+    support: [...support.values()],
+  };
+}

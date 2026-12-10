@@ -37,6 +37,10 @@ interface Anchor {
 
 const PANEL_WIDTH = 280;
 
+/** The badge sits on a 32 pt avatar; past this scale it would cover it. Its pill grows
+ *  with the text (`minHeight`): at a fixed 16 pt, „9+" was cut off from 200 % on (#6271). */
+export const BADGE_MAX_FONT_SCALE = 1.5;
+
 export function ProfileMenu() {
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? darkTheme : lightTheme;
@@ -73,7 +77,13 @@ export function ProfileMenu() {
         onPress={handleOpen}
         style={styles.trigger}
         hitSlop={8}
-        accessibilityLabel="Profilmenü öffnen"
+        // The badge sits inside the button, and on iOS an accessible element hides its
+        // children: without the count here, VoiceOver never heard it (#6271).
+        accessibilityLabel={
+          unreadCount > 0
+            ? `Profilmenü öffnen, ${unreadCount} ungelesene Benachrichtigungen`
+            : 'Profilmenü öffnen'
+        }
         accessibilityRole="button"
       >
         <ProfileAvatar
@@ -84,7 +94,9 @@ export function ProfileMenu() {
         />
         {unreadCount > 0 && (
           <View style={styles.triggerBadge}>
-            <Text style={styles.triggerBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
+            <Text maxFontSizeMultiplier={BADGE_MAX_FONT_SCALE} style={styles.triggerBadgeText}>
+              {unreadCount > 9 ? '9+' : unreadCount}
+            </Text>
           </View>
         )}
       </Pressable>
@@ -96,14 +108,17 @@ export function ProfileMenu() {
         onRequestClose={() => setOpen(false)}
         statusBarTranslucent
       >
-        <Pressable
-          style={styles.backdrop}
-          onPress={() => setOpen(false)}
-          accessibilityRole="button"
-          accessibilityLabel="Profilmenü schließen"
-        >
+        {/* Backdrop and panel are siblings: on iOS an accessible element hides everything
+            inside it, so a panel nested in the backdrop button was out of VoiceOver's
+            reach — the tree held only „Profilmenü schließen" (#6271). */}
+        <View style={styles.backdrop}>
           <Pressable
-            onPress={(e) => e.stopPropagation()}
+            style={StyleSheet.absoluteFill}
+            onPress={() => setOpen(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Profilmenü schließen"
+          />
+          <View
             style={[
               styles.panel,
               {
@@ -114,7 +129,6 @@ export function ProfileMenu() {
                 borderColor: theme.border,
               },
             ]}
-            accessibilityRole="none"
           >
             <Pressable
               onPress={() => {
@@ -188,8 +202,8 @@ export function ProfileMenu() {
                 {isLoggingOut ? 'Wird abgemeldet…' : 'Abmelden'}
               </Text>
             </Pressable>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
     </>
   );
@@ -207,7 +221,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.error[500],
     borderRadius: 9,
     minWidth: 16,
-    height: 16,
+    minHeight: 16,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 3,

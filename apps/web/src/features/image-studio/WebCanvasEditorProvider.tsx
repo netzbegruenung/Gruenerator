@@ -1,10 +1,12 @@
 import './canvasHost';
+import { formatLabel, getCanvasFormat } from '@ggraphic/editor/templates';
 import { CanvasEditorProvider } from '@gruenerator/canvas-editor';
-import { sharepicBlockSpec, sharepicSeiteSpec } from '@gruenerator/contracts';
+import { sharepicBlockSpec, sharepicFormatSchema, sharepicSeiteSpec } from '@gruenerator/contracts';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { canRequestFeedback, requestFeedback } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useMemo, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import { useAuthStore } from '../../stores/authStore';
 import { fillSpecWithText } from '../vorlagen/fillSpecWithText';
@@ -16,17 +18,22 @@ import {
   sharepicBloeckeQuery,
   sharepicSeitenQuery,
 } from '../vorlagen/hooks/useSharepicVorlagen';
+import { recordVorlageNutzung } from '../vorlagen/recordVorlageNutzung';
 
 import { CanvasChatDraftIdContext } from './CanvasChatDocContext';
+import { canvasQueryOptions, seedCanvasQuery } from './canvasQuery';
 import { fetchEigeneVorlagen } from './eigeneVorlagen';
 import { webCanvasEditorServices } from './webCanvasEditorServices';
 
 import type {
   CanvasDesignService,
   CanvasEditorServices,
+  DesignPage,
   VorlagePage,
 } from '@gruenerator/canvas-editor';
+import type { SharepicTweakChoice } from '@gruenerator/canvas-editor/composer';
 import type {
+  CanvasDocument,
   SharepicBlock,
   SharepicBrand,
   SharepicColor,
@@ -54,28 +61,100 @@ async function composeSpec(
   return pages.map(({ configId, state }) => ({ configId, state }));
 }
 
-/** A single Seite, composed in the design's format. */
-const composeSeite = (seite: SharepicSeite, format: SharepicFormat) =>
-  composeSpec(sharepicSeiteSpec(seite, format), [seite.attribution]);
+/**
+ * A single Seite, composed in the design's format. The editor composes a Seite
+ * only to place it, so each compose below — Seite, filled Seite, AI-drafted
+ * Seite, block — is one use and counted here.
+ */
+const composeSeite = (seite: SharepicSeite, format: SharepicFormat) => {
+  recordVorlageNutzung('seite', seite.id);
+  return composeSpec(sharepicSeiteSpec(seite, format), [seite.attribution]);
+};
 
 /** The „Design" tab: the creator looks of a deck (loaded on the first open, like the composer). */
-const design: CanvasDesignService = {
-  options: async (pages, deck) => (await import('./retweakDeck')).deckTweaks(pages, deck),
-  apply: async (getPages, deck, choice) => {
-    const [{ retweakDeck }, { composeCreatorSharepic, creatorPhotoSrc }] = await Promise.all([
-      import('./retweakDeck'),
-      import('./freitext/composeForRender'),
-    ]);
-    return retweakDeck(getPages, deck, choice, (spec, attributions, { ownPhoto, kiLabel }) =>
+async function recomposeDeck(
+  getPages: () => readonly DesignPage[],
+  deck: string,
+  choice: SharepicTweakChoice,
+  format?: SharepicFormat
+) {
+  const [{ retweakDeck }, { composeCreatorSharepic, creatorPhotoSrc }] = await Promise.all([
+    import('./retweakDeck'),
+    import('./freitext/composeForRender'),
+  ]);
+  return retweakDeck(
+    getPages,
+    deck,
+    choice,
+    (spec, attributions, { ownPhoto, kiLabel }) =>
       composeCreatorSharepic(
         spec,
         attributions,
         (filename) => ownPhoto(filename) ?? creatorPhotoSrc(filename),
         kiLabel
-      )
-    );
-  },
+      ),
+    format
+  );
+}
+
+const design: CanvasDesignService = {
+  options: async (pages, deck) => (await import('./retweakDeck')).deckTweaks(pages, deck),
+  apply: recomposeDeck,
 };
+
+/**
+ * „Größe ändern" for the creator's decks: every deck on the pages composed
+ * afresh in `formatId` (a sharepic size only), in the look it has now. Pages
+ * of no deck keep the editor's generic scaling; null when nothing was
+ * composed.
+ */
+export async function recomposeInSize(
+  pages: readonly DesignPage[],
+  formatId: string
+): Promise<DesignPage[] | null> {
+  const size = sharepicFormatSchema.safeParse(formatId);
+  if (!size.success) return null;
+  const { deckPages, readSharepicSource } = await import('@gruenerator/canvas-editor/composer');
+  const decks = new Set(pages.flatMap((p) => readSharepicSource(p)?.deck ?? []));
+  const out = new Map<string, DesignPage>();
+  for (const deck of decks) {
+    const members = deckPages(pages, deck);
+    const result = await recomposeDeck(
+      () => pages,
+      deck,
+      members[0]?.source.tweaks ?? {},
+      size.data
+    );
+    for (const update of result?.ops.updates ?? []) {
+      const page = pages.find((p) => p.id === update.pageId);
+      if (page) out.set(page.id, { ...page, state: update.state });
+    }
+  }
+  return out.size === 0 ? null : pages.map((p) => out.get(p.id) ?? p);
+}
+
+/** „Kopieren & Größe ändern": the pages (already laid out for `formatId`) stored as a new canvas. */
+export async function createCopyInSize(
+  pages: readonly DesignPage[],
+  formatId: string,
+  title: string
+): Promise<CanvasDocument> {
+  const seeded = pages.map((p, i) => ({ id: `seed-${i}`, configId: p.configId, state: p.state }));
+  const format = getCanvasFormat(formatId);
+  const res = await getContractsClient().canvas.create({
+    body: {
+      title: `${title} (${format ? formatLabel(format) : formatId})`,
+      template_type: seeded[0]!.configId,
+      initial_state: { ...seeded[0]!.state, pages: seeded },
+      format: formatId,
+      page_count: seeded.length,
+    },
+  });
+  if (res.status !== 201) {
+    throw new ApiError(res.status, `Canvas konnte nicht erstellt werden (HTTP ${res.status}).`);
+  }
+  return res.body;
+}
 
 /** „Mit KI hinzufügen": the server picks one of the candidates and writes it as the next page. */
 async function draftNextSeite({
@@ -97,6 +176,7 @@ async function draftNextSeite({
   }
   const seite = candidates.find((s) => s.id === res.body.seiteId);
   if (!seite) throw new Error(`the server picked an unknown Seite: ${res.body.seiteId}`);
+  recordVorlageNutzung('seite', seite.id);
   return { seite, pages: await composeSpec(res.body.spec, res.body.attributions, true) };
 }
 
@@ -105,6 +185,7 @@ async function fillSeite(seite: SharepicSeite, format: SharepicFormat, text: str
   const filled = await fillSpecWithText(sharepicSeiteSpec(seite, format), text);
   // No silent fallback to the sample copy: the person asked to keep their text.
   if (!filled) throw new Error('the draft did not fill the Seite');
+  recordVorlageNutzung('seite', seite.id);
   return composeSpec(filled.spec, filled.attributions, true);
 }
 
@@ -113,6 +194,7 @@ async function composeBlock(
   block: SharepicBlock,
   { format, color }: { format: SharepicFormat; color: SharepicColor }
 ) {
+  recordVorlageNutzung('block', block.id);
   const { composeCreatorSharepic, creatorPhotoSrc } = await import('./freitext/composeForRender');
   const spec = sharepicBlockSpec(block.locale, { ...block, color }, format);
   const composed = await composeCreatorSharepic(spec, [null], creatorPhotoSrc, false);
@@ -137,6 +219,7 @@ export function WebCanvasEditorProvider({
   const userId = useAuthStore((s) => s.user?.id ?? null);
   const draftId = useId();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   // The gallery's „Verwenden": compose the print Vorlage into a new canvas and open it.
   const { openPrintVorlage } = usePrintVorlage();
   const services = useMemo<CanvasEditorServices>(() => {
@@ -158,8 +241,36 @@ export function WebCanvasEditorProvider({
               openPrintAsNew: (vorlage) => void openPrintVorlage(vorlage),
               listBloecke: (brand) => queryClient.fetchQuery(sharepicBloeckeQuery(brand)),
               composeBlock,
+              recordUse: recordVorlageNutzung,
             },
             design,
+            ...(canvasId && {
+              resize: {
+                recompose: recomposeInSize,
+                copy: async (formatId, pages) => {
+                  if (pages.length === 0) return false;
+                  const title =
+                    queryClient.getQueryData(canvasQueryOptions(canvasId).queryKey)?.title ??
+                    'Design';
+                  const copy = await createCopyInSize(pages, formatId, title);
+                  seedCanvasQuery(queryClient, copy);
+                  void navigate(`/studio/canvas/${copy.id}`);
+                  return true;
+                },
+                persistFormat: async (format) => {
+                  const res = await getContractsClient().canvas.update({
+                    params: { id: canvasId },
+                    body: { format },
+                  });
+                  if (res.status !== 200) {
+                    throw new ApiError(res.status, `Größe nicht gespeichert (HTTP ${res.status}).`);
+                  }
+                  queryClient.setQueryData(canvasQueryOptions(canvasId).queryKey, (old) =>
+                    old ? { ...old, format } : old
+                  );
+                },
+              },
+            }),
           }
         : {}),
       feedback: { canRequest: canRequestFeedback, request: requestFeedback },
@@ -172,6 +283,7 @@ export function WebCanvasEditorProvider({
     allowStickerCreator,
     allowVorlagen,
     queryClient,
+    navigate,
     openPrintVorlage,
   ]);
   return (

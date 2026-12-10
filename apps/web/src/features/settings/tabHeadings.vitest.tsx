@@ -13,15 +13,15 @@ import { server } from '../../test/msw-server';
 
 import AccountTab from './tabs/AccountTab';
 import BackgroundTab from './tabs/BackgroundTab';
-import BriefingTab from './tabs/BriefingTab';
 import ConnectorsTab from './tabs/ConnectorsTab';
 import FriendsTab from './tabs/FriendsTab';
 import GeneralTab from './tabs/GeneralTab';
+import InstructionsTab from './tabs/InstructionsTab';
 import LetterheadsSection from './tabs/LetterheadsSection';
 import MemoriesSection from './tabs/MemoriesSection';
 import OnboardingTab from './tabs/OnboardingTab';
-import PersonalizationTab from './tabs/PersonalizationTab';
 import PrivacyTab from './tabs/PrivacyTab';
+import RolesSection from './tabs/RolesSection';
 import SupportTab from './tabs/SupportTab';
 import UsageTab from './tabs/UsageTab';
 import WebsitesTab from './tabs/WebsitesTab';
@@ -37,8 +37,8 @@ const TABS: [string, ComponentType][] = [
   ['allgemein', GeneralTab],
   ['konto', AccountTab],
   ['hintergrund', BackgroundTab],
-  ['personalisierung', PersonalizationTab],
-  ['tagesbriefing', BriefingTab],
+  ['personalisierung', InstructionsTab],
+  ['rollen', RolesSection],
   ['friends', FriendsTab],
   ['datenschutz', PrivacyTab],
   ['nutzung', UsageTab],

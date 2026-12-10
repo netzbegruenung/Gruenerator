@@ -8,7 +8,9 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  FieldError,
   Input,
+  announce,
   toast,
   useConfirm,
 } from '@gruenerator/ui';
@@ -119,8 +121,13 @@ export function WolkePanel({
       return true;
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Die Wolke hat nicht geantwortet.';
-      if (key) setErrors((p) => new Map(p).set(key, message));
-      else toast.error(message);
+      if (key) {
+        setErrors((p) => new Map(p).set(key, message));
+        announce(
+          `${message} Prüfe, ob der Freigabelink noch gültig ist, und versuche es erneut.`,
+          'assertive'
+        );
+      } else toast.error(message);
       return false;
     } finally {
       if (key)
@@ -178,6 +185,8 @@ export function WolkePanel({
       return next;
     });
 
+  const fieldError = duplicate ? 'Dieser Ordner ist bereits im Notebook.' : problem;
+
   return (
     <section aria-label="Wolke-Ordner" className="flex flex-col gap-md">
       <div className="flex flex-col gap-xs">
@@ -193,8 +202,8 @@ export function WolkePanel({
               if (e.key === 'Enter') void connect();
             }}
             placeholder="https://wolke.netzbegruenung.de/s/…"
-            aria-invalid={Boolean(problem) || duplicate}
-            aria-describedby="hub-wolke-hint"
+            aria-invalid={Boolean(fieldError)}
+            aria-describedby={fieldError ? 'hub-wolke-hint hub-wolke-error' : 'hub-wolke-hint'}
             className="h-9 min-w-0 flex-[1_1_15rem]"
           />
           <Button
@@ -206,18 +215,16 @@ export function WolkePanel({
             {connecting ? 'Wird gelesen…' : 'Hinzufügen'}
           </Button>
         </div>
-        <span
-          id="hub-wolke-hint"
-          className={cn(
-            'text-xs text-pretty',
-            problem || duplicate ? 'text-red-700 dark:text-red-400' : 'text-grey-500'
-          )}
-        >
-          {duplicate
-            ? 'Dieser Ordner ist bereits im Notebook.'
-            : (problem ??
-              'In der Wolke: Ordner (oder einzelne Datei) → Teilen → „Link kopieren". Die ersten Dateien werden sofort übernommen, der Rest erscheint unter „Neue Dateien".')}
+        <span id="hub-wolke-hint" className="text-xs text-pretty text-muted-foreground">
+          In der Wolke: Ordner (oder einzelne Datei) → Teilen → „Link kopieren“. Die ersten Dateien
+          werden sofort übernommen, der Rest erscheint unter „Neue Dateien“.
         </span>
+        <FieldError
+          id="hub-wolke-error"
+          className="m-0 text-xs text-pretty text-red-700 dark:text-red-400"
+        >
+          {fieldError}
+        </FieldError>
       </div>
 
       {isOwner && folders.length > 0 ? (
@@ -276,7 +283,7 @@ export function WolkePanel({
                       aria-hidden
                       className={cn(
                         'inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-background',
-                        error ? 'text-red-600' : 'text-secondary-600'
+                        error ? 'text-red-600' : 'text-secondary-600 dark:text-secondary-400'
                       )}
                     >
                       <HiCloud className="size-4" />
@@ -380,10 +387,7 @@ export function WolkePanel({
                 </div>
 
                 {error ? (
-                  <div
-                    role="alert"
-                    className="border-t border-grey-200 bg-red-600/5 px-md py-xs pl-[3.625rem] text-[13px] text-pretty text-red-700 dark:border-grey-700 dark:text-red-400"
-                  >
+                  <div className="border-t border-grey-200 bg-red-600/5 px-md py-xs pl-[3.625rem] text-[13px] text-pretty text-red-700 dark:border-grey-700 dark:text-red-400">
                     {error} Prüfe, ob der Freigabelink noch gültig ist, und versuche es erneut.
                   </div>
                 ) : null}

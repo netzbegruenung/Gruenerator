@@ -32,6 +32,7 @@ export const COLLAB_SUBTYPE_VALUES = [
   'sheets',
   'presentations',
   'video',
+  'pdf',
 ] as const;
 
 export const collabSubtypeSchema = z.enum(COLLAB_SUBTYPE_VALUES);
@@ -205,6 +206,11 @@ export const listDocumentsQuerySchema = z.object({
    * two-line preview per card and was downloading whole documents to do it.
    */
   preview: z.string().optional(),
+  /**
+   * `'pdf'` adds PDF documents to the list. Opt-in so shipped app binaries,
+   * which never send it, keep getting exactly the list they always did.
+   */
+  include: z.enum(['pdf']).optional(),
 });
 
 // ── groupShareController schemas ─────────────────────────────────────────────

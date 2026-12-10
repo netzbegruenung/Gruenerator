@@ -742,11 +742,11 @@ describe('quotes keep their speaker', () => {
       { op: 'remove_item', item: 0 },
       { op: 'set_headline', item: 0, lines: ['Klimaschutz ist', 'Heimatschutz.'] },
       { op: 'set_headline', lines: ['Wir wollen', 'mehr Öffis!'] },
-      { op: 'set_text', item: 0, text: 'Klimaschutz ist Heimatschutz' },
+      { op: 'set_text', item: 0, text: 'Klima ist Heimat.' },
     ];
     const result = validateReview({ ok: false, issues: [], patch }, [1], slides);
     expect(result.ok && result.value.patch).toEqual([
-      { op: 'set_text', item: 0, text: 'Klimaschutz ist Heimatschutz' },
+      { op: 'set_text', item: 0, text: 'Klima ist Heimat.' },
     ]);
   });
 

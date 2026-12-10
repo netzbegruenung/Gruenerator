@@ -2,11 +2,12 @@ import { DOCUMENT_IMPORT_EXTENSIONS } from '../docs/importDocument';
 import { SHEET_IMPORT_EXTENSIONS } from '../sheets/readWorkbook';
 
 /**
- * Welcher Import eine Datei bekommt, entscheidet ihre Endung. Tabellen sind
+ * Welcher Import eine Datei bekommt, entscheidet ihre Endung. PDFs und Tabellen sind
  * offen: ob ein Board oder ein Tabellenblatt entsteht, sieht erst der Dialog an
  * der Kopfzeile (`looksLikeTaskList`).
  */
 export type ImportRoute =
+  | { kind: 'pdf' }
   | { kind: 'document'; presentation: boolean }
   | { kind: 'boardJson' }
   | { kind: 'table' }
@@ -21,6 +22,8 @@ const includes = (list: readonly string[], ext: string) => list.includes(ext);
 
 export function routeForFile(fileName: string): ImportRoute {
   const ext = extensionOf(fileName);
+  // A PDF can stay a PDF (PDF-Editor) or become a text document; the dialog asks.
+  if (ext === '.pdf') return { kind: 'pdf' };
   if (includes(DOCUMENT_IMPORT_EXTENSIONS, ext)) {
     return { kind: 'document', presentation: ext === '.pptx' };
   }

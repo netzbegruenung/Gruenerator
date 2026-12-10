@@ -1,4 +1,7 @@
 ---
+sidebar_custom_props:
+  group: Erste Schritte
+sidebar_label: Deine Daten
 laender: [de, at]
 title: Deine Daten im Grünerator
 sidebar_position: 10

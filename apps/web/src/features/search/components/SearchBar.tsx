@@ -98,14 +98,14 @@ const SearchBar = ({
             'flex items-center justify-center transition-opacity duration-200 disabled:cursor-not-allowed',
             isComposer
               ? cn(
-                  'm-2 size-8 rounded-full bg-primary text-white hover:bg-primary/90',
+                  'm-2 size-8 rounded-full bg-primary-600 text-white hover:bg-primary-600/90',
                   'disabled:opacity-30'
                 )
               : cn(
                   'border-none bg-transparent p-0 transition-colors hover:text-primary-500 disabled:text-grey-400',
                   submitPlacement === 'inline'
                     ? 'size-12 text-foreground'
-                    : 'size-8 text-foreground/70'
+                    : 'size-8 text-muted-foreground'
                 )
           )}
           disabled={loading || !value?.trim()}
@@ -139,7 +139,7 @@ const SearchBar = ({
           <button
             key={index}
             type="button"
-            className="flex items-center gap-1.5 rounded-full border border-grey-200 bg-background-alt px-3 py-1 text-xs text-foreground/70 transition-colors duration-150 hover:border-primary-500 hover:text-primary-600 dark:border-grey-700 max-md:justify-center"
+            className="flex items-center gap-1.5 rounded-full border border-grey-200 bg-background-alt px-3 py-1 text-xs text-muted-foreground transition-colors duration-150 hover:border-primary-500 hover:text-primary-600 dark:border-grey-700 max-md:justify-center"
             onClick={() => question.text && onChange?.(question.text)}
           >
             <span>{question.icon}</span>
@@ -189,8 +189,8 @@ const SearchBar = ({
               className={cn(
                 'w-full flex-1 border-none bg-transparent text-base text-foreground shadow-none outline-none focus:border-none focus:bg-transparent focus:shadow-none focus:outline-none',
                 isComposer
-                  ? 'h-14 min-h-14 px-5 placeholder:text-foreground-muted/60'
-                  : 'h-20 min-h-20 px-7 placeholder:text-foreground/60 max-md:h-[46px] max-md:min-h-[46px] max-md:px-4'
+                  ? 'h-14 min-h-14 px-5 placeholder:text-foreground-muted'
+                  : 'h-20 min-h-20 px-7 placeholder:text-muted-foreground max-md:h-[46px] max-md:min-h-[46px] max-md:px-4'
               )}
               placeholder={placeholder}
               aria-label="Suchfeld"
@@ -235,7 +235,7 @@ const SearchBar = ({
         {!hideDisclaimer && (
           <div
             className={cn(
-              'text-center leading-snug text-foreground opacity-70',
+              'text-center leading-snug text-muted-foreground',
               isComposer ? 'mt-1 hidden text-xs sm:block' : 'mt-md px-sm text-[13px]'
             )}
           >
