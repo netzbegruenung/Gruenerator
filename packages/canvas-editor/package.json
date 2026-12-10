@@ -104,8 +104,8 @@
   },
   "dependencies": {
     "@cantoo/pdf-lib": "^2.11.1",
-    "@ggraphic/core": "0.1.0-alpha.8",
-    "@ggraphic/editor": "0.1.0-alpha.31",
+    "@ggraphic/core": "0.1.0-alpha.9",
+    "@ggraphic/editor": "0.1.0-alpha.32",
     "@ggraphic/schema": "0.1.0-alpha.7",
     "@gruenerator/contracts": "workspace:*",
     "@gruenerator/shared": "workspace:*",
