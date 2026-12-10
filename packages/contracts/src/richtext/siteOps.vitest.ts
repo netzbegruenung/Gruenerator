@@ -175,6 +175,43 @@ describe('applySiteOps', () => {
     expect(item).toMatchObject({ text: 'Mitmachen', link: '#kontakt' });
   });
 
+  it('adds the text blocks with their own fields', () => {
+    const ydoc = seeded();
+    const result = applySiteOps(
+      ydoc,
+      ops([
+        { op: 'add_block', type: 'text', title: 'Mein Weg', subtitle: 'Kurz', text: '**Fett**' },
+        { op: 'add_block', type: 'quote', text: 'Wir schaffen das.', author: 'Anna', role: 'MdB' },
+        {
+          op: 'add_block',
+          type: 'callout',
+          title: 'Mach mit',
+          subtitle: 'Jetzt',
+          button: 'Los',
+          link: '#kontakt',
+        },
+        {
+          op: 'add_block',
+          type: 'faq',
+          items: [{ title: 'Wann?', text: 'Am *Sonntag*.' }],
+        },
+        { op: 'add_block', type: 'highlights', items: [{ title: 'Klima', text: 'Solar.' }] },
+      ]),
+      { newId: seqId }
+    );
+    expect(result.ok).toBe(true);
+    const after = decodeSiteDraft(ydoc);
+    const text = blockOf(after, 'text');
+    expect(text).toMatchObject({ title: 'Mein Weg', lead: 'Kurz' });
+    expect(siteRichTextToMarkdown(text.content)).toBe('**Fett**');
+    expect(blockOf(after, 'quote')).toMatchObject({ text: 'Wir schaffen das.', author: 'Anna' });
+    expect(blockOf(after, 'callout')).toMatchObject({ buttonLabel: 'Los', buttonUrl: '#kontakt' });
+    const faq = blockOf(after, 'faq');
+    expect(faq.items[0]?.title).toBe('Wann?');
+    expect(siteRichTextToMarkdown(faq.items[0]!.content)).toBe('Am *Sonntag*.');
+    expect(blockOf(after, 'highlights').items[0]).toMatchObject({ title: 'Klima', text: 'Solar.' });
+  });
+
   it('refuses a new length overflow but not an old flaw elsewhere on the page', () => {
     const ydoc = seeded();
     const draft = decodeSiteDraft(ydoc);

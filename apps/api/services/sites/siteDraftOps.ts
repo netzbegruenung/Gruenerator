@@ -76,7 +76,7 @@ interface OutlineItem {
   title: string;
   text?: string;
   link?: string;
-  image: string;
+  image?: string;
 }
 
 interface OutlineBlock {
@@ -91,6 +91,10 @@ interface OutlineBlock {
   image?: string;
   layout?: string;
   instagramUsername?: string;
+  author?: string;
+  role?: string;
+  button?: string;
+  link?: string;
   items?: OutlineItem[];
 }
 
@@ -117,6 +121,44 @@ function outlineBlock(block: SiteBlock, rev: string): OutlineBlock {
       return { ...base, layout: block.layout ?? 'standard' };
     case 'about':
       return { ...base, title: block.title, text: siteRichTextToMarkdown(block.content) };
+    case 'text':
+      return {
+        ...base,
+        title: block.title,
+        subtitle: block.lead,
+        text: siteRichTextToMarkdown(block.content),
+      };
+    case 'quote':
+      return { ...base, text: block.text, author: block.author, role: block.role };
+    case 'callout':
+      return {
+        ...base,
+        title: block.title,
+        subtitle: block.text,
+        button: block.buttonLabel,
+        link: block.buttonUrl,
+      };
+    case 'highlights':
+    case 'milestones':
+      return {
+        ...base,
+        title: block.title,
+        items: block.items.map((item) => ({
+          id: item.id,
+          title: item.title,
+          text: item.text,
+        })),
+      };
+    case 'faq':
+      return {
+        ...base,
+        title: block.title,
+        items: block.items.map((item) => ({
+          id: item.id,
+          title: item.title,
+          text: siteRichTextToMarkdown(item.content),
+        })),
+      };
     case 'heroImage':
       return { ...base, title: block.title, subtitle: block.subtitle, image: block.imageUrl };
     case 'themes':

@@ -76,7 +76,7 @@ export function makeSitesReadTool(ctx: PersonalToolCtx): Tool {
   return tool({
     description: `Liest die eigenen Websites der Person (Sites, öffentlich unter grsites.de). Ohne "site": die Liste (Titel, Adresse, Rolle, Status). Mit "site": die Website als Gliederung — Seitenfelder, alle Blöcke in Reihenfolge mit Id, Typ, Text als Markdown und "rev", dazu unter "publish", was dem Veröffentlichen noch fehlt.
 
-NUTZE vor jedem site_bearbeiten: die Ids und revs kommen nur von hier. Die Blöcke: hero (Profil oben, fest), about (Über mich, Markdown), heroImage (Banner mit Bild, Titel, Untertitel), themes (Themenkarten mit Titel, Text, Bild), actions (Mitmach-Knöpfe: Text und Link), socialFeed (Instagram), contact (Kontakt, einmal).`,
+NUTZE vor jedem site_bearbeiten: die Ids und revs kommen nur von hier. Die Blöcke: hero (Profil oben, fest), about (Über mich, Markdown), text (Textabschnitt: title, subtitle als Vorspann, text als Markdown), quote (Zitat: text, author, role), heroImage (Banner mit Bild, Titel, Untertitel), themes (Themenkarten mit Titel, Text, Bild), highlights (Kernpunkte: Karten mit title und kurzem text), milestones (Erfolge: Karten mit title und kurzem text), faq (Fragen: Karten mit title als Frage und text als Antwort in Markdown), actions (Mitmach-Knöpfe: Text und Link), callout (Aufruf-Band: title, subtitle, button, link), socialFeed (Instagram), contact (Kontakt, einmal).`,
     inputSchema: z.object({ site: SITE_REF.optional() }),
     execute: async (args) => {
       const userId = requireUserId(state);
@@ -177,10 +177,10 @@ export function makeSiteEditTool(ctx: PersonalToolCtx): Tool {
 
 Operationen ("op"):
 - set_page {rev (von page), site_title, tagline, profile_image, variant, header, contact_email, contact_phone}
-- set_block {block, rev, title, subtitle, text, image, layout, background, instagramUsername} — nur Felder, die der Blocktyp hat
+- set_block {block, rev, title, subtitle, text, image, layout, background, instagramUsername, author, role, button, link} — nur Felder, die der Blocktyp hat
 - add_block {type, after?, title?, text?, image?, items?} — neuer Block, ohne "after" ans Ende
 - move_block {block, to}, hide_block {block, hidden}
-- add_item / set_item {block, item, rev (des Blocks)} / move_item / remove_item — Karten in themes und actions; bei actions ist "title" der Knopftext und "link" das Ziel (https://, mailto: oder #anker)
+- add_item / set_item {block, item, rev (des Blocks)} / move_item / remove_item — Karten in themes, highlights, milestones, faq und actions; bei actions ist "title" der Knopftext und "link" das Ziel (https://, mailto: oder #anker)
 - remove_block {block, rev} — lieber hide_block, wenn die Person nur „weg“ sagt
 
 Texte als einfaches Markdown: Absätze, "## " und "### ", Listen, **fett**, *kursiv*. Bilder als "stock:<Stichwort>" (passendes Stockbild), "mediathek:<id>" (Bild aus der Mediathek der Person, Id aus media) oder ein Bildpfad aus sites_lesen; "" entfernt das Bild. Keine fremden Bild-URLs.
