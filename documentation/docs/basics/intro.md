@@ -9,7 +9,7 @@ description: 'Was der Grünerator ist, für wen er gemacht wurde und welche Text
 
 # Grünerator – die Grüne KI
 
-![Grünerator Screenshot](/img/screenshot_gruenerator.png)
+![Workplace mit geöffnetem Mehr-Menü und Sternen zum Anheften der Bereiche in der Seitenleiste](/img/screenshot_gruenerator.png)
 
 Der Grünerator ist ein speziell für Bündnis 90/Die Grünen entwickeltes KI-Tool. Er erstellt Texte wie Pressemitteilungen, Social-Media-Beiträge, Anträge für kommunale Parlamente und viele weitere. Außerdem kann er Sharepics "grünerieren" und beim Erstellen von Untertiteln helfen.
 
