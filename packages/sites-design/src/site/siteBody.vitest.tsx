@@ -308,3 +308,32 @@ describe('bar under a heading', () => {
     }
   });
 });
+
+describe('blocks joined on one ground', () => {
+  const sections = (markup: string) =>
+    markup
+      .split('<section')
+      .slice(1)
+      .map((part) => part.slice(0, part.indexOf('>')));
+
+  it('draws two text blocks in a row as one band with a short gap', () => {
+    const page = textBlocksSnapshot();
+    const text = page.sections.blocks.find((block) => block.type === 'text') as SiteBlock;
+    const blocks = page.sections.blocks.flatMap((block) =>
+      block === text ? [text, { ...text, id: 'text-2' }] : [block]
+    );
+    const [first, second] = sections(html(withBlocks(page, blocks))).filter((tag) =>
+      tag.includes('data-block-type="text"')
+    );
+    expect(first).toContain('data-joined-below=""');
+    expect(first).not.toContain('data-joined-above=""');
+    expect(second).toContain('data-joined-above=""');
+    expect(/data-ground="(\w+)"/.exec(first ?? '')?.[1]).toBe(
+      /data-ground="(\w+)"/.exec(second ?? '')?.[1]
+    );
+  });
+
+  it('joins nothing on a page whose blocks all alternate', () => {
+    expect(html(textBlocksSnapshot())).not.toMatch(/data-joined-(above|below)=""/);
+  });
+});
