@@ -150,6 +150,7 @@ export const userProfileContractRouter = s.router(userProfileContract, {
         reduce_motion,
         reduce_transparency,
         show_skip_link,
+        show_page_elements,
         tts_voice_id,
         memory_enabled,
         proactive_briefing_enabled,
@@ -174,6 +175,7 @@ export const userProfileContractRouter = s.router(userProfileContract, {
       if (reduce_motion !== undefined) updateData.reduce_motion = reduce_motion;
       if (reduce_transparency !== undefined) updateData.reduce_transparency = reduce_transparency;
       if (show_skip_link !== undefined) updateData.show_skip_link = show_skip_link;
+      if (show_page_elements !== undefined) updateData.show_page_elements = show_page_elements;
       if (tts_voice_id !== undefined) updateData.tts_voice_id = tts_voice_id;
       if (memory_enabled !== undefined) updateData.memory_enabled = memory_enabled;
       if (proactive_briefing_enabled !== undefined)

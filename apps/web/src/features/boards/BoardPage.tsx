@@ -2,7 +2,6 @@ import { EditorChatPanel } from '@gruenerator/chat';
 import { CollabUnavailable, getAuthErrorMessage, useSyncGate } from '@gruenerator/collab';
 import { DocsProvider } from '@gruenerator/docs';
 import { getContractsClient } from '@gruenerator/shared/api';
-import { isLegacyExcalidrawDoc } from '@gruenerator/shared/boards/whiteboardDoc';
 import { slugifyName } from '@gruenerator/shared/utils';
 import {
   ConfirmDialogProvider,
@@ -226,9 +225,6 @@ function BoardContent() {
 
   const boardType = getBoardType(board);
   const isWhiteboard = boardType === 'whiteboard';
-  // A legacy Excalidraw drawing is download-only; its copy would come out empty
-  // (copyWhiteboardDoc carries only the ggraphic page). Goes with the Excalidraw cleanup.
-  const isLegacyWhiteboard = isWhiteboard && isSynced && isLegacyExcalidrawDoc(ydoc);
 
   return (
     <div className="relative flex flex-col h-dvh bg-background">
@@ -248,7 +244,7 @@ function BoardContent() {
         onRename={handleRename}
         onOpenSettings={isWhiteboard ? undefined : () => setSettingsOpen(true)}
         onOpenActivity={isWhiteboard ? undefined : () => setActivityOpen(true)}
-        onDuplicate={isLegacyWhiteboard ? undefined : handleDuplicate}
+        onDuplicate={handleDuplicate}
         onExport={isWhiteboard ? undefined : handleExport}
         onOpenFullSettings={isWhiteboard ? undefined : openFullSettings}
         compact={isWhiteboard}
