@@ -1,4 +1,12 @@
-import { SITE_TITLE_MAX, type SiteBlock, type SiteDraft } from '@gruenerator/contracts';
+import {
+  SITE_ABOUT_MAX_LENGTH,
+  SITE_ACTION_TEXT_MAX,
+  SITE_SECTION_TITLE_MAX,
+  SITE_THEME_CONTENT_MAX_LENGTH,
+  SITE_TITLE_MAX,
+  type SiteBlock,
+  type SiteDraft,
+} from '@gruenerator/contracts';
 import { decodeSiteDraft, setSiteField } from '@gruenerator/contracts/site-ydoc';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -105,8 +113,26 @@ describe('field bindings', () => {
     expect(textBinding('sections.about.title', 'about')).toBeNull();
     expect(textBinding('profile_image', null)).toBeNull();
     expect(textBinding('tagline', null)).not.toBeNull();
-    expect(richTextBinding('blocks.a.content')).not.toBeNull();
-    expect(richTextBinding('blocks.a.items.t.content')).not.toBeNull();
-    expect(richTextBinding('blocks.a.items.t.title')).toBeNull();
+    expect(richTextBinding('blocks.a.content', 'about')).not.toBeNull();
+    expect(richTextBinding('blocks.a.items.t.content', 'themes')).not.toBeNull();
+    expect(richTextBinding('blocks.a.items.t.title', 'themes')).toBeNull();
+  });
+
+  it('binds every text leaf a card type lists, and only those', () => {
+    expect(textBinding('blocks.b1.items.i1.text', 'actions')?.maxLength).toBe(SITE_ACTION_TEXT_MAX);
+    expect(textBinding('blocks.b1.items.i1.link', 'actions')).toBeNull();
+    expect(textBinding('blocks.b1.items.i1.title', 'themes')?.maxLength).toBe(
+      SITE_SECTION_TITLE_MAX
+    );
+  });
+
+  it('takes the rich-text limit from the block type', () => {
+    expect(richTextBinding('blocks.b1.content', 'about')?.maxLength).toBe(SITE_ABOUT_MAX_LENGTH);
+    expect(richTextBinding('blocks.b1.items.i1.content', 'themes')?.maxLength).toBe(
+      SITE_THEME_CONTENT_MAX_LENGTH
+    );
+    expect(richTextBinding('blocks.b1.content', 'themes')).toBeNull();
+    expect(richTextBinding('blocks.b1.items.i1.content', 'actions')).toBeNull();
+    expect(richTextBinding('blocks.b1.content', null)).toBeNull();
   });
 });

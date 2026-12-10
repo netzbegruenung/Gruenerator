@@ -2,11 +2,13 @@ import { Button } from '@gruenerator/ui';
 
 interface AddItemButtonProps {
   label: string;
+  /** The card limit, named once it is reached. */
+  max: number;
   disabled: boolean;
   onAdd: () => void;
 }
 
-export function AddItemButton({ label, disabled, onAdd }: AddItemButtonProps) {
+export function AddItemButton({ label, max, disabled, onAdd }: AddItemButtonProps) {
   return (
     <div>
       <Button
@@ -20,7 +22,7 @@ export function AddItemButton({ label, disabled, onAdd }: AddItemButtonProps) {
       </Button>
       {disabled && (
         <p className="text-xs text-grey-500 dark:text-grey-400 mt-1" role="status">
-          Höchstens 6
+          Höchstens {max}
         </p>
       )}
     </div>

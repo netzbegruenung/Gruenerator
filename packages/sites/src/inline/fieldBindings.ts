@@ -9,6 +9,7 @@ import {
   SITE_TITLE_MAX,
   type SiteBlock,
   type SiteBlockType,
+  type SiteCardType,
   type SiteDraft,
 } from '@gruenerator/contracts';
 import { getBlockFragment, getItemFragment } from '@gruenerator/contracts/site-ydoc';
@@ -50,10 +51,22 @@ const BLOCK_TEXT: Partial<Record<SiteBlockType, Record<string, number>>> = {
   contact: { title: SITE_SECTION_TITLE_MAX },
   socialFeed: { title: SITE_SECTION_TITLE_MAX },
 };
-const ITEM_TEXT: Partial<Record<SiteBlockType, { leaf: 'title' | 'text'; max: number }>> = {
-  themes: { leaf: 'title', max: SITE_SECTION_TITLE_MAX },
-  actions: { leaf: 'text', max: SITE_ACTION_TEXT_MAX },
+/** Text leaves of each card type, with their limits. */
+const ITEM_TEXT: Partial<Record<SiteCardType, Record<string, number>>> = {
+  themes: { title: SITE_SECTION_TITLE_MAX },
+  actions: { text: SITE_ACTION_TEXT_MAX },
 };
+
+/** Rich-text `content` of a block or of its cards, with its limit. */
+const RICH_TEXT: {
+  block: Partial<Record<SiteBlockType, number>>;
+  item: Partial<Record<SiteCardType, number>>;
+} = {
+  block: { about: SITE_ABOUT_MAX_LENGTH },
+  item: { themes: SITE_THEME_CONTENT_MAX_LENGTH },
+};
+
+const isCardType = (type: SiteBlockType): type is SiteCardType => type in ITEM_TEXT;
 
 const findBlock = (draft: SiteDraft, id: string): SiteBlock | undefined =>
   draft.blocks.find((block) => block.id === id);
@@ -94,9 +107,10 @@ export function textBinding(path: string, type: SiteBlockType | null): TextBindi
       maxLength: max,
     };
   }
-  if (address.kind === 'item' && type !== null) {
-    const text = ITEM_TEXT[type];
-    if (!text || text.leaf !== address.leaf) return null;
+  if (address.kind === 'item' && type !== null && isCardType(type)) {
+    const leaf = address.leaf;
+    const max = ITEM_TEXT[type]?.[leaf];
+    if (max === undefined) return null;
     return {
       read: (d) => {
         const block = findBlock(d, address.blockId);
@@ -104,37 +118,46 @@ export function textBinding(path: string, type: SiteBlockType | null): TextBindi
           block && 'items' in block
             ? block.items.find((entry) => entry.id === address.itemId)
             : undefined;
-        const value = item ? (item as Record<string, unknown>)[text.leaf] : '';
+        const value = item ? (item as Record<string, unknown>)[leaf] : '';
         return typeof value === 'string' ? value : '';
       },
+      // Boundary cast: `leaf` is one of the card type's text fields listed in ITEM_TEXT.
       write: (actions, _d, value) =>
-        actions.updateItem(address.blockId, address.itemId, { [text.leaf]: value }),
-      maxLength: text.max,
+        actions.updateItem(address.blockId, address.itemId, { [leaf]: value } as never),
+      maxLength: max,
     };
   }
   return null;
 }
 
-export function richTextBinding(path: string): RichTextBinding | null {
+/** The binding of a rich-text field; `type` is the type of the block the path points into. */
+export function richTextBinding(path: string, type: SiteBlockType | null): RichTextBinding | null {
   const address = parseFieldPath(path);
-  if (address?.kind === 'block' && address.leaf === 'content') {
+  if (type === null || !address) return null;
+  if (address.kind === 'block' && address.leaf === 'content') {
+    const max = RICH_TEXT.block[type];
+    if (max === undefined) return null;
     return {
       fragment: (ydoc, d) =>
-        findBlock(d, address.blockId)?.type === 'about'
+        findBlock(d, address.blockId)?.type === type
           ? getBlockFragment(ydoc, address.blockId)
           : null,
-      maxLength: SITE_ABOUT_MAX_LENGTH,
+      maxLength: max,
     };
   }
-  if (address?.kind === 'item' && address.leaf === 'content') {
+  if (address.kind === 'item' && address.leaf === 'content' && isCardType(type)) {
+    const max = RICH_TEXT.item[type];
+    if (max === undefined) return null;
     return {
       fragment: (ydoc, d) => {
         const block = findBlock(d, address.blockId);
-        return block?.type === 'themes' && block.items.some((item) => item.id === address.itemId)
+        return block?.type === type &&
+          'items' in block &&
+          block.items.some((item) => item.id === address.itemId)
           ? getItemFragment(ydoc, address.itemId)
           : null;
       },
-      maxLength: SITE_THEME_CONTENT_MAX_LENGTH,
+      maxLength: max,
     };
   }
   return null;
