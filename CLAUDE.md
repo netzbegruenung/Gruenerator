@@ -88,7 +88,6 @@ Jedes Projekt (eine Art, `group_type` spielt keine Rolle) hat Feed und „Alle�
 - **F0:** configId `whiteboard`, die State-Keys `stickyNotes`, `penStrokes`, `connectors`, `boardSections`, das Awareness-Feld `boardCursor` und der Text-Key `additionalTexts`. Gespeicherte Dokumente und ältere Clients lesen sie.
 - **Lesen ohne Editor:** Die Vorschau (Hocuspocus `contentPreviews.ts`) und der Text-Auszug in `BoardService` (auch für die Mobile-Textliste) lesen die Texte über `whiteboardTexts`/`hasWhiteboardPage` aus `@gruenerator/shared` `boards/whiteboardDoc.ts`; das Duplizieren kopiert über `copyWhiteboardDoc` daneben. Wer das Dokumentlayout anfasst, ändert diese eine Datei.
 - **Kommentare** hängen an Elementen: `board_comments.card_id` ist die Element-Id. Gelöschte Elemente behalten ihre Kommentare in der Liste „Kommentare zu gelöschten Elementen“.
-- **Altbestand (Excalidraw):** Whiteboards aus der Excalidraw-Zeit zeigt `WhiteboardView` nur noch als Download (`WhiteboardUnavailable`), erkannt über `isLegacyExcalidrawDoc`. Dieser Zweig samt `legacyExcalidrawTexts` fällt nach der Download-Frist weg (eigener PR).
 - **Grenze:** ab `BOARD_SOFT_LIMIT` (2.000 Elemente) wird es langsam; eine sichtbare Warnung gibt es noch nicht.
 
 ### Database & Migrations
