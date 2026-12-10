@@ -51,6 +51,7 @@ import {
   type MentionableUserAgentRow,
   type UserAgentPatch,
 } from '../../../services/userAgents/userAgentsRepository.js';
+import { awaitingConfirmation } from '../services/awaitingConfirmation.js';
 import { emitToolConfirmAction, newActionId } from '../services/confirmActionService.js';
 
 import {
@@ -590,6 +591,6 @@ Teilen wird der Person als Karte zur Bestätigung angezeigt — kündige nichts 
     ]);
     const note = `Bestätigung zum Teilen von „${agent.title}" mit „${group.name}" angefordert.`;
     groundNote(sourceRegistry, 'Teilen', note);
-    return { ok: true, needsConfirmation: true, note };
+    return awaitingConfirmation(note);
   }
 }

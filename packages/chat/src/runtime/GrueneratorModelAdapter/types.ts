@@ -36,7 +36,8 @@ export type GrueneratorMessageMetadata = {
   followUpSuggestions?: string[];
   agentId?: string;
   agentMention?: string;
-  confirmAction?: ConfirmActionData;
+  /** All confirm cards of the answer, in arrival order (one per actionId). */
+  confirmActions?: ConfirmActionData[];
   createdDocument?: DocumentCreatedData;
   /** Notebook found little relevant to answer with (`evidence_weak`); rendered
    *  as a quiet note under the answer instead of a toast (AssistantMessage.tsx). */

@@ -92,7 +92,10 @@ describe('applySiteDraftOps', () => {
   it('maps a changed draft to the stale block ids', async () => {
     queryMock.mockResolvedValue([row]);
     internalMock.mockRejectedValue(
-      new HocuspocusInternalError('x', 409, { code: 'SITE_DRAFT_CHANGED', stale: ['b1'] })
+      new HocuspocusInternalError('POST', '/site/x/ops', 409, {
+        code: 'SITE_DRAFT_CHANGED',
+        stale: ['b1'],
+      })
     );
     const result = await applySiteDraftOps('u1', SITE_ID, [
       { op: 'remove_block', block: 'b1', rev: 'abcdef12' },
@@ -104,7 +107,7 @@ describe('applySiteDraftOps', () => {
     queryMock.mockResolvedValue([row]);
     const issues = [{ path: 'ops.0', message: 'Block „b1“ gibt es nicht' }];
     internalMock.mockRejectedValue(
-      new HocuspocusInternalError('x', 400, { code: 'SITE_OPS_INVALID', issues })
+      new HocuspocusInternalError('POST', '/site/x/ops', 400, { code: 'SITE_OPS_INVALID', issues })
     );
     const result = await applySiteDraftOps('u1', SITE_ID, [
       { op: 'hide_block', block: 'b1', hidden: true },

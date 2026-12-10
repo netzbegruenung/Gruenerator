@@ -10,15 +10,19 @@ const INTERNAL_URL = process.env.HOCUSPOCUS_INTERNAL_URL || 'http://localhost:12
 const INTERNAL_TOKEN = process.env.HOCUSPOCUS_INTERNAL_TOKEN || '';
 const FETCH_TIMEOUT_MS = 5000;
 
-/** A non-2xx answer of the internal API, with its status and parsed JSON body (or null). */
+/** A non-2xx answer of the internal API, with its parsed JSON body (or null). */
 export class HocuspocusInternalError extends Error {
   constructor(
-    message: string,
+    method: string,
+    path: string,
     readonly status: number,
     readonly body: unknown
   ) {
-    super(message);
-    this.name = 'HocuspocusInternalError';
+    const detail =
+      body && typeof body === 'object' && typeof (body as { error?: unknown }).error === 'string'
+        ? (body as { error: string }).error
+        : JSON.stringify(body ?? '');
+    super(`internal ${method} ${path} returned ${status}: ${detail.slice(0, 200)}`);
   }
 }
 
@@ -44,17 +48,13 @@ async function send(
   }
   if (!res.ok) {
     const text = await res.text().catch(() => '');
-    let parsed: unknown = null;
+    let body: unknown = text;
     try {
-      parsed = JSON.parse(text);
+      body = JSON.parse(text);
     } catch {
-      // not JSON, e.g. an HTML error page
+      // not JSON (e.g. Express's HTML 404): keep the text
     }
-    throw new HocuspocusInternalError(
-      `internal ${method} ${path} returned ${res.status}: ${text.slice(0, 200)}`,
-      res.status,
-      parsed
-    );
+    throw new HocuspocusInternalError(method, path, res.status, body);
   }
   return res.json();
 }

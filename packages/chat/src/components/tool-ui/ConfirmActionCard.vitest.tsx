@@ -15,18 +15,19 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useArtifactLiveStore } from '../../stores/artifactLiveStore';
+import { useConfirmActionStore } from '../../stores/confirmActionStore';
 
-import { ConfirmActionCard } from './ConfirmActionCard';
+import { ConfirmActionList } from './ConfirmActionCard';
 
 import type { ConfirmActionData, ConfirmActionType } from '../../types/messageMetadata';
 
 const confirmChatAction = vi.hoisted(() => vi.fn());
 vi.mock('../../lib/confirmAction', () => ({ confirmChatAction }));
 
-function actionOf(type: ConfirmActionType): ConfirmActionData {
+function actionOf(type: ConfirmActionType, actionId = 'a1'): ConfirmActionData {
   return {
     threadId: 't1',
-    actionId: 'a1',
+    actionId,
     type,
     title: 'Projekt „Klima-AG" anlegen',
     description: 'Legt ein persönliches Projekt an.',
@@ -37,7 +38,7 @@ function actionOf(type: ConfirmActionType): ConfirmActionData {
   };
 }
 
-function renderCard(type: ConfirmActionType) {
+function renderCards(actions: ConfirmActionData[]) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
@@ -51,16 +52,21 @@ function renderCard(type: ConfirmActionType) {
   const user = userEvent.setup();
   render(
     <QueryClientProvider client={queryClient}>
-      <ConfirmActionCard action={actionOf(type)} />
+      <ConfirmActionList actions={actions} />
     </QueryClientProvider>
   );
   return { invalidatedKeys, user };
+}
+
+function renderCard(type: ConfirmActionType) {
+  return renderCards([actionOf(type)]);
 }
 
 const USER_GROUPS_KEY = JSON.stringify(['userGroups']);
 
 beforeEach(() => {
   vi.clearAllMocks();
+  useConfirmActionStore.setState({ cards: {} });
   confirmChatAction.mockResolvedValue({ status: 'confirmed', url: '/gruppen/klima-ag-abc234' });
 });
 
@@ -115,5 +121,42 @@ describe('ConfirmActionCard — Markierung nach einer Textänderung', () => {
     const { user } = renderCard('save_as_doc');
     await user.click(screen.getByRole('button', { name: 'Anlegen' }));
     expect(useArtifactLiveStore.getState().highlightRequest).toBeNull();
+  });
+});
+
+describe('ConfirmActionList — mehrere Karten einer Antwort', () => {
+  // Live 10.12.2026: 13 Board-Karten vorgeschlagen, nur die letzte war zu sehen.
+  const board = (n: number): ConfirmActionData => ({
+    ...actionOf('modify_board', `card-${n}`),
+    title: `Karte ${n}`,
+    confirmLabel: 'Hinzufügen',
+  });
+
+  it('zeigt jede Karte und bietet „Alle bestätigen" an', () => {
+    renderCards([board(1), board(2), board(3)]);
+    expect(screen.getAllByRole('button', { name: 'Hinzufügen' })).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'Alle bestätigen (3)' })).toBeTruthy();
+  });
+
+  it('bestätigt alle offenen Karten nacheinander und lässt entschiedene aus', async () => {
+    confirmChatAction.mockImplementation(async (_action: ConfirmActionData, confirmed: boolean) =>
+      confirmed ? { status: 'confirmed', url: '/boards/b1' } : { status: 'rejected' }
+    );
+    const { user } = renderCards([board(1), board(2), board(3)]);
+    await user.click(screen.getAllByRole('button', { name: 'Abbrechen' })[0]);
+    await user.click(screen.getByRole('button', { name: 'Alle bestätigen (2)' }));
+    const calls = confirmChatAction.mock.calls as Array<[ConfirmActionData, boolean]>;
+    expect(calls.map(([action, confirmed]) => [action.actionId, confirmed])).toEqual([
+      ['card-1', false],
+      ['card-2', true],
+      ['card-3', true],
+    ]);
+    expect(screen.getAllByRole('link', { name: /Board öffnen/ })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /Alle bestätigen/ })).toBeNull();
+  });
+
+  it('zeigt bei einer einzelnen Karte keinen Sammelknopf', () => {
+    renderCards([board(1)]);
+    expect(screen.queryByRole('button', { name: /Alle bestätigen/ })).toBeNull();
   });
 });

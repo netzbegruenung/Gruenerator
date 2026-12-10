@@ -92,6 +92,7 @@ import {
 } from '../../../services/user/textFormRepository.js';
 import { isShareableTextForm } from '../../../services/user/textFormVisibility.js';
 import { collectTakenMentions } from '../../userTextForms/textFormRouterHelpers.js';
+import { awaitingConfirmation } from '../services/awaitingConfirmation.js';
 import { emitToolConfirmAction, newActionId } from '../services/confirmActionService.js';
 
 import {
@@ -783,7 +784,7 @@ brief ist die Beschreibung der Person, was das Rezept tun soll — Textsorte, An
     ]);
     const note = `Bestätigung zum Teilen von „${form.title}" mit „${group.name}" angefordert.`;
     groundNote(sourceRegistry, 'Teilen', note);
-    return { ok: true, needsConfirmation: true, note };
+    return awaitingConfirmation(note);
   }
 
   /**
