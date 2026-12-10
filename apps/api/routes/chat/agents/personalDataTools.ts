@@ -94,6 +94,7 @@ import {
   ArtifactNotReadableError,
   type ArtifactReadKind,
 } from '../services/artifactReader.js';
+import { awaitingConfirmation } from '../services/awaitingConfirmation.js';
 import { emitToolConfirmAction, newActionId } from '../services/confirmActionService.js';
 import { extractTextContent } from '../services/messageHelpers.js';
 import {
@@ -740,7 +741,7 @@ NUTZE FÜR: eigene Dokumente auflisten (list), Titel, Art und Link eines Dokumen
       ]);
       const note = `Bestätigung zum Teilen von „${shareTarget.title}" mit „${group.name}" angefordert.`;
       groundNote(sourceRegistry, 'Teilen', note);
-      return { ok: true, note };
+      return awaitingConfirmation(note);
     },
   });
 }
@@ -1231,7 +1232,7 @@ NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards
         ]);
         const note = `Bestätigung zum Hinzufügen von „${args.title.trim()}" zu „${board.title}" angefordert.`;
         groundNote(sourceRegistry, 'Karte hinzufügen', note);
-        return { ok: true, note };
+        return awaitingConfirmation(note);
       }
 
       // Direct card edits (edit_card/move_card/set_due/assign) — need write access.

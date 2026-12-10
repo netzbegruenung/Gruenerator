@@ -19,6 +19,7 @@ import {
 } from '../../../services/docs/docTextEditService.js';
 import { loadDocumentProse } from '../../docs/docProseReader.js';
 import { checkDocumentWriteAccess } from '../../docs/documentAccess.js';
+import { awaitingConfirmation } from '../services/awaitingConfirmation.js';
 import { emitToolConfirmAction, newActionId } from '../services/confirmActionService.js';
 
 import { confirmedArgs, confirmGate, recordArtifactEdit } from './confirmGate.js';
@@ -150,11 +151,7 @@ NUTZE bei jeder Änderung an einem vorhandenen Dokument, mit dem Wortlaut der Pe
           ]),
           'Verwerfen'
         );
-        return {
-          ok: true,
-          needsConfirmation: true,
-          note: 'Eine Bestätigungskarte mit Vorher/Nachher wurde angezeigt; die Person entscheidet dort. Noch nichts geändert.',
-        };
+        return awaitingConfirmation('Eine Bestätigungskarte mit Vorher/Nachher wurde angezeigt.');
       }
       const stop = confirmGate({
         state: ctx.state,
