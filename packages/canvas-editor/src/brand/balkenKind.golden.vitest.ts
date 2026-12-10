@@ -179,6 +179,7 @@ describe('balken selection', () => {
       rotation: 8,
       canAlign: true,
       canDistribute: false,
+      canGroup: false,
       canUngroup: false,
       canEditText: true,
     });
