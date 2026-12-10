@@ -6,6 +6,7 @@ import { type SiteLinks, sitePaths } from '../model/paths.js';
 import { type SiteRenderMode } from '../model/visibility.js';
 import {
   fullSnapshot,
+  homeBlocks,
   maxSnapshot,
   minimalSnapshot,
   withBlock,
@@ -134,7 +135,7 @@ describe('SiteBody', () => {
     const out = html(
       withBlocks(
         fullSnapshot(),
-        fullSnapshot().sections.blocks.filter((b) => b.type !== 'themes' && b.type !== 'actions')
+        homeBlocks(fullSnapshot()).filter((b) => b.type !== 'themes' && b.type !== 'actions')
       )
     );
     expect(sections(out)).not.toContain('themes');
@@ -213,13 +214,13 @@ describe('SiteBody', () => {
 describe('block list', () => {
   const twoThemes = (): PublishedSiteSnapshot => {
     const s = fullSnapshot();
-    const themes = s.sections.blocks.find((b) => b.type === 'themes')!;
+    const themes = homeBlocks(s).find((b) => b.type === 'themes')!;
     const copy = {
       ...themes,
       id: 'themes2',
       items: themes.type === 'themes' ? themes.items.map((i) => ({ ...i, id: `${i.id}b` })) : [],
     } as SiteBlock;
-    const blocks = [...s.sections.blocks];
+    const blocks = [...homeBlocks(s)];
     blocks.splice(blocks.indexOf(themes) + 1, 0, copy);
     return withBlocks(s, blocks);
   };
@@ -274,7 +275,7 @@ describe('block list', () => {
 
   it('renders blocks in the order of the list', () => {
     const s = fullSnapshot();
-    const [hero, ...rest] = s.sections.blocks;
+    const [hero, ...rest] = homeBlocks(s);
     const out = html(withBlocks(s, [hero!, ...rest.reverse()]));
     expect(sections(out)).toEqual(['hero', ...STANDARD.slice(1).reverse()]);
   });

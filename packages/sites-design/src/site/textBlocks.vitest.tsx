@@ -5,7 +5,12 @@ import { describe, expect, it } from 'vitest';
 import { blockGrounds } from '../model/grounds.js';
 import { sitePaths } from '../model/paths.js';
 import { type SiteRenderMode } from '../model/visibility.js';
-import { emptyTextBlocks, textBlocksSnapshot, withBlocks } from '../testing/fixtures.js';
+import {
+  emptyTextBlocks,
+  homeBlocks,
+  textBlocksSnapshot,
+  withBlocks,
+} from '../testing/fixtures.js';
 
 import { type SiteEditSlots } from './layout.js';
 import { SiteBody } from './SiteBody.js';
@@ -88,7 +93,7 @@ describe.each(TYPES)('%s block', (type, anchor, fields) => {
 describe('quote block', () => {
   it('sits on the deep ground in Austria in every variant, on paper in Germany', () => {
     for (const variant of ['dunkel', 'hell', 'leuchtend'] as const) {
-      const blocks = textBlocksSnapshot().sections.blocks;
+      const blocks = homeBlocks(textBlocksSnapshot());
       expect(blockGrounds(blocks, variant, 'de-AT', false).get('qu')).toBe('deep');
       expect(['paper', 'surface']).toContain(
         blockGrounds(blocks, variant, 'de-DE', false).get('qu')
@@ -107,7 +112,7 @@ describe('callout block', () => {
   const withLink = (buttonUrl: string) =>
     withBlocks(
       textBlocksSnapshot(),
-      textBlocksSnapshot().sections.blocks.map((b) =>
+      homeBlocks(textBlocksSnapshot()).map((b) =>
         b.type === 'callout' ? ({ ...b, buttonUrl } as SiteBlock) : b
       )
     );

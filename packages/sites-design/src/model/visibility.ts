@@ -6,6 +6,7 @@ import {
 } from '@gruenerator/contracts';
 
 import { safeHref, telHref } from './links.js';
+import { resolveLink, sitePageOf } from './pages.js';
 
 export type SiteRenderMode = 'public' | 'preview';
 
@@ -33,6 +34,9 @@ export const hasCardText = (item: { title: string; text: string }): boolean =>
 /** A question the public page shows: an answer without its question would be a riddle. */
 export const hasQuestion = (item: { title: string }): boolean => item.title.trim() !== '';
 
+/** Stands in for the real paths: only whether a link resolves matters here, not where to. */
+const PAGE_LINK_PROBE = { home: '/', page: () => '/' };
+
 export function isBlockEmpty(block: SiteBlock, snapshot: PublishedSiteSnapshot): boolean {
   switch (block.type) {
     case 'hero':
@@ -49,7 +53,8 @@ export function isBlockEmpty(block: SiteBlock, snapshot: PublishedSiteSnapshot):
       return (
         block.title.trim() === '' &&
         block.text.trim() === '' &&
-        (block.buttonLabel.trim() === '' || safeHref(block.buttonUrl) === null)
+        (block.buttonLabel.trim() === '' ||
+          resolveLink(block.buttonUrl, snapshot, PAGE_LINK_PROBE) === null)
       );
     case 'heroImage':
       return block.imageUrl === '' && block.title.trim() === '';
@@ -75,14 +80,16 @@ export function isBlockEmpty(block: SiteBlock, snapshot: PublishedSiteSnapshot):
 /**
  * The blocks the page shows, in list order. The public page skips empty ones; the preview keeps
  * them as placeholders. A hidden block only reaches the snapshot for the editor canvas, which
- * keeps it (marked) so it can be selected and shown again.
+ * keeps it (marked) so it can be selected and shown again. `pageId` picks the page (default: the
+ * home page).
  */
 export function visibleBlocks(
   snapshot: PublishedSiteSnapshot,
   mode: SiteRenderMode,
-  editing = false
+  editing = false,
+  pageId?: string
 ): SiteBlock[] {
-  return snapshot.sections.blocks.filter((block) => {
+  return sitePageOf(snapshot, pageId).blocks.filter((block) => {
     if (block.type === 'hero') return true;
     if (block.hidden) return editing;
     return mode === 'preview' || !isBlockEmpty(block, snapshot);

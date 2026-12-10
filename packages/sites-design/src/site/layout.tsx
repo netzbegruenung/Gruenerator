@@ -10,6 +10,7 @@ import {
 
 import { type siteCopy } from '../model/copy.js';
 import { type SiteGround } from '../model/grounds.js';
+import { type ResolvedLink } from '../model/pages.js';
 import { type SiteRenderMode } from '../model/visibility.js';
 
 export type SiteCopy = ReturnType<typeof siteCopy>;
@@ -33,6 +34,8 @@ export interface SectionContext {
   blocks: readonly SiteBlock[];
   /** `#anchor` of every block the page shows, for in-page links. */
   liveAnchors: readonly string[];
+  /** Resolves a link field (also `page:<id>`); null when it is not usable. */
+  resolveLink: (raw: string) => ResolvedLink | null;
   edit: SiteEditSlots | null;
 }
 
