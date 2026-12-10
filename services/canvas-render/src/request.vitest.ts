@@ -1,11 +1,17 @@
 import {
   CANVAS_RENDER_ASSET_HEADER,
+  CANVAS_RENDER_SERVICE_HEADER,
   canvasRenderRequestSchema,
   type CanvasRenderRequest,
 } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { ASSET_TOKEN_HEADER, isRenderPageResult, parseRenderRequest } from './request.js';
+import {
+  ASSET_TOKEN_HEADER,
+  SERVICE_TOKEN_HEADER,
+  isRenderPageResult,
+  parseRenderRequest,
+} from './request.js';
 
 const request: CanvasRenderRequest = {
   job: { kind: 'pages', pages: [{ id: 'p1', configId: 'freeform', state: {} }], formatId: null },
@@ -26,6 +32,7 @@ describe('render request envelope', () => {
 
   it('uses the header name the API reads', () => {
     expect(ASSET_TOKEN_HEADER).toBe(CANVAS_RENDER_ASSET_HEADER);
+    expect(SERVICE_TOKEN_HEADER).toBe(CANVAS_RENDER_SERVICE_HEADER);
   });
 
   it('recognises both page answers', () => {

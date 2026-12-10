@@ -11,6 +11,7 @@ vi.mock('../../config/env.js', () => ({ env: envMock }));
 const {
   RENDER_ASSET_TOKEN_TTL_MS,
   isRenderAssetRequest,
+  isRenderServiceAssetRequest,
   signRenderAssetToken,
   verifyRenderAssetToken,
 } = await import('./assetToken.js');
@@ -73,5 +74,21 @@ describe('isRenderAssetRequest', () => {
     expect(isRenderAssetRequest('GET', '/api/auth/profile')).toBe(false);
     expect(isRenderAssetRequest('GET', '/api/chat-service/threads')).toBe(false);
     expect(isRenderAssetRequest('GET', '/api/media/../auth/profile')).toBe(false);
+  });
+});
+
+describe('isRenderServiceAssetRequest', () => {
+  it('lets only the service token through, and only on asset reads', () => {
+    const font = '/api/fonts/GrueneType.woff2?v=1';
+    expect(isRenderServiceAssetRequest('GET', font, 'service-token')).toBe(true);
+    expect(isRenderServiceAssetRequest('POST', font, 'service-token')).toBe(false);
+    expect(isRenderServiceAssetRequest('GET', '/api/auth/profile', 'service-token')).toBe(false);
+    expect(isRenderServiceAssetRequest('GET', font, 'service-tokem')).toBe(false);
+    expect(isRenderServiceAssetRequest('GET', font, 'asset-secret')).toBe(false);
+    expect(isRenderServiceAssetRequest('GET', font, undefined)).toBe(false);
+    expect(isRenderServiceAssetRequest('GET', font, ['service-token'])).toBe(false);
+    envMock.CANVAS_RENDER_TOKEN = undefined;
+    expect(isRenderServiceAssetRequest('GET', font, 'service-token')).toBe(false);
+    envMock.CANVAS_RENDER_TOKEN = 'service-token';
   });
 });
