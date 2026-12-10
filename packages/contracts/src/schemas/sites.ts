@@ -202,7 +202,18 @@ export type SiteBlockType = z.infer<typeof siteBlockTypeSchema>;
 /**
  * What the page allows per block type. `max` counts blocks of the type on one page; the hero is
  * pinned to the top. Social feed and contact are page-wide (consent script, `#kontakt`, the
- * contact data), so they come once.
+ * contact data), so they come once. The order here is the order of the block picker.
+ *
+ * Type ids are F0 once merged (Y.Doc, `user_sites.sections`, published snapshots). A new type
+ * touches these tables, and the compiler reports each one it misses:
+ * - here: `siteBlockTypeSchema`, this list, `siteBlockObjects`, both union lists, `defaultSiteBlock`
+ *   (and `normaliseBlock` for links and images);
+ * - `richtext/siteDoc.ts`: `OWN_SCALARS`, for card lists `ITEM_SCALARS` + `EMPTY_ITEM`, for rich
+ *   text `BLOCK_RICH_TEXT` / `ITEM_RICH_TEXT`;
+ * - sites-design: `SECTION_ANCHORS` + `isBlockEmpty`, `GROUNDS`, `SAMPLES`, `siteCopy`, a section
+ *   in `renderBlock`;
+ * - sites: `SITE_BLOCK_UI`, `fieldBindings.ts`, `FORMS`, `ITEM_NOUN` for card lists;
+ * - the test fixtures (`textBlocksSnapshot`, `emptyTextBlocks`, the contract `CASES`).
  */
 export const SITE_BLOCK_TYPES = [
   { type: 'hero', max: 1, itemMax: null, pinned: true },
