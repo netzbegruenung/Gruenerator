@@ -13,8 +13,18 @@ Deployment, Docker, and environment configuration.
 - **Workflow**: "Build and Push Docker Images" (`build-images.yml`)
   - Triggers on push to `master` or `test-branch` (when app/service files change)
   - Manual dispatch with `force_all: true` to rebuild everything
-  - Individual services: `build_web`, `build_api`, `build_doku`, `build_hocuspocus`, `build_gruen_o_mat`, `build_nlp`, `build_browser_agent`
+  - Individual services: `build_web`, `build_api`, `build_doku`, `build_hocuspocus`, `build_gruen_o_mat`, `build_nlp`, `build_browser_agent`, `build_reel_render`, `build_canvas_render`
   - Registry: `ghcr.io/netzbegruenung/gruenerator-<service>`
+
+### Sharepic-Renderer (`gruenerator-canvas-render`)
+
+Server-PNGs von Sharepics und Canvas-Dokumenten (Mail-Anhänge, später Vorschauen). Der Dienst `services/canvas-render` fährt ein Chromium, das die öffentliche Web-Seite `/render-host` lädt und dort mit dem echten Renderer zeichnet; die API spricht nur `services/canvasRender/canvasRenderService.ts` an. Betrieb:
+
+- **Nur intern erreichbar**, Port 3020, Gesundheit `GET /health` (200 erst, wenn Seite und Hausschriften geladen sind). Kommt die Web-App beim Start nicht, beendet sich der Prozess — der Container braucht `restart: unless-stopped`.
+- **Env im Dienst:** `CANVAS_RENDER_TOKEN`, `CANVAS_RENDER_WEB_URL` (die Instanz, deren `/render-host` und `/api` die Seite lädt — gleiche Herkunft, sonst blockt CORS), optional `CANVAS_RENDER_IMAGE_HOSTS` (Standard `images.unsplash.com`), `CANVAS_RENDER_JOB_TIMEOUT_MS`, `CANVAS_RENDER_RECYCLE_EVERY`.
+- **Env in der API:** `CANVAS_RENDER_URL`, `CANVAS_RENDER_TOKEN` (gleich wie im Dienst) und `CANVAS_RENDER_ASSET_SECRET` — ein **eigenes** Geheimnis, das nur die API kennt und nie gleich `CANVAS_RENDER_TOKEN` sein darf (sonst schaltet die API das Asset-Token ab). Ohne die drei ist der Renderer „nicht verfügbar“, Aufrufer laufen ohne Bild weiter.
+- **Strikt:** Ein Bild oder eine Schrift, die nicht lädt, macht den Auftrag zum Fehler statt zu einem Bild ohne Foto. Neue Bildquelle im Editor = Pfad in `RENDER_ASSET_PATHS` (`services/canvasRender/assetToken.ts`), externe Bild-Hosts in `CANVAS_RENDER_IMAGE_HOSTS`.
+- **Lokal:** `cd services/canvas-render && pnpm build && CANVAS_RENDER_TOKEN=x CANVAS_RENDER_WEB_URL=http://localhost:3000 PORT=3034 node dist/main.js`; die Web-App auf :3000 **ohne** Dev-Bypass (CORS-Allowlist kennt nur :3000), die API mit den drei Variablen oben.
 
 ### Adding a New Shared Package (Docker Checklist)
 
