@@ -21,6 +21,15 @@ vi.mock('../../hooks/useAuth', () => ({
   useOptimizedAuth: () => ({ isAuthenticated: true, loading: false }),
 }));
 
+// The real module pulls in the canvas editor and its renderer; the card only hands over.
+const designActions = vi.hoisted(() => ({
+  downloadDesign: vi.fn(async () => {}),
+  copyDesignInSize: vi.fn(async () => ({ id: 'kopie' })),
+  loadDesign: vi.fn(),
+  openImageAsDesign: vi.fn(async () => ({ id: 'neu' })),
+}));
+vi.mock('../image-studio/designCardActions', () => designActions);
+
 const API = 'http://localhost/api';
 
 const mediaItem = (id: string, overrides: Partial<MediaItem> = {}): MediaItem => ({
@@ -157,6 +166,12 @@ function serve(
       );
       return HttpResponse.json({ success: true, data: { id: params.id } });
     }),
+    http.put(`${API}/subtitler/projects/:id`, async ({ params, request }) => {
+      const { title } = (await request.json()) as { title: string };
+      updates.push({ id: String(params.id), body: { title } });
+      items = items.map((item) => (item.id === params.id ? { ...item, title } : item));
+      return HttpResponse.json({ success: true, project: { id: params.id, title } });
+    }),
     http.delete(`${API}/subtitler/projects/:id`, ({ params }) => {
       deletes.push(String(params.id));
       items = items.filter((item) => item.id !== params.id);
@@ -198,6 +213,20 @@ function Where() {
   return <output aria-label="Adresse">{useLocation().search}</output>;
 }
 
+function CanvasProbe() {
+  const location = useLocation();
+  const state = location.state as { openTab?: string } | null;
+  return (
+    <p>
+      Canvas-Editor {location.pathname} {state?.openTab ?? ''}
+    </p>
+  );
+}
+
+function VideoEditorProbe() {
+  return <p>Video-Editor {useLocation().search}</p>;
+}
+
 function renderPage(route = '/studio') {
   return renderWithProviders(
     <Routes>
@@ -210,7 +239,8 @@ function renderPage(route = '/studio') {
           </>
         }
       />
-      <Route path="/studio/canvas/:id" element={<p>Canvas-Editor</p>} />
+      <Route path="/studio/canvas/:id" element={<CanvasProbe />} />
+      <Route path="/studio/videoeditor" element={<VideoEditorProbe />} />
       <Route path="/chat" element={<p>Chat</p>} />
       <Route path="/boards/:id" element={<p>Whiteboard-Editor</p>} />
     </Routes>,
@@ -433,7 +463,7 @@ describe('StudioPage', () => {
 
     await user.click(await (await library()).findByRole('button', { name: 'Plakat' }));
 
-    expect(await screen.findByText('Canvas-Editor')).toBeInTheDocument();
+    expect(await screen.findByText(/^Canvas-Editor/)).toBeInTheDocument();
   });
 
   it('names a design after its format and narrows the list to one format', async () => {
@@ -487,6 +517,120 @@ describe('StudioPage', () => {
 
     expect(await list.findByRole('button', { name: 'Infostand Mai' })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('offers „Größe ändern“ only for sharepic sizes, without the size the design has', async () => {
+    serve([
+      canvas('c1', 'Infostand', 'story-portrait'),
+      canvas('c2', 'Rundbrief', 'newsletter-header'),
+    ]);
+    const user = userEvent.setup();
+    renderPage();
+    const list = await library();
+
+    await user.click(await list.findByRole('button', { name: 'Aktionen für Rundbrief' }));
+    expect(await screen.findByRole('menuitem', { name: 'Herunterladen' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Teilen' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Als Vorlage speichern' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Größe ändern' })).toBeNull();
+    await user.keyboard('{Escape}');
+
+    await user.click(await list.findByRole('button', { name: 'Aktionen für Infostand' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Größe ändern' }));
+    expect(
+      await screen.findByRole('menuitem', { name: 'Instagram-Beitrag · 4:5' })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Instagram-Story · 9:16' })).toBeNull();
+  });
+
+  it('opens a design with the editor chat from „Im Chat bearbeiten“', async () => {
+    serve([canvas('c1', 'Infostand', 'post-portrait')]);
+    const user = userEvent.setup();
+    renderPage();
+    const list = await library();
+
+    await user.click(await list.findByRole('button', { name: 'Aktionen für Infostand' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Im Chat bearbeiten' }));
+
+    expect(await screen.findByText('Canvas-Editor /studio/canvas/c1 chat')).toBeInTheDocument();
+  });
+
+  it('renames a Reel through the subtitler project', async () => {
+    serve([reel('r1', 'Wahlkampf-Reel')]);
+    const user = userEvent.setup();
+    renderPage();
+    const list = await library();
+
+    await user.click(await list.findByRole('button', { name: 'Aktionen für Wahlkampf-Reel' }));
+    expect(await screen.findByRole('menuitem', { name: 'Herunterladen' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Teilen' })).toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: 'Umbenennen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Umbenennen' });
+    const field = within(dialog).getByRole('textbox', { name: 'Titel' });
+    await user.clear(field);
+    await user.type(field, 'Reel Mai');
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+
+    expect(await list.findByRole('button', { name: 'Reel Mai' })).toBeInTheDocument();
+    expect(updates).toEqual([{ id: 'r1', body: { title: 'Reel Mai' } }]);
+  });
+
+  it('hands a Reel to the Video-Editor', async () => {
+    serve([reel('r1', 'Wahlkampf-Reel')]);
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Aktionen für Wahlkampf-Reel' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Im Video-Editor öffnen' }));
+
+    expect(await screen.findByText('Video-Editor ?untertitel=r1')).toBeInTheDocument();
+  });
+
+  it('renames a file and opens an image as a new design from the card menu', async () => {
+    serve([mediaItem('a')]);
+    const user = userEvent.setup();
+    renderPage();
+    const list = await library();
+
+    await user.click(await list.findByRole('button', { name: 'Aktionen für Bild a' }));
+    expect(screen.queryByRole('menuitem', { name: 'Untertiteln' })).toBeNull();
+    await user.click(await screen.findByRole('menuitem', { name: 'Umbenennen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Umbenennen' });
+    const field = within(dialog).getByRole('textbox', { name: 'Titel' });
+    await user.clear(field);
+    await user.type(field, 'Plakatmotiv');
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    expect(await list.findByRole('button', { name: 'Plakatmotiv' })).toBeInTheDocument();
+    expect(updates).toEqual([{ id: 'a', body: { title: 'Plakatmotiv' } }]);
+
+    await user.click(list.getByRole('button', { name: 'Aktionen für Plakatmotiv' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Als Design öffnen' }));
+
+    expect(await screen.findByText(/^Canvas-Editor \/studio\/canvas\/neu/)).toBeInTheDocument();
+    expect(designActions.openImageAsDesign).toHaveBeenCalledWith(expect.anything(), {
+      shareToken: 'tok-a',
+      title: 'Plakatmotiv',
+    });
+  });
+
+  it('copies a design into another size and opens the copy', async () => {
+    serve([canvas('c1', 'Infostand', 'post-portrait')]);
+    const user = userEvent.setup();
+    renderPage();
+    const list = await library();
+
+    await user.click(await list.findByRole('button', { name: 'Aktionen für Infostand' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Größe ändern' }));
+    // A submenu item takes the keyboard: jsdom has no pointer geometry for Radix' hover grace.
+    (await screen.findByRole('menuitem', { name: 'Instagram-Story · 9:16' })).focus();
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByText(/^Canvas-Editor \/studio\/canvas\/kopie/)).toBeInTheDocument();
+    expect(designActions.copyDesignInSize).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ id: 'c1' }),
+      'story-portrait'
+    );
   });
 
   it('offers no design actions on a Reel', async () => {
