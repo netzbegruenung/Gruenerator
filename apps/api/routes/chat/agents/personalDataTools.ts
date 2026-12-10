@@ -36,6 +36,7 @@ import {
   getBoardDoneStatusId,
   type BoardAssignee,
   type BoardAssigneeChange,
+  type NewBoardCard,
 } from '@gruenerator/shared/utils';
 import { tool, type Tool } from 'ai';
 import { z } from 'zod';
@@ -47,7 +48,7 @@ import {
   type ForbiddableArtifact,
 } from '../../../agents/langgraph/ChatGraph/nodes/fastPathGuards.js';
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
-import { BoardCardError, updateCard } from '../../../services/boards/boardCardWriteService.js';
+import { BoardCardError, updateBoardCard } from '../../../services/boards/boardLiveWrites.js';
 import {
   FIELD_IDS,
   resolveStatusId,
@@ -1055,12 +1056,10 @@ async function prepareCardRow(
   draft: CardDraft,
   projectId: string | null,
   selfId: string | null
-): Promise<
-  { row: Record<string, unknown>; hinweis: string | null } | { error: Record<string, unknown> }
-> {
+): Promise<{ row: NewBoardCard; hinweis: string | null } | { error: Record<string, unknown> }> {
   const title = draft.title.trim();
   if (!title) return { error: { error: 'Jede Karte braucht einen Titel.' } };
-  const row: Record<string, unknown> = { title };
+  const row: NewBoardCard = { title };
   if (draft.status) {
     const statusId = resolveStatusId(board.fields, draft.status);
     if (!statusId) {
@@ -1103,11 +1102,9 @@ async function prepareCardRow(
 }
 
 /** Zuständige und Termine für die Bestätigungskarte — die Person sieht, was gesetzt wird. */
-function cardPreviewFacts(
-  rows: Array<Record<string, unknown>>
-): Array<{ key: string; value: string }> {
+function cardPreviewFacts(rows: NewBoardCard[]): Array<{ key: string; value: string }> {
   const people = rows
-    .map((r) => (r.assignee as { name?: unknown } | undefined)?.name)
+    .map((r) => (r.assignee && typeof r.assignee === 'object' ? r.assignee.name : null))
     .filter((n): n is string => typeof n === 'string' && n !== '');
   const dates = rows.map((r) => r.dueDate).filter((d): d is string => typeof d === 'string');
   return [
@@ -1322,7 +1319,7 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
         const board = await loadBoardState(boardId, userId);
         if (!board) return { error: 'Board nicht gefunden oder kein Zugriff.' };
 
-        const rows: Array<Record<string, unknown>> = [];
+        const rows: NewBoardCard[] = [];
         const hinweise: string[] = [];
         for (const draft of drafts) {
           const prepared = await prepareCardRow(
@@ -1336,7 +1333,7 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
           if (prepared.hinweis) hinweise.push(prepared.hinweis);
         }
 
-        const titles = rows.map((r) => String(r.title));
+        const titles = rows.map((r) => r.title);
         const single = rows.length === 1;
         const pending: PendingAction = {
           actionId: newActionId(),
@@ -1416,7 +1413,7 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
                 : assigneeChange
                   ? { assignees: assigneeChange }
                   : {};
-        const result = await updateCard(boardId, cardId, changes);
+        const result = await updateBoardCard(boardId, cardId, changes);
         if (result.applied.length === 0) return { ok: true, note: 'Keine Änderung nötig.' };
         if (result.applied.includes('Zuständig')) {
           await recordAssignment({

@@ -66,13 +66,13 @@ vi.mock('../../../services/boards/BoardService.js', () => ({
   loadBoardState: (...a: unknown[]) => loadBoardState(...a),
   resolveCardDisplay: (...a: unknown[]) => resolveCardDisplay(...a),
 }));
-vi.mock('../../../services/boards/boardCardWriteService.js', () => ({
+vi.mock('../../../services/boards/boardLiveWrites.js', () => ({
   BoardCardError: class extends Error {
     constructor(readonly refusal: string) {
       super(refusal);
     }
   },
-  updateCard: (...a: unknown[]) => updateCard(...a),
+  updateBoardCard: (...a: unknown[]) => updateCard(...a),
 }));
 vi.mock('../../../services/boards/cardAssignees.js', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../services/boards/cardAssignees.js')>();
@@ -791,7 +791,7 @@ describe('boards_tasks', () => {
   });
 
   it('a wrong card id comes back as the board refusal, not as a missing file', async () => {
-    const { BoardCardError } = await import('../../../services/boards/boardCardWriteService.js');
+    const { BoardCardError } = await import('../../../services/boards/boardLiveWrites.js');
     hasWriteAccess.mockResolvedValue(true);
     updateCard.mockRejectedValue(
       new BoardCardError('Karte Plakate bestellen nicht auf Board b1 gefunden.')
