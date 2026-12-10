@@ -5,7 +5,6 @@ import * as Y from 'yjs';
  * Whiteboard texts from the ggraphic document a whiteboard board is (page `configId:
  * 'whiteboard'`, document version 4). Page state is read ONLY through the codec of
  * `@ggraphic/core/ydoc` (`readStateKey`), so structured (v4) and plain (older) storage both read.
- * A doc without a ggraphic whiteboard page falls back to `legacyExcalidrawTexts`.
  */
 
 /** Core text instances (`@ggraphic/core` `AdditionalText`, stateKey `additionalTexts`). */
@@ -15,36 +14,6 @@ const SECTION_KEY = 'boardSections';
 const CONNECTOR_KEY = 'connectors';
 const LAYER_ORDER_KEY = 'layerOrder';
 const WHITEBOARD_CONFIG_ID = 'whiteboard';
-
-// Excalidraw cleanup PR must remove: this function, `isLegacyExcalidrawDoc` and its call in
-// `whiteboardTexts`; in apps/web `WhiteboardView`'s legacy branch (and `WhiteboardUnavailable`,
-// `whiteboardExport.ts`); in
-// services/hocuspocus/src/contentPreviews.ts `BOARD_ELEMENTS` and its `share.has` check in
-// `detectPreviewKind`; and the test blocks named "legacy Excalidraw fallback" (here and in
-// contentPreviews.vitest.ts).
-/** A drawing made with the removed Excalidraw editor: live root `elements`, no whiteboard page. */
-export function isLegacyExcalidrawDoc(ydoc: Y.Doc): boolean {
-  if (hasWhiteboardPage(ydoc) || !ydoc.share.has('elements')) return false;
-  const elements = ydoc.getArray<unknown>('elements').toJSON() as Array<{
-    el?: { isDeleted?: boolean } | null;
-  }>;
-  return elements.some((item) => !!item?.el && !item.el.isDeleted);
-}
-
-function legacyExcalidrawTexts(ydoc: Y.Doc): string[] {
-  if (!ydoc.share.has('elements')) return [];
-  const elements = ydoc.getArray<unknown>('elements').toJSON() as Array<{
-    el?: { text?: unknown; isDeleted?: boolean } | null;
-  }>;
-  const texts: string[] = [];
-  for (const item of elements) {
-    const el = item?.el;
-    if (el && !el.isDeleted && typeof el.text === 'string' && el.text.trim()) {
-      texts.push(el.text.trim());
-    }
-  }
-  return texts;
-}
 
 interface TextCandidate {
   id: string | null;
@@ -84,8 +53,7 @@ export function hasWhiteboardPage(ydoc: Y.Doc): boolean {
 
 /**
  * A fresh Y.Doc holding only the ggraphic document of `source` (`pagesById` and `meta`). Nested
- * Yjs types are cloned structurally, so structured (v4) state maps survive; the legacy Excalidraw
- * root `elements` is not carried over.
+ * Yjs types are cloned structurally, so structured (v4) state maps survive.
  */
 export function copyWhiteboardDoc(source: Y.Doc): Y.Doc {
   const copy = new Y.Doc();
@@ -108,10 +76,7 @@ export function copyWhiteboardDoc(source: Y.Doc): Y.Doc {
  */
 export function whiteboardTexts(ydoc: Y.Doc, limit: number | null): string[] {
   const whiteboardPages = whiteboardPagesOf(ydoc);
-  if (whiteboardPages.length === 0) {
-    const legacy = legacyExcalidrawTexts(ydoc);
-    return limit === null ? legacy : legacy.slice(0, limit);
-  }
+  if (whiteboardPages.length === 0) return [];
 
   const texts: string[] = [];
   for (const page of whiteboardPages) {
