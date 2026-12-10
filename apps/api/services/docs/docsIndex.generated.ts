@@ -493,7 +493,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Barrierefreiheit",
     "anchor": "",
     "category": "Basics",
-    "text": "Diese Seite sagt dir, was im Grünerator mit Tastatur, Screenreader, Vergrößerung und auf dem Handy funktioniert, wo du auf Barrieren stößt und wie du sie umgehst. Sie nennt auch, was wir noch nicht geprüft haben. Wer auf eine Barriere stößt, die hier nicht steht, soll nicht rätseln müssen, ob es an ihm liegt. Stand: 9. Dezember 2026."
+    "text": "Diese Seite sagt dir, was im Grünerator mit Tastatur, Screenreader, Vergrößerung und auf dem Handy funktioniert, wo du auf Barrieren stößt und wie du sie umgehst. Sie nennt auch, was wir noch nicht geprüft haben. Wer auf eine Barriere stößt, die hier nicht steht, soll nicht rätseln müssen, ob es an ihm liegt. Stand: 10. Dezember 2026."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -501,7 +501,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Bekannte Barrieren",
     "anchor": "#bekannte-barrieren",
     "category": "Basics",
-    "text": "Seiten außerhalb unserer automatischen Prüfung können einzelne Farbpaare unter dem geforderten Kontrast haben und ihren Hauptbereich nicht so kennzeichnen, dass ein Screenreader direkt dorthin springen kann. Diagramme in der Mobil-App, im Canvas-Editor und in dessen Exporten sind nicht darauf durchgesehen, ob sie Bedeutung allein über Farbe tragen. Im Web gilt das für die Diagramme in Chat, Tabellen und Parteitage-Auswertung als geprüft; der Anteilsbalken in der Nachhaltigkeitsansicht unterscheidet seine Abschnitte nur über Farbe, die Anteile stehen im Text daneben. Canvas-Fläche, Alternativtext je Seite, Freihand-Zeichnen, Video Editor, Mobil-App bei größter Schrift, einige Exporte: siehe die Abschnitte oben."
+    "text": "Seiten außerhalb unserer automatischen Prüfung können einzelne Farbpaare unter dem geforderten Kontrast haben und ihren Hauptbereich nicht so kennzeichnen, dass ein Screenreader direkt dorthin springen kann. Diagramme: In Linien- und Balkendiagrammen der PowerPoint-Dateien aus dem Canvas-Editor unterscheiden sich die Reihen nur über Farbe und Legende (siehe Exporte). Der Anteilsbalken in der Nachhaltigkeitsansicht unterscheidet seine Abschnitte nur über Farbe, die Anteile stehen im Text daneben. Canvas-Fläche, Alternativtext je Seite, Freihand-Zeichnen, Video Editor, Mobil-App bei größter Schrift, einige Exporte: siehe die Abschnitte oben."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -589,7 +589,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Exporte",
     "anchor": "#exporte",
     "category": "Basics",
-    "text": "Ein Foto mit Bildbeschreibung im Editor (eigenes Bild oder Hintergrundfoto der Vorlage) trägt diese als Beschreibung, ein Foto ohne gilt als Dekoration. Andere Bilder (etwa Diagramme) bekommen den Text, den sie zeigen, sonst ihre Bildbeschreibung, und ohne beides bleiben sie unbeschriftet. Die Beschreibungen haben wir in PowerPoint für Mac geprüft, nicht mit einem Screenreader. | Word aus Dokumenten und Chat-Antworten | Bilder tragen ihren Namen oder ihre Bildunterschrift als Alternativtext; Bilder ohne beides sind als dekorativ markiert. | Gegen den Standard PDF/UA prüfen wir PDFs automatisch mit veraPDF (PDF/UA-1), bei jeder Änderung an den Exportwegen: die PDFs aus Dokumenten, Formularen und Briefen (Beispiele mit Überschriften, Listen, Tabellen, Links und Sonderzeichen, in Deutschland und Österreich) sowie Sharepics, Folien und Druck-PDFs aus dem Canvas-Editor. Alle bestehen ohne Fehler. Das sind erzeugte Beispiel-PDFs, keine echten Nutzerdokumente; der Canvas-Export ist dabei mit der Schrift PT Sans geprüft, die Hausschriften sind es nur beim Dokument-Export, und nur, wenn der Zugang zu ihnen im Prüflauf verfügbar war. Nicht geprüft sind die anderen Exporte."
+    "text": "Ein Foto mit Bildbeschreibung im Editor (eigenes Bild oder Hintergrundfoto der Vorlage) trägt diese als Beschreibung, ein Foto ohne gilt als Dekoration. Andere Bilder (etwa Diagramme) bekommen den Text, den sie zeigen, sonst ihre Bildbeschreibung, und ohne beides bleiben sie unbeschriftet. Eingebaute Kuchendiagramme nennen an jedem Stück seinen Namen; eingebaute Linien- und Balkendiagramme unterscheiden ihre Reihen nur über Farbe und Legende, weil sich Strichmuster dort nur für das ganze Diagramm setzen lassen. Die Beschreibungen haben wir in PowerPoint für Mac geprüft, nicht mit einem Screenreader. | Word aus Dokumenten und Chat-Antworten | Bilder tragen ihren Namen oder ihre Bildunterschrift als Alternativtext; Bilder ohne beides sind als dekorativ markiert. | Gegen den Standard PDF/UA prüfen wir PDFs automatisch mit veraPDF (PDF/UA-1), bei jeder Änderung an den Exportwegen: die PDFs aus Dokumenten, Formularen und Briefen (Beispiele mit Überschriften, Listen, Tabellen, Links und Sonderzeichen, in Deutschland und Österreich) sowie Sharepics, Folien und Druck-PDFs aus dem Canvas-Editor. Alle bestehen ohne Fehler."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -597,7 +597,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Exporte",
     "anchor": "#exporte",
     "category": "Basics",
-    "text": "Brauchst du für einen Text ein zugängliches PDF, ist der Export aus dem Dokument-Editor der beste Weg."
+    "text": "Das sind erzeugte Beispiel-PDFs, keine echten Nutzerdokumente; der Canvas-Export ist dabei mit der Schrift PT Sans geprüft, die Hausschriften sind es nur beim Dokument-Export, und nur, wenn der Zugang zu ihnen im Prüflauf verfügbar war. Nicht geprüft sind die anderen Exporte. Brauchst du für einen Text ein zugängliches PDF, ist der Export aus dem Dokument-Editor der beste Weg."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -621,7 +621,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Mobil-App",
     "anchor": "#mobil-app",
     "category": "Basics",
-    "text": "Alle Bedienelemente haben vorlesbare Namen. Symbole werden nicht als Sonderzeichen mitgelesen. Im Profilmenü und in den unteren Blättern (zum Beispiel Einstellungen und Anhänge) ist jeder Eintrag einzeln erreichbar. Der Profilknopf sagt die Zahl ungelesener Benachrichtigungen an. Bis etwa 200 % Systemschrift bricht keine Überschrift, Begrüßung oder Kachel mitten im Wort um. Bei der größten Systemschrift (etwa 310 %) bleiben Eingabefeld und Reiter vollständig, einzelne lange Wörter wie „Landesverbände“ brachen aber noch um. Überschriften im Marktplatz, auf der Startseite und in den Detailseiten verkleinern sich jetzt, wenn ein Wort nicht in die Zeile passt, statt mitten im Wort zu brechen (unter Android mit Silbentrennung); die Schrift wächst dabei weiter mit der Systemeinstellung mit. Das ist per Test abgesichert, aber noch nicht im Simulator nachgemessen. Tastflächen sind mindestens 44 × 44 Punkt groß. Texte, Links und Platzhalter erreichen in hellem und dunklem Modus die geforderten Kontraste. Noch nicht geprüft: wie VoiceOver und TalkBack auf einem echten Gerät vorlesen und in welcher Reihenfolge man durchwischt."
+    "text": "Alle Bedienelemente haben vorlesbare Namen. Symbole werden nicht als Sonderzeichen mitgelesen. Im Profilmenü und in den unteren Blättern (zum Beispiel Einstellungen und Anhänge) ist jeder Eintrag einzeln erreichbar. Der Profilknopf sagt die Zahl ungelesener Benachrichtigungen an. Bis etwa 200 % Systemschrift bricht keine Überschrift, Begrüßung oder Kachel mitten im Wort um. Bei der größten Systemschrift (etwa 310 %) bleiben Eingabefeld und Reiter vollständig, einzelne lange Wörter wie „Landesverbände“ brachen aber noch um. Überschriften im Marktplatz, auf der Startseite und in den Detailseiten verkleinern sich jetzt, wenn ein Wort nicht in die Zeile passt, statt mitten im Wort zu brechen (unter Android mit Silbentrennung); die Schrift wächst dabei weiter mit der Systemeinstellung mit. Das ist per Test abgesichert, aber noch nicht im Simulator nachgemessen. Anmeldung und Begrüßung lassen sich bei der größten Systemschrift scrollen: Logo, Überschrift, die Anmeldeknöpfe, der Hinweis zu Nutzungsbedingungen und Datenschutz und „Abbrechen“ bleiben vollständig erreichbar und überlappen nicht (im iOS-Simulator nachgemessen)."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -629,7 +629,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Mobil-App",
     "anchor": "#mobil-app",
     "category": "Basics",
-    "text": "Einige Überschriften stehen doppelt im Bedienbaum; ob VoiceOver sie doppelt vorliest, wissen wir nicht."
+    "text": "Unter iOS brechen lange Wörter dort noch ohne Trennstrich mitten im Wort um (etwa „Nutzungsbedingungen“), weil iOS diese Texte nicht silbentrennt; unter Android ist Silbentrennung eingeschaltet, aber nicht auf einem Gerät geprüft. Diagramme im Chat unterscheiden ihre Reihen nicht nur durch die Farbe: Linien ab der zweiten Reihe haben ein Strichmuster, Balken ein Füllmuster, beides auch in der Legende; Kuchenstücke tragen Namen und Anteil direkt. Tastflächen sind mindestens 44 × 44 Punkt groß. Texte, Links und Platzhalter erreichen in hellem und dunklem Modus die geforderten Kontraste. Noch nicht geprüft: wie VoiceOver und TalkBack auf einem echten Gerät vorlesen und in welcher Reihenfolge man durchwischt. Einige Überschriften stehen doppelt im Bedienbaum; ob VoiceOver sie doppelt vorliest, wissen wir nicht."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -685,7 +685,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Sharepic- und Canvas-Editor",
     "anchor": "#sharepic--und-canvas-editor",
     "category": "Basics",
-    "text": "Bildbeschreibung für ein einzelnes Foto: Ist ein eigenes Bild oder das Hintergrundfoto einer Vorlage ausgewählt, öffnet „Bildbeschreibung“ in der Leiste ein Feld dafür. Leer gelassen gilt das Foto als Schmuck. Der PDF- und der PowerPoint-Export nehmen die Beschreibung mit. Tauschst du das Foto aus, wird sie gelöscht, weil sie das neue Foto nicht beschreibt. Auf schmalen Bildschirmen (unter 900 Pixel) gelten dieselben Wege. Grenzen: Ein Screenreader bekommt die Fläche nur als Kurzfassung („Seite 1: Text: …, Balken: …, Hintergrund“), nicht ihr Aussehen. Die Alternativtexte zum Teilen gelten nur, solange der Editor offen ist; nach dem Neuladen stehen wieder die Vorschläge da. In heruntergeladene Dateien (PNG, ZIP, PDF, PowerPoint) kommen sie nicht, dort steht nur die Bildbeschreibung der einzelnen Fotos. Feste Elemente einer Vorlage lassen sich nicht löschen; das wird angesagt."
+    "text": "Bildbeschreibung für ein einzelnes Foto: Ist ein eigenes Bild oder das Hintergrundfoto einer Vorlage ausgewählt, öffnet „Bildbeschreibung“ in der Leiste ein Feld dafür. Leer gelassen gilt das Foto als Schmuck. Der PDF- und der PowerPoint-Export nehmen die Beschreibung mit. Tauschst du das Foto aus, wird sie gelöscht, weil sie das neue Foto nicht beschreibt. Diagramme unterscheiden ihre Reihen nicht nur durch die Farbe: Linien und Flächen ab der zweiten Reihe haben ein Strichmuster, Balken ein Füllmuster, beides auch in der Legende; Kuchenstücke tragen ihren Namen direkt. Das gilt auf der Fläche und im PDF. Auf schmalen Bildschirmen (unter 900 Pixel) gelten dieselben Wege. Grenzen: Ein Screenreader bekommt die Fläche als Kurzfassung („Seite 1: Text: …, Balken: …, Hintergrund“). Hast du unter „Beschreibung“ einen Alternativtext für die Seite eingetragen, liest er ihn als Beschreibung der Fläche mit; sonst erfährt er nichts über ihr Aussehen. Die Alternativtexte zum Teilen gelten nur, solange der Editor offen ist; nach dem Neuladen stehen wieder die Vorschläge da."
+  },
+  {
+    "url": "/docs/basics/barrierefreiheit",
+    "pageTitle": "Barrierefreiheit",
+    "heading": "Sharepic- und Canvas-Editor",
+    "anchor": "#sharepic--und-canvas-editor",
+    "category": "Basics",
+    "text": "In heruntergeladene Dateien (PNG, ZIP, PDF, PowerPoint) kommen sie nicht, dort steht nur die Bildbeschreibung der einzelnen Fotos. Feste Elemente einer Vorlage lassen sich nicht löschen; das wird angesagt."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
