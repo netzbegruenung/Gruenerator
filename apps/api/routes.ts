@@ -1050,6 +1050,12 @@ export async function setupRoutes(app: Application): Promise<void> {
   // The memory import preview calls a model: AI consent and its own limiter,
   // mounted before the prefix so both run ahead of the general one.
   app.use('/api/memory/import/preview', requireAuth, requireAiConsent, memoryImportPreviewLimiter);
+  app.use(
+    '/api/memory/import/from-chats',
+    requireAuth,
+    requireAiConsent,
+    memoryImportPreviewLimiter
+  );
   // Explicit user memory — auth and limiter on the prefix, because
   // createExpressEndpoints registers handlers straight on `app`.
   app.use('/api/memory', requireAuth, standardMutationLimiter);

@@ -1,7 +1,7 @@
 /**
  * ts-rest contract router for the person's explicit memory (`/api/memory`).
  *
- * Eight routes: list, export, create, importPreview, import, update, remove,
+ * Nine routes: list, export, create, importPreview, importPreviewFromChats, import, update, remove,
  * removeAll. The user is
  * always the authenticated one; auth and the mutation limiter sit on the
  * prefix in routes.ts because createExpressEndpoints registers the handlers
@@ -138,6 +138,36 @@ export const memoryContractRouter = s.router(memoryContract, {
         };
       }
       log.error('[memoryContract.importPreview] Error:', error);
+      return { status: 500 as const, body: INTERNAL };
+    }
+  },
+
+  importPreviewFromChats: async (args) => {
+    const user = getAuthedUser(args.req);
+    if (user.memory_enabled === false) {
+      return {
+        status: 403 as const,
+        body: {
+          message:
+            'Das Gedächtnis ist ausgeschaltet. Schalte es in den Einstellungen ein, um aus deinen Chats zu lernen.',
+        },
+      };
+    }
+    try {
+      const body = await memoryImport.previewFromChats(user.id);
+      return { status: 200 as const, body };
+    } catch (error) {
+      if (error instanceof MemoryImportFailedError) {
+        log.warn(`[memoryContract.importPreviewFromChats] model failed: ${error.message}`);
+        return {
+          status: 502 as const,
+          body: {
+            message:
+              'Deine Chats konnten gerade nicht ausgewertet werden. Versuch es gleich noch einmal.',
+          },
+        };
+      }
+      log.error('[memoryContract.importPreviewFromChats] Error:', error);
       return { status: 500 as const, body: INTERNAL };
     }
   },

@@ -5,6 +5,7 @@
  * written only by active members of the project.
  */
 import {
+  memoryChatImportPreviewResponseSchema,
   memoryImportPreviewResponseSchema,
   memoryImportResponseSchema,
 } from '@gruenerator/contracts';
@@ -14,11 +15,20 @@ import type { Request } from 'express';
 
 const imports = vi.hoisted(() => {
   class MemoryImportFailedError extends Error {}
-  return { preview: vi.fn(), importEntries: vi.fn(), MemoryImportFailedError };
+  return {
+    preview: vi.fn(),
+    previewFromChats: vi.fn(),
+    importEntries: vi.fn(),
+    MemoryImportFailedError,
+  };
 });
 
 vi.mock('../../services/memory/memoryImport.js', () => ({
-  memoryImport: { preview: imports.preview, importEntries: imports.importEntries },
+  memoryImport: {
+    preview: imports.preview,
+    previewFromChats: imports.previewFromChats,
+    importEntries: imports.importEntries,
+  },
   MemoryImportFailedError: imports.MemoryImportFailedError,
 }));
 const memory = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn(), update: vi.fn() }));
@@ -36,6 +46,7 @@ const req = { user: { id: 'user-1' } } as unknown as Request;
 
 beforeEach(() => {
   imports.preview.mockReset();
+  imports.previewFromChats.mockReset();
   imports.importEntries.mockReset();
   memory.list.mockReset();
   memory.create.mockReset();
@@ -165,5 +176,31 @@ describe('memoryContractRouter import', () => {
       created: 1,
       skipped: [{ text: 'voll', reason: 'full' }],
     });
+  });
+});
+
+describe('memoryContractRouter.importPreviewFromChats', () => {
+  it('previews from the chats of the authenticated person and passes threadsRead through', async () => {
+    const body = { candidates: [], remaining: { entries: 60, chars: 6000 }, threadsRead: 12 };
+    imports.previewFromChats.mockResolvedValue(body);
+    const res = await memoryContractRouter.importPreviewFromChats({ req, body: {} } as never);
+    expect(imports.previewFromChats).toHaveBeenCalledWith('user-1');
+    expect(res.status).toBe(200);
+    expect(memoryChatImportPreviewResponseSchema.parse(res.body)).toEqual(body);
+  });
+
+  it('refuses with 403 when the memory is switched off, without reading chats', async () => {
+    const off = { user: { id: 'user-1', memory_enabled: false } } as unknown as Request;
+    const res = await memoryContractRouter.importPreviewFromChats({ req: off, body: {} } as never);
+    expect(res.status).toBe(403);
+    expect((res.body as { message: string }).message).toContain('Gedächtnis ist ausgeschaltet');
+    expect(imports.previewFromChats).not.toHaveBeenCalled();
+  });
+
+  it('turns a failed model call into a 502 with a readable message', async () => {
+    imports.previewFromChats.mockRejectedValue(new imports.MemoryImportFailedError('x'));
+    const res = await memoryContractRouter.importPreviewFromChats({ req, body: {} } as never);
+    expect(res.status).toBe(502);
+    expect((res.body as { message: string }).message).toContain('Chats');
   });
 });
