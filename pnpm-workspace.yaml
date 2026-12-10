@@ -34,10 +34,10 @@ minimumReleaseAgeExclude:
   # Movm/ggraphic#282) published 2026-12-09 18:19 UTC. Inert from 2026-12-12 18:20 UTC,
   # remove then.
   - '@ggraphic/core@0.1.0-alpha.9'
-  # Editor alpha.33 (group the selected elements, Cmd/Ctrl+G, Movm/ggraphic#281; carries
-  # alpha.32, resize popover) published 2026-12-10 00:51 UTC. Inert from
-  # 2026-12-13 01:00 UTC, remove then.
-  - '@ggraphic/editor@0.1.0-alpha.33'
+  # Editor alpha.34 (page surface described by its alt text, chart series with dashes,
+  # patterns and slice labels, layers in the zoom bar; Movm/ggraphic#285, #286)
+  # published 2026-12-10 01:58 UTC. Inert from 2026-12-13 02:00 UTC, remove then.
+  - '@ggraphic/editor@0.1.0-alpha.34'
   # GHSA-ghv9-86vm-4v8m (cross-spawn, critical, Windows only) fails the `pnpm audit`
   # gate in Guards on every PR; the floor below needs the fix release. cross-spawn
   # 7.1.2 published 2026-11-29 03:57 UTC by the same maintainer as 7.0.6.
