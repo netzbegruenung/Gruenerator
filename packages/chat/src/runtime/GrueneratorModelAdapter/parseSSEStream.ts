@@ -284,7 +284,9 @@ async function* parseStream(
   // Notebook turns end on `completion`, never on `done`, so their trace id
   // arrives outside the metadata envelope the chat paths use.
   let receivedTraceId: string | null = null;
-  let receivedConfirmAction: ConfirmActionData | null = null;
+  // Every card of the answer, one per actionId. A single slot let each card
+  // overwrite the previous one (live 10.12.2026: 13 proposed, 1 confirmable).
+  const receivedConfirmActions: ConfirmActionData[] = [];
   let receivedCreatedDocument: DocumentCreatedData | null = null;
   // The session as this message carries it (persisted shape). Kept apart from
   // the store: the panel only opens where it can dock, the message always gets it.
@@ -426,7 +428,7 @@ async function* parseStream(
       };
     if (receivedFollowUpSuggestions.length > 0)
       custom.followUpSuggestions = receivedFollowUpSuggestions;
-    if (receivedConfirmAction) custom.confirmAction = receivedConfirmAction;
+    if (receivedConfirmActions.length > 0) custom.confirmActions = [...receivedConfirmActions];
     if (receivedCreatedDocument) custom.createdDocument = receivedCreatedDocument;
     if (receivedBrowserSession) custom.browserSession = receivedBrowserSession;
     if (evidenceWeakAccum) custom.evidenceWeak = evidenceWeakAccum;
@@ -1398,7 +1400,10 @@ async function* parseStream(
           }
 
           case 'confirm_action': {
-            receivedConfirmAction = data as ConfirmActionData;
+            const card = data as ConfirmActionData;
+            if (!receivedConfirmActions.some((c) => c.actionId === card.actionId)) {
+              receivedConfirmActions.push(card);
+            }
             yield buildResult();
             break;
           }

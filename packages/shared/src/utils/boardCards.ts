@@ -8,8 +8,26 @@
  * (`apps/api/services/boards/myOpenCards.ts`) lesen beide von hier.
  */
 
-/** Die Spalten-Id des Status-Felds (Web: `FIELD_IDS.STATUS`, Server: `FIELD_IDS.STATUS`). */
-export const BOARD_STATUS_FIELD_ID = 'field-status';
+/**
+ * Die festen Feld-Ids eines Kanban-Boards (F0: stehen in gespeicherten Board-Dokumenten).
+ * `END_DATE` wird nicht mit neuen Boards angelegt, die Zelle entsteht erst beim Setzen.
+ */
+export const BOARD_FIELD_IDS = {
+  TITLE: 'field-title',
+  STATUS: 'field-status',
+  DESCRIPTION: 'field-description',
+  DUE_DATE: 'field-due-date',
+  LABELS: 'field-labels',
+  ASSIGNEE: 'field-assignee',
+  LINKED_DOCS: 'field-linked-docs',
+  COMMENTS: 'field-comments',
+  CHECKLIST: 'field-checklist',
+  RECURRENCE: 'field-recurrence',
+  END_DATE: 'field-end-date',
+} as const;
+
+/** Die Spalten-Id des Status-Felds. */
+export const BOARD_STATUS_FIELD_ID = BOARD_FIELD_IDS.STATUS;
 
 export interface BoardStatusOption {
   id: string;
@@ -146,4 +164,206 @@ export function applyBoardAssigneeChange(
       : !a.id && a.name.trim().toLowerCase() === target.name.trim().toLowerCase();
   if (change.mode === 'remove') return current.filter((a) => !same(a));
   return current.some(same) ? [...current] : [...current, target];
+}
+
+/**
+ * Die Spalten-Id zu einem Status, genannt per Id oder Name. Das Web sortiert
+ * Karten über die Id ein; ein roher Name landet in „Ohne Status".
+ */
+export function resolveBoardStatusId(
+  fields: readonly BoardFieldLike[],
+  status: string
+): string | null {
+  const options = boardStatusOptions(fields);
+  const byId = options.find((o) => o.id === status);
+  if (byId) return byId.id;
+  const wanted = status.trim().toLowerCase();
+  return options.find((o) => o.name.toLowerCase() === wanted)?.id ?? null;
+}
+
+/** Eine Karten-Zeile im `Y.Array('rows')`: einfaches JSON, nie `Y.Map` (#6274). */
+export interface BoardRowJson {
+  id: string;
+  cells: Record<string, unknown>;
+  createdBy: string;
+  createdAt: string;
+}
+
+/**
+ * Eine neue Karte, wie Chat, MCP und Board-Agent sie anlegen. `assignee` ist eine
+ * aufgelöste Person oder — nur noch für den MCP-Weg — ein Freitext-Name.
+ */
+export interface NewBoardCard {
+  /** Vom Aufrufer gewählt, wenn er die Karte danach weiter braucht. */
+  id?: string;
+  title: string;
+  /** Spalten-Id oder -Name. */
+  status?: string;
+  description?: string;
+  /** `YYYY-MM-DD` oder `null`. */
+  dueDate?: string | null;
+  assignee?: BoardAssignee | string | null;
+}
+
+function isAssigneeObject(v: unknown): v is BoardAssignee {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+  const a = v as Record<string, unknown>;
+  return typeof a['id'] === 'string' && a['id'] !== '' && typeof a['name'] === 'string';
+}
+
+const optionalString = (v: unknown) => v === undefined || typeof v === 'string';
+
+export function isNewBoardCard(v: unknown): v is NewBoardCard {
+  if (!v || typeof v !== 'object') return false;
+  const r = v as Record<string, unknown>;
+  return (
+    typeof r['title'] === 'string' &&
+    (r['id'] === undefined || (typeof r['id'] === 'string' && r['id'] !== '')) &&
+    optionalString(r['status']) &&
+    optionalString(r['description']) &&
+    (r['dueDate'] === null || optionalString(r['dueDate'])) &&
+    (r['assignee'] == null || typeof r['assignee'] === 'string' || isAssigneeObject(r['assignee']))
+  );
+}
+
+function assigneeCell(value: NewBoardCard['assignee']): string {
+  if (typeof value === 'string') return value;
+  if (!value) return '';
+  return serializeBoardAssignees([
+    { id: value.id, name: value.name, avatarRobotId: value.avatarRobotId || 1 },
+  ]);
+}
+
+/**
+ * Die Zeile einer neuen Karte: dieselben sieben Zellen, die Board-Generierung und
+ * Server immer geschrieben haben. Ein unbekannter Status bleibt stehen.
+ */
+export function buildBoardCardRow(
+  card: NewBoardCard,
+  fields: readonly BoardFieldLike[],
+  ctx: { userId: string; now: string; id: string }
+): BoardRowJson {
+  const status = card.status ?? '';
+  return {
+    id: ctx.id,
+    createdBy: ctx.userId,
+    createdAt: ctx.now,
+    cells: {
+      [BOARD_FIELD_IDS.TITLE]: card.title,
+      [BOARD_FIELD_IDS.STATUS]: status ? (resolveBoardStatusId(fields, status) ?? status) : '',
+      [BOARD_FIELD_IDS.DESCRIPTION]: card.description ?? '',
+      [BOARD_FIELD_IDS.DUE_DATE]: card.dueDate || null,
+      [BOARD_FIELD_IDS.LABELS]: [],
+      [BOARD_FIELD_IDS.ASSIGNEE]: assigneeCell(card.assignee),
+      [BOARD_FIELD_IDS.LINKED_DOCS]: '[]',
+    },
+  };
+}
+
+export interface BoardCardChanges {
+  title?: string;
+  description?: string;
+  /** Ziel-Spalte, per Name oder Id. */
+  status?: string;
+  /** Die Person kommt aufgelöst (Profil-Id + Name), nie als nackter Name. */
+  assignees?: BoardAssigneeChange;
+  /** `YYYY-MM-DD`, oder `null` zum Leeren. */
+  dueDate?: string | null;
+}
+
+export type BoardCardChangeResult =
+  | {
+      ok: true;
+      row: BoardRowJson;
+      index: number;
+      /** Deutsche Feldnamen in fester Reihenfolge; leer = nichts zu tun. */
+      applied: string[];
+      /** Profil-Ids, die durch diese Änderung neu zuständig sind. */
+      addedAssigneeIds: string[];
+      /** Alle Zuständigen danach (Namen), wie das Web sie im Verlauf festhält. */
+      assigneeNames: string[];
+      cardTitle: string | null;
+    }
+  | {
+      ok: false;
+      reason: 'card_not_found' | 'no_cells' | 'unknown_status';
+      /** Für die Person geschrieben, darf so angezeigt werden. */
+      refusal: string;
+    };
+
+/**
+ * Eine Kartenänderung, angewendet auf die Zeilen als JSON. Schreibt nichts: der
+ * Aufrufer ersetzt `rows[index]` durch `row`, wenn `applied` nicht leer ist.
+ */
+export function applyBoardCardChanges(
+  fields: readonly BoardFieldLike[],
+  rows: readonly BoardRowJson[],
+  cardId: string,
+  boardId: string,
+  changes: BoardCardChanges
+): BoardCardChangeResult {
+  const index = rows.findIndex((row) => row.id === cardId);
+  if (index === -1) {
+    return {
+      ok: false,
+      reason: 'card_not_found',
+      refusal: `Karte ${cardId} nicht auf Board ${boardId} gefunden. Nimm die Karten-id aus boards_tasks (action="get_cards"), nicht den Titel.`,
+    };
+  }
+  const row = rows[index] as BoardRowJson;
+  if (!row.cells || typeof row.cells !== 'object') {
+    return { ok: false, reason: 'no_cells', refusal: `Karte ${cardId} hat keine Zellen.` };
+  }
+  const cells: Record<string, unknown> = { ...row.cells };
+  const applied: string[] = [];
+  let addedAssigneeIds: string[] = [];
+  let assigneeNames: string[] = [];
+
+  if (typeof changes.title === 'string') {
+    cells[BOARD_FIELD_IDS.TITLE] = changes.title;
+    applied.push('Titel');
+  }
+  if (typeof changes.description === 'string') {
+    cells[BOARD_FIELD_IDS.DESCRIPTION] = changes.description;
+    applied.push('Beschreibung');
+  }
+  if (changes.assignees) {
+    const raw = cells[BOARD_FIELD_IDS.ASSIGNEE];
+    const before = new Set(boardAssigneeUserIds(raw));
+    const next = applyBoardAssigneeChange(parseBoardAssignees(raw), changes.assignees);
+    const serialized = serializeBoardAssignees(next);
+    if (serialized !== (typeof raw === 'string' ? raw : '')) {
+      cells[BOARD_FIELD_IDS.ASSIGNEE] = serialized;
+      addedAssigneeIds = boardAssigneeUserIds(serialized).filter((id) => !before.has(id));
+      assigneeNames = next.map((a) => a.name);
+      applied.push('Zuständig');
+    }
+  }
+  if (changes.status !== undefined) {
+    const statusId = resolveBoardStatusId(fields, changes.status);
+    if (!statusId) {
+      return {
+        ok: false,
+        reason: 'unknown_status',
+        refusal: `Spalte/Status "${changes.status}" existiert nicht auf diesem Board.`,
+      };
+    }
+    cells[BOARD_FIELD_IDS.STATUS] = statusId;
+    applied.push('Status');
+  }
+  if (changes.dueDate !== undefined) {
+    cells[BOARD_FIELD_IDS.DUE_DATE] = changes.dueDate;
+    applied.push('Fällig');
+  }
+
+  const title = cells[BOARD_FIELD_IDS.TITLE];
+  return {
+    ok: true,
+    row: { ...row, cells },
+    index,
+    applied,
+    addedAssigneeIds,
+    assigneeNames,
+    cardTitle: typeof title === 'string' && title.trim() ? title : null,
+  };
 }

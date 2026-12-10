@@ -314,6 +314,9 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
     // was built with. A type missing here would be dropped at the parser, so
     // the server must not promise a card for it (see `confirmActions`).
     confirmActions: [...confirmActionTypeSchema.options],
+    // Web and app draw every card of an answer (`custom.confirmActions`), so
+    // the server may propose several actions in one turn.
+    confirmActionList: true,
     // The sizes this bundle's creator spec parser accepts (the enum it was built with).
     sharepicSizes: [...sharepicSizeSchema.options],
     defaultNotebookId: config.selectedNotebookId || undefined,
