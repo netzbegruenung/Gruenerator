@@ -40,7 +40,7 @@ export function TextSection({ ctx, place }: { ctx: SectionContext; place: Placem
               bar={block.headingBar}
               center={at}
             >
-              {editableText(ctx, titleField, copy.textDefault, title)}
+              {editableText(ctx, titleField, copy.editTextTitle, title)}
             </SectionHeading>
           </div>
         ) : (
