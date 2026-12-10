@@ -774,6 +774,12 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
 
   // ── content:write: generation fat tools ───────────────────────────────────
   if (contentWrite) {
+    // Project fields only with groups:read. Typed as the full shape: with `{}` as the
+    // other branch, SDK v2 infers the optional fields as `unknown` and rejects the
+    // typed handlers. Absent keys arrive as undefined, which the handlers expect.
+    const projectShape: typeof projectContextInputShape = has('groups:read')
+      ? projectContextInputShape
+      : ({} as typeof projectContextInputShape);
     registerSharepicApp(server, { userId, userLocale });
     server.registerTool(
       'create_document',
@@ -783,7 +789,7 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
         inputSchema: {
           kind: z.enum(['document', 'sheet', 'presentation']),
           prompt: z.string().min(1).describe('Konkreter Auftrag: Thema plus gewünschte Inhalte'),
-          ...(has('groups:read') ? projectContextInputShape : {}),
+          ...projectShape,
         },
         annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
       },
@@ -831,7 +837,7 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
         description: `Erstellt ein neues Kanban-Board (Aufgabenboard) im Grünerator-Konto der Person. Übergib in "prompt" einen konkreten Auftrag (Thema, Aufgaben, Spalten).${has('groups:read') ? ' Mit groupId oder groupName entsteht es direkt im Projekt und ist dort für alle Mitglieder bearbeitbar.' : ''}`,
         inputSchema: {
           prompt: z.string().min(1).describe('Konkreter Auftrag: Thema plus Aufgaben/Spalten'),
-          ...(has('groups:read') ? projectContextInputShape : {}),
+          ...projectShape,
         },
         annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
       },

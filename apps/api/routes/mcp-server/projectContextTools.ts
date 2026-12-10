@@ -21,8 +21,7 @@ import {
 import { addGroupShare, GroupShareForbiddenError } from '../../services/groups/groupShareWriter.js';
 import { loadProjectRunContext } from '../../services/groups/projectRunContext.js';
 
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { McpServer, CallToolResult } from '@modelcontextprotocol/server';
 
 const NOT_MEMBER = 'Kein Projekt gefunden, dem du angehörst.';
 const INSTRUCTIONS_CAP = 6000;
