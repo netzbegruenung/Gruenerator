@@ -8,6 +8,7 @@ import {
   FiImage,
   FiInstagram,
   FiMail,
+  FiMessageSquare,
   FiUser,
 } from 'react-icons/fi';
 
@@ -23,6 +24,7 @@ export const SITE_BLOCK_UI: Record<
     description: 'Ein längerer Text mit Einleitung',
     icon: FiAlignLeft,
   },
+  quote: { label: 'Zitat', description: 'Ein Satz, der hängen bleibt', icon: FiMessageSquare },
   heroImage: {
     label: 'Hero-Bild',
     description: 'Ein großes Bild mit Botschaft',

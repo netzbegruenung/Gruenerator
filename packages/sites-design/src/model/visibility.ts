@@ -14,6 +14,7 @@ export const SECTION_ANCHORS: Record<SiteBlockType, string> = {
   hero: 'start',
   about: 'ueber-mich',
   text: 'text',
+  quote: 'zitat',
   heroImage: 'botschaft',
   themes: 'themen',
   actions: 'mitmachen',
@@ -31,6 +32,8 @@ export function isBlockEmpty(block: SiteBlock, snapshot: PublishedSiteSnapshot):
       return (
         block.title.trim() === '' && block.lead.trim() === '' && isRichTextDocEmpty(block.content)
       );
+    case 'quote':
+      return block.text.trim() === '';
     case 'heroImage':
       return block.imageUrl === '' && block.title.trim() === '';
     case 'themes':

@@ -2,6 +2,9 @@ import {
   SITE_ABOUT_MAX_LENGTH,
   SITE_ACTION_TEXT_MAX,
   SITE_LEAD_MAX,
+  SITE_PERSON_NAME_MAX,
+  SITE_QUOTE_MAX,
+  SITE_ROLE_MAX,
   SITE_SECTION_TITLE_MAX,
   SITE_TEXT_MAX_LENGTH,
   SITE_THEME_CONTENT_MAX_LENGTH,
@@ -132,6 +135,14 @@ describe('field bindings', () => {
     expect(textBinding('blocks.b1.title', 'text')?.maxLength).toBe(SITE_SECTION_TITLE_MAX);
     expect(textBinding('blocks.b1.lead', 'text')?.maxLength).toBe(SITE_LEAD_MAX);
     expect(richTextBinding('blocks.b1.content', 'text')?.maxLength).toBe(SITE_TEXT_MAX_LENGTH);
+  });
+
+  it('binds the quote: text, author and role', () => {
+    expect(textBinding('blocks.b1.text', 'quote')).toMatchObject({ maxLength: SITE_QUOTE_MAX });
+    expect(textBinding('blocks.b1.author', 'quote')).toMatchObject({
+      maxLength: SITE_PERSON_NAME_MAX,
+    });
+    expect(textBinding('blocks.b1.role', 'quote')).toMatchObject({ maxLength: SITE_ROLE_MAX });
   });
 
   it('takes the rich-text limit from the block type', () => {

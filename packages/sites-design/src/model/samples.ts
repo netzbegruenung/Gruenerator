@@ -56,6 +56,13 @@ const SAMPLES: { [K in SampleBlockType]: SiteBlockOf<K> } = {
       ],
     },
   },
+  quote: {
+    id: 'beispiel',
+    type: 'quote',
+    text: 'Wer etwas verändern will, muss mitmachen.',
+    author: 'Mira Sommer',
+    role: 'Kandidatin für den Gemeinderat',
+  },
   heroImage: {
     id: 'beispiel',
     type: 'heroImage',

@@ -19,6 +19,7 @@ const FORMS: Record<SiteBlockType, (props: { blockId: string }) => ReactNode> = 
   hero: HeroSectionEditor,
   about: AboutSectionEditor,
   text: NoFields,
+  quote: NoFields,
   heroImage: HeroImageSectionEditor,
   themes: ThemesSectionEditor,
   actions: ActionsSectionEditor,

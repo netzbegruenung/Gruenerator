@@ -198,6 +198,13 @@ export function textBlocksSnapshot(
           lead: 'Unsere Stadt kann mehr, wenn wir sie gemeinsam gestalten.',
           content: doc(heading('Abschnitt'), paragraph('Seit zwölf Jahren wohne ich hier.')),
         },
+        {
+          id: 'qu',
+          type: 'quote',
+          text: 'Wer etwas verändern will, muss mitmachen.',
+          author: 'Mira Sommer',
+          role: 'Kandidatin für den Gemeinderat',
+        },
         { id: 'contact', type: 'contact', title: 'Kontakt', backgroundImageUrl: '' },
       ],
     },
@@ -207,5 +214,8 @@ export function textBlocksSnapshot(
 
 /** One empty block of every new type, as `defaultSiteBlock` creates it. */
 export function emptyTextBlocks(): SiteBlock[] {
-  return [{ id: 'tx', type: 'text', title: '', lead: '', content: doc() } as SiteBlock];
+  return [
+    { id: 'tx', type: 'text', title: '', lead: '', content: doc() },
+    { id: 'qu', type: 'quote', text: '', author: '', role: '' },
+  ] as SiteBlock[];
 }
