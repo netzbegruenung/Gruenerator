@@ -41,6 +41,7 @@ import { runBoardGeneration, runDocGeneration } from '../chat/services/intentExe
 import { getMergedFilters } from '../research/researchController.js';
 
 import { registerAgentPrompts } from './agentPrompts.js';
+import { registerAntragsgruenTools } from './antragsgruenTools.js';
 import { registerArtifactTools } from './artifactTools.js';
 import {
   absolutizeUrl,
@@ -946,6 +947,7 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
     registerNuudelTools(server, { userId, userLocale, read: contentRead, write: contentWrite });
   }
   if (has('groups:read')) registerProjectContextTool(server, userId);
+  registerAntragsgruenTools(server, { userId, userLocale, scopes });
 
   // ── Landesverbände (eigene Achse, kein OAuth-Scope) ───────────────────────
   if (apiKey && hasLandesverbandAccess(apiKey.landesverbaende)) {
