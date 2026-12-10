@@ -15,6 +15,8 @@ import {
   type SiteSnapshotSource,
 } from './sites.js';
 
+const homeOnly = (blocks: SiteBlock[]) => [{ id: 'start', slug: '', title: '', blocks }];
+
 const legal = {
   name: 'Anna Beispiel',
   street: 'Hauptstraße 1',
@@ -54,14 +56,16 @@ const row = (): SiteSnapshotSource => ({
   contact_phone: '+49 30 123',
   social_links: { mastodon: 'https://gruene.social/@a' },
   legal,
-  sections: { header: 'farbig', blocks: blocks() },
+  sections: { header: 'farbig', pages: homeOnly(blocks()) },
 });
 
 const withBlock = (source: SiteSnapshotSource, id: string, patch: Partial<SiteBlock>) => ({
   ...source,
   sections: {
-    blocks: (source.sections?.blocks ?? []).map((block) =>
-      block.id === id ? ({ ...block, ...patch } as SiteBlock) : block
+    pages: homeOnly(
+      (source.sections?.pages[0]?.blocks ?? []).map((block) =>
+        block.id === id ? ({ ...block, ...patch } as SiteBlock) : block
+      )
     ),
   },
 });
@@ -71,8 +75,11 @@ describe('site draft', () => {
     const draft = siteDraftFromSite(row());
     expect(draft.contact_phone).toBe('+49 30 123');
     expect(draft.header).toBe('farbig');
-    expect(draft.blocks).toEqual(blocks());
-    expect(siteDraftToRowColumns(draft).sections).toEqual({ header: 'farbig', blocks: blocks() });
+    expect(draft.pages[0]!.blocks).toEqual(blocks());
+    expect(siteDraftToRowColumns(draft).sections).toEqual({
+      header: 'farbig',
+      pages: homeOnly(blocks()),
+    });
   });
 
   it('round-trips row → draft → source without changing the snapshot', () => {
@@ -83,22 +90,26 @@ describe('site draft', () => {
 
   it('keeps block and item ids from the row through the round trip', () => {
     const columns = siteDraftToRowColumns(siteDraftFromSite(row()));
-    expect(siteDraftFromSite({ ...row(), sections: columns.sections }).blocks).toEqual(blocks());
+    expect(siteDraftFromSite({ ...row(), sections: columns.sections }).pages[0]!.blocks).toEqual(
+      blocks()
+    );
   });
 
   it('leaves defaults out of the row', () => {
     const source = withBlock(row(), 'actions', { hidden: false });
     const out = siteDraftToRowColumns(
-      siteDraftFromSite({ ...source, sections: { blocks: source.sections.blocks } })
+      siteDraftFromSite({ ...source, sections: { pages: source.sections.pages } })
     );
     expect(out.sections).not.toHaveProperty('header');
-    expect(out.sections.blocks.find((b) => b.id === 'actions')).not.toHaveProperty('hidden');
+    expect(out.sections.pages[0]!.blocks.find((b) => b.id === 'actions')).not.toHaveProperty(
+      'hidden'
+    );
   });
 
   it('fills the defaults of a row without sections', () => {
     const draft = siteDraftFromSite({ ...row(), sections: null, theme: null, contact_phone: null });
     expect(draft).toMatchObject({ variant: 'dunkel', contact_phone: '', header: 'weiss' });
-    expect(draft.blocks.map((b) => b.type)).toEqual([
+    expect(draft.pages[0]!.blocks.map((b) => b.type)).toEqual([
       'hero',
       'about',
       'heroImage',
@@ -107,7 +118,9 @@ describe('site draft', () => {
       'socialFeed',
       'contact',
     ]);
-    expect(siteDraftFromSite({ ...row(), sections: { blocks: [] } }).blocks).toHaveLength(7);
+    expect(siteDraftFromSite({ ...row(), sections: { pages: [] } }).pages[0]!.blocks).toHaveLength(
+      7
+    );
   });
 
   it('snapshotDiffers is false for the same source, true after a title change', () => {
@@ -149,9 +162,11 @@ describe('site draft', () => {
       const changed = withBlock(row(), 'about', { content: richTextDocFromPlainText('Anders') });
       expect(snapshotDiffers(changed, published)).toBe(true);
       const swapped = row();
-      const list = [...(swapped.sections?.blocks ?? [])];
+      const list = [...(swapped.sections?.pages[0]?.blocks ?? [])];
       [list[1], list[2]] = [list[2] as SiteBlock, list[1] as SiteBlock];
-      expect(snapshotDiffers({ ...swapped, sections: { blocks: list } }, published)).toBe(true);
+      expect(snapshotDiffers({ ...swapped, sections: { pages: homeOnly(list) } }, published)).toBe(
+        true
+      );
     });
   });
 
@@ -165,9 +180,10 @@ describe('site draft', () => {
           ...built.snapshot,
           sections: {
             ...built.snapshot.sections,
-            blocks: built.snapshot.sections.blocks.map((b) =>
-              b.id === 'about' ? { ...b, content } : b
-            ),
+            pages: built.snapshot.sections.pages.map((page) => ({
+              ...page,
+              blocks: page.blocks.map((b) => (b.id === 'about' ? { ...b, content } : b)),
+            })),
           },
         })
       );
@@ -198,7 +214,7 @@ describe('site draft', () => {
       } as Partial<SiteBlock>)
     );
     const preview = buildSitePreviewSnapshot(siteDraftToSnapshotSource(draft, legal), 'de-AT');
-    const tiles = preview.sections.blocks.find((b) => b.type === 'actions');
+    const tiles = preview.sections.pages[0]!.blocks.find((b) => b.type === 'actions');
     expect(tiles?.type === 'actions' && tiles.items[0]?.link).toBe('');
   });
 

@@ -6,6 +6,8 @@
  */
 import { z } from 'zod';
 
+import { slugifyName } from '../slug.js';
+
 import { moderationStateSchema } from './contentReport.js';
 import {
   boundedRichTextDoc,
@@ -431,45 +433,158 @@ export type SiteCardBlock = Extract<SiteBlock, { items: readonly unknown[] }>;
 export type SiteCardType = SiteCardBlock['type'];
 export type SiteCard = SiteCardBlock['items'][number];
 
-export const HERO_ON_TOP_MESSAGE = 'Profil muss oben stehen';
-const DUPLICATE_ID_MESSAGE = 'Kennung doppelt vergeben';
+// ── Pages ───────────────────────────────────────────────────────────────────
 
-/** Rules across the blocks of one page: the hero on top, the per-type limits, unique ids. */
-export function checkSitePage(
-  blocks: readonly { id: string; type: SiteBlockType; items?: readonly { id: string }[] }[],
-  ctx: z.RefinementCtx
+/**
+ * A site is a list of pages; the first is the home page at `/<handle>` and carries the profile.
+ * Every further page lives at `/<handle>/<slug>`. A site without further pages is the one-pager
+ * every site starts as. Block, card and page ids are unique across the whole site, so a field
+ * address (`blocks.<blockId>…`) never needs the page.
+ */
+export const SITE_PAGES_MAX = 8;
+export const SITE_PAGE_TITLE_MAX = 60;
+export const SITE_PAGE_SLUG_MAX = 40;
+/** Paths under a site that are not pages: the legal pages and the asset prefix. */
+export const RESERVED_PAGE_SLUGS: readonly string[] = ['impressum', 'datenschutz', '_site'];
+const PAGE_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** A link to a page of the same site by id, so a changed path never breaks it. */
+const PAGE_LINK_PREFIX = 'page:';
+export const sitePageLink = (pageId: string): string => `${PAGE_LINK_PREFIX}${pageId}`;
+export function pageLinkTarget(link: string): string | null {
+  if (!link.startsWith(PAGE_LINK_PREFIX)) return null;
+  const id = link.slice(PAGE_LINK_PREFIX.length);
+  return siteIdSchema.safeParse(id).success ? id : null;
+}
+
+export const HERO_ON_TOP_MESSAGE = 'Profil muss oben stehen';
+const HERO_ONLY_HOME_MESSAGE = 'Das Profil steht nur auf der Startseite';
+const DUPLICATE_ID_MESSAGE = 'Kennung doppelt vergeben';
+const SLUG_FORMAT_MESSAGE = 'Pfad darf nur Kleinbuchstaben, Ziffern und Bindestriche enthalten';
+const SLUG_RESERVED_MESSAGE = 'Diesen Pfad belegt schon das Impressum oder der Datenschutz';
+const SLUG_DUPLICATE_MESSAGE = 'Diesen Pfad hat schon eine andere Seite';
+const PAGE_TITLE_MESSAGE = 'Seitentitel fehlt';
+const PAGE_LINK_MESSAGE =
+  'Link führt zu einer Unterseite, die es nicht gibt oder die ausgeblendet ist';
+
+/** Why `slug` cannot be the path of page `pageId` among `pages`; null when it can. */
+export function sitePageSlugProblem(
+  slug: string,
+  pages: readonly { id: string; slug: string }[],
+  pageId: string
+): string | null {
+  if (slug.length > SITE_PAGE_SLUG_MAX || !PAGE_SLUG_PATTERN.test(slug)) return SLUG_FORMAT_MESSAGE;
+  if (RESERVED_PAGE_SLUGS.includes(slug)) return SLUG_RESERVED_MESSAGE;
+  if (pages.some((page) => page.id !== pageId && page.slug === slug)) return SLUG_DUPLICATE_MESSAGE;
+  return null;
+}
+
+interface CheckedPage {
+  id: string;
+  slug: string;
+  title: string;
+  hidden?: boolean | undefined;
+  blocks: readonly SiteBlock[];
+}
+
+/**
+ * Rules across the pages of a site: the home page first, without a path and with the hero on top;
+ * further pages with a free path and no hero; the per-type limits on each page; unique ids across
+ * the site. Publishing also needs a title on every further page and each `page:` link pointing at
+ * a page that goes online with it.
+ */
+export function checkSitePages(
+  pages: readonly CheckedPage[],
+  ctx: z.RefinementCtx,
+  options: { publish: boolean }
 ): void {
-  if (blocks[0]?.type !== 'hero' || blocks.filter((block) => block.type === 'hero').length !== 1) {
-    ctx.addIssue({ code: 'custom', message: HERO_ON_TOP_MESSAGE });
-  }
-  for (const spec of SITE_BLOCK_TYPES) {
-    if (spec.max === null) continue;
-    if (blocks.filter((block) => block.type === spec.type).length > spec.max) {
-      ctx.addIssue({ code: 'custom', message: `Zu viele Bausteine vom Typ ${spec.type}` });
+  const issue = (path: PropertyKey[], message: string) =>
+    ctx.addIssue({ code: 'custom', message, path });
+  pages.forEach((page, index) => {
+    const heroes = page.blocks.filter((block) => block.type === 'hero').length;
+    if (index === 0) {
+      if (page.slug !== '') issue([index, 'slug'], 'Die Startseite hat keinen eigenen Pfad');
+      if (page.hidden) issue([index, 'hidden'], 'Die Startseite lässt sich nicht ausblenden');
+      if (page.blocks[0]?.type !== 'hero' || heroes !== 1) {
+        issue([index, 'blocks'], HERO_ON_TOP_MESSAGE);
+      }
+    } else {
+      const problem = sitePageSlugProblem(page.slug, pages, page.id);
+      if (problem) issue([index, 'slug'], problem);
+      if (heroes > 0) issue([index, 'blocks'], HERO_ONLY_HOME_MESSAGE);
+      if (options.publish && page.title.trim() === '') issue([index, 'title'], PAGE_TITLE_MESSAGE);
     }
-  }
+    for (const spec of SITE_BLOCK_TYPES) {
+      if (spec.max === null) continue;
+      if (page.blocks.filter((block) => block.type === spec.type).length > spec.max) {
+        issue([index, 'blocks'], `Zu viele Bausteine vom Typ ${spec.type}`);
+      }
+    }
+  });
   const seen = new Set<string>();
-  for (const id of blocks.flatMap((block) => [block.id, ...(block.items ?? []).map((i) => i.id)])) {
+  const ids = pages.flatMap((page) => [
+    page.id,
+    ...page.blocks.flatMap((block) => [
+      block.id,
+      ...('items' in block ? block.items.map((item) => item.id) : []),
+    ]),
+  ]);
+  for (const id of ids) {
     if (seen.has(id)) {
-      ctx.addIssue({ code: 'custom', message: DUPLICATE_ID_MESSAGE });
-      return;
+      issue([], DUPLICATE_ID_MESSAGE);
+      break;
     }
     seen.add(id);
   }
+  if (!options.publish) return;
+  const online = new Set(pages.filter((page) => !page.hidden).map((page) => page.id));
+  const broken = (link: string) => {
+    const target = pageLinkTarget(link);
+    return target !== null && !online.has(target);
+  };
+  pages.forEach((page, pageIndex) => {
+    page.blocks.forEach((block, blockIndex) => {
+      const at = [pageIndex, 'blocks', blockIndex];
+      if (block.type === 'callout' && broken(block.buttonUrl)) {
+        issue([...at, 'buttonUrl'], PAGE_LINK_MESSAGE);
+      }
+      if (block.type === 'actions') {
+        block.items.forEach((item, itemIndex) => {
+          if (broken(item.link)) issue([...at, 'items', itemIndex, 'link'], PAGE_LINK_MESSAGE);
+        });
+      }
+    });
+  });
 }
 
-export const siteBlockListSchema = z
-  .array(siteBlockSchema)
-  .max(SITE_BLOCKS_MAX)
-  .superRefine((blocks, ctx) => checkSitePage(blocks, ctx));
+export const sitePageSchema = z.object({
+  id: siteIdSchema,
+  /** Empty on the home page. */
+  slug: z.string().max(SITE_PAGE_SLUG_MAX),
+  title: z.string().max(SITE_PAGE_TITLE_MAX),
+  hidden: z.boolean().optional(),
+  blocks: z.array(siteBlockSchema).max(SITE_BLOCKS_MAX),
+});
+export type SitePage = z.infer<typeof sitePageSchema>;
 
-/** Canonical shape of the `sections` jsonb column: page settings plus the ordered blocks. */
+export const sitePageListSchema = z
+  .array(sitePageSchema)
+  .min(1)
+  .max(SITE_PAGES_MAX)
+  .superRefine((pages, ctx) => checkSitePages(pages, ctx, { publish: false }));
+
+/** Canonical shape of the `sections` jsonb column: site settings plus the pages and their blocks. */
 export const siteSectionsSchema = z.object({
   header: siteHeaderStyleSchema.optional(),
   profileImageFocus: siteImageFocusSchema.optional(),
-  blocks: siteBlockListSchema,
+  pages: sitePageListSchema,
 });
 export type SiteSections = z.infer<typeof siteSectionsSchema>;
+
+/** Every block of the site, page by page. */
+export function siteBlocksOf<B>(pages: readonly { blocks: readonly B[] }[]): B[] {
+  return pages.flatMap((page) => page.blocks);
+}
 
 /** A new, empty block of `type`, with the default texts the page has always started with. */
 export function defaultSiteBlock<T extends SiteBlockType>(
@@ -519,9 +634,54 @@ export function defaultSiteBlock<T extends SiteBlockType>(
   return make() as SiteBlockOf<T>;
 }
 
-/** The page a new site starts with: one block of each type, in the standard order. */
+/** The home page a new site starts with: one block of each type, in the standard order. */
 export function defaultSiteBlocks(newId: () => string): SiteBlock[] {
   return DEFAULT_PAGE_TYPES.map((type) => defaultSiteBlock(type, newId));
+}
+
+/** A new site: the home page only, a one-pager. */
+export function defaultSitePages(newId: () => string): SitePage[] {
+  return [{ id: newId(), slug: '', title: '', blocks: defaultSiteBlocks(newId) }];
+}
+
+/** What a new page starts with. Ids are F0 once merged (the ops of chat and MCP name them). */
+export const sitePageTemplateIdSchema = z.enum(['leer', 'ueber-mich', 'themen', 'mitmachen']);
+export type SitePageTemplateId = z.infer<typeof sitePageTemplateIdSchema>;
+
+export const SITE_PAGE_TEMPLATES: {
+  [K in SitePageTemplateId]: { title: string; blocks: readonly SiteBlockType[] };
+} = {
+  leer: { title: 'Neue Seite', blocks: ['text'] },
+  'ueber-mich': { title: 'Über mich', blocks: ['about', 'milestones', 'quote'] },
+  themen: { title: 'Meine Themen', blocks: ['themes', 'faq'] },
+  mitmachen: { title: 'Mitmachen', blocks: ['callout', 'actions', 'contact'] },
+};
+
+/** A free path for `title`: its slug, else with `-2`, `-3` … appended. */
+export function uniqueSitePageSlug(title: string, taken: Iterable<string>): string {
+  const used = new Set([...taken, ...RESERVED_PAGE_SLUGS]);
+  const base = slugifyName(title, 'seite')
+    .slice(0, SITE_PAGE_SLUG_MAX - 3)
+    .replace(/-$/, '');
+  let slug = base;
+  for (let n = 2; used.has(slug); n += 1) slug = `${base}-${n}`;
+  return slug;
+}
+
+/** A new further page from `template`; its path is free among `takenSlugs`. */
+export function defaultSitePage(
+  template: SitePageTemplateId,
+  newId: () => string,
+  options: { title?: string | undefined; takenSlugs: Iterable<string> }
+): SitePage {
+  const spec = SITE_PAGE_TEMPLATES[template];
+  const title = (options.title?.trim() || spec.title).slice(0, SITE_PAGE_TITLE_MAX);
+  return {
+    id: newId(),
+    slug: uniqueSitePageSlug(title, options.takenSlugs),
+    title,
+    blocks: spec.blocks.map((type) => defaultSiteBlock(type, newId)),
+  };
 }
 
 const LINK_MESSAGE = 'Link muss mit https:// beginnen';
@@ -652,7 +812,10 @@ const isMailtoLink = (value: string): boolean => {
 };
 
 export const isActionLink = (value: string): boolean =>
-  isHttpUrl(value) || isMailtoLink(value) || /^#[a-z][a-z0-9-]*$/.test(value);
+  isHttpUrl(value) ||
+  isMailtoLink(value) ||
+  /^#[a-z][a-z0-9-]*$/.test(value) ||
+  pageLinkTarget(value) !== null;
 
 export const isSiteImage = (value: string): boolean =>
   value === '' ||
@@ -731,31 +894,60 @@ function snapshotSchemaFor(mode: 'publish' | 'preview') {
     blockObjects.faq,
     blockObjects.milestones,
   ]);
-  // Publishing checks the page as a whole; the preview drops a block that does not parse and
-  // puts a hero on top, so one broken block never blanks the editor.
-  const blocks =
+  const pageFields = {
+    id: siteIdSchema,
+    slug: lenient(z.string().max(SITE_PAGE_SLUG_MAX), ''),
+    title: lenient(z.string().max(SITE_PAGE_TITLE_MAX), ''),
+    hidden: lenient(z.boolean().optional(), undefined),
+  };
+  // Publishing checks the site as a whole; the preview drops a block or page that does not parse,
+  // keeps the hero on the home page only and always has a home page, so one broken entry never
+  // blanks the editor.
+  const pages =
     mode === 'preview'
       ? z
-          .array(z.unknown())
-          .max(SITE_BLOCKS_MAX)
-          .catch([])
-          .transform((raw) =>
-            withHeroOnTop(
-              raw.flatMap((entry) => {
-                const parsed = block.safeParse(entry);
-                return parsed.success ? [parsed.data] : [];
-              })
-            )
+          .array(
+            z.object({
+              ...pageFields,
+              blocks: z
+                .array(z.unknown())
+                .max(SITE_BLOCKS_MAX)
+                .catch([])
+                .transform((raw) =>
+                  raw.flatMap((entry) => {
+                    const parsed = block.safeParse(entry);
+                    return parsed.success ? [parsed.data] : [];
+                  })
+                ),
+            })
           )
+          .max(SITE_PAGES_MAX)
+          .catch([])
+          .transform((list) => {
+            const [home, ...rest] = list;
+            return [
+              {
+                id: home?.id ?? 'start',
+                slug: '',
+                title: home?.title ?? '',
+                blocks: withHeroOnTop(home?.blocks ?? []),
+              },
+              ...rest.map((page) => ({
+                ...page,
+                blocks: page.blocks.filter((entry) => entry.type !== 'hero'),
+              })),
+            ];
+          })
       : z
-          .array(block)
-          .max(SITE_BLOCKS_MAX)
-          .superRefine((list, ctx) => checkSitePage(list, ctx));
+          .array(z.object({ ...pageFields, blocks: z.array(block).max(SITE_BLOCKS_MAX) }))
+          .min(1)
+          .max(SITE_PAGES_MAX)
+          .superRefine((list, ctx) => checkSitePages(list, ctx, { publish: true }));
 
   const sections = z.object({
     header: lenient(siteHeaderStyleSchema.optional(), undefined),
     profileImageFocus: focus,
-    blocks,
+    pages,
   });
 
   const socialLinks =
@@ -795,7 +987,7 @@ function snapshotSchemaFor(mode: 'publish' | 'preview') {
   });
 
   return z.object({
-    version: z.literal(2),
+    version: z.literal(3),
     locale: localeSchema,
     site_title: lenient(z.string().trim().min(1, 'Titel fehlt').max(SITE_TITLE_MAX), ''),
     tagline: lenient(z.string().max(SITE_TAGLINE_MAX), ''),
@@ -937,7 +1129,7 @@ function normaliseBlock(block: SiteBlock, locale: SupportedLocale): SiteBlock {
 }
 
 export interface SiteSnapshotOptions {
-  /** Keep hidden blocks (marked `hidden: true`), for the editor canvas. */
+  /** Keep hidden blocks and pages (marked `hidden: true`), for the editor canvas. */
   includeHidden?: boolean;
 }
 
@@ -951,11 +1143,17 @@ function snapshotCandidate(
     Object.entries(source.social_links ?? {}).filter(([, value]) => value.trim() !== '')
   );
   const sections = source.sections;
-  const blocks = (sections?.blocks ?? [])
-    .filter((block) => options.includeHidden || !block.hidden)
-    .map((block) => normaliseBlock(block, locale));
+  const shown = <T extends { hidden?: boolean | undefined }>(entry: T) =>
+    options.includeHidden || !entry.hidden;
+  const pages = (sections?.pages ?? []).filter(shown).map((page) => ({
+    id: page.id,
+    slug: page.slug,
+    title: page.title,
+    ...(page.hidden ? { hidden: true } : {}),
+    blocks: page.blocks.filter(shown).map((block) => normaliseBlock(block, locale)),
+  }));
   return {
-    version: 2,
+    version: 3,
     locale,
     site_title: source.site_title,
     tagline: source.tagline ?? '',
@@ -966,7 +1164,7 @@ function snapshotCandidate(
     sections: {
       ...(sections?.header ? { header: sections.header } : {}),
       ...(sections?.profileImageFocus ? { profileImageFocus: sections.profileImageFocus } : {}),
-      blocks,
+      pages,
     },
     legal: {
       name: legal.name ?? '',
@@ -980,19 +1178,33 @@ function snapshotCandidate(
   };
 }
 
-/** `sections.blocks.3.items.1.link` → `blocks.<blockId>.items.<itemId>.link`, the editor's address. */
-function issuePath(path: readonly PropertyKey[], blocks: readonly SiteBlock[]): string {
-  if (path[0] !== 'sections' || path[1] !== 'blocks' || typeof path[2] !== 'number') {
-    return path.map(String).join('.');
+/**
+ * An index path of the pages → the editor's address by id: `blocks.<blockId>.items.<itemId>.link`
+ * for a block (ids are unique across the site), `pages.<pageId>.slug` for a page.
+ */
+export function sitePagesIssuePath(
+  path: readonly PropertyKey[],
+  pages: readonly { id: string; blocks: readonly SiteBlock[] }[]
+): string {
+  if (typeof path[0] !== 'number') return ['pages', ...path.map(String)].join('.');
+  const page = pages[path[0]];
+  if (!page) return 'pages';
+  if (path[1] !== 'blocks' || typeof path[2] !== 'number') {
+    return ['pages', page.id, ...path.slice(1).map(String)].join('.');
   }
-  const block = blocks[path[2]];
-  if (!block) return 'blocks';
+  const block = page.blocks[path[2]];
+  if (!block) return ['pages', page.id, 'blocks'].join('.');
   const rest = path.slice(3).map(String);
   if (rest[0] === 'items' && 'items' in block && rest[1] !== undefined) {
     const item = block.items[Number(rest[1])];
     if (item) rest[1] = item.id;
   }
   return ['blocks', block.id, ...rest].join('.');
+}
+
+function issuePath(path: readonly PropertyKey[], pages: readonly CheckedPage[]): string {
+  if (path[0] !== 'sections' || path[1] !== 'pages') return path.map(String).join('.');
+  return sitePagesIssuePath(path.slice(2), pages);
 }
 
 export function buildSiteSnapshot(
@@ -1008,7 +1220,7 @@ export function buildSiteSnapshot(
   return {
     ok: false,
     issues: parsed.error.issues.map((issue) => ({
-      path: issuePath(issue.path, candidate.sections.blocks),
+      path: issuePath(issue.path, candidate.sections.pages),
       message: issue.message,
     })),
   };

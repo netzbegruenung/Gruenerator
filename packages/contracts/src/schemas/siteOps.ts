@@ -19,6 +19,9 @@ import {
   SITE_ACTION_TEXT_MAX,
   SITE_BLOCKS_MAX,
   SITE_FAQ_MAX,
+  SITE_PAGE_SLUG_MAX,
+  SITE_PAGE_TITLE_MAX,
+  SITE_PAGES_MAX,
   SITE_PERSON_NAME_MAX,
   SITE_PHONE_MAX,
   SITE_ROLE_MAX,
@@ -30,6 +33,7 @@ import {
   siteHeaderStyleSchema,
   siteHeroLayoutSchema,
   siteIdSchema,
+  sitePageTemplateIdSchema,
   siteVariantSchema,
 } from './sites.js';
 
@@ -49,7 +53,10 @@ const image = z
 const link = z
   .string()
   .max(SITE_URL_MAX)
-  .refine(isActionLink, 'Link muss mit https:// oder mailto: beginnen oder ein #anker sein');
+  .refine(
+    isActionLink,
+    'Link muss mit https:// oder mailto: beginnen, ein #anker sein oder page:<Seiten-Id>'
+  );
 
 export const siteAddableBlockTypeSchema = z.enum([
   'about',
@@ -120,7 +127,9 @@ function siteOpUnion<I extends z.ZodType<string>>(image: I) {
     z.object({
       op: z.literal('add_block'),
       type: siteAddableBlockTypeSchema,
-      /** Inserted after this block; without it at the end. */
+      /** The page; without it the page of `after`, else the home page. */
+      page: siteIdSchema.optional(),
+      /** Inserted after this block; without it at the end of the page. */
       after: siteIdSchema.optional(),
       ...blockFields,
       items: z.array(z.object(itemFields)).max(ITEMS_MAX).optional(),
@@ -128,7 +137,7 @@ function siteOpUnion<I extends z.ZodType<string>>(image: I) {
     z.object({
       op: z.literal('move_block'),
       block: siteIdSchema,
-      /** Page position, 1 is right below the profile at the top. */
+      /** Position on its page from 1; on the home page 1 is right below the profile. */
       to: z.number().int().min(1).max(SITE_BLOCKS_MAX),
     }),
     z.object({ op: z.literal('hide_block'), block: siteIdSchema, hidden: z.boolean() }),
@@ -157,6 +166,33 @@ function siteOpUnion<I extends z.ZodType<string>>(image: I) {
         .max(ITEMS_MAX - 1),
     }),
     z.object({ op: z.literal('remove_item'), block: siteIdSchema, item: siteIdSchema, rev }),
+    z.object({
+      op: z.literal('add_page'),
+      title: z.string().trim().min(1).max(SITE_PAGE_TITLE_MAX),
+      /** The blocks it starts with; without it one empty text section. */
+      template: sitePageTemplateIdSchema.optional(),
+      /** Inserted after this page; without it at the end. */
+      after: siteIdSchema.optional(),
+    }),
+    z.object({
+      op: z.literal('set_subpage'),
+      page: siteIdSchema,
+      rev,
+      title: z.string().trim().min(1).max(SITE_PAGE_TITLE_MAX).optional(),
+      slug: z.string().max(SITE_PAGE_SLUG_MAX).optional(),
+      hidden: z.boolean().optional(),
+    }),
+    z.object({
+      op: z.literal('move_page'),
+      page: siteIdSchema,
+      /** Position among the pages; 1 is right after the home page. */
+      to: z
+        .number()
+        .int()
+        .min(1)
+        .max(SITE_PAGES_MAX - 1),
+    }),
+    z.object({ op: z.literal('remove_page'), page: siteIdSchema, rev }),
   ]);
 }
 

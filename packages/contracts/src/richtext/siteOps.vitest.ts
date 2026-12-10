@@ -14,6 +14,8 @@ import {
 } from './siteDoc.js';
 import { siteMarkdownToRichText, siteRichTextToMarkdown } from './siteMarkdown.js';
 
+const homeOnly = (blocks: SiteBlock[]) => [{ id: 'start', slug: '', title: '', blocks }];
+
 let counter = 0;
 const seqId = () => `id${(counter += 1)}`;
 
@@ -28,7 +30,7 @@ function seeded(): Y.Doc {
       contact_email: null,
       contact_phone: null,
       social_links: {},
-      sections: { blocks: defaultSiteBlocks(seqId) },
+      sections: { pages: homeOnly(defaultSiteBlocks(seqId)) },
       legal: null,
     },
     seqId
@@ -39,7 +41,9 @@ function seeded(): Y.Doc {
 }
 
 const blockOf = <T extends SiteBlock['type']>(draft: SiteDraft, type: T) =>
-  draft.blocks.find((block): block is Extract<SiteBlock, { type: T }> => block.type === type)!;
+  draft.pages[0]!.blocks.find(
+    (block): block is Extract<SiteBlock, { type: T }> => block.type === type
+  )!;
 
 function ops(list: unknown[]): SiteOp[] {
   return siteOpsSchema.parse(list);
@@ -146,9 +150,9 @@ describe('applySiteOps', () => {
     expect(result.ok).toBe(true);
     const added = result.ok ? result.added[0]! : null;
     const after = decodeSiteDraft(ydoc);
-    const index = after.blocks.findIndex((block) => block.id === added?.id);
-    expect(after.blocks[index - 1]?.id).toBe(about.id);
-    const themes = after.blocks[index] as Extract<SiteBlock, { type: 'themes' }>;
+    const index = after.pages[0]!.blocks.findIndex((block) => block.id === added?.id);
+    expect(after.pages[0]!.blocks[index - 1]?.id).toBe(about.id);
+    const themes = after.pages[0]!.blocks[index] as Extract<SiteBlock, { type: 'themes' }>;
     expect(themes.items.map((item) => item.title)).toEqual(['Klima', 'Verkehr']);
     expect(siteRichTextToMarkdown(themes.items[1]!.content)).toBe('Takt verdoppeln.');
   });
