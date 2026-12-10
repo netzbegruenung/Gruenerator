@@ -1,0 +1,80 @@
+import { type PublishedSiteSnapshot, type SiteBlock } from '@gruenerator/contracts';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+
+import { sitePaths } from '../model/paths.js';
+import { type SiteRenderMode } from '../model/visibility.js';
+import { emptyTextBlocks, textBlocksSnapshot, withBlocks } from '../testing/fixtures.js';
+
+import { type SiteEditSlots } from './layout.js';
+import { SiteBody } from './SiteBody.js';
+
+const links = { ...sitePaths('anna'), report: 'mailto:melden@example.org' };
+const html = (s: PublishedSiteSnapshot, mode: SiteRenderMode = 'public', edit?: SiteEditSlots) =>
+  renderToStaticMarkup(<SiteBody snapshot={s} links={links} mode={mode} edit={edit} />);
+const section = (markup: string, type: string) => {
+  const start = markup.indexOf(`data-block-type="${type}"`);
+  if (start === -1) return '';
+  const end = markup.indexOf('</section>', start);
+  return markup.slice(start, end);
+};
+const slots = () => {
+  const fields: string[] = [];
+  const edit: SiteEditSlots = {
+    text: (field) => {
+      fields.push(field);
+      return <span data-slot={field} />;
+    },
+    richText: (field) => {
+      fields.push(field);
+      return <span data-slot={field} />;
+    },
+  };
+  return { edit, fields };
+};
+
+/** Per type: its anchor and the `data-field` leaves the editor must reach. */
+const TYPES: [type: SiteBlock['type'], anchor: string, fields: string[]][] = [
+  ['text', 'text', ['blocks.tx.title', 'blocks.tx.lead', 'blocks.tx.content']],
+];
+
+describe.each(TYPES)('%s block', (type, anchor, fields) => {
+  it('renders on the public page with its anchor and a labelled section', () => {
+    const out = section(html(textBlocksSnapshot()), type);
+    expect(out).toContain(`id="${anchor}"`);
+    expect(out).toContain(`aria-labelledby="${anchor}-titel"`);
+    expect(out).toContain(`id="${anchor}-titel"`);
+  });
+
+  it('is left out of the public page when empty and kept as a placeholder in the preview', () => {
+    const empty = withBlocks(textBlocksSnapshot(), [
+      { id: 'hero', type: 'hero' },
+      ...emptyTextBlocks().filter((b) => b.type === type),
+    ]);
+    expect(section(html(empty), type)).toBe('');
+    expect(section(html(empty, 'preview'), type)).not.toBe('');
+  });
+
+  it('hands every text field to the edit slots', () => {
+    const { edit, fields: seen } = slots();
+    html(textBlocksSnapshot(), 'preview', edit);
+    for (const field of fields) expect(seen).toContain(field);
+  });
+
+  it('keeps every id on the page unique in both countries', () => {
+    for (const locale of ['de-DE', 'de-AT'] as const) {
+      const ids = [...html(textBlocksSnapshot({ locale })).matchAll(/\sid="([^"]+)"/g)].map(
+        (m) => m[1]
+      );
+      expect(new Set(ids).size).toBe(ids.length);
+    }
+  });
+});
+
+describe('text block', () => {
+  it('offsets headings below the block heading', () => {
+    const out = section(html(textBlocksSnapshot()), 'text');
+    expect(out).toContain('<h3');
+    expect(out).not.toMatch(/<h2(?![^>]*site:sr-only)[^>]*>Abschnitt/);
+  });
+});

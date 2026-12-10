@@ -22,6 +22,40 @@ const SAMPLES: { [K in SampleBlockType]: SiteBlockOf<K> } = {
       'Ich bin 34, Fahrradmechaniker und wohne seit zwölf Jahren hier. In meinem Viertel fehlen sichere Schulwege, Bänke im Park und ein Bus nach 22 Uhr.\n\nSeit drei Jahren sitze ich im Ortsbeirat. Dort habe ich gelernt, wie viel gute Ideen bewegen, wenn genug Leute mitziehen.'
     ),
   },
+  text: {
+    id: 'beispiel',
+    type: 'text',
+    title: 'Warum ich kandidiere',
+    lead: 'Unsere Stadt kann mehr, wenn wir sie gemeinsam gestalten.',
+    content: {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            {
+              type: 'text',
+              text: 'Seit zwölf Jahren wohne ich im Viertel und kenne die Wege, die Kinder zur Schule gehen.',
+            },
+          ],
+        },
+        {
+          type: 'heading',
+          attrs: { level: 2 },
+          content: [{ type: 'text', text: 'Was ich mitbringe' }],
+        },
+        {
+          type: 'paragraph',
+          content: [
+            {
+              type: 'text',
+              text: 'Drei Jahre im Ortsbeirat und viel Geduld für gute Kompromisse.',
+            },
+          ],
+        },
+      ],
+    },
+  },
   heroImage: {
     id: 'beispiel',
     type: 'heroImage',

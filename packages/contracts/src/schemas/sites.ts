@@ -76,6 +76,8 @@ export const SITE_SECTION_TITLE_MAX = 120;
 export const SITE_ACTION_TEXT_MAX = 80;
 export const SITE_URL_MAX = 500;
 export const SITE_THEMES_MAX = 6;
+export const SITE_TEXT_MAX_LENGTH = 6000;
+export const SITE_LEAD_MAX = 400;
 export const SITE_ACTIONS_MAX = 6;
 export const SITE_SOCIAL_LINKS_MAX = 10;
 export const SITE_PHONE_MAX = 40;
@@ -180,6 +182,7 @@ export const siteBlockTypeSchema = z.enum([
   'actions',
   'socialFeed',
   'contact',
+  'text',
 ]);
 export type SiteBlockType = z.infer<typeof siteBlockTypeSchema>;
 
@@ -191,6 +194,7 @@ export type SiteBlockType = z.infer<typeof siteBlockTypeSchema>;
 export const SITE_BLOCK_TYPES = [
   { type: 'hero', max: 1, itemMax: null, pinned: true },
   { type: 'about', max: null, itemMax: null, pinned: false },
+  { type: 'text', max: null, itemMax: null, pinned: false },
   { type: 'heroImage', max: null, itemMax: null, pinned: false },
   { type: 'themes', max: null, itemMax: SITE_THEMES_MAX, pinned: false },
   { type: 'actions', max: null, itemMax: SITE_ACTIONS_MAX, pinned: false },
@@ -249,6 +253,13 @@ export function siteBlockObjects(f: SiteBlockFields) {
       type: z.literal('about'),
       title: f.sectionTitle,
       content: f.richText(SITE_ABOUT_MAX_LENGTH),
+    }),
+    text: z.object({
+      ...base,
+      type: z.literal('text'),
+      title: f.sectionTitle,
+      lead: f.plain(SITE_LEAD_MAX),
+      content: f.richText(SITE_TEXT_MAX_LENGTH),
     }),
     heroImage: z.object({
       ...base,
@@ -327,6 +338,7 @@ export const siteBlockSchema = z.discriminatedUnion('type', [
   ROW_BLOCKS.actions,
   ROW_BLOCKS.socialFeed,
   ROW_BLOCKS.contact,
+  ROW_BLOCKS.text,
 ]);
 export type SiteBlock = z.infer<typeof siteBlockSchema>;
 export type SiteBlockOf<T extends SiteBlockType> = Extract<SiteBlock, { type: T }>;
@@ -386,6 +398,7 @@ export function defaultSiteBlock<T extends SiteBlockType>(
   const blocks: { [K in SiteBlockType]: () => SiteBlockOf<K> } = {
     hero: () => ({ id, type: 'hero' }),
     about: () => ({ id, type: 'about', title: 'Wer ich bin', content: emptyRichTextDoc() }),
+    text: () => ({ id, type: 'text', title: '', lead: '', content: emptyRichTextDoc() }),
     heroImage: () => ({
       id,
       type: 'heroImage',
@@ -613,6 +626,7 @@ function snapshotSchemaFor(mode: 'publish' | 'preview') {
     blockObjects.actions,
     blockObjects.socialFeed,
     blockObjects.contact,
+    blockObjects.text,
   ]);
   // Publishing checks the page as a whole; the preview drops a block that does not parse and
   // puts a hero on top, so one broken block never blanks the editor.

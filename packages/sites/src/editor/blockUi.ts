@@ -1,6 +1,15 @@
 import { type SiteBlockType } from '@gruenerator/contracts';
 import { type IconType } from 'react-icons';
-import { FiAtSign, FiFlag, FiGrid, FiImage, FiInstagram, FiMail, FiUser } from 'react-icons/fi';
+import {
+  FiAlignLeft,
+  FiAtSign,
+  FiFlag,
+  FiGrid,
+  FiImage,
+  FiInstagram,
+  FiMail,
+  FiUser,
+} from 'react-icons/fi';
 
 /** How the editor names and shows each block type; the one list the sidebar and toolbar read. */
 export const SITE_BLOCK_UI: Record<
@@ -9,6 +18,11 @@ export const SITE_BLOCK_UI: Record<
 > = {
   hero: { label: 'Profil', description: 'Name, Tagline und Porträt ganz oben', icon: FiUser },
   about: { label: 'Über mich', description: 'Ein Text über dich', icon: FiAtSign },
+  text: {
+    label: 'Textabschnitt',
+    description: 'Ein längerer Text mit Einleitung',
+    icon: FiAlignLeft,
+  },
   heroImage: {
     label: 'Hero-Bild',
     description: 'Ein großes Bild mit Botschaft',

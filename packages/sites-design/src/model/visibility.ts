@@ -13,6 +13,7 @@ export type SiteRenderMode = 'public' | 'preview';
 export const SECTION_ANCHORS: Record<SiteBlockType, string> = {
   hero: 'start',
   about: 'ueber-mich',
+  text: 'text',
   heroImage: 'botschaft',
   themes: 'themen',
   actions: 'mitmachen',
@@ -26,6 +27,10 @@ export function isBlockEmpty(block: SiteBlock, snapshot: PublishedSiteSnapshot):
       return false;
     case 'about':
       return block.title.trim() === '' && isRichTextDocEmpty(block.content);
+    case 'text':
+      return (
+        block.title.trim() === '' && block.lead.trim() === '' && isRichTextDocEmpty(block.content)
+      );
     case 'heroImage':
       return block.imageUrl === '' && block.title.trim() === '';
     case 'themes':

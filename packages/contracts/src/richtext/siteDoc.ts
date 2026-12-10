@@ -164,6 +164,7 @@ function readField(fields: Y.Map<unknown>, key: SiteFieldKey): SiteFieldValues[S
 const OWN_SCALARS: { [T in SiteBlockType]: readonly string[] } = {
   hero: ['layout'],
   about: ['title'],
+  text: ['title', 'lead'],
   heroImage: ['imageUrl', 'imageFocus', 'title', 'subtitle'],
   themes: [],
   actions: [],
@@ -188,7 +189,7 @@ const EMPTY_ITEM: { [T in SiteCardType]: Record<string, string> } = {
 };
 
 /** Block types whose `content` is a rich-text fragment of the block. */
-const BLOCK_RICH_TEXT: ReadonlySet<SiteBlockType> = new Set<SiteBlockType>(['about']);
+const BLOCK_RICH_TEXT: ReadonlySet<SiteBlockType> = new Set<SiteBlockType>(['about', 'text']);
 /** Card types whose `content` is a rich-text fragment of the card. */
 const ITEM_RICH_TEXT: ReadonlySet<SiteCardType> = new Set<SiteCardType>(['themes']);
 
