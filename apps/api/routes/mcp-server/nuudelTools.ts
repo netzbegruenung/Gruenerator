@@ -109,14 +109,30 @@ function deleteNote(args: ToolArgs): string {
   return `nuudel-Umfrage „${String(args.umfrage ?? 'die jüngste')}" endgültig bei nuudel löschen, samt aller Antworten? Das lässt sich nicht rückgängig machen. Frage die Person und rufe das Werkzeug erst mit confirm=true erneut auf.`;
 }
 
+/** Runs the chat tool's full input schema (with refinements); the German issue text, or null. */
+function fullSchemaCheck(base: Tool, input: Record<string, unknown>): string | null {
+  const schema = base.inputSchema as { safeParse?: (v: unknown) => SafeParse } | null;
+  if (!schema || typeof schema.safeParse !== 'function') return null;
+  const result = schema.safeParse(input);
+  return result.success ? null : result.error.issues.map((i) => i.message).join(' ');
+}
+
+type SafeParse =
+  { success: true } | { success: false; error: { issues: Array<{ message: string }> } };
+
 /** Zwei-Schritt-Bestätigung plus Admin-Link-Filter um ein Chat-Schreibwerkzeug. */
 function guarded(base: Tool, note: (args: ToolArgs) => string): Tool {
   return {
     ...base,
     execute: async (args, options) => {
       const input = args as ToolArgs;
-      if (input.confirm !== true) return { needsConfirmation: true, note: note(input) };
       const { confirm: _confirm, ...rest } = input;
+      // The bridge registers only the schema's shape, so the chat tool's refinements
+      // (dates in the past, "no change given") would never run. Check them here,
+      // before the confirmation question, as the chat does before its approval gate.
+      const checked = fullSchemaCheck(base, rest);
+      if (checked) return { error: checked };
+      if (input.confirm !== true) return { needsConfirmation: true, note: note(input) };
       const result: unknown = await base.execute!(rest as never, options);
       return stripAdminLinks(result) as Record<string, unknown>;
     },
