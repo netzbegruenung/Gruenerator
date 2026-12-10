@@ -27,8 +27,7 @@ import { planAndApplyPresentationEdit } from '../chat/services/presentationEditC
 import { planAndQueueSheetEdit, queuedSheetEditText } from '../chat/services/sheetEditCore.js';
 import { checkDocumentWriteAccess } from '../docs/documentAccess.js';
 
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { McpServer, CallToolResult } from '@modelcontextprotocol/server';
 
 const log = createLogger('McpEditArtifact');
 
