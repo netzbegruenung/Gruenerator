@@ -25,12 +25,12 @@ import {
   siteHeroLayoutSchema,
   siteImageFocusSchema,
   withHeroOnTop,
-  type SiteActionItem,
   type SiteBlock,
   type SiteBlockOf,
   type SiteBlockType,
   type SiteImageFocus,
-  type SiteThemeItem,
+  type SiteCard,
+  type SiteCardType,
 } from '../schemas/sites.js';
 import {
   SITE_BLOCK_ITEM_KEYS,
@@ -168,6 +168,12 @@ function readField(fields: Y.Map<unknown>, key: SiteFieldKey): SiteFieldValues[S
 const OWN_SCALARS: { [T in SiteBlockType]: readonly string[] } = {
   hero: ['layout'],
   about: ['title'],
+  text: ['title', 'lead'],
+  quote: ['text', 'author', 'role'],
+  callout: ['title', 'text', 'buttonLabel', 'buttonUrl'],
+  highlights: ['title'],
+  faq: ['title'],
+  milestones: ['title'],
   heroImage: ['imageUrl', 'imageFocus', 'title', 'subtitle'],
   themes: [],
   actions: [],
@@ -181,26 +187,40 @@ const blockScalars = (type: SiteBlockType): readonly string[] => [
   ...OWN_SCALARS[type],
 ];
 
-type ListType = 'themes' | 'actions';
-const ITEM_SCALARS: { [T in ListType]: readonly string[] } = {
+/** Plain fields of each card type; a card's rich text lives apart (`ITEM_RICH_TEXT`). */
+const ITEM_SCALARS: { [T in SiteCardType]: readonly string[] } = {
   themes: ['title', 'imageUrl', 'imageFocus'],
   actions: ['text', 'link', 'imageUrl', 'imageFocus'],
+  highlights: ['title', 'text'],
+  faq: ['title'],
+  milestones: ['title', 'text'],
 };
-const EMPTY_ITEM: { [T in ListType]: Record<string, string> } = {
+const EMPTY_ITEM: { [T in SiteCardType]: Record<string, string> } = {
   themes: { title: '', imageUrl: '' },
   actions: { text: '', link: '', imageUrl: '' },
+  highlights: { title: '', text: '' },
+  faq: { title: '' },
+  milestones: { title: '', text: '' },
 };
 
-const isListType = (type: SiteBlockType): type is ListType =>
-  type === 'themes' || type === 'actions';
+/** Block types whose `content` is a rich-text fragment of the block. */
+const BLOCK_RICH_TEXT: ReadonlySet<SiteBlockType> = new Set<SiteBlockType>(['about', 'text']);
+/** Card types whose `content` is a rich-text fragment of the card. */
+const ITEM_RICH_TEXT: ReadonlySet<SiteCardType> = new Set<SiteCardType>(['themes', 'faq']);
+
+const isListType = (type: SiteBlockType): type is SiteCardType => type in ITEM_SCALARS;
 
 /** A patch value: `null` or `undefined` clears an optional field such as a focus. */
 type Clearable<T> = { [K in keyof T]?: T[K] | null };
 export type SiteBlockPatch<T extends SiteBlockType> = Clearable<
   Omit<SiteBlockOf<T>, 'id' | 'type' | 'hidden' | 'items' | 'content'>
 >;
-export type SiteItemPatch =
-  Clearable<Omit<SiteThemeItem, 'id' | 'content'>> | Clearable<Omit<SiteActionItem, 'id'>>;
+/** Distributes over the card types, so each keeps its own fields. */
+export type SiteItemPatch = SiteCard extends infer C
+  ? C extends SiteCard
+    ? Clearable<Omit<C, 'id' | 'content'>>
+    : never
+  : never;
 
 function readScalar(key: string, value: unknown, fallback: unknown): unknown {
   if (key.endsWith('Focus')) return readFocus(value) ?? undefined;
@@ -263,7 +283,7 @@ function decodeBlock(ydoc: Y.Doc, id: string, map: YBlock): SiteBlock | null {
   // `hidden` comes from the doc only, never from the type's defaults.
   delete block['hidden'];
   if (map.get('hidden') === true && !siteBlockSpec(type).pinned) block['hidden'] = true;
-  if (type === 'about') block['content'] = fragmentToRichText(getBlockFragment(ydoc, id));
+  if (BLOCK_RICH_TEXT.has(type)) block['content'] = fragmentToRichText(getBlockFragment(ydoc, id));
   if (isListType(type)) {
     const lists = itemMaps(map);
     const max = siteBlockSpec(type).itemMax;
@@ -273,7 +293,9 @@ function decodeBlock(ydoc: Y.Doc, id: string, map: YBlock): SiteBlock | null {
       if (!(itemMap instanceof Y.Map)) continue;
       const item: Record<string, unknown> = { id: itemId, ...EMPTY_ITEM[type] };
       readScalars(item, itemMap, ITEM_SCALARS[type]);
-      if (type === 'themes') item['content'] = fragmentToRichText(getItemFragment(ydoc, itemId));
+      if (ITEM_RICH_TEXT.has(type)) {
+        item['content'] = fragmentToRichText(getItemFragment(ydoc, itemId));
+      }
       items.push(item);
       if (items.length >= max) break;
     }
@@ -289,8 +311,10 @@ function writeBlock(ydoc: Y.Doc, block: SiteBlock): YBlock {
   if (block.hidden) map.set('hidden', true);
   writeScalars(map, block, blockScalars(block.type));
   blocksMap(ydoc).set(block.id, map);
-  if (block.type === 'about') seedFragment(getBlockFragment(ydoc, block.id), block.content);
-  if (block.type === 'themes' || block.type === 'actions') {
+  if (BLOCK_RICH_TEXT.has(block.type) && 'content' in block) {
+    seedFragment(getBlockFragment(ydoc, block.id), block.content);
+  }
+  if ('items' in block) {
     const items = new Y.Map<Y.Map<unknown>>();
     const order = new Y.Array<string>();
     map.set(SITE_BLOCK_ITEM_KEYS.items, items);
@@ -299,7 +323,9 @@ function writeBlock(ydoc: Y.Doc, block: SiteBlock): YBlock {
       const itemMap = new Y.Map<unknown>();
       writeScalars(itemMap, item, ITEM_SCALARS[block.type]);
       items.set(item.id, itemMap);
-      if ('content' in item) seedFragment(getItemFragment(ydoc, item.id), item.content);
+      if (ITEM_RICH_TEXT.has(block.type) && 'content' in item) {
+        seedFragment(getItemFragment(ydoc, item.id), item.content);
+      }
     }
     order.push(block.items.map((item) => item.id));
   }

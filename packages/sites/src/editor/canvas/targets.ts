@@ -78,7 +78,9 @@ function cardImage(blockId: string, itemId: string, type: 'themes' | 'actions'):
       const block = findBlock(d, blockId);
       const item =
         block && 'items' in block ? block.items.find((entry) => entry.id === itemId) : undefined;
-      return { url: item?.imageUrl ?? '', focus: item?.imageFocus ?? null };
+      return item && 'imageUrl' in item
+        ? { url: item.imageUrl, focus: item.imageFocus ?? null }
+        : { url: '', focus: null };
     },
     write: (a, _d, p) =>
       a.updateItem(blockId, itemId, {

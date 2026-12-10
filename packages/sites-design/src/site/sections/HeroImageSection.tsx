@@ -55,6 +55,7 @@ export function HeroImageSection({
             id={`${anchor}-titel`}
             field={titleField}
             center
+            accent={false}
             className="site:mx-auto site:max-w-[20ch] site:text-banner"
           >
             {editableText(ctx, titleField, copy.editBannerTitle, title)}
