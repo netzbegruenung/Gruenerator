@@ -923,7 +923,7 @@ function snapshotSchemaFor(mode: 'publish' | 'preview') {
           )
           .max(SITE_PAGES_MAX)
           .catch([])
-          .transform((list) => {
+          .transform((list): typeof list => {
             const [home, ...rest] = list;
             return [
               {
