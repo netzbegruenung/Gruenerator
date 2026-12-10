@@ -92,6 +92,21 @@ describe('formatToolResult', () => {
     expect(text).not.toContain('— /office/abc');
   });
 
+  it('keeps id and kind of a row, so read_artifact and edit_artifact can be called over MCP', () => {
+    const { text } = formatToolResult({
+      results: [
+        {
+          title: 'Deck',
+          url: '/studio/canvas/c1',
+          type: 'Präsentation oder Design',
+          id: 'c1',
+          kind: 'canvas',
+        },
+      ],
+    });
+    expect(text).toContain('[kind: canvas, id: c1]');
+  });
+
   it('absolutizes url fields in the JSON fallback', () => {
     const { text } = formatToolResult({ document: { title: 'X', url: '/document/1' } });
     expect(text).toContain(absolutizeUrl('/document/1'));
