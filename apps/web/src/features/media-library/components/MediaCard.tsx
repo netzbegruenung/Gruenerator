@@ -7,7 +7,16 @@ import {
   DropdownMenuTrigger,
   InteractiveCard,
 } from '@gruenerator/ui';
-import { Download, MoreHorizontal, Pencil, Share2, Trash2 } from 'lucide-react';
+import {
+  Captions,
+  Download,
+  Eye,
+  MoreHorizontal,
+  PenTool,
+  Pencil,
+  Share2,
+  Trash2,
+} from 'lucide-react';
 import { memo, type JSX } from 'react';
 
 import { galleryCard, overlayAction, overlayRow } from '../../../components/common/Gallery/parts';
@@ -30,6 +39,11 @@ export interface MediaCardProps {
   /** Omitted for items that cannot be shared (audio). */
   onShare?: (item: MediaItem) => void;
   onDelete: (item: MediaItem) => void;
+  onRename?: (item: MediaItem) => void;
+  /** Images only: a new design with the image as its background. */
+  onOpenAsDesign?: (item: MediaItem) => void;
+  /** Videos only: the subtitle flow (Simple Reel) with this video. */
+  onSubtitle?: (item: MediaItem) => void;
 }
 
 /**
@@ -44,6 +58,9 @@ export const MediaCard = memo(function MediaCard({
   onDownload,
   onShare,
   onDelete,
+  onRename,
+  onOpenAsDesign,
+  onSubtitle,
 }: MediaCardProps): JSX.Element {
   const urlOptions = useSharedMediaUrlOptions(item.shareToken);
   const title = mediaTitle(item);
@@ -81,11 +98,30 @@ export const MediaCard = memo(function MediaCard({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onSelect={() => onOpen(item)}>
-                <Pencil aria-hidden /> Bearbeiten
+                <Eye aria-hidden /> Ansehen &amp; bearbeiten
+              </DropdownMenuItem>
+              {item.mediaType === 'image' && onOpenAsDesign && (
+                <DropdownMenuItem onSelect={() => onOpenAsDesign(item)}>
+                  <PenTool aria-hidden /> Als Design öffnen
+                </DropdownMenuItem>
+              )}
+              {item.mediaType === 'video' && onSubtitle && (
+                <DropdownMenuItem onSelect={() => onSubtitle(item)}>
+                  <Captions aria-hidden /> Untertiteln
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => onDownload(item)}>
+                <Download aria-hidden /> Herunterladen
               </DropdownMenuItem>
               {onShare && (
                 <DropdownMenuItem onSelect={() => onShare(item)}>
                   <Share2 aria-hidden /> Teilen
+                </DropdownMenuItem>
+              )}
+              {onRename && (
+                <DropdownMenuItem onSelect={() => onRename(item)}>
+                  <Pencil aria-hidden /> Umbenennen
                 </DropdownMenuItem>
               )}
               <DropdownMenuSeparator />

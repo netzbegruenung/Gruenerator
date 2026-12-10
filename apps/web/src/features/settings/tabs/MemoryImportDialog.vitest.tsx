@@ -17,6 +17,7 @@ import { axe, renderWithProviders, screen, waitFor, within } from '@/test-utils'
 
 const PREVIEW = 'http://localhost/api/memory/import/preview';
 const IMPORT = 'http://localhost/api/memory/import';
+const FROM_CHATS = 'http://localhost/api/memory/import/from-chats';
 
 beforeAll(() => {
   setGlobalApiClient(createApiClient({ baseURL: 'http://localhost/api', authMode: 'cookie' }));
@@ -206,5 +207,93 @@ describe('MemoryImportDialog', () => {
     if (!input) throw new Error('no file input');
     await user.upload(input, new File(['{"foo": 1}'], 'andere.json', { type: 'application/json' }));
     expect(await screen.findByText(/kein Export/)).toBeInTheDocument();
+  });
+});
+
+describe('MemoryImportDialog — Aus meinen Chats', () => {
+  async function openChats(user: ReturnType<typeof renderDialog>['user']) {
+    await user.click(screen.getByRole('radio', { name: 'Aus meinen Chats' }));
+    await user.click(screen.getByRole('button', { name: 'Chats durchsehen' }));
+  }
+
+  it('previews candidates from own chats and imports the picked ones', async () => {
+    let imported: unknown = null;
+    server.use(
+      http.post(FROM_CHATS, () =>
+        HttpResponse.json({
+          candidates: [{ kind: 'fakt', text: 'Ich bin Sprecherin im KV Bonn.', status: 'new' }],
+          remaining: { entries: 59, chars: 7983 },
+          threadsRead: 12,
+        })
+      ),
+      http.post(IMPORT, async ({ request }) => {
+        imported = await request.json();
+        return HttpResponse.json({ created: 1, skipped: [] });
+      })
+    );
+    const { user, onImported, baseElement } = renderDialog();
+
+    await user.click(screen.getByRole('radio', { name: 'Aus meinen Chats' }));
+    expect(screen.getByText(/Gespeichert wird nur, was Du auswählst/)).toBeInTheDocument();
+    expect(await axe(baseElement)).toHaveNoViolations();
+    await user.click(screen.getByRole('button', { name: 'Chats durchsehen' }));
+
+    expect(await screen.findByText('12 Chats gelesen')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Ich bin Sprecherin im KV Bonn.' })).toBeChecked();
+    expect(await axe(baseElement)).toHaveNoViolations();
+
+    await user.click(screen.getByRole('button', { name: 'Importieren' }));
+    await waitFor(() => expect(onImported).toHaveBeenCalled());
+    expect(imported).toEqual({
+      entries: [{ kind: 'fakt', text: 'Ich bin Sprecherin im KV Bonn.' }],
+    });
+  });
+
+  it('says so when no chat holds typed text to learn from', async () => {
+    server.use(
+      http.post(FROM_CHATS, () =>
+        HttpResponse.json({
+          candidates: [],
+          remaining: { entries: 60, chars: 8000 },
+          threadsRead: 0,
+        })
+      )
+    );
+    const { user } = renderDialog();
+    await openChats(user);
+    expect(
+      await screen.findByText(
+        'In Deinen letzten Chats gibt es keine selbst getippten Nachrichten, aus denen sich etwas lernen lässt.'
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('says so when the chats hold nothing durable', async () => {
+    server.use(
+      http.post(FROM_CHATS, () =>
+        HttpResponse.json({
+          candidates: [],
+          remaining: { entries: 60, chars: 8000 },
+          threadsRead: 1,
+        })
+      )
+    );
+    const { user } = renderDialog();
+    await openChats(user);
+    expect(await screen.findByText('1 Chat gelesen')).toBeInTheDocument();
+    expect(
+      screen.getByText('In Deinen letzten Chats steht nichts, was sich dauerhaft zu merken lohnt.')
+    ).toBeInTheDocument();
+  });
+
+  it('shows the server message when the memory is switched off', async () => {
+    server.use(
+      http.post(FROM_CHATS, () =>
+        HttpResponse.json({ message: 'Das Gedächtnis ist ausgeschaltet.' }, { status: 403 })
+      )
+    );
+    const { user } = renderDialog();
+    await openChats(user);
+    expect(await screen.findByText('Das Gedächtnis ist ausgeschaltet.')).toBeInTheDocument();
   });
 });

@@ -1,13 +1,33 @@
-import { designLabel } from '@gruenerator/shared/studio';
+import {
+  sharepicFormatSchema,
+  SHAREPIC_SIZE_LABELS,
+  type SharepicFormat,
+} from '@gruenerator/contracts';
+import { designLabel, DESIGN_FORMAT_OPTIONS } from '@gruenerator/shared/studio';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   InteractiveCard,
 } from '@gruenerator/ui';
-import { Copy, ExternalLink, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import {
+  BookmarkPlus,
+  Clapperboard,
+  Copy,
+  Download,
+  ExternalLink,
+  MessageSquare,
+  MoreHorizontal,
+  Pencil,
+  Scaling,
+  Share2,
+  Trash2,
+} from 'lucide-react';
 import { memo, type JSX } from 'react';
 
 import { galleryCard, overlayAction, overlayRow } from '../../../components/common/Gallery/parts';
@@ -20,15 +40,35 @@ import { cn } from '@/utils/cn';
 
 type LinkedEntry = Exclude<MediathekEntry, { kind: 'media' }>;
 type DesignEntry = Extract<LinkedEntry, { kind: 'canvas' }>;
+type ReelEntry = Extract<LinkedEntry, { kind: 'video' }>;
+
+/** The four sharepic sizes „Größe ändern" offers, named like the format strip where it has a tile. */
+const SIZE_OPTIONS = sharepicFormatSchema.options.map((format) => ({
+  format,
+  label:
+    DESIGN_FORMAT_OPTIONS.find((option) => option.format === format)?.label ??
+    `Beitrag · ${SHAREPIC_SIZE_LABELS[format]}`,
+}));
 
 export interface LinkedEntryCardProps {
   entry: LinkedEntry;
   onOpen: (entry: LinkedEntry) => void;
   onDelete: (entry: LinkedEntry) => void;
+  onRename?: (entry: LinkedEntry) => void;
+  /** Designs (PNG, a ZIP for several pages) and Reels (the finished MP4). */
+  onDownload?: (entry: DesignEntry | ReelEntry) => void;
+  /** Designs and Reels; a Video-Editor project has no share of its own. */
+  onShare?: (entry: DesignEntry | ReelEntry) => void;
   /** Designs only: a copy next to the original. */
   onDuplicate?: (entry: DesignEntry) => void;
+  /** Designs in a sharepic size only: a copy laid out for another one. */
+  onResize?: (entry: DesignEntry, format: SharepicFormat) => void;
   /** Designs only. */
-  onRename?: (entry: DesignEntry) => void;
+  onSaveAsTemplate?: (entry: DesignEntry) => void;
+  /** Designs only: the editor with its chat open. */
+  onEditInChat?: (entry: DesignEntry) => void;
+  /** Reels only: the same video with its captions in the Video-Editor. */
+  onOpenInVideoEditor?: (entry: ReelEntry) => void;
 }
 
 /** The line under the title; a design is named after its format. */
@@ -46,9 +86,21 @@ export const LinkedEntryCard = memo(function LinkedEntryCard({
   entry,
   onOpen,
   onDelete,
-  onDuplicate,
   onRename,
+  onDownload,
+  onShare,
+  onDuplicate,
+  onResize,
+  onSaveAsTemplate,
+  onEditInChat,
+  onOpenInVideoEditor,
 }: LinkedEntryCardProps): JSX.Element {
+  // „Größe ändern" lays a design out for another sharepic size; banners, decks and print have none.
+  const sizes =
+    entry.kind === 'canvas' && sharepicFormatSchema.safeParse(entry.format).success
+      ? SIZE_OPTIONS.filter((size) => size.format !== entry.format)
+      : [];
+
   const thumbnail =
     entry.kind === 'canvas'
       ? resolveApiAssetUrl(shareThumbnailPreviewUrl(entry.thumbnailUrl ?? undefined))
@@ -91,14 +143,62 @@ export const LinkedEntryCard = memo(function LinkedEntryCard({
               <DropdownMenuItem onSelect={() => onOpen(entry)}>
                 <ExternalLink aria-hidden /> Im Editor öffnen
               </DropdownMenuItem>
+              {entry.kind === 'canvas' && onEditInChat && (
+                <DropdownMenuItem onSelect={() => onEditInChat(entry)}>
+                  <MessageSquare aria-hidden /> Im Chat bearbeiten
+                </DropdownMenuItem>
+              )}
+              {entry.kind === 'video' && onOpenInVideoEditor && (
+                <DropdownMenuItem onSelect={() => onOpenInVideoEditor(entry)}>
+                  <Clapperboard aria-hidden /> Im Video-Editor öffnen
+                </DropdownMenuItem>
+              )}
+              {entry.kind !== 'videoProject' && (onDownload || onShare) && (
+                <>
+                  <DropdownMenuSeparator />
+                  {onDownload && (
+                    <DropdownMenuItem onSelect={() => onDownload(entry)}>
+                      <Download aria-hidden /> Herunterladen
+                    </DropdownMenuItem>
+                  )}
+                  {onShare && (
+                    <DropdownMenuItem onSelect={() => onShare(entry)}>
+                      <Share2 aria-hidden /> Teilen
+                    </DropdownMenuItem>
+                  )}
+                </>
+              )}
+              <DropdownMenuSeparator />
               {entry.kind === 'canvas' && onDuplicate && (
                 <DropdownMenuItem onSelect={() => onDuplicate(entry)}>
                   <Copy aria-hidden /> Duplizieren
                 </DropdownMenuItem>
               )}
-              {entry.kind === 'canvas' && onRename && (
+              {onRename && (
                 <DropdownMenuItem onSelect={() => onRename(entry)}>
                   <Pencil aria-hidden /> Umbenennen
+                </DropdownMenuItem>
+              )}
+              {entry.kind === 'canvas' && onResize && sizes.length > 0 && (
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>
+                    <Scaling aria-hidden /> Größe ändern
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    {sizes.map((size) => (
+                      <DropdownMenuItem
+                        key={size.format}
+                        onSelect={() => onResize(entry, size.format)}
+                      >
+                        {size.label}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              )}
+              {entry.kind === 'canvas' && onSaveAsTemplate && (
+                <DropdownMenuItem onSelect={() => onSaveAsTemplate(entry)}>
+                  <BookmarkPlus aria-hidden /> Als Vorlage speichern
                 </DropdownMenuItem>
               )}
               <DropdownMenuSeparator />
