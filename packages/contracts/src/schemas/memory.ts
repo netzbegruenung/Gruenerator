@@ -123,6 +123,13 @@ export const memoryImportPreviewResponseSchema = z.object({
 });
 export type MemoryImportPreviewResponse = z.infer<typeof memoryImportPreviewResponseSchema>;
 
+/** The same preview, built from the person's own recent chats; `threadsRead`
+ *  counts the chats whose typed text reached the model. */
+export const memoryChatImportPreviewResponseSchema = memoryImportPreviewResponseSchema.extend({
+  threadsRead: z.number().int().min(0),
+});
+export type MemoryChatImportPreviewResponse = z.infer<typeof memoryChatImportPreviewResponseSchema>;
+
 /** Import always writes to the general scope — no `groupId` per entry. */
 export const memoryImportBodySchema = z.object({
   entries: z

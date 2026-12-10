@@ -169,6 +169,28 @@ describe('method discovery', () => {
   });
 });
 
+describe('groups feed actions', () => {
+  const actionsOf = (built: Built): string[] => {
+    const shape = built.tools.get('groups')?.config.inputSchema as
+      Record<string, { options?: string[] }> | undefined;
+    return shape?.action?.options ?? [];
+  };
+
+  it('offers feed and aufgaben read-only with groups:read', () => {
+    const actions = actionsOf(build(['groups:read']));
+    expect(actions).toEqual(expect.arrayContaining(['feed', 'aufgaben']));
+    expect(actions).not.toContain('post');
+    expect(actions).not.toContain('comment');
+    expect(actions).not.toContain('aufgabe_setzen');
+  });
+
+  it('offers post, comment and aufgabe_setzen only with groups:write', () => {
+    expect(actionsOf(build(['groups:read', 'groups:write']))).toEqual(
+      expect.arrayContaining(['feed', 'post', 'comment', 'aufgaben', 'aufgabe_setzen'])
+    );
+  });
+});
+
 describe('notebook source management', () => {
   it('offers the notebook_quellen write actions and notebooks.update only with content:write', () => {
     const writer = build(['content:read', 'content:write']);

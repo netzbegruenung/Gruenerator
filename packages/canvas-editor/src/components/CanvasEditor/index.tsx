@@ -9,8 +9,10 @@ import './grueneratorEditorShell';
 
 import type { CanvasConfigId } from '../../templates/registry';
 
+// "Seitenelemente" is opt-in since ggraphic alpha.34; the public accessibility
+// statement promises the list, so the Grünerator turns it on unless a caller opts out.
 export function CanvasEditor(props: CanvasEditorProps<CanvasConfigId>) {
-  return <CanvasEditorShell {...props} />;
+  return <CanvasEditorShell showPageElements {...props} />;
 }
 
 export type { CanvasEditorProps, PageWrapperProps } from '@ggraphic/editor/shell';

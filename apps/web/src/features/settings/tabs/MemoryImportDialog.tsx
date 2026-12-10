@@ -35,7 +35,7 @@ import { useState } from 'react';
 
 import SegmentedControl from '../components/SegmentedControl';
 
-type Source = 'text' | 'file';
+type Source = 'text' | 'file' | 'chats';
 
 interface PreviewRow {
   kind: MemoryKind;
@@ -49,6 +49,8 @@ interface Preview {
   remaining: MemoryImportPreviewResponse['remaining'];
   /** Project entries of the own export, left out: the import writes general ones only. */
   omittedProjectEntries: number;
+  /** Chats whose typed text was read („Aus meinen Chats"); null for text and file. */
+  threadsRead: number | null;
 }
 
 const KIND_OPTIONS: Array<{ value: MemoryKind; label: string }> = [
@@ -98,7 +100,7 @@ function previewFromExport(raw: string, existing: readonly UserMemory[]): Previe
     const status = held.has(key) ? 'duplicate' : 'new';
     rows.push({ kind: memory.kind, text, status, selected: status === 'new' });
   }
-  return { rows, remaining: remainingFor(existing), omittedProjectEntries };
+  return { rows, remaining: remainingFor(existing), omittedProjectEntries, threadsRead: null };
 }
 
 interface MemoryImportDialogProps {
@@ -144,6 +146,28 @@ export default function MemoryImportDialog({
         rows: body.candidates.map((c) => ({ ...c, selected: c.status === 'new' })),
         remaining: body.remaining,
         omittedProjectEntries: 0,
+        threadsRead: null,
+      }),
+    onError: (err: Error) => setError(err.message || 'Die Vorschau ist fehlgeschlagen.'),
+  });
+
+  const chatsMutation = useMutation({
+    mutationFn: async () => {
+      const res = await getContractsClient().memory.importPreviewFromChats({ body: {} });
+      if (res.status !== 200) {
+        // A rate-limit 429 is not in the contract; its body may lack `message`.
+        const body = res.body as { message?: string } | null;
+        throw new ApiError(res.status, body?.message ?? 'Die Vorschau ist fehlgeschlagen.');
+      }
+      return res.body;
+    },
+    onMutate: () => setError(null),
+    onSuccess: (body) =>
+      setPreview({
+        rows: body.candidates.map((c) => ({ ...c, selected: c.status === 'new' })),
+        remaining: body.remaining,
+        omittedProjectEntries: 0,
+        threadsRead: body.threadsRead,
       }),
     onError: (err: Error) => setError(err.message || 'Die Vorschau ist fehlgeschlagen.'),
   });
@@ -169,7 +193,7 @@ export default function MemoryImportDialog({
     onError: (err: Error) => setError(err.message || 'Der Import ist fehlgeschlagen.'),
   });
 
-  const busy = previewMutation.isPending || importMutation.isPending;
+  const busy = previewMutation.isPending || chatsMutation.isPending || importMutation.isPending;
 
   async function handleFile(file: File) {
     setError(null);
@@ -220,7 +244,7 @@ export default function MemoryImportDialog({
           <DialogDescription>
             {preview
               ? 'Wähle aus, was ins Gedächtnis soll. Gespeichert wird erst, wenn Du bestätigst.'
-              : 'Aus einem anderen Assistenten oder aus einem eigenen Export.'}
+              : 'Aus einem anderen Assistenten, aus einem eigenen Export oder aus Deinen Chats.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -230,12 +254,15 @@ export default function MemoryImportDialog({
               aria-label="Quelle"
               value={source}
               onChange={(next) => {
+                // A preview still running would land under the other source.
+                if (busy) return;
                 setSource(next);
                 setError(null);
               }}
               options={[
                 { value: 'text', label: 'Text einfügen' },
                 { value: 'file', label: 'Datei' },
+                { value: 'chats', label: 'Aus meinen Chats' },
               ]}
             />
 
@@ -281,6 +308,24 @@ export default function MemoryImportDialog({
                   </Button>
                 </div>
               </>
+            ) : source === 'chats' ? (
+              <div className="flex flex-col gap-sm">
+                <p className="m-0 text-sm text-grey-600 dark:text-grey-400">
+                  Der Grünerator liest, was Du in Deinen letzten 50 Chats selbst getippt hast, und
+                  schlägt vor, was er sich über Dich merken könnte. Anhänge, eingefügte Texte,
+                  Projekt-Chats, geteilte und temporäre Chats bleiben außen vor. Gespeichert wird
+                  nur, was Du auswählst.
+                </p>
+                <Button
+                  size="sm"
+                  className="self-end"
+                  onClick={() => chatsMutation.mutate()}
+                  disabled={busy}
+                >
+                  {chatsMutation.isPending && <RefreshCw className="size-3.5 animate-spin" />}
+                  Chats durchsehen
+                </Button>
+              </div>
             ) : (
               <UploadZone
                 accept={{ 'application/json': ['.json'] }}
@@ -297,10 +342,20 @@ export default function MemoryImportDialog({
           </div>
         )}
 
+        {preview && preview.threadsRead !== null && preview.threadsRead > 0 && (
+          <p className="m-0 text-xs tabular-nums text-grey-600 dark:text-grey-400">
+            {preview.threadsRead === 1 ? '1 Chat gelesen' : `${preview.threadsRead} Chats gelesen`}
+          </p>
+        )}
+
         {preview &&
           (preview.rows.length === 0 ? (
             <p className="m-0 py-3 text-sm text-grey-600 dark:text-grey-400">
-              Darin wurde nichts gefunden, was sich als Erinnerung importieren lässt.
+              {preview.threadsRead === null
+                ? 'Darin wurde nichts gefunden, was sich als Erinnerung importieren lässt.'
+                : preview.threadsRead === 0
+                  ? 'In Deinen letzten Chats gibt es keine selbst getippten Nachrichten, aus denen sich etwas lernen lässt.'
+                  : 'In Deinen letzten Chats steht nichts, was sich dauerhaft zu merken lohnt.'}
             </p>
           ) : (
             <div className="flex flex-col gap-sm">
