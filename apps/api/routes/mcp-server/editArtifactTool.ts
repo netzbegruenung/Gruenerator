@@ -38,7 +38,8 @@ const NOT_FOUND = 'Inhalt nicht gefunden oder keine Bearbeitungsrechte.';
 
 function text(value: string, isError = false): CallToolResult {
   return {
-    content: [{ type: 'text' as const, text: value }],
+    // Die Kern-Meldungen nennen das Chat-Werkzeug read_document; hier heisst es read_artifact.
+    content: [{ type: 'text' as const, text: value.replaceAll('read_document', 'read_artifact') }],
     ...(isError ? { isError: true } : {}),
   };
 }
@@ -51,7 +52,7 @@ function needsConfirmation(note: string, extra: Record<string, unknown> = {}): C
   };
 }
 
-type EditKind = 'document' | 'sheet' | 'presentation';
+type EditKind = 'doc' | 'document' | 'sheet' | 'presentation';
 
 interface EditArgs {
   kind: EditKind;
@@ -173,9 +174,10 @@ export function registerEditArtifactTool(server: McpServer, opts: { userId: stri
     {
       title: 'Dokument/Tabelle/Präsentation ändern',
       description:
-        'Ändert ein BESTEHENDES Dokument (kind="document"), eine Tabelle (kind="sheet") oder eine Präsentation (kind="presentation") per Anweisung in den Worten der Person. "id" und "kind" stehen in den Treffern von find_content und documents (action="list"). Bei Dokumenten vorher mit read_artifact lesen. Dokumente werden IMMER in zwei Schritten geändert: der erste Aufruf (ohne confirm) schreibt nichts und liefert die geplanten "ersetzungen" samt Vorher/Nachher; nach Zustimmung der Person erneut mit confirm=true und den "ersetzungen" unverändert aufrufen. Bei Tabellen und Präsentationen fragt das Werkzeug nur zurück, wenn die Änderung etwas löscht — dann nach Zustimmung mit confirm=true wiederholen. NICHT für neue Inhalte (dafür create_document).',
+        'Ändert ein BESTEHENDES Dokument (kind="doc"), eine Tabelle (kind="sheet") oder eine Präsentation (kind="presentation") per Anweisung in den Worten der Person. Die id ist der letzte Teil des Links eines Treffers von find_content oder documents: …/office/<id> ist ein Dokument oder eine Tabelle (laut Art-Angabe im Treffer), …/studio/canvas/<id> eine Präsentation. Dasselbe kind gilt für read_artifact; bei Dokumenten vorher damit lesen. Dokumente werden IMMER in zwei Schritten geändert: der erste Aufruf (ohne confirm) schreibt nichts und liefert die geplanten "ersetzungen" samt Vorher/Nachher; nach Zustimmung der Person erneut mit confirm=true und den "ersetzungen" unverändert aufrufen. Bei Tabellen und Präsentationen fragt das Werkzeug nur zurück, wenn die Änderung etwas löscht — dann nach Zustimmung mit confirm=true wiederholen. NICHT für neue Inhalte (dafür create_document).',
       inputSchema: {
-        kind: z.enum(['document', 'sheet', 'presentation']),
+        // 'doc' wie bei read_artifact, 'document' wie bei create_document — beide meinen dasselbe.
+        kind: z.enum(['doc', 'document', 'sheet', 'presentation']),
         id: z.string().min(1).describe('ID aus einem Treffer von find_content oder documents.'),
         anweisung: z
           .string()
@@ -190,7 +192,7 @@ export function registerEditArtifactTool(server: McpServer, opts: { userId: stri
           .max(MAX_REPLACEMENTS)
           .optional()
           .describe(
-            'Nur kind="document" beim confirm-Aufruf: die Ersetzungen aus der Vorschau, unverändert.'
+            'Nur bei Dokumenten beim confirm-Aufruf: die Ersetzungen aus der Vorschau, unverändert.'
           ),
       },
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
@@ -198,7 +200,8 @@ export function registerEditArtifactTool(server: McpServer, opts: { userId: stri
     async (args): Promise<CallToolResult> => {
       const input: EditArgs = { ...args, id: args.id.trim() };
       try {
-        if (input.kind === 'document') return await editDocument(userId, input);
+        if (input.kind === 'doc' || input.kind === 'document')
+          return await editDocument(userId, input);
         if (input.kind === 'sheet') return await editSheet(userId, input);
         return await editPresentation(userId, input);
       } catch (err) {

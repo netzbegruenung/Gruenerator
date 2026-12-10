@@ -94,6 +94,29 @@ describe('edit_artifact document', () => {
     expect(m.applyDocumentReplacements).toHaveBeenCalledWith('d1', 'u1', ERS);
   });
 
+  it('takes kind "doc" from read_artifact as a document', async () => {
+    m.planReplacements.mockResolvedValue({ ok: true, ersetzungen: ERS });
+    const r = await handler()({ kind: 'doc', id: 'd1', anweisung: 'x', confirm: false });
+    expect(parse(r).needsConfirmation).toBe(true);
+    expect(m.checkDocumentWriteAccess).toHaveBeenCalledWith('d1', 'u1');
+  });
+
+  it('points to read_artifact, not the chat tool, in core messages', async () => {
+    m.applyReplacements.mockReturnValue({
+      ok: false,
+      error: '„a" steht so nicht im Dokument. Lies es mit read_document.',
+    });
+    const r = await handler()({
+      kind: 'doc',
+      id: 'd1',
+      anweisung: 'x',
+      confirm: true,
+      ersetzungen: ERS,
+    });
+    expect(r.content[0]!.text).toContain('read_artifact');
+    expect(r.content[0]!.text).not.toContain('read_document');
+  });
+
   it('refuses confirm without ersetzungen', async () => {
     const r = await handler()({ kind: 'document', id: 'd1', anweisung: 'x', confirm: true });
     expect(r.isError).toBe(true);
