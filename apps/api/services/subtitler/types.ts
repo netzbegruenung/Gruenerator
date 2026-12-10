@@ -67,7 +67,6 @@ export interface CreateProjectData {
   modePreference?: string | null | undefined;
   videoMetadata?: Record<string, unknown> | undefined;
   videoFilename?: string | undefined;
-  videoSize?: number | undefined;
   videoSourcePath?: string | undefined;
   /** Source lives in system storage: the project references it, the file is not copied. */
   sourceSystemMediaId?: string | undefined;
