@@ -40,6 +40,7 @@ const DEV_BYPASS_USER: Express.User = {
   reduce_motion: false,
   reduce_transparency: false,
   show_skip_link: true,
+  show_page_elements: false,
   // Wie im clientseitigen Bypass ein fester Zeitstempel: der Dev-Bypass-Nutzer
   // hat keine Profilzeile, ein Widerruf oder eine Einwilligung ginge also ins
   // Leere — mit `null` säße jeder lokale Lauf hinter dem Dialog fest.

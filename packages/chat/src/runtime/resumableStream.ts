@@ -89,6 +89,9 @@ export async function reattachWithBackoff(
   budget: { used: number }
 ): Promise<Response | null> {
   while (budget.used < REATTACH_DELAYS_MS.length) {
+    // A backgrounded app has no network: attempts made now are wasted, so wait
+    // for the foreground first. Waiting does not spend the budget.
+    await useChatConfigStore.getState().waitUntilForeground?.(signal);
     await sleep(REATTACH_DELAYS_MS[budget.used]!, signal);
     budget.used++;
     if (signal?.aborted) return null;

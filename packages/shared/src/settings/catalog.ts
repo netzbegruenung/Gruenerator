@@ -235,6 +235,15 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     platforms: BOTH,
   },
   {
+    // Web-only: the canvas editor's reading-order list; the app's editor has no sidebar list.
+    id: 'barrierefreiheit.seitenelemente',
+    tab: 'allgemein',
+    title: 'Seitenelemente im Editor',
+    description:
+      'Zeigt im Sharepic- und Folien-Editor die Liste „Seitenelemente“: alle Elemente der Seite in der Reihenfolge, in der ein Screenreader sie vorliest (auch mit Alt+Umschalt+E)',
+    platforms: ['web'],
+  },
+  {
     // Web-only: this resets the driver.js tours through Workplace, Dokumente,
     // Tabellen, Präsentationen und Sharepic-Studio — surfaces the app doesn't
     // have. The app's "Einführung erneut ansehen" opens its own onboarding and is

@@ -1,4 +1,4 @@
-import { hasWhiteboardPage, isLegacyExcalidrawDoc } from '@gruenerator/shared/boards/whiteboardDoc';
+import { hasWhiteboardPage } from '@gruenerator/shared/boards/whiteboardDoc';
 import { slugifyName } from '@gruenerator/shared/utils';
 import { lazy, Suspense, useCallback, useSyncExternalStore } from 'react';
 
@@ -7,7 +7,6 @@ import { downloadBlob } from '../../../utils/downloadFile';
 import '../../image-studio/canvasHost';
 
 import { WhiteboardCommentPins, type WhiteboardCommentUser } from './WhiteboardCommentPins';
-import { WhiteboardUnavailable } from './WhiteboardUnavailable';
 
 import type { WhiteboardOverlayApi } from '@gruenerator/canvas-editor/whiteboard';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
@@ -52,9 +51,8 @@ function useHasWhiteboardPage(ydoc: Doc): boolean {
 }
 
 /**
- * Whiteboard of a board. Decided after the first sync: a drawing from the removed Excalidraw
- * editor (non-empty legacy `elements`, no whiteboard page) stays downloadable and is never seeded
- * over; everything else, an empty document included, is a whiteboard.
+ * Whiteboard of a board. Decided after the first sync; an empty document is a whiteboard too
+ * (the editor seeds its page).
  */
 export function WhiteboardView({
   ydoc,
@@ -90,9 +88,6 @@ export function WhiteboardView({
   );
 
   if (!isSynced) return <Loading />;
-  if (isLegacyExcalidrawDoc(ydoc)) {
-    return <WhiteboardUnavailable ydoc={ydoc} isSynced={isSynced} title={title} />;
-  }
   // A viewer never seeds the board, so a board nobody has opened yet has nothing to show.
   if (readOnly && !hasPage) {
     return (

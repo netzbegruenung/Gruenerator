@@ -421,3 +421,71 @@ describe('Temporärer Chat is never shared, linked or copied', () => {
     expect(queryMock).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('a friend thread is never shared, linked or copied (#6484)', () => {
+  const FRIEND_ROW = { user_id: OWNER, is_temporary: false, friend_id: 'social' };
+
+  it('shareWithGroup refuses it and writes no share', async () => {
+    queryMock.mockResolvedValueOnce([FRIEND_ROW]);
+
+    const res = await chatThreadSharingContractRouter.shareWithGroup({
+      req: reqAs(OWNER),
+      params: { threadId: THREAD_ID },
+      body: { groupId: GROUP_ID, mode: 'write' },
+    } as never);
+
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: 'Ein Friend-Chat kann nicht geteilt oder kopiert werden.' });
+    expect(queryMock).toHaveBeenCalledTimes(1);
+    expect(canShareMock).not.toHaveBeenCalled();
+  });
+
+  it('updateShareMode refuses a link share and writes nothing', async () => {
+    queryMock.mockResolvedValueOnce([FRIEND_ROW]);
+
+    const res = await chatThreadSharingContractRouter.updateShareMode({
+      req: reqAs(OWNER),
+      params: { threadId: THREAD_ID },
+      body: { shareMode: 'authenticated' },
+    } as never);
+
+    expect(res.status).toBe(403);
+    expect(queryMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('updateShareMode still lets it go back to private', async () => {
+    queryMock
+      .mockResolvedValueOnce([FRIEND_ROW])
+      .mockResolvedValueOnce([{ share_mode: 'private', slug_suffix: 'abc234', title: 'T' }]);
+
+    const res = await chatThreadSharingContractRouter.updateShareMode({
+      req: reqAs(OWNER),
+      params: { threadId: THREAD_ID },
+      body: { shareMode: 'private' },
+    } as never);
+
+    expect(res.status).toBe(200);
+  });
+
+  it('fork refuses it, even for the owner, and copies nothing', async () => {
+    accessLevelMock.mockResolvedValue('owner');
+    queryMock.mockResolvedValueOnce([
+      {
+        title: 'Social Media',
+        agent_id: 'a',
+        thread_type: 'chat',
+        is_temporary: false,
+        friend_id: 'social',
+      },
+    ]);
+
+    const res = await chatThreadSharingContractRouter.fork({
+      req: reqAs(OWNER),
+      params: { threadId: THREAD_ID },
+      body: {},
+    } as never);
+
+    expect(res.status).toBe(403);
+    expect(queryMock).toHaveBeenCalledTimes(1);
+  });
+});
