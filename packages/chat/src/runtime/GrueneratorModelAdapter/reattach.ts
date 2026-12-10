@@ -32,7 +32,18 @@ export async function* parseWithReattach(
   for (;;) {
     try {
       yield* parseSSEStream(next, callbacks, current, agentInfo, { effectsFrom });
-      return current;
+      // A body that just ends before the terminal event is a drop too: a
+      // mobile OS closes the socket that way when the app goes to the
+      // background, while the server keeps generating. Re-attach as for a
+      // thrown drop; when nothing is left (204) the caller shows the notice.
+      const streamId = current.streamId ?? outcome.streamId;
+      if (!endedEarly(current) || abortSignal?.aborted || !streamId) return current;
+      console.warn('[GrueneratorModelAdapter] Stream ended early — re-attaching to', streamId);
+      effectsFrom = Math.max(effectsFrom, current.eventsSeen ?? 0);
+      const reattached = await reattachWithBackoff(streamId, abortSignal, budget);
+      if (!reattached) return current;
+      next = reattached;
+      current = { interrupted: false, indexedDocumentIds: [], streamId };
     } catch (err) {
       if (current.lastResult) outcome.lastResult = current.lastResult;
       effectsFrom = Math.max(effectsFrom, current.eventsSeen ?? 0);
@@ -45,4 +56,9 @@ export async function* parseWithReattach(
       current = { interrupted: false, indexedDocumentIds: [], streamId };
     }
   }
+}
+
+/** Closed without `done`/`completion`; interrupts are legitimate non-terminal endings. */
+function endedEarly(o: StreamOutcome): boolean {
+  return o.completed === false && !o.interrupted && !o.clientToolInterrupt;
 }
