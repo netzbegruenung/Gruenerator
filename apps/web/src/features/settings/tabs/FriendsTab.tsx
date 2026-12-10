@@ -4,13 +4,16 @@ import {
   getRobotAvatarPath,
   type StarterElement,
 } from '@gruenerator/shared/avatar';
-import { toast } from '@gruenerator/ui';
+import { Button, toast } from '@gruenerator/ui';
 import { fetchShareLinks, useShareLinks, wolkeKeys } from '@gruenerator/wolke';
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Check, Lock } from 'lucide-react';
+import { lazy, Suspense, useState } from 'react';
 
+import SettingsRow from '../components/SettingsRow';
 import SettingsSection from '../components/SettingsSection';
 
+import { useCanSeeAdminTools } from '@/config/adminToolsGate';
 import { QUERY_KEYS, useProfile } from '@/features/auth/hooks/useProfileData';
 import { profileApiService, type Profile } from '@/features/auth/services/profileApiService';
 import { useAuthStore } from '@/stores/authStore';
@@ -50,6 +53,9 @@ const STARTER_STYLE: Record<StarterElement, { ring: string; idle: string; tint: 
   wasser: { ring: 'ring-sky-500', idle: 'ring-sky-500/40', tint: 'bg-sky-500/10' },
 };
 
+// Nur Instanz-Admins laden den Block der Grünerator Friends (`FRIENDS_ADMIN_ONLY` in der API).
+const GrueneratorFriendsSettings = lazy(() => import('./GrueneratorFriendsSettings'));
+
 const NEUTRAL_STYLE = {
   ring: 'ring-primary-500',
   idle: 'ring-grey-200 dark:ring-grey-700',
@@ -67,6 +73,8 @@ interface FriendsTabProps {
 
 const FriendsTab = ({ starterOnly = false }: FriendsTabProps) => {
   const userId = useAuthStore((s) => s.user?.id);
+  const isAdmin = useCanSeeAdminTools();
+  const [pickerOpen, setPickerOpen] = useState(false);
   const queryClient = useQueryClient();
   const updateAvatarOptimistic = useProfileStore((s) => s.updateAvatarOptimistic);
   const { data: profileData } = useProfile(userId);
@@ -169,13 +177,46 @@ const FriendsTab = ({ starterOnly = false }: FriendsTabProps) => {
   // Im Einrichtungsschritt trägt der Schritt selbst die Überschrift.
   if (starterOnly) return picker;
 
+  const selected = GRUENERATOR_FRIENDS.find((f) => f.id === selectedId);
+
+  // Das Profilbild ist eine Zeile; die ganze Truppe klappt erst auf „Ändern"
+  // auf. So steht es neben den Grünerator Friends, ohne mit ihnen verwechselt
+  // zu werden: runde Figur hier, eckiges Zeichen dort.
   return (
-    <SettingsSection
-      title="Dein Friend"
-      description="Wähle, wer dich im Grünerator vertritt. Dein Friend erscheint als Profilbild in Chats, Projekten und Kommentaren."
-    >
-      {picker}
-    </SettingsSection>
+    <div className="flex flex-col gap-8">
+      <SettingsSection title="Profilbild">
+        <SettingsRow id="friends.avatar">
+          <div className="flex items-center gap-sm">
+            <img
+              src={getRobotAvatarPath(selectedId)}
+              alt={selected ? `Aktuell: ${selected.name}` : ''}
+              className="size-9 rounded-full bg-background-alt object-contain p-0.5 ring-2 ring-primary-500"
+              width={36}
+              height={36}
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              aria-expanded={pickerOpen}
+              aria-controls="friends-avatar-picker"
+              onClick={() => setPickerOpen((open) => !open)}
+            >
+              {pickerOpen ? 'Fertig' : 'Ändern'}
+            </Button>
+          </div>
+        </SettingsRow>
+        {pickerOpen && (
+          <div id="friends-avatar-picker" className="py-3">
+            {picker}
+          </div>
+        )}
+      </SettingsSection>
+      {isAdmin && (
+        <Suspense fallback={null}>
+          <GrueneratorFriendsSettings />
+        </Suspense>
+      )}
+    </div>
   );
 };
 
