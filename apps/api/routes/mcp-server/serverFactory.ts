@@ -49,6 +49,7 @@ import {
   makeMcpPersonalCtx,
   registerAiTool,
 } from './chatToolBridge.js';
+import { registerEditArtifactTool } from './editArtifactTool.js';
 import { hasLandesverbandAccess, registerLandesverbandTools } from './landesverbandTools.js';
 import {
   addCardDirect,
@@ -772,6 +773,8 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
 
   // ── content:write: generation fat tools ───────────────────────────────────
   if (contentWrite) {
+    registerEditArtifactTool(server, { userId });
+
     server.registerTool(
       'create_document',
       {
