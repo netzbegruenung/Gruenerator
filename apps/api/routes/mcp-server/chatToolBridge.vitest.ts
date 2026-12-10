@@ -9,7 +9,7 @@ import {
   registerAiTool,
 } from './chatToolBridge.js';
 
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 
 // --- helpers -----------------------------------------------------------------
 
