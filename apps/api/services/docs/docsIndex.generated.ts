@@ -194,7 +194,7 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/features/texte-dokumente/sites",
     "title": "Sites",
     "category": "Features",
-    "lead": "Mit Sites baust du dir eine eigene Website für deine Kandidatur, dein Mandat oder dein Amt. Pro Konto gibt es eine Website. Du beschreibst kurz, worum es geht, die KI schlägt eine fertige Seite vor,…"
+    "lead": "Mit Sites baust du dir eine eigene Website für deine Kandidatur, dein Mandat oder dein Amt. Du kannst mehrere Websites anlegen, auch für ein Projekt. Du beschreibst kurz, worum es geht, die KI schläg…"
   },
   {
     "url": "/docs/features/texte-dokumente/tabellen",
@@ -2367,7 +2367,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Sites",
     "anchor": "",
     "category": "Features",
-    "text": "Mit Sites baust du dir eine eigene Website für deine Kandidatur, dein Mandat oder dein Amt. Pro Konto gibt es eine Website. Du beschreibst kurz, worum es geht, die KI schlägt eine fertige Seite vor, und du passt sie im Editor an."
+    "text": "Mit Sites baust du dir eine eigene Website für deine Kandidatur, dein Mandat oder dein Amt. Du kannst mehrere Websites anlegen, auch für ein Projekt. Du beschreibst kurz, worum es geht, die KI schlägt eine fertige Seite vor, und du passt sie im Editor an."
   },
   {
     "url": "/docs/features/texte-dokumente/sites",
@@ -2392,6 +2392,14 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#deutschland-und-österreich",
     "category": "Features",
     "text": "Sites gilt für beide Länder. Das Impressum richtet sich nach dem Land deines Kontos, und die Texte sind entsprechend formuliert: Wer sich mit einem österreichischen Konto anmeldet, bekommt das österreichische Impressum, sonst das deutsche. Auch der Fuß der Website nennt die Partei passend zum Land, und der Link zur Mitgliedschaft führt zur jeweiligen Seite von Die Grünen in Deutschland bzw. Österreich. Prüfe in beiden Fällen, ob alles zu deiner Situation passt."
+  },
+  {
+    "url": "/docs/features/texte-dokumente/sites",
+    "pageTitle": "Sites",
+    "heading": "Im Chat",
+    "anchor": "#im-chat",
+    "category": "Features",
+    "text": "Du kannst deine Websites auch im Chat bauen und ändern, etwa „Bau mir eine Website als Kandidatin für den Stadtrat in Musterstadt“ oder „Schreib den Über-mich-Text meiner Website kürzer“. Der Chat legt die Website als Entwurf an und ändert den Entwurf direkt; hast du den Editor offen, siehst du die Änderung dort sofort. Veröffentlichen fragt immer vorher bei dir nach. Das Impressum trägst du weiterhin selbst im Editor ein. Über den Grünerator-MCP-Server stehen dieselben Werkzeuge auch anderen KI-Assistenten zur Verfügung. Bilder übernimmt der Chat nur aus deiner Mediathek oder aus den Stockbildern, keine Bilder aus dem Netz."
   },
   {
     "url": "/docs/features/texte-dokumente/sites",

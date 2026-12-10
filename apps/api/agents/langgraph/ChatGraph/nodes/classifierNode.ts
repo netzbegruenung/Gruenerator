@@ -2230,6 +2230,7 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
           }
         : heuristicClassify(userContent, {
             hasTabularAttachment: state.hasTabularAttachment ?? false,
+            sitesEntitled: state.sitesEntitled === true,
           });
 
     // Ein Prosa-Verdikt (ausser dem Gruss) geht an den Loop, nie an eine Antwort
@@ -2672,6 +2673,7 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
 
     const fallbackResult = heuristicClassify(userContent, {
       hasTabularAttachment: state.hasTabularAttachment ?? false,
+      sitesEntitled: state.sitesEntitled === true,
     });
     recordDecision('classifier.tier', 'error_fallback', {
       inputs: { fallbackIntent: fallbackResult.intent },
