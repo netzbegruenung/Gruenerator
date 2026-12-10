@@ -28,6 +28,7 @@ export const TEST_USER: UserProfile = {
   reduce_motion: false,
   reduce_transparency: false,
   show_skip_link: false,
+  show_page_elements: false,
   ai_consent_at: null,
   groups_enabled: false,
   custom_generators: false,

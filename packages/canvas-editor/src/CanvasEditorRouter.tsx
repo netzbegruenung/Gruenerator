@@ -115,6 +115,8 @@ export interface ControllableCanvasWrapperProps {
   initialShareToken?: string | null;
   /** Reports auto-save share tokens to the host (see CanvasEditorProps). */
   onAutoSaveShareToken?: (token: string) => void;
+  /** Shows the „Seitenelemente“ list (see CanvasEditorProps.showPageElements). Default false. */
+  showPageElements?: boolean;
   /** Sidebar tab open on the first render (see CanvasEditorProps). */
   initialTab?: SidebarTabId | null;
   /** Reports sidebar tab changes to the host (see CanvasEditorProps). */
@@ -179,6 +181,7 @@ function ControllableCanvasEditor({
   onActiveTabChange,
   galleryAutoSave,
   showShare,
+  showPageElements,
   exportApiRef,
   hostChrome,
   readOnly,
@@ -327,6 +330,7 @@ function ControllableCanvasEditor({
         onActiveTabChange={onActiveTabChange}
         galleryAutoSave={galleryAutoSave}
         showShare={showShare}
+        showPageElements={showPageElements}
         exportApiRef={exportApiRef}
         hostChrome={hostChrome}
         readOnly={readOnly}

@@ -1,7 +1,7 @@
 /**
- * The accessibility statement promises the "Seitenelemente" list in the
- * canvas editor; since ggraphic alpha.34 the shell only shows it when
- * `showPageElements` is set, so the Grünerator wrapper must pass it.
+ * "Seitenelemente" are off unless the person turned them on in
+ * Einstellungen → Allgemein → Bedienungshilfen; the host passes the setting
+ * as `showPageElements`, and the Grünerator wrapper must not override it.
  */
 import { render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -22,15 +22,15 @@ const { CanvasEditor } = await import('./index');
 type Props = Parameters<typeof CanvasEditor>[0];
 
 describe('CanvasEditor', () => {
-  it('turns the page elements list on by default', () => {
+  it('leaves the page elements list off by default', () => {
     render(<CanvasEditor {...({ configId: 'freeform' } as unknown as Props)} />);
-    expect(shellProps.at(-1)?.showPageElements).toBe(true);
+    expect(shellProps.at(-1)?.showPageElements).toBeUndefined();
   });
 
-  it('lets a caller opt out', () => {
+  it('passes the setting through', () => {
     render(
-      <CanvasEditor {...({ configId: 'freeform', showPageElements: false } as unknown as Props)} />
+      <CanvasEditor {...({ configId: 'freeform', showPageElements: true } as unknown as Props)} />
     );
-    expect(shellProps.at(-1)?.showPageElements).toBe(false);
+    expect(shellProps.at(-1)?.showPageElements).toBe(true);
   });
 });

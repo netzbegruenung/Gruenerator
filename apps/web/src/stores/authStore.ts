@@ -105,7 +105,7 @@ export interface AuthStore {
   updateTtsVoice: (voiceId: TtsVoiceId | null) => Promise<boolean>;
   updateFeedbackButton: (mode: FeedbackButtonMode) => Promise<boolean>;
   updateA11yPreference: (
-    field: 'reduce_motion' | 'reduce_transparency' | 'show_skip_link',
+    field: 'reduce_motion' | 'reduce_transparency' | 'show_skip_link' | 'show_page_elements',
     enabled: boolean
   ) => Promise<boolean>;
   /**
@@ -853,7 +853,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   // Visual-accessibility preferences (Animationen/Transparenz reduzieren).
   // Optimistic so App.tsx flips the <html> data attribute on the same frame.
   updateA11yPreference: async (
-    field: 'reduce_motion' | 'reduce_transparency' | 'show_skip_link',
+    field: 'reduce_motion' | 'reduce_transparency' | 'show_skip_link' | 'show_page_elements',
     enabled: boolean
   ): Promise<boolean> => {
     const previous = get().user?.[field] ?? false;

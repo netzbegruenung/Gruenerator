@@ -155,6 +155,11 @@
       "title": "Transparenz reduzieren",
       "description": "Entfernt durchscheinende Flächen und Unschärfe-Effekte — folgt sonst automatisch der Einstellung deines Betriebssystems"
     },
+    "barrierefreiheit.seitenelemente": {
+      "tab": "allgemein",
+      "title": "Seitenelemente im Editor",
+      "description": "Zeigt im Sharepic- und Folien-Editor die Liste „Seitenelemente“: alle Elemente der Seite in der Reihenfolge, in der ein Screenreader sie vorliest (auch mit Alt+Umschalt+E)"
+    },
     "allgemein.touren": {
       "tab": "allgemein",
       "title": "Einführungs-Touren zurücksetzen",
