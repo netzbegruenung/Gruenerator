@@ -21,6 +21,7 @@ const loadBoardState = vi.fn();
 const loadSheetState = vi.fn();
 const loadPresentationState = vi.fn();
 const loadDocumentProse = vi.fn();
+const readDocumentMarkdown = vi.fn();
 const loadCanvasAsContext = vi.fn();
 const extractPdfText = vi.fn();
 
@@ -38,6 +39,7 @@ vi.mock('../../../services/presentations/PresentationGenerationService.js', () =
 }));
 vi.mock('../../../services/canvas/canvasContext.js', () => ({ loadCanvasAsContext }));
 vi.mock('../../docs/docProseReader.js', () => ({ loadDocumentProse }));
+vi.mock('../../../services/docs/docTextEditService.js', () => ({ readDocumentMarkdown }));
 vi.mock('../../../services/pdf/pdfText.js', () => ({ extractPdfText }));
 
 const dbQuery = vi.fn();
@@ -105,6 +107,7 @@ describe('readArtifactContent', () => {
     loadSheetState.mockResolvedValueOnce({ title: 'Budget' });
     loadBoardState.mockResolvedValueOnce({ title: 'Kampagne' });
     loadDocumentProse.mockResolvedValueOnce('Antragstext …');
+    readDocumentMarkdown.mockResolvedValueOnce('# Antrag\n\nAntragstext …');
 
     await expect(readArtifactContent({ id: 's', kind: 'sheet', userId: USER })).resolves.toBe(
       'SHEET Budget'
@@ -113,8 +116,19 @@ describe('readArtifactContent', () => {
       'BOARD Kampagne'
     );
     await expect(readArtifactContent({ id: 'd', kind: 'doc', userId: USER })).resolves.toBe(
-      'Antragstext …'
+      '# Antrag\n\nAntragstext …'
     );
+  });
+
+  it('reads a document as markdown, but only after the access check', async () => {
+    // The prose reader flattens headings and paragraphs into one line; it only
+    // gates access. A denied document never reaches the markdown reader.
+    readDocumentMarkdown.mockClear();
+    loadDocumentProse.mockResolvedValueOnce(null);
+    await expect(
+      readArtifactContent({ id: 'fremd', kind: 'doc', userId: USER })
+    ).resolves.toBeNull();
+    expect(readDocumentMarkdown).not.toHaveBeenCalled();
   });
 
   it('reads a generated PDF off the asset directory', async () => {
