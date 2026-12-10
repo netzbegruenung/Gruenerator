@@ -9,8 +9,8 @@
  * nur für GET auf `RENDER_ASSET_PATHS` an — mehr als Bilder lesen kann man mit
  * ihm nicht, und nur, was die Person selbst lesen dürfte.
  *
- * Kurzlebig (2 min): ein Auftrag dauert Sekunden. Eigenes Geheimnis, das NUR
- * in der API liegt (`CANVAS_RENDER_ASSET_SECRET`), nicht das Dienst-Token
+ * Kurzlebig (2 min): ein Auftrag dauert Sekunden. Signiert mit einem
+ * Geheimnis, das NUR in der API liegt (`getSecret`), nicht mit dem Dienst-Token
  * `CANVAS_RENDER_TOKEN`, das auch im Container liegt — wer den Container
  * übernimmt, soll sich keine Tokens für andere Personen ausstellen können.
  * Muster: `services/browserAgent/runToken.ts`.
@@ -45,11 +45,23 @@ export function isRenderAssetRequest(method: string, path: string): boolean {
   return RENDER_ASSET_PATHS.some((prefix) => path.startsWith(prefix));
 }
 
+/** Feste Kennung der Ableitung; ändern macht alle offenen Tokens ungültig (2 min, egal). */
+const DERIVATION_LABEL = 'gruenerator:canvas-render-asset-token';
+
+/**
+ * Eigenes `CANVAS_RENDER_ASSET_SECRET`, sonst aus `SESSION_SECRET` abgeleitet
+ * (HMAC mit fester Kennung) — wie Medien- und Bildproxy-Signatur. So braucht
+ * eine Instanz kein zweites Geheimnis, und es bleibt trotzdem nur in der API:
+ * der Dienst kennt weder `SESSION_SECRET` noch die Ableitung. Ohne beides, oder
+ * wenn das Dienst-Token gleich einem davon ist, bleibt das Token aus.
+ */
 function getSecret(): string | null {
-  const secret = env.CANVAS_RENDER_ASSET_SECRET;
-  if (!secret || secret.trim().length === 0) return null;
-  if (secret === env.CANVAS_RENDER_TOKEN) return null;
-  return secret;
+  const serviceToken = env.CANVAS_RENDER_TOKEN;
+  const own = env.CANVAS_RENDER_ASSET_SECRET?.trim();
+  if (own) return own === serviceToken ? null : own;
+  const session = env.SESSION_SECRET;
+  if (!session || session === serviceToken) return null;
+  return createHmac('sha256', session).update(DERIVATION_LABEL).digest('base64url');
 }
 
 function sign(secret: string, payload: string): string {

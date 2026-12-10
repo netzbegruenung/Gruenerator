@@ -22,9 +22,9 @@ Server-PNGs von Sharepics und Canvas-Dokumenten (Mail-Anhänge, später Vorschau
 
 - **Nur intern erreichbar**, Port 3020, Gesundheit `GET /health` (200 erst, wenn Seite und Hausschriften geladen sind). Kommt die Web-App beim Start nicht, beendet sich der Prozess — der Container braucht `restart: unless-stopped`.
 - **Env im Dienst:** `CANVAS_RENDER_TOKEN`, `CANVAS_RENDER_WEB_URL` (die Instanz, deren `/render-host` und `/api` die Seite lädt — gleiche Herkunft; im Compose-Netz `http://nginx`. Die Seite schickt an `/api` das Dienst-Token im Header `x-canvas-render-service-token`, damit lassen die Asset-Lesepfade die CORS-Prüfung aus — schon die Schriften beim Start, vor jedem Auftrag; eine Person trägt nur das Asset-Token), optional `CANVAS_RENDER_IMAGE_HOSTS` (Standard `images.unsplash.com`), `CANVAS_RENDER_JOB_TIMEOUT_MS`, `CANVAS_RENDER_RECYCLE_EVERY`.
-- **Env in der API:** `CANVAS_RENDER_URL`, `CANVAS_RENDER_TOKEN` (gleich wie im Dienst) und `CANVAS_RENDER_ASSET_SECRET` — ein **eigenes** Geheimnis, das nur die API kennt und nie gleich `CANVAS_RENDER_TOKEN` sein darf (sonst schaltet die API das Asset-Token ab). Ohne die drei ist der Renderer „nicht verfügbar“, Aufrufer laufen ohne Bild weiter.
+- **Env in der API:** `CANVAS_RENDER_URL`, `CANVAS_RENDER_TOKEN` (gleich wie im Dienst, das **einzige** neue Geheimnis). Den Schlüssel der Asset-Tokens leitet die API aus `SESSION_SECRET` ab, er liegt also nie im Dienst; ein eigenes `CANVAS_RENDER_ASSET_SECRET` ist optional und darf nie gleich `CANVAS_RENDER_TOKEN` sein (sonst schaltet die API das Asset-Token ab). Ohne URL und Token ist der Renderer „nicht verfügbar“, Aufrufer laufen ohne Bild weiter.
 - **Strikt:** Ein Bild oder eine Schrift, die nicht lädt, macht den Auftrag zum Fehler statt zu einem Bild ohne Foto. Neue Bildquelle im Editor = Pfad in `RENDER_ASSET_PATHS` (`services/canvasRender/assetToken.ts`), externe Bild-Hosts in `CANVAS_RENDER_IMAGE_HOSTS`.
-- **Lokal:** `cd services/canvas-render && pnpm build && CANVAS_RENDER_TOKEN=x CANVAS_RENDER_WEB_URL=http://localhost:3000 PORT=3034 node dist/main.js`; eine Web-App **ohne** Dev-Bypass (mit Bypass hängt der Vite-Proxy die Dev-Person an jede Anfrage, und ein fehlendes Recht fiele lokal nicht auf), die API mit den drei Variablen oben.
+- **Lokal:** `cd services/canvas-render && pnpm build && CANVAS_RENDER_TOKEN=x CANVAS_RENDER_WEB_URL=http://localhost:3000 PORT=3034 node dist/main.js`; eine Web-App **ohne** Dev-Bypass (mit Bypass hängt der Vite-Proxy die Dev-Person an jede Anfrage, und ein fehlendes Recht fiele lokal nicht auf), die API mit `CANVAS_RENDER_URL` und `CANVAS_RENDER_TOKEN` (`SESSION_SECRET` steht in der lokalen `.env`).
 
 ### Adding a New Shared Package (Docker Checklist)
 
@@ -102,7 +102,7 @@ The API traces the chat flow to a self-hosted Langfuse when **all three** vars a
 
 - `LANGFUSE_PUBLIC_KEY` (`pk-lf-…`), `LANGFUSE_SECRET_KEY` (`sk-lf-…`) — from the Langfuse project settings.
 - `LANGFUSE_BASE_URL` — the instance URL (must be **HTTPS**; chat prompts/completions travel over it).
-- `LANGFUSE_RELEASE` — *optional* fourth var: image tag or commit sha, stamped onto every trace so a quality regression can be pinned to a deploy. Unset = traces stay unversioned, nothing else changes.
+- `LANGFUSE_RELEASE` — _optional_ fourth var: image tag or commit sha, stamped onto every trace so a quality regression can be pinned to a deploy. Unset = traces stay unversioned, nothing else changes.
 
 Instrumentation goes through Langfuse's own AI SDK 7 integration (`@langfuse/vercel-ai-sdk`), not the generic `@ai-sdk/otel` one: it writes generations in the Langfuse shape (model, usage, cost) instead of raw `gen_ai.*` attributes, which is also what puts them within reach of the `mask` hook.
 
