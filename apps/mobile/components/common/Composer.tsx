@@ -165,8 +165,9 @@ export interface ComposerProps {
   /** Plate and glyph colour of the `card` toolbar's controls — a surface's
    *  pastel/strong pair (the notebook's Wissen tone). Neutral grey otherwise. */
   toolbarTone?: { background: string; foreground: string; text?: string };
-  /** The keyboard's return key submits instead of breaking the line. On by
-   *  default for `bar`; a `card` that is a search field (the notebook) sets it. */
+  /** The keyboard's return key submits instead of breaking the line. Off by
+   *  default: a chat message often spans paragraphs, and the soft keyboard has
+   *  no Shift+Return. A search field (the notebook research panel) sets it. */
   submitOnEnter?: boolean;
   inputRef?: React.RefObject<TextInputInstance | null>;
   /** Enables `<prefix>-input` / `<prefix>-send` testIDs for the Maestro flows. */
@@ -425,8 +426,7 @@ function ComposerBody({
   const theme = props.theme ?? resolvedTheme;
   const variant = props.variant ?? 'card';
   const { fontScale } = useWindowDimensions();
-  const isBar = variant === 'bar';
-  const enterSubmits = props.submitOnEnter ?? isBar;
+  const enterSubmits = props.submitOnEnter ?? false;
   const iconSize = composerIconSize(variant);
   const showMentions = props.showMentions ?? true;
   const [actionSheetVisible, setActionSheetVisible] = useState(false);
