@@ -56,8 +56,15 @@ const activityOf = (groups: Awaited<ReturnType<typeof list>>, id: string) => {
 };
 
 describe.skipIf(!url)('project list activity against Postgres', () => {
+  // A database of its own: migrations.db.vitest.ts needs the shared one empty.
+  const dbName = `groupactivity_${randomUUID().replace(/-/g, '')}`;
+  const admin = new pg.Pool({ connectionString: url });
+
   beforeAll(async () => {
-    pool = new pg.Pool({ connectionString: url });
+    await admin.query(`CREATE DATABASE ${dbName}`);
+    const target = new URL(url!);
+    target.pathname = `/${dbName}`;
+    pool = new pg.Pool({ connectionString: target.toString() });
     expect(await runMigrations(pool)).toBe(true);
     await pool.query(`INSERT INTO profiles (id, email) VALUES ($1, $2)`, [
       USER,
@@ -79,12 +86,9 @@ describe.skipIf(!url)('project list activity against Postgres', () => {
   });
 
   afterAll(async () => {
-    if (!pool) return;
-    await pool.query(`DELETE FROM chat_threads WHERE user_id = $1`, [USER]);
-    await pool.query(`DELETE FROM group_memberships WHERE user_id = $1`, [USER]);
-    await pool.query(`DELETE FROM groups WHERE id = ANY($1::uuid[])`, [[WITH_FRIEND, WITH_CHAT]]);
-    await pool.query(`DELETE FROM profiles WHERE id = $1`, [USER]);
-    await pool.end();
+    await pool?.end();
+    await admin.query(`DROP DATABASE IF EXISTS ${dbName}`);
+    await admin.end();
   });
 
   it('ignores a fresh friend thread and still counts an older normal chat', async () => {
