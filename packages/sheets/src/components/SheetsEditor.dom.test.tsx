@@ -116,3 +116,33 @@ test(
   },
   MOUNT_BUDGET_MS
 );
+
+// Univer's own DOM failed axe in the /office lane (#6270); `univerA11y.ts`
+// repairs it. Measured against the real Univer render, not a fixture, so a
+// Univer update that changes the markup turns this red.
+test(
+  'the mounted editor has no unnamed controls or role-less popup triggers',
+  async () => {
+    await mount(new Y.Doc());
+    await settle(800);
+
+    const roleLessTriggers = [...host.querySelectorAll('[aria-haspopup], [aria-expanded]')].filter(
+      (el) => el.tagName !== 'BUTTON' && !el.hasAttribute('role')
+    );
+    expect(roleLessTriggers.map((el) => el.outerHTML.slice(0, 120))).toEqual([]);
+    expect(host.querySelectorAll('[role="track"]')).toHaveLength(0);
+
+    const name = (sel: string) =>
+      [...host.querySelectorAll(sel)].map((el) => el.getAttribute('aria-label'));
+    expect(name('[data-u-comp="sheet-bar-append-button"]')).toEqual([
+      'Tabellenblatt hinzufügen',
+      'Alle Tabellenblätter',
+    ]);
+    expect(name('[data-u-comp="defined-name"] input')).toEqual(['Zellbezug']);
+    expect(name('[data-u-comp="defined-name"] [data-slot="popover-trigger"]')).toEqual([
+      'Benannte Bereiche',
+    ]);
+    await act(async () => root.unmount());
+  },
+  MOUNT_BUDGET_MS
+);

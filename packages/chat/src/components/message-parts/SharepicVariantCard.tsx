@@ -1,191 +1,119 @@
-import {
-  Pencil,
-  Download,
-  ExternalLink,
-  ChevronLeft,
-  ChevronRight,
-  SquarePen,
-  History,
-} from 'lucide-react';
-import { useCallback } from 'react';
+import { Download } from 'lucide-react';
 
 import { useSharepicArtifact } from '../../hooks/useSharepicArtifact';
 import { cn } from '../../lib/utils';
+import { useConfirmedAltText } from '../../stores/sharepicAltStore';
+import { altTextKey } from '../artifact-panel/persistAltText';
 
-import { ImageGenerationDots } from './ImageGenerationFrame';
-import { ShimmerText } from './ShimmerText';
+import { SharepicBloom } from './SharepicBloom';
 
 import type { SharepicVariant } from '../../hooks/useChatGraphStream';
 
 interface SharepicVariantCardProps {
   variant: SharepicVariant;
+  /** Message id: the placeholder continues the bloom the tool call began. */
+  bloomAnchor?: string | null;
 }
 
-export function SharepicVariantCard({ variant }: SharepicVariantCardProps) {
+/**
+ * The controls sit on the picture's lower edge — where a sharepic usually
+ * carries its last line. So they show on hover and keyboard focus only, and
+ * always where there is no hover (touch).
+ */
+const OVERLAY_REVEAL =
+  'opacity-0 transition-[opacity,background-color] group-hover/sharepic:opacity-100 group-focus-within/sharepic:opacity-100 [@media(hover:none)]:opacity-100';
+
+/** Dark glass — legible on any motif. */
+const OVERLAY_BUTTON =
+  'absolute bottom-3 z-10 flex min-h-10 items-center rounded-full bg-[rgba(30,36,32,0.72)] text-white backdrop-blur-sm hover:bg-[rgba(30,36,32,0.88)] focus:outline-none focus-visible:ring-2 focus-visible:ring-white';
+
+/**
+ * The sharepic as the chat shows it: the picture and nothing but „Bearbeiten"
+ * and a download icon on it. Everything else — versions, text, background,
+ * the studio — lives in the side panel that „Bearbeiten" (or a click on the
+ * picture) opens.
+ */
+export function SharepicVariantCard({ variant, bloomAnchor = null }: SharepicVariantCardProps) {
   const {
     imageBase64,
     isRendering,
-    isReviewing,
     renderError,
-    headVersion,
-    viewVersion,
     isActiveForChat,
-    showStepper,
     label,
-    stepToVersion,
-    restoreViewVersion,
-    toggleActive,
+    activate,
     download,
-    openInStudio,
+    headVersion,
   } = useSharepicArtifact(variant);
-
-  const handleDownload = useCallback(
-    (e: React.MouseEvent) => {
-      e.stopPropagation();
-      void download();
-    },
-    [download]
+  const confirmedAlt = useConfirmedAltText(
+    variant.id,
+    variant.confirmedAlts,
+    altTextKey(headVersion ?? 0, 0)
   );
 
   if (renderError) {
     return (
       <div className="rounded-lg border border-border p-4 text-sm text-foreground-muted">
         Sharepic-Vorschau konnte nicht gerendert werden.
-        <button onClick={openInStudio} className="ml-2 text-primary hover:underline">
-          Im Editor öffnen
+        <button onClick={activate} className="ml-2 text-primary hover:underline">
+          Bearbeiten
         </button>
       </div>
+    );
+  }
+
+  if (!imageBase64) {
+    return (
+      <SharepicBloom
+        anchor={bloomAnchor}
+        className="aspect-[4/5] w-[min(100%,300px)] rounded-2xl"
+      />
     );
   }
 
   return (
     <div
       className={cn(
-        'group/sharepic relative overflow-hidden rounded-lg border bg-background-alt transition-all hover:shadow-md',
-        isActiveForChat
-          ? 'border-primary ring-1 ring-primary'
-          : 'border-border hover:border-primary'
+        'group/sharepic relative w-fit max-w-[min(100%,340px)] overflow-hidden rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.08),0_8px_24px_rgba(0,0,0,0.08)]',
+        isActiveForChat && 'outline-2 outline-offset-3 outline-primary'
       )}
     >
       <button
         type="button"
-        onClick={openInStudio}
-        className="block w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        aria-label={`${label}-Variante im Editor öffnen`}
+        onClick={activate}
+        className="block cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
+        aria-label={`${label} öffnen`}
       >
-        <div className="relative">
-          {isRendering && !imageBase64 && (
-            <div className="relative mx-auto aspect-[4/5] max-h-[420px] w-full" role="status">
-              <ImageGenerationDots />
-              <p className="absolute inset-x-0 bottom-3 text-center text-xs text-foreground-muted">
-                <ShimmerText>{label} wird gezeichnet …</ShimmerText>
-              </p>
-            </div>
+        <img
+          src={imageBase64}
+          alt={confirmedAlt ?? variant.altText ?? `${label}-Sharepic`}
+          className={cn(
+            'block max-h-[440px] w-auto max-w-full transition-opacity',
+            isRendering ? 'opacity-60' : 'opacity-100'
           )}
-          {imageBase64 && (
-            <img
-              src={imageBase64}
-              alt={`${label}-Sharepic`}
-              className={cn(
-                'mx-auto max-h-[420px] w-auto transition-opacity',
-                isRendering ? 'opacity-50' : 'opacity-100'
-              )}
-            />
-          )}
-          {imageBase64 && isReviewing && (
-            <p className="absolute inset-x-0 bottom-3 flex justify-center" role="status">
-              <span className="rounded-full bg-background px-3 py-1 text-xs text-foreground shadow-sm">
-                <ShimmerText>Wird geprüft …</ShimmerText>
-              </span>
-            </p>
-          )}
-          {imageBase64 && !isRendering && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-opacity group-hover/sharepic:bg-black/30 group-hover/sharepic:opacity-100">
-              <div className="flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-white shadow-lg">
-                <ExternalLink className="h-4 w-4" />
-                <span>Im Studio öffnen</span>
-              </div>
-            </div>
-          )}
-        </div>
+        />
       </button>
-
-      {imageBase64 && (
-        <div className="flex flex-wrap items-center justify-between gap-1 border-t border-border px-3 py-2">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-              {label}
-            </span>
-            {isActiveForChat && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-white">
-                <SquarePen className="h-3 w-3" />
-                Aktiv im Chat
-              </span>
-            )}
-            {showStepper && (
-              <span className="inline-flex items-center gap-0.5 text-xs text-foreground-muted">
-                <button
-                  onClick={() => void stepToVersion(-1)}
-                  className="rounded p-0.5 hover:bg-primary/10 hover:text-foreground"
-                  aria-label="Vorherige Version anzeigen"
-                >
-                  <ChevronLeft className="h-3 w-3" />
-                </button>
-                v{viewVersion ?? headVersion}/{headVersion}
-                <button
-                  onClick={() => void stepToVersion(1)}
-                  className="rounded p-0.5 hover:bg-primary/10 hover:text-foreground"
-                  aria-label="Nächste Version anzeigen"
-                >
-                  <ChevronRight className="h-3 w-3" />
-                </button>
-              </span>
-            )}
-            {viewVersion != null && (
-              <button
-                onClick={() => void restoreViewVersion()}
-                className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-primary hover:bg-primary/10"
-                aria-label={`Version ${viewVersion} wiederherstellen`}
-              >
-                <History className="h-3 w-3" />
-                <span>Wiederherstellen</span>
-              </button>
-            )}
-          </div>
-          <div className="flex items-center gap-1">
-            <button
-              onClick={toggleActive}
-              className={cn(
-                'flex items-center gap-1 rounded-lg px-2 py-1 text-xs',
-                isActiveForChat
-                  ? 'bg-primary/10 text-primary'
-                  : 'text-foreground-muted hover:bg-primary/10 hover:text-foreground'
-              )}
-              aria-pressed={isActiveForChat}
-              aria-label="Diese Variante per Chat bearbeiten"
-            >
-              <SquarePen className="h-3 w-3" />
-              <span>{isActiveForChat ? 'Im Chat aktiv' : 'Im Chat bearbeiten'}</span>
-            </button>
-            <button
-              onClick={handleDownload}
-              className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-foreground-muted hover:bg-primary/10 hover:text-foreground"
-              aria-label="Sharepic herunterladen"
-            >
-              <Download className="h-3 w-3" />
-              <span>Herunterladen</span>
-            </button>
-            <button
-              onClick={openInStudio}
-              className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-primary hover:bg-primary/10"
-              aria-label="Sharepic im Studio bearbeiten"
-            >
-              <Pencil className="h-3 w-3" />
-              <span>Studio</span>
-            </button>
-          </div>
-        </div>
-      )}
+      <div
+        className={cn(
+          'pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-b from-transparent to-black/45',
+          OVERLAY_REVEAL
+        )}
+        aria-hidden
+      />
+      <button
+        type="button"
+        onClick={activate}
+        className={cn(OVERLAY_BUTTON, OVERLAY_REVEAL, 'left-3 px-4 text-sm font-semibold')}
+      >
+        Bearbeiten
+      </button>
+      <button
+        type="button"
+        onClick={() => void download()}
+        className={cn(OVERLAY_BUTTON, OVERLAY_REVEAL, 'right-3 w-10 justify-center')}
+        aria-label="Sharepic herunterladen"
+      >
+        <Download className="h-[18px] w-[18px]" aria-hidden />
+      </button>
     </div>
   );
 }

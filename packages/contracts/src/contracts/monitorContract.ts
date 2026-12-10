@@ -303,16 +303,17 @@ export const monitorContract = c.router(
       summary: 'Articles for a watcher entity',
     },
 
-    /** POST /api/monitor/refresh — user-triggered snapshot refresh. */
+    /** POST /api/monitor/refresh — snapshot refresh, instance admins only. */
     refresh: {
       method: 'POST',
       path: '/api/monitor/refresh',
       body: c.noBody(),
       responses: {
         200: monitorRefreshResponseSchema,
+        403: monitorErrorResponseSchema,
         500: monitorErrorResponseSchema,
       },
-      summary: 'Trigger a monitor refresh',
+      summary: 'Trigger a monitor refresh (instance admins only)',
     },
 
     /** POST /api/internal/monitor/refresh — cron-triggered snapshot refresh. */

@@ -5,6 +5,7 @@ import {
   type GroupEmailNotifications,
   type GroupLink,
   type GroupRole,
+  type GroupSharePolicy,
   type JoinRequestStatus,
   type LandesverbandId,
 } from '@gruenerator/contracts';
@@ -63,6 +64,15 @@ export const groups = pgTable('groups', {
   archived_at: timestamp('archived_at', { withTimezone: true }),
   // Optional tile colour from the fixed palette; null = the default blue.
   color: text('color').$type<GroupColor>(),
+  // Aufgaben-Board: ein ins Projekt geteiltes Kanban-Board (collaborative_documents,
+  // ON DELETE SET NULL). Gelesen nur, solange es lebt und geteilt ist
+  // (services/groups/projectTaskBoard.ts).
+  task_board_id: uuid('task_board_id'),
+  // Project-wide collaboration settings (zz_20261209d_project_settings.sql).
+  chats_shared_default: boolean('chats_shared_default').notNull().default(true),
+  share_policy: text('share_policy').$type<GroupSharePolicy>().notNull().default('members'),
+  share_write_default: boolean('share_write_default').notNull().default(true),
+  austausch_enabled: boolean('austausch_enabled').notNull().default(true),
 });
 
 export const group_memberships = pgTable('group_memberships', {
@@ -81,6 +91,19 @@ export const group_memberships = pgTable('group_memberships', {
     .$type<GroupEmailNotifications>()
     .notNull()
     .default('mentions'),
+  // Per-member project view (zz_20261209c_project_member_view.sql): last visit
+  // for the "new since" markers, hidden sidebar cards, preferred start view.
+  last_seen_at: timestamp('last_seen_at', { withTimezone: true }),
+  hidden_sidebar_cards: text('hidden_sidebar_cards')
+    .array()
+    .notNull()
+    .default(['mitglieder', 'cloud', 'aufgaben', 'chats']),
+  widget_order: text('widget_order').array().notNull().default([]),
+  start_view: text('start_view'),
+  // zz_20261209f_project_overview_layout.sql (nur noch show_chats_tab)
+  show_chats_tab: boolean('show_chats_tab').notNull().default(false),
+  // zz_20261209i_drop_overview_layout.sql
+  main_widgets: text('main_widgets').array().notNull().default(['aktivitaet']),
 });
 
 export const group_join_requests = pgTable('group_join_requests', {

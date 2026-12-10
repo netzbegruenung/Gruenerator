@@ -166,6 +166,10 @@ describe('MarketplaceFrontpage', () => {
     expect(screen.queryByRole('button', { name: 'Agents' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Offiziell' })).toBeNull();
     expect(screen.getByRole('header', { name: 'Leichte Sprache' })).toBeTruthy();
+    // Scales to 200 % and no further, so the 36 pt title does not break mid-word (#6271).
+    expect(
+      screen.getByRole('header', { name: 'Leichte Sprache' }).props.maxFontSizeMultiplier
+    ).toBe(2);
     expect(screen.getByText(/Übersetzt Beschlüsse/)).toBeTruthy();
     // The example is decoration for screen readers, as on the web (aria-hidden).
     expect(screen.getByText(/Rad-Weg/, { includeHiddenElements: true })).toBeTruthy();

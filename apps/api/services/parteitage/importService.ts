@@ -11,7 +11,7 @@ import { pipeline } from 'node:stream/promises';
 
 import { type ConventionManifest, conventionManifestSchema } from '@gruenerator/contracts';
 import { generateSlugSuffix } from '@gruenerator/shared/utils';
-import { eq, inArray, like, or } from 'drizzle-orm';
+import { eq, inArray, like } from 'drizzle-orm';
 
 import {
   conventionAccess,
@@ -26,6 +26,8 @@ import { hashPassword, verifyPassword } from '../../utils/passwordHash.js';
 import { getFilePathFromUploadId, markUploadAsPromoted } from '../subtitler/tusService.js';
 import { probeVideoMetadata } from '../subtitler/videoMetadata.js';
 import { getSystemMediaStorage } from '../systemMedia/storage.js';
+
+import { speechMediaIds, usedMediaIds } from './mediaRefs.js';
 
 const log = createLogger('parteitageImport');
 
@@ -158,6 +160,8 @@ export async function importConvention(input: ImportInput): Promise<ImportResult
   const speechFiles = manifest.speeches.map((s) => ({
     reel: plan(s.files.reel),
     poster: plan(s.files.poster),
+    posterSmall: s.files.posterSmall ? plan(s.files.posterSmall) : null,
+    preview: s.files.preview ? plan(s.files.preview) : null,
   }));
 
   const knownRows = planned.size
@@ -338,15 +342,15 @@ export async function importConvention(input: ImportInput): Promise<ImportResult
             gone.map((g) => g.id)
           )
         );
-        for (const g of gone) {
-          candidates.add(g.reel_media_id);
-          candidates.add(g.poster_media_id);
-        }
+        for (const g of gone) for (const id of speechMediaIds(g)) candidates.add(id);
       }
 
       for (const [i, s] of manifest.speeches.entries()) {
         const reelId = mediaIds.get(speechFiles[i]!.reel.storageKey)!;
         const posterId = mediaIds.get(speechFiles[i]!.poster.storageKey)!;
+        const { posterSmall, preview } = speechFiles[i]!;
+        const posterSmallId = posterSmall ? mediaIds.get(posterSmall.storageKey)! : null;
+        const previewId = preview ? mediaIds.get(preview.storageKey)! : null;
         const values = {
           day: s.day,
           day_label: s.dayLabel,
@@ -358,6 +362,7 @@ export async function importConvention(input: ImportInput): Promise<ImportResult
           area: s.area,
           contested: s.contested,
           elected: s.elected,
+          elected_place: s.electedPlace,
           result_percent: s.resultPercent === null ? null : String(s.resultPercent),
           delivered_by: s.deliveredBy,
           topic: s.topic,
@@ -368,6 +373,8 @@ export async function importConvention(input: ImportInput): Promise<ImportResult
           analysis: s.analysis,
           reel_media_id: reelId,
           poster_media_id: posterId,
+          poster_small_media_id: posterSmallId,
+          preview_media_id: previewId,
         };
         const old = existingSpeeches.get(s.key);
         if (!old) {
@@ -397,6 +404,7 @@ export async function importConvention(input: ImportInput): Promise<ImportResult
             area: old.area,
             contested: old.contested,
             elected: old.elected,
+            elected_place: old.elected_place,
             result_percent: num(old.result_percent),
             delivered_by: old.delivered_by,
             topic: old.topic,
@@ -407,6 +415,8 @@ export async function importConvention(input: ImportInput): Promise<ImportResult
             analysis: old.analysis,
             reel_media_id: old.reel_media_id,
             poster_media_id: old.poster_media_id,
+            poster_small_media_id: old.poster_small_media_id,
+            preview_media_id: old.preview_media_id,
           });
         if (same) {
           counts.unchanged++;
@@ -414,8 +424,7 @@ export async function importConvention(input: ImportInput): Promise<ImportResult
         }
         await tx.update(conventionSpeeches).set(values).where(eq(conventionSpeeches.id, old.id));
         counts.updated++;
-        candidates.add(old.reel_media_id);
-        candidates.add(old.poster_media_id);
+        for (const id of speechMediaIds(old)) candidates.add(id);
       }
     });
   }
@@ -428,25 +437,7 @@ export async function importConvention(input: ImportInput): Promise<ImportResult
   if (candidates.size > 0) {
     try {
       const ids = [...candidates];
-      const used = new Set<string>();
-      const usedRows = await db
-        .select({ r: conventionSpeeches.reel_media_id, p: conventionSpeeches.poster_media_id })
-        .from(conventionSpeeches)
-        .where(
-          or(
-            inArray(conventionSpeeches.reel_media_id, ids),
-            inArray(conventionSpeeches.poster_media_id, ids)
-          )
-        );
-      for (const r of usedRows) {
-        used.add(r.r);
-        used.add(r.p);
-      }
-      const usedReports = await db
-        .select({ id: conventions.report_media_id })
-        .from(conventions)
-        .where(inArray(conventions.report_media_id, ids));
-      for (const r of usedReports) if (r.id) used.add(r.id);
+      const used = await usedMediaIds(db, ids);
 
       const orphanIds = ids.filter((id) => !used.has(id));
       if (orphanIds.length > 0) {

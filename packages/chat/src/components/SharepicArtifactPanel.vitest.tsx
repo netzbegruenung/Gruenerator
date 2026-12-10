@@ -1,7 +1,9 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useChatConfigStore } from '../stores/chatConfigStore';
+import { useAgentStore } from '../stores/chatStore';
+import { useSharepicAltStore } from '../stores/sharepicAltStore';
 import { useSharepicLiveStore } from '../stores/sharepicLiveStore';
 import { useSocialPostLiveStore } from '../stores/socialPostLiveStore';
 
@@ -26,8 +28,20 @@ const deckState = {
   selectSlide: vi.fn(),
   requestThumbnails: vi.fn(),
   labelled: true,
+  slideCount: 3,
   canvasId: 'c2' as string | null,
+  selectedIndex: 0,
 };
+
+const generateSlideAltTexts = vi.hoisted(() => vi.fn());
+const saveSharepicAltText = vi.hoisted(() => vi.fn());
+vi.mock('@gruenerator/shared/api', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  getContractsClient: () => ({
+    texte: { generateSlideAltTexts },
+    threads: { saveSharepicAltText },
+  }),
+}));
 
 vi.mock('../hooks/useSharepicArtifact', () => ({
   useSharepicArtifact: () => ({
@@ -51,8 +65,9 @@ vi.mock('../hooks/useSliderDeckArtifact', () => ({
     renderError: null,
     isExporting: false,
     canvasId: deckState.canvasId,
-    slideCount: 3,
-    selectedIndex: 0,
+    slideCount: deckState.slideCount,
+    renderSlide: async () => 'data:image/png;base64,AA',
+    selectedIndex: deckState.selectedIndex,
     selectSlide: deckState.selectSlide,
     slideThumbnail: () => null,
     requestThumbnails: deckState.requestThumbnails,
@@ -83,14 +98,118 @@ beforeEach(() => {
     showStepper: false,
   });
   deckState.canvasId = 'c2';
+  deckState.slideCount = 3;
+  deckState.selectedIndex = 0;
 });
 afterEach(() => {
+  useSharepicAltStore.setState({ byVariant: {} });
+  useAgentStore.setState({ currentThreadId: null });
   useChatConfigStore.setState({ openArtifactShare: undefined });
   useSharepicLiveStore.getState().setActiveVariant(null);
   useSocialPostLiveStore.getState().setActivePost(null);
 });
 
 describe('SharepicArtifactPanel', () => {
+  it('uses the alt text only once the person confirmed the suggestion', async () => {
+    generateSlideAltTexts.mockResolvedValue({
+      status: 200,
+      body: { altTexts: ['Sharepic mit dem Zitat „Mehr Bus“.'] },
+    });
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, altText: 'Mehr Bus' });
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getByRole('img', { name: 'Zitat-Sharepic' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Alt-Text vorschlagen' }));
+    await screen.findByRole('textbox', { name: 'Alt-Text' });
+    expect(generateSlideAltTexts).toHaveBeenCalledWith({
+      body: { slides: [{ imageBase64: 'data:image/png;base64,AA', texts: ['Mehr Bus'] }] },
+    });
+    // Suggested, not yet confirmed: the image keeps its plain name.
+    expect(screen.getByRole('img', { name: 'Zitat-Sharepic' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    expect(
+      screen.getByRole('img', { name: 'Sharepic mit dem Zitat „Mehr Bus“.' })
+    ).toBeInTheDocument();
+  });
+
+  // #6269: carousels get the same confirm flow, one alt text per slide.
+  it('confirms an alt text per carousel slide', async () => {
+    generateSlideAltTexts.mockResolvedValue({ status: 200, body: { altTexts: ['Folie eins'] } });
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, pages: [{}, {}, {}] });
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getByRole('img', { name: 'Karussell' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Alt-Text vorschlagen' }));
+    await screen.findByRole('textbox', { name: 'Alt-Text' });
+    expect(generateSlideAltTexts).toHaveBeenCalledWith({
+      body: { slides: [{ imageBase64: 'data:image/png;base64,AA', texts: [] }] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    expect(screen.getByRole('img', { name: 'Folie eins' })).toBeInTheDocument();
+
+    // The next slide is another image: the confirmed text stays on slide one.
+    deckState.selectedIndex = 1;
+    act(() => useSharepicLiveStore.getState().setActiveVariant({ ...base, pages: [{}, {}, {}] }));
+    expect(screen.getByRole('img', { name: 'Karussell' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Alt-Text vorschlagen' })).toBeInTheDocument();
+  });
+
+  // #6269: a confirmed alt text is saved on the thread and shown again after a reload.
+  it('saves a confirmed alt text on the thread', async () => {
+    saveSharepicAltText.mockResolvedValue({ status: 200, body: { success: true } });
+    generateSlideAltTexts.mockResolvedValue({ status: 200, body: { altTexts: ['Ein Zitat'] } });
+    useAgentStore.setState({ currentThreadId: 't1' });
+    useSharepicLiveStore.getState().setActiveVariant(base);
+    render(<SharepicArtifactPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Alt-Text vorschlagen' }));
+    await screen.findByRole('textbox', { name: 'Alt-Text' });
+    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    expect(saveSharepicAltText).toHaveBeenCalledWith({
+      params: { threadId: 't1', variantId: 'v1' },
+      body: { version: 1, slide: 0, text: 'Ein Zitat' },
+    });
+  });
+
+  it('shows the alt text saved on the variant after a reload', () => {
+    useSharepicLiveStore
+      .getState()
+      .setActiveVariant({ ...base, confirmedAlts: { '1:0': 'Gespeichert' } });
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getByRole('img', { name: 'Gespeichert' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Alt-Text' })).toHaveTextContent('Gespeichert');
+    expect(screen.queryByRole('button', { name: 'Alt-Text vorschlagen' })).toBeNull();
+  });
+
+  it('shows the alt text saved for one carousel slide only on that slide', () => {
+    deckState.selectedIndex = 1;
+    useSharepicLiveStore
+      .getState()
+      .setActiveVariant({ ...base, pages: [{}, {}, {}], confirmedAlts: { '1:1': 'Folie zwei' } });
+    render(<SharepicArtifactPanel />);
+    expect(screen.getByRole('img', { name: 'Folie zwei' })).toBeInTheDocument();
+  });
+
+  it('keeps an alt text confirmed on an older version off the head image', async () => {
+    generateSlideAltTexts.mockResolvedValue({ status: 200, body: { altTexts: ['Version zwei'] } });
+    Object.assign(sharepicState, { headVersion: 3, viewVersion: 2, showStepper: true });
+    useSharepicLiveStore.getState().setActiveVariant(base);
+    render(<SharepicArtifactPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Alt-Text vorschlagen' }));
+    await screen.findByRole('textbox', { name: 'Alt-Text' });
+    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    expect(screen.getByRole('img', { name: 'Version zwei' })).toBeInTheDocument();
+
+    // Back to the head: its image is a different one, the text must not follow.
+    Object.assign(sharepicState, { viewVersion: null });
+    // Re-render through the store, as a live update would.
+    act(() => useSharepicLiveStore.getState().setActiveVariant({ ...base }));
+    expect(screen.getByRole('img', { name: 'Zitat-Sharepic' })).toBeInTheDocument();
+  });
+
   it('shows the shared header with download and studio actions, no mode pill or dialog', () => {
     useSharepicLiveStore.getState().setActiveVariant(base);
     render(<SharepicArtifactPanel />);
@@ -105,6 +224,127 @@ describe('SharepicArtifactPanel', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
+  it('offers quick text and background edits for a canvas-backed single sharepic', () => {
+    useChatConfigStore.setState({ applySharepicOps: vi.fn() });
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, canvasType: 'dreizeilen' });
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getByRole('button', { name: /Hintergrund tauschen/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Text bearbeiten/ }));
+    expect(screen.getByRole('button', { name: 'Übernehmen' })).toBeInTheDocument();
+    useChatConfigStore.setState({ applySharepicOps: undefined });
+  });
+
+  it('disables the quick edits while an older version is viewed', () => {
+    useChatConfigStore.setState({ applySharepicOps: vi.fn() });
+    Object.assign(sharepicState, { headVersion: 3, viewVersion: 2, showStepper: true });
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, canvasType: 'dreizeilen' });
+    render(<SharepicArtifactPanel />);
+
+    expect(screen.getByRole('button', { name: /Text bearbeiten/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Hintergrund tauschen/ })).toBeDisabled();
+    useChatConfigStore.setState({ applySharepicOps: undefined });
+  });
+
+  it('carries no quick-edit draft over to another variant', () => {
+    useChatConfigStore.setState({ applySharepicOps: vi.fn() });
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, canvasType: 'dreizeilen' });
+    render(<SharepicArtifactPanel />);
+    fireEvent.click(screen.getByRole('button', { name: /Text bearbeiten/ }));
+    fireEvent.change(screen.getAllByRole('textbox')[0]!, { target: { value: 'Entwurf' } });
+    act(() => {
+      useSharepicLiveStore
+        .getState()
+        .setActiveVariant({ ...base, variantId: 'other', canvasType: 'dreizeilen' });
+    });
+    // No draft of the old variant survives on the new one.
+    expect(screen.queryByDisplayValue('Entwurf')).toBeNull();
+    useChatConfigStore.setState({ applySharepicOps: undefined });
+  });
+
+  it('mints a variant without a canvas before opening the quick edit', async () => {
+    sharepicState.canvasId = null;
+    const mintSharepicCanvas = vi.fn().mockResolvedValue('c9');
+    useChatConfigStore.setState({ applySharepicOps: vi.fn(), mintSharepicCanvas });
+    useAgentStore.setState({ currentThreadId: 't1' });
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, canvasType: 'dreizeilen' });
+    render(<SharepicArtifactPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Text bearbeiten/ }));
+    expect(await screen.findByRole('button', { name: 'Übernehmen' })).toBeInTheDocument();
+    expect(mintSharepicCanvas).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'v1', canvasType: 'dreizeilen' }),
+      't1'
+    );
+    expect(useSharepicLiveStore.getState().entries.v1?.canvasId).toBe('c9');
+    useChatConfigStore.setState({ applySharepicOps: undefined, mintSharepicCanvas: undefined });
+  });
+
+  describe('chat creator sharepic (freeform)', () => {
+    const creator = {
+      ...base,
+      canvasType: 'freeform' as never,
+      initialProps: {
+        attributions: [null],
+        creatorSpec: {
+          locale: 'de-DE',
+          slides: [
+            {
+              background: { kind: 'farbe', color: 'tanne' },
+              position: 'mitte',
+              align: 'links',
+              logo: false,
+              items: [{ type: 'headline', lines: ['Mehr Busse'] }],
+            },
+          ],
+        },
+      },
+    };
+    afterEach(() => {
+      useChatConfigStore.setState({ quickEditCreatorSharepic: undefined });
+      useAgentStore.setState({ currentThreadId: null });
+    });
+
+    it('offers text and background edits and sends the spec patch to the host', async () => {
+      const quickEditCreatorSharepic = vi.fn().mockResolvedValue({ ok: false, error: 'Nein.' });
+      useChatConfigStore.setState({ quickEditCreatorSharepic });
+      useAgentStore.setState({ currentThreadId: 't1' });
+      useSharepicLiveStore.getState().setActiveVariant(creator);
+      render(<SharepicArtifactPanel />);
+
+      expect(screen.getByRole('button', { name: /Hintergrund tauschen/ })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Text bearbeiten/ }));
+      fireEvent.change(screen.getByLabelText('Überschrift'), { target: { value: 'Mehr Bahnen' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+      await vi.waitFor(() =>
+        expect(quickEditCreatorSharepic).toHaveBeenCalledWith('t1', 'v1', {
+          texts: [{ item: 0, text: 'Mehr Bahnen' }],
+        })
+      );
+    });
+
+    it('hides the quick edits without the host hook or without a thread', () => {
+      useAgentStore.setState({ currentThreadId: 't1' });
+      useSharepicLiveStore.getState().setActiveVariant(creator);
+      render(<SharepicArtifactPanel />);
+      expect(screen.queryByRole('button', { name: /Text bearbeiten/ })).toBeNull();
+    });
+
+    it('does not treat a variant without a creator spec as a creator sharepic', () => {
+      useChatConfigStore.setState({ quickEditCreatorSharepic: vi.fn() });
+      useAgentStore.setState({ currentThreadId: 't1' });
+      useSharepicLiveStore.getState().setActiveVariant({ ...creator, initialProps: {} });
+      render(<SharepicArtifactPanel />);
+      expect(screen.queryByRole('button', { name: /Text bearbeiten/ })).toBeNull();
+    });
+  });
+
+  it('hides the quick edits without the host hook', () => {
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, canvasType: 'dreizeilen' });
+    render(<SharepicArtifactPanel />);
+    expect(screen.queryByRole('button', { name: /Text bearbeiten/ })).toBeNull();
+  });
+
   it('shows the slide count for a carousel and offers the ZIP download', () => {
     useSharepicLiveStore.getState().setActiveVariant({
       ...base,
@@ -115,6 +355,25 @@ describe('SharepicArtifactPanel', () => {
     expect(screen.getByText('3 Folien')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Alle als ZIP' }));
     expect(deck.downloadZip).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers „Abspielen“ only for a carousel with at least two slides', () => {
+    useSharepicLiveStore.getState().setActiveVariant(base);
+    const single = render(<SharepicArtifactPanel />);
+    expect(screen.queryByRole('button', { name: 'Abspielen' })).toBeNull();
+    single.unmount();
+
+    deckState.slideCount = 1;
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, pages: [{}] });
+    const one = render(<SharepicArtifactPanel />);
+    expect(screen.queryByRole('button', { name: 'Abspielen' })).toBeNull();
+    one.unmount();
+
+    deckState.slideCount = 3;
+    useSharepicLiveStore.getState().setActiveVariant({ ...base, pages: [{}, {}, {}] });
+    render(<SharepicArtifactPanel />);
+    fireEvent.click(screen.getByRole('button', { name: 'Abspielen' }));
+    expect(screen.getByRole('dialog', { name: 'Präsentation' })).toBeInTheDocument();
   });
 
   it('shows the version chip and restore only while a past version is viewed', () => {

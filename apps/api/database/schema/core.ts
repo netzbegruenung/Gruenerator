@@ -24,6 +24,8 @@ export const profiles = pgTable(
     profile_image: integer('profile_image').notNull().default(1),
     avatar_robot_id: integer('avatar_robot_id').notNull().default(1),
     keycloak_id: text('keycloak_id'),
+    // Sherpa-ID aus dem Grünen Netz (Claim `uidnumber`), siehe config/sherpaIdSync.ts.
+    sherpa_id: text('sherpa_id'),
     username: text('username'),
     last_login: timestamp('last_login', { withTimezone: true }),
     email: text('email'),
@@ -77,6 +79,8 @@ export const profiles = pgTable(
     memory_enabled: boolean('memory_enabled').notNull().default(true),
     proactive_briefing_enabled: boolean('proactive_briefing_enabled').notNull().default(false),
     scheduled_tasks_enabled: boolean('scheduled_tasks_enabled').notNull().default(false),
+    /** „Von selbst merken": the automatic memory review (services/memory/memoryReview.ts). */
+    memory_auto_enabled: boolean('memory_auto_enabled').notNull().default(false),
     /** „Panda" lane unlock; null = instance default. See services/user/pandaEntitlement.ts. */
     panda_enabled: boolean('panda_enabled'),
     sites_unlocked: boolean('sites_unlocked'),

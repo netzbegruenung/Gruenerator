@@ -135,7 +135,7 @@ export const ResearchArtifactCard = memo(function ResearchArtifactCard({
     return (
       <div className="border-section-border my-2 rounded-xl border bg-surface p-4">
         <div className="flex items-center gap-2 text-sm">
-          <BookOpen className="text-secondary-700 h-4 w-4" />
+          <BookOpen className="text-secondary-700 dark:text-secondary-400 h-4 w-4" />
           <span className="font-medium">Deep Research</span>
         </div>
         <p className="text-foreground-muted mt-2 text-xs">Keine Recherche-Ergebnisse</p>

@@ -3,75 +3,19 @@ import Link from '@docusaurus/Link';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import Layout from '@theme/Layout';
 import SearchBar from '@theme/SearchBar';
-import {
-  SECTIONS,
-  QUICK_TASKS,
-  EXTRA_LINKS,
-  type DocSection,
-  type QuickTask,
-} from '@site/src/nav/sections';
+import { SECTIONS, QUICK_TASKS, EXTRA_LINKS, SEARCH_SHORTCUTS } from '@site/src/nav/sections';
 import styles from './index.module.css';
 
-function TaskCard({ task }: { task: QuickTask }): ReactNode {
-  return (
-    <Link to={task.to} className={styles.taskCard}>
-      <div className={styles.taskText}>
-        <span className={styles.taskLabel}>{task.label}</span>
-        <span className={styles.taskDescription}>{task.description}</span>
-      </div>
-      <svg
-        className={styles.taskArrow}
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-        aria-hidden="true"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M14 5l7 7m0 0l-7 7m7-7H3"
-        />
-      </svg>
-    </Link>
-  );
-}
-
-function SectionCard({ section }: { section: DocSection }): ReactNode {
-  return (
-    <div className={styles.categoryCard}>
-      <Link to={section.intro} className={styles.categoryCardLink}>
-        <div className={styles.categoryHeader}>
-          <span className={styles.categoryIcon}>{section.icon}</span>
-          <h3 className={styles.categoryTitle}>{section.label}</h3>
-        </div>
-        <p className={styles.categoryDescription}>{section.description}</p>
-      </Link>
-
-      <div className={styles.topPages}>
-        {section.topPages.map((page) => (
-          <Link key={page.to} to={page.to} className={styles.topPageLink}>
-            <svg
-              className={styles.linkIcon}
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-              />
-            </svg>
-            {page.label}
-          </Link>
-        ))}
-      </div>
-    </div>
-  );
-}
+/**
+ * Start page (12/2026), help-centre pattern: search first, then the common
+ * tasks, then every section with its top pages. The search here is the same
+ * plugin component as in the navbar, enlarged; the sharepics are decoration.
+ */
+const PICS = [
+  '/img/features/sharepic-goodnews.webp',
+  '/img/features/sharepic-infografik-zahl.webp',
+  '/img/features/sharepic-aufruf.webp',
+];
 
 export default function Home(): ReactNode {
   const { siteConfig } = useDocusaurusContext();
@@ -81,67 +25,100 @@ export default function Home(): ReactNode {
       title={`${siteConfig.title}`}
       description="Dokumentation für den Grünerator - die grüne KI für Bündnis 90/Die Grünen"
     >
-      <header className={styles.hero}>
-        <div className="container">
-          <div className={styles.heroContent}>
-            <h1 className={styles.heroTitle}>
-              <span className={styles.titleGreen}>Grünerator</span> Dokumentation
-            </h1>
-            <p className={styles.heroSubtitle}>Alles, was du über die grüne KI wissen musst</p>
-            <div className={styles.heroSearch}>
-              <SearchBar />
+      <header className={styles.band}>
+        <div className={`${styles.wrap} ${styles.stage}`}>
+          <div>
+            <h1 className={styles.title}>So geht Grünerator.</h1>
+            <p className={styles.lead}>
+              Anleitungen für alles, was du mit der grünen KI machst: Texte, Sharepics,
+              Präsentationen, Notebooks und eure Landesverbands-Rezepte.
+            </p>
+            <div className={styles.searchArea}>
+              <div className={styles.search}>
+                <SearchBar />
+              </div>
+              <nav aria-label="Häufig gesucht" className={styles.chips}>
+                {SEARCH_SHORTCUTS.map((c) => (
+                  <Link key={c.to} to={c.to} className={styles.chip}>
+                    {c.label}
+                  </Link>
+                ))}
+              </nav>
+              <div>
+                <Link to="https://gruenerator.eu/chat" className={styles.ask}>
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="18"
+                    height="18"
+                    aria-hidden="true"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" />
+                    <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />
+                  </svg>
+                  Den Grünerator fragen
+                </Link>
+              </div>
             </div>
-            <Link
-              className={styles.heroLink}
-              href="https://gruenerator.eu"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Zum Grünerator →
-            </Link>
+          </div>
+          <div className={styles.stack} aria-hidden="true">
+            {PICS.map((src, i) => (
+              <img key={src} src={src} alt="" className={styles[`pic${i}`]} />
+            ))}
           </div>
         </div>
       </header>
 
       <main className={styles.main}>
-        <section className={styles.tasksSection}>
-          <div className="container">
-            <div className={styles.categoriesIntro}>
-              <h2 className={styles.sectionTitle}>Direkt loslegen</h2>
-              <p className={styles.sectionSubtitle}>
-                Die häufigsten Aufgaben — Schritt für Schritt erklärt
-              </p>
-            </div>
-            <div className={styles.tasksGrid}>
-              {QUICK_TASKS.map((task) => (
-                <TaskCard key={task.to} task={task} />
-              ))}
-            </div>
-          </div>
+        <section className={styles.block} aria-labelledby="aufgaben">
+          <h2 id="aufgaben" className={styles.h2}>
+            Was willst du heute machen?
+          </h2>
+          <ul className={styles.tasks}>
+            {QUICK_TASKS.map((t) => (
+              <li key={t.to}>
+                <Link to={t.to} className={styles.task}>
+                  <span className={styles.taskLabel}>{t.label}</span>
+                  <span className={styles.taskDesc}>{t.description}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </section>
 
-        <section className={styles.categoriesSection}>
-          <div className="container">
-            <div className={styles.categoriesIntro}>
-              <h2 className={styles.sectionTitle}>Alle Bereiche</h2>
-              <p className={styles.sectionSubtitle}>
-                Die Dokumentation folgt dem Aufbau des Grünerators
-              </p>
-            </div>
-            <div className={styles.categoriesGrid}>
-              {SECTIONS.map((s) => (
-                <SectionCard key={s.id} section={s} />
-              ))}
-            </div>
-            <div className={styles.extraRow}>
-              <span className={styles.extraLabel}>Außerdem:</span>
-              {Object.values(EXTRA_LINKS).map((link) => (
-                <Link key={link.to} to={link.to} className={styles.extraLink}>
-                  {link.label}
-                </Link>
-              ))}
-            </div>
+        <section className={styles.block} aria-labelledby="doku">
+          <h2 id="doku" className={styles.h2}>
+            Die ganze Doku
+          </h2>
+          <div className={styles.directory}>
+            {SECTIONS.map((s) => (
+              <section key={s.id} aria-labelledby={`dir-${s.id}`}>
+                <h3 id={`dir-${s.id}`} className={styles.dirTitle}>
+                  <Link to={s.intro}>{s.label}</Link>
+                </h3>
+                <ul className={styles.dirLinks}>
+                  {(s.topPages ?? []).map((l) => (
+                    <li key={l.to}>
+                      <Link to={l.to}>{l.label}</Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
           </div>
+          <p className={styles.extra}>
+            Außerdem{' '}
+            {Object.values(EXTRA_LINKS).map((l, i, all) => (
+              <span key={l.to}>
+                <Link to={l.to}>{l.label}</Link>
+                {i < all.length - 2 ? ', ' : i === all.length - 2 ? ' und ' : '.'}
+              </span>
+            ))}
+          </p>
         </section>
       </main>
     </Layout>

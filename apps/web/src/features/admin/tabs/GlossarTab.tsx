@@ -1,5 +1,13 @@
 import { type GlossaryDictionary, type GlossaryEntry } from '@gruenerator/contracts';
-import { Alert, AlertDescription, Button, Input, Label, Skeleton } from '@gruenerator/ui';
+import {
+  Alert,
+  AlertDescription,
+  Button,
+  Input,
+  Label,
+  Skeleton,
+  useAnnouncement,
+} from '@gruenerator/ui';
 import { useId, useMemo, useState } from 'react';
 import { PiPlus, PiTrash } from 'react-icons/pi';
 
@@ -23,7 +31,7 @@ import {
  */
 const NEW_PAIR = '__new__';
 const selectCls =
-  'h-11 w-full rounded-sm border-0 bg-input-bg px-sm text-sm text-input-text outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50';
+  'h-11 w-full rounded-sm border-0 bg-input-bg px-sm text-sm text-input-text outline-none focus-visible:ring-[3px] focus-visible:ring-ring';
 
 function rootLang(code: string): string {
   return code.split('-')[0]!.toLowerCase();
@@ -168,6 +176,7 @@ function GlossaryEditor({ name, exists, dictionaries, roots }: GlossaryEditorPro
   };
 
   const error = save.error?.message ?? remove.error?.message ?? null;
+  useAnnouncement(error || (dirty && validation) || '', 'assertive');
 
   return (
     <div className="flex flex-col gap-md">
@@ -302,7 +311,7 @@ function GlossaryEditor({ name, exists, dictionaries, roots }: GlossaryEditorPro
       </AdminPanel>
 
       {error || (dirty && validation) ? (
-        <Alert variant="destructive" role="alert">
+        <Alert variant="destructive" role="none">
           <AlertDescription>{error ?? validation}</AlertDescription>
         </Alert>
       ) : null}

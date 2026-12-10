@@ -112,6 +112,26 @@ describe('validatePersonalLines', () => {
     expect(validatePersonalLines({ ...good, ideas: ['nur eins'] }, ctx).ok).toBe(false);
   });
 
+  it('takes the ideas from the suggestions when the model only filled those', () => {
+    // Live 30.11.2026: ideasLead and two suggestions, no ideas — a full retry for one key.
+    const result = validatePersonalLines(
+      {
+        intro: good.intro,
+        recap: good.recap,
+        suggestions: ['Sharepic zum Kita-Antrag bauen', 'Aktionsideen sammeln'],
+      },
+      ctx
+    );
+    expect(result.ok && result.value.ideas).toEqual([
+      'Sharepic zum Kita-Antrag bauen',
+      'Aktionsideen sammeln',
+    ]);
+    expect(result.ok && result.value.suggestions).toEqual([
+      'Sharepic zum Kita-Antrag bauen',
+      'Aktionsideen sammeln',
+    ]);
+  });
+
   it('drops recap and ideas when too little own work exists', () => {
     const result = validatePersonalLines(good, { ...ctx, allowIdea: false });
     expect(result.ok && result.value).toMatchObject({ recap: null, ideas: [], suggestions: [] });

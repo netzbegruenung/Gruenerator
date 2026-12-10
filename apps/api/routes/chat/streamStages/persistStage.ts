@@ -18,6 +18,7 @@ import { persistAssistantResponse } from '../services/postResponseService.js';
 import { sendChatWarning, type SSEWriter } from '../services/sseHelpers.js';
 import { discardPendingAssistantIfEmpty } from '../services/threadPersistenceService.js';
 
+import { applyMemoryReviewAfterPersist, type MemoryReviewRun } from './memoryReviewStage.js';
 import { type CleanupPending, type StreamBody, type StreamHandlerResult } from './types.js';
 
 import type { ChatGraphState, CreatedDocument } from '../../../agents/langgraph/ChatGraph/types.js';
@@ -62,6 +63,10 @@ export interface PersistStageParams {
   rawBoardIds: StreamBody['boardIds'];
   /** Nur in einer Fortsetzung gesetzt — siehe `PersistParams.resolvedPause`. */
   resolvedPause?: PersistParams['resolvedPause'];
+  /** „Von selbst merken", started by the stream handler; null/absent = off
+   *  (and always absent in a resume). Applied only here, after a saved
+   *  answer — memoryReviewStage.ts. */
+  memoryReviewRun?: MemoryReviewRun | null;
 }
 
 export async function runPersistStage({
@@ -91,6 +96,7 @@ export async function runPersistStage({
   rawDocMentionIds,
   rawBoardIds,
   resolvedPause,
+  memoryReviewRun,
 }: PersistStageParams): Promise<StreamHandlerResult> {
   // === Stage 4: Persist & complete ===
   // Stop the placeholder writer BEFORE persist: its final throttle write
@@ -209,5 +215,12 @@ export async function runPersistStage({
   // still an empty streaming row (e.g. persist bailed on its own guard),
   // drop it so it can't read as an interrupted turn.
   if (pendingId) await discardPendingAssistantIfEmpty(pendingId).catch(() => {});
+  // === „Von selbst merken" ===
+  // Writes only now that the answer is saved (not discarded), after the
+  // stream ended and never awaited — it cannot delay `done`. Nothing of it
+  // reaches the client.
+  if (memoryReviewRun && !persistOutcome.discarded && persistOutcome.messageId) {
+    void applyMemoryReviewAfterPersist(memoryReviewRun);
+  }
   return { status: 200 as const, body: undefined };
 }

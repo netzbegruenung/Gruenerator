@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import {
   type Flux3Bbox,
   type Flux3Layout,
+  sharepicSizeLabel,
   type SharepicFormat,
   type SharepicOwnPhoto,
   type SharepicTextSide,
@@ -134,7 +135,7 @@ export function createScenePainter(userId: string): ScenePainter {
         SCENE_MODEL.resolution
       );
       const prompt = serializeLayout(sceneLayout(motiv, textSeite));
-      const options = { aspect_ratio: format === 'post-portrait-tall' ? '3:4' : '4:5' } as const;
+      const options = { aspect_ratio: sharepicSizeLabel(format) };
       const { stored } = reference
         ? await flux.generateFromImages(prompt, [reference], { ...options, euOnly: true })
         : await flux.generateFromPrompt(prompt, options);

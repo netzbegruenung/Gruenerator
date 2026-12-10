@@ -1,5 +1,5 @@
 import { SKILL_CATEGORY_LABELS } from '@gruenerator/shared/agents';
-import { Badge, Input, Skeleton, Switch } from '@gruenerator/ui';
+import { Badge, Input, Skeleton, Switch, useAnnouncement } from '@gruenerator/ui';
 import { memo, useCallback, useId, useMemo, useState } from 'react';
 
 import { AdminEmptyState, AdminPanel } from '../components/adminUi';
@@ -43,6 +43,11 @@ export default function SkillsTab() {
     [setHidden]
   );
 
+  const countMessage = skills?.length
+    ? `${skills.length - skills.filter((s) => s.hidden).length} sichtbar · ${skills.filter((s) => s.hidden).length} ausgeblendet`
+    : '';
+  useAnnouncement(countMessage, 'polite');
+
   if (isLoading) {
     return (
       <div className="flex flex-col gap-md">
@@ -72,7 +77,7 @@ export default function SkillsTab() {
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        <p className="m-0 text-sm text-grey-600 dark:text-grey-400" aria-live="polite">
+        <p className="m-0 text-sm text-grey-600 dark:text-grey-400">
           {total - hiddenCount} sichtbar · {hiddenCount} ausgeblendet
         </p>
       </div>

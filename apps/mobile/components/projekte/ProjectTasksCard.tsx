@@ -12,7 +12,7 @@ import { useProjekteTone } from './projekteTone';
 const SHOWN = 3;
 
 /**
- * „Geplant“ wie im Web (`ProjectTasksCard`): die wiederkehrenden Aufgaben der
+ * „Wiederkehrend“ wie im Web (`ProjectTasksCard`): die wiederkehrenden Aufgaben der
  * Person in diesem Projekt — die Aufgabe gehört der Person, nicht dem Projekt,
  * andere Mitglieder sehen ihre eigenen. „+ Aufgabe“ öffnet den Editor mit
  * vorgewähltem Projekt. Experimentell und standardmäßig aus
@@ -34,7 +34,7 @@ export function ProjectTasksCard({ groupId, archived }: { groupId: string; archi
     <View style={[styles.card, { backgroundColor: theme.card }]}>
       <View style={styles.head}>
         <Text style={[styles.title, { color: theme.text }]} accessibilityRole="header">
-          Geplant
+          Wiederkehrend
         </Text>
         {archived ? null : (
           <Pressable

@@ -1,4 +1,5 @@
 ---
+sidebar_label: 'Eigenes Notebook erstellen'
 laender: [de, at]
 sidebar_position: 1
 sidebar_custom_props:
@@ -20,7 +21,7 @@ In etwa zehn Minuten legst du ein eigenes Notebook an, das eure Dokumente bünde
 
    ![Der erste Schritt des Notebook-Editors mit den vier Quell-Kacheln: Dateien hochladen, Aus der Wolke verbinden, Aus Docs importieren, Von einer Website](/img/guides/notebook-quellen-schritt.webp)
 
-   Angenommen werden **PDF, DOCX, PPTX, TXT, MD**, Tabellen (**CSV, XLSX, XLS, ODS**) und Bilder (**PNG, JPG, AVIF**), bis 50 MB pro Datei. Ältere Formate wie `.doc` oder `.odt` speicherst du vorher einmal als PDF. Neben dem Upload gibt es drei weitere Quellarten — Wolke, Docs und WordPress-Websites —, die auf der Seite [Notebooks](../../features/notebooks.md) beschrieben sind.
+   Angenommen werden **PDF, DOCX, PPTX, TXT, MD**, Tabellen (**CSV, XLSX, XLS, ODS**) und Bilder (**PNG, JPG, AVIF**), bis 50 MB pro Datei. Ältere Formate wie `.doc` oder `.odt` speicherst du vorher einmal als PDF. Neben dem Upload gibt es drei weitere Quellarten — Wolke, Docs und WordPress-Websites —, die auf der Seite [Notebooks](../../features/wissen-projekte/notebooks.md) beschrieben sind.
 
 3. **Name, Beschreibung, Labels.** Den Namen schlägt der Editor aus deiner ersten Datei vor; du kannst ihn überschreiben. Die Beschreibung ist optional, hilft aber später beim Wiederfinden — genau wie die bis zu zehn frei wählbaren Labels.
 
@@ -31,11 +32,11 @@ Das Hochladen ist sofort durch; damit der Inhalt durchsuchbar wird, läuft die *
 :::
 
 :::note[Privat ist die Voreinstellung]
-Beim Erstellen gehört das Notebook nur dir. Ob und für wen es sichtbar wird, entscheidest du danach im **„Teilen"**-Menü — beschrieben unter [Notebooks](../../features/notebooks.md#teilen-und-veröffentlichen).
+Beim Erstellen gehört das Notebook nur dir. Ob und für wen es sichtbar wird, entscheidest du danach im **„Teilen"**-Menü — beschrieben unter [Notebooks](../../features/wissen-projekte/notebooks.md#teilen-und-veröffentlichen).
 :::
 
 ## Weiterlesen
 
-- [Notebooks](../../features/notebooks.md) — Quellarten, Teilen, Verwaltung, häufige Fragen
+- [Notebooks](../../features/wissen-projekte/notebooks.md) — Quellarten, Teilen, Verwaltung, häufige Fragen
 - [Wie binde ich die Grüne Wolke ein?](../verbinden/gruene-wolke-einbinden.md) — Voraussetzung, um Wolke-Ordner anzuhängen
-- [Landesverband-Rezepte](../../features/landesverbaende.md) — Österreich: vorgefertigte Wissensdatenbank der Grünen Österreich
+- [Landesverband-Rezepte](../../features/einrichten/landesverbaende.md) — Österreich: vorgefertigte Wissensdatenbank der Grünen Österreich

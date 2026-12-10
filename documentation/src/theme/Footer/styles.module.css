@@ -11,11 +11,7 @@
 
 .themeLabel {
   font-size: 0.8125rem;
-  color: #9ca3af;
-}
-
-[data-theme='dark'] .themeLabel {
-  color: #6b7280;
+  color: var(--text-faint);
 }
 
 .themeGroup {
@@ -62,6 +58,7 @@
 }
 
 [data-theme='dark'] .themeButton[aria-pressed='true'] {
-  background: var(--primary-500);
+  /* primary-500 holds white text at only 3.9:1. */
+  background: var(--primary-600);
   color: #ffffff;
 }

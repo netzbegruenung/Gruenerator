@@ -96,6 +96,9 @@ function harness(overrides: Partial<VideoAiWorkerDeps> = {}, cancelled = false):
     decideDesign: vi.fn(async () => {
       throw new Error('not set');
     }),
+    findHighlights: vi.fn(async () => {
+      throw new Error('not set');
+    }),
     notify: vi.fn(async () => undefined),
     releaseTrees: vi.fn(async () => undefined),
     ...overrides,
@@ -280,5 +283,127 @@ describe('claim', () => {
     const { deps, queries } = recording();
     await handleFailure({ ...ROW, attempts: 1 }, new Error('provider down'), deps);
     expect(queries.at(-1)?.params).toEqual([ROW.id, String(STALE_CLAIM_MS - RETRY_DELAY_MS)]);
+  });
+});
+
+describe('highlights mode', () => {
+  const HL_ROW: ClaimedProject = {
+    ...ROW,
+    brief: { ...ROW.brief, mode: 'highlights' },
+    inputs: [{ id: 'c1', mediaId: 'm-1', role: 'footage', title: 'Rede' }],
+  };
+
+  function highlightsHarness(overrides: Partial<VideoAiWorkerDeps> = {}) {
+    let stored: { highlights: { source: string }[]; sql: string } | null = null;
+    const h = harness(overrides);
+    const query = h.deps.db.query;
+    h.deps.db.query = async <T>(text: string, params: unknown[] = []): Promise<T[]> => {
+      if (text.includes("SET status = 'ready'") && text.includes('highlights')) {
+        stored = { highlights: JSON.parse(params[1] as string), sql: text };
+      }
+      return query<T>(text, params);
+    };
+    return { ...h, stored: () => stored };
+  }
+
+  it('ends ready with checked proposals and never runs stage A or B', async () => {
+    const h = highlightsHarness({
+      findHighlights: vi.fn(async () => [
+        {
+          fromUnit: 'c1.s1',
+          toUnit: 'c1.s6',
+          titel: 'Radweg',
+          grund: 'Klar.',
+          score: 0.9,
+          bewertung: null,
+        },
+      ]),
+    });
+    await processClaimed(HL_ROW, h.deps);
+
+    expect(h.deps.decideCut).not.toHaveBeenCalled();
+    expect(h.deps.decideDesign).not.toHaveBeenCalled();
+    expect(h.deps.findHighlights).toHaveBeenCalledTimes(1);
+    expect(h.stored()?.highlights.length).toBeGreaterThan(0);
+    expect(h.stored()?.highlights[0].source).toBe('ki');
+    expect(h.stored()?.sql).not.toContain('versions');
+    expect(h.deps.notify).toHaveBeenCalledWith(HL_ROW, 'ready');
+  });
+
+  it('tops a short KI list up to the profile minimum, without repeating a KI clip', async () => {
+    const h = highlightsHarness({
+      findHighlights: vi.fn(async () => [
+        {
+          fromUnit: 'c1.s1',
+          toUnit: 'c1.s6',
+          titel: 'Radweg',
+          grund: 'Klar.',
+          score: 0.9,
+          bewertung: null,
+        },
+      ]),
+    });
+    await processClaimed(HL_ROW, h.deps);
+
+    const list = (h.stored()?.highlights ?? []) as {
+      source: string;
+      start: number;
+      end: number;
+    }[];
+    const ki = list.filter((x) => x.source === 'ki');
+    const extra = list.filter((x) => x.source === 'ohne-ki');
+    expect(ki).toHaveLength(1);
+    expect(list.length).toBeLessThanOrEqual(2);
+    for (const e of extra) {
+      const shared = Math.min(e.end, ki[0].end) - Math.max(e.start, ki[0].start);
+      const shorter = Math.min(e.end - e.start, ki[0].end - ki[0].start);
+      expect(shared / shorter).toBeLessThanOrEqual(0.5);
+    }
+  });
+
+  it('says the suggestions are ready for a highlights parent, not "Vorschau"', async () => {
+    const { defaultDeps } = await import('../videoAiWorker.js');
+    const notification = await import('../../notifications/NotificationService.js');
+    const create = vi.spyOn(notification, 'createNotification').mockResolvedValue(null as never);
+    await defaultDeps().notify(HL_ROW, 'ready');
+    await defaultDeps().notify(ROW, 'ready');
+    const bodies = create.mock.calls.map((c) => (c[0] as { body: string }).body);
+    expect(bodies[0]).toContain('Clip-Vorschläge');
+    expect(bodies[0]).not.toContain('Vorschau');
+    expect(bodies[1]).toContain('Vorschau');
+    create.mockRestore();
+  });
+
+  it('falls back to "ohne-ki" proposals when the model returns nothing usable', async () => {
+    for (const found of [
+      [],
+      [{ fromUnit: 'zz', toUnit: 'zz', titel: 'x', grund: 'y', score: 1, bewertung: null }],
+    ]) {
+      const h = highlightsHarness({ findHighlights: vi.fn(async () => found) });
+      await processClaimed(HL_ROW, h.deps);
+      expect(h.stored()?.highlights.length).toBeGreaterThan(0);
+      expect(h.stored()?.highlights.every((x) => x.source === 'ohne-ki')).toBe(true);
+    }
+  });
+
+  it('falls back to "ohne-ki" proposals when the model fails, and still ends ready', async () => {
+    const h = highlightsHarness({
+      findHighlights: vi.fn(async () => {
+        throw new Error('Melious 502');
+      }),
+    });
+    await processClaimed(HL_ROW, h.deps);
+
+    expect(h.stored()?.highlights.length).toBeGreaterThan(0);
+    expect(h.stored()?.highlights.every((x) => x.source === 'ohne-ki')).toBe(true);
+    expect(h.deps.decideCut).not.toHaveBeenCalled();
+    expect(h.deps.notify).toHaveBeenCalledWith(HL_ROW, 'ready');
+    expect(h.deps.releaseTrees).not.toHaveBeenCalled();
+  });
+});
+
+describe('give up', () => {
+  it('returns the brief, so the failure notification can tell highlights from statement projects', () => {
+    expect(GIVE_UP_SQL.replace(/\s+/g, ' ')).toMatch(/RETURNING [^;]*\bp\.brief\b/);
   });
 });

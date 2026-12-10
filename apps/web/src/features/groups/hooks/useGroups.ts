@@ -12,6 +12,8 @@ import {
   useRemoveGroupContent,
   useSetGroupContentWrite,
   useSetGroupEmailNotifications,
+  useMarkGroupSeen,
+  useSetGroupViewPrefs,
   useUpdateGroupLink,
   useRemoveGroupMember as useRemoveGroupMemberShared,
   useUpdateMemberRole as useUpdateMemberRoleShared,
@@ -216,7 +218,7 @@ export const useGroups = ({ isActive }: UseGroupsOptions = {}) => {
 
 // Re-exported hooks kept for compatibility with existing callers
 // that expect `useLeaveGroup` / `useGroupDetails` / `useSetGroupEmailNotifications` here.
-export { useLeaveGroup, useSetGroupEmailNotifications };
+export { useLeaveGroup, useMarkGroupSeen, useSetGroupEmailNotifications, useSetGroupViewPrefs };
 
 export const useGroupMembers = (groupId: string | null, _options: UseGroupsOptions = {}) => {
   const query = useGroupMembersShared(groupId);

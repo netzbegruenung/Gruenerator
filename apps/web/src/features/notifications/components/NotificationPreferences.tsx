@@ -1,5 +1,5 @@
 import { type NotificationLevel, type NotificationType } from '@gruenerator/contracts';
-import { Switch } from '@gruenerator/ui';
+import { Switch, Skeleton } from '@gruenerator/ui';
 import { Bell, Mail, Smartphone } from 'lucide-react';
 import React from 'react';
 
@@ -68,11 +68,11 @@ const NotificationPreferences: React.FC<NotificationPreferencesProps> = ({
 
   if (isLoading) {
     return (
-      <div className="animate-pulse space-y-md">
-        <div className="h-5 w-40 rounded bg-grey-100 dark:bg-grey-800" />
+      <div className="space-y-md">
+        <Skeleton className="h-5 w-40 rounded bg-grey-100 dark:bg-grey-800" />
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-md">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-20 rounded-lg bg-grey-100 dark:bg-grey-800" />
+            <Skeleton key={i} className="h-20 rounded-lg bg-grey-100 dark:bg-grey-800" />
           ))}
         </div>
       </div>

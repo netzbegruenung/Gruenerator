@@ -1,7 +1,6 @@
 'use client';
 
 import { ExternalLink, Globe } from 'lucide-react';
-import * as React from 'react';
 
 import { extractDomain } from '../../../lib/urlUtils';
 import { openSafeNavigationHref, sanitizeHref } from '../shared/media';
@@ -13,6 +12,7 @@ import { CITATION_TYPE_ICONS } from './typeIcons';
 import { useHoverPopover } from './useHoverPopover';
 
 import type { SerializableCitation, CitationVariant } from './schema';
+import type * as React from 'react';
 
 const FALLBACK_LOCALE = 'en-US';
 
@@ -98,9 +98,11 @@ export function Citation(props: CitationProps) {
     <TypeIcon className="size-3.5 shrink-0 opacity-60" aria-hidden="true" />
   );
 
-  const { open, handleMouseEnter, handleMouseLeave } = useHoverPopover();
+  const { open, setOpen, handleMouseEnter, handleMouseLeave, handleFocus, handleBlur } =
+    useHoverPopover();
 
-  // Inline variant: compact chip with hover popover
+  // Inline variant: compact chip with a preview on hover or keyboard focus;
+  // Escape dismisses it without moving focus (WCAG 1.4.13).
   if (variant === 'inline') {
     return (
       <Popover open={open}>
@@ -113,6 +115,8 @@ export function Citation(props: CitationProps) {
             onClick={handleClick}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
+            onFocus={handleFocus}
+            onBlur={handleBlur}
             className={cn(
               'inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1',
               'bg-muted/60 text-sm outline-none',
@@ -134,6 +138,7 @@ export function Citation(props: CitationProps) {
           onMouseLeave={handleMouseLeave}
           onOpenAutoFocus={(e) => e.preventDefault()}
           onCloseAutoFocus={(e) => e.preventDefault()}
+          onEscapeKeyDown={() => setOpen(false)}
           onClick={handleClick}
         >
           <div className="hover:bg-muted/50 transition-colors">
@@ -181,8 +186,8 @@ export function Citation(props: CitationProps) {
               {iconElement}
               <span className="truncate font-medium">{domain}</span>
               {(author || publishedAt) && (
-                <span className="opacity-70">
-                  <span className="opacity-60"> — </span>
+                <span>
+                  <span> — </span>
                   {author}
                   {author && publishedAt && ', '}
                   {publishedAt && (

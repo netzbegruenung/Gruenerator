@@ -1,6 +1,7 @@
 import {
   PROJECT_SEARCH_STATE_LABELS,
   filterGroupFeed,
+  feedItemDisplayKind,
   groupFeedKindMeta,
   searchSummary,
   type GroupFeedItem,
@@ -39,6 +40,8 @@ interface ProjectKnowledgeListProps {
   footer?: ReactNode;
   /** Eine Karte nur einer Art: ohne Art in der Zeile, ohne „durchsuchbar“-Zeile. */
   singleKind?: boolean;
+  /** „x von y durchsuchbar“ unter dem Titel; in Office und Studio nicht. */
+  showSearchable?: boolean;
 }
 
 /**
@@ -57,6 +60,7 @@ export function ProjectKnowledgeList({
   headerAction = null,
   footer = null,
   singleKind = false,
+  showSearchable = true,
 }: ProjectKnowledgeListProps) {
   const theme = useTheme();
   const tone = useProjekteTone();
@@ -96,15 +100,25 @@ export function ProjectKnowledgeList({
   return (
     <View style={[styles.card, { backgroundColor: theme.card }]}>
       <View style={styles.head}>
-        <Text style={[styles.title, { color: theme.text }]} accessibilityRole="header">
-          {title}
-        </Text>
+        {title ? (
+          <Text style={[styles.title, { color: theme.text }]} accessibilityRole="header">
+            {title}
+          </Text>
+        ) : (
+          <View style={styles.title} />
+        )}
         {items.length > 0 ? (
           <Pressable
             onPress={toggleSearch}
             hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel={searchOpen ? `Suche in „${title}“ schließen` : searchLabel}
+            accessibilityLabel={
+              searchOpen
+                ? title
+                  ? `Suche in „${title}“ schließen`
+                  : 'Suche schließen'
+                : searchLabel
+            }
             style={styles.searchToggle}
           >
             <Ionicons
@@ -117,7 +131,7 @@ export function ProjectKnowledgeList({
         {headerAction}
       </View>
 
-      {!singleKind && summary.total > 0 ? (
+      {!singleKind && showSearchable && summary.total > 0 ? (
         <Text style={[styles.rowMeta, { color: theme.textSecondary }]}>
           {summary.searchable} von {summary.total} durchsuchbar
         </Text>
@@ -152,9 +166,11 @@ export function ProjectKnowledgeList({
             visible.map((item) => {
               const openable = canOpenInApp(item);
               const menu = hasMenu(item);
+              const displayKind = feedItemDisplayKind(item);
               const label = [
-                singleKind ? null : groupFeedKindMeta(item.kind).label,
+                singleKind ? null : groupFeedKindMeta(displayKind).label,
                 projectRoleLabel(item),
+                openable ? null : 'nur im Web',
                 item.searchState && item.searchState !== 'ready'
                   ? PROJECT_SEARCH_STATE_LABELS[item.searchState]
                   : null,
@@ -172,7 +188,7 @@ export function ProjectKnowledgeList({
                     accessibilityHint={menu ? 'Gedrückt halten für weitere Optionen' : undefined}
                     style={styles.rowMain}
                   >
-                    <Ionicons name={FEED_KIND_ICONS[item.kind]} size={20} color={tone.accent} />
+                    <Ionicons name={FEED_KIND_ICONS[displayKind]} size={20} color={tone.accent} />
                     <View style={styles.rowText}>
                       <Text style={[styles.rowTitle, { color: theme.text }]} numberOfLines={1}>
                         {item.title}

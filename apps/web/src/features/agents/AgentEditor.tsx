@@ -33,7 +33,7 @@ import { SYSTEM_NOTEBOOKS } from '@/features/notebook/config/notebooksConfig';
 const MODEL_OPTIONS = TEXT_MODELS.filter((m) => isModelEnabledByDefault(m.id));
 
 const selectCls =
-  'h-11 w-full rounded-sm border-0 bg-input-bg px-sm text-sm text-input-text outline-none transition-all focus-visible:ring-[3px] focus-visible:ring-ring/50';
+  'h-11 w-full rounded-sm border-0 bg-input-bg px-sm text-sm text-input-text outline-none transition-all focus-visible:ring-[3px] focus-visible:ring-ring';
 const labelCls = 'flex flex-col gap-xs text-sm font-medium';
 
 type Section = 'grund' | 'tools' | 'wissen' | 'zeitplan';
@@ -167,7 +167,7 @@ function AgentEditor({
             {form.title || 'Agent bearbeiten'}
           </h1>
         </div>
-        <div className="flex items-center gap-sm">
+        <div className="flex flex-wrap items-center gap-sm">
           {justSaved && <span className="text-sm text-foreground-muted">Gespeichert ✓</span>}
           {identifier && (
             <Button

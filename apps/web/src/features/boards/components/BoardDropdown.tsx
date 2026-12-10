@@ -113,7 +113,7 @@ export const BoardDropdown = memo(function BoardDropdown({
       id: 'favourite',
       label: isFavourite ? 'Aus Favoriten entfernen' : 'Zu Favoriten',
       icon: isFavourite ? (
-        <PiStarFill className="mr-2 text-primary-600" size={14} />
+        <PiStarFill className="mr-2 text-primary-600 dark:text-primary-400" size={14} />
       ) : (
         <PiStar className="mr-2" size={14} />
       ),
@@ -277,6 +277,7 @@ export const BoardDropdown = memo(function BoardDropdown({
                 value={renameValue}
                 onChange={(e) => setRenameValue(e.target.value)}
                 placeholder="Board-Name"
+                // eslint-disable-next-line jsx-a11y/no-autofocus -- rename dialog opened by the user
                 autoFocus
               />
             </div>

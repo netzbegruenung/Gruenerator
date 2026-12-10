@@ -15,7 +15,7 @@ import {
   type PrintCanvasFormat,
 } from '@ggraphic/editor/templates';
 import { createCanvas } from '@napi-rs/canvas';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument } from '@cantoo/pdf-lib';
 import { describe, expect, it, vi } from 'vitest';
 
 function printFormat(id: string): PrintCanvasFormat {

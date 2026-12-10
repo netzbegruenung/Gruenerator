@@ -5,6 +5,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  useAnnouncement,
   useIsMobile,
 } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
@@ -13,10 +14,8 @@ import { type IconType } from 'react-icons';
 import {
   FiBarChart2,
   FiBell,
-  FiCalendar,
   FiChevronLeft,
   FiChevronRight,
-  FiClipboard,
   FiCloud,
   FiGlobe,
   FiHelpCircle,
@@ -29,17 +28,17 @@ import {
   FiX,
 } from 'react-icons/fi';
 import {
+  PiBank,
   PiBrain,
   PiEnvelopeSimple,
+  PiIdentificationBadge,
   PiPaintBrushBroad,
   PiRobot,
   PiRocketLaunch,
-  PiSunHorizon,
 } from 'react-icons/pi';
 
 import { SettingsTabSkeleton } from './components/SettingsSkeleton';
-import { useAntragsgruenSites } from './hooks/useAntragsgruenSites';
-import { useNuudelPolls } from './hooks/useNuudelPolls';
+import { useLandesverbandTabAvailability } from './hooks/useLandesverbandTabAvailability';
 import { useSettingsDialogStore, type SettingsTab } from './settingsDialogStore';
 import { searchSettings, type SettingsSearchHit } from './settingsSearch';
 import {
@@ -64,13 +63,13 @@ const NAV_GROUPS: { key: SettingsNavGroup; label: string }[] = [
 
 type SettingsNavGroup = 'praeferenzen' | 'gruenerator' | 'verbindungen' | 'uebersicht';
 
-/** Reiter, die es nur gibt, wo ihr Dienst eingerichtet ist oder die Person dort schon etwas hat. */
-export type OptionalSettingsTab = Extract<SettingsTab, 'antragsgruen' | 'nuudel'>;
+/** Reiter, die es nur gibt, wo die Person dafür etwas mitbringt. */
+export type OptionalSettingsTab = Extract<SettingsTab, 'landesverband'>;
 export type AvailableOptionalTabs = Partial<Record<OptionalSettingsTab, boolean>>;
 
 // onlyWhileOnboarding: verschwindet, sobald die Einrichtung erledigt ist.
-// onlyWith: nur, wo der Dienst eingerichtet ist oder die Person dort schon
-// etwas hat — Antragsgrün-Seiten (experimentell, nur de-DE), nuudel-Umfragen.
+// onlyWith: nur, wo die Person dafür etwas mitbringt — der Landesverband
+// (Rolle in der Landesgeschäftsstelle oder LV-Admin).
 //
 // Die Liste bleibt ein statisches, flaches Array-Literal in Anzeigereihenfolge:
 // documentation/scripts/generate-settings.mjs liest sie per AST aus, um die
@@ -101,14 +100,23 @@ const NAV: {
     icon: FiShield,
     group: 'praeferenzen',
   },
-  { value: 'personalisierung', label: 'Personalisierung', icon: FiSliders, group: 'gruenerator' },
+  // Der Schlüssel `personalisierung` bleibt für alte Links; seit der Trennung
+  // von den Rollen steht darunter nur noch das Feld „Anweisungen“.
+  { value: 'personalisierung', label: 'Anweisungen', icon: FiSliders, group: 'gruenerator' },
+  { value: 'rollen', label: 'Rollen', icon: PiIdentificationBadge, group: 'gruenerator' },
+  {
+    value: 'landesverband',
+    label: 'Landesverband',
+    icon: PiBank,
+    group: 'gruenerator',
+    onlyWith: 'landesverband',
+  },
   {
     value: 'erinnerungen',
     label: 'Erinnerungen',
     icon: PiBrain,
     group: 'gruenerator',
   },
-  { value: 'tagesbriefing', label: 'Tagesbriefing', icon: PiSunHorizon, group: 'gruenerator' },
   { value: 'briefe', label: 'Briefe', icon: PiEnvelopeSimple, group: 'gruenerator' },
   {
     value: 'konnektoren',
@@ -116,22 +124,10 @@ const NAV: {
     icon: FiServer,
     group: 'verbindungen',
   },
-  { value: 'wolke', label: 'Wolke', icon: FiCloud, group: 'verbindungen' },
+  // Antragsgrün und Umfragen (nuudel) stehen seit 03.12.2026 als Abschnitte in
+  // diesem Bereich; ihre alten Schlüssel leiten über TAB_ALIASES hierher.
+  { value: 'wolke', label: 'Wolke & Grüne Tools', icon: FiCloud, group: 'verbindungen' },
   { value: 'websites', label: 'Meine Websites', icon: FiGlobe, group: 'verbindungen' },
-  {
-    value: 'antragsgruen',
-    label: 'Antragsgrün',
-    icon: FiClipboard,
-    group: 'verbindungen',
-    onlyWith: 'antragsgruen',
-  },
-  {
-    value: 'nuudel',
-    label: 'Umfragen',
-    icon: FiCalendar,
-    group: 'verbindungen',
-    onlyWith: 'nuudel',
-  },
   { value: 'nutzung', label: 'Nutzung', icon: FiBarChart2, group: 'uebersicht' },
   { value: 'support', label: 'Support', icon: FiHelpCircle, group: 'uebersicht' },
 ];
@@ -253,17 +249,16 @@ const SettingsDialog = () => {
   const flashedRowRef = useRef<HTMLElement | null>(null);
   const [query, setQuery] = useState('');
 
-  const { data: antragsgruenSites } = useAntragsgruenSites();
-  // Solange die Liste lädt, bleibt ein direkt angesteuerter Reiter stehen,
-  // statt auf Allgemein zurückzufallen.
-  const { data: nuudelPolls } = useNuudelPolls();
+  const lvTab = useLandesverbandTabAvailability();
+  // Solange das lädt, bleibt ein direkt angesteuerter Reiter stehen, statt auf
+  // Allgemein zurückzufallen.
   const available: AvailableOptionalTabs = {
-    antragsgruen: antragsgruenSites
-      ? antragsgruenSites.enabled || antragsgruenSites.sites.length > 0
-      : tab === 'antragsgruen',
-    nuudel: nuudelPolls ? nuudelPolls.enabled || nuudelPolls.polls.length > 0 : tab === 'nuudel',
+    landesverband: lvTab.available ?? tab === 'landesverband',
   };
-  const nav = visibleSettingsNav(isOnboarding, available);
+  // Der Reiter trägt den Namen des Verbands („Grüne Hessen"), wo er bekannt ist.
+  const nav = visibleSettingsNav(isOnboarding, available).map((entry) =>
+    entry.value === 'landesverband' && lvTab.label ? { ...entry, label: lvTab.label } : entry
+  );
   const activeTab = resolveSettingsTab(tab, tabWasNamed, isOnboarding, available);
   const activeEntry = nav.find((entry) => entry.value === activeTab);
 
@@ -303,6 +298,7 @@ const SettingsDialog = () => {
 
   const searching = query.trim() !== '';
   const hits = searching ? searchSettings(query, nav) : [];
+  useAnnouncement(searching ? `${hits.length} Treffer` : '');
 
   const cancelFind = () => {
     if (findFrameRef.current !== null) cancelAnimationFrame(findFrameRef.current);
@@ -412,7 +408,7 @@ const SettingsDialog = () => {
               type="button"
               onClick={showNav}
               aria-label="Zurück zu allen Bereichen"
-              className="-ml-xs flex size-11 items-center justify-center rounded-md text-foreground/70 hover:bg-hover-alt hover:text-foreground"
+              className="-ml-xs flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-hover-alt hover:text-foreground"
             >
               <FiChevronLeft size={20} />
             </button>
@@ -422,7 +418,7 @@ const SettingsDialog = () => {
           </DialogTitle>
           <DialogClose
             aria-label="Einstellungen schließen"
-            className="flex size-9 items-center justify-center rounded-md text-foreground/70 hover:bg-hover-alt hover:text-foreground pointer-coarse:size-11"
+            className="flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-hover-alt hover:text-foreground pointer-coarse:size-11"
           >
             <FiX size={18} />
           </DialogClose>
@@ -439,7 +435,7 @@ const SettingsDialog = () => {
               <FiSearch
                 size={15}
                 aria-hidden
-                className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-foreground/60"
+                className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
               />
               <input
                 type="search"
@@ -448,15 +444,12 @@ const SettingsDialog = () => {
                 placeholder="Suchen"
                 aria-label="Einstellungen durchsuchen"
                 autoComplete="off"
-                className="h-11 w-full rounded-md border-0 bg-input-bg pr-3 pl-9 text-sm text-input-text outline-none placeholder:text-foreground/70 focus-visible:ring-[3px] focus-visible:ring-ring/50 md:h-[34px]"
+                className="h-11 w-full rounded-md border-0 bg-input-bg pr-3 pl-9 text-sm text-input-text outline-none placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring md:h-[34px]"
               />
-              <p className="sr-only" aria-live="polite">
-                {searching ? `${hits.length} Treffer` : ''}
-              </p>
             </div>
             {searching ? (
               hits.length === 0 ? (
-                <p className="m-0 px-2.5 text-sm text-foreground/65">
+                <p className="m-0 px-2.5 text-sm text-muted-foreground">
                   Keine Treffer für „{query.trim()}“
                 </p>
               ) : (
@@ -470,7 +463,7 @@ const SettingsDialog = () => {
                       >
                         <span>{hit.title}</span>
                         {hit.tabLabel && (
-                          <span className="text-xs text-foreground/65">{hit.tabLabel}</span>
+                          <span className="text-xs text-muted-foreground">{hit.tabLabel}</span>
                         )}
                       </button>
                     </li>
@@ -483,7 +476,7 @@ const SettingsDialog = () => {
                   {group.label && (
                     <h3
                       id={`settings-nav-${group.key}`}
-                      className="m-0 px-2.5 pt-1.5 pb-1 text-xs font-normal text-foreground/65"
+                      className="m-0 px-2.5 pt-1.5 pb-1 text-xs font-normal text-muted-foreground"
                     >
                       {group.label}
                     </h3>
@@ -518,7 +511,11 @@ const SettingsDialog = () => {
                           <Icon size={16} className="shrink-0" aria-hidden />
                           <span className="min-w-0 flex-1">{label}</span>
                           {narrowView === 'nav' && (
-                            <FiChevronRight size={16} className="text-foreground/50" aria-hidden />
+                            <FiChevronRight
+                              size={16}
+                              className="text-muted-foreground"
+                              aria-hidden
+                            />
                           )}
                         </button>
                       </li>

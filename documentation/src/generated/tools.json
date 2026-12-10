@@ -66,9 +66,9 @@
       "tools": [
         {
           "id": "canvas-ki",
-          "title": "Sharepic im Chat erstellen",
-          "description": "Thema nennen, Entwürfe bekommen",
-          "path": "/chat"
+          "title": "Neues Sharepic",
+          "description": "Mit Vorlage oder leerer Seite starten",
+          "path": "/studio/sharepic/neu"
         },
         {
           "id": "studio-videoeditor",
@@ -152,6 +152,12 @@
           "title": "Transparenz",
           "description": "Verbrauch & CO₂ des Grünerators",
           "path": "/transparenz"
+        },
+        {
+          "id": "wrapped",
+          "title": "Grünerator Wrapped",
+          "description": "Dein Jahr 2026 und das der Landesverbände",
+          "path": "/wrapped"
         }
       ]
     }

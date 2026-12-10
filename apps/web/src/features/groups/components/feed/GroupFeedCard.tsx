@@ -24,6 +24,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useState } from 'react';
 import {
@@ -51,6 +52,8 @@ export interface GroupFeedCardProps {
   groupId: string;
   isAdmin: boolean;
   canComment: boolean;
+  /** Kommentare bleiben lesbar, neue (und Antworten) gehen nicht: Austausch aus, Projekt archiviert. */
+  commentsLocked?: boolean;
   currentUserId: string | null;
   currentUserName: string | null;
   defaultOpen?: boolean;
@@ -183,6 +186,7 @@ export function GroupFeedCard({
   groupId,
   isAdmin,
   canComment,
+  commentsLocked = false,
   currentUserId,
   currentUserName,
   defaultOpen = false,
@@ -197,6 +201,7 @@ export function GroupFeedCard({
   const [reportOpen, setReportOpen] = useState(false);
   const updateShare = useUpdateGroupShare(groupId);
   const deletePost = useDeleteGroupPost(groupId);
+  useAnnouncement(deletePost.isError ? errMessage(deletePost.error) : '', 'assertive');
   const post = item.post;
   const isAuthor = !!post && !!currentUserId && post.authorId === currentUserId;
   const canDeletePost = !!post && (isAuthor || isAdmin);
@@ -311,7 +316,7 @@ export function GroupFeedCard({
         />
       )}
       {deletePost.isError && (
-        <p role="alert" className="mx-md mb-0 mt-xs text-sm text-red-600 dark:text-red-400">
+        <p className="mx-md mb-0 mt-xs text-sm text-red-600 dark:text-red-400">
           {errMessage(deletePost.error)}
         </p>
       )}
@@ -398,6 +403,7 @@ export function GroupFeedCard({
           currentUserId={currentUserId}
           currentUserName={currentUserName}
           isAdmin={isAdmin}
+          readOnly={commentsLocked}
         />
       )}
 

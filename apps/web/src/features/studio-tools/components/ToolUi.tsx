@@ -1,4 +1,4 @@
-import { Alert, AlertDescription, Button, UploadZone } from '@gruenerator/ui';
+import { Alert, AlertDescription, Button, UploadZone, useAnnouncement } from '@gruenerator/ui';
 import { type ReactNode } from 'react';
 import { PiArrowLeft } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
@@ -11,7 +11,7 @@ export const TOOL_PILL =
   'inline-flex h-9 cursor-pointer items-center justify-center rounded-full border border-grey-200 px-md text-sm font-semibold text-foreground transition-colors max-md:h-11 dark:border-grey-700 ' +
   'hover:bg-grey-100 dark:hover:bg-grey-800 disabled:cursor-not-allowed disabled:opacity-50 ' +
   'outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2 ' +
-  'aria-pressed:border-transparent aria-pressed:bg-secondary-600 aria-pressed:text-white aria-checked:border-transparent aria-checked:bg-secondary-600 aria-checked:text-white';
+  'aria-pressed:border-transparent aria-pressed:bg-secondary-600 aria-pressed:text-white aria-pressed:inset-ring-2 aria-pressed:inset-ring-white aria-checked:border-transparent aria-checked:bg-secondary-600 aria-checked:text-white aria-checked:inset-ring-2 aria-checked:inset-ring-white';
 
 export const TOOL_LABEL = 'm-0 text-sm font-semibold text-foreground-heading';
 
@@ -56,6 +56,7 @@ export function ToolUpload({
   onFile: (file: File) => void;
   onError: (message: string) => void;
 }) {
+  useAnnouncement(error ?? '', 'assertive');
   return (
     <>
       <UploadZone
@@ -69,7 +70,7 @@ export function ToolUpload({
         onError={onError}
       />
       {error ? (
-        <Alert variant="destructive" role="alert">
+        <Alert variant="destructive" role="none">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
@@ -78,8 +79,9 @@ export function ToolUpload({
 }
 
 export function ToolSpinner({ label, className }: { label: string; className?: string }) {
+  useAnnouncement(label, 'polite');
   return (
-    <div role="status" aria-live="polite" className={cn('flex items-center gap-sm', className)}>
+    <div className={cn('flex items-center gap-sm', className)}>
       <span
         aria-hidden="true"
         className="size-5 shrink-0 animate-spin rounded-full border-2 border-grey-300 border-t-primary-600 dark:border-grey-600 dark:border-t-primary-400"

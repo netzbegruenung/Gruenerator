@@ -278,6 +278,9 @@ test.describe('Sites: Editor-Raum', () => {
         await expect(dialog.getByRole('heading', { name: 'Personen' })).toBeVisible();
         await expect(dialog.getByRole('heading', { name: 'Projekte' })).toBeVisible();
         await expect(dialog.getByText('Anna Beispiel (du)')).toBeVisible();
+        // The dialog fades in. Axe computes colors from the blended opacity, so a
+        // fast page (production bundle) measured mid-fade reports a false contrast.
+        await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
 
         const { violations } = await wcagAxe(page).include('[role=dialog]').analyze();
         expect(

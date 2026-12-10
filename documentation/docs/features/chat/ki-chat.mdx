@@ -1,0 +1,109 @@
+---
+laender: [de, at]
+sidebar_position: 1
+description: 'Die Chat-Oberfläche im Überblick: Rezepte, Quellen und Werkzeuge auswählen, recherchieren, Texte und Bilder erstellen lassen.'
+---
+
+import UiLabel from '@site/src/components/UiLabel';
+import { RecipeTables, SourceTable, ToolMentionTable } from '@site/src/components/ChatTables';
+
+# KI-Chat
+
+Der Grünerator Chat ist dein persönlicher KI-Assistent für grüne Politik. Du kannst Fragen stellen, Texte erstellen lassen, in Parteiprogrammen recherchieren und sogar Bilder generieren — alles in einer Chat-Oberfläche.
+
+:::info[Immer aktuell]
+Die Tabellen auf dieser Seite (Rezepte, Quellen, Werkzeuge) werden direkt aus dem Code des Grünerators erzeugt — sie zeigen also genau das, was der Chat gerade kann. Wie das funktioniert, steht unter [Wie diese Doku entsteht](../../sonstiges/wie-diese-doku-entsteht).
+:::
+
+## Gespräch starten
+
+Den Chat erreichst du über den Menüpunkt **<UiLabel id="catalog.tool-chat" />** in der Seitenleiste oder direkt unter `/chat`. Dort siehst du:
+
+- **Eingabefeld** unten zum Schreiben deiner Nachricht
+- **Seitenleiste** links mit deinem Gesprächsverlauf — Projektchats startest du auf der Projektseite und findest sie dort unter **Bisherige Chats**. Mehr dazu unter [Im Projekt chatten](../wissen-projekte/projekte.mdx#im-projekt-chatten).
+- **„+"-Menü** links im Eingabefeld — Dateien anhängen, Websuche und Dokumentensuche ein- und ausschalten, Rezepte, Rollen, Konnektoren und die Erstellen-Werkzeuge
+- **Modell-Auswahl** rechts unten im Eingabefeld
+
+Jedes Gespräch wird als eigener **Thread** mit eigener Adresse (`/chat/…`) gespeichert. Du kannst jederzeit ein neues Gespräch beginnen oder in der Seitenleiste zu einem früheren Gespräch zurückkehren.
+
+## Rezepte auswählen
+
+Rezepte sind spezialisierte Schreib-Modi, die auf bestimmte Textarten optimiert sind — sie kennen den richtigen Ton, die Struktur und die Längenvorgaben der jeweiligen Plattform.
+
+**So wählst du ein Rezept:**
+
+- Tippe `@` im Eingabefeld und wähle aus der Liste — Rezepte stehen dort ganz oben, **oder**
+- öffne das **„+"-Menü** im Eingabefeld — dort findest du auch die **Rezept-Bibliothek** mit allen Rezepten
+
+<RecipeTables />
+
+Neben den mitgelieferten Rezepten oben zeigt die `@`-Liste auch deine **eigenen Rezepte**, mit deinen Projekten **geteilte** und **öffentliche** Rezepte anderer aus dem Marktplatz. Sie stehen in eigenen Abschnitten: „aus deinen Projekten" und „von anderen" (in der App: „Rezepte aus deinen Projekten", „Rezepte von anderen"). Auf der Detailseite eines Rezepts aus dem [Marktplatz](../einrichten/marktplatz.mdx) öffnet **Im Chat verwenden** den Chat direkt mit diesem Rezept aktiviert.
+
+:::tip[Rezepte kombinieren]
+Du kannst ein Rezept mit Quellen und Werkzeugen kombinieren. Zum Beispiel: `@presse @grundsatz Klimaschutz in Kommunen` schreibt eine Pressemitteilung auf Basis des Grundsatzprogramms.
+:::
+
+## Agents aufrufen
+
+Für Anträge, Reden, Wahlprogramme und Bürger\*innenanfragen gibt es eigene **Agents** — du findest offizielle und öffentliche Agents im [Marktplatz](../einrichten/marktplatz.mdx). Bestehende eigene Agents kannst du über `/grueneratoren` öffnen und [in ein Rezept oder Projekt umwandeln](../../guides/einrichten/agent-umwandeln.mdx).
+
+Sie stehen außerdem in derselben `@`-Liste wie die Rezepte: deine eigenen unter **eigene**. Hat jemand aus einem deiner Projekte einen Agenten mit dem Projekt geteilt, steht er dort unter **aus deinen Projekten**, mit dem Namen des Projekts, aus der er kommt. Ein `@`-Aufruf wechselt für diese eine Nachricht auf diesen Agenten; ein Rezept, das du vorher gewählt hast, bleibt dabei aktiv.
+
+## Quellen durchsuchen
+
+Der Chat kann gezielt in grünen Parteiprogrammen, Beschlüssen und Dokumenten recherchieren. Tippe `@` im Eingabefeld, um eine Quelle auszuwählen.
+
+<SourceTable />
+
+:::info[Landesverbände]
+Weitere Landesverbände werden laufend ergänzt. Wenn dein Landesverband ein [Grünerator Notebook](../../basics/notebook) erworben hat, erscheinen eure Daten automatisch als Quelle.
+:::
+
+:::tip[Mentions bleiben sichtbar]
+Deine `@`-Mentions erscheinen als **Chips** in der gesendeten Nachricht und der Chat merkt sie sich: Folgefragen wie _„fasse das kürzer"_ bleiben automatisch bei der gewählten Quelle bzw. dem gewählten Werkzeug.
+:::
+
+## Werkzeuge nutzen
+
+Werkzeuge erweitern die Fähigkeiten des Chats über die reine Textgenerierung hinaus. Du kannst sie per `@`-Mention im Eingabefeld aktivieren — von der Recherche über Bildgenerierung bis zum Erstellen von Dokumenten, Tabellen und Präsentationen.
+
+<ToolMentionTable />
+
+Was du mit jeder dieser Fähigkeiten konkret fragen kannst, zeigt dir die Seite [Was kann ich fragen?](./was-kann-ich-fragen) mit Musterfragen zu jeder Funktion.
+
+:::tip[Werkzeuge auswählen, ohne sie zu tippen]
+Im **„+"-Menü** links im Eingabefeld stehen die Werkzeuge, mit denen du etwas **erzeugst** — Bild, Sharepic, Diagramm, Zusammenfassung, Dokument, Tabelle, Präsentation, Board — unter **Erstellen**. Ein Klick setzt die passende `@`-Erwähnung in deine Nachricht, und sie gilt jeweils **für diese eine Nachricht**.
+
+Werkzeuge, die etwas **nachschlagen** (`@bundestag`, `@umfragen`, `@doku`, `@verlauf` …), stehen bewusst nicht im Menü: sie sind Quellen, keine Handlungen. Du erreichst sie, indem du `@` tippst — die Liste filtert mit.
+
+Zwei Schalter im Menü bleiben dagegen **dauerhaft** gesetzt, bis du sie wieder umlegst: **Websuche** und **Dokumentensuche**. Beide sind ab Werk an. **Tiefenrecherche** direkt darunter ist kein Schalter, sondern gilt nur für die nächste Nachricht.
+:::
+
+### Externe Dienste (Konnektoren)
+
+Du kannst auch **externe Dienste** wie Notion, Tally oder Todoist per `@`-Mention nutzen — z. B. _„Erstelle ein Anmeldeformular mit @tally"_. Dafür verbindest du den Dienst einmalig unter **Konnektoren**. Wie das geht, steht im Guide [Wie richte ich Konnektoren für den Chat ein?](../../guides/verbinden/konnektoren-einrichten.mdx).
+
+## Dateien im Chat
+
+Du kannst PDFs und Bilder direkt im Chat hochladen, um sie als Kontext für deine Frage zu verwenden. Öffne dazu das **„+"-Menü** im Eingabefeld und wähle **Vom Gerät hochladen**. Was du schon gespeichert hast – Dokumente, Notebooks, Texte oder Dateien aus der Cloud –, findest du unter **Vorhandene Datei**. Eine Webseite gibst du am schnellsten mit, indem du ihre URL direkt ins Eingabefeld einfügst.
+
+Mehr Details zu unterstützten Dateitypen und Einschränkungen findest du unter [Dateien hinzufügen](./dateien-hinzufuegen).
+
+## Quellenangaben
+
+Wenn der Chat in Dokumenten oder im Web recherchiert, zeigt er dir die verwendeten Quellen an:
+
+- **Nummerierte Badges** im Text (z.B. [1], [2]) verweisen auf die genutzten Quellen
+- **Klick** auf einen Badge zeigt dir Titel, URL und einen Textauszug
+- **Gruppierte Quellenübersicht** unterhalb der Antwort mit allen verwendeten Dokumenten
+
+:::info[Transparenz]
+Quellenangaben helfen dir, die Antworten des Grünerators nachzuvollziehen und zu überprüfen. Du kannst jede Quelle direkt anklicken, um das Originaldokument zu öffnen.
+:::
+
+## Tipps für die Nutzung
+
+- **Kombiniere Rezept + Quelle + Thema** für die besten Ergebnisse, z.B. `@presse @bundestagsfraktion Kindergrundsicherung`
+- **Nutze `@recherche`** für aktuelle Nachrichten und tiefgehende Analysen — es durchsucht Web und Dokumente und wählt die Suchtiefe automatisch
+- **Starte ein neues Gespräch** für jedes neue Thema — so bleibt der Kontext sauber und die Antworten präziser
+- **Lade relevante Dokumente hoch**, wenn du einen bestehenden Text überarbeiten oder darauf aufbauen möchtest

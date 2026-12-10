@@ -157,14 +157,18 @@ const ConnectorStatusNote = ({ connector }: { connector: Mentionable }) =>
  * separators (axe `aria-required-children`), so the dropdown is a dialog. Escape closes the menu even
  * with a query: Radix listens for it on the document in the capture phase.
  */
-const MenuSearchField = ({
+export const MenuSearchField = ({
   value,
   onChange,
   autoFocus,
+  label = 'Im Menü suchen',
+  placeholder = 'Suchen …',
 }: {
   value: string;
   onChange: (value: string) => void;
   autoFocus?: boolean;
+  label?: string;
+  placeholder?: string;
 }) => (
   <div className="relative px-1 pb-1">
     <Search
@@ -173,8 +177,8 @@ const MenuSearchField = ({
     />
     <input
       type="search"
-      aria-label="Im Menü suchen"
-      placeholder="Suchen …"
+      aria-label={label}
+      placeholder={placeholder}
       value={value}
       // Desktop only: the dropdown opens on an explicit click, while on a phone
       // focusing would throw the keyboard over the sheet.
@@ -413,7 +417,7 @@ export const PlusMenu = memo(function PlusMenu({
   const mentionIcon = (item: Mentionable) => {
     if (item.identifier.startsWith('mcp:')) return <ConnectorIcon title={item.title} />;
     const Icon = item.icon;
-    return Icon ? <Icon className="h-4 w-4 text-secondary-600" /> : null;
+    return Icon ? <Icon className="h-4 w-4 text-secondary-600 dark:text-secondary-400" /> : null;
   };
 
   const desktopCreateItem = (tool: Mentionable) => (
@@ -489,7 +493,9 @@ export const PlusMenu = memo(function PlusMenu({
             const Icon = skill.icon;
             return (
               <DropdownMenuItem key={skill.mention} onClick={() => onInsertMention(skill)}>
-                {Icon ? <Icon className="h-4 w-4 text-secondary-600" /> : null}
+                {Icon ? (
+                  <Icon className="h-4 w-4 text-secondary-600 dark:text-secondary-400" />
+                ) : null}
                 {skill.title}
               </DropdownMenuItem>
             );
@@ -817,7 +823,11 @@ export const PlusMenu = memo(function PlusMenu({
             return (
               <ResponsiveMenuItem
                 key={skill.mention}
-                icon={Icon ? <Icon className="h-4 w-4 text-secondary-600" /> : null}
+                icon={
+                  Icon ? (
+                    <Icon className="h-4 w-4 text-secondary-600 dark:text-secondary-400" />
+                  ) : null
+                }
                 onClick={() => handleMobileAction(() => onInsertMention(skill))}
               >
                 {skill.title}

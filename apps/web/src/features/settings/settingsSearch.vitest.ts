@@ -8,9 +8,9 @@ const NAV = [
   { value: 'konto', label: 'Konto' },
   { value: 'datenschutz', label: 'Datenschutz' },
   { value: 'wolke', label: 'Wolke' },
-  { value: 'personalisierung', label: 'Personalisierung' },
+  { value: 'personalisierung', label: 'Anweisungen' },
+  { value: 'rollen', label: 'Rollen' },
   { value: 'erinnerungen', label: 'Erinnerungen' },
-  { value: 'tagesbriefing', label: 'Tagesbriefing' },
 ] as const;
 
 describe('searchSettings', () => {

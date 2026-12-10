@@ -142,7 +142,7 @@ export const sheetsContractRouter = s.router(sheetsContract, {
         return { status: 500 as const, body: { error: 'Failed to generate sheet' } };
       }
 
-      const sheet = await createSheetDocument(structure, userId);
+      const sheet = await createSheetDocument(structure, userId, 'ui');
       return { status: 201 as const, body: { id: sheet.id, title: sheet.title } };
     } catch (error) {
       log.error('[Sheets Contract] Error generating sheet:', error);

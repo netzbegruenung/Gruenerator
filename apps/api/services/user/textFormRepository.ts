@@ -217,8 +217,26 @@ async function loadSharesFor(textFormIds: string[]): Promise<Map<string, TextFor
   return byForm;
 }
 
+/** Erreicht die Person `viewer` (SQL-Parameter) die LV-Freigabe `lrs`?
+ * `members`: alle mit `profiles.landesverband_id` = Verband. `lgs`: nur aktive
+ * Mitglieder des LV-Projekts (`groups.auto_landesverband`), also die
+ * Landesgeschäftsstelle — dieselbe Regel wie bei den Vorgaben in
+ * `services/landesverband/landesverbandContent.ts`. */
+function lvShareReaches(viewer: string): string {
+  return `((lrs.audience = 'members' AND EXISTS (
+            SELECT 1 FROM profiles lp
+             WHERE lp.id = ${viewer}::uuid AND lp.landesverband_id = lrs.landesverband_id
+          )) OR EXISTS (
+            SELECT 1 FROM groups lgs
+             INNER JOIN group_memberships lgm
+                     ON lgm.group_id = lgs.id AND lgm.user_id = ${viewer}::uuid AND lgm.is_active = TRUE
+             WHERE lgs.auto_landesverband = lrs.landesverband_id AND lgs.deleted_at IS NULL
+          ))`;
+}
+
 /**
- * The user's own recipes plus every recipe shared into a group they belong to.
+ * The user's own recipes plus every recipe shared into a group they belong to
+ * or with their whole Landesverband (`landesverband_recipe_shares`).
  * Both SELECTs are `*`, so the recipe/sharing columns come along.
  *
  * Shared ones carry `sharedFromGroup`, so the UI can list them apart instead of
@@ -251,7 +269,20 @@ export async function listTextForms(userId: string): Promise<TextForm[]> {
         AND tf.moderation <> 'removed'
         AND tf.deleted_at IS NULL
         AND g.deleted_at IS NULL
-      ORDER BY tf.created_at, tf.id, g.name`,
+     UNION ALL
+     -- LV-weite Freigaben (landesverband_recipe_shares): der Verband steht
+     -- dort, wo sonst das Projekt steht.
+     SELECT tf.*, l.name AS group_name, COALESCE(p.first_name, p.display_name) AS owner_name
+       FROM user_text_forms tf
+       INNER JOIN landesverband_recipe_shares lrs ON lrs.text_form_id = tf.id
+       INNER JOIN landesverbaende l ON l.id = lrs.landesverband_id
+       LEFT JOIN profiles p ON p.id = tf.user_id
+      WHERE tf.user_id <> $2::uuid
+        AND ${lvShareReaches('$2')}
+        AND tf.share_mode <> 'private'
+        AND tf.moderation <> 'removed'
+        AND tf.deleted_at IS NULL
+      ORDER BY created_at, id, group_name`,
     [TEXT_FORM_CONTENT_TYPE, userId]
   )) as unknown as Array<UserTextFormRow & { group_name: string; owner_name: string | null }>;
 
@@ -355,14 +386,21 @@ function viewerAudience(locale: string): Exclude<GroupAudience, 'all'> {
  * every query that has to answer "may this user see this row". A share row of a
  * private recipe grants nothing (#3803) — and setting a recipe to private
  * deletes its rows (`updateTextFormSharing`), so none should remain. A removed recipe grants nothing either: the
- * moderation outcome reaches the Projekte too (#4700); a hidden one stays. */
-const GROUP_SHARE_EXISTS = `(tf.share_mode <> 'private' AND tf.moderation <> 'removed' AND EXISTS (
+ * moderation outcome reaches the Projekte too (#4700); a hidden one stays.
+ *
+ * A Landesverband share (`landesverband_recipe_shares`, set by an LV-admin)
+ * counts as the same kind of share, under the same private/removed bar; whom it
+ * reaches (whole LV or only the LGS) says `lvShareReaches`. */
+const GROUP_SHARE_EXISTS = `(tf.share_mode <> 'private' AND tf.moderation <> 'removed' AND (EXISTS (
           SELECT 1 FROM group_content_shares gcs
            INNER JOIN group_memberships gm
                    ON gm.group_id = gcs.group_id AND gm.user_id = $1::uuid AND gm.is_active = TRUE
            INNER JOIN groups lg ON lg.id = gm.group_id AND lg.deleted_at IS NULL
            WHERE gcs.content_type = $2 AND gcs.content_id = tf.id::text
-        ))`;
+        ) OR EXISTS (
+          SELECT 1 FROM landesverband_recipe_shares lrs
+           WHERE lrs.text_form_id = tf.id AND ${lvShareReaches('$1')}
+        )))`;
 
 /** The public disjunct: listed, authenticated, unmoderated — and custom, never a system override.
  * Also the chat's public injection branch: a hidden recipe stops loading for everyone but

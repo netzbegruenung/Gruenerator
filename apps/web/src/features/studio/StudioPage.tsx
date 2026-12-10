@@ -1,9 +1,9 @@
-import { useAgentStore } from '@gruenerator/chat/stores';
 import { type MediaItem } from '@gruenerator/shared/media-library';
 import { Button } from '@gruenerator/ui';
-import { lazy, Suspense, useCallback, useRef, useState, type DragEvent, type JSX } from 'react';
+import { useCallback, useRef, useState, type DragEvent, type JSX } from 'react';
 import { HiArrowUpTray } from 'react-icons/hi2';
 import { Link, useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 
 import {
   GalleryEmptyState,
@@ -12,12 +12,11 @@ import {
   useGridSize,
 } from '../../components/common/Gallery/parts';
 import LoginRequired from '../../components/common/LoginRequired/LoginRequired';
-import { PageHero, PageHeroSearch, PageShell } from '../../components/common/PageHero';
+import PageContainer from '../../components/common/PageContainer';
+import { PageShell } from '../../components/common/PageHero';
 import { ShareMediaModal } from '../../components/common/ShareMediaModal';
 import { getIcon } from '../../config/icons';
-import { CANVAS_TOOLS, filterWorkplaceTools } from '../../config/workplaceToolsConfig';
 import { useOptimizedAuth } from '../../hooks/useAuth';
-import { useFirstName } from '../../hooks/useFirstName';
 import { useGridColumns } from '../../hooks/useGridColumns';
 import { SubscribedCollectionSection } from '../marketplace/SubscribedCollectionSection';
 import { LinkedEntryCard } from '../media-library/components/LinkedEntryCard';
@@ -32,9 +31,18 @@ import { useUploadQueue } from '../media-library/hooks/useUploadQueue';
 import { mediaTitle } from '../media-library/mediaFormat';
 import { useTrashUndoToast } from '../trash/trashUndoToast';
 import { PopularVorlagenRow } from '../vorlagen/components/PopularVorlagenRow';
-import { ToolCardLink } from '../workplace/components/ArbeitenSections';
+import { WorkplaceHero } from '../workplace/components/WorkplaceHero';
+
+import { FormatStrip } from './components/FormatStrip';
+import { StudioHero } from './components/StudioHero';
+import { VorlagenCategories } from './components/VorlagenCategories';
+import { useEntryActions } from './useEntryActions';
 
 import { cn } from '@/utils/cn';
+
+type DesignEntry = Extract<MediathekEntry, { kind: 'canvas' }>;
+
+const DUPLICATE_FAILED = 'Duplizieren fehlgeschlagen. Bitte versuche es erneut.';
 
 const canShare = (item: MediaItem) => item.mediaType !== 'audio';
 
@@ -75,88 +83,28 @@ function useFileDrop(onFiles: (files: FileList) => void) {
 /** „Deine Inhalte" opens on two rows; „Mehr anzeigen" shows the rest. */
 const COLLAPSED_ROWS = 2;
 
-const HERO_DESCRIPTION = 'Videos, Sharepics, KI-Bilder und Uploads an einem Ort.';
-
 const StickerIcon = getIcon('navigation', 'sticker')!;
 
-/** What the Sharepic card types into the chat composer; the person adds the topic. */
-const SHAREPIC_DRAFT = 'Erstelle ein Sharepic zum Thema ';
-const handToChat = () => useAgentStore.getState().setPendingDraft(SHAREPIC_DRAFT);
-
-/** Each card its own hue, as in „Alles Weitere": the Studio's tools are all green otherwise. */
-const STUDIO_THEMES: Record<string, string> = {
-  'canvas-ki': 'canvas-ki',
-  'studio-videoeditor': 'studio-videoeditor',
-  'reels-untertitel': 'sheets',
-};
-
-// Pulls motion and the drawn chat: loaded only for the one visit that shows it.
-const StudioChatNoticeDialog = lazy(() => import('./StudioChatNoticeDialog'));
-
-/** localStorage key (F0): set once the notice „Sharepics entstehen jetzt im Chat" was closed. */
-export const STUDIO_CHAT_NOTICE_SEEN_KEY = 'studio-chat-notice-seen';
-
-function chatNoticeSeen(): boolean {
-  try {
-    return localStorage.getItem(STUDIO_CHAT_NOTICE_SEEN_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-/** First visit only: tells that Sharepics and KI-Bilder are now made in the chat. */
-function StudioChatNotice(): JSX.Element | null {
-  const navigate = useNavigate();
-  const [show] = useState(() => !chatNoticeSeen());
-  const [open, setOpen] = useState(show);
-  const close = () => {
-    setOpen(false);
-    try {
-      localStorage.setItem(STUDIO_CHAT_NOTICE_SEEN_KEY, '1');
-    } catch {
-      // Private mode: the notice simply shows again next time.
-    }
-  };
-  if (!show) return null;
-  return (
-    <Suspense fallback={null}>
-      <StudioChatNoticeDialog
-        open={open}
-        onOpenChange={(next) => !next && close()}
-        onCreateInChat={() => {
-          close();
-          handToChat();
-          void navigate('/chat');
-        }}
-      />
-    </Suspense>
-  );
-}
-
-/** The Studio's tools as action cards — the same card as the Arbeiten tab's „Mach mehr". */
-function StudioTiles(): JSX.Element {
-  return (
-    <nav aria-label="Neu erstellen">
-      <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 md:grid-cols-3 lg:gap-4">
-        {filterWorkplaceTools(CANVAS_TOOLS).map((tool) => (
-          <li key={tool.id} className="@container">
-            <ToolCardLink
-              tool={{ ...tool, theme: STUDIO_THEMES[tool.id] ?? tool.id }}
-              onClick={tool.id === 'canvas-ki' ? handToChat : undefined}
-            />
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
-}
-
 function Studio(): JSX.Element {
-  const firstName = useFirstName();
   const navigate = useNavigate();
   const filters = useMediaLibraryFilters();
-  const { entries, hasMore, isLoading, isFetchingNextPage, error, loadMore, remove, update } =
-    useMediathek({ typ: filters.type, search: filters.search, sort: filters.sort });
+  const {
+    entries,
+    hasMore,
+    isLoading,
+    isFetchingNextPage,
+    error,
+    loadMore,
+    remove,
+    update,
+    duplicate,
+    rename,
+  } = useMediathek({
+    typ: filters.type,
+    search: filters.search,
+    sort: filters.sort,
+    format: filters.format,
+  });
 
   const [gridSize, toggleGridSize] = useGridSize('mediathek-grid-size');
   const { queue, progress, enqueue, dismiss } = useUploadQueue();
@@ -201,6 +149,16 @@ function Studio(): JSX.Element {
     [handleDeleteEntry]
   );
 
+  const actions = useEntryActions({ rename });
+  const handleDuplicate = useCallback(
+    (entry: DesignEntry) =>
+      void duplicate(entry.id).then(
+        (ok) =>
+          ok ? toast.success(`Kopie von „${entry.title}“ angelegt`) : toast.error(DUPLICATE_FAILED),
+        () => toast.error(DUPLICATE_FAILED)
+      ),
+    [duplicate]
+  );
   const handleOpen = useCallback((item: MediaItem) => setOpenId(item.id), []);
   const handleShare = useCallback((item: MediaItem) => {
     setOpenId(null);
@@ -226,37 +184,11 @@ function Studio(): JSX.Element {
   const canExpand = collapsed && (entries.length > shown.length || hasMore);
 
   return (
-    <PageShell wide>
-      <div className="relative flex flex-col gap-lg pt-lg" {...dropProps}>
-        <PageHero
-          title={firstName ? `Dein Studio, ${firstName}` : 'Dein Studio'}
-          description={
-            <p className="m-0 text-sm leading-relaxed text-pretty text-grey-500 dark:text-grey-400">
-              {HERO_DESCRIPTION}
-            </p>
-          }
-          toolbar={
-            <>
-              <PageHeroSearch
-                query={filters.searchInput}
-                onQuery={filters.setSearchInput}
-                placeholder="Studio durchsuchen…"
-              />
-              <Button asChild variant="ghost" size="icon" className="touch-target">
-                <Link
-                  to="/studio/sticker"
-                  aria-label="Sticker & Hintergründe"
-                  title="Sticker & Hintergründe"
-                >
-                  <StickerIcon aria-hidden className="size-[18px]" />
-                </Link>
-              </Button>
-            </>
-          }
-        />
+    <PageContainer noPadTop className="max-w-none">
+      <div className="relative flex flex-col gap-lg" {...dropProps}>
+        <StudioHero search={filters.searchInput} onSearch={filters.setSearchInput} />
 
-        <StudioTiles />
-        <StudioChatNotice />
+        <FormatStrip />
 
         <SubscribedCollectionSection show="assets" />
 
@@ -267,7 +199,22 @@ function Studio(): JSX.Element {
             <h2 id="studio-inhalte" className="text-xl font-semibold text-foreground-heading">
               Deine Inhalte
             </h2>
-            <MediaToolbar filters={filters} gridSize={gridSize} onToggleGridSize={toggleGridSize} />
+            <div className="flex items-center gap-1 text-grey-500">
+              <MediaToolbar
+                filters={filters}
+                gridSize={gridSize}
+                onToggleGridSize={toggleGridSize}
+              />
+              <Button asChild variant="ghost" size="icon" className="touch-target">
+                <Link
+                  to="/studio/sticker"
+                  aria-label="Sticker & Hintergründe"
+                  title="Sticker & Hintergründe"
+                >
+                  <StickerIcon aria-hidden className="size-[18px]" />
+                </Link>
+              </Button>
+            </div>
           </div>
 
           {error ? (
@@ -298,6 +245,9 @@ function Studio(): JSX.Element {
                           onDownload={handleDownload}
                           onShare={canShare(entry.item) ? handleShare : undefined}
                           onDelete={handleDeleteCard}
+                          onRename={actions.renameMedia}
+                          onOpenAsDesign={actions.openAsDesign}
+                          onSubtitle={actions.subtitle}
                         />
                       ) : (
                         <LinkedEntryCard
@@ -305,6 +255,14 @@ function Studio(): JSX.Element {
                           entry={entry}
                           onOpen={handleOpenLinked}
                           onDelete={handleDeleteLinked}
+                          onRename={actions.startRename}
+                          onDownload={actions.download}
+                          onShare={actions.share}
+                          onDuplicate={handleDuplicate}
+                          onResize={actions.resize}
+                          onSaveAsTemplate={actions.saveAsTemplate}
+                          onEditInChat={actions.editInChat}
+                          onOpenInVideoEditor={actions.openInVideoEditor}
                         />
                       )
                     )
@@ -352,7 +310,8 @@ function Studio(): JSX.Element {
           )}
         </section>
 
-        <PopularVorlagenRow />
+        {!filters.search && <VorlagenCategories />}
+        {!filters.search && <PopularVorlagenRow />}
 
         {isDragging && (
           <div
@@ -379,6 +338,8 @@ function Studio(): JSX.Element {
         />
       )}
 
+      {actions.dialogs}
+
       {sharing && (
         <ShareMediaModal
           isOpen
@@ -393,7 +354,7 @@ function Studio(): JSX.Element {
           }}
         />
       )}
-    </PageShell>
+    </PageContainer>
   );
 }
 
@@ -402,12 +363,12 @@ const StudioPage = (): JSX.Element => {
 
   if (loading) {
     return (
-      <PageShell wide>
-        <PageHero title="Dein Studio" />
+      <PageContainer noPadTop className="max-w-none">
+        <WorkplaceHero title="Was gestaltest du heute?" />
         <GalleryGrid size="small">
           <GallerySkeleton className="aspect-[4/5]" />
         </GalleryGrid>
-      </PageShell>
+      </PageContainer>
     );
   }
 

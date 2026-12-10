@@ -269,7 +269,7 @@ function PresentationsEditorContent() {
         {isGuest && (
           <a
             href={`/login?redirectTo=${encodeURIComponent(`/office/${id}`)}`}
-            className="text-secondary-600 underline"
+            className="text-secondary-600 dark:text-secondary-400 underline"
           >
             Anmelden
           </a>
@@ -286,7 +286,7 @@ function PresentationsEditorContent() {
         </span>
         <a
           href={`/login?redirectTo=${encodeURIComponent(`/office/${id}`)}`}
-          className="text-secondary-600 underline"
+          className="text-secondary-600 dark:text-secondary-400 underline"
         >
           Anmelden
         </a>

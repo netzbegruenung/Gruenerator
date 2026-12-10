@@ -3,6 +3,7 @@ import {
   type ConventionSpeechPublic,
   type SeatType,
 } from '@gruenerator/contracts';
+import { speechDisplayPlace } from '@gruenerator/shared/utils';
 
 import { kvToAgs } from './kvToKreis';
 
@@ -11,7 +12,6 @@ export type ParteitagFilters = {
   seatType: SeatType | null;
   topic: string | null;
   day: string | null;
-  outcome: 'gewaehlt' | 'unterlegen' | null;
   /** AGS des Kreises bzw. der kreisfreien Stadt (NRW). */
   kreis: string | null;
 };
@@ -26,8 +26,6 @@ export function applyFilters(
     if (f.topic && s.topic !== f.topic) return false;
     if (f.day && s.day !== f.day) return false;
     if (f.kreis && kvToAgs(s.kv) !== f.kreis) return false;
-    if (f.outcome === 'gewaehlt' && s.elected !== true) return false;
-    if (f.outcome === 'unterlegen' && !(s.contested && s.elected === false)) return false;
     return true;
   });
 }
@@ -40,8 +38,9 @@ export function listBlocks(
     { block: string; kreisfreieStadt: number; kreis: number; ohne: number }
   >();
   for (const s of speeches) {
-    if (s.elected !== true) continue;
-    const start = Math.floor((s.listPlace - 1) / 10) * 10 + 1;
+    const place = speechDisplayPlace(s);
+    if (place === null) continue;
+    const start = Math.floor((place - 1) / 10) * 10 + 1;
     let row = byStart.get(start);
     if (!row) {
       row = { block: `${start}–${start + 9}`, kreisfreieStadt: 0, kreis: 0, ohne: 0 };
@@ -52,23 +51,6 @@ export function listBlocks(
     else row.ohne += 1;
   }
   return [...byStart.entries()].sort((a, b) => a[0] - b[0]).map(([, row]) => row);
-}
-
-export function resultPoints(
-  speeches: ConventionSpeechPublic[]
-): { listPlace: number; resultPercent: number; area: ConventionArea; name: string }[] {
-  const out: { listPlace: number; resultPercent: number; area: ConventionArea; name: string }[] =
-    [];
-  for (const s of speeches) {
-    if (s.contested || s.resultPercent === null) continue;
-    out.push({
-      listPlace: s.listPlace,
-      resultPercent: s.resultPercent,
-      area: s.area,
-      name: `${s.firstName} ${s.lastName}`.trim(),
-    });
-  }
-  return out;
 }
 
 function tally(values: string[]): [string, number][] {

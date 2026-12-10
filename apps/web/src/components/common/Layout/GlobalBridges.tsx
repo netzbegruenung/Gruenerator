@@ -15,8 +15,10 @@ export function GlobalBridges() {
   const feedbackButton = useAuthStore((s) => s.user?.feedback_button ?? 'text');
   const { pathname } = useLocation();
   // The start page keeps its bottom edge for the composer; the launcher would sit
-  // on top of it and of „Neu erstellen".
+  // on top of it and of the „Neu erstellen" plus.
   const onStartPage = pathname === '/' || pathname === '/start' || pathname.startsWith('/start/');
+  // Wrapped is a full-screen story whose bottom edge holds its own navigation.
+  const onWrapped = pathname === '/wrapped' || pathname.startsWith('/wrapped/');
 
   useDesktopMenu();
 
@@ -37,11 +39,16 @@ export function GlobalBridges() {
   // chat's artifact panel the outer page already shows its own launcher.
   if (isEmbedded() || isInlineEmbed()) return null;
 
-  if (!isAuthenticated || feedbackButton === 'off') return null;
+  if (!isAuthenticated) return null;
 
+  // „Aus" hides only the floating button: Support stays reachable from
+  // the settings and from a reply notification (`?support=1`).
   return (
     <Suspense fallback={null}>
-      <FeedbackWidget variant={feedbackButton} showLauncher={!onStartPage} />
+      <FeedbackWidget
+        variant={feedbackButton === 'off' ? 'text' : feedbackButton}
+        showLauncher={feedbackButton !== 'off' && !onStartPage && !onWrapped}
+      />
     </Suspense>
   );
 }

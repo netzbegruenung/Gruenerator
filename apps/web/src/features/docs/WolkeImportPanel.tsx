@@ -1,5 +1,5 @@
 import { useDocsAdapter } from '@gruenerator/docs';
-import { cn } from '@gruenerator/ui';
+import { cn, Skeleton } from '@gruenerator/ui';
 import {
   type WolkeFileItem,
   getFileIcon,
@@ -96,7 +96,7 @@ export function WolkeImportPanel({ onBusyChange, onImported }: WolkeImportPanelP
               onClick={() => setSelectedShareLinkId(link.id)}
               className="flex items-center gap-2 rounded-lg border border-grey-200 px-3 py-2.5 text-left transition-colors hover:bg-grey-50 dark:border-grey-700 dark:hover:bg-grey-800"
             >
-              <FiFolder className="shrink-0 text-primary-600" />
+              <FiFolder className="shrink-0 text-primary-600 dark:text-primary-400" />
               <div>
                 <span className="text-sm font-medium text-foreground">
                   {link.label || 'Wolke-Verbindung'}
@@ -176,7 +176,7 @@ function WolkeFileBrowser({
     return (
       <div className="flex flex-col gap-1 py-2">
         {[1, 2, 3].map((i) => (
-          <div key={i} className="h-10 rounded-lg bg-black/5 dark:bg-white/5 animate-pulse" />
+          <Skeleton key={i} className="h-10 rounded-lg bg-black/5 dark:bg-white/5" />
         ))}
       </div>
     );

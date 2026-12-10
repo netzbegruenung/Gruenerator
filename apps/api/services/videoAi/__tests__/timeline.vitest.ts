@@ -54,6 +54,27 @@ describe('buildTimeline', () => {
     expect(t.pieces[0].sourceStart).toBeGreaterThan(0.8);
   });
 
+  it('keeps a short pause between sentences that follow on, so the pieces touch', () => {
+    // 0.25 s between the sentences: kept like a pause inside a sentence.
+    const t = buildTimeline(input(['c1.s1', 'c1.s2'], [w('Eins.', 0, 1), w('Zwei.', 1.25, 2)]));
+    expect(t.pieces[0].sourceEnd).toBeCloseTo(1.125);
+    expect(t.pieces[1].sourceStart).toBeCloseTo(1.125);
+    expect(t.pieces[1].outStart).toBeCloseTo(t.pieces[0].outEnd);
+    expect(t.words[1].outStart).toBeCloseTo(t.words[1].start - t.pieces[0].sourceStart);
+  });
+
+  it('still tightens a long pause between sentences, and never across a skipped one', () => {
+    const long = buildTimeline(
+      input(['c1.s1', 'c1.s2'], [w('Eins.', 0, 1), w('Zwei.', 1 + MAX_KEPT_PAUSE_SECONDS + 0.1, 3)])
+    );
+    expect(long.pieces[0].sourceEnd).toBeCloseTo(1 + PADDING_SECONDS);
+    const skipped = buildTimeline(
+      input(['c1.s1', 'c1.s3'], [w('Eins.', 0, 1), w('Zwei.', 1.1, 1.5), w('Drei.', 1.6, 2)])
+    );
+    expect(skipped.pieces[0].sourceEnd).toBeCloseTo(1.05);
+    expect(skipped.pieces[1].sourceStart).toBeCloseTo(1.55);
+  });
+
   it('never pads two adjacent units into the same gap', () => {
     const t = buildTimeline(input(['c1.s1', 'c1.s2'], [w('Eins.', 0, 1), w('Zwei.', 1.05, 2)]));
     expect(t.pieces[0].sourceEnd).toBeLessThanOrEqual(t.pieces[1].sourceStart);

@@ -8,7 +8,9 @@
 import {
   adminContentSyncContract,
   adminReportsContract,
+  adminRenderBenchmarkContract,
   adminStatsContract,
+  adminSupportContract,
   adminVorlagenContract,
   agentVisibilityContract,
   antragsgruenSitesContract,
@@ -22,6 +24,8 @@ import {
   boardSubscriptionsContract,
   boardsContract,
   briefingContract,
+  startSuggestionsContract,
+  friendsContract,
   bundestagQaContract,
   canvasContract,
   chatThreadSharingContract,
@@ -55,8 +59,10 @@ import {
   mcpServersContract,
   mediaImportContract,
   memoryContract,
+  privacyContract,
   modelPreferencesContract,
   monitorContract,
+  wrappedContract,
   notebookCollectionsContract,
   notebookContract,
   notebookSharingContract,
@@ -65,6 +71,7 @@ import {
   nuudelPollsContract,
   parteitageAdminContract,
   parteitageContract,
+  pdfEditorContract,
   podcastsContract,
   presentationsContract,
   promptsContract,
@@ -87,6 +94,7 @@ import {
   speechContract,
   studioAssetsContract,
   subtitlerContract,
+  supportContract,
   tableRepairContract,
   templateInteractionsContract,
   texteContract,
@@ -114,7 +122,9 @@ import type * as ContractsModule from '@gruenerator/contracts';
 export type ContractRegistryName =
   | 'adminContentSyncContract'
   | 'adminReportsContract'
+  | 'adminRenderBenchmarkContract'
   | 'adminStatsContract'
+  | 'adminSupportContract'
   | 'adminVorlagenContract'
   | 'agentVisibilityContract'
   | 'antragsgruenSitesContract'
@@ -128,6 +138,8 @@ export type ContractRegistryName =
   | 'boardSubscriptionsContract'
   | 'boardsContract'
   | 'briefingContract'
+  | 'startSuggestionsContract'
+  | 'friendsContract'
   | 'bundestagQaContract'
   | 'canvasContract'
   | 'chatThreadSharingContract'
@@ -161,8 +173,10 @@ export type ContractRegistryName =
   | 'mcpServersContract'
   | 'mediaImportContract'
   | 'memoryContract'
+  | 'privacyContract'
   | 'modelPreferencesContract'
   | 'monitorContract'
+  | 'wrappedContract'
   | 'notebookCollectionsContract'
   | 'notebookContract'
   | 'notebookSharingContract'
@@ -171,6 +185,7 @@ export type ContractRegistryName =
   | 'nuudelPollsContract'
   | 'parteitageAdminContract'
   | 'parteitageContract'
+  | 'pdfEditorContract'
   | 'podcastsContract'
   | 'presentationsContract'
   | 'promptsContract'
@@ -193,6 +208,7 @@ export type ContractRegistryName =
   | 'speechContract'
   | 'studioAssetsContract'
   | 'subtitlerContract'
+  | 'supportContract'
   | 'tableRepairContract'
   | 'templateInteractionsContract'
   | 'texteContract'
@@ -216,7 +232,9 @@ export type ContractRegistryName =
 export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   adminContentSyncContract,
   adminReportsContract,
+  adminRenderBenchmarkContract,
   adminStatsContract,
+  adminSupportContract,
   adminVorlagenContract,
   agentVisibilityContract,
   antragsgruenSitesContract,
@@ -230,6 +248,8 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   boardSubscriptionsContract,
   boardsContract,
   briefingContract,
+  startSuggestionsContract,
+  friendsContract,
   bundestagQaContract,
   canvasContract,
   chatThreadSharingContract,
@@ -263,8 +283,10 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   mcpServersContract,
   mediaImportContract,
   memoryContract,
+  privacyContract,
   modelPreferencesContract,
   monitorContract,
+  wrappedContract,
   notebookCollectionsContract,
   notebookContract,
   notebookSharingContract,
@@ -273,6 +295,7 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   nuudelPollsContract,
   parteitageAdminContract,
   parteitageContract,
+  pdfEditorContract,
   podcastsContract,
   presentationsContract,
   promptsContract,
@@ -295,6 +318,7 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   speechContract,
   studioAssetsContract,
   subtitlerContract,
+  supportContract,
   tableRepairContract,
   templateInteractionsContract,
   texteContract,

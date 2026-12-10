@@ -6,7 +6,9 @@ import {
   Flag,
   Heart,
   LayoutDashboard,
+  LifeBuoy,
   Megaphone,
+  TriangleAlert,
   MessageSquare,
   Newspaper,
   Share2,
@@ -20,6 +22,7 @@ import {
 import {
   navigateAction,
   openLinkAction,
+  resumeFriendAction,
   setAvatarAction,
   type NotificationAction,
   type NotificationActionContext,
@@ -40,9 +43,13 @@ export interface Notification {
   created_at: string;
 }
 
-export type NotificationGroup = 'documents' | 'board' | 'automations' | 'groups' | 'system';
+export type NotificationGroup =
+  'attention' | 'documents' | 'board' | 'automations' | 'groups' | 'system';
 
 export const NOTIFICATION_GROUPS: Record<NotificationGroup, { label: string; order: number }> = {
+  // Steht oben: hier wartet etwas auf die Person (nach OpenMausBots Inbox-Reiter
+  // „needs you“). Alles andere ist zur Info.
+  attention: { label: 'Braucht dich', order: -1 },
   documents: { label: 'Dokumente', order: 0 },
   board: { label: 'Board', order: 1 },
   // Selbstlaufende Läufe lagen unter „Board", laufen aber auch ganz ohne Board:
@@ -244,12 +251,36 @@ export const NOTIFICATION_TYPES: Record<string, NotificationTypeConfig> = {
     group: 'system',
     actions: (ctx) => [openLinkAction('Notebook öffnen')(ctx)],
   },
+  support_reply: {
+    label: 'Support',
+    description: 'Antworten vom Support und, für Admins, neue Nachrichten an den Support',
+    icon: LifeBuoy,
+    group: 'system',
+    subtypes: ['support_reply', 'support_message'],
+    actions: (ctx) => [openLinkAction('Chat öffnen')(ctx)],
+  },
   daily_briefing: {
     label: 'Tagesbriefing',
     description: 'Deine Übersicht beim ersten Besuch des Tages',
     icon: Sun,
     group: 'system',
     actions: (ctx) => [openLinkAction('Briefing öffnen')(ctx)],
+  },
+  // Zur Info: der Friend hat geschrieben.
+  friend_message: {
+    label: 'Friends',
+    description: 'Wenn dir ein Friend von sich aus schreibt',
+    icon: Megaphone,
+    group: 'system',
+    actions: (ctx) => [openLinkAction('Chat öffnen')(ctx)],
+  },
+  // Braucht dich: der Friend hat sich nach Fehlschlägen abgeschaltet.
+  friend_attention: {
+    label: 'Friends: braucht dich',
+    description: 'Wenn ein Friend nach Fehlern pausiert und du ihn wieder einschalten musst',
+    icon: TriangleAlert,
+    group: 'attention',
+    actions: (ctx) => [resumeFriendAction(ctx), openLinkAction('Chat öffnen')(ctx)],
   },
   new_avatars: {
     label: 'Neue Avatare',

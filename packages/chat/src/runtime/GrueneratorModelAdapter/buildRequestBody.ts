@@ -1,6 +1,7 @@
 import {
   confirmActionTypeSchema,
   EDITOR_EDIT_TOOL_KEYS,
+  sharepicSizeSchema,
   VISUAL_BLOCK_KINDS,
 } from '@gruenerator/contracts';
 
@@ -12,7 +13,12 @@ import { getAvailableClientTools } from '../clientTools';
 import type { parseAllMentions } from '../../lib/mentionParser';
 import type { ThreadMode } from '../../stores/chatStore';
 import type { GrueneratorAdapterConfig } from './types';
-import type { CurrentBoard, CurrentCanvas, NotebookSourceRef } from '@gruenerator/contracts';
+import type {
+  CurrentBoard,
+  CurrentCanvas,
+  NotebookSourceRef,
+  SharepicRegion,
+} from '@gruenerator/contracts';
 
 export type FormattedMessagePart =
   | { type: 'text'; text: string }
@@ -76,11 +82,18 @@ export interface BuildRequestBodyParams {
   injectedCurrentCanvas: CurrentCanvas | undefined;
   injectedAttachmentContext: string | undefined;
   seededInitialAssistantMessage: string | undefined;
+  /** A „Temporärer Chat": set on the first send of a temporary draft and on
+   *  every turn of a temporary thread. The server reads it only when it mints
+   *  the thread (no `threadId` yet, or a reaped thread re-created); otherwise
+   *  the row is the truth. */
+  temporary?: boolean;
   /** Variant marked "active for chat editing" on a sharepic card, if any. */
   currentSharepic: {
     variantId: string;
     canvasId: string | null;
     canvasType: string;
+    /** „Bereich markieren“ for this turn only. */
+    region?: SharepicRegion | null;
   } | null;
   /** Social post marked "active for chat editing" (combined post card), if any. */
   currentSocialPost: { postId: string } | null;
@@ -201,6 +214,7 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
     injectedCurrentCanvas,
     injectedAttachmentContext,
     seededInitialAssistantMessage,
+    temporary,
     currentSharepic,
     currentSocialPost,
   } = params;
@@ -300,8 +314,11 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
     // was built with. A type missing here would be dropped at the parser, so
     // the server must not promise a card for it (see `confirmActions`).
     confirmActions: [...confirmActionTypeSchema.options],
+    // The sizes this bundle's creator spec parser accepts (the enum it was built with).
+    sharepicSizes: [...sharepicSizeSchema.options],
     defaultNotebookId: config.selectedNotebookId || undefined,
     initialAssistantMessage: seededInitialAssistantMessage,
+    temporary: temporary || undefined,
     // Typed mention first: the store's value is ambient (set on popover select,
     // may still carry an earlier turn's choice) — what the user wrote in THIS
     // message is the explicit order. The backend prefers the durable

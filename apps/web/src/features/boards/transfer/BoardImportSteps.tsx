@@ -1,4 +1,4 @@
-import { Button, Input } from '@gruenerator/ui';
+import { Button, Input, useAnnouncement } from '@gruenerator/ui';
 import { useMemo, type ReactNode } from 'react';
 
 import { FIELD_IDS } from '../types';
@@ -7,7 +7,7 @@ import { BoardImportError, type ImportedBoard } from './buildBoard';
 import { TABLE_ROLES, tableToBoard, type ImportTable, type TableMapping } from './importTable';
 
 const selectCls =
-  'h-10 w-full rounded-sm border-0 bg-input-bg px-sm text-sm text-input-text outline-none transition-all focus-visible:ring-[3px] focus-visible:ring-ring/50';
+  'h-10 w-full rounded-sm border-0 bg-input-bg px-sm text-sm text-input-text outline-none transition-all focus-visible:ring-[3px] focus-visible:ring-ring';
 
 export interface TableStep {
   table: ImportTable;
@@ -75,6 +75,7 @@ export function BoardTableMapping({
       return { board: null, text: err instanceof BoardImportError ? err.message : '' };
     }
   }, [step, userId]);
+  useAnnouncement(preview.text, 'polite');
 
   return (
     <form
@@ -120,9 +121,7 @@ export function BoardTableMapping({
           </label>
         ))}
       </div>
-      <p className="text-sm text-grey-500" aria-live="polite">
-        {preview.text}
-      </p>
+      <p className="text-sm text-grey-500">{preview.text}</p>
       <div className="flex flex-wrap justify-end gap-2">
         {secondaryAction}
         <Button type="submit" disabled={busy || !preview.board}>

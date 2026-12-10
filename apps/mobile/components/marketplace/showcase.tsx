@@ -25,6 +25,7 @@ import { WEB_ORIGIN } from '../../services/webOrigin';
 import { BODY_FONT, HEADING_FONT_BOLD, HEADING_FONT_SEMIBOLD, colors, spacing } from '../../theme';
 import { CONTENT_MAX_WIDTH } from '../../theme/layout';
 import { AgentGlyph } from '../agentura/AgentGlyph';
+import { wholeWords } from '../common/wholeWords';
 
 import { marketplaceCardProps } from './kindViews';
 
@@ -96,6 +97,7 @@ export function Shelf({
         <Text
           style={[styles.shelfTitle, large && styles.shelfTitleLarge, { color: theme.text }]}
           accessibilityRole="header"
+          {...wholeWords(title)}
         >
           {title}
         </Text>
@@ -358,7 +360,10 @@ export function PhotoCard({
       ) : null}
       <View style={[styles.photoText, description ? styles.photoTextWide : null]}>
         {kicker ? <Text style={styles.photoKicker}>{kicker.toUpperCase()}</Text> : null}
-        <Text style={[styles.photoTitle, description ? styles.photoTitleLarge : null]}>
+        <Text
+          style={[styles.photoTitle, description ? styles.photoTitleLarge : null]}
+          {...wholeWords(title)}
+        >
           {title}
         </Text>
         {description ? (

@@ -1,6 +1,6 @@
 import { addSiteItem, setSiteField } from '@gruenerator/contracts/site-ydoc';
 import { describe, expect, it, vi } from 'vitest';
-import * as Y from 'yjs';
+import type * as Y from 'yjs';
 
 import { createSiteDraftStore } from './draftStore';
 import { seededDoc } from './testDoc';

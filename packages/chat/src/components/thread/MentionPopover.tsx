@@ -103,7 +103,7 @@ export function MentionPopover({
 /** One sticky header line per group: "REZEPTE · EIGENE" instead of two stacked labels. */
 function MentionGroupHeader({ label, sublabel }: { label: string; sublabel?: string }) {
   return (
-    <div className="sticky top-0 z-[1] flex gap-1 bg-background px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-foreground-muted/60">
+    <div className="sticky top-0 z-[1] flex gap-1 bg-background px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-foreground-muted">
       <span>{label}</span>
       {sublabel ? (
         <>
@@ -178,7 +178,7 @@ function MentionItem({
         onSelect(mentionable);
       }}
     >
-      <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md text-secondary-600">
+      <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md text-secondary-600 dark:text-secondary-400">
         {row.icon ? <row.icon className="h-4 w-4" /> : null}
       </span>
       <span

@@ -13,6 +13,9 @@ export default function FocusedLayout() {
     headerShown: true,
     headerStyle: { backgroundColor: theme.background },
     headerTintColor: theme.text,
+    // Without it iOS names the back button after the screen below, in its route
+    // spelling: VoiceOver read "wissen" on Vorlagen (#6271).
+    headerBackTitle: 'Zurück',
     headerShadowVisible: false,
   };
 
@@ -31,6 +34,7 @@ export default function FocusedLayout() {
       <Stack.Screen name="reel" options={{ ...toolHeader, title: 'Reel' }} />
       <Stack.Screen name="scanner" options={{ ...toolHeader, title: 'Scanner' }} />
       <Stack.Screen name="uebersetzer" options={{ ...toolHeader, title: 'Übersetzer' }} />
+      <Stack.Screen name="studio" options={{ ...toolHeader, title: 'Studio' }} />
       <Stack.Screen name="vorlagen" options={{ ...toolHeader, title: 'Vorlagen' }} />
       <Stack.Screen name="profilbild" options={{ ...toolHeader, title: 'Profilbild' }} />
       <Stack.Screen name="sticker" options={{ ...toolHeader, title: 'Sticker & Hintergründe' }} />
@@ -38,6 +42,15 @@ export default function FocusedLayout() {
       <Stack.Screen
         name="marktplatz/landesverband/[slug]"
         options={{ ...toolHeader, title: 'Marktplatz' }}
+      />
+      <Stack.Screen name="parteitage/index" options={{ ...toolHeader, title: 'Parteitage' }} />
+      <Stack.Screen
+        name="parteitage/[slug]/index"
+        options={{ ...toolHeader, title: 'Parteitag' }}
+      />
+      <Stack.Screen
+        name="parteitage/[slug]/rede/[speechId]"
+        options={{ ...toolHeader, title: 'Rede' }}
       />
       <Stack.Screen name="sticker-neu" options={{ ...toolHeader, title: 'Sticker erstellen' }} />
       <Stack.Screen

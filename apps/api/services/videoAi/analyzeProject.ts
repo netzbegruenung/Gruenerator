@@ -24,6 +24,7 @@ import { recordOperation } from '../usage/UsageTrackingService.js';
 
 import { buildContactSheets, sampleTimes } from './contactSheet.js';
 import { describeAsset, describeFrames } from './describeFrames.js';
+import { observeFaces } from './faces/observeFaces.js';
 import { analyzeClip } from './ffmpegAnalysis.js';
 import {
   type StoredAssetAnalysis,
@@ -115,6 +116,15 @@ export async function analyzeOneClip(
       ];
       const words = input.role === 'footage' ? await transcribe(proxyPath, keyterms) : [];
       const detectors = await analyzeClip(proxyPath);
+      const faces =
+        input.role === 'footage'
+          ? await observeFaces(proxyPath, {
+              duration,
+              sceneCuts: detectors.sceneCuts,
+              width: meta.width,
+              height: meta.height,
+            })
+          : null;
       const sheets = await buildContactSheets(
         proxyPath,
         sampleTimes(duration, detectors.sceneCuts)
@@ -131,6 +141,7 @@ export async function analyzeOneClip(
         words,
         unitBreaks: findUnitBreaks(words),
         detectors,
+        faces,
         cells,
       };
     } catch (error) {

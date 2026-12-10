@@ -128,6 +128,29 @@ describe('applyPresentationOperations', () => {
     expect(getSlidesArray(ydoc).get(1).get('fontSize')).toBe('xs');
   });
 
+  it('sets a text alignment and hands it back to the variant via "auto"', () => {
+    const ydoc = seededDoc();
+    applyPresentationOperations(ydoc, [{ type: 'update_slide', slide: 1, textAlign: 'right' }]);
+    expect(getSlidesArray(ydoc).get(0).get('textAlign')).toBe('right');
+    applyPresentationOperations(ydoc, [
+      { type: 'update_slide', slide: 1, title: 'Neu', textAlign: null },
+    ]);
+    expect(getSlidesArray(ydoc).get(0).get('textAlign')).toBe('right');
+    applyPresentationOperations(ydoc, [{ type: 'update_slide', slide: 1, textAlign: 'auto' }]);
+    expect(getSlidesArray(ydoc).get(0).get('textAlign')).toBeNull();
+  });
+
+  it('creates a slide with a text alignment, defaulting to the variant', () => {
+    const ydoc = seededDoc();
+    applyPresentationOperations(ydoc, [
+      { type: 'add_slide', layout: 'quote', title: '', body: 'Zitat', textAlign: 'center' },
+      { type: 'add_slide', layout: 'quote', title: '', body: 'Zitat', textAlign: 'auto' },
+    ]);
+    const arr = getSlidesArray(ydoc);
+    expect(arr.get(arr.length - 2).get('textAlign')).toBe('center');
+    expect(arr.get(arr.length - 1).get('textAlign')).toBeNull();
+  });
+
   it('does not wipe a background when update_slide sends a null background', () => {
     const ydoc = seededDoc();
     applyPresentationOperations(ydoc, [{ type: 'update_slide', slide: 1, background: '#F5F1E9' }]);

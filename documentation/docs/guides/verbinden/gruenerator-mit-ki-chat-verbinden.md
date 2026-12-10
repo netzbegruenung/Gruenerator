@@ -1,4 +1,5 @@
 ---
+sidebar_label: 'Mit ChatGPT & Co. verbinden'
 laender: [de, at]
 sidebar_position: 5
 tags: [mcp]

@@ -6,12 +6,15 @@ import {
   FiBarChart2,
   FiBookOpen,
   FiCpu,
+  FiFilm,
   FiFlag,
   FiGlobe,
   FiGrid,
   FiInbox,
+  FiKey,
   FiLayers,
   FiLink,
+  FiLifeBuoy,
   FiMap,
   FiMic,
   FiRefreshCw,
@@ -23,7 +26,7 @@ import {
 
 import { type CURRENT_INSTANCE } from '../../config/instance';
 
-import { ReportsNavBadge, VorlagenNavBadge } from './components/AdminNavBadges';
+import { ReportsNavBadge, SupportNavBadge, VorlagenNavBadge } from './components/AdminNavBadges';
 
 type InstanceId = typeof CURRENT_INSTANCE;
 
@@ -57,6 +60,10 @@ export interface AdminSection {
   description?: string;
   /** Zähler neben dem Eintrag in der Navigation, z. B. offene Meldungen. */
   badge?: ComponentType;
+  /** Die Seite liest einen zweiten Pfadteil (`/admin/<id>/<detail>`). */
+  hasDetail?: boolean;
+  /** Ohne Seitenkopf über die ganze Höhe, z. B. ein Chat; die Seite trägt ihre Überschrift selbst. */
+  fullHeight?: boolean;
   available?: (instanceId: InstanceId) => boolean;
   Component: ComponentType;
   /** Lädt das Code-Chunk vorab, ohne die Seite zu zeigen. */
@@ -80,6 +87,19 @@ export const ADMIN_SECTIONS = [
       'Gemeldete Inhalte prüfen, entfernen oder die Meldung verwerfen. Ab drei Meldenden ist ein Inhalt automatisch ausgeblendet.',
     badge: ReportsNavBadge,
     ...lazySection(() => import('./tabs/ReportsTab')),
+  },
+  {
+    id: 'support',
+    group: 'moderation',
+    label: 'Support',
+    icon: FiLifeBuoy,
+    title: 'Support',
+    description:
+      'Anliegen an den Support beantworten und erledigen. Unbeantwortete stehen oben; die Person bekommt deine Antwort als Benachrichtigung und per E-Mail.',
+    badge: SupportNavBadge,
+    hasDetail: true,
+    fullHeight: true,
+    ...lazySection(() => import('./tabs/SupportTab')),
   },
   {
     id: 'vorlagen',
@@ -182,6 +202,16 @@ export const ADMIN_SECTIONS = [
     ...lazySection(() => import('./tabs/AppUpdatesTab')),
   },
   {
+    id: 'sherpa-id',
+    group: 'daten',
+    label: 'Sherpa-ID',
+    icon: FiKey,
+    title: 'Sherpa-ID',
+    description:
+      'Wie viele Personen aus dem Grünen Netz schon ihre Sherpa-ID mitgebracht haben. Sie wird bei jedem Login gesammelt und ist die Grundlage für die Umstellung des Logins.',
+    ...lazySection(() => import('./tabs/SherpaIdTab')),
+  },
+  {
     id: 'content-sync',
     group: 'daten',
     label: 'Content-Sync',
@@ -199,6 +229,7 @@ export const ADMIN_SECTIONS = [
     group: 'werkzeuge',
     label: 'Chunk-Inspektor',
     icon: FiLayers,
+    hasDetail: true,
     title: 'Chunk-Inspektor',
     description:
       'Was der Abruf zu einem Dokument gespeichert hat — die Chunks in ihrer Reihenfolge, mit den Feldern, die im Punkt liegen. Leere Felder sind nicht berechnet worden, sondern nicht gespeichert.',
@@ -234,6 +265,16 @@ export const ADMIN_SECTIONS = [
     title: 'Grüne-API-Test',
     description: 'Die Anbindung an die Grüne-API von Hand ausprobieren.',
     ...lazySection(() => import('./gruene-api/GrueneApiTestView')),
+  },
+  {
+    id: 'render-benchmark',
+    group: 'werkzeuge',
+    label: 'Render-Benchmark',
+    icon: FiFilm,
+    title: 'Render-Benchmark',
+    description:
+      'Misst, wie lange der Server für ein animiertes Reel braucht – mit einer festen Test-Komposition, ohne echte Videos.',
+    ...lazySection(() => import('./render-benchmark/RenderBenchmarkView')),
   },
 ] as const satisfies readonly AdminSection[];
 

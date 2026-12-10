@@ -235,4 +235,17 @@ describe('pandasComputeNode', () => {
     await pandasComputeNode(makeState('{"related": true, "code": "print(1)"}'), { mode: 'fill' });
     expect(requestAt(0).systemPrompt as string).not.toContain('→ 2.114,23');
   });
+
+  it('tells the analysis codegen how to write a calendar file without icalendar', async () => {
+    // Live: „calendar datei aus tabelle erstellen" with a CSV attached — the
+    // export path existed, the format did not.
+    await pandasComputeNode(makeState('{"related": true, "code": "print(1)"}'));
+    const analyse = requestAt(0).systemPrompt as string;
+    expect(analyse).toContain('TZID:Europe/Berlin');
+    expect(analyse).toContain('RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU');
+    expect(analyse).toContain('länger als 75 Bytes falten');
+    // String.raw keeps the escapes as Python sees them, not as JS would read them.
+    expect(analyse).toContain(String.raw`"\r\n"`);
+    expect(analyse).toContain('Datei erstellt: termine.ics');
+  });
 });

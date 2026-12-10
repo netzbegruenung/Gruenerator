@@ -8,14 +8,14 @@ describe('SaveStatusChip', () => {
   it.each([
     ['saving', 'Wird gespeichert …'],
     ['offline', 'Offline – Änderungen bleiben auf diesem Gerät'],
-  ] as const)('shows the %s state in a polite status region', (status, text) => {
+  ] as const)('shows the %s state as visible text', (status, text) => {
     render(<SaveStatusChip status={status} />);
-    expect(screen.getByRole('status')).toHaveTextContent(text);
+    expect(screen.getByText(text)).toBeInTheDocument();
   });
 
   it('shows nothing once saved', () => {
-    render(<SaveStatusChip status="saved" />);
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    const { container } = render(<SaveStatusChip status="saved" />);
+    expect(container).toHaveTextContent('');
   });
 
   it('has no axe violations', async () => {

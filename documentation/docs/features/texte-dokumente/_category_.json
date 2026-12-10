@@ -1,0 +1,11 @@
+{
+  "label": "Texte & Dokumente",
+  "position": 2,
+  "collapsible": false,
+  "description": "Dokumente, Tabellen, Präsentationen, Boards und Websites — dazu Antworten als Explainable oder Podcast.",
+  "link": {
+    "type": "generated-index",
+    "slug": "/features/texte-dokumente",
+    "description": "Dokumente, Tabellen, Präsentationen, Boards und Websites — dazu Antworten als Explainable oder Podcast."
+  }
+}

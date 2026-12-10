@@ -1,6 +1,6 @@
 'use client';
 
-import * as React from 'react';
+import type * as React from 'react';
 
 import { useIsMobile } from '../hooks/use-mobile';
 import { cn } from '../lib/cn';
@@ -113,7 +113,9 @@ function ResponsiveMenuItem({
       className={cn(
         'flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm transition-colors',
         'hover:bg-grey-50 dark:hover:bg-grey-800 active:bg-grey-100 dark:active:bg-grey-700',
-        active && 'bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-400',
+        // primary-300, not 400: on the dark hover ground (grey-800, #3a3a3a)
+        // primary-400 measures 4.2:1, below AA for 14px text; 300 holds 6.0:1.
+        active && 'bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-300',
         disabled && 'opacity-50 cursor-not-allowed',
         className
       )}
@@ -152,7 +154,8 @@ function ResponsiveMenuToggle({
       className={cn(
         'flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm transition-colors',
         'hover:bg-grey-50 dark:hover:bg-grey-800',
-        checked && 'text-primary-700 dark:text-primary-400',
+        // primary-300 for the same reason as ResponsiveMenuItem's active state.
+        checked && 'text-primary-700 dark:text-primary-300',
         className
       )}
     >

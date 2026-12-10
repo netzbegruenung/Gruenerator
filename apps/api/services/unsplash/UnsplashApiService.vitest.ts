@@ -126,6 +126,37 @@ describe('UnsplashApiService.searchPhotos rate limit', () => {
   });
 });
 
+describe('UnsplashApiService.searchPhotos timeout', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('gives up after the timeout the caller passes, not the general 10 s', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () =>
+              reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))
+            );
+          })
+      )
+    );
+
+    const search = new UnsplashApiService('key')
+      .searchPhotos('wald', 1, 4, 'portrait', 4_000)
+      .catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(4_000);
+
+    const error = await search;
+    expect(error).toBeInstanceOf(UnsplashApiError);
+    expect((error as UnsplashApiError).message).toBe('Request timeout');
+  });
+});
+
 describe('UnsplashApiService.searchPhotos attribution', () => {
   const service = new UnsplashApiService('key');
   const photoBy = (instagram_username: string | null) => ({

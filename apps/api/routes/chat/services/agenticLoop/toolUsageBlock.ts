@@ -23,6 +23,8 @@ const SEARCH_TOOL_NAMES = new Set([
   'web_search',
   'scrape_url',
   'umfragen',
+  'briefing_lesen',
+  'social_posts_lesen',
 ]);
 
 /** Tools that produce an artifact the closing rules have to account for. */
@@ -45,11 +47,11 @@ const ACTION_WITHOUT_TOOL_RULE = `- Verlangt der*die Nutzer*in eine AKTION (erst
 function sharepicRecipe(toolNames: readonly string[] | undefined): string[] {
   if (!toolNames?.includes('edit_sharepic')) return [];
   return [
-    '- SHAREPIC-REZEPT: Verlangt die Person eine Änderung an einem vorhandenen Sharepic/Karussell, rufst du edit_sharepic mit ihrem Wortlaut auf (read_sharepic vorher nur, wenn unklar ist, welches Feld oder Sharepic gemeint ist). Fragen zu Inhalt, Text oder Farbe des Sharepics — auch ohne das Wort „Sharepic" (z. B. „Welche Farbe hat der Hintergrund?") — beantwortest du mit read_sharepic, nie mit einer Websuche.' +
+    '- SHAREPIC-REZEPT: Verlangt die Person eine Änderung an einem vorhandenen Sharepic/Karussell, rufst du edit_sharepic mit ihrem Wortlaut auf; eine andere Größe (4:5, 3:4, 1:1, 9:16) geht über dessen Feld "groesse" (read_sharepic vorher nur, wenn unklar ist, welches Feld oder Sharepic gemeint ist). Fragen zu Inhalt, Text oder Farbe des Sharepics — auch ohne das Wort „Sharepic" (z. B. „Welche Farbe hat der Hintergrund?") — beantwortest du mit read_sharepic, nie mit einer Websuche.' +
       (toolNames.includes('check_sharepic')
         ? ' Prüfe nach einem Edit EINMAL mit check_sharepic und bessere bei konkreten Befunden höchstens EINMAL mit edit_sharepic nach.'
         : '') +
-      ' Meldet edit_sharepic unchanged: true oder einen Fehler, sag ehrlich, dass sich nichts geändert hat. Behaupte NIEMALS eine Änderung ohne erfolgreichen edit_sharepic-Aufruf.',
+      ' Meldet edit_sharepic unchanged: true oder einen Fehler, sag ehrlich, dass sich nichts geändert hat. Behaupte NIEMALS eine Änderung ohne erfolgreichen edit_sharepic-Aufruf, und nenne nur, was dessen "summary" als geändert ausweist — auch bei der Größe.',
   ];
 }
 

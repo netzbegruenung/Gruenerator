@@ -21,6 +21,7 @@ import {
 import { useState, memo } from 'react';
 
 import { confirmChatAction } from '../../lib/confirmAction';
+import { useArtifactLiveStore } from '../../stores/artifactLiveStore';
 
 import type { ConfirmActionData, ConfirmActionType } from '../../types/messageMetadata';
 
@@ -47,6 +48,7 @@ const ICON_MAP: Record<ConfirmActionType, typeof FileText> = {
   create_antragsgruen_site: ClipboardList,
   create_antragsgruen_motion: ClipboardList,
   set_antragsgruen_agenda: ClipboardList,
+  edit_doc_text: Pencil,
 };
 
 const GROUP_ACTION_TYPES: ReadonlySet<ConfirmActionType> = new Set([
@@ -101,6 +103,10 @@ export const ConfirmActionCard = memo(function ConfirmActionCard({
     // /projekte und die Sidebar das eben angelegte Projekt so lange nicht.
     if (outcome.status === 'confirmed' && GROUP_LIST_CHANGING_TYPES.has(action.type)) {
       void queryClient.invalidateQueries({ queryKey: GROUPS_QUERY_KEY });
+    }
+    if (outcome.status === 'confirmed' && outcome.appliedPassages?.length) {
+      const docId = outcome.url?.match(/^\/document\/([^/?#]+)/)?.[1];
+      if (docId) useArtifactLiveStore.getState().requestHighlight(docId, outcome.appliedPassages);
     }
     if (outcome.status === 'confirmed' && outcome.url) {
       // /document/<id> is the API's canonical path; the web office route is /office/<id>.
@@ -210,7 +216,7 @@ export const ConfirmActionCard = memo(function ConfirmActionCard({
         <button
           onClick={() => handleConfirm(true)}
           disabled={status === 'loading'}
-          className="px-3 py-1.5 text-sm rounded-full bg-primary text-white hover:bg-primary/90 disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer inline-flex items-center gap-1.5"
+          className="px-3 py-1.5 text-sm rounded-full bg-primary-600 text-white hover:bg-primary-600/90 disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer inline-flex items-center gap-1.5"
         >
           {status === 'loading' ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />

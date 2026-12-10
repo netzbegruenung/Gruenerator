@@ -1,6 +1,6 @@
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
-import { Button, UploadZone } from '@gruenerator/ui';
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { Button, UploadZone, useAnnouncement } from '@gruenerator/ui';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { PiVideoCamera } from 'react-icons/pi';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import * as tus from 'tus-js-client';
@@ -31,6 +31,7 @@ import type {
 } from '../types';
 import type { AutoProcessingResult } from './AutoProcessingScreen';
 import type { AxiosError } from 'axios';
+import type React from 'react';
 import type { Accept } from 'react-dropzone';
 
 import { cn } from '@/utils/cn';
@@ -137,6 +138,7 @@ const SubtitlerPage = (): React.ReactElement => {
   // SubtitleEditor on remount.
   const [segments, setSegments] = useState<SubtitleSegment[]>([]);
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error ?? '', 'assertive');
   const {
     socialText,
     isGenerating,
@@ -726,6 +728,7 @@ const SubtitlerPage = (): React.ReactElement => {
                   projectTitle={
                     loadedProject?.title || (autoSavedProjectId ? 'Auto-Video' : undefined)
                   }
+                  captions={segments}
                   videoUrl={
                     // exportToken wins over auto-download — once the user
                     // has edited subtitles and run an export, that export

@@ -76,6 +76,7 @@ describe('SSEWriter.rendersConfirmAction', () => {
       'create_antragsgruen_site',
       'create_antragsgruen_motion',
       'set_antragsgruen_agenda',
+      'edit_doc_text',
     ]) {
       expect(sse.rendersConfirmAction(newer)).toBe(false);
     }

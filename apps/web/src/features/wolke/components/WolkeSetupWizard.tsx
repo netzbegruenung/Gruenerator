@@ -1,4 +1,4 @@
-import { Button, Input, MultiStepForm } from '@gruenerator/ui';
+import { Button, FieldError, Input, MultiStepForm } from '@gruenerator/ui';
 import {
   useAddShareLink,
   useTestConnection,
@@ -291,15 +291,14 @@ const WolkeSetupWizard = ({ onSuccess, onError, onCancel }: WolkeSetupWizardProp
                           className={cn(passwordRejected && 'border-amber-600')}
                         />
                         {passwordRejected && (
-                          <span
+                          <FieldError
                             id="wizard-password-hint"
-                            role="alert"
-                            className="text-xs text-amber-700 dark:text-amber-400"
+                            className="mt-0 text-xs text-amber-700 dark:text-amber-400"
                           >
                             {password
                               ? 'Das Passwort stimmt nicht. Prüfe es in der Wolke unter „Teilen".'
                               : 'Dieser Ordner ist mit einem Passwort geschützt. Gib das Passwort der Freigabe ein.'}
-                          </span>
+                          </FieldError>
                         )}
                         <span className="text-xs text-grey-400">
                           Wird verschlüsselt gespeichert und nie wieder angezeigt.

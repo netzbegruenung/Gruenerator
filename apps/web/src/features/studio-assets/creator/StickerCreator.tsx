@@ -80,14 +80,14 @@ export function StickerCreator({
 
   const shell = ({ stage, controls }: DesignerParts) => (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
-      <main
+      <div
         // Die Bühne bemisst sich an dieser Fläche (Container-Einheiten), wie im Profilbild.
         className="flex min-w-0 flex-none flex-col items-center justify-center bg-background-alt px-6 py-4 md:flex-1 md:p-6 md:[container-type:size] lg:p-8"
       >
         <div className="w-full max-w-[420px] md:w-[min(560px,100cqw_-_48px,100cqh_-_48px)] md:max-w-none">
           {stage}
         </div>
-      </main>
+      </div>
       <aside className="flex flex-col gap-5 p-5 md:w-[340px] md:flex-none md:overflow-y-auto md:border-l md:border-border md:p-6 lg:w-[400px] lg:p-7">
         <div className="flex flex-col gap-lg">{controls}</div>
       </aside>
@@ -105,7 +105,7 @@ export function StickerCreator({
 
   return (
     <div className={cn('flex min-h-0 flex-col bg-background text-foreground', className)}>
-      <header className="flex flex-none items-center justify-between gap-sm border-b border-border py-2.5 pr-4 pl-14 md:grid md:h-[72px] md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-md md:px-6 md:py-0 lg:px-8">
+      <header className="flex flex-none flex-wrap items-center justify-between gap-sm border-b border-border py-2.5 pr-4 pl-14 md:grid md:h-[72px] md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-md md:px-6 md:py-0 lg:px-8">
         <div className="flex min-w-0 items-center gap-2">
           {headerStart}
           <div className="flex min-w-0 items-baseline gap-3.5">
@@ -137,7 +137,7 @@ export function StickerCreator({
             ))}
           </ToggleGroup>
         )}
-        <div className="flex flex-none items-center justify-end gap-2">
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
           {created || onCreated ? null : (
             <Button asChild variant="outline" className="max-md:hidden">
               <Link to={`/studio/sticker/gestalten${returnTo ? `?return=${returnTo}` : ''}`}>

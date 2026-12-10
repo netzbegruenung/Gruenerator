@@ -265,7 +265,7 @@ export function NotebookSettingsPopover({
               label and tooltip. */}
           <LuSettings2 className="h-4 w-4" />
           {hasActiveBadge && (
-            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">
+            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary-600 px-1 text-[10px] font-bold text-white">
               {categoryActiveCount + sourceActiveCount}
             </span>
           )}
@@ -442,7 +442,7 @@ export function NotebookSettingsPopover({
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-600"
+              className="rounded-full bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-600/90"
             >
               {count != null ? `In ${numberFormat.format(count)} Quellen suchen` : 'Fertig'}
             </button>

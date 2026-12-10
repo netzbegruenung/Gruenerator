@@ -127,6 +127,13 @@ export const OP_NOTES: Record<string, Record<string, OpNote>> = {
       what: 'Hebt eine Zellverbindung wieder auf.',
       examples: ['Trenn die verbundenen Zellen in der Kopfzeile wieder.'],
     },
+    add_chart: {
+      what: 'Setzt ein Diagramm als Bild neben die Daten — Balken, Linie, Fläche, Torte oder Ring. Ändern sich die Zahlen, zeichnet „Einfügen › Diagramm › Diagramme aktualisieren" es neu.',
+      examples: [
+        'Bitte erstelle aus dem Datenbereich ein Balkendiagramm.',
+        'Mach aus den Stimmen pro Partei ein Tortendiagramm.',
+      ],
+    },
     add_conditional_format: {
       what: 'Färbt Zellen automatisch nach einer Regel — die Farbe folgt dem Wert und aktualisiert sich mit.',
       examples: [

@@ -3,6 +3,7 @@ import {
   type Slide,
   type SlideLayout,
   type SlideTransition,
+  supportsTextAlign,
 } from '@gruenerator/contracts';
 import { type ReactNode, useState } from 'react';
 import { FiChevronDown, FiImage, FiX } from 'react-icons/fi';
@@ -13,6 +14,7 @@ import {
   FONT_SIZE_OPTIONS,
   LAYOUTS,
   LAYOUT_LABELS,
+  TEXT_ALIGN_OPTIONS,
   TRANSITIONS,
   TRANSITION_LABELS,
   VARIANT_NAMES,
@@ -33,7 +35,7 @@ export interface SlideDesignPanelProps {
 
 function SectionLabel({ children }: { children: ReactNode }) {
   return (
-    <div className="text-xs font-bold uppercase tracking-[0.06em] text-[#6E7E74] dark:text-grey-400">
+    <div className="text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
       {children}
     </div>
   );
@@ -117,7 +119,9 @@ export function SlideDesignPanel({
                 type="button"
                 // Reset variant/background: the variant index is layout-specific
                 // and the default background changes with the layout.
-                onClick={() => onUpdateSlide({ layout, variant: 0, background: null })}
+                onClick={() =>
+                  onUpdateSlide({ layout, variant: 0, background: null, textAlign: null })
+                }
                 className={segClass(slide.layout === layout)}
               >
                 {LAYOUT_LABELS[layout]}
@@ -168,6 +172,27 @@ export function SlideDesignPanel({
           </div>
         </div>
 
+        {/* Text alignment — title and quote only; null hands it back to the variant. */}
+        {supportsTextAlign(slide.layout) && (
+          <div className="flex flex-col gap-2">
+            <SectionLabel>Ausrichtung</SectionLabel>
+            <div className="flex flex-wrap gap-1.5">
+              {TEXT_ALIGN_OPTIONS.map(({ value, label, title }) => (
+                <button
+                  key={label}
+                  type="button"
+                  title={title}
+                  aria-pressed={(slide.textAlign ?? null) === value}
+                  onClick={() => onUpdateSlide({ textAlign: value })}
+                  className={segClass((slide.textAlign ?? null) === value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Background */}
         <div className="flex flex-col gap-2">
           <SectionLabel>Hintergrund</SectionLabel>
@@ -208,9 +233,7 @@ export function SlideDesignPanel({
         {/* Transitions & animation */}
         <Collapsible title="Übergänge & Animation">
           <div className="flex flex-col gap-2">
-            <div className="text-xs text-[#6E7E74] dark:text-grey-400">
-              Übergang zur nächsten Folie
-            </div>
+            <div className="text-xs text-muted-foreground">Übergang zur nächsten Folie</div>
             <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
@@ -234,7 +257,7 @@ export function SlideDesignPanel({
 
           {slide.layout === 'code' && (
             <div className="flex flex-col gap-2">
-              <div className="text-xs text-[#6E7E74] dark:text-grey-400">Code-Sprache</div>
+              <div className="text-xs text-muted-foreground">Code-Sprache</div>
               <input
                 value={slide.codeLanguage ?? ''}
                 placeholder="z.B. typescript"
@@ -269,7 +292,7 @@ export function SlideDesignPanel({
         {/* Presentation settings (deck-wide) */}
         <Collapsible title="Präsentations-Einstellungen">
           <div className="flex flex-col gap-2">
-            <div className="text-xs text-[#6E7E74] dark:text-grey-400">Marke (Akzentfarbe)</div>
+            <div className="text-xs text-muted-foreground">Marke (Akzentfarbe)</div>
             <div className="flex items-center gap-2.5">
               {theme.accentOptions.map((opt) => (
                 <button
@@ -288,7 +311,7 @@ export function SlideDesignPanel({
             </div>
           </div>
           <div className="flex flex-col gap-2">
-            <div className="text-xs text-[#6E7E74] dark:text-grey-400">Standard-Übergang</div>
+            <div className="text-xs text-muted-foreground">Standard-Übergang</div>
             <select
               value={deckOptions.defaultTransition ?? 'slide'}
               onChange={(e) =>
@@ -326,9 +349,7 @@ export function SlideDesignPanel({
               <div className="text-[13.5px] font-bold text-[#1B2A22] dark:text-grey-100">
                 Automatisch weiter
               </div>
-              <div className="text-xs text-[#6E7E74] dark:text-grey-400">
-                Sekunden pro Folie (0 = aus)
-              </div>
+              <div className="text-xs text-muted-foreground">Sekunden pro Folie (0 = aus)</div>
             </div>
             <input
               type="number"

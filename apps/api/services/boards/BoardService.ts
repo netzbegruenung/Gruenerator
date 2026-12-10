@@ -1,6 +1,7 @@
 import { promisify } from 'util';
-import { gunzip, gzip } from 'zlib';
+import { gzip } from 'zlib';
 
+import { type CreationOrigin } from '@gruenerator/contracts';
 import {
   copyWhiteboardDoc,
   whiteboardTexts as readWhiteboardTexts,
@@ -10,10 +11,10 @@ import * as Y from 'yjs';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { createLogger } from '../../utils/logger.js';
+import { loadYjsDoc } from '../docs/yjsDocLoader.js';
 import { type TxQuery } from '../groups/createInGroup.js';
 import { markdownToPlainText } from '../markdown/MarkdownService.js';
 
-const gunzipAsync = promisify(gunzip);
 const gzipAsync = promisify(gzip);
 const _log = createLogger('BoardService');
 
@@ -143,44 +144,7 @@ const STATUS_COLORS = ['#8da4bf', '#c4b08b', '#7c9885', '#c9a0a0', '#b4a0c9'];
  * Load Yjs document from PostgreSQL (snapshots + incremental updates).
  */
 export async function loadBoardYjsDoc(boardId: string): Promise<Y.Doc | null> {
-  const db = getPostgresInstance();
-  const ydoc = new Y.Doc();
-  let hasData = false;
-
-  const snapshotResult = await db.query(
-    `SELECT snapshot_data, created_at FROM yjs_document_snapshots
-     WHERE document_id = $1 ORDER BY version DESC LIMIT 1`,
-    [boardId]
-  );
-
-  if (snapshotResult.length > 0) {
-    const dec = await gunzipAsync(snapshotResult[0].snapshot_data as Buffer);
-    Y.applyUpdate(ydoc, dec);
-    hasData = true;
-
-    const updates = await db.query(
-      `SELECT update_data FROM yjs_document_updates
-       WHERE document_id = $1 AND created_at > $2 ORDER BY created_at ASC`,
-      [boardId, snapshotResult[0].created_at]
-    );
-    for (const row of updates) {
-      const d = await gunzipAsync(row.update_data as Buffer);
-      Y.applyUpdate(ydoc, d);
-    }
-  } else {
-    const updates = await db.query(
-      `SELECT update_data FROM yjs_document_updates
-       WHERE document_id = $1 ORDER BY created_at ASC`,
-      [boardId]
-    );
-    for (const row of updates) {
-      const d = await gunzipAsync(row.update_data as Buffer);
-      Y.applyUpdate(ydoc, d);
-      hasData = true;
-    }
-  }
-
-  return hasData ? ydoc : null;
+  return loadYjsDoc(boardId);
 }
 
 /**
@@ -239,6 +203,27 @@ export async function listUserBoards(
   return result as unknown as BoardListItem[];
 }
 
+/**
+ * Board-Art aus `collaborative_documents.content`. Die Spalte ist `TEXT`, `pg`
+ * liefert also einen String mit JSON (`{board_type, preview}`); ein Objekt wie
+ * in Tests wird ebenso gelesen. Fehlt die Angabe oder ist sie unlesbar: Kanban.
+ */
+export function boardTypeOfContent(content: unknown): 'kanban' | 'whiteboard' {
+  let value = content;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return 'kanban';
+    }
+  }
+  return value !== null &&
+    typeof value === 'object' &&
+    (value as { board_type?: unknown }).board_type === 'whiteboard'
+    ? 'whiteboard'
+    : 'kanban';
+}
+
 export async function loadBoardState(boardId: string, userId: string): Promise<BoardState | null> {
   const db = getPostgresInstance();
 
@@ -256,8 +241,7 @@ export async function loadBoardState(boardId: string, userId: string): Promise<B
   if (boardResult.length === 0) return null;
 
   const title = boardResult[0].title as string;
-  const content = boardResult[0].content as { board_type?: string } | null;
-  const boardType = content?.board_type ?? 'kanban';
+  const boardType = boardTypeOfContent(boardResult[0].content);
 
   if (boardType === 'whiteboard') {
     const ydoc = await loadBoardYjsDoc(boardId);
@@ -585,15 +569,22 @@ export function postProcessBoardStructure(
 export async function createBoardDocument(
   title: string,
   userId: string,
-  boardType?: 'kanban' | 'whiteboard',
-  /** Eine offene Transaktion (`createInGroup`); ohne sie der Pool. */
-  query: TxQuery = (text, params) => getPostgresInstance().query(text, params)
+  {
+    boardType,
+    query = (text, params) => getPostgresInstance().query(text, params),
+    createdVia = 'ui',
+  }: {
+    boardType?: 'kanban' | 'whiteboard' | undefined;
+    /** Eine offene Transaktion (`createInGroup`); ohne sie der Pool. */
+    query?: TxQuery;
+    createdVia?: CreationOrigin;
+  } = {}
 ): Promise<{ id: string; title: string }> {
   const content = boardType ? JSON.stringify({ board_type: boardType }) : null;
   const result = await query(
     `INSERT INTO collaborative_documents
-      (title, created_by, last_edited_by, document_subtype, permissions, is_public, content)
-     VALUES ($1, $2, $2, $3, $4, false, $5::jsonb)
+      (title, created_by, last_edited_by, document_subtype, permissions, is_public, content, created_via)
+     VALUES ($1, $2, $2, $3, $4, false, $5::jsonb, $6)
      RETURNING id, title`,
     [
       title,
@@ -601,6 +592,7 @@ export async function createBoardDocument(
       BOARDS_SUBTYPE,
       JSON.stringify({ [userId]: { level: 'owner', granted_at: new Date().toISOString() } }),
       content,
+      createdVia,
     ]
   );
   return { id: result[0].id as string, title: result[0].title as string };
@@ -674,28 +666,29 @@ export async function addRowsToBoard(
   const fields = doc.getArray('fields').toJSON() as FieldDef[];
   const now = new Date().toISOString();
 
+  // Plain JSON rows, the shape the web board writes and replaces (`useBoardState`);
+  // a `Y.Map` row could not be edited by the web or by `updateCard` (#6274).
   doc.transact(() => {
     for (const row of rows) {
-      const newRow = new Y.Map();
       const rowId = row.id
         ? String(row.id)
         : `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      newRow.set('id', rowId);
-      newRow.set('createdBy', userId);
-      newRow.set('createdAt', now);
-
-      const cells = new Y.Map();
-      cells.set(FIELD_IDS.TITLE, String(row.title || ''));
       // Ein Spaltenname (Chat, MCP) wird zur Id; Unbekanntes bleibt wie bisher stehen.
       const status = String(row.status || '');
-      cells.set(FIELD_IDS.STATUS, status ? (resolveStatusId(fields, status) ?? status) : '');
-      cells.set(FIELD_IDS.DESCRIPTION, String(row.description || ''));
-      cells.set(FIELD_IDS.DUE_DATE, row.dueDate ? String(row.dueDate) : null);
-      cells.set(FIELD_IDS.LABELS, []);
-      cells.set(FIELD_IDS.ASSIGNEE, assigneeCell(row.assignee));
-      cells.set(FIELD_IDS.LINKED_DOCS, '[]');
-      newRow.set('cells', cells);
-
+      const newRow: RowDef = {
+        id: rowId,
+        createdBy: userId,
+        createdAt: now,
+        cells: {
+          [FIELD_IDS.TITLE]: String(row.title || ''),
+          [FIELD_IDS.STATUS]: status ? (resolveStatusId(fields, status) ?? status) : '',
+          [FIELD_IDS.DESCRIPTION]: String(row.description || ''),
+          [FIELD_IDS.DUE_DATE]: row.dueDate ? String(row.dueDate) : null,
+          [FIELD_IDS.LABELS]: [],
+          [FIELD_IDS.ASSIGNEE]: assigneeCell(row.assignee),
+          [FIELD_IDS.LINKED_DOCS]: '[]',
+        },
+      };
       yRows.push([newRow]);
     }
   });

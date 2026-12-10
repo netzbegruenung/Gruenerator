@@ -25,6 +25,7 @@ import multer from 'multer';
 import { createCorsOptions } from './config/cors.js';
 import { env } from './config/env.js';
 import { CURRENT_INSTANCE } from './config/instance.js';
+import { isMcpAppCorsPath, isMcpAppSandboxOrigin, mcpAppCors } from './config/mcpAppCors.js';
 import { getServerConfig } from './config/serverConfig.js';
 import { siteOrigin } from './config/sitesOrigin.js';
 import { uploadsPath } from './config/uploadsRoot.js';
@@ -56,12 +57,14 @@ import { startBoardAgentWorker } from './services/boards/boardAgentWorker.js';
 import { startBoardScheduleWorker } from './services/boards/boardScheduleWorker.js';
 import { startCardDueReminderWorker } from './services/boards/cardDueReminderWorker.js';
 import { startNotebookLinkCleanup } from './services/cleanup/notebookLinkCleanupService.js';
+import { startTemporaryThreadSweeper } from './services/cleanup/temporaryThreadSweeper.js';
 import { startUploadsCleanup } from './services/cleanup/uploadsCleanupService.js';
 import { startCollabSearchIndexWorker } from './services/docs/collabSearchIndex.js';
 import { startDocsIndexRefresh } from './services/docs/docsIndexRefresh.js';
 import { startDocumentIngestWorker } from './services/document-services/DocumentProcessingService/documentIngestWorker.js';
 import { startDocumentMetaWorker } from './services/documentMeta/documentMetaWorker.js';
 import { startExplainableImageWorker } from './services/explainables/explainableImageWorker.js';
+import { startFriendWorker } from './services/friends/friendWorker.js';
 import { startNotificationCleanup } from './services/notifications/notificationCleanupService.js';
 import { startPodcastWorker } from './services/podcasts/podcastWorker.js';
 import { startRecurringTaskWorker } from './services/recurringTasks/recurringTaskWorker.js';
@@ -76,6 +79,7 @@ import { startCleanupScheduler as startExportCleanup } from './services/subtitle
 import { tusServer, handleBinaryUpload } from './services/subtitler/tusService.js';
 import { shutdownLangfuseTelemetry } from './services/telemetry/langfuseTelemetry.js';
 import { startTrashPurge } from './services/trash/trashPurgeService.js';
+import { startVideoAiRenderWorker } from './services/videoAi/render/renderWorker.js';
 import { startVideoAiWorker } from './services/videoAi/videoAiWorker.js';
 import { getCorsOrigins, PRIMARY_DOMAIN } from './utils/domainUtils.js';
 import { createLogger } from './utils/logger.js';
@@ -121,6 +125,7 @@ if (skipCluster) {
   startUploadsCleanup();
   startNotebookLinkCleanup();
   startTrashPurge();
+  startTemporaryThreadSweeper();
   startNotificationCleanup();
   startDeepResearchCleanup();
   startModelLatencyCleanup();
@@ -205,6 +210,7 @@ if (skipCluster) {
   startUploadsCleanup();
   startNotebookLinkCleanup();
   startTrashPurge();
+  startTemporaryThreadSweeper();
   startNotificationCleanup();
   startDeepResearchCleanup();
   startModelLatencyCleanup();
@@ -287,6 +293,12 @@ async function startWorker(): Promise<void> {
       mcpCors(req, res, next);
       return;
     }
+    // The MCP widget's sandbox gets read-only CORS on fonts and signed
+    // thumbnails; every other origin keeps the strict allowlist.
+    if (isMcpAppCorsPath(req.path) && isMcpAppSandboxOrigin(req.headers.origin)) {
+      mcpAppCors(req, res, next);
+      return;
+    }
     strictCors(req, res, next);
   });
 
@@ -356,6 +368,10 @@ async function startWorker(): Promise<void> {
   // agent + delivers inline. Same cluster-safe claim pattern.
   startRecurringTaskWorker();
 
+  // EXPERIMENTAL (Grünerator Friends): at most one proactive run per person,
+  // friend and day, claimed in the friend_runs ledger → cluster-safe.
+  startFriendWorker();
+
   // Turns uploaded documents into vectors. Same cluster-safe claim; also
   // reclaims rows whose processing died with a previous process, which used to
   // strand them on 'processing' forever.
@@ -370,6 +386,8 @@ async function startWorker(): Promise<void> {
   startPodcastWorker();
   // Analyses and cuts queued KI-Schnitt projects. Same cluster-safe claim.
   startVideoAiWorker();
+  // Renders finished KI-Schnitt videos (ffmpeg, Mediathek, post texts). Same claim.
+  startVideoAiRenderWorker();
 
   // Dispatches the Content Sync workflow on its schedule — GitHub throttles the
   // cron itself (#2972). Cluster-safe: each slot is claimed once in Redis.

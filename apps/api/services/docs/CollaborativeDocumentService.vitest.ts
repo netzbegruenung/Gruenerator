@@ -34,6 +34,8 @@ vi.mock('../canvas/canvasRepository.js', () => ({ deleteReplacedThumbnailShare }
 vi.mock('../../routes/chat/services/threadTrashService.js', () => ({ purgeDocThread }));
 vi.mock('../../utils/reportBackgroundError.js', () => ({ reportBackgroundError }));
 vi.mock('../collab/hocuspocusInternal.js', () => ({ closeCollabRooms }));
+const removeDocumentFiles = vi.hoisted(() => vi.fn(async (_id: string) => undefined));
+vi.mock('../pdfEditor/pdfStorage.js', () => ({ removeDocumentFiles }));
 const removeCollabIndex = vi.hoisted(() => vi.fn(async (_id: string) => undefined));
 vi.mock('./collabSearchIndex.js', () => ({ removeCollabIndex }));
 
@@ -400,5 +402,37 @@ describe('purgeCollaborativeDocument', () => {
     );
     expect(effects).toContain('DELETE FROM yjs_document_snapshots');
     expect(effects).toContain('thumbnail /api/share/tok-1/download');
+  });
+});
+
+describe('purgeCollaborativeDocument — pdf files', () => {
+  beforeEach(() => {
+    removeDocumentFiles.mockClear();
+    reportBackgroundError.mockClear();
+  });
+
+  const pdfRunner = (subtype: string) =>
+    (async (sql: string) =>
+      sql.includes('DELETE FROM collaborative_documents')
+        ? [{ id: 'doc-1', document_subtype: subtype }]
+        : []) as QueryRunner;
+
+  it('removes the files of a pdf document after the row is gone', async () => {
+    expect(await purgeCollaborativeDocument(pdfRunner('pdf'), 'doc-1', null)).toBe(true);
+    expect(removeDocumentFiles).toHaveBeenCalledWith('doc-1');
+  });
+
+  it('leaves other subtypes alone', async () => {
+    await purgeCollaborativeDocument(pdfRunner('docs'), 'doc-1', null);
+    expect(removeDocumentFiles).not.toHaveBeenCalled();
+  });
+
+  it('reports a failing file removal without throwing', async () => {
+    removeDocumentFiles.mockRejectedValueOnce(new Error('disk'));
+    expect(await purgeCollaborativeDocument(pdfRunner('pdf'), 'doc-1', null)).toBe(true);
+    expect(reportBackgroundError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ store: 'pdf_editor_files', id: 'doc-1' })
+    );
   });
 });

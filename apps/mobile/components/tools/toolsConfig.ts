@@ -70,6 +70,15 @@ const VORLAGEN: ToolDef = {
   route: '/(focused)/vorlagen',
 };
 
+/** Web's `/studio`: new designs by format, „Deine Inhalte" and the Vorlagen. */
+const STUDIO: ToolDef = {
+  id: 'studio',
+  title: 'Studio',
+  description: 'Designs, Videos & Vorlagen',
+  icon: toolIconKey('studio'),
+  route: '/(focused)/studio',
+};
+
 /**
  * The Studio tools, mirroring web's Studio overview: the create menu on
  * Arbeiten, and the drawer once starred. Sharepics and KI-Bilder are made in
@@ -112,19 +121,32 @@ export const STUDIO_TOOLS: ToolDef[] = [
 ];
 
 /**
+ * Speeches of a party convention (web: `parteitage`). Admin-only like on web,
+ * so it is not in the static list: `useStudioTools` adds it.
+ */
+export const PARTEITAGE_TOOL: ToolDef = {
+  id: 'parteitage',
+  title: 'Parteitage',
+  description: 'Reden ansehen und schneiden',
+  icon: toolIconKey('parteitage'),
+  route: '/(focused)/parteitage',
+};
+
+/**
  * Ionicons equivalents of the studio tools' shared glyph keys, for the places
  * that speak Ionicons (`EmptyState`, the create sheet's rows).
  */
 export const STUDIO_TOOL_GLYPHS: Record<string, IoniconsIconName> = {
   reel: 'videocam',
   videoeditor: 'film',
+  parteitage: 'mic',
   profilbild: 'person-circle',
   sticker: 'happy',
 };
 
 /**
  * The tools on top of Arbeiten, two rows of four: Grüneratoren, Wissen,
- * Projekte (web's order) and the Marktplatz, then Vorlagen, Übersetzer, Scanner
+ * Projekte (web's order) and the Marktplatz, then Studio, Vorlagen, Übersetzer
  * and „Weitere" — favourites first, the dock sorts. „Weitere" holds the rest,
  * the Doku and the newsletter as links, like web's Weitere menu. Scanner has no
  * web tile; it is the one mobile-only tool.
@@ -143,6 +165,7 @@ export const WORKPLACE_TILES: WorkplaceTool[] = [
   },
   PROJEKTE,
   MARKTPLATZ,
+  STUDIO,
   VORLAGEN,
   {
     id: 'uebersetzer',

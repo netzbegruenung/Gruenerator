@@ -19,6 +19,7 @@ import {
   type chatGraphContract,
   isVisualBlockKind,
   type NotebookSourceRef,
+  resolveSharepicSizes,
 } from '@gruenerator/contracts';
 import { landesverbandRecipeMentions } from '@gruenerator/shared/agents';
 import { type UserRole, stripRoleBlock } from '@gruenerator/shared/roles';
@@ -37,6 +38,7 @@ import {
   resolveUserNotebookDocumentIds,
 } from '../../../config/notebookCollectionMap.js';
 import { acquireThreadRun, type ThreadRunLease } from '../../../services/chat/threadRunLock.js';
+import { friendAgentForThread } from '../../../services/friends/friendThread.js';
 import { readThreadProjectInstructions } from '../../../services/groups/groupInstructions.js';
 import {
   getProjectCollabDocs,
@@ -47,7 +49,12 @@ import { getProjectFileDocumentIds } from '../../../services/groups/projectFiles
 import { readThreadProjectRecipeSettings } from '../../../services/groups/projectLandesverband.js';
 import { getProjectNotebookIds } from '../../../services/groups/projectNotebooks.js';
 import { getProjectRecipeIds } from '../../../services/groups/projectRecipes.js';
-import { getThreadProjectId } from '../../../services/groups/projectRunContext.js';
+import { getThreadProject } from '../../../services/groups/projectRunContext.js';
+import {
+  PROJECT_TASK_PROMPT_LIMIT,
+  loadProjectTaskBoard,
+  type ProjectTaskBoard,
+} from '../../../services/groups/projectTaskBoard.js';
 import { extractLocaleFromRequest } from '../../../services/localization/index.js';
 import {
   loadTurnMemories,
@@ -129,6 +136,7 @@ import {
   getThreadMentionRefs,
   getThreadNotebookSources,
   getThreadToolContext,
+  isThreadTemporary,
   readThreadToolHistory,
   setThreadCloudFiles,
   setThreadMentionRefs,
@@ -357,6 +365,8 @@ async function buildStreamContextInner({
     platform: rawPlatform,
     visualBlocks: rawVisualBlocks,
     confirmActions: rawConfirmActions,
+    sharepicSizes: rawSharepicSizes,
+    temporary: rawTemporary,
   } = body;
   // Which confirm cards this client draws: a card it would drop is refused at
   // `emitToolConfirmAction` instead of being promised to the model.
@@ -639,7 +649,9 @@ async function buildStreamContextInner({
     const thread = await createThread(
       userId,
       agentId ?? 'gruenerator-universal',
-      userText.slice(0, 50) + (userText.length > 50 ? '...' : '') || 'Neue Unterhaltung'
+      userText.slice(0, 50) + (userText.length > 50 ? '...' : '') || 'Neue Unterhaltung',
+      undefined,
+      rawTemporary === true ? { temporary: true } : undefined
     );
     actualThreadId = thread.id;
     isNewThread = true;
@@ -691,10 +703,16 @@ async function buildStreamContextInner({
         extras: { staleThreadId: actualThreadId, userId, agentId },
       });
       const userText = sanitizeMentionTokens(extractTextContent(lastUserMessage.content), 'label');
+      // A reaped thread loses its row, so the client's `temporary` is all
+      // that is left to carry the „Temporärer Chat" over to the new one. The
+      // web sends it on every turn of a temporary thread (from its
+      // `isThreadTemporary` cache), not only on the first send.
       const thread = await createThread(
         userId,
         agentId ?? 'gruenerator-universal',
-        userText.slice(0, 50) + (userText.length > 50 ? '...' : '') || 'Neue Unterhaltung'
+        userText.slice(0, 50) + (userText.length > 50 ? '...' : '') || 'Neue Unterhaltung',
+        undefined,
+        rawTemporary === true ? { temporary: true } : undefined
       );
       actualThreadId = thread.id;
       isNewThread = true;
@@ -1000,16 +1018,20 @@ async function buildStreamContextInner({
   // @notebook-Wahl des Turns schlägt die Vorgabe (`agentNotebookDocIds`).
   let projectFileDocumentIds: string[] = [];
   let projectId: string | null = null;
+  let projectName: string | null = null;
   if (actualThreadId) {
     try {
-      [projectId, projectFileDocumentIds] = await withTimeout(
+      let threadProject: { id: string; name: string } | null;
+      [threadProject, projectFileDocumentIds] = await withTimeout(
         Promise.all([
-          getThreadProjectId(actualThreadId, userId),
+          getThreadProject(actualThreadId, userId),
           getProjectFileDocumentIds(actualThreadId, userId),
         ]),
         EXTERNAL_CONTEXT_TIMEOUT_MS,
         'project files'
       );
+      projectId = threadProject?.id ?? null;
+      projectName = threadProject?.name ?? null;
     } catch (err) {
       log.warn('[StreamContext] Could not load project files (continuing):', err);
     }
@@ -1047,6 +1069,22 @@ async function buildStreamContextInner({
       );
     } catch (err) {
       log.warn('[StreamContext] Could not load project docs (continuing):', err);
+    }
+  }
+
+  // === Aufgaben-Board des Projekts ===
+  // Die fälligsten offenen Karten stehen im Prompt; Änderungen laufen über
+  // `boards_tasks` (projectTaskBoard.ts).
+  let projectTaskBoard: ProjectTaskBoard | null = null;
+  if (projectId) {
+    try {
+      projectTaskBoard = await withTimeout(
+        loadProjectTaskBoard(projectId, userId, PROJECT_TASK_PROMPT_LIMIT),
+        EXTERNAL_CONTEXT_TIMEOUT_MS,
+        'project task board'
+      );
+    } catch (err) {
+      log.warn('[StreamContext] Could not load project task board (continuing):', err);
     }
   }
 
@@ -1212,7 +1250,20 @@ async function buildStreamContextInner({
   // === Memory retrieval (explicit user memory) ===
   // Honor the profile switch (profiles.memory_enabled): off means no block in
   // the prompt and no `memory` tool in the catalog (toolCatalog.ts).
-  const memoryEnabled = user.memory_enabled ?? true;
+  // A „Temporärer Chat" runs exactly as if the switch were off. The column is
+  // the truth for an existing thread (the body's `temporary` only counts when
+  // the server minted the thread above). A failed read fails closed: a turn
+  // without memory is wrong, a temporary chat that learns things is a leak.
+  let temporaryThread = isNewThread && rawTemporary === true;
+  if (actualThreadId && !isNewThread) {
+    try {
+      temporaryThread = await isThreadTemporary(actualThreadId);
+    } catch (err) {
+      log.warn('[StreamContext] Could not read is_temporary — running without memory:', err);
+      temporaryThread = true;
+    }
+  }
+  const memoryEnabled = (user.memory_enabled ?? true) && !temporaryThread;
   let memoryContext: string | null = null;
   let memories: RenderedMemory[] = [];
   let memoryRetrieveTimeMs = 0;
@@ -1221,12 +1272,16 @@ async function buildStreamContextInner({
     try {
       const memoryStartTime = Date.now();
       const turn = await withTimeout(
-        loadTurnMemories(userId, sanitizeMentionTokens(lastUserTextRaw, 'remove')),
+        // Projekt-Gedächtnis: only the project the membership-bound scope
+        // above resolved — never a project id from the request.
+        loadTurnMemories(userId, sanitizeMentionTokens(lastUserTextRaw, 'remove'), {
+          groupId: projectId,
+        }),
         EXTERNAL_CONTEXT_TIMEOUT_MS,
         'memory lookup'
       );
       memories = numberMemories(turn);
-      memoryContext = memories.length > 0 ? renderMemoryLines(memories) : null;
+      memoryContext = memories.length > 0 ? renderMemoryLines(memories, projectName) : null;
       memoryRetrieveTimeMs = Date.now() - memoryStartTime;
       if (memories.length > 0) {
         log.info(
@@ -1341,10 +1396,20 @@ async function buildStreamContextInner({
   const contextWindowTokens = turnContextWindow(modelId);
 
   // === Initialize state ===
+  // A friend thread always runs as its friend (Grünerator Friends), whatever
+  // agent the client has selected.
+  let friendAgentId: string | null = null;
+  if (actualThreadId && !isNewThread) {
+    try {
+      friendAgentId = await friendAgentForThread(actualThreadId);
+    } catch (err) {
+      log.warn('[StreamContext] Could not read the friend of the thread (continuing):', err);
+    }
+  }
   const initialState = await initializeChatState({
     messages: validMessages,
     threadId: actualThreadId,
-    agentId: agentId ?? 'gruenerator-universal',
+    agentId: friendAgentId ?? agentId ?? 'gruenerator-universal',
     userId,
     enabledTools: enabledTools ?? {
       search: true,
@@ -1432,6 +1497,7 @@ async function buildStreamContextInner({
     userLocale,
     clientPlatform: rawPlatform ?? 'web',
     visualBlocks: (rawVisualBlocks ?? []).filter(isVisualBlockKind),
+    sharepicSizes: resolveSharepicSizes(rawSharepicSizes),
     customSystemPrompt,
     roleBausteinActive,
     userRoles,
@@ -1459,7 +1525,14 @@ async function buildStreamContextInner({
     userInstructions,
     projectInstructions,
     projectDocs,
-    project: projectId ? { id: projectId, documentIds: projectFileDocumentIds } : null,
+    projectTaskBoard,
+    project: projectId
+      ? {
+          id: projectId,
+          documentIds: projectFileDocumentIds,
+          ...(projectName ? { name: projectName } : {}),
+        }
+      : null,
     ...(projectRecipeIds.length > 0 && { projectRecipeIds }),
     ...(projectLandesverband && { projectLandesverband }),
     ...(projectRecipesExclusive && { projectRecipesExclusive }),
@@ -1522,6 +1595,7 @@ async function buildStreamContextInner({
     threadToolHistory = history;
   }
   initialState.memoryEnabled = memoryEnabled;
+  if (temporaryThread) initialState.temporaryChat = true;
   initialState.scheduledTasksEnabled = user.scheduled_tasks_enabled ?? false;
   if (memoryContext) {
     initialState.memoryContext = memoryContext;

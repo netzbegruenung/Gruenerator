@@ -17,6 +17,7 @@ import { McpToolUI } from './McpToolUI';
 import { PressemitteilungExamplesToolRender } from './PressemitteilungExamplesToolRender';
 import { ResearchToolRender } from './ResearchToolRender';
 import { RunPythonToolUI } from './RunPythonToolUI';
+import { SharepicToolRender } from './SharepicToolRender';
 import { TabelleAuswertenToolUI } from './TabelleAuswertenToolUI';
 import { ToolApprovalCard, type ToolApprovalState } from './ToolApprovalCard';
 import { ToolGrantCard } from './ToolGrantCard';
@@ -100,6 +101,9 @@ const DEDICATED_RENDERS: Partial<Record<UiToolName, (props: ToolRenderProps) => 
     <AskHumanToolUI args={args ?? {}} result={result} addResult={addResult} />
   ),
   run_python: ({ args, result }) => <RunPythonToolUI args={args ?? {}} result={result} />,
+  sharepic: ({ toolCallId, args, result }) => (
+    <SharepicToolRender toolCallId={toolCallId} args={args ?? {}} result={result} />
+  ),
   website_erkunden: ({ args, result }) => (
     <BrowserSessionToolRender args={args ?? {}} result={result} />
   ),

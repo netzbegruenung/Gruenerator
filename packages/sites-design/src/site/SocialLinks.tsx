@@ -11,7 +11,7 @@ import {
 
 import { type SitesSocialPlatform, sitesSocialPlatformSchema } from '@gruenerator/contracts';
 
-import { siteCopy } from '../model/copy.js';
+import { type siteCopy } from '../model/copy.js';
 import { safeHref } from '../model/links.js';
 
 const ICONS: Record<

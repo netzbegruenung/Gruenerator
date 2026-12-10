@@ -7,20 +7,26 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Request } from 'express';
 
-const { getPostgresAndCheckMembership, closeShareRoom, closeGroupCollabRooms, db } = vi.hoisted(
-  () => ({
-    getPostgresAndCheckMembership: vi.fn(),
-    closeShareRoom: vi.fn(),
-    closeGroupCollabRooms: vi.fn(),
-    db: { queryOne: vi.fn(), exec: vi.fn(), query: vi.fn(), ensureInitialized: vi.fn() },
-  })
-);
+const {
+  getPostgresAndCheckMembership,
+  closeShareRoom,
+  closeGroupCollabRooms,
+  forgetProjectMemories,
+  db,
+} = vi.hoisted(() => ({
+  getPostgresAndCheckMembership: vi.fn(),
+  closeShareRoom: vi.fn(),
+  closeGroupCollabRooms: vi.fn(),
+  forgetProjectMemories: vi.fn(),
+  db: { queryOne: vi.fn(), exec: vi.fn(), query: vi.fn(), ensureInitialized: vi.fn() },
+}));
 
 vi.mock('../groupCore.js', () => ({ getPostgresAndCheckMembership }));
 vi.mock('../../../../services/collab/collabRooms.js', () => ({
   closeShareRoom,
   closeGroupCollabRooms,
 }));
+vi.mock('../../../../services/memory/index.js', () => ({ forgetProjectMemories }));
 vi.mock('../../../../database/services/PostgresService.js', () => ({
   getPostgresInstance: () => db,
 }));
@@ -51,6 +57,7 @@ const orderOf = (re: RegExp) => {
 
 beforeEach(() => {
   closeShareRoom.mockReset().mockResolvedValue(undefined);
+  forgetProjectMemories.mockReset().mockResolvedValue(undefined);
   closeGroupCollabRooms.mockReset().mockResolvedValue(undefined);
   db.queryOne.mockReset().mockResolvedValue({ shared_by_user_id: SHARER });
   db.exec.mockReset().mockResolvedValue({ changes: 1 });
@@ -182,6 +189,8 @@ describe('leaveGroup', () => {
     expect(closeGroupCollabRooms.mock.invocationCallOrder[0]).toBeGreaterThan(
       orderOf(/DELETE FROM group_memberships/)
     );
+    // Projekt-Gedächtnis: leaving ends the person's entries for this project.
+    expect(forgetProjectMemories).toHaveBeenCalledWith('user-leaving', GROUP_ID);
   });
 
   it('closes nothing when the user may not leave', async () => {
@@ -196,5 +205,6 @@ describe('leaveGroup', () => {
 
     expect(res.status).toBe(400);
     expect(closeGroupCollabRooms).not.toHaveBeenCalled();
+    expect(forgetProjectMemories).not.toHaveBeenCalled();
   });
 });

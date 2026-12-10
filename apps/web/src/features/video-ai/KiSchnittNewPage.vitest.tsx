@@ -24,21 +24,64 @@ function serveList(projects: VideoAiProjectListItem[]) {
 }
 
 describe('KiSchnittNewPage', () => {
-  it('lists earlier projects with a short status and their date', async () => {
-    const createdAt = '2026-11-18T09:00:00.000Z';
-    serveList([{ id: ID, slugSuffix: 'a1', title: 'Radweg', status: 'analyzing', createdAt }]);
+  it('lists earlier projects with the running step as a bar and a relative time', async () => {
+    const createdAt = new Date(Date.now() - 2 * 3_600_000).toISOString();
+    serveList([{ id: ID, slugSuffix: 'a1', title: 'Radweg', status: 'cutting', createdAt }]);
     const { container } = renderWithProviders(<KiSchnittNewPage />, {
       route: '/studio/ki-schnitt',
     });
     const row = (await screen.findByRole('link', { name: 'Radweg' })).closest('li')!;
-    expect(within(row).getByText('Läuft')).toBeInTheDocument();
-    // ICU data decides between "18. Nov." and "18. Nov" — ask the same API the page asks.
-    const date = new Date(createdAt).toLocaleDateString('de-DE', {
-      day: 'numeric',
-      month: 'short',
+    const bar = within(row).getByRole('progressbar', { name: 'Fortschritt von „Radweg“' });
+    expect(bar).toHaveAttribute('aria-valuetext', 'Wird geschnitten');
+    expect(within(row).getByText('vor 2 Std.')).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('shows no status for a finished project and nests a cut clip under its video', async () => {
+    const createdAt = '2026-11-18T09:00:00.000Z';
+    const CHILD = '00000000-0000-4000-8000-000000000002';
+    const ORPHAN = '00000000-0000-4000-8000-000000000003';
+    serveList([
+      {
+        id: CHILD,
+        slugSuffix: 'c1',
+        title: 'Clip',
+        status: 'ready',
+        createdAt,
+        parentProjectId: ID,
+      },
+      { id: ID, slugSuffix: 'a1', title: 'Langes Video', status: 'ready', createdAt },
+      {
+        id: ORPHAN,
+        slugSuffix: 'o1',
+        title: 'Clip ohne Video',
+        status: 'failed',
+        createdAt,
+        parentProjectId: '00000000-0000-4000-8000-000000000009',
+      },
+    ]);
+    renderWithProviders(<KiSchnittNewPage />, { route: '/studio/ki-schnitt' });
+    const parentRow = (await screen.findByRole('link', { name: 'Langes Video' })).closest('li')!;
+    expect(within(parentRow).queryByText('Fertig')).toBeNull();
+    expect(
+      within(parentRow.parentElement!).getByRole('link', { name: /Clip$/ })
+    ).toBeInTheDocument();
+    const orphan = screen.getByRole('link', { name: 'Clip ohne Video' }).closest('li')!;
+    expect(within(orphan).getByText('Fehlgeschlagen')).toBeInTheDocument();
+    const links = screen.getAllByRole('link').map((l) => l.textContent);
+    expect(links.indexOf('Langes Video')).toBeLessThan(links.indexOf('↳ Clip'));
+  });
+
+  it('switches to the clips-from-a-long-video way with its own drop zone and hint', async () => {
+    serveList([]);
+    const { container, user } = renderWithProviders(<KiSchnittNewPage />, {
+      route: '/studio/ki-schnitt',
     });
-    expect(within(row).getByText(date)).toBeInTheDocument();
-    expect(within(row).queryByText(/gesichtet/)).toBeNull();
+    expect(screen.getByText(/Videos auswählen oder hierher ziehen/)).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Aus langem Video Clips finden' }));
+    expect(await screen.findByText('Bis 3 Stunden, ein Video')).toBeInTheDocument();
+    expect(screen.getByText(/Langes Video auswählen/)).toBeInTheDocument();
+    expect(screen.queryByText(/Videos auswählen oder hierher ziehen/)).toBeNull();
     expect(await axe(container)).toHaveNoViolations();
   });
 });

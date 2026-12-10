@@ -2,6 +2,7 @@ packages:
   - 'apps/*'
   - 'packages/*'
   - 'services/hocuspocus'
+  - 'services/reel-render'
   - 'documentation'
 
 # Supply-chain settings (docs/CLAUDE-deps.md › B6). Both need pnpm >= 10.21;
@@ -27,9 +28,16 @@ packages:
 # the same state froze every dependency change for the whole window (#3216).
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
-  # ggraphic whiteboard board surface (`@ggraphic/editor/board`, Movm/ggraphic): editor alpha.21
-  # published 2026-12-01 20:03 UTC. Inert from 2026-12-04 20:10 UTC, remove then.
-  - '@ggraphic/editor@0.1.0-alpha.21'
+  # Editor alpha.22 (board pan performance, Movm/ggraphic#239) published 2026-12-01 21:30 UTC.
+  # Inert from 2026-12-04 21:40 UTC, remove then.
+  # Core alpha.9 (Größe ändern: generic page scaling, meta.format in the Y.Doc,
+  # Movm/ggraphic#282) published 2026-12-09 18:19 UTC. Inert from 2026-12-12 18:20 UTC,
+  # remove then.
+  - '@ggraphic/core@0.1.0-alpha.9'
+  # Editor alpha.34 (page surface described by its alt text, chart series with dashes,
+  # patterns and slice labels, layers in the zoom bar; Movm/ggraphic#285, #286)
+  # published 2026-12-10 01:58 UTC. Inert from 2026-12-13 02:00 UTC, remove then.
+  - '@ggraphic/editor@0.1.0-alpha.34'
   # GHSA-ghv9-86vm-4v8m (cross-spawn, critical, Windows only) fails the `pnpm audit`
   # gate in Guards on every PR; the floor below needs the fix release. cross-spawn
   # 7.1.2 published 2026-11-29 03:57 UTC by the same maintainer as 7.0.6.
@@ -68,6 +76,13 @@ trustPolicyIgnoreAfter: 525600
 # `@blocknote/shadcn>tailwind-merge` in pnpm.overrides puts that one subtree on
 # 2.6.0: same range, and old enough to predate the trusted-publishing era.
 # Exact on purpose — a caret resolves straight back to 2.6.1.
+# Same pattern for `hyperframes>puppeteer-core` (services/reel-render): from
+# puppeteer-core 25.13.0 on it pins chromium-bidi 157.0.8090-0, published by the
+# token account chrome-devtools-npm@google.com, while chromium-bidi 17.x came
+# through GitHub trusted publishing -- a downgrade the policy rejects (checked
+# 2026-12-07). 25.12.0 is the last puppeteer-core on chromium-bidi 17.0.2 and
+# still inside hyperframes' `^25.10.0`. Drop the pin once chromium-bidi
+# publishes with provenance again.
 
 # Moved here from .npmrc: pnpm 11 reads only auth and registry settings from
 # .npmrc. Kept as hoisted because Metro/React Native in apps/mobile cannot
@@ -148,6 +163,11 @@ allowBuilds:
   node-sass: false
   protobufjs: false
   unrs-resolver: false
+  # Its postinstall (script/install) only fetches the optional CUDA/TensorRT
+  # provider for GPU hosts. The CPU binaries for darwin/linux/win32 ship inside
+  # the tarball (bin/napi-v*/<os>/<arch>), which is all the KI-Schnitt face
+  # detector (services/videoAi/faces/yunet.ts) uses.
+  onnxruntime-node: false
   # Its postinstall downloads the sentry-cli binary. Mobile never runs it: the
   # upload hooks come from the Expo config plugin, which is deliberately not
   # installed (see apps/mobile/services/errorReporting.ts).
@@ -314,10 +334,21 @@ auditConfig:
     # 2026-11-02; drop once node-forge ships a fix.
     - GHSA-86w9-cpqp-85rv
     # http-cache-semantics <=4.2.0 max-stale cross-user disclosure (no patched
-    # release). Only via apps/api → @crawlee/* → got-scraping → got →
-    # cacheable-request; that code runs only when got gets a `cache` option,
-    # and neither crawlee nor our UrlCrawler passes one. Re-check 2026-11-02.
+    # release). Only via dev tooling: apps/mobile → @expo/ngrok → got@11 and
+    # documentation (Docusaurus) → update-notifier → latest-version →
+    # package-json → got@12, each → cacheable-request; that code runs only when
+    # got gets a `cache` option, and neither passes one. Crawlee 4 no longer
+    # uses got, so apps/api has no path to it. Re-check 2026-11-02.
     - GHSA-ch52-4w7c-c8xp
+    # unzipper <=0.12.3 Zip Slip in Extract() (GHSA-2756-j7rr-9464). Only via
+    # apps/web -> @mertdeveci55/univer-import-export -> @zwight/exceljs 4.4.2
+    # (latest, declares unzipper ^0.10.11, so the patched 0.12.4+ is outside its
+    # range and an override would force a new major line, with other deps, under
+    # an unmaintained fork we cannot test against). exceljs only calls
+    # unzip.Parse() in its streaming WorkbookReader, never Extract(), and the
+    # xlsx import runs in the browser, which has no filesystem to write to.
+    # Re-check 2027-01-08 for a @zwight/exceljs release with a patched unzipper.
+    - GHSA-2756-j7rr-9464
     # braces <=3.0.3 stack exhaustion on nested patterns (no patched release).
     # Via apps/mobile → react-native → metro-file-map → micromatch (the
     # bundler, fed with our own config globs, never shipped in the app).
@@ -394,7 +425,7 @@ overrides:
   '@expo/dom-webview': ~58.0.2
   '@types/react': 19.3.0
   '@types/react-dom': ^19.3.0
-  '@hocuspocus/provider': ^4.8.0
+  '@hocuspocus/provider': ^4.9.0
   '@base-ui/react': ~1.9.0
   '@blocknote/shadcn>@base-ui/react': 1.6.0
   y-prosemirror: ^1.3.7
@@ -406,7 +437,7 @@ overrides:
   markdown-it: '>=14.3.3 <15'
   tar: '>=7.5.11'
   smol-toml: '>=1.9.1'
-  undici: '>=8.12.4'
+  undici: '>=8.14.0'
   '@qdrant/js-client-rest>undici': ^7.30.1
   jsdom: 31.0.1
   # jsdom 31 drives parse5-parser-stream with parse5 8.1's tokenizer
@@ -418,6 +449,12 @@ overrides:
   minimatch@<4: '>=3.1.3 <4'
   minimatch@>=5 <6: '>=5.1.7 <6'
   minimatch@>=9 <10: '>=9.0.6 <10'
+  minimatch@>=11 <12: '>=11.0.8 <12'
+  glob@>=13 <14: '>=13.0.7 <14'
+  glob@>=14 <15: '>=14.0.6 <15'
+  terser@>=5 <6: '>=5.51.3 <6'
+  ws@>=7 <8: '>=7.5.14 <8'
+  ws@>=8 <9: '>=8.23.0 <9'
   brace-expansion@>=1 <2: '>=1.1.20 <2'
   brace-expansion@>=2 <3: '>=2.1.6 <3'
   brace-expansion@>=5 <6: '>=5.0.11 <6'
@@ -425,6 +462,10 @@ overrides:
   # the docs build. Linux servers are not affected, the audit gate is.
   cross-spawn@>=7 <8: '>=7.1.0 <8'
   ajv@<7: '>=6.14.0 <7'
+  # GHSA-77w5-j825-v4qm / GHSA-qmhq-mh7j-xr7c (mongodb <7.8.0). Optional peer
+  # of @better-auth/mongo-adapter via better-auth; we run on Postgres and never
+  # open a MongoDB connection, the audit gate is what fails.
+  mongodb@>=7 <8: '>=7.8.0 <8'
   body-parser@<2: '>=1.20.9 <2'
   body-parser@>=2 <3: '>=2.4.0 <3'
   serialize-javascript: '>=7.1.3'
@@ -434,7 +475,7 @@ overrides:
   node-forge: '>=1.4.2 <2'
   '@tootallnate/once': '>=2.0.0'
   loader-utils: ^2.0.4
-  dompurify: '>=3.4.18'
+  dompurify: '>=3.5.0'
   mermaid: '>=11.16.1'
   kysely: '>=0.28.17'
   fast-uri: '>=4.2.3'
@@ -451,16 +492,16 @@ overrides:
   lodash: '>=4.18.0'
   '@esbuild-kit/core-utils>esbuild': ^0.25.0
   axios: '>=1.21.1'
-  postcss: '>=8.5.32'
+  postcss: '>=8.5.33'
   uuid: '>=14.0.2'
   qs: '>=6.16.1'
   proxy-addr: '>=2.0.8'
   compression: '>=1.8.2'
-  source-map-js: '>=1.2.2'
+  source-map-js: '>=1.2.4'
   js-cookie: '>=3.0.7'
   '@types/js-cookie': '>=3.0.0'
   shell-quote: '>=1.12.0'
-  sharp: '>=0.35.5'
+  sharp: '>=0.35.6'
   seroval: '>=1.6.11'
   seroval-plugins: '>=1.6.11'
   image-size@>=2 <3: '>=2.0.3 <3'
@@ -472,7 +513,7 @@ overrides:
   '@typescript-eslint/utils>ts-api-utils': ^2.5.0
   joi@>=17.0.0 <18.0.0: '>=17.13.9 <18.0.0'
   joi@>=18.0.0: '>=18.3.1 <19'
-  http-proxy-middleware: ^2.0.10
+  http-proxy-middleware: ^2.0.12
   '@istanbuljs/load-nyc-config>js-yaml': ^4.3.2
   gray-matter>js-yaml: ^3.15.2
   js-yaml@>=3 <4: '>=3.15.2 <4'
@@ -486,13 +527,14 @@ overrides:
   tsx>esbuild: ^0.28.1
   '@blocknote/xl-ai>ai': ^6.0.224
   '@blocknote/shadcn>tailwind-merge': 2.6.0
-  '@types/node': 26.6.6
-  '@tanstack/react-query': ^5.108.1
+  hyperframes>puppeteer-core: 25.12.0
+  '@types/node': 26.6.11
+  '@tanstack/react-query': ^5.108.4
   zustand: 5.1.0
   katex: ^0.19.0
   pyodide: ^314.0.8
   react-dropzone: ^20.2.1
-  prosemirror-view: ^1.43.0
+  prosemirror-view: ^1.44.0
   prosemirror-model: ^1.25.13
   prosemirror-transform: ^1.12.7
   '@blocknote/core': ^0.57.0
@@ -501,30 +543,30 @@ overrides:
   '@blocknote/xl-ai': ^0.57.0
   '@blocknote/xl-docx-exporter': ^0.57.0
   '@blocknote/xl-odt-exporter': ^0.57.0
-  '@assistant-ui/core': ^0.3.37
-  '@assistant-ui/store': ^0.3.24
-  '@assistant-ui/react': ^0.15.37
-  '@assistant-ui/tap': ^0.9.26
+  '@assistant-ui/core': ^0.3.38
+  '@assistant-ui/store': ^0.3.25
+  '@assistant-ui/react': ^0.15.38
+  '@assistant-ui/tap': ^0.9.27
   '@assistant-ui/react-markdown': ^0.14.26
   '@assistant-ui/react-streamdown': ^0.3.23
   '@assistant-ui/react-native': 0.1.52
-  '@tiptap/core': ^3.34.0
-  '@tiptap/extension-bold': ^3.34.0
-  '@tiptap/extension-code': ^3.34.0
-  '@tiptap/extension-collaboration': ^3.34.0
-  '@tiptap/extension-document': ^3.34.0
-  '@tiptap/extension-hard-break': ^3.34.0
-  '@tiptap/extension-heading': ^3.34.0
-  '@tiptap/extension-image': ^3.34.0
-  '@tiptap/extension-italic': ^3.34.0
-  '@tiptap/extension-list': ^3.34.0
-  '@tiptap/extension-paragraph': ^3.34.0
-  '@tiptap/extension-strike': ^3.34.0
-  '@tiptap/extension-table': ^3.34.0
-  '@tiptap/extension-text': ^3.34.0
-  '@tiptap/extension-underline': ^3.34.0
-  '@tiptap/extensions': ^3.34.0
-  '@tiptap/pm': ^3.34.0
-  '@tiptap/react': ^3.34.0
-  '@tiptap/static-renderer': ^3.34.0
+  '@tiptap/core': ^3.35.1
+  '@tiptap/extension-bold': ^3.35.1
+  '@tiptap/extension-code': ^3.35.1
+  '@tiptap/extension-collaboration': ^3.35.1
+  '@tiptap/extension-document': ^3.35.1
+  '@tiptap/extension-hard-break': ^3.35.1
+  '@tiptap/extension-heading': ^3.35.1
+  '@tiptap/extension-image': ^3.35.1
+  '@tiptap/extension-italic': ^3.35.1
+  '@tiptap/extension-list': ^3.35.1
+  '@tiptap/extension-paragraph': ^3.35.1
+  '@tiptap/extension-strike': ^3.35.1
+  '@tiptap/extension-table': ^3.35.1
+  '@tiptap/extension-text': ^3.35.1
+  '@tiptap/extension-underline': ^3.35.1
+  '@tiptap/extensions': ^3.35.1
+  '@tiptap/pm': ^3.35.1
+  '@tiptap/react': ^3.35.1
+  '@tiptap/static-renderer': ^3.35.1
   '@babel/core': 7.29.13

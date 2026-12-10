@@ -24,8 +24,9 @@ import {
   Button,
   CardGrid,
   useIsMobile,
+  Skeleton,
 } from '@gruenerator/ui';
-import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { FiChevronDown, FiChevronUp, FiFile, FiPlus, FiUsers } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
@@ -114,6 +115,7 @@ export function DocumentsContent({
   showRecents = true,
   scope,
   officeToolStrip = false,
+  officeStripExtra = null,
   heroTitle,
   heroSubtitle,
   heroTextHiddenOnPhone = false,
@@ -128,6 +130,8 @@ export function DocumentsContent({
    * hub. Each tile opens the gallery or creates an empty resource via the handlers
    * below. */
   officeToolStrip?: boolean;
+  /** Extra pills appended to the office action strip (e.g. "PDF öffnen"). */
+  officeStripExtra?: ReactNode;
   /** Overrides the hero heading (the firstName is appended when present). Used by
    * the /office hub so it doesn't show the generic workplace welcome. */
   heroTitle?: string;
@@ -683,6 +687,7 @@ export function DocumentsContent({
               title="Neues Whiteboard"
               onClick={() => createBlankBoard('whiteboard')}
             />
+            {officeStripExtra}
           </div>
         </section>
       )}
@@ -708,9 +713,9 @@ export function DocumentsContent({
             // the skeleton, never a partial/stale grid or an error flash.
             <CardGrid columns="auto" gap="md">
               {Array.from({ length: 6 }).map((_, i) => (
-                <div
+                <Skeleton
                   key={i}
-                  className="h-[240px] animate-pulse rounded-xl border border-grey-200 bg-grey-100 dark:border-grey-700 dark:bg-grey-800"
+                  className="h-[240px] rounded-xl border border-grey-200 bg-grey-100 dark:border-grey-700 dark:bg-grey-800"
                 />
               ))}
             </CardGrid>

@@ -1,6 +1,7 @@
 'use client';
 
 import { ExternalLink, Globe } from 'lucide-react';
+import * as React from 'react';
 
 import { openSafeNavigationHref, resolveSafeNavigationHref } from '../shared/media';
 
@@ -95,7 +96,22 @@ interface OverflowIndicatorProps {
 }
 
 function OverflowIndicator({ citations, count, variant, onNavigate }: OverflowIndicatorProps) {
-  const { open, handleMouseEnter, handleMouseLeave } = useHoverPopover();
+  const { open, setOpen, containerRef, handleMouseEnter, handleMouseLeave, handleBlur } =
+    useHoverPopover();
+  // Hover must not steal focus, but a keyboard user who opens the list needs
+  // focus inside it — the portaled items are otherwise outside the tab order.
+  const openedByKeyRef = React.useRef(false);
+  const handleTriggerKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openedByKeyRef.current = true;
+      setOpen(true);
+    }
+  };
+  const handleOpenAutoFocus = (e: Event) => {
+    if (!openedByKeyRef.current) e.preventDefault();
+    openedByKeyRef.current = false;
+  };
 
   const handleClick = (citation: SerializableCitation) => {
     const href = resolveSafeNavigationHref(citation.href);
@@ -117,67 +133,79 @@ function OverflowIndicator({ citations, count, variant, onNavigate }: OverflowIn
 
   if (variant === 'inline') {
     return (
+      // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- onBlur only closes the popover once focus leaves this wrapper; the actual control is the button below.
+      <div ref={containerRef} onBlur={handleBlur} className="inline-flex">
+        <Popover open={open}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              onMouseEnter={handleMouseEnter}
+              onMouseLeave={handleMouseLeave}
+              onKeyDown={handleTriggerKeyDown}
+              className={cn(
+                'inline-flex items-center gap-1 rounded-md px-2 py-1',
+                'bg-muted/60 text-sm tabular-nums',
+                'transition-colors duration-150',
+                'hover:bg-muted',
+                'focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none'
+              )}
+            >
+              <span className="text-muted-foreground">+{count} weitere</span>
+            </button>
+          </PopoverTrigger>
+          <PopoverContent
+            side="top"
+            align="start"
+            className="w-80 max-w-[calc(100vw-1rem)] p-1"
+            onMouseEnter={handleMouseEnter}
+            onMouseLeave={handleMouseLeave}
+            onOpenAutoFocus={handleOpenAutoFocus}
+            onEscapeKeyDown={() => setOpen(false)}
+          >
+            {popoverContent}
+          </PopoverContent>
+        </Popover>
+      </div>
+    );
+  }
+
+  // Default variant
+  return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- onBlur only closes the popover once focus leaves this wrapper; the actual control is the button below.
+    <div ref={containerRef} onBlur={handleBlur} className="flex flex-col">
       <Popover open={open}>
         <PopoverTrigger asChild>
           <button
             type="button"
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
+            onKeyDown={handleTriggerKeyDown}
             className={cn(
-              'inline-flex items-center gap-1 rounded-md px-2 py-1',
-              'bg-muted/60 text-sm tabular-nums',
+              'flex items-center justify-center rounded-xl px-4 py-3',
+              'border-border bg-card border border-dashed',
               'transition-colors duration-150',
-              'hover:bg-muted',
-              'focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none'
+              'hover:border-foreground/25 hover:bg-muted/50',
+              'focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none'
             )}
           >
-            <span className="text-muted-foreground">+{count} more</span>
+            <span className="text-muted-foreground text-sm tabular-nums">
+              +{count} weitere Quellen
+            </span>
           </button>
         </PopoverTrigger>
         <PopoverContent
-          side="top"
+          side="bottom"
           align="start"
-          className="w-80 max-w-[calc(100vw-1rem)] p-1"
+          className="w-80 p-1"
           onMouseEnter={handleMouseEnter}
           onMouseLeave={handleMouseLeave}
-          onOpenAutoFocus={(e) => e.preventDefault()}
+          onOpenAutoFocus={handleOpenAutoFocus}
+          onEscapeKeyDown={() => setOpen(false)}
         >
           {popoverContent}
         </PopoverContent>
       </Popover>
-    );
-  }
-
-  // Default variant
-  return (
-    <Popover open={open}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          onMouseEnter={handleMouseEnter}
-          onMouseLeave={handleMouseLeave}
-          className={cn(
-            'flex items-center justify-center rounded-xl px-4 py-3',
-            'border-border bg-card border border-dashed',
-            'transition-colors duration-150',
-            'hover:border-foreground/25 hover:bg-muted/50',
-            'focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none'
-          )}
-        >
-          <span className="text-muted-foreground text-sm tabular-nums">+{count} more sources</span>
-        </button>
-      </PopoverTrigger>
-      <PopoverContent
-        side="bottom"
-        align="start"
-        className="w-80 p-1"
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        onOpenAutoFocus={(e) => e.preventDefault()}
-      >
-        {popoverContent}
-      </PopoverContent>
-    </Popover>
+    </div>
   );
 }
 
@@ -311,7 +339,7 @@ function StackedCitations({ id, citations, className, onNavigate }: StackedCitat
               )}
             </div>
             <span className="text-muted-foreground text-sm tabular-nums">
-              {citations.length} source{citations.length !== 1 && 's'}
+              {citations.length} {citations.length === 1 ? 'Quelle' : 'Quellen'}
             </span>
           </button>
         </PopoverTrigger>

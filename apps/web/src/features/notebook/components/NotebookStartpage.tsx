@@ -172,7 +172,7 @@ export function NotebookStartpage({
             <h1 className={cn(HEADING, 'mb-8')}>{title}</h1>
           </div>
         </div>
-        <div className={cn('w-full max-w-2xl', NOTEBOOK_COMPOSER_ACCENT)}>
+        <div className={cn('w-full max-w-3xl', NOTEBOOK_COMPOSER_ACCENT)}>
           {/* With live hits the filters sit in the hit list's toolbar; the
               settings menu keeps them only where there is no list. */}
           <NotebookComposer

@@ -119,30 +119,29 @@ export const isNewBoardRow = (v: unknown): v is NewBoardRow => {
  * indistinguishable from one created in the browser.
  */
 export function appendRowsToBoardDoc(doc: Y.Doc, rows: NewBoardRow[], userId: string): void {
-  const yRows = doc.getArray<Y.Map<unknown>>('rows');
+  // Plain JSON rows, the shape the web board writes and replaces in place
+  // (`useBoardState`); a `Y.Map` row broke every later edit (#6274).
+  const yRows = doc.getArray<unknown>('rows');
   const now = new Date().toISOString();
   doc.transact(() => {
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
-      const newRow = new Y.Map<unknown>();
-      newRow.set(
-        'id',
-        row.id ?? `row-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 8)}`
-      );
-      newRow.set('createdBy', userId);
-      newRow.set('createdAt', now);
-
-      const cells = new Y.Map<unknown>();
-      cells.set(BOARD_FIELD_IDS.TITLE, row.title);
-      cells.set(BOARD_FIELD_IDS.STATUS, row.status ?? '');
-      cells.set(BOARD_FIELD_IDS.DESCRIPTION, row.description ?? '');
-      cells.set(BOARD_FIELD_IDS.DUE_DATE, row.dueDate ?? null);
-      cells.set(BOARD_FIELD_IDS.LABELS, []);
-      cells.set(BOARD_FIELD_IDS.ASSIGNEE, '');
-      cells.set(BOARD_FIELD_IDS.LINKED_DOCS, '[]');
-      newRow.set('cells', cells);
-
-      yRows.push([newRow]);
+      yRows.push([
+        {
+          id: row.id ?? `row-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 8)}`,
+          createdBy: userId,
+          createdAt: now,
+          cells: {
+            [BOARD_FIELD_IDS.TITLE]: row.title,
+            [BOARD_FIELD_IDS.STATUS]: row.status ?? '',
+            [BOARD_FIELD_IDS.DESCRIPTION]: row.description ?? '',
+            [BOARD_FIELD_IDS.DUE_DATE]: row.dueDate ?? null,
+            [BOARD_FIELD_IDS.LABELS]: [],
+            [BOARD_FIELD_IDS.ASSIGNEE]: '',
+            [BOARD_FIELD_IDS.LINKED_DOCS]: '[]',
+          },
+        },
+      ]);
     }
   }, TRANSACT_ORIGIN);
 }
@@ -339,6 +338,12 @@ export interface DeckChanges {
   pageOps?: Array<{ op: 'add'; index: number; page: PageDef } | { op: 'remove'; pageId: string }>;
   /** Restore: replace the whole page set. Applied last, wins over the rest. */
   replacePages?: PageDef[];
+  /**
+   * The document's format (`meta.format`, a canvas format id). Written beside the pages so an
+   * editor that follows `meta.format` lays them out in the size the host now stores; without it
+   * a document that carries the key would keep its old size.
+   */
+  format?: string;
 }
 
 // Mirrors buildPage in @ggraphic/editor's collab/pagesDoc: the config map is otherwise created
@@ -541,6 +546,8 @@ export function applyDeckChangesToDoc(doc: Y.Doc, changes: DeckChanges): void {
       }
       meta.set(KEY_PAGES_SEEDED, true);
     }
+
+    if (changes.format !== undefined) meta.set(YDOC_KEYS.format, changes.format);
   }, TRANSACT_ORIGIN);
 }
 
@@ -562,6 +569,9 @@ const isPageDef = (v: unknown): v is PageDef => {
 };
 
 function validateDeckChanges(body: Record<string, unknown>): string | null {
+  if (body.format !== undefined && (typeof body.format !== 'string' || body.format === '')) {
+    return 'format must be a non-empty string';
+  }
   if (body.seedPages !== undefined) {
     if (!Array.isArray(body.seedPages) || !body.seedPages.every(isPageDef))
       return 'seedPages must be an array of {id, configId, state}';

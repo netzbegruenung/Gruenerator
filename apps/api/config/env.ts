@@ -199,6 +199,12 @@ const envSchema = z.object({
   BASE_URL: z.string().optional(),
   AUTH_BASE_URL: z.string().optional(),
   WEB_BASE_URL: z.string().optional(),
+  /**
+   * Where the API reaches the web container from inside the deployment
+   * (`http://web:80`). Link previews fetch the app shell from there; unset,
+   * /api/preview/page answers 502 and nginx serves the shell itself.
+   */
+  WEB_INTERNAL_URL: z.string().optional(),
   SITES_HOST: z
     .string()
     .trim()

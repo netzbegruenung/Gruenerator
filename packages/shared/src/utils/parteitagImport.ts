@@ -10,7 +10,11 @@ export type ManifestFile = ConventionManifest['speeches'][number]['files']['reel
 
 /** Every file the manifest names: reel and poster per speech, plus the report. */
 export function manifestFiles(manifest: ConventionManifest): ManifestFile[] {
-  const files = manifest.speeches.flatMap((s) => [s.files.reel, s.files.poster]);
+  const files = manifest.speeches.flatMap((s) =>
+    [s.files.reel, s.files.poster, s.files.posterSmall, s.files.preview].filter(
+      (f): f is ManifestFile => f !== undefined
+    )
+  );
   return manifest.report ? [...files, manifest.report] : files;
 }
 

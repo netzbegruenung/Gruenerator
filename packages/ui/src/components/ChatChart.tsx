@@ -20,6 +20,9 @@ import {
   ChartLegendContent,
   ChartTooltip,
   ChartTooltipContent,
+  seriesDash,
+  seriesFill,
+  seriesPatternDefs,
   type ChartConfig,
 } from './chart';
 
@@ -45,6 +48,10 @@ export interface ChatChartData {
   note?: string;
 }
 
+/** Direct label per slice (WCAG 1.4.1): the name sits at the slice, not only in the legend. */
+const pieSliceLabel = (props: { name?: string | number; percent?: number }) =>
+  `${props.name ?? ''} ${Math.round((props.percent ?? 0) * 100)} %`;
+
 const percentTick = (value: number) => `${Math.round(value * 100)} %`;
 
 export function ChatChart({ data }: { data: ChatChartData }) {
@@ -55,7 +62,8 @@ export function ChatChart({ data }: { data: ChatChartData }) {
     seriesConfig[key] = { label: key, color: colors[i % colors.length] };
   });
 
-  const chart = renderChart(data, colors, seriesConfig);
+  const chartId = `chart-${React.useId().replace(/:/g, '')}`;
+  const chart = renderChart(data, colors, seriesConfig, chartId);
   if (!chart) return null;
 
   return (
@@ -65,14 +73,66 @@ export function ChatChart({ data }: { data: ChatChartData }) {
       ) : null}
       {chart}
       {data.note ? <p className="mt-2 text-xs text-foreground-muted">{data.note}</p> : null}
+      <ChartDataTable data={data} />
     </figure>
   );
+}
+
+/**
+ * Die Werte hinter dem Diagramm als Tabelle (WCAG 1.1.1): ein gezeichnetes
+ * Diagramm sagt einem Screenreader nur einzelne Punkte an, und Farben
+ * unterscheiden die Reihen nicht für alle. Eingeklappt, damit die Antwort
+ * kurz bleibt (#6269).
+ */
+function ChartDataTable({ data }: { data: ChatChartData }) {
+  const columns = [data.xKey, ...data.yKeys];
+  return (
+    <details className="mt-2 text-sm">
+      <summary className="cursor-pointer text-foreground-muted hover:text-foreground">
+        Daten als Tabelle
+      </summary>
+      <div className="mt-2 overflow-x-auto">
+        <table className="w-full border-collapse text-left">
+          {data.title ? <caption className="sr-only">{data.title}</caption> : null}
+          <thead>
+            <tr>
+              {columns.map((key) => (
+                <th key={key} scope="col" className="border border-border px-2 py-1 font-semibold">
+                  {key}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {data.data.map((row, i) => (
+              <tr key={`${String(row[data.xKey])}-${i}`}>
+                <th scope="row" className="border border-border px-2 py-1 font-normal">
+                  {String(row[data.xKey] ?? '')}
+                </th>
+                {data.yKeys.map((key) => (
+                  <td key={key} className="border border-border px-2 py-1 tabular-nums">
+                    {formatCell(row[key])}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
+}
+
+function formatCell(value: string | number | undefined): string {
+  if (typeof value === 'number') return value.toLocaleString('de-DE');
+  return value ?? '';
 }
 
 function renderChart(
   data: ChatChartData,
   colors: string[],
-  seriesConfig: ChartConfig
+  seriesConfig: ChartConfig,
+  chartId: string
 ): React.ReactElement | null {
   if (data.type === 'pie' || data.type === 'donut') {
     const valueKey = data.yKeys[0];
@@ -83,7 +143,7 @@ function renderChart(
       sliceConfig[name] = { label: name, color: colors[i % colors.length] };
     });
     return (
-      <ChartContainer config={sliceConfig} className="min-h-[240px] w-full">
+      <ChartContainer id={chartId.slice(6)} config={sliceConfig} className="min-h-[240px] w-full">
         <PieChart>
           <ChartTooltip content={<ChartTooltipContent hideLabel />} />
           <Pie
@@ -91,6 +151,10 @@ function renderChart(
             dataKey={valueKey}
             nameKey={data.xKey}
             innerRadius={data.type === 'donut' ? 60 : 0}
+            stroke="var(--background, #fff)"
+            strokeWidth={2}
+            label={pieSliceLabel}
+            labelLine
           >
             {data.data.map((_, i) => (
               <Cell key={i} fill={colors[i % colors.length]} />
@@ -109,20 +173,21 @@ function renderChart(
 
   if (data.type === 'line') {
     return (
-      <ChartContainer config={seriesConfig} className="min-h-[240px] w-full">
+      <ChartContainer id={chartId.slice(6)} config={seriesConfig} className="min-h-[240px] w-full">
         <LineChart accessibilityLayer data={data.data}>
           <CartesianGrid vertical={false} />
           <XAxis dataKey={data.xKey} tickLine={false} axisLine={false} tickMargin={8} />
           <YAxis tickLine={false} axisLine={false} tickMargin={8} width={40} />
           <ChartTooltip content={<ChartTooltipContent />} />
           {showLegend ? <ChartLegend content={<ChartLegendContent />} /> : null}
-          {data.yKeys.map((key) => (
+          {data.yKeys.map((key, i) => (
             <Line
               key={key}
               dataKey={key}
               type="monotone"
               stroke={`var(--color-${key})`}
               strokeWidth={2}
+              strokeDasharray={seriesDash(i)}
               dot={false}
             />
           ))}
@@ -133,7 +198,7 @@ function renderChart(
 
   if (data.type === 'area') {
     return (
-      <ChartContainer config={seriesConfig} className="min-h-[240px] w-full">
+      <ChartContainer id={chartId.slice(6)} config={seriesConfig} className="min-h-[240px] w-full">
         <AreaChart accessibilityLayer data={data.data} stackOffset={stackOffset}>
           <CartesianGrid vertical={false} />
           <XAxis dataKey={data.xKey} tickLine={false} axisLine={false} tickMargin={8} />
@@ -146,14 +211,17 @@ function renderChart(
           />
           <ChartTooltip content={<ChartTooltipContent />} />
           {showLegend ? <ChartLegend content={<ChartLegendContent />} /> : null}
-          {data.yKeys.map((key) => (
+          {seriesPatternDefs(chartId, data.yKeys)}
+          {data.yKeys.map((key, i) => (
             <Area
               key={key}
               dataKey={key}
               type="monotone"
               stroke={`var(--color-${key})`}
-              fill={`var(--color-${key})`}
-              fillOpacity={stackId ? 0.5 : 0.2}
+              strokeWidth={2}
+              strokeDasharray={seriesDash(i)}
+              fill={seriesFill(chartId, i, key)}
+              fillOpacity={stackId ? 0.8 : 0.5}
               stackId={stackId}
             />
           ))}
@@ -164,7 +232,7 @@ function renderChart(
 
   // bar (default)
   return (
-    <ChartContainer config={seriesConfig} className="min-h-[240px] w-full">
+    <ChartContainer id={chartId.slice(6)} config={seriesConfig} className="min-h-[240px] w-full">
       <BarChart accessibilityLayer data={data.data} stackOffset={stackOffset}>
         <CartesianGrid vertical={false} />
         <XAxis dataKey={data.xKey} tickLine={false} axisLine={false} tickMargin={8} />
@@ -177,11 +245,14 @@ function renderChart(
         />
         <ChartTooltip content={<ChartTooltipContent />} />
         {showLegend ? <ChartLegend content={<ChartLegendContent />} /> : null}
-        {data.yKeys.map((key) => (
+        {seriesPatternDefs(chartId, data.yKeys)}
+        {data.yKeys.map((key, i) => (
           <Bar
             key={key}
             dataKey={key}
-            fill={`var(--color-${key})`}
+            fill={seriesFill(chartId, i, key)}
+            stroke={`var(--color-${key})`}
+            strokeWidth={1}
             radius={stackId ? 0 : 4}
             stackId={stackId}
           />

@@ -9,7 +9,7 @@ import {
   registerAiTool,
 } from './chatToolBridge.js';
 
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 
 // --- helpers -----------------------------------------------------------------
 
@@ -90,6 +90,21 @@ describe('formatToolResult', () => {
     expect(text).toContain('**Mein Doc**');
     expect(text).toContain(absolutizeUrl('/office/abc'));
     expect(text).not.toContain('— /office/abc');
+  });
+
+  it('keeps id and kind of a row, so read_artifact and edit_artifact can be called over MCP', () => {
+    const { text } = formatToolResult({
+      results: [
+        {
+          title: 'Deck',
+          url: '/studio/canvas/c1',
+          type: 'Präsentation oder Design',
+          id: 'c1',
+          kind: 'canvas',
+        },
+      ],
+    });
+    expect(text).toContain('[kind: canvas, id: c1]');
   });
 
   it('absolutizes url fields in the JSON fallback', () => {

@@ -411,7 +411,7 @@ export const MentionPickerSheet = memo(function MentionPickerSheet({
   }, [source, theme, wolke, connect, webpageUrl, toggleWolke, toggleConnect]);
 
   return (
-    <BottomSheet visible={source != null} onClose={close} maxHeight="80%">
+    <BottomSheet visible={source != null} onClose={close} maxHeight="80%" keyboardAvoiding>
       <Text style={[styles.title, { color: theme.text }]}>{source ? TITLES[source] : ''}</Text>
       <ScrollView>{body}</ScrollView>
       {count > 0 ? (

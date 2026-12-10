@@ -33,6 +33,7 @@ export const DOCUMENT_TYPE_LABELS: Record<CollabSubtype, string> = {
   sheets: 'Tabellenkalkulation',
   presentations: 'Präsentation',
   video: 'Videoprojekt',
+  pdf: 'PDF',
 };
 
 /** A `YYYY-MM-DD` day is a calendar day, not an instant — render it in UTC so no zone shifts it. */
@@ -65,6 +66,7 @@ export const FEATURE_LABELS: Record<UsageFeature, string> = {
   notebook: 'Notebooks',
   voice: 'Voice',
   briefing: 'Tagesbriefing',
+  friends: 'Friends',
   video_ai: 'KI-Schnitt',
   other: 'Sonstiges',
 };

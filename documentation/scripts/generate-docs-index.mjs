@@ -51,13 +51,13 @@ const EXCLUDED_FILES = new Set([
   'basics/finetuning',
   'basics/welches-ki-tool-wofuer',
   'integrationen/chrome-erweiterung',
+  'basics/tools',
 ]);
 
 /** Human labels per top-level folder — becomes the page-map grouping. */
 const CATEGORY_LABELS = {
   basics: 'Basics',
   guides: 'Guides',
-  chat: 'Chat',
   features: 'Features',
   sonstiges: 'Sonstiges',
 };
@@ -496,7 +496,7 @@ function emit(index) {
  */
 
 export interface DocPage {
-  /** Site-relative URL path, e.g. \`/docs/chat/ki-chat\`. */
+  /** Site-relative URL path, e.g. \`/docs/features/chat/ki-chat\`. */
   url: string;
   title: string;
   category: string;

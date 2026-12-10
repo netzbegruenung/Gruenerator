@@ -117,6 +117,13 @@ export const AI_LANES = {
     model: GEMMA_31B_ON_MELIOUS_SPEED.model,
     structuredMode: 'tool',
   },
+  // Post-Texte zum fertig gerenderten KI-Schnitt-Video (render/postTexts.ts):
+  // eine Antwort mit sechs Plattformtexten, gleiche Modellwahl wie `video_ai`.
+  video_ai_posts: {
+    provider: GEMMA_31B_ON_MELIOUS_SPEED.provider,
+    model: GEMMA_31B_ON_MELIOUS_SPEED.model,
+    structuredMode: 'tool',
+  },
 
   // — Fertige Texte. Gemma 4 schreibt das beste Deutsch; es sitzt aus demselben
   //   Grund im Synth-Slot des Chat-Loops.
@@ -206,6 +213,9 @@ export const AI_LANES = {
   editor_ops_board: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
   editor_ops_sheet: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
   editor_ops_presentation: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
+  // PDF-Editor: Formularfelder aus dem Chat füllen (set_field), gleiche Route wie die
+  // anderen Editor-Op-Planer.
+  pdf_field_fill: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
 
   // — Fast helper tasks. Alle auf der `standard`-Stufe: kurze Ausgabe, aber
   //   nutzersichtbare Latenz. Ein Edit an der Stufe bewegt alle fünf.

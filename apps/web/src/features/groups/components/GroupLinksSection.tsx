@@ -1,10 +1,12 @@
-import { CardGrid, SectionHeader } from '@gruenerator/ui';
+import { CardGrid } from '@gruenerator/ui';
 import { memo, useState, useCallback } from 'react';
 import { HiOutlineTrash, HiPencil } from 'react-icons/hi';
+import { PiLink } from 'react-icons/pi';
 
 import { getLinkIcon } from '../config/linkIcons';
 
 import GroupLinkDialog from './GroupLinkDialog';
+import { ProjectCardHeader } from './ProjectCardHeader';
 
 import type { GroupLink } from '../hooks/useGroups';
 
@@ -33,7 +35,7 @@ const GroupLinksSection = memo(
 
     return (
       <div>
-        <SectionHeader size="sm" title="Links" />
+        <ProjectCardHeader icon={PiLink} title="Links" titleId="projekt-links-titel" />
         <CardGrid columns="3">
           {links.map((link) => {
             const IconComponent = getLinkIcon(link.icon);

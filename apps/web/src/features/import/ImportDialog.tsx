@@ -7,9 +7,10 @@ import {
   DialogTitle,
   UploadZone,
   cn,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useCallback, useState } from 'react';
-import { FiUpload } from 'react-icons/fi';
+import { FiFileText, FiType, FiUpload } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
 import { useBoardsTyped } from '../../hooks/useBoardsTyped';
@@ -23,6 +24,7 @@ import { type ImportedBoard } from '../boards/transfer/buildBoard';
 import { parseBoardJson } from '../boards/transfer/importJson';
 import { guessMapping, looksLikeTaskList, readTable } from '../boards/transfer/importTable';
 import { importDocumentFile } from '../docs/importDocument';
+import { uploadPdf } from '../docs/OpenPdfButton';
 import { WolkeImportPanel } from '../docs/WolkeImportPanel';
 import { readWorkbook, titleFromFilename } from '../sheets/readWorkbook';
 
@@ -39,12 +41,14 @@ interface ImportDialogProps {
 type Step =
   | { kind: 'upload' }
   | { kind: 'working'; message: string }
+  | { kind: 'pdfChoice'; file: File }
   | { kind: 'boardChoice'; boards: ImportedBoard[] }
   | { kind: 'boardTable'; table: TableStep; file: File };
 
 /**
- * Ein Import für Dokumente, Tabellen und Boards. Was entsteht, entscheidet die
- * Datei (`routeForFile`): Text- und Office-Dateien werden Dokumente (Server,
+ * Ein Import für Dokumente, PDFs, Tabellen und Boards. Was entsteht, entscheidet die
+ * Datei (`routeForFile`): ein PDF bleibt auf Wunsch ein PDF (PDF-Editor) oder
+ * wird ein Text-Dokument, Text- und Office-Dateien werden Dokumente (Server,
  * OCR), JSON aus Trello/Deck/Wekan wird ein Board, und eine Tabelle wird ein
  * Board, wenn ihre Kopfzeile nach einer Aufgabenliste aussieht — sonst eine
  * Tabelle. Im Board-Schritt bleibt „Als Tabelle importieren" als Ausweg.
@@ -64,6 +68,8 @@ export default function ImportDialog({
   const [step, setStep] = useState<Step>({ kind: 'upload' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(step.kind === 'working' ? step.message : '', 'polite');
+  useAnnouncement(error ?? '', 'assertive');
 
   const close = useCallback(() => {
     onOpenChange(false);
@@ -117,6 +123,46 @@ export default function ImportDialog({
     [close, createDocument, fail, navigate]
   );
 
+  const importAsDocument = useCallback(
+    async (file: File, presentation: boolean) => {
+      setBusy(true);
+      setStep({
+        kind: 'working',
+        message: presentation
+          ? 'Die Präsentation wird als Text-Dokument eingelesen …'
+          : 'Die Datei wird eingelesen …',
+      });
+      try {
+        const documentId = await importDocumentFile(adapter, file);
+        close();
+        adapter.navigateToDocument(documentId);
+      } catch (err) {
+        fail(err, 'Die Datei konnte nicht gelesen werden.');
+      } finally {
+        setBusy(false);
+      }
+    },
+    [adapter, close, fail]
+  );
+
+  const openInPdfEditor = useCallback(
+    async (file: File) => {
+      setBusy(true);
+      setError(null);
+      setStep({ kind: 'working', message: 'Das PDF wird geöffnet …' });
+      try {
+        const documentId = await uploadPdf(file);
+        close();
+        void navigate(`/office/${documentId}`);
+      } catch (err) {
+        fail(err, 'Das PDF konnte nicht geöffnet werden.');
+      } finally {
+        setBusy(false);
+      }
+    },
+    [close, fail, navigate]
+  );
+
   const handleFile = useCallback(
     async (file: File) => {
       setError(null);
@@ -127,17 +173,12 @@ export default function ImportDialog({
             'Diese Datei kann der Grünerator nicht importieren. Möglich sind Dokumente (PDF, Word, ODT, PowerPoint, Text), Tabellen (Excel, CSV, ODS) und Board-Exporte (Trello, Nextcloud Deck, Wekan).'
           );
         }
+        if (route.kind === 'pdf') {
+          setStep({ kind: 'pdfChoice', file });
+          return;
+        }
         if (route.kind === 'document') {
-          setBusy(true);
-          setStep({
-            kind: 'working',
-            message: route.presentation
-              ? 'Die Präsentation wird als Text-Dokument eingelesen …'
-              : 'Die Datei wird eingelesen …',
-          });
-          const documentId = await importDocumentFile(adapter, file);
-          close();
-          adapter.navigateToDocument(documentId);
+          await importAsDocument(file, route.presentation);
           return;
         }
         if (route.kind === 'boardJson') {
@@ -167,7 +208,7 @@ export default function ImportDialog({
         setBusy(false);
       }
     },
-    [adapter, close, fail, importBoard, importSheet, userId]
+    [fail, importAsDocument, importBoard, importSheet, userId]
   );
 
   const showSourceSwitch = step.kind === 'upload';
@@ -255,8 +296,39 @@ export default function ImportDialog({
             />
           )}
 
+          {step.kind === 'pdfChoice' && (
+            <div className="flex flex-col gap-2">
+              <p className="m-0 text-sm text-muted-foreground">
+                Was soll aus „{step.file.name}“ werden?
+              </p>
+              <PdfChoiceButton
+                icon={FiFileText}
+                title="Als PDF bearbeiten"
+                description="Das Original bleibt erhalten. Ausfüllen, schwärzen, kommentieren."
+                disabled={busy}
+                onClick={() => void openInPdfEditor(step.file)}
+              />
+              <PdfChoiceButton
+                icon={FiType}
+                title="Als Text-Dokument einlesen"
+                description="Der Text wird übernommen und lässt sich frei umschreiben."
+                disabled={busy}
+                onClick={() => void importAsDocument(step.file, false)}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                className="self-start"
+                disabled={busy}
+                onClick={() => setStep({ kind: 'upload' })}
+              >
+                Andere Datei
+              </Button>
+            </div>
+          )}
+
           {step.kind === 'working' && (
-            <div className="flex items-center justify-center gap-2 py-8" role="status">
+            <div className="flex items-center justify-center gap-2 py-8">
               <div className="h-5 w-5 animate-spin rounded-full border-2 border-grey-300 border-t-primary-600" />
               <span className="text-sm text-grey-500">{step.message}</span>
             </div>
@@ -300,13 +372,38 @@ export default function ImportDialog({
             />
           )}
 
-          {error && (
-            <p className="text-center text-sm text-red-600 dark:text-red-400" role="alert">
-              {error}
-            </p>
-          )}
+          {error && <p className="text-center text-sm text-red-600 dark:text-red-400">{error}</p>}
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function PdfChoiceButton({
+  icon: Icon,
+  title,
+  description,
+  disabled,
+  onClick,
+}: {
+  icon: typeof FiFileText;
+  title: string;
+  description: string;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="flex cursor-pointer items-start gap-3 rounded-xl border border-grey-200 bg-transparent p-3 text-left transition-colors hover:bg-grey-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:cursor-default disabled:opacity-60 dark:border-grey-700 dark:hover:bg-grey-800/40"
+    >
+      <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-foreground-heading" />
+      <span className="flex min-w-0 flex-col">
+        <span className="font-medium text-foreground-heading">{title}</span>
+        <span className="text-xs text-muted-foreground">{description}</span>
+      </span>
+    </button>
   );
 }

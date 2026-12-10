@@ -74,6 +74,14 @@ export const chatThreads = pgTable(
     // groups(id) ON DELETE SET NULL. A thread has one home space (personal or
     // team); it can additionally be shared to more spaces via group_content_shares.
     group_id: uuid('group_id'),
+    // Temporärer Chat: not listed, no memory, never in search or recall,
+    // hard-deleted 24 h after the last message (temporaryThreadSweeper).
+    is_temporary: boolean('is_temporary').notNull().default(false),
+    // Grünerator Friends: the one persistent thread of a person with a friend
+    // (`friendIdSchema`). Not listed under "Chats" (threadsContractRouter).
+    friend_id: text('friend_id'),
+    /** `creationOriginSchema`; NULL on rows from before 12/2026. */
+    created_via: text('created_via').default('ui'),
   },
   (t) => [
     index('idx_chat_threads_tags').using('gin', t.tags),
@@ -111,6 +119,8 @@ export const chatThreadAttachments = pgTable(
     // Raw file bytes (base64) for tabular attachments only — lets the in-browser
     // pandas interpreter be rehydrated after a thread reload / on another device.
     file_data: text('file_data'),
+    // Upload-time AcroForm verdict for PDFs (every PDF ≤ 8 MB keeps its bytes).
+    pdf_fillable: boolean('pdf_fillable').notNull().default(false),
     // Qdrant document id when a large prose doc was chunked+embedded — follow-up
     // turns retrieve it via RAG instead of re-injecting its truncated full text.
     document_id: uuid('document_id'),

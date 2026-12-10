@@ -15,6 +15,7 @@ import {
   getThreadAgentId,
   getThreadSlugSuffix,
   isThreadCollaborative,
+  isThreadTemporary,
   lookupThreadBySlugSuffix,
   resolveThreadBySlugSuffix,
 } from './GrueneratorThreadListAdapter';
@@ -213,6 +214,73 @@ describe('initialize', () => {
       expect.not.objectContaining({ teamShared: true })
     );
     expect(isThreadCollaborative('thread-priv')).toBe(false);
+  });
+
+  it('starts a „Temporärer Chat" from the draft flag and remembers it', async () => {
+    useAgentStore.setState({ threadMode: 'chat', customRoleRef: null, roleRefSource: 'load' });
+    useAgentStore.getState().setTemporaryDraft(true);
+    const apiClient = makeApiClient({ id: 'thread-temp', temporary: true });
+    const adapter = createGrueneratorThreadListAdapter(apiClient, 'chat');
+
+    await adapter.initialize('__LOCALID_5');
+
+    expect(apiClient.post).toHaveBeenCalledWith(
+      '/api/chat-service/threads',
+      expect.objectContaining({ temporary: true })
+    );
+    expect(isThreadTemporary('thread-temp')).toBe(true);
+    // The draft became this thread: the flag is spent.
+    expect(useAgentStore.getState().temporaryDraft).toBe(false);
+    // Its title stays fixed — no generate-title request.
+    apiClient.post.mockClear();
+    const title = await titleFrom(
+      await adapter.generateTitle('thread-temp', [userMessage([{ type: 'text', text: 'Hallo' }])])
+    );
+    expect(title).toBe('Temporärer Chat');
+    expect(apiClient.post).not.toHaveBeenCalled();
+  });
+
+  it('never sends temporary together with a team chat', async () => {
+    useAgentStore.setState({ threadMode: 'chat', customRoleRef: null, roleRefSource: 'load' });
+    useAgentStore.getState().setTemporaryDraft(true);
+    useAgentStore.getState().setPendingGroup('g1', true);
+    const apiClient = makeApiClient({ id: 'thread-team-2' });
+    const adapter = createGrueneratorThreadListAdapter(apiClient, 'chat');
+
+    await adapter.initialize('__LOCALID_6');
+
+    expect(apiClient.post).toHaveBeenCalledWith(
+      '/api/chat-service/threads',
+      expect.not.objectContaining({ temporary: true })
+    );
+  });
+});
+
+describe('temporary threads after a reload', () => {
+  it('fetch() marks a thread the server reports as temporary', async () => {
+    const apiClient = makeApiClient();
+    apiClient.get = vi.fn().mockResolvedValue([
+      {
+        id: 'temp-reload',
+        agentId: 'chat',
+        title: 'Temporärer Chat',
+        status: 'regular',
+        updatedAt: new Date().toISOString(),
+        temporary: true,
+      },
+    ]);
+    const adapter = createGrueneratorThreadListAdapter(apiClient, 'chat');
+
+    await adapter.fetch('temp-reload');
+
+    expect(apiClient.get).toHaveBeenCalledWith('/api/chat-service/threads?threadId=temp-reload');
+    expect(isThreadTemporary('temp-reload')).toBe(true);
+  });
+
+  it('resetChatContext clears the draft flag', () => {
+    useAgentStore.getState().setTemporaryDraft(true);
+    useAgentStore.getState().resetChatContext();
+    expect(useAgentStore.getState().temporaryDraft).toBe(false);
   });
 });
 

@@ -30,7 +30,7 @@
  * Loop-level concerns (guards, SSE cards, timeouts, truncation, step recording)
  * are layered on separately by `wrapToolsForLoop`.
  */
-import { LANDESVERBAENDE, resolveSkillMention } from '@gruenerator/shared/agents';
+import { friendForAgent, LANDESVERBAENDE, resolveSkillMention } from '@gruenerator/shared/agents';
 import { isIntentAllowedForLocale } from '@gruenerator/shared/chat-intents';
 import { tool, type Tool, type ToolSet } from 'ai';
 import { z } from 'zod';
@@ -89,6 +89,7 @@ import {
   makeAntragsgruenTool,
 } from './antragsgruenTools.js';
 import { makeAtlassianTool } from './atlassianTools.js';
+import { makeBriefingLesenTool } from './briefingLesenTool.js';
 import { makeWebsiteErkundenTool } from './browserAgentTool.js';
 import { makeCloudFilesTool } from './cloudFileTools.js';
 import { makeEditDocumentTextTool, makeReadDocumentTool } from './documentLoopTools.js';
@@ -149,6 +150,7 @@ import { agentAllowsWebSearch, createSearchTools } from './searchTools.js';
 import { makeCheckSharepicTool } from './sharepicCheckTool.js';
 import { makeEditSharepicTool, makeReadSharepicTool } from './sharepicLoopTools.js';
 import { hasThreadSheet, makeEditSheetTool, makeReadSheetTool } from './sheetLoopTools.js';
+import { makeSocialPostsTool } from './socialPostsTool.js';
 import { isTabelleAuswertenMountable, makeTabelleAuswertenTool } from './tabelleAuswertenTool.js';
 import { makeRecipesTool } from './textFormTools.js';
 import { threadHasArtifact } from './threadArtifactTarget.js';
@@ -1057,6 +1059,18 @@ NICHT für eine Zusammenfassung des ganzen Dokuments — dafür gibt es \`summar
     if (state.enabledTools?.['meinungsbild'] !== false) {
       tools.umfragen = makeUmfragenTool({ sourceRegistry, state });
     }
+    // Das Briefing (/briefing): Lage des Tages aus dem Monitor. Nicht LOCALE-gated —
+    // der Monitor führt beide Regionen, das Werkzeug liest `state.userLocale` selbst.
+    // Keine Gruppe in `toolScope.ts`: „Was ist heute los?" trägt kein Stichwort,
+    // an dem ein Tor sicher öffnen könnte.
+    tools.briefing_lesen = makeBriefingLesenTool({ sourceRegistry, state });
+    // Grünerator Friends: die Posts der Grünen nach Datum. Nur im Thread des
+    // Social-Media-Friends — dort ist es das Kernwerkzeug, überall sonst kostete
+    // es nur ein Schema. Die Routen des Friends sind admin-gegated; wer den
+    // Agent per `agentId` anderswo erzwingt, liest öffentliche Posts, mehr nicht.
+    if (friendForAgent(state.agentConfig?.identifier)?.id === 'social') {
+      tools.social_posts_lesen = makeSocialPostsTool({ sourceRegistry, state });
+    }
     // Documentation search (`hilfe`). Mounted broadly like the other domain
     // tools — the classifier routinely labels an operating question `direct` or
     // `search`, and gating on intent would hide the tool exactly then. In-process
@@ -1222,7 +1236,7 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
       !editorSurface &&
       state.editToolSurface !== 'doc'
     ) {
-      const documentCtx = { state, threadId: loop.threadId };
+      const documentCtx = { state, threadId: loop.threadId, sse: loop.sse };
       if (state.enabledTools?.['read_document'] !== false) {
         tools.read_document = makeReadDocumentTool(documentCtx);
       }
@@ -1396,14 +1410,14 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
     // (attachmentProcessing, #2835) for this one. The scope note lives at the
     // predicate, not here, so the two cannot drift.
     //
-    // `hasFileData` is the load-bearing half. It used to be `mimeType` alone,
+    // `pdfFillable` is the load-bearing half (until #6197 it was `hasFileData`,
+    // when only forms kept their bytes; now every PDF ≤ 8 MB does). It used to be `mimeType` alone,
     // with the reasoning that threadAttachments carries no bytes and the tool
     // could report honestly if the stored form turned out not to be fillable.
     // That was true while nobody knew better at mount time — but the upload path
-    // decides the very same question and records the answer: a PDF that
-    // `isFillablePdf` rejects never gets `file_data`
-    // (attachmentProcessingService), and `getThreadPdfFiles` filters on exactly
-    // that column. Mounting an EARLIER turn's PDF on mimeType therefore offered
+    // decides the very same question and records the answer: the verdict
+    // of `isFillablePdf` is stored as `pdf_fillable` (attachmentProcessingService),
+    // and `getThreadPdfFiles` filters on exactly that column. Mounting an EARLIER turn's PDF on mimeType therefore offered
     // two tools that COULD NOT succeed — not even the honest report, since
     // `resolvePdf` never got bytes to probe. The failure was not free: forced to
     // open with a tool call (shouldForceFirstToolCall) the planner reached for

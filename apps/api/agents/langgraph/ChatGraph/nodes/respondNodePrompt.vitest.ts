@@ -214,6 +214,7 @@ const protokoll = {
   documentId: null,
   summary: 'Beschluss vom 3. Mai.',
   hasFileData: false,
+  pdfFillable: false,
   createdAt: new Date('2026-09-20T10:00:00Z'),
 };
 
@@ -272,6 +273,20 @@ const fullMaterial = {
   userInstructions: 'Ich bin Pressesprecherin im Landesverband.',
   projectInstructions: { projectName: 'Wärmeplanung', text: 'Antworte im Du.' },
   projectDocs: [{ id: '11111111-1111-1111-1111-111111111111', title: 'Wärmeplan', kind: 'doc' }],
+  projectTaskBoard: {
+    board: { id: '22222222-2222-2222-2222-222222222222', title: 'Wahlkampf' },
+    tasks: [
+      {
+        cardId: 'row-1',
+        title: 'Flyer freigeben',
+        dueDate: '2026-09-02',
+        status: 'To-do',
+        assignees: ['Moritz'],
+        mine: true,
+      },
+    ],
+    openCount: 3,
+  },
   memoryContext: '### Dauerhafte Anweisungen\nNr. 1 (01.09.2026): Ab jetzt duzen.',
   chatHistoryContext: '## FRÜHERE GESPRÄCHE\n\nEs ging um Verkehr.',
   boardContext: 'Spalte To Do: Karte „Antrag schreiben"',
@@ -527,6 +542,15 @@ const GOLDEN_CASES: readonly Case[] = [
   {
     name: 'direct mit verbotener artefakt-aktion',
     state: makeState({ intent: 'direct', forbiddenArtifactAction: 'edit_document' } as never),
+  },
+  {
+    // „Mach daraus eine txt-Datei" sagte keins der alten Torwörter; ohne den
+    // Hinweis aufs Dokument-Menü kam „Ich kann keine Dateien schreiben".
+    name: 'direct mit dateiwunsch txt',
+    state: makeState({
+      intent: 'direct',
+      messages: [{ role: 'user', content: 'Mach mir daraus eine txt' }],
+    } as never),
   },
   { name: 'komplexe frage', state: makeState({ complexity: 'complex' } as never) },
   { name: 'aktives rezept (system)', state: makeState({ activeSkillMention: 'instagram' }) },

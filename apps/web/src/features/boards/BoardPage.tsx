@@ -8,6 +8,7 @@ import {
   Fab,
   useIsMobile,
   useScreenCornerReservation,
+  Skeleton,
 } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
@@ -38,7 +39,7 @@ import { BoardGanttView } from './components/BoardGanttView';
 import { BoardInlineHeader } from './components/BoardInlineHeader';
 import { BoardListView } from './components/BoardListView';
 import { BoardTableView } from './components/BoardTableView';
-import { CardContextMenu } from './components/CardContextMenu';
+import { CardContextMenu, type ColumnOrder } from './components/CardContextMenu';
 import { CardDetailPanel } from './components/CardDetailPanel';
 import { PlannerKanban } from './components/PlannerKanban';
 import { ViewSwitcher } from './components/ViewSwitcher';
@@ -61,6 +62,7 @@ import {
   type DeckExportFormat,
 } from './transfer/exportDeck';
 import { FIELD_IDS, getBoardType, isBoardArchived } from './types';
+import { moveWithinColumn } from './utils/columnOrder';
 import { getDoneStatusId } from './utils/taskDone';
 
 import type { BoardInitialStructure, RecurringSpawn, StatusChange } from './hooks/useBoardState';
@@ -201,11 +203,11 @@ function BoardContent() {
       <div className="relative flex flex-col h-dvh bg-background">
         <DottedBackground />
         <div className="z-10 p-md sm:p-lg">
-          <div className="h-8 w-48 animate-pulse rounded-md bg-grey-200 dark:bg-grey-800 mb-lg" />
+          <Skeleton className="h-8 w-48 rounded-md bg-grey-200 dark:bg-grey-800 mb-lg" />
           <div className="flex gap-5">
-            <div className="h-[400px] w-[280px] animate-pulse rounded-xl bg-grey-100 dark:bg-grey-800/60" />
-            <div className="h-[250px] w-[280px] animate-pulse rounded-xl bg-grey-100 dark:bg-grey-800/60" />
-            <div className="h-[320px] w-[280px] animate-pulse rounded-xl bg-grey-100 dark:bg-grey-800/60" />
+            <Skeleton className="h-[400px] w-[280px] rounded-xl bg-grey-100 dark:bg-grey-800/60" />
+            <Skeleton className="h-[250px] w-[280px] rounded-xl bg-grey-100 dark:bg-grey-800/60" />
+            <Skeleton className="h-[320px] w-[280px] rounded-xl bg-grey-100 dark:bg-grey-800/60" />
           </div>
         </div>
       </div>
@@ -439,6 +441,35 @@ function BoardViewContent({
     [boardState, recordSpawns]
   );
 
+  // Single-pointer alternative to dragging a card within its column (WCAG 2.5.7):
+  // swaps two neighbours in the displayed order and persists it via the same
+  // path as the drag reorder. Only where that order is the stored order.
+  const columnOrder = useMemo<ColumnOrder | null>(() => {
+    const groupBy = activeView?.groupByFieldId;
+    const ordered =
+      !!groupBy &&
+      !swimlanes &&
+      (activeView?.layout === 'kanban' || activeView?.layout === 'list') &&
+      (activeView?.sorts.length ?? 0) === 0;
+    if (!ordered) return null;
+    const locate = (row: Row) => {
+      const group = groups.find((g) => g.rows.some((r) => r.id === row.id));
+      return group ? { group, index: group.rows.findIndex((r) => r.id === row.id) } : null;
+    };
+    return {
+      position: (row) => {
+        const hit = locate(row);
+        return hit
+          ? { index: hit.index, count: hit.group.rows.length, columnName: hit.group.groupName }
+          : null;
+      },
+      move: (row, direction) => {
+        const rows = moveWithinColumn(groups, row.id, direction);
+        if (rows) handleDragReorder(rows, groupBy);
+      },
+    };
+  }, [activeView, swimlanes, groups, handleDragReorder]);
+
   const queryClient = useQueryClient();
   const { setRowStatus, setRowDone, updateRowCell } = boardState;
   const recordStatusChange = useCallback(
@@ -564,6 +595,7 @@ function BoardViewContent({
           onUpdateRow={boardState.updateRow}
           onDelete={boardState.deleteRow}
           onDuplicate={handleDuplicateRow}
+          columnOrder={columnOrder}
         >
           <BoardQuickBar
             search={searchQuery}
@@ -711,6 +743,7 @@ function BoardViewContent({
               boardTitle={boardTitle}
               currentUserId={currentUserId}
               expertMode={expertMode}
+              showEndDate={boardState.views.some((v) => v.layout === 'gantt')}
             />
           )}
 

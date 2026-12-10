@@ -1,5 +1,4 @@
 import { Button } from '@gruenerator/ui';
-import { useQuery } from '@tanstack/react-query';
 import { QRCodeSVG } from 'qrcode.react';
 import { lazy, Suspense, useState, useEffect, useCallback } from 'react';
 import { FaInstagram } from 'react-icons/fa';
@@ -10,11 +9,15 @@ import LoginRequired from '../../components/common/LoginRequired/LoginRequired';
 import Spinner from '../../components/common/Spinner';
 import apiClient from '../../components/utils/apiClient';
 import { buildUrl } from '../../config/domains';
+import { useCaptionsUrl } from '../../hooks/useCaptionsUrl';
 import { useAuthStore } from '../../stores/authStore';
 import { cn } from '../../utils/cn';
 import { downloadBlob } from '../../utils/downloadFile';
 import { getPublicAppOrigin } from '../../utils/platform';
 import { canShare, shareContent, copyToClipboard } from '../../utils/shareUtils';
+
+import { GenerateCaptionsButton } from './GenerateCaptionsButton';
+import { type ShareData, useShareInfo } from './useShareInfo';
 
 const TransferDownloadPage = lazy(() => import('../transfer/components/TransferDownloadPage'));
 
@@ -66,29 +69,6 @@ function fileMeta(shareData: ShareData | null): { mimeType: string; extension: s
   return { mimeType: 'image/png', extension: 'png' };
 }
 
-interface TransferFields {
-  fileName: string | null;
-  fileSize: number | null;
-  mimeType: string | null;
-  isPasswordProtected: boolean;
-  expiresAt: string | null;
-  transferMessage: string | null;
-  transferFiles: Array<{ name: string; size: number; mimeType: string }> | null;
-}
-
-interface ShareData extends Partial<TransferFields> {
-  title: string;
-  mediaType: 'video' | 'image' | 'transfer' | 'audio';
-  sharerName: string;
-  status: 'processing' | 'ready' | 'failed';
-  downloadCount?: number;
-}
-
-interface ShareApiResponse {
-  success: boolean;
-  share?: ShareData;
-}
-
 const SharedMediaPage = () => {
   const { shareToken } = useParams();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -122,20 +102,10 @@ const SharedMediaPage = () => {
     void checkShareCapability();
   }, []);
 
-  const shareQuery = useQuery<ShareData | null, Error>({
-    queryKey: ['share', shareToken],
-    queryFn: async () => {
-      const response = await apiClient.get<ShareApiResponse>(`/share/${shareToken}`, {
-        skipAuthRedirect: true,
-      });
-      return response.data.success ? (response.data.share ?? null) : null;
-    },
-    enabled: Boolean(shareToken),
-    retry: false,
-    refetchInterval: (query) => (query.state.data?.status === 'processing' ? 5000 : false),
-  });
+  const shareQuery = useShareInfo(shareToken);
 
   const shareData = shareQuery.data ?? null;
+  const captionsUrl = useCaptionsUrl(shareData?.captions);
   const loading = shareQuery.isLoading;
   const isProcessing = shareData?.status === 'processing';
 
@@ -247,7 +217,7 @@ const SharedMediaPage = () => {
         <div className="bg-background rounded-xl shadow-lg max-w-[500px] w-full overflow-hidden border border-grey-200 dark:border-grey-700">
           <div className="p-2xl text-center">
             <div className="size-12 border-4 border-grey-200 border-t-secondary-600 rounded-full animate-spin mx-auto mb-md" />
-            <p className="text-grey-400 m-0">Medium wird geladen...</p>
+            <p className="text-muted-foreground m-0">Medium wird geladen...</p>
           </div>
         </div>
       </div>
@@ -294,7 +264,7 @@ const SharedMediaPage = () => {
             <p className="text-grey-400 m-0">
               Das Medium wird gerade vorbereitet. Dies kann einige Minuten dauern.
             </p>
-            <p className="text-sm mt-md text-grey-400 opacity-70">
+            <p className="text-sm mt-md text-muted-foreground">
               Diese Seite aktualisiert sich automatisch.
             </p>
           </div>
@@ -342,11 +312,13 @@ const SharedMediaPage = () => {
           className="absolute top-md right-md z-10 bg-none border-none p-0 cursor-pointer transition-transform duration-200 hover:scale-105 max-md:hidden"
           onClick={handleShare}
           title={copied ? 'Link kopiert!' : 'Klicken zum Teilen'}
+          aria-label={copied ? 'Link kopiert' : 'Link zum Teilen kopieren'}
         >
           <QRCodeSVG
             value={`${getPublicAppOrigin()}${window.location.pathname}${window.location.search}`}
             size={64}
             level="M"
+            aria-hidden
           />
           {copied && (
             <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-primary-600 text-white px-sm py-xxs rounded-sm text-xs whitespace-nowrap">
@@ -356,15 +328,31 @@ const SharedMediaPage = () => {
         </button>
         <div className="shrink-0 flex items-center justify-center bg-background-alt">
           {isVideo ? (
-            <video
-              className="block max-h-[80vh] max-md:max-h-[50vh] max-md:w-full"
-              controls
-              preload="metadata"
-              playsInline
-            >
-              <source src={`${baseURL}/share/${shareToken}/stream`} type="video/mp4" />
-              Dein Browser unterstützt keine Video-Wiedergabe.
-            </video>
+            <div className="flex flex-col items-center">
+              {/* eslint-disable-next-line jsx-a11y/media-has-caption -- Spur nur, wenn ein Transkript vorliegt (kein leerer Platzhalter), sonst Hinweis, siehe #6269 */}
+              <video
+                className="block max-h-[80vh] max-md:max-h-[50vh] max-md:w-full"
+                controls
+                preload="metadata"
+                playsInline
+              >
+                <source src={`${baseURL}/share/${shareToken}/stream`} type="video/mp4" />
+                {captionsUrl && (
+                  <track kind="captions" srcLang="de" label="Deutsch" src={captionsUrl} />
+                )}
+                Dein Browser unterstützt keine Video-Wiedergabe.
+              </video>
+              {!captionsUrl && (
+                <div className="flex flex-col gap-sm px-md py-xs">
+                  <p className="m-0 text-xs text-foreground-muted">
+                    Zu diesem Video liegt kein Transkript vor, daher gibt es keine Untertitelspur.
+                  </p>
+                  {shareData?.isOwner && shareToken && (
+                    <GenerateCaptionsButton shareToken={shareToken} title={shareData.title} />
+                  )}
+                </div>
+              )}
+            </div>
           ) : isAudio ? (
             <div className="w-[min(90vw,32rem)] p-lg">
               <AudioPlayer
@@ -412,7 +400,7 @@ const SharedMediaPage = () => {
                   message={`Melde dich an, um ${words.dieses} herunterzuladen.`}
                 />
               ) : downloadSuccess ? (
-                <div className="flex items-center gap-sm p-md bg-background rounded-sm text-secondary-600 border border-grey-200 dark:border-grey-700">
+                <div className="flex items-center gap-sm p-md bg-background rounded-sm text-secondary-600 dark:text-secondary-400 border border-grey-200 dark:border-grey-700">
                   <svg
                     className="shrink-0"
                     width="24"
@@ -469,7 +457,7 @@ const SharedMediaPage = () => {
                   href={buildUrl(words.toolPath)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-secondary-600 no-underline hover:underline"
+                  className="text-secondary-600 dark:text-secondary-400 underline"
                 >
                   Grünerator
                 </a>{' '}

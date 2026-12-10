@@ -19,7 +19,7 @@ import { forbidsNewResearch } from '../../../../agents/langgraph/ChatGraph/nodes
 import { promptCacheKeyForThread } from '../../../../services/ai/promptCacheKey.js';
 import { buildGlossaryVocabularyNote } from '../../../../services/chat/productGlossary.js';
 import { createLogger } from '../../../../utils/logger.js';
-import { type McpCatalog } from '../../agents/mcpCatalog.js';
+import { type McpCatalog, withoutHiddenMcpTools } from '../../agents/mcpCatalog.js';
 import { canReadNamedPages } from '../../agents/namedPages.js';
 import {
   boundSystemNotebook,
@@ -650,9 +650,15 @@ export async function streamAgenticResponse(
       ...(turnContext ? { turnContext } : {}),
       // Der Katalog ist vollständig montiert; welcher Schritt was davon
       // mitschickt, entscheidet der Umfang (toolScope.ts). Getter, weil ein
-      // Lader die Menge mitten im Lauf erweitern kann.
+      // Lader die Menge mitten im Lauf erweitern kann. Zuletzt fallen die
+      // zurückgestellten Werkzeuge eines grossen Konnektors heraus, bis
+      // `mcp_werkzeuge_suchen` sie freischaltet (#6445).
       activeTools: (steps) =>
-        secondArtifact.tools(steps?.length ?? 0) ?? assembled.toolScope.activeTools(steps),
+        withoutHiddenMcpTools(
+          secondArtifact.tools(steps?.length ?? 0) ?? assembled.toolScope.activeTools(steps),
+          Object.keys(wrapped),
+          mcpCatalog?.hiddenTools
+        ),
       buildRepairSystem: (sources) => buildRepairSystem(sources, synthContext),
       // The image note rides on the source block because that is the ONLY thing
       // the tool-less repair writer sees of the tool work — it gets no tool
@@ -749,10 +755,14 @@ export async function streamAgenticResponse(
         // still has to accept. "Erledigt" would be the one claim the server
         // cannot make — nothing acknowledges the apply, and the change is not
         // in the document until someone says so.
+        // The pdf surface fills fields the person still checks in the editor.
+        const filled = finalState.editorFieldFillCount ?? 0;
         emitter.replaceAndStream(
           finalState.editToolSurface === 'doc'
             ? `${finalState.editorEditsSummary} — die Änderung erscheint als Vorschlag im Dokument, den du annehmen oder verwerfen kannst.`
-            : `Erledigt — ${finalState.editorEditsSummary}.`
+            : finalState.editToolSurface === 'pdf'
+              ? `Ich habe ${filled === 1 ? '1 Feld' : `${filled} Felder`} für das PDF vorgeschlagen – sie stehen im Editor zur Prüfung bereit.`
+              : `Erledigt — ${finalState.editorEditsSummary}.`
         );
       } else {
         degraded = 'no_answer';

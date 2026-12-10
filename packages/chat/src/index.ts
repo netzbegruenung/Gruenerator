@@ -153,6 +153,7 @@ export {
   isThreadReadOnly,
   isThreadTeamChat,
   isThreadCollaborative,
+  isThreadTemporary,
   markThreadTeamShared,
   setThreadGroupId,
   subscribeThreadTags,
@@ -244,7 +245,11 @@ export {
   composerToolbarButtonClass,
 } from './lib/utils';
 export { useChatDensity, type ChatDensity } from './components/thread/chatDensityContext';
-export { GrueneratorComposer } from './components/thread/GrueneratorComposer';
+export {
+  AI_DISCLAIMER_COMPACT,
+  GrueneratorComposer,
+} from './components/thread/GrueneratorComposer';
+export { ComposerProjectPicker } from './components/thread/ComposerProjectPicker';
 export {
   type ComposerOption,
   ComposerOptionPicker,

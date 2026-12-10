@@ -1,5 +1,5 @@
 import { SPEECH_MAX_CHUNK_CHARS } from '@gruenerator/contracts';
-import { Button, Label, Textarea } from '@gruenerator/ui';
+import { Button, Label, Textarea, useAnnouncement } from '@gruenerator/ui';
 import { Pause } from 'lucide-react';
 
 import { formatCount } from '../../../utils/usageFormat';
@@ -51,9 +51,14 @@ export default function VoiceEditor({
   const sentLength = wireLength(text);
   const pauses = countPauses(text);
   const chunkCount = Math.max(1, Math.ceil(sentLength / SPEECH_MAX_CHUNK_CHARS));
+  const chunkNotice =
+    chunkCount > 1
+      ? `Wird in ${chunkCount} Abschnitten erzeugt (je höchstens ${formatCount(SPEECH_MAX_CHUNK_CHARS)} Zeichen).`
+      : '';
+  useAnnouncement(chunkNotice, 'polite');
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-xl border border-grey-200 bg-background-pure shadow-sm focus-within:ring-[3px] focus-within:ring-ring/50 dark:border-grey-700">
+    <div className="flex flex-col overflow-hidden rounded-xl border border-grey-200 bg-background-pure shadow-sm focus-within:ring-[3px] focus-within:ring-ring dark:border-grey-700">
       <div className="flex flex-col gap-xs p-md">
         <Label htmlFor="voice-text" className="sr-only">
           Text
@@ -70,16 +75,9 @@ export default function VoiceEditor({
           aria-describedby="voice-text-hint voice-text-count voice-text-chunks"
           className="min-h-[clamp(12rem,40vh,18rem)] resize-y field-sizing-fixed bg-transparent px-0! text-base placeholder:text-muted-foreground leading-relaxed focus-visible:ring-0"
         />
-        {/* Always mounted: a live region inserted at the same moment as its text
-            is not reliably announced. Empty until the text actually splits. */}
-        <p
-          id="voice-text-chunks"
-          aria-live="polite"
-          className="m-0 text-xs text-muted-foreground empty:hidden"
-        >
-          {chunkCount > 1
-            ? `Wird in ${chunkCount} Abschnitten erzeugt (je höchstens ${formatCount(SPEECH_MAX_CHUNK_CHARS)} Zeichen).`
-            : ''}
+        {/* Always mounted (it is an aria-describedby target); empty until the text actually splits. */}
+        <p id="voice-text-chunks" className="m-0 text-xs text-muted-foreground empty:hidden">
+          {chunkNotice}
         </p>
       </div>
 
@@ -104,7 +102,6 @@ export default function VoiceEditor({
         ) : null}
         <p
           id="voice-text-count"
-          aria-live="polite"
           className="m-0 ml-auto shrink-0 whitespace-nowrap pr-xs text-xs tabular-nums text-muted-foreground"
         >
           {formatCount(sentLength)} / {formatCount(def.maxChars)}

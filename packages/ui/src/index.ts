@@ -22,6 +22,7 @@ export {
   ResponsiveMenuToggle,
 } from './components/responsive-menu';
 export { useAutoAdvance } from './hooks/use-auto-advance';
+export { useDismissibleHover } from './hooks/use-dismissible-hover';
 export {
   registerFeedbackRequestHandler,
   canRequestFeedback,
@@ -132,6 +133,7 @@ export {
   IconButtonRow,
   iconButtonRowVariants,
 } from './components/icon-button';
+export { FieldError } from './components/field-error';
 export { Input } from './components/input';
 export { Label } from './components/label';
 export { Popover, PopoverContent, PopoverTrigger, PopoverAnchor } from './components/popover';
@@ -226,6 +228,7 @@ export {
 } from './components/multi-step-form';
 export { SelectCard, type SelectCardProps } from './components/select-card';
 export { LiteTooltip, type LiteTooltipProps } from './components/lite-tooltip';
+export { Announcer, announce, useAnnouncement } from './components/announcer';
 export { Toaster } from './components/sonner';
 export { toast } from 'sonner';
 export { isToastEvent } from './lib/toastEvent';

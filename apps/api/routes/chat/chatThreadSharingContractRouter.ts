@@ -53,25 +53,30 @@ function getUserId(req: Request): string {
 }
 
 /** Owner check shared by every share-management handler.
- *  Returns 'missing' | 'forbidden' | 'ok'. */
+ *  Returns 'missing' | 'forbidden' | 'temporary' | 'ok' — 'temporary' only
+ *  with `refuseTemporary`: a „Temporärer Chat" is never shared or linked. */
 async function checkOwnership(
   threadId: string,
-  userId: string
-): Promise<'missing' | 'forbidden' | 'ok'> {
+  userId: string,
+  opts: { refuseTemporary?: boolean } = {}
+): Promise<'missing' | 'forbidden' | 'temporary' | 'ok'> {
   // chat_threads.id is uuid — a malformed path param would make the query
   // throw 22P02 and turn into a bare 500. There is no such thread, so answer
   // like the rest of this file (and threadAccessService) does: not found.
   if (!UUID_RE.test(threadId)) return 'missing';
   const db = getPostgresInstance();
   const rows = await db.query(
-    `SELECT user_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL`,
+    `SELECT user_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL`,
     [threadId]
   );
   if (rows.length === 0) return 'missing';
   if (String(rows[0]?.user_id) !== userId) return 'forbidden';
   // A team chat of a project the owner has left belongs to the project (#5678).
-  return (await isThreadOwner(ThreadId(threadId), UserId(userId))) ? 'ok' : 'forbidden';
+  if (!(await isThreadOwner(ThreadId(threadId), UserId(userId)))) return 'forbidden';
+  return opts.refuseTemporary && rows[0]?.is_temporary === true ? 'temporary' : 'ok';
 }
+
+const TEMPORARY_NOT_SHAREABLE = 'Ein temporärer Chat kann nicht geteilt oder kopiert werden.';
 
 const s = initServer();
 
@@ -194,11 +199,13 @@ export const chatThreadSharingContractRouter = s.router(chatThreadSharingContrac
       const { threadId } = args.params;
       const { groupId, mode } = args.body;
 
-      const ownership = await checkOwnership(threadId, userId);
+      const ownership = await checkOwnership(threadId, userId, { refuseTemporary: true });
       if (ownership === 'missing')
         return { status: 404 as const, body: { error: 'Thread not found' } };
       if (ownership === 'forbidden')
         return { status: 403 as const, body: { error: 'Only thread owner can share' } };
+      if (ownership === 'temporary')
+        return { status: 403 as const, body: { error: TEMPORARY_NOT_SHAREABLE } };
 
       // The dialog picks read/write again for an existing share: upsert.
       try {
@@ -247,11 +254,16 @@ export const chatThreadSharingContractRouter = s.router(chatThreadSharingContrac
       const { threadId } = args.params;
       const { shareMode } = args.body;
 
-      const ownership = await checkOwnership(threadId, userId);
+      // Setting a temporary chat back to private stays allowed.
+      const ownership = await checkOwnership(threadId, userId, {
+        refuseTemporary: shareMode !== 'private',
+      });
       if (ownership === 'missing')
         return { status: 404 as const, body: { error: 'Thread not found' } };
       if (ownership === 'forbidden')
         return { status: 403 as const, body: { error: 'Only thread owner can manage sharing' } };
+      if (ownership === 'temporary')
+        return { status: 403 as const, body: { error: TEMPORARY_NOT_SHAREABLE } };
 
       const db = getPostgresInstance();
       const rows = await db.query(
@@ -290,12 +302,16 @@ export const chatThreadSharingContractRouter = s.router(chatThreadSharingContrac
 
       const db = getPostgresInstance();
       const sourceRows = await db.query(
-        `SELECT title, agent_id, COALESCE(thread_type, 'chat') AS thread_type
+        `SELECT title, agent_id, COALESCE(thread_type, 'chat') AS thread_type, is_temporary
          FROM chat_threads WHERE id = $1 AND deleted_at IS NULL`,
         [threadId]
       );
       const source = sourceRows[0];
       if (!source) return { status: 404 as const, body: { error: 'Thread not found' } };
+      // A copy would outlive the 24-hour deletion and land in the list.
+      if (source.is_temporary === true) {
+        return { status: 403 as const, body: { error: TEMPORARY_NOT_SHAREABLE } };
+      }
 
       const title = `Kopie von ${(source.title as string) || 'Chat'}`.slice(0, 255);
 
@@ -311,8 +327,8 @@ export const chatThreadSharingContractRouter = s.router(chatThreadSharingContrac
       const created = (await insertThreadWithSlugRetry((slugSuffix) =>
         db.query(
           `WITH new_thread AS (
-             INSERT INTO chat_threads (user_id, agent_id, title, thread_type, slug_suffix)
-             VALUES ($1, $2, $3, $4, $5)
+             INSERT INTO chat_threads (user_id, agent_id, title, thread_type, slug_suffix, created_via)
+             VALUES ($1, $2, $3, $4, $5, 'copy')
              RETURNING id, slug_suffix, title
            ), copied AS (
              INSERT INTO chat_messages (thread_id, role, user_id, content, tool_calls, tool_results, status, created_at)

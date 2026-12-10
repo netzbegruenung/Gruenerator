@@ -14,6 +14,9 @@ export const WORKPLACE_TABS = [
   { id: 'arbeiten', label: 'Arbeiten' },
 ] as const;
 
+/** Largest text scale the tab labels follow; 15 pt x 1.4 still fits two pills in 402 pt. */
+export const TAB_MAX_FONT_SCALE = 1.4;
+
 export type WorkplaceTab = (typeof WORKPLACE_TABS)[number]['id'];
 
 /**
@@ -55,7 +58,7 @@ export function GlassTopTabs<T extends string>({
 
   const thumbColor = isDark ? colors.grey[800] : colors.white;
   const activeText = isDark ? colors.grey[100] : colors.grey[900];
-  const idleText = isDark ? colors.grey[400] : colors.grey[600];
+  const idleText = isDark ? colors.grey[300] : colors.grey[600];
 
   const [first, second] = frames;
   const thumbStyle = useAnimatedStyle(() => {
@@ -96,7 +99,7 @@ export function GlassTopTabs<T extends string>({
           }}
           accessibilityRole="tab"
           accessibilityState={{ selected: tab.id === active }}
-          hitSlop={4}
+          hitSlop={TAB_HIT_SLOP}
           style={styles.pill}
         >
           <TabLabel
@@ -134,8 +137,20 @@ function TabLabel({
     ),
   }));
 
-  return <Animated.Text style={[styles.label, colorStyle]}>{label}</Animated.Text>;
+  // Capped: the capsule is measured around its labels and sits on one row, so at
+  // the accessibility sizes "Arbeiten" was cut to "Arbeit" (iOS AX3, #6271).
+  return (
+    <Animated.Text maxFontSizeMultiplier={TAB_MAX_FONT_SCALE} style={[styles.label, colorStyle]}>
+      {label}
+    </Animated.Text>
+  );
 }
+
+/**
+ * The pill is about 30 pt high (6 + 6 padding around a 15 pt label). The slop lifts the
+ * touch target over Apple's 44 pt (#6271) without changing the capsule's look.
+ */
+export const TAB_HIT_SLOP = { top: 10, bottom: 10, left: 4, right: 4 } as const;
 
 const styles = StyleSheet.create({
   capsule: {

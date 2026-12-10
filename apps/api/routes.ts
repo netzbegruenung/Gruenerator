@@ -14,8 +14,10 @@ import { rateLimitMiddleware } from './middleware/rateLimitMiddleware.js';
 import { requireAiConsent } from './middleware/requireAiConsent.js';
 import { requireInstanceAdminMiddleware } from './middleware/requireInstanceAdminMiddleware.js';
 import { mountAdminContentSyncContractRouter } from './routes/admin/adminContentSyncContractRouter.js';
+import { mountAdminRenderBenchmarkContractRouter } from './routes/admin/adminRenderBenchmarkContractRouter.js';
 import { mountAdminReportsContractRouter } from './routes/admin/adminReportsContractRouter.js';
 import { mountAdminStatsContractRouter } from './routes/admin/adminStatsContractRouter.js';
+import { mountAdminSupportContractRouter } from './routes/admin/adminSupportContractRouter.js';
 import { mountChunkInspectorContractRouter } from './routes/admin/chunkInspectorContractRouter.js';
 import { mountConnectorTestContractRouter } from './routes/admin/connectorTestContractRouter.js';
 import { mountInstanceAdminOverviewContractRouter } from './routes/admin/instanceAdminOverviewContractRouter.js';
@@ -75,6 +77,7 @@ import { mountFeedbackContractRouter } from './routes/feedback/feedbackContractR
 import imaginePureRoute from './routes/flux/imaginePure.js';
 import outpaintRoute from './routes/flux/outpaint.js';
 import { mountBrandFontsRouter } from './routes/fonts/brandFontsRouter.js';
+import { mountFriendsContractRouter } from './routes/friends/friendsContractRouter.js';
 import { mountImagePickerContractRouter } from './routes/image/imagePickerContractRouter.js';
 import { pickerController as imagePickerRoute } from './routes/image/index.js';
 import { mountContentSyncContractRouter } from './routes/internal/contentSyncContractRouter.js';
@@ -111,9 +114,14 @@ import { mountParteitageAdminContractRouter } from './routes/parteitage/parteita
 import { mountParteitageContractRouter } from './routes/parteitage/parteitageContractRouter.js';
 import { parteitageMediaRouter } from './routes/parteitage/parteitageMediaRouter.js';
 import { parteitageUnlockLimiter } from './routes/parteitage/unlockLimiter.js';
+import { mountPdfEditorContractRouter } from './routes/pdfEditor/pdfEditorContractRouter.js';
+import { pdfEditorFilesRouter } from './routes/pdfEditor/pdfEditorFiles.js';
+import { pdfEditorPublicRouter } from './routes/pdfEditor/pdfEditorPublic.js';
 import { mountPodcastsContractRouter } from './routes/podcasts/podcastsContractRouter.js';
 import presentationExportRouter from './routes/presentations/presentationExportController.js';
 import { mountPresentationsContractRouter } from './routes/presentations/presentationsContractRouter.js';
+import { createPreviewPageRouter } from './routes/preview/previewPageRouter.js';
+import { mountPrivacyContractRouter } from './routes/privacy/privacyContractRouter.js';
 import protokollRouter from './routes/protokoll/index.js';
 import { mountRecurringTasksContractRouter } from './routes/recurringTasks/recurringTasksContractRouter.js';
 import { mountReisekostenContractRouter } from './routes/reisekosten/reisekostenContractRouter.js';
@@ -141,11 +149,13 @@ import { mountSheetsContractRouter } from './routes/sheets/sheetsContractRouter.
 import { mountSitesContractRouter } from './routes/sites/sitesContractRouter.js';
 import { mountSkillPromptContractRouter } from './routes/skills/skillPromptContractRouter.js';
 import { mountSkillVisibilityContractRouter } from './routes/skills/skillVisibilityContractRouter.js';
+import { mountStartSuggestionsContractRouter } from './routes/startSuggestions/startSuggestionsContractRouter.js';
 import { mountStudioAssetsContractRouter } from './routes/studioAssets/studioAssetsContractRouter.js';
 import subtitlerRouter from './routes/subtitler/processingController.js';
 import subtitlerProjectRouter from './routes/subtitler/projectController.js';
 import subtitlerShareRouter from './routes/subtitler/shareController.js';
 import { mountSubtitlerContractRouter } from './routes/subtitler/subtitlerContractRouter.js';
+import { mountSupportContractRouter } from './routes/support/supportContractRouter.js';
 import { universalRouter, textAdjustmentRouter } from './routes/texte/index.js';
 import { mountTexteContractRouter } from './routes/texte/texteContractRouter.js';
 import { mountTranslationContractRouter } from './routes/translation/translationContractRouter.js';
@@ -183,9 +193,12 @@ import voiceRouter from './routes/voice/voiceController.js';
 import { mountSharedTemplateContractRouter } from './routes/vorlagen/sharedTemplateContractRouter.js';
 import { mountRecentActivityContractRouter } from './routes/workplace/recentActivityContractRouter.js';
 import recentActivityRouter from './routes/workplace/recentActivityController.js';
+import { mountWrappedContractRouter } from './routes/wrapped/wrappedContractRouter.js';
 import { parseAppBundle, recordAppBundleUse } from './services/appBundles/appBundleUsage.js';
+import { FRIENDS_ADMIN_ONLY } from './services/friends/adminOnlyGate.js';
 import * as tusServiceModule from './services/subtitler/tusService.js';
 import { requireSitesAccess } from './services/user/sitesEntitlement.js';
+import { WRAPPED_ADMIN_ONLY } from './services/wrapped/adminOnlyGate.js';
 import { decisionLogMiddleware } from './utils/decisionLog.js';
 import { toUserFacingMessage } from './utils/errors/index.js';
 import { createLogger } from './utils/logger.js';
@@ -249,6 +262,35 @@ const feedbackLimiter = isRateLimitDisabled
       message: { error: 'Too many requests, please try again later.' },
     });
 
+// Support-Chat writes: a person types a few lines at a time, each send can
+// carry a screenshot. Reads (the open chat polls) are not counted.
+const supportWriteLimiter = isRateLimitDisabled
+  ? (_req: Request, _res: Response, next: NextFunction) => next()
+  : rateLimit({
+      windowMs: 15 * 60 * 1000,
+      max: 60,
+      standardHeaders: true,
+      legacyHeaders: false,
+      keyGenerator: perUserOrIpKey,
+      skip: (req) => req.method === 'GET',
+      message: { error: 'Too many requests, please try again later.' },
+    });
+
+// Data export builds the whole archive in memory per call — a handful per
+// hour is plenty for a person and keeps a loop from tying up a worker.
+const dataExportLimiter = isRateLimitDisabled
+  ? (_req: Request, _res: Response, next: NextFunction) => next()
+  : rateLimit({
+      windowMs: 60 * 60 * 1000,
+      max: 5,
+      standardHeaders: true,
+      legacyHeaders: false,
+      keyGenerator: perUserOrIpKey,
+      message: {
+        message: 'Du hast deine Daten gerade erst exportiert. Versuch es in einer Stunde wieder.',
+      },
+    });
+
 // Each signup call triggers a Brevo mail to the person's address — cap per user.
 const newsletterLimiter = isRateLimitDisabled
   ? (_req: Request, _res: Response, next: NextFunction) => next()
@@ -271,6 +313,19 @@ const contentReportLimiter = isRateLimitDisabled
       legacyHeaders: false,
       keyGenerator: perUserOrIpKey,
       message: { error: 'Too many requests, please try again later.' },
+    });
+
+// The memory import preview runs a model over up to 20 000 pasted characters.
+// A person imports once, perhaps a few times while trying — 10 per 15 minutes.
+const memoryImportPreviewLimiter = isRateLimitDisabled
+  ? (_req: Request, _res: Response, next: NextFunction) => next()
+  : rateLimit({
+      windowMs: 15 * 60 * 1000,
+      max: 10,
+      standardHeaders: true,
+      legacyHeaders: false,
+      keyGenerator: perUserOrIpKey,
+      message: { message: 'Zu viele Importversuche. Bitte versuche es später erneut.' },
     });
 
 // Each import runs ffprobe and moves a file of up to 3 GB; a person finishes a
@@ -610,6 +665,12 @@ export async function setupRoutes(app: Application): Promise<void> {
   );
   mountExplainablesContractRouter(app);
   app.use('/api/explainables', explainableOwnerFilesRouter);
+  // PDF-Editor: JSON via ts-rest, upload/streams/export via pdfEditorFilesRouter.
+  // Guests of a public link: GET-only, no auth. MUST precede the requireAuth gate below.
+  app.use('/api/pdf-documents/public', publicReadLimiter, pdfEditorPublicRouter);
+  app.use('/api/pdf-documents', requireAuth, authenticatedReadLimiter, standardMutationLimiter);
+  mountPdfEditorContractRouter(app);
+  app.use('/api/pdf-documents', pdfEditorFilesRouter);
   // Podcasts: queued here, written and voiced by services/podcasts/podcastWorker.ts.
   app.use('/api/podcasts', requireAuth, authenticatedReadLimiter);
   app.post('/api/podcasts', aiGenerationLimiter, requireAiConsent, (_req, _res, next) => next());
@@ -628,6 +689,14 @@ export async function setupRoutes(app: Application): Promise<void> {
   // A correction round can call Gemma (free-text request), so the same gate as create.
   app.post(
     '/api/video-ai/projects/:id/revise',
+    aiGenerationLimiter,
+    requireAiConsent,
+    (_req, _res, next) => next()
+  );
+  // A render only runs ffmpeg and a few text calls, but it queues a worker job and
+  // writes post texts, so it carries the same gate.
+  app.post(
+    '/api/video-ai/projects/:id/renders',
     aiGenerationLimiter,
     requireAiConsent,
     (_req, _res, next) => next()
@@ -942,6 +1011,9 @@ export async function setupRoutes(app: Application): Promise<void> {
   // handler can attribute feedback to the signed-in user; tight dedicated limiter.
   app.use('/api/feedback', requireAuth, feedbackLimiter);
   mountFeedbackContractRouter(app);
+  // Support-Chat, person side: own chat only; requireAuth at the prefix.
+  app.use('/api/support', requireAuth, supportWriteLimiter);
+  mountSupportContractRouter(app);
   // One-click newsletter double opt-in for the signed-in person's address.
   app.use('/api/newsletter', requireAuth, newsletterLimiter);
   mountNewsletterContractRouter(app);
@@ -975,16 +1047,45 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.use('/api/notifications', requireAuth);
   app.use('/api/auth/profile', requireAuth);
   mountNotificationsContractRouter(app);
+  // The memory import preview calls a model: AI consent and its own limiter,
+  // mounted before the prefix so both run ahead of the general one.
+  app.use('/api/memory/import/preview', requireAuth, requireAiConsent, memoryImportPreviewLimiter);
+  app.use(
+    '/api/memory/import/from-chats',
+    requireAuth,
+    requireAiConsent,
+    memoryImportPreviewLimiter
+  );
   // Explicit user memory — auth and limiter on the prefix, because
   // createExpressEndpoints registers handlers straight on `app`.
   app.use('/api/memory', requireAuth, standardMutationLimiter);
   mountMemoryContractRouter(app);
+  // "Deine Daten" in the Datenschutz settings. The export is a POST and gets
+  // its own tight limiter on top; reads ride the authenticated read limiter.
+  app.use('/api/privacy/export', requireAuth, dataExportLimiter);
+  app.use('/api/privacy', requireAuth, authenticatedReadLimiter, standardMutationLimiter);
+  mountPrivacyContractRouter(app);
   // Tagesbriefing — `today` is idempotent per user and day (one read after the
   // first call), so the mutation limiter is enough. The dev rerun 404s outside
   // the dev auth bypass (see briefingContractRouter).
   app.use('/api/briefing', requireAuth, standardMutationLimiter);
   app.use('/api/dev/briefing', requireAuth);
   mountBriefingContractRouter(app);
+
+  // Persönliche Vorschläge unter dem Start-Composer — reine Lesetür, das Modell
+  // läuft im Hintergrund (services/startSuggestions/service.ts).
+  app.use('/api/start-suggestions', requireAuth, authenticatedReadLimiter);
+  mountStartSuggestionsContractRouter(app);
+  // Grünerator Friends (experimental): instance admins only while
+  // FRIENDS_ADMIN_ONLY holds. `run` is one model call, the mutation limiter
+  // plus the per-day ledger bound it (`force` skips the ledger, admins only).
+  app.use(
+    '/api/friends',
+    requireAuth,
+    ...(FRIENDS_ADMIN_ONLY ? [requireInstanceAdminMiddleware] : []),
+    standardMutationLimiter
+  );
+  mountFriendsContractRouter(app);
   mountModelPreferencesContractRouter(app);
   mountImageModelPreferenceContractRouter(app);
   // Skill prompt bodies. requireAuth at the prefix: the recipe catalogue is
@@ -1024,6 +1125,11 @@ export async function setupRoutes(app: Application): Promise<void> {
   // Präfix, requireInstanceAdmin pro Handler.
   app.use('/api/auth/admin/reports', requireAuth);
   mountAdminReportsContractRouter(app);
+  app.use('/api/auth/admin/render-benchmark', requireAuth);
+  mountAdminRenderBenchmarkContractRouter(app);
+  // Support-Chat, admin side: same pattern, requireInstanceAdmin per handler.
+  app.use('/api/auth/admin/support', requireAuth);
+  mountAdminSupportContractRouter(app);
   app.use('/api/auth/admin/content-sync', requireAuth);
   mountAdminContentSyncContractRouter(app);
   // Per-user external MCP server registry (EXPERIMENTAL). requireAuth at the
@@ -1052,6 +1158,7 @@ export async function setupRoutes(app: Application): Promise<void> {
   mountMediaImportContractRouter(app);
   app.use('/api/media', requireAuth, authenticatedReadLimiter, mediaRouter);
   app.use('/api/og/docs', publicReadLimiter, ogDocsRouter);
+  app.use('/api/preview/page', publicReadLimiter, createPreviewPageRouter());
   app.use('/api/docs/resolve', optionalAuth, publicReadLimiter, docResolveRouter);
   app.use('/api/docs/public', publicReadLimiter, publicDocRouter);
   // ts-rest contract router for /api/docs — mounts BEFORE the legacy docsRouter
@@ -1212,6 +1319,16 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.use('/api/internal/monitor', requireAdminToken);
   app.use('/api/monitor', requireAuth, publicReadLimiter);
   mountMonitorContractRouter(app);
+  // Grünerator Wrapped: the stories for every logged-in person (instance admins
+  // only while WRAPPED_ADMIN_ONLY holds), the compute run under the
+  // /api/internal admin-token gate registered above.
+  app.use(
+    '/api/wrapped',
+    requireAuth,
+    ...(WRAPPED_ADMIN_ONLY ? [requireInstanceAdminMiddleware] : []),
+    publicReadLimiter
+  );
+  mountWrappedContractRouter(app);
 
   app.get(
     '/api/internal/route-stats',

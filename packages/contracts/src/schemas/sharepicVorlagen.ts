@@ -31,6 +31,7 @@ import {
   type SharepicFormat,
   type SharepicSpec,
 } from './sharepicCreator.js';
+import { wideFormatIdSchema } from './wideFormats.js';
 
 export const sharepicVorlageIdSchema = z.string().regex(/^[a-z0-9-]{3,64}$/);
 
@@ -206,14 +207,24 @@ export const sharepicBlockSpec = (
 };
 
 /**
+ * The format of a design that is built from Seiten and Blöcke, or null. Only
+ * 4:5 and 3:4 are: 1:1 and 9:16 are sharepic sizes too, but no Seite is
+ * checked in them, and a square design keeps its whole Vorlagen (profile
+ * pictures, stickers).
+ */
+export const seitenFormatOf = (formatId?: string | null): SharepicFormat | null =>
+  formatId === 'post-portrait' || formatId === 'post-portrait-tall' ? formatId : null;
+
+/**
  * Every canvas format a document can have — the sharepic ones, the square
- * profile picture (also the sticker sheet) and print. Mirrors `CANVAS_FORMATS`
- * in the canvas editor, which checks itself against this list.
+ * profile picture (also the sticker sheet), the slide, the wide web sizes and
+ * print. Mirrors `CANVAS_FORMATS` in the canvas editor, which checks itself
+ * against this list.
  */
 export const canvasFormatIdSchema = z.enum([
   ...sharepicFormatSchema.options,
-  'profile-square',
   'slide-16-9',
+  ...wideFormatIdSchema.options,
   ...printFormatIdSchema.options,
 ]);
 export type CanvasFormatId = z.infer<typeof canvasFormatIdSchema>;

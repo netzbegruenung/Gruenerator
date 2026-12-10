@@ -704,7 +704,7 @@ SCOPE GEHÖRT IN DIE PARAMETER, NICHT IN DIE ANFRAGE: Nennt der Benutzer Seiten 
 
 BILDER: Ob eine Suche Bild-Treffer mitliefert, ist vorher entschieden — du hast dafür kein Argument. Kommen welche, sieht der Benutzer sie über deiner Antwort. Es ist Recherchematerial zum Anschauen, KEIN verwendbares Bildmaterial: verwende es nie für Sharepics oder Social-Posts, und behaupte nicht, es sei frei nutzbar. Will der Benutzer ein NEUES Bild erstellt haben, ist die Websuche das falsche Tool.
 
-NICHT FÜR: Grüne Parteiprogramme (nutze gruenerator_search)`,
+NICHT FÜR: Grüne Parteiprogramme (nutze gruenerator_search); den Überblick über die Lage des Tages, Themen, X-Trends und Presse über die Grünen aus dem Monitor (nutze briefing_lesen)`,
     inputSchema: z.object({
       query: z.string().describe('Suchanfrage in deutscher Sprache'),
       searchType: z

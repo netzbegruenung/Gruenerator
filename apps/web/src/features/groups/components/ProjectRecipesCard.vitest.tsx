@@ -64,6 +64,10 @@ describe('ProjectRecipesCard', () => {
       />
     );
 
+    // Die Karte ist eine Zeile wie der Kontext: die Liste steht erst im Dialog.
+    expect(screen.queryByText('Mein Rezept')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Rezepte ansehen' }));
+
     await user.click(screen.getByRole('button', { name: 'Weitere Aktionen für Mein Rezept' }));
     expect(await screen.findByRole('menuitem', { name: 'Bearbeiten' })).toBeInTheDocument();
     await user.keyboard('{Escape}');

@@ -1,3 +1,4 @@
+import { Skeleton } from '@gruenerator/ui';
 import { lazy, Suspense } from 'react';
 
 import { type RichTextEditorProps } from './RichTextEditor';
@@ -11,8 +12,8 @@ export function RichTextEditor(props: RichTextEditorProps) {
   return (
     <Suspense
       fallback={
-        <div
-          className="border border-grey-300 dark:border-grey-700 rounded-md bg-background-pure animate-pulse"
+        <Skeleton
+          className="border border-grey-300 dark:border-grey-700 rounded-md bg-background-pure"
           style={{ minHeight: `calc(${props.minHeight ?? '120px'} + 4rem)` }}
         />
       }

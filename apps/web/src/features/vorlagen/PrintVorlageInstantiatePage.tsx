@@ -1,9 +1,11 @@
 import '../image-studio/canvasHost';
 import { CanvasEditorSkeleton } from '@gruenerator/canvas-editor/skeleton';
+import { Button } from '@gruenerator/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type JSX } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 
+import { useHostAwareBack } from '../../hooks/useHostAwareBack';
 import { hasNativeEditorBar } from '../../hooks/useNativeEditorBar';
 
 import { usePrintVorlage } from './hooks/usePrintVorlage';
@@ -19,6 +21,8 @@ export default function PrintVorlageInstantiatePage(): JSX.Element {
   const { id } = useParams<{ id: string }>();
   const catalog = useQuery(printVorlagenQuery());
   const { openPrintVorlage } = usePrintVorlage();
+  // In the app's web viewer there is no catalogue to go back to: close instead.
+  const back = useHostAwareBack('/vorlagen');
   const [failed, setFailed] = useState(false);
   // StrictMode runs effects twice; one Vorlage, one copy.
   const started = useRef(false);
@@ -42,9 +46,9 @@ export default function PrintVorlageInstantiatePage(): JSX.Element {
       <p className="text-sm text-foreground">
         {missing ? 'Diese Vorlage gibt es nicht (mehr).' : 'Die Vorlage ließ sich nicht öffnen.'}
       </p>
-      <Link to="/vorlagen" className="text-sm font-semibold text-foreground-heading underline">
+      <Button variant="brand-outline" size="brand" onClick={back}>
         Zu den Vorlagen
-      </Link>
+      </Button>
     </div>
   );
 }

@@ -8,7 +8,7 @@ import { PAGES_STATE_ORIGIN } from '@ggraphic/editor/internal/collab/useYjsPages
 import { useYjsPageStateSync } from '@ggraphic/editor/internal/collab/useYjsPageStateSync';
 import { CanvasEditorProvider } from '@ggraphic/editor/shell';
 import { act, renderHook } from '@testing-library/react';
-import React from 'react';
+import type React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 

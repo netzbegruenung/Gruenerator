@@ -154,6 +154,16 @@ describe('listMediathek', () => {
     expect(params[3]).toBe('%Klima%');
   });
 
+  it('keeps only canvas documents for the design filter and narrows by format', async () => {
+    respond([], {});
+
+    await listMediathek('u1', { typ: 'design', format: 'story-portrait' });
+
+    const [sql, params] = query.mock.calls[0]!;
+    expect(sql).toMatch(/WHERE kind = 'canvas' AND TRUE AND format = \$4/);
+    expect(params[3]).toBe('story-portrait');
+  });
+
   it('leaves uploaded videos out — the Video-Editor project stands for them', async () => {
     respond([], {});
 

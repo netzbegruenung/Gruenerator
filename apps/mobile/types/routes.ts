@@ -14,8 +14,10 @@ export type AppRoute =
   | '/start'
   // Tools
   | '/(focused)/reel'
+  | '/(focused)/parteitage'
   | '/(fullscreen)/video-editor'
   | '/(focused)/scanner'
+  | '/(focused)/studio'
   | '/(focused)/vorlagen'
   | '/(focused)/profilbild'
   | '/(focused)/sticker'
@@ -48,6 +50,16 @@ export interface ModalRouteParams {
   '/(focused)/briefing': {
     /** Opens one briefing card at start, e.g. `keywords`. An unknown value opens none. */
     karte?: string;
+  };
+  '/(focused)/vorlagen': {
+    /** A group of sharepic forms (`zitat`) or any form inside one, as on web's `/vorlagen?form=`. */
+    form?: string;
+    /** `print`: the print Vorlagen. */
+    cat?: string;
+    /** With `cat=print`: one print product (`visitenkarte`, `plakat`, `flyer`). */
+    druck?: string;
+    /** Opens this Vorlage's preview once (a collection's Vorlagen). */
+    vorlage?: string;
   };
   '/(focused)/umfragen': {
     /** A single parliament's page (`bayern`, `oesterreich` …). An unknown value leads back to the overview. */

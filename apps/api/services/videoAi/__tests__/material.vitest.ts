@@ -90,3 +90,32 @@ describe('checkMaterial with database rows', () => {
     expect(result.ok && typeof result.clipSeconds).toBe('number');
   });
 });
+
+describe('checkMaterial in highlights mode', () => {
+  const longRow = (seconds: number) => row(1, 'video', { duration: seconds });
+  const one = [{ mediaId: ID(1), role: 'footage' as const }];
+
+  it('accepts one recording up to 3 hours', () => {
+    const result = checkMaterial(one, [longRow(10800)], new Map(), 'highlights');
+    expect(result.ok).toBe(true);
+  });
+
+  it('refuses more than 10 800 s', () => {
+    const result = checkMaterial(one, [longRow(10801)], new Map(), 'highlights');
+    expect(result.ok).toBe(false);
+  });
+
+  it('refuses a second clip', () => {
+    const result = checkMaterial(
+      [...one, { mediaId: ID(2), role: 'footage' as const }],
+      [longRow(60), row(2, 'video')],
+      new Map(),
+      'highlights'
+    );
+    expect(result.ok).toBe(false);
+  });
+
+  it('keeps the 15 minute limit for the statement mode', () => {
+    expect(checkMaterial(one, [longRow(1000)]).ok).toBe(false);
+  });
+});

@@ -1,4 +1,5 @@
 import './canvasHost';
+import { useDocumentFormat } from '@ggraphic/editor/collab';
 import { type ShareAction, type ShareNav } from '@ggraphic/editor/shell';
 import {
   commitOpenTextEdit,
@@ -18,13 +19,13 @@ import {
   useCollaboration,
   useCollaborators,
 } from '@gruenerator/collab';
-import { sharepicFormatSchema, type CanvasDocument } from '@gruenerator/contracts';
+import { type CanvasDocument } from '@gruenerator/contracts';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { EditableTitle } from '@gruenerator/shared/components/EditableTitle';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PiArrowLeft, PiCheck, PiPresentationChart, PiUsersThree } from 'react-icons/pi';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 
 import { DottedBackground } from '../../components/common/DottedBackground';
 import withAuthRequired from '../../components/common/LoginRequired/withAuthRequired';
@@ -37,11 +38,11 @@ import { useAuthStore } from '../../stores/authStore';
 import useCanvasUiStore from '../../stores/canvasUiStore';
 import { isEmbedded, isInlineEmbed } from '../../utils/platform';
 import { useTourAutostart } from '../tours/useTourAutostart';
-import { ExportCanvasVorlageButton } from '../vorlagen/components/ExportCanvasVorlageButton';
 
 import { CanvasChatDocContext } from './CanvasChatDocContext';
 import { CanvasPresentMode } from './CanvasPresentMode';
 import { canvasQueryOptions } from './canvasQuery';
+import { openTabFromState } from './openTabState';
 import { updateCanvasThumbnail } from './services/canvasThumbnailService';
 import { useNativeEditorChrome } from './useNativeEditorChrome';
 import { waitForCollabSync } from './waitForCollabSync';
@@ -82,10 +83,13 @@ function CollabCanvasStudioContent() {
   const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
   // Einmal geöffnet bleibt der Dialog gemountet, damit seine Schließ-Animation läuft.
   const [saveTemplateMounted, setSaveTemplateMounted] = useState(false);
-  // Read once per canvas: the editor only seeds its tab from it on mount.
+  // Read once per canvas: the editor only seeds its tab from it on mount. The
+  // creator's router state (Studio „Neues Sharepic" → Vorlagen) wins.
+  const routerState: unknown = useLocation().state;
   const initialTab = useMemo(
-    () => (id ? useCanvasUiStore.getState().initialTabFor(id) : null),
-    [id]
+    () =>
+      openTabFromState(routerState) ?? (id ? useCanvasUiStore.getState().initialTabFor(id) : null),
+    [id, routerState]
   );
   const handleActiveTabChange = useCallback(
     (tab: SidebarTabId | null) => {
@@ -182,6 +186,39 @@ function CollabCanvasStudioContent() {
     user: collaborationUser,
     config,
   });
+
+  // The Y.Doc's format (Größe ändern) outranks the stored row: it also moves on undo, redo and a
+  // peer's resize, none of which pass the editor's persistFormat. A writer brings the row along, so
+  // gallery, thumbnails and template saving keep the size the document actually has.
+  // Only the synced room of THIS canvas counts: right after „Kopieren & Größe ändern" navigates, `id`
+  // is the copy's while `collab.ydoc` is still the original, whose format must not land on the copy.
+  const rawDocFormat = useDocumentFormat(collab.ydoc);
+  const docIsThisCanvas =
+    collab.isSynced &&
+    collab.provider?.configuration.name === id &&
+    collab.provider?.document === collab.ydoc;
+  const docFormat = docIsThisCanvas ? rawDocFormat : null;
+  const format = docFormat ?? canvas?.format;
+  const storedFormat = canvas?.format;
+  const canWriteFormat = canEdit && !collab.isReadOnly;
+  const formatSyncRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!id || !docFormat || !storedFormat || !canWriteFormat) return;
+    if (docFormat === storedFormat || formatSyncRef.current === docFormat) return;
+    formatSyncRef.current = docFormat;
+    getContractsClient()
+      .canvas.update({ params: { id }, body: { format: docFormat } })
+      .then((result) => {
+        if (result.status !== 200) throw new ApiError(result.status, `HTTP ${result.status}`);
+        queryClient.setQueryData<CanvasDocument>(['canvas', id], (old) =>
+          old ? { ...old, format: docFormat } : old
+        );
+      })
+      .catch((err) => console.error('[canvas-format] sync to the stored row failed', err))
+      .finally(() => {
+        formatSyncRef.current = null;
+      });
+  }, [id, docFormat, storedFormat, canWriteFormat, queryClient]);
 
   const collabProvider = collab.provider;
   const flushBeforeClose = useCallback(async () => {
@@ -298,7 +335,7 @@ function CollabCanvasStudioContent() {
         onTitleChange={handleTitleChange}
         className="max-w-full text-[14.5px] font-bold text-white truncate"
         editableClassName="cursor-pointer rounded px-1.5 -mx-1.5 hover:bg-white/15 transition-colors"
-        inputClassName="text-[14.5px] [@media(pointer:coarse)]:text-[16px] font-bold text-white bg-white/15 border border-white/40 rounded px-1.5 -mx-1.5 outline-none w-64 max-w-full placeholder:text-white/60"
+        inputClassName="text-[14.5px] [@media(pointer:coarse)]:text-[16px] font-bold text-white bg-primary-800 border border-white/40 rounded px-1.5 -mx-1.5 outline-none w-64 max-w-full placeholder:text-white"
         ariaLabel="Canvas-Titel bearbeiten"
       />
       {!isLive && (
@@ -310,7 +347,7 @@ function CollabCanvasStudioContent() {
         />
       )}
       {/* Mobil ist Platz für eine Zeile unter dem Titel statt eines Punkts. */}
-      <span className="canvas-mobile:hidden flex items-center gap-1 text-xs text-white/80">
+      <span className="canvas-mobile:hidden flex items-center gap-1 text-xs text-white">
         {isLive ? (
           <>
             <PiCheck size={12} aria-hidden="true" />
@@ -326,15 +363,11 @@ function CollabCanvasStudioContent() {
 
   const chromeRight = (
     <div className="flex items-center gap-2">
-      {/* Sharepic formats are built from Seiten; a whole Vorlage there would never be offered. */}
-      {canvas && canEdit && !sharepicFormatSchema.safeParse(canvas.format).success ? (
-        <ExportCanvasVorlageButton exportApi={exportApi} formatId={canvas.format} />
-      ) : null}
       <PresenceAvatars collaborators={collaborators} compact />
     </div>
   );
 
-  const isSlides = !!canvas && isSlideFormat(getCanvasFormatOrDefault(canvas.format));
+  const isSlides = !!canvas && isSlideFormat(getCanvasFormatOrDefault(format));
   const shareActions = useMemo<ShareAction[]>(
     () => [
       {
@@ -398,6 +431,7 @@ function CollabCanvasStudioContent() {
       onClick={handleCancel}
       aria-label="Zurück zum Studio"
       title="Zurück zum Studio"
+      // contrast-ok: icon on the editor menubar gradient, white/90 on its darkest stop (#00553B) is 7.5:1
       className="flex items-center justify-center size-[34px] max-canvas-mobile:size-8 rounded-[10px] border-none bg-transparent cursor-pointer text-white/90 transition-[background-color,color] duration-200 hover:bg-white/15 hover:text-white"
     >
       <PiArrowLeft size={20} />
@@ -450,7 +484,7 @@ function CollabCanvasStudioContent() {
             <MasterCanvasEditor
               key={canvas.id}
               type={canvas.template_type}
-              formatId={canvas.format}
+              formatId={format}
               documentTitle={canvas.title}
               initialState={canvas.initial_state}
               {...(initialPages ? { initialPages } : {})}
@@ -494,7 +528,7 @@ function CollabCanvasStudioContent() {
                 canvasId={canvas.id}
                 canvasType={canvas.template_type}
                 initialState={canvas.initial_state}
-                formatId={canvas.format}
+                formatId={format}
                 defaultTitle={canvas.title}
                 open={saveTemplateOpen}
                 onOpenChange={setSaveTemplateOpen}

@@ -13,6 +13,7 @@ import {
 } from '../components/ArbeitenSections';
 import { InfoTilesSection } from '../components/InfoTilesSection';
 import { NewContentMenu } from '../components/NewContentMenu';
+import { OfficeSection } from '../components/OfficeSection';
 import { StudioSection } from '../components/StudioSection';
 
 import { OnePageStart } from './OnePageStart';
@@ -27,7 +28,7 @@ import { cn } from '@/utils/cn';
 const RecentlyCreatedSection = lazy(() => import('../components/RecentlyCreatedSection'));
 
 // "Arbeiten": a hero, then one column of sections on a shared grid — Zuletzt,
-// Mehr Produktivität mit dem Grünerator, Apps & Newsletter, Gestalte grüne Inhalte, Bleib informiert, Marktplatz.
+// Mehr Produktivität mit dem Grünerator, Dein Office, Apps & Newsletter, Gestalte grüne Inhalte, Bleib informiert, Marktplatz.
 // With tabs the hero is the greeting and search; on the one-page layout it is the
 // chat greeting and composer (see OnePageStart).
 const ArbeitenTab = () => {
@@ -68,6 +69,7 @@ const ArbeitenTab = () => {
           gridClassName={MEDIA_GRID}
           data-tour="arbeiten-tools"
         />
+        <OfficeSection />
         <AppsNewsletterSection />
         <StudioSection />
         <BriefingSection />

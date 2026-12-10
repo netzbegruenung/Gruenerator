@@ -331,6 +331,11 @@ export function memoryStoreMock(original: Record<string, unknown>): Record<strin
         memoryControl.listError
           ? Promise.reject(memoryControl.listError)
           : Promise.resolve([...memoryControl.rows]),
+      // General turns read one scope (`listApplicable(userId, null)`).
+      listScope: (_userId: string, scope: string | null) =>
+        memoryControl.listError
+          ? Promise.reject(memoryControl.listError)
+          : Promise.resolve(memoryControl.rows.filter((r) => (r.group_id ?? null) === scope)),
     },
     qdrantMemoryVectors: {
       ...(original.qdrantMemoryVectors as Record<string, unknown>),

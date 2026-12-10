@@ -129,7 +129,7 @@ export const parteitageContractRouter = s.router(parteitageContract, {
       const { speech } = resolved;
       return {
         status: 200 as const,
-        body: { ...toPublicSpeech(speech), transcript: speech.transcript },
+        body: { ...toPublicSpeech(speech), transcript: speech.transcript, words: speech.words },
       };
     } catch (error) {
       log.error('[parteitageContract.getSpeech] Error:', error);

@@ -14,7 +14,11 @@ import {
   videoAiTimelineSchema,
   createVideoAiProjectBodySchema,
   createVideoAiProjectResponseSchema,
+  cutVideoAiHighlightResponseSchema,
+  dismissVideoAiHighlightBodySchema,
   videoAiErrorSchema,
+  createVideoAiRenderBodySchema,
+  videoAiRenderDtoSchema,
   videoAiProjectDtoSchema,
   videoAiProjectListItemSchema,
 } from '../schemas/videoAi.js';
@@ -82,6 +86,33 @@ export const videoAiContract = c.router(
       },
       summary: 'Cancel a running KI-Schnitt',
     },
+    /** Cuts one proposal of a highlights project into a normal KI-Schnitt child project. */
+    cutHighlight: {
+      method: 'POST',
+      path: '/api/video-ai/projects/:id/highlights/:highlightId/cut',
+      pathParams: z.object({ id: z.string().guid(), highlightId: z.string().min(1).max(40) }),
+      body: c.noBody(),
+      responses: {
+        200: cutVideoAiHighlightResponseSchema,
+        404: videoAiErrorSchema,
+        409: videoAiErrorSchema,
+        429: videoAiErrorSchema,
+        503: videoAiErrorSchema,
+      },
+      summary: 'Cut a highlight proposal into a KI-Schnitt project',
+    },
+    /** "Verwerfen" on a highlight card, and its undo. Free, no model. */
+    dismissHighlight: {
+      method: 'POST',
+      path: '/api/video-ai/projects/:id/highlights/:highlightId/dismiss',
+      pathParams: z.object({ id: z.string().guid(), highlightId: z.string().min(1).max(40) }),
+      body: dismissVideoAiHighlightBodySchema,
+      responses: {
+        200: z.object({ success: z.literal(true) }),
+        404: videoAiErrorSchema,
+      },
+      summary: 'Hide or show a highlight proposal',
+    },
     /** Direct changes from the preview; free, no model. Creates a new version. */
     applyOps: {
       method: 'POST',
@@ -148,6 +179,19 @@ export const videoAiContract = c.router(
         409: videoAiErrorSchema,
       },
       summary: 'Get the compiled timeline of a KI-Schnitt version',
+    },
+    /** Queues a server render of one version; a running one for it is returned instead. */
+    createRender: {
+      method: 'POST',
+      path: '/api/video-ai/projects/:id/renders',
+      pathParams: z.object({ id: z.string().guid() }),
+      body: createVideoAiRenderBodySchema,
+      responses: {
+        202: videoAiRenderDtoSchema,
+        404: videoAiErrorSchema,
+        409: videoAiErrorSchema,
+      },
+      summary: 'Render a KI-Schnitt version to a finished video',
     },
     remove: {
       method: 'DELETE',

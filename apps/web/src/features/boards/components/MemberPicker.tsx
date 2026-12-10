@@ -72,6 +72,8 @@ export function MemberPicker({
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Person suchen..."
               className="flex-1 bg-transparent text-sm outline-none placeholder:text-grey-400 dark:placeholder:text-grey-300"
+
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- search inside a popover opened by the user
               autoFocus
             />
           </div>
@@ -104,7 +106,12 @@ export function MemberPicker({
                   <span className="truncate flex-1">
                     {member.display_name || member.first_name || 'Unbekannt'}
                   </span>
-                  {isSelected && <FiCheck size={14} className="shrink-0 text-primary-600" />}
+                  {isSelected && (
+                    <FiCheck
+                      size={14}
+                      className="shrink-0 text-primary-600 dark:text-primary-400"
+                    />
+                  )}
                 </button>
               );
             })}

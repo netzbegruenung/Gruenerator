@@ -66,7 +66,8 @@ describe('generateDocument', () => {
       DOC.title,
       DOC.content,
       'blank',
-      'user-1'
+      'user-1',
+      'ui'
     );
     expect(executeProvider.mock.calls[0][2]).toMatchObject({
       options: { tool_choice: 'required' },

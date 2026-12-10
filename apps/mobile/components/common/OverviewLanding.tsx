@@ -4,6 +4,7 @@ import { View, Text, Pressable, StyleSheet, ScrollView, useColorScheme } from 'r
 import { spacing, borderRadius, lightTheme, darkTheme, BODY_FONT } from '../../theme';
 
 import { Composer } from './Composer';
+import { wholeWords } from './wholeWords';
 
 interface ExamplePrompt {
   label: string;
@@ -31,7 +32,9 @@ export const OverviewLanding = memo(function OverviewLanding({
   return (
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View style={styles.header}>
-        <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
+        <Text style={[styles.title, { color: theme.text }]} {...wholeWords(title)}>
+          {title}
+        </Text>
         {subtitle && (
           <Text style={[styles.subtitle, { color: theme.textSecondary }]}>{subtitle}</Text>
         )}

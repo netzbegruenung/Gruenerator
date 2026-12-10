@@ -17,6 +17,11 @@ function senderOf(message: SenderMessage | undefined): string | null {
  * right before it. `ownerOverride`: the author rule is absolute only in a team
  * chat — the owner of a fork or person-shared thread may replace any turn (the
  * server applies the same rule).
+ *
+ * An assistant message that does not directly follow a user message answers
+ * no turn — a Friend's proactive message, a greeting, the Tagesbriefing.
+ * Regenerating it would re-run the earlier user turn and replace the wrong
+ * reply, so it is never replaceable, not even for the owner.
  */
 export function mayReplaceTurn(
   messages: readonly SenderMessage[],
@@ -24,8 +29,11 @@ export function mayReplaceTurn(
   currentUserId: string | null,
   ownerOverride = false
 ): boolean {
-  if (!currentUserId || ownerOverride) return true;
   const index = messages.findIndex((m) => (m as { id?: string }).id === messageId);
+  if (index >= 0 && messages[index].role !== 'user' && messages[index - 1]?.role !== 'user') {
+    return false;
+  }
+  if (!currentUserId || ownerOverride) return true;
   if (index < 0) return true;
   const message = messages[index];
   let userMessage: SenderMessage | undefined = message;
