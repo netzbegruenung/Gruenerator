@@ -3,6 +3,7 @@ import { type PublishedSiteSnapshot } from '@gruenerator/contracts';
 
 import { siteCopy } from '../model/copy.js';
 import { sectionGround } from '../model/grounds.js';
+import { furtherPages } from '../model/pages.js';
 import { type SiteLinks } from '../model/paths.js';
 
 import { CONTAINER } from './layout.js';
@@ -19,7 +20,13 @@ export function SiteFooter({
 }) {
   const copy = siteCopy(snapshot.locale);
   const name = snapshot.site_title.trim();
-  const items = [
+  const pages = furtherPages(snapshot);
+  const items: { href: string; label: string; pageId?: string }[] = [
+    ...pages.map((page) => ({
+      href: links.page(page.slug),
+      label: page.title,
+      pageId: page.id,
+    })),
     { href: links.impressum, label: copy.impressum },
     { href: links.datenschutz, label: copy.datenschutz },
     ...(links.report !== null ? [{ href: links.report, label: copy.report }] : []),
@@ -33,11 +40,15 @@ export function SiteFooter({
         <p className="site:min-w-0 site:font-[700] site:wrap-anywhere">
           {name === '' ? copy.partyName : `${name} · ${copy.partyName}`}
         </p>
-        <nav aria-label={copy.legalNav}>
+        <nav aria-label={pages.length > 0 ? copy.footerNavWithPages : copy.legalNav}>
           <ul className="site:flex site:flex-wrap site:gap-x-6">
             {items.map((item) => (
-              <li key={item.label}>
-                <a href={item.href} className={LEGAL_LINK}>
+              <li key={item.pageId ?? item.label}>
+                <a
+                  href={item.href}
+                  {...(item.pageId ? { 'data-site-page': item.pageId } : {})}
+                  className={LEGAL_LINK}
+                >
                   {item.label}
                 </a>
               </li>

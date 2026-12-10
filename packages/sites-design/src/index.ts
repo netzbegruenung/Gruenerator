@@ -12,6 +12,7 @@ export {
   type SiteFontFile,
 } from './model/fonts.js';
 export { sitePaths, type SiteLinks } from './model/paths.js';
+export { resolveLink, sitePageOf, type ResolvedLink } from './model/pages.js';
 export { reportHref, safeHref } from './model/links.js';
 export {
   blockAnchors,
