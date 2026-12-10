@@ -22,7 +22,7 @@ export function isSitesPassthrough(method: string, path: string): boolean {
   return (method === 'GET' || method === 'HEAD') && PASSTHROUGH_PATH.test(path);
 }
 
-const PAGE_PATH = /^\/(?!_site(?:\/|$))[^/]+(?:\/(?:impressum|datenschutz))?\/?$/;
+const PAGE_PATH = /^\/(?!_site(?:\/|$))[^/]+(?:\/[^/]+)?\/?$/;
 const UNLIMITED_PATHS = new Set(['/robots.txt', '/favicon.ico']);
 
 export function isSitesPagePath(path: string): boolean {

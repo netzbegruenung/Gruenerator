@@ -98,13 +98,24 @@ interface OutlineBlock {
   items?: OutlineItem[];
 }
 
+interface OutlinePage {
+  id: string;
+  slug: string;
+  title: string;
+  hidden: boolean;
+  rev: string;
+  /** Public path, the home page being '/<handle>'. */
+  path: string;
+  blocks: OutlineBlock[];
+}
+
 export interface SiteOutline {
   id: string;
   subdomain: string;
   role: SiteRole;
   is_published: boolean;
-  page: Omit<SiteDraft, 'blocks' | 'social_links'> & { rev: string };
-  blocks: OutlineBlock[];
+  page: Omit<SiteDraft, 'pages' | 'social_links'> & { rev: string };
+  pages: OutlinePage[];
   publish: { ready: true } | { ready: false; issues: SitePublishIssue[] };
 }
 
@@ -207,7 +218,7 @@ export async function readSiteOutline(userId: string, siteId: string): Promise<O
     return { ok: false, code: 'unavailable' };
   }
   const revs = siteDraftRevs(draft);
-  const { blocks, social_links: _social, ...page } = draft;
+  const { pages, social_links: _social, ...page } = draft;
   const checked = await checkSitePublish(site, draft, {
     groupId: access.groupId,
     creatorId: access.creatorId,
@@ -220,7 +231,15 @@ export async function readSiteOutline(userId: string, siteId: string): Promise<O
       role: access.role,
       is_published: site.is_published === true,
       page: { ...page, rev: revs['page'] ?? '' },
-      blocks: blocks.map((block) => outlineBlock(block, revs[block.id] ?? '')),
+      pages: pages.map((p) => ({
+        id: p.id,
+        slug: p.slug,
+        title: p.title,
+        hidden: p.hidden ?? false,
+        rev: revs[p.id] ?? '',
+        path: p.slug ? `/${site.subdomain}/${p.slug}` : `/${site.subdomain}`,
+        blocks: p.blocks.map((block) => outlineBlock(block, revs[block.id] ?? '')),
+      })),
       publish: checked.ok ? { ready: true } : { ready: false, issues: checked.issues },
     },
   };
