@@ -228,6 +228,19 @@ const envSchema = z.object({
     })
     .optional(),
   SITES_REPORT_EMAIL: z.string().trim().optional(),
+  /**
+   * Name, auf den eigene Domains von Websites zeigen (Prod `grsites.de`, beta `beta.grsites.de`):
+   * seine Adressen sind die des Servers, dessen nginx die Zertifikate per Timer holt (Salt).
+   * Unset = eigene Domains sind aus.
+   */
+  SITES_CUSTOM_DOMAIN_TARGET: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*)?$/, {
+      message: 'SITES_CUSTOM_DOMAIN_TARGET must be a bare hostname',
+    })
+    .optional(),
   PRIMARY_DOMAIN: z.string().default('gruenerator.eu'),
   /**
    * Which instance this deployment serves — see `@gruenerator/shared/instances`.

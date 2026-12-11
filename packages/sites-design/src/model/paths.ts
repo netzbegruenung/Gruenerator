@@ -7,10 +7,11 @@ export interface SiteLinks {
   report: string | null;
 }
 
-export function sitePaths(handle: string): Omit<SiteLinks, 'report'> {
-  const base = `/${encodeURIComponent(handle)}`;
+/** `atRoot`: the Website owns the whole host (an own domain), so its pages sit at `/`. */
+export function sitePaths(handle: string, atRoot = false): Omit<SiteLinks, 'report'> {
+  const base = atRoot ? '' : `/${encodeURIComponent(handle)}`;
   return {
-    home: base,
+    home: base || '/',
     impressum: `${base}/impressum`,
     datenschutz: `${base}/datenschutz`,
     page: (slug) => `${base}/${encodeURIComponent(slug)}`,
