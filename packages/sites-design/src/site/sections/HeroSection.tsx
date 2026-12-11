@@ -112,21 +112,30 @@ function ClaimText({ ctx, place }: HeroProps) {
 }
 
 /**
- * A claim on the full photo. `vollbild`: the text stands on the photo, a soft black ellipse
- * behind it is darkest under the words and fades out, so the rest of the photo stays bright.
+ * A claim on the full photo. `vollbild`: the text stands on the photo, darkened from the side
+ * the text sits on: the black reaches from the left edge to the end of the text (never lighter
+ * than `--site-hero-scrim-edge` under a word) and fades out 10rem further, so the rest of the
+ * photo stays bright. The layer hangs off the text block, the hero's `overflow-hidden` clips it.
  * `karte`: the text stands on a deep green card at the bottom left, the photo stays untouched.
  */
+/**
+ * A hero filled by the photo, with the text at the bottom. The site header lies over the photo
+ * (`SiteHeader` `overPhoto`), so the top padding clears the header and the dark band under it
+ * (160 % of the header: 64 px sunflower square on phones, 92 px from md). Without that a long
+ * claim or a short window pushes the text up under the band.
+ */
+const PHOTO_HERO =
+  'site:relative site:isolate site:bg-[var(--site-palette-deeper)] site:flex site:min-h-[min(88svh,56rem)] site:items-end site:overflow-hidden site:pb-section';
+const UNDER_HEADER =
+  'site:pt-[calc(var(--site-spacing-hero)+6.5rem)] site:md:pt-[calc(var(--site-spacing-hero)+9.25rem)]';
+
 function ClaimHero({ ctx, place }: HeroProps) {
   const { snapshot } = ctx;
   const focus = snapshot.sections.profileImageFocus;
   const card = place.block.layout === 'karte';
 
   return (
-    <Section
-      ctx={ctx}
-      place={place}
-      className="site:relative site:isolate site:bg-[var(--site-palette-deeper)] site:flex site:min-h-[min(88svh,56rem)] site:items-end site:overflow-hidden site:pt-hero site:pb-section"
-    >
+    <Section ctx={ctx} place={place} className={`${PHOTO_HERO} ${UNDER_HEADER}`}>
       <SiteImage
         url={snapshot.profile_image}
         slot="heroBackdrop"
@@ -146,7 +155,7 @@ function ClaimHero({ ctx, place }: HeroProps) {
           <div className="site:relative site:max-w-[40rem] site:min-w-0">
             <div
               aria-hidden="true"
-              className="site:absolute site:top-1/2 site:left-1/2 site:-z-10 site:h-[280%] site:w-[220%] site:-translate-1/2 site:bg-[radial-gradient(closest-side,rgb(0_0_0/var(--site-hero-scrim-core)),rgb(0_0_0/var(--site-hero-scrim-edge))_62%,rgb(0_0_0/0.3)_80%,transparent)]"
+              className="site:absolute site:inset-y-[-100vh] site:-right-40 site:left-[-100vw] site:-z-10 site:bg-[linear-gradient(to_right,rgb(0_0_0/var(--site-hero-scrim-core))_calc(100%-22rem),rgb(0_0_0/var(--site-hero-scrim-edge))_calc(100%-10rem),transparent)]"
             />
             <ClaimText ctx={ctx} place={place} />
           </div>
@@ -207,7 +216,7 @@ function FullBleedHero({ ctx, place }: HeroProps) {
       place={place}
       // The photo ground is transparent: while the portrait loads (or fails), the white text
       // would sit on the page's paper. The deeper green keeps it readable until then.
-      className="site:relative site:isolate site:bg-[var(--site-palette-deeper)] site:flex site:min-h-[min(88svh,56rem)] site:items-end site:overflow-hidden site:pt-hero site:pb-section"
+      className={`${PHOTO_HERO} ${hasImage ? UNDER_HEADER : 'site:pt-hero'}`}
     >
       {hasImage ? (
         <>
