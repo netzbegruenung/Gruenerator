@@ -459,7 +459,6 @@ export async function setupRoutes(app: Application): Promise<void> {
   const { default: docResolveRouter } = await import('./routes/docs/resolveController.js');
   const { default: ogDocsRouter } = await import('./routes/docs/ogController.js');
   const { default: usersRouter } = await import('./routes/users/userController.js');
-  const { default: emailRouter } = await import('./routes/email/emailController.js');
   const { default: videoRouter } = await import('./routes/video/index.js');
 
   // Auth routes — authLimiter applied inside authCore.ts to login/callback only
@@ -1002,11 +1001,9 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.use('/api/thumbs', publicReadLimiter, thumbnailRouter);
   // /api/transfer wurde entfernt (Wolke ist nur noch lesend); bestehende
   // Transfer-Links laufen weiter über den öffentlichen Download in /api/share.
-  // ts-rest contract router for /api/email — mounts BEFORE legacy emailRouter
-  // so the typed /test endpoint matches first; /send-content stays on legacy.
+  // ts-rest contract router for /api/email.
   app.use('/api/email', requireAuth);
   mountEmailContractRouter(app);
-  app.use('/api/email', standardMutationLimiter, emailRouter);
   // In-app feedback widget → emails the operator. requireAuth at prefix so the
   // handler can attribute feedback to the signed-in user; tight dedicated limiter.
   app.use('/api/feedback', requireAuth, feedbackLimiter);
