@@ -1,10 +1,11 @@
+import { isSafeLinkHref } from '@gruenerator/contracts';
 import { siteRichTextExtensions } from '@gruenerator/contracts/sites-richtext';
 import { cn } from '@gruenerator/shared/utils';
 import { Collaboration } from '@tiptap/extension-collaboration';
 import { ListKeymap } from '@tiptap/extension-list';
 import { CharacterCount, Placeholder } from '@tiptap/extensions';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
-import { FiBold, FiItalic, FiList, FiUnderline } from 'react-icons/fi';
+import { FiBold, FiItalic, FiLink, FiList, FiUnderline } from 'react-icons/fi';
 import { MdFormatListNumbered } from 'react-icons/md';
 
 import type * as Y from 'yjs';
@@ -50,6 +51,29 @@ function ToolbarButton({ onClick, isActive, label, children }: ToolbarButtonProp
   );
 }
 
+/** Asks for a target and sets or removes the link on the selection; unsafe targets are refused. */
+function editLink(editor: Editor) {
+  const current = (editor.getAttributes('link')['href'] as string | undefined) ?? '';
+  const input = window.prompt(
+    'Adresse des Links (leer lassen, um den Link zu entfernen)',
+    current || 'https://'
+  );
+  if (input === null) return;
+  const value = input.trim();
+  if (!value) {
+    editor.chain().focus().extendMarkRange('link').unsetLink().run();
+    return;
+  }
+  const href = /^[a-z][a-z\d+.-]*:/i.test(value) ? value : `https://${value}`;
+  if (!isSafeLinkHref(href)) {
+    window.alert(
+      'Dieser Link ist nicht erlaubt. Bitte eine Adresse mit https://, mailto: oder tel: eingeben.'
+    );
+    return;
+  }
+  editor.chain().focus().extendMarkRange('link').setLink({ href }).run();
+}
+
 function Toolbar({ editor }: { editor: Editor }) {
   const state = useEditorState({
     editor,
@@ -57,6 +81,7 @@ function Toolbar({ editor }: { editor: Editor }) {
       bold: e.isActive('bold'),
       italic: e.isActive('italic'),
       underline: e.isActive('underline'),
+      link: e.isActive('link'),
       bulletList: e.isActive('bulletList'),
       orderedList: e.isActive('orderedList'),
     }),
@@ -84,6 +109,9 @@ function Toolbar({ editor }: { editor: Editor }) {
         label="Unterstrichen"
       >
         <FiUnderline />
+      </ToolbarButton>
+      <ToolbarButton onClick={() => editLink(editor)} isActive={state.link} label="Link">
+        <FiLink />
       </ToolbarButton>
       <ToolbarButton
         onClick={() => editor.chain().focus().toggleBulletList().run()}
