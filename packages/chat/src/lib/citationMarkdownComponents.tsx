@@ -4,6 +4,7 @@ import { type ReactNode } from 'react';
 import { ChatCodeBlock } from '../components/message-parts/ChatCodeBlock';
 
 import { processChildren } from './citationProcessing';
+import { MarkdownImage } from './markdownImage';
 import { MarkdownTable, MarkdownTableHeaderCell } from './markdownTable';
 
 import type { Citation } from '../hooks/useChatGraphStream';
@@ -12,6 +13,7 @@ export function makeCitationComponents(citationMap: Map<number, Citation>) {
   const withCitations = (children: ReactNode) => processChildren(children, citationMap, true);
 
   return memoizeMarkdownComponents({
+    img: MarkdownImage,
     a: ({ children, href }: { children?: ReactNode; href?: string }) => (
       <a
         href={href}

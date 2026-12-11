@@ -1,7 +1,7 @@
 /** @jsxRuntime automatic @jsxImportSource react */
 import { createElement, type ReactNode } from 'react';
 
-import { type RichTextDoc, type RichTextNode } from '@gruenerator/contracts';
+import { isSafeLinkHref, type RichTextDoc, type RichTextNode } from '@gruenerator/contracts';
 
 type HeadingTag = 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
 
@@ -16,6 +16,18 @@ function renderText(node: RichTextNode, key: number): ReactNode {
     if (mark.type === 'bold') out = <strong>{out}</strong>;
     else if (mark.type === 'italic') out = <em>{out}</em>;
     else if (mark.type === 'underline') out = <u>{out}</u>;
+    else if (mark.type === 'link') {
+      // Stored content is validated, but the public page checks again: an unsafe
+      // target (javascript:, data:, relative) renders as plain text, never as href.
+      const href = mark.attrs?.['href'];
+      if (isSafeLinkHref(href)) {
+        out = (
+          <a href={href} rel="nofollow noopener">
+            {out}
+          </a>
+        );
+      }
+    }
   }
   return <span key={key}>{out}</span>;
 }

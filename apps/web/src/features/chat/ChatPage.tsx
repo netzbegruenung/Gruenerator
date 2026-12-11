@@ -1,3 +1,4 @@
+import { useAuiState } from '@assistant-ui/react';
 import {
   ArtifactPanel,
   ChatThreadRouting,
@@ -110,6 +111,18 @@ const ARTIFACT_PANEL_DOCKED =
 const ARTIFACT_PANEL_OVERLAY =
   'fixed inset-y-0 right-0 z-[1010] flex w-[min(24rem,85vw)] flex-col overflow-hidden border-l border-border bg-background-alt shadow-2xl';
 
+/**
+ * Browser-tab title: the Landesverband hub name, else the open thread's title
+ * as assistant-ui holds it (`threadListItem.title`, the same source as the
+ * sidebar). Its own component because `useAuiState` needs the runtime
+ * provider, which ChatPage only has once `useChatRuntimeReady()` is true.
+ */
+function ChatDocumentTitle({ hubName, inThread }: { hubName: string | null; inThread: boolean }) {
+  const threadTitle = useAuiState((s) => s.threadListItem.title);
+  useDocumentTitle(hubName ?? (inThread ? threadTitle || null : null));
+  return null;
+}
+
 function ChatPage() {
   const [searchParams] = useSearchParams();
   // `slug` comes from /agents/:slug, `threadSlug` from /chat/:threadSlug.
@@ -216,7 +229,6 @@ function ChatPage() {
     [clampedPanelWidthPx]
   );
   const chatViewMode = useAgentStore((s) => s.chatViewMode);
-  const currentThreadTitle = useAgentStore((s) => s.currentThreadTitle);
   const firstName = useFirstName();
   const userLocale = useAuthStore((s) => s.locale) ?? 'de-DE';
   // The background the user picked in /profile/aussehen. The hero below wears
@@ -300,8 +312,6 @@ function ChatPage() {
   // resolution.
   const effectiveViewMode =
     agentParam || threadSlug || modeParam || adoptOpenThread ? 'thread' : chatViewMode;
-
-  useDocumentTitle(hub ? hub.name : effectiveViewMode === 'thread' ? currentThreadTitle : null);
 
   useEffect(() => {
     const store = useAgentStore.getState();
@@ -456,6 +466,10 @@ function ChatPage() {
 
   return (
     <div ref={shellRef} className="relative flex min-h-0 h-full bg-background" style={shellStyle}>
+      <ChatDocumentTitle
+        hubName={hub ? hub.name : null}
+        inThread={effectiveViewMode === 'thread'}
+      />
       {!hub && (
         <ChatThreadRouting
           threadSlug={threadSlug ?? null}

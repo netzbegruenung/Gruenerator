@@ -4,6 +4,7 @@ import { useCallback, useContext, useMemo } from 'react';
 
 import { useTheme } from '../../../hooks/useTheme';
 import { makeCodeMarkdownRules } from '../code/codeMarkdownRules';
+import { safeMarkdownImageRules } from '../markdownImageRule';
 import { getMarkdownStyles } from '../markdownStyles';
 import { MathText } from '../math/MathText';
 import { makeCitationMarkdownRules } from '../tool-ui/citationMarkdownRules';
@@ -22,6 +23,7 @@ export function AssistantTextPart(props: { text: string }) {
   // collision is a visible decision rather than a silent overwrite.
   const rules = useMemo(
     () => ({
+      ...safeMarkdownImageRules,
       ...makeCodeMarkdownRules(theme, isStreaming),
       ...(citationCtx
         ? makeCitationMarkdownRules(citationCtx.citationMap, citationCtx.onCitationPress)

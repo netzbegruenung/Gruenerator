@@ -372,6 +372,30 @@ export interface McpServerBuildOptions {
   req: Request;
 }
 
+/**
+ * The Claude directory policy (§5.E) asks for the title as a tool annotation, not only as
+ * the top-level field. Every tool on this server is registered through the instance, in
+ * several files; this one wrapper copies the title over so none can miss it.
+ */
+function mirrorTitleIntoAnnotations(server: McpServer): void {
+  type ToolConfig = { title?: string; annotations?: Record<string, unknown> };
+  // Boundary cast: registerTool is overloaded and generic over the schemas; the wrapper
+  // only touches title and annotations and passes everything else through unchanged.
+  const register = server.registerTool.bind(server) as (
+    name: string,
+    config: ToolConfig,
+    cb: unknown
+  ) => unknown;
+  server.registerTool = ((name: string, config: ToolConfig, cb: unknown) =>
+    register(
+      name,
+      config.title && !config.annotations?.['title']
+        ? { ...config, annotations: { ...config.annotations, title: config.title } }
+        : config,
+      cb
+    )) as McpServer['registerTool'];
+}
+
 export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpServer {
   const { userId, scopes, apiKey, userLocale, sitesEntitled, req } = opts;
   const has = (s: string) => scopes.has(s);
@@ -387,6 +411,8 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
       instructions: INSTRUCTIONS,
     }
   );
+
+  mirrorTitleIntoAnnotations(server);
 
   const ctx = makeMcpPersonalCtx(userId, userLocale);
 

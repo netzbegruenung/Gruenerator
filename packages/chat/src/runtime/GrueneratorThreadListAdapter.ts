@@ -601,9 +601,6 @@ export function createGrueneratorThreadListAdapter(
     async rename(remoteId: string, title: string) {
       if (isExternal(remoteId)) return;
       await apiClient.patch('/api/chat-service/threads', { threadId: remoteId, title });
-      if (useAgentStore.getState().currentThreadId === remoteId) {
-        useAgentStore.getState().setCurrentThreadTitle(title);
-      }
     },
 
     async archive(remoteId: string) {
@@ -663,8 +660,6 @@ export function createGrueneratorThreadListAdapter(
         useAgentStore.getState().setThreadMode(threadType);
       }
 
-      useAgentStore.getState().setCurrentThreadTitle(thread.title ?? null);
-
       return {
         remoteId: thread.id,
         status: (thread.status === 'archived' ? 'archived' : 'regular') as 'regular' | 'archived',
@@ -707,9 +702,6 @@ export function createGrueneratorThreadListAdapter(
         // PATCHes — that one really is the user speaking.
         if (localTitle) {
           controller.appendText(localTitle);
-          if (useAgentStore.getState().currentThreadId === remoteId) {
-            useAgentStore.getState().setCurrentThreadTitle(localTitle);
-          }
         }
 
         // Runs even without a local title — that is the whole point. A first
@@ -721,9 +713,6 @@ export function createGrueneratorThreadListAdapter(
           );
           if (!localTitle && res.title) {
             controller.appendText(res.title);
-            if (useAgentStore.getState().currentThreadId === remoteId) {
-              useAgentStore.getState().setCurrentThreadTitle(res.title);
-            }
           }
         } catch (err) {
           console.error('[TitleGen] POST generate-title FAILED:', err);
