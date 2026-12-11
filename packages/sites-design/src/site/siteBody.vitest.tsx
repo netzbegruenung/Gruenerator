@@ -2,6 +2,7 @@ import { type PublishedSiteSnapshot, type SiteBlock } from '@gruenerator/contrac
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
+import { HEADED_BLOCK_TYPES } from '../model/headingBar.js';
 import { type SiteLinks, sitePaths } from '../model/paths.js';
 import { type SiteRenderMode } from '../model/visibility.js';
 import {
@@ -9,6 +10,7 @@ import {
   homeBlocks,
   maxSnapshot,
   minimalSnapshot,
+  textBlocksSnapshot,
   withBlock,
   withBlocks,
 } from '../testing/fixtures.js';
@@ -278,5 +280,61 @@ describe('block list', () => {
     const [hero, ...rest] = homeBlocks(s);
     const out = html(withBlocks(s, [hero!, ...rest.reverse()]));
     expect(sections(out)).toEqual(['hero', ...STANDARD.slice(1).reverse()]);
+  });
+});
+
+describe('bar under a heading', () => {
+  const BAR = 'site:h-1.5 site:w-16 site:bg-accent';
+  /** Each rendered block with whether its markup carries the bar. */
+  const bars = (markup: string) =>
+    markup
+      .split('<section')
+      .slice(1)
+      .map((part) => [/data-block-type="([a-zA-Z]+)"/.exec(part)?.[1], part.includes(BAR)]);
+  const pages = () => [fullSnapshot(), textBlocksSnapshot(), fullSnapshot({ locale: 'de-AT' })];
+
+  it('draws no bar unless a block asks for one', () => {
+    for (const page of pages()) expect(html(page)).not.toContain(BAR);
+  });
+
+  it('draws the bar under every heading that asks for it, and only there', () => {
+    for (const page of pages()) {
+      const on = withBlocks(
+        page,
+        page.sections.blocks.map((block) => ({ ...block, headingBar: true }))
+      );
+      for (const [type, hasBar] of bars(html(on))) {
+        expect([type, hasBar]).toEqual([type, HEADED_BLOCK_TYPES.has(type as never)]);
+      }
+    }
+  });
+});
+
+describe('blocks joined on one ground', () => {
+  const sections = (markup: string) =>
+    markup
+      .split('<section')
+      .slice(1)
+      .map((part) => part.slice(0, part.indexOf('>')));
+
+  it('draws two text blocks in a row as one band with a short gap', () => {
+    const page = textBlocksSnapshot();
+    const text = page.sections.blocks.find((block) => block.type === 'text') as SiteBlock;
+    const blocks = page.sections.blocks.flatMap((block) =>
+      block === text ? [text, { ...text, id: 'text-2' }] : [block]
+    );
+    const [first, second] = sections(html(withBlocks(page, blocks))).filter((tag) =>
+      tag.includes('data-block-type="text"')
+    );
+    expect(first).toContain('data-joined-below=""');
+    expect(first).not.toContain('data-joined-above=""');
+    expect(second).toContain('data-joined-above=""');
+    expect(/data-ground="(\w+)"/.exec(first ?? '')?.[1]).toBe(
+      /data-ground="(\w+)"/.exec(second ?? '')?.[1]
+    );
+  });
+
+  it('joins nothing on a page whose blocks all alternate', () => {
+    expect(html(textBlocksSnapshot())).not.toMatch(/data-joined-(above|below)=""/);
   });
 });

@@ -1,5 +1,6 @@
 'use client';
 
+import { useAuiState } from '@assistant-ui/react';
 import { useCollaborators } from '@gruenerator/collab';
 import { buildGroupPath, useUserGroups } from '@gruenerator/shared/groups';
 import { FolderOpen } from 'lucide-react';
@@ -23,7 +24,7 @@ import { useAgentStore } from '../../stores/chatStore';
  */
 export function ThreadProjectCrumb() {
   const threadId = useAgentStore((s) => s.currentThreadId);
-  const title = useAgentStore((s) => s.currentThreadTitle);
+  const title = useAuiState((s) => s.threadListItem.title);
   const nav = useChatNavigation();
   const groupId = useSyncExternalStore(
     subscribeThreadTags,

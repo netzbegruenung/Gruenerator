@@ -1,17 +1,17 @@
 ---
+sidebar_label: 'Tabelle bearbeiten'
 laender: [de, at]
-sidebar_position: 3
-description: 'Eine vollwertige Kalkulationstabelle mit Formeln, Filtern, Auswahllisten und bedingter Formatierung — auf Wunsch im Chat gleich mit Inhalt gefüllt.'
+sidebar_position: 6
+tags: [tabellen, verwaltung]
+description: 'Tabellen erstellen oder importieren, rechnen, Daten prüfen und als XLSX exportieren.'
 ---
 
 import UiLabel from '@site/src/components/UiLabel';
 import OfficeOps, { OfficeFact } from '@site/src/components/OfficeOps';
 
-# Tabellen
+# Wie bearbeite und exportiere ich eine Tabelle?
 
-Eine Grünerator-Tabelle ist eine vollwertige Kalkulationstabelle: Formeln, Filter, Sortierung, Auswahllisten, bedingte Formatierung. Du legst sie über **<UiLabel id="workplace.sheets" />** auf der Office-Startseite an — oder du lässt sie dir im Chat gleich mit Inhalt erzeugen.
-
-{/* SCREENSHOT: /office/<id> einer Tabelle mit Daten, Filterknöpfen und geöffneter Chat-Seitenleiste. Bildunterschrift: „Die Tabelle mit der Chat-Seitenleiste rechts." */}
+Lege eine Tabelle an, prüfe deine Daten und lade sie als Excel-Datei herunter. Du kannst auf der Office-Startseite mit **<UiLabel id="workplace.sheets" />** anfangen oder im Chat mit einem Entwurf starten. In der App öffnet sich die Tabelle unter **Arbeiten** im eingebetteten Editor.
 
 ## Eine Tabelle mit Inhalt entstehen lassen
 
@@ -55,7 +55,7 @@ Wenn das Aussehen zählt, teile stattdessen die Grünerator-Tabelle selbst per L
 
 ## Was der Grünerator in der Tabelle ändern kann
 
-Schreib in der Chat-Seitenleiste, was passieren soll. Du musst keine Fachbegriffe treffen — die Beispielsätze unten zeigen die Formulierungen, die zuverlässig funktionieren. Pro Auftrag führt der Grünerator bis zu <OfficeFact name="sheetMaxOperations" /> Änderungen aus; größere Umbauten teilst du besser auf.
+Schreib in der Chat-Seitenleiste, was passieren soll. Du musst keine Fachbegriffe treffen — die Beispielsätze unten zeigen die Formulierungen, die zuverlässig funktionieren. Pro Auftrag führt der Grünerator bis zu <OfficeFact name="sheetMaxOperations" /> Änderungen direkt in der Tabelle aus. Größere Umbauten teilst du besser auf.
 
 <OfficeOps surface="sheets" />
 
@@ -63,6 +63,7 @@ Schreib in der Chat-Seitenleiste, was passieren soll. Du musst keine Fachbegriff
 Änderungen des Grünerators landen im normalen Rückgängig-Verlauf. Ein <kbd>Strg</kbd>+<kbd>Z</kbd> (bzw. <kbd>Cmd</kbd>+<kbd>Z</kbd>) nimmt sie zurück wie eine eigene Eingabe.
 :::
 
-:::note[Diese Liste hält sich selbst aktuell]
-Welche Änderungen möglich sind, stammt direkt aus dem Programmcode. Kommt eine neue Fähigkeit dazu, meldet sich die Doku-Prüfung automatisch, bis sie hier mit einem Beispielsatz beschrieben ist — und was abgeschaltet wurde, verschwindet von selbst aus der Liste.
-:::
+## Weiterlesen
+
+- [Dateien im Chat auswerten](../chat/dateien-im-chat-auswerten.mdx)
+- [Zugriffsrechte für ein Office-Dokument vergeben](./dokument-teilen.mdx#teilen)

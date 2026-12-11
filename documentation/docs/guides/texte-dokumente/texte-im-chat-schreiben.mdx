@@ -8,9 +8,13 @@ tags: [kommunikation, gremienarbeit]
 description: 'So entwirfst du im KI-Chat einen Social-Media-Beitrag oder einen Antrag für den Gemeinde- oder Stadtrat.'
 ---
 
+import { RecipeTables } from '@site/src/components/ChatTables';
+
 # Texte im Chat schreiben
 
 Öffne den [Chat](https://gruenerator.eu/start/chat) und beschreibe im Eingabefeld, was du schreiben willst. Gib die wichtigsten Fakten mit. Anschließend kannst du den Entwurf im selben Chat überarbeiten.
+
+Wenn du einen bestimmten Stil oder Aufbau brauchst, wähle per `@` ein **Rezept**, etwa `@presse` für eine Pressemitteilung. Du kannst im selben Auftrag eine Quelle angeben, zum Beispiel `@presse @at Klimaticket`. Die Rezept-Bibliothek erreichst du auch über **+** im Eingabefeld. Eigene, geteilte und öffentliche Rezepte findest du in der `@`-Liste.
 
 ## Social-Media-Beitrag schreiben
 
@@ -59,7 +63,11 @@ In Chats von vor August 2026 können Social-Media-Beiträge als Karte mit der Ke
 
 Prüfe vor dem Einreichen alle Zahlen, die Finanzierung und die zitierten Paragrafen anhand der für deine Gemeinde geltenden Regeln. Wenn der Entwurf auf euren lokalen Beschlüssen oder Vereinbarungen aufbauen soll, hinterlege sie in einem [Notebook](../wissen-projekte/eigenes-notebook-erstellen.md).
 
+## Rezepte auswählen
+
+<RecipeTables />
+
 ## Weiterlesen
 
-- [Was kann ich fragen?](../../features/chat/was-kann-ich-fragen.mdx) bietet weitere Musterfragen für den KI-Chat.
+- [Was kann ich fragen?](/docs/guides/chat/im-chat-recherchieren#beispielfragen) bietet weitere Musterfragen für den KI-Chat.
 - [Risiken & Gefahren](../../basics/risiken-und-gefahren-von-llms.md) erklärt, warum du KI-generierte Angaben selbst prüfen solltest.

@@ -60,7 +60,7 @@ export function FaqSection({ ctx, place }: { ctx: SectionContext; place: Placeme
     <Section ctx={ctx} place={place} className="site:py-section">
       <div className={`${CONTAINER} site:flex site:flex-col site:gap-8`}>
         <div>
-          <SectionHeading id={`${anchor}-titel`} field={titleField}>
+          <SectionHeading id={`${anchor}-titel`} field={titleField} bar={block.headingBar}>
             {editableText(ctx, titleField, copy.faqDefault, title)}
           </SectionHeading>
         </div>

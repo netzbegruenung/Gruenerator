@@ -6,7 +6,7 @@ import { type PublishedSiteSnapshot, type SiteBlock } from '@gruenerator/contrac
 import { siteCopy } from '../model/copy.js';
 import { isHomePage, resolveLink, sitePageOf } from '../model/pages.js';
 import { type SiteLinks } from '../model/paths.js';
-import { blockGrounds } from '../model/grounds.js';
+import { blockGrounds, joinedToAbove } from '../model/grounds.js';
 import { blockAnchors, type SiteRenderMode, visibleBlocks } from '../model/visibility.js';
 
 import {
@@ -103,6 +103,12 @@ export function SiteBody({
     snapshot.profile_image !== '',
     home ? null : 'paper'
   );
+  const joined = joinedToAbove(blocks, grounds);
+  const below = new Map<string, boolean>();
+  shown.forEach((block, i) => {
+    const next = shown[i + 1];
+    below.set(block.id, next ? joined.has(next.id) : false);
+  });
   const ctx: SectionContext = {
     snapshot,
     mode,
@@ -121,6 +127,8 @@ export function SiteBody({
       anchor: anchors.get(block.id) ?? block.id,
       ground: grounds.get(block.id) ?? 'paper',
       first,
+      joinedAbove: joined.has(block.id),
+      joinedBelow: below.get(block.id) ?? false,
     };
   };
 
@@ -175,7 +183,13 @@ export function SiteBlockPreview({ snapshot }: { snapshot: PublishedSiteSnapshot
       block.id
     ) ?? 'paper';
   return (
-    <div data-ground="paper">{renderBlock(ctx, { block, anchor, ground, first: true }, null)}</div>
+    <div data-ground="paper">
+      {renderBlock(
+        ctx,
+        { block, anchor, ground, first: true, joinedAbove: false, joinedBelow: false },
+        null
+      )}
+    </div>
   );
 }
 

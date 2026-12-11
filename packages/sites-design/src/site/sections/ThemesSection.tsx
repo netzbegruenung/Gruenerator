@@ -25,7 +25,9 @@ export function ThemesSection({ ctx, place }: { ctx: SectionContext; place: Plac
   return (
     <Section ctx={ctx} place={place} className="site:py-section">
       <div className={`${CONTAINER} site:mb-8`}>
-        <SectionHeading id={`${anchor}-titel`}>{copy.themesHeading}</SectionHeading>
+        <SectionHeading id={`${anchor}-titel`} bar={block.headingBar}>
+          {copy.themesHeading}
+        </SectionHeading>
       </div>
       {themes.length === 0 ? (
         <div className={CONTAINER}>
