@@ -66,6 +66,7 @@ import { findRole, resolveCustomSystemPrompt } from '../../../services/roles/rol
 import { loadUserRoles } from '../../../services/roles/userRoles.js';
 import { recordItemUsageSafe } from '../../../services/usage/ItemUsageService.js';
 import { gatePandaModelId } from '../../../services/user/pandaEntitlement.js';
+import { isUserSitesEntitled } from '../../../services/user/sitesEntitlement.js';
 import { NextcloudShareManager } from '../../../utils/integrations/nextcloud/shareManager.js';
 import { createLogger } from '../../../utils/logger.js';
 import { captureSseError } from '../../../utils/observability/captureSseError.js';
@@ -1602,6 +1603,11 @@ async function buildStreamContextInner({
   initialState.memoryEnabled = memoryEnabled;
   if (temporaryThread) initialState.temporaryChat = true;
   initialState.scheduledTasksEnabled = user.scheduled_tasks_enabled ?? false;
+  // Fresh from the database like the REST gate, not from the session snapshot. Web only: the
+  // app has no site editor to open a draft in.
+  if (initialState.clientPlatform === 'web') {
+    initialState.sitesEntitled = await isUserSitesEntitled(user.id).catch(() => false);
+  }
   if (memoryContext) {
     initialState.memoryContext = memoryContext;
     initialState.memories = memories;

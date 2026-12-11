@@ -18,6 +18,9 @@ const PUBLIC_PATHS = [
   '/register',
   '/sites/login',
   '/auth',
+  // Server-side sharepic renderer (services/canvas-render): a browser without a
+  // session; a 401 must fail the job, not navigate the page to /login.
+  '/render-host',
 ];
 
 const PUBLIC_PREFIXES = [
