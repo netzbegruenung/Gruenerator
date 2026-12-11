@@ -834,6 +834,13 @@ export interface ChatGraphState {
    */
   threadArtifacts?: ThreadToolContext[];
   /**
+   * The artifact the edit-target resolver (`resolveEditTarget`) picked for THIS
+   * turn among several in the thread; absent when it did not run or picked none.
+   * The early sharepic branches read it: a pick of another artifact keeps them
+   * out, even when the previous turn made a sharepic (#6215).
+   */
+  resolvedEditTarget?: ThreadToolContext | null;
+  /**
    * The notebook of the thread's last successful `notebook_quellen` call
    * (`notebookIdFromSteps`). A follow-up tool ask that no longer names the
    * notebook pins the tool on it; the tool resolves the same id itself.

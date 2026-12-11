@@ -6,7 +6,16 @@ import {
   SOCIAL_PLATFORM_INFO,
 } from '@gruenerator/contracts';
 import { Button } from '@gruenerator/ui';
-import { ExternalLink, ImageIcon, Loader2, Pencil, Play, Scan, Share } from 'lucide-react';
+import {
+  ExternalLink,
+  ImageIcon,
+  Loader2,
+  Pencil,
+  Play,
+  Proportions,
+  Scan,
+  Share,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useSharepicArtifact } from '../hooks/useSharepicArtifact';
@@ -343,6 +352,18 @@ function PanelInner({
                 icon: ImageIcon,
                 disabled: viewingOlder,
                 onSelect: () => void openQuickEdit('background'),
+              },
+            ]
+          : []),
+        // Only a creator spec knows its size; a template canvas has a fixed one (#6220).
+        ...(isCreator
+          ? [
+              {
+                id: 'edit-size',
+                label: 'Größe ändern',
+                icon: Proportions,
+                disabled: viewingOlder,
+                onSelect: () => void openQuickEdit('size'),
               },
             ]
           : []),
