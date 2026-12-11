@@ -121,14 +121,12 @@ Der Auftrag dazu lautete: „Erstelle daraus ein kurzes Ergebnisprotokoll mit Be
 
 ## Wenn etwas nicht klappt
 
-| Problem                                                  | Nächster Schritt                                                                                                                 |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Sally ist verbunden, wird im Chat aber nicht genutzt     | Prüfe **Aktiv** und wähle Sally ausdrücklich über die `@`-Vorschläge aus.                                                        |
-| Die Anmeldung öffnet sich nicht                          | Erlaube Pop-ups für den Grünerator und starte **Verbinden** erneut.                                                              |
-| Der Token wird abgelehnt                                 | Prüfe Vollständigkeit und Ablaufdatum. Verwende den Token aus **Integrationen → MCP** ohne `Bearer` im Grünerator-Feld.          |
-| **Token erstellen** fehlt oder Sally MCP ist deaktiviert | Lass die Freigabe im Sally-Unternehmenskonto durch eure Administration prüfen.                                                   |
-| Das Gespräch wird nicht gefunden                         | Prüfe Titel, Zeitraum, Unternehmenskonto und deinen Zugriff direkt in Sally. Suche zunächst nach wenigen markanten Stichwörtern. |
-| Die Zusammenfassung lässt einen wichtigen Punkt aus      | Bitte ausdrücklich um Prüfung des Transkripts und um eine Belegstelle.                                                           |
+- **Sally ist verbunden, wird im Chat aber nicht genutzt:** Prüfe **Aktiv** und wähle Sally ausdrücklich über die `@`-Vorschläge aus.
+- **Die Anmeldung öffnet sich nicht:** Erlaube Pop-ups für den Grünerator und starte **Verbinden** erneut.
+- **Der Token wird abgelehnt:** Prüfe Vollständigkeit und Ablaufdatum. Verwende den Token aus **Integrationen → MCP** ohne `Bearer` im Grünerator-Feld.
+- **„Token erstellen“ fehlt oder Sally MCP ist deaktiviert:** Lass die Freigabe im Sally-Unternehmenskonto durch eure Administration prüfen.
+- **Das Gespräch wird nicht gefunden:** Prüfe Titel, Zeitraum, Unternehmenskonto und deinen Zugriff direkt in Sally. Suche zunächst nach wenigen markanten Stichwörtern.
+- **Die Zusammenfassung lässt einen wichtigen Punkt aus:** Bitte ausdrücklich um Prüfung des Transkripts und um eine Belegstelle.
 
 ## Weiterlesen
 

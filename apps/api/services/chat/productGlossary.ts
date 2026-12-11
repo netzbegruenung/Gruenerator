@@ -66,7 +66,7 @@ export const PRODUCT_GLOSSARY = [
     terms: /\b(ultra|panda|modellstufe\w*|modellw[äa]hler\w*|ki-modell\w*|sprachmodell\w*)\b/i,
     routes: /\b(ultra|panda|modellstufe\w*|modellw[äa]hler\w*)\b/i,
     definition: tierDefinition(),
-    docsPath: '/docs/guides/chat/im-chat-recherchieren#verfügbare-modelle',
+    docsPath: '/docs/basics/gruenerator-pro-eu',
   },
   {
     id: 'explainable',
@@ -194,7 +194,7 @@ export const PRODUCT_GLOSSARY = [
     routes: null,
     definition:
       'Die Grünerator-App gibt es für Android (Google Play) und iPhone/iPad (App Store); sonst läuft alles im Browser unter gruenerator.eu.',
-    docsPath: '/docs/guides/einrichten/android-app-installieren',
+    docsPath: '/docs/guides/einrichten/app-installieren#android',
   },
   {
     id: 'sharepic-formen',

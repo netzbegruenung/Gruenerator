@@ -10,7 +10,7 @@
  */
 
 export interface DocPage {
-  /** Site-relative URL path, e.g. `/docs/guides/chat/im-chat-recherchieren`. */
+  /** Site-relative URL path, e.g. `/docs/guides/chat/dateien-im-chat-auswerten`. */
   url: string;
   title: string;
   category: string;
@@ -89,6 +89,12 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "lead": "Der Sharepic- und Canvas-Editor des Grünerators nutzt großartige, frei verfügbare Icon- und Illustrations-Sammlungen. Alle hier eingesetzten Sets sind kostenlos für private und kommerzielle Nutzung f…"
   },
   {
+    "url": "/docs/guides",
+    "title": "Guides",
+    "category": "Guides",
+    "lead": "Kurze Schritt-für-Schritt-Anleitungen für eine bestimmte Aufgabe. Sie sind nach dem sortiert, was du erledigen willst."
+  },
+  {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
     "title": "Wie erstelle ich KI-Bilder?",
     "category": "Guides",
@@ -125,22 +131,16 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "lead": "Du kannst dem Grünerator Dateien mitgeben, statt ihren Inhalt abzutippen: ein Gesetzesentwurf, eine Studie, ein Screenshot, eine Tabelle. Er liest sie und bezieht sie in die Antwort ein."
   },
   {
-    "url": "/docs/guides/chat/im-chat-recherchieren",
-    "title": "Wie recherchiere ich im Chat?",
-    "category": "Guides",
-    "lead": "Im KI-Chat findest du in wenigen Minuten Quellen für einen Text, einen Beschluss oder eine Frage aus der Praxis."
-  },
-  {
     "url": "/docs/guides/einrichten/agent-umwandeln",
     "title": "Wie wandle ich einen bestehenden Agent um?",
     "category": "Guides",
     "lead": "Eigene Grünerator-Agents, die du bereits angelegt hast, kannst du weiter verwenden. Für neue Aufgaben legst du ein Rezept oder Projekt an. Willst du die Anleitung eines bisherigen Agents übernehmen,…"
   },
   {
-    "url": "/docs/guides/einrichten/android-app-installieren",
-    "title": "Wie installiere ich die Grünerator-App auf Android?",
+    "url": "/docs/guides/einrichten/app-installieren",
+    "title": "Wie installiere ich die Grünerator-App?",
     "category": "Guides",
-    "lead": "In wenigen Minuten installierst du die experimentelle Grünerator-App direkt über Google Play. Der Play Store prüft automatisch, ob dein Smartphone oder Tablet kompatibel ist."
+    "lead": "In wenigen Minuten installierst du die Grünerator-App direkt über den App Store auf einem iPhone oder iPad oder über Google Play auf einem Android-Gerät."
   },
   {
     "url": "/docs/guides/einrichten/eigene-rezepte-erstellen",
@@ -161,12 +161,6 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "lead": "Am Ende berücksichtigt der Grünerator deine wiederkehrenden Hinweise bei jeder Antwort — zum Beispiel Ansprache, Ton und die Perspektive, aus der du arbeitest. Du musst sie dann nicht mehr in jeden A…"
   },
   {
-    "url": "/docs/guides/einrichten/iphone-ipad-app-installieren",
-    "title": "Wie installiere ich die Grünerator-App auf iPhone oder iPad?",
-    "category": "Guides",
-    "lead": "In wenigen Minuten installierst du die Grünerator-App direkt über den App Store auf einem iPhone oder iPad. Du benötigst iOS oder iPadOS 16.4 oder neuer und einen Apple Account."
-  },
-  {
     "url": "/docs/guides/einrichten/landesverband-einrichten",
     "title": "Wie richte ich den Grünerator für meinen Landesverband ein?",
     "category": "Guides",
@@ -179,12 +173,6 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "lead": "Im Marktplatz kannst du einen Grünerator-Agent oder ein Rezept zuerst ausprobieren und dann für spätere Aufgaben speichern. Dort findest du auch öffentliche Vorlagen, Sticker, Hintergründe und Notebo…"
   },
   {
-    "url": "/docs/guides/intro",
-    "title": "Guides",
-    "category": "Guides",
-    "lead": "Kurze Schritt-für-Schritt-Anleitungen für eine bestimmte Aufgabe. Sie sind nach dem sortiert, was du erledigen willst."
-  },
-  {
     "url": "/docs/guides/texte-dokumente/antwort-weitergeben",
     "title": "Wie gebe ich eine Antwort als Erklärseite oder Podcast weiter?",
     "category": "Guides",
@@ -195,18 +183,6 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "title": "Wie bearbeite ich ein Dokument?",
     "category": "Guides",
     "lead": "Im Dokumenteditor gibt es drei verschiedene Wege: Du kannst Text direkt bearbeiten, den Chat um eine KI-Änderung bitten oder Änderungen für andere nachvollziehbar vorschlagen. Dieser Guide zeigt, wan…"
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/dokument-teilen",
-    "title": "Wie arbeite ich gemeinsam an einem Dokument?",
-    "category": "Guides",
-    "lead": "Am Ende habt ihr ein Dokument, das ihr gemeinsam bearbeiten könnt. Du entscheidest, wer es öffnen und wer es ändern darf."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
-    "title": "Wie veröffentliche ich eine Website für meine Kandidatur?",
-    "category": "Guides",
-    "lead": "Mit Sites baust du dir eine eigene Website für deine Kandidatur, dein Mandat oder dein Amt. Du kannst mehrere Websites anlegen, auch für ein Projekt. Du beschreibst kurz, worum es geht, die KI schläg…"
   },
   {
     "url": "/docs/guides/texte-dokumente/praesentation-erstellen",
@@ -303,12 +279,6 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "title": "Wie nutze ich Magic Search in einem Notebook?",
     "category": "Guides",
     "lead": "Mit Magic Search findest du passende Quellen oder lässt Fragen aus einem Notebook beantworten, ohne Suche oder Chat zu wählen."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/notebook-teilen",
-    "title": "Wie teile ich ein Notebook?",
-    "category": "Guides",
-    "lead": "Nach dem Anlegen gehört das Notebook dir. Du kannst es einem Team zur Verfügung stellen oder es für angemeldete Personen deines Landes freigeben."
   },
   {
     "url": "/docs/guides/wissen-projekte/projekt-erstellen",
@@ -1124,6 +1094,14 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Sammlung | Urheber:in | Anzahl | Lizenz | Quelle | --------------------- | ----------------------------- | ------ | --------------------------------------------------------------------- | --------------------------------------------------------- | unDraw | Katerina Limpitsouni | 1.608 | unDraw-Lizenz (frei, ohne Namensnennung) | undraw.co | Open Peeps | Pablo Stanley | 189 | CC0 (Public Domain) | openpeeps.com | Free Gophers Pack | Maria Letta | 153 | CC0 (Public Domain) | GitHub | illlustrations.co | Vijay Verma | 131 | MIT | illlustrations.co | Transhumans | Pablo Stanley | 38 | Kostenlos (privat & kommerziell) | transhumans.xyz | Open Doodles | Pablo Stanley | 33 | CC0 (Public Domain) | opendoodles.com | Humaaans | Pablo Stanley | 32 | Kostenlos (privat & kommerziell) | humaaans.com | React Kawaii | Miuki Miu (Elizabet Oliveira) | 11 | MIT | reactkawaii.com |"
   },
   {
+    "url": "/docs/guides",
+    "pageTitle": "Guides",
+    "heading": "Guides",
+    "anchor": "",
+    "category": "Guides",
+    "text": "Kurze Schritt-für-Schritt-Anleitungen für eine bestimmte Aufgabe. Sie sind nach dem sortiert, was du erledigen willst. Fang mit einem Social-Media-Beitrag, einem Sharepic oder einem eigenen Notebook an. Guides mit der Markierung Einstieg brauchen kein Vorwissen."
+  },
+  {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
     "pageTitle": "Wie erstelle ich KI-Bilder?",
     "heading": "Wie erstelle ich KI-Bilder?",
@@ -1489,7 +1467,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Grenzen",
     "anchor": "#grenzen",
     "category": "Guides",
-    "text": "| | ------------------------------------- | ---------------------------- | Dateien pro Nachricht | | Größe je Datei | | Alle Dateien einer Nachricht zusammen | | Wählst du mehrere Dateien auf einmal aus und der Grünerator kann eine davon nicht lesen, bekommst du für diese eine Datei einen Hinweis mit der Liste der erlaubten Typen. Die übrigen Dateien der Auswahl hängen ganz normal an — du musst nichts erneut anhängen."
+    "text": "Pro Nachricht kannst du bis zu Dateien anhängen, jede bis und alle zusammen bis . Wählst du mehrere Dateien auf einmal aus und der Grünerator kann eine davon nicht lesen, bekommst du für diese eine Datei einen Hinweis mit der Liste der erlaubten Typen. Die übrigen Dateien der Auswahl hängen ganz normal an — du musst nichts erneut anhängen."
   },
   {
     "url": "/docs/guides/chat/dateien-im-chat-auswerten",
@@ -1524,110 +1502,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Im Projekt chatten Grüne Wolke einbinden"
   },
   {
-    "url": "/docs/guides/chat/im-chat-recherchieren",
-    "pageTitle": "Wie recherchiere ich im Chat?",
-    "heading": "Wie recherchiere ich im Chat?",
-    "anchor": "",
-    "category": "Guides",
-    "text": "Im KI-Chat findest du in wenigen Minuten Quellen für einen Text, einen Beschluss oder eine Frage aus der Praxis."
-  },
-  {
-    "url": "/docs/guides/chat/im-chat-recherchieren",
-    "pageTitle": "Wie recherchiere ich im Chat?",
-    "heading": "Beispielfragen",
-    "anchor": "#beispielfragen",
-    "category": "Guides",
-    "text": "„Was steht im Grünen Grundsatzprogramm zum Hitzeschutz? Zitiere die entsprechende Passage.“ „Was sagen die Grünen Österreich zum Klimaticket? Nenne die Quelle und das Datum.“ „Welche beschlossenen Maßnahmen betreffen unsere Kommune? Nutze das ausgewählte Notebook und nenne die Seiten.“ Für Vorlagen, Tabellen und weitere Aufgaben findest du hier passende Aufträge zum Übernehmen. Grüne Programme und Beschlüsse: Was steht im Grundsatzprogramm zum Thema Mieten? Welche Beschlüsse gibt es zur Kindergrundsicherung? @dokumente Wie positionieren wir uns zum Verbrenner-Aus? Websuche: Was ist diese Woche beim EU-Renaturierungsgesetz passiert? Wie viele Windräder wurden 2025 in Bayern genehmigt? Recherche in der Tiefe — Dieselbe Funktion wie „Recherche\" — bei aufwendigen Fragen wertet der Grünerator von sich aus mehrere Quellen aus und belegt die Antwort mit nummerierten Fundstellen. Umstellen musst du nichts, ausführliche Formulierungen genügen.: Recherchiere ausführlich, wie andere Kommunen die Wärmeplanung finanzieren. Mach mir eine gründliche Recherche zum Stand der Krankenhausreform mit Quellen."
-  },
-  {
-    "url": "/docs/guides/chat/im-chat-recherchieren",
-    "pageTitle": "Wie recherchiere ich im Chat?",
-    "heading": "Beispielfragen",
-    "anchor": "#beispielfragen",
-    "category": "Guides",
-    "text": "Positionen vergleichen — Zwei oder mehr Quellen werden gegenübergestellt statt nacheinander zusammengefasst.: Vergleiche unsere Position zum Klimageld mit der im Bundestagswahlprogramm. Was unterscheidet das Wahlprogramm Bayern vom Grundsatzprogramm beim Thema Landwirtschaft? Beispiel-Posts aus dem Fundus — Zeigt echte Social-Media-Beiträge zu einem Thema als Vorlage oder Inspiration.: Zeig mir Beispiel-Posts zum Thema Radverkehr. Wie haben andere über den Kohleausstieg gepostet? Beispiel-Pressemitteilungen — Sucht bestehende Pressemitteilungen als Muster für Aufbau und Tonalität.: Gibt es Beispiel-Pressemitteilungen zum Thema ÖPNV-Ausbau? Zeig mir, wie andere Kreisverbände eine PM zum Haushalt geschrieben haben. Webseite lesen — Der Grünerator ruft eine Adresse auf, die du nennst, und arbeitet mit deren Inhalt weiter.: Lies https://www.gruene.de/artikel/… und fasse es in fünf Punkten zusammen. Was steht auf dieser Seite? https://… Hilfe zum Grünerator — Fragen zum Grünerator selbst werden in dieser Dokumentation nachgeschlagen und mit Link auf den passenden Artikel beantwortet.: Wie erstelle ich ein Sharepic? Wie verbinde ich meine Grüne Wolke? @doku Was kann der Untertitler?"
-  },
-  {
-    "url": "/docs/guides/chat/im-chat-recherchieren",
-    "pageTitle": "Wie recherchiere ich im Chat?",
-    "heading": "Beispielfragen",
-    "anchor": "#beispielfragen",
-    "category": "Guides",
-    "text": "Frühere Chats und eigene Inhalte — Durchsucht deine bisherigen Unterhaltungen und deine gespeicherten Texte, Dokumente und Notizen.: Worüber haben wir letzte Woche zum Thema Haushalt gesprochen? Finde meinen Entwurf für die Rede zum Stadtfest. Bundestag: Welche Drucksachen gibt es zum Gebäudeenergiegesetz? Was hat unsere Fraktion in der letzten Debatte zum Klimaschutz gesagt? Abgeordnetenhaus Berlin: Wie viele Anträge haben die Grünen im Abgeordnetenhaus 2026 gestellt? Was hat der Senat auf Anfragen zur Elsenbrücke geantwortet? Welche Gesetzentwürfe hat der Senat seit September eingebracht? Abgeordnetenwatch: Wie hat die Union beim Lieferkettengesetz abgestimmt? Welche Nebentätigkeiten hat diese Abgeordnete gemeldet? Antragsgrün NRW: Welche Anträge zur Verkehrswende gab es auf dem letzten Landesparteitag in NRW? Was hat der NRW-Parteitag zum Kohleausstieg beschlossen? Umfragen: Wie stehen wir aktuell in der Sonntagsfrage? Was sagen die Umfragen zur Landtagswahl in Sachsen-Anhalt? Bild erzeugen: Erstelle ein Bild von einem Lastenrad vor einem Rathaus. Generiere ein Hintergrundbild mit Windrädern im Sonnenaufgang. Bild bearbeiten — Hänge ein Bild an und beschreibe die Änderung."
-  },
-  {
-    "url": "/docs/guides/chat/im-chat-recherchieren",
-    "pageTitle": "Wie recherchiere ich im Chat?",
-    "heading": "Beispielfragen",
-    "anchor": "#beispielfragen",
-    "category": "Guides",
-    "text": "Für den Sonderfall „mehr Grün in die Stadt\" gibt es zusätzlich @stadtbegruenen.: Mach den Hintergrund auf diesem Bild heller. Entferne das Auto links im Bild. Sharepic — Aus einer Kernaussage wird eine fertige Grafik im grünen Design. Nur in der Web-Version.: Mach ein Sharepic mit der Aussage „Wärmepumpe statt Gasheizung\". Erstelle ein Sharepic zum Ausbau der Kinderbetreuung. Tabelle: Erstelle eine Tabelle mit unseren Wahlkampfterminen und Verantwortlichen. Leg eine Kalkulation für das Budget des Sommerfests an. Präsentation: Mach mir eine Präsentation über unser Mobilitätskonzept, zehn Folien. Erstelle Folien für den Rechenschaftsbericht der Fraktion. Als Dokument speichern: Speichere das als Dokument. Schreib daraus ein Dokument, das ich weiterbearbeiten kann. PDF erstellen — Fertige, barrierefreie PDFs zum Herunterladen — als Dokument, Brief mit Briefkopf oder ausfüllbares Formular.: Mach aus diesem Text ein PDF zum Ausdrucken. Schreib einen Brief an die Bürgermeisterin als PDF mit Briefkopf. Erstelle ein ausfüllbares Anmeldeformular für unser Sommerfest als PDF. Explainable — Ein Thema einfach erklärt, mit Erklärbildern."
-  },
-  {
-    "url": "/docs/guides/chat/im-chat-recherchieren",
-    "pageTitle": "Wie recherchiere ich im Chat?",
-    "heading": "Beispielfragen",
-    "anchor": "#beispielfragen",
-    "category": "Guides",
-    "text": "Startet über die Erwähnung @explainable-erstellen.: @explainable-erstellen Wie funktioniert eine Wärmepumpe? @explainable-erstellen Erklär das Klimageld so, dass es jeder versteht. Diagramm — Zahlen werden als Balken-, Linien- oder Kreisdiagramm dargestellt.: Stell die Umfragewerte der letzten sechs Monate als Diagramm dar. Mach ein Balkendiagramm aus diesen Mitgliederzahlen. Interaktive Darstellung — Kleine anzeigbare Ergebnisse wie Grafiken, Zeitstrahle oder Übersichten direkt im Chat.: Bau mir einen Zeitstrahl der Beschlüsse zur Wärmewende. Zeig die Struktur unseres Kreisverbands als Schaubild. Wiederkehrende Aufgabe: Schick mir jeden Montag eine Zusammenfassung der Nachrichten zur Klimapolitik. Erinnere mich monatlich daran, die Umfragewerte zu prüfen. Zusammenfassen: Fass dieses PDF in zehn Stichpunkten zusammen. Worum ging es in unserem Gespräch bisher? Rechnen und auszählen — Rechnungen, Umrechnungen, Datums- und Zählaufgaben werden tatsächlich gerechnet statt geschätzt.: Wie viele Tage sind es noch bis zur Kommunalwahl? Rechne aus, was 12.000 Euro auf 18 Monate pro Monat bedeuten."
-  },
-  {
-    "url": "/docs/guides/chat/im-chat-recherchieren",
-    "pageTitle": "Wie recherchiere ich im Chat?",
-    "heading": "Beispielfragen",
-    "anchor": "#beispielfragen",
-    "category": "Guides",
-    "text": "Ein erwähntes Dokument ändern — Erwähne das Dokument mit @ und sag, was geändert werden soll.: @Antrag Radwege kürze den Text auf eine Seite. Ergänze in @Pressemitteilung ein Zitat der Fraktionsvorsitzenden. Eine erstellte Tabelle ändern — Direkt nach dem Erstellen weiterschreiben — der Grünerator merkt sich die zuletzt erstellte Tabelle.: Mach die erste Zeile fett. Ergänze eine Summenzeile am Ende der Tabelle. Das offene Dokument ändern — Im Editor mit geöffneter Chat-Seitenleiste bezieht sich jede Anweisung auf das Dokument vor dir.: Formuliere den zweiten Absatz sachlicher. Füg am Ende eine Zusammenfassung in drei Punkten an. Ein erwähntes Board ändern — Aufgabenkarten auf einem Board anlegen, verschieben oder umbenennen.: Leg in @Wahlkampf-Board Karten für alle Infostand-Termine an. Verschieb die erledigten Aufgaben in @Projektboard nach „Fertig\". Das offene Board ändern — Wie oben, nur ohne Erwähnung — es gilt das Board, das gerade offen ist.: Erstell aus dieser Liste Aufgabenkarten. Ordne die Karten nach Fälligkeit. Dokument teilen — Ein Dokument mit einer Gruppe teilen, in der du Mitglied bist.: Teil das Dokument mit meiner Kreisverbands-Gruppe."
-  },
-  {
-    "url": "/docs/guides/chat/im-chat-recherchieren",
-    "pageTitle": "Wie recherchiere ich im Chat?",
-    "heading": "Beispielfragen",
-    "anchor": "#beispielfragen",
-    "category": "Guides",
-    "text": "Gib @Wahlprogramm-Entwurf für die Vorstandsgruppe frei."
-  },
-  {
-    "url": "/docs/guides/chat/im-chat-recherchieren",
-    "pageTitle": "Wie recherchiere ich im Chat?",
-    "heading": "Quellen gezielt auswählen",
-    "anchor": "#quellen-gezielt-auswählen",
-    "category": "Guides",
-    "text": "@alle Alle Quellen @grundsatz Grundsatzprogramm @bundestagsfraktion Bundestagsfraktion @at Grüne Österreich @wahlpruefsteine Wahlprüfsteine @thüringen Grüne Thüringen @kommunalwiki KommunalWiki @plenum Bundestag: Reden & Drucksachen @berlin Grüne Berlin @gruenblog Grünblog @transparenz Abgeordnetenwatch @mv Grüne Mecklenburg-Vorpommern @brandenburg Grüne Brandenburg @bayern Grüne Bayern @sachsen-anhalt Grüne Sachsen-Anhalt @hessen Grüne Hessen @saar Grüne Saarland @sachsen Grüne Sachsen @nrw Grüne NRW @landtagnrw Landtag NRW @agh Abgeordnetenhaus Berlin"
-  },
-  {
-    "url": "/docs/guides/chat/im-chat-recherchieren",
-    "pageTitle": "Wie recherchiere ich im Chat?",
-    "heading": "Verfügbare Modelle",
-    "anchor": "#verfügbare-modelle",
-    "category": "Guides",
-    "text": "Das Modell-Menü findest du rechts unten am Eingabefeld. Automatisch ist voreingestellt. Klein eignet sich für kurze, schnelle Aufgaben, Mittel für die meisten Entwürfe und Ultra für lange oder anspruchsvolle Aufgaben. Welches Sprachmodell hinter einer Stufe läuft, kann sich ändern. Die Anbieterübersicht beschreibt die Verarbeitung."
-  },
-  {
-    "url": "/docs/guides/chat/im-chat-recherchieren",
-    "pageTitle": "Wie recherchiere ich im Chat?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Texte im Chat schreiben Dateien im Chat auswerten Konnektoren einrichten Fragen in ChatGPT & Co. Risiken und Gefahren von LLMs"
-  },
-  {
-    "url": "/docs/guides/chat/im-chat-recherchieren",
-    "pageTitle": "Wie recherchiere ich im Chat?",
-    "heading": "Wenn etwas nicht klappt",
-    "anchor": "#wenn-etwas-nicht-klappt",
-    "category": "Guides",
-    "text": "Eine Quelle fehlt? Prüfe, ob sie per @ auswählbar ist. Bundestag, Abgeordnetenwatch und deutsches Bundesrecht decken Deutschland ab. Nenne für eine österreichische Frage ausdrücklich das Land und nutze passende Notebooks oder die Websuche. Ein Dienst liefert keine Daten? Verfügbarkeit und Aktivierung hängen von der jeweiligen Verbindung ab. Wenn du etwa Bahn-Verbindungen brauchst, prüfe, ob die Antwort auf Live-Daten oder auf einer Webquelle beruht. Eine Tabellen-Vorlage lässt sich in der App nicht ausfüllen? Öffne den Chat im Browser, um eine Excel- oder CSV-Vorlage ausfüllen zu lassen."
-  },
-  {
-    "url": "/docs/guides/chat/im-chat-recherchieren",
-    "pageTitle": "Wie recherchiere ich im Chat?",
-    "heading": "Wie funktioniert der KI-Chat?",
-    "anchor": "#wie-funktioniert-der-ki-chat",
-    "category": "Guides",
-    "text": "Öffne den Grünerator-Chat. Im Browser findest du das Eingabefeld auch auf der Startseite des Workplace. Frühere Gespräche öffnest du über die Seitenleiste. Schreib, was du wissen willst. Nenne Ort, Zeitraum und die benötigten Belege. Zum Beispiel „Welche Beschlüsse haben die Grünen Österreich zur Wärmewende gefasst? Nenne die Fundstellen.“ Wähle bei Bedarf mit @ eine bestimmte Quelle, etwa @at, oder ein Notebook. Über + regelst du Websuche und Dokumentensuche für das Gespräch. Tiefenrecherche gilt für die nächste Nachricht. Öffne die nummerierten Quellenhinweise in der Antwort und vergleiche Zitate, Zahlen und Aussagen mit dem Original. Du kannst im selben Gespräch Rückfragen stellen oder um eine kürzere Zusammenfassung bitten."
-  },
-  {
     "url": "/docs/guides/einrichten/agent-umwandeln",
     "pageTitle": "Wie wandle ich einen bestehenden Agent um?",
     "heading": "Wie wandle ich einen bestehenden Agent um?",
@@ -1660,52 +1534,44 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Wie erstelle ich ein eigenes Rezept? Projekte Im Projekt chatten"
   },
   {
-    "url": "/docs/guides/einrichten/android-app-installieren",
-    "pageTitle": "Wie installiere ich die Grünerator-App auf Android?",
-    "heading": "Wie installiere ich die Grünerator-App auf Android?",
+    "url": "/docs/guides/einrichten/app-installieren",
+    "pageTitle": "Wie installiere ich die Grünerator-App?",
+    "heading": "Wie installiere ich die Grünerator-App?",
     "anchor": "",
     "category": "Guides",
-    "text": "In wenigen Minuten installierst du die experimentelle Grünerator-App direkt über Google Play. Der Play Store prüft automatisch, ob dein Smartphone oder Tablet kompatibel ist. Die App kann noch Fehler enthalten und sich kurzfristig ändern. Installiere angebotene Updates deshalb zeitnah und melde Probleme möglichst mit Gerätetyp und Android-Version."
+    "text": "In wenigen Minuten installierst du die Grünerator-App direkt über den App Store auf einem iPhone oder iPad oder über Google Play auf einem Android-Gerät. Die App kann noch Fehler enthalten und sich kurzfristig ändern. Installiere angebotene Updates deshalb zeitnah und melde Probleme möglichst mit Gerätetyp und Betriebssystem-Version."
   },
   {
-    "url": "/docs/guides/einrichten/android-app-installieren",
-    "pageTitle": "Wie installiere ich die Grünerator-App auf Android?",
+    "url": "/docs/guides/einrichten/app-installieren",
+    "pageTitle": "Wie installiere ich die Grünerator-App?",
+    "heading": "Android",
+    "anchor": "#android",
+    "category": "Guides",
+    "text": "Der Play Store prüft automatisch, ob dein Smartphone oder Tablet kompatibel ist. Store-Seite öffnen. Öffne auf deinem Android-Gerät die Seite Apps & Connect und tippe bei Android auf Bei Google Play. Du kannst auch direkt die Grünerator-App bei Google Play öffnen. App installieren. Prüfe, dass als App Grünerator und als Anbieter Moritz Wächter angezeigt werden. Tippe anschließend auf Installieren. Google Play lädt die passende Version und legt die App auf deinem Gerät ab. App öffnen und anmelden. Tippe nach der Installation auf Öffnen, gehe durch die kurze Einführung und melde dich mit deinem Grünerator-Zugang an. Bist du am Computer bei Google Play angemeldet, heißt die Schaltfläche Auf weiteren Geräten installieren. Wähle dort dein Android-Gerät aus. Dafür muss auf dem Gerät derselbe Google-Account verwendet werden; die Installation startet anschließend automatisch."
+  },
+  {
+    "url": "/docs/guides/einrichten/app-installieren",
+    "pageTitle": "Wie installiere ich die Grünerator-App?",
     "heading": "Damit die App aktuell bleibt",
     "anchor": "#damit-die-app-aktuell-bleibt",
     "category": "Guides",
-    "text": "Google Play aktualisiert die App normalerweise automatisch. Du kannst auf der Store-Seite auch selbst auf Aktualisieren tippen, sobald eine neue Version angeboten wird. Weil die App noch experimentell ist, können sich Oberfläche und Funktionen zwischen zwei Versionen verändern."
+    "text": "App Store und Google Play aktualisieren die App normalerweise automatisch. Du kannst auf der Store-Seite auch selbst auf Aktualisieren tippen, sobald eine neue Version angeboten wird. Weil die App noch experimentell ist, können sich Oberfläche und Funktionen zwischen zwei Versionen verändern."
   },
   {
-    "url": "/docs/guides/einrichten/android-app-installieren",
-    "pageTitle": "Wie installiere ich die Grünerator-App auf Android?",
-    "heading": "Installation vom Computer aus",
-    "anchor": "#installation-vom-computer-aus",
+    "url": "/docs/guides/einrichten/app-installieren",
+    "pageTitle": "Wie installiere ich die Grünerator-App?",
+    "heading": "iPhone und iPad",
+    "anchor": "#iphone-und-ipad",
     "category": "Guides",
-    "text": "Bist du am Computer bei Google Play angemeldet, heißt die Schaltfläche Auf weiteren Geräten installieren. Wähle dort dein Android-Gerät aus. Dafür muss auf dem Gerät derselbe Google-Account verwendet werden; die Installation startet anschließend automatisch."
+    "text": "Du benötigst iOS oder iPadOS 16.4 oder neuer und einen Apple Account. Store-Seite öffnen. Öffne auf deinem iPhone oder iPad die Seite Apps & Connect und tippe auf Im App Store öffnen. Du kannst auch direkt die Grünerator-App im App Store öffnen. App installieren. Prüfe, dass als App Grünerator angezeigt wird, und tippe auf Laden. Je nach Einstellung bestätigst du die Installation mit Face ID, Touch ID oder deinem Passwort. App öffnen und anmelden. Tippe nach der Installation auf Öffnen, gehe durch die kurze Einführung und melde dich mit deinem Grünerator-Zugang an. Die TestFlight-Beta wird nicht mehr weitergeführt. Installiere die App aus dem App Store; die TestFlight-Version kannst du danach löschen."
   },
   {
-    "url": "/docs/guides/einrichten/android-app-installieren",
-    "pageTitle": "Wie installiere ich die Grünerator-App auf Android?",
-    "heading": "So geht's",
-    "anchor": "#so-gehts",
-    "category": "Guides",
-    "text": "Store-Seite öffnen. Öffne auf deinem Android-Gerät die Seite Apps & Connect und tippe bei Android auf Bei Google Play. Du kannst auch direkt die Grünerator-App bei Google Play öffnen. App installieren. Prüfe, dass als App Grünerator und als Anbieter Moritz Wächter angezeigt werden. Tippe anschließend auf Installieren. Google Play lädt die passende Version und legt die App auf deinem Gerät ab. App öffnen und anmelden. Tippe nach der Installation auf Öffnen, gehe durch die kurze Einführung und melde dich mit deinem Grünerator-Zugang an."
-  },
-  {
-    "url": "/docs/guides/einrichten/android-app-installieren",
-    "pageTitle": "Wie installiere ich die Grünerator-App auf Android?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Wie installiere ich die Grünerator-App auf iPhone oder iPad? Was kann ich den KI-Chat fragen?"
-  },
-  {
-    "url": "/docs/guides/einrichten/android-app-installieren",
-    "pageTitle": "Wie installiere ich die Grünerator-App auf Android?",
+    "url": "/docs/guides/einrichten/app-installieren",
+    "pageTitle": "Wie installiere ich die Grünerator-App?",
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "„Installieren“ fehlt: Prüfe, ob du im Play Store mit einem Google-Account angemeldet bist und ob die Seite dein Gerät als kompatibel anzeigt. Das falsche Gerät wird ausgewählt: Öffne die Store-Seite direkt auf dem gewünschten Android-Gerät oder wähle es am Computer unter Auf weiteren Geräten installieren aus. Die App startet nicht oder verhält sich unerwartet: Installiere zuerst das neueste Update. Bleibt der Fehler bestehen, nutze den Support-Button im Grünerator und nenne Gerätetyp, Android-Version und die Schritte bis zum Fehler. Weitere Hinweise zur Installation enthält Google Play-Hilfe: Apps und digitale Inhalte herunterladen."
+    "text": "„Laden“ fehlt oder die App ist auf dem iPhone nicht kompatibel: Prüfe unter Einstellungen → Allgemein → Info, ob mindestens iOS oder iPadOS 16.4 installiert ist. „Installieren“ fehlt bei Google Play: Prüfe, ob du im Play Store mit einem Google-Account angemeldet bist und ob die Seite dein Gerät als kompatibel anzeigt. Das falsche Android-Gerät wird ausgewählt: Öffne die Store-Seite direkt auf dem gewünschten Gerät oder wähle es am Computer unter Auf weiteren Geräten installieren aus. Die App startet nicht oder verhält sich unerwartet: Installiere zuerst das neueste Update. Bleibt der Fehler bestehen, nutze den Support-Button im Grünerator und nenne Gerätetyp, Betriebssystem-Version und die Schritte bis zum Fehler. Weitere Hinweise zur Installation unter Android enthält Google Play-Hilfe: Apps und digitale Inhalte herunterladen."
   },
   {
     "url": "/docs/guides/einrichten/eigene-rezepte-erstellen",
@@ -1900,46 +1766,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Erinnerungen im Grünerator erstellen — einzelne Fakten dauerhaft speichern und verwalten Einstellungen — alle persönlichen Einstellungen im Überblick"
   },
   {
-    "url": "/docs/guides/einrichten/iphone-ipad-app-installieren",
-    "pageTitle": "Wie installiere ich die Grünerator-App auf iPhone oder iPad?",
-    "heading": "Wie installiere ich die Grünerator-App auf iPhone oder iPad?",
-    "anchor": "",
-    "category": "Guides",
-    "text": "In wenigen Minuten installierst du die Grünerator-App direkt über den App Store auf einem iPhone oder iPad. Du benötigst iOS oder iPadOS 16.4 oder neuer und einen Apple Account. Die App kann noch Fehler enthalten und sich kurzfristig ändern. Installiere angebotene Updates deshalb zeitnah und melde Probleme möglichst mit Gerätetyp und iOS-Version."
-  },
-  {
-    "url": "/docs/guides/einrichten/iphone-ipad-app-installieren",
-    "pageTitle": "Wie installiere ich die Grünerator-App auf iPhone oder iPad?",
-    "heading": "Damit die App aktuell bleibt",
-    "anchor": "#damit-die-app-aktuell-bleibt",
-    "category": "Guides",
-    "text": "Der App Store aktualisiert die App normalerweise automatisch. Du kannst auf der Store-Seite auch selbst auf Aktualisieren tippen, sobald eine neue Version angeboten wird. Weil die App noch experimentell ist, können sich Oberfläche und Funktionen zwischen zwei Versionen verändern."
-  },
-  {
-    "url": "/docs/guides/einrichten/iphone-ipad-app-installieren",
-    "pageTitle": "Wie installiere ich die Grünerator-App auf iPhone oder iPad?",
-    "heading": "So geht's",
-    "anchor": "#so-gehts",
-    "category": "Guides",
-    "text": "Store-Seite öffnen. Öffne auf deinem iPhone oder iPad die Seite Apps & Connect und tippe auf Im App Store öffnen. Du kannst auch direkt die Grünerator-App im App Store öffnen. App installieren. Prüfe, dass als App Grünerator angezeigt wird, und tippe auf Laden. Je nach Einstellung bestätigst du die Installation mit Face ID, Touch ID oder deinem Passwort. App öffnen und anmelden. Tippe nach der Installation auf Öffnen, gehe durch die kurze Einführung und melde dich mit deinem Grünerator-Zugang an. Die TestFlight-Beta wird nicht mehr weitergeführt. Installiere die App aus dem App Store; die TestFlight-Version kannst du danach löschen."
-  },
-  {
-    "url": "/docs/guides/einrichten/iphone-ipad-app-installieren",
-    "pageTitle": "Wie installiere ich die Grünerator-App auf iPhone oder iPad?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Wie installiere ich die Grünerator-App auf Android? Was kann ich den KI-Chat fragen?"
-  },
-  {
-    "url": "/docs/guides/einrichten/iphone-ipad-app-installieren",
-    "pageTitle": "Wie installiere ich die Grünerator-App auf iPhone oder iPad?",
-    "heading": "Wenn etwas nicht klappt",
-    "anchor": "#wenn-etwas-nicht-klappt",
-    "category": "Guides",
-    "text": "„Laden“ fehlt oder die App ist nicht kompatibel: Prüfe unter Einstellungen → Allgemein → Info, ob mindestens iOS oder iPadOS 16.4 installiert ist. Die App startet nicht oder verhält sich unerwartet: Installiere zuerst das neueste Update. Bleibt der Fehler bestehen, nutze den Support-Button im Grünerator und nenne Gerätetyp, iOS-Version und die Schritte bis zum Fehler."
-  },
-  {
     "url": "/docs/guides/einrichten/landesverband-einrichten",
     "pageTitle": "Wie richte ich den Grünerator für meinen Landesverband ein?",
     "heading": "Wie richte ich den Grünerator für meinen Landesverband ein?",
@@ -1969,7 +1795,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Rezepte nutzen",
     "anchor": "#rezepte-nutzen",
     "category": "Guides",
-    "text": "Wähle auf der Seite deines Landesverbands oder per @ das passende Rezept. Ein Rezept durchsucht, soweit vorhanden, Pressemitteilungen, Beschlüsse und Wahlprogramme des Landesverbands. Nenne im Chat dein Anliegen und prüfe die Quellen. Aufgabe | Beispielauftrag | --------------------- | --------------------------------------------------------------------------------- | Öffentlichkeitsarbeit | „Schreib eine Pressemitteilung zu unserem neuen Radverkehrskonzept.“ | Bürger*innenanfragen | „Beantworte die Frage zum Ausbau der Busverbindung und nenne unsere Position.“ | Wahlprüfsteine | „Beantworte die eingefügten Wahlprüfsteine im selben Format.“ | Beschlussanträge | „Entwirf einen Beschlussantrag zum Hitzeschutz auf Grundlage unserer Beschlüsse.“ | Wahlprogramm | „Prüfe, ob diese Aussage durch unser Wahlprogramm gedeckt ist.“ | Für die Grünen Österreich findest du die passenden Rezepte. Wähle als Wissensquelle im Chat bei Bedarf @at. Nenne im Auftrag das zuständige Gremium, etwa Nationalrat oder Gemeinderat. Ob ein Rezept für Beschlussanträge oder das Wahlprogramm verfügbar ist, siehst du auf der jeweiligen Verbandsseite."
+    "text": "Wähle auf der Seite deines Landesverbands oder per @ das passende Rezept. Ein Rezept durchsucht, soweit vorhanden, Pressemitteilungen, Beschlüsse und Wahlprogramme des Landesverbands. Nenne im Chat dein Anliegen und prüfe die Quellen, etwa: „Schreib eine Pressemitteilung zu unserem neuen Radverkehrskonzept.“ oder „Beantworte die eingefügten Wahlprüfsteine im selben Format.“ Für die Grünen Österreich findest du die passenden Rezepte. Wähle als Wissensquelle im Chat bei Bedarf @at. Nenne im Auftrag das zuständige Gremium, etwa Nationalrat oder Gemeinderat. Ob ein Rezept für Beschlussanträge oder das Wahlprogramm verfügbar ist, siehst du auf der jeweiligen Verbandsseite."
   },
   {
     "url": "/docs/guides/einrichten/landesverband-einrichten",
@@ -2052,14 +1878,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Eigenes Rezept erstellen oder ein mitgeliefertes anpassen Bestehenden Agent umwandeln Notebook teilen"
   },
   {
-    "url": "/docs/guides/intro",
-    "pageTitle": "Guides",
-    "heading": "Guides",
-    "anchor": "",
-    "category": "Guides",
-    "text": "Kurze Schritt-für-Schritt-Anleitungen für eine bestimmte Aufgabe. Sie sind nach dem sortiert, was du erledigen willst. Fang mit einem Social-Media-Beitrag, einem Sharepic oder einem eigenen Notebook an. Guides mit der Markierung Einstieg brauchen kein Vorwissen."
-  },
-  {
     "url": "/docs/guides/texte-dokumente/antwort-weitergeben",
     "pageTitle": "Wie gebe ich eine Antwort als Erklärseite oder Podcast weiter?",
     "heading": "Wie gebe ich eine Antwort als Erklärseite oder Podcast weiter?",
@@ -2097,7 +1915,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie bearbeite ich ein Dokument?",
     "anchor": "",
     "category": "Guides",
-    "text": "Im Dokumenteditor gibt es drei verschiedene Wege: Du kannst Text direkt bearbeiten, den Chat um eine KI-Änderung bitten oder Änderungen für andere nachvollziehbar vorschlagen. Dieser Guide zeigt, wann du welchen Weg nutzt."
+    "text": "Im Dokumenteditor gibt es drei verschiedene Wege: Du kannst Text direkt bearbeiten, den Chat um eine KI-Änderung bitten oder Änderungen für andere nachvollziehbar vorschlagen. Dieser Guide zeigt, wann du welchen Weg nutzt und wie du das Dokument mit anderen teilst."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -2134,10 +1952,26 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
     "pageTitle": "Wie bearbeite ich ein Dokument?",
+    "heading": "Dokument anlegen",
+    "anchor": "#dokument-anlegen",
+    "category": "Guides",
+    "text": "Öffne Mehr → Office. Dort kannst du Dokumente, Tabellen, Präsentationen und Boards anlegen. Unter Vorlagen findest du Vorlagen, etwa für Protokolle oder Einladungen. In der App findest du Dokumente unter Arbeiten."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
+    "pageTitle": "Wie bearbeite ich ein Dokument?",
     "heading": "Dokument öffnen und direkt bearbeiten",
     "anchor": "#dokument-öffnen-und-direkt-bearbeiten",
     "category": "Guides",
     "text": "Öffne Office und klicke auf das gewünschte Dokument. Klicke an die Stelle im Dokument, die du ändern möchtest. Du kannst sofort schreiben, Text löschen oder neue Absätze mit Enter anlegen. Es gibt keinen Speichern-Button: Deine Änderungen werden automatisch synchronisiert. Markiere Text, um die schwebende Werkzeugleiste zu öffnen. Dort kannst du unter anderem den Absatztyp ändern, Text fett oder kursiv setzen, ausrichten, verlinken oder kommentieren. Für einen neuen Block kannst du auch / tippen und anschließend zum Beispiel eine Überschrift oder Liste auswählen. Den Dokumenttitel änderst du mit einem Klick auf den Titel oben links. Mit den Pfeilen oben rechts machst du deine letzte Bearbeitung rückgängig oder stellst sie wieder her. Auf der Tastatur funktionieren dafür auch Strg/⌘ + Z und Strg/⌘ + Umschalt + Z."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
+    "pageTitle": "Wie bearbeite ich ein Dokument?",
+    "heading": "Dokument teilen",
+    "anchor": "#dokument-teilen",
+    "category": "Guides",
+    "text": "Klicke im Dokument auf Teilen und wähle die Sichtbarkeit. Privat gibt das Dokument für dich und ausdrücklich eingeladene Personen frei. Mit Anmeldung erlaubt den Zugriff mit Link und Grünerator-Konto. Öffentlich erlaubt den Zugriff mit Link auch ohne Konto. Lege fest, wer lesen oder bearbeiten darf. In Office gilt diese Freigabe auch für Tabellen, Präsentationen und Boards. Prüfe vor dem Teilen, ob Namen, Adressen oder interne Absprachen sichtbar würden. Gib den Link an das Team weiter. Eingeladene mit Bearbeitungsrechten können gleichzeitig schreiben. Änderungen und farbige Positionsmarkierungen erscheinen während der Arbeit. Du kannst Rechte später im selben Dialog zurücknehmen. Über die Versionshistorie kannst du eine frühere Fassung ansehen und bei Bedarf wiederherstellen."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -2162,150 +1996,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
     "text": "Du kannst nicht tippen? Prüfe, ob oben „Lesezugriff“ angezeigt wird. Dann fehlen dir Bearbeitungsrechte. Der Chat ändert nichts? Prüfe, ob der Stift-Schalter auf „An“ steht, und formuliere ausdrücklich eine Bearbeitungsanweisung. Die KI bearbeitet die falsche Stelle? Markiere zuerst den gewünschten Text und prüfe, ob „Auswahl: …“ über dem Chatfeld erscheint. KI-Bearbeitung ist nicht verfügbar? Beende zuerst „Änderungen nachverfolgen“. Beide Funktionen verwenden dieselben Änderungsmarkierungen. Der Export ist blockiert? Nimm alle offenen Änderungen an oder lehne sie ab. Dokumente mit offenen Änderungsvorschlägen können nicht exportiert werden."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/dokument-teilen",
-    "pageTitle": "Wie arbeite ich gemeinsam an einem Dokument?",
-    "heading": "Wie arbeite ich gemeinsam an einem Dokument?",
-    "anchor": "",
-    "category": "Guides",
-    "text": "Am Ende habt ihr ein Dokument, das ihr gemeinsam bearbeiten könnt. Du entscheidest, wer es öffnen und wer es ändern darf."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/dokument-teilen",
-    "pageTitle": "Wie arbeite ich gemeinsam an einem Dokument?",
-    "heading": "Office",
-    "anchor": "#office",
-    "category": "Guides",
-    "text": "Öffne Mehr → Office. Dort kannst du Dokumente, Tabellen, Präsentationen und Boards anlegen. Unter Vorlagen findest du Vorlagen, etwa für Protokolle oder Einladungen."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/dokument-teilen",
-    "pageTitle": "Wie arbeite ich gemeinsam an einem Dokument?",
-    "heading": "Teilen",
-    "anchor": "#teilen",
-    "category": "Guides",
-    "text": "Öffne das Dokument oder lege unter Leeres Dokument eines an. In der App findest du Dokumente unter Arbeiten. Klicke im Dokument auf Teilen und wähle die Sichtbarkeit. Privat gibt das Dokument für dich und ausdrücklich eingeladene Personen frei. Mit Anmeldung erlaubt den Zugriff mit Link und Grünerator-Konto. Öffentlich erlaubt den Zugriff mit Link auch ohne Konto. Lege fest, wer lesen oder bearbeiten darf. In Office gilt diese Freigabe auch für Tabellen, Präsentationen und Boards. Prüfe vor dem Teilen, ob Namen, Adressen oder interne Absprachen sichtbar würden. Gib den Link an das Team weiter. Eingeladene mit Bearbeitungsrechten können gleichzeitig schreiben. Änderungen und farbige Positionsmarkierungen erscheinen während der Arbeit. Du kannst Rechte später im selben Dialog zurücknehmen. Über die Versionshistorie kannst du eine frühere Fassung ansehen und bei Bedarf wiederherstellen."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/dokument-teilen",
-    "pageTitle": "Wie arbeite ich gemeinsam an einem Dokument?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Dokument bearbeiten und Änderungen prüfen Inhalte wiederherstellen"
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
-    "pageTitle": "Wie veröffentliche ich eine Website für meine Kandidatur?",
-    "heading": "Wie veröffentliche ich eine Website für meine Kandidatur?",
-    "anchor": "",
-    "category": "Guides",
-    "text": "Mit Sites baust du dir eine eigene Website für deine Kandidatur, dein Mandat oder dein Amt. Du kannst mehrere Websites anlegen, auch für ein Projekt. Du beschreibst kurz, worum es geht, die KI schlägt eine fertige Seite vor, und du passt sie im Editor an."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
-    "pageTitle": "Wie veröffentliche ich eine Website für meine Kandidatur?",
-    "heading": "Adresse",
-    "anchor": "#adresse",
-    "category": "Guides",
-    "text": "Deine Website erscheint unter grsites.de/ . Den Namen wählst du beim Erstellen; in den Einstellungen kannst du ihn bis zum ersten Veröffentlichen noch ändern, danach nicht mehr. In der Testphase lautet die Adresse beta.grsites.de/ ."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
-    "pageTitle": "Wie veröffentliche ich eine Website für meine Kandidatur?",
-    "heading": "Bearbeiten",
-    "anchor": "#bearbeiten",
-    "category": "Guides",
-    "text": "Der Editor zeigt links deine Einstellungen und rechts eine Live-Vorschau. Ein Klick auf einen Teil der Vorschau öffnet direkt das passende Feld. Du kannst unter anderem: eine Farbvariante wählen, Abschnitte aus- und einblenden, bei Bildern den Bildausschnitt über einen Fokuspunkt festlegen, die Angaben für das Impressum eintragen."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
-    "pageTitle": "Wie veröffentliche ich eine Website für meine Kandidatur?",
-    "heading": "Deutschland und Österreich",
-    "anchor": "#deutschland-und-österreich",
-    "category": "Guides",
-    "text": "Sites gilt für beide Länder. Das Impressum richtet sich nach dem Land deines Kontos, und die Texte sind entsprechend formuliert: Wer sich mit einem österreichischen Konto anmeldet, bekommt das österreichische Impressum, sonst das deutsche. Auch der Fuß der Website nennt die Partei passend zum Land, und der Link zur Mitgliedschaft führt zur jeweiligen Seite von Die Grünen in Deutschland bzw. Österreich. Prüfe in beiden Fällen, ob alles zu deiner Situation passt."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
-    "pageTitle": "Wie veröffentliche ich eine Website für meine Kandidatur?",
-    "heading": "Eigene Domain",
-    "anchor": "#eigene-domain",
-    "category": "Guides",
-    "text": "Hast du eine eigene Domain (etwa www.dein-name.de), kann deine Website auch dort erscheinen. Das richtest du in den Einstellungen unter Eigene Domain ein; das darf, wer die Website verwaltet. Trag die Domain ein, unter der die Website erscheinen soll, am besten mit www.. Der Editor zeigt dir zwei DNS-Einträge: einen CNAME (bei einer Domain ohne www. stattdessen A- und AAAA-Einträge) und einen TXT-Eintrag mit einem Prüfcode. Trag beide bei dem Anbieter ein, bei dem deine Domain liegt. Bis die Einträge wirken, kann es einige Minuten bis Stunden dauern. Der Grünerator prüft regelmäßig von selbst; mit Jetzt prüfen geht es sofort. Sobald die Domain verbunden ist, richtet der Grünerator die Verschlüsselung für sie ein; das dauert bis zu zehn Minuten. Danach leitet grsites.de/ auf sie weiter. Zeigt auch die Schreibweise mit bzw. ohne www. auf uns, leitet sie ebenfalls weiter. Lass den TXT-Eintrag stehen, solange die Domain verbunden ist: Fehlt er oder zeigt die Domain woanders hin, wird sie getrennt, und die Website ist wieder nur unter grsites.de/ erreichbar."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
-    "pageTitle": "Wie veröffentliche ich eine Website für meine Kandidatur?",
-    "heading": "Im Chat",
-    "anchor": "#im-chat",
-    "category": "Guides",
-    "text": "Du kannst deine Websites auch im Chat bauen und ändern, etwa „Bau mir eine Website als Kandidatin für den Stadtrat in Musterstadt“ „Schreib den Über-mich-Text meiner Website kürzer“ oder „Leg eine Unterseite ‚Meine Themen‘ an“. Der Chat legt die Website als Entwurf an und ändert den Entwurf direkt; hast du den Editor offen, siehst du die Änderung dort sofort. Veröffentlichen fragt immer vorher bei dir nach. Das Impressum trägst du weiterhin selbst im Editor ein. Über den Grünerator-MCP-Server stehen dieselben Werkzeuge auch anderen KI-Assistenten zur Verfügung. Bilder übernimmt der Chat nur aus deiner Mediathek oder aus den Stockbildern, keine Bilder aus dem Netz."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
-    "pageTitle": "Wie veröffentliche ich eine Website für meine Kandidatur?",
-    "heading": "Impressum und Datenschutz",
-    "anchor": "#impressum-und-datenschutz",
-    "category": "Guides",
-    "text": "Für Impressum und Datenschutzerklärung legt Sites Vorlagen an. Die Pflichtangaben trägst du selbst ein, denn du bist für dein Impressum verantwortlich. Die Vorlagen sind keine Rechtsberatung; prüfe sie vor dem Veröffentlichen sorgfältig. Fehlen Angaben, weist dich der Editor darauf hin."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
-    "pageTitle": "Wie veröffentliche ich eine Website für meine Kandidatur?",
-    "heading": "Melden",
-    "anchor": "#melden",
-    "category": "Guides",
-    "text": "Wer auf einer Website einen Verstoß sieht, kann ihn melden. In der Testphase geschieht das über einen Melde-Link per E-Mail."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
-    "pageTitle": "Wie veröffentliche ich eine Website für meine Kandidatur?",
-    "heading": "Testphase",
-    "anchor": "#testphase",
-    "category": "Guides",
-    "text": "Solange Sites in der Testphase ist, sind alle Websites mit noindex markiert: Suchmaschinen sollen sie nicht in ihre Ergebnisse aufnehmen."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
-    "pageTitle": "Wie veröffentliche ich eine Website für meine Kandidatur?",
-    "heading": "Unterseiten",
-    "anchor": "#unterseiten",
-    "category": "Guides",
-    "text": "Eine neue Website ist eine einzige Seite (One-Pager), die Startseite. Wer mehr Platz braucht, legt unter Seite → Unterseite hinzufügen bis zu sieben Unterseiten an, etwa „Über mich“ unter grsites.de/ /ueber-mich. Zur Wahl stehen vier Vorlagen: eine leere Seite mit einem Textabschnitt, „Über mich“, „Themen“ und „Mitmachen“. Titel und Pfad änderst du in der Seitenliste. Der Pfad ändert sich beim Umbenennen nicht von selbst, damit geteilte Links weiter funktionieren. Sobald es Unterseiten gibt, steht oben auf der Website eine Navigation (am Handy als Menü) und unten eine Liste aller Seiten. Ein Knopf in Aktionen oder im Aufruf-Band kann auf eine Unterseite zeigen: unter dem Link-Feld steht dafür „Unterseite: …“. Eine ausgeblendete Unterseite ist öffentlich nicht erreichbar. Zeigt noch ein Knopf auf sie, lässt sich die Website erst nach einer Änderung des Links veröffentlichen. Die Startseite lässt sich nicht ausblenden oder löschen; das Profil steht nur dort. Deine Änderungen sind zunächst nur ein Entwurf. Die veröffentlichte Website ändert sich erst, wenn du Änderungen veröffentlichen wählst."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
-    "pageTitle": "Wie veröffentliche ich eine Website für meine Kandidatur?",
-    "heading": "Unterseiten",
-    "anchor": "#unterseiten",
-    "category": "Guides",
-    "text": "Der Editor zeigt dir, ob die Website „Nicht veröffentlicht“, „Website veröffentlicht“ oder „Änderungen nicht veröffentlicht“ ist."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
-    "pageTitle": "Wie veröffentliche ich eine Website für meine Kandidatur?",
-    "heading": "Veröffentlichen, zurückziehen, löschen",
-    "anchor": "#veröffentlichen-zurückziehen-löschen",
-    "category": "Guides",
-    "text": "Veröffentlichen: Beim ersten Mal geht die Website damit online; später übernimmst du mit Änderungen veröffentlichen neue Änderungen. Veröffentlichung zurückziehen: Die Website ist nicht mehr öffentlich erreichbar, dein Entwurf bleibt erhalten. Löschen: Die Website ist sofort offline und liegt 30 Tage im Papierkorb. Stellst du sie wieder her, kommt sie als unveröffentlichter Entwurf zurück."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
-    "pageTitle": "Wie veröffentliche ich eine Website für meine Kandidatur?",
-    "heading": "Website erstellen",
-    "anchor": "#website-erstellen",
-    "category": "Guides",
-    "text": "Beim ersten Öffnen von Sites wählst du, wie du startest: Aus einer kurzen Beschreibung: Du schreibst, wer du bist und wofür du antrittst; die KI erstellt daraus die Website. Aus einem Flyer: Du lädst deinen Flyer als PDF hoch (höchstens 20 MB und 100 Seiten); die KI liest ihn aus und übernimmt Inhalte und Themen. Beides setzt die Einwilligung zur KI-Nutzung voraus, weil dein Text oder Flyer an einen KI-Anbieter geht. Prüfe den Entwurf anschließend, KI-Texte können Fehler enthalten."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
-    "pageTitle": "Wie veröffentliche ich eine Website für meine Kandidatur?",
-    "heading": "Wer Sites nutzen kann",
-    "anchor": "#wer-sites-nutzen-kann",
-    "category": "Guides",
-    "text": "Sites ist in der Testphase nur für Konten verfügbar, die Instanz-Admins freigeschaltet haben, sowie für Instanz-Admins selbst. Ohne Freischaltung siehst du Sites nirgends im Grünerator. Wenn du es ausprobieren möchtest, melde dich beim Support."
   },
   {
     "url": "/docs/guides/texte-dokumente/praesentation-erstellen",
@@ -2569,31 +2259,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Rezepte auswählen",
     "anchor": "#rezepte-auswählen",
     "category": "Guides",
-    "text": "@presse Pressemitteilung @instagram Instagram @facebook Facebook @twitter Twitter / X @linkedin LinkedIn @reel Reel / TikTok @aktion Aktionsideen @wahlpruefstein Wahlprüfsteine @buergermail Bürgerinnen-Mail @antrag Antrag für Stadt- oder Gemeinderat @rede Rede @bundestagsrecherche Bundestag-Recherche @visuelle-bausteine Diagramme & Grafiken @sharepic-gestalten Sharepic gestalten @presse-berlin-partei PM Berlin (Partei) @presse-berlin-fraktion PM Berlin (Fraktion) @insta-berlin Insta Berlin @presse-mv-partei PM MV (Partei) @presse-mv-fraktion PM MV (Fraktion) @insta-mv Insta MV @presse-thueringen PM Thüringen @insta-thueringen Insta Thüringen @presse-brandenburg PM Brandenburg @insta-brandenburg Insta Brandenburg @presse-bayern-partei PM Bayern (Partei) @presse-bayern-fraktion PM Bayern (Fraktion) @presse-hessen-partei PM Hessen (Partei) @presse-hessen-fraktion PM Hessen (Fraktion) @presse-at Aussendung (AT) @presse-nrw PM NRW @presse-saarland PM Saarland @presse-sachsen PM Sachsen @presse-sachsen-anhalt-partei PM Sachsen-Anhalt (Partei) @presse-sachsen-anhalt-fraktion PM Sachsen-Anhalt (Fraktion) @insta-nrw Insta NRW @insta-saarland Insta Saarland @insta-sachsen Insta Sachsen"
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/texte-im-chat-schreiben",
-    "pageTitle": "Texte im Chat schreiben",
-    "heading": "Rezepte auswählen",
-    "anchor": "#rezepte-auswählen",
-    "category": "Guides",
-    "text": "@insta-bayern Insta Bayern @insta-hessen Insta Hessen @insta-sachsen-anhalt Insta Sachsen-Anhalt @insta-at Insta Österreich @buerger-at Bürgerinnen-Mail Österreich @buerger-bayern Bürgerinnen-Mail Bayern @buerger-berlin Bürgerinnen-Mail Berlin @buerger-brandenburg Bürgerinnen-Mail Brandenburg @buerger-hamburg Bürgerinnen-Mail Hamburg @buerger-hessen Bürgerinnen-Mail Hessen @buerger-mv Bürgerinnen-Mail Mecklenburg-Vorpommern @buerger-nrw Bürgerinnen-Mail NRW @buerger-saarland Bürgerinnen-Mail Saarland @buerger-sachsen Bürgerinnen-Mail Sachsen @buerger-sachsen-anhalt Bürgerinnen-Mail Sachsen-Anhalt @buerger-schleswig-holstein Bürgerinnen-Mail Schleswig-Holstein @buerger-thueringen Bürgerinnen-Mail Thüringen @gj-insta Insta GRÜNE JUGEND @gj-insta-at Insta Grüne Jugend @wahlpruefstein-at Wahlprüfsteine Österreich @wahlpruefstein-bayern Wahlprüfsteine Bayern @wahlpruefstein-berlin Wahlprüfsteine Berlin @wahlpruefstein-brandenburg Wahlprüfsteine Brandenburg @wahlpruefstein-hamburg Wahlprüfsteine Hamburg @wahlpruefstein-hessen Wahlprüfsteine Hessen @wahlpruefstein-mv Wahlprüfsteine Mecklenburg-Vorpommern @wahlpruefstein-nrw Wahlprüfsteine NRW @wahlpruefstein-saarland Wahlprüfsteine"
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/texte-im-chat-schreiben",
-    "pageTitle": "Texte im Chat schreiben",
-    "heading": "Rezepte auswählen",
-    "anchor": "#rezepte-auswählen",
-    "category": "Guides",
-    "text": "Saarland @wahlpruefstein-sachsen Wahlprüfsteine Sachsen @wahlpruefstein-sachsen-anhalt Wahlprüfsteine Sachsen-Anhalt @wahlpruefstein-schleswig-holstein Wahlprüfsteine Schleswig-Holstein @wahlpruefstein-thueringen Wahlprüfsteine Thüringen @beschluss-bayern Beschlussantrag Bayern @beschluss-berlin Beschlussantrag Berlin @beschluss-brandenburg Beschlussantrag Brandenburg @beschluss-hessen Beschlussantrag Hessen @beschluss-mv Beschlussantrag Mecklenburg-Vorpommern @beschluss-nrw Beschlussantrag NRW @beschluss-saarland Beschlussantrag Saarland @beschluss-sachsen Beschlussantrag Sachsen @beschluss-sachsen-anhalt Beschlussantrag Sachsen-Anhalt @beschluss-thueringen Beschlussantrag Thüringen @wahlprogramm-bayern Wahlprogramm Bayern @wahlprogramm-berlin Wahlprogramm Berlin @wahlprogramm-brandenburg Wahlprogramm Brandenburg @wahlprogramm-sachsen Wahlprogramm Sachsen @wahlprogramm-sachsen-anhalt Wahlprogramm Sachsen-Anhalt @wahlprogramm-thueringen Wahlprogramm Thüringen @reisekosten-nrw Reisekosten NRW (Beta) @reisekosten-nrw-vorbereiten Reise vorbereiten NRW (Beta) @antragsgruen-seite Antragsgrün-Seite anlegen (Experimentell) @nuudel Terminumfrage mit nuudel (Experimentell)"
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/texte-im-chat-schreiben",
-    "pageTitle": "Texte im Chat schreiben",
-    "heading": "Rezepte auswählen",
-    "anchor": "#rezepte-auswählen",
-    "category": "Guides",
-    "text": "@einfache-sprache Einfache Sprache @leichte-sprache Leichte Sprache"
+    "text": "Rezepte geben dem Chat eine feste Vorlage für eine Textsorte. Tippe im Chat @ und wähle ein Rezept aus der Liste."
   },
   {
     "url": "/docs/guides/texte-dokumente/texte-im-chat-schreiben",
@@ -2609,7 +2275,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Was kann ich fragen? bietet weitere Musterfragen für den KI-Chat. Risiken & Gefahren erklärt, warum du KI-generierte Angaben selbst prüfen solltest."
+    "text": "Risiken & Gefahren erklärt, warum du KI-generierte Angaben selbst prüfen solltest."
   },
   {
     "url": "/docs/guides/verbinden/formulare-mit-tally-und-typeform",
@@ -2633,7 +2299,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "1. Den Formulardienst verbinden",
     "anchor": "#1-den-formulardienst-verbinden",
     "category": "Guides",
-    "text": "Öffne im Grünerator Account-Menü → Konnektoren oder Einstellungen → Konnektoren. Suche unter Dienste verbinden nach deinem Anbieter und klicke auf Verbinden. Prüfe im Anmeldefenster, welches Konto du verbindest und welche Berechtigungen angefragt werden. Dienst | Welchen Eintrag wählst du? | Anmeldung | ----------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------ | Tally | Tally | Anmeldung bei Tally; alternativ oder API-Key | Typeform | Typeform für das reguläre Rechenzentrum | Anmeldung bei Typeform | Typeform mit EU-Hosting | Typeform (EU – .com) oder Typeform (EU – .eu) passend zu eurem Konto | Anmeldung bei Typeform | Die beiden EU-Einträge sind nicht austauschbar. EU-Hosting wird durch dein Typeform-Konto bestimmt, nicht durch die Sprache oder deinen Wohnort. Wenn du unsicher bist, kläre das mit eurer Administration oder dem Typeform-Support. Einzelheiten stehen in der Typeform-Anleitung zur MCP-Verbindung. Nach der Anmeldung erscheint der Dienst unter Verbunden. Prüfe Aktiv und klicke auf Testen. Wenn der Dienst schon verbunden ist, reicht diese Prüfung."
+    "text": "Öffne im Grünerator Account-Menü → Konnektoren oder Einstellungen → Konnektoren. Suche unter Dienste verbinden nach deinem Anbieter und klicke auf Verbinden. Prüfe im Anmeldefenster, welches Konto du verbindest und welche Berechtigungen angefragt werden. Wähle für Tally den Eintrag Tally und melde dich bei Tally an, alternativ mit API-Key. Für Typeform wählst du Typeform, bei einem Konto mit EU-Hosting Typeform (EU – .com) oder Typeform (EU – .eu), passend zu eurem Konto. Die beiden EU-Einträge sind nicht austauschbar. EU-Hosting wird durch dein Typeform-Konto bestimmt, nicht durch die Sprache oder deinen Wohnort. Wenn du unsicher bist, kläre das mit eurer Administration oder dem Typeform-Support. Einzelheiten stehen in der Typeform-Anleitung zur MCP-Verbindung. Nach der Anmeldung erscheint der Dienst unter Verbunden. Prüfe Aktiv und klicke auf Testen. Wenn der Dienst schon verbunden ist, reicht diese Prüfung."
   },
   {
     "url": "/docs/guides/verbinden/formulare-mit-tally-und-typeform",
@@ -2697,7 +2363,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Problem | Nächster Schritt | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | Der Chat liefert nur einen Textvorschlag | Wähle den verbundenen Dienst über @ aus und fordere ausdrücklich einen Entwurf in diesem Dienst an. | Es gibt nur einen leeren Entwurf | Prüfe, ob weitere Freigaben für Felder oder Einstellungen ausstehen. | Eine Pflichtangabe oder Auswahl stimmt nicht | Nenne das betroffene Feld und die gewünschte Änderung; lasse nur den vorhandenen Entwurf ändern. | Der Chat will noch einmal ein Formular anlegen | Lehne die Doppelanlage ab. Stoppe den Lauf und verweise in einer neuen Anfrage auf den bestehenden Entwurf. | Typeform meldet Konto- oder Zugriffsprobleme | Prüfe verbundenes Konto, Workspace und den zum Rechenzentrum passenden Eintrag. | Eine Typeform-Funktion ist nicht verfügbar | Prüfe die Meldung des Dienstes; manche Funktionen hängen vom Tarif und den Kontoberechtigungen ab. |"
+    "text": "Der Chat liefert nur einen Textvorschlag: Wähle den verbundenen Dienst über @ aus und fordere ausdrücklich einen Entwurf in diesem Dienst an. Es gibt nur einen leeren Entwurf: Prüfe, ob weitere Freigaben für Felder oder Einstellungen ausstehen. Eine Pflichtangabe oder Auswahl stimmt nicht: Nenne das betroffene Feld und die gewünschte Änderung; lasse nur den vorhandenen Entwurf ändern. Der Chat will noch einmal ein Formular anlegen: Lehne die Doppelanlage ab. Stoppe den Lauf und verweise in einer neuen Anfrage auf den bestehenden Entwurf. Typeform meldet Konto- oder Zugriffsprobleme: Prüfe verbundenes Konto, Workspace und den zum Rechenzentrum passenden Eintrag. Eine Typeform-Funktion ist nicht verfügbar: Prüfe die Meldung des Dienstes; manche Funktionen hängen vom Tarif und den Kontoberechtigungen ab."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2873,7 +2539,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "1. Dienst finden",
     "anchor": "#1-dienst-finden",
     "category": "Guides",
-    "text": "Suche unter Dienste verbinden nach dem Namen. Du kannst die Liste zusätzlich über die Kategorien filtern. Das kuratierte Verzeichnis enthält aktuell Einträge:"
+    "text": "Suche unter Dienste verbinden nach dem Namen. Du kannst die Liste zusätzlich über die Kategorien filtern. Das kuratierte Verzeichnis enthält aktuell Einträge."
   },
   {
     "url": "/docs/guides/verbinden/konnektoren-einrichten",
@@ -2905,7 +2571,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Bereitgestellte Dienste verwenden",
     "anchor": "#bereitgestellte-dienste-verwenden",
     "category": "Guides",
-    "text": "Diese Dienste benötigen keine eigene Anmeldung. Sie stehen wie jeder andere Dienst als Karte unter Dienste verbinden. Ein Klick auf Verbinden genügt, danach erscheint der Dienst unter Verbunden: Welche Einträge tatsächlich angezeigt werden, hängt von der aktuellen Bereitstellung ab. Der Schalter Aktiv entscheidet, ob der Chat einen Dienst verwenden darf. Mit Testen kannst du prüfen, ob dessen Werkzeuge erreichbar sind, und mit Entfernen trennst du den Dienst wieder — dann steht er wieder im Verzeichnis. Erwähne den gewünschten Dienst in deiner ersten Anfrage möglichst ausdrücklich mit @, zum Beispiel: Wie wird das Wetter am Samstag in Münster? Nutze @wetter. Ohne @ verwendet der Chat einen bereitgestellten Dienst nur, wenn du ihn angeheftet oder im selben Gespräch schon verwendet hast. Allein am Namen erkennt er ihn nicht — „Wetter\" oder „Gesetze\" kommen in vielen Anfragen vor, die gar keinen Dienst meinen."
+    "text": "Diese Dienste benötigen keine eigene Anmeldung. Sie stehen wie jeder andere Dienst als Karte unter Dienste verbinden. Ein Klick auf Verbinden genügt, danach erscheint der Dienst unter Verbunden. Welche Einträge tatsächlich angezeigt werden, hängt von der aktuellen Bereitstellung ab. Der Schalter Aktiv entscheidet, ob der Chat einen Dienst verwenden darf. Mit Testen kannst du prüfen, ob dessen Werkzeuge erreichbar sind, und mit Entfernen trennst du den Dienst wieder — dann steht er wieder im Verzeichnis. Erwähne den gewünschten Dienst in deiner ersten Anfrage möglichst ausdrücklich mit @, zum Beispiel: Wie wird das Wetter am Samstag in Münster? Nutze @wetter. Ohne @ verwendet der Chat einen bereitgestellten Dienst nur, wenn du ihn angeheftet oder im selben Gespräch schon verwendet hast. Allein am Namen erkennt er ihn nicht — „Wetter\" oder „Gesetze\" kommen in vielen Anfragen vor, die gar keinen Dienst meinen."
   },
   {
     "url": "/docs/guides/verbinden/konnektoren-einrichten",
@@ -3009,7 +2675,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Ergebnisse filtern",
     "anchor": "#ergebnisse-filtern",
     "category": "Guides",
-    "text": "Du kannst die Suchergebnisse nach Kategorien einschränken. Sag der KI einfach, wonach du filtern möchtest: „Zeig mir nur Praxishilfen im KommunalWiki zum Thema Haushalt\" „Europa-Analysen der Böll-Stiftung\" „Nur Fachtexte der Bundestagsfraktion zur Energiewende\""
+    "text": "Du kannst die Suchergebnisse nach Kategorien einschränken. Sag der KI einfach, wonach du filtern möchtest: „Zeig mir nur Praxishilfen im KommunalWiki zum Thema Haushalt\" „Europa-Analysen der Böll-Stiftung\" „Nur Fachtexte der Bundestagsfraktion zur Energiewende\" Die KI fragt automatisch die verfügbaren Filterwerte ab, bevor sie filtert. Du musst dir also keine exakten Werte merken — beschreib einfach, was du suchst. ---"
   },
   {
     "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
@@ -3041,7 +2707,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Öffentlichkeitsarbeit & Social Media",
     "anchor": "#öffentlichkeitsarbeit--social-media",
     "category": "Guides",
-    "text": "Erstellt plattformgerechte Inhalte für Presse und soziale Medien. Plattform | Format | Länge | -------------------- | ------------------------------------------- | ------------------ | Pressemitteilung | Journalistisch mit Lead-Absatz und W-Fragen | ca. 2.000 Zeichen | Instagram | Visuell ansprechend mit Hashtags | max. 600 Zeichen | Facebook | Locker, Community-fokussiert | 300–700 Zeichen | Twitter / X | Prägnant und direkt | max. 280 Zeichen | LinkedIn | Professionell, analytisch | max. 600 Zeichen | Reel / TikTok | 3-Akt-Skript (Hook → Main → CTA) | max. 1.500 Zeichen | Aktionsideen gehören trotz thematischer Nähe nicht in diese Tabelle: Sie sind ein Rezept des universellen Textassistenten, keine Plattform-Variante der Öffentlichkeitsarbeit. Frag einfach direkt danach. „Schreibe eine Pressemitteilung zum neuen Radverkehrskonzept\" „Erstelle einen Instagram-Post zur Verkehrswende\" „Schreibe ein Reel-Skript über bezahlbares Wohnen\" ---"
+    "text": "Erstellt plattformgerechte Inhalte für Pressemitteilungen, Instagram, Facebook, X, LinkedIn und Reel-Skripte, jeweils in passender Länge. Aktionsideen fragst du einfach direkt an. „Schreibe eine Pressemitteilung zum neuen Radverkehrskonzept\" „Erstelle einen Instagram-Post zur Verkehrswende\" „Schreibe ein Reel-Skript über bezahlbares Wohnen\" ---"
   },
   {
     "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
@@ -3081,7 +2747,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Suchmodi",
     "anchor": "#suchmodi",
     "category": "Guides",
-    "text": "Die Suche funktioniert in drei Modi — du musst den Modus normalerweise nicht angeben, denn der Standardmodus (Hybrid) liefert die besten Ergebnisse: Modus | Wann sinnvoll? | Beispiel | --------------------- | ------------------------------------ | ---------------------------------------------- | Hybrid (Standard) | Für fast alle Anfragen | „Was sagen die Grünen zu Klimaschutz?\" | Text | Exakte Begriffe, Paragraphen, Zahlen | „Finde §20a GG\", „Regierungsprogramm 2025\" | Semantisch | Abstrakte Konzepte, Argumente | „Argumente für die Verkehrswende\" | ---"
+    "text": "Die Suche kennt die Modi Hybrid, Text und Semantisch. Du musst den Modus normalerweise nicht angeben: der Standard Hybrid liefert die besten Ergebnisse. Für exakte Begriffe, Paragrafen oder Zahlen hilft der Textmodus. ---"
   },
   {
     "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
@@ -3098,14 +2764,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#universeller-textassistent",
     "category": "Guides",
     "text": "Für alle Textformen, die nicht in eine spezielle Kategorie fallen. Kann erstellen: Blogbeiträge, Newsletter, Flyer-Texte, Grußworte, Einladungen, Website-Inhalte, offene Briefe, Stellungnahmen und mehr. „Schreibe einen Newsletter-Text zu unserer Klimaschutz-Initiative\" „Erstelle eine Einladung zur Mitgliederversammlung am 15. März\" „Verfasse einen Blogbeitrag über die Verkehrswende in unserer Stadt\" ---"
-  },
-  {
-    "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
-    "pageTitle": "Was kann ich den Grünerator in ChatGPT & Co. fragen?",
-    "heading": "Verfügbare Filter je Sammlung",
-    "anchor": "#verfügbare-filter-je-sammlung",
-    "category": "Guides",
-    "text": "Sammlung | Filterbar nach | -------------------------------------------- | ------------------------------------------------------------------ | Alle | Themenbereich (primarycategory) | KommunalWiki | + Inhaltstyp (z.B. Praxishilfe, Artikel), Unterkategorien | Böll-Stiftung | + Inhaltstyp, Unterkategorien, Region (z.B. Europa, Asien, Nahost) | Bundestagsfraktion, gruene.de, gruene.at | + Land (DE/AT) | Landesverbände | + Inhaltstyp (Typ), Themenbereich (Kategorie) | Die KI fragt automatisch die verfügbaren Filterwerte ab, bevor sie filtert. Du musst dir also keine exakten Werte merken — beschreib einfach, was du suchst. ---"
   },
   {
     "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
@@ -3137,7 +2795,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Welche Sammlungen gibt es?",
     "anchor": "#welche-sammlungen-gibt-es",
     "category": "Guides",
-    "text": "Der Server durchsucht verschiedene Dokumentensammlungen — überregionale Sammlungen und Landesverbände: Beispielfragen: „Was steht im Grundsatzprogramm zu X?\" · „Bundestags-Position zu X\" · „Wie macht man X in der Kommune?\" · „Wie hat Abgeordnete*r X bei Y abgestimmt?\""
+    "text": "Der Server durchsucht verschiedene Dokumentensammlungen — überregionale Sammlungen und Landesverbände. Beispielfragen: „Was steht im Grundsatzprogramm zu X?\" · „Bundestags-Position zu X\" · „Wie macht man X in der Kommune?\" · „Wie hat Abgeordnete*r X bei Y abgestimmt?\""
   },
   {
     "url": "/docs/guides/verbinden/sally-meetings-transkribieren",
@@ -3249,7 +2907,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Problem | Nächster Schritt | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | Sally ist verbunden, wird im Chat aber nicht genutzt | Prüfe Aktiv und wähle Sally ausdrücklich über die @-Vorschläge aus. | Die Anmeldung öffnet sich nicht | Erlaube Pop-ups für den Grünerator und starte Verbinden erneut. | Der Token wird abgelehnt | Prüfe Vollständigkeit und Ablaufdatum. Verwende den Token aus Integrationen → MCP ohne Bearer im Grünerator-Feld. | Token erstellen fehlt oder Sally MCP ist deaktiviert | Lass die Freigabe im Sally-Unternehmenskonto durch eure Administration prüfen. | Das Gespräch wird nicht gefunden | Prüfe Titel, Zeitraum, Unternehmenskonto und deinen Zugriff direkt in Sally. Suche zunächst nach wenigen markanten Stichwörtern. | Die Zusammenfassung lässt einen wichtigen Punkt aus | Bitte ausdrücklich um Prüfung des Transkripts und um eine Belegstelle. |"
+    "text": "Sally ist verbunden, wird im Chat aber nicht genutzt: Prüfe Aktiv und wähle Sally ausdrücklich über die @-Vorschläge aus. Die Anmeldung öffnet sich nicht: Erlaube Pop-ups für den Grünerator und starte Verbinden erneut. Der Token wird abgelehnt: Prüfe Vollständigkeit und Ablaufdatum. Verwende den Token aus Integrationen → MCP ohne Bearer im Grünerator-Feld. „Token erstellen“ fehlt oder Sally MCP ist deaktiviert: Lass die Freigabe im Sally-Unternehmenskonto durch eure Administration prüfen. Das Gespräch wird nicht gefunden: Prüfe Titel, Zeitraum, Unternehmenskonto und deinen Zugriff direkt in Sally. Suche zunächst nach wenigen markanten Stichwörtern. Die Zusammenfassung lässt einen wichtigen Punkt aus: Bitte ausdrücklich um Prüfung des Transkripts und um eine Belegstelle."
   },
   {
     "url": "/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen",
@@ -3281,7 +2939,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Den Grünerator in einer Karte fragen",
     "anchor": "#den-grünerator-in-einer-karte-fragen",
     "category": "Guides",
-    "text": "Schreib in einem Kartenkommentar @Grünerator und dahinter deinen Auftrag. Die Antwort erscheint als Kommentar an derselben Karte — der Zusammenhang bleibt also dort, wo die Aufgabe steht. „@Grünerator recherchier den aktuellen Stand beim Radwegeausbau und fass das kurz zusammen.\" Standardmäßig antwortet er als Kommentar. Sagst du ausdrücklich, dass etwas anderes herauskommen soll, erzeugt er stattdessen ein eigenes Dokument und hängt es an die Karte: Was du schreibst | Was entsteht | ----------------------------------- | -------------------------------------------- | „…und mach eine Tabelle daraus\" | eine Tabelle, verknüpft mit der Karte | „…als Präsentation\" | eine Foliensammlung, verknüpft mit der Karte | „…leg daraus Aufgaben an\" | neue Karten im selben Board | „…und erledige sie\" | neue Karten, die er danach selbst bearbeitet | „…schreib ein Dokument dazu\" | ein Textdokument, verknüpft mit der Karte | Tabellen, Präsentationen und Aufgabenlisten entstehen nur, wenn du sie ausdrücklich nennst. Das ist Absicht: Wer nur eine Frage stellt, soll eine Antwort bekommen und nicht ungefragt ein neues Dokument."
+    "text": "Schreib in einem Kartenkommentar @Grünerator und dahinter deinen Auftrag. Die Antwort erscheint als Kommentar an derselben Karte — der Zusammenhang bleibt also dort, wo die Aufgabe steht. „@Grünerator recherchier den aktuellen Stand beim Radwegeausbau und fass das kurz zusammen.\" Standardmäßig antwortet er als Kommentar. Sagst du ausdrücklich, dass etwas anderes herauskommen soll, erzeugt er stattdessen ein eigenes Dokument und hängt es an die Karte, etwa mit „…und mach eine Tabelle daraus“. Genauso entstehen eine Präsentation, ein Dokument oder neue Karten („…leg daraus Aufgaben an“). Tabellen, Präsentationen und Aufgabenlisten entstehen nur, wenn du sie ausdrücklich nennst. Das ist Absicht: Wer nur eine Frage stellt, soll eine Antwort bekommen und nicht ungefragt ein neues Dokument. Beim Erledigen bearbeitet er nur die Karten, die reine Text- und Recherchearbeit sind; Karten für Menschen (Termine, Druck, Absprachen) bleiben liegen. Baut ein Schritt auf einem anderen auf, wartet er, bis der vorige fertig ist, und liest dessen Ergebnis mit. Scheitert ein Schritt, brechen die darauf aufbauenden ab. Jedes Ergebnis landet an seiner eigenen Karte."
   },
   {
     "url": "/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen",
@@ -3289,7 +2947,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Den Grünerator in einer Karte fragen",
     "anchor": "#den-grünerator-in-einer-karte-fragen",
     "category": "Guides",
-    "text": "Beim Erledigen bearbeitet er nur die Karten, die reine Text- und Recherchearbeit sind; Karten für Menschen (Termine, Druck, Absprachen) bleiben liegen. Baut ein Schritt auf einem anderen auf, wartet er, bis der vorige fertig ist, und liest dessen Ergebnis mit. Scheitert ein Schritt, brechen die darauf aufbauenden ab. Jedes Ergebnis landet an seiner eigenen Karte. Erzeugte Dokumente erben die Freigabe des Boards. Wer das Board sehen darf, sieht auch das Ergebnis — du musst nichts zusätzlich freigeben."
+    "text": "Erzeugte Dokumente erben die Freigabe des Boards. Wer das Board sehen darf, sieht auch das Ergebnis — du musst nichts zusätzlich freigeben."
   },
   {
     "url": "/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen",
@@ -3342,10 +3000,18 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/wissen-projekte/eigenes-notebook-erstellen",
     "pageTitle": "Eigenes Notebook",
-    "heading": "Teilen und veröffentlichen",
-    "anchor": "#teilen-und-veröffentlichen",
+    "heading": "Im Marktplatz listen",
+    "anchor": "#im-marktplatz-listen",
     "category": "Guides",
-    "text": "Öffne ein eigenes Notebook unter Projekte → Deine Notebooks → Bearbeiten → Teilen. Dort vergibst du die Sichtbarkeit. Der Guide zum Teilen und Listen im Marktplatz zeigt die einzelnen Rechte."
+    "text": "Schalte im Modus Mit Anmeldung zusätzlich Auf „Öffentlich“ listen ein. Bestätige, dass du die Daten besitzt oder die Rechte zur Veröffentlichung hast oder dass die Inhalte öffentlich verfügbar sind. Der Eintrag ist anschließend im Marktplatz auffindbar. Du kannst stattdessen im Marktplatz über + → Element hinzufügen beginnen. Gemerkte, geteilte und eigene Notebooks findest du unter Projekte → Deine Notebooks wieder. Im Chat wählst du geteilte Notebooks mit @ aus."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/eigenes-notebook-erstellen",
+    "pageTitle": "Eigenes Notebook",
+    "heading": "Notebook teilen",
+    "anchor": "#notebook-teilen",
+    "category": "Guides",
+    "text": "Nach dem Anlegen gehört das Notebook dir. Du kannst es einem Team zur Verfügung stellen oder es für angemeldete Personen deines Landes freigeben. Öffne im Browser Projekte → Deine Notebooks. Klicke im Drei-Punkte-Menü des eigenen Notebooks auf Bearbeiten. Klicke oben rechts auf Teilen. Hier stellst du die Sichtbarkeit ein. Über das Teilen-Menü direkt an der Notebook-Karte kannst du alternativ den Link kopieren oder das Notebook zu einem Projekt hinzufügen. Wähle Privat, Mit Projekten geteilt oder Mit Anmeldung. Bei Mit Anmeldung ist das Notebook für eingeloggte Personen aus deinem Land sichtbar. Bei einer Projektfreigabe wählst du die Projekte und legst fest, wer das Notebook bearbeiten darf. Das kannst du auf dich, auf die Projekt-Admins oder auf alle Mitglieder der ausgewählten Projekte begrenzen."
   },
   {
     "url": "/docs/guides/wissen-projekte/eigenes-notebook-erstellen",
@@ -3361,7 +3027,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Ein gelöschtes Notebook wiederherstellen Wie binde ich die Grüne Wolke ein? — Voraussetzung, um Wolke-Ordner anzuhängen Landesverband-Rezepte — Österreich: vorgefertigte Wissensdatenbank der Grünen Österreich"
+    "text": "Marktplatz nutzen Ein gelöschtes Notebook wiederherstellen Wie binde ich die Grüne Wolke ein? — Voraussetzung, um Wolke-Ordner anzuhängen Landesverband-Rezepte — Österreich: vorgefertigte Wissensdatenbank der Grünen Österreich"
   },
   {
     "url": "/docs/guides/wissen-projekte/eigenes-notebook-erstellen",
@@ -3369,7 +3035,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Wenn eine Quelle rot als Nicht durchsuchbar markiert ist, lies den Grund in der Dokumentenliste. Bei einer leeren oder beschädigten Datei lade eine lesbare Fassung erneut hoch. Ein gescanntes oder großes PDF braucht möglicherweise länger für die Texterkennung und Indexierung."
+    "text": "Eine Quelle ist rot als „Nicht durchsuchbar“ markiert? Lies den Grund in der Dokumentenliste. Bei einer leeren oder beschädigten Datei lade eine lesbare Fassung erneut hoch. Ein gescanntes oder großes PDF braucht möglicherweise länger für die Texterkennung und Indexierung. „Teilen“ fehlt im Editor? Der Dialog zur Sichtbarkeit steht der Person zur Verfügung, der das Notebook gehört. Das Notebook erscheint nicht im Marktplatz? Kontrolliere die Listung und die Rechtebestätigung. Der Marktplatz berücksichtigt das Land des Kontos."
   },
   {
     "url": "/docs/guides/wissen-projekte/im-projekt-chatten",
@@ -3506,46 +3172,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
     "text": "Keine Treffer? Probiere weniger oder andere Begriffe und entferne Filter. Falscher Weg erkannt? Wähle über den Modus-Schalter Manuell, wenn du nur die Quellen sehen willst. Eine ausformulierte Frage startet immer den Chat. Antwort statt Originalquelle? Prüfe die angegebenen Fundstellen. KI-generierte Antworten können ungenau sein; Zahlen und Zitate solltest du immer in der Quelle kontrollieren."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/notebook-teilen",
-    "pageTitle": "Wie teile ich ein Notebook?",
-    "heading": "Wie teile ich ein Notebook?",
-    "anchor": "",
-    "category": "Guides",
-    "text": "Nach dem Anlegen gehört das Notebook dir. Du kannst es einem Team zur Verfügung stellen oder es für angemeldete Personen deines Landes freigeben."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/notebook-teilen",
-    "pageTitle": "Wie teile ich ein Notebook?",
-    "heading": "Im Marktplatz listen",
-    "anchor": "#im-marktplatz-listen",
-    "category": "Guides",
-    "text": "Schalte im Modus Mit Anmeldung zusätzlich Auf „Öffentlich“ listen ein. Bestätige, dass du die Daten besitzt oder die Rechte zur Veröffentlichung hast oder dass die Inhalte öffentlich verfügbar sind. Der Eintrag ist anschließend im Marktplatz auffindbar. Du kannst stattdessen im Marktplatz über + → Element hinzufügen beginnen. Gemerkte, geteilte und eigene Notebooks findest du unter Projekte → Deine Notebooks wieder. Im Chat wählst du geteilte Notebooks mit @ aus."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/notebook-teilen",
-    "pageTitle": "Wie teile ich ein Notebook?",
-    "heading": "So geht’s",
-    "anchor": "#so-gehts",
-    "category": "Guides",
-    "text": "Öffne im Browser Projekte → Deine Notebooks. Klicke im Drei-Punkte-Menü des eigenen Notebooks auf Bearbeiten. Klicke oben rechts auf Teilen. Hier stellst du die Sichtbarkeit ein. Über das Teilen-Menü direkt an der Notebook-Karte kannst du alternativ den Link kopieren oder das Notebook zu einem Projekt hinzufügen. Wähle Privat, Mit Projekten geteilt oder Mit Anmeldung. Bei Mit Anmeldung ist das Notebook für eingeloggte Personen aus deinem Land sichtbar. Bei einer Projektfreigabe wählst du die Projekte und legst fest, wer das Notebook bearbeiten darf. Das kannst du auf dich, auf die Projekt-Admins oder auf alle Mitglieder der ausgewählten Projekte begrenzen."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/notebook-teilen",
-    "pageTitle": "Wie teile ich ein Notebook?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Eigenes Notebook erstellen Marktplatz nutzen"
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/notebook-teilen",
-    "pageTitle": "Wie teile ich ein Notebook?",
-    "heading": "Wenn etwas nicht klappt",
-    "anchor": "#wenn-etwas-nicht-klappt",
-    "category": "Guides",
-    "text": "„Teilen“ fehlt im Editor? Der Dialog zur Sichtbarkeit steht der Person zur Verfügung, der das Notebook gehört. Das Notebook erscheint nicht im Marktplatz? Kontrolliere die Listung und die Rechtebestätigung. Der Marktplatz berücksichtigt das Land des Kontos."
   },
   {
     "url": "/docs/guides/wissen-projekte/projekt-erstellen",
@@ -4249,7 +3875,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Einstellungen",
     "anchor": "",
     "category": "Sonstiges",
-    "text": "Alles, was du am Grünerator für dich einstellen kannst, liegt in einem Fenster: Einstellungen. Du öffnest es über dein Profilbild unten in der Seitenleiste oder direkt über die Adresse /settings. Es legt sich über die Seite, auf der du gerade bist — du verlierst also nichts, was du angefangen hast. Was du hier änderst, gilt für dein Konto und damit auf allen Geräten, an denen du angemeldet bist. Gespeichert wird sofort; nur bei längeren Texten wie den Anweisungen gibt es einen Speichern-Knopf. Hier findest du auch Links zu weiteren Anleitungen. Gelöschte Inhalte wiederherstellen — siehe Papierkorb. Was der Chat kann — steht unter KI-Chat Einstellungen einzelner Agents (Region, Modell, Werkzeuge) — die gehören zum jeweiligen Agenten, nicht zu deinem Konto, siehe Bestehende Agents umwandeln"
+    "text": "Alles, was du am Grünerator für dich einstellen kannst, liegt in einem Fenster: Einstellungen. Du öffnest es über dein Profilbild unten in der Seitenleiste oder direkt über die Adresse /settings. Es legt sich über die Seite, auf der du gerade bist — du verlierst also nichts, was du angefangen hast. Was du hier änderst, gilt für dein Konto und damit auf allen Geräten, an denen du angemeldet bist. Gespeichert wird sofort; nur bei längeren Texten wie den Anweisungen gibt es einen Speichern-Knopf. Hier findest du auch Links zu weiteren Anleitungen. Gelöschte Inhalte wiederherstellen — siehe Papierkorb. Was der Chat kann — steht unter Chat-Guides Einstellungen einzelner Agents (Region, Modell, Werkzeuge) — die gehören zum jeweiligen Agenten, nicht zu deinem Konto, siehe Bestehende Agents umwandeln"
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -4529,7 +4155,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was direkt aus dem Code kommt",
     "anchor": "#was-direkt-aus-dem-code-kommt",
     "category": "Sonstiges",
-    "text": "Für die Teile, die reine Aufzählung sind, gibt es keine abgetippte Kopie in der Doku. Ein Skript liest die Konfigurationsdateien des Grünerators und schreibt daraus eine Datenliste, die die Doku-Seite beim Bauen einbindet: Was | Woraus | Wo du es siehst | ------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | Chat-Fähigkeiten | Die Liste der Absichten, die der Chat erkennen kann, plus die @-Erwähnungen | Was kann ich fragen?"
+    "text": "Für die Teile, die reine Aufzählung sind, gibt es keine abgetippte Kopie in der Doku. Ein Skript liest die Konfigurationsdateien des Grünerators und schreibt daraus eine Datenliste, die die Doku-Seite beim Bauen einbindet: Was | Woraus | Wo du es siehst | ------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | Einstellungen | Der Aufbau des Einstellungen-Dialogs und alle Schalter darin | Einstellungen | Office-Funktionen | Die Verträge zwischen App und KI — und was der Editor davon wirklich ausführt | Tabellen bearbeiten, Präsentationen erstellen | Dateilimits, Sammlungen, Konnektoren | Die Upload-Prüfung und die Konnektor-Registry | Dateien hinzufügen, Konnektoren | Namen von Werkzeugen und Menüpunkten im Fließtext | Dieselben Konfigurationen | überall dort, wo ein Name genannt wird | Zwei Eigenschaften dieses Verfahrens sind entscheidend: Es wird nichts geraten."
   },
   {
     "url": "/docs/sonstiges/wie-diese-doku-entsteht",
@@ -4537,15 +4163,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was direkt aus dem Code kommt",
     "anchor": "#was-direkt-aus-dem-code-kommt",
     "category": "Sonstiges",
-    "text": "| Einstellungen | Der Aufbau des Einstellungen-Dialogs und alle Schalter darin | Einstellungen | Office-Funktionen | Die Verträge zwischen App und KI — und was der Editor davon wirklich ausführt | Tabellen bearbeiten, Präsentationen erstellen | Dateilimits, Sammlungen, Konnektoren | Die Upload-Prüfung und die Konnektor-Registry | Dateien hinzufügen, Konnektoren | Namen von Werkzeugen und Menüpunkten im Fließtext | Dieselben Konfigurationen | überall dort, wo ein Name genannt wird | Zwei Eigenschaften dieses Verfahrens sind entscheidend: Es wird nichts geraten. Das Skript liest den Code als Struktur, so wie ein Editor das tut, und übernimmt nur Zeichenketten daraus. Die App selbst wird dabei nie ausgeführt. Veraltung bricht den Bau. Wird im Grünerator ein Werkzeug umbenannt und die Liste nicht neu erzeugt, schlägt die Prüfung im Pull Request fehl. Eine falsche Bezeichnung kann hier nicht unbemerkt online gehen. Was das Verfahren nicht leistet: Es beschreibt, was die App anbietet — nicht, ob es gut funktioniert oder wann man es benutzen sollte. Deshalb steht neben jeder ausgelesenen Liste geschriebener Text: Beispielfragen, Hinweise, Einordnung."
-  },
-  {
-    "url": "/docs/sonstiges/wie-diese-doku-entsteht",
-    "pageTitle": "Wie diese Doku entsteht",
-    "heading": "Was direkt aus dem Code kommt",
-    "anchor": "#was-direkt-aus-dem-code-kommt",
-    "category": "Sonstiges",
-    "text": "Das ist die Hälfte aus der zweiten Zeile der Tabelle — meist von der KI formuliert, immer von einem Menschen freigegeben."
+    "text": "Das Skript liest den Code als Struktur, so wie ein Editor das tut, und übernimmt nur Zeichenketten daraus. Die App selbst wird dabei nie ausgeführt. Veraltung bricht den Bau. Wird im Grünerator ein Werkzeug umbenannt und die Liste nicht neu erzeugt, schlägt die Prüfung im Pull Request fehl. Eine falsche Bezeichnung kann hier nicht unbemerkt online gehen. Was das Verfahren nicht leistet: Es beschreibt, was die App anbietet — nicht, ob es gut funktioniert oder wann man es benutzen sollte. Deshalb steht neben jeder ausgelesenen Liste geschriebener Text: Beispielfragen, Hinweise, Einordnung. Das ist die Hälfte aus der zweiten Zeile der Tabelle — meist von der KI formuliert, immer von einem Menschen freigegeben."
   },
   {
     "url": "/docs/webinare",

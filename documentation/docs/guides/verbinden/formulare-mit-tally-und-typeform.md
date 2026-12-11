@@ -26,11 +26,7 @@ Konnektoren sind experimentell. Ein Auftrag kann mehrere Werkzeugaufrufe und Kor
 
 Öffne im Grünerator **Account-Menü → Konnektoren** oder **Einstellungen → Konnektoren**. Suche unter **Dienste verbinden** nach deinem Anbieter und klicke auf **Verbinden**. Prüfe im Anmeldefenster, welches Konto du verbindest und welche Berechtigungen angefragt werden.
 
-| Dienst                  | Welchen Eintrag wählst du?                                                   | Anmeldung                                        |
-| ----------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------ |
-| Tally                   | **Tally**                                                                    | Anmeldung bei Tally; alternativ **oder API-Key** |
-| Typeform                | **Typeform** für das reguläre Rechenzentrum                                  | Anmeldung bei Typeform                           |
-| Typeform mit EU-Hosting | **Typeform (EU – .com)** oder **Typeform (EU – .eu)** passend zu eurem Konto | Anmeldung bei Typeform                           |
+Wähle für Tally den Eintrag **Tally** und melde dich bei Tally an, alternativ mit API-Key. Für Typeform wählst du **Typeform**, bei einem Konto mit EU-Hosting **Typeform (EU – .com)** oder **Typeform (EU – .eu)**, passend zu eurem Konto.
 
 Die beiden EU-Einträge sind nicht austauschbar. EU-Hosting wird durch dein Typeform-Konto bestimmt, nicht durch die Sprache oder deinen Wohnort. Wenn du unsicher bist, kläre das mit eurer Administration oder dem Typeform-Support. Einzelheiten stehen in der **[Typeform-Anleitung zur MCP-Verbindung](https://help.typeform.com/hc/en-us/articles/50533862636308-Connect-Typeform-to-your-AI-with-the-Typeform-MCP-server)**.
 
@@ -106,14 +102,12 @@ Wenn Inhalt und Einstellungen stimmen, veröffentlichst du das Formular bewusst 
 
 ## Wenn etwas nicht klappt
 
-| Problem                                        | Nächster Schritt                                                                                            |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Der Chat liefert nur einen Textvorschlag       | Wähle den verbundenen Dienst über `@` aus und fordere ausdrücklich einen Entwurf in diesem Dienst an.       |
-| Es gibt nur einen leeren Entwurf               | Prüfe, ob weitere Freigaben für Felder oder Einstellungen ausstehen.                                        |
-| Eine Pflichtangabe oder Auswahl stimmt nicht   | Nenne das betroffene Feld und die gewünschte Änderung; lasse nur den vorhandenen Entwurf ändern.            |
-| Der Chat will noch einmal ein Formular anlegen | Lehne die Doppelanlage ab. Stoppe den Lauf und verweise in einer neuen Anfrage auf den bestehenden Entwurf. |
-| Typeform meldet Konto- oder Zugriffsprobleme   | Prüfe verbundenes Konto, Workspace und den zum Rechenzentrum passenden Eintrag.                             |
-| Eine Typeform-Funktion ist nicht verfügbar     | Prüfe die Meldung des Dienstes; manche Funktionen hängen vom Tarif und den Kontoberechtigungen ab.          |
+- **Der Chat liefert nur einen Textvorschlag:** Wähle den verbundenen Dienst über `@` aus und fordere ausdrücklich einen Entwurf in diesem Dienst an.
+- **Es gibt nur einen leeren Entwurf:** Prüfe, ob weitere Freigaben für Felder oder Einstellungen ausstehen.
+- **Eine Pflichtangabe oder Auswahl stimmt nicht:** Nenne das betroffene Feld und die gewünschte Änderung; lasse nur den vorhandenen Entwurf ändern.
+- **Der Chat will noch einmal ein Formular anlegen:** Lehne die Doppelanlage ab. Stoppe den Lauf und verweise in einer neuen Anfrage auf den bestehenden Entwurf.
+- **Typeform meldet Konto- oder Zugriffsprobleme:** Prüfe verbundenes Konto, Workspace und den zum Rechenzentrum passenden Eintrag.
+- **Eine Typeform-Funktion ist nicht verfügbar:** Prüfe die Meldung des Dienstes; manche Funktionen hängen vom Tarif und den Kontoberechtigungen ab.
 
 ## Weiterlesen
 

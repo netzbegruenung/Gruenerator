@@ -87,6 +87,10 @@ const config: Config = {
             // (tools:generate) keeps running; remove this entry, the one in
             // EXCLUDED_FILES and the redirect below to bring it back.
             'basics/tools.mdx',
+            // Sites is admin-only for now (12/2026): the guide is out of the docs
+            // until the feature opens up. Remove this entry, the one in
+            // EXCLUDED_FILES and the redirects to /docs/guides to bring it back.
+            'guides/texte-dokumente/kandidatur-website-veroeffentlichen.md',
           ],
           // "Edit this page" points at the docs in the monorepo.
           editUrl: 'https://github.com/netzbegruenung/Gruenerator/tree/master/documentation/',
@@ -146,7 +150,7 @@ const config: Config = {
           },
           // Guides restructure 11/2026: the folders by experience level
           // (einsteigerinnen/, fortgeschrittene/, experimentell/, landesverbaende/)
-          // became folders by task, and /docs/guides/intro is a real overview page
+          // became folders by task, and /docs/guides is a real overview page
           // again. Every old address keeps resolving for existing citations.
           {
             from: '/docs/guides/einsteigerinnen/ki-bilder-erstellen',
@@ -174,7 +178,7 @@ const config: Config = {
           },
           {
             from: '/docs/guides/experimentell/android-app-installieren',
-            to: '/docs/guides/einrichten/android-app-installieren',
+            to: '/docs/guides/einrichten/app-installieren#android',
           },
           {
             from: '/docs/guides/fortgeschrittene/eigene-rezepte-erstellen',
@@ -190,7 +194,7 @@ const config: Config = {
           },
           {
             from: '/docs/guides/experimentell/iphone-ipad-app-installieren',
-            to: '/docs/guides/einrichten/iphone-ipad-app-installieren',
+            to: '/docs/guides/einrichten/app-installieren#iphone-und-ipad',
           },
           {
             from: '/docs/guides/landesverbaende/landesverband-einrichten',
@@ -248,15 +252,42 @@ const config: Config = {
             from: '/docs/guides/einsteigerinnen/sharepics-ki-bilder-studio',
             to: '/docs/guides/bilder-videos/sharepic-erstellen',
           },
-          { from: '/docs/category/einsteigerinnen', to: '/docs/guides/intro' },
-          { from: '/docs/category/fortgeschrittene', to: '/docs/guides/intro' },
-          { from: '/docs/category/experimentell', to: '/docs/guides/intro' },
-          { from: '/docs/category/landesverbaende', to: '/docs/guides/intro' },
+          { from: '/docs/category/einsteigerinnen', to: '/docs/guides' },
+          { from: '/docs/category/fortgeschrittene', to: '/docs/guides' },
+          { from: '/docs/category/experimentell', to: '/docs/guides' },
+          { from: '/docs/category/landesverbaende', to: '/docs/guides' },
+          // The overview moved from /docs/guides/intro to /docs/guides (12/2026).
+          { from: '/docs/guides/intro', to: '/docs/guides' },
+          // "Im Chat recherchieren" was deleted (12/2026).
+          { from: '/docs/guides/chat/im-chat-recherchieren', to: '/docs/guides/chat' },
+          // Sites guide is hidden while the feature is admin-only (see docs.exclude).
+          {
+            from: '/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen',
+            to: '/docs/guides',
+          },
+          // Guide pairs merged (12/2026): sharing lives in the editing/creating guide,
+          // both app guides in one.
+          {
+            from: '/docs/guides/texte-dokumente/dokument-teilen',
+            to: '/docs/guides/texte-dokumente/dokument-bearbeiten#dokument-teilen',
+          },
+          {
+            from: '/docs/guides/wissen-projekte/notebook-teilen',
+            to: '/docs/guides/wissen-projekte/eigenes-notebook-erstellen#notebook-teilen',
+          },
+          {
+            from: '/docs/guides/einrichten/iphone-ipad-app-installieren',
+            to: '/docs/guides/einrichten/app-installieren#iphone-und-ipad',
+          },
+          {
+            from: '/docs/guides/einrichten/android-app-installieren',
+            to: '/docs/guides/einrichten/app-installieren#android',
+          },
           // gruenerieren/* → chat/*
-          { from: '/docs/gruenerieren/ki-chat', to: '/docs/guides/chat/im-chat-recherchieren' },
+          { from: '/docs/gruenerieren/ki-chat', to: '/docs/guides/chat' },
           {
             from: '/docs/gruenerieren/was-kann-ich-fragen',
-            to: '/docs/guides/chat/im-chat-recherchieren#beispielfragen',
+            to: '/docs/guides/texte-dokumente/texte-im-chat-schreiben',
           },
           {
             from: '/docs/gruenerieren/dateien-hinzufuegen',
@@ -264,12 +295,12 @@ const config: Config = {
           },
           {
             from: '/docs/gruenerieren/ki-modelle',
-            to: '/docs/guides/chat/im-chat-recherchieren#verfügbare-modelle',
+            to: '/docs/basics/gruenerator-pro-eu',
           },
-          // websuche.md was removed — its topic now lives in "Was kann ich fragen?".
+          // websuche.md was removed — its topic is now part of "Texte im Chat schreiben".
           {
             from: '/docs/gruenerieren/websuche',
-            to: '/docs/guides/chat/im-chat-recherchieren#beispielfragen',
+            to: '/docs/guides/texte-dokumente/texte-im-chat-schreiben',
           },
           // Structure rebuild 08/2026: office/, wissen/ and grueneratoren/ were
           // merged into features/, the two how-to pages moved into guides/ and
@@ -277,8 +308,11 @@ const config: Config = {
           // before: the old address keeps resolving forever. These URLs sit in
           // the chat's own citations and in the docs index the chat searches,
           // so a dead one is a dead link inside an answer.
-          { from: '/docs/office/intro', to: '/docs/guides/texte-dokumente/dokument-teilen' },
-          { from: '/docs/office/dokumente', to: '/docs/guides/texte-dokumente/dokument-teilen' },
+          { from: '/docs/office/intro', to: '/docs/guides/texte-dokumente/dokument-bearbeiten' },
+          {
+            from: '/docs/office/dokumente',
+            to: '/docs/guides/texte-dokumente/dokument-bearbeiten',
+          },
           { from: '/docs/office/tabellen', to: '/docs/guides/texte-dokumente/tabellen-bearbeiten' },
           {
             from: '/docs/office/praesentationen',
@@ -307,11 +341,11 @@ const config: Config = {
           },
           { from: '/docs/wissen/inhaltsdatenbank', to: '/docs/sonstiges/inhaltsdatenbank' },
           // Former feature pages and their category indexes.
-          { from: '/docs/features/intro', to: '/docs/guides/intro' },
-          { from: '/docs/features/chat/ki-chat', to: '/docs/guides/chat/im-chat-recherchieren' },
+          { from: '/docs/features/intro', to: '/docs/guides' },
+          { from: '/docs/features/chat/ki-chat', to: '/docs/guides/chat' },
           {
             from: '/docs/features/chat/was-kann-ich-fragen',
-            to: '/docs/guides/chat/im-chat-recherchieren#beispielfragen',
+            to: '/docs/guides/texte-dokumente/texte-im-chat-schreiben',
           },
           {
             from: '/docs/features/chat/dateien-hinzufuegen',
@@ -319,15 +353,15 @@ const config: Config = {
           },
           {
             from: '/docs/features/chat/ki-modelle',
-            to: '/docs/guides/chat/im-chat-recherchieren#verfügbare-modelle',
+            to: '/docs/basics/gruenerator-pro-eu',
           },
           {
             from: '/docs/features/texte-dokumente/office',
-            to: '/docs/guides/texte-dokumente/dokument-teilen',
+            to: '/docs/guides/texte-dokumente/dokument-bearbeiten',
           },
           {
             from: '/docs/features/texte-dokumente/dokumente',
-            to: '/docs/guides/texte-dokumente/dokument-teilen',
+            to: '/docs/guides/texte-dokumente/dokument-bearbeiten',
           },
           {
             from: '/docs/features/texte-dokumente/ki-im-editor',
@@ -355,7 +389,7 @@ const config: Config = {
           },
           {
             from: '/docs/features/texte-dokumente/sites',
-            to: '/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen',
+            to: '/docs/guides',
           },
           {
             from: '/docs/features/bilder-videos/sharepics',
@@ -388,7 +422,7 @@ const config: Config = {
           { from: '/docs/features/chat', to: '/docs/guides/chat' },
           {
             from: '/docs/features/texte-dokumente',
-            to: '/docs/guides/texte-dokumente/dokument-teilen#office',
+            to: '/docs/guides/texte-dokumente/dokument-bearbeiten#dokument-anlegen',
           },
           {
             from: '/docs/features/bilder-videos',
@@ -402,17 +436,17 @@ const config: Config = {
             from: '/docs/features/einrichten',
             to: '/docs/guides/einrichten/landesverband-einrichten',
           },
-          { from: '/docs/features', to: '/docs/guides/intro' },
-          { from: '/docs/category/features', to: '/docs/guides/intro' },
+          { from: '/docs/features', to: '/docs/guides' },
+          { from: '/docs/category/features', to: '/docs/guides' },
           // Earlier paths that once redirected through Features.
-          { from: '/docs/chat/ki-chat', to: '/docs/guides/chat/im-chat-recherchieren' },
+          { from: '/docs/chat/ki-chat', to: '/docs/guides/chat' },
           {
             from: '/docs/chat/was-kann-ich-fragen',
-            to: '/docs/guides/chat/im-chat-recherchieren#beispielfragen',
+            to: '/docs/guides/texte-dokumente/texte-im-chat-schreiben',
           },
           {
             from: '/docs/chat/ki-modelle',
-            to: '/docs/guides/chat/im-chat-recherchieren#verfügbare-modelle',
+            to: '/docs/basics/gruenerator-pro-eu',
           },
           {
             from: '/docs/chat/dateien-hinzufuegen',
@@ -422,8 +456,11 @@ const config: Config = {
             from: '/docs/chat/im-projekt-chatten',
             to: '/docs/guides/wissen-projekte/im-projekt-chatten',
           },
-          { from: '/docs/features/office', to: '/docs/guides/texte-dokumente/dokument-teilen' },
-          { from: '/docs/features/dokumente', to: '/docs/guides/texte-dokumente/dokument-teilen' },
+          { from: '/docs/features/office', to: '/docs/guides/texte-dokumente/dokument-bearbeiten' },
+          {
+            from: '/docs/features/dokumente',
+            to: '/docs/guides/texte-dokumente/dokument-bearbeiten',
+          },
           {
             from: '/docs/features/tabellen',
             to: '/docs/guides/texte-dokumente/tabellen-bearbeiten',
@@ -450,7 +487,7 @@ const config: Config = {
           },
           {
             from: '/docs/features/sites',
-            to: '/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen',
+            to: '/docs/guides',
           },
           { from: '/docs/features/sharepics', to: '/docs/guides/bilder-videos/sharepic-erstellen' },
           {
@@ -602,7 +639,7 @@ const config: Config = {
           { from: '/docs/category/chat', to: '/docs/guides/chat' },
           {
             from: '/docs/category/office',
-            to: '/docs/guides/texte-dokumente/dokument-teilen#office',
+            to: '/docs/guides/texte-dokumente/dokument-bearbeiten#dokument-anlegen',
           },
           { from: '/docs/category/wissen', to: '/docs/guides/wissen-projekte/projekt-erstellen' },
           { from: '/docs/category/grüneratoren', to: '/docs/guides/einrichten/marktplatz-nutzen' },
