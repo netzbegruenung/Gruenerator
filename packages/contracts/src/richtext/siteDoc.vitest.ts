@@ -121,6 +121,32 @@ const goldenDocs: Record<string, RichTextDoc> = {
     type: 'doc',
     content: [{ type: 'orderedList', attrs: { start: 1, type: null }, content: [li(p(t('x')))] }],
   },
+  linkEditorForm: {
+    type: 'doc',
+    content: [
+      p(
+        t('vorher '),
+        {
+          type: 'text',
+          text: 'Programm',
+          marks: [
+            {
+              type: 'link',
+              attrs: {
+                href: 'https://gruene.at/programm',
+                target: null,
+                rel: 'noopener noreferrer nofollow',
+                class: null,
+                title: null,
+              },
+            },
+            { type: 'bold' },
+          ],
+        },
+        t(' nachher')
+      ),
+    ],
+  },
   empty: emptyRichTextDoc(),
 } as Record<string, RichTextDoc>;
 
