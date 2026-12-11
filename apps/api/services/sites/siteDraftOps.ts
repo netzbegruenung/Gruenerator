@@ -1,0 +1,316 @@
+/**
+ * Reading and changing a site draft from outside the editor (chat, MCP).
+ *
+ * The draft lives in the Y.Doc of the room `site-<id>`; the row is only what was last
+ * published. So both read and write go to Hocuspocus: reading through `readSiteDraft`, writing
+ * as an operation list through `POST /internal/site/:id/ops`, which applies it to the live doc
+ * (an open editor shows it at once) or refuses the whole list. Never write `sections` into the
+ * row here: the editor would not see it, and the next publish would overwrite it.
+ */
+import {
+  siteDraftFromSite,
+  siteOpsSchema,
+  type SiteBlock,
+  type SiteDraft,
+  type SiteListItem,
+  type SiteOpIssue,
+  type SitePublishIssue,
+  type SiteRole,
+} from '@gruenerator/contracts';
+import {
+  SITE_DRAFT_CHANGED_CODE,
+  SITE_NOT_SEEDED_CODE,
+  siteDraftRevs,
+  siteRichTextToMarkdown,
+} from '@gruenerator/contracts/site-ydoc';
+
+import { type UserSiteRow } from '../../database/schema/sites.js';
+import { getPostgresInstance } from '../../database/services/PostgresService.js';
+import { hocuspocusInternal, HocuspocusInternalError } from '../collab/hocuspocusInternal.js';
+
+import { requireSiteRole } from './siteAccess.js';
+import { ensureSiteDraft, readSiteDraft } from './siteDraftDoc.js';
+import { resolveSiteImage } from './siteImages.js';
+import { toSite } from './siteMapper.js';
+import { checkSitePublish, listSitesFor } from './siteService.js';
+
+const db = getPostgresInstance();
+
+/** A site the person can see, found by id, address or (unique) title. */
+export function pickSite(
+  sites: readonly SiteListItem[],
+  ref: string
+): { site: SiteListItem } | { error: string } {
+  const needle = ref.trim().toLowerCase();
+  const exact = sites.find((site) => site.id === needle || site.subdomain.toLowerCase() === needle);
+  if (exact) return { site: exact };
+  const byTitle = sites.filter((site) => site.site_title.toLowerCase().includes(needle));
+  if (byTitle.length === 1) return { site: byTitle[0]! };
+  if (byTitle.length > 1) {
+    return {
+      error: `Mehrere Websites passen zu „${ref}“: ${byTitle
+        .map((site) => `${site.site_title} (${site.subdomain})`)
+        .join(', ')}. Nenne die Adresse.`,
+    };
+  }
+  return { error: `Keine Website „${ref}“ gefunden. sites_lesen ohne site listet deine Websites.` };
+}
+
+export async function findSite(
+  userId: string,
+  ref: string
+): Promise<{ site: SiteListItem } | { error: string }> {
+  return pickSite(await listSitesFor(userId), ref);
+}
+
+async function loadRow(siteId: string): Promise<UserSiteRow | null> {
+  const rows = await db.query<UserSiteRow>(
+    'SELECT * FROM user_sites WHERE id = $1 AND deleted_at IS NULL',
+    [siteId]
+  );
+  return rows[0] ?? null;
+}
+
+interface OutlineItem {
+  id: string;
+  title: string;
+  text?: string;
+  link?: string;
+  image?: string;
+}
+
+interface OutlineBlock {
+  id: string;
+  type: SiteBlock['type'];
+  rev: string;
+  hidden: boolean;
+  background?: string;
+  title?: string;
+  subtitle?: string;
+  text?: string;
+  image?: string;
+  layout?: string;
+  instagramUsername?: string;
+  items?: OutlineItem[];
+}
+
+export interface SiteOutline {
+  id: string;
+  subdomain: string;
+  role: SiteRole;
+  is_published: boolean;
+  page: Omit<SiteDraft, 'blocks' | 'social_links'> & { rev: string };
+  blocks: OutlineBlock[];
+  publish: { ready: true } | { ready: false; issues: SitePublishIssue[] };
+}
+
+function outlineBlock(block: SiteBlock, rev: string): OutlineBlock {
+  const base = {
+    id: block.id,
+    type: block.type,
+    rev,
+    hidden: block.hidden ?? false,
+    ...(block.background ? { background: block.background } : {}),
+  };
+  switch (block.type) {
+    case 'hero':
+      return { ...base, layout: block.layout ?? 'standard' };
+    case 'about':
+      return { ...base, title: block.title, text: siteRichTextToMarkdown(block.content) };
+    case 'text':
+      return {
+        ...base,
+        title: block.title,
+        subtitle: block.lead,
+        text: siteRichTextToMarkdown(block.content),
+      };
+    case 'quote':
+      return { ...base, text: block.text, title: block.author, subtitle: block.role };
+    case 'callout':
+      return { ...base, title: block.title, text: block.text };
+    case 'highlights':
+    case 'milestones':
+      return {
+        ...base,
+        title: block.title,
+        items: block.items.map((item) => ({ id: item.id, title: item.title, text: item.text })),
+      };
+    case 'faq':
+      return {
+        ...base,
+        title: block.title,
+        items: block.items.map((item) => ({
+          id: item.id,
+          title: item.title,
+          text: siteRichTextToMarkdown(item.content),
+        })),
+      };
+    case 'heroImage':
+      return { ...base, title: block.title, subtitle: block.subtitle, image: block.imageUrl };
+    case 'themes':
+      return {
+        ...base,
+        items: block.items.map((item) => ({
+          id: item.id,
+          title: item.title,
+          text: siteRichTextToMarkdown(item.content),
+          image: item.imageUrl,
+        })),
+      };
+    case 'actions':
+      return {
+        ...base,
+        items: block.items.map((item) => ({
+          id: item.id,
+          title: item.text,
+          link: item.link,
+          image: item.imageUrl,
+        })),
+      };
+    case 'socialFeed':
+      return { ...base, title: block.title, instagramUsername: block.instagramUsername ?? '' };
+    case 'contact':
+      return { ...base, title: block.title, image: block.backgroundImageUrl };
+  }
+}
+
+export type OutlineResult =
+  | { ok: true; outline: SiteOutline }
+  | { ok: false; code: 'not_found' | 'forbidden' | 'unavailable' };
+
+/** The current draft as an outline with ids, markdown texts and revs, plus what blocks publishing. */
+export async function readSiteOutline(userId: string, siteId: string): Promise<OutlineResult> {
+  const access = await requireSiteRole(siteId, userId, 'viewer');
+  if (typeof access === 'string') return { ok: false, code: access };
+  const row = await loadRow(siteId);
+  if (!row) return { ok: false, code: 'not_found' };
+  const site = toSite(row);
+  let draft: SiteDraft;
+  try {
+    await ensureSiteDraft(site);
+    draft = (await readSiteDraft(site.id)) ?? siteDraftFromSite(site);
+  } catch {
+    return { ok: false, code: 'unavailable' };
+  }
+  const revs = siteDraftRevs(draft);
+  const { blocks, social_links: _social, ...page } = draft;
+  const checked = await checkSitePublish(site, draft, {
+    groupId: access.groupId,
+    creatorId: access.creatorId,
+  });
+  return {
+    ok: true,
+    outline: {
+      id: site.id,
+      subdomain: site.subdomain,
+      role: access.role,
+      is_published: site.is_published === true,
+      page: { ...page, rev: revs['page'] ?? '' },
+      blocks: blocks.map((block) => outlineBlock(block, revs[block.id] ?? '')),
+      publish: checked.ok ? { ready: true } : { ready: false, issues: checked.issues },
+    },
+  };
+}
+
+export type ApplyOpsResult =
+  | { ok: true; added: { op: number; id: string }[]; outline: SiteOutline | null }
+  | { ok: false; code: 'not_found' | 'forbidden' | 'unavailable' }
+  | { ok: false; code: 'invalid'; issues: SiteOpIssue[] }
+  | { ok: false; code: 'changed'; stale: string[] };
+
+const IMAGE_FIELDS = ['image', 'profile_image'] as const;
+
+/** Image references (`mediathek:`, `stock:`) → URLs, in place on a copy of the raw ops. */
+async function resolveImages(
+  userId: string,
+  ops: readonly unknown[]
+): Promise<{ ops: unknown[] } | { issues: SiteOpIssue[] }> {
+  const issues: SiteOpIssue[] = [];
+  const out: unknown[] = [];
+  for (const [index, raw] of ops.entries()) {
+    if (!raw || typeof raw !== 'object') {
+      out.push(raw);
+      continue;
+    }
+    const op = { ...(raw as Record<string, unknown>) };
+    const targets: { holder: Record<string, unknown>; path: string }[] = [
+      { holder: op, path: `ops.${index}` },
+    ];
+    if (Array.isArray(op['items'])) {
+      op['items'] = op['items'].map((item: unknown, itemIndex) => {
+        if (!item || typeof item !== 'object') return item;
+        const copy = { ...(item as Record<string, unknown>) };
+        targets.push({ holder: copy, path: `ops.${index}.items.${itemIndex}` });
+        return copy;
+      });
+    }
+    for (const { holder, path } of targets) {
+      for (const field of IMAGE_FIELDS) {
+        const value = holder[field];
+        if (typeof value !== 'string') continue;
+        const resolved = await resolveSiteImage(userId, value);
+        if (resolved.ok) holder[field] = resolved.url;
+        else issues.push({ path: `${path}.${field}`, message: resolved.message });
+      }
+    }
+    out.push(op);
+  }
+  return issues.length ? { issues } : { ops: out };
+}
+
+/**
+ * Applies an operation list to the draft, all or nothing. Editor role. A changed block since the
+ * read (`rev`) refuses the list with the stale ids; the caller reads again and retries.
+ */
+export async function applySiteDraftOps(
+  userId: string,
+  siteId: string,
+  rawOps: readonly unknown[]
+): Promise<ApplyOpsResult> {
+  const access = await requireSiteRole(siteId, userId, 'editor');
+  if (typeof access === 'string') return { ok: false, code: access };
+
+  const resolved = await resolveImages(userId, rawOps);
+  if ('issues' in resolved) return { ok: false, code: 'invalid', issues: resolved.issues };
+  const parsed = siteOpsSchema.safeParse(resolved.ops);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      code: 'invalid',
+      issues: parsed.error.issues.map((issue) => ({
+        path: ['ops', ...issue.path].join('.'),
+        message: issue.message,
+      })),
+    };
+  }
+
+  const row = await loadRow(siteId);
+  if (!row) return { ok: false, code: 'not_found' };
+  try {
+    await ensureSiteDraft(toSite(row));
+    const answer = (await hocuspocusInternal('POST', `/internal/site/${siteId}/ops`, {
+      ops: parsed.data,
+    })) as { added?: { op: number; id: string }[] };
+    const after = await readSiteOutline(userId, siteId);
+    return { ok: true, added: answer.added ?? [], outline: after.ok ? after.outline : null };
+  } catch (error) {
+    if (error instanceof HocuspocusInternalError) {
+      const body = (error.body ?? {}) as { code?: unknown; stale?: unknown; issues?: unknown };
+      if (error.status === 409 && body.code === SITE_DRAFT_CHANGED_CODE) {
+        return {
+          ok: false,
+          code: 'changed',
+          stale: Array.isArray(body.stale) ? body.stale.map(String) : [],
+        };
+      }
+      if (error.status === 400 && Array.isArray(body.issues)) {
+        return { ok: false, code: 'invalid', issues: body.issues as SiteOpIssue[] };
+      }
+      if (error.status === 404) return { ok: false, code: 'not_found' };
+      if (error.status === 409 && body.code === SITE_NOT_SEEDED_CODE) {
+        return { ok: false, code: 'unavailable' };
+      }
+    }
+    return { ok: false, code: 'unavailable' };
+  }
+}

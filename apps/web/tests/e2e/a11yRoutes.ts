@@ -450,6 +450,10 @@ export const AUSGENOMMEN: Record<string, Ausnahme> = {
     art: 'ohne-oberflaeche',
     warum: 'Unsichtbarer Sharepic-Renderer für die versteckte WebView der App.',
   },
+  '/render-host': {
+    art: 'ohne-oberflaeche',
+    warum: 'Unsichtbarer Sharepic-Renderer für den Server-Dienst `services/canvas-render`.',
+  },
 };
 
 /** `/notebooks/:idOrSlug` → `^/notebooks/[^/]+$`; `?` macht ein Segment optional, `*` nimmt den Rest. */

@@ -27,6 +27,7 @@ import {
 } from '../../middleware/apiKeyRateLimitMiddleware.js';
 import { hasAiConsent } from '../../middleware/requireAiConsent.js';
 import { getProfileService } from '../../services/user/ProfileService.js';
+import { profileHasSites } from '../../services/user/sitesEntitlement.js';
 import { createLogger } from '../../utils/logger.js';
 
 import { resolveMcpAuth } from './mcpAuth.js';
@@ -175,6 +176,7 @@ router.post('/', async (req, res) => {
           scopes: authCtx.scopes,
           ...(authCtx.apiKey ? { apiKey: authCtx.apiKey } : {}),
           userLocale,
+          sitesEntitled: profileHasSites(profile),
           req,
         }),
       {
