@@ -1,7 +1,7 @@
 ---
 sidebar_label: 'Projekt erstellen'
 laender: [de, at]
-sidebar_position: 3
+sidebar_position: 4
 tags: [zusammenarbeit, projekte, notebooks]
 description: 'Ein Projekt anlegen, andere Menschen einladen, ein Notebook hinzufügen und im Austausch zusammenarbeiten.'
 ---
@@ -11,6 +11,20 @@ import UiLabel from '@site/src/components/UiLabel';
 # Wie erstelle ich ein Projekt und lade andere ein?
 
 Am Ende hast du ein Projekt, in dem du Dateien und Notebooks ablegst, mit Chats darauf zugreifst und bei Bedarf andere Menschen einlädst. Es gibt nur eine Art von Projekt: Du legst es immer auf demselben Weg an, nutzt es allein oder mit anderen und kannst jederzeit Mitglieder einladen.
+
+## Im Video
+
+In gut einer Minute siehst du, wie du ein Projekt anlegst, Material und Anweisungen hinzufügst und im Projekt chattest. Das Video enthält Untertitel.
+
+<video
+  controls
+  preload="metadata"
+  playsInline
+  poster="/img/guides/projekte/projekte-video-poster.webp"
+  style={{ width: '100%' }}
+>
+  <source src="/videos/projekte-im-gruenerator.mp4" type="video/mp4" />
+</video>
 
 ## Projekt anlegen
 
@@ -38,17 +52,21 @@ Du kannst jederzeit einladen, auch wenn du das Projekt zunächst allein genutzt 
 
 Wenn du die Einladung selbst verschicken möchtest, öffne **Projektoptionen → Einladungslink kopieren**. Im selben Menü kannst du auch **Mitglieder verwalten**. In einem archivierten Projekt kannst du nicht einladen.
 
+## Was in einem Projekt liegt
+
+Auf der Projektseite stehen Chats, Anweisungen, Notebooks, Dateien und Rezepte. **Austausch** zeigt Beiträge und Kommentare. Unter **Geplant** findest du wiederkehrende Aufgaben des Projekts. Einen neuen Auftrag mit Zeitplan legst du unter **Grüneratoren → Neu → Wiederkehrende Aufgabe** an.
+
+![Projektseite mit Chat und Austausch links sowie Anweisungen, Rezepten, Wissen, Wolke und Mitgliedern rechts](/img/guides/projekte/projekt-arbeitsflaeche.webp)
+
 ## Dateien und Notebooks hinzufügen
 
-Rechts stehen die Abschnitte **Notebooks** und **Dateien**. Unter **Dateien** findest du alles außer Notebooks, zum Beispiel hochgeladene Dateien, Texte und Docs. Geteilte Rezepte haben ihren eigenen Abschnitt **Rezepte**. Wie der Chat darauf zugreift, zeigt der Artikel [Im Projekt chatten](../../features/wissen-projekte/projekte.mdx#im-projekt-chatten).
+Rechts stehen die Abschnitte **Notebooks** und **Dateien**. Unter **Dateien** findest du alles außer Notebooks, zum Beispiel hochgeladene Dateien, Texte und Docs. Geteilte Rezepte haben ihren eigenen Abschnitt **Rezepte**. Wie der Chat darauf zugreift, zeigt der Artikel [Im Projekt chatten](./im-projekt-chatten.mdx).
 
 1. Klicke oben rechts auf **„Hinzufügen“** oder im Abschnitt **Notebooks** auf **„+“**.
 2. Wähle **„Vorhandenes hinzufügen …“**, um etwas aus deinen eigenen Inhalten zu übernehmen, zum Beispiel ein **Notebook**. Mit **„Neues Doc“**, **„Neues Sheet“**, **„Neue Präsentation“** oder **„Neues Board“** legst du direkt im Projekt etwas Neues an. **„Datei hochladen“**, **„Text“** und **„Link“** (nur für Admins) bringen weiteres Material ein.
 3. Wähle im Auswahlfenster das Notebook aus, das du freigeben möchtest.
 
 Mitglieder des Projekts können das Notebook danach öffnen und lesen; durch das Hinzufügen erhalten sie keine Schreibrechte.
-
-Die [Projektübersicht im Feature-Artikel](../../features/wissen-projekte/projekte.mdx#was-in-einem-projekt-liegt) zeigt, wo der Knopf **Hinzufügen** und die Abschnitte **Notebooks** und **Dateien** liegen.
 
 Unter der Überschrift **Dateien** steht, wie viel davon Chats tatsächlich durchsuchen können, zum Beispiel „3 von 4 durchsuchbar“. Bei Dateien, die noch eingelesen werden oder sich nicht auslesen ließen, ist die Zahl niedriger. Nach sechs Einträgen zeigt **„Alle anzeigen“** den Rest, und die Lupe neben der Überschrift öffnet die Suche.
 
@@ -87,9 +105,13 @@ Die anderen Mitglieder bekommen eine Benachrichtigung, wenn jemand einen Beitrag
 
 Wie viele Benachrichtigungen du bekommst und welche auch per E-Mail kommen, stellst du in den Einstellungen unter **Benachrichtigungen** ein. **„Benachrichtigungen stummschalten“** im Menü **„Projektoptionen“** stoppt die E-Mails dieses Projekts; in der Glocke erscheinen sie weiterhin.
 
+## Im Projekt chatten
+
+Starte ein Gespräch auf der Projektseite. Der Chat greift auf Anweisungen und durchsuchbares Projektwissen zu. Wie du Sichtbarkeit und Quellen einstellst, zeigt [Im Projekt chatten](./im-projekt-chatten.mdx).
+
 ## Projekt archivieren oder verlassen
 
-Im Menü **„Projektoptionen“** findest du **„Archivieren“** (und später **„Wiederherstellen“**) sowie **„Projekt verlassen“**. Archivierte Projekte stehen auf der Seite Projekte unter **Archiviert**.
+Im Menü **„Projektoptionen“** findest du **„Archivieren“** (und später **„Wiederherstellen“**) sowie **„Projekt verlassen“**. Archivierte Projekte stehen auf der Seite Projekte unter **Archiviert**. Du kannst ihre Inhalte lesen. Wiederkehrende Aufgaben des Projekts pausieren bis zur Wiederherstellung. Projekt-Admins können ein Projekt auch unter **Öffentliche Projekte** auffindbar machen, damit Interessierte eine Beitrittsanfrage stellen können.
 
 ## Wenn etwas nicht klappt
 
@@ -100,5 +122,4 @@ Im Menü **„Projektoptionen“** findest du **„Archivieren“** (und später
 
 ## Weiterlesen
 
-- [Projekte](../../features/wissen-projekte/projekte.mdx)
 - [Wie erstelle ich ein eigenes Notebook?](./eigenes-notebook-erstellen.md) — Quellen sammeln und ein Notebook aufbauen
