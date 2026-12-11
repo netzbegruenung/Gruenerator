@@ -29,14 +29,6 @@ export type WorkplaceTool = ToolDef | LinkToolDef;
 
 export const isLinkTool = (tool: WorkplaceTool): tool is LinkToolDef => 'href' in tool;
 
-const GRUENERATOREN: ToolDef = {
-  id: 'agents',
-  title: 'Grüneratoren',
-  description: 'Agents, Rezepte & Aufgaben',
-  icon: toolIconKey('agents'),
-  route: '/(focused)/agents',
-};
-
 /** Agents, Rezepte, Vorlagen, Sticker und Hintergründe zum Holen (web: `tool-marktplatz`). */
 const MARKTPLATZ: ToolDef = {
   id: 'marktplatz',
@@ -141,17 +133,18 @@ export const STUDIO_TOOL_GLYPHS: Record<string, IoniconsIconName> = {
 };
 
 /**
- * The tools on top of Arbeiten, two rows of four: Grüneratoren, Wissen,
- * Projekte (web's order) and the Marktplatz, then Studio, Übersetzer, Scanner
- * and „Weitere" — favourites first, the dock sorts. „Weitere" holds the rest,
+ * The tools on top of Arbeiten: Wissen, Projekte and the Marktplatz, then
+ * Studio, Übersetzer, Scanner and „Weitere" — favourites first, the dock sorts.
+ * There is no Grüneratoren tile: Projekte is the one place to work in; the
+ * `/(focused)/agents` screen stays for the links that open it (all recipes in
+ * the composer, all tasks of a project). „Weitere" holds the rest,
  * the Doku and the newsletter as links, like web's Weitere menu. Scanner has no
  * web tile; it is the one mobile-only tool.
  *
  * Ids are F1 frozen: the favourites store persists them, so they keep their
- * spelling even where the title changed (`agents` is titled "Grüneratoren" now).
+ * spelling even where the title changed.
  */
 export const WORKPLACE_TILES: WorkplaceTool[] = [
-  GRUENERATOREN,
   {
     id: 'wissen',
     title: 'Wissen',
