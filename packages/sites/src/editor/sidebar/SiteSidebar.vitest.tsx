@@ -26,7 +26,7 @@ vi.mock('../canvas/SelectionForm', () => ({
 
 import { removeSiteBlock } from '@gruenerator/contracts/site-ydoc';
 
-import { BASE_DRAFT } from '../../draft/testDoc';
+import { BASE_DRAFT, blocksOf } from '../../draft/testDoc';
 import { useEditorStore } from '../../stores/editorStore';
 import { renderWithDraft } from '../../test/renderWithDraft';
 
@@ -62,7 +62,7 @@ function renderSidebar() {
   );
 }
 
-const about = BASE_DRAFT.blocks.find((b) => b.type === 'about');
+const about = blocksOf(BASE_DRAFT).find((b) => b.type === 'about');
 
 beforeEach(() => {
   reset();

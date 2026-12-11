@@ -1,6 +1,7 @@
 import {
-  siteBlockBackgroundSchema,
   type SiteBlockBackground,
+  siteBlockBackgroundSchema,
+  siteBlocksOf,
   type SupportedLocale,
 } from '@gruenerator/contracts';
 import { backgroundSwatch, blockOnPhoto } from '@gruenerator/sites-design';
@@ -22,7 +23,9 @@ const BACKGROUND_LABELS: Record<SupportedLocale, Record<SiteBlockBackground, str
  * because a choice would change nothing on the page.
  */
 export function BlockBackgroundField({ blockId }: { blockId: string }) {
-  const block = useDraft((d) => d.blocks.find((entry) => entry.id === blockId) ?? null);
+  const block = useDraft(
+    (d) => siteBlocksOf(d.pages).find((entry) => entry.id === blockId) ?? null
+  );
   const hasPortrait = useDraft((d) => d.profile_image !== '');
   const { setBlockField } = useDraftActions();
   const { user } = useAuth();

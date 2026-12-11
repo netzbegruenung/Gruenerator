@@ -1,4 +1,5 @@
 import {
+  isPhotoHeroLayout,
   type SiteBlock,
   type SiteBlockBackground,
   type SiteBlockType,
@@ -93,7 +94,7 @@ export function backgroundGround(
  * hero with a portrait. A chosen background has no effect then, so the editor leaves it out.
  */
 export function blockOnPhoto(block: SiteBlock, hasPortrait: boolean): boolean {
-  if (block.type === 'hero') return block.layout === 'vollbild' && hasPortrait;
+  if (block.type === 'hero') return isPhotoHeroLayout(block.layout) && hasPortrait;
   if (block.type === 'contact') return block.backgroundImageUrl !== '';
   if (block.type === 'heroImage') return block.imageUrl !== '';
   return false;
@@ -112,7 +113,7 @@ function ownGround(
 ): SiteGround {
   if (blockOnPhoto(block, hasPortrait)) return 'photo';
   if (block.background) return backgroundGround(block.background, locale);
-  if (block.type === 'hero' && block.layout === 'vollbild') return 'deep';
+  if (block.type === 'hero' && isPhotoHeroLayout(block.layout)) return 'deep';
   if (block.type === 'heroImage') return 'deep';
   return sectionGround(variant, block.type, locale);
 }
@@ -149,7 +150,8 @@ export function blockGrounds(
   blocks: readonly SiteBlock[],
   variant: SiteVariant,
   locale: SupportedLocale,
-  hasPortrait: boolean
+  hasPortrait: boolean,
+  top: SiteGround | null = null
 ): Map<string, SiteGround> {
   const grounds = new Map<string, SiteGround>();
   const shown = blocks.filter((block) => !block.hidden);
@@ -157,7 +159,7 @@ export function blockGrounds(
     block?.background && !blockOnPhoto(block, hasPortrait)
       ? backgroundGround(block.background, locale)
       : null;
-  let above: SiteGround | null = null;
+  let above: SiteGround | null = top;
   let aboveType: SiteBlock['type'] | null = null;
   let shownIndex = 0;
   for (const block of blocks) {

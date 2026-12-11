@@ -40,7 +40,7 @@ export function MilestonesSection({
             {editableText(ctx, titleField, copy.milestonesDefault, title)}
           </SectionHeading>
         </div>
-        {block.items.length === 0 ? (
+        {items.length === 0 ? (
           <Placeholder field={listField} text={copy.emptyMilestones} mode={ctx.mode} />
         ) : (
           <ol

@@ -48,3 +48,39 @@ describe('Text auf Fotos, ungünstigster Fall (weißes Foto)', () => {
     expect(contrast(WHITE, overWhite(hexRgb(hex), percent / 100))).toBeGreaterThanOrEqual(4.5);
   });
 });
+
+describe('Hero mit Spruch, ungünstigster Fall (weißes Foto)', () => {
+  const tokens = read('../styles/tokens.css');
+  const alpha = (name: string) => {
+    const match = new RegExp(`--${name}:\\s*([\\d.]+);`).exec(tokens);
+    expect(match, name).not.toBeNull();
+    return Number(match![1]);
+  };
+  const palette = (name: string) =>
+    [...tokens.matchAll(new RegExp(`--site-palette-${name}:\\s*#([0-9a-f]{6});`, 'gi'))].map((m) =>
+      hexRgb(m[1]!)
+    );
+
+  it('the scrim behind the claim keeps the large claim and its highlight at 3:1', () => {
+    const ground = overWhite([0, 0, 0], alpha('site-hero-scrim-edge'));
+    expect(contrast(WHITE, ground)).toBeGreaterThanOrEqual(3);
+    const highlights = palette('highlight');
+    expect(highlights).toHaveLength(2);
+    for (const colour of highlights) expect(contrast(colour, ground)).toBeGreaterThanOrEqual(3);
+  });
+
+  it('the band under the header keeps its small text at 4.5:1', () => {
+    const ground = overWhite([0, 0, 0], alpha('site-hero-header-scrim'));
+    expect(contrast(WHITE, ground)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('the card keeps white text at 4.5:1 and the highlight at 3:1 in both countries', () => {
+    const deep = palette('deep');
+    const highlights = palette('highlight');
+    expect(deep).toHaveLength(2);
+    deep.forEach((card, i) => {
+      expect(contrast(WHITE, card)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(highlights[i]!, card)).toBeGreaterThanOrEqual(3);
+    });
+  });
+});

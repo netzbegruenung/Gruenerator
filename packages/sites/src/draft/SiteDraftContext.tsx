@@ -1,20 +1,31 @@
-import { type SiteBlockOf, type SiteBlockType, type SiteDraft } from '@gruenerator/contracts';
+import {
+  siteBlocksOf,
+  type SiteBlockOf,
+  type SiteBlockType,
+  type SiteDraft,
+  type SitePageTemplateId,
+} from '@gruenerator/contracts';
 import {
   addSiteBlock,
   addSiteItem,
+  addSitePage,
   duplicateSiteBlock,
   moveSiteBlock,
   moveSiteItem,
+  moveSitePage,
   removeSiteBlock,
   removeSiteItem,
+  removeSitePage,
   setSiteBlockField,
   setSiteBlockHidden,
   setSiteField,
   updateSiteItem,
+  updateSitePage,
   type SiteBlockPatch,
   type SiteFieldKey,
   type SiteFieldValues,
   type SiteItemPatch,
+  type SitePagePatch,
 } from '@gruenerator/contracts/site-ydoc';
 import {
   createContext,
@@ -40,7 +51,7 @@ import type * as Y from 'yjs';
  */
 export interface SiteDraftActions {
   setField: <K extends SiteFieldKey>(key: K, value: SiteFieldValues[K]) => void;
-  addBlock(type: SiteBlockType, index: number): string | null;
+  addBlock(pageId: string, type: SiteBlockType, index: number): string | null;
   removeBlock(id: string): boolean;
   moveBlock(id: string, toIndex: number): boolean;
   duplicateBlock(id: string): string | null;
@@ -50,6 +61,14 @@ export interface SiteDraftActions {
   updateItem(blockId: string, itemId: string, patch: SiteItemPatch): boolean;
   removeItem(blockId: string, itemId: string): boolean;
   moveItem(blockId: string, itemId: string, toIndex: number): boolean;
+  /** A further page after position `index` of the site (default: the end); null at the limit. */
+  addPage(
+    template: SitePageTemplateId,
+    options?: { title?: string; index?: number }
+  ): string | null;
+  updatePage(pageId: string, patch: SitePagePatch): boolean;
+  movePage(pageId: string, toIndex: number): boolean;
+  removePage(pageId: string): boolean;
 }
 
 interface SiteDraftContextValue {
@@ -64,7 +83,7 @@ const SiteDraftContext = createContext<SiteDraftContextValue | null>(null);
 function bindActions(ydoc: Y.Doc): SiteDraftActions {
   return {
     setField: (key, value) => setSiteField(ydoc, key, value),
-    addBlock: (type, index) => addSiteBlock(ydoc, type, index),
+    addBlock: (pageId, type, index) => addSiteBlock(ydoc, pageId, type, index),
     removeBlock: (id) => removeSiteBlock(ydoc, id),
     moveBlock: (id, toIndex) => moveSiteBlock(ydoc, id, toIndex),
     duplicateBlock: (id) => duplicateSiteBlock(ydoc, id),
@@ -74,6 +93,10 @@ function bindActions(ydoc: Y.Doc): SiteDraftActions {
     updateItem: (blockId, itemId, patch) => updateSiteItem(ydoc, blockId, itemId, patch),
     removeItem: (blockId, itemId) => removeSiteItem(ydoc, blockId, itemId),
     moveItem: (blockId, itemId, toIndex) => moveSiteItem(ydoc, blockId, itemId, toIndex),
+    addPage: (template, options) => addSitePage(ydoc, template, options),
+    updatePage: (pageId, patch) => updateSitePage(ydoc, pageId, patch),
+    movePage: (pageId, toIndex) => moveSitePage(ydoc, pageId, toIndex),
+    removePage: (pageId) => removeSitePage(ydoc, pageId),
   };
 }
 
@@ -122,7 +145,7 @@ export function useDraft<T>(selector: (draft: SiteDraft) => T): T {
 /** The block with `id` if it is of `type`, else null (removed meanwhile, or another type). */
 export function useDraftBlock<T extends SiteBlockType>(id: string, type: T): SiteBlockOf<T> | null {
   return useDraft((draft) => {
-    const block = draft.blocks.find((entry) => entry.id === id);
+    const block = siteBlocksOf(draft.pages).find((entry) => entry.id === id);
     return block?.type === type ? (block as SiteBlockOf<T>) : null;
   });
 }

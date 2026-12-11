@@ -38,15 +38,15 @@ export function persistenceKey(room: string): string {
 // cross-package deps beyond @gruenerator/shared.
 const SITE_META = 'siteMeta';
 const SITE_FIELDS = 'siteFields';
-const SITE_BLOCK_ORDER = 'siteBlockOrder';
+const SITE_PAGE_ORDER = 'sitePageOrder';
 
 /**
- * Whether the doc holds a seed of the block layout (contracts `isSiteDocSeeded`): only such a
- * seed writes the block order, and the hero keeps it from ever being empty again. The meta is
+ * Whether the doc holds a seed of the page layout (contracts `isSiteDocSeeded`): only such a
+ * seed writes the page order, and the home page keeps it from ever being empty again. The meta is
  * no mark: an old editor tab writes its own meta back, and Yjs may keep the old version.
  */
 function hasCurrentSeed(doc: Y.Doc): boolean {
-  return doc.getArray(SITE_BLOCK_ORDER).length > 0;
+  return doc.getArray(SITE_PAGE_ORDER).length > 0;
 }
 
 /**

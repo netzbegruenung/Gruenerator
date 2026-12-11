@@ -71,7 +71,7 @@ describe('transformAiResponse', () => {
       },
       () => `id-${(n += 1)}`
     );
-    expect(t.sections.blocks.map((block) => block.type)).toEqual([
+    expect(t.sections.pages[0]!.blocks.map((block) => block.type)).toEqual([
       'hero',
       'about',
       'heroImage',
@@ -80,22 +80,74 @@ describe('transformAiResponse', () => {
       'socialFeed',
       'contact',
     ]);
-    expect(t.sections.blocks[1]).toMatchObject({ type: 'about', title: 'Wer ich bin' });
-    expect(t.sections.blocks[2]).toMatchObject({
+    expect(t.sections.pages[0]!.blocks[1]).toMatchObject({ type: 'about', title: 'Wer ich bin' });
+    expect(t.sections.pages[0]!.blocks[2]).toMatchObject({
       title: 'Gemeinsam',
       subtitle: 'Sub',
       imageUrl: '/api/share/x/preview',
     });
-    expect(t.sections.blocks[3]).toMatchObject({ items: [{ title: 'Klima', imageUrl: '' }] });
-    expect(t.sections.blocks[4]).toMatchObject({
+    expect(t.sections.pages[0]!.blocks[3]).toMatchObject({
+      items: [{ title: 'Klima', imageUrl: '' }],
+    });
+    expect(t.sections.pages[0]!.blocks[4]).toMatchObject({
       items: [{ text: 'Spenden', link: 'https://example.org', imageUrl: '' }],
     });
-    expect(t.sections.blocks[5]).toMatchObject({ type: 'socialFeed', hidden: true });
-    expect(t.sections.blocks[6]).toMatchObject({ title: 'Schreib mir', backgroundImageUrl: '' });
-    const ids = t.sections.blocks.flatMap((block) => [
+    expect(t.sections.pages[0]!.blocks[5]).toMatchObject({ type: 'socialFeed', hidden: true });
+    expect(t.sections.pages[0]!.blocks[6]).toMatchObject({
+      title: 'Schreib mir',
+      backgroundImageUrl: '',
+    });
+    const ids = t.sections.pages[0]!.blocks.flatMap((block) => [
       block.id,
       ...('items' in block ? block.items.map((item) => item.id) : []),
     ]);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  describe('hero claim', () => {
+    const base: WebsiteContent = {
+      hero: { heading: 'Anna', text: 'Hallo, ich bin Anna' },
+      about: { title: '', content: 'Hallo' },
+      hero_image: { title: 'T', subtitle: 'S' },
+      themes: [{ title: 'Klima', content: 'Solar' }],
+      actions: [{ text: 'Spenden', link: '#kontakt' }],
+      contact: { title: 'Schreib mir', email: '' },
+    };
+    const heroOf = (hero: WebsiteContent['hero']) =>
+      transformAiResponse({ ...base, hero }).sections.pages[0]!.blocks[0];
+
+    it('highlights the first place the chosen word occurs', () => {
+      expect(
+        heroOf({
+          ...base.hero,
+          claim: 'Für ein Berlin, das zusammenhält',
+          claimHighlight: 'zusammenhält',
+        })
+      ).toEqual({
+        id: expect.any(String),
+        type: 'hero',
+        claim: {
+          type: 'doc',
+          content: [
+            {
+              type: 'paragraph',
+              content: [
+                { type: 'text', text: 'Für ein Berlin, das ' },
+                { type: 'text', text: 'zusammenhält', marks: [{ type: 'highlight' }] },
+              ],
+            },
+          ],
+        },
+      });
+    });
+
+    it('keeps the claim plain when the word is not in it, and leaves an empty claim out', () => {
+      const plain = heroOf({ ...base.hero, claim: 'Mehr Bus', claimHighlight: 'Bahn' });
+      expect(plain).toMatchObject({
+        claim: { content: [{ content: [{ type: 'text', text: 'Mehr Bus' }] }] },
+      });
+      expect(heroOf({ ...base.hero, claim: '  ' })).not.toHaveProperty('claim');
+      expect(heroOf(base.hero)).not.toHaveProperty('claim');
+    });
   });
 });

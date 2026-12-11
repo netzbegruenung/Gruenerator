@@ -5,7 +5,12 @@ import { describe, expect, it } from 'vitest';
 import { blockGrounds } from '../model/grounds.js';
 import { sitePaths } from '../model/paths.js';
 import { type SiteRenderMode } from '../model/visibility.js';
-import { emptyTextBlocks, textBlocksSnapshot, withBlocks } from '../testing/fixtures.js';
+import {
+  emptyTextBlocks,
+  homeBlocks,
+  textBlocksSnapshot,
+  withBlocks,
+} from '../testing/fixtures.js';
 
 import { type SiteEditSlots } from './layout.js';
 import { SiteBody } from './SiteBody.js';
@@ -88,7 +93,7 @@ describe.each(TYPES)('%s block', (type, anchor, fields) => {
 describe('quote block', () => {
   it('sits on the deep ground in Austria in every variant, on paper in Germany', () => {
     for (const variant of ['dunkel', 'hell', 'leuchtend'] as const) {
-      const blocks = textBlocksSnapshot().sections.blocks;
+      const blocks = homeBlocks(textBlocksSnapshot());
       expect(blockGrounds(blocks, variant, 'de-AT', false).get('qu')).toBe('deep');
       expect(['paper', 'surface']).toContain(
         blockGrounds(blocks, variant, 'de-DE', false).get('qu')
@@ -107,7 +112,7 @@ describe('callout block', () => {
   const withLink = (buttonUrl: string) =>
     withBlocks(
       textBlocksSnapshot(),
-      textBlocksSnapshot().sections.blocks.map((b) =>
+      homeBlocks(textBlocksSnapshot()).map((b) =>
         b.type === 'callout' ? ({ ...b, buttonUrl } as SiteBlock) : b
       )
     );
@@ -215,6 +220,32 @@ describe('half-filled blocks on the public page', () => {
     expect(section(page(block), 'faq')).toBe('');
   });
 
+  it('shows the placeholder, not an empty list, in the preview when every card is empty', () => {
+    const blocks: SiteBlock[] = [
+      {
+        id: 'f',
+        type: 'faq',
+        title: 'Fragen',
+        items: [{ id: 'q1', title: ' ', content: EMPTY_DOC }],
+      },
+      { id: 'h', type: 'highlights', title: 'Punkte', items: [{ id: 'h1', title: '', text: '' }] },
+      { id: 'm', type: 'milestones', title: 'Erfolge', items: [{ id: 'm1', title: '', text: '' }] },
+    ];
+    const out = html(
+      withBlocks(textBlocksSnapshot(), [{ id: 'hero', type: 'hero' }, ...blocks]),
+      'preview'
+    );
+    for (const [type, empty] of [
+      ['faq', 'Noch keine Fragen'],
+      ['highlights', 'Noch keine Kernpunkte'],
+      ['milestones', 'Noch keine Erfolge'],
+    ] as const) {
+      const part = section(out, type);
+      expect(part).toContain(empty);
+      expect(part).not.toMatch(/<[uo]l/);
+    }
+  });
+
   it('hides a callout that has nothing left but a button without a usable link', () => {
     const block = {
       id: 'b',
@@ -239,8 +270,8 @@ describe('text block while editing', () => {
       richText: (field) => <span data-slot={field} />,
     };
     const page = textBlocksSnapshot();
-    const text = page.sections.blocks.find((block) => block.type === 'text');
-    html({ ...page, sections: { ...page.sections, blocks: text ? [text] : [] } }, 'preview', edit);
+    const text = homeBlocks(page).find((block) => block.type === 'text');
+    html(withBlocks(page, text ? [text] : []), 'preview', edit);
     expect(placeholders).toEqual(['Überschrift (optional)', 'Einleitung (optional)']);
   });
 });

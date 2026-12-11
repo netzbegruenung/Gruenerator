@@ -3,9 +3,22 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../preview/SitePreviewFrame', () => ({
-  SitePreviewFrame: ({ snapshot, title }: { snapshot: { site_title: string }; title: string }) => (
-    <div data-testid="frame" data-title={title}>
+  SitePreviewFrame: ({
+    snapshot,
+    title,
+    pageId,
+    onPageLink,
+  }: {
+    snapshot: { site_title: string };
+    title: string;
+    pageId?: string | null;
+    onPageLink?: (pageId: string) => void;
+  }) => (
+    <div data-testid="frame" data-title={title} data-page={pageId ?? ''}>
       {snapshot.site_title}
+      <button type="button" onClick={() => onPageLink?.('pg2')}>
+        Link zur Unterseite
+      </button>
     </div>
   ),
 }));
@@ -20,6 +33,7 @@ vi.mock('../preview/usePreviewInteractions', () => ({
 
 import { BASE_DRAFT } from '../draft/testDoc';
 import { type SiteData } from '../hooks/useSite';
+import { useEditorStore } from '../stores/editorStore';
 import { renderWithDraft } from '../test/renderWithDraft';
 
 import { PreviewPane } from './SiteEditor';
@@ -80,6 +94,25 @@ describe('PreviewPane', () => {
       />
     );
     expect(screen.getByTestId('frame')).toHaveTextContent('Mustermensch');
+  });
+
+  it('renders the current page and switches when the frame reports a page link', async () => {
+    useEditorStore.setState({ pageId: null });
+    const draft = {
+      pages: [
+        ...BASE_DRAFT.pages,
+        { id: 'pg2', slug: 'ueber-mich', title: 'Über mich', blocks: [] },
+      ],
+    };
+    const { user } = renderWithDraft(
+      <PreviewPane site={published()} view="draft" onViewChange={() => {}} device="desktop" />,
+      draft
+    );
+    expect(screen.getByTestId('frame')).toHaveAttribute('data-page', BASE_DRAFT.pages[0]!.id);
+    await user.click(screen.getByRole('button', { name: 'Link zur Unterseite' }));
+    expect(useEditorStore.getState().pageId).toBe('pg2');
+    expect(screen.getByTestId('frame')).toHaveAttribute('data-page', 'pg2');
+    useEditorStore.setState({ pageId: null });
   });
 
   it('narrows the canvas to the chosen device', () => {

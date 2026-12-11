@@ -7,6 +7,7 @@ import { type SiteLinks, sitePaths } from '../model/paths.js';
 import { type SiteRenderMode } from '../model/visibility.js';
 import {
   fullSnapshot,
+  homeBlocks,
   maxSnapshot,
   minimalSnapshot,
   textBlocksSnapshot,
@@ -53,6 +54,17 @@ describe('SiteBody', () => {
       expect(header(html(s))).toBe('paper');
       expect(header(html({ ...s, sections: { ...s.sections, header: 'farbig' } }))).toBe('paper');
     }
+  });
+
+  it('lays the header over the photo of a full-bleed or card hero only', () => {
+    const header = (markup: string) => /<header[^>]*>/.exec(markup)?.[0] ?? '';
+    for (const layout of ['vollbild', 'karte'] as const) {
+      const s = withBlock(fullSnapshot(), 'hero', { layout });
+      expect(header(html(s))).toContain('data-over-photo=""');
+      expect(header(html(s))).toContain('data-ground="photo"');
+      expect(header(html({ ...s, profile_image: '' }))).toBe('<header data-ground="paper">');
+    }
+    expect(header(html(fullSnapshot()))).toBe('<header data-ground="paper">');
   });
 
   it('hands every text field to the edit slots and keeps empty ones visible while editing', () => {
@@ -136,7 +148,7 @@ describe('SiteBody', () => {
     const out = html(
       withBlocks(
         fullSnapshot(),
-        fullSnapshot().sections.blocks.filter((b) => b.type !== 'themes' && b.type !== 'actions')
+        homeBlocks(fullSnapshot()).filter((b) => b.type !== 'themes' && b.type !== 'actions')
       )
     );
     expect(sections(out)).not.toContain('themes');
@@ -215,13 +227,13 @@ describe('SiteBody', () => {
 describe('block list', () => {
   const twoThemes = (): PublishedSiteSnapshot => {
     const s = fullSnapshot();
-    const themes = s.sections.blocks.find((b) => b.type === 'themes')!;
+    const themes = homeBlocks(s).find((b) => b.type === 'themes')!;
     const copy = {
       ...themes,
       id: 'themes2',
       items: themes.type === 'themes' ? themes.items.map((i) => ({ ...i, id: `${i.id}b` })) : [],
     } as SiteBlock;
-    const blocks = [...s.sections.blocks];
+    const blocks = [...homeBlocks(s)];
     blocks.splice(blocks.indexOf(themes) + 1, 0, copy);
     return withBlocks(s, blocks);
   };
@@ -276,7 +288,7 @@ describe('block list', () => {
 
   it('renders blocks in the order of the list', () => {
     const s = fullSnapshot();
-    const [hero, ...rest] = s.sections.blocks;
+    const [hero, ...rest] = homeBlocks(s);
     const out = html(withBlocks(s, [hero!, ...rest.reverse()]));
     expect(sections(out)).toEqual(['hero', ...STANDARD.slice(1).reverse()]);
   });
@@ -300,7 +312,7 @@ describe('bar under a heading', () => {
     for (const page of pages()) {
       const on = withBlocks(
         page,
-        page.sections.blocks.map((block) => ({ ...block, headingBar: true }))
+        homeBlocks(page).map((block) => ({ ...block, headingBar: true }))
       );
       for (const [type, hasBar] of bars(html(on))) {
         expect([type, hasBar]).toEqual([type, HEADED_BLOCK_TYPES.has(type as never)]);
@@ -318,8 +330,8 @@ describe('blocks joined on one ground', () => {
 
   it('draws two text blocks in a row as one band with a short gap', () => {
     const page = textBlocksSnapshot();
-    const text = page.sections.blocks.find((block) => block.type === 'text') as SiteBlock;
-    const blocks = page.sections.blocks.flatMap((block) =>
+    const text = homeBlocks(page).find((block) => block.type === 'text') as SiteBlock;
+    const blocks = homeBlocks(page).flatMap((block) =>
       block === text ? [text, { ...text, id: 'text-2' }] : [block]
     );
     const [first, second] = sections(html(withBlocks(page, blocks))).filter((tag) =>
