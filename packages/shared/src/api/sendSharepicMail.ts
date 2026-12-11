@@ -1,7 +1,6 @@
 /**
  * „Per Mail senden“ (#6490): asks the server to render a sharepic and mail it
- * to the person's own address. One call for the chat card and the studio, so
- * both say the same thing when it works and when it does not.
+ * to the person's own address. Used by the studio's „Teilen“ menu.
  *
  * The server writes the German error sentence; only the rate limit (answered
  * by the middleware in front of the route, in its own shape) and a dead
@@ -32,7 +31,7 @@ export async function sendSharepicMail(body: SharepicMailBody): Promise<SendShar
   }
 }
 
-/** „An anna@example.org gesendet“ — the toast both callers show. */
+/** „An anna@example.org gesendet“. */
 export function sharepicMailSentMessage(result: { sentTo: string; images: number }): string {
   return result.images === 1
     ? `An ${result.sentTo} gesendet`

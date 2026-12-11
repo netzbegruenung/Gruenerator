@@ -10,7 +10,6 @@ import {
   ExternalLink,
   ImageIcon,
   Loader2,
-  Mail,
   Pencil,
   Play,
   Proportions,
@@ -292,24 +291,9 @@ function PanelInner({
     download,
     openInStudio,
     canvasId,
-    canMail,
-    isMailing,
-    sendByMail,
   } = useSharepicArtifact(variant);
   const marking = useRegionMarking(0);
-  const studioCanvasActions = useCanvasActions(canvasId, label, openInStudio);
-  const baseActions: ArtifactPanelAction[] = canMail
-    ? [
-        {
-          id: 'mail',
-          label: isMailing ? 'Wird gesendet …' : 'Per Mail an mich senden',
-          icon: Mail,
-          disabled: isMailing,
-          onSelect: () => void sendByMail(),
-        },
-        ...studioCanvasActions,
-      ]
-    : studioCanvasActions;
+  const baseActions = useCanvasActions(canvasId, label, openInStudio);
   const [quickEdit, setQuickEdit] = useState<QuickEditMode | null>(null);
   const liveEntry = useSharepicLiveStore((s) => s.entries[active.variantId]);
   const liveState = liveEntry?.state;

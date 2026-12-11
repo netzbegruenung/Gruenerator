@@ -1,4 +1,4 @@
-import { Download, Loader2, Mail } from 'lucide-react';
+import { Download } from 'lucide-react';
 
 import { useSharepicArtifact } from '../../hooks/useSharepicArtifact';
 import { cn } from '../../lib/utils';
@@ -28,8 +28,8 @@ const OVERLAY_BUTTON =
   'absolute bottom-3 z-10 flex min-h-10 items-center rounded-full bg-[rgba(30,36,32,0.72)] text-white backdrop-blur-sm hover:bg-[rgba(30,36,32,0.88)] focus:outline-none focus-visible:ring-2 focus-visible:ring-white';
 
 /**
- * The sharepic as the chat shows it: the picture and nothing but „Bearbeiten",
- * a mail icon („Per Mail an mich senden") and a download icon on it. Everything else — versions, text, background,
+ * The sharepic as the chat shows it: the picture and nothing but „Bearbeiten"
+ * and a download icon on it. Everything else — versions, text, background,
  * the studio — lives in the side panel that „Bearbeiten" (or a click on the
  * picture) opens.
  */
@@ -43,9 +43,6 @@ export function SharepicVariantCard({ variant, bloomAnchor = null }: SharepicVar
     activate,
     download,
     headVersion,
-    canMail,
-    isMailing,
-    sendByMail,
   } = useSharepicArtifact(variant);
   const confirmedAlt = useConfirmedAltText(
     variant.id,
@@ -109,23 +106,6 @@ export function SharepicVariantCard({ variant, bloomAnchor = null }: SharepicVar
       >
         Bearbeiten
       </button>
-      {canMail && (
-        <button
-          type="button"
-          onClick={() => void sendByMail()}
-          disabled={isMailing}
-          aria-busy={isMailing}
-          className={cn(OVERLAY_BUTTON, OVERLAY_REVEAL, 'right-15 w-10 justify-center')}
-          aria-label={isMailing ? 'Sharepic wird gesendet' : 'Per Mail an mich senden'}
-          title="Per Mail an mich senden"
-        >
-          {isMailing ? (
-            <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden />
-          ) : (
-            <Mail className="h-[18px] w-[18px]" aria-hidden />
-          )}
-        </button>
-      )}
       <button
         type="button"
         onClick={() => void download()}

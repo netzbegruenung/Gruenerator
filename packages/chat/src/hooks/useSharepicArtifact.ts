@@ -1,14 +1,8 @@
-import {
-  getSharepicVariantLabel,
-  isMintableCanvasType,
-  parseSharepicChatProps,
-  type SharepicMailBody,
-} from '@gruenerator/contracts';
+import { getSharepicVariantLabel, isMintableCanvasType } from '@gruenerator/contracts';
 import { downloadDataUrl } from '@gruenerator/shared';
-import { sendSharepicMail, sharepicMailSentMessage } from '@gruenerator/shared/api';
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 
-import { notifyError, notifySuccess, notifyWarning } from '../lib/notify';
+import { notifyError, notifyWarning } from '../lib/notify';
 import { useChatConfigStore } from '../stores/chatConfigStore';
 import { useAgentStore } from '../stores/chatStore';
 import { useSharepicLiveStore } from '../stores/sharepicLiveStore';
@@ -310,33 +304,6 @@ export function useSharepicArtifact(variant: SharepicVariant) {
     );
   }, [variant, live?.state, initialProps, canvasId]);
 
-  /**
-   * „Per Mail senden“: the server renders and mails it to the person's own
-   * address. A minted canvas is rendered from the canvas, so edits made in the
-   * panel or the studio are in the mail; before that, the creator props are.
-   * `null` when neither exists (a legacy, non-creator sharepic): no button.
-   */
-  const mailBody = useMemo<SharepicMailBody | null>(() => {
-    if (canvasId) return { source: 'canvas', canvasId };
-    const props = parseSharepicChatProps(initialProps);
-    return props ? { source: 'creator', props, label: sharepicLabel(variant) } : null;
-  }, [canvasId, initialProps, variant]);
-  const [isMailing, setIsMailing] = useState(false);
-  const sendByMail = useCallback(async () => {
-    if (!mailBody || isMailing) return;
-    setIsMailing(true);
-    try {
-      const result = await sendSharepicMail(mailBody);
-      if (!result.ok) {
-        notifyError('Sharepic nicht gesendet', result.error);
-        return;
-      }
-      notifySuccess(sharepicMailSentMessage(result));
-    } finally {
-      setIsMailing(false);
-    }
-  }, [mailBody, isMailing]);
-
   const showStepper = canvasId != null && headVersion != null && headVersion > 1;
 
   return {
@@ -356,8 +323,5 @@ export function useSharepicArtifact(variant: SharepicVariant) {
     toggleActive,
     download,
     openInStudio,
-    canMail: mailBody != null,
-    isMailing,
-    sendByMail,
   };
 }

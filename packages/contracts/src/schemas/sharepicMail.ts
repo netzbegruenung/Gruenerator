@@ -7,18 +7,8 @@
  */
 import { z } from 'zod';
 
-import { sharepicChatPropsSchema } from './sharepicCreator.js';
-
-export const sharepicMailBodySchema = z.discriminatedUnion('source', [
-  /** A stored canvas (studio, or a chat sharepic that has been minted). Includes edits. */
-  z.object({ source: z.literal('canvas'), canvasId: z.string().uuid() }),
-  /** A chat sharepic that has no canvas yet: rendered from its creator props. */
-  z.object({
-    source: z.literal('creator'),
-    props: sharepicChatPropsSchema,
-    label: z.string().max(120).nullish(),
-  }),
-]);
+/** A stored canvas the person can read; every page goes into the mail. */
+export const sharepicMailBodySchema = z.object({ canvasId: z.string().uuid() });
 
 export const sharepicMailResponseSchema = z.object({
   success: z.literal(true),

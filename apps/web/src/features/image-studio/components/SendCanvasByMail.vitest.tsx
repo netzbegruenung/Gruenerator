@@ -30,7 +30,7 @@ describe('SendCanvasByMail', () => {
     await user.click(screen.getByRole('button', { name: 'An mich senden' }));
 
     expect(await screen.findByText('3 Bilder an anna@example.org gesendet')).toBeInTheDocument();
-    expect(received).toEqual({ source: 'canvas', canvasId: CANVAS_ID });
+    expect(received).toEqual({ canvasId: CANVAS_ID });
   });
 
   it('shows the server sentence on failure and its own on the rate limit', async () => {
