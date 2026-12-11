@@ -8,7 +8,7 @@ import { spawn, type ChildProcess } from 'child_process';
 import fs from 'fs/promises';
 import path from 'path';
 
-import { and, eq, isNull, sql, asc, type InferSelectModel } from 'drizzle-orm';
+import { and, eq, isNull, ne, sql, asc, type InferSelectModel } from 'drizzle-orm';
 
 import { UPLOADS_ROOT, uploadsPath } from '../../config/uploadsRoot.js';
 import {
@@ -517,7 +517,8 @@ export class SubtitlerProjectService {
       .limit(1);
     if (!source) return null;
 
-    await this.enforceProjectLimit(userId);
+    // The source counts toward the cap but is never the one evicted for its own copy.
+    await this.enforceProjectLimit(userId, projectId);
 
     const newId = crypto.randomUUID();
     const sourceDir = path.resolve(PROJECT_STORAGE_BASE, userId, projectId);
@@ -808,7 +809,8 @@ export class SubtitlerProjectService {
     return true;
   }
 
-  async enforceProjectLimit(userId: string): Promise<void> {
+  /** `keepProjectId` still counts toward the cap but is never trashed to make room. */
+  async enforceProjectLimit(userId: string, keepProjectId: string | null = null): Promise<void> {
     await this.ensureInitialized();
 
     try {
@@ -822,7 +824,13 @@ export class SubtitlerProjectService {
         const toDelete = count - MAX_PROJECTS_PER_USER + 1;
         const oldestProjects = await this.db!.select({ id: subtitlerProjects.id })
           .from(subtitlerProjects)
-          .where(and(eq(subtitlerProjects.user_id, userId), isNull(subtitlerProjects.deleted_at)))
+          .where(
+            and(
+              eq(subtitlerProjects.user_id, userId),
+              isNull(subtitlerProjects.deleted_at),
+              keepProjectId ? ne(subtitlerProjects.id, keepProjectId) : undefined
+            )
+          )
           .orderBy(asc(subtitlerProjects.last_edited_at))
           .limit(toDelete);
 
