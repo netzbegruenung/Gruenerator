@@ -1,9 +1,11 @@
 /** @jsxRuntime automatic @jsxImportSource react */
-import { stripGreeting } from '@gruenerator/contracts';
+import { claimRuns, claimText, isPhotoHeroLayout, stripGreeting } from '@gruenerator/contracts';
 
+import { SECTION_ANCHORS } from '../../model/visibility.js';
 import {
   CONTAINER,
   editableText,
+  PILL_LINK,
   type Placement,
   Section,
   type SectionContext,
@@ -62,10 +64,95 @@ function HeroText({ ctx, place }: HeroProps) {
 }
 
 export function HeroSection(props: HeroProps) {
-  return props.place.block.layout === 'vollbild' ? (
-    <FullBleedHero {...props} />
-  ) : (
-    <PortraitHero {...props} />
+  const { block } = props.place;
+  if (!isPhotoHeroLayout(block.layout)) return <PortraitHero {...props} />;
+  const claimed = props.ctx.snapshot.profile_image !== '' && claimText(block.claim) !== '';
+  return claimed ? <ClaimHero {...props} /> : <FullBleedHero {...props} />;
+}
+
+/** The join block if the page shows one, else the contact, else nothing to point at. */
+function actionTarget(ctx: SectionContext): string | null {
+  for (const type of ['actions', 'contact'] as const) {
+    const href = `#${SECTION_ANCHORS[type]}`;
+    if (ctx.liveAnchors.includes(href)) return href;
+  }
+  return null;
+}
+
+/** The claim and one action: the hero text once a claim is set (the name moves to the header). */
+function ClaimText({ ctx, place }: HeroProps) {
+  const href = actionTarget(ctx);
+  return (
+    <div className="site:flex site:flex-col site:items-start site:gap-8">
+      <h1
+        id={`${place.anchor}-titel`}
+        data-field={`blocks.${place.block.id}.claim`}
+        className="site:text-display site:text-heading site:hyphens-manual site:wrap-anywhere"
+      >
+        {claimRuns(place.block.claim).map((run, i) =>
+          run.highlight ? (
+            <span key={i} data-highlight="" className="site:text-accent">
+              {run.text}
+            </span>
+          ) : (
+            run.text
+          )
+        )}
+      </h1>
+      {href !== null && (
+        <a
+          href={href}
+          className={`${PILL_LINK} site:bg-action site:px-6 site:font-[700] site:text-action-ink`}
+        >
+          {ctx.copy.claimAction}
+        </a>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A claim on the full photo. `vollbild`: the text stands on the photo, a soft black ellipse
+ * behind it is darkest under the words and fades out, so the rest of the photo stays bright.
+ * `karte`: the text stands on a deep green card at the bottom left, the photo stays untouched.
+ */
+function ClaimHero({ ctx, place }: HeroProps) {
+  const { snapshot } = ctx;
+  const focus = snapshot.sections.profileImageFocus;
+  const card = place.block.layout === 'karte';
+
+  return (
+    <Section
+      ctx={ctx}
+      place={place}
+      className="site:relative site:isolate site:bg-[var(--site-palette-deeper)] site:flex site:min-h-[min(88svh,56rem)] site:items-end site:overflow-hidden site:pt-hero site:pb-section"
+    >
+      <SiteImage
+        url={snapshot.profile_image}
+        slot="heroBackdrop"
+        field="profile_image"
+        focus={focus}
+        className={`site:absolute site:inset-0 site:-z-20 ${focus ? '' : 'site:[&_img]:object-[50%_20%]'}`}
+      />
+      <div className={`${CONTAINER} site:w-full`}>
+        {card ? (
+          <div
+            data-ground="deep"
+            className="site:max-w-[38rem] site:min-w-0 site:bg-[var(--site-color-ground)] site:px-8 site:py-10 site:md:px-13 site:md:py-12"
+          >
+            <ClaimText ctx={ctx} place={place} />
+          </div>
+        ) : (
+          <div className="site:relative site:max-w-[40rem] site:min-w-0">
+            <div
+              aria-hidden="true"
+              className="site:absolute site:top-1/2 site:left-1/2 site:-z-10 site:h-[280%] site:w-[220%] site:-translate-1/2 site:bg-[radial-gradient(closest-side,rgb(0_0_0/var(--site-hero-scrim-core)),rgb(0_0_0/var(--site-hero-scrim-edge))_62%,rgb(0_0_0/0.3)_80%,transparent)]"
+            />
+            <ClaimText ctx={ctx} place={place} />
+          </div>
+        )}
+      </div>
+    </Section>
   );
 }
 
