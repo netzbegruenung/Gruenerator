@@ -16,6 +16,7 @@
  *   DELETE /api/sites/:id
  *   GET    /api/sites/:id/members, PUT|DELETE /api/sites/:id/members/:userId
  *   GET    /api/sites/:id/groups, PUT|DELETE /api/sites/:id/groups/:groupId
+ *   GET|PUT|DELETE /api/sites/:id/domain, POST /api/sites/:id/domain/check
  *   POST   /api/sites/generate (SSE, see siteGenerationRoute.ts)
  *
  * Authentication: routes.ts applies requireAuth for /api/sites before this
@@ -24,6 +25,7 @@
  */
 import {
   checkSiteHandle,
+  SITE_DOMAIN_MESSAGES,
   SITES_PER_ACCOUNT_MAX,
   type SiteRole,
   sitesContract,
@@ -42,6 +44,12 @@ import {
   GroupShareForbiddenError,
   removeGroupShare,
 } from '../../services/groups/groupShareWriter.js';
+import {
+  checkSiteDomain,
+  getSiteDomain,
+  removeSiteDomain,
+  setSiteDomain,
+} from '../../services/sites/customDomains.js';
 import { requireSiteRole } from '../../services/sites/siteAccess.js';
 import { ensureSiteDraft, siteRoom } from '../../services/sites/siteDraftDoc.js';
 import { toSite } from '../../services/sites/siteMapper.js';
@@ -592,6 +600,73 @@ export const sitesContractRouter = s.router(sitesContract, {
     } catch (error) {
       log.error('Error removing site share:', error);
       return { status: 500 as const, body: { error: 'Fehler beim Aufheben der Freigabe' } };
+    }
+  },
+
+  getSiteDomain: async ({ req, params }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) return UNAUTHENTICATED;
+      const access = await requireSiteRole(params.id, userId, 'admin');
+      if (typeof access === 'string') return denied(access);
+      return { status: 200 as const, body: await getSiteDomain(params.id) };
+    } catch (error) {
+      log.error('Error loading site domain:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Laden der Domain' } };
+    }
+  },
+
+  setSiteDomain: async ({ req, params, body }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) return UNAUTHENTICATED;
+      const access = await requireSiteRole(params.id, userId, 'admin');
+      if (typeof access === 'string') return denied(access);
+      const result = await setSiteDomain(params.id, body.hostname);
+      if (result.ok) return { status: 200 as const, body: result.response };
+      const error = SITE_DOMAIN_MESSAGES[result.reason];
+      if (result.reason === 'disabled') return { status: 503 as const, body: { error } };
+      if (result.reason === 'taken') return { status: 409 as const, body: { error } };
+      return { status: 400 as const, body: { error } };
+    } catch (error) {
+      log.error('Error setting site domain:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Verbinden der Domain' } };
+    }
+  },
+
+  checkSiteDomain: async ({ req, params }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) return UNAUTHENTICATED;
+      const access = await requireSiteRole(params.id, userId, 'admin');
+      if (typeof access === 'string') return denied(access);
+      const result = await checkSiteDomain(params.id);
+      if (result === 'disabled') {
+        return { status: 503 as const, body: { error: SITE_DOMAIN_MESSAGES.disabled } };
+      }
+      if (result === 'not_found') {
+        return { status: 404 as const, body: { error: 'Keine Domain verbunden' } };
+      }
+      return { status: 200 as const, body: result };
+    } catch (error) {
+      log.error('Error checking site domain:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Prüfen der Domain' } };
+    }
+  },
+
+  removeSiteDomain: async ({ req, params }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) return UNAUTHENTICATED;
+      const access = await requireSiteRole(params.id, userId, 'admin');
+      if (typeof access === 'string') return denied(access);
+      if (!(await removeSiteDomain(params.id))) {
+        return { status: 404 as const, body: { error: 'Keine Domain verbunden' } };
+      }
+      return { status: 204 as const, body: undefined };
+    } catch (error) {
+      log.error('Error removing site domain:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Trennen der Domain' } };
     }
   },
 });

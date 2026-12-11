@@ -21,7 +21,7 @@ vi.mock('../../../services/fonts/brandFonts.js', () => ({
 
 const { createSiteAssets } = await import('./siteAssets.js');
 const { cspHash, SITE_BARE_CSP, siteCsp } = await import('./siteSecurity.js');
-const { createSitePagesRouter } = await import('./sitePages.js');
+const { createSitePagesRouter, CUSTOM_ORIGIN_LOCAL } = await import('./sitePages.js');
 
 const LARGEST = 'patrick-hendry-vlA_C_HTc1A-unsplash.jpg';
 
@@ -79,6 +79,7 @@ const STOCK = `/api/image-picker/stock-image/${LARGEST}`;
 const WITH_PROFILE = snapshot({ profile_image: STOCK });
 
 const loadSnapshot = vi.fn<(handle: string) => Promise<PublishedSiteSnapshot | null>>();
+const customHostnameFor = vi.fn<(handle: string) => string | null>();
 
 let dir: string;
 let assets: ReturnType<typeof createSiteAssets>;
@@ -120,6 +121,12 @@ beforeAll(async () => {
 
   const app = express();
   app.set('trust proxy', true);
+  // Stands in for the host gate, which sets the origin on an own domain.
+  app.use((req, res, next) => {
+    const own = req.headers['x-test-own-origin'];
+    if (typeof own === 'string') res.locals[CUSTOM_ORIGIN_LOCAL] = own;
+    next();
+  });
   app.use(
     createSitePagesRouter({
       assets,
@@ -127,6 +134,7 @@ beforeAll(async () => {
       reportEmail: 'meldung@gruenerator.eu',
       robots: 'noindex',
       loadSnapshot,
+      customHostnameFor,
     })
   );
   server = createServer(app);
@@ -145,6 +153,30 @@ afterAll(async () => {
 beforeEach(() => {
   loadSnapshot.mockReset();
   loadSnapshot.mockResolvedValue(GERMAN);
+  customHostnameFor.mockReset();
+  customHostnameFor.mockReturnValue(null);
+});
+
+describe('own domains', () => {
+  it('grsites.de/<handle> sends visitors to the connected domain, per page', async () => {
+    customHostnameFor.mockReturnValue('www.anna.de');
+    const home = await get('/anna', {}, 'manual');
+    expect(home.status).toBe(302);
+    expect(home.headers.get('location')).toBe('https://www.anna.de/');
+    expect(home.headers.get('cache-control')).toBe('public, max-age=300');
+    const imprint = await get('/anna/impressum', {}, 'manual');
+    expect(imprint.headers.get('location')).toBe('https://www.anna.de/impressum');
+  });
+
+  it('on the own domain it renders with that origin and links without the handle', async () => {
+    customHostnameFor.mockReturnValue('www.anna.de');
+    const res = await get('/anna', { 'x-test-own-origin': 'https://www.anna.de' });
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('<link rel="canonical" href="https://www.anna.de/"/>');
+    expect(html).toContain('href="/impressum"');
+    expect(html).not.toContain('href="/anna/impressum"');
+  });
 });
 
 describe('site pages', () => {

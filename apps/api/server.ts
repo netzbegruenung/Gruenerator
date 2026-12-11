@@ -49,6 +49,7 @@ import {
   createSitesUnavailableGate,
   sitesReadLimiter,
 } from './routes/sites/public/sitesHostGate.js';
+import { TLS_ASK_PATH, tlsAskHandler } from './routes/sites/public/tlsAsk.js';
 import { setupRoutes } from './routes.js';
 import {
   startModelLatencyCleanup,
@@ -76,6 +77,12 @@ import {
   LV_SOCIAL_IMAGE_DIR,
   LV_SOCIAL_IMAGE_PATH,
 } from './services/scrapers/utils/lvSocialImages.js';
+import {
+  customHostnameForHandle,
+  lookupCustomHost,
+  startCustomHostRefresh,
+} from './services/sites/customDomainHosts.js';
+import { customDomainTarget, startCustomDomainCheck } from './services/sites/customDomains.js';
 import { loadPublishedSite } from './services/sites/publishedSite.js';
 import { startCleanupScheduler as startExportCleanup } from './services/subtitler/exportCleanupService.js';
 import { tusServer, handleBinaryUpload } from './services/subtitler/tusService.js';
@@ -128,6 +135,7 @@ if (skipCluster) {
   startNotebookLinkCleanup();
   startTrashPurge();
   startTemporaryThreadSweeper();
+  startCustomDomainCheck();
   startNotificationCleanup();
   startDeepResearchCleanup();
   startModelLatencyCleanup();
@@ -213,6 +221,7 @@ if (skipCluster) {
   startNotebookLinkCleanup();
   startTrashPurge();
   startTemporaryThreadSweeper();
+  startCustomDomainCheck();
   startNotificationCleanup();
   startDeepResearchCleanup();
   startModelLatencyCleanup();
@@ -261,6 +270,11 @@ async function startWorker(): Promise<void> {
       );
     }
     const origin = siteOrigin(env.SITES_HOST, config.port);
+    const ownDomains = assets !== null && customDomainTarget() !== null;
+    if (ownDomains) {
+      startCustomHostRefresh();
+      app.get(TLS_ASK_PATH, sitesReadLimiter, tlsAskHandler);
+    }
     app.use(
       assets
         ? createSitesHostGate({
@@ -272,9 +286,11 @@ async function startWorker(): Promise<void> {
               reportEmail: env.SITES_REPORT_EMAIL ?? '',
               robots: SITE_ROBOTS,
               loadSnapshot: loadPublishedSite,
+              ...(ownDomains ? { customHostnameFor: customHostnameForHandle } : {}),
             }),
             limiter: sitesReadLimiter,
             robots: SITE_ROBOTS,
+            ...(ownDomains ? { lookupCustomHost } : {}),
           })
         : createSitesUnavailableGate(env.SITES_HOST)
     );

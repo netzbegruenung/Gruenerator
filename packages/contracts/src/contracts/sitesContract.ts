@@ -13,6 +13,7 @@
 import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
 
+import { setSiteDomainBodySchema, siteDomainResponseSchema } from '../schemas/siteDomains.js';
 import { siteGenerateBodySchema } from '../schemas/siteGeneration.js';
 import {
   mySiteResponseSchema,
@@ -325,5 +326,74 @@ export const sitesContract = c.router({
       500: sitesErrorSchema,
     },
     summary: 'Stop sharing a site with a project',
+  },
+  /** GET /api/sites/:id/domain — the site's own domain and the DNS records it needs (admin). */
+  getSiteDomain: {
+    method: 'GET',
+    path: '/api/sites/:id/domain',
+    pathParams: z.object({ id: z.string().guid() }),
+    responses: {
+      200: siteDomainResponseSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Get the own domain of a site',
+  },
+
+  /**
+   * PUT /api/sites/:id/domain — connect a domain (or replace the connected one) and check its DNS
+   * right away. 400 invalid or own domain, 409 connected to another site, 503 feature off.
+   */
+  setSiteDomain: {
+    method: 'PUT',
+    path: '/api/sites/:id/domain',
+    pathParams: z.object({ id: z.string().guid() }),
+    body: setSiteDomainBodySchema,
+    responses: {
+      200: siteDomainResponseSchema,
+      400: sitesErrorSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      409: sitesErrorSchema,
+      503: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Connect an own domain to a site',
+  },
+
+  /** POST /api/sites/:id/domain/check — check the DNS records now (admin). */
+  checkSiteDomain: {
+    method: 'POST',
+    path: '/api/sites/:id/domain/check',
+    pathParams: z.object({ id: z.string().guid() }),
+    body: z.object({}),
+    responses: {
+      200: siteDomainResponseSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      503: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Check the DNS of the own domain of a site',
+  },
+
+  /** DELETE /api/sites/:id/domain — disconnect the domain (admin). */
+  removeSiteDomain: {
+    method: 'DELETE',
+    path: '/api/sites/:id/domain',
+    pathParams: z.object({ id: z.string().guid() }),
+    body: c.noBody(),
+    responses: {
+      204: c.noBody(),
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Disconnect the own domain of a site',
   },
 });
