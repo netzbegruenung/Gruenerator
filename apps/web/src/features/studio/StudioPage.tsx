@@ -40,8 +40,6 @@ import { useEntryActions } from './useEntryActions';
 
 import { cn } from '@/utils/cn';
 
-type DesignEntry = Extract<MediathekEntry, { kind: 'canvas' }>;
-
 const DUPLICATE_FAILED = 'Duplizieren fehlgeschlagen. Bitte versuche es erneut.';
 
 const canShare = (item: MediaItem) => item.mediaType !== 'audio';
@@ -151,8 +149,8 @@ function Studio(): JSX.Element {
 
   const actions = useEntryActions({ rename });
   const handleDuplicate = useCallback(
-    (entry: DesignEntry) =>
-      void duplicate(entry.id).then(
+    (entry: Exclude<MediathekEntry, { kind: 'media' }>) =>
+      void duplicate(entry).then(
         (ok) =>
           ok ? toast.success(`Kopie von „${entry.title}“ angelegt`) : toast.error(DUPLICATE_FAILED),
         () => toast.error(DUPLICATE_FAILED)
@@ -248,6 +246,7 @@ function Studio(): JSX.Element {
                           onRename={actions.renameMedia}
                           onOpenAsDesign={actions.openAsDesign}
                           onSubtitle={actions.subtitle}
+                          onOpenInVideoEditor={actions.openMediaInVideoEditor}
                         />
                       ) : (
                         <LinkedEntryCard
