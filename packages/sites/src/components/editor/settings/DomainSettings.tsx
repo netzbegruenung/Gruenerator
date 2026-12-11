@@ -1,5 +1,5 @@
 import { type SiteDomain, type SiteDomainProblem } from '@gruenerator/contracts';
-import { Button, Input, Label } from '@gruenerator/ui';
+import { announce, Button, Input, Label } from '@gruenerator/ui';
 import { Check, Copy } from 'lucide-react';
 import { useState } from 'react';
 
@@ -21,6 +21,14 @@ const STATUS_TEXT: Record<SiteDomain['status'], string> = {
   active: 'Verbunden',
   failed: 'Nicht mehr verbunden: die DNS-Einträge passen nicht mehr',
 };
+
+/** Read out the result of „Verbinden“ or „Jetzt prüfen“; the status line itself is no live region. */
+function announceDomain(domain: SiteDomain | null) {
+  if (!domain) return;
+  const problem =
+    domain.problem && domain.status !== 'active' ? DOMAIN_PROBLEM_MESSAGES[domain.problem] : '';
+  announce(`${STATUS_TEXT[domain.status]}: ${domain.hostname}. ${problem}`.trim());
+}
 
 function CopyValue({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
@@ -76,10 +84,11 @@ function ConnectedDomain({
   onDisconnect: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
+  const [mountedAt] = useState(() => Date.now());
   const isApex = !domain.hostname.startsWith('www.') && domain.hostname.split('.').length === 2;
   return (
     <div className="grid gap-sm">
-      <p className="text-sm text-foreground" role="status">
+      <p className="text-sm text-foreground">
         <span className="font-semibold">{STATUS_TEXT[domain.status]}</span>
         {domain.status === 'active' ? (
           <>
@@ -99,7 +108,7 @@ function ConnectedDomain({
       </p>
       {domain.status === 'active' &&
         domain.verified_at &&
-        Date.now() - Date.parse(domain.verified_at) < CERT_SETUP_MS && (
+        mountedAt - Date.parse(domain.verified_at) < CERT_SETUP_MS && (
           <p className="text-sm text-grey-600 dark:text-grey-400">
             Die Verschlüsselung wird gerade eingerichtet. In bis zu zehn Minuten ist deine Website
             unter der Domain erreichbar.
@@ -208,7 +217,7 @@ export function DomainSettings({ siteId }: { siteId: string }) {
           target={target}
           addresses={data.target_addresses}
           busy={isBusy}
-          onCheck={() => void run(check)}
+          onCheck={() => void run(async () => announceDomain((await check()).domain))}
           onDisconnect={() => void run(disconnect, 'Domain getrennt')}
         />
       ) : (
@@ -217,8 +226,9 @@ export function DomainSettings({ siteId }: { siteId: string }) {
           onSubmit={(e) => {
             e.preventDefault();
             void run(async () => {
-              await connect(input);
+              const { domain } = await connect(input);
               setInput('');
+              announceDomain(domain);
             });
           }}
         >

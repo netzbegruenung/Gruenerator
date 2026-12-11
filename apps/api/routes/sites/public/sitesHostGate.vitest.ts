@@ -56,7 +56,7 @@ beforeAll(async () => {
     return typeof origin === 'string' ? `${text} @${origin}` : text;
   };
   pages.get('/anna', (req, res) => {
-    res.send(withOrigin(req.query.x ? `page x=${String(req.query.x)}` : 'page', res.locals));
+    res.send(withOrigin(req.query.x === '1' ? 'page x=1' : 'page', res.locals));
   });
   pages.get('/anna/impressum', (_req, res) => {
     res.send(withOrigin('impressum', res.locals));
