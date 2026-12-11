@@ -244,7 +244,7 @@ describe('applySiteOps', () => {
       author: 'Anna',
       role: 'Kandidatin',
     });
-    const [card] = blockOf(after, 'faq').items;
+    const card = blockOf(after, 'faq').items[0]!;
     expect(card.title).toBe('Wann?');
     expect(siteRichTextToMarkdown(card.content)).toBe('Am **Sonntag**.');
   });
