@@ -1,3 +1,4 @@
+import { siteBlocksOf } from '@gruenerator/contracts';
 import { HEADED_BLOCK_TYPES } from '@gruenerator/sites-design';
 import { Switch } from '@gruenerator/ui';
 
@@ -5,7 +6,9 @@ import { useDraft, useDraftActions } from '../../draft/SiteDraftContext';
 
 /** The short accent bar under the block's heading; off unless switched on. */
 export function BlockHeadingBarField({ blockId }: { blockId: string }) {
-  const block = useDraft((d) => d.blocks.find((entry) => entry.id === blockId) ?? null);
+  const block = useDraft(
+    (d) => siteBlocksOf(d.pages).find((entry) => entry.id === blockId) ?? null
+  );
   const { setBlockField } = useDraftActions();
   if (!block || !HEADED_BLOCK_TYPES.has(block.type)) return null;
   const labelId = `${blockId}-heading-bar`;

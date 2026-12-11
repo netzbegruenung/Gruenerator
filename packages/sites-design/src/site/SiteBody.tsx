@@ -8,11 +8,18 @@ import {
 } from '@gruenerator/contracts';
 
 import { siteCopy } from '../model/copy.js';
+import { isHomePage, resolveLink, sitePageOf } from '../model/pages.js';
 import { type SiteLinks } from '../model/paths.js';
 import { blockGrounds, joinedToAbove } from '../model/grounds.js';
 import { blockAnchors, type SiteRenderMode, visibleBlocks } from '../model/visibility.js';
 
-import { type Placement, type SectionContext, type SiteEditSlots } from './layout.js';
+import {
+  AccentBar,
+  CONTAINER,
+  type Placement,
+  type SectionContext,
+  type SiteEditSlots,
+} from './layout.js';
 import { AboutSection } from './sections/AboutSection.js';
 import { ActionsSection } from './sections/ActionsSection.js';
 import { CalloutSection } from './sections/CalloutSection.js';
@@ -37,12 +44,17 @@ export function SiteShell({
   links,
   visible,
   backHome,
+  pageId,
+  mode = 'public',
   children,
 }: {
   snapshot: PublishedSiteSnapshot;
   links: SiteLinks;
   visible: readonly SiteBlock[];
   backHome: string | null;
+  /** The page being shown, for the navigation's current entry. */
+  pageId?: string;
+  mode?: SiteRenderMode;
   children: ReactNode;
 }) {
   const copy = siteCopy(snapshot.locale);
@@ -61,7 +73,15 @@ export function SiteShell({
       <a href="#inhalt" data-ground="paper" className={SKIP_LINK}>
         {copy.skipLink}
       </a>
-      <SiteHeader snapshot={snapshot} visible={visible} backHome={backHome} overPhoto={overPhoto} />
+      <SiteHeader
+        snapshot={snapshot}
+        links={links}
+        visible={visible}
+        backHome={backHome}
+        pageId={pageId}
+        mode={mode}
+        overPhoto={overPhoto}
+      />
       <main id="inhalt" tabIndex={-1} className="site:grow site:outline-none">
         {children}
       </main>
@@ -76,21 +96,27 @@ export function SiteBody({
   mode,
   renderInstagram,
   edit,
+  pageId,
 }: {
   snapshot: PublishedSiteSnapshot;
   links: SiteLinks;
   mode: SiteRenderMode;
+  /** The page to render; default and fallback for an unknown id: the home page. */
+  pageId?: string;
   renderInstagram?: (username: string) => ReactNode;
   edit?: SiteEditSlots;
 }) {
-  const blocks = visibleBlocks(snapshot, mode, Boolean(edit));
+  const page = sitePageOf(snapshot, pageId);
+  const home = isHomePage(snapshot, page);
+  const blocks = visibleBlocks(snapshot, mode, Boolean(edit), page.id);
   const shown = blocks.filter((block) => !block.hidden);
   const anchors = blockAnchors(blocks);
   const grounds = blockGrounds(
     blocks,
     snapshot.variant,
     snapshot.locale,
-    snapshot.profile_image !== ''
+    snapshot.profile_image !== '',
+    home ? null : 'paper'
   );
   const joined = joinedToAbove(blocks, grounds);
   const below = new Map<string, boolean>();
@@ -104,6 +130,7 @@ export function SiteBody({
     copy: siteCopy(snapshot.locale),
     blocks,
     liveAnchors: shown.map((block) => `#${anchors.get(block.id)}`),
+    resolveLink: (raw) => resolveLink(raw, snapshot, links),
     edit: edit ?? null,
   };
   const seen = new Set<string>();
@@ -121,7 +148,24 @@ export function SiteBody({
   };
 
   return (
-    <SiteShell snapshot={snapshot} links={links} visible={shown} backHome={null}>
+    <SiteShell
+      snapshot={snapshot}
+      links={links}
+      visible={shown}
+      backHome={null}
+      pageId={page.id}
+      mode={mode}
+    >
+      {!home && (
+        <div data-ground="paper" className="site:pt-section site:pb-8">
+          <div className={CONTAINER}>
+            <h1 className="site:max-w-prose site:text-h2 site:text-heading site:hyphens-manual site:break-words">
+              {page.title}
+            </h1>
+            <AccentBar />
+          </div>
+        </div>
+      )}
       {blocks.map((block) => (
         <Fragment key={block.id}>
           {renderBlock(ctx, place(block), renderInstagram ?? null)}
@@ -136,7 +180,7 @@ export function SiteBody({
  * block: the block picker's preview card. Static, never editable.
  */
 export function SiteBlockPreview({ snapshot }: { snapshot: PublishedSiteSnapshot }) {
-  const block = snapshot.sections.blocks[0];
+  const block = snapshot.sections.pages[0]?.blocks[0];
   if (!block) return null;
   const blocks = [block];
   const anchor = blockAnchors(blocks).get(block.id) ?? block.id;
@@ -146,6 +190,7 @@ export function SiteBlockPreview({ snapshot }: { snapshot: PublishedSiteSnapshot
     copy: siteCopy(snapshot.locale),
     blocks,
     liveAnchors: [`#${anchor}`],
+    resolveLink: (raw) => resolveLink(raw, snapshot, null),
     edit: null,
   };
   const ground =

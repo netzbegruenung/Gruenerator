@@ -7,7 +7,7 @@ import { useDraft } from '../../draft/SiteDraftContext';
 import { settleLegalSave } from '../../hooks/legalSaveGate';
 import { SitePublishError, useSite, type SiteData } from '../../hooks/useSite';
 import { useToast } from '../../hooks/useToast';
-import { blockIdForPath } from '../../preview/fieldPaths';
+import { blockIdForPath, parseFieldPath } from '../../preview/fieldPaths';
 import { useAuth } from '../../SitesContext';
 import { useEditorStore } from '../../stores/editorStore';
 import { SitesApiError } from '../../utils/errorHandler';
@@ -151,7 +151,8 @@ export function usePublishControls({
 
   const pickIssue = (path: string) => {
     pickedIssue.current = true;
-    focusPath(blockIdForPath(path, draft) ?? 'legal', path);
+    const panel = parseFieldPath(path)?.kind === 'page' ? 'page' : blockIdForPath(path, draft);
+    focusPath(panel ?? 'legal', path);
     setIssuesOpen(false);
   };
 

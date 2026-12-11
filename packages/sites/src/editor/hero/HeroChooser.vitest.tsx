@@ -7,13 +7,14 @@ vi.mock('../../SitesContext', () => ({
   useAuth: () => ({ user: { id: 'u1', locale: 'de-DE' } }),
 }));
 
+import { blocksOf } from '../../draft/testDoc';
 import { renderWithDraft } from '../../test/renderWithDraft';
 
 import { HeroChooser } from './HeroChooser';
 
 const page = { blocks: [{ id: 'hero', type: 'hero' as const }] };
 const layoutOf = (ydoc: Parameters<typeof decodeSiteDraft>[0]) => {
-  const hero = decodeSiteDraft(ydoc).blocks.find((b) => b.id === 'hero');
+  const hero = blocksOf(decodeSiteDraft(ydoc)).find((b) => b.id === 'hero');
   return hero?.type === 'hero' ? (hero.layout ?? 'portrait') : null;
 };
 const open = (onClose = vi.fn(), draft: object = page) => {

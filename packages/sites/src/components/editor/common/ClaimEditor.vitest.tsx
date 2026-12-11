@@ -4,13 +4,13 @@ import userEvent from '@testing-library/user-event';
 import { type Editor } from '@tiptap/react';
 import { describe, expect, it } from 'vitest';
 
-import { BASE_DRAFT, seededDoc } from '../../../draft/testDoc';
+import { BASE_DRAFT, blocksOf, seededDoc } from '../../../draft/testDoc';
 
 import ClaimEditor from './ClaimEditor';
 
-const HERO = BASE_DRAFT.blocks.find((block) => block.type === 'hero')!.id;
+const HERO = blocksOf(BASE_DRAFT).find((block) => block.type === 'hero')!.id;
 const claimOf = (ydoc: ReturnType<typeof seededDoc>) => {
-  const hero = decodeSiteDraft(ydoc).blocks.find((b) => b.id === HERO);
+  const hero = blocksOf(decodeSiteDraft(ydoc)).find((b) => b.id === HERO);
   return hero?.type === 'hero' ? hero.claim : undefined;
 };
 

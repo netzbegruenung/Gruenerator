@@ -1,14 +1,20 @@
-import { SITE_BLOCKS_MAX, defaultSiteBlock, type SiteBlock } from '@gruenerator/contracts';
+import {
+  SITE_BLOCKS_MAX,
+  SITE_PAGES_MAX,
+  defaultSiteBlock,
+  type SiteBlock,
+  type SitePage,
+} from '@gruenerator/contracts';
 import { decodeSiteDraft } from '@gruenerator/contracts/site-ydoc';
 import { screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
 vi.mock('../../SitesContext', () => ({
   useAuth: () => ({ user: { id: 'u1', locale: 'de-DE' } }),
 }));
 
-import { BASE_DRAFT } from '../../draft/testDoc';
+import { BASE_DRAFT, blocksOf } from '../../draft/testDoc';
 import { useEditorStore } from '../../stores/editorStore';
 import { renderWithDraft } from '../../test/renderWithDraft';
 
@@ -16,7 +22,7 @@ import { BlocksPanel } from './BlocksPanel';
 import { PagePanel } from './PagePanel';
 
 const types = (ydoc: Parameters<typeof decodeSiteDraft>[0]) =>
-  decodeSiteDraft(ydoc).blocks.map((b) => b.type);
+  blocksOf(decodeSiteDraft(ydoc)).map((b) => b.type);
 
 let n = 0;
 const newId = () => `b${++n}`;
@@ -53,7 +59,7 @@ describe('PagePanel', () => {
     expect(types(ydoc).slice(0, 3)).toEqual([before[0], before[2], before[1]]);
 
     await user.click(screen.getByRole('button', { name: 'Themen ausblenden' }));
-    expect(decodeSiteDraft(ydoc).blocks.find((b) => b.type === 'themes')?.hidden).toBe(true);
+    expect(blocksOf(decodeSiteDraft(ydoc)).find((b) => b.type === 'themes')?.hidden).toBe(true);
     expect(screen.getByRole('button', { name: 'Themen einblenden' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Themen doppeln' }));
@@ -83,7 +89,7 @@ describe('PagePanel', () => {
     const { user, ydoc } = renderWithDraft(
       <PagePanel selectedBlockId={null} onSelectBlock={() => {}} />
     );
-    const last = decodeSiteDraft(ydoc).blocks.at(-2);
+    const last = blocksOf(decodeSiteDraft(ydoc)).at(-2);
     const label = last?.type === 'socialFeed' ? 'Instagram' : '';
     const down = screen.getByRole('button', { name: `${label} nach unten` });
     await user.click(down);
@@ -112,13 +118,13 @@ describe('PagePanel', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Kontakt' }));
     expect(onSelect).toHaveBeenCalledWith(
-      decodeSiteDraft(ydoc).blocks.find((b) => b.type === 'contact')?.id
+      blocksOf(decodeSiteDraft(ydoc)).find((b) => b.type === 'contact')?.id
     );
   });
 
   it('has no axe violations', async () => {
     const { container } = renderWithDraft(
-      <PagePanel selectedBlockId={BASE_DRAFT.blocks[1]?.id ?? null} onSelectBlock={() => {}} />
+      <PagePanel selectedBlockId={blocksOf(BASE_DRAFT)[1]?.id ?? null} onSelectBlock={() => {}} />
     );
     expect(await axe(container)).toHaveNoViolations();
   });
@@ -150,12 +156,12 @@ describe('BlocksPanel', () => {
 
   it('adds after the selected block and reports the new id', async () => {
     const onAdded = vi.fn();
-    const about = BASE_DRAFT.blocks.find((b) => b.type === 'about');
+    const about = blocksOf(BASE_DRAFT).find((b) => b.type === 'about');
     const { user, ydoc } = renderWithDraft(
       <BlocksPanel selectedBlockId={about?.id ?? null} onAdded={onAdded} />
     );
     await user.click(screen.getByRole('button', { name: /^Themen/ }));
-    const blocks = decodeSiteDraft(ydoc).blocks;
+    const blocks = blocksOf(decodeSiteDraft(ydoc));
     const aboutIndex = blocks.findIndex((b) => b.id === about?.id);
     expect(blocks[aboutIndex + 1]?.type).toBe('themes');
     expect(onAdded).toHaveBeenCalledWith(blocks[aboutIndex + 1]?.id);
@@ -181,7 +187,7 @@ describe('BlocksPanel', () => {
     const { user, ydoc } = renderWithDraft(
       <BlocksPanel selectedBlockId={null} onAdded={onAdded} />
     );
-    const instagram = () => decodeSiteDraft(ydoc).blocks.filter((b) => b.type === 'socialFeed');
+    const instagram = () => blocksOf(decodeSiteDraft(ydoc)).filter((b) => b.type === 'socialFeed');
     expect(instagram()).toHaveLength(1);
     expect(instagram()[0]?.hidden).toBe(true);
     await user.click(screen.getByRole('button', { name: /^Instagram/ }));
@@ -193,7 +199,7 @@ describe('BlocksPanel', () => {
   });
 
   it('marks on the canvas where a pointed-at block would land', async () => {
-    const about = BASE_DRAFT.blocks.find((b) => b.type === 'about');
+    const about = blocksOf(BASE_DRAFT).find((b) => b.type === 'about');
     const { user } = renderWithDraft(
       <BlocksPanel selectedBlockId={about?.id ?? null} onAdded={() => {}} />
     );
@@ -221,5 +227,170 @@ describe('BlocksPanel', () => {
     ).getAllByRole('button')) {
       expect(button).toBeDisabled();
     }
+  });
+});
+
+const further = (id: string, slug: string, title: string, blocks: SiteBlock[] = []): SitePage => ({
+  id,
+  slug,
+  title,
+  blocks,
+});
+const withPages = (...extra: SitePage[]) => ({ pages: [...BASE_DRAFT.pages, ...extra] });
+const resetPage = () => useEditorStore.setState({ pageId: null, selection: null });
+
+describe('PagePanel pages', () => {
+  beforeEach(resetPage);
+  afterEach(resetPage);
+
+  it('lists the home page first, marks the current page and switches on click', async () => {
+    const { user } = renderWithDraft(
+      <PagePanel selectedBlockId={null} onSelectBlock={() => {}} />,
+      withPages(further('p2', 'ueber-mich', 'Über mich'), further('p3', 'themen', 'Themen'))
+    );
+    const rows = within(screen.getByRole('list', { name: 'Seiten der Website' })).getAllByRole(
+      'button'
+    );
+    expect(rows.map((row) => row.textContent)).toEqual(['Startseite', 'Über mich', 'Themen']);
+    expect(rows[0]).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByLabelText('Pfad')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Unterseite löschen' })).toBeNull();
+
+    await user.click(rows[1]!);
+    expect(useEditorStore.getState().pageId).toBe('p2');
+    expect(screen.getByRole('button', { name: 'Über mich' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    expect(screen.getByLabelText('Titel der Unterseite')).toHaveValue('Über mich');
+    expect(screen.getByLabelText('Pfad')).toHaveValue('ueber-mich');
+    // The outline now lists the further page's blocks only.
+    expect(screen.queryByRole('button', { name: 'Profil' })).toBeNull();
+  });
+
+  it('adds a page from a template after the current page and switches to it', async () => {
+    const { user, ydoc } = renderWithDraft(
+      <PagePanel selectedBlockId={null} onSelectBlock={() => {}} />,
+      withPages(further('p2', 'ueber-mich', 'Über mich'))
+    );
+    await user.click(screen.getByRole('button', { name: 'Unterseite hinzufügen' }));
+    const chooser = screen.getByRole('list', { name: 'Vorlage für die Unterseite' });
+    expect(within(chooser).getAllByRole('button')).toHaveLength(4);
+    expect(within(chooser).getByText('Aufruf, Aktionen, Kontakt')).toBeInTheDocument();
+    await user.click(within(chooser).getByRole('button', { name: /^Mitmachen/ }));
+    const pages = decodeSiteDraft(ydoc).pages;
+    expect(pages.map((p) => p.title)).toEqual(['', 'Mitmachen', 'Über mich']);
+    expect(useEditorStore.getState().pageId).toBe(pages[1]?.id);
+    expect(pages[1]?.blocks.map((b) => b.type)).toEqual(['callout', 'actions', 'contact']);
+  });
+
+  it('disables adding at the page limit and says why', () => {
+    const extra = Array.from({ length: SITE_PAGES_MAX - 1 }, (_, i) =>
+      further(`q${i}`, `seite-${i}`, `Seite ${i}`)
+    );
+    renderWithDraft(
+      <PagePanel selectedBlockId={null} onSelectBlock={() => {}} />,
+      withPages(...extra)
+    );
+    const add = screen.getByRole('button', { name: 'Unterseite hinzufügen' });
+    expect(add).toBeDisabled();
+    expect(add).toHaveAccessibleDescription(`Mehr als ${SITE_PAGES_MAX} Seiten gehen nicht.`);
+  });
+
+  it('writes a valid path and shows the message for a reserved or taken one', async () => {
+    useEditorStore.setState({ pageId: 'p2' });
+    const { user, ydoc } = renderWithDraft(
+      <PagePanel selectedBlockId={null} onSelectBlock={() => {}} />,
+      withPages(further('p2', 'ueber-mich', 'Über mich'), further('p3', 'themen', 'Themen'))
+    );
+    const slug = screen.getByLabelText('Pfad');
+    const stored = () => decodeSiteDraft(ydoc).pages[1]?.slug;
+
+    await user.clear(slug);
+    await user.type(slug, 'impressum');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Diesen Pfad belegt schon das Impressum oder der Datenschutz'
+    );
+    expect(slug).toBeInvalid();
+    expect(stored()).not.toBe('impressum');
+
+    await user.clear(slug);
+    await user.type(slug, 'themen');
+    expect(screen.getByRole('alert')).toHaveTextContent('Diesen Pfad hat schon eine andere Seite');
+    expect(stored()).not.toBe('themen');
+
+    await user.clear(slug);
+    await user.type(slug, 'wer-ich-bin');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(stored()).toBe('wer-ich-bin');
+  });
+
+  it('renames without touching the path, hides and moves a page', async () => {
+    useEditorStore.setState({ pageId: 'p3' });
+    const { user, ydoc } = renderWithDraft(
+      <PagePanel selectedBlockId={null} onSelectBlock={() => {}} />,
+      withPages(further('p2', 'ueber-mich', 'Über mich'), further('p3', 'themen', 'Themen'))
+    );
+    const title = screen.getByLabelText('Titel der Unterseite');
+    await user.type(title, ' neu');
+    expect(decodeSiteDraft(ydoc).pages[2]).toMatchObject({ title: 'Themen neu', slug: 'themen' });
+
+    await user.click(screen.getByRole('button', { name: 'Ausblenden' }));
+    expect(decodeSiteDraft(ydoc).pages[2]?.hidden).toBe(true);
+    expect(screen.getByRole('button', { name: 'Einblenden' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Unterseite nach oben' }));
+    expect(
+      decodeSiteDraft(ydoc)
+        .pages.map((p) => p.id)
+        .slice(1)
+    ).toEqual(['p3', 'p2']);
+    expect(screen.getByRole('button', { name: 'Unterseite nach oben' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+  });
+
+  it('deletes a page only after the confirmation and falls back to home', async () => {
+    useEditorStore.setState({ pageId: 'p2' });
+    const { user, ydoc } = renderWithDraft(
+      <PagePanel selectedBlockId={null} onSelectBlock={() => {}} />,
+      withPages(further('p2', 'ueber-mich', 'Über mich'))
+    );
+    await user.click(screen.getByRole('button', { name: 'Löschen' }));
+    const dialog = screen.getByRole('alertdialog', { name: 'Unterseite löschen?' });
+    expect(dialog).toHaveTextContent('Ihre Bausteine werden mit gelöscht.');
+    expect(decodeSiteDraft(ydoc).pages).toHaveLength(2);
+    await user.click(within(dialog).getByRole('button', { name: 'Löschen' }));
+    expect(decodeSiteDraft(ydoc).pages).toHaveLength(1);
+    expect(useEditorStore.getState().pageId).toBeNull();
+  });
+
+  it('has no axe violations with a further page open', async () => {
+    useEditorStore.setState({ pageId: 'p2' });
+    const { container } = renderWithDraft(
+      <PagePanel selectedBlockId={null} onSelectBlock={() => {}} />,
+      withPages(further('p2', 'ueber-mich', 'Über mich', [defaultSiteBlock('text', newId)]))
+    );
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('BlocksPanel on a further page', () => {
+  beforeEach(resetPage);
+  afterEach(resetPage);
+
+  it('adds into the current page, behind the selected block', async () => {
+    useEditorStore.setState({ pageId: 'p2' });
+    const text = defaultSiteBlock('text', newId);
+    const { user, ydoc } = renderWithDraft(
+      <BlocksPanel selectedBlockId={text.id} onAdded={() => {}} />,
+      withPages(further('p2', 'ueber-mich', 'Über mich', [text]))
+    );
+    expect(screen.queryByRole('button', { name: /^Profil/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /^Zitat/ }));
+    const pages = decodeSiteDraft(ydoc).pages;
+    expect(pages[1]?.blocks.map((b) => b.type)).toEqual(['text', 'quote']);
+    expect(pages[0]?.blocks).toHaveLength(BASE_DRAFT.pages[0]!.blocks.length);
   });
 });

@@ -13,6 +13,8 @@ import { SiteLegalBody } from '../site/SiteLegalBody.js';
 export interface SiteDocumentProps {
   snapshot: PublishedSiteSnapshot;
   document: SiteDocumentKind;
+  /** The page shown when `document` is `page`. */
+  pageId?: string;
   canonical: string;
   origin: string;
   links: SiteLinks;
@@ -25,6 +27,7 @@ export interface SiteDocumentProps {
 export function SiteDocument({
   snapshot,
   document,
+  pageId,
   canonical,
   origin,
   links,
@@ -33,7 +36,7 @@ export function SiteDocument({
   consentScriptSrc,
   robots,
 }: SiteDocumentProps) {
-  const meta = siteMeta(snapshot, document);
+  const meta = siteMeta(snapshot, document, pageId);
   const portrait = siteImageAttrs(snapshot.profile_image, 'portrait');
   const image =
     snapshot.profile_image === ''
@@ -87,8 +90,13 @@ export function SiteDocument({
         <style dangerouslySetInnerHTML={{ __html: siteFontFaceCss(snapshot.locale, fontUrl) }} />
       </head>
       <body>
-        {document === 'home' ? (
-          <SiteBody snapshot={snapshot} links={links} mode="public" />
+        {document === 'home' || document === 'page' ? (
+          <SiteBody
+            snapshot={snapshot}
+            links={links}
+            mode="public"
+            {...(document === 'page' && pageId !== undefined ? { pageId } : {})}
+          />
         ) : (
           <SiteLegalBody snapshot={snapshot} links={links} document={document} />
         )}

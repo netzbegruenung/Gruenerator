@@ -34,14 +34,21 @@ function site(): Site {
     profile_image: null,
     background_image: null,
     sections: {
-      blocks: [
-        { id: 'hero', type: 'hero' },
+      pages: [
         {
-          id: 'about',
-          type: 'about',
-          title: 'Wer ich bin',
-          content: richTextDocFromPlainText('Hallo'),
-          hidden: true,
+          id: 'start',
+          slug: '',
+          title: '',
+          blocks: [
+            { id: 'hero', type: 'hero' },
+            {
+              id: 'about',
+              type: 'about',
+              title: 'Wer ich bin',
+              content: richTextDocFromPlainText('Hallo'),
+              hidden: true,
+            },
+          ],
         },
       ],
     },
@@ -88,8 +95,9 @@ describe('siteDraftDoc', () => {
     Y.applyUpdate(doc, new Uint8Array(Buffer.from(body.update, 'base64')));
     const draft = decodeSiteDraft(doc);
     expect(draft.contact_phone).toBe('+49 30 123');
-    expect(draft.blocks.map((block) => block.id)).toEqual(['hero', 'about']);
-    expect(draft.blocks[1]).toMatchObject({ hidden: true });
+    expect(draft.pages.map((page) => page.id)).toEqual(['start']);
+    expect(draft.pages[0]!.blocks.map((block) => block.id)).toEqual(['hero', 'about']);
+    expect(draft.pages[0]!.blocks[1]).toMatchObject({ hidden: true });
   });
 
   it('ensureSiteDraft does nothing when state exists', async () => {

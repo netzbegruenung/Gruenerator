@@ -1,7 +1,7 @@
 import '@ggraphic/editor-chrome/styles.css';
 
 import { SidebarPanel, SidebarTabBar } from '@ggraphic/editor-chrome';
-import { type SiteRole } from '@gruenerator/contracts';
+import { siteBlocksOf, type SiteRole } from '@gruenerator/contracts';
 import { useEffect, type ReactNode } from 'react';
 
 import { LegalPanel } from '../../components/editor/legal/LegalPanel';
@@ -40,7 +40,7 @@ export function SiteSidebarTabs({ role = 'admin' }: { role?: SiteRole }) {
  * The panel beside the rail (a sheet on a phone): a rail tab, or the form of the block selected
  * on the page. Opening one closes the other (`editorStore`).
  */
-export function SiteSidebarPanel() {
+export function SiteSidebarPanel({ handle }: { handle?: string }) {
   const tab = useEditorStore((s) => s.sidebarTab);
   const elementPanel = useEditorStore((s) => s.elementPanel);
   const selection = useEditorStore((s) => s.selection);
@@ -48,7 +48,7 @@ export function SiteSidebarPanel() {
   const openElementPanel = useEditorStore((s) => s.openElementPanel);
   const select = useEditorStore((s) => s.select);
   const blockType = useDraft((d) =>
-    selection ? (d.blocks.find((b) => b.id === selection.blockId)?.type ?? null) : null
+    selection ? (siteBlocksOf(d.pages).find((b) => b.id === selection.blockId)?.type ?? null) : null
   );
 
   // A selected block that is gone (deleted here, from the toolbar or by someone else) leaves
@@ -78,7 +78,9 @@ export function SiteSidebarPanel() {
           }}
         />
       ),
-      seite: <PagePanel selectedBlockId={selectedBlockId} onSelectBlock={selectBlock} />,
+      seite: (
+        <PagePanel selectedBlockId={selectedBlockId} onSelectBlock={selectBlock} handle={handle} />
+      ),
       design: <DesignPanel />,
       einstellungen: <SettingsPanel />,
       impressum: <LegalPanel />,

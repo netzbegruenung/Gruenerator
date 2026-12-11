@@ -23,27 +23,28 @@ export function isSitesPassthrough(method: string, path: string): boolean {
   return (method === 'GET' || method === 'HEAD') && PASSTHROUGH_PATH.test(path);
 }
 
-const PAGE_PATH = /^\/(?!_site(?:\/|$))[^/]+(?:\/(?:impressum|datenschutz))?\/?$/;
+const PAGE_PATH = /^\/(?!_site(?:\/|$))[^/]+(?:\/[^/]+)?\/?$/;
 const UNLIMITED_PATHS = new Set(['/robots.txt', '/favicon.ico']);
 
 export function isSitesPagePath(path: string): boolean {
   return PAGE_PATH.test(path) && !UNLIMITED_PATHS.has(path);
 }
 
-const CUSTOM_PAGE_PATH = /^\/(impressum|datenschutz)?\/?$/;
+const CUSTOM_PAGE_PATH = /^\/([^/]+)?\/?$/;
 const CUSTOM_PASSTHROUGH_PREFIXES = ['/_site/', '/api/image-picker/stock-image/'];
 const CUSTOM_PASSTHROUGH_PATHS = new Set(['/robots.txt', '/favicon.ico']);
 
 /**
- * On an own domain the Website sits at the root: `/impressum` is served as `/<handle>/impressum`
- * by the same page router. Assets pass unchanged; every other path is a 404 — without this,
- * `anna.de/bernd` would render Bernd's Website under Anna's domain.
+ * On an own domain the Website sits at the root: `/impressum` or `/<slug>` is served as
+ * `/<handle>/impressum` or `/<handle>/<slug>` by the same page router, which answers 404 for a
+ * slug the Website has no page for. Assets pass unchanged; deeper paths are a 404. The handle is
+ * always the domain's own — without that, `anna.de/bernd` would render Bernd's Website.
  */
 export function customHostPath(path: string, handle: string): string | null {
-  const page = CUSTOM_PAGE_PATH.exec(path);
-  if (page) return `/${encodeURIComponent(handle)}${page[1] ? `/${page[1]}` : ''}`;
   if (CUSTOM_PASSTHROUGH_PATHS.has(path)) return path;
   if (CUSTOM_PASSTHROUGH_PREFIXES.some((prefix) => path.startsWith(prefix))) return path;
+  const page = CUSTOM_PAGE_PATH.exec(path);
+  if (page) return `/${encodeURIComponent(handle)}${page[1] ? `/${page[1]}` : ''}`;
   return null;
 }
 

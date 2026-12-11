@@ -3,6 +3,7 @@ import { decodeSiteDraft } from '@gruenerator/contracts/site-ydoc';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { blocksOf } from '../../draft/testDoc';
 import { renderWithDraft } from '../../test/renderWithDraft';
 
 import { BlockHeadingBarField } from './BlockHeadingBarField';
@@ -12,7 +13,7 @@ const blocks: SiteBlock[] = [
   { id: 'contact', type: 'contact', title: 'Kontakt', backgroundImageUrl: '' },
 ];
 const bar = (ydoc: Parameters<typeof decodeSiteDraft>[0]) =>
-  decodeSiteDraft(ydoc).blocks.find((block) => block.id === 'contact')?.headingBar;
+  blocksOf(decodeSiteDraft(ydoc)).find((block) => block.id === 'contact')?.headingBar;
 
 describe('BlockHeadingBarField', () => {
   it('starts off, writes the bar when switched on and clears it when switched off', async () => {

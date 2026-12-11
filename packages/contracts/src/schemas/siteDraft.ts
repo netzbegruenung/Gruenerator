@@ -1,22 +1,23 @@
 import {
   buildSiteSnapshot,
   DEFAULT_SITE_HEADER_STYLE,
-  defaultSiteBlocks,
+  defaultSitePages,
   readSiteVariant,
   type PublishedSiteSnapshot,
   type SiteBlock,
   type SiteHeaderStyle,
   type SiteImageFocus,
   type SiteLegalDraft,
+  type SitePage,
   type SiteSnapshotSource,
   type SiteVariant,
   type UpdateSiteBody,
 } from './sites.js';
 
 /**
- * The editable state of a site: page fields plus the ordered blocks. Block and item ids are
- * stored with the row, so a copy, a concurrent move and a publish issue all keep pointing at the
- * same block.
+ * The editable state of a site: site fields plus the pages, each with its ordered blocks; the
+ * first page is the home page. Page, block and item ids are stored with the row, so a copy, a
+ * concurrent move and a publish issue all keep pointing at the same thing.
  */
 export interface SiteDraft {
   site_title: string;
@@ -28,7 +29,7 @@ export interface SiteDraft {
   contact_email: string;
   contact_phone: string;
   social_links: Record<string, string>;
-  blocks: SiteBlock[];
+  pages: SitePage[];
 }
 
 export function siteDraftFromSite(
@@ -36,7 +37,7 @@ export function siteDraftFromSite(
   newId: () => string = () => crypto.randomUUID()
 ): SiteDraft {
   const sections = site.sections;
-  const blocks = sections?.blocks ?? [];
+  const pages = sections?.pages ?? [];
   return {
     site_title: site.site_title,
     tagline: site.tagline ?? '',
@@ -47,8 +48,8 @@ export function siteDraftFromSite(
     contact_email: site.contact_email ?? '',
     contact_phone: site.contact_phone ?? '',
     social_links: { ...site.social_links },
-    // A new or reset row has no blocks yet; it starts with the standard page.
-    blocks: blocks.length > 0 ? structuredClone(blocks) : defaultSiteBlocks(newId),
+    // A new or reset row has no pages yet; it starts as the standard one-pager.
+    pages: pages.length > 0 ? structuredClone(pages) : defaultSitePages(newId),
   };
 }
 
@@ -106,7 +107,13 @@ export function siteDraftToRowColumns(draft: SiteDraft): {
     sections: {
       ...(draft.header === DEFAULT_SITE_HEADER_STYLE ? {} : { header: draft.header }),
       ...withFocus('profileImageFocus', draft.profileImageFocus),
-      blocks: draft.blocks.map(blockToRow),
+      pages: draft.pages.map((page) => ({
+        id: page.id,
+        slug: page.slug,
+        title: page.title,
+        ...(page.hidden ? { hidden: true } : {}),
+        blocks: page.blocks.map(blockToRow),
+      })),
     },
   };
 }
