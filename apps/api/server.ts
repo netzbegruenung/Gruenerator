@@ -13,6 +13,7 @@ import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
+import { CANVAS_RENDER_SERVICE_HEADER } from '@gruenerator/contracts';
 import compression from 'compression';
 import cors from 'cors';
 import express, { type Express, type Request, type Response, type NextFunction } from 'express';
@@ -56,6 +57,7 @@ import {
 import { startBoardAgentWorker } from './services/boards/boardAgentWorker.js';
 import { startBoardScheduleWorker } from './services/boards/boardScheduleWorker.js';
 import { startCardDueReminderWorker } from './services/boards/cardDueReminderWorker.js';
+import { isRenderServiceAssetRequest } from './services/canvasRender/assetToken.js';
 import { startNotebookLinkCleanup } from './services/cleanup/notebookLinkCleanupService.js';
 import { startTemporaryThreadSweeper } from './services/cleanup/temporaryThreadSweeper.js';
 import { startUploadsCleanup } from './services/cleanup/uploadsCleanupService.js';
@@ -297,6 +299,21 @@ async function startWorker(): Promise<void> {
     // thumbnails; every other origin keeps the strict allowlist.
     if (isMcpAppCorsPath(req.path) && isMcpAppSandboxOrigin(req.headers.origin)) {
       mcpAppCors(req, res, next);
+      return;
+    }
+    // The sharepic render page (services/canvas-render) loads fonts and images
+    // from its own origin, which inside the compose network is not a public
+    // one (http://nginx). Its asset reads carry the service token and skip the
+    // origin check; they get no CORS headers, since the page is same-origin.
+    // Who may see which image is still decided by the per-job asset token.
+    if (
+      isRenderServiceAssetRequest(
+        req.method,
+        req.originalUrl,
+        req.headers[CANVAS_RENDER_SERVICE_HEADER]
+      )
+    ) {
+      next();
       return;
     }
     strictCors(req, res, next);

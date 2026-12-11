@@ -425,6 +425,19 @@ describe('resolveReaderSource', () => {
     expect(out?.sourceUrl).toBeNull();
   });
 
+  it('lets a member of a project the document is shared into read it without a notebook', async () => {
+    const { deps, helper } = makeDeps({ rows: [docRow({ project_shared: true })] });
+    const out = await resolveReaderSource(
+      { documentId: 'd1', notebookId: null, userId: 'member-1' },
+      deps
+    );
+    expect(out?.ownerUserId).toBe('owner-1');
+    expect(helper.isDocumentInCollection).not.toHaveBeenCalled();
+    const [sql, params] = (deps.db.query as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(sql).toContain('group_content_shares');
+    expect(params).toEqual(['d1', 'member-1']);
+  });
+
   it('refuses a foreign document without a notebook', async () => {
     const { deps } = makeDeps();
     const out = await resolveReaderSource(
