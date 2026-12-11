@@ -54,7 +54,7 @@ export const SECTIONS: DocSection[] = [
     label: 'Guides',
     description:
       'Kurze Schritt-für-Schritt-Anleitungen für einzelne Aufgaben — sortiert nach dem, was du erledigen willst.',
-    intro: '/docs/guides/intro',
+    intro: '/docs/guides',
     sidebarId: 'guidesSidebar',
     navbarOrder: 2,
     topPages: [
@@ -127,7 +127,7 @@ export const SEARCH_SHORTCUTS: { label: string; to: string }[] = [
     to: '/docs/guides/texte-dokumente/texte-im-chat-schreiben#antrag-für-den-gemeinderat-schreiben',
   },
   { label: 'Landesverband', to: '/docs/guides/einrichten/landesverband-einrichten' },
-  { label: 'KI-Modelle', to: '/docs/guides/chat/im-chat-recherchieren#verfügbare-modelle' },
+  { label: 'KI-Modelle', to: '/docs/basics/gruenerator-pro-eu' },
   { label: 'Deine Daten', to: '/docs/sonstiges/notebook' },
 ];
 
