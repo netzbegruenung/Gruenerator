@@ -1,4 +1,9 @@
-import { claimText, isPhotoHeroLayout, type SiteHeroLayout } from '@gruenerator/contracts';
+import {
+  claimText,
+  isPhotoHeroLayout,
+  siteBlocksOf,
+  type SiteHeroLayout,
+} from '@gruenerator/contracts';
 import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from '@gruenerator/ui';
 import { useState } from 'react';
 
@@ -21,7 +26,7 @@ function layoutHint(layout: SiteHeroLayout, hasPhoto: boolean, hasClaim: boolean
  * name, claim and photo. „Später“ keeps the portrait; the choice stays in the hero panel.
  */
 export function HeroChooser({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const hero = useDraft((d) => d.blocks.find((block) => block.type === 'hero'));
+  const hero = useDraft((d) => siteBlocksOf(d.pages).find((block) => block.type === 'hero'));
   const photo = useDraft((d) => d.profile_image);
   const hasClaim = hero?.type === 'hero' && claimText(hero.claim) !== '';
   const { setField, setBlockField } = useDraftActions();

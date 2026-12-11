@@ -3,6 +3,7 @@ import { act, screen, render } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { describe, expect, it } from 'vitest';
 
+import { blocksOf } from '../draft/testDoc';
 import { renderWithDraft } from '../test/renderWithDraft';
 
 import { SiteDraftProvider, useDraft, useDraftActions } from './SiteDraftContext';
@@ -54,13 +55,18 @@ describe('SiteDraftProvider', () => {
 
   it('adds and duplicates blocks through the actions', async () => {
     function Blocks() {
-      const types = useDraft((draft) => draft.blocks.map((block) => block.type).join(','));
+      const types = useDraft((draft) =>
+        blocksOf(draft)
+          .map((block) => block.type)
+          .join(',')
+      );
       const { addBlock, duplicateBlock } = useDraftActions();
-      const firstAbout = useDraft((draft) => draft.blocks.find((b) => b.type === 'about')?.id);
+      const homeId = useDraft((draft) => draft.pages[0]!.id);
+      const firstAbout = useDraft((draft) => blocksOf(draft).find((b) => b.type === 'about')?.id);
       return (
         <>
           <output>{types}</output>
-          <button type="button" onClick={() => addBlock('themes', 1)}>
+          <button type="button" onClick={() => addBlock(homeId, 'themes', 1)}>
             add
           </button>
           <button type="button" onClick={() => firstAbout && duplicateBlock(firstAbout)}>
@@ -80,7 +86,7 @@ describe('SiteDraftProvider', () => {
   it('does not re-render a blocks slice when only site_title changes', () => {
     let renders = 0;
     function Themes() {
-      useDraft((draft) => draft.blocks);
+      useDraft((draft) => blocksOf(draft));
       renders += 1;
       return null;
     }

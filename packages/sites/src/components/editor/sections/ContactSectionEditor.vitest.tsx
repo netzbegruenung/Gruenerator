@@ -2,7 +2,7 @@ import { decodeSiteDraft, setSiteField } from '@gruenerator/contracts/site-ydoc'
 import { act, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { BASE_DRAFT } from '../../../draft/testDoc';
+import { BASE_DRAFT, blocksOf } from '../../../draft/testDoc';
 import { renderWithDraft } from '../../../test/renderWithDraft';
 
 import { ContactSectionEditor } from './ContactSectionEditor';
@@ -10,7 +10,7 @@ import { ContactSectionEditor } from './ContactSectionEditor';
 vi.mock('../common/ImageUpload', () => ({ ImageUpload: () => null }));
 
 // The standard page of the test draft has one contact block; its id comes from the seed.
-const CONTACT = BASE_DRAFT.blocks.find((block) => block.type === 'contact')!.id;
+const CONTACT = blocksOf(BASE_DRAFT).find((block) => block.type === 'contact')!.id;
 
 describe('ContactSectionEditor', () => {
   it('typing a phone number writes contact_phone (#5801)', async () => {

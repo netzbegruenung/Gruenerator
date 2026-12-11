@@ -61,6 +61,9 @@ beforeAll(async () => {
   pages.get('/anna/impressum', (_req, res) => {
     res.send(withOrigin('impressum', res.locals));
   });
+  pages.get('/anna/wahlprogramm', (_req, res) => {
+    res.send(withOrigin('wahlprogramm', res.locals));
+  });
   pages.get('/bernd', (_req, res) => {
     res.send('bernd');
   });
@@ -174,11 +177,11 @@ describe('createSitesHostGate', () => {
     expect(limited).toBe(before + 1);
   });
 
-  it('the limiter counts the three page routes and unknown names, not assets', async () => {
+  it('the limiter counts the page routes, subpages and unknown names, not assets', async () => {
     const before = limited;
-    for (const p of ['/anna/impressum', '/anna/datenschutz', '/nope'])
+    for (const p of ['/anna/impressum', '/anna/datenschutz', '/anna/themen', '/nope'])
       await get(p, 'sites.localhost');
-    expect(limited).toBe(before + 3);
+    expect(limited).toBe(before + 4);
     for (const p of [
       '/_site/site.css',
       '/_site/fonts/a.woff2',
@@ -187,7 +190,7 @@ describe('createSitesHostGate', () => {
       '/favicon.ico',
     ])
       await get(p, 'sites.localhost');
-    expect(limited).toBe(before + 3);
+    expect(limited).toBe(before + 4);
   });
 
   it('a limited page answers 429 with no-store, the bare CSP and a German body', async () => {
@@ -230,6 +233,9 @@ describe('own domains', () => {
     expect(await body(get('/', 'www.anna.de'))).toBe('page @https://www.anna.de');
     expect(await body(get('/impressum', 'WWW.anna.de'))).toBe('impressum @https://www.anna.de');
     expect(await body(get('/?x=1', 'www.anna.de'))).toBe('page x=1 @https://www.anna.de');
+    expect(await body(get('/wahlprogramm', 'www.anna.de'))).toBe(
+      'wahlprogramm @https://www.anna.de'
+    );
   });
 
   it('the alias redirects to the entered name, keeping path and query', async () => {
@@ -239,7 +245,8 @@ describe('own domains', () => {
   });
 
   it('never serves another Website or the app under the domain', async () => {
-    for (const p of ['/bernd', '/anna', '/x', '/api/sites', '/health', '/impressum/x'])
+    // `/bernd` asks for Anna's page "bernd", which she does not have — never for Bernd's Website.
+    for (const p of ['/bernd', '/anna', '/x', '/api/sites', '/health', '/impressum/x', '/a/b'])
       expect((await get(p, 'www.anna.de')).status).toBe(404);
   });
 
@@ -254,16 +261,18 @@ describe('own domains', () => {
 });
 
 describe('customHostPath', () => {
-  it('maps the three pages onto the handle', () => {
+  it('maps the pages onto the handle', () => {
     expect(customHostPath('/', 'anna')).toBe('/anna');
+    expect(customHostPath('/wahlprogramm', 'anna')).toBe('/anna/wahlprogramm');
+    expect(customHostPath('/bernd', 'anna')).toBe('/anna/bernd');
     expect(customHostPath('/impressum/', 'anna')).toBe('/anna/impressum');
     expect(customHostPath('/datenschutz', 'anna')).toBe('/anna/datenschutz');
   });
 
-  it('passes assets and rejects everything else', () => {
+  it('passes assets and rejects deeper paths', () => {
     expect(customHostPath('/_site/fonts/a.woff2', 'anna')).toBe('/_site/fonts/a.woff2');
     expect(customHostPath('/favicon.ico', 'anna')).toBe('/favicon.ico');
-    expect(customHostPath('/bernd', 'anna')).toBeNull();
+    expect(customHostPath('/anna/impressum', 'anna')).toBeNull();
     expect(customHostPath('//impressum', 'anna')).toBeNull();
   });
 });

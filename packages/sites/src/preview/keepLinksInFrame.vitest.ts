@@ -49,4 +49,15 @@ describe('keepLinksInFrame', () => {
     keepLinksInFrame(document, event);
     expect(event.defaultPrevented).toBe(false);
   });
+
+  it('hands a link to another page of the site over instead of navigating', () => {
+    document.body.innerHTML =
+      '<a id="page" href="/anna/ueber-mich" data-site-page="p2"><span id="inner">Über mich</span></a>';
+    const onPageLink = vi.fn();
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'target', { value: document.getElementById('inner') });
+    keepLinksInFrame(document, event, onPageLink);
+    expect(event.defaultPrevented).toBe(true);
+    expect(onPageLink).toHaveBeenCalledWith('p2');
+  });
 });

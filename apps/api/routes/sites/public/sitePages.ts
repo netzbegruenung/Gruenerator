@@ -113,6 +113,7 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
   const page =
     (document: SiteDocument): RequestHandler =>
     async (req, res) => {
+      const slug = document === 'page' ? (req.params.slug as string) : null;
       const raw = req.params.handle as string;
       const checked = checkSiteHandle(raw);
       if (!checked.ok) {
@@ -122,8 +123,12 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
       const { handle } = checked;
       const customOrigin: unknown = res.locals[CUSTOM_ORIGIN_LOCAL];
       const atRoot = typeof customOrigin === 'string';
+      const pathOf = (atHostRoot: boolean) => {
+        const paths = sitePaths(handle, atHostRoot);
+        return document === 'page' ? paths.page(slug ?? '') : paths[document];
+      };
       if (handle !== raw) {
-        res.set('Cache-Control', 'public, max-age=60').redirect(301, sitePaths(handle)[document]);
+        res.set('Cache-Control', 'public, max-age=60').redirect(301, pathOf(atRoot));
         return;
       }
       const ownHostname = atRoot ? null : (customHostnameFor?.(handle) ?? null);
@@ -131,7 +136,7 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
         // 302, not 301: a disconnected domain must not stay in visitors' caches forever.
         res
           .set('Cache-Control', 'public, max-age=300')
-          .redirect(302, `https://${ownHostname}${sitePaths(handle, true)[document]}`);
+          .redirect(302, `https://${ownHostname}${pathOf(true)}`);
         return;
       }
       const snapshot = await loadSnapshot(handle);
@@ -139,10 +144,18 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
         sendSiteNotFound(res);
         return;
       }
+      // pages[0] is the home page; a further page is reached by its exact slug only.
+      const found =
+        slug === null ? null : snapshot.sections.pages.slice(1).find((p) => p.slug === slug);
+      if (slug !== null && !found) {
+        sendSiteNotFound(res);
+        return;
+      }
       const { html } = renderSitePage({
         snapshot,
         handle,
         document,
+        ...(found ? { pageId: found.id } : {}),
         origin: atRoot ? customOrigin : origin,
         atRoot,
         stylesheetHref: assets.stylesheet.href,
@@ -167,6 +180,7 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
   router.get('/:handle', page('home'));
   router.get('/:handle/impressum', page('impressum'));
   router.get('/:handle/datenschutz', page('datenschutz'));
+  router.get('/:handle/:slug', page('page'));
 
   router.use((_req, res) => sendSiteNotFound(res));
 

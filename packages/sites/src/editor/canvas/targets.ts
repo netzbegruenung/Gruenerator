@@ -1,4 +1,9 @@
-import { type SiteBlock, type SiteDraft, type SiteImageFocus } from '@gruenerator/contracts';
+import {
+  type SiteBlock,
+  siteBlocksOf,
+  type SiteDraft,
+  type SiteImageFocus,
+} from '@gruenerator/contracts';
 
 import { type SiteDraftActions } from '../../draft/SiteDraftContext';
 import { type EditorSelection } from '../../stores/editorStore';
@@ -22,7 +27,7 @@ export interface ImageTarget {
 }
 
 const findBlock = (draft: SiteDraft, id: string): SiteBlock | undefined =>
-  draft.blocks.find((block) => block.id === id);
+  siteBlocksOf(draft.pages).find((block) => block.id === id);
 
 const PORTRAIT: ImageTarget = {
   path: 'profile_image',

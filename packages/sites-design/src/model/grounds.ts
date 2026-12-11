@@ -150,7 +150,8 @@ export function blockGrounds(
   blocks: readonly SiteBlock[],
   variant: SiteVariant,
   locale: SupportedLocale,
-  hasPortrait: boolean
+  hasPortrait: boolean,
+  top: SiteGround | null = null
 ): Map<string, SiteGround> {
   const grounds = new Map<string, SiteGround>();
   const shown = blocks.filter((block) => !block.hidden);
@@ -158,7 +159,7 @@ export function blockGrounds(
     block?.background && !blockOnPhoto(block, hasPortrait)
       ? backgroundGround(block.background, locale)
       : null;
-  let above: SiteGround | null = null;
+  let above: SiteGround | null = top;
   let aboveType: SiteBlock['type'] | null = null;
   let shownIndex = 0;
   for (const block of blocks) {

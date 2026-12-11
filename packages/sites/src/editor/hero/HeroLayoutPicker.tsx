@@ -40,9 +40,10 @@ function HeroThumbnail({ layout, tall }: { layout: SiteHeroLayout; tall: boolean
   }, []);
 
   const snapshot = useMemo(() => {
-    const hero = draft.blocks.find((block) => block.type === 'hero');
-    const blocks = hero ? [{ ...hero, layout }] : [];
-    return buildSitePreviewSnapshot(siteDraftToSnapshotSource({ ...draft, blocks }, null), locale);
+    const home = draft.pages[0]!;
+    const hero = home.blocks.find((block) => block.type === 'hero');
+    const pages = [{ ...home, blocks: hero ? [{ ...hero, layout }] : [] }];
+    return buildSitePreviewSnapshot(siteDraftToSnapshotSource({ ...draft, pages }, null), locale);
   }, [draft, layout, locale]);
 
   return (
