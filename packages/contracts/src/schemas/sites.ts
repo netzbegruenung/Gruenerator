@@ -16,6 +16,7 @@ import {
   SITE_ABOUT_MAX_LENGTH,
   SITE_THEME_CONTENT_MAX_LENGTH,
 } from './richtext.js';
+import { siteClaimSchema } from './siteClaim.js';
 import { localeSchema, type SupportedLocale } from './userProfile.js';
 
 export const SITE_HANDLE_MIN = 3;
@@ -163,10 +164,18 @@ export const siteHeaderStyleSchema = z.enum(['weiss', 'farbig']);
 export type SiteHeaderStyle = z.infer<typeof siteHeaderStyleSchema>;
 export const DEFAULT_SITE_HEADER_STYLE: SiteHeaderStyle = 'weiss';
 
-/** Hero layout: portrait beside the text, or the portrait as a full-bleed backdrop. Absent means portrait. */
-export const siteHeroLayoutSchema = z.enum(['portrait', 'vollbild']);
+/**
+ * Hero layout: portrait beside the text, the portrait as a full-bleed backdrop, or the portrait
+ * full-bleed with the text on a card. Absent means portrait.
+ */
+export const siteHeroLayoutSchema = z.enum(['portrait', 'vollbild', 'karte']);
 export type SiteHeroLayout = z.infer<typeof siteHeroLayoutSchema>;
 export const DEFAULT_SITE_HERO_LAYOUT: SiteHeroLayout = 'portrait';
+
+/** The layouts that fill the hero with the portrait; the only ones that show the claim. */
+export function isPhotoHeroLayout(layout: SiteHeroLayout | undefined): boolean {
+  return layout === 'vollbild' || layout === 'karte';
+}
 
 /**
  * A block's own background, chosen over the colour variant. Absent means automatic: the variant
@@ -276,6 +285,7 @@ export interface SiteBlockFields {
   /** A short accent bar under the block's heading. Absent means no bar. */
   headingBar: z.ZodOptional<z.ZodBoolean>;
   layout: z.ZodOptional<typeof siteHeroLayoutSchema>;
+  claim: z.ZodOptional<typeof siteClaimSchema>;
 }
 
 export function siteBlockObjects(f: SiteBlockFields) {
@@ -286,7 +296,7 @@ export function siteBlockObjects(f: SiteBlockFields) {
     headingBar: f.headingBar,
   };
   return {
-    hero: z.object({ ...base, type: z.literal('hero'), layout: f.layout }),
+    hero: z.object({ ...base, type: z.literal('hero'), layout: f.layout, claim: f.claim }),
     about: z.object({
       ...base,
       type: z.literal('about'),
@@ -414,6 +424,7 @@ const ROW_BLOCKS = siteBlockObjects({
   background: siteBlockBackgroundSchema.optional(),
   headingBar: z.boolean().optional(),
   layout: siteHeroLayoutSchema.optional(),
+  claim: siteClaimSchema.optional(),
 });
 
 export const siteBlockSchema = z.discriminatedUnion('type', [
@@ -741,6 +752,7 @@ function snapshotSchemaFor(mode: 'publish' | 'preview') {
     background: lenient(siteBlockBackgroundSchema.optional(), undefined),
     headingBar: lenient(z.boolean().optional(), undefined),
     layout: lenient(siteHeroLayoutSchema.optional(), undefined),
+    claim: lenient(siteClaimSchema.optional(), undefined),
   });
   const block = z.discriminatedUnion('type', [
     blockObjects.hero,

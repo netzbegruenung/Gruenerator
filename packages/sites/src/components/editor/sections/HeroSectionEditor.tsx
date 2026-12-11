@@ -1,14 +1,22 @@
 import {
+  claimText,
+  isPhotoHeroLayout,
   SITE_TAGLINE_MAX,
   SITE_TITLE_MAX,
   SITE_URL_MAX,
-  siteHeroLayoutSchema,
 } from '@gruenerator/contracts';
-import { Button, Input, Label, Textarea, ToggleGroup, ToggleGroupItem } from '@gruenerator/ui';
-import { useState } from 'react';
+import { getHeroClaimFragment } from '@gruenerator/contracts/site-ydoc';
+import { Button, Input, Label, Skeleton, Textarea } from '@gruenerator/ui';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { FiX } from 'react-icons/fi';
 
-import { useDraft, useDraftActions, useDraftBlock } from '../../../draft/SiteDraftContext';
+import {
+  useDraft,
+  useDraftActions,
+  useDraftBlock,
+  useSiteYdoc,
+} from '../../../draft/SiteDraftContext';
+import { HeroLayoutPicker } from '../../../editor/hero/HeroLayoutPicker';
 import { useFieldRegistry } from '../../../hooks/useFieldRegistry';
 import { Field, SectionHeading } from '../common/Field';
 import { FocalPointPicker } from '../common/FocalPointPicker';
@@ -25,15 +33,24 @@ const ALL_PLATFORMS = [
   { key: 'youtube', label: 'YouTube', placeholder: 'https://youtube.com/...' },
 ] as const;
 
-const LAYOUT_LABELS = { portrait: 'Porträt', vollbild: 'Vollbild' } as const;
+// Tiptap loads in its own chunk, only when the claim field shows.
+const ClaimEditor = lazy(() => import('../common/ClaimEditor'));
 
 export function HeroSectionEditor({ blockId }: { blockId: string }) {
   const { registerField, handleFieldFocus, handleFieldBlur } = useFieldRegistry();
   const { setField, setBlockField } = useDraftActions();
-  const layout = useDraftBlock(blockId, 'hero')?.layout ?? 'portrait';
+  const hero = useDraftBlock(blockId, 'hero');
+  const layout = hero?.layout ?? 'portrait';
+  const ydoc = useSiteYdoc();
+  const claimFragment = useMemo(() => getHeroClaimFragment(ydoc, blockId), [ydoc, blockId]);
+  const claimPath = `blocks.${blockId}.claim`;
   const name = useDraft((d) => d.site_title);
   const tagline = useDraft((d) => d.tagline);
   const profileImage = useDraft((d) => d.profile_image);
+  // The same test as the page: a photo layout with photo and claim shows the claim instead of
+  // greeting and tagline.
+  const claimShows =
+    isPhotoHeroLayout(layout) && profileImage !== '' && claimText(hero?.claim) !== '';
   const profileFocus = useDraft((d) => d.profileImageFocus ?? null);
   const socialLinks = useDraft((d) => d.social_links);
 
@@ -64,24 +81,25 @@ export function HeroSectionEditor({ blockId }: { blockId: string }) {
         <p id={`${blockId}-layout`} className="mb-1.5 block text-sm font-medium text-foreground">
           Kopfbereich
         </p>
-        <ToggleGroup
-          type="single"
+        <HeroLayoutPicker
           value={layout}
-          onValueChange={(next) => {
-            const parsed = siteHeroLayoutSchema.safeParse(next);
-            if (parsed.success) setBlockField(blockId, 'hero', { layout: parsed.data });
-          }}
-          variant="outline"
-          aria-labelledby={`${blockId}-layout`}
-          className="flex-wrap justify-start"
-        >
-          {siteHeroLayoutSchema.options.map((option) => (
-            <ToggleGroupItem key={option} value={option} className="h-auto px-3 py-2">
-              {LAYOUT_LABELS[option]}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+          onChange={(next) => setBlockField(blockId, 'hero', { layout: next })}
+          labelledBy={`${blockId}-layout`}
+        />
       </div>
+
+      {isPhotoHeroLayout(layout) && (
+        <Field panel={blockId} path={claimPath} htmlFor={`${blockId}-claim`} label="Spruch">
+          <Suspense fallback={<Skeleton className="h-24 rounded-md" />}>
+            <ClaimEditor
+              id={`${blockId}-claim`}
+              fragment={claimFragment}
+              onFocus={() => handleFieldFocus(blockId, claimPath)}
+              onBlur={handleFieldBlur}
+            />
+          </Suspense>
+        </Field>
+      )}
 
       <div className="flex gap-6 items-stretch mb-5 max-[600px]:flex-col max-[600px]:items-center">
         <div className="shrink-0 basis-[120px] w-[120px] min-w-[120px] flex flex-col max-[600px]:w-[100px]">
@@ -114,7 +132,17 @@ export function HeroSectionEditor({ blockId }: { blockId: string }) {
             />
           </Field>
 
-          <Field panel={blockId} path="tagline" htmlFor="hero-tagline" label="Tagline / Slogan">
+          <Field
+            panel={blockId}
+            path="tagline"
+            htmlFor="hero-tagline"
+            label="Tagline / Slogan"
+            hint={
+              claimShows
+                ? 'Steht nicht im Kopf der Seite, solange der Spruch angezeigt wird.'
+                : null
+            }
+          >
             <Textarea
               ref={(el) => registerField('tagline', el)}
               id="hero-tagline"
