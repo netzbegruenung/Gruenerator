@@ -180,11 +180,8 @@ function BlockRow({ block, index, blocks, label, selected, onSelect, onDelete }:
       >
         <Icon aria-hidden="true" className="size-4 shrink-0" />
         <span className="truncate">{label}</span>
-        {hidden && (
-          <span className="shrink-0 text-xs font-normal text-[var(--editor-text-muted)]">
-            Ausgeblendet
-          </span>
-        )}
+        {/* The crossed-out eye and the muted name show it; the word would crowd the name out. */}
+        {hidden && <span className="sr-only">Ausgeblendet</span>}
       </button>
       {!spec.pinned && (
         <div role="group" aria-label={`${label}: Aktionen`} className="flex shrink-0">
