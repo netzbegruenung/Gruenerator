@@ -301,7 +301,7 @@ describe('bar under a heading', () => {
     for (const page of pages()) {
       const on = withBlocks(
         page,
-        page.sections.blocks.map((block) => ({ ...block, headingBar: true }))
+        homeBlocks(page).map((block) => ({ ...block, headingBar: true }))
       );
       for (const [type, hasBar] of bars(html(on))) {
         expect([type, hasBar]).toEqual([type, HEADED_BLOCK_TYPES.has(type as never)]);
@@ -319,8 +319,8 @@ describe('blocks joined on one ground', () => {
 
   it('draws two text blocks in a row as one band with a short gap', () => {
     const page = textBlocksSnapshot();
-    const text = page.sections.blocks.find((block) => block.type === 'text') as SiteBlock;
-    const blocks = page.sections.blocks.flatMap((block) =>
+    const text = homeBlocks(page).find((block) => block.type === 'text') as SiteBlock;
+    const blocks = homeBlocks(page).flatMap((block) =>
       block === text ? [text, { ...text, id: 'text-2' }] : [block]
     );
     const [first, second] = sections(html(withBlocks(page, blocks))).filter((tag) =>

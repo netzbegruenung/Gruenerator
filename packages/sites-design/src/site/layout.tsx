@@ -81,7 +81,7 @@ export const PROSE = 'site:max-w-prose';
 export const PILL_LINK =
   'site:inline-flex site:min-h-11 site:items-center site:rounded-pill site:px-4 site:underline-offset-4 site:hover:underline';
 
-function AccentBar({ center }: { center: boolean }) {
+export function AccentBar({ center = false }: { center?: boolean }) {
   return (
     <span
       aria-hidden="true"
