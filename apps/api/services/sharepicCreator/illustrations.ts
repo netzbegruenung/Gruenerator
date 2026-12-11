@@ -15,6 +15,7 @@ import sharp from 'sharp';
 
 import { createLogger } from '../../utils/logger.js';
 import { FluxImageService } from '../flux/index.js';
+import { embedAiContentCredentials } from '../media/aiContentCredentials.js';
 import { getSharedMediaService } from '../sharedMediaService.js';
 import { getTreeBudget, treeBudgetSpentMessage, treeCostForImage } from '../trees/index.js';
 
@@ -236,7 +237,10 @@ export function createIllustrationPainter(userId: string): IllustrationPainter {
             // JPEG ringing around the motive would survive the cut as a halo.
             output_format: 'png',
           });
-          const cut = await cutOutFlat(await fs.readFile(stored.filePath));
+          // Das Freistellen läuft über sharp und verwirft die Kennzeichnung der Quelle.
+          const cut = await embedAiContentCredentials(
+            await cutOutFlat(await fs.readFile(stored.filePath))
+          );
           const share = await media.uploadMediaFile(userId, {
             fileBuffer: cut,
             originalFilename: 'infografik-illustration.png',
