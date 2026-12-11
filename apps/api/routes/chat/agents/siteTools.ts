@@ -177,7 +177,8 @@ export function makeSiteEditTool(ctx: PersonalToolCtx): Tool {
 
 Operationen ("op"):
 - set_page {rev (von page), site_title, tagline, profile_image, variant, header, contact_email, contact_phone}
-- set_block {block, rev, title, subtitle, text, image, layout, background, instagramUsername, button, link} — nur Felder, die der Blocktyp hat
+- set_block {block, rev, title, subtitle, text, image, layout, imagePosition, columns, background, instagramUsername, button, link} — nur Felder, die der Blocktyp hat
+- Layout: ein text-Block kann ein Bild neben dem Text tragen ("image", "imagePosition": links|rechts, ohne Angabe rechts; "" entfernt das Bild); themes, highlights und actions zeigen ihre Karten auf breiten Bildschirmen in 2 oder 3 Spalten ("columns": 2|3). Auf dem Handy stehen alle untereinander.
 - add_block {type, after?, page?, title?, text?, image?, items?} — neuer Block, ohne "after" ans Ende; "page" (Seiten-Id) bestimmt die Seite, sonst die von "after", sonst die Startseite
 - move_block {block, to}, hide_block {block, hidden} — "to" zählt ab 1 auf jeder Seite (Startseite: 1 = direkt unter dem Profil)
 - add_page {title, template?: leer|ueber-mich|themen|mitmachen, after?} — neue Unterseite (höchstens 8 Seiten, die Startseite zählt mit); set_subpage {page, rev, title?, slug?, hidden?}; move_page {page, to} (1 = direkt nach der Startseite); remove_page {page, rev} — lieber hidden, wenn die Person nur „weg“ sagt. Unterseiten haben kein Profil; "hidden" nimmt sie nur beim Veröffentlichen heraus.
