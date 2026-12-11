@@ -874,7 +874,9 @@ export {
   SITE_DRAFT_CHANGED_CODE,
   SITE_NOT_SEEDED_CODE,
   SITE_OPS_INVALID_CODE,
+  SITE_UNDO_GONE_CODE,
   siteOpsBodySchema,
+  siteUndoBodySchema,
 } from '../schemas/siteOps.js';
 export { siteMarkdownToRichText, siteRichTextToMarkdown } from './siteMarkdown.js';
 
@@ -1364,4 +1366,32 @@ export function applySiteOps(
     added = runOps(ydoc, ops, replay()).added;
   }, SITE_SERVER_ORIGIN);
   return { ok: true, added };
+}
+
+// ── Taking back a change from outside the editor ────────────────────────────
+
+const UNDO_ORIGIN = 'site-undo-replay';
+
+/**
+ * The update that takes back `change` (a Yjs update) made on a doc in state `before`. Replayed on
+ * a copy as a tracked change and undone there, so the result only removes what the change added
+ * and restores what it removed: applied to the live doc, edits made by others since stay. Works
+ * when the doc has been unloaded in between, because it needs nothing but the two updates.
+ */
+export function siteUndoUpdate(before: Uint8Array, change: Uint8Array): Uint8Array {
+  const copy = new Y.Doc();
+  try {
+    Y.applyUpdate(copy, before);
+    const manager = new Y.UndoManager(copy, {
+      trackedOrigins: new Set<unknown>([UNDO_ORIGIN]),
+      captureTimeout: Number.POSITIVE_INFINITY,
+    });
+    Y.applyUpdate(copy, change, UNDO_ORIGIN);
+    const mark = Y.encodeStateVector(copy);
+    while (manager.canUndo()) manager.undo();
+    manager.destroy();
+    return Y.encodeStateAsUpdate(copy, mark);
+  } finally {
+    copy.destroy();
+  }
 }

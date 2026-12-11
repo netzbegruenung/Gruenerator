@@ -245,7 +245,18 @@ export type SiteOpKind = SiteOp['op'];
 
 export const siteOpsSchema = z.array(siteOpSchema).min(1).max(SITE_OPS_MAX);
 
-export const siteOpsBodySchema = z.object({ ops: siteOpsSchema });
+/**
+ * Names one AI step (chat thread and turn). Changes sent under the same key are taken back
+ * together by `POST /internal/site/:id/undo`.
+ */
+export const siteUndoKeySchema = z.string().regex(/^[A-Za-z0-9:_-]{1,120}$/);
+
+export const siteOpsBodySchema = z.object({
+  ops: siteOpsSchema,
+  undoKey: siteUndoKeySchema.optional(),
+});
+
+export const siteUndoBodySchema = z.object({ undoKey: siteUndoKeySchema });
 
 export const siteOpIssueSchema = z.object({ path: z.string(), message: z.string() });
 export type SiteOpIssue = z.infer<typeof siteOpIssueSchema>;
@@ -254,3 +265,5 @@ export type SiteOpIssue = z.infer<typeof siteOpIssueSchema>;
 export const SITE_OPS_INVALID_CODE = 'SITE_OPS_INVALID';
 export const SITE_DRAFT_CHANGED_CODE = 'SITE_DRAFT_CHANGED';
 export const SITE_NOT_SEEDED_CODE = 'SITE_NOT_SEEDED';
+/** `POST /internal/site/:id/undo`: nothing (more) to take back under this key. */
+export const SITE_UNDO_GONE_CODE = 'SITE_UNDO_GONE';
