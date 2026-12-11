@@ -30,7 +30,7 @@ interface ToolbarButtonProps {
   children: React.ReactNode;
 }
 
-function ToolbarButton({ onClick, isActive, label, children }: ToolbarButtonProps) {
+export function ToolbarButton({ onClick, isActive, label, children }: ToolbarButtonProps) {
   return (
     <button
       type="button"
@@ -103,7 +103,7 @@ function Toolbar({ editor }: { editor: Editor }) {
   );
 }
 
-function CharCounter({ editor, maxLength }: { editor: Editor; maxLength: number }) {
+export function CharCounter({ editor, maxLength }: { editor: Editor; maxLength: number }) {
   const characters = useEditorState({
     editor,
     // The selector can run against an instance useEditor already destroyed (StrictMode rebuild),
