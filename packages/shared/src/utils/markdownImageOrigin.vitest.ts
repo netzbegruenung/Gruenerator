@@ -27,6 +27,17 @@ describe('isAllowedMarkdownImageSrc', () => {
     expect(allowed('//gruenerator.eu/a.png')).toBe(true);
   });
 
+  // The URL parser reads a scheme equal to its base's scheme, with one slash or
+  // none, as relative to that base. A browser on an https page resolves the same
+  // strings to the foreign http host, so they must never count as relative.
+  it('blocks scheme-bearing URLs without an authority', () => {
+    expect(allowed('http:/attacker.tld/leak.png')).toBe(false);
+    expect(allowed('http:attacker.tld/leak.png')).toBe(false);
+    expect(allowed('https:/attacker.tld/leak.png')).toBe(false);
+    expect(allowed('https:attacker.tld/leak.png')).toBe(false);
+    expect(allowed('HTTP:/attacker.tld/leak.png')).toBe(false);
+  });
+
   it('blocks backslash and control-character tricks', () => {
     expect(allowed('/\\attacker.tld/a.png')).toBe(false);
     expect(allowed('/\t/attacker.tld/a.png')).toBe(false);

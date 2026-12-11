@@ -8,9 +8,11 @@
  * else is shown as its alt text. Links stay as they are: they need a click.
  */
 
-// Base used to tell a relative reference from an absolute one. A reference that
-// still resolves to this origin carried no host of its own.
-const RELATIVE_BASE = 'http://relative.invalid';
+// A reference is relative only when it names no scheme at all. Resolving it
+// against a stand-in base is not enough: the URL parser reads `http:/host` or
+// `http:host` as relative whenever the base has the same scheme, while a browser
+// on an https page resolves the same string to the foreign http host.
+const SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
 
 // Raster formats only; an SVG data URL can carry script and nested references.
 const DATA_IMAGE_RE = /^data:image\/(?:png|jpe?g|gif|webp|avif);base64,[a-z0-9+/=\s]*$/i;
@@ -41,12 +43,6 @@ export function isAllowedMarkdownImageSrc(
   if (/[\u0000-\u001f\\]/.test(value)) return false;
   if (DATA_IMAGE_RE.test(value)) return true;
   if (value.startsWith('//')) return matchesOrigin(value, allowedOrigins);
-  let parsed: URL;
-  try {
-    parsed = new URL(value, RELATIVE_BASE);
-  } catch {
-    return false;
-  }
-  if (parsed.origin === RELATIVE_BASE) return true;
+  if (!SCHEME_RE.test(value)) return true;
   return matchesOrigin(value, allowedOrigins);
 }
