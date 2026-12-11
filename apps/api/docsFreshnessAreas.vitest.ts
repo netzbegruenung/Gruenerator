@@ -141,9 +141,9 @@ describe('foldersForChangedFiles', () => {
   });
 
   it('routes a provider-routing change to the pages that name providers', () => {
-    // The 08/2026 case: Mistral Medium moved off Scaleway. Three pages carry
-    // that claim — the research guide (guides/chat/im-chat-recherchieren.mdx), the sustainability page
-    // (basics/nachhaltigkeit.md) and the README's provider list.
+    // The 08/2026 case: Mistral Medium moved off Scaleway. Two pages carry
+    // that claim — the sustainability page (basics/nachhaltigkeit.md) and the
+    // README's provider list.
     const folders = foldersForChangedFiles([
       'apps/api/services/ai/providerInstances.ts',
       'apps/api/services/ai/providers.ts',
@@ -202,7 +202,7 @@ describe('unpublishedDocMatcher', () => {
     const isUnpublished = unpublishedDocMatcher(config);
     expect(isUnpublished('integrationen/chrome-erweiterung.md')).toBe(true);
     expect(isUnpublished('intern/korpus/analyse.md')).toBe(true);
-    expect(isUnpublished('guides/chat/im-chat-recherchieren.mdx')).toBe(false);
+    expect(isUnpublished('guides/chat/dateien-im-chat-auswerten.mdx')).toBe(false);
     expect(isUnpublished('internals.md')).toBe(false);
   });
 
