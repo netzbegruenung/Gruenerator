@@ -38,6 +38,10 @@ import { shouldCompress } from './middleware/compressionFilter.js';
 import { jsonBody } from './middleware/jsonBody.js';
 import { requireInstanceAdminMiddleware } from './middleware/requireInstanceAdminMiddleware.js';
 import {
+  CUSTOM_DOMAIN_LIST_PATH,
+  customDomainListHandler,
+} from './routes/sites/public/customDomainList.js';
+import {
   createSiteAssets,
   defaultSiteAssetPaths,
   type SiteAssets,
@@ -49,7 +53,6 @@ import {
   createSitesUnavailableGate,
   sitesReadLimiter,
 } from './routes/sites/public/sitesHostGate.js';
-import { TLS_ASK_PATH, tlsAskHandler } from './routes/sites/public/tlsAsk.js';
 import { setupRoutes } from './routes.js';
 import {
   startModelLatencyCleanup,
@@ -273,7 +276,7 @@ async function startWorker(): Promise<void> {
     const ownDomains = assets !== null && customDomainTarget() !== null;
     if (ownDomains) {
       startCustomHostRefresh();
-      app.get(TLS_ASK_PATH, sitesReadLimiter, tlsAskHandler);
+      app.get(CUSTOM_DOMAIN_LIST_PATH, sitesReadLimiter, customDomainListHandler);
     }
     app.use(
       assets

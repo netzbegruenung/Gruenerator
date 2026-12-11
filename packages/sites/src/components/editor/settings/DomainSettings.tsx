@@ -13,6 +13,9 @@ export const DOMAIN_PROBLEM_MESSAGES: Record<SiteDomainProblem, string> = {
   dns_error: 'Das DNS hat gerade nicht geantwortet. Wir versuchen es gleich noch einmal.',
 };
 
+/** The host fetches the certificate within this time after activation (Salt timer). */
+const CERT_SETUP_MS = 10 * 60 * 1000;
+
 const STATUS_TEXT: Record<SiteDomain['status'], string> = {
   pending: 'Wartet auf die DNS-Einträge',
   active: 'Verbunden',
@@ -94,6 +97,14 @@ function ConnectedDomain({
           ` · ${domain.hostname}`
         )}
       </p>
+      {domain.status === 'active' &&
+        domain.verified_at &&
+        Date.now() - Date.parse(domain.verified_at) < CERT_SETUP_MS && (
+          <p className="text-sm text-grey-600 dark:text-grey-400">
+            Die Verschlüsselung wird gerade eingerichtet. In bis zu zehn Minuten ist deine Website
+            unter der Domain erreichbar.
+          </p>
+        )}
       {domain.problem && domain.status !== 'active' && (
         <p className="text-sm text-grey-600 dark:text-grey-400">
           {DOMAIN_PROBLEM_MESSAGES[domain.problem]}

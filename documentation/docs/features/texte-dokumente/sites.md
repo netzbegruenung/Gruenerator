@@ -53,7 +53,7 @@ Hast du eine eigene Domain (etwa `www.dein-name.de`), kann deine Website auch do
 2. Der Editor zeigt dir zwei DNS-Einträge: einen **CNAME** (bei einer Domain ohne `www.` stattdessen **A**- und **AAAA**-Einträge) und einen **TXT**-Eintrag mit einem Prüfcode. Trag beide bei dem Anbieter ein, bei dem deine Domain liegt.
 3. Bis die Einträge wirken, kann es einige Minuten bis Stunden dauern. Der Grünerator prüft regelmäßig von selbst; mit **Jetzt prüfen** geht es sofort.
 
-Sobald die Domain verbunden ist, leitet `grsites.de/<name>` auf sie weiter. Zeigt auch die Schreibweise mit bzw. ohne `www.` auf uns, leitet sie ebenfalls weiter. **Lass den TXT-Eintrag stehen**, solange die Domain verbunden ist: Fehlt er oder zeigt die Domain woanders hin, wird sie getrennt, und die Website ist wieder nur unter `grsites.de/<name>` erreichbar.
+Sobald die Domain verbunden ist, richtet der Grünerator die Verschlüsselung für sie ein; das dauert bis zu zehn Minuten. Danach leitet `grsites.de/<name>` auf sie weiter. Zeigt auch die Schreibweise mit bzw. ohne `www.` auf uns, leitet sie ebenfalls weiter. **Lass den TXT-Eintrag stehen**, solange die Domain verbunden ist: Fehlt er oder zeigt die Domain woanders hin, wird sie getrennt, und die Website ist wieder nur unter `grsites.de/<name>` erreichbar.
 
 ## Impressum und Datenschutz
 

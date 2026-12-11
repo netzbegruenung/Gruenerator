@@ -229,8 +229,9 @@ const envSchema = z.object({
     .optional(),
   SITES_REPORT_EMAIL: z.string().trim().optional(),
   /**
-   * Name, auf den eigene Domains von Websites zeigen (`domains.grsites.de`): löst auf die IPs des
-   * Caddy auf, der die Zertifikate holt (Salt). Unset = eigene Domains sind aus.
+   * Name, auf den eigene Domains von Websites zeigen (Prod `grsites.de`, beta `beta.grsites.de`):
+   * seine Adressen sind die des Servers, dessen nginx die Zertifikate per Timer holt (Salt).
+   * Unset = eigene Domains sind aus.
    */
   SITES_CUSTOM_DOMAIN_TARGET: z
     .string()
