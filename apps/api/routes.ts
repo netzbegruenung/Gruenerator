@@ -145,6 +145,7 @@ import {
 } from './routes/sharepic/sharepic_text/index.js';
 import { mountSharepicTextContractRouter } from './routes/sharepic/sharepic_text/sharepicTextContractRouter.js';
 import { type SharepicRequest } from './routes/sharepic/sharepic_text/types.js';
+import { mountSharepicMailContractRouter } from './routes/sharepicMail/sharepicMailContractRouter.js';
 import { mountSheetsContractRouter } from './routes/sheets/sheetsContractRouter.js';
 import { mountSitesContractRouter } from './routes/sites/sitesContractRouter.js';
 import { mountSkillPromptContractRouter } from './routes/skills/skillPromptContractRouter.js';
@@ -1011,6 +1012,11 @@ export async function setupRoutes(app: Application): Promise<void> {
   // handler can attribute feedback to the signed-in user; tight dedicated limiter.
   app.use('/api/feedback', requireAuth, feedbackLimiter);
   mountFeedbackContractRouter(app);
+  // „Per Mail senden“: renders a sharepic and mails it to the person's own
+  // address. Per-person limit in Redis, so it holds across cluster workers.
+  const sharepicMailLimiter = rateLimitMiddleware('sharepic_mail', { autoIncrement: true });
+  app.use('/api/sharepic-mail', requireAuth, sharepicMailLimiter);
+  mountSharepicMailContractRouter(app);
   // Support-Chat, person side: own chat only; requireAuth at the prefix.
   app.use('/api/support', requireAuth, supportWriteLimiter);
   mountSupportContractRouter(app);

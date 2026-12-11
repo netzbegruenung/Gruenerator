@@ -64,6 +64,7 @@ export { memoryContract, type MemoryContract } from './memoryContract.js';
 export { privacyContract, type PrivacyContract } from './privacyContract.js';
 export { emailContract } from './emailContract.js';
 export { feedbackContract } from './feedbackContract.js';
+export { sharepicMailContract } from './sharepicMailContract.js';
 export { newsletterContract } from './newsletterContract.js';
 export { contentReportContract } from './contentReportContract.js';
 export { adminReportsContract } from './adminReportsContract.js';
