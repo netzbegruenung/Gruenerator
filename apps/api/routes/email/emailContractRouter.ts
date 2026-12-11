@@ -4,10 +4,6 @@
  * Currently mounts:
  *   - POST /api/email/test  → send a test email to the authenticated user
  *
- * The richer /api/email/send-content endpoint stays on the legacy router for
- * now (multipart-adjacent attachment handling that's awkward to express in
- * ts-rest without a multipart contract helper). Migrate when needed.
- *
  * Auth is applied at the /api/email prefix in routes.ts before this mounts,
  * so handlers can assume `req.user` is populated.
  */
