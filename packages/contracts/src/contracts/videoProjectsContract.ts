@@ -75,6 +75,21 @@ export const videoProjectsContract = c.router({
     summary: 'Rename a video project or change its aspect ratio',
   },
 
+  /** POST /api/video-projects/:id/duplicate — a private copy for the caller (who may read it). */
+  duplicate: {
+    method: 'POST',
+    path: '/api/video-projects/:id/duplicate',
+    pathParams: z.object({ id: z.string() }),
+    body: c.noBody(),
+    responses: {
+      201: videoProjectSchema,
+      401: videoProjectErrorResponseSchema,
+      404: videoProjectErrorResponseSchema,
+      500: videoProjectErrorResponseSchema,
+    },
+    summary: 'Duplicate a video project',
+  },
+
   delete: {
     method: 'DELETE',
     path: '/api/video-projects/:id',

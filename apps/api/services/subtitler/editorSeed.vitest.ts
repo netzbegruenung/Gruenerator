@@ -6,6 +6,7 @@ import { getSharedMediaService } from '../sharedMediaService.js';
 import {
   aspectRatioFor,
   buildEditorSeed,
+  buildMediaEditorSeed,
   captionTemplateFor,
   clipStartsFor,
   displaySize,
@@ -116,5 +117,33 @@ describe('buildEditorSeed', () => {
     expect(createVideoShare).toHaveBeenCalledTimes(1);
     expect(a.status).toBe('ok');
     expect(b.status).toBe('ok');
+  });
+});
+
+describe('buildMediaEditorSeed', () => {
+  const item = {
+    share_token: 'tok',
+    title: null,
+    original_filename: 'rede.mp4',
+    duration: 12.5,
+    image_metadata: { width: 1920, height: 1080 },
+  };
+
+  it('is one clip without words, on the canvas closest to the video', () => {
+    expect(buildMediaEditorSeed(item)).toEqual({
+      title: 'rede.mp4',
+      video: { shareToken: 'tok', duration: 12.5, width: 1920, height: 1080, clipStarts: [0] },
+      aspectRatio: '16:9',
+      captionTemplate: 'schlagschatten',
+      heightPreference: 'tief',
+      words: [],
+    });
+  });
+
+  it('falls back to 9:16 and a zero duration while the poster job has not probed it', () => {
+    const seed = buildMediaEditorSeed({ ...item, duration: null, image_metadata: null }, 'de-AT');
+    expect(seed.aspectRatio).toBe('9:16');
+    expect(seed.video.duration).toBe(0);
+    expect(seed.captionTemplate).toBe('at-schlagschatten');
   });
 });
