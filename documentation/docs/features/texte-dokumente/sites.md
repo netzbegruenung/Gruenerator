@@ -33,11 +33,21 @@ Du kannst unter anderem:
 - bei Bildern den **Bildausschnitt** über einen Fokuspunkt festlegen,
 - die **Angaben für das Impressum** eintragen.
 
+### Unterseiten
+
+Eine neue Website ist eine **einzige Seite** (One-Pager), die **Startseite**. Wer mehr Platz braucht, legt unter **Seite → Unterseite hinzufügen** bis zu sieben **Unterseiten** an, etwa „Über mich“ unter `grsites.de/<name>/ueber-mich`. Zur Wahl stehen vier Vorlagen: eine leere Seite mit einem Textabschnitt, „Über mich“, „Themen“ und „Mitmachen“.
+
+- Titel und Pfad änderst du in der Seitenliste. Der Pfad ändert sich beim Umbenennen nicht von selbst, damit geteilte Links weiter funktionieren.
+- Sobald es Unterseiten gibt, steht oben auf der Website eine Navigation (am Handy als Menü) und unten eine Liste aller Seiten.
+- Ein Knopf in **Aktionen** oder im **Aufruf-Band** kann auf eine Unterseite zeigen: unter dem Link-Feld steht dafür „Unterseite: …“.
+- Eine **ausgeblendete** Unterseite ist öffentlich nicht erreichbar. Zeigt noch ein Knopf auf sie, lässt sich die Website erst nach einer Änderung des Links veröffentlichen.
+- Die Startseite lässt sich nicht ausblenden oder löschen; das Profil steht nur dort.
+
 Deine Änderungen sind zunächst nur ein **Entwurf**. Die veröffentlichte Website ändert sich erst, wenn du **Änderungen veröffentlichen** wählst. Der Editor zeigt dir, ob die Website „Nicht veröffentlicht“, „Website veröffentlicht“ oder „Änderungen nicht veröffentlicht“ ist.
 
 ## Im Chat
 
-Du kannst deine Websites auch im **Chat** bauen und ändern, etwa „Bau mir eine Website als Kandidatin für den Stadtrat in Musterstadt“ oder „Schreib den Über-mich-Text meiner Website kürzer“. Der Chat legt die Website als Entwurf an und ändert den Entwurf direkt; hast du den Editor offen, siehst du die Änderung dort sofort. **Veröffentlichen** fragt immer vorher bei dir nach. Das Impressum trägst du weiterhin selbst im Editor ein.
+Du kannst deine Websites auch im **Chat** bauen und ändern, etwa „Bau mir eine Website als Kandidatin für den Stadtrat in Musterstadt“ „Schreib den Über-mich-Text meiner Website kürzer“ oder „Leg eine Unterseite ‚Meine Themen‘ an“. Der Chat legt die Website als Entwurf an und ändert den Entwurf direkt; hast du den Editor offen, siehst du die Änderung dort sofort. **Veröffentlichen** fragt immer vorher bei dir nach. Das Impressum trägst du weiterhin selbst im Editor ein.
 
 Über den Grünerator-MCP-Server stehen dieselben Werkzeuge auch anderen KI-Assistenten zur Verfügung. Bilder übernimmt der Chat nur aus deiner Mediathek oder aus den Stockbildern, keine Bilder aus dem Netz.
 
