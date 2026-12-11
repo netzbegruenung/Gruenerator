@@ -1,14 +1,30 @@
 import {
+  isPhotoHeroLayout,
   SITE_TAGLINE_MAX,
   SITE_TITLE_MAX,
   SITE_URL_MAX,
   siteHeroLayoutSchema,
+  type SiteHeroLayout,
 } from '@gruenerator/contracts';
-import { Button, Input, Label, Textarea, ToggleGroup, ToggleGroupItem } from '@gruenerator/ui';
-import { useState } from 'react';
+import { getHeroClaimFragment } from '@gruenerator/contracts/site-ydoc';
+import {
+  Button,
+  Input,
+  Label,
+  Skeleton,
+  Textarea,
+  ToggleGroup,
+  ToggleGroupItem,
+} from '@gruenerator/ui';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { FiX } from 'react-icons/fi';
 
-import { useDraft, useDraftActions, useDraftBlock } from '../../../draft/SiteDraftContext';
+import {
+  useDraft,
+  useDraftActions,
+  useDraftBlock,
+  useSiteYdoc,
+} from '../../../draft/SiteDraftContext';
 import { useFieldRegistry } from '../../../hooks/useFieldRegistry';
 import { Field, SectionHeading } from '../common/Field';
 import { FocalPointPicker } from '../common/FocalPointPicker';
@@ -25,12 +41,22 @@ const ALL_PLATFORMS = [
   { key: 'youtube', label: 'YouTube', placeholder: 'https://youtube.com/...' },
 ] as const;
 
-const LAYOUT_LABELS = { portrait: 'Porträt', vollbild: 'Vollbild' } as const;
+const LAYOUT_LABELS: Record<SiteHeroLayout, string> = {
+  portrait: 'Porträt',
+  vollbild: 'Vollbild',
+  karte: 'Karte',
+};
+
+// Tiptap loads in its own chunk, only when the claim field shows.
+const ClaimEditor = lazy(() => import('../common/ClaimEditor'));
 
 export function HeroSectionEditor({ blockId }: { blockId: string }) {
   const { registerField, handleFieldFocus, handleFieldBlur } = useFieldRegistry();
   const { setField, setBlockField } = useDraftActions();
   const layout = useDraftBlock(blockId, 'hero')?.layout ?? 'portrait';
+  const ydoc = useSiteYdoc();
+  const claimFragment = useMemo(() => getHeroClaimFragment(ydoc, blockId), [ydoc, blockId]);
+  const claimPath = `blocks.${blockId}.claim`;
   const name = useDraft((d) => d.site_title);
   const tagline = useDraft((d) => d.tagline);
   const profileImage = useDraft((d) => d.profile_image);
@@ -82,6 +108,19 @@ export function HeroSectionEditor({ blockId }: { blockId: string }) {
           ))}
         </ToggleGroup>
       </div>
+
+      {isPhotoHeroLayout(layout) && (
+        <Field panel={blockId} path={claimPath} htmlFor={`${blockId}-claim`} label="Spruch">
+          <Suspense fallback={<Skeleton className="h-24 rounded-md" />}>
+            <ClaimEditor
+              id={`${blockId}-claim`}
+              fragment={claimFragment}
+              onFocus={() => handleFieldFocus(blockId, claimPath)}
+              onBlur={handleFieldBlur}
+            />
+          </Suspense>
+        </Field>
+      )}
 
       <div className="flex gap-6 items-stretch mb-5 max-[600px]:flex-col max-[600px]:items-center">
         <div className="shrink-0 basis-[120px] w-[120px] min-w-[120px] flex flex-col max-[600px]:w-[100px]">
