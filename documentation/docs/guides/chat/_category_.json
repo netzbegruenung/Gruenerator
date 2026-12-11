@@ -1,0 +1,7 @@
+{
+  "label": "Chat",
+  "position": 0,
+  "collapsible": false,
+  "description": "Im Chat recherchieren, Quellen prüfen und Dateien auswerten.",
+  "link": { "type": "generated-index", "slug": "/guides/chat" }
+}
