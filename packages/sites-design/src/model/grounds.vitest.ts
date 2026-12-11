@@ -85,6 +85,13 @@ describe('blockGrounds with a chosen background', () => {
     expect(blockOnPhoto(hero, false)).toBe(false);
     expect(grounds([hero])).toEqual(['surface']);
   });
+
+  it('treats the card hero like the full-bleed one', () => {
+    const hero = { id: 'h', type: 'hero', layout: 'karte' } as SiteBlock;
+    expect(blockOnPhoto(hero, true)).toBe(true);
+    expect(blockOnPhoto(hero, false)).toBe(false);
+    expect(grounds([hero])).toEqual(['deep']);
+  });
 });
 
 describe('text that flows on', () => {
