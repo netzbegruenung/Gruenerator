@@ -1467,7 +1467,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Grenzen",
     "anchor": "#grenzen",
     "category": "Guides",
-    "text": "| | ------------------------------------- | ---------------------------- | Dateien pro Nachricht | | Größe je Datei | | Alle Dateien einer Nachricht zusammen | | Wählst du mehrere Dateien auf einmal aus und der Grünerator kann eine davon nicht lesen, bekommst du für diese eine Datei einen Hinweis mit der Liste der erlaubten Typen. Die übrigen Dateien der Auswahl hängen ganz normal an — du musst nichts erneut anhängen."
+    "text": "Pro Nachricht kannst du bis zu Dateien anhängen, jede bis und alle zusammen bis . Wählst du mehrere Dateien auf einmal aus und der Grünerator kann eine davon nicht lesen, bekommst du für diese eine Datei einen Hinweis mit der Liste der erlaubten Typen. Die übrigen Dateien der Auswahl hängen ganz normal an — du musst nichts erneut anhängen."
   },
   {
     "url": "/docs/guides/chat/dateien-im-chat-auswerten",
@@ -1795,7 +1795,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Rezepte nutzen",
     "anchor": "#rezepte-nutzen",
     "category": "Guides",
-    "text": "Wähle auf der Seite deines Landesverbands oder per @ das passende Rezept. Ein Rezept durchsucht, soweit vorhanden, Pressemitteilungen, Beschlüsse und Wahlprogramme des Landesverbands. Nenne im Chat dein Anliegen und prüfe die Quellen. Aufgabe | Beispielauftrag | --------------------- | --------------------------------------------------------------------------------- | Öffentlichkeitsarbeit | „Schreib eine Pressemitteilung zu unserem neuen Radverkehrskonzept.“ | Bürger*innenanfragen | „Beantworte die Frage zum Ausbau der Busverbindung und nenne unsere Position.“ | Wahlprüfsteine | „Beantworte die eingefügten Wahlprüfsteine im selben Format.“ | Beschlussanträge | „Entwirf einen Beschlussantrag zum Hitzeschutz auf Grundlage unserer Beschlüsse.“ | Wahlprogramm | „Prüfe, ob diese Aussage durch unser Wahlprogramm gedeckt ist.“ | Für die Grünen Österreich findest du die passenden Rezepte. Wähle als Wissensquelle im Chat bei Bedarf @at. Nenne im Auftrag das zuständige Gremium, etwa Nationalrat oder Gemeinderat. Ob ein Rezept für Beschlussanträge oder das Wahlprogramm verfügbar ist, siehst du auf der jeweiligen Verbandsseite."
+    "text": "Wähle auf der Seite deines Landesverbands oder per @ das passende Rezept. Ein Rezept durchsucht, soweit vorhanden, Pressemitteilungen, Beschlüsse und Wahlprogramme des Landesverbands. Nenne im Chat dein Anliegen und prüfe die Quellen, etwa: „Schreib eine Pressemitteilung zu unserem neuen Radverkehrskonzept.“ oder „Beantworte die eingefügten Wahlprüfsteine im selben Format.“ Für die Grünen Österreich findest du die passenden Rezepte. Wähle als Wissensquelle im Chat bei Bedarf @at. Nenne im Auftrag das zuständige Gremium, etwa Nationalrat oder Gemeinderat. Ob ein Rezept für Beschlussanträge oder das Wahlprogramm verfügbar ist, siehst du auf der jeweiligen Verbandsseite."
   },
   {
     "url": "/docs/guides/einrichten/landesverband-einrichten",
@@ -2259,31 +2259,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Rezepte auswählen",
     "anchor": "#rezepte-auswählen",
     "category": "Guides",
-    "text": "@presse Pressemitteilung @instagram Instagram @facebook Facebook @twitter Twitter / X @linkedin LinkedIn @reel Reel / TikTok @aktion Aktionsideen @wahlpruefstein Wahlprüfsteine @buergermail Bürgerinnen-Mail @antrag Antrag für Stadt- oder Gemeinderat @rede Rede @bundestagsrecherche Bundestag-Recherche @visuelle-bausteine Diagramme & Grafiken @sharepic-gestalten Sharepic gestalten @presse-berlin-partei PM Berlin (Partei) @presse-berlin-fraktion PM Berlin (Fraktion) @insta-berlin Insta Berlin @presse-mv-partei PM MV (Partei) @presse-mv-fraktion PM MV (Fraktion) @insta-mv Insta MV @presse-thueringen PM Thüringen @insta-thueringen Insta Thüringen @presse-brandenburg PM Brandenburg @insta-brandenburg Insta Brandenburg @presse-bayern-partei PM Bayern (Partei) @presse-bayern-fraktion PM Bayern (Fraktion) @presse-hessen-partei PM Hessen (Partei) @presse-hessen-fraktion PM Hessen (Fraktion) @presse-at Aussendung (AT) @presse-nrw PM NRW @presse-saarland PM Saarland @presse-sachsen PM Sachsen @presse-sachsen-anhalt-partei PM Sachsen-Anhalt (Partei) @presse-sachsen-anhalt-fraktion PM Sachsen-Anhalt (Fraktion) @insta-nrw Insta NRW @insta-saarland Insta Saarland @insta-sachsen Insta Sachsen"
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/texte-im-chat-schreiben",
-    "pageTitle": "Texte im Chat schreiben",
-    "heading": "Rezepte auswählen",
-    "anchor": "#rezepte-auswählen",
-    "category": "Guides",
-    "text": "@insta-bayern Insta Bayern @insta-hessen Insta Hessen @insta-sachsen-anhalt Insta Sachsen-Anhalt @insta-at Insta Österreich @buerger-at Bürgerinnen-Mail Österreich @buerger-bayern Bürgerinnen-Mail Bayern @buerger-berlin Bürgerinnen-Mail Berlin @buerger-brandenburg Bürgerinnen-Mail Brandenburg @buerger-hamburg Bürgerinnen-Mail Hamburg @buerger-hessen Bürgerinnen-Mail Hessen @buerger-mv Bürgerinnen-Mail Mecklenburg-Vorpommern @buerger-nrw Bürgerinnen-Mail NRW @buerger-saarland Bürgerinnen-Mail Saarland @buerger-sachsen Bürgerinnen-Mail Sachsen @buerger-sachsen-anhalt Bürgerinnen-Mail Sachsen-Anhalt @buerger-schleswig-holstein Bürgerinnen-Mail Schleswig-Holstein @buerger-thueringen Bürgerinnen-Mail Thüringen @gj-insta Insta GRÜNE JUGEND @gj-insta-at Insta Grüne Jugend @wahlpruefstein-at Wahlprüfsteine Österreich @wahlpruefstein-bayern Wahlprüfsteine Bayern @wahlpruefstein-berlin Wahlprüfsteine Berlin @wahlpruefstein-brandenburg Wahlprüfsteine Brandenburg @wahlpruefstein-hamburg Wahlprüfsteine Hamburg @wahlpruefstein-hessen Wahlprüfsteine Hessen @wahlpruefstein-mv Wahlprüfsteine Mecklenburg-Vorpommern @wahlpruefstein-nrw Wahlprüfsteine NRW @wahlpruefstein-saarland Wahlprüfsteine"
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/texte-im-chat-schreiben",
-    "pageTitle": "Texte im Chat schreiben",
-    "heading": "Rezepte auswählen",
-    "anchor": "#rezepte-auswählen",
-    "category": "Guides",
-    "text": "Saarland @wahlpruefstein-sachsen Wahlprüfsteine Sachsen @wahlpruefstein-sachsen-anhalt Wahlprüfsteine Sachsen-Anhalt @wahlpruefstein-schleswig-holstein Wahlprüfsteine Schleswig-Holstein @wahlpruefstein-thueringen Wahlprüfsteine Thüringen @beschluss-bayern Beschlussantrag Bayern @beschluss-berlin Beschlussantrag Berlin @beschluss-brandenburg Beschlussantrag Brandenburg @beschluss-hessen Beschlussantrag Hessen @beschluss-mv Beschlussantrag Mecklenburg-Vorpommern @beschluss-nrw Beschlussantrag NRW @beschluss-saarland Beschlussantrag Saarland @beschluss-sachsen Beschlussantrag Sachsen @beschluss-sachsen-anhalt Beschlussantrag Sachsen-Anhalt @beschluss-thueringen Beschlussantrag Thüringen @wahlprogramm-bayern Wahlprogramm Bayern @wahlprogramm-berlin Wahlprogramm Berlin @wahlprogramm-brandenburg Wahlprogramm Brandenburg @wahlprogramm-sachsen Wahlprogramm Sachsen @wahlprogramm-sachsen-anhalt Wahlprogramm Sachsen-Anhalt @wahlprogramm-thueringen Wahlprogramm Thüringen @reisekosten-nrw Reisekosten NRW (Beta) @reisekosten-nrw-vorbereiten Reise vorbereiten NRW (Beta) @antragsgruen-seite Antragsgrün-Seite anlegen (Experimentell) @nuudel Terminumfrage mit nuudel (Experimentell)"
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/texte-im-chat-schreiben",
-    "pageTitle": "Texte im Chat schreiben",
-    "heading": "Rezepte auswählen",
-    "anchor": "#rezepte-auswählen",
-    "category": "Guides",
-    "text": "@einfache-sprache Einfache Sprache @leichte-sprache Leichte Sprache"
+    "text": "Rezepte geben dem Chat eine feste Vorlage für eine Textsorte. Tippe im Chat @ und wähle ein Rezept aus der Liste."
   },
   {
     "url": "/docs/guides/texte-dokumente/texte-im-chat-schreiben",
@@ -2323,7 +2299,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "1. Den Formulardienst verbinden",
     "anchor": "#1-den-formulardienst-verbinden",
     "category": "Guides",
-    "text": "Öffne im Grünerator Account-Menü → Konnektoren oder Einstellungen → Konnektoren. Suche unter Dienste verbinden nach deinem Anbieter und klicke auf Verbinden. Prüfe im Anmeldefenster, welches Konto du verbindest und welche Berechtigungen angefragt werden. Dienst | Welchen Eintrag wählst du? | Anmeldung | ----------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------ | Tally | Tally | Anmeldung bei Tally; alternativ oder API-Key | Typeform | Typeform für das reguläre Rechenzentrum | Anmeldung bei Typeform | Typeform mit EU-Hosting | Typeform (EU – .com) oder Typeform (EU – .eu) passend zu eurem Konto | Anmeldung bei Typeform | Die beiden EU-Einträge sind nicht austauschbar. EU-Hosting wird durch dein Typeform-Konto bestimmt, nicht durch die Sprache oder deinen Wohnort. Wenn du unsicher bist, kläre das mit eurer Administration oder dem Typeform-Support. Einzelheiten stehen in der Typeform-Anleitung zur MCP-Verbindung. Nach der Anmeldung erscheint der Dienst unter Verbunden. Prüfe Aktiv und klicke auf Testen. Wenn der Dienst schon verbunden ist, reicht diese Prüfung."
+    "text": "Öffne im Grünerator Account-Menü → Konnektoren oder Einstellungen → Konnektoren. Suche unter Dienste verbinden nach deinem Anbieter und klicke auf Verbinden. Prüfe im Anmeldefenster, welches Konto du verbindest und welche Berechtigungen angefragt werden. Wähle für Tally den Eintrag Tally und melde dich bei Tally an, alternativ mit API-Key. Für Typeform wählst du Typeform, bei einem Konto mit EU-Hosting Typeform (EU – .com) oder Typeform (EU – .eu), passend zu eurem Konto. Die beiden EU-Einträge sind nicht austauschbar. EU-Hosting wird durch dein Typeform-Konto bestimmt, nicht durch die Sprache oder deinen Wohnort. Wenn du unsicher bist, kläre das mit eurer Administration oder dem Typeform-Support. Einzelheiten stehen in der Typeform-Anleitung zur MCP-Verbindung. Nach der Anmeldung erscheint der Dienst unter Verbunden. Prüfe Aktiv und klicke auf Testen. Wenn der Dienst schon verbunden ist, reicht diese Prüfung."
   },
   {
     "url": "/docs/guides/verbinden/formulare-mit-tally-und-typeform",
@@ -2387,7 +2363,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Problem | Nächster Schritt | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | Der Chat liefert nur einen Textvorschlag | Wähle den verbundenen Dienst über @ aus und fordere ausdrücklich einen Entwurf in diesem Dienst an. | Es gibt nur einen leeren Entwurf | Prüfe, ob weitere Freigaben für Felder oder Einstellungen ausstehen. | Eine Pflichtangabe oder Auswahl stimmt nicht | Nenne das betroffene Feld und die gewünschte Änderung; lasse nur den vorhandenen Entwurf ändern. | Der Chat will noch einmal ein Formular anlegen | Lehne die Doppelanlage ab. Stoppe den Lauf und verweise in einer neuen Anfrage auf den bestehenden Entwurf. | Typeform meldet Konto- oder Zugriffsprobleme | Prüfe verbundenes Konto, Workspace und den zum Rechenzentrum passenden Eintrag. | Eine Typeform-Funktion ist nicht verfügbar | Prüfe die Meldung des Dienstes; manche Funktionen hängen vom Tarif und den Kontoberechtigungen ab. |"
+    "text": "Der Chat liefert nur einen Textvorschlag: Wähle den verbundenen Dienst über @ aus und fordere ausdrücklich einen Entwurf in diesem Dienst an. Es gibt nur einen leeren Entwurf: Prüfe, ob weitere Freigaben für Felder oder Einstellungen ausstehen. Eine Pflichtangabe oder Auswahl stimmt nicht: Nenne das betroffene Feld und die gewünschte Änderung; lasse nur den vorhandenen Entwurf ändern. Der Chat will noch einmal ein Formular anlegen: Lehne die Doppelanlage ab. Stoppe den Lauf und verweise in einer neuen Anfrage auf den bestehenden Entwurf. Typeform meldet Konto- oder Zugriffsprobleme: Prüfe verbundenes Konto, Workspace und den zum Rechenzentrum passenden Eintrag. Eine Typeform-Funktion ist nicht verfügbar: Prüfe die Meldung des Dienstes; manche Funktionen hängen vom Tarif und den Kontoberechtigungen ab."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2699,7 +2675,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Ergebnisse filtern",
     "anchor": "#ergebnisse-filtern",
     "category": "Guides",
-    "text": "Du kannst die Suchergebnisse nach Kategorien einschränken. Sag der KI einfach, wonach du filtern möchtest: „Zeig mir nur Praxishilfen im KommunalWiki zum Thema Haushalt\" „Europa-Analysen der Böll-Stiftung\" „Nur Fachtexte der Bundestagsfraktion zur Energiewende\""
+    "text": "Du kannst die Suchergebnisse nach Kategorien einschränken. Sag der KI einfach, wonach du filtern möchtest: „Zeig mir nur Praxishilfen im KommunalWiki zum Thema Haushalt\" „Europa-Analysen der Böll-Stiftung\" „Nur Fachtexte der Bundestagsfraktion zur Energiewende\" Die KI fragt automatisch die verfügbaren Filterwerte ab, bevor sie filtert. Du musst dir also keine exakten Werte merken — beschreib einfach, was du suchst. ---"
   },
   {
     "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
@@ -2731,7 +2707,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Öffentlichkeitsarbeit & Social Media",
     "anchor": "#öffentlichkeitsarbeit--social-media",
     "category": "Guides",
-    "text": "Erstellt plattformgerechte Inhalte für Presse und soziale Medien. Plattform | Format | Länge | -------------------- | ------------------------------------------- | ------------------ | Pressemitteilung | Journalistisch mit Lead-Absatz und W-Fragen | ca. 2.000 Zeichen | Instagram | Visuell ansprechend mit Hashtags | max. 600 Zeichen | Facebook | Locker, Community-fokussiert | 300–700 Zeichen | Twitter / X | Prägnant und direkt | max. 280 Zeichen | LinkedIn | Professionell, analytisch | max. 600 Zeichen | Reel / TikTok | 3-Akt-Skript (Hook → Main → CTA) | max. 1.500 Zeichen | Aktionsideen gehören trotz thematischer Nähe nicht in diese Tabelle: Sie sind ein Rezept des universellen Textassistenten, keine Plattform-Variante der Öffentlichkeitsarbeit. Frag einfach direkt danach. „Schreibe eine Pressemitteilung zum neuen Radverkehrskonzept\" „Erstelle einen Instagram-Post zur Verkehrswende\" „Schreibe ein Reel-Skript über bezahlbares Wohnen\" ---"
+    "text": "Erstellt plattformgerechte Inhalte für Pressemitteilungen, Instagram, Facebook, X, LinkedIn und Reel-Skripte, jeweils in passender Länge. Aktionsideen fragst du einfach direkt an. „Schreibe eine Pressemitteilung zum neuen Radverkehrskonzept\" „Erstelle einen Instagram-Post zur Verkehrswende\" „Schreibe ein Reel-Skript über bezahlbares Wohnen\" ---"
   },
   {
     "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
@@ -2771,7 +2747,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Suchmodi",
     "anchor": "#suchmodi",
     "category": "Guides",
-    "text": "Die Suche funktioniert in drei Modi — du musst den Modus normalerweise nicht angeben, denn der Standardmodus (Hybrid) liefert die besten Ergebnisse: Modus | Wann sinnvoll? | Beispiel | --------------------- | ------------------------------------ | ---------------------------------------------- | Hybrid (Standard) | Für fast alle Anfragen | „Was sagen die Grünen zu Klimaschutz?\" | Text | Exakte Begriffe, Paragraphen, Zahlen | „Finde §20a GG\", „Regierungsprogramm 2025\" | Semantisch | Abstrakte Konzepte, Argumente | „Argumente für die Verkehrswende\" | ---"
+    "text": "Die Suche kennt die Modi Hybrid, Text und Semantisch. Du musst den Modus normalerweise nicht angeben: der Standard Hybrid liefert die besten Ergebnisse. Für exakte Begriffe, Paragrafen oder Zahlen hilft der Textmodus. ---"
   },
   {
     "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
@@ -2788,14 +2764,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#universeller-textassistent",
     "category": "Guides",
     "text": "Für alle Textformen, die nicht in eine spezielle Kategorie fallen. Kann erstellen: Blogbeiträge, Newsletter, Flyer-Texte, Grußworte, Einladungen, Website-Inhalte, offene Briefe, Stellungnahmen und mehr. „Schreibe einen Newsletter-Text zu unserer Klimaschutz-Initiative\" „Erstelle eine Einladung zur Mitgliederversammlung am 15. März\" „Verfasse einen Blogbeitrag über die Verkehrswende in unserer Stadt\" ---"
-  },
-  {
-    "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
-    "pageTitle": "Was kann ich den Grünerator in ChatGPT & Co. fragen?",
-    "heading": "Verfügbare Filter je Sammlung",
-    "anchor": "#verfügbare-filter-je-sammlung",
-    "category": "Guides",
-    "text": "Sammlung | Filterbar nach | -------------------------------------------- | ------------------------------------------------------------------ | Alle | Themenbereich (primarycategory) | KommunalWiki | + Inhaltstyp (z.B. Praxishilfe, Artikel), Unterkategorien | Böll-Stiftung | + Inhaltstyp, Unterkategorien, Region (z.B. Europa, Asien, Nahost) | Bundestagsfraktion, gruene.de, gruene.at | + Land (DE/AT) | Landesverbände | + Inhaltstyp (Typ), Themenbereich (Kategorie) | Die KI fragt automatisch die verfügbaren Filterwerte ab, bevor sie filtert. Du musst dir also keine exakten Werte merken — beschreib einfach, was du suchst. ---"
   },
   {
     "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
@@ -2827,7 +2795,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Welche Sammlungen gibt es?",
     "anchor": "#welche-sammlungen-gibt-es",
     "category": "Guides",
-    "text": "Der Server durchsucht verschiedene Dokumentensammlungen — überregionale Sammlungen und Landesverbände: Beispielfragen: „Was steht im Grundsatzprogramm zu X?\" · „Bundestags-Position zu X\" · „Wie macht man X in der Kommune?\" · „Wie hat Abgeordnete*r X bei Y abgestimmt?\""
+    "text": "Der Server durchsucht verschiedene Dokumentensammlungen — überregionale Sammlungen und Landesverbände. Beispielfragen: „Was steht im Grundsatzprogramm zu X?\" · „Bundestags-Position zu X\" · „Wie macht man X in der Kommune?\" · „Wie hat Abgeordnete*r X bei Y abgestimmt?\""
   },
   {
     "url": "/docs/guides/verbinden/sally-meetings-transkribieren",
@@ -2939,7 +2907,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Problem | Nächster Schritt | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | Sally ist verbunden, wird im Chat aber nicht genutzt | Prüfe Aktiv und wähle Sally ausdrücklich über die @-Vorschläge aus. | Die Anmeldung öffnet sich nicht | Erlaube Pop-ups für den Grünerator und starte Verbinden erneut. | Der Token wird abgelehnt | Prüfe Vollständigkeit und Ablaufdatum. Verwende den Token aus Integrationen → MCP ohne Bearer im Grünerator-Feld. | Token erstellen fehlt oder Sally MCP ist deaktiviert | Lass die Freigabe im Sally-Unternehmenskonto durch eure Administration prüfen. | Das Gespräch wird nicht gefunden | Prüfe Titel, Zeitraum, Unternehmenskonto und deinen Zugriff direkt in Sally. Suche zunächst nach wenigen markanten Stichwörtern. | Die Zusammenfassung lässt einen wichtigen Punkt aus | Bitte ausdrücklich um Prüfung des Transkripts und um eine Belegstelle. |"
+    "text": "Sally ist verbunden, wird im Chat aber nicht genutzt: Prüfe Aktiv und wähle Sally ausdrücklich über die @-Vorschläge aus. Die Anmeldung öffnet sich nicht: Erlaube Pop-ups für den Grünerator und starte Verbinden erneut. Der Token wird abgelehnt: Prüfe Vollständigkeit und Ablaufdatum. Verwende den Token aus Integrationen → MCP ohne Bearer im Grünerator-Feld. „Token erstellen“ fehlt oder Sally MCP ist deaktiviert: Lass die Freigabe im Sally-Unternehmenskonto durch eure Administration prüfen. Das Gespräch wird nicht gefunden: Prüfe Titel, Zeitraum, Unternehmenskonto und deinen Zugriff direkt in Sally. Suche zunächst nach wenigen markanten Stichwörtern. Die Zusammenfassung lässt einen wichtigen Punkt aus: Bitte ausdrücklich um Prüfung des Transkripts und um eine Belegstelle."
   },
   {
     "url": "/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen",
@@ -2971,7 +2939,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Den Grünerator in einer Karte fragen",
     "anchor": "#den-grünerator-in-einer-karte-fragen",
     "category": "Guides",
-    "text": "Schreib in einem Kartenkommentar @Grünerator und dahinter deinen Auftrag. Die Antwort erscheint als Kommentar an derselben Karte — der Zusammenhang bleibt also dort, wo die Aufgabe steht. „@Grünerator recherchier den aktuellen Stand beim Radwegeausbau und fass das kurz zusammen.\" Standardmäßig antwortet er als Kommentar. Sagst du ausdrücklich, dass etwas anderes herauskommen soll, erzeugt er stattdessen ein eigenes Dokument und hängt es an die Karte: Was du schreibst | Was entsteht | ----------------------------------- | -------------------------------------------- | „…und mach eine Tabelle daraus\" | eine Tabelle, verknüpft mit der Karte | „…als Präsentation\" | eine Foliensammlung, verknüpft mit der Karte | „…leg daraus Aufgaben an\" | neue Karten im selben Board | „…und erledige sie\" | neue Karten, die er danach selbst bearbeitet | „…schreib ein Dokument dazu\" | ein Textdokument, verknüpft mit der Karte | Tabellen, Präsentationen und Aufgabenlisten entstehen nur, wenn du sie ausdrücklich nennst. Das ist Absicht: Wer nur eine Frage stellt, soll eine Antwort bekommen und nicht ungefragt ein neues Dokument."
+    "text": "Schreib in einem Kartenkommentar @Grünerator und dahinter deinen Auftrag. Die Antwort erscheint als Kommentar an derselben Karte — der Zusammenhang bleibt also dort, wo die Aufgabe steht. „@Grünerator recherchier den aktuellen Stand beim Radwegeausbau und fass das kurz zusammen.\" Standardmäßig antwortet er als Kommentar. Sagst du ausdrücklich, dass etwas anderes herauskommen soll, erzeugt er stattdessen ein eigenes Dokument und hängt es an die Karte, etwa mit „…und mach eine Tabelle daraus“. Genauso entstehen eine Präsentation, ein Dokument oder neue Karten („…leg daraus Aufgaben an“). Tabellen, Präsentationen und Aufgabenlisten entstehen nur, wenn du sie ausdrücklich nennst. Das ist Absicht: Wer nur eine Frage stellt, soll eine Antwort bekommen und nicht ungefragt ein neues Dokument. Beim Erledigen bearbeitet er nur die Karten, die reine Text- und Recherchearbeit sind; Karten für Menschen (Termine, Druck, Absprachen) bleiben liegen. Baut ein Schritt auf einem anderen auf, wartet er, bis der vorige fertig ist, und liest dessen Ergebnis mit. Scheitert ein Schritt, brechen die darauf aufbauenden ab. Jedes Ergebnis landet an seiner eigenen Karte."
   },
   {
     "url": "/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen",
@@ -2979,7 +2947,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Den Grünerator in einer Karte fragen",
     "anchor": "#den-grünerator-in-einer-karte-fragen",
     "category": "Guides",
-    "text": "Beim Erledigen bearbeitet er nur die Karten, die reine Text- und Recherchearbeit sind; Karten für Menschen (Termine, Druck, Absprachen) bleiben liegen. Baut ein Schritt auf einem anderen auf, wartet er, bis der vorige fertig ist, und liest dessen Ergebnis mit. Scheitert ein Schritt, brechen die darauf aufbauenden ab. Jedes Ergebnis landet an seiner eigenen Karte. Erzeugte Dokumente erben die Freigabe des Boards. Wer das Board sehen darf, sieht auch das Ergebnis — du musst nichts zusätzlich freigeben."
+    "text": "Erzeugte Dokumente erben die Freigabe des Boards. Wer das Board sehen darf, sieht auch das Ergebnis — du musst nichts zusätzlich freigeben."
   },
   {
     "url": "/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen",

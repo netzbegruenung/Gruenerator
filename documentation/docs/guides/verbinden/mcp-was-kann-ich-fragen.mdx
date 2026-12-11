@@ -6,7 +6,7 @@ tags: [mcp]
 description: 'Was der MCP-Server kann, wenn dein KI-Chat verbunden ist: suchen, filtern und fertige Texte in verschiedenen Formaten erzeugen.'
 ---
 
-import { CollectionTable, Fact } from '@site/src/components/Reference';
+import { Fact } from '@site/src/components/Reference';
 
 # Was kann ich den Grünerator in ChatGPT & Co. fragen?
 
@@ -41,17 +41,13 @@ Die Kernfunktion des MCP-Servers ist die **semantische Suche** über grüne Part
 
 ### Welche Sammlungen gibt es?
 
-Der Server durchsucht verschiedene Dokumentensammlungen — <Fact name="nationwideCount" /> überregionale Sammlungen und <Fact name="lvCount" /> Landesverbände:
-
-<CollectionTable kind="nationwide" />
+Der Server durchsucht verschiedene Dokumentensammlungen — <Fact name="nationwideCount" /> überregionale Sammlungen und <Fact name="lvCount" /> Landesverbände.
 
 Beispielfragen: _„Was steht im Grundsatzprogramm zu X?"_ · _„Bundestags-Position zu X"_ · _„Wie macht man X in der Kommune?"_ · _„Wie hat Abgeordnete\*r X bei Y abgestimmt?"_
 
 ### Landesverbände
 
 Zusätzlich kannst du gezielt in **Dokumenten einzelner Landesverbände** suchen. Diese werden bei einer normalen Landessuche nicht automatisch mitdurchsucht — du musst den Landesverband explizit nennen.
-
-<CollectionTable kind="landesverbaende" />
 
 Beispielfragen: _„Was sagen die Grünen Hessen zum Thema Verkehr?"_ · _„Wahlprogramm der Grünen Brandenburg zu Bildung"_ · _„Grüne Bayern Position zur Wirtschaft"_
 
@@ -61,13 +57,7 @@ Du kannst auch nach demselben Thema in verschiedenen Sammlungen suchen lassen, z
 
 ### Suchmodi
 
-Die Suche funktioniert in drei Modi — du musst den Modus normalerweise nicht angeben, denn der Standardmodus (Hybrid) liefert die besten Ergebnisse:
-
-| Modus                 | Wann sinnvoll?                       | Beispiel                                       |
-| --------------------- | ------------------------------------ | ---------------------------------------------- |
-| **Hybrid** (Standard) | Für fast alle Anfragen               | _„Was sagen die Grünen zu Klimaschutz?"_       |
-| **Text**              | Exakte Begriffe, Paragraphen, Zahlen | _„Finde §20a GG"_, _„Regierungsprogramm 2025"_ |
-| **Semantisch**        | Abstrakte Konzepte, Argumente        | _„Argumente für die Verkehrswende"_            |
+Die Suche kennt die Modi **Hybrid**, **Text** und **Semantisch**. Du musst den Modus normalerweise nicht angeben: der Standard Hybrid liefert die besten Ergebnisse. Für exakte Begriffe, Paragrafen oder Zahlen hilft der Textmodus.
 
 ---
 
@@ -80,16 +70,6 @@ Du kannst die Suchergebnisse nach Kategorien einschränken. Sag der KI einfach, 
 > _„Europa-Analysen der Böll-Stiftung"_
 >
 > _„Nur Fachtexte der Bundestagsfraktion zur Energiewende"_
-
-### Verfügbare Filter je Sammlung
-
-| Sammlung                                     | Filterbar nach                                                     |
-| -------------------------------------------- | ------------------------------------------------------------------ |
-| **Alle**                                     | Themenbereich (primary_category)                                   |
-| **KommunalWiki**                             | + Inhaltstyp (z.B. Praxishilfe, Artikel), Unterkategorien          |
-| **Böll-Stiftung**                            | + Inhaltstyp, Unterkategorien, Region (z.B. Europa, Asien, Nahost) |
-| **Bundestagsfraktion, gruene.de, gruene.at** | + Land (DE/AT)                                                     |
-| **Landesverbände**                           | + Inhaltstyp (Typ), Themenbereich (Kategorie)                      |
 
 :::info[Filter-Werte nicht raten]
 Die KI fragt automatisch die verfügbaren Filterwerte ab, bevor sie filtert. Du musst dir also keine exakten Werte merken — beschreib einfach, was du suchst.
@@ -135,18 +115,7 @@ Für alle Textformen, die nicht in eine spezielle Kategorie fallen.
 
 ### Öffentlichkeitsarbeit & Social Media
 
-Erstellt plattformgerechte Inhalte für Presse und soziale Medien.
-
-| Plattform            | Format                                      | Länge              |
-| -------------------- | ------------------------------------------- | ------------------ |
-| **Pressemitteilung** | Journalistisch mit Lead-Absatz und W-Fragen | ca. 2.000 Zeichen  |
-| **Instagram**        | Visuell ansprechend mit Hashtags            | max. 600 Zeichen   |
-| **Facebook**         | Locker, Community-fokussiert                | 300–700 Zeichen    |
-| **Twitter / X**      | Prägnant und direkt                         | max. 280 Zeichen   |
-| **LinkedIn**         | Professionell, analytisch                   | max. 600 Zeichen   |
-| **Reel / TikTok**    | 3-Akt-Skript (Hook → Main → CTA)            | max. 1.500 Zeichen |
-
-**Aktionsideen** gehören trotz thematischer Nähe nicht in diese Tabelle: Sie sind ein Rezept des universellen Textassistenten, keine Plattform-Variante der Öffentlichkeitsarbeit. Frag einfach direkt danach.
+Erstellt plattformgerechte Inhalte für Pressemitteilungen, Instagram, Facebook, X, LinkedIn und Reel-Skripte, jeweils in passender Länge. Aktionsideen fragst du einfach direkt an.
 
 > _„Schreibe eine Pressemitteilung zum neuen Radverkehrskonzept"_
 >
