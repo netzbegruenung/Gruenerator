@@ -11,7 +11,7 @@ import { prosemirrorJSONToYXmlFragment, yXmlFragmentToProsemirrorJSON } from 'y-
 import * as Y from 'yjs';
 
 import { emptyRichTextDoc, type RichTextDoc } from '../schemas/richtext.js';
-import { claimText, siteClaimSchema, type SiteClaim } from '../schemas/siteClaim.js';
+import { clampClaim, type SiteClaim } from '../schemas/siteClaim.js';
 import { siteDraftFromSite, type SiteDraft } from '../schemas/siteDraft.js';
 import { SITE_PAGE_REV_KEY, type SiteOp, type SiteOpIssue } from '../schemas/siteOps.js';
 import {
@@ -150,13 +150,14 @@ function seedFragment(
   prosemirrorJSONToYXmlFragment(schema, content, fragment);
 }
 
-/** The claim in a hero's fragment; absent while it holds no text or not the claim's shape. */
+/**
+ * The claim in a hero's fragment; absent while it holds no text or not the claim's shape. Text
+ * past the limit is cut rather than dropping the claim, so preview and page keep the claim the
+ * editor shows.
+ */
 function fragmentToClaim(fragment: Y.XmlFragment): SiteClaim | undefined {
   if (fragment.length === 0) return undefined;
-  const parsed = siteClaimSchema.safeParse(
-    stripEmptyAttrs(yXmlFragmentToProsemirrorJSON(fragment) as PmNode)
-  );
-  return parsed.success && claimText(parsed.data) !== '' ? parsed.data : undefined;
+  return clampClaim(stripEmptyAttrs(yXmlFragmentToProsemirrorJSON(fragment) as PmNode));
 }
 
 function str(value: unknown, fallback: string): string {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
 import { emptyRichTextDoc, type RichTextDoc } from '../schemas/richtext.js';
+import { claimText, SITE_CLAIM_MAX } from '../schemas/siteClaim.js';
 import {
   siteDraftFromSite,
   siteDraftToSnapshotSource,
@@ -595,6 +596,16 @@ describe('hero claim', () => {
   it('leaves the claim out while its fragment holds no text', () => {
     const hero = decodeSiteDraft(seeded(blocks())).pages[0]!.blocks.find((b) => b.type === 'hero');
     expect(hero).not.toHaveProperty('claim');
+  });
+
+  it('cuts a claim pushed past the limit instead of dropping it', () => {
+    const ydoc = seeded(withClaim());
+    const heroId = decodeSiteDraft(ydoc).pages[0]!.blocks.find((b) => b.type === 'hero')!.id;
+    // Two people typing at once: the editor's limit only stops each one, the sum runs over.
+    const paragraph = getHeroClaimFragment(ydoc, heroId).get(0) as Y.XmlElement;
+    (paragraph.get(0) as Y.XmlText).insert(0, 'x'.repeat(SITE_CLAIM_MAX));
+    const hero = decodeSiteDraft(ydoc).pages[0]!.blocks.find((b) => b.type === 'hero');
+    expect(hero?.type === 'hero' && claimText(hero.claim)).toBe('x'.repeat(SITE_CLAIM_MAX));
   });
 
   it('does not let the highlight mark into body text', () => {
