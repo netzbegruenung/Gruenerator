@@ -93,9 +93,13 @@ export const websiteContentSchema = z.object({
   hero: z.object({
     heading: z.string().trim().min(1).max(SITE_TITLE_MAX),
     text: z.string().max(SITE_TAGLINE_MAX),
-    /** Optional: older model output and other callers of the schema leave it out. */
-    claim: z.string().max(SITE_CLAIM_MAX).optional(),
-    claimHighlight: z.string().max(SITE_CLAIM_MAX).optional(),
+    /**
+     * Optional: older model output and other callers of the schema leave it out. An overlong
+     * claim is dropped, not an error: the hero falls back to the greeting instead of the whole
+     * site failing over an extra. The tool schema still carries the limit for the model.
+     */
+    claim: z.string().max(SITE_CLAIM_MAX).optional().catch(undefined),
+    claimHighlight: z.string().max(SITE_CLAIM_MAX).optional().catch(undefined),
   }),
   about: z.object({
     title: z.string().max(SITE_SECTION_TITLE_MAX),
