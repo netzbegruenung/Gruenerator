@@ -225,6 +225,33 @@ describe('snapshot rich text', () => {
         aboutDoc({ type: 'doc', content: [para('x', [{ type: 'bold', attrs: { a: 1 } }])] })
       )
     ).toContain('blocks.about.content'));
+  it('accepts a link with a safe target, with or without the editor attrs', () => {
+    const link = (attrs: Record<string, unknown>) =>
+      aboutDoc({ type: 'doc', content: [para('x', [{ type: 'link', attrs }])] });
+    for (const attrs of [
+      { href: 'https://gruene.at' },
+      { href: 'mailto:a@b.at' },
+      { href: 'tel:+4312345' },
+      { href: 'https://gruene.at', target: null, rel: 'noopener noreferrer nofollow', class: null },
+    ]) {
+      expect(buildSiteSnapshot(link(attrs), 'de-DE').ok, JSON.stringify(attrs)).toBe(true);
+    }
+  });
+  it('reports a link that is unsafe, targets a new window or carries foreign attrs', () => {
+    for (const attrs of [
+      { href: 'javascript:alert(1)' },
+      { href: 'data:text/html,x' },
+      { href: '/relativ' },
+      {},
+      { href: 'https://gruene.at', target: '_blank' },
+      { href: 'https://gruene.at', onclick: 'alert(1)' },
+    ]) {
+      expect(
+        issuePaths(aboutDoc({ type: 'doc', content: [para('x', [{ type: 'link', attrs }])] })),
+        JSON.stringify(attrs)
+      ).toContain('blocks.about.content');
+    }
+  });
   it('reports a heading level the editor does not offer', () =>
     expect(
       issuePaths(

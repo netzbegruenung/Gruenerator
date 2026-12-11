@@ -61,12 +61,10 @@ describe('AREA_HINTS coverage', () => {
     expect(missing).toEqual([]);
   });
 
-  it('covers every feature and guide topic in the weekly scope', () => {
-    const topics = ['features', 'guides'].flatMap((area) =>
-      readdirSync(path.join(DOCS_ROOT, area), { withFileTypes: true })
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => `${area}/${entry.name}`)
-    );
+  it('covers every guide topic in the weekly scope', () => {
+    const topics = readdirSync(path.join(DOCS_ROOT, 'guides'), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => `guides/${entry.name}`);
     expect(SCOPE_FOLDERS).toEqual(expect.arrayContaining(topics));
   });
 
@@ -93,7 +91,7 @@ describe('AREA_HINTS coverage', () => {
     for (const [folder, csv] of Object.entries(AREA_HINTS)) {
       for (const prefix of csv.split(',').map((s) => s.trim())) {
         // A filter covers a hint when it is the hint itself or an ancestor of
-        // it: 'apps/web/src/**' covers 'apps/web/src/features/chat'.
+        // it: 'apps/web/src/**' covers 'apps/web/src/guides/chat'.
         const covered = filters.some(
           (filter) => prefix === filter || prefix.startsWith(`${filter}/`)
         );
@@ -119,9 +117,7 @@ describe('AREA_HINTS coverage', () => {
 describe('foldersForChangedFiles', () => {
   it('routes sidebar and Workplace changes to the docs that explain those entry points', () => {
     const expected = expect.arrayContaining([
-      'features/chat',
-      'features/texte-dokumente',
-      'features/wissen-projekte',
+      'guides/chat',
       'guides/texte-dokumente',
       'guides/wissen-projekte',
       'touren',
@@ -135,22 +131,25 @@ describe('foldersForChangedFiles', () => {
     );
   });
 
-  it('audits current Office features and guides when an editor changes', () => {
-    expect(foldersForChangedFiles(['apps/web/src/features/docs/DocsEditorPage.tsx'])).toEqual(
-      expect.arrayContaining(['features/texte-dokumente', 'guides/texte-dokumente'])
+  it('audits Office and project guides when their editors change', () => {
+    expect(foldersForChangedFiles(['apps/web/src/features/docs/DocsEditorPage.tsx'])).toContain(
+      'guides/texte-dokumente'
+    );
+    expect(foldersForChangedFiles(['apps/web/src/features/boards/BoardPage.tsx'])).toContain(
+      'guides/wissen-projekte'
     );
   });
 
   it('routes a provider-routing change to the pages that name providers', () => {
     // The 08/2026 case: Mistral Medium moved off Scaleway. Three pages carry
-    // that claim — the model page (chat/ki-modelle.md), the sustainability page
+    // that claim — the research guide (guides/chat/im-chat-recherchieren.mdx), the sustainability page
     // (basics/nachhaltigkeit.md) and the README's provider list.
     const folders = foldersForChangedFiles([
       'apps/api/services/ai/providerInstances.ts',
       'apps/api/services/ai/providers.ts',
     ]);
 
-    expect(folders).toEqual(expect.arrayContaining(['features/chat', 'basics', 'readme']));
+    expect(folders).toEqual(expect.arrayContaining(['guides/chat', 'basics', 'readme']));
   });
 
   it('routes an energy-coefficient change to the sustainability page', () => {
@@ -168,9 +167,7 @@ describe('foldersForChangedFiles', () => {
     // sibling is edited, so the boundary check outlives its example.
     expect(foldersForChangedFiles(['apps/api/services/aiSearchAgent.ts'])).toEqual([]);
     // …while the directory itself still matches.
-    expect(foldersForChangedFiles(['apps/api/services/ai/providers.ts'])).toContain(
-      'features/chat'
-    );
+    expect(foldersForChangedFiles(['apps/api/services/ai/providers.ts'])).toContain('guides/chat');
   });
 
   it('matches the root manifest but not a workspace one', () => {
@@ -194,7 +191,7 @@ describe('sourceHintForDoc', () => {
       AREA_HINTS['guides/texte-dokumente']
     );
     expect(sourceHintForDoc('touren/workplaceTour.ts')).toBe(AREA_HINTS.touren);
-    expect(sourceHintForDoc('features/intro.mdx')).toBeNull();
+    expect(sourceHintForDoc('guides/intro.mdx')).toBeNull();
   });
 });
 
@@ -205,7 +202,7 @@ describe('unpublishedDocMatcher', () => {
     const isUnpublished = unpublishedDocMatcher(config);
     expect(isUnpublished('integrationen/chrome-erweiterung.md')).toBe(true);
     expect(isUnpublished('intern/korpus/analyse.md')).toBe(true);
-    expect(isUnpublished('features/chat/ki-chat.mdx')).toBe(false);
+    expect(isUnpublished('guides/chat/im-chat-recherchieren.mdx')).toBe(false);
     expect(isUnpublished('internals.md')).toBe(false);
   });
 

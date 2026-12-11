@@ -12,13 +12,14 @@ import { Document } from '@tiptap/extension-document';
 import { HardBreak } from '@tiptap/extension-hard-break';
 import { Heading } from '@tiptap/extension-heading';
 import { Italic } from '@tiptap/extension-italic';
+import { Link } from '@tiptap/extension-link';
 import { BulletList, ListItem, OrderedList } from '@tiptap/extension-list';
 import { Paragraph } from '@tiptap/extension-paragraph';
 import { Text } from '@tiptap/extension-text';
 import { Underline } from '@tiptap/extension-underline';
 import { renderToHTMLString } from '@tiptap/static-renderer/pm/html-string';
 
-import { type RichTextDoc } from '../schemas/richtext.js';
+import { isSafeLinkHref, type RichTextDoc } from '../schemas/richtext.js';
 
 export { ClaimHighlight, siteClaimExtensions } from './claim.js';
 
@@ -30,6 +31,18 @@ export const siteRichTextExtensions = [
   Bold,
   Italic,
   Underline,
+  Link.configure({
+    openOnClick: false,
+    autolink: true,
+    linkOnPaste: true,
+    defaultProtocol: 'https',
+    protocols: ['mailto', 'tel'],
+    // Same gate as the stored schema and the renderers, so the editor can never mint
+    // (or paste) a target the public page would refuse.
+    isAllowedUri: (url) => isSafeLinkHref(url),
+    shouldAutoLink: (url) => isSafeLinkHref(url.includes(':') ? url : `https://${url}`),
+    HTMLAttributes: { rel: 'noopener noreferrer nofollow', target: null, class: null },
+  }),
   Heading.configure({ levels: [2, 3] }),
   BulletList,
   OrderedList,

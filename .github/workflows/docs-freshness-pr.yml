@@ -40,8 +40,8 @@ on:
       # Connection and editor sources referenced by the topic folders.
       - 'apps/api/routes/connections/**' # guides/verbinden/
       - 'apps/api/routes/mcp-server/**' # guides/verbinden/
-      - 'packages/sheets/**' # features/texte-dokumente/
-      - 'packages/docs/**' # features/texte-dokumente/
+      - 'packages/sheets/**' # guides/texte-dokumente/
+      - 'packages/docs/**' # guides/texte-dokumente/
 
 permissions:
   contents: read

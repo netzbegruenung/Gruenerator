@@ -16,7 +16,7 @@
  *   --apply              Create / update / close GitHub issues. Default = dry-run
  *                        (prints verdicts, touches nothing).
  *   --doc <relpath>      Audit a single doc (relative to documentation/docs/),
- *                        e.g. --doc features/chat/ki-chat.mdx
+ *                        e.g. --doc guides/chat/im-chat-recherchieren.mdx
  *   --docs <a,b>         Audit an explicit comma-separated list of docs.
  *   --changed-files <f>  Reverse-map the newline-separated source paths in file <f>
  *                        (a PR's changed files) to the doc folders they affect, and
@@ -35,7 +35,7 @@
  *   GITHUB_STEP_SUMMARY      If set (CI), a markdown summary table is appended
  *
  * Examples:
- *   npx tsx check-docs-freshness.ts --doc features/chat/ki-chat.mdx   # one doc, dry-run
+ *   npx tsx check-docs-freshness.ts --doc guides/chat/im-chat-recherchieren.mdx   # one doc, dry-run
  *   npx tsx check-docs-freshness.ts                                 # full scope, dry-run
  *   npx tsx check-docs-freshness.ts --apply                         # full scope + issues
  */

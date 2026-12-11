@@ -188,5 +188,8 @@ export {
 } from './parteitagSpeeches.js';
 export type { SpeechDayGroup, TranscriptSentence } from './parteitagSpeeches.js';
 
+// Origin allowlist for images in model-written Markdown (web and mobile renderers)
+export { isAllowedMarkdownImageSrc } from './markdownImageOrigin.js';
+
 // Plain-file exports of Markdown (.txt, .csv) — chat answers and the document editor
 export { markdownTables, markdownToPlainText, toCsv } from './textExport.js';

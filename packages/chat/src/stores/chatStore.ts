@@ -114,7 +114,6 @@ interface AgentState {
   selectedProvider: Provider;
   selectedModel: SelectedModel;
   currentThreadId: string | null;
-  currentThreadTitle: string | null;
   enabledTools: Record<ToolKey, boolean>;
   selectedNotebookId: string;
   compactionState: CompactionState;
@@ -210,7 +209,6 @@ interface AgentState {
    *  sync) stay on `setCurrentThread`, whose unconditional clear is what keeps
    *  an abandoned draft's pin out of unrelated pre-existing threads. */
   mintThreadFromDraft: (threadId: string) => void;
-  setCurrentThreadTitle: (title: string | null) => void;
   toggleTool: (tool: ToolKey) => void;
   setAllTools: (enabled: boolean) => void;
   setSelectedNotebook: (notebookId: string) => void;
@@ -296,7 +294,6 @@ export const useAgentStore = create<AgentState>()(
       selectedProvider: 'litellm',
       selectedModel: AUTO_MODEL_ID,
       currentThreadId: null,
-      currentThreadTitle: null,
       enabledTools: { ...DEFAULT_ENABLED_TOOLS },
       selectedNotebookId: 'gruenerator-notebook',
       compactionState: { ...DEFAULT_COMPACTION_STATE },
@@ -389,8 +386,6 @@ export const useAgentStore = create<AgentState>()(
       setCurrentThread: (threadId) => switchThread(threadId, { keepMentions: false }),
 
       mintThreadFromDraft: (threadId) => switchThread(threadId, { keepMentions: true }),
-
-      setCurrentThreadTitle: (title) => set({ currentThreadTitle: title }),
 
       toggleTool: (tool) =>
         set((state) => {
@@ -800,7 +795,6 @@ function switchThread(threadId: string | null, opts: { keepMentions: boolean }):
   if (useAgentStore.getState().currentThreadId === threadId) return;
   useAgentStore.setState({
     currentThreadId: threadId,
-    currentThreadTitle: null,
     compactionState: { ...DEFAULT_COMPACTION_STATE },
     messageCount: 0,
     // A temporary draft ends where a real thread opens (including its own
