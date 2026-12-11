@@ -164,6 +164,29 @@ export async function ensureDocChatThread(
 }
 
 /**
+ * The sidebar chat of the Sites editor: one thread per person and site, so a
+ * conversation and its „Zurücknehmen“ belong to one person. The unique index
+ * `uq_chat_threads_site_user` makes it idempotent across tabs.
+ */
+export async function ensureSiteChatThread(
+  siteId: string,
+  userId: string
+): Promise<{ id: string }> {
+  const postgres = getPostgresInstance();
+  const result = (await insertThreadWithSlugRetry((slugSuffix) =>
+    postgres.query(
+      `INSERT INTO chat_threads (user_id, agent_id, title, thread_type, site_id, slug_suffix)
+       VALUES ($1, 'gruenerator-universal', 'Website-Chat', 'chat', $2, $3)
+       ON CONFLICT (site_id, user_id) WHERE site_id IS NOT NULL
+       DO UPDATE SET updated_at = CURRENT_TIMESTAMP
+       RETURNING id`,
+      [userId, siteId, slugSuffix]
+    )
+  )) as { id: string }[];
+  return result[0]!;
+}
+
+/**
  * Save a message to the thread.
  */
 export async function createMessage(

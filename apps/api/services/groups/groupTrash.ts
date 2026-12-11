@@ -23,7 +23,11 @@ import { createLogger } from '../../utils/logger.js';
 import { closeGroupCollabRooms } from '../collab/collabRooms.js';
 import { memoryService } from '../memory/index.js';
 import { notifyGroupMembers } from '../notifications/index.js';
-import { closeSiteRooms, removeSiteSideStores } from '../sites/userSiteTrash.js';
+import {
+  closeSiteRooms,
+  purgeSiteChatThreads,
+  removeSiteSideStores,
+} from '../sites/userSiteTrash.js';
 import {
   isRowId,
   isUniqueViolation,
@@ -246,6 +250,7 @@ export async function purgeGroup(groupId: string, cutoff: Date | null): Promise<
   });
   if (!purged) return false;
   await closeSiteRooms(purged.siteIds);
+  await purgeSiteChatThreads(purged.siteIds);
   // Projekt-Gedächtnis: the rows fell by cascade, the vectors do not.
   // Best effort inside the service — a failure is logged, never thrown.
   await memoryService.removeGroupVectors(groupId);

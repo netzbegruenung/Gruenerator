@@ -767,6 +767,16 @@ export interface PriorLookup {
   failed: boolean;
 }
 
+export interface SiteScope {
+  siteId: string;
+  subdomain: string;
+  title: string;
+  /** Publishing is offered only to admins of the site. */
+  role: 'admin' | 'editor';
+  /** What the person had selected in the editor, by id. */
+  selection: { pageId?: string; blockId?: string; itemId?: string } | null;
+}
+
 export interface ChatGraphState {
   /**
    * The search query was inherited from a prior turn because this turn's ask was
@@ -1145,6 +1155,12 @@ export interface ChatGraphState {
   scheduledTasksEnabled: boolean;
   /** Sites unlocked for the person (`isUserSitesEntitled`), read fresh per turn, web only. */
   sitesEntitled?: boolean;
+  /**
+   * The site open in the Sites editor, when the turn comes from its AI sidebar
+   * (`currentSite` on the request, editor role checked in `streamContext`). The
+   * site tools are mounted directly and bound to it (`routes/chat/agents/siteTools.ts`).
+   */
+  siteScope?: SiteScope | null;
   memoryRetrieveTimeMs: number;
 
   // Chat history context (from past conversation search, injected by controller)

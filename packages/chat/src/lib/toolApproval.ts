@@ -152,6 +152,11 @@ const INTERNAL_APPROVAL_DISPLAY: Record<string, { title: string; description: st
     description:
       'Löscht deine Umfrage auf nuudel.digitalcourage.de endgültig, samt aller Antworten. Der Teilnahme-Link funktioniert danach nicht mehr.',
   },
+  site_neu_aufbauen: {
+    title: 'Startseite neu aufbauen',
+    description:
+      'Ersetzt Titel, Spruch und alle Blöcke der Startseite durch einen neuen Entwurf aus deiner Beschreibung. Unterseiten und Impressum bleiben. Danach kannst du es unter der Antwort zurücknehmen.',
+  },
   site_veroeffentlichen: {
     title: 'Website veröffentlichen',
     description:

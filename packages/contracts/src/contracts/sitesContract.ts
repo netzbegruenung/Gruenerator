@@ -15,6 +15,7 @@ import { z } from 'zod';
 
 import { setSiteDomainBodySchema, siteDomainResponseSchema } from '../schemas/siteDomains.js';
 import { siteGenerateBodySchema } from '../schemas/siteGeneration.js';
+import { siteUndoBodySchema } from '../schemas/siteOps.js';
 import {
   mySiteResponseSchema,
   siteByHandleResponseSchema,
@@ -395,5 +396,48 @@ export const sitesContract = c.router({
       500: sitesErrorSchema,
     },
     summary: 'Disconnect the own domain of a site',
+  },
+
+  /**
+   * POST /api/sites/:id/ai-undo
+   * Takes back one AI step (every ops call written under `undoKey`). Changes
+   * others made since stay. 410 once the step is gone (taken back already or
+   * older than a day).
+   */
+  undoAiEdit: {
+    method: 'POST',
+    path: '/api/sites/:id/ai-undo',
+    pathParams: z.object({ id: z.string().guid() }),
+    body: siteUndoBodySchema,
+    responses: {
+      200: z.object({ ok: z.literal(true) }),
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      410: sitesErrorSchema,
+      503: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Take back one AI step on the draft of a site',
+  },
+
+  /**
+   * POST /api/sites/:id/chat-thread
+   * The chat thread of the editor sidebar: one per person and site, created on
+   * first use (editor role).
+   */
+  getSiteChatThread: {
+    method: 'POST',
+    path: '/api/sites/:id/chat-thread',
+    pathParams: z.object({ id: z.string().guid() }),
+    body: z.object({}),
+    responses: {
+      200: z.object({ threadId: z.string().uuid() }),
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Get or create the sidebar chat thread of a site',
   },
 });

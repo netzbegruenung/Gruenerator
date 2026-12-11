@@ -154,6 +154,7 @@ import {
   makeSiteCreateTool,
   makeSiteEditTool,
   makeSitePublishTool,
+  makeSiteRebuildTool,
   makeSitesReadTool,
 } from './siteTools.js';
 import { makeSocialPostsTool } from './socialPostsTool.js';
@@ -1143,7 +1144,9 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
     // the open artifact — they must never spawn a NEW one (image OR create fat
     // tool). Gated server-side (the frontend not setting the tools:false is not
     // enough).
-    const editorSurface = isEditorSurface(state.enabledTools);
+    // The Sites editor's AI sidebar (`siteScope`) is such a surface too: it edits the
+    // open site through the site tools.
+    const editorSurface = isEditorSurface(state.enabledTools) || state.siteScope != null;
 
     // Tool-based editor edit: the MODEL decides and writes the instruction,
     // instead of the client round-trip to the bespoke /api/{sheets,…}/:id/ai
@@ -1308,11 +1311,16 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
     }
     // Hinter der Gruppe `sites` (`toolScope.ts`), nur mit Freischaltung und im Web;
     // Veröffentlichen fragt über das Freigabe-Gate (`INTERNAL_APPROVAL_REQUIRED_TOOLS`).
+    // Im Sites-Editor (`siteScope`) an die offene Website gebunden: kein Anlegen einer
+    // weiteren, Veröffentlichen nur für Admins der Website.
     if (state.sitesEntitled) {
       tools.sites_lesen = makeSitesReadTool(personalCtx);
-      tools.site_anlegen = makeSiteCreateTool(personalCtx);
+      if (!state.siteScope) tools.site_anlegen = makeSiteCreateTool(personalCtx);
       tools.site_bearbeiten = makeSiteEditTool(personalCtx);
-      tools.site_veroeffentlichen = makeSitePublishTool(personalCtx);
+      tools.site_neu_aufbauen = makeSiteRebuildTool(personalCtx);
+      if (!state.siteScope || state.siteScope.role === 'admin') {
+        tools.site_veroeffentlichen = makeSitePublishTool(personalCtx);
+      }
     }
     if (state.enabledTools?.['media'] !== false) {
       tools.media = makeMediaTool(personalCtx);
