@@ -63,7 +63,7 @@ export function ContactSection({
       )}
       <div className={CONTAINER}>
         <div className="site:mb-8">
-          <SectionHeading id={`${anchor}-titel`} field={titleField}>
+          <SectionHeading id={`${anchor}-titel`} field={titleField} bar={contact.headingBar}>
             {editableText(ctx, titleField, copy.contactDefault, title)}
           </SectionHeading>
         </div>

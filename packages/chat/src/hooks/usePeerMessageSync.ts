@@ -1,6 +1,6 @@
 'use client';
 
-import { type AssistantRuntime, ExportedMessageRepository } from '@assistant-ui/react';
+import { type AssistantRuntime, ExportedMessageRepository, useAuiEvent } from '@assistant-ui/react';
 import { loadedThreadMessagesSchema } from '@gruenerator/shared/chat';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useContext, useEffect, useRef, useState } from 'react';
@@ -215,31 +215,22 @@ export function usePeerMessageSync({ threadId, runtime, collab }: UsePeerMessage
   }, [collab.provider, threadId, runtime, fetchFn, endpoints, queryClient]);
 
   // Broadcast local run start / completion; refresh what we missed meanwhile.
-  const wasRunningRef = useRef(false);
-  useEffect(() => {
-    const unsubscribe = runtime.thread.subscribe(() => {
-      const isRunning = runtime.thread.getState().isRunning;
-      const wasRunning = wasRunningRef.current;
-      wasRunningRef.current = isRunning;
-      if (!wasRunning && isRunning && !peerRunRef.current) {
-        collabRef.current.broadcastTurnStarted?.();
-      }
-      if (wasRunning && !isRunning) {
-        const wasPeerRun = peerRunRef.current;
-        if (wasPeerRun) setPeerRun(false);
-        if (!wasPeerRun) collabRef.current.broadcastNewMessage();
-        // A peer-driven run ends on the replay's own ids: re-import the
-        // canonical rows so later refreshes line up with them.
-        if (wasPeerRun || dirtyRef.current) {
-          dirtyRef.current = false;
-          void refreshRef.current([]);
-        }
-      }
-    });
-    return () => {
-      unsubscribe();
-    };
-  }, [runtime]);
+  // `runEnd` fires from the runtime's `finally`, so cancel and error end a run
+  // the same way a normal finish does.
+  useAuiEvent('thread.runStart', () => {
+    if (!peerRunRef.current) collabRef.current.broadcastTurnStarted?.();
+  });
+  useAuiEvent('thread.runEnd', () => {
+    const wasPeerRun = peerRunRef.current;
+    if (wasPeerRun) setPeerRun(false);
+    if (!wasPeerRun) collabRef.current.broadcastNewMessage();
+    // A peer-driven run ends on the replay's own ids: re-import the
+    // canonical rows so later refreshes line up with them.
+    if (wasPeerRun || dirtyRef.current) {
+      dirtyRef.current = false;
+      void refreshRef.current([]);
+    }
+  });
 
   return { peerRunning };
 }
