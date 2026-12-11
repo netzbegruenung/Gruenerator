@@ -175,6 +175,21 @@ describe('BlocksPanel', () => {
     expect(types(ydoc).at(-1)).toBe('about');
   });
 
+  it('adds at the place picked with „+“, ahead of the selection, and names it', async () => {
+    const [hero, about] = blocksOf(BASE_DRAFT);
+    useEditorStore.getState().insertAfter(hero!.id);
+    try {
+      const { user, ydoc } = renderWithDraft(
+        <BlocksPanel selectedBlockId={about?.id ?? null} onAdded={() => {}} />
+      );
+      expect(screen.getByText(/Neue Bausteine kommen hinter „Profil“/)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: /^Zitat/ }));
+      expect(types(ydoc)[1]).toBe('quote');
+    } finally {
+      useEditorStore.setState({ insertTarget: null, sidebarTab: null });
+    }
+  });
+
   it('offers no hero and greys out types at their limit', () => {
     renderWithDraft(<BlocksPanel selectedBlockId={null} onAdded={() => {}} />);
     expect(screen.queryByRole('button', { name: /^Profil/ })).toBeNull();

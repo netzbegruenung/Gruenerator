@@ -7,6 +7,7 @@ import { useEditorStore } from '../../stores/editorStore';
 import { SITE_BLOCK_UI } from '../blockUi';
 import { useCurrentPage } from '../useCurrentPage';
 
+import { blockLabels } from './blockLabels';
 import { BlockThumbnail } from './BlockThumbnail';
 
 interface BlocksPanelProps {
@@ -27,10 +28,15 @@ export function BlocksPanel({ selectedBlockId, onAdded }: BlocksPanelProps) {
   const locale = useAuth().user?.locale ?? 'de-DE';
   const { addBlock, setBlockHidden } = useDraftActions();
   const setInsertPreview = useEditorStore((s) => s.setInsertPreview);
+  const targetId = useEditorStore((s) => s.insertTarget?.afterBlockId ?? null);
   const full = blocks.length >= SITE_BLOCKS_MAX;
+  // A place picked with „+“ wins; else after the selected block; else at the end.
+  const targetIndex = blocks.findIndex((b) => b.id === targetId);
   const selectedIndex = blocks.findIndex((b) => b.id === selectedBlockId);
-  const insertAt = selectedIndex === -1 ? blocks.length : selectedIndex + 1;
+  const anchorIndex = targetIndex !== -1 ? targetIndex : selectedIndex;
+  const insertAt = anchorIndex === -1 ? blocks.length : anchorIndex + 1;
   const insertAfter = blocks[insertAt - 1] ?? null;
+  const afterName = insertAfter ? (blockLabels(blocks).get(insertAfter.id) ?? '') : '';
   // A mark left over when the panel closes under the pointer would stay on the canvas.
   useEffect(() => () => setInsertPreview(null), [setInsertPreview]);
 
@@ -39,9 +45,9 @@ export function BlocksPanel({ selectedBlockId, onAdded }: BlocksPanelProps) {
       <p className="m-0 text-sm text-[var(--editor-text-secondary)]">
         {full
           ? `Die Seite hat schon ${SITE_BLOCKS_MAX} Bausteine.`
-          : selectedIndex === -1
-            ? 'Neue Bausteine kommen ans Ende der Seite.'
-            : 'Neue Bausteine kommen hinter den ausgewählten.'}
+          : anchorIndex === -1 || !insertAfter
+            ? 'Neue Bausteine kommen ans Ende der Seite. Mit „+“ unter einem Abschnitt wählst du eine andere Stelle.'
+            : `Neue Bausteine kommen hinter „${afterName}“.`}
       </p>
       <ul aria-label="Baustein hinzufügen" className="m-0 grid list-none grid-cols-1 gap-2 p-0">
         {SITE_BLOCK_TYPES.filter((spec) => !spec.pinned).map((spec) => {
