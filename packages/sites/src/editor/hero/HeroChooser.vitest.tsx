@@ -16,12 +16,12 @@ const layoutOf = (ydoc: Parameters<typeof decodeSiteDraft>[0]) => {
   const hero = decodeSiteDraft(ydoc).blocks.find((b) => b.id === 'hero');
   return hero?.type === 'hero' ? (hero.layout ?? 'portrait') : null;
 };
-const open = (onClose = vi.fn()) => {
+const open = (onClose = vi.fn(), draft: object = page) => {
   const result = renderWithDraft(
     <QueryClientProvider client={new QueryClient()}>
       <HeroChooser open onClose={onClose} />
     </QueryClientProvider>,
-    page
+    draft
   );
   return { ...result, onClose };
 };
@@ -44,5 +44,12 @@ describe('HeroChooser', () => {
     await user.click(screen.getByRole('button', { name: 'Später' }));
     expect(layoutOf(ydoc)).toBe('portrait');
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('says that the photo layouts show the claim when there is none yet', async () => {
+    const { user } = open(vi.fn(), { ...page, profile_image: 'https://example.org/foto.jpg' });
+    expect(screen.getByText('Wähle eine Variante.')).toBeVisible();
+    await user.click(screen.getByRole('radio', { name: /Karte/ }));
+    expect(screen.getByText(/zeigen deinen Spruch/)).toBeVisible();
   });
 });
