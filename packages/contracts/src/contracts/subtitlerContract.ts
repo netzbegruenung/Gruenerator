@@ -201,6 +201,24 @@ export const subtitlerContract = c.router(
     },
 
     /**
+     * POST /api/subtitler/projects/:projectId/duplicate
+     * Copies a Reel with its files („Duplizieren“ in the Studio card menu).
+     */
+    duplicateProject: {
+      method: 'POST',
+      path: '/api/subtitler/projects/:projectId/duplicate',
+      pathParams: z.object({ projectId: z.string() }),
+      body: c.noBody(),
+      responses: {
+        201: projectSingleResponseSchema,
+        401: subtitlerErrorResponseSchema,
+        404: subtitlerSuccessErrorResponseSchema,
+        500: subtitlerSuccessErrorResponseSchema,
+      },
+      summary: 'Duplicate a subtitler project',
+    },
+
+    /**
      * POST /api/subtitler/projects/:projectId/export
      * Increment the export count for a project (tracking only).
      */

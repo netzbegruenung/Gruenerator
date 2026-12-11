@@ -889,6 +889,27 @@ Erstelle einen Instagram Reel Beitragstext, der:
     }
   },
 
+  duplicateProject: async (args) => {
+    try {
+      const userId = getUserId(args.req);
+      if (!userId) {
+        return { status: 401 as const, body: { error: 'Nicht authentifiziert' } };
+      }
+      const service = await getProjectService();
+      const copy = await service.duplicateProject(userId, args.params.projectId);
+      if (!copy) {
+        return { status: 404 as const, body: { success: false, error: 'Projekt nicht gefunden' } };
+      }
+      return { status: 201 as const, body: { success: true, project: toIsoProjectDates(copy) } };
+    } catch (error: unknown) {
+      log.error('[subtitlerContract.duplicateProject] Error:', error);
+      return {
+        status: 500 as const,
+        body: { success: false, error: 'Projekt konnte nicht dupliziert werden' },
+      };
+    }
+  },
+
   createProject: async (args) => {
     try {
       const userId = getUserId(args.req);

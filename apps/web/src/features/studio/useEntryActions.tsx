@@ -18,12 +18,18 @@ import { type VideoStartState } from '../video/videoStartState';
 
 type DesignEntry = Extract<MediathekEntry, { kind: 'canvas' }>;
 type ReelEntry = Extract<MediathekEntry, { kind: 'video' }>;
+type LinkedEntry = Exclude<MediathekEntry, { kind: 'media' }>;
 
 // The renderer and the dialogs pull in the canvas editor: loaded on the first click.
 const designActions = () => import('../image-studio/designCardActions');
 const LazyShareCanvasDialog = lazy(() =>
   import('../image-studio/components/ShareCanvasDialog').then((m) => ({
     default: m.ShareCanvasDialog,
+  }))
+);
+const LazyShareVideoProjectDialog = lazy(() =>
+  import('../videoeditor/ShareVideoProjectDialog').then((m) => ({
+    default: m.ShareVideoProjectDialog,
   }))
 );
 const LazySaveAsTemplateDialog = lazy(() =>
@@ -49,7 +55,7 @@ export function useEntryActions({
 
   const [renaming, setRenaming] = useState<MediathekEntry | null>(null);
   const [renameBusy, setRenameBusy] = useState(false);
-  const [sharing, setSharing] = useState<DesignEntry | ReelEntry | null>(null);
+  const [sharing, setSharing] = useState<LinkedEntry | null>(null);
   const [templating, setTemplating] = useState<CanvasDocument | null>(null);
 
   const handleRename = async (title: string) => {
@@ -65,19 +71,29 @@ export function useEntryActions({
     []
   );
 
-  const download = useCallback((entry: DesignEntry | ReelEntry) => {
-    const run =
-      entry.kind === 'canvas'
-        ? designActions().then((m) => m.downloadDesign(entry))
-        : apiClient
-            .get<Blob>(`/subtitler/projects/${entry.id}/subtitled-video`, { responseType: 'blob' })
-            .then((res) => downloadBlob(res.data, `${slugifyName(entry.title, 'reel')}.mp4`));
-    toast.promise(run, {
-      loading: `„${entry.title}“ wird vorbereitet …`,
-      success: 'Download gestartet',
-      error: 'Der Download hat nicht geklappt. Bitte versuche es erneut.',
-    });
-  }, []);
+  const download = useCallback(
+    (entry: LinkedEntry) => {
+      // A Video-Editor project has no stored export: the editor renders it and hands over the file.
+      if (entry.kind === 'videoProject') {
+        void navigate(`${entry.href}?export=1`);
+        return;
+      }
+      const run =
+        entry.kind === 'canvas'
+          ? designActions().then((m) => m.downloadDesign(entry))
+          : apiClient
+              .get<Blob>(`/subtitler/projects/${entry.id}/subtitled-video`, {
+                responseType: 'blob',
+              })
+              .then((res) => downloadBlob(res.data, `${slugifyName(entry.title, 'reel')}.mp4`));
+      toast.promise(run, {
+        loading: `„${entry.title}“ wird vorbereitet …`,
+        success: 'Download gestartet',
+        error: 'Der Download hat nicht geklappt. Bitte versuche es erneut.',
+      });
+    },
+    [navigate]
+  );
 
   const resize = useCallback(
     (entry: DesignEntry, format: SharepicFormat) => {
@@ -128,6 +144,12 @@ export function useEntryActions({
     [navigate, queryClient]
   );
 
+  const openMediaInVideoEditor = useCallback(
+    (item: MediaItem) =>
+      void navigate(`/studio/videoeditor?mediathek=${encodeURIComponent(item.id)}`),
+    [navigate]
+  );
+
   const subtitle = useCallback(
     (item: MediaItem) => {
       const run = videoFileFromShare(item.shareToken, item.title).then((file) => {
@@ -172,6 +194,14 @@ export function useEntryActions({
             onOpenChange={(open) => !open && setSharing(null)}
           />
         )}
+        {sharing?.kind === 'videoProject' && (
+          <LazyShareVideoProjectDialog
+            projectId={sharing.id}
+            href={sharing.href}
+            open
+            onOpenChange={(open) => !open && setSharing(null)}
+          />
+        )}
         {templating && (
           <LazySaveAsTemplateDialog
             canvasId={templating.id}
@@ -198,6 +228,7 @@ export function useEntryActions({
     editInChat,
     openInVideoEditor,
     openAsDesign,
+    openMediaInVideoEditor,
     subtitle,
   };
 }

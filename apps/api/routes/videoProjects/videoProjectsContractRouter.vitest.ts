@@ -6,6 +6,7 @@ const createVideoProject = vi.fn();
 const resolveVideoProject = vi.fn();
 const updateVideoProject = vi.fn();
 const deleteVideoProject = vi.fn();
+const duplicateVideoProject = vi.fn();
 
 const createInGroup = vi.fn();
 vi.mock('../../services/groups/createInGroup.js', () => ({
@@ -19,6 +20,7 @@ vi.mock('../../services/videoProjects/videoProjectRepository.js', () => ({
   resolveVideoProject,
   updateVideoProject,
   deleteVideoProject,
+  duplicateVideoProject,
 }));
 
 const req = { user: { id: 'user-1', email: 'u@example.org' } } as never;
@@ -58,6 +60,16 @@ beforeEach(() => {
 });
 
 describe('videoProjects contract router', () => {
+  it('duplicate answers 201 with the copy, 404 when the project is not readable', async () => {
+    duplicateVideoProject.mockResolvedValueOnce({ ...PROJECT, title: 'Kopie: Neues Video' });
+    const ok = await call('duplicate', { params: { id: PROJECT.id } });
+    expect(ok.status).toBe(201);
+    expect(duplicateVideoProject).toHaveBeenCalledWith(PROJECT.id, 'user-1');
+
+    duplicateVideoProject.mockResolvedValueOnce(null);
+    expect((await call('duplicate', { params: { id: PROJECT.id } })).status).toBe(404);
+  }, 30_000);
+
   it('list returns the repository result', async () => {
     listVideoProjects.mockResolvedValue([PROJECT]);
     const res = await call('list', {});

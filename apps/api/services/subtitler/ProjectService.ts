@@ -8,7 +8,7 @@ import { spawn, type ChildProcess } from 'child_process';
 import fs from 'fs/promises';
 import path from 'path';
 
-import { and, eq, isNull, sql, asc, type InferSelectModel } from 'drizzle-orm';
+import { and, eq, isNull, ne, sql, asc, type InferSelectModel } from 'drizzle-orm';
 
 import { UPLOADS_ROOT, uploadsPath } from '../../config/uploadsRoot.js';
 import {
@@ -493,6 +493,72 @@ export class SubtitlerProjectService {
     }
   }
 
+  /**
+   * Copies a Reel of the owner: the row plus its folder (original, thumbnail,
+   * rendered videos), so the copy lives on after the original is trashed and
+   * purged. A Reel cut from system media keeps pointing at it, as the original
+   * does. Counts against the project limit like a new Reel. `null` when the
+   * Reel is not the person's or is in the Papierkorb.
+   */
+  async duplicateProject(userId: string, projectId: string): Promise<SubtitlerProject | null> {
+    await this.ensureInitialized();
+    if (!UUID_RE.test(projectId)) return null;
+    validatePathId(userId, 'userId');
+
+    const [source] = await this.db!.select()
+      .from(subtitlerProjects)
+      .where(
+        and(
+          eq(subtitlerProjects.id, projectId),
+          eq(subtitlerProjects.user_id, userId),
+          isNull(subtitlerProjects.deleted_at)
+        )
+      )
+      .limit(1);
+    if (!source) return null;
+
+    // The source counts toward the cap but is never the one evicted for its own copy.
+    await this.enforceProjectLimit(userId, projectId);
+
+    const newId = crypto.randomUUID();
+    const sourceDir = path.resolve(PROJECT_STORAGE_BASE, userId, projectId);
+    const targetDir = path.resolve(PROJECT_STORAGE_BASE, userId, newId);
+    if (!targetDir.startsWith(PROJECT_STORAGE_BASE + path.sep)) {
+      throw new Error('Path traversal detected in projectDir');
+    }
+    await fs.cp(sourceDir, targetDir, { recursive: true });
+
+    // Stored paths are `<user>/<project>/<file>`; a system-media marker is not.
+    const sourcePrefix = `${userId}/${projectId}/`;
+    const moved = (stored: string | null) =>
+      stored?.startsWith(sourcePrefix)
+        ? `${userId}/${newId}/${stored.slice(sourcePrefix.length)}`
+        : stored;
+
+    try {
+      const now = new Date();
+      const rows = await this.db!.insert(subtitlerProjects)
+        .values({
+          ...source,
+          id: newId,
+          title: `Kopie: ${source.title}`,
+          video_path: moved(source.video_path) ?? source.video_path,
+          thumbnail_path: moved(source.thumbnail_path),
+          subtitled_video_path: moved(source.subtitled_video_path),
+          created_at: now,
+          updated_at: now,
+          last_edited_at: now,
+          export_count: 0,
+          deleted_at: null,
+        })
+        .returning();
+      return toSubtitlerProject(rows[0]);
+    } catch (error) {
+      await fs.rm(targetDir, { recursive: true, force: true }).catch(() => undefined);
+      throw error;
+    }
+  }
+
   async updateProject(
     userId: string,
     projectId: string,
@@ -743,7 +809,8 @@ export class SubtitlerProjectService {
     return true;
   }
 
-  async enforceProjectLimit(userId: string): Promise<void> {
+  /** `keepProjectId` still counts toward the cap but is never trashed to make room. */
+  async enforceProjectLimit(userId: string, keepProjectId: string | null = null): Promise<void> {
     await this.ensureInitialized();
 
     try {
@@ -757,7 +824,13 @@ export class SubtitlerProjectService {
         const toDelete = count - MAX_PROJECTS_PER_USER + 1;
         const oldestProjects = await this.db!.select({ id: subtitlerProjects.id })
           .from(subtitlerProjects)
-          .where(and(eq(subtitlerProjects.user_id, userId), isNull(subtitlerProjects.deleted_at)))
+          .where(
+            and(
+              eq(subtitlerProjects.user_id, userId),
+              isNull(subtitlerProjects.deleted_at),
+              keepProjectId ? ne(subtitlerProjects.id, keepProjectId) : undefined
+            )
+          )
           .orderBy(asc(subtitlerProjects.last_edited_at))
           .limit(toDelete);
 

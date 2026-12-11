@@ -143,10 +143,16 @@ export function useMediathek(filters: {
     [refresh]
   );
 
-  /** A copy of the design next to the original; true when that worked. */
+  /** A copy of a design, Reel or Video-Editor project next to the original; true when that worked. */
   const duplicate = useCallback(
-    async (id: string): Promise<boolean> => {
-      const res = await getContractsClient().canvas.clone({ params: { id }, body: {} });
+    async (entry: Exclude<MediathekEntry, { kind: 'media' }>): Promise<boolean> => {
+      const client = getContractsClient();
+      const res =
+        entry.kind === 'canvas'
+          ? await client.canvas.clone({ params: { id: entry.id }, body: {} })
+          : entry.kind === 'videoProject'
+            ? await client.videoProjects.duplicate({ params: { id: entry.id } })
+            : await client.subtitler.duplicateProject({ params: { projectId: entry.id } });
       if (res.status === 201) refresh();
       return res.status === 201;
     },
