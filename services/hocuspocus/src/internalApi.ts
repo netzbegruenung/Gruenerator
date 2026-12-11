@@ -1,5 +1,15 @@
 import { posBetween } from '@ggraphic/core/ydoc';
 import {
+  SITE_DRAFT_CHANGED_CODE,
+  SITE_NOT_SEEDED_CODE,
+  SITE_OPS_INVALID_CODE,
+  applySiteOps,
+  decodeSiteDraft,
+  siteDraftRevs,
+  siteOpsBodySchema,
+  type ApplySiteOpsResult,
+} from '@gruenerator/contracts/site-ydoc';
+import {
   BOARD_FIELD_IDS,
   applyBoardCardChanges,
   buildBoardCardRow,
@@ -31,7 +41,13 @@ import {
 import { mergeStalePatch } from './canvasMerge.js';
 import { detectPreviewKind } from './contentPreviews.js';
 import { createLogger } from './logger.js';
-import { SITE_DOC_MAX_BYTES, applySiteSeed, isSiteId, siteRoomOf } from './siteRooms.js';
+import {
+  SITE_DOC_MAX_BYTES,
+  applySiteSeed,
+  isSiteId,
+  siteIsLive,
+  siteRoomOf,
+} from './siteRooms.js';
 
 import type { PostgresPersistence } from './persistence.js';
 import type { DbQueryFn } from './types.js';
@@ -1248,6 +1264,72 @@ export function registerInternalApi(app: express.Express, deps: InternalApiDeps)
     }
   );
 
+  // Changes from writers outside the editor (chat, MCP). Applied to the live doc in one
+  // transaction, so an open editor shows them at once; `applySiteOps` tries the list on a copy
+  // first and writes all of it or nothing. The API authorizes the person before it calls.
+  router.post('/site/:siteId/ops', async (req, res) => {
+    const room = siteRoomOf(req.params.siteId);
+    if (!room) {
+      res.status(400).json({ error: 'siteId must be a uuid' });
+      return;
+    }
+    const body = siteOpsBodySchema.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({
+        error: 'invalid ops',
+        code: SITE_OPS_INVALID_CODE,
+        issues: body.error.issues.map((issue) => ({
+          path: issue.path.join('.'),
+          message: issue.message,
+        })),
+      });
+      return;
+    }
+    try {
+      if (!(await siteIsLive(deps.db, room.slice('site-'.length)))) {
+        res.status(404).json({ error: 'site not found' });
+        return;
+      }
+      const connection = await deps.server.hocuspocus.openDirectConnection(room);
+      try {
+        let result: ApplySiteOpsResult = { ok: false, code: 'not_seeded' };
+        let after: { draft: unknown; revs: Record<string, string> } | null = null;
+        await connection.transact((doc) => {
+          result = applySiteOps(doc, body.data.ops, { maxBytes: SITE_DOC_MAX_BYTES });
+          if (result.ok) {
+            const draft = decodeSiteDraft(doc);
+            after = { draft, revs: siteDraftRevs(draft) };
+          }
+        });
+        const outcome = result as ApplySiteOpsResult;
+        if (outcome.ok) {
+          log.info(`Site ops for ${room}: applied ${body.data.ops.length}`);
+          res.json({ ok: true, added: outcome.added, ...(after ?? {}) });
+        } else if (outcome.code === 'not_seeded') {
+          res.status(409).json({ error: 'site draft not seeded', code: SITE_NOT_SEEDED_CODE });
+        } else if (outcome.code === 'changed') {
+          res.status(409).json({
+            error: 'the draft changed since it was read',
+            code: SITE_DRAFT_CHANGED_CODE,
+            stale: outcome.stale,
+          });
+        } else {
+          res.status(400).json({
+            error: 'ops do not apply',
+            code: SITE_OPS_INVALID_CODE,
+            issues: outcome.issues,
+          });
+        }
+      } finally {
+        await connection.disconnect();
+      }
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      log.error(`POST site ops failed for ${room}: ${msg}`);
+      res.status(500).json({ error: msg });
+    }
+  });
+
   // Called by the API after an access change (permission removed or changed,
   // share settings changed, document trashed, project left or trashed).
   router.post('/rooms/close', (req, res) => {
@@ -1303,6 +1385,6 @@ export function registerInternalApi(app: express.Express, deps: InternalApiDeps)
 
   app.use('/internal', router);
   log.info(
-    'Internal API registered at /internal/canvas/*, /internal/doc/*/html, /internal/doc/*/yjs, /internal/board/*/comment-bump, /internal/board/*/rows, /internal/board/*/card, /internal/sheet/*/ops, /internal/site/*/seed and /internal/rooms/close'
+    'Internal API registered at /internal/canvas/*, /internal/doc/*/html, /internal/doc/*/yjs, /internal/board/*/comment-bump, /internal/board/*/rows, /internal/board/*/card, /internal/sheet/*/ops, /internal/site/*/seed, /internal/site/*/ops and /internal/rooms/close'
   );
 }

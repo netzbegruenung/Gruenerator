@@ -5,6 +5,7 @@
  * a source id from the URL must be listed in the document's `sources` first.
  */
 import { createHash, randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 
 import { type PdfEdits, type PdfPageRef, type PdfSource } from '@gruenerator/contracts';
 import { readPdfEdits } from '@gruenerator/contracts/pdf-editor-ydoc';
@@ -20,6 +21,10 @@ import { z } from 'zod';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { loadLiveYjsDoc } from '../../services/docs/liveYjsDoc.js';
+import {
+  isPdfOriginal,
+  resolveOriginalPath,
+} from '../../services/document-services/documentOriginals.js';
 import { type ExportComment } from '../../services/pdfEditor/commentAnnotations.js';
 import { withExportSlot } from '../../services/pdfEditor/exportGate.js';
 import { detectFields } from '../../services/pdfEditor/fieldDetection.js';
@@ -49,6 +54,7 @@ import {
   TooManyRedactedPagesError,
 } from '../../services/pdfEditor/renderEditedPdf.js';
 import { createLogger } from '../../utils/logger.js';
+import { authorizeDocumentScope } from '../chat/services/documentScopeAccess.js';
 
 import { requestUserId, resolvePdfAccess, type PdfAccess } from './pdfEditorAccess.js';
 
@@ -535,6 +541,53 @@ pdfEditorFilesRouter.post(
         userId,
         Buffer.from(data, 'base64'),
         titleOf(cleanFilename(parsed.data.name))
+      );
+      res.status(201).json({ id });
+    } catch (error) {
+      if (!sendUploadError(res, error)) next(error);
+    }
+  }
+);
+
+const fromDocumentBody = z.object({ documentId: z.string().uuid() });
+
+// POST /api/pdf-documents/from-document — a copy of an uploaded PDF the user may read
+// (own, shared into one of their Projekte, or a source of a readable notebook).
+pdfEditorFilesRouter.post(
+  '/from-document',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = requestUserId(req);
+      const parsed = fromDocumentBody.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(422).json({ error: MESSAGES.unreadable });
+        return;
+      }
+      const { documentId } = parsed.data;
+      const { documentIds } = await authorizeDocumentScope(userId, [documentId]);
+      if (!documentIds.includes(documentId)) {
+        res.status(404).json({ error: MESSAGES.notFound });
+        return;
+      }
+      const rows = await getPostgresInstance().query(
+        'SELECT filename, file_path FROM documents WHERE id = $1::uuid AND deleted_at IS NULL',
+        [documentId]
+      );
+      const row = rows[0] as { filename: string | null; file_path: string | null } | undefined;
+      const absolute = row && isPdfOriginal(row) ? resolveOriginalPath(row.file_path) : null;
+      const raw = absolute ? await readFile(absolute).catch(() => null) : null;
+      if (!row || !raw) {
+        res.status(404).json({ error: MESSAGES.attachmentGone });
+        return;
+      }
+      if (raw.length > MAX_PDF_BYTES) {
+        res.status(413).json({ error: MESSAGES.tooLarge });
+        return;
+      }
+      const { id } = await createPdfDocumentFromBytes(
+        userId,
+        raw,
+        titleOf(cleanFilename(row.filename ?? 'Dokument.pdf'))
       );
       res.status(201).json({ id });
     } catch (error) {

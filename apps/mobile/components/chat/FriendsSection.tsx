@@ -1,40 +1,20 @@
-import { type FriendId, type FriendSummary } from '@gruenerator/contracts';
+import { type FriendId } from '@gruenerator/contracts';
 import { FRIENDS } from '@gruenerator/shared/agents';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Alert, View, Text, Pressable, StyleSheet } from 'react-native';
 
+import { FRIENDS_KEY, useFriends } from '../../hooks/useFriends';
+import { useSettingsSheetStore } from '../../stores/settingsSheetStore';
 import { colors, spacing, borderRadius, BODY_FONT, chatType } from '../../theme';
 
 import type { Theme } from '../../theme/colors';
-
-const FRIENDS_KEY = ['friends'] as const;
 
 /** Where a Friend opens: the thread's row id and the agent that answers in it. */
 export interface FriendTarget {
   threadId: string;
   agentId: string;
-}
-
-/**
- * The server decides access (FRIENDS_ADMIN_ONLY answers 404), not the app: a
- * client-side admin check would keep shipped binaries blind once Friends opens
- * up. "No access" is cached as `null` data, so the drawer doesn't re-ask on
- * every mount.
- */
-function useFriends() {
-  return useQuery({
-    queryKey: FRIENDS_KEY,
-    staleTime: 10 * 60_000,
-    retry: false,
-    queryFn: async (): Promise<FriendSummary[] | null> => {
-      const res = await getContractsClient().friends.list();
-      if (res.status === 404 || res.status === 403) return null;
-      if (res.status !== 200) throw new Error('friends list failed');
-      return res.body.friends;
-    },
-  });
 }
 
 /**
@@ -67,42 +47,7 @@ export function FriendsSection({
     },
   });
 
-  const setProactive = useMutation({
-    mutationFn: async (vars: { friendId: FriendId; proactive: boolean }) => {
-      const res = await getContractsClient().friends.settings({
-        params: { friendId: vars.friendId },
-        body: { proactive: vars.proactive },
-      });
-      if (res.status !== 200) throw new Error('friend settings failed');
-      return res.body;
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: FRIENDS_KEY });
-    },
-    onError: () => {
-      Alert.alert('Nicht gespeichert', 'Bitte versuch es gleich noch einmal.');
-    },
-  });
-
-  /** „Meldet sich von selbst“ as a native dialog: the state, and the one action that changes it. */
-  const askProactive = (friendId: FriendId, title: string, summary: FriendSummary | null) => {
-    const proactive = summary?.proactive ?? true;
-    Alert.alert(
-      `${title} meldet sich von selbst`,
-      proactive
-        ? 'An: schreibt dir, wenn es einen Anlass gibt.'
-        : summary?.pausedReason === 'failures'
-          ? 'Pausiert: das Nachsehen ist mehrmals fehlgeschlagen.'
-          : 'Aus: antwortet nur, wenn du schreibst.',
-      [
-        { text: 'Abbrechen', style: 'cancel' },
-        {
-          text: proactive ? 'Ausschalten' : 'Wieder einschalten',
-          onPress: () => setProactive.mutate({ friendId, proactive: !proactive }),
-        },
-      ]
-    );
-  };
+  const openSettings = useSettingsSheetStore((st) => st.openFriend);
 
   if (!friends.data) return null;
 
@@ -145,8 +90,7 @@ export function FriendsSection({
               {unread && <View style={[styles.dot, { backgroundColor: colors.primary[500] }]} />}
             </Pressable>
             <Pressable
-              onPress={() => askProactive(friend.id, friend.title, summary)}
-              disabled={setProactive.isPending}
+              onPress={() => openSettings(friend.id)}
               accessibilityRole="button"
               accessibilityLabel={`Einstellungen von ${friend.title}`}
               hitSlop={4}

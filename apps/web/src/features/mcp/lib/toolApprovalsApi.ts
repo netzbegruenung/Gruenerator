@@ -49,6 +49,7 @@ const INTERNAL_TOOL_LABELS: Record<string, string> = {
   'internal/nuudel_umfrage_anlegen': 'nuudel-Umfragen anlegen',
   'internal/nuudel_umfrage_bearbeiten': 'nuudel-Umfragen ändern',
   'internal/nuudel_umfrage_loeschen': 'nuudel-Umfragen löschen',
+  'internal/site_veroeffentlichen': 'Websites veröffentlichen',
 };
 
 /** `mcp:<serverId>/<tool>` → nur der Werkzeugname, für die Anzeige ohne Label. */
