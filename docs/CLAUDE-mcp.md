@@ -26,7 +26,7 @@
 
 ### Claude-Verzeichnis: was jedes Werkzeug einhalten muss
 
-Der Server steht im Connector-Verzeichnis von Claude (Plugin dazu: `integrations/claude-plugin/`). Anthropic prüft ihn gegen die [Connector-Checkliste](https://claude.com/docs/connectors/building/review-criteria.md); der Wächter dafür ist `connector directory criteria` in `serverFactory.vitest.ts`.
+Der Server steht im Connector-Verzeichnis von Claude (Plugin dazu: [netzbegruenung/gruenerator-claude-plugin](https://github.com/netzbegruenung/gruenerator-claude-plugin), eigenes Repo, weil das Verzeichnis das Monorepo als zu groß ablehnt). Anthropic prüft ihn gegen die [Connector-Checkliste](https://claude.com/docs/connectors/building/review-criteria.md); der Wächter dafür ist `connector directory criteria` in `serverFactory.vitest.ts`.
 
 - **Lesen und Schreiben sind getrennte Werkzeuge.** Ein Werkzeug, das über `action` beides kann, wird abgelehnt. Über einem Chat-Werkzeug stehen deshalb bis zu drei MCP-Werkzeuge: der alte Name liest (genau das, was ein Token ohne `content:write` immer sah), `<name>_write` legt an oder ändert, `<name>_delete` löscht. Eine neue Leseaktion gehört in `READS` im Wächter, eine Schreibaktion nie.
 - **Jedes Werkzeug hat `title`, `readOnlyHint` und `destructiveHint`.** `registerAiTool` verlangt `title`; `destructive: false` nur für Werkzeuge, die ausschließlich anlegen.
