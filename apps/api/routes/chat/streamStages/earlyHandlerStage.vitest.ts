@@ -40,12 +40,14 @@ async function run(
     intent?: string;
     secondaryIntent?: string;
     current?: unknown;
+    resolvedEditTarget?: { kind: string; ref?: string };
   } = {}
 ) {
   getLast.mockResolvedValue(prior(bericht));
   const classifiedState = {
     intent: extra.intent ?? 'direct',
     lastTurnEditables: editables,
+    ...(extra.resolvedEditTarget && { resolvedEditTarget: extra.resolvedEditTarget }),
   } as never;
   const out = await runEarlyHandlerStage({
     sse: { send: vi.fn() } as never,
@@ -189,5 +191,29 @@ describe('early handler: marked region on the second refinement branch', () => {
     });
     expect(out.sharepicRefinement?.instruction).toContain('Überschrift');
     expect(getLast).toHaveBeenCalledWith('t1', 'v1');
+  });
+});
+
+// #6215: „Kürze den ersten Absatz des Dokuments auf zwei Sätze." right after a
+// carousel was captured by the refinement branch although the edit-target
+// resolver had picked the document. The resolver's pick is the signal.
+describe('early handler: the edit-target resolver picked another artifact', () => {
+  beforeEach(() => getLast.mockReset());
+  const text = 'Kürze den ersten Absatz des Dokuments auf zwei Sätze.';
+
+  it('a pick of the document keeps both sharepic branches out', async () => {
+    const { out, classifiedState } = await run(text, [], ['sharepic'], {
+      resolvedEditTarget: { kind: 'document', ref: 'doc-1' },
+    });
+    expect(out.handled).toBe(false);
+    expect(out.sharepicRefinement).toBeUndefined();
+    expect(classifiedState.intent).toBe('direct');
+  });
+
+  it('a pick of the sharepic still refines it', async () => {
+    const { out } = await run('Kürze den Text', [], ['sharepic'], {
+      resolvedEditTarget: { kind: 'sharepic', ref: 'v1' },
+    });
+    expect(out.sharepicRefinement).toBeDefined();
   });
 });
