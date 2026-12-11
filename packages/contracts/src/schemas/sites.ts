@@ -11,6 +11,7 @@ import {
   boundedRichTextDoc,
   emptyRichTextDoc,
   getRichTextLength,
+  isSafeLinkHref,
   type RichTextDoc,
   SITE_ABOUT_MAX_LENGTH,
   SITE_THEME_CONTENT_MAX_LENGTH,
@@ -550,12 +551,28 @@ export const sitesSocialPlatformSchema = z.enum([
 ]);
 export type SitesSocialPlatform = z.infer<typeof sitesSocialPlatformSchema>;
 
-const snapshotMarkSchema = z.object({ type: z.enum(['bold', 'italic', 'underline']) }).strict();
+const snapshotMarkSchema = z.union([
+  z.object({ type: z.enum(['bold', 'italic', 'underline']) }).strict(),
+  z
+    .object({
+      type: z.literal('link'),
+      attrs: z
+        .object({
+          href: z.string().refine(isSafeLinkHref, { message: 'unsafe link target' }),
+          target: z.null().optional(),
+          rel: z.string().max(100).nullable().optional(),
+          class: z.null().optional(),
+          title: z.string().max(200).nullable().optional(),
+        })
+        .strict(),
+    })
+    .strict(),
+]);
 
 type SnapshotNode = {
   type: string;
   attrs?: Record<string, unknown> | undefined;
-  marks?: { type: string }[] | undefined;
+  marks?: { type: string; attrs?: Record<string, unknown> | undefined }[] | undefined;
   text?: string | undefined;
   content?: SnapshotNode[] | undefined;
 };
@@ -563,7 +580,7 @@ type SnapshotNode = {
 /**
  * Closed per node type, mirroring `siteRichTextExtensions`
  * (richtext/index.ts): Document, Paragraph, Text, HardBreak, Bold, Italic,
- * Underline, Heading (levels 2 and 3), BulletList, OrderedList, ListItem.
+ * Underline, Link (safe href only), Heading (levels 2 and 3), BulletList, OrderedList, ListItem.
  */
 const snapshotNodeSchema: z.ZodType<SnapshotNode> = z.lazy(() => {
   const children = z.array(snapshotNodeSchema).optional();
