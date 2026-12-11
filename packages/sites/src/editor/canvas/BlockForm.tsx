@@ -15,8 +15,9 @@ import { ThemesSectionEditor } from '../../components/editor/sections/ThemesSect
 import { useDraft } from '../../draft/SiteDraftContext';
 
 import { BlockBackgroundField } from './BlockBackgroundField';
+import { BlockHeadingBarField } from './BlockHeadingBarField';
 
-/** Blocks whose every field is text on the page: nothing to set in the form but the background. */
+/** Blocks whose every field is text on the page: nothing to set in the form but bar and background. */
 const NoFields = () => null;
 
 const FORMS: Record<SiteBlockType, (props: { blockId: string }) => ReactNode> = {
@@ -37,7 +38,7 @@ const FORMS: Record<SiteBlockType, (props: { blockId: string }) => ReactNode> = 
 
 /**
  * The form of one block, without a frame: everything about it that is not text on the page
- * (links, networks, Instagram, card details, its background). The element panel and the sidebar
+ * (links, networks, Instagram, card details, the bar under its heading, its background). The element panel and the sidebar
  * both host it.
  */
 export function BlockForm({ blockId }: { blockId: string }) {
@@ -47,6 +48,7 @@ export function BlockForm({ blockId }: { blockId: string }) {
   return (
     <>
       <Form blockId={blockId} />
+      <BlockHeadingBarField blockId={blockId} />
       <BlockBackgroundField blockId={blockId} />
     </>
   );

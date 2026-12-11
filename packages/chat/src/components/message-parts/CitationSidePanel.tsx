@@ -28,6 +28,7 @@ import remarkGfm from 'remark-gfm';
 
 import { useCitationPanel, type CitationPanelSource } from '../../context/CitationPanelContext';
 import { findCitedRange } from '../../lib/citedTextRange';
+import { MarkdownImage } from '../../lib/markdownImage';
 import { protectGenderStars, rehypeMarkRange } from '../../lib/rehypeMarkRange';
 import { cn } from '../../lib/utils';
 import { useChatConfigStore } from '../../stores/chatConfigStore';
@@ -211,6 +212,7 @@ function hastText(node: HastLike | undefined): string {
 /** Wide tables scroll inside their own box, never the panel. Links open beside
  *  the panel, so the answer and its source stay where they are. */
 const markdownComponents: Components = {
+  img: MarkdownImage,
   h2: ({ node, children }) => {
     const text = hastText(node).trim();
     return PAGE_MARKER.test(text) ? <DocumentBoundary label={text} /> : <h2>{children}</h2>;

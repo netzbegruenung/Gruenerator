@@ -1,0 +1,55 @@
+---
+sidebar_label: 'Im Chat recherchieren'
+laender: [de, at]
+sidebar_position: 1
+tags: [wissen, recherche]
+description: 'Im Chat eine Frage stellen, Web und Notebooks durchsuchen und die Belege prüfen.'
+sidebar_custom_props:
+  einstieg: true
+---
+
+import ChatCapabilities from '@site/src/components/ChatCapabilities';
+import { SourceTable } from '@site/src/components/ChatTables';
+
+# Wie recherchiere ich im Chat?
+
+Im KI-Chat findest du in wenigen Minuten Quellen für einen Text, einen Beschluss oder eine Frage aus der Praxis.
+
+## Wie funktioniert der KI-Chat?
+
+1. Öffne den [Grünerator-Chat](https://gruenerator.eu/start/chat). Im Browser findest du das Eingabefeld auch auf der Startseite des Workplace. Frühere Gespräche öffnest du über die Seitenleiste.
+2. Schreib, was du wissen willst. Nenne Ort, Zeitraum und die benötigten Belege. Zum Beispiel „Welche Beschlüsse haben die Grünen Österreich zur Wärmewende gefasst? Nenne die Fundstellen.“
+3. Wähle bei Bedarf mit `@` eine bestimmte Quelle, etwa `@at`, oder ein Notebook. Über **+** regelst du Websuche und Dokumentensuche für das Gespräch. **Tiefenrecherche** gilt für die nächste Nachricht.
+4. Öffne die nummerierten Quellenhinweise in der Antwort und vergleiche Zitate, Zahlen und Aussagen mit dem Original. Du kannst im selben Gespräch Rückfragen stellen oder um eine kürzere Zusammenfassung bitten.
+
+## Beispielfragen
+
+- „Was steht im Grünen Grundsatzprogramm zum Hitzeschutz? Zitiere die entsprechende Passage.“
+- „Was sagen die Grünen Österreich zum Klimaticket? Nenne die Quelle und das Datum.“
+- „Welche beschlossenen Maßnahmen betreffen unsere Kommune? Nutze das ausgewählte Notebook und nenne die Seiten.“
+
+Für Vorlagen, Tabellen und weitere Aufgaben findest du hier passende Aufträge zum Übernehmen.
+
+<ChatCapabilities />
+
+## Quellen gezielt auswählen
+
+<SourceTable />
+
+## Verfügbare Modelle
+
+Das Modell-Menü findest du rechts unten am Eingabefeld. **Automatisch** ist voreingestellt. **Klein** eignet sich für kurze, schnelle Aufgaben, **Mittel** für die meisten Entwürfe und **Ultra** für lange oder anspruchsvolle Aufgaben. Welches Sprachmodell hinter einer Stufe läuft, kann sich ändern. Die [Anbieterübersicht](../../basics/gruenerator-pro-eu.md) beschreibt die Verarbeitung.
+
+## Wenn etwas nicht klappt
+
+- **Eine Quelle fehlt?** Prüfe, ob sie per `@` auswählbar ist. Bundestag, Abgeordnetenwatch und deutsches Bundesrecht decken Deutschland ab. Nenne für eine österreichische Frage ausdrücklich das Land und nutze passende Notebooks oder die Websuche.
+- **Ein Dienst liefert keine Daten?** Verfügbarkeit und Aktivierung hängen von der jeweiligen Verbindung ab. Wenn du etwa Bahn-Verbindungen brauchst, prüfe, ob die Antwort auf Live-Daten oder auf einer Webquelle beruht.
+- **Eine Tabellen-Vorlage lässt sich in der App nicht ausfüllen?** Öffne den Chat im Browser, um eine Excel- oder CSV-Vorlage ausfüllen zu lassen.
+
+## Weiterlesen
+
+- [Texte im Chat schreiben](../texte-dokumente/texte-im-chat-schreiben.mdx)
+- [Dateien im Chat auswerten](./dateien-im-chat-auswerten.mdx)
+- [Konnektoren einrichten](../verbinden/konnektoren-einrichten.mdx)
+- [Fragen in ChatGPT & Co.](../verbinden/mcp-was-kann-ich-fragen.mdx)
+- [Risiken und Gefahren von LLMs](../../basics/risiken-und-gefahren-von-llms.md)

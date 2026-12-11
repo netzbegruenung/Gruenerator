@@ -227,3 +227,20 @@ describe('half-filled blocks on the public page', () => {
     expect(section(page(block), 'callout')).toBe('');
   });
 });
+
+describe('text block while editing', () => {
+  it('marks heading and lead as optional, so a text can stand alone', () => {
+    const placeholders: string[] = [];
+    const edit: SiteEditSlots = {
+      text: (field, placeholder) => {
+        if (field.endsWith('.title') || field.endsWith('.lead')) placeholders.push(placeholder);
+        return <span data-slot={field} />;
+      },
+      richText: (field) => <span data-slot={field} />,
+    };
+    const page = textBlocksSnapshot();
+    const text = page.sections.blocks.find((block) => block.type === 'text');
+    html({ ...page, sections: { ...page.sections, blocks: text ? [text] : [] } }, 'preview', edit);
+    expect(placeholders).toEqual(['Überschrift (optional)', 'Einleitung (optional)']);
+  });
+});
