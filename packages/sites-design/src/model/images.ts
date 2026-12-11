@@ -2,7 +2,8 @@ import { type SiteImageFocus } from '@gruenerator/contracts';
 
 export const SITE_IMAGE_WIDTHS = [400, 800, 1200, 2160] as const;
 export type SiteImageWidth = (typeof SITE_IMAGE_WIDTHS)[number];
-export type SiteImageSlot = 'portrait' | 'heroBackdrop' | 'banner' | 'card' | 'tile' | 'backdrop';
+export type SiteImageSlot =
+  'portrait' | 'heroBackdrop' | 'banner' | 'card' | 'tile' | 'backdrop' | 'aside';
 
 const SIZEABLE_PATH =
   /^(\/api\/share\/[A-Za-z0-9_-]{6,128}\/preview|\/api\/image-picker\/stock-image\/[A-Za-z0-9._-]+)$/;
@@ -76,6 +77,16 @@ const SLOTS: Record<SiteImageSlot, SlotSpec> = {
     sizes: '(min-width: 64rem) 22rem, (min-width: 40rem) 46vw, 100vw',
     width: 800,
     height: 1000,
+    loading: 'lazy',
+    fetchPriority: 'auto',
+  },
+  // A text block's picture beside the text: two fifths of the page from tablet width up.
+  aside: {
+    widths: [400, 800, 1200],
+    src: 800,
+    sizes: '(min-width: 64rem) 26rem, (min-width: 48rem) 40vw, 100vw',
+    width: 800,
+    height: 600,
     loading: 'lazy',
     fetchPriority: 'auto',
   },

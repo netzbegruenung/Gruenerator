@@ -47,7 +47,7 @@ export function HighlightsSection({
           <ul
             data-field={listField}
             data-ground={cardGround}
-            className={`site:grid site:gap-8 site:rounded-card site:p-6 site:md:grid-cols-2 site:lg:grid-cols-3 site:lg:p-10 ${at ? '' : 'site:shadow-lg'}`}
+            className={`site:grid site:gap-8 site:rounded-card site:p-6 site:md:grid-cols-2 ${block.columns === 2 ? '' : 'site:lg:grid-cols-3'} site:lg:p-10 ${at ? '' : 'site:shadow-lg'}`}
           >
             {items.map((item, i) => {
               const headingId = innerId(place, `kernpunkt-${i + 1}-titel`);

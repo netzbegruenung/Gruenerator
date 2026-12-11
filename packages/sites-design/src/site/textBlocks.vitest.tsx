@@ -275,3 +275,39 @@ describe('text block while editing', () => {
     expect(placeholders).toEqual(['Überschrift (optional)', 'Einleitung (optional)']);
   });
 });
+
+describe('layout variants', () => {
+  const page = textBlocksSnapshot();
+  const text = homeBlocks(page).find((block) => block.type === 'text')!;
+  const render = (block: SiteBlock) => section(html(withBlocks(page, [block])), block.type);
+
+  it('sets a text without a picture as before', () => {
+    expect(render(text)).not.toContain('<img');
+  });
+
+  it('puts the picture beside the text, after it in the markup, on the chosen side', () => {
+    const right = render({ ...text, imageUrl: '/api/share/abcdef12/preview' } as SiteBlock);
+    expect(right).toContain('data-field="blocks.' + text.id + '.imageUrl"');
+    expect(right.indexOf('<img')).toBeGreaterThan(
+      right.indexOf('data-field="blocks.' + text.id + '.content"')
+    );
+    expect(right).toContain('site:md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]');
+    expect(right).not.toContain('site:md:order-1');
+
+    const left = render({
+      ...text,
+      imageUrl: '/api/share/abcdef12/preview',
+      imagePosition: 'links',
+    } as SiteBlock);
+    expect(left).toContain('site:md:order-1');
+    expect(left).toContain('site:md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]');
+  });
+
+  it('lays the cards of a grid in two columns when asked', () => {
+    const highlights = homeBlocks(page).find((block) => block.type === 'highlights')!;
+    expect(render(highlights)).toContain('site:lg:grid-cols-3');
+    const two = render({ ...highlights, columns: 2 } as SiteBlock);
+    expect(two).not.toContain('site:lg:grid-cols-3');
+    expect(two).toContain('site:md:grid-cols-2');
+  });
+});

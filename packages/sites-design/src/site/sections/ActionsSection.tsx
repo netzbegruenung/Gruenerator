@@ -44,7 +44,7 @@ export function ActionsSection({
         ) : (
           <ul
             data-field={listField}
-            className="site:grid site:gap-8 site:sm:grid-cols-3 site:sm:gap-14"
+            className={`site:grid site:gap-8 ${block.columns === 2 ? 'site:sm:grid-cols-2' : 'site:sm:grid-cols-3'} site:sm:gap-14`}
           >
             {actions.map((action) => {
               const resolved = ctx.resolveLink(action.link);
