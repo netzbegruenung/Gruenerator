@@ -56,7 +56,7 @@ export function ThemesSection({ ctx, place }: { ctx: SectionContext; place: Plac
                   >
                     <SiteImage
                       url={theme.imageUrl}
-                      slot="card"
+                      slot={block.columns === 2 ? 'cardHalf' : 'card'}
                       field={itemField(block, theme.id, 'imageUrl')}
                       focus={theme.imageFocus}
                       className="site:aspect-[16/10]"

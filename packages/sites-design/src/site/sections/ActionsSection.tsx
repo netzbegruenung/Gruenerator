@@ -72,7 +72,7 @@ export function ActionsSection({
                 >
                   <SiteImage
                     url={action.imageUrl}
-                    slot="tile"
+                    slot={block.columns === 2 ? 'tileHalf' : 'tile'}
                     field={itemField(block, action.id, 'imageUrl')}
                     focus={action.imageFocus}
                     className="site:absolute site:inset-0 site:-z-10 site:after:absolute site:after:inset-0 site:after:bg-[rgb(0_0_0/0.45)] site:motion-safe:[&_img]:transition-transform site:motion-safe:[&_img]:duration-500 site:motion-safe:group-has-[a:hover]/tile:[&_img]:scale-105"

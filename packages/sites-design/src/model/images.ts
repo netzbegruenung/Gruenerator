@@ -3,7 +3,15 @@ import { type SiteImageFocus } from '@gruenerator/contracts';
 export const SITE_IMAGE_WIDTHS = [400, 800, 1200, 2160] as const;
 export type SiteImageWidth = (typeof SITE_IMAGE_WIDTHS)[number];
 export type SiteImageSlot =
-  'portrait' | 'heroBackdrop' | 'banner' | 'card' | 'tile' | 'backdrop' | 'aside';
+  | 'portrait'
+  | 'heroBackdrop'
+  | 'banner'
+  | 'card'
+  | 'cardHalf'
+  | 'tile'
+  | 'tileHalf'
+  | 'backdrop'
+  | 'aside';
 
 const SIZEABLE_PATH =
   /^(\/api\/share\/[A-Za-z0-9_-]{6,128}\/preview|\/api\/image-picker\/stock-image\/[A-Za-z0-9._-]+)$/;
@@ -75,6 +83,25 @@ const SLOTS: Record<SiteImageSlot, SlotSpec> = {
     widths: [400, 800],
     src: 800,
     sizes: '(min-width: 64rem) 22rem, (min-width: 40rem) 46vw, 100vw',
+    width: 800,
+    height: 1000,
+    loading: 'lazy',
+    fetchPriority: 'auto',
+  },
+  // The same cards and tiles in a grid of two (`columns: 2`): half the page wide from 64rem up.
+  cardHalf: {
+    widths: [400, 800],
+    src: 800,
+    sizes: '(min-width: 64rem) 32rem, (min-width: 48rem) 42vw, 85vw',
+    width: 800,
+    height: 500,
+    loading: 'lazy',
+    fetchPriority: 'auto',
+  },
+  tileHalf: {
+    widths: [400, 800],
+    src: 800,
+    sizes: '(min-width: 64rem) 32rem, (min-width: 40rem) 46vw, 100vw',
     width: 800,
     height: 1000,
     loading: 'lazy',

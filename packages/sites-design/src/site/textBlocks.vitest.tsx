@@ -7,6 +7,7 @@ import { sitePaths } from '../model/paths.js';
 import { type SiteRenderMode } from '../model/visibility.js';
 import {
   emptyTextBlocks,
+  fullSnapshot,
   homeBlocks,
   textBlocksSnapshot,
   withBlocks,
@@ -309,5 +310,13 @@ describe('layout variants', () => {
     const two = render({ ...highlights, columns: 2 } as SiteBlock);
     expect(two).not.toContain('site:lg:grid-cols-3');
     expect(two).toContain('site:md:grid-cols-2');
+  });
+
+  it('asks for pictures sized to half the page when cards stand in two columns', () => {
+    const themes = homeBlocks(fullSnapshot()).find((block) => block.type === 'themes');
+    if (themes?.type !== 'themes') throw new Error('fixture has no themes');
+    expect(themes.items.some((item) => item.imageUrl)).toBe(true);
+    expect(render(themes)).toContain('(min-width: 64rem) 22rem');
+    expect(render({ ...themes, columns: 2 } as SiteBlock)).toContain('(min-width: 64rem) 32rem');
   });
 });
