@@ -9,6 +9,7 @@
  */
 import { type DocumentContent } from '@gruenerator/contracts';
 
+import { isPdfOriginal } from '../../services/document-services/documentOriginals.js';
 import { type DocumentRecord } from '../../services/document-services/PostgresDocumentService/types.js';
 
 export interface DocumentContentReadDeps {
@@ -59,5 +60,7 @@ export async function readDocumentContent(
     source_type: document.source_type ?? 'manual',
     ocr_text: ocrText,
     created_at: document.created_at,
+    has_pdf_original: isPdfOriginal(document),
+    has_original: typeof document.file_path === 'string' && document.file_path.length > 0,
   };
 }
