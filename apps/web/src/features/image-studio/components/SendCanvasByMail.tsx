@@ -17,7 +17,7 @@ export function SendCanvasByMail({ canvasId }: { canvasId: string }) {
   const submit = async () => {
     setSending(true);
     setError(null);
-    const result = await sendSharepicMail({ source: 'canvas', canvasId });
+    const result = await sendSharepicMail({ canvasId });
     setSending(false);
     if (result.ok) setSent(sharepicMailSentMessage(result));
     else setError(result.error);
