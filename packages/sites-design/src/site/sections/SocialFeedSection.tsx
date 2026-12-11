@@ -33,7 +33,7 @@ export function SocialFeedSection({
     <Section ctx={ctx} place={place} className="site:py-section">
       <div className={CONTAINER}>
         <div className="site:mb-8">
-          <SectionHeading id={`${anchor}-titel`} field={titleField}>
+          <SectionHeading id={`${anchor}-titel`} field={titleField} bar={feed.headingBar}>
             {editableText(ctx, titleField, copy.socialFeedDefault, title)}
           </SectionHeading>
         </div>

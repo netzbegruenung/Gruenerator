@@ -16,7 +16,7 @@ on:
         type: boolean
         default: false
       doc:
-        description: 'Single doc to check, relative to documentation/docs/ (e.g. features/chat/ki-chat.mdx)'
+        description: 'Single doc to check, relative to documentation/docs/ (e.g. guides/chat/im-chat-recherchieren.mdx)'
         required: false
         type: string
 

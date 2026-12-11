@@ -1,17 +1,18 @@
 ---
+sidebar_label: 'Kandidatur-Website veröffentlichen'
 laender: [de, at]
 sidebar_position: 9
-title: Sites
-description: 'Eine eigene Website für deine Kandidatur oder dein Amt: mit KI erstellen, im Editor anpassen und unter grsites.de veröffentlichen.'
+tags: [kommunikation, websites, experimentell]
+description: 'Eine Kandidatur-Website aus einer Beschreibung oder einem Flyer erstellen, prüfen und veröffentlichen.'
 ---
 
-# Sites
+# Wie veröffentliche ich eine Website für meine Kandidatur?
 
 Mit Sites baust du dir eine eigene **Website** für deine Kandidatur, dein Mandat oder dein Amt. Du kannst mehrere Websites anlegen, auch für ein Projekt. Du beschreibst kurz, worum es geht, die KI schlägt eine fertige Seite vor, und du passt sie im Editor an.
 
 ## Wer Sites nutzen kann
 
-Sites ist in der Testphase nur für Konten verfügbar, die eine Instanz-Admin freigeschaltet hat, sowie für Instanz-Admins selbst. Ohne Freischaltung siehst du Sites nirgends im Grünerator. Wenn du es ausprobieren möchtest, melde dich beim Support.
+Sites ist in der Testphase nur für Konten verfügbar, die Instanz-Admins freigeschaltet haben, sowie für Instanz-Admins selbst. Ohne Freischaltung siehst du Sites nirgends im Grünerator. Wenn du es ausprobieren möchtest, melde dich beim Support.
 
 ## Website erstellen
 
@@ -67,7 +68,7 @@ Sites gilt für beide Länder. Das Impressum richtet sich nach dem Land deines K
 
 - **Veröffentlichen:** Beim ersten Mal geht die Website damit online; später übernimmst du mit **Änderungen veröffentlichen** neue Änderungen.
 - **Veröffentlichung zurückziehen:** Die Website ist nicht mehr öffentlich erreichbar, dein Entwurf bleibt erhalten.
-- **Löschen:** Die Website ist sofort offline und liegt **30 Tage im [Papierkorb](../wissen-projekte/papierkorb.md)**. Stellst du sie wieder her, kommt sie als unveröffentlichter Entwurf zurück.
+- **Löschen:** Die Website ist sofort offline und liegt **30 Tage im [Papierkorb](../wissen-projekte/inhalte-wiederherstellen.md)**. Stellst du sie wieder her, kommt sie als unveröffentlichter Entwurf zurück.
 
 ## Melden
 

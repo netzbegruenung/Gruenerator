@@ -27,6 +27,8 @@
   --spacing: 0.25rem;
   --spacing-gutter: clamp(1.25rem, 0.75rem + 2.5vw, 3rem);
   --spacing-section: clamp(4rem, 2rem + 6vw, 7.5rem);
+  /* Between two blocks on one ground: half a section, so they read as one band (grounds.ts). */
+  --spacing-joined: clamp(2rem, 1rem + 3vw, 3.75rem);
   --spacing-hero: clamp(2.5rem, 1.5rem + 4vw, 5rem);
   --breakpoint-sm: 40rem;
   --breakpoint-md: 48rem;

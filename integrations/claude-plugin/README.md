@@ -10,7 +10,7 @@ Der [Grünerator](https://gruenerator.eu) ist die KI-Plattform für Bündnis 90/
 
 ## Einrichten
 
-Nach der Installation den Connector **Grünerator** verbinden. Es öffnet sich die Grünerator-Anmeldung, danach bestätigst du auf einer Zustimmungsseite, worauf Claude zugreifen darf (Suche, eigene Inhalte lesen oder schreiben, Projekte, Medien). Du brauchst ein Grünerator-Konto. Die ausführliche Anleitung steht in der [Grünerator-Doku](https://doku.gruenerator.eu/guides/verbinden/gruenerator-mit-ki-chat-verbinden).
+Nach der Installation den Connector **Grünerator** verbinden. Es öffnet sich die Grünerator-Anmeldung, danach bestätigst du auf einer Zustimmungsseite, worauf Claude zugreifen darf (Suche, eigene Inhalte lesen oder schreiben, Projekte, Medien). Du brauchst ein Grünerator-Konto. Die ausführliche Anleitung steht in der [Grünerator-Doku](https://doku.gruenerator.eu/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden).
 
 Ändernde Aktionen sind eigene Werkzeuge (`…_write`, `…_delete`), und Löschen, Teilen oder Beiträge in Projekten fragen vor der Ausführung zurück.
 
