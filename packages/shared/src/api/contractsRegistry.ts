@@ -44,6 +44,7 @@ import {
   explainablesContract,
   exportsContract,
   feedbackContract,
+  sharepicMailContract,
   newsletterContract,
   globalSearchContract,
   groupsContract,
@@ -158,6 +159,7 @@ export type ContractRegistryName =
   | 'explainablesContract'
   | 'exportsContract'
   | 'feedbackContract'
+  | 'sharepicMailContract'
   | 'newsletterContract'
   | 'globalSearchContract'
   | 'groupsContract'
@@ -268,6 +270,7 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   explainablesContract,
   exportsContract,
   feedbackContract,
+  sharepicMailContract,
   newsletterContract,
   globalSearchContract,
   groupsContract,

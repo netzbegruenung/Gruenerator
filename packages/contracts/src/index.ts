@@ -81,6 +81,7 @@ export {
   privacyContract,
   emailContract,
   feedbackContract,
+  sharepicMailContract,
   newsletterContract,
   contentReportContract,
   adminReportsContract,
@@ -223,6 +224,7 @@ export * from './schemas/memory.js';
 export * from './schemas/privacy.js';
 export * from './schemas/email.js';
 export * from './schemas/feedback.js';
+export * from './schemas/sharepicMail.js';
 export * from './schemas/newsletter.js';
 export * from './schemas/contentReport.js';
 export * from './schemas/adminReports.js';
