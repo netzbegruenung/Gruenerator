@@ -89,6 +89,7 @@ const PERSISTENT: Record<string, [number, string]> = {
   'packages/sites/src/components/common/LoadErrorState.tsx': [1, STATE],
   'packages/sites/src/components/editor/common/AddItemButton.tsx': [1, STATE],
   'packages/sites/src/editor/EditorSkeleton.tsx': [1, STATE],
+  'packages/sites/src/editor/sidebar/PagePanel.tsx': [1, STATE],
   'packages/sites/src/pages/EditPage.tsx': [1, STATE],
   'packages/sites/src/pages/SitesOverviewPage.tsx': [1, STATE],
   'packages/ui/src/components/alert.tsx': [1, PRIMITIVE],

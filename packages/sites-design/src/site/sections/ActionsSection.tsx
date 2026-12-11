@@ -1,5 +1,4 @@
 /** @jsxRuntime automatic @jsxImportSource react */
-import { safeHref } from '../../model/links.js';
 import {
   CONTAINER,
   editableText,
@@ -48,7 +47,8 @@ export function ActionsSection({
             className="site:grid site:gap-8 site:sm:grid-cols-3 site:sm:gap-14"
           >
             {actions.map((action) => {
-              const safe = safeHref(action.link);
+              const resolved = ctx.resolveLink(action.link);
+              const safe = resolved?.href ?? null;
               // While editing, the tile is no link: its stretched ::after would take every click
               // meant for the text. The link itself is edited in the section form.
               const href =
@@ -82,6 +82,7 @@ export function ActionsSection({
                       {href ? (
                         <a
                           href={href}
+                          {...(resolved?.pageId ? { 'data-site-page': resolved.pageId } : {})}
                           data-field={itemField(block, action.id, 'link')}
                           className={TILE_LINK}
                         >

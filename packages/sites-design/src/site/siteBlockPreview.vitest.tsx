@@ -33,8 +33,8 @@ describe('SiteBlockPreview', () => {
         >;
         // The preview schema falls back on bad values instead of throwing; equal means none did.
         const parsed = previewSiteSnapshotSchema.parse(sample);
-        expect(parsed.sections.blocks.find((block) => block.type === type)).toEqual(
-          sample.sections.blocks[0]
+        expect(parsed.sections.pages[0]!.blocks.find((block) => block.type === type)).toEqual(
+          sample.sections.pages[0]!.blocks[0]
         );
         expect(parsed.contact_email).toBe(sample.contact_email);
         expect(parsed.contact_phone).toBe(sample.contact_phone);

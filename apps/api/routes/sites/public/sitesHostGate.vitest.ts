@@ -162,11 +162,11 @@ describe('createSitesHostGate', () => {
     expect(limited).toBe(before + 1);
   });
 
-  it('the limiter counts the three page routes and unknown names, not assets', async () => {
+  it('the limiter counts the page routes, subpages and unknown names, not assets', async () => {
     const before = limited;
-    for (const p of ['/anna/impressum', '/anna/datenschutz', '/nope'])
+    for (const p of ['/anna/impressum', '/anna/datenschutz', '/anna/themen', '/nope'])
       await get(p, 'sites.localhost');
-    expect(limited).toBe(before + 3);
+    expect(limited).toBe(before + 4);
     for (const p of [
       '/_site/site.css',
       '/_site/fonts/a.woff2',
@@ -175,7 +175,7 @@ describe('createSitesHostGate', () => {
       '/favicon.ico',
     ])
       await get(p, 'sites.localhost');
-    expect(limited).toBe(before + 3);
+    expect(limited).toBe(before + 4);
   });
 
   it('a limited page answers 429 with no-store, the bare CSP and a German body', async () => {

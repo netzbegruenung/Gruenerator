@@ -16,15 +16,18 @@ import { siteDraftFromSite, type SiteDraft } from '../schemas/siteDraft.js';
 import { SITE_PAGE_REV_KEY, type SiteOp, type SiteOpIssue } from '../schemas/siteOps.js';
 import {
   defaultSiteBlock,
+  defaultSitePage,
   readSiteVariant,
   SITE_BLOCKS_MAX,
-  siteBlockListSchema,
+  SITE_PAGES_MAX,
   siteBlockBackgroundSchema,
   siteBlockSpec,
   siteBlockTypeSchema,
   siteHeaderStyleSchema,
   siteHeroLayoutSchema,
   siteImageFocusSchema,
+  sitePageListSchema,
+  sitePagesIssuePath,
   withHeroOnTop,
   type SiteBlock,
   type SiteBlockOf,
@@ -32,11 +35,14 @@ import {
   type SiteImageFocus,
   type SiteCard,
   type SiteCardType,
+  type SitePage,
+  type SitePageTemplateId,
 } from '../schemas/sites.js';
 import {
   SITE_BLOCK_ITEM_KEYS,
   SITE_FIELD_KEYS,
   SITE_META_KEYS,
+  SITE_PAGE_KEYS,
   SITE_YDOC_KEYS,
   SITE_YDOC_SCHEMA_VERSION,
   siteBlockFragmentKey,
@@ -89,7 +95,14 @@ type YBlock = Y.Map<unknown>;
 const fieldsMap = (ydoc: Y.Doc) => ydoc.getMap<unknown>(SITE_YDOC_KEYS.fields);
 const metaMap = (ydoc: Y.Doc) => ydoc.getMap<unknown>(SITE_YDOC_KEYS.meta);
 const blocksMap = (ydoc: Y.Doc) => ydoc.getMap<YBlock>(SITE_YDOC_KEYS.blocks);
-const blockOrder = (ydoc: Y.Doc) => ydoc.getArray<string>(SITE_YDOC_KEYS.blockOrder);
+const pagesMap = (ydoc: Y.Doc) => ydoc.getMap<Y.Map<unknown>>(SITE_YDOC_KEYS.pages);
+const pageOrder = (ydoc: Y.Doc) => ydoc.getArray<string>(SITE_YDOC_KEYS.pageOrder);
+
+/** The block order of a page; a page map without one gets none (decode reads it as empty). */
+function pageBlockOrder(page: Y.Map<unknown>): Y.Array<string> | null {
+  const order = page.get(SITE_PAGE_KEYS.blockOrder);
+  return order instanceof Y.Array ? (order as Y.Array<string>) : null;
+}
 
 export function getBlockFragment(ydoc: Y.Doc, blockId: string): Y.XmlFragment {
   return ydoc.getXmlFragment(siteBlockFragmentKey(blockId));
@@ -386,11 +399,23 @@ function writeSeedFields(ydoc: Y.Doc, draft: SiteDraft): void {
   for (const key of SITE_FIELD_KEYS) fields.set(key, values[key]);
 }
 
+function writePage(ydoc: Y.Doc, page: SitePage): void {
+  const map = new Y.Map<unknown>();
+  map.set(SITE_PAGE_KEYS.slug, page.slug);
+  map.set(SITE_PAGE_KEYS.title, page.title);
+  if (page.hidden) map.set(SITE_PAGE_KEYS.hidden, true);
+  const order = new Y.Array<string>();
+  map.set(SITE_PAGE_KEYS.blockOrder, order);
+  pagesMap(ydoc).set(page.id, map);
+  for (const block of page.blocks) writeBlock(ydoc, block);
+  order.push(page.blocks.map((block) => block.id));
+}
+
 export function seedSiteDoc(ydoc: Y.Doc, draft: SiteDraft, seededAt: string): void {
   ydoc.transact(() => {
     writeSeedFields(ydoc, draft);
-    for (const block of draft.blocks) writeBlock(ydoc, block);
-    blockOrder(ydoc).push(draft.blocks.map((block) => block.id));
+    for (const page of draft.pages) writePage(ydoc, page);
+    pageOrder(ydoc).push(draft.pages.map((page) => page.id));
     const meta = metaMap(ydoc);
     meta.set(SITE_META_KEYS.schemaVersion, SITE_YDOC_SCHEMA_VERSION);
     meta.set(SITE_META_KEYS.seededAt, seededAt);
@@ -408,39 +433,80 @@ export function encodeSiteSeed(draft: SiteDraft, seededAt: string): Uint8Array {
 }
 
 /**
- * Seeded in the block layout. The block order is the mark, not the meta: only a seed of this
- * layout writes it, and it is never empty afterwards (the hero cannot be removed). The meta
- * would not do: an editor tab of an older layout writes its own meta back, and Yjs settles the
+ * Seeded in the page layout. The page order is the mark, not the meta: only a seed of this layout
+ * writes it, and it is never empty afterwards (the home page cannot be removed). The meta would
+ * not do: an editor tab of an older layout writes its own meta back, and Yjs settles the
  * concurrent entries by client id, so the old schema version can win.
  */
 export function isSiteDocSeeded(ydoc: Y.Doc): boolean {
-  return blockOrder(ydoc).length > 0;
+  return pageOrder(ydoc).length > 0;
 }
 
+/** Id of the home page a doc without pages decodes to. */
+const FALLBACK_HOME_ID = 'start';
+
 /**
- * The blocks in page order, repaired so the page always parses: duplicate order entries go, a
- * block that lost its order entry is appended instead of lost, the hero sits on top (one is added
- * when none is left) and blocks past a type's limit or the page limit are dropped.
+ * The blocks of one page, repaired so it always parses: blocks past a type's limit or the page
+ * limit are dropped; the home page has the hero on top (one is added when none is left), a
+ * further page has none.
  */
-function decodeBlocks(ydoc: Y.Doc): SiteBlock[] {
+function decodePageBlocks(ydoc: Y.Doc, ids: readonly string[], home: boolean): SiteBlock[] {
   const maps = blocksMap(ydoc);
-  const ids = uniqueIds(blockOrder(ydoc));
-  const ordered = new Set(ids);
-  for (const id of maps.keys()) if (!ordered.has(id)) ids.push(id);
   const counts = new Map<SiteBlockType, number>();
   const out: SiteBlock[] = [];
   for (const id of ids) {
     const map = maps.get(id);
     if (!(map instanceof Y.Map)) continue;
     const block = decodeBlock(ydoc, id, map);
-    if (!block) continue;
+    if (!block || (!home && block.type === 'hero')) continue;
     const count = (counts.get(block.type) ?? 0) + 1;
     const max = siteBlockSpec(block.type).max;
     if (max !== null && count > max) continue;
     counts.set(block.type, count);
     out.push(block);
   }
-  return withHeroOnTop(out).slice(0, SITE_BLOCKS_MAX);
+  return (home ? withHeroOnTop(out) : out).slice(0, SITE_BLOCKS_MAX);
+}
+
+/**
+ * The pages in site order, repaired so the site always parses: duplicate order entries go, a page
+ * or block that lost its order entry is appended instead of lost (a block to the home page), a
+ * block listed on two pages stays on the first, and the home page keeps no path and cannot be
+ * hidden.
+ */
+function decodePages(ydoc: Y.Doc): SitePage[] {
+  const maps = pagesMap(ydoc);
+  const ids = uniqueIds(pageOrder(ydoc));
+  const ordered = new Set(ids);
+  for (const id of maps.keys()) if (!ordered.has(id)) ids.push(id);
+  const claimed = new Set<string>();
+  const entries: { id: string; map: Y.Map<unknown>; blockIds: string[] }[] = [];
+  for (const id of ids) {
+    const map = maps.get(id);
+    if (!(map instanceof Y.Map) || entries.length >= SITE_PAGES_MAX) continue;
+    const order = pageBlockOrder(map);
+    const blockIds = (order ? uniqueIds(order) : []).filter((blockId) => !claimed.has(blockId));
+    for (const blockId of blockIds) claimed.add(blockId);
+    entries.push({ id, map, blockIds });
+  }
+  const orphans = [...blocksMap(ydoc).keys()].filter((blockId) => !claimed.has(blockId));
+  if (entries[0]) entries[0].blockIds.push(...orphans);
+  if (entries.length === 0) {
+    return [
+      { id: FALLBACK_HOME_ID, slug: '', title: '', blocks: decodePageBlocks(ydoc, orphans, true) },
+    ];
+  }
+  return entries.map((entry, index) => {
+    const home = index === 0;
+    const hidden = !home && entry.map.get(SITE_PAGE_KEYS.hidden) === true;
+    return {
+      id: entry.id,
+      slug: home ? '' : str(entry.map.get(SITE_PAGE_KEYS.slug), ''),
+      title: str(entry.map.get(SITE_PAGE_KEYS.title), ''),
+      ...(hidden ? { hidden: true } : {}),
+      blocks: decodePageBlocks(ydoc, entry.blockIds, home),
+    };
+  });
 }
 
 export function decodeSiteDraft(ydoc: Y.Doc): SiteDraft {
@@ -456,7 +522,7 @@ export function decodeSiteDraft(ydoc: Y.Doc): SiteDraft {
     contact_email: readField(fields, 'contact_email'),
     contact_phone: readField(fields, 'contact_phone'),
     social_links: readField(fields, 'social_links'),
-    blocks: decodeBlocks(ydoc),
+    pages: decodePages(ydoc),
   };
 }
 
@@ -479,40 +545,66 @@ function liveBlock(ydoc: Y.Doc, id: string): { map: YBlock; type: SiteBlockType 
   return type ? { map, type } : null;
 }
 
-function countOf(draft: SiteDraft, type: SiteBlockType): number {
-  return draft.blocks.filter((block) => block.type === type).length;
-}
-
-function roomFor(draft: SiteDraft, type: SiteBlockType): boolean {
+function roomFor(page: SitePage, type: SiteBlockType): boolean {
   const spec = siteBlockSpec(type);
-  if (spec.pinned || draft.blocks.length >= SITE_BLOCKS_MAX) return false;
-  return spec.max === null || countOf(draft, type) < spec.max;
+  if (spec.pinned || page.blocks.length >= SITE_BLOCKS_MAX) return false;
+  return spec.max === null || page.blocks.filter((block) => block.type === type).length < spec.max;
 }
 
-function insertBlock(ydoc: Y.Doc, block: SiteBlock, index: number): void {
-  const order = blockOrder(ydoc);
-  // Index 0 belongs to the hero.
-  const target = Math.max(1, Math.min(index, order.length));
+/** The first index a block may take on a page: 1 on the home page (0 is the hero), else 0. */
+const firstMovable = (pages: readonly SitePage[], pageId: string): number =>
+  pages[0]?.id === pageId ? 1 : 0;
+
+/** The live page `pageId` with its Y.Map, as decoded. */
+function livePage(ydoc: Y.Doc, pageId: string) {
+  const pages = decodeSiteDraft(ydoc).pages;
+  const page = pages.find((entry) => entry.id === pageId);
+  const map = pagesMap(ydoc).get(pageId);
+  const order = map instanceof Y.Map ? pageBlockOrder(map) : null;
+  return page && map instanceof Y.Map && order ? { page, map, order, pages } : null;
+}
+
+/** The page that holds block `blockId`, as decoded (a stray order entry elsewhere does not count). */
+function pageOfBlock(ydoc: Y.Doc, blockId: string) {
+  const owner = decodeSiteDraft(ydoc).pages.find((page) =>
+    page.blocks.some((block) => block.id === blockId)
+  );
+  return owner ? livePage(ydoc, owner.id) : null;
+}
+
+function insertBlock(
+  ydoc: Y.Doc,
+  live: { order: Y.Array<string>; first: number },
+  block: SiteBlock,
+  index: number
+): void {
+  const target = Math.max(live.first, Math.min(index, live.order.length));
   ydoc.transact(() => {
     writeBlock(ydoc, block);
-    order.insert(target, [block.id]);
+    live.order.insert(target, [block.id]);
   }, SITE_LOCAL_ORIGIN);
 }
 
-/** Adds an empty block of `type` at `index`; null when the page or the type is full. */
-export function addSiteBlock(ydoc: Y.Doc, type: SiteBlockType, index: number): string | null {
-  if (!roomFor(decodeSiteDraft(ydoc), type)) return null;
+/** Adds an empty block of `type` at `index` of page `pageId`; null when the page or type is full. */
+export function addSiteBlock(
+  ydoc: Y.Doc,
+  pageId: string,
+  type: SiteBlockType,
+  index: number
+): string | null {
+  const live = livePage(ydoc, pageId);
+  if (!live || !roomFor(live.page, type)) return null;
   const block = defaultSiteBlock(type, newId);
-  insertBlock(ydoc, block, index);
+  insertBlock(ydoc, { order: live.order, first: firstMovable(live.pages, pageId) }, block, index);
   return block.id;
 }
 
 /** A copy right after the original, with new ids for the block and each card, and its texts. */
 export function duplicateSiteBlock(ydoc: Y.Doc, id: string): string | null {
-  const draft = decodeSiteDraft(ydoc);
-  const index = draft.blocks.findIndex((block) => block.id === id);
-  const original = draft.blocks[index];
-  if (!original || !roomFor(draft, original.type)) return null;
+  const live = pageOfBlock(ydoc, id);
+  const index = live ? live.page.blocks.findIndex((block) => block.id === id) : -1;
+  const original = live?.page.blocks[index];
+  if (!live || !original || !roomFor(live.page, original.type)) return null;
   const copy = {
     ...structuredClone(original),
     id: newId(),
@@ -520,7 +612,12 @@ export function duplicateSiteBlock(ydoc: Y.Doc, id: string): string | null {
       ? { items: original.items.map((item) => ({ ...structuredClone(item), id: newId() })) }
       : {}),
   } as SiteBlock;
-  insertBlock(ydoc, copy, index + 1);
+  insertBlock(
+    ydoc,
+    { order: live.order, first: firstMovable(live.pages, live.page.id) },
+    copy,
+    index + 1
+  );
   return copy.id;
 }
 
@@ -535,12 +632,18 @@ export function removeSiteBlock(ydoc: Y.Doc, id: string): boolean {
       clearFragment(getItemFragment(ydoc, itemId));
     }
     blocksMap(ydoc).delete(id);
-    const order = blockOrder(ydoc);
-    for (let index = order.length - 1; index >= 0; index -= 1) {
-      if (order.get(index) === id) order.delete(index, 1);
+    for (const page of pagesMap(ydoc).values()) {
+      const order = page instanceof Y.Map ? pageBlockOrder(page) : null;
+      if (order) removeFromOrder(order, id);
     }
   }, SITE_LOCAL_ORIGIN);
   return true;
+}
+
+function removeFromOrder(order: Y.Array<string>, id: string): void {
+  for (let index = order.length - 1; index >= 0; index -= 1) {
+    if (order.get(index) === id) order.delete(index, 1);
+  }
 }
 
 /**
@@ -570,17 +673,14 @@ function moveInOrder(
   return true;
 }
 
+/** Moves block `id` to `toIndex` on its own page. */
 export function moveSiteBlock(ydoc: Y.Doc, id: string, toIndex: number): boolean {
-  const live = liveBlock(ydoc, id);
-  if (!live || siteBlockSpec(live.type).pinned) return false;
-  const ids = decodeSiteDraft(ydoc).blocks.map((block) => block.id);
-  return moveInOrder(
-    ydoc,
-    blockOrder(ydoc),
-    ids,
-    id,
-    Math.max(1, Math.min(toIndex, ids.length - 1))
-  );
+  const block = liveBlock(ydoc, id);
+  const live = pageOfBlock(ydoc, id);
+  if (!block || !live || siteBlockSpec(block.type).pinned) return false;
+  const ids = live.page.blocks.map((entry) => entry.id);
+  const first = firstMovable(live.pages, live.page.id);
+  return moveInOrder(ydoc, live.order, ids, id, Math.max(first, Math.min(toIndex, ids.length - 1)));
 }
 
 export function setSiteBlockHidden(ydoc: Y.Doc, id: string, hidden: boolean): boolean {
@@ -616,7 +716,9 @@ function liveList(ydoc: Y.Doc, blockId: string) {
 
 /** The card ids of a block as decoded: deduped, without dangling ids, capped at the limit. */
 function liveItemIds(ydoc: Y.Doc, blockId: string): string[] {
-  const block = decodeSiteDraft(ydoc).blocks.find((entry) => entry.id === blockId);
+  const block = decodeSiteDraft(ydoc)
+    .pages.flatMap((page) => page.blocks)
+    .find((entry) => entry.id === blockId);
   return block && 'items' in block ? block.items.map((item) => item.id) : [];
 }
 
@@ -674,6 +776,88 @@ export function moveSiteItem(
   return moveInOrder(ydoc, list.order, ids, itemId, Math.max(0, Math.min(toIndex, ids.length - 1)));
 }
 
+// ── Pages ───────────────────────────────────────────────────────────────────
+
+/**
+ * Adds a further page from `template` at `index` of the site (default: the end); its path comes
+ * from the title and is free. Null at the page limit.
+ */
+export function addSitePage(
+  ydoc: Y.Doc,
+  template: SitePageTemplateId,
+  options: { title?: string | undefined; index?: number | undefined; newId?: () => string } = {}
+): string | null {
+  const pages = decodeSiteDraft(ydoc).pages;
+  if (pages.length >= SITE_PAGES_MAX) return null;
+  const page = defaultSitePage(template, options.newId ?? newId, {
+    title: options.title,
+    takenSlugs: pages.map((entry) => entry.slug),
+  });
+  const order = pageOrder(ydoc);
+  const target = Math.max(1, Math.min(options.index ?? order.length, order.length));
+  ydoc.transact(() => {
+    writePage(ydoc, page);
+    order.insert(target, [page.id]);
+  }, SITE_LOCAL_ORIGIN);
+  return page.id;
+}
+
+export interface SitePagePatch {
+  title?: string | undefined;
+  slug?: string | undefined;
+  hidden?: boolean | undefined;
+}
+
+/**
+ * Sets the title, path or visibility of a page. The home page keeps no path and stays visible.
+ * The path is written as given; `sitePageSlugProblem` says beforehand whether it fits.
+ */
+export function updateSitePage(ydoc: Y.Doc, pageId: string, patch: SitePagePatch): boolean {
+  const live = livePage(ydoc, pageId);
+  if (!live) return false;
+  const home = live.pages[0]?.id === pageId;
+  if (home && (patch.slug !== undefined || patch.hidden !== undefined)) return false;
+  ydoc.transact(() => {
+    if (patch.title !== undefined) live.map.set(SITE_PAGE_KEYS.title, patch.title);
+    if (patch.slug !== undefined) live.map.set(SITE_PAGE_KEYS.slug, patch.slug);
+    if (patch.hidden === true) live.map.set(SITE_PAGE_KEYS.hidden, true);
+    if (patch.hidden === false) live.map.delete(SITE_PAGE_KEYS.hidden);
+  }, SITE_LOCAL_ORIGIN);
+  return true;
+}
+
+/** Moves a further page to `toIndex` of the site; the home page stays first. */
+export function moveSitePage(ydoc: Y.Doc, pageId: string, toIndex: number): boolean {
+  const pages = decodeSiteDraft(ydoc).pages;
+  if (pages[0]?.id === pageId) return false;
+  const ids = pages.map((page) => page.id);
+  return moveInOrder(
+    ydoc,
+    pageOrder(ydoc),
+    ids,
+    pageId,
+    Math.max(1, Math.min(toIndex, ids.length - 1))
+  );
+}
+
+/** Removes a further page with its blocks and their texts; the home page stays. */
+export function removeSitePage(ydoc: Y.Doc, pageId: string): boolean {
+  const live = livePage(ydoc, pageId);
+  if (!live || live.pages[0]?.id === pageId) return false;
+  ydoc.transact(() => {
+    for (const block of live.page.blocks) {
+      clearFragment(getBlockFragment(ydoc, block.id));
+      if ('items' in block) {
+        for (const item of block.items) clearFragment(getItemFragment(ydoc, item.id));
+      }
+      blocksMap(ydoc).delete(block.id);
+    }
+    pagesMap(ydoc).delete(pageId);
+    removeFromOrder(pageOrder(ydoc), pageId);
+  }, SITE_LOCAL_ORIGIN);
+  return true;
+}
+
 // ── Operations from writers outside the editor (chat, MCP) ──────────────────
 
 /** Origin of a server-side operation list, apart from the editor's own undo history. */
@@ -699,11 +883,17 @@ function revOf(value: unknown): string {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
-/** The revision of each block by id, plus the page fields under `page`, as a read reports them. */
+/**
+ * The revision of each block and each page by id (a page's covers its title, path and
+ * visibility), plus the site fields under `page`, as a read reports them.
+ */
 export function siteDraftRevs(draft: SiteDraft): Record<string, string> {
-  const { blocks, ...page } = draft;
-  const revs: Record<string, string> = { [SITE_PAGE_REV_KEY]: revOf(page) };
-  for (const block of blocks) revs[block.id] = revOf(block);
+  const { pages, ...fields } = draft;
+  const revs: Record<string, string> = { [SITE_PAGE_REV_KEY]: revOf(fields) };
+  for (const page of pages) {
+    revs[page.id] = revOf({ slug: page.slug, title: page.title, hidden: page.hidden ?? false });
+    for (const block of page.blocks) revs[block.id] = revOf(block);
+  }
   return revs;
 }
 
@@ -716,7 +906,7 @@ const BLOCK_OP_KEYS: { [T in SiteBlockType]: Partial<Record<string, OpTarget>> }
   about: { title: 'title', text: FRAGMENT },
   text: { title: 'title', subtitle: 'lead', text: FRAGMENT },
   quote: { text: 'text', title: 'author', subtitle: 'role' },
-  callout: { title: 'title', text: 'text' },
+  callout: { title: 'title', text: 'text', button: 'buttonLabel', link: 'buttonUrl' },
   highlights: { title: 'title' },
   faq: { title: 'title' },
   milestones: { title: 'title' },
@@ -753,6 +943,10 @@ const BLOCK_FIELD_NAMES = [
   'layout',
   'background',
   'instagramUsername',
+  'author',
+  'role',
+  'button',
+  'link',
 ] as const;
 const ITEM_FIELD_NAMES = ['title', 'text', 'link', 'image'] as const;
 
@@ -860,15 +1054,37 @@ function runOps(
         return;
       }
       case 'add_block': {
-        if (!roomFor(decodeSiteDraft(ydoc), op.type)) {
+        const pages = decodeSiteDraft(ydoc).pages;
+        const pageId =
+          op.page ??
+          (op.after
+            ? pages.find((page) => page.blocks.some((block) => block.id === op.after))?.id
+            : pages[0]?.id);
+        const live = pageId ? livePage(ydoc, pageId) : null;
+        if (!live) {
+          issues.push({
+            path,
+            message: op.page ? 'Seite nicht gefunden' : 'Baustein nicht gefunden',
+          });
+          return;
+        }
+        if (!roomFor(live.page, op.type)) {
           issues.push({ path, message: `Für einen weiteren Baustein „${op.type}“ ist kein Platz` });
           return;
         }
-        const order = uniqueIds(blockOrder(ydoc));
-        const afterIndex = op.after ? order.indexOf(op.after) : order.length - 1;
-        if (op.after && afterIndex < 0) return void missing(path);
+        // The order array may hold stale entries; insert relative to the live one.
+        const ids = live.page.blocks.map((block) => block.id);
+        const anchor = op.after ?? ids.at(-1);
+        if (op.after && !ids.includes(op.after)) return void missing(path);
+        const raw = live.order.toArray();
+        const at = anchor === undefined ? raw.length : raw.lastIndexOf(anchor) + 1;
         const block = defaultSiteBlock(op.type, nextId);
-        insertBlock(ydoc, block, afterIndex + 1);
+        insertBlock(
+          ydoc,
+          { order: live.order, first: firstMovable(live.pages, live.page.id) },
+          block,
+          at
+        );
         const map = blocksMap(ydoc).get(block.id) as YBlock;
         writeFields(
           map,
@@ -896,11 +1112,15 @@ function runOps(
         added.push({ op: index, id: block.id });
         return;
       }
-      case 'move_block':
-        if (!moveSiteBlock(ydoc, op.block, op.to)) {
+      case 'move_block': {
+        const live = pageOfBlock(ydoc, op.block);
+        // `to` counts from 1 below the profile on the home page and from 1 on a further page.
+        const index = live ? op.to - 1 + firstMovable(live.pages, live.page.id) : 0;
+        if (!live || !moveSiteBlock(ydoc, op.block, index)) {
           issues.push({ path, message: 'Baustein nicht gefunden oder nicht verschiebbar' });
         }
         return;
+      }
       case 'hide_block':
         if (!setSiteBlockHidden(ydoc, op.block, op.hidden)) {
           issues.push({ path, message: 'Baustein nicht gefunden oder nicht ausblendbar' });
@@ -968,24 +1188,53 @@ function runOps(
           issues.push({ path, message: 'Karte nicht gefunden' });
         }
         return;
+      case 'add_page': {
+        const pages = decodeSiteDraft(ydoc).pages;
+        const after = op.after ? pages.findIndex((page) => page.id === op.after) : pages.length - 1;
+        if (after < 0) {
+          issues.push({ path, message: 'Seite nicht gefunden' });
+          return;
+        }
+        const id = addSitePage(ydoc, op.template ?? 'leer', {
+          title: op.title,
+          index: after + 1,
+          newId: nextId,
+        });
+        if (id) added.push({ op: index, id });
+        else issues.push({ path, message: 'Mehr Seiten gehen nicht' });
+        return;
+      }
+      case 'set_subpage':
+        if (!updateSitePage(ydoc, op.page, { title: op.title, slug: op.slug, hidden: op.hidden })) {
+          issues.push({
+            path,
+            message: 'Unterseite nicht gefunden (die Startseite hat keinen Pfad)',
+          });
+        }
+        return;
+      case 'move_page':
+        if (!moveSitePage(ydoc, op.page, op.to)) {
+          issues.push({ path, message: 'Unterseite nicht gefunden' });
+        }
+        return;
+      case 'remove_page':
+        if (!removeSitePage(ydoc, op.page)) {
+          issues.push({ path, message: 'Unterseite nicht gefunden (die Startseite bleibt)' });
+        }
+        return;
     }
   });
   return { issues, added };
 }
 
-/** Row-schema issues of the blocks, addressed by block id (`blocks.<id>.title`). */
+/** Row-schema issues of the pages, by id (`blocks.<blockId>.title`, `pages.<pageId>.slug`). */
 function blockIssues(draft: SiteDraft): Issues {
-  const parsed = siteBlockListSchema.safeParse(draft.blocks);
+  const parsed = sitePageListSchema.safeParse(draft.pages);
   if (parsed.success) return [];
-  return parsed.error.issues.map((issue) => {
-    const [index, ...rest] = issue.path;
-    const block = typeof index === 'number' ? draft.blocks[index] : undefined;
-    if (block && rest[0] === 'items' && 'items' in block && typeof rest[1] === 'number') {
-      rest[1] = block.items[rest[1]]?.id ?? rest[1];
-    }
-    const path = block ? ['blocks', block.id, ...rest.map(String)].join('.') : 'blocks';
-    return { path, message: issue.message };
-  });
+  return parsed.error.issues.map((issue) => ({
+    path: sitePagesIssuePath(issue.path, draft.pages),
+    message: issue.message,
+  }));
 }
 
 export type ApplySiteOpsResult =
@@ -1011,7 +1260,12 @@ export function applySiteOps(
   const stale = new Set<string>();
   for (const op of ops) {
     if (!('rev' in op)) continue;
-    const key = op.op === 'set_page' ? SITE_PAGE_REV_KEY : op.block;
+    const key =
+      op.op === 'set_page'
+        ? SITE_PAGE_REV_KEY
+        : op.op === 'set_subpage' || op.op === 'remove_page'
+          ? op.page
+          : op.block;
     const current = revs[key];
     if (current !== undefined && current !== op.rev) stale.add(key);
   }

@@ -98,7 +98,7 @@ export function registerSiteTools(
     registerAiTool(server, SITES_MCP_READ_TOOL, wrapped(makeSitesReadTool(ctx)), {
       title: 'Websites lesen',
       description:
-        'Liest die eigenen Websites der Person (Sites, öffentlich unter grsites.de; nur mit Freischaltung). Ohne site: die Liste mit Titel, Adresse, Rolle, Status und Editor-Link. Mit site (Adresse, Id oder Titel): die Website als Gliederung, mit Seitenfeldern, Blöcken in Reihenfolge (Id, Typ, Text als Markdown, rev) und unter publish, was dem Veröffentlichen noch fehlt. Vor jedem site_bearbeiten aufrufen: Ids und revs kommen nur von hier.',
+        'Liest die eigenen Websites der Person (Sites, öffentlich unter grsites.de; nur mit Freischaltung). Ohne site: die Liste mit Titel, Adresse, Rolle, Status und Editor-Link. Mit site (Adresse, Id oder Titel): die Website als Gliederung, mit Seitenfeldern und den Seiten in Reihenfolge (Startseite zuerst; Id, slug, title, path, rev) samt ihren Blöcken (Id, Typ, Text als Markdown, rev) und unter publish, was dem Veröffentlichen noch fehlt. Vor jedem site_bearbeiten aufrufen: Ids und revs kommen nur von hier.',
       readOnly: true,
     });
   }
@@ -106,12 +106,12 @@ export function registerSiteTools(
   registerAiTool(server, SITES_MCP_CREATE_TOOL, wrapped(makeSiteCreateTool(ctx)), {
     title: 'Website anlegen',
     description:
-      'Baut eine neue Website (Sites, grsites.de) aus einer Beschreibung der Person bzw. des Projekts: die Standardseite mit Texten und Stockbildern, als privater Entwurf. adresse schlägst du selbst vor (Kleinbuchstaben, Zahlen, Bindestriche, 3 bis 30 Zeichen); ist sie vergeben, kommt ein Fehler. Veröffentlicht wird nichts. Antwort mit Editor-Link; das Impressum trägt die Person dort ein. Dauert bis zu zwei Minuten.',
+      'Baut eine neue Website (Sites, grsites.de) aus einer Beschreibung der Person bzw. des Projekts: die Standardseite (eine einzelne Seite; Unterseiten ergänzt site_bearbeiten) mit Texten und Stockbildern, als privater Entwurf. adresse schlägst du selbst vor (Kleinbuchstaben, Zahlen, Bindestriche, 3 bis 30 Zeichen); ist sie vergeben, kommt ein Fehler. Veröffentlicht wird nichts. Antwort mit Editor-Link; das Impressum trägt die Person dort ein. Dauert bis zu zwei Minuten.',
   });
   registerAiTool(server, SITES_MCP_EDIT_TOOL, wrapped(makeSiteEditTool(ctx)), {
     title: 'Website bearbeiten',
     description:
-      'Ändert den privaten Entwurf einer Website mit bis zu 20 Operationen, alle oder keine (set_page, set_block, add_block, move_block, hide_block, remove_block, add_item, set_item, move_item, remove_item). Ids und rev vorher aus sites_lesen. Texte als einfaches Markdown (Absätze, ## und ###, Listen, fett, kursiv); Bilder als stock:<Stichwort>, mediathek:<id> oder Bildpfad aus sites_lesen, keine fremden URLs. Bei error="changed" neu lesen und mit den neuen revs wiederholen. Online geht die Änderung erst mit site_veroeffentlichen.',
+      'Ändert den privaten Entwurf einer Website mit bis zu 20 Operationen, alle oder keine (set_page, set_block, add_block, move_block, hide_block, remove_block, add_item, set_item, move_item, remove_item, add_page, set_subpage, move_page, remove_page; Knopf-Links auf Unterseiten als page:<Seiten-Id>). Ids und rev vorher aus sites_lesen. Texte als einfaches Markdown (Absätze, ## und ###, Listen, fett, kursiv); Bilder als stock:<Stichwort>, mediathek:<id> oder Bildpfad aus sites_lesen, keine fremden URLs. Bei error="changed" neu lesen und mit den neuen revs wiederholen. Online geht die Änderung erst mit site_veroeffentlichen.',
   });
   registerAiTool(server, SITES_MCP_PUBLISH_TOOL, wrapped(makeSitePublishTool(ctx), publishNote), {
     title: 'Website veröffentlichen',

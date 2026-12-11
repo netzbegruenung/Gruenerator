@@ -71,7 +71,7 @@ describe('transformAiResponse', () => {
       },
       () => `id-${(n += 1)}`
     );
-    expect(t.sections.blocks.map((block) => block.type)).toEqual([
+    expect(t.sections.pages[0]!.blocks.map((block) => block.type)).toEqual([
       'hero',
       'about',
       'heroImage',
@@ -80,19 +80,24 @@ describe('transformAiResponse', () => {
       'socialFeed',
       'contact',
     ]);
-    expect(t.sections.blocks[1]).toMatchObject({ type: 'about', title: 'Wer ich bin' });
-    expect(t.sections.blocks[2]).toMatchObject({
+    expect(t.sections.pages[0]!.blocks[1]).toMatchObject({ type: 'about', title: 'Wer ich bin' });
+    expect(t.sections.pages[0]!.blocks[2]).toMatchObject({
       title: 'Gemeinsam',
       subtitle: 'Sub',
       imageUrl: '/api/share/x/preview',
     });
-    expect(t.sections.blocks[3]).toMatchObject({ items: [{ title: 'Klima', imageUrl: '' }] });
-    expect(t.sections.blocks[4]).toMatchObject({
+    expect(t.sections.pages[0]!.blocks[3]).toMatchObject({
+      items: [{ title: 'Klima', imageUrl: '' }],
+    });
+    expect(t.sections.pages[0]!.blocks[4]).toMatchObject({
       items: [{ text: 'Spenden', link: 'https://example.org', imageUrl: '' }],
     });
-    expect(t.sections.blocks[5]).toMatchObject({ type: 'socialFeed', hidden: true });
-    expect(t.sections.blocks[6]).toMatchObject({ title: 'Schreib mir', backgroundImageUrl: '' });
-    const ids = t.sections.blocks.flatMap((block) => [
+    expect(t.sections.pages[0]!.blocks[5]).toMatchObject({ type: 'socialFeed', hidden: true });
+    expect(t.sections.pages[0]!.blocks[6]).toMatchObject({
+      title: 'Schreib mir',
+      backgroundImageUrl: '',
+    });
+    const ids = t.sections.pages[0]!.blocks.flatMap((block) => [
       block.id,
       ...('items' in block ? block.items.map((item) => item.id) : []),
     ]);
@@ -109,7 +114,7 @@ describe('transformAiResponse', () => {
       contact: { title: 'Schreib mir', email: '' },
     };
     const heroOf = (hero: WebsiteContent['hero']) =>
-      transformAiResponse({ ...base, hero }).sections.blocks[0];
+      transformAiResponse({ ...base, hero }).sections.pages[0]!.blocks[0];
 
     it('highlights the first place the chosen word occurs', () => {
       expect(

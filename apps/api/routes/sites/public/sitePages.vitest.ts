@@ -27,7 +27,7 @@ const LARGEST = 'patrick-hendry-vlA_C_HTc1A-unsplash.jpg';
 
 const snapshot = (overrides: Record<string, unknown> = {}): PublishedSiteSnapshot =>
   publishedSiteSnapshotSchema.parse({
-    version: 2,
+    version: 3,
     locale: 'de-DE',
     site_title: 'Anna Beispiel',
     tagline: '',
@@ -36,13 +36,26 @@ const snapshot = (overrides: Record<string, unknown> = {}): PublishedSiteSnapsho
     contact_phone: '',
     social_links: {},
     sections: {
-      blocks: [
-        { id: 'hero', type: 'hero' },
+      pages: [
         {
-          id: 'feed',
-          type: 'socialFeed',
-          title: 'Instagram',
-          instagramUsername: 'anna',
+          id: 'start',
+          slug: '',
+          title: '',
+          blocks: [
+            { id: 'hero', type: 'hero' },
+            {
+              id: 'feed',
+              type: 'socialFeed',
+              title: 'Instagram',
+              instagramUsername: 'anna',
+            },
+          ],
+        },
+        {
+          id: 'themen',
+          slug: 'themen',
+          title: 'Themen',
+          blocks: [{ id: 'th-q', type: 'quote', text: 'Unsere Themen', author: 'Anna', role: '' }],
         },
       ],
     },
@@ -61,14 +74,21 @@ const GERMAN = snapshot();
 const AUSTRIAN = snapshot({ locale: 'de-AT' });
 const WITH_HERO = snapshot({
   sections: {
-    blocks: [
-      { id: 'hero', type: 'hero' },
+    pages: [
       {
-        id: 'banner',
-        type: 'heroImage',
-        imageUrl: `/api/image-picker/stock-image/${LARGEST}`,
-        title: 'Für ein grünes Morgen',
-        subtitle: '',
+        id: 'start',
+        slug: '',
+        title: '',
+        blocks: [
+          { id: 'hero', type: 'hero' },
+          {
+            id: 'banner',
+            type: 'heroImage',
+            imageUrl: `/api/image-picker/stock-image/${LARGEST}`,
+            title: 'Für ein grünes Morgen',
+            subtitle: '',
+          },
+        ],
       },
     ],
   },
@@ -204,6 +224,36 @@ describe('site pages', () => {
       expect(res.status).toBe(200);
       expect(await res.text()).toContain(`<link rel="canonical" href="${ORIGIN}/anna/${doc}"`);
     }
+  });
+
+  it('serves a further page by its slug', async () => {
+    const res = await get('/anna/themen');
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain(`<link rel="canonical" href="${ORIGIN}/anna/themen"`);
+    expect(html).toContain('Unsere Themen');
+    expect(res.headers.get('etag')).toBeTruthy();
+  });
+
+  it('an unknown or hidden slug is 404, and the home page is no slug', async () => {
+    for (const p of ['/anna/gibtsnicht', '/anna/Themen', '/anna/start']) {
+      const res = await get(p);
+      expect(res.status, p).toBe(404);
+      expect(res.headers.get('cache-control'), p).toBe('no-store');
+    }
+  });
+
+  it('impressum still wins over the slug route', async () => {
+    const html = await (await get('/anna/impressum')).text();
+    expect(html).toContain(`href="${ORIGIN}/anna/impressum"`);
+    expect(html).not.toContain('Unsere Themen');
+  });
+
+  it('an upper-case handle redirects a subpage to its canonical path', async () => {
+    const res = await get('/Anna/themen', {}, 'manual');
+    expect(res.status).toBe(301);
+    expect(res.headers.get('location')).toBe('/anna/themen');
+    expect(loadSnapshot).not.toHaveBeenCalled();
   });
 
   it('links the stylesheet and consent script under the served versions', async () => {

@@ -10,6 +10,7 @@ import {
 
 import { type siteCopy } from '../model/copy.js';
 import { type SiteGround } from '../model/grounds.js';
+import { type ResolvedLink } from '../model/pages.js';
 import { type SiteRenderMode } from '../model/visibility.js';
 
 export type SiteCopy = ReturnType<typeof siteCopy>;
@@ -33,6 +34,8 @@ export interface SectionContext {
   blocks: readonly SiteBlock[];
   /** `#anchor` of every block the page shows, for in-page links. */
   liveAnchors: readonly string[];
+  /** Resolves a link field (also `page:<id>`); null when it is not usable. */
+  resolveLink: (raw: string) => ResolvedLink | null;
   edit: SiteEditSlots | null;
 }
 
@@ -78,7 +81,7 @@ export const PROSE = 'site:max-w-prose';
 export const PILL_LINK =
   'site:inline-flex site:min-h-11 site:items-center site:rounded-pill site:px-4 site:underline-offset-4 site:hover:underline';
 
-function AccentBar({ center }: { center: boolean }) {
+export function AccentBar({ center = false }: { center?: boolean }) {
   return (
     <span
       aria-hidden="true"

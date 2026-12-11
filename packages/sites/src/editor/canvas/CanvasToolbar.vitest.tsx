@@ -3,6 +3,7 @@ import { decodeSiteDraft } from '@gruenerator/contracts/site-ydoc';
 import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { blocksOf } from '../../draft/testDoc';
 import { useEditorStore, type EditorSelection } from '../../stores/editorStore';
 import { renderWithDraft } from '../../test/renderWithDraft';
 
@@ -36,9 +37,9 @@ function renderToolbar(selection: EditorSelection, blocks: SiteBlock[] = BLOCKS)
   return renderWithDraft(<Harness />, { blocks });
 }
 
-const order = (draft: SiteDraft) => draft.blocks.map((block) => block.id);
+const order = (draft: SiteDraft) => blocksOf(draft).map((block) => block.id);
 const cardTitles = (draft: SiteDraft) => {
-  const block = draft.blocks.find((b) => b.id === 'th');
+  const block = blocksOf(draft).find((b) => b.id === 'th');
   return block?.type === 'themes' ? block.items.map((item) => item.title) : [];
 };
 const select = (blockId: string, itemId: string | null = null) => ({ blockId, itemId, path: null });
@@ -77,7 +78,7 @@ describe('CanvasToolbar', () => {
     const { user, ydoc } = renderToolbar(select('th'));
     await user.click(screen.getByRole('button', { name: 'Themen doppeln' }));
     const draft = decodeSiteDraft(ydoc);
-    const copy = draft.blocks[3];
+    const copy = blocksOf(draft)[3];
     expect(copy?.type).toBe('themes');
     expect(useEditorStore.getState().selection?.blockId).toBe(copy?.id);
   });
@@ -85,9 +86,9 @@ describe('CanvasToolbar', () => {
   it('hides and shows a block and keeps it selected', async () => {
     const { user, ydoc } = renderToolbar(select('about'));
     await user.click(screen.getByRole('button', { name: 'Über mich ausblenden' }));
-    expect(decodeSiteDraft(ydoc).blocks[1]).toMatchObject({ hidden: true });
+    expect(blocksOf(decodeSiteDraft(ydoc))[1]).toMatchObject({ hidden: true });
     await user.click(screen.getByRole('button', { name: 'Über mich einblenden' }));
-    expect(decodeSiteDraft(ydoc).blocks[1]).not.toHaveProperty('hidden');
+    expect(blocksOf(decodeSiteDraft(ydoc))[1]).not.toHaveProperty('hidden');
     expect(useEditorStore.getState().selection?.blockId).toBe('about');
   });
 
@@ -113,7 +114,7 @@ describe('CanvasToolbar', () => {
     await user.click(screen.getByRole('button', { name: 'Thema hinzufügen' }));
     const draft = decodeSiteDraft(ydoc);
     expect(cardTitles(draft)).toHaveLength(3);
-    const themes = draft.blocks.find((b) => b.id === 'th');
+    const themes = blocksOf(draft).find((b) => b.id === 'th');
     expect(useEditorStore.getState().selection?.itemId).toBe(
       themes?.type === 'themes' ? themes.items[2]?.id : 'missing'
     );
@@ -130,7 +131,7 @@ describe('CanvasToolbar', () => {
     expect(screen.getByRole('toolbar', { name: 'Werkzeuge: Frage 1' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Frage nach oben' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Frage nach unten' }));
-    const faq = decodeSiteDraft(ydoc).blocks.find((b) => b.id === 'fq');
+    const faq = blocksOf(decodeSiteDraft(ydoc)).find((b) => b.id === 'fq');
     expect(faq?.type === 'faq' && faq.items.map((item) => item.title)).toEqual(['Wo?', 'Wann?']);
     expect(screen.getByRole('button', { name: 'Frage hinzufügen' })).toBeEnabled();
   });
