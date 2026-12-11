@@ -65,12 +65,6 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "lead": "Künstliche Intelligenz braucht Strom, Wasser und Hardware. Das lässt sich nicht wegreden. Der Grünerator ist deshalb so gebaut, dass er Ressourcen spart, europäische Infrastruktur bevorzugt und die v…"
   },
   {
-    "url": "/docs/basics/notebook",
-    "title": "Deine Daten im Grünerator",
-    "category": "Basics",
-    "lead": "Landesverbände und Abgeordnetenbüros können ein Grünerator Notebook erwerben und eigene Daten in den Grünerator einpflegen. Damit ermöglicht ihr, dass Basismitglieder und Kommunalos den Grünerator da…"
-  },
-  {
     "url": "/docs/basics/open-source",
     "title": "Worauf der Grünerator aufbaut",
     "category": "Basics",
@@ -411,6 +405,12 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "title": "Inhaltsdatenbank",
     "category": "Sonstiges",
     "lead": "Der Grünerator durchsucht und indexiert Inhalte aus verschiedenen Quellen der Grünen Partei. Insgesamt sind 1.627.585 Vektoren in der Datenbank gespeichert."
+  },
+  {
+    "url": "/docs/sonstiges/notebook",
+    "title": "Deine Daten im Grünerator",
+    "category": "Sonstiges",
+    "lead": "Landesverbände und Abgeordnetenbüros können ein Grünerator Notebook erwerben und eigene Daten in den Grünerator einpflegen. Damit ermöglicht ihr, dass Basismitglieder und Kommunalos den Grünerator da…"
   },
   {
     "url": "/docs/sonstiges/wie-diese-doku-entsteht",
@@ -914,38 +914,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#zwei-begriffe-die-unsere-rechnung-beeinflussen",
     "category": "Basics",
     "text": "PUE (Power Usage Effectiveness) beschreibt die Effizienz eines Rechenzentrums. Ein PUE von 1,0 hieße: Jeder Watt Strom versorgt direkt die IT. Bei einem PUE von 1,25 kommen auf 100 Watt Rechenarbeit weitere 25 Watt für Kühlung, Stromversorgung und andere Infrastruktur hinzu. Darum rechnen wir den PUE in die Energie einer Anfrage ein. Netzintensität meint hier nicht die Auslastung des Internets, sondern den CO₂-Gehalt des Stromnetzes: Wie viele Gramm CO₂ bei einer Kilowattstunde Strom am Rechenzentrumsstandort entstehen. Dieser Wert kann je Land, Region und Tageszeit schwanken – etwa wenn viel Wind- oder Solarstrom verfügbar ist. GreenPT erklärt diesen Ansatz und seine PUE-Werte auf seiner Nachhaltigkeitsseite; dort werden für einzelne Rechenzentren auch stündliche CO₂-Daten genutzt. Wo wir einen direkt gemessenen Anbieterwert erhalten, übernehmen wir ihn. Andernfalls verwenden wir die dokumentierte standortbasierte Netzintensität und weisen die Unsicherheit aus."
-  },
-  {
-    "url": "/docs/basics/notebook",
-    "pageTitle": "Deine Daten im Grünerator",
-    "heading": "Deine Daten im Grünerator",
-    "anchor": "",
-    "category": "Basics",
-    "text": "Landesverbände und Abgeordnetenbüros können ein Grünerator Notebook erwerben und eigene Daten in den Grünerator einpflegen. Damit ermöglicht ihr, dass Basismitglieder und Kommunalos den Grünerator dauerhaft kostenfrei nutzen können. Zur Einführung in Funktionen, Datenschutz und Open‑Source‑Grundlagen siehe die Einführung."
-  },
-  {
-    "url": "/docs/basics/notebook",
-    "pageTitle": "Deine Daten im Grünerator",
-    "heading": "Ablauf & Kontakt",
-    "anchor": "#ablauf--kontakt",
-    "category": "Basics",
-    "text": "Größe bestimmen und Preis zuordnen (LV). Kontakt aufnehmen per E‑Mail an info@moritz-waechter.de und Notebook anfragen. Eigene Daten einpflegen und interne Bekanntmachung – ab dann profitieren alle Ehrenamtlichen unmittelbar."
-  },
-  {
-    "url": "/docs/basics/notebook",
-    "pageTitle": "Deine Daten im Grünerator",
-    "heading": "Preise für Landesverbände (pro Notebook / Jahr)",
-    "anchor": "#preise-für-landesverbände-pro-notebook--jahr",
-    "category": "Basics",
-    "text": "Groß (≥ 20.000): 7.000 € Baden‑Württemberg, Bayern, Nordrhein‑Westfalen Mittel (10.000–19.999): 3.500 € Berlin, Hessen, Niedersachsen Klein (5.000–9.999): 1.500 € Hamburg, Rheinland‑Pfalz, Schleswig‑Holstein Sehr klein (< 5.000): 750 € Bremen, Saarland Ostdeutsche Landesverbände: kostenfrei Brandenburg, Mecklenburg‑Vorpommern, Sachsen, Sachsen‑Anhalt, Thüringen"
-  },
-  {
-    "url": "/docs/basics/notebook",
-    "pageTitle": "Deine Daten im Grünerator",
-    "heading": "Warum ein Notebook erwerben?",
-    "anchor": "#warum-ein-notebook-erwerben",
-    "category": "Basics",
-    "text": "Eigene Daten im Grünerator: Eure Inhalte, Positionen und Beschlüsse fließen direkt in die KI‑gestützten Antworten ein. Sicherer, dauerhafter, kostenfreier Zugang für Basismitglieder. Priorisierte Weiterentwicklung zugunsten der kommunalen Arbeit und Ehrenamtlichen."
   },
   {
     "url": "/docs/basics/open-source",
@@ -4626,6 +4594,38 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#übersicht",
     "category": "Sonstiges",
     "text": "Der Grünerator durchsucht und indexiert Inhalte aus verschiedenen Quellen der Grünen Partei. Insgesamt sind 1.627.585 Vektoren in der Datenbank gespeichert."
+  },
+  {
+    "url": "/docs/sonstiges/notebook",
+    "pageTitle": "Deine Daten im Grünerator",
+    "heading": "Deine Daten im Grünerator",
+    "anchor": "",
+    "category": "Sonstiges",
+    "text": "Landesverbände und Abgeordnetenbüros können ein Grünerator Notebook erwerben und eigene Daten in den Grünerator einpflegen. Damit ermöglicht ihr, dass Basismitglieder und Kommunalos den Grünerator dauerhaft kostenfrei nutzen können. Zur Einführung in Funktionen, Datenschutz und Open‑Source‑Grundlagen siehe die Einführung."
+  },
+  {
+    "url": "/docs/sonstiges/notebook",
+    "pageTitle": "Deine Daten im Grünerator",
+    "heading": "Ablauf & Kontakt",
+    "anchor": "#ablauf--kontakt",
+    "category": "Sonstiges",
+    "text": "Größe bestimmen und Preis zuordnen (LV). Kontakt aufnehmen per E‑Mail an info@moritz-waechter.de und Notebook anfragen. Eigene Daten einpflegen und interne Bekanntmachung – ab dann profitieren alle Ehrenamtlichen unmittelbar."
+  },
+  {
+    "url": "/docs/sonstiges/notebook",
+    "pageTitle": "Deine Daten im Grünerator",
+    "heading": "Preise für Landesverbände (pro Notebook / Jahr)",
+    "anchor": "#preise-für-landesverbände-pro-notebook--jahr",
+    "category": "Sonstiges",
+    "text": "Groß (≥ 20.000): 7.000 € Baden‑Württemberg, Bayern, Nordrhein‑Westfalen Mittel (10.000–19.999): 3.500 € Berlin, Hessen, Niedersachsen Klein (5.000–9.999): 1.500 € Hamburg, Rheinland‑Pfalz, Schleswig‑Holstein Sehr klein (< 5.000): 750 € Bremen, Saarland Ostdeutsche Landesverbände: kostenfrei Brandenburg, Mecklenburg‑Vorpommern, Sachsen, Sachsen‑Anhalt, Thüringen"
+  },
+  {
+    "url": "/docs/sonstiges/notebook",
+    "pageTitle": "Deine Daten im Grünerator",
+    "heading": "Warum ein Notebook erwerben?",
+    "anchor": "#warum-ein-notebook-erwerben",
+    "category": "Sonstiges",
+    "text": "Eigene Daten im Grünerator: Eure Inhalte, Positionen und Beschlüsse fließen direkt in die KI‑gestützten Antworten ein. Sicherer, dauerhafter, kostenfreier Zugang für Basismitglieder. Priorisierte Weiterentwicklung zugunsten der kommunalen Arbeit und Ehrenamtlichen."
   },
   {
     "url": "/docs/sonstiges/wie-diese-doku-entsteht",

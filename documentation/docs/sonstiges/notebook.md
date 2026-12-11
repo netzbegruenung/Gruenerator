@@ -1,10 +1,8 @@
 ---
-sidebar_custom_props:
-  group: Erste Schritte
 sidebar_label: Deine Daten
 laender: [de, at]
 title: Deine Daten im Grünerator
-sidebar_position: 10
+sidebar_position: 3
 description: 'Für Landesverbände und Abgeordnetenbüros: eigene Daten einpflegen und damit die kostenfreie Nutzung für die Basis finanzieren.'
 ---
 
@@ -12,7 +10,7 @@ description: 'Für Landesverbände und Abgeordnetenbüros: eigene Daten einpfleg
 
 Landesverbände und Abgeordnetenbüros können ein Grünerator Notebook erwerben und eigene Daten in den Grünerator einpflegen. Damit ermöglicht ihr, dass Basismitglieder und Kommunalos den Grünerator dauerhaft kostenfrei nutzen können.
 
-Zur Einführung in Funktionen, Datenschutz und Open‑Source‑Grundlagen siehe die [Einführung](./intro).
+Zur Einführung in Funktionen, Datenschutz und Open‑Source‑Grundlagen siehe die [Einführung](../basics/intro.md).
 
 ## Warum ein Notebook erwerben?
 
