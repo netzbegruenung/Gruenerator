@@ -1,5 +1,6 @@
 import { type MenuAction } from '@expo/ui/community/menu';
 import {
+  slideAltText,
   useAgentStore,
   useSharepicLiveStore,
   type SharepicData,
@@ -10,21 +11,21 @@ import { getContractsClient } from '@gruenerator/shared/api';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useSharepicPreview } from '../../hooks/useSharepicPreview';
+import { useSharepicPages, useSharepicPreview } from '../../hooks/useSharepicPreview';
 import { saveImageToGallery } from '../../services/imageStudio';
 import { shareBase64Image } from '../../services/share';
 import { composeForMint } from '../../services/sharepicRender';
 import { BODY_FONT, borderRadius, chatType, colors, spacing } from '../../theme';
 
-import { ImageGenerationDots } from './ImageGenerationFrame';
 import { asSharepicMenuId, buildSharepicMenuActions, type SharepicMenuId } from './menuActions';
 import { MenuActionSheet } from './MenuActionSheet';
-import { ShimmerText } from './ShimmerText';
+import { SharepicBloom } from './SharepicBloom';
 
 import type { Theme } from '../../theme/colors';
 
@@ -39,10 +40,19 @@ import type { Theme } from '../../theme/colors';
  * No buttons under the picture: tap opens it full screen, holding it opens the
  * actions (share, save, studio) as a sheet.
  *
- * Deck variants (`pages`) are shown as a single first-slide preview for now;
- * the carousel is web-only until the renderer handles multi-page.
+ * A carousel (`pages`) is a horizontal pager with one such picture per slide,
+ * each drawn on its own like web's `SliderDeckCard` does.
  */
-export function SharepicVariantCard({ data, theme }: { data: SharepicData; theme: Theme }) {
+export function SharepicVariantCard({
+  data,
+  theme,
+  bloomAnchor = null,
+}: {
+  data: SharepicData;
+  theme: Theme;
+  /** Message id: the card's bloom continues the one the drafting frame began. */
+  bloomAnchor?: string | null;
+}) {
   const [selected, setSelected] = useState(0);
   const variants = data.variants;
   const variant = variants[selected];
@@ -51,7 +61,7 @@ export function SharepicVariantCard({ data, theme }: { data: SharepicData; theme
 
   return (
     <View style={styles.wrap}>
-      <SharepicHero variant={variant} theme={theme} />
+      <SharepicSlides key={variant.id} variant={variant} theme={theme} bloomAnchor={bloomAnchor} />
       {variants.length > 1 && (
         <View style={styles.chips}>
           {variants.map((entry, index) => (
@@ -136,9 +146,71 @@ async function openInStudio(
   });
 }
 
-function SharepicHero({ variant, theme }: { variant: SharepicVariant; theme: Theme }) {
+/** One carousel slide, as the hero draws it. Null: a single sharepic. */
+interface Slide {
+  index: number;
+  count: number;
+  state: Record<string, unknown>;
+}
+
+interface CardProps {
+  variant: SharepicVariant;
+  theme: Theme;
+  bloomAnchor: string | null;
+}
+
+function SharepicSlides(props: CardProps) {
+  const pages = useSharepicPages(props.variant);
+  if (pages.length <= 1) return <SharepicHero {...props} slide={null} />;
+  return <SharepicDeck {...props} pages={pages} />;
+}
+
+function SharepicDeck({ pages, ...card }: CardProps & { pages: Array<Record<string, unknown>> }) {
+  // The pager pages by its own width, which is only known after layout.
+  const [width, setWidth] = useState(0);
+  const [index, setIndex] = useState(0);
+  const count = pages.length;
+  const current = Math.min(index, count - 1);
+
+  return (
+    <View
+      testID="chat-sharepic-deck"
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+    >
+      {width > 0 && (
+        <ScrollView
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          onMomentumScrollEnd={(event) =>
+            setIndex(Math.round(event.nativeEvent.contentOffset.x / width))
+          }
+        >
+          {pages.map((state, slideIndex) => (
+            // Slides carry no id; their position is their identity in the deck.
+            // eslint-disable-next-line react/no-array-index-key
+            <View key={slideIndex} style={{ width }}>
+              <SharepicHero {...card} slide={{ index: slideIndex, count, state }} />
+            </View>
+          ))}
+        </ScrollView>
+      )}
+      <View style={styles.counter} pointerEvents="none" accessibilityElementsHidden>
+        <Text style={styles.counterText}>
+          {current + 1}/{count}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function SharepicHero({ variant, theme, bloomAnchor, slide }: CardProps & { slide: Slide | null }) {
   const router = useRouter();
-  const { image, status } = useSharepicPreview(variant);
+  const { image, status } = useSharepicPreview(variant, slide?.index ?? null);
+  const altText =
+    slide === null
+      ? (variant.altText ?? 'Sharepic')
+      : slideAltText(slide.state, slide.index, slide.count);
   const [saving, setSaving] = useState(false);
   const [opening, setOpening] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -224,53 +296,94 @@ function SharepicHero({ variant, theme }: { variant: SharepicVariant; theme: The
 
   return (
     <View style={styles.hero}>
-      <Pressable
-        onPress={handlePress}
-        onLongPress={handleLongPress}
-        delayLongPress={350}
-        style={({ pressed }) => [
-          styles.frame,
-          { backgroundColor: theme.surface, borderColor: theme.border },
-          pressed && styles.framePressed,
-        ]}
-        testID="chat-sharepic"
-        accessibilityRole={ready || canOpenStudio ? 'button' : 'image'}
-        accessibilityLabel={variant.altText ?? 'Sharepic'}
-        {...(hint !== null && { accessibilityHint: hint })}
-        accessibilityActions={enabledActions.map((action) => ({
-          name: action.id ?? action.title,
-          label: action.title,
-        }))}
-        onAccessibilityAction={(event) => runAction(event.nativeEvent.actionName)}
-      >
-        {ready ? (
-          <Image source={{ uri: image }} style={styles.image} contentFit="contain" />
-        ) : status === 'rendering' ? (
-          <View style={styles.generating}>
-            <ImageGenerationDots color={theme.textSecondary} />
-            <View style={styles.generatingLabel}>
-              <ShimmerText mutedColor={theme.textSecondary} brightColor={theme.text} fontSize={12}>
-                Sharepic wird gezeichnet …
-              </ShimmerText>
+      <View style={styles.card}>
+        <Pressable
+          onPress={handlePress}
+          onLongPress={handleLongPress}
+          delayLongPress={350}
+          style={({ pressed }) => [
+            styles.frame,
+            { backgroundColor: theme.surface },
+            pressed && styles.framePressed,
+          ]}
+          testID="chat-sharepic"
+          accessibilityRole={ready || canOpenStudio ? 'button' : 'image'}
+          accessibilityLabel={altText}
+          {...(hint !== null && { accessibilityHint: hint })}
+          accessibilityActions={enabledActions.map((action) => ({
+            name: action.id ?? action.title,
+            label: action.title,
+          }))}
+          onAccessibilityAction={(event) => runAction(event.nativeEvent.actionName)}
+        >
+          {ready ? (
+            <Image source={{ uri: image }} style={styles.image} contentFit="contain" />
+          ) : status === 'rendering' ? (
+            <SharepicBloom anchor={bloomAnchor} style={StyleSheet.absoluteFill} />
+          ) : (
+            <View style={styles.placeholder}>
+              <Ionicons name="image-outline" size={28} color={theme.textSecondary} />
+              <Text style={[styles.placeholderText, { color: theme.textSecondary }]}>
+                Keine Vorschau verfügbar
+              </Text>
+              <Text style={[styles.placeholderHint, { color: theme.textSecondary }]}>
+                {opening
+                  ? 'Wird geöffnet …'
+                  : 'Tippen, um es im Studio zu sehen und zu bearbeiten.'}
+              </Text>
             </View>
-          </View>
-        ) : (
-          <View style={styles.placeholder}>
-            <Ionicons name="image-outline" size={28} color={theme.textSecondary} />
-            <Text style={[styles.placeholderText, { color: theme.textSecondary }]}>
-              Keine Vorschau verfügbar
-            </Text>
-            <Text style={[styles.placeholderHint, { color: theme.textSecondary }]}>
-              {opening ? 'Wird geöffnet …' : 'Tippen, um es im Studio zu sehen und zu bearbeiten.'}
-            </Text>
-          </View>
+          )}
+        </Pressable>
+
+        {/* Web's card: „Bearbeiten" and a download icon on the picture's lower
+            edge over a soft shade, always visible on touch. */}
+        {ready && (
+          <>
+            <LinearGradient
+              colors={['transparent', 'rgba(0,0,0,0.45)']}
+              style={styles.shade}
+              pointerEvents="none"
+            />
+            <Pressable
+              onPress={() => void handleOpenStudio()}
+              disabled={opening}
+              style={({ pressed }) => [
+                styles.overlayButton,
+                styles.editButton,
+                pressed && styles.overlayPressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Bearbeiten"
+            >
+              <Text style={styles.overlayText}>{opening ? 'Wird geöffnet …' : 'Bearbeiten'}</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => void handleSave()}
+              disabled={saving}
+              style={({ pressed }) => [
+                styles.overlayButton,
+                styles.downloadButton,
+                pressed && styles.overlayPressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={
+                slide === null ? 'Sharepic speichern' : `Folie ${slide.index + 1} speichern`
+              }
+            >
+              <Ionicons name="download-outline" size={18} color={colors.white} />
+            </Pressable>
+          </>
         )}
-      </Pressable>
+      </View>
 
       <MenuActionSheet
         visible={menuOpen}
         theme={theme}
-        heading={variant.label ?? 'Sharepic'}
+        heading={
+          slide === null
+            ? (variant.label ?? 'Sharepic')
+            : `${variant.label ?? 'Karussell'} · Folie ${slide.index + 1}`
+        }
         actions={menuActions}
         onSelect={runAction}
         onClose={() => setMenuOpen(false)}
@@ -280,7 +393,7 @@ function SharepicHero({ variant, theme }: { variant: SharepicVariant; theme: The
         <SharepicLightbox
           visible={zoomed}
           image={image}
-          altText={variant.altText ?? 'Sharepic'}
+          altText={altText}
           actions={menuActions}
           onSelect={runAction}
           onClose={() => setZoomed(false)}
@@ -377,18 +490,44 @@ function SharepicLightbox({
 const styles = StyleSheet.create({
   wrap: { marginBottom: spacing.xsmall, gap: spacing.xsmall },
   hero: { gap: spacing.xxsmall },
+  // Web: rounded-2xl, max 340 px wide, a soft two-layer shadow, no border.
+  card: {
+    width: '100%',
+    maxWidth: 340,
+    borderRadius: 16,
+    boxShadow: '0 1px 2px rgba(0,0,0,0.08), 0 8px 24px rgba(0,0,0,0.08)',
+  },
   frame: {
     width: '100%',
     aspectRatio: 4 / 5,
-    maxHeight: 380,
-    borderRadius: borderRadius.medium,
-    borderWidth: 1,
+    borderRadius: 16,
     overflow: 'hidden',
   },
+  shade: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 96,
+    borderBottomLeftRadius: 16,
+    borderBottomRightRadius: 16,
+  },
+  /** Dark glass — legible on any motif. */
+  overlayButton: {
+    position: 'absolute',
+    bottom: 12,
+    minHeight: 40,
+    borderRadius: borderRadius.full,
+    backgroundColor: 'rgba(30,36,32,0.72)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  editButton: { left: 12, paddingHorizontal: 16 },
+  downloadButton: { right: 12, width: 40 },
+  overlayPressed: { backgroundColor: 'rgba(30,36,32,0.88)' },
+  overlayText: { fontFamily: BODY_FONT, fontSize: 14, fontWeight: '600', color: colors.white },
   framePressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
   image: { width: '100%', height: '100%' },
-  generating: { flex: 1 },
-  generatingLabel: { alignItems: 'center', paddingBottom: spacing.medium },
   placeholder: {
     flex: 1,
     alignItems: 'center',
@@ -425,6 +564,17 @@ const styles = StyleSheet.create({
   lightboxAction: { alignItems: 'center', gap: spacing.xxsmall, minWidth: 72, padding: 4 },
   lightboxActionDimmed: { opacity: 0.5 },
   lightboxActionText: { ...chatType.chatMicro, fontWeight: '600', color: colors.white },
+  // Top right: the lower edge carries „Bearbeiten" and the download icon.
+  counter: {
+    position: 'absolute',
+    right: spacing.xsmall,
+    top: spacing.xsmall,
+    paddingHorizontal: spacing.xsmall,
+    paddingVertical: 2,
+    borderRadius: borderRadius.full,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+  },
+  counterText: { ...chatType.chatMicro, fontWeight: '600', color: colors.white },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xxsmall },
   chip: {
     paddingHorizontal: spacing.small,
