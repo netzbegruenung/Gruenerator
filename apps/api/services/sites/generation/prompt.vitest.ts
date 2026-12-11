@@ -16,6 +16,12 @@ describe('buildWebsiteSystemPrompt', () => {
     expect(de).toContain(PARTY_NAMES['de-DE']);
   });
 
+  it('asks for a claim and the word in it to highlight', () => {
+    const prompt = buildWebsiteSystemPrompt('de-DE');
+    expect(prompt).toContain('hero.claim:');
+    expect(prompt).toContain('hero.claimHighlight:');
+  });
+
   it('lists exactly the allowed action links of the locale', () => {
     for (const locale of ['de-DE', 'de-AT'] as const) {
       const prompt = buildWebsiteSystemPrompt(locale);

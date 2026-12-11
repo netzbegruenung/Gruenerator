@@ -1,7 +1,11 @@
 /** @jsxRuntime automatic @jsxImportSource react */
 import { Fragment, type ReactNode } from 'react';
 
-import { type PublishedSiteSnapshot, type SiteBlock } from '@gruenerator/contracts';
+import {
+  isPhotoHeroLayout,
+  type PublishedSiteSnapshot,
+  type SiteBlock,
+} from '@gruenerator/contracts';
 
 import { siteCopy } from '../model/copy.js';
 import { type SiteLinks } from '../model/paths.js';
@@ -42,12 +46,22 @@ export function SiteShell({
   children: ReactNode;
 }) {
   const copy = siteCopy(snapshot.locale);
+  // The first block is the hero; a full photo there carries the header (legal pages have none).
+  const top = visible[0];
+  const overPhoto =
+    backHome === null &&
+    top?.type === 'hero' &&
+    isPhotoHeroLayout(top.layout) &&
+    snapshot.profile_image !== '';
   return (
-    <div data-ground="paper" className="site:flex site:min-h-dvh site:flex-col">
+    <div
+      data-ground="paper"
+      className={`site:flex site:min-h-dvh site:flex-col${overPhoto ? ' site:relative' : ''}`}
+    >
       <a href="#inhalt" data-ground="paper" className={SKIP_LINK}>
         {copy.skipLink}
       </a>
-      <SiteHeader snapshot={snapshot} visible={visible} backHome={backHome} />
+      <SiteHeader snapshot={snapshot} visible={visible} backHome={backHome} overPhoto={overPhoto} />
       <main id="inhalt" tabIndex={-1} className="site:grow site:outline-none">
         {children}
       </main>

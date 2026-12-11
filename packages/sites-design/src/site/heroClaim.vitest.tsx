@@ -1,0 +1,94 @@
+// @vitest-environment jsdom
+import { type PublishedSiteSnapshot, type SiteClaim } from '@gruenerator/contracts';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+
+import { sitePaths } from '../model/paths.js';
+import { type SiteRenderMode } from '../model/visibility.js';
+import { fullSnapshot, withBlock } from '../testing/fixtures.js';
+
+import { SiteBody } from './SiteBody.js';
+
+const claim: SiteClaim = {
+  type: 'doc',
+  content: [
+    {
+      type: 'paragraph',
+      content: [
+        { type: 'text', text: 'Für ein Berlin, das ' },
+        { type: 'text', text: 'zusammenhält', marks: [{ type: 'highlight' }] },
+      ],
+    },
+  ],
+};
+
+const links = { ...sitePaths('anna'), report: 'mailto:melden@example.org' };
+const hero = (s: PublishedSiteSnapshot, mode: SiteRenderMode = 'public') => {
+  const markup = renderToStaticMarkup(<SiteBody snapshot={s} links={links} mode={mode} />);
+  const start = markup.indexOf('data-block-type="hero"');
+  return markup.slice(start, markup.indexOf('</section>', start));
+};
+const h1 = (markup: string) =>
+  new DOMParser().parseFromString(markup, 'text/html').querySelector('h1')?.textContent ?? '';
+const withHero = (patch: object) => withBlock(fullSnapshot(), 'hero', patch);
+
+describe('hero claim', () => {
+  it('shows the claim with its highlighted word and one action on the photo', () => {
+    const markup = hero(withHero({ layout: 'vollbild', claim }));
+    expect(h1(markup)).toBe('Für ein Berlin, das zusammenhält');
+    expect(markup).toMatch(/<span[^>]*data-highlight=""[^>]*>zusammenhält<\/span>/);
+    expect(markup).not.toContain('data-field="tagline"');
+    expect(markup).toContain('href="#mitmachen"');
+    expect(markup.match(/<a /g)).toHaveLength(1);
+  });
+
+  it('puts the claim on a deep green card in the card layout', () => {
+    const markup = hero(withHero({ layout: 'karte', claim }));
+    expect(markup).toMatch(/data-ground="deep"[^>]*>[\s\S]*<h1/);
+    expect(h1(markup)).toBe('Für ein Berlin, das zusammenhält');
+  });
+
+  it('falls back to the greeting without a claim, a photo or a photo layout', () => {
+    const greeting = h1(hero(withHero({ layout: 'vollbild' })));
+    expect(greeting).toContain('Max Muster');
+    expect(h1(hero(withHero({ layout: 'karte' })))).toBe(greeting);
+    const noPhoto = { ...withHero({ layout: 'karte', claim }), profile_image: '' };
+    expect(h1(hero(noPhoto))).toBe(greeting);
+    expect(h1(hero(withHero({ layout: 'portrait', claim })))).not.toContain('zusammenhält');
+  });
+
+  it('keeps the text clear of the header that lies over the photo', () => {
+    const section = (s: PublishedSiteSnapshot) => {
+      const markup = renderToStaticMarkup(<SiteBody snapshot={s} links={links} mode="public" />);
+      const tag = /<section[^>]*data-block-type="hero"[^>]*>/.exec(markup)?.[0] ?? '';
+      return /class="([^"]*)"/.exec(tag)?.[1] ?? '';
+    };
+    const underHeader = /site:pt-\[calc\(var\(--site-spacing-hero\)\+[\d.]+rem\)\]/;
+    for (const patch of [
+      { layout: 'karte', claim },
+      { layout: 'vollbild', claim },
+      { layout: 'vollbild' },
+    ]) {
+      expect(section(withHero(patch))).toMatch(underHeader);
+    }
+    const noPhoto = { ...withHero({ layout: 'vollbild' }), profile_image: '' };
+    expect(section(noPhoto)).not.toMatch(underHeader);
+  });
+
+  it('darkens the photo from the side of the text, not in an ellipse', () => {
+    const markup = hero(withHero({ layout: 'vollbild', claim }));
+    expect(markup).not.toContain('radial-gradient');
+    expect(markup).toMatch(
+      /linear-gradient\(to_right,rgb\(0_0_0\/var\(--site-hero-scrim-core\)\)[^"]*var\(--site-hero-scrim-edge\)[^"]*transparent\)/
+    );
+  });
+
+  it('links the action to the contact when the page has no join block', () => {
+    const s = withHero({ layout: 'vollbild', claim });
+    const noActions = {
+      ...s,
+      sections: { ...s.sections, blocks: s.sections.blocks.filter((b) => b.type !== 'actions') },
+    };
+    expect(hero(noActions)).toContain('href="#kontakt"');
+  });
+});

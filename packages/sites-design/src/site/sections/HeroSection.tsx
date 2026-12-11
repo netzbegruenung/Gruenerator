@@ -1,9 +1,11 @@
 /** @jsxRuntime automatic @jsxImportSource react */
-import { stripGreeting } from '@gruenerator/contracts';
+import { claimRuns, claimText, isPhotoHeroLayout, stripGreeting } from '@gruenerator/contracts';
 
+import { SECTION_ANCHORS } from '../../model/visibility.js';
 import {
   CONTAINER,
   editableText,
+  PILL_LINK,
   type Placement,
   Section,
   type SectionContext,
@@ -62,10 +64,104 @@ function HeroText({ ctx, place }: HeroProps) {
 }
 
 export function HeroSection(props: HeroProps) {
-  return props.place.block.layout === 'vollbild' ? (
-    <FullBleedHero {...props} />
-  ) : (
-    <PortraitHero {...props} />
+  const { block } = props.place;
+  if (!isPhotoHeroLayout(block.layout)) return <PortraitHero {...props} />;
+  const claimed = props.ctx.snapshot.profile_image !== '' && claimText(block.claim) !== '';
+  return claimed ? <ClaimHero {...props} /> : <FullBleedHero {...props} />;
+}
+
+/** The join block if the page shows one, else the contact, else nothing to point at. */
+function actionTarget(ctx: SectionContext): string | null {
+  for (const type of ['actions', 'contact'] as const) {
+    const href = `#${SECTION_ANCHORS[type]}`;
+    if (ctx.liveAnchors.includes(href)) return href;
+  }
+  return null;
+}
+
+/** The claim and one action: the hero text once a claim is set (the name moves to the header). */
+function ClaimText({ ctx, place }: HeroProps) {
+  const href = actionTarget(ctx);
+  return (
+    <div className="site:flex site:flex-col site:items-start site:gap-8">
+      <h1
+        id={`${place.anchor}-titel`}
+        data-field={`blocks.${place.block.id}.claim`}
+        className="site:text-display site:text-heading site:hyphens-manual site:wrap-anywhere"
+      >
+        {claimRuns(place.block.claim).map((run, i) =>
+          run.highlight ? (
+            <span key={i} data-highlight="" className="site:text-accent">
+              {run.text}
+            </span>
+          ) : (
+            run.text
+          )
+        )}
+      </h1>
+      {href !== null && (
+        <a
+          href={href}
+          className={`${PILL_LINK} site:bg-action site:px-6 site:font-[700] site:text-action-ink`}
+        >
+          {ctx.copy.claimAction}
+        </a>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A claim on the full photo. `vollbild`: the text stands on the photo, darkened from the side
+ * the text sits on: the black reaches from the left edge to the end of the text (never lighter
+ * than `--site-hero-scrim-edge` under a word) and fades out 10rem further, so the rest of the
+ * photo stays bright. The layer hangs off the text block, the hero's `overflow-hidden` clips it.
+ * `karte`: the text stands on a deep green card at the bottom left, the photo stays untouched.
+ */
+/**
+ * A hero filled by the photo, with the text at the bottom. The site header lies over the photo
+ * (`SiteHeader` `overPhoto`), so the top padding clears the header and the dark band under it
+ * (160 % of the header: 64 px sunflower square on phones, 92 px from md). Without that a long
+ * claim or a short window pushes the text up under the band.
+ */
+const PHOTO_HERO =
+  'site:relative site:isolate site:bg-[var(--site-palette-deeper)] site:flex site:min-h-[min(88svh,56rem)] site:items-end site:overflow-hidden site:pb-section';
+const UNDER_HEADER =
+  'site:pt-[calc(var(--site-spacing-hero)+6.5rem)] site:md:pt-[calc(var(--site-spacing-hero)+9.25rem)]';
+
+function ClaimHero({ ctx, place }: HeroProps) {
+  const { snapshot } = ctx;
+  const focus = snapshot.sections.profileImageFocus;
+  const card = place.block.layout === 'karte';
+
+  return (
+    <Section ctx={ctx} place={place} className={`${PHOTO_HERO} ${UNDER_HEADER}`}>
+      <SiteImage
+        url={snapshot.profile_image}
+        slot="heroBackdrop"
+        field="profile_image"
+        focus={focus}
+        className={`site:absolute site:inset-0 site:-z-20 ${focus ? '' : 'site:[&_img]:object-[50%_20%]'}`}
+      />
+      <div className={`${CONTAINER} site:w-full`}>
+        {card ? (
+          <div
+            data-ground="deep"
+            className="site:max-w-[38rem] site:min-w-0 site:bg-[var(--site-color-ground)] site:px-8 site:py-10 site:md:px-13 site:md:py-12"
+          >
+            <ClaimText ctx={ctx} place={place} />
+          </div>
+        ) : (
+          <div className="site:relative site:max-w-[40rem] site:min-w-0">
+            <div
+              aria-hidden="true"
+              className="site:absolute site:inset-y-[-100vh] site:-right-40 site:left-[-100vw] site:-z-10 site:bg-[linear-gradient(to_right,rgb(0_0_0/var(--site-hero-scrim-core))_calc(100%-22rem),rgb(0_0_0/var(--site-hero-scrim-edge))_calc(100%-10rem),transparent)]"
+            />
+            <ClaimText ctx={ctx} place={place} />
+          </div>
+        )}
+      </div>
+    </Section>
   );
 }
 
@@ -120,7 +216,7 @@ function FullBleedHero({ ctx, place }: HeroProps) {
       place={place}
       // The photo ground is transparent: while the portrait loads (or fails), the white text
       // would sit on the page's paper. The deeper green keeps it readable until then.
-      className="site:relative site:isolate site:bg-[var(--site-palette-deeper)] site:flex site:min-h-[min(88svh,56rem)] site:items-end site:overflow-hidden site:pt-hero site:pb-section"
+      className={`${PHOTO_HERO} ${hasImage ? UNDER_HEADER : 'site:pt-hero'}`}
     >
       {hasImage ? (
         <>
