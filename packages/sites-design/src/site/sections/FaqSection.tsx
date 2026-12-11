@@ -64,7 +64,7 @@ export function FaqSection({ ctx, place }: { ctx: SectionContext; place: Placeme
             {editableText(ctx, titleField, copy.faqDefault, title)}
           </SectionHeading>
         </div>
-        {block.items.length === 0 ? (
+        {items.length === 0 ? (
           <Placeholder field={listField} text={copy.emptyFaq} mode={ctx.mode} />
         ) : (
           <ul
