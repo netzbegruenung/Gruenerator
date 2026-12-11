@@ -11,6 +11,7 @@ import {
   boundedRichTextDoc,
   emptyRichTextDoc,
   getRichTextLength,
+  isSafeLinkHref,
   type RichTextDoc,
   SITE_ABOUT_MAX_LENGTH,
   SITE_THEME_CONTENT_MAX_LENGTH,
@@ -272,11 +273,18 @@ export interface SiteBlockFields {
   items: <T extends z.ZodType>(item: T, max: number) => z.ZodType<z.output<T>[]>;
   hidden: z.ZodOptional<z.ZodBoolean>;
   background: z.ZodOptional<typeof siteBlockBackgroundSchema>;
+  /** A short accent bar under the block's heading. Absent means no bar. */
+  headingBar: z.ZodOptional<z.ZodBoolean>;
   layout: z.ZodOptional<typeof siteHeroLayoutSchema>;
 }
 
 export function siteBlockObjects(f: SiteBlockFields) {
-  const base = { id: siteIdSchema, hidden: f.hidden, background: f.background };
+  const base = {
+    id: siteIdSchema,
+    hidden: f.hidden,
+    background: f.background,
+    headingBar: f.headingBar,
+  };
   return {
     hero: z.object({ ...base, type: z.literal('hero'), layout: f.layout }),
     about: z.object({
@@ -404,6 +412,7 @@ const ROW_BLOCKS = siteBlockObjects({
   items: (item, max) => z.array(item).max(max),
   hidden: z.boolean().optional(),
   background: siteBlockBackgroundSchema.optional(),
+  headingBar: z.boolean().optional(),
   layout: siteHeroLayoutSchema.optional(),
 });
 
@@ -546,12 +555,28 @@ export const sitesSocialPlatformSchema = z.enum([
 ]);
 export type SitesSocialPlatform = z.infer<typeof sitesSocialPlatformSchema>;
 
-const snapshotMarkSchema = z.object({ type: z.enum(['bold', 'italic', 'underline']) }).strict();
+const snapshotMarkSchema = z.union([
+  z.object({ type: z.enum(['bold', 'italic', 'underline']) }).strict(),
+  z
+    .object({
+      type: z.literal('link'),
+      attrs: z
+        .object({
+          href: z.string().refine(isSafeLinkHref, { message: 'unsafe link target' }),
+          target: z.null().optional(),
+          rel: z.string().max(100).nullable().optional(),
+          class: z.null().optional(),
+          title: z.string().max(200).nullable().optional(),
+        })
+        .strict(),
+    })
+    .strict(),
+]);
 
 type SnapshotNode = {
   type: string;
   attrs?: Record<string, unknown> | undefined;
-  marks?: { type: string }[] | undefined;
+  marks?: { type: string; attrs?: Record<string, unknown> | undefined }[] | undefined;
   text?: string | undefined;
   content?: SnapshotNode[] | undefined;
 };
@@ -559,7 +584,7 @@ type SnapshotNode = {
 /**
  * Closed per node type, mirroring `siteRichTextExtensions`
  * (richtext/index.ts): Document, Paragraph, Text, HardBreak, Bold, Italic,
- * Underline, Heading (levels 2 and 3), BulletList, OrderedList, ListItem.
+ * Underline, Link (safe href only), Heading (levels 2 and 3), BulletList, OrderedList, ListItem.
  */
 const snapshotNodeSchema: z.ZodType<SnapshotNode> = z.lazy(() => {
   const children = z.array(snapshotNodeSchema).optional();
@@ -714,6 +739,7 @@ function snapshotSchemaFor(mode: 'publish' | 'preview') {
     items: (item, max) => lenient(z.array(item).max(max), []),
     hidden: lenient(z.boolean().optional(), undefined),
     background: lenient(siteBlockBackgroundSchema.optional(), undefined),
+    headingBar: lenient(z.boolean().optional(), undefined),
     layout: lenient(siteHeroLayoutSchema.optional(), undefined),
   });
   const block = z.discriminatedUnion('type', [
