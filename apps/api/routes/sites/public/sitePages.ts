@@ -30,7 +30,12 @@ export interface SitePagesOptions {
   reportEmail: string;
   robots: 'index' | 'noindex';
   loadSnapshot: (handle: string) => Promise<PublishedSiteSnapshot | null>;
+  /** The active own domain of a handle; `grsites.de/<handle>` then sends visitors there. */
+  customHostnameFor?: (handle: string) => string | null;
 }
+
+/** Set by the host gate on an own domain: the origin to render with (`https://www.anna.de`). */
+export const CUSTOM_ORIGIN_LOCAL = 'customSiteOrigin';
 
 export function sendSiteNotFound(res: Response): void {
   res
@@ -44,7 +49,7 @@ export function sendSiteNotFound(res: Response): void {
 }
 
 export function createSitePagesRouter(options: SitePagesOptions): Router {
-  const { assets, origin, reportEmail, robots, loadSnapshot } = options;
+  const { assets, origin, reportEmail, robots, loadSnapshot, customHostnameFor } = options;
   const router = Router();
   // Fonts and stock images read from disk; a page pulls several of them, so the cap sits above the page limit.
   const fileLimiter = createSitesReadLimiter(10_000);
@@ -116,10 +121,22 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
         return;
       }
       const { handle } = checked;
+      const customOrigin: unknown = res.locals[CUSTOM_ORIGIN_LOCAL];
+      const atRoot = typeof customOrigin === 'string';
+      const pathOf = (atHostRoot: boolean) => {
+        const paths = sitePaths(handle, atHostRoot);
+        return document === 'page' ? paths.page(slug ?? '') : paths[document];
+      };
       if (handle !== raw) {
-        const target =
-          document === 'page' ? sitePaths(handle).page(slug ?? '') : sitePaths(handle)[document];
-        res.set('Cache-Control', 'public, max-age=60').redirect(301, target);
+        res.set('Cache-Control', 'public, max-age=60').redirect(301, pathOf(atRoot));
+        return;
+      }
+      const ownHostname = atRoot ? null : (customHostnameFor?.(handle) ?? null);
+      if (ownHostname) {
+        // 302, not 301: a disconnected domain must not stay in visitors' caches forever.
+        res
+          .set('Cache-Control', 'public, max-age=300')
+          .redirect(302, `https://${ownHostname}${pathOf(true)}`);
         return;
       }
       const snapshot = await loadSnapshot(handle);
@@ -139,7 +156,8 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
         handle,
         document,
         ...(found ? { pageId: found.id } : {}),
-        origin,
+        origin: atRoot ? customOrigin : origin,
+        atRoot,
         stylesheetHref: assets.stylesheet.href,
         fontUrl: siteFontUrl,
         consentScriptSrc: assets.consent.href,

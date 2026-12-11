@@ -38,6 +38,10 @@ import { shouldCompress } from './middleware/compressionFilter.js';
 import { jsonBody } from './middleware/jsonBody.js';
 import { requireInstanceAdminMiddleware } from './middleware/requireInstanceAdminMiddleware.js';
 import {
+  CUSTOM_DOMAIN_LIST_PATH,
+  customDomainListHandler,
+} from './routes/sites/public/customDomainList.js';
+import {
   createSiteAssets,
   defaultSiteAssetPaths,
   type SiteAssets,
@@ -76,6 +80,12 @@ import {
   LV_SOCIAL_IMAGE_DIR,
   LV_SOCIAL_IMAGE_PATH,
 } from './services/scrapers/utils/lvSocialImages.js';
+import {
+  customHostnameForHandle,
+  lookupCustomHost,
+  startCustomHostRefresh,
+} from './services/sites/customDomainHosts.js';
+import { customDomainTarget, startCustomDomainCheck } from './services/sites/customDomains.js';
 import { loadPublishedSite } from './services/sites/publishedSite.js';
 import { startCleanupScheduler as startExportCleanup } from './services/subtitler/exportCleanupService.js';
 import { tusServer, handleBinaryUpload } from './services/subtitler/tusService.js';
@@ -128,6 +138,7 @@ if (skipCluster) {
   startNotebookLinkCleanup();
   startTrashPurge();
   startTemporaryThreadSweeper();
+  startCustomDomainCheck();
   startNotificationCleanup();
   startDeepResearchCleanup();
   startModelLatencyCleanup();
@@ -213,6 +224,7 @@ if (skipCluster) {
   startNotebookLinkCleanup();
   startTrashPurge();
   startTemporaryThreadSweeper();
+  startCustomDomainCheck();
   startNotificationCleanup();
   startDeepResearchCleanup();
   startModelLatencyCleanup();
@@ -261,6 +273,11 @@ async function startWorker(): Promise<void> {
       );
     }
     const origin = siteOrigin(env.SITES_HOST, config.port);
+    const ownDomains = assets !== null && customDomainTarget() !== null;
+    if (ownDomains) {
+      startCustomHostRefresh();
+      app.get(CUSTOM_DOMAIN_LIST_PATH, sitesReadLimiter, customDomainListHandler);
+    }
     app.use(
       assets
         ? createSitesHostGate({
@@ -272,9 +289,11 @@ async function startWorker(): Promise<void> {
               reportEmail: env.SITES_REPORT_EMAIL ?? '',
               robots: SITE_ROBOTS,
               loadSnapshot: loadPublishedSite,
+              ...(ownDomains ? { customHostnameFor: customHostnameForHandle } : {}),
             }),
             limiter: sitesReadLimiter,
             robots: SITE_ROBOTS,
+            ...(ownDomains ? { lookupCustomHost } : {}),
           })
         : createSitesUnavailableGate(env.SITES_HOST)
     );

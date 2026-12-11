@@ -26,6 +26,8 @@ export interface RenderSitePageInput {
   consentScriptSrc: string;
   reportEmail: string;
   robots: 'index' | 'noindex';
+  /** Served on an own domain: links and canonical without the handle. */
+  atRoot?: boolean;
 }
 
 const ORIGIN = /^https?:\/\/[a-z0-9.-]+(:\d+)?$/;
@@ -36,7 +38,7 @@ export function renderSitePage(input: RenderSitePageInput): { html: string } {
   if (!checked.ok || checked.handle !== handle) throw new Error('invalid site handle');
   if (!ORIGIN.test(origin)) throw new Error('invalid origin');
 
-  const paths = sitePaths(handle);
+  const paths = sitePaths(handle, input.atRoot ?? false);
   const page = input.document === 'page' ? sitePageOf(snapshot, input.pageId) : null;
   const isFurther = page !== null && page.id !== snapshot.sections.pages[0]?.id;
   const document: SiteDocumentKind =
