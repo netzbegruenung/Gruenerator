@@ -161,7 +161,14 @@ interface CardProps {
 
 function SharepicSlides(props: CardProps) {
   const pages = useSharepicPages(props.variant);
-  if (pages.length <= 1) return <SharepicHero {...props} slide={null} />;
+  // Any page list makes it a deck, as on web: a deck cut down to one slide keeps
+  // its pages in `pages` (its live `state` stays null), so it must not fall
+  // back to the single-sharepic props.
+  const [onlyPage] = pages;
+  if (onlyPage === undefined) return <SharepicHero {...props} slide={null} />;
+  if (pages.length === 1) {
+    return <SharepicHero {...props} slide={{ index: 0, count: 1, state: onlyPage }} />;
+  }
   return <SharepicDeck {...props} pages={pages} />;
 }
 
