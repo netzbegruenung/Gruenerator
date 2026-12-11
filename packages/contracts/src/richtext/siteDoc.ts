@@ -11,6 +11,7 @@ import { prosemirrorJSONToYXmlFragment, yXmlFragmentToProsemirrorJSON } from 'y-
 import * as Y from 'yjs';
 
 import { emptyRichTextDoc, type RichTextDoc } from '../schemas/richtext.js';
+import { claimText, siteClaimSchema, type SiteClaim } from '../schemas/siteClaim.js';
 import { siteDraftFromSite, type SiteDraft } from '../schemas/siteDraft.js';
 import {
   defaultSiteBlock,
@@ -37,12 +38,13 @@ import {
   SITE_YDOC_KEYS,
   SITE_YDOC_SCHEMA_VERSION,
   siteBlockFragmentKey,
+  siteClaimFragmentKey,
   siteItemFragmentKey,
   type SiteFieldKey,
   type SiteFieldValues,
 } from '../siteYdoc.js';
 
-import { siteRichTextExtensions } from './index.js';
+import { siteClaimExtensions, siteRichTextExtensions } from './index.js';
 
 export type { SiteFieldKey, SiteFieldValues } from '../siteYdoc.js';
 
@@ -50,6 +52,7 @@ export const SITE_LOCAL_ORIGIN = 'site-local';
 export const SITE_SEED_ORIGIN = 'site-seed';
 
 const siteSchema = getSchema(siteRichTextExtensions);
+const claimSchema = getSchema(siteClaimExtensions);
 
 const defaults = siteDraftFromSite({
   site_title: '',
@@ -88,6 +91,10 @@ export function getBlockFragment(ydoc: Y.Doc, blockId: string): Y.XmlFragment {
   return ydoc.getXmlFragment(siteBlockFragmentKey(blockId));
 }
 
+export function getHeroClaimFragment(ydoc: Y.Doc, blockId: string): Y.XmlFragment {
+  return ydoc.getXmlFragment(siteClaimFragmentKey(blockId));
+}
+
 export function getItemFragment(ydoc: Y.Doc, itemId: string): Y.XmlFragment {
   return ydoc.getXmlFragment(siteItemFragmentKey(itemId));
 }
@@ -117,9 +124,22 @@ function fragmentToRichText(fragment: Y.XmlFragment): RichTextDoc {
   return doc as unknown as RichTextDoc;
 }
 
-function seedFragment(fragment: Y.XmlFragment, content: RichTextDoc): void {
+function seedFragment(
+  fragment: Y.XmlFragment,
+  content: RichTextDoc | SiteClaim,
+  schema = siteSchema
+): void {
   if (fragment.length) fragment.delete(0, fragment.length);
-  prosemirrorJSONToYXmlFragment(siteSchema, content, fragment);
+  prosemirrorJSONToYXmlFragment(schema, content, fragment);
+}
+
+/** The claim in a hero's fragment; absent while it holds no text or not the claim's shape. */
+function fragmentToClaim(fragment: Y.XmlFragment): SiteClaim | undefined {
+  if (fragment.length === 0) return undefined;
+  const parsed = siteClaimSchema.safeParse(
+    stripEmptyAttrs(yXmlFragmentToProsemirrorJSON(fragment) as PmNode)
+  );
+  return parsed.success && claimText(parsed.data) !== '' ? parsed.data : undefined;
 }
 
 function str(value: unknown, fallback: string): string {
@@ -213,7 +233,7 @@ const isListType = (type: SiteBlockType): type is SiteCardType => type in ITEM_S
 /** A patch value: `null` or `undefined` clears an optional field such as a focus. */
 type Clearable<T> = { [K in keyof T]?: T[K] | null };
 export type SiteBlockPatch<T extends SiteBlockType> = Clearable<
-  Omit<SiteBlockOf<T>, 'id' | 'type' | 'hidden' | 'items' | 'content'>
+  Omit<SiteBlockOf<T>, 'id' | 'type' | 'hidden' | 'items' | 'content' | 'claim'>
 >;
 /** Distributes over the card types, so each keeps its own fields. */
 export type SiteItemPatch = SiteCard extends infer C
@@ -285,6 +305,10 @@ function decodeBlock(ydoc: Y.Doc, id: string, map: YBlock): SiteBlock | null {
   delete block['hidden'];
   if (map.get('hidden') === true && !siteBlockSpec(type).pinned) block['hidden'] = true;
   if (BLOCK_RICH_TEXT.has(type)) block['content'] = fragmentToRichText(getBlockFragment(ydoc, id));
+  if (type === 'hero') {
+    const claim = fragmentToClaim(getHeroClaimFragment(ydoc, id));
+    if (claim) block['claim'] = claim;
+  }
   if (isListType(type)) {
     const lists = itemMaps(map);
     const max = siteBlockSpec(type).itemMax;
@@ -314,6 +338,9 @@ function writeBlock(ydoc: Y.Doc, block: SiteBlock): YBlock {
   blocksMap(ydoc).set(block.id, map);
   if (BLOCK_RICH_TEXT.has(block.type) && 'content' in block) {
     seedFragment(getBlockFragment(ydoc, block.id), block.content);
+  }
+  if (block.type === 'hero' && block.claim) {
+    seedFragment(getHeroClaimFragment(ydoc, block.id), block.claim, claimSchema);
   }
   if ('items' in block) {
     const items = new Y.Map<Y.Map<unknown>>();

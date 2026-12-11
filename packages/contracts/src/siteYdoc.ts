@@ -62,5 +62,8 @@ export type SiteFieldValues = {
 /** The about text of a block. */
 export const siteBlockFragmentKey = (blockId: string): string => `rt:block:${blockId}`;
 
+/** The claim of a hero block. */
+export const siteClaimFragmentKey = (blockId: string): string => `rt:claim:${blockId}`;
+
 /** The text of a theme card. */
 export const siteItemFragmentKey = (itemId: string): string => `rt:item:${itemId}`;

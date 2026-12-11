@@ -20,6 +20,8 @@ import { renderToHTMLString } from '@tiptap/static-renderer/pm/html-string';
 
 import { type RichTextDoc } from '../schemas/richtext.js';
 
+export { ClaimHighlight, siteClaimExtensions } from './claim.js';
+
 export const siteRichTextExtensions = [
   Document,
   Paragraph,
