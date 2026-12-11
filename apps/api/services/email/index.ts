@@ -3,7 +3,6 @@ export {
   sendDocumentShareEmail,
   sendBoardNotificationEmail,
   sendDocumentNotificationEmail,
-  sendContentDeliveryEmail,
   sendNotificationEmail,
   sendGroupInviteEmail,
   verifyEmailConnection,
@@ -12,7 +11,6 @@ export {
   type DocumentShareEmailParams,
   type BoardNotificationEmailParams,
   type DocumentNotificationEmailParams,
-  type ContentDeliveryEmailParams,
   type NotificationEmailParams,
   type GroupInviteEmailParams,
 } from './emailService.js';

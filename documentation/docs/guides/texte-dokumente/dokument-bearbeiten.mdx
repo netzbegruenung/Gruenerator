@@ -1,14 +1,22 @@
 ---
 sidebar_label: 'Dokument bearbeiten'
 laender: [de, at]
-sidebar_position: 3
+sidebar_position: 2
 tags: [dokumente, zusammenarbeit, ki]
-description: 'Dokumente direkt bearbeiten, den KI-Chat gezielt einsetzen und Änderungen gemeinsam prüfen.'
+description: 'Ein Dokument anlegen, direkt oder mit dem KI-Chat bearbeiten, Änderungen gemeinsam prüfen und Zugriffsrechte vergeben.'
+sidebar_custom_props:
+  einstieg: true
 ---
+
+import UiLabel from '@site/src/components/UiLabel';
 
 # Wie bearbeite ich ein Dokument?
 
-Im Dokumenteditor gibt es drei verschiedene Wege: Du kannst Text direkt bearbeiten, den Chat um eine KI-Änderung bitten oder Änderungen für andere nachvollziehbar vorschlagen. Dieser Guide zeigt, wann du welchen Weg nutzt.
+Im Dokumenteditor gibt es drei verschiedene Wege: Du kannst Text direkt bearbeiten, den Chat um eine KI-Änderung bitten oder Änderungen für andere nachvollziehbar vorschlagen. Dieser Guide zeigt, wann du welchen Weg nutzt und wie du das Dokument mit anderen teilst.
+
+## Dokument anlegen
+
+Öffne **Mehr → <UiLabel id="workplace.office" />**. Dort kannst du Dokumente, [Tabellen](./tabellen-bearbeiten.mdx), [Präsentationen](./praesentation-erstellen.mdx) und [Boards](../wissen-projekte/board-fuer-aufgaben-nutzen.mdx) anlegen. Unter **<UiLabel id="workplace.vorlagen" />** findest du Vorlagen, etwa für Protokolle oder Einladungen. In der App findest du Dokumente unter **Arbeiten**.
 
 ## Dokument öffnen und direkt bearbeiten
 
@@ -76,6 +84,14 @@ Auf einem kleinen Bildschirm öffnet sich die Seitenleiste nicht automatisch. Ö
 KI-Bearbeitung und Änderungsmodus können nicht gleichzeitig verwendet werden. Übernimm oder verwirf zuerst einen offenen KI-Vorschlag. Beende umgekehrt den Änderungsmodus, bevor du den Chat um eine Bearbeitung bittest.
 :::
 
+## Dokument teilen
+
+1. Klicke im Dokument auf **Teilen** und wähle die Sichtbarkeit. **Privat** gibt das Dokument für dich und ausdrücklich eingeladene Personen frei. **Mit Anmeldung** erlaubt den Zugriff mit Link und Grünerator-Konto. **Öffentlich** erlaubt den Zugriff mit Link auch ohne Konto.
+2. Lege fest, wer **lesen** oder **bearbeiten** darf. In Office gilt diese Freigabe auch für Tabellen, Präsentationen und Boards. Prüfe vor dem Teilen, ob Namen, Adressen oder interne Absprachen sichtbar würden.
+3. Gib den Link an das Team weiter. Eingeladene mit Bearbeitungsrechten können gleichzeitig schreiben. Änderungen und farbige Positionsmarkierungen erscheinen während der Arbeit.
+
+Du kannst Rechte später im selben Dialog zurücknehmen. Über die **Versionshistorie** kannst du eine frühere Fassung ansehen und bei Bedarf wiederherstellen.
+
 ## Welcher Weg passt wann?
 
 - **Direkt bearbeiten:** für eigene, sofort gültige Korrekturen und neue Inhalte.
@@ -93,4 +109,4 @@ KI-Bearbeitung und Änderungsmodus können nicht gleichzeitig verwendet werden. 
 
 ## Weiterlesen
 
-- [Gemeinsam an einem Dokument arbeiten](./dokument-teilen.mdx)
+- [Inhalte wiederherstellen](../wissen-projekte/inhalte-wiederherstellen.md)

@@ -54,7 +54,7 @@ export const SECTIONS: DocSection[] = [
     label: 'Guides',
     description:
       'Kurze Schritt-für-Schritt-Anleitungen für einzelne Aufgaben — sortiert nach dem, was du erledigen willst.',
-    intro: '/docs/guides/intro',
+    intro: '/docs/guides',
     sidebarId: 'guidesSidebar',
     navbarOrder: 2,
     topPages: [
@@ -94,7 +94,7 @@ export const QUICK_TASKS: QuickTask[] = [
   {
     label: 'Gemeinsam an einem Dokument arbeiten',
     description: 'Texte in Echtzeit zu mehreren schreiben, teilen und versionieren.',
-    to: '/docs/guides/texte-dokumente/dokument-teilen',
+    to: '/docs/guides/texte-dokumente/dokument-bearbeiten',
   },
   {
     label: 'Eine Präsentation bauen',
@@ -127,7 +127,7 @@ export const SEARCH_SHORTCUTS: { label: string; to: string }[] = [
     to: '/docs/guides/texte-dokumente/texte-im-chat-schreiben#antrag-für-den-gemeinderat-schreiben',
   },
   { label: 'Landesverband', to: '/docs/guides/einrichten/landesverband-einrichten' },
-  { label: 'KI-Modelle', to: '/docs/guides/chat/im-chat-recherchieren#verfügbare-modelle' },
+  { label: 'KI-Modelle', to: '/docs/basics/gruenerator-pro-eu' },
   { label: 'Deine Daten', to: '/docs/sonstiges/notebook' },
 ];
 
