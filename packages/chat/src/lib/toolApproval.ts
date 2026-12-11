@@ -152,6 +152,11 @@ const INTERNAL_APPROVAL_DISPLAY: Record<string, { title: string; description: st
     description:
       'Löscht deine Umfrage auf nuudel.digitalcourage.de endgültig, samt aller Antworten. Der Teilnahme-Link funktioniert danach nicht mehr.',
   },
+  site_veroeffentlichen: {
+    title: 'Website veröffentlichen',
+    description:
+      'Stellt den aktuellen Entwurf deiner Website öffentlich unter grsites.de ins Netz, oder nimmt sie offline. Alle mit dem Link sehen danach diesen Stand.',
+  },
 };
 
 export function internalApprovalDisplay(
