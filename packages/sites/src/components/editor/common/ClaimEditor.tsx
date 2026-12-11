@@ -20,7 +20,9 @@ export interface ClaimEditorProps {
 
 /**
  * The hero claim: one line bound to its own fragment, where the one format is „Hervorheben“ —
- * the selected word shows in the accent colour on the page. Enter does nothing (one line).
+ * the selected word shows in the accent colour on the page. Enter does nothing (one line), and a
+ * pasted text keeps all its lines, joined by spaces; past the limit Tiptap's CharacterCount cuts
+ * the paste.
  */
 export default function ClaimEditor({ fragment, id, onFocus, onBlur }: ClaimEditorProps) {
   const editor = useEditor(
@@ -34,6 +36,16 @@ export default function ClaimEditor({ fragment, id, onFocus, onBlur }: ClaimEdit
       editorProps: {
         attributes: id ? { id } : {},
         handleKeyDown: (_view, event) => event.key === 'Enter',
+        // A paste is taken as plain text with its lines joined, whether it came as text or as
+        // HTML with one paragraph per line (the one-paragraph schema would keep only the first).
+        // The `paste` meta lets CharacterCount cut a paste past the limit instead of refusing it.
+        handlePaste: (view, event) => {
+          const text = event.clipboardData?.getData('text/plain');
+          if (!text) return false;
+          const line = text.replace(/\s+/g, ' ').trim();
+          view.dispatch(view.state.tr.insertText(line).setMeta('paste', true).scrollIntoView());
+          return true;
+        },
       },
       immediatelyRender: true,
       onFocus: () => onFocus?.(),
