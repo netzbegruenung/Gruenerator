@@ -86,7 +86,13 @@ vi.mock('../components/CreateSiteScreen', () => ({
 import { CreateFlow } from './CreateFlow';
 
 function Where() {
-  return <span data-testid="pfad">{useLocation().pathname}</span>;
+  const location = useLocation();
+  return (
+    <>
+      <span data-testid="pfad">{location.pathname}</span>
+      <span data-testid="zustand">{JSON.stringify(location.state)}</span>
+    </>
+  );
 }
 
 function render(ui: ReactElement) {
@@ -144,6 +150,8 @@ describe('CreateFlow', () => {
       })
     );
     expect(await screen.findByTestId('pfad')).toHaveTextContent('/sites/anna');
+    // The editor opens with the choice of how the top of the page looks.
+    expect(screen.getByTestId('zustand')).toHaveTextContent('"chooseHero":true');
   });
 
   it('offers only projects the person administers and creates the site in the chosen one', async () => {

@@ -84,5 +84,6 @@ describe('fieldLabel', () => {
     expect(fieldLabel('contact_phone', draft)).toBe('Telefon');
     expect(fieldLabel('social_links.mastodon', draft)).toBe('Netzwerk: mastodon');
     expect(fieldLabel('unknown.path', draft)).toBe('unknown.path');
+    expect(fieldLabel(`blocks.${draft.pages[0]!.blocks[0]!.id}.claim`, draft)).toContain('Spruch');
   });
 });

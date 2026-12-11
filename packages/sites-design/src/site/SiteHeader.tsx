@@ -108,6 +108,7 @@ export function SiteHeader({
   backHome,
   pageId,
   mode,
+  overPhoto = false,
 }: {
   snapshot: PublishedSiteSnapshot;
   links: SiteLinks;
@@ -115,6 +116,8 @@ export function SiteHeader({
   backHome: string | null;
   pageId?: string | undefined;
   mode: SiteRenderMode;
+  /** Lies transparent over the hero photo, white on a black band (photoContrast.vitest.ts). */
+  overPhoto?: boolean;
 }) {
   const copy = siteCopy(snapshot.locale);
   const hasPages = furtherPages(snapshot).length > 0;
@@ -128,9 +131,23 @@ export function SiteHeader({
   const sunflower = snapshot.locale === 'de-DE';
 
   return (
-    <header data-ground={HEADER_GROUND}>
+    <header
+      {...(overPhoto
+        ? {
+            'data-ground': 'photo',
+            'data-over-photo': '',
+            className: 'site:absolute site:inset-x-0 site:top-0 site:z-10',
+          }
+        : { 'data-ground': HEADER_GROUND })}
+    >
+      {overPhoto && (
+        <div
+          aria-hidden="true"
+          className="site:pointer-events-none site:absolute site:inset-x-0 site:top-0 site:h-[160%] site:bg-[linear-gradient(to_bottom,rgb(0_0_0/var(--site-hero-header-scrim)),rgb(0_0_0/var(--site-hero-header-scrim))_62%,transparent)]"
+        />
+      )}
       <div
-        className={`${CONTAINER} site:flex site:flex-wrap site:items-center site:justify-between site:gap-x-8 site:gap-y-3 ${sunflower ? '' : 'site:py-4'}`}
+        className={`${CONTAINER}${overPhoto ? ' site:relative' : ''} site:flex site:flex-wrap site:items-center site:justify-between site:gap-x-8 site:gap-y-3 ${sunflower ? '' : 'site:py-4'}`}
       >
         <div className="site:flex site:min-w-0 site:items-center site:gap-4 site:md:gap-6">
           {sunflower && (
