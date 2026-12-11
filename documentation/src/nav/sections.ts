@@ -43,7 +43,6 @@ export const SECTIONS: DocSection[] = [
     topPages: [
       { label: 'Einführung', to: '/docs/basics/intro' },
       { label: 'Nachhaltigkeit', to: '/docs/basics/nachhaltigkeit' },
-      { label: 'Deine Daten', to: '/docs/basics/notebook' },
       { label: 'Barrierefreiheit', to: '/docs/basics/barrierefreiheit' },
       { label: 'Sprachmodelle', to: '/docs/basics/wie-llms-funktionieren' },
       { label: 'Risiken', to: '/docs/basics/risiken-und-gefahren-von-llms' },
@@ -78,6 +77,7 @@ export const SECTIONS: DocSection[] = [
     topPages: [
       { label: 'Einstellungen', to: '/docs/sonstiges/einstellungen' },
       { label: 'Inhaltsdatenbank', to: '/docs/sonstiges/inhaltsdatenbank' },
+      { label: 'Deine Daten', to: '/docs/sonstiges/notebook' },
       { label: 'Wie diese Doku entsteht', to: '/docs/sonstiges/wie-diese-doku-entsteht' },
     ],
   },
@@ -128,7 +128,7 @@ export const SEARCH_SHORTCUTS: { label: string; to: string }[] = [
   },
   { label: 'Landesverband', to: '/docs/guides/einrichten/landesverband-einrichten' },
   { label: 'KI-Modelle', to: '/docs/guides/chat/im-chat-recherchieren#verfügbare-modelle' },
-  { label: 'Deine Daten', to: '/docs/basics/notebook' },
+  { label: 'Deine Daten', to: '/docs/sonstiges/notebook' },
 ];
 
 // Small utilities that don't fit the section grid.

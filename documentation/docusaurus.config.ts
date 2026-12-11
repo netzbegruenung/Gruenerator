@@ -541,7 +541,10 @@ const config: Config = {
             from: '/docs/ueber-den-gruenerator/nachhaltigkeit',
             to: '/docs/basics/nachhaltigkeit',
           },
-          { from: '/docs/ueber-den-gruenerator/notebook', to: '/docs/basics/notebook' },
+          {
+            from: ['/docs/basics/notebook', '/docs/ueber-den-gruenerator/notebook'],
+            to: '/docs/sonstiges/notebook',
+          },
           { from: '/docs/ueber-den-gruenerator/open-source', to: '/docs/basics/open-source' },
           {
             from: '/docs/ueber-den-gruenerator/barrierefreiheit',
