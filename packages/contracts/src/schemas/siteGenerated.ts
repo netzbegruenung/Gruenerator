@@ -3,6 +3,7 @@
  * chat and MCP tools, so both build the same page from the same model output.
  */
 import { richTextDocFromPlainText } from './richtext.js';
+import { claimFromText } from './siteClaim.js';
 import { defaultSiteBlock, type SiteSections } from './sites.js';
 import { type WebsiteContent } from './texte.js';
 
@@ -21,13 +22,14 @@ export function transformAiResponse(
   ai: WebsiteContent,
   newId: () => string = () => crypto.randomUUID()
 ): GeneratedSiteData {
+  const claim = claimFromText(ai.hero.claim ?? '', ai.hero.claimHighlight);
   return {
     site_title: ai.hero.heading,
     tagline: ai.hero.text,
     contact_email: ai.contact.email,
     sections: {
       blocks: [
-        defaultSiteBlock('hero', newId),
+        { ...defaultSiteBlock('hero', newId), ...(claim ? { claim } : {}) },
         {
           ...defaultSiteBlock('about', newId),
           title: ai.about.title || 'Wer ich bin',
