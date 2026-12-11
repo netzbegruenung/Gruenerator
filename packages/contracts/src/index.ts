@@ -267,6 +267,7 @@ export * from './schemas/monitor.js';
 export * from './schemas/wrapped.js';
 export * from './schemas/siteDraft.js';
 export * from './schemas/sites.js';
+export * from './schemas/siteClaim.js';
 export * from './schemas/siteGeneration.js';
 export * from './schemas/texte.js';
 export * from './schemas/richtext.js';
