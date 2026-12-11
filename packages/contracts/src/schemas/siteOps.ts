@@ -22,9 +22,7 @@ import {
   SITE_PAGE_SLUG_MAX,
   SITE_PAGE_TITLE_MAX,
   SITE_PAGES_MAX,
-  SITE_PERSON_NAME_MAX,
   SITE_PHONE_MAX,
-  SITE_ROLE_MAX,
   SITE_SECTION_TITLE_MAX,
   SITE_TAGLINE_MAX,
   SITE_TITLE_MAX,
@@ -99,9 +97,6 @@ function siteOpUnion<I extends z.ZodType<string>>(image: I) {
     /** null: the variant decides again. */
     background: siteBlockBackgroundSchema.nullable().optional(),
     instagramUsername: z.string().max(60).optional(),
-    /** Quote: who said it, and their role. */
-    author: z.string().max(SITE_PERSON_NAME_MAX).optional(),
-    role: z.string().max(SITE_ROLE_MAX).optional(),
     /** Callout: the button text and where it leads. */
     button: z.string().max(SITE_ACTION_TEXT_MAX).optional(),
     link: link.optional(),
