@@ -1853,6 +1853,9 @@ CREATE TABLE IF NOT EXISTS support_threads (
     last_sender_role   TEXT NULL CHECK (last_sender_role IN ('user', 'admin')),
     user_last_read_at  TIMESTAMPTZ NULL,
     admin_last_read_at TIMESTAMPTZ NULL,
+    github_issue_number  INTEGER NULL,
+    github_issue_url     TEXT NULL,
+    github_issue_pending_at TIMESTAMPTZ NULL,
     created_at         TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 

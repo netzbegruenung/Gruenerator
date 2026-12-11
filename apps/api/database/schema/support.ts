@@ -4,7 +4,16 @@ import {
   type SupportThreadStatus,
 } from '@gruenerator/contracts';
 import { type InferSelectModel } from 'drizzle-orm';
-import { customType, index, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  customType,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   dataType() {
@@ -25,6 +34,9 @@ export const supportThreads = pgTable(
     last_sender_role: text('last_sender_role').$type<SupportSenderRole>(),
     user_last_read_at: timestamp('user_last_read_at', { withTimezone: true }),
     admin_last_read_at: timestamp('admin_last_read_at', { withTimezone: true }),
+    github_issue_number: integer('github_issue_number'),
+    github_issue_url: text('github_issue_url'),
+    github_issue_pending_at: timestamp('github_issue_pending_at', { withTimezone: true }),
     created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

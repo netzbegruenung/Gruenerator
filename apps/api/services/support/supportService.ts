@@ -16,6 +16,8 @@ import {
   type AdminSupportThreadResponse,
   type AdminSupportThreadSummary,
   type FeedbackPageContext,
+  type SupportGithubIssue,
+  type SupportIssueCreateBody,
   type SupportMessage,
   type SupportSendBody,
   type SupportSenderRole,
@@ -23,7 +25,7 @@ import {
   type SupportThreadStatus,
   type SupportThreadSummary,
 } from '@gruenerator/contracts';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, lt, or, sql } from 'drizzle-orm';
 
 import { profiles } from '../../database/schema/core.js';
 import {
@@ -42,6 +44,10 @@ import {
   createNotificationsForUsers,
   markGroupAsRead,
 } from '../notifications/NotificationService.js';
+
+import { githubIssuesConfigured, labelsFor, postGithubIssue } from './githubIssues.js';
+import { scrubIssueText } from './issueScrub.js';
+import { loadIssueThread } from './supportIssueDraft.js';
 
 const log = createLogger('supportService');
 
@@ -164,12 +170,15 @@ interface SummaryRow {
   last_sender_role: SupportSenderRole | null;
   user_last_read_at: Date | null;
   admin_last_read_at: Date | null;
+  github_issue_number: number | null;
+  github_issue_url: string | null;
   preview: string | null;
 }
 
 const SUMMARY_SELECT = `
   SELECT t.id, t.user_id, t.title, t.status, p.display_name AS user_name, p.email AS user_email,
          t.last_message_at, t.last_sender_role, t.user_last_read_at, t.admin_last_read_at,
+         t.github_issue_number, t.github_issue_url,
          (SELECT m.body FROM support_messages m WHERE m.thread_id = t.id
            ORDER BY m.created_at DESC LIMIT 1) AS preview
   FROM support_threads t
@@ -204,6 +213,10 @@ function toAdminSummary(row: SummaryRow): AdminSupportThreadSummary {
     userName: row.user_name,
     userEmail: row.user_email,
     unanswered: row.status === 'open' && row.last_sender_role === 'user',
+    githubIssue:
+      row.github_issue_number !== null && row.github_issue_url !== null
+        ? { number: row.github_issue_number, url: row.github_issue_url }
+        : null,
   };
 }
 
@@ -496,7 +509,11 @@ export async function readThreadAsAdmin(
   await markGroupAsRead(supportGroupKey(threadId), adminId);
   const row = await summaryRow(threadId);
   if (!row) return null;
-  return { thread: toAdminSummary(row), messages: await loadMessages(threadId, 'admin') };
+  return {
+    thread: toAdminSummary(row),
+    messages: await loadMessages(threadId, 'admin'),
+    issueToolEnabled: githubIssuesConfigured(),
+  };
 }
 
 export async function replyAsAdmin(
@@ -552,3 +569,85 @@ export async function anyAttachment(
 
 export const toDataUrl = (att: { mime: string; data: Buffer }): string =>
   `data:${att.mime};base64,${att.data.toString('base64')}`;
+
+// ── GitHub issues ───────────────────────────────────────────────────────────
+
+export type CreateIssueResult =
+  { kind: 'created'; issue: SupportGithubIssue } | { kind: 'exists' } | { kind: 'not_found' };
+
+/** A reservation older than this was left behind by a crash and is free again. */
+const ISSUE_RESERVATION_STALE = sql`now() - interval '60 seconds'`;
+const ISSUE_STORE_ATTEMPTS = 4;
+const ISSUE_STORE_RETRY_MS = 250;
+
+/**
+ * Sends what the admin approved to GitHub. The thread is reserved first
+ * (`github_issue_pending_at`), so a double click or two admins create one
+ * issue; a GitHub failure releases it and rethrows.
+ */
+export async function createIssueForThread(
+  threadId: string,
+  input: SupportIssueCreateBody
+): Promise<CreateIssueResult> {
+  const thread = await loadIssueThread(threadId);
+  if (!thread) return { kind: 'not_found' };
+
+  const db = getDrizzleInstance();
+  const reserved = await db
+    .update(supportThreads)
+    .set({ github_issue_pending_at: sql`now()` })
+    .where(
+      and(
+        eq(supportThreads.id, threadId),
+        isNull(supportThreads.github_issue_number),
+        or(
+          isNull(supportThreads.github_issue_pending_at),
+          lt(supportThreads.github_issue_pending_at, ISSUE_RESERVATION_STALE)
+        )
+      )
+    )
+    .returning({ id: supportThreads.id });
+  if (reserved.length === 0) return { kind: 'exists' };
+
+  let issue: SupportGithubIssue;
+  try {
+    issue = await postGithubIssue({
+      title: scrubIssueText(input.title, thread.person),
+      body: scrubIssueText(input.body, thread.person),
+      labels: labelsFor(input.kind, input.area),
+    });
+  } catch (error) {
+    await db
+      .update(supportThreads)
+      .set({ github_issue_pending_at: null })
+      .where(eq(supportThreads.id, threadId))
+      .catch((releaseError: unknown) =>
+        log.error('[support] releasing the issue reservation failed', { threadId, releaseError })
+      );
+    throw error;
+  }
+  // The issue exists on GitHub now. If this write is lost, the reservation goes
+  // stale after a minute and the next click creates a duplicate, so a transient
+  // database error gets retried. A database that stays down also refuses the
+  // next reservation, so it cannot cause a duplicate either.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await db
+        .update(supportThreads)
+        .set({
+          github_issue_pending_at: null,
+          github_issue_number: issue.number,
+          github_issue_url: issue.url,
+        })
+        .where(eq(supportThreads.id, threadId));
+      break;
+    } catch (error) {
+      if (attempt >= ISSUE_STORE_ATTEMPTS) {
+        log.error('[support] storing the created issue failed', { threadId, issue, error });
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, ISSUE_STORE_RETRY_MS * attempt));
+    }
+  }
+  return { kind: 'created', issue };
+}

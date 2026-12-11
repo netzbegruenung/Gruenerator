@@ -33,6 +33,7 @@ const PRIMITIVE = 'ui primitive for persistent states';
 const PERSISTENT: Record<string, [number, string]> = {
   'apps/web/src/components/common/Spinner.tsx': [1, STATE],
   'apps/web/src/components/routing/AuthSplash.tsx': [2, STATE],
+  'apps/web/src/features/admin/components/SupportIssueDialog.tsx': [1, STATE],
   'apps/web/src/features/admin/tabs/ContentSyncTab.tsx': [1, STATE],
   'apps/web/src/features/admin/tabs/GlossarTab.tsx': [1, STATE],
   'apps/web/src/features/admin/tabs/ReportsTab.tsx': [1, STATE],
