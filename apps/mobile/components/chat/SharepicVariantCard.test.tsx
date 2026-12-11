@@ -197,6 +197,24 @@ describe('SharepicVariantCard', () => {
     expect(new Set(pagesAsked)).toEqual(new Set([0, 1, 2]));
   });
 
+  it('draws a deck cut down to one slide from that slide, not the original props', async () => {
+    preview('ready');
+    const deck = {
+      variants: [
+        {
+          id: 'deck',
+          canvasType: 'freeform',
+          initialProps: {},
+          pages: [{ headline: 'Übrig' }],
+          canvasId: 'canvas-1',
+        },
+      ],
+    } as unknown as SharepicData;
+    await render(<SharepicVariantCard data={deck} theme={lightTheme} />);
+    expect(screen.getAllByTestId('chat-sharepic')).toHaveLength(1);
+    expect(mockPreview).toHaveBeenCalledWith(expect.objectContaining({ id: 'deck' }), 0);
+  });
+
   it('offers the actions to screen readers, which cannot rely on a long press', async () => {
     preview('ready');
     await render(<SharepicVariantCard data={data()} theme={lightTheme} />);
