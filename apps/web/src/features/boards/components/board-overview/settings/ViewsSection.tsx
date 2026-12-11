@@ -31,13 +31,6 @@ export const ViewsSection = memo(function ViewsSection({
 
   return (
     <section className="flex w-full max-w-[42rem] flex-col gap-md">
-      <div>
-        <h2 className="text-base font-semibold text-foreground">Ansichten</h2>
-        <p className="mt-0.5 text-sm text-grey-500">
-          Verschiedene Darstellungen derselben Karten. Jedes Layout kann nur einmal vorkommen.
-        </p>
-      </div>
-
       <div className="space-y-2">
         {views.map((view) => {
           const Icon = VIEW_ICONS[view.layout];
