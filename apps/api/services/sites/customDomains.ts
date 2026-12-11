@@ -4,7 +4,7 @@
  * States: `pending` until the first passing check, then `active`; an active domain whose token or
  * records disappear becomes `failed` and stops being served (and gets no certificate), so a domain
  * that changed hands is not answered for the old Website. A `dns_error` (timeout, SERVFAIL) never
- * changes the state. The certificate comes from Caddy, which asks `isTlsHostAllowed` first.
+ * changes the state. Certificates come from a timer on the host that reads `listCertifiedHosts`.
  */
 import { randomBytes } from 'node:crypto';
 import { promises as dns } from 'node:dns';
@@ -33,7 +33,7 @@ import {
   verifyRecordName,
   verifyRecordValue,
 } from './customDomainDns.js';
-import { refreshCustomHosts } from './customDomainHosts.js';
+import { ACTIVE_CUSTOM_HOSTS_SQL, refreshCustomHosts } from './customDomainHosts.js';
 
 const log = createLogger('customDomains');
 
@@ -218,30 +218,17 @@ export async function removeSiteDomain(siteId: string): Promise<boolean> {
 }
 
 /**
- * Caddy's on-demand `ask`: may a certificate be issued for this name? Only for an active domain
- * of a live, published Website, and for its alias once that points at us too. Read from the
- * database, not the per-worker map: the first visit often follows the activation within seconds.
+ * Every name the host needs a certificate and a server block for: the active domains of live,
+ * published Websites, plus their alias once it points at us too. Read by the timer on the host
+ * (Salt), which fetches certificates with certbot and drops names that left the list.
  */
-export async function isTlsHostAllowed(hostname: string): Promise<boolean> {
-  const normalized = normalizeSiteHostname(hostname);
-  if (!normalized.ok) return false;
-  const rows = await getPostgresInstance().query<{ ok: number }>(
-    `SELECT 1 AS ok
-      FROM site_domains d
-      JOIN user_sites s ON s.id = d.site_id
-      WHERE d.status = 'active'
-        AND (d.hostname = $1 OR (d.alias_active AND $1 = CASE
-          WHEN d.hostname LIKE 'www.%' THEN substr(d.hostname, 5) ELSE 'www.' || d.hostname END))
-        AND s.deleted_at IS NULL
-        AND s.is_published = true
-        AND s.moderation = 'ok'
-        AND s.published_snapshot IS NOT NULL
-        AND (s.group_id IS NULL OR EXISTS (
-          SELECT 1 FROM groups g WHERE g.id = s.group_id AND g.deleted_at IS NULL))
-      LIMIT 1`,
-    [normalized.hostname]
+export async function listCertifiedHosts(): Promise<string[]> {
+  const rows = await getPostgresInstance().query<{ hostname: string; alias_active: boolean }>(
+    `${ACTIVE_CUSTOM_HOSTS_SQL} ORDER BY d.hostname`
   );
-  return rows.length > 0;
+  return rows.flatMap((row) =>
+    row.alias_active ? [row.hostname, siteHostnameAlias(row.hostname)] : [row.hostname]
+  );
 }
 
 // ── Background re-check (master process) ────────────────────────────────────

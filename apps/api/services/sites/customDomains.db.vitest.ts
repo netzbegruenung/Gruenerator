@@ -102,7 +102,7 @@ describe.skipIf(!url)('own domains (DB)', () => {
     });
     expect(set.response.domain?.verify_record_value).toMatch(/^grsites-verify=[A-Za-z0-9_-]{22}$/);
     expect(hosts.lookupCustomHost('www.anna-eins.de')).toBeNull();
-    expect(await domains.isTlsHostAllowed('www.anna-eins.de')).toBe(false);
+    expect(await domains.listCertifiedHosts()).not.toContain('www.anna-eins.de');
 
     dnsAnswer.next = pass();
     const checked = await domains.checkSiteDomain(site.id);
@@ -114,10 +114,15 @@ describe.skipIf(!url)('own domains (DB)', () => {
       handle: site.handle,
     });
     expect(hosts.lookupCustomHost('anna-eins.de')?.hostname).toBe('www.anna-eins.de');
+    // grsites.de/<handle> waits for the host timer to fetch the certificate.
+    expect(hosts.customHostnameForHandle(site.handle)).toBeNull();
+    const rows = (await pool.query(hosts.ACTIVE_CUSTOM_HOSTS_SQL)).rows;
+    hosts.setCustomHosts(rows, new Date(Date.now() + hosts.REDIRECT_GRACE_MS + 1000));
     expect(hosts.customHostnameForHandle(site.handle)).toBe('www.anna-eins.de');
-    expect(await domains.isTlsHostAllowed('www.anna-eins.de')).toBe(true);
-    expect(await domains.isTlsHostAllowed('anna-eins.de')).toBe(true);
-    expect(await domains.isTlsHostAllowed('other.anna-eins.de')).toBe(false);
+    await hosts.refreshCustomHosts();
+    const certified = await domains.listCertifiedHosts();
+    expect(certified).toContain('www.anna-eins.de');
+    expect(certified).toContain('anna-eins.de');
   });
 
   it('re-entering the same name keeps the token; another name starts over', async () => {
@@ -172,8 +177,9 @@ describe.skipIf(!url)('own domains (DB)', () => {
     await hosts.refreshCustomHosts();
     expect(hosts.lookupCustomHost('www.anna-vier.de')).toBeNull();
     expect(hosts.lookupCustomHost('www.anna-fuenf.de')).toBeNull();
-    expect(await domains.isTlsHostAllowed('www.anna-vier.de')).toBe(false);
-    expect(await domains.isTlsHostAllowed('www.anna-fuenf.de')).toBe(false);
+    const certified = await domains.listCertifiedHosts();
+    expect(certified).not.toContain('www.anna-vier.de');
+    expect(certified).not.toContain('www.anna-fuenf.de');
   });
 
   it('records gone: an active domain fails and stops being served', async () => {
@@ -182,9 +188,11 @@ describe.skipIf(!url)('own domains (DB)', () => {
     await domains.setSiteDomain(site.id, 'www.anna-sechs.de');
     expect(hosts.lookupCustomHost('www.anna-sechs.de')).not.toBeNull();
     expect(hosts.lookupCustomHost('anna-sechs.de')).toBeNull();
+    expect(await domains.listCertifiedHosts()).not.toContain('anna-sechs.de');
     dnsAnswer.next = { ok: false, problem: 'not_pointing' };
     expect(await domains.checkSiteDomain(site.id)).toMatchObject({ domain: { status: 'failed' } });
     expect(hosts.lookupCustomHost('www.anna-sechs.de')).toBeNull();
+    expect(await domains.listCertifiedHosts()).not.toContain('www.anna-sechs.de');
   });
 
   it('the sweep re-checks due domains only', async () => {

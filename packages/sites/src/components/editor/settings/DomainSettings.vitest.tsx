@@ -1,6 +1,6 @@
 import { type SiteDomain, type SiteDomainResponse } from '@gruenerator/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -18,7 +18,7 @@ vi.mock('../../../hooks/useToast', () => ({
 
 import { DomainSettings } from './DomainSettings';
 
-const TARGET = 'domains.grsites.de';
+const TARGET = 'grsites.de';
 const pending: SiteDomain = {
   hostname: 'www.anna.de',
   alias_hostname: 'anna.de',
@@ -96,6 +96,23 @@ describe('DomainSettings', () => {
     );
     expect(screen.queryByText('grsites-verify=tok')).toBeNull();
     expect(screen.getByText(/anna\.de leitet auf www\.anna\.de weiter/)).toBeInTheDocument();
+  });
+
+  it('says the certificate is on its way right after activation, not later', async () => {
+    const active = { ...pending, status: 'active' as const, problem: null };
+    const setup = /Die Verschlüsselung wird gerade eingerichtet/;
+    api.getSiteDomain.mockResolvedValue(
+      reply({ ...active, verified_at: new Date().toISOString() })
+    );
+    renderPanel();
+    expect(await screen.findByText(setup)).toBeInTheDocument();
+    cleanup();
+
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    api.getSiteDomain.mockResolvedValue(reply({ ...active, verified_at: yesterday }));
+    renderPanel();
+    expect(await screen.findByRole('link', { name: 'www.anna.de' })).toBeInTheDocument();
+    expect(screen.queryByText(setup)).toBeNull();
   });
 
   it('disconnecting asks once more', async () => {
