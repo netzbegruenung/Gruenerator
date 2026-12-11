@@ -9,9 +9,10 @@ import {
 } from 'express';
 
 import { shouldCompress } from '../../../middleware/compressionFilter.js';
+import { type CustomHost } from '../../../services/sites/customDomainHosts.js';
 import { createLogger } from '../../../utils/logger.js';
 
-import { sendSiteNotFound } from './sitePages.js';
+import { CUSTOM_ORIGIN_LOCAL, sendSiteNotFound } from './sitePages.js';
 import { createSitesReadLimiter, siteHelmet } from './siteSecurity.js';
 
 const log = createLogger('sitesHostGate');
@@ -29,6 +30,24 @@ export function isSitesPagePath(path: string): boolean {
   return PAGE_PATH.test(path) && !UNLIMITED_PATHS.has(path);
 }
 
+const CUSTOM_PAGE_PATH = /^\/([^/]+)?\/?$/;
+const CUSTOM_PASSTHROUGH_PREFIXES = ['/_site/', '/api/image-picker/stock-image/'];
+const CUSTOM_PASSTHROUGH_PATHS = new Set(['/robots.txt', '/favicon.ico']);
+
+/**
+ * On an own domain the Website sits at the root: `/impressum` or `/<slug>` is served as
+ * `/<handle>/impressum` or `/<handle>/<slug>` by the same page router, which answers 404 for a
+ * slug the Website has no page for. Assets pass unchanged; deeper paths are a 404. The handle is
+ * always the domain's own — without that, `anna.de/bernd` would render Bernd's Website.
+ */
+export function customHostPath(path: string, handle: string): string | null {
+  if (CUSTOM_PASSTHROUGH_PATHS.has(path)) return path;
+  if (CUSTOM_PASSTHROUGH_PREFIXES.some((prefix) => path.startsWith(prefix))) return path;
+  const page = CUSTOM_PAGE_PATH.exec(path);
+  if (page) return `/${encodeURIComponent(handle)}${page[1] ? `/${page[1]}` : ''}`;
+  return null;
+}
+
 export const sitesReadLimiter: RequestHandler = createSitesReadLimiter(2000);
 
 export interface SitesHostGateOptions {
@@ -37,6 +56,8 @@ export interface SitesHostGateOptions {
   pages: Router;
   limiter: RequestHandler;
   robots: 'index' | 'noindex';
+  /** Own domains of Websites (`customDomainHosts.ts`); without it only `host` is served. */
+  lookupCustomHost?: (hostname: string) => CustomHost | null;
 }
 
 function sendSiteError(res: Response): void {
@@ -67,7 +88,7 @@ export function createSitesUnavailableGate(host: string): RequestHandler {
 }
 
 export function createSitesHostGate(options: SitesHostGateOptions): RequestHandler {
-  const { host, origin, pages, limiter, robots } = options;
+  const { host, origin, pages, limiter, robots, lookupCustomHost } = options;
   const wwwHost = `www.${host}`;
 
   const inner = Router();
@@ -89,14 +110,29 @@ export function createSitesHostGate(options: SitesHostGateOptions): RequestHandl
       res.redirect(301, `${origin}${req.originalUrl}`);
       return;
     }
-    if (hostname !== host) {
+    const custom = hostname === host ? null : (lookupCustomHost?.(hostname) ?? null);
+    if (hostname !== host && !custom) {
       next();
+      return;
+    }
+    if (custom && hostname !== custom.hostname) {
+      res.redirect(301, `https://${custom.hostname}${req.originalUrl}`);
       return;
     }
     if (robots === 'noindex') res.set('X-Robots-Tag', 'noindex, nofollow');
     if (isSitesPassthrough(req.method, req.path)) {
       next();
       return;
+    }
+    if (custom) {
+      const path = customHostPath(req.path, custom.handle);
+      if (path === null) {
+        sendSiteNotFound(res);
+        return;
+      }
+      const query = req.url.indexOf('?');
+      req.url = query === -1 ? path : `${path}${req.url.slice(query)}`;
+      res.locals[CUSTOM_ORIGIN_LOCAL] = `https://${custom.hostname}`;
     }
     inner(req, res, (err?: unknown) => {
       if (err) {

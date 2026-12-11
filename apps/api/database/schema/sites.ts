@@ -1,4 +1,9 @@
-import { type ModerationState, type SiteRole } from '@gruenerator/contracts';
+import {
+  type ModerationState,
+  type SiteDomainProblem,
+  type SiteDomainStatus,
+  type SiteRole,
+} from '@gruenerator/contracts';
 import { type InferSelectModel, sql } from 'drizzle-orm';
 import {
   boolean,
@@ -91,3 +96,24 @@ export const siteMembers = pgTable(
 );
 
 export type SiteMemberRow = InferSelectModel<typeof siteMembers>;
+
+/** Eigene Domain einer Website, eine je Website (`services/sites/customDomains.ts`). */
+export const siteDomains = pgTable(
+  'site_domains',
+  {
+    site_id: uuid('site_id').primaryKey(),
+    hostname: text('hostname').notNull(),
+    verify_token: text('verify_token').notNull(),
+    status: text('status').$type<SiteDomainStatus>().notNull().default('pending'),
+    problem: text('problem').$type<SiteDomainProblem>(),
+    alias_active: boolean('alias_active').notNull().default(false),
+    created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    verified_at: timestamp('verified_at', { withTimezone: true }),
+    last_checked_at: timestamp('last_checked_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('site_domains_name_unique').on(sql`regexp_replace(${t.hostname}, '^www\\.', '')`),
+  ]
+);
+
+export type SiteDomainRow = InferSelectModel<typeof siteDomains>;

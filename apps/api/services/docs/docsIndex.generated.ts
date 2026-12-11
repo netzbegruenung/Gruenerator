@@ -2230,6 +2230,14 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
     "pageTitle": "Wie veröffentliche ich eine Website für meine Kandidatur?",
+    "heading": "Eigene Domain",
+    "anchor": "#eigene-domain",
+    "category": "Guides",
+    "text": "Hast du eine eigene Domain (etwa www.dein-name.de), kann deine Website auch dort erscheinen. Das richtest du in den Einstellungen unter Eigene Domain ein; das darf, wer die Website verwaltet. Trag die Domain ein, unter der die Website erscheinen soll, am besten mit www.. Der Editor zeigt dir zwei DNS-Einträge: einen CNAME (bei einer Domain ohne www. stattdessen A- und AAAA-Einträge) und einen TXT-Eintrag mit einem Prüfcode. Trag beide bei dem Anbieter ein, bei dem deine Domain liegt. Bis die Einträge wirken, kann es einige Minuten bis Stunden dauern. Der Grünerator prüft regelmäßig von selbst; mit Jetzt prüfen geht es sofort. Sobald die Domain verbunden ist, richtet der Grünerator die Verschlüsselung für sie ein; das dauert bis zu zehn Minuten. Danach leitet grsites.de/ auf sie weiter. Zeigt auch die Schreibweise mit bzw. ohne www. auf uns, leitet sie ebenfalls weiter. Lass den TXT-Eintrag stehen, solange die Domain verbunden ist: Fehlt er oder zeigt die Domain woanders hin, wird sie getrennt, und die Website ist wieder nur unter grsites.de/ erreichbar."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
+    "pageTitle": "Wie veröffentliche ich eine Website für meine Kandidatur?",
     "heading": "Im Chat",
     "anchor": "#im-chat",
     "category": "Guides",
