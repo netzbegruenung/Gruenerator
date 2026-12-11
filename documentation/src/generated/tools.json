@@ -292,6 +292,7 @@
     "/nutzungsbedingungen",
     "/office/:id",
     "/register",
+    "/render-host",
     "/share/:shareToken",
     "/sites/login",
     "/startseite",

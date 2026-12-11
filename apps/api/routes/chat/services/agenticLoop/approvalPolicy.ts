@@ -29,12 +29,17 @@ export type ApprovalVerdict =
  * ein Konnektor-Werkzeug statt über eine eigene Karte. Bearbeiten und Löschen
  * ändern dieselbe öffentliche Umfrage; beide können Antworten endgültig
  * vernichten.
+ *
+ * `site_veroeffentlichen` stellt eine Website öffentlich ins Netz oder nimmt
+ * sie offline; Änderungen am Entwurf (`site_bearbeiten`) bleiben privat und
+ * fragen nicht.
  */
 export const INTERNAL_APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set<string>([
   'tabelle_auswerten',
   'nuudel_umfrage_anlegen',
   'nuudel_umfrage_bearbeiten',
   'nuudel_umfrage_loeschen',
+  'site_veroeffentlichen',
 ]);
 
 /**

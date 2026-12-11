@@ -36,6 +36,7 @@ function register(): Handler {
     },
   } as unknown as McpServer;
   registerAiTool(server, 'media', makeMediaTool(makeMcpPersonalCtx('u1', 'de-DE')), {
+    title: 'Eigene Medien lesen',
     actions: ['list', 'search', 'transcript'],
     readOnly: true,
   });
