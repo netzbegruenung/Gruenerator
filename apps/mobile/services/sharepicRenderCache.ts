@@ -29,8 +29,16 @@ const MEMORY_LIMIT = 30;
 /** Insertion-ordered, which is what makes the eviction below least-recently-used. */
 const memory = new Map<string, string>();
 
-export function sharepicCacheKey(variantId: string, version: number): string {
-  return `${variantId}:v${version}`;
+/**
+ * `page` names a carousel slide. A single sharepic has none, so its key stays
+ * what it always was and pictures already on disk keep answering.
+ */
+export function sharepicCacheKey(
+  variantId: string,
+  version: number,
+  page: number | null = null
+): string {
+  return page === null ? `${variantId}:v${version}` : `${variantId}:v${version}:p${page}`;
 }
 
 /** Filenames must survive a key containing characters a path cannot hold. */
