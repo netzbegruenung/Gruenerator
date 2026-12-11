@@ -207,7 +207,7 @@ describe('sitesContract', () => {
     expect(resolvePublishLocaleMock).toHaveBeenCalledWith({ groupId: 'g-1', creatorId: null });
     const [sql, params] = queryMock.mock.calls[1];
     expect(sql).toMatch(/published_snapshot = \$9/);
-    expect(JSON.parse(params[8])).toMatchObject({ version: 2, locale: 'de-AT' });
+    expect(JSON.parse(params[8])).toMatchObject({ version: 3, locale: 'de-AT' });
   });
 
   it('an editor cannot publish or unpublish, and nothing is written', async () => {
@@ -408,37 +408,67 @@ describe('sitesContract', () => {
   });
 
   it('publish keeps hidden blocks in the row and leaves them out of the snapshot (#5801)', async () => {
-    const blocks = siteDraftFromSite(row() as unknown as Site).blocks.map((block) =>
-      block.type === 'actions' || block.type === 'about' ? { ...block, hidden: true } : block
-    );
-    hocuspocusInternalOrNull.mockResolvedValueOnce(yjsState({ blocks }));
+    const base = siteDraftFromSite(row() as unknown as Site).pages;
+    const pages = base.map((page) => ({
+      ...page,
+      blocks: page.blocks.map((block) =>
+        block.type === 'actions' || block.type === 'about' ? { ...block, hidden: true } : block
+      ),
+    }));
+    hocuspocusInternalOrNull.mockResolvedValueOnce(yjsState({ pages }));
     queryMock.mockResolvedValueOnce([row()]).mockResolvedValueOnce([row()]);
 
     await publish(true);
 
     const params = queryMock.mock.calls[1][1] as unknown[];
-    type Written = { blocks: { type: string; hidden?: boolean }[] };
+    type Written = { pages: { blocks: { type: string; hidden?: boolean }[] }[] };
     const sections = JSON.parse(params[7] as string) as Written;
-    expect(sections.blocks.filter((b) => b.hidden).map((b) => b.type)).toEqual([
+    expect(sections.pages[0]!.blocks.filter((b) => b.hidden).map((b) => b.type)).toEqual([
       'about',
       'actions',
       // The standard Instagram block starts hidden.
       'socialFeed',
     ]);
     const snapshot = JSON.parse(params[8] as string) as { sections: Written };
-    const published = snapshot.sections.blocks.map((b) => b.type);
+    const published = snapshot.sections.pages[0]!.blocks.map((b) => b.type);
     expect(published).not.toContain('about');
     expect(published).not.toContain('actions');
     expect(published).not.toContain('socialFeed');
     expect(published).toContain('themes');
   });
 
+  it('publish keeps a hidden page in the row and leaves it out of the snapshot', async () => {
+    const [home] = siteDraftFromSite(row() as unknown as Site).pages;
+    const extra = {
+      id: 'themen',
+      slug: 'themen',
+      title: 'Themen',
+      hidden: true,
+      blocks: [
+        { id: 'x1', type: 'about' as const, title: 'T', content: richTextDocFromPlainText('A') },
+      ],
+    };
+    hocuspocusInternalOrNull.mockResolvedValueOnce(yjsState({ pages: [home!, extra] }));
+    queryMock.mockResolvedValueOnce([row()]).mockResolvedValueOnce([row()]);
+
+    expect((await publish(true)).status).toBe(200);
+
+    const params = queryMock.mock.calls[1][1] as unknown[];
+    const sections = JSON.parse(params[7] as string) as { pages: { slug: string }[] };
+    expect(sections.pages.map((p) => p.slug)).toEqual(['', 'themen']);
+    const snapshot = JSON.parse(params[8] as string) as { sections: { pages: { slug: string }[] } };
+    expect(snapshot.sections.pages.map((p) => p.slug)).toEqual(['']);
+  });
+
   it('publish writes no keys a client added to the Y.Doc', async () => {
     const card = { id: 't1', title: 'Klima', imageUrl: '', content: richTextDocFromPlainText('A') };
-    const blocks = siteDraftFromSite(row() as unknown as Site).blocks.map((block) =>
-      block.type === 'themes' ? { ...block, id: 'th', items: [card] } : block
-    );
-    const seeded = yjsState({ blocks });
+    const pages = siteDraftFromSite(row() as unknown as Site).pages.map((page) => ({
+      ...page,
+      blocks: page.blocks.map((block) =>
+        block.type === 'themes' ? { ...block, id: 'th', items: [card] } : block
+      ),
+    }));
+    const seeded = yjsState({ pages });
     const doc = new Y.Doc();
     Y.applyUpdate(doc, new Uint8Array(Buffer.from(seeded.update, 'base64')));
     doc.getMap('siteFields').set('evil', 'x');
@@ -457,10 +487,10 @@ describe('sitesContract', () => {
     const written = JSON.stringify(params.slice(0, 8));
     expect(written).not.toMatch(/evil|injected|onclick/);
     const sections = JSON.parse(params[7] as string) as {
-      blocks: { id: string; items?: unknown[] }[];
+      pages: { blocks: { id: string; items?: unknown[] }[] }[];
     };
-    expect(Object.keys(sections)).toEqual(['blocks']);
-    expect(sections.blocks.find((block) => block.id === 'th')).toEqual({
+    expect(Object.keys(sections)).toEqual(['pages']);
+    expect(sections.pages[0]!.blocks.find((block) => block.id === 'th')).toEqual({
       id: 'th',
       type: 'themes',
       items: [card],

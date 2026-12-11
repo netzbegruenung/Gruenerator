@@ -1,11 +1,11 @@
 import {
   SITE_ACTION_TEXT_MAX,
   SITE_ACTIONS_MAX,
-  SITE_URL_MAX,
+  siteBlocksOf,
   type SiteDraft,
 } from '@gruenerator/contracts';
 import { cn } from '@gruenerator/shared/utils';
-import { Button, Input } from '@gruenerator/ui';
+import { Input } from '@gruenerator/ui';
 
 import { useDraft, useDraftActions } from '../../../draft/SiteDraftContext';
 import { useFieldRegistry } from '../../../hooks/useFieldRegistry';
@@ -15,7 +15,7 @@ import { Field, SectionHeading } from '../common/Field';
 import { FocalPointPicker } from '../common/FocalPointPicker';
 import { ImageUpload } from '../common/ImageUpload';
 import { ItemControls } from '../common/ItemControls';
-import { LINK_SUGGESTIONS } from '../common/linkSuggestions';
+import { LinkInput } from '../common/LinkInput';
 
 interface ActionTileEditorProps {
   blockId: string;
@@ -25,7 +25,7 @@ interface ActionTileEditorProps {
 }
 
 function actionTile(d: SiteDraft, blockId: string, id: string) {
-  const block = d.blocks.find((entry) => entry.id === blockId);
+  const block = siteBlocksOf(d.pages).find((entry) => entry.id === blockId);
   return block?.type === 'actions' ? block.items.find((item) => item.id === id) : undefined;
 }
 
@@ -85,31 +85,14 @@ function ActionTileEditor({ blockId, id, index, count }: ActionTileEditorProps) 
       </Field>
 
       <Field panel={blockId} path={`${base}.link`} htmlFor={`action-${id}-link`} label="Link">
-        <Input
-          ref={(el) => registerField(`${base}.link`, el)}
+        <LinkInput
           id={`action-${id}-link`}
-          type="url"
           value={link}
-          onChange={(e) => updateItem(blockId, id, { link: e.target.value })}
+          onChange={(next) => updateItem(blockId, id, { link: next })}
+          inputRef={(el) => registerField(`${base}.link`, el)}
           onFocus={() => handleFieldFocus(blockId, `${base}.link`)}
           onBlur={handleFieldBlur}
-          placeholder="https://... oder #section"
-          maxLength={SITE_URL_MAX}
         />
-        <div className="flex gap-1.5 mt-2 flex-wrap">
-          {LINK_SUGGESTIONS.map((suggestion) => (
-            <Button
-              key={suggestion.link}
-              type="button"
-              size="xs"
-              variant={link === suggestion.link ? 'secondary' : 'outline'}
-              aria-pressed={link === suggestion.link}
-              onClick={() => updateItem(blockId, id, { link: suggestion.link })}
-            >
-              {suggestion.label}
-            </Button>
-          ))}
-        </div>
       </Field>
 
       <Field
@@ -140,7 +123,7 @@ function ActionTileEditor({ blockId, id, index, count }: ActionTileEditorProps) 
 export function ActionsSectionEditor({ blockId }: { blockId: string }) {
   const { addItem } = useDraftActions();
   const ids = useDraft((d) => {
-    const block = d.blocks.find((entry) => entry.id === blockId);
+    const block = siteBlocksOf(d.pages).find((entry) => entry.id === blockId);
     return block?.type === 'actions' ? block.items.map((item) => item.id) : [];
   });
 

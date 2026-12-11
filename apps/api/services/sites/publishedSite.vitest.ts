@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { parsePublishedSnapshot, publishedSiteQuery } from './publishedSite.js';
 
 const MINIMAL = {
-  version: 2,
+  version: 3,
   locale: 'de-DE',
   site_title: 'Anna Beispiel',
   tagline: '',
@@ -12,7 +12,9 @@ const MINIMAL = {
   contact_email: '',
   contact_phone: '',
   social_links: {},
-  sections: { blocks: [{ id: 'hero', type: 'hero' }] },
+  sections: {
+    pages: [{ id: 'start', slug: '', title: '', blocks: [{ id: 'hero', type: 'hero' }] }],
+  },
   legal: {
     name: 'Anna Beispiel',
     street: 'Musterstraße 1',
@@ -73,9 +75,20 @@ describe('publishedSite', () => {
     };
     const snapshot = {
       ...MINIMAL,
-      sections: { blocks: [{ id: 'hero', type: 'hero', layout: 'karte', claim }] },
+      sections: {
+        pages: [
+          {
+            id: 'start',
+            slug: '',
+            title: '',
+            blocks: [{ id: 'hero', type: 'hero', layout: 'karte', claim }],
+          },
+        ],
+      },
     };
-    expect(parsePublishedSnapshot({ published_snapshot: snapshot })?.sections.blocks[0]).toEqual({
+    expect(
+      parsePublishedSnapshot({ published_snapshot: snapshot })?.sections.pages[0]?.blocks[0]
+    ).toEqual({
       id: 'hero',
       type: 'hero',
       layout: 'karte',

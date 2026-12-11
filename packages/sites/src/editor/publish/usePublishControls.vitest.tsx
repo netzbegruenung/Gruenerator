@@ -259,6 +259,29 @@ describe('usePublishControls', () => {
     });
   });
 
+  it('jumps from an issue on a page path to that page and its settings', async () => {
+    hoisted.togglePublish.mockRejectedValue(
+      new SitePublishError('Veröffentlichen nicht möglich', [
+        { path: 'pages.p2.slug', message: 'Pfad fehlt' },
+      ])
+    );
+    const { user } = renderWithDraft(<Harness site={site()} provider={fakeProvider().provider} />, {
+      pages: [
+        ...BASE_DRAFT.pages,
+        { id: 'p2', slug: 'ueber-mich', title: 'Über mich', blocks: [] },
+      ],
+    });
+    await user.click(screen.getByRole('button', { name: 'Veröffentlichen' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Unterseite „Über mich“: Pfad: Pfad fehlt' })
+    );
+    expect(useEditorStore.getState()).toMatchObject({
+      pageId: 'p2',
+      sidebarTab: 'seite',
+      focusedField: { panel: 'page', path: 'pages.p2.slug' },
+    });
+  });
+
   it('shows the 503 message and publishes nothing else', async () => {
     const { SitesApiError } = await import('../../utils/errorHandler');
     hoisted.togglePublish.mockRejectedValue(

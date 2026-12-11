@@ -22,7 +22,10 @@ export function usePreviewSelection(doc: Document | null): void {
   useEffect(() => {
     if (!doc) return;
     const select = (event: Event) => {
-      useEditorStore.getState().select(selectionAt(event.target as Element | null));
+      // A link to another page switches the page; it selects nothing on this one.
+      const target = event.target as Element | null;
+      if (target?.closest?.('a[data-site-page]') && !target.closest('[data-inline-edit]')) return;
+      useEditorStore.getState().select(selectionAt(target));
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;

@@ -113,7 +113,7 @@ describe('visibleBlocks', () => {
   it('numbers the anchors of repeated types', () => {
     const s = fullSnapshot();
     const anchors = blockAnchors([
-      ...s.sections.blocks,
+      ...s.sections.pages[0]!.blocks,
       { id: 'more', type: 'themes', items: [] },
       { id: 'evenmore', type: 'themes', items: [] },
     ]);
@@ -194,6 +194,7 @@ describe('copy, meta, grounds', () => {
       home: '/anna',
       impressum: '/anna/impressum',
       datenschutz: '/anna/datenschutz',
+      page: expect.any(Function),
     }));
   it('builds the max fixture', () => {
     const s = maxSnapshot();

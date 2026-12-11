@@ -3,6 +3,7 @@ import { decodeSiteDraft } from '@gruenerator/contracts/site-ydoc';
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { blocksOf } from '../../../draft/testDoc';
 import { renderWithDraft } from '../../../test/renderWithDraft';
 
 import { ThemesSectionEditor } from './ThemesSectionEditor';
@@ -24,7 +25,7 @@ const page = (...items: ReturnType<typeof card>[]) => ({
   ],
 });
 const cards = (draft: SiteDraft) => {
-  const block = draft.blocks.find((b) => b.id === 'th');
+  const block = blocksOf(draft).find((b) => b.id === 'th');
   return block?.type === 'themes' ? block.items : [];
 };
 

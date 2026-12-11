@@ -74,9 +74,9 @@ function describeOutline(outline: SiteOutline) {
 export function makeSitesReadTool(ctx: PersonalToolCtx): Tool {
   const { state, sourceRegistry } = ctx;
   return tool({
-    description: `Liest die eigenen Websites der Person (Sites, öffentlich unter grsites.de). Ohne "site": die Liste (Titel, Adresse, Rolle, Status). Mit "site": die Website als Gliederung — Seitenfelder, alle Blöcke in Reihenfolge mit Id, Typ, Text als Markdown und "rev", dazu unter "publish", was dem Veröffentlichen noch fehlt.
+    description: `Liest die eigenen Websites der Person (Sites, öffentlich unter grsites.de). Ohne "site": die Liste (Titel, Adresse, Rolle, Status). Mit "site": die Website als Gliederung — Seitenfelder ("page"), die Unterseiten in Reihenfolge ("pages": Id, slug, title, hidden, rev, path; die erste ist die Startseite) mit ihren Blöcken in Reihenfolge (Id, Typ, Text als Markdown, "rev"), dazu unter "publish", was dem Veröffentlichen noch fehlt.
 
-NUTZE vor jedem site_bearbeiten: die Ids und revs kommen nur von hier. Die Blöcke: hero (Profil oben, fest), about (Über mich, Markdown), heroImage (Banner mit Bild, Titel, Untertitel), themes (Themenkarten mit Titel, Text, Bild), actions (Mitmach-Knöpfe: Text und Link), socialFeed (Instagram), contact (Kontakt, einmal).`,
+NUTZE vor jedem site_bearbeiten: die Ids und revs kommen nur von hier. Die Blöcke: hero (Profil oben, fest), about (Über mich, Markdown), text (Textabschnitt: title, subtitle als Vorspann, text als Markdown), quote (Zitat: text, title als Name, subtitle als Funktion), heroImage (Banner mit Bild, Titel, Untertitel), themes (Themenkarten mit Titel, Text, Bild), highlights (Kernpunkte: Karten mit title und kurzem text), milestones (Erfolge: Karten mit title und kurzem text), faq (Fragen: Karten mit title als Frage und text als Antwort in Markdown), actions (Mitmach-Knöpfe: Text und Link), callout (Aufruf-Band: title, text, button, link), socialFeed (Instagram), contact (Kontakt, einmal).`,
     inputSchema: z.object({ site: SITE_REF.optional() }),
     execute: async (args) => {
       const userId = requireUserId(state);
@@ -111,7 +111,7 @@ NUTZE vor jedem site_bearbeiten: die Ids und revs kommen nur von hier. Die Blöc
       groundNote(
         sourceRegistry,
         `Website „${read.outline.page.site_title}“`,
-        `Entwurf der Website ${read.outline.subdomain} mit ${read.outline.blocks.length} Blöcken gelesen.`
+        `Entwurf der Website ${read.outline.subdomain} mit ${read.outline.pages.length} Seite(n) gelesen.`
       );
       return describeOutline(read.outline);
     },
@@ -121,7 +121,7 @@ NUTZE vor jedem site_bearbeiten: die Ids und revs kommen nur von hier. Die Blöc
 export function makeSiteCreateTool(ctx: PersonalToolCtx): Tool {
   const { state, sourceRegistry } = ctx;
   return tool({
-    description: `Baut eine neue Website (Sites, grsites.de) aus einer Beschreibung: die Standardseite mit Profil, Über mich, Banner, Themen, Mitmachen und Kontakt, Texte und Stockbilder passend zur Beschreibung. Die Website ist danach ein privater Entwurf; die Person öffnet ihn über den Link im Editor. Veröffentlicht ist noch nichts.
+    description: `Baut eine neue Website (Sites, grsites.de) aus einer Beschreibung: die Standardseite (eine einzelne Seite, ohne Unterseiten; die ergänzt site_bearbeiten) mit Profil, Über mich, Banner, Themen, Mitmachen und Kontakt, Texte und Stockbilder passend zur Beschreibung. Die Website ist danach ein privater Entwurf; die Person öffnet ihn über den Link im Editor. Veröffentlicht ist noch nichts.
 
 REGELN:
 - "beschreibung" mit allem, was die Person über sich bzw. das Projekt gesagt hat (Name, Ort, Amt, Themen, Ton). Fehlt Wer und Wofür ganz, frag in EINER kurzen Frage danach.
@@ -177,10 +177,12 @@ export function makeSiteEditTool(ctx: PersonalToolCtx): Tool {
 
 Operationen ("op"):
 - set_page {rev (von page), site_title, tagline, profile_image, variant, header, contact_email, contact_phone}
-- set_block {block, rev, title, subtitle, text, image, layout, background, instagramUsername} — nur Felder, die der Blocktyp hat
-- add_block {type, after?, title?, text?, image?, items?} — neuer Block, ohne "after" ans Ende
-- move_block {block, to}, hide_block {block, hidden}
-- add_item / set_item {block, item, rev (des Blocks)} / move_item / remove_item — Karten in themes und actions; bei actions ist "title" der Knopftext und "link" das Ziel (https://, mailto: oder #anker)
+- set_block {block, rev, title, subtitle, text, image, layout, background, instagramUsername, button, link} — nur Felder, die der Blocktyp hat
+- add_block {type, after?, page?, title?, text?, image?, items?} — neuer Block, ohne "after" ans Ende; "page" (Seiten-Id) bestimmt die Seite, sonst die von "after", sonst die Startseite
+- move_block {block, to}, hide_block {block, hidden} — "to" zählt ab 1 auf jeder Seite (Startseite: 1 = direkt unter dem Profil)
+- add_page {title, template?: leer|ueber-mich|themen|mitmachen, after?} — neue Unterseite (höchstens 8 Seiten, die Startseite zählt mit); set_subpage {page, rev, title?, slug?, hidden?}; move_page {page, to} (1 = direkt nach der Startseite); remove_page {page, rev} — lieber hidden, wenn die Person nur „weg“ sagt. Unterseiten haben kein Profil; "hidden" nimmt sie nur beim Veröffentlichen heraus.
+- Ein Knopf (callout "link", actions "link") kann auf eine Unterseite zeigen: link "page:<Seiten-Id>"
+- add_item / set_item {block, item, rev (des Blocks)} / move_item / remove_item — Karten in themes, highlights, milestones, faq und actions; bei actions ist "title" der Knopftext und "link" das Ziel (https://, mailto: oder #anker)
 - remove_block {block, rev} — lieber hide_block, wenn die Person nur „weg“ sagt
 
 Texte als einfaches Markdown: Absätze, "## " und "### ", Listen, **fett**, *kursiv*. Bilder als "stock:<Stichwort>" (passendes Stockbild), "mediathek:<id>" (Bild aus der Mediathek der Person, Id aus media) oder ein Bildpfad aus sites_lesen; "" entfernt das Bild. Keine fremden Bild-URLs.

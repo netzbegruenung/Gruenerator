@@ -13,7 +13,7 @@ export const VARIANT_LABELS: Record<SiteVariant, string> = {
 
 export function VariantPicker() {
   const variant = useDraft((d) => d.variant);
-  const blocks = useDraft((d) => d.blocks);
+  const blocks = useDraft((d) => d.pages[0]?.blocks ?? []);
   const hasPortrait = useDraft((d) => d.profile_image !== '');
   const { setField } = useDraftActions();
   const { user } = useAuth();

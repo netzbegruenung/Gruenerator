@@ -56,7 +56,7 @@ describe('applySiteSeed', () => {
     doc.getMap('siteMeta').set('schemaVersion', 2);
     doc.getMap('siteMeta').set('seededAt', '2026-11-21T12:00:00.000Z');
     doc.getMap('siteFields').set('site_title', title);
-    doc.getArray('siteBlockOrder').push([`hero-${title}`]);
+    doc.getArray('sitePageOrder').push([`hero-${title}`]);
     return Y.encodeStateAsUpdate(doc);
   };
   /** What an editor tab of the old layout writes: meta and themes, no block order. */
@@ -79,7 +79,7 @@ describe('applySiteSeed', () => {
     const doc = new Y.Doc();
     Y.applyUpdate(doc, blockSeed('Erste'));
     expect(applySiteSeed(doc, blockSeed('Zweite'))).toBe(false);
-    expect(doc.getArray('siteBlockOrder').toArray()).toEqual(['hero-Erste']);
+    expect(doc.getArray('sitePageOrder').toArray()).toEqual(['hero-Erste']);
   });
 
   it('seeds over the old layout and its values win, so an old tab cannot lock the draft', () => {
@@ -97,7 +97,7 @@ describe('applySiteSeed', () => {
     Y.applyUpdate(doc, blockSeed('Erste'));
     Y.applyUpdate(doc, Y.encodeStateAsUpdate(oldLayout()));
     expect(applySiteSeed(doc, blockSeed('Zweite'))).toBe(false);
-    expect(doc.getArray('siteBlockOrder').toArray()).toEqual(['hero-Erste']);
+    expect(doc.getArray('sitePageOrder').toArray()).toEqual(['hero-Erste']);
   });
 
   it('seeds a doc whose state carries no seed at all', () => {
