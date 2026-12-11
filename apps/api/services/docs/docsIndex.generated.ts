@@ -98,13 +98,13 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
     "title": "Wie erstelle ich KI-Bilder?",
     "category": "Guides",
-    "lead": "Am Ende hast du ein eigenes KI-Bild als Datei oder eine Grundlage für ein Sharepic. Du brauchst keine Bildbearbeitungskenntnisse; entscheidend ist eine gute Beschreibung."
+    "lead": "Am Ende hast du ein eigenes KI-Bild als Datei oder als Grundlage für ein Sharepic. Entscheidend ist eine gute Beschreibung."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
     "title": "Wie erstelle ich ein Sharepic?",
     "category": "Guides",
-    "lead": "Am Ende hast du ein fertiges Sharepic oder Karussell im Grünen-Design. Du kannst mit einer Vorlage beginnen, deinen Text im Studio eingeben oder das Sharepic direkt im Chat anfordern."
+    "lead": "Am Ende hast du ein fertiges Sharepic oder Karussell im Grünen-Design. Du startest mit einer Vorlage, im Studio oder direkt im Chat."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
@@ -218,7 +218,7 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/guides/verbinden/formulare-mit-tally-und-typeform",
     "title": "Wie erstelle ich Formulare mit Tally oder Typeform?",
     "category": "Guides",
-    "lead": "Eine Anmeldung fürs Sommerfest, eine Workshop-Abfrage oder ein kurzes Feedbackformular: Beschreibe im Grünerator, was du brauchst, und lass den verbundenen Formulardienst einen Entwurf anlegen. Ansch…"
+    "lead": "Eine Anmeldung fürs Sommerfest oder ein kurzes Feedbackformular: Beschreibe im Grünerator, was du brauchst, und der verbundene Formulardienst legt einen Entwurf an. Danach prüfst du ihn beim Anbieter…"
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -236,19 +236,19 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/guides/verbinden/konnektoren-einrichten",
     "title": "Wie richte ich Konnektoren für den Chat ein?",
     "category": "Guides",
-    "lead": "Mit Konnektoren kann der Grünerator-Chat Werkzeuge externer Dienste verwenden – etwa eine Seite in Notion anlegen oder Daten aus einem verbundenen Dienst abrufen."
+    "lead": "Mit Konnektoren nutzt der Grünerator-Chat Werkzeuge externer Dienste, etwa um eine Seite in Notion anzulegen oder Daten aus einem Dienst abzurufen. Ausführliche Beispiele zeigen die Guides zu Sally u…"
   },
   {
     "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
     "title": "Was kann ich den Grünerator in ChatGPT & Co. fragen?",
     "category": "Guides",
-    "lead": "Du hast den Grünerator mit deinem KI-Chat verbunden — aber was kannst du damit eigentlich alles machen? Hier erfährst du, welche Fähigkeiten dir zur Verfügung stehen und wie du sie am besten nutzt."
+    "lead": "Du hast den Grünerator mit deinem KI-Chat verbunden. Dein Assistent kann jetzt in grünen Programmen und Beschlüssen suchen, Texte mit spezialisierten Assistenten schreiben und deine eigenen Grünerato…"
   },
   {
     "url": "/docs/guides/verbinden/sally-meetings-transkribieren",
     "title": "Wie mache ich mit Sally aus einer Videokonferenz ein Protokoll?",
     "category": "Guides",
-    "lead": "Die Sitzung ist vorbei – aber das Protokoll und die Aufgabenliste fehlen noch? Sally übernimmt die Aufzeichnung und Transkription. Im Grünerator verarbeitest du die Gesprächsinhalte weiter, etwa zu e…"
+    "lead": "Sally zeichnet die Sitzung auf und transkribiert sie. Im Grünerator machst du daraus ein Protokoll, eine Aufgabenliste oder ein Briefing für den nächsten Termin."
   },
   {
     "url": "/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen",
@@ -284,7 +284,7 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/guides/wissen-projekte/projekt-erstellen",
     "title": "Wie erstelle ich ein Projekt und lade andere ein?",
     "category": "Guides",
-    "lead": "Am Ende hast du ein Projekt, in dem du Dateien und Notebooks ablegst, mit Chats darauf zugreifst und bei Bedarf andere Menschen einlädst. Es gibt nur eine Art von Projekt: Du legst es immer auf demse…"
+    "lead": "Am Ende hast du ein Projekt, in dem du Dateien und Notebooks ablegst, mit Chats darauf zugreifst und bei Bedarf andere Menschen einlädst. Du kannst es allein nutzen und jederzeit Mitglieder einladen."
   },
   {
     "url": "/docs/sonstiges/archiv/newsletter/2025-03-gruugo",
@@ -1107,15 +1107,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie erstelle ich KI-Bilder?",
     "anchor": "",
     "category": "Guides",
-    "text": "Am Ende hast du ein eigenes KI-Bild als Datei oder eine Grundlage für ein Sharepic. Du brauchst keine Bildbearbeitungskenntnisse; entscheidend ist eine gute Beschreibung."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
-    "pageTitle": "Wie erstelle ich KI-Bilder?",
-    "heading": "Ausgabe",
-    "anchor": "#ausgabe",
-    "category": "Guides",
-    "text": "Herunterladen: Der Button oben rechts speichert die gerade ausgewählte Version als Bilddatei. Im Editor öffnen: Öffnet die ausgewählte Version im Studio-Canvas, etwa um daraus ein Sharepic mit Text und Gestaltungselementen zu machen. Neu starten: Das Pfeil-Symbol oben rechts löscht alle Versionen und führt zurück ins Studio."
+    "text": "Am Ende hast du ein eigenes KI-Bild als Datei oder als Grundlage für ein Sharepic. Entscheidend ist eine gute Beschreibung."
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
@@ -1123,39 +1115,23 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Bild bearbeiten",
     "anchor": "#bild-bearbeiten",
     "category": "Guides",
-    "text": "Sobald ein Bild da ist, bearbeitet jede Nachricht im Chat dieses Bild: Schreibe nur die gewünschte Änderung in das Feld, zum Beispiel: „Entferne die Autos im Vordergrund und ergänze einen Zebrastreifen.“ Falls sich die KI an einem anderen Bild orientieren soll, hänge es über das Bild-Symbol neben dem Pfeil als Referenzbild an. Schicke die Anweisung mit dem Pfeil ab. Das Original bleibt erhalten; die Änderung erscheint im Chat und als neue Version in der Vorschau. Möchtest du eine ältere Version anders weiterbearbeiten, wählst du zuerst ihr Vorschaubild in der Versionsleiste unter der Vorschau und gibst dann die neue Anweisung ein. So entsteht ein neuer Zweig, ohne spätere Versionen zu löschen. Du kannst statt eines KI-Bildes auch ein eigenes Foto bearbeiten: Klicke im Studio links im Eingabefeld auf das Plus-Symbol (Importieren), wähle Foto hochladen … (JPEG, PNG oder WebP, bis 10 MB) und schreibe, was sich ändern soll. Mit Foto bedeutet Bild Bearbeiten statt Neuerstellen; das Foto öffnet sich im Bild-Editor und wird nach deiner Anweisung verändert. Der Bild-Editor hat keine eigene Startseite: Jedes neue Bild beginnt im Studio. Danach funktioniert das Bearbeiten genauso."
+    "text": "Jede weitere Nachricht im Chat ändert das aktuelle Bild, zum Beispiel: „Entferne die Autos im Vordergrund und ergänze einen Zebrastreifen.“ Jede Änderung wird eine neue Version. Willst du von einer älteren Version weitermachen, wähle sie in der Versionsleiste unter der Vorschau aus."
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
     "pageTitle": "Wie erstelle ich KI-Bilder?",
-    "heading": "Damit die Bilder glaubwürdig werden",
-    "anchor": "#damit-die-bilder-glaubwürdig-werden",
+    "heading": "Bild verwenden",
+    "anchor": "#bild-verwenden",
     "category": "Guides",
-    "text": "Beschreibe, was zu sehen sein soll — nicht nur das Thema. Wer ist im Bild? Wo spielt es? Welche Tageszeit, Perspektive und Stimmung soll es haben? Nenne Stil und Format im Text. „Illustration, Querformat“ oder „Story im Hochformat“ reicht. Keine falschen Tatsachenbilder. Ein KI-Bild darf nicht den Eindruck erwecken, es dokumentiere ein reales Ereignis, eine echte Person oder einen tatsächlichen Zustand, wenn das nicht stimmt. Prüfe Rechte und Privatsphäre. Lade nur Bilder hoch, die du verwenden darfst. Bei bearbeiteten Fotos brauchst du insbesondere die Rechte am Ausgangsbild und solltest abgebildete Personen nicht täuschend echt verändern."
+    "text": "Herunterladen oben rechts speichert die ausgewählte Version. Im Editor öffnen macht daraus ein Sharepic mit Text und Gestaltung. Ein KI-Bild darf nicht so tun, als zeige es ein echtes Ereignis oder eine echte Person. Lade nur Fotos hoch, die du verwenden darfst."
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
     "pageTitle": "Wie erstelle ich KI-Bilder?",
-    "heading": "Einzelne Elemente gezielt ändern (Expertenmodus)",
-    "anchor": "#einzelne-elemente-gezielt-ändern-expertenmodus",
+    "heading": "Einzelne Elemente ändern (Expertenmodus)",
+    "anchor": "#einzelne-elemente-ändern-expertenmodus",
     "category": "Guides",
-    "text": "Manchmal soll nur ein Ding im Bild anders werden: ein Sonnenschirm weg, ein E-Scooter durch ein Lastenrad ersetzt. Dafür gibt es oben rechts den Expertenmodus (experimentell). Klicke auf Expertenmodus. Die KI erkennt die Elemente des Bildes und legt um jedes einen dezenten Rahmen. Fährst du mit der Maus darüber, erscheint sein Name, etwa „Sonnenschirm 2“. Klicke auf das Element, das sich ändern soll. Daneben öffnet sich ein kleines Menü. Schreibe unter Ersetzen durch …, was stattdessen dort sein soll, oder klicke auf Entfernen. Ziehst du den Rahmen, wandert das Element an die neue Stelle; der Punkt unten rechts ändert die Größe. Rückgängig setzt das Element zurück. Mit + in der Leiste unter dem Bild fügst du ein neues Element hinzu und beschreibst, was dort entstehen soll. Klicke auf Anwenden. Die Änderungen erscheinen im Chat, zum Beispiel „E-Scooter → ein Lastenrad mit grünem Rahmen“, und als neue Version. Die Erkennung startet erst, wenn du den Expertenmodus zum ersten Mal einschaltest, und dauert je nach Bild bis zu einer halben Minute. Danach wird jede neue Version im Hintergrund erkannt."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
-    "pageTitle": "Wie erstelle ich KI-Bilder?",
-    "heading": "Einzelne Elemente gezielt ändern (Expertenmodus)",
-    "anchor": "#einzelne-elemente-gezielt-ändern-expertenmodus",
-    "category": "Guides",
-    "text": "Schreibst du im Expertenmodus eine Nachricht in den Chat, nimmt sie die geänderten Rahmen mit. Auf dem Handy wechselt die Ansicht beim Einschalten in die Vorschau."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
-    "pageTitle": "Wie erstelle ich KI-Bilder?",
-    "heading": "Format und Größe einstellen",
-    "anchor": "#format-und-größe-einstellen",
-    "category": "Guides",
-    "text": "Beim Erstellen wählt die KI das Format aus deinem Text (Standard 4:5). Das Studio verwendet dafür diese Größen: 4:5: 1088 × 1360 Pixel 1:1: 1216 × 1216 Pixel 4:3: 1408 × 1056 Pixel 3:4: 1056 × 1408 Pixel 16:9: 1792 × 1008 Pixel 9:16: 1008 × 1792 Pixel Brauchst du ein anderes Format, nenne es in einer neuen Beschreibung im Studio."
+    "text": "Soll nur ein Ding im Bild anders werden, nutze oben rechts den Expertenmodus (experimentell). Klicke auf Expertenmodus. Um jedes erkannte Element erscheint ein Rahmen. Klicke auf ein Element und schreibe unter Ersetzen durch …, was dort stattdessen sein soll, oder klicke auf Entfernen. Klicke auf Anwenden."
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
@@ -1163,15 +1139,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "So geht's",
     "anchor": "#so-gehts",
     "category": "Guides",
-    "text": "Studio öffnen. Öffne im Bereich Arbeiten das Studio. Dort gibt es ein einziges Eingabefeld, in dem du nur tippst, was du brauchst. Schreibe dabei „Bild“, „Foto“ oder „Illustration“, dann erkennt Auto rechts im Feld ein KI-Bild („Auto · KI-Bild“). Du kannst den Modus auch selbst auf Bild stellen. Bild konkret beschreiben. Du nennst Motiv, Ort, Perspektive, Licht und Stimmung. Zum Beispiel: „Eine schöne Stadt“ ist zu allgemein. „Geschützte Radwege“, die Tageszeit und der dokumentarische Stil geben dem Bild dagegen eine klare Richtung. Stil und Format im Text nennen. Du wählst beides nicht mehr aus, die KI liest es aus deiner Beschreibung. Ohne Hinweis entsteht ein realistisches Foto im Format 4:5. „Aquarell“, „Zeichnung“ oder „Comic“ ergeben eine Illustration, „Banner“ oder „Titelbild“ ein breites Bild (16:9), „Story“ ein schmales (9:16), „Profilbild“ ein quadratisches (1:1). Ein genanntes Seitenverhältnis gilt immer. Eigenes Foto verändern: Klicke links im Feld auf das Plus-Symbol (Importieren), wähle Foto hochladen … (JPEG, PNG oder WebP, bis 10 MB) und beschreibe die Änderung. Im Modus Bild wird dann dieses Foto bearbeitet statt ein neues Bild erzeugt. Absenden."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
-    "pageTitle": "Wie erstelle ich KI-Bilder?",
-    "heading": "So geht's",
-    "anchor": "#so-gehts",
-    "category": "Guides",
-    "text": "Drücke Enter oder klicke auf den lila Pfeil. Das Bild entsteht im Bild-Editor, der sich in einem neuen Tab öffnet: links der Chat mit deinen Anweisungen, rechts die Vorschau. Solange das Bild entsteht, zeigt die Vorschau eine Platzhalter-Karte. Auf dem Handy wechselst du über die Reiter Chat und Vorschau. Kennzeichnung. Jedes Bild aus dem Bild-Editor trägt sichtbar „KI-Generiert mit dem Grünerator“; die maschinenlesbare Kennzeichnung steht zusätzlich in den Metadaten. Ergebnis prüfen. Prüfe anschließend Format und Kennzeichnung sowie Menschen, Gegenstände, Schilder und die politische Aussage: KI-Bilder können überzeugend wirken und trotzdem falsche oder unplausible Details enthalten."
+    "text": "Studio öffnen. Öffne im Bereich Arbeiten das Studio. Schreibst du „Bild“, „Foto“ oder „Illustration“, stellt sich der Modus auf „Auto · KI-Bild“. Bild beschreiben. Nenne Motiv, Ort, Perspektive, Licht und Stimmung, auch Stil und Format: Ohne Angabe entsteht ein realistisches Foto im Format 4:5. Absenden. Der Bild-Editor öffnet sich in einem neuen Tab: links der Chat, rechts die Vorschau. Ergebnis prüfen. KI-Bilder können überzeugend wirken und trotzdem falsche Details enthalten. Schau dir Menschen, Schilder und die Aussage genau an. Jedes Bild trägt sichtbar „KI-Generiert mit dem Grünerator“. Willst du ein eigenes Foto verändern, hänge es über Importieren → Foto hochladen … an und beschreibe die Änderung."
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
@@ -1179,15 +1147,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Wie erstelle ich ein Sharepic? — mit einer Vorlage, im Studio oder direkt im Chat starten Kennzeichnungs-Guide — Kennzeichnung von KI-Bildern und -Videos Bildnachweise & Lizenzen — Quellen und Lizenzen der Icons und Illustrationen im Canvas"
-  },
-  {
-    "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
-    "pageTitle": "Wie erstelle ich KI-Bilder?",
-    "heading": "Wenn etwas nicht klappt",
-    "anchor": "#wenn-etwas-nicht-klappt",
-    "category": "Guides",
-    "text": "Das Bild trifft die Idee nicht? Formuliere die Beschreibung konkreter und ändere nur einen Aspekt pro neuer Variante. So erkennst du, welche Anweisung wirkt. Eine Änderung geht zu weit? Wähle in der Versionsleiste wieder die passende frühere Version und arbeite von dort weiter. Das Ergebnis soll ein Social-Media-Motiv werden? Öffne es mit „Im Editor öffnen“ und ergänze dort Überschrift, Absender und weitere Gestaltung."
+    "text": "Wie erstelle ich ein Sharepic?: mit einer Vorlage, im Studio oder direkt im Chat starten Kennzeichnungs-Guide: Kennzeichnung von KI-Bildern und -Videos"
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -1195,15 +1155,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie erstelle ich ein Sharepic?",
     "anchor": "",
     "category": "Guides",
-    "text": "Am Ende hast du ein fertiges Sharepic oder Karussell im Grünen-Design. Du kannst mit einer Vorlage beginnen, deinen Text im Studio eingeben oder das Sharepic direkt im Chat anfordern. Wenn du noch überlegst, wie dein Sharepic aussehen soll, springe zu Form wählen."
+    "text": "Am Ende hast du ein fertiges Sharepic oder Karussell im Grünen-Design. Du startest mit einer Vorlage, im Studio oder direkt im Chat. Vorlage verwenden Du suchst zuerst einen Look und ersetzt dann die Inhalte. Im Studio erstellen Du hast ein Thema oder einen Text und machst daraus ein Sharepic. Im Chat erstellen Du schreibst gerade einen Beitrag und willst das Bild dazu."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
     "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Beispiele für gute Eingaben",
-    "anchor": "#beispiele-für-gute-eingaben",
+    "heading": "Beispiel für eine gute Eingabe",
+    "anchor": "#beispiel-für-eine-gute-eingabe",
     "category": "Guides",
-    "text": "Sag möglichst konkret, welche Form, Zielgruppe, Kernaussage und Handlungsaufforderung du brauchst. Bei Zahlen oder Diagrammen gehören Quelle und Zeitraum in die Eingabe."
+    "text": "Nenne Form, Zielgruppe, Kernaussage und Handlungsaufforderung. Bei Zahlen gehören Quelle und Zeitraum dazu."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -1211,15 +1171,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Direkt im Chat erstellen",
     "anchor": "#direkt-im-chat-erstellen",
     "category": "Guides",
-    "text": "Schreibe im normalen Chat zum Beispiel: „Erstelle dazu ein Sharepic“ oder „Mach daraus ein Karussell mit drei Slides“. Der Grünerator erzeugt das Sharepic direkt in der Antwort. Während das Sharepic entsteht, sagt der Grünerator in einem Satz, wie er es gestaltet; sobald es fertig ist, klappt dieser Satz unter „Gearbeitet für …“ ein. Fährst du mit der Maus über das Sharepic, erscheinen zwei Knöpfe (auf dem Handy sind sie immer sichtbar): „Bearbeiten“ (oder ein Klick aufs Bild) öffnet die Seitenleiste. Dort findest du „Herunterladen“, „Text bearbeiten“, „Im Studio öffnen“ und die Versionen. Solange die Seitenleiste offen ist, ändern weitere Nachrichten wie „Kürze die zweite Folie“ oder „Mach die Überschrift sachlicher“ genau dieses Sharepic. Das Download-Symbol speichert das Bild direkt. Im Chat vorgeschlagene Designs erscheinen unter „Diese Design-Optionen passen zu deinem Beitrag“. Mit „Mit meinem Text erstellen“ wird dein Beitrag in die gewählte Vorlage eingesetzt; „Kopie bearbeiten“ öffnet eine unveränderte Kopie."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Feinschliff ohne neue KI-Runde",
-    "anchor": "#feinschliff-ohne-neue-ki-runde",
-    "category": "Guides",
-    "text": "Mit „Feinschliff“ änderst du den Look sofort. Je nach Inhalt erscheinen dort „Zeilenboxen“, „Navigation“, „Nummerierung“, „Schluss-Slide“, „Liste“, „Zahl“, „Schlagzeile“ und „Diagramm“. Nicht passende Varianten sind ausgegraut. „Wie entworfen“ stellt den KI-Entwurf wieder her. Für Deutschland gibt es Tanne, Dunkeltanne, Grasgrün, Mint, Hellgrau, Creme, Aubergine und Weiß. Die eigene Österreich-Palette besteht aus Dunkelgrün, Hellgrün und Weiß. Bei mehreren Slides kannst du außerdem helle und dunkle Farben abwechseln lassen. Die nächste Chat-Nachricht baut auf deinem umgestalteten Stand auf. Beispiel mit erfundenen Terminen, KI-generiert mit dem Grünerator."
+    "text": "Schreibe im Chat zum Beispiel: „Erstelle dazu ein Sharepic“ oder „Mach daraus ein Karussell mit drei Slides“. Das Sharepic erscheint in der Antwort. Mit „Bearbeiten“ öffnest du die Seitenleiste mit Download, Textbearbeitung und „Im Studio öffnen“; solange sie offen ist, ändern weitere Nachrichten genau dieses Sharepic."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -1227,23 +1179,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Form wählen",
     "anchor": "#form-wählen",
     "category": "Guides",
-    "text": "Im Sharepic-Creator kannst du die gewünschte Form im Auftrag nennen. Alle folgenden Formen gibt es im deutschen und im österreichischen Design. Was möchtest du zeigen? | Welche Form passt? | ------------------------------------------------ | -------------------------------------------------------------------------------------------- | Eine Aussage, ein Zitat oder ein Gespräch | Einzelbild, Zitat oder Interview | Mehrere Aussagen in einer Geschichte | Karussell mit drei bis acht Slides | Einen Ablauf, eine Kennzahl oder ihre Berechnung | Infografik, Große Zahl oder Rechnung | Mehrere Werte oder ein Motiv mit Daten | Diagramm oder Faktenbild | Zwei Positionen oder verbreitete Behauptungen | Vergleich oder Faktencheck | Eine Meldung, ein Spiel oder einen Termin | Schlagzeile, Bingo, Veranstaltung für einen oder Termine für mehrere Termine | Die folgenden Beispiele zeigen dieselbe Diagrammform im deutschen und österreichischen Design. Die Werte sind erfunden."
+    "text": "Nenne die gewünschte Form im Auftrag. Alle Formen gibt es im deutschen und im österreichischen Design. Was möchtest du zeigen? | Welche Form passt? | ------------------------------------------------ | -------------------------------------------------------------------------------------------- | Eine Aussage, ein Zitat oder ein Gespräch | Einzelbild, Zitat oder Interview | Mehrere Aussagen in einer Geschichte | Karussell mit drei bis acht Slides | Einen Ablauf, eine Kennzahl oder ihre Berechnung | Infografik, Große Zahl oder Rechnung | Mehrere Werte oder ein Motiv mit Daten | Diagramm oder Faktenbild | Zwei Positionen oder verbreitete Behauptungen | Vergleich oder Faktencheck | Eine Meldung, ein Spiel oder einen Termin | Schlagzeile, Bingo, Veranstaltung für einen oder Termine für mehrere Termine |"
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
     "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Im Editor weiterarbeiten",
-    "anchor": "#im-editor-weiterarbeiten",
+    "heading": "Herunterladen oder im Editor weiterarbeiten",
+    "anchor": "#herunterladen-oder-im-editor-weiterarbeiten",
     "category": "Guides",
-    "text": "Mit „Herunterladen“ speicherst du ein einzelnes Sharepic als PNG. Bei einem Karussell heißt der Button „Als ZIP herunterladen“. Mit „Im Editor öffnen“ wird das Ergebnis als bearbeitbare Leinwand angelegt; bei einem Karussell wird jede Slide zu einer eigenen Seite. Dort kannst du Texte, Größen, Positionen und weitere Gestaltungselemente einzeln ändern. Aus dem normalen Chat erreichst du den Editor über „Bearbeiten“ und dann „Im Studio öffnen“. Die einzelnen Schritte mit Screenshots findest du im Guide Wie bearbeite ich Sharepics im Editor?."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Im Sharepic-Creator überarbeiten",
-    "anchor": "#im-sharepic-creator-überarbeiten",
-    "category": "Guides",
-    "text": "Jede weitere Nachricht bearbeitet den aktuellen Entwurf. Beschreibe nur die gewünschte Änderung, zum Beispiel: Im Web kannst du im Creator über „Eigenes Foto anhängen“ weitere Fotos ergänzen, solange insgesamt höchstens vier verwendet werden. Nach einem Neuladen stellt der Browser die letzte Creator-Unterhaltung samt Gestaltung wieder her."
+    "text": "„Herunterladen“ speichert ein PNG, bei einem Karussell „Als ZIP herunterladen“. „Im Editor öffnen“ legt eine bearbeitbare Leinwand an, jede Slide als eigene Seite. Wie es dort weitergeht, steht in Wie bearbeite ich Sharepics im Editor?. In der App öffnest du „Arbeiten“ → „Neu erstellen“ → „Bild erstellen“ und stellst den Modus auf „Sharepic“. Eigene Fotos kannst du dort noch nicht anhängen."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -1251,23 +1195,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Im Studio aus Text erstellen",
     "anchor": "#im-studio-aus-text-erstellen",
     "category": "Guides",
-    "text": "Studio öffnen. Öffne im Bereich Arbeiten das Studio. In der Mitte steht das Eingabefeld „Erstellen oder suchen“. Sharepic auswählen. Rechts im Eingabefeld steht zunächst „Auto“. Sobald dein Text nach einem Sharepic klingt, erscheint „Auto · Sharepic“. Du kannst über „Modus wählen“ auch direkt „Sharepic“ einstellen. Ist unklar, was entstehen soll, wird es ein Sharepic; ein falsch erkannter Modus lässt sich dort ebenfalls umstellen. Auftrag eingeben. Beschreibe Thema, Form, Zielgruppe und Kernaussage. Nenne zum Beispiel „Einzelbild“, „Karussell“, „Zitat“, „Termine“, „Große Zahl“ oder „Diagramm“. Über Importieren und Foto hochladen … kannst du im Web bis zu vier eigene Fotos anhängen. Erstellen. Klicke auf „Erstellen“ oder drücke Enter. Der Sharepic-Creator öffnet sich in einem neuen Tab als „Sharepic aus Freitext“. Links siehst du den Chat, rechts die Vorschau. Entwurf prüfen. Bei einem Karussell blätterst du durch mehrere Slides. Im Chat steht außerdem, ob eine Illustration KI-generiert ist, ein eigenes Foto verwendet wurde oder von wem ein Stockfoto auf Unsplash stammt."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "In der App",
-    "anchor": "#in-der-app",
-    "category": "Guides",
-    "text": "Öffne „Arbeiten“, tippe auf „Neu erstellen“ und wähle „Bild erstellen“. Stelle im Eingabefeld den Modus auf „Sharepic“ und schicke deine Beschreibung ab. Danach wischst du im Chat durch die Slides, öffnest „Feinschliff“ über das Regler-Symbol und wechselst über „Im Editor öffnen“ oben rechts in den Editor. Im Feinschliff heißt die Rückkehr zum ursprünglichen Entwurf in der App „Zurücksetzen“. In der App kannst du derzeit keine eigenen Fotos anhängen. Die Creator-Sitzung wird dort außerdem nicht gespeichert."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Mit anderen teilen",
-    "anchor": "#mit-anderen-teilen",
-    "category": "Guides",
-    "text": "Im Editor kannst du Personen oder Projekten Zugriff geben."
+    "text": "Öffne im Bereich Arbeiten das Studio. Beschreibe Thema, Form und Kernaussage im Feld „Erstellen oder suchen“. Klingt dein Text nach einem Sharepic, steht rechts „Auto · Sharepic“; sonst stellst du den Modus selbst auf „Sharepic“. Über Importieren hängst du bis zu vier eigene Fotos an. Klicke auf „Erstellen“. Der Sharepic-Creator öffnet sich in einem neuen Tab: links der Chat, rechts die Vorschau."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -1275,7 +1203,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Mit einer Vorlage beginnen",
     "anchor": "#mit-einer-vorlage-beginnen",
     "category": "Guides",
-    "text": "Vorlagen öffnen. Öffne Vorlagen. Die Seite heißt „Vorlagen-Datenbank“. Unter „Filter“ kannst du „Grünerator“ auswählen; über „Vorlagen durchsuchen …“ suchst du nach Thema oder Form. Vorlage ansehen. Klicke auf eine Vorlage. Die Detailansicht zeigt alle Seiten, das Land und die Sharepic-Form. Enthält die Vorlage ein Unsplash-Foto, steht dort auch der Fotonachweis. Vorlage verwenden. Mit „Kopie bearbeiten“ öffnest du eine eigene Kopie direkt im Studio-Editor. Unter „Im Chat erstellen“ findest du außerdem passende Beispiel-Eingaben. Klicke auf eine Eingabe, um sie im Sharepic-Creator zu öffnen, oder nutze „Kopieren“. Eine Kopie übernimmt zunächst Aufbau, Farben und Texte der Vorlage. Im Editor kannst du jedes Element einzeln ändern."
+    "text": "Öffne Vorlagen und suche nach Thema oder Form. Klicke auf eine Vorlage und dann auf „Kopie bearbeiten“. Deine Kopie öffnet sich im Studio-Editor, wo du jedes Element ändern kannst."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Wie erstelle ich ein Sharepic?",
+    "heading": "Überarbeiten",
+    "anchor": "#überarbeiten",
+    "category": "Guides",
+    "text": "Jede weitere Nachricht im Creator ändert den aktuellen Entwurf. Beschreibe nur die Änderung: Mit „Feinschliff“ änderst du Farben und Varianten sofort, ohne neue KI-Runde. „Wie entworfen“ stellt den Entwurf wieder her. Beispiel mit erfundenen Terminen, KI-generiert mit dem Grünerator."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -1283,7 +1219,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Vor dem Veröffentlichen prüfen",
     "anchor": "#vor-dem-veröffentlichen-prüfen",
     "category": "Guides",
-    "text": "Stimmen Zahlen, Namen, Daten, Zitate und politische Aussagen mit deinen Quellen überein? Darfst du eigene oder gefundene Fotos verwenden, und ist der nötige Fotonachweis dabei? Ist die sichtbare KI-Kennzeichnung korrekt? Lass sie auch bei Änderungen im Editor stehen. Sind alle Texte gut lesbar und auf jeder Slide vollständig? Beispielrechnung ohne echte Messwerte, KI-generiert mit dem Grünerator."
+    "text": "Stimmen Zahlen, Namen, Daten und Zitate mit deinen Quellen? Darfst du die Fotos verwenden, und ist der Fotonachweis dabei? Steht die KI-Kennzeichnung noch im Bild?"
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -1291,15 +1227,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Wie erstelle ich KI-Bilder? — eigene Bilder erzeugen und bearbeiten Kennzeichnungs-Guide — KI-Inhalte richtig kennzeichnen Bildnachweise & Lizenzen — Rechte und Quellen bei Bildern"
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Welcher Einstieg passt zu mir?",
-    "anchor": "#welcher-einstieg-passt-zu-mir",
-    "category": "Guides",
-    "text": "Vorlage verwenden Du suchst zuerst einen passenden Look und ersetzt anschließend die Inhalte. Im Studio erstellen Du hast schon ein Thema oder einen Text und möchtest daraus gezielt ein Sharepic machen. Im Chat erstellen Du arbeitest ohnehin an einem Beitrag und möchtest im selben Gespräch ein Sharepic dazu erzeugen."
+    "text": "Wie erstelle ich KI-Bilder?: eigene Bilder erzeugen und bearbeiten Kennzeichnungs-Guide: KI-Inhalte richtig kennzeichnen Bildnachweise & Lizenzen: Rechte und Quellen bei Bildern"
   },
   {
     "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
@@ -2283,15 +2211,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie erstelle ich Formulare mit Tally oder Typeform?",
     "anchor": "",
     "category": "Guides",
-    "text": "Eine Anmeldung fürs Sommerfest, eine Workshop-Abfrage oder ein kurzes Feedbackformular: Beschreibe im Grünerator, was du brauchst, und lass den verbundenen Formulardienst einen Entwurf anlegen. Anschließend prüfst du das Formular in Tally oder Typeform und passt es an. Dieser Guide zeigt einen fiktiven Anmeldebogen. Die Chat-Screenshots stammen aus echten Durchläufen mit neu angelegten Demo-Formularen. Bestehende Formulare und Antworten wurden dafür nicht ausgewertet. Konnektoren sind experimentell. Ein Auftrag kann mehrere Werkzeugaufrufe und Korrekturen benötigen. Prüfe das Formular selbst, bevor du es veröffentlichst oder den Link teilst. Tally: Der Grünerator hat den Demo-Entwurf und seine Fragen angelegt. Bei Feldregeln war Nacharbeit nötig; die gezeigte Vorschau enthält auch manuelle Korrekturen im Tally-Editor. Typeform: Anmeldung, Konto-/Workspace-Auswahl und Anlage eines leeren Demo-Entwurfs funktionierten. Der weitere Fragenaufbau blieb bei wiederholten Validierungsversuchen hängen und wurde abgebrochen. Ein vollständiges Typeform-Formular aus diesem Chat-Auftrag ist damit noch nicht belegt."
-  },
-  {
-    "url": "/docs/guides/verbinden/formulare-mit-tally-und-typeform",
-    "pageTitle": "Wie erstelle ich Formulare mit Tally oder Typeform?",
-    "heading": "Wie erstelle ich Formulare mit Tally oder Typeform?",
-    "anchor": "",
-    "category": "Guides",
-    "text": "Die Typeform-Schritte zeigen den vorgesehenen Weg und die geprüften Freigaben, keinen abgeschlossenen Formularaufbau."
+    "text": "Eine Anmeldung fürs Sommerfest oder ein kurzes Feedbackformular: Beschreibe im Grünerator, was du brauchst, und der verbundene Formulardienst legt einen Entwurf an. Danach prüfst du ihn beim Anbieter und veröffentlichst ihn selbst. Konnektoren sind experimentell. Mit Tally entsteht ein vollständiger Entwurf, Feldregeln brauchen manchmal Nacharbeit. Mit Typeform klappt im Test bisher nur ein leerer Entwurf; die Fragen ergänzt du dort selbst."
   },
   {
     "url": "/docs/guides/verbinden/formulare-mit-tally-und-typeform",
@@ -2299,55 +2219,31 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "1. Den Formulardienst verbinden",
     "anchor": "#1-den-formulardienst-verbinden",
     "category": "Guides",
-    "text": "Öffne im Grünerator Account-Menü → Konnektoren oder Einstellungen → Konnektoren. Suche unter Dienste verbinden nach deinem Anbieter und klicke auf Verbinden. Prüfe im Anmeldefenster, welches Konto du verbindest und welche Berechtigungen angefragt werden. Wähle für Tally den Eintrag Tally und melde dich bei Tally an, alternativ mit API-Key. Für Typeform wählst du Typeform, bei einem Konto mit EU-Hosting Typeform (EU – .com) oder Typeform (EU – .eu), passend zu eurem Konto. Die beiden EU-Einträge sind nicht austauschbar. EU-Hosting wird durch dein Typeform-Konto bestimmt, nicht durch die Sprache oder deinen Wohnort. Wenn du unsicher bist, kläre das mit eurer Administration oder dem Typeform-Support. Einzelheiten stehen in der Typeform-Anleitung zur MCP-Verbindung. Nach der Anmeldung erscheint der Dienst unter Verbunden. Prüfe Aktiv und klicke auf Testen. Wenn der Dienst schon verbunden ist, reicht diese Prüfung."
+    "text": "Öffne Einstellungen → Konnektoren, suche unter Dienste verbinden nach Tally oder Typeform und klicke auf Verbinden. Hat dein Typeform-Konto EU-Hosting, wähle den passenden Eintrag Typeform (EU …). Nach der Anmeldung steht der Dienst unter Verbunden. Klicke auf Testen. Für Tally geht statt der Anmeldung auch ein API-Key aus Settings → API keys in Tally. Füge ihn beim Eintrag unter oder API-Key ein, nie in den Chat."
   },
   {
     "url": "/docs/guides/verbinden/formulare-mit-tally-und-typeform",
     "pageTitle": "Wie erstelle ich Formulare mit Tally oder Typeform?",
-    "heading": "2. Im Chat einen klaren Formularauftrag geben",
-    "anchor": "#2-im-chat-einen-klaren-formularauftrag-geben",
+    "heading": "2. Den Auftrag geben",
+    "anchor": "#2-den-auftrag-geben",
     "category": "Guides",
-    "text": "Öffne einen neuen Grünerator-Chat, tippe @tally und wähle Tally aus den Vorschlägen. Die Auswahl erscheint als Chip. Für Typeform tippst du @typeform und wählst den tatsächlich verbundenen Eintrag; bei einem EU-Konto trägt auch die Mention den entsprechenden Zusatz. Ein guter Auftrag nennt Titel, Zweck, Felder, Pflichtangaben, Auswahlmöglichkeiten und den gewünschten Status: Erstelle mit @tally ein neues Formular als unveröffentlichten Entwurf mit dem Titel „Demo – Anmeldung zum Sommerfest“. Einleitung: „Fiktives Beispiel für einen Grünerator-Guide.“ Felder: Vorname und E-Mail als Pflichtangaben; Anzahl der teilnehmenden Personen von 1 bis 5 als Pflichtangabe; freiwillige Hilfe mit Aufbau, Infostand und Abbau als optionale Mehrfachauswahl. Dankeseite: „Danke für deine Anmeldung!“ Ändere keine bestehenden Formulare und rufe keine Antworten ab. Nicht veröffentlichen und keine Benachrichtigungen versenden. Zeige mir danach den Bearbeitungslink. Für Typeform: Wähle stattdessen die Typeform-Mention und verwende denselben Formularinhalt. Bei mehreren Konten oder Workspaces gib an, wo das neue Formular entstehen soll. Der Chat kann dafür zunächst Konto- und Workspace-Metadaten abrufen."
+    "text": "Öffne einen neuen Chat, tippe @tally oder @typeform und wähle den Dienst aus. Nenne Titel, Felder, Pflichtangaben und Auswahlmöglichkeiten: Erstelle mit @tally ein neues Formular als unveröffentlichten Entwurf mit dem Titel „Anmeldung zum Sommerfest“. Felder: Vorname und E-Mail als Pflichtangaben; Anzahl der Personen (1 bis 5, Pflicht); freiwillige Hilfe beim Aufbau oder Abbau (Mehrfachauswahl, optional)."
   },
   {
     "url": "/docs/guides/verbinden/formulare-mit-tally-und-typeform",
     "pageTitle": "Wie erstelle ich Formulare mit Tally oder Typeform?",
-    "heading": "3. Die vorgeschlagenen Aktionen prüfen",
-    "anchor": "#3-die-vorgeschlagenen-aktionen-prüfen",
+    "heading": "3. Die Aktionen prüfen",
+    "anchor": "#3-die-aktionen-prüfen",
     "category": "Guides",
-    "text": "Bevor ein Werkzeug ausgeführt wird, kann der Chat eine Freigabe anzeigen. Öffne Übergabewerte anzeigen und kontrolliere, ob die Aktion zum Auftrag passt. Mit Einmal erlauben erlaubst du genau diesen Aufruf. Ein Formular kann in mehreren Schritten entstehen: erst der Entwurf, dann Fragen, Antwortoptionen und Einstellungen. Warte deshalb auf den Abschluss und prüfe weitere Rückfragen. Die Anlage eines leeren Formulars bedeutet noch nicht, dass alle Fragen fertig sind. Bei Typeform können zusätzlich Aufrufe zum Ermitteln der unterstützten Feldtypen und zum Validieren der Änderungen erscheinen. Diese Prüfungen gehören zum Aufbau des Entwurfs. Das Veröffentlichen ist ein eigener Schritt; siehe Typeforms Ablauf für Formularänderungen. Passt ein Aufruf nicht? Wähle Ablehnen und beschreibe die gewünschte Korrektur. Schlägt der Chat wiederholt dieselbe unpassende Aktion vor, stoppe den laufenden Auftrag über Abbrechen und stelle eine neue, klar eingegrenzte Anfrage mit ausdrücklich ausgewähltem Konnektor."
+    "text": "Vor jedem Werkzeugaufruf fragt der Chat nach. Öffne Übergabewerte anzeigen und erlaube den Aufruf mit Einmal erlauben, wenn er zum Auftrag passt. Ein Formular entsteht oft in mehreren Schritten, warte also auf den Abschluss. Passt ein Aufruf nicht, wähle Ablehnen und schreibe dazu, was stattdessen passieren soll."
   },
   {
     "url": "/docs/guides/verbinden/formulare-mit-tally-und-typeform",
     "pageTitle": "Wie erstelle ich Formulare mit Tally oder Typeform?",
-    "heading": "4. Den Entwurf öffnen und verbessern",
-    "anchor": "#4-den-entwurf-öffnen-und-verbessern",
+    "heading": "4. Den Entwurf prüfen und veröffentlichen",
+    "anchor": "#4-den-entwurf-prüfen-und-veröffentlichen",
     "category": "Guides",
-    "text": "Öffne den Bearbeitungslink aus der Antwort oder das neue Demo-Formular direkt beim Anbieter. Prüfe die tatsächlichen Felder; verlasse dich nicht allein auf die Zusammenfassung im Chat. Die Fragen stammen aus dem Chat-Auftrag. Die optionale Helfer*innen-Frage und die Zahlenbegrenzung wurden für diese Vorschau anschließend im Tally-Editor nachgearbeitet. Aufbau und Abbau sind gleichzeitig ausgewählt; es wurde keine Antwort abgeschickt. Kontrolliere besonders: Pflichtfelder: Vorname, E-Mail und Personenanzahl sind Pflicht; freiwillige Hilfe ist optional. Eingaben: Die Personenanzahl erlaubt nur 1 bis 5. Ein Platzhalter „1–5“ allein setzt noch keine Begrenzung. Mehrfachauswahl: Aufbau und Abbau können gemeinsam ausgewählt werden. Texte: Titel, Einleitung, Fragen und Dankeseite passen zur Veranstaltung. Status: Der Entwurf ist noch nicht veröffentlicht. Korrekturen kannst du gezielt im Chat anfordern. Wähle den Dienst dafür erneut über @ aus und nenne den bestehenden Entwurf eindeutig, etwa mit seinem Bearbeitungslink: Ändere mit @tally ausschließlich den eben erstellten Entwurf „Demo – Anmeldung zum Sommerfest“ unter [Bearbeitungslink]."
-  },
-  {
-    "url": "/docs/guides/verbinden/formulare-mit-tally-und-typeform",
-    "pageTitle": "Wie erstelle ich Formulare mit Tally oder Typeform?",
-    "heading": "4. Den Entwurf öffnen und verbessern",
-    "anchor": "#4-den-entwurf-öffnen-und-verbessern",
-    "category": "Guides",
-    "text": "Die Frage „Freiwillige Hilfe“ soll optional sein. Die Personenanzahl muss auf 1 bis 5 begrenzt sein. Lege kein neues Formular an und veröffentliche nichts. Für Typeform kannst du denselben Folgeauftrag mit der passenden Typeform-Mention versuchen; der vollständige Aufbau war in unserem Test noch nicht erfolgreich. Falls eine Änderung nicht gelingt, kannst du sie im Formular-Editor vornehmen. Im Test waren Korrekturen und mehrere Freigaben nötig; der erste Auftrag war kein verlässlich fertiges Formular."
-  },
-  {
-    "url": "/docs/guides/verbinden/formulare-mit-tally-und-typeform",
-    "pageTitle": "Wie erstelle ich Formulare mit Tally oder Typeform?",
-    "heading": "5. Testen, dann veröffentlichen",
-    "anchor": "#5-testen-dann-veröffentlichen",
-    "category": "Guides",
-    "text": "Nutze die Vorschau beim Formulardienst. Prüfe leere Pflichtfelder, ungültige E-Mail-Adressen, die erlaubte Personenanzahl und mehrere ausgewählte Helferinnen-Aufgaben. Nutze für einen Test ausschließlich fiktive Angaben. Ergänze vor dem Einsatz eure Veranstaltungsinformationen und die passenden Hinweise zur Datenverarbeitung. Der Demo-Entwurf enthält dafür noch keinen fertigen Text. Plane auch, wer auf Antworten zugreifen soll. Wenn Inhalt und Einstellungen stimmen, veröffentlichst du das Formular bewusst im jeweiligen Dienst und übernimmst dessen Teilnahme-Link. Teile den Teilnahme-Link, nicht den Bearbeitungslink. Die für diesen Guide angelegten Demo-Formulare wurden nicht veröffentlicht."
-  },
-  {
-    "url": "/docs/guides/verbinden/formulare-mit-tally-und-typeform",
-    "pageTitle": "Wie erstelle ich Formulare mit Tally oder Typeform?",
-    "heading": "Tally alternativ mit einem API-Key verbinden",
-    "anchor": "#tally-alternativ-mit-einem-api-key-verbinden",
-    "category": "Guides",
-    "text": "Öffne in Tally Settings → API keys. Dort kannst du über Create API key einen eigenen Schlüssel anlegen. Verwende einen erkennbaren Namen wie „Grünerator“ und bewahre den einmalig angezeigten Schlüssel sicher auf. Die Tally-API-Anleitung verlinkt die Schlüsselverwaltung. Wähle im Grünerator beim Tally-Eintrag oder API-Key. In API-Token einfügen gehört nur der vollständige Schlüssel, ohne Bearer. Klicke auf Verbinden. Füge den Schlüssel niemals als Chatnachricht ein. Für die Screenshots wurde kein neuer Schlüssel erzeugt. Bei Typeform nutzt du die Anmeldung beim Dienst. Persönliche API-Tokens sind für dessen aktuelle MCP-Verbindung kein Ersatz für diesen Anmeldeweg."
+    "text": "Öffne den Bearbeitungslink aus der Antwort und prüfe die echten Felder, nicht nur die Zusammenfassung im Chat: Pflichtfelder, Zahlenbereiche, Mehrfachauswahl, Texte und den Status Entwurf. Korrekturen forderst du im Chat an, mit @tally und dem Bearbeitungslink, damit kein zweites Formular entsteht. Kleinere Änderungen gehen im Editor des Anbieters oft schneller. Teste das Formular in der Vorschau mit fiktiven Angaben und ergänze einen Hinweis zum Datenschutz. Dann veröffentlichst du es beim Anbieter und teilst den Teilnahme-Link, nicht den Bearbeitungslink."
   },
   {
     "url": "/docs/guides/verbinden/formulare-mit-tally-und-typeform",
@@ -2355,7 +2251,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Konnektoren einrichten: Verbindung, Test und Werkzeugfreigaben im Grünerator. Tally MCP: Funktionen und Anmeldung auf Anbieter-Seite. Typeform MCP: Einrichtung und Rechenzentren. Sally mit dem Grünerator nutzen: aus Gesprächsinhalten Protokolle und nächste Schritte machen. Am 26. Oktober 2026 mit fiktiven Inhalten geprüft. Screenshots zeigen ausschließlich Einrichtungsbereiche und die neu angelegten Demo-Formulare; persönliche Kontodaten, Schlüssel und echte Antworten sind ausgeschnitten."
+    "text": "Konnektoren einrichten: Verbindung, Test und Werkzeugfreigaben im Grünerator. Tally MCP und Typeform MCP: Anmeldung auf Anbieter-Seite."
   },
   {
     "url": "/docs/guides/verbinden/formulare-mit-tally-und-typeform",
@@ -2363,7 +2259,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Der Chat liefert nur einen Textvorschlag: Wähle den verbundenen Dienst über @ aus und fordere ausdrücklich einen Entwurf in diesem Dienst an. Es gibt nur einen leeren Entwurf: Prüfe, ob weitere Freigaben für Felder oder Einstellungen ausstehen. Eine Pflichtangabe oder Auswahl stimmt nicht: Nenne das betroffene Feld und die gewünschte Änderung; lasse nur den vorhandenen Entwurf ändern. Der Chat will noch einmal ein Formular anlegen: Lehne die Doppelanlage ab. Stoppe den Lauf und verweise in einer neuen Anfrage auf den bestehenden Entwurf. Typeform meldet Konto- oder Zugriffsprobleme: Prüfe verbundenes Konto, Workspace und den zum Rechenzentrum passenden Eintrag. Eine Typeform-Funktion ist nicht verfügbar: Prüfe die Meldung des Dienstes; manche Funktionen hängen vom Tarif und den Kontoberechtigungen ab."
+    "text": "Nur ein Textvorschlag im Chat? Wähle den Dienst über @ aus und fordere ausdrücklich einen Entwurf an. Der Chat will ein zweites Formular anlegen? Lehne ab und nenne in einer neuen Anfrage den Link zum bestehenden Entwurf. Typeform meldet Zugriffsprobleme? Prüfe Konto, Workspace und den passenden EU-Eintrag."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2531,87 +2427,31 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie richte ich Konnektoren für den Chat ein?",
     "anchor": "",
     "category": "Guides",
-    "text": "Mit Konnektoren kann der Grünerator-Chat Werkzeuge externer Dienste verwenden – etwa eine Seite in Notion anlegen oder Daten aus einem verbundenen Dienst abrufen. Einen vollständigen Ablauf mit Videokonferenzen, Transkripten und Beispielaufträgen zeigt Von der Videokonferenz zum Protokoll: Sally mit dem Grünerator nutzen. Für Anmeldebögen und Umfragen lies Vom Chat zum Formular: Tally und Typeform mit dem Grünerator nutzen. Konnektoren sind derzeit experimentell. Verfügbarkeit, Anmeldung und Funktionsumfang können sich ändern."
+    "text": "Mit Konnektoren nutzt der Grünerator-Chat Werkzeuge externer Dienste, etwa um eine Seite in Notion anzulegen oder Daten aus einem Dienst abzurufen. Ausführliche Beispiele zeigen die Guides zu Sally und Tally und Typeform. Konnektoren sind derzeit experimentell. Verfügbarkeit, Anmeldung und Funktionsumfang können sich ändern."
   },
   {
     "url": "/docs/guides/verbinden/konnektoren-einrichten",
     "pageTitle": "Wie richte ich Konnektoren für den Chat ein?",
-    "heading": "1. Dienst finden",
-    "anchor": "#1-dienst-finden",
+    "heading": "Dienst im Chat verwenden",
+    "anchor": "#dienst-im-chat-verwenden",
     "category": "Guides",
-    "text": "Suche unter Dienste verbinden nach dem Namen. Du kannst die Liste zusätzlich über die Kategorien filtern. Das kuratierte Verzeichnis enthält aktuell Einträge."
+    "text": "Erwähne den Dienst in deiner Anfrage mit @: Erstelle mit @tally ein Anmeldeformular für unser Sommerfest. Ohne @ nutzt der Chat einen Dienst nur, wenn du ihn angeheftet oder im selben Gespräch schon verwendet hast. Bevor ein Werkzeug läuft, fragt der Chat nach. Du siehst Werkzeug und Übergabewerte und wählst Einmal erlauben, Immer erlauben oder Ablehnen."
   },
   {
     "url": "/docs/guides/verbinden/konnektoren-einrichten",
     "pageTitle": "Wie richte ich Konnektoren für den Chat ein?",
-    "heading": "2. Verbindung starten",
-    "anchor": "#2-verbindung-starten",
+    "heading": "Dienst verbinden",
+    "anchor": "#dienst-verbinden",
     "category": "Guides",
-    "text": "Öffne den gewünschten Eintrag und klicke auf Verbinden. Der weitere Ablauf hängt vom Dienst ab: Bei OAuth öffnet sich ein Anmeldefenster des Anbieters. Melde dich dort an und bestätige den angezeigten Zugriff. Bei einem Token öffnet der Grünerator einen Dialog für den Zugangsschlüssel. Erstelle den Schlüssel beim jeweiligen Anbieter und füge ihn dort ein. Dienste ohne Anmeldung werden direkt verbunden. Wenn der Browser das Anmeldefenster nicht öffnet, erlaube Pop-ups für gruenerator.eu und versuche es erneut. Bleibt der Status nach einer erfolgreichen Anmeldung unverändert, klicke oben auf Aktualisieren. Manche OAuth-Anbieter verlangen eine eigene App-Registrierung. In diesem Fall zeigt der Grünerator zusätzliche Felder für Client-ID und Client Secret sowie die benötigte Weiterleitungsadresse an. Für die meisten Typeform-Konten wählst du Typeform. EU-gehostete Konten brauchen einen der beiden Typeform (EU …)-Einträge; die beiden EU-Endpunkte sind nicht austauschbar. Wenn du dein Rechenzentrum nicht kennst, frage den Typeform-Support bzw. deinen Customer Success Manager."
+    "text": "Öffne Einstellungen → Konnektoren. Suche unter Dienste verbinden nach dem Dienst. Das Verzeichnis enthält aktuell Einträge. Klicke auf Verbinden. Je nach Dienst meldest du dich beim Anbieter an, fügst einen Zugangsschlüssel ein oder bist sofort verbunden. Klicke unter Verbunden auf Testen. Öffnet sich das Anmeldefenster nicht, erlaube Pop-ups für gruenerator.eu."
   },
   {
     "url": "/docs/guides/verbinden/konnektoren-einrichten",
     "pageTitle": "Wie richte ich Konnektoren für den Chat ein?",
-    "heading": "3. Verbindung prüfen",
-    "anchor": "#3-verbindung-prüfen",
+    "heading": "Eigenen MCP-Server hinzufügen",
+    "anchor": "#eigenen-mcp-server-hinzufügen",
     "category": "Guides",
-    "text": "Nach dem Verbinden erscheint der Dienst im Bereich Verbunden. Klicke auf Testen. Der Grünerator fragt den Server ab und zeigt an, ob dessen Werkzeuge verfügbar sind."
-  },
-  {
-    "url": "/docs/guides/verbinden/konnektoren-einrichten",
-    "pageTitle": "Wie richte ich Konnektoren für den Chat ein?",
-    "heading": "4. Dienst im Chat auswählen",
-    "anchor": "#4-dienst-im-chat-auswählen",
-    "category": "Guides",
-    "text": "Erwähne den Dienst in der ersten Anfrage per @, zum Beispiel: Erstelle mit @tally ein Anmeldeformular für unser Sommerfest. Die Mention erscheint als Chip in deiner Nachricht. Bei einer direkt anschließenden Folgefrage kann der Chat den zuletzt gewählten Konnektor weiterverwenden. Erwähne ihn erneut, wenn du den Dienst wechselst oder die Auswahl eindeutig machen möchtest. Vor einem schreibenden oder anderweitig sensiblen Werkzeug kann der Chat deine Bestätigung verlangen. Prüfe die vorgeschlagene Aktion, bevor du sie erlaubst. Dauerhaft erteilte Freigaben kannst du in den Konnektor-Einstellungen unter Immer erlaubte Werkzeuge wieder entfernen; dieser Abschnitt erscheint erst, wenn eine solche Freigabe vorhanden ist."
-  },
-  {
-    "url": "/docs/guides/verbinden/konnektoren-einrichten",
-    "pageTitle": "Wie richte ich Konnektoren für den Chat ein?",
-    "heading": "Bereitgestellte Dienste verwenden",
-    "anchor": "#bereitgestellte-dienste-verwenden",
-    "category": "Guides",
-    "text": "Diese Dienste benötigen keine eigene Anmeldung. Sie stehen wie jeder andere Dienst als Karte unter Dienste verbinden. Ein Klick auf Verbinden genügt, danach erscheint der Dienst unter Verbunden. Welche Einträge tatsächlich angezeigt werden, hängt von der aktuellen Bereitstellung ab. Der Schalter Aktiv entscheidet, ob der Chat einen Dienst verwenden darf. Mit Testen kannst du prüfen, ob dessen Werkzeuge erreichbar sind, und mit Entfernen trennst du den Dienst wieder — dann steht er wieder im Verzeichnis. Erwähne den gewünschten Dienst in deiner ersten Anfrage möglichst ausdrücklich mit @, zum Beispiel: Wie wird das Wetter am Samstag in Münster? Nutze @wetter. Ohne @ verwendet der Chat einen bereitgestellten Dienst nur, wenn du ihn angeheftet oder im selben Gespräch schon verwendet hast. Allein am Namen erkennt er ihn nicht — „Wetter\" oder „Gesetze\" kommen in vielen Anfragen vor, die gar keinen Dienst meinen."
-  },
-  {
-    "url": "/docs/guides/verbinden/konnektoren-einrichten",
-    "pageTitle": "Wie richte ich Konnektoren für den Chat ein?",
-    "heading": "Einen eigenen MCP-Server hinzufügen",
-    "anchor": "#einen-eigenen-mcp-server-hinzufügen",
-    "category": "Guides",
-    "text": "Für einen Server außerhalb des Verzeichnisses öffnest du Eigenen MCP-Server hinzufügen und trägst Name sowie Server-URL ein. Der aktuelle manuelle Dialog bindet den Server ohne zusätzlichen Anmeldeablauf ein. Verwende ihn deshalb nur für einen Server, der keine Anmeldung benötigt und dessen Herkunft du kennst. Benötigt ein Server OAuth oder einen Token, nutze nach Möglichkeit seinen Eintrag im Verzeichnis. Dort kann der Grünerator den passenden Anmeldeablauf anzeigen."
-  },
-  {
-    "url": "/docs/guides/verbinden/konnektoren-einrichten",
-    "pageTitle": "Wie richte ich Konnektoren für den Chat ein?",
-    "heading": "Konnektoren öffnen",
-    "anchor": "#konnektoren-öffnen",
-    "category": "Guides",
-    "text": "Klicke unten in der Seitenleiste auf deinen Account. Öffne Einstellungen. Wähle den Tab Konnektoren. Unter Verbunden stehen die Dienste, die du verbunden hast. Darunter findest du unter Dienste verbinden das Verzeichnis aller weiteren Konnektoren — auch die vom Grünerator bereitgestellten."
-  },
-  {
-    "url": "/docs/guides/verbinden/konnektoren-einrichten",
-    "pageTitle": "Wie richte ich Konnektoren für den Chat ein?",
-    "heading": "Neue oder geänderte Werkzeuge freigeben",
-    "anchor": "#neue-oder-geänderte-werkzeuge-freigeben",
-    "category": "Guides",
-    "text": "Bei einem eigenen MCP-Server merkt sich der Grünerator, welche Werkzeuge er beim Verbinden angeboten hat. Bietet der Server später etwas anderes an, siehst du das in seiner Zeile unter Verbunden: Neue Werkzeuge bleiben ungenutzt, bis du sie freigibst. Die bisherigen Werkzeuge funktionieren weiter. Geänderte Werkzeug-Beschreibungen sperren den ganzen Server, bis du sie freigibst. Eine Werkzeug-Beschreibung ist eine Anweisung an die KI. Ändert ein Server sie unbemerkt, könnte er der KI darüber neue Anweisungen unterschieben. Der Chat zeigt dir die Änderung direkt im Gespräch, sobald du den Server ansprichst: eine Karte nennt die neuen oder geänderten Werkzeuge und bietet drei Antworten an: Ablehnen: Die Werkzeuge bekommen die Stufe Aus. Der Rest des Servers läuft weiter. Nur dieses Gespräch: Die Werkzeuge stehen in diesem Gespräch zur Verfügung, in anderen Gesprächen fragt der Chat erneut. Immer: Die Werkzeuge sind überall freigegeben. Die Antwort gilt ab deiner nächsten Nachricht. Dieselbe Entscheidung kannst du auch in den Einstellungen treffen: Prüfe die angezeigten Werkzeuge und klicke auf Werkzeuge freigeben."
-  },
-  {
-    "url": "/docs/guides/verbinden/konnektoren-einrichten",
-    "pageTitle": "Wie richte ich Konnektoren für den Chat ein?",
-    "heading": "Neue oder geänderte Werkzeuge freigeben",
-    "anchor": "#neue-oder-geänderte-werkzeuge-freigeben",
-    "category": "Guides",
-    "text": "Willst du sie nicht nutzen, klicke auf Diese Werkzeuge abschalten: Sie bekommen die Stufe Aus, und der Rest des Servers läuft wieder. Hat sich die Beschreibung eines Werkzeugs geändert, das du auf Immer erlauben gestellt hattest, fragt der Chat nach der Freigabe wieder nach. Ab der nächsten Chat-Anfrage gilt der neue Stand. Dienste aus dem Verzeichnis und bereitgestellte Dienste prüft der Grünerator nicht auf diese Weise. Ihre Anbieter haben wir vorab ausgewählt. Das Entfernen löscht die im Grünerator gespeicherte Verbindung. Ob beim Anbieter zusätzlich eine erteilte Berechtigung besteht, hängt vom jeweiligen Dienst ab; diese kannst du bei Bedarf auch dort widerrufen. Ein Konnektor arbeitet mit den Berechtigungen, die du beim jeweiligen Anbieter bestätigst. Verbinde nur Dienste, denen du vertraust, und prüfe vor Änderungen die im Chat angezeigte Aktion."
-  },
-  {
-    "url": "/docs/guides/verbinden/konnektoren-einrichten",
-    "pageTitle": "Wie richte ich Konnektoren für den Chat ein?",
-    "heading": "Rückfrage vor jedem Aufruf",
-    "anchor": "#rückfrage-vor-jedem-aufruf",
-    "category": "Guides",
-    "text": "Bevor der Chat ein Werkzeug eines verbundenen Dienstes ausführt, fragt er nach. Du siehst, welches Werkzeug mit welchen Übergabewerten laufen soll, und wählst: Einmal erlauben: Das Werkzeug läuft dieses eine Mal. Immer erlauben: Das Werkzeug läuft künftig ohne Rückfrage. Ablehnen: Das Werkzeug läuft nicht. Du kannst dazuschreiben, was stattdessen passieren soll; der Chat berücksichtigt das bei seinem nächsten Schritt. Antwortest du nicht innerhalb von 24 Stunden, läuft die Rückfrage ab. Stelle die Anfrage dann neu."
+    "text": "Für einen Server außerhalb des Verzeichnisses klickst du auf Eigenen MCP-Server hinzufügen und trägst Name und Server-URL ein. Unter Werkzeuge stellst du für jedes Werkzeug Aus, Nachfragen oder Immer erlauben ein. Bietet der Server später neue oder geänderte Werkzeuge an, fragt der Chat dich erneut, bevor er sie nutzt."
   },
   {
     "url": "/docs/guides/verbinden/konnektoren-einrichten",
@@ -2619,23 +2459,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Verbindung verwalten",
     "anchor": "#verbindung-verwalten",
     "category": "Guides",
-    "text": "Im Bereich Verbunden kannst du einen Dienst: mit dem Schalter Aktiv pausieren oder wieder aktivieren, mit Testen prüfen, oder mit Entfernen vom Grünerator trennen. Fehlt einem OAuth-Dienst die Berechtigung, steht er stattdessen im eigenen Bereich Autorisierung erforderlich. Klicke dort auf Autorisieren, um die Anmeldung abzuschließen oder erneut durchzuführen."
+    "text": "Unter Verbunden pausierst du einen Dienst mit dem Schalter Aktiv, prüfst ihn mit Testen oder trennst ihn mit Entfernen. Steht ein Dienst unter Autorisierung erforderlich, klicke auf Autorisieren und melde dich neu an. Ein Konnektor arbeitet mit den Berechtigungen, die du beim Anbieter bestätigst. Verbinde nur Dienste, denen du vertraust."
   },
   {
     "url": "/docs/guides/verbinden/konnektoren-einrichten",
     "pageTitle": "Wie richte ich Konnektoren für den Chat ein?",
-    "heading": "Was ist der Unterschied zur umgekehrten Verbindung?",
-    "anchor": "#was-ist-der-unterschied-zur-umgekehrten-verbindung",
+    "heading": "Weiterlesen",
+    "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Dieser Guide verbindet externe Dienste mit dem Grünerator-Chat. Wenn du den Grünerator stattdessen in ChatGPT, Claude, Le Chat oder OpenWebUI verwenden möchtest, lies Wie verbinde ich den Grünerator mit ChatGPT & Co.?."
-  },
-  {
-    "url": "/docs/guides/verbinden/konnektoren-einrichten",
-    "pageTitle": "Wie richte ich Konnektoren für den Chat ein?",
-    "heading": "Werkzeuge einzeln einstellen",
-    "anchor": "#werkzeuge-einzeln-einstellen",
-    "category": "Guides",
-    "text": "Unter einem eigenen MCP-Server öffnest du Werkzeuge und legst für jedes Werkzeug eine Stufe fest: Aus: Der Chat bekommt das Werkzeug gar nicht erst angeboten. Nachfragen: Der Chat fragt vor jedem Aufruf (Voreinstellung). Immer erlauben: Das Werkzeug läuft ohne Rückfrage."
+    "text": "Wie verbinde ich den Grünerator mit ChatGPT & Co.?: der umgekehrte Weg, Grünerator-Funktionen in einem anderen KI-Chat"
   },
   {
     "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
@@ -2643,23 +2475,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was kann ich den Grünerator in ChatGPT & Co. fragen?",
     "anchor": "",
     "category": "Guides",
-    "text": "Du hast den Grünerator mit deinem KI-Chat verbunden — aber was kannst du damit eigentlich alles machen? Hier erfährst du, welche Fähigkeiten dir zur Verfügung stehen und wie du sie am besten nutzt. Der Grünerator MCP-Server gibt deinem KI-Assistenten Zugriff auf grüne Parteiprogramme, Beschlüsse, Analysen und Social-Media-Beispiele — und auf deine eigenen Grünerator-Inhalte. Du kannst darin suchen, Inhalte filtern und fertige Texte in verschiedenen Formaten erstellen lassen. Beim Verbinden stimmst du einzelnen Bereichen zu — Suche, eigene Inhalte lesen, eigene Inhalte anlegen, Projekte, Medien. Werkzeuge, denen du nicht zugestimmt hast, tauchen gar nicht erst in der Liste auf; dein Assistent kann sie also weder benutzen noch versehentlich vorschlagen. ---"
-  },
-  {
-    "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
-    "pageTitle": "Was kann ich den Grünerator in ChatGPT & Co. fragen?",
-    "heading": "Beispiele für Suchanfragen",
-    "anchor": "#beispiele-für-suchanfragen",
-    "category": "Guides",
-    "text": "„Was steht im Grundsatzprogramm zum Klimaschutz?\" „Welche Position haben die Grünen zur Verkehrswende?\" „Finde Passagen zur Bildungspolitik im Regierungsprogramm 2025\" „Was sagen die österreichischen Grünen zu Migration?\""
-  },
-  {
-    "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
-    "pageTitle": "Was kann ich den Grünerator in ChatGPT & Co. fragen?",
-    "heading": "Bürger*innenanfragen",
-    "anchor": "#bürgerinnenanfragen",
-    "category": "Guides",
-    "text": "Beantwortet Bürger*innenanfragen professionell und verständlich. Struktur: Respektvolle Begrüßung → Zusammenfassung der Anfrage → Sachliche Antwort mit Grüner Position → Weiterführende Infos → Freundlicher Abschluss. „Antworte auf: Warum seid ihr gegen den Ausbau der B-Straße?\" „Bürger*innenanfrage: Was tun die Grünen gegen steigende Mieten?\" „Antwort auf Beschwerde über fehlende Parkplätze\" ---"
+    "text": "Du hast den Grünerator mit deinem KI-Chat verbunden. Dein Assistent kann jetzt in grünen Programmen und Beschlüssen suchen, Texte mit spezialisierten Assistenten schreiben und deine eigenen Grünerator-Inhalte nutzen. Was er davon darf, legst du beim Verbinden fest."
   },
   {
     "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
@@ -2667,119 +2483,31 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Deine eigenen Inhalte",
     "anchor": "#deine-eigenen-inhalte",
     "category": "Guides",
-    "text": "Weil die Verbindung an deinem Konto hängt, erreicht dein Assistent auch das, was im Grünerator dir gehört: Dokumente, Tabellen und Präsentationen, Boards und Aufgaben, Notebooks, Projekte und Medien — je nachdem, wozu du beim Verbinden zugestimmt hast. „Liste meine Notebooks auf\" „Was steht in meinem Wahlkampf-Notebook zur Verkehrswende?\" „Welche Aufgaben sind bei mir noch offen?\" „Leg mir ein Dokument mit einer Rede zum Thema X an\" Beim Notebook bekommst du eine belegte Antwort samt Quellenliste zurück. Die Suche im Parteikorpus liefert dagegen die gefundenen Textstellen und keine fertig formulierte Antwort — die schreibt dein KI-Assistent selbst daraus. Das ist der Unterschied zum Grünerator-Chat, der die Synthese übernimmt. Aktionen, die etwas löschen oder nach außen sichtbar machen, fragen immer zuerst nach. Erst nach deinem Ja werden sie ausgeführt."
+    "text": "Dein Assistent erreicht auch deine Dokumente, Boards, Notebooks, Projekte und Medien im Grünerator: „Was steht in meinem Wahlkampf-Notebook zur Verkehrswende?\" „Welche Aufgaben sind bei mir noch offen?\" Ein Notebook liefert eine belegte Antwort mit Quellen. Die Suche in den Parteidokumenten liefert Textstellen, die Antwort formuliert dein Assistent daraus selbst. Löschen und Teilen führt er erst nach deiner Bestätigung aus."
   },
   {
     "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
     "pageTitle": "Was kann ich den Grünerator in ChatGPT & Co. fragen?",
-    "heading": "Ergebnisse filtern",
-    "anchor": "#ergebnisse-filtern",
+    "heading": "In grünen Dokumenten suchen",
+    "anchor": "#in-grünen-dokumenten-suchen",
     "category": "Guides",
-    "text": "Du kannst die Suchergebnisse nach Kategorien einschränken. Sag der KI einfach, wonach du filtern möchtest: „Zeig mir nur Praxishilfen im KommunalWiki zum Thema Haushalt\" „Europa-Analysen der Böll-Stiftung\" „Nur Fachtexte der Bundestagsfraktion zur Energiewende\" Die KI fragt automatisch die verfügbaren Filterwerte ab, bevor sie filtert. Du musst dir also keine exakten Werte merken — beschreib einfach, was du suchst. ---"
+    "text": "Der Server durchsucht überregionale Sammlungen und Landesverbände. Frag einfach in eigenen Worten: „Was steht im Grundsatzprogramm zum Klimaschutz?\" „Was sagen die österreichischen Grünen zu Migration?\" „Was sagen die Grünen Hessen zum Thema Verkehr?\" Landesverbände durchsucht er nur, wenn du sie nennst. Eingrenzen kannst du mit Wörtern wie „nur Praxishilfen im KommunalWiki“ oder „Europa-Analysen der Böll-Stiftung“. Auch erfolgreiche Social-Media-Beiträge der Grünen findest du so: „Zeig mir Instagram-Posts zum Thema Klimaschutz\"."
   },
   {
     "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
     "pageTitle": "Was kann ich den Grünerator in ChatGPT & Co. fragen?",
-    "heading": "Für Landesverbände",
-    "anchor": "#für-landesverbände",
+    "heading": "Texte mit spezialisierten Assistenten schreiben",
+    "anchor": "#texte-mit-spezialisierten-assistenten-schreiben",
     "category": "Guides",
-    "text": "Partner-Zugänge mit einem freigeschalteten Landesverband bekommen zusätzlich die Werkzeuge notebookslist, notebookssearch und notebooksgetfilters — der Zugriff auf den Quellenbestand des jeweiligen Landesverbands. ---"
+    "text": "Der Server bringt über 30 Assistenten für bestimmte Textformen mit, etwa Pressemitteilungen, Social-Media-Posts, Reden, Anträge und Anfragen, Antworten auf Bürger*innenanfragen und Wahlprogramm-Kapitel. In Claude wählst du sie über die Prompt-Auswahl, in anderen Clients beschreibst du einfach, was du brauchst: „Schreibe eine Pressemitteilung zum neuen Radverkehrskonzept\" „Erstelle einen Antrag für mehr Straßenbäume in der Innenstadt\" „Schreibe eine 5-Minuten-Rede für die Klimademo\""
   },
   {
     "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
     "pageTitle": "Was kann ich den Grünerator in ChatGPT & Co. fragen?",
-    "heading": "Kommunalpolitik (Anträge & Anfragen)",
-    "anchor": "#kommunalpolitik-anträge--anfragen",
+    "heading": "Tipps",
+    "anchor": "#tipps",
     "category": "Guides",
-    "text": "Der Kommunalpolitik-Assistent erstellt formal korrekte kommunalpolitische Dokumente und berät bei der Gremienarbeit — in drei Modi: Entwurf (Dokumente schreiben), Diskussion/Beratung und Bewertung (z. B. Feedback zu Haushalten). Kann erstellen: Anträge — Beschlussvorschläge für kommunale Gremien Kleine Anfragen — Faktensammlung, präzise Fragen an die Verwaltung Große Anfragen — Themen auf die Tagesordnung setzen, Debatte anstoßen Haushaltsanträge, Resolutionen und Redebeiträge „Erstelle einen Antrag für mehr Straßenbäume in der Innenstadt\" „Schreibe eine Kleine Anfrage zum Stand der Radwegeplanung\" „Formuliere eine Große Anfrage zur Wohnungspolitik\" ---"
-  },
-  {
-    "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
-    "pageTitle": "Was kann ich den Grünerator in ChatGPT & Co. fragen?",
-    "heading": "Landesverbände",
-    "anchor": "#landesverbände",
-    "category": "Guides",
-    "text": "Zusätzlich kannst du gezielt in Dokumenten einzelner Landesverbände suchen. Diese werden bei einer normalen Landessuche nicht automatisch mitdurchsucht — du musst den Landesverband explizit nennen. Beispielfragen: „Was sagen die Grünen Hessen zum Thema Verkehr?\" · „Wahlprogramm der Grünen Brandenburg zu Bildung\" · „Grüne Bayern Position zur Wirtschaft\" Du kannst auch nach demselben Thema in verschiedenen Sammlungen suchen lassen, z.B.: „Vergleiche die Position von Deutschland und Österreich zum Thema Mobilität.\" Die KI sucht dann automatisch in beiden Sammlungen."
-  },
-  {
-    "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
-    "pageTitle": "Was kann ich den Grünerator in ChatGPT & Co. fragen?",
-    "heading": "Öffentlichkeitsarbeit & Social Media",
-    "anchor": "#öffentlichkeitsarbeit--social-media",
-    "category": "Guides",
-    "text": "Erstellt plattformgerechte Inhalte für Pressemitteilungen, Instagram, Facebook, X, LinkedIn und Reel-Skripte, jeweils in passender Länge. Aktionsideen fragst du einfach direkt an. „Schreibe eine Pressemitteilung zum neuen Radverkehrskonzept\" „Erstelle einen Instagram-Post zur Verkehrswende\" „Schreibe ein Reel-Skript über bezahlbares Wohnen\" ---"
-  },
-  {
-    "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
-    "pageTitle": "Was kann ich den Grünerator in ChatGPT & Co. fragen?",
-    "heading": "Reden",
-    "anchor": "#reden",
-    "category": "Guides",
-    "text": "Schreibt politische Reden mit Struktur, Rhetorik und Redehinweisen. Enthält immer: 2–3 Einstiegsideen für die Eröffnung 2–3 Kernargumente 2–3 Ideen für einen starken Schluss Rednerhinweise (Pausen, Betonung) „Schreibe eine 5-Minuten-Rede für die Klimademo\" „Rede zur Eröffnung unseres Sommerfests\" „Begrüßungsrede für den Kreisparteitag\" ---"
-  },
-  {
-    "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
-    "pageTitle": "Was kann ich den Grünerator in ChatGPT & Co. fragen?",
-    "heading": "Social-Media-Beispiele finden",
-    "anchor": "#social-media-beispiele-finden",
-    "category": "Guides",
-    "text": "Brauchst du Inspiration für deinen nächsten Post? Der Server hat eine Sammlung erfolgreicher Social-Media-Beiträge der Grünen: „Zeig mir Instagram-Posts zum Thema Klimaschutz\" „Erfolgreiche Facebook-Beiträge aus Österreich\" „Social-Media-Beispiele zur Bildungspolitik\" Du kannst nach Plattform (Instagram, Facebook) und Land (Deutschland, Österreich) filtern. ---"
-  },
-  {
-    "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
-    "pageTitle": "Was kann ich den Grünerator in ChatGPT & Co. fragen?",
-    "heading": "Spezialisierte Assistenten (Prompts)",
-    "anchor": "#spezialisierte-assistenten-prompts",
-    "category": "Guides",
-    "text": "Das Herzstück für die Inhaltserstellung: Der MCP-Server bietet über 30 spezialisierte KI-Assistenten, die jeweils für eine bestimmte Textform optimiert sind. Jeder Assistent kennt den richtigen Ton, die passende Struktur und die formalen Anforderungen. Die wichtigsten stellen wir hier vor. In Claude kannst du Prompts direkt über die Prompt-Auswahl aktivieren. In anderen Clients beschreibe einfach, was du brauchst — die KI wählt den passenden Assistenten automatisch."
-  },
-  {
-    "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
-    "pageTitle": "Was kann ich den Grünerator in ChatGPT & Co. fragen?",
-    "heading": "Suche in grünen Dokumenten",
-    "anchor": "#suche-in-grünen-dokumenten",
-    "category": "Guides",
-    "text": "Die Kernfunktion des MCP-Servers ist die semantische Suche über grüne Parteiprogramme und politische Inhalte. Du kannst einfach Fragen stellen oder nach Themen suchen — die KI versteht auch Zusammenhänge, nicht nur exakte Stichwörter."
-  },
-  {
-    "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
-    "pageTitle": "Was kann ich den Grünerator in ChatGPT & Co. fragen?",
-    "heading": "Suchmodi",
-    "anchor": "#suchmodi",
-    "category": "Guides",
-    "text": "Die Suche kennt die Modi Hybrid, Text und Semantisch. Du musst den Modus normalerweise nicht angeben: der Standard Hybrid liefert die besten Ergebnisse. Für exakte Begriffe, Paragrafen oder Zahlen hilft der Textmodus. ---"
-  },
-  {
-    "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
-    "pageTitle": "Was kann ich den Grünerator in ChatGPT & Co. fragen?",
-    "heading": "Tipps für bessere Ergebnisse",
-    "anchor": "#tipps-für-bessere-ergebnisse",
-    "category": "Guides",
-    "text": "Sei spezifisch: „Klimaschutz im Grundsatzprogramm\" liefert bessere Ergebnisse als nur „Klimaschutz\". Nenne die Sammlung: Wenn du weißt, wo du suchen willst, sag es: „Suche im KommunalWiki nach Haushaltsfragen\". Nutze die Assistenten: Für Texterstellung sind die spezialisierten Prompts deutlich besser als eine generische Anfrage. Filtere gezielt: „Nur Praxishilfen\" oder „nur Europa-Analysen\" schränkt die Ergebnisse sinnvoll ein. Keine Ergebnisse? Versuche es mit einfacheren Stichwörtern, einem anderen Suchmodus oder einer anderen Sammlung."
-  },
-  {
-    "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
-    "pageTitle": "Was kann ich den Grünerator in ChatGPT & Co. fragen?",
-    "heading": "Universeller Textassistent",
-    "anchor": "#universeller-textassistent",
-    "category": "Guides",
-    "text": "Für alle Textformen, die nicht in eine spezielle Kategorie fallen. Kann erstellen: Blogbeiträge, Newsletter, Flyer-Texte, Grußworte, Einladungen, Website-Inhalte, offene Briefe, Stellungnahmen und mehr. „Schreibe einen Newsletter-Text zu unserer Klimaschutz-Initiative\" „Erstelle eine Einladung zur Mitgliederversammlung am 15. März\" „Verfasse einen Blogbeitrag über die Verkehrswende in unserer Stadt\" ---"
-  },
-  {
-    "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
-    "pageTitle": "Was kann ich den Grünerator in ChatGPT & Co. fragen?",
-    "heading": "Wahlprogramm",
-    "anchor": "#wahlprogramm",
-    "category": "Guides",
-    "text": "Erstellt strukturierte Wahlprogramm-Kapitel mit konkreten Forderungen. Struktur: Einleitung → 3–4 Unterkapitel mit beschreibenden Überschriften → jeweils 2–3 Absätze mit konkreten Forderungen. „Kapitel zum Thema Klimaschutz für unser Kommunalwahlprogramm\" „Abschnitt zu Bildung und Betreuung\" „Wahlprogramm-Kapitel zur Verkehrswende\" ---"
-  },
-  {
-    "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
-    "pageTitle": "Was kann ich den Grünerator in ChatGPT & Co. fragen?",
-    "heading": "Weitere Assistenten",
-    "anchor": "#weitere-assistenten",
-    "category": "Guides",
-    "text": "Darüber hinaus gibt es u. a. Assistenten für Sharepics, Leichte Sprache, Dokumente, Tabellen, Präsentationen und Boards, für Bundestag und Abgeordnetenwatch (Parlamentsrecherche) sowie Landesverbands-Varianten der Pressemitteilungs- und Bürger*innenanfragen-Assistenten (z. B. Berlin, Hessen, Bayern, Österreich) — sie schreiben im Stil und mit dem Wissen des jeweiligen Landesverbands. ---"
+    "text": "Sei konkret: „Klimaschutz im Grundsatzprogramm\" trifft besser als „Klimaschutz\". Nenne die Sammlung, wenn du weißt, wo es steht. Keine Treffer? Versuche einfachere Stichwörter oder eine andere Sammlung."
   },
   {
     "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
@@ -2790,20 +2518,12 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Wie verbinde ich den Grünerator mit ChatGPT & Co.?"
   },
   {
-    "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
-    "pageTitle": "Was kann ich den Grünerator in ChatGPT & Co. fragen?",
-    "heading": "Welche Sammlungen gibt es?",
-    "anchor": "#welche-sammlungen-gibt-es",
-    "category": "Guides",
-    "text": "Der Server durchsucht verschiedene Dokumentensammlungen — überregionale Sammlungen und Landesverbände. Beispielfragen: „Was steht im Grundsatzprogramm zu X?\" · „Bundestags-Position zu X\" · „Wie macht man X in der Kommune?\" · „Wie hat Abgeordnete*r X bei Y abgestimmt?\""
-  },
-  {
     "url": "/docs/guides/verbinden/sally-meetings-transkribieren",
     "pageTitle": "Wie mache ich mit Sally aus einer Videokonferenz ein Protokoll?",
     "heading": "Wie mache ich mit Sally aus einer Videokonferenz ein Protokoll?",
     "anchor": "",
     "category": "Guides",
-    "text": "Die Sitzung ist vorbei – aber das Protokoll und die Aufgabenliste fehlen noch? Sally übernimmt die Aufzeichnung und Transkription. Im Grünerator verarbeitest du die Gesprächsinhalte weiter, etwa zu einem Ergebnisprotokoll, einem Briefing für den nächsten Termin oder einem Textentwurf. Dieser Guide zeigt den Weg über den Sally-Konnektor im Grünerator-Chat. Du verbindest beide Dienste einmalig und rufst anschließend gezielt die benötigten Gesprächsinhalte ab. Konnektoren sind derzeit experimentell. Anmeldung, verfügbare Werkzeuge und Oberfläche können sich ändern."
+    "text": "Sally zeichnet die Sitzung auf und transkribiert sie. Im Grünerator machst du daraus ein Protokoll, eine Aufgabenliste oder ein Briefing für den nächsten Termin. Konnektoren sind derzeit experimentell. Anmeldung und verfügbare Werkzeuge können sich ändern. Du brauchst ein Sally-Konto, in dem Sally MCP freigeschaltet ist, und das Einverständnis der Beteiligten zur Aufzeichnung."
   },
   {
     "url": "/docs/guides/verbinden/sally-meetings-transkribieren",
@@ -2811,7 +2531,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "1. Die Videokonferenz in Sally transkribieren",
     "anchor": "#1-die-videokonferenz-in-sally-transkribieren",
     "category": "Guides",
-    "text": "Wähle in Sally einen passenden Aufnahmeweg: Mit Kalenderanbindung: Sally kann geplanten Online-Meetings automatisch beitreten. Für einen einzelnen Termin: Über Sally einladen lädst du Sally zum Meeting ein. Bei vorhandener Aufnahme: Über Datei hochladen übergibst du eine Audio- oder Videodatei zur Verarbeitung. Die Aufnahme richtest du in Sally ein. Die einzelnen Wege beschreibt Sally unter Meetings aufzeichnen. Warte anschließend, bis das Transkript in Sally vorliegt. Prüfe besonders Namen, Fachbegriffe, Zahlen und die Zuordnung der Sprecherinnen. Korrekturen am Ausgangstext verbessern auch das spätere Protokoll. Hilfe bietet Transkripte in Sally."
+    "text": "Lade Sally zum Meeting ein oder lade eine vorhandene Aufnahme hoch. Wie das geht, beschreibt Sally unter Meetings aufzeichnen. Prüfe im fertigen Transkript Namen, Zahlen und Sprecherinnen."
   },
   {
     "url": "/docs/guides/verbinden/sally-meetings-transkribieren",
@@ -2819,7 +2539,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "2. Sally mit dem Grünerator verbinden",
     "anchor": "#2-sally-mit-dem-grünerator-verbinden",
     "category": "Guides",
-    "text": "Öffne im Grünerator dein Account-Menü → Konnektoren. Du erreichst denselben Bereich über Einstellungen → Konnektoren. Suche unter Dienste verbinden nach Sally. Klicke auf Verbinden. Melde dich im Sally-Fenster an und prüfe die angefragte Freigabe. Achte bei mehreren Sally-Unternehmenskonten darauf, welches Konto du freigibst. Prüfe danach im Grünerator unter Verbunden, ob Sally Aktiv ist. Klicke auf Testen. Bei erfolgreicher Verbindung zeigt der Grünerator die verfügbaren Werkzeuge an. Die Anzahl kann sich ändern. Ist Sally bereits verbunden, kannst du direkt mit dem Test beginnen. Der Verbindungstest prüft die Erreichbarkeit der Werkzeuge. Ob eine bestimmte Aufzeichnung abrufbar ist, zeigt erst die gezielte Anfrage im Chat. Für diesen Weg musst du keinen Schlüssel kopieren. Weitere Grundlagen findest du unter Konnektoren einrichten."
+    "text": "Öffne im Grünerator Einstellungen → Konnektoren. Suche unter Dienste verbinden nach Sally und klicke auf Verbinden. Melde dich bei Sally an und bestätige die Freigabe. Klicke unter Verbunden auf Testen. Klappt die Anmeldung nicht, erstelle in Sally unter Einstellungen → Integrationen → MCP einen Token und füge ihn beim Sally-Eintrag unter oder API-Key ein."
   },
   {
     "url": "/docs/guides/verbinden/sally-meetings-transkribieren",
@@ -2827,71 +2547,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "3. Das richtige Gespräch auswählen",
     "anchor": "#3-das-richtige-gespräch-auswählen",
     "category": "Guides",
-    "text": "Öffne einen neuen Grünerator-Chat. Tippe @sally und wähle Sally aus den Vorschlägen, sodass die Mention als Chip erscheint. Grenze die Suche ein, statt sofort alle Gespräche abrufen zu lassen. Suche mit @sally nach dem Meeting „Planung Sommerfest“ vom 20. Oktober 2026. Zeige mir zunächst nur die passenden Termine mit Datum und Titel. Rufe noch keine vollständigen Transkripte ab. Dieser Screenshot zeigt die Auswahl und einen Anfrageentwurf. Die Suche wurde für das Bild nicht abgeschickt; es wurden keine echten Meetings abgerufen. Alle Beispiele in diesem Guide sind fiktiv. Ersetze Titel, Datum und Thema durch deine Angaben. Bei mehreren Treffern legst du zuerst fest, welches Gespräch gemeint ist. Verwende den zweiten Treffer. Hole die Zusammenfassung und das Transkript dieser Aufzeichnung. Erstelle ein Ergebnisprotokoll mit den Abschnitten Beschlüsse, offene Fragen und nächste Schritte. Trenne beschlossene Punkte von bloßen Vorschlägen. Ergänze zu wichtigen Aussagen Zeitstempel, soweit die Quelle sie enthält. Erfinde keine Angaben. Prüfe die Werkzeuganfragen im Chat, bevor du sie freigibst."
+    "text": "Tippe im Chat @sally, wähle Sally aus und grenze die Suche ein: Suche mit @sally nach dem Meeting „Planung Sommerfest“ vom 20. Oktober. Zeige mir nur die Treffer mit Datum und Titel. Prüfe jede Werkzeuganfrage, bevor du sie erlaubst. Für ein Protokoll brauchst du nur Such- und Lesewerkzeuge."
   },
   {
     "url": "/docs/guides/verbinden/sally-meetings-transkribieren",
     "pageTitle": "Wie mache ich mit Sally aus einer Videokonferenz ein Protokoll?",
-    "heading": "3. Das richtige Gespräch auswählen",
-    "anchor": "#3-das-richtige-gespräch-auswählen",
+    "heading": "4. Aus dem Transkript ein Protokoll machen",
+    "anchor": "#4-aus-dem-transkript-ein-protokoll-machen",
     "category": "Guides",
-    "text": "Die im Screenshot sichtbaren Werkzeuge umfassen neben Such- und Abruffunktionen auch Aktionen zum Ändern von Daten. Für ein Protokoll brauchst du zunächst nur die passenden Such- und Lesewerkzeuge; kontrolliere daher die konkrete Aktion und ihre Übergabewerte."
-  },
-  {
-    "url": "/docs/guides/verbinden/sally-meetings-transkribieren",
-    "pageTitle": "Wie mache ich mit Sally aus einer Videokonferenz ein Protokoll?",
-    "heading": "4. Aus dem Transkript Arbeitsmaterial machen",
-    "anchor": "#4-aus-dem-transkript-arbeitsmaterial-machen",
-    "category": "Guides",
-    "text": "Gib dem Grünerator ein klares Ausgabeformat und Regeln für fehlende Angaben. Diese Folgeaufträge bauen auf dem ausgewählten Gespräch auf:"
-  },
-  {
-    "url": "/docs/guides/verbinden/sally-meetings-transkribieren",
-    "pageTitle": "Wie mache ich mit Sally aus einer Videokonferenz ein Protokoll?",
-    "heading": "Alternative: Einen Sally-Schlüssel verwenden",
-    "anchor": "#alternative-einen-sally-schlüssel-verwenden",
-    "category": "Guides",
-    "text": "Falls die Anmeldung nicht funktioniert oder du gezielt einen Schlüssel verwenden möchtest, bietet der Sally-Eintrag im Grünerator oder API-Key an. Öffne in Sally Einstellungen → Integrationen → MCP. Wähle im Bereich Sally MCP den Button Token erstellen. Der benachbarte Reiter Personal Access Token ist ein anderer Bereich. Gib einen erkennbaren Namen ein, etwa Grünerator, und lege bei Bedarf ein Ablaufdatum fest. Klicke auf Erstellen und kopiere den einmalig angezeigten Token. Öffne im Grünerator beim Sally-Eintrag oder API-Key, füge den vollständigen Token in API-Token einfügen ein und klicke auf Verbinden. In dieses Feld gehört nur der Token, ohne den Zusatz Bearer. Bewahre den Schlüssel wie ein Passwort auf und füge ihn ausschließlich in das dafür vorgesehene Verbindungsfeld ein. Für die Screenshots wurde kein neuer Schlüssel erstellt. Sally beschreibt die Anmeldung und Token-Verwaltung im allgemeinen MCP-Setup."
-  },
-  {
-    "url": "/docs/guides/verbinden/sally-meetings-transkribieren",
-    "pageTitle": "Wie mache ich mit Sally aus einer Videokonferenz ein Protokoll?",
-    "heading": "Aufgabenliste für die Nachbereitung",
-    "anchor": "#aufgabenliste-für-die-nachbereitung",
-    "category": "Guides",
-    "text": "Erstelle aus diesem Gespräch eine Tabelle mit Aufgabe, verantwortlicher Person, Frist und Belegstelle. Übernimm nur ausdrücklich vereinbarte Aufgaben. Wenn Person oder Frist fehlen, schreibe „nicht festgelegt“. Lege noch keine Aufgaben in einem externen Dienst an."
-  },
-  {
-    "url": "/docs/guides/verbinden/sally-meetings-transkribieren",
-    "pageTitle": "Wie mache ich mit Sally aus einer Videokonferenz ein Protokoll?",
-    "heading": "Beispiel: Vom Transkript zum Ergebnisprotokoll",
-    "anchor": "#beispiel-vom-transkript-zum-ergebnisprotokoll",
-    "category": "Guides",
-    "text": "So kann das Ergebnis im Grünerator-Chat aussehen: Für dieses Beispiel wurde der folgende erfundene Text direkt im Chat eingegeben. Es zeigt die Weiterverarbeitung, keinen Abruf eines echten Sally-Meetings. Der Auftrag dazu lautete: „Erstelle daraus ein kurzes Ergebnisprotokoll mit Beschlüssen, Aufgaben und offenen Fragen. Erfinde keine Fristen oder Beschlüsse.“ Im Ergebnis bleibt der Infostand eine offene Frage; der Chat macht aus der Idee keinen Beschluss."
-  },
-  {
-    "url": "/docs/guides/verbinden/sally-meetings-transkribieren",
-    "pageTitle": "Wie mache ich mit Sally aus einer Videokonferenz ein Protokoll?",
-    "heading": "Briefing für den Folgetermin",
-    "anchor": "#briefing-für-den-folgetermin",
-    "category": "Guides",
-    "text": "Erstelle ein kurzes Briefing für die nächste Besprechung: bisherige Beschlüsse, offene Fragen und Punkte, zu denen wir eine Entscheidung brauchen. Kennzeichne deine Empfehlungen als Vorschläge und trenne sie von Aussagen aus dem Gespräch."
-  },
-  {
-    "url": "/docs/guides/verbinden/sally-meetings-transkribieren",
-    "pageTitle": "Wie mache ich mit Sally aus einer Videokonferenz ein Protokoll?",
-    "heading": "Textentwurf aus besprochenen Inhalten",
-    "anchor": "#textentwurf-aus-besprochenen-inhalten",
-    "category": "Guides",
-    "text": "Entwirf aus den besprochenen Ergebnissen einen kurzen Bericht für unsere Mitglieder. Verwende keine persönlichen Wortbeiträge oder internen Konflikte. Markiere Aussagen, deren Freigabe oder sachliche Prüfung noch fehlt. Gib nur einen Entwurf aus. Kontrolliere vor der Weitergabe besonders Beschlüsse, Zuständigkeiten und Fristen anhand des Transkripts. Ein gut formulierter Text ist noch kein freigegebenes Protokoll. Wörtliche Zitate solltest du zusätzlich mit der Aufnahme abgleichen."
-  },
-  {
-    "url": "/docs/guides/verbinden/sally-meetings-transkribieren",
-    "pageTitle": "Wie mache ich mit Sally aus einer Videokonferenz ein Protokoll?",
-    "heading": "Was du brauchst",
-    "anchor": "#was-du-brauchst",
-    "category": "Guides",
-    "text": "Ein Grünerator-Konto und ein Sally-Konto. Zugriff auf die gewünschte Aufzeichnung in Sally. Eine Freigabe für Sally MCP in eurem Sally-Unternehmenskonto; bei Bedarf hilft eure Administration. Eine mit den Beteiligten abgestimmte Aufzeichnung und Weiterverarbeitung. Klärt vorab, welche Gesprächsinhalte in Sally und im Grünerator verarbeitet werden dürfen."
+    "text": "Nenne das Format und sag, wie mit Lücken umzugehen ist: Verwende den zweiten Treffer. Erstelle ein Ergebnisprotokoll mit Beschlüssen, offenen Fragen und nächsten Schritten. Trenne Beschlüsse von bloßen Vorschlägen und erfinde keine Fristen. Genauso bekommst du eine Aufgabenliste mit Person und Frist oder ein Briefing für den Folgetermin. Prüfe Beschlüsse, Zuständigkeiten und Fristen vor der Weitergabe am Transkript."
   },
   {
     "url": "/docs/guides/verbinden/sally-meetings-transkribieren",
@@ -2899,7 +2563,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Konnektoren einrichten erklärt Verbindung, Werkzeugfreigaben und Verwaltung im Grünerator. Sally: Allgemeines MCP-Setup beschreibt die Einrichtung auf Sally-Seite. Grünerator mit ChatGPT & Co. verbinden beschreibt den umgekehrten Weg: Grünerator-Funktionen in einem anderen KI-Chat verwenden. Oberflächen und Sally-Verbindung am 26. Oktober 2026 geprüft. Die Screenshots zeigen Einrichtung, Konnektorstatus und gekennzeichnete fiktive Chat-Beispiele; persönliche Kontodaten, echte Meetinginhalte und vorhandene Schlüssel sind nicht abgebildet."
+    "text": "Konnektoren einrichten: Verbindung, Werkzeugfreigaben und Verwaltung im Grünerator. Sally: Allgemeines MCP-Setup: Einrichtung auf Sally-Seite."
   },
   {
     "url": "/docs/guides/verbinden/sally-meetings-transkribieren",
@@ -2907,7 +2571,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Sally ist verbunden, wird im Chat aber nicht genutzt: Prüfe Aktiv und wähle Sally ausdrücklich über die @-Vorschläge aus. Die Anmeldung öffnet sich nicht: Erlaube Pop-ups für den Grünerator und starte Verbinden erneut. Der Token wird abgelehnt: Prüfe Vollständigkeit und Ablaufdatum. Verwende den Token aus Integrationen → MCP ohne Bearer im Grünerator-Feld. „Token erstellen“ fehlt oder Sally MCP ist deaktiviert: Lass die Freigabe im Sally-Unternehmenskonto durch eure Administration prüfen. Das Gespräch wird nicht gefunden: Prüfe Titel, Zeitraum, Unternehmenskonto und deinen Zugriff direkt in Sally. Suche zunächst nach wenigen markanten Stichwörtern. Die Zusammenfassung lässt einen wichtigen Punkt aus: Bitte ausdrücklich um Prüfung des Transkripts und um eine Belegstelle."
+    "text": "Sally wird im Chat nicht genutzt? Prüfe Aktiv und wähle Sally über @ aus. Das Gespräch wird nicht gefunden? Prüfe Titel, Zeitraum und deinen Zugriff direkt in Sally. „Token erstellen“ fehlt? Lass Sally MCP von eurer Administration freischalten."
   },
   {
     "url": "/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen",
@@ -3179,23 +2843,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie erstelle ich ein Projekt und lade andere ein?",
     "anchor": "",
     "category": "Guides",
-    "text": "Am Ende hast du ein Projekt, in dem du Dateien und Notebooks ablegst, mit Chats darauf zugreifst und bei Bedarf andere Menschen einlädst. Es gibt nur eine Art von Projekt: Du legst es immer auf demselben Weg an, nutzt es allein oder mit anderen und kannst jederzeit Mitglieder einladen."
+    "text": "Am Ende hast du ein Projekt, in dem du Dateien und Notebooks ablegst, mit Chats darauf zugreifst und bei Bedarf andere Menschen einlädst. Du kannst es allein nutzen und jederzeit Mitglieder einladen."
   },
   {
     "url": "/docs/guides/wissen-projekte/projekt-erstellen",
     "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
-    "heading": "Austausch: Beiträge, Kommentare und Erwähnungen",
-    "anchor": "#austausch-beiträge-kommentare-und-erwähnungen",
+    "heading": "Austausch: Beiträge und Kommentare",
+    "anchor": "#austausch-beiträge-und-kommentare",
     "category": "Guides",
-    "text": "Sobald außer dir noch andere im Projekt sind oder es bereits etwas zu besprechen gibt, erscheint unter den Chats der Abschnitt Austausch. Dort schreibst du über + Beiträge, teilst Inhalte mit einer Notiz und kommentierst. Suchen kannst du im Austausch über „…“ → „Im Austausch suchen“. Klicke auf + neben Austausch. Der Beitragseditor öffnet sich. Schreibe deinen Text, hänge bei Bedarf über „Dateien“ Anhänge an und klicke auf „Posten“. Ein Beitrag darf bis zu 5.000 Zeichen und zehn Dateien mit jeweils höchstens 25 MiB enthalten; auch ein Beitrag nur mit Dateien ist möglich. Über „Aus meinen Inhalten“ hängst du einen vorhandenen Inhalt an deinen Entwurf. Mit „Posten“ veröffentlichst du ihn im Austausch. Bei einem Eintrag im Wissen holt „Im Austausch besprechen“ ihn in den Austausch, damit ihr darüber schreiben könnt. Über die Sprechblase unter einem Beitrag öffnest du die Kommentare. Schreibe ins Feld „Kommentieren …“ und klicke auf „Senden“. Auf vorhandene Kommentare kannst du antworten; Antworten werden als Thread zusammengefasst. Kommentare dürfen bis zu 2.000 Zeichen enthalten. Über das Stecknadel-Symbol können Admins bis zu drei Einträge anheften."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/projekt-erstellen",
-    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
-    "heading": "Austausch: Beiträge, Kommentare und Erwähnungen",
-    "anchor": "#austausch-beiträge-kommentare-und-erwähnungen",
-    "category": "Guides",
-    "text": "Eine weitere Anheftung löst die älteste. Angeheftete Einträge stehen im Austausch oben. Die anderen Mitglieder bekommen eine Benachrichtigung, wenn jemand einen Beitrag schreibt oder einen Inhalt teilt. Tippe @ und wähle eine Person aus der Liste, um sie gezielt anzusprechen. Sie bekommt eine eigene Benachrichtigung. Mit @alle benachrichtigst du alle Mitglieder des Projekts. Antwortest du auf einen Kommentar, ist die Person, der du antwortest, schon erwähnt. Wie viele Benachrichtigungen du bekommst und welche auch per E-Mail kommen, stellst du in den Einstellungen unter Benachrichtigungen ein. „Benachrichtigungen stummschalten“ im Menü „Projektoptionen“ stoppt die E-Mails dieses Projekts; in der Glocke erscheinen sie weiterhin."
+    "text": "Sobald noch jemand im Projekt ist, erscheint unter den Chats der Abschnitt Austausch. Klicke auf + neben Austausch. Schreibe deinen Text, hänge bei Bedarf Dateien oder „Aus meinen Inhalten“ etwas an und klicke auf „Posten“. Unter jedem Beitrag öffnest du über die Sprechblase die Kommentare. Mit @Name sprichst du eine Person gezielt an, mit @alle das ganze Projekt. Wie viele Benachrichtigungen du bekommst, stellst du in den Einstellungen unter Benachrichtigungen ein."
   },
   {
     "url": "/docs/guides/wissen-projekte/projekt-erstellen",
@@ -3203,7 +2859,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Dateien und Notebooks hinzufügen",
     "anchor": "#dateien-und-notebooks-hinzufügen",
     "category": "Guides",
-    "text": "Rechts stehen die Abschnitte Notebooks und Dateien. Unter Dateien findest du alles außer Notebooks, zum Beispiel hochgeladene Dateien, Texte und Docs. Geteilte Rezepte haben ihren eigenen Abschnitt Rezepte. Wie der Chat darauf zugreift, zeigt der Artikel Im Projekt chatten. Klicke oben rechts auf „Hinzufügen“ oder im Abschnitt Notebooks auf „+“. Wähle „Vorhandenes hinzufügen …“, um etwas aus deinen eigenen Inhalten zu übernehmen, zum Beispiel ein Notebook. Mit „Neues Doc“, „Neues Sheet“, „Neue Präsentation“ oder „Neues Board“ legst du direkt im Projekt etwas Neues an. „Datei hochladen“, „Text“ und „Link“ (nur für Admins) bringen weiteres Material ein. Wähle im Auswahlfenster das Notebook aus, das du freigeben möchtest. Mitglieder des Projekts können das Notebook danach öffnen und lesen; durch das Hinzufügen erhalten sie keine Schreibrechte. Unter der Überschrift Dateien steht, wie viel davon Chats tatsächlich durchsuchen können, zum Beispiel „3 von 4 durchsuchbar“. Bei Dateien, die noch eingelesen werden oder sich nicht auslesen ließen, ist die Zahl niedriger. Nach sechs Einträgen zeigt „Alle anzeigen“ den Rest, und die Lupe neben der Überschrift öffnet die Suche."
+    "text": "Auf der Projektseite stehen rechts Anweisungen, Rezepte, Notebooks und Dateien. Klicke oben rechts auf „Hinzufügen“. Wähle „Vorhandenes hinzufügen …“, um etwa ein Notebook zu übernehmen, oder lege über „Neues Doc“, „Neues Sheet“ und Co. direkt etwas an. „Datei hochladen“ bringt eigene Dateien ein. Mitglieder können geteilte Notebooks lesen, aber nicht ändern. Über das Menü an jeder Zeile legst du fest, ob Mitglieder einen Inhalt „Bearbeiten“ oder „Nur lesen“ dürfen, oder nimmst ihn mit „Aus dem Projekt entfernen“ wieder heraus. Das Original bleibt dabei erhalten."
   },
   {
     "url": "/docs/guides/wissen-projekte/projekt-erstellen",
@@ -3211,7 +2867,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Im Projekt chatten",
     "anchor": "#im-projekt-chatten",
     "category": "Guides",
-    "text": "Starte ein Gespräch auf der Projektseite. Der Chat greift auf Anweisungen und durchsuchbares Projektwissen zu. Wie du Sichtbarkeit und Quellen einstellst, zeigt Im Projekt chatten."
+    "text": "Starte ein Gespräch auf der Projektseite. Der Chat nutzt die Anweisungen und das Wissen des Projekts. Mehr dazu in Im Projekt chatten."
   },
   {
     "url": "/docs/guides/wissen-projekte/projekt-erstellen",
@@ -3224,18 +2880,10 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/wissen-projekte/projekt-erstellen",
     "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
-    "heading": "Inhalte wieder entfernen",
-    "anchor": "#inhalte-wieder-entfernen",
-    "category": "Guides",
-    "text": "Jede Zeile im Wissen hat ein Menü „Weitere Aktionen für …“. Dort nimmst du den Inhalt mit „Aus dem Projekt entfernen“ wieder heraus, wenn du dazu berechtigt bist. Das löscht das ursprüngliche Notebook nicht, nur seine Freigabe im Projekt wird entfernt. Dasselbe Menü legt auch fest, ob Mitglieder den Inhalt „Bearbeiten“ oder „Nur lesen“ dürfen."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/projekt-erstellen",
-    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
     "heading": "Menschen einladen",
     "anchor": "#menschen-einladen",
     "category": "Guides",
-    "text": "Du kannst jederzeit einladen, auch wenn du das Projekt zunächst allein genutzt hast. Öffne oben rechts auf der Projektseite das Drei-Punkte-Menü „Projektoptionen“ und wähle „Per E-Mail einladen“. Den Eintrag sehen nur Admins. Gib im Dialog „Einladen“ E-Mail-Adressen ein (Platzhalter: name@beispiel.de) und bestätige jede mit Enter oder einem Komma. Eingeladene erhalten eine E-Mail mit einem Beitrittslink zu diesem Projekt. Klicke auf „Einladen“, um die E-Mails zu verschicken. Wenn du die Einladung selbst verschicken möchtest, öffne Projektoptionen → Einladungslink kopieren. Im selben Menü kannst du auch Mitglieder verwalten. In einem archivierten Projekt kannst du nicht einladen."
+    "text": "Öffne oben rechts das Drei-Punkte-Menü „Projektoptionen“ und wähle „Per E-Mail einladen“. Gib E-Mail-Adressen ein und bestätige jede mit Enter. Klicke auf „Einladen“. Die Eingeladenen bekommen eine E-Mail mit Beitrittslink. Im selben Menü findest du Einladungslink kopieren und Mitglieder verwalten."
   },
   {
     "url": "/docs/guides/wissen-projekte/projekt-erstellen",
@@ -3243,7 +2891,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Projekt anlegen",
     "anchor": "#projekt-anlegen",
     "category": "Guides",
-    "text": "Öffne im Browser Mehr → Projekte in der Seitenleiste oder gehe direkt zu gruenerator.eu/projekte. Klicke neben Deine Projekte auf das Plus (Neues Projekt). Du kannst auch im Feld oben einen Namen eingeben und „… als Projekt erstellen“ wählen. Es öffnet sich der Dialog „Neues Projekt“. Gib unter Name den Namen des Projekts ein. Er darf höchstens 100 Zeichen lang sein. Optional beschreibst du unter „Worum geht es in diesem Projekt?“ das Thema in ein bis zwei Sätzen. Optional hängst du über „Dateien auswählen“ gleich Dateien an. Optional gibst du E-Mail-Adressen ein, um Menschen einzuladen. Bestätige jede Adresse mit Enter oder einem Komma. Klicke auf „Projekt erstellen“. Hast du Adressen eingetragen, heißt der Knopf „Erstellen & einladen“. Das neue Projekt öffnet sich automatisch. Du bist Admin und kannst Mitglieder und Inhalte verwalten."
+    "text": "Öffne in der Seitenleiste Mehr → Projekte oder gehe zu gruenerator.eu/projekte. Klicke neben Deine Projekte auf das Plus (Neues Projekt). Gib einen Name ein. Beschreibung, Dateien und E-Mail-Adressen zum Einladen sind optional. Klicke auf „Projekt erstellen“ bzw. „Erstellen & einladen“. Das Projekt öffnet sich, und du bist Admin."
   },
   {
     "url": "/docs/guides/wissen-projekte/projekt-erstellen",
@@ -3251,15 +2899,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Projekt archivieren oder verlassen",
     "anchor": "#projekt-archivieren-oder-verlassen",
     "category": "Guides",
-    "text": "Im Menü „Projektoptionen“ findest du „Archivieren“ (und später „Wiederherstellen“) sowie „Projekt verlassen“. Archivierte Projekte stehen auf der Seite Projekte unter Archiviert. Du kannst ihre Inhalte lesen. Wiederkehrende Aufgaben des Projekts pausieren bis zur Wiederherstellung. Projekt-Admins können ein Projekt auch unter Öffentliche Projekte auffindbar machen, damit Interessierte eine Beitrittsanfrage stellen können."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/projekt-erstellen",
-    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
-    "heading": "Was in einem Projekt liegt",
-    "anchor": "#was-in-einem-projekt-liegt",
-    "category": "Guides",
-    "text": "Auf der Projektseite stehen Chats, Anweisungen, Notebooks, Dateien und Rezepte. Austausch zeigt Beiträge und Kommentare. Unter Geplant findest du wiederkehrende Aufgaben des Projekts. Einen neuen Auftrag mit Zeitplan legst du unter Grüneratoren → Neu → Wiederkehrende Aufgabe an."
+    "text": "Im Menü „Projektoptionen“ findest du „Archivieren“ und „Projekt verlassen“. Ein archiviertes Projekt bleibt lesbar, und seine wiederkehrenden Aufgaben pausieren."
   },
   {
     "url": "/docs/guides/wissen-projekte/projekt-erstellen",
@@ -3267,7 +2907,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Wie erstelle ich ein eigenes Notebook? — Quellen sammeln und ein Notebook aufbauen"
+    "text": "Wie erstelle ich ein eigenes Notebook?: Quellen sammeln und ein Notebook aufbauen"
   },
   {
     "url": "/docs/guides/wissen-projekte/projekt-erstellen",
@@ -3275,7 +2915,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Kein „Einladen“-Knopf? Dann bist du kein Admin des Projekts, das Projekt ist archiviert, oder es ist das System-Projekt „Grünerator“. Kein Abschnitt „Austausch“? Er erscheint erst, wenn außer dir jemand im Projekt ist oder es Beiträge gibt. Lade zuerst jemanden ein. Notebooks fehlen im Auswahlfenster? Es zeigt nur Inhalte, die dir gehören. Erstelle dafür zuerst ein Notebook. „Hinzufügen“ fehlt? Im System-Projekt „Grünerator“ dürfen nur Instanz-Admins Inhalte teilen und Beiträge schreiben. In allen anderen Projekten dürfen Mitglieder Inhalte hinzufügen. Entfernen können sie ihre eigenen Freigaben. Projekt-Admins können auch Freigaben anderer entfernen."
+    "text": "Kein „Einladen“? Du bist kein Admin, oder das Projekt ist archiviert. Kein „Austausch“? Er erscheint erst, wenn außer dir jemand im Projekt ist. Notebook fehlt in der Auswahl? Es zeigt nur Notebooks, die dir gehören."
   },
   {
     "url": "/docs/guides/wissen-projekte/projekt-erstellen",
@@ -3283,15 +2923,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wolke & Drive verbinden (experimentell)",
     "anchor": "#wolke--drive-verbinden-experimentell",
     "category": "Guides",
-    "text": "Als Admin eines Projekts kannst du Dateien aus einer Ablage mit dem Projekt verbinden. Sie erscheinen im Wissen und bleiben aktuell. Das geht in der Karte Wolke & Drive unter dem Wissen über „+ Quelle“: Wolke-Ordner: Füge den Freigabelink eines Nextcloud-Ordners ein. Den Link bekommst du in der Wolke über „Teilen“ und „Link kopieren“. Neue Dateien im Ordner kommen von selbst dazu, gelöschte verschwinden aus dem Projekt. Pro Ordner werden höchstens 200 Dateien übernommen; bei einem großen Ordner kommen sie über mehrere Abgleiche herein. In der App heißt der Knopf „+ Ordner“. Dateien aus Google Drive: Wähle im Google-Dateiwähler eine oder mehrere Dateien aus. Dafür muss Google Drive in den Einstellungen unter Konnektoren verbunden sein. Der Grünerator darf in Google Drive nur ausgewählte Dateien lesen, keine ganzen Ordner. Neue Dateien musst du deshalb selbst nachwählen. Geänderte Dateien liest er neu ein. Gelöschte Dateien und solche, die du ihm entziehst, verschwinden aus dem Projekt. Dieser Weg geht nur im Browser, nicht in der App. Der Grünerator gleicht jede Quelle einmal pro Stunde ab. Gelesen wird mit dem Zugang der Person, die die Quelle verbunden hat."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/projekt-erstellen",
-    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
-    "heading": "Wolke & Drive verbinden (experimentell)",
-    "anchor": "#wolke--drive-verbinden-experimentell",
-    "category": "Guides",
-    "text": "Verlässt sie das Projekt, pausiert der Abgleich, und die schon eingelesenen Dateien bleiben. Über das Menü an der Zeile kannst du „Jetzt abgleichen“ oder die Quelle „Trennen“. In der Wolke oder in Google Drive ändert keiner der beiden Schritte etwas."
+    "text": "Als Admin verbindest du in der Karte Wolke & Drive über „+ Quelle“ einen Nextcloud-Ordner per Freigabelink oder einzelne Dateien aus Google Drive. Der Grünerator gleicht sie stündlich ab, neue und geänderte Dateien kommen von selbst ins Projekt."
   },
   {
     "url": "/docs/sonstiges/archiv/newsletter/2025-03-gruugo",

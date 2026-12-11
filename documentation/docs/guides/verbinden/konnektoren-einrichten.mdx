@@ -10,127 +10,45 @@ import { Fact } from '@site/src/components/Reference';
 
 # Wie richte ich Konnektoren für den Chat ein?
 
-Mit **Konnektoren** kann der Grünerator-Chat Werkzeuge externer Dienste verwenden – etwa eine Seite in Notion anlegen oder Daten aus einem verbundenen Dienst abrufen.
-
-Einen vollständigen Ablauf mit Videokonferenzen, Transkripten und Beispielaufträgen zeigt **[Von der Videokonferenz zum Protokoll: Sally mit dem Grünerator nutzen](./sally-meetings-transkribieren.md)**.
-
-Für Anmeldebögen und Umfragen lies **[Vom Chat zum Formular: Tally und Typeform mit dem Grünerator nutzen](./formulare-mit-tally-und-typeform.md)**.
+Mit **Konnektoren** nutzt der Grünerator-Chat Werkzeuge externer Dienste, etwa um eine Seite in Notion anzulegen oder Daten aus einem Dienst abzurufen. Ausführliche Beispiele zeigen die Guides zu **[Sally](./sally-meetings-transkribieren.md)** und **[Tally und Typeform](./formulare-mit-tally-und-typeform.md)**.
 
 :::warning[Experimentelles Feature]
 Konnektoren sind derzeit **experimentell**. Verfügbarkeit, Anmeldung und Funktionsumfang können sich ändern.
 :::
 
-## Konnektoren öffnen
+## Dienst verbinden
 
-1. Klicke unten in der Seitenleiste auf deinen Account.
-2. Öffne **Einstellungen**.
-3. Wähle den Tab **Konnektoren**.
+1. Öffne **Einstellungen → Konnektoren**.
+2. Suche unter **Dienste verbinden** nach dem Dienst. Das Verzeichnis enthält aktuell <Fact name="connectorCount" /> Einträge.
+3. Klicke auf **Verbinden**. Je nach Dienst meldest du dich beim Anbieter an, fügst einen Zugangsschlüssel ein oder bist sofort verbunden.
+4. Klicke unter **Verbunden** auf **Testen**.
 
-Unter **Verbunden** stehen die Dienste, die du verbunden hast. Darunter findest du unter **Dienste verbinden** das Verzeichnis aller weiteren Konnektoren — auch die vom Grünerator bereitgestellten.
+Öffnet sich das Anmeldefenster nicht, erlaube Pop-ups für `gruenerator.eu`.
 
-## Bereitgestellte Dienste verwenden
+## Dienst im Chat verwenden
 
-Diese Dienste benötigen keine eigene Anmeldung. Sie stehen wie jeder andere Dienst als Karte unter **Dienste verbinden**. Ein Klick auf **Verbinden** genügt, danach erscheint der Dienst unter **Verbunden**.
-
-Welche Einträge tatsächlich angezeigt werden, hängt von der aktuellen Bereitstellung ab. Der Schalter **Aktiv** entscheidet, ob der Chat einen Dienst verwenden darf. Mit **Testen** kannst du prüfen, ob dessen Werkzeuge erreichbar sind, und mit **Entfernen** trennst du den Dienst wieder — dann steht er wieder im Verzeichnis.
-
-Erwähne den gewünschten Dienst in deiner ersten Anfrage möglichst ausdrücklich mit `@`, zum Beispiel:
-
-> Wie wird das Wetter am Samstag in Münster? Nutze **@wetter**.
-
-Ohne `@` verwendet der Chat einen bereitgestellten Dienst nur, wenn du ihn angeheftet oder im selben Gespräch schon verwendet hast. Allein am Namen erkennt er ihn nicht — „Wetter" oder „Gesetze" kommen in vielen Anfragen vor, die gar keinen Dienst meinen.
-
-## Einen weiteren Dienst verbinden
-
-### 1. Dienst finden
-
-Suche unter **Dienste verbinden** nach dem Namen. Du kannst die Liste zusätzlich über die Kategorien filtern. Das kuratierte Verzeichnis enthält aktuell <Fact name="connectorCount" /> Einträge.
-
-### 2. Verbindung starten
-
-Öffne den gewünschten Eintrag und klicke auf **Verbinden**. Der weitere Ablauf hängt vom Dienst ab:
-
-- Bei **OAuth** öffnet sich ein Anmeldefenster des Anbieters. Melde dich dort an und bestätige den angezeigten Zugriff.
-- Bei einem **Token** öffnet der Grünerator einen Dialog für den Zugangsschlüssel. Erstelle den Schlüssel beim jeweiligen Anbieter und füge ihn dort ein.
-- Dienste **ohne Anmeldung** werden direkt verbunden.
-
-Wenn der Browser das Anmeldefenster nicht öffnet, erlaube Pop-ups für `gruenerator.eu` und versuche es erneut. Bleibt der Status nach einer erfolgreichen Anmeldung unverändert, klicke oben auf **Aktualisieren**.
-
-Manche OAuth-Anbieter verlangen eine eigene App-Registrierung. In diesem Fall zeigt der Grünerator zusätzliche Felder für **Client-ID** und **Client Secret** sowie die benötigte Weiterleitungsadresse an.
-
-:::tip[Typeform-Rechenzentrum wählen]
-Für die meisten Typeform-Konten wählst du **Typeform**. EU-gehostete Konten brauchen einen der beiden **Typeform (EU …)**-Einträge; die beiden EU-Endpunkte sind nicht austauschbar. Wenn du dein Rechenzentrum nicht kennst, frage den Typeform-Support bzw. deinen Customer Success Manager.
-:::
-
-### 3. Verbindung prüfen
-
-Nach dem Verbinden erscheint der Dienst im Bereich **Verbunden**. Klicke auf **Testen**. Der Grünerator fragt den Server ab und zeigt an, ob dessen Werkzeuge verfügbar sind.
-
-### 4. Dienst im Chat auswählen
-
-Erwähne den Dienst in der ersten Anfrage per `@`, zum Beispiel:
+Erwähne den Dienst in deiner Anfrage mit `@`:
 
 > Erstelle mit **@tally** ein Anmeldeformular für unser Sommerfest.
 
-Die Mention erscheint als Chip in deiner Nachricht. Bei einer direkt anschließenden Folgefrage kann der Chat den zuletzt gewählten Konnektor weiterverwenden. Erwähne ihn erneut, wenn du den Dienst wechselst oder die Auswahl eindeutig machen möchtest.
+Ohne `@` nutzt der Chat einen Dienst nur, wenn du ihn angeheftet oder im selben Gespräch schon verwendet hast.
 
-Vor einem schreibenden oder anderweitig sensiblen Werkzeug kann der Chat deine Bestätigung verlangen. Prüfe die vorgeschlagene Aktion, bevor du sie erlaubst. Dauerhaft erteilte Freigaben kannst du in den Konnektor-Einstellungen unter **Immer erlaubte Werkzeuge** wieder entfernen; dieser Abschnitt erscheint erst, wenn eine solche Freigabe vorhanden ist.
+Bevor ein Werkzeug läuft, fragt der Chat nach. Du siehst Werkzeug und Übergabewerte und wählst **Einmal erlauben**, **Immer erlauben** oder **Ablehnen**.
 
-## Einen eigenen MCP-Server hinzufügen
+## Eigenen MCP-Server hinzufügen
 
-Für einen Server außerhalb des Verzeichnisses öffnest du **Eigenen MCP-Server hinzufügen** und trägst **Name** sowie **Server-URL** ein. Der aktuelle manuelle Dialog bindet den Server ohne zusätzlichen Anmeldeablauf ein. Verwende ihn deshalb nur für einen Server, der keine Anmeldung benötigt und dessen Herkunft du kennst.
+Für einen Server außerhalb des Verzeichnisses klickst du auf **Eigenen MCP-Server hinzufügen** und trägst **Name** und **Server-URL** ein. Unter **Werkzeuge** stellst du für jedes Werkzeug **Aus**, **Nachfragen** oder **Immer erlauben** ein.
 
-Benötigt ein Server OAuth oder einen Token, nutze nach Möglichkeit seinen Eintrag im Verzeichnis. Dort kann der Grünerator den passenden Anmeldeablauf anzeigen.
+Bietet der Server später neue oder geänderte Werkzeuge an, fragt der Chat dich erneut, bevor er sie nutzt.
 
 ## Verbindung verwalten
 
-Im Bereich **Verbunden** kannst du einen Dienst:
-
-- mit dem Schalter **Aktiv** pausieren oder wieder aktivieren,
-- mit **Testen** prüfen,
-- oder mit **Entfernen** vom Grünerator trennen.
-
-Fehlt einem OAuth-Dienst die Berechtigung, steht er stattdessen im eigenen Bereich **Autorisierung erforderlich**. Klicke dort auf **Autorisieren**, um die Anmeldung abzuschließen oder erneut durchzuführen.
-
-### Rückfrage vor jedem Aufruf
-
-Bevor der Chat ein Werkzeug eines verbundenen Dienstes ausführt, fragt er nach. Du siehst, welches Werkzeug mit welchen Übergabewerten laufen soll, und wählst:
-
-- **Einmal erlauben:** Das Werkzeug läuft dieses eine Mal.
-- **Immer erlauben:** Das Werkzeug läuft künftig ohne Rückfrage.
-- **Ablehnen:** Das Werkzeug läuft nicht. Du kannst dazuschreiben, was stattdessen passieren soll; der Chat berücksichtigt das bei seinem nächsten Schritt.
-
-Antwortest du nicht innerhalb von 24 Stunden, läuft die Rückfrage ab. Stelle die Anfrage dann neu.
-
-### Werkzeuge einzeln einstellen
-
-Unter einem eigenen MCP-Server öffnest du **Werkzeuge** und legst für jedes Werkzeug eine Stufe fest:
-
-- **Aus:** Der Chat bekommt das Werkzeug gar nicht erst angeboten.
-- **Nachfragen:** Der Chat fragt vor jedem Aufruf (Voreinstellung).
-- **Immer erlauben:** Das Werkzeug läuft ohne Rückfrage.
-
-### Neue oder geänderte Werkzeuge freigeben
-
-Bei einem **eigenen MCP-Server** merkt sich der Grünerator, welche Werkzeuge er beim Verbinden angeboten hat. Bietet der Server später etwas anderes an, siehst du das in seiner Zeile unter **Verbunden**:
-
-- **Neue Werkzeuge** bleiben ungenutzt, bis du sie freigibst. Die bisherigen Werkzeuge funktionieren weiter.
-- **Geänderte Werkzeug-Beschreibungen** sperren den ganzen Server, bis du sie freigibst. Eine Werkzeug-Beschreibung ist eine Anweisung an die KI. Ändert ein Server sie unbemerkt, könnte er der KI darüber neue Anweisungen unterschieben.
-
-Der Chat zeigt dir die Änderung direkt im Gespräch, sobald du den Server ansprichst: eine Karte nennt die neuen oder geänderten Werkzeuge und bietet drei Antworten an:
-
-- **Ablehnen:** Die Werkzeuge bekommen die Stufe **Aus**. Der Rest des Servers läuft weiter.
-- **Nur dieses Gespräch:** Die Werkzeuge stehen in diesem Gespräch zur Verfügung, in anderen Gesprächen fragt der Chat erneut.
-- **Immer:** Die Werkzeuge sind überall freigegeben.
-
-Die Antwort gilt ab deiner nächsten Nachricht. Dieselbe Entscheidung kannst du auch in den Einstellungen treffen: Prüfe die angezeigten Werkzeuge und klicke auf **Werkzeuge freigeben**. Willst du sie nicht nutzen, klicke auf **Diese Werkzeuge abschalten**: Sie bekommen die Stufe **Aus**, und der Rest des Servers läuft wieder. Hat sich die Beschreibung eines Werkzeugs geändert, das du auf **Immer erlauben** gestellt hattest, fragt der Chat nach der Freigabe wieder nach. Ab der nächsten Chat-Anfrage gilt der neue Stand. Dienste aus dem Verzeichnis und bereitgestellte Dienste prüft der Grünerator nicht auf diese Weise. Ihre Anbieter haben wir vorab ausgewählt.
-
-Das Entfernen löscht die im Grünerator gespeicherte Verbindung. Ob beim Anbieter zusätzlich eine erteilte Berechtigung besteht, hängt vom jeweiligen Dienst ab; diese kannst du bei Bedarf auch dort widerrufen.
+Unter **Verbunden** pausierst du einen Dienst mit dem Schalter **Aktiv**, prüfst ihn mit **Testen** oder trennst ihn mit **Entfernen**. Steht ein Dienst unter **Autorisierung erforderlich**, klicke auf **Autorisieren** und melde dich neu an.
 
 :::info[Zugriff bewusst vergeben]
-Ein Konnektor arbeitet mit den Berechtigungen, die du beim jeweiligen Anbieter bestätigst. Verbinde nur Dienste, denen du vertraust, und prüfe vor Änderungen die im Chat angezeigte Aktion.
+Ein Konnektor arbeitet mit den Berechtigungen, die du beim Anbieter bestätigst. Verbinde nur Dienste, denen du vertraust.
 :::
 
-## Was ist der Unterschied zur umgekehrten Verbindung?
+## Weiterlesen
 
-Dieser Guide verbindet **externe Dienste mit dem Grünerator-Chat**. Wenn du den Grünerator stattdessen in ChatGPT, Claude, Le Chat oder OpenWebUI verwenden möchtest, lies **[Wie verbinde ich den Grünerator mit ChatGPT & Co.?](./gruenerator-mit-ki-chat-verbinden.md)**.
+- [Wie verbinde ich den Grünerator mit ChatGPT & Co.?](./gruenerator-mit-ki-chat-verbinden.md): der umgekehrte Weg, Grünerator-Funktionen in einem anderen KI-Chat
