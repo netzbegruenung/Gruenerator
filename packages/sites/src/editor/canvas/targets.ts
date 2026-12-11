@@ -75,6 +75,24 @@ function contactImage(blockId: string): ImageTarget {
   };
 }
 
+function textImage(blockId: string): ImageTarget {
+  return {
+    path: `blocks.${blockId}.imageUrl`,
+    aspectRatio: '4/3',
+    read: (d) => {
+      const block = findBlock(d, blockId);
+      return block?.type === 'text'
+        ? { url: block.imageUrl ?? '', focus: block.imageFocus ?? null }
+        : { url: '', focus: null };
+    },
+    write: (a, _d, p) =>
+      a.setBlockField(blockId, 'text', {
+        ...(p.url !== undefined ? { imageUrl: p.url === '' ? null : p.url } : {}),
+        ...(p.focus !== undefined ? { imageFocus: p.focus } : {}),
+      }),
+  };
+}
+
 function cardImage(blockId: string, itemId: string, type: 'themes' | 'actions'): ImageTarget {
   return {
     path: `blocks.${blockId}.items.${itemId}.imageUrl`,
@@ -105,6 +123,8 @@ export function imageTarget(selection: EditorSelection, draft: SiteDraft): Image
       return bannerImage(block.id);
     case 'contact':
       return contactImage(block.id);
+    case 'text':
+      return textImage(block.id);
     case 'themes':
     case 'actions':
       return selection.itemId !== null ? cardImage(block.id, selection.itemId, block.type) : null;
