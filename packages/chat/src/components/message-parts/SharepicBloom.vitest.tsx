@@ -1,8 +1,10 @@
 import { act, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { BLOOM_STROKE_LENGTHS } from '../../lib/sharepicBloomLengths';
+import { BLOOM_STROKES } from '../../lib/sharepicBloomPaths';
+
 import { BLOOM_FLOWERS, SharepicBloom } from './SharepicBloom';
-import { BLOOM_STROKES } from './sharepicBloomPaths';
 
 const START = 1_000_000;
 // Sunflower, the longest-lived flower; the group with key '' has no transform.
@@ -51,6 +53,12 @@ describe('SharepicBloom', () => {
       expect(f.periodS).toBeGreaterThanOrEqual(8);
       expect(f.periodS).toBeLessThanOrEqual(15);
     }
+  });
+
+  it('has one positive path length per stroke, for the app renderer', () => {
+    expect(BLOOM_STROKE_LENGTHS).toHaveLength(BLOOM_STROKES.length);
+    expect(BLOOM_STROKE_LENGTHS.every((length) => length > 0)).toBe(true);
+    for (const f of BLOOM_FLOWERS) expect(f.lengths).toHaveLength(f.strokes.length);
   });
 
   it('never resets the whole picture: one flower redraws while the others stay mounted', () => {

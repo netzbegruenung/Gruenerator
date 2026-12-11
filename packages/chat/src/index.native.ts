@@ -30,6 +30,23 @@ export {
   type SharepicLiveEntry,
   type ActiveSharepic,
 } from './stores/sharepicLiveStore';
+// Alt text of one carousel slide, transcribed from its page state.
+export { slideAltText } from './lib/slideAltText';
+// The sharepic placeholder bloom as data (strokes, lengths, timing, colours);
+// web and app each draw it with their own SVG stack.
+export {
+  BLOOM_COLORS,
+  BLOOM_FLOWERS,
+  BLOOM_TINT,
+  BLOOM_VIEWBOX,
+  DRAW_BEZIER,
+  TINT_DELAY_S,
+  TINT_DURATION_S,
+  TINT_OPACITY,
+  WILT_S,
+  bloomElapsedMs,
+  type BloomFlower,
+} from './lib/sharepicBloom';
 
 // Live Deep-Research-Log (`research_log_*`). Web zeigt ihn im ArtifactPanel,
 // die App unter der Statuszeile der laufenden Antwort.
