@@ -69,6 +69,12 @@ describe('Hero mit Spruch, ungünstigster Fall (weißes Foto)', () => {
     for (const colour of highlights) expect(contrast(colour, ground)).toBeGreaterThanOrEqual(3);
   });
 
+  it('the scrim behind the full-photo hero text keeps the tagline at 4.5:1 (#6528)', () => {
+    // `vollbild` without a claim: greeting and tagline (body size) sit on the same scrim.
+    const ground = overWhite([0, 0, 0], alpha('site-hero-scrim-edge'));
+    expect(contrast(WHITE, ground)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('the band under the header keeps its small text at 4.5:1', () => {
     const ground = overWhite([0, 0, 0], alpha('site-hero-header-scrim'));
     expect(contrast(WHITE, ground)).toBeGreaterThanOrEqual(4.5);

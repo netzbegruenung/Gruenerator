@@ -31,7 +31,7 @@ interface ToolbarButtonProps {
   children: React.ReactNode;
 }
 
-export function ToolbarButton({ onClick, isActive, label, children }: ToolbarButtonProps) {
+function ToolbarButton({ onClick, isActive, label, children }: ToolbarButtonProps) {
   return (
     <button
       type="button"

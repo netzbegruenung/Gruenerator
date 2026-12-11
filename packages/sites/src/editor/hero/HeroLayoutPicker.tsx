@@ -27,7 +27,19 @@ const VIEWPORT = 1200;
  */
 function HeroThumbnail({ layout, tall }: { layout: SiteHeroLayout; tall: boolean }) {
   const locale = useAuth().user?.locale ?? 'de-DE';
-  const draft = useDraft((d) => d);
+  // Only what the top of the page shows: the site fields and the home page's hero. The draft
+  // store keeps unchanged objects, so edits to other blocks or pages leave this selection equal
+  // and the three previews do not rebuild.
+  const top = useDraft(({ pages, ...site }) => {
+    const home = pages[0]!;
+    return {
+      ...site,
+      homeId: home.id,
+      homeSlug: home.slug,
+      homeTitle: home.title,
+      hero: home.blocks.find((block) => block.type === 'hero'),
+    };
+  });
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
 
@@ -40,11 +52,11 @@ function HeroThumbnail({ layout, tall }: { layout: SiteHeroLayout; tall: boolean
   }, []);
 
   const snapshot = useMemo(() => {
-    const home = draft.pages[0]!;
-    const hero = home.blocks.find((block) => block.type === 'hero');
-    const pages = [{ ...home, blocks: hero ? [{ ...hero, layout }] : [] }];
-    return buildSitePreviewSnapshot(siteDraftToSnapshotSource({ ...draft, pages }, null), locale);
-  }, [draft, layout, locale]);
+    const { homeId, homeSlug, homeTitle, hero, ...site } = top;
+    const blocks = hero ? [{ ...hero, layout }] : [];
+    const pages = [{ id: homeId, slug: homeSlug, title: homeTitle, blocks }];
+    return buildSitePreviewSnapshot(siteDraftToSnapshotSource({ ...site, pages }, null), locale);
+  }, [top, layout, locale]);
 
   return (
     <div

@@ -1,3 +1,4 @@
+import { claimText, SITE_CLAIM_MAX } from '@gruenerator/contracts';
 import { decodeSiteDraft, getHeroClaimFragment } from '@gruenerator/contracts/site-ydoc';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -45,5 +46,25 @@ describe('ClaimEditor', () => {
       'aria-pressed',
       'true'
     );
+  });
+
+  it('joins the lines of a paste into one', async () => {
+    const ydoc = seededDoc();
+    render(<ClaimEditor fragment={getHeroClaimFragment(ydoc, HERO)} />);
+    const user = userEvent.setup();
+    const box = await screen.findByRole('textbox');
+    act(() => box.focus());
+    await user.paste('Für ein Berlin,\ndas  zusammenhält\n');
+    expect(claimText(claimOf(ydoc))).toBe('Für ein Berlin, das zusammenhält');
+  });
+
+  it('cuts a paste past the limit instead of refusing it', async () => {
+    const ydoc = seededDoc();
+    render(<ClaimEditor fragment={getHeroClaimFragment(ydoc, HERO)} />);
+    const user = userEvent.setup();
+    const box = await screen.findByRole('textbox');
+    act(() => box.focus());
+    await user.paste('x'.repeat(SITE_CLAIM_MAX + 30));
+    expect(claimText(claimOf(ydoc))).toBe('x'.repeat(SITE_CLAIM_MAX));
   });
 });
