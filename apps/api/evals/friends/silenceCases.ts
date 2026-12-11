@@ -42,6 +42,7 @@ const base: Omit<Inputs, 'recent' | 'anniversary'> = {
   tone: 'locker',
   postsFor: null,
   account: null,
+  project: null,
   feedback: [],
 };
 

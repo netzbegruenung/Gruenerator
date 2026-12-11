@@ -361,6 +361,7 @@ const MobileVoiceAgentPage = lazy(
 
 const MobileEditorPage = lazy(() => import('../pages/MobileEditorPage'));
 const MobileRenderPage = lazy(() => import('../pages/MobileRenderPage'));
+const RenderHostPage = lazy(() => import('../pages/RenderHostPage'));
 
 const ScannerPage = lazy(() => import('../features/scanner/ScannerPage'));
 const ZeichenzaehlerPage = lazy(() => import('../features/zeichenzaehler/ZeichenzaehlerPage'));
@@ -475,6 +476,7 @@ export const GrueneratorenBundle = {
   Chat: ChatPage,
   MobileEditor: MobileEditorPage,
   MobileRender: MobileRenderPage,
+  RenderHost: RenderHostPage,
   Scanner: ScannerPage,
 } as const;
 
@@ -1093,6 +1095,16 @@ standardRoutes.push({
   path: '/mobile-editor',
   component: GrueneratorenBundle.MobileEditor,
   layoutMode: 'noChrome',
+});
+
+// The server's sharepic renderer (services/canvas-render drives it headless).
+// Public: the page loads nothing of its own; the images of a job load with the
+// rights of the person it renders for, via the token the service attaches.
+standardRoutes.push({
+  path: '/render-host',
+  component: GrueneratorenBundle.RenderHost,
+  layoutMode: 'noChrome',
+  public: true,
 });
 
 // Offscreen sharepic renderer for the app's hidden WebView. Deliberately NOT

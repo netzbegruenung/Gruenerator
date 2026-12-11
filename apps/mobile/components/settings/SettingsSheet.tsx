@@ -1,5 +1,6 @@
 import { requestDailyBriefingNow } from '@gruenerator/chat';
 import { type ChatBackground } from '@gruenerator/contracts';
+import { FRIENDS } from '@gruenerator/shared/agents';
 import {
   GRUENERATOR_FRIENDS,
   getRobotAvatarUrl,
@@ -25,13 +26,18 @@ import {
 } from 'react-native';
 
 import { useChatBackground } from '../../hooks/useChatBackground';
+import { useFriends } from '../../hooks/useFriends';
 import { useHiddenMembers } from '../../hooks/useHiddenMembers';
 import { useTheme } from '../../hooks/useTheme';
 import { logout } from '../../services/auth';
 import { setChatBackground } from '../../services/chatBackground';
 import { fetchRoles } from '../../services/roles';
 import { usePreferencesStore, type ThemeMode } from '../../stores/preferencesStore';
-import { useSettingsSheetStore, type SettingsDetail } from '../../stores/settingsSheetStore';
+import {
+  SETTINGS_DETAIL_PARENT,
+  useSettingsSheetStore,
+  type SettingsDetail,
+} from '../../stores/settingsSheetStore';
 import { spacing, colors, borderRadius, BODY_FONT, HEADING_FONT_BOLD } from '../../theme';
 import { chatBackgroundColor, chatBackgroundMesh, darkMesh } from '../../theme/chatBackgrounds';
 import { route } from '../../types/routes';
@@ -41,6 +47,7 @@ import { MeshGradient } from '../common/MeshGradient';
 
 import { AppUpdateRow } from './AppUpdateRow';
 import { DeleteAccountDetail } from './DeleteAccountDetail';
+import { FriendSettingsDetail } from './FriendSettingsDetail';
 import { HiddenMembersDetail } from './HiddenMembersDetail';
 
 /**
@@ -85,7 +92,19 @@ const DETAIL_TITLES: Record<SettingsDetail, string> = {
   privacy: 'Datenschutz',
   hiddenMembers: 'Ausgeblendete Personen',
   deleteAccount: 'Konto löschen',
+  // Replaced by the friend's own title in the header.
+  friendSettings: 'Friend',
+  friendHour: getSettingsEntry('friends.social.uhrzeit').title,
+  friendProject: getSettingsEntry('friends.social.projekt').title,
+  friendLandesverband: getSettingsEntry('friends.social.landesverband').title,
 };
+
+const FRIEND_DETAILS: ReadonlySet<SettingsDetail> = new Set([
+  'friendSettings',
+  'friendHour',
+  'friendProject',
+  'friendLandesverband',
+]);
 
 const THEME_OPTIONS: readonly { value: ThemeMode; label: string; icon: IoniconsIconName }[] = [
   { value: 'system', label: 'Automatisch', icon: 'contrast-outline' },
@@ -129,6 +148,10 @@ export function SettingsSheet() {
   const detail = useSettingsSheetStore((s) => s.detail);
   const setDetail = useSettingsSheetStore((s) => s.setDetail);
   const close = useSettingsSheetStore((s) => s.close);
+  const friendId = useSettingsSheetStore((s) => s.friendId);
+  const openFriend = useSettingsSheetStore((s) => s.openFriend);
+  // Rows only for people the server lets in (FRIENDS_ADMIN_ONLY answers 404).
+  const friends = useFriends().data ?? null;
 
   const themeMode = usePreferencesStore((s) => s.themeMode);
   const setThemeMode = usePreferencesStore((s) => s.setThemeMode);
@@ -173,6 +196,12 @@ export function SettingsSheet() {
   );
 
   const detailBody = (): ReactNode => {
+    if (detail && FRIEND_DETAILS.has(detail)) {
+      return friendId ? (
+        <FriendSettingsDetail friendId={friendId} detail={detail} setDetail={setDetail} />
+      ) : null;
+    }
+
     if (detail === 'theme') {
       return (
         <ListGroup>
@@ -475,7 +504,7 @@ export function SettingsSheet() {
     >
       <View style={styles.header}>
         <Pressable
-          onPress={() => (detail ? setDetail(null) : close())}
+          onPress={() => (detail ? setDetail(SETTINGS_DETAIL_PARENT[detail] ?? null) : close())}
           hitSlop={10}
           style={styles.headerButton}
           accessibilityRole="button"
@@ -484,7 +513,11 @@ export function SettingsSheet() {
           <Ionicons name={detail ? 'chevron-back' : 'close'} size={24} color={theme.text} />
         </Pressable>
         <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1}>
-          {detail ? DETAIL_TITLES[detail] : 'Einstellungen'}
+          {detail === 'friendSettings'
+            ? (FRIENDS.find((f) => f.id === friendId)?.title ?? DETAIL_TITLES[detail])
+            : detail
+              ? DETAIL_TITLES[detail]
+              : 'Einstellungen'}
         </Text>
         <View style={styles.headerButton} />
       </View>
@@ -555,6 +588,23 @@ export function SettingsSheet() {
                   />
                 }
               />
+              {friends &&
+                FRIENDS.map((friend) => {
+                  const summary = friends.find((f) => f.id === friend.id);
+                  return (
+                    <ListRow
+                      key={friend.id}
+                      icon="megaphone-outline"
+                      title={friend.title}
+                      value={
+                        summary?.proactive === false
+                          ? 'Meldet sich nicht von selbst'
+                          : 'Meldet sich von selbst'
+                      }
+                      onPress={() => openFriend(friend.id)}
+                    />
+                  );
+                })}
               <ListRow
                 icon="accessibility-outline"
                 title="Barrierefreiheit"

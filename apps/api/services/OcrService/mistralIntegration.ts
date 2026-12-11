@@ -46,9 +46,23 @@ export interface MistralOcrOptions extends PageMarkerOptions {
   extractFooter?: boolean;
 }
 
-function ocrRequestOptions(options: MistralOcrOptions) {
+/**
+ * Für DOCX/PPTX lehnt die API `includeImageBase64: false` allein mit 400 ab
+ * („For .docx files, extracted images can only be returned in base64 … try
+ * setting `image_limit=0`"); jeder solche Upload und Chat-Anhang scheiterte.
+ * Gemessen am 10.12.2026: mit `imageLimit: 0` kommt der Text vollständig.
+ * Nur hier gesetzt: bei Bildern ohne Text fiele sonst die Bild-Markierung weg,
+ * der Text würde leer und der Upload schlüge fehl.
+ */
+const OFFICE_MIME_TYPES = new Set([
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+]);
+
+function ocrRequestOptions(options: MistralOcrOptions, mimeType: string) {
   return {
     includeImageBase64: false,
+    ...(OFFICE_MIME_TYPES.has(mimeType) ? { imageLimit: 0 } : {}),
     confidenceScoresGranularity: 'page',
     extractHeader: options.extractHeader ?? false,
     extractFooter: options.extractFooter ?? false,
@@ -140,7 +154,7 @@ export async function extractTextWithMistralOCR(
     const ocrResponse = await mistralClient.ocr.process({
       model: MISTRAL_OCR_MODEL,
       document,
-      ...ocrRequestOptions(options),
+      ...ocrRequestOptions(options, mediaType),
     });
 
     if (!ocrResponse.pages || ocrResponse.pages.length === 0) {
@@ -225,7 +239,7 @@ export async function extractBase64WithMistralOCR(
     const ocrResponse = await mistralClient.ocr.process({
       model: MISTRAL_OCR_MODEL,
       document,
-      ...ocrRequestOptions(options),
+      ...ocrRequestOptions(options, mimeType),
     });
 
     if (!ocrResponse.pages || ocrResponse.pages.length === 0) {

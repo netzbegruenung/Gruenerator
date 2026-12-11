@@ -213,6 +213,10 @@ export const documentContentSchema = z.object({
   source_type: z.string(),
   ocr_text: z.string(),
   created_at: z.union([z.string(), z.date()]),
+  /** A kept PDF original exists, so „Im PDF-Editor öffnen" can copy it (`POST /api/pdf-documents/from-document`). */
+  has_pdf_original: z.boolean(),
+  /** Any kept original, served by `GET /api/documents/:id/original` („Original herunterladen"). */
+  has_original: z.boolean(),
 });
 
 export const documentContentResponseSchema = z.object({

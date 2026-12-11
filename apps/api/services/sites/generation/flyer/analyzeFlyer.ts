@@ -3,8 +3,8 @@ import { z } from 'zod';
 import { aiObject } from '../../../ai/generate.js';
 import { toolInputJsonSchema } from '../../../ai/toolJsonSchema.js';
 import { type Locale, localizePlaceholders } from '../../../localization/index.js';
-
 import { stripFenceMarkers } from '../prompt.js';
+
 import { FLYER_TEXT_MAX_CHARS } from './flyerTextLimit.js';
 
 import type { StructuredValidation } from '../../../ai/structuredParsing.js';
