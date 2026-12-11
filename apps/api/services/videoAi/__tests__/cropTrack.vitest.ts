@@ -107,6 +107,20 @@ describe('deriveCrop', () => {
     expect(crop?.mode).toBe('fit');
   });
 
+  it('fits a wide shot where a single small face shows only now and then (#6341)', () => {
+    // 10 samples, a face in 2 of them: below MIN_CROP_SHARE.
+    const t = track(10, (s) =>
+      s === 3 || s === 7 ? [face(0.8, { speaking: true, w: 0.04 })] : []
+    );
+    expect(deriveCrop({ ...base, track: t, piece })?.mode).toBe('fit');
+  });
+
+  it('still crops when the speaker is found in a third of the samples', () => {
+    const t = track(9, (s) => (s % 3 === 0 ? [face(0.2, { speaking: true, w: 0.05 })] : []));
+    const crop = deriveCrop({ ...base, track: t, piece: { ...piece, sourceEnd: 9 } });
+    expect(crop?.mode).toBe('crop');
+  });
+
   it('sets scale and y for zoom nah', () => {
     const crop = deriveCrop({
       ...base,
