@@ -220,6 +220,32 @@ describe('half-filled blocks on the public page', () => {
     expect(section(page(block), 'faq')).toBe('');
   });
 
+  it('shows the placeholder, not an empty list, in the preview when every card is empty', () => {
+    const blocks: SiteBlock[] = [
+      {
+        id: 'f',
+        type: 'faq',
+        title: 'Fragen',
+        items: [{ id: 'q1', title: ' ', content: EMPTY_DOC }],
+      },
+      { id: 'h', type: 'highlights', title: 'Punkte', items: [{ id: 'h1', title: '', text: '' }] },
+      { id: 'm', type: 'milestones', title: 'Erfolge', items: [{ id: 'm1', title: '', text: '' }] },
+    ];
+    const out = html(
+      withBlocks(textBlocksSnapshot(), [{ id: 'hero', type: 'hero' }, ...blocks]),
+      'preview'
+    );
+    for (const [type, empty] of [
+      ['faq', 'Noch keine Fragen'],
+      ['highlights', 'Noch keine Kernpunkte'],
+      ['milestones', 'Noch keine Erfolge'],
+    ] as const) {
+      const part = section(out, type);
+      expect(part).toContain(empty);
+      expect(part).not.toMatch(/<[uo]l/);
+    }
+  });
+
   it('hides a callout that has nothing left but a button without a usable link', () => {
     const block = {
       id: 'b',

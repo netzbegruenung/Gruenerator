@@ -41,7 +41,7 @@ export function HighlightsSection({
             {editableText(ctx, titleField, copy.highlightsDefault, title)}
           </SectionHeading>
         </div>
-        {block.items.length === 0 ? (
+        {items.length === 0 ? (
           <Placeholder field={listField} text={copy.emptyHighlights} mode={ctx.mode} />
         ) : (
           <ul
