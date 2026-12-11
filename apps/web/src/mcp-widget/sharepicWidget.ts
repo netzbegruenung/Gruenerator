@@ -42,7 +42,8 @@ const IMAGE_MAX_WIDTH = 1080;
 function loadFonts(): Promise<void> {
   const apiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api';
   const brand = brandFontFaceCss((file) => brandFontUrl(apiBase, file));
-  return loadFontFaces(`${brand}\n${typographyCss}`);
+  // The entry is imported from the web origin, so its own URL names it.
+  return loadFontFaces(`${brand}\n${typographyCss}`, new URL(import.meta.url).origin);
 }
 
 async function toJpeg(dataUrl: string, maxWidth = IMAGE_MAX_WIDTH): Promise<string> {
