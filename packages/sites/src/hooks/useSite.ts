@@ -26,7 +26,7 @@ export type SiteData = Site;
  */
 export type AiGeneratedContent = WebsiteContent;
 
-function toApiError(res: { status: number; body: unknown }): SitesApiError {
+export function toApiError(res: { status: number; body: unknown }): SitesApiError {
   const message =
     (res.body as { error?: string } | null | undefined)?.error ?? `HTTP ${res.status}`;
   return new SitesApiError(res.status, message);
