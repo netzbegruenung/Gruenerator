@@ -84,27 +84,31 @@ for (const [anchor, file] of collect(sourceFiles, /\bdataTour="([^"]+)"/g)) {
 const dynamicPrefixes = collect(sourceFiles, /data-tour=\{`([^`$]+)\$\{[^`]*\}`\}/g);
 
 // Anchors rendered by the canvas editor, which since #5212 comes from npm as
-// @ggraphic/editor and so is not in the trees above. Listed here because this
-// guard runs before `pnpm install`. When the package is installed (locally, and
-// wherever this runs after an install), the list is checked against its dist
-// files, so a renamed anchor shows up on the next version bump.
-const PACKAGE = '@ggraphic/editor';
-const PACKAGE_ANCHORS = ['canvas-stage', 'canvas-tabs', 'canvas-topbar'];
-const PACKAGE_PREFIXES = ['canvas-tab-'];
-for (const anchor of PACKAGE_ANCHORS) defined.set(anchor, PACKAGE);
-for (const prefix of PACKAGE_PREFIXES) dynamicPrefixes.set(prefix, PACKAGE);
+// @ggraphic/* and so is not in the trees above. Listed here because this guard
+// runs before `pnpm install`. When a package is installed (locally, and
+// wherever this runs after an install), its list is checked against its dist
+// files, so a renamed anchor shows up on the next version bump. The sidebar tab
+// bar (canvas-tabs, canvas-tab-<id>) lives in @ggraphic/editor-chrome, which
+// @ggraphic/editor renders.
+const PACKAGES = {
+  '@ggraphic/editor': { anchors: ['canvas-stage', 'canvas-topbar'], prefixes: [] },
+  '@ggraphic/editor-chrome': { anchors: ['canvas-tabs'], prefixes: ['canvas-tab-'] },
+};
+const packageDrift = [];
+for (const [name, { anchors, prefixes }] of Object.entries(PACKAGES)) {
+  for (const anchor of anchors) defined.set(anchor, name);
+  for (const prefix of prefixes) dynamicPrefixes.set(prefix, name);
 
-const packageDist = path.join(ROOT, 'node_modules', PACKAGE, 'dist');
-let packageDrift = [];
-if (statSync(packageDist, { throwIfNoEntry: false })) {
+  const packageDist = path.join(ROOT, 'node_modules', name, 'dist');
+  if (!statSync(packageDist, { throwIfNoEntry: false })) continue;
   const distFiles = walkAll(packageDist, ['.js'], []);
   const shipped = [...collect(distFiles, /"data-tour":\s*"([^"]+)"/g).keys()];
   const shippedPrefixes = [...collect(distFiles, /"data-tour":\s*`([^`$]+)\$\{/g).keys()];
   const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
-  if (!same(shipped, PACKAGE_ANCHORS) || !same(shippedPrefixes, PACKAGE_PREFIXES)) {
-    packageDrift = [
-      `✗ ${PACKAGE} renders data-tour anchors [${shipped}] and prefixes [${shippedPrefixes}], but PACKAGE_ANCHORS/PACKAGE_PREFIXES in scripts/check-tour-anchors.mjs say [${PACKAGE_ANCHORS}] and [${PACKAGE_PREFIXES}]. Update the lists and the tours.`,
-    ];
+  if (!same(shipped, anchors) || !same(shippedPrefixes, prefixes)) {
+    packageDrift.push(
+      `✗ ${name} renders data-tour anchors [${shipped}] and prefixes [${shippedPrefixes}], but PACKAGES in scripts/check-tour-anchors.mjs says [${anchors}] and [${prefixes}]. Update the list and the tours.`
+    );
   }
 }
 
