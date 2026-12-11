@@ -145,6 +145,21 @@ describe('nuudel_umfrage_anlegen', () => {
   });
 });
 
+describe('site_veroeffentlichen', () => {
+  it('fragt vor dem Veröffentlichen, Lesen und Entwurf ändern nicht', () => {
+    expect(evaluateApproval({ toolName: 'site_veroeffentlichen', allowlist: new Set() })).toEqual({
+      required: true,
+      scopeKey: 'internal/site_veroeffentlichen',
+    });
+    for (const toolName of ['sites_lesen', 'site_anlegen', 'site_bearbeiten']) {
+      expect(evaluateApproval({ toolName, allowlist: new Set() })).toEqual({
+        required: false,
+        reason: 'internal',
+      });
+    }
+  });
+});
+
 describe('approvalGateEnabled', () => {
   it('an, wenn Konnektoren laufen und jemand angemeldet ist', () => {
     expect(approvalGateEnabled({ disableMcp: false, userId: 'u1', toolNames: [] })).toBe(true);

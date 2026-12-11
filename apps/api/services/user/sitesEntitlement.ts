@@ -21,9 +21,15 @@ export function isSitesEntitled(decision: boolean | null | undefined): boolean {
   return decision === true;
 }
 
-export async function isUserSitesEntitled(userId: string): Promise<boolean> {
-  const profile = await getProfileService().getProfileById(userId);
+/** The same answer for a profile a caller has already loaded. */
+export function profileHasSites(
+  profile: Awaited<ReturnType<ReturnType<typeof getProfileService>['getProfileById']>>
+): boolean {
   return isSitesEntitled(profile?.sites_unlocked) || profile?.is_admin === true;
+}
+
+export async function isUserSitesEntitled(userId: string): Promise<boolean> {
+  return profileHasSites(await getProfileService().getProfileById(userId));
 }
 
 export const requireSitesAccess: RequestHandler = async (req, res, next) => {

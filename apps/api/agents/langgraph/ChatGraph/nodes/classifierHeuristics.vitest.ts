@@ -339,6 +339,17 @@ describe('heuristicClassify — Diagramm und HTML nur auf Bestellung', () => {
   ])('kein Artefakt: %s', (text, intent) => {
     expect(heuristicClassify(text).intent).not.toBe(intent);
   });
+
+  // Mit Sites-Freischaltung wählt der Loop zwischen HTML und `site_anlegen`.
+  it('überlässt eine Website-Bestellung mit Sites-Freischaltung dem Loop', () => {
+    const text = 'Bau mir eine Website bei Sites: ich kandidiere für den Gemeinderat';
+    expect(heuristicClassify(text).intent).toBe('artifact');
+    expect(heuristicClassify(text, { sitesEntitled: true }).intent).not.toBe('artifact');
+    expect(
+      heuristicClassify('Schreib mir eine Website als HTML mit Countdown', { sitesEntitled: true })
+        .intent
+    ).toBe('artifact');
+  });
 });
 
 // #3941: die Lücke zwischen Verb und Nomen lief über Relativsätze, und das
