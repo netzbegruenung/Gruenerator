@@ -9,15 +9,16 @@ import { MEDIATHEK_QUERY_KEY } from '../../hooks/useMediathek';
 import { useTheme } from '../../hooks/useTheme';
 import { colors, spacing, typography } from '../../theme';
 import { GRID_MAX_WIDTH } from '../../theme/layout';
-import { StudioAssetSearchField } from '../studio-assets/StudioAssetParts';
 import { useShareToken } from '../studio-assets/useShareToken';
 
 import { FormatStrip } from './FormatStrip';
 import { LibrarySection } from './LibrarySection';
+import { StudioSearchPill } from './StudioSearchPill';
 import { PopularVorlagenRow, VorlagenCategories } from './VorlagenShelves';
 
 /**
- * Web's `/studio` on the phone: start a design by format, „Deine Inhalte" with
+ * Web's `/studio` on the phone: the centred question and the search pill of
+ * `StudioHero`, then start a design by format, „Deine Inhalte" with
  * its filters, then the Vorlagen. While searching only the own content shows,
  * as on web.
  */
@@ -83,13 +84,7 @@ export function StudioScreen() {
           <Text style={[styles.heading, { color: theme.text }]} accessibilityRole="header">
             Was gestaltest du heute?
           </Text>
-          <View style={styles.searchRow}>
-            <StudioAssetSearchField
-              value={searchInput}
-              onChange={setSearchInput}
-              placeholder="Deine Inhalte durchsuchen"
-            />
-          </View>
+          <StudioSearchPill value={searchInput} onChange={setSearchInput} />
         </View>
 
         {search ? null : <FormatStrip />}
@@ -117,9 +112,8 @@ const styles = StyleSheet.create({
     gap: spacing.large,
   },
   intro: {
-    gap: spacing.small,
+    gap: spacing.medium,
     paddingHorizontal: spacing.medium,
   },
-  heading: { ...typography.h3 },
-  searchRow: { flexDirection: 'row' },
+  heading: { ...typography.h3, textAlign: 'center' },
 });
