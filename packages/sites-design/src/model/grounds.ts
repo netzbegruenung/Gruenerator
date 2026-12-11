@@ -1,4 +1,5 @@
 import {
+  isPhotoHeroLayout,
   type SiteBlock,
   type SiteBlockBackground,
   type SiteBlockType,
@@ -93,7 +94,7 @@ export function backgroundGround(
  * hero with a portrait. A chosen background has no effect then, so the editor leaves it out.
  */
 export function blockOnPhoto(block: SiteBlock, hasPortrait: boolean): boolean {
-  if (block.type === 'hero') return block.layout === 'vollbild' && hasPortrait;
+  if (block.type === 'hero') return isPhotoHeroLayout(block.layout) && hasPortrait;
   if (block.type === 'contact') return block.backgroundImageUrl !== '';
   if (block.type === 'heroImage') return block.imageUrl !== '';
   return false;
@@ -112,7 +113,7 @@ function ownGround(
 ): SiteGround {
   if (blockOnPhoto(block, hasPortrait)) return 'photo';
   if (block.background) return backgroundGround(block.background, locale);
-  if (block.type === 'hero' && block.layout === 'vollbild') return 'deep';
+  if (block.type === 'hero' && isPhotoHeroLayout(block.layout)) return 'deep';
   if (block.type === 'heroImage') return 'deep';
   return sectionGround(variant, block.type, locale);
 }

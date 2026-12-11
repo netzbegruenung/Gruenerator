@@ -39,6 +39,8 @@ export function siteCopy(locale: SupportedLocale) {
     footerNavWithPages: 'Seiten und Rechtliches',
     themesScroller: 'Themen, seitlich scrollbar',
     heroGreeting: 'Hallo, ich bin ',
+    claimAction: 'Mitmachen',
+    editClaim: 'Spruch, z. B. Für ein Berlin, das zusammenhält',
     emptyName: 'Dein Name',
     emptyAbout: 'Erzähl hier, wer du bist.',
     emptyText: 'Schreib hier deinen Text.',

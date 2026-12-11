@@ -226,3 +226,37 @@ describe('site draft', () => {
     ).toEqual({ mastodon: 'https://gruene.social/@a' });
   });
 });
+
+describe('hero claim and card layout', () => {
+  const claim = {
+    type: 'doc' as const,
+    content: [
+      {
+        type: 'paragraph' as const,
+        content: [
+          { type: 'text' as const, text: 'Für ein Berlin, das ' },
+          { type: 'text' as const, text: 'zusammenhält', marks: [{ type: 'highlight' as const }] },
+        ],
+      },
+    ],
+  };
+
+  it('keeps a card hero with its claim through publishing', () => {
+    const source = withBlock(row(), 'hero', { layout: 'karte', claim } as Partial<SiteBlock>);
+    const built = buildSiteSnapshot(source, 'de-DE');
+    if (!built.ok) throw new Error('card hero with claim must publish');
+    const hero = built.snapshot.sections.pages[0]!.blocks[0];
+    expect(hero).toMatchObject({ type: 'hero', layout: 'karte', claim });
+  });
+
+  it('drops an unknown layout or a broken claim in the preview', () => {
+    const source = withBlock(row(), 'hero', {
+      layout: 'quer',
+      claim: { type: 'doc', content: [] },
+    } as unknown as Partial<SiteBlock>);
+    const hero = buildSitePreviewSnapshot(source, 'de-DE').sections.pages[0]!.blocks[0];
+    expect(hero).toMatchObject({ type: 'hero' });
+    expect(hero).not.toHaveProperty('layout', 'quer');
+    expect((hero as { claim?: unknown }).claim).toBeUndefined();
+  });
+});

@@ -72,6 +72,7 @@ const LEAF_LABELS: Record<string, string> = {
   backgroundImageUrl: 'Hintergrundbild',
   text: 'Text',
   lead: 'Einleitung',
+  claim: 'Spruch',
   author: 'Name',
   role: 'Funktion',
   buttonLabel: 'Knopf',
