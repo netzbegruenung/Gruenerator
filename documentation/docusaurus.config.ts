@@ -178,7 +178,7 @@ const config: Config = {
           },
           {
             from: '/docs/guides/experimentell/android-app-installieren',
-            to: '/docs/guides/einrichten/android-app-installieren',
+            to: '/docs/guides/einrichten/app-installieren#android',
           },
           {
             from: '/docs/guides/fortgeschrittene/eigene-rezepte-erstellen',
@@ -194,7 +194,7 @@ const config: Config = {
           },
           {
             from: '/docs/guides/experimentell/iphone-ipad-app-installieren',
-            to: '/docs/guides/einrichten/iphone-ipad-app-installieren',
+            to: '/docs/guides/einrichten/app-installieren#iphone-und-ipad',
           },
           {
             from: '/docs/guides/landesverbaende/landesverband-einrichten',
@@ -265,6 +265,24 @@ const config: Config = {
             from: '/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen',
             to: '/docs/guides',
           },
+          // Guide pairs merged (12/2026): sharing lives in the editing/creating guide,
+          // both app guides in one.
+          {
+            from: '/docs/guides/texte-dokumente/dokument-teilen',
+            to: '/docs/guides/texte-dokumente/dokument-bearbeiten#dokument-teilen',
+          },
+          {
+            from: '/docs/guides/wissen-projekte/notebook-teilen',
+            to: '/docs/guides/wissen-projekte/eigenes-notebook-erstellen#notebook-teilen',
+          },
+          {
+            from: '/docs/guides/einrichten/iphone-ipad-app-installieren',
+            to: '/docs/guides/einrichten/app-installieren#iphone-und-ipad',
+          },
+          {
+            from: '/docs/guides/einrichten/android-app-installieren',
+            to: '/docs/guides/einrichten/app-installieren#android',
+          },
           // gruenerieren/* → chat/*
           { from: '/docs/gruenerieren/ki-chat', to: '/docs/guides/chat' },
           {
@@ -290,8 +308,11 @@ const config: Config = {
           // before: the old address keeps resolving forever. These URLs sit in
           // the chat's own citations and in the docs index the chat searches,
           // so a dead one is a dead link inside an answer.
-          { from: '/docs/office/intro', to: '/docs/guides/texte-dokumente/dokument-teilen' },
-          { from: '/docs/office/dokumente', to: '/docs/guides/texte-dokumente/dokument-teilen' },
+          { from: '/docs/office/intro', to: '/docs/guides/texte-dokumente/dokument-bearbeiten' },
+          {
+            from: '/docs/office/dokumente',
+            to: '/docs/guides/texte-dokumente/dokument-bearbeiten',
+          },
           { from: '/docs/office/tabellen', to: '/docs/guides/texte-dokumente/tabellen-bearbeiten' },
           {
             from: '/docs/office/praesentationen',
@@ -336,11 +357,11 @@ const config: Config = {
           },
           {
             from: '/docs/features/texte-dokumente/office',
-            to: '/docs/guides/texte-dokumente/dokument-teilen',
+            to: '/docs/guides/texte-dokumente/dokument-bearbeiten',
           },
           {
             from: '/docs/features/texte-dokumente/dokumente',
-            to: '/docs/guides/texte-dokumente/dokument-teilen',
+            to: '/docs/guides/texte-dokumente/dokument-bearbeiten',
           },
           {
             from: '/docs/features/texte-dokumente/ki-im-editor',
@@ -401,7 +422,7 @@ const config: Config = {
           { from: '/docs/features/chat', to: '/docs/guides/chat' },
           {
             from: '/docs/features/texte-dokumente',
-            to: '/docs/guides/texte-dokumente/dokument-teilen#office',
+            to: '/docs/guides/texte-dokumente/dokument-bearbeiten#dokument-anlegen',
           },
           {
             from: '/docs/features/bilder-videos',
@@ -435,8 +456,11 @@ const config: Config = {
             from: '/docs/chat/im-projekt-chatten',
             to: '/docs/guides/wissen-projekte/im-projekt-chatten',
           },
-          { from: '/docs/features/office', to: '/docs/guides/texte-dokumente/dokument-teilen' },
-          { from: '/docs/features/dokumente', to: '/docs/guides/texte-dokumente/dokument-teilen' },
+          { from: '/docs/features/office', to: '/docs/guides/texte-dokumente/dokument-bearbeiten' },
+          {
+            from: '/docs/features/dokumente',
+            to: '/docs/guides/texte-dokumente/dokument-bearbeiten',
+          },
           {
             from: '/docs/features/tabellen',
             to: '/docs/guides/texte-dokumente/tabellen-bearbeiten',
@@ -615,7 +639,7 @@ const config: Config = {
           { from: '/docs/category/chat', to: '/docs/guides/chat' },
           {
             from: '/docs/category/office',
-            to: '/docs/guides/texte-dokumente/dokument-teilen#office',
+            to: '/docs/guides/texte-dokumente/dokument-bearbeiten#dokument-anlegen',
           },
           { from: '/docs/category/wissen', to: '/docs/guides/wissen-projekte/projekt-erstellen' },
           { from: '/docs/category/grüneratoren', to: '/docs/guides/einrichten/marktplatz-nutzen' },

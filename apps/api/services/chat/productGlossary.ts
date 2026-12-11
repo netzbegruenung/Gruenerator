@@ -194,7 +194,7 @@ export const PRODUCT_GLOSSARY = [
     routes: null,
     definition:
       'Die Grünerator-App gibt es für Android (Google Play) und iPhone/iPad (App Store); sonst läuft alles im Browser unter gruenerator.eu.',
-    docsPath: '/docs/guides/einrichten/android-app-installieren',
+    docsPath: '/docs/guides/einrichten/app-installieren#android',
   },
   {
     id: 'sharepic-formen',

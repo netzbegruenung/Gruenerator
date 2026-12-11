@@ -137,10 +137,10 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "lead": "Eigene Grünerator-Agents, die du bereits angelegt hast, kannst du weiter verwenden. Für neue Aufgaben legst du ein Rezept oder Projekt an. Willst du die Anleitung eines bisherigen Agents übernehmen,…"
   },
   {
-    "url": "/docs/guides/einrichten/android-app-installieren",
-    "title": "Wie installiere ich die Grünerator-App auf Android?",
+    "url": "/docs/guides/einrichten/app-installieren",
+    "title": "Wie installiere ich die Grünerator-App?",
     "category": "Guides",
-    "lead": "In wenigen Minuten installierst du die experimentelle Grünerator-App direkt über Google Play. Der Play Store prüft automatisch, ob dein Smartphone oder Tablet kompatibel ist."
+    "lead": "In wenigen Minuten installierst du die Grünerator-App direkt über den App Store auf einem iPhone oder iPad oder über Google Play auf einem Android-Gerät."
   },
   {
     "url": "/docs/guides/einrichten/eigene-rezepte-erstellen",
@@ -159,12 +159,6 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "title": "Wie personalisiere ich den Grünerator?",
     "category": "Guides",
     "lead": "Am Ende berücksichtigt der Grünerator deine wiederkehrenden Hinweise bei jeder Antwort — zum Beispiel Ansprache, Ton und die Perspektive, aus der du arbeitest. Du musst sie dann nicht mehr in jeden A…"
-  },
-  {
-    "url": "/docs/guides/einrichten/iphone-ipad-app-installieren",
-    "title": "Wie installiere ich die Grünerator-App auf iPhone oder iPad?",
-    "category": "Guides",
-    "lead": "In wenigen Minuten installierst du die Grünerator-App direkt über den App Store auf einem iPhone oder iPad. Du benötigst iOS oder iPadOS 16.4 oder neuer und einen Apple Account."
   },
   {
     "url": "/docs/guides/einrichten/landesverband-einrichten",
@@ -189,12 +183,6 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "title": "Wie bearbeite ich ein Dokument?",
     "category": "Guides",
     "lead": "Im Dokumenteditor gibt es drei verschiedene Wege: Du kannst Text direkt bearbeiten, den Chat um eine KI-Änderung bitten oder Änderungen für andere nachvollziehbar vorschlagen. Dieser Guide zeigt, wan…"
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/dokument-teilen",
-    "title": "Wie arbeite ich gemeinsam an einem Dokument?",
-    "category": "Guides",
-    "lead": "Am Ende habt ihr ein Dokument, das ihr gemeinsam bearbeiten könnt. Du entscheidest, wer es öffnen und wer es ändern darf."
   },
   {
     "url": "/docs/guides/texte-dokumente/praesentation-erstellen",
@@ -291,12 +279,6 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "title": "Wie nutze ich Magic Search in einem Notebook?",
     "category": "Guides",
     "lead": "Mit Magic Search findest du passende Quellen oder lässt Fragen aus einem Notebook beantworten, ohne Suche oder Chat zu wählen."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/notebook-teilen",
-    "title": "Wie teile ich ein Notebook?",
-    "category": "Guides",
-    "lead": "Nach dem Anlegen gehört das Notebook dir. Du kannst es einem Team zur Verfügung stellen oder es für angemeldete Personen deines Landes freigeben."
   },
   {
     "url": "/docs/guides/wissen-projekte/projekt-erstellen",
@@ -1552,52 +1534,44 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Wie erstelle ich ein eigenes Rezept? Projekte Im Projekt chatten"
   },
   {
-    "url": "/docs/guides/einrichten/android-app-installieren",
-    "pageTitle": "Wie installiere ich die Grünerator-App auf Android?",
-    "heading": "Wie installiere ich die Grünerator-App auf Android?",
+    "url": "/docs/guides/einrichten/app-installieren",
+    "pageTitle": "Wie installiere ich die Grünerator-App?",
+    "heading": "Wie installiere ich die Grünerator-App?",
     "anchor": "",
     "category": "Guides",
-    "text": "In wenigen Minuten installierst du die experimentelle Grünerator-App direkt über Google Play. Der Play Store prüft automatisch, ob dein Smartphone oder Tablet kompatibel ist. Die App kann noch Fehler enthalten und sich kurzfristig ändern. Installiere angebotene Updates deshalb zeitnah und melde Probleme möglichst mit Gerätetyp und Android-Version."
+    "text": "In wenigen Minuten installierst du die Grünerator-App direkt über den App Store auf einem iPhone oder iPad oder über Google Play auf einem Android-Gerät. Die App kann noch Fehler enthalten und sich kurzfristig ändern. Installiere angebotene Updates deshalb zeitnah und melde Probleme möglichst mit Gerätetyp und Betriebssystem-Version."
   },
   {
-    "url": "/docs/guides/einrichten/android-app-installieren",
-    "pageTitle": "Wie installiere ich die Grünerator-App auf Android?",
+    "url": "/docs/guides/einrichten/app-installieren",
+    "pageTitle": "Wie installiere ich die Grünerator-App?",
+    "heading": "Android",
+    "anchor": "#android",
+    "category": "Guides",
+    "text": "Der Play Store prüft automatisch, ob dein Smartphone oder Tablet kompatibel ist. Store-Seite öffnen. Öffne auf deinem Android-Gerät die Seite Apps & Connect und tippe bei Android auf Bei Google Play. Du kannst auch direkt die Grünerator-App bei Google Play öffnen. App installieren. Prüfe, dass als App Grünerator und als Anbieter Moritz Wächter angezeigt werden. Tippe anschließend auf Installieren. Google Play lädt die passende Version und legt die App auf deinem Gerät ab. App öffnen und anmelden. Tippe nach der Installation auf Öffnen, gehe durch die kurze Einführung und melde dich mit deinem Grünerator-Zugang an. Bist du am Computer bei Google Play angemeldet, heißt die Schaltfläche Auf weiteren Geräten installieren. Wähle dort dein Android-Gerät aus. Dafür muss auf dem Gerät derselbe Google-Account verwendet werden; die Installation startet anschließend automatisch."
+  },
+  {
+    "url": "/docs/guides/einrichten/app-installieren",
+    "pageTitle": "Wie installiere ich die Grünerator-App?",
     "heading": "Damit die App aktuell bleibt",
     "anchor": "#damit-die-app-aktuell-bleibt",
     "category": "Guides",
-    "text": "Google Play aktualisiert die App normalerweise automatisch. Du kannst auf der Store-Seite auch selbst auf Aktualisieren tippen, sobald eine neue Version angeboten wird. Weil die App noch experimentell ist, können sich Oberfläche und Funktionen zwischen zwei Versionen verändern."
+    "text": "App Store und Google Play aktualisieren die App normalerweise automatisch. Du kannst auf der Store-Seite auch selbst auf Aktualisieren tippen, sobald eine neue Version angeboten wird. Weil die App noch experimentell ist, können sich Oberfläche und Funktionen zwischen zwei Versionen verändern."
   },
   {
-    "url": "/docs/guides/einrichten/android-app-installieren",
-    "pageTitle": "Wie installiere ich die Grünerator-App auf Android?",
-    "heading": "Installation vom Computer aus",
-    "anchor": "#installation-vom-computer-aus",
+    "url": "/docs/guides/einrichten/app-installieren",
+    "pageTitle": "Wie installiere ich die Grünerator-App?",
+    "heading": "iPhone und iPad",
+    "anchor": "#iphone-und-ipad",
     "category": "Guides",
-    "text": "Bist du am Computer bei Google Play angemeldet, heißt die Schaltfläche Auf weiteren Geräten installieren. Wähle dort dein Android-Gerät aus. Dafür muss auf dem Gerät derselbe Google-Account verwendet werden; die Installation startet anschließend automatisch."
+    "text": "Du benötigst iOS oder iPadOS 16.4 oder neuer und einen Apple Account. Store-Seite öffnen. Öffne auf deinem iPhone oder iPad die Seite Apps & Connect und tippe auf Im App Store öffnen. Du kannst auch direkt die Grünerator-App im App Store öffnen. App installieren. Prüfe, dass als App Grünerator angezeigt wird, und tippe auf Laden. Je nach Einstellung bestätigst du die Installation mit Face ID, Touch ID oder deinem Passwort. App öffnen und anmelden. Tippe nach der Installation auf Öffnen, gehe durch die kurze Einführung und melde dich mit deinem Grünerator-Zugang an. Die TestFlight-Beta wird nicht mehr weitergeführt. Installiere die App aus dem App Store; die TestFlight-Version kannst du danach löschen."
   },
   {
-    "url": "/docs/guides/einrichten/android-app-installieren",
-    "pageTitle": "Wie installiere ich die Grünerator-App auf Android?",
-    "heading": "So geht's",
-    "anchor": "#so-gehts",
-    "category": "Guides",
-    "text": "Store-Seite öffnen. Öffne auf deinem Android-Gerät die Seite Apps & Connect und tippe bei Android auf Bei Google Play. Du kannst auch direkt die Grünerator-App bei Google Play öffnen. App installieren. Prüfe, dass als App Grünerator und als Anbieter Moritz Wächter angezeigt werden. Tippe anschließend auf Installieren. Google Play lädt die passende Version und legt die App auf deinem Gerät ab. App öffnen und anmelden. Tippe nach der Installation auf Öffnen, gehe durch die kurze Einführung und melde dich mit deinem Grünerator-Zugang an."
-  },
-  {
-    "url": "/docs/guides/einrichten/android-app-installieren",
-    "pageTitle": "Wie installiere ich die Grünerator-App auf Android?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Wie installiere ich die Grünerator-App auf iPhone oder iPad? Texte im Chat schreiben"
-  },
-  {
-    "url": "/docs/guides/einrichten/android-app-installieren",
-    "pageTitle": "Wie installiere ich die Grünerator-App auf Android?",
+    "url": "/docs/guides/einrichten/app-installieren",
+    "pageTitle": "Wie installiere ich die Grünerator-App?",
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "„Installieren“ fehlt: Prüfe, ob du im Play Store mit einem Google-Account angemeldet bist und ob die Seite dein Gerät als kompatibel anzeigt. Das falsche Gerät wird ausgewählt: Öffne die Store-Seite direkt auf dem gewünschten Android-Gerät oder wähle es am Computer unter Auf weiteren Geräten installieren aus. Die App startet nicht oder verhält sich unerwartet: Installiere zuerst das neueste Update. Bleibt der Fehler bestehen, nutze den Support-Button im Grünerator und nenne Gerätetyp, Android-Version und die Schritte bis zum Fehler. Weitere Hinweise zur Installation enthält Google Play-Hilfe: Apps und digitale Inhalte herunterladen."
+    "text": "„Laden“ fehlt oder die App ist auf dem iPhone nicht kompatibel: Prüfe unter Einstellungen → Allgemein → Info, ob mindestens iOS oder iPadOS 16.4 installiert ist. „Installieren“ fehlt bei Google Play: Prüfe, ob du im Play Store mit einem Google-Account angemeldet bist und ob die Seite dein Gerät als kompatibel anzeigt. Das falsche Android-Gerät wird ausgewählt: Öffne die Store-Seite direkt auf dem gewünschten Gerät oder wähle es am Computer unter Auf weiteren Geräten installieren aus. Die App startet nicht oder verhält sich unerwartet: Installiere zuerst das neueste Update. Bleibt der Fehler bestehen, nutze den Support-Button im Grünerator und nenne Gerätetyp, Betriebssystem-Version und die Schritte bis zum Fehler. Weitere Hinweise zur Installation unter Android enthält Google Play-Hilfe: Apps und digitale Inhalte herunterladen."
   },
   {
     "url": "/docs/guides/einrichten/eigene-rezepte-erstellen",
@@ -1792,46 +1766,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Erinnerungen im Grünerator erstellen — einzelne Fakten dauerhaft speichern und verwalten Einstellungen — alle persönlichen Einstellungen im Überblick"
   },
   {
-    "url": "/docs/guides/einrichten/iphone-ipad-app-installieren",
-    "pageTitle": "Wie installiere ich die Grünerator-App auf iPhone oder iPad?",
-    "heading": "Wie installiere ich die Grünerator-App auf iPhone oder iPad?",
-    "anchor": "",
-    "category": "Guides",
-    "text": "In wenigen Minuten installierst du die Grünerator-App direkt über den App Store auf einem iPhone oder iPad. Du benötigst iOS oder iPadOS 16.4 oder neuer und einen Apple Account. Die App kann noch Fehler enthalten und sich kurzfristig ändern. Installiere angebotene Updates deshalb zeitnah und melde Probleme möglichst mit Gerätetyp und iOS-Version."
-  },
-  {
-    "url": "/docs/guides/einrichten/iphone-ipad-app-installieren",
-    "pageTitle": "Wie installiere ich die Grünerator-App auf iPhone oder iPad?",
-    "heading": "Damit die App aktuell bleibt",
-    "anchor": "#damit-die-app-aktuell-bleibt",
-    "category": "Guides",
-    "text": "Der App Store aktualisiert die App normalerweise automatisch. Du kannst auf der Store-Seite auch selbst auf Aktualisieren tippen, sobald eine neue Version angeboten wird. Weil die App noch experimentell ist, können sich Oberfläche und Funktionen zwischen zwei Versionen verändern."
-  },
-  {
-    "url": "/docs/guides/einrichten/iphone-ipad-app-installieren",
-    "pageTitle": "Wie installiere ich die Grünerator-App auf iPhone oder iPad?",
-    "heading": "So geht's",
-    "anchor": "#so-gehts",
-    "category": "Guides",
-    "text": "Store-Seite öffnen. Öffne auf deinem iPhone oder iPad die Seite Apps & Connect und tippe auf Im App Store öffnen. Du kannst auch direkt die Grünerator-App im App Store öffnen. App installieren. Prüfe, dass als App Grünerator angezeigt wird, und tippe auf Laden. Je nach Einstellung bestätigst du die Installation mit Face ID, Touch ID oder deinem Passwort. App öffnen und anmelden. Tippe nach der Installation auf Öffnen, gehe durch die kurze Einführung und melde dich mit deinem Grünerator-Zugang an. Die TestFlight-Beta wird nicht mehr weitergeführt. Installiere die App aus dem App Store; die TestFlight-Version kannst du danach löschen."
-  },
-  {
-    "url": "/docs/guides/einrichten/iphone-ipad-app-installieren",
-    "pageTitle": "Wie installiere ich die Grünerator-App auf iPhone oder iPad?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Wie installiere ich die Grünerator-App auf Android? Texte im Chat schreiben"
-  },
-  {
-    "url": "/docs/guides/einrichten/iphone-ipad-app-installieren",
-    "pageTitle": "Wie installiere ich die Grünerator-App auf iPhone oder iPad?",
-    "heading": "Wenn etwas nicht klappt",
-    "anchor": "#wenn-etwas-nicht-klappt",
-    "category": "Guides",
-    "text": "„Laden“ fehlt oder die App ist nicht kompatibel: Prüfe unter Einstellungen → Allgemein → Info, ob mindestens iOS oder iPadOS 16.4 installiert ist. Die App startet nicht oder verhält sich unerwartet: Installiere zuerst das neueste Update. Bleibt der Fehler bestehen, nutze den Support-Button im Grünerator und nenne Gerätetyp, iOS-Version und die Schritte bis zum Fehler."
-  },
-  {
     "url": "/docs/guides/einrichten/landesverband-einrichten",
     "pageTitle": "Wie richte ich den Grünerator für meinen Landesverband ein?",
     "heading": "Wie richte ich den Grünerator für meinen Landesverband ein?",
@@ -1981,7 +1915,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie bearbeite ich ein Dokument?",
     "anchor": "",
     "category": "Guides",
-    "text": "Im Dokumenteditor gibt es drei verschiedene Wege: Du kannst Text direkt bearbeiten, den Chat um eine KI-Änderung bitten oder Änderungen für andere nachvollziehbar vorschlagen. Dieser Guide zeigt, wann du welchen Weg nutzt."
+    "text": "Im Dokumenteditor gibt es drei verschiedene Wege: Du kannst Text direkt bearbeiten, den Chat um eine KI-Änderung bitten oder Änderungen für andere nachvollziehbar vorschlagen. Dieser Guide zeigt, wann du welchen Weg nutzt und wie du das Dokument mit anderen teilst."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -2018,10 +1952,26 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
     "pageTitle": "Wie bearbeite ich ein Dokument?",
+    "heading": "Dokument anlegen",
+    "anchor": "#dokument-anlegen",
+    "category": "Guides",
+    "text": "Öffne Mehr → Office. Dort kannst du Dokumente, Tabellen, Präsentationen und Boards anlegen. Unter Vorlagen findest du Vorlagen, etwa für Protokolle oder Einladungen. In der App findest du Dokumente unter Arbeiten."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
+    "pageTitle": "Wie bearbeite ich ein Dokument?",
     "heading": "Dokument öffnen und direkt bearbeiten",
     "anchor": "#dokument-öffnen-und-direkt-bearbeiten",
     "category": "Guides",
     "text": "Öffne Office und klicke auf das gewünschte Dokument. Klicke an die Stelle im Dokument, die du ändern möchtest. Du kannst sofort schreiben, Text löschen oder neue Absätze mit Enter anlegen. Es gibt keinen Speichern-Button: Deine Änderungen werden automatisch synchronisiert. Markiere Text, um die schwebende Werkzeugleiste zu öffnen. Dort kannst du unter anderem den Absatztyp ändern, Text fett oder kursiv setzen, ausrichten, verlinken oder kommentieren. Für einen neuen Block kannst du auch / tippen und anschließend zum Beispiel eine Überschrift oder Liste auswählen. Den Dokumenttitel änderst du mit einem Klick auf den Titel oben links. Mit den Pfeilen oben rechts machst du deine letzte Bearbeitung rückgängig oder stellst sie wieder her. Auf der Tastatur funktionieren dafür auch Strg/⌘ + Z und Strg/⌘ + Umschalt + Z."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
+    "pageTitle": "Wie bearbeite ich ein Dokument?",
+    "heading": "Dokument teilen",
+    "anchor": "#dokument-teilen",
+    "category": "Guides",
+    "text": "Klicke im Dokument auf Teilen und wähle die Sichtbarkeit. Privat gibt das Dokument für dich und ausdrücklich eingeladene Personen frei. Mit Anmeldung erlaubt den Zugriff mit Link und Grünerator-Konto. Öffentlich erlaubt den Zugriff mit Link auch ohne Konto. Lege fest, wer lesen oder bearbeiten darf. In Office gilt diese Freigabe auch für Tabellen, Präsentationen und Boards. Prüfe vor dem Teilen, ob Namen, Adressen oder interne Absprachen sichtbar würden. Gib den Link an das Team weiter. Eingeladene mit Bearbeitungsrechten können gleichzeitig schreiben. Änderungen und farbige Positionsmarkierungen erscheinen während der Arbeit. Du kannst Rechte später im selben Dialog zurücknehmen. Über die Versionshistorie kannst du eine frühere Fassung ansehen und bei Bedarf wiederherstellen."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -2046,38 +1996,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
     "text": "Du kannst nicht tippen? Prüfe, ob oben „Lesezugriff“ angezeigt wird. Dann fehlen dir Bearbeitungsrechte. Der Chat ändert nichts? Prüfe, ob der Stift-Schalter auf „An“ steht, und formuliere ausdrücklich eine Bearbeitungsanweisung. Die KI bearbeitet die falsche Stelle? Markiere zuerst den gewünschten Text und prüfe, ob „Auswahl: …“ über dem Chatfeld erscheint. KI-Bearbeitung ist nicht verfügbar? Beende zuerst „Änderungen nachverfolgen“. Beide Funktionen verwenden dieselben Änderungsmarkierungen. Der Export ist blockiert? Nimm alle offenen Änderungen an oder lehne sie ab. Dokumente mit offenen Änderungsvorschlägen können nicht exportiert werden."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/dokument-teilen",
-    "pageTitle": "Wie arbeite ich gemeinsam an einem Dokument?",
-    "heading": "Wie arbeite ich gemeinsam an einem Dokument?",
-    "anchor": "",
-    "category": "Guides",
-    "text": "Am Ende habt ihr ein Dokument, das ihr gemeinsam bearbeiten könnt. Du entscheidest, wer es öffnen und wer es ändern darf."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/dokument-teilen",
-    "pageTitle": "Wie arbeite ich gemeinsam an einem Dokument?",
-    "heading": "Office",
-    "anchor": "#office",
-    "category": "Guides",
-    "text": "Öffne Mehr → Office. Dort kannst du Dokumente, Tabellen, Präsentationen und Boards anlegen. Unter Vorlagen findest du Vorlagen, etwa für Protokolle oder Einladungen."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/dokument-teilen",
-    "pageTitle": "Wie arbeite ich gemeinsam an einem Dokument?",
-    "heading": "Teilen",
-    "anchor": "#teilen",
-    "category": "Guides",
-    "text": "Öffne das Dokument oder lege unter Leeres Dokument eines an. In der App findest du Dokumente unter Arbeiten. Klicke im Dokument auf Teilen und wähle die Sichtbarkeit. Privat gibt das Dokument für dich und ausdrücklich eingeladene Personen frei. Mit Anmeldung erlaubt den Zugriff mit Link und Grünerator-Konto. Öffentlich erlaubt den Zugriff mit Link auch ohne Konto. Lege fest, wer lesen oder bearbeiten darf. In Office gilt diese Freigabe auch für Tabellen, Präsentationen und Boards. Prüfe vor dem Teilen, ob Namen, Adressen oder interne Absprachen sichtbar würden. Gib den Link an das Team weiter. Eingeladene mit Bearbeitungsrechten können gleichzeitig schreiben. Änderungen und farbige Positionsmarkierungen erscheinen während der Arbeit. Du kannst Rechte später im selben Dialog zurücknehmen. Über die Versionshistorie kannst du eine frühere Fassung ansehen und bei Bedarf wiederherstellen."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/dokument-teilen",
-    "pageTitle": "Wie arbeite ich gemeinsam an einem Dokument?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Dokument bearbeiten und Änderungen prüfen Inhalte wiederherstellen"
   },
   {
     "url": "/docs/guides/texte-dokumente/praesentation-erstellen",
@@ -2645,7 +2563,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "1. Dienst finden",
     "anchor": "#1-dienst-finden",
     "category": "Guides",
-    "text": "Suche unter Dienste verbinden nach dem Namen. Du kannst die Liste zusätzlich über die Kategorien filtern. Das kuratierte Verzeichnis enthält aktuell Einträge:"
+    "text": "Suche unter Dienste verbinden nach dem Namen. Du kannst die Liste zusätzlich über die Kategorien filtern. Das kuratierte Verzeichnis enthält aktuell Einträge."
   },
   {
     "url": "/docs/guides/verbinden/konnektoren-einrichten",
@@ -2677,7 +2595,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Bereitgestellte Dienste verwenden",
     "anchor": "#bereitgestellte-dienste-verwenden",
     "category": "Guides",
-    "text": "Diese Dienste benötigen keine eigene Anmeldung. Sie stehen wie jeder andere Dienst als Karte unter Dienste verbinden. Ein Klick auf Verbinden genügt, danach erscheint der Dienst unter Verbunden: Welche Einträge tatsächlich angezeigt werden, hängt von der aktuellen Bereitstellung ab. Der Schalter Aktiv entscheidet, ob der Chat einen Dienst verwenden darf. Mit Testen kannst du prüfen, ob dessen Werkzeuge erreichbar sind, und mit Entfernen trennst du den Dienst wieder — dann steht er wieder im Verzeichnis. Erwähne den gewünschten Dienst in deiner ersten Anfrage möglichst ausdrücklich mit @, zum Beispiel: Wie wird das Wetter am Samstag in Münster? Nutze @wetter. Ohne @ verwendet der Chat einen bereitgestellten Dienst nur, wenn du ihn angeheftet oder im selben Gespräch schon verwendet hast. Allein am Namen erkennt er ihn nicht — „Wetter\" oder „Gesetze\" kommen in vielen Anfragen vor, die gar keinen Dienst meinen."
+    "text": "Diese Dienste benötigen keine eigene Anmeldung. Sie stehen wie jeder andere Dienst als Karte unter Dienste verbinden. Ein Klick auf Verbinden genügt, danach erscheint der Dienst unter Verbunden. Welche Einträge tatsächlich angezeigt werden, hängt von der aktuellen Bereitstellung ab. Der Schalter Aktiv entscheidet, ob der Chat einen Dienst verwenden darf. Mit Testen kannst du prüfen, ob dessen Werkzeuge erreichbar sind, und mit Entfernen trennst du den Dienst wieder — dann steht er wieder im Verzeichnis. Erwähne den gewünschten Dienst in deiner ersten Anfrage möglichst ausdrücklich mit @, zum Beispiel: Wie wird das Wetter am Samstag in Münster? Nutze @wetter. Ohne @ verwendet der Chat einen bereitgestellten Dienst nur, wenn du ihn angeheftet oder im selben Gespräch schon verwendet hast. Allein am Namen erkennt er ihn nicht — „Wetter\" oder „Gesetze\" kommen in vielen Anfragen vor, die gar keinen Dienst meinen."
   },
   {
     "url": "/docs/guides/verbinden/konnektoren-einrichten",
@@ -3114,10 +3032,18 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/wissen-projekte/eigenes-notebook-erstellen",
     "pageTitle": "Eigenes Notebook",
-    "heading": "Teilen und veröffentlichen",
-    "anchor": "#teilen-und-veröffentlichen",
+    "heading": "Im Marktplatz listen",
+    "anchor": "#im-marktplatz-listen",
     "category": "Guides",
-    "text": "Öffne ein eigenes Notebook unter Projekte → Deine Notebooks → Bearbeiten → Teilen. Dort vergibst du die Sichtbarkeit. Der Guide zum Teilen und Listen im Marktplatz zeigt die einzelnen Rechte."
+    "text": "Schalte im Modus Mit Anmeldung zusätzlich Auf „Öffentlich“ listen ein. Bestätige, dass du die Daten besitzt oder die Rechte zur Veröffentlichung hast oder dass die Inhalte öffentlich verfügbar sind. Der Eintrag ist anschließend im Marktplatz auffindbar. Du kannst stattdessen im Marktplatz über + → Element hinzufügen beginnen. Gemerkte, geteilte und eigene Notebooks findest du unter Projekte → Deine Notebooks wieder. Im Chat wählst du geteilte Notebooks mit @ aus."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/eigenes-notebook-erstellen",
+    "pageTitle": "Eigenes Notebook",
+    "heading": "Notebook teilen",
+    "anchor": "#notebook-teilen",
+    "category": "Guides",
+    "text": "Nach dem Anlegen gehört das Notebook dir. Du kannst es einem Team zur Verfügung stellen oder es für angemeldete Personen deines Landes freigeben. Öffne im Browser Projekte → Deine Notebooks. Klicke im Drei-Punkte-Menü des eigenen Notebooks auf Bearbeiten. Klicke oben rechts auf Teilen. Hier stellst du die Sichtbarkeit ein. Über das Teilen-Menü direkt an der Notebook-Karte kannst du alternativ den Link kopieren oder das Notebook zu einem Projekt hinzufügen. Wähle Privat, Mit Projekten geteilt oder Mit Anmeldung. Bei Mit Anmeldung ist das Notebook für eingeloggte Personen aus deinem Land sichtbar. Bei einer Projektfreigabe wählst du die Projekte und legst fest, wer das Notebook bearbeiten darf. Das kannst du auf dich, auf die Projekt-Admins oder auf alle Mitglieder der ausgewählten Projekte begrenzen."
   },
   {
     "url": "/docs/guides/wissen-projekte/eigenes-notebook-erstellen",
@@ -3133,7 +3059,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Ein gelöschtes Notebook wiederherstellen Wie binde ich die Grüne Wolke ein? — Voraussetzung, um Wolke-Ordner anzuhängen Landesverband-Rezepte — Österreich: vorgefertigte Wissensdatenbank der Grünen Österreich"
+    "text": "Marktplatz nutzen Ein gelöschtes Notebook wiederherstellen Wie binde ich die Grüne Wolke ein? — Voraussetzung, um Wolke-Ordner anzuhängen Landesverband-Rezepte — Österreich: vorgefertigte Wissensdatenbank der Grünen Österreich"
   },
   {
     "url": "/docs/guides/wissen-projekte/eigenes-notebook-erstellen",
@@ -3141,7 +3067,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Wenn eine Quelle rot als Nicht durchsuchbar markiert ist, lies den Grund in der Dokumentenliste. Bei einer leeren oder beschädigten Datei lade eine lesbare Fassung erneut hoch. Ein gescanntes oder großes PDF braucht möglicherweise länger für die Texterkennung und Indexierung."
+    "text": "Eine Quelle ist rot als „Nicht durchsuchbar“ markiert? Lies den Grund in der Dokumentenliste. Bei einer leeren oder beschädigten Datei lade eine lesbare Fassung erneut hoch. Ein gescanntes oder großes PDF braucht möglicherweise länger für die Texterkennung und Indexierung. „Teilen“ fehlt im Editor? Der Dialog zur Sichtbarkeit steht der Person zur Verfügung, der das Notebook gehört. Das Notebook erscheint nicht im Marktplatz? Kontrolliere die Listung und die Rechtebestätigung. Der Marktplatz berücksichtigt das Land des Kontos."
   },
   {
     "url": "/docs/guides/wissen-projekte/im-projekt-chatten",
@@ -3278,46 +3204,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
     "text": "Keine Treffer? Probiere weniger oder andere Begriffe und entferne Filter. Falscher Weg erkannt? Wähle über den Modus-Schalter Manuell, wenn du nur die Quellen sehen willst. Eine ausformulierte Frage startet immer den Chat. Antwort statt Originalquelle? Prüfe die angegebenen Fundstellen. KI-generierte Antworten können ungenau sein; Zahlen und Zitate solltest du immer in der Quelle kontrollieren."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/notebook-teilen",
-    "pageTitle": "Wie teile ich ein Notebook?",
-    "heading": "Wie teile ich ein Notebook?",
-    "anchor": "",
-    "category": "Guides",
-    "text": "Nach dem Anlegen gehört das Notebook dir. Du kannst es einem Team zur Verfügung stellen oder es für angemeldete Personen deines Landes freigeben."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/notebook-teilen",
-    "pageTitle": "Wie teile ich ein Notebook?",
-    "heading": "Im Marktplatz listen",
-    "anchor": "#im-marktplatz-listen",
-    "category": "Guides",
-    "text": "Schalte im Modus Mit Anmeldung zusätzlich Auf „Öffentlich“ listen ein. Bestätige, dass du die Daten besitzt oder die Rechte zur Veröffentlichung hast oder dass die Inhalte öffentlich verfügbar sind. Der Eintrag ist anschließend im Marktplatz auffindbar. Du kannst stattdessen im Marktplatz über + → Element hinzufügen beginnen. Gemerkte, geteilte und eigene Notebooks findest du unter Projekte → Deine Notebooks wieder. Im Chat wählst du geteilte Notebooks mit @ aus."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/notebook-teilen",
-    "pageTitle": "Wie teile ich ein Notebook?",
-    "heading": "So geht’s",
-    "anchor": "#so-gehts",
-    "category": "Guides",
-    "text": "Öffne im Browser Projekte → Deine Notebooks. Klicke im Drei-Punkte-Menü des eigenen Notebooks auf Bearbeiten. Klicke oben rechts auf Teilen. Hier stellst du die Sichtbarkeit ein. Über das Teilen-Menü direkt an der Notebook-Karte kannst du alternativ den Link kopieren oder das Notebook zu einem Projekt hinzufügen. Wähle Privat, Mit Projekten geteilt oder Mit Anmeldung. Bei Mit Anmeldung ist das Notebook für eingeloggte Personen aus deinem Land sichtbar. Bei einer Projektfreigabe wählst du die Projekte und legst fest, wer das Notebook bearbeiten darf. Das kannst du auf dich, auf die Projekt-Admins oder auf alle Mitglieder der ausgewählten Projekte begrenzen."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/notebook-teilen",
-    "pageTitle": "Wie teile ich ein Notebook?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Eigenes Notebook erstellen Marktplatz nutzen"
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/notebook-teilen",
-    "pageTitle": "Wie teile ich ein Notebook?",
-    "heading": "Wenn etwas nicht klappt",
-    "anchor": "#wenn-etwas-nicht-klappt",
-    "category": "Guides",
-    "text": "„Teilen“ fehlt im Editor? Der Dialog zur Sichtbarkeit steht der Person zur Verfügung, der das Notebook gehört. Das Notebook erscheint nicht im Marktplatz? Kontrolliere die Listung und die Rechtebestätigung. Der Marktplatz berücksichtigt das Land des Kontos."
   },
   {
     "url": "/docs/guides/wissen-projekte/projekt-erstellen",
