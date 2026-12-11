@@ -26,7 +26,7 @@ const spec = {
 };
 const props = { creatorSpec: spec, attributions: [null] };
 
-function setup(mode: 'text' | 'background' = 'text', canvasBound = false) {
+function setup(mode: 'text' | 'background' | 'size' = 'text', canvasBound = false) {
   const onClose = vi.fn();
   render(
     <CreatorQuickEditPanel
@@ -85,6 +85,22 @@ describe('CreatorQuickEditPanel', () => {
         background: { query: 'Windrad im Abendlicht' },
       })
     );
+  });
+
+  // #6220
+  it('size mode offers the four sizes with the current one checked', () => {
+    setup('size');
+    expect(screen.getAllByRole('radio')).toHaveLength(4);
+    expect(screen.getByRole('radio', { name: /4:5/ })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Übernehmen' })).toBeDisabled();
+  });
+
+  it('size mode sends only the size', async () => {
+    const { onClose } = setup('size');
+    fireEvent.click(screen.getByRole('radio', { name: /9:16/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    await waitFor(() => expect(quickEdit).toHaveBeenCalledWith('t1', 'v1', { size: '9:16' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
   it('lets go of the canvas entry when the server detached the canvas', async () => {

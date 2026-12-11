@@ -21,6 +21,8 @@ import {
   applySharepicBackground,
   applySharepicTextEdits,
   parseSharepicChatProps,
+  sharepicFormatForSize,
+  sharepicSizeLabel,
   sharepicOpsToStatePatch,
   type SharepicChatProps,
   type SharepicQuickEditBody,
@@ -377,6 +379,14 @@ export async function applyCreatorQuickEdit(
     if (!spec) return unprocessable(notSwappable);
     while (attributions.length <= slide) attributions.push(null);
     attributions[slide] = photo.attribution;
+  }
+
+  if (body.size) {
+    // Set, not drafted — the same move as `edit_sharepic.groesse` (#6220).
+    if (sharepicSizeLabel(spec.format) === body.size) {
+      return unprocessable(`Das Sharepic hat schon die Größe ${body.size}.`);
+    }
+    spec = { ...spec, format: sharepicFormatForSize(body.size) };
   }
 
   const hadCanvas = Boolean(hit.variant.canvasId);

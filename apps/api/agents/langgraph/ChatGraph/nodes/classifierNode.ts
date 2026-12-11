@@ -140,7 +140,7 @@ import { GENERATION_SIGNAL, resolveGenerationScope } from './generationResolver.
 import { refineSearchQuery } from './queryRefineResolver.js';
 import { parseRelativeDateRange } from './relativeDates.js';
 
-import type { ChatGraphState, GatherSource, SearchIntent } from '../types.js';
+import type { ChatGraphState, GatherSource, SearchIntent, ThreadToolContext } from '../types.js';
 
 const log = createLogger('ChatGraph:Classifier');
 
@@ -401,7 +401,8 @@ const FULL_REWRITE_ASK =
   /(?<!\p{L})(?:komplett|vollständig|ganz|grundlegend)\s+(?:neu|um|überarbeit)|neu\s+(?:schreiben|schreib|formulier|fassen|aufsetzen)|schreib\w*\s+(?:es|das|ihn|sie|den|die)\b[^.?!]{0,40}\bneu(?!\p{L})|von\s+grund\s+auf/iu;
 
 export async function classifierNode(state: ChatGraphState): Promise<Partial<ChatGraphState>> {
-  const result = await classifierNodeImpl(state);
+  const editTarget: EditTargetPick = { picked: null };
+  const result = await classifierNodeImpl(state, editTarget);
 
   const documentSources = buildDocumentSources({
     documentIds: state.documentIds ?? [],
@@ -764,7 +765,18 @@ export async function classifierNode(state: ChatGraphState): Promise<Partial<Cha
     ...(hasSiteScope ? { webSiteScope } : {}),
     documentSources,
     synthesisMode,
+    ...(editTarget.picked ? { resolvedEditTarget: editTarget.picked } : {}),
   };
+}
+
+/**
+ * What the edit-target resolver picked this turn. A holder instead of a return
+ * field: the pick happens in Tier 2.7, but the turn often returns from a later
+ * tier (an open document skips the doc branch there), and the early sharepic
+ * branches need the pick either way (#6215).
+ */
+interface EditTargetPick {
+  picked: ThreadToolContext | null;
 }
 
 /**
@@ -772,7 +784,10 @@ export async function classifierNode(state: ChatGraphState): Promise<Partial<Cha
  * Uses heuristics-first approach: high-confidence patterns skip LLM entirely.
  * Falls back to LLM for ambiguous queries where heuristics are uncertain.
  */
-async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGraphState>> {
+async function classifierNodeImpl(
+  state: ChatGraphState,
+  editTarget: EditTargetPick
+): Promise<Partial<ChatGraphState>> {
   const startTime = Date.now();
   log.info('[Classifier] Starting intent classification');
 
@@ -1877,7 +1892,7 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
     //
     // `tc` is the thread's NEWEST artifact unless the thread holds several and
     // the resolver picked an older one — see pickThreadArtifact.
-    const tc = await pickThreadArtifact(state, userContent);
+    const tc = await pickThreadArtifact(state, userContent, editTarget);
     if (tc && userContent.length > 0) {
       // "Kürze die Begründung auf die Hälfte" after a chat-created doc: the
       // modify verbs match, but every doc branch above was gated on an anchor a
@@ -2781,7 +2796,8 @@ function formatTopicalContext(state: ChatGraphState): string | null {
  */
 async function pickThreadArtifact(
   state: ChatGraphState,
-  userContent: string
+  userContent: string,
+  editTarget: EditTargetPick
 ): Promise<ChatGraphState['lastToolContext']> {
   const fallback = state.lastToolContext ?? null;
   const artifacts = state.threadArtifacts ?? [];
@@ -2795,7 +2811,9 @@ async function pickThreadArtifact(
   if (!looksReferential) return fallback;
 
   const index = await resolveEditTarget({ userContent, artifacts });
-  return index == null ? fallback : artifacts[index];
+  const picked = index == null ? null : (artifacts[index] ?? null);
+  editTarget.picked = picked;
+  return picked ?? fallback;
 }
 
 /**

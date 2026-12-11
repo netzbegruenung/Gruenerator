@@ -80,7 +80,10 @@ export function useSharepicArtifact(variant: SharepicVariant) {
   const versionStateCache = useRef(new Map<number, Record<string, unknown>>());
   const hydratedRef = useRef(false);
 
-  const canvasId = live?.canvasId ?? variant.canvasId ?? null;
+  // A quick edit let go of the variant's canvas (`editorChangesDropped`): the
+  // message still names it, and reading it would rehydrate the state before the edit.
+  const detached = reviewedProps?.editorChangesDropped === true;
+  const canvasId = live?.canvasId ?? (detached ? null : variant.canvasId) ?? null;
   const thumbnailPending = live?.thumbnailDirty === true && live?.canvasId != null;
   const headVersion = live?.version ?? null;
   const renderInput = viewState ?? live?.state ?? initialProps;
