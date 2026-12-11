@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { type PublishedSiteSnapshot, type SiteClaim } from '@gruenerator/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -28,7 +29,7 @@ const hero = (s: PublishedSiteSnapshot, mode: SiteRenderMode = 'public') => {
   return markup.slice(start, markup.indexOf('</section>', start));
 };
 const h1 = (markup: string) =>
-  /<h1[^>]*>(.*?)<\/h1>/s.exec(markup)?.[1]?.replace(/<[^>]+>/g, '') ?? '';
+  new DOMParser().parseFromString(markup, 'text/html').querySelector('h1')?.textContent ?? '';
 const withHero = (patch: object) => withBlock(fullSnapshot(), 'hero', patch);
 
 describe('hero claim', () => {
