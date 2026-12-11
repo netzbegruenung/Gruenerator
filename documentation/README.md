@@ -13,9 +13,9 @@ Diese Dokumentation wurde mit [Docusaurus](https://docusaurus.io/) erstellt und 
 
 ## 🧭 Guides schreiben
 
-`docs/guides/` beantwortet **eine Aufgabe**, während die Bereichs-Doku (`chat/`, `office/`, …) beschreibt, **was es gibt**. Ein Guide wiederholt die Referenz nicht, er verlinkt sie am Ende.
+`docs/guides/` beantwortet **eine Aufgabe**. Voraussetzungen, Rechte, Formate und Limits stehen beim jeweiligen Schritt. Längere, automatisch gepflegte Tabellen stehen nach den Schritten auf derselben Seite.
 
-**Ablage:** Ordner = Aufgabenbereich (`texte-dokumente/`, `bilder-videos/`, `wissen-projekte/`, `einrichten/`, `verbinden/`), `tags:` im Frontmatter = Aufgabenfeld (`kommunikation`, `gremienarbeit`, `wissen`, `verwaltung`). Docusaurus baut aus den Tags eigene Übersichtsseiten unter `/docs/tags/…`. Ein Guide, der kein Vorwissen braucht, trägt `sidebar_custom_props: { einstieg: true }`; die Übersicht `guides/intro.mdx` liest Bereiche, Guides und diese Markierung aus der Seitenleiste und muss dafür nicht angefasst werden. Wer einen Guide verschiebt oder umbenennt, trägt die alte Adresse als Weiterleitung in `docusaurus.config.ts` ein.
+**Ablage:** Ordner = Aufgabenbereich (`chat/`, `texte-dokumente/`, `bilder-videos/`, `wissen-projekte/`, `einrichten/`, `verbinden/`), `tags:` im Frontmatter = Aufgabenfeld (`kommunikation`, `gremienarbeit`, `wissen`, `verwaltung`). Docusaurus baut aus den Tags eigene Übersichtsseiten unter `/docs/tags/…`. Ein Guide, der kein Vorwissen braucht, trägt `sidebar_custom_props: { einstieg: true }`; die Übersicht `guides/intro.mdx` liest Bereiche, Guides und diese Markierung aus der Seitenleiste und muss dafür nicht angefasst werden. Wer einen Guide verschiebt oder umbenennt, trägt die alte Adresse als Weiterleitung in `docusaurus.config.ts` ein.
 
 **Form:**
 
@@ -24,8 +24,8 @@ Diese Dokumentation wurde mit [Docusaurus](https://docusaurus.io/) erstellt und 
 - `## So geht's` — 3 bis 6 nummerierte Schritte, jeder Schritt genau eine Handlung. Beispieleingaben als Codeblock.
 - `## Damit …` — 2 bis 4 Stellschrauben, mit denen das Ergebnis besser wird.
 - `## Wenn etwas nicht klappt` — die zwei, drei häufigsten Stolpersteine, inklusive der Sorgfaltspflichten (Zahlen prüfen, Kennzeichnung).
-- `## Weiterlesen` — Verweise in die Bereichs-Doku.
-- Zielmarke: **350 bis 450 Wörter** inklusive Auszeichnung, eine Bildschirmseite. Wird es länger, ist es zwei Guides oder gehört in die Referenz — so ist aus der langen Notebook-Anleitung ein Guide plus `features/notebooks.md` geworden.
+- `## Weiterlesen` — Verweise auf verwandte Aufgaben und Hintergrundwissen.
+- Zielmarke: **350 bis 450 Wörter** inklusive Auszeichnung, eine Bildschirmseite. Bei mehreren eigenständigen Aufgaben eignen sich zwei Guides, etwa zum Anlegen und zum Teilen eines Notebooks.
 
 **Handwerk:** Du-Form. UI-Namen über `<UiLabel id="…" />`, nie abtippen — ein umbenannter Menüpunkt soll den Build brechen, nicht die Doku still veralten. Nach neuen Seiten `pnpm docs:index` laufen lassen, sonst schlägt der Pflicht-Check in der CI fehl.
 

@@ -130,6 +130,20 @@ describe('callout link', () => {
   });
 });
 
+describe('bar under a heading', () => {
+  it('reaches the publish snapshot when on', () => {
+    const block = { ...CASES[0]!.block, headingBar: true } as SiteBlock;
+    const built = buildSiteSnapshot(source(block), 'de-DE');
+    expect(built.ok && built.snapshot.sections.blocks[1]).toMatchObject({ headingBar: true });
+  });
+
+  it('keeps a stored value that is not a boolean out of the preview', () => {
+    const block = { ...CASES[0]!.block, headingBar: 'ja' } as unknown as SiteBlock;
+    const preview = buildSitePreviewSnapshot(source(block), 'de-DE');
+    expect(preview.sections.blocks[1]).toMatchObject({ headingBar: undefined });
+  });
+});
+
 describe.each(CASES.map((c) => [c.block.type, c] as const))(
   '%s block',
   (_type, { block, broken }) => {

@@ -127,6 +127,32 @@ const goldenDocs: Record<string, RichTextDoc> = {
     type: 'doc',
     content: [{ type: 'orderedList', attrs: { start: 1, type: null }, content: [li(p(t('x')))] }],
   },
+  linkEditorForm: {
+    type: 'doc',
+    content: [
+      p(
+        t('vorher '),
+        {
+          type: 'text',
+          text: 'Programm',
+          marks: [
+            {
+              type: 'link',
+              attrs: {
+                href: 'https://gruene.at/programm',
+                target: null,
+                rel: 'noopener noreferrer nofollow',
+                class: null,
+                title: null,
+              },
+            },
+            { type: 'bold' },
+          ],
+        },
+        t(' nachher')
+      ),
+    ],
+  },
   empty: emptyRichTextDoc(),
 } as Record<string, RichTextDoc>;
 
@@ -333,6 +359,23 @@ describe('block operations', () => {
     const map = ydoc.getMap(SITE_YDOC_KEYS.blocks).get('about') as Y.Map<unknown>;
     map.set('background', 'lila');
     expect(block(decodeSiteDraft(ydoc), 'about')).not.toHaveProperty('background');
+  });
+
+  it('sets, keeps on a copy and clears the bar under a heading', () => {
+    const ydoc = seeded();
+    expect(setSiteBlockField(ydoc, 'about', 'about', { headingBar: true })).toBe(true);
+    expect(block(decodeSiteDraft(ydoc), 'about')).toMatchObject({ headingBar: true });
+    const copyId = duplicateSiteBlock(ydoc, 'about');
+    expect(block(decodeSiteDraft(ydoc), copyId!)).toMatchObject({ headingBar: true });
+    expect(setSiteBlockField(ydoc, 'about', 'about', { headingBar: null })).toBe(true);
+    expect(block(decodeSiteDraft(ydoc), 'about')).not.toHaveProperty('headingBar');
+  });
+
+  it('reads a bar that is not a boolean as absent', () => {
+    const ydoc = seeded();
+    const map = ydoc.getMap(SITE_YDOC_KEYS.blocks).get('about') as Y.Map<unknown>;
+    map.set('headingBar', 'ja');
+    expect(block(decodeSiteDraft(ydoc), 'about')).not.toHaveProperty('headingBar');
   });
 
   it('duplicates the about text', () => {

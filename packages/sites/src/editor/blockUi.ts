@@ -25,7 +25,7 @@ export const SITE_BLOCK_UI: Record<
   about: { label: 'Über mich', description: 'Ein Text über dich', icon: FiAtSign },
   text: {
     label: 'Textabschnitt',
-    description: 'Ein längerer Text mit Einleitung',
+    description: 'Fließtext, Überschrift und Einleitung nach Wunsch',
     icon: FiAlignLeft,
   },
   quote: { label: 'Zitat', description: 'Ein Satz, der hängen bleibt', icon: FiMessageSquare },

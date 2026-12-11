@@ -156,7 +156,7 @@ describe('runAssertions — each failure class we hit live', () => {
       expect(
         run({
           fullText:
-            'Siehe https://doku.gruenerator.eu/docs/features/chat/ki-modelle#verfügbare-modelle.',
+            'Siehe https://doku.gruenerator.eu/docs/guides/chat/im-chat-recherchieren#verfügbare-modelle.',
         })
       ).toBe(true);
     });

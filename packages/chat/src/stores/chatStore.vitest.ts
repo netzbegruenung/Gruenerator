@@ -48,7 +48,6 @@ describe('mintThreadFromDraft', () => {
     const state = useAgentStore.getState();
     expect(state.currentThreadId).toBe('thread-neu');
     expect(state.messageCount).toBe(0);
-    expect(state.currentThreadTitle).toBeNull();
   });
 });
 

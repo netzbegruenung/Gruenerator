@@ -29,7 +29,7 @@ export const TOOL_NOTES: Record<string, ToolNote> = {
   office: {
     note: 'Der Sammelpunkt für alles, woran man schreibt und plant: Dokumente, Boards, Tabellen und Präsentationen. Alle vier liegen im selben System, teilen sich Ordner und Freigaben und lassen sich gemeinsam bearbeiten.',
     platform: ['web', 'desktop', 'mobile'],
-    readMore: { label: 'Office', href: '/docs/features/texte-dokumente/office' },
+    readMore: { label: 'Office', href: '/docs/guides/texte-dokumente/dokument-teilen' },
   },
   canvas: {
     note: 'Alles Visuelle auf einer Seite: oben die Werkzeuge, darunter deine Mediathek mit allen Videos, Sharepics, KI-Bildern, Uploads und Audios — per Ziehen hochladen, filtern, durchsuchen, Titel und Alt-Text pflegen, teilen oder in den Papierkorb verschieben. Sharepics und KI-Bilder entstehen im Chat und landen von selbst hier.',
@@ -48,22 +48,25 @@ export const TOOL_NOTES: Record<string, ToolNote> = {
   docs: {
     note: 'Ein Textdokument für Anträge, Pressemitteilungen, Protokolle und Notizen. Mehrere Personen können gleichzeitig schreiben.',
     platform: ['web', 'desktop', 'mobile'],
-    readMore: { label: 'Dokumente', href: '/docs/features/texte-dokumente/dokumente' },
+    readMore: { label: 'Dokumente', href: '/docs/guides/texte-dokumente/dokument-teilen' },
   },
   boards: {
     note: 'Ein Kanban-Board für Aufgaben und Redaktionsplanung. Der Grünerator kann in Karten mitarbeiten und ganze Spalten automatisch befüllen.',
     platform: ['web', 'desktop', 'mobile'],
-    readMore: { label: 'Boards', href: '/docs/features/texte-dokumente/boards' },
+    readMore: { label: 'Boards', href: '/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen' },
   },
   sheets: {
     note: 'Eine Kalkulationstabelle mit Formeln, Filtern und bedingter Formatierung. Bestehende Excel- und CSV-Dateien lassen sich importieren.',
     platform: ['web', 'desktop', 'mobile'],
-    readMore: { label: 'Tabellen', href: '/docs/features/texte-dokumente/tabellen' },
+    readMore: { label: 'Tabellen', href: '/docs/guides/texte-dokumente/tabellen-bearbeiten' },
   },
   presentations: {
     note: 'Eine Foliensammlung mit Präsentationsmodus. Aus einem Rechercheauftrag im Chat kann direkt ein fertiger Foliensatz entstehen.',
     platform: ['web', 'desktop', 'mobile'],
-    readMore: { label: 'Präsentationen', href: '/docs/features/texte-dokumente/praesentationen' },
+    readMore: {
+      label: 'Präsentationen',
+      href: '/docs/guides/texte-dokumente/praesentation-erstellen',
+    },
   },
 
   // ── Studio ────────────────────────────────────────────────────────────────
@@ -86,7 +89,7 @@ export const TOOL_NOTES: Record<string, ToolNote> = {
     platform: ['web', 'desktop', 'mobile'],
     readMore: {
       label: 'Grüneratoren und Marktplatz',
-      href: '/docs/features/einrichten/marktplatz',
+      href: '/docs/guides/einrichten/marktplatz-nutzen',
     },
   },
   projekte: {
@@ -101,7 +104,10 @@ export const TOOL_NOTES: Record<string, ToolNote> = {
   sites: {
     note: 'Eine eigene Website für deine Kandidatur, dein Mandat oder dein Amt: die KI schlägt aus einer kurzen Beschreibung eine fertige Seite vor, im Editor passt du sie an. Pro Konto gibt es eine Website. In der Testphase nur nach Freischaltung.',
     platform: ['web'],
-    readMore: { label: 'Sites', href: '/docs/features/texte-dokumente/sites' },
+    readMore: {
+      label: 'Sites',
+      href: '/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen',
+    },
   },
 
   // ── Weitere ───────────────────────────────────────────────────────────────

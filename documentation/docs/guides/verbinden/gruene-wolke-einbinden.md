@@ -62,5 +62,5 @@ Organisiere deine Dateien in thematischen Ordnern und nutze aussagekräftige Nam
 
 ## Weiterlesen
 
-- [Wie erstelle ich ein eigenes Notebook?](../wissen-projekte/eigenes-notebook-erstellen.md)
-- [Dateien im Chat hinzufügen](../../features/chat/dateien-hinzufuegen.mdx)
+- [Einen Wolke-Ordner mit einem Notebook verbinden](../wissen-projekte/eigenes-notebook-erstellen.md#weitere-quellen-einbinden)
+- [Dateien im Chat hinzufügen](/docs/guides/chat/dateien-im-chat-auswerten)

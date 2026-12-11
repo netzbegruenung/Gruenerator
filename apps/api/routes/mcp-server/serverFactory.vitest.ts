@@ -270,6 +270,8 @@ describe('connector directory criteria', () => {
       const hints = config.annotations as Record<string, unknown> | undefined;
       expect(typeof hints?.readOnlyHint, name).toBe('boolean');
       expect(typeof hints?.destructiveHint, name).toBe('boolean');
+      // Directory policy §5.E: the title is an annotation too.
+      expect(hints?.title, name).toBe(config.title);
     }
   });
 

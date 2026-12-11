@@ -10,7 +10,7 @@
  */
 
 export interface DocPage {
-  /** Site-relative URL path, e.g. `/docs/features/chat/ki-chat`. */
+  /** Site-relative URL path, e.g. `/docs/guides/chat/im-chat-recherchieren`. */
   url: string;
   title: string;
   category: string;
@@ -65,12 +65,6 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "lead": "Künstliche Intelligenz braucht Strom, Wasser und Hardware. Das lässt sich nicht wegreden. Der Grünerator ist deshalb so gebaut, dass er Ressourcen spart, europäische Infrastruktur bevorzugt und die v…"
   },
   {
-    "url": "/docs/basics/notebook",
-    "title": "Deine Daten im Grünerator",
-    "category": "Basics",
-    "lead": "Landesverbände und Abgeordnetenbüros können ein Grünerator Notebook erwerben und eigene Daten in den Grünerator einpflegen. Damit ermöglicht ihr, dass Basismitglieder und Kommunalos den Grünerator da…"
-  },
-  {
     "url": "/docs/basics/open-source",
     "title": "Worauf der Grünerator aufbaut",
     "category": "Basics",
@@ -93,132 +87,6 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "title": "Bildnachweise & Lizenzen",
     "category": "Allgemein",
     "lead": "Der Sharepic- und Canvas-Editor des Grünerators nutzt großartige, frei verfügbare Icon- und Illustrations-Sammlungen. Alle hier eingesetzten Sets sind kostenlos für private und kommerzielle Nutzung f…"
-  },
-  {
-    "url": "/docs/features/bilder-videos/parteitage",
-    "title": "Parteitage",
-    "category": "Features",
-    "lead": "Unter Parteitage (/parteitage) liegen die Reden eines Parteitags, geschnitten als Reels im 9:16-Format. Jeder Parteitag hat eine eigene Seite mit allen Reden, der Statistik und der Karte."
-  },
-  {
-    "url": "/docs/features/bilder-videos/sharepics",
-    "title": "Sharepics: alle Varianten auf einen Blick",
-    "category": "Features",
-    "lead": "Der Sharepic-Creator macht aus einem kurzen Auftrag ein Einzelbild oder ein Karussell im passenden Grünen-Design. Welches Design verwendet wird, richtet sich nach deinem Land im Grünerator."
-  },
-  {
-    "url": "/docs/features/chat/dateien-hinzufuegen",
-    "title": "Dateien hinzufügen",
-    "category": "Features",
-    "lead": "Du kannst dem Grünerator Dateien mitgeben, statt ihren Inhalt abzutippen: ein Gesetzesentwurf, eine Studie, ein Screenshot, eine Tabelle. Er liest sie und bezieht sie in die Antwort ein."
-  },
-  {
-    "url": "/docs/features/chat/ki-chat",
-    "title": "KI-Chat",
-    "category": "Features",
-    "lead": "Der Grünerator Chat ist dein persönlicher KI-Assistent für grüne Politik. Du kannst Fragen stellen, Texte erstellen lassen, in Parteiprogrammen recherchieren und sogar Bilder generieren — alles in ei…"
-  },
-  {
-    "url": "/docs/features/chat/ki-modelle",
-    "title": "KI-Modelle",
-    "category": "Features",
-    "lead": "Beim Grünerieren kannst du selbst wählen, welches KI-Modell deine Texte erstellt. Jedes Modell hat eigene Stärken – von besonders kreativ bis besonders schnell. Standardmäßig übernimmt der Grünerator…"
-  },
-  {
-    "url": "/docs/features/chat/was-kann-ich-fragen",
-    "title": "Was kann ich fragen?",
-    "category": "Features",
-    "lead": "Der Grünerator ist kein Suchfeld mit festen Befehlen — du schreibst in normalem Deutsch, was du brauchst. Diese Seite zeigt, was dabei alles möglich ist, mit Musterfragen zum Abschauen und Weiterschr…"
-  },
-  {
-    "url": "/docs/features/einrichten/landesverbaende",
-    "title": "Landesverband-Rezepte",
-    "category": "Features",
-    "lead": "Der Grünerator hat für mehrere Landesverbände eigene, regional getunte Rezepte. Sie schreiben nicht generisch-grün, sondern im konkreten Stil des jeweiligen Landesverbands — mit den richtigen Spreche…"
-  },
-  {
-    "url": "/docs/features/einrichten/marktplatz",
-    "title": "Grüneratoren und Marktplatz",
-    "category": "Features",
-    "lead": "Im Browser findest du deine Rezepte über Mehr → Projekte → Deine Rezepte. Bestehende Agents und wiederkehrende Aufgaben erreichst du über Mehr → Grüneratoren. Offizielle und öffentlich geteilte Inhal…"
-  },
-  {
-    "url": "/docs/features/intro",
-    "title": "Features",
-    "category": "Features",
-    "lead": "Hier schlägst du nach, was eine Funktion kann. Die Seiten sind nach denselben Themen sortiert wie die Guides — dort steht Schritt für Schritt, wie du eine bestimmte Aufgabe erledigst."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/boards",
-    "title": "Boards",
-    "category": "Features",
-    "lead": "Ein Board ist eine Tafel aus Spalten und Karten — für Aufgabenverteilung, Redaktionsplanung oder den Stand einer Kampagne. Du legst es über Leeres Board an."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/dokumente",
-    "title": "Dokumente",
-    "category": "Features",
-    "lead": "Ein Dokument ist der Ort für Fließtext: Anträge, Pressemitteilungen, Protokolle, Notizen, Einladungen. Du legst es über Leeres Dokument an oder startest über Vorlagen aus einer Vorlage."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/explainables",
-    "title": "Explainables",
-    "category": "Features",
-    "lead": "Ein Explainable ist eine Erklärseite in einfacher Sprache: ein Thema in kurzen Abschnitten, dazu zwei bis drei gemalte Erklärbilder, die einen Ablauf, einen Aufbau oder ein Vorher-Nachher zeigen. Ged…"
-  },
-  {
-    "url": "/docs/features/texte-dokumente/ki-im-editor",
-    "title": "Der Grünerator im Editor",
-    "category": "Features",
-    "lead": "Jedes Office-Dokument hat eine Chat-Seitenleiste. Sie sieht aus wie der normale Chat und kann auch dasselbe — recherchieren, nachschlagen, Texte schreiben. Der Unterschied: Sie kennt das geöffnete Do…"
-  },
-  {
-    "url": "/docs/features/texte-dokumente/office",
-    "title": "Office: Dokumente, Tabellen, Folien und Boards",
-    "category": "Features",
-    "lead": "Office ist der Ort für alles, was aus Text, Zahlen und Plänen besteht. Vier Arten von Dokumenten liegen dort nebeneinander: . Im Browser öffnest du es über Mehr → Office in der Seitenleiste. Im Workp…"
-  },
-  {
-    "url": "/docs/features/texte-dokumente/podcasts",
-    "title": "Podcasts",
-    "category": "Features",
-    "lead": "Aus einer Antwort im Chat oder im Notebook macht der Grünerator einen kurzen Podcast: ein Gespräch zweier KI-Stimmen. Eine Stimme moderiert und stellt die Fragen, die sich Zuhörende ohne Vorwissen st…"
-  },
-  {
-    "url": "/docs/features/texte-dokumente/praesentationen",
-    "title": "Präsentationen",
-    "category": "Features",
-    "lead": "Eine Präsentation ist eine Folge von Folien mit eigenem Vortragsmodus. Du legst sie über Leere Präsentation an — oder lässt sie dir im Chat aus einem Thema erzeugen."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/sites",
-    "title": "Sites",
-    "category": "Features",
-    "lead": "Mit Sites baust du dir eine eigene Website für deine Kandidatur, dein Mandat oder dein Amt. Du kannst mehrere Websites anlegen, auch für ein Projekt. Du beschreibst kurz, worum es geht, die KI schläg…"
-  },
-  {
-    "url": "/docs/features/texte-dokumente/tabellen",
-    "title": "Tabellen",
-    "category": "Features",
-    "lead": "Eine Grünerator-Tabelle ist eine vollwertige Kalkulationstabelle: Formeln, Filter, Sortierung, Auswahllisten, bedingte Formatierung. Du legst sie über Leere Tabelle auf der Office-Startseite an — ode…"
-  },
-  {
-    "url": "/docs/features/wissen-projekte/notebooks",
-    "title": "Notebooks",
-    "category": "Features",
-    "lead": "Ein Notebook bündelt Dokumente zu einem Thema und macht ihren Inhalt im Grünerator durchsuchbar. Wie du dein erstes anlegst, steht im Guide Eigenes Notebook erstellen. Diese Seite beschreibt alles, w…"
-  },
-  {
-    "url": "/docs/features/wissen-projekte/papierkorb",
-    "title": "Papierkorb",
-    "category": "Features",
-    "lead": "Was du im Grünerator löschst, ist nicht sofort weg: Es liegt zunächst 30 Tage im Papierkorb. Bis dahin kannst du es wiederherstellen; danach wird es endgültig gelöscht."
-  },
-  {
-    "url": "/docs/features/wissen-projekte/projekte",
-    "title": "Projekte",
-    "category": "Features",
-    "lead": "In einem Projekt sammelst du, was zu einer Aufgabe gehört. Die Klima-AG kann zum Beispiel ihre Beschlüsse hinterlegen, Einladungen nach einem gemeinsamen Rezept schreiben und Entwürfe im Austausch be…"
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
@@ -249,6 +117,18 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "title": "Wie untertitele ich ein Video automatisch?",
     "category": "Guides",
     "lead": "Mit Auto-Untertitel machst du aus einem oder mehreren aufgenommenen Clips ein Video mit eingebrannten Untertiteln. Das funktioniert zum Beispiel für ein Reel, eine Einladung oder einen kurzen Mitschn…"
+  },
+  {
+    "url": "/docs/guides/chat/dateien-im-chat-auswerten",
+    "title": "Wie werte ich Dateien im Chat aus?",
+    "category": "Guides",
+    "lead": "Du kannst dem Grünerator Dateien mitgeben, statt ihren Inhalt abzutippen: ein Gesetzesentwurf, eine Studie, ein Screenshot, eine Tabelle. Er liest sie und bezieht sie in die Antwort ein."
+  },
+  {
+    "url": "/docs/guides/chat/im-chat-recherchieren",
+    "title": "Wie recherchiere ich im Chat?",
+    "category": "Guides",
+    "lead": "Im KI-Chat findest du in wenigen Minuten Quellen für einen Text, einen Beschluss oder eine Frage aus der Praxis."
   },
   {
     "url": "/docs/guides/einrichten/agent-umwandeln",
@@ -293,16 +173,52 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "lead": "Wenn du in einer Landesgeschäftsstelle arbeitest, kann der Grünerator mehr als generisch-grün schreiben: Er kennt die Pressemitteilungen, Beschlüsse und Wahlprogramme deines Landesverbands, schreibt…"
   },
   {
+    "url": "/docs/guides/einrichten/marktplatz-nutzen",
+    "title": "Wie finde und nutze ich etwas aus dem Marktplatz?",
+    "category": "Guides",
+    "lead": "Im Marktplatz kannst du einen Grünerator-Agent oder ein Rezept zuerst ausprobieren und dann für spätere Aufgaben speichern. Dort findest du auch öffentliche Vorlagen, Sticker, Hintergründe und Notebo…"
+  },
+  {
     "url": "/docs/guides/intro",
     "title": "Guides",
     "category": "Guides",
-    "lead": "Kurze Schritt-für-Schritt-Anleitungen für eine bestimmte Aufgabe. Sie sind nach dem sortiert, was du erledigen willst. Wenn du lieber nachschlägst, was eine Funktion kann, findest du das unter Featur…"
+    "lead": "Kurze Schritt-für-Schritt-Anleitungen für eine bestimmte Aufgabe. Sie sind nach dem sortiert, was du erledigen willst."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/antwort-weitergeben",
+    "title": "Wie gebe ich eine Antwort als Erklärseite oder Podcast weiter?",
+    "category": "Guides",
+    "lead": "Bereite eine Antwort so auf, dass andere sie leichter lesen oder anhören können. Beide Wege beginnen im Menü unter der Antwort."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
     "title": "Wie bearbeite ich ein Dokument?",
     "category": "Guides",
     "lead": "Im Dokumenteditor gibt es drei verschiedene Wege: Du kannst Text direkt bearbeiten, den Chat um eine KI-Änderung bitten oder Änderungen für andere nachvollziehbar vorschlagen. Dieser Guide zeigt, wan…"
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/dokument-teilen",
+    "title": "Wie arbeite ich gemeinsam an einem Dokument?",
+    "category": "Guides",
+    "lead": "Am Ende habt ihr ein Dokument, das ihr gemeinsam bearbeiten könnt. Du entscheidest, wer es öffnen und wer es ändern darf."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
+    "title": "Wie veröffentliche ich eine Website für meine Kandidatur?",
+    "category": "Guides",
+    "lead": "Mit Sites baust du dir eine eigene Website für deine Kandidatur, dein Mandat oder dein Amt. Du kannst mehrere Websites anlegen, auch für ein Projekt. Du beschreibst kurz, worum es geht, die KI schläg…"
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/praesentation-erstellen",
+    "title": "Wie erstelle und exportiere ich eine Präsentation?",
+    "category": "Guides",
+    "lead": "Erstelle einen Foliensatz mit Sprechernotizen, um ihn vorzutragen oder zu exportieren. Du kannst im Chat mit einem Entwurf beginnen oder in Office eine neue Leere Präsentation anlegen. In der App öff…"
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/tabellen-bearbeiten",
+    "title": "Wie bearbeite und exportiere ich eine Tabelle?",
+    "category": "Guides",
+    "lead": "Lege eine Tabelle an, prüfe deine Daten und lade sie als Excel-Datei herunter. Du kannst auf der Office-Startseite mit Leere Tabelle anfangen oder im Chat mit einem Entwurf starten. In der App öffnet…"
   },
   {
     "url": "/docs/guides/texte-dokumente/text-vertonen",
@@ -359,16 +275,40 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "lead": "Die Sitzung ist vorbei – aber das Protokoll und die Aufgabenliste fehlen noch? Sally übernimmt die Aufzeichnung und Transkription. Im Grünerator verarbeitest du die Gesprächsinhalte weiter, etwa zu e…"
   },
   {
+    "url": "/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen",
+    "title": "Wie plane ich Aufgaben mit einem Board?",
+    "category": "Guides",
+    "lead": "Mit einem Board plant ihr Aufgaben für eine Kampagne oder Redaktion. Spalten zeigen den Stand, Karten enthalten die Aufgaben. Der Grünerator kann bei Recherche und Entwürfen mitarbeiten."
+  },
+  {
     "url": "/docs/guides/wissen-projekte/eigenes-notebook-erstellen",
-    "title": "Wie erstelle ich ein eigenes Notebook?",
+    "title": "Eigenes Notebook",
     "category": "Guides",
     "lead": "In etwa zehn Minuten legst du ein eigenes Notebook an, das eure Dokumente bündelt und ihren Inhalt im Grünerator durchsuchbar macht — für Anträge, Beschlüsse, Programme oder Pressemitteilungen. Du br…"
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/im-projekt-chatten",
+    "title": "Wie nutze ich Projektwissen im Chat?",
+    "category": "Guides",
+    "lead": "Im Projektchat kannst du aus gemeinsamen Beschlüssen, Dateien oder Notebooks einen Entwurf machen."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/inhalte-wiederherstellen",
+    "title": "Wie stelle ich gelöschte Inhalte wieder her?",
+    "category": "Guides",
+    "lead": "Was du im Grünerator löschst, ist nicht sofort weg: Es liegt zunächst 30 Tage im Papierkorb. Bis dahin kannst du es wiederherstellen; danach wird es endgültig gelöscht."
   },
   {
     "url": "/docs/guides/wissen-projekte/magic-search-in-notebooks-nutzen",
     "title": "Wie nutze ich Magic Search in einem Notebook?",
     "category": "Guides",
     "lead": "Mit Magic Search findest du passende Quellen oder lässt Fragen aus einem Notebook beantworten, ohne Suche oder Chat zu wählen."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/notebook-teilen",
+    "title": "Wie teile ich ein Notebook?",
+    "category": "Guides",
+    "lead": "Nach dem Anlegen gehört das Notebook dir. Du kannst es einem Team zur Verfügung stellen oder es für angemeldete Personen deines Landes freigeben."
   },
   {
     "url": "/docs/guides/wissen-projekte/projekt-erstellen",
@@ -465,6 +405,12 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "title": "Inhaltsdatenbank",
     "category": "Sonstiges",
     "lead": "Der Grünerator durchsucht und indexiert Inhalte aus verschiedenen Quellen der Grünen Partei. Insgesamt sind 1.627.585 Vektoren in der Datenbank gespeichert."
+  },
+  {
+    "url": "/docs/sonstiges/notebook",
+    "title": "Deine Daten im Grünerator",
+    "category": "Sonstiges",
+    "lead": "Landesverbände und Abgeordnetenbüros können ein Grünerator Notebook erwerben und eigene Daten in den Grünerator einpflegen. Damit ermöglicht ihr, dass Basismitglieder und Kommunalos den Grünerator da…"
   },
   {
     "url": "/docs/sonstiges/wie-diese-doku-entsteht",
@@ -751,7 +697,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Politische Kommunikation gehört in europäische Hände",
     "anchor": "#politische-kommunikation-gehört-in-europäische-hände",
     "category": "Basics",
-    "text": "Wenn Parteien, Abgeordnete und Ehrenamtliche KI-Werkzeuge nutzen, fließen politische Inhalte durch fremde Infrastruktur – Kampagnentexte, Pressemitteilungen, interne Strategien. Bei den meisten KI-Tools landen diese Daten auf US-Servern, verarbeitet von Unternehmen, die weder europäischem Recht noch demokratischer Kontrolle unterliegen. Der Grünerator ist die souveräne Alternative: 100% europäische Infrastruktur, 100% europäische Anbieter, 100% europäische Ausgaben. Deine politische Arbeit verlässt niemals die EU – egal ob Text, Bild, Sprache oder Suche."
+    "text": "Wenn Parteien, Abgeordnete und Ehrenamtliche KI-Werkzeuge nutzen, fließen politische Inhalte durch fremde Infrastruktur – Kampagnentexte, Pressemitteilungen, interne Strategien. Bei den meisten KI-Tools landen diese Daten auf US-Servern, verarbeitet von Unternehmen, die weder europäischem Recht noch demokratischer Kontrolle unterliegen. Der Grünerator setzt für Text, Bild, Sprache und Suche auf europäische Anbieter. Die Liste unten nennt die jeweiligen Verarbeitungswege, einschließlich des globalen Ausweichwegs bei der Bilderzeugung."
   },
   {
     "url": "/docs/basics/gruenerator-pro-eu",
@@ -799,7 +745,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Datenschutz per Design",
     "anchor": "#datenschutz-per-design",
     "category": "Basics",
-    "text": "Anders als andere Seiten trackt der Grünerator nicht und kann völlig anonym verwendet werden. Er verwendet ausschließlich EU-Server zur Verarbeitung der KI-Eingaben und bietet mit offenen Modellen bei europäischen Anbietern zusätzliche Datensouveränität. Der Grünerator setzt dabei bewusst auf europäische Technologieanbieter wie Mistral AI (Frankreich) und Black Forest Labs (Deutschland), um die digitale Souveränität Europas zu stärken."
+    "text": "Anders als andere Seiten trackt der Grünerator nicht und kann völlig anonym verwendet werden. Er verwendet überwiegend europäische Server zur Verarbeitung der KI-Eingaben und bietet mit offenen Modellen bei europäischen Anbietern zusätzliche Datensouveränität. Der Grünerator setzt dabei bewusst auf europäische Technologieanbieter wie Mistral AI (Frankreich) und Black Forest Labs (Deutschland), um die digitale Souveränität Europas zu stärken."
   },
   {
     "url": "/docs/basics/intro",
@@ -968,38 +914,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#zwei-begriffe-die-unsere-rechnung-beeinflussen",
     "category": "Basics",
     "text": "PUE (Power Usage Effectiveness) beschreibt die Effizienz eines Rechenzentrums. Ein PUE von 1,0 hieße: Jeder Watt Strom versorgt direkt die IT. Bei einem PUE von 1,25 kommen auf 100 Watt Rechenarbeit weitere 25 Watt für Kühlung, Stromversorgung und andere Infrastruktur hinzu. Darum rechnen wir den PUE in die Energie einer Anfrage ein. Netzintensität meint hier nicht die Auslastung des Internets, sondern den CO₂-Gehalt des Stromnetzes: Wie viele Gramm CO₂ bei einer Kilowattstunde Strom am Rechenzentrumsstandort entstehen. Dieser Wert kann je Land, Region und Tageszeit schwanken – etwa wenn viel Wind- oder Solarstrom verfügbar ist. GreenPT erklärt diesen Ansatz und seine PUE-Werte auf seiner Nachhaltigkeitsseite; dort werden für einzelne Rechenzentren auch stündliche CO₂-Daten genutzt. Wo wir einen direkt gemessenen Anbieterwert erhalten, übernehmen wir ihn. Andernfalls verwenden wir die dokumentierte standortbasierte Netzintensität und weisen die Unsicherheit aus."
-  },
-  {
-    "url": "/docs/basics/notebook",
-    "pageTitle": "Deine Daten im Grünerator",
-    "heading": "Deine Daten im Grünerator",
-    "anchor": "",
-    "category": "Basics",
-    "text": "Landesverbände und Abgeordnetenbüros können ein Grünerator Notebook erwerben und eigene Daten in den Grünerator einpflegen. Damit ermöglicht ihr, dass Basismitglieder und Kommunalos den Grünerator dauerhaft kostenfrei nutzen können. Zur Einführung in Funktionen, Datenschutz und Open‑Source‑Grundlagen siehe die Einführung."
-  },
-  {
-    "url": "/docs/basics/notebook",
-    "pageTitle": "Deine Daten im Grünerator",
-    "heading": "Ablauf & Kontakt",
-    "anchor": "#ablauf--kontakt",
-    "category": "Basics",
-    "text": "Größe bestimmen und Preis zuordnen (LV). Kontakt aufnehmen per E‑Mail an info@moritz-waechter.de und Notebook anfragen. Eigene Daten einpflegen und interne Bekanntmachung – ab dann profitieren alle Ehrenamtlichen unmittelbar."
-  },
-  {
-    "url": "/docs/basics/notebook",
-    "pageTitle": "Deine Daten im Grünerator",
-    "heading": "Preise für Landesverbände (pro Notebook / Jahr)",
-    "anchor": "#preise-für-landesverbände-pro-notebook--jahr",
-    "category": "Basics",
-    "text": "Groß (≥ 20.000): 7.000 € Baden‑Württemberg, Bayern, Nordrhein‑Westfalen Mittel (10.000–19.999): 3.500 € Berlin, Hessen, Niedersachsen Klein (5.000–9.999): 1.500 € Hamburg, Rheinland‑Pfalz, Schleswig‑Holstein Sehr klein (< 5.000): 750 € Bremen, Saarland Ostdeutsche Landesverbände: kostenfrei Brandenburg, Mecklenburg‑Vorpommern, Sachsen, Sachsen‑Anhalt, Thüringen"
-  },
-  {
-    "url": "/docs/basics/notebook",
-    "pageTitle": "Deine Daten im Grünerator",
-    "heading": "Warum ein Notebook erwerben?",
-    "anchor": "#warum-ein-notebook-erwerben",
-    "category": "Basics",
-    "text": "Eigene Daten im Grünerator: Eure Inhalte, Positionen und Beschlüsse fließen direkt in die KI‑gestützten Antworten ein. Sicherer, dauerhafter, kostenfreier Zugang für Basismitglieder. Priorisierte Weiterentwicklung zugunsten der kommunalen Arbeit und Ehrenamtlichen."
   },
   {
     "url": "/docs/basics/open-source",
@@ -1402,1318 +1316,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Sammlung | Urheber:in | Anzahl | Lizenz | Quelle | --------------------- | ----------------------------- | ------ | --------------------------------------------------------------------- | --------------------------------------------------------- | unDraw | Katerina Limpitsouni | 1.608 | unDraw-Lizenz (frei, ohne Namensnennung) | undraw.co | Open Peeps | Pablo Stanley | 189 | CC0 (Public Domain) | openpeeps.com | Free Gophers Pack | Maria Letta | 153 | CC0 (Public Domain) | GitHub | illlustrations.co | Vijay Verma | 131 | MIT | illlustrations.co | Transhumans | Pablo Stanley | 38 | Kostenlos (privat & kommerziell) | transhumans.xyz | Open Doodles | Pablo Stanley | 33 | CC0 (Public Domain) | opendoodles.com | Humaaans | Pablo Stanley | 32 | Kostenlos (privat & kommerziell) | humaaans.com | React Kawaii | Miuki Miu (Elizabet Oliveira) | 11 | MIT | reactkawaii.com |"
   },
   {
-    "url": "/docs/features/bilder-videos/parteitage",
-    "pageTitle": "Parteitage",
-    "heading": "Parteitage",
-    "anchor": "",
-    "category": "Features",
-    "text": "Unter Parteitage (/parteitage) liegen die Reden eines Parteitags, geschnitten als Reels im 9:16-Format. Jeder Parteitag hat eine eigene Seite mit allen Reden, der Statistik und der Karte."
-  },
-  {
-    "url": "/docs/features/bilder-videos/parteitage",
-    "pageTitle": "Parteitage",
-    "heading": "Eine Rede weiterverwenden",
-    "anchor": "#eine-rede-weiterverwenden",
-    "category": "Features",
-    "text": "Bei jeder Rede stehen zwei Wege offen: In Editor laden öffnet die Rede im Video Editor. Dort kannst du die Rede schneiden und gestalten. Nur untertiteln untertitelt die ganze Rede auf dem Server. Du bekommst ein fertiges Video, das du mit Herunterladen speicherst. Wie du Text oder Darstellung änderst, zeigt der Guide zu Auto-Untertitel. Ist die Originaldatei nicht mehr vorhanden, steht „Quelle nicht mehr verfügbar“ am Projekt im Simple Reel, das du aus der Rede erstellt hast."
-  },
-  {
-    "url": "/docs/features/bilder-videos/parteitage",
-    "pageTitle": "Parteitage",
-    "heading": "Kartenquelle",
-    "anchor": "#kartenquelle",
-    "category": "Features",
-    "text": "Die Karte beruht auf den Verwaltungsgrenzen VG250: © GeoBasis-DE / BKG (2026), dl-de/by-2.0."
-  },
-  {
-    "url": "/docs/features/bilder-videos/parteitage",
-    "pageTitle": "Parteitage",
-    "heading": "Statistik",
-    "anchor": "#statistik",
-    "category": "Features",
-    "text": "Die Statistik des Parteitags zeigt drei Dinge: Kreisfreie Städte und Kreise: Woher kamen die Redebeiträge, dargestellt auf einer Karte. Wahlergebnisse: Ergebnisse der Wahlgänge des Parteitags. Themen: Worüber gesprochen wurde. Bei Vergleichen prüft der Grünerator, ob ein Unterschied zufällig sein kann. Weil viele Vergleiche gleichzeitig laufen, wird die Falschentdeckungsrate nach Benjamini-Hochberg korrigiert. Das Ergebnis trägt eine von zwei Kennzeichnungen: Hinweis: Auffälligkeit, die ein Blick wert ist, aber nach der Korrektur nicht sicher genug ist. belastbar: Der Unterschied besteht auch nach der Korrektur. Eine Auswertung nach Geschlecht gibt es nicht. Bei Wahlplätzen unterscheidet der Grünerator nur zwischen Frauenplatz und offenem Platz."
-  },
-  {
-    "url": "/docs/features/bilder-videos/parteitage",
-    "pageTitle": "Parteitage",
-    "heading": "Zugang",
-    "anchor": "#zugang",
-    "category": "Features",
-    "text": "Vorerst sind Parteitage nur für Instanz-Admins sichtbar; für alle anderen Personen existiert die Seite noch nicht. Zunächst sind Parteitage passwortgeschützt. Das Passwort bekommst du von den Verantwortlichen, es steht nicht im Grünerator. Auf der Seite des Parteitags gibst du es unter Entsperren ein. Parteitage ohne Passwort sind für alle eingeloggten Personen des passenden Landes (Deutschland oder Österreich) offen."
-  },
-  {
-    "url": "/docs/features/bilder-videos/sharepics",
-    "pageTitle": "Sharepics: alle Varianten auf einen Blick",
-    "heading": "Sharepics: alle Varianten auf einen Blick",
-    "anchor": "",
-    "category": "Features",
-    "text": "Der Sharepic-Creator macht aus einem kurzen Auftrag ein Einzelbild oder ein Karussell im passenden Grünen-Design. Welches Design verwendet wird, richtet sich nach deinem Land im Grünerator. Der Creator kennt genau diese 15 Formen: Einzelbild, Zitat, Karussell, Interview, Infografik, Diagramm, Große Zahl, Rechnung, Termine, Schlagzeile, Bingo, Vergleich, Faktencheck, Faktenbild und Veranstaltung. Du kannst eine Form ausdrücklich nennen oder den Grünerator eine passende auswählen lassen. Prüfe Texte, Zahlen, Zitate und Quellen vor jeder Veröffentlichung. Die Aussagen und Daten in den folgenden Bildern sind erfundene Beispiele."
-  },
-  {
-    "url": "/docs/features/bilder-videos/sharepics",
-    "pageTitle": "Sharepics: alle Varianten auf einen Blick",
-    "heading": "Deutschland",
-    "anchor": "#deutschland",
-    "category": "Features",
-    "text": "Deutsche Sharepics verwenden die Schriften GrüneType Neue und PT Sans, flächige Farben und die Wort-Bild-Marke von BÜNDNIS 90/DIE GRÜNEN. Für Hervorhebungen kann der Creator grüne Textmarker-Boxen sowie handgezeichnete Kreise und Unterstreichungen einsetzen. Emoji-Liste: ein passendes Symbol vor jedem Punkt Handgezeichnet: Schlüsselwörter einkreisen oder unterstreichen Diagramm: Daten in einer Karte mit sichtbarer Quelle Nur im deutschen Design gibt es außerdem: die acht Farben Tanne, Dunkeltanne, Grasgrün, Mint, Hellgrau, Creme, Aubergine und Weiß einen randlos geteilten Vergleich mit „VS“ zwischen zwei Spalten eine Liste im Kasten, bei der Kennzahlen als Textmarker hervorgehoben werden ein farbiges Kopfband über Karten und eine große, blasse Sonnenblume auf Farbflächen besonders lange Zitate und Textseiten, etwa für Interviews"
-  },
-  {
-    "url": "/docs/features/bilder-videos/sharepics",
-    "pageTitle": "Sharepics: alle Varianten auf einen Blick",
-    "heading": "Formen in Deutschland und Österreich",
-    "anchor": "#formen-in-deutschland-und-österreich",
-    "category": "Features",
-    "text": "Die 15 Formen stehen in beiden Ländern zur Verfügung: Form | Was entsteht | ------------- | ------------------------------------------------------------------------------- | Einzelbild | eine große Aussage auf einer Farbfläche oder einem Foto | Zitat | eine Aussage mit Name, Funktion und optionaler Quelle | Karussell | drei bis acht zusammenhängende Slides | Interview | Cover-Zitat, danach Slides mit Frage und Antwort und ein Schluss | Infografik | kurze Informationen als Raster, Ablauf, Mengenvergleich, Anteil oder große Zahl | Diagramm | Werte als Balken, Balken quer, Linie, Kreis oder Donut | Große Zahl | eine Kennzahl über Text, als Riesenzahl oder im Countdown-Kreis | Rechnung | Zahlen oder Begriffe, die Schritt für Schritt verrechnet werden | Termine | zwei bis sechs Termine gemeinsam auf einer Slide | Schlagzeile | eine Meldung als Zeitungsausriss oder Karte; dazu gehört auch „Good News“ | Bingo | neun oder 16 kurze Aussagen in einem Raster | Vergleich | zwei Positionen oder Pläne direkt gegenübergestellt | Faktencheck | bis zu drei Paare aus Mythos und Fakt | Faktenbild | eine Zahl oder ein Diagramm vor einem eigens KI-generierten Hintergrundmotiv | Veranstaltung | ein"
-  },
-  {
-    "url": "/docs/features/bilder-videos/sharepics",
-    "pageTitle": "Sharepics: alle Varianten auf einen Blick",
-    "heading": "Formen in Deutschland und Österreich",
-    "anchor": "#formen-in-deutschland-und-österreich",
-    "category": "Features",
-    "text": "einzelner Termin mit Datum, Uhrzeit und Ort |"
-  },
-  {
-    "url": "/docs/features/bilder-videos/sharepics",
-    "pageTitle": "Sharepics: alle Varianten auf einen Blick",
-    "heading": "Gemeinsame Gestaltungsmöglichkeiten",
-    "anchor": "#gemeinsame-gestaltungsmöglichkeiten",
-    "category": "Features",
-    "text": "Die Formen lassen sich mit diesen Bausteinen kombinieren: Bereich | Varianten | -------------------- | ------------------------------------------------------------------------------------------------ | Ausgabe | eine Slide; Karussell mit drei bis acht Slides | Format | 4:5; 3:4 | Hintergrund | Farbfläche; Foto über die ganze Fläche; Foto oben; Foto unten | Foto in der Slide | Streifen oben; Streifen unten; Karte; Kreis; freigestellte Person | Fotofilter | grün eingefärbt; Graustufen; Original | Text | Dachzeile; mehrzeilige Überschrift; kurzer Text; Absatz; Zitat; Frage und Antwort; Button | Hervorhebungen | farbiges Schlüsselwort; handgezeichneter Kreis; handgezeichnete Unterstreichung | Listen | Punkte; Ziffern; Pfeile; Haken; Emojis; Iconliste | Daten und Fakten | fünf Diagrammarten im Feinschliff; Vergleich; Faktencheck; Rechnung; Termine; Bingo; Schlagzeile | Große Zahl | Zahl über Text; Riesenzahl; Countdown | Infografik | Raster; Ablauf; Mengen; Anteil; große Zahl | Karussell-Navigation | keine; Pfeil; Pfeil und Punkte; Pfeil und Seitenzahl; nur Seitenzahl | Nummerierung | aus; große Ziffer; Ziffer im Hintergrund | Schluss-Slide | Ausruf; Kernsatz; Petition | Im"
-  },
-  {
-    "url": "/docs/features/bilder-videos/sharepics",
-    "pageTitle": "Sharepics: alle Varianten auf einen Blick",
-    "heading": "Gemeinsame Gestaltungsmöglichkeiten",
-    "anchor": "#gemeinsame-gestaltungsmöglichkeiten",
-    "category": "Features",
-    "text": "vollständigen Canvas-Editor kannst du bei Diagrammen zusätzlich die Art Fläche auswählen. Außerdem kann der Creator Datum, Uhrzeit, Ort, Störer und Quellenangaben ergänzen. Alle sechs Beispiele auf dieser Seite wurden vollständig mit dem aktuellen Sharepic-Renderer des Grünerators erzeugt."
-  },
-  {
-    "url": "/docs/features/bilder-videos/sharepics",
-    "pageTitle": "Sharepics: alle Varianten auf einen Blick",
-    "heading": "Mit anderen teilen",
-    "anchor": "#mit-anderen-teilen",
-    "category": "Features",
-    "text": "Über Teilen → Personen gibst du ein Sharepic an einzelne Personen weiter. Stell den Zugriffsmodus auf Mit Anmeldung und schick den Link weiter: Wer ihn angemeldet öffnet, steht danach in der Liste der Personen mit Zugriff. Dort legst du fest, ob jemand nur ansehen oder auch bearbeiten darf, und kannst den Zugriff jederzeit wieder entziehen. Daneben kannst du ein Sharepic mit deinen Projekten teilen. Anders als Dokumente lassen sich Sharepics nicht öffentlich teilen — der Link funktioniert immer nur mit Anmeldung. Das fertige Bild weiterzugeben, geht wie gewohnt über Teilen → Teilen oder den Download."
-  },
-  {
-    "url": "/docs/features/bilder-videos/sharepics",
-    "pageTitle": "Sharepics: alle Varianten auf einen Blick",
-    "heading": "Österreich",
-    "anchor": "#österreich",
-    "category": "Features",
-    "text": "Österreichische Sharepics verwenden Gotham Narrow für klare, kompakte Überschriften und Vollkorn für gelbe Akzente. Dazu kommen die österreichische Farbwelt und der typische handgezeichnete Weiter-Pfeil. Emoji-Liste: dieselbe Form im österreichischen Design Handgezeichnet: Kreis und Unterstreichung in Gelb Diagramm: dieselben Daten im österreichischen Design Im österreichischen Design stehen die drei Farben Dunkelgrün, Hellgrün und Weiß zur Verfügung. Auf dunklen Flächen und Fotos hebt der Creator einzelne Wörter gelb hervor. Das Logo erscheint vor allem am Ende eines Karussells."
-  },
-  {
-    "url": "/docs/features/bilder-videos/sharepics",
-    "pageTitle": "Sharepics: alle Varianten auf einen Blick",
-    "heading": "Selbst ausprobieren",
-    "anchor": "#selbst-ausprobieren",
-    "category": "Features",
-    "text": "Im Einsteiger*innen-Guide „Wie erstelle ich ein Sharepic?“ findest du den vollständigen Ablauf für Web und App, Beispiel-Eingaben und die Checkliste vor dem Veröffentlichen."
-  },
-  {
-    "url": "/docs/features/chat/dateien-hinzufuegen",
-    "pageTitle": "Dateien hinzufügen",
-    "heading": "Dateien hinzufügen",
-    "anchor": "",
-    "category": "Features",
-    "text": "Du kannst dem Grünerator Dateien mitgeben, statt ihren Inhalt abzutippen: ein Gesetzesentwurf, eine Studie, ein Screenshot, eine Tabelle. Er liest sie und bezieht sie in die Antwort ein."
-  },
-  {
-    "url": "/docs/features/chat/dateien-hinzufuegen",
-    "pageTitle": "Dateien hinzufügen",
-    "heading": "Grenzen",
-    "anchor": "#grenzen",
-    "category": "Features",
-    "text": "| | ------------------------------------- | ---------------------------- | Dateien pro Nachricht | | Größe je Datei | | Alle Dateien einer Nachricht zusammen | | Wählst du mehrere Dateien auf einmal aus und der Grünerator kann eine davon nicht lesen, bekommst du für diese eine Datei einen Hinweis mit der Liste der erlaubten Typen. Die übrigen Dateien der Auswahl hängen ganz normal an — du musst nichts erneut anhängen."
-  },
-  {
-    "url": "/docs/features/chat/dateien-hinzufuegen",
-    "pageTitle": "Dateien hinzufügen",
-    "heading": "Was damit gut funktioniert",
-    "anchor": "#was-damit-gut-funktioniert",
-    "category": "Features",
-    "text": "Anträge und politische Dokumente — einen bestehenden Antrag hochladen und um eine Fassung für den eigenen Kreisverband bitten. Einen Gesetzesentwurf hochladen und nach den Punkten fragen, die für die Kommune relevant sind. Pressearbeit — eine Studie hochladen und eine Pressemitteilung daraus entwickeln lassen, mit den Zahlen aus dem Papier statt aus dem Gedächtnis. Tabellen und Zahlen — eine Excel- oder CSV-Datei hochladen und daraus eine Auswertung, eine Grafik oder eine fertige Grünerator-Tabelle machen lassen. Eine angehängte Tabelle bleibt im Chat, damit Folgefragen darauf weiterrechnen können — auch wenn du eine Freigabe zum Auswerten offen lässt oder ablehnst. Sie geht erst mit dem Chat. Dass eine Zahl aus deiner Datei stammt, heißt nicht, dass sie richtig übernommen wurde. Prüf sie, bevor der Text nach außen geht — mehr dazu unter Risiken und Gefahren von LLMs. Dateitypen und Grenzwerte stammen direkt aus dem Programmcode. Ändert sich dort etwas, schlägt die Doku-Prüfung an, bis diese Seite nachgezogen ist."
-  },
-  {
-    "url": "/docs/features/chat/dateien-hinzufuegen",
-    "pageTitle": "Dateien hinzufügen",
-    "heading": "Was du hochladen kannst",
-    "anchor": "#was-du-hochladen-kannst",
-    "category": "Features",
-    "text": "Deutlich mehr als nur PDFs und Bilder: Quellcode-Dateien werden an ihrer Endung erkannt, nicht am Dateityp — Browser melden .ts sonst als Video und würden die Datei ablehnen."
-  },
-  {
-    "url": "/docs/features/chat/dateien-hinzufuegen",
-    "pageTitle": "Dateien hinzufügen",
-    "heading": "Wo du Dateien anhängst",
-    "anchor": "#wo-du-dateien-anhängst",
-    "category": "Features",
-    "text": "Öffne das Plus-Menü links im Eingabefeld und wähle Vom Gerät hochladen für eine neue Datei oder Vorhandene Datei für eine, die schon in der Cloud, in deinen Dokumenten oder in einem Notebook liegt. Bereits gespeicherte Dateien und Texte kannst du auch über @docs („Dokument einfügen“) auswählen — @datei findet den Eintrag weiterhin. Dazu gehören auch Inhalte, die in eines deiner Projekte geteilt wurden. So nutzt du Dateien und Notebooks im Projektchat."
-  },
-  {
-    "url": "/docs/features/chat/ki-chat",
-    "pageTitle": "KI-Chat",
-    "heading": "KI-Chat",
-    "anchor": "",
-    "category": "Features",
-    "text": "Der Grünerator Chat ist dein persönlicher KI-Assistent für grüne Politik. Du kannst Fragen stellen, Texte erstellen lassen, in Parteiprogrammen recherchieren und sogar Bilder generieren — alles in einer Chat-Oberfläche. Die Tabellen auf dieser Seite (Rezepte, Quellen, Werkzeuge) werden direkt aus dem Code des Grünerators erzeugt — sie zeigen also genau das, was der Chat gerade kann. Wie das funktioniert, steht unter Wie diese Doku entsteht."
-  },
-  {
-    "url": "/docs/features/chat/ki-chat",
-    "pageTitle": "KI-Chat",
-    "heading": "Agents aufrufen",
-    "anchor": "#agents-aufrufen",
-    "category": "Features",
-    "text": "Für Anträge, Reden, Wahlprogramme und Bürger*innenanfragen gibt es eigene Agents — du findest offizielle und öffentliche Agents im Marktplatz. Bestehende eigene Agents kannst du über /grueneratoren öffnen und in ein Rezept oder Projekt umwandeln. Sie stehen außerdem in derselben @-Liste wie die Rezepte: deine eigenen unter eigene. Hat jemand aus einem deiner Projekte einen Agenten mit dem Projekt geteilt, steht er dort unter aus deinen Projekten, mit dem Namen des Projekts, aus der er kommt. Ein @-Aufruf wechselt für diese eine Nachricht auf diesen Agenten; ein Rezept, das du vorher gewählt hast, bleibt dabei aktiv."
-  },
-  {
-    "url": "/docs/features/chat/ki-chat",
-    "pageTitle": "KI-Chat",
-    "heading": "Dateien im Chat",
-    "anchor": "#dateien-im-chat",
-    "category": "Features",
-    "text": "Du kannst PDFs und Bilder direkt im Chat hochladen, um sie als Kontext für deine Frage zu verwenden. Öffne dazu das „+\"-Menü im Eingabefeld und wähle Vom Gerät hochladen. Was du schon gespeichert hast – Dokumente, Notebooks, Texte oder Dateien aus der Cloud –, findest du unter Vorhandene Datei. Eine Webseite gibst du am schnellsten mit, indem du ihre URL direkt ins Eingabefeld einfügst. Mehr Details zu unterstützten Dateitypen und Einschränkungen findest du unter Dateien hinzufügen."
-  },
-  {
-    "url": "/docs/features/chat/ki-chat",
-    "pageTitle": "KI-Chat",
-    "heading": "Externe Dienste (Konnektoren)",
-    "anchor": "#externe-dienste-konnektoren",
-    "category": "Features",
-    "text": "Du kannst auch externe Dienste wie Notion, Tally oder Todoist per @-Mention nutzen — z. B. „Erstelle ein Anmeldeformular mit @tally\". Dafür verbindest du den Dienst einmalig unter Konnektoren. Wie das geht, steht im Guide Wie richte ich Konnektoren für den Chat ein?."
-  },
-  {
-    "url": "/docs/features/chat/ki-chat",
-    "pageTitle": "KI-Chat",
-    "heading": "Gespräch starten",
-    "anchor": "#gespräch-starten",
-    "category": "Features",
-    "text": "Im Browser kannst du den Chat direkt öffnen. Wenn du das Startseitenlayout Tabs nutzt, gibt es in der Seitenleiste einen eigenen Eintrag Chat. Bei Alles auf einer Seite steht das Eingabefeld oben im Workplace. In einem geöffneten Gespräch siehst du: Eingabefeld unten zum Schreiben deiner Nachricht Seitenleiste links mit deinem Gesprächsverlauf — Projektchats startest du auf der Projektseite und findest sie dort unter Bisherige Chats. Mehr dazu unter Im Projekt chatten. „+\"-Menü links im Eingabefeld — Dateien anhängen, Websuche und Dokumentensuche ein- und ausschalten, Rezepte, Rollen, Konnektoren und die Erstellen-Werkzeuge Modell-Auswahl rechts unten im Eingabefeld Jedes Gespräch wird als eigener Thread mit eigener Adresse (/chat/…) gespeichert. Du kannst jederzeit ein neues Gespräch beginnen oder in der Seitenleiste zu einem früheren Gespräch zurückkehren."
-  },
-  {
-    "url": "/docs/features/chat/ki-chat",
-    "pageTitle": "KI-Chat",
-    "heading": "Quellen durchsuchen",
-    "anchor": "#quellen-durchsuchen",
-    "category": "Features",
-    "text": "Der Chat kann gezielt in grünen Parteiprogrammen, Beschlüssen und Dokumenten recherchieren. Tippe @ im Eingabefeld, um eine Quelle auszuwählen. @alle Alle Quellen @grundsatz Grundsatzprogramm @bundestagsfraktion Bundestagsfraktion @at Grüne Österreich @wahlpruefsteine Wahlprüfsteine @thüringen Grüne Thüringen @kommunalwiki KommunalWiki @plenum Bundestag: Reden & Drucksachen @berlin Grüne Berlin @gruenblog Grünblog @transparenz Abgeordnetenwatch @mv Grüne Mecklenburg-Vorpommern @brandenburg Grüne Brandenburg @bayern Grüne Bayern @sachsen-anhalt Grüne Sachsen-Anhalt @hessen Grüne Hessen @saar Grüne Saarland @sachsen Grüne Sachsen @nrw Grüne NRW @landtagnrw Landtag NRW @agh Abgeordnetenhaus Berlin Weitere Landesverbände werden laufend ergänzt. Wenn dein Landesverband ein Grünerator Notebook erworben hat, erscheinen eure Daten automatisch als Quelle. Deine @-Mentions erscheinen als Chips in der gesendeten Nachricht und der Chat merkt sie sich: Folgefragen wie „fasse das kürzer\" bleiben automatisch bei der gewählten Quelle bzw. dem gewählten Werkzeug."
-  },
-  {
-    "url": "/docs/features/chat/ki-chat",
-    "pageTitle": "KI-Chat",
-    "heading": "Quellenangaben",
-    "anchor": "#quellenangaben",
-    "category": "Features",
-    "text": "Wenn der Chat in Dokumenten oder im Web recherchiert, zeigt er dir die verwendeten Quellen an: Nummerierte Badges im Text (z.B. [1], [2]) verweisen auf die genutzten Quellen Klick auf einen Badge zeigt dir Titel, URL und einen Textauszug Gruppierte Quellenübersicht unterhalb der Antwort mit allen verwendeten Dokumenten Quellenangaben helfen dir, die Antworten des Grünerators nachzuvollziehen und zu überprüfen. Du kannst jede Quelle direkt anklicken, um das Originaldokument zu öffnen."
-  },
-  {
-    "url": "/docs/features/chat/ki-chat",
-    "pageTitle": "KI-Chat",
-    "heading": "Rezepte auswählen",
-    "anchor": "#rezepte-auswählen",
-    "category": "Features",
-    "text": "Rezepte sind spezialisierte Schreib-Modi, die auf bestimmte Textarten optimiert sind — sie kennen den richtigen Ton, die Struktur und die Längenvorgaben der jeweiligen Plattform. So wählst du ein Rezept: Tippe @ im Eingabefeld und wähle aus der Liste — Rezepte stehen dort ganz oben, oder öffne das „+\"-Menü im Eingabefeld — dort findest du auch die Rezept-Bibliothek mit allen Rezepten @presse Pressemitteilung @instagram Instagram @facebook Facebook @twitter Twitter / X @linkedin LinkedIn @reel Reel / TikTok @aktion Aktionsideen @wahlpruefstein Wahlprüfsteine @buergermail Bürgerinnen-Mail @antrag Antrag für Stadt- oder Gemeinderat @rede Rede @bundestagsrecherche Bundestag-Recherche @visuelle-bausteine Diagramme & Grafiken @sharepic-gestalten Sharepic gestalten @presse-berlin-partei PM Berlin (Partei) @presse-berlin-fraktion PM Berlin (Fraktion) @insta-berlin Insta Berlin @presse-mv-partei PM MV (Partei) @presse-mv-fraktion PM MV (Fraktion) @insta-mv Insta MV @presse-thueringen PM Thüringen @insta-thueringen Insta Thüringen @presse-brandenburg PM Brandenburg @insta-brandenburg Insta Brandenburg @presse-bayern-partei PM Bayern (Partei) @presse-bayern-fraktion PM Bayern (Fraktion)"
-  },
-  {
-    "url": "/docs/features/chat/ki-chat",
-    "pageTitle": "KI-Chat",
-    "heading": "Rezepte auswählen",
-    "anchor": "#rezepte-auswählen",
-    "category": "Features",
-    "text": "@presse-hessen-partei PM Hessen (Partei) @presse-hessen-fraktion PM Hessen (Fraktion) @presse-at Aussendung (AT) @presse-nrw PM NRW @presse-saarland PM Saarland @presse-sachsen PM Sachsen @presse-sachsen-anhalt-partei PM Sachsen-Anhalt (Partei) @presse-sachsen-anhalt-fraktion PM Sachsen-Anhalt (Fraktion) @insta-nrw Insta NRW @insta-saarland Insta Saarland @insta-sachsen Insta Sachsen @insta-bayern Insta Bayern @insta-hessen Insta Hessen @insta-sachsen-anhalt Insta Sachsen-Anhalt @insta-at Insta Österreich @buerger-at Bürgerinnen-Mail Österreich @buerger-bayern Bürgerinnen-Mail Bayern @buerger-berlin Bürgerinnen-Mail Berlin @buerger-brandenburg Bürgerinnen-Mail Brandenburg @buerger-hamburg Bürgerinnen-Mail Hamburg @buerger-hessen Bürgerinnen-Mail Hessen @buerger-mv Bürgerinnen-Mail Mecklenburg-Vorpommern @buerger-nrw Bürgerinnen-Mail NRW @buerger-saarland Bürgerinnen-Mail Saarland @buerger-sachsen Bürgerinnen-Mail Sachsen @buerger-sachsen-anhalt Bürgerinnen-Mail Sachsen-Anhalt @buerger-schleswig-holstein Bürgerinnen-Mail Schleswig-Holstein @buerger-thueringen Bürgerinnen-Mail Thüringen @gj-insta Insta GRÜNE JUGEND @gj-insta-at Insta Grüne Jugend @wahlpruefstein-at Wahlprüfsteine"
-  },
-  {
-    "url": "/docs/features/chat/ki-chat",
-    "pageTitle": "KI-Chat",
-    "heading": "Rezepte auswählen",
-    "anchor": "#rezepte-auswählen",
-    "category": "Features",
-    "text": "Österreich @wahlpruefstein-bayern Wahlprüfsteine Bayern @wahlpruefstein-berlin Wahlprüfsteine Berlin @wahlpruefstein-brandenburg Wahlprüfsteine Brandenburg @wahlpruefstein-hamburg Wahlprüfsteine Hamburg @wahlpruefstein-hessen Wahlprüfsteine Hessen @wahlpruefstein-mv Wahlprüfsteine Mecklenburg-Vorpommern @wahlpruefstein-nrw Wahlprüfsteine NRW @wahlpruefstein-saarland Wahlprüfsteine Saarland @wahlpruefstein-sachsen Wahlprüfsteine Sachsen @wahlpruefstein-sachsen-anhalt Wahlprüfsteine Sachsen-Anhalt @wahlpruefstein-schleswig-holstein Wahlprüfsteine Schleswig-Holstein @wahlpruefstein-thueringen Wahlprüfsteine Thüringen @beschluss-bayern Beschlussantrag Bayern @beschluss-berlin Beschlussantrag Berlin @beschluss-brandenburg Beschlussantrag Brandenburg @beschluss-hessen Beschlussantrag Hessen @beschluss-mv Beschlussantrag Mecklenburg-Vorpommern @beschluss-nrw Beschlussantrag NRW @beschluss-saarland Beschlussantrag Saarland @beschluss-sachsen Beschlussantrag Sachsen @beschluss-sachsen-anhalt Beschlussantrag Sachsen-Anhalt @beschluss-thueringen Beschlussantrag Thüringen @wahlprogramm-bayern Wahlprogramm Bayern @wahlprogramm-berlin Wahlprogramm Berlin @wahlprogramm-brandenburg Wahlprogramm"
-  },
-  {
-    "url": "/docs/features/chat/ki-chat",
-    "pageTitle": "KI-Chat",
-    "heading": "Rezepte auswählen",
-    "anchor": "#rezepte-auswählen",
-    "category": "Features",
-    "text": "Brandenburg @wahlprogramm-sachsen Wahlprogramm Sachsen @wahlprogramm-sachsen-anhalt Wahlprogramm Sachsen-Anhalt @wahlprogramm-thueringen Wahlprogramm Thüringen @reisekosten-nrw Reisekosten NRW (Beta) @reisekosten-nrw-vorbereiten Reise vorbereiten NRW (Beta) @antragsgruen-seite Antragsgrün-Seite anlegen (Experimentell) @nuudel Terminumfrage mit nuudel (Experimentell) @einfache-sprache Einfache Sprache @leichte-sprache Leichte Sprache Neben den mitgelieferten Rezepten oben zeigt die @-Liste auch deine eigenen Rezepte, mit deinen Projekten geteilte und öffentliche Rezepte anderer aus dem Marktplatz. Sie stehen in eigenen Abschnitten: „aus deinen Projekten\" und „von anderen\" (in der App: „Rezepte aus deinen Projekten\", „Rezepte von anderen\"). Auf der Detailseite eines Rezepts aus dem Marktplatz öffnet Im Chat verwenden den Chat direkt mit diesem Rezept aktiviert. Du kannst ein Rezept mit Quellen und Werkzeugen kombinieren. Zum Beispiel: @presse @grundsatz Klimaschutz in Kommunen schreibt eine Pressemitteilung auf Basis des Grundsatzprogramms."
-  },
-  {
-    "url": "/docs/features/chat/ki-chat",
-    "pageTitle": "KI-Chat",
-    "heading": "Tipps für die Nutzung",
-    "anchor": "#tipps-für-die-nutzung",
-    "category": "Features",
-    "text": "Kombiniere Rezept + Quelle + Thema für die besten Ergebnisse, z.B. @presse @bundestagsfraktion Kindergrundsicherung Nutze @recherche für aktuelle Nachrichten und tiefgehende Analysen — es durchsucht Web und Dokumente und wählt die Suchtiefe automatisch Starte ein neues Gespräch für jedes neue Thema — so bleibt der Kontext sauber und die Antworten präziser Lade relevante Dokumente hoch, wenn du einen bestehenden Text überarbeiten oder darauf aufbauen möchtest"
-  },
-  {
-    "url": "/docs/features/chat/ki-chat",
-    "pageTitle": "KI-Chat",
-    "heading": "Werkzeuge nutzen",
-    "anchor": "#werkzeuge-nutzen",
-    "category": "Features",
-    "text": "Werkzeuge erweitern die Fähigkeiten des Chats über die reine Textgenerierung hinaus. Du kannst sie per @-Mention im Eingabefeld aktivieren — von der Recherche über Bildgenerierung bis zum Erstellen von Dokumenten, Tabellen und Präsentationen. @abgeordnetenhaus Abgeordnetenhaus Berlin @abgeordnetenwatch Abgeordnetenwatch @antragsgruennrw Antragsgrün NRW @board-erstellen Board erstellen @bundestag Bundestag @diagramm Diagramm @verlauf Chatverlauf @rechnen Rechnen @connect Verbundene Accounts @wiederkehrend Wiederkehrende Aufgabe @deepresearch Tiefenrecherche @docs Dokument einfügen @dokument-erstellen Dokument erstellen @beispiele Beispiele @explainable-erstellen Explainable erstellen @doku Hilfe & Anleitungen @bildgenerieren Bildgenerierung @stadtbegruenen Stadt begrünen @bildbearbeiten Bild bearbeiten @pdf-erstellen PDF erstellen @praesentation-erstellen Präsentation erstellen @pressemitteilungen Pressemitteilungen @recherche Recherche @dokumente Dokumente @sharepic Sharepic @tabelle-erstellen Tabelle erstellen @zusammenfassung Zusammenfassung @umfragen Umfragen @vorlage Sharepic-Vorlage @link Link @wolke Wolke Was du mit jeder dieser Fähigkeiten konkret fragen kannst, zeigt dir"
-  },
-  {
-    "url": "/docs/features/chat/ki-chat",
-    "pageTitle": "KI-Chat",
-    "heading": "Werkzeuge nutzen",
-    "anchor": "#werkzeuge-nutzen",
-    "category": "Features",
-    "text": "die Seite Was kann ich fragen? mit Musterfragen zu jeder Funktion. Im „+\"-Menü links im Eingabefeld stehen die Werkzeuge, mit denen du etwas erzeugst — Bild, Sharepic, Diagramm, Zusammenfassung, Dokument, Tabelle, Präsentation, Board — unter Erstellen. Ein Klick setzt die passende @-Erwähnung in deine Nachricht, und sie gilt jeweils für diese eine Nachricht. Werkzeuge, die etwas nachschlagen (@bundestag, @umfragen, @doku, @verlauf …), stehen bewusst nicht im Menü: sie sind Quellen, keine Handlungen. Du erreichst sie, indem du @ tippst — die Liste filtert mit. Zwei Schalter im Menü bleiben dagegen dauerhaft gesetzt, bis du sie wieder umlegst: Websuche und Dokumentensuche. Beide sind ab Werk an. Tiefenrecherche direkt darunter ist kein Schalter, sondern gilt nur für die nächste Nachricht."
-  },
-  {
-    "url": "/docs/features/chat/ki-modelle",
-    "pageTitle": "KI-Modelle",
-    "heading": "KI-Modelle",
-    "anchor": "",
-    "category": "Features",
-    "text": "Beim Grünerieren kannst du selbst wählen, welches KI-Modell deine Texte erstellt. Jedes Modell hat eigene Stärken – von besonders kreativ bis besonders schnell. Standardmäßig übernimmt der Grünerator die Wahl für dich."
-  },
-  {
-    "url": "/docs/features/chat/ki-modelle",
-    "pageTitle": "KI-Modelle",
-    "heading": "Automatisch (Standard)",
-    "anchor": "#automatisch-standard",
-    "category": "Features",
-    "text": "Im Modus Automatisch wählt der Grünerator das passende Modell für deine jeweilige Aufgabe aus – du musst dich um nichts kümmern. Wenn du lieber selbst entscheidest, kannst du im Modell-Menü jederzeit ein bestimmtes Modell auswählen."
-  },
-  {
-    "url": "/docs/features/chat/ki-modelle",
-    "pageTitle": "KI-Modelle",
-    "heading": "Datenschutz",
-    "anchor": "#datenschutz",
-    "category": "Features",
-    "text": "Alle verfügbaren Modelle erfüllen höchste Datenschutzstandards: Europäische Server: Deine Eingaben werden ausschließlich von europäischen Anbietern verarbeitet. Die KI-Modelle laufen derzeit bei Black Forest Labs 🇩🇪, Cortecs 🇱🇺, GreenPT 🇪🇺, Melious 🇪🇺, Mistral AI 🇫🇷; welcher Anbieter welche Aufgabe übernimmt, steht unter Grünerator Pro-EU. Dazu kommen Dienste, die selbst kein Modell rechnen, deine Eingaben aber trotzdem sehen – etwa die Websuche. Vollständig und verbindlich sind alle Anbieter in der Datenschutzerklärung aufgeführt. Eigene, selbst gehostete Modelle setzt der Grünerator seit dem 29.08.2026 nicht mehr ein (siehe Nachhaltigkeit). Kein KI-Training: Deine Eingaben werden nicht zum Training der KI verwendet. Offene Modelle: Hinter Klein und Mittel stehen Modelle mit offenen Gewichten (Open Weights), die jeder prüfen und selbst betreiben kann."
-  },
-  {
-    "url": "/docs/features/chat/ki-modelle",
-    "pageTitle": "KI-Modelle",
-    "heading": "Verfügbare Modelle",
-    "anchor": "#verfügbare-modelle",
-    "category": "Features",
-    "text": "Du wählst eine Größe, kein Herstellermodell – dieselben drei Stufen findest du auch in der Chrome-Erweiterung. Das Excel-Add-in bietet zwei Modelle unter ihrem eigenen Namen an: Gemma 4 31B (Standard, dasselbe Modell wie Mittel) und Mistral Small 3.2. Klein – Am schnellsten, für kurze Aufgaben. Offenes Modell (Open Weights) bei einem europäischen Anbieter. Mittel – Eine gute Mischung aus Tempo und Qualität, besonders für Kreativtexte. Offenes Modell (Open Weights) bei einem europäischen Anbieter. Ultra – Die beste Qualität, für Recherche und lange Aufgaben. Läuft auf EU-Servern (Mistral AI, Frankreich). Welches Modell hinter einer Stufe steckt, kann sich ändern, wenn ein besseres verfügbar wird – die Stufe bleibt. Welche Anbieter aktuell dahinterstehen, steht jederzeit in der Datenschutzerklärung. Für die Bildgenerierung kommen eigene Modelle zum Einsatz (u. a. Flux von Black Forest Labs, Deutschland). Auch hier gilt: Verarbeitung auf europäischen Servern."
-  },
-  {
-    "url": "/docs/features/chat/was-kann-ich-fragen",
-    "pageTitle": "Was kann ich fragen?",
-    "heading": "Was kann ich fragen?",
-    "anchor": "",
-    "category": "Features",
-    "text": "Der Grünerator ist kein Suchfeld mit festen Befehlen — du schreibst in normalem Deutsch, was du brauchst. Diese Seite zeigt, was dabei alles möglich ist, mit Musterfragen zum Abschauen und Weiterschreiben. Öffne den Chat im Browser. Wie du dort Rezepte, Quellen und Dateien auswählst, steht unter KI-Chat. Für Social-Media-Beiträge und Anträge gibt es den Guide Texte im Chat schreiben."
-  },
-  {
-    "url": "/docs/features/chat/was-kann-ich-fragen",
-    "pageTitle": "Was kann ich fragen?",
-    "heading": "So stellst du eine gute Frage",
-    "anchor": "#so-stellst-du-eine-gute-frage",
-    "category": "Features",
-    "text": "Einfach lostippen. Der Grünerator erkennt an deiner Formulierung selbst, ob er nachschlagen, recherchieren, rechnen oder etwas erstellen soll. „Was steht im Grundsatzprogramm zum Mietendeckel?\" reicht — du musst kein Werkzeug auswählen. Nenne das Ziel, nicht den Weg. Statt „such im Web und schreib dann einen Post\" genügt „Schreib einen Instagram-Post zum aktuellen Stand der Wärmewende\". Mehrschrittige Aufträge löst der Grünerator in einem Rutsch. Werde konkret, wenn es darauf ankommt. Ort, Zeitraum, Länge und Zielgruppe verbessern das Ergebnis spürbar: „Pressemitteilung, etwa 2.000 Zeichen, für die Lokalpresse in Kassel.\" Mit @ steuerst du gezielt — sowohl Quellen, Dokumente und verbundene Dienste als auch Rezepte (die im Picker ganz oben erscheinen). Nachfragen ist erwünscht. Antworten lassen sich im Gespräch weiterentwickeln: „kürzer\", „sachlicher\", „mach ein Sharepic daraus\". Der Grünerator behält den Zusammenhang. „Was kannst du?\" oder „Wie erstelle ich ein Sharepic?\" beantwortet der Chat direkt — er kennt seinen eigenen Funktionsumfang."
-  },
-  {
-    "url": "/docs/features/chat/was-kann-ich-fragen",
-    "pageTitle": "Was kann ich fragen?",
-    "heading": "Was du fragen kannst",
-    "anchor": "#was-du-fragen-kannst",
-    "category": "Features",
-    "text": "Anfordern musst du nichts davon — es genügt, die Frage zu stellen. Die Kennzeichnungen an den Karten bedeuten: @kürzel — für diese Fähigkeit gibt es zusätzlich eine Erwähnung, mit der du sie im Eingabefeld vorwählen kannst. Nur ein Teil der Fähigkeiten hat so ein Kürzel, und das ist Absicht: Erwähnungen gibt es dort, wo die Vorauswahl wirklich etwas ändert — bei Quellen, die man gezielt ansteuert, und bei Formaten, die man bewusst wählt. Vieles erkennt der Grünerator auch ohne Erwähnung zuverlässig an der Formulierung allein. @wetter gibt es zusätzlich als Kürzel, sobald der Wetterdienst als Zusatzquelle verbunden ist — genau wie bei Bahn, tagesschau, trivago, Gesetze und Rateo (siehe unten). experimentell — noch jung. Funktioniert, kann sich aber in Bedienung und Ergebnis noch ändern und ist nicht überall verfügbar. Verlass dich für etwas Wichtiges nicht blind darauf. Werkzeug: … — diese Fähigkeit lässt sich in eigenen Agents gezielt an- und abschalten. Zusatzquelle: … — dahinter steckt ein externer Dienst (Bahn, Wetterdienst, tagesschau, trivago, Gesetze, Rateo für die Berliner Bezirksverordnetenversammlungen), der pro Umgebung angebunden wird."
-  },
-  {
-    "url": "/docs/features/chat/was-kann-ich-fragen",
-    "pageTitle": "Was kann ich fragen?",
-    "heading": "Was du fragen kannst",
-    "anchor": "#was-du-fragen-kannst",
-    "category": "Features",
-    "text": "Fehlt die Anbindung gerade, bleibt die Frage nicht unbeantwortet: der Grünerator weicht auf die Websuche aus — bei Zugverbindungen dann ohne Live-Daten. Grüne Programme und Beschlüsse: Was steht im Grundsatzprogramm zum Thema Mieten? Welche Beschlüsse gibt es zur Kindergrundsicherung? @dokumente Wie positionieren wir uns zum Verbrenner-Aus? Websuche: Was ist diese Woche beim EU-Renaturierungsgesetz passiert? Wie viele Windräder wurden 2025 in Bayern genehmigt? Recherche in der Tiefe — Dieselbe Funktion wie „Recherche\" — bei aufwendigen Fragen wertet der Grünerator von sich aus mehrere Quellen aus und belegt die Antwort mit nummerierten Fundstellen. Umstellen musst du nichts, ausführliche Formulierungen genügen.: Recherchiere ausführlich, wie andere Kommunen die Wärmeplanung finanzieren. Mach mir eine gründliche Recherche zum Stand der Krankenhausreform mit Quellen. Positionen vergleichen — Zwei oder mehr Quellen werden gegenübergestellt statt nacheinander zusammengefasst.: Vergleiche unsere Position zum Klimageld mit der im Bundestagswahlprogramm. Was unterscheidet das Wahlprogramm Bayern vom Grundsatzprogramm beim Thema Landwirtschaft?"
-  },
-  {
-    "url": "/docs/features/chat/was-kann-ich-fragen",
-    "pageTitle": "Was kann ich fragen?",
-    "heading": "Was du fragen kannst",
-    "anchor": "#was-du-fragen-kannst",
-    "category": "Features",
-    "text": "Beispiel-Posts aus dem Fundus — Zeigt echte Social-Media-Beiträge zu einem Thema als Vorlage oder Inspiration.: Zeig mir Beispiel-Posts zum Thema Radverkehr. Wie haben andere über den Kohleausstieg gepostet? Beispiel-Pressemitteilungen — Sucht bestehende Pressemitteilungen als Muster für Aufbau und Tonalität.: Gibt es Beispiel-Pressemitteilungen zum Thema ÖPNV-Ausbau? Zeig mir, wie andere Kreisverbände eine PM zum Haushalt geschrieben haben. Webseite lesen — Der Grünerator ruft eine Adresse auf, die du nennst, und arbeitet mit deren Inhalt weiter.: Lies https://www.gruene.de/artikel/… und fasse es in fünf Punkten zusammen. Was steht auf dieser Seite? https://… Hilfe zum Grünerator — Fragen zum Grünerator selbst werden in dieser Dokumentation nachgeschlagen und mit Link auf den passenden Artikel beantwortet.: Wie erstelle ich ein Sharepic? Wie verbinde ich meine Grüne Wolke? @doku Was kann der Untertitler? Frühere Chats und eigene Inhalte — Durchsucht deine bisherigen Unterhaltungen und deine gespeicherten Texte, Dokumente und Notizen.: Worüber haben wir letzte Woche zum Thema Haushalt gesprochen? Finde meinen Entwurf für die Rede zum Stadtfest."
-  },
-  {
-    "url": "/docs/features/chat/was-kann-ich-fragen",
-    "pageTitle": "Was kann ich fragen?",
-    "heading": "Was du fragen kannst",
-    "anchor": "#was-du-fragen-kannst",
-    "category": "Features",
-    "text": "Bundestag: Welche Drucksachen gibt es zum Gebäudeenergiegesetz? Was hat unsere Fraktion in der letzten Debatte zum Klimaschutz gesagt? Abgeordnetenhaus Berlin: Wie viele Anträge haben die Grünen im Abgeordnetenhaus 2026 gestellt? Was hat der Senat auf Anfragen zur Elsenbrücke geantwortet? Welche Gesetzentwürfe hat der Senat seit September eingebracht? Abgeordnetenwatch: Wie hat die Union beim Lieferkettengesetz abgestimmt? Welche Nebentätigkeiten hat diese Abgeordnete gemeldet? Antragsgrün NRW: Welche Anträge zur Verkehrswende gab es auf dem letzten Landesparteitag in NRW? Was hat der NRW-Parteitag zum Kohleausstieg beschlossen? Umfragen: Wie stehen wir aktuell in der Sonntagsfrage? Was sagen die Umfragen zur Landtagswahl in Sachsen-Anhalt? Bild erzeugen: Erstelle ein Bild von einem Lastenrad vor einem Rathaus. Generiere ein Hintergrundbild mit Windrädern im Sonnenaufgang. Bild bearbeiten — Hänge ein Bild an und beschreibe die Änderung. Für den Sonderfall „mehr Grün in die Stadt\" gibt es zusätzlich @stadtbegruenen.: Mach den Hintergrund auf diesem Bild heller. Entferne das Auto links im Bild. Sharepic — Aus einer Kernaussage wird eine fertige Grafik im grünen Design."
-  },
-  {
-    "url": "/docs/features/chat/was-kann-ich-fragen",
-    "pageTitle": "Was kann ich fragen?",
-    "heading": "Was du fragen kannst",
-    "anchor": "#was-du-fragen-kannst",
-    "category": "Features",
-    "text": "Nur in der Web-Version.: Mach ein Sharepic mit der Aussage „Wärmepumpe statt Gasheizung\". Erstelle ein Sharepic zum Ausbau der Kinderbetreuung. Tabelle: Erstelle eine Tabelle mit unseren Wahlkampfterminen und Verantwortlichen. Leg eine Kalkulation für das Budget des Sommerfests an. Präsentation: Mach mir eine Präsentation über unser Mobilitätskonzept, zehn Folien. Erstelle Folien für den Rechenschaftsbericht der Fraktion. Als Dokument speichern: Speichere das als Dokument. Schreib daraus ein Dokument, das ich weiterbearbeiten kann. PDF erstellen — Fertige, barrierefreie PDFs zum Herunterladen — als Dokument, Brief mit Briefkopf oder ausfüllbares Formular.: Mach aus diesem Text ein PDF zum Ausdrucken. Schreib einen Brief an die Bürgermeisterin als PDF mit Briefkopf. Erstelle ein ausfüllbares Anmeldeformular für unser Sommerfest als PDF. Explainable — Ein Thema einfach erklärt, mit Erklärbildern. Startet über die Erwähnung @explainable-erstellen.: @explainable-erstellen Wie funktioniert eine Wärmepumpe? @explainable-erstellen Erklär das Klimageld so, dass es jeder versteht."
-  },
-  {
-    "url": "/docs/features/chat/was-kann-ich-fragen",
-    "pageTitle": "Was kann ich fragen?",
-    "heading": "Was du fragen kannst",
-    "anchor": "#was-du-fragen-kannst",
-    "category": "Features",
-    "text": "Diagramm — Zahlen werden als Balken-, Linien- oder Kreisdiagramm dargestellt.: Stell die Umfragewerte der letzten sechs Monate als Diagramm dar. Mach ein Balkendiagramm aus diesen Mitgliederzahlen. Interaktive Darstellung — Kleine anzeigbare Ergebnisse wie Grafiken, Zeitstrahle oder Übersichten direkt im Chat.: Bau mir einen Zeitstrahl der Beschlüsse zur Wärmewende. Zeig die Struktur unseres Kreisverbands als Schaubild. Wiederkehrende Aufgabe: Schick mir jeden Montag eine Zusammenfassung der Nachrichten zur Klimapolitik. Erinnere mich monatlich daran, die Umfragewerte zu prüfen. Zusammenfassen: Fass dieses PDF in zehn Stichpunkten zusammen. Worum ging es in unserem Gespräch bisher? Rechnen und auszählen — Rechnungen, Umrechnungen, Datums- und Zählaufgaben werden tatsächlich gerechnet statt geschätzt.: Wie viele Tage sind es noch bis zur Kommunalwahl? Rechne aus, was 12.000 Euro auf 18 Monate pro Monat bedeuten. Ein erwähntes Dokument ändern — Erwähne das Dokument mit @ und sag, was geändert werden soll.: @Antrag Radwege kürze den Text auf eine Seite. Ergänze in @Pressemitteilung ein Zitat der Fraktionsvorsitzenden."
-  },
-  {
-    "url": "/docs/features/chat/was-kann-ich-fragen",
-    "pageTitle": "Was kann ich fragen?",
-    "heading": "Was du fragen kannst",
-    "anchor": "#was-du-fragen-kannst",
-    "category": "Features",
-    "text": "Eine erstellte Tabelle ändern — Direkt nach dem Erstellen weiterschreiben — der Grünerator merkt sich die zuletzt erstellte Tabelle.: Mach die erste Zeile fett. Ergänze eine Summenzeile am Ende der Tabelle. Das offene Dokument ändern — Im Editor mit geöffneter Chat-Seitenleiste bezieht sich jede Anweisung auf das Dokument vor dir.: Formuliere den zweiten Absatz sachlicher. Füg am Ende eine Zusammenfassung in drei Punkten an. Ein erwähntes Board ändern — Aufgabenkarten auf einem Board anlegen, verschieben oder umbenennen.: Leg in @Wahlkampf-Board Karten für alle Infostand-Termine an. Verschieb die erledigten Aufgaben in @Projektboard nach „Fertig\". Das offene Board ändern — Wie oben, nur ohne Erwähnung — es gilt das Board, das gerade offen ist.: Erstell aus dieser Liste Aufgabenkarten. Ordne die Karten nach Fälligkeit. Dokument teilen — Ein Dokument mit einer Gruppe teilen, in der du Mitglied bist.: Teil das Dokument mit meiner Kreisverbands-Gruppe. Gib @Wahlprogramm-Entwurf für die Vorstandsgruppe frei."
-  },
-  {
-    "url": "/docs/features/chat/was-kann-ich-fragen",
-    "pageTitle": "Was kann ich fragen?",
-    "heading": "Wenn etwas nicht geht",
-    "anchor": "#wenn-etwas-nicht-geht",
-    "category": "Features",
-    "text": "Manches ist nur in der Web-Version möglich. Excel-/CSV-Vorlagen über den Chat ausfüllen geht nur in der Web-Version unter gruenerator.eu; gespeicherte Tabellen öffnet die App aber im eingebetteten Editor. Sharepics entstehen dagegen auch in der App — du siehst sie direkt im Gespräch, kannst sie teilen und speichern; zum Feinschliff öffnet sich der Editor eingebettet, ohne dass du die App verlässt. Einige Quellen decken nur Deutschland ab. Bundestag, Abgeordnetenwatch, Bahn, tagesschau, Gesetze (deutsches Bundesrecht) und Rateo (Berliner Bezirke) beziehen sich auf deutsche Daten. Bei österreichischen Fragen weicht der Grünerator auf die Websuche aus. Nicht jede Zusatzquelle ist überall angebunden. Bahn, Wetterdienst, tagesschau, trivago, Gesetze und Rateo werden pro Umgebung eingerichtet. Fehlt eine, greift der Grünerator auf die Websuche zurück und sagt dazu, worauf die Antwort beruht — erfundene Abfahrtszeiten gibt es nicht. Erfindet der Grünerator nichts? Bei Recherchen und Datenquellen nennt er die Belege. Prüfe Zahlen und Zitate trotzdem, bevor sie nach außen gehen — mehr dazu unter Risiken und Gefahren von LLMs. Du nutzt den Grünerator in ChatGPT, Claude oder Le Chat?"
-  },
-  {
-    "url": "/docs/features/chat/was-kann-ich-fragen",
-    "pageTitle": "Was kann ich fragen?",
-    "heading": "Wenn etwas nicht geht",
-    "anchor": "#wenn-etwas-nicht-geht",
-    "category": "Features",
-    "text": "Dort steht ein kleinerer Funktionsumfang bereit — was dann möglich ist, steht unter Was kann ich den Grünerator-MCP-Server fragen?. Namen, Beschreibungen und Kürzel stammen direkt aus dem Programmcode des Grünerators. Kommt eine neue Fähigkeit dazu, meldet sich die Doku-Prüfung automatisch mit einem Hinweis, bis sie hier mit Musterfragen beschrieben ist — die Liste kann also nicht stillschweigend veralten."
-  },
-  {
-    "url": "/docs/features/einrichten/landesverbaende",
-    "pageTitle": "Landesverband-Rezepte",
-    "heading": "Landesverband-Rezepte",
-    "anchor": "",
-    "category": "Features",
-    "text": "Der Grünerator hat für mehrere Landesverbände eigene, regional getunte Rezepte. Sie schreiben nicht generisch-grün, sondern im konkreten Stil des jeweiligen Landesverbands — mit den richtigen Sprecher*innen, den lokalen Themen und der typischen Tonalität. Ein LV-Rezept bringt die Wissensdatenbank seines Landesverbands mit (Pressemitteilungen, Beschlüsse, Wahlprogramme): Der Chat recherchiert dort automatisch, du musst nichts einstellen. Es gibt bis zu fünf Sorten von Landesverband-Rezepten: Öffentlichkeitsarbeit — schreibt Pressemitteilungen und Social-Media-Posts im Stil des Landesverbands. Bürger*innenanfragen — formuliert versandfertige, recherchebasierte Antwort-E-Mails auf Anfragen von Bürger*innen. Wahlprüfsteine — beantwortet Fragenkataloge von Verbänden und Initiativen, im Format des Katalogs und im Stil des Landesverbands. Beschlussanträge — schreibt Beschlussanträge in der Beschlusssprache des Landesverbands, im Anschluss an seine bestehenden Beschlüsse. Nur wo die Beschlüsse des Landesverbands in der Wissensdatenbank liegen. Wahlprogramm — schlägt im Wahlprogramm des Landesverbands nach und prüft Aussagen dagegen. Nur wo das Wahlprogramm in der Wissensdatenbank liegt."
-  },
-  {
-    "url": "/docs/features/einrichten/landesverbaende",
-    "pageTitle": "Landesverband-Rezepte",
-    "heading": "Landesverband-Rezepte",
-    "anchor": "",
-    "category": "Features",
-    "text": "Die Rezepte und Notebooks eines Landesverbands sind seinen Leuten zugeteilt: Sie erscheinen, sobald du in deinem Profil die Rolle Mitarbeiter*in Landesgeschäftsstelle (Österreich: Landesorganisation) mit deinem Bundesland hinterlegt hast. Wie das geht, steht unter Für deinen Landesverband einrichten."
-  },
-  {
-    "url": "/docs/features/einrichten/landesverbaende",
-    "pageTitle": "Landesverband-Rezepte",
-    "heading": "Abgedeckte Landesverbände",
-    "anchor": "#abgedeckte-landesverbände",
-    "category": "Features",
-    "text": "Jede Kachel verlinkt auf die Landesverband-Seite — sie bietet die Rezepte des Landesverbands zur Auswahl an, geordnet nach Öffentlichkeitsarbeit, Bürger*innenservice, Wahlprüfsteine und, wo vorhanden, Beschlussanträge und Wahlprogramm (alle siehe unten). Ein Klick öffnet den Chat mit dem Rezept — genau so, als hättest du die Abkürzung selbst getippt. Darunter stehen der Link zum Marktplatz und zur Wissensdatenbank (Notebook). Dieselben Rezepte stehen in der Seitenleiste im Eintrag deines Landesverbands. Bis November 2026 gab es dafür eigene Landesverband-Agents. Jeder von ihnen hat jetzt ein vollständiges Rezept; alte Links, Chats und Verknüpfungen auf einen LV-Agenten funktionieren weiter. Die Grünen Österreich sind kein Landesverband, sondern die Bundespartei — sie haben aber dieselben drei Rezept-Sorten (erreichbar unter /agents/gruene-oesterreich, Wissensdatenbank /notebooks/oesterreich · @at). Diese Rezepte verwenden österreichisches Vokabular (Nationalrat, Klubobfrau*Klubobmann, Klimaticket) und erscheinen nur für Nutzer*innen mit österreichischer Einstellung."
-  },
-  {
-    "url": "/docs/features/einrichten/landesverbaende",
-    "pageTitle": "Landesverband-Rezepte",
-    "heading": "Beschlussanträge schreiben und Wahlprogramm nachschlagen",
-    "anchor": "#beschlussanträge-schreiben-und-wahlprogramm-nachschlagen",
-    "category": "Features",
-    "text": "Das Beschlussanträge-Rezept schreibt Anträge so, wie der Landesverband beschließt: mit seiner Einleitungsformel, seinem Aufbau (Antragstext, Begründung), seinen Forderungsformeln und seiner Schreibweise. Vorher sucht er in den Beschlüssen des Landesverbands, was dazu schon beschlossen ist, und knüpft daran an; Zahlen und Rechtsstand holt er aus der Websuche. Was vor der Antragstellung noch zu klären ist, markiert er am Ende unter Offene Punkte. Das Wahlprogramm-Rezept sucht ausschließlich im Wahlprogramm und nennt zu jeder Aussage Kapitel und Wortlaut. Gibst du ihm eine Aussage, prüft er, ob das Programm sie deckt."
-  },
-  {
-    "url": "/docs/features/einrichten/landesverbaende",
-    "pageTitle": "Landesverband-Rezepte",
-    "heading": "Beschlussanträge schreiben und Wahlprogramm nachschlagen",
-    "anchor": "#beschlussanträge-schreiben-und-wahlprogramm-nachschlagen",
-    "category": "Features",
-    "text": "Landesverband | Beschlussanträge | Wahlprogramm | ---------------------- | --------------------------- | ------------------------------ | Berlin | @beschluss-berlin | @wahlprogramm-berlin | Mecklenburg-Vorpommern | @beschluss-mv | — | Thüringen | @beschluss-thueringen | @wahlprogramm-thueringen | Brandenburg | @beschluss-brandenburg | @wahlprogramm-brandenburg | Bayern | @beschluss-bayern | @wahlprogramm-bayern | Hessen | @beschluss-hessen | — | Sachsen-Anhalt | @beschluss-sachsen-anhalt | @wahlprogramm-sachsen-anhalt | Sachsen | @beschluss-sachsen | @wahlprogramm-sachsen | Saarland | @beschluss-saarland | — | Nordrhein-Westfalen | @beschluss-nrw | — | Mit der Abkürzung schreibt der Chat den Antrag bzw. sucht für diese Anfrage nur im Programm des Landesverbands."
-  },
-  {
-    "url": "/docs/features/einrichten/landesverbaende",
-    "pageTitle": "Landesverband-Rezepte",
-    "heading": "Bürger*innenanfragen beantworten",
-    "anchor": "#bürgerinnenanfragen-beantworten",
-    "category": "Features",
-    "text": "Die Bürger*innenanfragen-Rezepte helfen dir, eingehende E-Mails von Bürger*innen zu beantworten. Du fügst die Anfrage ein, der Chat recherchiert die Positionen des Landesverbands (die Treffer erscheinen als Recherche-Karten im Chat) und formuliert eine versandfertige Antwort-E-Mail nach festem Aufbau: Anrede → Dank → inhaltliche Antwort → weiterführende Links. Du erreichst sie über die Landesverband-Seite (z. B. /agents/gruene-berlin) unter Bürger*innenservice, über die Seitenleiste oder über die Abkürzung deines Landesverbands, hinter die du die Anfrage einfügst. Absender, Selbstbezeichnung, Genderschreibweise und Signatur folgen dem Verband."
-  },
-  {
-    "url": "/docs/features/einrichten/landesverbaende",
-    "pageTitle": "Landesverband-Rezepte",
-    "heading": "Bürger*innenanfragen beantworten",
-    "anchor": "#bürgerinnenanfragen-beantworten",
-    "category": "Features",
-    "text": "Landesverband | Bürger*innen-Mail | ---------------------- | ------------------------- | Berlin | @buerger-berlin | Mecklenburg-Vorpommern | @buerger-mv | Thüringen | @buerger-thueringen | Brandenburg | @buerger-brandenburg | Bayern | @buerger-bayern | Hessen | @buerger-hessen | Sachsen-Anhalt | @buerger-sachsen-anhalt | Sachsen | @buerger-sachsen | Saarland | @buerger-saarland | Nordrhein-Westfalen | @buerger-nrw | Österreich | @buerger-at | Fügst du eine Anfrage ganz ohne Abkürzung ein und hast die Rolle genau eines Landesverbands hinterlegt, nimmt der Chat von sich aus die Variante deines Verbands. Eine ausdrücklich getippte Abkürzung wie @buergermail gilt dagegen immer so, wie du sie gewählt hast."
-  },
-  {
-    "url": "/docs/features/einrichten/landesverbaende",
-    "pageTitle": "Landesverband-Rezepte",
-    "heading": "Die Wissensdatenbank dahinter",
-    "anchor": "#die-wissensdatenbank-dahinter",
-    "category": "Features",
-    "text": "Jeder Landesverband hat ein Notebook — eine durchsuchbare Sammlung seiner offiziellen Inhalte (Pressemitteilungen, Beschlüsse, Wahlprogramme). Die LV-Rezepte durchsuchen es automatisch und auf den richtigen Landesverband gefiltert, du musst nichts einstellen. Du kannst dasselbe Notebook auch direkt nutzen: Aufrufen & durchstöbern: über seine Adresse, z. B. /notebooks/berlin. Im Chat als Quelle einbinden: tippe die @-Erwähnung, z. B. @berlin, @mv, @thüringen, @brandenburg, @bayern, @sachsen-anhalt, @sachsen, @hessen oder @saar. Der Chat zieht dann seine Antworten aus diesem Notebook. Mehr zu Notebooks allgemein findest du unter Notebooks."
-  },
-  {
-    "url": "/docs/features/einrichten/landesverbaende",
-    "pageTitle": "Landesverband-Rezepte",
-    "heading": "Im Projekt",
-    "anchor": "#im-projekt",
-    "category": "Features",
-    "text": "Arbeitet ihr als Team für einen Landesverband, öffnet als Projekt-Admin Projektoptionen → Bearbeiten und wählt den Landesverband. Dann gilt in allen Chats des Projekts: Die Rezepte des Landesverbands stehen als Projekt-Rezepte bereit, die Pressemitteilung kommt im Stil dieses Verbands, und die Wissensdatenbank des Landesverbands wird ohne @ durchsucht — für alle Mitglieder, auch ohne die Rolle der Landesgeschäftsstelle. Einzelne Rezepte — auch allgemeine wie @wahlpruefstein — legst du im Projekt über Hinzufügen → Vorhandenes hinzufügen dazu. Die Rezepte des Landesverbands stehen auf der Projektseite unter Rezepte. So nutzt du sie im Projektchat."
-  },
-  {
-    "url": "/docs/features/einrichten/landesverbaende",
-    "pageTitle": "Landesverband-Rezepte",
-    "heading": "LV-Rezepte im Überblick",
-    "anchor": "#lv-rezepte-im-überblick",
-    "category": "Features",
-    "text": "Für diese Landesverbände gibt es eigene Rezept-Abkürzungen für Pressemitteilung und Instagram: Landesverband | Pressemitteilung | Instagram | ---------------------- | ------------------------------------------------------------------- | ----------------------- | Berlin | @presse-berlin-partei · @presse-berlin-fraktion | @insta-berlin | Mecklenburg-Vorpommern | @presse-mv-partei · @presse-mv-fraktion | @insta-mv | Thüringen | @presse-thueringen | @insta-thueringen | Brandenburg | @presse-brandenburg | @insta-brandenburg | Bayern | @presse-bayern-partei · @presse-bayern-fraktion | @insta-bayern | Hessen | @presse-hessen-partei · @presse-hessen-fraktion | @insta-hessen | Sachsen-Anhalt | @presse-sachsen-anhalt-partei · @presse-sachsen-anhalt-fraktion | @insta-sachsen-anhalt | Sachsen | @presse-sachsen | @insta-sachsen | Saarland | @presse-saarland | @insta-saarland | Nordrhein-Westfalen | @presse-nrw | @insta-nrw | Wo zwei Presse-Rezepte stehen, schreibt das eine für den Landesverband und das andere für die Landtagsfraktion. Die Ebene entscheidet, an welchen Beispiel-Pressemitteilungen sich der Text ausrichtet — nimm die, für die du schreibst."
-  },
-  {
-    "url": "/docs/features/einrichten/landesverbaende",
-    "pageTitle": "Landesverband-Rezepte",
-    "heading": "LV-Rezepte im Überblick",
-    "anchor": "#lv-rezepte-im-überblick",
-    "category": "Features",
-    "text": "Verbände mit nur einer Abkürzung führen im Korpus keine getrennten Ebenen. Unabhängig vom Landesverband gibt es allgemeine Rezepte für jede Plattform: @presse, @instagram, @facebook, @twitter, @linkedin und @reel. Sie greifen auf Beispiele aus allen Landesverbänden zurück. Die LV-Rezepte oben sind die Spezialversion mit eingebautem Regional-Stil."
-  },
-  {
-    "url": "/docs/features/einrichten/landesverbaende",
-    "pageTitle": "Landesverband-Rezepte",
-    "heading": "Pressemitteilungen & Social Media schreiben",
-    "anchor": "#pressemitteilungen--social-media-schreiben",
-    "category": "Features",
-    "text": "Du erreichst die Rezepte der Öffentlichkeitsarbeit auf zwei Wegen: 1. Über die Landesverband-Seite oder die Seitenleiste — öffne die LV-Adresse (z. B. /agents/gruene-berlin) oder den Eintrag deines Landesverbands in der Seitenleiste und wähle das Rezept, etwa PM Berlin (Partei). 2. Über eine Rezept-Abkürzung — tippe im Chat @presse-berlin-partei und direkt dahinter dein Thema. Das Rezept bringt Stil und Wissensdatenbank des Landesverbands mit."
-  },
-  {
-    "url": "/docs/features/einrichten/landesverbaende",
-    "pageTitle": "Landesverband-Rezepte",
-    "heading": "Wahlprüfsteine beantworten",
-    "anchor": "#wahlprüfsteine-beantworten",
-    "category": "Features",
-    "text": "Die Wahlprüfstein-Rezepte beantworten Fragenkataloge von Verbänden und Initiativen (Wahlprüfsteine): Du fügst den Katalog ein, der Chat recherchiert die Positionen des Landesverbands und antwortet im Format des Katalogs und im Stil des Landesverbands. Jeder Landesverband hat sein eigenes: @wahlpruefstein-berlin, @wahlpruefstein-mv, @wahlpruefstein-thueringen, @wahlpruefstein-brandenburg, @wahlpruefstein-bayern, @wahlpruefstein-hessen, @wahlpruefstein-sachsen-anhalt, @wahlpruefstein-sachsen, @wahlpruefstein-saarland, @wahlpruefstein-nrw und @wahlpruefstein-at. Auf der Landesverband-Seite stehen sie unter Wahlprüfsteine."
-  },
-  {
-    "url": "/docs/features/einrichten/marktplatz",
-    "pageTitle": "Grüneratoren und Marktplatz",
-    "heading": "Grüneratoren und Marktplatz",
-    "anchor": "",
-    "category": "Features",
-    "text": "Im Browser findest du deine Rezepte über Mehr → Projekte → Deine Rezepte. Bestehende Agents und wiederkehrende Aufgaben erreichst du über Mehr → Grüneratoren. Offizielle und öffentlich geteilte Inhalte findest du unter Mehr → Marktplatz. Früher gab es drei getrennte Schaufenster: die Agentura für Agents und Rezepte, die öffentlichen Vorlagen auf der Vorlagen-Seite und Entdecken bei Sticker & Hintergründe. Heute liegt das alles zusammen im Marktplatz. Aus Skills sind Rezepte geworden, aus Von der Basis wurde Öffentlich. Alte Links und Lesezeichen (/agentura, /studio/sticker/entdecken, /agents) führen automatisch an die richtige Stelle."
-  },
-  {
-    "url": "/docs/features/einrichten/marktplatz",
-    "pageTitle": "Grüneratoren und Marktplatz",
-    "heading": "Agents und Rezepte",
-    "anchor": "#agents-und-rezepte",
-    "category": "Features",
-    "text": "Es gibt zwei Arten von Helfern: Agents sind spezialisierte KI-Persönlichkeiten mit eigenem Ton, eigenem Wissen und eigenen Werkzeugen. Du öffnest sie direkt im Chat und arbeitest dort mit ihnen. Du kannst sie auch mitten im Gespräch mit @ aufrufen, so wie ein Rezept. Rezepte sind kurze Schnellbefehle für eine konkrete Aufgabe, z. B. eine Pressemitteilung im Stil deines Landesverbands. Du rufst sie im Chat mit @ auf. Eine Faustregel: Ein Agent ist ein eigenständiges Gegenüber für ein ganzes Themenfeld. Ein Rezept ist eine einzelne Vorlage, die du auf jeden beliebigen Agenten anwenden kannst. Grüneratoren ist der Überbegriff für Agents, Rezepte und wiederkehrende Aufgaben. Die einzelne KI-Persönlichkeit heißt Agent. „Der Grünerator“ ohne Zusatz meint das Produkt als Ganzes."
-  },
-  {
-    "url": "/docs/features/einrichten/marktplatz",
-    "pageTitle": "Grüneratoren und Marktplatz",
-    "heading": "Bestehende Agents umwandeln",
-    "anchor": "#bestehende-agents-umwandeln",
-    "category": "Features",
-    "text": "Deine bestehenden Agents bleiben nutzbar. Für neue Aufgaben legst du ein Rezept oder Projekt an. So kannst du einen bestehenden Agent umwandeln."
-  },
-  {
-    "url": "/docs/features/einrichten/marktplatz",
-    "pageTitle": "Grüneratoren und Marktplatz",
-    "heading": "Deine Grüneratoren",
-    "anchor": "#deine-grüneratoren",
-    "category": "Features",
-    "text": "Die Seite Grüneratoren zeigt, womit du arbeitest, in drei Abschnitten: Agents, Rezepte und Wiederkehrende Aufgaben. Dazu gehört dreierlei: was du selbst gebaut hast, was jemand in einem deiner Projekte geteilt hat, was du dir aus dem Marktplatz dazugeholt hast. Woher eine Karte stammt, steht in ihrer grauen Zeile unter dem Titel. Weitere Aktionen liegen im Menü mit den drei Punkten: Bearbeiten, Teilen und Löschen bei Eigenem, Aus meinen Grüneratoren entfernen bei Dazugeholtem. Oben rechts stehen drei Schaltflächen: die Suche über Titel, Beschreibung und @-Namen, das Laden-Symbol (Marktplatz), das den Marktplatz mit Agents und Rezepten als Fenster über deiner Seite öffnet, Neu, um ein Rezept oder eine Wiederkehrende Aufgabe anzulegen. Unter Verlauf & Steuerung im selben Menü siehst du, wann deine wiederkehrenden Aufgaben gelaufen sind. Rechts neben der ersten Überschrift schaltest du zwischen drei und vier Karten pro Zeile um. Über Neu → Wiederkehrende Aufgabe legst du einen Auftrag mit Zeitplan an, etwa „jeden Montag eine Presseschau“. Aufgaben mit Projektbezug findest du auch unter Geplant auf der Projektseite."
-  },
-  {
-    "url": "/docs/features/einrichten/marktplatz",
-    "pageTitle": "Grüneratoren und Marktplatz",
-    "heading": "Der Marktplatz",
-    "anchor": "#der-marktplatz",
-    "category": "Features",
-    "text": "Den ganzen Marktplatz erreichst du unter /marktplatz. Oben wählst du die Art: Start: die Startseite des Marktplatzes. Oben steht ein Eintrag Im Fokus, darunter, was es aus deinem Landesverband, neu im Marktplatz und beliebt gibt, Vorlagen, Sticker und Hintergründe zum Gestalten und der Einstieg Nach Art stöbern. Ein Abschnitt erscheint erst, wenn genug darin liegt. Sobald du suchst oder nach Herkunft oder Sortierung filterst, siehst du stattdessen die Treffer, nach Art geordnet. Mit Alle anzeigen geht es zur ganzen Liste. Agents und Rezepte. Vorlagen: Vorlagen, die andere öffentlich geteilt haben. Die offiziellen Grünerator- und Druckvorlagen stehen weiter auf der Seite Vorlagen. Sticker und Hintergründe für dein Profilbild. Notebooks, die andere öffentlich gelistet haben. Du kannst sie öffnen und ihnen Fragen stellen, sie liken, kommentieren und merken. Im Browser findest du gemerkte Notebooks unter Projekte → Deine Notebooks."
-  },
-  {
-    "url": "/docs/features/einrichten/marktplatz",
-    "pageTitle": "Grüneratoren und Marktplatz",
-    "heading": "Der Marktplatz",
-    "anchor": "#der-marktplatz",
-    "category": "Features",
-    "text": "Den Marktplatz gibt es auch als Fenster an den Stellen, wo du ihn brauchst, schon passend vorgefiltert: über deinen Grüneratoren (Agents und Rezepte), auf der Seite Vorlagen über Öffentliche Vorlagen, bei Sticker & Hintergründe über Entdecken und im Profilbild-Editor. Dort genügt ein Klick auf einen Sticker oder Hintergrund, und er landet in deinem Bild. Im Marktplatz öffnen oben im Fenster bringt dich zur vollen Seite."
-  },
-  {
-    "url": "/docs/features/einrichten/marktplatz",
-    "pageTitle": "Grüneratoren und Marktplatz",
-    "heading": "Der Stern",
-    "anchor": "#der-stern",
-    "category": "Features",
-    "text": "Der Stern ist eine Abkürzung im Alltag. Auf deine Grüneratoren-Seite bringt er nichts mehr, das macht Zu meinen Grüneratoren. Agents heftest du mit dem Stern an deine Seitenleiste an und öffnest sie von dort mit einem Klick im Chat. Das geht mit eigenen, System- und Landesverbands-Agents ebenso wie mit solchen, die jemand anderes gebaut und über ein Projekt oder öffentlich geteilt hat. Ändert der Ersteller den Namen eines geteilten Agenten, zeigt deine Seitenleiste den neuen Namen, sobald du deine Grüneratoren das nächste Mal öffnest. Rezepte mit Stern stehen im Chat direkt im Plus-Menü neben dem Eingabefeld, ohne dass du sie erst suchen musst. Das gilt am Rechner wie in der App. Früher legte der Stern einen Agent oder ein Rezept in das Regal Meine Grüneratoren. Beim ersten Öffnen deiner Grüneratoren-Seite holt der Grünerator diese Sterne einmalig zu deinen Grüneratoren. Dabei verschwindet nichts, was vorher dort lag. Die Sterne bleiben stehen."
-  },
-  {
-    "url": "/docs/features/einrichten/marktplatz",
-    "pageTitle": "Grüneratoren und Marktplatz",
-    "heading": "Detailseiten",
-    "anchor": "#detailseiten",
-    "category": "Features",
-    "text": "Jeder Agent und jedes Rezept hat eine eigene Detailseite, wie ein Produkt im Laden. Im Marktplatz kommst du über Alle Details dorthin. Agents (/agentura/agent/...): Kopfbereich mit den Aktionen Im Chat öffnen und dem Stern. Bei Agents, die nicht dir gehören, kommt Zu meinen Grüneratoren dazu. Bei deinen eigenen Agents gibt es Teilen, bei allen anderen heißt dieselbe Schaltfläche Link kopieren. Übersicht: Beschreibung des Agenten. Gesprächsbeginn: Begrüßungsnachricht und eine Vorschau auf Beispiel-Antworten. Fähigkeiten: welche Werkzeuge der Agent nutzt und auf welches Wissen er zugreift. Verwandte: ähnliche Agents, die zum Thema passen. Rezepte (/agentura/rezept/...): Kopfbereich mit den Aktionen Im Chat verwenden und dem Stern. Bei Rezepten, die nicht dir gehören, kommt Zu meinen Grüneratoren dazu. Bei deinen eigenen Rezepten gibt es Bearbeiten, Teilen und Löschen, bei allen anderen heißt die Teilen-Schaltfläche Link kopieren. Mitgelieferte Rezepte, die du anpassen darfst (z. B. Presse, Instagram, Landesverbands-Rezepte), haben im Kopfbereich zusätzlich Mit eigenen Beispielen anpassen."
-  },
-  {
-    "url": "/docs/features/einrichten/marktplatz",
-    "pageTitle": "Grüneratoren und Marktplatz",
-    "heading": "Detailseiten",
-    "anchor": "#detailseiten",
-    "category": "Features",
-    "text": "Hast du schon einen eigenen Stil hinterlegt, heißt dieselbe Schaltfläche Angepassten Stil bearbeiten, und ein Abzeichen zeigt Du hast diesen Stil angepasst. Der vollständige Rezept-Text als Markdown. So siehst du genau, was das Rezept macht, bevor du es nutzt. Eine Vorlage und verwandte Rezepte."
-  },
-  {
-    "url": "/docs/features/einrichten/marktplatz",
-    "pageTitle": "Grüneratoren und Marktplatz",
-    "heading": "Deutschland und Österreich",
-    "anchor": "#deutschland-und-österreich",
-    "category": "Features",
-    "text": "Der Marktplatz zeigt dir nur, was für dein Land gedacht ist: Inhalte für Deutschland oder für Österreich, je nachdem, welches Land in deinem Konto steht, dazu alles, was für beide gilt. Eine Vorlage aus Österreich siehst du in Deutschland also nicht, und umgekehrt."
-  },
-  {
-    "url": "/docs/features/einrichten/marktplatz",
-    "pageTitle": "Grüneratoren und Marktplatz",
-    "heading": "Eigene Rezepte bauen",
-    "anchor": "#eigene-rezepte-bauen",
-    "category": "Features",
-    "text": "Unter Projekte → Deine Rezepte legst du ein eigenes Rezept an. Die Schreibvorgabe kannst du im Chat über @ wählen und mit einem Projekt teilen. Wie das Schritt für Schritt geht, liest du unter Eigene Rezepte erstellen."
-  },
-  {
-    "url": "/docs/features/einrichten/marktplatz",
-    "pageTitle": "Grüneratoren und Marktplatz",
-    "heading": "Eigenes veröffentlichen",
-    "anchor": "#eigenes-veröffentlichen",
-    "category": "Features",
-    "text": "Was du baust oder hochlädst, bleibt privat, bis du es selbst freigibst. Am schnellsten geht das im Marktplatz: Das Plus oben rechts öffnet Element hinzufügen. Dort wählst du zuerst die Art (Agent, Rezept, Vorlage, Sticker, Hintergrund oder Notebook), dann eines deiner eigenen Elemente und zuletzt, wer es sehen soll: Privat: nur du. So nimmst du auch eine Freigabe wieder zurück. Projekt: die Mitglieder der Projekte, die du ankreuzt. Das geht für Agents, Rezepte und Notebooks. Bei Vorlagen, Stickern und Hintergründen steht die Option da, ist aber noch gesperrt. Öffentlich im Marktplatz: alle. Bei Agents, Rezepten und Notebooks bestätigst du, dass du die Inhalte besitzt oder sie veröffentlichen darfst, bei Stickern und Hintergründen die Bildrechte. Eine Vorlage reichst du damit zur Prüfung ein. Neue Elemente legst du dort an, wo sie zu Hause sind, nicht im Marktplatz. Freigeben kannst du sie auch dort: Agents: in deinen Grüneratoren über Teilen am Agenten. Schalte dort Auf „Öffentlich“ listen ein. Rezepte: genauso über Teilen und Auf „Öffentlich“ listen. Dabei bestätigst du einmal, dass du die Inhalte besitzt oder sie veröffentlichen darfst."
-  },
-  {
-    "url": "/docs/features/einrichten/marktplatz",
-    "pageTitle": "Grüneratoren und Marktplatz",
-    "heading": "Eigenes veröffentlichen",
-    "anchor": "#eigenes-veröffentlichen",
-    "category": "Features",
-    "text": "Vorlagen: auf der Seite Vorlagen unter Meine Vorlagen, im Menü der Vorlage über Zur Galerie einreichen. Das Grünerator-Team prüft eine eingereichte Vorlage, bevor sie im Marktplatz erscheint. Privat machen nimmt sie wieder heraus. Sticker und Hintergründe: bei Sticker & Hintergründe über Öffentlich machen an der Karte. Dabei bestätigst du, dass du die Bildrechte hast. Was du veröffentlichst, erscheint unter Öffentlich, und zwar für das Land, das in deinem Konto steht."
-  },
-  {
-    "url": "/docs/features/einrichten/marktplatz",
-    "pageTitle": "Grüneratoren und Marktplatz",
-    "heading": "Ein Eintrag im Detail",
-    "anchor": "#ein-eintrag-im-detail",
-    "category": "Features",
-    "text": "Ein Klick auf eine Karte zeigt die Kurzbeschreibung und die Schaltflächen dazu: Zu meinen Grüneratoren (bei Agents und Rezepten) oder Merken (bei Vorlagen, Stickern und Hintergründen), siehe unten. Was du mit dem Eintrag machen kannst: bei Agents und Rezepten Im Chat ausprobieren und Alle Details, bei Vorlagen Vorlage verwenden oder In Canva öffnen, bei Stickern und Hintergründen Im Profilbild verwenden. Gefällt mir, mit der Zahl der bisherigen Likes. Melden bei öffentlichen Einträgen anderer. Auf den Karten der Agents siehst du außerdem Fähigkeits-Hinweise: welche Werkzeuge sie nutzen, ob sie auf ein Wissens-Notebook zugreifen und für welche Region sie gedacht sind."
-  },
-  {
-    "url": "/docs/features/einrichten/marktplatz",
-    "pageTitle": "Grüneratoren und Marktplatz",
-    "heading": "Herkunft",
-    "anchor": "#herkunft",
-    "category": "Features",
-    "text": "Mit dem Filter Herkunft grenzt du ein, woher ein Eintrag kommt: Offiziell: Agents und Rezepte des Grünerators. Dein Landesverband: nur mit der passenden Rolle sichtbar, mit dem Namen deines Verbands (bei den Grünen Hessen also Grüne Hessen). Siehe Landesverband einrichten. Öffentlich: was andere für alle freigegeben haben. Statt eines Abzeichens steht hier der Name der Person auf der Karte. Vorlagen, Sticker, Hintergründe und Notebooks gibt es im Marktplatz nur unter Öffentlich. Mitgelieferte Rezepte wie die Pressemitteilung wendet der Grünerator ohnehin von selbst an, wenn du darum bittest. Über die Suche im Marktplatz findest du sie trotzdem."
-  },
-  {
-    "url": "/docs/features/einrichten/marktplatz",
-    "pageTitle": "Grüneratoren und Marktplatz",
-    "heading": "In der App",
-    "anchor": "#in-der-app",
-    "category": "Features",
-    "text": "Auch die App hat den Marktplatz, mit denselben Arten, derselben Herkunft und derselben Trennung nach Land. Er öffnet sich über deinen Grüneratoren (Agents und Rezepte), auf der Vorlagen-Seite, bei Sticker & Hintergründe und in der Sticker- und Hintergrund-Auswahl des Profilbild-Editors. Was du am Rechner gemerkt oder zu deinen Grüneratoren geholt hast, ist in der App schon da, und umgekehrt. Deine Rezepte findest du auch in der App unter Projekte."
-  },
-  {
-    "url": "/docs/features/einrichten/marktplatz",
-    "pageTitle": "Grüneratoren und Marktplatz",
-    "heading": "Melden",
-    "anchor": "#melden",
-    "category": "Features",
-    "text": "Siehst du etwas, das nicht in den Marktplatz gehört (zum Beispiel beleidigend, falsch oder mit fremden Bildrechten), dann öffne den Eintrag und klicke auf Melden. Wähle einen Grund der Meldung und schick sie ab. Das geht bei allen öffentlichen Einträgen anderer: Agents, Rezepte, Vorlagen, Sticker, Hintergründe und Notebooks. Offizielle Inhalte und deine eigenen kannst du nicht melden. Melden mehrere Personen denselben Eintrag, verschwindet er vorläufig aus dem Marktplatz, bis das Grünerator-Team ihn geprüft hat. Danach kommt er zurück, oder er bleibt entfernt."
-  },
-  {
-    "url": "/docs/features/einrichten/marktplatz",
-    "pageTitle": "Grüneratoren und Marktplatz",
-    "heading": "Merken oder „Zu meinen Grüneratoren“?",
-    "anchor": "#merken-oder-zu-meinen-grüneratoren",
-    "category": "Features",
-    "text": "Beides speichert etwas an deinem Konto, gilt also am Rechner und in der App. Der Unterschied ist, wo es danach auftaucht: Zu meinen Grüneratoren fügt den Eintrag deiner Bibliothek hinzu. Rezepte findest du anschließend auch unter Projekte → Deine Rezepte. Ein zweiter Klick (In meinen Grüneratoren) nimmt es wieder heraus. Merken setzt ein Lesezeichen auf eine Vorlage, einen Sticker, einen Hintergrund oder ein Notebook. Gemerkte Vorlagen findest du auf der Seite Vorlagen über Nur gemerkte Vorlagen, gemerkte Sticker und Hintergründe in deiner Sammlung bei Sticker & Hintergründe, gemerkte Notebooks im Browser unter Projekte → Deine Notebooks. Gemerkt zeigt, dass es schon gespeichert ist. Ein weiterer Klick nimmt es wieder heraus."
-  },
-  {
-    "url": "/docs/features/einrichten/marktplatz",
-    "pageTitle": "Grüneratoren und Marktplatz",
-    "heading": "Suchen und sortieren",
-    "anchor": "#suchen-und-sortieren",
-    "category": "Features",
-    "text": "Das Suchfeld durchsucht Titel und Beschreibung. Unter Sortierung wählst du Empfohlen, Neu oder Beliebt (nach „Gefällt mir“). Art, Herkunft, Suche und Sortierung stehen in der Adresse (URL). Du kannst eine Ansicht also als Link weitergeben."
-  },
-  {
-    "url": "/docs/features/einrichten/marktplatz",
-    "pageTitle": "Grüneratoren und Marktplatz",
-    "heading": "Tipps für die Nutzung",
-    "anchor": "#tipps-für-die-nutzung",
-    "category": "Features",
-    "text": "Probier einen Agenten aus, bevor du ihn dazuholst. Im Marktplatz öffnet Im Chat ausprobieren ein Gespräch mit der ganzen Konfiguration. Hol dir, was du regelmäßig brauchst, zu deinen Grüneratoren. Den Rest findest du jederzeit wieder im Marktplatz. Hefte deine wichtigsten Agents mit dem Stern an, damit sie in der Seitenleiste auftauchen. Mehr zum Arbeiten mit Agents im Gespräch findest du unter KI-Chat."
-  },
-  {
-    "url": "/docs/features/intro",
-    "pageTitle": "Features",
-    "heading": "Features",
-    "anchor": "",
-    "category": "Features",
-    "text": "Hier schlägst du nach, was eine Funktion kann. Die Seiten sind nach denselben Themen sortiert wie die Guides — dort steht Schritt für Schritt, wie du eine bestimmte Aufgabe erledigst."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/boards",
-    "pageTitle": "Boards",
-    "heading": "Boards",
-    "anchor": "",
-    "category": "Features",
-    "text": "Ein Board ist eine Tafel aus Spalten und Karten — für Aufgabenverteilung, Redaktionsplanung oder den Stand einer Kampagne. Du legst es über Leeres Board an. Was Boards von einer gewöhnlichen Aufgabenliste unterscheidet: Der Grünerator kann darin mitarbeiten. Er beantwortet Fragen in Karten, recherchiert, und kann eine ganze Spalte automatisch befüllen."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/boards",
-    "pageTitle": "Boards",
-    "heading": "Auf dem Handy",
-    "anchor": "#auf-dem-handy",
-    "category": "Features",
-    "text": "In der App öffnet ein Board den vollen Editor — dieselbe Oberfläche wie im Browser, nur ohne Menüleiste drumherum. Karten verschieben, Spalten anlegen, Grünerator-Spalten einrichten: alles geht direkt vom Handy aus."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/boards",
-    "pageTitle": "Boards",
-    "heading": "Aufgaben im Projektchat finden",
-    "anchor": "#aufgaben-im-projektchat-finden",
-    "category": "Features",
-    "text": "Wenn ein Board mit deinem Projekt geteilt ist, kannst du im Projektchat fragen: „Welche offenen Karten gibt es auf unseren Boards?“ Der Chat sucht in den offenen Aufgaben der Boards dieses Projekts."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/boards",
-    "pageTitle": "Boards",
-    "heading": "Den Grünerator in einer Karte fragen",
-    "anchor": "#den-grünerator-in-einer-karte-fragen",
-    "category": "Features",
-    "text": "Schreib in einem Kartenkommentar @Grünerator und dahinter deinen Auftrag. Die Antwort erscheint als Kommentar an derselben Karte — der Zusammenhang bleibt also dort, wo die Aufgabe steht. „@Grünerator recherchier den aktuellen Stand beim Radwegeausbau und fass das kurz zusammen.\" Standardmäßig antwortet er als Kommentar. Sagst du ausdrücklich, dass etwas anderes herauskommen soll, erzeugt er stattdessen ein eigenes Dokument und hängt es an die Karte: Was du schreibst | Was entsteht | ----------------------------------- | -------------------------------------------- | „…und mach eine Tabelle daraus\" | eine Tabelle, verknüpft mit der Karte | „…als Präsentation\" | eine Foliensammlung, verknüpft mit der Karte | „…leg daraus Aufgaben an\" | neue Karten im selben Board | „…und erledige sie\" | neue Karten, die er danach selbst bearbeitet | „…schreib ein Dokument dazu\" | ein Textdokument, verknüpft mit der Karte | Tabellen, Präsentationen und Aufgabenlisten entstehen nur, wenn du sie ausdrücklich nennst. Das ist Absicht: Wer nur eine Frage stellt, soll eine Antwort bekommen und nicht ungefragt ein neues Dokument."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/boards",
-    "pageTitle": "Boards",
-    "heading": "Den Grünerator in einer Karte fragen",
-    "anchor": "#den-grünerator-in-einer-karte-fragen",
-    "category": "Features",
-    "text": "Beim Erledigen bearbeitet er nur die Karten, die reine Text- und Recherchearbeit sind; Karten für Menschen (Termine, Druck, Absprachen) bleiben liegen. Baut ein Schritt auf einem anderen auf, wartet er, bis der vorige fertig ist, und liest dessen Ergebnis mit. Scheitert ein Schritt, brechen die darauf aufbauenden ab. Jedes Ergebnis landet an seiner eigenen Karte. Erzeugte Dokumente erben die Freigabe des Boards. Wer das Board sehen darf, sieht auch das Ergebnis — du musst nichts zusätzlich freigeben."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/boards",
-    "pageTitle": "Boards",
-    "heading": "Fertige Aufgaben",
-    "anchor": "#fertige-aufgaben",
-    "category": "Features",
-    "text": "Reicht keine davon, gibst du stattdessen eine eigene Anweisung ein. Bei Recherche-Aufgaben sucht der Grünerator zuerst und formuliert danach — er schreibt nicht aus dem Gedächtnis. Bei zitierten Recherchen bekommst du die Quellen mitgeliefert; prüf sie, bevor etwas nach außen geht."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/boards",
-    "pageTitle": "Boards",
-    "heading": "Grünerator-Spalten",
-    "anchor": "#grünerator-spalten",
-    "category": "Features",
-    "text": "Eine Grünerator-Spalte ist eine Spalte, die selbst arbeitet. Du richtest sie einmal ein, und danach durchläuft jede Karte drei Schritte: Quelle → KI-Schritt → Ergebnis. Quelle — woher der Inhalt kommt: aus der Karte selbst, von einer Webadresse oder aus einem Social-Media-Beitrag. KI-Schritt — was damit geschehen soll. Entweder eine der fertigen Aufgaben (unten) oder eine eigene Anweisung. Ergebnis — was dabei herauskommt: ein Kommentar, ein Dokument, eine Tabelle, eine Präsentation oder eine E-Mail. Das Ganze lässt sich auch nach Zeitplan laufen lassen — etwa jeden Montagmorgen."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/boards",
-    "pageTitle": "Boards",
-    "heading": "Spalten und Karten",
-    "anchor": "#spalten-und-karten",
-    "category": "Features",
-    "text": "Spalten sind die Stationen, die eine Aufgabe durchläuft — „Ideen\", „In Arbeit\", „Fertig\". Karten wandern per Ziehen von einer Spalte in die nächste. Jede Karte hat einen Titel, eine Beschreibung, Kommentare und kann Personen zugewiesen werden."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/dokumente",
-    "pageTitle": "Dokumente",
-    "heading": "Dokumente",
-    "anchor": "",
-    "category": "Features",
-    "text": "Ein Dokument ist der Ort für Fließtext: Anträge, Pressemitteilungen, Protokolle, Notizen, Einladungen. Du legst es über Leeres Dokument an oder startest über Vorlagen aus einer Vorlage."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/dokumente",
-    "pageTitle": "Dokumente",
-    "heading": "Aus einer Vorlage starten",
-    "anchor": "#aus-einer-vorlage-starten",
-    "category": "Features",
-    "text": "Die Vorlagengalerie enthält die Textsorten, die in der politischen Arbeit immer wieder vorkommen — Antrag, Pressemitteilung, Protokoll, Redaktionsplan, Checkliste, Einladung. Eine Vorlage bringt die übliche Gliederung mit, sodass du nicht bei der Frage anfängst, welche Abschnitte überhaupt hineingehören."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/dokumente",
-    "pageTitle": "Dokumente",
-    "heading": "Dateien einlesen",
-    "anchor": "#dateien-einlesen",
-    "category": "Features",
-    "text": "Du kannst bestehende PDF-, Word- (.doc, .docx), ODT- und PowerPoint-Dateien in ein Dokument einlesen — auch wenn sie eingescannte Seiten enthalten. Der Text wird dabei erkannt und als bearbeitbarer Inhalt eingefügt, statt nur als Bild zu erscheinen. Ein Foto direkt vom Handy (JPG, PNG) nimmt der Dokument-Import nicht an. Für ein abfotografiertes Blatt ist der Scanner der Weg: Er erkennt den Text, und du kopierst ihn von dort ins Dokument."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/dokumente",
-    "pageTitle": "Dokumente",
-    "heading": "Der Grünerator im Dokument",
-    "anchor": "#der-grünerator-im-dokument",
-    "category": "Features",
-    "text": "Die Chat-Seitenleiste arbeitet am offenen Text: „formulier den zweiten Absatz sachlicher\", „mach eine Zusammenfassung an den Anfang\", „kürz das auf 2.000 Zeichen\". Anders als in Tabellen und Präsentationen gibt es hier keine feste Liste von Änderungsarten — es geht um Text, und der lässt sich frei umschreiben. Mehr dazu unter Der Grünerator im Editor. Bei Zahlen, Zitaten und Namen lohnt der zweite Blick, bevor ein Text nach außen geht. Mehr dazu unter Risiken und Gefahren von LLMs."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/dokumente",
-    "pageTitle": "Dokumente",
-    "heading": "Frühere Fassungen",
-    "anchor": "#frühere-fassungen",
-    "category": "Features",
-    "text": "Das Dokument merkt sich seinen Verlauf. Über die Versionshistorie siehst du frühere Stände und stellst sie bei Bedarf wieder her — nützlich, wenn beim gemeinsamen Überarbeiten ein Absatz verloren gegangen ist."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/dokumente",
-    "pageTitle": "Dokumente",
-    "heading": "Gemeinsam arbeiten",
-    "anchor": "#gemeinsam-arbeiten",
-    "category": "Features",
-    "text": "Mehrere Personen können gleichzeitig im selben Dokument schreiben. Die Änderungen der anderen erscheinen live, und du siehst an den farbigen Markierungen, wo gerade jemand arbeitet. Es gibt kein Sperren und kein „Datei ist in Benutzung\" — der Text führt die Beiträge zusammen. Wer hineinkommt, steuerst du über die Freigabe. Wie die Stufen funktionieren, steht unter Office."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/dokumente",
-    "pageTitle": "Dokumente",
-    "heading": "Schreiben",
-    "anchor": "#schreiben",
-    "category": "Features",
-    "text": "Der Editor arbeitet mit Blöcken: Jeder Absatz, jede Überschrift, jede Liste ist ein eigener Baustein. Mit / mitten im Text öffnest du die Auswahl der Blocktypen — Überschrift, Liste, Zitat, Tabelle, Trennlinie."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/explainables",
-    "pageTitle": "Explainables",
-    "heading": "Explainables",
-    "anchor": "",
-    "category": "Features",
-    "text": "Ein Explainable ist eine Erklärseite in einfacher Sprache: ein Thema in kurzen Abschnitten, dazu zwei bis drei gemalte Erklärbilder, die einen Ablauf, einen Aufbau oder ein Vorher-Nachher zeigen. Gedacht ist es für Menschen ohne Vorwissen — etwa um einen Beschluss, ein Gesetz oder eine Forderung verständlich zu machen."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/explainables",
-    "pageTitle": "Explainables",
-    "heading": "Ansehen und teilen",
-    "anchor": "#ansehen-und-teilen",
-    "category": "Features",
-    "text": "Deine Explainables öffnest du unter /erklaert/…. Zum Teilen gibt es einen eigenen Link (/e/…), den auch Menschen ohne Grünerator-Konto öffnen können. Ein gelöschtes Explainable landet im Papierkorb."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/explainables",
-    "pageTitle": "Explainables",
-    "heading": "So entsteht ein Explainable",
-    "anchor": "#so-entsteht-ein-explainable",
-    "category": "Features",
-    "text": "Im Chat: Tippe @explainable-erstellen und dahinter dein Thema, oder bitte den Chat ausdrücklich um ein Explainable. Aus einer Antwort: Unter einer Antwort öffnet das Dokument-Menü Als Explainable öffnen — die Antwort wird dann zur Erklärseite. Ein Erklärbild gehört zu einem Abschnitt; höchstens drei Abschnitte bekommen eines."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/ki-im-editor",
-    "pageTitle": "Der Grünerator im Editor",
-    "heading": "Der Grünerator im Editor",
-    "anchor": "",
-    "category": "Features",
-    "text": "Jedes Office-Dokument hat eine Chat-Seitenleiste. Sie sieht aus wie der normale Chat und kann auch dasselbe — recherchieren, nachschlagen, Texte schreiben. Der Unterschied: Sie kennt das geöffnete Dokument und kann es verändern."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/ki-im-editor",
-    "pageTitle": "Der Grünerator im Editor",
-    "heading": "Gute Aufträge",
-    "anchor": "#gute-aufträge",
-    "category": "Features",
-    "text": "Sag das Ziel, nicht den Weg. „Sortier nach Datum, neueste zuerst\" ist besser als eine Beschreibung, welche Zellen zu vertauschen sind. Beziehe dich auf Sichtbares. „Die dritte Spalte\", „die Folie mit den Zahlen\", „die Zeilen mit überschrittener Frist\" — der Grünerator sieht dasselbe wie du. Bau in Schritten. Große Umbauten gelingen zuverlässiger als Folge kleiner Aufträge. Pro Auftrag sind in Tabellen bis zu Änderungen möglich, in Präsentationen bis zu — wer mehr in einen Satz packt, bekommt eher ein halbes Ergebnis. Nachfassen ist normal. „Nicht so kräftig\", „nur die ersten zehn Zeilen\", „doch lieber absteigend\" — der Zusammenhang bleibt erhalten."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/ki-im-editor",
-    "pageTitle": "Der Grünerator im Editor",
-    "heading": "Was nicht geht",
-    "anchor": "#was-nicht-geht",
-    "category": "Features",
-    "text": "Nicht jede Fähigkeit steht in jeder Dokumentart bereit. Was in Tabellen und Präsentationen möglich ist, steht als Liste in den jeweiligen Kapiteln — Tabellen und Präsentationen. Beide Listen kommen direkt aus dem Programmcode und zeigen auch, was vorübergehend abgeschaltet ist. Er gestaltet nicht frei. Der Grünerator setzt Inhalte und Formatierungen, entwirft aber kein Layout von Grund auf. Er arbeitet immer nur am geöffneten Dokument. „Übertrag das ins andere Board\" funktioniert nicht — dafür wechselst du dorthin und gibst den Auftrag erneut. Gerade bei Zahlen gilt: Der Grünerator kann eine Formel richtig setzen und trotzdem die falsche Spalte gemeint haben. Ein kurzer Blick auf das Ergebnis lohnt sich, bevor die Tabelle in eine Entscheidung einfließt."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/ki-im-editor",
-    "pageTitle": "Der Grünerator im Editor",
-    "heading": "Wie eine Änderung abläuft",
-    "anchor": "#wie-eine-änderung-abläuft",
-    "category": "Features",
-    "text": "Du schreibst einen Auftrag in normaler Sprache. Der Grünerator übersetzt ihn in konkrete Änderungen und wendet sie an. Für dich sieht das aus wie ein einziger Schritt, aber es lohnt zu wissen, was dabei passiert: Er sieht sich das Dokument an. Was gerade darin steht, ist die Grundlage — deshalb funktionieren Bezüge wie „die Spalte mit den Kosten\" oder „die Folie mit dem Zitat\". Er recherchiert, falls nötig. „Trag die aktuellen Umfragewerte ein\" heißt: erst nachsehen, dann eintragen. Er ändert das Dokument — direkt, ohne dass du etwas bestätigen musst. Änderungen des Grünerators sind keine Sonderform. Strg + Z (bzw. Cmd + Z ) nimmt sie zurück wie eine eigene Eingabe. In Präsentationen wird ein Auftrag, der mehrere Änderungen umfasst, als ein Schritt zurückgenommen; in Tabellen gilt das derzeit noch für jede Änderung einzeln, dort brauchst du also mehrere Strg + Z . Arbeitet ihr zu mehreren am selben Dokument, sehen die anderen die Änderungen live — wie bei deinen eigenen."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/office",
-    "pageTitle": "Office: Dokumente, Tabellen, Folien und Boards",
-    "heading": "Office: Dokumente, Tabellen, Folien und Boards",
-    "anchor": "",
-    "category": "Features",
-    "text": "Office ist der Ort für alles, was aus Text, Zahlen und Plänen besteht. Vier Arten von Dokumenten liegen dort nebeneinander: . Im Browser öffnest du es über Mehr → Office in der Seitenleiste. Im Workplace führt unter Dein Office auch der Link Zum Office dorthin."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/office",
-    "pageTitle": "Office: Dokumente, Tabellen, Folien und Boards",
-    "heading": "Alles ist dasselbe Dokument",
-    "anchor": "#alles-ist-dasselbe-dokument",
-    "category": "Features",
-    "text": "Das ist der wichtigste Gedanke hinter Office, und er erspart dir viel Sucherei: ein Board, eine Tabelle, eine Präsentation und ein Textdokument sind technisch dasselbe Ding, nur mit unterschiedlicher Oberfläche. Daraus folgt einiges, das sonst überraschend wäre: Alle vier tauchen in derselben Dokumentliste auf und lassen sich in dieselben Ordner einsortieren. Freigaben funktionieren überall gleich — was du über das Teilen einer Tabelle weißt, gilt genauso für ein Board. Alle vier lassen sich zu zweit oder zu zwanzigst gleichzeitig bearbeiten. Änderungen erscheinen live bei allen anderen. Jedes hat dieselbe Chat-Seitenleiste, über die der Grünerator direkt im Dokument mitarbeitet."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/office",
-    "pageTitle": "Office: Dokumente, Tabellen, Folien und Boards",
-    "heading": "Auf dem Handy",
-    "anchor": "#auf-dem-handy",
-    "category": "Features",
-    "text": "Dokumente, Tabellen, Folien und Boards findest du in der Grünerator-App unter dem Tab Arbeiten. Alle vier öffnen dort einen Editor — nur auf zwei verschiedenen Wegen: Dokumente öffnen einen nativen Editor — mit Formatierung, Slash-Menü und Titel, gemeinsam in Echtzeit wie im Browser. Die Chat-Seitenleiste fehlt dort derzeit: Soll der Grünerator im Text mitarbeiten, öffne das Dokument im Browser. Tabellen, Folien und Boards öffnen den eingebetteten Web-Editor: dieselbe Oberfläche wie im Browser, nur ohne Menüleiste drumherum. Der eingebettete Weg lädt die Web-Anwendung in die App nach — dafür braucht das Handy eine Internetverbindung."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/office",
-    "pageTitle": "Office: Dokumente, Tabellen, Folien und Boards",
-    "heading": "Der Grünerator im Dokument",
-    "anchor": "#der-grünerator-im-dokument",
-    "category": "Features",
-    "text": "In jedem Office-Dokument gibt es eine Chat-Seitenleiste — mit einer Ausnahme in der App, siehe Auf dem Handy. Was du dort schreibst, wirkt auf das offene Dokument: „mach die Kopfzeile fett\", „füg eine Folie zu den Kosten ein\", „sortier nach Datum\". Wie das genau funktioniert und was dabei zu beachten ist, steht unter Der Grünerator im Editor. Was in den einzelnen Dokumentarten möglich ist, steht in den jeweiligen Kapiteln: Dokumente — Text schreiben, gemeinsam bearbeiten, Versionen Tabellen — Formeln, Filter, Import und Export Präsentationen — Folien, Vortragsmodus, Export Boards — Aufgaben, Karten und automatische Spalten"
-  },
-  {
-    "url": "/docs/features/texte-dokumente/office",
-    "pageTitle": "Office: Dokumente, Tabellen, Folien und Boards",
-    "heading": "Etwas Neues anlegen",
-    "anchor": "#etwas-neues-anlegen",
-    "category": "Features",
-    "text": "Auf der Office-Startseite liegen fünf Kacheln. Vier davon legen sofort etwas Leeres an und öffnen es — es gibt keinen Zwischenschritt, kein Formular: Leeres Dokument — ein Textdokument Leere Tabelle — eine Kalkulationstabelle Leere Präsentation — eine Foliensammlung Leeres Board — ein Kanban-Board Die erste, Vorlagen, öffnet stattdessen die Vorlagengalerie. Nimm sie, wenn du nicht bei null anfangen willst: Anträge, Pressemitteilungen und Protokolle bringen ihre Gliederung schon mit. Du musst nicht erst ein leeres Dokument anlegen. „Erstell mir eine Tabelle mit dem Haushaltsentwurf\" oder „Mach eine Präsentation zu unserem Wahlprogramm\" im Chat erzeugt das fertige Dokument direkt — inklusive Inhalt. Bearbeiten kannst du es danach wie jedes andere."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/office",
-    "pageTitle": "Office: Dokumente, Tabellen, Folien und Boards",
-    "heading": "Teilen",
-    "anchor": "#teilen",
-    "category": "Features",
-    "text": "Ein Dokument kennt Stufen von Sichtbarkeit: Sichtbarkeit | Wer kommt hinein | ----------------- | ---------------------------------------------------------- | privat | nur du und ausdrücklich eingeladene Personen | Mit Anmeldung | alle, die im Grünerator angemeldet sind und den Link haben | öffentlich | alle mit dem Link, auch ohne Anmeldung | Unabhängig davon legst du fest, ob Eingeladene lesen oder bearbeiten dürfen. Beides lässt sich jederzeit ändern und zurücknehmen. Ein öffentlich geteiltes Dokument kann jede Person mit dem Link aufrufen — auch ohne Grünerator-Konto. Prüf vor dem Umschalten, ob im Dokument Namen, Adressen oder interne Absprachen stehen."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/podcasts",
-    "pageTitle": "Podcasts",
-    "heading": "Podcasts",
-    "anchor": "",
-    "category": "Features",
-    "text": "Aus einer Antwort im Chat oder im Notebook macht der Grünerator einen kurzen Podcast: ein Gespräch zweier KI-Stimmen. Eine Stimme moderiert und stellt die Fragen, die sich Zuhörende ohne Vorwissen stellen; die andere erklärt, mit Beispielen aus dem Alltag. Beide sprechen einfache Sprache, denn der Podcast wird gehört, nicht gelesen."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/podcasts",
-    "pageTitle": "Podcasts",
-    "heading": "Anhören und behalten",
-    "anchor": "#anhören-und-behalten",
-    "category": "Features",
-    "text": "Der Podcast öffnet sich auf einer eigenen Player-Seite. Die MP3-Datei liegt zusätzlich als eigenes Audio in deiner Mediathek und bleibt dort, auch wenn du den Podcast selbst löschst. Ein gelöschter Podcast landet im Papierkorb. Willst du einen eigenen Text vorlesen lassen statt eines Gesprächs, nimm Grünerator Voice."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/podcasts",
-    "pageTitle": "Podcasts",
-    "heading": "So entsteht ein Podcast",
-    "anchor": "#so-entsteht-ein-podcast",
-    "category": "Features",
-    "text": "Unter einer Antwort öffnet das Dokument-Menü Als Podcast anhören. Der Grünerator schreibt daraus ein Gesprächsskript — nur mit den Fakten aus der Antwort, nichts dazu erfunden — und vertont es. Eine Folge dauert etwa zwei bis fünf Minuten."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/praesentationen",
-    "pageTitle": "Präsentationen",
-    "heading": "Präsentationen",
-    "anchor": "",
-    "category": "Features",
-    "text": "Eine Präsentation ist eine Folge von Folien mit eigenem Vortragsmodus. Du legst sie über Leere Präsentation an — oder lässt sie dir im Chat aus einem Thema erzeugen."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/praesentationen",
-    "pageTitle": "Präsentationen",
-    "heading": "Aus einem Thema wird ein Foliensatz",
-    "anchor": "#aus-einem-thema-wird-ein-foliensatz",
-    "category": "Features",
-    "text": "Das ist der eigentliche Nutzen — du fängst nicht mit einer leeren Folie an: „Mach mir eine Präsentation über unsere Verkehrspolitik für die Mitgliederversammlung, etwa zehn Folien.\" Der Grünerator recherchiert, gliedert und legt die Folien an — mit Titeln, Inhalten und Notizen für den Vortrag. Danach überarbeitest du einzelne Folien ganz normal weiter. Genauso funktioniert der Anschluss an eine Recherche: Wenn du vorher etwas nachgeschlagen hast, genügt „Mach eine Präsentation daraus\"."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/praesentationen",
-    "pageTitle": "Präsentationen",
-    "heading": "Exportieren",
-    "anchor": "#exportieren",
-    "category": "Features",
-    "text": "Über Download in der Kopfzeile stehen zwei Formate zur Wahl: Als PDF — öffnet die Präsentation in einem neuen Tab in einer druckfertigen Ansicht und dann den Druckdialog. Wähle dort als Ziel „Als PDF speichern\"; Hintergrundgrafiken sind bereits aktiviert, Querformat stellst du im Druckdialog selbst ein. Du bekommst eine Seite pro Folie, im selben Design wie im Vortragsmodus. Als PowerPoint (.pptx) — erzeugt eine bearbeitbare Datei für PowerPoint und LibreOffice Impress: Texte, Aufzählungen, Farben, Logo und Sprechernotizen bleiben erhalten. Die Datei verweist auf die Grünen-Hausschriften, kann sie aber nicht mitliefern. Auf einem Rechner ohne diese Schriften ersetzt PowerPoint sie durch eine ähnliche — der Text bleibt vollständig, das Schriftbild weicht ab. Wenn das Aussehen zählt, nimm den PDF-Weg. Wer die Präsentation nur über einen Freigabe-Link geöffnet hat, kann sie als PDF exportieren, aber nicht als .pptx."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/praesentationen",
-    "pageTitle": "Präsentationen",
-    "heading": "Folien aufbauen",
-    "anchor": "#folien-aufbauen",
-    "category": "Features",
-    "text": "Jede Folie hat ein Layout, das bestimmt, wie Titel und Inhalt angeordnet sind — insgesamt gibt es davon, von der Titelfolie über zweispaltige Folien bis zum Zitat und zum Codebeispiel. Dazu kommen pro Folie: Sprechernotizen — dein Text zum Vortrag, für das Publikum unsichtbar Hintergrund — eine Farbe, ein Bild oder ein Verlauf Schriftgröße — normalerweise „Auto\": der Text verkleinert sich so weit, dass er auf die Folie passt, statt abgeschnitten zu werden. Wird es dir zu klein oder zu groß, legst du die Größe von XS bis XL selbst fest Schrittweise aufbauen — Aufzählungspunkte erscheinen nacheinander statt auf einmal Übergang — wie die Folie die vorherige ablöst Was für die ganze Präsentation gilt — Standardübergang, Akzentfarbe, Foliennummern, automatisches Weiterschalten — stellst du einmal zentral ein."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/praesentationen",
-    "pageTitle": "Präsentationen",
-    "heading": "Tabellen und Bilder",
-    "anchor": "#tabellen-und-bilder",
-    "category": "Features",
-    "text": "Über der Folie liegt eine Leiste mit Tabelle und Bild. Eine eingefügte Tabelle bearbeitest du direkt auf der Folie; sobald der Cursor in einer Zelle steht, erscheinen die Knöpfe für Zeilen, Spalten, Kopfzeile und Löschen. Halte sie schmal — mehr als vier Spalten passen auf einer Folie nicht mehr lesbar nebeneinander. Bilder holst du aus deiner Mediathek oder lädst sie direkt hoch. Der Alternativtext ist Pflicht: ohne ihn bleibt das Bild für Screenreader stumm, und in einer veröffentlichten Präsentation ist das ein Barriere-Fehler. Auf dem Handy findest du beide Knöpfe im Bearbeiten-Fenster unter dem Textfeld."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/praesentationen",
-    "pageTitle": "Präsentationen",
-    "heading": "Vortragen",
-    "anchor": "#vortragen",
-    "category": "Features",
-    "text": "Im Präsentationsmodus läuft die Präsentation bildschirmfüllend. Du blätterst mit den Pfeiltasten; deine Notizen bleiben dabei für das Publikum unsichtbar."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/praesentationen",
-    "pageTitle": "Präsentationen",
-    "heading": "Was der Grünerator an der Präsentation ändern kann",
-    "anchor": "#was-der-grünerator-an-der-präsentation-ändern-kann",
-    "category": "Features",
-    "text": "Schreib in der Chat-Seitenleiste, was passieren soll. Folien sprichst du dabei über ihre Nummer an („Folie 3\") oder über ihren Inhalt („die Folie mit den Zahlen\"). Pro Auftrag führt der Grünerator bis zu Änderungen aus. Wenn du „mach den Titel von Folie 2 kürzer\" sagst, bleibt alles andere an dieser Folie unangetastet — Inhalt, Notizen, Hintergrund. Du musst nie die ganze Folie neu beschreiben, nur weil du eine Kleinigkeit ändern willst. Welche Änderungen möglich sind, stammt direkt aus dem Programmcode. Kommt eine neue Fähigkeit dazu, meldet sich die Doku-Prüfung automatisch, bis sie hier mit einem Beispielsatz beschrieben ist."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/sites",
-    "pageTitle": "Sites",
-    "heading": "Sites",
-    "anchor": "",
-    "category": "Features",
-    "text": "Mit Sites baust du dir eine eigene Website für deine Kandidatur, dein Mandat oder dein Amt. Du kannst mehrere Websites anlegen, auch für ein Projekt. Du beschreibst kurz, worum es geht, die KI schlägt eine fertige Seite vor, und du passt sie im Editor an."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/sites",
-    "pageTitle": "Sites",
-    "heading": "Adresse",
-    "anchor": "#adresse",
-    "category": "Features",
-    "text": "Deine Website erscheint unter grsites.de/ . Den Namen wählst du beim Erstellen; in den Einstellungen kannst du ihn bis zum ersten Veröffentlichen noch ändern, danach nicht mehr. In der Testphase lautet die Adresse beta.grsites.de/ ."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/sites",
-    "pageTitle": "Sites",
-    "heading": "Bearbeiten",
-    "anchor": "#bearbeiten",
-    "category": "Features",
-    "text": "Der Editor zeigt links deine Einstellungen und rechts eine Live-Vorschau. Ein Klick auf einen Teil der Vorschau öffnet direkt das passende Feld. Du kannst unter anderem: eine Farbvariante wählen, Abschnitte aus- und einblenden, bei Bildern den Bildausschnitt über einen Fokuspunkt festlegen, die Angaben für das Impressum eintragen. Deine Änderungen sind zunächst nur ein Entwurf. Die veröffentlichte Website ändert sich erst, wenn du Änderungen veröffentlichen wählst. Der Editor zeigt dir, ob die Website „Nicht veröffentlicht“, „Website veröffentlicht“ oder „Änderungen nicht veröffentlicht“ ist."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/sites",
-    "pageTitle": "Sites",
-    "heading": "Deutschland und Österreich",
-    "anchor": "#deutschland-und-österreich",
-    "category": "Features",
-    "text": "Sites gilt für beide Länder. Das Impressum richtet sich nach dem Land deines Kontos, und die Texte sind entsprechend formuliert: Wer sich mit einem österreichischen Konto anmeldet, bekommt das österreichische Impressum, sonst das deutsche. Auch der Fuß der Website nennt die Partei passend zum Land, und der Link zur Mitgliedschaft führt zur jeweiligen Seite von Die Grünen in Deutschland bzw. Österreich. Prüfe in beiden Fällen, ob alles zu deiner Situation passt."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/sites",
-    "pageTitle": "Sites",
-    "heading": "Im Chat",
-    "anchor": "#im-chat",
-    "category": "Features",
-    "text": "Du kannst deine Websites auch im Chat bauen und ändern, etwa „Bau mir eine Website als Kandidatin für den Stadtrat in Musterstadt“ oder „Schreib den Über-mich-Text meiner Website kürzer“. Der Chat legt die Website als Entwurf an und ändert den Entwurf direkt; hast du den Editor offen, siehst du die Änderung dort sofort. Veröffentlichen fragt immer vorher bei dir nach. Das Impressum trägst du weiterhin selbst im Editor ein. Über den Grünerator-MCP-Server stehen dieselben Werkzeuge auch anderen KI-Assistenten zur Verfügung. Bilder übernimmt der Chat nur aus deiner Mediathek oder aus den Stockbildern, keine Bilder aus dem Netz."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/sites",
-    "pageTitle": "Sites",
-    "heading": "Impressum und Datenschutz",
-    "anchor": "#impressum-und-datenschutz",
-    "category": "Features",
-    "text": "Für Impressum und Datenschutzerklärung legt Sites Vorlagen an. Die Pflichtangaben trägst du selbst ein, denn du bist für dein Impressum verantwortlich. Die Vorlagen sind keine Rechtsberatung; prüfe sie vor dem Veröffentlichen sorgfältig. Fehlen Angaben, weist dich der Editor darauf hin."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/sites",
-    "pageTitle": "Sites",
-    "heading": "Melden",
-    "anchor": "#melden",
-    "category": "Features",
-    "text": "Wer auf einer Website einen Verstoß sieht, kann ihn melden. In der Testphase geschieht das über einen Melde-Link per E-Mail."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/sites",
-    "pageTitle": "Sites",
-    "heading": "Testphase",
-    "anchor": "#testphase",
-    "category": "Features",
-    "text": "Solange Sites in der Testphase ist, sind alle Websites mit noindex markiert: Suchmaschinen sollen sie nicht in ihre Ergebnisse aufnehmen."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/sites",
-    "pageTitle": "Sites",
-    "heading": "Veröffentlichen, zurückziehen, löschen",
-    "anchor": "#veröffentlichen-zurückziehen-löschen",
-    "category": "Features",
-    "text": "Veröffentlichen: Beim ersten Mal geht die Website damit online; später übernimmst du mit Änderungen veröffentlichen neue Änderungen. Veröffentlichung zurückziehen: Die Website ist nicht mehr öffentlich erreichbar, dein Entwurf bleibt erhalten. Löschen: Die Website ist sofort offline und liegt 30 Tage im Papierkorb. Stellst du sie wieder her, kommt sie als unveröffentlichter Entwurf zurück."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/sites",
-    "pageTitle": "Sites",
-    "heading": "Website erstellen",
-    "anchor": "#website-erstellen",
-    "category": "Features",
-    "text": "Beim ersten Öffnen von Sites wählst du, wie du startest: Aus einer kurzen Beschreibung: Du schreibst, wer du bist und wofür du antrittst; die KI erstellt daraus die Website. Aus einem Flyer: Du lädst deinen Flyer als PDF hoch (höchstens 20 MB und 100 Seiten); die KI liest ihn aus und übernimmt Inhalte und Themen. Beides setzt die Einwilligung zur KI-Nutzung voraus, weil dein Text oder Flyer an einen KI-Anbieter geht. Prüfe den Entwurf anschließend, KI-Texte können Fehler enthalten."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/sites",
-    "pageTitle": "Sites",
-    "heading": "Wer Sites nutzen kann",
-    "anchor": "#wer-sites-nutzen-kann",
-    "category": "Features",
-    "text": "Sites ist in der Testphase nur für Konten verfügbar, die eine Instanz-Admin freigeschaltet hat, sowie für Instanz-Admins selbst. Ohne Freischaltung siehst du Sites nirgends im Grünerator. Wenn du es ausprobieren möchtest, melde dich beim Support."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/tabellen",
-    "pageTitle": "Tabellen",
-    "heading": "Tabellen",
-    "anchor": "",
-    "category": "Features",
-    "text": "Eine Grünerator-Tabelle ist eine vollwertige Kalkulationstabelle: Formeln, Filter, Sortierung, Auswahllisten, bedingte Formatierung. Du legst sie über Leere Tabelle auf der Office-Startseite an — oder du lässt sie dir im Chat gleich mit Inhalt erzeugen."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/tabellen",
-    "pageTitle": "Tabellen",
-    "heading": "Bestehende Dateien importieren",
-    "anchor": "#bestehende-dateien-importieren",
-    "category": "Features",
-    "text": "Über Tabelle importieren kannst du vorhandene Dateien hochladen. Unterstützt sind , bis pro Datei. Die Umwandlung passiert vollständig in deinem Browser — die Datei wird dafür nicht an einen Server geschickt. Aus dem Import entsteht eine neue Grünerator-Tabelle. Die Ursprungsdatei bleibt unberührt."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/tabellen",
-    "pageTitle": "Tabellen",
-    "heading": "Eine Tabelle mit Inhalt entstehen lassen",
-    "anchor": "#eine-tabelle-mit-inhalt-entstehen-lassen",
-    "category": "Features",
-    "text": "Der schnellste Weg zu einer gefüllten Tabelle führt über den Chat, nicht über das leere Blatt: „Erstell mir eine Tabelle mit allen Ortsverbänden im Kreis, je einer Spalte für Ansprechperson, E-Mail und Mitgliederzahl.\" Daraus entsteht eine fertige Tabelle, die du danach ganz normal weiterbearbeitest. Genauso funktioniert es im Anschluss an eine Recherche: „Mach mir daraus eine Tabelle\" nimmt die Ergebnisse des vorherigen Schritts als Grundlage."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/tabellen",
-    "pageTitle": "Tabellen",
-    "heading": "Exportieren",
-    "anchor": "#exportieren",
-    "category": "Features",
-    "text": "Über das Menü lädst du die Tabelle als .xlsx herunter. Dabei gilt eine Einschränkung, die du kennen solltest: Farben, Schriftschnitte, bedingte Formatierung und Auswahllisten gehen beim Export verloren. Die Zahlen und Formeln kommen vollständig in Excel an, das Aussehen musst du dort neu setzen. Wenn das Aussehen zählt, teile stattdessen die Grünerator-Tabelle selbst per Link — dort bleibt alles erhalten."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/tabellen",
-    "pageTitle": "Tabellen",
-    "heading": "Ordnung in großen Tabellen",
-    "anchor": "#ordnung-in-großen-tabellen",
-    "category": "Features",
-    "text": "Filter blenden Zeilen aus, ohne sie zu löschen — praktisch, um nur einen Ortsverband anzusehen. Sortieren bringt einen Bereich in Reihenfolge, etwa nach Datum oder Betrag. Auswahllisten legen fest, was in einer Spalte stehen darf. Statt frei getippter Status-Wörter gibt es dann ein Klappmenü mit „offen\", „in Arbeit\", „erledigt\" — das hält die Spalte auswertbar. Bedingte Formatierung färbt Zellen automatisch nach einer Regel. Die Farbe folgt dem Wert und aktualisiert sich mit, wenn sich die Zahl ändert. Kommentare und Notizen hängen an einzelnen Zellen, für Rückfragen an Mitschreibende."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/tabellen",
-    "pageTitle": "Tabellen",
-    "heading": "Rechnen",
-    "anchor": "#rechnen",
-    "category": "Features",
-    "text": "Formeln funktionieren wie gewohnt — =SUMME(B2:B20), =MITTELWERT(C:C) — und lassen sich auch diktieren: „Rechne in D2 die Summe der Spalte B\". Wichtig ist der Unterschied zwischen Wert und Darstellung: Eine Zahl als Euro-Betrag zu formatieren ändert nur, wie sie aussieht. Der gespeicherte Wert bleibt gleich, und Rechnungen darauf stimmen weiterhin. Tabellen wandeln „01067\" gern in die Zahl 1067 um und „2-2\" in ein Datum. Sag beim Eintragen dazu, dass es Text bleiben soll: „Trag die Postleitzahlen als Text ein.\" Dann bleiben führende Nullen erhalten."
-  },
-  {
-    "url": "/docs/features/texte-dokumente/tabellen",
-    "pageTitle": "Tabellen",
-    "heading": "Was der Grünerator in der Tabelle ändern kann",
-    "anchor": "#was-der-grünerator-in-der-tabelle-ändern-kann",
-    "category": "Features",
-    "text": "Schreib in der Chat-Seitenleiste, was passieren soll. Du musst keine Fachbegriffe treffen — die Beispielsätze unten zeigen die Formulierungen, die zuverlässig funktionieren. Pro Auftrag führt der Grünerator bis zu Änderungen aus; größere Umbauten teilst du besser auf. Änderungen des Grünerators landen im normalen Rückgängig-Verlauf. Ein Strg + Z (bzw. Cmd + Z ) nimmt sie zurück wie eine eigene Eingabe. Welche Änderungen möglich sind, stammt direkt aus dem Programmcode. Kommt eine neue Fähigkeit dazu, meldet sich die Doku-Prüfung automatisch, bis sie hier mit einem Beispielsatz beschrieben ist — und was abgeschaltet wurde, verschwindet von selbst aus der Liste."
-  },
-  {
-    "url": "/docs/features/wissen-projekte/notebooks",
-    "pageTitle": "Notebooks",
-    "heading": "Notebooks",
-    "anchor": "",
-    "category": "Features",
-    "text": "Ein Notebook bündelt Dokumente zu einem Thema und macht ihren Inhalt im Grünerator durchsuchbar. Wie du dein erstes anlegst, steht im Guide Eigenes Notebook erstellen. Diese Seite beschreibt alles, was danach kommt: die weiteren Quellarten, das Teilen und Veröffentlichen, die Verwaltung."
-  },
-  {
-    "url": "/docs/features/wissen-projekte/notebooks",
-    "pageTitle": "Notebooks",
-    "heading": "Auf „Öffentlich\" listen",
-    "anchor": "#auf-öffentlich-listen",
-    "category": "Features",
-    "text": "Im Modus „Mit Anmeldung\" kannst du zusätzlich den Schalter „Auf ‚Öffentlich' listen\" aktivieren. Dann erscheint dein Notebook für andere im Marktplatz unter Notebooks: Dort können sie es finden, liken, kommentieren und merken. Was du dort gemerkt hast, steht im Browser unter Projekte → Deine Notebooks. Du kannst ein eigenes Notebook auch im Marktplatz über das Plus (Element hinzufügen) öffentlich machen. Sobald du den Schalter aktivierst, musst du eine der beiden Aussagen bestätigen: „Ich besitze die Daten\" — … oder habe die Rechte zur Veröffentlichung; z.&nbsp;B. eigene Texte, Beschlüsse deines Verbands, Material, das du selbst veröffentlichen darfst. „Daten sind öffentlich verfügbar\" — z.&nbsp;B. offizielle Dokumente, Pressemitteilungen, frei zugängliche Veröffentlichungen. Ohne diese Bestätigung lässt sich das Notebook nicht listen. Hintergrund: Damit stellen wir sicher, dass nur Inhalte mit klarer Rechtelage veröffentlicht werden. Wenn du dir bei den Rechten unsicher bist, lass das Notebook privat — du kannst die Sichtbarkeit jederzeit später ändern."
-  },
-  {
-    "url": "/docs/features/wissen-projekte/notebooks",
-    "pageTitle": "Notebooks",
-    "heading": "Docs importieren",
-    "anchor": "#docs-importieren",
-    "category": "Features",
-    "text": "Über die Kachel „Aus Docs importieren\" verknüpfst du eigene Docs als Quelle — sie werden beim Import in durchsuchbaren Text umgewandelt und lassen sich später per Sync aktualisieren."
-  },
-  {
-    "url": "/docs/features/wissen-projekte/notebooks",
-    "pageTitle": "Notebooks",
-    "heading": "Eine Website einlesen",
-    "anchor": "#eine-website-einlesen",
-    "category": "Features",
-    "text": "Über die Kachel „Von einer Website\" bindest du die Inhalte einer WordPress-Website ein — etwa die Seite deines Kreis- oder Landesverbands. Du gibst die Adresse ein, der Grünerator sieht nach, welche Beiträge und Seiten es dort gibt, und du wählst aus, was ins Notebook soll. Rubriken lassen sich dabei gezielt an- und abwählen, statt alles auf einmal zu übernehmen. Der Import setzt voraus, dass die Website mit WordPress läuft und ihre Inhalte maschinenlesbar bereitstellt. Bei anderen Systemen bleibt der Weg über heruntergeladene Dateien. Websites, die du einmal hinterlegt hast, merkt sich dein Konto — du kannst sie später für weitere Notebooks wiederverwenden, ohne die Adresse erneut einzutragen."
-  },
-  {
-    "url": "/docs/features/wissen-projekte/notebooks",
-    "pageTitle": "Notebooks",
-    "heading": "Häufige Fragen",
-    "anchor": "#häufige-fragen",
-    "category": "Features",
-    "text": "Wo schalte ich ein Notebook öffentlich? Nicht mehr in der Erstellung. Öffne das Notebook über Bearbeiten und klicke oben rechts auf „Teilen\". Wähle im Dialog die Sichtbarkeit „Mit Anmeldung\" und aktiviere „Auf ‚Öffentlich' listen\", damit es im Marktplatz unter Notebooks auffindbar wird. Alternativ im Marktplatz über das Plus → Notebook. Was passiert mit Dokumenten, wenn ich ein Notebook lösche? Die Dokumente bleiben in deiner persönlichen Dokumenten-Bibliothek erhalten — nur die Sammlung wird gelöscht. Kann ich dasselbe Dokument in mehrere Notebooks aufnehmen? Ja. Beim Bearbeiten eines Notebooks kannst du beliebige Dokumente aus deiner Bibliothek auswählen. Wie lange dauert die Indexierung? Bei Text-PDFs und reinen Textdateien meist nur Sekunden. Eingescannte PDFs (mit OCR) und sehr große Dateien können einige Minuten brauchen. Das Notebook ist trotzdem sofort nutzbar — neue Dokumente erscheinen in den Antworten, sobald die Indexierung abgeschlossen ist. Mein Dokument wird nicht akzeptiert. Prüfe die Dateiendung (PDF, DOCX, PPTX, TXT, MD, CSV, XLSX, XLS, ODS, PNG, JPG, AVIF) und die Dateigröße (max. 50 MB)."
-  },
-  {
-    "url": "/docs/features/wissen-projekte/notebooks",
-    "pageTitle": "Notebooks",
-    "heading": "Häufige Fragen",
-    "anchor": "#häufige-fragen",
-    "category": "Features",
-    "text": "Andere Formate — darunter .doc, .odt und .rtf — musst du vorher als PDF oder DOCX speichern. Ein Dokument ist rot als „Nicht durchsuchbar\" markiert. Dann ließ sich beim Verarbeiten kein Text daraus gewinnen; der Grund steht in der Zeile. Häufigster Fall ist eine leere oder beschädigte Datei. Das Dokument bleibt im Notebook, taucht aber in keiner Antwort auf — entferne es und lade es in einem anderen Format erneut hoch."
-  },
-  {
-    "url": "/docs/features/wissen-projekte/notebooks",
-    "pageTitle": "Notebooks",
-    "heading": "Quellen jenseits des Uploads",
-    "anchor": "#quellen-jenseits-des-uploads",
-    "category": "Features",
-    "text": "Neben hochgeladenen Dateien kennt der Editor drei weitere Quellarten. Alle drei tragen ein „Experimentell\"-Badge: sie funktionieren, aber die Sync-Logik kann sich noch ändern."
-  },
-  {
-    "url": "/docs/features/wissen-projekte/notebooks",
-    "pageTitle": "Notebooks",
-    "heading": "Teilen und veröffentlichen",
-    "anchor": "#teilen-und-veröffentlichen",
-    "category": "Features",
-    "text": "Sichtbarkeit und Veröffentlichung sind aus der Erstellung herausgelöst. Der Einstieg ist der „Teilen\"-Button: Öffne dein Notebook über Bearbeiten, dann findest du oben rechts — neben „Alle Quellen aktualisieren\" — den Button „Teilen\". Er ist nur für die Eigentümer*in sichtbar und öffnet den Dialog „Notebook teilen\", in dem du die gesamte Sichtbarkeit steuerst. (Das „Teilen\"-Untermenü im Drei-Punkte-Menü der Notebook-Übersicht ist davon getrennt: Es bietet nur „Link kopieren\" und das direkte Hinzufügen zu einem Projekt, aber nicht die Sichtbarkeits- und Veröffentlichungseinstellungen.) Im Dialog „Notebook teilen\" stellst du die Sichtbarkeit ein: „Privat — nur ich\" — Standard. Nur du siehst das Notebook. „Mit Projekten geteilt\" — sichtbar für ausgewählte Projekte. Du fügst Projekte hinzu und legst unter „Wer darf bearbeiten?\" fest, wer Änderungen vornehmen darf („Nur ich\" / „Admins der geteilten Projekte\" / „Alle Mitglieder der geteilten Projekte\"). „Mit Anmeldung — alle eingeloggten Nutzer*innen\" — sichtbar für alle eingeloggten Nutzer*innen aus deinem Land."
-  },
-  {
-    "url": "/docs/features/wissen-projekte/notebooks",
-    "pageTitle": "Notebooks",
-    "heading": "Verwalten",
-    "anchor": "#verwalten",
-    "category": "Features",
-    "text": "Unter Projekte → Deine Notebooks findest du im Browser eigene, mit dir geteilte und im Marktplatz gemerkte Notebooks. Geteilte Notebooks kannst du auch über @ im Chat auswählen. Projektchats können die im Projekt geteilten Notebooks automatisch berücksichtigen. Ein Klick auf die Karte öffnet die Notebook-Detailseite, von der aus du chatten und durchsuchen kannst. Über das Drei-Punkte-Menü der Karte erreichst du weitere Aktionen: Bearbeiten — öffnet wieder den Editor (Quellen, Details, Labels, Wolke, Docs). Auf der Bearbeiten-Seite kannst du Name und Beschreibung auch direkt im Kopfbereich ändern und alle Quellen per „Alle Quellen aktualisieren\" neu synchronisieren. Teilen — Untermenü mit „Link kopieren\" und — falls du in Projekten bist — Optionen, das Notebook direkt zu einem Projekt hinzuzufügen. Die volle Sichtbarkeitssteuerung liegt dagegen im „Teilen\"-Button auf der Bearbeiten-Seite (siehe oben). Löschen — entfernt das Notebook unwiderruflich. Wichtig: Die enthaltenen Dokumente bleiben in deiner persönlichen Bibliothek erhalten und können in andere Notebooks aufgenommen werden."
-  },
-  {
-    "url": "/docs/features/wissen-projekte/notebooks",
-    "pageTitle": "Notebooks",
-    "heading": "Verwandte Themen",
-    "anchor": "#verwandte-themen",
-    "category": "Features",
-    "text": "Wolke einbinden — Voraussetzung, um Wolke-Ordner an Notebooks zu hängen. Deine Daten im Grünerator — Hintergrund zu Notebooks für Landesverbände und Abgeordnetenbüros."
-  },
-  {
-    "url": "/docs/features/wissen-projekte/notebooks",
-    "pageTitle": "Notebooks",
-    "heading": "Welche Dateien hineinpassen",
-    "anchor": "#welche-dateien-hineinpassen",
-    "category": "Features",
-    "text": "Unterstützt werden PDF, DOCX, PPTX, TXT, MD und Tabellen (CSV, XLSX, XLS, ODS, bis 20.000 Zeilen, ausgeblendete Blätter bleiben außen vor) sowie Bilder (PNG, JPG, AVIF, die per Texterkennung gelesen werden) — bis zu 1.000 Dokumente pro Notebook und maximal 50 MB pro Datei. Ältere Office-Formate — .doc, .odt und .rtf — kann der Grünerator nicht lesen und nimmt sie deshalb gar nicht erst an. Öffne solche Dateien einmal in Word oder LibreOffice und speichere sie als PDF oder DOCX. Dateien in einem nicht unterstützten Format oder über 50 MB kommen gar nicht erst in die Vorschau — egal ob du sie über den Dateidialog auswählst oder per Drag & Drop ablegst. Unter der Kachel steht dann, welche Datei aus welchem Grund nicht übernommen wurde. Scheitert ein Dokument später doch noch bei der Verarbeitung — etwa ein PDF ohne erkennbaren Text —, bleibt es in der Dokumentenliste stehen und ist rot als „Nicht durchsuchbar\" markiert, mit dem Grund daneben. Über den Hinweis oberhalb der Liste entfernst du alle betroffenen Dokumente auf einmal."
-  },
-  {
-    "url": "/docs/features/wissen-projekte/notebooks",
-    "pageTitle": "Notebooks",
-    "heading": "Wolke-Ordner anbinden",
-    "anchor": "#wolke-ordner-anbinden",
-    "category": "Features",
-    "text": "Wenn du bereits einen Freigabe-Link aus der Grünen Wolke eingerichtet hast, hängst du über die Kachel „Aus der Wolke verbinden\" einen Cloud-Ordner an dein Notebook. Dokumente daraus werden automatisch importiert und mit der Wolke synchronisiert. Nach der Auswahl einer Verbindung öffnet sich ein Ordner-Browser: Du hängst entweder die ganze Freigabe an oder gezielt einen Unterordner daraus — praktisch, wenn nur ein Teil der Freigabe ins Notebook gehört. Mehrere Ordner derselben Freigabe lassen sich nebeneinander anbinden. Jede Ordner-Karte hat außerdem einen Schalter „Unterordner einbeziehen\": standardmäßig aus, dann wird nur die oberste Ebene importiert; eingeschaltet zieht der Sync auch alles aus den Unterordnern mit. Schlägt beim Sync eine Datei fehl, wird sie samt Grund benannt statt stillschweigend übersprungen. Mehr zur Einrichtung des Wolke-Links: → Wolke einbinden."
-  },
-  {
-    "url": "/docs/features/wissen-projekte/papierkorb",
-    "pageTitle": "Papierkorb",
-    "heading": "Papierkorb",
-    "anchor": "",
-    "category": "Features",
-    "text": "Was du im Grünerator löschst, ist nicht sofort weg: Es liegt zunächst 30 Tage im Papierkorb. Bis dahin kannst du es wiederherstellen; danach wird es endgültig gelöscht. Du erreichst den Papierkorb über dein Konto-Menü unten in der Seitenleiste (Papierkorb), über Zuletzt auf der Startseite oder in den Einstellungen."
-  },
-  {
-    "url": "/docs/features/wissen-projekte/papierkorb",
-    "pageTitle": "Papierkorb",
-    "heading": "Im Papierkorb",
-    "anchor": "#im-papierkorb",
-    "category": "Features",
-    "text": "Wiederherstellen legt den Inhalt wieder an seinen alten Platz. Endgültig löschen entfernt ihn sofort und ohne Rückweg. Papierkorb leeren löscht alles darin endgültig. Jede Zeile zeigt, wann der Inhalt endgültig gelöscht wird. Über den Filter grenzt du die Liste auf eine Art ein, etwa Dokumente, Chats, Notebooks oder Medien. Solange ein Inhalt im Papierkorb liegt, ist er für alle anderen unsichtbar: Er taucht in keiner Liste und keiner Suche auf, und öffentliche Links darauf funktionieren nicht mehr. Nach dem Wiederherstellen gilt alles wieder wie vorher."
-  },
-  {
-    "url": "/docs/features/wissen-projekte/papierkorb",
-    "pageTitle": "Papierkorb",
-    "heading": "Rückgängig direkt nach dem Löschen",
-    "anchor": "#rückgängig-direkt-nach-dem-löschen",
-    "category": "Features",
-    "text": "Nach dem Löschen erscheint kurz eine Meldung „… wurde in den Papierkorb verschoben.\" mit der Schaltfläche Rückgängig. Ein Klick darauf holt den Inhalt sofort zurück — der Umweg über den Papierkorb ist dann nicht nötig."
-  },
-  {
-    "url": "/docs/features/wissen-projekte/papierkorb",
-    "pageTitle": "Papierkorb",
-    "heading": "Was nicht im Papierkorb landet",
-    "anchor": "#was-nicht-im-papierkorb-landet",
-    "category": "Features",
-    "text": "Leere Chats ohne eine einzige Nachricht werden sofort gelöscht — es gibt nichts wiederherzustellen. Der Chat an einem Dokument wird beim Löschen sofort geleert. Geschützt ist hier das Dokument selbst: Löschst du das Dokument, landet es im Papierkorb."
-  },
-  {
-    "url": "/docs/features/wissen-projekte/projekte",
-    "pageTitle": "Projekte",
-    "heading": "Projekte",
-    "anchor": "",
-    "category": "Features",
-    "text": "In einem Projekt sammelst du, was zu einer Aufgabe gehört. Die Klima-AG kann zum Beispiel ihre Beschlüsse hinterlegen, Einladungen nach einem gemeinsamen Rezept schreiben und Entwürfe im Austausch besprechen. Du kannst ein Projekt erst allein nutzen und später Menschen einladen."
-  },
-  {
-    "url": "/docs/features/wissen-projekte/projekte",
-    "pageTitle": "Projekte",
-    "heading": "Entscheiden, wer den Chat sieht",
-    "anchor": "#entscheiden-wer-den-chat-sieht",
-    "category": "Features",
-    "text": "Unter dem Eingabefeld ist Im Projekt teilen beim Start eingeschaltet. So können die Projektmitglieder den Chat öffnen und darin weiterschreiben. Schalte die Freigabe vor dem Senden aus, wenn du den Entwurf zunächst für dich behalten willst. Dein privater Projektchat kann weiterhin Projektwissen verwenden. Geteilt: Privat:"
-  },
-  {
-    "url": "/docs/features/wissen-projekte/projekte",
-    "pageTitle": "Projekte",
-    "heading": "Ergebnisse im Projekt ablegen",
-    "anchor": "#ergebnisse-im-projekt-ablegen",
-    "category": "Features",
-    "text": "Bitte im geteilten Projektchat zum Beispiel „Lege die Einladung als Doc an“. Das erstellte Doc erscheint im Chat und im Projekt. Im Beispiel steht die Einladung danach unter Dateien. Für Aufgaben kannst du fragen „Welche offenen Karten gibt es auf unseren Boards?“. Der Projektchat sucht dann in den offenen Aufgaben der Projekt-Boards."
-  },
-  {
-    "url": "/docs/features/wissen-projekte/projekte",
-    "pageTitle": "Projekte",
-    "heading": "Im Projekt chatten",
-    "anchor": "#im-projekt-chatten",
-    "category": "Features",
-    "text": "Öffne dein Projekt und schreibe unter Neuen Chat im Projekt starten. Die Projektanweisungen laufen mit. Der Chat kann durchsuchbare Projektdateien und geteilte Notebooks berücksichtigen. Für passende Schreibaufträge stehen die Rezepte des Projekts bereit."
-  },
-  {
-    "url": "/docs/features/wissen-projekte/projekte",
-    "pageTitle": "Projekte",
-    "heading": "Im Video",
-    "anchor": "#im-video",
-    "category": "Features",
-    "text": "In gut einer Minute siehst du, wie du ein Projekt anlegst, Material und Anweisungen hinzufügst und danach im Projekt chattest. Die Untertitel sind im Video eingeblendet, die Stimme ist mit Grünerator Voice erzeugt. Die Schritte zum Nachlesen stehen in Wie erstelle ich ein Projekt und lade andere ein?."
-  },
-  {
-    "url": "/docs/features/wissen-projekte/projekte",
-    "pageTitle": "Projekte",
-    "heading": "Mit Projektwissen arbeiten",
-    "anchor": "#mit-projektwissen-arbeiten",
-    "category": "Features",
-    "text": "Die Klima-AG hat ihre Beschlüsse als Notebook geteilt und ein Rezept für Einladungen hinterlegt. Eine mögliche Anfrage lautet: Fasse die Beschlüsse aus unserem Notebook „Klima-AG – Beschlüsse“ zusammen und entwirf daraus eine Einladung zum nächsten Treffen. Nenne die Quellen für die Beschlüsse. Du kannst das Notebook auch über @ und die Datei oder den gespeicherten Text über @docs („Dokument einfügen“) auswählen. Geteilte Notebooks findest du unter Notebooks → aus deinen Projekten. Bei einer fehlenden Quelle zeigt dir der Abschnitt Dateien, ob eine Datei bereits durchsuchbar ist. Wenn ein bestimmtes Rezept gelten soll, wähle es ausdrücklich per @. In einem Projekt mit eingestelltem Landesverband kannst du auch dessen Rezepte und Wissensdatenbank verwenden."
-  },
-  {
-    "url": "/docs/features/wissen-projekte/projekte",
-    "pageTitle": "Projekte",
-    "heading": "Was du unter Projekte findest",
-    "anchor": "#was-du-unter-projekte-findest",
-    "category": "Features",
-    "text": "Öffne im Browser Mehr → Projekte in der Seitenleiste oder gehe zu gruenerator.eu/projekte. Projekte ist standardmäßig als Favorit in der Seitenleiste angeheftet. Mit dem Stern im Menü Mehr kannst du den Eintrag lösen oder wieder anheften. Unter Zuletzt findest du bereits genutzte Projekte und Notebooks. Darunter stehen Deine Projekte, Deine Notebooks und Deine Rezepte. Über das Feld oben kannst du ein Projekt suchen oder anlegen."
-  },
-  {
-    "url": "/docs/features/wissen-projekte/projekte",
-    "pageTitle": "Projekte",
-    "heading": "Was in einem Projekt liegt",
-    "anchor": "#was-in-einem-projekt-liegt",
-    "category": "Features",
-    "text": "Chats startest du direkt auf der Projektseite. Unter Bisherige Chats öffnest du ein Gespräch erneut. Anweisungen geben den Chats im Projekt gemeinsame Vorgaben. Projekt-Admins können sie anpassen. Notebooks zeigt die Notebooks, die im Projekt geteilt sind. Chats im Projekt suchen darin. Dateien enthält alles andere, was Chats im Projekt nutzen können, zum Beispiel hochgeladene Dateien, Texte und Docs. Die Anzeige durchsuchbar hilft dir zu sehen, was der Chat bereits durchsuchen kann. Rezepte sind Schreibanleitungen für wiederkehrende Textsorten. Teile ein vorhandenes Rezept über Hinzufügen oder lege ein neues direkt im Abschnitt Rezepte an. Bei einem Projekt mit eingestelltem Landesverband erscheinen dort auch seine Rezepte. Austausch ist der Ort für Beiträge und Kommentare. Er erscheint, sobald weitere Personen im Projekt sind oder es dort bereits etwas zu besprechen gibt. Geplant führt die wiederkehrenden Aufgaben auf, die dem Projekt zugeordnet sind."
-  },
-  {
-    "url": "/docs/features/wissen-projekte/projekte",
-    "pageTitle": "Projekte",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Features",
-    "text": "Ein Projekt erstellen und andere einladen Dateien hinzufügen Ein eigenes Rezept erstellen Landesverband-Rezepte"
-  },
-  {
-    "url": "/docs/features/wissen-projekte/projekte",
-    "pageTitle": "Projekte",
-    "heading": "Wer Zugriff hat",
-    "anchor": "#wer-zugriff-hat",
-    "category": "Features",
-    "text": "Projekt-Admins können im Menü Projektoptionen einladen, Mitglieder verwalten und das Projekt archivieren. Mitglieder können Dateien und Notebooks hinzufügen. Eine Freigabe aus dem Projekt entfernen dürfen Projekt-Admins sowie die Person, die den Inhalt geteilt hat. Schreibrechte hängen vom Inhalt und seiner Freigabe ab. Admins können ein Projekt zur Aufnahme weiterer Mitglieder unter Öffentliche Projekte sichtbar machen. Interessierte stellen dort eine Beitrittsanfrage. Das System-Projekt Grünerator hat eigene Regeln: Instanz-Admins teilen Inhalte und schreiben Beiträge, Mitglieder können kommentieren. Archivierte Projekte findest du auf der Projektübersicht unter Archiviert. Während ein Projekt archiviert ist, kannst du seine Inhalte lesen. Wiederkehrende Aufgaben pausieren bis zur Wiederherstellung."
-  },
-  {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
     "pageTitle": "Wie erstelle ich KI-Bilder?",
     "heading": "Wie erstelle ich KI-Bilder?",
@@ -2807,7 +1409,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie erstelle ich ein Sharepic?",
     "anchor": "",
     "category": "Guides",
-    "text": "Am Ende hast du ein fertiges Sharepic oder Karussell im Grünen-Design. Du kannst mit einer Vorlage beginnen, deinen Text im Studio eingeben oder das Sharepic direkt im Chat anfordern. Du möchtest zuerst sehen, was möglich ist? Unter Sharepics: alle Varianten auf einen Blick findest du sämtliche Formen und Gestaltungsmöglichkeiten für Deutschland und Österreich."
+    "text": "Am Ende hast du ein fertiges Sharepic oder Karussell im Grünen-Design. Du kannst mit einer Vorlage beginnen, deinen Text im Studio eingeben oder das Sharepic direkt im Chat anfordern. Wenn du noch überlegst, wie dein Sharepic aussehen soll, springe zu Form wählen."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -2832,6 +1434,14 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#feinschliff-ohne-neue-ki-runde",
     "category": "Guides",
     "text": "Mit „Feinschliff“ änderst du den Look sofort. Je nach Inhalt erscheinen dort „Zeilenboxen“, „Navigation“, „Nummerierung“, „Schluss-Slide“, „Liste“, „Zahl“, „Schlagzeile“ und „Diagramm“. Nicht passende Varianten sind ausgegraut. „Wie entworfen“ stellt den KI-Entwurf wieder her. Für Deutschland gibt es Tanne, Dunkeltanne, Grasgrün, Mint, Hellgrau, Creme, Aubergine und Weiß. Die eigene Österreich-Palette besteht aus Dunkelgrün, Hellgrün und Weiß. Bei mehreren Slides kannst du außerdem helle und dunkle Farben abwechseln lassen. Die nächste Chat-Nachricht baut auf deinem umgestalteten Stand auf. Beispiel mit erfundenen Terminen, KI-generiert mit dem Grünerator."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Wie erstelle ich ein Sharepic?",
+    "heading": "Form wählen",
+    "anchor": "#form-wählen",
+    "category": "Guides",
+    "text": "Im Sharepic-Creator kannst du die gewünschte Form im Auftrag nennen. Alle folgenden Formen gibt es im deutschen und im österreichischen Design. Was möchtest du zeigen? | Welche Form passt? | ------------------------------------------------ | -------------------------------------------------------------------------------------------- | Eine Aussage, ein Zitat oder ein Gespräch | Einzelbild, Zitat oder Interview | Mehrere Aussagen in einer Geschichte | Karussell mit drei bis acht Slides | Einen Ablauf, eine Kennzahl oder ihre Berechnung | Infografik, Große Zahl oder Rechnung | Mehrere Werte oder ein Motiv mit Daten | Diagramm oder Faktenbild | Zwei Positionen oder verbreitete Behauptungen | Vergleich oder Faktencheck | Eine Meldung, ein Spiel oder einen Termin | Schlagzeile, Bingo, Veranstaltung für einen oder Termine für mehrere Termine | Die folgenden Beispiele zeigen dieselbe Diagrammform im deutschen und österreichischen Design. Die Werte sind erfunden."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -2868,10 +1478,18 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
     "pageTitle": "Wie erstelle ich ein Sharepic?",
+    "heading": "Mit anderen teilen",
+    "anchor": "#mit-anderen-teilen",
+    "category": "Guides",
+    "text": "Im Editor kannst du Personen oder Projekten Zugriff geben."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Wie erstelle ich ein Sharepic?",
     "heading": "Mit einer Vorlage beginnen",
     "anchor": "#mit-einer-vorlage-beginnen",
     "category": "Guides",
-    "text": "Vorlagen öffnen. Öffne Vorlagen. Die Seite heißt „Vorlagen-Datenbank“. Unter „Filter“ kannst du „Grünerator“ auswählen; über „Vorlagen durchsuchen …“ suchst du nach Thema oder Form. Vorlage ansehen. Klicke auf eine Vorlage. Die Detailansicht zeigt alle Seiten, das Land und die Sharepic-Form. Enthält die Vorlage ein Unsplash-Foto, steht dort auch der Fotonachweis. Vorlage verwenden. Mit „Kopie bearbeiten“ öffnest du eine eigene Kopie direkt im Studio-Editor. Unter „Im Chat erstellen“ findest du außerdem passende Beispiel-Eingaben. Klicke auf eine Eingabe, um sie im Sharepic-Creator zu öffnen, oder nutze „Kopieren“. Eine Kopie übernimmt zunächst Aufbau, Farben und Texte der Vorlage. Im Editor kannst du jedes Element einzeln ändern. Eine Übersicht aller möglichen Sharepic-Formen findest du im Beitrag unter Features."
+    "text": "Vorlagen öffnen. Öffne Vorlagen. Die Seite heißt „Vorlagen-Datenbank“. Unter „Filter“ kannst du „Grünerator“ auswählen; über „Vorlagen durchsuchen …“ suchst du nach Thema oder Form. Vorlage ansehen. Klicke auf eine Vorlage. Die Detailansicht zeigt alle Seiten, das Land und die Sharepic-Form. Enthält die Vorlage ein Unsplash-Foto, steht dort auch der Fotonachweis. Vorlage verwenden. Mit „Kopie bearbeiten“ öffnest du eine eigene Kopie direkt im Studio-Editor. Unter „Im Chat erstellen“ findest du außerdem passende Beispiel-Eingaben. Klicke auf eine Eingabe, um sie im Sharepic-Creator zu öffnen, oder nutze „Kopieren“. Eine Kopie übernimmt zunächst Aufbau, Farben und Texte der Vorlage. Im Editor kannst du jedes Element einzeln ändern."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -2887,7 +1505,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Sharepics: alle Varianten auf einen Blick — alle Formen und Gestaltungsmöglichkeiten mit Beispielen Wie erstelle ich KI-Bilder? — eigene Bilder erzeugen und bearbeiten Kennzeichnungs-Guide — KI-Inhalte richtig kennzeichnen Bildnachweise & Lizenzen — Rechte und Quellen bei Bildern"
+    "text": "Wie erstelle ich KI-Bilder? — eigene Bilder erzeugen und bearbeiten Kennzeichnungs-Guide — KI-Inhalte richtig kennzeichnen Bildnachweise & Lizenzen — Rechte und Quellen bei Bildern"
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -2932,10 +1550,18 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
     "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
+    "heading": "Teilen",
+    "anchor": "#teilen",
+    "category": "Guides",
+    "text": "Über Teilen → Personen gibst du das Sharepic mit Anmeldung frei. Kopiere den Link. Sobald die eingeladene Person ihn angemeldet öffnet, erscheint sie in der Zugriffsliste. Dort wählst du Ansehen oder Bearbeiten und kannst den Zugriff wieder entziehen. Du kannst das bearbeitbare Sharepic auch mit einem Projekt teilen. Für die Weitergabe ohne Grünerator-Konto lade das fertige Bild herunter."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
+    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Sharepics: alle Varianten auf einen Blick Kennzeichnungs-Guide Bildnachweise & Lizenzen"
+    "text": "Eine Sharepic-Form wählen Kennzeichnungs-Guide Bildnachweise & Lizenzen"
   },
   {
     "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
@@ -2976,6 +1602,14 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#in-der-app",
     "category": "Guides",
     "text": "Auf dem iPhone und iPad steht der Video Editor ab iOS beziehungsweise iPadOS 26 zur Verfügung. Auf Android hängt der Export davon ab, ob das Gerät den benötigten Video-Encoder unterstützt. Lass die App beim Export im Vordergrund."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/video-schneiden",
+    "pageTitle": "Wie schneide und exportiere ich ein Video?",
+    "heading": "Parteitagsrede weiterverwenden",
+    "anchor": "#parteitagsrede-weiterverwenden",
+    "category": "Guides",
+    "text": "Wenn du Instanz-Admin bist, öffne unter Parteitage den gewünschten Parteitag. Benötigst du dafür ein Passwort, bekommst du es von den Verantwortlichen. Wähle an einer Rede In Editor laden, um sie zu schneiden, oder Nur untertiteln für ein fertiges Video der gesamten Rede. Wenn die Originaldatei fehlt, zeigt das Projekt Quelle nicht mehr verfügbar."
   },
   {
     "url": "/docs/guides/bilder-videos/video-schneiden",
@@ -3023,7 +1657,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Wie schneide und exportiere ich ein Video? Barrierefreiheit Kennzeichnungs-Guide"
+    "text": "Wie schneide und exportiere ich ein Video? Eine Parteitagsrede weiterverwenden Barrierefreiheit Kennzeichnungs-Guide"
   },
   {
     "url": "/docs/guides/bilder-videos/video-untertiteln",
@@ -3032,6 +1666,158 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
     "text": "Ein Name oder eine Zahl ist falsch. Korrigiere die Stelle in Bearbeiten und prüfe sie vor der Veröffentlichung noch einmal im Video. Die Bearbeitungs-Vorschau zeigt nur den ersten Clip. Öffne das gespeicherte Video noch einmal im Studio unter Deine Inhalte. Der Upload schlägt fehl. Prüfe Format und Größe. Bei einer problematischen Datei hilft häufig ein erneuter Export als MP4. Der Download startet nicht. Warte auf die Fertig-Seite und klicke dort auf Herunterladen."
+  },
+  {
+    "url": "/docs/guides/chat/dateien-im-chat-auswerten",
+    "pageTitle": "Wie werte ich Dateien im Chat aus?",
+    "heading": "Wie werte ich Dateien im Chat aus?",
+    "anchor": "",
+    "category": "Guides",
+    "text": "Du kannst dem Grünerator Dateien mitgeben, statt ihren Inhalt abzutippen: ein Gesetzesentwurf, eine Studie, ein Screenshot, eine Tabelle. Er liest sie und bezieht sie in die Antwort ein."
+  },
+  {
+    "url": "/docs/guides/chat/dateien-im-chat-auswerten",
+    "pageTitle": "Wie werte ich Dateien im Chat aus?",
+    "heading": "Grenzen",
+    "anchor": "#grenzen",
+    "category": "Guides",
+    "text": "| | ------------------------------------- | ---------------------------- | Dateien pro Nachricht | | Größe je Datei | | Alle Dateien einer Nachricht zusammen | | Wählst du mehrere Dateien auf einmal aus und der Grünerator kann eine davon nicht lesen, bekommst du für diese eine Datei einen Hinweis mit der Liste der erlaubten Typen. Die übrigen Dateien der Auswahl hängen ganz normal an — du musst nichts erneut anhängen."
+  },
+  {
+    "url": "/docs/guides/chat/dateien-im-chat-auswerten",
+    "pageTitle": "Wie werte ich Dateien im Chat aus?",
+    "heading": "So geht’s",
+    "anchor": "#so-gehts",
+    "category": "Guides",
+    "text": "Öffne den Chat und klicke links im Eingabefeld auf +. Wähle Vom Gerät hochladen oder Vorhandene Datei für Material aus der Wolke, deinen Dokumenten oder einem Notebook. Gespeicherte Dokumente und Texte findest du auch über @docs. Schreib, was der Grünerator aus der Datei entnehmen soll. Zum Beispiel „Fasse die drei Empfehlungen zusammen und nenne jeweils die Fundstelle.“ Vergleiche Zitate und Zahlen mit der Datei."
+  },
+  {
+    "url": "/docs/guides/chat/dateien-im-chat-auswerten",
+    "pageTitle": "Wie werte ich Dateien im Chat aus?",
+    "heading": "Was damit gut funktioniert",
+    "anchor": "#was-damit-gut-funktioniert",
+    "category": "Guides",
+    "text": "Anträge und politische Dokumente — einen bestehenden Antrag hochladen und um eine Fassung für den eigenen Kreisverband bitten. Einen Gesetzesentwurf hochladen und nach den Punkten fragen, die für die Kommune relevant sind. Pressearbeit — eine Studie hochladen und eine Pressemitteilung daraus entwickeln lassen, mit den Zahlen aus dem Papier statt aus dem Gedächtnis. Tabellen und Zahlen — eine Excel- oder CSV-Datei hochladen und daraus eine Auswertung, eine Grafik oder eine fertige Grünerator-Tabelle machen lassen. Eine angehängte Tabelle bleibt im Chat, damit Folgefragen darauf weiterrechnen können — auch wenn du eine Freigabe zum Auswerten offen lässt oder ablehnst. Sie geht erst mit dem Chat. Dass eine Zahl aus deiner Datei stammt, heißt nicht, dass sie richtig übernommen wurde. Prüf sie, bevor der Text nach außen geht — mehr dazu unter Risiken und Gefahren von LLMs."
+  },
+  {
+    "url": "/docs/guides/chat/dateien-im-chat-auswerten",
+    "pageTitle": "Wie werte ich Dateien im Chat aus?",
+    "heading": "Was du hochladen kannst",
+    "anchor": "#was-du-hochladen-kannst",
+    "category": "Guides",
+    "text": "Deutlich mehr als nur PDFs und Bilder: Quellcode-Dateien werden an ihrer Endung erkannt, nicht am Dateityp — Browser melden .ts sonst als Video und würden die Datei ablehnen."
+  },
+  {
+    "url": "/docs/guides/chat/dateien-im-chat-auswerten",
+    "pageTitle": "Wie werte ich Dateien im Chat aus?",
+    "heading": "Weiterlesen",
+    "anchor": "#weiterlesen",
+    "category": "Guides",
+    "text": "Im Projekt chatten Grüne Wolke einbinden"
+  },
+  {
+    "url": "/docs/guides/chat/im-chat-recherchieren",
+    "pageTitle": "Wie recherchiere ich im Chat?",
+    "heading": "Wie recherchiere ich im Chat?",
+    "anchor": "",
+    "category": "Guides",
+    "text": "Im KI-Chat findest du in wenigen Minuten Quellen für einen Text, einen Beschluss oder eine Frage aus der Praxis."
+  },
+  {
+    "url": "/docs/guides/chat/im-chat-recherchieren",
+    "pageTitle": "Wie recherchiere ich im Chat?",
+    "heading": "Beispielfragen",
+    "anchor": "#beispielfragen",
+    "category": "Guides",
+    "text": "„Was steht im Grünen Grundsatzprogramm zum Hitzeschutz? Zitiere die entsprechende Passage.“ „Was sagen die Grünen Österreich zum Klimaticket? Nenne die Quelle und das Datum.“ „Welche beschlossenen Maßnahmen betreffen unsere Kommune? Nutze das ausgewählte Notebook und nenne die Seiten.“ Für Vorlagen, Tabellen und weitere Aufgaben findest du hier passende Aufträge zum Übernehmen. Grüne Programme und Beschlüsse: Was steht im Grundsatzprogramm zum Thema Mieten? Welche Beschlüsse gibt es zur Kindergrundsicherung? @dokumente Wie positionieren wir uns zum Verbrenner-Aus? Websuche: Was ist diese Woche beim EU-Renaturierungsgesetz passiert? Wie viele Windräder wurden 2025 in Bayern genehmigt? Recherche in der Tiefe — Dieselbe Funktion wie „Recherche\" — bei aufwendigen Fragen wertet der Grünerator von sich aus mehrere Quellen aus und belegt die Antwort mit nummerierten Fundstellen. Umstellen musst du nichts, ausführliche Formulierungen genügen.: Recherchiere ausführlich, wie andere Kommunen die Wärmeplanung finanzieren. Mach mir eine gründliche Recherche zum Stand der Krankenhausreform mit Quellen."
+  },
+  {
+    "url": "/docs/guides/chat/im-chat-recherchieren",
+    "pageTitle": "Wie recherchiere ich im Chat?",
+    "heading": "Beispielfragen",
+    "anchor": "#beispielfragen",
+    "category": "Guides",
+    "text": "Positionen vergleichen — Zwei oder mehr Quellen werden gegenübergestellt statt nacheinander zusammengefasst.: Vergleiche unsere Position zum Klimageld mit der im Bundestagswahlprogramm. Was unterscheidet das Wahlprogramm Bayern vom Grundsatzprogramm beim Thema Landwirtschaft? Beispiel-Posts aus dem Fundus — Zeigt echte Social-Media-Beiträge zu einem Thema als Vorlage oder Inspiration.: Zeig mir Beispiel-Posts zum Thema Radverkehr. Wie haben andere über den Kohleausstieg gepostet? Beispiel-Pressemitteilungen — Sucht bestehende Pressemitteilungen als Muster für Aufbau und Tonalität.: Gibt es Beispiel-Pressemitteilungen zum Thema ÖPNV-Ausbau? Zeig mir, wie andere Kreisverbände eine PM zum Haushalt geschrieben haben. Webseite lesen — Der Grünerator ruft eine Adresse auf, die du nennst, und arbeitet mit deren Inhalt weiter.: Lies https://www.gruene.de/artikel/… und fasse es in fünf Punkten zusammen. Was steht auf dieser Seite? https://… Hilfe zum Grünerator — Fragen zum Grünerator selbst werden in dieser Dokumentation nachgeschlagen und mit Link auf den passenden Artikel beantwortet.: Wie erstelle ich ein Sharepic? Wie verbinde ich meine Grüne Wolke? @doku Was kann der Untertitler?"
+  },
+  {
+    "url": "/docs/guides/chat/im-chat-recherchieren",
+    "pageTitle": "Wie recherchiere ich im Chat?",
+    "heading": "Beispielfragen",
+    "anchor": "#beispielfragen",
+    "category": "Guides",
+    "text": "Frühere Chats und eigene Inhalte — Durchsucht deine bisherigen Unterhaltungen und deine gespeicherten Texte, Dokumente und Notizen.: Worüber haben wir letzte Woche zum Thema Haushalt gesprochen? Finde meinen Entwurf für die Rede zum Stadtfest. Bundestag: Welche Drucksachen gibt es zum Gebäudeenergiegesetz? Was hat unsere Fraktion in der letzten Debatte zum Klimaschutz gesagt? Abgeordnetenhaus Berlin: Wie viele Anträge haben die Grünen im Abgeordnetenhaus 2026 gestellt? Was hat der Senat auf Anfragen zur Elsenbrücke geantwortet? Welche Gesetzentwürfe hat der Senat seit September eingebracht? Abgeordnetenwatch: Wie hat die Union beim Lieferkettengesetz abgestimmt? Welche Nebentätigkeiten hat diese Abgeordnete gemeldet? Antragsgrün NRW: Welche Anträge zur Verkehrswende gab es auf dem letzten Landesparteitag in NRW? Was hat der NRW-Parteitag zum Kohleausstieg beschlossen? Umfragen: Wie stehen wir aktuell in der Sonntagsfrage? Was sagen die Umfragen zur Landtagswahl in Sachsen-Anhalt? Bild erzeugen: Erstelle ein Bild von einem Lastenrad vor einem Rathaus. Generiere ein Hintergrundbild mit Windrädern im Sonnenaufgang. Bild bearbeiten — Hänge ein Bild an und beschreibe die Änderung."
+  },
+  {
+    "url": "/docs/guides/chat/im-chat-recherchieren",
+    "pageTitle": "Wie recherchiere ich im Chat?",
+    "heading": "Beispielfragen",
+    "anchor": "#beispielfragen",
+    "category": "Guides",
+    "text": "Für den Sonderfall „mehr Grün in die Stadt\" gibt es zusätzlich @stadtbegruenen.: Mach den Hintergrund auf diesem Bild heller. Entferne das Auto links im Bild. Sharepic — Aus einer Kernaussage wird eine fertige Grafik im grünen Design. Nur in der Web-Version.: Mach ein Sharepic mit der Aussage „Wärmepumpe statt Gasheizung\". Erstelle ein Sharepic zum Ausbau der Kinderbetreuung. Tabelle: Erstelle eine Tabelle mit unseren Wahlkampfterminen und Verantwortlichen. Leg eine Kalkulation für das Budget des Sommerfests an. Präsentation: Mach mir eine Präsentation über unser Mobilitätskonzept, zehn Folien. Erstelle Folien für den Rechenschaftsbericht der Fraktion. Als Dokument speichern: Speichere das als Dokument. Schreib daraus ein Dokument, das ich weiterbearbeiten kann. PDF erstellen — Fertige, barrierefreie PDFs zum Herunterladen — als Dokument, Brief mit Briefkopf oder ausfüllbares Formular.: Mach aus diesem Text ein PDF zum Ausdrucken. Schreib einen Brief an die Bürgermeisterin als PDF mit Briefkopf. Erstelle ein ausfüllbares Anmeldeformular für unser Sommerfest als PDF. Explainable — Ein Thema einfach erklärt, mit Erklärbildern."
+  },
+  {
+    "url": "/docs/guides/chat/im-chat-recherchieren",
+    "pageTitle": "Wie recherchiere ich im Chat?",
+    "heading": "Beispielfragen",
+    "anchor": "#beispielfragen",
+    "category": "Guides",
+    "text": "Startet über die Erwähnung @explainable-erstellen.: @explainable-erstellen Wie funktioniert eine Wärmepumpe? @explainable-erstellen Erklär das Klimageld so, dass es jeder versteht. Diagramm — Zahlen werden als Balken-, Linien- oder Kreisdiagramm dargestellt.: Stell die Umfragewerte der letzten sechs Monate als Diagramm dar. Mach ein Balkendiagramm aus diesen Mitgliederzahlen. Interaktive Darstellung — Kleine anzeigbare Ergebnisse wie Grafiken, Zeitstrahle oder Übersichten direkt im Chat.: Bau mir einen Zeitstrahl der Beschlüsse zur Wärmewende. Zeig die Struktur unseres Kreisverbands als Schaubild. Wiederkehrende Aufgabe: Schick mir jeden Montag eine Zusammenfassung der Nachrichten zur Klimapolitik. Erinnere mich monatlich daran, die Umfragewerte zu prüfen. Zusammenfassen: Fass dieses PDF in zehn Stichpunkten zusammen. Worum ging es in unserem Gespräch bisher? Rechnen und auszählen — Rechnungen, Umrechnungen, Datums- und Zählaufgaben werden tatsächlich gerechnet statt geschätzt.: Wie viele Tage sind es noch bis zur Kommunalwahl? Rechne aus, was 12.000 Euro auf 18 Monate pro Monat bedeuten."
+  },
+  {
+    "url": "/docs/guides/chat/im-chat-recherchieren",
+    "pageTitle": "Wie recherchiere ich im Chat?",
+    "heading": "Beispielfragen",
+    "anchor": "#beispielfragen",
+    "category": "Guides",
+    "text": "Ein erwähntes Dokument ändern — Erwähne das Dokument mit @ und sag, was geändert werden soll.: @Antrag Radwege kürze den Text auf eine Seite. Ergänze in @Pressemitteilung ein Zitat der Fraktionsvorsitzenden. Eine erstellte Tabelle ändern — Direkt nach dem Erstellen weiterschreiben — der Grünerator merkt sich die zuletzt erstellte Tabelle.: Mach die erste Zeile fett. Ergänze eine Summenzeile am Ende der Tabelle. Das offene Dokument ändern — Im Editor mit geöffneter Chat-Seitenleiste bezieht sich jede Anweisung auf das Dokument vor dir.: Formuliere den zweiten Absatz sachlicher. Füg am Ende eine Zusammenfassung in drei Punkten an. Ein erwähntes Board ändern — Aufgabenkarten auf einem Board anlegen, verschieben oder umbenennen.: Leg in @Wahlkampf-Board Karten für alle Infostand-Termine an. Verschieb die erledigten Aufgaben in @Projektboard nach „Fertig\". Das offene Board ändern — Wie oben, nur ohne Erwähnung — es gilt das Board, das gerade offen ist.: Erstell aus dieser Liste Aufgabenkarten. Ordne die Karten nach Fälligkeit. Dokument teilen — Ein Dokument mit einer Gruppe teilen, in der du Mitglied bist.: Teil das Dokument mit meiner Kreisverbands-Gruppe."
+  },
+  {
+    "url": "/docs/guides/chat/im-chat-recherchieren",
+    "pageTitle": "Wie recherchiere ich im Chat?",
+    "heading": "Beispielfragen",
+    "anchor": "#beispielfragen",
+    "category": "Guides",
+    "text": "Gib @Wahlprogramm-Entwurf für die Vorstandsgruppe frei."
+  },
+  {
+    "url": "/docs/guides/chat/im-chat-recherchieren",
+    "pageTitle": "Wie recherchiere ich im Chat?",
+    "heading": "Quellen gezielt auswählen",
+    "anchor": "#quellen-gezielt-auswählen",
+    "category": "Guides",
+    "text": "@alle Alle Quellen @grundsatz Grundsatzprogramm @bundestagsfraktion Bundestagsfraktion @at Grüne Österreich @wahlpruefsteine Wahlprüfsteine @thüringen Grüne Thüringen @kommunalwiki KommunalWiki @plenum Bundestag: Reden & Drucksachen @berlin Grüne Berlin @gruenblog Grünblog @transparenz Abgeordnetenwatch @mv Grüne Mecklenburg-Vorpommern @brandenburg Grüne Brandenburg @bayern Grüne Bayern @sachsen-anhalt Grüne Sachsen-Anhalt @hessen Grüne Hessen @saar Grüne Saarland @sachsen Grüne Sachsen @nrw Grüne NRW @landtagnrw Landtag NRW @agh Abgeordnetenhaus Berlin"
+  },
+  {
+    "url": "/docs/guides/chat/im-chat-recherchieren",
+    "pageTitle": "Wie recherchiere ich im Chat?",
+    "heading": "Verfügbare Modelle",
+    "anchor": "#verfügbare-modelle",
+    "category": "Guides",
+    "text": "Das Modell-Menü findest du rechts unten am Eingabefeld. Automatisch ist voreingestellt. Klein eignet sich für kurze, schnelle Aufgaben, Mittel für die meisten Entwürfe und Ultra für lange oder anspruchsvolle Aufgaben. Welches Sprachmodell hinter einer Stufe läuft, kann sich ändern. Die Anbieterübersicht beschreibt die Verarbeitung."
+  },
+  {
+    "url": "/docs/guides/chat/im-chat-recherchieren",
+    "pageTitle": "Wie recherchiere ich im Chat?",
+    "heading": "Weiterlesen",
+    "anchor": "#weiterlesen",
+    "category": "Guides",
+    "text": "Texte im Chat schreiben Dateien im Chat auswerten Konnektoren einrichten Fragen in ChatGPT & Co. Risiken und Gefahren von LLMs"
+  },
+  {
+    "url": "/docs/guides/chat/im-chat-recherchieren",
+    "pageTitle": "Wie recherchiere ich im Chat?",
+    "heading": "Wenn etwas nicht klappt",
+    "anchor": "#wenn-etwas-nicht-klappt",
+    "category": "Guides",
+    "text": "Eine Quelle fehlt? Prüfe, ob sie per @ auswählbar ist. Bundestag, Abgeordnetenwatch und deutsches Bundesrecht decken Deutschland ab. Nenne für eine österreichische Frage ausdrücklich das Land und nutze passende Notebooks oder die Websuche. Ein Dienst liefert keine Daten? Verfügbarkeit und Aktivierung hängen von der jeweiligen Verbindung ab. Wenn du etwa Bahn-Verbindungen brauchst, prüfe, ob die Antwort auf Live-Daten oder auf einer Webquelle beruht. Eine Tabellen-Vorlage lässt sich in der App nicht ausfüllen? Öffne den Chat im Browser, um eine Excel- oder CSV-Vorlage ausfüllen zu lassen."
+  },
+  {
+    "url": "/docs/guides/chat/im-chat-recherchieren",
+    "pageTitle": "Wie recherchiere ich im Chat?",
+    "heading": "Wie funktioniert der KI-Chat?",
+    "anchor": "#wie-funktioniert-der-ki-chat",
+    "category": "Guides",
+    "text": "Öffne den Grünerator-Chat. Im Browser findest du das Eingabefeld auch auf der Startseite des Workplace. Frühere Gespräche öffnest du über die Seitenleiste. Schreib, was du wissen willst. Nenne Ort, Zeitraum und die benötigten Belege. Zum Beispiel „Welche Beschlüsse haben die Grünen Österreich zur Wärmewende gefasst? Nenne die Fundstellen.“ Wähle bei Bedarf mit @ eine bestimmte Quelle, etwa @at, oder ein Notebook. Über + regelst du Websuche und Dokumentensuche für das Gespräch. Tiefenrecherche gilt für die nächste Nachricht. Öffne die nummerierten Quellenhinweise in der Antwort und vergleiche Zitate, Zahlen und Aussagen mit dem Original. Du kannst im selben Gespräch Rückfragen stellen oder um eine kürzere Zusammenfassung bitten."
   },
   {
     "url": "/docs/guides/einrichten/agent-umwandeln",
@@ -3359,7 +2145,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Einen Landesverband fürs Projekt einstellen",
     "anchor": "#einen-landesverband-fürs-projekt-einstellen",
     "category": "Guides",
-    "text": "Die Geschäftsstellen-Rolle schaltet Inhalte für dein persönliches Profil frei. Wenn ihr dieselben Rezepte und Quellen im Team verwenden wollt, kann ein Projekt-Admin auf der Projektseite Projektoptionen → Bearbeiten öffnen und den Landesverband einstellen. Die Rezepte und das Notebook stehen dann in Projektchats auch Mitgliedern ohne Geschäftsstellen-Rolle zur Verfügung. Der Landesverband des Projekts hat dort Vorrang vor der aktiven Profilrolle. Für Österreich heißt der Eintrag im selben Menü Österreich. Mehr dazu unter Landesverband-Rezepte im Projekt."
+    "text": "Die Geschäftsstellen-Rolle schaltet Inhalte für dein persönliches Profil frei. Wenn ihr dieselben Rezepte und Quellen im Team verwenden wollt, kann ein Projekt-Admin auf der Projektseite Projektoptionen → Bearbeiten öffnen und den Landesverband einstellen. Die Rezepte und das Notebook stehen dann in Projektchats auch Mitgliedern ohne Geschäftsstellen-Rolle zur Verfügung. Der Landesverband des Projekts hat dort Vorrang vor der aktiven Profilrolle. Für Österreich heißt der Eintrag im selben Menü Österreich. Mehr dazu unter Im Projekt chatten."
   },
   {
     "url": "/docs/guides/einrichten/landesverband-einrichten",
@@ -3368,6 +2154,14 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#noch-persönlicher",
     "category": "Guides",
     "text": "Drei Stellschrauben, die unabhängig vom Landesverband für dich arbeiten: Einstellungen → Personalisierung → Anweisungen — kurze Hinweise, die bei jeder Antwort mitlaufen („Duze die Leser*innen und schreibe knapp.“). Einstellungen → Erinnerungen — was sich der Grünerator aus euren Gesprächen merken darf. Einstellungen → Hintergrund und Allgemein — Aussehen und Startseite. Alles gilt für dein Konto, also auf allen Geräten, an denen du angemeldet bist. Mehr dazu unter Einstellungen."
+  },
+  {
+    "url": "/docs/guides/einrichten/landesverband-einrichten",
+    "pageTitle": "Wie richte ich den Grünerator für meinen Landesverband ein?",
+    "heading": "Rezepte nutzen",
+    "anchor": "#rezepte-nutzen",
+    "category": "Guides",
+    "text": "Wähle auf der Seite deines Landesverbands oder per @ das passende Rezept. Ein Rezept durchsucht, soweit vorhanden, Pressemitteilungen, Beschlüsse und Wahlprogramme des Landesverbands. Nenne im Chat dein Anliegen und prüfe die Quellen. Aufgabe | Beispielauftrag | --------------------- | --------------------------------------------------------------------------------- | Öffentlichkeitsarbeit | „Schreib eine Pressemitteilung zu unserem neuen Radverkehrskonzept.“ | Bürger*innenanfragen | „Beantworte die Frage zum Ausbau der Busverbindung und nenne unsere Position.“ | Wahlprüfsteine | „Beantworte die eingefügten Wahlprüfsteine im selben Format.“ | Beschlussanträge | „Entwirf einen Beschlussantrag zum Hitzeschutz auf Grundlage unserer Beschlüsse.“ | Wahlprogramm | „Prüfe, ob diese Aussage durch unser Wahlprogramm gedeckt ist.“ | Für die Grünen Österreich findest du die passenden Rezepte. Wähle als Wissensquelle im Chat bei Bedarf @at. Nenne im Auftrag das zuständige Gremium, etwa Nationalrat oder Gemeinderat. Ob ein Rezept für Beschlussanträge oder das Wahlprogramm verfügbar ist, siehst du auf der jeweiligen Verbandsseite."
   },
   {
     "url": "/docs/guides/einrichten/landesverband-einrichten",
@@ -3383,7 +2177,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Schritt 2: Was du jetzt hast",
     "anchor": "#schritt-2-was-du-jetzt-hast",
     "category": "Guides",
-    "text": "Eine eigene Herkunft im Marktplatz. Sie trägt den Namen deines Landesverbands (bei Hessen also „Grüne Hessen“). Darunter stehen die Rezepte deines Verbands, etwa für Öffentlichkeitsarbeit, Bürger*innenanfragen und Wahlprüfsteine. Im Chat erreichst du die Rezepte außerdem über @ (siehe unten). Mit Zu meinen Grüneratoren fügst du Rezepte deiner Bibliothek hinzu. Du findest sie danach unter Projekte → Deine Rezepte. Den Herkunftsfilter gibt es auch in der App. Eure Rezepte im Chat. Die Presse- und Instagram-Rezepte deines Landesverbands tauchen jetzt in der Rezept-Liste des Chats auf und lassen sich mit @ erwähnen, etwa @presse-hessen-partei oder @insta-hessen. Welche es je Landesverband gibt, steht unter Landesverband-Rezepte. Euer Notebook. Die Wissensdatenbank deines Landesverbands (Pressemitteilungen, Beschlüsse, Wahlprogramme) erscheint in der Auswahl und lässt sich im Chat als Quelle erwähnen. Und die Automatik: Bittest du den Chat einfach um „eine Pressemitteilung zu …“, nimmt er von selbst eure Vorlage statt der allgemeinen. Du musst dafür nichts erwähnen und nichts einstellen — die Rolle in deinem Profil genügt."
+    "text": "Eine eigene Herkunft im Marktplatz. Sie trägt den Namen deines Landesverbands (bei Hessen also „Grüne Hessen“). Darunter stehen die Rezepte deines Verbands, etwa für Öffentlichkeitsarbeit, Bürger*innenanfragen und Wahlprüfsteine. Im Chat erreichst du die Rezepte außerdem über @ (siehe unten). Mit Zu meinen Grüneratoren fügst du Rezepte deiner Bibliothek hinzu. Du findest sie danach unter Projekte → Deine Rezepte. Den Herkunftsfilter gibt es auch in der App. Eure Rezepte im Chat. Die Presse- und Instagram-Rezepte deines Landesverbands tauchen jetzt in der Rezept-Liste des Chats auf und lassen sich mit @ erwähnen, etwa @presse-hessen-partei oder @insta-hessen. Welche es für dich gibt, steht unter Rezepte nutzen. Euer Notebook. Die Wissensdatenbank deines Landesverbands (Pressemitteilungen, Beschlüsse, Wahlprogramme) erscheint in der Auswahl und lässt sich im Chat als Quelle erwähnen. Und die Automatik: Bittest du den Chat einfach um „eine Pressemitteilung zu …“, nimmt er von selbst eure Vorlage statt der allgemeinen. Du musst dafür nichts erwähnen und nichts einstellen — die Rolle in deinem Profil genügt."
   },
   {
     "url": "/docs/guides/einrichten/landesverband-einrichten",
@@ -3399,7 +2193,55 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Dein Bundesland ist nicht dabei. Die verfügbaren Rezepte und Notebooks unterscheiden sich je nach Landesverband. Welche Landesverbände abgedeckt sind, steht aktuell auf der Seite Landesverband-Rezepte. Die allgemeinen Rezepte (@presse, @instagram, @facebook, …) stehen dir wie allen anderen offen. Du hast die Rolle gerade erst angelegt. Der Einstieg zu deinem Landesverband erscheint, sobald die Einstellungen gespeichert sind; ein Neuladen der Seite hilft, wenn ein Tab schon länger offen stand. In der App genügt es, sie einmal neu zu starten. --- Beispiele für Pressemitteilungen, Bürger*innenanfragen und Wahlprüfsteine findest du unter Landesverband-Rezepte."
+    "text": "Dein Bundesland ist nicht dabei. Die verfügbaren Rezepte und Notebooks unterscheiden sich je nach Landesverband. Welche Landesverbände abgedeckt sind, siehst du unter Rezepte nutzen. Die allgemeinen Rezepte (@presse, @instagram, @facebook, …) stehen dir wie allen anderen offen. Du hast die Rolle gerade erst angelegt. Der Einstieg zu deinem Landesverband erscheint, sobald die Einstellungen gespeichert sind; ein Neuladen der Seite hilft, wenn ein Tab schon länger offen stand. In der App genügt es, sie einmal neu zu starten."
+  },
+  {
+    "url": "/docs/guides/einrichten/marktplatz-nutzen",
+    "pageTitle": "Wie finde und nutze ich etwas aus dem Marktplatz?",
+    "heading": "Wie finde und nutze ich etwas aus dem Marktplatz?",
+    "anchor": "",
+    "category": "Guides",
+    "text": "Im Marktplatz kannst du einen Grünerator-Agent oder ein Rezept zuerst ausprobieren und dann für spätere Aufgaben speichern. Dort findest du auch öffentliche Vorlagen, Sticker, Hintergründe und Notebooks."
+  },
+  {
+    "url": "/docs/guides/einrichten/marktplatz-nutzen",
+    "pageTitle": "Wie finde und nutze ich etwas aus dem Marktplatz?",
+    "heading": "Eigenes veröffentlichen",
+    "anchor": "#eigenes-veröffentlichen",
+    "category": "Guides",
+    "text": "Wähle im Marktplatz + → Element hinzufügen, dann Art, Inhalt und Sichtbarkeit. Agents, Rezepte und Notebooks kannst du auch mit Projekten teilen. Für eine öffentliche Listung musst du die passenden Rechte bestätigen. Öffentliche Einträge werden für das Land deines Kontos gelistet, und eingereichte Vorlagen werden vorab geprüft. Über Privat nimmst du die Freigabe zurück."
+  },
+  {
+    "url": "/docs/guides/einrichten/marktplatz-nutzen",
+    "pageTitle": "Wie finde und nutze ich etwas aus dem Marktplatz?",
+    "heading": "Einen Eintrag melden",
+    "anchor": "#einen-eintrag-melden",
+    "category": "Guides",
+    "text": "Öffne einen öffentlichen Eintrag einer anderen Person, klicke auf Melden und wähle den Grund. Das Grünerator-Team prüft die Meldung."
+  },
+  {
+    "url": "/docs/guides/einrichten/marktplatz-nutzen",
+    "pageTitle": "Wie finde und nutze ich etwas aus dem Marktplatz?",
+    "heading": "Merken und anheften",
+    "anchor": "#merken-und-anheften",
+    "category": "Guides",
+    "text": "Für Vorlagen, Sticker, Hintergründe und Notebooks setzt du über Merken ein Lesezeichen. Du findest sie anschließend im jeweiligen Bereich wieder, etwa Notebooks unter Projekte → Deine Notebooks. Der Stern heftet Agents an deine Seitenleiste und Rezepte an das +-Menü im Chat."
+  },
+  {
+    "url": "/docs/guides/einrichten/marktplatz-nutzen",
+    "pageTitle": "Wie finde und nutze ich etwas aus dem Marktplatz?",
+    "heading": "So geht’s",
+    "anchor": "#so-gehts",
+    "category": "Guides",
+    "text": "Öffne im Browser Mehr → Marktplatz oder gehe direkt zum Marktplatz. In der App erreichst du ihn unter anderem über Grüneratoren oder Vorlagen. Wähle die Art des Eintrags und suche nach dem Namen oder Thema. Unter Herkunft kannst du auf Offiziell, Öffentlich oder deinen freigeschalteten Landesverband eingrenzen. Angezeigt werden Einträge für dein Land und für beide Länder. Öffne einen Agent oder ein Rezept und klicke auf Im Chat ausprobieren. Ein Agent bringt sein eigenes Wissen und eigene Werkzeuge mit. Ein Rezept gibt den Stil und Aufbau für eine einzelne Aufgabe vor. Beide kannst du auch per @ im Chat auswählen. Klicke auf Zu meinen Grüneratoren, um einen Agent oder ein Rezept für später hinzuzufügen. Deine Rezepte findest du unter Projekte → Deine Rezepte."
+  },
+  {
+    "url": "/docs/guides/einrichten/marktplatz-nutzen",
+    "pageTitle": "Wie finde und nutze ich etwas aus dem Marktplatz?",
+    "heading": "Weiterlesen",
+    "anchor": "#weiterlesen",
+    "category": "Guides",
+    "text": "Eigenes Rezept erstellen oder ein mitgeliefertes anpassen Bestehenden Agent umwandeln Notebook teilen"
   },
   {
     "url": "/docs/guides/intro",
@@ -3407,7 +2249,39 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Guides",
     "anchor": "",
     "category": "Guides",
-    "text": "Kurze Schritt-für-Schritt-Anleitungen für eine bestimmte Aufgabe. Sie sind nach dem sortiert, was du erledigen willst. Wenn du lieber nachschlägst, was eine Funktion kann, findest du das unter Features. Fang mit einem Social-Media-Beitrag, einem Sharepic oder einem eigenen Notebook an. Guides mit der Markierung Einstieg brauchen kein Vorwissen."
+    "text": "Kurze Schritt-für-Schritt-Anleitungen für eine bestimmte Aufgabe. Sie sind nach dem sortiert, was du erledigen willst. Fang mit einem Social-Media-Beitrag, einem Sharepic oder einem eigenen Notebook an. Guides mit der Markierung Einstieg brauchen kein Vorwissen."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/antwort-weitergeben",
+    "pageTitle": "Wie gebe ich eine Antwort als Erklärseite oder Podcast weiter?",
+    "heading": "Wie gebe ich eine Antwort als Erklärseite oder Podcast weiter?",
+    "anchor": "",
+    "category": "Guides",
+    "text": "Bereite eine Antwort so auf, dass andere sie leichter lesen oder anhören können. Beide Wege beginnen im Menü unter der Antwort."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/antwort-weitergeben",
+    "pageTitle": "Wie gebe ich eine Antwort als Erklärseite oder Podcast weiter?",
+    "heading": "Erklärseite erstellen",
+    "anchor": "#erklärseite-erstellen",
+    "category": "Guides",
+    "text": "Öffne unter der Antwort das Dokument-Menü und wähle Als Explainable öffnen. Du kannst im Chat auch direkt mit @explainable-erstellen um eine Erklärseite bitten. Lies den Text in einfacher Sprache und prüfe die bis zu drei Erklärbilder, etwa zu einem Ablauf oder einem Vorher-Nachher-Vergleich. Nutze zum Weitergeben den eigenen Freigabelink. Diesen Link können auch Personen ohne Grünerator-Konto öffnen. Prüfe deshalb, ob die Seite für eine öffentliche Weitergabe geeignet ist."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/antwort-weitergeben",
+    "pageTitle": "Wie gebe ich eine Antwort als Erklärseite oder Podcast weiter?",
+    "heading": "Podcast erstellen",
+    "anchor": "#podcast-erstellen",
+    "category": "Guides",
+    "text": "Öffne unter einer Chat- oder Notebook-Antwort das Dokument-Menü und wähle Als Podcast anhören. Warte, bis das Gespräch mit zwei KI-Stimmen im Player bereitsteht. Eine Folge dauert etwa zwei bis fünf Minuten. Höre sie vor der Weitergabe an und prüfe fachliche Aussagen und Namen. Die MP3 liegt auch in der Mediathek. Sie bleibt dort, wenn du den Podcast löschst."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/antwort-weitergeben",
+    "pageTitle": "Wie gebe ich eine Antwort als Erklärseite oder Podcast weiter?",
+    "heading": "Weiterlesen",
+    "anchor": "#weiterlesen",
+    "category": "Guides",
+    "text": "Einen eigenen Text vertonen Inhalte wiederherstellen"
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -3439,7 +2313,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Das Dokument mit dem Chat bearbeiten",
     "anchor": "#das-dokument-mit-dem-chat-bearbeiten",
     "category": "Guides",
-    "text": "Der Chat rechts kennt den aktuellen Inhalt des geöffneten Dokuments. Er kann Fragen zum Text beantworten, Hintergründe recherchieren und auf Wunsch direkt Änderungen vorschlagen. Klicke oben rechts auf das Chat-Symbol. Prüfe den Schalter mit dem Stift neben dem Eingabefeld: An: Der Chat darf Änderungen im Dokument vorschlagen. Diese Einstellung ist bei einem neuen Dokument vorausgewählt. Aus: Der Chat kann den Inhalt lesen und Fragen beantworten, darf ihn aber nicht bearbeiten. Wenn nur eine bestimmte Stelle geändert werden soll, markiere sie zuerst im Dokument. Über dem Eingabefeld erscheint dann „Auswahl: …“. Ohne Auswahl bezieht sich der Chat auf das gesamte Dokument. Schreibe möglichst genau, was passieren soll, zum Beispiel: „Formuliere den ausgewählten Absatz kürzer und klarer.“ Mit „An“ wird nicht jede Nachricht automatisch zu einer Änderung. Für eine Bearbeitung solltest du ausdrücklich schreiben, was im Dokument geändert werden soll."
+    "text": "Öffne dafür die Browser-Version. Im nativen Dokumenteditor fehlt die Chat-Seitenleiste derzeit. Der Chat rechts kennt den aktuellen Inhalt des geöffneten Dokuments. Er kann Fragen zum Text beantworten, Hintergründe recherchieren und auf Wunsch direkt Änderungen vorschlagen. Klicke oben rechts auf das Chat-Symbol. Prüfe den Schalter mit dem Stift neben dem Eingabefeld: An: Der Chat darf Änderungen im Dokument vorschlagen. Diese Einstellung ist bei einem neuen Dokument vorausgewählt. Aus: Der Chat kann den Inhalt lesen und Fragen beantworten, darf ihn aber nicht bearbeiten. Wenn nur eine bestimmte Stelle geändert werden soll, markiere sie zuerst im Dokument. Über dem Eingabefeld erscheint dann „Auswahl: …“. Ohne Auswahl bezieht sich der Chat auf das gesamte Dokument. Schreibe möglichst genau, was passieren soll, zum Beispiel: „Formuliere den ausgewählten Absatz kürzer und klarer.“ Mit „An“ wird nicht jede Nachricht automatisch zu einer Änderung. Für eine Bearbeitung solltest du ausdrücklich schreiben, was im Dokument geändert werden soll."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
+    "pageTitle": "Wie bearbeite ich ein Dokument?",
+    "heading": "Dateien einlesen",
+    "anchor": "#dateien-einlesen",
+    "category": "Guides",
+    "text": "Im Browser kannst du PDF-, Word-, ODT- und PowerPoint-Dateien als bearbeitbaren Inhalt in ein Dokument einlesen. Bei gescannten Seiten wird der Text erkannt. Für abfotografierte Seiten öffnest du den Scanner und kopierst den erkannten Text ins Dokument."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -3460,14 +2342,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
     "pageTitle": "Wie bearbeite ich ein Dokument?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Dokumente: was der Editor kann KI im Editor: alle KI-Funktionen im Überblick"
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
-    "pageTitle": "Wie bearbeite ich ein Dokument?",
     "heading": "Welcher Weg passt wann?",
     "anchor": "#welcher-weg-passt-wann",
     "category": "Guides",
@@ -3480,6 +2354,254 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
     "text": "Du kannst nicht tippen? Prüfe, ob oben „Lesezugriff“ angezeigt wird. Dann fehlen dir Bearbeitungsrechte. Der Chat ändert nichts? Prüfe, ob der Stift-Schalter auf „An“ steht, und formuliere ausdrücklich eine Bearbeitungsanweisung. Die KI bearbeitet die falsche Stelle? Markiere zuerst den gewünschten Text und prüfe, ob „Auswahl: …“ über dem Chatfeld erscheint. KI-Bearbeitung ist nicht verfügbar? Beende zuerst „Änderungen nachverfolgen“. Beide Funktionen verwenden dieselben Änderungsmarkierungen. Der Export ist blockiert? Nimm alle offenen Änderungen an oder lehne sie ab. Dokumente mit offenen Änderungsvorschlägen können nicht exportiert werden."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/dokument-teilen",
+    "pageTitle": "Wie arbeite ich gemeinsam an einem Dokument?",
+    "heading": "Wie arbeite ich gemeinsam an einem Dokument?",
+    "anchor": "",
+    "category": "Guides",
+    "text": "Am Ende habt ihr ein Dokument, das ihr gemeinsam bearbeiten könnt. Du entscheidest, wer es öffnen und wer es ändern darf."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/dokument-teilen",
+    "pageTitle": "Wie arbeite ich gemeinsam an einem Dokument?",
+    "heading": "Office",
+    "anchor": "#office",
+    "category": "Guides",
+    "text": "Öffne Mehr → Office. Dort kannst du Dokumente, Tabellen, Präsentationen und Boards anlegen. Unter Vorlagen findest du Vorlagen, etwa für Protokolle oder Einladungen."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/dokument-teilen",
+    "pageTitle": "Wie arbeite ich gemeinsam an einem Dokument?",
+    "heading": "Teilen",
+    "anchor": "#teilen",
+    "category": "Guides",
+    "text": "Öffne das Dokument oder lege unter Leeres Dokument eines an. In der App findest du Dokumente unter Arbeiten. Klicke im Dokument auf Teilen und wähle die Sichtbarkeit. Privat gibt das Dokument für dich und ausdrücklich eingeladene Personen frei. Mit Anmeldung erlaubt den Zugriff mit Link und Grünerator-Konto. Öffentlich erlaubt den Zugriff mit Link auch ohne Konto. Lege fest, wer lesen oder bearbeiten darf. In Office gilt diese Freigabe auch für Tabellen, Präsentationen und Boards. Prüfe vor dem Teilen, ob Namen, Adressen oder interne Absprachen sichtbar würden. Gib den Link an das Team weiter. Eingeladene mit Bearbeitungsrechten können gleichzeitig schreiben. Änderungen und farbige Positionsmarkierungen erscheinen während der Arbeit. Du kannst Rechte später im selben Dialog zurücknehmen. Über die Versionshistorie kannst du eine frühere Fassung ansehen und bei Bedarf wiederherstellen."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/dokument-teilen",
+    "pageTitle": "Wie arbeite ich gemeinsam an einem Dokument?",
+    "heading": "Weiterlesen",
+    "anchor": "#weiterlesen",
+    "category": "Guides",
+    "text": "Dokument bearbeiten und Änderungen prüfen Inhalte wiederherstellen"
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
+    "pageTitle": "Wie veröffentliche ich eine Website für meine Kandidatur?",
+    "heading": "Wie veröffentliche ich eine Website für meine Kandidatur?",
+    "anchor": "",
+    "category": "Guides",
+    "text": "Mit Sites baust du dir eine eigene Website für deine Kandidatur, dein Mandat oder dein Amt. Du kannst mehrere Websites anlegen, auch für ein Projekt. Du beschreibst kurz, worum es geht, die KI schlägt eine fertige Seite vor, und du passt sie im Editor an."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
+    "pageTitle": "Wie veröffentliche ich eine Website für meine Kandidatur?",
+    "heading": "Adresse",
+    "anchor": "#adresse",
+    "category": "Guides",
+    "text": "Deine Website erscheint unter grsites.de/ . Den Namen wählst du beim Erstellen; in den Einstellungen kannst du ihn bis zum ersten Veröffentlichen noch ändern, danach nicht mehr. In der Testphase lautet die Adresse beta.grsites.de/ ."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
+    "pageTitle": "Wie veröffentliche ich eine Website für meine Kandidatur?",
+    "heading": "Bearbeiten",
+    "anchor": "#bearbeiten",
+    "category": "Guides",
+    "text": "Der Editor zeigt links deine Einstellungen und rechts eine Live-Vorschau. Ein Klick auf einen Teil der Vorschau öffnet direkt das passende Feld. Du kannst unter anderem: eine Farbvariante wählen, Abschnitte aus- und einblenden, bei Bildern den Bildausschnitt über einen Fokuspunkt festlegen, die Angaben für das Impressum eintragen. Deine Änderungen sind zunächst nur ein Entwurf. Die veröffentlichte Website ändert sich erst, wenn du Änderungen veröffentlichen wählst. Der Editor zeigt dir, ob die Website „Nicht veröffentlicht“, „Website veröffentlicht“ oder „Änderungen nicht veröffentlicht“ ist."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
+    "pageTitle": "Wie veröffentliche ich eine Website für meine Kandidatur?",
+    "heading": "Deutschland und Österreich",
+    "anchor": "#deutschland-und-österreich",
+    "category": "Guides",
+    "text": "Sites gilt für beide Länder. Das Impressum richtet sich nach dem Land deines Kontos, und die Texte sind entsprechend formuliert: Wer sich mit einem österreichischen Konto anmeldet, bekommt das österreichische Impressum, sonst das deutsche. Auch der Fuß der Website nennt die Partei passend zum Land, und der Link zur Mitgliedschaft führt zur jeweiligen Seite von Die Grünen in Deutschland bzw. Österreich. Prüfe in beiden Fällen, ob alles zu deiner Situation passt."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
+    "pageTitle": "Wie veröffentliche ich eine Website für meine Kandidatur?",
+    "heading": "Im Chat",
+    "anchor": "#im-chat",
+    "category": "Guides",
+    "text": "Du kannst deine Websites auch im Chat bauen und ändern, etwa „Bau mir eine Website als Kandidatin für den Stadtrat in Musterstadt“ oder „Schreib den Über-mich-Text meiner Website kürzer“. Der Chat legt die Website als Entwurf an und ändert den Entwurf direkt; hast du den Editor offen, siehst du die Änderung dort sofort. Veröffentlichen fragt immer vorher bei dir nach. Das Impressum trägst du weiterhin selbst im Editor ein. Über den Grünerator-MCP-Server stehen dieselben Werkzeuge auch anderen KI-Assistenten zur Verfügung. Bilder übernimmt der Chat nur aus deiner Mediathek oder aus den Stockbildern, keine Bilder aus dem Netz."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
+    "pageTitle": "Wie veröffentliche ich eine Website für meine Kandidatur?",
+    "heading": "Impressum und Datenschutz",
+    "anchor": "#impressum-und-datenschutz",
+    "category": "Guides",
+    "text": "Für Impressum und Datenschutzerklärung legt Sites Vorlagen an. Die Pflichtangaben trägst du selbst ein, denn du bist für dein Impressum verantwortlich. Die Vorlagen sind keine Rechtsberatung; prüfe sie vor dem Veröffentlichen sorgfältig. Fehlen Angaben, weist dich der Editor darauf hin."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
+    "pageTitle": "Wie veröffentliche ich eine Website für meine Kandidatur?",
+    "heading": "Melden",
+    "anchor": "#melden",
+    "category": "Guides",
+    "text": "Wer auf einer Website einen Verstoß sieht, kann ihn melden. In der Testphase geschieht das über einen Melde-Link per E-Mail."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
+    "pageTitle": "Wie veröffentliche ich eine Website für meine Kandidatur?",
+    "heading": "Testphase",
+    "anchor": "#testphase",
+    "category": "Guides",
+    "text": "Solange Sites in der Testphase ist, sind alle Websites mit noindex markiert: Suchmaschinen sollen sie nicht in ihre Ergebnisse aufnehmen."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
+    "pageTitle": "Wie veröffentliche ich eine Website für meine Kandidatur?",
+    "heading": "Veröffentlichen, zurückziehen, löschen",
+    "anchor": "#veröffentlichen-zurückziehen-löschen",
+    "category": "Guides",
+    "text": "Veröffentlichen: Beim ersten Mal geht die Website damit online; später übernimmst du mit Änderungen veröffentlichen neue Änderungen. Veröffentlichung zurückziehen: Die Website ist nicht mehr öffentlich erreichbar, dein Entwurf bleibt erhalten. Löschen: Die Website ist sofort offline und liegt 30 Tage im Papierkorb. Stellst du sie wieder her, kommt sie als unveröffentlichter Entwurf zurück."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
+    "pageTitle": "Wie veröffentliche ich eine Website für meine Kandidatur?",
+    "heading": "Website erstellen",
+    "anchor": "#website-erstellen",
+    "category": "Guides",
+    "text": "Beim ersten Öffnen von Sites wählst du, wie du startest: Aus einer kurzen Beschreibung: Du schreibst, wer du bist und wofür du antrittst; die KI erstellt daraus die Website. Aus einem Flyer: Du lädst deinen Flyer als PDF hoch (höchstens 20 MB und 100 Seiten); die KI liest ihn aus und übernimmt Inhalte und Themen. Beides setzt die Einwilligung zur KI-Nutzung voraus, weil dein Text oder Flyer an einen KI-Anbieter geht. Prüfe den Entwurf anschließend, KI-Texte können Fehler enthalten."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen",
+    "pageTitle": "Wie veröffentliche ich eine Website für meine Kandidatur?",
+    "heading": "Wer Sites nutzen kann",
+    "anchor": "#wer-sites-nutzen-kann",
+    "category": "Guides",
+    "text": "Sites ist in der Testphase nur für Konten verfügbar, die Instanz-Admins freigeschaltet haben, sowie für Instanz-Admins selbst. Ohne Freischaltung siehst du Sites nirgends im Grünerator. Wenn du es ausprobieren möchtest, melde dich beim Support."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/praesentation-erstellen",
+    "pageTitle": "Wie erstelle und exportiere ich eine Präsentation?",
+    "heading": "Wie erstelle und exportiere ich eine Präsentation?",
+    "anchor": "",
+    "category": "Guides",
+    "text": "Erstelle einen Foliensatz mit Sprechernotizen, um ihn vorzutragen oder zu exportieren. Du kannst im Chat mit einem Entwurf beginnen oder in Office eine neue Leere Präsentation anlegen. In der App öffnest du deine Präsentation unter Arbeiten."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/praesentation-erstellen",
+    "pageTitle": "Wie erstelle und exportiere ich eine Präsentation?",
+    "heading": "Aus einem Thema wird ein Foliensatz",
+    "anchor": "#aus-einem-thema-wird-ein-foliensatz",
+    "category": "Guides",
+    "text": "Das ist der eigentliche Nutzen — du fängst nicht mit einer leeren Folie an: „Mach mir eine Präsentation über unsere Verkehrspolitik für die Mitgliederversammlung, etwa zehn Folien.\" Der Grünerator recherchiert, gliedert und legt die Folien an — mit Titeln, Inhalten und Notizen für den Vortrag. Danach überarbeitest du einzelne Folien ganz normal weiter. Genauso funktioniert der Anschluss an eine Recherche: Wenn du vorher etwas nachgeschlagen hast, genügt „Mach eine Präsentation daraus\"."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/praesentation-erstellen",
+    "pageTitle": "Wie erstelle und exportiere ich eine Präsentation?",
+    "heading": "Exportieren",
+    "anchor": "#exportieren",
+    "category": "Guides",
+    "text": "Über Download in der Kopfzeile stehen zwei Formate zur Wahl: Als PDF — öffnet die Präsentation in einem neuen Tab in einer druckfertigen Ansicht und dann den Druckdialog. Wähle dort als Ziel „Als PDF speichern\"; Hintergrundgrafiken sind bereits aktiviert, Querformat stellst du im Druckdialog selbst ein. Du bekommst eine Seite pro Folie, im selben Design wie im Vortragsmodus. Als PowerPoint (.pptx) — erzeugt eine bearbeitbare Datei für PowerPoint und LibreOffice Impress: Texte, Aufzählungen, Farben, Logo und Sprechernotizen bleiben erhalten. Die Datei verweist auf die Grünen-Hausschriften, kann sie aber nicht mitliefern. Auf einem Rechner ohne diese Schriften ersetzt PowerPoint sie durch eine ähnliche — der Text bleibt vollständig, das Schriftbild weicht ab. Wenn das Aussehen zählt, nimm den PDF-Weg. Wer die Präsentation nur über einen Freigabe-Link geöffnet hat, kann sie als PDF exportieren, aber nicht als .pptx."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/praesentation-erstellen",
+    "pageTitle": "Wie erstelle und exportiere ich eine Präsentation?",
+    "heading": "Folien aufbauen",
+    "anchor": "#folien-aufbauen",
+    "category": "Guides",
+    "text": "Jede Folie hat ein Layout, das bestimmt, wie Titel und Inhalt angeordnet sind — insgesamt gibt es davon, von der Titelfolie über zweispaltige Folien bis zum Zitat und zum Codebeispiel. Dazu kommen pro Folie: Sprechernotizen — dein Text zum Vortrag, für das Publikum unsichtbar Hintergrund — eine Farbe, ein Bild oder ein Verlauf Schriftgröße — normalerweise „Auto\": der Text verkleinert sich so weit, dass er auf die Folie passt, statt abgeschnitten zu werden. Wird es dir zu klein oder zu groß, legst du die Größe von XS bis XL selbst fest Schrittweise aufbauen — Aufzählungspunkte erscheinen nacheinander statt auf einmal Übergang — wie die Folie die vorherige ablöst Was für die ganze Präsentation gilt — Standardübergang, Akzentfarbe, Foliennummern, automatisches Weiterschalten — stellst du einmal zentral ein."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/praesentation-erstellen",
+    "pageTitle": "Wie erstelle und exportiere ich eine Präsentation?",
+    "heading": "Tabellen und Bilder",
+    "anchor": "#tabellen-und-bilder",
+    "category": "Guides",
+    "text": "Über der Folie liegt eine Leiste mit Tabelle und Bild. Eine eingefügte Tabelle bearbeitest du direkt auf der Folie; sobald der Cursor in einer Zelle steht, erscheinen die Knöpfe für Zeilen, Spalten, Kopfzeile und Löschen. Halte sie schmal — mehr als vier Spalten passen auf einer Folie nicht mehr lesbar nebeneinander. Bilder holst du aus deiner Mediathek oder lädst sie direkt hoch. Der Alternativtext ist Pflicht: ohne ihn bleibt das Bild für Screenreader stumm, und in einer veröffentlichten Präsentation ist das ein Barriere-Fehler. Auf dem Handy findest du beide Knöpfe im Bearbeiten-Fenster unter dem Textfeld."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/praesentation-erstellen",
+    "pageTitle": "Wie erstelle und exportiere ich eine Präsentation?",
+    "heading": "Vortragen",
+    "anchor": "#vortragen",
+    "category": "Guides",
+    "text": "Im Präsentationsmodus läuft die Präsentation bildschirmfüllend. Du blätterst mit den Pfeiltasten; deine Notizen bleiben dabei für das Publikum unsichtbar."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/praesentation-erstellen",
+    "pageTitle": "Wie erstelle und exportiere ich eine Präsentation?",
+    "heading": "Was der Grünerator an der Präsentation ändern kann",
+    "anchor": "#was-der-grünerator-an-der-präsentation-ändern-kann",
+    "category": "Guides",
+    "text": "Schreib in der Chat-Seitenleiste, was passieren soll. Folien sprichst du dabei über ihre Nummer an („Folie 3\") oder über ihren Inhalt („die Folie mit den Zahlen\"). Pro Auftrag führt der Grünerator bis zu Änderungen direkt an den Folien aus. Ein Auftrag mit mehreren Änderungen lässt sich in einem Schritt rückgängig machen. Wenn du „mach den Titel von Folie 2 kürzer\" sagst, bleibt alles andere an dieser Folie unangetastet — Inhalt, Notizen, Hintergrund. Du musst nie die ganze Folie neu beschreiben, nur weil du eine Kleinigkeit ändern willst."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/praesentation-erstellen",
+    "pageTitle": "Wie erstelle und exportiere ich eine Präsentation?",
+    "heading": "Weiterlesen",
+    "anchor": "#weiterlesen",
+    "category": "Guides",
+    "text": "Zugriffsrechte für ein Office-Dokument vergeben Barrierefreiheit"
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/tabellen-bearbeiten",
+    "pageTitle": "Wie bearbeite und exportiere ich eine Tabelle?",
+    "heading": "Wie bearbeite und exportiere ich eine Tabelle?",
+    "anchor": "",
+    "category": "Guides",
+    "text": "Lege eine Tabelle an, prüfe deine Daten und lade sie als Excel-Datei herunter. Du kannst auf der Office-Startseite mit Leere Tabelle anfangen oder im Chat mit einem Entwurf starten. In der App öffnet sich die Tabelle unter Arbeiten im eingebetteten Editor."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/tabellen-bearbeiten",
+    "pageTitle": "Wie bearbeite und exportiere ich eine Tabelle?",
+    "heading": "Bestehende Dateien importieren",
+    "anchor": "#bestehende-dateien-importieren",
+    "category": "Guides",
+    "text": "Über Tabelle importieren kannst du vorhandene Dateien hochladen. Unterstützt sind , bis pro Datei. Die Umwandlung passiert vollständig in deinem Browser — die Datei wird dafür nicht an einen Server geschickt. Aus dem Import entsteht eine neue Grünerator-Tabelle. Die Ursprungsdatei bleibt unberührt."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/tabellen-bearbeiten",
+    "pageTitle": "Wie bearbeite und exportiere ich eine Tabelle?",
+    "heading": "Eine Tabelle mit Inhalt entstehen lassen",
+    "anchor": "#eine-tabelle-mit-inhalt-entstehen-lassen",
+    "category": "Guides",
+    "text": "Der schnellste Weg zu einer gefüllten Tabelle führt über den Chat, nicht über das leere Blatt: „Erstell mir eine Tabelle mit allen Ortsverbänden im Kreis, je einer Spalte für Ansprechperson, E-Mail und Mitgliederzahl.\" Daraus entsteht eine fertige Tabelle, die du danach ganz normal weiterbearbeitest. Genauso funktioniert es im Anschluss an eine Recherche: „Mach mir daraus eine Tabelle\" nimmt die Ergebnisse des vorherigen Schritts als Grundlage."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/tabellen-bearbeiten",
+    "pageTitle": "Wie bearbeite und exportiere ich eine Tabelle?",
+    "heading": "Exportieren",
+    "anchor": "#exportieren",
+    "category": "Guides",
+    "text": "Über das Menü lädst du die Tabelle als .xlsx herunter. Dabei gilt eine Einschränkung, die du kennen solltest: Farben, Schriftschnitte, bedingte Formatierung und Auswahllisten gehen beim Export verloren. Die Zahlen und Formeln kommen vollständig in Excel an, das Aussehen musst du dort neu setzen. Wenn das Aussehen zählt, teile stattdessen die Grünerator-Tabelle selbst per Link — dort bleibt alles erhalten."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/tabellen-bearbeiten",
+    "pageTitle": "Wie bearbeite und exportiere ich eine Tabelle?",
+    "heading": "Ordnung in großen Tabellen",
+    "anchor": "#ordnung-in-großen-tabellen",
+    "category": "Guides",
+    "text": "Filter blenden Zeilen aus, ohne sie zu löschen — praktisch, um nur einen Ortsverband anzusehen. Sortieren bringt einen Bereich in Reihenfolge, etwa nach Datum oder Betrag. Auswahllisten legen fest, was in einer Spalte stehen darf. Statt frei getippter Status-Wörter gibt es dann ein Klappmenü mit „offen\", „in Arbeit\", „erledigt\" — das hält die Spalte auswertbar. Bedingte Formatierung färbt Zellen automatisch nach einer Regel. Die Farbe folgt dem Wert und aktualisiert sich mit, wenn sich die Zahl ändert. Kommentare und Notizen hängen an einzelnen Zellen, für Rückfragen an Mitschreibende."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/tabellen-bearbeiten",
+    "pageTitle": "Wie bearbeite und exportiere ich eine Tabelle?",
+    "heading": "Rechnen",
+    "anchor": "#rechnen",
+    "category": "Guides",
+    "text": "Formeln funktionieren wie gewohnt — =SUMME(B2:B20), =MITTELWERT(C:C) — und lassen sich auch diktieren: „Rechne in D2 die Summe der Spalte B\". Wichtig ist der Unterschied zwischen Wert und Darstellung: Eine Zahl als Euro-Betrag zu formatieren ändert nur, wie sie aussieht. Der gespeicherte Wert bleibt gleich, und Rechnungen darauf stimmen weiterhin. Tabellen wandeln „01067\" gern in die Zahl 1067 um und „2-2\" in ein Datum. Sag beim Eintragen dazu, dass es Text bleiben soll: „Trag die Postleitzahlen als Text ein.\" Dann bleiben führende Nullen erhalten."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/tabellen-bearbeiten",
+    "pageTitle": "Wie bearbeite und exportiere ich eine Tabelle?",
+    "heading": "Was der Grünerator in der Tabelle ändern kann",
+    "anchor": "#was-der-grünerator-in-der-tabelle-ändern-kann",
+    "category": "Guides",
+    "text": "Schreib in der Chat-Seitenleiste, was passieren soll. Du musst keine Fachbegriffe treffen — die Beispielsätze unten zeigen die Formulierungen, die zuverlässig funktionieren. Pro Auftrag führt der Grünerator bis zu Änderungen direkt in der Tabelle aus. Größere Umbauten teilst du besser auf. Änderungen des Grünerators landen im normalen Rückgängig-Verlauf. Ein Strg + Z (bzw. Cmd + Z ) nimmt sie zurück wie eine eigene Eingabe."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/tabellen-bearbeiten",
+    "pageTitle": "Wie bearbeite und exportiere ich eine Tabelle?",
+    "heading": "Weiterlesen",
+    "anchor": "#weiterlesen",
+    "category": "Guides",
+    "text": "Dateien im Chat auswerten Zugriffsrechte für ein Office-Dokument vergeben"
   },
   {
     "url": "/docs/guides/texte-dokumente/text-vertonen",
@@ -3527,7 +2649,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Barrierefreiheit — Inhalte für möglichst viele Menschen zugänglich machen Deine Daten im Grünerator — wie der Grünerator mit Inhalten und Daten umgeht"
+    "text": "Aus einer Chat-Antwort einen Podcast erstellen Barrierefreiheit — Inhalte für möglichst viele Menschen zugänglich machen Deine Daten im Grünerator — wie der Grünerator mit Inhalten und Daten umgeht"
   },
   {
     "url": "/docs/guides/texte-dokumente/text-vertonen",
@@ -3599,7 +2721,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Texte im Chat schreiben",
     "anchor": "",
     "category": "Guides",
-    "text": "Öffne den Chat und beschreibe im Eingabefeld, was du schreiben willst. Gib die wichtigsten Fakten mit. Anschließend kannst du den Entwurf im selben Chat überarbeiten."
+    "text": "Öffne den Chat und beschreibe im Eingabefeld, was du schreiben willst. Gib die wichtigsten Fakten mit. Anschließend kannst du den Entwurf im selben Chat überarbeiten. Wenn du einen bestimmten Stil oder Aufbau brauchst, wähle per @ ein Rezept, etwa @presse für eine Pressemitteilung. Du kannst im selben Auftrag eine Quelle angeben, zum Beispiel @presse @at Klimaticket. Die Rezept-Bibliothek erreichst du auch über + im Eingabefeld. Eigene, geteilte und öffentliche Rezepte findest du in der @-Liste."
   },
   {
     "url": "/docs/guides/texte-dokumente/texte-im-chat-schreiben",
@@ -3608,6 +2730,38 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#antrag-für-den-gemeinderat-schreiben",
     "category": "Guides",
     "text": "Anlass, Zuständigkeit und Frist angeben. Nenne die konkrete Maßnahme, die Finanzierung und die Abschnitte, die dein Gremium erwartet. Verwende die Begriffe deines Gremiums. Schreib in Österreich etwa Gemeinderat und Budget oder Voranschlag in den Auftrag. Beschlussvorschlag prüfen. Der Teil, über den abgestimmt wird, muss für sich verständlich sein. Er soll festlegen, wer was bis wann tut. Erläuterungen kommen in den Sachverhalt oder die Begründung. Entwurf verfeinern. Bitte im Chat etwa um einen präziseren Beschlussvorschlag oder einen ergänzenden Prüfauftrag zur Barrierefreiheit. Prüfe vor dem Einreichen alle Zahlen, die Finanzierung und die zitierten Paragrafen anhand der für deine Gemeinde geltenden Regeln. Wenn der Entwurf auf euren lokalen Beschlüssen oder Vereinbarungen aufbauen soll, hinterlege sie in einem Notebook."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/texte-im-chat-schreiben",
+    "pageTitle": "Texte im Chat schreiben",
+    "heading": "Rezepte auswählen",
+    "anchor": "#rezepte-auswählen",
+    "category": "Guides",
+    "text": "@presse Pressemitteilung @instagram Instagram @facebook Facebook @twitter Twitter / X @linkedin LinkedIn @reel Reel / TikTok @aktion Aktionsideen @wahlpruefstein Wahlprüfsteine @buergermail Bürgerinnen-Mail @antrag Antrag für Stadt- oder Gemeinderat @rede Rede @bundestagsrecherche Bundestag-Recherche @visuelle-bausteine Diagramme & Grafiken @sharepic-gestalten Sharepic gestalten @presse-berlin-partei PM Berlin (Partei) @presse-berlin-fraktion PM Berlin (Fraktion) @insta-berlin Insta Berlin @presse-mv-partei PM MV (Partei) @presse-mv-fraktion PM MV (Fraktion) @insta-mv Insta MV @presse-thueringen PM Thüringen @insta-thueringen Insta Thüringen @presse-brandenburg PM Brandenburg @insta-brandenburg Insta Brandenburg @presse-bayern-partei PM Bayern (Partei) @presse-bayern-fraktion PM Bayern (Fraktion) @presse-hessen-partei PM Hessen (Partei) @presse-hessen-fraktion PM Hessen (Fraktion) @presse-at Aussendung (AT) @presse-nrw PM NRW @presse-saarland PM Saarland @presse-sachsen PM Sachsen @presse-sachsen-anhalt-partei PM Sachsen-Anhalt (Partei) @presse-sachsen-anhalt-fraktion PM Sachsen-Anhalt (Fraktion) @insta-nrw Insta NRW @insta-saarland Insta Saarland @insta-sachsen Insta Sachsen"
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/texte-im-chat-schreiben",
+    "pageTitle": "Texte im Chat schreiben",
+    "heading": "Rezepte auswählen",
+    "anchor": "#rezepte-auswählen",
+    "category": "Guides",
+    "text": "@insta-bayern Insta Bayern @insta-hessen Insta Hessen @insta-sachsen-anhalt Insta Sachsen-Anhalt @insta-at Insta Österreich @buerger-at Bürgerinnen-Mail Österreich @buerger-bayern Bürgerinnen-Mail Bayern @buerger-berlin Bürgerinnen-Mail Berlin @buerger-brandenburg Bürgerinnen-Mail Brandenburg @buerger-hamburg Bürgerinnen-Mail Hamburg @buerger-hessen Bürgerinnen-Mail Hessen @buerger-mv Bürgerinnen-Mail Mecklenburg-Vorpommern @buerger-nrw Bürgerinnen-Mail NRW @buerger-saarland Bürgerinnen-Mail Saarland @buerger-sachsen Bürgerinnen-Mail Sachsen @buerger-sachsen-anhalt Bürgerinnen-Mail Sachsen-Anhalt @buerger-schleswig-holstein Bürgerinnen-Mail Schleswig-Holstein @buerger-thueringen Bürgerinnen-Mail Thüringen @gj-insta Insta GRÜNE JUGEND @gj-insta-at Insta Grüne Jugend @wahlpruefstein-at Wahlprüfsteine Österreich @wahlpruefstein-bayern Wahlprüfsteine Bayern @wahlpruefstein-berlin Wahlprüfsteine Berlin @wahlpruefstein-brandenburg Wahlprüfsteine Brandenburg @wahlpruefstein-hamburg Wahlprüfsteine Hamburg @wahlpruefstein-hessen Wahlprüfsteine Hessen @wahlpruefstein-mv Wahlprüfsteine Mecklenburg-Vorpommern @wahlpruefstein-nrw Wahlprüfsteine NRW @wahlpruefstein-saarland Wahlprüfsteine"
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/texte-im-chat-schreiben",
+    "pageTitle": "Texte im Chat schreiben",
+    "heading": "Rezepte auswählen",
+    "anchor": "#rezepte-auswählen",
+    "category": "Guides",
+    "text": "Saarland @wahlpruefstein-sachsen Wahlprüfsteine Sachsen @wahlpruefstein-sachsen-anhalt Wahlprüfsteine Sachsen-Anhalt @wahlpruefstein-schleswig-holstein Wahlprüfsteine Schleswig-Holstein @wahlpruefstein-thueringen Wahlprüfsteine Thüringen @beschluss-bayern Beschlussantrag Bayern @beschluss-berlin Beschlussantrag Berlin @beschluss-brandenburg Beschlussantrag Brandenburg @beschluss-hessen Beschlussantrag Hessen @beschluss-mv Beschlussantrag Mecklenburg-Vorpommern @beschluss-nrw Beschlussantrag NRW @beschluss-saarland Beschlussantrag Saarland @beschluss-sachsen Beschlussantrag Sachsen @beschluss-sachsen-anhalt Beschlussantrag Sachsen-Anhalt @beschluss-thueringen Beschlussantrag Thüringen @wahlprogramm-bayern Wahlprogramm Bayern @wahlprogramm-berlin Wahlprogramm Berlin @wahlprogramm-brandenburg Wahlprogramm Brandenburg @wahlprogramm-sachsen Wahlprogramm Sachsen @wahlprogramm-sachsen-anhalt Wahlprogramm Sachsen-Anhalt @wahlprogramm-thueringen Wahlprogramm Thüringen @reisekosten-nrw Reisekosten NRW (Beta) @reisekosten-nrw-vorbereiten Reise vorbereiten NRW (Beta) @antragsgruen-seite Antragsgrün-Seite anlegen (Experimentell) @nuudel Terminumfrage mit nuudel (Experimentell)"
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/texte-im-chat-schreiben",
+    "pageTitle": "Texte im Chat schreiben",
+    "heading": "Rezepte auswählen",
+    "anchor": "#rezepte-auswählen",
+    "category": "Guides",
+    "text": "@einfache-sprache Einfache Sprache @leichte-sprache Leichte Sprache"
   },
   {
     "url": "/docs/guides/texte-dokumente/texte-im-chat-schreiben",
@@ -3775,7 +2929,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Wie erstelle ich ein eigenes Notebook? Dateien im Chat hinzufügen"
+    "text": "Einen Wolke-Ordner mit einem Notebook verbinden Dateien im Chat hinzufügen"
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -4266,36 +3420,212 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Problem | Nächster Schritt | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | Sally ist verbunden, wird im Chat aber nicht genutzt | Prüfe Aktiv und wähle Sally ausdrücklich über die @-Vorschläge aus. | Die Anmeldung öffnet sich nicht | Erlaube Pop-ups für den Grünerator und starte Verbinden erneut. | Der Token wird abgelehnt | Prüfe Vollständigkeit und Ablaufdatum. Verwende den Token aus Integrationen → MCP ohne Bearer im Grünerator-Feld. | Token erstellen fehlt oder Sally MCP ist deaktiviert | Lass die Freigabe im Sally-Unternehmenskonto durch eure Administration prüfen. | Das Gespräch wird nicht gefunden | Prüfe Titel, Zeitraum, Unternehmenskonto und deinen Zugriff direkt in Sally. Suche zunächst nach wenigen markanten Stichwörtern. | Die Zusammenfassung lässt einen wichtigen Punkt aus | Bitte ausdrücklich um Prüfung des Transkripts und um eine Belegstelle. |"
   },
   {
+    "url": "/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen",
+    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
+    "heading": "Wie plane ich Aufgaben mit einem Board?",
+    "anchor": "",
+    "category": "Guides",
+    "text": "Mit einem Board plant ihr Aufgaben für eine Kampagne oder Redaktion. Spalten zeigen den Stand, Karten enthalten die Aufgaben. Der Grünerator kann bei Recherche und Entwürfen mitarbeiten."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen",
+    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
+    "heading": "Auf dem Handy",
+    "anchor": "#auf-dem-handy",
+    "category": "Guides",
+    "text": "In der App öffnet ein Board den vollen Editor — dieselbe Oberfläche wie im Browser, nur ohne Menüleiste drumherum. Karten verschieben, Spalten anlegen, Grünerator-Spalten einrichten: alles geht direkt vom Handy aus."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen",
+    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
+    "heading": "Aufgaben im Projektchat finden",
+    "anchor": "#aufgaben-im-projektchat-finden",
+    "category": "Guides",
+    "text": "Wenn ein Board mit deinem Projekt geteilt ist, kannst du im Projektchat fragen: „Welche offenen Karten gibt es auf unseren Boards?“ Der Chat sucht in den offenen Aufgaben der Boards dieses Projekts."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen",
+    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
+    "heading": "Den Grünerator in einer Karte fragen",
+    "anchor": "#den-grünerator-in-einer-karte-fragen",
+    "category": "Guides",
+    "text": "Schreib in einem Kartenkommentar @Grünerator und dahinter deinen Auftrag. Die Antwort erscheint als Kommentar an derselben Karte — der Zusammenhang bleibt also dort, wo die Aufgabe steht. „@Grünerator recherchier den aktuellen Stand beim Radwegeausbau und fass das kurz zusammen.\" Standardmäßig antwortet er als Kommentar. Sagst du ausdrücklich, dass etwas anderes herauskommen soll, erzeugt er stattdessen ein eigenes Dokument und hängt es an die Karte: Was du schreibst | Was entsteht | ----------------------------------- | -------------------------------------------- | „…und mach eine Tabelle daraus\" | eine Tabelle, verknüpft mit der Karte | „…als Präsentation\" | eine Foliensammlung, verknüpft mit der Karte | „…leg daraus Aufgaben an\" | neue Karten im selben Board | „…und erledige sie\" | neue Karten, die er danach selbst bearbeitet | „…schreib ein Dokument dazu\" | ein Textdokument, verknüpft mit der Karte | Tabellen, Präsentationen und Aufgabenlisten entstehen nur, wenn du sie ausdrücklich nennst. Das ist Absicht: Wer nur eine Frage stellt, soll eine Antwort bekommen und nicht ungefragt ein neues Dokument."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen",
+    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
+    "heading": "Den Grünerator in einer Karte fragen",
+    "anchor": "#den-grünerator-in-einer-karte-fragen",
+    "category": "Guides",
+    "text": "Beim Erledigen bearbeitet er nur die Karten, die reine Text- und Recherchearbeit sind; Karten für Menschen (Termine, Druck, Absprachen) bleiben liegen. Baut ein Schritt auf einem anderen auf, wartet er, bis der vorige fertig ist, und liest dessen Ergebnis mit. Scheitert ein Schritt, brechen die darauf aufbauenden ab. Jedes Ergebnis landet an seiner eigenen Karte. Erzeugte Dokumente erben die Freigabe des Boards. Wer das Board sehen darf, sieht auch das Ergebnis — du musst nichts zusätzlich freigeben."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen",
+    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
+    "heading": "Fertige Aufgaben",
+    "anchor": "#fertige-aufgaben",
+    "category": "Guides",
+    "text": "Reicht keine davon, gibst du stattdessen eine eigene Anweisung ein. Bei Recherche-Aufgaben sucht der Grünerator zuerst und formuliert danach — er schreibt nicht aus dem Gedächtnis. Bei zitierten Recherchen bekommst du die Quellen mitgeliefert; prüf sie, bevor etwas nach außen geht."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen",
+    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
+    "heading": "Grünerator-Spalten",
+    "anchor": "#grünerator-spalten",
+    "category": "Guides",
+    "text": "Eine Grünerator-Spalte ist eine Spalte, die selbst arbeitet. Du richtest sie einmal ein, und danach durchläuft jede Karte drei Schritte: Quelle → KI-Schritt → Ergebnis. Quelle — woher der Inhalt kommt: aus der Karte selbst, von einer Webadresse oder aus einem Social-Media-Beitrag. KI-Schritt — was damit geschehen soll. Entweder eine der fertigen Aufgaben (unten) oder eine eigene Anweisung. Ergebnis — was dabei herauskommt: ein Kommentar, ein Dokument, eine Tabelle, eine Präsentation oder eine E-Mail. Das Ganze lässt sich auch nach Zeitplan laufen lassen — etwa jeden Montagmorgen."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen",
+    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
+    "heading": "So geht’s",
+    "anchor": "#so-gehts",
+    "category": "Guides",
+    "text": "Lege in Office ein Leeres Board an. Erstelle die Spalten Ideen, In Arbeit und Fertig. Lege für jede Aufgabe eine Karte an. Ergänze eine Beschreibung und weise sie jemandem zu. Ziehe Karten in die jeweils passende Spalte, wenn sich der Stand ändert."
+  },
+  {
     "url": "/docs/guides/wissen-projekte/eigenes-notebook-erstellen",
-    "pageTitle": "Wie erstelle ich ein eigenes Notebook?",
-    "heading": "Wie erstelle ich ein eigenes Notebook?",
+    "pageTitle": "Eigenes Notebook",
+    "heading": "Eigenes Notebook",
     "anchor": "",
     "category": "Guides",
     "text": "In etwa zehn Minuten legst du ein eigenes Notebook an, das eure Dokumente bündelt und ihren Inhalt im Grünerator durchsuchbar macht — für Anträge, Beschlüsse, Programme oder Pressemitteilungen. Du brauchst dafür ein paar Dateien."
   },
   {
     "url": "/docs/guides/wissen-projekte/eigenes-notebook-erstellen",
-    "pageTitle": "Wie erstelle ich ein eigenes Notebook?",
-    "heading": "So geht's",
-    "anchor": "#so-gehts",
+    "pageTitle": "Eigenes Notebook",
+    "heading": "Ein eigenes Notebook anlegen",
+    "anchor": "#ein-eigenes-notebook-anlegen",
     "category": "Guides",
-    "text": "Editor öffnen. Im Arbeiten-Tab steht neben „Zuletzt\" der Knopf „Neu erstellen\"; dort wählst du Notebook, und der Editor öffnet sich (/notebooks/neu). Deine fertigen Notebooks findest du danach unter Projekte im Abschnitt „Deine Notebooks\". Dateien hochladen. Der Editor führt dich durch drei Schritte: Quellen → Details → Überprüfen. Im ersten wählst du die Kachel Dateien hochladen und ziehst deine Dokumente ins Fenster oder suchst sie im Dateibrowser. Sie sammeln sich als Vorschau „Bereit zum Hochladen\", wo du einzelne wieder entfernen kannst, dann startest du mit „Hochladen\". Angenommen werden PDF, DOCX, PPTX, TXT, MD, Tabellen (CSV, XLSX, XLS, ODS) und Bilder (PNG, JPG, AVIF), bis 50 MB pro Datei. Ältere Formate wie .doc oder .odt speicherst du vorher einmal als PDF. Neben dem Upload gibt es drei weitere Quellarten — Wolke, Docs und WordPress-Websites —, die auf der Seite Notebooks beschrieben sind. Name, Beschreibung, Labels. Den Namen schlägt der Editor aus deiner ersten Datei vor; du kannst ihn überschreiben. Die Beschreibung ist optional, hilft aber später beim Wiederfinden — genau wie die bis zu zehn frei wählbaren Labels. Erstellen."
+    "text": "Editor öffnen. Im Arbeiten-Tab steht neben „Zuletzt\" der Knopf „Neu erstellen\"; dort wählst du Notebook, und der Editor öffnet sich (/notebooks/neu). Deine fertigen Notebooks findest du danach unter Projekte im Abschnitt „Deine Notebooks\". Dateien hochladen. Der Editor führt dich durch drei Schritte: Quellen → Details → Überprüfen. Im ersten wählst du die Kachel Dateien hochladen und ziehst deine Dokumente ins Fenster oder suchst sie im Dateibrowser. Sie sammeln sich als Vorschau „Bereit zum Hochladen\", wo du einzelne wieder entfernen kannst, dann startest du mit „Hochladen\". Angenommen werden PDF, DOCX, PPTX, TXT, MD, Tabellen (CSV, XLSX, XLS, ODS) und Bilder (PNG, JPG, AVIF), bis 50 MB pro Datei. Ältere Formate wie .doc oder .odt speicherst du vorher einmal als PDF. Pro Notebook kannst du bis zu 1.000 Dokumente aufnehmen. Tabellen werden bis zu 20.000 Zeilen eingelesen, ausgeblendete Blätter bleiben außen vor. Bilder werden per Texterkennung verarbeitet. Name, Beschreibung, Labels. Den Namen schlägt der Editor aus deiner ersten Datei vor; du kannst ihn überschreiben."
   },
   {
     "url": "/docs/guides/wissen-projekte/eigenes-notebook-erstellen",
-    "pageTitle": "Wie erstelle ich ein eigenes Notebook?",
-    "heading": "So geht's",
-    "anchor": "#so-gehts",
+    "pageTitle": "Eigenes Notebook",
+    "heading": "Ein eigenes Notebook anlegen",
+    "anchor": "#ein-eigenes-notebook-anlegen",
     "category": "Guides",
-    "text": "Im dritten Schritt siehst du die Zusammenfassung. „Notebook erstellen\" wird aktiv, sobald ein Name steht und mindestens ein Dokument hochgeladen ist. Danach landest du direkt im Bearbeiten-Bereich. Das Hochladen ist sofort durch; damit der Inhalt durchsuchbar wird, läuft die Indexierung im Hintergrund weiter (erkennbar am Hinweis „Wird verarbeitet…\"). Du kannst das Notebook trotzdem schon erstellen und benutzen — neue Dokumente tauchen in den Antworten auf, sobald sie fertig sind. Beim Erstellen gehört das Notebook nur dir. Ob und für wen es sichtbar wird, entscheidest du danach im „Teilen\"-Menü — beschrieben unter Notebooks."
+    "text": "Die Beschreibung ist optional, hilft aber später beim Wiederfinden — genau wie die bis zu zehn frei wählbaren Labels. Erstellen. Im dritten Schritt siehst du die Zusammenfassung. „Notebook erstellen\" wird aktiv, sobald ein Name steht und mindestens ein Dokument hochgeladen ist. Danach landest du direkt im Bearbeiten-Bereich. Das Hochladen ist sofort durch; damit der Inhalt durchsuchbar wird, läuft die Indexierung im Hintergrund weiter (erkennbar am Hinweis „Wird verarbeitet…\"). Du kannst das Notebook trotzdem schon erstellen und benutzen — neue Dokumente tauchen in den Antworten auf, sobald sie fertig sind. Beim Erstellen gehört das Notebook nur dir. Du kannst die Sichtbarkeit später ändern."
   },
   {
     "url": "/docs/guides/wissen-projekte/eigenes-notebook-erstellen",
-    "pageTitle": "Wie erstelle ich ein eigenes Notebook?",
+    "pageTitle": "Eigenes Notebook",
+    "heading": "Teilen und veröffentlichen",
+    "anchor": "#teilen-und-veröffentlichen",
+    "category": "Guides",
+    "text": "Öffne ein eigenes Notebook unter Projekte → Deine Notebooks → Bearbeiten → Teilen. Dort vergibst du die Sichtbarkeit. Der Guide zum Teilen und Listen im Marktplatz zeigt die einzelnen Rechte."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/eigenes-notebook-erstellen",
+    "pageTitle": "Eigenes Notebook",
+    "heading": "Weitere Quellen einbinden",
+    "anchor": "#weitere-quellen-einbinden",
+    "category": "Guides",
+    "text": "Du kannst bestehende Quellen im Notebook-Editor ergänzen und unter Alle Quellen aktualisieren erneut einlesen. Die Anbindung dieser Quellen ist experimentell. Aus der Wolke verbinden: Wähle eine eingerichtete Freigabe und den gewünschten Ordner. Unterordner einbeziehen liest auf Wunsch auch seine Unterordner ein. Fehlgeschlagene Dateien zeigt der Grünerator mit Grund an. Aus Docs importieren: Wähle die vorhandenen Dokumente aus, deren Text durchsuchbar werden soll. Von einer Website: Gib die Adresse einer WordPress-Website ein und wähle Beiträge, Seiten oder Rubriken aus. Bei anderen Websites kannst du heruntergeladene Dokumente hochladen."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/eigenes-notebook-erstellen",
+    "pageTitle": "Eigenes Notebook",
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Notebooks — Quellarten, Teilen, Verwaltung, häufige Fragen Wie binde ich die Grüne Wolke ein? — Voraussetzung, um Wolke-Ordner anzuhängen Landesverband-Rezepte — Österreich: vorgefertigte Wissensdatenbank der Grünen Österreich"
+    "text": "Ein gelöschtes Notebook wiederherstellen Wie binde ich die Grüne Wolke ein? — Voraussetzung, um Wolke-Ordner anzuhängen Landesverband-Rezepte — Österreich: vorgefertigte Wissensdatenbank der Grünen Österreich"
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/eigenes-notebook-erstellen",
+    "pageTitle": "Eigenes Notebook",
+    "heading": "Wenn etwas nicht klappt",
+    "anchor": "#wenn-etwas-nicht-klappt",
+    "category": "Guides",
+    "text": "Wenn eine Quelle rot als Nicht durchsuchbar markiert ist, lies den Grund in der Dokumentenliste. Bei einer leeren oder beschädigten Datei lade eine lesbare Fassung erneut hoch. Ein gescanntes oder großes PDF braucht möglicherweise länger für die Texterkennung und Indexierung."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/im-projekt-chatten",
+    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
+    "heading": "Wie nutze ich Projektwissen im Chat?",
+    "anchor": "",
+    "category": "Guides",
+    "text": "Im Projektchat kannst du aus gemeinsamen Beschlüssen, Dateien oder Notebooks einen Entwurf machen."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/im-projekt-chatten",
+    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
+    "heading": "Entscheiden, wer den Chat sieht",
+    "anchor": "#entscheiden-wer-den-chat-sieht",
+    "category": "Guides",
+    "text": "Unter dem Eingabefeld ist Im Projekt teilen beim Start eingeschaltet. So können die Projektmitglieder den Chat öffnen und darin weiterschreiben. Schalte die Freigabe vor dem Senden aus, wenn du den Entwurf zunächst für dich behalten willst. Dein privater Projektchat kann weiterhin Projektwissen verwenden. Geteilt: Privat:"
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/im-projekt-chatten",
+    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
+    "heading": "Ergebnisse im Projekt ablegen",
+    "anchor": "#ergebnisse-im-projekt-ablegen",
+    "category": "Guides",
+    "text": "Bitte im geteilten Projektchat zum Beispiel „Lege die Einladung als Doc an“. Das erstellte Doc erscheint im Chat und im Projekt. Im Beispiel steht die Einladung danach unter Dateien. Für Aufgaben kannst du fragen „Welche offenen Karten gibt es auf unseren Boards?“. Der Projektchat sucht dann in den offenen Aufgaben der Projekt-Boards."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/im-projekt-chatten",
+    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
+    "heading": "Im Projekt chatten",
+    "anchor": "#im-projekt-chatten",
+    "category": "Guides",
+    "text": "Öffne dein Projekt und klicke auf Neuen Chat im Projekt starten. Die Projektanweisungen laufen mit. Entscheide vor dem Senden, wer das Gespräch sehen darf. Stelle eine Frage oder gib einen Schreibauftrag. Wähle bei Bedarf das genaue Notebook oder Rezept per @. Prüfe die Fundstellen und lege das Ergebnis bei Bedarf im Projekt ab."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/im-projekt-chatten",
+    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
+    "heading": "Mit Projektwissen arbeiten",
+    "anchor": "#mit-projektwissen-arbeiten",
+    "category": "Guides",
+    "text": "Die Klima-AG hat ihre Beschlüsse als Notebook geteilt und ein Rezept für Einladungen hinterlegt. Eine mögliche Anfrage lautet: Fasse die Beschlüsse aus unserem Notebook „Klima-AG – Beschlüsse“ zusammen und entwirf daraus eine Einladung zum nächsten Treffen. Nenne die Quellen für die Beschlüsse. Du kannst das Notebook auch über @ und die Datei oder den gespeicherten Text über @docs („Dokument einfügen“) auswählen. Geteilte Notebooks findest du unter Notebooks → aus deinen Projekten. Bei einer fehlenden Quelle zeigt dir der Abschnitt Dateien, ob eine Datei bereits durchsuchbar ist. Wenn ein bestimmtes Rezept gelten soll, wähle es ausdrücklich per @. In einem Projekt mit eingestelltem Landesverband kannst du auch dessen Rezepte und Wissensdatenbank verwenden."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/im-projekt-chatten",
+    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
+    "heading": "Weiterlesen",
+    "anchor": "#weiterlesen",
+    "category": "Guides",
+    "text": "Projekt erstellen und andere einladen Dateien im Chat auswerten Erinnerungen im Projekt verwalten Landesverband fürs Projekt einstellen"
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/inhalte-wiederherstellen",
+    "pageTitle": "Wie stelle ich gelöschte Inhalte wieder her?",
+    "heading": "Wie stelle ich gelöschte Inhalte wieder her?",
+    "anchor": "",
+    "category": "Guides",
+    "text": "Was du im Grünerator löschst, ist nicht sofort weg: Es liegt zunächst 30 Tage im Papierkorb. Bis dahin kannst du es wiederherstellen; danach wird es endgültig gelöscht. Du erreichst den Papierkorb über dein Konto-Menü unten in der Seitenleiste (Papierkorb), über Zuletzt auf der Startseite oder in den Einstellungen."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/inhalte-wiederherstellen",
+    "pageTitle": "Wie stelle ich gelöschte Inhalte wieder her?",
+    "heading": "Endgültig löschen",
+    "anchor": "#endgültig-löschen",
+    "category": "Guides",
+    "text": "Endgültig löschen entfernt ihn sofort und ohne Rückweg. Papierkorb leeren löscht alles darin endgültig. Solange ein Inhalt im Papierkorb liegt, ist er für alle anderen unsichtbar: Er taucht in keiner Liste und keiner Suche auf, und öffentliche Links darauf funktionieren nicht mehr. Nach dem Wiederherstellen sind Freigaben wieder nutzbar. Eine gelöschte Website kommt als unveröffentlichter Entwurf zurück und muss erneut veröffentlicht werden."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/inhalte-wiederherstellen",
+    "pageTitle": "Wie stelle ich gelöschte Inhalte wieder her?",
+    "heading": "Im Papierkorb wiederherstellen",
+    "anchor": "#im-papierkorb-wiederherstellen",
+    "category": "Guides",
+    "text": "Öffne den Papierkorb und grenze die Liste bei Bedarf nach Inhaltstyp ein. Suche den Eintrag. Das Datum zeigt dir, wann er endgültig gelöscht wird. Wähle Wiederherstellen. Du findest den Inhalt danach wieder am bisherigen Ort."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/inhalte-wiederherstellen",
+    "pageTitle": "Wie stelle ich gelöschte Inhalte wieder her?",
+    "heading": "Rückgängig direkt nach dem Löschen",
+    "anchor": "#rückgängig-direkt-nach-dem-löschen",
+    "category": "Guides",
+    "text": "Nach dem Löschen erscheint kurz eine Meldung „… wurde in den Papierkorb verschoben.\" mit der Schaltfläche Rückgängig. Ein Klick darauf holt den Inhalt sofort zurück — der Umweg über den Papierkorb ist dann nicht nötig."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/inhalte-wiederherstellen",
+    "pageTitle": "Wie stelle ich gelöschte Inhalte wieder her?",
+    "heading": "Was nicht im Papierkorb landet",
+    "anchor": "#was-nicht-im-papierkorb-landet",
+    "category": "Guides",
+    "text": "Leere Chats ohne eine einzige Nachricht werden sofort gelöscht — es gibt nichts wiederherzustellen. Der Chat an einem Dokument wird beim Löschen sofort geleert. Geschützt ist hier das Dokument selbst: Löschst du das Dokument, landet es im Papierkorb."
   },
   {
     "url": "/docs/guides/wissen-projekte/magic-search-in-notebooks-nutzen",
@@ -4335,7 +3665,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Notebooks — Quellen, Teilen, Verwaltung und häufige Fragen Wie erstelle ich ein eigenes Notebook? — eigene Dokumente durchsuchbar machen"
+    "text": "Ein Notebook teilen Wie erstelle ich ein eigenes Notebook? — eigene Dokumente durchsuchbar machen"
   },
   {
     "url": "/docs/guides/wissen-projekte/magic-search-in-notebooks-nutzen",
@@ -4344,6 +3674,46 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
     "text": "Keine Treffer? Probiere weniger oder andere Begriffe und entferne Filter. Falscher Weg erkannt? Wähle über den Modus-Schalter Manuell, wenn du nur die Quellen sehen willst. Eine ausformulierte Frage startet immer den Chat. Antwort statt Originalquelle? Prüfe die angegebenen Fundstellen. KI-generierte Antworten können ungenau sein; Zahlen und Zitate solltest du immer in der Quelle kontrollieren."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/notebook-teilen",
+    "pageTitle": "Wie teile ich ein Notebook?",
+    "heading": "Wie teile ich ein Notebook?",
+    "anchor": "",
+    "category": "Guides",
+    "text": "Nach dem Anlegen gehört das Notebook dir. Du kannst es einem Team zur Verfügung stellen oder es für angemeldete Personen deines Landes freigeben."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/notebook-teilen",
+    "pageTitle": "Wie teile ich ein Notebook?",
+    "heading": "Im Marktplatz listen",
+    "anchor": "#im-marktplatz-listen",
+    "category": "Guides",
+    "text": "Schalte im Modus Mit Anmeldung zusätzlich Auf „Öffentlich“ listen ein. Bestätige, dass du die Daten besitzt oder die Rechte zur Veröffentlichung hast oder dass die Inhalte öffentlich verfügbar sind. Der Eintrag ist anschließend im Marktplatz auffindbar. Du kannst stattdessen im Marktplatz über + → Element hinzufügen beginnen. Gemerkte, geteilte und eigene Notebooks findest du unter Projekte → Deine Notebooks wieder. Im Chat wählst du geteilte Notebooks mit @ aus."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/notebook-teilen",
+    "pageTitle": "Wie teile ich ein Notebook?",
+    "heading": "So geht’s",
+    "anchor": "#so-gehts",
+    "category": "Guides",
+    "text": "Öffne im Browser Projekte → Deine Notebooks. Klicke im Drei-Punkte-Menü des eigenen Notebooks auf Bearbeiten. Klicke oben rechts auf Teilen. Hier stellst du die Sichtbarkeit ein. Über das Teilen-Menü direkt an der Notebook-Karte kannst du alternativ den Link kopieren oder das Notebook zu einem Projekt hinzufügen. Wähle Privat, Mit Projekten geteilt oder Mit Anmeldung. Bei Mit Anmeldung ist das Notebook für eingeloggte Personen aus deinem Land sichtbar. Bei einer Projektfreigabe wählst du die Projekte und legst fest, wer das Notebook bearbeiten darf. Das kannst du auf dich, auf die Projekt-Admins oder auf alle Mitglieder der ausgewählten Projekte begrenzen."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/notebook-teilen",
+    "pageTitle": "Wie teile ich ein Notebook?",
+    "heading": "Weiterlesen",
+    "anchor": "#weiterlesen",
+    "category": "Guides",
+    "text": "Eigenes Notebook erstellen Marktplatz nutzen"
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/notebook-teilen",
+    "pageTitle": "Wie teile ich ein Notebook?",
+    "heading": "Wenn etwas nicht klappt",
+    "anchor": "#wenn-etwas-nicht-klappt",
+    "category": "Guides",
+    "text": "„Teilen“ fehlt im Editor? Der Dialog zur Sichtbarkeit steht der Person zur Verfügung, der das Notebook gehört. Das Notebook erscheint nicht im Marktplatz? Kontrolliere die Listung und die Rechtebestätigung. Der Marktplatz berücksichtigt das Land des Kontos."
   },
   {
     "url": "/docs/guides/wissen-projekte/projekt-erstellen",
@@ -4375,15 +3745,23 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Dateien und Notebooks hinzufügen",
     "anchor": "#dateien-und-notebooks-hinzufügen",
     "category": "Guides",
-    "text": "Rechts stehen die Abschnitte Notebooks und Dateien. Unter Dateien findest du alles außer Notebooks, zum Beispiel hochgeladene Dateien, Texte und Docs. Geteilte Rezepte haben ihren eigenen Abschnitt Rezepte. Wie der Chat darauf zugreift, zeigt der Artikel Im Projekt chatten. Klicke oben rechts auf „Hinzufügen“ oder im Abschnitt Notebooks auf „+“. Wähle „Vorhandenes hinzufügen …“, um etwas aus deinen eigenen Inhalten zu übernehmen, zum Beispiel ein Notebook. Mit „Neues Doc“, „Neues Sheet“, „Neue Präsentation“ oder „Neues Board“ legst du direkt im Projekt etwas Neues an. „Datei hochladen“, „Text“ und „Link“ (nur für Admins) bringen weiteres Material ein. Wähle im Auswahlfenster das Notebook aus, das du freigeben möchtest. Mitglieder des Projekts können das Notebook danach öffnen und lesen; durch das Hinzufügen erhalten sie keine Schreibrechte. Die Projektübersicht im Feature-Artikel zeigt, wo der Knopf Hinzufügen und die Abschnitte Notebooks und Dateien liegen. Unter der Überschrift Dateien steht, wie viel davon Chats tatsächlich durchsuchen können, zum Beispiel „3 von 4 durchsuchbar“. Bei Dateien, die noch eingelesen werden oder sich nicht auslesen ließen, ist die Zahl niedriger."
+    "text": "Rechts stehen die Abschnitte Notebooks und Dateien. Unter Dateien findest du alles außer Notebooks, zum Beispiel hochgeladene Dateien, Texte und Docs. Geteilte Rezepte haben ihren eigenen Abschnitt Rezepte. Wie der Chat darauf zugreift, zeigt der Artikel Im Projekt chatten. Klicke oben rechts auf „Hinzufügen“ oder im Abschnitt Notebooks auf „+“. Wähle „Vorhandenes hinzufügen …“, um etwas aus deinen eigenen Inhalten zu übernehmen, zum Beispiel ein Notebook. Mit „Neues Doc“, „Neues Sheet“, „Neue Präsentation“ oder „Neues Board“ legst du direkt im Projekt etwas Neues an. „Datei hochladen“, „Text“ und „Link“ (nur für Admins) bringen weiteres Material ein. Wähle im Auswahlfenster das Notebook aus, das du freigeben möchtest. Mitglieder des Projekts können das Notebook danach öffnen und lesen; durch das Hinzufügen erhalten sie keine Schreibrechte. Unter der Überschrift Dateien steht, wie viel davon Chats tatsächlich durchsuchen können, zum Beispiel „3 von 4 durchsuchbar“. Bei Dateien, die noch eingelesen werden oder sich nicht auslesen ließen, ist die Zahl niedriger. Nach sechs Einträgen zeigt „Alle anzeigen“ den Rest, und die Lupe neben der Überschrift öffnet die Suche."
   },
   {
     "url": "/docs/guides/wissen-projekte/projekt-erstellen",
     "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
-    "heading": "Dateien und Notebooks hinzufügen",
-    "anchor": "#dateien-und-notebooks-hinzufügen",
+    "heading": "Im Projekt chatten",
+    "anchor": "#im-projekt-chatten",
     "category": "Guides",
-    "text": "Nach sechs Einträgen zeigt „Alle anzeigen“ den Rest, und die Lupe neben der Überschrift öffnet die Suche."
+    "text": "Starte ein Gespräch auf der Projektseite. Der Chat greift auf Anweisungen und durchsuchbares Projektwissen zu. Wie du Sichtbarkeit und Quellen einstellst, zeigt Im Projekt chatten."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Im Video",
+    "anchor": "#im-video",
+    "category": "Guides",
+    "text": "In gut einer Minute siehst du, wie du ein Projekt anlegst, Material und Anweisungen hinzufügst und im Projekt chattest. Das Video enthält Untertitel."
   },
   {
     "url": "/docs/guides/wissen-projekte/projekt-erstellen",
@@ -4415,7 +3793,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Projekt archivieren oder verlassen",
     "anchor": "#projekt-archivieren-oder-verlassen",
     "category": "Guides",
-    "text": "Im Menü „Projektoptionen“ findest du „Archivieren“ (und später „Wiederherstellen“) sowie „Projekt verlassen“. Archivierte Projekte stehen auf der Seite Projekte unter Archiviert."
+    "text": "Im Menü „Projektoptionen“ findest du „Archivieren“ (und später „Wiederherstellen“) sowie „Projekt verlassen“. Archivierte Projekte stehen auf der Seite Projekte unter Archiviert. Du kannst ihre Inhalte lesen. Wiederkehrende Aufgaben des Projekts pausieren bis zur Wiederherstellung. Projekt-Admins können ein Projekt auch unter Öffentliche Projekte auffindbar machen, damit Interessierte eine Beitrittsanfrage stellen können."
+  },
+  {
+    "url": "/docs/guides/wissen-projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Was in einem Projekt liegt",
+    "anchor": "#was-in-einem-projekt-liegt",
+    "category": "Guides",
+    "text": "Auf der Projektseite stehen Chats, Anweisungen, Notebooks, Dateien und Rezepte. Austausch zeigt Beiträge und Kommentare. Unter Geplant findest du wiederkehrende Aufgaben des Projekts. Einen neuen Auftrag mit Zeitplan legst du unter Grüneratoren → Neu → Wiederkehrende Aufgabe an."
   },
   {
     "url": "/docs/guides/wissen-projekte/projekt-erstellen",
@@ -4423,7 +3809,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Projekte Wie erstelle ich ein eigenes Notebook? — Quellen sammeln und ein Notebook aufbauen"
+    "text": "Wie erstelle ich ein eigenes Notebook? — Quellen sammeln und ein Notebook aufbauen"
   },
   {
     "url": "/docs/guides/wissen-projekte/projekt-erstellen",
@@ -5031,7 +4417,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Einstellungen",
     "anchor": "",
     "category": "Sonstiges",
-    "text": "Alles, was du am Grünerator für dich einstellen kannst, liegt in einem Fenster: Einstellungen. Du öffnest es über dein Profilbild unten in der Seitenleiste oder direkt über die Adresse /settings. Es legt sich über die Seite, auf der du gerade bist — du verlierst also nichts, was du angefangen hast. Was du hier änderst, gilt für dein Konto und damit auf allen Geräten, an denen du angemeldet bist. Gespeichert wird sofort; nur bei längeren Texten wie den Anweisungen gibt es einen Speichern-Knopf. Zwei Dinge werden häufig hier gesucht und sind woanders: Was der Chat kann — steht unter KI-Chat Einstellungen einzelner Agents (Region, Modell, Werkzeuge) — die gehören zum jeweiligen Agenten, nicht zu deinem Konto, siehe Bestehende Agents umwandeln"
+    "text": "Alles, was du am Grünerator für dich einstellen kannst, liegt in einem Fenster: Einstellungen. Du öffnest es über dein Profilbild unten in der Seitenleiste oder direkt über die Adresse /settings. Es legt sich über die Seite, auf der du gerade bist — du verlierst also nichts, was du angefangen hast. Was du hier änderst, gilt für dein Konto und damit auf allen Geräten, an denen du angemeldet bist. Gespeichert wird sofort; nur bei längeren Texten wie den Anweisungen gibt es einen Speichern-Knopf. Hier findest du auch Links zu weiteren Anleitungen. Gelöschte Inhalte wiederherstellen — siehe Papierkorb. Was der Chat kann — steht unter KI-Chat Einstellungen einzelner Agents (Region, Modell, Werkzeuge) — die gehören zum jeweiligen Agenten, nicht zu deinem Konto, siehe Bestehende Agents umwandeln"
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -5210,6 +4596,38 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Der Grünerator durchsucht und indexiert Inhalte aus verschiedenen Quellen der Grünen Partei. Insgesamt sind 1.627.585 Vektoren in der Datenbank gespeichert."
   },
   {
+    "url": "/docs/sonstiges/notebook",
+    "pageTitle": "Deine Daten im Grünerator",
+    "heading": "Deine Daten im Grünerator",
+    "anchor": "",
+    "category": "Sonstiges",
+    "text": "Landesverbände und Abgeordnetenbüros können ein Grünerator Notebook erwerben und eigene Daten in den Grünerator einpflegen. Damit ermöglicht ihr, dass Basismitglieder und Kommunalos den Grünerator dauerhaft kostenfrei nutzen können. Zur Einführung in Funktionen, Datenschutz und Open‑Source‑Grundlagen siehe die Einführung."
+  },
+  {
+    "url": "/docs/sonstiges/notebook",
+    "pageTitle": "Deine Daten im Grünerator",
+    "heading": "Ablauf & Kontakt",
+    "anchor": "#ablauf--kontakt",
+    "category": "Sonstiges",
+    "text": "Größe bestimmen und Preis zuordnen (LV). Kontakt aufnehmen per E‑Mail an info@moritz-waechter.de und Notebook anfragen. Eigene Daten einpflegen und interne Bekanntmachung – ab dann profitieren alle Ehrenamtlichen unmittelbar."
+  },
+  {
+    "url": "/docs/sonstiges/notebook",
+    "pageTitle": "Deine Daten im Grünerator",
+    "heading": "Preise für Landesverbände (pro Notebook / Jahr)",
+    "anchor": "#preise-für-landesverbände-pro-notebook--jahr",
+    "category": "Sonstiges",
+    "text": "Groß (≥ 20.000): 7.000 € Baden‑Württemberg, Bayern, Nordrhein‑Westfalen Mittel (10.000–19.999): 3.500 € Berlin, Hessen, Niedersachsen Klein (5.000–9.999): 1.500 € Hamburg, Rheinland‑Pfalz, Schleswig‑Holstein Sehr klein (< 5.000): 750 € Bremen, Saarland Ostdeutsche Landesverbände: kostenfrei Brandenburg, Mecklenburg‑Vorpommern, Sachsen, Sachsen‑Anhalt, Thüringen"
+  },
+  {
+    "url": "/docs/sonstiges/notebook",
+    "pageTitle": "Deine Daten im Grünerator",
+    "heading": "Warum ein Notebook erwerben?",
+    "anchor": "#warum-ein-notebook-erwerben",
+    "category": "Sonstiges",
+    "text": "Eigene Daten im Grünerator: Eure Inhalte, Positionen und Beschlüsse fließen direkt in die KI‑gestützten Antworten ein. Sicherer, dauerhafter, kostenfreier Zugang für Basismitglieder. Priorisierte Weiterentwicklung zugunsten der kommunalen Arbeit und Ehrenamtlichen."
+  },
+  {
     "url": "/docs/sonstiges/wie-diese-doku-entsteht",
     "pageTitle": "Wie diese Doku entsteht",
     "heading": "Wie diese Doku entsteht",
@@ -5279,7 +4697,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was direkt aus dem Code kommt",
     "anchor": "#was-direkt-aus-dem-code-kommt",
     "category": "Sonstiges",
-    "text": "Für die Teile, die reine Aufzählung sind, gibt es keine abgetippte Kopie in der Doku. Ein Skript liest die Konfigurationsdateien des Grünerators und schreibt daraus eine Datenliste, die die Doku-Seite beim Bauen einbindet: Was | Woraus | Wo du es siehst | ------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | Chat-Fähigkeiten | Die Liste der Absichten, die der Chat erkennen kann, plus die @-Erwähnungen | Was kann ich fragen? | Einstellungen | Der Aufbau des Einstellungen-Dialogs und alle Schalter darin | Einstellungen | Office-Funktionen | Die Verträge zwischen App und KI — und was der Editor davon wirklich ausführt | Office-Überblick | Dateilimits, Sammlungen, Konnektoren | Die Upload-Prüfung und die Konnektor-Registry | Dateien hinzufügen, Konnektoren | Namen von Werkzeugen und Menüpunkten im Fließtext | Dieselben Konfigurationen | überall dort, wo ein Name genannt wird | Zwei Eigenschaften dieses Verfahrens sind entscheidend: Es wird nichts geraten."
+    "text": "Für die Teile, die reine Aufzählung sind, gibt es keine abgetippte Kopie in der Doku. Ein Skript liest die Konfigurationsdateien des Grünerators und schreibt daraus eine Datenliste, die die Doku-Seite beim Bauen einbindet: Was | Woraus | Wo du es siehst | ------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | Chat-Fähigkeiten | Die Liste der Absichten, die der Chat erkennen kann, plus die @-Erwähnungen | Was kann ich fragen?"
   },
   {
     "url": "/docs/sonstiges/wie-diese-doku-entsteht",
@@ -5287,7 +4705,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was direkt aus dem Code kommt",
     "anchor": "#was-direkt-aus-dem-code-kommt",
     "category": "Sonstiges",
-    "text": "Das Skript liest den Code als Struktur, so wie ein Editor das tut, und übernimmt nur Zeichenketten daraus. Die App selbst wird dabei nie ausgeführt. Veraltung bricht den Bau. Wird im Grünerator ein Werkzeug umbenannt und die Liste nicht neu erzeugt, schlägt die Prüfung im Pull Request fehl. Eine falsche Bezeichnung kann hier nicht unbemerkt online gehen. Was das Verfahren nicht leistet: Es beschreibt, was die App anbietet — nicht, ob es gut funktioniert oder wann man es benutzen sollte. Deshalb steht neben jeder ausgelesenen Liste geschriebener Text: Beispielfragen, Hinweise, Einordnung. Das ist die Hälfte aus der zweiten Zeile der Tabelle — meist von der KI formuliert, immer von einem Menschen freigegeben."
+    "text": "| Einstellungen | Der Aufbau des Einstellungen-Dialogs und alle Schalter darin | Einstellungen | Office-Funktionen | Die Verträge zwischen App und KI — und was der Editor davon wirklich ausführt | Tabellen bearbeiten, Präsentationen erstellen | Dateilimits, Sammlungen, Konnektoren | Die Upload-Prüfung und die Konnektor-Registry | Dateien hinzufügen, Konnektoren | Namen von Werkzeugen und Menüpunkten im Fließtext | Dieselben Konfigurationen | überall dort, wo ein Name genannt wird | Zwei Eigenschaften dieses Verfahrens sind entscheidend: Es wird nichts geraten. Das Skript liest den Code als Struktur, so wie ein Editor das tut, und übernimmt nur Zeichenketten daraus. Die App selbst wird dabei nie ausgeführt. Veraltung bricht den Bau. Wird im Grünerator ein Werkzeug umbenannt und die Liste nicht neu erzeugt, schlägt die Prüfung im Pull Request fehl. Eine falsche Bezeichnung kann hier nicht unbemerkt online gehen. Was das Verfahren nicht leistet: Es beschreibt, was die App anbietet — nicht, ob es gut funktioniert oder wann man es benutzen sollte. Deshalb steht neben jeder ausgelesenen Liste geschriebener Text: Beispielfragen, Hinweise, Einordnung."
+  },
+  {
+    "url": "/docs/sonstiges/wie-diese-doku-entsteht",
+    "pageTitle": "Wie diese Doku entsteht",
+    "heading": "Was direkt aus dem Code kommt",
+    "anchor": "#was-direkt-aus-dem-code-kommt",
+    "category": "Sonstiges",
+    "text": "Das ist die Hälfte aus der zweiten Zeile der Tabelle — meist von der KI formuliert, immer von einem Menschen freigegeben."
   },
   {
     "url": "/docs/webinare",

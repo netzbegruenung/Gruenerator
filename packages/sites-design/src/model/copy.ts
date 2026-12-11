@@ -53,7 +53,8 @@ export function siteCopy(locale: SupportedLocale) {
     emptyHeroImage: 'Noch kein Bild',
     // Placeholders of empty fields while the editor edits the page in place.
     editTagline: 'Ein Satz über dich',
-    editLead: 'Einleitung',
+    editTextTitle: 'Überschrift (optional)',
+    editLead: 'Einleitung (optional)',
     editQuoteAuthor: 'Name',
     editQuoteRole: 'Funktion',
     editCalloutText: 'Ein Satz dazu',

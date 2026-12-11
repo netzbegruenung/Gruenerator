@@ -220,7 +220,7 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Teilberichte holen
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           pattern: a11y-blob-*
           path: apps/web/all-blob-reports

@@ -35,7 +35,9 @@ export function ActionsSection({
     <Section ctx={ctx} place={place} className="site:py-section">
       <div className={CONTAINER}>
         <div className="site:mb-8 site:sm:mb-14">
-          <SectionHeading id={`${anchor}-titel`}>{copy.actionsHeading}</SectionHeading>
+          <SectionHeading id={`${anchor}-titel`} bar={block.headingBar}>
+            {copy.actionsHeading}
+          </SectionHeading>
         </div>
         {actions.length === 0 ? (
           <Placeholder field={listField} text={copy.emptyActions} mode={ctx.mode} />
