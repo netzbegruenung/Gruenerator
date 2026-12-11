@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { brandFontFaceCss } from '../assets/styles/common/brandFonts';
 
-import { parseFontFaces } from './fontFaces';
+import { loadFontFaces, parseFontFaces } from './fontFaces';
 
 describe('parseFontFaces', () => {
   it('reads family, first source, weight and style of each face', () => {
@@ -38,5 +38,46 @@ describe('parseFontFaces', () => {
     const faces = parseFontFaces(brandFontFaceCss((file) => `/api/fonts/${file}`));
     expect(faces.map((f) => f.family)).toContain('GrueneType');
     expect(faces.find((f) => f.family === 'GrueneType')?.url).toBe('/api/fonts/GrueneType.woff2');
+  });
+});
+
+describe('loadFontFaces', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  // claude.ai ignores the shell's <base href> (CSP base-uri 'self'): document.baseURI stays on the
+  // sandbox host, which answers every font with 404 (measured 11.12.2026).
+  it('fetches each face from the app origin, not from the document base', async () => {
+    const fetched: string[] = [];
+    const added: string[] = [];
+    vi.stubGlobal('document', {
+      baseURI: 'https://sandbox.claudemcpcontent.com/mcp_apps',
+      fonts: { add: (face: { family: string }) => added.push(face.family) },
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: URL) => {
+        fetched.push(url.href);
+        return Promise.resolve(new Response(new ArrayBuffer(4)));
+      })
+    );
+    vi.stubGlobal(
+      'FontFace',
+      class {
+        constructor(readonly family: string) {}
+        load() {
+          return Promise.resolve(this);
+        }
+      }
+    );
+
+    await loadFontFaces(
+      "@font-face{font-family:'GrueneType';src:url('/api/fonts/GrueneType.woff2')}",
+      'https://gruenerator.eu'
+    );
+
+    expect(fetched).toEqual(['https://gruenerator.eu/api/fonts/GrueneType.woff2']);
+    expect(added).toEqual(['GrueneType']);
   });
 });
