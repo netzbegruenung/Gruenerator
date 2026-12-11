@@ -18,6 +18,7 @@ import {
   duplicateSiteBlock,
   encodeSiteSeed,
   getBlockFragment,
+  getHeroClaimFragment,
   getItemFragment,
   isSiteDocSeeded,
   moveSiteBlock,
@@ -533,5 +534,48 @@ describe('faq answers', () => {
     expect(getItemFragment(ydoc, 'q2').length).toBe(0);
     const kept = block(decodeSiteDraft(ydoc), copyId!);
     expect(kept?.type === 'faq' && kept.items[0]?.content).toEqual(answer('Am 8. März.'));
+  });
+});
+
+describe('hero claim', () => {
+  const claim = {
+    type: 'doc' as const,
+    content: [
+      {
+        type: 'paragraph' as const,
+        content: [
+          { type: 'text' as const, text: 'Für ein Berlin, das ' },
+          { type: 'text' as const, text: 'zusammenhält', marks: [{ type: 'highlight' as const }] },
+        ],
+      },
+    ],
+  };
+  const withClaim = (): SiteBlock[] =>
+    blocks().map((b) => (b.type === 'hero' ? { ...b, layout: 'karte' as const, claim } : b));
+
+  it('round-trips the claim through its own fragment', () => {
+    const ydoc = seeded(withClaim());
+    const hero = decodeSiteDraft(ydoc).blocks.find((b) => b.type === 'hero');
+    expect(hero).toMatchObject({ layout: 'karte', claim });
+    expect(getHeroClaimFragment(ydoc, hero!.id).length).toBe(1);
+  });
+
+  it('leaves the claim out while its fragment holds no text', () => {
+    const hero = decodeSiteDraft(seeded(blocks())).blocks.find((b) => b.type === 'hero');
+    expect(hero).not.toHaveProperty('claim');
+  });
+
+  it('does not let the highlight mark into body text', () => {
+    const marked = {
+      type: 'doc' as const,
+      content: [
+        {
+          type: 'paragraph' as const,
+          content: [{ type: 'text' as const, text: 'x', marks: [{ type: 'highlight' }] }],
+        },
+      ],
+    } as unknown as RichTextDoc;
+    const list = blocks().map((b) => (b.type === 'about' ? { ...b, content: marked } : b));
+    expect(() => seeded(list)).toThrow();
   });
 });
