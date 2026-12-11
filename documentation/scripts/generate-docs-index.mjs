@@ -58,7 +58,6 @@ const EXCLUDED_FILES = new Set([
 const CATEGORY_LABELS = {
   basics: 'Basics',
   guides: 'Guides',
-  features: 'Features',
   sonstiges: 'Sonstiges',
 };
 
@@ -496,7 +495,7 @@ function emit(index) {
  */
 
 export interface DocPage {
-  /** Site-relative URL path, e.g. \`/docs/features/chat/ki-chat\`. */
+  /** Site-relative URL path, e.g. \`/docs/guides/chat/im-chat-recherchieren\`. */
   url: string;
   title: string;
   category: string;
