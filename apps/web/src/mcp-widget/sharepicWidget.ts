@@ -3,9 +3,10 @@
  *
  * Loaded by the `ui://gruenerator/sharepic.html` shell that
  * `apps/api/routes/mcp-server/sharepicApp.ts` serves, inside the sandbox iframe
- * of an MCP host (claude.ai, ChatGPT). The shell sets `<base href>` to the web
- * origin, so every root-relative URL in this bundle (chunks, fonts, emoji,
- * illustrations) resolves there; that origin answers the sandbox with CORS.
+ * of an MCP host (claude.ai, ChatGPT). Root-relative URLs in this bundle
+ * (fonts, emoji, illustrations) must load from the web origin, which answers
+ * the sandbox with CORS; claude.ai drops the shell's `<base href>`, so
+ * `installAppBase` (`appBase.ts`) points them there before anything loads.
  *
  * Vite builds apps with `preserveEntrySignatures: false`, so an entry's exports
  * may be dropped — the widget hands itself over on `globalThis` instead.
@@ -26,6 +27,7 @@ import { chatMintBody } from '../features/image-studio/freitext/chatMintBody';
 import { composeCreatorSharepic } from '../features/image-studio/freitext/composeForRender';
 import { contactSheet, renderPreviews } from '../features/image-studio/freitext/creatorRender';
 
+import { APP_ORIGIN, installAppBase } from './appBase';
 import { loadFontFaces } from './fontFaces';
 import { runWidgetDraft, widgetDraftSchema, type WidgetResult } from './widgetFlow';
 
@@ -42,8 +44,7 @@ const IMAGE_MAX_WIDTH = 1080;
 function loadFonts(): Promise<void> {
   const apiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api';
   const brand = brandFontFaceCss((file) => brandFontUrl(apiBase, file));
-  // The entry is imported from the web origin, so its own URL names it.
-  return loadFontFaces(`${brand}\n${typographyCss}`, new URL(import.meta.url).origin);
+  return loadFontFaces(`${brand}\n${typographyCss}`, APP_ORIGIN);
 }
 
 async function toJpeg(dataUrl: string, maxWidth = IMAGE_MAX_WIDTH): Promise<string> {
@@ -85,6 +86,7 @@ const STYLE = `
 `;
 
 async function mount(root: HTMLElement): Promise<void> {
+  installAppBase();
   // Started now, awaited before the first render: a capture before the faces
   // are in bakes the fallback into the image.
   const fontsReady = loadFonts();
