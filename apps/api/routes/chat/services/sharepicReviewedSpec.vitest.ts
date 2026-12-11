@@ -291,6 +291,30 @@ describe('applyCreatorQuickEdit', () => {
     ).toBe(true);
   });
 
+  // #6220: the panel's size switch sets the format on the same variant, no redraft.
+  it('sets another size on the saved spec and keeps texts and design', async () => {
+    const variant = structuredClone(VARIANT);
+    const before = structuredClone(variant.initialProps.creatorSpec);
+    rows(variant, 3);
+    const out = await applyCreatorQuickEdit('t1', 'v1', { size: '9:16' });
+    expect(out).toMatchObject({ ok: true });
+    const props = written().toolCalls[0]!.result.variants[0]!.initialProps as {
+      creatorSpec: SharepicSpec;
+    };
+    expect(props.creatorSpec).toEqual({ ...before, format: 'story-portrait' });
+  });
+
+  it('says so when the sharepic already has the size, and writes nothing', async () => {
+    rows(structuredClone(VARIANT), 3);
+    const out = await applyCreatorQuickEdit('t1', 'v1', { size: '4:5' });
+    expect(out).toEqual({
+      ok: false,
+      reason: 'unprocessable',
+      message: 'Das Sharepic hat schon die Größe 4:5.',
+    });
+    expect(query.mock.calls.some(([sql]) => String(sql).startsWith('UPDATE'))).toBe(false);
+  });
+
   it('says not_found before the turn is persisted', async () => {
     query.mockResolvedValue([]);
     expect(await applyCreatorQuickEdit('t1', 'v1', { texts: [{ item: 0, text: 'x' }] })).toEqual({

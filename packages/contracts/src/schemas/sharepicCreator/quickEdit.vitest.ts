@@ -103,5 +103,10 @@ describe('sharepicQuickEditBodySchema', () => {
     expect(
       sharepicQuickEditBodySchema.safeParse({ background: { query: 'Windrad' } }).success
     ).toBe(true);
+    expect(sharepicQuickEditBodySchema.safeParse({ size: '1:1' }).success).toBe(true);
+  });
+
+  it('knows only the four sharepic sizes', () => {
+    expect(sharepicQuickEditBodySchema.safeParse({ size: '16:9' }).success).toBe(false);
   });
 });

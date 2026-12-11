@@ -3,7 +3,10 @@
 import {
   parseSharepicChatProps,
   sharepicQuickEditFields,
+  sharepicSizeLabel,
+  sharepicSizeSchema,
   type SharepicQuickEditBody,
+  type SharepicSize,
 } from '@gruenerator/contracts';
 import { Button, useAnnouncement } from '@gruenerator/ui';
 import { useState } from 'react';
@@ -15,6 +18,14 @@ import { useSharepicLiveStore } from '../../stores/sharepicLiveStore';
 import { useSharepicReviewStore } from '../../stores/sharepicReviewStore';
 
 import type { QuickEditMode } from './QuickEditPanel';
+
+/** What each size is for, in the words of the chat's own size answer. */
+const SIZE_HINTS: Record<SharepicSize, string> = {
+  '4:5': 'Beitrag',
+  '3:4': 'hoher Beitrag',
+  '1:1': 'quadratisch',
+  '9:16': 'Story',
+};
 
 const FIELD_CLASS =
   'w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground';
@@ -46,6 +57,8 @@ export function CreatorQuickEditPanel({
   const fields = spec ? sharepicQuickEditFields(spec) : [];
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [query, setQuery] = useState('');
+  const currentSize = sharepicSizeLabel(spec?.format);
+  const [size, setSize] = useState<SharepicSize>(currentSize);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useAnnouncement(error ?? '', 'assertive');
@@ -58,9 +71,13 @@ export function CreatorQuickEditPanel({
             .map((f) => ({ item: f.item, text: drafts[f.item] ?? '' }));
           return texts.length > 0 ? { texts } : null;
         })()
-      : query.trim().length >= 2
-        ? { background: { query: query.trim() } }
-        : null;
+      : mode === 'size'
+        ? size !== currentSize
+          ? { size }
+          : null
+        : query.trim().length >= 2
+          ? { background: { query: query.trim() } }
+          : null;
 
   const emptyField = mode === 'text' && Object.values(drafts).some((t) => t.trim().length === 0);
 
@@ -125,6 +142,27 @@ export function CreatorQuickEditPanel({
             />
           </label>
         ))
+      ) : mode === 'size' ? (
+        <fieldset className="flex flex-col gap-1 text-xs text-foreground-muted">
+          <legend className="mb-1">Größe</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {sharepicSizeSchema.options.map((option) => (
+              <label
+                key={option}
+                className="flex cursor-pointer items-center gap-2 rounded-md border border-border px-2 py-1.5 text-sm text-foreground has-[:checked]:border-primary"
+              >
+                <input
+                  type="radio"
+                  name="sharepic-size"
+                  value={option}
+                  checked={size === option}
+                  onChange={() => setSize(option)}
+                />
+                {option} · {SIZE_HINTS[option]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
       ) : (
         <label className="flex flex-col gap-1 text-xs text-foreground-muted">
           Neues Hintergrundbild
