@@ -62,15 +62,11 @@ const SCANNER: ToolDef = {
   route: '/(focused)/scanner',
 };
 
-const VORLAGEN: ToolDef = {
-  id: 'vorlagen',
-  title: 'Vorlagen',
-  description: 'Design-Vorlagen',
-  icon: toolIconKey('vorlagen'),
-  route: '/(focused)/vorlagen',
-};
-
-/** Web's `/studio`: new designs by format, „Deine Inhalte" and the Vorlagen. */
+/**
+ * Web's `/studio`: new designs by format, „Deine Inhalte" and the Vorlagen. It
+ * replaced the Vorlagen tile (id `vorlagen`, still read by the favourites
+ * migration); the catalogue opens from the Studio's „Alle".
+ */
 const STUDIO: ToolDef = {
   id: 'studio',
   title: 'Studio',
@@ -146,7 +142,7 @@ export const STUDIO_TOOL_GLYPHS: Record<string, IoniconsIconName> = {
 
 /**
  * The tools on top of Arbeiten, two rows of four: Grüneratoren, Wissen,
- * Projekte (web's order) and the Marktplatz, then Studio, Vorlagen, Übersetzer
+ * Projekte (web's order) and the Marktplatz, then Studio, Übersetzer, Scanner
  * and „Weitere" — favourites first, the dock sorts. „Weitere" holds the rest,
  * the Doku and the newsletter as links, like web's Weitere menu. Scanner has no
  * web tile; it is the one mobile-only tool.
@@ -166,7 +162,6 @@ export const WORKPLACE_TILES: WorkplaceTool[] = [
   PROJEKTE,
   MARKTPLATZ,
   STUDIO,
-  VORLAGEN,
   {
     id: 'uebersetzer',
     title: 'Übersetzer',
