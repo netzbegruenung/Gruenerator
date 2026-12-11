@@ -8,4 +8,10 @@ describe('WORKPLACE_TILES', () => {
     expect(ids).toContain('studio');
     expect(ids).not.toContain('vorlagen');
   });
+
+  it('has no Grüneratoren tile — Projekte is the place to work in', () => {
+    const ids = WORKPLACE_TILES.map((t) => t.id);
+    expect(ids).toContain('projekte');
+    expect(ids).not.toContain('agents');
+  });
 });
