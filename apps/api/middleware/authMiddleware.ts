@@ -5,7 +5,11 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { userProfileSchema, type UserProfile } from '@gruenerator/contracts';
+import {
+  CANVAS_RENDER_ASSET_HEADER,
+  userProfileSchema,
+  type UserProfile,
+} from '@gruenerator/contracts';
 import { fromNodeHeaders } from 'better-auth/node';
 import { eq } from 'drizzle-orm';
 import { type Request, type Response, type NextFunction } from 'express';
@@ -16,6 +20,10 @@ import { env } from '../config/env.js';
 import { ba_sessions } from '../database/schema/auth.js';
 import { profiles } from '../database/schema/core.js';
 import { getDrizzleInstance } from '../database/services/DrizzleService.js';
+import {
+  isRenderAssetRequest,
+  verifyRenderAssetToken,
+} from '../services/canvasRender/assetToken.js';
 import { getUserLocale, LOCALE_UNSET } from '../services/localization/localeCache.js';
 import { isAdminByEmail } from '../utils/adminEmails.js';
 import { BRAND } from '../utils/domainUtils.js';
@@ -40,6 +48,7 @@ const DEV_BYPASS_USER: Express.User = {
   reduce_motion: false,
   reduce_transparency: false,
   show_skip_link: true,
+  show_page_elements: false,
   // Wie im clientseitigen Bypass ein fester Zeitstempel: der Dev-Bypass-Nutzer
   // hat keine Profilzeile, ein Widerruf oder eine Einwilligung ginge also ins
   // Leere — mit `null` säße jeder lokale Lauf hinter dem Dialog fest.
@@ -299,6 +308,52 @@ async function loadDevExtraUser(id: string): Promise<Express.User | null> {
 }
 
 /**
+ * The person a sharepic render job runs for, from a render asset token
+ * (`services/canvasRender/assetToken.ts`). Only for GET on the asset paths the
+ * render page loads images from; never an admin, whatever the profile says —
+ * reading the person's images needs no more. Null when the header is absent,
+ * the request is no asset read, or the token does not verify.
+ */
+async function resolveRenderAssetUser(req: Request): Promise<ResolveResult | null> {
+  const header = req.headers[CANVAS_RENDER_ASSET_HEADER];
+  if (typeof header !== 'string' || header.length === 0) return null;
+  const path = req.originalUrl.split('?')[0] ?? req.originalUrl;
+  if (!isRenderAssetRequest(req.method, path)) return null;
+  const userId = verifyRenderAssetToken(header);
+  if (!userId) {
+    log.warn('[RenderAsset] rejected token path=%s', path);
+    return null;
+  }
+  try {
+    const rows = await getDrizzleInstance()
+      .select({
+        id: profiles.id,
+        email: profiles.email,
+        display_name: profiles.display_name,
+        created_at: profiles.created_at,
+        updated_at: profiles.updated_at,
+      })
+      .from(profiles)
+      .where(eq(profiles.id, userId))
+      .limit(1);
+    const row = rows[0];
+    if (!row) return null;
+    const user = userProfileSchema.parse({
+      id: row.id,
+      email: row.email ?? undefined,
+      display_name: row.display_name ?? undefined,
+      created_at: row.created_at ?? new Date(0),
+      updated_at: row.updated_at ?? new Date(0),
+    });
+    user.is_admin = false;
+    return { kind: 'user', user };
+  } catch (err) {
+    captureAuthIssue({ stage: 'session-resolve', cause: err, req });
+    return { kind: 'unavailable' };
+  }
+}
+
+/**
  * Returned by `tryResolveUser` (via {@link ResolveResult} kind `'unavailable'`)
  * when the auth backend (Postgres/Redis) failed while resolving the session —
  * as opposed to a genuine "no valid session". The distinction matters: an infra
@@ -322,6 +377,9 @@ async function tryResolveUser(req: Request): Promise<ResolveResult> {
       return { kind: 'user', user: DEV_BYPASS_USER };
     }
   }
+
+  const renderAsset = await resolveRenderAssetUser(req);
+  if (renderAsset) return renderAsset;
 
   const cookies = classifySessionCookies(req.headers.cookie);
   // A bearer token (mobile/desktop) counts as a presented credential too.
@@ -507,7 +565,12 @@ async function optionalAuth(req: Request, _res: Response, next: NextFunction): P
     return next();
   }
 
-  if (!req.headers.cookie && !req.headers.authorization && !req.headers['x-dev-auth-bypass']) {
+  if (
+    !req.headers.cookie &&
+    !req.headers.authorization &&
+    !req.headers['x-dev-auth-bypass'] &&
+    !req.headers[CANVAS_RENDER_ASSET_HEADER]
+  ) {
     return next();
   }
 

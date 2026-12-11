@@ -3,6 +3,7 @@ packages:
   - 'packages/*'
   - 'services/hocuspocus'
   - 'services/reel-render'
+  - 'services/canvas-render'
   - 'documentation'
 
 # Supply-chain settings (docs/CLAUDE-deps.md › B6). Both need pnpm >= 10.21;
@@ -34,10 +35,10 @@ minimumReleaseAgeExclude:
   # Movm/ggraphic#282) published 2026-12-09 18:19 UTC. Inert from 2026-12-12 18:20 UTC,
   # remove then.
   - '@ggraphic/core@0.1.0-alpha.9'
-  # Editor alpha.34 (page surface described by its alt text, chart series with dashes,
-  # patterns and slice labels, layers in the zoom bar; Movm/ggraphic#285, #286)
-  # published 2026-12-10 01:58 UTC. Inert from 2026-12-13 02:00 UTC, remove then.
-  - '@ggraphic/editor@0.1.0-alpha.34'
+  # Editor alpha.35 (preview stage sized by the page, never by a tiny window: MCP widget
+  # drew sharepics upside down; Movm/ggraphic#288) published 2026-12-10 12:55 UTC.
+  # Inert from 2026-12-13 13:00 UTC, remove then.
+  - '@ggraphic/editor@0.1.0-alpha.35'
   # GHSA-ghv9-86vm-4v8m (cross-spawn, critical, Windows only) fails the `pnpm audit`
   # gate in Guards on every PR; the floor below needs the fix release. cross-spawn
   # 7.1.2 published 2026-11-29 03:57 UTC by the same maintainer as 7.0.6.
@@ -400,6 +401,29 @@ auditConfig:
     # user input, and nothing passes an AbortSignal to glob. Re-check 2026-12-01.
     - GHSA-g3hv-75wg-m249
     - GHSA-3g3m-2fjr-6pw4
+    # glob <=14.0.5 absolute `ignore` pattern dropped when root/cwd contains
+    # braces (GHSA-c6wh-w8c3-cv3g) and `ignore` patterns without the
+    # braceExpandMax limit (GHSA-qxr8-q827-836c), plus minimatch 7.4–11.0.7
+    # escape() mismatch (GHSA-c859-jr93-m5j4). glob 14 and minimatch 11 are
+    # floored above; the glob 7/10/13 and minimatch 9/10 copies (archiver,
+    # exceljs, crawlee, expo, build tooling) have no patched release in their
+    # lines and their dependents declare those majors. Patterns and paths come
+    # from library/config code, and nothing of ours calls glob or minimatch.
+    # Re-check 2027-01-08.
+    - GHSA-c6wh-w8c3-cv3g
+    - GHSA-qxr8-q827-836c
+    - GHSA-c859-jr93-m5j4
+    # css-what <8.1.0 deep-nesting stack overflow in parse()/stringify() and
+    # delimiter re-emission (GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff,
+    # GHSA-4x64-245j-54h4). Only 6.2.2 via css-select 4/5 and cheerio-select
+    # (apps/api cheerio, svgo, react-native-svg, Docusaurus), all declaring
+    # ^6.1.0; 8.1.0 is ESM-only, a floor would cross two majors. Every selector
+    # we hand to cheerio is a code constant (scrapers, webForms, antragsgruen),
+    # never user input, and nothing re-emits parsed selectors into CSS.
+    # Re-check 2027-01-08 for a css-select release on css-what 8.
+    - GHSA-2xp8-p559-r942
+    - GHSA-9j36-46c5-8qff
+    - GHSA-4x64-245j-54h4
     # deepmerge <=4.3.1 prototype poisoning of returned objects (low, no
     # patched release). Via @expo/config, @svgr/plugin-svgo and jest-config;
     # they merge their own config objects, no code of ours imports deepmerge. Re-check 2026-12-01.
@@ -449,7 +473,7 @@ overrides:
   minimatch@<4: '>=3.1.3 <4'
   minimatch@>=5 <6: '>=5.1.7 <6'
   minimatch@>=9 <10: '>=9.0.6 <10'
-  minimatch@>=11 <12: '>=11.0.8 <12'
+  minimatch@>=11 <12: '>=11.0.10 <12'
   glob@>=13 <14: '>=13.0.7 <14'
   glob@>=14 <15: '>=14.0.6 <15'
   terser@>=5 <6: '>=5.51.3 <6'

@@ -33,6 +33,7 @@ import {
   MCP_OAUTH_SCOPES_SUPPORTED,
   MCP_RESOURCE_URL,
 } from './mcpServer.js';
+import { syncSherpaIdFromAccount } from './sherpaIdSync.js';
 
 import type { BetterAuthPlugin } from 'better-auth';
 import type { GenericOAuthConfig } from 'better-auth/plugins/generic-oauth';
@@ -618,6 +619,12 @@ export const auth = betterAuth({
             `[Auth] account-linked id=${account.id} provider=${account.providerId} user=${account.userId}`
           );
           await syncLocaleFromProvider(db, account.userId, account.providerId);
+          await syncSherpaIdFromAccount(
+            db,
+            account.userId,
+            account.providerId,
+            account.idToken ?? null
+          );
         },
       },
       update: {
@@ -626,6 +633,12 @@ export const auth = betterAuth({
             `[Auth] account-updated id=${account.id} provider=${account.providerId} user=${account.userId}`
           );
           await syncLocaleFromProvider(db, account.userId, account.providerId);
+          await syncSherpaIdFromAccount(
+            db,
+            account.userId,
+            account.providerId,
+            account.idToken ?? null
+          );
         },
       },
     },

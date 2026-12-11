@@ -36,6 +36,7 @@ import {
   getBoardDoneStatusId,
   type BoardAssignee,
   type BoardAssigneeChange,
+  type NewBoardCard,
 } from '@gruenerator/shared/utils';
 import { tool, type Tool } from 'ai';
 import { z } from 'zod';
@@ -47,7 +48,7 @@ import {
   type ForbiddableArtifact,
 } from '../../../agents/langgraph/ChatGraph/nodes/fastPathGuards.js';
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
-import { BoardCardError, updateCard } from '../../../services/boards/boardCardWriteService.js';
+import { BoardCardError, updateBoardCard } from '../../../services/boards/boardLiveWrites.js';
 import {
   FIELD_IDS,
   resolveStatusId,
@@ -62,6 +63,7 @@ import {
   matchAssignee,
 } from '../../../services/boards/cardAssignees.js';
 import { recordAssignment } from '../../../services/boards/cardAssignmentNotifications.js';
+import { CANVAS_SUBTYPE } from '../../../services/canvas/canvasRepository.js';
 import {
   trashCollaborativeDocument,
   type QueryRunner,
@@ -73,7 +75,9 @@ import { STUDIO_ASSET_SHARE_DELETE_MESSAGE } from '../../../services/studioAsset
 import { getSubtitlerProjectService } from '../../../services/subtitler/ProjectService.js';
 import { getReelTranscript, reelUrl, searchReels } from '../../../services/subtitler/reelSearch.js';
 import { toUserFacingMessage } from '../../../utils/errors/index.js';
+import { isUuid } from '../../../utils/params.js';
 import { formatShortGermanDate } from '../../../utils/stringUtils.js';
+import { OFFICE_SUBTYPES } from '../../docs/constants.js';
 import {
   listUserDocuments,
   officeKindLabel,
@@ -92,6 +96,7 @@ import {
   ArtifactNotReadableError,
   type ArtifactReadKind,
 } from '../services/artifactReader.js';
+import { awaitingConfirmation } from '../services/awaitingConfirmation.js';
 import { emitToolConfirmAction, newActionId } from '../services/confirmActionService.js';
 import { extractTextContent } from '../services/messageHelpers.js';
 import {
@@ -377,7 +382,14 @@ DATUM: "geaendert" ist das Datum der letzten Änderung. Tragen mehrere Treffer d
         // nicht in ein Projekt teilen; sie kommen nur mit `scope: 'all'`.
         const groupId = scope === 'all' ? null : (state.project?.id ?? null);
         const [hits, reelHits] = await Promise.all([
-          searchOfficeContent(userId, q, { limit, groupId }),
+          // Canvas dazu: Präsentationen aus dem Chat sind Canvas-Zeilen ohne
+          // `content`, sie treffen also nur über den Titel — ohne den Subtyp
+          // fand die Suche sie gar nicht, während "recent" sie zeigte.
+          searchOfficeContent(userId, q, {
+            limit,
+            groupId,
+            subtypes: [...OFFICE_SUBTYPES, CANVAS_SUBTYPE],
+          }),
           groupId ? Promise.resolve([]) : searchReels(userId, q, Math.min(limit, 5)),
         ]);
         const scopeNote = groupId
@@ -731,7 +743,7 @@ NUTZE FÜR: eigene Dokumente auflisten (list), Titel, Art und Link eines Dokumen
       ]);
       const note = `Bestätigung zum Teilen von „${shareTarget.title}" mit „${group.name}" angefordert.`;
       groundNote(sourceRegistry, 'Teilen', note);
-      return { ok: true, note };
+      return awaitingConfirmation(note);
     },
   });
 }
@@ -973,16 +985,21 @@ type AssigneeResolution =
  * vor; bleiben mehrere, entscheidet die Person — nie ein still gespeicherter Name,
  * den Tagesbriefing und Benachrichtigung nicht zuordnen können.
  */
+/** „mache ich selbst": das Modell kennt den eigenen Namen der Person nicht. */
+const SELF_ASSIGNEE = /^(ich|mich|mir|ich selbst|selbst|selber|me|myself)$/i;
+
 async function resolveCardAssignee(
   boardId: string,
   query: string,
-  projectId: string | null
+  projectId: string | null,
+  selfId: string | null
 ): Promise<AssigneeResolution> {
   const [members, projectMembers] = await Promise.all([
     listAssignableMembers(boardId),
     projectId ? listActiveProjectMemberIds(projectId) : Promise.resolve(null),
   ]);
-  const match = matchAssignee(query, members, projectMembers);
+  const wanted = selfId && SELF_ASSIGNEE.test(query.trim()) ? selfId : query;
+  const match = matchAssignee(wanted, members, projectMembers);
   if (match.kind === 'one') return { ok: true, assignee: match.assignee };
   if (match.kind === 'ambiguous') {
     return {
@@ -1010,12 +1027,110 @@ async function resolveCardAssignee(
   };
 }
 
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+const cardDraftSchema = z.object({
+  title: z.string().describe('Kartentitel'),
+  description: z.string().optional(),
+  status: z.string().optional().describe('Spalte per Name oder ID'),
+  assignee: z
+    .string()
+    .optional()
+    .describe(
+      'Name oder Profil-Id der zuständigen Person, „ich" für die Person selbst — nie zusätzlich in die Beschreibung'
+    ),
+  dueDate: z.string().optional().describe('Fälligkeit als YYYY-MM-DD'),
+});
+type CardDraft = z.infer<typeof cardDraftSchema>;
+
+/**
+ * Eine Karte für den Vorschlag: Spalte und Person aufgelöst, Termin geprüft.
+ * Eine Person, die das Board nicht sieht, kippt die Karte nicht: sie wird ohne
+ * Zuständige vorgeschlagen, und der Hinweis sagt dem Modell warum. Bis 12/2026
+ * brach `add_card` dort ab, und das Modell schrieb „Zuständig: Maria." in die
+ * Beschreibung, wo weder Tagesbriefing noch Benachrichtigung es finden.
+ * Mehrdeutige Namen bleiben eine Rückfrage — raten wäre schlimmer.
+ */
+async function prepareCardRow(
+  board: BoardState,
+  draft: CardDraft,
+  projectId: string | null,
+  selfId: string | null
+): Promise<{ row: NewBoardCard; hinweis: string | null } | { error: Record<string, unknown> }> {
+  const title = draft.title.trim();
+  if (!title) return { error: { error: 'Jede Karte braucht einen Titel.' } };
+  // Die Karten-Id steht schon im Vorschlag: die Bestätigung ordnet Verlauf und
+  // Benachrichtigung der richtigen Karte zu, und ein wiederholtes Bestätigen nach
+  // einem späten Fehler schreibt dieselbe Karte nicht ein zweites Mal.
+  const row: NewBoardCard = {
+    id: `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    title,
+  };
+  if (draft.status) {
+    const statusId = resolveStatusId(board.fields, draft.status);
+    if (!statusId) {
+      const columns = boardStatusOptions(board.fields).map((o) => o.name);
+      return {
+        error: {
+          error: `Spalte „${draft.status}" gibt es auf „${board.title}" nicht.`,
+          ...(columns.length ? { spalten: columns } : {}),
+        },
+      };
+    }
+    row.status = statusId;
+  }
+  if (draft.description?.trim()) row.description = draft.description.trim();
+  if (draft.dueDate?.trim()) {
+    const due = draft.dueDate.trim();
+    if (!ISO_DAY.test(due) || Number.isNaN(Date.parse(due))) {
+      return {
+        error: { error: `Termin „${due}" bei „${title}" ist kein Datum im Format YYYY-MM-DD.` },
+      };
+    }
+    row.dueDate = due;
+  }
+  let hinweis: string | null = null;
+  if (draft.assignee?.trim()) {
+    const resolved = await resolveCardAssignee(board.id, draft.assignee, projectId, selfId);
+    if (resolved.ok) {
+      row.assignee = resolved.assignee;
+    } else if (resolved.kind === 'ambiguous') {
+      return { error: { ...resolved.result, karte: title } };
+    } else {
+      const zuweisbar = (resolved.result.zuweisbar as string[] | undefined) ?? [];
+      hinweis = `„${title}": ${String(resolved.result.error)} Die Karte wird ohne Zuständige vorgeschlagen. Schreib den Namen NICHT in die Beschreibung; sag der Person, dass ${draft.assignee.trim()} das Board erst sehen muss (teilen), damit du sie zuweisen kannst.${zuweisbar.length ? ` Zuweisbar: ${zuweisbar.join(', ')}.` : ''}`;
+    }
+  }
+  return { row, hinweis };
+}
+
+/** Zuständige und Termine für die Bestätigungskarte — die Person sieht, was gesetzt wird. */
+function cardPreviewFacts(rows: NewBoardCard[]): Array<{ key: string; value: string }> {
+  const people = rows
+    .map((r) => (r.assignee && typeof r.assignee === 'object' ? r.assignee.name : null))
+    .filter((n): n is string => typeof n === 'string' && n !== '');
+  const dates = rows.map((r) => r.dueDate).filter((d): d is string => typeof d === 'string');
+  return [
+    ...(people.length ? [{ key: 'Zuständig', value: [...new Set(people)].join(', ') }] : []),
+    ...(dates.length
+      ? [{ key: 'Termin', value: [...new Set(dates)].map(formatDay).join(', ') }]
+      : []),
+  ];
+}
+
+function formatDay(iso: string): string {
+  const [y, m, d] = iso.split('-');
+  return `${d}.${m}.${y}`;
+}
+
 export function makeBoardsTasksTool(ctx: PersonalToolCtx): Tool {
   const { state, sse, threadId, sourceRegistry } = ctx;
   return tool({
     description: `Zugriff auf die EIGENEN Boards (Kanban) und deren Karten/Aufgaben.
 
-NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards), offene Aufgaben boardübergreifend (my_tasks: standardmäßig die der Person zugewiesenen und nicht erledigten; mine=false zeigt alle mit Datum oder Zuständigen, includeDone=true auch erledigte), eine Karte hinzufügen (add_card, wird bestätigt), Karte bearbeiten (edit_card: Titel/Beschreibung), in eine andere Spalte schieben/erledigen (move_card), Fälligkeit setzen (set_due), zuweisen (assign). boardId/cardId stammen aus einer vorherigen Liste. Im Projekt-Chat zeigen list_boards und my_tasks nur die Boards dieses Projekts; scope="all" sucht in allen.`,
+NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards), offene Aufgaben boardübergreifend (my_tasks: standardmäßig die der Person zugewiesenen und nicht erledigten; mine=false zeigt alle mit Datum oder Zuständigen, includeDone=true auch erledigte), Karten hinzufügen (add_card, wird bestätigt; mehrere auf einmal über cards in EINEM Aufruf), Karte bearbeiten (edit_card: Titel/Beschreibung), in eine andere Spalte schieben/erledigen (move_card), Fälligkeit setzen (set_due), zuweisen (assign). boardId/cardId stammen aus einer vorherigen Liste. Im Projekt-Chat zeigen list_boards und my_tasks nur die Boards dieses Projekts; scope="all" sucht in allen.
+
+FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (YYYY-MM-DD), die Spalte in status — nie als „Zuständig: …" oder „bis …" in die Beschreibung. Zuständig sein kann nur, wer das Board sieht.`,
     inputSchema: z.object({
       action: z.enum([
         'list_boards',
@@ -1038,7 +1153,9 @@ NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards
       assignee: z
         .string()
         .optional()
-        .describe('Name oder Profil-Id der zuständigen Person (assign/add_card)'),
+        .describe(
+          'Name oder Profil-Id der zuständigen Person, „ich" für die Person selbst (assign/add_card)'
+        ),
       assigneeMode: z
         .enum(['add', 'replace', 'remove'])
         .default('add')
@@ -1049,6 +1166,13 @@ NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards
         .string()
         .optional()
         .describe('Fälligkeitsdatum ISO (YYYY-MM-DD), leer zum Entfernen'),
+      cards: z
+        .array(cardDraftSchema)
+        .max(50)
+        .optional()
+        .describe(
+          'add_card: mehrere Karten auf einmal (z. B. alle Aufgaben aus einem Protokoll) — EIN Aufruf, EINE Bestätigung; statt title/description/status/assignee/dueDate'
+        ),
       scope: z
         .enum(['project', 'all'])
         .optional()
@@ -1069,6 +1193,10 @@ NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards
       const userId = requireUserId(state);
       if (!userId) return { error: NO_SESSION };
       const { action, boardId, cardId } = args;
+      if (boardId && !isUuid(boardId)) {
+        // Live 10.12.2026: das Modell gab den Board-Titel als Id und lief in einen DB-Fehler.
+        return { error: `„${boardId}" ist keine boardId. Hol die Id zuerst mit list_boards.` };
+      }
       // Im Projekt-Chat meint „meine Boards" die des Projekts; `scope: 'all'` öffnet alle.
       const scopeGroupId = args.scope === 'all' ? null : (state.project?.id ?? null);
       const scopeNote = scopeGroupId
@@ -1175,54 +1303,65 @@ NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards
       if (action === 'add_card') {
         const forbidden = refuseForbiddenAction(state, 'board');
         if (forbidden) return forbidden;
-        if (!boardId || !args.title?.trim())
-          return { error: 'add_card braucht boardId und title.' };
+        const drafts: CardDraft[] = args.cards?.length
+          ? args.cards
+          : args.title?.trim()
+            ? [
+                {
+                  title: args.title,
+                  description: args.description,
+                  status: args.status,
+                  assignee: args.assignee,
+                  dueDate: args.dueDate,
+                },
+              ]
+            : [];
+        if (!boardId || drafts.length === 0)
+          return { error: 'add_card braucht boardId und title (oder cards).' };
         if (!threadId) return { error: 'Hinzufügen ist in diesem Kontext nicht möglich.' };
         const board = await loadBoardState(boardId, userId);
         if (!board) return { error: 'Board nicht gefunden oder kein Zugriff.' };
-        const row: Record<string, unknown> = { title: args.title.trim() };
-        if (args.status) {
-          const statusId = resolveStatusId(board.fields, args.status);
-          if (!statusId) {
-            const columns = boardStatusOptions(board.fields).map((o) => o.name);
-            return {
-              error: `Spalte „${args.status}" gibt es auf „${board.title}" nicht.`,
-              ...(columns.length ? { spalten: columns } : {}),
-            };
-          }
-          row.status = statusId;
-        }
-        if (args.description) row.description = args.description;
-        if (args.dueDate) row.dueDate = args.dueDate;
-        if (args.assignee?.trim()) {
-          const resolved = await resolveCardAssignee(
-            boardId,
-            args.assignee,
-            state.project?.id ?? null
+
+        const rows: NewBoardCard[] = [];
+        const hinweise: string[] = [];
+        for (const draft of drafts) {
+          const prepared = await prepareCardRow(
+            board,
+            draft,
+            state.project?.id ?? null,
+            requireUserId(state)
           );
-          if (!resolved.ok) return resolved.result;
-          row.assignee = resolved.assignee;
-          // Die Karten-Id steht schon im Vorschlag, damit die Bestätigung Verlauf
-          // und Benachrichtigung der richtigen Karte zuordnen kann.
-          row.id = `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+          if ('error' in prepared) return prepared.error;
+          rows.push(prepared.row);
+          if (prepared.hinweis) hinweise.push(prepared.hinweis);
         }
+
+        const titles = rows.map((r) => r.title);
+        const single = rows.length === 1;
         const pending: PendingAction = {
           actionId: newActionId(),
           threadId,
           userId,
-          title: 'Karte hinzufügen',
-          preview: `„${args.title.trim()}" → ${board.title}`,
+          title: single ? 'Karte hinzufügen' : `${rows.length} Karten hinzufügen`,
+          preview: single
+            ? `„${titles[0]}" → ${board.title}`
+            : `${rows.length} Karten → ${board.title}`,
           createdAt: Date.now(),
           type: 'modify_board',
-          payload: { boardId, rows: [row], responseText: '' },
+          payload: { boardId, rows, responseText: '' },
         };
         await emitToolConfirmAction(sse, pending, [
           { key: 'Board', value: board.title },
-          { key: 'Aufgabe', value: args.title.trim() },
+          single
+            ? { key: 'Aufgabe', value: titles[0] }
+            : { key: `${rows.length} Aufgaben`, value: titles.join(' · ') },
+          ...cardPreviewFacts(rows),
         ]);
-        const note = `Bestätigung zum Hinzufügen von „${args.title.trim()}" zu „${board.title}" angefordert.`;
+        const note = single
+          ? `Bestätigung zum Hinzufügen von „${titles[0]}" zu „${board.title}" angefordert.`
+          : `Bestätigung zum Hinzufügen von ${rows.length} Karten zu „${board.title}" angefordert (eine Karte zum Bestätigen).`;
         groundNote(sourceRegistry, 'Karte hinzufügen', note);
-        return { ok: true, note };
+        return awaitingConfirmation(note, hinweise.length ? { hinweise } : {});
       }
 
       // Direct card edits (edit_card/move_card/set_due/assign) — need write access.
@@ -1247,7 +1386,12 @@ NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards
           }
           assigneeChange = { mode: 'replace', person: null };
         } else {
-          const resolved = await resolveCardAssignee(boardId, who, state.project?.id ?? null);
+          const resolved = await resolveCardAssignee(
+            boardId,
+            who,
+            state.project?.id ?? null,
+            requireUserId(state)
+          );
           if (resolved.ok) {
             assigneeChange = { mode, person: resolved.assignee };
           } else if (mode === 'remove' && resolved.kind === 'none') {
@@ -1272,7 +1416,7 @@ NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards
                 : assigneeChange
                   ? { assignees: assigneeChange }
                   : {};
-        const result = await updateCard(boardId, cardId, changes);
+        const result = await updateBoardCard(boardId, cardId, changes);
         if (result.applied.length === 0) return { ok: true, note: 'Keine Änderung nötig.' };
         if (result.applied.includes('Zuständig')) {
           await recordAssignment({

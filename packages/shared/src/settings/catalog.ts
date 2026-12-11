@@ -79,6 +79,12 @@ export interface SettingsCatalogEntry {
    * code answers instead of a judgement call.
    */
   platforms?: readonly SettingsPlatform[];
+  /**
+   * Nur Instanz-Admins sehen die Zeile (experimentelle Funktionen hinter einem
+   * Admin-Gatter). Die Suche blendet sie für alle anderen aus, die Doku führt
+   * sie nicht.
+   */
+  adminOnly?: boolean;
 }
 
 const BOTH: readonly SettingsPlatform[] = ['web', 'mobile'];
@@ -229,6 +235,15 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     platforms: BOTH,
   },
   {
+    // Web-only: the canvas editor's reading-order list; the app's editor has no sidebar list.
+    id: 'barrierefreiheit.seitenelemente',
+    tab: 'allgemein',
+    title: 'Seitenelemente im Editor',
+    description:
+      'Zeigt im Sharepic- und Folien-Editor die Liste „Seitenelemente“: alle Elemente der Seite in der Reihenfolge, in der ein Screenreader sie vorliest (auch mit Alt+Umschalt+E)',
+    platforms: ['web'],
+  },
+  {
     // Web-only: this resets the driver.js tours through Workplace, Dokumente,
     // Tabellen, Präsentationen und Sharepic-Studio — surfaces the app doesn't
     // have. The app's "Einführung erneut ansehen" opens its own onboarding and is
@@ -269,9 +284,109 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
   {
     id: 'friends.avatar',
     tab: 'friends',
-    title: 'Dein Friend',
-    description: 'Das Profilbild, das dich in Chats, Projekten und Kommentaren vertritt',
+    title: 'Dein Profilbild',
+    description: 'Wer dich in Chats, Projekten und Kommentaren vertritt',
     platforms: BOTH,
+  },
+  // Grünerator Friends (experimentell, nur Instanz-Admins): die Einstellungen
+  // des Social-Media-Friends, in Web und App. Nur die Vorgaben für alle im
+  // Projekt setzt man am Rechner.
+  {
+    id: 'friends.social.proaktiv',
+    tab: 'friends',
+    adminOnly: true,
+    platforms: BOTH,
+    title: 'Meldet sich von selbst',
+    description: 'Einmal am Tag nachsehen, ob es einen Anlass zum Posten gibt — sonst schweigt er',
+  },
+  {
+    id: 'friends.social.uhrzeit',
+    tab: 'friends',
+    adminOnly: true,
+    platforms: BOTH,
+    title: 'Uhrzeit',
+    description: 'Frühestens ab dieser Stunde',
+  },
+  {
+    id: 'friends.social.sharepic',
+    tab: 'friends',
+    adminOnly: true,
+    platforms: BOTH,
+    title: 'Sharepic-Entwurf mitschicken',
+    description: 'Der Nachricht liegt gleich ein Sharepic bei, das du im Chat weiterbearbeitest',
+  },
+  {
+    id: 'friends.social.mail',
+    tab: 'friends',
+    adminOnly: true,
+    platforms: BOTH,
+    title: 'Auch per Mail',
+    description: 'Die Nachricht kommt zusätzlich an deine E-Mail-Adresse',
+  },
+  {
+    id: 'friends.social.projekt',
+    tab: 'friends',
+    adminOnly: true,
+    platforms: BOTH,
+    title: 'Projekt',
+    description:
+      'Seine Anweisungen, Dateien und das Projekt-Gedächtnis gelten im Chat und in der Nachricht',
+  },
+  {
+    id: 'friends.social.projekt_vorgaben',
+    tab: 'friends',
+    adminOnly: true,
+    title: 'Für alle im Projekt',
+    description:
+      'Als Admin des Projekts legst du fest, was für alle gilt, die nichts Eigenes eintragen',
+  },
+  {
+    id: 'friends.social.postet_fuer',
+    tab: 'friends',
+    adminOnly: true,
+    platforms: BOTH,
+    title: 'Wofür postest du?',
+    description: 'Zum Beispiel „Ratsfraktion Hennef“ — landet in Nachricht und Sharepic',
+  },
+  {
+    id: 'friends.social.account',
+    tab: 'friends',
+    adminOnly: true,
+    platforms: BOTH,
+    title: 'Dein Account',
+    description: 'Dein eigener Account-Name, als Hintergrund',
+  },
+  {
+    id: 'friends.social.landesverband',
+    tab: 'friends',
+    adminOnly: true,
+    platforms: BOTH,
+    title: 'Landesverband',
+    description: 'Dessen Posts der Friend neben Bund und Fraktion liest',
+  },
+  {
+    id: 'friends.social.plattformen',
+    tab: 'friends',
+    adminOnly: true,
+    platforms: BOTH,
+    title: 'Plattformen',
+    description: 'Welche Posts der Friend liest',
+  },
+  {
+    id: 'friends.social.jahrestage',
+    tab: 'friends',
+    adminOnly: true,
+    platforms: BOTH,
+    title: 'Jahrestage',
+    description: 'Auch an Posts von heute vor einem Jahr erinnern',
+  },
+  {
+    id: 'friends.social.ton',
+    tab: 'friends',
+    adminOnly: true,
+    platforms: BOTH,
+    title: 'Ton',
+    description: 'Wie der Friend dir schreibt',
   },
   {
     id: 'erinnerungen.gedaechtnis',

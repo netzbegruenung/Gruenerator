@@ -3,13 +3,26 @@
  * while `FRIENDS_ADMIN_ONLY` holds, the instance-admin gate sit on the prefix
  * in routes.ts.
  */
-import { friendIdSchema, friendsContract } from '@gruenerator/contracts';
+import {
+  friendIdSchema,
+  friendsContract,
+  type FriendId,
+  type FriendSettingsResponse,
+} from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
-import { setFriendProactive } from '../../services/friends/friendPrefs.js';
+import { getFriendPrefs, updateFriendPrefs } from '../../services/friends/friendPrefs.js';
+import {
+  listFriendProjectOptions,
+  readFriendProject,
+  setFriendProject,
+  setFriendProjectDefaults,
+} from '../../services/friends/friendProject.js';
+import { suggestionsFromRoles } from '../../services/friends/friendRoles.js';
 import { ensureFriendThread, listFriendSummaries } from '../../services/friends/friendThread.js';
 import { runFriendProactive } from '../../services/friends/proactiveRun.js';
+import { loadUserRoles } from '../../services/roles/userRoles.js';
 import { isInstanceAdmin } from '../../utils/adminAuthz.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
@@ -21,6 +34,27 @@ const log = createLogger('friendsContractRouter');
 
 const INTERNAL = { message: 'Friends sind gerade nicht erreichbar.' };
 const ACTIVITY_LIMIT = 14;
+
+const PROJECT_REFUSED = {
+  not_member: 'Du bist in diesem Projekt nicht (mehr) Mitglied.',
+  archived: 'Dieses Projekt ist archiviert.',
+} as const;
+
+/** Die Einstellungen samt Rollen-Vorschlägen, verknüpftem Projekt und Projektauswahl. */
+async function settingsBody(userId: string, friendId: FriendId): Promise<FriendSettingsResponse> {
+  const [prefs, roles, project, projectOptions] = await Promise.all([
+    getFriendPrefs(userId, [friendId]),
+    loadUserRoles(userId),
+    readFriendProject(userId, friendId),
+    listFriendProjectOptions(userId),
+  ]);
+  return {
+    ...prefs.get(friendId)!,
+    suggestions: suggestionsFromRoles(roles),
+    project,
+    projectOptions,
+  };
+}
 
 const s = initServer();
 
@@ -105,16 +139,48 @@ export const friendsContractRouter = s.router(friendsContract, {
     }
   },
 
-  settings: async (args) => {
+  getSettings: async (args) => {
     try {
-      const body = await setFriendProactive(
-        getAuthedUser(args.req).id,
-        args.params.friendId,
-        args.body.proactive
-      );
+      const body = await settingsBody(getAuthedUser(args.req).id, args.params.friendId);
       return { status: 200 as const, body };
     } catch (error) {
+      log.error('[friends.getSettings] Error:', error);
+      return { status: 500 as const, body: INTERNAL };
+    }
+  },
+
+  settings: async (args) => {
+    try {
+      const userId = getAuthedUser(args.req).id;
+      const { projectId, ...patch } = args.body;
+      if (projectId !== undefined) {
+        const linked = await setFriendProject(userId, args.params.friendId, projectId);
+        if (linked !== 'ok') {
+          return { status: 400 as const, body: { message: PROJECT_REFUSED[linked] } };
+        }
+      }
+      await updateFriendPrefs(userId, args.params.friendId, patch);
+      return { status: 200 as const, body: await settingsBody(userId, args.params.friendId) };
+    } catch (error) {
       log.error('[friends.settings] Error:', error);
+      return { status: 500 as const, body: INTERNAL };
+    }
+  },
+
+  projectDefaults: async (args) => {
+    try {
+      const userId = getAuthedUser(args.req).id;
+      const { projectId, ...values } = args.body;
+      const saved = await setFriendProjectDefaults(userId, args.params.friendId, projectId, values);
+      if (saved === 'forbidden') {
+        return {
+          status: 403 as const,
+          body: { message: 'Nur Admins des Projekts können das festlegen.' },
+        };
+      }
+      return { status: 200 as const, body: await settingsBody(userId, args.params.friendId) };
+    } catch (error) {
+      log.error('[friends.projectDefaults] Error:', error);
       return { status: 500 as const, body: INTERNAL };
     }
   },

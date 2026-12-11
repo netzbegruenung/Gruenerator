@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS profiles (
     profile_image INTEGER DEFAULT 1,
     avatar_robot_id INTEGER DEFAULT 1,
     keycloak_id TEXT,
+    sherpa_id TEXT,
     username TEXT,
     last_login TIMESTAMPTZ,
     email TEXT,
@@ -108,7 +109,8 @@ CREATE TABLE IF NOT EXISTS profiles (
     feedback_button TEXT NOT NULL DEFAULT 'text' CHECK (feedback_button IN ('text', 'icon', 'off')),
     reduce_motion BOOLEAN NOT NULL DEFAULT FALSE,
     reduce_transparency BOOLEAN NOT NULL DEFAULT FALSE,
-    show_skip_link BOOLEAN NOT NULL DEFAULT TRUE
+    show_skip_link BOOLEAN NOT NULL DEFAULT TRUE,
+    show_page_elements BOOLEAN NOT NULL DEFAULT FALSE
 );
 
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS sites_enabled BOOLEAN DEFAULT TRUE;
@@ -126,6 +128,7 @@ ALTER TABLE profiles ADD COLUMN IF NOT EXISTS feedback_button TEXT NOT NULL DEFA
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS reduce_motion BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS reduce_transparency BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS show_skip_link BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS show_page_elements BOOLEAN NOT NULL DEFAULT FALSE;
 -- Art. 9 Abs. 2 lit. a DSGVO: NULL = nicht erteilt bzw. widerrufen.
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS ai_consent_at TIMESTAMPTZ;
 
@@ -918,6 +921,7 @@ CREATE TABLE IF NOT EXISTS generation_logs (
 -- Profiles indexes
 CREATE INDEX IF NOT EXISTS idx_profiles_email ON profiles(email);
 CREATE INDEX IF NOT EXISTS idx_profiles_keycloak_id ON profiles(keycloak_id);
+CREATE INDEX IF NOT EXISTS idx_profiles_sherpa_id ON profiles(sherpa_id) WHERE sherpa_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_profiles_username ON profiles(username);
 CREATE INDEX IF NOT EXISTS idx_profiles_locale ON profiles(locale);
 CREATE INDEX IF NOT EXISTS idx_profiles_beta_features ON profiles USING GIN (beta_features);

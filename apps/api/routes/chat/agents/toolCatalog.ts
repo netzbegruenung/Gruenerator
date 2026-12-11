@@ -150,6 +150,12 @@ import { agentAllowsWebSearch, createSearchTools } from './searchTools.js';
 import { makeCheckSharepicTool } from './sharepicCheckTool.js';
 import { makeEditSharepicTool, makeReadSharepicTool } from './sharepicLoopTools.js';
 import { hasThreadSheet, makeEditSheetTool, makeReadSheetTool } from './sheetLoopTools.js';
+import {
+  makeSiteCreateTool,
+  makeSiteEditTool,
+  makeSitePublishTool,
+  makeSitesReadTool,
+} from './siteTools.js';
 import { makeSocialPostsTool } from './socialPostsTool.js';
 import { isTabelleAuswertenMountable, makeTabelleAuswertenTool } from './tabelleAuswertenTool.js';
 import { makeRecipesTool } from './textFormTools.js';
@@ -590,6 +596,8 @@ export function buildChatToolCatalog(params: {
         // document reader's target from it, so a title the model links as
         // `[Titel](quelle:N)` opens the document instead of leaving the app.
         ...(typeof r.collectionId === 'string' ? { collectionId: r.collectionId } : {}),
+        // Notebook source priority — the register line shows it as [maßgeblich]/[nachrangig].
+        ...(r.priority === 'high' || r.priority === 'low' ? { priority: r.priority } : {}),
       }));
       const enriched = await crawlDeepHits(mapped, result);
       const sources = sourceRegistry.register(
@@ -1297,6 +1305,14 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
       tools.nuudel_umfrage_lesen = makeNuudelReadTool(personalCtx);
       tools.nuudel_umfrage_bearbeiten = makeNuudelEditTool(personalCtx);
       tools.nuudel_umfrage_loeschen = makeNuudelDeleteTool(personalCtx);
+    }
+    // Hinter der Gruppe `sites` (`toolScope.ts`), nur mit Freischaltung und im Web;
+    // Veröffentlichen fragt über das Freigabe-Gate (`INTERNAL_APPROVAL_REQUIRED_TOOLS`).
+    if (state.sitesEntitled) {
+      tools.sites_lesen = makeSitesReadTool(personalCtx);
+      tools.site_anlegen = makeSiteCreateTool(personalCtx);
+      tools.site_bearbeiten = makeSiteEditTool(personalCtx);
+      tools.site_veroeffentlichen = makeSitePublishTool(personalCtx);
     }
     if (state.enabledTools?.['media'] !== false) {
       tools.media = makeMediaTool(personalCtx);

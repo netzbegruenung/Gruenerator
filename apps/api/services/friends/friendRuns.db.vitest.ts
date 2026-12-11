@@ -51,6 +51,8 @@ vi.mock('../chat/threadRunLock.js', () => ({
 
 const { appendMessage, claim, MAX_ATTEMPTS } = await import('./proactiveRun.js');
 const { dueCandidates } = await import('./friendWorker.js');
+const { getFriendPrefs, updateFriendPrefs, FRIEND_PREF_DEFAULTS } =
+  await import('./friendPrefs.js');
 
 const USER = randomUUID();
 const DAY = '2026-12-08';
@@ -74,11 +76,18 @@ async function age(
 }
 
 const isDue = async (): Promise<boolean> =>
-  (await dueCandidates(DAY)).some((row) => row.user_id === USER);
+  (await dueCandidates(DAY, 12)).some((row) => row.user_id === USER);
 
 describe.skipIf(!url)('friend_runs gegen Postgres', () => {
+  // A database of its own: migrations.db.vitest.ts needs the shared one empty.
+  const dbName = `friendruns_${randomUUID().replace(/-/g, '')}`;
+  const admin = new pg.Pool({ connectionString: url });
+
   beforeAll(async () => {
-    pool = new pg.Pool({ connectionString: url });
+    await admin.query(`CREATE DATABASE ${dbName}`);
+    const target = new URL(url!);
+    target.pathname = `/${dbName}`;
+    pool = new pg.Pool({ connectionString: target.toString() });
     expect(await runMigrations(pool)).toBe(true);
     await pool.query(
       `INSERT INTO profiles (id, email, ai_consent_at, is_admin) VALUES ($1, $2, NOW(), true)`,
@@ -92,6 +101,8 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
   });
   afterAll(async () => {
     await pool?.end();
+    await admin.query(`DROP DATABASE IF EXISTS ${dbName}`);
+    await admin.end();
   });
   beforeEach(async () => {
     await pool.query(`DELETE FROM friend_runs WHERE user_id = $1`, [USER]);
@@ -217,5 +228,39 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
     await claim(USER, 'social', DAY, false);
     await age('silent', 3, 0);
     expect(await claim(USER, 'social', DAY, true)).toBe(1);
+  });
+
+  it('keeps settings across partial updates, defaults without a row', async () => {
+    expect((await getFriendPrefs(USER, ['social'])).get('social')).toEqual(FRIEND_PREF_DEFAULTS);
+    await updateFriendPrefs(USER, 'social', {
+      sharepic: true,
+      email: true,
+      landesverband: 'NI',
+      platforms: ['instagram'],
+      tone: 'sachlich',
+      postsFor: '  Ratsfraktion Hennef ',
+      account: 'gruene_hennef',
+    });
+    await updateFriendPrefs(USER, 'social', { proactive: false, postsFor: '' });
+    expect((await getFriendPrefs(USER, ['social'])).get('social')).toEqual({
+      ...FRIEND_PREF_DEFAULTS,
+      proactive: false,
+      pausedReason: 'user',
+      sharepic: true,
+      email: true,
+      landesverband: 'NI',
+      platforms: ['instagram'],
+      tone: 'sachlich',
+      postsFor: null,
+      account: 'gruene_hennef',
+    });
+  });
+
+  it('waits for the chosen hour', async () => {
+    await updateFriendPrefs(USER, 'social', { runHour: 14 });
+    expect(await dueCandidates(DAY, 13)).not.toContainEqual(
+      expect.objectContaining({ user_id: USER })
+    );
+    expect((await dueCandidates(DAY, 14)).some((row) => row.user_id === USER)).toBe(true);
   });
 });

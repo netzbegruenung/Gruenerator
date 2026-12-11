@@ -1,0 +1,61 @@
+---
+sidebar_label: 'Dateien im Chat auswerten'
+laender: [de, at]
+sidebar_position: 2
+tags: [wissen, dateien, recherche]
+description: 'Eine Datei anhängen, gezielt Fragen dazu stellen und Belege prüfen.'
+sidebar_custom_props:
+  einstieg: true
+---
+
+import { UploadFormats, Fact } from '@site/src/components/Reference';
+
+# Wie werte ich Dateien im Chat aus?
+
+Du kannst dem Grünerator Dateien mitgeben, statt ihren Inhalt abzutippen: ein Gesetzesentwurf, eine Studie, ein Screenshot, eine Tabelle. Er liest sie und bezieht sie in die Antwort ein.
+
+## So geht’s
+
+1. Öffne den [Chat](https://gruenerator.eu/start/chat) und klicke links im Eingabefeld auf **+**.
+2. Wähle **Vom Gerät hochladen** oder **Vorhandene Datei** für Material aus der Wolke, deinen Dokumenten oder einem Notebook. Gespeicherte Dokumente und Texte findest du auch über `@docs`.
+3. Schreib, was der Grünerator aus der Datei entnehmen soll. Zum Beispiel „Fasse die drei Empfehlungen zusammen und nenne jeweils die Fundstelle.“
+4. Vergleiche Zitate und Zahlen mit der Datei.
+
+## Was du hochladen kannst
+
+Deutlich mehr als nur PDFs und Bilder:
+
+<UploadFormats />
+
+Quellcode-Dateien werden an ihrer Endung erkannt, nicht am Dateityp — Browser melden `.ts` sonst als Video und würden die Datei ablehnen.
+
+## Grenzen
+
+|                                       |                              |
+| ------------------------------------- | ---------------------------- |
+| Dateien pro Nachricht                 | <Fact name="maxFiles" />     |
+| Größe je Datei                        | <Fact name="maxFileSize" />  |
+| Alle Dateien einer Nachricht zusammen | <Fact name="maxTotalSize" /> |
+
+:::caution[Eine nicht unterstützte Datei fällt heraus, die anderen bleiben]
+Wählst du mehrere Dateien auf einmal aus und der Grünerator kann eine davon nicht lesen, bekommst du für **diese eine** Datei einen Hinweis mit der Liste der erlaubten Typen. Die übrigen Dateien der Auswahl hängen ganz normal an — du musst nichts erneut anhängen.
+:::
+
+## Was damit gut funktioniert
+
+**Anträge und politische Dokumente** — einen bestehenden Antrag hochladen und um eine Fassung für den eigenen Kreisverband bitten. Einen Gesetzesentwurf hochladen und nach den Punkten fragen, die für die Kommune relevant sind.
+
+**Pressearbeit** — eine Studie hochladen und eine Pressemitteilung daraus entwickeln lassen, mit den Zahlen aus dem Papier statt aus dem Gedächtnis.
+
+**Tabellen und Zahlen** — eine Excel- oder CSV-Datei hochladen und daraus eine Auswertung, eine Grafik oder eine fertige Grünerator-Tabelle machen lassen.
+
+Eine angehängte Tabelle bleibt im Chat, damit Folgefragen darauf weiterrechnen können — auch wenn du eine Freigabe zum Auswerten offen lässt oder ablehnst. Sie geht erst mit dem Chat.
+
+:::note[Bei Zahlen und Zitaten gegenlesen]
+Dass eine Zahl aus deiner Datei stammt, heißt nicht, dass sie richtig übernommen wurde. Prüf sie, bevor der Text nach außen geht — mehr dazu unter [Risiken und Gefahren von LLMs](../../basics/risiken-und-gefahren-von-llms.md).
+:::
+
+## Weiterlesen
+
+- [Im Projekt chatten](../wissen-projekte/im-projekt-chatten.mdx)
+- [Grüne Wolke einbinden](../verbinden/gruene-wolke-einbinden.md)

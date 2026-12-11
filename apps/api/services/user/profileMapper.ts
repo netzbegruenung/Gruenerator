@@ -42,6 +42,7 @@ export function toUserProfile(row: ProfileSelectModel): UserProfile {
     reduce_motion: row.reduce_motion,
     reduce_transparency: row.reduce_transparency,
     show_skip_link: row.show_skip_link,
+    show_page_elements: row.show_page_elements,
     ...(ttsVoiceIdSchema.safeParse(row.tts_voice_id).success && {
       tts_voice_id: row.tts_voice_id as TtsVoiceId,
     }),

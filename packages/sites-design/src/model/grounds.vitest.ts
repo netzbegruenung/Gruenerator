@@ -1,7 +1,7 @@
 import { type SiteBlock } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { blockGrounds, blockOnPhoto } from './grounds.js';
+import { blockGrounds, blockOnPhoto, joinedToAbove } from './grounds.js';
 
 const grounds = (blocks: SiteBlock[], locale: 'de-DE' | 'de-AT' = 'de-DE') => [
   ...blockGrounds(blocks, 'dunkel', locale, false).values(),
@@ -84,5 +84,70 @@ describe('blockGrounds with a chosen background', () => {
     expect(blockOnPhoto(hero, true)).toBe(true);
     expect(blockOnPhoto(hero, false)).toBe(false);
     expect(grounds([hero])).toEqual(['surface']);
+  });
+});
+
+describe('text that flows on', () => {
+  it('keeps the ground of a text block right above, so the text reads as one', () => {
+    const blocks = [
+      { id: 'h', type: 'hero' },
+      { id: 't1', type: 'text' },
+      { id: 't2', type: 'text' },
+      { id: 'q', type: 'quote' },
+    ] as SiteBlock[];
+    expect(grounds(blocks)).toEqual(['deep', 'paper', 'paper', 'surface']);
+  });
+
+  it('follows a chosen background of the text above', () => {
+    const blocks = [
+      { id: 't1', type: 'text', background: 'hell' },
+      { id: 't2', type: 'text' },
+    ] as SiteBlock[];
+    expect(grounds(blocks)).toEqual(['surface', 'surface']);
+  });
+
+  it('skips hidden blocks between two texts', () => {
+    const blocks = [
+      { id: 't1', type: 'text' },
+      { id: 'x', type: 'quote', hidden: true },
+      { id: 't2', type: 'text' },
+    ] as SiteBlock[];
+    const map = blockGrounds(blocks, 'dunkel', 'de-DE', false);
+    expect([map.get('t1'), map.get('t2')]).toEqual(['paper', 'paper']);
+  });
+});
+
+describe('joinedToAbove', () => {
+  const joined = (blocks: SiteBlock[]) => [
+    ...joinedToAbove(blocks, blockGrounds(blocks, 'dunkel', 'de-DE', false)),
+  ];
+
+  it('joins a block to the shown block above when both stand on the same ground', () => {
+    const blocks = [
+      { id: 'h', type: 'hero' },
+      { id: 't1', type: 'text' },
+      { id: 'x', type: 'faq', hidden: true },
+      { id: 't2', type: 'text' },
+      { id: 'q', type: 'quote' },
+    ] as SiteBlock[];
+    expect(joined(blocks)).toEqual(['t2']);
+  });
+
+  it('joins blocks the person put on the same background', () => {
+    const blocks = [
+      { id: 'a', type: 'about', background: 'dunkel' },
+      { id: 'f', type: 'faq', background: 'dunkel' },
+    ] as SiteBlock[];
+    expect(joined(blocks)).toEqual(['f']);
+  });
+
+  it('never joins photos or hidden blocks', () => {
+    const blocks = [
+      { id: 'b1', type: 'heroImage', imageUrl: 'https://x/1.jpg' },
+      { id: 'b2', type: 'heroImage', imageUrl: 'https://x/2.jpg' },
+      { id: 't1', type: 'text' },
+      { id: 't2', type: 'text', hidden: true },
+    ] as SiteBlock[];
+    expect(joined(blocks)).toEqual([]);
   });
 });

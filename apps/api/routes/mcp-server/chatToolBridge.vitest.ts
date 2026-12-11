@@ -16,6 +16,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 interface RegisteredTool {
   name: string;
   config: {
+    title?: string;
     description: string;
     inputSchema: z.ZodRawShape;
     annotations?: Record<string, unknown>;
@@ -92,6 +93,21 @@ describe('formatToolResult', () => {
     expect(text).not.toContain('— /office/abc');
   });
 
+  it('keeps id and kind of a row, so read_artifact and edit_artifact can be called over MCP', () => {
+    const { text } = formatToolResult({
+      results: [
+        {
+          title: 'Deck',
+          url: '/studio/canvas/c1',
+          type: 'Präsentation oder Design',
+          id: 'c1',
+          kind: 'canvas',
+        },
+      ],
+    });
+    expect(text).toContain('[kind: canvas, id: c1]');
+  });
+
   it('absolutizes url fields in the JSON fallback', () => {
     const { text } = formatToolResult({ document: { title: 'X', url: '/document/1' } });
     expect(text).toContain(absolutizeUrl('/document/1'));
@@ -108,7 +124,7 @@ describe('registerAiTool', () => {
   it('registers with the chat schema shape and delegates execution', async () => {
     const { server, tools } = fakeServer();
     const aiTool = sampleTool();
-    registerAiTool(server, 'documents', aiTool);
+    registerAiTool(server, 'documents', aiTool, { title: 'T' });
 
     const reg = tools.get('documents');
     expect(reg).toBeDefined();
@@ -133,13 +149,13 @@ describe('registerAiTool', () => {
         .superRefine(() => {}),
       execute: vi.fn(async () => ({ ok: true })),
     });
-    registerAiTool(server, 'find_content', refined, { actions: ['search'] });
+    registerAiTool(server, 'find_content', refined, { title: 'T', actions: ['search'] });
     expect(Object.keys(tools.get('find_content')!.config.inputSchema)).toEqual(['action', 'query']);
   });
 
   it('narrows the action enum to the granted subset', () => {
     const { server, tools } = fakeServer();
-    registerAiTool(server, 'documents', sampleTool(), { actions: ['list', 'get'] });
+    registerAiTool(server, 'documents', sampleTool(), { title: 'T', actions: ['list', 'get'] });
 
     const actionSchema = tools.get('documents')!.config.inputSchema.action as z.ZodEnum;
     expect(actionSchema.options).toEqual(['list', 'get']);
@@ -150,7 +166,10 @@ describe('registerAiTool', () => {
     const { server, tools } = fakeServer();
     const aiTool = sampleTool();
     const override = vi.fn(async () => ({ ok: true, note: 'override ran' }));
-    registerAiTool(server, 'documents', aiTool, { overrides: { delete: override } });
+    registerAiTool(server, 'documents', aiTool, {
+      title: 'T',
+      overrides: { delete: override },
+    });
 
     const result = await tools.get('documents')!.handler({ action: 'delete', id: 'x' });
     expect(override).toHaveBeenCalledWith({ action: 'delete', id: 'x' });
@@ -161,6 +180,7 @@ describe('registerAiTool', () => {
   it('merges extraShape fields into the input schema', () => {
     const { server, tools } = fakeServer();
     registerAiTool(server, 'notebooks', sampleTool(), {
+      title: 'T',
       extraShape: { query: z.string().optional() },
     });
     expect(Object.keys(tools.get('notebooks')!.config.inputSchema)).toContain('query');
@@ -173,7 +193,7 @@ describe('registerAiTool', () => {
       inputSchema: z.object({ action: z.enum(['list']) }),
       execute: async () => ({ error: 'Kein Zugriff.' }),
     });
-    registerAiTool(server, 'media', aiTool);
+    registerAiTool(server, 'media', aiTool, { title: 'T' });
 
     const result = await tools.get('media')!.handler({ action: 'list' });
     expect(result.isError).toBe(true);
@@ -182,9 +202,28 @@ describe('registerAiTool', () => {
 
   it('marks read-only tools via annotations', () => {
     const { server, tools } = fakeServer();
-    registerAiTool(server, 'find_content', sampleTool(), { readOnly: true });
+    registerAiTool(server, 'find_content', sampleTool(), { title: 'Finden', readOnly: true });
+    expect(tools.get('find_content')!.config.title).toBe('Finden');
     expect(tools.get('find_content')!.config.annotations).toMatchObject({
       readOnlyHint: true,
+      destructiveHint: false,
+    });
+  });
+
+  it('marks write tools destructive unless they only add', () => {
+    const { server, tools } = fakeServer();
+    registerAiTool(server, 'documents_delete', sampleTool(), { title: 'T', actions: ['delete'] });
+    registerAiTool(server, 'recipes_add', sampleTool(), {
+      title: 'T',
+      actions: ['list'],
+      destructive: false,
+    });
+    expect(tools.get('documents_delete')!.config.annotations).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: true,
+    });
+    expect(tools.get('recipes_add')!.config.annotations).toMatchObject({
+      readOnlyHint: false,
       destructiveHint: false,
     });
   });

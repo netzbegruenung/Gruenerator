@@ -85,10 +85,6 @@ export function SiteLegalBody({
       <div data-ground="paper" className="site:py-section">
         <div className={CONTAINER}>
           <div className="site:max-w-prose">
-            <span
-              aria-hidden="true"
-              className="site:mb-5 site:block site:h-1.5 site:w-16 site:bg-accent"
-            />
             <h1 className="site:text-h2 site:text-heading site:hyphens-manual">{template.title}</h1>
             {template.status === 'draft' && (
               <p

@@ -72,7 +72,8 @@ export type ChatMessageMetadata = {
   streamMetadata?: StreamMetadata;
   threadId?: string;
   followUpSuggestions?: string[];
-  confirmAction?: ConfirmActionData;
+  /** All confirm cards of the answer, in arrival order (one per actionId). */
+  confirmActions?: ConfirmActionData[];
   createdDocument?: DocumentCreatedData;
   /** Turn was interrupted mid-stream (row still status='streaming' on reload);
    *  the partial text renders normally plus a subtle marker. */

@@ -124,6 +124,8 @@ interface CtxOptions {
   collection?: NotebookCollection | null;
   rows?: Array<Record<string, unknown>>;
   links?: string[];
+  /** Priorität je verknüpfter Quelle (fehlt = normal). */
+  priorities?: Record<string, 'high' | 'low'>;
   inCollection?: boolean;
   markdown?: string | null;
   chunks?: DocumentChunkItem[];
@@ -171,6 +173,7 @@ function makeCtx(opts: CtxOptions = {}) {
         document_id,
         added_at: '',
         added_by: null,
+        priority: opts.priorities?.[document_id] ?? null,
       }));
     }),
     isDocumentInCollection: vi.fn(async (_c: string, _id: string) => opts.inCollection ?? true),
@@ -523,6 +526,40 @@ describe('read', () => {
 });
 
 describe('find', () => {
+  it('marks a prioritized source', async () => {
+    const { run, registered } = makeCtx({
+      searchResults: [
+        {
+          document_id: 'd1',
+          title: 'Wahlprogramm',
+          similarity_score: 0.8,
+          top_chunks: [{ chunk_index: 1, text: 'Tempo 30.', char_start: 0, char_end: 9 }],
+        },
+      ],
+      links: ['d1', 'd2'],
+      priorities: { d1: 'high' },
+    });
+    const out = await run({ action: 'find', query: 'Tempo' });
+    expect(registered[0]!.results[0]).toMatchObject({ documentId: 'd1', priority: 'high' });
+    expect(out.error).toBeUndefined();
+  });
+
+  it('marks nothing without a prioritized link', async () => {
+    const { run, registered } = makeCtx({
+      searchResults: [
+        {
+          document_id: 'd1',
+          title: 'Notiz',
+          similarity_score: 0.8,
+          top_chunks: [{ chunk_index: 1, text: 'Tempo 30.', char_start: 0, char_end: 9 }],
+        },
+      ],
+      links: ['d1'],
+    });
+    await run({ action: 'find', query: 'Tempo' });
+    expect(registered[0]!.results[0]!.priority).toBeUndefined();
+  });
+
   const searchResults = [
     {
       document_id: 'd1',

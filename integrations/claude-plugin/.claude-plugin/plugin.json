@@ -1,0 +1,10 @@
+{
+  "name": "gruenerator",
+  "displayName": "Grünerator",
+  "version": "1.0.1",
+  "description": "Grüne Programme und Beschlüsse belegt durchsuchen, eigene Notebooks befragen und Dokumente, Boards und Sharepics im Grünerator-Konto erstellen.",
+  "author": { "name": "Netzbegrünung", "url": "https://gruenerator.eu" },
+  "homepage": "https://doku.gruenerator.eu/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden",
+  "repository": "https://github.com/netzbegruenung/Gruenerator",
+  "keywords": ["grüne", "politik", "recherche", "kampagne", "mcp"]
+}

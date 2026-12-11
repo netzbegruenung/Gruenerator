@@ -20,8 +20,7 @@ import {
   type ArtifactReadKind,
 } from '../chat/services/artifactReader.js';
 
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { McpServer, CallToolResult } from '@modelcontextprotocol/server';
 
 const log = createLogger('McpArtifactTools');
 
@@ -44,11 +43,11 @@ export function registerArtifactTools(server: McpServer, opts: { userId: string 
     {
       title: 'Inhalt lesen',
       description:
-        'Liest den INHALT eines eigenen Artefakts: Dokumenttext, Tabellenzellen, Folientexte, Board-Karten, den Text eines PDFs oder einer Datei (auch einer in ein Projekt geteilten). "id" und "kind" stehen in den Treffern von find_content und documents (action="list") — beide übernehmen. Sehr lange Inhalte werden nach 100.000 Zeichen gekürzt.',
+        'Liest den INHALT eines eigenen Artefakts: Dokumenttext, Tabellenzellen, Folientexte, Board-Karten, den Text eines PDFs oder einer Datei (auch einer in ein Projekt geteilten). Die id ist der letzte Teil des Links eines Treffers von find_content oder documents (action="list"); kind folgt aus Link und Art-Angabe: …/office/<id> ist ein Dokument (doc) oder eine Tabelle (sheet), …/studio/canvas/<id> eine Präsentation (presentation) oder ein Design (canvas). Sehr lange Inhalte werden nach 100.000 Zeichen gekürzt.',
       inputSchema: {
         kind: z
           .enum(ARTIFACT_READ_KINDS as [ArtifactReadKind, ...ArtifactReadKind[]])
-          .describe('Art des Artefakts, aus dem Suchtreffer übernommen.'),
+          .describe('Art des Artefakts, abgeleitet aus Link und Art-Angabe des Treffers.'),
         id: z.string().min(1).describe('ID aus einem Treffer von find_content oder documents.'),
       },
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },

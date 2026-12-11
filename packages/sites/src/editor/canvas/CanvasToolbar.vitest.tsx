@@ -31,9 +31,9 @@ function Harness() {
   ) : null;
 }
 
-function renderToolbar(selection: EditorSelection) {
+function renderToolbar(selection: EditorSelection, blocks: SiteBlock[] = BLOCKS) {
   useEditorStore.setState({ selection, elementPanel: null });
-  return renderWithDraft(<Harness />, { blocks: BLOCKS });
+  return renderWithDraft(<Harness />, { blocks });
 }
 
 const order = (draft: SiteDraft) => draft.blocks.map((block) => block.id);
@@ -117,6 +117,22 @@ describe('CanvasToolbar', () => {
     expect(useEditorStore.getState().selection?.itemId).toBe(
       themes?.type === 'themes' ? themes.items[2]?.id : 'missing'
     );
+  });
+
+  it('offers card tools on the new list blocks, up and down for a vertical list', async () => {
+    const faqBlock: SiteBlock = {
+      id: 'fq',
+      type: 'faq',
+      title: 'Fragen',
+      items: ['Wann?', 'Wo?'].map((title, i) => ({ id: `f${i}`, title, content: EMPTY })),
+    };
+    const { user, ydoc } = renderToolbar(select('fq', 'f0'), [BLOCKS[0]!, faqBlock]);
+    expect(screen.getByRole('toolbar', { name: 'Werkzeuge: Frage 1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Frage nach oben' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Frage nach unten' }));
+    const faq = decodeSiteDraft(ydoc).blocks.find((b) => b.id === 'fq');
+    expect(faq?.type === 'faq' && faq.items.map((item) => item.title)).toEqual(['Wo?', 'Wann?']);
+    expect(screen.getByRole('button', { name: 'Frage hinzufügen' })).toBeEnabled();
   });
 
   it('opens and closes the details panel', async () => {

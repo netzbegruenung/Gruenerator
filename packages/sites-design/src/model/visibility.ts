@@ -13,6 +13,12 @@ export type SiteRenderMode = 'public' | 'preview';
 export const SECTION_ANCHORS: Record<SiteBlockType, string> = {
   hero: 'start',
   about: 'ueber-mich',
+  text: 'text',
+  quote: 'zitat',
+  callout: 'aufruf',
+  highlights: 'kernpunkte',
+  faq: 'fragen',
+  milestones: 'erfolge',
   heroImage: 'botschaft',
   themes: 'themen',
   actions: 'mitmachen',
@@ -20,17 +26,41 @@ export const SECTION_ANCHORS: Record<SiteBlockType, string> = {
   contact: 'kontakt',
 };
 
+/** A key point or milestone the public page shows: one with a title or a sentence. */
+export const hasCardText = (item: { title: string; text: string }): boolean =>
+  item.title.trim() !== '' || item.text.trim() !== '';
+
+/** A question the public page shows: an answer without its question would be a riddle. */
+export const hasQuestion = (item: { title: string }): boolean => item.title.trim() !== '';
+
 export function isBlockEmpty(block: SiteBlock, snapshot: PublishedSiteSnapshot): boolean {
   switch (block.type) {
     case 'hero':
       return false;
     case 'about':
       return block.title.trim() === '' && isRichTextDocEmpty(block.content);
+    case 'text':
+      return (
+        block.title.trim() === '' && block.lead.trim() === '' && isRichTextDocEmpty(block.content)
+      );
+    case 'quote':
+      return block.text.trim() === '';
+    case 'callout':
+      return (
+        block.title.trim() === '' &&
+        block.text.trim() === '' &&
+        (block.buttonLabel.trim() === '' || safeHref(block.buttonUrl) === null)
+      );
     case 'heroImage':
       return block.imageUrl === '' && block.title.trim() === '';
     case 'themes':
     case 'actions':
       return block.items.length === 0;
+    case 'highlights':
+    case 'milestones':
+      return !block.items.some(hasCardText);
+    case 'faq':
+      return !block.items.some(hasQuestion);
     case 'socialFeed':
       return !block.instagramUsername;
     case 'contact':

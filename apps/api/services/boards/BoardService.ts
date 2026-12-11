@@ -6,7 +6,7 @@ import {
   copyWhiteboardDoc,
   whiteboardTexts as readWhiteboardTexts,
 } from '@gruenerator/shared/boards/whiteboardDoc';
-import { serializeBoardAssignees } from '@gruenerator/shared/utils';
+import { BOARD_FIELD_IDS, resolveBoardStatusId } from '@gruenerator/shared/utils';
 import * as Y from 'yjs';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
@@ -20,16 +20,11 @@ const _log = createLogger('BoardService');
 
 const BOARDS_SUBTYPE = 'boards';
 
-// Well-known field IDs (must match frontend FIELD_IDS)
-export const FIELD_IDS = {
-  TITLE: 'field-title',
-  STATUS: 'field-status',
-  DESCRIPTION: 'field-description',
-  DUE_DATE: 'field-due-date',
-  LABELS: 'field-labels',
-  ASSIGNEE: 'field-assignee',
-  LINKED_DOCS: 'field-linked-docs',
-} as const;
+// Well-known field IDs, shared with the web board and Hocuspocus.
+export const FIELD_IDS = BOARD_FIELD_IDS;
+
+/** Die Spalten-Id zu einem Status, genannt per Id oder Name. */
+export const resolveStatusId = resolveBoardStatusId;
 
 export const BOARD_GENERATION_PROMPT = `Du bist ein Projektmanagement-Assistent. Erstelle eine Kanban-Board-Struktur als JSON basierend auf der Beschreibung.
 
@@ -611,97 +606,6 @@ export async function removeNewBoardDocument(boardId: string): Promise<void> {
 }
 
 /**
- * Die Spalten-Id zu einem Status, genannt per Id oder Name. Das Web sortiert
- * Karten über die Id ein (`applyGroups`); ein roher Name landet in „Ohne Status".
- */
-export function resolveStatusId(fields: FieldDef[], status: string): string | null {
-  const statusField = fields.find((f) => f.id === FIELD_IDS.STATUS);
-  const options = Array.isArray(statusField?.typeOptions?.options)
-    ? (statusField.typeOptions.options as Array<{ id: string; name: string }>)
-    : [];
-  const byId = options.find((o) => o.id === status);
-  if (byId) return byId.id;
-  const byName = options.find((o) => o.name.toLowerCase() === status.trim().toLowerCase());
-  return byName?.id ?? null;
-}
-
-/**
- * Zellenwert für `row.assignee`: eine aufgelöste Person (`{ id, name }`, so legt
- * der Chat seit 11/2026 Karten an) als JSON-Array wie im Web, sonst der Text wie
- * bisher (Board-Generierung, MCP).
- */
-function assigneeCell(value: unknown): string {
-  if (value && typeof value === 'object' && !Array.isArray(value)) {
-    const a = value as Record<string, unknown>;
-    if (typeof a.id === 'string' && a.id && typeof a.name === 'string') {
-      const avatar = typeof a.avatarRobotId === 'number' ? a.avatarRobotId : 1;
-      return serializeBoardAssignees([{ id: a.id, name: a.name, avatarRobotId: avatar }]);
-    }
-    return '';
-  }
-  return typeof value === 'string' ? value : '';
-}
-
-/**
- * Add rows to an existing board by loading the Yjs document,
- * appending rows to the 'rows' array, and persisting the update.
- */
-export async function addRowsToBoard(
-  boardId: string,
-  rows: Array<Record<string, unknown>>,
-  userId: string
-): Promise<void> {
-  const MAX_ROWS_PER_UPDATE = 100;
-  if (rows.length > MAX_ROWS_PER_UPDATE) {
-    throw new Error(`Cannot add more than ${MAX_ROWS_PER_UPDATE} rows in one request`);
-  }
-  if (rows.length === 0) return;
-
-  const doc = await loadBoardYjsDoc(boardId);
-  if (!doc) {
-    throw new Error(`Board ${boardId} not found or has no Yjs document`);
-  }
-
-  const yRows = doc.getArray('rows');
-  const fields = doc.getArray('fields').toJSON() as FieldDef[];
-  const now = new Date().toISOString();
-
-  // Plain JSON rows, the shape the web board writes and replaces (`useBoardState`);
-  // a `Y.Map` row could not be edited by the web or by `updateCard` (#6274).
-  doc.transact(() => {
-    for (const row of rows) {
-      const rowId = row.id
-        ? String(row.id)
-        : `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      // Ein Spaltenname (Chat, MCP) wird zur Id; Unbekanntes bleibt wie bisher stehen.
-      const status = String(row.status || '');
-      const newRow: RowDef = {
-        id: rowId,
-        createdBy: userId,
-        createdAt: now,
-        cells: {
-          [FIELD_IDS.TITLE]: String(row.title || ''),
-          [FIELD_IDS.STATUS]: status ? (resolveStatusId(fields, status) ?? status) : '',
-          [FIELD_IDS.DESCRIPTION]: String(row.description || ''),
-          [FIELD_IDS.DUE_DATE]: row.dueDate ? String(row.dueDate) : null,
-          [FIELD_IDS.LABELS]: [],
-          [FIELD_IDS.ASSIGNEE]: assigneeCell(row.assignee),
-          [FIELD_IDS.LINKED_DOCS]: '[]',
-        },
-      };
-      yRows.push([newRow]);
-    }
-  });
-
-  try {
-    await writeBoardYjsState(boardId, doc);
-    _log.info(`Added ${rows.length} rows to board ${boardId}`);
-  } finally {
-    doc.destroy();
-  }
-}
-
-/**
  * Copies a whiteboard's ggraphic document (see `copyWhiteboardDoc`) to `targetId`. Nothing to
  * copy when the source was never opened: the editor seeds the new whiteboard after first sync.
  */
@@ -718,7 +622,11 @@ export async function duplicateWhiteboardDoc(sourceId: string, targetId: string)
   }
 }
 
-/** The one writer of board Yjs state: a gzipped full-state row per board in `yjs_document_updates`. */
+/**
+ * Writes a gzipped full-state row in `yjs_document_updates`. Only for a board nobody
+ * has open yet (a fresh duplicate): an open board's next store would overwrite it —
+ * card writes go through `boardLiveWrites`.
+ */
 async function writeBoardYjsState(boardId: string, doc: Y.Doc): Promise<void> {
   const compressed = await gzipAsync(Buffer.from(Y.encodeStateAsUpdate(doc)));
   await getPostgresInstance().query(

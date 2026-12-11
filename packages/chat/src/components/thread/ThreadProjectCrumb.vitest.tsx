@@ -1,3 +1,4 @@
+import { AssistantRuntimeProvider, useLocalRuntime } from '@assistant-ui/react';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -20,25 +21,36 @@ vi.mock('@gruenerator/collab', () => ({
   useCollaborators: () => collaborators.list,
 }));
 
-function renderCrumb() {
-  return render(
-    <ChatCollaborationProvider
-      value={{
-        provider: null,
-        typingUsers: [],
-        setTyping: () => {},
-        broadcastNewMessage: () => {},
-      }}
-    >
-      <ThreadProjectCrumb />
-    </ChatCollaborationProvider>
+function CrumbHarness() {
+  const runtime = useLocalRuntime({
+    async *run() {
+      yield { content: [{ type: 'text', text: '' }] };
+    },
+  });
+  return (
+    <AssistantRuntimeProvider runtime={runtime}>
+      <ChatCollaborationProvider
+        value={{
+          provider: null,
+          typingUsers: [],
+          setTyping: () => {},
+          broadcastNewMessage: () => {},
+        }}
+      >
+        <ThreadProjectCrumb />
+      </ChatCollaborationProvider>
+    </AssistantRuntimeProvider>
   );
+}
+
+function renderCrumb() {
+  return render(<CrumbHarness />);
 }
 
 describe('ThreadProjectCrumb', () => {
   beforeEach(() => {
     collaborators.list = [];
-    useAgentStore.setState({ currentThreadId: 't1', currentThreadTitle: 'Plan' });
+    useAgentStore.setState({ currentThreadId: 't1' });
     setThreadGroupId('t1', 'g1');
     cacheThreadShareMetaForTest('t1', { accessType: 'owner', teamShared: false });
   });

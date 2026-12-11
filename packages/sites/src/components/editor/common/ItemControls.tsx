@@ -4,7 +4,8 @@ import { FiArrowDown, FiArrowUp, FiX } from 'react-icons/fi';
 interface ItemControlsProps {
   /** Names the card in the button labels, e.g. its title or "Thema 2". */
   name: string;
-  kind: 'Thema' | 'Aktion';
+  /** The kind of card, e.g. "Thema" or "Frage". */
+  kind: string;
   canMoveUp: boolean;
   canMoveDown: boolean;
   canRemove: boolean;

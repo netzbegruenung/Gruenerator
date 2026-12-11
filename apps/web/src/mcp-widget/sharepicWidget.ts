@@ -12,16 +12,21 @@
  */
 import '../features/image-studio/canvasHost';
 import { applySharepicPatch } from '@gruenerator/canvas-editor/composer';
-import { sharepicReviewResponseSchema, type SharepicReviewResponse } from '@gruenerator/contracts';
+import {
+  brandFontUrl,
+  sharepicReviewResponseSchema,
+  type SharepicReviewResponse,
+} from '@gruenerator/contracts';
 import { App } from '@modelcontextprotocol/ext-apps/app-with-deps';
 import { z } from 'zod';
 
-import { installBrandFonts } from '../assets/styles/common/brandFonts';
+import { brandFontFaceCss } from '../assets/styles/common/brandFonts';
 import typographyCss from '../assets/styles/common/typography.css?inline';
 import { chatMintBody } from '../features/image-studio/freitext/chatMintBody';
 import { composeCreatorSharepic } from '../features/image-studio/freitext/composeForRender';
 import { contactSheet, renderPreviews } from '../features/image-studio/freitext/creatorRender';
 
+import { loadFontFaces } from './fontFaces';
 import { runWidgetDraft, widgetDraftSchema, type WidgetResult } from './widgetFlow';
 
 /** Review and save carry an image; the vision review alone can take half a minute. */
@@ -30,12 +35,14 @@ const savedSchema = z.object({ canvasId: z.string(), studioUrl: z.string() });
 /** Enough for the review to read text and for a gallery card. */
 const IMAGE_MAX_WIDTH = 1080;
 
-function installFonts(): void {
-  installBrandFonts();
-  const style = document.createElement('style');
-  // Only the faces: the app's global typography must not restyle the host's card.
-  style.textContent = (typographyCss.match(/@font-face\s*\{[^}]*\}/g) ?? []).join('\n');
-  document.head.appendChild(style);
+/**
+ * The brand faces and the app's own, as bytes (see `fontFaces.ts`): only the
+ * faces, the app's global typography must not restyle the host's card.
+ */
+function loadFonts(): Promise<void> {
+  const apiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api';
+  const brand = brandFontFaceCss((file) => brandFontUrl(apiBase, file));
+  return loadFontFaces(`${brand}\n${typographyCss}`);
 }
 
 async function toJpeg(dataUrl: string, maxWidth = IMAGE_MAX_WIDTH): Promise<string> {
@@ -77,7 +84,9 @@ const STYLE = `
 `;
 
 async function mount(root: HTMLElement): Promise<void> {
-  installFonts();
+  // Started now, awaited before the first render: a capture before the faces
+  // are in bakes the fallback into the image.
+  const fontsReady = loadFonts();
   document.head.appendChild(el('style', { textContent: STYLE }));
   const status = el('p', { className: 'gw-note' }, ['Sharepic wird gezeichnet …']);
   status.setAttribute('role', 'status');
@@ -172,24 +181,27 @@ async function mount(root: HTMLElement): Promise<void> {
       );
       return;
     }
-    void runWidgetDraft(draft.data, {
-      compose: composeCreatorSharepic,
-      render: renderPreviews,
-      review,
-      applyPatch: (spec, patch) => applySharepicPatch(spec, patch).spec,
-      mint: async (spec, attributions) => {
-        const body = await chatMintBody({
-          canvasType: 'freeform',
-          initialProps: { creatorSpec: spec, attributions },
-        });
-        return {
-          canvasType: body.canvasType,
-          initialProps: body.initialProps,
-          format: body.format ?? null,
-          title: body.title ?? null,
-        };
-      },
-    })
+    void fontsReady
+      .then(() =>
+        runWidgetDraft(draft.data, {
+          compose: composeCreatorSharepic,
+          render: renderPreviews,
+          review,
+          applyPatch: (spec, patch) => applySharepicPatch(spec, patch).spec,
+          mint: async (spec, attributions) => {
+            const body = await chatMintBody({
+              canvasType: 'freeform',
+              initialProps: { creatorSpec: spec, attributions },
+            });
+            return {
+              canvasType: body.canvasType,
+              initialProps: body.initialProps,
+              format: body.format ?? null,
+              title: body.title ?? null,
+            };
+          },
+        })
+      )
       .then((result) => {
         if (result) show(result);
         else fail('Das Sharepic konnte nicht gezeichnet werden.');

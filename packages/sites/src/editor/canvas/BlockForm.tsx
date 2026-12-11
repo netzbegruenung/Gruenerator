@@ -3,18 +3,32 @@ import { type ReactNode } from 'react';
 
 import { AboutSectionEditor } from '../../components/editor/sections/AboutSectionEditor';
 import { ActionsSectionEditor } from '../../components/editor/sections/ActionsSectionEditor';
+import { CalloutSectionEditor } from '../../components/editor/sections/CalloutSectionEditor';
 import { ContactSectionEditor } from '../../components/editor/sections/ContactSectionEditor';
+import { FaqSectionEditor } from '../../components/editor/sections/FaqSectionEditor';
 import { HeroImageSectionEditor } from '../../components/editor/sections/HeroImageSectionEditor';
 import { HeroSectionEditor } from '../../components/editor/sections/HeroSectionEditor';
+import { HighlightsSectionEditor } from '../../components/editor/sections/HighlightsSectionEditor';
+import { MilestonesSectionEditor } from '../../components/editor/sections/MilestonesSectionEditor';
 import { SocialFeedSectionEditor } from '../../components/editor/sections/SocialFeedSectionEditor';
 import { ThemesSectionEditor } from '../../components/editor/sections/ThemesSectionEditor';
 import { useDraft } from '../../draft/SiteDraftContext';
 
 import { BlockBackgroundField } from './BlockBackgroundField';
+import { BlockHeadingBarField } from './BlockHeadingBarField';
+
+/** Blocks whose every field is text on the page: nothing to set in the form but bar and background. */
+const NoFields = () => null;
 
 const FORMS: Record<SiteBlockType, (props: { blockId: string }) => ReactNode> = {
   hero: HeroSectionEditor,
   about: AboutSectionEditor,
+  text: NoFields,
+  quote: NoFields,
+  callout: CalloutSectionEditor,
+  highlights: HighlightsSectionEditor,
+  faq: FaqSectionEditor,
+  milestones: MilestonesSectionEditor,
   heroImage: HeroImageSectionEditor,
   themes: ThemesSectionEditor,
   actions: ActionsSectionEditor,
@@ -24,7 +38,7 @@ const FORMS: Record<SiteBlockType, (props: { blockId: string }) => ReactNode> = 
 
 /**
  * The form of one block, without a frame: everything about it that is not text on the page
- * (links, networks, Instagram, card details, its background). The element panel and the sidebar
+ * (links, networks, Instagram, card details, the bar under its heading, its background). The element panel and the sidebar
  * both host it.
  */
 export function BlockForm({ blockId }: { blockId: string }) {
@@ -34,6 +48,7 @@ export function BlockForm({ blockId }: { blockId: string }) {
   return (
     <>
       <Form blockId={blockId} />
+      <BlockHeadingBarField blockId={blockId} />
       <BlockBackgroundField blockId={blockId} />
     </>
   );
