@@ -76,7 +76,21 @@ const canvas = (id: string, title: string, format: string | null = null): Canvas
   pageCount: 1,
 });
 
-type Entry = MediaItem | VideoContentItem | CanvasContentItem;
+type VideoProjectItem = Extract<MediathekItem, { kind: 'videoProject' }>;
+
+const videoProject = (id: string, title: string): VideoProjectItem => ({
+  kind: 'videoProject',
+  id,
+  title,
+  date: new Date().toISOString(),
+  href: `/studio/videoeditor/schnitt-${id}`,
+  deleteEndpoint: `/api/video-projects/${id}`,
+  creatorName: null,
+  accessType: 'owner',
+  thumbnailUrl: null,
+});
+
+type Entry = MediaItem | VideoContentItem | CanvasContentItem | VideoProjectItem;
 
 const toWire = (entry: Entry): MediathekItem =>
   'kind' in entry
@@ -150,6 +164,36 @@ function serve(
       }
       items = [{ ...source, id: `${source.id}-kopie`, title: `${source.title} (Kopie)` }, ...items];
       return HttpResponse.json({ newCanvasId: `${source.id}-kopie` }, { status: 201 });
+    }),
+    http.post(`${API}/subtitler/projects/:id/duplicate`, ({ params }) => {
+      const source = items.find((item) => item.id === params.id);
+      if (!source || !('kind' in source) || source.kind !== 'video') {
+        return HttpResponse.json({ success: false, error: 'x' }, { status: 404 });
+      }
+      items = [{ ...source, id: `${source.id}-kopie`, title: `Kopie: ${source.title}` }, ...items];
+      return HttpResponse.json(
+        { success: true, project: { id: `${source.id}-kopie` } },
+        { status: 201 }
+      );
+    }),
+    http.post(`${API}/video-projects/:id/duplicate`, ({ params }) => {
+      const source = items.find((item) => item.id === params.id);
+      if (!source || !('kind' in source) || source.kind !== 'videoProject') {
+        return HttpResponse.json({ error: 'x' }, { status: 404 });
+      }
+      items = [{ ...source, id: `${source.id}-kopie`, title: `Kopie: ${source.title}` }, ...items];
+      return HttpResponse.json(
+        {
+          id: `${source.id}-kopie`,
+          slug: `kopie-${source.id}`,
+          title: `Kopie: ${source.title}`,
+          aspect_ratio: '9:16',
+          created_at: source.date,
+          updated_at: source.date,
+          can_edit: true,
+        },
+        { status: 201 }
+      );
     }),
     http.patch(`${API}/canvas/:id`, async ({ params, request }) => {
       const { title } = (await request.json()) as { title: string };
@@ -227,6 +271,11 @@ function VideoEditorProbe() {
   return <p>Video-Editor {useLocation().search}</p>;
 }
 
+function VideoProjectProbe() {
+  const { pathname, search } = useLocation();
+  return <p>Videoprojekt {pathname + search}</p>;
+}
+
 function renderPage(route = '/studio') {
   return renderWithProviders(
     <Routes>
@@ -241,6 +290,7 @@ function renderPage(route = '/studio') {
       />
       <Route path="/studio/canvas/:id" element={<CanvasProbe />} />
       <Route path="/studio/videoeditor" element={<VideoEditorProbe />} />
+      <Route path="/studio/videoeditor/:slug" element={<VideoProjectProbe />} />
       <Route path="/chat" element={<p>Chat</p>} />
       <Route path="/boards/:id" element={<p>Whiteboard-Editor</p>} />
     </Routes>,
@@ -633,14 +683,77 @@ describe('StudioPage', () => {
     );
   });
 
-  it('offers no design actions on a Reel', async () => {
+  it('offers no design-only actions on a Reel, and duplicates it', async () => {
     serve([reel('r1', 'Wahlkampf-Reel')]);
     const user = userEvent.setup();
     renderPage();
+    const list = await library();
 
-    await user.click(await screen.findByRole('button', { name: 'Aktionen für Wahlkampf-Reel' }));
+    await user.click(await list.findByRole('button', { name: 'Aktionen für Wahlkampf-Reel' }));
     expect(await screen.findByRole('menuitem', { name: /Papierkorb/ })).toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Duplizieren' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Als Vorlage speichern' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Im Chat bearbeiten' })).toBeNull();
+    await user.click(screen.getByRole('menuitem', { name: 'Duplizieren' }));
+
+    expect(await list.findByRole('button', { name: 'Kopie: Wahlkampf-Reel' })).toBeInTheDocument();
+  });
+
+  it('duplicates a Video-Editor project', async () => {
+    serve([videoProject('v1', 'Sommerfest')]);
+    const user = userEvent.setup();
+    renderPage();
+    const list = await library();
+
+    await user.click(await list.findByRole('button', { name: 'Aktionen für Sommerfest' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Duplizieren' }));
+
+    expect(await list.findByRole('button', { name: 'Kopie: Sommerfest' })).toBeInTheDocument();
+  });
+
+  it('downloads a Video-Editor project by opening it with the export order', async () => {
+    serve([videoProject('v1', 'Sommerfest')]);
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Aktionen für Sommerfest' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Herunterladen' }));
+
+    expect(
+      await screen.findByText('Videoprojekt /studio/videoeditor/schnitt-v1?export=1')
+    ).toBeInTheDocument();
+  });
+
+  it('shares a Video-Editor project with its editor link', async () => {
+    serve([videoProject('v1', 'Sommerfest')]);
+    server.use(
+      http.get(`${API}/docs/v1/permissions`, () => HttpResponse.json([])),
+      http.get(`${API}/docs/v1/share`, () =>
+        HttpResponse.json({ share_mode: 'authenticated', share_permission: 'editor' })
+      ),
+      http.get(`${API}/docs/groups/me`, () => HttpResponse.json([])),
+      http.get(`${API}/docs/v1/groups`, () => HttpResponse.json([]))
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Aktionen für Sommerfest' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Teilen' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Videoprojekt teilen' });
+    expect(
+      await within(dialog).findByDisplayValue('http://localhost/studio/videoeditor/schnitt-v1')
+    ).toBeInTheDocument();
+  });
+
+  it('opens a Mediathek video in the Video-Editor', async () => {
+    serve([mediaItem('b', { mediaType: 'video', mimeType: 'video/mp4', title: 'Rede' })]);
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Aktionen für Rede' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Im Video-Editor öffnen' }));
+
+    expect(await screen.findByText('Video-Editor ?mediathek=b')).toBeInTheDocument();
   });
 
   it('moves a Reel to the trash through its own endpoint', async () => {

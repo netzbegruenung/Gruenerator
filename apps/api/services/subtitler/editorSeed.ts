@@ -18,6 +18,7 @@ import {
   type VideoAspectRatio,
 } from '@gruenerator/contracts';
 
+import { type SharedMediaRow } from '../../types/media.js';
 import { getSharedMediaService } from '../sharedMediaService.js';
 
 import { type SubtitlerProjectService } from './ProjectService.js';
@@ -211,5 +212,35 @@ export async function buildEditorSeed(
       heightPreference: heightPreferenceFor(project.height_preference),
       words: wordsForEditor(project.words ?? null, parseSegments(project.subtitles ?? '')),
     },
+  };
+}
+
+/**
+ * A Mediathek video for the editor („Im Video-Editor öffnen“ on its card), in
+ * the same shape as a Reel's seed so the editor builds it with the same code:
+ * one clip, no captions. Size and duration come from the poster job; without
+ * them the editor still plays the clip on a 9:16 canvas.
+ */
+export function buildMediaEditorSeed(
+  item: Pick<
+    SharedMediaRow,
+    'share_token' | 'title' | 'original_filename' | 'duration' | 'image_metadata'
+  >,
+  locale: EditorLocale = 'de-DE'
+): SubtitlerEditorSeed {
+  const size = displaySize(item.image_metadata ?? {});
+  return {
+    title: item.title || item.original_filename || 'Video',
+    video: {
+      shareToken: item.share_token,
+      duration: Number(item.duration ?? 0) || 0,
+      width: size?.width ?? null,
+      height: size?.height ?? null,
+      clipStarts: [0],
+    },
+    aspectRatio: aspectRatioFor(size),
+    captionTemplate: captionTemplateFor(null, locale),
+    heightPreference: heightPreferenceFor(null),
+    words: [],
   };
 }
