@@ -57,4 +57,29 @@ describe('publishedSite', () => {
     expect(parsePublishedSnapshot({ published_snapshot: MINIMAL })?.site_title).toBe(
       'Anna Beispiel'
     ));
+
+  it('serves a card hero with its claim', () => {
+    const claim = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'Für ein Berlin, das ' },
+            { type: 'text', text: 'zusammenhält', marks: [{ type: 'highlight' }] },
+          ],
+        },
+      ],
+    };
+    const snapshot = {
+      ...MINIMAL,
+      sections: { blocks: [{ id: 'hero', type: 'hero', layout: 'karte', claim }] },
+    };
+    expect(parsePublishedSnapshot({ published_snapshot: snapshot })?.sections.blocks[0]).toEqual({
+      id: 'hero',
+      type: 'hero',
+      layout: 'karte',
+      claim,
+    });
+  });
 });

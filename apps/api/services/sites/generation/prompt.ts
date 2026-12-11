@@ -39,6 +39,8 @@ REGELN
 LÄNGEN
 - hero.heading: NUR der Name der Person (z. B. „Lena Hoffmann“), höchstens 60 Zeichen
 - hero.text: kurze Vorstellung, die mit Begrüßung und dem Namen der Person beginnt, dazu politische Rolle und Motivation, höchstens 160 Zeichen
+- hero.claim: Spruch für den Kopf der Seite, eine Aussage über den Ort oder das wichtigste Thema der Person, ohne Namen und ohne Begrüßung, höchstens 60 Zeichen; keine Allerweltsformel wie „Gemeinsam für …“, nicht derselbe Satz wie hero_image.title
+- hero.claimHighlight: das eine Wort oder die kurze Wortgruppe aus hero.claim, die farbig hervorgehoben wird, genau so geschrieben wie in hero.claim
 - about.title: höchstens 30 Zeichen
 - about.content: persönliche Geschichte, Werdegang und politische Vision, 100 bis 150 Wörter, 2 bis 3 kurze Absätze durch Leerzeilen getrennt, kein HTML
 - hero_image.title: Slogan, der das wichtigste Thema der Person greifbar macht, höchstens 60 Zeichen; keine Allerweltsformel wie „Gemeinsam für …“
