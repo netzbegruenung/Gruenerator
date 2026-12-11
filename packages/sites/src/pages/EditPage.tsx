@@ -49,9 +49,25 @@ export function EditPage({ handle }: EditPageProps) {
     );
   }
 
+  // Set by the create flow; cleared once answered, so a reload does not ask again.
+  const state = typeof routeState === 'object' && routeState !== null ? routeState : {};
+  const chooseHero = 'chooseHero' in state && state.chooseHero === true;
+  const heroChosen = () => {
+    const { chooseHero: _asked, ...rest } = state as Record<string, unknown>;
+    void navigate(paths.site(site.subdomain), { replace: true, state: rest });
+  };
+
   return (
     <CurrentSiteProvider value={{ site, role, group, public_origin: publicOrigin }}>
-      <SiteEditor key={site.id} site={site} role={role} group={group} onBack={back} />
+      <SiteEditor
+        key={site.id}
+        site={site}
+        role={role}
+        group={group}
+        onBack={back}
+        chooseHero={chooseHero}
+        onHeroChosen={heroChosen}
+      />
     </CurrentSiteProvider>
   );
 }

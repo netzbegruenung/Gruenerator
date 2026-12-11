@@ -1,6 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../../../SitesContext', () => ({
+  useAuth: () => ({ user: { id: 'u1', locale: 'de-DE' } }),
+}));
 
 import { renderWithDraft } from '../../../test/renderWithDraft';
 
