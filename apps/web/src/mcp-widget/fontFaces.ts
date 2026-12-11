@@ -10,9 +10,7 @@
  * built from an ArrayBuffer is not a font request at all.
  *
  * The URLs resolve against the app origin the caller passes, not against
- * `document.baseURI`: claude.ai ignores the shell's `<base href>` (its CSP says
- * `base-uri 'self'`), so the base stays on the sandbox host, which answers every
- * font with 404 (measured 11.12.2026).
+ * `document.baseURI`, which claude.ai leaves on the sandbox host (see `appBase.ts`).
  */
 
 export interface FontFaceSource {

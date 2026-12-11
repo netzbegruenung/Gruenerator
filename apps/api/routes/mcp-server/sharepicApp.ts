@@ -9,9 +9,11 @@
  * check it (`sharepic_review`), and saves canvas plus thumbnail
  * (`sharepic_save`). Both helpers are app-only: the model never sees them.
  *
- * What makes it load (measured 10.12.2026 in both hosts): the shell's
- * `<base href>` points every root-relative URL of the bundle at APP_BASE_URL
- * (CSP `baseUriDomains`), and that origin answers the sandbox with CORS —
+ * What makes it load (measured 10.12.2026 in both hosts): the shell imports
+ * the bundle from APP_BASE_URL by absolute URL, and the widget points its
+ * root-relative URLs there itself (`apps/web/src/mcp-widget/appBase.ts`) —
+ * claude.ai ignores the shell's `<base href>` despite `baseUriDomains`
+ * (measured 11.12.2026). That origin answers the sandbox with CORS —
  * `apps/web/Dockerfile` for module, emoji and illustrations,
  * `config/mcpAppCors.ts` for fonts and signed photos.
  *
