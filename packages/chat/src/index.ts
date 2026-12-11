@@ -8,6 +8,23 @@ export {
 
 // Confirm/reject flow for chat-proposed actions (shared POST; platform cards render around it)
 export { confirmChatAction, type ConfirmActionOutcome } from './lib/confirmAction';
+
+// Alt text of one carousel slide, and the sharepic placeholder bloom as data;
+// both barrels export them so web and app read the same values.
+export { slideAltText } from './lib/slideAltText';
+export {
+  BLOOM_COLORS,
+  BLOOM_FLOWERS,
+  BLOOM_TINT,
+  BLOOM_VIEWBOX,
+  DRAW_BEZIER,
+  TINT_DELAY_S,
+  TINT_DURATION_S,
+  TINT_OPACITY,
+  WILT_S,
+  bloomElapsedMs,
+  type BloomFlower,
+} from './lib/sharepicBloom';
 export {
   countOpenConfirmCards,
   useConfirmActionStore,

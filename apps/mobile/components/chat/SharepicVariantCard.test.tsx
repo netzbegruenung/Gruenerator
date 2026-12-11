@@ -22,11 +22,23 @@ jest.mock('@gruenerator/chat', () => {
   useSharepicLiveStore.getState = () => state;
   return {
     useSharepicLiveStore,
+    slideAltText: (_page: unknown, index: number, count: number) =>
+      `Karussell-Folie ${index + 1} von ${count}`,
     useAgentStore: { getState: () => ({ currentThreadId: 'thread-1' }) },
   };
 });
 jest.mock('@gruenerator/shared/api', () => ({ getContractsClient: jest.fn() }));
-jest.mock('../../hooks/useSharepicPreview', () => ({ useSharepicPreview: jest.fn() }));
+jest.mock('../../hooks/useSharepicPreview', () => ({
+  useSharepicPreview: jest.fn(),
+  useSharepicPages: (variant: { pages?: unknown[] }) => variant.pages ?? [],
+}));
+// The bloom is an SVG animation with its own clock; the card only decides when it shows.
+jest.mock('./SharepicBloom', () => {
+  const { View } = jest.requireActual<{ View: React.ComponentType<{ testID: string }> }>(
+    'react-native'
+  );
+  return { SharepicBloom: () => <View testID="sharepic-bloom" /> };
+});
 jest.mock('../../services/imageStudio', () => ({
   saveImageToGallery: jest.fn(async () => undefined),
 }));
@@ -136,6 +148,71 @@ describe('SharepicVariantCard', () => {
     expect(router.push).not.toHaveBeenCalled();
     expect(Haptics.impactAsync).not.toHaveBeenCalled();
     expect(screen.queryByText('Im Studio bearbeiten')).toBeNull();
+  });
+
+  it('draws the bloom while a sharepic is drawn', async () => {
+    preview('rendering');
+    await render(<SharepicVariantCard data={data(null)} theme={lightTheme} />);
+    expect(screen.getByTestId('sharepic-bloom')).toBeTruthy();
+  });
+
+  it('carries „Bearbeiten" and a save button on the picture, as on web', async () => {
+    preview('ready');
+    await render(<SharepicVariantCard data={data()} theme={lightTheme} />);
+    await fireEvent.press(screen.getByLabelText('Sharepic speichern'));
+    await settle();
+    expect(saveImageToGallery).toHaveBeenCalledWith(IMAGE);
+
+    await fireEvent.press(screen.getByText('Bearbeiten'));
+    await settle();
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/(fullscreen)/web-viewer',
+      params: { path: '/studio/canvas/canvas-1', title: 'Sharepic' },
+    });
+  });
+
+  it('shows every slide of a carousel, each drawn on its own', async () => {
+    preview('ready');
+    const deck = {
+      variants: [
+        {
+          id: 'deck',
+          canvasType: 'freeform',
+          initialProps: {},
+          pages: [{ headline: 'A' }, { headline: 'B' }, { headline: 'C' }],
+          canvasId: 'canvas-1',
+        },
+      ],
+    } as unknown as SharepicData;
+    await render(<SharepicVariantCard data={deck} theme={lightTheme} />);
+    // The pager pages by its own width, known after layout.
+    await fireEvent(screen.getByTestId('chat-sharepic-deck'), 'layout', {
+      nativeEvent: { layout: { width: 320, height: 400 } },
+    });
+
+    expect(screen.getAllByTestId('chat-sharepic')).toHaveLength(3);
+    expect(screen.getByLabelText('Karussell-Folie 3 von 3')).toBeTruthy();
+    expect(screen.getByText('1/3', { includeHiddenElements: true })).toBeTruthy();
+    const pagesAsked = mockPreview.mock.calls.map((call) => call[1]);
+    expect(new Set(pagesAsked)).toEqual(new Set([0, 1, 2]));
+  });
+
+  it('draws a deck cut down to one slide from that slide, not the original props', async () => {
+    preview('ready');
+    const deck = {
+      variants: [
+        {
+          id: 'deck',
+          canvasType: 'freeform',
+          initialProps: {},
+          pages: [{ headline: 'Übrig' }],
+          canvasId: 'canvas-1',
+        },
+      ],
+    } as unknown as SharepicData;
+    await render(<SharepicVariantCard data={deck} theme={lightTheme} />);
+    expect(screen.getAllByTestId('chat-sharepic')).toHaveLength(1);
+    expect(mockPreview).toHaveBeenCalledWith(expect.objectContaining({ id: 'deck' }), 0);
   });
 
   it('offers the actions to screen readers, which cannot rely on a long press', async () => {
