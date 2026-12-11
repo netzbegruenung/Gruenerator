@@ -7,11 +7,8 @@ vi.mock('../../SitesContext', () => ({
 }));
 
 // The tab contents have their own tests; here they only need to be recognisable.
-vi.mock('../../components/editor/legal/LegalPanel', () => ({
-  LegalPanel: () => <p>Impressum-Formular</p>,
-}));
 vi.mock('../../components/editor/settings/SettingsPanel', () => ({
-  SettingsPanel: () => <p>Adress-Formular</p>,
+  SettingsPanel: () => <p>Adresse, Impressum und Domain</p>,
 }));
 vi.mock('../../components/editor/settings/DesignPanel', () => ({
   DesignPanel: () => <p>Design-Formular</p>,
@@ -81,7 +78,7 @@ describe('site sidebar', () => {
       within(nav)
         .getAllByRole('button')
         .map((b) => b.getAttribute('aria-label'))
-    ).toEqual(['Bausteine hinzufügen', 'Seite ordnen', 'Design', 'Einstellungen', 'Impressum']);
+    ).toEqual(['Bausteine hinzufügen', 'Seite ordnen', 'Design', 'Einstellungen']);
 
     await user.click(screen.getByRole('button', { name: 'Design' }));
     expect(screen.getByRole('region', { name: 'Design' })).toHaveTextContent('Design-Formular');
@@ -103,16 +100,16 @@ describe('site sidebar', () => {
 
     await user.click(screen.getByRole('button', { name: 'Einstellungen' }));
     expect(screen.getByRole('region', { name: 'Einstellungen' })).toHaveTextContent(
-      'Adress-Formular'
+      'Adresse, Impressum und Domain'
     );
     expect(useEditorStore.getState().elementPanel).toBeNull();
   });
 
-  it('opens the Impressum when a publish issue points there', () => {
+  it('opens the settings with the Impressum when a publish issue points there', () => {
     renderSidebar();
     act(() => useEditorStore.getState().focusPath('legal', 'legal.name'));
-    expect(screen.getByRole('region', { name: 'Impressum' })).toHaveTextContent(
-      'Impressum-Formular'
+    expect(screen.getByRole('region', { name: 'Einstellungen' })).toHaveTextContent(
+      'Adresse, Impressum und Domain'
     );
   });
 
@@ -144,9 +141,9 @@ describe('site sidebar', () => {
   it('is a bottom bar with a sheet on a phone', async () => {
     setViewport(true);
     const { user } = renderSidebar();
-    await user.click(screen.getByRole('button', { name: 'Impressum' }));
+    await user.click(screen.getByRole('button', { name: 'Einstellungen' }));
     const sheet = document.getElementById('canvas-sidebar-panel');
     expect(sheet?.tagName).toBe('SECTION');
-    expect(sheet).toHaveAttribute('aria-label', 'Impressum');
+    expect(sheet).toHaveAttribute('aria-label', 'Einstellungen');
   });
 });

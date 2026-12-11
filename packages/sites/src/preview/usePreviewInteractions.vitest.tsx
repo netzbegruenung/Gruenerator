@@ -132,10 +132,13 @@ describe('focusPath', () => {
     });
     act(() => focusPath('legal', 'legal.name'));
     expect(useEditorStore.getState()).toMatchObject({
-      sidebarTab: 'impressum',
+      sidebarTab: 'einstellungen',
       elementPanel: null,
     });
-    act(() => focusPath('settings', 'subdomain'));
+    act(() => {
+      useEditorStore.getState().openSidebarTab(null);
+      focusPath('settings', 'subdomain');
+    });
     expect(useEditorStore.getState().sidebarTab).toBe('einstellungen');
   });
 });
