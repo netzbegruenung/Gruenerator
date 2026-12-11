@@ -11,6 +11,25 @@ interface ToolFavoritesActions {
   isFavorite: (id: string) => boolean;
 }
 
+/**
+ * v0 → v1: the Vorlagen tile folded into the Studio (the catalogue opens from
+ * there), so a starred `vorlagen` becomes `studio`, in its place and only once.
+ */
+export function migrateToolFavorites(persisted: unknown): ToolFavoritesState {
+  const raw =
+    persisted && typeof persisted === 'object'
+      ? (persisted as { favorites?: unknown }).favorites
+      : null;
+  if (!Array.isArray(raw)) return { favorites: [] };
+  const favorites: string[] = [];
+  for (const id of raw) {
+    if (typeof id !== 'string') continue;
+    const next = id === 'vorlagen' ? 'studio' : id;
+    if (!favorites.includes(next)) favorites.push(next);
+  }
+  return { favorites };
+}
+
 export const useToolFavoritesStore = create<ToolFavoritesState & ToolFavoritesActions>()(
   persist(
     (set, get) => ({
@@ -27,7 +46,9 @@ export const useToolFavoritesStore = create<ToolFavoritesState & ToolFavoritesAc
     }),
     {
       name: 'gruenerator-tool-favorites',
+      version: 1,
       storage: createJSONStorage(() => AsyncStorage),
+      migrate: (persisted) => migrateToolFavorites(persisted),
     }
   )
 );
