@@ -29,7 +29,7 @@ export const TOOL_NOTES: Record<string, ToolNote> = {
   office: {
     note: 'Der Sammelpunkt für alles, woran man schreibt und plant: Dokumente, Boards, Tabellen und Präsentationen. Alle vier liegen im selben System, teilen sich Ordner und Freigaben und lassen sich gemeinsam bearbeiten.',
     platform: ['web', 'desktop', 'mobile'],
-    readMore: { label: 'Office', href: '/docs/guides/texte-dokumente/dokument-teilen' },
+    readMore: { label: 'Office', href: '/docs/guides/texte-dokumente/dokument-bearbeiten' },
   },
   canvas: {
     note: 'Alles Visuelle auf einer Seite: oben die Werkzeuge, darunter deine Mediathek mit allen Videos, Sharepics, KI-Bildern, Uploads und Audios — per Ziehen hochladen, filtern, durchsuchen, Titel und Alt-Text pflegen, teilen oder in den Papierkorb verschieben. Sharepics und KI-Bilder entstehen im Chat und landen von selbst hier.',
@@ -48,7 +48,7 @@ export const TOOL_NOTES: Record<string, ToolNote> = {
   docs: {
     note: 'Ein Textdokument für Anträge, Pressemitteilungen, Protokolle und Notizen. Mehrere Personen können gleichzeitig schreiben.',
     platform: ['web', 'desktop', 'mobile'],
-    readMore: { label: 'Dokumente', href: '/docs/guides/texte-dokumente/dokument-teilen' },
+    readMore: { label: 'Dokumente', href: '/docs/guides/texte-dokumente/dokument-bearbeiten' },
   },
   boards: {
     note: 'Ein Kanban-Board für Aufgaben und Redaktionsplanung. Der Grünerator kann in Karten mitarbeiten und ganze Spalten automatisch befüllen.',

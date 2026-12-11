@@ -4,9 +4,9 @@ laender: [de, at]
 sidebar_position: 1
 sidebar_custom_props:
   einstieg: true
-tags: [wissen, notebooks]
+tags: [wissen, notebooks, zusammenarbeit]
 title: Eigenes Notebook
-description: 'In zehn Minuten eure Dokumente zu einem durchsuchbaren Notebook bündeln — für Anträge, Beschlüsse, Programme oder Pressemitteilungen.'
+description: 'In zehn Minuten eure Dokumente zu einem durchsuchbaren Notebook bündeln, mit dem Team teilen oder im Marktplatz listen.'
 ---
 
 # Wie erstelle ich ein eigenes Notebook?
@@ -43,16 +43,30 @@ Du kannst bestehende Quellen im Notebook-Editor ergänzen und unter **Alle Quell
 - **Aus Docs importieren:** Wähle die vorhandenen Dokumente aus, deren Text durchsuchbar werden soll.
 - **Von einer Website:** Gib die Adresse einer WordPress-Website ein und wähle Beiträge, Seiten oder Rubriken aus. Bei anderen Websites kannst du heruntergeladene Dokumente hochladen.
 
+## Notebook teilen
+
+Nach dem Anlegen gehört das Notebook dir. Du kannst es einem Team zur Verfügung stellen oder es für angemeldete Personen deines Landes freigeben.
+
+1. Öffne im Browser **Projekte → Deine Notebooks**. Klicke im Drei-Punkte-Menü des eigenen Notebooks auf **Bearbeiten**.
+2. Klicke oben rechts auf **Teilen**. Hier stellst du die Sichtbarkeit ein. Über das Teilen-Menü direkt an der Notebook-Karte kannst du alternativ den Link kopieren oder das Notebook zu einem Projekt hinzufügen.
+3. Wähle **Privat**, **Mit Projekten geteilt** oder **Mit Anmeldung**. Bei **Mit Anmeldung** ist das Notebook für eingeloggte Personen aus deinem Land sichtbar.
+4. Bei einer **Projektfreigabe** wählst du die Projekte und legst fest, wer das Notebook bearbeiten darf. Das kannst du auf dich, auf die Projekt-Admins oder auf alle Mitglieder der ausgewählten Projekte begrenzen.
+
+## Im Marktplatz listen
+
+Schalte im Modus **Mit Anmeldung** zusätzlich **Auf „Öffentlich“ listen** ein. Bestätige, dass du die Daten besitzt oder die Rechte zur Veröffentlichung hast oder dass die Inhalte öffentlich verfügbar sind. Der Eintrag ist anschließend im Marktplatz auffindbar. Du kannst stattdessen im Marktplatz über **+ → Element hinzufügen** beginnen.
+
+Gemerkte, geteilte und eigene Notebooks findest du unter **Projekte → Deine Notebooks** wieder. Im Chat wählst du geteilte Notebooks mit `@` aus.
+
 ## Wenn etwas nicht klappt
 
-Wenn eine Quelle rot als **Nicht durchsuchbar** markiert ist, lies den Grund in der Dokumentenliste. Bei einer leeren oder beschädigten Datei lade eine lesbare Fassung erneut hoch. Ein gescanntes oder großes PDF braucht möglicherweise länger für die Texterkennung und Indexierung.
-
-## Teilen und veröffentlichen
-
-Öffne ein eigenes Notebook unter **Projekte → Deine Notebooks → Bearbeiten → Teilen**. Dort vergibst du die Sichtbarkeit. [Der Guide zum Teilen und Listen im Marktplatz](./notebook-teilen.md) zeigt die einzelnen Rechte.
+- **Eine Quelle ist rot als „Nicht durchsuchbar“ markiert?** Lies den Grund in der Dokumentenliste. Bei einer leeren oder beschädigten Datei lade eine lesbare Fassung erneut hoch. Ein gescanntes oder großes PDF braucht möglicherweise länger für die Texterkennung und Indexierung.
+- **„Teilen“ fehlt im Editor?** Der Dialog zur Sichtbarkeit steht der Person zur Verfügung, der das Notebook gehört.
+- **Das Notebook erscheint nicht im Marktplatz?** Kontrolliere die Listung und die Rechtebestätigung. Der Marktplatz berücksichtigt das Land des Kontos.
 
 ## Weiterlesen
 
+- [Marktplatz nutzen](../einrichten/marktplatz-nutzen.mdx)
 - [Ein gelöschtes Notebook wiederherstellen](./inhalte-wiederherstellen.md)
 - [Wie binde ich die Grüne Wolke ein?](../verbinden/gruene-wolke-einbinden.md) — Voraussetzung, um Wolke-Ordner anzuhängen
 - [Landesverband-Rezepte](/docs/guides/einrichten/landesverband-einrichten#rezepte-nutzen) — Österreich: vorgefertigte Wissensdatenbank der Grünen Österreich

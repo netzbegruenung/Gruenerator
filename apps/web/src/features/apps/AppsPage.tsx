@@ -230,7 +230,7 @@ const AppCardsGrid = ({ device }: { device: VisitorDevice }) => (
           </a>
         </Button>
         <a
-          href={`${getDocsUrl()}/docs/guides/einrichten/iphone-ipad-app-installieren`}
+          href={`${getDocsUrl()}/docs/guides/einrichten/app-installieren#iphone-und-ipad`}
           target="_blank"
           rel="noopener noreferrer"
           className="mt-1 inline-flex items-center gap-1.5 text-xs text-link underline underline-offset-2 hover:opacity-80"
@@ -255,7 +255,7 @@ const AppCardsGrid = ({ device }: { device: VisitorDevice }) => (
           </a>
         </Button>
         <a
-          href={`${getDocsUrl()}/docs/guides/einrichten/android-app-installieren`}
+          href={`${getDocsUrl()}/docs/guides/einrichten/app-installieren#android`}
           target="_blank"
           rel="noopener noreferrer"
           className="mt-1 inline-flex items-center gap-1.5 text-xs text-link underline underline-offset-2 hover:opacity-80"
