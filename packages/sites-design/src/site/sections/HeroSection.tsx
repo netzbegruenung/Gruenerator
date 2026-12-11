@@ -112,10 +112,23 @@ function ClaimText({ ctx, place }: HeroProps) {
 }
 
 /**
- * A claim on the full photo. `vollbild`: the text stands on the photo, darkened from the side
- * the text sits on: the black reaches from the left edge to the end of the text (never lighter
- * than `--site-hero-scrim-edge` under a word) and fades out 10rem further, so the rest of the
- * photo stays bright. The layer hangs off the text block, the hero's `overflow-hidden` clips it.
+ * The darkening behind text on the full photo, from the side the text sits on: the black reaches
+ * from the left edge to the end of the text (never lighter than `--site-hero-scrim-edge` under a
+ * word, enough for body text on a white photo, `photoContrast.vitest.ts`) and fades out 10rem
+ * further, so the rest of the photo stays bright. It hangs off the text block (which must be
+ * `relative`), the hero's `overflow-hidden` clips it.
+ */
+function TextScrim() {
+  return (
+    <div
+      aria-hidden="true"
+      className="site:absolute site:inset-y-[-100vh] site:-right-40 site:left-[-100vw] site:-z-10 site:bg-[linear-gradient(to_right,rgb(0_0_0/var(--site-hero-scrim-core))_calc(100%-22rem),rgb(0_0_0/var(--site-hero-scrim-edge))_calc(100%-10rem),transparent)]"
+    />
+  );
+}
+
+/**
+ * A claim on the full photo. `vollbild`: the text stands on the photo over a `TextScrim`.
  * `karte`: the text stands on a deep green card at the bottom left, the photo stays untouched.
  */
 /**
@@ -153,10 +166,7 @@ function ClaimHero({ ctx, place }: HeroProps) {
           </div>
         ) : (
           <div className="site:relative site:max-w-[40rem] site:min-w-0">
-            <div
-              aria-hidden="true"
-              className="site:absolute site:inset-y-[-100vh] site:-right-40 site:left-[-100vw] site:-z-10 site:bg-[linear-gradient(to_right,rgb(0_0_0/var(--site-hero-scrim-core))_calc(100%-22rem),rgb(0_0_0/var(--site-hero-scrim-edge))_calc(100%-10rem),transparent)]"
-            />
+            <TextScrim />
             <ClaimText ctx={ctx} place={place} />
           </div>
         )}
@@ -202,7 +212,7 @@ function PortraitHero({ ctx, place }: HeroProps) {
 }
 
 /**
- * Variant 2: the portrait fills the hero, the text sits on a dark gradient at the bottom left.
+ * Variant 2: the portrait fills the hero, the text sits at the bottom left over a `TextScrim`.
  * Without a portrait the hero is the deep green ground.
  */
 function FullBleedHero({ ctx, place }: HeroProps) {
@@ -228,11 +238,6 @@ function FullBleedHero({ ctx, place }: HeroProps) {
             // A portrait cut to a wide frame keeps the face: without a chosen point, aim high.
             className={`site:absolute site:inset-0 site:-z-20 ${focus ? '' : 'site:[&_img]:object-[50%_20%]'}`}
           />
-          {/* Darker where the text sits (left and bottom), lighter where a face usually is. */}
-          <div
-            aria-hidden="true"
-            className="site:absolute site:inset-0 site:-z-10 site:bg-[linear-gradient(to_right,rgb(0_0_0/0.6),rgb(0_0_0/0.2)_55%,transparent_80%),linear-gradient(to_top,rgb(0_0_0/0.55),transparent_60%)]"
-          />
         </>
       ) : (
         <div
@@ -242,7 +247,8 @@ function FullBleedHero({ ctx, place }: HeroProps) {
         />
       )}
       <div className={`${CONTAINER} site:w-full`}>
-        <div className="site:max-w-[40rem] site:min-w-0">
+        <div className="site:relative site:max-w-[40rem] site:min-w-0">
+          {hasImage && <TextScrim />}
           <HeroText ctx={ctx} place={place} />
         </div>
       </div>
