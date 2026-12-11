@@ -140,7 +140,9 @@ function autoGround(
 /**
  * Ground per block id over the blocks the page shows. A chosen background is kept as chosen;
  * automatic blocks step aside from their neighbours so two blocks never melt into one band
- * unless the person chose so. Hidden blocks (only on the editor canvas) take their own ground and
+ * unless the person chose so. The one exception is text: an automatic text block right below
+ * another text block keeps that ground, so a longer text broken up into sections reads as one,
+ * as gruene.at sets its text modules on one white band. Hidden blocks (only on the editor canvas) take their own ground and
  * are skipped as neighbours, so the editor paints the others exactly as the published page does.
  */
 export function blockGrounds(
@@ -156,6 +158,7 @@ export function blockGrounds(
       ? backgroundGround(block.background, locale)
       : null;
   let above: SiteGround | null = null;
+  let aboveType: SiteBlock['type'] | null = null;
   let shownIndex = 0;
   for (const block of blocks) {
     const own = ownGround(block, variant, locale, hasPortrait);
@@ -167,9 +170,32 @@ export function blockGrounds(
     const ground: SiteGround =
       own === 'photo' || chosen(block)
         ? own
-        : autoGround(own, above, chosen(shown[shownIndex]), locale);
+        : block.type === 'text' && aboveType === 'text' && above
+          ? above
+          : autoGround(own, above, chosen(shown[shownIndex]), locale);
     grounds.set(block.id, ground);
     above = ground;
+    aboveType = block.type;
   }
   return grounds;
+}
+
+/**
+ * Ids of the shown blocks that stand on the same ground as the shown block above them. The page
+ * draws such a pair as one band with a short gap instead of two full section paddings. Photos are
+ * never joined: each brings its own picture.
+ */
+export function joinedToAbove(
+  blocks: readonly SiteBlock[],
+  grounds: ReadonlyMap<string, SiteGround>
+): Set<string> {
+  const joined = new Set<string>();
+  let above: SiteGround | null = null;
+  for (const block of blocks) {
+    if (block.hidden) continue;
+    const ground = grounds.get(block.id) ?? null;
+    if (ground && ground !== 'photo' && ground === above) joined.add(block.id);
+    above = ground;
+  }
+  return joined;
 }

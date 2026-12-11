@@ -54,8 +54,8 @@ export function HeroImageSection({
           <SectionHeading
             id={`${anchor}-titel`}
             field={titleField}
+            bar={band.headingBar}
             center
-            accent={false}
             className="site:mx-auto site:max-w-[20ch] site:text-banner"
           >
             {editableText(ctx, titleField, copy.editBannerTitle, title)}
