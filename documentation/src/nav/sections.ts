@@ -94,7 +94,7 @@ export const QUICK_TASKS: QuickTask[] = [
   {
     label: 'Gemeinsam an einem Dokument arbeiten',
     description: 'Texte in Echtzeit zu mehreren schreiben, teilen und versionieren.',
-    to: '/docs/guides/texte-dokumente/dokument-teilen',
+    to: '/docs/guides/texte-dokumente/dokument-bearbeiten',
   },
   {
     label: 'Eine Präsentation bauen',
