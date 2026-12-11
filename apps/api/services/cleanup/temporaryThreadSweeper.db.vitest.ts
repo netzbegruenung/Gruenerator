@@ -74,8 +74,14 @@ const exists = async (id: string): Promise<boolean> =>
   (await pool.query('SELECT 1 FROM chat_threads WHERE id = $1', [id])).rows.length > 0;
 
 describe.skipIf(!url)('temporaryThreadSweeper gegen Postgres', () => {
+  const dbName = `tempsweep_${randomUUID().replace(/-/g, '')}`;
+  const admin = new pg.Pool({ connectionString: url });
+
   beforeAll(async () => {
-    pool = new pg.Pool({ connectionString: url });
+    await admin.query(`CREATE DATABASE ${dbName}`);
+    const target = new URL(url!);
+    target.pathname = `/${dbName}`;
+    pool = new pg.Pool({ connectionString: target.toString() });
     expect(await runMigrations(pool)).toBe(true);
     await pool.query(`INSERT INTO profiles (id, email) VALUES ($1, $2)`, [
       A,
@@ -84,6 +90,8 @@ describe.skipIf(!url)('temporaryThreadSweeper gegen Postgres', () => {
   });
   afterAll(async () => {
     await pool?.end();
+    await admin.query(`DROP DATABASE IF EXISTS ${dbName}`);
+    await admin.end();
   });
 
   it('deletes a temporary thread whose last message is older than 24 h', async () => {
