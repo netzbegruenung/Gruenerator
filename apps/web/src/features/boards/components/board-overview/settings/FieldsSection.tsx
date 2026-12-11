@@ -62,14 +62,6 @@ export const FieldsSection = memo(function FieldsSection({
 
   return (
     <section className="flex w-full max-w-[42rem] flex-col gap-md">
-      <div>
-        <h2 className="text-base font-semibold text-foreground">Felder</h2>
-        <p className="mt-0.5 text-sm text-grey-500">
-          Spalten dieses Boards. Systemfelder sind gesperrt; Auswahlfelder haben benannte, farbige
-          Optionen.
-        </p>
-      </div>
-
       <div className="space-y-2">
         {fields
           .filter((f) => !HIDDEN_FIELD_IDS.has(f.id))

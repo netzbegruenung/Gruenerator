@@ -20,11 +20,6 @@ export const GeneralSection = memo(function GeneralSection({
 
   return (
     <section className="flex w-full max-w-[42rem] flex-col gap-lg">
-      <div>
-        <h2 className="text-base font-semibold text-foreground">Allgemein</h2>
-        <p className="mt-0.5 text-sm text-grey-500">Name und Beschreibung dieses Boards.</p>
-      </div>
-
       <label className="flex flex-col gap-xs text-sm font-medium text-foreground">
         Name
         <Input
