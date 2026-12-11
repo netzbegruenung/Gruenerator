@@ -85,14 +85,22 @@ const count = async (threadId: string): Promise<number> =>
   );
 
 describe.skipIf(!url)('threadPersistenceService author rule gegen Postgres', () => {
+  const dbName = `threadpersist_${randomUUID().replace(/-/g, '')}`;
+  const admin = new pg.Pool({ connectionString: url });
+
   beforeAll(async () => {
-    pool = new pg.Pool({ connectionString: url });
+    await admin.query(`CREATE DATABASE ${dbName}`);
+    const target = new URL(url!);
+    target.pathname = `/${dbName}`;
+    pool = new pg.Pool({ connectionString: target.toString() });
     expect(await runMigrations(pool)).toBe(true);
     await profile(A);
     await profile(B);
   });
   afterAll(async () => {
     await pool?.end();
+    await admin.query(`DROP DATABASE IF EXISTS ${dbName}`);
+    await admin.end();
   });
 
   it("B regenerates after A's message: 'not_author', nothing deleted", async () => {
