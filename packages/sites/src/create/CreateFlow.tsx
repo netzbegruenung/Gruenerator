@@ -89,7 +89,12 @@ export function CreateFlow({
         ...(groupId ? { group_id: groupId } : {}),
       });
       toast.success('Seite erstellt', 'Deine Seite wurde erfolgreich erstellt');
-      void navigate(paths.site(site.subdomain), { replace: true, state: routeState });
+      // The editor opens with the choice of how the top of the page looks (HeroChooser).
+      const state = typeof routeState === 'object' && routeState !== null ? routeState : {};
+      void navigate(paths.site(site.subdomain), {
+        replace: true,
+        state: { ...state, chooseHero: true },
+      });
     } catch (err) {
       console.error('Create failed:', err);
       // A first attempt can have stored the site before failing; then the address is taken
