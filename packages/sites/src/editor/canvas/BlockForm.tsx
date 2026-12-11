@@ -1,4 +1,4 @@
-import { type SiteBlockType } from '@gruenerator/contracts';
+import { siteBlocksOf, type SiteBlockType } from '@gruenerator/contracts';
 import { type ReactNode } from 'react';
 
 import { AboutSectionEditor } from '../../components/editor/sections/AboutSectionEditor';
@@ -41,7 +41,9 @@ const FORMS: Record<SiteBlockType, (props: { blockId: string }) => ReactNode> = 
  * both host it.
  */
 export function BlockForm({ blockId }: { blockId: string }) {
-  const type = useDraft((d) => d.blocks.find((block) => block.id === blockId)?.type ?? null);
+  const type = useDraft(
+    (d) => siteBlocksOf(d.pages).find((block) => block.id === blockId)?.type ?? null
+  );
   if (!type) return null;
   const Form = FORMS[type];
   return (

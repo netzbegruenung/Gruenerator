@@ -3,6 +3,7 @@ import { decodeSiteDraft } from '@gruenerator/contracts/site-ydoc';
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { blocksOf } from '../../draft/testDoc';
 import { renderWithDraft } from '../../test/renderWithDraft';
 
 const auth = vi.hoisted(() => ({ locale: 'de-DE' }));
@@ -17,7 +18,7 @@ const blocks: SiteBlock[] = [
   { id: 'contact', type: 'contact', title: 'Kontakt', backgroundImageUrl: '' },
 ];
 const background = (ydoc: Parameters<typeof decodeSiteDraft>[0]) =>
-  decodeSiteDraft(ydoc).blocks.find((block) => block.id === 'contact')?.background;
+  blocksOf(decodeSiteDraft(ydoc)).find((block) => block.id === 'contact')?.background;
 
 describe('BlockBackgroundField', () => {
   it('writes a chosen background and clears it with Automatisch', async () => {

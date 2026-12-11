@@ -76,6 +76,10 @@ interface SitePreviewFrameProps {
   onFrameDocument?: (doc: Document | null) => void;
   /** Renders only the snapshot's first block, without header and footer (block picker cards). */
   blockOnly?: boolean;
+  /** The page to render (default: home). */
+  pageId?: string | null;
+  /** A click on a link to another page of the site, by that page's id. */
+  onPageLink?: (pageId: string) => void;
   /** `public` shows the page as visitors see it: empty sections left out, no placeholders. */
   mode?: SiteRenderMode;
 }
@@ -90,6 +94,8 @@ export function SitePreviewFrame({
   onFrameDocument,
   blockOnly = false,
   mode = 'preview',
+  pageId = null,
+  onPageLink,
 }: SitePreviewFrameProps) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [frameDoc, setFrameDoc] = useState<Document | null>(null);
@@ -117,10 +123,15 @@ export function SitePreviewFrame({
 
   useEffect(() => {
     if (!frameDoc) return;
-    const stopNavigation = (event: Event) => keepLinksInFrame(frameDoc, event);
+    const stopNavigation = (event: Event) => keepLinksInFrame(frameDoc, event, onPageLink);
     frameDoc.addEventListener('click', stopNavigation);
     return () => frameDoc.removeEventListener('click', stopNavigation);
-  }, [frameDoc]);
+  }, [frameDoc, onPageLink]);
+
+  // Another page starts at the top.
+  useEffect(() => {
+    frameDoc?.defaultView?.scrollTo?.(0, 0);
+  }, [frameDoc, pageId]);
 
   const fontCss = useMemo(
     () => siteFontFaceCss(snapshot.locale, previewFontUrl),
@@ -151,6 +162,7 @@ export function SitePreviewFrame({
               links={links}
               renderInstagram={(username) => <EditorInstagram username={username} />}
               edit={edit}
+              pageId={pageId ?? undefined}
             />
           ),
           frameDoc.body

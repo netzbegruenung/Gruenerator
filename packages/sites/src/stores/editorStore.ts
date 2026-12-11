@@ -2,8 +2,8 @@ import { create } from 'zustand';
 
 import { type SidebarTabId } from '../editor/sidebar/tabs';
 
-/** A block's form (by block id), or the settings and Impressum outside the page. */
-export type EditorPanel = 'settings' | 'legal' | (string & {});
+/** A block's form (by block id), or the settings, Impressum and page settings outside the blocks. */
+export type EditorPanel = 'settings' | 'legal' | 'page' | (string & {});
 
 export interface FocusedField {
   panel: EditorPanel;
@@ -29,6 +29,8 @@ export interface InsertPreview {
 }
 
 interface EditorState {
+  /** The page shown on the canvas and listed in the outline; null is the home page. */
+  pageId: string | null;
   selection: EditorSelection | null;
   /** The panel shown for the selection; null shows only the toolbar. */
   elementPanel: ElementPanel | null;
@@ -40,6 +42,10 @@ interface EditorState {
   /** The picker card under the pointer or focus; null when none is. */
   insertPreview: InsertPreview | null;
 
+  /** Shows another page: the selection and its panel belong to the old one and are dropped. */
+  setPage: (pageId: string | null) => void;
+  /** Shows the page a selected block lives on, keeping the selection. */
+  followPage: (pageId: string | null) => void;
   select: (selection: EditorSelection | null) => void;
   openElementPanel: (panel: ElementPanel | null) => void;
   openSidebarTab: (tab: SidebarTabId | null) => void;
@@ -51,6 +57,8 @@ interface EditorState {
 }
 
 const ITEM_ID = /^blocks\.[^.]+\.items\.([^.]+)\./;
+const PAGE_PATH = /^pages\.([^.]+)(?:\.|$)/;
+const pageIdOf = (path: string): string | null => PAGE_PATH.exec(path)?.[1] ?? null;
 const itemIdOf = (path: string): string | null => ITEM_ID.exec(path)?.[1] ?? null;
 
 const sameSelection = (a: EditorSelection | null, b: EditorSelection | null): boolean =>
@@ -62,12 +70,22 @@ const sameSelection = (a: EditorSelection | null, b: EditorSelection | null): bo
     a.itemId === b.itemId);
 
 export const useEditorStore = create<EditorState>((set) => ({
+  pageId: null,
   selection: null,
   elementPanel: null,
   sidebarTab: null,
   focusedField: null,
   highlightedElement: null,
   insertPreview: null,
+
+  setPage: (pageId) =>
+    set((state) =>
+      state.pageId === pageId
+        ? state
+        : { pageId, selection: null, elementPanel: null, insertPreview: null }
+    ),
+
+  followPage: (pageId) => set((state) => (state.pageId === pageId ? state : { pageId })),
 
   select: (selection) =>
     set((state) => {
@@ -91,20 +109,29 @@ export const useEditorStore = create<EditorState>((set) => ({
 
   focusPath: (panel, path) =>
     set(
-      panel === 'settings' || panel === 'legal'
+      panel === 'page'
         ? {
-            sidebarTab: panel === 'settings' ? 'einstellungen' : 'impressum',
+            pageId: pageIdOf(path),
+            selection: null,
             elementPanel: null,
+            sidebarTab: 'seite',
             focusedField: { panel, path },
             highlightedElement: { panel, path },
           }
-        : {
-            selection: { blockId: panel, itemId: itemIdOf(path), path },
-            elementPanel: 'details',
-            sidebarTab: null,
-            focusedField: { panel, path },
-            highlightedElement: { panel, path },
-          }
+        : panel === 'settings' || panel === 'legal'
+          ? {
+              sidebarTab: panel === 'settings' ? 'einstellungen' : 'impressum',
+              elementPanel: null,
+              focusedField: { panel, path },
+              highlightedElement: { panel, path },
+            }
+          : {
+              selection: { blockId: panel, itemId: itemIdOf(path), path },
+              elementPanel: 'details',
+              sidebarTab: null,
+              focusedField: { panel, path },
+              highlightedElement: { panel, path },
+            }
     ),
 
   setHighlightedElement: (element) => set({ highlightedElement: element }),
