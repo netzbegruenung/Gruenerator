@@ -61,6 +61,7 @@ describe('routes.ts mount order', () => {
       { prefix: '/api/voice', mount: 'mountSpeechContractRouter(app)' },
       { prefix: '/api/trash', mount: 'mountTrashContractRouter(app)' },
       { prefix: '/api/video-render', mount: 'mountVideoRenderContractRouter(app)' },
+      { prefix: '/api/sharepic-mail', mount: 'mountSharepicMailContractRouter(app)' },
     ];
 
     for (const { prefix, mount } of cases) {

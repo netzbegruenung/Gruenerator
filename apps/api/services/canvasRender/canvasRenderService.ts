@@ -72,6 +72,9 @@ async function render(job: CanvasRenderJob, userId: string): Promise<Buffer[]> {
   if (response.status === 503 || response.status === 502) {
     throw new CanvasRenderUnavailableError(`canvas render service not ready (${response.status})`);
   }
+  if (response.status === 413) {
+    throw new CanvasRenderFailedError('render job too large for the canvas render service');
+  }
   const parsed = canvasRenderPageResultSchema.safeParse(await response.json().catch(() => null));
   if (!parsed.success) {
     throw new CanvasRenderFailedError(`canvas render service answered ${response.status}`);
