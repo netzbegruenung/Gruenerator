@@ -36,6 +36,7 @@ import { generationFrameFor } from '../imageGenerationView';
 import { MemoryIndicator } from '../MemoryIndicator';
 import { ResearchLogCard } from '../ResearchLogCard';
 import { SearchImagesSection } from '../SearchImagesSection';
+import { SharepicBloom } from '../SharepicBloom';
 import { SharepicVariantCard } from '../SharepicVariantCard';
 import { SocialPostCard } from '../SocialPostCard';
 
@@ -233,7 +234,7 @@ export const AssistantMessage = memo(function AssistantMessage() {
             column, and a generated image already IS the picture — the card
             would put a second one under it. */}
           {sharepicData && !generatedImage && !socialPostData && (
-            <SharepicVariantCard data={sharepicData} theme={theme} />
+            <SharepicVariantCard data={sharepicData} theme={theme} bloomAnchor={message.id} />
           )}
           {/* Placeholder frame while the KI image is still being generated, in the
             slot the picture itself will occupy — web puts both above the answer,
@@ -244,11 +245,7 @@ export const AssistantMessage = memo(function AssistantMessage() {
             card arrives and shows the drawing itself; see `generationFrameFor`. */}
           {generationFrame === 'image' && <ImageGenerationFrame theme={theme} />}
           {generationFrame === 'sharepic' && (
-            <ImageGenerationFrame
-              theme={theme}
-              label="Sharepic wird entworfen …"
-              aspectRatio={4 / 5}
-            />
+            <SharepicBloom anchor={message.id} style={styles.sharepicBloom} />
           )}
           {generatedImage && <GeneratedImageDisplay image={generatedImage} theme={theme} />}
           {confirmActions && confirmActions.length > 0 && (
@@ -280,6 +277,14 @@ export const AssistantMessage = memo(function AssistantMessage() {
 });
 
 const styles = StyleSheet.create({
+  // Web: the drafting bloom is 4:5, at most 300 px wide, rounded-2xl.
+  sharepicBloom: {
+    width: '100%',
+    maxWidth: 300,
+    aspectRatio: 4 / 5,
+    borderRadius: 16,
+    marginBottom: 12,
+  },
   interrupted: {
     ...chatType.chatMeta,
     marginTop: spacing.xxsmall,

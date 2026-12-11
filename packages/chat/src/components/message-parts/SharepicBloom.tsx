@@ -2,71 +2,18 @@
 
 import { useEffect, useState } from 'react';
 
+import {
+  BLOOM_FLOWERS,
+  BLOOM_TINT,
+  BLOOM_VIEWBOX,
+  TINT_DELAY_S,
+  WILT_S,
+  bloomElapsedMs,
+  type BloomFlower,
+} from '../../lib/sharepicBloom';
 import { cn } from '../../lib/utils';
 
-import { BLOOM_STROKES, BLOOM_TINT, BLOOM_VIEWBOX, type BloomStroke } from './sharepicBloomPaths';
-
-/** Wilting takes this long; the flower is redrawn straight after. */
-const WILT_S = 1.7;
-const TINT_DELAY_S = 4.8;
-
-type BloomFlower = {
-  /** Group transform of its strokes; null is the sunflower. */
-  key: string;
-  strokes: ReadonlyArray<BloomStroke>;
-  /** Start of its first stroke; later generations begin their drawing at 0. */
-  firstDelayS: number;
-  /** One generation: grow, stand, wilt. Deliberately different per flower. */
-  periodS: number;
-};
-
-// The sunflower lives longest; the others are spread over 8–11.3 s so their
-// wilting never lines up and the frame is never empty.
-const SUNFLOWER_PERIOD_S = 15;
-const MEADOW_PERIODS_S = [8.2, 9.4, 10.6, 8.8, 9.9, 11.3, 8.6];
-
-function groupFlowers(): ReadonlyArray<BloomFlower> {
-  const groups = new Map<string, BloomStroke[]>();
-  for (const stroke of BLOOM_STROKES) {
-    const key = stroke[5] ?? '';
-    const list = groups.get(key);
-    if (list) list.push(stroke);
-    else groups.set(key, [stroke]);
-  }
-  let meadow = 0;
-  return [...groups].map(([key, strokes]) => ({
-    key,
-    strokes,
-    firstDelayS: Math.min(...strokes.map((stroke) => stroke[2])),
-    periodS: key === '' ? SUNFLOWER_PERIOD_S : MEADOW_PERIODS_S[meadow++ % MEADOW_PERIODS_S.length],
-  }));
-}
-
-export const BLOOM_FLOWERS = groupFlowers();
-
-/**
- * When each turn's drawing began, keyed by message id. The bloom changes hands
- * while a sharepic is made — first the running tool call draws it, then the
- * card while Konva renders — and each hand mounts a fresh element. Anchoring
- * both to the same start lets the second continue the stroke the first was
- * on instead of starting the flower over.
- */
-const bloomStarts = new Map<string, number>();
-const MAX_ANCHORS = 32;
-
-/** Milliseconds since this turn's bloom began; every flower derives its phase from it. */
-function bloomElapsedMs(anchor: string | null): number {
-  if (anchor == null) return 0;
-  const now = Date.now();
-  const start = bloomStarts.get(anchor);
-  if (start != null) return now - start;
-  if (bloomStarts.size >= MAX_ANCHORS) {
-    const oldest = bloomStarts.keys().next();
-    if (!oldest.done) bloomStarts.delete(oldest.value);
-  }
-  bloomStarts.set(anchor, now);
-  return 0;
-}
+export { BLOOM_FLOWERS };
 
 /**
  * One flower with its own life: it is drawn, stands, wilts and is drawn again
