@@ -5,6 +5,7 @@ import { toText } from '../components/message-parts/codeBlockExecution';
 import { SourceLink } from '../components/message-parts/SourceLink';
 import { StreamdownCodeBlock } from '../components/message-parts/StreamdownCodeBlock';
 
+import { MarkdownImage } from './markdownImage';
 import { MarkdownTable, MarkdownTableHeaderCell } from './markdownTable';
 import { normalizeLang } from './shikiHighlight';
 
@@ -38,6 +39,7 @@ const LANGUAGE_CLASS_RE = /language-(\S+)/;
  * rest props onto a DOM element must drop `node` first.
  */
 export const streamdownComponents = {
+  img: MarkdownImage,
   a: ({ children, href }: { children?: ReactNode; href?: string }) => (
     <a
       href={href}
