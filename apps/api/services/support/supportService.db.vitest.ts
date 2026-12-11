@@ -188,6 +188,38 @@ describe.skipIf(!url)('Support (supportService)', () => {
     expect((await createIssueForThread(thread.id, input)).kind).toBe('created');
   });
 
+  it('retries storing the issue when the first write fails', async () => {
+    const { thread } = await createThread(eva, { message: 'DB wackelt' });
+    const input = { kind: 'bug' as const, title: 'T', body: 'B', area: 'web' as const };
+    await pool.query(`
+      CREATE SEQUENCE test_fail_issue_write;
+      CREATE FUNCTION test_fail_issue_write() RETURNS trigger AS $$
+      BEGIN
+        -- nextval survives the rollback of the failed statement.
+        IF NEW.github_issue_number IS NOT NULL AND nextval('test_fail_issue_write') = 1 THEN
+          RAISE EXCEPTION 'transient';
+        END IF;
+        RETURN NEW;
+      END $$ LANGUAGE plpgsql;
+      CREATE TRIGGER test_fail_issue_write BEFORE UPDATE ON support_threads
+        FOR EACH ROW EXECUTE FUNCTION test_fail_issue_write();
+    `);
+    try {
+      expect((await createIssueForThread(thread.id, input)).kind).toBe('created');
+    } finally {
+      await pool.query(`
+        DROP TRIGGER test_fail_issue_write ON support_threads;
+        DROP FUNCTION test_fail_issue_write();
+        DROP SEQUENCE test_fail_issue_write;
+      `);
+    }
+    const { rows } = await pool.query(
+      'SELECT github_issue_pending_at, github_issue_number FROM support_threads WHERE id = $1',
+      [thread.id]
+    );
+    expect(rows[0]).toEqual({ github_issue_pending_at: null, github_issue_number: 42 });
+  });
+
   it('frees a reservation left behind by a crash after a minute', async () => {
     const { thread } = await createThread(eva, { message: 'Hängt fest' });
     const input = { kind: 'bug' as const, title: 'T', body: 'B', area: 'web' as const };

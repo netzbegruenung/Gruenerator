@@ -577,6 +577,8 @@ export type CreateIssueResult =
 
 /** A reservation older than this was left behind by a crash and is free again. */
 const ISSUE_RESERVATION_STALE = sql`now() - interval '60 seconds'`;
+const ISSUE_STORE_ATTEMPTS = 4;
+const ISSUE_STORE_RETRY_MS = 250;
 
 /**
  * Sends what the admin approved to GitHub. The thread is reserved first
@@ -624,18 +626,28 @@ export async function createIssueForThread(
       );
     throw error;
   }
-  try {
-    await db
-      .update(supportThreads)
-      .set({
-        github_issue_pending_at: null,
-        github_issue_number: issue.number,
-        github_issue_url: issue.url,
-      })
-      .where(eq(supportThreads.id, threadId));
-  } catch (error) {
-    // The issue exists on GitHub; report it rather than inviting a second one.
-    log.error('[support] storing the created issue failed', { threadId, issue, error });
+  // The issue exists on GitHub now. If this write is lost, the reservation goes
+  // stale after a minute and the next click creates a duplicate, so a transient
+  // database error gets retried. A database that stays down also refuses the
+  // next reservation, so it cannot cause a duplicate either.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await db
+        .update(supportThreads)
+        .set({
+          github_issue_pending_at: null,
+          github_issue_number: issue.number,
+          github_issue_url: issue.url,
+        })
+        .where(eq(supportThreads.id, threadId));
+      break;
+    } catch (error) {
+      if (attempt >= ISSUE_STORE_ATTEMPTS) {
+        log.error('[support] storing the created issue failed', { threadId, issue, error });
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, ISSUE_STORE_RETRY_MS * attempt));
+    }
   }
   return { kind: 'created', issue };
 }
