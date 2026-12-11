@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "gruenerator": {
-      "type": "http",
-      "url": "https://mcp.gruenerator.eu"
-    }
-  }
-}
