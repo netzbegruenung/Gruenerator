@@ -6,15 +6,16 @@ import {
   SITE_FAQ_ANSWER_MAX_LENGTH,
   SITE_LEAD_MAX,
   SITE_PERSON_NAME_MAX,
+  SITE_PHONE_MAX,
   SITE_QUOTE_MAX,
   SITE_ROLE_MAX,
-  SITE_PHONE_MAX,
   SITE_SECTION_TITLE_MAX,
   SITE_TAGLINE_MAX,
   SITE_TEXT_MAX_LENGTH,
   SITE_THEME_CONTENT_MAX_LENGTH,
   SITE_TITLE_MAX,
   type SiteBlock,
+  siteBlocksOf,
   type SiteBlockType,
   type SiteCardType,
   type SiteDraft,
@@ -89,7 +90,7 @@ const RICH_TEXT: {
 const isCardType = (type: SiteBlockType): type is SiteCardType => type in ITEM_TEXT;
 
 const findBlock = (draft: SiteDraft, id: string): SiteBlock | undefined =>
-  draft.blocks.find((block) => block.id === id);
+  siteBlocksOf(draft.pages).find((block) => block.id === id);
 
 /** The type of the block a path points into, for picking its binding. */
 export function blockTypeForPath(path: string, draft: SiteDraft): SiteBlockType | null {

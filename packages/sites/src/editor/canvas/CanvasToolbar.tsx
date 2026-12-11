@@ -1,8 +1,10 @@
 import {
   SITE_BLOCKS_MAX,
+  siteBlocksOf,
   siteBlockSpec,
   type SiteBlockType,
   type SiteCardType,
+  type SiteDraft,
 } from '@gruenerator/contracts';
 import { cn } from '@gruenerator/shared/utils';
 import { Button } from '@gruenerator/ui';
@@ -79,7 +81,7 @@ function ToolButton({
 function CardTools({ selection, type }: { selection: EditorSelection; type: SiteCardType }) {
   const { blockId, itemId } = selection;
   const ids = useDraft((d) => {
-    const block = d.blocks.find((entry) => entry.id === blockId);
+    const block = siteBlocksOf(d.pages).find((entry) => entry.id === blockId);
     return block && 'items' in block ? block.items.map((item) => item.id) : [];
   });
   const actions = useDraftActions();
@@ -149,10 +151,12 @@ function BlockTools({
 }) {
   const actions = useDraftActions();
   const select = useEditorStore((s) => s.select);
-  const index = useDraft((d) => d.blocks.findIndex((block) => block.id === blockId));
-  const count = useDraft((d) => d.blocks.length);
-  const sameType = useDraft((d) => d.blocks.filter((block) => block.type === type).length);
-  const hidden = useDraft((d) => d.blocks[index]?.hidden === true);
+  const pageBlocks = (d: SiteDraft) =>
+    d.pages.find((page) => page.blocks.some((block) => block.id === blockId))?.blocks ?? [];
+  const index = useDraft((d) => pageBlocks(d).findIndex((block) => block.id === blockId));
+  const count = useDraft((d) => pageBlocks(d).length);
+  const sameType = useDraft((d) => pageBlocks(d).filter((block) => block.type === type).length);
+  const hidden = useDraft((d) => pageBlocks(d)[index]?.hidden === true);
   const { max } = siteBlockSpec(type);
   const canCopy = count < SITE_BLOCKS_MAX && (max === null || sameType < max);
 
@@ -221,10 +225,10 @@ export function CanvasToolbar({
   const select = useEditorStore((s) => s.select);
   const readDraft = useDraftReader();
   const type = useDraft(
-    (d) => d.blocks.find((block) => block.id === selection.blockId)?.type ?? null
+    (d) => siteBlocksOf(d.pages).find((block) => block.id === selection.blockId)?.type ?? null
   );
   const itemIndex = useDraft((d) => {
-    const block = d.blocks.find((entry) => entry.id === selection.blockId);
+    const block = siteBlocksOf(d.pages).find((entry) => entry.id === selection.blockId);
     return block && 'items' in block && selection.itemId !== null
       ? block.items.findIndex((item) => item.id === selection.itemId)
       : -1;

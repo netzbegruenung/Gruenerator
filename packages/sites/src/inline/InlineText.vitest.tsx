@@ -19,6 +19,7 @@ import { decodeSiteDraft, setSiteField } from '@gruenerator/contracts/site-ydoc'
 import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { blocksOf } from '../draft/testDoc';
 import { renderWithDraft } from '../test/renderWithDraft';
 
 import { richTextBinding, textBinding } from './fieldBindings';
@@ -41,7 +42,7 @@ const themesPage = (...items: ReturnType<typeof theme>[]): SiteBlock[] => [
   { id: 'about', type: 'about', title: 'Wer ich bin', content: { type: 'doc' } },
 ];
 const titles = (draft: SiteDraft) => {
-  const block = draft.blocks.find((b) => b.id === 'th');
+  const block = blocksOf(draft).find((b) => b.id === 'th');
   return block?.type === 'themes' ? block.items.map((t) => t.title) : [];
 };
 
@@ -96,7 +97,7 @@ describe('InlineText', () => {
       blocks: themesPage(),
     });
     type(screen.getByRole('textbox', { name: 'Titel' }), 'Über mich');
-    expect(decodeSiteDraft(ydoc).blocks.find((b) => b.id === 'about')).toMatchObject({
+    expect(blocksOf(decodeSiteDraft(ydoc)).find((b) => b.id === 'about')).toMatchObject({
       title: 'Über mich',
     });
   });
