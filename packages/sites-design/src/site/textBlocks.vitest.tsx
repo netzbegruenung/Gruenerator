@@ -270,8 +270,8 @@ describe('text block while editing', () => {
       richText: (field) => <span data-slot={field} />,
     };
     const page = textBlocksSnapshot();
-    const text = page.sections.blocks.find((block) => block.type === 'text');
-    html({ ...page, sections: { ...page.sections, blocks: text ? [text] : [] } }, 'preview', edit);
+    const text = homeBlocks(page).find((block) => block.type === 'text');
+    html(withBlocks(page, text ? [text] : []), 'preview', edit);
     expect(placeholders).toEqual(['Überschrift (optional)', 'Einleitung (optional)']);
   });
 });
