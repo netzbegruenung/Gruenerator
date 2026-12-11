@@ -5,6 +5,7 @@ import { useDraft, useDraftActions } from '../../draft/SiteDraftContext';
 import { useAuth } from '../../SitesContext';
 import { useEditorStore } from '../../stores/editorStore';
 import { SITE_BLOCK_UI } from '../blockUi';
+import { useCurrentPage } from '../useCurrentPage';
 
 import { BlockThumbnail } from './BlockThumbnail';
 
@@ -20,7 +21,8 @@ interface BlocksPanelProps {
  * page, are greyed out.
  */
 export function BlocksPanel({ selectedBlockId, onAdded }: BlocksPanelProps) {
-  const blocks = useDraft((d) => d.blocks);
+  const page = useCurrentPage();
+  const blocks = page.blocks;
   const variant = useDraft((d) => d.variant);
   const locale = useAuth().user?.locale ?? 'de-DE';
   const { addBlock, setBlockHidden } = useDraftActions();
@@ -75,7 +77,7 @@ export function BlocksPanel({ selectedBlockId, onAdded }: BlocksPanelProps) {
                     if (setBlockHidden(hiddenSingle.id, false)) onAdded(hiddenSingle.id);
                     return;
                   }
-                  const id = addBlock(spec.type, insertAt);
+                  const id = addBlock(page.id, spec.type, insertAt);
                   if (id) onAdded(id);
                 }}
                 className="flex w-full cursor-pointer flex-col overflow-hidden rounded-lg border border-[var(--editor-border)] bg-[var(--editor-surface)] p-0 text-left transition-colors hover:enabled:border-[var(--editor-accent)] hover:enabled:bg-[var(--editor-surface-hover)] disabled:cursor-not-allowed disabled:opacity-50"

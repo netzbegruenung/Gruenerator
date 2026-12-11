@@ -1,5 +1,6 @@
 import { addSiteBlock, decodeSiteDraft, setSiteField } from '@gruenerator/contracts/site-ydoc';
 import { PluginKey } from '@tiptap/pm/state';
+import { blocksOf } from '../draft/testDoc';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
@@ -16,19 +17,19 @@ describe('createDraftHistory', () => {
   it('undoes and redoes a field edit and a new block', () => {
     const ydoc = seededDoc();
     const history = createDraftHistory(ydoc);
-    const blocks = decodeSiteDraft(ydoc).blocks.length;
+    const blocks = blocksOf(decodeSiteDraft(ydoc)).length;
     setSiteField(ydoc, 'site_title', 'Neu');
-    expect(addSiteBlock(ydoc, 'about', 1)).not.toBeNull();
+    expect(addSiteBlock(ydoc, decodeSiteDraft(ydoc).pages[0]!.id, 'about', 1)).not.toBeNull();
     expect(history.getState().canUndo).toBe(true);
 
     history.undo();
     expect(decodeSiteDraft(ydoc).site_title).toBe('Mustermensch');
-    expect(decodeSiteDraft(ydoc).blocks).toHaveLength(blocks);
+    expect(blocksOf(decodeSiteDraft(ydoc))).toHaveLength(blocks);
     expect(history.getState()).toEqual({ canUndo: false, canRedo: true });
 
     history.redo();
     expect(decodeSiteDraft(ydoc).site_title).toBe('Neu');
-    expect(decodeSiteDraft(ydoc).blocks).toHaveLength(blocks + 1);
+    expect(blocksOf(decodeSiteDraft(ydoc))).toHaveLength(blocks + 1);
     history.destroy();
   });
 

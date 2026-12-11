@@ -1,7 +1,7 @@
 import { publishedSiteSnapshotSchema } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { fullSnapshot, withBlock, withoutBlock } from '../testing/fixtures.js';
+import { fullSnapshot, homeBlocks, withBlock, withoutBlock } from '../testing/fixtures.js';
 
 import { renderSitePage, type RenderSitePageInput } from '../server.js';
 
@@ -164,7 +164,7 @@ describe('renderSitePage', () => {
 
   it('renders a focal point as a class and never as a style attribute', () => {
     let snapshot = withBlock(fullSnapshot(), 'heroImage', { imageFocus: { x: 100, y: 0 } });
-    const themes = snapshot.sections.blocks.find((b) => b.type === 'themes');
+    const themes = homeBlocks(snapshot).find((b) => b.type === 'themes');
     snapshot = withBlock(snapshot, 'themes', {
       items:
         themes?.type === 'themes'

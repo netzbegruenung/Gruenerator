@@ -30,17 +30,21 @@ import { CanvasToolbar } from './canvas/CanvasToolbar';
 import { useAnchorRect } from './canvas/useAnchorRect';
 import { CANVAS_DEVICE_WIDTH, EditorHeader, type CanvasDevice } from './EditorHeader';
 import { EditorSkeleton } from './EditorSkeleton';
+import { HeroChooser } from './hero/HeroChooser';
 import { PreviewDialog } from './PreviewDialog';
 import { usePublishControls } from './publish/usePublishControls';
 import { SiteShareDialog } from './share/SiteShareDialog';
 import { SiteSidebarPanel, SiteSidebarTabs } from './sidebar/SiteSidebar';
 import { SiteMenu, type SiteMenuEntry } from './SiteMenu';
+import { useCurrentPage, useSyncCurrentPage } from './useCurrentPage';
 import { useUndoShortcuts } from './useUndoShortcuts';
 
 function DraftPreview({ site, editable }: { site: SiteData; editable: boolean }) {
   const { user } = useAuth();
   const locale: SupportedLocale = user?.locale ?? 'de-DE';
   const draft = useDraft((d) => d);
+  const page = useCurrentPage();
+  const setPage = useEditorStore((s) => s.setPage);
   const [frameDoc, setFrameDoc] = useState<Document | null>(null);
   // The editable canvas keeps hidden blocks (marked), so they can be selected and shown again.
   const snapshot = useMemo(
@@ -61,6 +65,8 @@ function DraftPreview({ site, editable }: { site: SiteData; editable: boolean })
         editable={editable}
         edit={editable ? SITE_EDIT_SLOTS : undefined}
         onFrameDocument={setFrameDoc}
+        pageId={snapshot.sections.pages.some((entry) => entry.id === page.id) ? page.id : null}
+        onPageLink={setPage}
       />
       {editable && <CanvasOverlay doc={frameDoc} />}
     </div>
@@ -106,6 +112,12 @@ export function PreviewPane({
   const published = site.published_snapshot;
   const showLive = view === 'live' && published !== null;
   const width = CANVAS_DEVICE_WIDTH[device];
+  const currentPageId = useCurrentPage().id;
+  const setPage = useEditorStore((s) => s.setPage);
+  // The live version may not have the page the draft shows yet: then home.
+  const livePageId = published?.sections.pages.some((entry) => entry.id === currentPageId)
+    ? currentPageId
+    : null;
   return (
     <div className="flex h-full flex-col items-center">
       {showLive && (
@@ -134,6 +146,8 @@ export function PreviewPane({
             handle={site.subdomain}
             title="Live-Stand der Website"
             className="block h-full w-full border-0"
+            pageId={livePageId}
+            onPageLink={setPage}
           />
         ) : (
           <DraftPreview site={site} editable={editable} />
@@ -144,6 +158,7 @@ export function PreviewPane({
 }
 
 function PreviewInteractions({ doc }: { doc: Document | null }) {
+  useSyncCurrentPage();
   useUndoShortcuts(doc);
   usePreviewSelection(doc);
   usePreviewHighlight(doc);
@@ -238,11 +253,16 @@ export function SiteEditor({
   role,
   group,
   onBack,
+  chooseHero = false,
+  onHeroChosen,
 }: {
   site: SiteData;
   role: SiteRole;
   group: { id: string; name: string } | null;
   onBack?: () => void;
+  /** Just created: ask how the top of the page should look. */
+  chooseHero?: boolean;
+  onHeroChosen?: () => void;
 }) {
   const session = useSiteDraftSession(site.id);
   const [shareOpen, setShareOpen] = useState(false);
@@ -385,7 +405,7 @@ export function SiteEditor({
                 editable={role !== 'viewer'}
               />
             </div>
-            {role !== 'viewer' && <SiteSidebarPanel />}
+            {role !== 'viewer' && <SiteSidebarPanel handle={site.subdomain} />}
             {role === 'admin' && (
               <SiteShareDialog
                 site={site}
@@ -402,6 +422,9 @@ export function SiteEditor({
             >
               <DraftPreview site={site} editable={false} />
             </PreviewDialog>
+            {chooseHero && role !== 'viewer' && (
+              <HeroChooser open onClose={() => onHeroChosen?.()} />
+            )}
           </div>
         </SiteDraftProvider>
       );

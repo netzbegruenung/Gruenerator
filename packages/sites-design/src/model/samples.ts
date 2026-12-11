@@ -210,7 +210,7 @@ export function sampleBlockSnapshot(
   variant: SiteVariant
 ): PublishedSiteSnapshot {
   return {
-    version: 2,
+    version: 3,
     locale,
     variant,
     site_title: 'Beispiel',
@@ -222,7 +222,7 @@ export function sampleBlockSnapshot(
       instagram: 'https://instagram.com/die_gruenen',
       mastodon: 'https://gruene.social/@gruene',
     },
-    sections: { blocks: [SAMPLES[type]] },
+    sections: { pages: [{ id: 'start', slug: '', title: '', blocks: [SAMPLES[type]] }] },
     legal: { name: '', street: '', postal_code: '', city: '', email: '' },
   };
 }

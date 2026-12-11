@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { realpathSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-import { defaultSiteBlocks, siteDraftFromSite } from '@gruenerator/contracts';
+import { defaultSitePages, siteDraftFromSite } from '@gruenerator/contracts';
 import { decodeSiteDraft, seedSiteDoc, siteDraftRevs } from '@gruenerator/contracts/site-ydoc';
 import express from 'express';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -25,7 +25,7 @@ function seededDoc(): Y.Doc {
       contact_email: null,
       contact_phone: null,
       social_links: {},
-      sections: { blocks: defaultSiteBlocks(newId) },
+      sections: { pages: defaultSitePages(newId) },
       legal: null,
     },
     newId
@@ -92,6 +92,13 @@ describe('POST /internal/site/:siteId/ops', () => {
     expect(body.ok).toBe(true);
     expect(body.revs['page']).not.toBe(rev);
     expect(decodeSiteDraft(editor).tagline).toBe('Für Musterstadt');
+  });
+
+  it('adds a further page to the live doc', async () => {
+    const doc = seededDoc();
+    const res = await post(await start(doc), { ops: [{ op: 'add_page', title: 'Themen' }] });
+    expect(res.status).toBe(200);
+    expect(decodeSiteDraft(doc).pages.map((page) => page.title)).toEqual(['', 'Themen']);
   });
 
   it('answers 409 SITE_DRAFT_CHANGED for a stale rev and writes nothing', async () => {

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { parsePublishedSnapshot, publishedSiteQuery } from './publishedSite.js';
 
 const MINIMAL = {
-  version: 2,
+  version: 3,
   locale: 'de-DE',
   site_title: 'Anna Beispiel',
   tagline: '',
@@ -12,7 +12,9 @@ const MINIMAL = {
   contact_email: '',
   contact_phone: '',
   social_links: {},
-  sections: { blocks: [{ id: 'hero', type: 'hero' }] },
+  sections: {
+    pages: [{ id: 'start', slug: '', title: '', blocks: [{ id: 'hero', type: 'hero' }] }],
+  },
   legal: {
     name: 'Anna Beispiel',
     street: 'Musterstraße 1',
@@ -57,4 +59,40 @@ describe('publishedSite', () => {
     expect(parsePublishedSnapshot({ published_snapshot: MINIMAL })?.site_title).toBe(
       'Anna Beispiel'
     ));
+
+  it('serves a card hero with its claim', () => {
+    const claim = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'Für ein Berlin, das ' },
+            { type: 'text', text: 'zusammenhält', marks: [{ type: 'highlight' }] },
+          ],
+        },
+      ],
+    };
+    const snapshot = {
+      ...MINIMAL,
+      sections: {
+        pages: [
+          {
+            id: 'start',
+            slug: '',
+            title: '',
+            blocks: [{ id: 'hero', type: 'hero', layout: 'karte', claim }],
+          },
+        ],
+      },
+    };
+    expect(
+      parsePublishedSnapshot({ published_snapshot: snapshot })?.sections.pages[0]?.blocks[0]
+    ).toEqual({
+      id: 'hero',
+      type: 'hero',
+      layout: 'karte',
+      claim,
+    });
+  });
 });

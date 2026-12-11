@@ -16,7 +16,8 @@ function ids() {
   return () => `b${(n += 1)}`;
 }
 
-const page = (...blocks: SiteBlock[]) => siteSectionsSchema.safeParse({ blocks });
+const page = (...blocks: SiteBlock[]) =>
+  siteSectionsSchema.safeParse({ pages: [{ id: 'start', slug: '', title: '', blocks }] });
 const messages = (result: ReturnType<typeof page>) =>
   result.success ? [] : result.error.issues.map((issue) => issue.message);
 

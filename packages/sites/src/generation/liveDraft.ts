@@ -70,6 +70,10 @@ export function liveSiteDraft(draft: SiteContentDraft, contactEmail: string): Si
     contact_email: contactEmail,
     contact_phone: '',
     social_links: {},
-    blocks: page.sections.blocks.map(withStableIds),
+    pages: page.sections.pages.map((entry) => ({
+      ...entry,
+      id: 'live-page',
+      blocks: entry.blocks.map(withStableIds),
+    })),
   };
 }

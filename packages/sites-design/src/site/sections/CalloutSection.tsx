@@ -1,5 +1,4 @@
 /** @jsxRuntime automatic @jsxImportSource react */
-import { safeHref } from '../../model/links.js';
 import {
   blockField,
   CONTAINER,
@@ -28,7 +27,7 @@ export function CalloutSection({
   const title = block.title.trim();
   const text = block.text.trim();
   const label = block.buttonLabel.trim();
-  const href = safeHref(block.buttonUrl);
+  const link = ctx.resolveLink(block.buttonUrl);
   const titleField = blockField(block, 'title');
   const textField = blockField(block, 'text');
   const labelField = blockField(block, 'buttonLabel');
@@ -62,8 +61,13 @@ export function CalloutSection({
           </span>
         ) : (
           label &&
-          href && (
-            <a href={href} data-field={labelField} className={BUTTON}>
+          link && (
+            <a
+              href={link.href}
+              {...(link.pageId !== null ? { 'data-site-page': link.pageId } : {})}
+              data-field={labelField}
+              className={BUTTON}
+            >
               {label}
             </a>
           )

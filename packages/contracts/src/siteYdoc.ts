@@ -17,8 +17,21 @@ export const SITE_YDOC_KEYS = {
    * for card lists `items` (Y.Map<itemId, Y.Map>) plus `itemOrder` (Y.Array<string>).
    */
   blocks: 'siteBlocks',
-  /** Y.Array<string>: block ids in page order. */
-  blockOrder: 'siteBlockOrder',
+  /**
+   * Y.Map<pageId, Y.Map>: one map per page holding `slug`, `title`, `hidden` and `blockOrder`
+   * (Y.Array<string>, its block ids in page order). Blocks of every page share `blocks`.
+   */
+  pages: 'sitePages',
+  /** Y.Array<string>: page ids in site order; the first is the home page. */
+  pageOrder: 'sitePageOrder',
+} as const;
+
+/** Keys inside a page's Y.Map. */
+export const SITE_PAGE_KEYS = {
+  slug: 'slug',
+  title: 'title',
+  hidden: 'hidden',
+  blockOrder: 'blockOrder',
 } as const;
 
 /** Keys inside a block's Y.Map that hold its card list. */
@@ -30,8 +43,11 @@ export const SITE_META_KEYS = {
   seededAt: 'seededAt',
 } as const;
 
-/** 2: the page as a block list (21.11.2026). A doc of an older version is not read. */
-export const SITE_YDOC_SCHEMA_VERSION = 2;
+/**
+ * 2: the page as a block list (21.11.2026). 3: pages, each with its block order (12.2026).
+ * A doc of an older version is not read.
+ */
+export const SITE_YDOC_SCHEMA_VERSION = 3;
 
 export const SITE_FIELD_KEYS = [
   'site_title',
@@ -61,6 +77,9 @@ export type SiteFieldValues = {
 
 /** The about text of a block. */
 export const siteBlockFragmentKey = (blockId: string): string => `rt:block:${blockId}`;
+
+/** The claim of a hero block. */
+export const siteClaimFragmentKey = (blockId: string): string => `rt:claim:${blockId}`;
 
 /** The text of a theme card. */
 export const siteItemFragmentKey = (itemId: string): string => `rt:item:${itemId}`;
