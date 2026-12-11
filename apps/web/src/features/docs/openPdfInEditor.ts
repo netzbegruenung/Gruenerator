@@ -43,6 +43,19 @@ export async function createPdfDocumentFromChat(args: {
   return readId(response);
 }
 
+/** Creates a PDF-Editor copy of an uploaded document's kept PDF original and returns its id. */
+export async function createPdfDocumentFromUpload(documentId: string): Promise<string> {
+  const base = webAppDocsAdapter.getApiBaseUrl();
+  const response = await webAppDocsAdapter.fetch(`${base}/pdf-documents/from-document`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ documentId }),
+  });
+  if (response.status === 404) throw new OpenPdfError(GONE);
+  if (!response.ok) throw new OpenPdfError(GENERIC_ERROR);
+  return readId(response);
+}
+
 export function openPdfErrorMessage(error: unknown): string {
   return error instanceof OpenPdfError ? error.message : GENERIC_ERROR;
 }

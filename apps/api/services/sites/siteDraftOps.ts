@@ -140,12 +140,12 @@ function outlineBlock(block: SiteBlock, rev: string): OutlineBlock {
         text: siteRichTextToMarkdown(block.content),
       };
     case 'quote':
-      return { ...base, text: block.text, author: block.author, role: block.role };
+      return { ...base, text: block.text, title: block.author, subtitle: block.role };
     case 'callout':
       return {
         ...base,
         title: block.title,
-        subtitle: block.text,
+        text: block.text,
         button: block.buttonLabel,
         link: block.buttonUrl,
       };
@@ -154,11 +154,7 @@ function outlineBlock(block: SiteBlock, rev: string): OutlineBlock {
       return {
         ...base,
         title: block.title,
-        items: block.items.map((item) => ({
-          id: item.id,
-          title: item.title,
-          text: item.text,
-        })),
+        items: block.items.map((item) => ({ id: item.id, title: item.title, text: item.text })),
       };
     case 'faq':
       return {

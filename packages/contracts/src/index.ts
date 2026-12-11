@@ -237,6 +237,7 @@ export * from './schemas/chatToolApprovals.js';
 export * from './schemas/appRelease.js';
 export * from './schemas/flux3Boxes.js';
 export * from './schemas/imageEdit.js';
+export * from './schemas/canvasRender.js';
 export * from './schemas/sharepicCreator.js';
 export * from './schemas/sharepicHandMarks.js';
 export * from './schemas/sharepicVorlagen.js';
