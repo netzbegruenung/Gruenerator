@@ -11,7 +11,7 @@ import { prosemirrorJSONToYXmlFragment, yXmlFragmentToProsemirrorJSON } from 'y-
 import * as Y from 'yjs';
 
 import { emptyRichTextDoc, type RichTextDoc } from '../schemas/richtext.js';
-import { clampClaim, type SiteClaim } from '../schemas/siteClaim.js';
+import { clampClaim, claimFromText, claimText, type SiteClaim } from '../schemas/siteClaim.js';
 import { siteDraftFromSite, type SiteDraft } from '../schemas/siteDraft.js';
 import { SITE_PAGE_REV_KEY, type SiteOp, type SiteOpIssue } from '../schemas/siteOps.js';
 import {
@@ -20,6 +20,7 @@ import {
   readSiteVariant,
   SITE_BLOCKS_MAX,
   SITE_PAGES_MAX,
+  SITE_SOCIAL_LINKS_MAX,
   siteBlockBackgroundSchema,
   siteBlockSpec,
   siteBlockTypeSchema,
@@ -601,16 +602,20 @@ export function addSiteBlock(
 }
 
 /** A copy right after the original, with new ids for the block and each card, and its texts. */
-export function duplicateSiteBlock(ydoc: Y.Doc, id: string): string | null {
+export function duplicateSiteBlock(
+  ydoc: Y.Doc,
+  id: string,
+  makeId: () => string = newId
+): string | null {
   const live = pageOfBlock(ydoc, id);
   const index = live ? live.page.blocks.findIndex((block) => block.id === id) : -1;
   const original = live?.page.blocks[index];
   if (!live || !original || !roomFor(live.page, original.type)) return null;
   const copy = {
     ...structuredClone(original),
-    id: newId(),
+    id: makeId(),
     ...('items' in original
-      ? { items: original.items.map((item) => ({ ...structuredClone(item), id: newId() })) }
+      ? { items: original.items.map((item) => ({ ...structuredClone(item), id: makeId() })) }
       : {}),
   } as SiteBlock;
   insertBlock(
@@ -899,11 +904,13 @@ export function siteDraftRevs(draft: SiteDraft): Record<string, string> {
 }
 
 const FRAGMENT = Symbol('fragment');
-type OpTarget = string | typeof FRAGMENT;
+/** The hero claim: written together from `claim` and `claim_highlight` (`writeClaim`). */
+const CLAIM = Symbol('claim');
+type OpTarget = string | typeof FRAGMENT | typeof CLAIM;
 
-/** Operation field → Y key of each block type; `background` fits every block. */
+/** Operation field → Y key of each block type; `background` and `heading_bar` fit every block. */
 const BLOCK_OP_KEYS: { [T in SiteBlockType]: Partial<Record<string, OpTarget>> } = {
-  hero: { layout: 'layout' },
+  hero: { layout: 'layout', claim: CLAIM, claim_highlight: CLAIM },
   about: { title: 'title', text: FRAGMENT },
   text: { title: 'title', subtitle: 'lead', text: FRAGMENT },
   quote: { text: 'text', title: 'author', subtitle: 'role' },
@@ -911,17 +918,17 @@ const BLOCK_OP_KEYS: { [T in SiteBlockType]: Partial<Record<string, OpTarget>> }
   highlights: { title: 'title' },
   faq: { title: 'title' },
   milestones: { title: 'title' },
-  heroImage: { title: 'title', subtitle: 'subtitle', image: 'imageUrl' },
+  heroImage: { title: 'title', subtitle: 'subtitle', image: 'imageUrl', image_focus: 'imageFocus' },
   themes: {},
   actions: {},
   socialFeed: { title: 'title', instagramUsername: 'instagramUsername' },
-  contact: { title: 'title', image: 'backgroundImageUrl' },
+  contact: { title: 'title', image: 'backgroundImageUrl', image_focus: 'backgroundFocus' },
 };
 
 /** Card field → Y key; an action card's `title` is its button text. */
 const ITEM_OP_KEYS: { [T in SiteCardType]: Partial<Record<string, OpTarget>> } = {
-  themes: { title: 'title', text: FRAGMENT, image: 'imageUrl' },
-  actions: { title: 'text', link: 'link', image: 'imageUrl' },
+  themes: { title: 'title', text: FRAGMENT, image: 'imageUrl', image_focus: 'imageFocus' },
+  actions: { title: 'text', link: 'link', image: 'imageUrl', image_focus: 'imageFocus' },
   highlights: { title: 'title', text: 'text' },
   faq: { title: 'title', text: FRAGMENT },
   milestones: { title: 'title', text: 'text' },
@@ -948,8 +955,12 @@ const BLOCK_FIELD_NAMES = [
   'role',
   'button',
   'link',
+  'heading_bar',
+  'image_focus',
+  'claim',
+  'claim_highlight',
 ] as const;
-const ITEM_FIELD_NAMES = ['title', 'text', 'link', 'image'] as const;
+const ITEM_FIELD_NAMES = ['title', 'text', 'link', 'image', 'image_focus'] as const;
 
 const PAGE_FIELD_NAMES = [
   'site_title',
@@ -976,19 +987,50 @@ function writeFields(
   for (const name of names) {
     const value = values[name];
     if (value === undefined) continue;
-    if (name === 'background') {
-      if (value === null) map.delete('background');
-      else map.set('background', value);
-      continue;
-    }
-    const target = keys[name];
+    const target =
+      name === 'background' ? 'background' : name === 'heading_bar' ? 'headingBar' : keys[name];
     if (target === undefined) {
       issues.push({ path, message: `Das Feld „${name}“ gibt es bei ${where} nicht` });
       continue;
     }
+    if (target === CLAIM) continue;
     if (target === FRAGMENT) seedFragment(fragment(), siteMarkdownToRichText(String(value)));
+    else if (value === null) map.delete(target);
     else map.set(target, value);
   }
+}
+
+/**
+ * The hero claim from `claim` and `claim_highlight`. A highlight alone re-marks the claim that is
+ * there; an empty claim removes it.
+ */
+function writeClaim(ydoc: Y.Doc, blockId: string, claim?: string, highlight?: string): void {
+  if (claim === undefined && highlight === undefined) return;
+  const fragment = getHeroClaimFragment(ydoc, blockId);
+  const text = claim ?? claimText(fragmentToClaim(fragment));
+  const next = claimFromText(text, highlight ?? '');
+  if (next) seedFragment(fragment, next, claimSchema);
+  else clearFragment(fragment);
+}
+
+/** Merges the named platforms into the profile links; '' removes one. */
+function writeSocialLinks(
+  ydoc: Y.Doc,
+  patch: Partial<Record<string, string>>,
+  issues: Issues,
+  path: string
+): void {
+  const fields = fieldsMap(ydoc);
+  const links: Record<string, string> = { ...readField(fields, 'social_links') };
+  for (const [platform, url] of Object.entries(patch)) {
+    if (url) links[platform] = url;
+    else delete links[platform];
+  }
+  if (Object.keys(links).length > SITE_SOCIAL_LINKS_MAX) {
+    issues.push({ path, message: `Höchstens ${SITE_SOCIAL_LINKS_MAX} Social-Media-Links` });
+    return;
+  }
+  fields.set('social_links', links);
 }
 
 function insertItem(
@@ -1037,6 +1079,10 @@ function runOps(
           const value = op[name];
           if (value !== undefined) fields.set(name, value);
         }
+        if (op.profile_image_focus !== undefined) {
+          fields.set('profileImageFocus', op.profile_image_focus);
+        }
+        if (op.social_links) writeSocialLinks(ydoc, op.social_links, issues, path);
         return;
       }
       case 'set_block': {
@@ -1052,6 +1098,7 @@ function runOps(
           issues,
           path
         );
+        if (live.type === 'hero') writeClaim(ydoc, op.block, op.claim, op.claim_highlight);
         return;
       }
       case 'add_block': {
@@ -1132,6 +1179,21 @@ function runOps(
           issues.push({ path, message: 'Baustein nicht gefunden oder nicht entfernbar' });
         }
         return;
+      case 'duplicate_block': {
+        const id = duplicateSiteBlock(ydoc, op.block, nextId);
+        if (id) added.push({ op: index, id });
+        else
+          issues.push({ path, message: 'Baustein nicht gefunden oder kein Platz für eine Kopie' });
+        return;
+      }
+      case 'reset_page': {
+        const page = decodeSiteDraft(ydoc).pages.find((candidate) => candidate.id === op.page);
+        if (!page) return void issues.push({ path, message: 'Seite nicht gefunden' });
+        for (const block of page.blocks) {
+          if (!siteBlockSpec(block.type).pinned) removeSiteBlock(ydoc, block.id);
+        }
+        return;
+      }
       case 'add_item': {
         const list = liveList(ydoc, op.block);
         if (!list) {
@@ -1264,7 +1326,7 @@ export function applySiteOps(
     const key =
       op.op === 'set_page'
         ? SITE_PAGE_REV_KEY
-        : op.op === 'set_subpage' || op.op === 'remove_page'
+        : op.op === 'set_subpage' || op.op === 'remove_page' || op.op === 'reset_page'
           ? op.page
           : op.block;
     const current = revs[key];
