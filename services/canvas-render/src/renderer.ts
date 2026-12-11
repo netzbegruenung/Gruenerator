@@ -9,6 +9,7 @@
  */
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core';
 
+import { JobQueue } from './jobQueue.js';
 import {
   type RenderPageResult,
   ASSET_TOKEN_HEADER,
@@ -27,6 +28,8 @@ export interface RendererOptions {
   jobTimeoutMs: number;
   readyTimeoutMs: number;
   recycleEvery: number;
+  /** Jobs in the service at once, running plus waiting; more are refused (`QueueFullError`). */
+  maxQueue: number;
 }
 
 interface RenderHostWindow {
@@ -40,7 +43,7 @@ export class Renderer {
   #jobsOnPage = 0;
   /** The token of the job in flight; the route handler reads it for each request. */
   #assetToken: string | null = null;
-  #queue: Promise<unknown> = Promise.resolve();
+  readonly #queue: JobQueue;
   #opening: Promise<void> | null = null;
   /**
    * Assets that failed during the job in flight. The page cannot tell: an image
@@ -52,6 +55,7 @@ export class Renderer {
 
   constructor(private readonly options: RendererOptions) {
     this.#policy = { appOrigin: new URL(options.webUrl).origin, imageHosts: options.imageHosts };
+    this.#queue = new JobQueue(options.maxQueue);
   }
 
   get ready(): boolean {
@@ -81,11 +85,21 @@ export class Renderer {
     await browser?.close().catch(() => undefined);
   }
 
-  render(job: Record<string, unknown>, assetToken: string): Promise<RenderPageResult> {
-    const run = () => this.#run(job, assetToken);
-    const result = this.#queue.then(run, run);
-    this.#queue = result.catch(() => undefined);
-    return result;
+  /**
+   * Queues a job. Rejects with `QueueFullError` when the queue is full, and with
+   * `JobAbortedError` when `signal` fired before the job's turn came.
+   */
+  render(
+    job: Record<string, unknown>,
+    assetToken: string,
+    signal?: AbortSignal
+  ): Promise<RenderPageResult> {
+    return this.#queue.run(() => this.#run(job, assetToken), signal);
+  }
+
+  /** Waits for the job in flight and those queued; `false` if `timeoutMs` passed first. */
+  drain(timeoutMs: number): Promise<boolean> {
+    return this.#queue.drain(timeoutMs);
   }
 
   /** Opens the page unless it is ready; concurrent callers share one opening. */
