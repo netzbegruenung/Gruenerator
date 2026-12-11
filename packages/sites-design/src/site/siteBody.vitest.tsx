@@ -55,6 +55,17 @@ describe('SiteBody', () => {
     }
   });
 
+  it('lays the header over the photo of a full-bleed or card hero only', () => {
+    const header = (markup: string) => /<header[^>]*>/.exec(markup)?.[0] ?? '';
+    for (const layout of ['vollbild', 'karte'] as const) {
+      const s = withBlock(fullSnapshot(), 'hero', { layout });
+      expect(header(html(s))).toContain('data-over-photo=""');
+      expect(header(html(s))).toContain('data-ground="photo"');
+      expect(header(html({ ...s, profile_image: '' }))).toBe('<header data-ground="paper">');
+    }
+    expect(header(html(fullSnapshot()))).toBe('<header data-ground="paper">');
+  });
+
   it('hands every text field to the edit slots and keeps empty ones visible while editing', () => {
     const edit = {
       text: (field: string) => <i data-slot={field} />,

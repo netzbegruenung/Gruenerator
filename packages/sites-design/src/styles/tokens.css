@@ -58,6 +58,11 @@
     --site-palette-signal-ink: #ffffff;
     --site-palette-scrim: color-mix(in srgb, #00261a 72%, transparent);
     --site-palette-rule: #f5f1e9;
+    /* Black behind text on a hero photo, as alpha. photoContrast.vitest.ts measures these on a
+       white photo: the claim stays inside the `edge` stop, the header inside its band. */
+    --site-hero-scrim-core: 0.62;
+    --site-hero-scrim-edge: 0.55;
+    --site-hero-header-scrim: 0.6;
   }
 
   :root[data-site-locale='de-AT'] {
