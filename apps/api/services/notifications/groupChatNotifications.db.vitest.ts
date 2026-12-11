@@ -44,8 +44,14 @@ const GROUP = randomUUID();
 const THREAD = randomUUID();
 
 describe.skipIf(!url)('notifyTeamChatParticipants gegen Postgres', () => {
+  const dbName = `groupchatnotif_${randomUUID().replace(/-/g, '')}`;
+  const admin = new pg.Pool({ connectionString: url });
+
   beforeAll(async () => {
-    pool = new pg.Pool({ connectionString: url });
+    await admin.query(`CREATE DATABASE ${dbName}`);
+    const target = new URL(url!);
+    target.pathname = `/${dbName}`;
+    pool = new pg.Pool({ connectionString: target.toString() });
     expect(await runMigrations(pool)).toBe(true);
     for (const id of [OWNER, SENDER, PARTICIPANT, LURKER, FORMER, STRANGER]) {
       await pool.query(`INSERT INTO profiles (id, email) VALUES ($1, $2)`, [
@@ -87,6 +93,8 @@ describe.skipIf(!url)('notifyTeamChatParticipants gegen Postgres', () => {
   });
   afterAll(async () => {
     await pool?.end();
+    await admin.query(`DROP DATABASE IF EXISTS ${dbName}`);
+    await admin.end();
   });
 
   it('notifies owner and active participants, nobody else, never the sender', async () => {
