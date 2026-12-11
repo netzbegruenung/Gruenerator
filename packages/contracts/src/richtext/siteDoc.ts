@@ -682,6 +682,12 @@ type OpTarget = string | typeof FRAGMENT;
 const BLOCK_OP_KEYS: { [T in SiteBlockType]: Partial<Record<string, OpTarget>> } = {
   hero: { layout: 'layout' },
   about: { title: 'title', text: FRAGMENT },
+  text: { title: 'title', subtitle: 'lead', text: FRAGMENT },
+  quote: { text: 'text', title: 'author', subtitle: 'role' },
+  callout: { title: 'title', text: 'text' },
+  highlights: { title: 'title' },
+  faq: { title: 'title' },
+  milestones: { title: 'title' },
   heroImage: { title: 'title', subtitle: 'subtitle', image: 'imageUrl' },
   themes: {},
   actions: {},
@@ -690,9 +696,21 @@ const BLOCK_OP_KEYS: { [T in SiteBlockType]: Partial<Record<string, OpTarget>> }
 };
 
 /** Card field → Y key; an action card's `title` is its button text. */
-const ITEM_OP_KEYS: { [T in ListType]: Partial<Record<string, OpTarget>> } = {
+const ITEM_OP_KEYS: { [T in SiteCardType]: Partial<Record<string, OpTarget>> } = {
   themes: { title: 'title', text: FRAGMENT, image: 'imageUrl' },
   actions: { title: 'text', link: 'link', image: 'imageUrl' },
+  highlights: { title: 'title', text: 'text' },
+  faq: { title: 'title', text: FRAGMENT },
+  milestones: { title: 'title', text: 'text' },
+};
+
+/** How an issue names a card of each list, e.g. „Das Feld … gibt es bei einem Thema nicht“. */
+const ITEM_NOUN: { [T in SiteCardType]: string } = {
+  themes: 'einem Thema',
+  actions: 'einer Aktion',
+  highlights: 'einem Kernpunkt',
+  faq: 'einer Frage',
+  milestones: 'einem Erfolg',
 };
 
 const BLOCK_FIELD_NAMES = [
@@ -748,7 +766,7 @@ function writeFields(
 
 function insertItem(
   ydoc: Y.Doc,
-  list: { items: Y.Map<Y.Map<unknown>>; order: Y.Array<string>; type: ListType },
+  list: { items: Y.Map<Y.Map<unknown>>; order: Y.Array<string>; type: SiteCardType },
   id: string,
   index: number,
   values: Record<string, unknown>,
@@ -765,7 +783,7 @@ function insertItem(
     ITEM_OP_KEYS[list.type],
     values,
     ITEM_FIELD_NAMES,
-    list.type === 'themes' ? 'einem Thema' : 'einer Aktion',
+    ITEM_NOUN[list.type],
     issues,
     path
   );
@@ -899,7 +917,7 @@ function runOps(
           ITEM_OP_KEYS[list.type],
           op,
           ITEM_FIELD_NAMES,
-          list.type === 'themes' ? 'einem Thema' : 'einer Aktion',
+          ITEM_NOUN[list.type],
           issues,
           path
         );
