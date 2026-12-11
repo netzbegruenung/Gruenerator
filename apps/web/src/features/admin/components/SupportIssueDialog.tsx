@@ -11,6 +11,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  FieldError,
   Input,
   Label,
   Textarea,
@@ -140,7 +141,7 @@ function DraftForm({
   const [title, setTitle] = useState(draft.title);
   const [body, setBody] = useState(draft.body);
   const [error, setError] = useState<string | null>(null);
-  const ids = { kind: useId(), area: useId(), title: useId(), body: useId() };
+  const ids = { kind: useId(), area: useId(), title: useId(), body: useId(), error: useId() };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -216,11 +217,9 @@ function DraftForm({
           className="font-mono text-xs"
         />
       </div>
-      {error && (
-        <p className="m-0 text-sm text-red-700 dark:text-red-300" role="alert">
-          {error}
-        </p>
-      )}
+      <FieldError id={ids.error} className="m-0 text-sm text-red-700 dark:text-red-300">
+        {error}
+      </FieldError>
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onClose}>
           Abbrechen

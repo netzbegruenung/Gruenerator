@@ -111,9 +111,9 @@ describe('SupportIssueControl', () => {
     render(<SupportIssueControl threadId="t1" githubIssue={null} enabled />);
     await user.click(screen.getByRole('button', { name: /Issue-Entwurf/ }));
     await user.click(screen.getByRole('button', { name: 'Issue anlegen' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Zu diesem Anliegen gibt es schon ein Issue.'
-    );
+    expect(
+      await screen.findByText('Zu diesem Anliegen gibt es schon ein Issue.')
+    ).toBeInTheDocument();
   });
 
   it('offers a retry when drafting fails', async () => {
