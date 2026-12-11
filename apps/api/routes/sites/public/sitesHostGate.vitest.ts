@@ -9,8 +9,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../../config/env.js', () => ({ env: { THUMBNAIL_CACHE_DIR: '/nonexistent' } }));
 
-const { createSitesHostGate, createSitesUnavailableGate, isSitesPassthrough } =
+const { createSitesHostGate, createSitesUnavailableGate, customHostPath, isSitesPassthrough } =
   await import('./sitesHostGate.js');
+const { CUSTOM_ORIGIN_LOCAL } = await import('./sitePages.js');
 const { siteOrigin } = await import('../../../config/sitesOrigin.js');
 const { createSitesReadLimiter, SITE_BARE_CSP } = await import('./siteSecurity.js');
 
@@ -50,11 +51,18 @@ const body = async (reply: Promise<Reply>) => (await reply).text;
 
 beforeAll(async () => {
   const pages = Router();
-  pages.get('/anna', (_req, res) => {
-    res.send('page');
+  const withOrigin = (text: string, locals: Record<string, unknown>) => {
+    const origin = locals[CUSTOM_ORIGIN_LOCAL];
+    return typeof origin === 'string' ? `${text} @${origin}` : text;
+  };
+  pages.get('/anna', (req, res) => {
+    res.send(withOrigin(req.query.x ? `page x=${String(req.query.x)}` : 'page', res.locals));
   });
   pages.get('/anna/impressum', (_req, res) => {
-    res.send('impressum');
+    res.send(withOrigin('impressum', res.locals));
+  });
+  pages.get('/bernd', (_req, res) => {
+    res.send('bernd');
   });
   pages.get('/_site/site.css', (_req, res) => {
     res.send('css');
@@ -85,6 +93,10 @@ beforeAll(async () => {
       pages,
       limiter,
       robots: 'noindex',
+      lookupCustomHost: (hostname) =>
+        hostname === 'www.anna.de' || hostname === 'anna.de'
+          ? { hostname: 'www.anna.de', handle: 'anna' }
+          : null,
     })
   );
   app.get('/x', (_req, res) => {
@@ -210,6 +222,49 @@ describe('createSitesHostGate', () => {
     const res = await get('/boom', 'sites.localhost');
     expect(res.status).toBe(500);
     expect(res.headers['cache-control']).toBe('no-store');
+  });
+});
+
+describe('own domains', () => {
+  it('serves the Website at the root with its own origin', async () => {
+    expect(await body(get('/', 'www.anna.de'))).toBe('page @https://www.anna.de');
+    expect(await body(get('/impressum', 'WWW.anna.de'))).toBe('impressum @https://www.anna.de');
+    expect(await body(get('/?x=1', 'www.anna.de'))).toBe('page x=1 @https://www.anna.de');
+  });
+
+  it('the alias redirects to the entered name, keeping path and query', async () => {
+    const res = await get('/impressum?a=1', 'anna.de');
+    expect(res.status).toBe(301);
+    expect(res.headers.location).toBe('https://www.anna.de/impressum?a=1');
+  });
+
+  it('never serves another Website or the app under the domain', async () => {
+    for (const p of ['/bernd', '/anna', '/x', '/api/sites', '/health', '/impressum/x'])
+      expect((await get(p, 'www.anna.de')).status).toBe(404);
+  });
+
+  it('assets and the media preview still work', async () => {
+    expect(await body(get('/_site/site.css', 'www.anna.de'))).toBe('css');
+    expect(await body(get('/robots.txt', 'www.anna.de'))).toBe('robots');
+    expect(await body(get('/api/share/abcdef123/preview', 'www.anna.de'))).toBe('preview');
+  });
+
+  it('unknown hosts still reach the app', async () =>
+    expect(await body(get('/x', 'www.bernd.de'))).toBe('app'));
+});
+
+describe('customHostPath', () => {
+  it('maps the three pages onto the handle', () => {
+    expect(customHostPath('/', 'anna')).toBe('/anna');
+    expect(customHostPath('/impressum/', 'anna')).toBe('/anna/impressum');
+    expect(customHostPath('/datenschutz', 'anna')).toBe('/anna/datenschutz');
+  });
+
+  it('passes assets and rejects everything else', () => {
+    expect(customHostPath('/_site/fonts/a.woff2', 'anna')).toBe('/_site/fonts/a.woff2');
+    expect(customHostPath('/favicon.ico', 'anna')).toBe('/favicon.ico');
+    expect(customHostPath('/bernd', 'anna')).toBeNull();
+    expect(customHostPath('//impressum', 'anna')).toBeNull();
   });
 });
 
