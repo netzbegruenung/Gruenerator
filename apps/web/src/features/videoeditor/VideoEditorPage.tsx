@@ -55,8 +55,8 @@ function betaNoticeSeen(): boolean {
 
 /**
  * Dedupes the project of a hand-off: `ki:<id>:<version>` for a KI-Schnitt that
- * names both, `sub:<id>` for a subtitler project, so a second „Bearbeiten“
- * reopens the same editor project.
+ * names both, `sub:<id>` for a subtitler project, `media:<id>` for a
+ * Mediathek video, so a second „Bearbeiten“ reopens the same editor project.
  */
 function sourceRefFor(search: string): string | null {
   const params = new URLSearchParams(search);
@@ -64,7 +64,9 @@ function sourceRefFor(search: string): string | null {
   const v = params.get('v');
   if (ki && v) return `ki:${ki}:${v}`;
   const untertitel = params.get('untertitel');
-  return untertitel ? `sub:${untertitel}` : null;
+  if (untertitel) return `sub:${untertitel}`;
+  const mediathek = params.get('mediathek');
+  return mediathek ? `media:${mediathek}` : null;
 }
 
 export default function VideoEditorPage() {
@@ -121,9 +123,19 @@ function CreateVideoProject() {
 }
 
 function VideoEditorFrame({ slug }: { slug: string }) {
-  const { search } = useLocation();
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
   // Read once: the frame keeps its document; changing src later would reload the editor.
   const [src] = useState(() => editorAppSrc(search, slug));
+
+  // `export=1` is a one-time order: the frame already has it, a reload must not export again.
+  useEffect(() => {
+    const params = new URLSearchParams(search);
+    if (!params.has('export')) return;
+    params.delete('export');
+    const rest = params.toString();
+    void navigate(`${pathname}${rest ? `?${rest}` : ''}`, { replace: true });
+  }, [navigate, pathname, search]);
   const [betaNoticeOpen, setBetaNoticeOpen] = useState(() => !betaNoticeSeen());
   const close = useHostAwareBack('/studio');
 

@@ -9,6 +9,7 @@ import {
 } from '@gruenerator/ui';
 import {
   Captions,
+  Clapperboard,
   Download,
   Eye,
   MoreHorizontal,
@@ -44,6 +45,8 @@ export interface MediaCardProps {
   onOpenAsDesign?: (item: MediaItem) => void;
   /** Videos only: the subtitle flow (Simple Reel) with this video. */
   onSubtitle?: (item: MediaItem) => void;
+  /** Videos only: a Video-Editor project with this video as its clip. */
+  onOpenInVideoEditor?: (item: MediaItem) => void;
 }
 
 /**
@@ -61,6 +64,7 @@ export const MediaCard = memo(function MediaCard({
   onRename,
   onOpenAsDesign,
   onSubtitle,
+  onOpenInVideoEditor,
 }: MediaCardProps): JSX.Element {
   const urlOptions = useSharedMediaUrlOptions(item.shareToken);
   const title = mediaTitle(item);
@@ -108,6 +112,11 @@ export const MediaCard = memo(function MediaCard({
               {item.mediaType === 'video' && onSubtitle && (
                 <DropdownMenuItem onSelect={() => onSubtitle(item)}>
                   <Captions aria-hidden /> Untertiteln
+                </DropdownMenuItem>
+              )}
+              {item.mediaType === 'video' && onOpenInVideoEditor && (
+                <DropdownMenuItem onSelect={() => onOpenInVideoEditor(item)}>
+                  <Clapperboard aria-hidden /> Im Video-Editor öffnen
                 </DropdownMenuItem>
               )}
               <DropdownMenuSeparator />

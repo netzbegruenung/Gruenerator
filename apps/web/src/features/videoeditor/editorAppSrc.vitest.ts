@@ -35,6 +35,16 @@ describe('editorAppSrc', () => {
     );
   });
 
+  it('forwards a Mediathek video and the export order', () => {
+    expect(editorAppSrc('?mediathek=m1', 's-abc123')).toBe(
+      '/videoeditor/app/?mediathek=m1&projekt=s-abc123'
+    );
+    expect(editorAppSrc('?export=1', 's-abc123')).toBe(
+      '/videoeditor/app/?export=1&projekt=s-abc123'
+    );
+    expect(editorAppSrc('?export=yes', 's-abc123')).toBe('/videoeditor/app/?projekt=s-abc123');
+  });
+
   it('returns the bare path without params', () => {
     expect(editorAppSrc('', null)).toBe('/videoeditor/app/');
   });

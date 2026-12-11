@@ -55,12 +55,11 @@ export interface LinkedEntryCardProps {
   onOpen: (entry: LinkedEntry) => void;
   onDelete: (entry: LinkedEntry) => void;
   onRename?: (entry: LinkedEntry) => void;
-  /** Designs (PNG, a ZIP for several pages) and Reels (the finished MP4). */
-  onDownload?: (entry: DesignEntry | ReelEntry) => void;
-  /** Designs and Reels; a Video-Editor project has no share of its own. */
-  onShare?: (entry: DesignEntry | ReelEntry) => void;
-  /** Designs only: a copy next to the original. */
-  onDuplicate?: (entry: DesignEntry) => void;
+  /** Designs (PNG, a ZIP for several pages), Reels (the finished MP4), Video-Editor projects (exported in the editor). */
+  onDownload?: (entry: LinkedEntry) => void;
+  onShare?: (entry: LinkedEntry) => void;
+  /** A copy next to the original. */
+  onDuplicate?: (entry: LinkedEntry) => void;
   /** Designs in a sharepic size only: a copy laid out for another one. */
   onResize?: (entry: DesignEntry, format: SharepicFormat) => void;
   /** Designs only. */
@@ -153,7 +152,7 @@ export const LinkedEntryCard = memo(function LinkedEntryCard({
                   <Clapperboard aria-hidden /> Im Video-Editor öffnen
                 </DropdownMenuItem>
               )}
-              {entry.kind !== 'videoProject' && (onDownload || onShare) && (
+              {(onDownload || onShare) && (
                 <>
                   <DropdownMenuSeparator />
                   {onDownload && (
@@ -169,7 +168,7 @@ export const LinkedEntryCard = memo(function LinkedEntryCard({
                 </>
               )}
               <DropdownMenuSeparator />
-              {entry.kind === 'canvas' && onDuplicate && (
+              {onDuplicate && (
                 <DropdownMenuItem onSelect={() => onDuplicate(entry)}>
                   <Copy aria-hidden /> Duplizieren
                 </DropdownMenuItem>
