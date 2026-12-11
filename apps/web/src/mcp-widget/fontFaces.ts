@@ -8,6 +8,11 @@
  * canvas draws every brand line in the browser's serif. `fetch` is governed by
  * `connect-src`, which the declared `connectDomains` do open, and a `FontFace`
  * built from an ArrayBuffer is not a font request at all.
+ *
+ * The URLs resolve against the app origin the caller passes, not against
+ * `document.baseURI`: claude.ai ignores the shell's `<base href>` (its CSP says
+ * `base-uri 'self'`), so the base stays on the sandbox host, which answers every
+ * font with 404 (measured 11.12.2026).
  */
 
 export interface FontFaceSource {
@@ -45,16 +50,16 @@ export function parseFontFaces(css: string): FontFaceSource[] {
 }
 
 /**
- * Fetches every face (URLs resolve against the document base, the web origin)
- * and adds it to `document.fonts`. A face that fails or exceeds
+ * Fetches every face (URLs resolve against `appOrigin`, the web origin) and
+ * adds it to `document.fonts`. A face that fails or exceeds
  * `FONT_FETCH_TIMEOUT_MS` is left out: the canvas
  * then falls back for that family, as it would on a slow line.
  */
-export async function loadFontFaces(css: string): Promise<void> {
+export async function loadFontFaces(css: string, appOrigin: string): Promise<void> {
   await Promise.all(
     parseFontFaces(css).map(async (face) => {
       try {
-        const res = await fetch(new URL(face.url, document.baseURI), {
+        const res = await fetch(new URL(face.url, appOrigin), {
           signal: AbortSignal.timeout(FONT_FETCH_TIMEOUT_MS),
         });
         if (!res.ok) throw new Error(`${res.status}`);
