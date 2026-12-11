@@ -117,7 +117,8 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
       }
       const { handle } = checked;
       if (handle !== raw) {
-        const target = slug === null ? sitePaths(handle)[document] : sitePaths(handle).page(slug);
+        const target =
+          document === 'page' ? sitePaths(handle).page(slug ?? '') : sitePaths(handle)[document];
         res.set('Cache-Control', 'public, max-age=60').redirect(301, target);
         return;
       }
