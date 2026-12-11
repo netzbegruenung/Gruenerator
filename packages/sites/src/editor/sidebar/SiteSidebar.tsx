@@ -4,7 +4,6 @@ import { SidebarPanel, SidebarTabBar } from '@ggraphic/editor-chrome';
 import { siteBlocksOf, type SiteRole } from '@gruenerator/contracts';
 import { useEffect, type ReactNode } from 'react';
 
-import { LegalPanel } from '../../components/editor/legal/LegalPanel';
 import { DesignPanel } from '../../components/editor/settings/DesignPanel';
 import { SettingsPanel } from '../../components/editor/settings/SettingsPanel';
 import { useDraft } from '../../draft/SiteDraftContext';
@@ -17,8 +16,8 @@ import { PagePanel } from './PagePanel';
 import { revealBlock } from './revealBlock';
 import { SIDEBAR_TABS, type SidebarTabId } from './tabs';
 
-/** Address and Impressum are admin-only (the server refuses them otherwise). */
-const ADMIN_ONLY_TABS: readonly SidebarTabId[] = ['einstellungen', 'impressum'];
+/** Address, Impressum and domain are admin-only (the server refuses them otherwise). */
+const ADMIN_ONLY_TABS: readonly SidebarTabId[] = ['einstellungen'];
 const TABS = [...SIDEBAR_TABS];
 const EDITOR_TABS = TABS.filter((t) => !ADMIN_ONLY_TABS.includes(t.id));
 
@@ -83,7 +82,6 @@ export function SiteSidebarPanel({ handle }: { handle?: string }) {
       ),
       design: <DesignPanel />,
       einstellungen: <SettingsPanel />,
-      impressum: <LegalPanel />,
     }[tab];
   } else if (elementPanel !== null && selection !== null && blockType !== null) {
     title = elementPanel === 'image' ? 'Bild' : SITE_BLOCK_UI[blockType].label;

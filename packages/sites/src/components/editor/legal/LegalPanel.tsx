@@ -17,7 +17,7 @@ import { useLegalAutosave } from '../../../hooks/useLegalAutosave';
 import { useSite } from '../../../hooks/useSite';
 import { useAuth } from '../../../SitesContext';
 import { SaveStatusChip } from '../../common/SaveStatusChip';
-import { Field, SectionHeading } from '../common/Field';
+import { Field } from '../common/Field';
 
 type LegalKey = keyof SiteLegalDraft;
 
@@ -83,8 +83,10 @@ function LegalForm({ siteId, initial }: { siteId: string; initial: SiteLegalDraf
   };
 
   return (
-    <div>
-      <SectionHeading>Impressum</SectionHeading>
+    <section aria-labelledby="settings-legal" className="mt-lg">
+      <h4 id="settings-legal" className="mb-sm text-base font-semibold text-foreground">
+        Impressum
+      </h4>
       <p className="mb-md text-sm text-grey-600 dark:text-grey-400">
         {user?.locale === 'de-AT' ? HINT_AT : HINT_DE}
       </p>
@@ -126,7 +128,7 @@ function LegalForm({ siteId, initial }: { siteId: string; initial: SiteLegalDraf
           <SaveStatusChip status={status} />
         )}
       </div>
-    </div>
+    </section>
   );
 }
 

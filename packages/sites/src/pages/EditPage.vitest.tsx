@@ -192,18 +192,16 @@ describe('EditPage', () => {
     expect(screen.queryByRole('button', { name: 'Weitere Aktionen' })).not.toBeInTheDocument();
   });
 
-  it('an editor has no Einstellungen or Impressum tab; an admin has both', () => {
+  it('an editor has no Einstellungen tab; an admin has it', () => {
     hoisted.session.current = { state: 'ready', ydoc: seededDoc({}), provider: {}, save: 'saved' };
     setSite({ site: siteRow, role: 'editor' });
     const view = renderAt();
     expect(screen.getByRole('button', { name: 'Design' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Einstellungen' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Impressum' })).not.toBeInTheDocument();
     view.unmount();
     setSite({ site: siteRow, role: 'admin' });
     renderAt();
     expect(screen.getByRole('button', { name: 'Einstellungen' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Impressum' })).toBeInTheDocument();
   });
 
   it('a viewer has no sidebar at all', () => {
