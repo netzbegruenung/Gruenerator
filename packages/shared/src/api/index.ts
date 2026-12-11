@@ -9,3 +9,4 @@ export * from './serverRestartSignal.js';
 export * from './unauthorizedInfo.js';
 export * from './revokeSharedContent.js';
 export * from './itemUsage.js';
+export * from './sendSharepicMail.js';

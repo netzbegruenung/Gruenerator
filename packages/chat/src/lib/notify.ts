@@ -39,3 +39,18 @@ export function notifyWarning(message: string, description?: string): void {
   console.warn(`[notify] ${message}${description ? ` — ${description}` : ''}`);
   toastLater('warning', message, description);
 }
+
+/**
+ * A click-path action that worked and left nothing visible behind (a mail
+ * went out). Sonner only, like the export toasts: `ChatConfig.notify` knows
+ * no success kind, and a host without sonner shows nothing.
+ */
+export function notifySuccess(message: string, description?: string): void {
+  void import('sonner')
+    .then(({ toast }) => {
+      toast.success(message, description ? { description } : undefined);
+    })
+    .catch(() => {
+      // sonner not installed in this host — nothing else to show.
+    });
+}
