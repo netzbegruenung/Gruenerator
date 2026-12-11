@@ -8,6 +8,7 @@ import { handleApiError } from '../../../utils/errorHandler';
 import { SectionHeading } from '../common/Field';
 
 import { AddressField } from './AddressField';
+import { DomainSettings } from './DomainSettings';
 
 function AddressSettings() {
   const { site, publicOrigin, updateSite, isUpdating } = useSite();
@@ -57,6 +58,7 @@ function AddressSettings() {
 }
 
 export function SettingsPanel() {
+  const { site, role } = useSite();
   return (
     <div>
       <SectionHeading>Einstellungen</SectionHeading>
@@ -67,6 +69,8 @@ export function SettingsPanel() {
         </h4>
         <AddressSettings />
       </section>
+
+      {site && role === 'admin' && <DomainSettings siteId={site.id} />}
     </div>
   );
 }
