@@ -66,6 +66,10 @@ export class Renderer {
     this.#browser = await chromium.launch({
       ...(this.options.executablePath ? { executablePath: this.options.executablePath } : {}),
       args: ['--disable-dev-shm-usage'],
+      // Playwright would close the browser on these signals itself, before
+      // `main.ts` has drained the jobs in flight. `stop()` closes it instead.
+      handleSIGTERM: false,
+      handleSIGINT: false,
     });
     // A crashed browser does not come back by reopening a page; the container's
     // restart policy brings up a fresh one. `stop()` clears `#browser` first.
