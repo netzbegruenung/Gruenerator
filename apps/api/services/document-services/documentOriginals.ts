@@ -36,6 +36,19 @@ export function resolveOriginalPath(relative: string): string | null {
   return resolved;
 }
 
+/** A kept original that the PDF-Editor can open (uploads before 11/2026 and Wolke files have none). */
+export function isPdfOriginal(row: {
+  filename?: unknown;
+  file_path?: unknown;
+}): row is { filename?: unknown; file_path: string } {
+  return (
+    typeof row.file_path === 'string' &&
+    row.file_path.length > 0 &&
+    typeof row.filename === 'string' &&
+    resolveDocumentUploadFormat(row.filename)?.extension === '.pdf'
+  );
+}
+
 /**
  * Copy a finished upload into the originals dir; returns the relative path to
  * store. A copy, not a move: the pending file must survive until the row
