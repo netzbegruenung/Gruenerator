@@ -1,4 +1,5 @@
 import {
+  claimText,
   isPhotoHeroLayout,
   SITE_TAGLINE_MAX,
   SITE_TITLE_MAX,
@@ -38,13 +39,18 @@ const ClaimEditor = lazy(() => import('../common/ClaimEditor'));
 export function HeroSectionEditor({ blockId }: { blockId: string }) {
   const { registerField, handleFieldFocus, handleFieldBlur } = useFieldRegistry();
   const { setField, setBlockField } = useDraftActions();
-  const layout = useDraftBlock(blockId, 'hero')?.layout ?? 'portrait';
+  const hero = useDraftBlock(blockId, 'hero');
+  const layout = hero?.layout ?? 'portrait';
   const ydoc = useSiteYdoc();
   const claimFragment = useMemo(() => getHeroClaimFragment(ydoc, blockId), [ydoc, blockId]);
   const claimPath = `blocks.${blockId}.claim`;
   const name = useDraft((d) => d.site_title);
   const tagline = useDraft((d) => d.tagline);
   const profileImage = useDraft((d) => d.profile_image);
+  // The same test as the page: a photo layout with photo and claim shows the claim instead of
+  // greeting and tagline.
+  const claimShows =
+    isPhotoHeroLayout(layout) && profileImage !== '' && claimText(hero?.claim) !== '';
   const profileFocus = useDraft((d) => d.profileImageFocus ?? null);
   const socialLinks = useDraft((d) => d.social_links);
 
@@ -126,7 +132,17 @@ export function HeroSectionEditor({ blockId }: { blockId: string }) {
             />
           </Field>
 
-          <Field panel={blockId} path="tagline" htmlFor="hero-tagline" label="Tagline / Slogan">
+          <Field
+            panel={blockId}
+            path="tagline"
+            htmlFor="hero-tagline"
+            label="Tagline / Slogan"
+            hint={
+              claimShows
+                ? 'Steht nicht im Kopf der Seite, solange der Spruch angezeigt wird.'
+                : null
+            }
+          >
             <Textarea
               ref={(el) => registerField('tagline', el)}
               id="hero-tagline"

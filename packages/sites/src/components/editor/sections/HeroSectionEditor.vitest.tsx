@@ -29,4 +29,30 @@ describe('HeroSectionEditor', () => {
     await user.click(screen.getByRole('radio', { name: 'Karte' }));
     expect(await screen.findByText('Spruch')).toBeInTheDocument();
   });
+
+  it('says that the tagline steps back while the claim shows', () => {
+    const claim = {
+      type: 'doc' as const,
+      content: [
+        { type: 'paragraph' as const, content: [{ type: 'text' as const, text: 'Für alle' }] },
+      ],
+    };
+    const view = (draft: object) =>
+      renderWithDraft(
+        <QueryClientProvider client={new QueryClient()}>
+          <HeroSectionEditor blockId="hero" />
+        </QueryClientProvider>,
+        draft
+      );
+    const hint = /solange der Spruch/;
+    const photo = 'https://example.org/foto.jpg';
+    const { unmount } = view({
+      profile_image: photo,
+      blocks: [{ id: 'hero', type: 'hero', layout: 'karte', claim }],
+    });
+    expect(screen.getByText(hint)).toBeInTheDocument();
+    unmount();
+    view({ profile_image: photo, blocks: [{ id: 'hero', type: 'hero', layout: 'karte' }] });
+    expect(screen.queryByText(hint)).not.toBeInTheDocument();
+  });
 });
