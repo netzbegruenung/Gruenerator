@@ -3,6 +3,7 @@ import { decodeSiteDraft } from '@gruenerator/contracts/site-ydoc';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { blocksOf } from '../../../draft/testDoc';
 import { renderWithDraft } from '../../../test/renderWithDraft';
 
 import { CardListEditor } from './CardListEditor';
@@ -13,7 +14,7 @@ const page = (count: number): SiteBlock[] => [
   { id: 'act', type: 'actions', items: Array.from({ length: count }, (_, i) => tile(i + 1)) },
 ];
 const cardIds = (ydoc: Parameters<typeof decodeSiteDraft>[0]) => {
-  const block = decodeSiteDraft(ydoc).blocks.find((b) => b.id === 'act');
+  const block = blocksOf(decodeSiteDraft(ydoc)).find((b) => b.id === 'act');
   return block && 'items' in block ? block.items.map((item) => item.id) : [];
 };
 

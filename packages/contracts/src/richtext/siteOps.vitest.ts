@@ -14,6 +14,8 @@ import {
 } from './siteDoc.js';
 import { siteMarkdownToRichText, siteRichTextToMarkdown } from './siteMarkdown.js';
 
+const homeOnly = (blocks: SiteBlock[]) => [{ id: 'start', slug: '', title: '', blocks }];
+
 let counter = 0;
 const seqId = () => `id${(counter += 1)}`;
 
@@ -28,7 +30,7 @@ function seeded(): Y.Doc {
       contact_email: null,
       contact_phone: null,
       social_links: {},
-      sections: { blocks: defaultSiteBlocks(seqId) },
+      sections: { pages: homeOnly(defaultSiteBlocks(seqId)) },
       legal: null,
     },
     seqId
@@ -39,7 +41,9 @@ function seeded(): Y.Doc {
 }
 
 const blockOf = <T extends SiteBlock['type']>(draft: SiteDraft, type: T) =>
-  draft.blocks.find((block): block is Extract<SiteBlock, { type: T }> => block.type === type)!;
+  draft.pages[0]!.blocks.find(
+    (block): block is Extract<SiteBlock, { type: T }> => block.type === type
+  )!;
 
 function ops(list: unknown[]): SiteOp[] {
   return siteOpsSchema.parse(list);
@@ -146,9 +150,9 @@ describe('applySiteOps', () => {
     expect(result.ok).toBe(true);
     const added = result.ok ? result.added[0]! : null;
     const after = decodeSiteDraft(ydoc);
-    const index = after.blocks.findIndex((block) => block.id === added?.id);
-    expect(after.blocks[index - 1]?.id).toBe(about.id);
-    const themes = after.blocks[index] as Extract<SiteBlock, { type: 'themes' }>;
+    const index = after.pages[0]!.blocks.findIndex((block) => block.id === added?.id);
+    expect(after.pages[0]!.blocks[index - 1]?.id).toBe(about.id);
+    const themes = after.pages[0]!.blocks[index] as Extract<SiteBlock, { type: 'themes' }>;
     expect(themes.items.map((item) => item.title)).toEqual(['Klima', 'Verkehr']);
     expect(siteRichTextToMarkdown(themes.items[1]!.content)).toBe('Takt verdoppeln.');
   });
@@ -173,6 +177,49 @@ describe('applySiteOps', () => {
     expect(result.ok).toBe(true);
     const item = blockOf(decodeSiteDraft(ydoc), 'actions').items.at(-1);
     expect(item).toMatchObject({ text: 'Mitmachen', link: '#kontakt' });
+  });
+
+  it('adds the text blocks with their own fields', () => {
+    const ydoc = seeded();
+    const result = applySiteOps(
+      ydoc,
+      ops([
+        { op: 'add_block', type: 'text', title: 'Mein Weg', subtitle: 'Kurz', text: '**Fett**' },
+        {
+          op: 'add_block',
+          type: 'quote',
+          text: 'Wir schaffen das.',
+          title: 'Anna',
+          subtitle: 'MdB',
+        },
+        {
+          op: 'add_block',
+          type: 'callout',
+          title: 'Mach mit',
+          text: 'Jetzt',
+          button: 'Los',
+          link: '#kontakt',
+        },
+        {
+          op: 'add_block',
+          type: 'faq',
+          items: [{ title: 'Wann?', text: 'Am *Sonntag*.' }],
+        },
+        { op: 'add_block', type: 'highlights', items: [{ title: 'Klima', text: 'Solar.' }] },
+      ]),
+      { newId: seqId }
+    );
+    expect(result.ok).toBe(true);
+    const after = decodeSiteDraft(ydoc);
+    const text = blockOf(after, 'text');
+    expect(text).toMatchObject({ title: 'Mein Weg', lead: 'Kurz' });
+    expect(siteRichTextToMarkdown(text.content)).toBe('**Fett**');
+    expect(blockOf(after, 'quote')).toMatchObject({ text: 'Wir schaffen das.', author: 'Anna' });
+    expect(blockOf(after, 'callout')).toMatchObject({ buttonLabel: 'Los', buttonUrl: '#kontakt' });
+    const faq = blockOf(after, 'faq');
+    expect(faq.items[0]?.title).toBe('Wann?');
+    expect(siteRichTextToMarkdown(faq.items[0]!.content)).toBe('Am *Sonntag*.');
+    expect(blockOf(after, 'highlights').items[0]).toMatchObject({ title: 'Klima', text: 'Solar.' });
   });
 
   it('refuses a new length overflow but not an old flaw elsewhere on the page', () => {
@@ -208,11 +255,11 @@ describe('applySiteOps', () => {
         contact_phone: null,
         social_links: {},
         sections: {
-          blocks: [
+          pages: homeOnly([
             ...defaultSiteBlocks(seqId),
             defaultSiteBlock('quote', seqId),
             defaultSiteBlock('faq', seqId),
-          ],
+          ]),
         },
         legal: null,
       },

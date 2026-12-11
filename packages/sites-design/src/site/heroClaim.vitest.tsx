@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { sitePaths } from '../model/paths.js';
 import { type SiteRenderMode } from '../model/visibility.js';
-import { fullSnapshot, withBlock } from '../testing/fixtures.js';
+import { fullSnapshot, homeBlocks, withBlock, withBlocks } from '../testing/fixtures.js';
 
 import { SiteBody } from './SiteBody.js';
 
@@ -85,10 +85,10 @@ describe('hero claim', () => {
 
   it('links the action to the contact when the page has no join block', () => {
     const s = withHero({ layout: 'vollbild', claim });
-    const noActions = {
-      ...s,
-      sections: { ...s.sections, blocks: s.sections.blocks.filter((b) => b.type !== 'actions') },
-    };
+    const noActions = withBlocks(
+      s,
+      homeBlocks(s).filter((b) => b.type !== 'actions')
+    );
     expect(hero(noActions)).toContain('href="#kontakt"');
   });
 });

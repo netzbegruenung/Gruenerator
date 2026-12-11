@@ -1,5 +1,6 @@
 import { addSiteItem, setSiteField } from '@gruenerator/contracts/site-ydoc';
 import { describe, expect, it, vi } from 'vitest';
+import { blocksOf } from '../draft/testDoc';
 import type * as Y from 'yjs';
 
 import { createSiteDraftStore } from './draftStore';
@@ -41,21 +42,21 @@ describe('structural sharing', () => {
   it('keeps the blocks reference when only site_title changes', () => {
     const ydoc = seededDoc();
     const store = createSiteDraftStore(ydoc);
-    const themes = store.getState().draft.blocks.find((block) => block.type === 'themes');
+    const themes = blocksOf(store.getState().draft).find((block) => block.type === 'themes');
     addSiteItem(ydoc, themes!.id);
-    const before = store.getState().draft.blocks;
+    const before = store.getState().draft.pages;
     setSiteField(ydoc, 'site_title', 'Anders');
-    expect(store.getState().draft.blocks).toBe(before);
+    expect(store.getState().draft.pages).toBe(before);
     store.destroy();
   });
 
   it('keeps an untouched block reference when another block changes', () => {
     const ydoc = seededDoc();
     const store = createSiteDraftStore(ydoc);
-    const [, about, banner] = store.getState().draft.blocks;
-    addSiteItem(ydoc, store.getState().draft.blocks.find((b) => b.type === 'themes')!.id);
-    expect(store.getState().draft.blocks[1]).toBe(about);
-    expect(store.getState().draft.blocks[2]).toBe(banner);
+    const [, about, banner] = store.getState().draft.pages[0]!.blocks;
+    addSiteItem(ydoc, blocksOf(store.getState().draft).find((b) => b.type === 'themes')!.id);
+    expect(store.getState().draft.pages[0]!.blocks[1]).toBe(about);
+    expect(store.getState().draft.pages[0]!.blocks[2]).toBe(banner);
     store.destroy();
   });
 });

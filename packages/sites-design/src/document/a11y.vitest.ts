@@ -3,7 +3,12 @@ import axe from 'axe-core';
 import { describe, expect, it } from 'vitest';
 
 import { renderSitePage } from '../server.js';
-import { fullSnapshot, maxSnapshot, textBlocksSnapshot } from '../testing/fixtures.js';
+import {
+  fullSnapshot,
+  maxSnapshot,
+  pagesSnapshot,
+  textBlocksSnapshot,
+} from '../testing/fixtures.js';
 
 const cases = [
   ['home dunkel de-DE', 'home', fullSnapshot({ variant: 'dunkel', locale: 'de-DE' })],
@@ -12,6 +17,9 @@ const cases = [
   ['home max', 'home', maxSnapshot()],
   ['text blocks dunkel de-DE', 'home', textBlocksSnapshot({ variant: 'dunkel', locale: 'de-DE' })],
   ['text blocks hell de-AT', 'home', textBlocksSnapshot({ variant: 'hell', locale: 'de-AT' })],
+  ['home with pages and menu', 'home', pagesSnapshot()],
+  ['subpage de-DE', 'page', pagesSnapshot({ locale: 'de-DE', variant: 'hell' })],
+  ['subpage de-AT', 'page', pagesSnapshot({ locale: 'de-AT', variant: 'leuchtend' })],
   ['impressum de-DE', 'impressum', fullSnapshot({ locale: 'de-DE' })],
   ['datenschutz de-AT', 'datenschutz', fullSnapshot({ locale: 'de-AT' })],
 ] as const;
@@ -22,6 +30,7 @@ describe('accessibility', () => {
       snapshot,
       handle: 'anna',
       document,
+      ...(document === 'page' ? { pageId: 'themen' } : {}),
       origin: 'https://grsites.de',
       stylesheetHref: '/_site/site.css',
       fontUrl: (f) => `/api/fonts/${f}`,

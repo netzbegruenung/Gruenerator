@@ -7,7 +7,9 @@ import {
 
 import { siteCopy } from '../model/copy.js';
 import { HEADER_GROUND } from '../model/grounds.js';
-import { SECTION_ANCHORS } from '../model/visibility.js';
+import { furtherPages, sitePageOf } from '../model/pages.js';
+import { type SiteLinks } from '../model/paths.js';
+import { SECTION_ANCHORS, type SiteRenderMode, visibleBlocks } from '../model/visibility.js';
 
 import { CONTAINER } from './layout.js';
 import { Sunflower } from './Sunflower.js';
@@ -24,19 +26,101 @@ const NAV_LINK =
 const NAV_CTA =
   'site:inline-flex site:min-h-11 site:items-center site:rounded-pill site:bg-action site:px-5 site:font-[700] site:text-action-ink site:underline-offset-4 site:hover:underline';
 
+const MENU_SUMMARY = `${NAV_LINK} site:cursor-pointer site:list-none site:[&::-webkit-details-marker]:hidden`;
+
+/** Entries of a site with further pages: the pages in order plus a contact pill. */
+function PagesNav({
+  snapshot,
+  links,
+  visible,
+  pageId,
+  mode,
+}: {
+  snapshot: PublishedSiteSnapshot;
+  links: SiteLinks;
+  visible: readonly SiteBlock[];
+  pageId: string | undefined;
+  mode: SiteRenderMode;
+}) {
+  const copy = siteCopy(snapshot.locale);
+  const current = sitePageOf(snapshot, pageId);
+  const home = snapshot.sections.pages[0]!;
+  const entries = [
+    { id: home.id, href: links.home, label: copy.navHome },
+    ...furtherPages(snapshot).map((page) => ({
+      id: page.id,
+      href: links.page(page.slug),
+      label: page.title,
+    })),
+  ];
+  const contactHere = visible.some((block) => block.type === 'contact');
+  const contactHome =
+    current.id !== home.id &&
+    visibleBlocks(snapshot, mode, false, home.id).some((block) => block.type === 'contact');
+  const contact = contactHere
+    ? `#${SECTION_ANCHORS.contact}`
+    : contactHome
+      ? `${links.home}#${SECTION_ANCHORS.contact}`
+      : null;
+  const list = (className: string) => (
+    <ul className={className}>
+      {entries.map((entry) => (
+        <li key={entry.id}>
+          <a
+            href={entry.href}
+            data-site-page={entry.id}
+            {...(entry.id === current.id ? { 'aria-current': 'page' as const } : {})}
+            className={NAV_LINK}
+          >
+            {entry.label}
+          </a>
+        </li>
+      ))}
+      {contact !== null && (
+        <li>
+          <a href={contact} className={`${NAV_CTA} site:md:ml-2`}>
+            {copy.navContact}
+          </a>
+        </li>
+      )}
+    </ul>
+  );
+
+  return (
+    <>
+      <nav aria-label={copy.pagesNav} className="site:hidden site:md:block">
+        {list('site:flex site:flex-wrap site:items-center site:gap-x-1 site:gap-y-1')}
+      </nav>
+      <details className="site:basis-full site:md:hidden">
+        <summary className={MENU_SUMMARY}>{copy.menu}</summary>
+        <nav aria-label={copy.pagesMenuNav}>
+          {list('site:flex site:flex-col site:items-start site:gap-y-1 site:pb-3')}
+        </nav>
+      </details>
+    </>
+  );
+}
+
 export function SiteHeader({
   snapshot,
+  links,
   visible,
   backHome,
+  pageId,
+  mode,
   overPhoto = false,
 }: {
   snapshot: PublishedSiteSnapshot;
+  links: SiteLinks;
   visible: readonly SiteBlock[];
   backHome: string | null;
+  pageId?: string | undefined;
+  mode: SiteRenderMode;
   /** Lies transparent over the hero photo, white on a black band (photoContrast.vitest.ts). */
   overPhoto?: boolean;
 }) {
   const copy = siteCopy(snapshot.locale);
+  const hasPages = furtherPages(snapshot).length > 0;
   // The first block of each type is the one its anchor names.
   const targets = NAV_TARGETS.filter(([type]) => visible.some((block) => block.type === type));
   const name = snapshot.site_title.trim();
@@ -87,6 +171,14 @@ export function SiteHeader({
           <a href={backHome} className={NAV_LINK}>
             {copy.backHome}
           </a>
+        ) : hasPages ? (
+          <PagesNav
+            snapshot={snapshot}
+            links={links}
+            visible={visible}
+            pageId={pageId}
+            mode={mode}
+          />
         ) : (
           targets.length > 0 && (
             // On a phone the header shows only the name: a lone contact button beside it either

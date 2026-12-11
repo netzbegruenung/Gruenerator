@@ -1,4 +1,4 @@
-import { siteBlockSpec, type SiteCardType } from '@gruenerator/contracts';
+import { siteBlocksOf, siteBlockSpec, type SiteCardType } from '@gruenerator/contracts';
 import { type ReactNode } from 'react';
 
 import { useDraft, useDraftActions } from '../../../draft/SiteDraftContext';
@@ -24,7 +24,7 @@ export function CardListEditor({
 }) {
   const { addItem, removeItem, moveItem } = useDraftActions();
   const ids = useDraft((d) => {
-    const block = d.blocks.find((entry) => entry.id === blockId);
+    const block = siteBlocksOf(d.pages).find((entry) => entry.id === blockId);
     return block?.type === type ? block.items.map((item) => item.id) : [];
   });
   const max = siteBlockSpec(type).itemMax;
