@@ -11,7 +11,8 @@ import { useState } from 'react';
 import { useChatConfigStore } from '../../stores/chatConfigStore';
 import { applySharepicUpdate, useSharepicLiveStore } from '../../stores/sharepicLiveStore';
 
-export type QuickEditMode = 'text' | 'background';
+/** `size` is offered for creator sharepics only (#6220). */
+export type QuickEditMode = 'text' | 'background' | 'size';
 
 const FIELD_CLASS =
   'w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground';
