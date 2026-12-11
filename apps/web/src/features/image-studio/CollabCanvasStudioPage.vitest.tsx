@@ -172,13 +172,13 @@ afterEach(() => {
 });
 
 describe('CollabCanvasStudioPage', () => {
-  it('no longer opens the old people dialog, and offers the Ins-Projekt action', async () => {
+  it('no longer opens the old people dialog, and offers the Ins-Projekt and mail actions', async () => {
     useAuthStore.setState({ user: { id: 'u1' } as never });
     renderPage('/studio/canvas/c1');
     await screen.findByText('Radwege');
     const props = collab.editorProps.at(-1);
     expect(props?.onInvitePeople).toBeUndefined();
-    expect(props?.shareActions?.map((a) => a.id)).toEqual(['to-project']);
+    expect(props?.shareActions?.map((a) => a.id)).toEqual(['to-project', 'mail']);
   });
 
   it('tells the access section whether the viewer owns the canvas', async () => {

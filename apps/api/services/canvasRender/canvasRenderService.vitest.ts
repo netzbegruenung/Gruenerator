@@ -82,6 +82,8 @@ describe('renderCreatorSharepic', () => {
     await expect(renderCreatorSharepic({} as never, 'u')).rejects.toBeInstanceOf(
       CanvasRenderFailedError
     );
+    fetchMock.mockResolvedValueOnce(answer(413, { error: 'body larger than 5242880 bytes' }));
+    await expect(renderCreatorSharepic({} as never, 'u')).rejects.toThrow(/too large/);
   });
 });
 

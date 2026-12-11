@@ -278,6 +278,7 @@ const NAMESPACES = {
   privacy: { contract: 'privacyContract', opts: 'plain' },
   email: { contract: 'emailContract', opts: 'plain' },
   feedback: { contract: 'feedbackContract', opts: 'plain' },
+  sharepicMail: { contract: 'sharepicMailContract', opts: 'plain' },
   newsletter: { contract: 'newsletterContract', opts: 'plain' },
   contentReports: { contract: 'contentReportContract', opts: 'plain' },
   adminReports: { contract: 'adminReportsContract', opts: 'plain' },

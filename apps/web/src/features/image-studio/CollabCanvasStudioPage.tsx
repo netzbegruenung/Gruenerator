@@ -24,7 +24,13 @@ import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { EditableTitle } from '@gruenerator/shared/components/EditableTitle';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PiArrowLeft, PiCheck, PiPresentationChart, PiUsersThree } from 'react-icons/pi';
+import {
+  PiArrowLeft,
+  PiCheck,
+  PiEnvelopeSimple,
+  PiPresentationChart,
+  PiUsersThree,
+} from 'react-icons/pi';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 
 import { DottedBackground } from '../../components/common/DottedBackground';
@@ -59,6 +65,9 @@ const CLOSE_FLUSH_MS = 1000;
 // the access section popped into an already open panel and shifted the tiles.
 const loadCanvasShareAccess = () => import('./components/CanvasShareAccess');
 const loadCanvasShareToProject = () => import('./components/CanvasShareToProject');
+const SendCanvasByMail = lazy(() =>
+  import('./components/SendCanvasByMail').then((m) => ({ default: m.SendCanvasByMail }))
+);
 const CanvasShareAccess = lazy(() =>
   loadCanvasShareAccess().then((m) => ({ default: m.CanvasShareAccess }))
 );
@@ -368,6 +377,7 @@ function CollabCanvasStudioContent() {
   );
 
   const isSlides = !!canvas && isSlideFormat(getCanvasFormatOrDefault(format));
+  const canvasId = canvas?.id ?? null;
   const shareActions = useMemo<ShareAction[]>(
     () => [
       {
@@ -383,6 +393,23 @@ function CollabCanvasStudioContent() {
           ),
         },
       },
+      ...(canvasId
+        ? [
+            {
+              id: 'mail',
+              label: 'Per Mail senden',
+              icon: <PiEnvelopeSimple size={18} aria-hidden="true" />,
+              page: {
+                title: 'Per Mail senden',
+                render: () => (
+                  <Suspense fallback={null}>
+                    <SendCanvasByMail canvasId={canvasId} />
+                  </Suspense>
+                ),
+              },
+            },
+          ]
+        : []),
       ...(isSlides
         ? [
             {
@@ -397,9 +424,8 @@ function CollabCanvasStudioContent() {
           ]
         : []),
     ],
-    [isSlides]
+    [isSlides, canvasId]
   );
-  const canvasId = canvas?.id ?? null;
   useEffect(() => {
     if (!canvasId) return;
     void loadCanvasShareAccess();
