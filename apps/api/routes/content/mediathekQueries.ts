@@ -120,6 +120,8 @@ export async function listMediathek(
          AND (
            EXISTS (SELECT 1 FROM yjs_document_updates u WHERE u.document_id = cd.id)
            OR EXISTS (SELECT 1 FROM yjs_document_snapshots s WHERE s.document_id = cd.id)
+           -- A duplicate nobody has opened yet holds its state as the seed.
+           OR EXISTS (SELECT 1 FROM collaborative_documents_init i WHERE i.document_id = cd.id)
          )
      ),
      filtered AS (

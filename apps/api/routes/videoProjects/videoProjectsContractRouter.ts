@@ -14,6 +14,7 @@ import { GroupShareForbiddenError } from '../../services/groups/groupShareWriter
 import {
   createVideoProject,
   deleteVideoProject,
+  duplicateVideoProject,
   listVideoProjects,
   resolveVideoProject,
   updateVideoProject,
@@ -94,6 +95,17 @@ export const videoProjectsContractRouter = s.router(videoProjectsContract, {
     } catch (error) {
       log.error('[videoProjects.update] Error:', error as Error);
       return { status: 500 as const, body: { error: 'Failed to update video project' } };
+    }
+  },
+
+  duplicate: async (args) => {
+    try {
+      const copy = await duplicateVideoProject(args.params.id, getAuthedUser(args.req).id);
+      if (!copy) return { status: 404 as const, body: { error: 'Video project not found' } };
+      return { status: 201 as const, body: copy };
+    } catch (error) {
+      log.error('[videoProjects.duplicate] Error:', error as Error);
+      return { status: 500 as const, body: { error: 'Failed to duplicate video project' } };
     }
   },
 
