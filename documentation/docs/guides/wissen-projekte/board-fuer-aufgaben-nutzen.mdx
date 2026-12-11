@@ -1,27 +1,28 @@
 ---
+sidebar_label: 'Aufgaben mit einem Board planen'
 laender: [de, at]
-sidebar_position: 5
-description: 'Spalten und Karten für Aufgaben, Redaktionsplanung oder Kampagnenstand — mit einem Grünerator, der in den Karten mitarbeitet.'
+sidebar_position: 6
+tags: [zusammenarbeit, projekte, boards]
+description: 'Aufgaben auf Karten verteilen, im Projektchat finden und mit Grünerator-Spalten bearbeiten.'
 ---
 
 import UiLabel from '@site/src/components/UiLabel';
 import { BoardPresets } from '@site/src/components/OfficeOps';
 
-# Boards
+# Wie plane ich Aufgaben mit einem Board?
 
-Ein Board ist eine Tafel aus Spalten und Karten — für Aufgabenverteilung, Redaktionsplanung oder den Stand einer Kampagne. Du legst es über **<UiLabel id="workplace.boards" />** an.
+Mit einem Board plant ihr Aufgaben für eine Kampagne oder Redaktion. Spalten zeigen den Stand, Karten enthalten die Aufgaben. Der Grünerator kann bei Recherche und Entwürfen mitarbeiten.
 
-Was Boards von einer gewöhnlichen Aufgabenliste unterscheidet: Der Grünerator kann darin **mitarbeiten**. Er beantwortet Fragen in Karten, recherchiert, und kann eine ganze Spalte automatisch befüllen.
+## So geht’s
 
-{/* SCREENSHOT: /boards/<id> mit drei Spalten und einigen Karten, eine Karte geöffnet. Bildunterschrift: „Ein Redaktionsboard mit geöffneter Karte." */}
-
-## Spalten und Karten
-
-Spalten sind die Stationen, die eine Aufgabe durchläuft — „Ideen", „In Arbeit", „Fertig". Karten wandern per Ziehen von einer Spalte in die nächste. Jede Karte hat einen Titel, eine Beschreibung, Kommentare und kann Personen zugewiesen werden.
+1. Lege in Office ein **<UiLabel id="workplace.boards" />** an.
+2. Erstelle die Spalten **Ideen**, **In Arbeit** und **Fertig**.
+3. Lege für jede Aufgabe eine Karte an. Ergänze eine Beschreibung und weise sie jemandem zu.
+4. Ziehe Karten in die jeweils passende Spalte, wenn sich der Stand ändert.
 
 ## Aufgaben im Projektchat finden
 
-Wenn ein Board mit deinem Projekt geteilt ist, kannst du im [Projektchat](../wissen-projekte/projekte.mdx#im-projekt-chatten) fragen: **„Welche offenen Karten gibt es auf unseren Boards?“** Der Chat sucht in den offenen Aufgaben der Boards dieses Projekts.
+Wenn ein Board mit deinem Projekt geteilt ist, kannst du im [Projektchat](./im-projekt-chatten.mdx) fragen: **„Welche offenen Karten gibt es auf unseren Boards?“** Der Chat sucht in den offenen Aufgaben der Boards dieses Projekts.
 
 ## Den Grünerator in einer Karte fragen
 
@@ -62,8 +63,6 @@ Das Ganze lässt sich auch nach Zeitplan laufen lassen — etwa jeden Montagmorg
 <BoardPresets />
 
 Reicht keine davon, gibst du stattdessen eine eigene Anweisung ein.
-
-{/* SCREENSHOT: AiColumnDialog mit Quelle/KI-Schritt/Ergebnis. Bildunterschrift: „Beim Einrichten einer Grünerator-Spalte legst du Quelle, KI-Schritt und Ergebnis fest." */}
 
 :::note[Erst nachsehen, dann schreiben]
 Bei Recherche-Aufgaben sucht der Grünerator zuerst und formuliert danach — er schreibt nicht aus dem Gedächtnis. Bei zitierten Recherchen bekommst du die Quellen mitgeliefert; prüf sie, bevor etwas nach außen geht.
