@@ -18,6 +18,7 @@ import {
   type NotebookTopicTrend,
   type TopicCategory,
 } from '@gruenerator/contracts';
+import { LANDESVERBAENDE } from '@gruenerator/shared/agents';
 import { type QdrantClient } from '@qdrant/js-client-rest';
 
 import {
@@ -752,6 +753,15 @@ export function regionTerms(notebookName: string): Set<string> {
   return new Set([region, ...region.split('-')].filter((term) => term.length > 0));
 }
 
+/**
+ * The region's own words: from the notebook name and from the registry title,
+ * because some names are short ("Grüne NRW" knows "nrw", not "nordrhein-westfalen").
+ */
+export function lvRegionTerms(lvId: string, name: string): Set<string> {
+  const title = LANDESVERBAENDE.find((lv) => lv.id === lvId)?.title;
+  return new Set([...regionTerms(name), ...(title ? regionTerms(title) : [])]);
+}
+
 async function loadRecent(
   client: QdrantClient,
   collection: string,
@@ -802,7 +812,7 @@ async function computeOverview(collectionId: string): Promise<NotebookOverviewRe
   ]);
 
   const now = new Date();
-  const signature = lvDocs ? { lvDocs, region: regionTerms(config.name) } : null;
+  const signature = lvDocs ? { lvDocs, region: lvRegionTerms(config.key, config.name) } : null;
   const { recentIds, ...aggregate } = aggregateOverview(docs, now, baseline, signature);
   const recent = await loadRecent(client, collection, collectionId, config.name, recentIds);
   log.info(`[${collectionId}] overview over ${docs.length} documents in ${Date.now() - t0}ms`);

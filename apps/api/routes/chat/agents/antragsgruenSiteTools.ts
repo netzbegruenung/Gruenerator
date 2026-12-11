@@ -28,6 +28,7 @@ import {
 import { deliverableContactOf } from '../../../services/user/accountContact.js';
 import { FormStepError, FormClient } from '../../../services/webForms/formClient.js';
 import { createLogger } from '../../../utils/logger.js';
+import { awaitingConfirmation } from '../services/awaitingConfirmation.js';
 import { emitToolConfirmAction, newActionId } from '../services/confirmActionService.js';
 
 import {
@@ -74,9 +75,9 @@ const AGENDA_ITEM = z.object({
       'true, wenn unter diesem Punkt Anträge eingereicht werden (z. B. „Anträge", „Satzung")'
     ),
 });
-const AGENDA = z.array(AGENDA_ITEM).min(1).max(40);
+export const AGENDA = z.array(AGENDA_ITEM).min(1).max(40);
 
-function toAgenda(items: z.infer<typeof AGENDA>) {
+export function toAgenda(items: z.infer<typeof AGENDA>) {
   // Ohne jeden Code nummeriert der Grünerator selbst: so steht auf der Seite, was
   // die Person sagt („TOP 3"), und ein Antrag findet seinen Punkt über den Code.
   const numbered = items.every((i) => !i.code?.trim());
@@ -88,7 +89,7 @@ function toAgenda(items: z.infer<typeof AGENDA>) {
   }));
 }
 
-const agendaLine = (items: ReturnType<typeof toAgenda>) =>
+export const agendaLine = (items: ReturnType<typeof toAgenda>) =>
   items
     .map((i) => `${i.code ? `${i.code} ` : ''}${i.title}${i.motions ? ' (Anträge)' : ''}`)
     .join(' · ');
@@ -205,12 +206,10 @@ Fehlerfälle und weitere Werkzeuge (Tagesordnung, Anträge): Rezept „antragsgr
       ]);
       const note = `Bestätigung zum Anlegen der Antragsgrün-Seite „${payload.title}" (${subdomain}.${deps.host}) angefordert. Erst nach dem Klick auf „Anlegen" entsteht die Seite. Antragsgrün (nicht der Grünerator) schickt dann Login und Passwort an ${inviteeEmail}, die Adresse des Grünerator-Kontos. Nach dem Klick antwortest du nicht mehr: schreib jetzt, zur Karte, die Adresse und die nächsten Schritte.`;
       groundNote(sourceRegistry, 'Antragsgrün-Seite anlegen', note);
-      return {
-        ok: true,
-        note,
+      return awaitingConfirmation(note, {
         zugangsdaten_an: inviteeEmail,
         naechste_schritte: SITE_NEXT_STEPS,
-      };
+      });
     },
   });
 }
@@ -247,7 +246,7 @@ export function pickSite(
 export const ANTRAGSGRUEN_MOTION_TOOL = 'antragsgruen_antrag_stellen';
 
 /** Antrags- und Begründungstext zusammen; darüber wird es kein Antrag mehr, sondern ein Programm. */
-const MAX_MOTION_CHARS = 30_000;
+export const MAX_MOTION_CHARS = 30_000;
 
 export interface MotionToolDeps {
   sitesOf: (userId: string) => Promise<HostedSite[]>;
@@ -329,7 +328,7 @@ Das Werkzeug zeigt eine Karte zur Bestätigung; kündige nichts als eingereicht 
       ]);
       const note = `Bestätigung zum Einreichen des Antrags „${payload.title}" auf „${site.title}" angefordert. Erst nach dem Klick auf „Einreichen" steht er bei Antragsgrün.`;
       groundNote(sourceRegistry, 'Antrag einreichen', note);
-      return { ok: true, note };
+      return awaitingConfirmation(note);
     },
   });
 }
@@ -408,7 +407,7 @@ Ohne „punkte": liefert die aktuelle Tagesordnung. Mit „punkte": ersetzt die 
       ]);
       const note = `Bestätigung zum Setzen der Tagesordnung (${entries.length} Punkte) auf „${site.title}" angefordert.`;
       groundNote(sourceRegistry, 'Tagesordnung setzen', note);
-      return { ok: true, note };
+      return awaitingConfirmation(note);
     },
   });
 }

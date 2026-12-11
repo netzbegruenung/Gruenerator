@@ -296,6 +296,13 @@ export const TOOL_TIMEOUT_OVERRIDES_MS: Record<string, number> = {
   nuudel_umfrage_bearbeiten: 90_000,
   // Admin-Seite, Rückfrage, Bestätigung, Probe.
   nuudel_umfrage_loeschen: 70_000,
+  // Liste oder Entwurf aus Hocuspocus plus Probelauf des Veröffentlichens.
+  sites_lesen: 20_000,
+  // Die ganze Generierung (Lane `website`) samt Stockbildern, dann das Anlegen.
+  site_anlegen: 150_000,
+  // Bildauflösung (Stockbild-Auswahl je `stock:`), Operationen, Gliederung danach.
+  site_bearbeiten: 60_000,
+  site_veroeffentlichen: 20_000,
 };
 
 /**
@@ -386,4 +393,8 @@ export const NEAR_DUPLICATE_EXEMPT_TOOLS: ReadonlySet<string> = new Set([
   'nuudel_umfrage_lesen',
   // Erst ohne, dann nach dem Ja der Person mit `stimmen_verwerfen`.
   'nuudel_umfrage_bearbeiten',
+  // Erst die Liste, dann eine Website; nach einer Änderung dieselbe Website noch einmal.
+  'sites_lesen',
+  // Nach `changed` (veralteter Lesestand) dieselbe Änderung mit neuen revs.
+  'site_bearbeiten',
 ]);

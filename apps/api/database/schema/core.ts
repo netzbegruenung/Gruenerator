@@ -24,6 +24,8 @@ export const profiles = pgTable(
     profile_image: integer('profile_image').notNull().default(1),
     avatar_robot_id: integer('avatar_robot_id').notNull().default(1),
     keycloak_id: text('keycloak_id'),
+    // Sherpa-ID aus dem Grünen Netz (Claim `uidnumber`), siehe config/sherpaIdSync.ts.
+    sherpa_id: text('sherpa_id'),
     username: text('username'),
     last_login: timestamp('last_login', { withTimezone: true }),
     email: text('email'),
@@ -86,6 +88,7 @@ export const profiles = pgTable(
     reduce_motion: boolean('reduce_motion').notNull().default(false),
     reduce_transparency: boolean('reduce_transparency').notNull().default(false),
     show_skip_link: boolean('show_skip_link').notNull().default(true),
+    show_page_elements: boolean('show_page_elements').notNull().default(false),
     // Derived server-side from `user_defaults.profile.roles[].bundesland`
     // (see LandesverbandDerivationService) — not written directly by the
     // client. No `.references()` here to avoid a circular import with

@@ -43,6 +43,10 @@ interface PlacementBase {
   ground: SiteGround;
   /** The first block of its type keeps the page's original inner ids; later ones are prefixed. */
   first: boolean;
+  /** Stands on the same ground as the shown block above: the two read as one band. */
+  joinedAbove: boolean;
+  /** The shown block below stands on the same ground and is joined to this one. */
+  joinedBelow: boolean;
 }
 export type Placement<T extends SiteBlockType = SiteBlockType> = PlacementBase & {
   block: SiteBlockOf<T>;
@@ -74,11 +78,11 @@ export const PROSE = 'site:max-w-prose';
 export const PILL_LINK =
   'site:inline-flex site:min-h-11 site:items-center site:rounded-pill site:px-4 site:underline-offset-4 site:hover:underline';
 
-export function AccentBar({ center = false }: { center?: boolean }) {
+function AccentBar({ center }: { center: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className={`site:mb-5 site:block site:h-1.5 site:w-16 site:bg-accent ${center ? 'site:mx-auto' : ''}`}
+      className={`site:mt-4 site:block site:h-1.5 site:w-16 site:bg-accent ${center ? 'site:mx-auto' : ''}`}
     />
   );
 }
@@ -87,18 +91,21 @@ export function SectionHeading({
   id,
   children,
   field,
+  bar = false,
   center = false,
   className = '',
 }: {
   id: string;
   children: ReactNode;
   field?: string;
+  /** The block's `headingBar`: a short accent bar under the heading. */
+  bar?: boolean | undefined;
+  /** Centres the bar under a centred heading. */
   center?: boolean;
   className?: string;
 }) {
   return (
     <>
-      <AccentBar center={center} />
       <h2
         id={id}
         data-field={field}
@@ -106,9 +113,16 @@ export function SectionHeading({
       >
         {children}
       </h2>
+      {bar && <AccentBar center={center} />}
     </>
   );
 }
+
+/**
+ * Two blocks on one ground share a short gap instead of two full section paddings, as text
+ * modules follow each other on gruene.at: the upper one keeps half its padding, the lower none.
+ */
+const JOIN = 'site:data-joined-above:pt-0 site:data-joined-below:pb-joined';
 
 export function Section({
   ctx,
@@ -132,7 +146,9 @@ export function Section({
       id={place.anchor}
       aria-labelledby={`${place.anchor}-titel`}
       data-ground={ground}
-      className={className}
+      {...(place.joinedAbove ? { 'data-joined-above': '' } : {})}
+      {...(place.joinedBelow ? { 'data-joined-below': '' } : {})}
+      className={`${className} ${JOIN}`}
     >
       {children}
     </section>

@@ -2,6 +2,7 @@ import {
   type LandesverbandAudience,
   type LandesverbandSituation,
   type LandesverbandSpokespersonInput,
+  type NotebookSourcePriority,
   type landesverbandDetailSchema,
   type landesverbandSkillEntrySchema,
   type myLandesverbandScopeSchema,
@@ -24,6 +25,8 @@ import {
   removeLandesverbandRecipeShare,
   fetchLandesverbandRecipeSections,
   setLandesverbandRecipeSection,
+  fetchLandesverbandCategoryPriorities,
+  setLandesverbandCategoryPriority,
 } from '../../../hooks/useLandesverbandAdminTyped';
 import { useAuthStore } from '../../../stores/authStore';
 
@@ -193,6 +196,33 @@ export function useSetLandesverbandRecipeSection(landesverbandId: string | null,
         queryKey: ['landesverband-recipe-sections', landesverbandId, mention],
       });
       void qc.invalidateQueries({ queryKey: ['landesverband-skills', landesverbandId] });
+    },
+  });
+}
+
+export function useLandesverbandCategoryPriorities(landesverbandId: string | null) {
+  return useQuery({
+    queryKey: ['landesverband-category-priorities', landesverbandId],
+    queryFn: () => fetchLandesverbandCategoryPriorities(landesverbandId!),
+    enabled: Boolean(landesverbandId),
+    staleTime: 10_000,
+  });
+}
+
+export function useSetLandesverbandCategoryPriority(landesverbandId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      contentType,
+      priority,
+    }: {
+      contentType: string;
+      priority: NotebookSourcePriority;
+    }) => setLandesverbandCategoryPriority(landesverbandId!, contentType, priority),
+    onSettled: () => {
+      void qc.invalidateQueries({
+        queryKey: ['landesverband-category-priorities', landesverbandId],
+      });
     },
   });
 }

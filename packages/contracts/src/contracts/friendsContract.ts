@@ -13,6 +13,7 @@ import {
   friendFeedbackBodySchema,
   friendFeedbackResponseSchema,
   friendParamsSchema,
+  friendProjectDefaultsBodySchema,
   friendRunBodySchema,
   friendRunResponseSchema,
   friendSettingsBodySchema,
@@ -64,14 +65,30 @@ export const friendsContract = c.router(
       responses: { 200: friendRunResponseSchema, 409: friendErrorResponseSchema, ...errors },
       summary: 'Run the proactive check now',
     },
-    /** "Meldet sich von selbst": switch the proactive runs on or off. */
+    getSettings: {
+      method: 'GET',
+      path: '/api/friends/:friendId/settings',
+      pathParams: friendParamsSchema,
+      responses: { 200: friendSettingsResponseSchema, ...errors },
+      summary: 'Read the settings of a friend',
+    },
+    /** Change any subset of a friend's settings ("Meldet sich von selbst", email, sharepic …). */
     settings: {
       method: 'PUT',
       path: '/api/friends/:friendId/settings',
       pathParams: friendParamsSchema,
       body: friendSettingsBodySchema,
+      responses: { 200: friendSettingsResponseSchema, 400: friendErrorResponseSchema, ...errors },
+      summary: 'Change the settings of a friend',
+    },
+    /** A project admin sets what the linked project defines for this friend. */
+    projectDefaults: {
+      method: 'PUT',
+      path: '/api/friends/:friendId/project-defaults',
+      pathParams: friendParamsSchema,
+      body: friendProjectDefaultsBodySchema,
       responses: { 200: friendSettingsResponseSchema, ...errors },
-      summary: 'Switch proactive messages on or off',
+      summary: 'Change the project defaults of a friend',
     },
     /** 👍/👎 on a message the friend wrote on its own; the next run reads it. */
     feedback: {

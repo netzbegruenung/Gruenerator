@@ -35,11 +35,13 @@ function includesWord(haystack: string[], word: string[]): boolean {
  * Sucht über die sichtbaren Reiter und die Zeilen des Katalogs. Jedes Wort der
  * Eingabe muss in Titel, Beschreibung oder Reiter-Name vorkommen. Reihenfolge:
  * Reiter zuerst, dann Titel-Treffer, dann Treffer nur in der Beschreibung.
- * Reiter, die die Seitenleiste gerade nicht führt, liefern keine Treffer.
+ * Reiter, die die Seitenleiste gerade nicht führt, liefern keine Treffer,
+ * Zeilen mit `adminOnly` nur für Instanz-Admins.
  */
 export function searchSettings(
   query: string,
-  navEntries: readonly { value: SettingsTab; label: string }[]
+  navEntries: readonly { value: SettingsTab; label: string }[],
+  { isAdmin = false }: { isAdmin?: boolean } = {}
 ): SettingsSearchHit[] {
   const words = query.trim().split(/\s+/).filter(Boolean).map(normalize);
   if (words.length === 0) return [];
@@ -70,7 +72,7 @@ export function searchSettings(
 
   for (const row of settingsForPlatform('web')) {
     const tabLabel = tabLabels.get(row.tab);
-    if (tabLabel === undefined) continue;
+    if (tabLabel === undefined || (row.adminOnly && !isAdmin)) continue;
     const title = normalize(row.title);
     const full = normalize(`${row.title} ${row.description ?? ''} ${tabLabel}`);
     if (!words.every((w) => includesWord(full, w))) continue;

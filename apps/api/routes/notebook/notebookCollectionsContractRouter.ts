@@ -16,6 +16,7 @@ import {
   NOTEBOOK_MAX_DOCUMENTS,
   notebookCollectionsContract,
   type LinkedDocRef,
+  type NotebookSourcePriority,
   type WolkeFolderRef,
   type WordpressSiteRef,
 } from '@gruenerator/contracts';
@@ -57,8 +58,8 @@ import {
   requireNotebookRead,
 } from './notebookAccess.js';
 
-import type { DocumentRecord, WolkeShareLink } from './types.js';
 import type { UserProfile } from '../../services/user/types.js';
+import type { DocumentRecord, WolkeShareLink } from './types.js';
 import type { Application, Request } from 'express';
 
 const log = createLogger('notebookCollectionsContractRouter');
@@ -189,10 +190,12 @@ type NotebookCollectionFromQdrantRaw = {
  * triggered by a Qdrant outage instead of a missing field. Callers must not
  * fold it back into `[]`.
  */
+type DocumentLink = { document_id: string; priority?: NotebookSourcePriority | null };
+
 async function resolveCollectionDocumentLinks(collection: {
   id: string;
-  notebook_collection_documents?: Array<{ document_id: string }>;
-}): Promise<Array<{ document_id: string }> | null> {
+  notebook_collection_documents?: Array<DocumentLink>;
+}): Promise<Array<DocumentLink> | null> {
   if (collection.notebook_collection_documents) return collection.notebook_collection_documents;
   try {
     return await notebookHelper.getCollectionDocuments(collection.id, { rethrow: true });
@@ -217,6 +220,7 @@ async function enrichNotebookCollection(
   const postgres = getPostgresInstance();
   const links = await resolveCollectionDocumentLinks(collection);
   const documentIds = (links ?? []).map((qcd) => qcd.document_id);
+  const priorities = new Map((links ?? []).map((qcd) => [qcd.document_id, qcd.priority ?? null]));
 
   let documents: DocumentRecord[] = [];
   let vectorCounts = new Map<string, number | null>();
@@ -249,6 +253,7 @@ async function enrichNotebookCollection(
         status: row.status,
         processing_error: typeof meta.processing_error === 'string' ? meta.processing_error : null,
         reindexable: isReindexable({ ...row, metadata: meta }),
+        priority: priorities.get(row.id) ?? null,
       } as DocumentRecord & { processing_error: string | null; reindexable: boolean };
     });
   }
@@ -930,6 +935,13 @@ export const notebookCollectionsContractRouter = s.router(notebookCollectionsCon
 
         if (allDocumentIds.length > 0) {
           await notebookHelper.addDocumentsToCollection(collectionId, allDocumentIds, userId);
+          // Löschen und Neuanlegen wirft die Prioritäten weg; was bleibt, bekommt sie zurück.
+          const kept = new Set(allDocumentIds);
+          for (const doc of existingDocuments) {
+            if (doc.priority && kept.has(doc.document_id)) {
+              await notebookHelper.setDocumentPriority(collectionId, doc.document_id, doc.priority);
+            }
+          }
         }
       }
 
@@ -1180,6 +1192,27 @@ export const notebookCollectionsContractRouter = s.router(notebookCollectionsCon
       };
     } catch (error) {
       log.error('[notebookCollectionsContract.removeDocument] Error:', error);
+      return { status: 500 as const, body: { error: 'Internal server error' } };
+    }
+  },
+
+  setDocumentPriority: async (args) => {
+    try {
+      const userId = getUserId(args.req);
+      const collectionId = fromParam<NotebookId>(args.params.id);
+      const documentId = fromParam<DocumentId>(args.params.documentId);
+
+      const guard = await requireNotebookEdit(collectionId, userId);
+      if (guard) return guard;
+
+      if (!(await notebookHelper.isDocumentInCollection(collectionId, documentId))) {
+        return { status: 404 as const, body: { error: 'Document not in this notebook' } };
+      }
+
+      await notebookHelper.setDocumentPriority(collectionId, documentId, args.body.priority);
+      return { status: 200 as const, body: { success: true, message: 'Priority updated' } };
+    } catch (error) {
+      log.error('[notebookCollectionsContract.setDocumentPriority] Error:', error);
       return { status: 500 as const, body: { error: 'Internal server error' } };
     }
   },

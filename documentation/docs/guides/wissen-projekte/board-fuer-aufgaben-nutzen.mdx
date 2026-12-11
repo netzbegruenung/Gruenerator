@@ -1,0 +1,73 @@
+---
+sidebar_label: 'Aufgaben mit einem Board planen'
+laender: [de, at]
+sidebar_position: 6
+tags: [zusammenarbeit, projekte, boards]
+description: 'Aufgaben auf Karten verteilen, im Projektchat finden und mit Grünerator-Spalten bearbeiten.'
+---
+
+import UiLabel from '@site/src/components/UiLabel';
+import { BoardPresets } from '@site/src/components/OfficeOps';
+
+# Wie plane ich Aufgaben mit einem Board?
+
+Mit einem Board plant ihr Aufgaben für eine Kampagne oder Redaktion. Spalten zeigen den Stand, Karten enthalten die Aufgaben. Der Grünerator kann bei Recherche und Entwürfen mitarbeiten.
+
+## So geht’s
+
+1. Lege in Office ein **<UiLabel id="workplace.boards" />** an.
+2. Erstelle die Spalten **Ideen**, **In Arbeit** und **Fertig**.
+3. Lege für jede Aufgabe eine Karte an. Ergänze eine Beschreibung und weise sie jemandem zu.
+4. Ziehe Karten in die jeweils passende Spalte, wenn sich der Stand ändert.
+
+## Aufgaben im Projektchat finden
+
+Wenn ein Board mit deinem Projekt geteilt ist, kannst du im [Projektchat](./im-projekt-chatten.mdx) fragen: **„Welche offenen Karten gibt es auf unseren Boards?“** Der Chat sucht in den offenen Aufgaben der Boards dieses Projekts.
+
+## Den Grünerator in einer Karte fragen
+
+Schreib in einem Kartenkommentar **@Grünerator** und dahinter deinen Auftrag. Die Antwort erscheint als Kommentar an derselben Karte — der Zusammenhang bleibt also dort, wo die Aufgabe steht.
+
+> „@Grünerator recherchier den aktuellen Stand beim Radwegeausbau und fass das kurz zusammen."
+
+Standardmäßig antwortet er als Kommentar. Sagst du ausdrücklich, dass etwas anderes herauskommen soll, erzeugt er stattdessen ein eigenes Dokument und hängt es an die Karte:
+
+| Was du schreibst                    | Was entsteht                                 |
+| ----------------------------------- | -------------------------------------------- |
+| „…und mach eine **Tabelle** daraus" | eine Tabelle, verknüpft mit der Karte        |
+| „…als **Präsentation**"             | eine Foliensammlung, verknüpft mit der Karte |
+| „…**leg daraus Aufgaben an**"       | neue Karten im selben Board                  |
+| „…**und erledige sie**"             | neue Karten, die er danach selbst bearbeitet |
+| „…schreib ein **Dokument** dazu"    | ein Textdokument, verknüpft mit der Karte    |
+
+:::tip[Die Formulierung entscheidet]
+Tabellen, Präsentationen und Aufgabenlisten entstehen nur, wenn du sie **ausdrücklich nennst**. Das ist Absicht: Wer nur eine Frage stellt, soll eine Antwort bekommen und nicht ungefragt ein neues Dokument.
+:::
+
+Beim **Erledigen** bearbeitet er nur die Karten, die reine Text- und Recherchearbeit sind; Karten für Menschen (Termine, Druck, Absprachen) bleiben liegen. Baut ein Schritt auf einem anderen auf, wartet er, bis der vorige fertig ist, und liest dessen Ergebnis mit. Scheitert ein Schritt, brechen die darauf aufbauenden ab. Jedes Ergebnis landet an seiner eigenen Karte.
+
+Erzeugte Dokumente erben die Freigabe des Boards. Wer das Board sehen darf, sieht auch das Ergebnis — du musst nichts zusätzlich freigeben.
+
+## Grünerator-Spalten
+
+Eine Grünerator-Spalte ist eine Spalte, die selbst arbeitet. Du richtest sie einmal ein, und danach durchläuft jede Karte drei Schritte: **Quelle → KI-Schritt → Ergebnis**.
+
+- **Quelle** — woher der Inhalt kommt: aus der Karte selbst, von einer Webadresse oder aus einem Social-Media-Beitrag.
+- **KI-Schritt** — was damit geschehen soll. Entweder eine der fertigen Aufgaben (unten) oder eine eigene Anweisung.
+- **Ergebnis** — was dabei herauskommt: ein Kommentar, ein Dokument, eine Tabelle, eine Präsentation oder eine E-Mail.
+
+Das Ganze lässt sich auch nach Zeitplan laufen lassen — etwa jeden Montagmorgen.
+
+### Fertige Aufgaben
+
+<BoardPresets />
+
+Reicht keine davon, gibst du stattdessen eine eigene Anweisung ein.
+
+:::note[Erst nachsehen, dann schreiben]
+Bei Recherche-Aufgaben sucht der Grünerator zuerst und formuliert danach — er schreibt nicht aus dem Gedächtnis. Bei zitierten Recherchen bekommst du die Quellen mitgeliefert; prüf sie, bevor etwas nach außen geht.
+:::
+
+## Auf dem Handy
+
+In der App öffnet ein Board den vollen Editor — dieselbe Oberfläche wie im Browser, nur ohne Menüleiste drumherum. Karten verschieben, Spalten anlegen, Grünerator-Spalten einrichten: alles geht direkt vom Handy aus.

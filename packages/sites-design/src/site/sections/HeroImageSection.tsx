@@ -54,6 +54,7 @@ export function HeroImageSection({
           <SectionHeading
             id={`${anchor}-titel`}
             field={titleField}
+            bar={band.headingBar}
             center
             className="site:mx-auto site:max-w-[20ch] site:text-banner"
           >

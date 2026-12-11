@@ -20,6 +20,7 @@ import { cardTaskText, enqueueAgentTask } from '../../services/boards/agentTaskS
 import { getBoardSubscribers } from '../../services/boards/boardSubscriptionService.js';
 import { recordCardActivity } from '../../services/boards/cardActivityService.js';
 import { fireAssignmentNotifications } from '../../services/boards/cardAssignmentNotifications.js';
+import { syncCardDueDateMirror } from '../../services/boards/cardDueDateMirror.js';
 import { GRUENERATOR_BOT_USER_ID } from '../../services/boards/grueneratorBot.js';
 import { extractLocaleFromRequest } from '../../services/localization/index.js';
 import { createNotification } from '../../services/notifications/NotificationService.js';
@@ -227,20 +228,7 @@ export const boardActivityContractRouter = s.router(boardActivityContract, {
       // scan it (Yjs due-date cells aren't queryable from Postgres).
       if (type === 'due_changed') {
         const dueDate = typeof payload?.dueDate === 'string' ? payload.dueDate : null;
-        if (dueDate) {
-          await db.query(
-            `INSERT INTO board_card_due_dates (board_id, card_id, due_date, reminded_at, updated_at)
-             VALUES ($1, $2, $3, NULL, CURRENT_TIMESTAMP)
-             ON CONFLICT (board_id, card_id)
-             DO UPDATE SET due_date = EXCLUDED.due_date, reminded_at = NULL, updated_at = CURRENT_TIMESTAMP`,
-            [boardId, cardId, dueDate]
-          );
-        } else {
-          await db.query(`DELETE FROM board_card_due_dates WHERE board_id = $1 AND card_id = $2`, [
-            boardId,
-            cardId,
-          ]);
-        }
+        await syncCardDueDateMirror(db, boardId, cardId, dueDate);
       }
 
       // Notify newly-added assignees, and delegate the card to the bot / a specific

@@ -409,6 +409,15 @@ const CONFIRM_CARD_UNSUPPORTED = werkzeugFehler({
     'Nicht erneut versuchen und nichts als angefordert ankündigen; sag der Person, dass es nach einem App-Update oder in der Web-Version geht',
 });
 
+const CONFIRM_CARD_LIMIT_REACHED = werkzeugFehler({
+  art: 'nicht_verfuegbar',
+  ursache: 'Diese App-Version zeigt pro Antwort nur eine Bestätigung',
+  befund:
+    'Eine Bestätigung ist in dieser Antwort schon angefordert, diese hier wurde NICHT angelegt',
+  naechsterSchritt:
+    'In dieser Antwort nicht erneut versuchen. Sag der Person, was noch aussteht, und dass du es nach ihrer Bestätigung der ersten Karte in der nächsten Nachricht anlegst',
+});
+
 /**
  * Store + emit a `confirm_action` for a TOOL-initiated pending action (agentic
  * loop). Reuses the same `CONFIRM_ACTION_CONFIG` card and Redis store as the
@@ -429,6 +438,10 @@ export async function emitToolConfirmAction(
   if (!sse.rendersConfirmAction(action.type)) {
     log.info(`[ChatGraph] Confirm card ${action.type} not supported by this client`);
     throw new EndgueltigerWerkzeugFehler(CONFIRM_CARD_UNSUPPORTED);
+  }
+  if (!sse.acceptsAnotherConfirmCard()) {
+    log.info(`[ChatGraph] Confirm card ${action.type} refused: client shows one card per answer`);
+    throw new EndgueltigerWerkzeugFehler(CONFIRM_CARD_LIMIT_REACHED);
   }
   const cfg = CONFIRM_ACTION_CONFIG[action.type];
   sse.send('confirm_action', {

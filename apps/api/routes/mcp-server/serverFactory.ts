@@ -41,6 +41,7 @@ import { runBoardGeneration, runDocGeneration } from '../chat/services/intentExe
 import { getMergedFilters } from '../research/researchController.js';
 
 import { registerAgentPrompts } from './agentPrompts.js';
+import { registerAntragsgruenTools } from './antragsgruenTools.js';
 import { registerArtifactTools } from './artifactTools.js';
 import {
   absolutizeUrl,
@@ -48,6 +49,7 @@ import {
   makeMcpPersonalCtx,
   registerAiTool,
 } from './chatToolBridge.js';
+import { registerEditArtifactTool } from './editArtifactTool.js';
 import { hasLandesverbandAccess, registerLandesverbandTools } from './landesverbandTools.js';
 import {
   addCardDirect,
@@ -72,7 +74,22 @@ import {
   buildRecherchePrompt,
 } from './methodPrompts.js';
 import { registerNuudelTools } from './nuudelTools.js';
+import {
+  prepareProjectCreate,
+  projectContextInputShape,
+  registerProjectContextTool,
+  shareCreatedIntoProject,
+} from './projectContextTools.js';
+import {
+  aufgabeSetzenMcp,
+  aufgabenMcp,
+  commentMcp,
+  feedMcp,
+  postMcp,
+  projectFeedShape,
+} from './projectFeedMcp.js';
 import { registerSharepicApp } from './sharepicApp.js';
+import { registerSiteTools } from './siteTools.js';
 
 import type { UserLocale } from '../../agents/langgraph/ChatGraph/types.js';
 import type { QAResponse } from '../../services/notebook/types.js';
@@ -136,6 +153,7 @@ Für belegte Antworten aus mehreren Quellen gilt ein festes Vorgehen: die Resour
 
 Regeln:
 - Kein Tool schreibt dir den Text der Recherche — die Synthese aus den Treffern ist deine Aufgabe. Ausnahme: notebooks mit action="search" liefert bereits eine belegte Antwort.
+- Lesen und Schreiben sind getrennte Werkzeuge: \`<name>\` liest, \`<name>_write\` legt an oder ändert, \`<name>_delete\` löscht.
 - Ein ref benennt eine Sache über Aufrufe hinweg: zitiere darüber (nicht über rank, der nur innerhalb einer Antwort gilt), führe zwei Treffer mit gleichem ref als eine Quelle, nummeriere deine Quellenliste selbst — und gib ihn dort zurück, wo ein Tool ihn erwartet. IDs und refs stammen immer aus einem vorherigen list-/search-Aufruf, niemals raten.
 - Destruktive oder nach außen sichtbare Aktionen (löschen, teilen) verlangen das zweistufige Protokoll: erster Aufruf ohne confirm liefert eine Rückfrage; erst nach Zustimmung der Person mit confirm=true erneut aufrufen.
 - create_document/create_board erzeugen echte Inhalte im Konto — Ergebnis-Link nennen.
@@ -344,12 +362,42 @@ export interface McpServerBuildOptions {
   apiKey?: McpAuthContext['apiKey'];
   /** Aus dem Profil — steuert, welche System-Notebooks die Tools freigeben. */
   userLocale: UserLocale;
+  /**
+   * Aus dem Profil (`profileHasSites`): ohne Sites-Freischaltung stehen die
+   * Sites-Werkzeuge nicht in der Liste. Der Server lebt eine Anfrage lang, das
+   * Profil ist also so frisch wie bei einer Prüfung je Aufruf.
+   */
+  sitesEntitled?: boolean;
   /** The live Express request — carries req.user. */
   req: Request;
 }
 
+/**
+ * The Claude directory policy (§5.E) asks for the title as a tool annotation, not only as
+ * the top-level field. Every tool on this server is registered through the instance, in
+ * several files; this one wrapper copies the title over so none can miss it.
+ */
+function mirrorTitleIntoAnnotations(server: McpServer): void {
+  type ToolConfig = { title?: string; annotations?: Record<string, unknown> };
+  // Boundary cast: registerTool is overloaded and generic over the schemas; the wrapper
+  // only touches title and annotations and passes everything else through unchanged.
+  const register = server.registerTool.bind(server) as (
+    name: string,
+    config: ToolConfig,
+    cb: unknown
+  ) => unknown;
+  server.registerTool = ((name: string, config: ToolConfig, cb: unknown) =>
+    register(
+      name,
+      config.title && !config.annotations?.['title']
+        ? { ...config, annotations: { ...config.annotations, title: config.title } }
+        : config,
+      cb
+    )) as McpServer['registerTool'];
+}
+
 export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpServer {
-  const { userId, scopes, apiKey, userLocale, req } = opts;
+  const { userId, scopes, apiKey, userLocale, sitesEntitled, req } = opts;
   const has = (s: string) => scopes.has(s);
   const contentRead = has('content:read');
   const contentWrite = has('content:write');
@@ -364,6 +412,8 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
     }
   );
 
+  mirrorTitleIntoAnnotations(server);
+
   const ctx = makeMcpPersonalCtx(userId, userLocale);
 
   registerMethod(server);
@@ -374,7 +424,7 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
     {
       title: 'Angemeldete Person',
       description:
-        'Zeigt, als wer diese Verbindung angemeldet ist und welche Berechtigungen (Scopes) sie hat. Nutze dies als ersten Verbindungstest.',
+        'Zeigt, als wer diese Verbindung angemeldet ist und welche Berechtigungen (Scopes) sie hat. Eignet sich als Verbindungstest.',
       inputSchema: {},
       annotations: READONLY,
     },
@@ -609,68 +659,71 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
     if (getDeepLService()) {
       registerAiTool(server, 'text_uebersetzen', makeTranslateTool({ state: ctx.state }), {
         title: 'Text übersetzen (DeepL)',
+        description:
+          'Übersetzt einen Text maschinell mit DeepL in eine andere Sprache. Das Grünen-Glossar (feste Begriffe wie Parteinamen) wird automatisch angewendet, wenn es das Sprachpaar abdeckt. Verbraucht das Übersetzungs-Kontingent der Person im Grünerator.',
         readOnly: true,
       });
     }
   }
 
   // ── content: find_content, documents, boards_tasks, notebooks ─────────────
+  //
+  // Lesen, Schreiben und Löschen sind je eigene MCP-Werkzeuge über demselben
+  // Chat-Werkzeug: das Claude-Verzeichnis lehnt ein Werkzeug ab, das über einen
+  // `action`-Parameter beides kann, und die Annotationen (readOnlyHint /
+  // destructiveHint) steuern, wann der Client nachfragt. Der alte Name trägt
+  // den Leseteil — genau das, was ein Token ohne content:write schon immer sah;
+  // die Schreibaktionen stehen unter `<name>_write` bzw. `<name>_delete`.
   if (contentRead) {
-    registerAiTool(server, 'find_content', makeFindContentTool(ctx), { readOnly: true });
+    registerAiTool(server, 'find_content', makeFindContentTool(ctx), {
+      title: 'Eigene Inhalte finden',
+      description: `Durchsucht die EIGENEN Inhalte der angemeldeten Person (Dokumente, Boards, Tabellen, Präsentationen sowie Reels/untertitelte Videos, diese auch nach dem gesprochenen Untertitel) oder listet die zuletzt bearbeiteten. Jeder Treffer trägt id, Art (kind), Link und das Datum der letzten Änderung ("geaendert"). Den Inhalt eines Treffers liest read_artifact; Notebooks und frühere Chats durchsucht dieses Werkzeug nicht.`,
+      readOnly: true,
+    });
     registerArtifactTools(server, { userId });
 
-    registerAiTool(server, 'documents', makeDocumentsTool(ctx), {
-      description: contentWrite
-        ? `Zugriff auf die EIGENEN Dokumente, Tabellen und Präsentationen (nicht Boards — dafür 'boards_tasks'): auflisten (list), Titel, Art und Link per id holen (get), umbenennen (rename), löschen (delete), mit einem Projekt teilen (share_to_group). delete und share_to_group verlangen das zweistufige confirm-Protokoll; die id stammt aus list.`
-        : `Die EIGENEN Dokumente, Tabellen und Präsentationen auflisten (list) oder Titel, Art und Link eines Dokuments per id holen (get).`,
-      actions: contentWrite
-        ? ['list', 'get', 'rename', 'delete', 'share_to_group']
-        : ['list', 'get'],
-      ...(contentWrite
-        ? { overrides: { share_to_group: (args) => shareDocToGroupMcp(userId, args) } }
-        : { readOnly: true }),
+    const documentsTool = makeDocumentsTool(ctx);
+    registerAiTool(server, 'documents', documentsTool, {
+      title: 'Eigene Dokumente auflisten',
+      description: `Die EIGENEN Dokumente, Tabellen und Präsentationen auflisten (list) oder Titel, Art und Link eines Dokuments per id holen (get). Boards liegen in boards_tasks.`,
+      actions: ['list', 'get'],
+      readOnly: true,
     });
+    if (contentWrite) {
+      registerAiTool(server, 'documents_write', documentsTool, {
+        title: 'Dokument umbenennen oder teilen',
+        description: `Ein eigenes Dokument, eine Tabelle oder Präsentation umbenennen (rename) oder mit einem Projekt teilen (share_to_group). share_to_group arbeitet zweistufig: ohne confirm=true kommt nur eine Rückfrage zurück. Die id stammt aus documents action="list".`,
+        actions: ['rename', 'share_to_group'],
+        overrides: { share_to_group: (args) => shareDocToGroupMcp(userId, args) },
+      });
+      registerAiTool(server, 'documents_delete', documentsTool, {
+        title: 'Dokument löschen',
+        description: `Ein eigenes Dokument, eine Tabelle oder Präsentation in den Papierkorb legen (delete; dort 30 Tage wiederherstellbar). Zweistufig: ohne confirm=true kommt nur eine Rückfrage zurück. Die id stammt aus documents action="list".`,
+        actions: ['delete'],
+      });
+    }
 
-    registerAiTool(server, 'boards_tasks', makeBoardsTasksTool(ctx), {
-      description: contentWrite
-        ? `Zugriff auf die EIGENEN Boards (Kanban) und Aufgaben: Boards auflisten (list_boards), Karten lesen (get_cards), offene Aufgaben boardübergreifend (my_tasks), Karte hinzufügen (add_card), bearbeiten (edit_card), verschieben (move_card), Fälligkeit setzen (set_due), zuweisen (assign). boardId/cardId stammen aus einer vorherigen Liste.`
-        : `Die EIGENEN Boards (Kanban) lesen: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards), offene Aufgaben boardübergreifend (my_tasks).`,
-      actions: contentWrite
-        ? [
-            'list_boards',
-            'get_cards',
-            'my_tasks',
-            'add_card',
-            'edit_card',
-            'move_card',
-            'set_due',
-            'assign',
-          ]
-        : ['list_boards', 'get_cards', 'my_tasks'],
-      ...(contentWrite
-        ? { overrides: { add_card: (args) => addCardDirect(userId, args) } }
-        : { readOnly: true }),
+    const boardsTool = makeBoardsTasksTool(ctx);
+    registerAiTool(server, 'boards_tasks', boardsTool, {
+      title: 'Boards und Aufgaben lesen',
+      description: `Die EIGENEN Boards (Kanban) lesen: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards), offene Aufgaben boardübergreifend (my_tasks).`,
+      actions: ['list_boards', 'get_cards', 'my_tasks'],
+      readOnly: true,
     });
+    if (contentWrite) {
+      registerAiTool(server, 'boards_tasks_write', boardsTool, {
+        title: 'Board-Karten bearbeiten',
+        description: `Karten auf den EIGENEN Boards (Kanban) bearbeiten: Karte hinzufügen (add_card), bearbeiten (edit_card), verschieben (move_card), Fälligkeit setzen (set_due), zuweisen (assign). boardId und cardId stammen aus boards_tasks.`,
+        actions: ['add_card', 'edit_card', 'move_card', 'set_due', 'assign'],
+        overrides: { add_card: (args) => addCardDirect(userId, args) },
+      });
+    }
 
-    registerAiTool(server, 'notebooks', makeNotebooksTool(ctx), {
-      description: contentWrite
-        ? `Zugriff auf die Notebooks der Person (Wissenssammlungen): auflisten (list — die id steht im ref; scope="mine" die eigenen, scope="system" die vom Grünerator gepflegten Wissenssammlungen, scope="basis" die öffentlich geteilten anderer), Details mit Dokumenten, Wolke-Ordnern und Freigaben (get), inhaltlich befragen (search mit id + query), anlegen (create; mit wolkeFolder {connectionId, path} wird der Ordner importiert), Wolke-Ordner anhängen (add_wolke_folder), Dokumente hinzufügen (add_documents), umbenennen (rename), Beschreibung, Anweisung und Labels ändern (update), Sichtbarkeit ändern (set_visibility), mit einem Projekt teilen (share_to_group), löschen (delete). create mit wolkeFolder, add_wolke_folder, set_visibility, share_to_group und delete verlangen das zweistufige confirm-Protokoll. search liefert eine belegte Antwort mit [n]-Markern und der dazugehörigen Quellenliste — gib die Marker und Quellen in deiner Antwort weiter.`
-        : `Die Notebooks der Person auflisten (list — die id steht im ref; scope="mine" die eigenen, scope="system" die vom Grünerator gepflegten Wissenssammlungen, scope="basis" die öffentlich geteilten anderer), Details ansehen (get) oder inhaltlich befragen (search mit id + query). search liefert eine belegte Antwort mit [n]-Markern und der dazugehörigen Quellenliste — gib die Marker und Quellen in deiner Antwort weiter.`,
-      actions: contentWrite
-        ? [
-            'list',
-            'get',
-            'search',
-            'create',
-            'add_wolke_folder',
-            'add_documents',
-            'rename',
-            'update',
-            'set_visibility',
-            'share_to_group',
-            'delete',
-          ]
-        : ['list', 'get', 'search'],
+    const notebooksTool = makeNotebooksTool(ctx);
+    registerAiTool(server, 'notebooks', notebooksTool, {
+      title: 'Notebooks lesen und befragen',
+      description: `Die Notebooks der Person (Wissenssammlungen) auflisten (list — die id steht im ref; scope="mine" die eigenen, scope="system" die vom Grünerator gepflegten Wissenssammlungen, scope="basis" die öffentlich geteilten anderer), Details mit Dokumenten, Wolke-Ordnern und Freigaben ansehen (get) oder inhaltlich befragen (search mit id + query). search liefert eine belegte Antwort mit [n]-Markern und der Quellenliste, auf die sich die Marker beziehen.`,
+      actions: ['list', 'get', 'search'],
       overrides: {
         // Die belegte Antwort IST das Ergebnis — als Markdown, nicht als
         // Registry-Eintrag wie im Chat.
@@ -681,64 +734,104 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
           if (!outcome.ok) return { error: outcome.error };
           return renderNotebookAnswer(outcome.result, outcome.notebookName);
         },
-        // Die Karten des Chats als zweistufiges confirm-Protokoll.
-        ...(contentWrite
-          ? {
-              create: (args) => createNotebookMcp(userId, args),
-              add_wolke_folder: (args) => addWolkeFolderMcp(userId, args),
-              set_visibility: (args) => setNotebookVisibilityMcp(userId, args),
-              share_to_group: (args) => shareNotebookMcp(userId, args),
-            }
-          : {}),
       },
-      ...(contentWrite ? {} : { readOnly: true }),
+      readOnly: true,
     });
+    if (contentWrite) {
+      // Die Karten des Chats als zweistufiges confirm-Protokoll.
+      registerAiTool(server, 'notebooks_write', notebooksTool, {
+        title: 'Notebook anlegen oder ändern',
+        description: `Notebooks der Person anlegen und ändern: anlegen (create; mit wolkeFolder {connectionId, path} wird der Ordner importiert), Wolke-Ordner anhängen (add_wolke_folder), Dokumente hinzufügen (add_documents), umbenennen (rename), Beschreibung, Anweisung und Labels ändern (update), Sichtbarkeit ändern (set_visibility), mit einem Projekt teilen (share_to_group). create mit wolkeFolder, add_wolke_folder, set_visibility und share_to_group arbeiten zweistufig: ohne confirm=true kommt nur eine Rückfrage zurück. Die id stammt aus notebooks action="list".`,
+        actions: [
+          'create',
+          'add_wolke_folder',
+          'add_documents',
+          'rename',
+          'update',
+          'set_visibility',
+          'share_to_group',
+        ],
+        overrides: {
+          create: (args) => createNotebookMcp(userId, args),
+          add_wolke_folder: (args) => addWolkeFolderMcp(userId, args),
+          set_visibility: (args) => setNotebookVisibilityMcp(userId, args),
+          share_to_group: (args) => shareNotebookMcp(userId, args),
+        },
+      });
+      registerAiTool(server, 'notebooks_delete', notebooksTool, {
+        title: 'Notebook löschen',
+        description: `Ein eigenes Notebook löschen (delete). Zweistufig: ohne confirm=true kommt nur eine Rückfrage zurück. Die id stammt aus notebooks action="list".`,
+        actions: ['delete'],
+      });
+    }
 
     // Die Schreibaktionen sind direkt (privat, umkehrbar) — keine Karten, also
     // auch keine Overrides fürs confirm-Protokoll.
-    const quellenRead = `Die Quellen EINES Notebooks (notebookId aus notebooks action="list"; für ein System-Notebook der Sammlungsschlüssel aus scope="system", z. B. deutschland — dort ist die sourceId die URL der Quelle, und es lässt sich nur lesen): auflisten (list, sortier- und filterbar — die sourceId steht im ref), gliedern (outline), lesen (read — ab Zeichen mit abschnitt.von, eine seite, eine section aus outline oder ein chunks-Bereich) und Passagen finden (find mit query, optional nur in einer sourceId). find liefert Rohpassagen mit Seite und Zeichenbereich — belege damit selbst. Außerdem: wörtliche Vorkommen zählen (grep mit phrase), Umfang und Lemmata zählen (stats), Quellen ordnen (rank mit by), ein Zitat prüfen oder Belege für eine Behauptung finden (cite mit zitat oder claim). exhaustive=false heißt: nicht alle Quellen gelesen — Zahlen sind dann Untergrenzen.`;
-    registerAiTool(server, 'notebook_quellen', makeNotebookSourcesTool(ctx), {
-      description: contentWrite
-        ? `${quellenRead} Verwalten, direkt ohne Rückfrage: entfernen (remove — bleiben in der Bibliothek), verschieben oder kopieren (move/copy mit targetNotebookId), eigene Uploads umbenennen (rename) oder verschlagworten (tag mit add/remove), eine Notiz anlegen (add_note mit title + text) und EINE Webseite importieren (add_url — eine Seite, keine Website; erzeugt Einbettungen).`
-        : quellenRead,
-      actions: contentWrite ? [...READ_ACTIONS, ...WRITE_ACTIONS] : [...READ_ACTIONS],
-      ...(contentWrite ? {} : { readOnly: true }),
+    const sourcesTool = makeNotebookSourcesTool(ctx);
+    registerAiTool(server, 'notebook_quellen', sourcesTool, {
+      title: 'Quellen eines Notebooks lesen',
+      description: `Die Quellen EINES Notebooks (notebookId aus notebooks action="list"; für ein System-Notebook der Sammlungsschlüssel aus scope="system", z. B. deutschland — dort ist die sourceId die URL der Quelle, und es lässt sich nur lesen): auflisten (list, sortier- und filterbar — die sourceId steht im ref), gliedern (outline), lesen (read — ab Zeichen mit abschnitt.von, eine seite, eine section aus outline oder ein chunks-Bereich) und Passagen finden (find mit query, optional nur in einer sourceId). find liefert Rohpassagen mit Seite und Zeichenbereich, keine fertige Antwort. Außerdem: wörtliche Vorkommen zählen (grep mit phrase), Umfang und Lemmata zählen (stats), Quellen ordnen (rank mit by), ein Zitat prüfen oder Belege für eine Behauptung finden (cite mit zitat oder claim). exhaustive=false heißt: nicht alle Quellen gelesen — Zahlen sind dann Untergrenzen.`,
+      actions: [...READ_ACTIONS],
+      readOnly: true,
     });
+    if (contentWrite) {
+      registerAiTool(server, 'notebook_quellen_write', sourcesTool, {
+        title: 'Quellen eines Notebooks verwalten',
+        description: `Die Quellen EINES eigenen Notebooks verwalten, direkt ohne Rückfrage: entfernen (remove — bleiben in der Bibliothek), verschieben oder kopieren (move/copy mit targetNotebookId), eigene Uploads umbenennen (rename) oder verschlagworten (tag mit add/remove), eine Notiz anlegen (add_note mit title + text) und EINE Webseite importieren (add_url — eine Seite, keine Website; erzeugt Einbettungen). notebookId und sourceId stammen aus notebook_quellen.`,
+        actions: [...WRITE_ACTIONS],
+      });
+    }
   }
 
   // ── recurring_tasks (content-Scope: die Aufgabe erzeugt Inhalte im Konto) ──
   if (contentRead) {
-    registerAiTool(server, 'recurring_tasks', makeRecurringTasksTool(ctx), {
-      description: contentWrite
-        ? `Zugriff auf die wiederkehrenden Aufgaben der Person (ein Grünerator-Agent läuft von selbst im Takt): auflisten (list — die id steht im ref), Details samt letzten Läufen (get), einrichten (create mit title, instruction, recurrence {frequency, hour, minute, byweekday?, bymonthday?}; optional delivery, agentIdentifier, emailNotify, timezone), ändern (update), pausieren (pause), fortsetzen (resume), einmal sofort laufen lassen (run_now), löschen (delete). create und delete verlangen das zweistufige confirm-Protokoll.`
-        : `Die wiederkehrenden Aufgaben der Person auflisten (list — die id steht im ref) oder Details samt letzten Läufen ansehen (get).`,
-      actions: contentWrite
-        ? ['list', 'get', 'create', 'update', 'pause', 'resume', 'run_now', 'delete']
-        : ['list', 'get'],
-      ...(contentWrite
-        ? { overrides: { create: (args) => createRecurringTaskMcp(userId, args) } }
-        : { readOnly: true }),
+    const recurringTool = makeRecurringTasksTool(ctx);
+    registerAiTool(server, 'recurring_tasks', recurringTool, {
+      title: 'Wiederkehrende Aufgaben lesen',
+      description: `Die wiederkehrenden Aufgaben der Person (ein Grünerator-Agent läuft von selbst im Takt) auflisten (list — die taskId steht im ref) oder Details samt letzten Läufen ansehen (get mit taskId).`,
+      actions: ['list', 'get'],
+      readOnly: true,
     });
+    if (contentWrite) {
+      registerAiTool(server, 'recurring_tasks_write', recurringTool, {
+        title: 'Wiederkehrende Aufgabe einrichten oder ändern',
+        description: `Wiederkehrende Aufgaben der Person einrichten und steuern: einrichten (create mit title, instruction, recurrence {frequency, hour, minute, byweekday?, bymonthday?}; optional delivery, agentIdentifier, emailNotify, timezone), ändern (update), pausieren (pause), fortsetzen (resume), einmal sofort laufen lassen (run_now). create arbeitet zweistufig: ohne confirm=true kommt nur eine Rückfrage zurück. Die taskId stammt aus recurring_tasks action="list" (Feld ref).`,
+        actions: ['create', 'update', 'pause', 'resume', 'run_now'],
+        overrides: { create: (args) => createRecurringTaskMcp(userId, args) },
+      });
+      registerAiTool(server, 'recurring_tasks_delete', recurringTool, {
+        title: 'Wiederkehrende Aufgabe löschen',
+        description: `Eine wiederkehrende Aufgabe der Person löschen (delete). Zweistufig: ohne confirm=true kommt nur eine Rückfrage zurück. Die taskId stammt aus recurring_tasks action="list" (Feld ref).`,
+        actions: ['delete'],
+      });
+    }
   }
 
   // ── user_agents (content-Scope: der Agent ist Inhalt des Kontos) ──────────
   if (contentRead) {
-    registerAiTool(server, 'user_agents', makeUserAgentsTool(ctx), {
-      description: contentWrite
-        ? `Zugriff auf die eigenen Grünerator-Agenten der Person (Agentura): auflisten (list — der identifier steht im ref, geteilte Agenten sind markiert), Details mit Rolle, Werkzeugen, Rezepten, Notebooks und Sichtbarkeit (get), ändern (update), mit einem Projekt teilen (share_to_group mit groupName), löschen (delete). Neue Agents lassen sich nicht mehr anlegen (create nennt den Grund) — dafür gibt es Rezepte (recipes). share_to_group und delete verlangen das zweistufige confirm-Protokoll. System-Grüneratoren (gruenerator-…) sind hier nicht erreichbar.`
-        : `Die eigenen und die aus Projekten geteilten Grünerator-Agenten der Person auflisten (list — der identifier steht im ref) oder Details ansehen (get).`,
-      actions: contentWrite
-        ? ['list', 'get', 'create', 'update', 'share_to_group', 'delete']
-        : ['list', 'get'],
-      ...(contentWrite
-        ? {
-            overrides: {
-              create: () => createUserAgentMcp(),
-              share_to_group: (args) => shareUserAgentMcp(userId, args),
-            },
-          }
-        : { readOnly: true }),
+    const agentsTool = makeUserAgentsTool(ctx);
+    registerAiTool(server, 'user_agents', agentsTool, {
+      title: 'Eigene Agents lesen',
+      description: `Die eigenen und die aus Projekten geteilten Grünerator-Agents der Person auflisten (list — der identifier steht im ref, geteilte Agents sind markiert) oder Details mit Rolle, Werkzeugen, Rezepten, Notebooks und Sichtbarkeit ansehen (get). System-Grüneratoren (gruenerator-…) sind hier nicht erreichbar.`,
+      actions: ['list', 'get'],
+      readOnly: true,
     });
+    if (contentWrite) {
+      registerAiTool(server, 'user_agents_write', agentsTool, {
+        title: 'Eigenen Agent ändern oder teilen',
+        description: `Einen eigenen Grünerator-Agent ändern (update) oder mit einem Projekt teilen (share_to_group mit groupName). Neue Agents lassen sich nicht mehr anlegen (create nennt den Grund) — dafür gibt es Rezepte (recipes_write). share_to_group arbeitet zweistufig: ohne confirm=true kommt nur eine Rückfrage zurück. Der identifier stammt aus user_agents action="list".`,
+        actions: ['create', 'update', 'share_to_group'],
+        overrides: {
+          create: () => createUserAgentMcp(),
+          share_to_group: (args) => shareUserAgentMcp(userId, args),
+        },
+      });
+      registerAiTool(server, 'user_agents_delete', agentsTool, {
+        title: 'Eigenen Agent löschen',
+        description: `Einen eigenen Grünerator-Agent löschen (delete). Zweistufig: ohne confirm=true kommt nur eine Rückfrage zurück. Der identifier stammt aus user_agents action="list".`,
+        actions: ['delete'],
+      });
+    }
   }
 
   // ── recipes (content-Scope: die Textform ist Inhalt des Kontos) ───────────
@@ -746,116 +839,210 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
   // fragt selbst über confirm=true. Die Rümpfe der Systemrezepte gibt das
   // Werkzeug auch hier nicht heraus (parteiinterne Grenze).
   if (contentRead) {
-    registerAiTool(server, 'recipes', makeRecipesTool(ctx), {
-      description: contentWrite
-        ? `Rezepte und eigene Textformen der Person („Texte anlernen"): alle Rezepte und eigenen Textformen auflisten (list — die mention steht im ref), Details ansehen (get — bei eigenen Textformen mit Beispielen, Stilblock, Beschreibung, Icon und Sichtbarkeit, bei mitgelieferten Rezepten nur Titel und Beschreibung), ein neues Rezept aus einer Beschreibung anlegen (create mit brief; optional title, mention, description, iconKey) oder aus Beispieltexten eine eigene Textform anlernen (create mit title, examples; optional mention, textType, description, iconKey — die Mention eines mitgelieferten Rezepts ersetzt dessen Stilvorgaben), Titel, Beschreibung, Icon oder Anweisungen ändern (update mit mention), Beispiele ergänzen (add_examples), löschen (delete, zweistufiges confirm-Protokoll). Freigeben an Projekte und Veröffentlichen in der Agentura laufen über die Einstellungen/Agentura, nicht über dieses Werkzeug. Anwenden eines Rezepts ist Sache des Chats, nicht dieses Werkzeugs.`
-        : `Die Rezepte und eigenen Textformen der Person auflisten (list — die mention steht im ref) oder Details ansehen (get).`,
-      actions: contentWrite
-        ? ['list', 'get', 'create', 'update', 'add_examples', 'delete']
-        : ['list', 'get'],
-      ...(contentWrite ? {} : { readOnly: true }),
+    const recipesTool = makeRecipesTool(ctx);
+    registerAiTool(server, 'recipes', recipesTool, {
+      title: 'Rezepte lesen',
+      description: `Die Rezepte und eigenen Textformen der Person („Texte anlernen") auflisten (list — die mention steht im ref) oder Details ansehen (get — bei eigenen Textformen mit Beispielen, Stilblock, Beschreibung, Icon und Sichtbarkeit, bei mitgelieferten Rezepten nur Titel und Beschreibung). Ein Rezept anwenden kann nur der Grünerator-Chat, nicht dieses Werkzeug.`,
+      actions: ['list', 'get'],
+      readOnly: true,
     });
+    if (contentWrite) {
+      registerAiTool(server, 'recipes_write', recipesTool, {
+        title: 'Rezept anlegen oder ändern',
+        description: `Rezepte und eigene Textformen der Person anlegen und ändern: ein neues Rezept aus einer Beschreibung anlegen (create mit brief; optional title, mention, description, iconKey) oder aus Beispieltexten eine eigene Textform anlernen (create mit title, examples; optional mention, textType, description, iconKey — die Mention eines mitgelieferten Rezepts ersetzt dessen Stilvorgaben), Titel, Beschreibung, Icon oder Anweisungen ändern (update mit mention), Beispiele ergänzen (add_examples). Freigeben an Projekte und Veröffentlichen im Marktplatz laufen über die Grünerator-Einstellungen, nicht über dieses Werkzeug.`,
+        actions: ['create', 'update', 'add_examples'],
+      });
+      registerAiTool(server, 'recipes_delete', recipesTool, {
+        title: 'Rezept löschen',
+        description: `Ein eigenes Rezept oder eine eigene Textform löschen (delete mit mention). Zweistufig: ohne confirm=true kommt nur eine Rückfrage zurück. Die mention stammt aus recipes action="list".`,
+        actions: ['delete'],
+      });
+    }
   }
 
   // ── content:write: generation fat tools ───────────────────────────────────
   if (contentWrite) {
+    // Project fields only with groups:read. Typed as the full shape: with `{}` as the
+    // other branch, SDK v2 infers the optional fields as `unknown` and rejects the
+    // typed handlers. Absent keys arrive as undefined, which the handlers expect.
+    const projectShape: typeof projectContextInputShape = has('groups:read')
+      ? projectContextInputShape
+      : ({} as typeof projectContextInputShape);
     registerSharepicApp(server, { userId, userLocale });
+    registerEditArtifactTool(server, { userId });
+
     server.registerTool(
       'create_document',
       {
         title: 'Dokument/Tabelle/Präsentation erstellen',
-        description:
-          'Erstellt ein neues Textdokument (kind="document"), eine Tabelle (kind="sheet") oder eine Präsentation (kind="presentation") im Grünerator-Konto der Person. Übergib in "prompt" einen konkreten Auftrag mit allen Inhalten/Fakten, die vorkommen sollen.',
+        description: `Erstellt ein neues Textdokument (kind="document"), eine Tabelle (kind="sheet") oder eine Präsentation (kind="presentation") im Grünerator-Konto der Person. Übergib in "prompt" einen konkreten Auftrag mit allen Inhalten/Fakten, die vorkommen sollen.${has('groups:read') ? ' Mit groupId oder groupName entsteht es direkt im Projekt und ist dort für alle Mitglieder bearbeitbar.' : ''}`,
         inputSchema: {
           kind: z.enum(['document', 'sheet', 'presentation']),
           prompt: z.string().min(1).describe('Konkreter Auftrag: Thema plus gewünschte Inhalte'),
+          ...projectShape,
         },
         annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
       },
-      guarded('create_document', async ({ kind, prompt }) => {
-        const created = await runDocGeneration({
+      guarded(
+        'create_document',
+        async ({
           kind,
-          userContent: prompt,
-          req,
-          userId,
-        });
-        if (!created) return text('Erstellung fehlgeschlagen.', true);
-        return text(`${created.title} wurde erstellt: ${absolutizeUrl(created.url)}`);
-      })
+          prompt,
+          groupId,
+          groupName,
+        }: {
+          kind: 'document' | 'sheet' | 'presentation';
+          prompt: string;
+          // The SDK hands absent optional args as undefined (exactOptionalPropertyTypes).
+          groupId?: string | undefined;
+          groupName?: string | undefined;
+        }) => {
+          const target = has('groups:read')
+            ? await prepareProjectCreate(userId, groupId, groupName)
+            : null;
+          if (target && 'error' in target) return text(target.error, true);
+          const created = await runDocGeneration({
+            kind,
+            userContent: prompt,
+            req,
+            userId,
+          });
+          if (!created) return text('Erstellung fehlgeschlagen.', true);
+          const link = absolutizeUrl(created.url);
+          if (!target) return text(`${created.title} wurde erstellt: ${link}`);
+          const shared = await shareCreatedIntoProject(userId, target.group.id, created.documentId);
+          return text(
+            shared
+              ? `${created.title} wurde im Projekt „${target.group.name}" erstellt: ${link}`
+              : `${created.title} wurde erstellt, konnte aber nicht ins Projekt gelegt werden und bleibt privat: ${link}`
+          );
+        }
+      )
     );
 
     server.registerTool(
       'create_board',
       {
         title: 'Kanban-Board erstellen',
-        description:
-          'Erstellt ein neues Kanban-Board (Aufgabenboard) im Grünerator-Konto der Person. Übergib in "prompt" einen konkreten Auftrag (Thema, Aufgaben, Spalten).',
+        description: `Erstellt ein neues Kanban-Board (Aufgabenboard) im Grünerator-Konto der Person. Übergib in "prompt" einen konkreten Auftrag (Thema, Aufgaben, Spalten).${has('groups:read') ? ' Mit groupId oder groupName entsteht es direkt im Projekt und ist dort für alle Mitglieder bearbeitbar.' : ''}`,
         inputSchema: {
           prompt: z.string().min(1).describe('Konkreter Auftrag: Thema plus Aufgaben/Spalten'),
+          ...projectShape,
         },
         annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
       },
-      guarded('create_board', async ({ prompt }) => {
-        const created = await runBoardGeneration({
-          userContent: prompt,
-          req,
-          userId,
-        });
-        if (!created) return text('Board-Erstellung fehlgeschlagen.', true);
-        return text(
-          `Board „${created.title}" wurde erstellt: ${absolutizeUrl(`/boards/${created.boardId}`)}`
-        );
-      })
+      guarded(
+        'create_board',
+        async ({
+          prompt,
+          groupId,
+          groupName,
+        }: {
+          prompt: string;
+          // The SDK hands absent optional args as undefined (exactOptionalPropertyTypes).
+          groupId?: string | undefined;
+          groupName?: string | undefined;
+        }) => {
+          const target = has('groups:read')
+            ? await prepareProjectCreate(userId, groupId, groupName)
+            : null;
+          if (target && 'error' in target) return text(target.error, true);
+          const created = await runBoardGeneration({
+            userContent: prompt,
+            req,
+            userId,
+          });
+          if (!created) return text('Board-Erstellung fehlgeschlagen.', true);
+          const link = absolutizeUrl(`/boards/${created.boardId}`);
+          if (!target) return text(`Board „${created.title}" wurde erstellt: ${link}`);
+          const shared = await shareCreatedIntoProject(userId, target.group.id, created.boardId);
+          return text(
+            shared
+              ? `Board „${created.title}" wurde im Projekt „${target.group.name}" erstellt: ${link}`
+              : `Board „${created.title}" wurde erstellt, konnte aber nicht ins Projekt gelegt werden und bleibt privat: ${link}`
+          );
+        }
+      )
     );
   }
 
   // ── groups ────────────────────────────────────────────────────────────────
+  // Wie bei den Inhalten: `groups` liest, `groups_write` schreibt (siehe oben).
   if (has('groups:read')) {
     const groupsWrite = has('groups:write');
     const addText = contentWrite;
-    const actions: [string, ...string[]] = ['list', 'find', 'get', 'content', 'search'];
-    if (groupsWrite) actions.push('create', 'join', 'update', 'set_visibility');
-    if (addText) actions.push('add_text');
-    const overrides: Record<string, (args: Record<string, unknown>) => Promise<unknown>> = {
-      search: (args) => searchGroupMcp(userId, args),
-    };
-    if (groupsWrite) {
-      overrides.create = (args) => createGroupDirect(userId, args);
-      overrides.join = (args) => joinGroupDirect(userId, args);
-      overrides.set_visibility = (args) => setGroupVisibilityMcp(userId, args);
-    }
-    if (addText) overrides.add_text = (args) => addGroupTextMcp(userId, args);
-    const searchNote =
-      ' In den Dateien und Docs eines Projekts gezielt suchen (search mit query und groupId oder groupName).';
-    const addTextNote =
-      ' Einen Text als Datei ins Projekt legen (add_text mit title, text und groupId oder groupName).';
-    const confirmActions = [
-      ...(groupsWrite ? ['join', 'set_visibility'] : []),
-      ...(addText ? ['add_text'] : []),
-    ];
-    registerAiTool(server, 'groups', makeGroupsTool(ctx), {
-      description: groupsWrite
-        ? `Zugriff auf die Projekte der Person: auflisten (list — die id steht im ref), per Name finden (find), Details ansehen (get), die geteilten Inhalte mit Links auflisten (content), neues Projekt anlegen (create), per Einladungstoken beitreten (join), Name/Beschreibung ändern (update, nur Admins), öffentlich listen oder privat stellen (set_visibility mit isPublic, nur Admins).${searchNote}${addText ? addTextNote : ''} ${confirmActions.join(', ')} verlangen das zweistufige confirm-Protokoll. Mitglieder verwalten ist hier nicht möglich.`
-        : `Die Projekte der Person auflisten (list — die id steht im ref), per Name finden (find), Details ansehen (get) oder die geteilten Inhalte mit Links auflisten (content).${searchNote}${addText ? `${addTextNote} add_text verlangt das zweistufige confirm-Protokoll.` : ''}`,
-      actions,
-      ...(confirmActions.length > 0
-        ? {
-            extraShape: {
-              confirm: z
-                .boolean()
-                .default(false)
-                .describe(
-                  `Nur bei ${confirmActions.join(', ')}: erst true setzen, nachdem die Person zugestimmt hat.`
-                ),
-            },
-          }
-        : {}),
-      overrides,
-      ...(groupsWrite || addText ? {} : { readOnly: true }),
+    const groupsTool = makeGroupsTool(ctx);
+    registerAiTool(server, 'groups', groupsTool, {
+      title: 'Projekte lesen',
+      description: `Die Projekte der Person auflisten (list — die id steht im ref), per Name finden (find), Details ansehen (get) oder die geteilten Inhalte mit Links auflisten (content). In den Dateien und Docs eines Projekts gezielt suchen (search mit query und groupId oder groupName). Den Feed lesen (feed — jüngste Beiträge und Freigaben mit Kommentarzahl und shareId; mit shareId die Kommentare dazu) und die offenen Karten des Aufgaben-Boards ansehen (aufgaben). Was ein Projekt an Anweisungen, Notebooks, Rezepten und Dateien mitbringt, liefert projekt_kontext.`,
+      actions: ['list', 'find', 'get', 'content', 'search', 'feed', 'aufgaben'],
+      extraShape: { shareId: projectFeedShape.shareId },
+      overrides: {
+        search: (args) => searchGroupMcp(userId, args),
+        feed: (args) => feedMcp(userId, args),
+        aufgaben: (args) => aufgabenMcp(userId, args),
+      },
+      readOnly: true,
     });
+
+    if (groupsWrite || addText) {
+      const actions: [string, ...string[]] = groupsWrite
+        ? ['create', 'join', 'update', 'set_visibility', 'post', 'comment', 'aufgabe_setzen']
+        : ['add_text'];
+      if (groupsWrite && addText) actions.push('add_text');
+      const overrides: Record<string, (args: Record<string, unknown>) => Promise<unknown>> = {};
+      if (groupsWrite) {
+        overrides.create = (args) => createGroupDirect(userId, args);
+        overrides.join = (args) => joinGroupDirect(userId, args);
+        overrides.set_visibility = (args) => setGroupVisibilityMcp(userId, args);
+        overrides.post = (args) => postMcp(userId, args);
+        overrides.comment = (args) => commentMcp(userId, args);
+        overrides.aufgabe_setzen = (args) => aufgabeSetzenMcp(userId, args);
+      }
+      if (addText) overrides.add_text = (args) => addGroupTextMcp(userId, args);
+      const writeNote =
+        'In den Projekten der Person schreiben: neues Projekt anlegen (create), per Einladungstoken beitreten (join), Name/Beschreibung ändern (update, nur Admins), öffentlich listen oder privat stellen (set_visibility mit isPublic, nur Admins). Austausch im Projekt: post (Textbeitrag, body), comment (Beitrag oder Freigabe kommentieren, shareId + body, optional parentId), aufgabe_setzen (neue Karte, title, optional description/dueDate; Erledigen ist hier nicht möglich). Die Rechte des Projekts gelten wie im Web (im Projekt „Grünerator" schreiben nur Instanz-Admins Beiträge). Mitglieder verwalten ist hier nicht möglich.';
+      const addTextNote =
+        'Einen Text als Datei ins Projekt legen (add_text mit title, text und groupId oder groupName).';
+      const confirmActions = [
+        ...(groupsWrite ? ['join', 'set_visibility', 'post', 'comment', 'aufgabe_setzen'] : []),
+        ...(addText ? ['add_text'] : []),
+      ];
+      registerAiTool(server, 'groups_write', groupsTool, {
+        title: groupsWrite ? 'In Projekten schreiben' : 'Text ins Projekt legen',
+        description: [
+          groupsWrite ? writeNote : null,
+          addText ? addTextNote : null,
+          `${confirmActions.join(', ')} arbeiten zweistufig: ohne confirm=true kommt nur eine Rückfrage zurück. groupId und shareId stammen aus groups.`,
+        ]
+          .filter(Boolean)
+          .join(' '),
+        actions,
+        extraShape: {
+          ...(groupsWrite ? projectFeedShape : {}),
+          confirm: z
+            .boolean()
+            .default(false)
+            .describe(
+              `Nur bei ${confirmActions.join(', ')}: erst true setzen, nachdem die Person zugestimmt hat.`
+            ),
+        },
+        overrides,
+        // add_text legt nur an; mit groups:write kommen update und set_visibility
+        // dazu, die Bestehendes ändern.
+        destructive: groupsWrite,
+      });
+    }
   }
 
-  if (contentRead) registerNuudelTools(server, { userId, userLocale });
+  if (contentRead || contentWrite) {
+    registerNuudelTools(server, { userId, userLocale, read: contentRead, write: contentWrite });
+    if (sitesEntitled === true) {
+      registerSiteTools(server, { userId, userLocale, read: contentRead, write: contentWrite });
+    }
+  }
+  if (has('groups:read')) registerProjectContextTool(server, userId);
+  registerAntragsgruenTools(server, { userId, userLocale, scopes });
 
   // ── Landesverbände (eigene Achse, kein OAuth-Scope) ───────────────────────
   if (apiKey && hasLandesverbandAccess(apiKey.landesverbaende)) {
@@ -868,12 +1055,20 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
   // ── media ─────────────────────────────────────────────────────────────────
   if (has('media:read')) {
     const mediaWrite = has('media:write');
-    registerAiTool(server, 'media', makeMediaTool(ctx), {
-      actions: mediaWrite
-        ? ['list', 'search', 'transcript', 'delete']
-        : ['list', 'search', 'transcript'],
-      ...(mediaWrite ? {} : { readOnly: true }),
+    const mediaTool = makeMediaTool(ctx);
+    registerAiTool(server, 'media', mediaTool, {
+      title: 'Eigene Medien lesen',
+      description: `Die EIGENEN Medien der Person lesen: Reels (untertitelte Videos), Sharepics und KI-Bilder auflisten (list, optional type="reel"|"sharepic"|"ki"), Reels nach Titel und gesprochenem Untertitel durchsuchen (search mit query) und das volle Transkript eines Reels holen (transcript mit ref="reel:<id>"). Erstellt und bearbeitet nichts.`,
+      actions: ['list', 'search', 'transcript'],
+      readOnly: true,
     });
+    if (mediaWrite) {
+      registerAiTool(server, 'media_delete', mediaTool, {
+        title: 'Eigenes Medium löschen',
+        description: `Ein eigenes Reel, Sharepic oder KI-Bild löschen (delete mit ref aus media action="list"). Zweistufig: ohne confirm=true kommt nur eine Rückfrage zurück.`,
+        actions: ['delete'],
+      });
+    }
   }
 
   return server;

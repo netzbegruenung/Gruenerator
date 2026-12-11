@@ -23,8 +23,8 @@ import { createLogger } from '../../../utils/logger.js';
 
 import { formatRelevance, truncateText } from './searchFormatting.js';
 
-import type { DirectSearchResult } from './directSearch.js';
 import type { ExpandedChunkResult } from '../../../services/search/types.js';
+import type { DirectSearchResult } from './directSearch.js';
 
 const log = createLogger('notebookCollectionSearch');
 
@@ -140,6 +140,7 @@ export async function searchCollectionAsNotebook(
         // Katalog (`toolCatalog`), und nur so sieht das Modell, wie alt eine Quelle ist.
         ...(date ? { publishedDate: date } : {}),
         collectionId: collection,
+        ...(best.priority === 'high' || best.priority === 'low' ? { priority: best.priority } : {}),
       };
     });
 

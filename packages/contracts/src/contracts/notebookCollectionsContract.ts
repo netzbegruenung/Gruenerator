@@ -30,6 +30,7 @@ import {
   addDocumentsResponseSchema,
   attachWolkeBodySchema,
   attachWolkeResponseSchema,
+  notebookSourcePrioritySchema,
 } from '../schemas/notebookCollections.js';
 
 const c = initContract();
@@ -245,6 +246,25 @@ export const notebookCollectionsContract = c.router(
         500: notebookErrorResponseSchema,
       },
       summary: 'Remove a document from a notebook collection',
+    },
+
+    /**
+     * PUT /api/auth/notebook-collections/:id/documents/:documentId/priority
+     * Set how authoritative a source is in this notebook (Hoch/Normal/Niedrig).
+     */
+    setDocumentPriority: {
+      method: 'PUT',
+      path: '/api/auth/notebook-collections/:id/documents/:documentId/priority',
+      pathParams: z.object({ id: z.string(), documentId: z.string() }),
+      body: z.object({ priority: notebookSourcePrioritySchema }),
+      responses: {
+        200: simpleSuccessMessageSchema,
+        401: notebookErrorResponseSchema,
+        403: notebookErrorResponseSchema,
+        404: notebookErrorResponseSchema,
+        500: notebookErrorResponseSchema,
+      },
+      summary: 'Set the priority of a document within a notebook collection',
     },
 
     /**

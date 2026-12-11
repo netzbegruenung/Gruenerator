@@ -14,6 +14,8 @@
  * 6. On reject: action is deleted, no side effects
  */
 
+import { isNewBoardCard } from '@gruenerator/shared/utils';
+
 import { jsonBody } from '../../middleware/jsonBody.js';
 import { ensureHtml } from '../../services/docs/contentNormalization.js';
 import { createAuthenticatedRouter } from '../../utils/keycloak/index.js';
@@ -199,28 +201,32 @@ export async function executeAction(
         throw new Error('Keine Berechtigung, dieses Board zu bearbeiten.');
       }
 
-      const { addRowsToBoard } = await import('../../services/boards/BoardService.js');
-      await addRowsToBoard(boardId, rows, action.userId);
+      // The payload comes back from storage: a malformed card refuses the whole action.
+      if (!Array.isArray(rows) || !rows.every(isNewBoardCard)) {
+        throw new Error('Die vorgeschlagenen Karten sind ungültig.');
+      }
+      const { addBoardCards } = await import('../../services/boards/boardLiveWrites.js');
+      // Throws when Hocuspocus is unreachable — the caller releases the claim, the card stays confirmable.
+      await addBoardCards(boardId, rows, action.userId);
       // Eine im Chat aufgelöste Person (`boards_tasks` add_card) bekommt, was eine
       // Zuweisung im Web auslöst: Verlaufseintrag und Benachrichtigung.
       const assigned = rows.flatMap((row) => {
-        const a = row.assignee as { id?: unknown; name?: unknown } | null | undefined;
-        return typeof row.id === 'string' && a && typeof a.id === 'string' && a.id
-          ? [{ cardId: row.id, id: a.id, name: typeof a.name === 'string' ? a.name : '' }]
+        const a = row.assignee;
+        return row.id && a && typeof a === 'object' && a.id
+          ? [{ cardId: row.id, id: a.id, name: a.name ?? '' }]
           : [];
       });
       if (assigned.length) {
         const { recordAssignment } =
           await import('../../services/boards/cardAssignmentNotifications.js');
         for (const a of assigned) {
-          const title = rows.find((r) => r.id === a.cardId)?.title;
           await recordAssignment({
             boardId,
             cardId: a.cardId,
             userId: action.userId,
             names: [a.name],
             addedAssigneeIds: [a.id],
-            cardTitle: typeof title === 'string' ? title : null,
+            cardTitle: rows.find((r) => r.id === a.cardId)?.title ?? null,
           });
         }
       }
@@ -527,100 +533,38 @@ export async function executeAction(
     }
 
     case 'create_antragsgruen_site': {
-      const { orderAntragsgruenSite } =
-        await import('../../services/antragsgruen/hosting/sites.js');
-      const { FormStepError, OrderRefused } = await import('../../services/webForms/formClient.js');
-      const { loginRefusalText } = await import('../../services/antragsgruen/hosting/session.js');
+      const { runSiteOrder, OrderFailed } =
+        await import('../../services/antragsgruen/hosting/orderRunner.js');
       try {
-        const site = await orderAntragsgruenSite(action.userId, action.payload);
-        const agendaNote =
-          site.agendaSet === false
-            ? ' Die Tagesordnung konnte nicht gesetzt werden; sag mir Bescheid, dann versuche ich es noch einmal.'
-            : '';
-        const adminEmailNote = site.adminEmailHandedOver
-          ? ''
-          : ' Die Admin-E-Mail-Adresse der Veranstaltung steht noch auf dem Grünerator; trag unter „Einstellungen" deine eigene ein, sonst gehen Antworten auf Mails der Seite an uns.';
-        return {
-          message: `Die Antragsgrün-Seite **„${action.payload.title}"** steht unter ${site.url}. Antragsgrün schickt dir gleich eine Mail mit deinen Zugangsdaten an ${site.inviteeEmail}.${agendaNote}${adminEmailNote}`,
-          url: site.url,
-        };
+        return await runSiteOrder(action.userId, action.payload);
       } catch (err) {
-        if (err instanceof OrderRefused) throw new ConfirmActionRefusal(err.message);
-        const loginText = loginRefusalText(err);
-        if (loginText) throw new ConfirmActionRefusal(loginText);
-        if (err instanceof FormStepError) {
-          log.warn(
-            `[antragsgruen-site] step=${err.step} site=${err.createdUrl ?? '-'}: ${err.message}`
-          );
-          throw new ConfirmActionRefusal(
-            err.step === 'check-subdomain'
-              ? `Die Adresse „${action.payload.subdomain}" ist bei Antragsgrün schon vergeben. Nimm eine andere.`
-              : err.createdUrl
-                ? `Die Seite steht unter ${err.createdUrl}, aber dich dort als Admin einzutragen hat nicht geklappt. Das holen wir von Hand nach.`
-                : 'Antragsgrün hat das Anlegen nicht angenommen. Es wurde nichts angelegt.'
-          );
-        }
+        if (err instanceof OrderFailed) throw new ConfirmActionRefusal(err.userText);
         throw err;
       }
     }
 
     case 'set_antragsgruen_agenda': {
-      const { orderAntragsgruenAgenda } =
-        await import('../../services/antragsgruen/hosting/sites.js');
-      const { FormStepError, OrderRefused } = await import('../../services/webForms/formClient.js');
-      const { loginRefusalText } = await import('../../services/antragsgruen/hosting/session.js');
+      const { runAgendaOrder, OrderFailed } =
+        await import('../../services/antragsgruen/hosting/orderRunner.js');
       try {
-        const items = await orderAntragsgruenAgenda(
+        return await runAgendaOrder(
           action.userId,
           action.payload.subdomain,
           action.payload.entries
         );
-        return { message: `Die Tagesordnung steht: ${items.length} Punkte.` };
       } catch (err) {
-        if (err instanceof OrderRefused) throw new ConfirmActionRefusal(err.message);
-        const loginText = loginRefusalText(err);
-        if (loginText) throw new ConfirmActionRefusal(loginText);
-        if (err instanceof FormStepError) {
-          log.warn(`[antragsgruen-agenda] step=${err.step}: ${err.message}`);
-          throw new ConfirmActionRefusal(
-            err.step === 'revoked'
-              ? 'Der Grünerator ist auf dieser Seite nicht mehr Admin — jemand hat ihn ausgetragen.'
-              : err.step === 'not-admin'
-                ? 'Du bist auf dieser Seite nicht mehr Admin (mit der E-Mail-Adresse deines Grünerator-Kontos). Darum handelt der Grünerator dort nicht mehr für dich.'
-                : 'Antragsgrün hat die Tagesordnung nicht übernommen. Es wurde nichts geändert.'
-          );
-        }
+        if (err instanceof OrderFailed) throw new ConfirmActionRefusal(err.userText);
         throw err;
       }
     }
 
     case 'create_antragsgruen_motion': {
-      const { orderAntragsgruenMotion } =
-        await import('../../services/antragsgruen/hosting/sites.js');
-      const { FormStepError, OrderRefused } = await import('../../services/webForms/formClient.js');
-      const { loginRefusalText } = await import('../../services/antragsgruen/hosting/session.js');
+      const { runMotionOrder, OrderFailed } =
+        await import('../../services/antragsgruen/hosting/orderRunner.js');
       try {
-        const motion = await orderAntragsgruenMotion(action.userId, action.payload);
-        return {
-          message: `Der Antrag **„${action.payload.title}"** ist eingereicht (${motion.status || 'ungeprüft'}).`,
-          ...(motion.url && { url: motion.url }),
-        };
+        return await runMotionOrder(action.userId, action.payload);
       } catch (err) {
-        if (err instanceof OrderRefused) throw new ConfirmActionRefusal(err.message);
-        const loginText = loginRefusalText(err);
-        if (loginText) throw new ConfirmActionRefusal(loginText);
-        if (err instanceof FormStepError) {
-          log.warn(`[antragsgruen-motion] step=${err.step}: ${err.message}`);
-          throw new ConfirmActionRefusal(
-            err.step === 'revoked'
-              ? 'Der Grünerator ist auf dieser Seite nicht mehr Admin — jemand hat ihn ausgetragen. Darum reicht er dort nichts mehr ein.'
-              : err.step === 'not-admin'
-                ? 'Du bist auf dieser Seite nicht mehr Admin (mit der E-Mail-Adresse deines Grünerator-Kontos). Darum handelt der Grünerator dort nicht mehr für dich.'
-                : err.step === 'create' || err.step === 'motion-type' || err.step === 'agenda-item'
-                  ? `Antragsgrün hat den Antrag nicht angenommen: ${err.message}`
-                  : 'Antragsgrün war nicht erreichbar oder hat unerwartet geantwortet. Es wurde nichts eingereicht.'
-          );
-        }
+        if (err instanceof OrderFailed) throw new ConfirmActionRefusal(err.userText);
         throw err;
       }
     }

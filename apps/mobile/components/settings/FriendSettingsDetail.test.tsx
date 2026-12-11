@@ -1,0 +1,116 @@
+/* eslint-disable import-x/order -- `@jest/globals` MUST stay the first import:
+   babel-plugin-jest-hoist lifts the `jest.mock` calls above the other requires. */
+import { beforeEach, afterEach, describe, expect, it, jest } from '@jest/globals';
+import { getContractsClient } from '@gruenerator/shared/api';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+
+import { FriendSettingsDetail } from './FriendSettingsDetail';
+
+import type { FriendSettingsResponse } from '@gruenerator/contracts';
+import type { ReactNode } from 'react';
+
+jest.mock('@gruenerator/shared/api', () => ({
+  getContractsClient: jest.fn(),
+  ApiError: class ApiError extends Error {},
+}));
+
+const getSettings = jest.fn<(...args: unknown[]) => Promise<unknown>>();
+const settings = jest.fn<(...args: unknown[]) => Promise<unknown>>();
+(getContractsClient as jest.Mock).mockReturnValue({ friends: { getSettings, settings } });
+
+const BODY: FriendSettingsResponse = {
+  proactive: true,
+  email: false,
+  sharepic: false,
+  runHour: null,
+  anniversaries: true,
+  landesverband: null,
+  platforms: ['instagram'],
+  tone: 'locker',
+  postsFor: null,
+  account: null,
+  pausedReason: null,
+  suggestions: { landesverband: 'BY', postsFor: ['Ortsverband Alfter'] },
+  project: {
+    id: '11111111-1111-4111-8111-111111111111',
+    name: 'Ratsfraktion Hennef',
+    canEditDefaults: false,
+    defaults: { postsFor: 'Grüne Hennef', account: '@gruene_hennef', landesverband: 'NRW' },
+  },
+  projectOptions: [
+    { id: '11111111-1111-4111-8111-111111111111', name: 'Ratsfraktion Hennef' },
+    { id: '22222222-2222-4222-8222-222222222222', name: 'OV Alfter' },
+  ],
+};
+
+describe('FriendSettingsDetail', () => {
+  let client: QueryClient;
+  const setDetail = jest.fn();
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+
+  beforeEach(() => {
+    client = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, gcTime: Infinity },
+        mutations: { gcTime: Infinity },
+      },
+    });
+    getSettings.mockReset();
+    settings.mockReset();
+    setDetail.mockReset();
+    getSettings.mockResolvedValue({ status: 200, body: BODY });
+  });
+
+  afterEach(() => client.clear());
+
+  it('shows the project and where empty fields take their value from', async () => {
+    await render(
+      <FriendSettingsDetail friendId="social" detail="friendSettings" setDetail={setDetail} />,
+      { wrapper }
+    );
+
+    expect(await screen.findByText('Ratsfraktion Hennef')).toBeTruthy();
+    expect(screen.getByText('Leer: „Grüne Hennef“ aus dem Projekt')).toBeTruthy();
+    expect(screen.getByText('Leer: „@gruene_hennef“ aus dem Projekt')).toBeTruthy();
+    expect(screen.getByText('Nordrhein-Westfalen · aus dem Projekt')).toBeTruthy();
+  });
+
+  it('saves a switch as a partial patch', async () => {
+    settings.mockResolvedValue({ status: 200, body: { ...BODY, sharepic: true } });
+    await render(
+      <FriendSettingsDetail friendId="social" detail="friendSettings" setDetail={setDetail} />,
+      { wrapper }
+    );
+
+    await screen.findByText('Ratsfraktion Hennef');
+    await fireEvent(screen.getByLabelText('Sharepic-Entwurf mitschicken'), 'valueChange', true);
+
+    await waitFor(() =>
+      expect(settings).toHaveBeenCalledWith({
+        params: { friendId: 'social' },
+        body: { sharepic: true },
+      })
+    );
+  });
+
+  it('links another project from its picker page and goes back', async () => {
+    settings.mockResolvedValue({ status: 200, body: BODY });
+    await render(
+      <FriendSettingsDetail friendId="social" detail="friendProject" setDetail={setDetail} />,
+      { wrapper }
+    );
+
+    await fireEvent.press(await screen.findByText('OV Alfter'));
+
+    await waitFor(() =>
+      expect(settings).toHaveBeenCalledWith({
+        params: { friendId: 'social' },
+        body: { projectId: '22222222-2222-4222-8222-222222222222' },
+      })
+    );
+    expect(setDetail).toHaveBeenCalledWith('friendSettings');
+  });
+});

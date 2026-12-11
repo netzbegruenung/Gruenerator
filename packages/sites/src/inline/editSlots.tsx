@@ -3,14 +3,15 @@ import { lazy, Suspense, useMemo } from 'react';
 
 import { useDraft, useSiteYdoc } from '../draft/SiteDraftContext';
 
-import { richTextBinding } from './fieldBindings';
+import { blockTypeForPath, richTextBinding } from './fieldBindings';
 import { InlineText } from './InlineText';
 
 // Tiptap + ProseMirror load in their own chunk, only when the page is edited.
 const InlineRichTextEditor = lazy(() => import('./InlineRichTextEditor'));
 
 function InlineRichText({ path, placeholder }: { path: string; placeholder: string }) {
-  const binding = useMemo(() => richTextBinding(path), [path]);
+  const blockType = useDraft((d) => blockTypeForPath(path, d));
+  const binding = useMemo(() => richTextBinding(path, blockType), [path, blockType]);
   const ydoc = useSiteYdoc();
   const fragment = useDraft((d) => binding?.fragment(ydoc, d) ?? null);
   if (!binding || !fragment) return null;

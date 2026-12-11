@@ -23,6 +23,7 @@ import { projectThreadScopeSql } from './projectThreadScope.js';
 
 export interface ProjectRunContext {
   groupId: string;
+  projectName: string;
   projectInstructions: { projectName: string; text: string } | null;
   projectNotebookIds: string[];
   projectRecipeIds: string[];
@@ -127,6 +128,7 @@ export async function loadProjectRunContext(
   const text = instr?.custom_prompt?.trim() ?? '';
   return {
     groupId,
+    projectName,
     projectInstructions: text ? { projectName, text } : null,
     projectNotebookIds: selectProjectNotebooks(
       notebookRows.map((r) => ({ contentType: r.content_type, contentId: r.content_id }))

@@ -1,4 +1,4 @@
-import { type NotebookDocumentRecord } from '@gruenerator/contracts';
+import { type NotebookDocumentRecord, type NotebookSourcePriority } from '@gruenerator/contracts';
 import { formatRelativeTime } from '@gruenerator/shared/utils';
 import {
   Button,
@@ -6,7 +6,12 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@gruenerator/ui';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -32,8 +37,33 @@ interface SourceTableProps {
   actions: RowAction[];
   onRemove: (ids: string[]) => Promise<void>;
   onReindex?: (ids: string[]) => Promise<void>;
+  /** Ohne Handler (keine Bearbeitungsrechte) erscheint das Untermenü „Priorität" nicht. */
+  onSetPriority?: (doc: NotebookDocumentRecord, priority: NotebookSourcePriority) => void;
   disabled?: boolean;
   footer?: ReactNode;
+}
+
+const PRIORITY_LEVELS: ReadonlyArray<{ value: NotebookSourcePriority; label: string }> = [
+  { value: 'high', label: 'Hoch' },
+  { value: 'normal', label: 'Normal' },
+  { value: 'low', label: 'Niedrig' },
+];
+
+/** Abzeichen nur für eine gesetzte Stufe; „Normal" bleibt unmarkiert. */
+function PriorityBadge({ priority }: { priority: NotebookDocumentRecord['priority'] }) {
+  if (priority === 'high')
+    return (
+      <span className="shrink-0 rounded-sm bg-primary-600/15 px-xs text-[11px] font-semibold text-primary-800 dark:text-primary-200">
+        Maßgeblich
+      </span>
+    );
+  if (priority === 'low')
+    return (
+      <span className="shrink-0 rounded-sm bg-grey-200 px-xs text-[11px] font-semibold text-grey-700 dark:bg-grey-700 dark:text-grey-200">
+        Nachrangig
+      </span>
+    );
+  return null;
 }
 
 const COLS =
@@ -46,6 +76,7 @@ export function SourceTable({
   actions,
   onRemove,
   onReindex,
+  onSetPriority,
   disabled = false,
   footer,
 }: SourceTableProps) {
@@ -186,13 +217,16 @@ export function SourceTable({
                     {kindLabel(doc)}
                   </span>
                   <div className="flex min-w-0 flex-col">
-                    <button
-                      type="button"
-                      onClick={() => onPreview(doc)}
-                      className="truncate text-left hover:text-secondary-700 hover:underline dark:hover:text-secondary-300"
-                    >
-                      {doc.title}
-                    </button>
+                    <div className="flex min-w-0 items-center gap-xs">
+                      <button
+                        type="button"
+                        onClick={() => onPreview(doc)}
+                        className="truncate text-left hover:text-secondary-700 hover:underline dark:hover:text-secondary-300"
+                      >
+                        {doc.title}
+                      </button>
+                      <PriorityBadge priority={doc.priority} />
+                    </div>
                     <span className="truncate text-xs text-grey-500 @min-[760px]:hidden">
                       {[pagesLabel(doc), added, statusText(doc)]
                         .filter((p) => p && p !== '—')
@@ -236,6 +270,25 @@ export function SourceTable({
                           {a.label}
                         </DropdownMenuItem>
                       ))}
+                      {onSetPriority ? (
+                        <DropdownMenuSub>
+                          <DropdownMenuSubTrigger disabled={disabled}>
+                            Priorität
+                          </DropdownMenuSubTrigger>
+                          <DropdownMenuSubContent>
+                            <DropdownMenuRadioGroup
+                              value={doc.priority ?? 'normal'}
+                              onValueChange={(v) => onSetPriority(doc, v as NotebookSourcePriority)}
+                            >
+                              {PRIORITY_LEVELS.map((level) => (
+                                <DropdownMenuRadioItem key={level.value} value={level.value}>
+                                  {level.label}
+                                </DropdownMenuRadioItem>
+                              ))}
+                            </DropdownMenuRadioGroup>
+                          </DropdownMenuSubContent>
+                        </DropdownMenuSub>
+                      ) : null}
                       <DropdownMenuSeparator />
                       <DropdownMenuItem
                         variant="destructive"

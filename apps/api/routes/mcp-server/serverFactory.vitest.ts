@@ -61,7 +61,7 @@ interface Built {
   resources: Map<string, string>;
 }
 
-function build(scopes: string[]): Built {
+function build(scopes: string[], extra: { sitesEntitled?: boolean } = {}): Built {
   const out: Built = { tools: new Map(), prompts: new Map(), resources: new Map() };
   const spies = [
     vi.spyOn(McpServer.prototype, 'registerTool').mockImplementation((name, config) => {
@@ -82,6 +82,7 @@ function build(scopes: string[]): Built {
       userId: 'user-1',
       scopes: new Set(scopes),
       userLocale: 'de-DE',
+      ...extra,
       req: { app: { locals: {} } } as never,
     });
   } finally {
@@ -103,6 +104,21 @@ function enumOptions(built: Built, tool: string, field: string): string[] {
 }
 
 beforeEach(() => vi.clearAllMocks());
+
+describe('sites tools', () => {
+  it('lists them only for accounts with the Sites unlock', () => {
+    const scopes = ['content:read', 'content:write'];
+    expect([...build(scopes).tools.keys()].filter((n) => /^sites?_/.test(n))).toEqual([]);
+    expect([...build(scopes, { sitesEntitled: true }).tools.keys()]).toEqual(
+      expect.arrayContaining([
+        'sites_lesen',
+        'site_anlegen',
+        'site_bearbeiten',
+        'site_veroeffentlichen',
+      ])
+    );
+  });
+});
 
 describe('search collections', () => {
   it('offers every mcp-exposed collection, not the chat agent’s narrower list', () => {
@@ -169,20 +185,112 @@ describe('method discovery', () => {
   });
 });
 
+describe('groups feed actions', () => {
+  const actionsOf = (built: Built): string[] => {
+    const shape = built.tools.get('groups')?.config.inputSchema as
+      Record<string, { options?: string[] }> | undefined;
+    return shape?.action?.options ?? [];
+  };
+
+  it('offers feed and aufgaben read-only with groups:read', () => {
+    const actions = actionsOf(build(['groups:read']));
+    expect(actions).toEqual(expect.arrayContaining(['feed', 'aufgaben']));
+    expect(actions).not.toContain('post');
+    expect(actions).not.toContain('comment');
+    expect(actions).not.toContain('aufgabe_setzen');
+  });
+
+  it('offers post, comment and aufgabe_setzen only with groups:write, in groups_write', () => {
+    const built = build(['groups:read', 'groups:write']);
+    expect(actionsOf(built)).toEqual(expect.arrayContaining(['feed', 'aufgaben']));
+    expect(enumOptions(built, 'groups_write', 'action')).toEqual(
+      expect.arrayContaining(['post', 'comment', 'aufgabe_setzen'])
+    );
+    expect(build(['groups:read']).tools.has('groups_write')).toBe(false);
+  });
+});
+
 describe('notebook source management', () => {
-  it('offers the notebook_quellen write actions and notebooks.update only with content:write', () => {
+  it('offers the notebook_quellen write actions and notebooks update only with content:write', () => {
     const writer = build(['content:read', 'content:write']);
-    // Aus den Werkzeug-Listen abgeleitet: kommt dort eine Leseaktion dazu, zieht
+    // Aus den Werkzeug-Listen abgeleitet: kommt dort eine Aktion dazu, zieht
     // der MCP-Server mit, ohne dass diese Liste gepflegt werden muss.
-    expect(enumOptions(writer, 'notebook_quellen', 'action')).toEqual([
-      ...READ_ACTIONS,
-      ...WRITE_ACTIONS,
-    ]);
-    expect(enumOptions(writer, 'notebooks', 'action')).toContain('update');
+    expect(enumOptions(writer, 'notebook_quellen', 'action')).toEqual([...READ_ACTIONS]);
+    expect(enumOptions(writer, 'notebook_quellen_write', 'action')).toEqual([...WRITE_ACTIONS]);
+    expect(enumOptions(writer, 'notebooks_write', 'action')).toContain('update');
+    expect(enumOptions(writer, 'notebooks', 'action')).not.toContain('update');
 
     const reader = build(['content:read']);
     expect(enumOptions(reader, 'notebook_quellen', 'action')).toEqual([...READ_ACTIONS]);
-    expect(enumOptions(reader, 'notebooks', 'action')).not.toContain('update');
+    expect(reader.tools.has('notebook_quellen_write')).toBe(false);
+    expect(reader.tools.has('notebooks_write')).toBe(false);
+  });
+});
+
+/**
+ * Anthropic's connector directory rejects a tool without a `title`, without the
+ * read/destructive hints, with a name over 64 characters, or one that both
+ * reads and writes through an `action` parameter
+ * (https://claude.com/docs/connectors/building/review-criteria.md).
+ */
+describe('connector directory criteria', () => {
+  const ALL_SCOPES = [
+    'search',
+    'content:read',
+    'content:write',
+    'groups:read',
+    'groups:write',
+    'media:read',
+    'media:write',
+  ];
+  // Every action a read-only tool may expose. A new read action lands here; a
+  // write action never does.
+  const READS = new Set<string>([
+    ...READ_ACTIONS,
+    'list',
+    'get',
+    'search',
+    'find',
+    'content',
+    'feed',
+    'aufgaben',
+    'list_boards',
+    'get_cards',
+    'my_tasks',
+    'transcript',
+    'recent',
+  ]);
+
+  it('gives every tool a title, both hints and a short name', () => {
+    const built = build(ALL_SCOPES);
+    expect(built.tools.size).toBeGreaterThan(20);
+    for (const [name, { config }] of built.tools) {
+      expect(name.length, name).toBeLessThanOrEqual(64);
+      expect(typeof config.title === 'string' && config.title.length > 0, name).toBe(true);
+      const hints = config.annotations as Record<string, unknown> | undefined;
+      expect(typeof hints?.readOnlyHint, name).toBe('boolean');
+      expect(typeof hints?.destructiveHint, name).toBe('boolean');
+      // Directory policy §5.E: the title is an annotation too.
+      expect(hints?.title, name).toBe(config.title);
+    }
+  });
+
+  it('never mixes read and write actions in one tool', () => {
+    for (const [name, { config }] of build(ALL_SCOPES).tools) {
+      const shape = config.inputSchema as Record<string, { options?: string[] }> | undefined;
+      const actions = shape?.action?.options;
+      if (!actions) continue;
+      const readOnly = (config.annotations as { readOnlyHint?: boolean }).readOnlyHint === true;
+      const offending = actions.filter((a) => READS.has(a) !== readOnly);
+      expect(offending, `${name} (${readOnly ? 'read-only' : 'write'})`).toEqual([]);
+    }
+  });
+});
+
+describe('edit_artifact', () => {
+  it('is offered only with content:write', () => {
+    expect(build(['content:read', 'content:write']).tools.has('edit_artifact')).toBe(true);
+    expect(build(['content:read']).tools.has('edit_artifact')).toBe(false);
   });
 });
 

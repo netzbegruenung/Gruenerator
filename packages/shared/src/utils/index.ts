@@ -148,13 +148,26 @@ export { CONTENT_REPORT_REASON_LABELS, CONTENT_REPORT_REASONS } from './contentR
 export {
   BOARD_STATUS_FIELD_ID,
   applyBoardAssigneeChange,
+  applyBoardCardChanges,
+  BOARD_FIELD_IDS,
   boardAssigneeUserIds,
   boardStatusOptions,
+  buildBoardCardRow,
   getBoardDoneStatusId,
+  isNewBoardCard,
   parseBoardAssignees,
+  resolveBoardStatusId,
   serializeBoardAssignees,
 } from './boardCards.js';
-export type { BoardAssignee, BoardAssigneeChange, BoardStatusOption } from './boardCards.js';
+export type {
+  BoardAssignee,
+  BoardAssigneeChange,
+  BoardCardChangeResult,
+  BoardCardChanges,
+  BoardRowJson,
+  BoardStatusOption,
+  NewBoardCard,
+} from './boardCards.js';
 
 // Parteitag-Import: Manifest-Dateien und Warten auf einen langsamen Import (Skript und Admin-Reiter)
 export { formatDateRange } from './formatDateRange.js';
@@ -174,6 +187,9 @@ export {
   transcriptParagraphs,
 } from './parteitagSpeeches.js';
 export type { SpeechDayGroup, TranscriptSentence } from './parteitagSpeeches.js';
+
+// Origin allowlist for images in model-written Markdown (web and mobile renderers)
+export { isAllowedMarkdownImageSrc } from './markdownImageOrigin.js';
 
 // Plain-file exports of Markdown (.txt, .csv) — chat answers and the document editor
 export { markdownTables, markdownToPlainText, toCsv } from './textExport.js';

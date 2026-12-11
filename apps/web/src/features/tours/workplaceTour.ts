@@ -118,9 +118,8 @@ export function startWorkplaceTour(navigate: NavigateFn, layout: StartLayout = '
         element: SEL.sidebarNav,
         popover: {
           title: 'Die Seitenleiste',
-          description: onePage
-            ? 'Workplace bringt dich zurück zur Startseite, Projekte zu deinen Teams. Die Suche öffnest du jederzeit mit ⌘K.'
-            : 'Chat und Workplace bringen dich zurück zur Startseite, Projekte zu deinen Teams. Die Suche öffnest du jederzeit mit ⌘K.',
+          description:
+            'Unter „Mehr“ findest du Office, Projekte und den Marktplatz. Mit dem Stern heftest du Bereiche an. Projekte ist standardmäßig angeheftet. Mit ⌘K oder Strg+K öffnest du die Suche.',
           side: 'right',
           onPrevClick: (_el, _step, opts) => {
             collapseSidebar(() => opts.driver.movePrevious());

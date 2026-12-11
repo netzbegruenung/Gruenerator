@@ -24,12 +24,12 @@ export function AboutSection({ ctx, place }: { ctx: SectionContext; place: Place
   return (
     <Section ctx={ctx} place={place} className="site:py-section">
       <div className={`${CONTAINER} site:grid site:gap-8 site:md:grid-cols-12 site:lg:gap-x-8`}>
-        <div className="site:md:col-span-5">
-          <SectionHeading id={`${anchor}-titel`} field={titleField}>
+        <div className="site:md:col-span-5 site:md:self-center">
+          <SectionHeading id={`${anchor}-titel`} field={titleField} bar={about.headingBar}>
             {editableText(ctx, titleField, copy.aboutDefault, title)}
           </SectionHeading>
         </div>
-        <div className="site:text-lead site:md:col-span-7 site:md:pt-[1.625rem]">
+        <div className="site:text-lead site:md:col-span-7">
           {ctx.edit ? (
             <div
               data-rich-text=""

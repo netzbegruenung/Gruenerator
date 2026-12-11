@@ -32,22 +32,32 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { type FriendFeedback, type FriendId, type FriendRunResponse } from '@gruenerator/contracts';
+import {
+  type FriendFeedback,
+  type FriendId,
+  type FriendRunResponse,
+  type FriendTone,
+} from '@gruenerator/contracts';
 import { buildChatThreadSlug } from '@gruenerator/shared/utils';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { createLogger } from '../../utils/logger.js';
 import { runWithUsageContext } from '../../utils/usageContext.js';
 import { aiObject } from '../ai/generate.js';
-import { loadBriefingProfile, lvForRoles } from '../briefing/collectInputs.js';
+import { loadBriefingProfile } from '../briefing/collectInputs.js';
 import { berlinDay, shiftDay } from '../briefing/time.js';
 import { acquireThreadRun } from '../chat/threadRunLock.js';
+import { loadProjectRunContext } from '../groups/projectRunContext.js';
 import { numberMemories, renderMemoryLines } from '../memory/memoryPrompt.js';
 import { loadTurnMemories } from '../memory/memoryRetrieval.js';
 import { createNotification } from '../notifications/NotificationService.js';
 import { getInternalFriendPrompt } from '../skills/internalPrompts.js';
 
-import { setFriendProactive } from './friendPrefs.js';
+import { mailFriendMessage } from './friendMail.js';
+import { getFriendPrefs, setFriendProactive } from './friendPrefs.js';
+import { friendThreadProjectId, getFriendProjectDefaults } from './friendProject.js';
+import { effectiveLandesverband, postsForFromRoles } from './friendRoles.js';
+import { draftFriendSharepic, SHAREPIC_FAILED_NOTE, sharepicToolCall } from './friendSharepic.js';
 import { FRIEND_PROACTIVE_INTENT, findFriendThread } from './friendThread.js';
 import { FRIENDS_LANE, FRIENDS_MODEL } from './model.js';
 import { anniversaryWindow, readSocialPosts, type SocialPost } from './socialPosts.js';
@@ -67,6 +77,9 @@ const THREAD_MESSAGE_MAX = 600;
 const MESSAGE_MAX = 900;
 const REASON_MAX = 240;
 const MAX_REFS = 3;
+const SHAREPIC_BRIEF_MAX = 600;
+/** So viel vom Post steht in der Belegzeile unter der Nachricht. */
+const REF_EXCERPT_MAX = 90;
 const TIMEOUT_MS = 30_000;
 /** Ab so vielen Fehlschlägen an einem Tag schaltet sich der Friend ab. */
 export const MAX_ATTEMPTS = 5;
@@ -107,6 +120,8 @@ export interface Decision {
   message: string;
   reason: string;
   refs: string[];
+  /** Auftrag für das Sharepic, das der Nachricht beiliegt; leer bei `post: false`. */
+  sharepic: string;
 }
 
 export interface Inputs {
@@ -118,7 +133,17 @@ export interface Inputs {
   threadTail: Array<{ role: string; content: string }>;
   memoryLines: string;
   feedback: Array<{ day: string; value: FriendFeedback; reason: string | null }>;
+  /** Aus den Friend-Einstellungen: ein Sharepic liegt bei, Ton, wofür und als wer sie postet. */
+  sharepic: boolean;
+  tone: FriendTone;
+  postsFor: string | null;
+  account: string | null;
+  /** Das Projekt, in dem der Friend arbeitet (Projekt des Threads), mit seinen Anweisungen. */
+  project: { name: string; instructions: string | null } | null;
 }
+
+/** Projekt-Anweisungen im Lauf-Prompt: genug für Haltung und Ton, nicht für ein ganzes Handbuch. */
+const PROJECT_INSTRUCTIONS_MAX = 2000;
 
 // ── Ledger ──────────────────────────────────────────────────────────────────
 
@@ -277,13 +302,13 @@ async function loadThreadTail(threadId: string): Promise<{
   };
 }
 
-async function loadMemoryLines(userId: string): Promise<string> {
+async function loadMemoryLines(userId: string, groupId: string | null): Promise<string> {
   const rows = (await getPostgresInstance().query(
     `SELECT memory_enabled FROM profiles WHERE id = $1`,
     [userId]
   )) as Array<{ memory_enabled: boolean | null }>;
   if (rows[0]?.memory_enabled === false) return '';
-  const turn = await loadTurnMemories(userId, 'Social Media Posts', { groupId: null });
+  const turn = await loadTurnMemories(userId, 'Social Media Posts', { groupId });
   return renderMemoryLines(numberMemories(turn));
 }
 
@@ -351,6 +376,15 @@ export function buildPrompt(inputs: Inputs, day: string): string {
   if (inputs.firstName) parts.push(`Die Person heißt ${inputs.firstName}.`);
   if (inputs.locale === 'de-AT') parts.push('Die Person ist in Österreich aktiv.');
   if (inputs.lvName) parts.push(`Ihr Landesverband: ${inputs.lvName}.`);
+  if (inputs.project) parts.push(`Du arbeitest im Projekt „${inputs.project.name}".`);
+  if (inputs.postsFor) parts.push(`Sie postet für: ${inputs.postsFor}.`);
+  if (inputs.account) parts.push(`Ihr Account: @${inputs.account.replace(/^@/, '')}.`);
+  parts.push(`Gewünschter Ton: ${inputs.tone}.`);
+  parts.push(
+    inputs.sharepic
+      ? 'Sharepic: Der Nachricht legt das System einen Sharepic-Entwurf bei. Fülle `sharepic`.'
+      : 'Sharepic: Es liegt keins bei. Lass `sharepic` leer; du kannst eins anbieten.'
+  );
   parts.push(
     inputs.recent.length > 0
       ? `## Neue Posts seit dem letzten Nachsehen\n${inputs.recent.map((p, i) => postLine(`N${i + 1}`, p)).join('\n\n')}`
@@ -361,6 +395,11 @@ export function buildPrompt(inputs: Inputs, day: string): string {
       ? `## Heute vor einem Jahr gepostet\n${inputs.anniversary.map((p, i) => anniversaryLine(`J${i + 1}`, p, day)).join('\n\n')}`
       : '## Heute vor einem Jahr gepostet\n(keine)'
   );
+  if (inputs.project?.instructions) {
+    parts.push(
+      `## Anweisungen des Projekts „${inputs.project.name}"\n${inputs.project.instructions.slice(0, PROJECT_INSTRUCTIONS_MAX)}`
+    );
+  }
   if (inputs.memoryLines) parts.push(`## Gedächtnis der Person\n${inputs.memoryLines}`);
   if (inputs.feedback.length > 0) {
     const lines = inputs.feedback.map(
@@ -390,13 +429,19 @@ const TOOL_SCHEMA = {
       items: { type: 'string' },
       description: 'Kennungen der Posts, auf die sich die Nachricht stützt, z. B. "J2", "N5"',
     },
+    sharepic: {
+      type: 'string',
+      description:
+        'Auftrag für das Sharepic, das der Nachricht beiliegt: Anlass und Kernaussage in ein, zwei Sätzen, nur mit Fakten aus den Posts (leer bei post=false oder wenn keins beiliegt)',
+    },
   },
-  required: ['post', 'message', 'reason', 'refs'],
+  required: ['post', 'message', 'reason', 'refs', 'sharepic'],
 };
 
 export function validateDecision(
   input: unknown,
-  known: ReadonlySet<string>
+  known: ReadonlySet<string>,
+  wantsSharepic: boolean
 ): StructuredValidation<Decision> {
   const o = (input ?? {}) as Record<string, unknown>;
   if (typeof o.post !== 'boolean') return { ok: false, error: '`post` muss true oder false sein.' };
@@ -412,7 +457,9 @@ export function validateDecision(
       error: `Unbekannte Kennung(en): ${unknown.join(', ')}. Nimm nur vorgelegte.`,
     };
   }
-  if (!o.post) return { ok: true, value: { post: false, message: '', reason, refs: [] } };
+  if (!o.post) {
+    return { ok: true, value: { post: false, message: '', reason, refs: [], sharepic: '' } };
+  }
   const message = typeof o.message === 'string' ? o.message.trim() : '';
   if (!message) return { ok: false, error: 'Bei post=true braucht es eine Nachricht.' };
   if (message.length > MESSAGE_MAX) {
@@ -427,11 +474,44 @@ export function validateDecision(
       error: 'Keine Links in die Nachricht schreiben — die Links hängt das System an.',
     };
   }
-  return { ok: true, value: { post: true, message, reason, refs: refs.slice(0, MAX_REFS) } };
+  const sharepic = wantsSharepic && typeof o.sharepic === 'string' ? o.sharepic.trim() : '';
+  if (wantsSharepic && !sharepic) {
+    return { ok: false, error: 'Bei post=true braucht es einen Sharepic-Auftrag.' };
+  }
+  return {
+    ok: true,
+    value: {
+      post: true,
+      message,
+      reason,
+      refs: refs.slice(0, MAX_REFS),
+      sharepic: sharepic.slice(0, SHAREPIC_BRIEF_MAX),
+    },
+  };
 }
 
-/** Die Nachricht plus die Belege als Liste — Konto, Datum und Link aus der Nutzlast. */
-export function composeMessage(decision: Decision, byTag: ReadonlyMap<string, SocialPost>): string {
+const PLATFORM_LABEL: Record<SocialPost['platform'], string> = {
+  instagram: 'Instagram',
+  facebook: 'Facebook',
+};
+
+/** Der Anfang des Posts für die Belegzeile — zwei Posts desselben Kontos sehen sonst gleich aus. */
+function excerpt(text: string): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  return clean.length > REF_EXCERPT_MAX
+    ? `${clean.slice(0, REF_EXCERPT_MAX - 1).trimEnd()}…`
+    : clean;
+}
+
+/**
+ * Die Nachricht plus die Belege als Liste — Konto, Plattform, Datum, Link und
+ * Anfang des Posts aus der Nutzlast. `note` steht zwischen Nachricht und Belegen.
+ */
+export function composeMessage(
+  decision: Decision,
+  byTag: ReadonlyMap<string, SocialPost>,
+  note: string | null = null
+): string {
   const lines = decision.refs
     .map((tag) => byTag.get(tag))
     .filter((p): p is SocialPost => p != null)
@@ -442,10 +522,12 @@ export function composeMessage(decision: Decision, byTag: ReadonlyMap<string, So
         year: 'numeric',
         timeZone: 'Europe/Berlin',
       });
-      const who = p.account ? `@${p.account}` : p.platform;
-      return `- [${who}, ${date}](${p.url})`;
+      const who = p.account ? `@${p.account}` : PLATFORM_LABEL[p.platform];
+      const where = p.account ? ` auf ${PLATFORM_LABEL[p.platform]}` : '';
+      const start = excerpt(p.text);
+      return `- [${who}${where}, ${date}](${p.url})${start ? `: „${start}“` : ''}`;
     });
-  return lines.length > 0 ? `${decision.message}\n\n${lines.join('\n')}` : decision.message;
+  return [decision.message, note, lines.join('\n')].filter(Boolean).join('\n\n');
 }
 
 // ── Lauf ────────────────────────────────────────────────────────────────────
@@ -479,7 +561,7 @@ export async function decideWith(
     toolName: 'friend_entscheidung',
     toolDescription: 'Entscheide, ob du der Person heute schreibst, und gib die Nachricht ab.',
     schema: TOOL_SCHEMA,
-    validate: (input) => validateDecision(input, known),
+    validate: (input) => validateDecision(input, known, inputs.sharepic),
     temperature: 0.5,
     maxOutputTokens: 4000,
     timeoutMs: TIMEOUT_MS,
@@ -505,7 +587,9 @@ export async function appendMessage(
   expectedLast: string | null,
   content: string,
   refs: string[],
-  ledger: { day: string; reason: string; seen: string[] }
+  ledger: { day: string; reason: string; seen: string[] },
+  /** Das beiliegende Sharepic als persistierter Werkzeugaufruf (`sharepicToolCall`). */
+  sharepicCall: ReturnType<typeof sharepicToolCall> | null = null
 ): Promise<string | null> {
   // Eigener Halter: ein laufender Turn der Person (anderer Halter) gewinnt, der
   // Lauf schreibt dann nicht dazwischen.
@@ -524,7 +608,16 @@ export async function appendMessage(
       const inserted = await client.query(
         `INSERT INTO chat_messages (thread_id, role, content, tool_results, user_id)
          VALUES ($1, 'assistant', $2, $3, NULL) RETURNING id`,
-        [threadId, content, JSON.stringify({ intent: FRIEND_PROACTIVE_INTENT, friendId, refs })]
+        [
+          threadId,
+          content,
+          JSON.stringify({
+            intent: FRIEND_PROACTIVE_INTENT,
+            friendId,
+            refs,
+            ...(sharepicCall && { toolCalls: [sharepicCall] }),
+          }),
+        ]
       );
       await client.query(
         `UPDATE chat_threads SET updated_at = NOW() WHERE id = $1 AND user_id = $2`,
@@ -583,20 +676,40 @@ export async function runFriendProactive(
 
     const country = profile.locale === 'de-AT' ? 'AT' : 'DE';
     const since = (await previousRunDay(userId, friendId, day)) ?? shiftDay(day, -2);
-    const lv = lvForRoles(profile.roles, profile.locale);
+    const prefs = (await getFriendPrefs(userId, [friendId])).get(friendId)!;
+    // Das Projekt des Threads, solange die Person dort aktives Mitglied ist; seine
+    // Vorgaben gelten nach den eigenen Werten und vor den Rollen.
+    const projectId = await friendThreadProjectId(userId, friendId);
+    const project = projectId ? await loadProjectRunContext(projectId, userId) : null;
+    const projectDefaults = project
+      ? await getFriendProjectDefaults(project.groupId, friendId)
+      : null;
+    const lv = effectiveLandesverband(
+      prefs.landesverband ?? projectDefaults?.landesverband ?? null,
+      profile.roles
+    );
+    // Beide Plattformen = kein Filter; Qdrant kennt je Abfrage nur eine.
+    const platform = prefs.platforms.length === 1 ? prefs.platforms[0]! : null;
     // Erst das Material: ohne einen noch nicht beurteilten Post endet der Lauf
     // hier — kein Modell, keine Gedächtnissuche (Einbettung + Qdrant).
     const [[national, regional, yearAgo], seen] = await Promise.all([
       Promise.all([
-        readSocialPosts({ since, country, limit: RECENT_LIMIT * 2 }),
+        readSocialPosts({ since, country, platform, limit: RECENT_LIMIT * 2 }),
         lv
           ? Promise.all(
               lv.codes.map((code) =>
-                readSocialPosts({ since, landesverband: code, limit: LV_LIMIT })
+                readSocialPosts({ since, landesverband: code, platform, limit: LV_LIMIT })
               )
             ).then((lists) => lists.flat())
           : Promise.resolve([]),
-        readSocialPosts({ ...proactiveAnniversaryWindow(day), country, limit: ANNIVERSARY_LIMIT }),
+        prefs.anniversaries
+          ? readSocialPosts({
+              ...proactiveAnniversaryWindow(day),
+              country,
+              platform,
+              limit: ANNIVERSARY_LIMIT,
+            })
+          : Promise.resolve([]),
       ]).catch((error: unknown) => {
         throw new SharedOutage(`Post-Sammlung nicht lesbar (${(error as Error).message})`);
       }),
@@ -615,7 +728,7 @@ export async function runFriendProactive(
 
     const [tail, memoryLines, feedback] = await Promise.all([
       loadThreadTail(thread.threadId),
-      loadMemoryLines(userId),
+      loadMemoryLines(userId, project?.groupId ?? null),
       loadFeedback(userId, friendId, day),
     ]);
     const inputs: Inputs = {
@@ -626,6 +739,17 @@ export async function runFriendProactive(
       threadTail: tail.tail,
       memoryLines,
       feedback,
+      sharepic: prefs.sharepic,
+      tone: prefs.tone,
+      postsFor:
+        prefs.postsFor ?? projectDefaults?.postsFor ?? postsForFromRoles(profile.roles)[0] ?? null,
+      account: prefs.account ?? projectDefaults?.account ?? null,
+      project: project
+        ? {
+            name: project.projectName,
+            instructions: project.projectInstructions?.text ?? null,
+          }
+        : null,
     };
     const shown = [...inputs.recent, ...inputs.anniversary].map((p) => p.url);
 
@@ -643,7 +767,22 @@ export async function runFriendProactive(
       });
     }
 
-    const content = composeMessage(decision, byTag);
+    const variant = inputs.sharepic
+      ? await runWithUsageContext({ req: { user: { id: userId } }, feature: 'friends' }, () =>
+          draftFriendSharepic({
+            brief: inputs.postsFor
+              ? `${decision.sharepic}\n\nAbsender des Sharepics: ${inputs.postsFor}`
+              : decision.sharepic,
+            locale: profile.locale,
+            userId,
+          })
+        )
+      : null;
+    const content = composeMessage(
+      decision,
+      byTag,
+      inputs.sharepic && !variant ? SHAREPIC_FAILED_NOTE : null
+    );
     const messageId = await appendMessage(
       thread.threadId,
       userId,
@@ -651,7 +790,8 @@ export async function runFriendProactive(
       tail.lastMessageId,
       content,
       refUrls,
-      { day, reason: decision.reason, seen: shown }
+      { day, reason: decision.reason, seen: shown },
+      variant ? sharepicToolCall(variant, decision.sharepic) : null
     );
     if (!messageId) {
       // `seen` bleibt leer: die Posts hat die Person nie zu sehen bekommen.
@@ -665,12 +805,22 @@ export async function runFriendProactive(
       );
     }
 
+    const actionUrl = `/chat/${buildChatThreadSlug(thread.threadTitle, thread.slugSuffix)}`;
+    if (prefs.email) {
+      await mailFriendMessage({
+        userId,
+        title: `${thread.threadTitle} hat dir geschrieben`,
+        message: decision.message,
+        withSharepic: variant !== null,
+        actionUrl,
+      });
+    }
     await createNotification({
       userId,
       type: 'friend_message',
       title: `${thread.threadTitle} hat dir geschrieben`,
       body: decision.message.slice(0, 160),
-      actionUrl: `/chat/${buildChatThreadSlug(thread.threadTitle, thread.slugSuffix)}`,
+      actionUrl,
       groupKey: `friend-${friendId}-${day}`,
       metadata: { threadId: thread.threadId, friendId, day },
     }).catch((error: unknown) => {

@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import path from 'node:path';
 
 import { brandFontFileSchema } from '@gruenerator/contracts';
 import { type Application, type Request, type Response } from 'express';
@@ -19,7 +20,10 @@ function sendBrandFont(req: Request, res: Response): void {
   }
   res.setHeader('Cache-Control', 'public, max-age=604800');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.sendFile(file);
+  // `root`: in development the intern checkout sits under `.external/` or
+  // `.worktrees/`, and without it `send` refuses every path through a dot
+  // directory (404). With it only the part below the root is checked.
+  res.sendFile(path.basename(file), { root: path.dirname(file) });
 }
 
 export function mountBrandFontsRouter(app: Application): void {

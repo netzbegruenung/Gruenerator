@@ -5,12 +5,12 @@
  * against the same service layer the confirm executor calls.
  */
 import { createRecurringTaskBodySchema } from '@gruenerator/contracts';
-import { buildGroupSlug } from '@gruenerator/shared/utils';
+import { buildGroupSlug, type NewBoardCard } from '@gruenerator/shared/utils';
 
 import { searchScopedDocuments } from '../../agents/langgraph/ChatGraph/nodes/agentNotebookScope.js';
 import { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelper.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
-import { addRowsToBoard } from '../../services/boards/BoardService.js';
+import { addBoardCards, BoardCardError } from '../../services/boards/boardLiveWrites.js';
 import { shareDocumentToGroup } from '../../services/docs/shareDocumentToGroup.js';
 import { addTextToGroup, mayShareIntoGroup } from '../../services/groups/createInGroup.js';
 import { hydrateGroupContent, shareContentToGroup } from '../../services/groups/groupContent.js';
@@ -44,6 +44,7 @@ import { hasWriteAccess } from '../chat/confirmController.js';
 import { checkNotebookAccess } from '../notebook/notebookAccess.js';
 
 import { absolutizeUrl } from './chatToolBridge.js';
+import { resolveMemberProject } from './projectContextTools.js';
 
 import type { AttachWolkeFolderResult } from '../../services/notebook/notebookWolkeAttach.js';
 
@@ -66,20 +67,25 @@ export async function addCardDirect(
   const title = typeof args.title === 'string' ? args.title.trim() : '';
   if (!boardId || !title) return { error: 'add_card braucht boardId und title.' };
 
-  // No loadBoardState here — addRowsToBoard decodes the Yjs doc itself.
+  // No loadBoardState here — the live doc resolves the column name itself.
   const board = await findLiveDocument(boardId);
   if (!board) return { error: 'Board nicht gefunden oder kein Zugriff.' };
   if (!(await hasWriteAccess(boardId, userId))) {
     return { error: 'Keine Berechtigung, dieses Board zu bearbeiten.' };
   }
 
-  const row: Record<string, unknown> = { title };
+  const row: NewBoardCard = { title };
   if (typeof args.status === 'string' && args.status) row.status = args.status;
   if (typeof args.description === 'string' && args.description) row.description = args.description;
   if (typeof args.dueDate === 'string' && args.dueDate) row.dueDate = args.dueDate;
   if (typeof args.assignee === 'string' && args.assignee) row.assignee = args.assignee;
 
-  await addRowsToBoard(boardId, [row], userId);
+  try {
+    await addBoardCards(boardId, [row], userId);
+  } catch (err) {
+    if (err instanceof BoardCardError) return { error: err.refusal };
+    throw err;
+  }
   return {
     ok: true,
     note: `Karte „${title}" wurde zu „${board.title}" hinzugefügt (${absolutizeUrl(`/boards/${boardId}`)}).`,
@@ -182,14 +188,11 @@ const GROUP_NOT_FOUND = 'Projekt nicht gefunden, oder du bist kein Mitglied.';
 const ADD_TEXT_MAX_CHARS = 100_000;
 
 /** Projekt über groupId oder groupName — nur aktive Mitgliedschaften, nie trashed. */
-async function resolveMemberGroup(userId: string, args: Record<string, unknown>) {
-  const groupId = typeof args.groupId === 'string' ? args.groupId.trim() : '';
-  const groupName = typeof args.groupName === 'string' ? args.groupName.trim() : '';
-  if (groupId) return getGroupForMember(groupId, userId);
-  if (!groupName) return null;
-  // findGroups liefert auch öffentliche Fremdgruppen (role leer) — die zählen nicht.
-  const match = (await findGroups(userId, groupName, 5)).find((g) => g.role);
-  return match ? getGroupForMember(match.id, userId) : null;
+/** Projekt per id oder Name unter den eigenen Mitgliedschaften — eine Regel für alle MCP-Projektaktionen. */
+export async function resolveMemberGroup(userId: string, args: Record<string, unknown>) {
+  const str = (v: unknown) => (typeof v === 'string' ? v : null);
+  const resolved = await resolveMemberProject(userId, str(args.groupId), str(args.groupName));
+  return 'group' in resolved ? resolved.group : null;
 }
 
 /**

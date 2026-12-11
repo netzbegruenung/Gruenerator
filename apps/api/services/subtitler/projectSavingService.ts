@@ -20,10 +20,6 @@ import type { SubtitlerProject } from './types.js';
 const log = createLogger('projectSaving');
 const PROJECTS_DIR = uploadsPath('subtitler-projects');
 
-interface FileStats {
-  size: number;
-}
-
 interface AutoSaveParams {
   userId: string;
   outputPath: string;
@@ -34,7 +30,6 @@ interface AutoSaveParams {
   /** Word timings in seconds from the start of the original video. */
   words?: { word: string; start: number; end: number }[];
   metadata: VideoMetadata;
-  fileStats?: FileStats;
   stylePreference?: string;
   heightPreference?: string;
   subtitlePreference?: string;
@@ -136,7 +131,6 @@ async function autoSaveProject(params: AutoSaveParams): Promise<SaveResult & { i
     segments,
     words,
     metadata,
-    fileStats,
     stylePreference,
     heightPreference,
     subtitlePreference,
@@ -175,7 +169,6 @@ async function autoSaveProject(params: AutoSaveParams): Promise<SaveResult & { i
     modePreference: subtitlePreference,
     videoMetadata: metadata as unknown as Record<string, unknown>,
     videoFilename: originalFilename,
-    videoSize: fileStats?.size || 0,
     videoSourcePath: originalVideoPath,
     ...(words != null && words.length > 0 && { words }),
     ...(sourceSystemMediaId != null && { sourceSystemMediaId }),
@@ -220,7 +213,6 @@ async function saveOrUpdateProject(
       videoMetadata: projectData.videoMetadata as Record<string, unknown>,
     }),
     videoFilename: projectData.videoFilename,
-    ...(projectData.videoSize != null && { videoSize: projectData.videoSize }),
   });
   log.info(`Created new project ${project.id} for video ${projectData.videoFilename}`);
   return { project, isNew: true };

@@ -50,7 +50,7 @@ vi.mock('../chat/services/intentExecutionService.js', () => ({
 
 vi.mock('../exports/pageConstants.js', () => ({}));
 
-const { McpServer } = await import('@modelcontextprotocol/sdk/server/mcp.js');
+const { McpServer } = await import('@modelcontextprotocol/server');
 const { buildAuthenticatedMcpServer } = await import('./serverFactory.js');
 
 type Handler = (args: Record<string, unknown>) => Promise<{
@@ -58,7 +58,10 @@ type Handler = (args: Record<string, unknown>) => Promise<{
   isError?: boolean;
 }>;
 
-function buildGroupsTool(scopes: string[]): { handler: Handler; actions: string[] } {
+function buildGroupsTool(
+  scopes: string[],
+  tool: 'groups' | 'groups_write' = 'groups'
+): { handler: Handler; actions: string[] } {
   let captured: { handler: Handler; actions: string[] } | null = null;
   const spies = [
     vi.spyOn(McpServer.prototype, 'registerTool').mockImplementation(((
@@ -66,7 +69,7 @@ function buildGroupsTool(scopes: string[]): { handler: Handler; actions: string[
       config: { inputSchema: { action: { options: string[] } } },
       handler: Handler
     ) => {
-      if (name === 'groups') {
+      if (name === tool) {
         captured = { handler, actions: config.inputSchema.action.options };
       }
       return {} as never;
@@ -84,7 +87,7 @@ function buildGroupsTool(scopes: string[]): { handler: Handler; actions: string[
   } finally {
     spies.forEach((s) => s.mockRestore());
   }
-  if (!captured) throw new Error('groups tool not registered');
+  if (!captured) throw new Error(`${tool} tool not registered`);
   return captured;
 }
 
@@ -132,14 +135,14 @@ describe('MCP groups add_text', () => {
   const args = { action: 'add_text', groupId: 'g1', title: 'Notiz', text: 'Inhalt' };
 
   it('asks first and writes nothing without confirm', async () => {
-    const { handler } = buildGroupsTool(['groups:read', 'content:write']);
+    const { handler } = buildGroupsTool(['groups:read', 'content:write'], 'groups_write');
     const res = await handler(args);
     expect(res.content[0].text).toContain('Bestätigung erforderlich');
     expect(addTextToGroup).not.toHaveBeenCalled();
   });
 
   it('writes with confirm=true', async () => {
-    const { handler, actions } = buildGroupsTool(['groups:read', 'content:write']);
+    const { handler, actions } = buildGroupsTool(['groups:read', 'content:write'], 'groups_write');
     const res = await handler({ ...args, confirm: true });
     expect(res.isError).toBeUndefined();
     expect(addTextToGroup).toHaveBeenCalledWith({
@@ -152,7 +155,10 @@ describe('MCP groups add_text', () => {
   });
 
   it('is absent without content:write', () => {
-    expect(buildGroupsTool(['groups:read']).actions).not.toContain('add_text');
-    expect(buildGroupsTool(['groups:read', 'groups:write']).actions).not.toContain('add_text');
+    expect(() => buildGroupsTool(['groups:read'], 'groups_write')).toThrow('not registered');
+    expect(buildGroupsTool(['groups:read', 'groups:write'], 'groups_write').actions).not.toContain(
+      'add_text'
+    );
+    expect(buildGroupsTool(['groups:read', 'content:write']).actions).not.toContain('add_text');
   });
 });

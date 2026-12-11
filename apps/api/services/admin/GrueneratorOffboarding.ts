@@ -52,7 +52,20 @@ export class GrueneratorOffboarding {
     await this.init();
 
     try {
-      // Try to find user by email first (most common case)
+      const db = await this.getDb();
+      await db.ensureInitialized();
+
+      // Sherpa-ID zuerst: sie ist die stabile Kennung des Grünen Netzes, eine
+      // E-Mail-Adresse kann wechseln oder neu vergeben werden. Gesammelt wird
+      // sie beim Login (`config/sherpaIdSync.ts`); vorher stand hier eine Suche
+      // in `keycloak_id`, die eine Sherpa-ID nie treffen konnte.
+      if (user.sherpa_id) {
+        const bySherpaId = await db.queryOne('SELECT * FROM profiles WHERE sherpa_id = $1', [
+          user.sherpa_id,
+        ]);
+        if (bySherpaId) return bySherpaId as UserProfile;
+      }
+
       if (user.email) {
         const profileByEmail: UserProfile | null = (await this.profileService!.getProfileByEmail(
           user.email
@@ -60,27 +73,11 @@ export class GrueneratorOffboarding {
         if (profileByEmail) return profileByEmail;
       }
 
-      // Try to find by keycloak_id (mapped from sherpa_id)
-      if (user.sherpa_id) {
-        const profileByKeycloak: UserProfile | null =
-          (await this.profileService!.getProfileByKeycloakId(user.sherpa_id)) as UserProfile | null;
-        if (profileByKeycloak) return profileByKeycloak;
-      }
-
-      // Try other identifiers using PostgreSQL database
-      const db = await this.getDb();
-      await db.ensureInitialized();
-
-      const queries = [
-        { column: 'username', value: user.username },
-        { column: 'sherpa_id', value: user.sherpa_id }, // If sherpa_id is a separate field
-      ].filter((q) => q.value);
-
-      for (const query of queries) {
-        const result = await (
-          await this.getDb()
-        ).queryOne(`SELECT * FROM profiles WHERE ${query.column} = $1`, [query.value]);
-        if (result) return result as UserProfile;
+      if (user.username) {
+        const byUsername = await db.queryOne('SELECT * FROM profiles WHERE username = $1', [
+          user.username,
+        ]);
+        if (byUsername) return byUsername as UserProfile;
       }
 
       return null;

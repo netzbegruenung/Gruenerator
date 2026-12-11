@@ -34,6 +34,8 @@ import { SettingsRowLayout } from '../components/SettingsRow';
 import SettingsSection from '../components/SettingsSection';
 import { useSettingsDialogStore } from '../settingsDialogStore';
 
+import NotebookPrioritiesSection from './NotebookPrioritiesSection';
+
 import { CURRENT_INSTANCE } from '@/config/instance';
 import {
   type LandesverbandSkillEntry,
@@ -897,6 +899,7 @@ export default function LandesverbandTab() {
           </div>
           <SpokespeopleSection lvId={adminScope.id} lvName={adminScope.name} />
           <SituationSection lvId={adminScope.id} />
+          <NotebookPrioritiesSection lvId={adminScope.id} />
           <RecipesSection lvId={adminScope.id} lvName={adminScope.name} />
           <SharesSection lvId={adminScope.id} lvName={adminScope.name} />
           <MembersSection lvId={adminScope.id} />

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 
 import { createSourceRegistry, findSourceEchoCut } from './sourceRegistry.js';
+import { PRIORITY_RULE } from '../../../../services/search/contextSummary.js';
 
 import type { SearchResult } from '../../../../agents/langgraph/ChatGraph/types.js';
 
@@ -944,5 +945,38 @@ describe('partial sources tell the model how to get the rest', () => {
   it('adds no rule to a block whose sources were shown whole', () => {
     const r = reg();
     expect(r.register([result({ content: 'ganz' })])).not.toContain('Zähle, summiere');
+  });
+});
+
+describe('source priority in snippets', () => {
+  it('snippetLine prefixes [maßgeblich] for a high source', () => {
+    const snip = createSourceRegistry().register([
+      result({ title: 'Wahlprogramm', content: 'x', priority: 'high' }),
+    ]);
+    expect(snip).toMatch(/^\[1\] \[maßgeblich\] Wahlprogramm/);
+  });
+
+  it('leaves a normal source line unchanged', () => {
+    const snip = createSourceRegistry().register([
+      result({ title: 'Notiz', content: 'x', priority: 'normal' }),
+    ]);
+    expect(snip).toMatch(/^\[1\] Notiz/);
+    expect(snip).not.toContain(PRIORITY_RULE);
+  });
+
+  it('appends the priority rule once when a marked source is rendered', () => {
+    const snip = createSourceRegistry().register([
+      result({ title: 'Wahlprogramm', content: 'x', priority: 'high' }),
+      result({ title: 'PM', content: 'y', url: 'https://pm', priority: 'low' }),
+    ]);
+    expect(snip.split(PRIORITY_RULE)).toHaveLength(2);
+  });
+
+  it('the attached-document seed carries the rule too', () => {
+    const block = createSourceRegistry().seedAttached([
+      result({ title: 'Wahlprogramm', content: 'x', priority: 'high' }),
+    ]);
+    expect(block).toContain('[maßgeblich] Wahlprogramm');
+    expect(block).toContain(PRIORITY_RULE);
   });
 });

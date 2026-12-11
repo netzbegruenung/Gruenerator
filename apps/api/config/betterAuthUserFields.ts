@@ -45,6 +45,7 @@ export const USER_ADDITIONAL_FIELDS = {
   tts_voice_id: { type: 'string', required: false, input: false },
   reduce_transparency: { type: 'boolean', required: false, input: false, defaultValue: false },
   show_skip_link: { type: 'boolean', required: false, input: false, defaultValue: true },
+  show_page_elements: { type: 'boolean', required: false, input: false, defaultValue: false },
   ai_consent_at: { type: 'date', required: false, input: false },
   avatar_robot_id: { type: 'number', required: false, input: false, defaultValue: 1 },
   profile_image: { type: 'number', required: false, input: false, defaultValue: 1 },

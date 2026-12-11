@@ -12,8 +12,8 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, waitFor } from '@testing-library/react';
 import { useState } from 'react';
-import * as Y from 'yjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as Y from 'yjs';
 
 import { useChatConfigStore } from '../stores/chatConfigStore';
 
@@ -228,6 +228,49 @@ describe('usePeerMessageSync', () => {
     });
     await waitFor(() => expect(broadcastNewMessage).toHaveBeenCalledTimes(1));
     expect(broadcastTurnStarted).toHaveBeenCalledTimes(1);
+  });
+
+  it('broadcasts the end of a local run that is cancelled', async () => {
+    serve(() => []);
+    const { thread, broadcastNewMessage, broadcastTurnStarted, box } = mount();
+    await waitFor(() => expect(box.runtime).not.toBeNull());
+    let release: () => void = () => {};
+    const hold = new Promise<void>((r) => (release = r));
+    await act(async () => {
+      thread().resumeRun({
+        parentId: null,
+        stream: async function* () {
+          await hold;
+          yield { content: [{ type: 'text' as const, text: 'spät' }] };
+        },
+      });
+    });
+    await waitFor(() => expect(thread().getState().isRunning).toBe(true));
+    expect(broadcastTurnStarted).toHaveBeenCalledTimes(1);
+    act(() => thread().cancelRun());
+    release();
+    await waitFor(() => expect(thread().getState().isRunning).toBe(false));
+    await waitFor(() => expect(broadcastNewMessage).toHaveBeenCalledTimes(1));
+  });
+
+  it('broadcasts the end of a local run that errors', async () => {
+    serve(() => []);
+    const { thread, broadcastNewMessage, box } = mount();
+    await waitFor(() => expect(box.runtime).not.toBeNull());
+    await act(async () => {
+      // The runtime rethrows the stream's error from the run promise.
+      await Promise.resolve(
+        thread().resumeRun({
+          parentId: null,
+          // eslint-disable-next-line require-yield
+          stream: async function* () {
+            throw new Error('Modell fiel aus');
+          },
+        })
+      ).catch(() => {});
+    });
+    await waitFor(() => expect(thread().getState().isRunning).toBe(false));
+    await waitFor(() => expect(broadcastNewMessage).toHaveBeenCalledTimes(1));
   });
 
   it('a turn-start tick that lands while a refresh is in flight still re-attaches', async () => {

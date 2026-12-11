@@ -16,7 +16,7 @@
  *   --apply              Create / update / close GitHub issues. Default = dry-run
  *                        (prints verdicts, touches nothing).
  *   --doc <relpath>      Audit a single doc (relative to documentation/docs/),
- *                        e.g. --doc chat/ki-chat.md
+ *                        e.g. --doc guides/chat/im-chat-recherchieren.mdx
  *   --docs <a,b>         Audit an explicit comma-separated list of docs.
  *   --changed-files <f>  Reverse-map the newline-separated source paths in file <f>
  *                        (a PR's changed files) to the doc folders they affect, and
@@ -35,7 +35,7 @@
  *   GITHUB_STEP_SUMMARY      If set (CI), a markdown summary table is appended
  *
  * Examples:
- *   npx tsx check-docs-freshness.ts --doc chat/ki-chat.md   # one doc, dry-run
+ *   npx tsx check-docs-freshness.ts --doc guides/chat/im-chat-recherchieren.mdx   # one doc, dry-run
  *   npx tsx check-docs-freshness.ts                                 # full scope, dry-run
  *   npx tsx check-docs-freshness.ts --apply                         # full scope + issues
  */
@@ -50,10 +50,10 @@ import { jsonrepair } from 'jsonrepair';
 import { z } from 'zod';
 
 import {
-  AREA_HINTS,
   foldersForChangedFiles,
   README_FOLDER,
   SCOPE_FOLDERS,
+  sourceHintForDoc,
   TOURS_FOLDER,
   unpublishedDocMatcher,
 } from './docsFreshnessAreas.js';
@@ -64,6 +64,7 @@ import { parallelLimit } from './utils/parallelLimit.js';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../..');
 const DOCS_ROOT = path.join(REPO_ROOT, 'documentation', 'docs');
+const DOCS_ARCHIVE_ROOT = path.join(DOCS_ROOT, 'sonstiges', 'archiv');
 const DOCUSAURUS_CONFIG_PATH = path.join(REPO_ROOT, 'documentation', 'docusaurus.config.ts');
 // TOURS_FOLDER / README_FOLDER (the virtual folders these two pseudo-doc
 // sources are audited under) live in docsFreshnessAreas.ts — they are keys of
@@ -165,14 +166,9 @@ interface DocResult {
 
 // ── Doc discovery ───────────────────────────────────────────────────────────
 function collectMarkdown(dir: string, out: string[]): void {
-  let entries: string[];
-  try {
-    entries = readdirSync(dir);
-  } catch {
-    return; // folder may not exist
-  }
-  for (const name of entries) {
+  for (const name of readdirSync(dir)) {
     const full = path.join(dir, name);
+    if (full === DOCS_ARCHIVE_ROOT) continue;
     if (statSync(full).isDirectory()) {
       collectMarkdown(full, out);
     } else if (name.endsWith('.md') || name.endsWith('.mdx')) {
@@ -279,7 +275,7 @@ If everything checks out, return {"upToDate": true, "findings": []}.`;
 
 function buildUserPrompt(docPath: string, content: string): string {
   const folder = docPath.split('/')[0];
-  const hint = AREA_HINTS[folder];
+  const hint = sourceHintForDoc(docPath);
   if (folder === TOURS_FOLDER) {
     return [
       'Audit this in-app product tour (driver.js module) for freshness against the current source code.',

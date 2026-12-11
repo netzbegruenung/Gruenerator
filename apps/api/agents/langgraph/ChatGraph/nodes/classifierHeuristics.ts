@@ -25,6 +25,7 @@ import {
   NOUN_TRIGGER_MAX_LENGTH,
   type AnalyzedMessage,
   type ClassifierRule,
+  type MessageAnalysisOptions,
 } from './analyzedMessage.js';
 import {
   asksForDesignVorlagen,
@@ -1205,6 +1206,17 @@ const ARTIFACT_NOUN_PATTERN = new RegExp(`\\b(${ARTIFACT_NOUN_SRC})\\b`, 'i');
 const ARTIFACT_CREATE_PATTERN = creationOrderPattern(ARTIFACT_NOUN_SRC, {
   extraVerbs: 'schreib|entwickl',
 });
+// Mit Sites-Freischaltung ist „Bau mir eine Website" zuerst eine Sites-Bestellung.
+// Die Wortregel darf sie dann nicht in die HTML-Antwort ohne Werkzeuge schicken;
+// der Loop sieht `site_anlegen` neben dem HTML-Artefakt und wählt. Wer HTML oder
+// SVG beim Namen nennt, bekommt weiter das Artefakt. Live 10.12.2026: „Bau mir
+// eine Website bei Sites: …" wurde `artifact@0.85` und schrieb eine HTML-Datei.
+const SITE_ORDER_NOUN_PATTERN = /\b(webseite|website|landingpage|landing-page)\b/i;
+const NAMES_MARKUP_PATTERN = /\b(html|svg)\b/i;
+const isSitesOrder = (m: AnalyzedMessage): boolean =>
+  m.sitesEntitled &&
+  SITE_ORDER_NOUN_PATTERN.test(m.stripped) &&
+  !NAMES_MARKUP_PATTERN.test(m.stripped);
 
 const COUNT_PATTERN =
   /\b(z(?:ä|ae)hl\w*|anzahl|wie\s+viele?|wie\s+lang)\b[\s\S]*\b(zeichen|buchstaben|w(?:ö|oe)rter|worte|wortanzahl|zeilen|vokale|silben|absätze|abs(?:ä|ae)tze)\b/i;
@@ -1570,7 +1582,7 @@ const HEURISTIC_RULES: ReadonlyArray<ClassifierRule<HeuristicResult>> = [
     longPaste: 'skip',
     guard: 'negatedOrMeta',
     guardNoun: ARTIFACT_NOUN_PATTERN,
-    match: (m) => ARTIFACT_CREATE_PATTERN.test(m.stripped),
+    match: (m) => ARTIFACT_CREATE_PATTERN.test(m.stripped) && !isSitesOrder(m),
     result: (m) => ({
       intent: 'artifact',
       searchQuery: m.raw,
@@ -1819,7 +1831,7 @@ const RESIDUAL_RESULT: HeuristicResult = {
 
 export function heuristicClassify(
   userContent: string,
-  opts?: { hasTabularAttachment?: boolean }
+  opts?: MessageAnalysisOptions
 ): HeuristicResult {
   // Der Gruss ist Ablaufsteuerung, keine Regel: er entscheidet nicht nur über
   // sich selbst, sondern kann den Rest der Nachricht ERNEUT zur Klassifikation
