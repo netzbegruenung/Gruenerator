@@ -11,6 +11,7 @@ import { type PoolClient } from 'pg';
 
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
+import { createLogger } from '../../utils/logger.js';
 import { closeCollabRooms } from '../collab/hocuspocusInternal.js';
 import {
   deleteTrashedRow,
@@ -26,6 +27,8 @@ import { type TrashCursor, trashKeysetWhere, trashOrderBy } from '../trash/trash
 import { requireSiteRole } from './siteAccess.js';
 import { siteRoom } from './siteDraftDoc.js';
 
+const log = createLogger('userSiteTrash');
+
 /** Advisory-lock keys that serialise count and insert of live sites (create and restore). */
 export const siteAccountLockKey = (userId: string) => `user_sites:${userId}`;
 export const siteGroupLockKey = (groupId: string) => `user_sites_group:${groupId}`;
@@ -38,6 +41,28 @@ export const USER_SITE_TRASH: OwnedTrashTable = {
 /** Drop every open editor connection to these Websites' draft rooms (never throws). */
 export async function closeSiteRooms(siteIds: string[]): Promise<void> {
   await closeCollabRooms(siteIds.map(siteRoom));
+}
+
+/**
+ * The sidebar chats of purged Websites (`chat_threads.site_id`, no FK): one per person, removed
+ * with their attachment vectors and recall points. Best effort, after the site row is gone.
+ */
+export async function purgeSiteChatThreads(siteIds: string[]): Promise<void> {
+  if (siteIds.length === 0) return;
+  const db = getPostgresInstance();
+  const threads = await db.query<{ id: string }>(
+    'SELECT id FROM chat_threads WHERE site_id = ANY($1::uuid[])',
+    [siteIds]
+  );
+  if (threads.length === 0) return;
+  const { purgeDocThread } = await import('../../routes/chat/services/threadTrashService.js');
+  for (const { id } of threads) {
+    try {
+      await purgeDocThread(id);
+    } catch (error) {
+      log.warn(`Purging the site chat thread ${id} failed:`, error);
+    }
+  }
 }
 
 /**
@@ -197,6 +222,7 @@ export async function purgeUserSite(id: string, cutoff: Date | null): Promise<bo
   await closeSiteRooms([id]);
   const db = getPostgresInstance();
   await removeSiteSideStores((text, params) => db.query(text, params), id);
+  await purgeSiteChatThreads([id]);
   return true;
 }
 

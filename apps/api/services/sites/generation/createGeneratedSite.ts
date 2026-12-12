@@ -5,9 +5,10 @@
  * `website`), and the same page building (`transformAiResponse`), so a site made in the chat
  * looks like one made in the editor. The site is a private draft; publishing is its own step.
  */
-import { transformAiResponse, type WebsiteContent } from '@gruenerator/contracts';
+import { generatedSiteOps, transformAiResponse, type WebsiteContent } from '@gruenerator/contracts';
 
 import { type Locale } from '../../localization/index.js';
+import { applySiteDraftOps, readSiteOutline, type ApplyOpsResult } from '../siteDraftOps.js';
 import { createSiteFor, type CreateSiteResult } from '../siteService.js';
 
 import { runSiteGeneration } from './runSiteGeneration.js';
@@ -24,19 +25,17 @@ export interface CreateGeneratedSiteInput {
 export type CreateGeneratedSiteResult =
   CreateSiteResult | { ok: false; code: 'generation_failed'; message: string };
 
-export async function createGeneratedSite(
-  userId: string,
-  input: CreateGeneratedSiteInput
-): Promise<CreateGeneratedSiteResult> {
+/** The generated content, or why there is none. */
+async function generate(
+  description: string,
+  email: string,
+  locale: Locale,
+  signal: AbortSignal
+): Promise<{ ok: true; content: WebsiteContent } | { ok: false; message: string }> {
   let content: WebsiteContent | null = null;
   let failure = 'Die Website konnte nicht erstellt werden';
   await runSiteGeneration(
-    {
-      source: { kind: 'text', description: input.description },
-      email: input.email,
-      locale: input.locale,
-      signal: input.signal,
-    },
+    { source: { kind: 'text', description }, email, locale, signal },
     (event) => {
       if (event.type === 'done') content = event.content;
       else if (event.type === 'error') failure = event.message;
@@ -44,9 +43,17 @@ export async function createGeneratedSite(
   );
   // Boundary cast: assigned inside the callback, which TS does not track.
   const done = content as WebsiteContent | null;
-  if (!done) return { ok: false, code: 'generation_failed', message: failure };
+  return done ? { ok: true, content: done } : { ok: false, message: failure };
+}
 
-  const page = transformAiResponse(done);
+export async function createGeneratedSite(
+  userId: string,
+  input: CreateGeneratedSiteInput
+): Promise<CreateGeneratedSiteResult> {
+  const generated = await generate(input.description, input.email, input.locale, input.signal);
+  if (!generated.ok) return { ok: false, code: 'generation_failed', message: generated.message };
+
+  const page = transformAiResponse(generated.content);
   return createSiteFor(userId, {
     subdomain: input.subdomain,
     site_title: page.site_title,
@@ -57,4 +64,43 @@ export async function createGeneratedSite(
     sections: page.sections,
     ...(input.groupId ? { group_id: input.groupId } : {}),
   });
+}
+
+export type RebuildSiteResult =
+  ApplyOpsResult | { ok: false; code: 'generation_failed'; message: string };
+
+/**
+ * An existing site's home page built anew from a description: the same generation as a new site,
+ * written as one operation list through the one write path (`generatedSiteOps`), so an open
+ * editor shows it and it can be taken back like every AI step. Further pages stay. The revisions
+ * are read after the generation, so a minute of generating does not race the editor.
+ */
+export async function rebuildSiteFromDescription(
+  userId: string,
+  siteId: string,
+  input: { description: string; locale: Locale; signal: AbortSignal; undoKey?: string }
+): Promise<RebuildSiteResult> {
+  const before = await readSiteOutline(userId, siteId);
+  if (!before.ok) return before;
+  if (before.outline.role === 'viewer') return { ok: false, code: 'forbidden' };
+  const generated = await generate(
+    input.description,
+    before.outline.page.contact_email,
+    input.locale,
+    input.signal
+  );
+  if (!generated.ok) return { ok: false, code: 'generation_failed', message: generated.message };
+
+  const read = await readSiteOutline(userId, siteId);
+  if (!read.ok) return read;
+  const home = read.outline.pages[0];
+  const hero = home?.blocks.find((block) => block.type === 'hero');
+  if (!home || !hero) return { ok: false, code: 'unavailable' };
+  const ops = generatedSiteOps(generated.content, {
+    page: home.id,
+    pageRev: home.rev,
+    fieldsRev: read.outline.page.rev,
+    hero: { id: hero.id, rev: hero.rev },
+  });
+  return applySiteDraftOps(userId, siteId, ops, input.undoKey ? { undoKey: input.undoKey } : {});
 }

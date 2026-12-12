@@ -33,7 +33,11 @@ import {
   deleteLikesOfDeletedUser,
 } from '../entityLikes/EntityLikesService.js';
 import { qdrantMemoryVectors } from '../memory/memoryStore.js';
-import { closeSiteRooms, reassignSitesBeforeAccountDeletion } from '../sites/userSiteTrash.js';
+import {
+  closeSiteRooms,
+  purgeSiteChatThreads,
+  reassignSitesBeforeAccountDeletion,
+} from '../sites/userSiteTrash.js';
 import { forgetStartSuggestions } from '../startSuggestions/cache.js';
 import { type OwnedTrashTable, trashAllOwnedRowsOfDeletedUser } from '../trash/ownedRowTrash.js';
 import { purgeUserAgent, USER_AGENT_TRASH } from '../userAgents/userAgentsRepository.js';
@@ -128,6 +132,7 @@ export async function cleanUpBeforeProfileDelete(userId: string): Promise<void> 
     reassignSitesBeforeAccountDeletion(userId, tx)
   );
   await closeSiteRooms(purgedSites);
+  await purgeSiteChatThreads(purgedSites);
   const sites = purgedSites.length;
 
   try {

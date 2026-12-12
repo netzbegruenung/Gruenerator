@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
 import { registerInternalApi } from './internalApi.js';
+import { createMemorySiteUndoStore, type SiteUndoStore } from './siteUndoStore.js';
 
 const SITE_ID = '3f2b8c1e-4d5a-4b6c-9e7f-0a1b2c3d4e5f';
 const ROOM = `site-${SITE_ID}`;
@@ -44,7 +45,7 @@ describe('POST /internal/site/:siteId/ops', () => {
     vi.unstubAllEnvs();
   });
 
-  async function start(doc: Y.Doc, live = true): Promise<string> {
+  async function start(doc: Y.Doc, live = true, siteUndo?: SiteUndoStore): Promise<string> {
     vi.stubEnv('HOCUSPOCUS_INTERNAL_TOKEN', 'secret');
     const app = express();
     const hocuspocus = {
@@ -60,6 +61,7 @@ describe('POST /internal/site/:siteId/ops', () => {
       db: async () => (live ? [{ '?column?': 1 }] : []),
       server: { hocuspocus } as unknown as Parameters<typeof registerInternalApi>[1]['server'],
       persistence: {} as Parameters<typeof registerInternalApi>[1]['persistence'],
+      ...(siteUndo ? { siteUndo } : {}),
     });
     const server = app.listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', resolve));
@@ -92,6 +94,35 @@ describe('POST /internal/site/:siteId/ops', () => {
     expect(body.ok).toBe(true);
     expect(body.revs['page']).not.toBe(rev);
     expect(decodeSiteDraft(editor).tagline).toBe('Für Musterstadt');
+  });
+
+  it('takes back an AI step under its undoKey once, keeping a later edit by someone else', async () => {
+    const doc = seededDoc();
+    const store = createMemorySiteUndoStore();
+    const url = await start(doc, true, store);
+    const rev = siteDraftRevs(decodeSiteDraft(doc))['page'];
+    const first = await post(url, {
+      ops: [{ op: 'set_page', rev, tagline: 'KI-Text' }],
+      undoKey: 'thread1:turn1',
+    });
+    expect(await first.json()).toMatchObject({ ok: true, undoable: true });
+    await post(url, { ops: [{ op: 'add_page', title: 'Themen' }], undoKey: 'thread1:turn1' });
+
+    // Meanwhile someone renames the site in the editor.
+    const fields = doc.getMap('siteFields');
+    fields.set('site_title', 'Anna Beispiel');
+
+    const undoUrl = url.replace(/\/ops$/, '/undo');
+    const undo = await post(undoUrl, { undoKey: 'thread1:turn1' });
+    expect(undo.status).toBe(200);
+    const after = decodeSiteDraft(doc);
+    expect(after.tagline).toBe('');
+    expect(after.pages).toHaveLength(1);
+    expect(after.site_title).toBe('Anna Beispiel');
+
+    const again = await post(undoUrl, { undoKey: 'thread1:turn1' });
+    expect(again.status).toBe(410);
+    expect(await again.json()).toMatchObject({ code: 'SITE_UNDO_GONE' });
   });
 
   it('adds a further page to the live doc', async () => {

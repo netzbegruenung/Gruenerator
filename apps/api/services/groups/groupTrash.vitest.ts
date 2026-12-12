@@ -30,6 +30,7 @@ vi.mock('../memory/index.js', () => ({ memoryService: { removeGroupVectors } }))
 vi.mock('../sites/userSiteTrash.js', () => ({
   closeSiteRooms: vi.fn(),
   removeSiteSideStores: vi.fn(),
+  purgeSiteChatThreads: vi.fn(),
 }));
 
 const { trashGroup, purgeGroup } = await import('./groupTrash.js');

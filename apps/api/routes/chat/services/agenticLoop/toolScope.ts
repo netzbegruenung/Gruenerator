@@ -302,12 +302,18 @@ export const DEFERRABLE_GROUPS = [
     // auch dann für die meisten Turns ohne Belang.
     id: 'sites',
     loaderTool: 'sites_werkzeuge_laden',
-    tools: ['sites_lesen', 'site_anlegen', 'site_bearbeiten', 'site_veroeffentlichen'],
+    tools: [
+      'sites_lesen',
+      'site_anlegen',
+      'site_bearbeiten',
+      'site_neu_aufbauen',
+      'site_veroeffentlichen',
+    ],
     // Nur das Produktwort und die eigene Website; ein „Webseite" in einer Recherche meint fast
     // immer eine fremde Seite (scrape_url, website_erkunden).
     hint: /\bsites?\b|grsites|(?:meine|eigene|unsere)[nrs]?\s+website|kandidat\w*[- ]?(?:website|seite)|website\s+(?:bauen|erstellen|anlegen|veröffentlichen)/i,
     loaderDescription:
-      'Schaltet die Sites-Werkzeuge frei: sites_lesen (eigene Websites auflisten oder eine Website als Gliederung mit Block-Ids lesen), site_anlegen (neue Website aus einer Beschreibung bauen), site_bearbeiten (Texte, Bilder, Blöcke einer Website ändern), site_veroeffentlichen (Website veröffentlichen oder offline nehmen).\n\nNUTZE WENN die Person eine eigene Website für sich als Kandidat*in oder für ein Projekt bauen, ändern oder veröffentlichen will. NICHT zum Lesen fremder Webseiten (dafür scrape_url).',
+      'Schaltet die Sites-Werkzeuge frei: sites_lesen (eigene Websites auflisten oder eine Website als Gliederung mit Block-Ids lesen), site_anlegen (neue Website aus einer Beschreibung bauen), site_bearbeiten (Texte, Bilder, Blöcke, Farben, Unterseiten einer Website ändern), site_neu_aufbauen (Startseite einer bestehenden Website aus einer Beschreibung neu bauen), site_veroeffentlichen (Website veröffentlichen oder offline nehmen).\n\nNUTZE WENN die Person eine eigene Website für sich als Kandidat*in oder für ein Projekt bauen, ändern oder veröffentlichen will. NICHT zum Lesen fremder Webseiten (dafür scrape_url).',
   },
 ] as const satisfies readonly DeferrableGroup[];
 

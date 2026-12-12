@@ -106,9 +106,10 @@ export const threadsContractRouter = s.router(threadsContract, {
       // A „Temporärer Chat" is never listed. A lookup by id or slug still
       // returns it, or a reload and a deep link into the open thread break.
       // A friend thread (Grünerator Friends) has its own place in the sidebar,
-      // so it is not listed under "Chats" either — same lookup exception.
+      // so it is not listed under "Chats" either — same lookup exception. The
+      // sidebar chat of a website lives in its editor only.
       if (!threadId && !slugSuffix) {
-        cursorClause += ' AND t.is_temporary = false AND t.friend_id IS NULL';
+        cursorClause += ' AND t.is_temporary = false AND t.friend_id IS NULL AND t.site_id IS NULL';
       }
       // Keyset on (updated_at at millisecond precision, id): the cursor travels
       // as an ISO string, which cannot carry Postgres' microseconds, so both the

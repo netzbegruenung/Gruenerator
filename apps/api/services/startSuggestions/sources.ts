@@ -65,7 +65,7 @@ export async function loadSuggestionSources(userId: string): Promise<SuggestionS
        ) first_msg ON true
        WHERE t.user_id = $1 AND t.deleted_at IS NULL
          AND COALESCE(t.status, 'regular') = 'regular'
-         AND COALESCE(t.thread_type, 'chat') = 'chat' AND t.doc_id IS NULL
+         AND COALESCE(t.thread_type, 'chat') = 'chat' AND t.doc_id IS NULL AND t.site_id IS NULL
          AND t.is_temporary = false
          AND t.title IS NOT NULL AND btrim(t.title) <> ''
          AND t.updated_at > now() - make_interval(days => $2)

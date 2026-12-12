@@ -52,6 +52,7 @@ import {
 } from '../../services/sites/customDomains.js';
 import { requireSiteRole } from '../../services/sites/siteAccess.js';
 import { ensureSiteDraft, siteRoom } from '../../services/sites/siteDraftDoc.js';
+import { undoSiteAiStep } from '../../services/sites/siteDraftOps.js';
 import { toSite } from '../../services/sites/siteMapper.js';
 import {
   listSiteMembers,
@@ -69,6 +70,7 @@ import { trashUserSite } from '../../services/sites/userSiteTrash.js';
 import { isRowId, isUniqueViolation } from '../../services/trash/ownedRowTrash.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
+import { ensureSiteChatThread } from '../chat/services/threadPersistenceService.js';
 
 import { generateSiteContentRoute } from './siteGenerationRoute.js';
 
@@ -406,6 +408,44 @@ export const sitesContractRouter = s.router(sitesContract, {
     } catch (error) {
       log.error('Error preparing site draft:', error);
       return { status: 500 as const, body: { error: 'Fehler beim Laden der Website' } };
+    }
+  },
+
+  undoAiEdit: async ({ req, params, body }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) {
+        return { status: 401 as const, body: { error: 'Nicht authentifiziert' } };
+      }
+      const result = await undoSiteAiStep(userId, params.id, body.undoKey);
+      if (result.ok) return { status: 200 as const, body: { ok: true as const } };
+      if (result.code === 'not_found' || result.code === 'forbidden') return denied(result.code);
+      if (result.code === 'gone') {
+        return {
+          status: 410 as const,
+          body: { error: 'Dieser Schritt lässt sich nicht mehr zurücknehmen' },
+        };
+      }
+      return { status: 503 as const, body: { error: 'Der Entwurf ist gerade nicht erreichbar' } };
+    } catch (error) {
+      log.error('Error undoing an AI step:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Zurücknehmen' } };
+    }
+  },
+
+  getSiteChatThread: async ({ req, params }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) {
+        return { status: 401 as const, body: { error: 'Nicht authentifiziert' } };
+      }
+      const access = await requireSiteRole(params.id, userId, 'editor');
+      if (typeof access === 'string') return denied(access);
+      const thread = await ensureSiteChatThread(params.id, userId);
+      return { status: 200 as const, body: { threadId: thread.id } };
+    } catch (error) {
+      log.error('Error opening the site chat thread:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Öffnen des Chats' } };
     }
   },
 
