@@ -267,3 +267,15 @@ export const SITE_DRAFT_CHANGED_CODE = 'SITE_DRAFT_CHANGED';
 export const SITE_NOT_SEEDED_CODE = 'SITE_NOT_SEEDED';
 /** `POST /internal/site/:id/undo`: nothing (more) to take back under this key. */
 export const SITE_UNDO_GONE_CODE = 'SITE_UNDO_GONE';
+
+/**
+ * Window event the chat card fires when an AI step on a Website arrives live
+ * (not when an old message is drawn again). The Sites editor scrolls to and
+ * highlights the changed blocks. `detail`: {@link SiteAiEditEventDetail}.
+ */
+export const SITE_AI_EDIT_EVENT = 'gruenerator:site-ai-edit';
+export interface SiteAiEditEventDetail {
+  siteId: string;
+  /** Block, item or page ids the step touched, in op order. */
+  changed: string[];
+}
