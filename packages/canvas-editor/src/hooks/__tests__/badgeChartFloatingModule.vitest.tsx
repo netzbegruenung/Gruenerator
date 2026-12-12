@@ -114,11 +114,12 @@ describe('veranstaltung date circle', () => {
           handleColorSelect: () => {},
           handleOpacityChange: () => {},
           handleFontSizeChange: () => {},
+          onOpenColor: () => {},
         }}
       />
     );
 
-    expect(screen.getByLabelText('Farbpalette öffnen')).toBeInTheDocument();
+    expect(screen.getByLabelText('Farbe ändern')).toBeInTheDocument();
     expect(screen.getByLabelText('Deckkraft')).toBeInTheDocument();
   });
 });
