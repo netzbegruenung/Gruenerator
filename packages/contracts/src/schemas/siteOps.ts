@@ -29,7 +29,9 @@ import {
   SITE_URL_MAX,
   siteBlockBackgroundSchema,
   siteHeaderStyleSchema,
+  siteCardColumnsSchema,
   siteHeroLayoutSchema,
+  siteImagePositionSchema,
   siteIdSchema,
   sitePageTemplateIdSchema,
   siteVariantSchema,
@@ -94,6 +96,10 @@ function siteOpUnion<I extends z.ZodType<string>>(image: I) {
     text: markdown.optional(),
     image: image.optional(),
     layout: siteHeroLayoutSchema.optional(),
+    /** Text block: the picture beside the text, on the left or the right. */
+    imagePosition: siteImagePositionSchema.optional(),
+    /** Themes, Kernpunkte, Aktionen: cards side by side on a wide screen. */
+    columns: siteCardColumnsSchema.optional(),
     /** null: the variant decides again. */
     background: siteBlockBackgroundSchema.nullable().optional(),
     instagramUsername: z.string().max(60).optional(),

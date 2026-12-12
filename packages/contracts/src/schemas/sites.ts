@@ -187,6 +187,18 @@ export function isPhotoHeroLayout(layout: SiteHeroLayout | undefined): boolean {
 export const siteBlockBackgroundSchema = z.enum(['weiss', 'hell', 'dunkel', 'leuchtend']);
 export type SiteBlockBackground = z.infer<typeof siteBlockBackgroundSchema>;
 
+/** Where a text block's picture sits beside the text from tablet width up. Absent means right. */
+export const siteImagePositionSchema = z.enum(['links', 'rechts']);
+export type SiteImagePosition = z.infer<typeof siteImagePositionSchema>;
+export const DEFAULT_SITE_IMAGE_POSITION: SiteImagePosition = 'rechts';
+
+/**
+ * How many cards a card grid puts side by side on a wide screen. Absent means the block's own
+ * layout; phones always stack.
+ */
+export const siteCardColumnsSchema = z.union([z.literal(2), z.literal(3)]);
+export type SiteCardColumns = z.infer<typeof siteCardColumnsSchema>;
+
 // ── Page blocks ─────────────────────────────────────────────────────────────
 
 /** A block or item id: stored with the page, so a copy or a concurrent move keeps its identity. */
@@ -288,6 +300,10 @@ export interface SiteBlockFields {
   headingBar: z.ZodOptional<z.ZodBoolean>;
   layout: z.ZodOptional<typeof siteHeroLayoutSchema>;
   claim: z.ZodOptional<typeof siteClaimSchema>;
+  /** A picture a block may go without (the text block's). */
+  optionalImage: z.ZodOptional<z.ZodType<string>>;
+  imagePosition: z.ZodOptional<typeof siteImagePositionSchema>;
+  columns: z.ZodOptional<typeof siteCardColumnsSchema>;
 }
 
 export function siteBlockObjects(f: SiteBlockFields) {
@@ -311,6 +327,9 @@ export function siteBlockObjects(f: SiteBlockFields) {
       title: f.sectionTitle,
       lead: f.plain(SITE_LEAD_MAX),
       content: f.richText(SITE_TEXT_MAX_LENGTH),
+      imageUrl: f.optionalImage,
+      imageFocus: f.focus,
+      imagePosition: f.imagePosition,
     }),
     quote: z.object({
       ...base,
@@ -331,6 +350,7 @@ export function siteBlockObjects(f: SiteBlockFields) {
       ...base,
       type: z.literal('highlights'),
       title: f.sectionTitle,
+      columns: f.columns,
       items: f.items(
         z.object({ id: siteIdSchema, title: f.sectionTitle, text: f.plain(SITE_CARD_TEXT_MAX) }),
         SITE_HIGHLIGHTS_MAX
@@ -369,6 +389,7 @@ export function siteBlockObjects(f: SiteBlockFields) {
     themes: z.object({
       ...base,
       type: z.literal('themes'),
+      columns: f.columns,
       items: f.items(
         z.object({
           id: siteIdSchema,
@@ -383,6 +404,7 @@ export function siteBlockObjects(f: SiteBlockFields) {
     actions: z.object({
       ...base,
       type: z.literal('actions'),
+      columns: f.columns,
       items: f.items(
         z.object({
           id: siteIdSchema,
@@ -427,6 +449,9 @@ const ROW_BLOCKS = siteBlockObjects({
   headingBar: z.boolean().optional(),
   layout: siteHeroLayoutSchema.optional(),
   claim: siteClaimSchema.optional(),
+  optionalImage: urlField.optional(),
+  imagePosition: siteImagePositionSchema.optional(),
+  columns: siteCardColumnsSchema.optional(),
 });
 
 export const siteBlockSchema = z.discriminatedUnion('type', [
@@ -916,6 +941,9 @@ function snapshotSchemaFor(mode: 'publish' | 'preview') {
     headingBar: lenient(z.boolean().optional(), undefined),
     layout: lenient(siteHeroLayoutSchema.optional(), undefined),
     claim: lenient(siteClaimSchema.optional(), undefined),
+    optionalImage: lenient(snapshotImage.optional(), undefined),
+    imagePosition: lenient(siteImagePositionSchema.optional(), undefined),
+    columns: lenient(siteCardColumnsSchema.optional(), undefined),
   });
   const block = z.discriminatedUnion('type', [
     blockObjects.hero,
@@ -1143,6 +1171,8 @@ function normaliseBlock(block: SiteBlock, locale: SupportedLocale): SiteBlock {
   switch (block.type) {
     case 'heroImage':
       return { ...block, imageUrl: toPreviewUrl(block.imageUrl) };
+    case 'text':
+      return block.imageUrl ? { ...block, imageUrl: toPreviewUrl(block.imageUrl) } : block;
     case 'themes':
       return {
         ...block,

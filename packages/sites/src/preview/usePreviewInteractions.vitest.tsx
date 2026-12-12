@@ -1,9 +1,16 @@
 import { act, render } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { useHoveredBlockId } from '../editor/canvas/InsertHandle';
 import { useEditorStore } from '../stores/editorStore';
 
-import { selectionAt, usePreviewHighlight, usePreviewSelection } from './usePreviewInteractions';
+import {
+  INSERT_TARGET_LABEL,
+  selectionAt,
+  usePreviewHighlight,
+  usePreviewInsertMark,
+  usePreviewSelection,
+} from './usePreviewInteractions';
 
 function buildDoc(): Document {
   const doc = document.implementation.createHTMLDocument('frame');
@@ -32,6 +39,8 @@ beforeEach(() => {
     sidebarTab: null,
     focusedField: null,
     highlightedElement: null,
+    insertPreview: null,
+    insertTarget: null,
   });
 });
 
@@ -137,5 +146,55 @@ describe('focusPath', () => {
     });
     act(() => focusPath('settings', 'subdomain'));
     expect(useEditorStore.getState().sidebarTab).toBe('einstellungen');
+  });
+});
+
+describe('usePreviewInsertMark', () => {
+  function MarkHarness({ doc }: { doc: Document }) {
+    usePreviewInsertMark(doc);
+    return null;
+  }
+  const markOf = (doc: Document, id: string) =>
+    doc.querySelector(`[data-block-id="${id}"]`)?.getAttribute('data-editor-insert-after') ?? null;
+
+  it('keeps the mark of a place picked with „+“ and lets a pointed-at card relabel it', () => {
+    const doc = buildDoc();
+    // jsdom does not scroll.
+    for (const element of doc.querySelectorAll('section')) element.scrollIntoView = () => {};
+    render(<MarkHarness doc={doc} />);
+    act(() => useEditorStore.getState().insertAfter('hero'));
+    expect(markOf(doc, 'hero')).toBe(INSERT_TARGET_LABEL);
+    act(() =>
+      useEditorStore
+        .getState()
+        .setInsertPreview({ afterBlockId: 'hero', label: 'Zitat kommt hier hin' })
+    );
+    expect(markOf(doc, 'hero')).toBe('Zitat kommt hier hin');
+    act(() => useEditorStore.getState().setInsertPreview(null));
+    expect(markOf(doc, 'hero')).toBe(INSERT_TARGET_LABEL);
+    act(() => useEditorStore.getState().openSidebarTab(null));
+    expect(markOf(doc, 'hero')).toBeNull();
+  });
+});
+
+describe('useHoveredBlockId', () => {
+  it('follows the section under the pointer and drops it outside the sections', () => {
+    const doc = buildDoc();
+    const seen: (string | null)[] = [];
+    function HoverHarness() {
+      seen.push(useHoveredBlockId(doc));
+      return null;
+    }
+    render(<HoverHarness />);
+    const over = (target: Element | null) =>
+      act(() => {
+        target?.dispatchEvent(new Event('pointerover', { bubbles: true }));
+      });
+    over(doc.getElementById('card-body'));
+    expect(seen.at(-1)).toBe('th');
+    over(doc.getElementById('name'));
+    expect(seen.at(-1)).toBe('hero');
+    over(doc.getElementById('logo'));
+    expect(seen.at(-1)).toBeNull();
   });
 });
