@@ -91,6 +91,17 @@ export interface DecidedApprovalPill {
 }
 
 /**
+ * Id der Ergebniskarte eines live freigegebenen Aufrufs. In der pausierten
+ * Nachricht trägt die Freigabekarte die toolCallId des Aufrufs, und assistant-ui
+ * hängt die Fortsetzung an diese Nachricht an — eine zweite Karte mit derselben
+ * Id risse sie mit „Duplicate key toolCallId-…" ab. Nach dem Reload ist es
+ * umgekehrt (Pille `__approval`, Karte mit der echten Id).
+ */
+export function approvedRunCardId(toolCallId: string): string {
+  return `${toolCallId}__run`;
+}
+
+/**
  * Entschiedene Freigaben → die eingeklappten Pillen („Tabelle auswerten ·
  * Erlaubt"), die live über der Karte des Aufrufs standen, je toolCallId des
  * Aufrufs. Eigene Id, weil der ausgeführte Aufruf dieselbe toolCallId als Karte

@@ -135,7 +135,14 @@ export function SiteTile({
     >
       <SiteThumbnail site={site} locale={locale} />
       {liveUrl && (
-        <CardActionsMenu className={cn('absolute right-4 top-4', interactiveCardControl)}>
+        // Position after `interactiveCardControl`: its `relative` would otherwise win the merge
+        // and drop the menu into the flow below the thumbnail.
+        <CardActionsMenu
+          className={cn(
+            interactiveCardControl,
+            'absolute right-4 top-4 rounded-full bg-white/90 shadow-sm [&_button]:text-grey-700'
+          )}
+        >
           <DropdownMenuItem onSelect={() => window.open(liveUrl, '_blank', 'noopener')}>
             <FiExternalLink aria-hidden />
             Live ansehen
