@@ -775,6 +775,8 @@ export interface SiteScope {
   role: 'admin' | 'editor';
   /** What the person had selected in the editor, by id. */
   selection: { pageId?: string; blockId?: string; itemId?: string } | null;
+  /** The draft outline at the start of the turn (JSON), or null when too large or unreadable. */
+  outline: string | null;
 }
 
 export interface ChatGraphState {

@@ -64,6 +64,7 @@ import {
 } from '../../../services/memory/index.js';
 import { findRole, resolveCustomSystemPrompt } from '../../../services/roles/roleSystemPrompt.js';
 import { loadUserRoles } from '../../../services/roles/userRoles.js';
+import { resolveSiteScope } from '../../../services/sites/siteChatScope.js';
 import { recordItemUsageSafe } from '../../../services/usage/ItemUsageService.js';
 import { gatePandaModelId } from '../../../services/user/pandaEntitlement.js';
 import { isUserSitesEntitled } from '../../../services/user/sitesEntitlement.js';
@@ -370,6 +371,7 @@ async function buildStreamContextInner({
     confirmActionList: rawConfirmActionList,
     sharepicSizes: rawSharepicSizes,
     temporary: rawTemporary,
+    currentSite: rawCurrentSite,
   } = body;
   // Voice surfaces send `{ role, content }`; every reader below expects `parts` (#6487).
   const clientMessages = contentToUIParts(rawClientMessages);
@@ -1607,6 +1609,10 @@ async function buildStreamContextInner({
   // app has no site editor to open a draft in.
   if (initialState.clientPlatform === 'web') {
     initialState.sitesEntitled = await isUserSitesEntitled(user.id).catch(() => false);
+    // KI-Seitenleiste: the Website open in the editor, after the editor-role check.
+    if (initialState.sitesEntitled && rawCurrentSite) {
+      initialState.siteScope = await resolveSiteScope(user.id, rawCurrentSite).catch(() => null);
+    }
   }
   if (memoryContext) {
     initialState.memoryContext = memoryContext;
