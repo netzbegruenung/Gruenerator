@@ -30,6 +30,7 @@ import {
   generateAiImage,
 } from './services/imageSourceService';
 import { uploadBlobToMediaLibrary } from './services/mediaUploadService';
+import { canvasRecentColors } from './useCanvasRecentColors';
 import { webCanvasImageUrls } from './webCanvasImageUrls';
 
 import type { CanvasEditorServices } from '@gruenerator/canvas-editor';
@@ -73,6 +74,8 @@ export const webCanvasEditorServices: CanvasEditorServices = {
     publishShare: shareApi.publishShare,
   },
   imageUrls: webCanvasImageUrls,
+  // „Zuletzt verwendet“ im Farbpanel: am Konto, damit es auf jedem Gerät gilt.
+  recentColors: canvasRecentColors,
   fileDelivery: {
     downloadBlob,
     downloadDataUrl,
