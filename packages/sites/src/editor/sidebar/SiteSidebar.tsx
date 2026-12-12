@@ -8,7 +8,9 @@ import { LegalPanel } from '../../components/editor/legal/LegalPanel';
 import { DesignPanel } from '../../components/editor/settings/DesignPanel';
 import { SettingsPanel } from '../../components/editor/settings/SettingsPanel';
 import { useDraft } from '../../draft/SiteDraftContext';
+import { useSitesAssistant } from '../../SitesContext';
 import { useEditorStore } from '../../stores/editorStore';
+import { SiteAssistantTab } from '../assistant/SiteAssistant';
 import { SITE_BLOCK_UI } from '../blockUi';
 import { SelectionForm } from '../canvas/SelectionForm';
 
@@ -19,16 +21,18 @@ import { SIDEBAR_TABS, type SidebarTabId } from './tabs';
 
 /** Address and Impressum are admin-only (the server refuses them otherwise). */
 const ADMIN_ONLY_TABS: readonly SidebarTabId[] = ['einstellungen', 'impressum'];
-const TABS = [...SIDEBAR_TABS];
-const EDITOR_TABS = TABS.filter((t) => !ADMIN_ONLY_TABS.includes(t.id));
 
 /** The rail's tab bar: a vertical rail on desktop, the bottom bar on a phone. */
 export function SiteSidebarTabs({ role = 'admin' }: { role?: SiteRole }) {
   const tab = useEditorStore((s) => s.sidebarTab);
   const openTab = useEditorStore((s) => s.openSidebarTab);
+  const hasChat = useSitesAssistant() !== null;
+  const tabs = SIDEBAR_TABS.filter(
+    (t) => (hasChat || t.id !== 'chat') && (role === 'admin' || !ADMIN_ONLY_TABS.includes(t.id))
+  );
   return (
     <SidebarTabBar<SidebarTabId>
-      tabs={role === 'admin' ? TABS : EDITOR_TABS}
+      tabs={tabs}
       activeTab={tab}
       onTabClick={(id) => openTab(tab === id ? null : id)}
       ariaLabel="Bereiche der Website"
@@ -69,6 +73,7 @@ export function SiteSidebarPanel({ handle }: { handle?: string }) {
   if (tab !== null) {
     title = SIDEBAR_TABS.find((t) => t.id === tab)?.label;
     content = {
+      chat: <SiteAssistantTab />,
       bausteine: (
         <BlocksPanel
           selectedBlockId={selectedBlockId}
@@ -101,7 +106,14 @@ export function SiteSidebarPanel({ handle }: { handle?: string }) {
     >
       {/* `.section-editor-panel`: focus inside keeps the field highlight (useFieldRegistry). */}
       {/* On a phone the sheet titles itself; the panel's own first heading would repeat it. */}
-      <div className="section-editor-panel max-canvas-mobile:[&_.section-heading]:hidden">
+      <div
+        className={
+          tab === 'chat'
+            ? // The chat fills the panel, so its composer sits at the bottom like in Docs.
+              'section-editor-panel flex min-h-0 flex-1 flex-col'
+            : 'section-editor-panel max-canvas-mobile:[&_.section-heading]:hidden'
+        }
+      >
         {content}
       </div>
     </SidebarPanel>

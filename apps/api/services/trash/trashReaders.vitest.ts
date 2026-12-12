@@ -114,6 +114,12 @@ const ALLOWLIST: readonly AllowEntry[] = [
     'purge: a purged document takes its chat thread along, trashed or not',
   ],
   [
+    'apps/api/services/sites/userSiteTrash.ts',
+    'chat_threads',
+    'purge: a purged Website takes the sidebar chats of every person along, trashed or not',
+    'WHERE site_id = ANY',
+  ],
+  [
     'apps/api/services/docs/CollaborativeDocumentService.ts',
     'collaborative_documents',
     'account deletion: the sole-owned documents go, already trashed ones included',

@@ -16,6 +16,7 @@ import type { GrueneratorAdapterConfig } from './types';
 import type {
   CurrentBoard,
   CurrentCanvas,
+  CurrentSite,
   NotebookSourceRef,
   SharepicRegion,
 } from '@gruenerator/contracts';
@@ -80,6 +81,8 @@ export interface BuildRequestBodyParams {
   injectedCurrentBoard: CurrentBoard | undefined;
   /** Live sharepic state (studio sidebar), read from the canvas bridge each request. */
   injectedCurrentCanvas: CurrentCanvas | undefined;
+  /** The Website open in the Sites editor (KI-Seitenleiste), by id. */
+  injectedCurrentSite?: CurrentSite;
   injectedAttachmentContext: string | undefined;
   seededInitialAssistantMessage: string | undefined;
   /** A „Temporärer Chat": set on the first send of a temporary draft and on
@@ -212,6 +215,7 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
     injectedCurrentDocument,
     injectedCurrentBoard,
     injectedCurrentCanvas,
+    injectedCurrentSite,
     injectedAttachmentContext,
     seededInitialAssistantMessage,
     temporary,
@@ -285,6 +289,7 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
     currentDocument: injectedCurrentDocument,
     currentBoard: injectedCurrentBoard,
     currentCanvas: injectedCurrentCanvas,
+    currentSite: injectedCurrentSite,
     currentSharepic: currentSharepic ?? undefined,
     currentSocialPost: currentSocialPost ?? undefined,
     attachmentContext: injectedAttachmentContext,

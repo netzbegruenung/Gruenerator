@@ -8,6 +8,7 @@ import type {
   ClientPlatform,
   CurrentBoard,
   CurrentCanvas,
+  CurrentSite,
   EditorOperationsEvent,
   RoleRef,
   SharepicChatReview,
@@ -394,6 +395,8 @@ export interface ChatRequestContext {
    * read fresh from the canvas bridge each request.
    */
   currentCanvas?: CurrentCanvas;
+  /** The Website open in the Sites editor and its selection (KI-Seitenleiste). */
+  currentSite?: CurrentSite;
 }
 
 export type ChatRequestContextProvider = () => Promise<ChatRequestContext> | ChatRequestContext;

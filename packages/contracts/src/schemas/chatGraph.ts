@@ -180,6 +180,15 @@ export const currentCanvasSchema = z.object({
 });
 export type CurrentCanvas = z.infer<typeof currentCanvasSchema>;
 
+/** KI-Seitenleiste im Sites-Editor: the open Website and what is selected in it, by id. */
+export const currentSiteSchema = z.object({
+  id: z.string().guid(),
+  pageId: z.string().max(80).nullish(),
+  blockId: z.string().max(80).nullish(),
+  itemId: z.string().max(80).nullish(),
+});
+export type CurrentSite = z.infer<typeof currentSiteSchema>;
+
 /**
  * The per-surface "AI may edit the OPEN artefact" keys the editor sidebars put
  * into `customEnabledTools`. One key per surface, so a custom agent inside a
@@ -274,6 +283,10 @@ export const chatStreamBodySchema = z.object({
   // page). Primary context for board Q&A and the edit_current_board intent.
   currentBoard: currentBoardSchema.nullish(),
   currentCanvas: currentCanvasSchema.nullish(),
+  // KI-Seitenleiste im Sites-Editor: the open Website and what is selected in
+  // it, by id. The server binds the site tools to it after an editor-role
+  // check; without the role the field is ignored. Additive (12/2026).
+  currentSite: currentSiteSchema.nullish(),
   // The sharepic variant the user marked as "active for chat editing" (card
   // toggle). Targets the sharepic_edit branch; canvasId is set once the
   // variant has been minted into a canvas document.

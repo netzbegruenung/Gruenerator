@@ -6,6 +6,8 @@ import type { McpServer } from '@modelcontextprotocol/server';
 const mocks = vi.hoisted(() => ({
   read: vi.fn(),
   publish: vi.fn(),
+  edit: vi.fn(),
+  rebuild: vi.fn(),
 }));
 
 const loose = () => z.object({}).passthrough();
@@ -13,7 +15,8 @@ const loose = () => z.object({}).passthrough();
 vi.mock('../chat/agents/siteTools.js', () => ({
   makeSitesReadTool: () => ({ inputSchema: loose(), execute: mocks.read }),
   makeSiteCreateTool: () => ({ inputSchema: loose(), execute: vi.fn() }),
-  makeSiteEditTool: () => ({ inputSchema: loose(), execute: vi.fn() }),
+  makeSiteEditTool: () => ({ inputSchema: loose(), execute: mocks.edit }),
+  makeSiteRebuildTool: () => ({ inputSchema: loose(), execute: mocks.rebuild }),
   makeSitePublishTool: () => ({ inputSchema: loose(), execute: mocks.publish }),
 }));
 vi.mock('../../services/canvas/canvasRepository.js', () => ({}));
@@ -48,7 +51,26 @@ describe('sites MCP tools', () => {
       'site_anlegen',
       'site_bearbeiten',
       'site_veroeffentlichen',
+      'site_neu_aufbauen',
     ]);
+  });
+
+  it('rebuilds only with confirm=true', async () => {
+    const tool = setup(true).get('site_neu_aufbauen')!;
+    const asked = await tool.h({ site: 'anna', beschreibung: 'Anna, Musterstadt, Klima' });
+    expect(asked.content[0]!.text).toContain('confirm=true');
+    expect(mocks.rebuild).not.toHaveBeenCalled();
+    mocks.rebuild.mockResolvedValue({ ok: true });
+    await tool.h({ site: 'anna', beschreibung: 'Anna, Musterstadt, Klima', confirm: true });
+    expect(mocks.rebuild).toHaveBeenCalledOnce();
+  });
+
+  it('drops the undo handle, which only the chat UI can press', async () => {
+    mocks.edit.mockResolvedValue({ ok: true, undo: { siteId: 's', key: 'k' }, note: 'ok' });
+    const out = await setup(true).get('site_bearbeiten')!.h({ site: 'anna', ops: [] });
+    const text = out.content.map((c) => c.text).join('\n');
+    expect(text).not.toContain('undo');
+    expect(text).toContain('ok');
   });
 
   it('returns the editor link absolute', async () => {

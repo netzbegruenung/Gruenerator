@@ -153,6 +153,9 @@ function EditorAssistantReadyHost({
 }: ReadyHostProps) {
   const fetchFn = useChatConfigStore((s) => s.fetch);
   const endpoints = useChatConfigStore((s) => s.endpoints);
+  // The toolkit scope from EditorToolScope. AssistantRuntimeProvider without `aui` starts a new
+  // root and drops it: every card then fell back to the generic render (no undo, no sharepic).
+  const toolScope = useAui();
   const registerContextProvider = useChatConfigStore((s) => s.registerContextProvider);
 
   const aiEditEnabledRef = useRef(aiEditEnabled);
@@ -290,7 +293,7 @@ function EditorAssistantReadyHost({
   return (
     <EditorAssistantContext.Provider value={value}>
       <ChatSurfaceProvider store={surfaceStore}>
-        <AssistantRuntimeProvider runtime={runtime}>
+        <AssistantRuntimeProvider aui={toolScope} runtime={runtime}>
           <EditorCollabWrap
             enabled={adapter.collaboration !== false}
             threadId={threadId}
