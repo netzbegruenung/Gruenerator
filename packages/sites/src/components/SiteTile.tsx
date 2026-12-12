@@ -57,29 +57,117 @@ function editedLabel(updatedAt: string | null): string | null {
 let previewIds = 0;
 const PREVIEW_BLOCKS = defaultSiteBlocks(() => `preview-${previewIds++}`);
 
-/** The page in miniature, header to footer, in the colours of its variant; the portrait on top. */
-function SiteThumbnail({ site, locale }: { site: SiteSummary; locale: SupportedLocale }) {
-  const hasPortrait = !!site.profile_image;
-  const bands = variantPreview(PREVIEW_BLOCKS, hasPortrait, readSiteVariant(site.theme), locale);
+/** Up to two initials for the portrait circle of a site without a photo. */
+function initialsOf(title: string): string {
+  const words = title.trim().split(/\s+/).filter(Boolean);
+  const letters = words.length > 1 ? [words[0], words[words.length - 1]] : words;
+  return letters
+    .map((word) => Array.from(word ?? '')[0] ?? '')
+    .join('')
+    .toUpperCase();
+}
+
+/**
+ * The page in miniature, header to footer, in the colours of its variant: the name in the header,
+ * the hero with name, text lines, button and portrait (initials without one), the other blocks as
+ * bands. Drafts and hidden sites are desaturated.
+ */
+function SiteThumbnail({
+  site,
+  locale,
+  muted,
+}: {
+  site: SiteSummary;
+  locale: SupportedLocale;
+  muted: boolean;
+}) {
+  const portrait = site.profile_image;
+  const [header, hero, ...rest] = variantPreview(
+    PREVIEW_BLOCKS,
+    !!portrait,
+    readSiteVariant(site.theme),
+    locale
+  );
   return (
     <span
       aria-hidden="true"
-      className="relative flex aspect-[16/9] flex-col overflow-hidden rounded-xl border border-black/5 shadow-[0_1px_2px_rgba(0,0,0,.06)]"
-    >
-      {bands.map((band, i) => (
-        <span
-          key={band.key}
-          className={cn(i === 1 ? 'flex-[3]' : 'flex-1')}
-          style={{ backgroundColor: band.colour }}
-        />
-      ))}
-      {hasPortrait && (
-        <img
-          src={site.profile_image ?? ''}
-          alt=""
-          className="absolute right-[10%] top-[16%] size-[34%] rounded-full border-2 border-white object-cover"
-        />
+      className={cn(
+        'relative flex aspect-[16/9] flex-col overflow-hidden rounded-xl border border-black/5 shadow-[0_1px_2px_rgba(0,0,0,.06)]',
+        muted && 'saturate-[.35]'
       )}
+    >
+      {header && (
+        <span
+          className="flex flex-[1.2] items-center justify-between gap-2 px-[8%]"
+          style={{ backgroundColor: header.colour }}
+        >
+          <span
+            className="truncate text-[7px] font-extrabold leading-none"
+            style={{ color: header.heading }}
+          >
+            {site.site_title}
+          </span>
+          <span className="flex shrink-0 gap-1">
+            <span className="h-[3px] w-3 rounded-full bg-black/15" />
+            <span className="h-[3px] w-3 rounded-full bg-black/15" />
+            <span className="h-[3px] w-3 rounded-full" style={{ backgroundColor: header.action }} />
+          </span>
+        </span>
+      )}
+      {hero && (
+        <span
+          className="relative flex flex-[5] items-center justify-between gap-2 px-[8%]"
+          style={{ backgroundColor: hero.colour }}
+        >
+          {hero.ground === 'photo' && portrait && (
+            <>
+              <img src={portrait} alt="" className="absolute inset-0 size-full object-cover" />
+              <span
+                className="absolute inset-0 opacity-70"
+                style={{ backgroundColor: hero.colour }}
+              />
+            </>
+          )}
+          <span className="relative flex min-w-0 flex-col gap-1">
+            <span
+              className="line-clamp-2 text-[15px] font-extrabold leading-[1.05]"
+              style={{ color: hero.heading }}
+            >
+              {site.site_title}
+            </span>
+            <span
+              className="h-[3px] w-16 rounded-full opacity-50"
+              style={{ backgroundColor: hero.heading }}
+            />
+            <span
+              className="h-[3px] w-11 rounded-full opacity-50"
+              style={{ backgroundColor: hero.heading }}
+            />
+            <span
+              className="mt-1 h-2.5 w-11 rounded-full"
+              style={{ backgroundColor: hero.action }}
+            />
+          </span>
+          {hero.ground !== 'photo' &&
+            (portrait ? (
+              <img
+                src={portrait}
+                alt=""
+                className="relative size-[54px] shrink-0 rounded-full border-2 border-white object-cover"
+              />
+            ) : (
+              <span
+                className="relative flex size-[54px] shrink-0 items-center justify-center rounded-full text-[16px] font-bold"
+                style={{ backgroundColor: hero.action, color: hero.actionInk }}
+              >
+                {initialsOf(site.site_title)}
+              </span>
+            ))}
+        </span>
+      )}
+      {rest.map((band) => (
+        <span key={band.key} className="flex-1" style={{ backgroundColor: band.colour }} />
+      ))}
     </span>
   );
 }
@@ -133,7 +221,15 @@ export function SiteTile({
         'dark:hover:shadow-[0_4px_12px_rgba(0,0,0,0.30)]'
       )}
     >
-      <SiteThumbnail site={site} locale={locale} />
+      <SiteThumbnail site={site} locale={locale} muted={status !== 'published'} />
+      <span
+        className={cn(
+          'absolute left-4 top-4 rounded-full px-2 py-0.5 text-[12px] font-semibold shadow-sm',
+          STATUS[status].className
+        )}
+      >
+        {STATUS[status].label}
+      </span>
       {liveUrl && (
         // Position after `interactiveCardControl`: its `relative` would otherwise win the merge
         // and drop the menu into the flow below the thumbnail.
@@ -160,12 +256,11 @@ export function SiteTile({
         <span className="block truncate text-[13px] text-[#3C6479] dark:text-[#8FB6CB]">
           {formatAddress(publicOrigin, site.subdomain)}
         </span>
-        <span className="mt-1.5 flex flex-wrap items-center gap-2 text-[12px] text-[#3C6479] dark:text-[#8FB6CB]">
-          <span className={cn('rounded-full px-2 py-0.5 font-semibold', STATUS[status].className)}>
-            {STATUS[status].label}
+        {edited && (
+          <span className="mt-1 block text-[12px] text-[#3C6479] dark:text-[#8FB6CB]">
+            {edited}
           </span>
-          {edited}
-        </span>
+        )}
         {projectName && (
           <span className="mt-1 block truncate text-[12px] text-[#3C6479] dark:text-[#8FB6CB]">
             Projekt: {projectName}

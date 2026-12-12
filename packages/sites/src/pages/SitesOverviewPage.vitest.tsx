@@ -107,6 +107,17 @@ describe('SitesOverviewPage', () => {
     expect(wrapper).not.toHaveClass('relative');
   });
 
+  it('draws the site in miniature: initials without a portrait, drafts desaturated', () => {
+    setList([summary('anna'), summary('anna-wien', { is_published: true })]);
+    const { container } = renderOverview();
+    const thumbs = container.querySelectorAll('[aria-hidden="true"].aspect-\\[16\\/9\\]');
+    expect(thumbs).toHaveLength(2);
+    const [draft, live] = Array.from(thumbs);
+    expect(draft).toHaveTextContent('SA');
+    expect(draft).toHaveClass('saturate-[.35]');
+    expect(live).not.toHaveClass('saturate-[.35]');
+  });
+
   it('opens the create flow from the button', async () => {
     setList([summary('anna')]);
     renderOverview();
@@ -174,13 +185,19 @@ describe('SitesOverviewPage', () => {
     const own = screen.getByRole('region', { name: 'Meine Websites' });
     const projects = screen.getByRole('region', { name: 'Projekte' });
     const shared = screen.getByRole('region', { name: 'Mit mir geteilt' });
-    expect(within(own).getByText('Seite eigene')).toBeInTheDocument();
-    expect(within(projects).getByText('Seite kv')).toBeInTheDocument();
+    expect(within(own).getByRole('link', { name: 'Seite eigene bearbeiten' })).toBeInTheDocument();
+    expect(within(projects).getByRole('link', { name: 'Seite kv bearbeiten' })).toBeInTheDocument();
     expect(within(projects).getByText('Projekt: Kreisverband')).toBeInTheDocument();
-    expect(within(shared).getByText('Seite fremde')).toBeInTheDocument();
+    expect(
+      within(shared).getByRole('link', { name: 'Seite fremde bearbeiten' })
+    ).toBeInTheDocument();
     // A co-admin did not create the site; a demoted creator still did.
-    expect(within(shared).getByText('Seite coadmin')).toBeInTheDocument();
-    expect(within(own).getByText('Seite degradiert')).toBeInTheDocument();
+    expect(
+      within(shared).getByRole('link', { name: 'Seite coadmin bearbeiten' })
+    ).toBeInTheDocument();
+    expect(
+      within(own).getByRole('link', { name: 'Seite degradiert bearbeiten' })
+    ).toBeInTheDocument();
   });
 
   it('keeps a new site open at the limit for a project admin', () => {
