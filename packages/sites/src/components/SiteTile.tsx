@@ -1,6 +1,8 @@
 import {
   defaultSiteBlocks,
+  isPhotoHeroLayout,
   readSiteVariant,
+  type SiteGroundBlock,
   type SiteSummary,
   type SupportedLocale,
 } from '@gruenerator/contracts';
@@ -53,7 +55,7 @@ function editedLabel(updatedAt: string | null): string | null {
   })}`;
 }
 
-// The list carries no block list, so the miniature shows the standard layout in the site's colours.
+// Sites without stored sections (none from the editor) draw the standard layout.
 let previewIds = 0;
 const PREVIEW_BLOCKS = defaultSiteBlocks(() => `preview-${previewIds++}`);
 
@@ -67,10 +69,19 @@ function initialsOf(title: string): string {
     .toUpperCase();
 }
 
+/** The photo a band stands on, as the page draws it; null for every other band. */
+function bandPhoto(block: SiteGroundBlock | undefined, portrait: string): string | null {
+  if (block?.type === 'hero') return portrait || null;
+  if (block?.type === 'contact') return block.backgroundImageUrl || null;
+  if (block?.type === 'heroImage') return block.imageUrl || null;
+  return null;
+}
+
 /**
- * The page in miniature, header to footer, in the colours of its variant: the name in the header,
- * the hero with name, text lines, button and portrait (initials without one), the other blocks as
- * bands. Drafts and hidden sites are desaturated.
+ * The home page in miniature, header to footer: its shown blocks in their real order and
+ * colours, as last published. The hero carries what the page shows there: the claim on the
+ * photo, otherwise name and tagline beside the portrait (initials without one). Drafts and
+ * hidden sites are desaturated.
  */
 function SiteThumbnail({
   site,
@@ -81,13 +92,18 @@ function SiteThumbnail({
   locale: SupportedLocale;
   muted: boolean;
 }) {
-  const portrait = site.profile_image;
-  const [header, hero, ...rest] = variantPreview(
-    PREVIEW_BLOCKS,
-    !!portrait,
+  const portrait = site.profile_image ?? '';
+  const blocks: readonly SiteGroundBlock[] = site.preview?.blocks ?? PREVIEW_BLOCKS;
+  const byId = new Map(blocks.map((block) => [block.id, block]));
+  const [header, ...bands] = variantPreview(
+    blocks,
+    portrait !== '',
     readSiteVariant(site.theme),
     locale
   );
+  const heroBlock = blocks.find((block) => block.type === 'hero' && !block.hidden);
+  const claim = site.preview?.claim ?? '';
+  const tagline = site.preview?.tagline ?? '';
   return (
     <span
       aria-hidden="true"
@@ -114,60 +130,87 @@ function SiteThumbnail({
           </span>
         </span>
       )}
-      {hero && (
-        <span
-          className="relative flex flex-[5] items-center justify-between gap-2 px-[8%]"
-          style={{ backgroundColor: hero.colour }}
-        >
-          {hero.ground === 'photo' && portrait && (
-            <>
-              <img src={portrait} alt="" className="absolute inset-0 size-full object-cover" />
-              <span
-                className="absolute inset-0 opacity-70"
-                style={{ backgroundColor: hero.colour }}
-              />
-            </>
-          )}
-          <span className="relative flex min-w-0 flex-col gap-1">
+      {bands.map((band) => {
+        const photo = band.ground === 'photo' ? bandPhoto(byId.get(band.key), portrait) : null;
+        const backdrop = photo && (
+          <>
+            <img src={photo} alt="" className="absolute inset-0 size-full object-cover" />
             <span
-              className="line-clamp-2 text-[15px] font-extrabold leading-[1.05]"
-              style={{ color: hero.heading }}
+              className="absolute inset-0 opacity-70"
+              style={{ backgroundColor: band.colour }}
+            />
+          </>
+        );
+        if (band.key !== heroBlock?.id) {
+          return (
+            <span
+              key={band.key}
+              className="relative flex-1"
+              style={{ backgroundColor: band.colour }}
             >
-              {site.site_title}
+              {backdrop}
             </span>
-            <span
-              className="h-[3px] w-16 rounded-full opacity-50"
-              style={{ backgroundColor: hero.heading }}
-            />
-            <span
-              className="h-[3px] w-11 rounded-full opacity-50"
-              style={{ backgroundColor: hero.heading }}
-            />
-            <span
-              className="mt-1 h-2.5 w-11 rounded-full"
-              style={{ backgroundColor: hero.action }}
-            />
-          </span>
-          {hero.ground !== 'photo' &&
-            (portrait ? (
-              <img
-                src={portrait}
-                alt=""
-                className="relative size-[54px] shrink-0 rounded-full border-2 border-white object-cover"
-              />
-            ) : (
+          );
+        }
+        const onPhoto = band.ground === 'photo';
+        const showsClaim = onPhoto && claim !== '';
+        return (
+          <span
+            key={band.key}
+            className="relative flex flex-[5] items-center justify-between gap-2 px-[8%]"
+            style={{ backgroundColor: band.colour }}
+          >
+            {backdrop}
+            <span className="relative flex min-w-0 flex-col gap-1">
               <span
-                className="relative flex size-[54px] shrink-0 items-center justify-center rounded-full text-[16px] font-bold"
-                style={{ backgroundColor: hero.action, color: hero.actionInk }}
+                className="line-clamp-2 text-[15px] font-extrabold leading-[1.05]"
+                style={{ color: band.heading }}
               >
-                {initialsOf(site.site_title)}
+                {showsClaim ? claim : site.site_title}
               </span>
-            ))}
-        </span>
-      )}
-      {rest.map((band) => (
-        <span key={band.key} className="flex-1" style={{ backgroundColor: band.colour }} />
-      ))}
+              {!showsClaim && tagline !== '' ? (
+                <span
+                  className="line-clamp-1 text-[8px] font-semibold leading-tight"
+                  style={{ color: band.heading }}
+                >
+                  {tagline}
+                </span>
+              ) : (
+                <>
+                  <span
+                    className="h-[3px] w-16 rounded-full opacity-50"
+                    style={{ backgroundColor: band.heading }}
+                  />
+                  <span
+                    className="h-[3px] w-11 rounded-full opacity-50"
+                    style={{ backgroundColor: band.heading }}
+                  />
+                </>
+              )}
+              <span
+                className="mt-1 h-2.5 w-11 rounded-full"
+                style={{ backgroundColor: band.action }}
+              />
+            </span>
+            {!onPhoto &&
+              !isPhotoHeroLayout(heroBlock.layout) &&
+              (portrait ? (
+                <img
+                  src={portrait}
+                  alt=""
+                  className="relative size-[54px] shrink-0 rounded-full border-2 border-white object-cover"
+                />
+              ) : (
+                <span
+                  className="relative flex size-[54px] shrink-0 items-center justify-center rounded-full text-[16px] font-bold"
+                  style={{ backgroundColor: band.action, color: band.actionInk }}
+                >
+                  {initialsOf(site.site_title)}
+                </span>
+              ))}
+          </span>
+        );
+      })}
     </span>
   );
 }
