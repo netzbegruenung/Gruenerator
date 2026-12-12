@@ -27,6 +27,7 @@ import { useAuth } from '../SitesContext';
 import { useEditorStore } from '../stores/editorStore';
 
 import { CanvasToolbar } from './canvas/CanvasToolbar';
+import { InsertHandle } from './canvas/InsertHandle';
 import { useAnchorRect } from './canvas/useAnchorRect';
 import { CANVAS_DEVICE_WIDTH, EditorHeader, type CanvasDevice } from './EditorHeader';
 import { EditorSkeleton } from './EditorSkeleton';
@@ -73,14 +74,14 @@ function DraftPreview({ site, editable }: { site: SiteData; editable: boolean })
   );
 }
 
-/** Toolbar and panel over the page, for whatever is selected in it. */
+/** Toolbar and „+“ over the page, for whatever is selected or pointed at in it. */
 function CanvasOverlay({ doc }: { doc: Document | null }) {
   const selection = useEditorStore((s) => s.selection);
   const anchor = useAnchorRect(doc, selection);
-  if (!selection) return null;
   return (
     <>
-      {anchor && (
+      <InsertHandle doc={doc} canvasHeight={doc?.defaultView?.innerHeight ?? 0} />
+      {selection && anchor && (
         <CanvasToolbar
           selection={selection}
           anchor={anchor}

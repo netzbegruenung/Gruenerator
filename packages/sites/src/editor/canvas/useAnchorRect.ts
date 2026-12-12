@@ -26,7 +26,8 @@ export function anchorElement(doc: Document, selection: EditorSelection): Elemen
 
 /**
  * Where the anchor sits, in the coordinates of the frame's own box (the canvas the toolbar is
- * positioned in). Follows scrolling inside the frame, resizes and re-renders of the page.
+ * positioned in). Follows scrolling inside the frame, resizes and re-renders of the page, and
+ * images that load late and make a block taller (no other event tells of those).
  */
 export function useAnchorRect(
   doc: Document | null,
@@ -64,7 +65,14 @@ export function useAnchorRect(
     win.addEventListener('resize', schedule);
     const observer = new MutationObserver(schedule);
     observer.observe(doc.body, { childList: true, subtree: true, characterData: true });
+    // The frame's own constructor: the observer has to live in the realm of what it watches.
+    const Sizes = (win as Window & typeof globalThis).ResizeObserver;
+    const sizes = Sizes ? new Sizes(schedule) : null;
+    sizes?.observe(doc.documentElement);
+    const element = anchorElement(doc, selection);
+    if (element) sizes?.observe(element);
     return () => {
+      sizes?.disconnect();
       if (raf) win.cancelAnimationFrame(raf);
       win.removeEventListener('scroll', schedule);
       win.removeEventListener('resize', schedule);

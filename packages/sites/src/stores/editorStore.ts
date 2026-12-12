@@ -28,6 +28,11 @@ export interface InsertPreview {
   label: string;
 }
 
+/** Where the next block from the picker goes: right after `afterBlockId`, chosen on the canvas. */
+export interface InsertTarget {
+  afterBlockId: string;
+}
+
 interface EditorState {
   /** The page shown on the canvas and listed in the outline; null is the home page. */
   pageId: string | null;
@@ -41,6 +46,8 @@ interface EditorState {
   highlightedElement: FocusedField | null;
   /** The picker card under the pointer or focus; null when none is. */
   insertPreview: InsertPreview | null;
+  /** The place picked with „+“ on the canvas; null adds after the selection (else at the end). */
+  insertTarget: InsertTarget | null;
 
   /** Shows another page: the selection and its panel belong to the old one and are dropped. */
   setPage: (pageId: string | null) => void;
@@ -54,6 +61,8 @@ interface EditorState {
   setHighlightedElement: (element: FocusedField | null) => void;
   clearFocus: () => void;
   setInsertPreview: (preview: InsertPreview | null) => void;
+  /** Picks the place after `afterBlockId` and opens the block picker for it. */
+  insertAfter: (afterBlockId: string) => void;
 }
 
 const ITEM_ID = /^blocks\.[^.]+\.items\.([^.]+)\./;
@@ -77,12 +86,13 @@ export const useEditorStore = create<EditorState>((set) => ({
   focusedField: null,
   highlightedElement: null,
   insertPreview: null,
+  insertTarget: null,
 
   setPage: (pageId) =>
     set((state) =>
       state.pageId === pageId
         ? state
-        : { pageId, selection: null, elementPanel: null, insertPreview: null }
+        : { pageId, selection: null, elementPanel: null, insertPreview: null, insertTarget: null }
     ),
 
   followPage: (pageId) => set((state) => (state.pageId === pageId ? state : { pageId })),
@@ -99,12 +109,15 @@ export const useEditorStore = create<EditorState>((set) => ({
     set((state) => ({
       elementPanel,
       sidebarTab: elementPanel === null ? state.sidebarTab : null,
+      insertTarget: elementPanel === null ? state.insertTarget : null,
     })),
 
   openSidebarTab: (sidebarTab) =>
     set((state) => ({
       sidebarTab,
       elementPanel: sidebarTab === null ? state.elementPanel : null,
+      // The picked place belongs to the picker; closing it or switching tabs lets it go.
+      insertTarget: sidebarTab === 'bausteine' ? state.insertTarget : null,
     })),
 
   focusPath: (panel, path) =>
@@ -116,6 +129,7 @@ export const useEditorStore = create<EditorState>((set) => ({
             elementPanel: null,
             sidebarTab: 'seite',
             focusedField: { panel, path },
+            insertTarget: null,
             highlightedElement: { panel, path },
           }
         : panel === 'settings' || panel === 'legal'
@@ -123,6 +137,7 @@ export const useEditorStore = create<EditorState>((set) => ({
               sidebarTab: panel === 'settings' ? 'einstellungen' : 'impressum',
               elementPanel: null,
               focusedField: { panel, path },
+              insertTarget: null,
               highlightedElement: { panel, path },
             }
           : {
@@ -130,6 +145,7 @@ export const useEditorStore = create<EditorState>((set) => ({
               elementPanel: 'details',
               sidebarTab: null,
               focusedField: { panel, path },
+              insertTarget: null,
               highlightedElement: { panel, path },
             }
     ),
@@ -139,4 +155,7 @@ export const useEditorStore = create<EditorState>((set) => ({
   clearFocus: () => set({ focusedField: null, highlightedElement: null }),
 
   setInsertPreview: (insertPreview) => set({ insertPreview }),
+
+  insertAfter: (afterBlockId) =>
+    set({ insertTarget: { afterBlockId }, sidebarTab: 'bausteine', elementPanel: null }),
 }));

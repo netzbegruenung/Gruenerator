@@ -81,20 +81,28 @@ export function usePreviewHighlight(doc: Document | null): void {
   }, [doc, blockId, itemId, path]);
 }
 
+/** The label of the mark while a place is picked on the canvas and no picker card is pointed at. */
+export const INSERT_TARGET_LABEL = 'Neuer Baustein kommt hier hin';
+
 /**
  * Marks the block a new one from the picker would follow, so the canvas shows where it lands,
  * and scrolls it into view. The mark is a `data-editor-insert-after` label (EDITOR_FRAME_CSS).
+ * A place picked with „+“ keeps its mark until the picker closes; a card under the pointer
+ * relabels it.
  */
 export function usePreviewInsertMark(doc: Document | null): void {
-  const preview = useEditorStore((s) => s.insertPreview);
+  const hovered = useEditorStore((s) => s.insertPreview);
+  const targetId = useEditorStore((s) => s.insertTarget?.afterBlockId ?? null);
+  const afterBlockId = hovered?.afterBlockId ?? targetId;
+  const label = hovered?.label ?? INSERT_TARGET_LABEL;
   useEffect(() => {
-    if (!doc || !preview) return;
-    const selector = `[data-block-id="${CSS.escape(preview.afterBlockId)}"]`;
+    if (!doc || !afterBlockId) return;
+    const selector = `[data-block-id="${CSS.escape(afterBlockId)}"]`;
     const block = doc.querySelector(selector);
     if (!block) return;
-    block.setAttribute('data-editor-insert-after', preview.label);
+    block.setAttribute('data-editor-insert-after', label);
     const reduce = doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     block.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
     return () => block.removeAttribute('data-editor-insert-after');
-  }, [doc, preview]);
+  }, [doc, afterBlockId, label]);
 }

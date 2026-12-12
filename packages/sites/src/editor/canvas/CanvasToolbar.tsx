@@ -19,6 +19,7 @@ import {
   FiEyeOff,
   FiImage,
   FiPlus,
+  FiPlusSquare,
   FiSliders,
   FiTrash2,
   FiX,
@@ -136,6 +137,25 @@ function CardTools({ selection, type }: { selection: EditorSelection; type: Site
         <span className="hidden sm:inline">{noun}</span>
       </ToolButton>
     </>
+  );
+}
+
+/** Picks the place below the block and opens the block picker there (the canvas „+“ by keyboard). */
+function InsertBelowButton({ blockId }: { blockId: string }) {
+  const insertAfter = useEditorStore((s) => s.insertAfter);
+  const full = useDraft(
+    (d) =>
+      (d.pages.find((page) => page.blocks.some((block) => block.id === blockId))?.blocks.length ??
+        0) >= SITE_BLOCKS_MAX
+  );
+  return (
+    <ToolButton
+      label="Baustein darunter einfügen"
+      onClick={() => insertAfter(blockId)}
+      disabled={full}
+    >
+      <FiPlusSquare aria-hidden="true" />
+    </ToolButton>
   );
 }
 
@@ -277,6 +297,7 @@ export function CanvasToolbar({
         <FiSliders aria-hidden="true" />
         <span className="hidden sm:inline">Bearbeiten</span>
       </ToolButton>
+      <InsertBelowButton blockId={selection.blockId} />
       {!siteBlockSpec(type).pinned && (
         <BlockTools blockId={selection.blockId} type={type} label={blockLabel} />
       )}

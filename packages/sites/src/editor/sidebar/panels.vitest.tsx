@@ -33,7 +33,7 @@ describe('PagePanel', () => {
     const items = within(screen.getByRole('list', { name: 'Bausteine der Seite' })).getAllByRole(
       'listitem'
     );
-    expect(items.map((li) => within(li).getAllByRole('button')[0]?.textContent)).toEqual([
+    expect(items.map((li) => li.querySelector('[data-block-row]')?.textContent)).toEqual([
       'Profil',
       'Über mich',
       'Hero-Bild',
@@ -43,6 +43,11 @@ describe('PagePanel', () => {
       'Kontakt',
     ]);
     expect(screen.queryByRole('group', { name: 'Profil: Aktionen' })).toBeNull();
+    // Every block but the profile has a grip to drag it by.
+    expect(screen.queryByRole('button', { name: /^Profil verschieben/ })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Über mich verschieben, Position 2 von 7' })
+    ).toBeInTheDocument();
     const up = screen.getByRole('button', { name: 'Über mich nach oben' });
     expect(up).toHaveAttribute('aria-disabled', 'true');
     expect(up).toHaveAccessibleDescription('Das Profil bleibt oben');
@@ -173,6 +178,21 @@ describe('BlocksPanel', () => {
     );
     await user.click(screen.getByRole('button', { name: /^Über mich/ }));
     expect(types(ydoc).at(-1)).toBe('about');
+  });
+
+  it('adds at the place picked with „+“, ahead of the selection, and names it', async () => {
+    const [hero, about] = blocksOf(BASE_DRAFT);
+    useEditorStore.getState().insertAfter(hero!.id);
+    try {
+      const { user, ydoc } = renderWithDraft(
+        <BlocksPanel selectedBlockId={about?.id ?? null} onAdded={() => {}} />
+      );
+      expect(screen.getByText(/Neue Bausteine kommen hinter „Profil“/)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: /^Zitat/ }));
+      expect(types(ydoc)[1]).toBe('quote');
+    } finally {
+      useEditorStore.setState({ insertTarget: null, sidebarTab: null });
+    }
   });
 
   it('offers no hero and greys out types at their limit', () => {
