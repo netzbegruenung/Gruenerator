@@ -12,16 +12,29 @@
  * Montiert nur mit Freischaltung (`state.sitesEntitled`, nur Web) und hinter
  * der Gruppe `sites` (`toolScope.ts`). Die MCP-Werkzeuge
  * (`routes/mcp-server/siteTools.ts`) rufen dieselben Dienste.
+ *
+ * Im Sites-Editor (`state.siteScope`, die KI-Seitenleiste) sind die Werkzeuge
+ * an die offene Website gebunden: "site" entfällt, eine andere Website
+ * erreichen sie dort nicht. Jede Änderung eines Turns läuft unter einem
+ * gemeinsamen Schlüssel (`undoKeyOf`), mit dem „Zurücknehmen“ unter der
+ * Antwort sie wieder herausnimmt (`POST /api/sites/:id/ai-undo`).
  */
+import { randomUUID } from 'node:crypto';
+
 import { siteOpInputSchema, SITE_OPS_MAX, type SitePublishIssue } from '@gruenerator/contracts';
 import { tool, type Tool } from 'ai';
 import { z } from 'zod';
 
-import { createGeneratedSite } from '../../../services/sites/generation/createGeneratedSite.js';
+import { type ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
+import {
+  createGeneratedSite,
+  rebuildSiteFromDescription,
+} from '../../../services/sites/generation/createGeneratedSite.js';
 import {
   applySiteDraftOps,
   findSite,
   readSiteOutline,
+  type ApplyOpsResult,
   type SiteOutline,
 } from '../../../services/sites/siteDraftOps.js';
 import {
@@ -45,6 +58,7 @@ export const SITES_READ_TOOL = 'sites_lesen';
 export const SITE_CREATE_TOOL = 'site_anlegen';
 export const SITE_EDIT_TOOL = 'site_bearbeiten';
 export const SITE_PUBLISH_TOOL = 'site_veroeffentlichen';
+export const SITE_REBUILD_TOOL = 'site_neu_aufbauen';
 
 export const editorPath = (subdomain: string) => `/sites/${encodeURIComponent(subdomain)}`;
 
@@ -53,7 +67,88 @@ const SITE_REF = z
   .trim()
   .min(1)
   .max(200)
-  .describe('Adresse (z. B. "anna-beispiel"), Id oder Titel der Website aus sites_lesen');
+  .describe(
+    'Adresse (z. B. "anna-beispiel"), Id oder Titel der Website aus sites_lesen; im Sites-Editor weglassen'
+  );
+
+/** The site a call means: the one open in the editor, else the one the model names. */
+async function targetSite(
+  state: ChatGraphState,
+  userId: string,
+  ref: string | undefined
+): Promise<{ site: { id: string; subdomain: string } } | { error: string }> {
+  if (state.siteScope) {
+    return { site: { id: state.siteScope.siteId, subdomain: state.siteScope.subdomain } };
+  }
+  if (!ref) return { error: 'Welche Website? Nenne ihre Adresse aus sites_lesen.' };
+  return findSite(userId, ref);
+}
+
+/** One key per turn, shared by every changing call of it, so one „Zurücknehmen“ takes all back. */
+const turnUndoKeys = new WeakMap<ChatGraphState, string>();
+export function undoKeyOf(state: ChatGraphState, threadId: string | null): string {
+  let key = turnUndoKeys.get(state);
+  if (!key) {
+    key = `${threadId ?? 'chat'}:${randomUUID()}`;
+    turnUndoKeys.set(state, key);
+  }
+  return key;
+}
+
+/** Ids of the blocks, cards and pages a list touched, for the editor to show them. */
+function changedIds(ops: readonly Record<string, unknown>[], added: readonly { id: string }[]) {
+  const ids = new Set<string>();
+  for (const op of ops) {
+    for (const key of ['block', 'item', 'page'] as const) {
+      const value = op[key];
+      if (typeof value === 'string') ids.add(value);
+    }
+  }
+  for (const entry of added) ids.add(entry.id);
+  return [...ids];
+}
+
+/** The answer of a changing call: what changed, how to take it back, and the fresh outline. */
+function editAnswer(
+  result: ApplyOpsResult,
+  ops: readonly Record<string, unknown>[],
+  site: { id: string; subdomain: string },
+  undoKey: string,
+  note: string
+) {
+  if (!result.ok) return editError(result);
+  return {
+    ok: true,
+    added: result.added,
+    changed: changedIds(ops, result.added),
+    ...(result.undoable ? { undo: { siteId: site.id, key: undoKey } } : {}),
+    note,
+    ...(result.outline ? { website: describeOutline(result.outline) } : {}),
+  };
+}
+
+function editError(result: Exclude<ApplyOpsResult, { ok: true }>) {
+  switch (result.code) {
+    case 'changed':
+      return {
+        error: 'changed',
+        stale: result.stale,
+        note: 'Diese Blöcke wurden seit dem Lesen geändert. Nichts ist gespeichert. Lies die Website neu und wiederhole die Änderung mit den neuen revs.',
+      };
+    case 'invalid':
+      return {
+        error: 'invalid',
+        issues: result.issues,
+        note: 'Nichts ist gespeichert. Korrigiere die genannten Operationen und versuche es erneut.',
+      };
+    case 'forbidden':
+      return { error: 'Die Person darf diese Website nur ansehen, nicht ändern.' };
+    case 'not_found':
+      return { error: 'Diese Website gibt es nicht oder die Person hat keinen Zugriff.' };
+    case 'unavailable':
+      return { error: 'Der Entwurf ist gerade nicht erreichbar. Nichts ist gespeichert.' };
+  }
+}
 
 /** What a site lacks before it can go online, said so the model can act on it. */
 export function publishHint(issues: readonly SitePublishIssue[]): string {
@@ -76,12 +171,12 @@ export function makeSitesReadTool(ctx: PersonalToolCtx): Tool {
   return tool({
     description: `Liest die eigenen Websites der Person (Sites, öffentlich unter grsites.de). Ohne "site": die Liste (Titel, Adresse, Rolle, Status). Mit "site": die Website als Gliederung — Seitenfelder ("page"), die Unterseiten in Reihenfolge ("pages": Id, slug, title, hidden, rev, path; die erste ist die Startseite) mit ihren Blöcken in Reihenfolge (Id, Typ, Text als Markdown, "rev"), dazu unter "publish", was dem Veröffentlichen noch fehlt.
 
-NUTZE vor jedem site_bearbeiten: die Ids und revs kommen nur von hier. Die Blöcke: hero (Profil oben, fest), about (Über mich, Markdown), text (Textabschnitt: title, subtitle als Vorspann, text als Markdown), quote (Zitat: text, title als Name, subtitle als Funktion), heroImage (Banner mit Bild, Titel, Untertitel), themes (Themenkarten mit Titel, Text, Bild), highlights (Kernpunkte: Karten mit title und kurzem text), milestones (Erfolge: Karten mit title und kurzem text), faq (Fragen: Karten mit title als Frage und text als Antwort in Markdown), actions (Mitmach-Knöpfe: Text und Link), callout (Aufruf-Band: title, text, button, link), socialFeed (Instagram), contact (Kontakt, einmal).`,
+NUTZE vor jedem site_bearbeiten: die Ids und revs kommen nur von hier. Die Blöcke: hero (Profil oben, fest; layout, claim = Spruch auf dem Foto, claim_highlight = das Wort darin in Akzentfarbe), about (Über mich, Markdown), text (Textabschnitt: title, subtitle als Vorspann, text als Markdown), quote (Zitat: text, title als Name, subtitle als Funktion), heroImage (Banner mit Bild, Titel, Untertitel), themes (Themenkarten mit Titel, Text, Bild), highlights (Kernpunkte: Karten mit title und kurzem text), milestones (Erfolge: Karten mit title und kurzem text), faq (Fragen: Karten mit title als Frage und text als Antwort in Markdown), actions (Mitmach-Knöpfe: Text und Link), callout (Aufruf-Band: title, text, button, link), socialFeed (Instagram), contact (Kontakt, einmal).`,
     inputSchema: z.object({ site: SITE_REF.optional() }),
     execute: async (args) => {
       const userId = requireUserId(state);
       if (!userId) return { error: NO_SESSION };
-      if (!args.site) {
+      if (!args.site && !state.siteScope) {
         const sites = await listSitesFor(userId);
         if (sites.length === 0) {
           return { sites: [], note: 'Die Person hat noch keine Website. site_anlegen baut eine.' };
@@ -97,7 +192,7 @@ NUTZE vor jedem site_bearbeiten: die Ids und revs kommen nur von hier. Die Blöc
           })),
         };
       }
-      const found = await findSite(userId, args.site);
+      const found = await targetSite(state, userId, args.site);
       if ('error' in found) return { error: found.error };
       const read = await readSiteOutline(userId, found.site.id);
       if (!read.ok) {
@@ -176,20 +271,23 @@ export function makeSiteEditTool(ctx: PersonalToolCtx): Tool {
     description: `Ändert den Entwurf einer Website mit bis zu ${SITE_OPS_MAX} Operationen, alle oder keine. Vorher sites_lesen: Block- und Karten-Ids und "rev" kommen nur von dort. Ein offener Editor zeigt die Änderung sofort; online geht sie erst mit site_veroeffentlichen.
 
 Operationen ("op"):
-- set_page {rev (von page), site_title, tagline, profile_image, variant, header, contact_email, contact_phone}
-- set_block {block, rev, title, subtitle, text, image, layout, background, instagramUsername, button, link} — nur Felder, die der Blocktyp hat
-- add_block {type, after?, page?, title?, text?, image?, items?} — neuer Block, ohne "after" ans Ende; "page" (Seiten-Id) bestimmt die Seite, sonst die von "after", sonst die Startseite
+- set_page {rev (von page), site_title, tagline, profile_image, profile_image_focus, variant, header, contact_email, contact_phone, social_links} — tagline ist auch die Beschreibung für Suchmaschinen; variant (dunkel|hell|leuchtend) ist das Farbschema der ganzen Seite, header (weiss|farbig) der Kopf; social_links {instagram|facebook|twitter|linkedin|mastodon|youtube: "https://…"}, "" entfernt eine Plattform
+- set_block {block, rev, title, subtitle, text, image, image_focus, layout, background, heading_bar, instagramUsername, button, link, claim, claim_highlight} — nur Felder, die der Blocktyp hat; background (weiss|hell|dunkel|leuchtend, null = wie das Farbschema) und heading_bar (Strich unter der Überschrift) gehen bei jedem Block; hero: layout (portrait|vollbild|karte), claim (Spruch, höchstens 90 Zeichen, "" entfernt ihn) und claim_highlight (Wort daraus in Akzentfarbe); image_focus {x, y} in 0|25|50|75|100 legt den Bildausschnitt fest (heroImage, contact, Karten), null = Mitte
+- duplicate_block {block} — Kopie direkt dahinter, mit Karten und Texten
+- add_block {type, after?, page?, items?, dazu die Felder von set_block ohne rev} — neuer Block, ohne "after" ans Ende; "page" (Seiten-Id) bestimmt die Seite, sonst die von "after", sonst die Startseite
+- Zitat (quote): text ist nur der Satz, ohne Anführungszeichen (die setzt die Seite) und ohne Namen; der Name steht in title, die Funktion in subtitle
 - move_block {block, to}, hide_block {block, hidden} — "to" zählt ab 1 auf jeder Seite (Startseite: 1 = direkt unter dem Profil)
 - add_page {title, template?: leer|ueber-mich|themen|mitmachen, after?} — neue Unterseite (höchstens 8 Seiten, die Startseite zählt mit); set_subpage {page, rev, title?, slug?, hidden?}; move_page {page, to} (1 = direkt nach der Startseite); remove_page {page, rev} — lieber hidden, wenn die Person nur „weg“ sagt. Unterseiten haben kein Profil; "hidden" nimmt sie nur beim Veröffentlichen heraus.
 - Ein Knopf (callout "link", actions "link") kann auf eine Unterseite zeigen: link "page:<Seiten-Id>"
 - add_item / set_item {block, item, rev (des Blocks)} / move_item / remove_item — Karten in themes, highlights, milestones, faq und actions; bei actions ist "title" der Knopftext und "link" das Ziel (https://, mailto: oder #anker)
 - remove_block {block, rev} — lieber hide_block, wenn die Person nur „weg“ sagt
+- reset_page {page, rev} — leert eine Seite bis auf das Profil; danach in derselben Liste neu befüllen (eine ganz neue Startseite aus einer Beschreibung baut einfacher site_neu_aufbauen)
 
-Texte als einfaches Markdown: Absätze, "## " und "### ", Listen, **fett**, *kursiv*. Bilder als "stock:<Stichwort>" (passendes Stockbild), "mediathek:<id>" (Bild aus der Mediathek der Person, Id aus media) oder ein Bildpfad aus sites_lesen; "" entfernt das Bild. Keine fremden Bild-URLs.
+Texte als einfaches Markdown: Absätze, "## " und "### ", Listen, **fett**, *kursiv*, <u>unterstrichen</u>, Links als [Text](https://…). Übernimm beim Umschreiben die Links und Hervorhebungen aus sites_lesen, sonst gehen sie verloren. Bilder als "stock:<Stichwort>" (passendes Stockbild), "mediathek:<id>" (Bild aus der Mediathek der Person, Id aus media) oder ein Bildpfad aus sites_lesen; "" entfernt das Bild. Keine fremden Bild-URLs.
 
 Bei "changed" hat jemand die Website inzwischen geändert: neu lesen, dann mit den neuen revs wiederholen.`,
     inputSchema: z.object({
-      site: SITE_REF,
+      site: SITE_REF.optional(),
       aenderungen: z.array(siteOpInputSchema).min(1).max(SITE_OPS_MAX),
     }),
     execute: async (args) => {
@@ -197,38 +295,58 @@ Bei "changed" hat jemand die Website inzwischen geändert: neu lesen, dann mit d
       if (!userId) return { error: NO_SESSION };
       const forbidden = refuseForbiddenAction(state);
       if (forbidden) return forbidden;
-      const found = await findSite(userId, args.site);
+      const found = await targetSite(state, userId, args.site);
       if ('error' in found) return { error: found.error };
-      const result = await applySiteDraftOps(userId, found.site.id, args.aenderungen);
-      if (result.ok) {
-        const note = `${args.aenderungen.length} Änderung(en) am Entwurf von ${found.site.subdomain} gespeichert; online erst nach site_veroeffentlichen.`;
-        groundNote(sourceRegistry, 'Website geändert', note);
+      const undoKey = undoKeyOf(state, ctx.threadId);
+      const result = await applySiteDraftOps(userId, found.site.id, args.aenderungen, { undoKey });
+      const note = `${args.aenderungen.length} Änderung(en) am Entwurf von ${found.site.subdomain} gespeichert; online erst nach site_veroeffentlichen.`;
+      if (result.ok) groundNote(sourceRegistry, 'Website geändert', note);
+      return editAnswer(result, args.aenderungen, found.site, undoKey, note);
+    },
+  });
+}
+
+export function makeSiteRebuildTool(ctx: PersonalToolCtx): Tool {
+  const { state, sourceRegistry } = ctx;
+  return tool({
+    description: `Baut die Startseite einer BESTEHENDEN Website aus einer Beschreibung ganz neu: Titel, Untertitel, Spruch und alle Blöcke der Startseite werden ersetzt (Profil, Über mich, Banner, Themen, Mitmachen, Instagram, Kontakt, mit Stockbildern). Unterseiten, Impressum und Farbschema bleiben. Dauert bis zu zwei Minuten.
+
+Nur wenn die Person die Seite neu aufbauen bzw. von vorn anfangen will. Einzelne Änderungen macht site_bearbeiten. Ruf es auf, ohne vorher „Soll ich?“ zu fragen: die Oberfläche zeigt ihr den Aufruf, und sie erlaubt oder lehnt ab.`,
+    inputSchema: z.object({
+      site: SITE_REF.optional(),
+      beschreibung: z
+        .string()
+        .trim()
+        .min(10)
+        .max(4000)
+        .describe(
+          'Alles, was die Person über sich bzw. das Projekt gesagt hat (Name, Ort, Amt, Themen, Ton)'
+        ),
+    }),
+    execute: async (args, { abortSignal }) => {
+      const userId = requireUserId(state);
+      if (!userId) return { error: NO_SESSION };
+      const forbidden = refuseForbiddenAction(state);
+      if (forbidden) return forbidden;
+      const found = await targetSite(state, userId, args.site);
+      if ('error' in found) return { error: found.error };
+      const undoKey = undoKeyOf(state, ctx.threadId);
+      try {
+        const result = await rebuildSiteFromDescription(userId, found.site.id, {
+          description: args.beschreibung,
+          locale: state.userLocale,
+          signal: abortSignal ?? new AbortController().signal,
+          undoKey,
+        });
+        if (!result.ok && result.code === 'generation_failed') return { error: result.message };
+        const note = `Startseite von ${found.site.subdomain} neu aufgebaut; Unterseiten und Impressum sind unverändert. Online erst nach site_veroeffentlichen.`;
+        if (result.ok) groundNote(sourceRegistry, 'Website neu aufgebaut', note);
+        return editAnswer(result, [], found.site, undoKey, note);
+      } catch (err) {
+        log.warn(`[site-rebuild] failed: ${err instanceof Error ? err.message : String(err)}`);
         return {
-          ok: true,
-          added: result.added,
-          note,
-          ...(result.outline ? { website: describeOutline(result.outline) } : {}),
+          error: 'Die Website konnte gerade nicht neu aufgebaut werden. Nichts ist geändert.',
         };
-      }
-      switch (result.code) {
-        case 'changed':
-          return {
-            error: 'changed',
-            stale: result.stale,
-            note: 'Diese Blöcke wurden seit dem Lesen geändert. Nichts ist gespeichert. Lies die Website neu und wiederhole die Änderung mit den neuen revs.',
-          };
-        case 'invalid':
-          return {
-            error: 'invalid',
-            issues: result.issues,
-            note: 'Nichts ist gespeichert. Korrigiere die genannten Operationen und versuche es erneut.',
-          };
-        case 'forbidden':
-          return { error: 'Die Person darf diese Website nur ansehen, nicht ändern.' };
-        case 'not_found':
-          return { error: 'Diese Website gibt es nicht oder die Person hat keinen Zugriff.' };
-        case 'unavailable':
-          return { error: 'Der Entwurf ist gerade nicht erreichbar. Nichts ist gespeichert.' };
       }
     },
   });
@@ -240,13 +358,13 @@ export function makeSitePublishTool(ctx: PersonalToolCtx): Tool {
     description: `Veröffentlicht den aktuellen Entwurf einer Website unter grsites.de (veroeffentlichen=true) oder nimmt sie offline (false). Nur Admins der Website.
 
 Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die Oberfläche zeigt ihr den Aufruf, und sie erlaubt oder lehnt ab. Fehlt noch etwas (meist das Impressum), kommt die Liste der Hindernisse zurück und nichts ist online.`,
-    inputSchema: z.object({ site: SITE_REF, veroeffentlichen: z.boolean() }),
+    inputSchema: z.object({ site: SITE_REF.optional(), veroeffentlichen: z.boolean() }),
     execute: async (args) => {
       const userId = requireUserId(state);
       if (!userId) return { error: NO_SESSION };
       const forbidden = refuseForbiddenAction(state);
       if (forbidden) return forbidden;
-      const found = await findSite(userId, args.site);
+      const found = await targetSite(state, userId, args.site);
       if ('error' in found) return { error: found.error };
       const result = await publishSiteFor(userId, found.site.id, args.veroeffentlichen);
       if (result.ok) {

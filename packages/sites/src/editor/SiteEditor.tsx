@@ -26,6 +26,7 @@ import {
 import { useAuth } from '../SitesContext';
 import { useEditorStore } from '../stores/editorStore';
 
+import { SiteAssistantProvider } from './assistant/SiteAssistant';
 import { CanvasToolbar } from './canvas/CanvasToolbar';
 import { useAnchorRect } from './canvas/useAnchorRect';
 import { CANVAS_DEVICE_WIDTH, EditorHeader, type CanvasDevice } from './EditorHeader';
@@ -331,101 +332,103 @@ export function SiteEditor({
       };
       return (
         <SiteDraftProvider ydoc={session.ydoc}>
-          {/* The sidebar chrome lays out against this root (`data-editor-chrome-root`): on desktop
+          <SiteAssistantProvider siteId={site.id} role={role}>
+            {/* The sidebar chrome lays out against this root (`data-editor-chrome-root`): on desktop
               the rail sits left of the page and the panel opens beside it; on a phone the tab bar
               is at the bottom and the panel is a sheet between page and tab bar. */}
-          <div
-            data-editor-chrome-root=""
-            style={EDITOR_CHROME_VARS}
-            className="relative flex h-dvh min-h-0 flex-col bg-grey-100 dark:bg-grey-800"
-          >
-            {role === 'admin' ? (
-              <EditorTopBar
-                site={site}
-                provider={session.provider}
-                onShowLive={() => setView('live')}
-                extraEntries={[previewEntry, shareEntry]}
-                {...header}
-              >
-                <HeaderPresence provider={session.provider} />
-                <Button
-                  ref={shareButtonRef}
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => openShare(shareButtonRef.current)}
-                  title="Teilen"
+            <div
+              data-editor-chrome-root=""
+              style={EDITOR_CHROME_VARS}
+              className="relative flex h-dvh min-h-0 flex-col bg-grey-100 dark:bg-grey-800"
+            >
+              {role === 'admin' ? (
+                <EditorTopBar
+                  site={site}
+                  provider={session.provider}
+                  onShowLive={() => setView('live')}
+                  extraEntries={[previewEntry, shareEntry]}
+                  {...header}
                 >
-                  <FiUserPlus aria-hidden="true" />
-                  <span className="hidden md:inline">Teilen</span>
-                </Button>
-              </EditorTopBar>
-            ) : (
-              <MemberTopBar
-                provider={session.provider}
-                role={role}
-                extraEntries={[previewEntry]}
-                {...header}
-              >
-                <HeaderPresence provider={session.provider} />
-              </MemberTopBar>
-            )}
-            {role !== 'admin' && (
-              // Same left inset as the preview below: the sidebar rail overlays this column.
+                  <HeaderPresence provider={session.provider} />
+                  <Button
+                    ref={shareButtonRef}
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => openShare(shareButtonRef.current)}
+                    title="Teilen"
+                  >
+                    <FiUserPlus aria-hidden="true" />
+                    <span className="hidden md:inline">Teilen</span>
+                  </Button>
+                </EditorTopBar>
+              ) : (
+                <MemberTopBar
+                  provider={session.provider}
+                  role={role}
+                  extraEntries={[previewEntry]}
+                  {...header}
+                >
+                  <HeaderPresence provider={session.provider} />
+                </MemberTopBar>
+              )}
+              {role !== 'admin' && (
+                // Same left inset as the preview below: the sidebar rail overlays this column.
+                <div
+                  // An editor finds the note in the site menu on a phone; a viewer keeps it, it is
+                  // the only sign the page cannot be changed.
+                  className={
+                    role === 'viewer'
+                      ? 'border-b border-grey-200 bg-background-pure dark:border-grey-700'
+                      : 'border-b border-grey-200 bg-background-pure dark:border-grey-700 max-md:hidden canvas-mobile:pl-[calc(var(--image-studio-tab-bar-width)+var(--canvas-panel-width,0px))]'
+                  }
+                >
+                  <p className="m-0 px-md py-xs text-sm text-grey-600 dark:text-grey-400">
+                    {PUBLISH_ADMINS_ONLY}
+                  </p>
+                </div>
+              )}
+              {role !== 'viewer' && (
+                <div className="absolute bottom-0 left-0 top-[var(--editor-topbar-height)] z-[120] max-canvas-mobile:contents">
+                  <SiteSidebarTabs role={role} />
+                </div>
+              )}
               <div
-                // An editor finds the note in the site menu on a phone; a viewer keeps it, it is
-                // the only sign the page cannot be changed.
                 className={
                   role === 'viewer'
-                    ? 'border-b border-grey-200 bg-background-pure dark:border-grey-700'
-                    : 'border-b border-grey-200 bg-background-pure dark:border-grey-700 max-md:hidden canvas-mobile:pl-[calc(var(--image-studio-tab-bar-width)+var(--canvas-panel-width,0px))]'
+                    ? 'min-h-0 flex-1'
+                    : 'min-h-0 flex-1 canvas-mobile:pl-[calc(var(--image-studio-tab-bar-width)+var(--canvas-panel-width,0px))]'
                 }
               >
-                <p className="m-0 px-md py-xs text-sm text-grey-600 dark:text-grey-400">
-                  {PUBLISH_ADMINS_ONLY}
-                </p>
+                <PreviewPane
+                  site={site}
+                  view={view}
+                  onViewChange={setView}
+                  device={device}
+                  editable={role !== 'viewer'}
+                />
               </div>
-            )}
-            {role !== 'viewer' && (
-              <div className="absolute bottom-0 left-0 top-[var(--editor-topbar-height)] z-[120] max-canvas-mobile:contents">
-                <SiteSidebarTabs role={role} />
-              </div>
-            )}
-            <div
-              className={
-                role === 'viewer'
-                  ? 'min-h-0 flex-1'
-                  : 'min-h-0 flex-1 canvas-mobile:pl-[calc(var(--image-studio-tab-bar-width)+var(--canvas-panel-width,0px))]'
-              }
-            >
-              <PreviewPane
-                site={site}
-                view={view}
-                onViewChange={setView}
-                device={device}
-                editable={role !== 'viewer'}
-              />
+              {role !== 'viewer' && <SiteSidebarPanel handle={site.subdomain} />}
+              {role === 'admin' && (
+                <SiteShareDialog
+                  site={site}
+                  isProjectSite={group !== null}
+                  open={shareOpen}
+                  onOpenChange={setShareOpen}
+                  returnFocusRef={shareReturnRef}
+                />
+              )}
+              <PreviewDialog
+                open={previewOpen}
+                onOpenChange={setPreviewOpen}
+                returnFocusRef={previewReturnRef}
+              >
+                <DraftPreview site={site} editable={false} />
+              </PreviewDialog>
+              {chooseHero && role !== 'viewer' && (
+                <HeroChooser open onClose={() => onHeroChosen?.()} />
+              )}
             </div>
-            {role !== 'viewer' && <SiteSidebarPanel handle={site.subdomain} />}
-            {role === 'admin' && (
-              <SiteShareDialog
-                site={site}
-                isProjectSite={group !== null}
-                open={shareOpen}
-                onOpenChange={setShareOpen}
-                returnFocusRef={shareReturnRef}
-              />
-            )}
-            <PreviewDialog
-              open={previewOpen}
-              onOpenChange={setPreviewOpen}
-              returnFocusRef={previewReturnRef}
-            >
-              <DraftPreview site={site} editable={false} />
-            </PreviewDialog>
-            {chooseHero && role !== 'viewer' && (
-              <HeroChooser open onClose={() => onHeroChosen?.()} />
-            )}
-          </div>
+          </SiteAssistantProvider>
         </SiteDraftProvider>
       );
     }

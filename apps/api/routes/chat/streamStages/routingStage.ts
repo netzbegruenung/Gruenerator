@@ -103,7 +103,10 @@ export function runRoutingStage({
 }: RoutingStageParams): RoutingStageResult {
   // Der Vorschlag des Klassifikators, festgehalten bevor der Plan ihn ersetzt —
   // die Protokollzeile unten nennt ihn, und sie meint den VORSCHLAG.
-  const proposedIntent = classifiedState.intent;
+  // Ein Turn aus der KI-Seitenleiste des Sites-Editors geht immer in die
+  // Schleife, wo die Website-Werkzeuge hängen (`hasSiteScope` in `turnPlan`):
+  // „schreib den Über-mich-Text neu" ist dort eine Änderung, kein Textauftrag.
+  const proposedIntent = classifiedState.siteScope ? 'agentic' : classifiedState.intent;
 
   const pipelineAgent = getPipelineAgent(classifiedState.agentConfig?.identifier);
 
@@ -136,6 +139,7 @@ export function runRoutingStage({
     mentionPinnedArtifactKind: classifiedState.mentionPinnedArtifactKind ?? null,
     agenturaCreateOrder: classifiedState.agenturaCreateOrder === true,
     hasMcpScope: classifiedState.mcpServerScope != null,
+    hasSiteScope: classifiedState.siteScope != null,
     isCompound,
     // A chosen notebook keeps the turn single-pass, on EVERY agent — only
     // `searchNode` retrieves notebook content, and no loop tool can address a

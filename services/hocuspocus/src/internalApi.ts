@@ -3,10 +3,14 @@ import {
   SITE_DRAFT_CHANGED_CODE,
   SITE_NOT_SEEDED_CODE,
   SITE_OPS_INVALID_CODE,
+  SITE_SERVER_ORIGIN,
+  SITE_UNDO_GONE_CODE,
   applySiteOps,
   decodeSiteDraft,
   siteDraftRevs,
   siteOpsBodySchema,
+  siteUndoBodySchema,
+  siteUndoUpdate,
   type ApplySiteOpsResult,
 } from '@gruenerator/contracts/site-ydoc';
 import {
@@ -50,6 +54,7 @@ import {
 } from './siteRooms.js';
 
 import type { PostgresPersistence } from './persistence.js';
+import type { SiteUndoEntry, SiteUndoStore } from './siteUndoStore.js';
 import type { DbQueryFn } from './types.js';
 import type { Connection, Hocuspocus, Server } from '@hocuspocus/server';
 
@@ -224,6 +229,8 @@ interface InternalApiDeps {
   server: Server;
   persistence: PostgresPersistence;
   db: DbQueryFn;
+  /** Where AI steps on sites are kept to be taken back; without it nothing can be. */
+  siteUndo?: SiteUndoStore;
 }
 
 // ---------------------------------------------------------------------------
@@ -1294,17 +1301,33 @@ export function registerInternalApi(app: express.Express, deps: InternalApiDeps)
       try {
         let result: ApplySiteOpsResult = { ok: false, code: 'not_seeded' };
         let after: { draft: unknown; revs: Record<string, string> } | null = null;
+        let undoEntry: SiteUndoEntry | null = null;
+        const keepUndo = body.data.undoKey !== undefined && deps.siteUndo !== undefined;
         await connection.transact((doc) => {
+          const before = keepUndo ? Y.encodeStateAsUpdate(doc) : null;
+          const mark = keepUndo ? Y.encodeStateVector(doc) : null;
           result = applySiteOps(doc, body.data.ops, { maxBytes: SITE_DOC_MAX_BYTES });
           if (result.ok) {
             const draft = decodeSiteDraft(doc);
             after = { draft, revs: siteDraftRevs(draft) };
+            if (before && mark) undoEntry = { before, change: Y.encodeStateAsUpdate(doc, mark) };
           }
         });
         const outcome = result as ApplySiteOpsResult;
         if (outcome.ok) {
+          let undoable = false;
+          const entry = undoEntry as SiteUndoEntry | null;
+          if (entry && body.data.undoKey && deps.siteUndo) {
+            try {
+              await deps.siteUndo.push(room.slice('site-'.length), body.data.undoKey, entry);
+              undoable = true;
+            } catch (error) {
+              const msg = error instanceof Error ? error.message : String(error);
+              log.warn(`Site undo for ${room} not kept: ${msg}`);
+            }
+          }
           log.info(`Site ops for ${room}: applied ${body.data.ops.length}`);
-          res.json({ ok: true, added: outcome.added, ...(after ?? {}) });
+          res.json({ ok: true, added: outcome.added, undoable, ...(after ?? {}) });
         } else if (outcome.code === 'not_seeded') {
           res.status(409).json({ error: 'site draft not seeded', code: SITE_NOT_SEEDED_CODE });
         } else if (outcome.code === 'changed') {
@@ -1326,6 +1349,52 @@ export function registerInternalApi(app: express.Express, deps: InternalApiDeps)
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       log.error(`POST site ops failed for ${room}: ${msg}`);
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  // Takes back every change sent under one `undoKey` (one AI step), newest first. Each is undone
+  // as its own inverse update, so edits made by others since stay. The entries are taken out of
+  // the store before they are applied: a second press finds nothing instead of restoring twice.
+  router.post('/site/:siteId/undo', async (req, res) => {
+    const room = siteRoomOf(req.params.siteId);
+    if (!room) {
+      res.status(400).json({ error: 'siteId must be a uuid' });
+      return;
+    }
+    const body = siteUndoBodySchema.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: 'undoKey is required' });
+      return;
+    }
+    if (!deps.siteUndo) {
+      res.status(410).json({ error: 'nothing to take back', code: SITE_UNDO_GONE_CODE });
+      return;
+    }
+    try {
+      if (!(await siteIsLive(deps.db, room.slice('site-'.length)))) {
+        res.status(404).json({ error: 'site not found' });
+        return;
+      }
+      const entries = await deps.siteUndo.take(room.slice('site-'.length), body.data.undoKey);
+      if (entries.length === 0) {
+        res.status(410).json({ error: 'nothing to take back', code: SITE_UNDO_GONE_CODE });
+        return;
+      }
+      const inverses = entries.reverse().map((entry) => siteUndoUpdate(entry.before, entry.change));
+      const connection = await deps.server.hocuspocus.openDirectConnection(room);
+      try {
+        await connection.transact((doc) => {
+          for (const update of inverses) Y.applyUpdate(doc, update, SITE_SERVER_ORIGIN);
+        });
+      } finally {
+        await connection.disconnect();
+      }
+      log.info(`Site undo for ${room}: took back ${entries.length} change(s)`);
+      res.json({ ok: true });
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      log.error(`POST site undo failed for ${room}: ${msg}`);
       res.status(500).json({ error: msg });
     }
   });
@@ -1385,6 +1454,6 @@ export function registerInternalApi(app: express.Express, deps: InternalApiDeps)
 
   app.use('/internal', router);
   log.info(
-    'Internal API registered at /internal/canvas/*, /internal/doc/*/html, /internal/doc/*/yjs, /internal/board/*/comment-bump, /internal/board/*/rows, /internal/board/*/card, /internal/sheet/*/ops, /internal/site/*/seed, /internal/site/*/ops and /internal/rooms/close'
+    'Internal API registered at /internal/canvas/*, /internal/doc/*/html, /internal/doc/*/yjs, /internal/board/*/comment-bump, /internal/board/*/rows, /internal/board/*/card, /internal/sheet/*/ops, /internal/site/*/seed, /internal/site/*/ops, /internal/site/*/undo and /internal/rooms/close'
   );
 }

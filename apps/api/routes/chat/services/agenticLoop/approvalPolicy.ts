@@ -32,7 +32,8 @@ export type ApprovalVerdict =
  *
  * `site_veroeffentlichen` stellt eine Website öffentlich ins Netz oder nimmt
  * sie offline; Änderungen am Entwurf (`site_bearbeiten`) bleiben privat und
- * fragen nicht.
+ * fragen nicht. `site_neu_aufbauen` ersetzt die ganze Startseite: privat und
+ * zurücknehmbar, aber so viel auf einmal, dass die Person es vorher sehen soll.
  */
 export const INTERNAL_APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set<string>([
   'tabelle_auswerten',
@@ -40,6 +41,7 @@ export const INTERNAL_APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set<str
   'nuudel_umfrage_bearbeiten',
   'nuudel_umfrage_loeschen',
   'site_veroeffentlichen',
+  'site_neu_aufbauen',
 ]);
 
 /**

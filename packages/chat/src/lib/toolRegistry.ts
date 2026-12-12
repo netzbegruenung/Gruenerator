@@ -146,6 +146,7 @@ export const UI_TOOL_NAMES = z.enum([
   'sites_lesen',
   'site_anlegen',
   'site_bearbeiten',
+  'site_neu_aufbauen',
   'site_veroeffentlichen',
 ]);
 export type UiToolName = z.infer<typeof UI_TOOL_NAMES>;
@@ -1530,6 +1531,10 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
   site_bearbeiten: entry('site_bearbeiten', 'text-note', (_a, r) => ({
     kind: 'text-note',
     text: getString(r, 'note') ?? getString(r, 'error') ?? 'Website geändert',
+  })),
+  site_neu_aufbauen: entry('site_neu_aufbauen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'note') ?? getString(r, 'error') ?? 'Startseite neu aufgebaut',
   })),
   site_veroeffentlichen: entry('site_veroeffentlichen', 'text-note', (_a, r) => ({
     kind: 'text-note',

@@ -7,6 +7,7 @@ import { createLogger } from './logger.js';
 import { PostgresPersistence } from './persistence.js';
 import { createRedisClient, connectRedis } from './redis.js';
 import { createHocuspocusServer } from './server.js';
+import { createRedisSiteUndoStore } from './siteUndoStore.js';
 
 const log = createLogger('Main');
 
@@ -52,7 +53,13 @@ async function main(): Promise<void> {
   log.info(`Hocuspocus WebSocket server started on ${HOCUSPOCUS_HOST}:${HOCUSPOCUS_PORT}`);
 
   // 5. Start health check HTTP server (+ internal canvas API when configured)
-  startHealthServer(HEALTH_PORT, { pool, redis, hocuspocus: server, persistence });
+  startHealthServer(HEALTH_PORT, {
+    pool,
+    redis,
+    hocuspocus: server,
+    persistence,
+    siteUndo: createRedisSiteUndoStore(redis),
+  });
 
   // 6. Graceful shutdown
   const shutdown = async () => {

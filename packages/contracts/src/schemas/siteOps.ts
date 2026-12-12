@@ -6,13 +6,15 @@
  * an open editor shows them at once and the next publish carries them. Writing `sections` into the
  * row instead is invisible to the editor and overwritten by the next publish.
  *
- * Texts are markdown in the site's closed set (paragraphs, `##`/`###`, lists, bold, italic).
+ * Texts are markdown in the site's closed set (paragraphs, `##`/`###`, lists, bold, italic,
+ * `<u>underline</u>`, links as `[text](https://…)`).
  * Images and links follow the publish rules already here, so nothing fails only at publish.
  * `rev` is the block's (or the page's) revision from the last read: an operation that would
  * overwrite content carries it, and a changed revision refuses the whole list.
  */
 import { z } from 'zod';
 
+import { SITE_CLAIM_MAX } from './siteClaim.js';
 import {
   isActionLink,
   isSiteImage,
@@ -31,7 +33,9 @@ import {
   siteHeaderStyleSchema,
   siteHeroLayoutSchema,
   siteIdSchema,
+  siteImageFocusSchema,
   sitePageTemplateIdSchema,
+  sitesSocialPlatformSchema,
   siteVariantSchema,
 } from './sites.js';
 
@@ -71,6 +75,23 @@ export const siteAddableBlockTypeSchema = z.enum([
   'contact',
 ]);
 
+/** Where a cropped image stays in view; null puts it back to the centre. */
+const imageFocus = siteImageFocusSchema.nullable();
+
+/** A profile link per platform; '' removes it. */
+const socialLinks = z
+  .partialRecord(
+    sitesSocialPlatformSchema,
+    z.union([
+      z.literal(''),
+      z
+        .string()
+        .max(SITE_URL_MAX)
+        .regex(/^https:\/\/\S+$/, 'Profil-Link muss mit https:// beginnen'),
+    ])
+  )
+  .refine((links) => Object.keys(links).length > 0, 'Mindestens eine Plattform angeben');
+
 /** The most cards any block holds (FAQ); each type's own limit applies when written. */
 const ITEMS_MAX = SITE_FAQ_MAX;
 
@@ -86,6 +107,7 @@ function siteOpUnion<I extends z.ZodType<string>>(image: I) {
     text: markdown.optional(),
     link: link.optional(),
     image: image.optional(),
+    image_focus: imageFocus.optional(),
   };
 
   const blockFields = {
@@ -100,6 +122,17 @@ function siteOpUnion<I extends z.ZodType<string>>(image: I) {
     /** Callout: the button text and where it leads. */
     button: z.string().max(SITE_ACTION_TEXT_MAX).optional(),
     link: link.optional(),
+    /** Whether the block's heading carries the accent bar. */
+    heading_bar: z.boolean().optional(),
+    /** Hero image, contact background: where the cropped image stays in view. */
+    image_focus: imageFocus.optional(),
+    /** Hero: the claim on the photo, one line; '' removes it. */
+    claim: z
+      .string()
+      .max(SITE_CLAIM_MAX * 2)
+      .optional(),
+    /** Hero: the word or phrase of the claim shown in the accent colour. */
+    claim_highlight: z.string().max(SITE_CLAIM_MAX).optional(),
   };
 
   return z.discriminatedUnion('op', [
@@ -109,6 +142,7 @@ function siteOpUnion<I extends z.ZodType<string>>(image: I) {
       site_title: z.string().trim().min(1).max(SITE_TITLE_MAX).optional(),
       tagline: z.string().max(SITE_TAGLINE_MAX).optional(),
       profile_image: image.optional(),
+      profile_image_focus: imageFocus.optional(),
       variant: siteVariantSchema.optional(),
       header: siteHeaderStyleSchema.optional(),
       contact_email: z.union([z.literal(''), z.string().email().max(254)]).optional(),
@@ -117,6 +151,8 @@ function siteOpUnion<I extends z.ZodType<string>>(image: I) {
         .max(SITE_PHONE_MAX)
         .regex(/^[0-9 +()/.-]*$/, 'Telefonnummer enthält nicht erlaubte Zeichen')
         .optional(),
+      /** Only the platforms named change; '' removes one. */
+      social_links: socialLinks.optional(),
     }),
     z.object({ op: z.literal('set_block'), block: siteIdSchema, rev, ...blockFields }),
     z.object({
@@ -137,6 +173,8 @@ function siteOpUnion<I extends z.ZodType<string>>(image: I) {
     }),
     z.object({ op: z.literal('hide_block'), block: siteIdSchema, hidden: z.boolean() }),
     z.object({ op: z.literal('remove_block'), block: siteIdSchema, rev }),
+    /** A copy right after the block, with its cards and texts. */
+    z.object({ op: z.literal('duplicate_block'), block: siteIdSchema }),
     z.object({
       op: z.literal('add_item'),
       block: siteIdSchema,
@@ -188,6 +226,11 @@ function siteOpUnion<I extends z.ZodType<string>>(image: I) {
         .max(SITE_PAGES_MAX - 1),
     }),
     z.object({ op: z.literal('remove_page'), page: siteIdSchema, rev }),
+    /**
+     * Removes every block of a page except the profile, so the following operations of the same
+     * list can build it anew; `rev` is the page's.
+     */
+    z.object({ op: z.literal('reset_page'), page: siteIdSchema, rev }),
   ]);
 }
 
@@ -202,7 +245,18 @@ export type SiteOpKind = SiteOp['op'];
 
 export const siteOpsSchema = z.array(siteOpSchema).min(1).max(SITE_OPS_MAX);
 
-export const siteOpsBodySchema = z.object({ ops: siteOpsSchema });
+/**
+ * Names one AI step (chat thread and turn). Changes sent under the same key are taken back
+ * together by `POST /internal/site/:id/undo`.
+ */
+export const siteUndoKeySchema = z.string().regex(/^[A-Za-z0-9:_-]{1,120}$/);
+
+export const siteOpsBodySchema = z.object({
+  ops: siteOpsSchema,
+  undoKey: siteUndoKeySchema.optional(),
+});
+
+export const siteUndoBodySchema = z.object({ undoKey: siteUndoKeySchema });
 
 export const siteOpIssueSchema = z.object({ path: z.string(), message: z.string() });
 export type SiteOpIssue = z.infer<typeof siteOpIssueSchema>;
@@ -211,3 +265,17 @@ export type SiteOpIssue = z.infer<typeof siteOpIssueSchema>;
 export const SITE_OPS_INVALID_CODE = 'SITE_OPS_INVALID';
 export const SITE_DRAFT_CHANGED_CODE = 'SITE_DRAFT_CHANGED';
 export const SITE_NOT_SEEDED_CODE = 'SITE_NOT_SEEDED';
+/** `POST /internal/site/:id/undo`: nothing (more) to take back under this key. */
+export const SITE_UNDO_GONE_CODE = 'SITE_UNDO_GONE';
+
+/**
+ * Window event the chat card fires when an AI step on a Website arrives live
+ * (not when an old message is drawn again). The Sites editor scrolls to and
+ * highlights the changed blocks. `detail`: {@link SiteAiEditEventDetail}.
+ */
+export const SITE_AI_EDIT_EVENT = 'gruenerator:site-ai-edit';
+export interface SiteAiEditEventDetail {
+  siteId: string;
+  /** Block, item or page ids the step touched, in op order. */
+  changed: string[];
+}

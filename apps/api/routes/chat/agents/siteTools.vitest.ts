@@ -86,7 +86,40 @@ describe('site_bearbeiten', () => {
     applyMock.mockResolvedValue({ ok: true, added: [], outline: null });
     const aenderungen = [{ op: 'hide_block', block: 'b1', hidden: true }];
     await run(makeSiteEditTool(ctx), { site: 'anna', aenderungen });
-    expect(applyMock).toHaveBeenCalledWith('u1', 's1', aenderungen);
+    expect(applyMock).toHaveBeenCalledWith('u1', 's1', aenderungen, {
+      undoKey: expect.stringMatching(/^chat:[0-9a-f-]{36}$/),
+    });
+  });
+
+  it('writes to the site of the editor sidebar and hands back the undo step', async () => {
+    applyMock.mockResolvedValue({
+      ok: true,
+      added: [{ op: 0, id: 'n1' }],
+      undoable: true,
+      outline: null,
+    });
+    const scoped = {
+      ...ctx,
+      state: {
+        ...ctx.state,
+        siteScope: {
+          siteId: 's9',
+          subdomain: 'bert',
+          title: 'Bert',
+          role: 'editor',
+          selection: null,
+        },
+      },
+    } as unknown as PersonalToolCtx;
+    const aenderungen = [{ op: 'hide_block', block: 'b1', hidden: true }];
+    const result = await run(makeSiteEditTool(scoped), { aenderungen });
+    expect(findMock).not.toHaveBeenCalled();
+    expect(applyMock.mock.calls[0]?.[1]).toBe('s9');
+    expect(result).toMatchObject({
+      ok: true,
+      changed: ['b1', 'n1'],
+      undo: { siteId: 's9', key: expect.any(String) },
+    });
   });
 });
 

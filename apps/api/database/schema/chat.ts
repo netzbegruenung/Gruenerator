@@ -80,6 +80,9 @@ export const chatThreads = pgTable(
     // Grünerator Friends: the one persistent thread of a person with a friend
     // (`friendIdSchema`). Not listed under "Chats" (threadsContractRouter).
     friend_id: text('friend_id'),
+    // KI-Seitenleiste im Sites-Editor: one thread per person and site
+    // (`user_sites.id`). Not listed under "Chats"; hard-deleted like doc threads.
+    site_id: uuid('site_id'),
     /** `creationOriginSchema`; NULL on rows from before 12/2026. */
     created_via: text('created_via').default('ui'),
   },

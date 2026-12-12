@@ -54,7 +54,7 @@ export async function fetchRecentTypedMessages(userId: string): Promise<TypedMes
           AND t.is_temporary = false
           AND t.group_id IS NULL
           AND t.friend_id IS NULL
-          AND t.doc_id IS NULL
+          AND t.doc_id IS NULL AND t.site_id IS NULL
           AND COALESCE(t.thread_type, 'chat') = 'chat'
           AND COALESCE(t.share_mode, 'private') = 'private'
           AND COALESCE(t.is_public, false) = false

@@ -55,21 +55,29 @@ export type TrashedThreadLookup =
  *   `uq_chat_threads_doc_id` leaves no room for a trashed copy beside the
  *   fresh thread `ensureDocChatThread` creates on the next open;
  * - it is a „Temporärer Chat" (`is_temporary`) — the promise is that it is
- *   gone, not that it waits 30 days in the Papierkorb.
+ *   gone, not that it waits 30 days in the Papierkorb;
+ * - it is the sidebar chat of a website (`site_id`) — it is not listed
+ *   anywhere a Papierkorb entry would lead back to, and the next open creates
+ *   a fresh one.
  */
 export type TrashThreadResult = 'trashed' | 'deleted' | 'not_found' | 'forbidden';
 
 async function ownThreadRow(
   threadId: string,
   userId: string
-): Promise<{ doc_id: string | null; is_temporary: boolean } | 'not_found' | 'forbidden'> {
+): Promise<
+  | { doc_id: string | null; site_id: string | null; is_temporary: boolean }
+  | 'not_found'
+  | 'forbidden'
+> {
   if (!UUID_RE.test(threadId)) return 'not_found';
   const rows = await getPostgresInstance().query<{
     user_id: string;
     doc_id: string | null;
+    site_id: string | null;
     is_temporary: boolean;
   }>(
-    'SELECT user_id, doc_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+    'SELECT user_id, doc_id, site_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
     [threadId]
   );
   if (rows.length === 0) return 'not_found';
@@ -125,6 +133,7 @@ export async function trashThread(threadId: string, userId: string): Promise<Tra
 
   const hardDelete =
     row.doc_id !== null ||
+    row.site_id !== null ||
     row.is_temporary === true ||
     (await db.query('SELECT 1 FROM chat_messages WHERE thread_id = $1 LIMIT 1', [threadId]))
       .length === 0;

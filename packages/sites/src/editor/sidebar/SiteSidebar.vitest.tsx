@@ -2,8 +2,12 @@ import { act, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
+const assistant = vi.hoisted(() => ({
+  current: null as null | { Provider: unknown; Panel: () => unknown },
+}));
 vi.mock('../../SitesContext', () => ({
   useAuth: () => ({ user: { id: 'u1', locale: 'de-DE' } }),
+  useSitesAssistant: () => assistant.current,
 }));
 
 // The tab contents have their own tests; here they only need to be recognisable.
@@ -71,6 +75,7 @@ beforeEach(() => {
 afterEach(() => {
   act(reset);
   vi.unstubAllGlobals();
+  assistant.current = null;
 });
 
 describe('site sidebar', () => {
@@ -148,5 +153,22 @@ describe('site sidebar', () => {
     const sheet = document.getElementById('canvas-sidebar-panel');
     expect(sheet?.tagName).toBe('SECTION');
     expect(sheet).toHaveAttribute('aria-label', 'Impressum');
+  });
+
+  it('offers the chat tab only when the host hands in a chat', async () => {
+    renderSidebar();
+    expect(screen.queryByRole('button', { name: 'Website per Chat bauen' })).toBeNull();
+  });
+
+  it('opens the chat tab and names the selected block above the thread', async () => {
+    assistant.current = { Provider: null, Panel: () => <p>Chat-Verlauf</p> };
+    const { user } = renderSidebar();
+    act(() => useEditorStore.getState().select({ blockId: about!.id, itemId: null, path: null }));
+    await user.click(screen.getByRole('button', { name: 'Website per Chat bauen' }));
+    expect(screen.getByText('Chat-Verlauf')).toBeInTheDocument();
+    expect(screen.getByText(/Bezieht sich auf/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Auswahl aufheben' }));
+    expect(useEditorStore.getState().selection).toBeNull();
+    expect(screen.queryByText(/Bezieht sich auf/)).toBeNull();
   });
 });

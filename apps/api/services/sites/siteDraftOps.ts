@@ -8,8 +8,10 @@
  * row here: the editor would not see it, and the next publish would overwrite it.
  */
 import {
+  claimRuns,
   siteDraftFromSite,
   siteOpsSchema,
+  type SiteImageFocus,
   type SiteBlock,
   type SiteDraft,
   type SiteListItem,
@@ -20,6 +22,7 @@ import {
 import {
   SITE_DRAFT_CHANGED_CODE,
   SITE_NOT_SEEDED_CODE,
+  SITE_UNDO_GONE_CODE,
   siteDraftRevs,
   siteRichTextToMarkdown,
 } from '@gruenerator/contracts/site-ydoc';
@@ -77,6 +80,7 @@ interface OutlineItem {
   text?: string;
   link?: string;
   image?: string;
+  image_focus?: SiteImageFocus;
 }
 
 interface OutlineBlock {
@@ -95,6 +99,10 @@ interface OutlineBlock {
   role?: string;
   button?: string;
   link?: string;
+  heading_bar?: true;
+  image_focus?: SiteImageFocus;
+  claim?: string;
+  claim_highlight?: string;
   items?: OutlineItem[];
 }
 
@@ -114,7 +122,7 @@ export interface SiteOutline {
   subdomain: string;
   role: SiteRole;
   is_published: boolean;
-  page: Omit<SiteDraft, 'pages' | 'social_links'> & { rev: string };
+  page: Omit<SiteDraft, 'pages'> & { rev: string };
   pages: OutlinePage[];
   publish: { ready: true } | { ready: false; issues: SitePublishIssue[] };
 }
@@ -126,10 +134,20 @@ function outlineBlock(block: SiteBlock, rev: string): OutlineBlock {
     rev,
     hidden: block.hidden ?? false,
     ...(block.background ? { background: block.background } : {}),
+    ...(block.headingBar ? { heading_bar: true as const } : {}),
   };
+  const focus = (value: SiteImageFocus | undefined) => (value ? { image_focus: value } : {});
   switch (block.type) {
-    case 'hero':
-      return { ...base, layout: block.layout ?? 'standard' };
+    case 'hero': {
+      const runs = claimRuns(block.claim);
+      const highlight = runs.find((run) => run.highlight)?.text;
+      return {
+        ...base,
+        layout: block.layout ?? 'standard',
+        ...(runs.length ? { claim: runs.map((run) => run.text).join('') } : {}),
+        ...(highlight ? { claim_highlight: highlight } : {}),
+      };
+    }
     case 'about':
       return { ...base, title: block.title, text: siteRichTextToMarkdown(block.content) };
     case 'text':
@@ -167,7 +185,13 @@ function outlineBlock(block: SiteBlock, rev: string): OutlineBlock {
         })),
       };
     case 'heroImage':
-      return { ...base, title: block.title, subtitle: block.subtitle, image: block.imageUrl };
+      return {
+        ...base,
+        title: block.title,
+        subtitle: block.subtitle,
+        image: block.imageUrl,
+        ...focus(block.imageFocus),
+      };
     case 'themes':
       return {
         ...base,
@@ -176,6 +200,7 @@ function outlineBlock(block: SiteBlock, rev: string): OutlineBlock {
           title: item.title,
           text: siteRichTextToMarkdown(item.content),
           image: item.imageUrl,
+          ...focus(item.imageFocus),
         })),
       };
     case 'actions':
@@ -186,12 +211,18 @@ function outlineBlock(block: SiteBlock, rev: string): OutlineBlock {
           title: item.text,
           link: item.link,
           image: item.imageUrl,
+          ...focus(item.imageFocus),
         })),
       };
     case 'socialFeed':
       return { ...base, title: block.title, instagramUsername: block.instagramUsername ?? '' };
     case 'contact':
-      return { ...base, title: block.title, image: block.backgroundImageUrl };
+      return {
+        ...base,
+        title: block.title,
+        image: block.backgroundImageUrl,
+        ...focus(block.backgroundFocus),
+      };
   }
 }
 
@@ -214,7 +245,7 @@ export async function readSiteOutline(userId: string, siteId: string): Promise<O
     return { ok: false, code: 'unavailable' };
   }
   const revs = siteDraftRevs(draft);
-  const { pages, social_links: _social, ...page } = draft;
+  const { pages, ...page } = draft;
   const checked = await checkSitePublish(site, draft, {
     groupId: access.groupId,
     creatorId: access.creatorId,
@@ -242,7 +273,13 @@ export async function readSiteOutline(userId: string, siteId: string): Promise<O
 }
 
 export type ApplyOpsResult =
-  | { ok: true; added: { op: number; id: string }[]; outline: SiteOutline | null }
+  | {
+      ok: true;
+      added: { op: number; id: string }[];
+      outline: SiteOutline | null;
+      /** Whether the step can be taken back under the `undoKey` it was sent with. */
+      undoable: boolean;
+    }
   | { ok: false; code: 'not_found' | 'forbidden' | 'unavailable' }
   | { ok: false; code: 'invalid'; issues: SiteOpIssue[] }
   | { ok: false; code: 'changed'; stale: string[] };
@@ -294,7 +331,8 @@ async function resolveImages(
 export async function applySiteDraftOps(
   userId: string,
   siteId: string,
-  rawOps: readonly unknown[]
+  rawOps: readonly unknown[],
+  options: { undoKey?: string } = {}
 ): Promise<ApplyOpsResult> {
   const access = await requireSiteRole(siteId, userId, 'editor');
   if (typeof access === 'string') return { ok: false, code: access };
@@ -319,9 +357,15 @@ export async function applySiteDraftOps(
     await ensureSiteDraft(toSite(row));
     const answer = (await hocuspocusInternal('POST', `/internal/site/${siteId}/ops`, {
       ops: parsed.data,
-    })) as { added?: { op: number; id: string }[] };
+      ...(options.undoKey ? { undoKey: options.undoKey } : {}),
+    })) as { added?: { op: number; id: string }[]; undoable?: boolean };
     const after = await readSiteOutline(userId, siteId);
-    return { ok: true, added: answer.added ?? [], outline: after.ok ? after.outline : null };
+    return {
+      ok: true,
+      added: answer.added ?? [],
+      outline: after.ok ? after.outline : null,
+      undoable: answer.undoable === true,
+    };
   } catch (error) {
     if (error instanceof HocuspocusInternalError) {
       const body = (error.body ?? {}) as { code?: unknown; stale?: unknown; issues?: unknown };
@@ -339,6 +383,35 @@ export async function applySiteDraftOps(
       if (error.status === 409 && body.code === SITE_NOT_SEEDED_CODE) {
         return { ok: false, code: 'unavailable' };
       }
+    }
+    return { ok: false, code: 'unavailable' };
+  }
+}
+
+export type UndoStepResult =
+  { ok: true } | { ok: false; code: 'gone' | 'not_found' | 'forbidden' | 'unavailable' };
+
+/**
+ * Takes back every change an AI step made under `undoKey` („Zurücknehmen“ under a chat answer).
+ * Editor role, like making the change. Edits others made since stay; a key that was taken back
+ * already, or is older than a day, answers `gone`.
+ */
+export async function undoSiteAiStep(
+  userId: string,
+  siteId: string,
+  undoKey: string
+): Promise<UndoStepResult> {
+  const access = await requireSiteRole(siteId, userId, 'editor');
+  if (typeof access === 'string') return { ok: false, code: access };
+  try {
+    await hocuspocusInternal('POST', `/internal/site/${siteId}/undo`, { undoKey });
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof HocuspocusInternalError) {
+      const body = (error.body ?? {}) as { code?: unknown };
+      if (error.status === 410 && body.code === SITE_UNDO_GONE_CODE)
+        return { ok: false, code: 'gone' };
+      if (error.status === 404) return { ok: false, code: 'not_found' };
     }
     return { ok: false, code: 'unavailable' };
   }

@@ -142,8 +142,9 @@ describe('Website purge', () => {
       'DELETE FROM yjs_document_updates WHERE document_id = $1',
       'DELETE FROM yjs_document_snapshots WHERE document_id = $1',
       "DELETE FROM group_content_shares WHERE content_type = 'user_sites' AND content_id = $1",
+      'SELECT id FROM chat_threads WHERE site_id = ANY($1::uuid[])',
     ]);
-    expect(statementParams.slice(rowDelete + 1)).toEqual([[ID], [ID], [ID]]);
+    expect(statementParams.slice(rowDelete + 1)).toEqual([[ID], [ID], [ID], [[ID]]]);
   });
 
   it('closes the open site room of a purged Website, not of a missed one', async () => {
