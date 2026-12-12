@@ -1278,17 +1278,46 @@ export const mySiteResponseSchema = z.object({
   site: siteSchema.nullable(),
   public_origin: z.string().nullable(),
 });
-export const siteSummarySchema = siteSchema.pick({
-  id: true,
-  subdomain: true,
-  site_title: true,
-  is_published: true,
-  last_published: true,
-  moderation: true,
-  updated_at: true,
-  profile_image: true,
-  theme: true,
+/**
+ * A block as far as its colour goes: what `blockGrounds` reads. Every `SiteBlock` is one, so the
+ * page and the overview tile paint with the same rules.
+ */
+export const siteGroundBlockSchema = z.object({
+  id: z.string(),
+  type: siteBlockTypeSchema,
+  hidden: z.boolean().optional(),
+  background: siteBlockBackgroundSchema.optional(),
+  layout: siteHeroLayoutSchema.optional(),
+  backgroundImageUrl: z.string().optional(),
+  imageUrl: z.string().optional(),
 });
+export type SiteGroundBlock = z.infer<typeof siteGroundBlockSchema>;
+
+/**
+ * What the overview tile draws of a site: the home page's blocks as `SiteGroundBlock`s, the
+ * tagline and the hero's claim as plain text. Read from `user_sites`, i.e. the last published
+ * state (or the state at creation), never the live draft.
+ */
+export const siteListPreviewSchema = z.object({
+  tagline: z.string(),
+  claim: z.string(),
+  blocks: z.array(siteGroundBlockSchema).max(SITE_BLOCKS_MAX),
+});
+export type SiteListPreview = z.infer<typeof siteListPreviewSchema>;
+
+export const siteSummarySchema = siteSchema
+  .pick({
+    id: true,
+    subdomain: true,
+    site_title: true,
+    is_published: true,
+    last_published: true,
+    moderation: true,
+    updated_at: true,
+    profile_image: true,
+    theme: true,
+  })
+  .extend({ preview: siteListPreviewSchema.nullable() });
 export type SiteSummary = z.infer<typeof siteSummarySchema>;
 /** A list entry: the summary plus the caller's role and the project a project site belongs to. */
 export const siteListItemSchema = siteSummarySchema.extend({

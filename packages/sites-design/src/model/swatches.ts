@@ -1,5 +1,5 @@
 import {
-  type SiteBlock,
+  type SiteGroundBlock,
   type SiteBlockBackground,
   type SiteVariant,
   type SupportedLocale,
@@ -97,7 +97,7 @@ function groundInk(
  * painted as the page paints them in this variant. Keyed by block id, so a list keeps its rows.
  */
 export function variantPreview(
-  blocks: readonly SiteBlock[],
+  blocks: readonly SiteGroundBlock[],
   hasPortrait: boolean,
   variant: SiteVariant,
   locale: SupportedLocale

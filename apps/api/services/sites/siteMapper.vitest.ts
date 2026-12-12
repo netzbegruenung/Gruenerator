@@ -1,9 +1,9 @@
-import { buildSiteSnapshot } from '@gruenerator/contracts';
+import { buildSiteSnapshot, defaultSiteBlock } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
 import { type UserSiteRawRow, type UserSiteRow } from '../../database/schema/sites.js';
 
-import { toSite } from './siteMapper.js';
+import { toSite, toSiteListPreview } from './siteMapper.js';
 
 function row(overrides: Partial<UserSiteRow> = {}): UserSiteRow {
   return {
@@ -86,5 +86,51 @@ describe('toSite', () => {
   it('exposes null for no snapshot and for a stored value that is not one', () => {
     expect(toSite(row()).published_snapshot).toBeNull();
     expect(toSite(row({ published_snapshot: { foo: 1 } })).published_snapshot).toBeNull();
+  });
+});
+
+describe('toSiteListPreview', () => {
+  it('keeps of the home page only what colours the tile, plus tagline and claim', () => {
+    const id = (value: string) => () => value;
+    const blocks = [
+      {
+        ...defaultSiteBlock('hero', id('hero')),
+        layout: 'vollbild' as const,
+        claim: {
+          type: 'doc' as const,
+          content: [
+            { type: 'paragraph' as const, content: [{ type: 'text' as const, text: 'Mehr Grün' }] },
+          ],
+        },
+      },
+      { ...defaultSiteBlock('heroImage', id('bild')), imageUrl: '/b.jpg', hidden: true },
+      { ...defaultSiteBlock('contact', id('kontakt')), background: 'hell' as const },
+    ];
+    const site = toSite(
+      row({
+        sections: {
+          pages: [
+            { id: 'start', slug: '', title: '', blocks },
+            { id: 'mehr', slug: 'mehr', title: 'Mehr', blocks: [defaultSiteBlock('faq', id('x'))] },
+          ],
+        } as unknown as UserSiteRow['sections'],
+      })
+    );
+    expect(toSiteListPreview(site)).toEqual({
+      tagline: 'Für unsere Stadt',
+      claim: 'Mehr Grün',
+      blocks: [
+        { id: 'hero', type: 'hero', layout: 'vollbild' },
+        { id: 'bild', type: 'heroImage', hidden: true, imageUrl: '/b.jpg' },
+        { id: 'kontakt', type: 'contact', background: 'hell', backgroundImageUrl: '' },
+      ],
+    });
+  });
+
+  it('is null without sections and for a stored value that is not one', () => {
+    expect(toSiteListPreview(toSite(row({ sections: null })))).toBeNull();
+    expect(
+      toSiteListPreview(toSite(row({ sections: {} as unknown as UserSiteRow['sections'] })))
+    ).toBeNull();
   });
 });
