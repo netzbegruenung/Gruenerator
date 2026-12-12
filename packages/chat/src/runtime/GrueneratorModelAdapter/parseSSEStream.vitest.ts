@@ -617,6 +617,31 @@ describe('parseSSEStream — tool-call ids stay unique (GlitchTip #660)', () => 
     expect(content.filter(isCard).map((c) => c.toolCallId)).toEqual(['fresh']);
   });
 
+  it('shows the result of an approved call next to its approval (#6561)', async () => {
+    const content = await contentWith(
+      [
+        {
+          event: 'tool_step_start',
+          data: { stepId: 'granted', toolName: 'site_neu_aufbauen', args: { site: 's' } },
+        },
+        {
+          event: 'tool_step_result',
+          data: {
+            stepId: 'granted',
+            toolName: 'site_neu_aufbauen',
+            ok: true,
+            result: { changed: ['b1'] },
+          },
+        },
+      ],
+      { knownToolCallIds: new Set(['granted']), approvedCallIds: new Set(['granted']) }
+    );
+    const cards = content.filter(isCard);
+    expect(cards.map((c) => c.toolCallId)).toEqual(['granted__run']);
+    expect(cards[0]?.toolName).toBe('site_neu_aufbauen');
+    expect(cards[0]?.result).toMatchObject({ changed: ['b1'] });
+  });
+
   it('gives fabricated cards distinct ids within the same millisecond', async () => {
     vi.spyOn(Date, 'now').mockReturnValue(1_000);
     const content = await contentWith(
