@@ -99,6 +99,14 @@ describe('SitesOverviewPage', () => {
     expect(where).toHaveAttribute('data-from-overview', 'true');
   });
 
+  it('pins the actions menu of a published site onto its thumbnail', () => {
+    setList([summary('anna-wien', { is_published: true })]);
+    renderOverview();
+    const wrapper = screen.getByRole('button', { name: 'Aktionen' }).closest('div');
+    expect(wrapper).toHaveClass('absolute', 'z-[2]');
+    expect(wrapper).not.toHaveClass('relative');
+  });
+
   it('opens the create flow from the button', async () => {
     setList([summary('anna')]);
     renderOverview();
