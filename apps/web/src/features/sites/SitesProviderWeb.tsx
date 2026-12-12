@@ -5,6 +5,8 @@ import ErrorBoundary from '../../components/ErrorBoundary';
 import useAuth from '../../hooks/useAuth';
 import { useCollaborationConfig } from '../../hooks/useCollaborationConfig';
 
+import { SITES_ASSISTANT } from './SitesChat';
+
 interface SitesProviderWebProps {
   children: ReactNode;
 }
@@ -54,6 +56,7 @@ export function SitesProviderWeb({ children }: SitesProviderWebProps) {
         logout={logout}
         reportError={reportError}
         collaboration={collaboration}
+        assistant={SITES_ASSISTANT}
       >
         {children}
       </SitesProvider>

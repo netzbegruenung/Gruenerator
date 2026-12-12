@@ -60,6 +60,8 @@ interface GrueneratorThreadProps {
   showMessageActions?: boolean;
   /** „Als <Rolle>" over the person's messages. On by default. */
   showRoleBadge?: boolean;
+  /** Start suggestions on the empty thread instead of the agent's (an editor's own tasks). */
+  openingQuestions?: readonly string[];
   composerSlots?: {
     aboveInput?: ReactNode;
     belowInput?: ReactNode;
@@ -163,6 +165,7 @@ export function GrueneratorThread({
   showModelPicker,
   showMessageActions = true,
   showRoleBadge = true,
+  openingQuestions,
   composerSlots,
   requireProfileHydration,
   enableSearch = false,
@@ -257,7 +260,9 @@ export function GrueneratorThread({
                   <WelcomeScreen
                     firstName={firstName ?? null}
                     description={activeAgent?.description}
-                    questions={activeAgent?.openingQuestions?.map((text) => ({ text }))}
+                    questions={(openingQuestions ?? activeAgent?.openingQuestions)?.map((text) => ({
+                      text,
+                    }))}
                     avatar={activeAgent?.avatar}
                     {...(activeAgent?.icon ? { icon: activeAgent.icon } : {})}
                     {...(activeAgent?.welcomeQuestion

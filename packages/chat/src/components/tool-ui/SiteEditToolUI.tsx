@@ -1,10 +1,6 @@
 'use client';
 
-import {
-  SITE_AI_EDIT_EVENT,
-  SITE_UNDO_GONE_CODE,
-  type SiteAiEditEventDetail,
-} from '@gruenerator/contracts';
+import { SITE_AI_EDIT_EVENT, type SiteAiEditEventDetail } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { useAnnouncement } from '@gruenerator/ui';
 import { Check, Undo2 } from 'lucide-react';
