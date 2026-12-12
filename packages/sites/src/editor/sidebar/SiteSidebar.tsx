@@ -106,7 +106,14 @@ export function SiteSidebarPanel({ handle }: { handle?: string }) {
     >
       {/* `.section-editor-panel`: focus inside keeps the field highlight (useFieldRegistry). */}
       {/* On a phone the sheet titles itself; the panel's own first heading would repeat it. */}
-      <div className="section-editor-panel max-canvas-mobile:[&_.section-heading]:hidden">
+      <div
+        className={
+          tab === 'chat'
+            ? // The chat fills the panel, so its composer sits at the bottom like in Docs.
+              'section-editor-panel flex min-h-0 flex-1 flex-col'
+            : 'section-editor-panel max-canvas-mobile:[&_.section-heading]:hidden'
+        }
+      >
         {content}
       </div>
     </SidebarPanel>
