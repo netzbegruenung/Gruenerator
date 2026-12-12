@@ -10,7 +10,7 @@ import { FiX } from 'react-icons/fi';
 import { useDraft, useDraftReader } from '../../draft/SiteDraftContext';
 import { useSitesAssistant } from '../../SitesContext';
 import { useEditorStore } from '../../stores/editorStore';
-import { SITE_BLOCK_UI } from '../blockUi';
+import { blockLabels } from '../sidebar/blockLabels';
 import { revealBlock } from '../sidebar/revealBlock';
 
 /**
@@ -67,9 +67,11 @@ export function SiteAssistantTab() {
 function SelectionChip() {
   const blockId = useEditorStore((s) => s.selection?.blockId ?? null);
   const select = useEditorStore((s) => s.select);
+  // Same name as in „Seite ordnen“: the second quote on a page is „Zitat 2“.
   const label = useDraft((d) => {
-    const block = blockId ? siteBlocksOf(d.pages).find((b) => b.id === blockId) : null;
-    return block ? SITE_BLOCK_UI[block.type].label : null;
+    if (!blockId) return null;
+    const page = d.pages.find((p) => p.blocks.some((b) => b.id === blockId));
+    return page ? (blockLabels(page.blocks).get(blockId) ?? null) : null;
   });
   if (!label) return null;
   return (
