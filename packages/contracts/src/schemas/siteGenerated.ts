@@ -2,6 +2,8 @@
  * The generated content as the standard page. Shared by the editor's create flow and the API's
  * chat and MCP tools, so both build the same page from the same model output.
  */
+import { z } from 'zod';
+
 import { richTextDocFromPlainText } from './richtext.js';
 import { claimFromText } from './siteClaim.js';
 import { type SiteOpInput } from './siteOps.js';
@@ -88,8 +90,10 @@ function plainToMarkdown(text: string): string {
     .join('\n\n');
 }
 
+/** The address only if `set_page` would take it (same check as `contact_email` there). */
+const siteEmail = z.string().email().max(254);
 const emailOrEmpty = (value: string): string =>
-  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()) ? value.trim() : '';
+  siteEmail.safeParse(value.trim()).success ? value.trim() : '';
 
 /**
  * The generated content as one operation list that rebuilds an existing site's home page: the
