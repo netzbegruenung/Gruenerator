@@ -1611,7 +1611,12 @@ async function buildStreamContextInner({
     initialState.sitesEntitled = await isUserSitesEntitled(user.id).catch(() => false);
     // KI-Seitenleiste: the Website open in the editor, after the editor-role check.
     if (initialState.sitesEntitled && rawCurrentSite) {
-      initialState.siteScope = await resolveSiteScope(user.id, rawCurrentSite).catch(() => null);
+      initialState.siteScope = await resolveSiteScope(user.id, rawCurrentSite).catch(
+        (err: unknown) => {
+          log.warn('[StreamContext] Could not bind the turn to its website (continuing):', err);
+          return null;
+        }
+      );
     }
   }
   if (memoryContext) {

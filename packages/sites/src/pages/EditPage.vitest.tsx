@@ -43,6 +43,7 @@ vi.mock('../SitesContext', () => ({
     create: '/sites/erstellen',
     site: (handle: string) => `/sites/${handle}`,
   }),
+  useSitesAssistant: () => null,
 }));
 vi.mock('../preview/SitePreviewFrame', () => ({ SitePreviewFrame: () => <div /> }));
 
