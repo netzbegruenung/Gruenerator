@@ -1,8 +1,11 @@
 import {
+  claimText,
   previewSiteSnapshotSchema,
   publishedSiteSnapshotSchema,
+  siteSectionsSchema,
   snapshotDiffers,
   type Site,
+  type SiteListPreview,
 } from '@gruenerator/contracts';
 
 import { type UserSiteRawRow } from '../../database/schema/sites.js';
@@ -57,4 +60,31 @@ export function hasUnpublishedChanges(row: UserSiteRawRow): boolean {
   const stored = publishedSiteSnapshotSchema.safeParse(row.published_snapshot);
   if (!stored.success) return true;
   return snapshotDiffers(toDraft(row), stored.data);
+}
+
+/**
+ * What the overview tile draws: the home page's blocks reduced to what decides their colour, plus
+ * tagline and claim. Read from the row, so a draft shows its last published (or initial) state.
+ */
+export function toSiteListPreview(
+  site: Pick<Site, 'sections' | 'tagline'>
+): SiteListPreview | null {
+  // `toDraft` casts the stored JSON; an old or broken value must not take the whole list down.
+  const sections = siteSectionsSchema.safeParse(site.sections);
+  const home = sections.success ? sections.data.pages[0] : undefined;
+  if (!home) return null;
+  const hero = home.blocks.find((block) => block.type === 'hero');
+  return {
+    tagline: site.tagline ?? '',
+    claim: hero?.type === 'hero' ? claimText(hero.claim) : '',
+    blocks: home.blocks.map((block) => ({
+      id: block.id,
+      type: block.type,
+      ...(block.hidden ? { hidden: true } : {}),
+      ...(block.background ? { background: block.background } : {}),
+      ...(block.type === 'hero' && block.layout ? { layout: block.layout } : {}),
+      ...(block.type === 'contact' ? { backgroundImageUrl: block.backgroundImageUrl } : {}),
+      ...(block.type === 'heroImage' ? { imageUrl: block.imageUrl } : {}),
+    })),
+  };
 }
