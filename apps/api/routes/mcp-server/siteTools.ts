@@ -4,8 +4,9 @@
  *
  * Registriert nur bei Sites-Freischaltung (`sitesEntitled` in `serverFactory.ts`, aus dem
  * je Anfrage frisch geladenen Profil); ohne sie stehen die Werkzeuge nicht in der Liste.
- * Veröffentlichen ist nach außen sichtbar; im Chat fragt das Freigabe-Gate, hier die
- * Zwei-Schritt-Bestätigung `confirm=true`. Links kommen absolut zurück.
+ * Veröffentlichen ist nach außen sichtbar, Neu-Aufbauen ersetzt die ganze Startseite; im Chat
+ * fragt dafür das Freigabe-Gate, hier die Zwei-Schritt-Bestätigung `confirm=true`. Links kommen
+ * absolut zurück. „Zurücknehmen“ gibt es nur in der Chat-Oberfläche: `undo` fällt hier weg.
  */
 import { z } from 'zod';
 
@@ -13,6 +14,7 @@ import {
   makeSiteCreateTool,
   makeSiteEditTool,
   makeSitePublishTool,
+  makeSiteRebuildTool,
   makeSitesReadTool,
 } from '../chat/agents/siteTools.js';
 
@@ -25,6 +27,7 @@ export const SITES_MCP_READ_TOOL = 'sites_lesen';
 export const SITES_MCP_CREATE_TOOL = 'site_anlegen';
 export const SITES_MCP_EDIT_TOOL = 'site_bearbeiten';
 export const SITES_MCP_PUBLISH_TOOL = 'site_veroeffentlichen';
+export const SITES_MCP_REBUILD_TOOL = 'site_neu_aufbauen';
 
 /** `editor_link` on any level → absolute, so the link works outside the app. */
 export function absolutizeEditorLinks(value: unknown): unknown {
@@ -64,7 +67,7 @@ function foldErrorDetails(result: unknown): unknown {
   return { error: lines.join('\n') };
 }
 
-/** Absolute links, readable errors, and (for publishing) the `confirm=true` step. */
+/** Absolute links, readable errors, no undo handle, and (when asked) the `confirm=true` step. */
 function wrapped(base: Tool, confirmNote: ((args: ToolArgs) => string) | null = null): Tool {
   return {
     ...base,
@@ -74,10 +77,30 @@ function wrapped(base: Tool, confirmNote: ((args: ToolArgs) => string) | null = 
         return { needsConfirmation: true, note: confirmNote(rest) };
       }
       const result: unknown = await base.execute!(rest as never, options);
-      return absolutizeEditorLinks(foldErrorDetails(result)) as Record<string, unknown>;
+      return absolutizeEditorLinks(foldErrorDetails(withoutUndo(result))) as Record<
+        string,
+        unknown
+      >;
     },
   } as Tool;
 }
+
+/** The undo button lives in the chat UI; an MCP client has no way to press it. */
+function withoutUndo(result: unknown): unknown {
+  if (!result || typeof result !== 'object' || !('undo' in result)) return result;
+  const { undo: _undo, ...rest } = result as Record<string, unknown>;
+  return rest;
+}
+
+const rebuildNote = (args: ToolArgs) =>
+  `Die Startseite der Website „${String(args.site ?? '')}“ ganz neu aufbauen? Titel, Untertitel, Spruch und alle Blöcke der Startseite werden ersetzt; Unterseiten, Impressum und Farbschema bleiben. Frage die Person und rufe das Werkzeug erst mit confirm=true erneut auf.`;
+
+const CONFIRM_SHAPE = {
+  confirm: z
+    .boolean()
+    .optional()
+    .describe('Erst nach ausdrücklichem Ja der Person auf true setzen.'),
+};
 
 const publishNote = (args: ToolArgs) =>
   args.veroeffentlichen === false
@@ -117,11 +140,12 @@ export function registerSiteTools(
     title: 'Website veröffentlichen',
     description:
       'Veröffentlicht den aktuellen Entwurf einer Website unter grsites.de (veroeffentlichen=true) oder nimmt sie offline (false). Nur Admins der Website. Zweischrittig: ohne confirm=true kommt nur eine Bestätigungsfrage zurück, und nichts ändert sich. Fehlt noch etwas (meist das Impressum, das die Person im Editor einträgt), kommen die Hindernisse mit Pfad zurück.',
-    extraShape: {
-      confirm: z
-        .boolean()
-        .optional()
-        .describe('Erst nach ausdrücklichem Ja der Person auf true setzen.'),
-    },
+    extraShape: CONFIRM_SHAPE,
+  });
+  registerAiTool(server, SITES_MCP_REBUILD_TOOL, wrapped(makeSiteRebuildTool(ctx), rebuildNote), {
+    title: 'Website neu aufbauen',
+    description:
+      'Baut die Startseite einer bestehenden Website aus einer Beschreibung ganz neu (Titel, Untertitel, Spruch, alle Blöcke der Startseite, mit Stockbildern). Unterseiten, Impressum und Farbschema bleiben, veröffentlicht wird nichts. Nur wenn die Person von vorn anfangen will; einzelne Änderungen macht site_bearbeiten. Zweischrittig: ohne confirm=true kommt nur eine Bestätigungsfrage zurück. Dauert bis zu zwei Minuten.',
+    extraShape: CONFIRM_SHAPE,
   });
 }
