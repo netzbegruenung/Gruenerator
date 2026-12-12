@@ -24,7 +24,9 @@ import {
   siteBlockSpec,
   siteBlockTypeSchema,
   siteHeaderStyleSchema,
+  siteCardColumnsSchema,
   siteHeroLayoutSchema,
+  siteImagePositionSchema,
   siteImageFocusSchema,
   sitePageListSchema,
   sitePagesIssuePath,
@@ -202,15 +204,15 @@ function readField(fields: Y.Map<unknown>, key: SiteFieldKey): SiteFieldValues[S
 const OWN_SCALARS: { [T in SiteBlockType]: readonly string[] } = {
   hero: ['layout'],
   about: ['title'],
-  text: ['title', 'lead'],
+  text: ['title', 'lead', 'imageUrl', 'imageFocus', 'imagePosition'],
   quote: ['text', 'author', 'role'],
   callout: ['title', 'text', 'buttonLabel', 'buttonUrl'],
-  highlights: ['title'],
+  highlights: ['title', 'columns'],
   faq: ['title'],
   milestones: ['title'],
   heroImage: ['imageUrl', 'imageFocus', 'title', 'subtitle'],
-  themes: [],
-  actions: [],
+  themes: ['columns'],
+  actions: ['columns'],
   socialFeed: ['title', 'instagramUsername'],
   contact: ['title', 'backgroundImageUrl', 'backgroundFocus'],
 };
@@ -271,6 +273,16 @@ function readScalar(key: string, value: unknown, fallback: unknown): unknown {
     return parsed.success ? parsed.data : undefined;
   }
   if (key === 'headingBar') return typeof value === 'boolean' ? value : undefined;
+  if (key === 'imagePosition') {
+    const parsed = siteImagePositionSchema.safeParse(value);
+    return parsed.success ? parsed.data : undefined;
+  }
+  if (key === 'columns') {
+    const parsed = siteCardColumnsSchema.safeParse(value);
+    return parsed.success ? parsed.data : undefined;
+  }
+  // A field the type's defaults leave out is optional: unset unless the doc holds a value.
+  if (fallback === undefined) return typeof value === 'string' && value !== '' ? value : undefined;
   if (typeof fallback === 'boolean') return typeof value === 'boolean' ? value : fallback;
   return str(value, typeof fallback === 'string' ? fallback : '');
 }
@@ -905,15 +917,21 @@ type OpTarget = string | typeof FRAGMENT;
 const BLOCK_OP_KEYS: { [T in SiteBlockType]: Partial<Record<string, OpTarget>> } = {
   hero: { layout: 'layout' },
   about: { title: 'title', text: FRAGMENT },
-  text: { title: 'title', subtitle: 'lead', text: FRAGMENT },
+  text: {
+    title: 'title',
+    subtitle: 'lead',
+    text: FRAGMENT,
+    image: 'imageUrl',
+    imagePosition: 'imagePosition',
+  },
   quote: { text: 'text', title: 'author', subtitle: 'role' },
   callout: { title: 'title', text: 'text', button: 'buttonLabel', link: 'buttonUrl' },
-  highlights: { title: 'title' },
+  highlights: { title: 'title', columns: 'columns' },
   faq: { title: 'title' },
   milestones: { title: 'title' },
   heroImage: { title: 'title', subtitle: 'subtitle', image: 'imageUrl' },
-  themes: {},
-  actions: {},
+  themes: { columns: 'columns' },
+  actions: { columns: 'columns' },
   socialFeed: { title: 'title', instagramUsername: 'instagramUsername' },
   contact: { title: 'title', image: 'backgroundImageUrl' },
 };
@@ -943,6 +961,8 @@ const BLOCK_FIELD_NAMES = [
   'image',
   'layout',
   'background',
+  'imagePosition',
+  'columns',
   'instagramUsername',
   'author',
   'role',

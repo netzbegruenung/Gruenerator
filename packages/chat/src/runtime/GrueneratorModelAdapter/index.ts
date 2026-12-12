@@ -387,7 +387,12 @@ export function createGrueneratorModelAdapter(
             callbacks,
             resumeOutcome,
             config.agentId ? { agentId: config.agentId } : undefined,
-            { knownToolCallIds }
+            {
+              knownToolCallIds,
+              approvedCallIds: new Set(
+                decided.filter((p) => p.approval?.approved === true).map((p) => p.toolCallId)
+              ),
+            }
           );
           // Ein freigegebenes Werkzeug kann im Browser weiterlaufen
           // (`tabelle_auswerten` → `run_python`): ausführen und fortsetzen wie

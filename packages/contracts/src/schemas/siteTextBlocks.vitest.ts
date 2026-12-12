@@ -146,6 +146,42 @@ describe('bar under a heading', () => {
   });
 });
 
+describe('layout variants', () => {
+  const text = (extra: Record<string, unknown>) =>
+    ({
+      id: 'tx',
+      type: 'text',
+      title: 'Weg',
+      lead: '',
+      content: rich('Hallo'),
+      ...extra,
+    }) as SiteBlock;
+
+  it('reaches the publish snapshot: a picture beside a text and the grid columns', () => {
+    const built = buildSiteSnapshot(
+      source(text({ imageUrl: '/api/share/abcdef12/preview', imagePosition: 'links' })),
+      'de-DE'
+    );
+    expect(built.ok && built.snapshot.sections.pages[0]!.blocks[1]).toMatchObject({
+      imageUrl: '/api/share/abcdef12/preview',
+      imagePosition: 'links',
+    });
+    const themes = { id: 'th', type: 'themes', columns: 2, items: [] } as SiteBlock;
+    const grid = buildSiteSnapshot(source(themes), 'de-DE');
+    expect(grid.ok && grid.snapshot.sections.pages[0]!.blocks[1]).toMatchObject({ columns: 2 });
+  });
+
+  it('keeps a text block without a picture as it was', () => {
+    const built = buildSiteSnapshot(source(text({})), 'de-DE');
+    expect(built.ok && built.snapshot.sections.pages[0]!.blocks[1]).not.toHaveProperty('imageUrl');
+  });
+
+  it('drops a stored value out of range from the preview', () => {
+    const preview = buildSitePreviewSnapshot(source(text({ imagePosition: 'oben' })), 'de-DE');
+    expect(preview.sections.pages[0]!.blocks[1]).toMatchObject({ imagePosition: undefined });
+  });
+});
+
 describe.each(CASES.map((c) => [c.block.type, c] as const))(
   '%s block',
   (_type, { block, broken }) => {

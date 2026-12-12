@@ -35,7 +35,7 @@ import { isUserSitesEntitled } from '../user/sitesEntitlement.js';
 import { resolvePublishLocale } from './publishLocale.js';
 import { getSiteRoles, requireSiteRole } from './siteAccess.js';
 import { readSiteDraft, siteRoom } from './siteDraftDoc.js';
-import { toSite } from './siteMapper.js';
+import { toSite, toSiteListPreview } from './siteMapper.js';
 import { siteAccountLockKey, siteGroupLockKey } from './userSiteTrash.js';
 
 const log = createLogger('siteService');
@@ -100,6 +100,7 @@ export async function listSitesFor(userId: string): Promise<SiteListItem[]> {
       updated_at: site.updated_at,
       profile_image: site.profile_image,
       theme: site.theme,
+      preview: toSiteListPreview(site),
       role,
       group: row.group_id && row.group_name ? { id: row.group_id, name: row.group_name } : null,
       is_creator: row.user_id === userId,

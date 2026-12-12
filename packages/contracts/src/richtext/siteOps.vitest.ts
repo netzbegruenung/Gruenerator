@@ -222,6 +222,60 @@ describe('applySiteOps', () => {
     expect(blockOf(after, 'highlights').items[0]).toMatchObject({ title: 'Klima', text: 'Solar.' });
   });
 
+  it('sets the layout variants: a picture beside a text, columns of a card grid', () => {
+    const ydoc = seeded();
+    const added = applySiteOps(ydoc, ops([{ op: 'add_block', type: 'text', title: 'Weg' }]), {
+      newId: seqId,
+    });
+    expect(added.ok).toBe(true);
+    // A text block without a picture stays as it was: no empty image field appears.
+    expect(blockOf(decodeSiteDraft(ydoc), 'text')).not.toHaveProperty('imageUrl');
+
+    const draft = decodeSiteDraft(ydoc);
+    const text = blockOf(draft, 'text');
+    const themes = blockOf(draft, 'themes');
+    const revs = siteDraftRevs(draft);
+    const result = applySiteOps(
+      ydoc,
+      ops([
+        {
+          op: 'set_block',
+          block: text.id,
+          rev: revs[text.id],
+          image: '/api/share/abcdef12/preview',
+          imagePosition: 'links',
+        },
+        { op: 'set_block', block: themes.id, rev: revs[themes.id], columns: 2 },
+      ])
+    );
+    expect(result.ok).toBe(true);
+    const after = decodeSiteDraft(ydoc);
+    expect(blockOf(after, 'text')).toMatchObject({
+      imageUrl: '/api/share/abcdef12/preview',
+      imagePosition: 'links',
+    });
+    expect(blockOf(after, 'themes').columns).toBe(2);
+  });
+
+  it('refuses a variant the block type does not have and a column count out of range', () => {
+    const ydoc = seeded();
+    const draft = decodeSiteDraft(ydoc);
+    const contact = blockOf(draft, 'contact');
+    const result = applySiteOps(
+      ydoc,
+      ops([
+        { op: 'set_block', block: contact.id, rev: siteDraftRevs(draft)[contact.id], columns: 3 },
+      ])
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      issues: [{ message: expect.stringContaining('„columns“') }],
+    });
+    expect(() =>
+      ops([{ op: 'set_block', block: contact.id, rev: '00000000', columns: 4 }])
+    ).toThrow();
+  });
+
   it('refuses a new length overflow but not an old flaw elsewhere on the page', () => {
     const ydoc = seeded();
     const draft = decodeSiteDraft(ydoc);

@@ -1,5 +1,5 @@
 import {
-  type SiteBlock,
+  type SiteGroundBlock,
   type SiteBlockBackground,
   type SiteVariant,
   type SupportedLocale,
@@ -21,6 +21,12 @@ interface Palette {
   deeper: string;
   vivid: string;
   scrim: string;
+  /** Headings on the light grounds. */
+  heading: string;
+  /** The action on the dark grounds. */
+  highlight: string;
+  /** Text on the vivid ground. */
+  vividInk: string;
 }
 
 // Mirrors the --site-palette-* values in styles/tokens.css; swatches.vitest.ts reads the CSS and
@@ -34,6 +40,9 @@ const PALETTES: Record<SupportedLocale, Palette> = {
     deeper: '#00261a',
     vivid: '#00cc4f',
     scrim: '#00261a',
+    heading: '#005538',
+    highlight: '#beff60',
+    vividInk: '#00261a',
   },
   'de-AT': {
     paper: '#ffffff',
@@ -44,6 +53,9 @@ const PALETTES: Record<SupportedLocale, Palette> = {
     deeper: '#1b6630',
     vivid: '#56af31',
     scrim: '#1b6630',
+    heading: '#257639',
+    highlight: '#fcec00',
+    vividInk: '#000000',
   },
 };
 
@@ -54,21 +66,49 @@ function groundColour(palette: Palette, ground: SiteGround): string {
   return ground === 'photo' ? palette.scrim : palette[ground];
 }
 
+export interface PreviewBand {
+  key: string;
+  ground: SiteGround;
+  colour: string;
+  /** Heading colour on this ground, as `[data-ground]` in tokens.css sets it. */
+  heading: string;
+  /** Button colour and its text on this ground. */
+  action: string;
+  actionInk: string;
+}
+
+/** The heading and button colours each ground carries in tokens.css. */
+function groundInk(
+  palette: Palette,
+  ground: SiteGround
+): Omit<PreviewBand, 'key' | 'ground' | 'colour'> {
+  if (ground === 'vivid') {
+    return { heading: palette.vividInk, action: palette.deep, actionInk: palette.paper };
+  }
+  if (ground === 'deep' || ground === 'deeper' || ground === 'photo') {
+    const actionInk = ground === 'deeper' ? palette.deeper : palette.deep;
+    return { heading: palette.paper, action: palette.highlight, actionInk };
+  }
+  return { heading: palette.heading, action: palette.deep, actionInk: palette.paper };
+}
+
 /**
  * The page in miniature: one band per part from top to bottom (header, each shown block, footer),
  * painted as the page paints them in this variant. Keyed by block id, so a list keeps its rows.
  */
 export function variantPreview(
-  blocks: readonly SiteBlock[],
+  blocks: readonly SiteGroundBlock[],
   hasPortrait: boolean,
   variant: SiteVariant,
   locale: SupportedLocale
-): { key: string; colour: string }[] {
+): PreviewBand[] {
   const palette = PALETTES[locale];
   const grounds = blockGrounds(blocks, variant, locale, hasPortrait);
-  const band = (key: string, ground: SiteGround) => ({
+  const band = (key: string, ground: SiteGround): PreviewBand => ({
     key,
+    ground,
     colour: groundColour(palette, ground),
+    ...groundInk(palette, ground),
   });
   return [
     band('header', HEADER_GROUND),
