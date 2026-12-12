@@ -134,7 +134,7 @@ export function registerSiteTools(
   registerAiTool(server, SITES_MCP_EDIT_TOOL, wrapped(makeSiteEditTool(ctx)), {
     title: 'Website bearbeiten',
     description:
-      'Ändert den privaten Entwurf einer Website mit bis zu 20 Operationen, alle oder keine (set_page, set_block, add_block, move_block, hide_block, remove_block, add_item, set_item, move_item, remove_item, add_page, set_subpage, move_page, remove_page; Knopf-Links auf Unterseiten als page:<Seiten-Id>). Ids und rev vorher aus sites_lesen. Texte als einfaches Markdown (Absätze, ## und ###, Listen, fett, kursiv); Bilder als stock:<Stichwort>, mediathek:<id> oder Bildpfad aus sites_lesen, keine fremden URLs. Bei error="changed" neu lesen und mit den neuen revs wiederholen. Online geht die Änderung erst mit site_veroeffentlichen.',
+      'Ändert den privaten Entwurf einer Website mit bis zu 20 Operationen, alle oder keine (set_page, set_block, add_block, duplicate_block, move_block, hide_block, remove_block, add_item, set_item, move_item, remove_item, add_page, set_subpage, move_page, remove_page, reset_page; Knopf-Links auf Unterseiten als page:<Seiten-Id>). Zitat: der Satz ohne Anführungszeichen in text, der Name in title, die Funktion in subtitle. Ids und rev vorher aus sites_lesen. Texte als einfaches Markdown (Absätze, ## und ###, Listen, fett, kursiv); Bilder als stock:<Stichwort>, mediathek:<id> oder Bildpfad aus sites_lesen, keine fremden URLs. Bei error="changed" neu lesen und mit den neuen revs wiederholen. Online geht die Änderung erst mit site_veroeffentlichen.',
   });
   registerAiTool(server, SITES_MCP_PUBLISH_TOOL, wrapped(makeSitePublishTool(ctx), publishNote), {
     title: 'Website veröffentlichen',
