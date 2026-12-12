@@ -94,6 +94,8 @@ interface OutlineBlock {
   text?: string;
   image?: string;
   layout?: string;
+  imagePosition?: string;
+  columns?: number;
   instagramUsername?: string;
   author?: string;
   role?: string;
@@ -156,6 +158,9 @@ function outlineBlock(block: SiteBlock, rev: string): OutlineBlock {
         title: block.title,
         subtitle: block.lead,
         text: siteRichTextToMarkdown(block.content),
+        ...(block.imageUrl
+          ? { image: block.imageUrl, imagePosition: block.imagePosition ?? 'rechts' }
+          : {}),
       };
     case 'quote':
       return { ...base, text: block.text, title: block.author, subtitle: block.role };
@@ -172,6 +177,7 @@ function outlineBlock(block: SiteBlock, rev: string): OutlineBlock {
       return {
         ...base,
         title: block.title,
+        ...(block.type === 'highlights' && block.columns ? { columns: block.columns } : {}),
         items: block.items.map((item) => ({ id: item.id, title: item.title, text: item.text })),
       };
     case 'faq':
@@ -195,6 +201,7 @@ function outlineBlock(block: SiteBlock, rev: string): OutlineBlock {
     case 'themes':
       return {
         ...base,
+        ...(block.columns ? { columns: block.columns } : {}),
         items: block.items.map((item) => ({
           id: item.id,
           title: item.title,
@@ -206,6 +213,7 @@ function outlineBlock(block: SiteBlock, rev: string): OutlineBlock {
     case 'actions':
       return {
         ...base,
+        ...(block.columns ? { columns: block.columns } : {}),
         items: block.items.map((item) => ({
           id: item.id,
           title: item.text,

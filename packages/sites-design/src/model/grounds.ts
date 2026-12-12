@@ -1,6 +1,6 @@
 import {
   isPhotoHeroLayout,
-  type SiteBlock,
+  type SiteGroundBlock,
   type SiteBlockBackground,
   type SiteBlockType,
   type SiteVariant,
@@ -93,10 +93,10 @@ export function backgroundGround(
  * Whether a photo is the block's background: a banner or contact with a photo, or the full-bleed
  * hero with a portrait. A chosen background has no effect then, so the editor leaves it out.
  */
-export function blockOnPhoto(block: SiteBlock, hasPortrait: boolean): boolean {
+export function blockOnPhoto(block: SiteGroundBlock, hasPortrait: boolean): boolean {
   if (block.type === 'hero') return isPhotoHeroLayout(block.layout) && hasPortrait;
-  if (block.type === 'contact') return block.backgroundImageUrl !== '';
-  if (block.type === 'heroImage') return block.imageUrl !== '';
+  if (block.type === 'contact') return (block.backgroundImageUrl ?? '') !== '';
+  if (block.type === 'heroImage') return (block.imageUrl ?? '') !== '';
   return false;
 }
 
@@ -106,7 +106,7 @@ export function blockOnPhoto(block: SiteBlock, hasPortrait: boolean): boolean {
  * back to the deep green.
  */
 function ownGround(
-  block: SiteBlock,
+  block: SiteGroundBlock,
   variant: SiteVariant,
   locale: SupportedLocale,
   hasPortrait: boolean
@@ -147,7 +147,7 @@ function autoGround(
  * are skipped as neighbours, so the editor paints the others exactly as the published page does.
  */
 export function blockGrounds(
-  blocks: readonly SiteBlock[],
+  blocks: readonly SiteGroundBlock[],
   variant: SiteVariant,
   locale: SupportedLocale,
   hasPortrait: boolean,
@@ -155,12 +155,12 @@ export function blockGrounds(
 ): Map<string, SiteGround> {
   const grounds = new Map<string, SiteGround>();
   const shown = blocks.filter((block) => !block.hidden);
-  const chosen = (block: SiteBlock | undefined) =>
+  const chosen = (block: SiteGroundBlock | undefined) =>
     block?.background && !blockOnPhoto(block, hasPortrait)
       ? backgroundGround(block.background, locale)
       : null;
   let above: SiteGround | null = top;
-  let aboveType: SiteBlock['type'] | null = null;
+  let aboveType: SiteGroundBlock['type'] | null = null;
   let shownIndex = 0;
   for (const block of blocks) {
     const own = ownGround(block, variant, locale, hasPortrait);
@@ -188,7 +188,7 @@ export function blockGrounds(
  * never joined: each brings its own picture.
  */
 export function joinedToAbove(
-  blocks: readonly SiteBlock[],
+  blocks: readonly SiteGroundBlock[],
   grounds: ReadonlyMap<string, SiteGround>
 ): Set<string> {
   const joined = new Set<string>();

@@ -21,7 +21,7 @@ import { coerceSharepicVariants } from '../../hooks/useChatGraphStream';
 import { notifyError, notifyWarning } from '../../lib/notify';
 import { pickStageLabels } from '../../lib/progressLabels';
 import { parseSSELine } from '../../lib/sseParser';
-import { TOOL_APPROVAL_OPTIONS } from '../../lib/toolApproval';
+import { approvedRunCardId, TOOL_APPROVAL_OPTIONS } from '../../lib/toolApproval';
 import { dropDuplicateToolCalls } from '../../lib/toolCallParts';
 import { toolGrantPartFields, type McpToolGrant } from '../../lib/toolGrant';
 import {
@@ -148,6 +148,9 @@ async function* parseStream(
   // message, so a card rebuilt here would sit next to its original and crash
   // the message with "Duplicate key toolCallId-…". Events for these ids never
   // become a card.
+  // `approvedCallIds`: the known ids whose card is an approval the person just
+  // granted. The resume runs exactly these calls, so their steps DO become a
+  // card — under `approvedRunCardId`, next to the approval (#6561).
   // `effectsFrom`: the response replays a resumable turn from its first byte.
   // The message is rebuilt in full, but the effects of the first
   // `effectsFrom` events — the thread-created callback, toasts, editor ops,
@@ -156,6 +159,7 @@ async function* parseStream(
   carryOver?: {
     toolCalls?: ToolCallPart[];
     knownToolCallIds?: ReadonlySet<string>;
+    approvedCallIds?: ReadonlySet<string>;
     effectsFrom?: number;
   }
 ): AsyncGenerator<ChatModelRunResult, void> {
@@ -295,6 +299,7 @@ async function* parseStream(
   let activeToolCall: ToolCallPart | null = null;
   const allToolCalls: ToolCallPart[] = [...(carryOver?.toolCalls ?? [])];
   const knownToolCallIds = carryOver?.knownToolCallIds ?? new Set<string>();
+  const approvedCallIds = carryOver?.approvedCallIds ?? new Set<string>();
   // Agentic tool-loop steps, keyed by stepId. The loop can run several tools in
   // ONE model step (parallel tool calls), so their start/result events
   // interleave — a single `activeToolCall` would drop all but the last. Each
@@ -1037,12 +1042,16 @@ async function* parseStream(
               (pendingNarration.length > 0 ? pendingNarration.join(' ') : undefined);
             pendingNarration = [];
             const title = toolStepTitle(stepData);
+            const approvedRun = approvedCallIds.has(stepId);
             const alreadyKnown =
-              knownToolCallIds.has(stepId) ||
+              (knownToolCallIds.has(stepId) && !approvedRun) ||
               toolStepsById.has(stepId) ||
               allToolCalls.some((tc) => tc.toolCallId === stepId);
             if (!alreadyKnown) {
-              const toolCall = buildToolStepCard(stepData, title, cardNarration);
+              const built = buildToolStepCard(stepData, title, cardNarration);
+              const toolCall = approvedRun
+                ? { ...built, toolCallId: approvedRunCardId(stepId) }
+                : built;
               // Push immediately so a parallel sibling's start doesn't orphan this
               // card; the result updates it in place. orderPushCard breaks the
               // current text run so a preceding text_delta stays a separate segment.
