@@ -1,3 +1,4 @@
+import './canvasHost';
 import {
   pushRecentColor,
   type CanvasRecentColorsService,
