@@ -10,6 +10,7 @@ import { SliderDeckCard } from '../components/message-parts/SliderDeckCard';
 import { useChatConfigStore } from '../stores/chatConfigStore';
 import { useAgentStore } from '../stores/chatStore';
 import { useSharepicLiveStore } from '../stores/sharepicLiveStore';
+import { useSharepicReviewStore } from '../stores/sharepicReviewStore';
 import { axe } from '../test-utils';
 
 import { useSliderDeckArtifact } from './useSliderDeckArtifact';
@@ -236,5 +237,44 @@ describe('useSliderDeckArtifact thumbnails', () => {
     for (let i = 0; i < 6; i++) {
       expect(result.current.slideThumbnail(i) ?? '').not.toContain('old-');
     }
+  });
+});
+
+describe('a creator deck corrected after the turn', () => {
+  const slide = {
+    background: { kind: 'farbe', color: 'tanne' },
+    position: 'mitte',
+    align: 'links',
+    logo: false,
+    items: [{ type: 'headline', lines: ['Frohen Advent'] }],
+  };
+  const resized = {
+    creatorSpec: { locale: 'de-DE', format: 'story-portrait', slides: [slide, slide, slide] },
+    attributions: [null, null, null],
+    editorChangesDropped: true,
+  };
+
+  afterEach(() => {
+    useSharepicReviewStore.setState({ reviewed: {}, checking: {} });
+    useChatConfigStore.setState({ fetchSharepicState: undefined });
+  });
+
+  it('renders the corrected spec and leaves the canvas it let go of alone', async () => {
+    const renderSharepic = vi.fn().mockResolvedValue('data:image/png;base64,preview');
+    const fetchSharepicState = vi.fn();
+    useChatConfigStore.setState({ renderSharepic, fetchSharepicState });
+    useSharepicReviewStore.setState({ reviewed: { 'deck-1': resized } });
+
+    const { result } = renderHook(() =>
+      useSliderDeckArtifact({ ...deck, canvasId: 'c1' } as SharepicVariant)
+    );
+
+    expect(result.current.slideCount).toBe(3);
+    await waitFor(() => expect(renderSharepic).toHaveBeenCalled());
+    expect(renderSharepic.mock.calls[0]?.[1]).toMatchObject({
+      creatorSpec: { format: 'story-portrait' },
+      slide: 0,
+    });
+    expect(fetchSharepicState).not.toHaveBeenCalled();
   });
 });

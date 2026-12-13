@@ -11,11 +11,7 @@ import {
 import { Button, useAnnouncement } from '@gruenerator/ui';
 import { useState } from 'react';
 
-import { dropCachedSharepicRender } from '../../hooks/useSharepicThumbnail';
-import { useChatConfigStore } from '../../stores/chatConfigStore';
-import { useSharepicAltStore } from '../../stores/sharepicAltStore';
-import { useSharepicLiveStore } from '../../stores/sharepicLiveStore';
-import { useSharepicReviewStore } from '../../stores/sharepicReviewStore';
+import { applyCreatorQuickEdit } from './applyCreatorQuickEdit';
 
 import type { QuickEditMode } from './QuickEditPanel';
 
@@ -82,50 +78,13 @@ export function CreatorQuickEditPanel({
   const emptyField = mode === 'text' && Object.values(drafts).some((t) => t.trim().length === 0);
 
   const save = async () => {
-    const edit = useChatConfigStore.getState().quickEditCreatorSharepic;
-    if (!edit || !body) return;
+    if (!body) return;
     setBusy(true);
     setError(null);
-    try {
-      const res = await edit(threadId, variantId, body);
-      if (!res.ok) {
-        setError(res.error);
-        return;
-      }
-      const { creatorSpec, attributions, editorChangesDropped } = res.result;
-      const next: Record<string, unknown> = {
-        ...props,
-        creatorSpec,
-        attributions,
-        ...(editorChangesDropped && { editorChangesDropped: true }),
-      };
-      // The card and the panel render the corrected props, like after the vision review.
-      dropCachedSharepicRender(variantId);
-      useSharepicReviewStore.getState().setReviewed(variantId, next);
-      const live = useSharepicLiveStore.getState();
-      // The server dropped the alt texts of the replaced spec; so does the session.
-      useSharepicAltStore.getState().clear(variantId);
-      const active = live.activeVariant;
-      if (active?.variantId === variantId) {
-        const { confirmedAlts: _old, ...rest } = active;
-        if (editorChangesDropped) {
-          // The server let go of the canvas: the spec rules again.
-          live.dropEntry(variantId);
-          live.setActiveVariant({ ...rest, canvasId: null, initialProps: next });
-        } else if (active.confirmedAlts) {
-          live.setActiveVariant(rest);
-        }
-      } else if (editorChangesDropped) {
-        live.dropEntry(variantId);
-      }
-      // The mark pointed into the version that was just replaced.
-      live.setMarkedRegion(null);
-      onClose();
-    } catch {
-      setError('Die Änderung konnte nicht gespeichert werden.');
-    } finally {
-      setBusy(false);
-    }
+    const outcome = await applyCreatorQuickEdit(threadId, variantId, props, body);
+    setBusy(false);
+    if (outcome.ok) onClose();
+    else setError(outcome.error);
   };
 
   return (
