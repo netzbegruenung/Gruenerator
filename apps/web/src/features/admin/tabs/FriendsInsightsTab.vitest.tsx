@@ -3,12 +3,15 @@
  */
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { http, HttpResponse } from 'msw';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../../test/msw-server';
 import { axe, renderWithProviders, screen, userEvent, waitFor } from '../../../test-utils';
 
 import FriendsInsightsTab from './FriendsInsightsTab';
+
+const { renderFriendSharepic } = vi.hoisted(() => ({ renderFriendSharepic: vi.fn() }));
+vi.mock('../components/friendSharepicRender', () => ({ renderFriendSharepic }));
 
 const URL = 'http://localhost/api/friends/insights';
 
@@ -95,6 +98,22 @@ describe('FriendsInsightsTab', () => {
       ...over,
     });
 
+    beforeEach(() => {
+      // Jede Karte gilt sofort als sichtbar.
+      vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+          constructor(private cb: (e: { isIntersecting: boolean }[]) => void) {}
+          observe() {
+            this.cb([{ isIntersecting: true }]);
+          }
+          unobserve() {}
+          disconnect() {}
+        }
+      );
+      renderFriendSharepic.mockReset().mockRejectedValue(new Error('kein Canvas'));
+    });
+
     async function openTab() {
       server.use(http.get(URL, () => HttpResponse.json({ rows: [] })));
       renderWithProviders(<FriendsInsightsTab />);
@@ -167,6 +186,40 @@ describe('FriendsInsightsTab', () => {
       await userEvent.click(await screen.findByRole('option', { name: 'Größe' }));
       expect(await screen.findByRole('cell', { name: 'story-portrait' })).toBeInTheDocument();
       expect(dims).toEqual(['topic', 'format']);
+    });
+
+    it('renders the preview image when it is drawn and keeps the text card when it is not', async () => {
+      renderFriendSharepic.mockImplementation(async (v: { id: string }) => {
+        if (v.id === 'a') return 'data:image/png;base64,AAAA';
+        throw new Error('kein Canvas');
+      });
+      server.use(
+        http.get(GALLERY, () =>
+          HttpResponse.json({ items: [item('a'), item('b')], nextCursor: null })
+        ),
+        http.get(TRENDS, () => HttpResponse.json({ rows: [] }))
+      );
+      await openTab();
+      const img = await screen.findByRole('img', { name: 'Text a' });
+      expect(img).toHaveAttribute('src', 'data:image/png;base64,AAAA');
+      expect(await screen.findByText('Text b')).toBeInTheDocument();
+    });
+
+    it('sends topic=klima after choosing the topic', async () => {
+      const seen: string[] = [];
+      server.use(
+        http.get(GALLERY, ({ request }) => {
+          seen.push(new globalThis.URL(request.url).search);
+          return HttpResponse.json({ items: [], nextCursor: null });
+        }),
+        http.get(TRENDS, () => HttpResponse.json({ rows: [] }))
+      );
+      await openTab();
+      await screen.findByText('Noch keine Sharepics.');
+      await userEvent.click(screen.getByRole('combobox', { name: 'Thema' }));
+      await userEvent.click(await screen.findByRole('option', { name: 'Klima & Umwelt' }));
+      await waitFor(() => expect(seen.some((q) => q.includes('topic=klima'))).toBe(true));
+      expect(seen[0]).not.toContain('topic');
     });
   });
 });

@@ -7,6 +7,8 @@ import {
   type FriendSharepicTrendDimension,
   type FriendSuggestionKind,
   friendLandesverbandSchema,
+  topicCategorySchema,
+  type TopicCategory,
 } from '@gruenerator/contracts';
 import {
   Badge,
@@ -32,6 +34,7 @@ import { useId, useState } from 'react';
 
 import { TOPIC_CONFIG } from '../../monitor/topicConfig';
 import { AdminEmptyState, AdminPanel } from '../components/adminUi';
+import { FriendSharepicPreview } from '../components/FriendSharepicPreview';
 import { useFriendInsights } from '../hooks/useFriendInsights';
 import { useFriendSharepics, useFriendSharepicTrends } from '../hooks/useFriendSharepics';
 
@@ -220,12 +223,8 @@ function topicName(topic: string): string {
   return topic in TOPIC_CONFIG ? TOPIC_CONFIG[topic as keyof typeof TOPIC_CONFIG].name : topic;
 }
 
-/**
- * Vorschau ohne Chat-Laufzeit: Die Chat-Karte (`SharepicVariantCard`) hängt am
- * Artefakt-Store und am Canvas-Renderer des Chats und taugt nicht für eine
- * lesende Admin-Fläche; hier steht der Text der ersten Folie.
- */
-function SharepicPreview({ item }: { item: FriendSharepicItem }) {
+/** Textkarte, solange das Bild nicht da ist (oder nicht zu zeichnen war). */
+function SharepicTextCard({ item }: { item: FriendSharepicItem }) {
   const text = item.variant.altText ?? 'Keine Vorschau verfügbar.';
   return (
     <div className="flex aspect-[4/5] items-center justify-center rounded-lg bg-background-alt p-md text-center text-sm font-medium text-foreground-heading">
@@ -235,12 +234,39 @@ function SharepicPreview({ item }: { item: FriendSharepicItem }) {
 }
 
 function SharepicGallery({ query }: { query: FriendInsightsQuery }) {
+  const [topic, setTopic] = useState<TopicCategory | null>(null);
+  const topicId = useId();
   const { data, isPending, isError, hasNextPage, fetchNextPage, isFetchingNextPage } =
-    useFriendSharepics(query);
+    useFriendSharepics(topic ? { ...query, topic } : query);
   const items = data?.pages.flatMap((p) => p.items) ?? [];
 
   return (
-    <AdminPanel title="Entworfene Sharepics">
+    <AdminPanel
+      title="Entworfene Sharepics"
+      aside={
+        <div className="flex items-center gap-xs">
+          <label htmlFor={topicId} className="text-sm text-grey-600 dark:text-grey-400">
+            Thema
+          </label>
+          <Select
+            value={topic ?? ALL}
+            onValueChange={(v) => setTopic(v === ALL ? null : (v as TopicCategory))}
+          >
+            <SelectTrigger id={topicId} className="w-52">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>Alle Themen</SelectItem>
+              {topicCategorySchema.options.map((t) => (
+                <SelectItem key={t} value={t}>
+                  {TOPIC_CONFIG[t].name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      }
+    >
       {isPending ? (
         <Skeleton className="h-32 w-full" />
       ) : isError ? (
@@ -252,7 +278,10 @@ function SharepicGallery({ query }: { query: FriendInsightsQuery }) {
           <ul className="m-0 grid list-none grid-cols-2 gap-md p-0 md:grid-cols-3 lg:grid-cols-4">
             {items.map((item) => (
               <li key={item.variantId} className="flex flex-col gap-xs">
-                <SharepicPreview item={item} />
+                <FriendSharepicPreview
+                  variant={item.variant}
+                  fallback={<SharepicTextCard item={item} />}
+                />
                 <p className="m-0 text-xs text-grey-600 dark:text-grey-400">
                   {DAY_FORMAT.format(new Date(item.createdAt))}
                   {' · '}
