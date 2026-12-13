@@ -30,9 +30,8 @@ const COUNTERPART: Record<SharepicSize, { size: SharepicSize; label: string }> =
 
 /**
  * One chip under a chat creator sharepic that resizes it in place — the same
- * quick edit as „Größe ändern" in the panel, without a model turn. Like the
- * panel, it lets go of the canvas the chat minted: the canvas stays in the
- * Mediathek, the card follows the resized spec. Hidden while a turn runs,
+ * quick edit as „Größe ändern" in the panel, without a model turn. The canvas
+ * the chat saved it as is resized with it, unless the editor changed it. Hidden while a turn runs,
  * because the variant is persisted only when the turn ends.
  */
 export function SharepicSizeChip({ variant }: { variant: SharepicVariant }) {
@@ -53,9 +52,13 @@ export function SharepicSizeChip({ variant }: { variant: SharepicVariant }) {
     if (busy) return;
     setBusy(true);
     setAnnouncement('');
-    const outcome = await applyCreatorQuickEdit(threadId, variant.id, props, {
-      size: target.size,
-    });
+    const outcome = await applyCreatorQuickEdit(
+      threadId,
+      variant.id,
+      props,
+      { size: target.size },
+      variant.canvasType
+    );
     setBusy(false);
     if (outcome.ok) setAnnouncement(`Das Sharepic hat jetzt die Größe ${target.size}.`);
     else notifyError(outcome.error);

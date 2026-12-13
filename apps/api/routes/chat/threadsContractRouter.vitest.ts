@@ -542,7 +542,9 @@ describe('quickEditSharepic', () => {
     });
     const res = await call();
     expect(res.status).toBe(200);
-    expect(quickEdit).toHaveBeenCalledWith(THREAD_ID, 'v1', { texts: [{ item: 0, text: 'Neu' }] });
+    expect(quickEdit).toHaveBeenCalledWith(THREAD_ID, 'v1', OWNER, {
+      texts: [{ item: 0, text: 'Neu' }],
+    });
   });
 
   it('refuses a reader with 403 and writes nothing', async () => {

@@ -2,6 +2,7 @@
 
 import {
   parseSharepicChatProps,
+  type CanvasTemplateType,
   sharepicQuickEditFields,
   sharepicSizeLabel,
   sharepicSizeSchema,
@@ -37,6 +38,7 @@ export function CreatorQuickEditPanel({
   variantId,
   props,
   mode,
+  canvasType,
   canvasBound = false,
   onClose,
 }: {
@@ -45,7 +47,8 @@ export function CreatorQuickEditPanel({
   /** The sharepic's current props: the reviewed ones when the review corrected it. */
   props: Record<string, unknown>;
   mode: QuickEditMode;
-  /** The variant is a canvas: saving lets go of it. */
+  canvasType: CanvasTemplateType;
+  /** The variant is saved as a canvas: it follows the edit unless the editor changed it. */
   canvasBound?: boolean;
   onClose: () => void;
 }) {
@@ -81,7 +84,7 @@ export function CreatorQuickEditPanel({
     if (!body) return;
     setBusy(true);
     setError(null);
-    const outcome = await applyCreatorQuickEdit(threadId, variantId, props, body);
+    const outcome = await applyCreatorQuickEdit(threadId, variantId, props, body, canvasType);
     setBusy(false);
     if (outcome.ok) onClose();
     else setError(outcome.error);
@@ -137,7 +140,8 @@ export function CreatorQuickEditPanel({
       {error ? <p className="text-xs text-red-600 dark:text-red-400">{error}</p> : null}
       {canvasBound ? (
         <p className="text-xs text-foreground-muted">
-          Änderungen, die du im Editor gemacht hast, gelten für diese Karte dann nicht mehr.
+          Hast du das Design im Editor bearbeitet, bleibt es so in deiner Mediathek, und die Karte
+          folgt ihm dann nicht mehr.
         </p>
       ) : null}
       <div className="flex justify-end gap-2">
