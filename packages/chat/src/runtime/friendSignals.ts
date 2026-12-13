@@ -33,8 +33,9 @@ export function reportFriendSignal(body: {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
+      // swallow-ok: Signale sind Beiwerk; sie dürfen nie den Nutzerweg stören.
     }).catch(() => {});
   } catch {
-    // Signale sind Beiwerk; sie dürfen nie den Nutzerweg stören.
+    // swallow-ok: Signale sind Beiwerk; sie dürfen nie den Nutzerweg stören.
   }
 }
