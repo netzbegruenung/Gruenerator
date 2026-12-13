@@ -35,7 +35,7 @@ import {
   Switch,
   toast,
 } from '@gruenerator/ui';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 
 import SegmentedControl from '../components/SegmentedControl';
 import SettingsRow, { SettingsRowLayout } from '../components/SettingsRow';
@@ -144,27 +144,9 @@ function TextSetting({
   );
 }
 
-/** Wie `SettingsRow`, hängt aber den Hinweis „Leer: … aus dem Projekt“ an die Beschreibung. */
-function RowWithHint({
-  id,
-  hint,
-  children,
-}: {
-  id: string;
-  hint: string | null;
-  children: ReactNode;
-}) {
-  const { title, description } = getSettingsEntry(id);
-  return (
-    <SettingsRowLayout
-      id={id}
-      title={title}
-      description={[description, hint].filter(Boolean).join('. ')}
-    >
-      {children}
-    </SettingsRowLayout>
-  );
-}
+/** Die Beschreibung der Zeile, um den Hinweis „Leer: … aus dem Projekt“ ergänzt. */
+const withHint = (description: string | null | undefined, hint: string | null) =>
+  [description, hint].filter(Boolean).join('. ');
 
 function FriendSettingsBlock({ friend }: { friend: (typeof FRIENDS)[number] }) {
   const friendId = friend.id;
@@ -236,6 +218,8 @@ function FriendSettingsRows({
     fallback.landesverbandFrom === 'project' ? 'Aus dem Projekt' : 'Aus deinen Rollen';
   const fallbackPostsFor = fallback.postsFor;
   const off = !settings.proactive;
+  const postsForEntry = getSettingsEntry('friends.social.postet_fuer');
+  const accountEntry = getSettingsEntry('friends.social.account');
 
   return (
     <>
@@ -287,13 +271,15 @@ function FriendSettingsRows({
         />
       </SettingsRow>
 
-      <RowWithHint
+      <SettingsRowLayout
         id="friends.social.postet_fuer"
-        hint={
+        title={postsForEntry.title}
+        description={withHint(
+          postsForEntry.description,
           !settings.postsFor && fallbackPostsFor
             ? `Leer: „${fallbackPostsFor}“ ${fallback.postsForFrom === 'project' ? 'aus dem Projekt' : 'aus deinen Rollen'}`
             : null
-        }
+        )}
       >
         <div className="flex w-64 max-w-full flex-col gap-2">
           <TextSetting
@@ -313,19 +299,24 @@ function FriendSettingsRows({
                 options: suggestions.postsFor.map((option) => ({ id: option, label: option })),
               }}
               value={settings.postsFor ?? ''}
-              onChange={(next) => set({ postsFor: String(next) })}
+              ariaLabel={postsForEntry.title}
+              onChange={(next) => {
+                if (next !== settings.postsFor) set({ postsFor: String(next) });
+              }}
             />
           )}
         </div>
-      </RowWithHint>
+      </SettingsRowLayout>
 
-      <RowWithHint
+      <SettingsRowLayout
         id="friends.social.account"
-        hint={
+        title={accountEntry.title}
+        description={withHint(
+          accountEntry.description,
           !settings.account && fallback.account
             ? `Leer: „${fallback.account}“ aus dem Projekt`
             : null
-        }
+        )}
       >
         <TextSetting
           key={settings.account ?? ''}
@@ -336,7 +327,7 @@ function FriendSettingsRows({
           disabled={saving}
           onSave={(next) => set({ account: next })}
         />
-      </RowWithHint>
+      </SettingsRowLayout>
 
       <SettingsRow id="friends.social.landesverband">
         <FriendSelect
@@ -356,6 +347,7 @@ function FriendSettingsRows({
             options: PLATFORMS.map((p) => ({ id: p.value, label: p.label })),
           }}
           value={settings.platforms}
+          ariaLabel={getSettingsEntry('friends.social.plattformen').title}
           onChange={(next) => {
             // Mindestens eine Plattform: die letzte lässt sich nicht abwählen.
             if (Array.isArray(next) && next.length > 0)

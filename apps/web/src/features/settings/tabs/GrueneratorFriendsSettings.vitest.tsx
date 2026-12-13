@@ -84,6 +84,14 @@ describe('GrueneratorFriendsSettings', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('passes axe in the project-admin state too', async () => {
+    server.use(http.get(SETTINGS, () => HttpResponse.json(linked(true))));
+    const { container } = renderWithProviders(<GrueneratorFriendsSettings />);
+
+    await screen.findByRole('form', { name: /Vorgaben für alle/ });
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
   it('links a project with a partial patch and shows its values as fallback', async () => {
     let sent: unknown = null;
     server.use(
@@ -309,5 +317,28 @@ describe('GrueneratorFriendsSettings', () => {
         landesverband: 'NRW',
       })
     );
+  });
+
+  it('names the pill groups by their row title', async () => {
+    server.use(http.get(SETTINGS, () => HttpResponse.json(body())));
+    renderWithProviders(<GrueneratorFriendsSettings />);
+
+    expect(await screen.findByRole('group', { name: 'Wofür postest du?' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Plattformen' })).toBeInTheDocument();
+  });
+
+  it('does not save when the selected suggestion is clicked again', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.get(SETTINGS, () => HttpResponse.json(body({ postsFor: 'Ortsverband Alfter' }))),
+      http.put(SETTINGS, async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json(body());
+      })
+    );
+    const { user } = renderWithProviders(<GrueneratorFriendsSettings />);
+
+    await user.click(await screen.findByRole('radio', { name: 'Ortsverband Alfter' }));
+    expect(sent).toEqual([]);
   });
 });
