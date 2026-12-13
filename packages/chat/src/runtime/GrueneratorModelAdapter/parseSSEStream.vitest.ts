@@ -873,7 +873,9 @@ describe('parseSSEStream completion replace is yielded immediately', () => {
     ]);
     expect(raced).not.toBe('timeout');
     const result = (raced as IteratorResult<{ content: ContentPart[] }>).value;
-    expect(result.content.filter(isText).map((t) => t.text)).toEqual(['Hier ist dein Sharepic.']);
+    expect(result.content.filter(isText).map((t: { text: string }) => t.text)).toEqual([
+      'Hier ist dein Sharepic.',
+    ]);
     controller.close();
   });
 });
