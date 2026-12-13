@@ -21,24 +21,22 @@ const site = (over: Partial<SiteListItem> = {}): SiteListItem => ({
 });
 
 describe('toSiteCard', () => {
-  it('shows a site as a card with its status, portrait and last edit', () => {
+  it('shows a site as a card with its status and last edit', () => {
     expect(toSiteCard(site())).toEqual({
       id: 's1',
       title: 'Anna für Musterstadt',
       date: '2026-12-01T10:00:00.000Z',
       type: 'site',
       href: '/sites/anna',
-      thumbnailUrl: 'https://example.org/anna.jpg',
       kindLabel: 'Veröffentlicht',
     });
   });
 
-  it('names the project of a project site and leaves out a missing portrait', () => {
+  it('names the project of a project site', () => {
     const card = toSiteCard(
       site({ is_published: false, profile_image: null, group: { id: 'g', name: 'KV Nord' } })
     );
     expect(card.kindLabel).toBe('Entwurf · KV Nord');
-    expect(card).not.toHaveProperty('thumbnailUrl');
   });
 });
 

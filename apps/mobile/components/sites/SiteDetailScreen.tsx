@@ -1,12 +1,14 @@
 import { SITE_ADDRESS_LOCKED_MESSAGE, SITE_STATUS_LABEL, siteStatus } from '@gruenerator/contracts';
+import { useAuthStore } from '@gruenerator/shared/stores';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { AccessibilityInfo, Alert, ScrollView, View } from 'react-native';
+import { AccessibilityInfo, Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useDeleteSite, usePublishSite, useSiteFromList } from '../../hooks/useSites';
 import { useTheme } from '../../hooks/useTheme';
 import { openUrl } from '../../services/share';
 import { useNoticeStore } from '../../stores/noticeStore';
+import { borderRadius } from '../../theme';
 import {
   DetailHero,
   DetailSection,
@@ -24,6 +26,7 @@ import { siteLiveUrl } from './siteCards';
 import { siteDetailSections, type PublishOutcome } from './siteDetail';
 import { SiteDomainSection } from './SiteDomainSection';
 import { SiteShareSection } from './SiteShareSection';
+import { SiteThumbnail } from './SiteThumbnail';
 
 const notifyError = (message: string) => useNoticeStore.getState().show('error', message);
 
@@ -47,6 +50,7 @@ export function SiteDetailScreen() {
   const [addressOpen, setAddressOpen] = useState(false);
   const [missing, setMissing] = useState<string[] | null>(null);
   const theme = useTheme();
+  const locale = useAuthStore((s) => s.locale);
 
   if (isLoading) return <DetailState kind="loading" />;
   if (isError) {
@@ -134,8 +138,10 @@ export function SiteDetailScreen() {
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       <Stack.Screen options={{ title: site.site_title }} />
       <ScrollView contentContainerStyle={detailStyles.scrollContent}>
+        <SiteThumbnail site={site} locale={locale} large style={styles.thumbnail} />
         <DetailHero
-          iconKey="PiGlobeSimple"
+          iconKey={null}
+          glyph={false}
           title={site.site_title}
           lines={[
             site.group
@@ -244,3 +250,7 @@ export function SiteDetailScreen() {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  thumbnail: { width: '100%', aspectRatio: 16 / 9, borderRadius: borderRadius.large },
+});

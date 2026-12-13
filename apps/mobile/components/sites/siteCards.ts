@@ -13,7 +13,7 @@ export function siteLiveUrl(site: SiteListItem, publicOrigin: string | null): st
   return `${publicOrigin.replace(/\/$/, '')}/${site.subdomain}`;
 }
 
-/** A site as a Studio-style card: portrait as thumbnail, status (and project) before the date. */
+/** A site as a Studio-style card: status (and project) before the date; the thumbnail is `SiteThumbnail`. */
 export function toSiteCard(site: SiteListItem): RecentItem {
   const status = SITE_STATUS_LABEL[siteStatus(site)];
   return {
@@ -22,7 +22,6 @@ export function toSiteCard(site: SiteListItem): RecentItem {
     date: site.updated_at ?? '',
     type: 'site',
     href: siteEditorPath(site.subdomain),
-    ...(site.profile_image ? { thumbnailUrl: site.profile_image } : {}),
     kindLabel: site.group ? `${status} · ${site.group.name}` : status,
   };
 }

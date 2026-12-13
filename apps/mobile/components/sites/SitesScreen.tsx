@@ -27,6 +27,7 @@ import { ListRow } from '../common/ListRow';
 import { RecentItemsSection } from '../common/RecentItemsSection';
 
 import { siteLiveUrl, toSiteCard } from './siteCards';
+import { SiteThumbnail } from './SiteThumbnail';
 
 /**
  * Web's `/sites` overview on the phone, built like the Studio: the greeting, then the sites
@@ -43,6 +44,7 @@ export function SitesScreen() {
   const list = useSiteList();
   const groups = useUserGroups();
   const firstName = useAuthStore((s) => s.user?.display_name?.trim().split(/\s+/)[0] ?? null);
+  const locale = useAuthStore((s) => s.locale);
   const [refreshing, setRefreshing] = useState(false);
   const [active, setActive] = useState<SiteListItem | null>(null);
   const afterClose = useRef<(() => void) | null>(null);
@@ -134,6 +136,10 @@ export function SitesScreen() {
             router.push({ pathname: '/(focused)/sites/[id]', params: { id: card.id } })
           }
           onActions={(card) => setActive(byId.get(card.id) ?? null)}
+          renderThumbnail={(card, style) => {
+            const site = byId.get(card.id);
+            return site ? <SiteThumbnail site={site} locale={locale} style={style} /> : null;
+          }}
           headerRight={
             index === 0 ? (
               <Text style={[styles.hint, { color: theme.textSecondary }]}>

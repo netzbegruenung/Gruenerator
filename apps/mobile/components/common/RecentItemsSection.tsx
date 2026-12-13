@@ -89,6 +89,7 @@ export function RecentItemsSection({
   onOpen,
   headerRight,
   onActions,
+  renderThumbnail,
 }: {
   title: string;
   items: RecentItem[];
@@ -106,6 +107,8 @@ export function RecentItemsSection({
    * swallows the outer press on Android.
    */
   onActions?: (item: RecentItem) => void;
+  /** A thumbnail of the caller's own (Sites: the page in miniature); null keeps the default. */
+  renderThumbnail?: (item: RecentItem, style: StyleProp<ViewStyle>) => ReactElement | null;
 }) {
   const isDark = useColorScheme() === 'dark';
   const theme = isDark ? darkTheme : lightTheme;
@@ -181,44 +184,44 @@ export function RecentItemsSection({
           ) : isSlides(item) ? (
             <SlidesPreviewBody content={item.content} style={thumbStyle} />
           ) : null;
-          const thumbnail =
-            hasThumb && thumbUri ? (
-              <Image
-                source={{ uri: thumbUri }}
-                style={thumbStyle}
-                contentFit="cover"
-                // expo-image defaults to `disk`, which re-reads and re-decodes
-                // every tile from storage each time this section remounts — and
-                // it remounts on every switch back to the Studio tab. The tiles
-                // are 400px WebP, so holding them in memory as well is cheap.
-                cachePolicy="memory-disk"
-                // Drawn from `image_metadata.blurhash` where the API has one, so
-                // a tile whose bytes are still in flight shows the picture's
-                // colours rather than an empty plate.
-                placeholder={item.blurhash ? { blurhash: item.blurhash } : undefined}
-                transition={200}
-                onError={() => setFailedThumbs((prev) => new Set(prev).add(key))}
-              />
-            ) : schematic ? (
-              schematic
-            ) : docContent ? (
-              <DocPreview content={docContent} style={thumbStyle} />
-            ) : (
-              <View
-                style={[thumbStyle, styles.thumbPlaceholder, { backgroundColor: theme.surface }]}
-              >
-                {isPdf(item) ? (
-                  <>
-                    <Ionicons name={officeIconFor('pdf')} size={isList ? 20 : 24} color={accent} />
-                    {isList ? null : (
-                      <Text style={[styles.cardMeta, { color: theme.textSecondary }]}>PDF</Text>
-                    )}
-                  </>
-                ) : (
-                  <Ionicons name={TYPE_ICONS[item.type]} size={isList ? 20 : 24} color={accent} />
-                )}
-              </View>
-            );
+          const custom = renderThumbnail?.(item, thumbStyle) ?? null;
+          const thumbnail = custom ? (
+            custom
+          ) : hasThumb && thumbUri ? (
+            <Image
+              source={{ uri: thumbUri }}
+              style={thumbStyle}
+              contentFit="cover"
+              // expo-image defaults to `disk`, which re-reads and re-decodes
+              // every tile from storage each time this section remounts — and
+              // it remounts on every switch back to the Studio tab. The tiles
+              // are 400px WebP, so holding them in memory as well is cheap.
+              cachePolicy="memory-disk"
+              // Drawn from `image_metadata.blurhash` where the API has one, so
+              // a tile whose bytes are still in flight shows the picture's
+              // colours rather than an empty plate.
+              placeholder={item.blurhash ? { blurhash: item.blurhash } : undefined}
+              transition={200}
+              onError={() => setFailedThumbs((prev) => new Set(prev).add(key))}
+            />
+          ) : schematic ? (
+            schematic
+          ) : docContent ? (
+            <DocPreview content={docContent} style={thumbStyle} />
+          ) : (
+            <View style={[thumbStyle, styles.thumbPlaceholder, { backgroundColor: theme.surface }]}>
+              {isPdf(item) ? (
+                <>
+                  <Ionicons name={officeIconFor('pdf')} size={isList ? 20 : 24} color={accent} />
+                  {isList ? null : (
+                    <Text style={[styles.cardMeta, { color: theme.textSecondary }]}>PDF</Text>
+                  )}
+                </>
+              ) : (
+                <Ionicons name={TYPE_ICONS[item.type]} size={isList ? 20 : 24} color={accent} />
+              )}
+            </View>
+          );
           const label = (
             <>
               <Text
