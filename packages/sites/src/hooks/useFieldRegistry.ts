@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 import { useEditorStore, type EditorPanel, type FocusedField } from '../stores/editorStore';
 
@@ -60,8 +60,19 @@ export function useFieldRegistry() {
     [setHighlightedElement]
   );
 
+  // The blur check waits for focus to settle; an unmounted form must not run it.
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (blurTimer.current !== null) clearTimeout(blurTimer.current);
+    },
+    []
+  );
+
   const handleFieldBlur = useCallback(() => {
-    setTimeout(() => {
+    if (blurTimer.current !== null) clearTimeout(blurTimer.current);
+    blurTimer.current = setTimeout(() => {
+      blurTimer.current = null;
       if (!document.activeElement?.closest('.section-editor-panel')) clearFocus();
     }, 100);
   }, [clearFocus]);
