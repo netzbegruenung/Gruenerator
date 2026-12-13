@@ -840,3 +840,42 @@ describe('parseSSEStream confirm cards', () => {
     ]);
   });
 });
+
+/**
+ * #6568: the server replaces a degenerate unified answer via `completion` and
+ * then keeps working (persist, title, follow-ups) before `done`. The swap must
+ * reach the UI at once — a Stop in that gap otherwise leaves the spam on screen.
+ */
+describe('parseSSEStream completion replace is yielded immediately', () => {
+  it('yields the replaced text before any later event arrives', async () => {
+    const encoder = new TextEncoder();
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        controller = c;
+      },
+    });
+    const send = (event: string, data: unknown) =>
+      controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+
+    const outcome = { interrupted: false, indexedDocumentIds: [] as string[] };
+    const iterator = parseSSEStream(new Response(body), callbacks, outcome)[Symbol.asyncIterator]();
+
+    send('text_delta', { text: 'own lols own lols own lols ' });
+    const first = (await iterator.next()).value as { content: ContentPart[] };
+    expect(first.content.filter(isText)[0].text).toContain('own lols');
+
+    send('completion', { text: 'Hier ist dein Sharepic.' });
+    // `done` deliberately NOT sent: the next result must already be the repair.
+    const raced = await Promise.race([
+      iterator.next(),
+      new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), 500)),
+    ]);
+    expect(raced).not.toBe('timeout');
+    const result = (raced as IteratorResult<{ content: ContentPart[] }>).value;
+    expect(result.content.filter(isText).map((t: { text: string }) => t.text)).toEqual([
+      'Hier ist dein Sharepic.',
+    ]);
+    controller.close();
+  });
+});
