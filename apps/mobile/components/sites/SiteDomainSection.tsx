@@ -71,6 +71,7 @@ export function SiteDomainSection({
         <ListRow
           icon="refresh-outline"
           title="Jetzt prüfen"
+          accessoryType="none"
           disabled={check.isPending}
           last
           onPress={() =>

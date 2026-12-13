@@ -54,32 +54,27 @@ export function DetailHero({
   iconKey,
   title,
   lines,
-  glyph = true,
 }: {
   iconKey: string | null;
   title: string;
   lines: readonly (string | null)[];
-  /** false leaves the glyph tile out (Sites shows the page in miniature above instead). */
-  glyph?: boolean;
 }) {
   const theme = useTheme();
   const isDark = useColorScheme() === 'dark';
   return (
     <View style={styles.hero}>
-      {glyph ? (
-        <View
-          style={[
-            styles.glyphTile,
-            { backgroundColor: isDark ? colors.grey[800] : colors.secondary[100] },
-          ]}
-        >
-          <AgentGlyph
-            iconKey={iconKey}
-            size={30}
-            color={isDark ? colors.secondary[300] : colors.secondary[700]}
-          />
-        </View>
-      ) : null}
+      <View
+        style={[
+          styles.glyphTile,
+          { backgroundColor: isDark ? colors.grey[800] : colors.secondary[100] },
+        ]}
+      >
+        <AgentGlyph
+          iconKey={iconKey}
+          size={30}
+          color={isDark ? colors.secondary[300] : colors.secondary[700]}
+        />
+      </View>
       <View style={styles.heroText}>
         <Text style={[styles.heroTitle, { color: theme.text }]} selectable {...wholeWords(title)}>
           {title}

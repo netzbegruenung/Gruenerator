@@ -1,8 +1,8 @@
-import { SITE_ADDRESS_LOCKED_MESSAGE, SITE_STATUS_LABEL, siteStatus } from '@gruenerator/contracts';
+import { siteStatus } from '@gruenerator/contracts';
 import { useAuthStore } from '@gruenerator/shared/stores';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { AccessibilityInfo, Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useDeleteSite, usePublishSite, useSiteFromList } from '../../hooks/useSites';
 import { useTheme } from '../../hooks/useTheme';
@@ -10,7 +10,6 @@ import { openUrl } from '../../services/share';
 import { useNoticeStore } from '../../stores/noticeStore';
 import { borderRadius } from '../../theme';
 import {
-  DetailHero,
   DetailSection,
   DetailState,
   Hint,
@@ -18,23 +17,23 @@ import {
   shareLink,
 } from '../agentura/detail/DetailParts';
 import { BottomSheet } from '../common/BottomSheet';
-import { Button } from '../common/Button';
-import { ListGroup, ListRow } from '../common/ListRow';
+import { ListButtonRow, ListGroup, ListRow } from '../common/ListRow';
 
 import { SiteAddressSheet } from './SiteAddressSheet';
-import { siteLiveUrl } from './siteCards';
-import { siteDetailSections, type PublishOutcome } from './siteDetail';
+import { siteAddressLabel as addressLabel, siteLiveUrl } from './siteCards';
+import {
+  siteDetailSections,
+  siteStatusLabel as statusLabel,
+  type PublishOutcome,
+} from './siteDetail';
 import { SiteDomainSection } from './SiteDomainSection';
+import { confirmDone } from './siteFeedback';
+import { SiteHeader, type SiteAction } from './SiteHeader';
+import { SiteMissingSheet } from './SiteMissingSheet';
 import { SiteShareSection } from './SiteShareSection';
 import { SiteThumbnail } from './SiteThumbnail';
 
 const notifyError = (message: string) => useNoticeStore.getState().show('error', message);
-
-/** `https://grsites.de` → `grsites.de/anna`. */
-function addressLabel(publicOrigin: string | null, subdomain: string): string {
-  const host = publicOrigin ? publicOrigin.replace(/^https?:\/\//, '').replace(/\/$/, '') : null;
-  return host ? `${host}/${subdomain}` : subdomain;
-}
 
 /**
  * One site outside the editor: open it, see it live, and, for its admins, what the web editor's
@@ -86,30 +85,26 @@ export function SiteDetailScreen() {
   const address = addressLabel(publicOrigin, site.subdomain);
   const addressLocked = site.last_published !== null;
 
-  const onOutcome = (outcome: PublishOutcome, done: string) => {
-    if (outcome.kind === 'ok') AccessibilityInfo.announceForAccessibility(done);
+  const onOutcome = (outcome: PublishOutcome, done: string, description?: string) => {
+    if (outcome.kind === 'ok') confirmDone(done, description);
     else if (outcome.kind === 'not_ready') setMissing(outcome.messages);
     else if (outcome.kind === 'unavailable') notifyError(outcome.message);
     else notifyError('Das hat nicht geklappt. Bitte versuche es erneut.');
   };
 
-  const togglePublish = () => {
-    if (!site.is_published) {
-      publish.mutate(true, { onSuccess: (o) => onOutcome(o, 'Website veröffentlicht') });
-      return;
-    }
+  const publishNow = () =>
+    publish.mutate(true, { onSuccess: (o) => onOutcome(o, 'Website ist live', address) });
+
+  const unpublish = () =>
     Alert.alert('Offline nehmen?', 'Die Website ist danach nicht mehr öffentlich erreichbar.', [
       { text: 'Abbrechen', style: 'cancel' },
       {
         text: 'Offline nehmen',
         style: 'destructive',
         onPress: () =>
-          publish.mutate(false, {
-            onSuccess: (o) => onOutcome(o, 'Veröffentlichung zurückgezogen'),
-          }),
+          publish.mutate(false, { onSuccess: (o) => onOutcome(o, 'Website ist offline') }),
       },
     ]);
-  };
 
   const confirmDelete = () =>
     Alert.alert(
@@ -123,9 +118,7 @@ export function SiteDetailScreen() {
           onPress: () =>
             remove.mutate(undefined, {
               onSuccess: () => {
-                AccessibilityInfo.announceForAccessibility(
-                  'Website gelöscht – Sie liegt 30 Tage im Papierkorb.'
-                );
+                confirmDone('Website gelöscht', 'Sie liegt 30 Tage im Papierkorb.');
                 router.back();
               },
               onError: (e) => notifyError(e.message),
@@ -134,51 +127,58 @@ export function SiteDetailScreen() {
       ]
     );
 
+  const isAdmin = sections.includes('publish');
+  const canPublish = isAdmin && !site.is_published && status !== 'hidden';
+  const actions: SiteAction[] = [
+    { icon: 'create-outline', label: 'Bearbeiten', primary: true, onPress: openEditor },
+    canPublish
+      ? {
+          icon: 'cloud-upload-outline',
+          label: 'Veröffentlichen',
+          onPress: publishNow,
+          loading: publish.isPending,
+        }
+      : {
+          icon: 'open-outline',
+          label: 'Ansehen',
+          onPress: () => (live ? void openUrl(live) : undefined),
+          disabled: !live,
+        },
+    {
+      icon: 'share-outline',
+      label: 'Teilen',
+      onPress: () => (live ? shareLink(live, site.site_title) : undefined),
+      disabled: !live,
+    },
+  ];
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       <Stack.Screen options={{ title: site.site_title }} />
       <ScrollView contentContainerStyle={detailStyles.scrollContent}>
         <SiteThumbnail site={site} locale={locale} large style={styles.thumbnail} />
-        <DetailHero
-          iconKey={null}
-          glyph={false}
+        <SiteHeader
           title={site.site_title}
-          lines={[
-            site.group
-              ? `${SITE_STATUS_LABEL[status]} · ${site.group.name}`
-              : SITE_STATUS_LABEL[status],
-            address,
-          ]}
+          address={address}
+          status={status}
+          statusLabel={statusLabel(site)}
+          project={site.group?.name ?? null}
+          actions={actions}
         />
 
-        <View style={detailStyles.actions}>
-          <Button onPress={openEditor}>Bearbeiten</Button>
-        </View>
-
-        {live ? (
-          <ListGroup>
-            <ListRow icon="open-outline" title="Live ansehen" onPress={() => void openUrl(live)} />
-            <ListRow
-              icon="share-outline"
-              title="Link teilen"
-              last
-              onPress={() => shareLink(live, site.site_title)}
-            />
-          </ListGroup>
-        ) : null}
-
-        {sections.includes('publish') ? (
+        {isAdmin && (site.is_published || status === 'hidden') ? (
           <DetailSection title="Veröffentlichung">
-            <ListGroup>
-              <ListRow
-                icon={site.is_published ? 'cloud-offline-outline' : 'cloud-upload-outline'}
-                title={site.is_published ? 'Offline nehmen' : 'Veröffentlichen'}
-                value={SITE_STATUS_LABEL[status]}
-                disabled={publish.isPending || status === 'hidden'}
-                last
-                onPress={togglePublish}
-              />
-            </ListGroup>
+            {site.is_published ? (
+              <ListGroup>
+                <ListButtonRow
+                  title="Offline nehmen"
+                  destructive
+                  disabled={publish.isPending}
+                  last
+                  onPress={unpublish}
+                />
+              </ListGroup>
+            ) : null}
             {status === 'hidden' ? (
               <Hint>
                 Die Website wurde ausgeblendet und kann gerade nicht veröffentlicht werden.
@@ -187,17 +187,17 @@ export function SiteDetailScreen() {
           </DetailSection>
         ) : null}
 
-        {sections.includes('address') ? (
+        {sections.includes('address') && !addressLocked ? (
           <DetailSection title="Adresse">
             <ListGroup>
               <ListRow
                 icon="link-outline"
                 title={address}
                 last
-                {...(addressLocked ? {} : { onPress: () => setAddressOpen(true) })}
+                onPress={() => setAddressOpen(true)}
               />
             </ListGroup>
-            {addressLocked ? <Hint>{SITE_ADDRESS_LOCKED_MESSAGE}</Hint> : null}
+            <Hint>Änderbar bis zum ersten Veröffentlichen.</Hint>
           </DetailSection>
         ) : null}
 
@@ -209,8 +209,7 @@ export function SiteDetailScreen() {
 
         {sections.includes('delete') ? (
           <ListGroup>
-            <ListRow
-              icon="trash-outline"
+            <ListButtonRow
               title="Website löschen"
               destructive
               disabled={remove.isPending}
@@ -231,21 +230,14 @@ export function SiteDetailScreen() {
       />
 
       <BottomSheet visible={missing !== null} onClose={() => setMissing(null)} padded>
-        <View style={{ gap: 12 }}>
-          <DetailSection title="Vor dem Veröffentlichen fehlt noch">
-            {(missing ?? []).map((message) => (
-              <Hint key={message}>{`• ${message}`}</Hint>
-            ))}
-          </DetailSection>
-          <Button
-            onPress={() => {
-              setMissing(null);
-              openEditor();
-            }}
-          >
-            Im Editor beheben
-          </Button>
-        </View>
+        <SiteMissingSheet
+          messages={missing ?? []}
+          onClose={() => setMissing(null)}
+          onFix={() => {
+            setMissing(null);
+            openEditor();
+          }}
+        />
       </BottomSheet>
     </View>
   );

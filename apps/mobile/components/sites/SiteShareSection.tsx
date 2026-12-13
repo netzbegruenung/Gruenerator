@@ -8,8 +8,9 @@ import {
   type SiteMember,
 } from '@gruenerator/contracts';
 import { useAuthStore } from '@gruenerator/shared/stores';
+import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useRef, useState } from 'react';
-import { ScrollView } from 'react-native';
+import { Alert, ScrollView, StyleSheet, TextInput } from 'react-native';
 
 import { useUserGroups } from '../../hooks/useGroups';
 import {
@@ -18,8 +19,11 @@ import {
   useSiteMembers,
   useSiteSharingMutations,
 } from '../../hooks/useSites';
+import { useTheme } from '../../hooks/useTheme';
 import { useNoticeStore } from '../../stores/noticeStore';
+import { BODY_FONT, borderRadius, spacing } from '../../theme';
 import { DetailSection, Hint } from '../agentura/detail/DetailParts';
+import { MenuActionSheet } from '../chat/MenuActionSheet';
 import { BottomSheet } from '../common/BottomSheet';
 import { ListGroup, ListRow } from '../common/ListRow';
 
@@ -33,10 +37,10 @@ function errorText(error: Error, fallback: string): string {
   return fallback;
 }
 
-type Sheet =
-  | { kind: 'member'; member: SiteMember }
-  | { kind: 'project'; share: SiteGroupShare }
-  | { kind: 'add' };
+type Menu = { kind: 'member'; member: SiteMember } | { kind: 'project'; share: SiteGroupShare };
+
+/** From this many projects on, the picker gets a search field. */
+const SEARCH_FROM = 8;
 
 /**
  * The web editor's „Website teilen“ dialog as a section: people with their role and, for a
@@ -44,27 +48,115 @@ type Sheet =
  * whoever comes through a project keeps the role the project gives.
  */
 export function SiteShareSection({ site }: { site: SiteListItem }) {
+  const theme = useTheme();
   const selfId = useAuthStore((s) => s.user?.id ?? null);
   const { shareProjects } = siteCapabilities(site);
   const members = useSiteMembers(site.id, true);
   const shares = useSiteGroups(site.id, shareProjects);
   const projects = useUserGroups();
   const { setRole, removeMember, setGroup, removeGroup } = useSiteSharingMutations(site.id);
-  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [menu, setMenu] = useState<Menu | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [query, setQuery] = useState('');
   const afterClose = useRef<(() => void) | null>(null);
 
   const fail = (fallback: string) => (error: Error) =>
     useNoticeStore.getState().show('error', errorText(error, fallback));
-  const close = (then?: () => void) => {
+  const closeAdd = (then?: () => void) => {
     afterClose.current = then ?? null;
-    setSheet(null);
+    setAdding(false);
   };
+
+  // A role is a choice in place; removing someone still asks first.
+  const confirmRemove = (title: string, message: string, action: string, run: () => void) =>
+    Alert.alert(title, message, [
+      { text: 'Abbrechen', style: 'cancel' },
+      { text: action, style: 'destructive', onPress: run },
+    ]);
+
+  const onMenu = (id: string) => {
+    if (!menu) return;
+    if (menu.kind === 'member') {
+      const { member } = menu;
+      if (id === 'remove') {
+        confirmRemove(
+          'Person entfernen?',
+          `${member.displayName ?? 'Die Person'} kann die Website danach nicht mehr öffnen.`,
+          'Entfernen',
+          () =>
+            removeMember.mutate(member.userId, {
+              onError: fail('Die Person konnte nicht entfernt werden.'),
+            })
+        );
+        return;
+      }
+      const role = siteRoleSchema.safeParse(id);
+      if (role.success && role.data !== member.role) {
+        setRole.mutate(
+          { userId: member.userId, role: role.data },
+          { onError: fail('Die Rolle konnte nicht geändert werden.') }
+        );
+      }
+      return;
+    }
+    const { share } = menu;
+    if (id === 'remove') {
+      confirmRemove(
+        'Nicht mehr teilen?',
+        `Mitglieder von „${share.name}“ verlieren den Zugriff, den sie über das Projekt hatten.`,
+        'Nicht mehr teilen',
+        () =>
+          removeGroup.mutate(share.groupId, {
+            onError: fail('Die Freigabe konnte nicht entfernt werden.'),
+          })
+      );
+      return;
+    }
+    const write = id === 'write';
+    if (write !== share.write) {
+      setGroup.mutate(
+        { groupId: share.groupId, write },
+        { onError: fail('Die Freigabe konnte nicht geändert werden.') }
+      );
+    }
+  };
+
+  const menuActions =
+    menu?.kind === 'member'
+      ? [
+          ...siteRoleSchema.options.map((role) => ({
+            id: role,
+            title: SITE_ROLE_LABEL[role],
+            state: menu.member.role === role ? ('on' as const) : ('off' as const),
+          })),
+          { id: 'remove', title: 'Entfernen', attributes: { destructive: true } },
+        ]
+      : menu?.kind === 'project'
+        ? [
+            {
+              id: 'write',
+              title: 'Bearbeiten',
+              state: menu.share.write ? ('on' as const) : ('off' as const),
+            },
+            {
+              id: 'read',
+              title: 'Ansehen',
+              state: menu.share.write ? ('off' as const) : ('on' as const),
+            },
+            { id: 'remove', title: 'Nicht mehr teilen', attributes: { destructive: true } },
+          ]
+        : [];
 
   const shared = shares.data ?? [];
   const sharedIds = new Set(shared.map((g) => g.groupId));
   const options = (projects.data ?? []).filter(
     (g) => !g.is_system && !g.archived_at && !sharedIds.has(g.id)
   );
+  const needle = query.trim().toLocaleLowerCase('de-DE');
+  const shown = needle
+    ? options.filter((g) => g.name.toLocaleLowerCase('de-DE').includes(needle))
+    : options;
+  const chooser = <Ionicons name="chevron-expand" size={18} color={theme.textSecondary} />;
 
   return (
     <>
@@ -89,7 +181,9 @@ export function SiteShareSection({ site }: { site: SiteListItem }) {
                       : `${SITE_ROLE_LABEL[member.role]} · über Projekt`
                   }
                   last={i === all.length - 1}
-                  {...(direct ? { onPress: () => setSheet({ kind: 'member', member }) } : {})}
+                  {...(direct
+                    ? { onPress: () => setMenu({ kind: 'member', member }), accessory: chooser }
+                    : {})}
                 />
               );
             })}
@@ -109,7 +203,8 @@ export function SiteShareSection({ site }: { site: SiteListItem }) {
                 icon="people-outline"
                 title={share.name}
                 value={share.write ? 'Bearbeiten' : 'Ansehen'}
-                onPress={() => setSheet({ kind: 'project', share })}
+                accessory={chooser}
+                onPress={() => setMenu({ kind: 'project', share })}
               />
             ))}
             <ListRow
@@ -117,121 +212,92 @@ export function SiteShareSection({ site }: { site: SiteListItem }) {
               title="Mit Projekt teilen"
               disabled={options.length === 0}
               last
-              onPress={() => setSheet({ kind: 'add' })}
+              onPress={() => {
+                setQuery('');
+                setAdding(true);
+              }}
             />
           </ListGroup>
         </DetailSection>
       ) : null}
 
+      <MenuActionSheet
+        visible={menu !== null}
+        theme={theme}
+        heading={
+          menu?.kind === 'member'
+            ? (menu.member.displayName ?? 'Unbekannt')
+            : menu?.kind === 'project'
+              ? menu.share.name
+              : undefined
+        }
+        actions={menuActions}
+        onSelect={onMenu}
+        onClose={() => setMenu(null)}
+      />
+
       <BottomSheet
-        visible={sheet !== null}
-        onClose={() => close()}
+        visible={adding}
+        onClose={() => closeAdd()}
         onDismissed={() => {
           const next = afterClose.current;
           afterClose.current = null;
           next?.();
         }}
         padded
+        keyboardAvoiding
       >
-        {sheet?.kind === 'member' ? (
-          <DetailSection title={sheet.member.displayName ?? 'Unbekannt'}>
-            <ListGroup>
-              {siteRoleSchema.options.map((role) => (
-                <ListRow
-                  key={role}
-                  title={SITE_ROLE_LABEL[role]}
-                  dense
-                  selected={sheet.member.role === role}
-                  onPress={() =>
-                    close(() =>
-                      setRole.mutate(
-                        { userId: sheet.member.userId, role },
-                        { onError: fail('Die Rolle konnte nicht geändert werden.') }
-                      )
-                    )
-                  }
-                />
-              ))}
+        <DetailSection title="Mit Projekt teilen">
+          {options.length >= SEARCH_FROM ? (
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Projekte suchen"
+              placeholderTextColor={theme.textSecondary}
+              autoCorrect={false}
+              clearButtonMode="while-editing"
+              returnKeyType="search"
+              accessibilityLabel="Projekte suchen"
+              style={[styles.search, { color: theme.text, backgroundColor: theme.surface }]}
+            />
+          ) : null}
+        </DetailSection>
+        {/* The sheet caps its height but does not scroll; a long project list must. */}
+        <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled">
+          <ListGroup>
+            {shown.map((g, i, all) => (
               <ListRow
-                icon="person-remove-outline"
-                title="Entfernen"
-                destructive
-                last
+                key={g.id}
+                icon="people-outline"
+                title={g.name}
+                accessoryType="none"
+                last={i === all.length - 1}
                 onPress={() =>
-                  close(() =>
-                    removeMember.mutate(sheet.member.userId, {
-                      onError: fail('Die Person konnte nicht entfernt werden.'),
-                    })
+                  closeAdd(() =>
+                    setGroup.mutate(
+                      { groupId: g.id, write: true },
+                      { onError: fail('Die Website konnte nicht geteilt werden.') }
+                    )
                   )
                 }
               />
-            </ListGroup>
-          </DetailSection>
-        ) : null}
-
-        {sheet?.kind === 'project' ? (
-          <DetailSection title={sheet.share.name}>
-            <ListGroup>
-              {[true, false].map((write) => (
-                <ListRow
-                  key={String(write)}
-                  title={write ? 'Bearbeiten' : 'Ansehen'}
-                  dense
-                  selected={sheet.share.write === write}
-                  onPress={() =>
-                    close(() =>
-                      setGroup.mutate(
-                        { groupId: sheet.share.groupId, write },
-                        { onError: fail('Die Freigabe konnte nicht geändert werden.') }
-                      )
-                    )
-                  }
-                />
-              ))}
-              <ListRow
-                icon="close-circle-outline"
-                title="Nicht mehr teilen"
-                destructive
-                last
-                onPress={() =>
-                  close(() =>
-                    removeGroup.mutate(sheet.share.groupId, {
-                      onError: fail('Die Freigabe konnte nicht entfernt werden.'),
-                    })
-                  )
-                }
-              />
-            </ListGroup>
-          </DetailSection>
-        ) : null}
-
-        {sheet?.kind === 'add' ? (
-          // The sheet caps its height but does not scroll; a long project list must.
-          <ScrollView style={{ flexShrink: 1 }}>
-            <DetailSection title="Mit Projekt teilen">
-              <ListGroup>
-                {options.map((g, i, all) => (
-                  <ListRow
-                    key={g.id}
-                    icon="people-outline"
-                    title={g.name}
-                    last={i === all.length - 1}
-                    onPress={() =>
-                      close(() =>
-                        setGroup.mutate(
-                          { groupId: g.id, write: true },
-                          { onError: fail('Die Website konnte nicht geteilt werden.') }
-                        )
-                      )
-                    }
-                  />
-                ))}
-              </ListGroup>
-              <Hint>Mitglieder des Projekts können die Website danach bearbeiten.</Hint>
-            </DetailSection>
-          </ScrollView>
-        ) : null}
+            ))}
+          </ListGroup>
+          {shown.length === 0 ? <Hint>Kein Projekt gefunden.</Hint> : null}
+          <Hint>Mitglieder des Projekts können die Website danach bearbeiten.</Hint>
+        </ScrollView>
       </BottomSheet>
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  // 16 px and up: smaller text makes iOS zoom into a focused field.
+  search: {
+    fontFamily: BODY_FONT,
+    fontSize: 16,
+    minHeight: 44,
+    paddingHorizontal: spacing.small,
+    borderRadius: borderRadius.medium,
+  },
+});

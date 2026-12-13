@@ -1,4 +1,4 @@
-import { SITE_STATUS_LABEL, siteStatus, type SiteListItem } from '@gruenerator/contracts';
+import { siteStatus, type SiteListItem } from '@gruenerator/contracts';
 
 import { type RecentItem } from '../../hooks/useRecentActivity';
 
@@ -13,15 +13,24 @@ export function siteLiveUrl(site: SiteListItem, publicOrigin: string | null): st
   return `${publicOrigin.replace(/\/$/, '')}/${site.subdomain}`;
 }
 
-/** A site as a Studio-style card: status (and project) before the date; the thumbnail is `SiteThumbnail`. */
-export function toSiteCard(site: SiteListItem): RecentItem {
-  const status = SITE_STATUS_LABEL[siteStatus(site)];
+/** `https://grsites.de` + `anna` → `grsites.de/anna`; the bare handle without an origin. */
+export function siteAddressLabel(publicOrigin: string | null, subdomain: string): string {
+  const host = publicOrigin ? publicOrigin.replace(/^https?:\/\//, '').replace(/\/$/, '') : null;
+  return host ? `${host}/${subdomain}` : subdomain;
+}
+
+/**
+ * A site as a Studio-style card: address (and project) before the date, so two sites of the same
+ * name can be told apart. The status sits on the thumbnail (`SiteStatusPill`).
+ */
+export function toSiteCard(site: SiteListItem, publicOrigin: string | null): RecentItem {
+  const address = siteAddressLabel(publicOrigin, site.subdomain);
   return {
     id: site.id,
     title: site.site_title,
     date: site.updated_at ?? '',
     type: 'site',
     href: siteEditorPath(site.subdomain),
-    kindLabel: site.group ? `${status} · ${site.group.name}` : status,
+    kindLabel: site.group ? `${site.group.name} · ${address}` : address,
   };
 }

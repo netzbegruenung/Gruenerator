@@ -1,7 +1,7 @@
 import { SITE_HANDLE_MESSAGES, type SiteListItem } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { addressProblem, publishOutcome, siteDetailSections } from './siteDetail';
+import { addressProblem, publishOutcome, siteDetailSections, siteStatusLabel } from './siteDetail';
 
 const site = (over: Partial<SiteListItem> = {}): SiteListItem => ({
   id: 's1',
@@ -99,5 +99,23 @@ describe('addressProblem', () => {
 
   it('accepts a free address', () => {
     expect(addressProblem('anna-neu', 'anna', { available: true })).toBeNull();
+  });
+});
+
+describe('siteStatusLabel', () => {
+  const base = {
+    moderation: 'ok' as const,
+    is_published: true,
+    last_published: '2026-12-10T09:00:00.000Z',
+  };
+
+  it('says since when a published site is live', () => {
+    expect(siteStatusLabel(base)).toBe('Live seit 10. Dez.');
+  });
+
+  it('falls back to the status name for drafts, hidden sites and a missing date', () => {
+    expect(siteStatusLabel({ ...base, is_published: false })).toBe('Entwurf');
+    expect(siteStatusLabel({ ...base, moderation: 'hidden' })).toBe('Ausgeblendet');
+    expect(siteStatusLabel({ ...base, last_published: null })).toBe('Veröffentlicht');
   });
 });

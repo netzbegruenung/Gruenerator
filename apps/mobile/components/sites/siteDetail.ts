@@ -1,7 +1,9 @@
 import {
   SITE_HANDLE_MESSAGES,
+  SITE_STATUS_LABEL,
   checkSiteHandle,
   siteCapabilities,
+  siteStatus,
   sitePublishErrorSchema,
   sitesErrorSchema,
   type CheckSubdomainResponse,
@@ -18,6 +20,17 @@ export function siteDetailSections(
   site: Pick<SiteListItem, 'role' | 'group'>
 ): SiteDetailSection[] {
   return siteCapabilities(site).manage ? ['publish', 'address', 'share', 'domain', 'delete'] : [];
+}
+
+/** The status pill of the detail header: „Live seit 10. Dez.“, otherwise the status name. */
+export function siteStatusLabel(
+  site: Pick<SiteListItem, 'moderation' | 'is_published' | 'last_published'>
+): string {
+  const status = siteStatus(site);
+  if (status !== 'published' || !site.last_published) return SITE_STATUS_LABEL[status];
+  const since = new Date(site.last_published);
+  if (Number.isNaN(since.getTime())) return SITE_STATUS_LABEL[status];
+  return `Live seit ${since.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}`;
 }
 
 export type PublishOutcome =

@@ -59,6 +59,11 @@ interface ListRowProps {
   destructive?: boolean;
   /** Trailing control (a Switch, say). Replaces the chevron. */
   accessory?: ReactNode;
+  /**
+   * What the row's end promises, as on iOS: `chevron` opens a screen or sheet (the default for a
+   * pressable row), `external` leaves the app (↗), `none` is an action in place (share, confirm).
+   */
+  accessoryType?: 'chevron' | 'external' | 'none';
   disabled?: boolean;
   /** Text-only row for short pickers (the notebook answer mode): no icon
    *  badge, a smaller title and value. */
@@ -78,6 +83,7 @@ export function ListRow({
   last,
   destructive,
   accessory,
+  accessoryType = 'chevron',
   disabled,
 }: ListRowProps) {
   const theme = useTheme();
@@ -87,9 +93,14 @@ export function ListRow({
   const trailing = (): ReactNode => {
     if (accessory) return accessory;
     if (selected === undefined) {
-      return onPress ? (
-        <Ionicons name="chevron-forward" size={20} color={theme.textSecondary} />
-      ) : null;
+      if (!onPress || accessoryType === 'none') return null;
+      return (
+        <Ionicons
+          name={accessoryType === 'external' ? 'open-outline' : 'chevron-forward'}
+          size={accessoryType === 'external' ? 18 : 20}
+          color={theme.textSecondary}
+        />
+      );
     }
     return selected ? (
       <Ionicons name="checkmark" size={22} color={colors.primary[600]} />
@@ -151,6 +162,50 @@ export function ListRow({
         ) : null}
       </View>
       {trailing()}
+    </Pressable>
+  );
+}
+
+/**
+ * A row that is a button: centred text, no icon, no chevron — „Website löschen“, „Offline nehmen“.
+ * iOS draws actions in a grouped list this way, so they don't read as navigation.
+ */
+export function ListButtonRow({
+  title,
+  onPress,
+  destructive,
+  disabled,
+  last,
+}: {
+  title: string;
+  onPress: () => void;
+  destructive?: boolean;
+  disabled?: boolean;
+  last?: boolean;
+}) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      style={({ pressed }) => [
+        styles.buttonRow,
+        !last && { borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth },
+        pressed && styles.pressed,
+        disabled && styles.disabled,
+      ]}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: !!disabled }}
+    >
+      <Text
+        style={[
+          styles.buttonRowText,
+          { color: destructive ? colors.error[600] : colors.primary[600] },
+        ]}
+      >
+        {title}
+      </Text>
     </Pressable>
   );
 }
@@ -222,6 +277,17 @@ const styles = StyleSheet.create({
   valueDense: {
     ...chatType.chatLabel,
     marginTop: 2,
+  },
+  buttonRow: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
+    paddingHorizontal: spacing.small,
+    paddingVertical: 12,
+  },
+  buttonRowText: {
+    fontFamily: BODY_FONT,
+    fontSize: 17,
   },
   trailingSpacer: {
     width: 22,

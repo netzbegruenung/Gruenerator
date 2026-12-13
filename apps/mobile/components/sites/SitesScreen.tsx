@@ -1,4 +1,4 @@
-import { siteQuota, siteSections, type SiteListItem } from '@gruenerator/contracts';
+import { siteQuota, siteSections, siteStatus, type SiteListItem } from '@gruenerator/contracts';
 import { useAuthStore } from '@gruenerator/shared/stores';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useQueryClient } from '@tanstack/react-query';
@@ -27,6 +27,7 @@ import { ListRow } from '../common/ListRow';
 import { RecentItemsSection } from '../common/RecentItemsSection';
 
 import { siteLiveUrl, toSiteCard } from './siteCards';
+import { SiteStatusPill } from './SiteStatusPill';
 import { SiteThumbnail } from './SiteThumbnail';
 
 /**
@@ -130,7 +131,7 @@ export function SitesScreen() {
       <View key={section.id} style={styles.section}>
         <RecentItemsSection
           title={section.title}
-          items={section.sites.map(toSiteCard)}
+          items={section.sites.map((site) => toSiteCard(site, publicOrigin))}
           accent={colors.primary[600]}
           onOpen={(card) =>
             router.push({ pathname: '/(focused)/sites/[id]', params: { id: card.id } })
@@ -138,7 +139,12 @@ export function SitesScreen() {
           onActions={(card) => setActive(byId.get(card.id) ?? null)}
           renderThumbnail={(card, style) => {
             const site = byId.get(card.id);
-            return site ? <SiteThumbnail site={site} locale={locale} style={style} /> : null;
+            return site ? (
+              <View>
+                <SiteThumbnail site={site} locale={locale} style={style} />
+                <SiteStatusPill status={siteStatus(site)} style={styles.pill} />
+              </View>
+            ) : null;
           }}
           headerRight={
             index === 0 ? (
@@ -214,11 +220,13 @@ export function SitesScreen() {
                 <ListRow
                   icon="open-outline"
                   title="Live ansehen"
+                  accessoryType="external"
                   onPress={() => closeMenu(() => void openUrl(activeLive))}
                 />
                 <ListRow
                   icon="share-outline"
                   title="Link teilen"
+                  accessoryType="none"
                   last
                   onPress={() => closeMenu(() => shareLink(activeLive))}
                 />
@@ -245,6 +253,7 @@ const styles = StyleSheet.create({
   },
   heading: { ...typography.h3, textAlign: 'center' },
   section: { gap: spacing.small },
+  pill: { position: 'absolute', left: spacing.xsmall, bottom: spacing.xsmall },
   message: { alignItems: 'center', gap: spacing.medium, paddingTop: spacing.large },
   messageTitle: { ...typography.h4, textAlign: 'center' },
   hint: { ...typography.body, textAlign: 'center' },

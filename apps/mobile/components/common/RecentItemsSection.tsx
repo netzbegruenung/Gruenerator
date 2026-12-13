@@ -102,7 +102,8 @@ export function RecentItemsSection({
   /** A control at the right end of the heading (Arbeiten: the grid/list switch). */
   headerRight?: ReactElement;
   /**
-   * Adds a ⋮ button to every item — Arbeiten's share/delete menu for documents.
+   * Adds a ⋮ button to every item — Arbeiten's share/delete menu for documents —
+   * and opens the same menu on a long press of the card.
    * It is a sibling of the card, not a child: a pressable inside a pressable
    * swallows the outer press on Android.
    */
@@ -252,10 +253,16 @@ export function RecentItemsSection({
             </Pressable>
           ) : null;
 
+          // Holding the card opens the same menu as ⋮, as in Photos or Files.
+          const longPress = onActions
+            ? { onLongPress: () => onActions(item), delayLongPress: 350 }
+            : {};
+
           return isList ? (
             <View key={key} style={styles.itemWrap}>
               <Pressable
                 onPress={() => onOpen(item)}
+                {...longPress}
                 style={({ pressed }) => [
                   styles.row,
                   actions && styles.rowWithActions,
@@ -272,6 +279,7 @@ export function RecentItemsSection({
             <View key={key} style={[styles.itemWrap, { width: cardWidth }]}>
               <Pressable
                 onPress={() => onOpen(item)}
+                {...longPress}
                 style={({ pressed }) => [
                   styles.card,
                   {

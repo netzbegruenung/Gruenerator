@@ -1,7 +1,7 @@
 import { type SiteListItem } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { siteEditorPath, siteLiveUrl, toSiteCard } from './siteCards';
+import { siteAddressLabel, siteEditorPath, siteLiveUrl, toSiteCard } from './siteCards';
 
 const site = (over: Partial<SiteListItem> = {}): SiteListItem => ({
   id: 's1',
@@ -21,22 +21,27 @@ const site = (over: Partial<SiteListItem> = {}): SiteListItem => ({
 });
 
 describe('toSiteCard', () => {
-  it('shows a site as a card with its status and last edit', () => {
-    expect(toSiteCard(site())).toEqual({
+  it('shows a site as a card with its address and last edit', () => {
+    expect(toSiteCard(site(), 'https://grsites.de')).toEqual({
       id: 's1',
       title: 'Anna für Musterstadt',
       date: '2026-12-01T10:00:00.000Z',
       type: 'site',
       href: '/sites/anna',
-      kindLabel: 'Veröffentlicht',
+      kindLabel: 'grsites.de/anna',
     });
   });
 
-  it('names the project of a project site', () => {
-    const card = toSiteCard(
-      site({ is_published: false, profile_image: null, group: { id: 'g', name: 'KV Nord' } })
-    );
-    expect(card.kindLabel).toBe('Entwurf · KV Nord');
+  it('names the project of a project site before the address', () => {
+    const card = toSiteCard(site({ group: { id: 'g', name: 'KV Nord' } }), null);
+    expect(card.kindLabel).toBe('KV Nord · anna');
+  });
+});
+
+describe('siteAddressLabel', () => {
+  it('drops the scheme and a trailing slash', () => {
+    expect(siteAddressLabel('https://grsites.de/', 'anna')).toBe('grsites.de/anna');
+    expect(siteAddressLabel(null, 'anna')).toBe('anna');
   });
 });
 

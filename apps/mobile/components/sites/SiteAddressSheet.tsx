@@ -1,14 +1,15 @@
 import { checkSiteHandle, type CheckSubdomainResponse } from '@gruenerator/contracts';
+import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { checkAddress, useChangeAddress } from '../../hooks/useSites';
 import { useTheme } from '../../hooks/useTheme';
 import { BODY_FONT, HEADING_FONT_BOLD, borderRadius, colors, spacing } from '../../theme';
 import { BottomSheet } from '../common/BottomSheet';
-import { Button } from '../common/Button';
 
 import { addressProblem } from './siteDetail';
+import { confirmDone } from './siteFeedback';
 
 const MAX_LENGTH = 30;
 const CHECK_DELAY_MS = 400;
@@ -87,19 +88,52 @@ function AddressForm({
 
   const save = () => {
     if (!canSave) return;
-    change.mutate(draft, { onSuccess: onClose });
+    change.mutate(draft, {
+      onSuccess: () => {
+        confirmDone('Adresse gespeichert', `${host}${draft}`);
+        onClose();
+      },
+    });
   };
 
-  let status: string | null = null;
-  if (problem) status = problem;
-  else if (draft !== current && !result) status = 'Adresse wird geprüft …';
-  else if (canSave) status = 'Diese Adresse ist frei';
+  let status: { text: string; tone: 'error' | 'ok' | 'busy' } | null = null;
+  if (problem) status = { text: problem, tone: 'error' };
+  else if (draft !== current && !result) status = { text: 'Wird geprüft …', tone: 'busy' };
+  else if (canSave) status = { text: 'Frei', tone: 'ok' };
+  const statusColour =
+    status?.tone === 'error'
+      ? colors.semantic.error
+      : status?.tone === 'ok'
+        ? colors.primary[600]
+        : theme.textSecondary;
 
   return (
     <View style={styles.root}>
-      <Text style={[styles.heading, { color: theme.text }]} accessibilityRole="header">
-        Adresse ändern
-      </Text>
+      {/* Cancel left, save right, both above the keyboard: the iOS edit-sheet pattern. */}
+      <View style={styles.bar}>
+        <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" style={styles.side}>
+          <Text style={styles.barButton}>Abbrechen</Text>
+        </Pressable>
+        <Text style={[styles.heading, { color: theme.text }]} accessibilityRole="header">
+          Adresse
+        </Text>
+        <Pressable
+          onPress={save}
+          disabled={!canSave || change.isPending}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !canSave || change.isPending }}
+          style={[styles.side, styles.sideEnd]}
+        >
+          {change.isPending ? (
+            <ActivityIndicator size="small" color={colors.primary[600]} />
+          ) : (
+            <Text style={[styles.barButton, styles.barSave, !canSave && styles.barDisabled]}>
+              Sichern
+            </Text>
+          )}
+        </Pressable>
+      </View>
       <View style={[styles.field, { borderColor: problem ? colors.semantic.error : theme.border }]}>
         <Text style={[styles.prefix, { color: theme.textSecondary }]}>{host}</Text>
         <TextInput
@@ -109,42 +143,53 @@ function AddressForm({
           autoCapitalize="none"
           autoCorrect={false}
           autoComplete="off"
+          keyboardType="url"
           maxLength={MAX_LENGTH}
           returnKeyType="done"
           onSubmitEditing={save}
           placeholder="dein-name"
           placeholderTextColor={theme.textSecondary}
           accessibilityLabel="Adresse"
-          accessibilityHint={status ?? undefined}
+          accessibilityHint={status?.text}
           style={[styles.input, { color: theme.text }]}
         />
       </View>
-      <Text
-        style={[styles.status, { color: problem ? colors.semantic.error : theme.textSecondary }]}
-        accessibilityLiveRegion="polite"
-      >
-        {status ?? ' '}
-      </Text>
+      <View style={styles.statusLine} accessibilityLiveRegion="polite">
+        {status?.tone === 'busy' ? (
+          <ActivityIndicator size="small" color={theme.textSecondary} />
+        ) : status ? (
+          <Ionicons
+            name={status.tone === 'ok' ? 'checkmark-circle' : 'close-circle'}
+            size={16}
+            color={statusColour}
+          />
+        ) : null}
+        <Text style={[styles.status, { color: statusColour }]}>{status?.text ?? ' '}</Text>
+      </View>
       {change.isError ? (
         <Text style={[styles.status, { color: colors.semantic.error }]}>
           {change.error.message}
         </Text>
       ) : null}
-      <View style={styles.actions}>
-        <Button variant="ghost" onPress={onClose}>
-          Abbrechen
-        </Button>
-        <Button onPress={save} disabled={!canSave} loading={change.isPending}>
-          Speichern
-        </Button>
-      </View>
+      <Text style={[styles.rules, { color: theme.textSecondary }]}>
+        Nur Kleinbuchstaben, Ziffern und Bindestriche. Nach dem ersten Veröffentlichen nicht mehr
+        änderbar.
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { gap: spacing.small, paddingTop: spacing.xsmall, paddingBottom: spacing.small },
-  heading: { fontFamily: HEADING_FONT_BOLD, fontSize: 18 },
+  bar: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
+  side: { flex: 1, minHeight: 44, justifyContent: 'center' },
+  sideEnd: { alignItems: 'flex-end' },
+  barButton: { fontFamily: BODY_FONT, fontSize: 17, color: colors.primary[600] },
+  barSave: { fontWeight: '700' },
+  barDisabled: { opacity: 0.4 },
+  heading: { fontFamily: HEADING_FONT_BOLD, fontSize: 17, textAlign: 'center' },
+  statusLine: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 20 },
+  rules: { fontFamily: BODY_FONT, fontSize: 13 },
   field: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -157,5 +202,4 @@ const styles = StyleSheet.create({
   // 16 px and up: smaller text makes iOS zoom into a focused field.
   input: { flex: 1, minWidth: 0, fontFamily: BODY_FONT, fontSize: 16, paddingVertical: 10 },
   status: { fontFamily: BODY_FONT, fontSize: 14 },
-  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.xsmall },
 });
