@@ -603,18 +603,18 @@ describe('site sharing rules', () => {
     );
   });
 
-  it('lets admins manage and share personal sites only', () => {
+  it('lets admins manage, and share only personal sites into projects', () => {
     expect(siteCapabilities({ role: 'admin', group: null })).toEqual({
       manage: true,
-      share: true,
+      shareProjects: true,
     });
     expect(siteCapabilities({ role: 'admin', group: { id: 'g', name: 'KV' } })).toEqual({
       manage: true,
-      share: false,
+      shareProjects: false,
     });
     expect(siteCapabilities({ role: 'editor', group: null })).toEqual({
       manage: false,
-      share: false,
+      shareProjects: false,
     });
   });
 });

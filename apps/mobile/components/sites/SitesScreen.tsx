@@ -1,8 +1,7 @@
 import { siteQuota, siteSections, type SiteListItem } from '@gruenerator/contracts';
-import { getContractsClient } from '@gruenerator/shared/api';
 import { useAuthStore } from '@gruenerator/shared/stores';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
@@ -17,6 +16,7 @@ import {
 } from 'react-native';
 
 import { useUserGroups } from '../../hooks/useGroups';
+import { SITES_LIST_QUERY_KEY, useSiteList } from '../../hooks/useSites';
 import { useTheme } from '../../hooks/useTheme';
 import { openUrl } from '../../services/share';
 import { colors, spacing, typography } from '../../theme';
@@ -28,23 +28,10 @@ import { RecentItemsSection } from '../common/RecentItemsSection';
 
 import { siteLiveUrl, toSiteCard } from './siteCards';
 
-const SITES_LIST_QUERY_KEY = ['sites', 'list'] as const;
-
-function useSiteList() {
-  return useQuery({
-    queryKey: SITES_LIST_QUERY_KEY,
-    queryFn: async () => {
-      const res = await getContractsClient().sites.listSites();
-      if (res.status !== 200) throw new Error('Websites konnten nicht geladen werden');
-      return res.body;
-    },
-  });
-}
-
 /**
  * Web's `/sites` overview on the phone, built like the Studio: the greeting, then the sites
- * as cards in web's sections. A site, and creating one, open the web editor in the web viewer;
- * its back button closes the viewer and lands here again.
+ * as cards in web's sections. A card opens the site's detail screen; its menu jumps straight
+ * into the web editor (web viewer), whose back button closes the viewer and lands here again.
  *
  * Every web path is written out as a `web-viewer` push: the API's allowlist test reads the
  * app's source for exactly that shape.
@@ -143,10 +130,9 @@ export function SitesScreen() {
           title={section.title}
           items={section.sites.map(toSiteCard)}
           accent={colors.primary[600]}
-          onOpen={(card) => {
-            const site = byId.get(card.id);
-            if (site) open(site);
-          }}
+          onOpen={(card) =>
+            router.push({ pathname: '/(focused)/sites/[id]', params: { id: card.id } })
+          }
           onActions={(card) => setActive(byId.get(card.id) ?? null)}
           headerRight={
             index === 0 ? (

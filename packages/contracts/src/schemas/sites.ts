@@ -1515,15 +1515,16 @@ export function siteMemberErrorMessage(code: SiteMemberErrorCode): string {
 
 /**
  * What the caller may do with a site outside the editor, mirroring the server's role checks:
- * admins publish, rename, share, set up a domain and delete; a project site is shared through
- * its project, so only a personal one can be shared. The server still decides.
+ * admins publish, change the address, share with people, set up a domain and delete. A project
+ * site gets its other people through its project, so only a personal one is shared into
+ * projects (`not_personal`). The server still decides.
  */
 export function siteCapabilities(site: Pick<SiteListItem, 'role' | 'group'>): {
   manage: boolean;
-  share: boolean;
+  shareProjects: boolean;
 } {
   const manage = site.role === 'admin';
-  return { manage, share: manage && site.group === null };
+  return { manage, shareProjects: manage && site.group === null };
 }
 
 /** A project a personal site is shared into; `write` lets its members edit. */

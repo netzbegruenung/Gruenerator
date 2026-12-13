@@ -35,7 +35,8 @@ export default function FocusedLayout() {
       <Stack.Screen name="scanner" options={{ ...toolHeader, title: 'Scanner' }} />
       <Stack.Screen name="uebersetzer" options={{ ...toolHeader, title: 'Übersetzer' }} />
       <Stack.Screen name="studio" options={{ ...toolHeader, title: 'Studio' }} />
-      <Stack.Screen name="sites" options={{ ...toolHeader, title: 'Sites' }} />
+      <Stack.Screen name="sites/index" options={{ ...toolHeader, title: 'Sites' }} />
+      <Stack.Screen name="sites/[id]" options={{ ...toolHeader, title: 'Website' }} />
       <Stack.Screen name="vorlagen" options={{ ...toolHeader, title: 'Vorlagen' }} />
       <Stack.Screen name="profilbild" options={{ ...toolHeader, title: 'Profilbild' }} />
       <Stack.Screen name="sticker" options={{ ...toolHeader, title: 'Sticker & Hintergründe' }} />
