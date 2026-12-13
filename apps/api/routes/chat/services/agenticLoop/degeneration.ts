@@ -219,6 +219,48 @@ const LOW_INFO_LETTER_FLOOR = 0.1;
  *  of waiting is junk the user watches. */
 export const LOW_INFO_MIN_LENGTH = 1500;
 
+// ── Tiny-vocabulary loop ─────────────────────────────────────────────────────
+//
+// Live 13.12.2026 (#6568): after a successful sharepic call Gemma 4 streamed
+// "own lols own lols …" — two words, perfectly periodic — and the user watched
+// ~8.000 chars of it, because everything with letters waits for
+// {@link DEGEN_MIN_LENGTH}. That wait protects PROSE from a false cut; a run of
+// 100+ words drawn from at most {@link TINY_VOCAB_MAX_DISTINCT} different ones
+// AND repeating with a short period is not prose. No German sentence of 100
+// words has four distinct words, and the periodicity gate keeps out the one
+// legitimate lookalike: a yes/no matrix is not period-perfect, and any table
+// (`|`) is excluded outright.
+
+/** Last chars judged by the tiny-vocabulary check. */
+const TINY_VOCAB_TAIL = 1000;
+const TINY_VOCAB_MIN_WORDS = 100;
+const TINY_VOCAB_MAX_DISTINCT = 4;
+
+/** Whether the tail is a perfectly periodic loop over a handful of words. Safe
+ *  below {@link DEGEN_MIN_LENGTH}: nothing readable is in that tail to amputate. */
+export function isTinyVocabularyLoop(text: string): boolean {
+  const tail = text.slice(-TINY_VOCAB_TAIL);
+  if (tail.length < TINY_VOCAB_TAIL || tail.includes('|')) return false;
+  const w = words(tail).map(normalizeWord);
+  if (w.length < TINY_VOCAB_MIN_WORDS) return false;
+  if (new Set(w).size > TINY_VOCAB_MAX_DISTINCT) return false;
+  return selfSimilarity(tail) >= SELF_SIMILARITY_FLOOR;
+}
+
+const normalizeWord = (x: string): string => x.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+/** Where the loop starts: the earliest token of the unbroken run, ending at the
+ *  text's end, that only uses the loop's own vocabulary. */
+function tinyVocabLoopStart(text: string): number {
+  const vocab = new Set(words(text.slice(-TINY_VOCAB_TAIL)).map(normalizeWord));
+  let start = text.length;
+  for (const token of [...text.matchAll(/\S+/g)].reverse()) {
+    if (!SCAFFOLD_TOKEN.test(token[0]) && !vocab.has(normalizeWord(token[0]))) break;
+    start = token.index ?? start;
+  }
+  return start;
+}
+
 /** Share of letter/digit graphemes among the non-whitespace ones, or null when
  *  there is too little material — under `minGraphemes` graphemes AND under
  *  `minUnits` code units — to judge. */
@@ -711,6 +753,8 @@ export function createDegenerationGuard(): DegenerationGuard {
   /** How far the offer check has read. It reruns only when a sentence could
    *  have closed since — a terminator in the new text. */
   let offersReadTo = 0;
+  /** Set only by the tiny-vocabulary check (below DEGEN_MIN_LENGTH). */
+  let tinyVocabFired = false;
 
   /** Hash → the offset it was FIRST seen at, deliberately never updated.
    *
@@ -776,10 +820,12 @@ export function createDegenerationGuard(): DegenerationGuard {
       if (text.length < nextCheckAt) return false;
       nextCheckAt = text.length + DEGEN_CHECK_STRIDE;
       const tail = text.slice(-DEGEN_WINDOW);
-      // Below DEGEN_MIN_LENGTH only the letterless check speaks — it is the one
-      // whose false hit cannot cost prose (see LOW_INFO_MIN_LENGTH).
+      // Below DEGEN_MIN_LENGTH only the checks whose false hit cannot cost prose
+      // speak: letterless tails (see LOW_INFO_MIN_LENGTH) and tiny-vocabulary
+      // loops (see isTinyVocabularyLoop).
       if (text.length < DEGEN_MIN_LENGTH) {
-        if (!isLowInformationTail(tail)) return false;
+        if (isTinyVocabularyLoop(text)) tinyVocabFired = true;
+        else if (!isLowInformationTail(tail)) return false;
         fired = true;
         return true;
       }
@@ -809,6 +855,9 @@ export function createDegenerationGuard(): DegenerationGuard {
 
   /** The cut before it is nudged onto a readable boundary. */
   function rawCut(text: string): number {
+    // Exact, not windowed: this check fires early, so the healthy answer sits
+    // within a window of the loop and the 600-char backscan would swallow it.
+    if (tinyVocabFired) return tinyVocabLoopStart(text);
     if (repeatOnset === null) return findDegenerationCut(text, text.length);
     // `repeatOnset` is where the run of repeated shingles STARTS, which is
     // the true onset only for long-range repetition. Short-period junk

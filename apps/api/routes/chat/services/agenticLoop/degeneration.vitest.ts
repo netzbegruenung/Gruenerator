@@ -744,3 +744,32 @@ describe('createDegenerationGuard — repeated closing offer', () => {
     expect(firstFiringDelta(createDegenerationGuard(), text)).toBe(Infinity);
   });
 });
+
+// Live 13.12.2026 (#6568): "own lols own lols …" after a sharepic call, watched
+// for ~8.000 chars because letters waited for DEGEN_MIN_LENGTH.
+describe('createDegenerationGuard — tiny-vocabulary loop', () => {
+  const POST = 'Hier ist dein Sharepic zum dritten Advent aus Detmold. ';
+
+  it('fires well below DEGEN_MIN_LENGTH on a two-word periodic loop', () => {
+    const t = POST + repeatTo('own lols ', 6000);
+    const g = createDegenerationGuard();
+    const len = firstFiringLength(g, t);
+    expect(len).toBeLessThan(2500);
+    expect(trimDegenerate(t.slice(0, len), g.cutAt(t.slice(0, len)))).toBe(POST.trim());
+  });
+
+  it('does not fire on a Ja/Nein list with real prose around it', () => {
+    const t = variedProse(1) + variedProse(2) + repeatTo('Ja Nein ', 1000) + variedProse(3);
+    expect(firstFiringLength(createDegenerationGuard(), t)).toBe(Infinity);
+  });
+
+  it('does not fire on a Ja/Nein table', () => {
+    const t = variedProse(1) + repeatTo('| Ja | Nein |\n', 1500);
+    expect(firstFiringLength(createDegenerationGuard(), t)).toBe(Infinity);
+  });
+
+  it('does not fire on a healthy answer of the same length', () => {
+    const t = Array.from({ length: 12 }, (_, i) => variedProse(i)).join('');
+    expect(firstFiringLength(createDegenerationGuard(), t)).toBe(Infinity);
+  });
+});
