@@ -27,6 +27,7 @@ import { createLogger } from '../../utils/logger.js';
 import { berlinDay, berlinHour } from '../briefing/time.js';
 
 import { FRIENDS_ADMIN_ONLY } from './adminOnlyGate.js';
+import { detectPostedSuggestions } from './postedDetection.js';
 import { runFriendProactive, runRetryDue } from './proactiveRun.js';
 
 const log = createLogger('FriendWorker');
@@ -95,6 +96,11 @@ const worker = createIntervalWorker({
         break;
       }
     }
+    // Nach den Läufen, ohne zu warten: die Erkennung pausiert nie einen Friend
+    // und bricht den Takt nicht.
+    void detectPostedSuggestions()
+      .then((n) => n > 0 && log.info(`posted detected: ${n}`))
+      .catch((err: Error) => log.warn(`posted detection: ${err.message}`));
   },
 });
 
