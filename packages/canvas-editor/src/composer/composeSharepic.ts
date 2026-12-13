@@ -145,6 +145,8 @@ const TEMPLATE_TYPE = {
   'gj-at': 'freeform-gj-at',
 } as const satisfies Record<SharepicBrandId, ComposedSharepic['templateType']>;
 /** Air between the text group and a photo in the slide. */
+/** Arrows a teaser ends on; the slide draws its own beside it. */
+const TEASER_ARROWS = /\s*[→➔➜➝➞⟶⇒>]+\s*$/u;
 const BILD_CLEARANCE = 50;
 const BILD_KARTE = { inset: 40, share: 0.4, pad: 16 } as const;
 /** Diameter of a round photo, as a share of the width. */
@@ -572,7 +574,8 @@ function composeSlide(
   // A centred logo owns the middle of the footer, the arrow the right: the
   // source wraps left of both.
   // The teaser beside the arrow, in the body face; the source wraps left of it.
-  const weiter = swipeOn && spec.weiter ? spec.weiter : null;
+  // The arrow is drawn beside it: one the draft typed into the teaser would stand twice.
+  const weiter = (swipeOn && spec.weiter?.replace(TEASER_ARROWS, '')) || null;
   const weiterRight = arrowLeft - 14;
   // It shares the bottom row with the AI label: smaller type before it reaches the label.
   const weiterLeft = kiText
