@@ -56,6 +56,7 @@ const TYPE_ICONS: Record<RecentItemType, IoniconsIconName> = {
   video: 'videocam-outline',
   presentation: 'easel-outline',
   canvas: 'image-outline',
+  site: 'globe-outline',
 };
 
 const FALLBACK_TITLES: Record<RecentItemType, string> = {
@@ -65,6 +66,7 @@ const FALLBACK_TITLES: Record<RecentItemType, string> = {
   video: 'Ohne Titel',
   presentation: 'Neue Präsentation',
   canvas: 'Neuer Canvas',
+  site: 'Unbenannte Website',
 };
 
 /**
@@ -87,6 +89,7 @@ export function RecentItemsSection({
   onOpen,
   headerRight,
   onActions,
+  renderThumbnail,
 }: {
   title: string;
   items: RecentItem[];
@@ -99,11 +102,14 @@ export function RecentItemsSection({
   /** A control at the right end of the heading (Arbeiten: the grid/list switch). */
   headerRight?: ReactElement;
   /**
-   * Adds a ⋮ button to every item — Arbeiten's share/delete menu for documents.
+   * Adds a ⋮ button to every item — Arbeiten's share/delete menu for documents —
+   * and opens the same menu on a long press of the card.
    * It is a sibling of the card, not a child: a pressable inside a pressable
    * swallows the outer press on Android.
    */
   onActions?: (item: RecentItem) => void;
+  /** A thumbnail of the caller's own (Sites: the page in miniature); null keeps the default. */
+  renderThumbnail?: (item: RecentItem, style: StyleProp<ViewStyle>) => ReactElement | null;
 }) {
   const isDark = useColorScheme() === 'dark';
   const theme = isDark ? darkTheme : lightTheme;
@@ -179,44 +185,44 @@ export function RecentItemsSection({
           ) : isSlides(item) ? (
             <SlidesPreviewBody content={item.content} style={thumbStyle} />
           ) : null;
-          const thumbnail =
-            hasThumb && thumbUri ? (
-              <Image
-                source={{ uri: thumbUri }}
-                style={thumbStyle}
-                contentFit="cover"
-                // expo-image defaults to `disk`, which re-reads and re-decodes
-                // every tile from storage each time this section remounts — and
-                // it remounts on every switch back to the Studio tab. The tiles
-                // are 400px WebP, so holding them in memory as well is cheap.
-                cachePolicy="memory-disk"
-                // Drawn from `image_metadata.blurhash` where the API has one, so
-                // a tile whose bytes are still in flight shows the picture's
-                // colours rather than an empty plate.
-                placeholder={item.blurhash ? { blurhash: item.blurhash } : undefined}
-                transition={200}
-                onError={() => setFailedThumbs((prev) => new Set(prev).add(key))}
-              />
-            ) : schematic ? (
-              schematic
-            ) : docContent ? (
-              <DocPreview content={docContent} style={thumbStyle} />
-            ) : (
-              <View
-                style={[thumbStyle, styles.thumbPlaceholder, { backgroundColor: theme.surface }]}
-              >
-                {isPdf(item) ? (
-                  <>
-                    <Ionicons name={officeIconFor('pdf')} size={isList ? 20 : 24} color={accent} />
-                    {isList ? null : (
-                      <Text style={[styles.cardMeta, { color: theme.textSecondary }]}>PDF</Text>
-                    )}
-                  </>
-                ) : (
-                  <Ionicons name={TYPE_ICONS[item.type]} size={isList ? 20 : 24} color={accent} />
-                )}
-              </View>
-            );
+          const custom = renderThumbnail?.(item, thumbStyle) ?? null;
+          const thumbnail = custom ? (
+            custom
+          ) : hasThumb && thumbUri ? (
+            <Image
+              source={{ uri: thumbUri }}
+              style={thumbStyle}
+              contentFit="cover"
+              // expo-image defaults to `disk`, which re-reads and re-decodes
+              // every tile from storage each time this section remounts — and
+              // it remounts on every switch back to the Studio tab. The tiles
+              // are 400px WebP, so holding them in memory as well is cheap.
+              cachePolicy="memory-disk"
+              // Drawn from `image_metadata.blurhash` where the API has one, so
+              // a tile whose bytes are still in flight shows the picture's
+              // colours rather than an empty plate.
+              placeholder={item.blurhash ? { blurhash: item.blurhash } : undefined}
+              transition={200}
+              onError={() => setFailedThumbs((prev) => new Set(prev).add(key))}
+            />
+          ) : schematic ? (
+            schematic
+          ) : docContent ? (
+            <DocPreview content={docContent} style={thumbStyle} />
+          ) : (
+            <View style={[thumbStyle, styles.thumbPlaceholder, { backgroundColor: theme.surface }]}>
+              {isPdf(item) ? (
+                <>
+                  <Ionicons name={officeIconFor('pdf')} size={isList ? 20 : 24} color={accent} />
+                  {isList ? null : (
+                    <Text style={[styles.cardMeta, { color: theme.textSecondary }]}>PDF</Text>
+                  )}
+                </>
+              ) : (
+                <Ionicons name={TYPE_ICONS[item.type]} size={isList ? 20 : 24} color={accent} />
+              )}
+            </View>
+          );
           const label = (
             <>
               <Text
@@ -247,10 +253,16 @@ export function RecentItemsSection({
             </Pressable>
           ) : null;
 
+          // Holding the card opens the same menu as ⋮, as in Photos or Files.
+          const longPress = onActions
+            ? { onLongPress: () => onActions(item), delayLongPress: 350 }
+            : {};
+
           return isList ? (
             <View key={key} style={styles.itemWrap}>
               <Pressable
                 onPress={() => onOpen(item)}
+                {...longPress}
                 style={({ pressed }) => [
                   styles.row,
                   actions && styles.rowWithActions,
@@ -267,6 +279,7 @@ export function RecentItemsSection({
             <View key={key} style={[styles.itemWrap, { width: cardWidth }]}>
               <Pressable
                 onPress={() => onOpen(item)}
+                {...longPress}
                 style={({ pressed }) => [
                   styles.card,
                   {

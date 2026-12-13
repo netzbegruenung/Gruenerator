@@ -23,6 +23,22 @@ export const siteDomainProblemSchema = z.enum([
 ]);
 export type SiteDomainProblem = z.infer<typeof siteDomainProblemSchema>;
 
+/** The domain's state in a word, as the editor and the app show it. */
+export const SITE_DOMAIN_STATUS_LABEL: Record<SiteDomainStatus, string> = {
+  pending: 'Wartet auf die DNS-Einträge',
+  active: 'Verbunden',
+  failed: 'Nicht mehr verbunden: die DNS-Einträge passen nicht mehr',
+};
+
+/** Why the last check did not pass, in a sentence. */
+export const SITE_DOMAIN_PROBLEM_MESSAGES: Record<SiteDomainProblem, string> = {
+  txt_missing: 'Der TXT-Eintrag fehlt noch oder stimmt nicht.',
+  not_pointing: 'Die Domain zeigt noch nicht (nur) auf uns.',
+  dns_error: 'Das DNS hat gerade nicht geantwortet. Wir versuchen es gleich noch einmal.',
+  in_use:
+    'Diese Domain ist noch mit einer anderen Website verbunden. Trenne sie dort, dann prüfen wir hier noch einmal.',
+};
+
 export const SITE_DOMAIN_VERIFY_LABEL = '_grsites';
 export const SITE_DOMAIN_VERIFY_PREFIX = 'grsites-verify=';
 

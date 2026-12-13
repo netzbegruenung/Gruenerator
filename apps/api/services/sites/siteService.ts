@@ -12,6 +12,7 @@ import {
   siteDraftFromSite,
   siteDraftToRowColumns,
   siteDraftToSnapshotSource,
+  SITE_HANDLE_MESSAGES,
   SITES_PER_ACCOUNT_MAX,
   updateUserSiteBodySchema,
   type CreateSiteBody,
@@ -52,11 +53,7 @@ export function publicSiteUrl(subdomain: string): string | null {
   return origin ? `${origin}/${subdomain}` : null;
 }
 
-export const HANDLE_MESSAGES = {
-  invalid:
-    'Die Adresse darf nur Kleinbuchstaben, Zahlen und Bindestriche enthalten und muss 3 bis 30 Zeichen lang sein',
-  reserved: 'Diese Adresse ist reserviert',
-} as const;
+export const HANDLE_MESSAGES = SITE_HANDLE_MESSAGES;
 
 /** Every site the person could touch (own, member, project, shared), with the resolved role. */
 export async function listSitesFor(userId: string): Promise<SiteListItem[]> {
@@ -182,7 +179,7 @@ function blockedResult(blocker: 'forbidden' | 'limit', groupId: string | null): 
 const TAKEN: CreateFailure = {
   ok: false,
   code: 'taken',
-  message: 'Diese Adresse ist bereits vergeben',
+  message: SITE_HANDLE_MESSAGES.taken,
 };
 
 /**

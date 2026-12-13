@@ -1,4 +1,9 @@
-import { type SiteMember, type SiteRole } from '@gruenerator/contracts';
+import {
+  SITE_ROLE_LABEL,
+  siteMemberErrorMessage,
+  type SiteMember,
+  type SiteRole,
+} from '@gruenerator/contracts';
 import {
   Button,
   Dialog,
@@ -14,13 +19,6 @@ import { type SiteData } from '../../hooks/useSite';
 import { SiteMemberError, useSiteProjects, useSiteSharing } from '../../hooks/useSiteSharing';
 import { useAuth } from '../../SitesContext';
 
-export const LAST_ADMIN_MESSAGE = 'Mindestens eine Person muss Admin bleiben.';
-
-const ROLE_LABELS: Record<SiteRole, string> = {
-  admin: 'Admin',
-  editor: 'Bearbeiten',
-  viewer: 'Ansehen',
-};
 const ROLES: readonly SiteRole[] = ['admin', 'editor', 'viewer'];
 
 // `min-w-0 max-w-full`: a native select is as wide as its longest option and would
@@ -30,8 +28,9 @@ const selectClass =
 
 function errorText(error: unknown, fallback: string): string {
   if (error instanceof SiteMemberError) {
-    if (error.code === 'last_admin') return LAST_ADMIN_MESSAGE;
-    if (error.code === 'not_eligible') return 'Diese Person kann nicht hinzugefügt werden.';
+    if (error.code === 'last_admin' || error.code === 'not_eligible') {
+      return siteMemberErrorMessage(error.code);
+    }
   }
   const status = (error as { status?: number } | null)?.status;
   if (status === 403) return 'Dafür fehlt dir die Berechtigung.';
@@ -68,7 +67,7 @@ function MemberRow({
           >
             {ROLES.map((role) => (
               <option key={role} value={role}>
-                {ROLE_LABELS[role]}
+                {SITE_ROLE_LABEL[role]}
               </option>
             ))}
           </select>
@@ -78,7 +77,7 @@ function MemberRow({
         </>
       ) : (
         <span className="text-sm text-grey-600 dark:text-grey-400">
-          {ROLE_LABELS[member.role]} · über Projekt
+          {SITE_ROLE_LABEL[member.role]} · über Projekt
         </span>
       )}
     </li>

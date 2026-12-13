@@ -8,7 +8,8 @@ import { DEV_FIXTURES_ENABLED, DEV_RECENT_ACTIVITY } from '../services/devFixtur
 import { openUrl } from '../services/share';
 import { WEB_ORIGIN } from '../services/webOrigin';
 
-export type RecentItemType = 'doc' | 'board' | 'image' | 'video' | 'presentation' | 'canvas';
+export type RecentItemType =
+  'doc' | 'board' | 'image' | 'video' | 'presentation' | 'canvas' | 'site';
 
 export interface RecentItem {
   id: string;

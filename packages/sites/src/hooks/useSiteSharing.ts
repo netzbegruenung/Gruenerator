@@ -1,4 +1,9 @@
-import { type SiteGroupShare, type SiteMember, type SiteRole } from '@gruenerator/contracts';
+import {
+  type SiteGroupShare,
+  type SiteMember,
+  type SiteMemberErrorCode,
+  type SiteRole,
+} from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -6,7 +11,7 @@ import { SitesApiError } from '../utils/errorHandler';
 
 /** Thrown by member changes the server refuses to keep a site admin-less or ineligible. */
 export class SiteMemberError extends SitesApiError {
-  readonly code: 'last_admin' | 'not_eligible' | 'not_personal';
+  readonly code: SiteMemberErrorCode;
 
   constructor(status: number, message: string, code: SiteMemberError['code']) {
     super(status, message);
