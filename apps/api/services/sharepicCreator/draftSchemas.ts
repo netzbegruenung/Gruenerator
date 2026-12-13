@@ -148,7 +148,7 @@ const SLIDE_SCHEMA = {
     weiter: {
       type: 'string',
       description:
-        'Karussell, nicht auf der letzten Slide: kurzer Teaser neben dem Weiter-Pfeil, der zur nächsten Slide zieht („Denn →“, „Und jetzt?“, „Wie stoppen wir das?“) oder weglassen',
+        'Karussell, nicht auf der letzten Slide: kurzer Teaser neben dem Weiter-Pfeil, der zur nächsten Slide zieht („Denn“, „Und jetzt?“, „Wie stoppen wir das?“) – ohne eigenen Pfeil, den setzt das Programm – oder weglassen',
     },
     logo: { type: 'boolean' },
   },

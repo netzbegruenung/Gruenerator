@@ -144,6 +144,24 @@ const TEMPLATE_TYPE = {
   'gj-de': 'freeform-gj',
   'gj-at': 'freeform-gj-at',
 } as const satisfies Record<SharepicBrandId, ComposedSharepic['templateType']>;
+/** Arrows a teaser ends on; the slide draws its own beside it. */
+const TEASER_ARROWS = new Set('→➔➜➝➞⟶⇒>');
+
+/**
+ * The teaser without the arrows it ends on. A scan from the end instead of a
+ * regex: the text is model output, and `\s*[…]+\s*$` backtracks quadratically
+ * on a long run of arrows that does not end the string.
+ */
+function stripTeaserArrows(text: string): string {
+  const isSpace = (c: string) => /\s/.test(c);
+  let end = text.length;
+  while (end > 0 && isSpace(text[end - 1])) end--;
+  const arrowsEnd = end;
+  while (end > 0 && TEASER_ARROWS.has(text[end - 1])) end--;
+  if (end === arrowsEnd) return text;
+  while (end > 0 && isSpace(text[end - 1])) end--;
+  return text.slice(0, end);
+}
 /** Air between the text group and a photo in the slide. */
 const BILD_CLEARANCE = 50;
 const BILD_KARTE = { inset: 40, share: 0.4, pad: 16 } as const;
@@ -572,7 +590,8 @@ function composeSlide(
   // A centred logo owns the middle of the footer, the arrow the right: the
   // source wraps left of both.
   // The teaser beside the arrow, in the body face; the source wraps left of it.
-  const weiter = swipeOn && spec.weiter ? spec.weiter : null;
+  // The arrow is drawn beside it: one the draft typed into the teaser would stand twice.
+  const weiter = (swipeOn && spec.weiter && stripTeaserArrows(spec.weiter)) || null;
   const weiterRight = arrowLeft - 14;
   // It shares the bottom row with the AI label: smaller type before it reaches the label.
   const weiterLeft = kiText

@@ -20,6 +20,8 @@ vi.mock('./SharepicVariantCard', () => ({
   ),
 }));
 
+vi.mock('./SharepicSizeChip', () => ({ SharepicSizeChip: () => null }));
+
 const variant = (id: string) => ({ id, type: 'dreizeilen' }) as unknown as SharepicVariant;
 
 describe('SharepicVariantStack', () => {
