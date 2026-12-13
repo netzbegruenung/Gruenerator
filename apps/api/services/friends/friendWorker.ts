@@ -83,24 +83,27 @@ const worker = createIntervalWorker({
     const due = await dueCandidates(day, hour);
     // Nacheinander: jeder Lauf hält einen Modell-Slot, und der Claim verhindert,
     // dass ein langsamer Durchgang im nächsten Takt doppelt startet.
-    for (const row of due) {
-      const friendId = friendIdSchema.safeParse(row.friend_id);
-      if (!friendId.success) continue;
-      const result = await runFriendProactive(row.user_id, friendId.data, { now });
-      if (!result) continue;
-      log.info(`friend run user=${row.user_id} friend=${friendId.data} → ${result.outcome}`);
-      // Sammlung, Auftrag oder Anbieter fehlen allen: nicht die ganze Liste
-      // durchscheitern lassen. Der nächste Takt probiert es mit einer Person neu.
-      if (result.shared) {
-        log.warn(`shared outage (${result.reason ?? 'unbekannt'}) — tick stopped`);
-        break;
+    try {
+      for (const row of due) {
+        const friendId = friendIdSchema.safeParse(row.friend_id);
+        if (!friendId.success) continue;
+        const result = await runFriendProactive(row.user_id, friendId.data, { now });
+        if (!result) continue;
+        log.info(`friend run user=${row.user_id} friend=${friendId.data} → ${result.outcome}`);
+        // Sammlung, Auftrag oder Anbieter fehlen allen: nicht die ganze Liste
+        // durchscheitern lassen. Der nächste Takt probiert es mit einer Person neu.
+        if (result.shared) {
+          log.warn(`shared outage (${result.reason ?? 'unbekannt'}) — tick stopped`);
+          break;
+        }
       }
+    } finally {
+      // Nach den Läufen, ohne zu warten: die Erkennung pausiert nie einen Friend
+      // und bricht den Takt nicht.
+      void detectPostedSuggestions()
+        .then((n) => n > 0 && log.info(`posted detected: ${n}`))
+        .catch((err: Error) => log.warn(`posted detection: ${err.message}`));
     }
-    // Nach den Läufen, ohne zu warten: die Erkennung pausiert nie einen Friend
-    // und bricht den Takt nicht.
-    void detectPostedSuggestions()
-      .then((n) => n > 0 && log.info(`posted detected: ${n}`))
-      .catch((err: Error) => log.warn(`posted detection: ${err.message}`));
   },
 });
 

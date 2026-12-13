@@ -1,7 +1,30 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { matchPostedSuggestion, POSTED_MIN_SIMILARITY } from './postedDetection.js';
 import { type SocialPost } from './socialPosts.js';
+
+const { query, generateEmbedding, qdrantQuery, recordSignal } = vi.hoisted(() => ({
+  query: vi.fn(),
+  generateEmbedding: vi.fn(),
+  qdrantQuery: vi.fn(),
+  recordSignal: vi.fn(),
+}));
+
+vi.mock('../../database/services/PostgresService.js', () => ({
+  getPostgresInstance: () => ({ query }),
+}));
+vi.mock('../../database/services/QdrantService/index.js', () => ({
+  getQdrantInstance: () => ({
+    init: async () => {},
+    readClient: () => ({ query: qdrantQuery }),
+  }),
+}));
+vi.mock('../mistral/index.js', () => ({
+  mistralEmbeddingService: { init: async () => {}, generateEmbedding },
+}));
+vi.mock('./friendSignals.js', () => ({ recordSignal, SIGNAL_WINDOW_DAYS: 7 }));
+
+const { detectPostedSuggestions, matchPostedSuggestion, normalizeAccount, POSTED_MIN_SIMILARITY } =
+  await import('./postedDetection.js');
 
 const post = (publishedAt: string): SocialPost => ({
   url: `https://example.org/${publishedAt}`,
@@ -56,5 +79,50 @@ describe('matchPostedSuggestion', () => {
         { post: ok, score: 0.91 },
       ])
     ).toBe(ok);
+  });
+});
+
+describe('normalizeAccount', () => {
+  it('entfernt Leerzeichen und führende @', () => {
+    expect(normalizeAccount('@gruene_hennef ')).toBe('gruene_hennef');
+    expect(normalizeAccount('gruene_x')).toBe('gruene_x');
+    expect(normalizeAccount(' @ ')).toBe('');
+  });
+});
+
+describe('detectPostedSuggestions', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    query.mockResolvedValue([
+      { user_id: 'u1', message_id: 'm1', day: DAY, account: '@gruene_x', content: 'Vorschlag' },
+    ]);
+  });
+
+  it('schreibt bei passendem Treffer genau ein Signal', async () => {
+    generateEmbedding.mockResolvedValue([0.1]);
+    qdrantQuery.mockResolvedValue({
+      points: [
+        {
+          score: 0.95,
+          payload: {
+            example_id: 'e1',
+            platform: 'instagram',
+            content: 'Post',
+            published_at: '2026-12-11T10:00:00Z',
+          },
+        },
+      ],
+    });
+    recordSignal.mockResolvedValue(true);
+    expect(await detectPostedSuggestions()).toBe(1);
+    expect(recordSignal).toHaveBeenCalledTimes(1);
+    expect(recordSignal).toHaveBeenCalledWith('u1', { messageId: 'm1' }, 'posted_detected');
+    expect(JSON.stringify(qdrantQuery.mock.calls[0])).toContain('"value":"gruene_x"');
+  });
+
+  it('liefert 0 und wirft nicht, wenn das Einbetten scheitert', async () => {
+    generateEmbedding.mockRejectedValue(new Error('down'));
+    expect(await detectPostedSuggestions()).toBe(0);
+    expect(recordSignal).not.toHaveBeenCalled();
   });
 });

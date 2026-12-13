@@ -43,6 +43,11 @@ const DAY_MS = 86_400_000;
 
 const POSTED_KIND: FriendSignalKind = 'posted_detected';
 
+/** `source_account` steht ohne führendes @ im Index; Eingaben wie " @gruene_x " passen sonst nie. */
+export function normalizeAccount(account: string): string {
+  return account.trim().replace(/^@+/, '').trim();
+}
+
 /** Erster Treffer ab `POSTED_MIN_SIMILARITY`, veröffentlicht 0–3 Tage nach `day`. */
 export function matchPostedSuggestion(
   suggestion: { day: string },
@@ -125,7 +130,9 @@ export async function detectPostedSuggestions(): Promise<number> {
         const vector = await mistralEmbeddingService.generateEmbedding(
           c.content.slice(0, MAX_TEXT_CHARS)
         );
-        const hits = await searchAccountPosts(vector, c.account, c.day);
+        const account = normalizeAccount(c.account);
+        if (!account) continue;
+        const hits = await searchAccountPosts(vector, account, c.day);
         if (!matchPostedSuggestion({ day: c.day }, hits)) continue;
         if (await recordSignal(c.user_id, { messageId: c.message_id }, POSTED_KIND)) written++;
       } catch (err) {
