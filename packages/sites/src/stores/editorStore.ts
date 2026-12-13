@@ -134,7 +134,7 @@ export const useEditorStore = create<EditorState>((set) => ({
           }
         : panel === 'settings' || panel === 'legal'
           ? {
-              sidebarTab: panel === 'settings' ? 'einstellungen' : 'impressum',
+              sidebarTab: 'einstellungen',
               elementPanel: null,
               focusedField: { panel, path },
               insertTarget: null,

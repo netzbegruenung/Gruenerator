@@ -6,6 +6,7 @@ import { useSite } from '../../../hooks/useSite';
 import { useToast } from '../../../hooks/useToast';
 import { handleApiError } from '../../../utils/errorHandler';
 import { SectionHeading } from '../common/Field';
+import { LegalPanel } from '../legal/LegalPanel';
 
 import { AddressField } from './AddressField';
 import { DomainSettings } from './DomainSettings';
@@ -69,6 +70,8 @@ export function SettingsPanel() {
         </h4>
         <AddressSettings />
       </section>
+
+      <LegalPanel />
 
       {site && role === 'admin' && <DomainSettings siteId={site.id} />}
     </div>

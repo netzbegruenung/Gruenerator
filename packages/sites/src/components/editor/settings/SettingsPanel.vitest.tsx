@@ -18,6 +18,10 @@ vi.mock('../../../hooks/useSite', () => ({
     isUpdating: false,
   }),
 }));
+// The Impressum form has its own tests (LegalPanel.vitest.tsx).
+vi.mock('../legal/LegalPanel', () => ({
+  LegalPanel: () => <p>Impressum-Formular</p>,
+}));
 vi.mock('../../../SitesContext', () => ({
   useAuth: () => ({ user: { id: 'u1', locale: 'de-DE' } }),
 }));
@@ -31,6 +35,11 @@ describe('SettingsPanel', () => {
     hoisted.updateSite.mockReset().mockResolvedValue({});
     hoisted.check.mockReset().mockResolvedValue({ status: 200, body: { available: true } });
     hoisted.site.current = { id: 's1', subdomain: 'anna', last_published: null };
+  });
+
+  it('holds the Impressum below the address', () => {
+    renderWithDraft(<SettingsPanel />);
+    expect(screen.getByText('Impressum-Formular')).toBeInTheDocument();
   });
 
   it('applies a new, free address with updateSite({ subdomain })', async () => {
