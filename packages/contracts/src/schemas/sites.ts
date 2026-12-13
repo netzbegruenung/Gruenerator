@@ -1357,6 +1357,50 @@ export const siteListItemSchema = siteSummarySchema.extend({
   is_creator: z.boolean(),
 });
 export type SiteListItem = z.infer<typeof siteListItemSchema>;
+
+/** What a site's card says about it: hidden by moderation, else published or draft. */
+export type SiteStatus = 'published' | 'draft' | 'hidden';
+
+export const SITE_STATUS_LABEL: Record<SiteStatus, string> = {
+  published: 'Veröffentlicht',
+  draft: 'Entwurf',
+  hidden: 'Ausgeblendet',
+};
+
+export function siteStatus(site: Pick<SiteSummary, 'moderation' | 'is_published'>): SiteStatus {
+  if (site.moderation !== 'ok') return 'hidden';
+  return site.is_published ? 'published' : 'draft';
+}
+
+/**
+ * The overview's sections, shared by web and app: sites I created (the personal quota counts
+ * these), project sites, and the rest shared with me. Empty sections are left out.
+ */
+export function siteSections(sites: readonly SiteListItem[]) {
+  return [
+    {
+      id: 'sites-mine',
+      title: 'Meine Websites',
+      sites: sites.filter((s) => s.group === null && s.is_creator),
+    },
+    { id: 'sites-projects', title: 'Projekte', sites: sites.filter((s) => s.group !== null) },
+    {
+      id: 'sites-shared',
+      title: 'Mit mir geteilt',
+      sites: sites.filter((s) => s.group === null && !s.is_creator),
+    },
+  ].filter((section) => section.sites.length > 0);
+}
+
+/** The personal quota; a full one still leaves project sites to project admins. */
+export function siteQuota(options: {
+  sites: readonly SiteListItem[];
+  limit: number;
+  canCreateInProject: boolean;
+}): { ownCount: number; full: boolean } {
+  const ownCount = options.sites.filter((s) => s.group === null && s.is_creator).length;
+  return { ownCount, full: ownCount >= options.limit && !options.canCreateInProject };
+}
 export const siteListResponseSchema = z.object({
   sites: z.array(siteListItemSchema),
   public_origin: z.string().nullable(),

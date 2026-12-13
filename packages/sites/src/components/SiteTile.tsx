@@ -2,7 +2,10 @@ import {
   defaultSiteBlocks,
   isPhotoHeroLayout,
   readSiteVariant,
+  SITE_STATUS_LABEL,
+  siteStatus,
   type SiteGroundBlock,
+  type SiteStatus,
   type SiteSummary,
   type SupportedLocale,
 } from '@gruenerator/contracts';
@@ -22,26 +25,10 @@ import { useToast } from '../hooks/useToast';
 import { FROM_OVERVIEW_STATE } from '../SitesContext';
 import { formatAddress } from '../utils/siteAddress';
 
-type Status = 'published' | 'draft' | 'hidden';
-
-function statusOf(site: SiteSummary): Status {
-  if (site.moderation !== 'ok') return 'hidden';
-  return site.is_published ? 'published' : 'draft';
-}
-
-const STATUS: Record<Status, { label: string; className: string }> = {
-  published: {
-    label: 'Veröffentlicht',
-    className: 'bg-primary-100 text-primary-800 dark:bg-primary-900/60 dark:text-primary-200',
-  },
-  draft: {
-    label: 'Entwurf',
-    className: 'bg-grey-100 text-grey-700 dark:bg-grey-700 dark:text-grey-200',
-  },
-  hidden: {
-    label: 'Ausgeblendet',
-    className: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200',
-  },
+const STATUS_CLASS: Record<SiteStatus, string> = {
+  published: 'bg-primary-100 text-primary-800 dark:bg-primary-900/60 dark:text-primary-200',
+  draft: 'bg-grey-100 text-grey-700 dark:bg-grey-700 dark:text-grey-200',
+  hidden: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200',
 };
 
 function editedLabel(updatedAt: string | null): string | null {
@@ -235,7 +222,7 @@ export function SiteTile({
 }) {
   const navigate = useNavigate();
   const toast = useToast();
-  const status = statusOf(site);
+  const status = siteStatus(site);
   const edited = editedLabel(site.updated_at);
   const liveUrl =
     status === 'published' && publicOrigin ? `${publicOrigin}/${site.subdomain}` : null;
@@ -268,10 +255,10 @@ export function SiteTile({
       <span
         className={cn(
           'absolute left-4 top-4 rounded-full px-2 py-0.5 text-[12px] font-semibold shadow-sm',
-          STATUS[status].className
+          STATUS_CLASS[status]
         )}
       >
-        {STATUS[status].label}
+        {SITE_STATUS_LABEL[status]}
       </span>
       {liveUrl && (
         // Position after `interactiveCardControl`: its `relative` would otherwise win the merge
