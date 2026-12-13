@@ -2171,7 +2171,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Im Video",
     "anchor": "#im-video",
     "category": "Guides",
-    "text": "In gut einer Minute siehst du, wie du ein Dokument anlegst, schreibst und formatierst, mit dem Chat überarbeitest, Änderungen nachverfolgst, teilst und exportierst. Das Video enthält Untertitel, die Stimme ist mit Grünerator Voice KI-generiert."
+    "text": "In gut einer Minute siehst du, wie du ein Dokument anlegst, schreibst und formatierst, mit dem Chat überarbeitest, teilst, Änderungen nachverfolgst und exportierst. Das Video enthält Untertitel, die Stimme ist mit Grünerator Voice KI-generiert."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
