@@ -3,7 +3,7 @@
 import { beforeEach, afterEach, describe, expect, it, jest } from '@jest/globals';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import { FriendSettingsDetail } from './FriendSettingsDetail';
 
@@ -112,5 +112,33 @@ describe('FriendSettingsDetail', () => {
       })
     );
     expect(setDetail).toHaveBeenCalledWith('friendSettings');
+  });
+
+  it('renders the text settings inside a list group', async () => {
+    await render(
+      <FriendSettingsDetail friendId="social" detail="friendSettings" setDetail={setDetail} />,
+      { wrapper }
+    );
+
+    const group = await screen.findByTestId('friend-text-settings');
+    expect(within(group).getByLabelText('Wofür postest du?')).toBeTruthy();
+    expect(within(group).getByLabelText('Dein Account')).toBeTruthy();
+  });
+
+  it('fills the field from a suggestion chip', async () => {
+    settings.mockResolvedValue({ status: 200, body: { ...BODY, postsFor: 'Ortsverband Alfter' } });
+    await render(
+      <FriendSettingsDetail friendId="social" detail="friendSettings" setDetail={setDetail} />,
+      { wrapper }
+    );
+
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Ortsverband Alfter' }));
+
+    await waitFor(() =>
+      expect(settings).toHaveBeenCalledWith({
+        params: { friendId: 'social' },
+        body: { postsFor: 'Ortsverband Alfter' },
+      })
+    );
   });
 });
