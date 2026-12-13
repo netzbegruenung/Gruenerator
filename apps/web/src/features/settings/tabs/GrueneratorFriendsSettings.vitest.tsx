@@ -5,12 +5,15 @@
  */
 import { type FriendSettingsResponse } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
+import { toast } from '@gruenerator/ui';
 import { http, HttpResponse } from 'msw';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../../test/msw-server';
 
 import GrueneratorFriendsSettings from './GrueneratorFriendsSettings';
+
+import type * as UiModule from '@gruenerator/ui';
 
 import { axe, renderWithProviders, screen, waitFor } from '@/test-utils';
 
@@ -49,6 +52,11 @@ const linked = (canEditDefaults: boolean) =>
       defaults: { postsFor: 'Grüne Hennef', account: '@gruene_hennef', landesverband: 'NRW' },
     },
   });
+
+vi.mock('@gruenerator/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof UiModule>()),
+  toast: { success: vi.fn(), error: vi.fn() },
+}));
 
 beforeAll(() => {
   setGlobalApiClient(createApiClient({ baseURL: 'http://localhost/api', authMode: 'cookie' }));
@@ -122,7 +130,7 @@ describe('GrueneratorFriendsSettings', () => {
     );
   });
 
-  it('rolls a failed save back and says so', async () => {
+  it('rolls a failed save back and says so as a toast', async () => {
     server.use(
       http.get(SETTINGS, () => HttpResponse.json(body())),
       http.put(SETTINGS, () => HttpResponse.json({ message: 'nope' }, { status: 500 }))
@@ -132,9 +140,44 @@ describe('GrueneratorFriendsSettings', () => {
     const sharepic = await screen.findByRole('switch', { name: 'Sharepic-Entwurf mitschicken' });
     await user.click(sharepic);
 
-    expect(
-      await screen.findByText('Die Einstellung konnte nicht gespeichert werden.')
-    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Die Einstellung konnte nicht gespeichert werden.')
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     await waitFor(() => expect(sharepic).not.toBeChecked());
+  });
+
+  it('renders one section per friend with its name as heading', async () => {
+    server.use(http.get(SETTINGS, () => HttpResponse.json(body())));
+    renderWithProviders(<GrueneratorFriendsSettings />);
+
+    expect(await screen.findByRole('heading', { name: 'Social Media' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /aufklappen|zuklappen/ })).not.toBeInTheDocument();
+  });
+
+  it('shows the status as a badge in the section aside', async () => {
+    server.use(http.get(SETTINGS, () => HttpResponse.json(body({ sharepic: true, runHour: 9 }))));
+    renderWithProviders(<GrueneratorFriendsSettings />);
+
+    const badge = await screen.findByText('Meldet sich ab 9 Uhr · mit Sharepic');
+    expect(badge).toHaveAttribute('data-slot', 'badge');
+  });
+
+  it('shows the pause reason as section description and keeps the switch reachable', async () => {
+    server.use(
+      http.get(SETTINGS, () =>
+        HttpResponse.json(body({ proactive: false, pausedReason: 'failures' }))
+      )
+    );
+    renderWithProviders(<GrueneratorFriendsSettings />);
+
+    expect(
+      await screen.findByText(
+        'Nach mehreren Fehlschlägen an einem Tag hat er sich selbst abgeschaltet.'
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('switch', { name: 'Social Media meldet sich von selbst' })
+    ).toBeEnabled();
   });
 });

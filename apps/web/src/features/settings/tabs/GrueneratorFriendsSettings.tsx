@@ -22,12 +22,10 @@ import {
 } from '@gruenerator/contracts';
 import { FRIENDS } from '@gruenerator/shared/agents';
 import { friendFallbacks, useFriendSettings } from '@gruenerator/shared/hooks';
-import { Button, Checkbox, Input, Switch, useAnnouncement } from '@gruenerator/ui';
-import { Megaphone } from 'lucide-react';
+import { Badge, Button, Checkbox, Input, Switch, toast } from '@gruenerator/ui';
 import { useState } from 'react';
 
 import SegmentedControl from '../components/SegmentedControl';
-import { ROW_TEXT_INDENT, SettingsList, SettingsListRow } from '../components/SettingsListRow';
 import SettingsRow from '../components/SettingsRow';
 import SettingsSection from '../components/SettingsSection';
 
@@ -92,55 +90,39 @@ function TextSetting({
 function FriendSettingsBlock({ friend }: { friend: (typeof FRIENDS)[number] }) {
   const friendId = friend.id;
   const title = friend.title;
-  // Offen, solange es nur einen Friend gibt: die Suche springt sonst auf
-  // Zeilen, die zugeklappt gar nicht im Dokument stehen.
-  const [open, setOpen] = useState(FRIENDS.length === 1);
-  const [error, setError] = useState<string | null>(null);
-  useAnnouncement(error ?? '', 'assertive');
   const {
     settings: { data: settings, isError },
     save,
     saveDefaults,
-  } = useFriendSettings(friendId, { onSaved: () => setError(null), onError: setError });
+  } = useFriendSettings(friendId, { onError: (message) => toast.error(message) });
 
   const status = !settings
     ? null
     : !settings.proactive
       ? 'Meldet sich nicht von selbst'
       : `Meldet sich ab ${settings.runHour ?? FRIEND_RUN_HOURS.first} Uhr${settings.sharepic ? ' · mit Sharepic' : ''}`;
-  const panelId = `friend-settings-${friendId}`;
+  const description = isError
+    ? 'Einstellungen konnten nicht geladen werden'
+    : settings?.pausedReason === 'failures'
+      ? 'Nach mehreren Fehlschlägen an einem Tag hat er sich selbst abgeschaltet.'
+      : friend.description;
 
   return (
-    <SettingsListRow
-      mark={<Megaphone className="size-4" />}
-      name={title}
-      meta={isError ? 'Einstellungen konnten nicht geladen werden' : status}
-      actions={
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-expanded={open}
-          aria-controls={panelId}
-          aria-label={`Einstellungen von ${title} ${open ? 'zuklappen' : 'aufklappen'}`}
-          onClick={() => setOpen((v) => !v)}
-        >
-          {open ? 'Zuklappen' : 'Einstellungen'}
-        </Button>
-      }
+    <SettingsSection
+      title={title}
+      description={description}
+      aside={status ? <Badge variant="secondary">{status}</Badge> : null}
     >
-      {open && settings && (
-        <div id={panelId} className={ROW_TEXT_INDENT}>
-          <FriendSettingsRows
-            title={title}
-            settings={settings}
-            set={(patch) => save.mutate(patch)}
-            setDefaults={(body) => saveDefaults.mutate(body)}
-            saving={save.isPending || saveDefaults.isPending}
-            error={error}
-          />
-        </div>
+      {settings && (
+        <FriendSettingsRows
+          title={title}
+          settings={settings}
+          set={(patch) => save.mutate(patch)}
+          setDefaults={(body) => saveDefaults.mutate(body)}
+          saving={save.isPending || saveDefaults.isPending}
+        />
       )}
-    </SettingsListRow>
+    </SettingsSection>
   );
 }
 
@@ -150,14 +132,12 @@ function FriendSettingsRows({
   set,
   setDefaults,
   saving,
-  error,
 }: {
   title: string;
   settings: FriendSettingsResponse;
   set: (patch: FriendSettingsBody) => void;
   setDefaults: (body: FriendProjectDefaultsBody) => void;
   saving: boolean;
-  error: string | null;
 }) {
   const suggestions = settings.suggestions;
   const project = settings.project ?? null;
@@ -171,7 +151,7 @@ function FriendSettingsRows({
   const off = !settings.proactive;
 
   return (
-    <div className="divide-y divide-grey-200 border-t border-grey-200 dark:divide-grey-800 dark:border-grey-800">
+    <>
       <SettingsRow id="friends.social.proaktiv">
         <Switch
           checked={settings.proactive}
@@ -179,11 +159,6 @@ function FriendSettingsRows({
           aria-label={`${title} meldet sich von selbst`}
         />
       </SettingsRow>
-      {settings.pausedReason === 'failures' && (
-        <p className="m-0 py-2 text-sm text-grey-600 dark:text-grey-400">
-          Nach mehreren Fehlschlägen an einem Tag hat er sich selbst abgeschaltet.
-        </p>
-      )}
 
       <SettingsRow id="friends.social.uhrzeit">
         <select
@@ -369,9 +344,7 @@ function FriendSettingsRows({
           onChange={(tone) => set({ tone })}
         />
       </SettingsRow>
-
-      {error && <p className="m-0 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
-    </div>
+    </>
   );
 }
 
@@ -448,23 +421,13 @@ function ProjectDefaultsForm({
   );
 }
 
-/** Die Grünerator Friends, je Friend eine Zeile. Gerendert nur für Instanz-Admins. */
+/** Die Grünerator Friends, je Friend eine Sektion. Gerendert nur für Instanz-Admins. */
 export default function GrueneratorFriendsSettings() {
   return (
-    <SettingsSection
-      title="Grünerator Friends"
-      description="Chats, die sich von selbst melden, wenn es einen Anlass gibt."
-      aside={
-        <span className="rounded-full bg-grey-100 px-2 py-0.5 text-xs text-grey-600 dark:bg-grey-800 dark:text-grey-300">
-          Experiment · nur Admins
-        </span>
-      }
-    >
-      <SettingsList>
-        {FRIENDS.map((friend) => (
-          <FriendSettingsBlock key={friend.id} friend={friend} />
-        ))}
-      </SettingsList>
-    </SettingsSection>
+    <div className="flex flex-col gap-8">
+      {FRIENDS.map((friend) => (
+        <FriendSettingsBlock key={friend.id} friend={friend} />
+      ))}
+    </div>
   );
 }
