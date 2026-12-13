@@ -11,13 +11,15 @@ const hoisted = vi.hoisted(() => ({
 
 vi.mock('../../../hooks/useSite', () => ({
   useSite: () => ({ site: hoisted.site.current, updateSite: hoisted.updateSite }),
+  // The hint follows the site's locale, not the person's.
+  useSiteLocale: () => hoisted.locale.current,
 }));
 vi.mock('@gruenerator/ui', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   toast: { error: hoisted.toastError },
 }));
 vi.mock('../../../SitesContext', () => ({
-  useAuth: () => ({ user: { id: 'u1', locale: hoisted.locale.current } }),
+  useAuth: () => ({ user: { id: 'u1', locale: 'de-DE' } }),
 }));
 
 import { LegalPanel } from './LegalPanel';

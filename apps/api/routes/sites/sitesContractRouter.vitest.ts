@@ -712,6 +712,16 @@ describe('sitesContract', () => {
     expect(res.body.group).toEqual({ id: GROUP_ID, name: 'Wien' });
   });
 
+  it("getSiteByHandle carries the site's publish locale, not the caller's", async () => {
+    resolvePublishLocaleMock.mockResolvedValue('de-AT');
+    queryMock.mockResolvedValueOnce([row()]);
+    const res = await call('getSiteByHandle', { params: { handle: 'anna' } });
+    expect(res.body.locale).toBe('de-AT');
+    expect(resolvePublishLocaleMock).toHaveBeenCalledWith(
+      expect.objectContaining({ creatorId: expect.any(String) })
+    );
+  });
+
   it('getSiteByHandle answers 404 for another account and for an invalid address', async () => {
     queryMock.mockResolvedValueOnce([]);
     expect((await call('getSiteByHandle', { params: { handle: 'bert' } })).status).toBe(404);

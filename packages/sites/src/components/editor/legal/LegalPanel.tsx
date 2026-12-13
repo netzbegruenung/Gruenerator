@@ -14,8 +14,7 @@ import { useState } from 'react';
 import { rememberedLegal } from '../../../hooks/legalSaveGate';
 import { useFieldRegistry } from '../../../hooks/useFieldRegistry';
 import { useLegalAutosave } from '../../../hooks/useLegalAutosave';
-import { useSite } from '../../../hooks/useSite';
-import { useAuth } from '../../../SitesContext';
+import { useSite, useSiteLocale } from '../../../hooks/useSite';
 import { SaveStatusChip } from '../../common/SaveStatusChip';
 import { Field, SectionHeading } from '../common/Field';
 
@@ -64,7 +63,7 @@ function fieldMessage(key: LegalKey, value: string): string | null {
 }
 
 function LegalForm({ siteId, initial }: { siteId: string; initial: SiteLegalDraft }) {
-  const { user } = useAuth();
+  const locale = useSiteLocale();
   const { registerField, handleFieldFocus, handleFieldBlur } = useFieldRegistry();
   const [legal, setLegal] = useState<SiteLegalDraft>(initial);
   const [messages, setMessages] = useState<Partial<Record<LegalKey, string>>>({});
@@ -86,7 +85,7 @@ function LegalForm({ siteId, initial }: { siteId: string; initial: SiteLegalDraf
     <div>
       <SectionHeading>Impressum</SectionHeading>
       <p className="mb-md text-sm text-grey-600 dark:text-grey-400">
-        {user?.locale === 'de-AT' ? HINT_AT : HINT_DE}
+        {locale === 'de-AT' ? HINT_AT : HINT_DE}
       </p>
 
       {FIELDS.map(({ key, label, max, type, autoComplete }) => {

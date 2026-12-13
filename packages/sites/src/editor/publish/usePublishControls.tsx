@@ -5,10 +5,9 @@ import { useRef, useState, type ReactNode } from 'react';
 
 import { useDraft } from '../../draft/SiteDraftContext';
 import { settleLegalSave } from '../../hooks/legalSaveGate';
-import { SitePublishError, useSite, type SiteData } from '../../hooks/useSite';
+import { SitePublishError, useSite, useSiteLocale, type SiteData } from '../../hooks/useSite';
 import { useToast } from '../../hooks/useToast';
 import { blockIdForPath, parseFieldPath } from '../../preview/fieldPaths';
-import { useAuth } from '../../SitesContext';
 import { useEditorStore } from '../../stores/editorStore';
 import { SitesApiError } from '../../utils/errorHandler';
 import { SiteMenu, type SiteMenuEntry } from '../SiteMenu';
@@ -58,12 +57,12 @@ export function usePublishControls({
   menu: ReactNode;
   button: ReactNode;
 } {
-  const { user } = useAuth();
+  const locale = useSiteLocale();
   const toast = useToast();
   const { togglePublish, deleteSite, publicOrigin } = useSite();
   const focusPath = useEditorStore((s) => s.focusPath);
   const draft = useDraft((d) => d);
-  const { status, issues } = publishState({ draft, site, locale: user?.locale ?? 'de-DE' });
+  const { status, issues } = publishState({ draft, site, locale });
 
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);

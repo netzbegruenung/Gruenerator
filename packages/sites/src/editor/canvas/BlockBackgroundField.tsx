@@ -8,7 +8,7 @@ import { backgroundSwatch, blockOnPhoto } from '@gruenerator/sites-design';
 import { ToggleGroup, ToggleGroupItem } from '@gruenerator/ui';
 
 import { useDraft, useDraftActions } from '../../draft/SiteDraftContext';
-import { useAuth } from '../../SitesContext';
+import { useSiteLocale } from '../../hooks/useSite';
 
 const AUTO = 'auto';
 
@@ -28,8 +28,7 @@ export function BlockBackgroundField({ blockId }: { blockId: string }) {
   );
   const hasPortrait = useDraft((d) => d.profile_image !== '');
   const { setBlockField } = useDraftActions();
-  const { user } = useAuth();
-  const locale = user?.locale ?? 'de-DE';
+  const locale = useSiteLocale();
   if (!block || blockOnPhoto(block, hasPortrait)) return null;
   const labelId = `${blockId}-background`;
 

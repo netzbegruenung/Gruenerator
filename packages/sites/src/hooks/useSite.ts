@@ -5,6 +5,7 @@ import {
   type SiteRole,
   type Site,
   type SitePublishIssue,
+  type SupportedLocale,
   type UpdateSiteBody,
   type WebsiteContent,
 } from '@gruenerator/contracts';
@@ -13,6 +14,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { createContext, createElement, useContext, type ReactNode } from 'react';
 
 import { type GeneratedSiteData } from '../generation/transform';
+import { useAuth } from '../SitesContext';
 import { SitesApiError } from '../utils/errorHandler';
 
 export type { GeneratedSiteData };
@@ -66,6 +68,7 @@ export type SiteByHandleData = {
   role: SiteRole;
   group: { id: string; name: string } | null;
   public_origin: string | null;
+  locale: SupportedLocale;
 };
 
 /** The account's sites for the overview, most recently edited first. */
@@ -104,6 +107,7 @@ export function useSiteByHandle(handle: string) {
     role: data ? data.role : null,
     group: data ? data.group : null,
     publicOrigin: data ? data.public_origin : null,
+    locale: data ? data.locale : null,
     isLoading,
     error,
     refetch,
@@ -123,8 +127,19 @@ export function CurrentSiteProvider({
   return createElement(CurrentSiteContext.Provider, { value }, children);
 }
 
+/**
+ * The locale the open site is published in, for its preview and the choices that depend on the
+ * country. Outside an open site (creating one) the person's own locale stands in.
+ */
+export function useSiteLocale(): SupportedLocale {
+  const current = useContext(CurrentSiteContext);
+  const { user } = useAuth();
+  return current?.locale ?? user?.locale ?? 'de-DE';
+}
+
 function useSiteMutations() {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
 
   /** Write a returned site into every open by-handle entry for it, and under its address. */
   const storeSite = (site: Site) => {
@@ -145,6 +160,8 @@ function useSiteMutations() {
         role: known?.role ?? 'admin',
         group: known?.group ?? null,
         public_origin: origin?.public_origin ?? null,
+        // Until the refetch on open: a fresh personal site is published in its creator's locale.
+        locale: known?.locale ?? user?.locale ?? 'de-DE',
       });
     }
     void queryClient.invalidateQueries({ queryKey: SITE_LIST_KEY });

@@ -9,8 +9,8 @@ import { ToggleGroup, ToggleGroupItem } from '@gruenerator/ui';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { useDraft } from '../../draft/SiteDraftContext';
+import { useSiteLocale } from '../../hooks/useSite';
 import { SitePreviewFrame } from '../../preview/SitePreviewFrame';
-import { useAuth } from '../../SitesContext';
 
 export const HERO_LAYOUT_LABELS: Record<SiteHeroLayout, string> = {
   portrait: 'Porträt',
@@ -26,7 +26,7 @@ const VIEWPORT = 1200;
  * photo, scaled to the card. Hidden from assistive tech; the card's label names the layout.
  */
 function HeroThumbnail({ layout, tall }: { layout: SiteHeroLayout; tall: boolean }) {
-  const locale = useAuth().user?.locale ?? 'de-DE';
+  const locale = useSiteLocale();
   // Only what the top of the page shows: the site fields and the home page's hero. The draft
   // store keeps unchanged objects, so edits to other blocks or pages leave this selection equal
   // and the three previews do not rebuild.

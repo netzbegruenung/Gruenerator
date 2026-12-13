@@ -3,7 +3,7 @@ import { variantPreview } from '@gruenerator/sites-design';
 import { ToggleGroup, ToggleGroupItem } from '@gruenerator/ui';
 
 import { useDraft, useDraftActions } from '../../../draft/SiteDraftContext';
-import { useAuth } from '../../../SitesContext';
+import { useSiteLocale } from '../../../hooks/useSite';
 
 export const VARIANT_LABELS: Record<SiteVariant, string> = {
   dunkel: 'Dunkel',
@@ -16,8 +16,7 @@ export function VariantPicker() {
   const blocks = useDraft((d) => d.pages[0]?.blocks ?? []);
   const hasPortrait = useDraft((d) => d.profile_image !== '');
   const { setField } = useDraftActions();
-  const { user } = useAuth();
-  const locale = user?.locale ?? 'de-DE';
+  const locale = useSiteLocale();
 
   return (
     <ToggleGroup
