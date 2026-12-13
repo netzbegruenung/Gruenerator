@@ -40,6 +40,7 @@ import { useState } from 'react';
 import SegmentedControl from '../components/SegmentedControl';
 import SettingsRow, { SettingsRowLayout } from '../components/SettingsRow';
 import SettingsSection from '../components/SettingsSection';
+import InstagramImportRow from '../friends/InstagramImportRow';
 import { getSettingsEntry } from '../settingsCatalog';
 
 const TONES: { value: FriendTone; label: string }[] = [
@@ -184,6 +185,7 @@ function FriendSettingsBlock({ friend }: { friend: (typeof FRIENDS)[number] }) {
             saving={save.isPending || saveDefaults.isPending}
           />
         )}
+        {friendId === 'social' && <InstagramImportRow />}
       </SettingsSection>
       {project?.canEditDefaults && (
         <ProjectDefaultsForm

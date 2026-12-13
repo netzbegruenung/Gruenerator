@@ -203,6 +203,12 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "lead": "Mit einem Board plant ihr Aufgaben für eine Kampagne oder Redaktion. Spalten zeigen den Stand, Karten enthalten die Aufgaben. Der Grünerator kann bei Recherche und Entwürfen mitarbeiten."
   },
   {
+    "url": "/docs/guides/texte-dokumente/board-importieren",
+    "title": "Wie importiere ich ein Board von Trello, Nextcloud Deck & Co. in den Grünerator?",
+    "category": "Guides",
+    "lead": "In wenigen Minuten machst du aus einem Board-Export oder einer Aufgabenliste ein neues Kanban-Board im Grünerator. Dort kannst du die Karten weiterbearbeiten und das Board mit deinem Projekt teilen."
+  },
+  {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
     "title": "Wie bearbeite ich ein Dokument?",
     "category": "Guides",
@@ -2035,7 +2041,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie plane ich Aufgaben mit einem Board?",
     "anchor": "",
     "category": "Guides",
-    "text": "Mit einem Board plant ihr Aufgaben für eine Kampagne oder Redaktion. Spalten zeigen den Stand, Karten enthalten die Aufgaben. Der Grünerator kann bei Recherche und Entwürfen mitarbeiten."
+    "text": "Mit einem Board plant ihr Aufgaben für eine Kampagne oder Redaktion. Spalten zeigen den Stand, Karten enthalten die Aufgaben. Der Grünerator kann bei Recherche und Entwürfen mitarbeiten. Wenn du bereits ein Board in einem anderen Werkzeug pflegst, kannst du es in den Grünerator importieren."
   },
   {
     "url": "/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen",
@@ -2092,6 +2098,38 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#so-gehts",
     "category": "Guides",
     "text": "Lege in Office ein Leeres Board an. Erstelle die Spalten Ideen, In Arbeit und Fertig. Lege für jede Aufgabe eine Karte an. Ergänze eine Beschreibung und weise sie jemandem zu. Ziehe Karten in die jeweils passende Spalte, wenn sich der Stand ändert."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/board-importieren",
+    "pageTitle": "Wie importiere ich ein Board von Trello, Nextcloud Deck & Co. in den Grünerator?",
+    "heading": "Wie importiere ich ein Board von Trello, Nextcloud Deck & Co. in den Grünerator?",
+    "anchor": "",
+    "category": "Guides",
+    "text": "In wenigen Minuten machst du aus einem Board-Export oder einer Aufgabenliste ein neues Kanban-Board im Grünerator. Dort kannst du die Karten weiterbearbeiten und das Board mit deinem Projekt teilen."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/board-importieren",
+    "pageTitle": "Wie importiere ich ein Board von Trello, Nextcloud Deck & Co. in den Grünerator?",
+    "heading": "So geht’s",
+    "anchor": "#so-gehts",
+    "category": "Guides",
+    "text": "Exportiere das Board aus dem bisherigen Werkzeug. Du brauchst eine Datei mit maximal 50 MB. Trello: Öffne das Board-Menü, wähle Drucken, exportieren und teilen und dann den JSON-Export. Trello-Hilfe zum Export Nextcloud Deck: Öffne das Drei-Punkte-Menü neben dem Board-Namen, wähle den Export des Boards und speichere es als JSON. WeKan: Öffne rechts die Board-Einstellungen und wähle den WeKan-JSON-Export. WeKan-Dokumentation zum Export Asana, Jira, Microsoft Planner und andere Werkzeuge: Exportiere die Aufgabenliste als CSV oder Excel. Die erste Zeile sollte Spaltenüberschriften wie Titel und Status enthalten. Klicke auf der Grünerator-Startseite auf das + neben der Liste der zuletzt bearbeiteten Inhalte. Wähle Datei importieren …. Wähle die Exportdatei von deinem Gerät aus oder ziehe sie in den Dialog. Folge der Auswahl im Dialog. Eine JSON-Datei mit einem einzelnen Board öffnet das neue Board direkt. Enthält die Datei mehrere Boards, wähle eines aus. Bei CSV oder Excel prüfst du zuerst die Spaltenzuordnung. Ordne zum Beispiel Aufgabenname dem Kartentitel und Status der Board-Spalte zu. Leg das Board an, sobald die Vorschau die erwartete Anzahl an Karten und Spalten zeigt."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/board-importieren",
+    "pageTitle": "Wie importiere ich ein Board von Trello, Nextcloud Deck & Co. in den Grünerator?",
+    "heading": "Was kommt mit?",
+    "anchor": "#was-kommt-mit",
+    "category": "Guides",
+    "text": "Beim JSON-Import werden Listen zu Spalten. Je nach Export kommen Kartenbeschreibungen, Labels, Fälligkeiten und Checklisten mit. Übernommene Namen von Zuständigen lassen sich auf den Karten durch Grünerator-Profile ersetzen. Ergänze benötigte Kommentare und Anhänge von Hand. Gib das neue Board im Grünerator für die Personen oder das Projekt frei, die damit weiterarbeiten sollen."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/board-importieren",
+    "pageTitle": "Wie importiere ich ein Board von Trello, Nextcloud Deck & Co. in den Grünerator?",
+    "heading": "Wenn etwas nicht klappt",
+    "anchor": "#wenn-etwas-nicht-klappt",
+    "category": "Guides",
+    "text": "Die Exportdatei wird abgelehnt. Falls der Export ein ZIP-Archiv ist, entpacke es und wähle die JSON-Datei des Boards aus. Bei anderen Werkzeugen kannst du eine Aufgabenliste als CSV oder Excel verwenden. In Nextcloud Deck fehlt der JSON-Export im Menü. Bitte die Nextcloud-Administration um einen Deck-Export. Die Datei kann mehrere Boards enthalten, aus denen du beim Import das gewünschte auswählst. Deck-Dokumentation zum Export Aus der Aufgabenliste wird eine Tabelle. Benenne die Spalten für Kartentitel und Listen zum Beispiel Titel und Status und importiere die Datei erneut."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
